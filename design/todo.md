@@ -9,6 +9,27 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A partner's look, after D956 (issue #588)
+
+- [ ] **A cast view**: every partner together at a generous size, and every figure folder on the
+  home (earlier looks kept after a redraw too), each opening its six states. Needs its place
+  decided (a new place to learn, or a fold of 伙伴们) before it is built. Trigger: a second person
+  who keeps more figure folders than partners, or asks again for the whole cast at once.
+- [ ] **Save a pose from the viewer**: the frame as a PNG for a figure the person made (never a
+  draft's). A Save in D867's viewer is a new action on a picture-like layer; decide it with the
+  picture viewer's own Save. Trigger: a second ask to keep or share a figure's frames.
+
+## The event loop on a big home, after D952
+
+- [ ] **Check on hel** after the release: the main thread's CPU back near its old ~10% a day, and a
+  request answered in well under a second. Trigger: the first release with D952.
+- [ ] **A sampler that needs no restart**: with `DUCTER_PROFILE=1` the home writes a `.cpuprofile`
+  of the next 30 s on SIGUSR2 (`<home>/profiles/`), so a hot loop on a real home is profiled where it
+  happens. Trigger: the next time a home runs hot and the synthetic home does not reproduce it.
+- [ ] **On hand's other per-build walks**: the first On hand after a start reads each listed task's
+  latest step and background work (seconds on a big home, once); `routineRounds` and `ongoing.list`
+  read a routine's runs on every build. Trigger: a profile that shows them.
+
 ## Held work, after D924 (`handoff.md` §One ref ending settles only that ref)
 
 - [ ] **Watch hel's next multi-PR hand-off end to end.** Trigger: the next Bridge mail that links
@@ -5112,6 +5133,15 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 - [ ] **A Keep woken only from outside, with no clock** (a doorbell-only Keep): today `ring` holds a Keep's wakes unless it is on, and `keep_make` requires a clock, a watch or an address, so a Keep woken only from outside does not exist. A new kind of wake changes `keep_make` (a partner tool, D175 eval) and the Auto page. *Trigger:* a second person who wakes an Auto only from outside.
 - [ ] **Unread for a person who only acts on notifications** (D931 stands): a pause needs three reports that told or asked them something unseen for 72 h, so a person who never opens Ducter for three days while acting only on notifications can still get an unread pause. *Trigger:* a person who acts only on notifications reports a pause.
+- [ ] The web client's opened task in the one row grammar (D949, Mac built): `transcript.tsx` step rows at 13 regular with the trailing time and kept chevron room, `task-result.tsx` RelayLine and AgainLine, saved progress as a row, the work head's quiet pill, `bg-tray.tsx`'s folded finished ones as a row, the composer's progressive hint, zero-height folded turns. Trigger: next web change to the opened task.
+
+## The Mac card for an Auto's stop and a rule's pull request (D946, `auto-debug.md`)
+
+The web and phone card shows the 卡在 … / Stopped at … line with See the rule and Change this rule, and a
+rule pull request's edit; the Mac app's card shows only the question. *Trigger:* the first owner who
+debugs an Auto from the Mac app. Also owed: a blocked report's own card (its stop is said in the
+thread and by the partner today), an eval scenario for `keep_change rule` with a fake bound Auto,
+and the live check on hel with mem-release.
 
 ## Each partner's digests are its own (issue #541, D948)
 

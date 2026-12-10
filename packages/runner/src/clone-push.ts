@@ -19,6 +19,9 @@
 //   - never --force, never a deletion, never tags (`push.followTags=false`), no hooks at all
 //     (`--no-verify`, `core.hooksPath=/dev/null`).
 // A PR (step pr_open) is then opened by gh against that repository (`--repo`, `--head`), a draft.
+// A branch already on GitHub at the clone's commit (the task pushed it itself, a ref its Auto's
+// file allows, D939 A) isn't pushed again: the PR is opened for it as it is. On a worker the same
+// runs there (worker-host `clonePush`), against that computer's own scratch folder.
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { ghEnv } from "@ducter/protocol/src/tool-env.ts";
@@ -105,14 +108,25 @@ export async function pushFromClone(at: CloneAt, o: { scratch: string; pr?: { ti
   if (!sym.ok) return { ok: false, message: `Ducter couldn't read ${gh0.repo} on GitHub (${sym.err.split("\n")[0] || "ls-remote failed"}): nothing was pushed.` };
   const def = sym.out.match(/^ref:\s+refs\/heads\/(\S+)\s+HEAD/m)?.[1];
   if (def && def === branch) return { ok: false, message: `${branch} is ${gh0.repo}'s own branch, not this task's: nothing was pushed.` };
-  // Never --force, never a deletion or a tag; no hook of the clone's runs.
-  const pushed = await git(topReal, ["-c", "core.hooksPath=/dev/null", "-c", "push.followTags=false", "push", "--no-verify", gh0.address, `refs/heads/${branch}:refs/heads/${branch}`]);
-  if (!pushed.ok) return { ok: false, message: `Pushing ${branch} to ${gh0.repo} failed: ${pushed.err.split("\n").find((l) => l.trim()) ?? "git push failed"}` };
-  if (!o.pr) return { ok: true, message: `Pushed ${branch} to ${gh0.repo} on GitHub.`, ref: branch };
+  // The branch already on GitHub at the clone's commit (the task pushed a ref its Auto's file
+  // allows, D939 A): nothing to push; the PR, when asked, is opened for it as it is.
+  const sha = head.out.trim();
+  const there = await git(topReal, ["ls-remote", gh0.address, `refs/heads/${branch}`]);
+  const already = there.ok && there.out.split("\n").some((l) => l.trim() === `${sha}\trefs/heads/${branch}` || l.trim().split(/\s+/).join(" ") === `${sha} refs/heads/${branch}`);
+  if (!already) {
+    // Never --force, never a deletion or a tag; no hook of the clone's runs.
+    const pushed = await git(topReal, ["-c", "core.hooksPath=/dev/null", "-c", "push.followTags=false", "push", "--no-verify", gh0.address, `refs/heads/${branch}:refs/heads/${branch}`]);
+    if (!pushed.ok) return { ok: false, message: `Pushing ${branch} to ${gh0.repo} failed: ${pushed.err.split("\n").find((l) => l.trim()) ?? "git push failed"}` };
+  }
+  const on = already ? `${branch} is already on ${gh0.repo} at the task's commit` : `${branch} is pushed to ${gh0.repo}`;
+  if (!o.pr) return { ok: true, message: already ? `${on}; there was nothing more to push.` : `Pushed ${branch} to ${gh0.repo} on GitHub.`, ref: branch };
   const title = o.pr.title?.trim().slice(0, 200);
   const args = ["pr", "create", "--repo", gh0.repo, "--draft", "--head", branch, ...(title ? ["--title", title, "--body", o.pr.body?.trim().slice(0, 8000) || title] : ["--fill"])];
   const pr = await gh(args, topReal, o.gh ?? "gh");
-  if (!pr.ok) return { ok: false, message: `${branch} is pushed to ${gh0.repo}, but gh couldn't open the PR: ${pr.err.split("\n")[0]}` };
-  const url = pr.out.split("\n").find((l) => /^https?:\/\//.test(l.trim()))?.trim() ?? pr.out;
-  return { ok: true, message: `Opened a draft PR for ${branch} on ${gh0.repo}.`, ref: url };
+  const prUrl = (t: string) => t.split("\n").map((l) => l.trim()).find((l) => /^https?:\/\/\S+\/pull\/\d+$/.test(l));
+  // A PR for this branch that is open already (the task opened it itself) is the answer, not a failure.
+  const open = !pr.ok && /already exists/i.test(pr.err) ? prUrl(pr.err) : undefined;
+  if (open) return { ok: true, message: `${on}, and its PR is open already.`, ref: open };
+  if (!pr.ok) return { ok: false, message: `${on}, but gh couldn't open the PR: ${pr.err.split("\n")[0]}` };
+  return { ok: true, message: `Opened a draft PR for ${branch} on ${gh0.repo}${already ? " (the branch was already there)" : ""}.`, ref: prUrl(pr.out) ?? pr.out.split("\n").find((l) => /^https?:\/\//.test(l.trim()))?.trim() ?? pr.out };
 }

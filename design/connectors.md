@@ -1058,6 +1058,23 @@ broker speaks only MCP.
   already holds can be pasted as the key, as JSON (the import path). The broker's requests carry
   `User-Agent: Ducter/<version>` (Cloudflare refuses some default agents: `blocked`, error 1010).
   Code: `packages/core/src/mcp-oauth.ts`; first user: the calling connection (`phone.md`).
+- **MCP OAuth 2.1 in the browser (D955, #578, built):** a server whose authorization
+  server has no device endpoint but an `authorization_endpoint` is signed in the way the MCP spec
+  itself describes, authorization code with PKCE (S256), `state` and `resource`. The redirect is
+  the address the person's own client reached Ducter at (its socket's Origin: the page's origin on
+  the web and the phone, the address the Mac app dialed) plus `/oauth/callback`, so a browser on
+  that device can come back; a public client is registered for exactly that redirect (RFC 7591).
+  The card (**在浏览器里登录 {name} / Sign in to {name} in your browser**) shows only **打开登录页 /
+  Open the sign-in page** and the wait, no code or QR, under the add form on the web, on top of
+  Accounts on the Mac, never under Calls. `/oauth/callback` is answered before the device gate (the
+  browser has no device token): only the one waiting sign-in's random `state` counts, once, within
+  ten minutes, and the code is worthless without the verifier the home keeps. The page says how it
+  ended in one line on Ducter's paper. Tokens, refresh and revoke as above. Device code still wins
+  when a server offers both (the person may approve on their phone). *Not yet:* a server without
+  registration (a client id made by hand), an address that is plain http and not this computer
+  (the spec allows only https or localhost redirects; the start is refused and the card says it
+  failed), a Sign in again button on a non-phone card, and a paste-the-address fallback for a
+  browser that can't reach Ducter's address.
 - **Read-only server variants** (GitHub `/readonly`, Linear `/readonly`) back the watchers.
 - **A server that says it only reads (D828, #422).** An MCP server whose `initialize`
   instructions say the connection is read-only (X's `https://api.x.com/mcp?read_only=true`) makes its

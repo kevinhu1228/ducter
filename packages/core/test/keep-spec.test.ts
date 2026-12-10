@@ -493,6 +493,24 @@ describe("reconcile: the file wins, one way", () => {
     expect(asks(core, k.keepId).at(-1)!.question).toContain(`its instructions are ${n} characters long, and the most is 2000`);
   });
 
+  test("plan reads the file it is given: a fixed file plans, and the copy that didn't read is named as context (2026-12-09)", async () => {
+    // hel, 2026-12-09: the file was fixed (1977 characters), yet plan printed 2097, the length of
+    // the commit Ducter had refused, as if the file being planned were broken.
+    const { core, k, github, text, commit: good } = await bound();
+    const long = `${text.trimEnd()}\n\n${"Check each pull request's CI, and say what failed. ".repeat(48)}\n`;
+    const n = (parseKeepSpec(long) as { long: { n: number } }).long.n;
+    const bad = github.write(long);
+    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
+    const fixed = edited(text, /max-per-day: 10/, "max-per-day: 8");
+    const [row] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: PATH, text: fixed, base: fixed }]);
+    expect(row!.error).toBeUndefined();
+    expect(row!.act).not.toBe("unreadable");
+    expect(row!.standing).toMatchObject({ kind: "unreadable", commit: bad, running: good, long: { n, max: 2000 } });
+    // The file given is the broken one: its own row says why, with its own length.
+    const [own] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: PATH, text: long, base: long }]);
+    expect(own).toMatchObject({ act: "unreadable", error: { message: expect.stringContaining(`(they are ${n})`) } });
+  });
+
   test("a deleted file pauses the Keep, with one line naming the commit and one ask (D831)", async () => {
     const { core, k, github } = await bound();
     const commit = github.remove();
@@ -517,14 +535,17 @@ describe("reconcile: the file wins, one way", () => {
 });
 
 describe("talk on a bound Keep", () => {
-  test("“from now on” is answered with where the rule lives and an offer to draft the PR; never applied", async () => {
+  test("“from now on” is answered with where the rule lives and the way to its PR (keep_change rule, D946); never applied", async () => {
     const { core, k } = await bound();
     const before = core.keeps!.get(k.keepId)!;
     const lines = edits(core, k.keepId).length;
     const r = (await core.mcp.call({ role: "partner" }, "keep_change", { id: k.keepId, also: "以后只发 /lgtm" })) as { ok: boolean; ruleLivesIn?: string; applied?: boolean; tell?: string };
     expect(r).toMatchObject({ ok: false, ruleLivesIn: `${REPO}/${PATH}`, applied: false });
     expect(r.tell).toContain("pull request");
-    expect(r.tell).toContain("only after they say yes");
+    expect(r.tell).toContain("keep_change again with rule");
+    // D946: a rule change quotes the person's own words: words they never said open nothing.
+    const notTheirs = (await core.mcp.call({ role: "partner" }, "keep_change", { id: k.keepId, rule: { file: PATH, find: "x", replace: "y", said: "以后只发 /lgtm" } })) as { ok: boolean; opened?: boolean };
+    expect(notTheirs).toMatchObject({ ok: false, opened: false });
     for (const c of [{ until: "#11230 合并" }, { cap: 3 }, { speaks: "只在能合并时说" }]) expect(((await core.mcp.call({ role: "partner" }, "keep_change", { id: k.keepId, ...c })) as { ok: boolean }).ok).toBe(false);
     expect(core.keeps!.get(k.keepId)!.said).toBe(before.said);
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBeUndefined();

@@ -370,6 +370,8 @@ type Decision struct {
 	Sender *SenderAsk `json:"sender,omitempty"`
 	// HoldLabel (D334): Hold's own words when the card's code names them.
 	HoldLabel string `json:"holdLabel,omitempty"`
+	// AfterGo (D950): one short sentence of what the person's own Go also did, after their answer.
+	AfterGo string `json:"afterGo,omitempty"`
 	// Always (D601): its Go is a standing action a tap may keep: the card
 	// shows 以后这类直接做 / Always do this beside Go; Often leads with GQ4's offer.
 	Always *AlwaysAsk `json:"always,omitempty"`

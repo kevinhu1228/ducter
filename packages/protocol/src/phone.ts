@@ -155,10 +155,17 @@ export interface PhoneView {
   rails?: { cap: boolean; sampling: boolean; shared: boolean };
 }
 
-/** The device sign-in in progress (RFC 8628): what Settings shows while the owner approves on their phone. */
+/**
+ * A sign-in to a remote MCP server in progress: what Settings shows while the owner approves. By
+ * device code (RFC 8628, D193): a code and a link the owner may open on their phone. In the browser
+ * (D955): only the server's sign-in page (`verifyUrl`), opened on this device; the page
+ * sends the owner back to Ducter, and no code or QR is shown.
+ */
 export interface SignInView {
   url: string; // the MCP address being connected
   name: string; // "Tuwa"
+  /** Absent: device (a home before D955). */
+  kind?: "device" | "browser";
   state: "waiting" | "done" | "denied" | "expired" | "failed";
   userCode?: string;
   verifyUrl?: string; // where to enter the code

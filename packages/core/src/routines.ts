@@ -33,7 +33,7 @@ import { intlLocale, langOfText } from "./lang.ts";
 import type { LogStore, Runner } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import { isActive, type CoreRegistry } from "./registry.ts";
-import { describeTrigger, nextFirings, periodMs, validateTimeTrigger } from "./schedule.ts";
+import { describeTrigger, nextFirings, periodMs, validateTimeTrigger, validateWindow } from "./schedule.ts";
 import { kindOf, type ArmInput, type Waiters } from "./waiters.ts";
 import { BODY_NOTE_PREFIX } from "./loadout.ts";
 import { actingPersona } from "./acting.ts";
@@ -845,6 +845,7 @@ export function createRoutines(opts: {
       ...(t.check ? { check: t.check } : {}),
       ...(t.event ? { event: t.event } : {}),
       ...(t.judge ? { judge: t.judge } : {}),
+      ...(t.window && t.watch ? { window: t.window } : {}),
     };
     try {
       s.waiterId = waiters.arm({ ...input, ...(t.watch ? {} : { held: Boolean(s.lastRun && s.lastRun.state !== "skipped") }) }).waiterId;
@@ -1309,7 +1310,9 @@ export function createRoutines(opts: {
         const bad = validateTimeTrigger(t);
         if (bad) throw new Error(bad);
       } else if (!t.check && !t.event && !t.watch) throw new Error("a condition needs a check, an event or a watch to look at");
-      else if (t.watch && (t.check || t.event || t.judge)) throw new Error("a watch stands alone: no check, event or judge with it");
+      else if (t.watch && (t.check || t.event)) throw new Error("a watch stands alone: no check or event with it (a judge and a window may come with it)");
+      else if (t.window && !t.watch) throw new Error("a window of hours is for a watch only");
+      else if (t.window && validateWindow(t.window)) throw new Error(validateWindow(t.window)!);
       const lang = input.language ?? langOfText(name, input.brief);
       const now = clock.now();
       const pid = input.place && projectOf ? await projectOf(input.place).catch(() => undefined) : undefined;
@@ -1351,7 +1354,9 @@ export function createRoutines(opts: {
         const bad = validateTimeTrigger(t);
         if (bad) throw new Error(bad);
       } else if (!t.check && !t.event && !t.watch) throw new Error("a condition routine needs a check, an event or a watch to look at");
-      else if (t.watch && (t.check || t.event || t.judge)) throw new Error("a watch stands alone: no check, event or judge with it");
+      else if (t.watch && (t.check || t.event)) throw new Error("a watch stands alone: no check or event with it (a judge and a window may come with it)");
+      else if (t.window && !t.watch) throw new Error("a window of hours is for a watch only");
+      else if (t.window && validateWindow(t.window)) throw new Error(validateWindow(t.window)!);
       const lang = input.language ?? langOfText(name, input.brief);
       const now = clock.now();
       const pid = input.place && projectOf ? await projectOf(input.place).catch(() => undefined) : undefined;

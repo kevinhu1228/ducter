@@ -746,6 +746,13 @@ The run keeps one task: when the owner asks their partner about the run's work o
 (its branch, tags, a push), the partner tells the run's own task (task_send, which takes an ended one
 up again and puts its next outcome in the thread), never a second task. task_open refuses work that
 names the run or answers it, and weighs the first open once while a run is on hand (D939 D).
+The partner's own questions about a run are the thread's too: a card it asks the owner is said there
+as waiting on them, and the owner's answer in Ducter follows it there (C). Before it asks, the latest
+words of the thread are in front of it, the owner's own marked as theirs; if the owner already said
+yes there, the partner tells the run to go on and asks nothing (the model judges whether the words
+cover the step). A step in another repository is still the run's (it works in fresh clones); a push
+its file doesn't list is said with the one line the file would need under `push:`. The second reader
+(另一个 AI 看过) reads a run against those same latest words, not only the first ask.
 
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
@@ -859,10 +866,11 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   reply in a thread it was called into. An addressed post is never read first: it was asked. A post
   nobody addressed to it is ignored in silence. Who is addressed is the chat app's mention, so code
   decides it; what it asks is the Auto's to judge.
-- **Context in its thread.** A reply in its thread that @-mentions only someone else reaches it as
-  context, never answered: into the task at work, marked `"addressed": "others"` and **（说给别人的，供参考，不用回）
-  / (said to someone else: context, not for you to answer)**; after the task ended it opens nothing and
-  rides along with the next word that reopens it (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
+- **Context in its thread (D953).** While the thread's item is open, every reply in it reaches its task,
+  at work or between rounds; one that @-mentions only someone else is marked `"addressed": "others"`
+  and **（这句 @ 的是别人，不是你；是不是要你做，你来判断） / (this @-mentions someone else, not you; judge
+  whether it is yours to do)**: code says who was mentioned, the task judges what it asks. After the
+  item ended it opens nothing and rides along with the next word that reopens it (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
   thread (context):**).
 - **Who can say yes.** Every envelope says who spoke as the chat app says it; the task's brief says
   that whoever the Auto's words name can say yes, else its owner, and that a yes from anyone else

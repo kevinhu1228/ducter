@@ -877,11 +877,17 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 	// D929: the row under the words is measured first, so it stands on one
 	// line and gives way in one order (cmpFit): the hints, the ring's word, the agent, the
 	// effort's word; the model's name last.
-	hints := strings.TrimSpace(draft) == "" && !a.composerNarrow() && !warmOf(task, meterOfTask(task))
+	// The hint shows only while the box has the keyboard (calm at rest), and
+	// only where it fits beside what the row already holds: it never makes
+	// the row give anything up, so nothing moves when the box takes focus.
+	hints := strings.TrimSpace(draft) == "" && !a.composerNarrow() && !warmOf(task, meterOfTask(task)) && a.ctune.focused == task.ID
 	a.ctune.fit = 0
 	if w := a.tpage.colW; w > 0 {
 		rowW := min(w-2*padX, readMeasure) - 2*t.S2
-		a.ctune.fit = a.cmpFit(c, task, rowW, hints, working)
+		a.ctune.fit = a.cmpFit(c, task, rowW, false, working)
+		if hints && a.cmpFit(c, task, rowW, true, working) > a.ctune.fit {
+			hints = false
+		}
 	}
 	defer func() { a.ctune.fit = 0 }()
 	ui.Row(c).Justify(ui.Center).Padding(t.S2, padX, t.S4, padX).Children(func() {
@@ -914,7 +920,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 					end: func() {
 						// D677: how the box is steered, while it is empty: / and ⌘L in drawn caps.
 						// They give way first: to a narrow column and to the warm ring's offer.
-						if hints && !a.cmpDrops(cmpDropHints) {
+						if hints && !a.composerNarrow() {
 							a.composerHints(c)
 						}
 						if working && a.roundButton(c, a.L.T("task.action.pause"), btnSecondary, drawStop) {
@@ -969,6 +975,14 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 			// D685: typing into a column gives it the keyboard (its head rises).
 			if box.FocusWithin() && a.TaskID != task.ID {
 				a.FocusColumn(task.ID)
+			}
+			switch focused := box.FocusWithin(); {
+			case focused && a.ctune.focused != task.ID:
+				a.ctune.focused = task.ID
+				c.Invalidate() // the hint comes with the keyboard
+			case !focused && a.ctune.focused == task.ID:
+				a.ctune.focused = ""
+				c.Invalidate()
 			}
 		})
 	})

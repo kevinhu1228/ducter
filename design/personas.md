@@ -333,9 +333,12 @@ can do or what its states mean.
   small steps, and greets the person there by the name they gave it (its first screen, D497). Reduce
   Motion: no breath, blink, hop or walk; the chosen one still stands raised.
 - **Changing later:** Settings › 伙伴, each partner's row (the default's too, and the only one's,
-  D568): the row rests as the figure it has; **改一下 / Change** opens it in place (D582) with
-  **它的样子 / How it looks**, a 3 × 2 picker above its colours, each figure shown in that partner's
-  colour; free, at once, any time. The partner answers in its new
+  D568): the row rests as the figure it has; **改一下 / Change** opens it in place (D582). There its
+  figure opens large (D956, #588): the shared pose cell, heard as **放大看 / See it large** and
+  its name, opens the picture viewer on its six states on both papers (D867's, changing nothing).
+  **它的样子 / How it looks** says the figure it wears by name, and **换个样子 / Change look** opens
+  the 3 × 2 picker above its colours, each figure shown in that partner's colour; free, at once, any
+  time. The partner answers in its new
   shape: its small figure where the said line's pebble pops, and **好，我现在是{figure}了，还是我。/
   There: I'm {figure} now. Still me.** (settings.md, D296).
   The open row also holds **移除 / Remove** (not the default's), at the far end across from **好 / Save**,
@@ -516,10 +519,13 @@ made from a file").
     draws the kept frames at once when the home lists the figure the same way, and the home's own
     replace them when they come; a figure the home no longer lists is let go. With nothing kept,
     until the frames come, or when they can't be had, the pebble stands in.
-  - **How it looks (D800 (7), Mac and web):** in a partner's open row the folders the person
-    added come first, each a chip like the six, named by its folder and drawn from its idle; the one
-    it wears is chosen, and every usable folder stays there, so a figure picked away can be picked
-    back. Seven or eight chips stand in two rows of four. The add form's meeting stays the six.
+  - **How it looks (D800 (7), D956, Mac and web):** behind 换个样子 in a partner's open
+    row the folders the person added come first, as their own group **你加的样子 / Your figures**
+    (up to four a row, three on a phone, each chip wider so its name takes two lines before it is
+    cut), then **自带的样子 / Built-in figures**, the six in 3 × 2; each folder a chip named by its
+    folder and drawn from its idle; the one it wears is chosen, and every usable folder stays there,
+    so a figure picked away (an earlier look kept after a redraw, D860) can be picked back. With no
+    folder there are no group names, only the six. The add form's meeting stays the six.
   - **CLI (`ducter partner`):** `kit [--json]` prints the partner kit with this home's real figures
     folder; `figures`, `figures check|add`; `check`, idempotent `import`, `create`. Every line in zh
     and en. An import while the home runs reaches every open app within a second. A fresh single-partner
@@ -573,7 +579,8 @@ clay owl".
    hole shows before the person answers (#374's run). The state is said under it; ←/→, the side
    arrows or a swipe step through the six; Esc, a tap beside the grounds, Back or ⌘W close, the
    figures shrinking back into the face. It has no Add it, Wear it or Not now and sends nothing: the
-   card's Go stays the person's own tap on the card.
+   card's Go stays the person's own tap on the card. A partner already added opens the same viewer
+   from its figure in its open row in Settings › 伙伴 (D956).
 5. **Add it** is the person's own Go (never by the partner, never by a default; the answer wakes no
    partner turn). Core installs the figure (`CustomFigures.install`, the CLI's `figures add`, a slug
    from the figure's name, the same slug again for this draft) and imports the file with that figure

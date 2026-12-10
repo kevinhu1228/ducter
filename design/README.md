@@ -33,6 +33,7 @@ renders it at `/docs`.
 | [`onboarding.md`](onboarding.md) | The first five minutes, on a Mac and on a server |
 | [`ui.md`](ui.md) | Themes, tokens, zoom levels, the visual language |
 | [`glossary-review-2026-11-09.md`](glossary-review-2026-11-09.md) | Why each shown word is worded the way it is (D66) |
+| [`auto-debug.md`](auto-debug.md) | D946: debug an Auto from where it stopped: what stopped it (with its link), change this rule as a pull request, the running run told when its rules change |
 | [`scenarios.md`](scenarios.md) | Which scenarios are designed and built, and how they were checked |
 | [`flows/`](flows/) | Step-by-step flows by area (setup, kinds of work, decisions, steering, safety, results) and the open questions |
 

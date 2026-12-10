@@ -6,6 +6,7 @@ import { letGoPr, prIdentity } from "@ducter/protocol/src/owned.ts";
 import { directTurn } from "./direct.ts";
 import { normalizePicks, pickKey, PICK_LIMITS } from "@ducter/protocol/src/picks.ts";
 import { DEVICE_CODE_MINUTES, deviceFlowIn } from "@ducter/protocol/src/device-signin.ts";
+import { RULE_ALSO_MAX, RULE_QUOTE_MAX, type AutoStop, type RuleEdit } from "@ducter/protocol/src/auto-stop.ts";
 
 const SUMMARY_MAX = 600;
 const STATES = ["progress", "needs_input", "blocked", "done", "failed"] as const;
@@ -74,7 +75,7 @@ export const reportToMainSchema = {
     },
     asks: {
       type: "array",
-      description: "Only when your brief lists the things asked: each one's state, in that order, with a short note of what came of it.",
+      description: "Only when your brief lists the asks: each one's state, in that order, with a short note of what came of it.",
       items: {
         type: "object",
         properties: { state: { type: "string", enum: STATES }, note: { type: "string" } },
@@ -85,13 +86,13 @@ export const reportToMainSchema = {
       type: "array",
       maxItems: MEDIA_LIMITS.perReport,
       description:
-        "Files the user should see with this report, as paths: a screenshot that shows the result, a picture you generated or drew, a file you made for them. They appear in the conversation. Only what shows the outcome or what they asked to see, never everything you read or tried. Paths in your working folder, the evidence folder your brief names, or where your image tool saved a picture. A file outside those is not sent: copy it into the evidence folder and report again.",
+        "Files the user should see with this report, as paths, shown in the conversation: a screenshot of the result, a picture or file you made for them. Only what shows the outcome or what they asked for, never everything you tried. Paths in your working folder, the evidence folder your brief names, or where your image tool saved it; any other file is not sent, so copy it into the evidence folder first.",
       items: { type: "string" },
     },
     picks: {
       type: "array",
       maxItems: PICK_LIMITS.offered,
-      description: "Only when your brief asks you to find places for the user to visit themselves: each a link, what is asked there, why it fits them, fit 3 (strong) to 1, heat, post time (ISO), and an optional short reply they could post (never sent).",
+      description: "Only when your brief asks for places the user visits themselves: each a link, what is asked there, why it fits them, fit 3 (strong) to 1, heat, post time (ISO), and an optional short reply they could post (never sent).",
       items: {
         type: "object",
         properties: { url: { type: "string" }, asked: { type: "string" }, why: { type: "string" }, fit: { type: "number" }, points: { type: "number" }, replies: { type: "number" }, at: { type: "string" }, draft: { type: "string" } },
@@ -99,6 +100,26 @@ export const reportToMainSchema = {
       },
     },
     picks_asked: { type: "number", description: "Only if the brief asks for other than five picks" },
+    // D946: only in an Auto's run (its brief says when); Ducter builds the link, checks the path.
+    rule: {
+      type: "object",
+      description: "Auto run: the rule that stops you",
+      properties: { file: { type: "string" }, section: { type: "string" }, line: { type: "number" }, quote: { type: "string" } },
+      required: ["file", "quote"],
+    },
+    check: { type: "object", description: "Auto run: an outside check that refused", properties: { name: { type: "string" }, url: { type: "string" } }, required: ["name"] },
+    rule_change: {
+      type: "object",
+      description: "Auto run: a rule its owner set; also: its other edits",
+      properties: {
+        said: { type: "string", description: "verbatim" },
+        file: { type: "string" },
+        find: { type: "string" },
+        replace: { type: "string" },
+        also: { type: "array", items: { type: "object", properties: { file: { type: "string" }, find: { type: "string" }, replace: { type: "string" } } } },
+      },
+      required: ["said", "file", "find", "replace"],
+    },
     remember: {
       type: "array",
       maxItems: 3,
@@ -242,7 +263,33 @@ export function normalizeReport(taskId: string, raw: any, o: { seenPicks?: Reado
     : [];
   // D830: picks kept as Ducter keeps them: checked, one per thread, none picked before, ranked, cut.
   const picks = normalizePicks(args?.picks, { seen: o.seenPicks, asked: args?.picks_asked });
-  return { taskId, state, summary, questions, evidence, ...(remember.length ? { remember } : {}), ...(asks.length ? { asks } : {}), ...(letGo.length ? { letGo } : {}), ...(picks.length ? { picks } : {}) };
+  const named = normalizeAutoNamed(args);
+  return { taskId, state, summary, questions, evidence, ...(remember.length ? { remember } : {}), ...(asks.length ? { asks } : {}), ...(letGo.length ? { letGo } : {}), ...(picks.length ? { picks } : {}), ...named };
+}
+
+/** D946: an Auto's run's own word on what stopped it (a rule, a check) and a rule its owner said in the thread, bounded; never a `stop` (Ducter's). */
+export function normalizeAutoNamed(args: any): Pick<Bodies["report"], "rule" | "check" | "ruleChange"> {
+  const s = (x: unknown, n: number) => (typeof x === "string" ? cut(x.replace(/\s+/g, " ").trim(), n) : "");
+  const out: Pick<Bodies["report"], "rule" | "check" | "ruleChange"> = {};
+  const r = args?.rule;
+  if (r && typeof r === "object" && s(r.file, 300) && s(r.quote, RULE_QUOTE_MAX)) {
+    const line = Number(r.line);
+    out.rule = { file: s(r.file, 300), quote: s(r.quote, RULE_QUOTE_MAX), ...(s(r.section, 120) ? { section: s(r.section, 120) } : {}), ...(Number.isInteger(line) && line > 0 && line < 100_000 ? { line } : {}) };
+  }
+  const c = args?.check;
+  if (c && typeof c === "object" && s(c.name, 120)) {
+    const url = typeof c.url === "string" && /^https:\/\/[^\s]+$/.test(c.url.trim()) && c.url.trim().length <= 500 ? c.url.trim() : undefined;
+    out.check = { name: s(c.name, 120), ...(url ? { url } : {}) };
+  }
+  const w = args?.rule_change;
+  // The text itself is kept as written (line breaks count in a file); only bounded.
+  const raw = (x: unknown, n: number) => (typeof x === "string" && x.length <= n ? x : "");
+  if (w && typeof w === "object" && raw(w.said, 2000).trim() && s(w.file, 300) && raw(w.find, 4000) && typeof w.replace === "string" && w.replace.length <= 8000) {
+    // D957: the other edits the same rule needs, each bounded like the first; a malformed one drops the change.
+    const also = Array.isArray(w.also) ? w.also.slice(0, RULE_ALSO_MAX).map((e: { file?: unknown; find?: unknown; replace?: unknown }) => (e && typeof e === "object" && s(e.file, 300) && raw(e.find, 4000) && typeof e.replace === "string" && e.replace.length <= 8000 ? { file: s(e.file, 300), find: e.find as string, replace: e.replace } : undefined)) : [];
+    if (!also.some((e: unknown) => !e)) out.ruleChange = { said: w.said.trim(), file: s(w.file, 300), find: w.find, replace: w.replace, ...(also.length ? { also: also as RuleEdit[] } : {}) };
+  }
+  return out;
 }
 
 /** D206: the paths a report shows, cut to the limit; empty ones dropped. */
@@ -253,6 +300,11 @@ export function normalizeShow(v: unknown): string[] {
 }
 
 export interface TaskToolOptions {
+  /** D946: an Auto's run's stop, named (core's auto-stop.ts): Ducter's own gate, or the rule or check
+   *  the task named with the link code built. Absent, or not an Auto's run: no stop. */
+  autoStop?(taskId: string, body: Bodies["report"]): Promise<AutoStop | undefined>;
+  /** D946 phase 2: a rule the owner said in the run's thread, opened as a pull request by Ducter: the words back to the task. */
+  ruleChange?(taskId: string, change: NonNullable<Bodies["report"]["ruleChange"]>): Promise<string>;
   /** D439: a document the report shows is checked page by page (core's doc-check.ts): words back
    *  to the task once instead of reporting, else what is still so (and the media paired: an Office
    *  file with its PDF). Absent: every report as it is. */
@@ -382,6 +434,16 @@ export function registerTaskTools(core: CoreApi, opts: TaskToolOptions = {}): vo
         const runs = gluedRuns(body.summary).slice(0, 3).join(", ");
         return `Not sent yet: this summary reads as your own notes (${runs}), and the user reads it as it is. Call report_to_main again with the same state, written for them in their language: the result in one plain sentence, then at most a few short lines, ordinary spacing, numbers with their units, and none of your own counters, round numbers or ids.`;
       }
+      // D946: an Auto's run that stops or asks: which gate or rule, named by code (its link built
+      // from the Auto's repository and applied commit, never the task's), before anything reads it.
+      if (opts.autoStop && (body.state === "needs_input" || body.state === "blocked" || body.state === "failed" || body.rule || body.check)) {
+        const stop = await inTime(opts.autoStop(ctx.taskId, body));
+        if (stop) body.stop = stop;
+      }
+      // D946 phase 2: a rule the owner said in the run's thread: Ducter opens it as a pull request
+      // (its own writer, never this task), once its words are checked as the owner's.
+      let ruleNote = "";
+      if (body.ruleChange && opts.ruleChange) ruleNote = ` ${await opts.ruleChange(ctx.taskId, body.ruleChange).catch((err) => `The rule change wasn't opened: ${(err as Error).message}.`)}`;
       const persona = core.tasks.get(ctx.taskId)?.persona;
       // D602: what it lets go is let go now, whatever the report's state (each PR's next owned_news).
       const at = new Date().toISOString();
@@ -471,8 +533,8 @@ export function registerTaskTools(core: CoreApi, opts: TaskToolOptions = {}): vo
       core.tasks.setState(ctx.taskId, ATTENTION[body.state], card?.residency ?? "hot");
       const notShown = refused.length ? ` Not shown: ${refused.join("; ")}.` : "";
       return body.state === "progress"
-        ? `Reported.${notShown}${notLetGo}${backNote} Keep working.`
-        : `Reported.${notShown}${notLetGo}${backNote} End your turn now; any answer will arrive as a new message.`;
+        ? `Reported.${notShown}${notLetGo}${backNote}${ruleNote} Keep working.`
+        : `Reported.${notShown}${notLetGo}${backNote}${ruleNote} End your turn now; any answer will arrive as a new message.`;
     },
   );
   core.mcp.register("task", "checkpoint", "Record where the work stands after a meaningful step.", checkpointSchema, async (args, ctx) => {

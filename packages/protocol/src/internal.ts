@@ -197,6 +197,12 @@ export interface CoreApi {
   freshLook?: { take(taskId: string, body: import("./index.ts").Bodies["report"], also?: { words: string; found: string }): boolean; readonly heldWords: string; readonly heldWithDocWords?: string; waiting?(taskId: string): boolean };
   /** D439: a document a done report shows, checked page by page (core/src/doc-check.ts); absent in tests and stubs. */
   docCheck?(taskId: string, body: import("./index.ts").Bodies["report"]): Promise<{ again?: string; againFound?: string; doc?: import("./doc-bar.ts").DocCheck; media?: import("./media.ts").MediaRef[] } | undefined>;
+  /** D946: an Auto's run's stop, named (core/src/auto-stop.ts); undefined when the task isn't an Auto's run or nothing names it. */
+  autoStop?(taskId: string, body: import("./index.ts").Bodies["report"]): Promise<import("./auto-stop.ts").AutoStop | undefined>;
+  /** D946: a run of a file-bound Auto: its rule files and the commit they are read at (the brief's section). */
+  autoRunOf?(taskId: string, forAuto?: string): { title: string; repo: string; files: string[]; commit: string } | undefined;
+  /** D946 phase 2: a rule the owner said in an Auto's run's thread, opened as a pull request; the words back to the task. */
+  autoRuleChange?(taskId: string, change: NonNullable<import("./index.ts").Bodies["report"]["ruleChange"]>): Promise<string>;
   /** D444: the memories Ducter took back at this user message's words (别记这个), for the partner's line under them. D669 (#4): failed marks one Mem refused, so it is still kept. */
   takenBackFrom?(seq: number): { seq: number; title: string; failed?: true }[];
   /** D669 (#4): resolves when the take-back's undo calls for these words have answered (at once for any other message), so the partner's fact is never a guess. */
@@ -281,7 +287,7 @@ export interface CoreApi {
     setMail(fn: ((inbox: string, text: string, messageId: string) => Promise<{ ok: true; messageId: string } | { ok: false; unknown?: boolean }>) | undefined): void;
   };
   /** D883: the tasks working on a bound channel's item (core/src/channel-door.ts); their outcome goes into the thread by code. */
-  channelDoor?: { taskOf(taskId: string | undefined): { messageId: string; helper: string } | undefined; /** D939 (D): the partner took an ended item's task up again (D934). */ reopened?(taskId: string): void };
+  channelDoor?: { taskOf(taskId: string | undefined): { messageId: string; helper: string } | undefined; /** D939 (D): the partner took an ended item's task up again (D934). */ reopened?(taskId: string): void; /** D939 (2026-12-09): the partner asked the owner about this run: said in its thread too. */ partnerAsked?(taskId: string, decisionId: string, question: string): Promise<boolean> };
   /** D413: what the person said may go without asking. D495: recorded by the partner's without_asking tool. */
   standing?: {
     list(): import("./standing.ts").StandingView[];

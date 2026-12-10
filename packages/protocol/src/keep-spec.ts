@@ -214,6 +214,9 @@ export interface KeepSpecBinding {
   /** D846: the file's owner, documents and records as applied, so a later look compares the file
    *  with what runs rather than with nothing (read for older files; D909). */
   neo?: { owner?: string; policy?: string[]; records?: string; backup?: string };
+  /** D946 phase 4: each policy document's blob as last seen (its path from the repository's root):
+   *  a new blob tells the Auto's live runs to read its rules again. */
+  policyBlobs?: Record<string, string>;
 }
 
 /** The fields a file holds, by their names in the file. */
@@ -1720,4 +1723,32 @@ export interface KeepAdoptPlan {
   fields: KeepSpecDiff["fields"];
   /** Already bound to this file (adopting again changes nothing). */
   already?: true;
+}
+
+/** D939: a GitHub `owner/repo` from a clone's origin URL (https, scp-like or ssh); undefined for anything else. */
+export function githubRepoOfUrl(url: string): string | undefined {
+  const u = url.trim();
+  const m =
+    u.match(/^https:\/\/(?:[^@/]*@)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i) ??
+    u.match(/^git@github\.com:([\w.-]+)\/([\w.-]+?)(?:\.git)?$/i) ??
+    u.match(/^ssh:\/\/git@github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i);
+  return m ? `${m[1]}/${m[2]}` : undefined;
+}
+
+/**
+ * D939 (2026-12-09, the website patch): the `ducter: push` line an Auto's file would need for a
+ * task to push this ref of this repository by itself, or undefined when the list already covers it
+ * (or no entry could: main and the like). A branch under a folder is named by its folder
+ * (`release/0.10.133` → `refs/heads/release/*`), a plain one as itself.
+ */
+export function pushLineNeeded(allow: readonly string[], repo: string, ref: string): string | undefined {
+  const covered = allow.some((e) => {
+    const [r, p] = e.trim().split(/\s+/);
+    return !!r && !!p && r.toLowerCase() === repo.toLowerCase() && pushRefMatches(p, ref);
+  });
+  if (covered) return undefined;
+  const segs = ref.split("/");
+  const wide = segs.length > 3 ? `${repo} ${segs.slice(0, -1).join("/")}/*` : undefined;
+  for (const line of [wide, `${repo} ${ref}`]) if (line && !pushEntryError(line)) return line;
+  return undefined;
 }

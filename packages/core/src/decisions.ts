@@ -381,6 +381,8 @@ export function createDecisions(opts: {
           ...(r.look?.left.length ? { look: { by: r.look.by, left: r.look.left } } : {}),
           // D587: a direct done's own ask: nobody relays it, its card says it.
           ...(r.direct && r.state === "done" ? { direct: true as const } : {}),
+          // D946: an Auto's run: which gate or rule stopped it, on its card (Change this rule beside it).
+          ...(r.stop ? { stop: r.stop } : {}),
         };
         // D780: a marked task's step card: the person's own Go only (no default, no standing go, no
         // Always do this, never by voice), and its why on the card. Ducter takes a gated step itself.

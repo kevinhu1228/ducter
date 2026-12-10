@@ -6,7 +6,9 @@
 // beside the grounds, a swipe down, Back); no zoom tools and no Save or Copy (a draft's frames are
 // not pictures of the conversation). It grows out of the face tapped and shrinks back into the face
 // shown; under reduced motion it only fades. It never answers the card: the card's Go stays the
-// person's own tap on the card.
+// person's own tap on the card. D956 (#588): a partner the person already has opens the
+// same way from its open row in Settings › 伙伴 (its six states, from its figure there); it changes
+// nothing there either.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { PartnerPose } from "@ducter/protocol/src/partners.ts";
 import { A } from "./app.ts";
@@ -28,19 +30,21 @@ if (typeof addEventListener === "function") addEventListener("pointerdown", (e: 
 /** The face on the card a pose stands as (where it grows from and goes back to): the copy of the
  *  card it was opened from (its place among the copies), else the first. */
 const tileOf = (card: string, p: PartnerPose, nth = 0) => {
-  const all = document.querySelectorAll?.<HTMLElement>(`[data-pose-tile="${`${card}:${p}`.replace(/["\\]/g, "")}"] .avatar`) ?? [];
+  const all = document.querySelectorAll?.<HTMLElement>(`[data-pose-tile="${`${card}:${p}`.replace(/["\\]/g, "")}"] :is(.avatar, .stone)`) ?? [];
   return all[nth] ?? all[0] ?? null;
 };
 
 /** Opens the viewer on one pose of a card. */
 export function openPoses(set: NonNullable<ViewerState["poses"]>, pose: PartnerPose) {
-  const all = [...(document.querySelectorAll?.<HTMLElement>(`[data-pose-tile="${`${set.card}:${pose}`.replace(/["\\]/g, "")}"] .avatar`) ?? [])];
+  const all = [...(document.querySelectorAll?.<HTMLElement>(`[data-pose-tile="${`${set.card}:${pose}`.replace(/["\\]/g, "")}"] :is(.avatar, .stone)`) ?? [])];
   const hit = (r: DOMRect) => !!pressAt && pressAt.x >= r.left && pressAt.x <= r.right && pressAt.y >= r.top - 12 && pressAt.y <= r.bottom + 12;
   const nth = Math.max(0, all.findIndex((el) => hit(el.getBoundingClientRect())));
   const tile = all[nth];
   A.viewer = { items: [], index: Math.max(0, set.list.indexOf(pose)), ctx: { kind: "conv" }, poses: { ...set, nth }, ...(tile ? { from: tile.getBoundingClientRect() } : {}) };
   A.changed();
 }
+// D956 (#588): Settings' partner row opens its figure here too, through A (no import cycle).
+A.openPoses = openPoses;
 
 /** The pose that lays a figure of rect f over the face at tile (moved and scaled about centres). */
 function onto(tile: DOMRect, f: DOMRect): string {
@@ -90,7 +94,7 @@ export function PoseViewer() {
   const close = () => {
     if (!v || !set || !pose || closing) return;
     const done = () => {
-      document.querySelectorAll<HTMLElement>("[data-pose-tile] .avatar").forEach((a) => a.style.visibility && (a.style.visibility = ""));
+      document.querySelectorAll<HTMLElement>("[data-pose-tile] :is(.avatar, .stone)").forEach((a) => a.style.visibility && (a.style.visibility = ""));
       A.viewer = undefined;
       setClosing(false);
       A.changed();

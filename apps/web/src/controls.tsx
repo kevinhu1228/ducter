@@ -696,6 +696,18 @@ export function Choice(p: { label: string; on: boolean; onClick: () => void; chi
   );
 }
 
+/** The clock mark beside a waiting line (the Mac's `drawClock`): a ring and its two hands, stroked
+ *  in the line's own ink, never filled. */
+export function ClockMark(p: { size?: number }) {
+  const n = p.size ?? 16;
+  return (
+    <svg class="clock-mark" width={n} height={n} viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M8 4.5V8l2.5 1.8" />
+    </svg>
+  );
+}
+
 /**
  * D705 (issue 284): the choice mark at a row's trailing edge: an empty ring at rest, filled
  * with the check once picked (the Mac's `choiceMark`). The ring is the affordance a touch screen

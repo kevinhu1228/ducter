@@ -1,5 +1,81 @@
 # Changelog
 
+## 0.1.206 - 2026-12-10
+
+<!-- whats-new
+zh: 在 Auto 的线程里说的话，它都会听到
+zh: 浏览器里登录的服务，也能接进来
+en: An Auto hears every reply in its thread
+en: Services that sign in in the browser can connect
+-->
+
+**Autos**
+- A reply in the thread an Auto is working in reaches it, even one that @-mentions someone else; the Auto decides whether it is for it.
+- Changing a rule from the thread opens one pull request with every edit the rule needs, its policy and the table it keeps together, and the card shows each edit.
+- An Auto that watches GitHub comments asks a small model first, so a "thanks" doesn't start a whole task.
+- `ducter auto plan` says which copy of an Auto file doesn't read, and at which commit.
+
+**Accounts**
+- A service that signs in on its own page connects with one card: open the sign-in page, say yes there, and come back.
+
+**Partners**
+- In Settings, a partner's figure opens large on a tap, and its look rests behind Change look until you want it.
+
+## 0.1.205 - 2026-12-10
+
+<!-- whats-new
+zh: 大的家也不卡了，手机一直连得上
+zh: Auto 给允许的分支自己开 PR，不再来问你
+en: A big home stays quick, and your phone stays connected
+en: An Auto opens its own PR on a branch its file allows
+-->
+
+**Speed**
+- A home with many Autos and a busy channel answered slowly, up to many seconds a request. Ducter no longer re-reads a channel's history for each item an Auto got, builds the Tasks view once for every open window, and checks your languages only when you say something.
+
+**Phone and web**
+- On a slow connection or a busy home, the app waits for the answer instead of reconnecting again and again.
+
+**Autos**
+- An Auto opens the pull request for a branch its file lets it push, by itself; merging stays with you.
+- Opening a PR for a branch that is already on GitHub no longer pushes it again, on any computer, a worker Mac included.
+- Your yes to an Auto file's change also lets its gate run it: one yes, not two.
+
+## 0.1.204 - 2026-12-09
+
+<!-- whats-new
+zh: Auto 停下时说清卡在哪条规则，点一下就能改
+zh: 规则改了，正在跑的 Auto 接着用新的
+en: When an Auto stops, it names the rule and lets you change it
+en: A rule you change reaches the Auto's run already going
+-->
+
+**Autos**
+- When an Auto's run stops, its card and thread say what stopped it in one line, with See the rule and Change this rule.
+- Say "from now on…" in the thread, or tap Change this rule: Ducter opens a pull request on the Auto's file with your words; you merge it.
+- Once a rule change is merged, the run already going is told and carries on with the new rule. A run reads its rules at the version Ducter applied, never a copy someone is editing.
+
+## 0.1.203 - 2026-12-09
+
+<!-- whats-new
+zh: 在频道线程里说一句 ok，就算 Auto 主人点了头
+zh: Slack 里发的截图，任务能直接看到
+en: The Auto's owner can say ok right in the channel thread
+en: A screenshot posted in Slack reaches the task as a picture
+-->
+
+**Autos**
+- The owner's ok said in the Auto's thread counts as the owner's Go; a card never asks for less than the Auto file allows.
+- A picture or file posted in the thread reaches the task itself; one it can't read is named with the reason, never dropped.
+- A task can no longer move a branch or tag through the GitHub API past the Auto's push list.
+- A run that reaches its per-run spending cap stops as spend, not as a failure, and its round keeps its slot.
+- A finished run is closed even when the thread was the last to speak.
+- When your partner needs you for an Auto's run, it asks in the run's thread too, and takes what the owner already said there instead of asking again.
+
+**Tasks**
+- The opened task reads calmer: one kind of row with times in a column, no empty gaps, short commit ids, and a quiet background line.
+- Tasks keep their hands off Ducter's own folder.
+
 ## 0.1.202 - 2026-12-09
 
 <!-- whats-new

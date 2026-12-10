@@ -28,6 +28,11 @@ var zhPhone = Table{
 	"phone.signin.again":   "再试一次",
 	"phone.signin.code":    "核对码",
 	"phone.signin.reauth":  "重新登录",
+	"conn.signin.title":    "在浏览器里登录 %s",
+	"conn.signin.lede":     "打开 %s 的登录页，点同意，它会把你带回 Ducter。",
+	"conn.signin.waiting":  "等你在登录页上点同意…",
+	"conn.signin.done":     "连上 %s 了",
+	"conn.signin.expired":  "这次登录过期了。",
 
 	"phone.card.ready":       "能打电话了",
 	"phone.card.signed_out":  "需要重新登录 %s",
@@ -166,6 +171,11 @@ var enPhone = Table{
 	"phone.signin.again":   "Try again",
 	"phone.signin.code":    "Check code",
 	"phone.signin.reauth":  "Sign in again",
+	"conn.signin.title":    "Sign in to %s in your browser",
+	"conn.signin.lede":     "Open %s's sign-in page and say yes there; it brings you back to Ducter.",
+	"conn.signin.waiting":  "Waiting for your yes on the sign-in page…",
+	"conn.signin.done":     "%s is connected",
+	"conn.signin.expired":  "The sign-in expired.",
 
 	"phone.card.ready":       "Ready to call",
 	"phone.card.signed_out":  "Sign in to %s again",

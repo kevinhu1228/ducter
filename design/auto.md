@@ -25,6 +25,7 @@ into one or more of:
 | clock | "every weekday at 9:00" | a routine's time trigger |
 | address | "when someone asks it in #claim", "a colleague hands it work"; "every new post in #claim" for more | the Auto's inbox (a bound channel or a Bridge door); `every` only when the sentence says every post |
 | watch | "someone requests my review on a pull request in nowledge-co/mem" | a check that prints only what is new; a round runs only on new items |
+| watch with a judge and hours (D954) | "maintainer comments on my PRs, every 30 minutes between 09:00 and 22:00, only when one asks for a change or a test" | the same watch, plus `judge` (a yes/no question a cheap model answers over the new and updated items alone, their whole JSON; no: they are marked seen and nothing wakes) and `window` (the hours it looks in, the owner's zone unless the sentence names one; no look outside them, so what came overnight is seen at once when they open) |
 
 Code guards only the invariants:
 
@@ -35,6 +36,11 @@ Code guards only the invariants:
   never compiled again, and a changed `auto/wakes` is compiled and shown again.
 - **A floor and a cap.** A watch polls no faster than every 5 minutes; an Auto runs at most its daily
   cap of rounds (the same cap as an inbox's, D883).
+- **A judge never loses an item (D954).** Nothing new: no judge call (zero tokens). New
+  items: one judge call for the batch. A judge that errors or isn't there wakes the round as a watch
+  without one would. A yes wakes one round with every new item named in `<observed>` (the round
+  reads the items itself and leaves the courtesy ones alone); a per-item filter is not done.
+  A watch still stands alone otherwise: no clock beside it (its hours are its `window`), no address.
 - **Nothing outward the body doesn't cover.** A round reads the body as its brief, with the one rule:
   anything outward it doesn't cover waits for the person the body names (the owner by default),
   asked where it woke.
@@ -643,6 +649,32 @@ login and its own name. When they stop matching (the file moved it, or the compu
 - **Renamed computer.** The file's `<home>` no longer matches: the Auto pauses with one ask, naming the
   file and the new name. A one-line pull request fixes it.
 
+### 6.2.1 The owner's yes is the gate's pin too (D950)
+
+A file written for a runtime without Ducter may say "start each item only through `neo-corp-gate run
+auto/<name>.md`", and that gate starts nothing without a pin line in the owner's own account on that
+computer (`${NEO_CORP_HOME:-~/.config/neo-corp}/pins`). The yes is given once, in Ducter: whenever Ducter
+applies a version of a file whose `owner` is this Ducter's own person (the Start, the Go on a change that
+does more, the Go back to the file after a closed pull request, `ducter auto apply`, a change that
+applies by itself; never while a widening still waits for its Go), it writes that file's pin line on the
+computer the Auto runs on (its `ducter: computer`, else the home; a worker through its `gate_pin` op).
+
+- **The line** is exactly what `neo-corp-gate print --ref <applied commit> auto/<name>.md` prints: the
+  owner, the commit and the surface id, computed from the commit's tree as GitHub lists it
+  (`protocol/src/gate-pin.ts`, tested against the script itself). Only the one-file form: Ducter applies
+  no folder Auto (D909).
+- **The file:** folder 700, file 600, written whole; the same Auto's older line is replaced, every other
+  line is left as it was; only a line of the pin's exact shape is written, and a pins file that is a link
+  is left alone.
+- **Whose:** never for a file whose owner is someone else, or no one (no pin, no word).
+- **What the person sees:** after their Go, the card says **也记下了你的同意。 / Your yes is recorded for
+  the gate.** A pin that couldn't be written is one line among its rounds: **没能在 {computer} 上记下你的
+  同意，gate 会拦住它：{why} / Your yes couldn't be recorded on {computer}, so the gate will stop it:
+  {why}**. No retry loop, no setting.
+- **What it doesn't change:** Ducter itself runs no gate. The pin is for the applied commit, so a later
+  change to anything else agents read (another file in `auto/`, a CLAUDE.md) still stops the gate until
+  that version is applied too: the gate's own rule.
+
 ### 6.3 A file deleted, a repository gone
 
 - **Deleted on the default branch: the Auto pauses** (amends D829's stop), with one line and one ask:
@@ -738,8 +770,13 @@ nowledge-co/flow：你的工作区对比 main 上的 7c41e0a
 工作区里的改动不会生效。
 ```
 
-A file that doesn't read: `  weekly.md   line 7 doesn't read: max-per-day is a whole number from 1 to 30, like 6` /
-`  weekly.md   第 7 行读不了：max-per-day 是 1 到 30 的整数`, exit 4.
+A file that doesn't read is named as the copy on this disk, its path and its commit (or "not committed"
+when it has changes): `  weekly.md   auto/weekly.md at 7c41e0a doesn't read, line 7: max-per-day is a whole
+number from 1 to 30, like 6` / `  weekly.md   7c41e0a 上的 auto/weekly.md 第 7 行读不了：max-per-day 是 1 到 30 的整数`,
+exit 4. Plan reads only the file it is given. When that file reads but an earlier commit didn't (§5.4,
+step 5), the older copy is context under its row, never the file's own error: `Ducter is still running the
+version at 1a2b3c4; the file at 9f8e7d6 didn't read: {why}` / `Ducter 还在按 1a2b3c4 的版本跑；9f8e7d6
+的文件读不了：{why}` (2026-12-09: a fixed file of 1977 characters was shown as the refused commit's 2097).
 
 ### 8.2 `ducter auto apply`
 

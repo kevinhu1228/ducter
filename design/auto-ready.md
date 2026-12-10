@@ -69,7 +69,8 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
   facts from the real state (`readyProvides`), what this runtime provides, so none of it is ever a
   need: an inbox Auto's work reaches its rounds through Ducter on the home (no inbox, Agent Context or
   Bridge credentials of its own); hand-offs go through Ducter's task tools; Ducter is the gate (the
-  owner's Apply or Start is the pin; no pins file or gate command), and lines of the file addressed to
+  owner's Apply or Start is the pin; no pins file or gate command is a need, and where a file still
+  starts its items through `neo-corp-gate`, Ducter writes that pin line itself, D950), and lines of the file addressed to
   a runtime without Ducter aren't checked; each round starts in a fresh folder of its own, so an
   existing checkout isn't what it uses and a tool its words fetch for themselves (corepack's pnpm)
   needs only what fetches it; Mem through Ducter answers reads, `nmem team whoami` and the Auto's own
@@ -80,7 +81,8 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
   `core/eval/ready-provided` replays them (haiku: 9/9 false needs reported without the facts, 0/9 with
   them, the 3 real ones kept).
 - *The two misses above* (a gate in `~/.local/bin`, `~/.config/neo-corp`) came from a file written
-  for a runtime without Ducter; under Ducter the gate and its pins are not needs (D909 removed both).
+  for a runtime without Ducter; under Ducter the gate and its pins are not needs (D909 removed both; D950 writes the pin
+  line for a file that still uses the gate).
   The lesson stands for any tool or folder a round really uses.
 
 ## 3. When it runs
