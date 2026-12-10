@@ -319,7 +319,8 @@ partners talk to you in the same chat, each with its name in front: **小家：�
 first partner's messages carry its name too, so you can always tell who is answering.
 
 - **Just ask for one:** "我想和小家聊", "让多比来", "小玛呢", or "can I talk to Mia?" The chat switches
-  to that partner at once, and it answers you there.
+  to that partner at once, and it answers you there. In a Slack thread it reads what the thread
+  already says, so "小玛看一下？" under a draft is enough.
 - **Or start with its name:** "小家，周六提醒我交房租" or "Home, remind me about the rent on
   Saturday". "@Home …" works too. The name alone is enough.
 - **Reply to one of its messages** (Telegram's Reply, or a Slack thread under it) and that partner

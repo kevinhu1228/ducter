@@ -24,6 +24,17 @@ line.
 - Human raters on 分组 / 待办 / 交给{name}去做 (LLM proxies only so far); the phone on the iOS Simulator.
 - Trigger: the author's yes on the canvas.
 
+## Passed words, after D971 (`channels.md` §10)
+
+- [ ] **A mark on the person's own message when it went to another partner.** Today the source
+  conversation shows only the switching partner's one line and the other's dot on its stone. A
+  code-made 「转给了 小玛 / Passed to 小玛」 under the message (the mirror of PassedFrom), on web and
+  Mac, needs the passed event projected onto the source message. *Trigger:* the author or a user
+  again reads a switched turn as unanswered.
+- [ ] **A connection reply to the turn's own thread.** Left as a Go (D61). *Trigger:* a partner
+  posts its answer through a connection into the thread it is already answering in again.
+- [ ] **Live on hel:** 「小玛看一下？」 in a Slack thread; 小玛 answers there, no card.
+
 ## A partner's look, after D956 (issue #588)
 
 - [ ] **A cast view**: every partner together at a generous size, and every figure folder on the

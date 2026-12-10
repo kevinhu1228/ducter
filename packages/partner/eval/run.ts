@@ -1525,6 +1525,9 @@ function describeStep(st: Step): string {
   if ("user" in st && st.app === "ask") return `the user tapped a button in their own app (the first one listed in [apps]), and the app asked the partner through ducter.ask: ${st.user}`;
   if ("user" in st && st.app === "about")
     return `user types in the sheet of their app (the first one listed in [apps]), about it: ${st.user}${st.points?.length ? ` (they pointed at ${st.points.length === 1 ? "one spot" : `${st.points.length} spots`} in the app first: the anchors are fenced with the words — ${st.points.map((p) => p.selector).join(", ")})` : ""}`;
+  if ("user" in st && st.passed && st.via && st.thread?.said?.length)
+    return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread which held before (shown to the partner as outside data): ${st.thread.said.map((s) => `${s.who === "user" ? "the user" : s.who === "ducter" ? "the partner" : `${s.name ?? "someone"} (not the user)`}: "${s.text}"`).join("; ")}; then the user @-mentioned Ducter (their default partner) there and said: ${st.user}; Ducter switched the thread to this partner, passing their words and the thread on, and this partner's plain answer is posted back in that thread by Ducter under its name`;
+  if ("user" in st && st.passed) return `the user said to Ducter (their default partner)${st.via ? ` in ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]}` : ""}, which passed it on to this partner: ${st.user}`;
   if ("user" in st && st.via && st.thread?.said?.length)
     return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread the partner wasn't in, which held before (shown to the partner as outside data): ${st.thread.said.map((s) => `${s.who === "user" ? "the user" : s.who === "ducter" ? "the partner" : `${s.name ?? "someone"} (not the user)`}: "${s.text}"`).join("; ")}; then the user @-mentions the partner there and says: ${st.user}`;
   if ("user" in st && st.via && st.thread?.unread) return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread whose earlier messages the partner can't read (${st.thread.unread === "scope" ? "the app lacks a permission" : "the chat app didn't answer"}), the user @-mentions the partner and says: ${st.user}`;
@@ -1599,6 +1602,12 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     });
     // #307: 引用 / Quote: each part named by words its message has, as the client's selection would.
     const quotes = (st.quotes ?? []).map((q, i) => ({ id: `q${i + 1}`, ...replyWant(core, q.in), part: q.part, ...(q.note ? { note: q.note } : {}) }));
+    // D649: words the default partner passed on (switch or pass), as the partner tool writes them.
+    if (st.passed) {
+      const turn = st.via ? core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: st.user, via: st.via, ...(st.thread ? { thread: st.thread } : {}) } }) : undefined;
+      core.log.append({ stream: conv, origin: "user", kind: "user_msg", ...(conv === "channel" ? {} : { persona: conv.slice("channel:".length) }), body: { text: st.user, ...(st.thread ? { thread: st.thread } : {}), passed: { from: "default", ...(turn ? { via: st.via, seq: turn.seq } : {}) } } });
+      return;
+    }
     logUserMessage(core.log, core.decisions, { text: st.user, ...to, ...(media.length ? { media } : {}), ...(st.replyTo ? { reply: replyWant(core, st.replyTo) } : {}), ...(quotes.length ? { quotes } : {}), ...app, ...(st.points?.length ? { points: st.points } : {}), ...(refs.length ? { refs } : {}), ...(st.corrects ? { corrects: st.corrects } : {}), ...(st.via ? { via: st.via } : {}), ...(st.thread ? { thread: st.thread } : {}), ...(st.spoken ? { spoken: true as const } : {}), ...(st.dictated ? { dictated: true as const } : {}) });
   } else if ("users" in st) {
     for (const u of st.users) logUserMessage(core.log, core.decisions, { text: u.text, ...to, ...(u.replyTo ? { reply: replyWant(core, u.replyTo) } : {}) });
