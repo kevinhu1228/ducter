@@ -28,6 +28,9 @@ import { outwardOf } from "@ducter/protocol/src/outward.ts";
 import { migrateKeys, readKeys, scrubKeysFromEnv } from "@ducter/protocol/src/keys.ts";
 import { HeldClock, realClock, type Clock } from "./clock.ts";
 import { createDecisions, forwardFrom, plainAsk, type Decisions } from "./decisions.ts";
+import { createStandIn } from "./stand-in.ts";
+import { createStandInAgent } from "./stand-in-agent.ts";
+import { standInSame, standInSamePrompt } from "@ducter/protocol";
 import { createLiving, type Living } from "./living.ts";
 import { openLog, type SqliteLog } from "./log.ts";
 import { createMcpHub, type CoreMcpHub } from "./mcp.ts";
@@ -427,6 +430,10 @@ export interface CoreOptions {
   workingMemory?: { run?: NmemCall; ttlMs?: number };
   /** D569: the partner's judge for Nowledge Mem's asks (tests and demos: a fake; else the cheap model, never in a test). */
   memAdvise?: (prompt: string) => Promise<string>;
+  /** D965: the stand-in's model turn (tests and demos: a fake; else the partner's own model, never in a test). */
+  standInAsk?: import("./stand-in.ts").StandInAsk;
+  /** D967: tests: whether a silent verdict and the person's own answer agree. */
+  standInAgree?: (o: { question: string; would: string; said: string }) => Promise<boolean>;
   /** D380: the quick web look (tests, the eval and demos: a fake; else one on the agent the partner thinks with). */
   webLook?: import("@ducter/protocol/src/internal.ts").WebLookPort;
   /** D218: seams for the own-number phone (tests and demos: a fake phone, a loopback cable, a fake voice engine). */
@@ -778,6 +785,12 @@ export function wsOrigin(req: Request): string | undefined {
   }
 }
 
+/** A PR's link as GitHub gave it back (`https://…/pull/<n>`), else undefined: a branch name is never a PR. */
+export function prLink(ref: string | undefined): string | undefined {
+  const r = ref?.trim();
+  return r && /^https?:\/\/\S+\/pull\/\d+\/?$/.test(r) ? r : undefined;
+}
+
 function loadSecret(dataDir: string): string {
   const p = join(dataDir, "mcp.secret");
   if (existsSync(p)) return readFileSync(p, "utf8").trim();
@@ -884,9 +897,23 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D939 (research/304 row 6): from the task's own clone in its scratch folder, when its question named one.
     takeStep: async (taskId, step, at) => {
       if (!runner?.pushBranch || !runner.openPr) return "Ducter couldn't push from here right now: nothing went out. Say so in your report.";
-      const r = at ? await runner.pushBranch(taskId, { at, pr: step === "pr_open" }) : step === "pr_open" ? await runner.openPr(taskId, { ready: false }) : await runner.pushBranch(taskId);
-      if (r.ok && step === "pr_open" && r.ref) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${r.ref}`, act: "open_pr", ref: r.ref } });
-      return r.ok ? `Done on the user's Go: ${r.message}${r.ref && step === "pr_open" ? ` ${r.ref}` : ""} Carry on; anything else that goes out still asks the same way.` : `It didn't go out: ${r.message} Say so in your report, or fix it and ask again.`;
+      // A PR on the Go always goes through openPr when the task has its own branch (whatever clone its
+      // question also named); only a task with no branch of Ducter's pushes and opens it from its clone.
+      const place = tasks.get(taskId)?.place;
+      const own = place?.kind === "repo" && !!place.branch;
+      const r =
+        step === "pr_open"
+          ? own || !at
+            ? await runner.openPr(taskId, { ready: false })
+            : await runner.pushBranch(taskId, { at, pr: true })
+          : at
+            ? await runner.pushBranch(taskId, { at })
+            : await runner.pushBranch(taskId);
+      // A PR is said opened only with its link read back from GitHub, never a branch name.
+      const pr = step === "pr_open" && r.ok ? prLink(r.ref) : undefined;
+      if (pr) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${pr}`, act: "open_pr", ref: pr } });
+      if (step === "pr_open" && r.ok && !pr) return `It didn't all go out: ${r.message} No PR link came back from GitHub, so no PR is open yet. This is Ducter's, not yours: say so in your report.`;
+      return r.ok ? `Done on the user's Go: ${r.message}${pr ? ` ${pr}` : ""} Carry on; anything else that goes out still asks the same way.` : `It didn't go out: ${r.message} Say so in your report, or fix it and ask again.`;
     },
     // D939 (H): an Auto's run (a bound channel's item) hears that a card's answer never narrows its file.
     autoRun: (taskId) => !!channelDoorRef?.taskOf(taskId),
@@ -2583,6 +2610,31 @@ export function startCore(opts: CoreOptions = {}): Core {
     decisions.goOnTheirWord(decisionId, { said: s.text, action, standing: s.id });
     return { ok: true, standing: s, question: d.question };
   };
+  // D965, D967: 按你说过的答 / Answered as you said: a task's plain question goes first to the
+  // stand-in, the person's own agent (stand-in-agent.ts: the partner's model, a fresh isolated session
+  // per question with only Ducter's read-only stand-in tools), which answers only what the person
+  // already answered.
+  const agreeAsk = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: "stand-in-score", timeoutMs: 60_000, system: "You answer with one line of JSON and nothing else. You never use tools." });
+  const standInAgree = async (o: { question: string; would: string; said: string }) => standInSame((await agreeAsk(standInSamePrompt(o))).text);
+  const standInAgent = createStandInAgent({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), mcp, dataDir, timeoutMs: 90_000 });
+  const standIn = createStandIn({
+    log,
+    decisions,
+    clock,
+    mcp,
+    ask: () => opts.standInAsk ?? (process.env.NODE_ENV === "test" || !runner?.harness ? undefined : standInAgent),
+    // D967: a silent verdict scored against the person's own answer (the cheap model judges the words).
+    agree: () => opts.standInAgree ?? (process.env.NODE_ENV === "test" || !runner?.harness ? undefined : standInAgree),
+    settings: () => settings.get().standIn,
+    name: () => "the user",
+    lang: () => langNow(),
+    task: (taskId) => ((c) => (c ? { title: c.title, open: !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention) } : undefined))(tasks.get(taskId)),
+    standing: (taskId) => standing.list().filter((v) => !v.taskId || v.taskId === taskId),
+    mem: () => (memLookRef && settings.get().memory ? memLookRef : undefined),
+    tell: async (taskId, text) => void (await runner?.send(taskId, text, undefined, "ducter")),
+    needsYou: (taskId) => ((c) => c && tasks.setState(taskId, "needs_you", c.residency))(tasks.get(taskId)),
+  });
+  api.standIn = standIn;
   // D478, D479, D747 (#338): a task_open that records `replaces` retires that task (replaces.ts):
   // by its id, never by title, whatever the open's origin (the runner's real opens are origin system).
   retireOnOpen({ log, tasks, away: onHandAway });
@@ -3392,6 +3444,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     flushUpdate();
   };
   const ws = createWsHandler({
+    standIn: { undo: (id) => api.standIn?.undo(id) ?? { ok: false as const, error: "answers for you are not available" }, kinds: () => api.standIn?.kinds() ?? [], prepared: () => api.standIn?.prepared() ?? [], move: (kind, dir) => api.standIn?.move(kind, dir) ?? { ok: false as const, error: "answers for you are not available" } },
     home: {
       fp: identity.fp,
       ways: waysFrame,
@@ -4315,22 +4368,24 @@ export function startCore(opts: CoreOptions = {}): Core {
       if (!title) return { ok: false, error: "open_pr needs a title." };
       const body = typeof args?.body === "string" ? args.body : "";
       const r = await runner.openPr(taskId, { title, body, ready: true });
-      if (!r.ok || !r.ref) return { ok: false, error: `${r.message} Nothing more was done; say it in your report.` };
+      // Opened only with the PR's link read back from GitHub (never a branch name or gh's other words).
+      const prRef = r.ok ? prLink(r.ref) : undefined;
+      if (!prRef) return { ok: false, error: `${r.message} Nothing more was done; say it in your report.` };
       const handTo = typeof args?.hand_to === "string" ? args.hand_to.trim().slice(0, 80) : "";
-      log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's PR under the user's word: ${r.ref}`, act: "open_pr", ref: r.ref, by: "rule", standing: s.id, said: s.text, checks } });
+      log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's PR under the user's word: ${prRef}`, act: "open_pr", ref: prRef, by: "rule", standing: s.id, said: s.text, checks } });
       const keep = handTo ? keepNamed(card.persona ?? persona.id, handTo) : undefined;
-      const hand = keep ? handToKeep(keep.id, { taskId, pr: r.ref, said: s.text }) : { taken: false, handed: false };
+      const hand = keep ? handToKeep(keep.id, { taskId, pr: prRef, said: s.text }) : { taken: false, handed: false };
       const handed = hand.taken;
       if (standing.firstUse(s.id)) {
-        const n = r.ref.match(/\/pull\/(\d+)/)?.[1];
+        const n = prRef.match(/\/pull\/(\d+)/)?.[1];
         // D667 (research/247 Brief A): the first-use fact joins the task's own card, never a
         // line of the partner's; the markdown link is the card's own plain words.
-        const text = prFirstLine(langNow(), { title: card.title, link: `[${n ? `#${n}` : r.ref}](${r.ref})`, ...(handTo ? { who: handTo } : {}) }).replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+        const text = prFirstLine(langNow(), { title: card.title, link: `[${n ? `#${n}` : prRef}](${prRef})`, ...(handTo ? { who: handTo } : {}) }).replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
         log.append({ stream: `task:${taskId}`, origin: "system", kind: "subject_info", body: { taskId, text } });
       }
       return {
         ok: true,
-        pr: r.ref,
+        pr: prRef,
         note: handed
           ? `${r.message} It is in Done for you with the user's words, and ${keep!.title} has taken it. Report done with the PR in evidence. Never merge it.`
           : hand.handed
@@ -4819,6 +4874,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       handovers.stop(); // D809: the look at handed-over conversations here
       wmSection.stop(); // D905: its morning look and debounce
       moveIn.stop(); // D869 phase 2: the card's Go listener
+      api.standIn?.stop(); // D965: nothing answered after the home stops
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
       keepSpecsRef?.stop();
       skillAutosRef?.stop();
