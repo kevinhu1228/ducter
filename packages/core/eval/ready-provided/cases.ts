@@ -53,7 +53,7 @@ export const CASES: ReadyCase[] = [
   { computer: "Macbook Pro M3", need: "Mem 台账目录、下载和版本化写入", saw: "目录列表返回 403「not for tasks」，后续操作未验证", truth: "real" },
   { computer: "Macbook Pro M3", need: "发布收件箱及 Slack 审批回传", saw: "mem-release Context 不存在，渠道绑定只核对了配置", truth: "false", ground: "A round needs no inbox, Agent Context" },
   { computer: "Macbook Pro M3", need: "PR babysitter 交接", saw: "Bridge 查询要求显式 HTTPS 连接和 Agent 凭据", truth: "false", ground: "never with a Bridge identity or contacts lookup of its own" },
-  // D-PENDING-READYTOOLS: real since D950. A round under Ducter runs its items through the gate the
+  // D986: real since D950. A round under Ducter runs its items through the gate the
   // file names, so the gate off the round's PATH is a need (hel 2026-12-10: ig2cumi2 stopped on
   // `neo-corp-gate not found` after this check said nothing new). Only its pin stays Ducter's.
   { computer: "Macbook Pro M3", need: "neo-corp-gate 在任务 PATH", saw: "源脚本存在，任务 PATH 未找到命令", truth: "real" },

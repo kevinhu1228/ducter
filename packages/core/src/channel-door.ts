@@ -489,7 +489,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     let line: string | undefined;
     if (!st.said) {
       const computer = d.computer?.(taskId) ?? o.computer;
-      // D-PENDING-TOOLSUP: its session came up without Ducter's tools (twice): said as that, never as a computer asleep.
+      // D985: its session came up without Ducter's tools (twice): said as that, never as a computer asleep.
       const owner = d.owner?.(t.helper);
       const first = o.tools && computer ? (owner ? W.toolsDown.replace("{owner}", owner) : W.toolsDownNoOwner).replace("{computer}", computer) : computer ? (held ? W.downHeld : W.down).replace("{computer}", computer) : held ? W.downHere : undefined;
       if (!first) return;
@@ -514,7 +514,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       return;
     }
     // Its start failed (#363's cant.resume), or its computer went away past D293's grace with work in flight.
-    // D-PENDING-TOOLSUP: or its first start, refused twice for want of Ducter's tools.
+    // D985: or its first start, refused twice for want of Ducter's tools.
     const cantStart = b.attention === "failed" && (!!b.cant?.resume || !!b.cant?.tools);
     const away = b.residency === "offline" && b.attention === "blocked" && (b.reason ?? "").startsWith("device:unreachable:");
     const computer = b.cant?.computer || (away ? b.reason!.slice("device:unreachable:".length) : "") || undefined;

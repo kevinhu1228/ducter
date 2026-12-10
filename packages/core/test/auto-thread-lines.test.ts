@@ -196,7 +196,7 @@ test("a word that reaches a run whose session is up waits for its report; no lin
   expect(s.posts()).toHaveLength(before);
 });
 
-// D-PENDING-TOOLSUP (hel 13:40, task ig2cumi2): the run's first session after its Mac updated itself
+// D985 (hel 13:40, task ig2cumi2): the run's first session after its Mac updated itself
 // came up without Ducter's tools; the thread heard nothing after 「这件我接了」. Now the start is
 // refused twice and fails with cant.tools: the thread hears one honest line saying so.
 test("hel 13:40: a run whose session came up without Ducter's tools says so in its thread, once", async () => {

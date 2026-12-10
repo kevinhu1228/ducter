@@ -71,7 +71,7 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
   Bridge credentials of its own); hand-offs go through Ducter's task tools; the owner's Apply or
   Start is their yes, and where a file starts its items through `neo-corp-gate`, Ducter writes that
   yes as the gate's pin line itself (D950), so a pin or a pins file is never a need, while **the gate
-  command is** (D-PENDING-READYTOOLS, below); lines of the file addressed to a runtime without Ducter
+  command is** (D986, below); lines of the file addressed to a runtime without Ducter
   (a pin kept by hand, a scheduler) aren't checked; each round starts in a fresh folder of its own, so an
   existing checkout isn't what it uses and a tool its words fetch for themselves (corepack's pnpm)
   needs only what fetches it; Mem through Ducter answers reads, `nmem team whoami` and the Auto's own
@@ -81,7 +81,7 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
   against these. On hel (2026-12-08) mem-release's check listed 13 missing needs and ten were these;
   `core/eval/ready-provided` replays them (haiku: 9/9 false needs reported without the facts, 0/9 with
   them, the 3 real ones kept).
-- **Every command a round runs is a need on its computer (D-PENDING-READYTOOLS).** The model judges
+- **Every command a round runs is a need on its computer (D986).** The model judges
   which commands the file, its policy and the documents it names tell a round to run (a gate, an
   interpreter, a CLI), and tries each by name, `command -v <name>`, in the login shell a round gets
   there (`/bin/zsh -lc` on a Mac, `bash -lc` on Linux), as the round's user. One not found is

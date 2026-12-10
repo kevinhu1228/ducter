@@ -1,4 +1,4 @@
-// D-PENDING-TOOLSUP (hel 2026-12-10, task ig2cumi2): the first Codex session the author's Mac
+// D985 (hel 2026-12-10, task ig2cumi2): the first Codex session the author's Mac
 // started after its worker updated itself came up without Ducter's own MCP server. The model said
 // it had no report_to_main and no thread reply, ended its turn, and the Auto's Slack thread heard
 // nothing after 「这件我接了」. Codex starts a thread even when a server fails to start

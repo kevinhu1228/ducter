@@ -812,7 +812,7 @@ computer doesn't answer, the thread hears it once per outage, about a minute aft
 session up or when a start fails: 「我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。」
 with the last report and its time as the answer (「{report}（上次 15:49）」); a later word in the same
 outage hears the last report alone. Moving the run elsewhere is the partner's (D473), never Ducter's alone.
-When the run's session came up without its link to Ducter twice (D-PENDING-TOOLSUP: it could
+When the run's session came up without its link to Ducter twice (D985: it could
 neither report nor answer there, so it never started), the line says that instead, once:
 「我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经告诉 {owner} 了。」
 

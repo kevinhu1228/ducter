@@ -1681,7 +1681,7 @@ export interface CantStart {
    */
   resume?: boolean;
   /**
-   * D-PENDING-TOOLSUP: its agent came up without Ducter's own tools (report_to_main, the thread's
+   * D985: its agent came up without Ducter's own tools (report_to_main, the thread's
    * reply), twice: the session was refused rather than run blind. An Auto's thread hears it once.
    */
   tools?: boolean;

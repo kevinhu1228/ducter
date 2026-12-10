@@ -1046,7 +1046,7 @@ export interface SessionSpec {
   // The partner and the judge leave it unset (their clean setup turns them off).
   keepNativeTools?: boolean;
   /**
-   * D-PENDING-TOOLSUP: a task's session never runs without Ducter's own MCP server ("ducter"): where
+   * D985: a task's session never runs without Ducter's own MCP server ("ducter"): where
    * the agent can require a server at its start (Codex `required = true`), it is required, so a
    * server that didn't come up fails the start instead of leaving the task blind.
    */

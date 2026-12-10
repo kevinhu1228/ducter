@@ -300,7 +300,7 @@ export function codexOwnServers(servers: McpServer[], required: readonly string[
       }
     }
     fields.push("enabled = true");
-    // D-PENDING-TOOLSUP: as OAR requires a host's own server (`required`, a 30 s start).
+    // D985: as OAR requires a host's own server (`required`, a 30 s start).
     if (required.includes(m.name)) fields.push("required = true", `startup_timeout_sec = ${CODEX_OWN_STARTUP_S}`);
     return `${key(m.name)} = { ${fields.join(", ")} }`;
   });
@@ -308,7 +308,7 @@ export function codexOwnServers(servers: McpServer[], required: readonly string[
 }
 
 /**
- * D-PENDING-TOOLSUP: Ducter's own MCP server (core/src/mcp.ts configFor), by the name every session gets it under. A task
+ * D985: Ducter's own MCP server (core/src/mcp.ts configFor), by the name every session gets it under. A task
  * whose session came up without it can't report, ask or answer its thread (hel 2026-12-10, task
  * ig2cumi2: the first Codex session after its Mac's worker updated itself ran blind and ended
  * silently). Codex starts a thread even when a server fails (`mcpServer/startupStatus/updated`
@@ -1058,7 +1058,7 @@ export function adaptSpec(spec: SessionSpec, ctx0: { env?: Record<string, string
     mcpServers = [];
   }
 
-  // D-PENDING-TOOLSUP: through OAR's thread config, Ducter's own server is the host's: OAR marks it
+  // D985: through OAR's thread config, Ducter's own server is the host's: OAR marks it
   // `required` for Codex (its `origin: "serveMcpTools"`, codex/open.js), so it is up or the start fails.
   if (h === "codex" && spec.requireOwnTools)
     mcpServers = mcpServers.map((m) => (m.name === DUCTER_MCP_NAME && "url" in m && m.url ? { ...m, origin: "serveMcpTools" as const } : m));

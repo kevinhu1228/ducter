@@ -295,7 +295,7 @@ test("the check is told what Ducter gives every round: each false need of hel's 
   // Writability is never a need; a folder that isn't there still is.
   expect(brief).toContain("whether something can be written can't be tried here and is never a need");
   expect(brief).toContain("A missing folder is missing");
-  // D-PENDING-READYTOOLS: the gate a file runs its items through is never waved away; only its pin is.
+  // D986: the gate a file runs its items through is never waved away; only its pin is.
   expect(provided).toContain("The gate command itself is a need like any tool");
   expect(provided).not.toContain("start each item through a gate command");
   expect(brief).toContain("`command -v <name>` in the shell a round gets there");
@@ -400,7 +400,7 @@ test("after is cut, and dropped when it names the need itself or is on a need th
   expect(a.needs[2]!.after).toBeUndefined();
 });
 
-// D-PENDING-READYTOOLS (hel 2026-12-10, task ig2cumi2): mem-release's file starts each item through
+// D986 (hel 2026-12-10, task ig2cumi2): mem-release's file starts each item through
 // `neo-corp-gate run auto/mem-release.md -- <agent>`; its check said nothing new, then the run stopped
 // on `neo-corp-gate not found` on the Mac. The model names the commands; code guards where the check
 // runs (the round's computer) and that a command it found missing holds the round.

@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## A task's own tools, after D-PENDING-TOOLSUP
+## A task's own tools, after D985
 - **Agents that can't require a server at their start** (Claude Code, the ACP agents): read their
   own startup report (Claude Code's `system/init` `mcp_servers[].status`) and refuse the start the
   same way. Trigger: a task on one of them seen without its tools.

@@ -80,7 +80,7 @@ export interface RunnerOptions {
   taskModel?: string; // default model when the partner passes none (default env DUCTER_TASK_MODEL)
   /** How long a worker may be gone before its working tasks show as waiting (D52: 2 min). */
   offlineGraceMs?: number;
-  /** D-PENDING-TOOLSUP: the wait before a session whose Ducter tools didn't come up is started once more (default 5 s). */
+  /** D985: the wait before a session whose Ducter tools didn't come up is started once more (default 5 s). */
   toolsRetryMs?: number;
   /**
    * How long an idle session stays warm before it is parked: the harness process is closed and
@@ -151,7 +151,7 @@ export interface RunnerExt extends Runner {
 /** What starting a task needs once its place is ready (open, or a computer that came back). */
 /** D168: how long a task's first turn waits for its memories (a Cloud search takes ~4 s). */
 const RECALL_MS = 6_000;
-/** D-PENDING-TOOLSUP: the wait before a session refused for want of Ducter's tools is started once more. */
+/** D985: the wait before a session refused for want of Ducter's tools is started once more. */
 const TOOLS_RETRY_MS = 5_000;
 /** D339: how long words wait for a stopped turn's end before they go anyway. */
 const STOP_SETTLE_MS = 15_000;
@@ -1126,7 +1126,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     try {
       session = await go();
     } catch (err) {
-      // D-PENDING-TOOLSUP: its agent refused a session without Ducter's own tools (Codex's required
+      // D985: its agent refused a session without Ducter's own tools (Codex's required
       // server didn't come up: a computer just restarted, its link to the home still settling). Once
       // more after a short wait; a second refusal is the start's failure, never a session run blind.
       if (!toolsDown(String((err as Error)?.message ?? err)) || t.dropped || disposed) throw err;
@@ -2159,7 +2159,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       isolateUserConfig: opts.isolateUserConfig ?? false,
       // D130: a task keeps Codex's own browser and Computer Use, also under the clean setup.
       keepNativeTools: true,
-      // D-PENDING-TOOLSUP: never a session without Ducter's own tools (Codex requires its server).
+      // D985: never a session without Ducter's own tools (Codex requires its server).
       requireOwnTools: true,
       // D135: a small window on a standard-window model; the harness compacts at its point, with
       // the PreCompact note where the harness has the hook (Settings.windows.tasks).
@@ -2688,7 +2688,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /**
-   * D-PENDING-TOOLSUP: a start its agent refused twice for want of Ducter's tools is said as that,
+   * D985: a start its agent refused twice for want of Ducter's tools is said as that,
    * in one line naming the agent and the computer (the agent's own words after it), and classed as
    * its agent's failure (the D473 ladder hands it to the partner, who may pick another agent or
    * computer): never "signed out" for a 401 inside the agent's words, which was the home's link.
