@@ -1526,6 +1526,10 @@ func (a *App) Receive(f protocol.ServerFrame) {
 		if strings.HasPrefix(f.Message, "decide:") {
 			a.decideRefused()
 		}
+		// D961: Mem didn't take an Undo on two memories the partner settled.
+		if strings.HasPrefix(f.Message, "mem_undo:") {
+			a.toast(a.L.T("did.mem.refused"))
+		}
 	}
 	a.Applied(f)
 }

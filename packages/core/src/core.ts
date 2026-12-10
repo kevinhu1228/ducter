@@ -2105,8 +2105,24 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D569: the partner's suggestion for each ask, on its cheap model, judged from Mem's own facts.
     advise: opts.memAdvise ?? (process.env.NODE_ENV === "test" ? undefined : async (prompt) => (await createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: "judge", timeoutMs: 60_000, system: "You answer with one line of JSON and nothing else. You never use tools." })(prompt)).text),
     lang: () => langNow(),
+    // D961: a pair the partner settled itself goes to the Log, for Done for you (with Undo).
+    settled: (s) => void log.append({ stream: "memory", origin: "partner", kind: "mem_settled", body: s }),
   });
-  settings.setCheck(() => memCheck.get(), (id, answer) => memCheck.answer(id, answer));
+  settings.setCheck(
+    () => memCheck.get(),
+    (id, answer) => memCheck.answer(id, answer),
+    // D961: Undo on a pair it settled: both kept in Mem, then the Log says so (撤回了 / Undone).
+    async (seq) => {
+      const e = log.read({ fromSeq: seq, limit: 1, kinds: ["mem_settled"] })[0];
+      if (!e || e.seq !== seq) return false;
+      const b = e.body as Bodies["mem_settled"];
+      if (b.undoOf !== undefined || !b.ids) return false;
+      if (log.read({ fromSeq: seq + 1, limit: Number.MAX_SAFE_INTEGER, kinds: ["mem_settled"] }).some((x) => (x.body as Bodies["mem_settled"]).undoOf === seq)) return true;
+      if (!(await memCheck.undo(b.ids))) return false;
+      log.append({ stream: "memory", origin: "user", kind: "mem_settled", body: { ...b, undoOf: seq } });
+      return true;
+    },
+  );
   // D375: Mem's own health on the home (its doctor) for the same page's Nowledge Mem head, gated like the glance.
   const memHealth = createMemHealth({
     run: opts.bridgeLink?.run ?? nmemCall({ env: opts.bridgeLink?.env }),

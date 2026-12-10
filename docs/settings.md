@@ -371,10 +371,12 @@ computer.
   you corrected says **Fixed Nov 28** there too; tap it to see what it said before, who wrote the
   original and when.
 - **Nowledge Mem isn't sure about n things** is one quiet row for what Nowledge Mem couldn't settle while
-  tidying your memories. It never asks for your attention; **Look** opens it. Each is two memories that
-  **seem to disagree** (**The later one holds**, **The earlier one holds** or **Both hold**) or a rule it
-  **learned from how you work** (**Use it** or **Not this**), with your partner's suggestion and why, read
-  from what the two memories say. **Take the suggestions** answers them all; any one can be answered
+  tidying your memories. It never asks for your attention; **Look** opens it. Your partner reads every
+  pair first: when one memory simply replaces the other (a newer number, a corrected detail), it settles it
+  the way Nowledge Mem suggested and lists it in **Done for you**, with **Undo**; when both hold, it leaves
+  them to Nowledge Mem. What reaches you is two memories that **disagree**, with one line on what differs
+  (**The later one holds**, **The earlier one holds** or **Both hold**), or a rule it **learned from how you
+  work** (**Use it** or **Not this**), with your partner's suggestion and why. **Take the suggestions** answers them all; any one can be answered
   differently. No answer is fine too: after a while Nowledge Mem leaves them as they are. Other
   suggestions, like ways of working worth keeping as a skill, stay in Nowledge Mem. When nothing is
   waiting, the row isn't there.

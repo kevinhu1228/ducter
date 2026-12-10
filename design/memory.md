@@ -719,8 +719,9 @@ Settings › 记忆 now carries the few that change what the partner and every o
   after a month: they never count on the Overview, in 待你处理 or in a pane's head.
 - **What is shown**, after 我知道的关于你 / What I know about you: one quiet row, **Nowledge Mem 有 n 处拿不定 /
   Nowledge Mem isn't sure about n things**, **不急，不回它也会照原样留着。/ No rush: left alone, it keeps them as
-  they are.**, and **看看 / Look**. Open, at most 3 contradictions (newest first: the two titles, earlier first)
-  and 2 learned draft rules (title and words), each with the suggestion said (**我的建议：后记的对 / I'd say: The
+  they are.**, and **看看 / Look**. Open, at most 3 contradictions the partner found truly disagree (newest
+  first: **这两条说得不一样 / These two disagree**, the line of what differs, the two titles, earlier first; see
+  "Read before asked" below) and 2 learned draft rules (title and words), each with the suggestion said (**我的建议：后记的对 / I'd say: The
   later one holds**, its reason under it) and its answers: the suggested one the secondary clay, first, the
   others quiet; over them the group's one primary, **按建议都处理 / Take the suggestions**. Nothing waiting and
   nothing more: no section. More waiting (skills, upkeep): one line pointing to Mem, never a count.
@@ -729,10 +730,31 @@ Settings › 记忆 now carries the few that change what the partner and every o
   words (Mem's `content_snippets`), their days and sources, Mem's reason and confidence, Mem's own
   recommendation as one more fact; a rule's words and day. Code guards only the answer (one the ask allows,
   with a reason, clipped). Judged once per ask and language, in the background after a read, asked again at
-  most twice; until it answers, or with no agent, Mem's own suggestion stands, named as Mem's (**Nowledge Mem
-  的建议：… / Nowledge Mem suggests: …**). The words go to the partner's own model, never to a client. On the
+  most twice; for a rule, until it answers or with no agent, Mem's own suggestion stands, named as Mem's
+  (**Nowledge Mem 的建议：… / Nowledge Mem suggests: …**). A contradiction it hasn't read is not shown (below). The words go to the partner's own model, never to a client. On the
   author's four (research/232) haiku overruled Mem's cautious "both" where a later note is a correction, and
   kept the earlier note where it was the final number.
+- **Read before asked (D961, #631).** Two titles and three answers are not enough to
+  decide, so a pair becomes the person's question only after the partner read both. Its judgement per pair
+  adds a kind and **what differs** (one line, the person's language, ≤ 16 words or 30 Chinese characters) to
+  the answer and its reason: `replaces` (one is the newer word on the same thing), `adds` (both hold:
+  different scopes, a cause and its remedy) or `disagree`. Code routes on it and guards only the shape:
+  - `replaces`, with newer or older that is also Mem's own suggestion: Ducter settles it as a tap would
+    (`feed resolve`, the plan by its exact id), logs `mem_settled` (event id, answer, both titles, what
+    differs, both memory ids, never their words) and says nothing; it shows in Done for you (below).
+  - `adds`: left in Mem, never resolved (keeping both is no decision; Mem's Feed keeps it and the line to
+    Mem says more waits there).
+  - `disagree`, or `replaces` where the partner and Mem's suggestion differ: the person's, with what
+    differs under the heading.
+  - Not read yet (judging, no agent to ask, two failed tries): not shown; it waits in Mem.
+- **Settled by the partner, in Done for you.** 改动 / Changed, **理顺了两条记忆 / Settled two memories**, what
+  differs as its line, **我读过两条，按 Nowledge Mem 的建议理的 / I read both and went with Nowledge Mem's
+  suggestion**, and **撤销 / Undo** (`mem_undo`): `nmem memories evolves revise <earlier> <later> --decision
+  keep-both-linked --reason …` previews, then `--apply-plan <id>` applies that exact plan; both memories are
+  current again and linked, the flag stays answered in Mem, the item says **撤回了 / Undone** (a second
+  `mem_settled` with `undoOf`). Mem refusing: the item stays, with **Nowledge Mem 没接受，可以去 Nowledge Mem
+  里改。/ Nowledge Mem didn't take it. You can change it in Nowledge Mem.** The undo path is DOCUMENTED by
+  Mem's help, not yet run live (`todo.md`).
 - **Answering** (`mem_answer` → `mem_answered`): the ask leaves at once and the partner says one word under
   the section. A contradiction runs `feed resolve <id> --action <a>`; a graph action comes back as a
   preview and is confirmed by its exact `--plan-id` (never a fresh preview); a preview without a plan is a

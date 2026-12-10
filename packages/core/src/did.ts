@@ -37,7 +37,7 @@ export interface Did {
 }
 
 const WEEK = 7 * 24 * 3600_000;
-const KINDS: EventKind[] = ["decision", "decision_resolved", "connection_call", "bridge_msg", "phone_call", "job_status", "report", "source_write", "tool_install"];
+const KINDS: EventKind[] = ["decision", "decision_resolved", "connection_call", "bridge_msg", "phone_call", "job_status", "report", "source_write", "tool_install", "mem_settled"];
 
 const clip = (s: string | undefined, n = DID_LINE): string | undefined => {
   const t = (s ?? "").replace(/\s+/g, " ").trim();
@@ -147,6 +147,11 @@ export function createDid(d: DidDeps): Did {
         if (e.kind === "connection_call") {
           const b = e.body as Bodies["connection_call"];
           if (b.undoOf && b.state === "done") undone.add(b.undoOf);
+        }
+        // D961: two memories the partner settled that the person's Undo kept both.
+        if (e.kind === "mem_settled") {
+          const b = e.body as Bodies["mem_settled"];
+          if (b.undoOf !== undefined) undone.add(`m${b.undoOf}`);
         }
         if (e.kind === "decision") decisions.set((e.body as Bodies["decision"]).decisionId, e as LogEvent<"decision">);
         else if (e.kind === "decision_resolved") {
@@ -285,6 +290,16 @@ export function createDid(d: DidDeps): Did {
           case "report": {
             const b = e.body as Bodies["report"];
             if (b.folder) folders.set(b.taskId, e as LogEvent<"report">);
+            break;
+          }
+          // D961: two memories the partner settled itself (one plainly replaced the other,
+          // as Mem suggested): what differs as its line, and Undo while it isn't taken back.
+          case "mem_settled": {
+            const b = e.body as Bodies["mem_settled"];
+            if (b.undoOf !== undefined || !inRange(e.ts)) break;
+            const line = clip(b.differs);
+            const back = undone.has(`m${e.seq}`) ? { undone: true as const } : b.ids ? { undoMem: { seq: e.seq } } : { noUndo: true as const };
+            items.push({ id: `e${e.seq}`, kind: "changed", sub: "memory", at: e.ts, via: "Nowledge Mem", ...(line ? { line } : {}), who: { by: "partner" }, ...back });
             break;
           }
           // D345: a tool put on the home because the person tapped for it (gh for GitHub's sign-in).

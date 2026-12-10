@@ -231,3 +231,17 @@ test("D834: the service's own catalog names the edit action for the medium it se
   expect(editActionOf(tools("docs.update_page"), "gmail.send_email")).toBeUndefined();
   expect(editActionOf(tools("gmail.send_email"), "gmail.send_email")).toBeUndefined();
 });
+
+// D961 (#631): two memories the partner settled itself are a change, with what differs as
+// their line, the partner as who, and Undo until an Undo keeps both (then 撤回了 / Undone).
+test("two memories the partner settled: Changed, its line, Undo; undone after the person's Undo", () => {
+  const { core, did } = boot();
+  const e = core.log.append({ stream: "memory", origin: "partner", kind: "mem_settled", body: { id: "rv1", answer: "newer", earlier: "Dentist on Thursday", later: "Dentist moved to Friday", differs: "Thursday became Friday.", ids: ["old", "new"] } });
+  const mem = () => by(did.query(today()).items, "changed", "memory");
+  expect(mem()).toEqual([expect.objectContaining({ id: `e${e.seq}`, line: "Thursday became Friday.", who: { by: "partner" }, undoMem: { seq: e.seq } })]);
+  core.log.append({ stream: "memory", origin: "user", kind: "mem_settled", body: { ...e.body, undoOf: e.seq } });
+  const [it] = mem();
+  expect(it).toMatchObject({ undone: true });
+  expect(it!.undoMem).toBeUndefined();
+  expect(mem().length).toBe(1);
+});

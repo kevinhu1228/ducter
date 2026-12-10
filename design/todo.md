@@ -981,6 +981,19 @@ line.
   answers on the cloud backend (404 on 0.10.122).
 - [ ] **A contradiction the partner itself meets** (a recalled memory with a pending review): say so in the
   answer instead of picking one. Trigger: the page's answers show people settle them (≥ 1 a week).
+- [ ] **D961 live** (#631): on the author's Mem, one pair the partner settled itself and its
+  Undo: read `memories evolves revise --decision keep-both-linked`'s preview JSON (where the plan id sits;
+  `resolvedOf` reads it tolerantly, INFERRED) and that both memories are current again after `--apply-plan`.
+  Trigger: the author's go to write to his Mem.
+- [ ] **Ask Mem for an undo of `feed resolve` and a specific flag reason** (#631's Mem half): today Undo goes
+  around the review (both memories relinked; the flag stays answered) and `metadata.reason` is often a generic
+  "may conflict". Trigger: the author's go to file it on nowledge-co/mem.
+- [ ] **交给 {partner} 看看 / Ask {partner} to check** a pair, and a group of complementary pairs with one Keep
+  both (#631 parts 2 and 3). Not built: the partner already reads every pair before it is shown, and
+  complementary pairs no longer reach the person. Trigger: a person asks to hand one pair to a partner, or
+  says pairs left in Mem should be visible.
+- [ ] **The judge's kinds measured** on a real Mem's pairs (how many replace, add, disagree; any settled pair
+  the person undid). Trigger: two weeks of `mem_settled` on hel, or the first Undo.
 
 ## A free key's day (D449, research/195)
 
