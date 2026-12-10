@@ -308,6 +308,30 @@ addressed to them, dropped before the read, at the top and inside the Auto's own
 first word now names who speaks and what it took. A teammate's @ **of the bot** there still goes to
 the partner (the half of case 9 above): `todo.md`.
 
+### 2026-12-10: E1 and E2 again, through the built port (D-PENDING-DECIDEPORT)
+
+VERIFIED (our measurement). The same corpus, read through `createDecide` with the cheapest-model
+backend on haiku, once each (`--via port --repeat 1 --concurrency 4`); the raw results are
+`packages/partner/eval/results/2026-12-10-exp-routing-e{1,2}-port-model-haiku.{md,json}`.
+
+- **E1 (the door read):** 0/108 work posts with words or a file dropped (12-08: 0/324); the 12
+  reactions alone read "not" as before (the open rule fix in `todo.md`); false "work" 5/120, of which
+  3 were the port's timeout falling back to work. Same as 12-08.
+- **E2 (the mention read):** 0/67 missed work (12-08: 0/201); 81/83 turns that end in silence skipped
+  (97.6%; 12-08: 96.8%); one wrong Auto, 「approve my PR please」 → the PR babysitter where the
+  label was the partner: through the port that is D837's card to the person, never a Go. One timeout
+  fell back to the partner.
+- **A wording is part of what was measured.** A first port run asked the door's model for
+  `{"pick": "work"|"not"}` instead of the measured `{"work": true|false}`, with every other word the
+  same. It dropped 「上个月的报销什么时候能打款？」 and its English twin as not work (2/108; the 12-08
+  wording took it as work 6 times in 6). The port now keeps the measured words and reads their own
+  shape (`pickOf`), and each read logs its wording's id (`door.v1`, `mention.v1`) so a change of
+  words starts a new measurement.
+- **Latency** on a loaded Mac (another eval and a busy `fseventsd`): p50 about 40 s per fresh
+  `claude -p` against 1.4 s of model time. The port's 30 s timeout would have sent most of these
+  reads to their fallback (work; the partner): safe, but no saving. The direct API path in `todo.md`
+  is what makes the saving real on a busy home.
+
 ### What the numbers say about the two decision steps
 
 - **The door read (case 8) holds** on haiku as built: no post with words or a file was dropped in

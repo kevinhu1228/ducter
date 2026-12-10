@@ -26,8 +26,11 @@ export interface DecideQuestion {
   id: string;
   /** For a typed backend: one positively worded question about the state. */
   question: string;
-  /** For the cheapest model: its instructions, which ask for {"pick": "<an option id>", "why": "..."}. */
+  /** For the cheapest model: its instructions, which ask for {"pick": "<an option id>", "why": "..."}
+   *  unless `pickOf` reads the model's own answer (a wording measured before the port). */
   system: string;
+  /** For the cheapest model: the pick in its JSON answer, when the instructions ask for another shape. */
+  pickOf?: (answer: Record<string, unknown>) => string | undefined;
   /** The material read: fenced words, who the chat app says sent them, the candidates. */
   state: string;
   options: DecideOption[];
@@ -145,7 +148,8 @@ export function modelBackend(askFor: (door: DecideDoor, system: string) => Ask, 
       if (!ask) asks.set(k, (ask = askFor(q.door, q.system)));
       for (let t = 0; t < 2; t++) {
         const j = lastJson((await ask(t ? `${q.state}\n\nYour previous answer could not be read as JSON. Answer with exactly one JSON object.` : q.state)).text);
-        if (typeof j?.pick === "string") return { pick: j.pick.trim(), ...(model?.() ? { model: model!()! } : {}) };
+        const pick = j ? (q.pickOf ? q.pickOf(j) : typeof j.pick === "string" ? j.pick.trim() : undefined) : undefined;
+        if (pick !== undefined) return { pick, ...(model?.() ? { model: model!()! } : {}) };
       }
       throw new Unreadable("no pick in two tries");
     },

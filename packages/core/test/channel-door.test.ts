@@ -265,13 +265,13 @@ test("the owner posting in the channel is a claimant like anyone: an item for th
   expect(opened[0]!.brief).toContain("They are not the user");
 });
 
-test("the reader: through the decision port, one JSON pick, two tries, anything unreadable is work", async () => {
+test("the reader: through the decision port, the measured {work: true|false} answer, two tries, anything unreadable is work", async () => {
   const q = { auto: "报销核对", about: "报销单", channel: "#claim", who: "kai", known: true, text: "谢谢", files: [] };
   expect(doorPrompt(q)).toContain('"""谢谢"""');
   const reads: Bodies["decide_read"][] = [];
   const on = (answer: () => string) => createDecide({ backend: () => modelBackend(() => async () => ({ text: answer() })), now: () => 0, log: (b) => reads.push(b) });
-  expect(await doorReader(on(() => '```json\n{"pick": "not", "why": "thanks"}\n```'))(q)).toBe("not");
-  expect(await doorReader(on(() => '{"pick": "work"}'))(q)).toBe("work");
+  expect(await doorReader(on(() => '```json\n{"work": false, "why": "thanks"}\n```'))(q)).toBe("not");
+  expect(await doorReader(on(() => '{"work": true}'))(q)).toBe("work");
   let n = 0;
   expect(await doorReader(on(() => (n++, "hmm")))(q)).toBe("work");
   expect(n).toBe(2);
