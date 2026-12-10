@@ -286,7 +286,7 @@ agent again afterwards to use it. Nothing is ever installed without your tap.
 
 On a computer for tasks, signing it in to Nowledge Mem also connects its AI agents. If the
 sign-in works but an agent there doesn't connect (it can happen on a Windows PC), the row says
-**Signed in. Not connected yet:** and names the agent, with **Connect** to try again.
+**Not connected yet:** and names the agent, with **Connect** to try again.
 
 When an AI agent on one of your computers doesn't have it, your partner recommends it once, with
 **Install** and **Not now**, and waits for your answer. It never asks again for that computer and

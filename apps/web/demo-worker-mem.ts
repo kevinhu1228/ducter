@@ -5,7 +5,7 @@
 //   DUCTER_PORT=7841 DUCTER_DATA_DIR=$(mktemp -d) DEMO_CTL_PORT=7842 bun apps/web/demo-worker-mem.ts
 // Then POST /mem?state=before | absent | installing | sign_in | used | connecting | ready | left
 // | unreachable | signed_out | old (D375) | theirs_old | theirs_using | failed_old (D386)
-// | win_before | win_tools | win_done (D-PENDING-WINMEM) on
+// | win_before | win_tools | win_done (D983) on
 // DEMO_CTL_PORT. The card's own taps step it too: 装上 → installing → sign_in; 登录 → connecting → ready.
 import { startCore, stubRunner } from "./demo-core.ts";
 import { noOo } from "./demo-oo.ts";
@@ -51,7 +51,7 @@ const states: Record<string, Mem> = {
   theirs_old: { state: "sign_in", installable: true, health: { issue: "old" }, theirs: { old: true, how: "pipx" } },
   theirs_using: { state: "sign_in", version: "0.10.120", installable: true, ours: true, theirs: { old: true, how: "pipx" } },
   failed_old: { state: "sign_in", version: "0.10.120", ours: true, step: { phase: "failed", reason: "old" } },
-  // D-PENDING-WINMEM: a Windows connect. win_before is what the core said before (the last line of
+  // D983: a Windows connect. win_before is what the core said before (the last line of
   // Mem's pretty answer, a lone "}"); win_tools signed in with Claude Code left; win_done all in.
   win_before: { state: "ready", version: "0.10.128", agents: ["codex"], step: { phase: "failed", reason: "failed", detail: "}" } },
   win_tools: { state: "ready", version: "0.10.128", agents: ["codex"], step: { phase: "failed", reason: "tools", detail: "claude-code: could not run claude: program not found" } },

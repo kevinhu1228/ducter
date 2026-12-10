@@ -18,7 +18,7 @@ function agentsWords(ids: string[]): string {
   return t("wmem.and", names.slice(0, -1).join(t("wmem.comma")), names.at(-1)!);
 }
 
-/** D-PENDING-WINMEM: signed in, and the agents left named (or the AIs there, when none is known). */
+/** D983: signed in, and the agents left named (or the AIs there, when none is known). */
 function toolsWords(device: string, left: string[]): string {
   return left.length ? t("wmem.failed.tools", agentsWords(left)) : t("wmem.failed.tools.any", device);
 }
@@ -60,7 +60,7 @@ export function MemOnDevice({ dv }: { dv: DeviceView }) {
     : theirs === "old" && look === "sign_in" ? t("wmem.theirs.old", dv.name)
     : health ? t(`wmem.health.${health}`, dv.name)
     : look === "sign_in" ? t("wmem.signin.line")
-    : look === "failed" && memToolsLeft(m) ? toolsWords(dv.name, left) // D-PENDING-WINMEM
+    : look === "failed" && memToolsLeft(m) ? toolsWords(dv.name, left) // D983
     : look === "failed" ? t(`wmem.failed.${m.step?.reason ?? "failed"}`, dv.name)
     : t("wmem.absent", dv.name);
   const signIn = ((look === "sign_in" && health !== "unreachable" && health !== "old" && theirs !== "old") || (look === "failed" && m.state === "sign_in" && theirs !== "old")) && awake && (!m.carried || own || look === "failed");
@@ -79,7 +79,7 @@ export function MemOnDevice({ dv }: { dv: DeviceView }) {
         </span>
         <span class="ag-t">
           <b>Nowledge Mem</b>
-          <small class={carried ? "ok" : look === "failed" || health || (theirs === "old" && look === "sign_in") ? "warn" : look === "ready" ? "ok" : ""}>{word}</small>
+          <small class={carried ? "ok" : (look === "failed" && !memToolsLeft(m)) || health || (theirs === "old" && look === "sign_in") ? "warn" : look === "ready" ? "ok" : ""}>{word}</small>
         </span>
         {carried && look === "sign_in" && !own && awake && theirs !== "old" && health !== "unreachable" && health !== "old" ? (
           <Btn kind="secondary" size="sm" label={t("wmem.own.go")} about="Nowledge Mem" onClick={() => setOwn(true)} />
@@ -100,7 +100,7 @@ export function MemOnDevice({ dv }: { dv: DeviceView }) {
           <Btn kind="secondary" size="sm" label={t("wmem.connect")} about="Nowledge Mem" disabled={!awake} onClick={() => A.memSetup(dv.id, "connect")} />
         ) : null}
       </div>
-      {/* D-PENDING-WINMEM: signed in with a tool left says which, in words; Mem's own line (English, a tool's id) is not shown there. */}
+      {/* D983: signed in with a tool left says which, in words; Mem's own line (English, a tool's id) is not shown there. */}
       {look === "failed" && m.step?.detail && !memToolsLeft(m) && <div class="ag-detail">{m.step.detail}</div>}
       {carried && look === "absent" && m.installable && !health && <p class="wmem-why soft">{t("wmem.own.absent")}</p>}
       {carried && look === "sign_in" && !signIn && theirs !== "old" && !health && <p class="wmem-why soft">{t("wmem.own.signin")}</p>}

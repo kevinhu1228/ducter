@@ -223,7 +223,7 @@ export function memRegistrationFailed(out: string): boolean {
 /** The agent CLIs Mem wires, as the first word of a command it would run (`claude`, `codex`, …). */
 const AGENT_CLI = /^(claude|codex|gemini|cursor-agent|opencode)$/i;
 /**
- * D-PENDING-WINMEM: a word of a command Ducter will run for Mem. Plain words only (a plugin, a
+ * D983: a word of a command Ducter will run for Mem. Plain words only (a plugin, a
  * marketplace, a flag): nothing cmd.exe reads as its own (`& | < > ^ % ! " ( )`, a space inside a
  * word, a newline), so what Mem's answer names is run as words and never as a shell line.
  */
@@ -232,7 +232,7 @@ const SAFE_WORD = /^[A-Za-z0-9@._:/=+,~-]+$/;
 const COULD_NOT_START = /could not run|program not found|cannot find the file|os error 2\b/i;
 
 /**
- * D684, D-PENDING-WINMEM: the commands Mem itself would run for the tools whose step failed because
+ * D684, D983: the commands Mem itself would run for the tools whose step failed because
  * it couldn't start the agent's command (`claude` is an npm shim, `claude.cmd`, on Windows: nmem's
  * Rust `Command` cannot run a `.cmd`). Each is its words (argv), one per `&&` segment, starting
  * with an agent CLI Ducter knows and made only of plain words; a segment with anything else is

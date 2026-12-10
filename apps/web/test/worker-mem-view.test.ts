@@ -71,13 +71,13 @@ test("D386: a paste stays after a failure only when it wasn't spent", () => {
   for (const L of [workerMemWords.zh, workerMemWords.en]) for (const k of ["wmem.theirs.old", "wmem.theirs.why", "wmem.theirs.install", "wmem.theirs.using", "wmem.theirs.cmd", "wmem.theirs.guide"]) expect(L[k]).toBeTruthy();
 });
 
-test("D-PENDING-WINMEM: signed in with an agent left names it in the reader's words, with no English in the Chinese row", () => {
+test("D983: signed in with an agent left names it in the reader's words, with no English in the Chinese row", () => {
   for (const k of ["wmem.failed.tools", "wmem.failed.tools.any"]) {
     const zh = workerMemWords.zh[k]!;
     expect(zh.replace("%s", "").replace(/\bAI\b/g, "")).not.toMatch(/[A-Za-z{}]/); // AI is the glossary's word in Chinese too
     expect(zh.split("%s").length).toBe(2);
     expect(workerMemWords.en[k]!.split("%s").length).toBe(2);
   }
-  // Never "That didn't work" for a sign-in that worked.
-  expect(workerMemWords.zh["wmem.failed.tools"]).toContain("登录好了");
+  // Never "That didn't work" for a sign-in that worked: the same words as a ready row with an agent left.
+  for (const l of ["zh", "en"] as const) expect(workerMemWords[l]["wmem.failed.tools"]).toBe(workerMemWords[l]["wmem.ready.left"]!);
 });

@@ -226,7 +226,8 @@ func (a *App) memOnDevice(c *ui.Context, dv *protocol.DeviceView) {
 		}
 		word, ink = a.memFailedWords(reason, name), t.Failed.Ink
 		if reason == "tools" && m.State == "ready" {
-			word = a.memToolsWords(name, memUnconnected(dv)) // D-PENDING-WINMEM
+			// D983: signed in, an AI not wired yet is not a failure: the row's own soft ink.
+			word, ink = a.memToolsWords(name, memUnconnected(dv)), t.InkMuted
 		}
 	}
 	if carried {
@@ -291,7 +292,7 @@ func (a *App) memOnDevice(c *ui.Context, dv *protocol.DeviceView) {
 				}
 			}
 		})
-		// D-PENDING-WINMEM: signed in with a tool left says which in words; Mem's own line (English,
+		// D983: signed in with a tool left says which in words; Mem's own line (English,
 		// a tool's id) is not shown there.
 		if look == "failed" && m.Step.Detail != "" && !(m.Step.Reason == "tools" && m.State == "ready") {
 			uiText(c, m.Step.Detail).FontSize(t.XS).TextColor(t.InkSoft).LineHeight(1.4)
@@ -361,7 +362,7 @@ func (a *App) memOnDevice(c *ui.Context, dv *protocol.DeviceView) {
 // memFailedWords is why the last step didn't work. Only the lines about the
 // computer name it (D370: the others took no argument, and Go printed
 // "%!(EXTRA string=haswell)" after them).
-// memToolsWords (D-PENDING-WINMEM): Mem signed in there and an agent's plugin didn't go in: the
+// memToolsWords (D983): Mem signed in there and an agent's plugin didn't go in: the
 // agents left by name, else the AIs on that computer.
 func (a *App) memToolsWords(name string, left []string) string {
 	// keepClauses (D827): never 「还没接 / 上。」 in a narrow row.

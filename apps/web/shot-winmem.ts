@@ -1,4 +1,4 @@
-// D-PENDING-WINMEM: the Nowledge Mem row on a Windows computer for tasks, web and phone, from the real
+// D983: the Nowledge Mem row on a Windows computer for tasks, web and phone, from the real
 // page against demo-worker-mem.ts (a pretend worker over the real socket; nothing installed or
 // redeemed): win_before (the lone "}" the core used to show), win_tools (signed in, Claude Code
 // left), win_done (both connected). Headless Chrome over CDP at 390 and 1400, zh and en, light and

@@ -342,7 +342,7 @@ describe("D684 Mem can't start the agent's command (Windows)", () => {
     expect(toolCommands(notOurs)).toEqual([["claude", "plugin", "install", "nowledge-mem@nowledge-community"]]);
   });
 
-  test("D-PENDING-WINMEM: nothing in Mem's answer is ever read by the shell", () => {
+  test("D983: nothing in Mem's answer is ever read by the shell", () => {
     const named = (cmd: string) => toolCommands(CONNECT_TOOLS_FAILED.replace("claude plugin marketplace add nowledge-co/community && claude plugin install nowledge-mem@nowledge-community", cmd));
     // cmd.exe's own marks inside a segment that starts with an agent CLI: the segment is dropped whole.
     for (const bad of [
@@ -394,7 +394,7 @@ describe("D684 Mem can't start the agent's command (Windows)", () => {
     expect(r.m.view().step).toBeUndefined();
   });
 
-  test("D-PENDING-WINMEM: when Mem's connect worked, Ducter runs nothing of its own", async () => {
+  test("D983: when Mem's connect worked, Ducter runs nothing of its own", async () => {
     const ok = CONNECT_TOOLS_FAILED.replace('"status": "failed"', '"status": "ok"').replace('"registrationFailed": true', '"registrationFailed": false');
     const r = rig({ nmem: true, platform: "win32", savesSignIn: true, doctor: DOCTOR_READY, wireOk: true, connect: { code: 0, out: ok } });
     r.m.connect("https://mem.example/app?nmem_connect=nmem_ct_windows06");
@@ -406,7 +406,7 @@ describe("D684 Mem can't start the agent's command (Windows)", () => {
     expect(r.calls.some((c) => c[0] === "cmd")).toBe(false);
   });
 
-  test("D-PENDING-WINMEM: a marketplace already added (a second 接上) is not a failure", async () => {
+  test("D983: a marketplace already added (a second 接上) is not a failure", async () => {
     const r = rig({ nmem: true, platform: "win32", signedIn: true, doctor: DOCTOR_NO_CLAUDE, wireOk: "already", connect: { code: 1, out: CONNECT_TOOLS_FAILED } });
     expect(await r.m.connectTools(["claude-code"])).toEqual({ ok: true });
   });
