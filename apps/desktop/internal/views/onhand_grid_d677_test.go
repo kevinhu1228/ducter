@@ -55,8 +55,8 @@ func TestD677ProjectPlusOpensNewTaskThere(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			plus := app.tp("onhand.project.new", "mem")
-			if w >= 1400 {
-				// The column: the ＋ comes in under the pointer, in the count's place.
+			if w >= 1000 {
+				// D966: the sidebar's project head: the ＋ comes in under the pointer.
 				row, ok := rowNamed(tt, "mem")
 				if !ok {
 					t.Fatalf("%s %d: no mem row in %v", lang, w, tt.Texts())
@@ -99,7 +99,7 @@ func TestD677ProjectPlusOpensNewTaskThere(t *testing.T) {
 // rowNamed is the project column's row whose spoken name starts with name.
 func rowNamed(tt *ui.Tester, name string) (ui.AccessInfo, bool) {
 	for _, a := range tt.AccessAll() {
-		if a.Role == ui.RoleButton && (a.Name == name || strings.HasPrefix(a.Name, name+",") || strings.HasPrefix(a.Name, name+"，")) {
+		if (a.Role == ui.RoleButton || a.Role == ui.RoleLink) && (a.Name == name || strings.HasPrefix(a.Name, name+",") || strings.HasPrefix(a.Name, name+"，")) {
 			return a, true
 		}
 	}

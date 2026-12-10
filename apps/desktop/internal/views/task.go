@@ -58,7 +58,7 @@ func (a *App) taskSolo(c *ui.Context, task *store.Task) {
 	if w <= 0 {
 		w = 1280
 	}
-	rail, bench := panes(w, a.benchShown(task))
+	rail, bench := a.sidePanes(w, a.benchShown(task))
 	// D271: the task's own column, for the locator (wide only).
 	a.tpage.colW = w
 	if rail {
@@ -119,7 +119,7 @@ func (a *App) taskColumnsView(c *ui.Context, cols []*store.Task, hidden int) {
 	if w <= 0 {
 		w = 1280
 	}
-	rail := w >= railFrom
+	rail, _ := a.sidePanes(w, false)
 	a.columnsOn = true
 	defer func() { a.columnsOn = false }()
 	rw := float32(0)
@@ -249,6 +249,10 @@ func (a *App) columnBench(c *ui.Context, task *store.Task, colW float32) {
 // state is in words under it, the rest is in Details.
 func (a *App) taskHeader(c *ui.Context, task *store.Task) {
 	a.placeBar(c, "task", RouteTask, func() {
+		// D966: where the sidebar is folded beside the task, the bar's 任务栏 brings it (⌃⌘S).
+		if rail, _ := a.sidePanes(a.barW(), a.benchShown(task)); !rail {
+			a.sidebarToggle(c)
+		}
 		// D679: a narrow bar keeps the task's name: 对话 goes first (⌘1 and
 		// the place buttons still go there), 任务 / and the title stay.
 		if !a.compactBar() {
@@ -292,7 +296,7 @@ func (a *App) taskActions(c *ui.Context, task *store.Task) {
 	// D456: the walk between tasks, only while On hand's rail is not
 	// beside (the rail is where it sits); its tooltips name the neighbours.
 	// A narrow bar leaves it to ⋯ and the keys (⌘⇧[ ⌘⇧]).
-	if rail, _ := panes(a.barW(), a.benchShown(task)); !rail && !a.compactBar() {
+	if rail, _ := a.sidePanes(a.barW(), a.benchShown(task)); !rail && !a.compactBar() {
 		a.taskNav(c, task.ID)
 	}
 	// D679: the task's PR (else its branch), opening the working-copy

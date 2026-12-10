@@ -101,9 +101,9 @@ func TestRailFootLeftEdge(t *testing.T) {
 	app.setBoardList(true)
 	tt.Frame()
 	tt.Frame()
-	all, ok := tt.Find(app.L.T("onhand.lens.all"))
+	all, ok := tt.Find(app.L.T("pal.label")) // D966: the sidebar's first line
 	if !ok {
-		t.Fatal("no All row in the rail")
+		t.Fatal("no Find anything at the sidebar's top")
 	}
 	foot, ok := tt.Find(app.L.T("past.link"))
 	if !ok {
