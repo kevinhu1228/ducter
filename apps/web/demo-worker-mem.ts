@@ -4,7 +4,8 @@
 // socket (nothing is installed, no link is redeemed, no Mem is reached).
 //   DUCTER_PORT=7841 DUCTER_DATA_DIR=$(mktemp -d) DEMO_CTL_PORT=7842 bun apps/web/demo-worker-mem.ts
 // Then POST /mem?state=before | absent | installing | sign_in | used | connecting | ready | left
-// | unreachable | signed_out | old (D375) | theirs_old | theirs_using | failed_old (D386) on
+// | unreachable | signed_out | old (D375) | theirs_old | theirs_using | failed_old (D386)
+// | win_before | win_tools | win_done (D-PENDING-WINMEM) on
 // DEMO_CTL_PORT. The card's own taps step it too: 装上 → installing → sign_in; 登录 → connecting → ready.
 import { startCore, stubRunner } from "./demo-core.ts";
 import { noOo } from "./demo-oo.ts";
@@ -50,13 +51,18 @@ const states: Record<string, Mem> = {
   theirs_old: { state: "sign_in", installable: true, health: { issue: "old" }, theirs: { old: true, how: "pipx" } },
   theirs_using: { state: "sign_in", version: "0.10.120", installable: true, ours: true, theirs: { old: true, how: "pipx" } },
   failed_old: { state: "sign_in", version: "0.10.120", ours: true, step: { phase: "failed", reason: "old" } },
+  // D-PENDING-WINMEM: a Windows connect. win_before is what the core said before (the last line of
+  // Mem's pretty answer, a lone "}"); win_tools signed in with Claude Code left; win_done all in.
+  win_before: { state: "ready", version: "0.10.128", agents: ["codex"], step: { phase: "failed", reason: "failed", detail: "}" } },
+  win_tools: { state: "ready", version: "0.10.128", agents: ["codex"], step: { phase: "failed", reason: "tools", detail: "claude-code: could not run claude: program not found" } },
+  win_done: { state: "ready", version: "0.10.128", agents: ["claude-code", "codex"] },
 };
 let now = process.env.DEMO_MEM ?? "absent";
 
 const w = core.devices.redeem(core.devices.createCode({ kind: "worker" }).code, { name: "haswell", platform: "linux-x64", computer: "haswell" } as any) as { token: string };
 const ws = new WebSocket(`ws://127.0.0.1:${core.port}/worker`, { headers: { "x-forwarded-for": "203.0.113.9", authorization: `Bearer ${w.token}` } } as any);
 await new Promise<void>((r) => (ws.onopen = () => r()));
-const plugins = () => (now === "ready" ? { "claude-code": { state: "installed", version: "0.7.36" }, codex: { state: "installed", version: "0.7.36" } } : now === "left" ? { "claude-code": { state: "absent" }, codex: { state: "installed", version: "0.7.36" } } : null);
+const plugins = () => (now === "ready" || now === "win_done" ? { "claude-code": { state: "installed", version: "0.7.36" }, codex: { state: "installed", version: "0.7.36" } } : now === "left" || now === "win_tools" || now === "win_before" ? { "claude-code": { state: "absent" }, codex: { state: "installed", version: "0.7.36" } } : null);
 const say = (s: string) => {
   now = s;
   ws.send(JSON.stringify({ t: "mem", mem: states[s] ?? { state: "absent" } }));

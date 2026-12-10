@@ -196,16 +196,24 @@ func TestMemToolsFailed(t *testing.T) {
 		tt := ui.NewTesterWith(app.View, 1440, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 		app.Receive(protocol.ServerFrame{T: "devices", Devices: []protocol.DeviceView{entryHome(), haswellMem(&protocol.DeviceMemView{
 			State:  "ready",
-			Agents: []string{"codex", "claude-code"},
+			Agents: []string{"codex"},
 			Step:   &protocol.DeviceMemStep{Phase: "failed", Reason: "tools", Detail: "claude-code: could not run claude: program not found"},
 		})}})
 		app.devState().sel = "hw1"
 		tt.Frame()
 		tt.Frame()
-		for _, w := range []string{app.L.TFamily("wmem.failed.tools", "haswell"), "claude-code: could not run claude: program not found"} {
-			if _, ok := tt.Find(w); !ok {
-				t.Errorf("%s: %q not drawn", lang, w)
+		// D-PENDING-WINMEM: the agent left by name, in the reader's words; Mem's own English line and
+		// the tool's id are not shown (never English in a Chinese row).
+		if w := app.L.T("wmem.failed.tools", "Claude Code"); !hasText(tt, w) {
+			t.Errorf("%s: %q not drawn: %q", lang, w, tt.Texts())
+		}
+		for _, w := range []string{"claude-code: could not run claude: program not found", "}"} {
+			if hasText(tt, w) {
+				t.Errorf("%s: %q drawn", lang, w)
 			}
+		}
+		if got := strings.ReplaceAll(unjoin(app.memToolsWords("haswell", nil)), "\u00a0", " "); got != app.L.T("wmem.failed.tools.any", "haswell") || strings.Contains(got, "%!") {
+			t.Errorf("%s: no agent known: %q", lang, got)
 		}
 		if _, ok := tt.Find(app.L.TFamily("wmem.failed.failed", "haswell")); ok {
 			t.Errorf("%s: 没弄好 for a sign-in that worked", lang)
@@ -258,6 +266,11 @@ func TestWorkerMemShots(t *testing.T) {
 		{"11-carried-absent", &protocol.DeviceMemView{State: "absent", Installable: true, Carried: true}},
 		{"12-carried-signin", &protocol.DeviceMemView{State: "sign_in", Version: "0.10.120", Carried: true}},
 		{"13-carried-ready", &protocol.DeviceMemView{State: "ready", Version: "0.10.120", Agents: []string{"claude-code", "codex"}, Carried: true}},
+		// D-PENDING-WINMEM: a Windows connect. Before, the core's old last line of Mem's pretty answer
+		// (a lone "}") under 没弄好; now signed in with Claude Code left, then all connected.
+		{"14-win-before", &protocol.DeviceMemView{State: "ready", Version: "0.10.128", Agents: []string{"codex"}, Step: &protocol.DeviceMemStep{Phase: "failed", Reason: "failed", Detail: "}"}}},
+		{"15-win-tools-left", &protocol.DeviceMemView{State: "ready", Version: "0.10.128", Agents: []string{"codex"}, Step: &protocol.DeviceMemStep{Phase: "failed", Reason: "tools", Detail: "claude-code: could not run claude: program not found"}}},
+		{"16-win-connected", &protocol.DeviceMemView{State: "ready", Version: "0.10.128", Agents: []string{"claude-code", "codex"}}},
 	}
 	for _, dark := range []bool{false, true} {
 		mode := "light"
