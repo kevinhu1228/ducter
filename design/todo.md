@@ -9,6 +9,15 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A task's own tools, after D985
+- **Agents that can't require a server at their start** (Claude Code, the ACP agents): read their
+  own startup report (Claude Code's `system/init` `mcp_servers[].status`) and refuse the start the
+  same way. Trigger: a task on one of them seen without its tools.
+- **A server that drops mid-session:** a tool call that answers "connection refused" from Ducter's
+  own server is said to the runner, not only to the model. Trigger: one seen live.
+- **Why ig2cumi2's handshake failed:** read the Mac worker's log for 2026-12-10 13:37–13:40Z on
+  the next restart there (a live check owed: update a worker while a run waits on it).
+
 ## A task's wait, after D970 (research/311)
 
 - A real Auto (its brief repeats) whose loop look is a terminal state check (`gh pr view … state` ∈ MERGED/CLOSED) still reads its end from the brief alone, so D650's done-round ask can reach it before the merge. Read the end from the look as well (structured, no words). Trigger: one seen live.

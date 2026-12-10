@@ -1045,6 +1045,12 @@ export interface SessionSpec {
   // Tasks (D130): under the clean setup, Codex keeps its own browser and Computer Use plugins.
   // The partner and the judge leave it unset (their clean setup turns them off).
   keepNativeTools?: boolean;
+  /**
+   * D985: a task's session never runs without Ducter's own MCP server ("ducter"): where
+   * the agent can require a server at its start (Codex `required = true`), it is required, so a
+   * server that didn't come up fails the start instead of leaving the task blind.
+   */
+  requireOwnTools?: boolean;
   /** D168: the user's plugins to turn off by id in this session only (their Mem plugin, when memory is off in Ducter). */
   disablePlugins?: string[];
   /** D393: plugins this session loads for itself only, by URL (Claude Code `--plugin-url`): Mem's plugin the home carries where the computer has none. */

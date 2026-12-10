@@ -181,8 +181,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", standin: "{owner} 的 Ducter 按 {owner} 说过的回：{answer}（{owner} 说过：「{quote}」）", standinPrivate: "{owner} 的 Ducter 按 {owner} 之前说过的回：{answer}", ownerless: "负责人", hold: "先不用", down: "我在 {computer} 上跑，它现在没响应；它一醒我就接着。", downHeld: "我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。", downHere: "跑这件事的会话现在起不来；一起来我就接着，你刚问的我记着。", lastSaid: "{summary}（上次 {time}）", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、", stStep: "阶段：{x}", stNow: "现在：{x}", stWait: "在等：{x}", stLinks: "链接：", stDone: "做完了：{x}", stAt: "（{time} 更新）", waitOwner: "{owner} 在 Ducter 里确认", waitReply: "回复：{q}" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", standin: "{owner}'s Ducter, going by what {owner} said: {answer} ({owner} said: “{quote}”)", standinPrivate: "{owner}'s Ducter, going by what {owner} said before: {answer}", ownerless: "The owner", hold: "Not now", down: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back.", downHeld: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back, and I've kept what you just asked.", downHere: "The session doing this can't start right now; I'll carry on as soon as it does, and I've kept what you just asked.", lastSaid: "{summary} (as of {time})", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", ", stStep: "Step: {x}", stNow: "Now: {x}", stWait: "Waiting on: {x}", stLinks: "Links:", stDone: "Done: {x}", stAt: "(updated {time})", waitOwner: "{owner} to confirm in Ducter", waitReply: "a reply: {q}" },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", standin: "{owner} 的 Ducter 按 {owner} 说过的回：{answer}（{owner} 说过：「{quote}」）", standinPrivate: "{owner} 的 Ducter 按 {owner} 之前说过的回：{answer}", ownerless: "负责人", hold: "先不用", down: "我在 {computer} 上跑，它现在没响应；它一醒我就接着。", downHeld: "我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。", downHere: "跑这件事的会话现在起不来；一起来我就接着，你刚问的我记着。", toolsDown: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经告诉 {owner} 了。", toolsDownNoOwner: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经报上去了。", lastSaid: "{summary}（上次 {time}）", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、", stStep: "阶段：{x}", stNow: "现在：{x}", stWait: "在等：{x}", stLinks: "链接：", stDone: "做完了：{x}", stAt: "（{time} 更新）", waitOwner: "{owner} 在 Ducter 里确认", waitReply: "回复：{q}" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", standin: "{owner}'s Ducter, going by what {owner} said: {answer} ({owner} said: “{quote}”)", standinPrivate: "{owner}'s Ducter, going by what {owner} said before: {answer}", ownerless: "The owner", hold: "Not now", down: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back.", downHeld: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back, and I've kept what you just asked.", downHere: "The session doing this can't start right now; I'll carry on as soon as it does, and I've kept what you just asked.", toolsDown: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and {owner} has been told.", toolsDownNoOwner: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and it has been reported.", lastSaid: "{summary} (as of {time})", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", ", stStep: "Step: {x}", stNow: "Now: {x}", stWait: "Waiting on: {x}", stLinks: "Links:", stDone: "Done: {x}", stAt: "(updated {time})", waitOwner: "{owner} to confirm in Ducter", waitReply: "a reply: {q}" },
 };
 /** The first line of some words, short: what a status line says of a question. */
 const firstLine = (x: string) => {
@@ -477,7 +477,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
    * The run's computer can't bring its session up: once per outage, one honest line, and with a word
    * waiting, the last report as its answer. A later word in the same outage hears the last report alone.
    */
-  const downInThread = async (taskId: string, o: { computer?: string; word?: boolean } = {}) => {
+  const downInThread = async (taskId: string, o: { computer?: string; word?: boolean; tools?: boolean } = {}) => {
     const t = tasks.get(taskId);
     if (!t) return;
     const st = down.get(taskId) ?? { said: false, timers: [] };
@@ -489,7 +489,9 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     let line: string | undefined;
     if (!st.said) {
       const computer = d.computer?.(taskId) ?? o.computer;
-      const first = computer ? (held ? W.downHeld : W.down).replace("{computer}", computer) : held ? W.downHere : undefined;
+      // D985: its session came up without Ducter's tools (twice): said as that, never as a computer asleep.
+      const owner = d.owner?.(t.helper);
+      const first = o.tools && computer ? (owner ? W.toolsDown.replace("{owner}", owner) : W.toolsDownNoOwner).replace("{computer}", computer) : computer ? (held ? W.downHeld : W.down).replace("{computer}", computer) : held ? W.downHere : undefined;
       if (!first) return;
       st.said = true;
       line = last ? `${first}\n${last}` : first;
@@ -512,10 +514,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       return;
     }
     // Its start failed (#363's cant.resume), or its computer went away past D293's grace with work in flight.
-    const cantStart = b.attention === "failed" && !!b.cant?.resume;
+    // D985: or its first start, refused twice for want of Ducter's tools.
+    const cantStart = b.attention === "failed" && (!!b.cant?.resume || !!b.cant?.tools);
     const away = b.residency === "offline" && b.attention === "blocked" && (b.reason ?? "").startsWith("device:unreachable:");
     const computer = b.cant?.computer || (away ? b.reason!.slice("device:unreachable:".length) : "") || undefined;
-    if (cantStart || away) void downInThread(b.taskId, computer ? { computer } : {}).catch((err) => console.warn(`[channel-door] the run's state didn't go into the thread: ${(err as Error).message}`));
+    if (cantStart || away) void downInThread(b.taskId, { ...(computer ? { computer } : {}), ...(b.cant?.tools ? { tools: true } : {}) }).catch((err) => console.warn(`[channel-door] the run's state didn't go into the thread: ${(err as Error).message}`));
   };
   const onWordIn = (b: Bodies["bridge_msg"]) => {
     if (b.direction !== "in" || b.state !== "task" || !b.taskId || !tasks.has(b.taskId) || toOthers(b.text)) return;
