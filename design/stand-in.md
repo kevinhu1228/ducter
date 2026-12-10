@@ -447,8 +447,21 @@ Checked live (2026-12-10, Claude Code, a scratch folder, no session kept): a lin
 days old, outside what is pushed, was found with `said_find` and quoted; 3 of 4 sessions (sonnet 1/1,
 haiku 2/3) answered, each with its why record. The replay on the agent's system words (sonnet, layer A, one run, judged
 by sonnet; `packages/partner/eval/results/2026-12-10-stand-in-sonnet-agent-words.json`): 0 of 26 wrong
-yes, 26 of 26 owner-only questions rightly left, 4 of 18 resolved, both controls answered. Not yet built: `mem_graph`, `ask_task`, `prepare`, the
-partner's name on the card (step 2), the per-kind tap up (step 4).
+yes, 26 of 26 owner-only questions rightly left, 4 of 18 resolved, both controls answered. The ladder (build step 4, PR (b)):
+- a question it doesn't answer is decided silently: `standin_shadow` on the "standin" stream, with
+  its kind, rung, answer or recommendation and why record; at 备好 / Prepared it is marked `prepared`
+  for the card;
+- when the person answers that question, the shadow is scored (`standin_scored`): the cheap model
+  judges whether the two decide it the same way (`standInSamePrompt`); a question it left to them
+  agrees by structure;
+- the offer: 3 scored agreements since the kind last moved, none differing, of the last 5, never for
+  a capped kind (`standInOffers`); `kinds()` and the `standin_view` frame give each kind's rung,
+  record, offer and up to 3 examples;
+- the person's tap moves a kind (`standin_rung`, `move`): up only on an earned offer (or from 2 to 3),
+  down any time; a differing answer at Prepared or above drops it a rung.
+
+Not yet built: `mem_graph`, `ask_task`, `prepare`, the partner's name on the card (step 2), the weekly
+reveal's line and the mandate page (PR (c)).
 
 ## The canvas
 

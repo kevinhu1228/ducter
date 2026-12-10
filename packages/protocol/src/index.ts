@@ -1235,6 +1235,16 @@ export interface Bodies {
   // D591: one of Ducter's own looks (a judge, a second look, a read of an account, a Keep's round
   // check, a branch name): one short tool-less turn on an agent, with what it used. On the "looks"
   // stream, never shown; `ducter usage` counts it. `what` is the look's kind (its folder name).
+  // D967 (design/stand-in.md "The ladder"): the stand-in's verdict on a question it did not answer
+  // (its kind below Answers, or not already answered): kept silently, never shown until scored
+  // against what the person really answered. `prepared`: its kind is at 备好 / Prepared, so the card
+  // shows the answer ready. On the "standin" stream.
+  standin_shadow: { decisionId: string; taskId?: string; kind: string; outcome: import("./stand-in.ts").StandInOutcome; answer?: string; quote?: string; recommend?: string; touches?: import("./stand-in.ts").StandInNever[]; rung: import("./stand-in.ts").StandInRung; prepared?: true; why: import("./stand-in.ts").StandInWhy };
+  // D967: a shadow verdict held against the person's own answer: whether they agreed (a model judges
+  // the words; a hold for a question it left to them agrees by structure).
+  standin_scored: { decisionId: string; kind: string; matched: boolean; rung: import("./stand-in.ts").StandInRung };
+  // D967: the person moved a kind of question a rung (only their tap raises one; `down` is their own lowering).
+  standin_rung: { kind: string; up?: true; down?: true };
   look_used: {
     harness: string;
     model?: string;
@@ -2294,6 +2304,10 @@ export type ClientFrame =
   | { t: "standing_revoke"; id: string }
   /** D965: 撤回 / Take back an answer the stand-in gave for the person (the question comes back to them). */
   | { t: "standin_undo"; decisionId: string }
+  /** D967: the stand-in's kinds of question, their rungs and records (answered by a `standin` frame). */
+  | { t: "standin_view" }
+  /** D967: the person's tap: a kind of question up (以后这类我直接答) or down (降一级) a rung. */
+  | { t: "standin_rung"; kind: string; dir: "up" | "down" }
   // D774 (#353): Never for one connection write taken back (its exact policy.deny entry goes; it asks again).
   | { t: "connection_never"; connectionId: string; action: string; on: false }
   // D774 (#353): Undo on a connection write done without asking: its inverse runs once, audited.
@@ -2800,6 +2814,7 @@ export type ServerFrame =
   | { t: "mem_answered"; id: string; answer: MemCheckAnswer; ok: boolean }
   // D372: defaults: the built-in default per kind of work, when it differs between kinds.
   // D413: standing: what the person said Ducter may do without asking (不用问我的 / Without asking).
+  | { t: "standin"; kinds: import("./stand-in.ts").StandInKindView[] }
   | { t: "rules"; rules: RuleView[]; defaults?: KindDefault[]; standing?: StandingView[]; /** D774 (#353): connection writes set to Never (exact policy.deny entries). */ nevers?: ConnNever[] }
   // D381: what is pinned in the default conversation, newest first; after the welcome and on every
   // change. refused (to the asking socket only): why a pin didn't happen (full: PINS_MAX already;

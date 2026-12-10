@@ -21,7 +21,8 @@
 // kind a rung, so that kind stops acting by itself while the others go on.
 import { createHash } from "node:crypto";
 import type { Bodies, LogEvent, StandInGround, StandInSettings, StandInVerdict, StandingView } from "@ducter/protocol";
-import { parseStandIn, runThreadWords, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInNarrowed, standInPrompt, standInRung, standInSystem } from "@ducter/protocol";
+import type { StandInKindView, StandInNever, StandInOutcome, StandInRecordEntry, StandInRung } from "@ducter/protocol";
+import { parseStandIn, runThreadWords, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem } from "@ducter/protocol";
 import type { LogStore, MemLookPort } from "@ducter/protocol/src/internal.ts";
 import type { Clock } from "./clock.ts";
 import { plainAsk, type Decisions } from "./decisions.ts";
@@ -39,6 +40,10 @@ export interface StandIn {
   undo(decisionId: string): { ok: true; again: string } | { ok: false; error: string };
   /** Whether the guard stopped it (too many of its answers taken back since they turned it on). */
   narrowed(): boolean;
+  /** D967: every kind of question it has met, with its rung and record (你交给它的 / What you've handed it). */
+  kinds(): StandInKindView[];
+  /** D967: the person's tap: a kind up a rung (only after its record earned the offer) or down. */
+  move(kind: string, dir: "up" | "down"): { ok: true; rung: StandInRung } | { ok: false; error: string };
   /** Settles what is in flight (tests). */
   idle(): Promise<void>;
   stop(): void;
@@ -69,6 +74,11 @@ export interface StandInDeps {
   skip?: (d: Bodies["decision"]) => boolean;
   /** D967: the hub its read-only tools are served on (absent: it judges from what it is given). */
   mcp?: CoreMcpHub;
+  /**
+   * D967: whether its shadow answer and the person's own agree (a model judges the words; absent:
+   * shadows are kept unscored).
+   */
+  agree?: () => ((o: { question: string; would: string; said: string }) => Promise<boolean>) | undefined;
 }
 
 /** How many of the person's own messages it reads, and how far back. */
@@ -117,6 +127,58 @@ export function createStandIn(d: StandInDeps): StandIn {
     const since = d.settings()?.since;
     const h = history().filter((x) => !since || x.at >= since);
     return standInNarrowed(h);
+  }
+
+  // D967: the ladder's record, per kind, from the Log (since the person last turned it on).
+  type Shadow = Bodies["standin_shadow"] & { at: string };
+  function shadows(): Shadow[] {
+    return d.log.read({ stream: "standin", kinds: ["standin_shadow"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER }).map((e) => ({ ...(e.body as Bodies["standin_shadow"]), at: e.ts }));
+  }
+  function records(): Map<string, { entries: StandInRecordEntry[]; outcome?: StandInOutcome; touches?: StandInNever[]; last: string; examples: StandInKindView["examples"]; answered: number; takenBack: number }> {
+    const since = d.settings()?.since;
+    const out = new Map<string, ReturnType<typeof records> extends Map<string, infer V> ? V : never>();
+    const of = (kind: string, at: string) => {
+      let r = out.get(kind);
+      if (!r) out.set(kind, (r = { entries: [], last: at, examples: [], answered: 0, takenBack: 0 }));
+      if (at > r.last) r.last = at;
+      return r;
+    };
+    const fresh = (at: string) => !since || at >= since;
+    for (const h of history()) {
+      if (!fresh(h.at)) continue;
+      const r = of(h.kind, h.at);
+      r.entries.push({ at: h.at, answered: true, undone: h.undone });
+      r.outcome = "already_answered";
+      r.answered++;
+      if (h.undone) r.takenBack++;
+    }
+    const sh = new Map(shadows().map((x) => [x.decisionId, x]));
+    for (const x of sh.values()) {
+      const r = of(x.kind, x.at);
+      r.outcome ??= x.outcome;
+      if (x.touches?.length) r.touches = x.touches;
+    }
+    for (const e of d.log.read({ stream: "standin", kinds: ["standin_scored", "standin_rung"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER })) {
+      if (!fresh(e.ts)) continue;
+      if (e.kind === "standin_scored") {
+        const b = e.body as Bodies["standin_scored"];
+        const r = of(b.kind, e.ts);
+        r.entries.push({ at: e.ts, scored: true, matched: b.matched, rung: b.rung });
+        const x = sh.get(b.decisionId);
+        const q = d.decisions.get(b.decisionId);
+        const said = d.decisions.resolution(b.decisionId);
+        if (x && q) r.examples.unshift({ question: q.question, would: x.answer ?? x.recommend ?? "", said: said?.text ?? said?.option ?? "", matched: b.matched, at: e.ts });
+      } else {
+        const b = e.body as Bodies["standin_rung"];
+        of(b.kind, e.ts).entries.push(b.up ? { at: e.ts, up: true } : { at: e.ts, down: true });
+      }
+    }
+    for (const r of out.values()) r.entries.sort((a, b) => a.at.localeCompare(b.at));
+    return out;
+  }
+  function rungOf(kind: string, outcome: StandInOutcome, touches?: readonly StandInNever[]): StandInRung {
+    const r = records().get(kind);
+    return standInRung({ outcome, touches: touches ?? r?.touches, record: standInMoves(r?.entries ?? []) });
   }
 
   /** What the person said, kept and remembered that may bear on this question. */
@@ -304,13 +366,11 @@ export function createStandIn(d: StandInDeps): StandIn {
     const text = typeof out === "string" ? out : out.text;
     // Its verdict tool wins; a session without tools answers in its text.
     const verdict = c.verdict ?? parseStandIn(text);
+    if (!verdict) return;
     const held = standInHolds(verdict, c.grounds, acts);
-    if (!held.ok) return;
-    // D967: the kind's rung. Already-answered starts at 2 (answers); a take-back of that kind drops it.
-    const kind = standInKind(verdict?.kind);
-    const since = d.settings()?.since;
-    const record = history().filter((h) => h.kind === kind && (!since || h.at >= since));
-    if (standInRung({ outcome: verdict!.outcome, touches: verdict!.touches, record }) < 2) return;
+    // D967: the kind's rung. Already-answered starts at 2 (answers); every other kind watches first.
+    const kind = standInKind(verdict.kind);
+    const rung = rungOf(kind, verdict.outcome, verdict.touches);
     const why = {
       grounds: c.grounds.map((x) => x.id).filter((x): x is string => !!x),
       prompt: createHash("sha256").update(system).update("\n\n").update(prompt).digest("hex").slice(0, 16),
@@ -318,6 +378,18 @@ export function createStandIn(d: StandInDeps): StandIn {
       ...(typeof out !== "string" && out.harness ? { harness: out.harness } : {}),
       ...(c.calls.length ? { calls: c.calls } : {}),
     };
+    if (!held.ok || rung < 2) {
+      // Not answered: kept silently (看着 / Watching), or the card comes with it ready (备好 / Prepared).
+      if (stopped || !d.decisions.isPending(q.decisionId)) return;
+      const ready = rung >= 1 && !!(verdict.answer || verdict.recommend);
+      d.log.append({
+        stream: "standin",
+        origin: "system",
+        kind: "standin_shadow",
+        body: { decisionId: q.decisionId, taskId: q.taskId, kind, outcome: verdict.outcome, ...(verdict.answer ? { answer: verdict.answer } : {}), ...(verdict.quote ? { quote: verdict.quote } : {}), ...(verdict.recommend ? { recommend: verdict.recommend } : {}), ...(verdict.touches.length ? { touches: verdict.touches } : {}), rung, ...(ready ? { prepared: true as const } : {}), why },
+      });
+      return;
+    }
     // Still open, still on, still not narrowed: the person may have answered while it thought.
     if (stopped || !d.decisions.isPending(q.decisionId) || !standInActs(d.settings()).length || narrowed()) return;
     d.log.append({
@@ -328,12 +400,32 @@ export function createStandIn(d: StandInDeps): StandIn {
     });
   }
 
-  const off = d.log.subscribe((e: LogEvent) => {
-    if (e.kind !== "decision") return;
-    const q = e.body as Bodies["decision"];
-    const p = consider(q).catch((err) => console.warn(`[stand-in] ${(err as Error).message}`));
+  /** D967: the person answered a question it decided silently: were they of one mind? */
+  async function score(r: Bodies["decision_resolved"]) {
+    const x = shadows().find((s) => s.decisionId === r.decisionId);
+    const q = d.decisions.get(r.decisionId);
+    if (!x || !q) return;
+    let matched: boolean | undefined;
+    // Left to them, and they held it or answered it themselves: of one mind, by structure.
+    if (x.outcome === "only_owner") matched = true;
+    else {
+      const would = x.answer ?? "";
+      const said = r.text?.trim() || (r.option === "go" ? "Go" : r.option === "hold" ? "Hold" : "");
+      const agree = d.agree?.();
+      if (!would || !said || !agree) return;
+      matched = await agree({ question: q.question, would, said }).catch(() => undefined);
+    }
+    if (matched === undefined || stopped) return;
+    d.log.append({ stream: "standin", origin: "system", kind: "standin_scored", body: { decisionId: r.decisionId, kind: x.kind, matched, rung: x.rung } });
+  }
+
+  const track = (p: Promise<void>) => {
     inFlight.add(p);
     void p.finally(() => inFlight.delete(p));
+  };
+  const off = d.log.subscribe((e: LogEvent) => {
+    if (e.kind === "decision") return track(consider(e.body as Bodies["decision"]).catch((err) => console.warn(`[stand-in] ${(err as Error).message}`)));
+    if (e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).by === "user") track(score(e.body as Bodies["decision_resolved"]).catch((err) => console.warn(`[stand-in] ${(err as Error).message}`)));
   });
 
   return {
@@ -352,6 +444,42 @@ export function createStandIn(d: StandInDeps): StandIn {
       return { ok: true, again };
     },
     narrowed,
+    kinds() {
+      const out: StandInKindView[] = [];
+      for (const [kind, r] of records()) {
+        if (!kind) continue;
+        const outcome = r.outcome ?? "only_owner";
+        const rung = standInRung({ outcome, touches: r.touches, record: standInMoves(r.entries) });
+        const capped = !!r.touches?.length;
+        const scored = r.entries.filter((e): e is Extract<StandInRecordEntry, { scored: true }> => "scored" in e);
+        out.push({
+          kind,
+          rung,
+          answered: r.answered,
+          takenBack: r.takenBack,
+          matched: scored.filter((e) => e.matched).length,
+          differed: scored.filter((e) => !e.matched).length,
+          ...(capped ? { capped: true as const } : {}),
+          ...(standInOffers({ rung, capped, record: r.entries }) ? { offer: true as const } : {}),
+          examples: r.examples.slice(0, 3),
+          last: r.last,
+        });
+      }
+      return out.sort((a, b) => b.last.localeCompare(a.last));
+    },
+    move(kind, dir) {
+      const k = standInKind(kind);
+      const v = this.kinds().find((x) => x.kind === k);
+      if (!v) return { ok: false, error: "It hasn't met that kind of question." };
+      if (dir === "up") {
+        if (v.capped) return { ok: false, error: "This kind touches what it never answers: it can only prepare." };
+        if (v.rung >= 3) return { ok: false, error: "That kind is as far up as it goes." };
+        // Up only from the person's tap on an offer its record earned (or from Answers to Answers, tells you later).
+        if (v.rung < 2 && !v.offer) return { ok: false, error: "Not yet: it needs a few more of these where you'd have said the same." };
+      } else if (v.rung <= 0) return { ok: false, error: "That kind is only watched already." };
+      d.log.append({ stream: "standin", origin: "user", kind: "standin_rung", body: dir === "up" ? { kind: k, up: true } : { kind: k, down: true } });
+      return { ok: true, rung: (dir === "up" ? v.rung + 1 : v.rung - 1) as StandInRung };
+    },
     async idle() {
       while (inFlight.size) await Promise.all([...inFlight]);
     },

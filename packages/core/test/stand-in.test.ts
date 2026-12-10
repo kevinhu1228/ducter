@@ -22,7 +22,7 @@ afterEach(() => cleanup());
 const SAID = "这个 rc 别再等 Windows 了，macOS 验过就继续";
 const QUESTION = "rc2 的 Windows 安装包还在排队，要等 Windows 验证完再继续，还是 macOS 验过就继续？";
 
-function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk } = {}) {
+function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean> } = {}) {
   const t = tempDir();
   cleanup = t.cleanup;
   const clock = new FakeClock(Date.parse("2026-12-09T14:00:00Z"));
@@ -43,6 +43,7 @@ function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => st
     decisions,
     clock,
     mcp,
+    agree: () => o.agree,
     ask: () => async (system, prompt, call) => (prompts.push(prompt), agent ? await agent(system, prompt, call) : await verdict(prompt)),
     settings: () => settings,
     name: () => "the user",
@@ -282,4 +283,99 @@ test("a take-back drops that kind of question a rung: that kind waits for the pe
   const d3 = await ask(s, "t_3");
   expect(answerOf(s, d3.decisionId)?.by).toBe("standin");
   expect(s.standIn.narrowed()).toBe(false);
+});
+
+// D967 (b): the ladder. Shadow first, scored against the person's own answer, raised only by their tap.
+
+const WOULD = (kind: string, outcome = "reversible_default", extra: Record<string, unknown> = {}) => () => JSON.stringify({ outcome, kind, touches: [], answer: "先跑完 macOS 再说。", quote: "", ...extra });
+
+test("a kind it hasn't earned is decided silently: the card stays the person's, and their answer scores it", async () => {
+  const judged: string[] = [];
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async (o) => (judged.push(`${o.would}|${o.said}`), true) });
+  say(s, SAID);
+  const d = await ask(s);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  const sh = s.log.read({ stream: "standin" }).find((e) => e.kind === "standin_shadow")!.body as Bodies["standin_shadow"];
+  expect(sh).toMatchObject({ decisionId: d.decisionId, kind: "rc 要不要先跑完 macos", outcome: "reversible_default", rung: 0 });
+  expect(sh.prepared).toBeUndefined();
+  s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+  await tick();
+  await s.standIn.idle();
+  expect(judged).toEqual(["先跑完 macOS 再说。|先跑 macOS"]);
+  expect(s.standIn.kinds()[0]).toMatchObject({ kind: "rc 要不要先跑完 macos", rung: 0, matched: 1, differed: 0 });
+  expect(s.standIn.kinds()[0]!.offer).toBeUndefined();
+});
+
+test("three agreeing in a row earn the offer; the person's tap raises the kind to Prepared, and the next card comes ready", async () => {
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => true });
+  say(s, SAID);
+  expect(s.standIn.move("rc 要不要先跑完 macOS", "up").ok).toBe(false); // never met
+  for (let i = 0; i < 3; i++) {
+    const d = await ask(s, `t_${i}`);
+    if (i === 0) expect(s.standIn.move("rc 要不要先跑完 macOS", "up")).toEqual({ ok: false, error: "Not yet: it needs a few more of these where you'd have said the same." });
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  const k = s.standIn.kinds()[0]!;
+  expect(k).toMatchObject({ rung: 0, matched: 3, offer: true });
+  expect(k.examples[0]).toMatchObject({ would: "先跑完 macOS 再说。", said: "先跑 macOS", matched: true });
+  expect(s.standIn.move("rc 要不要先跑完 macOS", "up")).toEqual({ ok: true, rung: 1 });
+  expect(s.standIn.kinds()[0]!.offer).toBeUndefined(); // counted afresh from the tap
+  const d = await ask(s, "t_next");
+  const sh = s.log.read({ stream: "standin" }).filter((e) => e.kind === "standin_shadow").at(-1)!.body as Bodies["standin_shadow"];
+  expect(sh).toMatchObject({ decisionId: d.decisionId, rung: 1, prepared: true });
+});
+
+test("at Prepared, the person answering otherwise drops the kind back to Watching", async () => {
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async (o) => o.said === "先跑 macOS" });
+  say(s, SAID);
+  for (let i = 0; i < 3; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  s.standIn.move("rc 要不要先跑完 macOS", "up");
+  const d = await ask(s, "t_x");
+  s.decisions.decide(d.decisionId, "reply", "两个平台都等");
+  await tick();
+  await s.standIn.idle();
+  expect(s.standIn.kinds()[0]).toMatchObject({ rung: 0, differed: 1 });
+});
+
+test("a question left to the person, and they answered it themselves: of one mind without a model", async () => {
+  const s = setup({ verdict: WOULD("要不要放过失败的 E2E", "only_owner", { answer: "", recommend: "等 Siwei" }) });
+  say(s, SAID);
+  const d = await ask(s);
+  s.decisions.decide(d.decisionId, "hold");
+  await tick();
+  await s.standIn.idle();
+  expect(s.standIn.kinds()[0]).toMatchObject({ kind: "要不要放过失败的 e2e", matched: 1 });
+});
+
+test("a kind that touches the never-list is never offered up, whatever its record", async () => {
+  const s = setup({ verdict: WOULD("要不要付这笔钱", "reversible_default", { touches: ["money"] }), agree: async () => true });
+  say(s, SAID);
+  for (let i = 0; i < 4; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  const k = s.standIn.kinds()[0]!;
+  expect(k).toMatchObject({ capped: true, matched: 4 });
+  expect(k.offer).toBeUndefined();
+  expect(s.standIn.move("要不要付这笔钱", "up").ok).toBe(false);
+});
+
+test("the person can lower a kind it answers: it then prepares instead", async () => {
+  const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", kind: "发版等不等平台", touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID }) });
+  say(s, SAID);
+  const d1 = await ask(s, "t_1");
+  expect(answerOf(s, d1.decisionId)?.by).toBe("standin");
+  expect(s.standIn.move("发版等不等平台", "down")).toEqual({ ok: true, rung: 1 });
+  const d2 = await ask(s, "t_2");
+  expect(answerOf(s, d2.decisionId)).toBeUndefined();
+  expect((s.log.read({ stream: "standin" }).filter((e) => e.kind === "standin_shadow").at(-1)!.body as Bodies["standin_shadow"]).prepared).toBe(true);
 });
