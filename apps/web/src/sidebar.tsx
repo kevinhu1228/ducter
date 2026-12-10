@@ -20,6 +20,7 @@ import { lastStepAt, QUIET_STEP_MS, turnStart } from "./onhand-brief.tsx";
 import { statusOf } from "./seen.ts";
 import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
+import { PartnerMark } from "./partners.tsx";
 import { keyHint } from "./keys-label.ts";
 import { SB_FROM, sbHeads, sbKey, sbShown, sidebarParts, type SbItem, type SbPart } from "./sidebar-model.ts";
 
@@ -678,7 +679,7 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
   const drop = d?.on && s && !s.head && s.key === key && d.key !== key ? (s.it?.keep || d.it.keep ? "no" : onto(d, s) && it.task && d.it.task ? "ring" : "") : "";
   const faded = it.done || (!!it.keep && it.keep.life !== "on");
   const href = it.task ? routeHash({ name: "task", id: it.task.id, full: true }) : it.keep ? `#keep=${encodeURIComponent(it.keep.id)}` : undefined;
-  const label = [w.title, w.right, w.second].filter(Boolean).join(A.L.lang === "zh" ? "，" : ", ");
+  const label = [w.title, w.right, w.second].filter(Boolean).join(t("sidebar.join"));
   const style = d?.on && d.key === key ? { transform: `translateY(${d.dy}px)` } : undefined;
   return (
     <div class="sb-slot" style={style}>
@@ -689,6 +690,7 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
         title={w.title}
         full={w.full}
         right={w.right}
+        who={it.task ? <PartnerMark persona={it.task.card?.persona} /> : undefined}
         second={w.second}
         tone={w.tone}
         on={on}

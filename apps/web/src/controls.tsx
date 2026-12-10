@@ -1832,6 +1832,8 @@ export function SidebarRow(p: {
   title: string;
   full?: string;
   right?: string;
+  /** Whose task it is, once there is more than one partner (D312's stone, before the right-hand words). */
+  who?: ComponentChildren;
   second?: string;
   tone?: "needs" | "failed";
   on?: boolean;
@@ -1857,6 +1859,7 @@ export function SidebarRow(p: {
           <span class="sb-t" title={p.full ?? p.title}>
             {p.title}
           </span>
+          {p.who}
           {p.right && <span class="sb-r">{p.right}</span>}
         </span>
         {p.second && (

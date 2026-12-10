@@ -5,6 +5,7 @@ export const sidebarWords: { zh: Record<string, string>; en: Record<string, stri
   zh: {
     sidebar: "任务栏",
     "sidebar.keys": "在任务栏里",
+    "sidebar.join": "，",
     "sidebar.pinned": "置顶",
     "sidebar.recent": "最近",
     "sidebar.needs": "%d 个待你处理",
@@ -39,6 +40,7 @@ export const sidebarWords: { zh: Record<string, string>; en: Record<string, stri
   en: {
     sidebar: "Sidebar",
     "sidebar.keys": "In the sidebar",
+    "sidebar.join": ", ",
     "sidebar.pinned": "Pinned",
     "sidebar.recent": "Recent",
     "sidebar.needs": "%d need you",
