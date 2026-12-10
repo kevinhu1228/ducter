@@ -47,6 +47,7 @@ export * from "./partners.ts";
 export * from "./helpers.ts";
 export * from "./handoff.ts";
 export * from "./keeps.ts";
+export * from "./sidebar.ts";
 export * from "./keep-spec.ts";
 export * from "./skill-auto.ts";
 export * from "./auto.ts";
@@ -1700,6 +1701,8 @@ export interface OnHand {
    *  It takes the place of `helpers` and the cards' `rounds` for a client that reads it (an older
    *  client still reads those, kept for it). */
   keeps?: import("./keeps.ts").KeepSheet[];
+  /** D966: the person's sidebar: pins, drag orders, folds and to-dos, the same on every device (absent: nothing yet). */
+  sidebar?: import("./sidebar.ts").SidebarView;
   /** D661 (private research, 2026-11-27 §3.3): the one computed state every surface reads. */
   truth?: import("./truth.ts").OnHandTruth;
   /** D662 (private research, 2026-11-27 §3.5): the person's saved views, kept on the home so every device has
@@ -2529,6 +2532,7 @@ export type ClientFrame =
   | import("./connector-plugins.ts").ConnectorPluginsClientFrame
   // D360: a group of tasks that are one piece of work (task-groups.ts).
   | TaskGroupFrame
+  | import("./sidebar.ts").SidebarFrame
   // D454: 移走 / Remove a finished card or group from Tasks.
   | OnHandAwayFrame
   | HandsetClientFrame
@@ -2761,6 +2765,7 @@ export type ServerFrame =
   | { t: "action_result"; taskId: string; action: string; ok: boolean; message?: string; ref?: string; confirm?: UndoConfirm; already?: "put_down"; /** D812: a move to another computer refused, by its reason code: the clients say it in their own words (message stays the runner's English). */ moveRefused?: MoveRefused; /** D715 (tapnow): the tap's own id, echoed from the request, so the pressed control is released when its outcome arrives. */ clientId?: string }
   // D662 (private research, 2026-11-27 §3.5): the person's views as they stand at the home, after a save or a
   // removal (the same list OnHand.views carries).
+  | import("./sidebar.ts").SidebarResultFrame
   | { t: "view_saved"; views: import("./views.ts").BoardView[] }
   // D662 (private research, 2026-11-27 §3.5): one batch's answer: what moved, what was skipped and why, how
   // many are still at work and will stop when this round ends, and the id whose Undo is good for
