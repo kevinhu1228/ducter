@@ -1655,6 +1655,9 @@ type OnHand struct {
 	// Keeps (D511): Auto, each Keep on or paused its own
 	// sheet. Present: it takes the place of Helpers and the cards' Rounds.
 	Keeps []KeepSheet `json:"keeps,omitempty"`
+	// Sidebar (D966) is the person's sidebar of Tasks: pins, drag orders,
+	// folds and to-dos, the same on every device.
+	Sidebar *SidebarView `json:"sidebar,omitempty"`
 	// Truth (D661, private research, 2026-11-27 §3.3): the one computed state every
 	// surface reads.
 	Truth *OnHandTruth `json:"truth,omitempty"`
@@ -1775,6 +1778,8 @@ type TaskGroupFrame struct {
 	Member  string   `json:"member,omitempty"`
 	To      *int     `json:"to,omitempty"`
 	Order   string   `json:"order,omitempty"`
+	// Persona is whose group a make with no task is (D966).
+	Persona string `json:"persona,omitempty"`
 }
 
 // PartnerAsk (D312) is one partner's own open question, as On hand lists it.

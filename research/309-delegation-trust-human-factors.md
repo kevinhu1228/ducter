@@ -12,7 +12,7 @@ human delegates, and draws the design consequences.
 
 Sources were found and checked through web search on 2026-12-10. Where only an abstract or secondary
 summary was read, this says so. Nothing here is a Ducter measurement except where research/307 and
-research/308 are cited.
+research/310 are cited.
 
 ## 1. Trust in automation is calibration, not quantity
 

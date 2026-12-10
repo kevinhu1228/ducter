@@ -10,7 +10,7 @@ and apart from the task that wants to finish. It does one of three things:
 Every answer is labeled where it shows, listed in Done for you and taken back with one tap. Nothing on
 the never-list is ever answered for the person. Decided in D965 (direction) and D967
 (this design). Evidence: `research/306`, `research/307` (the replay, every Mem
-layer, beyond Autos), `research/308` (its form, the agent), `research/309` (human factors: delegation and trust). Words are the glossary's; the look is
+layer, beyond Autos), `research/310` (its form, the agent), `research/309` (human factors: delegation and trust). Words are the glossary's; the look is
 Pebble's. Prototypes: the author's canvas (`design/ui.md` lists it).
 
 **Status.** Decided (D967); being built as a stack of PRs ("Build order"). Phase 1 was first built as one
@@ -37,7 +37,7 @@ remembered I said that", and "it learned I always say yes to this".
 
 ## Its form: the partner's role, one page, its own agent inside
 
-The metaphor process is in research/308. Seven forms were tested with naive raters (the labels made
+The metaphor process is in research/310. Seven forms were tested with naive raters (the labels made
 every form understood; the forms differed in feeling).
 - **To the person it is their partner, acting in a role** (F4). The card reads "阿石按你说过的答了". Only
   this form kept the person's world to one partner, and only in it did raters believe the partner knew

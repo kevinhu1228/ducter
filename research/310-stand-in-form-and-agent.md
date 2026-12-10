@@ -1,4 +1,4 @@
-# 308: The stand-in's form of existence, and the stand-in as its own agent
+# 310: The stand-in's form of existence, and the stand-in as its own agent
 
 2026-12-10. Follows research/307 (the replay). The author reframed the stand-in: it is its own agent,
 with its own harness adapter, its own context built on every Mem layer, across partners, and it learns.
