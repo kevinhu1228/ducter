@@ -180,8 +180,8 @@ Each kind sits on one rung:
 | 2 | 先答，马上说 / Answers, tells you now | Answers; a line on the card and Done for you; Take back. A default waits first (phase 2). | Already-answered (the person's own words) starts here. Others: the person's one tap on an offer. |
 | 3 | 先答，回头一起说 / Answers, tells you later | As 2, but told in the return story instead of at once. | The person's tap, after a longer clean record. |
 
-- **Up** is always the person's tap, offered with the evidence: "这周有 6 次我会这样答，你实际也是这么
-  答的。以后这类我直接答？"
+- **Up** is always the person's tap, offered with the evidence: "这几天你答了 3 次「这个仓库用哪个包管理
+  器」，3 次都跟我想的一样。" and the one tap under it.
 - **Down** is automatic. A take-back or an edit drops the kind one rung at once and says so.
 - **Capped.** The never-list is capped at rung 1. It prepares, never answers. Nothing raises it.
 - **Stops.** The guard (2 of the last 5 taken back) stops every kind at once.
@@ -209,9 +209,10 @@ Phase 2 is rung 2 for undoable defaults, earned per kind.
 first thing they see is their own sentence working. One line, said once, in the partner's voice: "你说
 过的，我就照原话替你答，都标出来；不对就撤回，我记住。" No setup, no tour.
 
-**The shadow reveal** (weekly, in the return story, only when there is something true to say): "这周有 6
-次我会这样答，你实际也是这么答的：发版里等不等 Windows 4 次，包管理器 2 次。" Under it, one offer per
-kind: **以后这类我直接答 / Answer these from now on**. A miss is said too: "有 1 次我会答错：…". Raters,
+**The shadow reveal** (weekly, only when there is something true to say), each count said once. One
+kind is one sentence: "这几天你答了 3 次「这个仓库用哪个包管理器」，3 次都跟我想的一样。" Several are a
+line each under "这几天你答的，和我想的对一下：": "「发版等不等 Windows」：4 次里 3 次一样". A miss is in
+the count, never hidden. Under it, one offer per kind that earned it. Raters,
 people and the research all say honesty about weakness builds calibrated trust (research/309 §1).
 
 **Earning a kind.** One tap on the offer moves that kind up one rung, and only that kind. The mandate
@@ -515,7 +516,8 @@ The partner's name, the first meeting, the weekly reveal and the Mac (PR (e)):
 - the answered line names the partner: **{name}按你说过的答了 / {name} answered as you said**, on the
   partner's side under the question;
 - the first meeting: the first answer the stand-in ever gives is marked `first` (once per home), and
-  under it the partner says the one line from "Trust built through experience";
+  after its actions the partner says the one line from "Trust built through experience", in its own
+  voice (body ink, its own paragraph), not as part of the why trail;
 - the shadow reveal: after scoring, when at least 3 shadows have been scored since the last reveal
   and 7 days have passed, the partner says what matched (per kind, with counts) and what it would have
   got wrong, as its own message with `standinReveal` (each language's words from `inTables`); under

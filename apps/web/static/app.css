@@ -2003,11 +2003,12 @@ textarea,
   gap: 2px;
   min-width: 0;
 }
-/* D967: the first answer's one line, in the partner's voice. */
+/* D967: the first answer's one line: the partner speaking, after the actions, in body ink. */
 .standin-first {
-  font-size: var(--sm);
-  line-height: 1.45;
-  color: var(--ink-soft);
+  margin: var(--s2) 0 0;
+  font-size: var(--md);
+  line-height: 1.55;
+  color: var(--ink);
   text-wrap: pretty;
 }
 /* D967 (the shadow reveal): one row per kind that earned an offer, under the partner's words. */

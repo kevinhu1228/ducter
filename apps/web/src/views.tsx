@@ -686,13 +686,13 @@ function StandInAnswered({ d, children }: { d: DecisionState; children: string }
       <div class="standin-line">{children}</div>
       {/* D967 phase 2: a default rests on no quote; it says how it is undone. */}
       {st.default ? <small class="standin-undo">{t("standin.default.undo", st.default.undo)}</small> : st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
-      {/* D967 (the first meeting): its first answer ever says once, in its own voice, how this works. */}
-      {st.first && <small class="standin-first">{t("standin.first")}</small>}
       {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
       <span class="standin-acts">
         <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
         <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
       </span>
+      {/* D967 (the first meeting): its first answer ever, the partner says once, in its own voice, how this works. */}
+      {st.first && <p class="standin-first">{t("standin.first")}</p>}
     </div>
   );
 }

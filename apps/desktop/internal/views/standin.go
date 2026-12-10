@@ -25,9 +25,6 @@ func (a *App) standInAnswered(c *ui.Context, d *store.DecisionState, named strin
 				uiText(c, autospace(a.L.T("standin.said", st.Quote))).FontSize(t.SM).FontWeight(500).TextColor(t.InkMuted).LineHeight(1.45).Grow(1)
 			})
 		}
-		if st.First {
-			uiText(c, a.L.T("standin.first")).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(1.45)
-		}
 		open := a.standInWhyOpen[d.DecisionID]
 		if open {
 			a.standInWhy(c, st)
@@ -51,6 +48,10 @@ func (a *App) standInAnswered(c *ui.Context, d *store.DecisionState, named strin
 				a.toast(a.L.T("standin.undo.sent"))
 			}
 		})
+		// D967 (the first meeting): the partner says once, in its own voice, how this works.
+		if st.First {
+			uiText(c, autospace(a.L.T("standin.first"))).FontSize(t.MD).TextColor(t.Ink).LineHeight(1.55).Margin(t.S2, 0, 0, 0)
+		}
 	})
 }
 

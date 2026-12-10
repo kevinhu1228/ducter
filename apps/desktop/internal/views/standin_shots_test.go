@@ -96,9 +96,13 @@ func TestD967Shots(t *testing.T) {
 			t.Logf("%s: not found in %q", file, h.tt.Texts())
 			return
 		}
-		crop(file, image.Rect(0, int(top)-40, w, int(bottom)+24))
+		// 16px past the block: a bubble's text sits 24px inside its edge, a button's label 10px.
+		crop(file, image.Rect(0, int(top)-24-16, w, int(bottom)+10+16))
 	}
 	L := h.app.L
+	// tall gives the conversation room, so the card's last line never sits under the composer.
+	tall := func(w int) { h.tt.SetSize(w, 1800); settle() }
+	first := []rune(L.T("standin.first"))[:8]
 	q := map[i18n.Lang]string{i18n.ZH: "rc2 的 Windows 安装包还在排队", i18n.EN: "The Windows installer for rc2"}[lang]
 	q2 := map[i18n.Lang]string{i18n.ZH: "装 sharp 用 npm 还是 pnpm", i18n.EN: "Install sharp with npm or pnpm"}[lang]
 	for _, w := range []int{1000, 1400} {
@@ -115,13 +119,16 @@ func TestD967Shots(t *testing.T) {
 				settle()
 			}
 			save(name("conv"), h.tt.Image())
-			around(name("card-2x"), w, []string{q}, []string{L.T("standin.undo")})
+			tall(w)
+			around(name("card-2x"), w, []string{q}, []string{L.T("standin.undo"), string(first)})
 		case "ready":
 			save(name("conv"), h.tt.Image())
-			around(name("card-2x"), w, []string{q2}, []string{L.T("standin.ready.edit")})
+			tall(w)
+			around(name("card-2x"), w, []string{q2}, []string{L.T("standin.ready.edit"), L.T("decision.no_default"), L.T("standin.default.foot")})
 		case "reveal":
 			save(name("conv"), h.tt.Image())
-			around(name("card-2x"), w, []string{map[i18n.Lang]string{i18n.ZH: "这几天有", i18n.EN: "times lately"}[lang]}, []string{L.T("standin.kinds.offer.0"), L.T("standin.kinds.offer")})
+			tall(w)
+			around(name("card-2x"), w, []string{map[i18n.Lang]string{i18n.ZH: "这几天你答", i18n.EN: "How your answers lately"}[lang]}, []string{L.T("standin.kinds.offer.0"), L.T("standin.kinds.offer")})
 		case "kinds":
 			h.app.openTab(TabPartner)
 			h.wait = 40 * time.Second // a fresh home's first settings frame can be slow
