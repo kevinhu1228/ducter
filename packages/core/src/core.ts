@@ -1104,7 +1104,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     log,
     tasks,
     mcp,
-    // D-PENDING-QUIETWAIT: a task waits on a person while a card of it is open, or while an Auto's
+    // D982: a task waits on a person while a card of it is open, or while an Auto's
     // run has asked someone in its thread and no word there answered: its own timer is held.
     waitsOnPerson: (taskId) => tasks.pendingDecisions(taskId).length > 0 || !!channelDoorRef?.asksPerson(taskId),
     runner: () => runner,

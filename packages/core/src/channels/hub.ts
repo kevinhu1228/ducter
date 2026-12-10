@@ -196,9 +196,9 @@ export interface Channels {
   setBinding(d: ChannelBinding | undefined): void;
   /** D856: an Auto's reply into the thread it answers, under its own name; the message's ts. */
   postAs(kind: ChannelKind, chat: string, text: string, thread: string, as: { name: string; icon?: string }): Promise<string | undefined>;
-  /** D-PENDING-STATUSPOST: whether the chat app can edit a message Ducter posted (Slack, Feishu). */
+  /** D981: whether the chat app can edit a message Ducter posted (Slack, Feishu). */
   canEdit(kind: ChannelKind): boolean;
-  /** D-PENDING-STATUSPOST: an Auto's own post edited in place (Slack chat.update, Feishu's PUT); true when it was. */
+  /** D981: an Auto's own post edited in place (Slack chat.update, Feishu's PUT); true when it was. */
   editAs(kind: ChannelKind, chat: string, id: string, text: string, as: { name: string }): Promise<boolean>;
   /** D856: a channel's name without the #, when the chat app says. */
   chatName(kind: ChannelKind, chat: string): Promise<string | undefined>;

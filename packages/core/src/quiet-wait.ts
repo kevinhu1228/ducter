@@ -1,4 +1,4 @@
-// D-PENDING-QUIETWAIT: a task that waits on a person is not woken by its own clock.
+// D982: a task that waits on a person is not woken by its own clock.
 //
 // hel, 2026-12-09 → 12-10, mem-release's 0.10.135 run (task dvi3a8f4, research/314 D4): the run
 // asked in its thread 「请确认是否修好 HawDB 固定版本后再切一个 RC？」 and the author was asleep. Its

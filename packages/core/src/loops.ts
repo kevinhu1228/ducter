@@ -146,7 +146,7 @@ export interface Loops {
   skipped(taskId: string): void;
   /** D854: a wake someone asked for (a round now, a retry of one that couldn't start): no check before it. */
   forced(waiterId: string): boolean;
-  /** D-PENDING-QUIETWAIT: the same, without using it up (a wake someone asked for is never held). */
+  /** D982: the same, without using it up (a wake someone asked for is never held). */
   isForced(waiterId: string): boolean;
   /** Tests: one pass of the keeper and the watchdog now. */
   sweep(): void;

@@ -87,7 +87,7 @@ export interface WorkOptions {
   /** D593: the Keep a task in rounds is, as it stands now (the person's words verbatim, its end, the round's own ask): the first thing every round hears. */
   standing?: (taskId: string, lang: import("@ducter/protocol").LangTag) => { title: string; text: string } | undefined;
   /** D854: a task in rounds' Auto's `when.check`, run by code before its timed round (no model). */
-  /** D-PENDING-QUIETWAIT: whether a task waits on a person now (its own plain timers are held, quiet-wait.ts). */
+  /** D982: whether a task waits on a person now (its own plain timers are held, quiet-wait.ts). */
   waitsOnPerson?: (taskId: string) => boolean;
   checkGate?: (taskId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
   /** D854: the same for an each-wake Auto's run (its routine). */
@@ -397,7 +397,7 @@ export function createWork(o: WorkOptions): Work {
     return r.ok ? { ok: true, data: r.result } : { ok: false, error: r.error };
   };
 
-  // D-PENDING-QUIETWAIT: a task's own timer is held while the task waits on a person (never a round someone asked for).
+  // D982: a task's own timer is held while the task waits on a person (never a round someone asked for).
   const quiet = o.waitsOnPerson ? createQuietWait({ waitsOnPerson: o.waitsOnPerson, forced: (id) => loops.isForced(id) }) : undefined;
   const waiters = createWaiters({ log, clock: o.clock, check, readEvent, fetchWatch, minEveryMs: o.minEveryMs, judgeMinMs: o.judgeMinMs, restartLookMs: o.restartLookMs, ...(quiet ? { hold: (w: Bodies["waiter"]) => quiet.hold(w) } : {}) });
   const untils = createUntils({ log, tasks, runner: o.runner, check });

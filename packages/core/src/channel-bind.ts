@@ -105,7 +105,7 @@ interface Conv {
   /** D934: follow-ups that reopen the item's ended task, held while its Auto isn't
    *  ready (D890); each runs once, in order, on the first flush after it is. */
   held?: { taskId: string; body: Bodies["bridge_msg"] }[];
-  /** D-PENDING-STATUSPOST: each run's one status post in this thread, by its task: the post's id. */
+  /** D981: each run's one status post in this thread, by its task: the post's id. */
   status?: Record<string, string>;
 }
 
@@ -183,7 +183,7 @@ export interface ChannelBindDeps {
   ready?: (helperId: string) => Promise<boolean>;
   /** The hub: a post into the thread under the Auto's name; its ts. `kind`: the chat app (absent: Slack). */
   post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind) => Promise<string | undefined>;
-  /** D-PENDING-STATUSPOST: the hub: whether the chat app edits a post, and an Auto's post edited in place. */
+  /** D981: the hub: whether the chat app edits a post, and an Auto's post edited in place. */
   canEdit?: (kind?: ChannelKind) => boolean;
   edit?: (chat: string, id: string, text: string, as: { name: string }, kind?: ChannelKind) => Promise<boolean>;
   /** The hub: a channel's name without the # (for a row that names it). */
@@ -224,7 +224,7 @@ export interface ChannelBind {
   /** The Auto's reply on a conversation, posted into its thread; true when it went. */
   reply(messageId: string, text: string): Promise<boolean>;
   /**
-   * D-PENDING-STATUSPOST: a run's one status post in the thread, `run` its task: the first call posts
+   * D981: a run's one status post in the thread, `run` its task: the first call posts
    * it, every later one edits that same post (kept with the conversation, so a restart edits it too).
    * "posted" or "edited" when it went; "cant" when the chat app can't edit (nothing posted: the
    * caller falls back); false when the post or the edit failed. Never a second status post for a run.
@@ -818,7 +818,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     },
   };
 
-  /** D-PENDING-STATUSPOST: a run's status post, one update at a time. */
+  /** D981: a run's status post, one update at a time. */
   const statusLine = new Map<string, Promise<"posted" | "edited" | "cant" | false>>();
   const statusOnce = async (messageId: string, run: string, text: string): Promise<"posted" | "edited" | "cant" | false> => {
     const c = convOfMsg(messageId);

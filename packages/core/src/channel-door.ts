@@ -117,7 +117,7 @@ export interface ChannelDoorDeps {
   handoffs: () => { claim(messageId: string, taskId: string): HandoffBody | undefined; all(): HandoffBody[]; finishForTask(taskId: string, state: "done" | "returned", o?: { outcome?: string; why?: string; say?: boolean }): Promise<HandoffBody | undefined> } | undefined;
   /** Words into the thread a delivered message is in, under the Auto's name (the binding's reply). */
   post: (messageId: string, text: string) => Promise<boolean>;
-  /** D-PENDING-STATUSPOST: the run's one status post in that thread (the binding's status): posted
+  /** D981: the run's one status post in that thread (the binding's status): posted
    *  once, edited after; "cant" when the chat app can't edit. Absent: every line is a post, as before. */
   status?: (messageId: string, run: string, text: string) => Promise<"posted" | "edited" | "cant" | false>;
   /** The Auto's owner (its file's), for the brief and the line when it couldn't be done. */
@@ -149,7 +149,7 @@ export interface ChannelDoor {
   take(a: { record: HandoffBody; body: Bodies["bridge_msg"]; ack?: DoorAck }): Promise<string | undefined>;
   /** A task working on a bound channel's item: the message it answers, and its helper. */
   taskOf(taskId: string | undefined): { messageId: string; helper: string } | undefined;
-  /** The task's `inbox_reply`: its words into the poster's thread. D-PENDING-STATUSPOST: `kind`, the
+  /** The task's `inbox_reply`: its words into the poster's thread. D981: `kind`, the
    *  model's word for them: "ask" and "answer" are posts; "status" edits the run's status post. */
   reply(taskId: string, text: string, kind?: ReplyKind): Promise<boolean>;
   /** D934: a follow-up reopened the item's task: its next outcome goes into the thread again. */
@@ -160,7 +160,7 @@ export interface ChannelDoor {
    *  Ducter): said in the run's thread too, as waiting on the owner, once per card; the owner's
    *  answer in Ducter is then said there as any card's (C). False: not a run, or already said. */
   partnerAsked(taskId: string, decisionId: string, question: string): Promise<boolean>;
-  /** D-PENDING-QUIETWAIT: the run asked someone in its thread (a question or an OK) and no word there,
+  /** D982: the run asked someone in its thread (a question or an OK) and no word there,
    *  nor the owner's answer in Ducter, has come since: it waits on a person. */
   asksPerson(taskId: string): boolean;
   /** Whether an event wakes the owner's partner (false only for a bound item's own traffic). */
@@ -168,7 +168,7 @@ export interface ChannelDoor {
   stop(): void;
 }
 
-/** D-PENDING-STATUSPOST: what the run's words in its thread are, in its own judgement. */
+/** D981: what the run's words in its thread are, in its own judgement. */
 export type ReplyKind = "ask" | "answer" | "status";
 
 /** What the Auto's first word in a thread names: the Auto as the thread sees it, and what was posted. */
@@ -362,7 +362,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     stoppedSaid.set(r.taskId, why);
     const quiet = answered(r.taskId, lastIn);
     const line = wordsFor(langOf(t.messageId)).stopped.replace("{why}", why) + stopSuffix(r, langOf(t.messageId));
-    // D-PENDING-STATUSPOST: a stop is where the run stands (the status post), unless it names what a
+    // D981: a stop is where the run stands (the status post), unless it names what a
     // person must do (D946's stop, with its link): that is asked of them, a post.
     if (!r.stop) return void (await runStatus(r.taskId, { wait: why }, quiet ? undefined : line));
     void runStatus(r.taskId, { wait: why, ...(r.stop.link ? { now: r.stop.link } : {}) });
@@ -461,7 +461,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     if (!t || !text) return;
     const waiting = wordWaiting(r.taskId);
     answeredUpTo.set(r.taskId, seq);
-    // D-PENDING-STATUSPOST: every progress brings the status post up to date (an edit, never a post).
+    // D981: every progress brings the status post up to date (an edit, never a post).
     void runStatus(r.taskId, { now: text, wait: undefined, ...(r.milestone ? { step: text } : {}) });
     if (waiting === undefined && !(r.milestone && milestoneSaid.get(r.taskId) !== text)) return;
     if (r.milestone) milestoneSaid.set(r.taskId, text);
@@ -490,7 +490,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       line = last ? `${first}\n${last}` : first;
     } else line = o.word ? last : undefined;
     if (!line) return;
-    // D-PENDING-STATUSPOST: with no word waiting it is where the run stands: the status post.
+    // D981: with no word waiting it is where the run stands: the status post.
     if (!held) return void (await runStatus(taskId, { wait: line }, line));
     void runStatus(taskId, { wait: line.split("\n")[0] });
     // Ducter's own line, not the task's (no `by`): the word stays the task's to answer, so its next
@@ -525,7 +525,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     st.timers.push(h);
   };
 
-  // ---------- D-PENDING-STATUSPOST: one status post per run, edited in place ----------
+  // ---------- D981: one status post per run, edited in place ----------
   // hel 2026-12-10 (research/314 D7): mem-release's 0.10.135 run posted 85 messages in #release (71 of
   // them its own inbox_reply, most of it progress); a colleague: 「你的 ducter 太可怕了，消息一串」.
   // A run keeps one post in its thread with where it stands (its step, what runs now, what it waits
@@ -653,7 +653,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       // names who speaks and what it took. The claim is logged with it (how a task is known to answer
       // this thread); with nothing to say it is logged as not posted.
       const got = ack ? ackText(ack, lang) : undefined;
-      // D-PENDING-STATUSPOST: the first word is the run's status post, edited as it goes.
+      // D981: the first word is the run's status post, edited as it goes.
       if (got) statuses.set(card.taskId, { ack: got, links: [] });
       const viaStatus = got && d.status ? await d.status(body.messageId, card.taskId, got).catch(() => false as const) : "cant";
       const went = viaStatus === "posted" || (viaStatus === "cant" && !!got && (await d.post(body.messageId, got).catch(() => false)));
@@ -668,7 +668,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const t = tasks.get(taskId);
       const words = text.trim().slice(0, 4000);
       if (!t || !words) return false;
-      // D-PENDING-STATUSPOST: the model says what its words are; code guards the thread. Where it
+      // D981: the model says what its words are; code guards the thread. Where it
       // stands edits the status post. An "answer" when nobody said anything since its last post
       // answers no one: where it stands too. A question or an OK asked of someone is a post.
       const claimSeq = d.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }).find((e) => (e.body as Bodies["bridge_msg"]).taskId === taskId && (e.body as Bodies["bridge_msg"]).direction === "out")?.seq ?? 0;
@@ -686,7 +686,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       if (!t) return false;
       const W = wordsFor(langOf(t.messageId));
       const text = s.kind === "rulePr" ? W.rulePr.replace("{url}", s.url).replace("{owner}", s.owner ?? W.ownerless) : W.rulesChanged.replace("{what}", s.what.join(W.sep));
-      // D-PENDING-STATUSPOST: rules that changed are where the run stands (its status post); a rule's
+      // D981: rules that changed are where the run stands (its status post); a rule's
       // pull request asks the owner to merge it, a post (its link kept in the status post too).
       if (s.kind === "rulesChanged") return (await runStatus(taskId, { now: text }, text)) === "went";
       void runStatus(taskId, { wait: text });

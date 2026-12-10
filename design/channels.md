@@ -813,7 +813,7 @@ session up or when a start fails: 「我在 {computer} 上跑，它现在没响�
 with the last report and its time as the answer (「{report}（上次 15:49）」); a later word in the same
 outage hears the last report alone. Moving the run elsewhere is the partner's (D473), never Ducter's alone.
 
-**One status post per run, edited in place (D-PENDING-STATUSPOST).** mem-release's 0.10.135 run put
+**One status post per run, edited in place (D981).** mem-release's 0.10.135 run put
 88 posts in #release, 71 of them its own and most of those progress; a colleague: 「你的 ducter 太可怕了，
 消息一串」 (research/314 D7). Now a run keeps one post in its thread, its first word (「我是 wey-gu 的
 mem-release，这件我接了：「…」」), and edits it as it goes (Slack `chat.update`, Feishu's edit). Under
@@ -833,7 +833,7 @@ a time) and turns an "answer" that answers no one (nothing said there since its 
 status. A chat app that can't edit keeps the posts it had before: what used to be posted still is, and
 plain progress isn't.
 
-**Waiting on a person, a run's own timer stays quiet (D-PENDING-QUIETWAIT).** While the run has asked
+**Waiting on a person, a run's own timer stays quiet (D982).** While the run has asked
 someone in its thread and no word there (nor the owner's answer in Ducter) has come, it waits on a
 person: its own plain timer doesn't wake the model; the answer does. `past.md` (A task resting on its
 own wait) has the rule for every task.

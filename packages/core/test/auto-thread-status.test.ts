@@ -1,4 +1,4 @@
-// D-PENDING-STATUSPOST: an Auto's run keeps one status post in its thread and edits it in place.
+// D981: an Auto's run keeps one status post in its thread and edits it in place.
 //
 // hel, 2026-12-09 → 12-10, mem-release's 0.10.135 run (task dvi3a8f4, #release thread
 // 1796824006.942249; research/314 D7): 88 posts from the run, 71 of them its own inbox_reply and
@@ -188,7 +188,7 @@ test("a chat app that can't edit: where it stands is posted as before, plain pro
   expect(s.edits()).toHaveLength(0);
 });
 
-// D-PENDING-QUIETWAIT: what the run asked in its thread is state its own timer reads (quiet-wait.ts).
+// D982: what the run asked in its thread is state its own timer reads (quiet-wait.ts).
 test("a run that asked someone in its thread waits on a person until a word there answers it", async () => {
   const s = setup();
   const { root } = await asked(s);

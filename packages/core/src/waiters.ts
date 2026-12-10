@@ -97,7 +97,7 @@ export interface WaiterDeps {
   judgeMinMs?: number;
   /** Delay before the first look after a restart, per waiter (staggered); default 2 s. */
   restartLookMs?: number;
-  /** D-PENDING-QUIETWAIT: a timer that is due: how long to hold it first (its task waits on a person),
+  /** D982: a timer that is due: how long to hold it first (its task waits on a person),
    *  or undefined to fire it now. A timer is held once; when the hold ends it fires (the safety wake). */
   hold?: (w: Bodies["waiter"]) => number | undefined;
 }
@@ -130,7 +130,7 @@ interface Entry {
   lastJudgeAt?: number;
   checkpoint?: unknown;
   armedAt?: string; // when it was armed: the start of its deadline groove
-  held?: boolean; // D-PENDING-QUIETWAIT: a timer already held once (its task waits on a person): it fires next
+  held?: boolean; // D982: a timer already held once (its task waits on a person): it fires next
   baseline?: WatchBaseline; // D245: a change watch's last look
 }
 
@@ -176,7 +176,7 @@ export function createWaiters(opts: WaiterDeps): Waiters {
     log.append({ stream: "channel", origin: why.by ?? "waiter", kind: "waiter", body });
   };
 
-  /** D-PENDING-QUIETWAIT: a due timer fires, unless its task waits on a person: then it is held once. */
+  /** D982: a due timer fires, unless its task waits on a person: then it is held once. */
   const timerDue = (waiterId: string) => {
     const a = armed.get(waiterId);
     if (!a) return;

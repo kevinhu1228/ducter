@@ -516,7 +516,7 @@ question. The first time, the conversation's one line says where it went. Its ta
 (`run: same`).
 Its timer rounds stay quiet while the task waits on a person (a card open, an Auto run's unanswered ask
 in its thread): the answer wakes it, and a safety round comes after 30, 60, then every 120 min
-(D-PENDING-QUIETWAIT, `past.md`). Rounds that wait on a machine keep their rhythm.
+(D982, `past.md`). Rounds that wait on a machine keep their rhythm.
 
 ### Made from a helper (H)
 
