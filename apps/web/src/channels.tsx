@@ -145,7 +145,7 @@ export function ChatAppsSettings() {
 }
 
 /**
- * D-PENDING-DECIDEPORT: 用 Jev 判断 / Decide with Jev. In a team chat, whether a teammate's @ is work
+ * D969: 用 Jev 判断 / Decide with Jev. In a team chat, whether a teammate's @ is work
  * for one of your Autos is read by your own AI on its cheapest model; this switch hands that read to
  * TypeSafe's Jev instead, with your own key. Its line says plainly that the messages go to TypeSafe.
  * Shown only while the home offers it (after the E3 test).

@@ -1,4 +1,4 @@
-// D-PENDING-DECIDEPORT (research/299): the decision port, its two backends, the Jev client against
+// D969 (research/299): the decision port, its two backends, the Jev client against
 // fixtures shaped from TypeSafe's documented wire, the person's key kept apart, and the mention read.
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";

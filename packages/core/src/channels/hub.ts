@@ -154,7 +154,7 @@ export interface ChannelDeps {
   openUrl?: () => string | undefined;
   /** D601: 以后这类直接做 / Always do this tapped in a chat app (core's always.tap). */
   always?: (decisionId: string) => { ok: boolean; error?: string };
-  /** D-PENDING-DECIDEPORT: a teammate's @, read through the decision port before a partner turn
+  /** D969: a teammate's @, read through the decision port before a partner turn
    *  (core's mention-read.ts). Absent: every teammate's @ is the partner's to judge (D837). */
   teammate?: MentionRead;
   /** Tests: the adapters against fakes. */
@@ -1309,7 +1309,7 @@ export function createChannels(deps: ChannelDeps): Channels {
         note(kind, "taken: a mention from a teammate, for the partner to judge");
       };
       if (!deps.teammate) return toPartner();
-      // D-PENDING-DECIDEPORT: read once before it costs a partner turn (mention-read.ts), off the
+      // D969: read once before it costs a partner turn (mention-read.ts), off the
       // inbound path so the person's own words never wait behind it. Anything but a confident
       // "nothing for an Auto" or one Auto's name is the partner's turn, as before.
       const files = (m.files ?? []).map((f) => f.name).filter((n): n is string => !!n);

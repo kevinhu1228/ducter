@@ -1,4 +1,4 @@
-// D-PENDING-DECIDEPORT (research/299 case 6): a teammate's @ of the person's partner in a chat app,
+// D969 (research/299 case 6): a teammate's @ of the person's partner in a chat app,
 // read once through the decision port before it costs a partner turn. Before the port every such @
 // woke a full turn whose only allowed outcome is a hand-off ask for one of the person's Autos (D837);
 // most ended in silence. Now:

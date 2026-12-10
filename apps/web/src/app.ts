@@ -3128,7 +3128,7 @@ class AppState {
   setSettings(patch: SettingsPatch) {
     if (this.settings) {
       // Issue #340: languages go as a list and come back as the person's (chosen, else inferred again).
-      // D-PENDING-DECIDEPORT: the key is never kept here; only the switch shows at once.
+      // D969: the key is never kept here; only the switch shows at once.
       const { languages, taskAccounts, decide, ...rest } = patch;
       const mergedTa = taskAccounts
         ? Object.entries(taskAccounts).reduce(

@@ -76,7 +76,7 @@ interface SettingsFile {
   memTalkOffer?: number | "no" | "done";
   /** D905: Ducter's few lines in the person's Working Memory (off by default). */
   memToday?: boolean;
-  /** D-PENDING-DECIDEPORT: Jev decides at the chat-app doors (off by default; the key is in its own file). */
+  /** D969: Jev decides at the chat-app doors (off by default; the key is in its own file). */
   decide?: { jev?: boolean };
   /** D298: false after 别再看了 / Stop looking: the first words never read the person's own agents' records. */
   localAgents?: boolean;
@@ -213,7 +213,7 @@ export interface SettingsStore extends SettingsApi {
   bridgeTrouble(): { code: string } | undefined;
   /** A reversible decision's wait, from the setting. */
   defaultAfterMs(): number;
-  /** D-PENDING-DECIDEPORT: the decision port's backend: Jev only when offered, switched on and keyed; its key. */
+  /** D969: the decision port's backend: Jev only when offered, switched on and keyed; its key. */
   decideJev(): boolean;
   jevKey(): string | undefined;
   /** The user (or DUCTER_PARTNER_HARNESS) chose what the partner thinks with; else it's the default. */
@@ -237,7 +237,7 @@ export function openSettings(opts: {
   allowAgent?: (id: string) => boolean;
 }): SettingsStore {
   const path = join(opts.dataDir, SETTINGS_FILE);
-  // D-PENDING-DECIDEPORT: the person's own Jev key, apart from settings.json; the row is offered only
+  // D969: the person's own Jev key, apart from settings.json; the row is offered only
   // after the E3 test (DUCTER_DECIDE_JEV=1 shows it for that test).
   const jevKeys = jevKeyStore(opts.dataDir);
   const jevOffered = () => (opts.env ?? process.env).DUCTER_DECIDE_JEV === "1";
@@ -741,7 +741,7 @@ export function openSettings(opts: {
         else delete data.memToday;
         did.push("memToday");
       }
-      // D-PENDING-DECIDEPORT: the key goes to its own file (never data, never the Log); "" clears it and
+      // D969: the key goes to its own file (never data, never the Log); "" clears it and
       // turns Jev off. The switch turns on only with a key there.
       if (patch.decide && typeof patch.decide === "object") {
         if (typeof patch.decide.key === "string") {

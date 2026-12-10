@@ -460,7 +460,7 @@ export interface CoreOptions {
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
   /** D883: the reader of a bound channel's posts (tests pass a fake; else the cheapest model once the runner is set). */
   channelDoor?: { judge?: DoorJudge };
-  /** D-PENDING-DECIDEPORT: the decision port's backend (tests pass a fake; absent under test: no read, every door falls back). */
+  /** D969: the decision port's backend (tests pass a fake; absent under test: no read, every door falls back). */
   decide?: { backend: () => DecideBackend | undefined };
   /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
   skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number };
@@ -845,7 +845,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   };
   const allowTaskAgent = (id: string) => !taskAgentError(id, taskAgentCheck);
   const settings = openSettings({ dataDir, log, push, persona, memoryPinnedOff: process.env.DUCTER_MEMORY === "off", allowAgent: allowTaskAgent });
-  // D-PENDING-DECIDEPORT (research/299): the decision port at the chat-app doors. The person's own
+  // D969 (research/299): the decision port at the chat-app doors. The person's own
   // agent on its cheapest model by default (tool-less, its own folder, once the runner is up); Jev
   // only when offered, switched on and given the person's own key. Every read is logged
   // (`decide_read`, the looks stream), never with the words. Under test only a passed backend reads.
@@ -1606,7 +1606,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.channels?.wechat ? { wechat: opts.channels.wechat } : {}),
     ...(opts.channels?.dingtalk ? { dingtalk: opts.channels.dingtalk } : {}),
     ...(opts.channels?.wecom ? { wecom: opts.channels.wecom } : {}),
-    // D-PENDING-DECIDEPORT (research/299 case 6): a teammate's @ is read once before it costs a
+    // D969 (research/299 case 6): a teammate's @ is read once before it costs a
     // partner turn: none ends in silence, one Auto's name becomes the hand-off ask code makes, and
     // anything else is the partner's turn as before. Under test only with a passed backend.
     ...(process.env.NODE_ENV !== "test" || opts.decide

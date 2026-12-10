@@ -908,7 +908,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **The owner's own post** there is a claim like anyone's, never a rule change or a Go (rules change in
   their own conversation or the file). An @ of the bot there is the Auto's (D930); in an Auto
   that reads every post, a top-level @ is the partner's only when the linked person wrote it, and a
-  teammate's @ is the Auto's (D-PENDING-DECIDEPORT).
+  teammate's @ is the Auto's (D969).
 - **Any chat app.** The door reads the binding's message (`binding.via`), never Slack's shape.
 - **Not verified:** a real workspace; a real task using `inbox_reply`. The reader's prompt on haiku
   is research/299's E1 (0 dropped work posts in 324).
@@ -1047,7 +1047,7 @@ or group. Evidence: `research/235` §5.
   (`im.message.reaction.created_v1`), pictures and files out, buttons, the partner reading a group
   thread when @-mentioned in it (§13's `thread` for Feishu). See `todo.md`.
 
-## 20. The decision port at the doors (D-PENDING-DECIDEPORT)
+## 20. The decision port at the doors (D969)
 
 **Built 2026-12-10 in the home, the web and the Mac; checked with fakes** (`decide.test.ts`,
 `mention-read.test.ts`, `channel-door.test.ts`) **and research/299's corpus through the port on haiku.**

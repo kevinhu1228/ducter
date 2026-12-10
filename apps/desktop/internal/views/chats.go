@@ -126,7 +126,7 @@ type chatsState struct {
 	fsCopied   bool
 	fsView     bool
 	forgetting string // D289: the app whose Disconnect asks in place
-	// D-PENDING-DECIDEPORT: the TypeSafe key being pasted, and 移除密钥 asking in place.
+	// D969: the TypeSafe key being pasted, and 移除密钥 asking in place.
 	decideKey string
 	decideAsk bool
 	// was is each app's state as last drawn, so becoming linked is answered once (D404).

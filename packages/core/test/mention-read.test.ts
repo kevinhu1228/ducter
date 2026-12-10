@@ -1,4 +1,4 @@
-// D-PENDING-DECIDEPORT (research/299 case 6): a teammate's @ of the partner in Slack, read through the
+// D969 (research/299 case 6): a teammate's @ of the partner in Slack, read through the
 // decision port in a started core before it costs a partner turn. A fake backend answers the port; the
 // fake Slack carries the @. None ends in silence (no chat_other, no partner wake, nothing said); one
 // Auto's id becomes the D837 card to the person exactly as the partner's keep_change hand makes it;

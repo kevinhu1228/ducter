@@ -1,4 +1,4 @@
-// D-PENDING-DECIDEPORT: a client for TypeSafe AI's System One API (Jev), the decision port's opt-in
+// D969: a client for TypeSafe AI's System One API (Jev), the decision port's opt-in
 // backend. The wire, as the vendor documents it (research/299 §0; the Databricks serving page and the
 // Nowledge Mem team's notes from its production use since 2026-09-28):
 //

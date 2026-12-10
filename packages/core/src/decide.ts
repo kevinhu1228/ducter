@@ -1,4 +1,4 @@
-// D-PENDING-DECIDEPORT (research/299): the decision port. One typed question at a chat-app door,
+// D969 (research/299): the decision port. One typed question at a chat-app door,
 // one pick back with a confidence when the backend has one. It never throws to the caller and it
 // always falls back to what the door did before it existed: on a timeout, an error, a pick below
 // the confidence the question asks, an answer that isn't one of the options, or a day's budget spent.

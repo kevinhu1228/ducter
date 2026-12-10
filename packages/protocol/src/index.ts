@@ -1236,7 +1236,7 @@ export interface Bodies {
     turn: TurnTokens;
     what: string;
   };
-  // D-PENDING-DECIDEPORT: one read through the decision port at a chat-app door (core/src/decide.ts):
+  // D969: one read through the decision port at a chat-app door (core/src/decide.ts):
   // which door asked, which backend answered, the pick and its confidence, how long it took, and
   // whether it fell back to today's behaviour (and why). Never the words read. On the "looks"
   // stream, never shown; the replay and `ducter usage` read it.
@@ -4007,7 +4007,7 @@ export interface Settings {
    */
   folderPaths?: Record<string, string>;
   /**
-   * D-PENDING-DECIDEPORT: 用 Jev 判断 / Decide with Jev, the decision port's opt-in backend at the
+   * D969: 用 Jev 判断 / Decide with Jev, the decision port's opt-in backend at the
    * chat-app doors. jev: the switch (off: the person's own cheapest model decides); key: whether
    * the person's own TypeSafe key is set (the key itself never leaves the home); offered: the home
    * shows the row (absent until the E3 test passes: DUCTER_DECIDE_JEV=1 shows it for that test).
@@ -4015,7 +4015,7 @@ export interface Settings {
   decide?: DecideSettings;
 }
 
-/** D-PENDING-DECIDEPORT: the decision port's backend at the chat-app doors. */
+/** D969: the decision port's backend at the chat-app doors. */
 export interface DecideSettings {
   jev: boolean;
   key: boolean;
@@ -4152,7 +4152,7 @@ export interface TaskAccount {
 }
 
 export type SettingsPatch = Omit<Partial<Settings>, "languages" | "memTalkOffer" | "taskAccounts" | "decide"> & {
-  /** D-PENDING-DECIDEPORT: the Jev switch, and the person's pasted key ("" clears it). The key is
+  /** D969: the Jev switch, and the person's pasted key ("" clears it). The key is
    *  written to its own file on the home, never into settings.json, the Log or a frame. */
   decide?: { jev?: boolean; key?: string };
   taskAccounts?: Partial<Record<HarnessId, Partial<TaskAccount>>>;

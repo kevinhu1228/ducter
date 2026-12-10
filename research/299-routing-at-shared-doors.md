@@ -308,7 +308,7 @@ addressed to them, dropped before the read, at the top and inside the Auto's own
 first word now names who speaks and what it took. A teammate's @ **of the bot** there still goes to
 the partner (the half of case 9 above): `todo.md`.
 
-### 2026-12-10: E1 and E2 again, through the built port (D-PENDING-DECIDEPORT)
+### 2026-12-10: E1 and E2 again, through the built port (D969)
 
 VERIFIED (our measurement). The same corpus, read through `createDecide` with the cheapest-model
 backend on haiku, once each (`--via port --repeat 1 --concurrency 4`); the raw results are

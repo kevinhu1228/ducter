@@ -1,6 +1,6 @@
 package i18n
 
-// D-PENDING-DECIDEPORT: 用 Jev 判断 / Decide with Jev in Settings › 聊天软件, offered only
+// D969: 用 Jev 判断 / Decide with Jev in Settings › 聊天软件, offered only
 // once E3 has passed. The same keys and words as the web (apps/web/src/i18n-channels.ts).
 
 var zhDecide = Table{

@@ -12,7 +12,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D-PENDING-DECIDEPORT: 用 Jev 判断 / Decide with Jev in Settings › 聊天软件. The web's twin:
+// D969: 用 Jev 判断 / Decide with Jev in Settings › 聊天软件. The web's twin:
 // packages/core/test/mention-read.test.ts (the home) and channels.tsx DecideJev.
 
 func decideApp(t *testing.T, lang i18n.Lang, d *protocol.DecideSettings, h int) (*App, *[]any, *ui.Tester) {

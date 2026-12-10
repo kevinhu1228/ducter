@@ -172,7 +172,7 @@ test("an attachment arrives as a Mem reference", async () => {
 });
 
 test("the person's own @-mention of the partner in a bound channel still goes to the partner", async () => {
-  // D-PENDING-DECIDEPORT (research/299 case 9): only the person themself (the account they linked); a teammate's @ there is the Auto's.
+  // D969 (research/299 case 9): only the person themself (the account they linked); a teammate's @ there is the Auto's.
   const { rig } = setup({ self: "UWEY" });
   await rig.linked("slack");
   // Slack sends the mention twice: as app_mention, and as the channel's own message with the @ in it.

@@ -263,7 +263,7 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
   Codex task outside a browser place gets the Computer Use rules in its brief
   (`codexComputerBrief`) and the tripwire below, armed once it reaches for Chrome.
 
-## The decision port (D-PENDING-DECIDEPORT, research/299)
+## The decision port (D969, research/299)
 
 A read where a cheap answer replaces a whole turn goes through one port (`packages/core/src/decide.ts`):
 one typed question, its options, and the option that is today's behaviour. The backend answers a pick

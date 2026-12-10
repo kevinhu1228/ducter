@@ -331,7 +331,7 @@ test("an Auto whose wake says to watch every post keeps the old door: an un-addr
   expect(asked).toEqual(["报销：打车 86 元"]);
 });
 
-// D-PENDING-DECIDEPORT (research/299 case 9): a colleague who @s the bot by habit in a channel whose
+// D969 (research/299 case 9): a colleague who @s the bot by habit in a channel whose
 // Auto reads every post ("@Ducter here's my taxi receipt") reached the owner's partner, which could
 // only make the owner a card. It is the Auto's, as an @ of the bot is in any bound channel: asked, so not read.
 test("a teammate's @ of the bot in a channel whose Auto watches every post is the Auto's, unread, and never the partner's", async () => {

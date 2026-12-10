@@ -1,6 +1,6 @@
 package views
 
-// D-PENDING-DECIDEPORT: 用 Jev 判断 / Decide with Jev, the last group of Settings › 聊天软件,
+// D969: 用 Jev 判断 / Decide with Jev, the last group of Settings › 聊天软件,
 // drawn only while the home offers it (after E3). One switch, held off until a key is kept;
 // the person's TypeSafe key pasted under it, kept on the home and never sent back; 移除密钥 /
 // Remove key asks in place. The web's: channels.tsx DecideJev.

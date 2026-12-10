@@ -51,7 +51,7 @@ export interface DoorAsk {
 export type DoorVerdict = "work" | "not";
 export type DoorJudge = (q: DoorAsk) => Promise<DoorVerdict | undefined>;
 
-// D-PENDING-DECIDEPORT: the read goes through the decision port (decide.ts), which logs it and
+// D969: the read goes through the decision port (decide.ts), which logs it and
 // falls back to "work" on anything but a confident "not". These words are research/299 E1's, measured
 // on haiku (no post with words or a file dropped in 324 reads, zh and en); a rewording needs its own
 // run (asking for {"pick": ...} instead dropped a payout question in both languages).

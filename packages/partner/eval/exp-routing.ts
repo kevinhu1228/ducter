@@ -8,7 +8,7 @@
 //     today's partner turn.
 // --via direct (2026-12-08's run): the door reader's prompt as built at 2ec18dd01 (D883: DOOR_SYSTEM and
 //     doorPrompt copied below, not imported) and a proposed MENTION_SYSTEM, each read one `claude -p`.
-// --via port (D-PENDING-DECIDEPORT): the questions core asks now (channel-door.ts doorQuestion,
+// --via port (D969): the questions core asks now (channel-door.ts doorQuestion,
 //     mention-read.ts mentionQuestion, imported), through the decision port (decide.ts createDecide)
 //     with its fall-backs, so what is measured is what ships. --backend model: the cheapest model,
 //     each read one `claude -p`; --backend jev (E3, only with the author's opt-in): TypeSafe's Jev
@@ -150,7 +150,7 @@ async function twoTries<T>(system: string, prompt: string, read: (r: Record<stri
   return { v: undefined, calls, why: "" };
 }
 
-// ---------- through the decision port (D-PENDING-DECIDEPORT) ----------
+// ---------- through the decision port (D969) ----------
 
 /** Jev's price per million input tokens (output is free), as the vendor lists it (research/299 §0). */
 const JEV_PER_MTOK = 0.042;

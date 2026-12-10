@@ -130,7 +130,7 @@ var setIndex = []setEntry{
 	{id: "wecom", tab: TabChats, key: "chats.wecom"},
 	{id: "wechat", tab: TabChats, key: "chats.wechat"},
 	{id: "imessage", tab: TabChats, brand: "iMessage"},
-	// D-PENDING-DECIDEPORT: drawn only while the home offers it (after E3).
+	// D969: drawn only while the home offers it (after E3).
 	{id: "decide", tab: TabChats, key: "decide.row", near: "decide.head", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.Decide != nil && a.S.Settings.Decide.Jev) }), shown: func(a *App) bool {
 		return a.S.Settings != nil && a.S.Settings.Decide != nil && a.S.Settings.Decide.Offered
 	}},

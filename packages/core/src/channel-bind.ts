@@ -554,7 +554,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       const toAuto = e.addressed === "me" || (e.kind === "message" && namedIn(e.text, row));
       const top = e.kind === "message" && (!e.thread || e.thread === e.ts);
       const who = e.from.name || e.from.id;
-      // D-PENDING-DECIDEPORT (research/299 case 9): in a channel whose Auto reads every post, an @ of
+      // D969 (research/299 case 9): in a channel whose Auto reads every post, an @ of
       // the bot is the partner's only from the person themself (their own linked account). A
       // teammate's @ there is the Auto's, as in any bound channel (D930): it was asked, so it is not
       // read first. Before, it reached the owner's partner, which could only make the owner a card.
