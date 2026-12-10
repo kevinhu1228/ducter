@@ -230,6 +230,9 @@ export function createDecisions(opts: {
   rests?: (taskId: string) => boolean;
   /** D427: a task in rounds: a round's done or failed report ends the round, never the task. */
   keeps?: (taskId: string) => boolean;
+  /** D970: the reason of the task's own armed wait for something outside (a check,
+   *  an event, a judge; never a timer, a limit or Ducter's own watch), if it rests on one. */
+  awaits?: (taskId: string) => string | undefined;
   /**
    * D601: what a task's card carries for Always do this (always.ts dress): its second choice, or
    * the standing permission that covers its step already (then Ducter says Go for them, D499).
@@ -448,6 +451,12 @@ export function createDecisions(opts: {
           if (opts.holds?.(r.taskId)) return setAttention(r.taskId, "working");
           // D427: a round of a loop is done, not the loop (hel, round 185: its "done" ended the review loop).
           if (opts.keeps?.(r.taskId)) return setAttention(r.taskId, opts.rests?.(r.taskId) ? "blocked" : "working");
+          // D970: a task that still rests on its own wait for something outside (its PR
+          // to merge) did a step, not the task: it stays 等结果 on that wait, which ends it when it holds.
+          {
+            const on = opts.awaits?.(r.taskId);
+            if (on) return setAttention(r.taskId, "blocked", on.slice(0, 120));
+          }
           // C checks evidence mechanically (the runner set each ref's `check` before the report
           // was logged): a ref verified and none missing -> done. Otherwise it stays "Done ·
           // checking" until the partner confirms it in its result (evidenceConfirmable).

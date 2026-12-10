@@ -28,14 +28,14 @@ afterEach(() => {
   rig = undefined;
 });
 
-function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: boolean } = {}) {
+function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: boolean; /** The person's own Slack account (default UOWNER001). */ self?: string } = {}) {
   rig = channelRig({ slackChannels: { [CLAIM]: "claim", C1: "general" }, ...(o.slackScopes ? { slackScopes: o.slackScopes } : {}), ...(o.slackHideScopes ? { slackHideScopes: true } : {}) });
   const told: { taskId: string; text: string }[] = [];
   const handoffs: Handoffs = createHandoffs({ log: rig.log, helper: (id) => (id === helper.id ? helper : undefined), now: () => rig!.clock.now() });
   const make = () =>
     createChannelBind({
       // D939 (G): the person's own Slack account (the one they linked).
-      self: (svc) => (svc === "slack" ? "UOWNER001" : undefined),
+      self: (svc) => (svc === "slack" ? (o.self ?? "UOWNER001") : undefined),
       dataDir: rig!.dir,
       log: rig!.log,
       // Slack's own clock: the fake's ts start at 1700000000, so a read-back starts there too.
@@ -171,8 +171,9 @@ test("an attachment arrives as a Mem reference", async () => {
   expect(envOf(b).attachments).toEqual([{ name: "didi.jpg", unread: "no_access" }]);
 });
 
-test("an @-mention of the partner in a bound channel still goes to the partner", async () => {
-  const { rig } = setup();
+test("the person's own @-mention of the partner in a bound channel still goes to the partner", async () => {
+  // D969 (research/299 case 9): only the person themself (the account they linked); a teammate's @ there is the Auto's.
+  const { rig } = setup({ self: "UWEY" });
   await rig.linked("slack");
   // Slack sends the mention twice: as app_mention, and as the channel's own message with the @ in it.
   rig.sl.inChannel("UWEY", "<@UBOT> 这周报销了多少？", {}, CLAIM);

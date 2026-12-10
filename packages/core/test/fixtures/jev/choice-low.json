@@ -1,0 +1,13 @@
+{
+  "_note": "Shaped from the documented response: a pick whose probability is under the port's floor.",
+  "model": "jev-1.14.0",
+  "answers": {
+    "pick": {
+      "type": "choice",
+      "choice": "not",
+      "probabilities": { "work": 0.41, "not": 0.59 },
+      "confidence": 0.59
+    }
+  },
+  "usage": { "input_tokens": 230, "output_tokens": 0 }
+}
