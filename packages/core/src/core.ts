@@ -162,7 +162,7 @@ import { connectionContactsSource, createContacts, isContactsService, macContact
 import { createNotes, type Notes } from "./notes.ts";
 import { createFolders, type Folders } from "./folders.ts";
 import { openSources, type SourcesStore } from "./plugins/source.ts";
-import { openConnectors, type ConnectorsStore } from "./plugins/connector.ts";
+import { lookOnEvents, openConnectors, type ConnectorsStore } from "./plugins/connector.ts";
 import { withSources } from "./plugins/source-broker.ts";
 import { handleOAuthCallback } from "./oauth-callback.ts";
 import { callWakes, neverCall, openPhone, type Phone } from "./phone.ts";
@@ -1181,6 +1181,11 @@ export function startCore(opts: CoreOptions = {}): Core {
     console.warn("[standing] couldn't lift round goes:", (err as Error).message);
   }
   const waiters = work.waiters;
+  // D991 (phase 2b): a plugin's server that stays says one of its triggers has something
+  // new; every armed event wait on that connection and trigger looks now (its read goes through the
+  // broker; the notice carries nothing). Then the installed servers that stay are started.
+  lookOnEvents(connectors, connections, waiters);
+  connectors.startKept((id) => connections.warm(id));
   // D128: what each repo task changed (cached counts), for On hand by project.
   let onHandChanged = () => {};
   const changes = createChanges({ log, tasks, runner: () => runner, onChange: () => onHandChanged() });
@@ -4991,6 +4996,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     async stop() {
       handovers.stop(); // D809: the look at handed-over conversations here
+      await connectors.stop().catch(() => {}); // D991: plugin servers that stay
       wmSection.stop(); // D905: its morning look and debounce
       moveIn.stop(); // D869 phase 2: the card's Go listener
       api.standIn?.stop(); // D965: nothing answered after the home stops

@@ -1,4 +1,4 @@
-# 315. Apps that are really usable: Notion's custom blocks, artifacts, ChatGPT's apps, and our own apps lived with
+# 316. Apps that are really usable: Notion's custom blocks, artifacts, ChatGPT's apps, and our own apps lived with
 
 Date: 2026-12-11. For D990 (the author's wish: 我希望我们的 mini apps 能做到真的好用可用，标准和上线高一些).
 Sources: Notion's help page on custom blocks and its 3.6 release notes, Anthropic's help pages on

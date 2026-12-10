@@ -12,7 +12,7 @@ closed its follow-ups: an empty app opens on a designed first state, an app's th
 never in its file, and the loop was walked through a real client. D562 (`research/229-apps-as-real-apps.md`)
 lets a kept app open like the rest of the person's apps (the Dock, the Home Screen) and polished the loop.
 D603 gave the app its whole window: nothing stands under it at rest, and the composer to change it is one
-gesture away (修改, ⌘L, /), below in "Changing one: by talking". D990 (`research/315-apps-bar-blocks.md`) set
+gesture away (修改, ⌘L, /), below in "Changing one: by talking". D990 (`research/316-apps-bar-blocks.md`) set
 **the bar an app clears before it's called ready**, checked by code where code can check (below, "The bar"), grew
 the kit where models kept inventing (a tick, a week of days), and put the app's own line on its card.
 
@@ -132,7 +132,7 @@ so a small model draws a finished app without inventing a design, and never the 
 ## The bar: before it's called ready (D990)
 
 **Who:** all three, the moment the partner says 「做好了」. **Felt before:** the person was the tester. Twelve
-apps two real models made from one sentence (research/315) all passed the lint, and still: a tick drawn as an
+apps two real models made from one sentence (research/316) all passed the lint, and still: a tick drawn as an
 empty pill, a habit tracker in another product's look because it redrew the kit, the last day of the week cut on a
 320 phone, a hint cut mid-sentence, a shelf line 「4 PRs waiting · 0 landed」 or 「0 笔，合计 ¥0.00」. **After:** 放心:
 what opens has been opened once already, on a phone's width and a wide one; 赏心悦目: it looks like Ducter because

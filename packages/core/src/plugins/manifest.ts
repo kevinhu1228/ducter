@@ -168,7 +168,7 @@ function sourceObject(o: Record<string, unknown>, p: PluginPermissions): SourceO
 }
 
 const CONNECTOR_KEYS = new Set(["mcp", "auth", "dialect"]);
-const MCP_KEYS = new Set(["url", "command"]);
+const MCP_KEYS = new Set(["url", "command", "stays"]);
 const AUTHS = new Set(["none", "token", "oauth"]);
 const DIALECTS = new Set(["openconnector", "oo"]);
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
@@ -180,7 +180,8 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
  * stdio inside the importer's sandbox (D668/D740): on Ducter's own Bun (`bun …`) or a program inside
  * the plugin's folder (`./…`), never one from the person's PATH; it reads only `permissions.files.read`
  * and goes online only when `permissions.network` names a host. What the server can do comes from the
- * server, so the object says nothing about reads or writes.
+ * server, so the object says nothing about reads or writes. D991 (phase 2b): `stays: true`
+ * on a local server keeps it running between calls (a live connection, such as X Chat's event stream).
  */
 function connectorObject(o: Record<string, unknown>, p: PluginPermissions): ConnectorObject {
   checkUnknown(o, CONNECTOR_KEYS, "connector");
@@ -200,8 +201,10 @@ function connectorObject(o: Record<string, unknown>, p: PluginPermissions): Conn
     if ((p.exec ?? []).length) throw new ManifestError("bad_manifest", "a local connector starts no other program: leave permissions.exec out");
     // A local server has no sign-in page of its own to discover: a key the person gives, or none.
     if (auth === "oauth") throw new ManifestError("bad_manifest", "a local connector signs in with none or token; oauth is for a server online");
-    out = { mcp: { command }, auth: auth as ConnectorObject["auth"] };
+    if (o.mcp.stays !== undefined && typeof o.mcp.stays !== "boolean") throw new ManifestError("bad_manifest", "connector.mcp.stays is true or false");
+    out = { mcp: { command, ...(o.mcp.stays === true ? { stays: true } : {}) }, auth: auth as ConnectorObject["auth"] };
   } else {
+    if (o.mcp.stays !== undefined) throw new ManifestError("bad_manifest", "connector.mcp.stays is for a server the plugin ships; one online is reached as it is");
     const raw = str(o.mcp.url);
     let u: URL;
     try {

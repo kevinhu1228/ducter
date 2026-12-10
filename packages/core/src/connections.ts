@@ -148,9 +148,18 @@ export const httpLinker: Linker = async (url, token) => {
   return transportLink(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
 };
 
-/** One MCP client over any transport (Streamable HTTP, or D941's stdio to a plugin's own server). */
-export async function transportLink(transport: Transport): Promise<Link> {
+/**
+ * One MCP client over any transport (Streamable HTTP, or D941's stdio to a plugin's own server).
+ * D991 (phase 2b): a server that stays may say something new happened (`onNotice`, any
+ * notification the client has no handler for) and is watched for its end (`onClose`).
+ */
+export async function transportLink(transport: Transport, o: { onNotice?: (method: string, params: unknown) => void; onClose?: () => void } = {}): Promise<Link> {
   const client = new Client({ name: "ducter", version: DUCTER_VERSION });
+  if (o.onNotice) {
+    const notice = o.onNotice;
+    client.fallbackNotificationHandler = async (n) => notice(n.method, n.params);
+  }
+  if (o.onClose) client.onclose = o.onClose;
   try {
     await client.connect(transport);
   } catch (err) {
@@ -247,6 +256,8 @@ export function normalizeUrl(raw: string): string | undefined {
  * stdio in the plugin sandbox. Only that plugin's own install adds a connection to it.
  */
 export const localConnectorUrl = (id: string) => `ducter-plugin://${id}`;
+/** D991: the read a plugin's own server answers Ducter's event waits with. */
+export const EVENTS_TOOL = "events_read";
 export const localConnectorId = (url: string): string | undefined => (url.startsWith("ducter-plugin://") ? url.slice("ducter-plugin://".length) : undefined);
 
 /** Whether an endpoint is OOMOL Hosted, which never answers without a key. */
@@ -686,6 +697,8 @@ export interface ConnectionsStore extends ConnectionsApi {
   addFromOo(): Promise<{ ok: true; id: string } | { ok: false; reason: ConnectionReason }>;
   /** Re-checks stale connections in the background (for the Settings frame). */
   recheck(): Promise<void>;
+  /** D991: links one connection now (its tools, read again): a plugin's server that stays starts. */
+  warm(key: string): Promise<boolean>;
   onChange(fn: () => void): () => void;
   /**
    * D112: new items from an OpenConnector Provider Trigger (design/connectors.md 4.5): a read with
@@ -925,6 +938,26 @@ export function openConnections(opts: {
       throw e;
     } finally {
       await link?.close();
+    }
+  }
+
+  /**
+   * D991 (phase 2b): new items from a plugin's own server, through its `events_read` tool
+   * (a read: `{ trigger, config, checkpoint }` in, `{ items: [{ id, text }], checkpoint }` out). The
+   * server's notice only says something is new; what is new is always read here, through the broker.
+   */
+  async function readLocalEvents(r: Record_, trigger: string, config: unknown, checkpoint: unknown): Promise<TriggerRead> {
+    try {
+      const ts = await tools(r);
+      const t = ts.find((x) => x.name === EVENTS_TOOL);
+      if (!t || t.annotations?.readOnlyHint !== true) return { ok: false, error: `${r.name} has no events to watch` };
+      const res = await withLink(r, (l) => l.call(EVENTS_TOOL, { trigger, config: config ?? {}, checkpoint: checkpoint ?? null }));
+      if (res.isError) return { ok: false, error: `${r.name}: ${clip(typeof res.data === "string" ? res.data : JSON.stringify(res.data), SUMMARY_MAX)}` };
+      const j = (res.data && typeof res.data === "object" ? res.data : {}) as { items?: unknown[]; checkpoint?: unknown };
+      const items = (Array.isArray(j.items) ? j.items : []).map((x, i) => ({ id: String((x as { id?: unknown })?.id ?? i), text: itemText(x) }));
+      return { ok: true, items, checkpoint: j.checkpoint ?? checkpoint ?? null };
+    } catch (e) {
+      return { ok: false, error: `${r.name} didn't answer (${(e as Error).message})` };
     }
   }
 
@@ -1755,7 +1788,8 @@ export function openConnections(opts: {
       if (records.some((r) => r.url === url)) return { ok: false, reason: "duplicate" };
       // D193: an OAuth token the owner already holds (JSON: a bridge's credentials or a token
       // answer), imported instead of a new device sign-in. Refreshed first when it has run out.
-      if (input.token?.trim().startsWith("{")) {
+      // A plugin's own server signs in with a key and never OAuth (D962): its key may be JSON too.
+      if (!local && input.token?.trim().startsWith("{")) {
         // Each refusal says its cause on the console (the reason alone can't tell a server that
         // never answered its sign-in metadata from a key it refused).
         const t0 = Date.now();
@@ -1965,6 +1999,15 @@ export function openConnections(opts: {
       return api.add({ url: r.url, token: r.token, via: "oo" });
     },
 
+    async warm(key) {
+      const r = find(key);
+      if (!r) return false;
+      toolCache.delete(r.id);
+      await tools(r);
+      changed();
+      return true;
+    },
+
     async recheck() {
       const probe = oo.probe?.().then(() => changed()).catch(() => {});
       const stale = records.filter((r) => now() - (health.get(r.id)?.at ?? 0) > RECHECK_MS);
@@ -1991,6 +2034,8 @@ export function openConnections(opts: {
     watchable(key) {
       const r = find(key);
       if (!r) return { ok: false, error: NOT_FOUND };
+      // D991: a plugin's own server that stays feeds its events through its events_read tool.
+      if (localConnectorId(r.url) !== undefined) return { ok: true };
       if (r.source === "mcp") return { ok: false, error: `${r.name} is not an OpenConnector: it has no triggers to watch` };
       if (r.source === "oo" || r.url.startsWith("oo:")) return { ok: false, error: OO_NOT_WATCHABLE };
       return { ok: true };
@@ -2001,6 +2046,7 @@ export function openConnections(opts: {
       if (!r) return { ok: false, error: NOT_FOUND };
       const w = api.watchable(key);
       if (!w.ok) return w;
+      if (localConnectorId(r.url) !== undefined) return readLocalEvents(r, trigger, config, checkpoint);
       const url = `${apiBase(r.url)}/v1/providers/${encodeURIComponent(service)}/triggers/${encodeURIComponent(trigger)}/execute`;
       try {
         const res = await fetcher(url, {
