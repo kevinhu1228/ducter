@@ -17,6 +17,7 @@ import { currentLens, lensGroups, lensName, lensOn, LensColumn, OnHandList, Peek
 import type { Task } from "./store.ts";
 import { closeKeep, K, KeepRail } from "./keep.tsx";
 import { cutAtWord } from "@ducter/protocol";
+import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { keyHint } from "./keys-label.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -112,7 +113,7 @@ export function forecast(now = Date.now()): Coming[] {
   };
   for (const task of b.lanes[LANE.needs]!) {
     const d = A.S.pendingDecision(task.id);
-    if (d && d.reversible && d.defaultOption === "go") add(d.defaultAt, shortTitle(title(task)));
+    if (d && d.reversible && d.defaultOption === "go" && settlesByDefault(d)) add(d.defaultAt, shortTitle(title(task)));
   }
   for (const task of b.lanes[LANE.waiting]!) {
     const w = A.S.waiterFor(task.id);

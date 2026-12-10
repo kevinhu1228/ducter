@@ -12,6 +12,7 @@ import { HandsetAskBody, HandsetLine, handsetAskTitle } from "./handset.tsx";
 import type { AgentUpdate, Attention, Bodies, Candidate, CantStart, DeviceHarness, DeviceUpdate, DeviceView, EvidenceRef, FolderChange, FolderSummary, LivingItem, OoDetect, Reach } from "@ducter/protocol";
 import { Fragment, type ComponentChildren } from "preact";
 import { PARTNER_RESERVE } from "@ducter/protocol/src/loadout.ts";
+import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { inTongue, proofLabel, sayable } from "@ducter/protocol/src/say.ts";
 import { autonym, LANGUAGES, words as byLang } from "@ducter/protocol/src/lang.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -300,6 +301,9 @@ export function defaultInfo(d: DecisionState, now: number): { line: string; frac
   if (!d.reversible) return { line: t("decision.no_default") };
   const at = d.defaultAt ? Date.parse(d.defaultAt) : NaN;
   if (d.defaultOption !== "go" || Number.isNaN(at)) return { line: t("decision.default.hold") };
+  // D746: findings still open, or a Go that reaches other people unread: the home never applies it,
+  // so the card says it has no default rather than count down to nothing.
+  if (!settlesByDefault(d)) return { line: t("decision.no_default") };
   const left = at - now;
   if (left <= 0) return { line: t("decision.default.due"), frac: 0 };
   // D493: the sentence quotes the Go button exactly as it reads (按「好，30 分钟后再试」办 / go with "Try
