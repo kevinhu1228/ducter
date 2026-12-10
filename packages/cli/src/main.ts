@@ -800,7 +800,7 @@ export async function run(argv: string[]): Promise<number | "running"> {
   if (args.command === "import")
     return cmdImport({ t, target: ctx.target, dataDir, json: args.json, check: false, lang: detectLocale(), ...(args.rest?.[0] ? { path: args.rest[0] } : {}) });
   // D668 (private research, 2026-11-28 §3.6): `ducter plugin` installs a reader or a look; only `check --stream` runs one.
-  if (args.command === "plugin") return cmdPlugin({ t, dataDir, json: args.json, rest: args.rest ?? [], ...(args.stream ? { stream: args.stream } : {}), port, ...(args.stop ? { stop: true } : {}) });
+  if (args.command === "plugin") return cmdPlugin({ t, dataDir, json: args.json, rest: args.rest ?? [], ...(args.stream ? { stream: args.stream } : {}), port, ...(args.stop ? { stop: true } : {}), ...(args.withToken ? { withToken: true } : {}) });
   // #374: `ducter partner` prints the Partner Creation Kit, validates blueprints/figures, and registers custom partners.
   if (args.command === "partner") return cmdPartner({ t, dataDir, json: args.json, rest: args.rest ?? [] });
   // D809: 交给 Ducter / Hand it to Ducter, run inside the conversation itself; kept on this computer.

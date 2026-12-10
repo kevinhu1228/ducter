@@ -8,7 +8,7 @@ order: 2.75
 
 A plugin adds something to Ducter: a **look** (colours and feel), an **importer** that brings
 your past conversations in from another app, or a public **site** your partner can read for you.
-Pages and connectors come later. An agent on your computer that speaks ACP is added where your other agents are, on that
+An account someone packaged as a plugin is added from the command line for now and then shows in **Settings › 账号 / Accounts** (see [Make a plugin](plugin-authors.md#a-connector)); pages come later. An agent on your computer that speaks ACP is added where your other agents are, on that
 computer's card: see [ACP agents](devices.md#acp-agents).
 
 Open **Settings › 插件 / Plugins**. At the top Ducter says which look you're using and how many looks,

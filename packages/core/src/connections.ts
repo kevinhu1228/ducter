@@ -432,7 +432,9 @@ interface Record_ {
   url: string;
   source: ConnectionSource;
   addedAt: string;
-  via: "manual" | "oo";
+  via: "manual" | "oo" | "plugin";
+  /** D941: the connector plugin that added it (removing the plugin removes it). */
+  plugin?: string;
   /** Optional, hand-edited: action or tool patterns ("gmail.*", "*.send_*"); deny wins. */
   policy?: { allow?: string[]; deny?: string[] };
   /**
@@ -663,7 +665,7 @@ export interface ConnectionsStore extends ConnectionsApi {
   /** Settings: checks the address and token, then saves. */
   /** apps: the accounts connected there, when it is an OpenConnector that said ([] = none yet). */
   /** callbackBase (D955): the address the person's client reached Ducter at, for a browser sign-in. */
-  add(input: { url: string; token?: string; name?: string; via?: "manual" | "oo"; callbackBase?: string }): Promise<{ ok: true; id: string; apps?: OoApp[] } | { ok: false; reason: ConnectionReason }>;
+  add(input: { url: string; token?: string; name?: string; via?: "manual" | "oo" | "plugin"; plugin?: string; callbackBase?: string }): Promise<{ ok: true; id: string; apps?: OoApp[] } | { ok: false; reason: ConnectionReason }>;
   remove(id: string): boolean;
   oo(): OoDetect;
   /** The one tap: the self-hosted OpenConnector oo is set up with (read only now). */
@@ -1077,7 +1079,7 @@ export function openConnections(opts: {
   }
 
   /** Saves a connection that answered its tool list (a pasted key, none, or a finished sign-in). */
-  async function saveNew(url: string, ts: LinkTool[], token: string | OAuthToken | undefined, input: { name?: string; via?: "manual" | "oo" }, readOnly?: boolean): Promise<{ ok: true; id: string; apps?: OoApp[] }> {
+  async function saveNew(url: string, ts: LinkTool[], token: string | OAuthToken | undefined, input: { name?: string; via?: "manual" | "oo" | "plugin"; plugin?: string }, readOnly?: boolean): Promise<{ ok: true; id: string; apps?: OoApp[] }> {
     const oc = isOpenConnector(ts);
     // OOMOL Hosted is OOMOL's by its address, whatever its tool list looks like (research/44).
     const source: ConnectionSource = url === OOMOL_HOSTED_MCP || (oc && isOomol(url)) ? "oomol" : oc ? "self" : "mcp";
@@ -1086,7 +1088,7 @@ export function openConnections(opts: {
     // What it can read now: the accounts connected there (OpenConnector's /v1/apps).
     const apps = source === "mcp" ? undefined : await appsAt(url, typeof token === "string" ? token : undefined);
     const id = `conn_${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`;
-    records = [...records, { id, name: records.some((r) => r.name === name) ? `${name} ${records.length + 1}` : name, url, source, addedAt: new Date(now()).toISOString(), via: input.via ?? "manual" }];
+    records = [...records, { id, name: records.some((r) => r.name === name) ? `${name} ${records.length + 1}` : name, url, source, addedAt: new Date(now()).toISOString(), via: input.via ?? "manual", ...(input.plugin ? { plugin: input.plugin } : {}) }];
     if (token) tokens = { ...tokens, [id]: token };
     save();
     health.set(id, { state: "ok", at: now() });
@@ -1097,7 +1099,7 @@ export function openConnections(opts: {
   }
 
   // ---------- D193: the sign-in, one at a time: by device code (RFC 8628), or in the browser (D955) ----------
-  type SignInInput = { name?: string; via?: "manual" | "oo"; reconnect?: string; callbackBase?: string };
+  type SignInInput = { name?: string; via?: "manual" | "oo" | "plugin"; plugin?: string; reconnect?: string; callbackBase?: string };
   type SignInState = { view: SignInView; server: OAuthServer; start?: DeviceStart; browser?: BrowserStart; timer?: ReturnType<typeof setTimeout>; input: SignInInput };
   let signIn: SignInState | undefined;
   const signInListeners = new Set<(v: SignInView) => void>();
@@ -1128,7 +1130,7 @@ export function openConnections(opts: {
       link = undefined;
       if (records.some((x) => x.url === url)) return { ...cur.view, state: "failed" };
       // A browser sign-in keeps the name its card showed (the server's own resource_name), not the bare host.
-      const saved = await saveNew(url, ts, token, { name: input.name ?? (cur.browser ? cur.view.name : undefined), via: input.via }, ro);
+      const saved = await saveNew(url, ts, token, { name: input.name ?? (cur.browser ? cur.view.name : undefined), via: input.via, plugin: input.plugin }, ro);
       return { ...cur.view, state: "done", id: saved.id };
     } catch {
       await link?.close();
@@ -1719,6 +1721,7 @@ export function openConnections(opts: {
           source: r.source,
           addedAt: r.addedAt,
           via: r.via,
+          ...(r.plugin ? { plugin: r.plugin } : {}),
           state: h?.state ?? "unknown",
           ...(h ? { checkedAt: new Date(h.at).toISOString() } : {}),
           ...(apps ? { apps } : {}),
@@ -1780,7 +1783,7 @@ export function openConnections(opts: {
         // D193: no key, and the server signs in on its own page (OAuth device code): start that.
         if (reason === "unauthorized" && !token) {
           const s = await discover(url, oauthFetch).catch(() => undefined);
-          if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via, ...(input.callbackBase ? { callbackBase: input.callbackBase } : {}) })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
+          if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via, ...(input.plugin ? { plugin: input.plugin } : {}), ...(input.callbackBase ? { callbackBase: input.callbackBase } : {}) })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
         }
         console.warn(`[connections] add ${originOf(url)}: ${reason}: ${le.message.slice(0, 300)}`);
         return { ok: false, reason };
