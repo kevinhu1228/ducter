@@ -341,10 +341,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
    * answers a card of an Auto's run in Ducter (Go, Hold, or a reply), the thread hears one line,
    * 「{owner} 在 Ducter 里回了：{answer}」: the option's label, or the reply's first line. Once per
    * answer; an answer Ducter gave for them (a standing go, a default, the task ending) says nothing.
+   * A reply the partner sent the run on the owner's words is said as their Ducter's, never as theirs.
    */
   const answeredSaid = new Set<string>();
   const ANSWER_MAX = 120;
-  const answerInThread = async (r: Bodies["decision_resolved"]) => {
+  const answerInThread = async (r: Bodies["decision_resolved"], origin?: string) => {
     if ((r.by !== "user" && r.by !== "standin") || answeredSaid.has(r.decisionId)) return;
     const q = d.log.read({ kinds: ["decision"], limit: 5000 }).find((e) => (e.body as Bodies["decision"]).decisionId === r.decisionId)?.body as Bodies["decision"] | undefined;
     // The partner's own card about a run carries no taskId (its Go answers the partner): the run it was said in.
@@ -360,7 +361,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     // D965: an answer the owner's Ducter gave for them is labeled as such, with their words, where it is posted.
     const quote = r.standin?.quote ? ([...r.standin.quote].length > ANSWER_MAX ? `${[...r.standin.quote].slice(0, ANSWER_MAX - 1).join("")}…` : r.standin.quote) : "";
     // Words said to Ducter stay private: only words said in this thread are quoted here.
-    const line = r.by === "standin" && r.standin?.where !== "thread" ? W.standinPrivate.replaceAll("{owner}", who).replace("{answer}", answer.trim()) : r.by === "standin" ? W.standin.replaceAll("{owner}", who).replace("{answer}", answer.trim()).replace("{quote}", quote) : W.answered.replace("{owner}", who).replace("{answer}", answer.trim());
+    // A card the partner answered with a message to the run (decisions' answeredByMessage: `by` user,
+    // origin partner) carries the partner's words, not the owner's: never "{owner} answered in Ducter".
+    // Said as the owner's Ducter going by what they said (it answered from their words in the thread).
+    const byPartner = origin === "partner" && r.by === "user";
+    const line = byPartner ? W.standinPrivate.replaceAll("{owner}", who).replace("{answer}", answer.trim()) : r.by === "standin" && r.standin?.where !== "thread" ? W.standinPrivate.replaceAll("{owner}", who).replace("{answer}", answer.trim()) : r.by === "standin" ? W.standin.replaceAll("{owner}", who).replace("{answer}", answer.trim()).replace("{quote}", quote) : W.answered.replace("{owner}", who).replace("{answer}", answer.trim());
     // Not the task's own words (no `by`): a later question or stop of the task is still said.
     logOut({ ...t, taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
   };
@@ -370,7 +375,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
 
   const off = d.log.subscribe((e) => {
     learn(e);
-    if (e.kind === "decision_resolved") return void answerInThread(e.body as Bodies["decision_resolved"]).catch((err) => console.warn(`[channel-door] the owner's answer didn't go into the thread: ${(err as Error).message}`));
+    if (e.kind === "decision_resolved") return void answerInThread(e.body as Bodies["decision_resolved"], e.origin).catch((err) => console.warn(`[channel-door] the owner's answer didn't go into the thread: ${(err as Error).message}`));
     if (e.kind !== "report") return;
     const r = e.body as Bodies["report"];
     if (!tasks.has(r.taskId)) return;

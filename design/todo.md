@@ -5119,21 +5119,31 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **The Auto page's held line** (暂停中，N 个在等 / Paused, N waiting) for requests held for a Keep Ducter paused; today only the partner says it. *Trigger:* the lead's review of the page, or a person asking where a request went.
 - [ ] **The unread list survives a restart** (it lives in memory; a restart starts it afresh and any read lifts an unread pause). *Trigger:* an Auto paused for unread right after a restart.
 
+## Mem release, the second live run (research/314)
+
+- [x] A card the partner answered with a message to an Auto's run is said in its thread as the owner's Ducter going by their words, never 「{owner} 在 Ducter 里回了」 (D-PENDING-RUNVOICE, `channel-door.ts`).
+- [ ] **A task's own timer pauses while it waits on a person.** mem-release's run re-armed a 5-minute round with no check while its last word was a question in the thread: 48 model wakes overnight and 22 more at noon, each a progress report in the owner's Ducter (research/314 D4). A task's own timer with no `look`, while its last report asks a person, waits for the thread's reply or the card's answer instead; a timer with a check keeps running. *Trigger:* the next Auto run that stops on a question, or a lead's call to build it now.
+- [ ] **A run's post may mention a person.** `toSlack` escapes every `<`, so the run's `<@U…>` to a colleague its owner named never notified him (research/314 D6). Which people a run may ping (the owner's named colleague, people already in the thread, never `<!here>`/`<!channel>`) is a yes-rule question. *Trigger:* the author's call.
+- [ ] **One status post per run, edited in place.** The 0.10.135 thread had 85 posts from the run; a colleague called it overwhelming (research/314 D7). Progress and milestones (#662) edit one post (Slack `chat.update`, Feishu edit); new posts only for asks, stops, answers and the outcome. *Trigger:* design pass on D939's thread lines, with shots of the thread.
+- [ ] **The Ready check names the file it reads.** flow holds mem-release twice (`auto/mem-release.md`, which Ducter reads, and `auto/mem-release/SKILL.md`, with different words) (research/314 D8). The Ready check says which one governs and when a second copy differs. *Trigger:* the next Ready check of an Auto with both forms.
+- [ ] **A one-run exception in the run's brief.** If the author accepts research/314 S1 (the owner's explicit words in the run's thread let that run past one named gate, said back and recorded; "from now on" stays D946's rule PR), the door's brief for an Auto's run says so in one line. *Trigger:* the author's call on S1.
+- [ ] **The Ready check reads the named procedure.** An Auto that names a runbook by path@commit gets its decision points listed against the policy's who-table, so a decision with no answerer is found before a run (research/314 Implications 2). *Trigger:* after flow and mem adopt the split in research/314 §5.
+
 ## Mem release, the first live run (research/304)
 
 - [x] D939 H: a one-off Go card's words never narrow the Auto file's yes rule; a narrowing is said in the thread. Built: every answer relayed into an Auto's run carries `AUTO_ANSWER_SCOPE`.
 - [x] D939 C: an owner's Go given in Ducter is said in the run's thread. Built: 「{owner} 在 Ducter 里回了：{answer}」, once per answer.
 - [x] Words relayed through `ducter say` are marked as relayed and never match a standing go (D943).
-- [ ] Push-for-the-task (D780's Go) works for a fresh clone in a task's scratch folder ("no branch of its own").
+- [x] Push-for-the-task (D780's Go) works for a fresh clone in a task's scratch folder ("no branch of its own"). Built (D939 rows 6 and 16, #656); 0.10.135's run pushed from its scratch clone (research/314).
 - [ ] The `~/.ducter` boundary: tasks never read Ducter's own files (brief line; harness deny where it can) and a "what I sent" tool.
-- [ ] An Auto's repository work is always a fresh clone, never the person's own working copy (with D939 D).
+- [x] An Auto's repository work is always a fresh clone, never the person's own working copy (with D939 D). Built (D939 row 16); seen in 0.10.135's run (research/314).
 - [ ] D940 open call: an untrusted task gets a secret-shaped login-shell variable only when the person's harness config names it (e.g. Codex `bearer_token_env_var`).
 - [ ] The Mac app refreshes the Ready check after 再查一次.
 - [ ] Fold a forwarded follow-up's JSON behind its one line (UI, shots).
 - [ ] The Auto page lists Autos only (a task's wait on its own card), card words in plain language, 「+ 新 Auto」 (UI, shots).
 - [ ] D939 F: a short-lived read-only link to the run's task page, filtered to what the thread may see (UI, shots).
 - [ ] Write mem-release's local `releases.csv` rows for 0.10.133 back to the shared ledger once D938 is on hel.
-- [ ] mem-release: `ducter: push` entries once D939 A ships; people.md rows by Mem member id.
+- [x] mem-release: `ducter: push` entries once D939 A ships; people.md rows by Mem member id. Both in flow at `d08f36d` (research/314).
 - [ ] An Auto proposes a policy change from a lasting suggestion in its thread (neo-corp's new rule; Ducter's half: `auto/learn/*` branch + PR behind the gate).
 - [ ] The closure test's `test.todo`s (`packages/core/test/auto-run-closure.test.ts`) each become a step of its walk: D939 A (the door's task starts with `DUCTER_PUSH_ALLOW`; the approver's ok as their Go), B (a done or question after the door's own relay still said; no standing card for a question the thread answers), C, D (#607), E (a stop the thread holds wakes the owner only as a mirror), F, H. Trigger: each fix lands with its step turned from todo to test.
 
