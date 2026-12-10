@@ -366,7 +366,7 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 				LinearGradient(ui.LinearGradient{From: t.BgDeep.Alpha(0), To: t.BgDeep, Angle: 180})
 		})
 		ui.Column(c.Key("sb-foot")).Shrink(0).BorderWidth(1, 0, 0, 0).BorderColor(t.Line).
-			Padding(t.S2, t.S3, t.S4, t.S4).Gap(1).Children(func() {
+			Padding(t.S2, t.S3, t.S4, t.S3).Gap(1).Children(func() {
 			if n := a.ongoingCount(); n > 0 {
 				if a.quietButton(c, "rail-og", a.L.T("og.link", n), "", false, 1) {
 					a.OpenOngoing()
