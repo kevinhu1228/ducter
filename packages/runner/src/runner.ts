@@ -4,7 +4,7 @@ import { PUSH_ALLOW_ENV, UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@
 import type { CoreApi, HarnessEvent, HarnessPort, HarnessSession, MoveBehind, Runner, SendFile, SendImage, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
 import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@ducter/protocol/src/harness-facts.ts";
-import { createOarHarnessPort, INVENTORY_MS } from "./oar.ts";
+import { createOarHarnessPort, INVENTORY_MS, toolsDown } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
 import { autoFreshClone, cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, type ResolvedPlace } from "./places.ts";
@@ -80,6 +80,8 @@ export interface RunnerOptions {
   taskModel?: string; // default model when the partner passes none (default env DUCTER_TASK_MODEL)
   /** How long a worker may be gone before its working tasks show as waiting (D52: 2 min). */
   offlineGraceMs?: number;
+  /** D-PENDING-TOOLSUP: the wait before a session whose Ducter tools didn't come up is started once more (default 5 s). */
+  toolsRetryMs?: number;
   /**
    * How long an idle session stays warm before it is parked: the harness process is closed and
    * the next input resumes it by session id (focus-window-states: warm -> parked, 15 min).
@@ -149,6 +151,8 @@ export interface RunnerExt extends Runner {
 /** What starting a task needs once its place is ready (open, or a computer that came back). */
 /** D168: how long a task's first turn waits for its memories (a Cloud search takes ~4 s). */
 const RECALL_MS = 6_000;
+/** D-PENDING-TOOLSUP: the wait before a session refused for want of Ducter's tools is started once more. */
+const TOOLS_RETRY_MS = 5_000;
 /** D339: how long words wait for a stopped turn's end before they go anyway. */
 const STOP_SETTLE_MS = 15_000;
 /** D282: how much of a task's own history a switch to another agent carries (the rest is in the Log). */
@@ -530,6 +534,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   });
   let disposed = false;
   const graceMs = opts.offlineGraceMs ?? Number(process.env.DUCTER_OFFLINE_GRACE_MS || 120_000);
+  const toolsRetryMs = opts.toolsRetryMs ?? TOOLS_RETRY_MS;
   const freshRounds = opts.freshRounds ?? process.env.DUCTER_FRESH_ROUNDS !== "0";
   const parkMs = opts.parkIdleMs ?? Number(process.env.DUCTER_PARK_IDLE_MS || 15 * 60_000);
   // D514: a finished task's copy goes after 3 idle days, a dropped one's after Undo's 7 (protocol tidy.ts).
@@ -1116,7 +1121,20 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       const own = core.mcp.configFor({ taskId: t.id, gen: t.gen });
       spec = { ...spec, mcp: spec.mcp.map((m) => (m.name === plain.name && "url" in m && m.url === plain.url ? own : m)) };
     }
-    const session = await t.ops.harness.start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
+    const go = () => t.ops.harness.start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
+    let session: HarnessSession;
+    try {
+      session = await go();
+    } catch (err) {
+      // D-PENDING-TOOLSUP: its agent refused a session without Ducter's own tools (Codex's required
+      // server didn't come up: a computer just restarted, its link to the home still settling). Once
+      // more after a short wait; a second refusal is the start's failure, never a session run blind.
+      if (!toolsDown(String((err as Error)?.message ?? err)) || t.dropped || disposed) throw err;
+      logEvent(t, { role: "system", from: "runner", text: `Ducter's tools didn't come up in the session; starting it once more`, raw: { toolsDown: 1 } });
+      await Bun.sleep(toolsRetryMs);
+      if (t.dropped || disposed) throw err;
+      session = await go();
+    }
     t.session = session;
     // The launch grant decides before start; the negotiated transport confirms it now.
     const degraded = ("acp" in session ? (session as import("./acp.ts").AcpSession).acp.degraded : core.tasks.get(t.id)?.acp?.degraded) ?? [];
@@ -2141,6 +2159,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       isolateUserConfig: opts.isolateUserConfig ?? false,
       // D130: a task keeps Codex's own browser and Computer Use, also under the clean setup.
       keepNativeTools: true,
+      // D-PENDING-TOOLSUP: never a session without Ducter's own tools (Codex requires its server).
+      requireOwnTools: true,
       // D135: a small window on a standard-window model; the harness compacts at its point, with
       // the PreCompact note where the harness has the hook (Settings.windows.tasks).
       contextWindow: taskWindows().window,
@@ -2645,11 +2665,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * the task's own record for whoever reads the steps.
    */
   async function startFailed(t: TaskRt, err: unknown): Promise<void> {
-    const reason = preview(err instanceof Error ? err.message : String(err), 500) ?? "";
-    const problem = startProblem(reason);
+    const raw = preview(err instanceof Error ? err.message : String(err), 500) ?? "";
+    const { reason, problem, tools } = startCause(t, raw);
     const device = t.ops.device?.id ?? "local";
     const fallback = (): CantStart & { line: string } => ({ why: problem.why, computer: t.ops.device?.name ?? "", what: "", ...(problem.path ? { path: problem.path } : {}), line: reason });
     const cant = (await core.places?.cantStart(t.id, { ...problem, device }).catch(() => undefined)) ?? fallback();
+    if (tools) cant.tools = true;
     withAgentWords(t, cant, reason, device);
     // D698 (#289): OAR refused a session that would have run a model other than the one
     // asked for (codex's readback, "kept model X although Y was requested"). The task says so in
@@ -2664,6 +2685,18 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     t.attention = "failed";
     t.residency = "archived";
     core.tasks.setState(t.id, "failed", "archived", line || reason, card as CantStart);
+  }
+
+  /**
+   * D-PENDING-TOOLSUP: a start its agent refused twice for want of Ducter's tools is said as that,
+   * in one line naming the agent and the computer (the agent's own words after it), and classed as
+   * its agent's failure (the D473 ladder hands it to the partner, who may pick another agent or
+   * computer): never "signed out" for a 401 inside the agent's words, which was the home's link.
+   */
+  function startCause(t: TaskRt, raw: string): { reason: string; problem: ReturnType<typeof startProblem>; tools: boolean } {
+    if (!toolsDown(raw)) return { reason: raw, problem: startProblem(raw), tools: false };
+    const where = t.ops.device?.name ? ` on ${t.ops.device.name}` : "";
+    return { reason: `${harnessName(t.base.harness)} started twice${where} without Ducter's tools, so it couldn't report or ask: ${raw}`, problem: { why: "agent", path: "" }, tools: true };
   }
 
   /** D415/D472: the agent's own words, one line; for what is truly unknown, a few lines behind 看看为什么. */
@@ -2691,12 +2724,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * again on a card that already said it (a restart's re-send, 再试一次) is told nobody again (mend.ts).
    */
   async function cantCarryOn(t: TaskRt, err: unknown, undelivered?: number): Promise<void> {
-    const reason = preview(err instanceof Error ? err.message : String(err), 500) ?? "";
-    const problem = startProblem(reason);
+    const { reason, problem, tools } = startCause(t, preview(err instanceof Error ? err.message : String(err), 500) ?? "");
     const device = t.ops.device?.id ?? "local";
     const got = await core.places?.cantStart(t.id, { ...problem, device, resume: true }).catch(() => undefined);
     const { line, ...cant }: CantStart & { line: string } = got ?? { why: problem.why, computer: t.ops.device?.name ?? "", what: ["agent", "not_installed", "signed_out", "old", "refuses_root", "slow", "other"].includes(problem.why) ? harnessName(t.base.harness) : "", line: reason };
     cant.resume = true;
+    if (tools) cant.tools = true;
     withAgentWords(t, cant, reason, device);
     logEvent(t, { role: "system", from: "runner", text: `delivery failed: could not start the session: ${preview(String(err), 400)}`, raw: { cant, ...(undelivered !== undefined ? { undelivered } : {}) } });
     if (t.dropped) return;

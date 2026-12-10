@@ -195,3 +195,23 @@ test("a word that reaches a run whose session is up waits for its report; no lin
   await settle();
   expect(s.posts()).toHaveLength(before);
 });
+
+// D-PENDING-TOOLSUP (hel 13:40, task ig2cumi2): the run's first session after its Mac updated itself
+// came up without Ducter's tools; the thread heard nothing after 「这件我接了」. Now the start is
+// refused twice and fails with cant.tools: the thread hears one honest line saying so.
+test("hel 13:40: a run whose session came up without Ducter's tools says so in its thread, once", async () => {
+  const s = setup();
+  await planPosted(s);
+  const sent = () => [...s.rig.sl.sent("chat.postMessage"), ...s.rig.sl.sent("chat.update")].filter((p) => p.channel === RELEASE).map((p) => String(p.text ?? ""));
+  const before = sent().length;
+  const LINE = "我在 Macbook Pro M3 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经告诉 wey-gu 了。";
+  s.state("failed", "archived", { reason: "Codex started twice without Ducter's tools", cant: { why: "agent", computer: "Macbook Pro M3", what: "", tools: true } });
+  await waitFor(() => sent().slice(before).some((t) => t.includes(LINE)));
+  // The same failure said again (the ladder's retry, a restart) is not said twice.
+  const n = sent().length;
+  s.state("failed", "archived", { reason: "Codex started twice without Ducter's tools", cant: { why: "agent", computer: "Macbook Pro M3", what: "", tools: true } });
+  await settle();
+  expect(sent().slice(n).filter((t) => t.includes(LINE))).toHaveLength(0);
+  // A start that failed for any other reason, never run, stays as it was (no line of D974's).
+  expect(sent().filter((t) => t.includes("没响应"))).toHaveLength(0);
+});
