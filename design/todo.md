@@ -5121,7 +5121,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 ## Mem release, the second live run (research/314)
 
-- [x] A card the partner answered with a message to an Auto's run is said in its thread as the owner's Ducter going by their words, never 「{owner} 在 Ducter 里回了」 (D-PENDING-RUNVOICE, `channel-door.ts`).
+- [x] A card the partner answered with a message to an Auto's run is said in its thread as the owner's Ducter going by their words, never 「{owner} 在 Ducter 里回了」 (D976, `channel-door.ts`).
 - [ ] **A task's own timer pauses while it waits on a person.** mem-release's run re-armed a 5-minute round with no check while its last word was a question in the thread: 48 model wakes overnight and 22 more at noon, each a progress report in the owner's Ducter (research/314 D4). A task's own timer with no `look`, while its last report asks a person, waits for the thread's reply or the card's answer instead; a timer with a check keeps running. *Trigger:* the next Auto run that stops on a question, or a lead's call to build it now.
 - [ ] **A run's post may mention a person.** `toSlack` escapes every `<`, so the run's `<@U…>` to a colleague its owner named never notified him (research/314 D6). Which people a run may ping (the owner's named colleague, people already in the thread, never `<!here>`/`<!channel>`) is a yes-rule question. *Trigger:* the author's call.
 - [ ] **One status post per run, edited in place.** The 0.10.135 thread had 85 posts from the run; a colleague called it overwhelming (research/314 D7). Progress and milestones (#662) edit one post (Slack `chat.update`, Feishu edit); new posts only for asks, stops, answers and the outcome. *Trigger:* design pass on D939's thread lines, with shots of the thread.
