@@ -13,26 +13,34 @@
 //     which refuses an entry carrying env or headers);
 //   - tool denials only where the harness can honor them.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DSH_KEY_ENV, HARNESS_IDS, directOnly, harnessName, type AccountUsage, type HarnessId } from "@ducter/protocol";
+import { DSH_KEY_ENV, HARNESS_IDS, HARNESS_KEYS, accountOfKey, directOnly, harnessName, type AccountUsage, type HarnessId } from "@ducter/protocol";
+import { readAgyUsage, type AgyExec } from "./agy-usage.ts";
 import { CURSOR_SDK_VERSION } from "@ducter/protocol/src/cursor.ts";
 import { readEnvFile, readKeys } from "@ducter/protocol/src/keys.ts";
+import { accountEnv } from "@ducter/protocol/src/accounts.ts";
 import { CLAUDE_SWITCHES, DSH_PROFILE, HARNESS_FACTS, PI_READ_ONLY_TOOLS, liveModels, modelForWindow, parseCodexCatalog, windowKnobs } from "@ducter/protocol/src/harness-facts.ts";
-import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, SessionSpec } from "@ducter/protocol/src/internal.ts";
+import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, NativeEntry, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { Runtime, Session, SessionOptions, McpServer } from "@botiverse/oar/browser";
 import { Normalizer } from "./normalize.ts";
 import { nativeUsage } from "./native-usage.ts";
 import { bridgeCommand, writeBridgeTarget } from "./mcp-bridge.ts";
 import { nmemOf, readContext, realExec, saveThread, theirMemPlugin, threadSaver, type MemStepsExec } from "./mem-steps.ts";
-import { childEnvOverlay } from "./child-env.ts";
+import { childEnvOverlay, withLogin } from "./child-env.ts";
+import { currentLoginEnv } from "./login-env.ts";
+import { claudeMcpEnvNames, codexMcpEnvNames } from "./mcp-env-names.ts";
+import { isSecretName } from "@ducter/protocol/src/keys.ts";
 import { cursorRuntimePlan } from "./cursor.ts";
 import { taskCredentials } from "./task-credentials.ts";
+import { ensureGate, gateEnv } from "./push-gate.ts";
+import { UNTRUSTED_ENV } from "@ducter/protocol/src/untrusted.ts";
 import { CODEX_NATIVE_MCP, CODEX_NATIVE_PLUGINS } from "@ducter/protocol/src/native-browser.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
-import { dshCredentialKey as ownDshKey, dshCredentialsFile, dshModel, dshOwnSignIns } from "@ducter/protocol/src/dsh.ts";
+import { envGet } from "@ducter/protocol/src/os-env.ts";
+import { dshCredentialKey as ownDshKey, dshCredentialsFile, dshModel, dshOwnBin, dshOwnSignIns } from "@ducter/protocol/src/dsh.ts";
 import { killTree } from "@ducter/protocol/src/which.ts";
 
 export type { HarnessId };
@@ -387,6 +395,26 @@ export function codexKeyNames(config: CodexConfig | undefined): string[] {
     .filter((k): k is string => typeof k === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(k));
 }
 
+/** Claude Code's own user-scope config file (`<CLAUDE_CONFIG_DIR>/.claude.json`, else `~/.claude.json`). */
+function readClaudeJson(env: Record<string, string | null | undefined>): unknown {
+  const dir = env.CLAUDE_CONFIG_DIR || process.env.CLAUDE_CONFIG_DIR;
+  try {
+    return JSON.parse(readFileSync(join(dir || homedir(), ".claude.json"), "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * D940's open call: the variable names this agent's own config (the person's) routes into their
+ * MCP servers: Codex's config.toml, Claude Code's user-scope servers. Other agents: none.
+ */
+export function mcpEnvNamesFor(h: HarnessId, env: Record<string, string | null | undefined>): string[] {
+  if (h === "codex") return codexMcpEnvNames(readCodexConfig(env));
+  if (h === "claude-code") return claudeMcpEnvNames(readClaudeJson(env));
+  return [];
+}
+
 /**
  * A harness key: the env Ducter runs with first, then Ducter's key file (<dataDir>/keys.env,
  * 0600, D102). Never logged, never in the Log, and passed only to the harness HARNESS_KEYS grants.
@@ -400,16 +428,28 @@ export function harnessKey(dataDir: string, name: string, env: Record<string, st
 export { readEnvFile };
 
 /**
- * The env a harness process gets (D102): the allowlist, its own keys, the git/GitHub route
- * (task-credentials.ts, D272), then Ducter's explicit vars.
+ * The env a harness process gets (D102): the allowlist, the person's login-shell layer (D940),
+ * its own keys, the git/GitHub route (task-credentials.ts, D272), then Ducter's explicit vars.
+ * Every harness launch on this computer (sessions, probes, sign-ins) passes through here.
  */
-export function harnessEnv(h: HarnessId, ctx: { env?: Record<string, string | null>; dataDir: string; inherited?: Record<string, string | undefined> }, explicit?: Record<string, string | null>): Record<string, string | null> {
+export function harnessEnv(h: HarnessId, ctx: { env?: Record<string, string | null>; dataDir: string; inherited?: Record<string, string | undefined>; login?: Record<string, string> | null }, explicit?: Record<string, string | null>): Record<string, string | null> {
   const grants = h === "codex" ? codexKeyNames(readCodexConfig(ctx.env ?? {})) : [];
   const inherited = ctx.inherited ?? process.env;
-  const seen: Record<string, string | undefined> = { ...inherited };
+  const untrusted = !!(explicit?.[UNTRUSTED_ENV] ?? ctx.env?.[UNTRUSTED_ENV]);
+  // D940: what the person's login shell adds (login-env.ts), seen by the git route and the gate
+  // below as well; a task started from untrusted content (D780) gets none of its secret-shaped names.
+  const shell = ctx.login === null ? undefined : (ctx.login ?? currentLoginEnv());
+  // D940's open call (research/304): except a name the person's own config of this agent routes into
+  // one of their MCP servers (mcp-env-names.ts; names only, never a value), so that server mounts.
+  const named = shell && untrusted ? new Set(mcpEnvNamesFor(h, ctx.env ?? {})) : undefined;
+  const login = shell && untrusted ? Object.fromEntries(Object.entries(shell).filter(([k]) => !isSecretName(k) || named!.has(k))) : shell;
+  const pathFirst = [join(ctx.dataDir, "tools", "prefer")];
+  const seen: Record<string, string | undefined> = login ? withLogin(inherited, login, pathFirst) : { ...inherited };
   for (const [k, v] of Object.entries(ctx.env ?? {})) seen[k] = v ?? undefined;
   const git = taskCredentials({ kind: "home" }, seen).env;
-  return childEnvOverlay(h, { inherited, overlay: ctx.env, keys: readKeys(ctx.dataDir), grants, explicit: { ...git, OO_CONFIG_DIR: ooSignedOut(ctx.dataDir), ...explicit } });
+  // D780: a task that started from untrusted content: its own push and PR meet the gate (push-gate.ts).
+  const gate = untrusted ? gateEnv({ ...seen, ...explicit }, ensureGate(ctx.dataDir)) : {};
+  return childEnvOverlay(h, { inherited, ...(login ? { login, pathFirst } : {}), overlay: ctx.env, keys: readKeys(ctx.dataDir), grants, explicit: { ...git, OO_CONFIG_DIR: ooSignedOut(ctx.dataDir), ...explicit, ...gate } });
 }
 
 /**
@@ -446,6 +486,97 @@ export function dshCredentialKey(env: Record<string, string | null | undefined>)
   return ownDshKey(dshEnv(env));
 }
 
+function forwardedCmdTarget(cmdPath: string): string | undefined {
+  let text: string;
+  try {
+    text = readFileSync(cmdPath, "utf8");
+  } catch {
+    return undefined;
+  }
+  const rel = /^@"%~dp0[\\/]([^"\r\n\0%!*?^<>|:]+\.(?:cmd|bat))"[\t ]*%\*$/iu.exec(text.trim())?.[1];
+  if (!rel || rel.startsWith("/") || rel.startsWith("\\") || /^[a-zA-Z]:/.test(rel)) return undefined;
+  return resolve(dirname(cmdPath), rel.replace(/\\/g, "/"));
+}
+
+/**
+ * Unwrap a managed Pi install (`pi.dev`, `@earendil-works/pi-coding-agent` 1.7+) straight to
+ * `node` + its release `cli.js`. Stock `pi-launcher.js` spawns `cli.js` via
+ * `spawnSync(..., { stdio: "inherit" })`, which drops fd 3 (OAR's `extraPipe` -> `Unsupported fd
+ * type: UNKNOWN`), and OAR's `.cmd` shim parser checks only for a sibling `node.exe` rather than
+ * `%LOCALAPPDATA%\pi-node\current\node.exe`.
+ */
+export function unwrapManagedPi(
+  piPath: string,
+  opts: {
+    platform?: string;
+    env?: Record<string, string | undefined>;
+    which?: (cmd: string) => string | null;
+  } = {},
+): { command: string; args: string[] } {
+  const platform = opts.platform ?? process.platform;
+  const env = opts.env ?? process.env;
+  const which = opts.which ?? ((cmd: string) => whichNow(cmd, env));
+  const fallback = { command: piPath, args: [] };
+
+  let current = piPath;
+  if (platform === "win32") {
+    const visited = new Set([current.toLowerCase()]);
+    for (let hop = 0; hop < 4 && /\.(?:cmd|bat)$/iu.test(current); hop++) {
+      const next = forwardedCmdTarget(current);
+      if (!next || visited.has(next.toLowerCase()) || !existsSync(next)) break;
+      visited.add(next.toLowerCase());
+      current = next;
+    }
+  }
+  try {
+    current = realpathSync(current);
+  } catch {
+    /* keep current path when realpath is unavailable */
+  }
+
+  const binDir = dirname(current);
+  if (!existsSync(join(binDir, "pi-launcher.js"))) return fallback;
+
+  const installRoot = join(dirname(binDir), "install");
+  let version: string;
+  try {
+    version = readFileSync(join(installRoot, "current-version"), "utf8").trim();
+  } catch {
+    return fallback;
+  }
+  if (!version || version === "." || version === ".." || !/^[0-9A-Za-z._+-]+$/.test(version)) return fallback;
+
+  const pkgDir = join(installRoot, "releases", version, "node_modules", "@earendil-works", "pi-coding-agent");
+  let binPath: unknown;
+  try {
+    const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as { bin?: string | Record<string, string> };
+    binPath = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.pi;
+  } catch {
+    return fallback;
+  }
+  if (typeof binPath !== "string" || !binPath.trim()) return fallback;
+
+  const cliPath = resolve(pkgDir, binPath);
+  const rel = relative(pkgDir, cliPath);
+  try {
+    if (!rel || rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || isAbsolute(rel) || !statSync(cliPath).isFile()) {
+      return fallback;
+    }
+  } catch {
+    return fallback;
+  }
+
+  const localAppData = platform === "win32" ? envGet(env, "LOCALAPPDATA", platform) : undefined;
+  const piNode = localAppData ? join(localAppData, "pi-node", "current", "node.exe") : undefined;
+  const siblingNode = join(binDir, platform === "win32" ? "node.exe" : "node");
+  const node =
+    (piNode && existsSync(piNode) ? piNode : undefined) ??
+    (existsSync(siblingNode) ? siblingNode : undefined) ??
+    which("node") ??
+    undefined;
+  return node ? { command: node, args: [cliPath] } : fallback;
+}
+
 /** pi's RPC process: OAR's bundled pi under node, else the user's `pi`. Bun cannot host it (research/34). */
 function piCommand(): { command: string; args: string[] } | undefined {
   try {
@@ -456,7 +587,7 @@ function piCommand(): { command: string; args: string[] } | undefined {
     /* a single binary: no node_modules on disk */
   }
   const pi = whichNow("pi");
-  return pi ? { command: pi, args: [] } : undefined;
+  return pi ? unwrapManagedPi(pi) : undefined;
 }
 
 export type RuntimeLoader = (harness: HarnessId, variant?: PiVariant) => Promise<Runtime | undefined>;
@@ -516,13 +647,13 @@ const defaultLoader = async (
       rt = (await import("@botiverse/oar/runtimes/antigravity")).antigravityRuntime as unknown as Runtime;
       break;
     // D630: Cursor rides on its own SDK, installed on demand in Ducter's tools folder and
-    // handed to OAR's subprocess mode as `sdkModule` (research/239; docs/runtimes/cursor.md at
+    // handed to OAR's subprocess mode as `sdkModule` (private research, 2026-11-26); docs/runtimes/cursor.md at
     // v0.137.0). In-process would refuse the D102 env overlay; a compiled binary re-enters itself
     // as the child (`__cursor-child`) because it cannot run `node -e`.
     case "cursor": {
       if (!cursor) throw new Error("Cursor needs its SDK installed in Ducter's tools folder");
       const plan = cursorRuntimePlan(cursor);
-      if (!plan) throw new Error(`Cursor needs ${CURSOR_SDK_VERSION} in Ducter's tools folder; add Cursor from its device card (research/239)`);
+      if (!plan) throw new Error(`Cursor needs ${CURSOR_SDK_VERSION} in Ducter's tools folder; add Cursor from its device card private research, 2026-11-26`);
       rt = (await import("@botiverse/oar/runtimes/cursor")).createCursorRuntime(plan) as unknown as Runtime;
       break;
     }
@@ -569,6 +700,8 @@ export interface OarPortOptions {
   compiled?: boolean;
   /** D630, test seam: the executable a compiled child re-enters (default process.execPath). */
   execPath?: string;
+  /** D771, test seam: how agy's `models` and `-p /usage` run for its quota (default: a real spawn). */
+  agyExec?: AgyExec;
   /** Env overlay for every session/probe (e.g. captured login-shell env), filtered per harness like the rest (D102). Never logged. */
   env?: Record<string, string | null>;
   /** Bound retained records per session (OAR retainedBytes). */
@@ -657,8 +790,13 @@ function sandboxedMcp(servers: McpServer[]): McpServer[] {
 }
 
 /** Spec -> OAR options for one harness (exported for tests; no process is started). */
-export function adaptSpec(spec: SessionSpec, ctx: { env?: Record<string, string | null>; dataDir: string; refused?: Readonly<Record<string, string>>; inherited?: Record<string, string | undefined>; liveWindow?: number }): Adapted {
+export function adaptSpec(spec: SessionSpec, ctx0: { env?: Record<string, string | null>; dataDir: string; refused?: Readonly<Record<string, string>>; inherited?: Record<string, string | undefined>; liveWindow?: number }): Adapted {
   const h = spec.harness;
+  // D820 (where.md §21): an extra account's own config folder, named to the agent by its one
+  // variable (ACCOUNT_HOME_ENV); everything below that reads the agent's folder (Codex's
+  // config.toml for the clean setup) reads that account's.
+  const acct = accountEnv(ctx0.dataDir, h, spec.account);
+  const ctx = Object.keys(acct).length ? { ...ctx0, env: { ...ctx0.env, ...acct } } : ctx0;
   const refused = ctx.refused ?? {};
   const clean = !!spec.isolateUserConfig;
   // What Ducter itself sets for this session; the rest of the child's env is the allowlist (D102).
@@ -771,6 +909,12 @@ export function adaptSpec(spec: SessionSpec, ctx: { env?: Record<string, string 
       const browser = !clean && spec.userConfiguration === "exclude";
       // D371: signed in only with the DeepSeek account (the desktop app's 登录): the account route.
       dshAccount = !env?.[DSH_KEY_ENV] && dshSignIn(ctx.dataDir, ctx.env ?? {}) === "account";
+      // D783: the dsh Ducter installed starts through its launcher (Ducter's own Node, whatever
+      // `node` is first on PATH); the person's own OAR_DSH_BIN, or their own copy, is left as it is.
+      // A null in the session's environment unsets that name: gone here too.
+      const sessionEnv: Record<string, string | undefined> = Object.fromEntries(Object.entries({ ...process.env, ...ctx.env, ...env }).map(([k, v]) => [k, v ?? undefined]));
+      const dshBin = dshOwnBin({ dataDir: ctx.dataDir, env: sessionEnv, which: (c) => whichNow(c, sessionEnv) });
+      if (dshBin) env = { ...env, OAR_DSH_BIN: dshBin };
       if (clean || memOff || browser) {
         // A Ducter-owned home: none of the user's profiles, plugins, AGENTS.md or ~/.agents, and a
         // profile layer of Ducter's own (D177, research/50): the clean session's prompt is the
@@ -810,7 +954,8 @@ export function adaptSpec(spec: SessionSpec, ctx: { env?: Record<string, string 
     }
     case "antigravity": {
       // D416 (OAR 0.124 docs/runtimes/antigravity.md). Tool denial is refused (the task keeps agy's
-      // own tools; no browser place ever comes here: candidates' no_web).
+      // own tools; a browser place comes here only after the person's opt-in on its row,
+      // D868, with withBrowser's UNISOLATED_BROWSER_NOTE).
       disallowed = [];
       // agy writes a session's MCP entries, env and headers included, into its conversation
       // database, and OAR refuses an entry carrying either. Ducter's endpoint goes through its
@@ -916,11 +1061,16 @@ export function adaptSpec(spec: SessionSpec, ctx: { env?: Record<string, string 
     // D202: the effort picked on the New task card (checked against the model's own levels by
     // core), on open and on every resume; only where the agent takes one (harness-facts effort).
     effort: modelAllowed && spec.effort && !refused.effort && HARNESS_FACTS[h]?.effort ? spec.effort : undefined,
-    env: harnessEnv(h, ctx, env),
+    // D820: an extra account runs on its own sign-in: no key of the agent's rides along (a key
+    // would sign the session in instead of the folder's account; research/219 §3).
+    env: harnessEnv(h, ctx, Object.keys(acct).length ? { ...env, ...Object.fromEntries(HARNESS_KEYS[h].map((k) => [k, null])) } : env),
     // claude: --setting-sources project,local --strict-mcp-config + claudeMdExcludes. Cursor's SDK
     // takes the same "exclude" (settingSources []); the other runtimes refuse it. A browser sidecar
     // may ask for it too (spec.userConfiguration, claude only).
     userConfiguration: h === "claude-code" ? (clean ? "exclude" : spec.userConfiguration) : h === "cursor" ? (clean ? "exclude" : spec.userConfiguration) : undefined,
+    // D804: how long the open's readbacks may take (a resume loads its whole session first);
+    // Claude Code only, through Ducter's patch to OAR (patches/@botiverse%2Foar@0.141.3.patch).
+    openReadbackMs: h === "claude-code" && spec.openWaitMs ? spec.openWaitMs : undefined,
   };
   for (const k of Object.keys(options) as (keyof SessionOptions)[]) if (options[k] === undefined) delete (options as any)[k];
   return { options, ...(preamble ? { preamble } : {}), clean };
@@ -951,6 +1101,9 @@ function modelFor(h: HarnessId, model: string | undefined, dshAccount = false): 
   return model || undefined;
 }
 
+/** D782: how long one catalog read may take (a cold start with many plugins). */
+export const INVENTORY_MS = 60_000;
+
 export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
   const dataDir = opts.dataDir ?? process.env.DUCTER_DATA_DIR ?? join(homedir(), ".ducter");
   const load = opts.loadRuntime ?? ((h, v) => defaultLoader(h, v, opts.community, { dataDir, ...(opts.compiled === undefined ? {} : { compiled: opts.compiled }), ...(opts.execPath ? { execPath: opts.execPath } : {}) }));
@@ -972,9 +1125,9 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
       const a = adaptSpec(spec, { env: opts.env, dataDir, refused: (rt as { refusedSessionOptions?: Record<string, string> }).refusedSessionOptions, ...(liveWindow ? { liveWindow } : {}) });
       // D600: a runtime that refuses SessionOptions.env cannot run under D102: Cursor's in-process
       // SDK would inherit Ducter's whole environment instead. Refuse before the open, with its own
-      // words, rather than let OAR say "UnsupportedOptionError: env" (research/239 §4.1).
+      // words, rather than let OAR say "UnsupportedOptionError: env" (private research, 2026-11-26 §4.1).
       if ((rt as { refusedSessionOptions?: Record<string, string> }).refusedSessionOptions?.env && a.options.env && Object.keys(a.options.env).length) {
-        throw new Error(`${harnessName(spec.harness)} can't run here: its runtime refuses the environment Ducter must pass, and inheriting Ducter's own would break its key rules (research/239)`);
+        throw new Error(`${harnessName(spec.harness)} can't run here: its runtime refuses the environment Ducter must pass, and inheriting Ducter's own would break its key rules private research, 2026-11-26`);
       }
       // D333: a clean Codex session has no server of the person's that Codex itself still lists.
       let launchArgs = a.options.launchArgs;
@@ -1024,7 +1177,7 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
           // is Dim's, and an auth failure (credential missing/rejected) ends the first turn. Its
           // presence is the most this can say, so a start is offered and Dim answers for itself.
           // D630: Cursor's status never reads CURSOR_API_KEY and answers `unknown` with
-          // `configured` when one is set; that key is a real sign-in, so it counts (research/239).
+          // `configured` when one is set; that key is a real sign-in, so it counts (private research, 2026-11-26).
           const loggedIn = auth
             ? auth.kind === "logged_in" || (harness === "cursor" && auth.kind === "unknown" && !!harnessKey(dataDir, "CURSOR_API_KEY", opts.env ?? {}))
             : harness === "deepseek-harness" ? !!dshSignIn(dataDir, opts.env ?? {}) : harness === "dim" ? true : (models?.length ?? 0) > 0;
@@ -1076,7 +1229,9 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
         const env = harnessEnv(h, { env: opts.env, dataDir });
         const inst = await rt?.installation?.({ env });
         if (!read || !inst || inst.kind !== "available") return undefined;
-        const r = await read(inst, { env, cwd, timeoutMs: 20_000 });
+        // D782: never waited on by a person (the / answers at once from what is known), so it
+        // gets a cold start's real time: 274 commands took 9-20 s alone and over 20 s beside others.
+        const r = await read(inst, { env, cwd, timeoutMs: INVENTORY_MS });
         if (r.kind !== "ok" || !r.items) return undefined;
         return r.items.map((i) => ({
           name: i.name,
@@ -1148,16 +1303,28 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
 
     // D288: the account's usage limits, as the agent reads them itself with no model call (OAR
     // accountUsage: Claude Code's get_usage control query in --safe-mode, Codex's
-    // account/rateLimits/read). Agents without a reader (pi, DeepSeek Harness) don't say.
-    async accountUsage(harness) {
+    // account/rateLimits/read; Antigravity's `agy -p /usage`, D771). Agents without a reader
+    // (pi, DeepSeek Harness) don't say.
+    async accountUsage(key) {
+      // D820: an account key (`claude-code@2`) reads that account's own folder the same way.
+      const { harness, slot } = accountOfKey(key);
       if (!(HARNESS_IDS as readonly string[]).includes(harness)) return { why: "unsupported" };
-      // D594: Antigravity's quota is never read by Ducter (OAR's reader runs `agy -p "/usage"`,
-      // polling the account on its own): what a running session says (a limit hit) still counts.
+      // D594/D600: an agent that works only when asked (Kimi Code, OpenCode) is never read.
       if (directOnly(harness)) return { why: "unsupported" };
       try {
         const h = harness as HarnessId;
         const rt = await load(h);
-        const env = harnessEnv(h, { env: opts.env, dataDir });
+        const acct = accountEnv(dataDir, h, slot);
+        const env = harnessEnv(h, { env: Object.keys(acct).length ? { ...opts.env, ...acct } : opts.env, dataDir }, Object.keys(acct).length ? Object.fromEntries(HARNESS_KEYS[h].map((k) => [k, null])) : undefined);
+        if (h === "antigravity") {
+          // D771 (research/260): agy's own documented answer, through Ducter's reader: OAR's
+          // reads the account's email out of agy's token file, which Ducter never reads (D594 (3)).
+          const inst = (await rt?.installation?.({ env })) as { kind?: string; command?: string } | undefined;
+          if (!inst || inst.kind !== "available" || !inst.command) return { why: "unsupported" };
+          const full: Record<string, string> = {};
+          for (const [k, v] of Object.entries({ ...process.env, ...env })) if (typeof v === "string") full[k] = v;
+          return await readAgyUsage({ bin: inst.command, env: full, ...(opts.agyExec ? { exec: opts.agyExec } : {}) });
+        }
         const read = (rt as { accountUsage?: (i: unknown, o: unknown) => Promise<unknown> } | undefined)?.accountUsage;
         if (!rt || !read) return { why: "unsupported" };
         const inst = await rt.installation?.({ env });
@@ -1247,6 +1414,18 @@ function memStepsFor(spec: SessionSpec, overlay: Record<string, string | null>, 
   return { fact, env, nmem, exec: seam?.exec ?? realExec };
 }
 
+/**
+ * D782: the slash commands a native frame announces: Claude Code's system/init message lists
+ * the session's `slash_commands` (its built-ins, the person's commands and skills, a project's) by
+ * name (research/08). Undefined for any other frame. Exported for the tests.
+ */
+export function announcedCommands(native: unknown): NativeEntry[] | undefined {
+  const n = native && typeof native === "object" ? (native as Record<string, unknown>) : undefined;
+  if (!n || n.type !== "system" || n.subtype !== "init" || !Array.isArray(n.slash_commands)) return undefined;
+  const names = n.slash_commands.filter((x): x is string => typeof x === "string").map((x) => x.replace(/^\//, "").trim()).filter((x) => /^[\w:.-]+$/.test(x));
+  return [...new Set(names)].map((name) => ({ name }));
+}
+
 function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { lead?: string; turnEnded?: () => void } = {}): HarnessSessionExt {
   // At turn_ended OAR has already folded the turn's usage (live, claude 2.1.319: contextUsage()
   // read in the turn_ended callback equals the usage record that follows it).
@@ -1271,8 +1450,13 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
     wake?.();
   };
   // D288: the account's limits as the session says them live (frames OAR reads no events from).
+  // D782: the commands the session announced itself when it started (Claude Code's
+  // system/init `slash_commands`, research/08), so a / in the task lists them at once.
+  let announced: NativeEntry[] | undefined;
   const unRaw = s.rawEvents?.((r) => {
     if (r.kind !== "frame" || r.agentPath.length) return;
+    const said = announcedCommands(r.body.native);
+    if (said) announced = said;
     const n = nativeUsage(r.body.type, r.body.native);
     if (n?.limits) push(normalizer.native({ limits: n.limits }));
   });
@@ -1320,6 +1504,7 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       return st.kind === "running" || st.pendingPrompt != null;
     },
     backgroundLive: () => (ended ? 0 : normalizer.backgroundLive()),
+    announced: () => (ended ? undefined : announced),
     async send(text, mode = "turn", pics, _files, inputId) {
       const input = framed(text);
       // D206: the runtime's own image input; a runtime that takes none gets the words only (the

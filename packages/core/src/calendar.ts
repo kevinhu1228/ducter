@@ -94,6 +94,34 @@ export function parseWhen(v: unknown, zone: string): { ms: number; dateOnly: boo
 const TOOL_ZONE = /^(?:Etc\/)?(?:UTC|GMT|Universal|Zulu)$/i;
 const personZoneKnown = (z: string | undefined): z is string => !!z && isZone(z) && !TOOL_ZONE.test(z);
 
+/** D834: a title as code compares it (case, width and spacing only; meaning stays the partner's). */
+const normTitle = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** D834: an event Ducter made, from the send's returned page id and from Done for you's card. */
+interface Made {
+  title: string;
+  norm: string;
+  date: string;
+  at: number;
+  id?: string;
+}
+
+/** The event id inside a Google Calendar page link (`eid` is base64 of "id calendarId"; a fake's own id reads as it is). */
+function linkId(link: string | undefined): string | undefined {
+  if (!link) return;
+  const eid = /[?&]eid=([^&]+)/.exec(link)?.[1];
+  if (!eid) return;
+  const s = decodeURIComponent(eid);
+  try {
+    const text = Buffer.from(s, "base64").toString("utf8");
+    const [id] = text.split(" ");
+    if (id && text.includes(" ") && /^[\x21-\x7e]+$/.test(id)) return id;
+  } catch {
+    /* not base64: a fake's own id */
+  }
+  return /^[A-Za-z0-9_-]+$/.test(s) ? s : undefined;
+}
+
 // ---------- shapes ----------
 
 interface RawCal {
@@ -209,6 +237,10 @@ export interface ProposeInput {
   note?: string;
   /** The person's own zone, when they named it for this change ("Singapore time"). */
   zone?: string;
+  /** D834: create — the event the partner judges to be the same thing (a ref from agenda). */
+  same?: string;
+  /** D834: create — the person wants a second, separate event, not a move of the one Ducter made. */
+  again?: boolean;
 }
 
 export interface Calendar {
@@ -275,6 +307,55 @@ export function createCalendar(deps: CalendarDeps): Calendar {
   let lastRead: { at: number; events: Held[] } | undefined;
   const staged = new Set<string>(); // decision ids of calendar cards
   let lastErrors: string[] = []; // what the last read couldn't read
+  let madeCache: { head: number; at: number; facts: Made[] } | undefined;
+
+  /**
+   * D834 (research/271 §4.3): what Ducter itself put on the calendar: Done for you's calendar
+   * create (the decision card and its write) and the event id its returned page names. Code
+   * checks ids, days and a normalised title; the partner judges whether two things are the same.
+   */
+  function madeFacts(): Made[] {
+    const head = deps.log.head();
+    if (madeCache && madeCache.head === head && now() - madeCache.at < MIN) return madeCache.facts;
+    const zone = deps.zone();
+    const events = deps.log.read({ kinds: ["decision", "connection_call"], limit: 5000 });
+    const cards = new Map<string, CalChange>();
+    for (const e of events) {
+      if (e.kind !== "decision") continue;
+      const b = e.body as Bodies["decision"];
+      if (b.cal?.kind === "create") cards.set(b.decisionId, b.cal);
+    }
+    const facts: Made[] = [];
+    for (const e of events) {
+      if (e.kind !== "connection_call") continue;
+      const b = e.body as Bodies["connection_call"];
+      if (b.state !== "done" || b.op !== "write") continue;
+      const card = b.decisionId ? cards.get(b.decisionId) : undefined;
+      if (!card && !/(^|[._-])create_event$/i.test(b.action)) continue;
+      const inner = ((b.input as { input?: Record<string, unknown> } | undefined)?.input ?? b.input) as Record<string, unknown> | undefined;
+      const event = (inner?.event ?? inner) as { summary?: unknown; start?: unknown } | undefined;
+      const title = String(card?.title ?? (typeof event?.summary === "string" ? event.summary : b.summary) ?? "").trim();
+      const rawStart = event?.start as { date?: unknown; dateTime?: unknown } | string | undefined;
+      const start = card?.start ?? (typeof rawStart === "string" ? rawStart : typeof rawStart?.date === "string" ? rawStart.date : typeof rawStart?.dateTime === "string" ? rawStart.dateTime : undefined);
+      if (!title || !start) continue;
+      const dateOnly = !!card?.allDay || /^\d{4}-\d\d-\d\d$/.test(start) || (typeof rawStart === "object" && typeof rawStart?.date === "string");
+      const ms = Date.parse(start);
+      const date = dateOnly ? start.slice(0, 10) : Number.isNaN(ms) ? undefined : dateIn(ms, zone);
+      if (!date) continue;
+      const id = linkId(b.link);
+      facts.push({ title, norm: normTitle(title), date, at: Date.parse(e.ts), ...(id ? { id } : {}) });
+    }
+    madeCache = { head, at: now(), facts };
+    return facts;
+  }
+
+  /** Whether this event is one Ducter made: its id when the page gave one, else its day and title. */
+  function yoursOf(made: Made[], raw: RawEvent, startMs: number): boolean {
+    const date = dateIn(startMs, deps.zone());
+    const n = normTitle(raw.summary ?? "");
+    return made.some((f) => (!!f.id && f.id === raw.id) || (f.date === date && f.norm === n));
+  }
+
 
   const accounts = () => deps.connections.view().flatMap((c) => deps.connections.apps(c.id).filter((a) => isCalendarService(a.service) && !a.excluded));
   const label = (a: AppTarget) => a.label ?? a.account;
@@ -335,7 +416,7 @@ export function createCalendar(deps: CalendarDeps): Calendar {
 
   const refOf = (cal: Cal, id: string) => `c_${createHash("sha1").update(`${acctKey(cal.app)}|${cal.row.id}|${id}`).digest("hex").slice(0, 8)}`;
 
-  function toEvent(cal: Cal, x: RawEvent, zone: string): Held | undefined {
+  function toEvent(cal: Cal, x: RawEvent, zone: string, made: Made[]): Held | undefined {
     if (!x.id || x.status === "cancelled" || !x.start || !x.end) return;
     if (x.eventType === "workingLocation") return; // where they work today is not an event
     const allDay = !!x.start.date && !x.start.dateTime;
@@ -363,6 +444,7 @@ export function createCalendar(deps: CalendarDeps): Calendar {
       ...(people.length ? { people: people.length, with: people.slice(0, 3).map(nameOf).filter(Boolean) } : {}),
       ...(self?.responseStatus && ["accepted", "declined", "tentative", "needsAction"].includes(self.responseStatus) ? { me: self.responseStatus as CalResponse } : {}),
       ...(x.organizer?.self || (!x.attendees?.length && cal.row.canEdit) ? { mine: true } : {}),
+      ...(yoursOf(made, x, startMs) ? { yours: true } : {}),
       ...(x.transparency === "transparent" ? { free: true } : {}),
       ...(x.recurringEventId ? { recurring: true } : {}),
     };
@@ -383,6 +465,7 @@ export function createCalendar(deps: CalendarDeps): Calendar {
 
   async function readAll(from: number, to: number) {
     const zone = deps.zone();
+    const made = madeFacts();
     const { cals, errors } = await seenCals();
     const got: Held[] = [];
     const marks = new Map<string, string[]>();
@@ -398,7 +481,7 @@ export function createCalendar(deps: CalendarDeps): Calendar {
         }
         readOk++;
         for (const x of items) {
-          const h = toEvent(cal, x, zone);
+          const h = toEvent(cal, x, zone, made);
           if (!h) continue;
           if (cal.row.kind === "holidays" || cal.row.kind === "birthdays") {
             // A day's name, never busy time.
@@ -625,6 +708,29 @@ export function createCalendar(deps: CalendarDeps): Calendar {
         const t = span(p.start, p.end, p.minutes);
         if (!t) return { ok: false, error: "Give start (and end or minutes) as ISO date-times in the user's zone, e.g. 2026-11-18T14:00." };
         if (!(p.title ?? "").trim()) return { ok: false, error: "Give the event a title in the user's language." };
+        // D834: one event per fact. Something Ducter put on the calendar in the last 30 days, on
+        // the same day, that the partner judges the same (same: <ref>) or whose normalised title
+        // matches, is moved — never added a second time. `again` says the person wants two.
+        if (!p.again) {
+          const recent = madeFacts().filter((f) => now() - f.at <= 30 * DAY);
+          if (recent.length) {
+            const day = dateIn(t.s, zone);
+            const near = await readAll(zonedMs(day, "00:00", zone) - DAY, zonedMs(addDays(day, 1), "00:00", zone) + DAY);
+            const norm = normTitle(p.title!);
+            const hit = near.held.find(
+              (h) =>
+                h.ev.yours &&
+                dateIn(h.startMs, zone) === day &&
+                ((!!p.same && h.ev.ref === p.same) || normTitle(h.ev.title) === norm) &&
+                recent.some((f) => (!!f.id && f.id === h.raw.id) || (f.date === day && f.norm === normTitle(h.ev.title))),
+            );
+            if (hit)
+              return {
+                ok: false,
+                error: `“${hit.ev.title}” is already on the calendar on that day (${hit.ev.ref}), put there by Ducter for the user. This is the same thing, not a second one: move it instead (change=move, ref=${hit.ev.ref}). Pass again: true only when the user wants a second, separate event.`,
+              };
+          }
+        }
         action = "create_event";
         input = {
           calendarId: cal.kind === "main" ? "primary" : cal.id,
@@ -696,13 +802,15 @@ export function createCalendar(deps: CalendarDeps): Calendar {
           if (!cal.canEdit) return { ok: false, error: "That calendar is read-only for the user." };
           // The person's zone says nothing: the calendar's own zone reads and writes the new time.
           if (!saidZone && !personZoneKnown(zone) && isZone(h.cal.zone)) zone = h.cal.zone;
-          const t = span(p.start, p.end, p.minutes, { s: h.startMs, e: h.endMs });
+          // D834: an all-day event given its hour becomes a timed one: the usual length, never its whole day.
+          const t = span(p.start, p.end, p.minutes, h.ev.allDay ? undefined : { s: h.startMs, e: h.endMs });
           if (!t || t.allDay) return { ok: false, error: "Give the new start (and end or minutes) as ISO date-times in the user's zone." };
           const z = isZone(h.raw.start?.timeZone) ? h.raw.start!.timeZone : zone;
           action = "patch_event";
-          input = { calendarId, eventId: h.raw.id, sendUpdates: others.length ? "all" : "none", event: { start: when(t.s, false, z), end: when(t.e, false, z) } };
+          input = { calendarId, eventId: h.raw.id, sendUpdates: others.length ? "all" : "none", event: { start: { ...when(t.s, false, z), ...(h.ev.allDay ? { date: null } : {}) }, end: { ...when(t.e, false, z), ...(h.ev.allDay ? { date: null } : {}) } } };
           const clash = await clashAt(t.s, t.e, h.ev.ref);
-          change = { ...base, kind: "move", start: isoIn(t.s, zone), end: isoIn(t.e, zone), was: { start: h.ev.start, end: h.ev.end }, notify: others.map(nameOf), ...(clash ? { clash } : {}) };
+          const { allDay: _wasAllDay, ...timed } = base;
+          change = { ...timed, kind: "move", start: isoIn(t.s, zone), end: isoIn(t.e, zone), was: { start: h.ev.start, end: h.ev.end }, notify: others.map(nameOf), ...(clash ? { clash } : {}) };
         }
       }
       const z = theirZone;

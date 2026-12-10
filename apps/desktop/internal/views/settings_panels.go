@@ -27,7 +27,7 @@ func (a *App) lookPanel(c *ui.Context) {
 	a.lookPreview(c)
 	a.group(c, "look", a.L.T("settings.look.group"), "", func() {
 		// D673: the installed themes, Pebble first, 换回 Pebble always one tap away.
-		a.themeList(c, true)
+		a.themeList(c)
 		// D302: light, dark, or as macOS is (the default), live.
 		modes := []string{"system", "light", "dark"}
 		msel := 0
@@ -111,10 +111,6 @@ func (a *App) lookPanel(c *ui.Context) {
 		if v, ch := a.soundRow(c, playing); ch {
 			a.Local.SetSound(v)
 		}
-		if a.linkRow(c, "replay", a.L.T("settings.about.title_replay"), "", false) {
-			a.stopPreview()
-			a.ShowTitle()
-		}
 	})
 	a.voiceSettings(c) // D305
 }
@@ -182,16 +178,11 @@ func (a *App) lookPreview(c *ui.Context) {
 					Padding(t.S2+2, t.S4-2).Radius(r[1], r[0], r[3], r[2]).Background(t.PartnerBubble).Shadow(0, 2, 0, 0, t.Line).MaxWidthPercent(84)
 				ui.Spacer(c)
 			})
-			ui.Row(c).Padding(0, 0, 0, t.S4-2).Children(func() {
-				if a.Local.DetailsShown() {
+			if a.Local.DetailsShown() {
+				ui.Row(c).Padding(0, 0, 0, t.S4-2).Children(func() {
 					a.markIn(c, drawCheck, t.Done.Ink, a.L.T("settings.preview.noted"), t.InkMuted)
-					return
-				}
-				ui.Row(c).Gap(t.S1).AlignItems(ui.Center).Children(func() {
-					uiText(c, a.L.T("details.show")).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft)
-					a.glyph(c, 12, drawChevron(t.InkSoft, false))
 				})
-			})
+			}
 		})
 	})
 }
@@ -651,12 +642,19 @@ func (a *App) aboutPanel(c *ui.Context) {
 			}
 		})
 	})
-	a.updateAllSection(c) // D224: 全部更新 / Update all, first: one tap for everything behind
+	a.updateOfferDetails(c) // Batch C: the one hero line, the one 更新, and what it will do
+	a.updateAllSection(c)   // D224: a running or finished 全部更新 / Update all
 	a.appUpdateSection(c)
 	a.updateSection(c) // D148: every computer's Ducter version, the update work's own slot (devupdate.go)
 	a.group(c, "help", a.L.T("settings.help.group"), "", func() {
 		if a.linkRow(c, "docs", a.L.T("settings.about.docs"), "", true) {
 			a.openLink(DocsURL)
+		}
+		// D855: the welcome is the product's own first moment, so it is found with the docs,
+		// not under 声音 (whose row only plays the sound, 试听).
+		if a.linkRow(c, "replay", a.L.T("settings.about.title_replay"), "", false) {
+			a.stopPreview()
+			a.ShowTitle()
 		}
 		if a.linkRow(c, "report", a.L.T("settings.about.report"), "", a.ReportProblem == nil) {
 			if a.ReportProblem != nil {

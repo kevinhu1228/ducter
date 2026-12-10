@@ -12,6 +12,7 @@ import { harnessName, when } from "./format.ts";
 import { usePlaced } from "./pop-place.ts";
 import { attention, finished, harnessOf, placeOf, title, type Task } from "./store.ts";
 import { compactReaches } from "@ducter/protocol";
+import { syncBack } from "./wide.ts";
 
 const t = (k: string, ...a: unknown[]) => A.L.t(k, ...a);
 
@@ -91,7 +92,7 @@ export function ContextButton({ task }: { task: Task }) {
     <span class={`ctx-anchor${warm ? " warm" : ""}`}>
       <button ref={btn} type="button" class={`ctx-btn${open ? " on" : ""}${warm ? " warm" : ""}`} aria-label={label} title={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
         <Ring m={m} size={14} warm={warm} />
-        <span aria-hidden="true">{full ? t("ctx.full") : t("ctx.title")}</span>
+        <span class="w" aria-hidden="true">{full ? t("ctx.full") : t("ctx.title")}</span>
         {m.percent !== undefined && <span class="pct" aria-hidden="true">{`${m.percent}%`}</span>}
       </button>
       {warm && reaches && !askedCompact.has(task.id) && <Btn kind="text" size="sm" class="ctx-warm-act" label={t("ctx.warm.compact")} about={label} onClick={() => compactTask(task)} />}
@@ -163,10 +164,11 @@ export function ContextCard({ task, m, anchor, onClose }: { task: Task; m: Conte
       const el = box.current;
       if (el && !el.contains(e.target as Node) && !(e.target as HTMLElement).closest?.(".ctx-btn")) onClose();
     };
+    syncBack();
     addEventListener("keydown", key, true);
     addEventListener("pointerdown", down, true);
     box.current?.focus({ preventScroll: true });
-    return () => (removeEventListener("keydown", key, true), removeEventListener("pointerdown", down, true));
+    return () => (removeEventListener("keydown", key, true), removeEventListener("pointerdown", down, true), queueMicrotask(syncBack));
   }, []);
   const working = attention(task) === "working";
   const canCompact = going(task) && compactReaches(harness);

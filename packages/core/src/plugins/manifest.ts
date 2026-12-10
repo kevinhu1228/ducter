@@ -1,7 +1,7 @@
-// research/248 phase 1 (D673): the `ducter-plugin/2` loader. v1 (`ducter-plugin/1`,
+// (private research, 2026-11-28) phase 1 (D673): the `ducter-plugin/2` loader. v1 (`ducter-plugin/1`,
 // D668/D670's importer) is read forever and mapped in memory to `kind: importer`; a v2 manifest
-// has one `kind` and only that kind's object. Phase 1 reads `importer` and `theme`; `ui`,
-// `connector` and `source` are reserved and refused with a clear message.
+// has one `kind` and only that kind's object. It reads `importer`, `theme`, (D830) `source` and
+// (D941) `connector`; `ui`, `channel` and `memory` are reserved and refused with a clear message.
 //
 // An importer has one manifest (D740, research/257 #2): `ducter-plugin/1`, which the sandbox,
 // the run and the consent read unchanged (D668/D670). A v2 manifest of kind importer is refused at
@@ -14,10 +14,13 @@ import {
   PLUGIN_FORMAT_V1,
   PLUGIN_FORMAT_V2,
   RESERVED_KINDS,
+  type ConnectorObject,
   type PluginAuthor,
   type PluginManifestV2,
   type PluginName,
   type PluginPermissions,
+  type SourceObject,
+  type SourceRead,
 } from "@ducter/protocol/src/plugins.ts";
 import { isVersion } from "@ducter/protocol/src/version.ts";
 import { hostRangeOk, parseManifest as parseManifestV1, type PluginManifest } from "../imports/plugins.ts";
@@ -75,7 +78,7 @@ function relFile(v: unknown, what: string): string {
 }
 
 /** The top-level keys a v2 manifest may carry. A typo is a refusal, never silence. */
-const TOP_KEYS = new Set(["format", "id", "kind", "version", "name", "summary", "icon", "author", "license", "repo", "ducter", "importer", "theme", "ui", "connector", "source", "permissions"]);
+const TOP_KEYS = new Set(["format", "id", "kind", "version", "name", "summary", "icon", "author", "license", "repo", "ducter", "importer", "theme", "ui", "connector", "source", "channel", "memory", "permissions"]);
 const PERM_KEYS = new Set(["files", "exec", "network"]);
 const THEME_KEYS = new Set(["file"]);
 
@@ -101,8 +104,126 @@ function permissions(v: unknown): PluginPermissions {
 
 /** Refuses a reserved kind with a clear message (it is owed a later phase, not ignored). */
 function reservedKind(kind: string): ManifestError {
-  const which = { ui: "a page or panel", connector: "an MCP server", source: "a to-do source" }[kind as "ui" | "connector" | "source"];
-  return new ManifestError("reserved_kind", `kind "${kind}" (${which}) is not read yet; only importer and theme plugins install in this version`);
+  const which = { ui: "a page or panel", channel: "a chat app", memory: "the memory Ducter carries" }[kind as "ui" | "channel" | "memory"];
+  return new ManifestError("reserved_kind", `kind "${kind}" (${which}) is not read yet; only importer, theme, source and connector plugins install in this version`);
+}
+
+const SOURCE_KEYS = new Set(["host", "perHour", "reads"]);
+const READ_KEYS = new Set(["id", "description", "path", "params", "list", "fields"]);
+const PARAM_KEYS = new Set(["description", "required", "type"]);
+const HOST_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const READ_ID_RE = /^[a-z][a-z0-9_]{0,39}$/;
+const PARAM_RE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+
+/**
+ * D830: a source's object. One public host, named also in `permissions.network` (so the
+ * consent line and the request can't disagree); each read a path on that host, never a URL of its
+ * own, with only the query parameters it names. No files, no programs: a source runs no code.
+ */
+function sourceObject(o: Record<string, unknown>, p: PluginPermissions): SourceObject {
+  checkUnknown(o, SOURCE_KEYS, "source");
+  const host = str(o.host).toLowerCase();
+  if (!HOST_RE.test(host)) throw new ManifestError("bad_manifest", "source.host is one public host name (no scheme, port or path)");
+  const net = p.network ?? [];
+  if (net.length !== 1 || net[0]!.toLowerCase() !== host) throw new ManifestError("bad_manifest", `permissions.network must name exactly source.host (${host}), and nothing else`);
+  if ((p.files?.read ?? []).length || (p.exec ?? []).length) throw new ManifestError("bad_manifest", "a source may not read files or run programs");
+  let perHour: number | undefined;
+  if (o.perHour !== undefined) {
+    if (typeof o.perHour !== "number" || !Number.isInteger(o.perHour) || o.perHour < 1) throw new ManifestError("bad_manifest", "source.perHour is a whole number");
+    perHour = o.perHour;
+  }
+  if (!Array.isArray(o.reads) || !o.reads.length || o.reads.length > 16) throw new ManifestError("bad_manifest", "source.reads is a list of 1 to 16 reads");
+  const reads: SourceRead[] = [];
+  for (const r of o.reads) {
+    if (!isObj(r)) throw new ManifestError("bad_manifest", "each read is an object");
+    checkUnknown(r, READ_KEYS, "source.reads[]");
+    const id = str(r.id);
+    if (!READ_ID_RE.test(id) || reads.some((x) => x.id === id)) throw new ManifestError("bad_manifest", `read id "${id}" must be unique, lower-case letters, digits and _`);
+    const description = str(r.description);
+    if (!description || description.length > 300) throw new ManifestError("bad_manifest", `read ${id} needs a one-line description`);
+    const path = str(r.path);
+    // A path on the one host only: never a scheme, a host, a user, a "//", a "..", a query or a fragment.
+    if (!path.startsWith("/") || path.startsWith("//") || /[?#@\\]|\.\.|:\/\/|\s/.test(path)) throw new ManifestError("bad_manifest", `read ${id}'s path must be a plain path on ${host}`);
+    const params: SourceRead["params"] = {};
+    const rawParams = r.params === undefined ? {} : r.params;
+    if (!isObj(rawParams)) throw new ManifestError("bad_manifest", `read ${id}'s params is an object`);
+    for (const [k, v] of Object.entries(rawParams)) {
+      if (!PARAM_RE.test(k) || !isObj(v)) throw new ManifestError("bad_manifest", `read ${id} has a bad param "${k}"`);
+      checkUnknown(v, PARAM_KEYS, `param ${k}`);
+      const d = str(v.description);
+      if (!d) throw new ManifestError("bad_manifest", `param ${k} needs a description`);
+      const type = v.type === "number" ? "number" : "string";
+      params[k] = { description: d, ...(v.required === true ? { required: true } : {}), type };
+    }
+    for (const m of path.matchAll(/\{([^}]*)\}/g)) {
+      if (!params[m[1]!]?.required) throw new ManifestError("bad_manifest", `read ${id}'s path takes {${m[1]}}, a required param`);
+    }
+    const list = r.list === undefined ? undefined : str(r.list);
+    if (list !== undefined && !PARAM_RE.test(list)) throw new ManifestError("bad_manifest", `read ${id}'s list names one key`);
+    const fields = r.fields === undefined ? undefined : strings(r.fields, `read ${id}'s fields`, 40, true);
+    if (fields && !list) throw new ManifestError("bad_manifest", `read ${id}'s fields need its list`);
+    reads.push({ id, description, path, params, ...(list ? { list } : {}), ...(fields ? { fields } : {}) });
+  }
+  return { host, ...(perHour ? { perHour } : {}), reads };
+}
+
+const CONNECTOR_KEYS = new Set(["mcp", "auth", "dialect"]);
+const MCP_KEYS = new Set(["url", "command"]);
+const AUTHS = new Set(["none", "token", "oauth"]);
+const DIALECTS = new Set(["openconnector", "oo"]);
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+/**
+ * D941: a connector's object. One MCP server: a `url` (https, or http on this computer only) whose
+ * host is named in `permissions.network` too, so the consent line and the address can't disagree;
+ * no secret in the address. Or (phase 2) a `command`: a server the plugin ships, run on the home over
+ * stdio inside the importer's sandbox (D668/D740): on Ducter's own Bun (`bun …`) or a program inside
+ * the plugin's folder (`./…`), never one from the person's PATH; it reads only `permissions.files.read`
+ * and goes online only when `permissions.network` names a host. What the server can do comes from the
+ * server, so the object says nothing about reads or writes.
+ */
+function connectorObject(o: Record<string, unknown>, p: PluginPermissions): ConnectorObject {
+  checkUnknown(o, CONNECTOR_KEYS, "connector");
+  if (!isObj(o.mcp)) throw new ManifestError("bad_manifest", "connector.mcp is an object: { url } for a server online, or { command } for one the plugin ships");
+  checkUnknown(o.mcp, MCP_KEYS, "connector.mcp");
+  const auth = str(o.auth);
+  if (!AUTHS.has(auth)) throw new ManifestError("bad_manifest", "connector.auth is none, token or oauth");
+  let out: ConnectorObject;
+  if (o.mcp.command !== undefined) {
+    if (o.mcp.url !== undefined) throw new ManifestError("bad_manifest", "connector.mcp has a url or a command, not both");
+    const command = strings(o.mcp.command, "connector.mcp.command", 32);
+    const first = command[0];
+    if (!first) throw new ManifestError("bad_manifest", "connector.mcp.command is the server's command line, like [\"bun\", \"server.ts\"]");
+    if (first !== "bun" && !(first.startsWith("./") && !first.split("/").includes(".."))) {
+      throw new ManifestError("bad_manifest", "connector.mcp.command runs on Ducter's own Bun (\"bun\") or a program inside the plugin (\"./…\"), never one from PATH");
+    }
+    if ((p.exec ?? []).length) throw new ManifestError("bad_manifest", "a local connector starts no other program: leave permissions.exec out");
+    // A local server has no sign-in page of its own to discover: a key the person gives, or none.
+    if (auth === "oauth") throw new ManifestError("bad_manifest", "a local connector signs in with none or token; oauth is for a server online");
+    out = { mcp: { command }, auth: auth as ConnectorObject["auth"] };
+  } else {
+    const raw = str(o.mcp.url);
+    let u: URL;
+    try {
+      u = new URL(raw);
+    } catch {
+      throw new ManifestError("bad_manifest", "connector.mcp.url is the server's address (https://…)");
+    }
+    const host = u.hostname.toLowerCase();
+    if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK.has(host))) throw new ManifestError("bad_manifest", "connector.mcp.url must be https (http only on this computer)");
+    if (u.username || u.password || u.search || u.hash) throw new ManifestError("bad_manifest", "connector.mcp.url carries no user, key, query or fragment (a key is pasted when it is added, never written here)");
+    const net = (p.network ?? []).map((h) => h.toLowerCase());
+    if (!net.includes(host)) throw new ManifestError("bad_manifest", `permissions.network must name connector.mcp.url's host (${host})`);
+    if ((p.files?.read ?? []).length || (p.exec ?? []).length) throw new ManifestError("bad_manifest", "a connector online may not read files or run programs");
+    out = { mcp: { url: u.toString() }, auth: auth as ConnectorObject["auth"] };
+  }
+  if (o.dialect !== undefined) {
+    const d = str(o.dialect);
+    if (!DIALECTS.has(d)) throw new ManifestError("bad_manifest", "connector.dialect is openconnector or oo, or absent");
+    if ("command" in out.mcp) throw new ManifestError("bad_manifest", "connector.dialect is for a server online");
+    out.dialect = d as NonNullable<ConnectorObject["dialect"]>;
+  }
+  return out;
 }
 
 /** Checks one `ducter-plugin/2` manifest and returns only the fields Ducter keeps. */
@@ -150,7 +271,7 @@ export function parseManifestV2(raw: unknown): PluginManifestV2 {
   if (repo) m.repo = repo;
 
   // Exactly one kind object, named for the kind.
-  const others = (["importer", "theme", "ui", "connector", "source"] as const).filter((k) => k !== kind && raw[k] !== undefined);
+  const others = (["importer", "theme", "ui", "connector", "source", "channel", "memory"] as const).filter((k) => k !== kind && raw[k] !== undefined);
   if (others.length) throw new ManifestError("bad_manifest", `a ${kind} plugin may not carry a ${others.join(" / ")} object`);
 
   if (kind === "theme") {
@@ -162,6 +283,18 @@ export function parseManifestV2(raw: unknown): PluginManifestV2 {
     if (!empty(p.files?.read ?? []) || !empty(p.exec ?? []) || !empty(p.network ?? [])) {
       throw new ManifestError("bad_manifest", "a theme may not read files, run programs or go online");
     }
+    return m;
+  }
+
+  if (kind === "source") {
+    if (!isObj(raw.source)) throw new ManifestError("bad_manifest", "a source plugin has a source object");
+    m.source = sourceObject(raw.source, m.permissions);
+    return m;
+  }
+
+  if (kind === "connector") {
+    if (!isObj(raw.connector)) throw new ManifestError("bad_manifest", "a connector plugin has a connector object");
+    m.connector = connectorObject(raw.connector, m.permissions);
     return m;
   }
 

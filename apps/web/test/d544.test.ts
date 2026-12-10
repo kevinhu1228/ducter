@@ -1,5 +1,5 @@
 // D544: (1) a task in rounds keeps who it is while its long transcript is read: a slim line under
-// the bar once the head is out of view, the Keep's lantern and 看守中, what waits for the person,
+// the bar once the head is out of view, the Keep's lantern and Auto, what waits for the person,
 // when the next round comes and which round; nothing for an ordinary task. (2) On hand beside the
 // conversation on one grid: Find on the pane's left edge at its width, the lead at the pane's
 // heading size, a section's name on the rows' inner edge, an ask on that edge too, a row's mark on
@@ -50,11 +50,11 @@ async function home() {
 }
 
 describe("a task in rounds keeps who it is (D544)", () => {
-  test("a Keep's round task: 看守中, what waits for you, the next round, and which round once its page is read", async () => {
+  test("a Keep's round task: Auto, what waits for you, the next round, and which round once its page is read", async () => {
     const { k, l, task } = await home();
     const f = l.loopFacts(task("t_review"))!;
     expect(f.keep).toBe("kp_review");
-    expect(f.words[0]).toBe("看守中");
+    expect(f.words[0]).toBe("Auto");
     expect(f.words.some((w) => w.startsWith("下一轮"))).toBe(true);
     expect(f.needs).toBe("1 个待你处理");
     expect(f.round).toBeUndefined();

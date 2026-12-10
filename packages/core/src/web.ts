@@ -32,6 +32,8 @@ import swJs from "../../../apps/web/static/sw.js" with { type: "file" };
 // D242: pdf.js, loaded only when a PDF opens in the file viewer.
 import pdfJs from "../../../apps/web/static/pdf.js" with { type: "file" };
 import pdfWorkerJs from "../../../apps/web/static/pdf.worker.js" with { type: "file" };
+// #326: mermaid, loaded on demand only when a view contains a mermaid diagram.
+import mermaidJs from "../../../apps/web/static/mermaid.js" with { type: "file" };
 import manifest from "../../../apps/web/static/manifest.webmanifest" with { type: "file" };
 import font from "../../../apps/web/static/bricolage.woff" with { type: "file" };
 import faviconIco from "../../../apps/web/static/favicon.ico" with { type: "file" };
@@ -78,6 +80,9 @@ import coinOpencodeOff from "../../../apps/web/static/art/coin_opencode_off.webp
 import coinOpencodeDark from "../../../apps/web/static/art/coin_opencode_dark.webp" with { type: "file" };
 import coinDim from "../../../apps/web/static/art/coin_dim.webp" with { type: "file" };
 import coinDimOff from "../../../apps/web/static/art/coin_dim_off.webp" with { type: "file" };
+import coinAcp from "../../../apps/web/static/art/coin_acp.webp" with { type: "file" };
+import coinAcpOff from "../../../apps/web/static/art/coin_acp_off.webp" with { type: "file" };
+import coinAcpDark from "../../../apps/web/static/art/coin_acp_dark.webp" with { type: "file" };
 // Work over time (D112): Ducter waiting, and the clay things it waits for.
 import artWaiting from "../../../apps/web/static/art/waiting.webp" with { type: "file" };
 import waitPr from "../../../apps/web/static/art/wait_pr.webp" with { type: "file" };
@@ -117,6 +122,8 @@ import artSetAutofill from "../../../apps/web/static/art/set_autofill.webp" with
 import artSetChats from "../../../apps/web/static/art/set_chats.webp" with { type: "file" }; // D283
 import artSetTodos from "../../../apps/web/static/art/set_todos.webp" with { type: "file" }; // D348
 import artSetPlugins from "../../../apps/web/static/art/set_plugins.webp" with { type: "file" }; // D678 (D677 part 4)
+import artSetContacts from "../../../apps/web/static/art/set_contacts.webp" with { type: "file" }; // D847: the Contacts tile's clay
+import artSetFolders from "../../../apps/web/static/art/set_folders.webp" with { type: "file" }; // D847: the Folders tile's clay
 import artPileBig from "../../../apps/web/static/art/pile_big.webp" with { type: "file" }; // D359
 import artPileMid from "../../../apps/web/static/art/pile_mid.webp" with { type: "file" };
 import artPileSmall from "../../../apps/web/static/art/pile_small.webp" with { type: "file" };
@@ -132,6 +139,7 @@ const ASSETS: Record<string, [string, string]> = {
   "app.css": [appCss, "text/css; charset=utf-8"],
   "pdf.js": [pdfJs, "text/javascript; charset=utf-8"],
   "pdf.worker.js": [pdfWorkerJs, "text/javascript; charset=utf-8"],
+  "mermaid.js": [mermaidJs, "text/javascript; charset=utf-8"],
   "manifest.webmanifest": [manifest, "application/manifest+json"],
   "bricolage.woff": [font, "font/woff"],
   "favicon.ico": [faviconIco, "image/x-icon"],
@@ -177,6 +185,9 @@ const ASSETS: Record<string, [string, string]> = {
   "art/coin_opencode_dark.webp": [coinOpencodeDark, "image/webp"],
   "art/coin_dim.webp": [coinDim, "image/webp"],
   "art/coin_dim_off.webp": [coinDimOff, "image/webp"],
+  "art/coin_acp.webp": [coinAcp, "image/webp"],
+  "art/coin_acp_off.webp": [coinAcpOff, "image/webp"],
+  "art/coin_acp_dark.webp": [coinAcpDark, "image/webp"],
   "art/waiting.webp": [artWaiting, "image/webp"],
   "art/wait_pr.webp": [waitPr, "image/webp"],
   "art/wait_ci.webp": [waitCi, "image/webp"],
@@ -211,6 +222,8 @@ const ASSETS: Record<string, [string, string]> = {
   "art/set_chats.webp": [artSetChats, "image/webp"],
   "art/set_todos.webp": [artSetTodos, "image/webp"],
   "art/set_plugins.webp": [artSetPlugins, "image/webp"],
+  "art/set_contacts.webp": [artSetContacts, "image/webp"],
+  "art/set_folders.webp": [artSetFolders, "image/webp"],
   "art/pile_big.webp": [artPileBig, "image/webp"],
   "art/pile_mid.webp": [artPileMid, "image/webp"],
   "art/pile_small.webp": [artPileSmall, "image/webp"],
@@ -234,7 +247,9 @@ export function cspFor(req: Request): string {
 }
 
 const etags = new Map<string, string>();
-async function serveFile(req: Request, path: string, type: string, cache: string): Promise<Response> {
+/** A file with its ETag: a request that already holds it gets a 304 (#374: a custom figure's frames
+ *  too, so a page opening again revalidates them instead of downloading each one). */
+export async function serveFile(req: Request, path: string, type: string, cache: string): Promise<Response> {
   const f = Bun.file(path);
   // Keyed by size and mtime, so a rebuilt bundle gets a new tag without a restart.
   const key = `${path}:${f.size}:${f.lastModified}`;

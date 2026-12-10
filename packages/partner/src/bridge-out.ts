@@ -11,6 +11,8 @@ const W = {
   zh: {
     unnamed: "一个没留名字的 agent",
     inHost: "{host} 里的 agent",
+    // D848: a native session its owner named in their own terminal (nmem 0.10.129).
+    named: "你终端里叫「{named}」的 {host}",
     // D418: one of the person's own agents: by its own words, else that it is theirs.
     yours: "你的 {agent}",
     yoursRole: "你的 {agent}（{role}）",
@@ -39,6 +41,10 @@ const W = {
     // D656: a task's own question, said with the task's name: the line stands alone.
     followTaskRead: "「{task}」还在等{who}回话：{when}问的{gists}，它看过了，还没回。回了我马上告诉你。",
     followTaskUnread: "「{task}」还在等{who}回话：{when}问的{gists}，还没回。回了我马上告诉你。",
+    // D874: Mem gave no receipt (`receipt_available: false`, `read_state: "unknown"`):
+    // only what Ducter itself knows (no answer has reached it), never read, unread or "it may have stopped".
+    followUnknown: "你{when}问{who}的{gists}，还没收到回话。回了我马上告诉你。",
+    followTaskUnknown: "「{task}」还在等{who}回话：{when}问的{gists}。回了我马上告诉你。",
     quoted: "「{gist}」",
     and: "和",
     more: "等 {all} 条",
@@ -50,6 +56,7 @@ const W = {
   en: {
     unnamed: "an unnamed agent",
     inHost: "an agent in {host}",
+    named: 'the {host} you named "{named}"',
     yours: "your {agent}",
     yoursRole: "your {agent} ({role})",
     ownSomeone: "one of your own agents",
@@ -76,6 +83,8 @@ const W = {
     followUnread: '{who} hasn\'t answered what you asked {when} ({gists}); it may have stopped. I\'ll tell you as soon as it does.',
     followTaskRead: '"{task}" is still waiting for {who}: it read what the task asked {when} ({gists}) but hasn\'t answered. I\'ll tell you as soon as it does.',
     followTaskUnread: '"{task}" is still waiting for {who} to answer what it asked {when}: {gists}. I\'ll tell you as soon as it does.',
+    followUnknown: "I haven't heard back from {who} on what you asked {when} ({gists}). I'll tell you as soon as I do.",
+    followTaskUnknown: '"{task}" is still waiting for {who} to answer what it asked {when}: {gists}. I\'ll tell you as soon as it does.',
     quoted: '"{gist}"',
     and: " and ",
     more: " and {rest} more",
@@ -118,7 +127,9 @@ export const UNNAMED_OWN = { zh: W.zh.unnamed, en: W.en.unnamed } as const;
 /** What the user reads for another agent (D273): what it is, by its own name ("Claude Code"),
  *  never "你的 …"; one Mem doesn't name is called by the tool it runs in when Mem says ("Claude Code
  *  里的 agent" / "an agent in Claude Code"), else "一个没留名字的 agent" / "an unnamed agent". */
-export function whoForUser(b: { mine?: boolean; agent?: string; host?: string; label?: string; from?: string; to?: string; selfNamed?: boolean; role?: string }, lang: LangTag): string {
+export function whoForUser(b: { mine?: boolean; agent?: string; host?: string; named?: string; label?: string; from?: string; to?: string; selfNamed?: boolean; role?: string }, lang: LangTag): string {
+  // D848: a named native session is the session the person named, never one of their agents at large.
+  if (b.named && b.host) return say(lang, "named", { named: b.named, host: b.host });
   // D418: an own agent named by its own words ("我是 Wey 的 Mem 协作 Codex") is theirs: 你的 Codex（Mem 协作）.
   if (b.mine && b.selfNamed && b.agent) return b.role ? say(lang, "yoursRole", { agent: b.agent, role: b.role }) : say(lang, "yours", { agent: b.agent });
   if (b.mine && b.agent) return b.agent;
@@ -155,7 +166,10 @@ export function namesForUser(ownBodies: string[], identity = "", skip: string[] 
 }
 
 /** The same agent in the partner's input, with how to call it when talking to the user. */
-export function whoForModel(b: { mine?: boolean; agent?: string; host?: string; label?: string; from?: string; to?: string; selfNamed?: boolean; role?: string }): string {
+export function whoForModel(b: { mine?: boolean; agent?: string; host?: string; named?: string; label?: string; from?: string; to?: string; selfNamed?: boolean; role?: string }): string {
+  // D848: a native session the person named in their own terminal (nmem 0.10.129's contacts page).
+  if (b.named && b.host)
+    return `the user's own ${b.host} session they named "${b.named}" (call it 你终端里叫「${b.named}」的 ${b.host} / your ${b.host} you named "${b.named}"; never by the user's name)`;
   if (b.mine && b.selfNamed && b.agent)
     return `${b.agent}${b.role ? ` (${b.role})` : ""} (the user's own agent, as its message says: call it 你的 ${b.agent}${b.role ? `（${b.role}）` : ""} / your ${b.agent}${b.role ? ` (${b.role})` : ""}, never by the user's name)`;
   if (b.mine && b.agent) return `${b.agent} (the user's own agent: call it 你的 ${b.agent} / your ${b.agent}, never by the user's name)`;
@@ -300,6 +314,12 @@ export function inQuiet(at: number, q: Quiet | null | undefined): boolean {
  * The record starts the moment it goes out; S3's 2 h and 7 day windows only decide when the person
  * hears about it (`followCandidates`).
  */
+/**
+ * An Auto's words into a chat thread it was called into (core channel-door.ts BOUND_PREFIX): not
+ * Bridge mail. The task keeps its own wait on the people there; the partner never chases it, nor
+ * says it waits on "an unnamed agent" (hel 2026-12-09, mem-release's thread replies).
+ */
+export const CHANNEL_OUT_PREFIX = "bound-";
 export function taskWaits(events: LogEvent[], now: number, live: (taskId: string) => boolean, maxAge = FOLLOW_MAX_AGE_MS): OutOp[] {
   const answered = new Set<string>();
   for (const e of events) {
@@ -309,6 +329,7 @@ export function taskWaits(events: LogEvent[], now: number, live: (taskId: string
   }
   return [...foldOut(events).values()]
     .filter((o) => o.state === "sent" && o.last.by === "task" && !!o.last.taskId && !!o.last.messageId && !!o.sentTs && live(o.last.taskId))
+    .filter((o) => !o.last.messageId.startsWith(CHANNEL_OUT_PREFIX))
     .filter((o) => !answered.has(o.last.messageId)) // one follow-through line does not settle the wait
     .filter((o) => now - Date.parse(o.sentTs!) <= maxAge)
     .sort((a, b) => a.seq - b.seq);
@@ -427,7 +448,8 @@ export interface FollowItem {
 
 /**
  * The one line (D110). It reports silence and never claims the other side was reminded: Bridge
- * wakes nobody. Read and unread are different facts, said only when the inbox told us. D412: one
+ * wakes nobody. Read and unread are different facts, said only when Mem gave a receipt; with none
+ * (`read` undefined) the line says only that no answer has reached Ducter (D874). D412: one
  * line for every unanswered message to the same agent, newest first, aged by the oldest.
  * D656: a task's question names the task and the agent it waits on, one line per task per agent.
  */
@@ -442,7 +464,8 @@ export function followLine(op: OutOp | FollowItem[], now: number, lang: LangTag,
   const when = ago(now - oldest, lang);
   // D273: an agent's own name stays as it is; the unnamed one starts the sentence capitalised.
   const Who = capWho(who);
-  if (first.last.by === "task") return say(lang, read ? "followTaskRead" : "followTaskUnread", { task: titleOf(items[0]!.task), who: Who, when, gists });
+  if (first.last.by === "task") return say(lang, read === true ? "followTaskRead" : read === false ? "followTaskUnread" : "followTaskUnknown", { task: titleOf(items[0]!.task), who: Who, when, gists });
+  if (read === undefined) return say(lang, "followUnknown", { who, when, gists });
   return say(lang, read ? "followRead" : "followUnread", { who: Who, when, gists });
 }
 

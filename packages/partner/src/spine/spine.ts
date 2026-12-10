@@ -94,6 +94,14 @@ export function createSpine(o: SpineOptions): Spine {
     }
     return { d, o: ob };
   };
+  /** D948 (#541): count this view's highest id of the kind, then skip any id the raw table still holds. */
+  const nextId = (ds: AnyDigest[], kind: "segment" | "epoch"): string => {
+    const pre = kind === "segment" ? "S" : "E";
+    const highest = ds.reduce((m, d) => (d.kind === kind ? Math.max(m, Number(d.id.slice(1)) || 0) : m), 0);
+    let n = highest + 1;
+    while (o.store.has?.(`${pre}${pad(n)}`)) n++;
+    return `${pre}${pad(n)}`;
+  };
 
   const toUnit = (e: LogEvent): Unit | null => {
     const l = o.line(e);
@@ -130,8 +138,7 @@ export function createSpine(o: SpineOptions): Spine {
   };
 
   async function writeOne(c: { from: number; to: number; units: Unit[] }, ds: AnyDigest[]): Promise<"frozen" | "stop"> {
-    const segs = ds.filter((d) => d.kind === "segment");
-    const id = `S${pad(segs.length + 1)}`;
+    const id = nextId(ds, "segment");
     const led = computeLedger(active(ds));
     const ids = usedIds(ds);
     const base: Omit<WriterInput, "feedback"> = { id, from: c.from, to: c.to, units: c.units, inForce: led.inForce, open: led.open, mustKeep: salientIdentifiers(c.units) };
@@ -203,8 +210,7 @@ export function createSpine(o: SpineOptions): Spine {
       const ds = all();
       const standalone = active(ds).filter((d): d is { kind: "segment" } & SegmentDigest => d.kind === "segment");
       if (standalone.length <= epochAfter) return;
-      const epochs = ds.filter((d) => d.kind === "epoch").length;
-      const e = rollUp(`E${pad(epochs + 1)}`, standalone.slice(0, epochSize));
+      const e = rollUp(nextId(ds, "epoch"), standalone.slice(0, epochSize));
       o.store.freeze({ id: e.id, kind: "epoch", fromSeq: e.from, toSeq: e.to, body: e });
     }
   }
@@ -286,14 +292,18 @@ export function createSpine(o: SpineOptions): Spine {
 }
 
 /** An in-memory spine store (tests and the eval); the real one lives in the Log's database. */
-export function memorySpineStore(): SpineStore & { records: SpineRecord[]; tries: SpineAttempt[]; recalls: unknown[] } {
+export function memorySpineStore(): SpineStore & { records: SpineRecord[]; tries: SpineAttempt[]; recalls: unknown[]; settled: Map<string, string> } {
   const records: SpineRecord[] = [];
   const tries: SpineAttempt[] = [];
   const recalls: unknown[] = [];
+  const settled = new Map<string, string>();
   return {
     records,
     tries,
     recalls,
+    settled,
+    memSettled: () => new Map(settled),
+    memSettle: (id, outcome) => void (settled.has(id) || settled.set(id, outcome)),
     list: () => [...records].sort((a, b) => a.fromSeq - b.fromSeq || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id)).map((r) => structuredClone(r)),
     freeze(r) {
       if (records.some((x) => x.id === r.id)) throw new Error(`digest ${r.id} is already frozen`);
@@ -301,6 +311,7 @@ export function memorySpineStore(): SpineStore & { records: SpineRecord[]; tries
       records.push(rec);
       return rec;
     },
+    has: (id) => records.some((r) => r.id === id),
     attempt: (a) => void tries.push(a),
     attempts: (limit = 50) => tries.slice(-limit),
     recalled: (r) => void recalls.push(r),

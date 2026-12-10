@@ -150,6 +150,8 @@ func (a *App) recalledUnder(c *ui.Context, seq int64) {
 				a.recall.open, a.recall.asking, a.recall.fixRecall, a.recall.pastOpen = r.Seq, false, 0, false
 			}
 		}
+		// D822: the one offer waits under this line (under the card when it is open).
+		defer a.memTalkOffer(c, r)
 		if !open {
 			return
 		}
@@ -218,11 +220,23 @@ func (a *App) recallCard(c *ui.Context, key string, r *store.Recalled) {
 		a.pastPair(c, key, past)
 	}
 	if r.Thread && r.From != "" {
-		// D433: the conversation is the tool's: nothing to fix or forget here, only where to read it.
-		a.note(c, a.L.T("recall.thread.why"))
-		if a.quietLink(c, key+":open", a.L.T("recall.open"), a.L.T("recall.open")) {
-			c.OpenURL(memSite)
+		// D433: the conversation is the tool's: nothing to fix or forget here. D799: which part
+		// it was (the lines Mem returned to that turn's search), the line can be hidden (nothing is
+		// written to Mem), and Open still leads to where to read it.
+		said := threadLines(r.MemoryRecalled)
+		if len(said) > 0 {
+			a.threadSaid(c, key, said)
+			a.note(c, a.L.T("recall.thread.said"))
+		} else {
+			a.note(c, a.L.T("recall.thread.why"))
 		}
+		ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Wrap().Children(func() {
+			if a.quietButton(c, key+":hide", a.L.T("recall.thread.hide"), title, false, 0) {
+				rs.open = 0
+				a.forgetNoted(r.Seq, title)
+			}
+			a.recallOpenMem(c, key)
+		})
 		return
 	}
 	a.note(c, a.L.T("recall.why"))
@@ -273,18 +287,84 @@ func (a *App) recallCard(c *ui.Context, key string, r *store.Recalled) {
 		if why == "" {
 			why = "refused"
 		}
-		uiText(c, a.L.T("mem.done.failed."+rs.failedOp, a.L.T("mem.done.why."+why))).FontSize(t.SM).TextColor(t.Failed.Ink).LineHeight(a.leading(1.5))
+		uiText(c, memFailLine(a, rs.failedOp, why)).FontSize(t.SM).TextColor(t.Failed.Ink).LineHeight(a.leading(1.5))
 	}
 	ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Wrap().Children(func() {
 		if a.quietButton(c, key+":fix", a.L.T("learned.fix"), title, false, 0) {
 			rs.fixRecall, rs.asking = r.Seq, false
 			rs.fixText = title
 		}
-		if a.dangerText(c, key+":forget", a.L.T("partner.memory.forget"), title) {
+		if a.quietDanger(c, key+":forget", a.L.T("partner.memory.forget"), title) {
 			rs.asking, rs.fixRecall = true, 0
 		}
-		if a.quietLink(c, key+":open", a.L.T("recall.open"), a.L.T("recall.open")) {
-			c.OpenURL(memSite)
+		a.recallOpenMem(c, key)
+	})
+}
+
+// recallOpenMem is the card's 在 Nowledge Mem 里打开 / Open in Nowledge Mem (mem-polish-1207): it
+// opens the person's own Mem where it lives (Cloud's app, a server's page, the app on the home;
+// memOpenLabel / openMemAt), never Mem's product page; nothing when the frame doesn't say where.
+func (a *App) recallOpenMem(c *ui.Context, key string) {
+	if _, ok := a.memOpenLabel(nil); !ok {
+		return
+	}
+	if a.quietLink(c, key+":open", a.L.T("recall.open"), a.L.T("recall.open")) {
+		a.openMemAt(nil)
+	}
+}
+
+// threadLine is one line of a past conversation on its card (D799): Who is "you" or the
+// tool's own name.
+type threadLine struct{ Who, Text string }
+
+// threadLines is a past conversation's lines for its card (D799): only for a thread line
+// whose tool Mem named, at most two, never a blank one. An older line without lines gives none.
+// The web's twin is threadLines in apps/web/src/mem-view.ts.
+func threadLines(r protocol.MemoryRecalled) []threadLine {
+	if !r.Thread || r.From == "" {
+		return nil
+	}
+	var out []threadLine
+	for _, l := range r.Lines {
+		text := strings.TrimSpace(l.Text)
+		if text == "" {
+			continue
+		}
+		who := r.From
+		if l.Who == "user" {
+			who = "you"
+		}
+		out = append(out, threadLine{who, text})
+		if len(out) == 2 {
+			break
+		}
+	}
+	return out
+}
+
+// threadSaid draws a past conversation's lines (D799): under a hairline, each speaker in a
+// column as wide as the longer one, the words beside it at three lines at most.
+func (a *App) threadSaid(c *ui.Context, key string, said []threadLine) {
+	t := a.T
+	name := func(l threadLine) string {
+		if l.Who == "you" {
+			return a.L.T("recall.thread.you")
+		}
+		return l.Who
+	}
+	var col float32
+	for _, l := range said {
+		if w, _ := c.MeasureText(0, ui.Span{Text: name(l), Size: t.SM, Weight: 700}); w > col {
+			col = w
+		}
+	}
+	ui.Column(c.Key(key+":said")).Gap(t.S1).Padding(t.S2, 0, 0, 0).MinWidth(0).Children(func() {
+		ui.Box(c).Height(1).Background(t.LineSoft)
+		for i, l := range said {
+			ui.Row(c.Key(key + ":said:" + strconv.Itoa(i))).Gap(t.S3).AlignItems(ui.Start).MinWidth(0).Children(func() {
+				uiText(c, name(l)).FontSize(t.SM).FontWeight(700).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Width(col + 1).Shrink(0)
+				uiText(c, autospace(l.Text)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft).MaxLines(3).Grow(1).MinWidth(0)
+			})
 		}
 	})
 }
@@ -499,7 +579,7 @@ func (a *App) learnedRow(c *ui.Context, n protocol.Noted) {
 				if a.quietButton(c, key+":fix", a.L.T("learned.fix"), title, false, 0) {
 					rs.fixing, rs.fixText, rs.forgetAsk = n.Seq, title, 0
 				}
-				if a.dangerText(c, key+":forget", a.L.T("partner.memory.forget"), title) {
+				if a.quietDanger(c, key+":forget", a.L.T("partner.memory.forget"), title) {
 					rs.forgetAsk, rs.fixing = n.Seq, 0
 				}
 			})

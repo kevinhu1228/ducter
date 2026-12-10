@@ -1,7 +1,21 @@
-# Looking after (看守中): one object for work Ducter keeps on for the person
+# Auto (was 看守中 / Looking after): one object for work Ducter keeps on for the person
+
+> **D890 (2026-12-07, built):** before a real round needs it, an Auto's **准备好了吗 / Ready
+> check** walks its file read-only on each computer it would use and puts one card on its page:
+> see [`auto-ready.md`](auto-ready.md).
+
+> **D909 (2026-12-08):** an Auto is an ordinary Agent Skill that wakes itself
+> ([`neo-corp-standard.md`](neo-corp-standard.md)); Ducter's runtime for it is [`auto.md`](auto.md) §0. The folder
+> package (D864) and the layer of D846 (policy, records, the standing yes) are removed.
+
+
+> **D831 (2026-12-04, designed, not built): the object is called Auto, in zh and en, and a team
+> keeps each Auto's rules in one repository, changed from Ducter or from git. The name, the two-way
+> mechanics, the CLI (`ducter auto plan | apply | pull | export`) and the team's method are in
+> [`auto.md`](auto.md); its words replace §5's section name, life chip and End below.**
 
 > **D511: accepted; phases 1–3 of §11 built 2026-11-24. D620 adds its doorbell (a secret URL
-> that wakes a round now), built 2026-11-27. D650 (research/245 §3.8) makes every Keep say a
+> that wakes a round now), built 2026-11-27. D650 (private research, 2026-11-27 §3.8) makes every Keep say a
 > testable end, its rounds and age, end by itself, ask once when it stalls, and end on stop.
 > D711 gives a Keep one owner of its cadence: a run is one round, never a second clock, and
 > the page says 等你 once and folds the skips behind it.** The Keep store and the migration
@@ -97,7 +111,7 @@
   for a doorbell to start. The URL uses the address the home already has (its primary way, else the
   address the client reached it at); it opens no new tunnel. It is not a hand-off (D609): it carries
   no work and no owner, and a ring never asks for an outward act, so D61's floor is untouched.
-- **D650 (research/245 §3.8), its end is testable, read once.** A Keep's end is `{sentence, look}`
+- **D650 (private research, 2026-11-27 §3.8), its end is testable, read once.** A Keep's end is `{sentence, look}`
   or noEnd, read once from the person's words by the cheap model: an end Ducter can test with one read it
   can run itself (a PR merged or closed, an issue closed, a date passed). A standing rule (仅 Tide
   批量合并), a one-round ask (本轮先审 #551) and "until I stop" are not ends; a rule stays in the person's
@@ -109,10 +123,33 @@
   finishes. The head says the end, `第 N 轮` and `跑了 …`; a no-end Keep says 没有说什么时候结束.
   After six rounds with nothing new (or a round that reports done on a Keep with no testable end) it
   asks once in 待你处理: **结束** (the default after 24 h), **再看 6 轮**, **改结束条件**. The round
-  protocol lets a round report done with evidence that the whole thing is over. Stop (别看了 /
-  别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A system pause (the month's
-  budget) is an ask in words with its number, never a reason code. A review standing belongs only to
-  a review Keep and only to its current round; a reviewed PR is never the reviewer's `owned` PR.
+  protocol lets a round report done with evidence that the whole thing is over. The ask is never
+  answered blind (D788, #379): it carries its round (what it did in one line, read in the
+  person's words first; its report, evidence and task), and wherever it is drawn (the conversation
+  and Tasks) the Keep's title above the question opens its page, one line under it says
+  这一轮：… (最近一轮：… for a stall), and 详情 / Details holds the report, the evidence and the
+  round's task. It has no Reply: its three answers are the whole question, and words about the Keep
+  go to its page (words said in reply to the card still reach the partner and count as 再看 6 轮). Stop (别看了 /
+  别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A round stopped at the per-run
+  cap is spend, never a failure and never a pause: one plain line on its task says it stopped at the
+  cap and its next round runs as usual. A system pause (the month's budget) is an ask in words with
+  its number, never a reason code. A review standing belongs only to
+  a review Keep and only to its current round; a PR a task only reviewed is never its `owned` PR.
+  D924: a review never lets go of a PR the task holds (its latest checkpoint `owns`,
+  or a hand-off it took), and a later checkpoint that lists a PR in `owns` takes a review's let-go
+  back; only the task's own let-go or the person's stays.
+- **D931, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
+  round that told or asked the person something counts (it asked, it reports every round, or the
+  partner said something after it); it pauses when 3 such reports sit unseen for 72 h. Seen is a read
+  in its conversation, a word written there (a chat app too), or opening its page or a round; Ducter's
+  unread pause lifts by itself, in one line, once they are read. (2) *Its rounds are review tasks:* a
+  routine Keep whose rounds review pull requests (`reviews` at keep_make / routine_propose, or the
+  person's go to post reviews said on one of its rounds) opens each run with `needs.reviews`, so
+  `review_report` and the audited post reach it; the run's scope names the kept go as the exception,
+  never a bare "send nothing out". A go said on a round binds to the Keep's work, never that round;
+  goes kept for single rounds before this are lifted on start. (3) *Paused by Ducter, it still holds
+  its requests:* a review request where it reviews is held for it (no offer card); words on an older
+  offer card that hand the reviewing over resume it. Paused by the person, it holds nothing.
 - **D711, one owner of the cadence.** The mechanism a Keep runs on owns every wake: a
   routine's clock opens a fresh task each round, a task in rounds rests on the one timer Ducter
   keeps, a helper wakes on arrivals. A run is one round: its brief says Ducter's clock starts the
@@ -133,6 +170,16 @@
   a plain wake, its next report ends the round, and the next firing is fresh. Tests with the fake
   clock: `core/test/keep-round-cadence.test.ts`; the fold and the 等你 line on both clients
   (`apps/web/test/d550.test.ts`, `apps/desktop/internal/views/keepcadence_test.go`).
+- **D947, a round that runs long goes to the partner (D481 for routines).** A
+  routine's run that stays at work is never skipped in silence: at a firing that would skip as
+  上一轮还在跑, once its run has gone past its look budget (three rhythms, at least two hours; a
+  condition routine's own `everyMs`), and then at most every six hours, its facts (when it began,
+  its rhythm, its steps, what it waits on, its latest report) go to the partner as a `mend` of class
+  `"round"` on the run's task stream, the same hand-over a long round of a task in rounds gets
+  (`core/src/round-facts.ts`, shared by both). The skip is still said, and code never interrupts or
+  fails the run by time: the partner judges (a nudge, a stop, a line to the person). A run waiting
+  on the person (等你, or it asked) is theirs to answer and is never handed over.
+  `core/test/routine-long-round.test.ts`.
 - **Code reads facts only**: what woke a round, what it reported, whether it asked. A round is
   `told` only where a rule says so (a routine that reports every run). Goals and news are phase 4.
 - **D519, the page polished to the bar.** The talk box is the conversation's composer (`ComposerBox` / `composerBox`,
@@ -173,10 +220,32 @@
 - **`keep_make`** makes one at once for times on the clock (a routine, `run: fresh`) or an address
   (a helper, `run: perItem`); a first look now is the model's call (a fare has a value today, a weekly
   report doesn't). Rounds that would act outward unasked still go through `routine_propose`'s Go.
-  A Keep in rounds on one task (`run: same`) is still made by a task that rests on its own wait.
+  A Keep in rounds on one task (`run: same`) is still made by a task in rounds (D427): its brief says it
+  repeats, its hand-over said it keeps going, or it re-armed its own timer after a wake. A task that
+  re-arms a wait for something outside (its PR to merge) is a task waiting, 等结果, and never an Auto
+  (D970, research/311); one made that way before is unmade on start, without a word.
   Its owner is the partner whose conversation made it (D631, #243): its receipt card, `[keeps]`
   line and `keep_list` are that partner's, and `keep_change` refuses another's in words. A start
   repairs an old Keep whose routine carries another partner, once, as `keep_owner_repaired`.
+- **D829 (research/266 phase 1), its rules in a file in a repository** (D831 amends three parts, not built yet: talk and the page change a bound Auto at once and Ducter opens the pull request; a deleted file pauses; `auto: 1`, an open format other runtimes read too (`flow-repo/SPEC.md`), with an enforced `runs-on` and plain-English field names (`task`, `when`, `inbox`, `max-per-day`, `tells-you`, `never`, `accounts`) that replace the `keep/1` names below, which still read; see `auto.md`). A team's Keep (the PR
+  babysitter) can follow a reviewed Markdown file, `keep/1` (`protocol/src/keep-spec.ts`): front matter for
+  the rules (`title`, `run`, `keeper`, `until`, `speaks`, `limits`, `needs`; per-item `address`, `a-day`;
+  same `every` or `watches`, `agent`, `where`; fresh `at` or `watches`, `agent`, `where`), the prose for the
+  words every round hears first. Ducter reads it with its own strict reader: unknown fields, tabs,
+  duplicates, anchors and out-of-range values are refused with their line, a secret is named in `needs`
+  and never written. `ducter keep export <keep>` prints a Keep as its file (a helper's address, cap and
+  brief included) and the file reads back equal; `ducter keep adopt <repo> <path> [<keep>]` shows the file
+  and what following it changes and binds on one yes (`KeepBody.spec`, in the Log; nothing is written to
+  the repository). Then the file is read one way (`core/src/keep-specs.ts`), at each wake and every 10
+  minutes, through the home's `gh api`: the same blob does nothing; a change that only narrows applies
+  through `keeps.change(by: "file")` with one line naming the commit; one that widens is one ask for the
+  keeper's Go that only the person's own tap answers (D61); a file that doesn't read keeps the last good
+  version running with one ask; a deleted file stops the Keep with one line; a read that fails changes
+  nothing. On a bound Keep a rule said in talk or edited on the page is refused with where the rule lives,
+  and the partner offers to draft the pull request; pause, resume, look now, this round only, a hand-off
+  and the doorbell stay instant (D540). The page's first rule is the one fact **规则写在 / Rules live in**:
+  the repository, the path and the commit, opening the file. Phase 2 (the plan as a comment on the spec PR,
+  a commit status per held PR) and later are in `todo.md`.
 
 ## 1. The ask, and what is wrong today
 
@@ -271,6 +340,14 @@ firings that skipped behind it fold into one row (**跳过了 n 次：上一轮�
 the last). The fold row is the shared work head, and that head ends at its chevron: no row draws a
 rule after it.
 
+**An inbox and its own times: one Auto, two wakes (D892).** "Take claims as they come, and
+export last month's on the 1st" is one Keep. Its address takes each item handed in (`perItem`, as above),
+and its `clock` (the routine under it, marked with the Keep, never a routine or a Keep of its own) wakes a
+fresh round at its times with its own words (`does`: 导出上个月的记录) in the Auto's context. Each wake
+has one owner of its cadence, so D711 holds for both. One card, one owner, one page: its rounds, items,
+asks and next time are the one Keep's; pause, resume, Look now and stop act on both wakes. A file says it
+as `inbox` and `when` together (`auto.md`).
+
 **Life.** `on → paused → on`, `on → done` (the model recorded the goal as met; code stops every wake, keeps
 the record), `on/paused → stopped` (the person). A round never ends a Keep (D427 holds: a round's done is the
 round's). Nothing else ends it either: a crash, a lost wait, a restart or an upgrade brings the next round back.
@@ -286,7 +363,7 @@ A Keep with no goal and no news for 30 days gets one offer, never an interruptio
 |---|---|---|
 | Routine (D114) | a Keep with `wakes: at/every`, `run: fresh`, no until | the scheduler, catch-up and retry rules (D245) |
 | Task in rounds, loop (D394, D427, D429, D481) | a Keep with `wakes: every`, `run: same`; `task_loop` is migrated into it | the one-timer rule, the watchdog's facts to the partner, the move to an awake computer |
-| Helper (D494, D507) | a Keep with `wakes: arrives (its address) + changes (its PRs)`, `run: perItem`; the helper's name is the Keep's title | `helpers.json`'s address and Mem identity, now `address` on the Keep |
+| Helper (D494, D507) | a Keep with `wakes: arrives (its address) + changes (its PRs)`, `run: perItem`; the helper's name is the Keep's title; D892: plus an `at` wake when it has its own times (`clock`, fresh rounds) | `helpers.json`'s address and Mem identity, now `address` on the Keep; its clock's routine |
 | A babysit said in words ("盯到 #10932 能合并") | a Keep with one item and its until | D483/D496 looks |
 | A task's own `until` and waits (D113, D483) | **unchanged**: inside one task, not standing work. A task with one PR open stays D508's row | — |
 | Board app (D407) | **no longer offered** (D624): the Keep page carries its PR facts; an app the person already has is left as it is | `app_data` writes from the same model, for an app the person asked for |
@@ -310,10 +387,10 @@ The other states are crisp: 已暂停, 已完成, 已停止, 已结束.
 
 | Thing | zh | en |
 |---|---|---|
-| the section on On hand, the list in Past tasks | **看守中** | **Looking after** |
-| the page's kicker | **{name} 看守中** | **{name} is looking after** |
+| the section on On hand, the list in Past tasks | **Auto** (D831; was 看守中) | **Auto** (was Looking after) |
+| the page's kicker | **{partner} 的 Auto** (D831; was {partner} 看守中) | **{partner}'s Auto** |
 | the partner's acknowledgement | **好，我来照看：…** | **Done, I'll look after it: …** |
-| life | **看守中 / 已暂停 / 已完成 / 已停止** | **On / Paused / Done / Stopped** |
+| life | **运行中 / 已暂停 / 已完成 / 已停止** (D831; was 看守中) | **On / Paused / Done / Stopped** |
 | the page's parts | **你的原话 · 待你处理 · 手上的事 · 每一轮 · 怎么做** | **In your words · Waiting for you · What it holds · Rounds · How it runs** |
 | its rules | **什么时候做 · 做到什么时候 · 什么时候告诉你 · 限制 · 在哪儿做、谁来做 · 别的 agent 怎么找到它** | **When it runs · Until · When it tells you · Limits · Where and who · How your agents find it** |
 | a round's outcome | **没打扰你 / 告诉了你 / 问了你**; one under way **正在做** | **Kept quiet / Told you / Asked you**; **Working** |
@@ -321,7 +398,7 @@ The other states are crisp: 已暂停, 已完成, 已停止, 已结束.
 | skipped firings folded (D711) | **跳过了 {n} 次：{why}，{from} 到 {to}** | **Skipped {n} times: {why}, {from} to {to}** |
 | quiet rounds folded (D550) | **又看过 {n} 次，都没有变化，{from} 到 {to}** | **Looked {n} more times; nothing changed, {from} to {to}** |
 | the wake line on a row | **随叫随到 · 下一轮 {time} · 明早 {time} · 这一轮正在做** | **On call · Next round {time} · Tomorrow {time} · Working on a round** |
-| gestures | **暂停 ▾ · 恢复 · 立即运行 · 结束看守** (D592: last and apart, the destructive one) | **Pause ▾ · Resume · Run now · End** |
+| gestures | **暂停 ▾ · 恢复 · 立即运行 · 结束** (D592: last and apart, the destructive one; D831: was 结束看守) | **Pause ▾ · Resume · Run now · End** |
 | change by talking | **想改什么，直接说：「…」** | **Say what to change: “…”** |
 | the end | **做完了：{goal, met}。 / Done: {goal, met}.** | |
 | ended, in Past tasks | **已结束** | **Ended** |
@@ -400,7 +477,7 @@ the side column after the rounds.
 8. **怎么做 / How it runs** (the side column; each rule changed in place with **改**, D533): when it wakes, until, when it speaks, limits, where and who, and
    for a Keep with an address **别的 agent 怎么找到它** (its Mem name, D604 **在这些 Space 收信：{the Spaces}**, and **已连上**; the Bridge details one more tap
    in, never the page's subject), and for a Keep that runs a round **门铃 / Doorbell** (D620): off at first; on, the URL shown once with Copy and
-   a curl example, one quiet foot with **换一个地址 / Make a new URL** and **关掉门铃 / Turn it off** (quiet danger), and **好了 / Done** as the one primary that folds it. At its foot **暂停 ▾** (暂停 1 小时, 暂停到明天早上, 暂停一周, 一直暂停，直到我恢复), **立即运行**, and last and apart **结束看守** (D592; in the
+   a curl example, one quiet foot with **换一个地址 / Make a new URL** and **关掉门铃 / Turn it off** (quiet danger), and **好了 / Done** as the one primary that folds it; and for a helper **群 / Chat groups** (D893, `channels.md` §18.2): 「#报销」里的人可以直接交给它 with 群里交来 {n} 个 as its own quieter line, opened **让群里的人直接交给它… / Take requests from a group…**: find a Slack channel, pick, **连上 / Connect**; one connected here is removed with **移除** that asks in place. At its foot **暂停 ▾** (暂停 1 小时, 暂停到明天早上, 暂停一周, 一直暂停，直到我恢复), **立即运行**, and last and apart **结束看守** (D592; in the
    failed ink, asks once).
 
 ### Phone and Mac
@@ -437,6 +514,9 @@ asking (a standing go, D413) still asks once, with the act named.
 A task that rests on its own wait after a wake (D427's rule) **is** a Keep from that moment: no offer, no
 question. The first time, the conversation's one line says where it went. Its task stays its round's body
 (`run: same`).
+Its timer rounds stay quiet while the task waits on a person (a card open, an Auto run's unanswered ask
+in its thread): the answer wakes it, and a safety round comes after 30, 60, then every 120 min
+(D982, `past.md`). Rounds that wait on a machine keep their rhythm.
 
 ### Made from a helper (H)
 
@@ -454,6 +534,11 @@ detail of the Keep; the partner's ready line (D507) becomes the card's **Nowledg
   one line a round".
 - **Something needs the person**: one ask in 待你处理 with its default (D394's one card per round for drafts).
 - **It can't keep time** (a computer asleep, out of allowance): D427/D429's health line and its one fix.
+- **Places worth the person's own visit** (D830; a routine that finds threads to join, papers to read,
+  mentions to answer): the run puts them in `report_to_main`'s `picks`; code drops the ones an earlier run of
+  the same routine already picked, ranks them (fit, then freshness, then heat) and keeps five unless the brief
+  asked for more; the partner's line is about the report and the picks stand under it (`connectors.md` §18.8,
+  "Picks"). Never what was read; a draft is copy only.
 
 ### How it ends
 
@@ -517,7 +602,8 @@ every view at 1400 and 390, zh and en, light and dark, plus the three marks side
 
 1. **Make at once, or a Go first?** Default: at once with Undo for Keeps that only read and draft (§7).
 2. **Does a Keep's ask stay in 待你处理 or move the sheet?** Default: the ask in 待你处理, the sheet stays (§6).
-3. **One Keep or two for the review loop and 100gle's to-dos?** Default: one, two wakes, as the person said it.
+3. **One Keep or two for work handed in and a time of its own?** Decided (D892): one Keep, two
+   wakes, as the person said it (§4).
 4. **The lantern or the track?** Default: the lantern, after the rendered-image round (§8).
 5. **The section's name**: 看守中 / Looking after (D525; was 在照看的). Alternative: keep 一直在跑的 / Ongoing (no relearning; read as
    "never ends, always busy").

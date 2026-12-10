@@ -1,6 +1,6 @@
 package views
 
-// D654 (research/245 §3.2): a project is its repository, derived once in core. The Mac reads
+// D654 (private research, 2026-11-27 §3.2): a project is its repository, derived once in core. The Mac reads
 // the card's key and name, draws one row per repository with its machines as an attribute, splits
 // 其他 into 不在项目里 and 电脑上的事, and keeps the person's rename/merge/hide/pin/order on the home.
 import (
@@ -177,6 +177,7 @@ func TestProjectLensFixedWordsWhole(t *testing.T) {
 			Counts: protocol.Counts{DoneToday: 1},
 		}})
 		app.Route = RouteOnHand
+		app.oh.sb.hidden = true // D966: the lens's row of names, where the sidebar is folded
 		for _, w := range []int{1000, 1400} {
 			tt := ui.NewTesterWith(app.View, w, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 			tt.Frame()

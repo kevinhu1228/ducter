@@ -56,6 +56,19 @@ export interface CopyFacts {
   bytes?: number;
 }
 
+/**
+ * D908: what a finished task's working copy became when more words came after its
+ * work was already in its base (runner fresh-base.ts). started: it carries on from the base as it
+ * is now (`base` the ref, `at` its short commit), on `branch` (a new name when `was` was shared:
+ * its PR merged or pushed). kept: its copy stays exactly as it was, and why. `merged`: Ducter's own
+ * record said so (else git saw the branch inside the base). `unfetched`: origin couldn't be
+ * reached, so the base is as this computer last fetched it.
+ */
+export interface FreshBase {
+  started?: { branch: string; was: string; base: string; at: string; merged: boolean; unfetched?: true };
+  kept?: { why: "uncommitted" | "unpushed" | "busy" | "other_branch"; branch: string; base: string; merged: boolean; unfetched?: true };
+}
+
 export interface TaskTidyFacts {
   attention: Attention;
   residency: Residency;
@@ -123,7 +136,7 @@ const W = {
       not_ours: "不是 Ducter 建的，不碰",
       live: "任务还在进行",
       waiting: "任务在等",
-      looking_after: "看守中",
+      looking_after: "Auto",
       pr_open: "PR 还开着",
       pinned: "你标了星或说过留着",
       shared: "另一个任务也在用",
@@ -148,7 +161,7 @@ const W = {
       not_ours: "Ducter didn't make it, so it stays",
       live: "The task is still going",
       waiting: "The task is waiting",
-      looking_after: "Being looked after",
+      looking_after: "An Auto uses it",
       pr_open: "Its PR is still open",
       pinned: "You starred it or asked to keep it",
       shared: "Another task uses it",

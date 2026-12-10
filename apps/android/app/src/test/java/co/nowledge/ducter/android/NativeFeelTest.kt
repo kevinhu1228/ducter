@@ -3,11 +3,39 @@ package co.nowledge.ducter.android
 import android.webkit.WebViewClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // D743 (native feel): no zoom but the person's own text size; never the WebView's error page.
 class NativeFeelTest {
+    @Test fun identicalInsetsAreOneFrame() {
+        val open = InsetKey(top = 96, right = 0, bottom = 72, left = 0, ime = 846, density = 3f)
+        assertEquals(open, InsetKey(top = 96, right = 0, bottom = 72, left = 0, ime = 846, density = 3f))
+        assertTrue(open != open.copy(ime = 840))
+        assertTrue(open != open.copy(bottom = 0))
+        assertTrue(open != open.copy(density = 2f))
+    }
+
+    @Test fun insetWorkCoalescesAndReadsTheLatestFrame() {
+        val frames = mutableListOf<Runnable>()
+        var latest = 0
+        val applied = mutableListOf<Int>()
+        val work = LatestFrame(post = { frames.add(it) }, apply = { applied.add(latest) })
+        latest = 300
+        work.request()
+        latest = 600
+        work.request()
+        latest = 840
+        work.request()
+        assertEquals(1, frames.size)
+        assertTrue(applied.isEmpty())
+        frames.removeAt(0).run()
+        assertEquals(listOf(840), applied)
+        work.request()
+        assertEquals(1, frames.size)
+    }
+
     @Test fun textZoomIsThePhonesFontScale() {
         assertEquals(100, NativeFeel.textZoom(1.0f))
         assertEquals(85, NativeFeel.textZoom(0.85f))
@@ -38,6 +66,22 @@ class NativeFeelTest {
         assertFalse(NativeFeel.badGateway(404))
     }
 
+    @Test fun theBarIconsFollowThePaper() {
+        // D758: a light paper gets dark icons, a dark paper light ones (the status and navigation bars).
+        assertTrue(NativeFeel.lightPaper(0xFFF4F1EA.toInt()))
+        assertTrue(NativeFeel.lightPaper(0xFFFFFFFF.toInt()))
+        assertFalse(NativeFeel.lightPaper(0xFF0E1420.toInt()))
+        assertFalse(NativeFeel.lightPaper(0xFF000000.toInt()))
+    }
+
+    @Test fun thePaperSettingIsOnlyLightOrDark() {
+        // D758: a forced paper, or null for the phone's own (an older page sends nothing).
+        assertEquals("dark", NativeFeel.paperMode("dark"))
+        assertEquals("light", NativeFeel.paperMode("light"))
+        assertNull(NativeFeel.paperMode("system"))
+        assertNull(NativeFeel.paperMode(null))
+    }
+
     @Test fun onlyDuctersOwnPageIsShown() {
         assertEquals(true to true, NativeFeel.pageCheck("\"[true,true]\""))
         assertEquals(true to false, NativeFeel.pageCheck("\"[true,false]\""))
@@ -45,5 +89,31 @@ class NativeFeelTest {
         assertEquals(false to false, NativeFeel.pageCheck("\"[false,false]\""))
         assertEquals(false to false, NativeFeel.pageCheck(null))
         assertEquals(false to false, NativeFeel.pageCheck("null"))
+    }
+
+    @Test fun backInterceptsOnlyWhenThePageCanStepBack() {
+        // Native overlays (connect / loading / unreachable) and non-ready phases yield directly to
+        // Android's system / predictive back-to-home gesture.
+        assertFalse(NativeFeel.interceptBack(hasOverlay = true, phase = "ready", pageCanBack = true))
+        assertFalse(NativeFeel.interceptBack(hasOverlay = true, phase = "loading", pageCanBack = null))
+        assertFalse(NativeFeel.interceptBack(hasOverlay = false, phase = "loading", pageCanBack = true))
+        assertFalse(NativeFeel.interceptBack(hasOverlay = false, phase = "unreachable", pageCanBack = true))
+        // Ready page reporting can=true (e.g. Conversation with multiple partners, Tasks, or an open
+        // overlay/sheet/lens) intercepts system Back so window.ducterBack() handles it.
+        assertTrue(NativeFeel.interceptBack(hasOverlay = false, phase = "ready", pageCanBack = true))
+        // Ready page at root (PartnerList, or single-partner Conversation with no overlays) leaves
+        // the callback disabled so Android 13+/14+ plays predictive back-to-home natively.
+        assertFalse(NativeFeel.interceptBack(hasOverlay = false, phase = "ready", pageCanBack = false))
+        // Older home that never sends the `back` bridge message keeps intercepting for backward compatibility.
+        assertTrue(NativeFeel.interceptBack(hasOverlay = false, phase = "ready", pageCanBack = null))
+    }
+
+    @Test fun backEvalResultMapsToExpectedAction() {
+        assertEquals(NativeFeel.BackResult.CONSUMED, NativeFeel.backResult("1"))
+        assertEquals(NativeFeel.BackResult.CONSUMED, NativeFeel.backResult(" 1 "))
+        assertEquals(NativeFeel.BackResult.LEAVE, NativeFeel.backResult("0"))
+        assertEquals(NativeFeel.BackResult.FALLBACK_HISTORY, NativeFeel.backResult("null"))
+        assertEquals(NativeFeel.BackResult.FALLBACK_HISTORY, NativeFeel.backResult(null))
+        assertEquals(NativeFeel.BackResult.FALLBACK_HISTORY, NativeFeel.backResult("undefined"))
     }
 }

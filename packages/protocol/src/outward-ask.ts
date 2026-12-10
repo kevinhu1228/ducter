@@ -1,4 +1,4 @@
-// D746: what a card's Go would send to other people, read from the question's own words (and the
+// D984: what a card's Go would send to other people, read from the question's own words (and the
 // Go button's): a push, a PR, a post, a comment, a reply, a merge, an e-mail. One definition for
 // the whole product: the second look reads what this matches before the card is shown (fresh-look),
 // and a Go default that would do such a thing never applies itself without that look

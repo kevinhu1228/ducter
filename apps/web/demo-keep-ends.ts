@@ -1,4 +1,4 @@
-// D650 (research/245 §3.8): the Keep card's head, the stall ask and the budget ask, for the
+// D650 (private research, 2026-11-27 §3.8): the Keep card's head, the stall ask and the budget ask, for the
 // shots in .shots/keep-ends/. A home with three Keeps: the #11230 loop (ends when #11230 merges,
 // round 5, running 40 minutes), the review loop that has not moved for six rounds (its one ask in
 // 待你处理), and the review routine Ducter paused for the month's budget (its ask in words, with
@@ -83,7 +83,10 @@ const core = startCore({
     endAsk: async (x) =>
       /#11230/.test(x.title)
         ? { sentence: w("#11230 合并时结束", "#11230 merges"), look: { kind: "pr", ref: "nowledge-co/mem#11230", what: "merged" } }
-        : { none: true },
+        : process.env.DEMO_LONG_END === "1"
+          ? // D929: a standing rule handed as an end; the card leaves it to the Auto's page.
+            { sentence: w("每一轮都读完请我 review 的所有 PR，有新提交就重新评审，作者回复了就跟进，直到没有在等评审的 PR", "each round, read every PR that asks me for a review and re-review new commits, until none waits for review"), look: { kind: "date" as const, at: at(30 * 24 * 60) } }
+          : { none: true },
     endLook: async () => "open",
   },
 });

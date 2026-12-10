@@ -160,6 +160,8 @@ export function factSrc(f: Fact): FindSrc {
   if (f.type === "plan") return f.src;
   if (f.type === "meeting") return "calendar";
   if (f.ref.service === "web") return "web";
+  // D835: a note's facts say 笔记 / Notes, never mail.
+  if (f.ref.service === "notes") return "notes";
   return "mail";
 }
 

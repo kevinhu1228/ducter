@@ -50,10 +50,12 @@ describe("the steps, from the facts", () => {
   test("signed out: a first sign-in is next with the account link; a lapsed one fails with how to get a link", () => {
     const first = memSetup(undefined, b({ state: "sign_in", space: undefined }), O);
     expect(looks(first)).toEqual(["nmem:done", "signin:now", "name:later"]);
-    expect(next(first)).toMatchObject({ act: "sign_in", account: true, line: { key: "bridge.mem.signin", args: ["hel"] } });
+    expect(next(first)).toMatchObject({ act: "sign_in", account: true, line: { key: "bridge.mem.signin", args: [] } });
     expect(next(memSetup(undefined, b({ state: "sign_in", signIn: "used" }), O))).toMatchObject({ look: "failed", why: { key: "bridge.mem.signin.used" } });
     const lapsed = memSetup(mem({ health: { issue: "signed_out" } }), b(), O);
-    expect(next(lapsed)).toMatchObject({ id: "signin", look: "failed", act: "sign_in", also: { key: "mem.health.resign.how" } });
+    // mem-polish-1207: the how is said once, with the first sign-in's own line; no second how-to.
+    expect(next(lapsed)).toMatchObject({ id: "signin", look: "failed", act: "sign_in", line: { key: "bridge.mem.signin" } });
+    expect(next(lapsed)?.also).toBeUndefined();
     // Out of reach: the home's line and 再看一次.
     expect(next(memSetup(mem({ health: { issue: "unreachable" } }), b(), O))).toMatchObject({ id: "signin", look: "failed", act: "check_again", title: { key: "mem.health.unreachable", args: ["hel"] } });
   });
@@ -128,9 +130,19 @@ describe("the steps, from the facts", () => {
     const later = v.steps.slice(1);
     expect(later.every((s) => s.look === "later" && s.act === "none")).toBe(true);
     expect(later.map((s) => s.title.key)).toEqual(["mem.step.signin", "memsetup.space", "memsetup.mailbox", "memsetup.name"]);
-    // D554: the sign-in says it needs an account even before its turn (a line, not a state).
-    expect(later[0]!.line).toEqual({ key: "mem.step.account", args: ["hel"] });
-    expect(later.slice(1).every((s) => !s.line)).toBe(true);
+    // settings-mem-r1: a Mem that is there (too old here) means an account already: no sign-up line.
+    expect(later.every((s) => !s.line && !s.account)).toBe(true);
+  });
+
+  test("the sign-up line waits only while Nowledge Mem isn't on the home yet (D554, settings-mem-r1)", () => {
+    const fresh = memSetup(undefined, b({ state: "install_mem", canRun: true }), O);
+    expect(fresh.steps[1]).toMatchObject({ id: "signin", look: "later", line: { key: "mem.step.account", args: ["hel"] }, account: true });
+    for (const st of ["mem_closed", "update_mem"] as const) {
+      const v = memSetup(mem(), b({ state: st, canRun: true, canOpen: true, version: "0.10.100" }), O);
+      expect(v.steps[1]).toMatchObject({ id: "signin", look: "later" });
+      expect(v.steps[1]!.line).toBeUndefined();
+      expect(v.steps[1]!.account).toBeUndefined();
+    }
   });
 
   test("a look again: the next step's mark is the spinner, its words and action stay; a done setup shows none", () => {
@@ -201,7 +213,7 @@ describe("one component, live", () => {
     expect(memory).toContain('import { failedWhy, MemSetup, memSetupNow } from "./mem-setup.tsx";');
     const page = memory.slice(memory.indexOf("export function PeersPage"));
     expect(page).toContain("<MemSetup\n          mailbox");
-    expect(page).toContain("<MemSetup mailbox />");
+    expect(page).toContain("<MemSetup mailbox foot="); // D757: the arrival line under the Nowledge Mem card
     expect(memory).toMatch(/function MemLink[\s\S]*?<MemSetup\n/);
     expect(memory).toMatch(/function MemFirst[\s\S]*?<MemSetup\n/);
     expect(memory).not.toMatch(/function (MemSteps|MemClosed|MemHealthHead|MemProblemRow)\b/);

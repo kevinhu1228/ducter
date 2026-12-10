@@ -15,25 +15,85 @@ Ducter has no reader built in. A reader comes from a **plugin repository** — a
 with an `index.json` at its root — and Ducter knows two kinds: the one official repository
 (`https://github.com/wey-gu/ducter-plugins`) and the ones you add yourself.
 
+## From ChatGPT
+
+Leaving ChatGPT? Ask it for your data first: in ChatGPT, **Settings › Data controls › Export data**.
+The email can take a while, and its link lasts 24 hours.
+
+Then send the zip to Ducter in the conversation, as you would any file, or open **Settings › 导入 /
+Import › 从 ChatGPT 带进来 / Bring in from ChatGPT** and choose it there. Ducter reads it on your own
+computer and shows one card, **从 ChatGPT 带进来 / From ChatGPT**, with what it would bring and a few
+examples of each:
+
+- the notes ChatGPT kept about you that still show in your conversations, which go to your memory
+  as they were noted then;
+- what you told it about you and how to answer, kept as how you like things done, so Ducter's
+  replies follow it from the next one;
+- its scheduled tasks, each coming in as a draft that starts only after you say Go to it, with its
+  next runs shown; one whose rhythm Ducter can't keep the same way asks you to say when again;
+- how many conversations there are. They stay on your computer.
+
+Nothing goes anywhere until you tap **带进来 / Bring them in**, and then only to your own memory.
+**先不 / Not now** keeps nothing. Pictures, files and anything that looks like a password are never
+read or kept. Sending the same export again brings nothing in twice.
+
+ChatGPT's export doesn't include its saved memories or scheduled tasks as such, so the card may show
+fewer than ChatGPT does. Ducter says so and gives you one sentence to ask ChatGPT for the rest; paste
+its answer into the conversation and Ducter remembers what's in it.
+
+If your memory is off, nothing is written: the card says so, and the same card comes back once you
+turn memory on. A file can be up to 50 MB; for a larger export, unzip it and send the
+`conversations.json` inside.
+
+On a computer with the zip, `ducter import ~/Downloads/chatgpt-export.zip` shows the same list in a
+terminal and writes nothing.
+
+## From Claude.ai
+
+Leaving Claude.ai? Ask it for your data first: on the Claude.ai website or desktop app, **Settings ›
+Privacy › Export data**. The email can take a while, and its link lasts 24 hours.
+
+Then send the zip to Ducter in the conversation, as you would any file. Ducter reads it on your own
+computer and shows one card, **从 Claude.ai 带进来 / From Claude.ai**, with what it would bring and a
+few examples of each:
+
+- what Claude remembered about you, part by part as it wrote it, which goes to your memory;
+- your projects: what you asked Claude to do in each and what it remembered there, one note per
+  project in your memory. A project's files stay on your computer;
+- how many conversations there are. They stay on your computer.
+
+As with ChatGPT, nothing goes anywhere until you tap **带进来 / Bring them in**, only to your own
+memory, and the same export twice brings nothing in twice. Your account details in the export are
+never read.
+
+Claude.ai's export doesn't include your personal preferences or styles. Ducter says so and gives you
+one sentence to ask Claude for them; paste its answer into the conversation and Ducter remembers it.
+
+A file can be up to 50 MB. If the zip is larger, unzip it and send `memories.json` and
+`projects.json` together in one message. `ducter import` takes a Claude.ai zip or folder too.
+
 ## The official plugins
 
-Open **Settings › 插件 / Plugins**. The **带进来 / Importers** shelf shows what the repositories
-carry: each app's own icon meeting Ducter's page, its name, one line of what it reads, and where it
+Open **Settings › 导入 / Import** (the same rows are on **插件 / Plugins**' **带进来 / Importers**
+shelf). Each importer shows its app's own icon, its name, one line of what it reads, and where it
 comes from (**官方 / Official** for the official repository). Apps whose store is on this computer
-come first and say **这台电脑上有它 / It's on this computer**.
+say **这台电脑上有它 / It's on this computer** and offer **安装 / Install**; an app that isn't here
+says **这台电脑上还没有它 / Not on this computer yet** and offers no install.
 
 The official repository carries **Lody** and other readers. Lody's reader runs your own signed-in
 `lody` command and goes online through it. The other readers say exactly what they read; some open
-a local store read only and never go online. **装上 / Install** opens a sheet that says, one fact
+a local store read only and never go online. **安装 / Install** opens a sheet that says, one fact
 each, what the reader **will** do (every place it reads, every command it starts) and what it
 **won't** (see your conversations with Ducter, change the files it reads, read anywhere else, and
-go online unless it says so), where it comes from and its pinned version. **装上** on that sheet
+go online unless it says so), where it comes from and its pinned version. **安装** on that sheet
 installs it at the commit and content hash the repository pins and brings the conversations in;
 nothing is read before you choose it. Ducter then tells you in the conversation how many came in.
 
-**Settings › 导入 / Import** keeps what was brought in: each installed reader, what it brought and
-when, **再带一次 / Bring in again**, and its updates. With nothing brought in yet it is one card
-that says what can come in and opens Plugins; once something is in, its foot links there for more.
+**Settings › 导入 / Import** keeps what was brought in — each installed reader, what it brought and
+when, **再带一次 / Bring in again**, and its updates — and lists the importers you can still add,
+each with **安装 / Install**. With nothing available and nothing brought in yet it is one card that
+says what can come in and opens Plugins; once something is in, its foot links there for the
+repositories.
 
 If you already brought Lody in when Ducter had a built-in Lody reader, nothing moves: the plugin
 has the same app name and account, so your imported tasks keep their ids and messages. Bringing

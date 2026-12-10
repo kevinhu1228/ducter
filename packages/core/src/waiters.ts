@@ -6,6 +6,9 @@
 //          checkpoint kept here, never in a model.
 //   judge  a check or event plus a yes/no question a cheap model answers over what was fetched,
 //          only when what was fetched changed, and at most once per judgeMinMs.
+//   change a watch (D245): a read-only look diffed by code, no model. D954 (#582): it may
+//          carry a judge, asked only over the items that are new or updated (a "no" marks them
+//          seen and nothing wakes), and a window of hours it looks in (none outside them).
 // `waiter {state:"armed"}` arms it; core appends "fired" (met), "expired" (past `until`) or
 // "cancelled". D145: a wait that can no longer come true (a check's failWhen holds, or the partner
 // cancels it with why) ends "cancelled" with `unmet`, its reason in the user's words; such a
@@ -14,7 +17,9 @@
 // by doubling up to 30 min. Everything is rebuilt from the Log on start, so armed waiters survive
 // a restart; overdue timers fire at once, checks look again soon (staggered).
 import { endedUnmet, PARTNER_WAIT_UNTIL_MS, TASK_WAIT_UNTIL_MS, type Attention, type Bodies, type CheckSpec, type EventSpec, type LogEvent, type Origin, type WaiterView, type WatchBaseline, type WatchSpec } from "@ducter/protocol";
-import { describeChange, diffWatch, snapshot, validateWatch } from "@ducter/protocol/src/watch.ts";
+import { describeChange, diffWatch, itemsFor, snapshot, validateWatch } from "@ducter/protocol/src/watch.ts";
+import type { WatchWindow } from "@ducter/protocol";
+import { validateWindow, windowOpensIn } from "./schedule.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { DEFAULT_EVERY_MS, MAX_BACKOFF_MS, MIN_EVERY_MS, validateCheck } from "@ducter/protocol/src/checks.ts";
 import type { CheckResult } from "@ducter/protocol/src/checks-run.ts";
@@ -55,6 +60,8 @@ export interface ArmInput {
   /** D245: a change watch (kind "change"), and what it saw last when it is re-armed. */
   watch?: WatchSpec;
   baseline?: WatchBaseline;
+  /** D954: a change watch looks only inside these hours. */
+  window?: WatchWindow;
   /** D145: what to say if it can no longer come true (check.failWhen), in the user's words. */
   unmetSays?: string;
 }
@@ -90,6 +97,9 @@ export interface WaiterDeps {
   judgeMinMs?: number;
   /** Delay before the first look after a restart, per waiter (staggered); default 2 s. */
   restartLookMs?: number;
+  /** D982: a timer that is due: how long to hold it first (its task waits on a person),
+   *  or undefined to fire it now. A timer is held once; when the hold ends it fires (the safety wake). */
+  hold?: (w: Bodies["waiter"]) => number | undefined;
 }
 
 const newId = () => "w_" + crypto.randomUUID().replaceAll("-", "").slice(0, 10);
@@ -120,6 +130,7 @@ interface Entry {
   lastJudgeAt?: number;
   checkpoint?: unknown;
   armedAt?: string; // when it was armed: the start of its deadline groove
+  held?: boolean; // D982: a timer already held once (its task waits on a person): it fires next
   baseline?: WatchBaseline; // D245: a change watch's last look
 }
 
@@ -165,6 +176,18 @@ export function createWaiters(opts: WaiterDeps): Waiters {
     log.append({ stream: "channel", origin: why.by ?? "waiter", kind: "waiter", body });
   };
 
+  /** D982: a due timer fires, unless its task waits on a person: then it is held once. */
+  const timerDue = (waiterId: string) => {
+    const a = armed.get(waiterId);
+    if (!a) return;
+    const ms = a.held ? undefined : opts.hold?.(a.w);
+    if (ms !== undefined && ms > 0) {
+      a.held = true;
+      return void after(a, clock.now() + ms, () => timerDue(waiterId), "timer");
+    }
+    close(waiterId, "fired");
+  };
+
   /** A timer that may be longer than setTimeout allows: hops in <= 24.8-day steps. */
   const after = (a: Entry, dueMs: number, fn: () => void, slot: "timer" | "deadline") => {
     const hop = () => {
@@ -182,6 +205,8 @@ export function createWaiters(opts: WaiterDeps): Waiters {
     if (stopped || !armed.has(a.w.waiterId)) return;
     if (a.timer !== undefined) clock.clearTimeout(a.timer);
     a.nextLookAt = clock.now() + ms;
+    // D954: a look that would fall outside the watch's hours waits for them to open.
+    if (a.w.window) a.nextLookAt += windowOpensIn(a.w.window, a.nextLookAt);
     after(a, a.nextLookAt, () => void lookOnce(a), "timer");
   };
 
@@ -215,8 +240,11 @@ export function createWaiters(opts: WaiterDeps): Waiters {
   }
 
   /** D245: a change watch's look: no model; it fires only when what it sees differs from last time. */
-  async function lookChange(a: Entry): Promise<void> {
+  async function lookChange(a: Entry, asked = false): Promise<void> {
     const w = a.w;
+    // D954: outside its hours it doesn't look (Look now still does): what comes meanwhile
+    // is new at the first look after they open.
+    if (w.window && !asked && windowOpensIn(w.window, clock.now()) > 0) return scheduleLook(a, 0);
     const got = opts.fetchWatch ? await opts.fetchWatch(w.watch!, { taskId: w.taskId }) : ({ ok: false, error: "watches can't run here" } as const);
     if (!armed.has(w.waiterId)) return;
     a.looks++;
@@ -245,6 +273,36 @@ export function createWaiters(opts: WaiterDeps): Waiters {
       return scheduleLook(a, every(w));
     }
     const said = describeChange(d, seen);
+    // D954: a judged watch asks the cheap model about the new and updated items only. A
+    // "no" marks them seen (never judged again) and nothing wakes; a judge that can't answer
+    // wakes the round as a watch without one would (an item is never lost to a failed judge).
+    if (w.judge && !d.unsure) {
+      const ids = [...d.added, ...d.updated];
+      let verdict: { met: boolean; reason: string } | undefined;
+      let unjudged = "";
+      if (!ids.length) verdict = { met: false, reason: "nothing new or updated" };
+      else if (!judge) unjudged = "not judged: no judge here";
+      else {
+        try {
+          const data = itemsFor(got.data, w.watch!, ids, JUDGE_DATA_MAX) || said.detail;
+          verdict = await judge({ condition: w.reason, question: w.judge, data });
+        } catch (err) {
+          unjudged = `not judged: ${(err as Error).message}`;
+        }
+        if (!armed.has(w.waiterId)) return;
+      }
+      if (verdict && !verdict.met) {
+        a.baseline = seen.baseline;
+        a.lastSummary = clip(`${said.observed}; the judge says no: ${clip(verdict.reason, 120)}`);
+        record(a, { ok: true, met: false, summary: a.lastSummary, checkpoint: seen.baseline });
+        return scheduleLook(a, every(w));
+      }
+      a.baseline = seen.baseline;
+      const observed = clip(verdict ? `${said.observed}; the judge says ${clip(verdict.reason, 120)}` : `${said.observed} (${unjudged})`);
+      a.lastSummary = observed;
+      record(a, { ok: true, met: true, summary: observed, checkpoint: seen.baseline });
+      return close(w.waiterId, "fired", observed, { detail: said.detail });
+    }
     // A look it can't trust keeps what it saw before: if the source comes back, nothing changed.
     if (!d.unsure) a.baseline = seen.baseline;
     a.lastSummary = said.observed;
@@ -259,13 +317,13 @@ export function createWaiters(opts: WaiterDeps): Waiters {
     close(w.waiterId, "cancelled", a.lastReadable ?? a.lastSummary, { cantTell: why, ...(!w.taskId ? { unmet: w.unmetSays ?? words(CANT_TELL, langOfText(w.reason)).unmet } : {}) });
   }
 
-  async function lookOnce(a: Entry): Promise<void> {
+  async function lookOnce(a: Entry, asked = false): Promise<void> {
     if (a.busy || stopped) return;
     a.busy = true;
     const w = a.w;
     if (kindOf(w) === "change") {
       try {
-        await lookChange(a);
+        await lookChange(a, asked);
       } catch (err) {
         a.lastSummary = (err as Error).message;
         record(a, { ok: false, met: false, summary: clip((err as Error).message), error: clip((err as Error).message) });
@@ -355,7 +413,7 @@ export function createWaiters(opts: WaiterDeps): Waiters {
     if (kind === "timer") {
       if (!w.at) return; // task-only waiter: closed when the task finishes
       const due = Date.parse(w.at);
-      after(a, Number.isNaN(due) ? clock.now() : due, () => close(w.waiterId, "fired"), "timer");
+      after(a, Number.isNaN(due) ? clock.now() : due, () => timerDue(w.waiterId), "timer");
       return;
     }
     scheduleLook(a, firstLookMs);
@@ -436,12 +494,20 @@ export function createWaiters(opts: WaiterDeps): Waiters {
       if (input.watch) {
         const v = validateWatch(input.watch);
         if (!v.ok) throw new Error(v.error);
-        if (input.at || input.check || input.event || input.judge) throw new Error("a change watch stands alone: no time, check, event or judge with it");
+        // D954: a watch may carry a judge (asked over its new items) and its hours; never a time, check or event.
+        if (input.at || input.check || input.event) throw new Error("a change watch stands alone: no time, check or event with it (a judge and a window may come with it)");
+        if (input.window) {
+          const bad = validateWindow(input.window);
+          if (bad) throw new Error(bad);
+          body.window = { from: input.window.from, to: input.window.to, tz: input.window.tz };
+        }
+        if (input.judge?.trim()) body.judge = clip(input.judge.trim(), 300);
         body.watch = input.watch;
         body.kind = "change";
         body.everyMs = Math.max(minEvery, input.everyMs ?? DEFAULT_EVERY_MS);
         if (input.baseline) body.baseline = input.baseline;
       } else if (input.check || input.event) {
+        if (input.window) throw new Error("a window of hours is for a change watch only");
         if (input.check) {
           const v = validateCheck(input.check);
           if (!v.ok) throw new Error(v.error);
@@ -483,7 +549,7 @@ export function createWaiters(opts: WaiterDeps): Waiters {
       const a = armed.get(waiterId);
       if (!a || kindOf(a.w) === "timer") return false;
       if (a.timer !== undefined) clock.clearTimeout(a.timer), (a.timer = undefined);
-      await lookOnce(a);
+      await lookOnce(a, true);
       return true;
     },
     cancel(waiterId, why) {

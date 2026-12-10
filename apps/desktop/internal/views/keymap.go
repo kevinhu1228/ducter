@@ -23,13 +23,17 @@ var keymap = []struct {
 }{
 	{"keys.g.any", []keymapRow{
 		{"keys.find", "⌘K"}, {"keys.compose", "⌘L"}, {"keys.new", "⌘N"}, {"keys.conv", "⌘1"}, {"keys.onhand", "⌘2"}, {"keys.devices", "⌘3"},
-		{"keys.past", "⌘Y"}, {"keys.settings", "⌘,"}, {"keys.nth", "⌃1–⌃9"}, {"keys.partner", "⌥⌘1–⌥⌘4"}, {"keys.up", "esc"}, {"keys.this", "⌘/"}, {"keys.density", "⌘⇧D"},
+		{"keys.past", "⌘Y"}, {"keys.settings", "⌘,"}, {"keys.nth", "⌃1–⌃9"}, {"keys.partner", "⌥⌘1–⌥⌘8"}, {"keys.up", "esc"}, {"keys.this", "⌘/"}, {"keys.density", "⌘⇧D"},
 	}},
 	{"keys.g.task", []keymapRow{{"keys.walk", "⌘⇧[ ⌘⇧]"}, {"keys.cols", "⌃Tab"}, {"keys.beside", "⌘\\"}, {"keys.bench", "⌥⌘B"}}},
 	{"keys.g.list", []keymapRow{
 		{"keys.list.walk", "j k \x1e \x1f"}, {"keys.list.open", "\r"}, {"keys.list.pick", "x"}, {"keys.list.extend", "⇧\x1e ⇧\x1f"}, {"keys.list.all", "⌘A"},
 		{"keys.list.find", "/"}, {"keys.list.project", "g p"}, {"keys.list.state", "g s"}, {"keys.list.end", "e"}, {"keys.list.pause", "p"},
 		{"keys.list.move", "m"}, {"keys.list.agent", "a"}, {"keys.list.drop", "⌘delete"}, {"keys.list.help", "?"},
+	}},
+	// D966: 在任务栏里 / In the sidebar.
+	{"sidebar.keys", []keymapRow{
+		{"keys.sb.next", "⌘J"}, {"keys.sb.pin", "⇧P"}, {"keys.sb.group", "⇧G"}, {"keys.sb.todo", "⇧T"}, {"keys.sb.move", "⌥\x1e ⌥\x1f"}, {"keys.sb.toggle", "⌃⌘S"},
 	}},
 	{"keys.g.find", []keymapRow{
 		{"keys.rows", "⌃N ⌃P"}, {"keys.open", "\r"}, {"keys.continue", "⌘\r"}, {"keys.redo", "⌥\r"}, {"keys.seed", "⇧⌘\r"},

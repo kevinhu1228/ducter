@@ -1,4 +1,4 @@
-// D746: a Go that would reach other people never applies itself unread, and never while another
+// D984: a Go that would reach other people never applies itself unread, and never while another
 // AI's findings are still on its card. The case it exists for: a push-and-PR card asked at 17:53,
 // whose second look still had an open finding, went by its ten-minute default at 18:03 and opened
 // the PR. The kept permission (D499) answers no such card either.

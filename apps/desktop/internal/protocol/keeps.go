@@ -2,7 +2,7 @@ package protocol
 
 import "encoding/json"
 
-// D511: 照看 / Looking after (packages/protocol/src/keeps.ts). A Keep is
+// D511: Auto (packages/protocol/src/keeps.ts). A Keep is
 // something the person asked Ducter to look after over time: a routine, a task
 // in rounds and a helper are each one. On hand gives each Keep on or paused
 // its own sheet (OnHand.Keeps); a tap opens its page (keep → keep_result).
@@ -14,6 +14,8 @@ type KeepWake struct {
 	Kind    string `json:"kind"`
 	EveryMs int64  `json:"everyMs,omitempty"`
 	Words   string `json:"words,omitempty"`
+	// Does is what an inbox Auto's own timed round does (D892).
+	Does string `json:"does,omitempty"`
 }
 
 // KeepItem is one thing a Keep holds now: At is work, rest, you (waits for
@@ -85,6 +87,54 @@ type KeepEditLine struct {
 	By    string     `json:"by"`
 	Edits []KeepEdit `json:"edits"`
 	Undo  bool       `json:"undo,omitempty"`
+	// D829: By "file": the commit that changed it, or it was bound to a
+	// file (Bound), or its file was deleted and it stopped (Gone).
+	File *KeepEditFile `json:"file,omitempty"`
+}
+
+// KeepEditFile is what a line from a Keep's file says (D829, research/266).
+type KeepEditFile struct {
+	Commit string         `json:"commit,omitempty"`
+	Bound  *KeepSpecWhere `json:"bound,omitempty"`
+	Gone   bool           `json:"gone,omitempty"`
+}
+
+// KeepSpecWhere is a file in a repository.
+type KeepSpecWhere struct {
+	Repo string `json:"repo"`
+	Path string `json:"path"`
+}
+
+// AutoStanding is how one Auto stands against its file (D831,
+// design/auto.md §5.5): the contract's own fields and JSON names
+// (packages/protocol/src/auto.ts). Kind picks what the page says; PR is the
+// pull request it names, Fields what differs, Waits what a newer file waits
+// for, Commit and Line what it runs and what doesn't read, and Why: the
+// pause's reason.
+type AutoStanding struct {
+	Kind   string   `json:"kind"`
+	PR     int      `json:"pr,omitempty"`
+	Fields []string `json:"fields,omitempty"`
+	Waits  string   `json:"waits,omitempty"`
+	Commit string   `json:"commit,omitempty"`
+	Line   int      `json:"line,omitempty"`
+	Error  string   `json:"error,omitempty"`
+	Why    string   `json:"why,omitempty"`
+	To     string   `json:"to,omitempty"`
+	Days   int      `json:"days,omitempty"`
+}
+
+// KeepSpecFact is the one fact a bound Keep's page shows: where its rules
+// live and at which commit; Waits: a newer version waits ("go": for the
+// keeper's Go, "broken": it doesn't read); Standing: how it stands against
+// the file now (D831, design/auto.md §5.5).
+type KeepSpecFact struct {
+	Repo     string        `json:"repo"`
+	Path     string        `json:"path"`
+	Commit   string        `json:"commit,omitempty"`
+	URL      string        `json:"url"`
+	Waits    string        `json:"waits,omitempty"`
+	Standing *AutoStanding `json:"standing,omitempty"`
 }
 
 // KeepLine is a Keep's last change in one sentence.
@@ -126,7 +176,7 @@ type KeepSheet struct {
 	NoEnd     bool     `json:"noEnd,omitempty"`
 	RoundsRun int      `json:"roundsRun"`
 	PausedWhy string   `json:"pausedWhy,omitempty"`
-	// PausedBy (D661, research/245 §3.3): who paused it; a system pause is an ask.
+	// PausedBy (D661, private research, 2026-11-27 §3.3): who paused it; a system pause is an ask.
 	PausedBy string `json:"pausedBy,omitempty"`
 	// RoutineID (D661): a paused routine and its one decision are one item.
 	RoutineID   string          `json:"routineId,omitempty"`
@@ -175,6 +225,25 @@ type KeepPage struct {
 	Agent    string          `json:"agent,omitempty"`
 	// D609: every hand-off this helper has held, its states included (手上的事 grouped by state).
 	Handoffs []HandoffLine `json:"handoffs"`
+	// D829: where its rules live (a file in a repository) and at which commit.
+	Spec *KeepSpecFact `json:"spec,omitempty"`
+	// D837: the quiet rules that take what one teammate in one chat app
+	// hands it, without asking again; removable here.
+	TakesFrom []TeamHandRule `json:"takesFrom,omitempty"`
+	// D890: 准备好了吗 / Ready check, as its last check said it.
+	Ready *AutoReady `json:"ready,omitempty"`
+	// D893: the chat-app channels whose people can hand this Auto work, and whether
+	// one can be connected here now.
+	Groups *KeepGroups `json:"groups,omitempty"`
+}
+
+// TeamHandRule (D837): an Auto takes what this teammate in this chat app hands it.
+type TeamHandRule struct {
+	ID   string `json:"id"`
+	Chat string `json:"chat"`
+	Who  string `json:"who"`
+	Text string `json:"text"`
+	At   string `json:"at"`
 }
 
 // CanEdit is whether the page lets the person change field in place.
@@ -210,6 +279,71 @@ type KeepChange struct {
 	Address      string  `json:"address,omitempty"`
 	// D620: on, off, or new (a fresh URL; the old one stops at once).
 	Bell string `json:"bell,omitempty"`
+	// D837: the page's 移除 / Remove on the quiet rule that takes what a teammate hands it.
+	HandRuleRemove string `json:"handRuleRemove,omitempty"`
+	// D893: 连上 / Connect a Slack channel (its id), or 移除 / Remove one connected here.
+	GroupConnect *KeepGroupConnect `json:"groupConnect,omitempty"`
+	GroupRemove  string            `json:"groupRemove,omitempty"`
+}
+
+// KeepGroupConnect (D893) is the channel the picker connects.
+type KeepGroupConnect struct {
+	Kind string `json:"kind"`
+	Chat string `json:"chat"`
+}
+
+// KeepGroups (D893): an Auto's connected channels; Slack is "ready", "update" (its
+// app lacks a scope a binding needs) or "off" (not connected to Ducter).
+type KeepGroups struct {
+	List  []KeepGroup `json:"list"`
+	Slack string      `json:"slack"`
+}
+
+// KeepGroup is one channel: its name as people see it, its chat app, where its row came from
+// ("app" or "file"), replaced by a file's row, and what its people handed in.
+type KeepGroup struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	App      string `json:"app"`
+	From     string `json:"from"`
+	Replaced bool   `json:"replaced,omitempty"`
+	Handed   int    `json:"handed,omitempty"`
+}
+
+// ChatGroupsReq is chat_groups: the channels an Auto's page may connect.
+type ChatGroupsReq struct {
+	T    string `json:"t"`
+	Kind string `json:"kind"`
+}
+
+// ChatGroupPick is one channel the picker offers.
+type ChatGroupPick struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Private bool   `json:"private,omitempty"`
+	Member  bool   `json:"member"`
+	URL     string `json:"url"`
+	Bound   string `json:"bound,omitempty"`
+}
+
+// ChatGroupsFrame is chat_groups' answer.
+type ChatGroupsFrame struct {
+	T      string          `json:"t"`
+	Kind   string          `json:"kind"`
+	OK     bool            `json:"ok"`
+	List   []ChatGroupPick `json:"list,omitempty"`
+	App    string          `json:"app,omitempty"`
+	Update bool            `json:"update,omitempty"`
+	Reason string          `json:"reason,omitempty"`
+}
+
+func decodeChatGroups(data []byte, f ServerFrame) (ServerFrame, error) {
+	var g ChatGroupsFrame
+	if err := json.Unmarshal(data, &g); err != nil {
+		return f, err
+	}
+	f.ChatGroups = &g
+	return f, nil
 }
 
 // KeepChangeReq is keep_change: an edit on a Keep's page (Undo: it puts back
@@ -265,15 +399,23 @@ func decodeKeepEdit(data []byte, f ServerFrame) (ServerFrame, error) {
 
 // KeepCard is the receipt under the partner's words when a Keep was made.
 type KeepCard struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	When      string `json:"when"`
-	Speaks    string `json:"speaks,omitempty"`
-	Until     string `json:"until,omitempty"`
-	Where     string `json:"where,omitempty"`
-	First     string `json:"first,omitempty"`
-	FirstEver bool   `json:"firstEver,omitempty"`
-	Undone    bool   `json:"undone,omitempty"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	When  string `json:"when"`
+	// Also is an inbox Auto's own times and what it does then (D892).
+	Also      *KeepCardAlso `json:"also,omitempty"`
+	Speaks    string        `json:"speaks,omitempty"`
+	Until     string        `json:"until,omitempty"`
+	Where     string        `json:"where,omitempty"`
+	First     string        `json:"first,omitempty"`
+	FirstEver bool          `json:"firstEver,omitempty"`
+	Undone    bool          `json:"undone,omitempty"`
+}
+
+// KeepCardAlso is an inbox Auto's second wake on its receipt card.
+type KeepCardAlso struct {
+	When string `json:"when"`
+	Does string `json:"does,omitempty"`
 }
 
 // TaskKeep names the Keep a task is a round or an item of.

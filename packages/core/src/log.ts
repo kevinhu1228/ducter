@@ -18,7 +18,7 @@ export interface SqliteLog extends LogStore {
   close(): void;
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const CANDIDATES = 50; // per ranked list, before fusion
 
 interface Row {
@@ -34,8 +34,8 @@ interface Row {
 
 const MAX_INDEXED_CHARS = 16_000;
 
-/** Views derived from other events, never searched: a hit lands on the source (D653's subject card restates a report). */
-const DERIVED_KINDS = new Set(["subject_card", "subject_info"]);
+/** Views with no words of their own to search: a hit lands on the source (D667's info line has none). D838: a task card's title and line are searchable in the conversation. */
+const DERIVED_KINDS = new Set(["subject_info"]);
 
 /** Collects searchable text from an event body (skips raw harness payloads). */
 export function textOf(body: unknown): string {
@@ -91,6 +91,22 @@ export function openLog(opts: { path: string; persona: string; clock?: Clock }):
       // Back-fill the bigram index from the text the trigram index already holds.
       const add = db.prepare("INSERT INTO events_bg (rowid, text) VALUES (?, ?)");
       for (const r of db.query("SELECT rowid, text FROM events_fts").all() as { rowid: number; text: string }[]) add.run(r.rowid, indexText(r.text));
+      db.exec("PRAGMA user_version = 1");
+    })();
+  }
+  if (version < 2) {
+    // D838: the conversation's task cards became searchable (their title and line). A Log written
+    // before this never indexed them: index every one now, so an older card is found too.
+    db.transaction(() => {
+      const rows = db.query("SELECT seq, body FROM events WHERE kind = 'subject_card'").all() as { seq: number; body: string }[];
+      const addFts = db.prepare("INSERT INTO events_fts (rowid, text) VALUES (?, ?)");
+      const addBg = db.prepare("INSERT INTO events_bg (rowid, text) VALUES (?, ?)");
+      for (const r of rows) {
+        const text = textOf(JSON.parse(r.body));
+        if (!text) continue;
+        if (!db.query("SELECT 1 AS one FROM events_fts WHERE rowid = ?").get(r.seq)) addFts.run(r.seq, text);
+        if (!db.query("SELECT 1 AS one FROM events_bg WHERE rowid = ?").get(r.seq)) addBg.run(r.seq, indexText(text));
+      }
       db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     })();
   }
@@ -245,7 +261,7 @@ export function openLog(opts: { path: string; persona: string; clock?: Clock }):
     forgetIn(seq, body) {
       // D327: the one exception to append-only. The person told Ducter to forget what it read from
       // outside the conversation (their agents' records) and showed them; their words and the
-      // partner's are never rewritten. D651 (research/246): content brought in from another
+      // partner's are never rewritten. D651 (private research, 2026-11-28): content brought in from another
       // app is the one further case — it is the person's own words said elsewhere, read from
       // outside, so removing that source forgets them too (phase 2's removal). The search
       // indexes forget it too.

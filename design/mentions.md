@@ -77,11 +77,42 @@ very start of the words (an agent reads a command there).
 
 **The hand-over's note** (D734, #295 phase 3): **给{name}的话 / A note for {name}** is the same shared composer: `/` lists the skills of the agent Who names on the computer Where names, as references only (no commands: the note becomes briefs), or the home's own skills under **你的技能 / Your skills** while the usual agent is left to pick; `@` lists the home's tasks, Keeps, partners, PRs and issues. On Go the references still in the note ride as `pile_hand.noteRefs`, and every brief the hand-over writes reads them fenced right after the person's note.
 
+**A skill on another computer** (D798, RFC #386): the computer a task runs on is settled by the
+runner's pick, after the words are written, so a skill reference's SKILL.md line is made right
+there, in one place for every way words reach a task (a New task, each brief of a hand-over, a note
+told to a running lead). When the task's computer lists the skill itself (its own catalog, read by
+`/`), the line points at that copy, as before. When the skill was read on the home and the task
+runs elsewhere, the line becomes the skill's SKILL.md text, fenced and indented inside the block, at
+most 16,000 characters (`SKILL_CARRY_MAX`; a longer one carries its head and says how much came);
+if the skill's folder holds scripts, one line says they stay on the home and were not brought, and
+if it holds other files (references, templates), another line says those stayed too (D894).
+A skill read on another worker only is said to be there, never given as a path the task can't
+read. Nothing is written into that computer's skill folders (D17), and nothing here needs Nowledge
+Mem. Routing skills per task, bare workers and script-bearing skills wait in `todo.md`.
+
 Which agent offers what is the registry's `nativeCommands` (harness-facts.ts), read at runtime
-through OAR's inventories (a worker's through its own `inventory` op, D703 #295) and cached
-five minutes per task, agent and computer: a `/switch` to another agent or computer is a new key
-at once, and a read that couldn't happen (a worker away, a place not yet provisioned) shows only
-the fixed ones for that `/` and is never kept — the next `/` asks again.
+through OAR's inventories (a worker's through its own `inventory` op, D703 #295), keyed per task,
+agent and computer: a `/switch` to another agent or computer is a new key at once.
+
+**A / never waits on a read (D782).** A cold read is slow: the author's Claude Code with 274
+commands took 9 to 20 s alone and over 20 s beside other reads. So the home answers within a short
+grace with what it already knows, says `pending` while the read runs, and sends the full answer
+once under the same request id. What it knows, best first:
+
+1. this task's last catalog, however old (read again behind it after five minutes), kept across
+   restarts (`<data>/catalogs.json`);
+2. the last catalog another task of the same agent on the same computer read, without its folder's
+   own rows (a project's skill or command);
+3. that agent's own group of the person's skills from the home's list, in its form (Claude Code's as
+   `/name`);
+4. over any of them, the commands the task's live session announced when it started (Claude Code's
+   system/init `slash_commands`): every name at once, with the catalog's descriptions.
+
+A read that couldn't happen (a worker away, a place not yet provisioned) is never kept; two / at
+once share one read. The partner's / (the home's skills) and New task's and the hand-over note's
+/ answer the same way. The selection is a row, not a position, so the list filling in never moves
+it; while the read runs one quiet line stands at the foot, **还在读 {agent} 的命令… / Still reading
+{agent}'s commands…**.
 
 | Agent | Offered | Not offered, and why |
 |---|---|---|
@@ -90,6 +121,7 @@ the fixed ones for that `/` and is never kept — the next `/` asks again.
 | pi | its prompt templates, `/skill:name`, `/compact` | — |
 | DeepSeek Harness | `/compact`, `/model`, `/effort`; its skills as references (no verified way to run one by name) | nothing else: its skills are not dressed up as commands |
 | Antigravity | `/model`, `/effort`; its skills as references (a sign-in may be needed to list them; no verified way to run one by name) | `/compact`: OAR says it is unverified |
+| A person's own ACP agent (a plugin, D763) | exactly the commands it announced in this session (`available_commands_update`, replaced whole on each one), read live from the session and never cached; none before it announces any (D769) | Ducter's `/model`, `/effort`, `/compact` (none reaches it) and skills (no verified form) |
 
 ## The popover: one shared control
 
@@ -101,8 +133,10 @@ without taking the focus from the words. It stands above the caret on the clay m
 is no room above); its keys' footer always stands inside it while the rows scroll. Every glyph is
 in one ink: the list finds things, On hand says how they stand. On a phone or under 560 wide it is a
 sheet docked over the composer with only a grabber and 收起 / Close over the first group's name (S4
-at most between them; the group names say what it holds), rows 48 tall. While the home answers it breathes and says so
-(在找… / 在读 Claude Code 的命令…); nothing found says the words typed.
+at most between them; the group names say what it holds), rows 48 tall. While the home answers and nothing is listed yet
+it breathes and says so (在找… / 在读 Claude Code 的命令…); a list that stands while the agent's
+catalog is still read carries one quiet line at its foot instead (D782); nothing found says
+the words typed.
 
 ## Quotes are not references (#307)
 
@@ -118,7 +152,8 @@ and its escaping and nothing else; a quote never becomes a `Ref`.
 - No command is offered that would reach the agent as plain words when the person meant a command.
   A skill on an agent with no verified native form is offered as a **skill reference** — a chip
   carrying the skill's name, description and its SKILL.md path on the computer the task runs on
-  (read there and followed, fenced in `<ducter-refs>`), labeled a skill, never a command; and in
+  (read there and followed, fenced in `<ducter-refs>`; its text instead when that computer can't
+  read the path, D798), labeled a skill, never a command; and in
   New task's words every skill is a reference, because the words become a brief.
 - A `/command` the person actually typed stays the message's first word: a note Ducter would
   prepend (what the user changed in the workbench, what waits for the next turn after a

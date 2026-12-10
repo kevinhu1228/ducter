@@ -1,7 +1,8 @@
 // D206: making a picture ready and sending it up (no JSX, so app.ts and its tests import it).
 // See media.tsx for the whole story.
 import { MEDIA_LIMITS, type MediaRef } from "@ducter/protocol";
-import { A } from "./app.ts";
+import type { PartnerPose } from "@ducter/protocol/src/partners.ts";
+import { A, type Wear } from "./app.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -196,5 +197,8 @@ export interface ViewerState {
   ctx: ViewCtx;
   /** The tile it grew out of (for the way back). */
   from?: DOMRect;
+  /** D867: the viewer holds a figure card's poses instead of pictures (items is empty):
+   *  the card they stand on, whose they are, the figure they wear, and the states in the card's order. */
+  poses?: { card: string; name: string; wear: Wear; list: PartnerPose[]; /** which copy of the card it opened from */ nth?: number };
 }
 

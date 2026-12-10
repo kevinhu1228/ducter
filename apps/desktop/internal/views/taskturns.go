@@ -47,6 +47,9 @@ const (
 	// a chip's in it.
 	stepRowH  = 28
 	stepChipH = 20
+	// stepPillH is a turn's work head as a pill (D677): a row's height less
+	// its air, so the pill is no taller than the rows it folds.
+	stepPillH = 24
 	// stepTail is how many of a long stretch's rows show under "前面还有
 	// n 步" (D530), which opens the rest in place.
 	stepTail = 8
@@ -151,6 +154,9 @@ func (a *App) turn(c *ui.Context, task *store.Task, tu *Turn, queued, live bool)
 			if p.By == "you" {
 				label = a.L.T("task.asked.you")
 			}
+			if p.By == "agent" { // D813: a subagent's own conversation
+				label = a.L.T("agent.asked", harnessName(task.Harness()))
+			}
 			a.promptCard(c, task, p, label)
 			a.recalledLine(c, task)
 		case "partner":
@@ -219,6 +225,7 @@ func (a *App) turn(c *ui.Context, task *store.Task, tu *Turn, queued, live bool)
 			}
 		}
 	}
+	var prev *Block
 	for i := from; i < len(tu.Body); i++ {
 		b := &tu.Body[i]
 		if i < folded && !saidOut(b) {
@@ -233,8 +240,28 @@ func (a *App) turn(c *ui.Context, task *store.Task, tu *Turn, queued, live bool)
 			}
 			continue
 		}
-		ui.Column(c.Key(fmt.Sprintf("b:%s:%d", b.K, b.Seq))).Gap(t.S1).MinWidth(0).Children(func() { a.block(c, task, b) })
+		col := ui.Column(c.Key(fmt.Sprintf("b:%s:%d", b.K, b.Seq))).Gap(t.S1).MinWidth(0)
+		// Rows of the one grammar that follow rows stand as one list, the
+		// rows' own rhythm, never the 12 between the agent's items.
+		if rowLike(task, b) && prev != nil && rowLike(task, prev) {
+			col.Margin(-t.S3, 0, 0, 0)
+		}
+		col.Children(func() { a.block(c, task, b) })
+		prev = b
 	}
+}
+
+// rowLike: a block drawn as rows of the transcript's one grammar (steps,
+// saved progress, a report that only said the result again).
+func rowLike(task *store.Task, b *Block) bool {
+	switch b.K {
+	case "steps", "saved":
+		return true
+	case "report":
+		r, _ := resultsFor(task)
+		return r.again[b.Seq] && !againOpen[fmt.Sprintf("%s:again-report:%d", task.ID, b.Seq)]
+	}
+	return false
 }
 
 // promptCard is the brief, or what the partner passed on: a quiet sunken
@@ -284,8 +311,11 @@ func (a *App) promptCard(c *ui.Context, task *store.Task, b *Block, label string
 
 // recalledLine is D617's quiet line under the brief: what memory brought into
 // the first turn. One muted line with a chevron unfolds into the memories' titles;
-// a title opens Settings › 记忆 on that memory (Mem has no per-memory deep link),
-// and 这条不对 sends the partner a message naming its id.
+// a title opens Settings › 记忆 on that memory (Mem has no per-memory deep link).
+// D895 (#529): 修正这条记忆 fixes it in place, as the 想起了 card's 改 does (D708): the row
+// becomes the shared multi-line field with 改好 and 取消, the words go back to Nowledge Mem
+// (D652's replace), the row waits for Mem, a refusal says why, and the corrected words show
+// with 你改过. Nothing is sent to the conversation.
 func (a *App) recalledLine(c *ui.Context, task *store.Task) {
 	t := a.T
 	notes := task.Recalled
@@ -310,24 +340,100 @@ func (a *App) recalledLine(c *ui.Context, task *store.Task) {
 		ui.Grid(c.Key(key+":list")).FillWidth().ColumnTracks(ui.Fr(1), ui.FitContent()).GapX(t.S3).GapY(t.S1).Children(func() {
 			for i, n := range notes {
 				row := fmt.Sprintf("%s:%d", key, i)
-				if n.ID != "" {
-					if a.quietLink(c, row, n.Title, a.L.T("task.recalled.open")) {
-						a.openMemory(n.ID, n.Title)
-					}
-				} else {
+				if n.ID == "" {
 					uiText(c, n.Title).FontSize(t.SM).TextColor(t.InkSoft).MinWidth(0).Shrink(1)
-				}
-				if n.ID != "" {
-					if a.quietButton(c, row+":wrong", a.L.T("task.recalled.wrong"), n.Title, false, 0) {
-						a.correctMemory(n.ID, n.Title)
-					}
-				} else {
 					// Keep the right column: a title with no id still has no action there.
 					ui.Box(c).Size(0, 0)
+					continue
 				}
+				a.recalledRow(c, row, n.ID, n.Title)
 			}
 		})
 	})
+}
+
+// recalledRow is one memory the task was given, in the recalled grid's two columns (D895): its
+// title and 修正这条记忆, or the editor across both, or the wait, or 你改过 once Mem took it.
+func (a *App) recalledRow(c *ui.Context, row, givenID, givenTitle string) {
+	t := a.T
+	ps := &a.memPage
+	id, title := givenID, givenTitle
+	fx, fixed := ps.fixedHere[givenID]
+	if fixed {
+		id, title = fx.ID, fx.Title
+	}
+	if ps.taskFix == row {
+		ui.Column(c.Key(row+":fix")).ColumnSpan(2).FillWidth().Gap(t.S2).Padding(t.S1, 0, t.S2, 0).Children(func() {
+			ui.TextArea(c.Key(row+":field"), &ps.taskFixText).Lines(2, 6).Label(a.L.T("learned.fix")).AutoFocus().
+				FontSize(t.SM).Padding(t.S2, t.S3).Radius(t.RadiusSM).
+				Background(t.SurfaceSunken).Border(1, t.LineSoft).TextColor(t.Ink).
+				OnTextKey(func(k ui.TextKey) bool {
+					switch {
+					case k.Key == ui.KeyEnter && k.Mods == 0:
+						a.saveTaskMemFix(id, title)
+						return true
+					case k.Key == ui.KeyEscape:
+						ps.taskFix = ""
+						return true
+					}
+					return false
+				})
+			// D533/D708: the editor's one row, primary first on the left (disabled until the
+			// words changed), the quiet Cancel after it.
+			words := strings.Join(strings.Fields(ps.taskFixText), " ")
+			changed := words != "" && words != title
+			ui.Row(c).Gap(t.S2).AlignItems(ui.Center).Children(func() {
+				if a.buttonForState(c, a.L.T("recall.fix.save"), title, btnPrimary, t.ControlSM, t.Surface, !changed) && changed {
+					a.saveTaskMemFix(id, title)
+				}
+				if a.quietButton(c, row+":fixcancel", a.L.T("learned.cancel"), title, false, 0) {
+					ps.taskFix = ""
+				}
+			})
+		})
+		return
+	}
+	if a.quietLink(c, row, title, a.L.T("task.recalled.open")) {
+		a.openMemory(id, title)
+	}
+	// The action column's one cell, at the column's right edge whatever its width.
+	ui.Row(c.Key(row + ":act")).JustifySelf(ui.End).AlignItems(ui.Center).Children(func() {
+		switch {
+		case ps.busy == id && ps.busyOp == "fix":
+			// D652: the row waits; the partner's word comes only after Nowledge Mem answered.
+			ui.Row(c).Gap(t.S1 + 2).AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Size(14, 14).Shrink(0).Center().AccessHidden(true).Children(func() { ui.Spinner(c).Size(13, 13) })
+				uiText(c, a.L.T("mem.done.wait")).FontSize(t.SM).TextColor(t.InkMuted)
+			})
+		case fixed:
+			ui.Row(c).Gap(t.S1).AlignItems(ui.Center).Children(func() {
+				a.glyph(c, 14, drawCheck(t.Done.Ink))
+				uiText(c, a.L.T("learned.fixed")).FontSize(t.SM).TextColor(t.Done.Ink)
+			})
+		default:
+			if a.quietButton(c, row+":wrong", a.L.T("task.recalled.wrong"), title, false, 0) {
+				ps.taskFix, ps.taskFixText = row, title
+			}
+		}
+	})
+	if ps.failed == id && ps.failedOp == "fix" {
+		why := ps.failedWhy
+		if why == "" {
+			why = "refused"
+		}
+		uiText(c, memFailLine(a, "fix", why)).ColumnSpan(2).FontSize(t.SM).TextColor(t.Failed.Ink).LineHeight(a.leading(1.5))
+	}
+}
+
+// saveTaskMemFix is the task row's 改好 (D895): the words the person left go to Mem, or no change.
+func (a *App) saveTaskMemFix(id, title string) {
+	ps := &a.memPage
+	words := strings.Join(strings.Fields(ps.taskFixText), " ")
+	ps.taskFix = ""
+	if words == "" || words == title {
+		return
+	}
+	a.memFix(id, words, "")
 }
 
 // block is one thing in the agent's answer.
@@ -350,7 +456,7 @@ func (a *App) block(c *ui.Context, task *store.Task, b *Block) {
 		case "compacted", "interrupted":
 			a.divider(c, a.noteLine(b))
 			return
-		case "switched", "retuned", "moved":
+		case "switched", "retuned", "moved", "account", "account_other":
 			// D282: who does it changed inside the task: one hairline, its time apart (D291).
 			a.dividerTip(c, a.switchLine(task, b), clock(a.tsOf(task, b.Seq)), "")
 			return
@@ -641,6 +747,23 @@ func (a *App) liveWords(blocks []Block) string {
 // spinner: the current step in plain words and that step's time, 「正在跑命令，
 // 42 秒」; with no step under way, 「还在做，这一轮 5 分 1 秒」 (the turn's total
 // only labeled). A retry says itself here instead.
+// workingLineShows: the working line draws anything (not while the live
+// step's own row says it).
+func (a *App) workingLineShows(task *store.Task, turns []Turn, blocks []Block) bool {
+	_, seq := a.footWords(blocks)
+	if seq == 0 {
+		return true
+	}
+	if n := len(blocks); n > 0 && blocks[n-1].K == "note" && blocks[n-1].Say == "retry" {
+		return true
+	}
+	if len(turns) == 0 {
+		return false
+	}
+	tu := &turns[len(turns)-1]
+	return workEnd(tu, true) > 0 && a.open[fmt.Sprintf("turn:%s:%d", task.ID, tu.Seq)+":shut"]
+}
+
 func (a *App) workingLine(c *ui.Context, task *store.Task, turns []Turn, blocks []Block) {
 	t := a.T
 	doing, seq := a.footWords(blocks)
@@ -850,6 +973,10 @@ func drawDown(col ui.Color) func(p *ui.Painter, r ui.Rect) {
 		p.StrokePath(&m, 2.2, col)
 	}
 }
+
+// crossSmallReach is how far drawCrossSmall's ink reaches from its box's middle: the strokes' ends
+// (3 off) and the corner of the 1.8 stroke across them (0.9 at 45°, 0.64) (measured: 3.6).
+const crossSmallReach = 3 + 0.9*0.7071
 
 // drawCrossSmall is a small ×: a step that failed, quieter than a notice's.
 func drawCrossSmall(col ui.Color) func(p *ui.Painter, r ui.Rect) {

@@ -72,8 +72,8 @@ export interface WatchSeen {
   text?: string;
 }
 
-/** What one look saw, as a baseline: one hash per item when the answer (at `path`) is a list. */
-export function snapshot(data: unknown, spec: Pick<WatchSpec, "path" | "key" | "fields" | "files">): WatchSeen {
+/** The answer a look got, parsed, at its `path`. */
+function rootOf(data: unknown, spec: Pick<WatchSpec, "path">): unknown {
   let root: unknown = data;
   if (typeof root === "string") {
     const t = root.trim();
@@ -89,6 +89,39 @@ export function snapshot(data: unknown, spec: Pick<WatchSpec, "path" | "key" | "
     const { values, mapped } = jsonAt(root, spec.path);
     root = mapped || values.length !== 1 ? values : values[0];
   }
+  return root;
+}
+
+/** An item's id, as the baseline keys it. */
+const idOf = (item: unknown, key: string[] | undefined) => {
+  const obj = item && typeof item === "object" ? (item as Record<string, unknown>) : undefined;
+  return clip(key && obj ? key.map((k) => show(jsonAt(obj, k).values[0] ?? "")).join(" / ") : clip(show(item), 120), 120);
+};
+
+/**
+ * D954: the whole items of a look whose ids are `ids` (the new and updated ones), one JSON
+ * line each, for a cheap judge to read; at most `max` characters. Empty when the answer isn't a list.
+ */
+export function itemsFor(data: unknown, spec: Pick<WatchSpec, "path" | "key" | "files">, ids: string[], max = 6000): string {
+  const root = rootOf(data, spec);
+  if (!Array.isArray(root) || !ids.length) return "";
+  const want = new Set(ids);
+  const key = spec.key ?? (spec.files ? ["path"] : undefined);
+  const out: string[] = [];
+  let n = 0;
+  for (const item of root.slice(0, WATCH_MAX_ITEMS)) {
+    if (!want.has(idOf(item, key))) continue;
+    const line = `- ${clip(stable(item), 1500)}`;
+    if (n + line.length > max) break;
+    out.push(line);
+    n += line.length + 1;
+  }
+  return out.join("\n");
+}
+
+/** What one look saw, as a baseline: one hash per item when the answer (at `path`) is a list. */
+export function snapshot(data: unknown, spec: Pick<WatchSpec, "path" | "key" | "fields" | "files">): WatchSeen {
+  const root = rootOf(data, spec);
   if (!Array.isArray(root)) {
     const text = show(root ?? "");
     return { baseline: { hash: hashOf(text) }, list: false, text: clip(text, 1500) };
@@ -97,9 +130,8 @@ export function snapshot(data: unknown, spec: Pick<WatchSpec, "path" | "key" | "
   const items: Record<string, string> = {};
   for (const item of root.slice(0, WATCH_MAX_ITEMS)) {
     const obj = item && typeof item === "object" ? (item as Record<string, unknown>) : undefined;
-    const id = key && obj ? key.map((k) => show(jsonAt(obj, k).values[0] ?? "")).join(" / ") : clip(show(item), 120);
     const counted = spec.fields && obj ? Object.fromEntries(spec.fields.map((f) => [f, jsonAt(obj, f).values[0]])) : item;
-    items[clip(id, 120)] = hashOf(stable(counted));
+    items[idOf(item, key)] = hashOf(stable(counted));
   }
   const whole = hashOf(
     Object.keys(items)

@@ -65,10 +65,12 @@ import type { Decisions } from "../decisions.ts";
 import { DEFAULT_QUIET, inQuiet, quietEndsAt, type Pusher, type PushStore } from "../push.ts";
 import type { RulesStore } from "../rules.ts";
 import type { SettingsStore } from "../settings.ts";
-import { dayKey, daysUntil, detect, hm, meetingPrep, zhSpace, type Candidate, type SaidFind } from "./detect.ts";
+import { dayKey, daysUntil, detect, hm, sourceFacts, meetingPrep, zhSpace, type Candidate, type SaidFind } from "./detect.ts";
 import type { Item } from "./items.ts";
 import { barJudge, DEFAULT_BAR, JUDGE_MAX, OFFER_FLOOR, preBar, type FindJudge, type Verdict } from "./judge.ts";
 import { openLedger, type Ledger } from "./ledger.ts";
+import { openLease } from "./lease.ts";
+import { hideMemSecrets } from "@ducter/protocol/src/mem-plugins.ts";
 import { backfillWorthy, NOTICE_DAY_MAX, noticeWorthy, stage1, type Left } from "./stage1.ts";
 import { BATCH, eventFact, factsOf, type Triage } from "./triage.ts";
 import { atLocal, ownWords } from "./said.ts";
@@ -78,6 +80,7 @@ import type { ReplyTarget } from "./candidate.ts";
 import { KIND_WORDS, W } from "./words.ts";
 import { codeCandidates, LEADS_MAX, spotsToCandidates, type Lead, type Spotter, type Upcoming } from "./wider.ts";
 import { CROSS_RUNS_A_DAY, CROSS_TOKENS_A_DAY, shadowPass, type CrossAsk } from "./cross.ts";
+import { ACTED_DAYS, ACTED_RUNS_A_DAY, ACTED_TOKENS_A_DAY, actedCandidates, actedChanged, actedFacts, freshActed, type ActedAsk, type ActedExtract, type ActedItem, type ActedState, type ActedStep } from "./acted.ts";
 import type { ShadowReview, ShadowRun } from "@ducter/protocol";
 import { mondayOf } from "./week.ts";
 import { cleanTokensUp } from "../routines.ts";
@@ -87,6 +90,10 @@ export const PROACTIVE_FILE = "proactive.json";
 const MIN = 60_000;
 const DAY = 86_400_000;
 const TICK_MS = 5 * MIN;
+/** D835: how often changed notes are read (they change at a person's pace, not a mailbox's). */
+const NOTES_EVERY_MS = 10 * MIN;
+/** #357: a find's card open this long with no find behind it is settled (the next morning's sweep takes yesterday's). */
+const ORPHAN_MS = 20 * 3_600_000;
 /**
  * A month's model budget per source — the person's setting now (Settings › Notifications; 0 = no
  * limit). The default lives in the protocol (DEFAULT_PROACTIVE_BUDGET, 4M): research/255 measured
@@ -214,6 +221,8 @@ interface FindRec {
   /** D713 (persoffer): the partner whose offer this is; absent: the default partner's. Its
    *  decisions and its find's states are written in that partner's conversation, under its name. */
   persona?: string;
+  /** D833 (research/271 §4.2): an acted_changed find's steps, each staged as its own card on Go. */
+  acted?: { steps: ActedStep[] };
 }
 
 interface VerdictRec {
@@ -312,6 +321,10 @@ interface State {
   webDay?: { day: string; n: number };
   /** D502: the shadow passes today (runs, tokens), the day the daily one ran, and the fact sets already logged. */
   cross?: { day: string; runs: number; tokens: number; daily?: string; seen: Record<string, number>; /** D729: the shown set's row hash, to skip an unchanged pass. */ last?: string };
+  /** D833 (research/271 §4.2): the acted check's day (runs, tokens, finds) and what it found or asked. */
+  acted?: ActedState;
+  /** D833: 我替你做的有变 finds waiting for their moment (an offer waits for the morning note). */
+  actedPending?: (Candidate & { acted: { steps: ActedStep[] } })[];
 }
 
 /**
@@ -436,6 +449,13 @@ export interface ProactiveOptions {
   zone: () => string;
   /** D222: the calendars to read in a calendar account (the ones the person lets it read). */
   calendarIds?: (a: import("../connections.ts").AppTarget) => Promise<string[]>;
+  /**
+   * D835 (research/271 §4.4): the person's notes, read by the watch into the ledger as typed facts
+   * through the same triage a look uses (`source: "notes"`). changed: what changed after the
+   * checkpoint, oldest first, with the checkpoint they carry; taken(until) advances it, only after
+   * the pass read them (P5). Absent: no folder picked, no Mac feed.
+   */
+  notes?: { changed(limit?: number): Promise<{ items: Item[]; until: number }>; taken(until: number): void };
   /** The month's model budget per source (D114's mechanism). */
   monthTokens?: number;
   /** D226: the name of the AI agent it reads with ("Codex"), for the problem line. */
@@ -468,6 +488,13 @@ export interface ProactiveOptions {
   spotter?: Spotter;
   /** D502: cross-source findings over the ledger, in shadow (the cheapest model); set later, like the judge. Absent: no shadow pass. */
   cross?: CrossAsk;
+  /**
+   * D833 (research/271 §4.2): what changed since Ducter acted. items: Done for you's sends and
+   * calendar changes since a time (with what a correction would go through); extract and ask: the
+   * cheapest model (set later, like the judge); go: stages a find's steps as cards (a calendar move,
+   * a correction to send) when the person says Go. Absent: nothing of its own actions is watched.
+   */
+  acted?: { items: (since: number) => ActedItem[]; extract?: ActedExtract; ask?: ActedAsk; go?: (steps: ActedStep[], ctx: { findId: string; lang: LangTag }) => Promise<void> };
   /**
    * D623: the day after the first run. Once in a home's life, on the first open on the day
    * after it was first used, code offers the true facts of what was set up yesterday; the partner
@@ -522,7 +549,12 @@ export interface Proactive {
   wakes(e: LogEvent): boolean;
   /** D388: the questions said finds left open, and what became of them (the replay reports them). */
   opens(): { name: string; fields: ("day" | "time")[]; state: "open" | "filled" | "gone"; looks: number }[];
-  setModels(m: { triage?: Triage; judge?: FindJudge; drafter?: Drafter; spotter?: Spotter; cross?: CrossAsk }): void;
+  setModels(m: { triage?: Triage; judge?: FindJudge; drafter?: Drafter; spotter?: Spotter; cross?: CrossAsk; actedExtract?: ActedExtract; actedAsk?: ActedAsk }): void;
+  /**
+   * D833 (research/271 §4.2): one acted pass now (a watch pass and "anything for me?" run it
+   * on their own): its finds wait for their moment like any other. Returns how many it found.
+   */
+  actedNow(): Promise<number>;
   /**
    * D502: one shadow pass of cross-source findings now (`ducter proactive cross`, or the daily one
    * after the morning note): logged as `shadow_finds` on the partner stream, never shown or said.
@@ -549,23 +581,35 @@ export interface Proactive {
 
 export function createProactive(o: ProactiveOptions): Proactive {
   const path = join(o.dataDir, PROACTIVE_FILE);
-  let st: State = fresh();
-  if (existsSync(path)) {
-    try {
-      st = { ...fresh(), ...(JSON.parse(readFileSync(path, "utf8")) as Partial<State>) };
-      // D453: nothing pauses for unread notes any more; a home the old rule paused resumes.
-      if (st.paused || st.keepAsk) (st.paused = false), (st.keepAsk = undefined);
-    } catch {
-      /* start fresh */
+  const load = (): State => {
+    let s: State = fresh();
+    if (existsSync(path)) {
+      try {
+        s = { ...fresh(), ...(JSON.parse(readFileSync(path, "utf8")) as Partial<State>) };
+        // D453: nothing pauses for unread notes any more; a home the old rule paused resumes.
+        if (s.paused || s.keepAsk) (s.paused = false), (s.keepAsk = undefined);
+      } catch {
+        /* start fresh */
+      }
     }
-  }
+    return s;
+  };
+  let st: State = load();
+  // #357 (D767): one writer per data folder (lease.ts). Another core on this folder (an
+  // update's hand-over, an app's own core beside the background one) stands by: no pass, no look,
+  // no save, until the lease is free; then it reads what the holder wrote before doing anything.
+  const lease = openLease(o.dataDir, () => o.clock.now());
+  let leading = lease.claim();
+  if (!leading) console.warn("[proactive] another Ducter on this data folder writes the morning note; this one stands by");
   const listeners = new Set<() => void>();
   // The file is written only when the state changed: the tick (every 5 min) and each look call
   // save, and rewriting an unchanged 0600 file each time was most of a simulated day's cost.
   let written = "";
   const save = () => {
     const json = JSON.stringify(st);
-    if (json !== written) {
+    // #357: only the lease's holder writes; one that lost it (asleep through its beats) stands down.
+    if (leading && !lease.held()) standDown();
+    if (leading && json !== written) {
       const tmp = `${path}.tmp`;
       writeFileSync(tmp, json, { mode: 0o600 });
       chmodSync(tmp, 0o600);
@@ -580,6 +624,8 @@ export function createProactive(o: ProactiveOptions): Proactive {
   let drafter = o.drafter;
   let spotter = o.spotter;
   let crossAsk = o.cross;
+  let actedExtract = o.acted?.extract;
+  let actedAsk = o.acted?.ask;
   /** D403: the replies waiting out their undo window (in memory: a restart asks again instead of sending). */
   const sendTimers = new Map<string, unknown>();
   /** D368: the focus names of this morning's run (Mem's Working Memory), for the bar and the pick; empty otherwise. */
@@ -725,15 +771,48 @@ export function createProactive(o: ProactiveOptions): Proactive {
     dataDir: o.dataDir,
     connections: o.connections,
     clock: o.clock,
-    enabled: () => mode() !== "off",
+    // #357: a core standing by reads nothing and writes nothing: the holder's watchers read.
+    enabled: () => mode() !== "off" && leading,
+    writes: () => leading,
     zone,
     ...(o.calendarIds ? { calendarIds: o.calendarIds } : {}),
     onItems: (_a, items) => intake(items),
   });
 
+  /** #357: the lease is gone (another core holds it now): stop writing and reading accounts. */
+  function standDown(): void {
+    if (!leading) return;
+    leading = false;
+    console.warn("[proactive] another Ducter on this data folder writes the morning note now; this one stands by");
+    watchers.sync();
+  }
+  /**
+   * #357: whether this engine does the work now. The holder beats; one standing by tries to take a
+   * free lease (each tick), and on taking it reads what the other wrote (the state, the facts, the
+   * watchers' place) before anything runs, so nothing that core said or found is lost or said again.
+   */
+  function lead(): boolean {
+    if (stopped) return false;
+    if (leading) {
+      if (lease.claim()) return true;
+      standDown();
+      return false;
+    }
+    if (!lease.claim()) return false;
+    st = load();
+    written = JSON.stringify(st);
+    ledger.reload();
+    watchers.reload();
+    leading = true;
+    console.log("[proactive] this Ducter writes the morning note now (the other one on this data folder stopped)");
+    watchers.sync();
+    return true;
+  }
+
   let retry: Item[] = [];
   let busy: Promise<void> = Promise.resolve();
-  const serial = (fn: () => Promise<void>) => (busy = busy.then(fn).catch((err) => console.warn(`[proactive] ${(err as Error).message}`)));
+  // #357: every pass, look and tick goes through here, so a core standing by runs none of them.
+  const serial = (fn: () => Promise<void>) => (busy = busy.then(() => (lead() ? fn() : undefined)).catch((err) => console.warn(`[proactive] ${(err as Error).message}`)));
 
   /** Today's account (D226), rolled at the person's midnight; a reading problem carries over. */
   const day0 = (): Today => {
@@ -1093,6 +1172,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
       ...(c.draft ? { draft: c.draft } : {}),
       // D453: an offer fades at the next morning if nothing came of it.
       ...(offer ? { offer: true, until: nextMorning(now() + MIN) } : {}),
+      ...("acted" in c && c.acted ? { acted: c.acted as { steps: ActedStep[] } } : {}),
     };
     st.finds[findId] = rec;
     if (offer) st.offeredKinds = { ...st.offeredKinds, [c.kind]: now() };
@@ -1180,7 +1260,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
 
   const notify = (level: "passive" | "time-sensitive", body: string, noteId: string, title = o.persona.name, url = "app") => {
     if (!o.pusher || o.push.settings().off || o.claimed?.(`n:${noteId}`)) return;
-    void o.pusher.sendNow(() => ({ title, body, tag: `n:${noteId}`, url, level })).catch(() => {});
+    void o.pusher.sendNow(() => ({ title, body, tag: `n:${noteId}`, url, level }), undefined, level === "time-sensitive" ? "now" : "passive").catch(() => {});
   };
 
   /** The default partner's note said this morning, if any (for fold-ins: account finds are its own). */
@@ -1312,7 +1392,9 @@ export function createProactive(o: ProactiveOptions): Proactive {
       const mineWide = why === "morning" && m !== "urgent" ? await wide() : [];
       const others = why === "morning" && m !== "urgent" ? (await Promise.all(otherPartners().map((p) => wide(p)))).flat() : [];
       const more = why === "morning" && m !== "urgent" ? [...mineWide, ...promoted(), ...others] : [];
-      kept = await judged([...detect(ledger, { ...dctx(), now: at }), ...more], why === "morning" ? "morning" : "day");
+      // D833: what changed since Ducter acted, checked on a watch pass and the morning's.
+      if (why !== "tick" && o.acted) await actedPass();
+      kept = await judged([...detect(ledger, { ...dctx(), now: at }), ...actedWaiting(at), ...more], why === "morning" ? "morning" : "day");
     } finally {
       focusNow = [];
     }
@@ -1550,7 +1632,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
       }
       // The sheet as it is now; a web look that found something is read on it at once.
       for (let pass = 0; pass < 2; pass++) {
-        const s = sheetFor(ledger.all(), { ...dctx(), now: at }, r);
+        const s = sheetFor(sourceFacts(ledger), { ...dctx(), now: at }, r);
         const t = s && r.fields.includes("time") ? timeFill(s, r.at) : undefined;
         const d = s && !t ? daySettled(s, r.at) : undefined;
         if (t || d) {
@@ -1650,7 +1732,20 @@ export function createProactive(o: ProactiveOptions): Proactive {
     if (st.morningDay === undefined && !st.mornings.length) return false;
     const at = now();
     const hour = morningOf(today());
-    return at >= hour && at - hour <= MORNING_LATE_MS && !inQuiet(at, quiet());
+    return at >= hour && at - hour <= MORNING_LATE_MS && !inQuiet(at, quiet()) && !saidMorning(today());
+  }
+
+  /**
+   * #357: today's morning note was said already: by this engine's record, or (that record lost, or
+   * written by the core before it on this folder) by the Log, the one record every core shares.
+   * The partner's own morning notes count; a revision, an answer or the offer of the note back don't.
+   */
+  function saidMorning(day: string): boolean {
+    if (st.mornings.some((m) => m.day === day)) return true;
+    return o.log.read({ stream: "channel", kinds: ["finds"], limit: 200 }).some((e) => {
+      const b = e.body as Bodies["finds"];
+      return b.rung === "morning" && !b.revises && !b.answered && b.ask !== "note_again" && dayKey(Date.parse(e.ts), zone()) === day;
+    });
   }
 
   const own = (): OwnRec[] => (st.own ??= []);
@@ -1803,7 +1898,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
     for (const e of o.log.read({ stream: "channel", kinds: ["decision"], limit: 500 })) {
       const id = (e.body as Bodies["decision"]).decisionId;
       const t = Date.parse(e.ts);
-      if (findDecisions.has(id) || !o.decisions.isPending(id) || at - t < 12 * 3_600_000) continue;
+      if (findDecisions.has(id) || (e.body as Bodies["decision"]).offer || !o.decisions.isPending(id) || at - t < 12 * 3_600_000) continue;
       waiting.push({ id, at: t });
     }
     const fresh = waiting.filter((w) => !told.has(w.id));
@@ -1832,7 +1927,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
       const fades = f.offer && f.until !== undefined ? Math.min(f.until, due) : due;
       if (fades > now()) continue;
       f.state = "passed";
-      if (f.decisionId && o.decisions.isPending(f.decisionId)) o.log.append({ ...ofFind(f), origin: "system", kind: "decision_resolved", body: { decisionId: f.decisionId, option: "hold", by: "default" } });
+      if (f.decisionId && stillOpen(f.decisionId)) o.log.append({ ...ofFind(f), origin: "system", kind: "decision_resolved", body: { decisionId: f.decisionId, option: "hold", by: "default" } });
       o.log.append({ ...ofFind(f), origin: "system", kind: "find_state", body: { findId, kind: f.kind, state: "passed" } });
       // Silence is natural (D453): an offer let be lowers its weight a little; only an interruption
       // left untouched counts against its kind's interrupt bar.
@@ -1857,6 +1952,36 @@ export function createProactive(o: ProactiveOptions): Proactive {
     for (const [k, v] of Object.entries(st.verdicts)) if (now() - v.at > VERDICT_DAYS * DAY && !live.has(k)) delete st.verdicts[k];
   }
 
+  /**
+   * #357 (D767): a find's card whose find this engine no longer holds (its record lost to
+   * another core's write before the lease, or past the 45 days) has nothing left that could ever
+   * settle it: it fades the way an offer does (`hold`, by default), never stays open for good. A
+   * card that settles itself (a default time, the to-do picks) is not this engine's to touch.
+   */
+  function settleOrphans(): void {
+    const mine = new Set(Object.values(st.finds).map((f) => f.decisionId).filter(Boolean));
+    // The Log says what is still open (this core's decisions never heard of a card the core before it asked).
+    const evs = o.log.read({ kinds: ["decision", "decision_resolved"], limit: 4000 });
+    const closed = new Set(evs.filter((e) => e.kind === "decision_resolved").map((e) => (e.body as Bodies["decision_resolved"]).decisionId));
+    for (const e of evs) {
+      if (e.kind !== "decision") continue;
+      const d = e.body as Bodies["decision"];
+      if (!d.findId || d.defaultAt || d.src || mine.has(d.decisionId) || closed.has(d.decisionId)) continue;
+      if (now() - Date.parse(e.ts) < ORPHAN_MS) continue;
+      o.log.append({ stream: e.stream, ...(e.persona && e.persona !== o.persona.id ? { persona: e.persona } : {}), origin: "system", kind: "decision_resolved", body: { decisionId: d.decisionId, option: "hold", by: "default" } });
+    }
+  }
+
+  /**
+   * #357: a decision still open. This core's decisions know the ones asked while it ran; one the core
+   * before it on this folder asked while this one stood by is known only to the Log, so the Log says.
+   */
+  function stillOpen(id: string): boolean {
+    if (o.decisions.get(id)) return o.decisions.isPending(id);
+    const evs = o.log.read({ kinds: ["decision", "decision_resolved"], limit: 4000 });
+    return evs.some((e) => e.kind === "decision" && (e.body as Bodies["decision"]).decisionId === id) && !evs.some((e) => e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).decisionId === id);
+  }
+
   // ---------- learning ----------
 
   const bar = (k: FindKind) => st.bars[k] ?? DEFAULT_BAR;
@@ -1876,7 +2001,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
     if (!runner || !f.step) return;
     const z = lang();
     const about = f.sender ?? words(KIND_WORDS[f.kind], z);
-    const brief = followBrief(f, z);
+    const brief = followBrief(f, z, zone());
     try {
       const card = await runner.openTask({ persona: f.persona ?? o.persona.id, title: W.taskTitle(z, f.goLabel ?? "", plain(about, 40)), brief, language: z, ...(f.step.needs ? { needs: f.step.needs } : {}), ...(f.step.place ? { place: f.step.place } : {}), ...(f.step.project ? { project: f.step.project } : {}) });
       o.log.append({ ...ofFind(f), origin: "system", kind: "find_state", body: { findId, kind: f.kind, state: "go", taskId: card.taskId } });
@@ -1886,10 +2011,98 @@ export function createProactive(o: ProactiveOptions): Proactive {
     }
   }
 
+  /** D833: an acted_changed find's Go: each step is staged as its own card (Ducter wrote it; nothing runs without its Go). */
+  async function actedGo(findId: string, f: FindRec): Promise<void> {
+    const steps = f.acted?.steps ?? [];
+    if (steps.length && o.acted?.go) {
+      try {
+        await o.acted.go(steps, { findId, lang: lang() });
+      } catch (err) {
+        console.warn(`[proactive] the steps of ${findId} couldn't be staged: ${(err as Error).message}`);
+      }
+    }
+    o.log.append({ ...ofFind(f), origin: "system", kind: "find_state", body: { findId, kind: f.kind, state: "go" } });
+  }
+
+  /** D833: the acted finds not past their day (said ones too: the judge skips them, "anything for me?" lists them as said). */
+  function actedWaiting(at: number): NonNullable<State["actedPending"]> {
+    const list = (st.actedPending ?? []).filter((c) => !(c.dueAt && daysUntil(c.dueAt, at, zone()) < 0)).slice(-20);
+    if (list.length !== (st.actedPending ?? []).length) st.actedPending = list;
+    return list;
+  }
+
+  /**
+   * D833 (research/271 §4.2): one acted pass. The actions' facts (a calendar change's fields;
+   * a sent message's, read once by the cheapest model), then the check over the groups with newer
+   * facts; its finds wait in actedPending until the judge and the lanes say them. Runs and tokens
+   * count against the day's acted caps and the sources' month budget.
+   */
+  async function actedPass(): Promise<number> {
+    const a = o.acted;
+    if (!a || mode() === "off") return 0;
+    const d = today();
+    if (st.acted?.day !== d) st.acted = freshActed(d, st.acted);
+    const ax = st.acted;
+    const at = now();
+    let items: ActedItem[];
+    try {
+      items = a.items(at - ACTED_DAYS * DAY);
+    } catch (err) {
+      console.warn(`[proactive] Done for you couldn't be read: ${(err as Error).message}`);
+      return 0;
+    }
+    if (!items.length) return 0;
+    const ctx = { lang: lang(), today: d, zone: zone() };
+    const sources = [...new Set(items.map((it) => it.ref.connectionId))];
+    const over = () => ax.runs >= ACTED_RUNS_A_DAY || ax.tokens >= ACTED_TOKENS_A_DAY || (sources.length > 0 && sources.every((id) => overBudget(id)));
+    const fx = await actedFacts({ ledger, items, ...(actedExtract ? { extract: actedExtract } : {}), ctx, now: at, over: over() });
+    if (fx.ran) {
+      ax.runs++;
+      ax.tokens += fx.tokens;
+      spendShared(sources, fx.tokens);
+    }
+    const r = await actedChanged({ facts: ledger.all(), items, ctx, now: at, st: ax, ...(actedAsk ? { ask: actedAsk } : {}), over: over() });
+    if (r.tokens) spendShared([...new Set(r.records.length ? r.records.map((x) => x.item.ref.connectionId) : sources)], r.tokens);
+    const found = actedCandidates(r.records, at, zone());
+    ax.finds += r.records.length;
+    st.actedPending = [...actedWaiting(at), ...found];
+    save();
+    return found.length;
+  }
+
   const byDecision = (decisionId: string) => Object.entries(st.finds).find(([, f]) => f.decisionId === decisionId);
 
   let afterReply = false; // D274: an offer waits for the partner's answer to the person's words
+  /**
+   * #357 (D767): the person replied to one of its finds (回复 on the card) with words. Replying
+   * to the card is the person engaging with it (D258), so it is done with as a card: its offer is
+   * settled as answered by that reply (`reply`, which passes the find as a hit), and its Go can't
+   * open a second task beside whatever the partner does with the words. The words themselves go to
+   * the partner as they are: what they mean (do it, it's done, tell me more) is the partner's to
+   * judge. A reply already written (D403) is the exception: only its own card sends words the person
+   * saw, so that card stays.
+   */
+  function answeredByReply(e: LogEvent<"user_msg">): void {
+    const b = e.body;
+    const r = b.reply;
+    if (!r?.findId || !r.decisionId || !b.text?.trim() || b.forwarded) return;
+    const f = st.finds[r.findId];
+    if (!f || f.state || f.decisionId !== r.decisionId || !stillOpen(r.decisionId)) return;
+    if (f.draft && f.reply) return;
+    const text = hideMemSecrets(b.text.trim().slice(0, 2000)).text; // D597, as decide() does
+    // One the core before this one on the folder asked: this core's decisions never heard of it.
+    if (!o.decisions.get(r.decisionId)) return void o.log.append({ ...ofFind(f), origin: "user", kind: "decision_resolved", body: { decisionId: r.decisionId, option: "reply", by: "user", text, msgSeq: e.seq } });
+    try {
+      o.decisions.decide(r.decisionId, "reply", text, { msgSeq: e.seq });
+    } catch (err) {
+      console.warn(`[proactive] a reply to ${r.findId}: ${(err as Error).message}`);
+    }
+  }
+
   const onEvent = (e: LogEvent) => {
+    // #357: a core standing by acts on nothing (the holder's own engine does).
+    if (!leading) return;
+    if (e.kind === "user_msg" && e.origin === "user") answeredByReply(e as LogEvent<"user_msg">);
     // D281: the person's lines (and the partner's promises) for later; a wait the partner arms keeps them.
     if (e.stream === "channel" && ((e.kind === "user_msg" && e.origin === "user") || (e.kind === "ai_msg" && e.origin === "partner"))) {
       // D623: the day after's offer is settled by the person's next message: ignored, recorded
@@ -1940,6 +2153,8 @@ export function createProactive(o: ProactiveOptions): Proactive {
           save();
           o.log.append({ ...ofFind(f), origin: "system", kind: "find_state", body: { findId, kind: f.kind, state: "unsent", decisionId } });
         }
+        // D833: an acted_changed find's Go stages its steps as cards (a move, a correction), never a task.
+        else if (f.acted) void Promise.resolve().then(() => actedGo(findId, f));
         else void Promise.resolve().then(() => follow(findId, f));
       } else if (r.option === "reply") {
         // D258: a reply (or a message that answered the card) is the person engaging, never a
@@ -2168,12 +2383,14 @@ export function createProactive(o: ProactiveOptions): Proactive {
     morningTimer = o.clock.setTimeout(hop, Math.max(0, Math.min(next - at, MAX_DELAY)));
   }
 
-  async function morningRun(): Promise<void> {
+  /** The morning note for `day` (today's; an early one assembled for the coming morning, D243). */
+  async function morningRun(day = today()): Promise<void> {
     if (mode() === "off") return;
-    if (st.mornings.some((m) => m.day === today())) return; // assembled already (opened early)
+    if (saidMorning(day)) return; // assembled already (opened early, or by the core before this one)
     st.morningDay = today();
     ledger.sweep(now());
     passDue();
+    settleOrphans(); // #357: yesterday's cards with no find behind them fade with the rest
     await speak("morning");
   }
 
@@ -2200,7 +2417,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
       by,
       now: now(),
       ctx: { lang: lang(), today: d, zone: zone() },
-      facts: ledger.all(),
+      facts: sourceFacts(ledger),
       candidates: detect(ledger, dctx()),
       saidFacts: new Set(Object.values(st.finds).flatMap((f) => f.facts ?? [])),
       seen: cx.seen,
@@ -2241,6 +2458,24 @@ export function createProactive(o: ProactiveOptions): Proactive {
     await speak("tick");
   }
 
+  /**
+   * D835: one notes pass, in the watch's cadence (the tick). Changed notes go through the same
+   * triage a look uses, as facts of source "notes"; the checkpoint moves only when the pass read
+   * them (P5: a note whose reading failed comes back on the next pass).
+   */
+  let notesSince = 0;
+  async function notesPass(): Promise<void> {
+    if (!o.notes || mode() === "off" || !leading || now() - notesSince < NOTES_EVERY_MS) return;
+    notesSince = now();
+    const got = await o.notes.changed();
+    if (!got.items.length) return;
+    const r = await toLedger(got.items, "look");
+    if (!r.failed) {
+      o.notes.taken(got.until);
+      await speak("look");
+    }
+  }
+
   function armTick() {
     if (tickTimer !== undefined) o.clock.clearTimeout(tickTimer);
     if (stopped) return;
@@ -2254,6 +2489,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
         await ripen();
         await mine();
         await fill();
+        await notesPass();
       }).finally(armTick);
     }, TICK_MS);
   }
@@ -2515,7 +2751,9 @@ export function createProactive(o: ProactiveOptions): Proactive {
         const c = ownCandidate(r);
         items.push({ kind: "said", text: words(c.words, z), urgent: false, ...(c.dueAt ? { when: c.dueAt } : {}), how: c.how.map((h) => `${h.what} (${h.at.slice(0, 10)})`), said: false });
       }
-      const cands = detect(ledger, { ...dctx(), now: at })
+      // D833: "anything for me?" also checks what Ducter did; this answer has what is already found.
+      if (o.acted && leading) void serial(async () => void (await actedPass()));
+      const cands = [...detect(ledger, { ...dctx(), now: at }), ...actedWaiting(at)]
         .filter((c) => !muted(c))
         .sort((a, b) => Number(b.urgent) - Number(a.urgent) || b.cost - a.cost);
       // D388: a source line says where it was read, what it says and its page; a find that rests on
@@ -2591,12 +2829,8 @@ export function createProactive(o: ProactiveOptions): Proactive {
       if (!opened || mode() === "off" || !q || !inQuiet(at, q)) return;
       // Within the last two hours before the end of quiet hours: assembled now.
       if (quietEndsAt(at, q) - at <= 2 * 3_600_000) {
-        void serial(async () => {
-          if (st.mornings.some((m) => m.day === dayKey(quietEndsAt(at, q), zone()))) return;
-          ledger.sweep(now());
-          passDue();
-          await speak("morning");
-        });
+        // #357: the one way a morning is said, so its day is checked (record and Log) the same way.
+        void serial(() => morningRun(dayKey(quietEndsAt(at, q), zone())));
       }
     },
     wakes(e) {
@@ -2617,10 +2851,13 @@ export function createProactive(o: ProactiveOptions): Proactive {
       if (m.drafter) drafter = m.drafter;
       if (m.spotter) spotter = m.spotter;
       if (m.cross) crossAsk = m.cross;
+      if (m.actedExtract) actedExtract = m.actedExtract;
+      if (m.actedAsk) actedAsk = m.actedAsk;
       // A look back that waited for a model to read with goes now (D226).
       if (m.triage) resumeBackfills();
     },
     cross: (by = "asked") => crossNow(by),
+    actedNow: () => actedPass(),
     shadowReview(week) {
       const at = now();
       return shadowReview(shadowLabelled(gateSince(at, zone())), { now: at, zone: zone(), ...(week ? { week } : {}) });
@@ -2650,6 +2887,8 @@ export function createProactive(o: ProactiveOptions): Proactive {
       await serial(async () => {
         const { items } = await watchers.lookBack(days);
         await toLedger(items, "look");
+        notesSince = 0;
+        await notesPass();
         await speak("look");
       });
     },
@@ -2675,6 +2914,9 @@ export function createProactive(o: ProactiveOptions): Proactive {
       if (morningTimer !== undefined) o.clock.clearTimeout(morningTimer);
       if (tickTimer !== undefined) o.clock.clearTimeout(tickTimer);
       if (ownTimer !== undefined) o.clock.clearTimeout(ownTimer);
+      // #357: the next core on this folder (if one stands by) takes over at its next tick.
+      lease.release();
+      leading = false;
     },
   };
 }
@@ -2689,10 +2931,12 @@ const plain = (s: string, n: number) => s.replace(/[\u0000-\u001f\u007f<>]/g, " 
  * first; every word that came from someone's mail (the find as said, the headers it knows by, the
  * names and asks in it) is fenced in <data> as JSON, after the line that says it is data.
  */
-export function followBrief(f: { text: string; how: { what: string; from?: string; at: string }[]; step?: Candidate["step"] }, lang: LangTag): string {
+export function followBrief(f: { text: string; how: { what: string; from?: string; at: string }[]; step?: Candidate["step"] }, lang: LangTag, zone?: string): string {
+  // #357: a date the task reads is the person's day (an instant in their zone), never the UTC one.
+  const day = (at: string) => (zone && /T\d\d:/.test(at) && !Number.isNaN(Date.parse(at)) ? dayKey(Date.parse(at), zone) : at.slice(0, 10));
   const data = {
     noticed: plain(f.text, 300),
-    evidence: f.how.slice(0, 6).map((h) => `${plain(h.what, 120)} (${h.from ? `${plain(h.from, 60)}, ` : ""}${h.at.slice(0, 10)})`),
+    evidence: f.how.slice(0, 6).map((h) => `${plain(h.what, 120)} (${h.from ? `${plain(h.from, 60)}, ` : ""}${day(h.at)})`),
     ...Object.fromEntries(Object.entries(f.step?.data ?? {}).map(([k, v]) => [k, plain(v, 200)])),
   };
   return [

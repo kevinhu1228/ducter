@@ -8,7 +8,10 @@
 //   - It is its own record: `task_loop` on the task's stream (the rhythm or the wait it re-arms,
 //     its state, who ended it), rebuilt on every start; the one source of truth for "it repeats".
 //   - Known from the person's words in the brief (每 45 分钟, every morning, 一直, keep checking)
-//     when the task first rests on its own wait, or from its rounds (it re-armed after a wake).
+//     when the task first rests on its own wait, or from its rounds (it re-armed its timer after
+//     one woke it). D970: a wait for something outside (a check, an event, a judge:
+//     "#13279 合并或关闭") re-armed after a wake is still the task's wait, never rounds: the person
+//     started a task, and waiting for its PR is 等结果 inside it, never an Auto.
 //   - A round's done or failed report is that round's end, never the loop's (decisions.ts asks
 //     keeps()). The task's attention stays with the rounds; its wait is never cancelled for it.
 //   - Anything else that would end it (the harness crashed, a finished card, a lost wait, a turn
@@ -22,13 +25,15 @@
 //     itself once that is no longer so (D481). A round that only runs long is never said from the
 //     time alone (D481, principle 21): the partner gets its facts (its steps, what it waits on, how
 //     long its earlier rounds took) on a `mend` hand-over of class "round", looks, and judges.
-import type { Bodies, LangTag, LogEvent, OngoingHealth, RoundFacts, TaskLoopBody, WaiterView } from "@ducter/protocol";
+import type { Bodies, LangTag, LogEvent, OngoingHealth, RoutineTrigger, TaskLoopBody, WaiterView } from "@ducter/protocol";
 import { fill, words } from "@ducter/protocol";
 import type { LogStore, Runner, WorkerLinks } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import { intlLocale } from "./lang.ts";
+import { describeTrigger, nextFirings } from "./schedule.ts";
 import type { CoreRegistry } from "./registry.ts";
 import { kindOf, type Waiters } from "./waiters.ts";
+import { own, roundFacts } from "./round-facts.ts";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -122,6 +127,10 @@ export interface Loops {
   every(taskId: string, minutes: number, by: "user" | "partner"): { ok: boolean; message?: string; nextAt?: string };
   /** D533: its end in the person's words, as they changed it on its Keep (empty: none). */
   setUntil(taskId: string, until: string): boolean;
+  /** D831 brief f: a file-driven Auto's full `when` (or a change of it): its rounds wake on its firings. */
+  schedule(taskId: string, at: Extract<RoutineTrigger, { kind: "time" }>, atWords?: string): boolean;
+  /** D831 brief f: start a task in rounds from its file (`when`'s rhythm, or its full `when`). */
+  startFile(taskId: string, o: { at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }): boolean;
   pause(taskId: string): boolean;
   resume(taskId: string): boolean;
   end(taskId: string, by: "user" | "partner" | "condition"): boolean;
@@ -133,6 +142,12 @@ export interface Loops {
   woke(taskId: string): void;
   /** work.ts: a round's wake couldn't be delivered (its computer asleep, the runner not up). */
   wakeFailed(taskId: string, error: string): void;
+  /** D854: its Auto's check said no round at this wake: rest on the next one, quietly. */
+  skipped(taskId: string): void;
+  /** D854: a wake someone asked for (a round now, a retry of one that couldn't start): no check before it. */
+  forced(waiterId: string): boolean;
+  /** D982: the same, without using it up (a wake someone asked for is never held). */
+  isForced(waiterId: string): boolean;
   /** Tests: one pass of the keeper and the watchdog now. */
   sweep(): void;
   stop(): void;
@@ -162,8 +177,6 @@ interface State {
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
-const own = (w: Pick<Bodies["waiter"], "taskId" | "wakes" | "limit" | "routineId" | "check" | "event" | "watch" | "judge" | "kind">, taskId?: string) =>
-  !!w.taskId && (!taskId || w.taskId === taskId) && !w.routineId && !w.limit && (kindOf(w) === "timer" ? w.wakes === "task" : true);
 
 export function createLoops(o: {
   log: LogStore;
@@ -176,6 +189,10 @@ export function createLoops(o: {
   lang?: () => LangTag;
   /** The person's zone, for times on the cards. */
   zone?: () => string | undefined;
+  /** The server's own zone when no person or Settings zone is known (as routines read it). */
+  defaultZone?: string;
+  /** D805: whether the person's own zone is known (a `zone: mine` schedule never waits in another zone). */
+  zoneKnown?: () => boolean;
   /** D429: the computers: a name by device id ("local" is the home), another one awake that can take a task's rounds, and the move itself. */
   where?: LoopWhere;
   /** D711: a task that is one round of a Keep Ducter already keeps on its own clock (a
@@ -189,6 +206,7 @@ export function createLoops(o: {
   const moveOf = new Map<string, string>(); // D429: decisionId -> the awake computer its Go moves the task to
   const toldAs = new Map<string, OngoingHealth["state"]>(); // D481: what each open card said (late or failing)
   const firedSeen = new Set<string>(); // tasks whose own wait fired at least once (rounds)
+  const forcedWakes = new Set<string>(); // D854: waits armed for a round someone asked for
   let stopped = false;
   // The keeper's own arms (a lost round, a retry, Run now, a new rhythm): not the task's pace.
   // (The Log may deliver the arm after it returns: its id is kept too.)
@@ -216,8 +234,19 @@ export function createLoops(o: {
     const e = log.read({ stream: `task:${taskId}`, kinds: ["task_open"], limit: 1 })[0];
     return String((e?.body as Bodies["task_open"] | undefined)?.brief ?? "");
   };
+  // D809: a conversation handed to Ducter that said, as it handed itself over, that it keeps
+  // going on its own (its standing goal and rhythm, the session's own judgment): its first wait of
+  // its own makes it a task in rounds, as a brief that says it repeats does. Never read from words here.
+  const keepsGoing = (taskId: string): boolean => {
+    const e = log.read({ stream: `task:${taskId}`, kinds: ["task_open"], limit: 1 })[0];
+    return (e?.body as Bodies["task_open"] | undefined)?.outside?.ongoing === true;
+  };
   const titleOf = (taskId: string) => tasks.get(taskId)?.title ?? taskId;
   const lang = (): LangTag => o.lang?.() ?? "en";
+  // D805, as routines read it: a 「跟着你的时区」 schedule is never read in the server's zone; it
+  // waits for the person's zone (a client's or Settings'), and a home with no zone source keeps defaultZone.
+  const zoneKnown = o.zoneKnown ?? (() => (o.zone ? (() => { try { return typeof o.zone?.() === "string"; } catch { return false; } })() : true));
+  const personalZone = () => o.zone?.() ?? o.defaultZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const hm = (ms: number) => new Date(ms).toLocaleTimeString(intlLocale(lang()), { hour: "2-digit", minute: "2-digit", hour12: false, ...(o.zone?.() ? { timeZone: o.zone() } : {}) });
 
   const ownWaits = (taskId: string): WaiterView[] => waiters.views().filter((v) => v.state === "armed" && own(v, taskId));
@@ -258,6 +287,15 @@ export function createLoops(o: {
     try {
       if (b.look && !s.spent) {
         armOwn({ reason: b.reason, taskId: b.taskId, ...b.look });
+      } else if (b.at) {
+        // D831 brief f: a file-driven `when` (days, window, clock, zone): the next firing after the
+        // last wake (or now), on the person's wall clock. No firing in the year: the sweep looks again.
+        if (b.at.zone === "personal" && !zoneKnown()) return;
+        const tz = b.at.zone === "personal" ? personalZone() : b.at.tz;
+        const next = nextFirings(b.at, Math.max(now, s.lastFire ?? now), 1, tz)[0];
+        if (next === undefined) return;
+        at = iso(Math.max(now + 1000, next));
+        armOwn({ reason: b.reason, taskId: b.taskId, at, wakes: "task" });
       } else {
         // D483: a look that ran out or couldn't be read is the task's to re-arm (it was told what its
         // looks saw); the promise of rounds is kept by a round at its rhythm, which wakes the task.
@@ -335,21 +373,30 @@ export function createLoops(o: {
       }
       let s = loops.get(taskId);
       if (s && kindOf(w) !== "timer") s.spent = false; // the task armed a look of its own again
-      if (!s || s.b.state === "ended") {
+      // D970: a loop that was only a task's wait (ended `wait`) is no loop at all.
+      const was = s?.b.endedBy === "wait" ? undefined : s;
+      if (!was || was.b.state === "ended") {
         // Ended: it starts again only when someone asked the task to go on since (接着跑).
-        if (s?.b.state === "ended" && !(s.endedAt !== undefined && askedSince(taskId, s.endedAt))) return;
-        // A task that rests on its own wait again after one woke it, or whose brief says it repeats.
-        if (!s && !firedSeen.has(taskId) && !repeatsIn(briefOf(taskId))) return;
-        s = start(taskId, w, at, s ? s.b.by : firedSeen.has(taskId) ? "rounds" : "brief");
-      } else if (s.b.state === "on") {
-        const spec = specOf(w, at);
-        // The task's own pace, unless the person set one (its timers follow theirs, work.ts).
-        const keepRhythm = s.b.rhythmBy === "user" && spec.everyMs !== undefined;
-        const changed = (spec.everyMs !== undefined && spec.everyMs !== s.b.everyMs && !keepRhythm) || (spec.look && JSON.stringify(spec.look) !== JSON.stringify(s.b.look)) || w.reason !== s.b.reason;
-        if (changed) write(s, { ...(keepRhythm ? {} : spec), reason: w.reason });
+        if (was?.b.state === "ended" && !(was.endedAt !== undefined && askedSince(taskId, was.endedAt))) return;
+        // A task that rests on its own timer again after one woke it, or whose brief says it repeats.
+        // D970: a re-armed wait for something outside is the task's wait, never rounds.
+        const rounds = firedSeen.has(taskId) && kindOf(w) === "timer";
+        if (!was && !rounds && !repeatsIn(briefOf(taskId)) && !keepsGoing(taskId)) return;
+        s = start(taskId, w, at, was ? was.b.by : rounds ? "rounds" : "brief");
+      } else if (was.b.state === "on") {
+        s = was;
+        // D831 brief f: a file-driven schedule loop's `when` is the promise; the task's own waits
+        // never re-pace it (an extra wake of its own is its doing, never a new rhythm).
+        if (!s.b.at) {
+          const spec = specOf(w, at);
+          // The task's own pace, unless the person set one (its timers follow theirs, work.ts).
+          const keepRhythm = s.b.rhythmBy === "user" && spec.everyMs !== undefined;
+          const changed = (spec.everyMs !== undefined && spec.everyMs !== s.b.everyMs && !keepRhythm) || (spec.look && JSON.stringify(spec.look) !== JSON.stringify(s.b.look)) || w.reason !== s.b.reason;
+          if (changed) write(s, { ...(keepRhythm ? {} : spec), reason: w.reason });
+        }
       }
       // It rests on its next round: a card that a round's report ended comes back to it (hel, 06:01).
-      if (s.b.state === "on") queueMicrotask(() => rest(taskId, w.reason));
+      if (s?.b.state === "on") queueMicrotask(() => rest(taskId, w.reason));
       return;
     }
     if (e.kind === "task_state") {
@@ -473,44 +520,6 @@ export function createLoops(o: {
     }
   }
 
-  /** D481: what the keeper knows of a round that runs long: facts for the partner, never a verdict. */
-  function factsOf(s: State): RoundFacts {
-    const taskId = s.b.taskId;
-    const since = s.lastFire ?? clock.now();
-    // Its earlier rounds: from each wake of its own to the next wait it armed (its round's end).
-    const ws = log.read({ kinds: ["waiter"], limit: 2000 }).filter((e) => own(e.body as Bodies["waiter"], taskId));
-    const earlier: number[] = [];
-    let fired: number | undefined;
-    for (const e of ws) {
-      const w = e.body as Bodies["waiter"];
-      const at = Date.parse(e.ts);
-      if (w.state === "fired") fired = at;
-      else if (w.state === "armed" && fired !== undefined && at < since) (earlier.push(Math.max(1, Math.round((at - fired) / MIN))), (fired = undefined));
-    }
-    const evs = log.read({ stream: `task:${taskId}`, kinds: ["task_state", "task_event", "report"], limit: 200 });
-    const steps: RoundFacts["steps"] = [];
-    let report: RoundFacts["report"];
-    for (const e of evs) {
-      if (e.kind === "task_state") {
-        const b = e.body as Bodies["task_state"];
-        if (b.reason) steps.push({ at: e.ts, text: `${b.attention}: ${b.reason.slice(0, 200)}` });
-      } else if (e.kind === "report") {
-        const b = e.body as Bodies["report"];
-        if (Date.parse(e.ts) >= since) report = { at: e.ts, state: b.state, summary: b.summary.slice(0, 300) };
-      } else {
-        const b = e.body as Bodies["task_event"];
-        if (b.role === "assistant" && b.text?.trim()) steps.push({ at: e.ts, text: `said: ${b.text.trim().slice(0, 200)}` });
-        else if (b.role === "tool" && b.tool?.name) steps.push({ at: e.ts, text: `used ${b.tool.name}${b.tool.ok === false ? " (it failed)" : ""}` });
-      }
-    }
-    const waits = waiters
-      .views()
-      .filter((v) => v.state === "armed" && v.taskId === taskId)
-      .map((v) => v.reason)
-      .filter(Boolean);
-    return { since: iso(since), ...(s.b.everyMs ? { everyMs: s.b.everyMs } : {}), ...(s.b.reason ? { reason: s.b.reason } : {}), ...(earlier.length ? { earlier: earlier.slice(-6) } : {}), steps: steps.slice(-8), ...(waits.length ? { waits: waits.slice(0, 3) } : {}), ...(report ? { report } : {}) };
-  }
-
   /**
    * D481: a round going on past its look budget is handed to the partner with its facts (a `mend`
    * of class "round"): it looks at the steps and judges. Once a round, then at most every LOOK_AGAIN_MS.
@@ -523,7 +532,7 @@ export function createLoops(o: {
     if (s.looked && s.looked.round === s.lastFire && now - s.looked.at < LOOK_AGAIN_MS) return;
     s.looked = { round: s.lastFire, at: now };
     const attempt = log.read({ stream: `task:${s.b.taskId}`, kinds: ["mend"], limit: 200 }).length + 1;
-    log.append({ stream: `task:${s.b.taskId}`, origin: "system", kind: "mend", body: { taskId: s.b.taskId, cls: "round", rung: "rethink", attempt, tried: [], state: "ok", round: factsOf(s) } });
+    log.append({ stream: `task:${s.b.taskId}`, origin: "system", kind: "mend", body: { taskId: s.b.taskId, cls: "round", rung: "rethink", attempt, tried: [], state: "ok", round: roundFacts(log, waiters, s.b.taskId, s.lastFire, s.b.everyMs, s.b.reason) } });
   }
 
   function sweep() {
@@ -550,6 +559,7 @@ export function createLoops(o: {
     s.wakeFail = undefined;
     // The round now is its own timer, due at once; the next one follows from it.
     const w = armOwn({ reason: s.b.reason, taskId, at: iso(clock.now() + 1000), wakes: "task" });
+    forcedWakes.add(w.waiterId);
     for (const v of before) waiters.cancel(v.waiterId, { by: "user", replacedBy: w.waiterId });
     return true;
   }
@@ -627,6 +637,8 @@ export function createLoops(o: {
     if (!a || GONE.has(a)) continue;
     // Its rhythm from its last own wait as it was armed (at minus when).
     const arm = lastArmed.get(taskId) ?? { ts: last.ts, w: last.w };
+    // D970: waits for something outside, woken more than once, are a task waiting.
+    if (kindOf(arm.w) !== "timer" && !repeatsIn(briefOf(taskId)) && !keepsGoing(taskId)) continue;
     const s = start(taskId, arm.w, Date.parse(arm.ts), "rounds");
     s.lastFire = firedAt.get(taskId);
     s.lastHot = hotAt.get(taskId);
@@ -634,6 +646,17 @@ export function createLoops(o: {
     // Stopped by the task's card ending (its wait cancelled with no one's word), not by the person.
     const byFinish = last.state === "cancelled" && !last.w.replacedBy && last.origin === "waiter" && !last.w.unmet;
     if (FINISHED.has(a) && byFinish && clock.now() - Date.parse(last.ts) <= REVIVE_WITHIN_MS) revived.push({ s, stoppedAt: last.ts });
+  }
+  // D970: a loop read from rounds that were only a task's wait for something outside
+  // (hel, 2026-12-10, e3hcw6by: "#13279 的 Tide 自动合并或 PR 关闭", by "rounds", a look and no rhythm,
+  // a brief that never said it repeats) was never the person's promise. It ends as `wait`, quietly:
+  // the task's own wait stays armed and wakes it as any wait does; its Keep goes (keeps.ts).
+  for (const [taskId, s] of loops) {
+    const b = s.b;
+    if (b.state === "ended" || b.by !== "rounds" || b.at || !b.look || b.everyMs) continue;
+    if (repeatsIn(briefOf(taskId)) || keepsGoing(taskId)) continue;
+    write(s, { state: "ended", endedBy: "wait" });
+    s.endedAt = clock.now();
   }
   const unsubscribe = log.subscribe(onEvent);
 
@@ -682,6 +705,8 @@ export function createLoops(o: {
       const m = Math.round(Number(minutes));
       if (!Number.isFinite(m) || m < 5 || m > 7 * 24 * 60) return { ok: false, message: "A rhythm is between 5 minutes and a week." };
       if (s.b.look) return { ok: false, message: "It runs when something changes, not on a clock." };
+      // D831 brief f: a change of its `when` to a rhythm is a change of the same wake: the schedule drops, the rhythm takes over.
+      if (s.b.at) write(s, { at: undefined, atWords: undefined });
       write(s, { everyMs: m * MIN, rhythmBy: "user" });
       if (s.b.state !== "on") return { ok: true };
       // The round waiting now moves to the new rhythm, counted from its last wake (or now).
@@ -693,6 +718,51 @@ export function createLoops(o: {
         if (cur) waiters.cancel(cur.waiterId, { by: "user", replacedBy: w.waiterId });
       }
       return { ok: true, nextAt: iso(due) };
+    },
+    /**
+     * D831 brief f: a file-driven Auto's `when`, or a change of it: its rounds wake on the schedule's
+     * firings (days, window, clock, zone). A change from a plain rhythm drops the rhythm.
+     */
+    schedule(taskId, at, atWords) {
+      const c = tasks.get(taskId);
+      if (!c || GONE.has(c.attention)) return false;
+      let s = loops.get(taskId);
+      if (!s || s.b.state === "ended") {
+        s = { b: { taskId, state: "on", reason: atWords ?? describeTrigger(at, lang()), since: iso(clock.now()), by: "brief" }, fails: 0 };
+        loops.set(taskId, s);
+      }
+      const words = atWords ?? describeTrigger(at, lang());
+      s.wakeFail = undefined;
+      s.spent = false;
+      write(s, { ...(s.b.state !== "on" ? { state: "on" as const } : {}), reason: words, at: { ...at }, atWords: words, everyMs: undefined, look: undefined, rhythmBy: undefined });
+      const cur = ownWaits(taskId).find((v) => kindOf(v) === "timer");
+      armNext(s);
+      // D831 brief f (item 1): the change's next wake follows the new `when`; an old timer never wakes it first.
+      if (cur) waiters.cancel(cur.waiterId, { by: "system" });
+      return true;
+    },
+    /** D831 brief f: start a task in rounds from its file: a plain rhythm, or the full `when`. */
+    startFile(taskId, o) {
+      const c = tasks.get(taskId);
+      if (!c || GONE.has(c.attention)) return false;
+      const words = o.atWords ?? (o.at ? describeTrigger(o.at, lang()) : "each round on its when");
+      let s = loops.get(taskId);
+      if (!s || s.b.state === "ended") {
+        s = { b: { taskId, state: "on", reason: words, since: iso(clock.now()), by: "brief" }, fails: 0 };
+        loops.set(taskId, s);
+      }
+      s.wakeFail = undefined;
+      s.spent = false;
+      write(s, {
+        ...(s.b.state !== "on" ? { state: "on" as const } : {}),
+        reason: words,
+        ...(o.at
+          ? { at: { ...o.at }, atWords: words, everyMs: undefined, look: undefined, rhythmBy: undefined }
+          : { everyMs: Math.max(MIN, o.everyMs ?? 45 * MIN), at: undefined, atWords: undefined, look: undefined }),
+      });
+      // The first firing (or, when the person's zone isn't known yet, the sweep's next pass).
+      armNext(s);
+      return true;
     },
     setUntil(taskId, until) {
       const s = loops.get(taskId);
@@ -735,11 +805,19 @@ export function createLoops(o: {
       rest(taskId, s.b.reason);
       try {
         const w = armOwn({ reason: s.b.reason, taskId, at: iso(clock.now() + RETRY_WAKE_MS), wakes: "task" });
+        forcedWakes.add(w.waiterId);
         for (const v of before) waiters.cancel(v.waiterId, { by: "system", replacedBy: w.waiterId });
       } catch {
         // its next sweep arms it
       }
     },
+    skipped(taskId) {
+      const s = loops.get(taskId);
+      if (!s || s.b.state !== "on" || stopped) return;
+      if (!ownWaits(taskId).length) armNext(s);
+    },
+    forced: (waiterId) => forcedWakes.delete(waiterId),
+    isForced: (waiterId) => forcedWakes.has(waiterId),
     sweep,
     stop() {
       stopped = true;

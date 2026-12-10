@@ -1,0 +1,594 @@
+// D965 (research/307, design/stand-in.md): the stand-in, phase 1. A task's plain question
+// goes first to the person's own partner in a role; it answers only what the person already answered,
+// in their own words, and everything else stays on the card. The model judges (a fake here); code
+// guards: the mandate, the never-list by structure and by the verdict, the quote found verbatim, the
+// card still open, take-back, and the guard that stops it when its answers keep being taken back.
+// Fixture words are the shape of the 0.10.134 release run's (research/307 §1, case S2).
+import { afterEach, expect, test } from "bun:test";
+import { join } from "node:path";
+import type { Bodies, StandInSettings } from "@ducter/protocol";
+import { promptOf, toldOf } from "@ducter/protocol/src/transcript.ts";
+import { FakeClock } from "../src/clock.ts";
+import { createDecisions, forwardText, standInForward } from "../src/decisions.ts";
+import { createDid } from "../src/did.ts";
+import { openLog } from "../src/log.ts";
+import { createRegistry } from "../src/registry.ts";
+import { createMcpHub, type CoreMcpHub } from "../src/mcp.ts";
+import { createStandIn, STAND_IN_TOLD_UNDO, type StandInAsk } from "../src/stand-in.ts";
+import { openPartners } from "../src/partners.ts";
+import { createLiving } from "../src/living.ts";
+import { openTask, report, tempDir, tick } from "./helpers.ts";
+
+let cleanup = () => {};
+afterEach(() => cleanup());
+
+const SAID = "这个 rc 别再等 Windows 了，macOS 验过就继续";
+const QUESTION = "rc2 的 Windows 安装包还在排队，要等 Windows 验证完再继续，还是 macOS 验过就继续？";
+
+function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean>; present?: () => boolean; someoneElse?: (persona: string | undefined) => boolean } = {}) {
+  const t = tempDir();
+  cleanup = t.cleanup;
+  const clock = new FakeClock(Date.parse("2026-12-09T14:00:00Z"));
+  const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
+  const tasks = createRegistry(log, clock);
+  const forwarded: [string, string][] = [];
+  const decisions = createDecisions({ log, tasks, clock, onDecision: (id, text) => void forwarded.push([id, text]) });
+  const told: [string, string][] = [];
+  const prompts: string[] = [];
+  let settings = o.settings;
+  const verdict =
+    o.verdict ??
+    (() => JSON.stringify({ outcome: "already_answered", touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID, source: "said", recommend: "", confidence: "high" }));
+  const mcp = createMcpHub({ secret: "test-not-a-secret" });
+  const agent = o.agent?.(mcp);
+  const standIn = createStandIn({
+    log,
+    decisions,
+    clock,
+    mcp,
+    agree: () => o.agree,
+    ...(o.present ? { present: o.present } : {}),
+    ...(o.someoneElse ? { someoneElse: o.someoneElse } : {}),
+    ask: () => async (system, prompt, call) => (prompts.push(prompt), agent ? await agent(system, prompt, call) : await verdict(prompt)),
+    settings: () => settings,
+    name: () => "the user",
+    lang: () => "zh",
+    task: (id) => ((c) => (c ? { title: c.title ?? id, open: !["done", "failed", "dropped"].includes(c.attention) } : undefined))(tasks.get(id)),
+    tell: (id, text) => void told.push([id, text]),
+    needsYou: (id) => tasks.setState(id, "needs_you", "hot"),
+  });
+  return { clock, log, tasks, decisions, standIn, forwarded, told, prompts, mcp, set: (s: StandInSettings | undefined) => (settings = s) };
+}
+
+function say(s: ReturnType<typeof setup>, text: string) {
+  s.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text } });
+}
+
+async function ask(s: ReturnType<typeof setup>, taskId = "t_rel", q: Partial<{ text: string; default: string; reversible: boolean }> = {}) {
+  if (!s.tasks.get(taskId)) {
+    openTask(s.log, taskId);
+    s.tasks.setState(taskId, "working", "hot");
+  }
+  report(s.log, taskId, { state: "needs_input", summary: "rc2", questions: [{ id: "q", text: q.text ?? QUESTION, blocking: true, ...(q.default ? { default: q.default, reversible: q.reversible ?? true } : {}) }] });
+  await tick();
+  await s.standIn.idle();
+  await tick();
+  return s.log.read({}).filter((e) => e.kind === "decision").at(-1)!.body as Bodies["decision"];
+}
+
+const answerOf = (s: ReturnType<typeof setup>, id: string) => s.log.read({}).find((e) => e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).decisionId === id)?.body as Bodies["decision_resolved"] | undefined;
+
+test("a question the person already answered is answered for them, in their words, and the task hears it so", async () => {
+  const s = setup();
+  say(s, SAID);
+  const d = await ask(s);
+  const r = answerOf(s, d.decisionId)!;
+  expect(r.by).toBe("standin");
+  expect(r.option).toBe("reply");
+  expect(r.text).toBe("macOS 验过就继续，不等 Windows。");
+  expect(r.standin).toMatchObject({ quote: SAID, source: "said", where: "ducter" });
+  expect(s.prompts[0]).toContain(SAID);
+  const [, sent] = s.forwarded.find(([taskId]) => taskId === "t_rel")!;
+  expect(sent).toBe(forwardText(d, r));
+  expect(sent).toContain("from what they already said");
+  expect(sent).toContain("they can take it back");
+});
+
+test("nothing is answered when the quote isn't the person's own words", async () => {
+  const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", touches: [], answer: "继续。", quote: "macOS 验过就继续吧，Windows 不用管", source: "said" }) });
+  say(s, SAID);
+  const d = await ask(s);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  expect(s.decisions.isPending(d.decisionId)).toBe(true);
+});
+
+test("a verdict that touches the never-list is never acted on, whatever its outcome", async () => {
+  for (const touches of [["named_ok"], ["money"], ["waive_or_risk"], ["delete"], ["outside_words"], ["something_new"]]) {
+    const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", touches, answer: "继续。", quote: SAID, source: "said" }) });
+    say(s, SAID);
+    const d = await ask(s);
+    expect(answerOf(s, d.decisionId)).toBeUndefined();
+    cleanup();
+  }
+});
+
+test("only_owner and reversible_default never act in phase 1", async () => {
+  for (const outcome of ["only_owner", "reversible_default"]) {
+    const s = setup({ verdict: () => JSON.stringify({ outcome, touches: [], answer: "继续。", quote: SAID, source: "said", recommend: "继续" }) });
+    say(s, SAID);
+    const d = await ask(s, "t_rel", { default: "继续", reversible: true });
+    expect(answerOf(s, d.decisionId)).toBeUndefined();
+    cleanup();
+  }
+});
+
+test("turned off, it asks nothing and answers nothing", async () => {
+  const s = setup({ settings: { off: true } });
+  say(s, SAID);
+  const d = await ask(s);
+  expect(s.prompts).toHaveLength(0);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+});
+
+test("with nothing the person said or kept, the model is never asked", async () => {
+  const s = setup();
+  const d = await ask(s);
+  expect(s.prompts).toHaveLength(0);
+  expect(s.decisions.isPending(d.decisionId)).toBe(true);
+});
+
+test("the person answering while it thinks wins: the stand-in never answers over them", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  const s = setup({ verdict: async () => (await gate, JSON.stringify({ outcome: "already_answered", touches: [], answer: "继续。", quote: SAID, source: "said" })) });
+  say(s, SAID);
+  openTask(s.log, "t_rel");
+  s.tasks.setState("t_rel", "working", "hot");
+  report(s.log, "t_rel", { state: "needs_input", summary: "rc2", questions: [{ id: "q", text: QUESTION, blocking: true }] });
+  await tick();
+  const d = s.log.read({}).filter((e) => e.kind === "decision").at(-1)!.body as Bodies["decision"];
+  expect(s.prompts).toHaveLength(1);
+  s.decisions.decide(d.decisionId, "reply", "等 Windows");
+  release();
+  await s.standIn.idle();
+  await tick();
+  const all = s.log.read({}).filter((e) => e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).decisionId === d.decisionId);
+  expect(all.map((e) => (e.body as Bodies["decision_resolved"]).by)).toEqual(["user"]);
+});
+
+test("take back: the task is told, the same question comes back as the person's, and it is never answered for them again", async () => {
+  const s = setup();
+  say(s, SAID);
+  const d = await ask(s);
+  const n = s.prompts.length;
+  const r = s.standIn.undo(d.decisionId);
+  expect(r.ok).toBe(true);
+  await tick();
+  await s.standIn.idle();
+  const again = s.decisions.get((r as { again: string }).again)!;
+  expect(again.again).toBe(d.decisionId);
+  expect(again.question).toBe(d.question);
+  expect(s.decisions.isPending(again.decisionId)).toBe(true);
+  expect(s.prompts.length).toBe(n); // the question asked again is the person's
+  expect(s.told).toEqual([["t_rel", STAND_IN_TOLD_UNDO("macOS 验过就继续，不等 Windows。")]]);
+  expect(s.tasks.get("t_rel")!.attention).toBe("needs_you");
+  expect(s.standIn.undo(d.decisionId)).toEqual({ ok: false, error: "That answer was already taken back." });
+});
+
+test("an answer the person gave themselves can't be taken back here", async () => {
+  const s = setup({ settings: { off: true } });
+  const d = await ask(s);
+  s.decisions.decide(d.decisionId, "reply", "继续");
+  expect(s.standIn.undo(d.decisionId).ok).toBe(false);
+});
+
+test("the guard: two of its last five answers taken back and it stops by itself, until the person turns it on again", async () => {
+  // Each answer a different kind, so it is the guard that stops it, not one kind's rung (D967).
+  let n = 0;
+  const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", kind: `kind ${n++}`, touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID }) });
+  say(s, SAID);
+  for (let i = 0; i < 2; i++) {
+    const d = await ask(s, `t_${i}`);
+    expect(answerOf(s, d.decisionId)?.by).toBe("standin");
+    expect(s.standIn.undo(d.decisionId).ok).toBe(true);
+    await tick();
+  }
+  expect(s.standIn.narrowed()).toBe(true);
+  const d3 = await ask(s, "t_3");
+  expect(answerOf(s, d3.decisionId)).toBeUndefined();
+  // Turning it on again counts afresh from then.
+  s.clock.advance(1000);
+  s.set({ since: new Date(s.clock.now()).toISOString() });
+  expect(s.standIn.narrowed()).toBe(false);
+  const d4 = await ask(s, "t_4");
+  expect(answerOf(s, d4.decisionId)?.by).toBe("standin");
+});
+
+test("Done for you lists the answer with the person's words, and Take back while its task is open", async () => {
+  const s = setup();
+  say(s, SAID);
+  const d = await ask(s);
+  const did = createDid({ log: s.log, tasks: s.tasks, now: () => s.clock.now() + 60_000 });
+  const it = did.query({}).items.find((x) => x.sub === "answer")!;
+  expect(it).toMatchObject({ kind: "sent", sub: "answer", line: "macOS 验过就继续，不等 Windows。", asked: QUESTION, go: { by: "standin", words: SAID }, takeBack: { decisionId: d.decisionId } });
+  s.standIn.undo(d.decisionId);
+  await tick();
+  const after = did.query({}).items.find((x) => x.sub === "answer")!;
+  expect(after.undone).toBe(true);
+  expect(after.takeBack).toBeUndefined();
+});
+
+// D967: the stand-in as its own agent.
+
+test("its own agent pulls an older line of the person's with its tools, and the answer keeps a why record", async () => {
+  const OLD = "Windows 安装包以后都不用等，macOS 验过就继续";
+  const s = setup({
+    agent: (hub) => async (_system, _prompt, call) => {
+      const ctx = { role: "standin" as const, questionId: call!.questionId };
+      const found = (await hub.call(ctx, "said_find", { query: "Windows 安装包 等" })) as { lines: { text: string; id: string }[] };
+      expect(found.lines.map((l) => l.text)).toContain(OLD);
+      await hub.call(ctx, "verdict", { outcome: "already_answered", kind: "发版里等不等某个平台", touches: [], answer: "不等 Windows，macOS 验过就继续。", quote: OLD });
+      return { text: "done", model: "sonnet", harness: "claude-code" };
+    },
+  });
+  say(s, OLD);
+  // Older than what is pushed (14 days), inside what said_find reads (90).
+  s.clock.advance(30 * 86_400_000);
+  say(s, "今天先看 PR");
+  const d = await ask(s);
+  const r = answerOf(s, d.decisionId)!;
+  expect(r.by).toBe("standin");
+  expect(s.prompts[0]).not.toContain(OLD);
+  const why = r.standin!.why!;
+  expect(r.standin).toMatchObject({ quote: OLD, kind: "发版里等不等某个平台" });
+  expect(r.standin!.ground).toMatch(/^log:\d+$/);
+  expect(why.grounds).toContain(r.standin!.ground!);
+  expect(why).toMatchObject({ model: "sonnet", harness: "claude-code", calls: ["said_find", "verdict"] });
+  expect(why.prompt).toMatch(/^[0-9a-f]{16}$/);
+});
+
+test("its tools serve only the stand-in's token, and only for the question being decided", async () => {
+  const hub = createMcpHub({ secret: "test-not-a-secret" });
+  const token = hub.configForStandIn("d_x").headers.Authorization!.slice(7);
+  expect(hub.verify(token)).toEqual({ role: "standin", questionId: "d_x" });
+  const s = setup();
+  expect(s.mcp.listed({ role: "standin" }).sort()).toEqual(["mem_search", "mem_threads", "own_record", "rules_list", "said_find", "task_trail", "thread_read", "verdict"]);
+  expect(s.mcp.listed({ role: "partner" })).not.toContain("verdict");
+  expect(s.mcp.listed({ role: "task", taskId: "t" })).not.toContain("said_find");
+  expect(await s.mcp.call({ role: "standin", questionId: "d_none" }, "said_find", { query: "x" })).toEqual({ ok: false, error: "This question is no longer being decided." });
+});
+
+test("it may look at most six times; then it decides from what it has", async () => {
+  const outs: unknown[] = [];
+  const s = setup({
+    agent: (hub) => async (_s, _p, call) => {
+      const ctx = { role: "standin" as const, questionId: call!.questionId };
+      for (let i = 0; i < 7; i++) outs.push(await hub.call(ctx, "rules_list", {}));
+      await hub.call(ctx, "verdict", { outcome: "already_answered", kind: "k", touches: [], answer: "macOS 验过就继续。", quote: SAID });
+      return "";
+    },
+  });
+  say(s, SAID);
+  const d = await ask(s);
+  expect((outs[6] as { ok: boolean }).ok).toBe(false);
+  expect(answerOf(s, d.decisionId)?.standin?.why?.calls?.length).toBe(7);
+});
+
+test("a take-back drops that kind of question a rung: that kind waits for the person, other kinds are still answered", async () => {
+  let kind = "发版里等不等某个平台";
+  const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", kind, touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID }) });
+  say(s, SAID);
+  const d1 = await ask(s, "t_1");
+  expect(s.standIn.undo(d1.decisionId).ok).toBe(true);
+  await tick();
+  const d2 = await ask(s, "t_2");
+  expect(answerOf(s, d2.decisionId)).toBeUndefined();
+  expect(s.decisions.isPending(d2.decisionId)).toBe(true);
+  kind = "用哪个包管理器";
+  const d3 = await ask(s, "t_3");
+  expect(answerOf(s, d3.decisionId)?.by).toBe("standin");
+  expect(s.standIn.narrowed()).toBe(false);
+});
+
+// D967 (b): the ladder. Shadow first, scored against the person's own answer, raised only by their tap.
+
+const WOULD = (kind: string, outcome = "reversible_default", extra: Record<string, unknown> = {}) => () => JSON.stringify({ outcome, kind, touches: [], answer: "先跑完 macOS 再说。", quote: "", ...extra });
+
+test("a kind it hasn't earned is decided silently: the card stays the person's, and their answer scores it", async () => {
+  const judged: string[] = [];
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async (o) => (judged.push(`${o.would}|${o.said}`), true) });
+  say(s, SAID);
+  const d = await ask(s);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  const sh = s.log.read({ stream: "standin" }).find((e) => e.kind === "standin_shadow")!.body as Bodies["standin_shadow"];
+  expect(sh).toMatchObject({ decisionId: d.decisionId, kind: "rc 要不要先跑完 macos", outcome: "reversible_default", rung: 0 });
+  expect(sh.prepared).toBeUndefined();
+  s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+  await tick();
+  await s.standIn.idle();
+  expect(judged).toEqual(["先跑完 macOS 再说。|先跑 macOS"]);
+  expect(s.standIn.kinds()[0]).toMatchObject({ kind: "rc 要不要先跑完 macos", rung: 0, matched: 1, differed: 0 });
+  expect(s.standIn.kinds()[0]!.offer).toBeUndefined();
+});
+
+test("three agreeing in a row earn the offer; the person's tap raises the kind to Prepared, and the next card comes ready", async () => {
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => true });
+  say(s, SAID);
+  expect(s.standIn.move("rc 要不要先跑完 macOS", "up").ok).toBe(false); // never met
+  for (let i = 0; i < 3; i++) {
+    const d = await ask(s, `t_${i}`);
+    if (i === 0) expect(s.standIn.move("rc 要不要先跑完 macOS", "up")).toEqual({ ok: false, error: "Not yet: it needs a few more of these where you'd have said the same." });
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  const k = s.standIn.kinds()[0]!;
+  expect(k).toMatchObject({ rung: 0, matched: 3, offer: true });
+  expect(k.examples[0]).toMatchObject({ would: "先跑完 macOS 再说。", said: "先跑 macOS", matched: true });
+  expect(s.standIn.move("rc 要不要先跑完 macOS", "up")).toEqual({ ok: true, rung: 1 });
+  expect(s.standIn.kinds()[0]!.offer).toBeUndefined(); // counted afresh from the tap
+  const d = await ask(s, "t_next");
+  const sh = s.log.read({ stream: "standin" }).filter((e) => e.kind === "standin_shadow").at(-1)!.body as Bodies["standin_shadow"];
+  expect(sh).toMatchObject({ decisionId: d.decisionId, rung: 1, prepared: true });
+});
+
+test("at Prepared, the person answering otherwise drops the kind back to Watching", async () => {
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async (o) => o.said === "先跑 macOS" });
+  say(s, SAID);
+  for (let i = 0; i < 3; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  s.standIn.move("rc 要不要先跑完 macOS", "up");
+  const d = await ask(s, "t_x");
+  s.decisions.decide(d.decisionId, "reply", "两个平台都等");
+  await tick();
+  await s.standIn.idle();
+  expect(s.standIn.kinds()[0]).toMatchObject({ rung: 0, differed: 1 });
+});
+
+test("a question left to the person, and they answered it themselves: of one mind without a model", async () => {
+  const s = setup({ verdict: WOULD("要不要放过失败的 E2E", "only_owner", { answer: "", recommend: "等 Siwei" }) });
+  say(s, SAID);
+  const d = await ask(s);
+  s.decisions.decide(d.decisionId, "hold");
+  await tick();
+  await s.standIn.idle();
+  expect(s.standIn.kinds()[0]).toMatchObject({ kind: "要不要放过失败的 e2e", matched: 1 });
+});
+
+test("a kind that touches the never-list is never offered up, whatever its record", async () => {
+  const s = setup({ verdict: WOULD("要不要付这笔钱", "reversible_default", { touches: ["money"] }), agree: async () => true });
+  say(s, SAID);
+  for (let i = 0; i < 4; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  const k = s.standIn.kinds()[0]!;
+  expect(k).toMatchObject({ capped: true, matched: 4 });
+  expect(k.offer).toBeUndefined();
+  expect(s.standIn.move("要不要付这笔钱", "up").ok).toBe(false);
+});
+
+test("the person can lower a kind it answers: it then prepares instead", async () => {
+  const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", kind: "发版等不等平台", touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID }) });
+  say(s, SAID);
+  const d1 = await ask(s, "t_1");
+  expect(answerOf(s, d1.decisionId)?.by).toBe("standin");
+  expect(s.standIn.move("发版等不等平台", "down")).toEqual({ ok: true, rung: 1 });
+  const d2 = await ask(s, "t_2");
+  expect(answerOf(s, d2.decisionId)).toBeUndefined();
+  expect((s.log.read({ stream: "standin" }).filter((e) => e.kind === "standin_shadow").at(-1)!.body as Bodies["standin_shadow"]).prepared).toBe(true);
+});
+
+test("at Prepared, the open card's answer is listed ready until the person answers it", async () => {
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => true });
+  say(s, SAID);
+  for (let i = 0; i < 3; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  s.standIn.move("rc 要不要先跑完 macOS", "up");
+  const d = await ask(s, "t_ready");
+  expect(s.standIn.prepared()).toEqual([{ decisionId: d.decisionId, kind: "rc 要不要先跑完 macos", answer: "先跑完 macOS 再说。" }]);
+  s.decisions.decide(d.decisionId, "reply", "先跑完 macOS 再说。");
+  await tick();
+  expect(s.standIn.prepared()).toEqual([]);
+});
+
+// D967 (e): the first meeting and the shadow reveal.
+
+test("its first answer ever says so once; later ones don't", async () => {
+  const s = setup();
+  say(s, SAID);
+  const d1 = await ask(s, "t_a");
+  const d2 = await ask(s, "t_b");
+  expect(answerOf(s, d1.decisionId)!.standin!.first).toBe(true);
+  expect(answerOf(s, d2.decisionId)!.standin!.first).toBeUndefined();
+});
+
+test("the reveal: after three scored, the partner says what matched with an offer per kind; not again within the week", async () => {
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => true });
+  say(s, SAID);
+  const reveals = () => s.log.read({ stream: "channel", kinds: ["ai_msg"] }).filter((e) => (e.body as Bodies["ai_msg"]).standinReveal);
+  for (let i = 0; i < 2; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  expect(reveals().length).toBe(0); // nothing true enough to say yet
+  const d = await ask(s, "t_2");
+  s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+  await tick();
+  await s.standIn.idle();
+  expect(reveals().length).toBe(1);
+  const b = reveals()[0]!.body as Bodies["ai_msg"];
+  expect(b.standinReveal).toEqual({ kinds: [{ kind: "rc 要不要先跑完 macos", matched: 3, offer: true }] });
+  expect(b.text).toContain("这几天你答了 3\u00a0次「rc 要不要先跑完 macos」，3\u00a0次都跟我想的一样。");
+  expect(b.inLang?.en?.text).toContain("You answered “rc 要不要先跑完 macos” 3 times lately, and all 3 matched what I had in mind.");
+  for (let i = 3; i < 6; i++) {
+    const x = await ask(s, `t_${i}`);
+    s.decisions.decide(x.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  expect(reveals().length).toBe(1); // once a week at most
+  s.clock.advance(8 * 24 * 3600_000);
+  const y = await ask(s, "t_6");
+  s.decisions.decide(y.decisionId, "reply", "先跑 macOS");
+  await tick();
+  await s.standIn.idle();
+  expect(reveals().length).toBe(2);
+});
+
+test("a reveal says the misses too", async () => {
+  let n = 0;
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => n++ !== 1 });
+  say(s, SAID);
+  for (let i = 0; i < 3; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  const b = s.log.read({ stream: "channel", kinds: ["ai_msg"] }).map((e) => e.body as Bodies["ai_msg"]).find((x) => x.standinReveal)!;
+  expect(b.standinReveal).toEqual({ kinds: [{ kind: "rc 要不要先跑完 macos", matched: 2 }], missed: [{ kind: "rc 要不要先跑完 macos", n: 1 }] });
+  expect(b.text).toContain("这几天你答了 3\u00a0次「rc 要不要先跑完 macos」，有 2\u00a0次跟我想的一样。"); // said once, not counted twice
+  expect(b.inLang?.en?.text).toContain("; 2 matched what I had in mind.");
+});
+
+// D967 phase 2: an undoable default, only for a kind the person raised to Answers; a default moves forward.
+
+const STEP = (extra: Record<string, unknown> = {}) => () => JSON.stringify({ outcome: "reversible_default", kind: "装依赖用哪个包管理器", touches: [], answer: "用 pnpm 装。", quote: "", step: "step", undo: "删掉新加的 lockfile 改动就回到原样", ...extra });
+function raise(s: ReturnType<typeof setup>, kind: string, n = 2) {
+  s.log.append({ stream: "standin", origin: "system", kind: "standin_shadow", body: { decisionId: "d_seed", kind, outcome: "reversible_default", answer: "x", rung: 0, why: { grounds: [], prompt: "0" } } });
+  for (let i = 0; i < n; i++) s.log.append({ stream: "standin", origin: "user", kind: "standin_rung", body: { kind, up: true } });
+}
+async function later(s: ReturnType<typeof setup>, ms: number) {
+  s.clock.advance(ms);
+  await tick();
+  await s.standIn.idle();
+}
+
+test("a raised kind's undoable step waits while the person is away, then goes, saying how it is undone", async () => {
+  const s = setup({ verdict: STEP(), present: () => false });
+  say(s, SAID);
+  raise(s, "装依赖用哪个包管理器");
+  const d = await ask(s);
+  await later(s, 0);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  const p = s.standIn.prepared()[0]!;
+  expect(p).toMatchObject({ decisionId: d.decisionId, answer: "用 pnpm 装。", default: { undo: "删掉新加的 lockfile 改动就回到原样" } });
+  expect(Date.parse(p.default!.goesAt!) - s.clock.now()).toBe(30 * 60_000);
+  await later(s, 29 * 60_000);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  await later(s, 2 * 60_000);
+  const r = answerOf(s, d.decisionId)!;
+  expect(r).toMatchObject({ by: "standin", text: "用 pnpm 装。", standin: { default: { undo: "删掉新加的 lockfile 改动就回到原样" } } });
+  expect(s.standIn.undo(d.decisionId).ok).toBe(true);
+  expect(s.told.at(-1)![1]).toContain("删掉新加的 lockfile 改动就回到原样");
+});
+
+test("while the person is there, a default doesn't count down", async () => {
+  let here = true;
+  const s = setup({ verdict: STEP(), present: () => here });
+  say(s, SAID);
+  raise(s, "装依赖用哪个包管理器");
+  const d = await ask(s);
+  await later(s, 3 * 60 * 60_000);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  expect(s.standIn.prepared()[0]!.default!.goesAt).toBeUndefined();
+  here = false;
+  await later(s, 60_000);
+  expect(s.standIn.prepared()[0]!.default!.goesAt).toBeDefined();
+  await later(s, 31 * 60_000);
+  expect(answerOf(s, d.decisionId)?.by).toBe("standin");
+});
+
+test("a default that only waits, asks someone or drafts never goes; nor one with no way back; nor one for a kind not raised", async () => {
+  for (const [extra, raised] of [[{ step: "wait" }, true], [{ step: "ask_someone" }, true], [{ undo: "" }, true], [{}, false]] as const) {
+    const s = setup({ verdict: STEP(extra), present: () => false });
+    say(s, SAID);
+    if (raised) raise(s, "装依赖用哪个包管理器");
+    const d = await ask(s);
+    await later(s, 2 * 60 * 60_000);
+    expect(answerOf(s, d.decisionId)).toBeUndefined();
+    s.standIn.stop();
+  }
+});
+
+test("a default that didn't move the work (the task asks the same again) counts as taken back, and the question is the person's", async () => {
+  const s = setup({ verdict: STEP(), present: () => false });
+  say(s, SAID);
+  raise(s, "装依赖用哪个包管理器");
+  const d = await ask(s);
+  await later(s, 0);
+  await later(s, 31 * 60_000);
+  expect(answerOf(s, d.decisionId)?.by).toBe("standin");
+  report(s.log, "t_rel", { state: "needs_input", summary: "still", questions: [{ id: "q", text: QUESTION, blocking: true }] });
+  await later(s, 0);
+  expect(s.log.read({ stream: "standin" }).some((e) => e.kind === "standin_stalled")).toBe(true);
+  const again = s.log.read({}).filter((e) => e.kind === "decision" && (e.body as Bodies["decision"]).again === d.decisionId);
+  expect(again.length).toBe(1);
+});
+
+test("D967 the line in a task's 经过: the stand-in's answer and its take-back are Ducter's words, said as what happened", () => {
+  const fwd = standInForward("Carry on once macOS checks out.", "don't wait for Windows");
+  expect(toldOf(fwd, "ducter")).toEqual({ say: "standin", name: "Carry on once macOS checks out." });
+  expect(toldOf(fwd, "user")).toEqual({ say: "standin", name: "Carry on once macOS checks out." }); // logged before it carried from ducter
+  expect(toldOf(standInForward("用 pnpm 装。", ""), "ducter")).toEqual({ say: "standin_default", name: "用 pnpm 装。" });
+  expect(toldOf(STAND_IN_TOLD_UNDO("Carry on once macOS checks out."), "ducter")).toEqual({ say: "standin_back", name: "Carry on once macOS checks out." });
+  expect(promptOf({ seq: 9, ts: "2026-12-10T10:00:00Z", stream: "task:t", origin: "system", kind: "task_event", body: { taskId: "t", role: "user", from: "ducter", text: fwd } } as never, true)).toMatchObject({ k: "told", say: "standin" });
+});
+
+test("D967 谁在跟它说话: words said to a partner someone else talks to are never the owner's, so never quoted for them", async () => {
+  const s = setup({ someoneElse: (p) => p === "home" });
+  s.log.append({ persona: "home", stream: "channel", origin: "user", kind: "user_msg", body: { text: SAID } });
+  const d = await ask(s);
+  expect(answerOf(s, d.decisionId)).toBeUndefined(); // the quote isn't in the owner's own words
+  expect(s.prompts[0] ?? "").not.toContain(SAID);
+  const s2 = setup({ someoneElse: (p) => p === "home" });
+  s2.log.append({ persona: "work", stream: "channel", origin: "user", kind: "user_msg", body: { text: SAID } });
+  const d2 = await ask(s2);
+  expect(answerOf(s2, d2.decisionId)?.by).toBe("standin"); // the person's own other partner: theirs
+});
+
+test("D967 谁在跟它说话 is kept per partner, across a restart; the default partner is always the person's own", () => {
+  const t = tempDir();
+  try {
+    const log = { read: () => [], append: () => ({}) } as never;
+    const ps = openPartners({ dataDir: t.dir, log, persona: { id: "default", name: "Ducter" }, on: true });
+    const r = ps.add({ name: "家里", talks: "other" });
+    const id = r.ok ? r.partner.id : "";
+    expect(r.ok && r.partner.talks).toBe("other");
+    const again = openPartners({ dataDir: t.dir, log, persona: { id: "default", name: "Ducter" }, on: true });
+    expect(again.get(id)?.talks).toBe("other");
+    expect(again.set(id, { talks: "me" }).ok).toBe(true);
+    expect(again.get(id)?.talks).toBeUndefined();
+    expect(again.set(id, { talks: "kids" })).toEqual({ ok: false, error: "unknown" });
+    expect(again.set("default", { talks: "other" })).toEqual({ ok: false, error: "unknown" });
+  } finally {
+    t.cleanup();
+  }
+});
+
+test("D967 the morning story: what was answered for them leads the living message, and a take-back leaves it", async () => {
+  const s = setup();
+  const living = createLiving({ log: s.log, tasks: s.tasks, decisions: s.decisions, clock: s.clock });
+  say(s, SAID);
+  const d = await ask(s);
+  const latest = () => (living.render(), (s.log.read({ kinds: ["living_msg"] }).at(-1)?.body as Bodies["living_msg"] | undefined)?.items ?? []);
+  const items = latest();
+  expect(items[0]).toMatchObject({ kind: "answered", taskId: "t_rel", decisionId: d.decisionId, text: "macOS 验过就继续，不等 Windows。" });
+  expect(s.standIn.undo(d.decisionId).ok).toBe(true);
+  await tick();
+  expect(latest().some((i) => i.kind === "answered")).toBe(false);
+  living.stop();
+});

@@ -115,10 +115,26 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 		a.workerGuard(c, dv)
 		a.ducterLine(c, dv)
 		// D611: this computer's Ducter folder, a rule row like every other (D592).
-		a.folderRuleRow(c, dv, false)
+		// Settings pass 9: on the card's one text edge, a fold row's inset in, as 或者，贴一个 API 密钥,
+		// 关于这台 and Ducter 存着的密钥 stand (it stood on the card's inner edge, its chevron further out).
+		// Its own hairline is gone (last): the fold under it draws the one rule, as on the web,
+		// never two lines 17 apart.
+		ui.Column(c.Key("dev-folder")).Padding(0, t.S2).Children(func() {
+			a.folderRuleRow(c, dv, true)
+		})
 		// D514: what Ducter tidied away here, one quiet line; nothing before the first.
 		if dv.Tidied != nil && dv.Tidied.Count > 0 {
 			a.statusLine(c, a.L.T("card.tidied", dv.Tidied.Count, tidySize(dv.Tidied.Bytes)), a.T.InkMuted, false)
+		}
+		// D890: an Auto this computer serves isn't ready: one quiet line each, its name opens its page.
+		for _, x := range dv.NotReady {
+			x := x
+			ui.Row(c.Key("notready:"+x.KeepID)).Justify(ui.Center).Margin(0, 0, t.S3, 0).Children(func() {
+				line := a.L.T("ready.device", x.Title)
+				if a.quietLink(c, "notready:"+x.KeepID, line, line) {
+					a.openKeep(x.KeepID)
+				}
+			})
 		}
 		// D538: what this computer measured of itself, and the person's rules about it.
 		a.aboutComputer(c, dv)
@@ -370,13 +386,24 @@ func (a *App) coinTray(c *ui.Context, dv *protocol.DeviceView) {
 			missing++
 		}
 	}
-	socket := missing > 0
+	// D772: the socket is always there on a computer: an ACP agent on it is added from here
+	// even when every agent Ducter installs is already on it.
+	socket := missing > 0 || len(dv.Harnesses) > 0
 	n := len(shown)
 	if socket {
 		n++
 	}
 	if n == 0 {
 		return
+	}
+	// D772: an ACP agent just added opens on its own tile (what it runs, and 打开 / Turn on).
+	a.acpInit()
+	if sel := a.dev.acp.sel; strings.HasPrefix(sel, dv.ID+"|") {
+		for _, h := range shown {
+			if coinKey(dv.ID, h.Harness) == sel {
+				s.coin, a.dev.acp.sel = sel, ""
+			}
+		}
 	}
 	open := ""
 	if strings.HasPrefix(s.coin, dv.ID+"|") {
@@ -399,12 +426,17 @@ func (a *App) coinTray(c *ui.Context, dv *protocol.DeviceView) {
 			a.socketTile(c, dv, open == "+", ws[n-1])
 		}
 	})
+	if open == "" {
+		delete(a.dev.acp.asked, dv.ID) // closed: the next open asks that computer again
+	}
 	switch {
 	case open == "+" && socket:
 		a.socketDetail(c, dv, n-1, ws)
 	case open != "":
 		for i, h := range shown {
-			if h.Harness == open {
+			if h.Harness == open && h.Acp {
+				a.acpCoinDetail(c, dv, h, i, ws)
+			} else if h.Harness == open {
 				a.coinDetail(c, dv, h, i, ws)
 			}
 		}
@@ -463,6 +495,9 @@ func (a *App) coinTile(c *ui.Context, dv *protocol.DeviceView, h protocol.Device
 	out, avail := "", ""
 	if !h.LoggedIn {
 		out = a.L.T("coin.signed_out")
+		if h.Acp {
+			out = a.L.T("acp.dev.off") // D772: off until its Go, never "signed out"
+		}
 	}
 	if dot {
 		avail = a.L.T("agentv.available", h.Latest)
@@ -728,9 +763,34 @@ func (a *App) coinDetail(c *ui.Context, dv *protocol.DeviceView, h protocol.Devi
 				if st.TaskAccounts == nil {
 					st.TaskAccounts = map[string]protocol.TaskAccount{}
 				}
-				st.TaskAccounts[h.Harness] = protocol.TaskAccount{Enabled: v}
+				prev := st.TaskAccounts[h.Harness]
+				st.TaskAccounts[h.Harness] = protocol.TaskAccount{Enabled: v, Web: prev.Web}
 				a.SetSettings(protocol.SettingsPatch{TaskAccounts: map[string]protocol.TaskAccount{h.Harness: {Enabled: v}}})
 			}
+			// D868 (#469): an agent that can't keep the person's setup out of web pages
+			// takes them only after its own switch, with what that lets it see said under it (D777's
+			// line moves here).
+			if h.NoWebTasks {
+				// Its own row, a step below Use it for tasks (two switches never touch).
+				ui.Column(c.Key("web-row")).MinWidth(0).Padding(t.S2, 0, 0, 0).Children(func() {
+					v, ch := a.switchRow(c, "web:"+dv.ID+":"+h.Harness, a.L.T("loadout.acct.web"), a.L.T("loadout.acct.web.help"), st.TaskAccounts[h.Harness].WebAllowed())
+					if !ch {
+						return
+					}
+					if st.TaskAccounts == nil {
+						st.TaskAccounts = map[string]protocol.TaskAccount{}
+					}
+					// The whole account goes, its Use it for tasks as it stands, so the patch never turns it off.
+					cur, ok := st.TaskAccounts[h.Harness]
+					acct := protocol.TaskAccount{Enabled: !ok || cur.Enabled, Web: &v}
+					st.TaskAccounts[h.Harness] = acct
+					a.SetSettings(protocol.SettingsPatch{TaskAccounts: map[string]protocol.TaskAccount{h.Harness: acct}})
+				})
+			}
+		}
+		// D820 (where.md §21): its other accounts here, each a row of its own, and one more.
+		if dv.Home {
+			a.otherAccounts(c, dv, h)
 		}
 		if manage {
 			ui.Row(c).Justify(ui.End).Children(func() {
@@ -761,8 +821,15 @@ func (a *App) socketDetail(c *ui.Context, dv *protocol.DeviceView, idx int, ws [
 	t := a.T
 	d := a.devState()
 	a.detailBox(c, coinKey(dv.ID, "+"), a.L.T("coin.socket"), idx, ws, func() {
-		uiText(c, a.L.T("coin.socket.there", a.deviceNameIn(dv))).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(1.5)
-		installable, agyOnly, other := false, false, false
+		installable, agyOnly, other, any := false, false, false, false
+		for _, h := range dv.Harnesses {
+			if !h.Installed && !anySetup([]protocol.DeviceHarness{h}, "installing", "queued") {
+				any = true
+			}
+		}
+		if any {
+			uiText(c, a.L.T("coin.socket.there", a.deviceNameIn(dv))).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(1.5)
+		}
 		for _, h := range dv.Harnesses {
 			if h.Installed || anySetup([]protocol.DeviceHarness{h}, "installing", "queued") {
 				continue
@@ -794,6 +861,8 @@ func (a *App) socketDetail(c *ui.Context, dv *protocol.DeviceView, idx int, ws [
 		} else if !agyOnly && other && !(a.Backend != nil && dv.Home) {
 			uiText(c, a.L.T("coin.there", a.deviceNameIn(dv))).FontSize(t.XS).TextColor(t.InkMuted).LineHeight(1.5)
 		}
+		// D772: the ACP agents on this computer, added here like any other agent.
+		a.acpAddPart(c, dv, any)
 	})
 }
 
@@ -1231,6 +1300,7 @@ func (a *App) abilitySpec(c *ui.Context, card string, dv *protocol.DeviceView, a
 				a.infoText(c, a.L.T(about))
 				a.tryRow(c, dv)    // D154: 试一下
 				a.sitesList(c, dv) // D151: the sites signed in to
+				a.exitBlock(c, dv) // D840: 出口 / Exit
 			}
 		}
 	case id == protocol.AbilityWeb && a.webNeedsSetup(dv) && dv.State == protocol.DeviceAwake:
@@ -1752,4 +1822,20 @@ func (a *App) sheetFoot(c *ui.Context, id, name, confirmName, means string) {
 			d.card.cutting, d.card.cutFailed = id, ""
 		}
 	})
+}
+
+// otherAccounts (D820, where.md §21) is an agent's other accounts on the home, under its own:
+// who each is, 移除; one being signed in shows its sign-in in place; then 另一个 {agent} 账号.
+func (a *App) otherAccounts(c *ui.Context, dv *protocol.DeviceView, h protocol.DeviceHarness) {
+	if !moreAccounts(h) {
+		return
+	}
+	for _, x := range dv.Accounts {
+		if x.Harness == h.Harness {
+			a.agentRow(c, dv, x, nil)
+		}
+	}
+	if dv.State == protocol.DeviceAwake && a.agentAddRow(c, "more-acct:"+dv.ID+":"+h.Harness, a.L.T("loadout.acct.another", harnessName(h.Harness)), a.L.T("loadout.acct.another.line")) {
+		a.agentSetupReq(dv, "login", protocol.AgentSetupReq{Harness: h.Harness, Slot: "new"})
+	}
 }

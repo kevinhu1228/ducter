@@ -1,6 +1,7 @@
-// D480: opening an agent's Nowledge Mem mailbox in place (design/bridge.md "The mailbox's Space,
-// chosen in place"). Nowledge Mem's Bridge needs an explicit Space and never picks one silently
-// (its passive `nmem --json bridge setup` lists `candidates[{id,label,kind,readers,write_default}]`
+// D480: a Nowledge Mem Space chosen in place (design/bridge.md "The mailbox's Space, chosen in place").
+// D560 retired the agent-mailbox look that served it (and D913 the old apps' message);
+// the choice is kept for the partner's own Space (D646). Nowledge Mem's Bridge needs an explicit
+// Space and never picks one silently (its passive `nmem --json bridge setup` lists `candidates[{id,label,kind,readers,write_default}]`
 // and says "suggested entries are hints, not a choice"). So Ducter shows the person's real Spaces,
 // recommends one (the Space its partner already listens in) and the person's one tap chooses.
 // Never typed, never chosen for them.
@@ -17,24 +18,6 @@ export interface MailboxSpace {
   readers?: number;
   /** The partner itself listens in this Space (its own Bridge connection is there). */
   partner?: true;
-}
-
-/**
- * What the in-place choice shows for one agent on one computer. choose: the Spaces, the recommended
- * one first; no_mem: Mem isn't signed in there; away: the computer isn't connected now; old: its
- * Ducter is too old to look; failed: Mem didn't answer (detail, clipped).
- *
- * D480 round 2: no "another Mem" state. The person's computers share one Nowledge Mem (Nowledge
- * Cloud, or their own Mem app as a server), and a computer whose NMEM_API_URL is the home's relay
- * (D393, core/src/mem-relay.ts) reaches that same Mem by construction. Comparing API URLs called the
- * relay a second Mem; nothing Mem reports today names an account to compare, so nothing is said.
- */
-export interface MailboxLook {
-  state: "choose" | "no_mem" | "away" | "old" | "failed";
-  spaces?: MailboxSpace[];
-  /** The Space Ducter recommends (an id in spaces): preselected, never chosen without the tap. */
-  recommend?: string;
-  detail?: string;
 }
 
 const KIND_ORDER: Record<string, number> = { personal: 0, team: 1, default: 2, commons: 3 };

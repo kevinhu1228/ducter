@@ -21,7 +21,7 @@ import { scaledRow } from "./text-scale.ts";
 import { limitAt, WaitHow, waitLine } from "./work.tsx";
 import { clock, day, shownDeviceName, span, spoken, stamp, when } from "./format.ts";
 import { Component, type JSX } from "preact";
-import { Btn, Chev, CodeChip, Facts, FileChip, Tag, TextLink, WorkHead, type TagTone } from "./controls.tsx";
+import { Btn, Chev, CodeChip, Facts, FileChip, Tag, TextBox, TextLink, WorkHead, type TagTone } from "./controls.tsx";
 import { composerTune } from "./composer-tune.tsx";
 import { chipText, fileKind, fileName, itemsOf, saidOut, toolAct, workOf, type Item, type Work } from "@ducter/protocol/src/stepview.ts";
 import { openFileLink } from "./fileview.tsx";
@@ -31,11 +31,13 @@ import { A, effortWord } from "./app.ts";
 import { handoffTaskWords } from "./handoff.ts";
 import { duration, harnessName, modelName } from "./format.ts";
 import { markdown } from "./markdown.ts";
+import { MarkdownHtml } from "./mermaid-view.tsx";
 import { CopyButton } from "./copy-button.tsx";
 import { cantClause, cantLine } from "./cant.tsx";
 import { MediaBlock } from "./media.tsx";
 import { DocLine } from "./doc-line.tsx";
 import { attention, effortOf, endable, finished, harnessOf, modelOf, placeOf, title, type Task } from "./store.ts";
+import { openAgentTask } from "./agent-view.tsx";
 import { manyComputers, taskWhere } from "./where.ts";
 import { rangeOf, topsOf } from "./vlist.ts";
 import { Menu, MenuItem, MenuSep } from "./menu.tsx";
@@ -251,8 +253,11 @@ function PromptCard({ task, b, label }: { task: Task; b: Block & { text: string;
 /**
  * D617 (D590's leftover): what memory brought into this task's first turn, under the brief:
  * one muted line that unfolds into the memories' titles (each opens Settings › Memory on it) and
- * 修正这条记忆 / Correct this memory, which asks the partner to correct it by naming the memory's id. Nothing
- * shows when nothing was brought in. Shared controls only.
+ * 修正这条记忆 / Correct this memory. D895 (#529): that fixes the memory in place, as the 想起了
+ * card's 改 does (D708): the row's title becomes the shared multi-line field with 改好 / Done fixing
+ * and 取消 / Cancel; the words go back to Nowledge Mem, which retires the old memory (D652); the row
+ * waits for Mem, says why in the failed ink on a refusal, and shows the corrected words with 你改过 /
+ * You fixed it. Nothing is sent to the conversation. Nothing shows when nothing was brought in.
  */
 function RecalledLine({ task }: { task: Task }) {
   const [open, setOpen] = useState(false);
@@ -263,13 +268,88 @@ function RecalledLine({ task }: { task: Task }) {
       <Btn kind="text" size="sm" class="recalled-toggle" chev expanded={open} label={t("task.recalled.line", String(notes.length))} about={t("task.recalled.line.about")} onClick={() => setOpen(!open)} />
       {open && (
         <div class="recalled-list">
-          {notes.map((n, i) => (
-            <div class="recalled-row" key={n.id ?? `${i}:${n.title}`}>
-              {n.id ? <TextLink class="recalled-title" label={n.title} about={t("task.recalled.open")} onClick={() => A.openMemory(n.id!, n.title)} /> : <span class="recalled-title" dir="auto">{n.title}</span>}
-              {n.id && <Btn kind="text" size="sm" class="recalled-wrong" label={t("task.recalled.wrong")} about={n.title} onClick={() => A.correctMemory(n.id!, n.title)} />}
+          {notes.map((n, i) => (n.id ? <RecalledRow key={n.id} id={n.id} title={n.title} /> : (
+            <div class="recalled-row" key={`${i}:${n.title}`}>
+              <span class="recalled-title" dir="auto">{n.title}</span>
             </div>
-          ))}
+          )))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** D895: one memory the task was given, fixed where it is shown (D708's editor, D652's wait). */
+export function RecalledRow({ id: givenId, title: givenTitle }: { id: string; title: string }) {
+  const [fixing, setFixing] = useState(false);
+  const [words, setWords] = useState(givenTitle);
+  const box = useRef<HTMLDivElement>(null);
+  // A fix is a new memory under a new id: the row shows the corrected words and names the new one.
+  const fx = A.memFixedHere.get(givenId);
+  const id = fx?.id ?? givenId;
+  const title = fx?.title ?? givenTitle;
+  const busy = A.memBusy?.id === id && A.memBusy.op === "fix";
+  const failed = A.memFailed?.id === id && A.memFailed.op === "fix" ? A.memFailed : undefined;
+  // The turn above it redraws only when its own events change (TurnView), so while Mem is asked
+  // this row listens for the answer itself.
+  const [, redraw] = useState(0);
+  useLayoutEffect(() => {
+    if (!busy) return;
+    const off = A.onChange(() => redraw((n) => n + 1));
+    return () => void off();
+  }, [busy]);
+  useEffect(() => {
+    if (!fixing) return;
+    const el = box.current?.querySelector("textarea");
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [fixing]);
+  const changed = !!words.trim() && words.replace(/\s+/g, " ").trim() !== title;
+  const save = () => {
+    if (changed) A.memFix(id, words);
+    setFixing(false);
+  };
+  const cancel = () => (setWords(title), setFixing(false));
+  if (fixing)
+    return (
+      <div class="recalled-row fixing">
+        <div
+          class="recall-fix recalled-fix"
+          ref={box}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) e.preventDefault(), save();
+            if (e.key === "Escape") e.preventDefault(), e.stopPropagation(), cancel();
+          }}
+        >
+          <TextBox value={words} label={t("learned.fix")} onInput={setWords} />
+          <div class="recall-acts fix">
+            {/* D533: the group's primary first, on the left; the quiet way out after it. */}
+            <Btn kind="primary" size="sm" label={t("recall.fix.save")} disabled={!changed} onClick={save} />
+            <Btn kind="text" size="sm" label={t("learned.cancel")} onClick={cancel} />
+          </div>
+        </div>
+      </div>
+    );
+  return (
+    <div class="recalled-row">
+      <TextLink class="recalled-title" label={title} about={t("task.recalled.open")} onClick={() => A.openMemory(id, title)} />
+      {busy ? (
+        <p class="recalled-wait mem-wait" role="status" aria-busy="true">
+          <span class="spin sm" aria-hidden="true" /> {t("mem.done.wait")}
+        </p>
+      ) : fx ? (
+        <span class="recalled-done learned-ok">
+          <Check />
+          {t("learned.fixed")}
+        </span>
+      ) : (
+        <Btn kind="text" size="sm" class="recalled-wrong" label={t("task.recalled.wrong")} about={title} onClick={() => (setWords(title), setFixing(true))} />
+      )}
+      {failed && (
+        <p class="recalled-failed mem-failed" role="alert">
+          {failed.why === "copy_left" ? t("mem.done.why.copy_left") : t("mem.done.failed.fix", t(`mem.done.why.${failed.why}`))}
+        </p>
       )}
     </div>
   );
@@ -284,7 +364,8 @@ const OUTPUT_LINES = 12;
  * held event and opened as plain text in the browser's own viewer, never laid out in the page.
  */
 function fullText(seq: number): string {
-  const task = A.route.name === "task" ? A.S.tasks.get(A.route.id) : undefined;
+  // D813: a subagent's conversation open in its place reads its own events.
+  const task = openAgentTask() ?? (A.route.name === "task" ? A.S.tasks.get(A.route.id) : undefined);
   const ev = task?.events[lowerBound(task.events, seq)];
   if (!ev || ev.seq !== seq) return "";
   const b = ev.body as { text?: string; summary?: string; brief?: string; tool?: { output?: string } };
@@ -686,7 +767,7 @@ function Voice({ task, b, took, times, last }: { task: Task; b: Extract<Block, {
   const at = Number.isFinite(ms) ? clock(new Date(ms).toISOString()) : "";
   return (
     <div class="voice">
-      <div class={`tx assistant md${hanClass(b.text)}`} dir="auto" dangerouslySetInnerHTML={{ __html: markdown(b.text, t("reply.copy")) }} />
+      <MarkdownHtml class={`tx assistant md${hanClass(b.text)}`} dir="auto" html={markdown(b.text, t("reply.copy"))} />
       {b.full ? <ShowAll seq={b.seq} n={b.full} /> : null}
       <small class={`vmeta${b.saved || last ? " kept" : ""}${last ? " shown" : ""}`}>
         {b.saved && <span class="saved">{t("task.saved")}</span>}
@@ -786,7 +867,7 @@ function SaidWords({ b }: { b: Extract<Block, { k: "report" }> }) {
       <Btn kind="text" size="sm" chev expanded={open} label={t("result.said")} onClick={() => setOpen(!open)} />
       {open && (
         <div class="rc-said-body" dir="auto">
-          <div class="tx assistant md" dangerouslySetInnerHTML={{ __html: markdown(b.said.text) }} />
+          <MarkdownHtml class="tx assistant md" html={markdown(b.said.text)} />
           {b.said.full ? <ShowAll seq={b.said.seq} n={b.said.full} /> : null}
         </div>
       )}
@@ -848,7 +929,7 @@ function BlockView({ task, b, live, took, times, last }: { task: Task; b: Block;
           </div>
         );
       // D282: who does it changed inside the task: one hairline, its time apart (D291).
-      if (b.say === "switched" || b.say === "retuned" || b.say === "moved")
+      if (b.say === "switched" || b.say === "retuned" || b.say === "moved" || b.say === "account" || b.say === "account_other")
         return (
           <div class="tx-divider wake" role="separator">
             <span>{switchLine(b)}</span>
@@ -874,7 +955,17 @@ function BlockView({ task, b, live, took, times, last }: { task: Task; b: Block;
       // D207: the runner's lines in the user's words; the line as logged only on hover, for an error.
       // D472: an attempt that couldn't start says its real reason (its cant), as the page does.
       // D471 round 2: the same failure again is one line with how many tries.
-      const line = (b.tries ?? 1) > 1 ? (b.cant ? t("note.tries", b.tries, cantClause(b.cant)) : t("note.tries.bare", b.tries)) : b.cant ? cantLine(b.cant) : t(`note.${b.say}`, noteName(b));
+      // #363: words that didn't get through say why inline (消息没送到：windows-book 上还没装 pi), never only on hover.
+      const line =
+        b.say === "error_delivery" && b.cant
+          ? t("note.error_delivery.why", cantClause(b.cant))
+          : (b.tries ?? 1) > 1
+            ? b.cant
+              ? t("note.tries", b.tries, cantClause(b.cant))
+              : t("note.tries.bare", b.tries)
+            : b.cant
+              ? cantLine(b.cant)
+              : t(`note.${b.say}`, noteName(b));
       return (
         <div class={`step note${b.bad ? " bad" : ""}`}>
           {b.bad ? GLYPHS.error!() : GLYPHS.other!()}
@@ -1169,7 +1260,7 @@ class TurnView extends Component<{ task: Task; turn: Turn; queued: boolean; live
         {ag?.first && <AgainLine id={ag.id} n={ag.n} at={clockOf(ag.at)} />}
         {/* D677: what Ducter told it, one line in the person's words; what it read opens under it. */}
         {(p?.k === "wake" || p?.k === "told") && <RelayLine line={promptLine(p, A.nameOf(task.card?.persona))} at={seqClock(task, p.seq)} raw={p.text || undefined} persona={task.card?.persona} figure={p.k === "told"} />}
-        {p?.k === "brief" && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : t("task.asked", A.nameOf(task.card?.persona))} />}
+        {p?.k === "brief" && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : p.by === "agent" ? t("agent.asked", harnessName(harnessOf(task))) : t("task.asked", A.nameOf(task.card?.persona))} />}
         {p?.k === "brief" && <RecalledLine task={task} />}
         {p?.k === "partner" && <PartnerRelay task={task} b={p} at={seqClock(task, p.seq)} />}
         {p?.k === "you" && <YouBubble task={task} b={p} />}
@@ -1568,6 +1659,9 @@ function promptLine(p: Extract<Block, { k: "wake" } | { k: "told" }>, who: strin
   if (p.say === "taken_back" || p.say === "given_back" || p.say === "loan_lost") return t(`told.${p.say}`, shownDeviceName(p.name ?? ""));
   if (p.say === "returned") return p.name ? t("told.returned.name", p.name) : t("told.returned");
   if (p.say === "other") return t("told.other", who); // D546: the task's own partner
+  // D967: the stand-in answered the task's question for the person, or they took it back.
+  if (p.say === "standin" || p.say === "standin_default") return t(`told.${p.say}`, who, p.name ?? "");
+  if (p.say === "standin_back") return t("told.standin_back", p.name ?? "");
   // D437: the name is the AI that looked (Claude Code, Codex).
   if (p.say === "looked") return t("told.looked", p.name ?? "");
   return t(`told.${p.say}`);
@@ -2130,7 +2224,7 @@ export function headFacts(task: Task, chip: boolean): string[] {
   const e = effortOf(task);
   const p = placeOf(task);
   const where = whereParts(p).filter((x) => p.kind !== "repo" || x !== p.branch);
-  return [harnessName(harnessOf(task)), !chip && m && modelName(m), !chip && e && effortWord(A.L, e), ...where].filter((x): x is string => !!x);
+  return [task.card?.harnessName ?? harnessName(harnessOf(task)), !chip && m && modelName(m), !chip && e && effortWord(A.L, e), ...where].filter((x): x is string => !!x);
 }
 
 export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabel: string; onSwitch?: () => void }) {
@@ -2187,6 +2281,11 @@ export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabe
       </span>
     </div>
     {why && on.why && <div class="where-why small sub">{on.why}</div>}
+    {task.card?.acp && task.card.acp.degraded.length > 0 && (
+      <div class="where-why small sub" role="status">
+        {task.card.acp.degraded.map((k) => t(`acp.cant.${k}`)).join(" ")}
+      </div>
+    )}
     </>
   );
 }

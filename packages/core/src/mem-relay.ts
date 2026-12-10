@@ -57,17 +57,99 @@ export function readMemCredential(env: Record<string, string | undefined> = proc
 /**
  * What a task's key may reach: Mem's data, by the first part of the path, as nmem and Mem's plugin
  * call it (read from the paths in nmem 0.10.121's binary and seen live: /health, /capabilities,
- * /agent/feed, /threads, /memories, /context; research/159). Anything else (Mem's settings, its
+ * /agent/feed, /threads, /memories, /context; research/159; D918: /sources, where every
+ * `nmem artifacts` call goes, research/300). Anything else (Mem's settings, its
  * keys, Access Anywhere, licence, models, team, export and import, plugins) is refused, and so are
  * the agent routes that start Mem's own jobs, and every DELETE. A leading /api is the same path.
  */
-const DATA = new Set(["health", "capabilities", "memories", "threads", "context", "agent", "agents", "agent-profiles", "agent-sessions", "agent_context", "spaces", "rules", "feed", "fs", "resources", "search", "search-index", "artifacts", "skills", "entities", "labels", "communities", "graph", "wiki", "ask", "mailbox", "bridge", "collaboration", "working-memory"]);
+const DATA = new Set(["health", "capabilities", "memories", "threads", "context", "agent", "agents", "agent-profiles", "agent-sessions", "agent_context", "spaces", "rules", "feed", "fs", "resources", "search", "search-index", "artifacts", "sources", "skills", "entities", "labels", "communities", "graph", "wiki", "ask", "mailbox", "bridge", "collaboration", "working-memory"]);
 const AGENT_JOBS = /^\/agent\/(trigger|tools|skill-builder|ontology-builder|ai-now)(\/|$)/;
-export function dataPath(rest: string): boolean {
+/**
+ * D918: Mem's library (/sources) is read-only for a task: it finds and reads what the
+ * person's agents made, and never writes there (Ducter keeps what a task shows, mem-files.ts). Reads
+ * are GET, and the searches nmem sends as POST.
+ */
+// `nmem artifacts download` is two calls (nmem 0.10.131, run against a local fake 2026-12-09):
+// POST /sources/download/plan, then POST /sources/download with the same source_ids for the file.
+const LIBRARY_READS = /^\/sources\/(search|discover|download\/plan|download)\/?$/;
+export function dataPath(rest: string, method = "GET"): boolean {
   const p = rest.replace(/^\/api(?=\/)/, "");
   if (p.includes("..") || AGENT_JOBS.test(p)) return false;
-  return DATA.has(p.split("/")[1] ?? "");
+  const first = p.split("/")[1] ?? "";
+  if (first === "sources" && method !== "GET" && method !== "HEAD" && !(method === "POST" && LIBRARY_READS.test(p))) return false;
+  return DATA.has(first);
 }
+/**
+ * D927 (amends D393): the one read of Mem's team a task may make: `nmem team whoami`,
+ * which is `GET /members/me` (read from nmem 0.10.131's binary: "Works against both the desktop
+ * backend and Nowledge Cloud (`GET /members/me`)"). It answers what member the home's key acts as:
+ * a name, a role, a workspace, the key's kind; no secret and no write. Exactly this method and path
+ * (a query is allowed, nothing under it); every other team or members path stays refused.
+ */
+export function whoamiCall(method: string, rest: string): boolean {
+  return (method === "GET" || method === "HEAD") && /^(\/api)?\/members\/me\/?$/.test(rest);
+}
+/**
+ * D932 (narrows D923 and D918): a task opened for an Auto may read and write its own
+ * records folder, the one Mem folder its file names, and nothing else of the library. These are the
+ * calls that opens, by nmem 0.10.131's own paths (run against a local fake, 2026-12-09):
+ *   - `nmem artifacts folders ls` is GET /library/folders (`?limit=1000&space_id=`); the answer
+ *     comes back with that one folder only;
+ *   - `nmem artifacts add --folder <id>` is POST /sources/ingest/file, multipart with `folder_id`;
+ *   - `nmem artifacts update <doc> --base <n> --file` is POST /sources/<doc>/revisions, multipart
+ *     with `base_revision`; the relay first asks Mem (GET /sources/<doc>, what `artifacts show` calls)
+ *     whether that document is in the folder.
+ * Reading what is in it (`search --folder`, `download`, `show`, `history`) is D918's library reads.
+ * Making, renaming, moving or dissolving a folder, a URL add, and every DELETE stay refused.
+ */
+export type RecordsCall = { kind: "folders" } | { kind: "add" } | { kind: "revise"; id: string };
+export function recordsCall(method: string, rest: string): RecordsCall | undefined {
+  const p = rest.replace(/^\/api(?=\/)/, "");
+  if (p.includes("..")) return undefined;
+  if ((method === "GET" || method === "HEAD") && /^\/library\/folders\/?$/.test(p)) return { kind: "folders" };
+  if (method === "POST" && /^\/sources\/ingest\/file\/?$/.test(p)) return { kind: "add" };
+  const m = /^\/sources\/([A-Za-z0-9_-]{1,128})\/revisions\/?$/.exec(p);
+  if (method === "POST" && m) return { kind: "revise", id: m[1]! };
+  return undefined;
+}
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+/**
+ * An Auto's own records folder, as its file names it: the `records:` field of an `auto: 1` file
+ * (`mem:<folder id>` or the bare id), else, for a skill (whose form has no such field), the one
+ * folder id its words pass to `--folder` (flow's mem-release skill: `ledger.py … --folder <id>`).
+ * A `records` that isn't a folder id, two different ids, or only a placeholder names none.
+ */
+export function recordsFolderOf(k: { records?: string; said?: string }): string | undefined {
+  if (k.records !== undefined) return new RegExp(`^(?:mem:)?(${UUID})$`, "i").exec(k.records.trim())?.[1]?.toLowerCase();
+  const ids = new Set([...(k.said ?? "").matchAll(new RegExp(`--folder[ =]+(?:mem:)?(${UUID})(?![0-9a-z-])`, "gi"))].map((x) => x[1]!.toLowerCase()));
+  return ids.size === 1 ? [...ids][0] : undefined;
+}
+/** A multipart add whose only folder is the records folder (no second one, no folder by path). */
+async function addsTo(body: ArrayBuffer, type: string, folder: string): Promise<boolean> {
+  if (!/^multipart\/form-data/i.test(type)) return false;
+  let form: Awaited<ReturnType<Response["formData"]>>;
+  try {
+    form = await new Response(body, { headers: { "content-type": type } }).formData();
+  } catch {
+    return false;
+  }
+  const names = new Set<string>();
+  form.forEach((_v, k) => {
+    if (/folder/i.test(k)) names.add(k);
+  });
+  const ids = form.getAll("folder_id");
+  return names.size === 1 && names.has("folder_id") && ids.length === 1 && typeof ids[0] === "string" && ids[0].trim().toLowerCase() === folder;
+}
+/** Where Mem says a document is: `folder_id` on it (or on its `source`/`document`). */
+function folderOfDoc(j: unknown): string | undefined {
+  const o = (j ?? {}) as Record<string, unknown>;
+  for (const x of [o, o.source, o.document]) {
+    const f = (x as Record<string, unknown> | undefined)?.folder_id;
+    if (typeof f === "string") return f.toLowerCase();
+  }
+  return undefined;
+}
+
 /** A task's calls: a burst of this many, then this many a second (the plugin makes ~5 at a start). */
 export const RATE = { burst: 60, perSec: 10 } as const;
 
@@ -85,6 +167,11 @@ export interface MemRelayOptions {
   taskLive: (taskId: string) => boolean;
   /** Mem's plugin for an agent, as a folder on the home (the copy its own agent runs); undefined: none. */
   kitDir?: (harness: string) => string | undefined;
+  /** D932: the records folder of the Auto this task was opened for (undefined: none). */
+  recordsFolder?: (taskId: string) => string | undefined;
+  /** D935: a task that may only list its records folder (an Auto's Ready check: it
+   *  tries what a round will meet, and writes nothing). */
+  recordsListOnly?: (taskId: string) => boolean;
   fetch?: typeof fetch;
   now?: () => number;
   /** A task used the relay (once per task per start; never what it asked). */
@@ -199,18 +286,39 @@ export function createMemRelay(o: MemRelayOptions): MemRelay {
       const taskId = key ? verify(key) : undefined;
       if (!taskId) return deny(401, "unauthorized");
       const rest = url.pathname.slice(4) || "/";
-      if (req.method === "DELETE" || !dataPath(rest)) return deny(403, "not for tasks");
+      // D932: an Auto's task reaches its own records folder, and only it.
+      const rec = req.method === "DELETE" ? undefined : recordsCall(req.method, rest);
+      const own = rec && (rec.kind === "folders" || !o.recordsListOnly?.(taskId)) ? o.recordsFolder?.(taskId)?.toLowerCase() : undefined;
+      if (rec ? !own : req.method === "DELETE" || !(dataPath(rest, req.method) || whoamiCall(req.method, rest))) return deny(403, "not for tasks");
       if (!take(taskId)) return deny(429, "slow down");
       const cred = o.credential();
       if (!cred) return deny(503, "Mem isn't connected on the home");
-      if (!told.has(taskId)) {
-        told.add(taskId);
-        o.used?.(taskId);
-      }
       const headers = new Headers();
       for (const [k, v] of req.headers) if (!DROP_IN.has(k.toLowerCase())) headers.set(k, v);
       if (cred.key) headers.set("authorization", `Bearer ${cred.key}`);
       const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer();
+      if (rec?.kind === "add" && !(await addsTo(body!, req.headers.get("content-type") ?? "", own!))) return deny(403, "not for tasks");
+      if (rec?.kind === "revise") {
+        // Mem says where the document is, asked with the home's key; anything but its folder is no.
+        const space = url.searchParams.get("space_id");
+        const at = cred.url + rest.replace(/\/revisions\/?$/, "") + (space ? `?space_id=${encodeURIComponent(space)}` : "");
+        let where: string | undefined;
+        try {
+          // The same headers as the call it guards (nmem's x-nmem-space-protocol says how
+          // space_id reads; without it Mem Cloud answered no, hel 2026-12-09), the home's key.
+          const ask = new Headers();
+          for (const [k, v] of headers) if (k.toLowerCase() !== "content-type") ask.set(k, v);
+          const r = await f(at, { method: "GET", headers: ask, redirect: "manual" });
+          where = r.ok ? folderOfDoc(await r.json()) : undefined;
+        } catch {
+          where = undefined;
+        }
+        if (where !== own) return deny(403, "not for tasks");
+      }
+      if (!told.has(taskId)) {
+        told.add(taskId);
+        o.used?.(taskId);
+      }
       let res: Response;
       try {
         res = await f(cred.url + rest + url.search, { method: req.method, headers, ...(body ? { body } : {}), redirect: "manual" });
@@ -219,6 +327,19 @@ export function createMemRelay(o: MemRelayOptions): MemRelay {
       }
       const out = new Headers();
       for (const [k, v] of res.headers) if (!DROP_OUT.has(k.toLowerCase())) out.set(k, v);
+      if (rec?.kind === "folders" && req.method === "GET" && res.ok) {
+        // The list of every folder goes in; the records folder alone comes out.
+        let j: Record<string, unknown>;
+        try {
+          j = (await res.json()) as Record<string, unknown>;
+        } catch {
+          return deny(502, "Mem didn't answer");
+        }
+        const kept: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(j ?? {})) kept[k] = Array.isArray(v) ? v.filter((x) => typeof (x as { folder_id?: unknown })?.folder_id === "string" && (x as { folder_id: string }).folder_id.toLowerCase() === own) : v;
+        out.set("content-type", "application/json");
+        return new Response(JSON.stringify(kept), { status: res.status, headers: out });
+      }
       return new Response(res.body ? await res.arrayBuffer() : null, { status: res.status, headers: out });
     },
   };

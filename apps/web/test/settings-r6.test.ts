@@ -21,9 +21,9 @@ const selectorBody = (selector: string) => {
 };
 
 describe("Settings after D589 (D618)", () => {
-  test("a phone row keeps ~160 of words before keeping a control beside them", () => {
+  test("a phone row keeps an 11rem basis of words (no floor over it) before keeping a control beside them", () => {
     const phone = css.slice(css.indexOf("@media (max-width: 520px)"), css.indexOf("/* ---------- D279"));
-    expect(phone).toMatch(/\.chat-row \.grow \{[^}]*min-width: 12rem;/);
+    expect(phone).toMatch(/\.chat-row \.grow \{[^}]*flex: 1 1 11rem;[^}]*min-width: 0;/);
     expect(phone).toMatch(/\.chat-head:not\(:has\(> \.switch\.bare\)\) > \.grow \{[^}]*min-width: 10rem;/);
   });
 
@@ -36,6 +36,72 @@ describe("Settings after D589 (D618)", () => {
     expect(selectorBody(".btn.text.sm")).toContain("--end-pad: 10px");
     expect(selectorBody(".danger-text")).toContain("--end-pad: 8px");
     expect(css).toMatch(/\.chat-foot > \.g-acts > :last-child:is\(\.btn\.text, \.danger-text\)[^{]*\{[^}]*margin-right: calc\(-1 \* var\(--end-pad\)\)/);
+  });
+});
+
+// D754 (Batch A): the place. Overview is the partner's line and what needs you, then the pane
+// list; the facts card, the devices and accounts maps and the usage tray leave the Overview (devices
+// and accounts already have their panes; the usage tray moves to Partner and says its share in
+// words). From 1000 the web is a page with the Mac's rail, not a phone sheet over a dimmed app.
+describe("Settings Batch A: the place (D754)", () => {
+  const views = readFileSync(join(import.meta.dir, "../src/views.tsx"), "utf8");
+  const home = readFileSync(join(import.meta.dir, "../src/settings-home.tsx"), "utf8");
+  const sections = readFileSync(join(import.meta.dir, "../src/set-sections.ts"), "utf8");
+
+  test("the web drops the dashboard: no facts card, no places map, no usage tray on the list", () => {
+    // The facts card and the map were the brief's and the map's own (settings-home.tsx); the usage
+    // tray moved to Partner. The list page draws the brief and the panes only.
+    expect(views).toContain("<SetBrief go={go} />");
+    expect(views).not.toContain("<PlacesMap");
+    // The list page holds the brief and the panes; nothing else sits between them and the rows.
+    const page = views.slice(views.indexOf('key="list" data-page="overview"'), views.indexOf('key={page} data-page={page}'));
+    expect(page).not.toMatch(/UsageWeek|<PlacesMap|set-map|usage-week/);
+    // The usage tray is drawn on the partner page, under 想事情用 / What it thinks with.
+    expect(views).toContain("<ThinksSection />");
+    const partner = views.slice(views.indexOf("<ThinksSection />"));
+    expect(partner.indexOf("<UsageWeek />")).toBeGreaterThan(0);
+    expect(partner.indexOf("<UsageWeek />")).toBeLessThan(partner.indexOf("<TasksSection />"));
+    // The map helpers are gone with it (devices and accounts live in their panes).
+    expect(home).not.toMatch(/export function PlacesMap|export function mapPlaces|export function accountPlaces/);
+    // The share is said in words, never a bare % beside an agent's name.
+    const usage = readFileSync(join(import.meta.dir, "../src/i18n-usage.ts"), "utf8");
+    expect(usage).toMatch(/"usage\.agent":\s*"[^"]*占\s*%s"/);
+    expect(usage).toMatch(/"usage\.agent":\s*"[^"]*took %s"/);
+  });
+
+  test("the list is the Mac's rail order, and the wide page draws the rail first", () => {
+    // The Mac's settingsTabs (settings.go): home, partner, memory, peers, notify, accounts, todos,
+    // import, chats, autofill, look, plugins, run, about. Where the web's panes correspond the list
+    // follows the Mac; look is the web's 这台电脑 / This computer, run is 你的设备 / Your devices.
+    const order = [...sections.matchAll(/page: "([a-z]+)"/g)].map((m) => m[1]);
+    expect(order).toEqual(["partner", "memory", "peers", "notify", "accounts", "todos", "import", "chats", "autofill", "phone", "plugins", "devices"]);
+    // The wide layout is a rail beside the pane, 概览 first, as on the Mac.
+    expect(views).toContain('class="settings-rail"');
+    expect(sections).toContain('"settings.tab.home"');
+  });
+
+  test("from 1000 the frame is a page, not a sheet: full window, no scrim, the pane's scrollbar from tokens", () => {
+    // The one media block the wide Settings page lives in (app.css, marked by its comment).
+    const at = css.indexOf("/* D754 (settings-place): from 1000 Settings is a page");
+    expect(at, "the wide Settings block").toBeGreaterThan(0);
+    const open = css.indexOf("@media (min-width: 1000px) {", at);
+    expect(open).toBeGreaterThan(at);
+    const wide = css.slice(open, css.indexOf("\n@media ", open + 10));
+    expect(wide).toMatch(/^@media \(min-width: 1000px\) \{[\s\S]*?\.sheet-frame\.settings-sheet \{/);
+    expect(wide).toMatch(/\.sheet-frame\.settings-sheet \{[^}]*top: 0;[^}]*left: 0;[^}]*right: 0;[^}]*width: 100%;[^}]*max-width: none;[^}]*translate: none;[^}]*border-radius: 0/);
+    expect(wide).toMatch(/\{[\s\S]*\.scrim:has\(~ \.sheet-frame\.settings-sheet\) \{[^}]*display: none/);
+    expect(wide).toMatch(/\.settings-rail \{[^}]*position: sticky/);
+    // The pane's scrollbar comes from tokens: a thin track, the thumb the line ink, never the browser's grey.
+    expect(wide).toMatch(/\.sheet-frame\.settings-sheet > \.sheet \{[^}]*scrollbar-color: var\(--line-2\) transparent/);
+    expect(wide).toMatch(/\.sheet-frame\.settings-sheet > \.sheet::-webkit-scrollbar \{[^}]*width: 10px/);
+    expect(wide).toMatch(/\.sheet-frame\.settings-sheet > \.sheet::-webkit-scrollbar-thumb \{[^}]*background: var\(--line-2\)/);
+    // Default (below 1000): no rail, and the brief's facts stay out (the list's rows say them).
+    const below = css.slice(0, at);
+    expect(below).toMatch(/\.settings-rail \{\s*display: none/);
+    expect(below).toMatch(/\.sheet \.set-brief \.sb-lines \{\s*display: none/);
+    // From 1000: the rail shows, and the facts are the Overview's body, as on the Mac.
+    expect(wide).toMatch(/\.settings-rail \{[^}]*display: flex/);
+    expect(wide).toMatch(/\.set-brief \.sb-lines \{[^}]*display: grid/);
   });
 });
 
@@ -85,6 +151,8 @@ const phone =
   `<section class="set-card chat-app" style="width:358px">` +
   `<div class="chat-row pro-row"><span class="grow"><b>发现了就说</b><small>早上一起说，最多 3 条；急的随时说。</small></span>` +
   `<span class="pro-pick"><span class="dselect"><button type="button" class="dselect-btn"><span class="dselect-v">每天最多 3 条</span><svg class="dselect-caret" viewBox="0 0 10 10"></svg></button></span></span></div>` +
+  `<div class="chat-row pro-row"><span class="grow"><b>每月看多少</b><small>每个账号一个月用来读信和判断的用量；到上限后，我只替你看急事。</small></span>` +
+  `<span class="pro-pick"><span class="dselect"><button type="button" class="dselect-btn"><span class="dselect-v">平常</span><svg class="dselect-caret" viewBox="0 0 10 10"></svg></button></span></span></div>` +
   `</section>` +
   `</div>`;
 
@@ -106,9 +174,7 @@ const page = (body: string) =>
     const last = acts[acts.length - 1];
     return { edge, text: last ? (last.classList.contains("btn") ? textRight(last.querySelector(".lbl") || last) : textRight(last)) : 0, btn: last ? q(last).right : 0 };
   });
-  const grow = document.querySelector(".pro-row .grow");
-  const pick = document.querySelector(".pro-row .pro-pick");
-  out.phone = { grow: grow ? q(grow) : null, pick: pick ? q(pick) : null, growMin: grow ? getComputedStyle(grow).minWidth : "" };
+  out.pills = [...document.querySelectorAll(".pro-row")].map((r) => ({ row: q(r), pad: parseFloat(getComputedStyle(r).paddingRight), b: q(r.querySelector("b")), small: q(r.querySelector("small")), pick: q(r.querySelector(".pro-pick")) }));
   document.getElementById("result").textContent = JSON.stringify(out);
 }
 </script></body></html>`;
@@ -162,15 +228,17 @@ if (!browser) {
     for (const f of got.footEdge) expect(Math.abs(f.text - f.edge)).toBeLessThanOrEqual(0.6);
   });
 
-  test("a phone row keeps its words at 160 or drops the control under them", () => {
+  // D855: one rule for a row's pill on a phone: it stands on its title's line, at the row's
+  // right edge, and the note runs under both at the row's whole width, the wide pill and the short alike.
+  test("a phone row's pill stands on its title's line and the note runs under both", () => {
     const got = render(phone, "500,900");
-    expect(got.phone.growMin).toBe("192px");
-    expect(got.phone.grow.w).toBeGreaterThanOrEqual(192);
-    if (got.phone.pick.y < got.phone.grow.bottom - 1) {
-      // Beside: the words kept their 160, and the control is at the row's right edge.
-      expect(got.phone.grow.w).toBeGreaterThanOrEqual(192);
-    } else {
-      expect(got.phone.pick.y).toBeGreaterThanOrEqual(got.phone.grow.bottom - 1);
+    expect(got.pills.length).toBe(2);
+    for (const p of got.pills) {
+      expect(p.pick.y).toBeLessThan(p.b.bottom);
+      expect(p.pick.bottom).toBeGreaterThan(p.b.y);
+      expect(Math.abs(p.pick.right - (p.row.right - p.pad))).toBeLessThanOrEqual(1);
+      expect(p.small.y).toBeGreaterThanOrEqual(p.b.bottom - 1);
+      expect(p.small.right).toBeGreaterThan(p.pick.x);
     }
   });
 }

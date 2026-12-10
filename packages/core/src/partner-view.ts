@@ -130,9 +130,46 @@ export function scopedSpine(spine: SpineStore, persona: string): SpineStore {
       const rec = spine.freeze({ ...r, id: pre + r.id });
       return { ...rec, id: r.id };
     },
+    has: (id) => (spine.has ? spine.has(pre + id) : spine.list().some((r) => r.id === pre + id)),
     attempt: (a) => spine.attempt({ ...a, writer: `${persona}:${a.writer}` }),
     attempts: (limit) => spine.attempts(limit),
     recalled: (r) => spine.recalled(r),
+  };
+}
+
+/**
+ * D948 (#541): the default partner's own digests in the one spine table. A sub-partner's rows are
+ * under `<id>/`; an epoch frozen before this fix may have rolled their parts into the default's
+ * list. `list()` hides both. A dropped epoch's own segments stay listed (active again), so the next
+ * roll-up writes a clean epoch; the frozen rows are never touched. `has()` asks the raw table, so an
+ * id hidden from the list still blocks reuse.
+ */
+export function defaultSpine(spine: SpineStore): SpineStore {
+  return {
+    list() {
+      const own = spine.list().filter((r) => !r.id.includes("/"));
+      const segments = own.filter((r) => r.kind === "segment");
+      return own.filter((r) => {
+        if (r.kind !== "epoch") return true;
+        const ids = (r.body as { segments?: unknown } | undefined)?.segments;
+        if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string")) return false;
+        const inside = new Set(segments.filter((s) => s.fromSeq >= r.fromSeq && s.toSeq <= r.toSeq).map((s) => s.id));
+        if (ids.length !== inside.size) return false;
+        const seen = new Set<string>();
+        for (const id of ids) {
+          if (seen.has(id) || !inside.has(id)) return false;
+          seen.add(id);
+        }
+        return true;
+      });
+    },
+    freeze: (r) => spine.freeze(r),
+    has: (id) => (spine.has ? spine.has(id) : spine.list().some((r) => r.id === id)),
+    attempt: (a) => spine.attempt(a),
+    attempts: (limit) => spine.attempts(limit),
+    recalled: (r) => spine.recalled(r),
+    ...(spine.memSettled ? { memSettled: () => spine.memSettled!() } : {}),
+    ...(spine.memSettle ? { memSettle: (id, outcome) => spine.memSettle!(id, outcome) } : {}),
   };
 }
 
@@ -177,6 +214,11 @@ export interface PartnerViewOptions {
   identity: () => string;
   /** Its own Mem identity, once bound (D18, D141). */
   mem: () => MemIdentity | undefined;
+  /**
+   * D948 (#541): the raw spine table, before the default's own filter. A sub-partner's rows live
+   * under `<id>/`, so wrapping this is what keeps every sub-partner's digests; absent: core.spine.
+   */
+  spine?: SpineStore;
   /** What it is doing while the person waits: to the sockets showing it only. */
   activity: CoreApi["activity"];
   /** Its memory for its own tasks (createPartner sets it). */
@@ -191,6 +233,8 @@ export function partnerView(o: PartnerViewOptions): CoreApi {
   const conv = channelOf(id);
   const own = `partner:${id}`;
   const raw = core.log;
+  // D948: a sub-partner always wraps the unfiltered table, never the default's own view.
+  const rawSpine = o.spine ?? core.spine;
   const toRaw = (s: string | undefined) => (s === "channel" ? conv : s === "partner" ? own : s);
   const fromRaw = <E extends LogEvent>(e: E): E => (e.stream === conv ? { ...e, stream: "channel" } : e.stream === own ? { ...e, stream: "partner" } : e);
   const mine = (e: LogEvent) => whose.ofEvent(e) === id;
@@ -289,8 +333,24 @@ export function partnerView(o: PartnerViewOptions): CoreApi {
     ...(core.brainHold ? { brainHold: holdPort } : {}),
     ...(core.bodies ? { bodies: core.bodies } : {}),
     ...(core.connections ? { connections: core.connections } : {}),
+    // D774 (#353): the person's kept goes for connection writes are theirs, like the connections
+    // they cover: a write staged by any partner gets Always do this, and a kept go covers it.
+    ...(core.writeGoes ? { writeGoes: core.writeGoes } : {}),
+    // The one list of what goes without asking (Settings › Partner): any partner keeps or takes
+    // back a go in the person's own words to it (without_asking, checked against its conversation).
+    ...(core.standing ? { standing: core.standing } : {}),
+    // #384 (D499): a task's ask answered for the person under a kept go, and the goes a task's
+    // brief lists, for this partner's own tasks only: another partner's asks stay out of its reach.
+    ...(core.askOf ? { askOf: (d: string) => ((a) => (a && whose.ofTask(a.taskId) === id ? a : undefined))(core.askOf!(d)) } : {}),
+    ...(core.answerFor && core.askOf
+      ? {
+          answerFor: (d: string, action: Parameters<NonNullable<CoreApi["answerFor"]>>[1]) =>
+            ((a) => (a && whose.ofTask(a.taskId) === id ? core.answerFor!(d, action) : { ok: false as const, error: "That isn't a question from one of this partner's tasks." }))(core.askOf!(d)),
+        }
+      : {}),
+    ...(core.goesFor ? { goesFor: (taskId: string) => (whose.ofTask(taskId) === id ? core.goesFor!(taskId) : []) } : {}),
     ...(o.activity ? { activity: o.activity } : {}),
-    ...(core.spine ? { spine: scopedSpine(core.spine, id) } : {}),
+    ...(rawSpine ? { spine: scopedSpine(rawSpine, id) } : {}),
     ...(core.browser ? { browser: core.browser } : {}),
     ...(core.phone ? { phone: core.phone } : {}),
     ...(core.memPluginIn ? { memPluginIn: core.memPluginIn } : {}),

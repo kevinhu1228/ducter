@@ -2,14 +2,21 @@
 // Nowledge Mem"; research/231 for the interface). Three ways in, one path:
 //   - a tap on 存到 Nowledge Mem / Save to Nowledge Mem (a file card, the viewer): mem_file_save;
 //   - the partner asked in words (made_find keep);
-//   - 做好的文件也存进 Nowledge Mem (Settings › Memory, off by default): a finished task's
-//     reports and documents (memAutoKeeps), never a log, code or a picture, never a file of secrets.
+//   - 做好的文件也存进 Nowledge Mem (Settings › Memory): a finished task's reports and documents
+//     (memAutoKeeps), never a log, code or a picture, never a file of secrets. D918
+//     (research/300): on by default, but the default writes only to the person's own Space (the
+//     persona's, their personal one, or the place they chose); where Mem would only offer a Space
+//     others read, the default keeps nothing and asks nothing (a tap still asks, D575). Turned on
+//     by the person, it behaves as D566 said. A save Mem couldn't be reached for is tried again by
+//     itself (RETRY_MS), kept across restarts, and at once when another save gets through.
 // Through the person's own `nmem` (its own sign-in), as their own data: no Go (D61 covers outward
 // actions on others; this is the person's own store, said in D566).
-//   - into one folder named 「Ducter」 at the root of a Space Mem itself names (D572, D575): the Space
-//     the persona is bound to (D141: persona.mem.space); else the person's personal Space: Mem's own
+//   - into one folder named 「Ducter」 at the root of a Space Mem itself names (D572, D575,
+//     D755: the one resolver in mem-place.ts, shared with the Bridge anchor): the Space the
+//     persona is bound to (D141: persona.mem.space); else the person's personal Space: Mem's own
 //     write target (`context`'s active_space.write_target) when its reason is personal_zone, else the
-//     personal candidate of Mem's passive `bridge setup` (it creates and selects nothing); else Mem's
+//     one personal candidate of Mem's passive `bridge setup` (it creates and selects nothing) marked
+//     write_default, else the one marked recommended, else the single personal candidate; else Mem's
 //     write target itself, but never silently into a Space others read: when the only target Mem
 //     gives is a shared one (key_write_space, e.g. Everyone), nothing is written until the person
 //     chooses, once (shared_space; their personal Space is the default, Mem's target the other
@@ -30,19 +37,27 @@
 //     behind 原话 / Its words (D572). The file always stays where it is. Every step that asks Mem
 //     and fails (the folder's too) leaves its raw answer in the Log as mem_file.
 // Never `delete`, `move` or a folder rename: Ducter only adds and updates what it saved.
+// D803 (D575 (c)): where files go is seen and changed in Settings › Memory (place, choose): the same
+// question D575 asks under a file, answered again for future saves only. A file already kept stays where
+// it is; a newer version of it after a change is a new artifact in the new place (the old one stays).
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import { fileFamily, memAutoKeeps, memKeeps, secretFileName, type Bodies, type LogEvent, type MediaRef, type MemFileSaved, type MemFileShared, type MemFileWhy } from "@ducter/protocol";
+import { fileFamily, memAutoKeeps, memKeeps, secretFileName, type Bodies, type LogEvent, type MediaRef, type MemFileSaved, type MemFileShared, type MemFilesPlace, type MemFileWhy } from "@ducter/protocol";
 import { redact } from "@ducter/protocol/src/redact.ts";
 import { nmemEnv } from "@ducter/protocol/src/tool-env.ts";
+import { placeFrom, spacesFrom, writeTargetFrom, type SpaceSeen } from "./mem-place.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 
+export { placeFrom, spacesFrom, writeTargetFrom, type SpaceSeen } from "./mem-place.ts";
 export const MEM_FILES_FILE = "mem-files.json";
 export const MEM_FOLDER = "Ducter";
 /** An upload to Mem Cloud: a 17 MB PDF took about 20 s on 2026-11-24 (research/231 §2, INFERRED pace). */
 export const MEM_FILE_MS = 120_000;
 const SAVED_MAX = 500;
+/** D918: a file the Settings default couldn't send because Mem wasn't reachable, tried again after each of these; then left (its trouble line stays). */
+export const RETRY_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 6 * 3_600_000] as const;
+const RETRY_MAX = 50;
 const TEXT_CHECK_BYTES = 1024 * 1024;
 
 export type MemFileResult = { ok: true; saved: MemFileSaved } | { ok: false; why: MemFileWhy; message?: string; shared?: MemFileShared };
@@ -58,6 +73,8 @@ export interface MemFilesDeps {
   /** Memory on (the switch), the Settings default, and whether Mem answers on the home (D375's view). */
   memory: () => boolean;
   autoOn: () => boolean;
+  /** D918: the person set autoOn themselves; else it is the default (own Space only). Absent: chosen. */
+  autoChosen?: () => boolean;
   memState: () => "connected" | "missing" | "off" | undefined;
   /** The persona's binding (D141): its Space when it has one. */
   identity: () => { agentId: string; space?: string } | undefined;
@@ -67,6 +84,8 @@ export interface MemFilesDeps {
   run?: Run;
   bin?: () => string;
   now?: () => number;
+  /** A timer for the retries (tests run them by hand); returns its cancel. */
+  later?: (fn: () => void, ms: number) => () => void;
 }
 
 interface Doc {
@@ -87,11 +106,21 @@ interface State {
   web?: string;
   /** D575: the person's answer, once, for Mem's shared write target (by that Space's id). */
   choice?: { target: string; pick: MemFilePick; at: string };
+  /** D803: D575's question was met under a file (so Settings shows where files go). */
+  asked?: true;
+  /** D918: files the Settings default couldn't send (Mem unreachable), by media id: tries so far. */
+  retry?: Record<string, number>;
 }
 
 export interface MemFiles {
   save(mediaId: string, by?: MemFileBy, pick?: MemFilePick): Promise<MemFileResult>;
   view(): Record<string, MemFileSaved>;
+  /** D803: where future files go, once a file is in play (else undefined); starts a read of Mem's Spaces when none is known. */
+  place(): MemFilesPlace | undefined;
+  /** The place once Mem's Spaces are read (tests, and an answer to a change). */
+  placeRead(): Promise<MemFilesPlace | undefined>;
+  /** The person's answer, changed in Settings (future saves only); no pick: read Mem's Spaces again. */
+  choose(pick?: MemFilePick): Promise<{ ok: boolean; place?: MemFilesPlace }>;
   trouble(): State["trouble"];
   /** The one place Mem says why a save failed, said as it is (never a stack). */
   stop(): void;
@@ -125,95 +154,6 @@ export function whyOf(r: { code: number; out: string; err: string } | { missing:
   // D572: Mem wants a Space named (folders mk: "Pass --space (or --parent) to choose where the folder goes.").
   if (/pass --space|choose where the folder goes|choose (the|a) (exact )?space/i.test(text)) return { why: "no_space", ...said };
   return { why: "refused", ...said };
-}
-
-const SPACE_ID = /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/;
-
-/**
- * D575: Mem's own write target for a credential that names no Space, from the read-only
- * `nmem --json context --no-ensure --no-working-memory` (0.10.123; Mem's Bridge owner, 2026-11-25:
- * use it rather than borrowing `bridge setup`'s write_default). VERIFIED: this Mac
- * `{ space_id: "personal-…", reason: "personal_zone" }`; hel (another key on the same account)
- * `{ space_id: "all", reason: "key_write_space" }`, Everyone, ten readers. raw: the object as Mem
- * gave it (for the Log). target: undefined when it is missing, names no usable Space, or asks for an
- * explicit choice: never guessed.
- */
-export function writeTargetFrom(out: string): { target?: { id: string; reason: string }; raw: string } {
-  let j: any;
-  try {
-    j = JSON.parse(out);
-  } catch {
-    return { raw: "(not json)" };
-  }
-  const wt = j?.active_space?.write_target;
-  const raw = wt === undefined ? "(none)" : clip(JSON.stringify(wt), 300);
-  if (!wt || typeof wt !== "object" || typeof wt.space_id !== "string" || !SPACE_ID.test(wt.space_id)) return { raw };
-  const reason = typeof wt.reason === "string" ? wt.reason : "";
-  if (/explicit|choose|choice|select|ambiguous/i.test(reason) || wt.requires_choice === true) return { raw };
-  return { target: { id: wt.space_id, reason }, raw };
-}
-
-/** One Space as Mem's passive `bridge setup` lists it. */
-export interface SpaceSeen {
-  id: string;
-  label: string;
-  kind: string;
-  readers?: number;
-  /** D595: Mem marks it the one to offer for private use (nmem 0.10.124, #11283): an active, readable personal zone that is this credential's write default. */
-  recommended?: true;
-}
-
-/**
- * D572: the Spaces Mem's passive `bridge setup` lists (VERIFIED, 0.10.123 on this Mac and on hel:
- * `{ state, note, candidates: [{ id, label, kind, readers, write_default }] }`); it creates and
- * selects nothing. "off": no Spaces listed (a Mem with Spaces off). D575: only the personal one is
- * taken from here (kind personal, one reader), and a shared target's label and readers; its
- * write_default is no longer borrowed. D595: nmem 0.10.124 adds `recommended: true` on the one personal
- * candidate Mem attests (VERIFIED read-only on this Mac, 2026-11-26: 8 candidates, one recommended).
- */
-export function spacesFrom(out: string): SpaceSeen[] | "off" {
-  let j: any;
-  try {
-    j = JSON.parse(out);
-  } catch {
-    return "off";
-  }
-  const cands: any[] = (Array.isArray(j?.candidates) ? j.candidates : []).filter((c: any) => c && typeof c.id === "string" && SPACE_ID.test(c.id));
-  if (!cands.length) return "off";
-  return cands.map((c) => ({
-    id: c.id,
-    label: typeof c.label === "string" && c.label.trim() ? clip(c.label, 60) : c.id,
-    kind: typeof c.kind === "string" ? c.kind : "",
-    ...(Number.isInteger(c.readers) && c.readers > 0 ? { readers: c.readers } : {}),
-    ...(c.recommended === true ? { recommended: true as const } : {}),
-  }));
-}
-
-/**
- * D575: where a save goes, from Mem's facts (the persona's bound Space is taken before this).
- *   personal  the person's personal Space: the write target when its reason is personal_zone (or it
- *             is a Space Mem lists as personal), else bridge setup's personal candidate;
- *   shared    Mem's only target is a Space others read: the person chooses first (personal, when
- *             they have one, is the default);
- *   none      Mem names nothing usable (or asks for an explicit choice): no Space named, Mem's own
- *             refusal is said (no_space); off: no Spaces at all, no Space named.
- */
-export function placeFrom(
-  target: { id: string; reason: string } | undefined,
-  spaces: SpaceSeen[] | "off" | undefined,
-): { personal: string } | { shared: SpaceSeen; personal?: string } | "none" | "off" {
-  if (target?.reason === "personal_zone") return { personal: target.id };
-  const list = spaces === "off" || !spaces ? [] : spaces;
-  // D595: Mem's own `recommended` personal candidate first (0.10.124: it attests a personal zone that is
-  // the write default; still offered, never chosen for anyone by Mem); an older nmem's `kind` after it.
-  const mine = list.find((c) => c.recommended && c.kind === "personal") ?? list.find((c) => c.kind === "personal");
-  if (target) {
-    const seen = list.find((c) => c.id === target.id);
-    if (seen?.kind === "personal" || target.id === mine?.id) return { personal: target.id };
-    return { shared: seen ?? { id: target.id, label: target.id, kind: "" }, ...(mine ? { personal: mine.id } : {}) };
-  }
-  if (mine) return { personal: mine.id };
-  return spaces === "off" ? "off" : "none";
 }
 
 /** The artifact an `add` or `update` answered with (every shape seen or guessed, research/231 §4). */
@@ -320,6 +260,8 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
     renameSync(tmp, file);
   };
   const inFlight = new Map<string, Promise<MemFileResult>>();
+  /** D918: the Settings default is on only because nobody turned it off (own Space only). */
+  const byDefault = () => d.autoOn() && !(d.autoChosen?.() ?? true);
   let chain: Promise<unknown> = Promise.resolve();
   let webRead = false;
 
@@ -330,7 +272,7 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
    */
   type Where = { key: string; args: string[] };
   type Said = { code: number; out: string; err: string } | { missing: true };
-  type Facts = { place: ReturnType<typeof placeFrom>; raw: string };
+  type Facts = { place: ReturnType<typeof placeFrom>; raw: string; spaces?: SpaceSeen[] };
   let facts: Facts | undefined;
   let targetRaw: string | undefined;
   const readFacts = async (): Promise<Facts | { fail: Said }> => {
@@ -353,7 +295,7 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
     }
     // A Mem that answers neither read the way 0.10.123 does: its own default, as before (D566).
     if (!wt.target && spaces === undefined) return (facts = { place: "off", raw: wt.raw });
-    return (facts = { place: placeFrom(wt.target, spaces), raw: wt.raw });
+    return (facts = { place: placeFrom(wt.target, spaces), raw: wt.raw, ...(Array.isArray(spaces) ? { spaces } : {}) });
   };
   const byId = (id: string): Where => ({ key: id, args: ["--space-id", id] });
   const NONE: Where = { key: "", args: [] };
@@ -475,6 +417,9 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
       st.docs[key] = { doc, rev, ...(sp ? { space: sp } : {}) };
       st.saved[id] = saved;
       if (by === "auto" && st.trouble) delete st.trouble;
+      if (st.retry?.[id] !== undefined) delete st.retry[id];
+      // Mem answers again: what waited for it goes now.
+      if (st.retry && Object.keys(st.retry).length) queueMicrotask(() => retryNow());
       keep();
       d.changed();
       return { ok: true, saved };
@@ -502,7 +447,8 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
     const failed = (op: "add" | "update" | "folder", r: Awaited<ReturnType<Run>>): MemFileResult => {
       const res: MemFileResult = { ok: false, ...whyOf(r) };
       if (res.why === "no_space") facts = undefined; // read Mem's Spaces again next time
-      note(op, r, res);
+      // D918: no nmem here at all, met by the default: nothing to log on every report.
+      if (!(res.why === "missing" && by === "auto" && byDefault())) note(op, r, res);
       return res;
     };
     // D572, D575: the Space Mem names, before anything is written.
@@ -512,7 +458,14 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
       // D575: the only target Mem gives is read by others: nothing written; the person chooses once.
       at = { key: w.shared, args: [] };
       const res: MemFileResult = { ok: false, why: "shared_space", shared: w.ask };
+      // D918: the default never asks; it keeps only in the person's own Space.
+      if (by === "auto" && byDefault()) return res;
       note("space", undefined, res);
+      if (!st.asked) {
+        st.asked = true;
+        keep();
+        d.changed();
+      }
       return res;
     }
     at = w;
@@ -586,23 +539,183 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
   };
 
   // The Settings default: a finished task's reports and documents, by themselves.
-  const off = d.log.subscribe((e: LogEvent) => {
+  const autoReady = () => d.autoOn() && d.memory() && d.memState() === "connected";
+  const autoSave = (id: string, name: string) =>
+    save(id, "auto").then((r) => {
+      if (r.ok || r.why === "secret" || r.why === "off" || r.why === "gone") {
+        if (!r.ok && st.retry?.[id] !== undefined) (delete st.retry[id], keep());
+        return;
+      }
+      // D918: the default met a Space others read, or a Mem not there or signed out (said
+      // by Mem's own status in Settings): nothing kept, nothing more said.
+      if ((r.why === "shared_space" || r.why === "missing" || r.why === "signed_out") && byDefault()) return;
+      if (r.why === "unreachable") {
+        // Offline, or Mem down for a moment: tried again by itself.
+        const n = (st.retry?.[id] ?? 0) + 1;
+        st.retry ??= {};
+        if (n <= RETRY_MS.length && (id in st.retry || Object.keys(st.retry).length < RETRY_MAX)) {
+          st.retry[id] = n;
+          arm(RETRY_MS[n - 1]!);
+        } else delete st.retry[id];
+      } else if (st.retry?.[id] !== undefined) delete st.retry[id];
+      st.trouble = { name, why: r.why, ...(r.message ? { message: r.message } : {}), at: new Date(now()).toISOString() };
+      keep();
+      d.changed();
+    });
+  const later =
+    d.later ??
+    ((fn: () => void, ms: number) => {
+      const t = setTimeout(fn, ms);
+      (t as { unref?: () => void }).unref?.();
+      return () => clearTimeout(t);
+    });
+  let timer: (() => void) | undefined;
+  let timerAt = Infinity;
+  let stopped = false;
+  /** One timer for every waiting file, at the soonest of their next tries. */
+  const arm = (ms: number) => {
+    if (stopped) return;
+    const at = now() + ms;
+    if (timer && timerAt <= at) return;
+    timer?.();
+    timerAt = at;
+    timer = later(() => {
+      timer = undefined;
+      timerAt = Infinity;
+      retryNow();
+    }, ms);
+  };
+  /** Every file that waited for Mem, tried once more (the default still on). */
+  function retryNow() {
+    if (stopped || !st.retry) return;
+    const ids = Object.keys(st.retry);
+    if (!ids.length) return;
+    if (!autoReady()) {
+      // Turned off meanwhile: nothing waits any more. Mem not there: later.
+      if (!d.autoOn() || !d.memory()) delete st.retry;
+      else arm(RETRY_MS[0]);
+      keep();
+      return;
+    }
+    for (const id of ids) {
+      if (inFlight.has(id)) continue;
+      if (st.saved[id]) {
+        delete st.retry[id];
+        continue;
+      }
+      void autoSave(id, d.media.get(id)?.name ?? "");
+    }
+  }
+  if (st.retry && Object.keys(st.retry).length) arm(RETRY_MS[0]);
+  const unsubscribe = d.log.subscribe((e: LogEvent) => {
     if (e.kind !== "report") return;
     const b = e.body as Bodies["report"];
-    if (b.state !== "done" || !b.media?.length || !d.autoOn() || !d.memory() || d.memState() !== "connected") return;
+    if (b.state !== "done" || !b.media?.length || !autoReady()) return;
     for (const m of b.media) {
       if (!memAutoKeeps(m) || !memKeeps(m) || st.saved[m.id]) continue;
-      void save(m.id, "auto").then((r) => {
-        if (r.ok || r.why === "secret" || r.why === "off") return;
-        st.trouble = { name: m.name ?? "", why: r.why, ...(r.message ? { message: r.message } : {}), at: new Date(now()).toISOString() };
-        keep();
-        d.changed();
-      });
+      void autoSave(m.id, m.name ?? "");
     }
   });
+  const off = () => {
+    stopped = true;
+    timer?.();
+    timer = undefined;
+    unsubscribe();
+  };
+
+  // D803 (D575 (c)): where future files go, for Settings › Memory. Read from the same facts a save
+  // reads (read-only `context` and passive `bridge setup`), once a run; a label the save path didn't need
+  // (Mem's personal_zone target) is read from the passive setup once more. Never a write.
+  let placeFail: MemFileWhy | undefined;
+  let placing: Promise<void> | undefined;
+  let labels: SpaceSeen[] | "tried" | undefined;
+  /** Mem's personal_zone target named without its label: read once from the passive setup. */
+  const labelOwed = () => {
+    const p = facts?.place;
+    return typeof p === "object" && !("shared" in p) && !facts?.spaces?.some((x) => x.id === p.personal) && !labels;
+  };
+  // D918: on only by default, where files go shows once one is kept (calm until then).
+  const inPlay = () => (d.autoOn() && !byDefault()) || Object.keys(st.saved).length > 0 || !!st.choice || !!st.asked;
+  const readPlace = (): Promise<void> =>
+    (placing ??= (async () => {
+      const f = await readFacts();
+      if ("fail" in f) {
+        placeFail = whyOf(f.fail).why;
+        return;
+      }
+      placeFail = undefined;
+      if (labelOwed()) {
+        labels = "tried";
+        const r = await run(["bridge", "setup"], 20_000);
+        const got = !("missing" in r) && r.code === 0 ? spacesFrom(r.out) : undefined;
+        if (Array.isArray(got)) labels = got;
+      }
+    })()
+      .catch((e) => console.warn("[mem-files] couldn't read where files go:", (e as Error)?.message ?? e))
+      .finally(() => {
+        placing = undefined;
+        d.changed();
+      }));
+  const seen = (id: string) => facts?.spaces?.find((x) => x.id === id) ?? (Array.isArray(labels) ? labels.find((x) => x.id === id) : undefined);
+  const placeNow = (): MemFilesPlace => {
+    const bound = d.identity()?.space;
+    if (bound) return { state: "here", label: bound, bound: true };
+    if (d.memState() === "missing") return { state: "unread", why: "missing" };
+    if (placeFail) return { state: "unread", why: placeFail };
+    if (!facts) {
+      void readPlace();
+      return { state: "reading" };
+    }
+    if (labelOwed()) void readPlace();
+    const p = facts.place;
+    if (p === "off") return { state: "default" };
+    if (p === "none") return { state: "none" };
+    const mine = (id: string): MemFilesPlace => {
+      const s = seen(id);
+      return { state: "here", ...(s ? { label: s.label } : {}), readers: 1, mine: true };
+    };
+    if (!("shared" in p)) return mine(p.personal);
+    const { shared, personal } = p;
+    const choice = { label: shared.label, ...(shared.readers ? { readers: shared.readers } : {}), personal: !!personal };
+    const pick = st.choice?.target === shared.id ? st.choice.pick : undefined;
+    if (pick === "shared") return { state: "here", label: shared.label, ...(shared.readers ? { readers: shared.readers } : {}), choice: { ...choice, pick } };
+    if (pick === "personal" && personal) return { ...mine(personal), choice: { ...choice, pick } };
+    return { state: "ask", choice };
+  };
+  const place = () => (inPlay() ? placeNow() : undefined);
+  const placeRead = async () => {
+    if (!inPlay()) return undefined;
+    if (!d.identity()?.space && d.memState() !== "missing" && (!facts || labelOwed()) && !placeFail) await readPlace();
+    else if (placing) await placing;
+    return placeNow();
+  };
+  const choose = async (pick?: MemFilePick): Promise<{ ok: boolean; place?: MemFilesPlace }> => {
+    if (!pick) {
+      // Read Mem's Spaces again (after a failure, or a change in Mem).
+      facts = undefined;
+      placeFail = undefined;
+      labels = undefined;
+      await readPlace();
+      return { ok: true, place: placeNow() };
+    }
+    if (d.identity()?.space) return { ok: false, place: placeNow() };
+    if (!facts) {
+      placeFail = undefined;
+      await readPlace();
+    }
+    const p = facts?.place;
+    if (!p || typeof p !== "object" || !("shared" in p) || (pick === "personal" && !p.personal)) return { ok: false, place: placeNow() };
+    st.choice = { target: p.shared.id, pick, at: new Date(now()).toISOString() };
+    keep();
+    d.changed();
+    return { ok: true, place: placeNow() };
+  };
 
   return {
     save,
+    place,
+    placeRead,
+    choose,
     view: () => ({ ...st.saved }),
     trouble: () => st.trouble,
     stop: off,

@@ -9,7 +9,7 @@ package views
 // (sunken and flat, its arrow muted, not pressable; D547), ready (raised on
 // its ledge), sending (pressed into its ledge, the words greyed, until the
 // home has them). D547: every button in the row is one size (ControlMD),
-// round, on one bottom line; an opened task's card is tiered (the words their
+// round, on one bottom line (a tiered row, one centre line); an opened task's card is tiered (the words their
 // own line, the buttons under them). The
 // web's apps/web/src/composer.tsx is the same; TestOneComposer fails on any
 // other copy.
@@ -57,7 +57,9 @@ type composerOpts struct {
 	// tiered (D547): the words take their own line, the whole measure, and the buttons the line
 	// under them inside the card (an opened task, whose row carries the chip and the meter).
 	tiered bool
-	keys   func(k ui.TextKey) bool
+	// tight: a narrow column's row of buttons stands 6 apart, as the web's narrow composer.
+	tight bool
+	keys  func(k ui.TextKey) bool
 	// tray (D242, issue #68): the picture tray a paste fills; "" takes none.
 	tray     string
 	onSend   func(text string) bool // true: sent (the words are emptied)
@@ -65,6 +67,7 @@ type composerOpts struct {
 	box      func(box ui.Element)   // the card, before its children (drops)
 	// mentions (D534): @ and / work here, for the partner (where "") or a task.
 	mentions *mentionPlace
+	onDraft  func(text string)
 }
 
 // composerBox draws the one composer and returns its card.
@@ -77,7 +80,7 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 	if o.lead == nil {
 		left = t.S5
 	}
-	box := ui.Column(c.Key(o.key+"-box")).Grow(1).Padding(t.S2, t.S2, t.S2, left).
+	box := ui.Column(c.Key(o.key+"-box")).Grow(1).MinWidth(0).Padding(t.S2, t.S2, t.S2, left).
 		Radius(t.RadiusXL).Background(t.Surface).Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color)
 	if o.box != nil {
 		o.box(box)
@@ -125,11 +128,21 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 				Background(ui.Transparent).Border(0, ui.Transparent).Padding(t.S3, 0).Grow(1).FontSize(fs).TextColor(ink).
 				OnPaste(func(text string) bool { return a.pasteFiles(o.tray, text) }).
 				OnTextKey(func(k ui.TextKey) bool {
+					before := k.Text()
+					sync := func() {
+						if o.onDraft != nil {
+							if after := k.Text(); after != before {
+								o.onDraft(after)
+							}
+						}
+					}
 					// D534: the open @ or / list takes its keys first.
 					if o.mentions != nil && a.mentionKeys(o.key, o.mentions, k) {
+						sync()
 						return true
 					}
 					if o.keys != nil && o.keys(k) {
+						sync()
 						return true
 					}
 					if k.Key == ui.KeyEnter && (k.Mods == 0 || k.Mods == ui.Cmd) { // D573: ⌘↩ sends too, as the web
@@ -139,6 +152,7 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 						if send(k.Text()) {
 							k.SetText("")
 							*o.draft = ""
+							sync()
 						}
 						return true
 					}
@@ -164,7 +178,7 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 				o.tools()
 			}
 			if spread {
-				ui.Box(c).Grow(1)
+				ui.Box(c).Grow(1).MinWidth(0)
 			}
 			if o.end != nil {
 				o.end()
@@ -175,8 +189,14 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 			}
 		}
 		if o.tiered {
-			ui.Row(c).Padding(0, t.S2, 0, t.S2).Children(words)
-			ui.Row(c).Gap(t.S2).AlignItems(ui.End).Children(func() {
+			ui.Row(c).Padding(0, t.S2, 0, t.S2).MinWidth(0).Children(words)
+			gap := t.S2
+			if o.tight {
+				gap = 6
+			}
+			// D929: the words have their own line, so the row's controls share one
+			// centre line (buttons 44, the chip and the ring 36, the hints' caps), never one bottom.
+			ui.Row(c).Gap(gap).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				if o.lead != nil {
 					o.lead()
 				}

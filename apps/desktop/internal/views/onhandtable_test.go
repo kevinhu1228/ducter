@@ -12,7 +12,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D662 (research/245 §3.5): 列表 / List on the Mac. The author's week
+// D662 (private research, 2026-11-27 §3.5): 列表 / List on the Mac. The author's week
 // (bigBoard, about thirty tasks) offers it; the consumer's few never do.
 func listApp(t *testing.T, lang i18n.Lang, few bool) (*App, *ui.Tester, *[]any) {
 	t.Helper()
@@ -193,16 +193,17 @@ func TestListViewSavedAndApplied(t *testing.T) {
 	if v == nil || v.View.Name != "Builds at work" || v.View.Filter.State != "working" || v.View.Mode != "list" {
 		t.Fatalf("view_save %#v", v)
 	}
-	// The home answers; the column lists it under the built-ins, and a press applies it.
+	// The home answers; D966: the board's Views menu lists it (the column is gone), and choosing applies it.
 	app.Receive(protocol.ServerFrame{T: "view_saved", Views: []protocol.BoardView{v.View}})
 	app.oh.tbl.filter = protocol.TaskFilter{}
 	app.setBoardList(false)
 	tt.Frame()
-	if !strings.Contains(strings.Join(tt.Texts(), " "), "Builds at work") {
-		t.Fatalf("the saved view isn't in the column: %q", tt.Texts())
+	if err := tt.Click("Views"); err != nil {
+		t.Fatalf("no Views control: %v", err)
 	}
-	if err := tt.Click("Builds at work, Views"); err != nil {
-		t.Fatal(err)
+	tt.Frame()
+	if err := tt.ChooseMenuItem("Builds at work"); err != nil {
+		t.Fatalf("the saved view isn't in Views: %v (%q)", err, tt.Menu())
 	}
 	tt.Frame()
 	if !app.Local.BoardList() || app.oh.tbl.filter.State != "working" {

@@ -10,6 +10,7 @@ import { useEffect, useState } from "preact/hooks";
 import { A, type Route } from "./app.ts";
 import { canFill, currentSplit, markSplit, onFoldChange, WIDE, type Split } from "./fold.ts";
 import { escPause } from "./esc.ts";
+import { tellBack } from "./native.ts";
 
 /** Two panes from WIDE (fold.ts): an iPad held across (1133–1366), a 13" iPad upright (1024–1032),
  *  a wide window. Under it, one column: a phone, Split View's thirds and halves, an 11" iPad
@@ -108,30 +109,106 @@ export function escUp(e: KeyboardEvent) {
   if (up) A.go(up);
 }
 
+/** Floating menus/popovers that sit above the active screen or sheet. */
+const LAYER_POP_SEL = "[role=menu], .dselect-list, .mention-pop, .ctune-pop, .ctx-pop, .app-home";
+/** Imperative/standalone modal overlays mounted outside A.sheet. */
+const LAYER_MODAL_SEL = ".md-mermaid-lb, .phone-install, .handset-guide, .phone-live[aria-modal=true]";
+
+function lastMatch(sel: string): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  if (typeof document.querySelectorAll === "function") {
+    const all = document.querySelectorAll<HTMLElement>(sel);
+    return all.length ? all[all.length - 1]! : null;
+  }
+  return (document.querySelector?.(sel) as HTMLElement | null) ?? null;
+}
+
+/** Topmost open DOM overlay element (menu/popover > mermaid lightbox > standalone sheet > modal dialog). */
+function topLayerEl(): HTMLElement | null {
+  return lastMatch(LAYER_POP_SEL) ?? lastMatch(".md-mermaid-lb") ?? lastMatch(LAYER_MODAL_SEL) ?? lastMatch("[role=dialog][aria-modal=true]");
+}
+
+/** D513: on a phone (or a foldable split with no side rail), the list of partners is the level above
+ *  the conversation once there is more than one partner. */
+export function canGoUpToPartners(): boolean {
+  return A.route.name === "conv" && A.manyPartners() && !A.partnersOpen && (phoneNow() || !!currentSplit());
+}
+
 /** D573: something over the place that takes its own Esc: a sheet, the live view, the picture
- *  viewer, the file viewer, or an open menu (the clay menu, a message's long-press menu). One Esc
+ *  viewer, the file viewer, a mermaid lightbox, a composer popover, or an open menu. One Esc
  *  closes it alone; the place under it never moves on the same key. */
 export function layerUp(): boolean {
-  if (A.sheet || A.live || A.viewer || A.fileView || A.fileLink) return true;
-  // Reads menu.tsx's open menu (it builds none).
-  return typeof document !== "undefined" && !!document.querySelector?.("[role=menu]");
+  const liveOverlay = !!A.live && !(A.live.watch && A.live.taskId && A.live.taskId === A.liveInBenchId);
+  if (A.sheet || liveOverlay || A.viewer || A.fileView || A.fileLink || A.agentView) return true;
+  return !!lastMatch(`${LAYER_POP_SEL}, ${LAYER_MODAL_SEL}`);
+}
+
+/** Whether Back currently has an overlay, sub-state, or parent level to step back to (false at root). */
+export function canBack(): boolean {
+  if (layerUp()) return true;
+  if (A.route.name === "conv" && (A.quoteNote || A.lens)) return true;
+  if (A.route.name === "task" && !!A.closeBenchSheet) return true;
+  if (upFrom(A.route)) return true;
+  return canGoUpToPartners();
+}
+
+let lastBackSent: boolean | undefined;
+
+/** Pushes canBack() to the Android shell only when it changes (supports Predictive Back at root). */
+export function syncBack() {
+  const next = canBack();
+  if (next === lastBackSent) return;
+  lastBackSent = next;
+  tellBack(next);
+}
+
+let afterRender: ReturnType<typeof setTimeout> | undefined;
+
+/** syncBack now and once more after the page has drawn the change: a layer found in the DOM (a menu,
+ *  a popover, a lightbox) is only there after the render, and a stale `false` would let Android's
+ *  Back leave the app over it. The second pass is coalesced, so a burst of changes costs one. */
+export function syncBackSoon() {
+  syncBack();
+  if (afterRender !== undefined) return;
+  afterRender = setTimeout(() => ((afterRender = undefined), syncBack()), 0);
+}
+
+/** Resets deduplicated Android back-state tracking (for tests and fresh page sessions). */
+export function resetBackSync() {
+  lastBackSent = undefined;
+  if (afterRender !== undefined) clearTimeout(afterRender), (afterRender = undefined);
 }
 
 /** D573: Back, the one step a phone's Back gesture (and a browser's Back inside the page) takes:
- *  the layer on top closes (by its own Esc), else the place goes up one level. False at the top,
- *  where Back leaves Ducter as every app does. */
+ *  the layer on top closes (by its own Esc), else in-place conversation/task/onhand sub-states
+ *  close, else the place goes up one level (including Conversation → Partners on multi-partner
+ *  phones per D513). False at the top, where Back leaves Ducter as every app does. */
 export function backOne(): boolean {
   if (layerUp()) {
     const at = (typeof document !== "undefined" && (document.activeElement as HTMLElement | null)) || undefined;
+    const top = topLayerEl();
+    const target = top && typeof top.dispatchEvent === "function" && !(typeof top.contains === "function" && at && top.contains(at)) ? top : (at ?? globalThis);
     const ev = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-    (at ?? globalThis).dispatchEvent(ev);
+    target.dispatchEvent(ev);
+    queueMicrotask(syncBack);
     return true;
   }
-  if (A.route.name === "onhand" && A.upInPlace?.()) return true;
+  if (A.route.name === "conv" && A.quoteNote) return A.openQuoteNote(undefined), syncBack(), true;
+  if (A.route.name === "conv" && A.lens) return A.lensSet(undefined), syncBack(), true;
+  if (A.route.name === "task" && A.closeBenchSheet?.()) return syncBack(), true;
+  if (A.route.name === "onhand" && A.upInPlace?.()) return syncBack(), true;
   const up = upFrom(A.route);
-  if (!up) return false;
-  A.go(up);
-  return true;
+  if (up) {
+    A.go(up);
+    syncBack();
+    return true;
+  }
+  if (canGoUpToPartners()) {
+    A.showPartners();
+    syncBack();
+    return true;
+  }
+  return false;
 }
 
 /** D573: the tab says what waits for the person, as a mail tab says unread: 「(3) Ducter」. */
@@ -143,6 +220,9 @@ export function tabTitle(needs: number, name = "Ducter"): string {
  *  (clamp(300px, 22vw, 340px)), then the task with at least ~800 of its own, so an 11" iPad held
  *  across (1180–1194) has it. Keep in step with `.with-rail` in static/app.css. */
 export const ROOMY = "(min-width: 1120px)";
+/** D754 (Batch A): from 1000 the web Settings is a place with the Mac's rail (settings-page,
+ *  app.css), not a phone sheet over a dimmed app; below it keeps the sheet. */
+export const SETTINGS_PAGE = "(min-width: 1000px)";
 /** All three (rail, task, workbench) from here, as on the Mac; under it an open workbench takes the
  *  rail's place (Lody's two-slot rule), never a sheet. */
 export const ROOMY_BENCH = "(min-width: 1560px)";

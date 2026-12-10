@@ -275,7 +275,14 @@ func (a *App) taskCards(c *ui.Context, tasks []*store.Task) {
 		if w := a.S.WaiterFor(x.ID); w != nil && w.Limit != nil && w.Limit.HandTo != nil {
 			hand = true // D297: another agent can take it now
 		}
-		if stopped || hand || x.Attention() == protocol.Failed || (x.Attention() == protocol.Blocked && a.quietWait(x)) || prStandsAt(x) == "needs" {
+		// D929: a quiet wait keeps the column only when it has 看一眼 / Look (a
+		// check or an event to look at); else the column stood empty and its time floated
+		// mid-row, the title wrapping at half the sheet.
+		look := false
+		if w := a.S.WaiterFor(x.ID); w != nil && (w.Check != nil || w.Event != nil) {
+			look = true
+		}
+		if stopped || hand || x.Attention() == protocol.Failed || (x.Attention() == protocol.Blocked && a.quietWait(x) && look) || prStandsAt(x) == "needs" {
 			acts = true // a row here always shows what to do: the sheet keeps a column for it
 		}
 	}
@@ -683,7 +690,7 @@ func (a *App) whereMeta(task *store.Task) []string {
 			meta = append(meta, a.L.T("bg.onhand", n))
 		}
 	}
-	// D661 (research/245 §3.3 rule 5): another holder of the same outside thing, each its
+	// D661 (private research, 2026-11-27 §3.3 rule 5): another holder of the same outside thing, each its
 	// own element (作者 / 复审 / 交给), never a line joined by a dot.
 	if task.Card != nil {
 		for _, h := range task.Card.Holders {
@@ -692,11 +699,27 @@ func (a *App) whereMeta(task *store.Task) []string {
 			}
 		}
 	}
-	return meta
+	// A fact said twice says nothing more, and each fact is keyed by its words where it is drawn: two
+	// hand-offs to the same helper gave two elements one key, and the exit animation of their shared
+	// state crashed the app on opening the task (2026-12-10).
+	return dedupe(meta)
+}
+
+// dedupe keeps the first of each string, in order.
+func dedupe(ss []string) []string {
+	seen := make(map[string]bool, len(ss))
+	out := ss[:0:0]
+	for _, s := range ss {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // holderFact is one other holder of an outside thing in the row's words (D661,
-// research/245 §3.3 rule 5): the role and who holds it. A task's who is its agent, with the
+// (private research, 2026-11-27 §3.3 rule 5): the role and who holds it. A task's who is its agent, with the
 // computer it runs on when that is known; a Keep is its name; a hand-off is who it went to.
 func (a *App) holderFact(h protocol.TruthAttr) string {
 	who := ""

@@ -72,6 +72,14 @@ writes that lived only in memory, the browser with no shell, a line that flicker
    (**断开得太久，刚才的回答没有替你发出去。再看一眼那张卡片。**). A card shown as answered whose answer
    isn't kept opens again on the next welcome; the replay closes it if the home did get it.
 6. **Drafts survive** per partner (the default's keeps its old key) and per task, in localStorage.
+   With the words, the partner's composer keeps its quotes with their notes and the message it
+   replies to (`ducter.compose`, a second partner's `ducter.compose:{id}`; #378, D789), so a
+   reload brings the composer back as it was left. Sent or cleared, they go at once. A welcome
+   drops quietly a quote or reply naming a message past the Log's head, and a Log that started
+   over drops them all (the words stay). Words or a note that look like a key are never written
+   down. The Mac app keeps the same in its own folder on the Mac
+   (`~/Library/Application Support/Ducter/drafts.json`, 0600, never the home's `~/.ducter`):
+   written 400 ms after typing rests, at once when something is taken away, and on quit.
 7. **A durable cache to read from.** The last screen (D209's glance) is now kept per partner, so a
    switch to another partner with the link down shows its conversation. The tasks opened lately (12,
    their newest 300 events and their session index) are kept in IndexedDB (`taskwin.ts`) and read
@@ -89,7 +97,9 @@ writes that lived only in memory, the browser with no shell, a line that flicker
    `close()` and wait: on a half-open socket the closing handshake never comes, and Chrome held it
    for up to a minute) and dialled again, and the outbox goes on the new one. A dial that hasn't
    heard its welcome in `WELCOME_WAIT_MS` (8 s) is let go the same way. The steady 15 s ping and
-   45 s limit stay for an idle page.
+   45 s limit stay for an idle page. **A slow home is kept (D951):** both waits are at least
+   twice the slowest answer the home lately gave (a welcome after its dial, a pong), each dial let
+   go unwelcomed doubles the next one's, all capped at 45 s; the network coming back starts over.
 10. **A network error is never "unpaired"** (D520, D532, unchanged): only the home's signed word.
 11. **The first draw empties what Preact didn't make.** Every draw into `#app` goes through
     `paint()` (main.tsx); the first one, whichever it is, removes index.html's static boot ground,

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Bodies, LogEvent, TaskCard } from "../../protocol/src/index.ts";
 import { createNmemBridge, createPartner, type BridgeClient, type BridgeMessage } from "../src/index.ts";
-import { followCandidates, followGroup, followLine, taskWaits } from "../src/bridge-out.ts";
+import { CHANNEL_OUT_PREFIX, followCandidates, followGroup, followLine, taskWaits } from "../src/bridge-out.ts";
 import { FakeClock, fakeCore, fakeMemory, fakeRunner } from "./fakes.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "ducter-bridge-task-follow-"));
@@ -42,7 +42,9 @@ describe("the wait record is the outgoing op: it settles on the answer or the ta
     expect(wait.map((o) => o.opId)).toEqual(["bo-1"]);
     expect(followCandidates(events, at, () => true).map((o) => o.opId)).toEqual(["bo-1"]);
     const line = followLine([{ op: wait[0]!, task: "Fix the Linux CI" }], at, "zh");
-    expect(line).toBe("「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」，还没回。回了我马上告诉你。");
+    // D874: no receipt: the task waits, and nothing more is claimed.
+    expect(line).toBe("「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」。回了我马上告诉你。");
+    expect(followLine([{ op: wait[0]!, task: "Fix the Linux CI" }], at, "zh", false)).toBe("「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」，还没回。回了我马上告诉你。");
     expect(followLine([{ op: wait[0]!, task: "Fix the Linux CI" }], at, "en")).toBe(
       '"Fix the Linux CI" is still waiting for Codex to answer what it asked 2 hours ago: "live.test.ts 在 Linux 上为什么要跳过 open？". I\'ll tell you as soon as it does.',
     );
@@ -146,6 +148,13 @@ function world(opts: { card?: Partial<TaskCard>; bridge?: Partial<BridgeClient> 
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
 describe("a task's silence said once, by the same windows as the person's own message", () => {
+  test("a post in an Auto's thread waits on no one: the card never says it waits on an unnamed agent (hel 2026-12-09)", async () => {
+    const w = world();
+    w.fc.core.log.append({ stream: "channel", origin: "partner", kind: "bridge_msg", body: { direction: "out", messageId: `${CHANNEL_OUT_PREFIX}out-1`, by: "task", taskId: "t1", text: "核心晋升已通过。", state: "sent" } as Bodies["bridge_msg"] });
+    await w.partner.checkBridge();
+    expect(w.card.reason).toBe("在等 Codex 回话");
+    expect(w.card.reason).not.toContain("没留名字");
+  });
   test("the card says 在等{who}回话 while it waits; after 2 h, with the person around, one line names the task; never again", async () => {
     const w = world();
     await w.partner.checkBridge();
@@ -160,7 +169,7 @@ describe("a task's silence said once, by the same windows as the person's own me
     expect(w.said().some((x) => x.includes("还在等"))).toBe(false);
     await w.active();
     await w.partner.idle();
-    expect(w.said().filter((x) => x.includes("还在等"))).toEqual(["「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」，还没回。回了我马上告诉你。"]);
+    expect(w.said().filter((x) => x.includes("还在等"))).toEqual(["「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」。回了我马上告诉你。"]);
     expect(w.followed()).toHaveLength(1);
     await w.active();
     await w.partner.idle();
@@ -373,4 +382,18 @@ esac`,
     const c = createNmemBridge({ context: "ducter-test", bin, env: {} });
     expect(await c.follow!("op-1")).toMatchObject({ ok: true, adopted: false, messages: [] });
   });
+});
+
+// hel 2026-12-09: an Auto's question into a Slack thread it was called into (the channel door's
+// `bound-` ids) is the task's own wait on people there, never Bridge mail the partner chases.
+test("an Auto's words in a chat thread hold no Bridge wait and are never followed through", async () => {
+  const { BOUND_PREFIX } = await import("../../core/src/channel-door.ts");
+  expect(CHANNEL_OUT_PREFIX).toBe(BOUND_PREFIX);
+  const t0 = Date.parse("2026-12-09T02:00:00Z");
+  const events = [
+    ev(1, t0, { direction: "out", messageId: `${BOUND_PREFIX}out-1`, opId: "bo_1", helper: "mem-release", taskId: "tRel", inReplyTo: "bound-in-1", text: "要等现有 rc1，还是另起 rc2？", sentAt: new Date(t0).toISOString(), by: "task", state: "sent" }),
+  ];
+  const at = t0 + 2 * 3_600_000;
+  expect(taskWaits(events, at, () => true)).toEqual([]);
+  expect(followCandidates(events, at)).toEqual([]);
 });

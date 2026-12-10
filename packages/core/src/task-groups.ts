@@ -259,12 +259,13 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
       if (into.members.length < GROUP_MEMBERS_MAX) into.members.push({ taskId: id });
     }
     // A group left with one member is no longer a group (a hand-over's keeps its record).
-    groups = groups.filter((g) => g === into || g.hand || g.members.length >= 2 || g.members.some((m) => "key" in m));
+    // D966: a group the person made stays until they take it apart, even with one task or none.
+    groups = groups.filter((g) => g === into || g.hand || g.by === "you" || g.members.length >= 2 || g.members.some((m) => "key" in m));
   }
 
   const api: TaskGroups = {
     // D638: a failed hand-over (nothing opened) keeps its card too, so the failure is said.
-    list: () => groups.filter((g) => g.members.length >= 2 || (g.hand && (g.members.length >= 1 || !!g.hand.error))).map(view),
+    list: () => groups.filter((g) => g.by === "you" || g.members.length >= 2 || (g.hand && (g.members.length >= 1 || !!g.hand.error))).map(view),
     create(persona, name, o) {
       const g = make(persona, name, "you");
       g.order = o.order;
@@ -363,9 +364,11 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
       switch (f.op) {
         case "make": {
           const ids = (f.taskIds ?? []).filter((id) => typeof id === "string" && card(id)).slice(0, GROUP_MEMBERS_MAX);
-          if (ids.length < 2) return { ok: false, error: "A group needs two tasks." };
-          const persona = card(ids[0]!)!.persona;
-          const n = make(persona, clean(f.name) || card(ids[0]!)!.title.slice(0, GROUP_NAME_MAX), "you");
+          // D966: 新建分组… makes a group of the person's own from one row, or from a name alone.
+          const name = clean(f.name);
+          if (!ids.length && !name) return { ok: false, error: "A group needs a name or a task." };
+          const persona = ids.length ? card(ids[0]!)!.persona : (f.persona ?? "default");
+          const n = make(persona, name || card(ids[0]!)!.title.slice(0, GROUP_NAME_MAX), "you");
           take(ids, n);
           save();
           return { ok: true, group: view(n) };
@@ -391,7 +394,7 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
             const r = d.runner();
             if (r) await r.openTask(m.open).catch((err) => console.warn(`[groups] couldn't open "${m.title}":`, (err as Error).message));
           }
-          if (g!.members.length < 2 && !g!.members.some((x) => "key" in x)) groups = groups.filter((x) => x !== g);
+          if (g!.by !== "you" && g!.members.length < 2 && !g!.members.some((x) => "key" in x)) groups = groups.filter((x) => x !== g);
           save();
           await pump();
           return { ok: true };

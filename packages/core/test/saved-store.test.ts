@@ -5,7 +5,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { cardBrand, luhn, onSite, siteOf } from "@ducter/protocol/src/saved.ts";
 import { fileKey, keychainKey, keySource, KEYCHAIN_SERVICE } from "../src/saved/key.ts";
-import { openSaved, scrub } from "../src/saved/store.ts";
+import { LABEL_MAX, openSaved, scrub } from "../src/saved/store.ts";
 import { tempDir } from "./helpers.ts";
 
 const PAN = "4242424242424242"; // Stripe's test Visa
@@ -175,5 +175,61 @@ describe("where the key lives", () => {
     expect(keychainKey("/tmp/some-data", exec).get(false)!.equals(made)).toBe(true);
     expect(calls[0]).toContain(KEYCHAIN_SERVICE);
     expect(calls[0]!.find((a) => a.startsWith("dataDir-"))).toMatch(/^dataDir-[0-9a-f]{16}$/);
+  });
+});
+
+// Settings pass 9: a refusal carries its check's code (each client says it in its own words at the
+// field), and an edit that doesn't send the name a sign-in or card goes by keeps it.
+describe("Settings pass 9", () => {
+  test("a refusal names the check it failed", () => {
+    const s = open(tempDir().dir);
+    const code = (f: () => unknown) => {
+      try {
+        f();
+      } catch (e) {
+        return [(e as { code?: string }).code, (e as { arg?: string }).arg];
+      }
+      return undefined;
+    };
+    expect(code(() => s.put({ kind: "card", name: "Wey Gu", number: "4242424242424241", expMonth: 8, expYear: 2099 }))?.[0]).toBe("card_number");
+    expect(code(() => s.put({ kind: "card", name: "Wey Gu", number: "4242424242424242", expMonth: 8, expYear: 2020 }))?.[0]).toBe("card_expired");
+    expect(code(() => s.put({ kind: "signin", site: "github.com", username: "" }))?.[0]).toBe("user_missing");
+    expect(code(() => s.put({ kind: "key", env: "PATH", value: "x" }))).toEqual(["key_env_denied", "PATH"]);
+    expect(code(() => s.put({ kind: "proxy", address: "http://proxy.example.com:8080", password: "x" }))?.[0]).toBe("proxy_user");
+  });
+  test("an edit without the name keeps it; an empty name clears it", () => {
+    const s = open(tempDir().dir);
+    const a = s.put({ kind: "signin", site: "united.com", username: "w@x.com", password: "p", label: "United MileagePlus" }) as { id: string };
+    s.put({ kind: "signin", id: a.id, site: "united.com", username: "w2@x.com" });
+    expect(s.view().items[0]!.label).toBe("United MileagePlus");
+    const c = s.put({ kind: "card", name: "Wey Gu", label: "招商银行信用卡", number: "4000000000000002", expMonth: 8, expYear: 2099 }) as { id: string };
+    s.put({ kind: "card", id: c.id, name: "Wey Gu", expMonth: 9, expYear: 2099 });
+    expect(s.view().items.find((x) => x.id === c.id)!.label).toBe("招商银行信用卡");
+    s.put({ kind: "card", id: c.id, name: "Wey Gu", expMonth: 9, expYear: 2099, label: "" });
+    expect(s.view().items.find((x) => x.id === c.id)!.label).not.toBe("招商银行信用卡");
+  });
+
+  test("adding a sign-in already kept for that site and user name changes it, never a second row", () => {
+    const s = open(tempDir().dir);
+    const a = s.put({ kind: "signin", site: "https://github.com/login", username: "wey-gu", password: "old", label: "GitHub (work)" }) as { id: string };
+    const b = s.put({ kind: "signin", site: "github.com", username: "Wey-Gu", password: "new" }) as { id: string };
+    expect(b.id).toBe(a.id);
+    expect(s.view().items.filter((x) => x.kind === "signin")).toHaveLength(1);
+    expect(s.view().items[0]!.label).toBe("GitHub (work)");
+    // Another user name on the same site is its own sign-in.
+    s.put({ kind: "signin", site: "github.com", username: "other", password: "p" });
+    expect(s.view().items.filter((x) => x.kind === "signin")).toHaveLength(2);
+  });
+});
+
+describe("a saved name's length (D875)", () => {
+  test("a sign-in's and a card's name stop at LABEL_MAX characters, counted as characters", () => {
+    const td = tempDir();
+    const s = open(td.dir);
+    const long = "招商银行信用卡".repeat(10);
+    const si = s.put({ kind: "signin", site: "github.com", username: "ada", password: "p", label: long }, NOW) as { label: string };
+    expect([...si.label]).toHaveLength(LABEL_MAX);
+    const card = s.put({ kind: "card", name: "Ada", number: PAN, expMonth: 8, expYear: 29, label: "x".repeat(99) }, NOW) as { label: string };
+    expect(card.label).toHaveLength(LABEL_MAX);
   });
 });

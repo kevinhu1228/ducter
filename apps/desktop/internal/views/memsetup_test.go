@@ -61,6 +61,8 @@ func TestMemSetupOf(t *testing.T) {
 	}{
 		{"missing nmem", nil, with(bv("install_mem"), func(b *protocol.BridgeView) { b.CanRun, b.Space, b.Version = true, nil, "" }), o, "nmem:now signin:later name:later", "install", false, "memsetup.head.left", "bridge.mem.install.go"},
 		{"missing tool", nil, with(bv("install_mem"), func(b *protocol.BridgeView) { b.Cmd, b.Space = "brew install pipx", nil }), o, "nmem:now signin:later name:later", "copy", false, "memsetup.head.left", ""},
+		// Settings P2: Agent messaging says Memory's three steps with Memory's count, and its own two as its own.
+		{"missing nmem, peers", nil, with(bv("install_mem"), func(b *protocol.BridgeView) { b.CanRun, b.Space, b.Version = true, nil, "" }), peers, "nmem:now signin:later space:later mailbox:later name:later", "install", false, "memsetup.head.left.then.two", "bridge.mem.install.go"},
 		{"old nmem", nil, with(bv("update_mem"), func(b *protocol.BridgeView) { b.Version, b.CanRun = "0.10.116", true }), o, "nmem:failed signin:later space:later name:later", "update", false, "memsetup.head.failed", "mem.health.old.go"},
 		{"closed", nil, with(bv("mem_closed"), func(b *protocol.BridgeView) { b.CanOpen = true }), o, "nmem:failed signin:later space:later name:later", "open_mem", false, "memsetup.head.failed", "bridge.mem.open"},
 		{"signed out, first", nil, with(bv("sign_in"), func(b *protocol.BridgeView) { b.Space = nil }), o, "nmem:done signin:now name:later", "sign_in", false, "memsetup.head.left", "bridge.mem.signin.go"},
@@ -68,7 +70,7 @@ func TestMemSetupOf(t *testing.T) {
 		{"no space, peers", on, with(bv("no_space"), func(b *protocol.BridgeView) { b.Space = nil }), peers, "nmem:done signin:done space:failed mailbox:later name:later", "check_again", false, "memsetup.head.failed", "mem.health.again"},
 		{"no space, memory", on, with(bv("no_space"), func(b *protocol.BridgeView) { b.Space = nil }), o, "nmem:done signin:done name:done", "", true, "memsetup.done.cloud", ""},
 		{"ready, memory", on, bv("ready"), o, "nmem:done signin:done space:done name:done", "", true, "memsetup.done.cloud", ""},
-		{"ready, peers: joins by itself", on, bv("ready"), peers, "nmem:done signin:done space:done mailbox:busy name:later", "none", false, "memsetup.head.left", ""},
+		{"ready, peers: joins by itself", on, bv("ready"), peers, "nmem:done signin:done space:done mailbox:busy name:later", "none", false, "memsetup.head.one.then.one", ""},
 		{"bridge refused", on, with(bv("refused"), func(b *protocol.BridgeView) { b.Reason = "authority_missing" }), peers, "nmem:done signin:done space:done mailbox:failed name:later", "connect", false, "memsetup.head.failed", "bridge.retry"},
 		{"connected", on, bv("connected"), peers, "nmem:done signin:done space:done mailbox:done name:done", "", true, "memsetup.done.cloud", ""},
 	}
@@ -304,7 +306,7 @@ func TestMemSetupOneComponent(t *testing.T) {
 			t.Errorf("memory_pane.go lacks %s", w)
 		}
 	}
-	for _, w := range []string{`a.memSetup(c, "peers-mem", true,`, `a.memSetup(c, "peers-setup", true, nil, nil, nil)`} {
+	for _, w := range []string{`a.memSetup(c, "peers-mem", true,`, `a.memSetup(c, "peers-setup", true,`} {
 		if !strings.Contains(peers, w) {
 			t.Errorf("peers_pane.go lacks %s", w)
 		}
@@ -314,7 +316,7 @@ func TestMemSetupOneComponent(t *testing.T) {
 			t.Errorf("memory_pane.go still has %s", gone)
 		}
 	}
-	if !strings.Contains(read("memsetup.go"), "a.setupStep(c, i+1,") {
+	if !strings.Contains(read("memsetup.go"), "a.setupStepTail(c, i+1,") {
 		t.Error("the steps are not drawn by the shared setupStep")
 	}
 }

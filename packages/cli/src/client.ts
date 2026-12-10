@@ -2,7 +2,7 @@
 // commands that talk to it: task, say, tail, answer, open <task>. It says hello as a CLI, so
 // Ducter never asks it to show a task (open_task goes to the apps).
 import type { ClientFrame, LogEvent, OnHand, ServerFrame } from "@ducter/protocol";
-import { openSocket, type Target } from "./home.ts";
+import { GREETING_MS, openSocket, wsEndpoint, type Target } from "./home.ts";
 
 export interface Conn {
   personaName: string;
@@ -23,10 +23,16 @@ export interface Conn {
 
 /** Connects and greets; undefined when nothing answers within timeoutMs. A port is this
  *  machine; a remote target goes over http(s)/ws(s) with its device token (D147). */
-export async function connect(target: Target | number, opts: { cursor?: number; timeoutMs?: number; url?: string } = {}): Promise<Conn | undefined> {
+/** `origin` (D955): the address this client dialed, said as the socket's Origin, as the Mac app does,
+ *  so a browser sign-in it starts can send the person back to the home. */
+export async function connect(target: Target | number, opts: { cursor?: number; timeoutMs?: number; url?: string; origin?: string } = {}): Promise<Conn | undefined> {
   let ws: WebSocket;
   try {
-    ws = opts.url ? new WebSocket(opts.url) : openSocket(target);
+    if (opts.url) ws = new WebSocket(opts.url);
+    else if (opts.origin) {
+      const e = wsEndpoint(target);
+      ws = new WebSocket(e.url, { headers: { ...e.headers, origin: opts.origin } } as never);
+    } else ws = openSocket(target);
   } catch {
     return undefined;
   }
@@ -45,7 +51,7 @@ export async function connect(target: Target | number, opts: { cursor?: number; 
           ws.close();
         } catch {}
       }
-    }, opts.timeoutMs ?? (typeof target === "object" && target.kind === "remote" ? 10_000 : 3000));
+    }, opts.timeoutMs ?? (typeof target === "object" && target.kind === "remote" ? GREETING_MS.remote : GREETING_MS.local));
     ws.onopen = () => ws.send(JSON.stringify({ t: "hello", client: "cli", ...(opts.cursor != null ? { cursor: opts.cursor } : {}) } satisfies ClientFrame));
     ws.onerror = () => {
       if (!greeted) {

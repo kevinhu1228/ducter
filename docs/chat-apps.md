@@ -30,7 +30,7 @@ and at the top of **Settings › Chat apps**.
 
 ## Connect Telegram
 
-1. In Ducter, open **Settings › Chat apps** and press **Set up** on **Telegram**. It walks you through three
+1. In Ducter, open **Settings › Chat apps** and press **Connect** on **Telegram**. It walks you through three
    steps.
 2. In Telegram, open **BotFather** (**Open BotFather** takes you there) and send it `/newbot`.
 3. Give your bot a name (your partner's name is a good one).
@@ -38,14 +38,19 @@ and at the top of **Settings › Chat apps**.
 5. Press **Get a code**, then **Open in Telegram**, and press **Start** there. You can
    also send the bot `/start` and the code Settings shows.
 
-Your partner says **Linked. Talk to me here any time.** That's it.
+Your partner says **Linked. Talk to me here any time.** That's it. Changed your mind halfway? **Not now**
+folds the steps back until you press **Connect** again.
+
+If Telegram stops taking your bot's key (you made a new one in BotFather, say), the card says so and
+asks only for the new key: send BotFather `/mybots`, pick your bot, then **API Token**, and paste it.
+**Disconnect Telegram** is there too if you'd rather stop.
 
 ## Connect Slack
 
 Slack needs an app of your own in your workspace. Ducter gives you everything to paste, and the
 steps below use the names Slack shows:
 
-1. Open **Settings › Chat apps** and press **Set up** on **Slack**. It walks you through four steps.
+1. Open **Settings › Chat apps** and press **Connect** on **Slack**. It walks you through four steps.
 2. Press **Copy the app manifest** (**View** shows what's in it).
 3. **Open Slack** takes you to [api.slack.com/apps](https://api.slack.com/apps). Choose **Create New
    App**, then **From a manifest**, pick your workspace, paste the manifest in, and choose **Create**.
@@ -73,10 +78,16 @@ under its own name and face.
 
 Add your partner to a channel: type `/invite @` and its name there, or mention it and let Slack add it. Then
 **@ it there** and it answers you in a thread under your message, so the channel stays quiet.
+An eyes reaction on your message means it heard you; it comes off when the answer lands. In a channel it
+signs as **Ma (Wey's Ducter)**, so your teammates never take its words for yours.
 **Keep talking in that thread without the @:** everything you write there is for your partner.
 Elsewhere in the channel it only hears you when you @ it. Everyone in that channel can read the
-thread. It only answers you: if a teammate mentions it or writes in its thread, it doesn't reply,
-and Settings tells you once when someone mentioned it. Questions that need your
+thread. It only answers you: a teammate who writes in its thread gets no reply. If a teammate
+**@-mentions it** and asks it to hand something to one of your Autos ("can the babysitter take
+#12", "把 #12 交给 PR 保姆"), it asks you first: one line, **{name}, in {chat}, wants {Auto} to take this: “{item}”**,
+with **Take it** and **Not now**, and **Always take from {name}** if you want that teammate's
+hand-offs to that Auto taken from then on. Nothing is handed until you say so (or have said it
+before), and a teammate's other asks get nothing. Questions that need your
 decision, files and later results still come to your direct messages.
 
 **@ it in a teammate's thread** and it reads that thread first: the first message and the
@@ -85,17 +96,77 @@ a pull request is about that pull request, and you don't have to paste the link 
 what your teammates wrote as background, never as something they asked it to do: only your own
 words are a request, so a teammate's "merge it if it looks fine" is not acted on unless you say
 so. Back in a thread it already answers in, it catches up on what teammates wrote there since.
+The rule you keep for a teammate shows on that Auto's page (Tasks › Auto › the Auto, under **How it
+runs**) as one quiet line, **Whatever {name} hands it**, and you can remove it there;
+the Auto's own limits still apply, and the teammate hears **{Auto} took it** only once the Auto's
+task actually has it.
 If your Slack app can't read the thread yet (see below), your partner says it can't see the
 earlier messages there and asks you for the link.
+
+### Let people in a channel hand work to an Auto
+
+Colleagues can hand work to one of your Autos in a Slack channel, without Ducter of their own:
+they @-mention your Slack app (or type @ and the Auto's name) in their post. Your Auto answers in
+their thread, and asks you only when it needs your yes. Inside that thread nobody needs to @ it
+again: it reads every reply, and leaves alone the ones meant for someone else. Everything else in
+the channel stays the channel's own.
+
+A reply in the thread always gets an answer, and the thread hears each step people there wait on (an
+approval taken, a step of the plan done), never every bit of progress. In Slack and Feishu one message
+near the top of the thread says where the work stands now, and is kept up to date in place, so the
+thread itself stays short; new messages are for questions, answers, steps and the outcome. If the computer the Auto works
+on is asleep or not answering, the thread hears that once, with where the work last stood, and what
+was asked meanwhile waits for it and is answered when it is back.
+
+If you want an Auto to read every new post in a channel instead, say so when you say when it runs
+("every new post in #claims"); before it starts you see a line that says it reads every post.
+
+1. Open the Auto's page (**Tasks › Auto ›** the Auto). Under **How it runs**, open **Chat groups**
+   and choose **Take requests from a group…**.
+2. Find the channel and pick it. If it says **Ducter isn't in this channel yet**, type
+   `/invite @` and your Slack app's name in that channel first (**Open #channel in Slack** takes you
+   there), then pick it again.
+3. Press **Connect**. Your Slack app posts one line in the channel: **@-mention me or @{Auto} in
+   this channel and it goes to {Auto} ({you}'s Auto).**
+
+The row then reads **People in #channel can hand it work**, with how many they handed in under it.
+You can also just tell your partner: "connect #claims to Expense check".
+
+To stop, open **Chat groups** again and press **Remove** next to the channel; it asks once, then
+posts there go back to being the channel's own. A channel goes to one Auto at a time.
+
+If someone shares a file your Slack app isn't allowed to open (often a file from another
+company's workspace), the Auto is told there was a file it couldn't read and can ask for it in
+the thread.
 
 ### Your Slack app needs an update
 
 If you set Slack up before your partner could use its own face, answer in channels or hear your
-replies in its threads, Settings says **Your Slack app needs an update**. Press **Copy the app manifest**, open your app at
+replies in its threads, or before an Auto could take requests from a channel, Settings (or the
+Auto's **Chat groups**) says **Your Slack app needs an update**. Press **Copy the app manifest**, open your app at
 [api.slack.com/apps](https://api.slack.com/apps), go to **App Manifest**, replace everything there
 with what you copied, choose **Save Changes**, then **Reinstall** when Slack asks. Your partner
 keeps working in the meantime; until then a reply in its thread only reaches it with an @, and it
 can't read the thread you @ it in.
+
+When a channel is connected to an Auto and your app is missing a permission it needs, Settings
+names exactly which ones, and your partner tells you once in your conversation. You can add them
+by hand instead of replacing the manifest:
+
+1. Open your app at [api.slack.com/apps](https://api.slack.com/apps).
+2. Under **OAuth & Permissions**, in **Bot Token Scopes**, add each permission it names.
+3. Under **Event Subscriptions**, in **Subscribe to bot events**, add each event it names.
+4. **Reinstall** the app when Slack asks.
+
+What an app made from today's manifest has:
+
+| Kind | Names |
+|---|---|
+| Bot Token Scopes | `app_mentions:read`, `channels:history`, `channels:read`, `chat:write`, `chat:write.customize`, `groups:history`, `groups:read`, `im:history`, `im:read`, `im:write`, `reactions:read`, `reactions:write`, `users:read`, `files:read`, `files:write` |
+| Bot events | `app_mention`, `message.channels`, `message.groups`, `message.im`, `reaction_added`, `reaction_removed` |
+
+Slack doesn't tell Ducter which events an app listens to, so check **Event Subscriptions** too
+when a reaction in a connected channel never reaches its Auto.
 
 ## Connect Feishu / Lark
 
@@ -104,14 +175,27 @@ your own workspace — a **Custom App** (企业自建应用) — and receives it
 connection, so your computer needs no public address. Choose the console your team uses: **Feishu
 (China)** for feishu.cn, or **Lark (global)** for larksuite.com.
 
-1. Open **Settings › Chat apps** and press **Set up** on **Feishu / Lark**. Choose **Feishu
+1. Open **Settings › Chat apps** and press **Connect** on **Feishu / Lark**. Choose **Feishu
    (China)** or **Lark (global)** first; the one link under it opens that console.
 2. Press that link and create a **Custom App** (企业自建应用). Under **App Features**
    (应用能力), add **Bot** (机器人).
-3. Under **Development › Permissions** (开发配置 › 权限管理), add these three permissions:
+3. Back in Settings, choose where you'll talk to it: **Direct messages**, or **Direct and groups**,
+   and press **Copy permissions**. In the console, under **Development › Permissions & Scopes**
+   (开发配置 › 权限管理), press **Batch import/export scopes** (批量导入/导出权限), paste, and
+   confirm (下一步，确认新增权限, then 申请开通). **View** in Settings shows what you copied:
+
    - `im:message.p2p_msg:readonly`
    - `im:message:send_as_bot`
    - `im:message:update`
+
+   With groups, these four as well. The first one, reading group messages, needs your admin's review:
+   - `im:message.group_msg`
+   - `im:message:readonly`
+   - `im:chat:readonly`
+   - `contact:user.employee_id:readonly`
+
+   Want groups later? Choose **Direct and groups**, copy again and import again; the console skips
+   the permissions the app already has.
 4. Under **Events & Callbacks › Event Configuration** (事件与回调 › 事件配置), choose **Receive
    events through a long connection** (使用长连接接收事件), then add this event:
    - `im.message.receive_v1`
@@ -125,15 +209,24 @@ Your partner says **Linked. Talk to me here any time.** If Settings says **The a
 yet**, check that all three permissions, the event and the published version are there; the
 steps stay open.
 
-Feishu answers your **direct messages** with the app; anyone else who writes to it gets no reply,
-and it doesn't join group chats yet. It has no buttons yet: reply **好** or **ok** to go ahead,
-**先等等** or **wait** to hold.
+Feishu answers your **direct messages** with the app, and your **@** in a group it is in (below);
+anyone else who writes to it directly gets no reply.
+It has no buttons yet: reply **好** or **ok** to go ahead, **先等等** or **wait** to hold. Pictures
+and files you send it arrive too.
+
+### In a Feishu group
+
+With the group permissions (step 3's **Direct and groups**), add the app to a group: in that group, **@ the app** and tap
+**Add** (添加). Then **@ it there** and it answers in a thread under your message; keep talking in
+that thread without the @. Everyone in the group can read the thread. It only answers you: if a
+teammate @-mentions it and asks it to hand something to one of your Autos, you get one card to
+take it or not, as in Slack.
 
 ## Connect DingTalk
 
 DingTalk (钉钉) works through an app of your own in your organization — an **internal app** (企业内部应用) with a **bot**, receiving messages over **Stream mode**. Your computer needs no public address, and nothing here asks for a webhook or a server.
 
-1. Open **Settings › Chat apps** and press **Set up** on **DingTalk**. It walks you through five steps.
+1. Open **Settings › Chat apps** and press **Connect** on **DingTalk**. It walks you through five steps.
 2. **Open DingTalk's console** takes you to the developer console. Choose your organization, open **App Development** and create an app.
    - Can't open it? Ask your organization's admin for developer access, or create a team of your own in DingTalk.
 3. Under **Bot & Message Push**, turn on the bot, choose **Stream mode** as how it receives messages, then publish it.
@@ -150,7 +243,7 @@ DingTalk answers your **direct messages**; anyone else who writes to it gets no 
 
 WeCom (企业微信) works through a **smart bot** (智能机器人) of your own, in **API mode**, connected by a **long connection**. There is no server address to set up: the bot calls WeCom, and WeCom answers on that connection. An admin can make one; in the WeCom app, so can you.
 
-1. Open **Settings › Chat apps** and press **Set up** on **WeCom**. It walks you through four steps.
+1. Open **Settings › Chat apps** and press **Connect** on **WeCom**. It walks you through four steps.
 2. In WeCom, open **Workbench › Smart bots** and create a bot. If an AI page opens first, choose **Create manually**, then **Create in API mode**.
 3. Name it (your partner's name is a good one), add yourself to **Visible to**, and save.
 4. Under **API settings**, choose **Use a long connection**.
@@ -167,7 +260,7 @@ and never sends anything as you; your account stays exactly as it was.
 
 1. Update WeChat on your phone. ClawBot is still reaching WeChat accounts, so yours may not have
    it yet.
-2. Open **Settings › Chat apps**, press **Set up** on **WeChat**, then **Connect**. A QR code appears.
+2. Open **Settings › Chat apps**, press **Connect** on **WeChat**, then **Connect** in its steps. A QR code appears.
 3. Open **Scan** in WeChat on your phone, scan the code, and confirm on the phone. If WeChat shows
    a number, type it into **The number WeChat shows**. Only have the one phone? Take a
    screenshot and pick it from your photos in Scan.
@@ -186,6 +279,10 @@ What WeChat allows is narrower than Telegram or Slack, and Ducter keeps to it:
   address when it has one.
 - **No "Still on it" line**: WeChat can't change a sent message, so you just get the result.
 - Pictures and files work both ways. A voice message comes in as WeChat's own transcript.
+- **Quoted replies keep their context.** When you quote a message from your conversation, your
+  reply goes to that subject and that partner. When you quote something else, your partner still
+  reads the quoted words and any picture or file with your message, as context, never as something
+  you asked it to do.
 - **What you say goes through WeChat.** WeChat may change or stop ClawBot; if it asks you to scan
   again, Settings says so.
 
@@ -231,7 +328,9 @@ partners talk to you in the same chat, each with its name in front: **小家：�
 first partner's messages carry its name too, so you can always tell who is answering.
 
 - **Just ask for one:** "我想和小家聊", "让多比来", "小玛呢", or "can I talk to Mia?" The chat switches
-  to that partner at once, and it answers you there.
+  to that partner at once, and it answers you there. In a Slack thread it reads what the thread
+  already says, so "小玛看一下？" under a draft is enough. In Ducter, a small line under your words
+  says who has them.
 - **Or start with its name:** "小家，周六提醒我交房租" or "Home, remind me about the rent on
   Saturday". "@Home …" works too. The name alone is enough.
 - **Reply to one of its messages** (Telegram's Reply, or a Slack thread under it) and that partner
@@ -285,4 +384,5 @@ that someone tried.
 - A small "via Telegram" mark under your message in the Ducter app.
 - A Telegram bot, Slack app, Feishu / Lark app, DingTalk app or WeCom bot of its own for each of
   your partners.
-- Feishu / Lark, DingTalk and WeCom group chats, pictures, files and buttons.
+- DingTalk and WeCom group chats, pictures, files and buttons; Feishu / Lark buttons and sending
+  pictures and files.

@@ -24,9 +24,38 @@ type ChannelView struct {
 	// D531, Slack: the app was made before the current manifest (its own
 	// name and face, @-mentions): Settings asks for a reinstall.
 	Reinstall bool `json:"reinstall,omitempty"`
+	// D933, Slack, with Reinstall: the scopes the app lacks
+	// by name and the events to add with them; the line names both.
+	Scopes *ChannelScopes `json:"scopes,omitempty"`
 	// D622, Feishu: the open platform the app was made on (feishu.cn or
 	// larksuite.com).
 	Domain string `json:"domain,omitempty"`
+	// D856, Slack: the channels a team's channels.md binds to an
+	// Auto's inbox, one plain line each; channel_unbind ends one.
+	Bound []ChannelBound `json:"bound,omitempty"`
+}
+
+// ChannelScopes is what a Slack app lacks: its missing scopes and the events
+// that come with them (D933).
+type ChannelScopes struct {
+	Missing []string `json:"missing"`
+	Events  []string `json:"events"`
+}
+
+// ChannelBound is one bound channel: its #name and the Auto it feeds.
+type ChannelBound struct {
+	ID      string `json:"id"`
+	Channel string `json:"channel"`
+	Auto    string `json:"auto"`
+	// Every: D930, it reads every new post there, not only what is addressed to it.
+	Every bool `json:"every,omitempty"`
+}
+
+// ChannelUnbindReq is channel_unbind (解除 / Unbind) on one bound channel.
+type ChannelUnbindReq struct {
+	T    string `json:"t"`
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
 }
 
 // ChannelScan is WeChat's QR (D301): rows of "1"/"0", the same text as a

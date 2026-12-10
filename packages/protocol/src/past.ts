@@ -44,7 +44,7 @@ export interface PastMarkPatch {
 export type PastField = "name" | "title" | "tag" | "words" | "report" | "file" | "branch" | "project" | "agent" | "brief";
 
 /**
- * D651 (research/246): a past task copied in from another app, read only. `app` is the pill
+ * D651 (private research, 2026-11-28): a past task copied in from another app, read only. `app` is the pill
  * 从 {app} 带进来的 / From {app}; `at` is the source's own last time (the card's day); `gone` says
  * its folder isn't on this computer any more (文件夹不在了 / Folder gone).
  */
@@ -92,7 +92,7 @@ export interface PastItem {
   from?: { taskId: string; title: string; step?: number };
   /** D299: carried on from a session the person ran in their own agent outside Ducter. */
   outside?: { agent: OutsideAgent; startedAt: string };
-  /** D651 (research/246): brought in from another app, read only. */
+  /** D651 (private research, 2026-11-28): brought in from another app, read only. */
   imported?: PastImported;
   /** D391: the agent's last words in it, one line (where it stopped, in its own voice). */
   lastWords?: string;
@@ -131,7 +131,7 @@ export interface PastForkInput {
   /** The step to redo (1 = from the start); absent = the last step. */
   step?: number;
   /** Another agent (and model) for it; absent = the same. */
-  harness?: string;
+  harness?: import("./harnesses.ts").TaskAgentId;
   model?: string;
   /** What to ask at that step instead of its own words; absent = its own words. */
   words?: string;
@@ -322,7 +322,8 @@ export type PastClientFrame =
   // D299: carry on a session the person ran outside Ducter: the same agent resumes it in a new
   // task (harness absent or the same), or another agent starts from what it said. Answered with
   // outside_adopted (and the new task's events like any task's).
-  | { t: "outside_continue"; agent: OutsideAgent; id: string; harness?: string; model?: string }
+  // D809: wait: still open where the person runs it: pick it up when it closes there (等你在那边退出就接上).
+  | { t: "outside_continue"; agent: OutsideAgent; id: string; harness?: string; model?: string; wait?: true }
   // D299: stop (or start again) showing one agent's own sessions; every window is told.
   | { t: "outside_hide"; agent: OutsideAgent; hidden: boolean }
   // 一直在跑的 / Ongoing: answered with ongoing_result; every window gets a fresh one after an action.
@@ -331,7 +332,9 @@ export type PastClientFrame =
   | { t: "keep"; id: string }
   | ({ t: "keep_action"; id: string; /** D715 (tapnow): the tap's own id, echoed in action_result. */ clientId?: string } & import("./keeps.ts").KeepAction)
   // D533: an edit on a Keep's page (the one path the partner's keep_change takes too), and edited words to read into rules.
-  | { t: "keep_change"; id: string; change: import("./keeps.ts").KeepChange; undo?: boolean }
+  | { t: "keep_change"; id: string; change: import("./keeps.ts").KeepChange & { /** D837: the page's 移除 / Remove on the quiet rule that takes what a teammate hands it (not a rule its file holds). */ handRuleRemove?: string; /** D893: 连上 / Connect a chat-app channel (its id) to this Auto. */ groupConnect?: { kind: "slack"; chat: string }; /** D893: 移除 / Remove one channel connected in the app (its id on the page). */ groupRemove?: string }; undo?: boolean }
+  // D893: the channels an Auto's page may connect (answered with chat_groups).
+  | { t: "chat_groups"; kind: "slack" }
   | { t: "keep_words"; id: string; said: string }
   // D616: 手上的事's two actions on a hand-off nobody took: ask the helper to take it now (a fresh
   // arrival wakes its round), or stop following it (the record is withdrawn and the sender hears once).
@@ -350,7 +353,8 @@ export type PastServerFrame =
   | { t: "past_steps_result"; id?: string; taskId: string; steps: PastStep[]; report?: string; repo?: boolean; elsewhere?: boolean }
   // D391: the new task (taskId) redoing step `step` of `from`, or why it couldn't open.
   | { t: "past_forked"; from: string; step: number; ok: boolean; taskId?: string; message?: string }
-  | { t: "outside_adopted"; agent: OutsideAgent; id: string; ok: boolean; taskId?: string; message?: string }
+  // D809: open: refused because it is still open there (running: its process; recent: written a moment ago); waiting: it is picked up when it closes there.
+  | { t: "outside_adopted"; agent: OutsideAgent; id: string; ok: boolean; taskId?: string; message?: string; open?: "running" | "recent"; waiting?: true }
   | { t: "outside_hidden"; agent: OutsideAgent; hidden: boolean }
   | { t: "past_marked"; taskId: string; mark: PastMark | null }
   | { t: "ongoing_result"; id?: string; items: OngoingItem[] }
@@ -358,4 +362,7 @@ export type PastServerFrame =
   | { t: "keep_result"; id: string; keep?: import("./keeps.ts").KeepPage }
   // D533: an edit's result (each field from and to, and the change that undoes it), and the rules read from edited words.
   | { t: "keep_changed"; id: string; ok: boolean; error?: string; edits?: import("./keeps.ts").KeepEdit[]; undo?: import("./keeps.ts").KeepChange; undone?: boolean; bell?: import("./keeps.ts").KeepBellUrl }
-  | { t: "keep_proposal"; id: string; proposal: import("./keeps.ts").KeepProposal };
+  | { t: "keep_proposal"; id: string; proposal: import("./keeps.ts").KeepProposal }
+  // D893: the picker's channels (each with its link and whether the bot is in it), the app's
+  // name for 「/invite @{app}」; update: the app lacks a scope a binding needs; reason: why there is no list.
+  | { t: "chat_groups"; kind: "slack"; ok: boolean; list?: import("./keeps.ts").ChatGroupPick[]; app?: string; update?: boolean; reason?: "not_connected" | "failed" };

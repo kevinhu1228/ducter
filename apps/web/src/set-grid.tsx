@@ -7,7 +7,30 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Btn, DangerButton } from "./controls.tsx";
-import { keepClauses, keepNames } from "./format.ts";
+import { keepClauses } from "./format.ts";
+
+/** A version in a line (0.7.37), with keepClauses' word joiners around its dots or not. */
+const VERSION = /\d+(?:\u2060?\.\u2060?\d+)+/g;
+
+/** Settings sweep 2: a row's line as keepClauses keeps it, each version in it one unbreakable piece.
+ *  Under keep-all WebKit breaks 0.7.37 after 0. whatever joins it; Chrome never does. */
+export function Kept({ s }: { s: string }) {
+  const k = keepClauses(s);
+  const out: ComponentChildren[] = [];
+  let at = 0;
+  for (const m of k.matchAll(VERSION)) {
+    if (m.index! > at) out.push(k.slice(at, m.index));
+    out.push(
+      <span class="nobr" key={m.index}>
+        {m[0]}
+      </span>,
+    );
+    at = m.index! + m[0].length;
+  }
+  if (!out.length) return <>{k}</>;
+  if (at < k.length) out.push(k.slice(at));
+  return <>{out}</>;
+}
 
 /** D432: a pane still being read: the shape of its first group, quietly breathing, and the word in it, so
  *  the page never jumps from a bare line to its cards. Same on the Mac (`paneWait`). */
@@ -50,13 +73,23 @@ export function GHead(p: { tile: ComponentChildren; name: string; line?: string;
 /** A row: the tile column (a tile, or empty so the words keep the text edge), title, one line (in the failed
  *  ink with tone "bad", D731; the Mac's `tileRowTone`), control. */
 /** cls "one-line" (D372): a short quiet action stays beside the words on a phone (a rule's 删除). */
-export function GRow(p: { tile?: ComponentChildren; title?: string; line?: string; tone?: "bad"; cls?: string; children?: ComponentChildren }) {
+export function GRow(p: { tile?: ComponentChildren; title?: string; line?: string; /** The whole of a shortened line (a folder's full path), on hover. */ lineTitle?: string; /** A line that must stay one line (a shortened path). */ lineCls?: string; /** Settings P3: a one-line line's kept end (a path's last folder); the line before it folds with … only when the row is too narrow. */ lineTail?: string; tone?: "bad"; cls?: string; children?: ComponentChildren }) {
+  const lineCls = [p.tone ? `tone-${p.tone}` : "", p.lineCls ?? "", p.lineTail ? "split" : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div class={`chat-row${p.tile ? " tiled" : ""}${p.cls ? ` ${p.cls}` : ""}`}>
       {p.tile}
       <span class="grow">
-        {p.title && <b>{keepNames(p.title)}</b>}
-        {p.line && <small class={p.tone ? `tone-${p.tone}` : undefined}>{keepClauses(p.line)}</small>}
+        {/* D879: a title is kept as its line is (Kept: keepClauses, a version whole): 「Nowledge Mem 里」 never left 「里」 alone at 390. */}
+        {p.title && <b><Kept s={p.title} /></b>}
+        {p.line &&
+          (p.lineTail ? (
+            <small class={lineCls} title={p.lineTitle}>
+              <span class="split-head">{p.line}</span>
+              <span class="split-tail">{p.lineTail}</span>
+            </small>
+          ) : (
+            <small class={lineCls} title={p.lineTitle}><Kept s={p.line} /></small>
+          ))}
       </span>
       {p.children}
     </div>
@@ -69,14 +102,24 @@ export function GBlock(p: { children: ComponentChildren }) {
 }
 
 /** A group's last line: its one quiet note, its quiet actions at the right edge. */
-export function GFoot(p: { note: string; children?: ComponentChildren }) {
+export function GFoot(p: { note?: string; children?: ComponentChildren }) {
   return (
     <div class="chat-foot">
-      {/* D583: kept as a row's line is (keepClauses): a lone 「，」 stood on a line of its own at 390. */}
-      <small class="grow">{keepClauses(p.note)}</small>
+      {/* D583: kept as a row's line is (keepClauses): a lone 「，」 stood on a line of its own at 390.
+          D870: a note narrower than the phone's 12rem words column (刚刚读过) keeps its action
+          beside it; reserving the whole column dropped 重新读一遍 to a line of its own under it. */}
+      {p.note && <small class={`grow${shortNote(p.note) ? " short" : ""}`}><Kept s={p.note} /></small>}
       {p.children && <span class="g-acts">{p.children}</span>}
     </div>
   );
+}
+
+/** A note under about 160 wide at the phone's type (ten Chinese characters, or twenty Latin ones):
+ *  shorter than the 12rem words column a row keeps before its control may stay beside it (D618). */
+export function shortNote(s: string): boolean {
+  let w = 0;
+  for (const ch of s) w += /[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f]/.test(ch) ? 2 : 1;
+  return w <= 20;
 }
 
 /** A destructive action asking in place, as the group's last line. */

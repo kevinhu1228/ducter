@@ -62,8 +62,12 @@ Your partner keeps listening and you talk back and forth, like a call:
 
 - **Talk, then pause.** When you stop for a moment, what you said is sent. If you trail off on
   "um" or "and", it waits a little longer.
-- **The answer is said aloud**, short: about fifteen seconds. The whole answer is in the
-  conversation as always; if it was longer, it says "The rest is on the screen."
+- **The answer is said aloud**, short: about fifteen seconds. Your partner knows you're listening,
+  so it answers in a sentence or two, what needs you first, and offers to put a long answer on the
+  screen. The whole answer is in the conversation as always; if it was longer, it says "The rest is
+  on the screen."
+- **A yes said aloud** is named back, so you hear which thing goes ahead. If more than one question
+  is waiting, your partner asks which one you mean before doing anything.
 - **Talk over it** to cut in. Say "stop" to just stop the voice.
 - **When something needs your OK**, it asks you aloud. Say "OK" to go ahead or "wait" to hold off, or
   tap the buttons. Anything else you say goes to your partner as a message, and the question stays.
@@ -97,3 +101,8 @@ never reads anything you didn't just ask by voice.
 ## Coming soon
 
 - Hold to talk in a task's own message box.
+- **A hands-free talk with your iPhone locked.** In the iPhone app, a talk you started is built to
+  keep going when you lock the phone or put it in your pocket: your iPhone's Lock Screen shows the
+  talk with your partner, and its pause button ends it. If your earphones disconnect or a call comes
+  in, the talk stops by itself and tells you why when you open Ducter again; it never starts again on
+  its own.

@@ -37,17 +37,21 @@ import { realClock, type Clock } from "../clock.ts";
 import type { MediaStore } from "../media.ts";
 import { defaultLine, inQuiet, quietEndsAt, type Quiet } from "../push.ts";
 import { logUserMessage, type ReplyDecisions } from "../reply.ts";
-import { cutPoints } from "./format.ts";
+import { cutPoints, plainMarkdown } from "./format.ts";
 import { createOutbox, type Outbox } from "./outbox.ts";
-import { ChannelError, type BotInfo, type Channel, type InMessage, type InTap, type OutButton, type Trouble } from "./port.ts";
+import { ChannelError, type BotInfo, type Channel, type ChatPick, type BoundEvent, type MissedSource, type InMessage, type InTap, type OutButton, type Trouble } from "./port.ts";
 import { createDingtalk } from "./dingtalk.ts";
 import { createWecom } from "./wecom.ts";
 import { createFeishu, feishuAppLink, type FeishuDomain } from "./feishu.ts";
-import { createSlack, faceUrl, isSlackAppToken, isSlackBotToken, slackAppLink, slackManifest } from "./slack.ts";
+import { createSlack, faceUrl, isSlackAppToken, isSlackBotToken, slackAppLink, slackChannelLink, slackEventsFor, slackManifest } from "./slack.ts";
 import { openChannelStore, THREADS_KEPT, type ChannelRec, type ChannelStore, type ChannelThread } from "./store.ts";
 import { createTelegram, isTelegramToken } from "./telegram.ts";
 import { createWechat, wechatLogin, WECHAT_API, type WechatLogin } from "./wechat.ts";
 import { qrRows } from "../devices.ts";
+import type { MentionRead } from "../mention-read.ts";
+
+/** The chat apps' own names, for the mention read's prompt. */
+const APP_LABEL: Partial<Record<ChannelKind, string>> = { slack: "Slack", feishu: "Feishu", telegram: "Telegram", dingtalk: "DingTalk", wecom: "WeCom", wechat: "WeChat" };
 
 /** A turn started in a chat app is "now" for this long: its answers, asks and status go there at once. */
 export const TURN_MS = 15 * 60_000;
@@ -63,7 +67,7 @@ export const TYPING_EVERY_MS = 4_000;
 export const TYPING_MAX_MS = 120_000;
 /** D580: how long the person's words wait for their thread to be read (Slack wants each event answered within 3 s). */
 export const THREAD_WAIT_MS = 2_500;
-/** A typed 好 / ok answers the newest card with buttons only while it is this fresh. */
+/** A typed 好 / ok answers the one open card with buttons only while it is this fresh. */
 export const GO_WORD_MS = 24 * 3600_000;
 const DAY_MS = 24 * 3600_000;
 
@@ -89,12 +93,18 @@ const HUB_WORDS = {
     reply: "回「好」就{label}，回「先等等」就先放着。",
     openAt: "在 Ducter 里看看：{url}",
     as: "{name}：{text}",
+    onBehalf: "{name}（{who} 的 Ducter）",
+    onBehalfOwn: "{who} 的 Ducter",
     hint: "这里能跟 {names} 聊。想跟谁说，开头写它的名字，比如「{one}，…」，或者说「切到{one}」。",
     listSep: "、",
     always: "以后这类直接做",
     alwaysPost: "以后直接发",
     often: "这类你已经点过两次了，以后直接做？",
     alwaysSaid: "你点了「{label}」，以后这类直接做",
+    takeFrom: "以后 {name} 交来的都接",
+    scopes: "Slack 里的 App 少了这几项权限：{scopes}。连着 Auto 的频道里，有些帖子或表情回应会到不了它。在 api.slack.com/apps 打开这个 App，到 OAuth & Permissions 加上这几项，到 Event Subscriptions 加上 {events}，再按提示 Reinstall。设置 › 聊天软件 › Slack 里也写着这几步。",
+    scopesNoEvents: "Slack 里的 App 少了这几项权限：{scopes}。连着 Auto 的频道里，有些帖子或文件会到不了它。在 api.slack.com/apps 打开这个 App，到 OAuth & Permissions 加上这几项，再按提示 Reinstall。设置 › 聊天软件 › Slack 里也写着这几步。",
+    scopeSep: "、",
   },
   en: {
     linked: "Linked. Talk to me here any time.",
@@ -113,12 +123,18 @@ const HUB_WORDS = {
     reply: "Reply “ok” to {label}, or “wait” to hold it.",
     openAt: "Open in Ducter: {url}",
     as: "{name}: {text}",
+    onBehalf: "{name} ({who}'s Ducter)",
+    onBehalfOwn: "{who}'s Ducter",
     hint: "You can talk to {names} here. To talk to one, start with its name (“{one}, …”) or just say “switch to {one}”.",
     listSep: ", ",
     always: "Always do this",
     alwaysPost: "Always post",
     often: "You've said go to this twice. Do it without asking from now on?",
     alwaysSaid: "You tapped “{label}”: this kind goes without asking from now on",
+    takeFrom: "Always take from {name}",
+    scopes: "Your Slack app is missing these permissions: {scopes}. Some posts or reactions in channels connected to an Auto won't reach it. Open the app at api.slack.com/apps, add them under OAuth & Permissions, add {events} under Event Subscriptions, then Reinstall when Slack asks. The same steps are in Settings › Chat apps › Slack.",
+    scopesNoEvents: "Your Slack app is missing these permissions: {scopes}. Some posts or files in channels connected to an Auto won't reach it. Open the app at api.slack.com/apps, add them under OAuth & Permissions, then Reinstall when Slack asks. The same steps are in Settings › Chat apps › Slack.",
+    scopeSep: ", ",
   },
 };
 
@@ -142,6 +158,9 @@ export interface ChannelDeps {
   openUrl?: () => string | undefined;
   /** D601: 以后这类直接做 / Always do this tapped in a chat app (core's always.tap). */
   always?: (decisionId: string) => { ok: boolean; error?: string };
+  /** D969: a teammate's @, read through the decision port before a partner turn
+   *  (core's mention-read.ts). Absent: every teammate's @ is the partner's to judge (D837). */
+  teammate?: MentionRead;
   /** Tests: the adapters against fakes. */
   make?: (kind: ChannelKind, rec: ChannelRec, store: ChannelStore) => Channel;
   sleep?: (ms: number) => Promise<void>;
@@ -157,6 +176,8 @@ export interface ChannelDeps {
 }
 
 export interface Channels {
+  /** A link that opens the person's chat-app message at this seq (in its thread), where the app has one. */
+  linkOf(seq: number): string | undefined;
   view(): ChannelView[];
   frame(): Extract<ServerFrame, { t: "channels" }>;
   connect(kind: ChannelKind, t: { token?: string; botToken?: string; appToken?: string; appId?: string; appSecret?: string; domain?: FeishuDomain; verifyCode?: string }): Promise<{ ok: boolean; reason?: "token" | "network" | "setup" }>;
@@ -167,6 +188,33 @@ export interface Channels {
   claimed(key: string): boolean;
   /** Where the person last spoke to the partner. */
   lastRoute(): ChannelKind | "app";
+  /** D837: Ducter's own line into a chat where a teammate wrote (the taken line): never a card,
+   *  never a reply to the person. */
+  post(kind: ChannelKind, chat: string, text: string, replyTo?: string): void;
+  /** D856: the channel bindings (core's channel-bind.ts): what a bound channel's messages
+   *  and reactions go to, and the lines Settings shows. */
+  setBinding(d: ChannelBinding | undefined): void;
+  /** D856: an Auto's reply into the thread it answers, under its own name; the message's ts. */
+  /** `mentions`: user ids the text may mention for real (D979); others stay escaped. */
+  postAs(kind: ChannelKind, chat: string, text: string, thread: string, as: { name: string; icon?: string }, mentions?: string[]): Promise<string | undefined>;
+  /** D981: whether the chat app can edit a message Ducter posted (Slack, Feishu). */
+  canEdit(kind: ChannelKind): boolean;
+  /** D981: an Auto's own post edited in place (Slack chat.update, Feishu's PUT); true when it was. */
+  editAs(kind: ChannelKind, chat: string, id: string, text: string, as: { name: string }): Promise<boolean>;
+  /** D856: a channel's name without the #, when the chat app says. */
+  chatName(kind: ChannelKind, chat: string): Promise<string | undefined>;
+  /** D856: Settings' 解除 / Unbind on one bound channel's line. */
+  unbind(kind: ChannelKind, id: string): boolean;
+  /**
+   * D893: the channels the picker on an Auto's page offers (Slack), with each one's link,
+   * the app's name (for 「/invite @{app}」), the linked person's name there (the owner the notice
+   * names), and `update` when the app lacks a scope a binding needs (D531's reinstall path).
+   */
+  chats(kind: ChannelKind): Promise<{ ok: true; list: (ChatPick & { url: string })[]; app: string; me?: string; update?: true } | { ok: false; reason: "not_connected" | "failed" }>;
+  /** D893: whether a channel can be connected in this chat app now (off: not connected; update: a scope is missing). */
+  bindable(kind: ChannelKind): "ready" | "update" | "off";
+  /** D939 (G): the person's own account in this chat app (the one they linked), by its id there. */
+  linkedId(kind: ChannelKind): string | undefined;
   onChange(fn: () => void): () => void;
   /** The partner's turn ended (core's activity went quiet): no more typing. */
   turnEnded(): void;
@@ -182,8 +230,23 @@ export interface Channels {
 
 type Policy = "buttons" | "open" | "never";
 
+/** D856: what the hub needs of the channel bindings. */
+export interface ChannelBinding {
+  incoming(e: BoundEvent): Promise<boolean>;
+  /** `service` absent: Slack (D884: a Feishu group's line is on Feishu's card). */
+  lines(): { id: string; channel: string; auto: string; every?: true; service?: ChannelKind }[];
+  unbind(id: string): boolean;
+  /** What a bound channel said while nobody read it (start, and every reconnect), for one chat app. */
+  catchUp?(src: MissedSource, kind?: ChannelKind): Promise<void>;
+}
+/** D856 / D884: the chat apps a channel can be bound in. */
+const BINDABLE = new Set<ChannelKind>(["slack", "feishu"]);
+
 /** research/79 §6: which cards a chat app may answer with a button. */
 export function cardPolicy(d: Bodies["decision"]): Policy {
+  // D837: a teammate's ask to hand work to an Auto: Take it / Not now (and Always take from
+  // {name}) are safe here — the record is one like any hand-off, bound by the Auto's own file.
+  if (d.handFrom) return "buttons";
   if (d.pay || d.key || d.copyKey || d.fill || d.signIn || d.checkout) return "never"; // D436: paying is in the live view
   // D505 (rev.): where a sign-in happens widens access to their Chrome: answered in Ducter itself (and 我在这里登录 opens a live view).
   if (!d.reversible || d.signInWhere || d.phone || d.computer || d.handset || d.call || d.cal || d.anywhere || d.memPlugin || d.asker || d.trust || d.findId) return "open";
@@ -238,12 +301,17 @@ export function createChannels(deps: ChannelDeps): Channels {
   const store = openChannelStore(deps.dataDir, { now: () => clock.now() });
   const live = new Map<ChannelKind, Live>();
   const listeners = new Set<() => void>();
-  const changed = () => listeners.forEach((fn) => fn());
+  const changed = () => {
+    scopesCheck();
+    listeners.forEach((fn) => fn());
+  };
   const outbox: Outbox = createOutbox({ sleep: deps.sleep, now: () => clock.now(), gapMs: deps.gapMs });
   const claims = new Set<string>();
   const seenIds = new Set<string>(); // clientIds already logged
   const seqOf = new Map<string, number>(); // "<kind>:<chat>:<service id>" → Log seq
   const svcOf = new Map<number, { kind: ChannelKind; chat: string; id: string }>(); // Log seq → the message there
+  const accountGeneration = new Map<ChannelKind, number>();
+  const bumpAccount = (kind: ChannelKind) => accountGeneration.set(kind, (accountGeneration.get(kind) ?? 0) + 1);
   // D709: the quiet memory line, one per reply, never ringing a second time:
   //  - a surface that can send silently (Telegram) gets the line as one silent message;
   //  - a surface that can edit (Slack, Feishu / Lark) gets it appended to the reply by an edit,
@@ -265,6 +333,51 @@ export function createChannels(deps: ChannelDeps): Channels {
   const keepFew = <K, V>(map: Map<K, V> | Set<K>, n = 500) => {
     if (map.size > n) map.delete(map.keys().next().value!);
   };
+  for (const r of store.get("wechat")?.messageRefs ?? []) {
+    seqOf.set(`wechat:${r.chat}:${r.id}`, r.seq);
+    if (!svcOf.has(r.seq)) svcOf.set(r.seq, { kind: "wechat", chat: r.chat, id: r.id });
+  }
+  const accountKey = (kind: ChannelKind) => JSON.stringify([store.get(kind)?.bot?.id ?? "", store.get(kind)?.linked?.id ?? "", accountGeneration.get(kind) ?? 0]);
+  const persistMessageRef = (kind: ChannelKind, chat: string, id: string, seq: number, account: string, canonical: boolean) => {
+    if (kind !== "wechat" || !store.get(kind) || accountKey(kind) !== account) return;
+    const key = `${kind}:${chat}:${id}`;
+    seqOf.set(key, seq);
+    if (canonical || !svcOf.has(seq)) svcOf.set(seq, { kind, chat, id });
+    const before = store.get(kind)?.messageRefs ?? [];
+    const refs = before.filter((r) => r.chat !== chat || r.id !== id);
+    refs.push({ chat, id, seq });
+    const kept = refs.slice(-500);
+    const removed = refs.slice(0, Math.max(0, refs.length - 500));
+    store.patch(kind, { messageRefs: kept });
+    for (const old of removed) {
+      seqOf.delete(`${kind}:${old.chat}:${old.id}`);
+      const current = svcOf.get(old.seq);
+      if (current?.kind === kind && current.chat === old.chat && current.id === old.id) {
+        const replacement = kept.find((r) => r.seq === old.seq);
+        if (replacement) svcOf.set(old.seq, { kind, chat: replacement.chat, id: replacement.id });
+        else svcOf.delete(old.seq);
+      }
+    }
+  };
+  const mapMessageRef = (kind: ChannelKind, chat: string, id: string, seq: number, account: string, canonical = true) => {
+    if (kind === "wechat") return persistMessageRef(kind, chat, id, seq, account, canonical);
+    seqOf.set(`${kind}:${chat}:${id}`, seq);
+    if (canonical || !svcOf.has(seq)) svcOf.set(seq, { kind, chat, id });
+  };
+  const clearMessageRefs = (kind: ChannelKind) => {
+    for (const key of seqOf.keys()) if (key.startsWith(`${kind}:`)) seqOf.delete(key);
+    for (const [seq, ref] of svcOf) if (ref.kind === kind) svcOf.delete(seq);
+  };
+  const replySeqOf = (kind: ChannelKind, chat: string, id: string) => {
+    const key = `${kind}:${chat}:${id}`;
+    const seq = seqOf.get(key);
+    if (seq === undefined) return undefined;
+    if (log.read({ fromSeq: seq, limit: 1 })[0]?.seq === seq) return seq;
+    seqOf.delete(key);
+    svcOf.delete(seq);
+    if (kind === "wechat") store.patch(kind, { messageRefs: (store.get(kind)?.messageRefs ?? []).filter((r) => r.seq !== seq) });
+    return undefined;
+  };
   const cards = new Map<string, Card>();
   const words = new Map<string, { timer: unknown; send: (w: string) => void }>();
   const jobs = new Map<string, Job>();
@@ -274,6 +387,7 @@ export function createChannels(deps: ChannelDeps): Channels {
   let lastUser: { seq: number; via?: ChannelKind; at: number } | undefined;
   let fromChat = 0; // >0 while the hub itself logs a message or a decision (synchronous appends)
   let paused = false;
+  let binding: ChannelBinding | undefined; // D856
   const w = () => wordsIn(HUB_WORDS, deps.lang());
   const W = {
     linked: () => w().linked,
@@ -293,6 +407,9 @@ export function createChannels(deps: ChannelDeps): Channels {
     always: (d: Bodies["decision"]) => (d.always?.action === "pr_review" ? w().alwaysPost : w().always),
     often: () => w().often,
     alwaysSaid: (label: string) => fill(w().alwaysSaid, { label }),
+    takeFrom: (name: string) => fill(w().takeFrom, { name }),
+    /** A partner's name where others read it: whose Ducter it is, never the person themselves. */
+    onBehalf: (name: string, who: string) => (name.trim().toLowerCase() === "ducter" ? fill(w().onBehalfOwn, { who }) : fill(w().onBehalf, { name, who })),
   };
 
   // ---------- D516: several partners in one thread ----------
@@ -492,6 +609,8 @@ export function createChannels(deps: ChannelDeps): Channels {
     const before = store.get("wechat");
     const same = before?.linked?.id === r.ilink_user_id && before?.bot?.id === r.ilink_bot_id;
     // The one who scanned is the one account: WeChat lets nobody else add this ClawBot.
+    bumpAccount("wechat");
+    if (!same) clearMessageRefs("wechat");
     const rec: ChannelRec = {
       token: r.bot_token,
       ...(r.baseurl ? { base: r.baseurl } : {}),
@@ -500,7 +619,11 @@ export function createChannels(deps: ChannelDeps): Channels {
       ...(same && before?.buf ? { buf: before.buf } : {}),
       ...(same && before?.hinted ? { hinted: before.hinted } : {}),
       ...(same && before?.with ? { with: before.with } : {}),
-      ...(same && before?.ctx ? { ctx: before.ctx, ...(before.heardAt ? { heardAt: before.heardAt } : {}), sentSince: before.sentSince ?? 0 } : {}),
+      ...(same && before?.contexts ? { contexts: before.contexts } : {}),
+      ...(same && before?.messageRefs ? { messageRefs: before.messageRefs } : {}),
+      ...(same && before?.ctx ? { ctx: before.ctx } : {}),
+      ...(same && before?.heardAt ? { heardAt: before.heardAt } : {}),
+      ...(same ? { sentSince: before?.sentSince ?? 0 } : {}),
     };
     store.set("wechat", rec);
     if (!same) withOf.delete("wechat"), heardIn.delete("wechat");
@@ -568,10 +691,42 @@ export function createChannels(deps: ChannelDeps): Channels {
       if (l?.trouble) return { ...base, state: "cant_connect", reason: l.trouble };
       if (!l?.up) return { ...base, state: "starting" };
       const until = rec.linked ? openUntil(kind) : undefined;
+      // D856: the channels bound to an Auto's inbox, one line each, on their own app's card.
+      const bound = BINDABLE.has(kind) ? (binding?.lines() ?? []).filter((b) => (b.service ?? "slack") === kind).map(({ id, channel, auto, every }) => ({ id, channel, auto, ...(every ? { every } : {}) })) : [];
       // D531: a Slack app made before chat:write.customize: Settings asks for a reinstall.
-      const reinstall = l.ch.caps.as && (l.bot?.customize === false || l.bot?.reinstall === true);
-      return { ...base, state: rec.linked ? "linked" : "unlinked", ...(until ? { openUntil: new Date(until).toISOString() } : {}), ...(reinstall ? { reinstall: true } : {}) };
+      // D856: and one without reactions:read or channels:read, while a channel is bound.
+      const reinstall = l.ch.caps.as && (l.bot?.customize === false || l.bot?.reinstall === true || (bound.length > 0 && l.bot?.bindScopes === false));
+      // D933: the update line names what to add, when Slack said what is missing.
+      const missing = reinstall ? (l.bot?.missing ?? []) : [];
+      const scopes = missing.length ? { missing, events: slackEventsFor(missing) } : undefined;
+      return { ...base, state: rec.linked ? "linked" : "unlinked", ...(until ? { openUntil: new Date(until).toISOString() } : {}), ...(reinstall ? { reinstall: true } : {}), ...(scopes ? { scopes } : {}), ...(bound.length ? { bound } : {}) };
     });
+
+  /**
+   * D933: while a channel is bound in Slack and the app lacks a scope the binding
+   * needs (from Slack's scope list at start and on every answer, or a refusal's `needed`), the
+   * partner says so once, naming the scopes, the events and the steps. Said again only when the
+   * missing set changes; forgotten once nothing is missing, so a later loss is said again.
+   */
+  function scopesCheck() {
+    const l = live.get("slack");
+    const rec = store.get("slack");
+    if (!l?.up || !l.bot || !rec) return;
+    const missing = l.bot.missing ?? [];
+    if (l.bot.bindScopes !== false || !missing.length) {
+      if (rec.scopesSaid) store.patch("slack", { scopesSaid: undefined });
+      return;
+    }
+    if (!(binding?.lines() ?? []).some((b) => (b.service ?? "slack") === "slack")) return;
+    const key = [...missing].sort().join(",");
+    if (rec.scopesSaid === key) return;
+    store.patch("slack", { scopesSaid: key });
+    const events = slackEventsFor(missing);
+    const list = (xs: string[]) => xs.join(w().scopeSep);
+    const text = events.length ? fill(w().scopes, { scopes: list(missing), events: list(events) }) : fill(w().scopesNoEvents, { scopes: list(missing) });
+    console.info(`[channels] slack: the app lacks ${missing.join(", ")}; the partner said so once`);
+    log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text } });
+  }
 
   const setTrouble = (kind: ChannelKind, t: Trouble | undefined) => {
     const l = live.get(kind);
@@ -590,13 +745,18 @@ export function createChannels(deps: ChannelDeps): Channels {
     stopTyping(kind);
     // D152: every key in it hidden, exactly as a client sees the Log.
     text = redact(text);
+    if (kind === "wechat") text = plainMarkdown(text);
+    const account = accountKey(kind);
     const max = l.ch.caps.maxText - 64;
     const parts = cutPoints(text, max).map(([s, e]) => text.slice(s, e));
     const ids: string[] = [];
     const chat = o.chat ?? acc.chat;
     // D531: the partner's own name and face, where the app shows a sender per message.
     const face = l.ch.caps.as ? deps.face?.(o.who ?? DEFAULT_PARTNER) : undefined;
-    const as = face ? { name: face.name, icon: faceUrl(face.look) } : undefined;
+    // In a channel others read (not the person's DM), the name says whose Ducter it is: a teammate
+    // never takes a partner's words for the person's own (D531's face, the stand-in's label).
+    const shared = chat !== acc.chat && !!acc.name.trim();
+    const as = face ? { name: shared ? W.onBehalf(face.name, acc.name.trim()) : face.name, icon: faceUrl(face.look) } : undefined;
     const run = async () => {
       for (let i = 0; i < parts.length; i++) {
         const last = i === parts.length - 1;
@@ -611,10 +771,7 @@ export function createChannels(deps: ChannelDeps): Channels {
           });
           if (!id) return ids;
           ids.push(id);
-          if (o.seq !== undefined) {
-            seqOf.set(`${kind}:${chat}:${id}`, o.seq);
-            if (i === 0) svcOf.set(o.seq, { kind, chat, id });
-          }
+          if (o.seq !== undefined) mapMessageRef(kind, chat, id, o.seq, account, i === 0);
         } catch (err) {
           troubled(kind, err);
           console.warn(`[channels] ${kind}: a message wasn't sent: ${(err as Error).message}`);
@@ -639,22 +796,46 @@ export function createChannels(deps: ChannelDeps): Channels {
       .catch((err) => (troubled(kind, err), console.warn(`[channels] ${kind}: an edit wasn't made: ${(err as Error).message}`)));
   };
 
-  const sendMedia = (kind: ChannelKind, media: Bodies["ai_msg"]["media"]) => {
+  const sendMedia = (kind: ChannelKind, media: Bodies["ai_msg"]["media"], seq: number, afterText: Promise<void> = Promise.resolve()) => {
+    void afterText.then(() => {
+      const l = live.get(kind);
+      const acc = linkedOf(kind);
+      if (!l || !acc || !media?.length || !l.ch.caps.files || !deps.media) return;
+      const account = accountKey(kind);
+      for (const m of media.slice(0, 10)) {
+        const path = deps.media.path(m.id);
+        if (!path || m.bytes > l.ch.caps.maxUpload) continue;
+        void outbox
+          .run(`${kind}:${acc.chat}`, async () => {
+            if (l.ch.caps.replyWindowMs && !reach(kind)) return "";
+            const id = await l.ch.sendFile(acc.chat, { path, name: m.name ?? (m.type.startsWith("image/") ? `picture.${m.type.split("/")[1]}` : "file"), type: m.type });
+            spend(kind);
+            if (id) mapMessageRef(kind, acc.chat, id, seq, account, false);
+            return id;
+          })
+          .catch((err) => (troubled(kind, err), console.warn(`[channels] ${kind}: a file wasn't sent: ${(err as Error).message}`)));
+      }
+    });
+  };
+
+  // Where an app shows no typing (Slack), a quiet 👀 on the person's message says it was heard; it
+  // comes off when the answer is there. Still on means heard and not answered: true, never hidden.
+  const heardOn = new Map<number, { kind: ChannelKind; chat: string; id: string }>();
+  /** The person's message each taken seq was, this run (where a link to it opens). */
+  const tookAt = new Map<number, { kind: ChannelKind; chat: string; id: string; thread?: string }>();
+  const markHeard = (kind: ChannelKind, seq: number, chat: string, id: string) => {
     const l = live.get(kind);
-    const acc = linkedOf(kind);
-    if (!l || !acc || !media?.length || !l.ch.caps.files || !deps.media) return;
-    for (const m of media.slice(0, 10)) {
-      const path = deps.media.path(m.id);
-      if (!path || m.bytes > l.ch.caps.maxUpload) continue;
-      void outbox
-        .run(`${kind}:${acc.chat}`, async () => {
-          if (l.ch.caps.replyWindowMs && !reach(kind)) return "";
-          const id = await l.ch.sendFile(acc.chat, { path, name: m.name ?? (m.type.startsWith("image/") ? `picture.${m.type.split("/")[1]}` : "file"), type: m.type });
-          spend(kind);
-          return id;
-        })
-        .catch((err) => (troubled(kind, err), console.warn(`[channels] ${kind}: a file wasn't sent: ${(err as Error).message}`)));
-    }
+    if (!l?.ch.heard) return;
+    const h = { kind, chat, id };
+    heardOn.set(seq, h);
+    if (heardOn.size > 200) heardOn.delete(heardOn.keys().next().value!);
+    void l.ch.heard(chat, id, true).catch((err) => console.warn(`[channels] ${kind}: no heard mark: ${(err as Error).message}`));
+  };
+  const clearHeard = (seq: number) => {
+    const h = heardOn.get(seq);
+    if (!h) return;
+    for (const [k, v] of heardOn) if (v === h) heardOn.delete(k);
+    void live.get(h.kind)?.ch.heard?.(h.chat, h.id, false).catch(() => {});
   };
 
   // Telegram's typing, while a turn started there waits for its first words.
@@ -745,9 +926,11 @@ export function createChannels(deps: ChannelDeps): Channels {
   };
   /** D709: sends a reply on the next microtask (so a same-batch recall is folded in where the
    *  surface cannot edit or send silently), then remembers where and how it went. */
-  const deferSay = (seq: number, kind: ChannelKind, replyTo: number | undefined, who: string, at: SentTo | undefined, text: string, options: { seq: number; who: string; chat?: string; replyTo?: string }) => {
+  const deferSay = (seq: number, kind: ChannelKind, replyTo: number | undefined, who: string, at: SentTo | undefined, text: string, options: { seq: number; who: string; chat?: string; replyTo?: string }): Promise<void> => {
     replyKind.set(seq, kind);
     keepFew(replyKind);
+    let complete!: () => void;
+    const done = new Promise<void>((resolve) => (complete = resolve));
     deferReply(() => {
       const line = pendingLine.get(seq);
       // Fold only when the whole reply plus the line fits in one message: a split would be a
@@ -757,8 +940,9 @@ export function createChannels(deps: ChannelDeps): Channels {
       const final = fold ? `${text}\n\n${line}` : text;
       pendingLine.delete(seq);
       // The words as they leave: redacted, and the reply an edit may append to (Slack / Feishu).
-      sent(seq, replyTo, at, redact(final), say(kind, final, options), who);
+      void sent(seq, replyTo, at, redact(final), say(kind, final, options), who).finally(complete);
     });
+    return done;
   };
   /** D709: remembers where a reply went once its send finished, which reply answers which words,
    *  and lets a memory line that was waiting for it act (edit or silent follow-up). */
@@ -879,7 +1063,10 @@ export function createChannels(deps: ChannelDeps): Channels {
       text = `${card.words}\n\n_${defaultLine(d, deps.lang(), clock.now(), buttoned && d.goLabel ? W.go(d.goLabel) : undefined)}_`;
       // No buttons there (WeChat): say which words answer it; the hub reads them (GO_WORDS).
       if (!buttoned) text += `\n\n${W.reply(d.goLabel)}`;
-      buttons = [{ label: W.go(d.goLabel), data: tapData("go", d.decisionId), style: "primary" }, ...(d.always && deps.always ? [{ label: W.always(d), data: tapData("always", d.decisionId) }] : []), { label: W.hold(), data: tapData("hold", d.decisionId) }];
+      // D837: a teammate's ask also offers 以后 {name} 交来的都接 / Always take from {name}
+      // (the tap keeps the rule and takes this one; core's always dep carries it out).
+      const second = d.always && deps.always ? { label: W.always(d), data: tapData("always", d.decisionId) } : d.handFrom && deps.always ? { label: W.takeFrom(d.handFrom.name), data: tapData("always", d.decisionId) } : undefined;
+      buttons = [{ label: W.go(d.goLabel), data: tapData("go", d.decisionId), style: "primary" }, ...(second ? [second] : []), { label: W.hold(), data: tapData("hold", d.decisionId) }];
     }
     text += hintOf(kind);
     void say(kind, text, { buttons, seq, who }).then((ids) => {
@@ -1003,6 +1190,9 @@ export function createChannels(deps: ChannelDeps): Channels {
               const id = whoseOf(e.stream);
               if (at) mentionOf.set(e.seq, at), keepThread(via, at.chat, at.thread, id, { caught: true });
               else setThread(via, id);
+              // The heard mark on the person's message waits for the answer of the partner it went to.
+              const h = turnSeq !== undefined ? heardOn.get(turnSeq) : undefined;
+              if (h) heardOn.set(e.seq, h);
             }
             return;
           }
@@ -1028,13 +1218,15 @@ export function createChannels(deps: ChannelDeps): Channels {
           // A late answer quotes the message it answers, so it never reads as about the last one.
           const quoted = r.mode === "own" && b.replyTo !== undefined ? svcOf.get(b.replyTo) : undefined;
           const run = () => {
+            let textSent: Promise<void> | undefined;
             if (b.text.trim()) {
               const to = whereOf(r);
               const who = whoseOf(e.stream);
               const options = { seq: e.seq, who, ...(r.chat ? { chat: r.chat, ...(r.thread ? { replyTo: r.thread } : {}) } : quoted && quoted.kind === r.kind ? { replyTo: quoted.id } : {}) };
-              deferSay(e.seq, r.kind, b.replyTo, who, to, voiced(r.kind, who, b.text, !r.thread), options);
+              textSent = deferSay(e.seq, r.kind, b.replyTo, who, to, voiced(r.kind, who, b.text, !r.thread), options);
+              if (r.mode === "turn" && b.replyTo !== undefined) void textSent.then(() => clearHeard(b.replyTo!));
             }
-            sendMedia(r.kind, b.media);
+            sendMedia(r.kind, b.media, e.seq, textSent);
           };
           if (r.mode === "own") own(run);
           else run();
@@ -1109,8 +1301,14 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (seenIds.size > 5000) seenIds.delete(seenIds.values().next().value!);
   };
   for (const e of log.read({ stream: "channel", kinds: ["user_msg"], limit: 500 })) {
-    const id = (e.body as Bodies["user_msg"]).clientId;
+    const body = e.body as Bodies["user_msg"];
+    const id = body.clientId;
     if (id && /^(telegram|slack|feishu|dingtalk|wecom|wechat):/.test(id)) remember(id);
+    const chat = store.get("wechat")?.linked?.chat;
+    if (chat && body.via === "wechat" && id?.startsWith(`wechat:${chat}:`)) {
+      const serviceId = id.slice(`wechat:${chat}:`.length);
+      if (!seqOf.has(`wechat:${chat}:${serviceId}`)) mapMessageRef("wechat", chat, serviceId, e.seq, accountKey("wechat"));
+    }
   }
 
   /** D531: why the person's words were taken or dropped, at info level (never the words or who). */
@@ -1125,6 +1323,7 @@ export function createChannels(deps: ChannelDeps): Channels {
   const inbound = async (kind: ChannelKind, m: InMessage) => {
     const rec = store.get(kind);
     if (!rec) return;
+    const account = accountKey(kind);
     // Groups and channels are never the person's window: silence. D531: an @-mention of the bot
     // in a Slack channel it was added to is, for the linked person only. D571: so is a reply in a
     // thread a partner answers in, without an @ (a teammate's there: silence, no stranger line).
@@ -1134,10 +1333,36 @@ export function createChannels(deps: ChannelDeps): Channels {
     // D580: dropped unread; the thread notes it missed something, so the person's next words there bring it.
     if (thread && (!acc || m.from.id !== acc.id)) return missedIn(kind, m.chat, thread.ts, m.id), note(kind, "ignored: a thread reply, not from the linked person");
     if (m.mention && (!acc || m.from.id !== acc.id)) {
-      // Anyone else's mention gets nothing, in the channel or anywhere (the bot is one person's).
-      note(kind, acc ? "ignored: a mention, not from the linked person" : "ignored: a mention before an account is linked");
-      if (m.replyTo) missedIn(kind, m.chat, m.replyTo, m.id);
-      return void (acc && stranger(kind));
+      // D837: a teammate's @-mention is judged by the partner. A chat-app account is not a Space
+      // member, so their ask to hand work to an Auto can only become one line to the person (the
+      // card) — never a Go, and nothing is said back to the teammate. Other asks get nothing.
+      if (!acc) return note(kind, "ignored: a mention before an account is linked");
+      const t = m.replyTo ?? m.id; // Slack's own thread for the answer (D531: the thread it was in, else the mention)
+      const text = m.text.trim();
+      if (!text && !(m.files ?? []).length) return note(kind, "ignored: a mention from a teammate with no words");
+      const body: Bodies["chat_other"] = { kind, chat: m.chat, thread: t, who: m.from.name || m.from.id, whoId: m.from.id, text, messageId: m.id };
+      const toPartner = () => {
+        const known = threadOf(kind, m.chat, t);
+        // The partner is reading these words now, so the person's next words there need not bring them again (D580).
+        if (known) keepThread(kind, m.chat, t, known.with, { caught: true });
+        log.append({ stream: "channel", origin: "peer", kind: "chat_other", body });
+        note(kind, "taken: a mention from a teammate, for the partner to judge");
+      };
+      if (!deps.teammate) return toPartner();
+      // D969: read once before it costs a partner turn (mention-read.ts), off the
+      // inbound path so the person's own words never wait behind it. Anything but a confident
+      // "nothing for an Auto" or one Auto's name is the partner's turn, as before.
+      const files = (m.files ?? []).map((f) => f.name).filter((n): n is string => !!n);
+      void deps
+        .teammate({ ...body, app: APP_LABEL[kind] ?? kind, partner: deps.personaName(), ...(files.length ? { files } : {}) })
+        .catch(() => "partner" as const)
+        .then((r) => {
+          if (r === "partner") return toPartner();
+          // Not read by the partner: a thread it answers in notes it missed something (D580).
+          missedIn(kind, m.chat, t, m.id);
+          note(kind, r === "handed" ? "taken: a mention from a teammate, handed to an Auto's ask (read)" : "ignored: a mention from a teammate with nothing for an Auto");
+        });
+      return;
     }
     if (!acc) {
       // Not linked yet: only a live code links, and a wrong one gets silence.
@@ -1165,27 +1390,36 @@ export function createChannels(deps: ChannelDeps): Channels {
     remember(clientId);
     const text = m.text.trim();
     if (kind === "telegram" && /^\/start\b/.test(text)) return; // Telegram's own start, not words
-    // A typed 好 / 先等等 answers the newest card with buttons, as its button would.
-    if (!m.forwarded && !m.files?.length && !m.replyTo) {
+    // A typed 好 / 先等等 answers the one open card with buttons, as its button would. With two or
+    // more open it answers none: the words go to the partner, who asks which (D912).
+    if (!m.forwarded && !m.files?.length && !m.replyTo && !m.externalQuote) {
       const goWord = GO_WORDS.test(text) ? "go" : HOLD_WORDS.test(text) ? "hold" : undefined;
       if (goWord) {
-        const newest = [...cards].filter(([id, c]) => c.kind === kind && c.policy === "buttons" && clock.now() - c.at < GO_WORD_MS && decisions.isPending(id)).sort((a, b) => b[1].at - a[1].at)[0];
-        if (newest) return decideFromChat(kind, newest[0], goWord);
+        const open = [...cards].filter(([id, c]) => c.kind === kind && c.policy === "buttons" && clock.now() - c.at < GO_WORD_MS && decisions.isPending(id));
+        if (open.length === 1) return decideFromChat(kind, open[0]![0], goWord);
       }
     }
-    const media = [];
-    for (const f of m.files ?? []) {
-      const max = live.get(kind)?.ch.caps.maxDownload ?? 20 * 1024 * 1024;
-      if (!deps.media || (f.bytes !== undefined && f.bytes > max)) continue;
-      try {
-        media.push(deps.media.put(await f.fetch(), { ...(f.name ? { name: f.name } : {}), sent: true }));
-      } catch (err) {
-        console.warn(`[channels] ${kind}: a file wasn't kept: ${(err as Error).message}`);
+    const download = async (files: typeof m.files) => {
+      const out = [];
+      for (const f of files ?? []) {
+        const max = live.get(kind)?.ch.caps.maxDownload ?? 20 * 1024 * 1024;
+        if (!deps.media || (f.bytes !== undefined && f.bytes > max)) continue;
+        try {
+          out.push(deps.media.put(await f.fetch(), { ...(f.name ? { name: f.name } : {}), sent: true }));
+        } catch (err) {
+          console.warn(`[channels] ${kind}: a file wasn't kept: ${(err as Error).message}`);
+        }
       }
-    }
-    if (!text && !media.length) return;
+      return out;
+    };
+    const media = await download(m.files);
     // D571: in a channel thread the words carry on the thread, not a reply to its first message.
-    const replySeq = m.replyTo && !channel ? seqOf.get(`${kind}:${m.chat}:${m.replyTo}`) : undefined;
+    const replySeq = m.replyTo && !channel ? replySeqOf(kind, m.chat, m.replyTo) : undefined;
+    const externalQuote = m.externalQuote && replySeq === undefined
+      ? { ...(m.externalQuote.title ? { title: m.externalQuote.title } : {}), ...(m.externalQuote.text ? { text: m.externalQuote.text } : {}), media: await download(m.externalQuote.files) }
+      : undefined;
+    if (accountKey(kind) !== account) return void seenIds.delete(clientId);
+    if (!text && !media.length && !externalQuote) return;
     const threadTs = channel ? (m.replyTo ?? m.id) : undefined;
     const known = threadTs ? (thread ?? threadOf(kind, m.chat, threadTs)) : undefined;
     const reply: ReplyWant | undefined = replySeq !== undefined ? { seq: replySeq } : undefined;
@@ -1209,14 +1443,18 @@ export function createChannels(deps: ChannelDeps): Channels {
     // in: the thread so far comes along, as outside data with who said each part.
     const before = threadTs && m.replyTo && !m.forwarded ? await readThread(kind, m.chat, threadTs, m.id.replace(/#\d+$/, ""), acc.id, known) : undefined;
     if (before) note(kind, before.unread ? `the thread couldn't be read (${before.unread})` : `read the thread: ${before.said?.length ?? 0} message(s)${before.since ? " it missed" : ""}`);
+    if (accountKey(kind) !== account) return void seenIds.delete(clientId);
     fromChat++;
     try {
-      const e = logUserMessage(log, decisions, { text, clientId, media, ...(reply ? { reply } : {}), via: kind, ...(m.forwarded ? { forwarded: m.forwarded } : {}), ...(before ? { thread: before } : {}), ...(to !== DEFAULT_PARTNER ? { stream: channelOf(to) } : {}) });
-      seqOf.set(clientId, e.seq);
-      svcOf.set(e.seq, { kind, chat: m.chat, id: m.id });
+      const e = logUserMessage(log, decisions, { text, clientId, media, ...(externalQuote ? { externalQuote } : {}), ...(reply ? { reply } : {}), via: kind, ...(m.forwarded ? { forwarded: m.forwarded } : {}), ...(before ? { thread: before } : {}), ...(to !== DEFAULT_PARTNER ? { stream: channelOf(to) } : {}) });
+      mapMessageRef(kind, m.chat, m.id, e.seq, account);
       // D531: its answer goes in a thread under the mention (or in the thread it was made in).
       // D571: and the thread is one it answers in from now on: the person's replies there need no @.
       if (threadTs) mentionOf.set(e.seq, { chat: m.chat, thread: threadTs }), keepThread(kind, m.chat, threadTs, to, { caught: !m.forwarded });
+      const said = m.id.replace(/#\d+$/, "");
+      tookAt.set(e.seq, { kind, chat: m.chat, id: said, ...(threadTs ? { thread: threadTs } : {}) });
+      if (tookAt.size > 500) tookAt.delete(tookAt.keys().next().value!);
+      markHeard(kind, e.seq, m.chat, said);
       note(kind, m.mention ? "taken: a mention from the linked person" : thread ? "taken: a thread reply from the linked person" : "taken: a message from the linked person");
     } finally {
       fromChat--;
@@ -1279,7 +1517,7 @@ export function createChannels(deps: ChannelDeps): Channels {
             : kind === "wecom"
               ? createWecom({ botId: rec.appId ?? "", secret: rec.token, ...(deps.wecom ?? {}) })
               : kind === "wechat"
-                ? createWechat({ token: rec.token, ...(rec.base ? { base: rec.base } : {}), botId: rec.bot?.id ?? "", state: () => wechatState(store), save: (p) => store.patch("wechat", p) })
+                ? createWechat({ token: rec.token, ...(rec.base ? { base: rec.base } : {}), botId: rec.bot?.id ?? "", chatId: rec.linked?.chat ?? "", state: () => wechatState(store), save: (p) => store.patch("wechat", p) })
                 : createSlack({ botToken: rec.token, appToken: rec.appToken ?? "" });
 
   const bring = async (kind: ChannelKind, rec: ChannelRec): Promise<BotInfo> => {
@@ -1290,10 +1528,23 @@ export function createChannels(deps: ChannelDeps): Channels {
     changed();
     try {
       const bot = await ch.start({
-        message: (m) => inbound(kind, m),
-        tap: (t) => tap(kind, t),
+        message: async (m) => {
+          if (live.get(kind) === l) await inbound(kind, m);
+        },
+        tap: async (t) => {
+          if (live.get(kind) === l) await tap(kind, t);
+        },
         trouble: (t) => live.get(kind) === l && setTrouble(kind, t),
         changed: () => live.get(kind) === l && changed(),
+        // D856: a bound channel's messages and reactions go to the Auto, before the partner's rules.
+        ...(BINDABLE.has(kind) ? { bound: (e: BoundEvent) => (binding && !paused ? binding.incoming(kind === "slack" ? e : { ...e, service: kind }) : Promise.resolve(false)) } : {}),
+        ...(BINDABLE.has(kind)
+          ? {
+              connected: () => {
+                if (binding?.catchUp && ch.missed && !paused) void (kind === "slack" ? binding.catchUp(ch.missed) : binding.catchUp(ch.missed, kind)).catch((err) => console.warn(`[channels] ${kind}: reading back a bound channel: ${(err as Error).message}`));
+              },
+            }
+          : {}),
       });
       l.bot = bot;
       l.up = true;
@@ -1312,6 +1563,8 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (kind === "wechat") scan?.stop.abort(), (scan = undefined), (scanFail = undefined);
     live.get(kind)?.ch.stop();
     live.delete(kind);
+    bumpAccount(kind);
+    clearMessageRefs(kind);
     store.set(kind, undefined);
     withOf.delete(kind), heardIn.delete(kind);
     if (store.lastRoute() === kind) store.setLastRoute("app");
@@ -1319,6 +1572,10 @@ export function createChannels(deps: ChannelDeps): Channels {
   }
 
   return {
+    linkOf(seq) {
+      const t = tookAt.get(seq);
+      return t ? live.get(t.kind)?.ch.linkOf?.(t.chat, t.id, t.thread) : undefined;
+    },
     view,
     frame: () => ({ t: "channels", channels: view(), slackManifest: slackManifest(deps.personaName()) }),
     async connect(kind, t) {
@@ -1477,12 +1734,93 @@ export function createChannels(deps: ChannelDeps): Channels {
       for (const k of [...typing.keys()]) stopTyping(k);
       if (releaseTimer) clock.clearTimeout(releaseTimer);
     },
+    /** D837: a line from Ducter's code into a chat where a teammate wrote (the taken line). It is
+     *  never a card, never a reply to the person, and answers nothing. */
+    post(kind, chat, text, replyTo) {
+      if (!live.get(kind)?.up) return;
+      void say(kind, text, { chat, ...(replyTo ? { replyTo } : {}) });
+    },
+    setBinding(d) {
+      binding = d;
+      changed();
+    },
+    async postAs(kind, chat, text, thread, as, mentions) {
+      const l = live.get(kind);
+      if (!l?.up) return undefined;
+      text = redact(text);
+      // An app that shows only its own name on every message (Feishu): the Auto's name goes first, as {name}：.
+      if (!l.ch.caps.as) text = fill(w().as, { name: as.name.slice(0, 80), text });
+      const max = l.ch.caps.maxText - 64;
+      let first: string | undefined;
+      // One line per chat (Slack's Retry-After is the outbox's); the Auto's name on each part.
+      for (const [s0, e0] of cutPoints(text, max)) {
+        try {
+          const id = await outbox.run(`${kind}:${chat}`, () => l.ch.send(chat, { text: text.slice(s0, e0), replyTo: thread, ...(l.ch.caps.as ? { as: { name: as.name.slice(0, 80), icon: as.icon ?? "" } } : {}), ...(mentions?.length ? { mentions } : {}) }));
+          first ??= id;
+        } catch (err) {
+          troubled(kind, err);
+          console.warn(`[channels] ${kind}: an Auto's reply wasn't sent: ${(err as Error).message}`);
+          return first;
+        }
+      }
+      return first;
+    },
+    canEdit: (kind) => !!live.get(kind)?.ch.caps.edit,
+    async editAs(kind, chat, id, text, as) {
+      const l = live.get(kind);
+      if (!l?.up || !l.ch.caps.edit) return false;
+      text = redact(text);
+      // As postAs: an app that shows only its own name on every message gets the Auto's name first.
+      if (!l.ch.caps.as) text = fill(w().as, { name: as.name.slice(0, 80), text });
+      try {
+        await outbox.run(`${kind}:${chat}`, () => l.ch.edit(chat, id, { text: text.slice(0, l.ch.caps.maxText - 64) }), { send: false });
+        return true;
+      } catch (err) {
+        troubled(kind, err);
+        console.warn(`[channels] ${kind}: an Auto's post wasn't edited: ${(err as Error).message}`);
+        return false;
+      }
+    },
+    async chatName(kind, chat) {
+      const l = live.get(kind);
+      return l?.up && l.ch.chatName ? l.ch.chatName(chat) : undefined;
+    },
+    unbind(kind, id) {
+      if (!BINDABLE.has(kind) || !binding) return false;
+      if (!binding.lines().some((b) => b.id === id && (b.service ?? "slack") === kind)) return false;
+      const ok = binding.unbind(id);
+      if (ok) changed();
+      return ok;
+    },
+    async chats(kind) {
+      const l = live.get(kind);
+      if (!l?.up || !l.ch.chats) return { ok: false, reason: "not_connected" };
+      let list: ChatPick[];
+      try {
+        list = await l.ch.chats();
+      } catch (err) {
+        // An app without channels:read can't list them: the same "needs an update" as a binding's.
+        if (err instanceof ChannelError && /missing_scope/.test(err.message)) return { ok: true, list: [], app: l.bot?.name ?? "", update: true };
+        console.warn(`[channels] ${kind}: the channels couldn't be listed: ${(err as Error).message}`);
+        return { ok: false, reason: "failed" };
+      }
+      const me = store.get(kind)?.linked?.name;
+      const team = l.bot?.teamId;
+      list.sort((a, b) => a.name.localeCompare(b.name));
+      return { ok: true, list: list.map((c) => ({ ...c, url: slackChannelLink(c.id, team) })), app: l.bot?.name ?? "", ...(me ? { me } : {}), ...(l.bot?.bindScopes === false ? { update: true as const } : {}) };
+    },
+    linkedId: (kind) => linkedOf(kind)?.id,
+    bindable(kind) {
+      const l = live.get(kind);
+      if (!l?.up || !l.ch.chats) return "off";
+      return l.bot?.bindScopes === false ? "update" : "ready";
+    },
     idle: () => (flushDeferredReplies(), outbox.idle()),
   };
 }
 
-/** What WeChat's adapter keeps between runs: the newest context_token and getupdates' cursor. */
+/** What WeChat's adapter keeps between runs: per-chat context tokens and getupdates' cursor. */
 function wechatState(store: ChannelStore) {
   const r = store.get("wechat");
-  return { ...(r?.ctx ? { ctx: r.ctx } : {}), ...(r?.buf ? { buf: r.buf } : {}) };
+  return { ...(r?.ctx ? { ctx: r.ctx } : {}), ...(r?.contexts ? { contexts: r.contexts } : {}), ...(r?.buf ? { buf: r.buf } : {}) };
 }

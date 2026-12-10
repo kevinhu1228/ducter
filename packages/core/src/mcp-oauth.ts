@@ -1,11 +1,12 @@
-// MCP OAuth 2.1 sign-in for remote MCP servers, by device code (D193; RFC 8628, RFC 9728,
-// RFC 8414, RFC 7591, RFC 8707). Generic: any server that answers 401 and publishes protected-
-// resource metadata naming an authorization server with a device_authorization_endpoint. The
-// owner opens the link on their phone, checks the short code and signs in there; Ducter never
-// sees a password. Tokens go to connection-tokens.json (0600, D102) through the caller; nothing
-// here writes a file or logs a token.
+// MCP OAuth 2.1 sign-in for remote MCP servers (D193; RFC 8628, RFC 9728, RFC 8414, RFC 7591,
+// RFC 8707), two ways. By device code: the authorization server has a device_authorization_endpoint;
+// the owner opens the link on their phone and checks the short code. In the browser (D955,
+// #578; the MCP spec's own flow: authorization code with PKCE S256): the owner opens the server's
+// sign-in page on the device they use Ducter on, and the page sends them back to Ducter's own
+// address (`/oauth/callback`). Ducter never sees a password. Tokens go to connection-tokens.json
+// (0600, D102) through the caller; nothing here writes a file or logs a token.
 //
-// Tuwa (research/53) is the first such server. Its own bridge starts device authorization with a
+// Tuwa (private research, 2026-11-11) is the first such server. Its own bridge starts device authorization with a
 // `client_name` and no registered client (the endpoint returns the client_id); the standard path
 // registers a public client first (RFC 7591). Ducter tries the standard path and falls back to the
 // vendor's, so a server that supports either works.
@@ -16,7 +17,10 @@ export interface OAuthServer {
   resource: string; // the MCP URL the token is for (RFC 8707 `resource`)
   issuer: string;
   tokenEndpoint: string;
-  deviceEndpoint: string;
+  /** RFC 8628: present when the server signs in by device code. */
+  deviceEndpoint?: string;
+  /** D955: present when the server signs in in the browser (authorization code + PKCE). */
+  authorizationEndpoint?: string;
   registrationEndpoint?: string;
   revocationEndpoint?: string;
   scope?: string; // the scopes the resource lists, space separated
@@ -97,7 +101,7 @@ const safe = (u: string | undefined) => {
 /**
  * Discovery (RFC 9728, then RFC 8414): the resource's metadata at the path-specific well-known URL,
  * then at the origin's; its first authorization server's metadata. Undefined when the server
- * doesn't publish a device endpoint (it signs in some other way, or not at all).
+ * publishes neither a device endpoint nor an authorization endpoint (it doesn't sign in by OAuth).
  */
 export async function discover(mcpUrl: string, f: Fetcher = fetch, resourceMetadata?: string): Promise<OAuthServer | undefined> {
   const u = new URL(mcpUrl);
@@ -115,14 +119,16 @@ export async function discover(mcpUrl: string, f: Fetcher = fetch, resourceMetad
   let as: Record<string, unknown> | undefined;
   for (const x of asUrls) if ((as = await getJson(f, x))) break;
   const deviceEndpoint = safe(str(as?.device_authorization_endpoint));
+  const authorizationEndpoint = safe(str(as?.authorization_endpoint));
   const tokenEndpoint = safe(str(as?.token_endpoint));
-  if (!as || !deviceEndpoint || !tokenEndpoint) return;
+  if (!as || !(deviceEndpoint || authorizationEndpoint) || !tokenEndpoint) return;
   const scopes = (prm?.scopes_supported ?? as.scopes_supported) as unknown;
   return {
     resource: str(prm?.resource) ?? mcpUrl,
     issuer,
     tokenEndpoint,
-    deviceEndpoint,
+    ...(deviceEndpoint ? { deviceEndpoint } : {}),
+    ...(authorizationEndpoint ? { authorizationEndpoint } : {}),
     ...(safe(str(as.registration_endpoint)) ? { registrationEndpoint: safe(str(as.registration_endpoint)) } : {}),
     ...(safe(str(as.revocation_endpoint)) ? { revocationEndpoint: safe(str(as.revocation_endpoint)) } : {}),
     ...(Array.isArray(scopes) && scopes.length ? { scope: scopes.filter((s) => typeof s === "string").join(" ") } : {}),
@@ -130,16 +136,21 @@ export async function discover(mcpUrl: string, f: Fetcher = fetch, resourceMetad
   };
 }
 
-/** RFC 7591: a public client for the device grant. Undefined when the server has no registration or refuses it. */
-async function register(f: Fetcher, s: OAuthServer, clientName: string): Promise<string | undefined> {
+/**
+ * RFC 7591: a public client. Undefined when the server has no registration or refuses it. For the
+ * device grant, some servers (Tuwa, checked 2026-11-11) refuse a registration without
+ * redirect_uris, so a loopback one rides along (never used); in the browser it is the real one.
+ */
+async function register(f: Fetcher, s: OAuthServer, clientName: string, browserRedirect?: string): Promise<string | undefined> {
   if (!s.registrationEndpoint) return;
+  const body = browserRedirect
+    ? { client_name: clientName, redirect_uris: [browserRedirect], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }
+    : { client_name: clientName, redirect_uris: ["http://127.0.0.1/callback"], grant_types: ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token", "authorization_code"], token_endpoint_auth_method: "none" };
   try {
     const r = await f(s.registrationEndpoint, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json", ...UA },
-      // A public client; some servers (Tuwa, checked 2026-11-11) refuse a registration without
-      // redirect_uris even for the device grant, so a loopback one rides along (never used).
-      body: JSON.stringify({ client_name: clientName, redirect_uris: ["http://127.0.0.1/callback"], grant_types: ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token", "authorization_code"], token_endpoint_auth_method: "none", ...(s.scope ? { scope: s.scope } : {}) }),
+      body: JSON.stringify({ ...body, ...(s.scope ? { scope: s.scope } : {}) }),
       signal: AbortSignal.timeout(TIMEOUT),
     });
     if (!r.ok) return;
@@ -151,6 +162,8 @@ async function register(f: Fetcher, s: OAuthServer, clientName: string): Promise
 
 /** RFC 8628 §3.1–3.2: a user code and a link. Tries the registered client, then the vendor's client_name form. */
 export async function startDevice(s: OAuthServer, clientName: string, f: Fetcher = fetch, now = Date.now()): Promise<DeviceStart | { error: string }> {
+  if (!s.deviceEndpoint) return { error: "the server doesn't sign in by device code" };
+  const deviceEndpoint = s.deviceEndpoint;
   const attempts: { clientId?: string; withResource: boolean }[] = [];
   const registered = await register(f, s, clientName);
   if (registered) attempts.push({ clientId: registered, withResource: true });
@@ -159,7 +172,7 @@ export async function startDevice(s: OAuthServer, clientName: string, f: Fetcher
   attempts.push({ withResource: true });
   let last = "the server refused the sign-in";
   for (const a of attempts) {
-    const { status, data } = await postForm(f, s.deviceEndpoint, {
+    const { status, data } = await postForm(f, deviceEndpoint, {
       ...(a.clientId ? { client_id: a.clientId } : { client_name: clientName }),
       ...(s.scope ? { scope: s.scope } : {}),
       ...(a.withResource ? { resource: s.resource } : {}),
@@ -220,6 +233,70 @@ export async function pollDevice(s: OAuthServer, d: DeviceStart, f: Fetcher = fe
   if (err === "slow_down") return { state: "pending", interval: d.interval + 5 };
   if (err === "access_denied") return { state: "denied" };
   if (err === "expired_token") return { state: "expired" };
+  return { state: "failed", error: str(data.error_description) ?? err ?? `status ${status}` };
+}
+
+// ---------- D955 (#578): in the browser, authorization code with PKCE (RFC 7636, S256) ----------
+
+/** A browser sign-in begun: the page to open, and what only Ducter keeps until the page sends the person back. */
+export interface BrowserStart {
+  clientId: string;
+  /** The server's sign-in page, with the challenge, the state and the resource. */
+  authorizeUrl: string;
+  redirectUri: string;
+  /** Random, single use: the callback's `state` must match it. */
+  state: string;
+  /** The PKCE secret; never leaves Ducter. */
+  verifier: string;
+  expiresAt: number; // ms
+}
+
+/** How long the person has to finish signing in on the server's page. */
+export const BROWSER_SIGNIN_MS = 10 * 60_000;
+
+const b64url = (b: Uint8Array) => Buffer.from(b).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const randomUrlSafe = (bytes = 32) => b64url(crypto.getRandomValues(new Uint8Array(bytes)));
+/** RFC 7636 §4.2: BASE64URL(SHA256(verifier)). */
+export async function challengeOf(verifier: string): Promise<string> {
+  return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+}
+
+/**
+ * Registers a public client for `redirectUri` (RFC 7591; the MCP spec's SHOULD) and builds the
+ * server's sign-in page address. A server without registration can't be signed in to this way
+ * yet (it needs a client id made by hand, owed).
+ */
+export async function startBrowser(s: OAuthServer, clientName: string, redirectUri: string, f: Fetcher = fetch, now = Date.now()): Promise<BrowserStart | { error: string }> {
+  if (!s.authorizationEndpoint) return { error: "the server doesn't sign in in the browser" };
+  // The MCP spec: a redirect URI is https or this computer (localhost).
+  if (!safe(redirectUri)) return { error: "Ducter's address isn't https or this computer, so the server can't send you back to it" };
+  const clientId = await register(f, s, clientName, redirectUri);
+  if (!clientId) return { error: s.registrationEndpoint ? "the server refused to register Ducter" : "the server needs a client id made by hand" };
+  const verifier = randomUrlSafe(48);
+  const state = randomUrlSafe(32);
+  const u = new URL(s.authorizationEndpoint);
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("client_id", clientId);
+  u.searchParams.set("redirect_uri", redirectUri);
+  u.searchParams.set("code_challenge", await challengeOf(verifier));
+  u.searchParams.set("code_challenge_method", "S256");
+  u.searchParams.set("state", state);
+  u.searchParams.set("resource", s.resource);
+  if (s.scope) u.searchParams.set("scope", s.scope);
+  return { clientId, authorizeUrl: u.toString(), redirectUri, state, verifier, expiresAt: now + BROWSER_SIGNIN_MS };
+}
+
+/** RFC 6749 §4.1.3 with RFC 7636 §4.5: the code the page sent back, for tokens. */
+export async function finishBrowser(s: OAuthServer, b: BrowserStart, code: string, f: Fetcher = fetch, now = Date.now()): Promise<PollResult> {
+  if (now >= b.expiresAt) return { state: "expired" };
+  const { status, data } = await postForm(f, s.tokenEndpoint, { grant_type: "authorization_code", code, redirect_uri: b.redirectUri, client_id: b.clientId, code_verifier: b.verifier, resource: s.resource });
+  if (status === 200) {
+    const token = toToken(s, b.clientId, data, now);
+    if (token) token.withResource = true;
+    return token ? { state: "done", token } : { state: "failed", error: "no access token in the answer" };
+  }
+  const err = str(data.error);
+  if (err === "access_denied") return { state: "denied" };
   return { state: "failed", error: str(data.error_description) ?? err ?? `status ${status}` };
 }
 

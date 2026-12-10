@@ -27,7 +27,7 @@ describe("Settings at 390px phone width", () => {
 
   test("keepClauses glues CJK punctuation after Latin, digits and closing brackets", () => {
     expect(keepClauses("Hetzner Server，一直开着")).toContain("Server\u2060，");
-    expect(keepClauses("Nowledge Mem 0.7.34，可更新到 0.7.37")).toContain("0.7.34\u2060，");
+    expect(keepClauses("Nowledge Mem 0.7.34，可更新到 0.7.37")).toContain("34\u2060，"); // the version is held whole too (settings sweep 2)
     expect(keepClauses("叫「Ducter」，我记下的都用这个名字")).toContain("」\u2060，");
     expect(keepClauses("免打扰时段（23:00 到 08:00）里，空闲时依次更新。")).toContain("08:00\u2060）");
   });
@@ -44,6 +44,12 @@ describe("Settings at 390px phone width", () => {
     expect(css).toMatch(/\.sheet > \.set-page\.pushed ~ \.sheet-close \{[^}]*display: none;/);
   });
 
+  test("the phone's Settings list has one exit too: ‹ 对话 at its head, no 关闭 under the last row (D801)", () => {
+    // Outside any media query, so it holds at 390 as on a wide sheet.
+    const top = css.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^{}]*\}/g, "");
+    expect(top).toMatch(/\n\.settings-sheet \.sheet > \.sheet-close \{[^}]*display: none;/);
+  });
+
   test("the looks' promise is said once, by the group note, never on every card (D731)", () => {
     expect(pluginWords.zh["plugins.shelf.looks.note"]).toContain("不读");
     expect(pluginWords.en["plugins.shelf.looks.note"]).toContain("reads nothing");
@@ -52,7 +58,9 @@ describe("Settings at 390px phone width", () => {
     expect(partnersWords.en["partners.help"]).not.toContain("name");
   });
 
-  test("Partner default note names the actual button (修改)", () => {
-    expect(partnersWords.zh["loadout.brain.default.note"]).toContain(`「${partnersWords.zh["partners.change"]}」`);
+  test("Partner default note is one voice and never instructs (Batch D)", () => {
+    expect(partnersWords.zh["loadout.brain.default.note"]).not.toContain("修改");
+    expect(partnersWords.zh["loadout.brain.default.note"]).not.toContain("Ducter");
+    expect(partnersWords.en["loadout.brain.default.note"]).not.toContain("Change");
   });
 });

@@ -7,6 +7,7 @@ import type { Bodies, LogEvent, MediaRef, ReplyRef, ReplyWant, SubjectCard } fro
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { clipQuote, plainWords } from "@ducter/protocol/src/reply.ts";
 import { QUOTE_MAX, cleanQuotes, clipPart, type QuoteRef, type QuoteWant } from "@ducter/protocol/src/quote.ts";
+import { keepsPoints } from "@ducter/protocol/src/ask-words.ts";
 
 export { clipQuote, plainWords };
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -24,7 +25,7 @@ export interface ReplyDecisions {
  *  rest (paying, a call, a sign-in, a calendar change, a find's step…) have their own buttons;
  *  a reply to them is words to the partner, who decides what they mean. */
 export function plainDecision(d: Bodies["decision"]): boolean {
-  return !(d.pay || d.checkout || d.fill || d.phone || d.where || d.closing || d.anywhere || d.signIn || d.signInWhere || d.cal || d.call || d.memPlugin || d.routineId || d.findId || d.asker || d.trust || d.saying);
+  return !(d.pay || d.checkout || d.fill || d.phone || d.where || d.closing || d.anywhere || d.signIn || d.signInWhere || d.cal || d.call || d.memPlugin || d.routineId || d.findId || d.asker || d.trust || d.saying || d.moveIn);
 }
 
 /** The tasks a user message started: the jobs whose ack answered it. */
@@ -53,11 +54,11 @@ function taskOfJob(log: LogStore, jobId: string, from: number, stream = "channel
  * user could have replied to (a task's own stream, a seq that isn't there).
  */
 export function resolveReply(log: LogStore, decisions: Pick<ReplyDecisions, "get" | "pendingOf">, want: ReplyWant, stream = "channel"): ReplyRef {
-  const { e, from, kind, words, taskIds, decisionId, findId, media, line, card } = lookup(log, decisions, want, stream);
+  const { e, from, kind, words, also, taskIds, decisionId, findId, media, line, card } = lookup(log, decisions, want, stream);
   const whole = flat(words);
   // A part the user picked: only words the message really has (or the line under it they replied to).
   const part = line ? flat(line.words) : want.part ? flat(String(want.part)) : "";
-  const picked = line ? part : part && whole.includes(part) ? part : "";
+  const picked = line ? part : part && (whole.includes(part) || (also !== undefined && flat(also).includes(part))) ? part : "";
   const q = clipQuote(picked || whole);
   const ref: ReplyRef = { seq: e.seq, from, kind, quote: q.text, ts: e.ts };
   if (picked) ref.part = true;
@@ -82,6 +83,9 @@ interface Found {
   kind: ReplyRef["kind"];
   /** Its words as a person reads them (a code block's kept). */
   words: string;
+  /** #364: other words the same message was drawn with (a task's question in its own words, when
+   *  the partner said it in its own): a part picked from them is the message's too. */
+  also?: string;
   /** The fenced code blocks' words (a quote from one is kept verbatim). */
   code: string[];
   taskIds: string[];
@@ -108,6 +112,7 @@ function lookup(log: LogStore, decisions: Pick<ReplyDecisions, "get" | "pendingO
   let media: MediaRef[] | undefined;
   let line: { i: number; words: string } | undefined;
   let code: string[] = [];
+  let also: string | undefined;
   // #329: one task's card under this message (D653): its latest revision, never a withdrawn one.
   if (want.subject !== undefined) {
     const card = cardUnder(log, e.seq, String(want.subject), stream);
@@ -178,8 +183,16 @@ function lookup(log: LogStore, decisions: Pick<ReplyDecisions, "get" | "pendingO
       break;
     }
     case "decision": {
+      // #364: a task's question is drawn in the partner's words when it said it (D129: the ai_msg
+      // naming this decision, kept only when it keeps every point, as both clients draw it); the
+      // question's own words stay a match for a part, and what the task showed with it (D640) goes
+      // with the reply and the quote, as a message's pictures do.
       const b = e.body as Bodies["decision"];
-      words = b.question;
+      const said = saidOf(log, b.decisionId, b.question, e.seq, stream);
+      words = said !== undefined ? plainWords(said) : b.question;
+      code = codeOf(said ?? b.question);
+      if (said !== undefined) also = b.question;
+      media = b.media;
       ofDecision(b.decisionId);
       break;
     }
@@ -203,7 +216,18 @@ function lookup(log: LogStore, decisions: Pick<ReplyDecisions, "get" | "pendingO
     default:
       throw new Error("that can't be replied to");
   }
-  return { e, from, kind, words, code, taskIds, ...(decisionId ? { decisionId } : {}), ...(findId ? { findId } : {}), ...(media ? { media } : {}), ...(line ? { line } : {}) };
+  return { e, from, kind, words, code, taskIds, ...(also !== undefined ? { also } : {}), ...(decisionId ? { decisionId } : {}), ...(findId ? { findId } : {}), ...(media ? { media } : {}), ...(line ? { line } : {}) };
+}
+
+/** #364: the partner's own words for a task's question (the newest ai_msg naming it that keeps
+ *  every point), as the clients draw the question; undefined when it said none. */
+function saidOf(log: LogStore, decisionId: string, question: string, from: number, stream: string): string | undefined {
+  let out: string | undefined;
+  for (const x of log.read({ stream, fromSeq: from + 1, limit: Number.MAX_SAFE_INTEGER, kinds: ["ai_msg"] })) {
+    const b = x.body as Bodies["ai_msg"];
+    if (b.decisionId === decisionId && keepsPoints(question, b.text)) out = b.text;
+  }
+  return out;
 }
 
 /** #329: the latest revision of the card keyed `key` hanging from message `msgSeq`, unless withdrawn. */
@@ -242,7 +266,7 @@ function resolveQuote(log: LogStore, decisions: Pick<ReplyDecisions, "get" | "pe
   // A part the client cut at the cap ends in an ellipsis: the words before it are what is checked.
   const cut = w.part.endsWith("…");
   const part = flat(cut ? w.part.slice(0, -1) : w.part);
-  const found = flat(f.words).includes(part);
+  const found = flat(f.words).includes(part) || (f.also !== undefined && flat(f.also).includes(part));
   // From a code block: its lines kept; anything else is one line.
   const code = found && f.code.some((c) => flat(c).includes(part));
   const q = clipPart(code ? w.part : cut ? `${part}…` : part, QUOTE_MAX, code);
@@ -267,7 +291,7 @@ function resolveQuote(log: LogStore, decisions: Pick<ReplyDecisions, "get" | "pe
 export function logUserMessage(
   log: LogStore,
   decisions: ReplyDecisions,
-  m: { text: string; clientId?: string; media?: MediaRef[]; reply?: ReplyWant; via?: Bodies["user_msg"]["via"]; forwarded?: Bodies["user_msg"]["forwarded"]; /** D580: the chat-app thread before these words. */ thread?: Bodies["user_msg"]["thread"]; /** D405: about one of the person's apps, or its ask. */ app?: Bodies["user_msg"]["app"]; /** D537: through the share sheet. */ shared?: Bodies["user_msg"]["shared"]; /** D511: typed on a Keep's page. */ keep?: Bodies["user_msg"]["keep"]; /** D534: what the words refer to with @ or /, resolved. */ refs?: Bodies["user_msg"]["refs"]; /** D704 (#294): the pins pointed at in the app, as the home cleaned them. */ points?: Bodies["user_msg"]["points"]; /** #307: 引用 / Quote, the parts quoted with their notes, as the client sent them (resolved here). */ quotes?: unknown; /** D652: the memory id a 这条不对 tap named. */ corrects?: Bodies["user_msg"]["corrects"]; /** D309: a second partner's conversation (channelOf); absent: the default's. */ stream?: string },
+  m: { text: string; clientId?: string; media?: MediaRef[]; reply?: ReplyWant; /** A chat-app quote that could not be resolved to a trusted Log reply. */ externalQuote?: Bodies["user_msg"]["externalQuote"]; via?: Bodies["user_msg"]["via"]; forwarded?: Bodies["user_msg"]["forwarded"]; /** D580: the chat-app thread before these words. */ thread?: Bodies["user_msg"]["thread"]; /** D405: about one of the person's apps, or its ask. */ app?: Bodies["user_msg"]["app"]; /** D537: through the share sheet. */ shared?: Bodies["user_msg"]["shared"]; /** D511: typed on a Keep's page. */ keep?: Bodies["user_msg"]["keep"]; /** D534: what the words refer to with @ or /, resolved. */ refs?: Bodies["user_msg"]["refs"]; /** D704 (#294): the pins pointed at in the app, as the home cleaned them. */ points?: Bodies["user_msg"]["points"]; /** #307: 引用 / Quote, the parts quoted with their notes, as the client sent them (resolved here). */ quotes?: unknown; /** D652: the memory id a 这条不对 tap named. */ corrects?: Bodies["user_msg"]["corrects"]; /** D876: said aloud in a talk. */ spoken?: true; /** D943: through the CLI (`ducter say`): never the person's words for a standing go. */ relayed?: "cli"; /** Hold-to-talk dictation made the words. */ dictated?: true; /** D309: a second partner's conversation (channelOf); absent: the default's. */ stream?: string },
 ): LogEvent<"user_msg"> {
   let reply: ReplyRef | undefined;
   if (m.reply) {
@@ -289,6 +313,7 @@ export function logUserMessage(
     ...(m.clientId ? { clientId: m.clientId } : {}),
     ...(m.media?.length ? { media: m.media } : {}),
     ...(reply ? { reply } : {}),
+    ...(m.externalQuote && !reply ? { externalQuote: m.externalQuote } : {}),
     ...(m.via ? { via: m.via } : {}),
     ...(m.forwarded ? { forwarded: m.forwarded } : {}),
     ...(m.thread ? { thread: m.thread } : {}),
@@ -299,11 +324,14 @@ export function logUserMessage(
     ...(quotes.length ? { quotes } : {}),
     ...(m.corrects ? { corrects: m.corrects } : {}),
     ...(m.shared ? { shared: m.shared } : {}),
+    ...(m.spoken ? { spoken: true as const } : {}),
+    ...(m.dictated && !m.spoken ? { dictated: true as const } : {}),
+    ...(m.relayed ? { relayed: m.relayed } : {}),
   };
   const e = log.append({ stream: m.stream ?? "channel", origin: "user", kind: "user_msg", body });
   if (answers) {
     try {
-      decisions.decide(id!, "reply", m.text.trim(), { msgSeq: e.seq });
+      decisions.decide(id!, "reply", m.text.trim(), { msgSeq: e.seq, ...(m.relayed ? { relayed: m.relayed } : {}) });
     } catch (err) {
       console.warn("[reply] answering the question:", (err as Error).message); // e.g. its task was dropped
     }

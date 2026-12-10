@@ -45,15 +45,19 @@ describe("a partner's row in Settings never squeezes its words (the picker on a 
     const tops = row.split('<span class="partner-top">').slice(1);
     expect(tops.length).toBe(2); // the row, and the row asking to remove
     for (const part of tops) {
-      // Up to the colours or the actions, whichever comes first: the figure and the words only.
-      const ends = ["<LookPick", '<span class="partner-acts">'].map((m) => part.indexOf(m)).filter((n) => n > -1);
+      // Up to the look, the colours or the actions, whichever comes first: the figure and the words only.
+      const ends = ['<div class="partner-edit">', "<LookPick", '<span class="partner-acts">'].map((m) => part.indexOf(m)).filter((n) => n > -1);
       const top = part.slice(0, Math.min(...ends));
       expect(top).not.toContain("<Btn");
       expect(top).toContain("partner-words");
     }
     expect(row).toContain('<span class="partner-acts">');
-    // Each row's buttons (keep and remove, or switch, change and remove) are all in its actions.
+    // Each row's buttons (keep and remove, or switch, change and remove) come after the name, and
+    // D956's 换个样子 / Change look stands on its own line under 它的样子.
     const acts = row.split('<span class="partner-acts">').slice(1).join("");
+    const look = row.split('<span class="partner-look-line">').slice(1).map((x) => x.slice(0, x.indexOf("</span>\n          {looking")));
+    expect(look.length).toBe(1);
+    expect((look[0]!.match(/<Btn /g) ?? []).length).toBe(1);
     expect((acts.match(/<Btn /g) ?? []).length).toBe((row.match(/<Btn /g) ?? []).length);
   });
   test("the colours sit under the name, one row of five chips on 320", () => {
@@ -77,7 +81,7 @@ describe("D513: the list of partners", () => {
     expect(main).toContain('<PartnerList at="side" thin={A.railMode === "thin"} />');
     expect(main).toMatch(/A\.partnersOpen && A\.manyPartners\(\) \? <PartnerList at="home"/);
     // The phone's edge swipe from a conversation goes up to the list.
-    expect(main).toContain('if (A.route.name === "conv") return A.railMode === "hidden" && !phoneNow() ? A.setRail("") : A.showPartners();');
+    expect(main).toContain('if (A.route.name === "conv") return A.railMode === "hidden" && !phoneNow() && !currentSplit() ? A.setRail("") : A.showPartners();');
     expect(src("views.tsx")).toContain('<PartnersBack withShown={stackShown} />');
     expect(src("app.ts")).toContain('hash === "#partners"');
   });
@@ -117,6 +121,7 @@ describe("D513: the list of partners", () => {
     const back = fn("PartnersBack");
     expect(back).toContain('<Chev back cls="pb-chev" />');
     expect(back).toContain('class={`pb-face stone${withShown && p.id === shown ? " shown" : ""}`} data-look={p.look}');
+    expect(back).toContain('{partnerNewDot(p, shown) && <NewDot on="face" />}'); // #407
     expect(back).toContain("<CountPebble n={elsewhere} />");
     expect(back).not.toContain("<svg");
   });
@@ -164,7 +169,7 @@ describe("D513: the list of partners", () => {
     const tail = css.slice(css.indexOf("D513: 伙伴们 / Your partners, as a messaging app"));
     expect(tail).not.toMatch(/#[0-9a-f]{3,6}\b/i);
     expect(tail).not.toMatch(/border-left:\s*[2-9]px/);
-    for (const k of ["partners.here", "partners.you", "partners.empty", "partners.back", "partners.back.asks"])
+    for (const k of ["partners.here", "partners.you", "partners.empty", "partners.back", "partners.back.asks", "partners.new"])
       for (const l of ["zh", "en"] as const) {
         expect(partnersWords[l][k]).toBeTruthy();
         expect(partnersWords[l][k]).not.toContain(" · ");

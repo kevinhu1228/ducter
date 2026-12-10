@@ -6,6 +6,13 @@ export const onhandWords: { zh: Record<string, string>; en: Record<string, strin
     "onhand.find.placeholder": "搜索…",
     // D535: every needs-you count is a door (apps/desktop/internal/i18n/door.go).
     "door.line": "有 %d 个待你处理",
+    // D915: one item names itself; an item with no card of its own says what is asked.
+    "door.line.one": "「%s」在等你",
+    "needs.keep.paused": "我先暂停了它，要接着跑吗？",
+    "needs.keep.look": "先看看",
+    "needs.keep.open": "打开看看",
+    "needs.ask.generic": "在等你回答。",
+    "needs.ask.go": "去回答",
     "door.line.about": "一个一个带你去看",
     "door.pebble": "%s 有 %d 个待你处理，一个一个带你去看",
     "onhand.find.none": "没有匹配的结果。",
@@ -36,15 +43,15 @@ export const onhandWords: { zh: Record<string, string>; en: Record<string, strin
     "onhand.wait.at": "%s 回来",
     "onhand.wait.unsaid": "停下了，没说在等什么",
     "onhand.wait.agent": "在等 %s 回话",
-    // D661 (research/245 §3.3 rule 4): a report shown before its gist exists is the task's own
+    // D661 (private research, 2026-11-27 §3.3 rule 4): a report shown before its gist exists is the task's own
     // words, said in the task's voice, never the partner's.
     "onhand.said": "它说：%s",
-    // D661 (research/245 §3.3 rule 5): the other holders of one outside thing, each its own fact.
+    // D661 (private research, 2026-11-27 §3.3 rule 5): the other holders of one outside thing, each its own fact.
     "onhand.holder.author": "作者：%s",
     "onhand.holder.review": "复审：%s",
     "onhand.holder.handoff": "交给：%s",
     "onhand.holder.on": "%s 上的 %s",
-    // D645 (research/245 §3.7, B1): no computer could read GitHub for it; the fix in words.
+    // D645 (private research, 2026-11-27 §3.7, B1): no computer could read GitHub for it; the fix in words.
     "onhand.github.blind": "看不到 GitHub：%s 上没有 gh。装上 gh，或在 %s 上读。",
     "onhand.wait.quiet": "还有 %d 个，一天多没有动静",
     "onhand.wait.since": "上次有动静是%s",
@@ -304,6 +311,13 @@ export const onhandWords: { zh: Record<string, string>; en: Record<string, strin
     "onhand.find.placeholder": "Find a task…",
     // D535: every needs-you count is a door (apps/desktop/internal/i18n/door.go).
     "door.line": "%d waiting on you",
+    // D915: one item names itself; an item with no card of its own says what is asked.
+    "door.line.one": "“%s” is waiting on you",
+    "needs.keep.paused": "I paused it. Resume it?",
+    "needs.keep.look": "Look first",
+    "needs.keep.open": "Open it",
+    "needs.ask.generic": "Waiting for your answer.",
+    "needs.ask.go": "Answer",
     "door.line.about": "one at a time",
     "door.pebble": "%s: %d waiting on you, one at a time",
     "onhand.find.none": "Nothing matches.",

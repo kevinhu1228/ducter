@@ -43,6 +43,8 @@ export interface RigOptions {
   spotter?: ProactiveOptions["spotter"];
   /** D713 (persoffer): the other partners on this home, each with its own conversation and material. */
   partners?: { id: string; name: string }[];
+  /** D833: Done for you as the acted check reads it, and its recorded models and stager (fakes). */
+  acted?: ProactiveOptions["acted"];
 }
 
 export function rig(o: RigOptions = {}) {
@@ -99,6 +101,7 @@ export function rig(o: RigOptions = {}) {
     ...(o.wider ? { wider: o.wider } : {}),
     ...(o.spotter ? { spotter: o.spotter } : {}),
     ...(o.partners ? { partners: () => o.partners! } : {}),
+    ...(o.acted ? { acted: o.acted } : {}),
     present: () => present,
     zone: () => ZONE,
   };

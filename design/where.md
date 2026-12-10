@@ -90,6 +90,7 @@ those pairs, one pick, one reason. No second picker, no second mechanism.
 | **Browse** | the partner's judgment from the words (a URL, "查一下网上") | hard: 上网 on that computer |
 | **Browse as you** (sites you're signed in to) | the partner's judgment ("我的订单", "我的 Gmail 网页版", a site with no public view); names the site when it can | hard: the user's Chrome on that computer through a native driver (D130), **or** Ducter's own browser already signed in to that site there (Signed-in sites, D151) |
 | **A Mac app** (Keynote, Xcode, Figma) | the words name it | hard: a Mac with 用电脑 on; the app's presence is asked of that Mac when needed, never listed in advance |
+| **A picture to make** (D206, `needs.draw`) | the partner's judgment from the words ("画一张…", "draw…") | hard: an agent that makes pictures (`HarnessInfo.draws`: Codex; Antigravity, D793); others grey with **画不了图 / Can't make pictures**. Antigravity is picked, not chosen: it draws when named, ruled, switched to, or the only one there |
 | **A specific agent** | a pin (yours or the partner's) or a rule | hard: installed and signed in there (as today) |
 | **Long or ongoing** (a long job, a keep-going loop, a routine, a wait) | the partner's estimate, or the task's kind (D112–D114) | soft: prefer a computer that doesn't sleep |
 | **Continuity** (a follow-up, a resumed task; a read-only look at uncommitted work) | the task's history; the place | soft: prefer where its worktree, session or the dirty checkout is |
@@ -148,6 +149,7 @@ The partner may override the ranking with a reason, as today (principle 14).
 | The other computer would **widen** access (your Chrome instead of Ducter's browser; a computer signed in as you) | **always** | never automatic, never by a rule-free fallback; one exception (D505 and its rev., §22): a sign-in a task asks for on a server goes to your Chrome on an awake Mac after one card per site (换过去 / Move it there, then remembered), said in its line |
 | Your own pick can't run (the agent's computer can't be reached) | one line | **Claude Code 只在 MacBook 上，它现在连不上。等它，还是换个来做？** (D128's "never moves silently") |
 | The computer you named has no agent that can take it (a lent server with none signed in) | one line | no task opens; the partner says so and offers to sign one in there or do it elsewhere (D353) |
+| An inbox Auto's item, its file naming a `computer` and `agent` (D927, `auto.md` §4.2) | never | the item opens there with that agent; a computer that is asleep, can't be reached or isn't Ducter's falls back to this ranking (the agent kept where another awake computer has it), an agent not ready there falls back to the ranking's pick on that computer; either way one line on the item says what of the file didn't hold. Nobody is there to answer an ask, so it never waits on one. The same from every door the item comes through: Bridge mail through the partner's `task_open`, and a bound chat channel's post through the door that opens the Auto's task itself (D935; there the line is the brief's first line). A binding applied before D927 picks both up from its unchanged file at its next look, with no re-apply |
 | The repo isn't on the only awake computer | C1's clone ask, once per repo | — |
 | The picked computer drops before the task started | never | re-picked by the same ranking; the line says why (**MacBook 连不上，换到 hel 上了**) |
 | The picked computer drops while it works | A3 | wait by default; one decision per computer when it matters |
@@ -184,6 +186,19 @@ checkpoints and last report go with it), then gets the follow-up, under one line
 action and where: **我到你 MacBook 的 Chrome 上用携程比一下价格，顺便看机票。** Code asks the
 partner back once when the words want the account and the task's computer lacks it. A code task
 moves only after the person's go (its branch is pushed); a folder never.
+
+#371 (D785): a code task's ranking for a move (`candidates(taskId)`, the Switch sheet and
+`task_switch`) never blocks another computer as `elsewhere`; only a folder does (D142), and new
+work on a repository still starts where its copy is. Its place there is that computer's copy of the
+repository found by its origin (`PlacesPort.moveTarget`, repo-where's resolver; a clone there when
+none and its git can read it), never the path it had: `C:\Users\…` on a Windows worker means
+nothing on a Mac (with no origin known to core, the home folder is carried as `~`, used only as a
+repository of the origin the computer it leaves has, D807). The computer it leaves
+pushes the branch; when it can't (away, its disk gone), the target reads the branch on origin: the
+same commit as that computer's moves; origin without it refuses; origin possibly behind returns
+`behind` (what would stay there, in words) and moves only with `task_switch from_pushed` after the
+person's second Go, the steps saying what stayed. Ducter's own moves never push a branch without a
+Go: D503's limit move skips a code task; 我要合电脑了's card is the person's Go for its moves.
 
 ### 6.2 The switch sheet: who and where together
 
@@ -255,6 +270,20 @@ its pushed branch; uncommitted work never moves. What this note adds:
    account (D376), or (D505 and its rev., §22) from their 换过去 / Move it there on a site's first
    sign-in card on a server (remembered for that site), where the alternative is typing a password
    into a browser the server relays.
+6. **The session it left can't speak for it** (D778, built): a session still running on the
+   computer the task left (it was away when the task moved) is refused if it reports late, and
+   closed there when that computer is back (design/system.md "Workers").
+7. **Whole or not at all** (D807, built): the place there is planned and made ready (a
+   repository of the task's origin, its branch fetched and caught up, its working copy made) while
+   the computer it leaves still has the task; only then does its session close. When it can't, one
+   line says why and that it stays where it was, as it was; its state is untouched, so a move that
+   didn't happen never reads as work that didn't. A computer that still holds the task's working
+   copy takes it back on its own branch, never a new branch name. A place names its computer by
+   id, never by its name. The why travels as a code (`MoveRefused`: `no_repo`, `other_origin`,
+   `no_origin`, `diverged`, `unreachable`, `older`, `not_here`, `other`, with the computer it was
+   going to and the one it stays on) on the switch's `action_result`; each client says it in its
+   own language (`move.refused`, `move.no.<why>`, D812). The runner's English, with git's or
+   the worker's own words, is a step of the task's and the partner's tool result, never the sheet's.
 
 ## 8. Copy (zh + en, from the glossary; D78 spacing: a space where Han meets Latin or a digit)
 
@@ -280,6 +309,15 @@ its pushed branch; uncommitted work never moves. What this note adds:
 | `where.waits.only` | 得用 {device} 上的 {thing}，它醒了我就开始。 | This needs {thing} on {device}. I'll start when it wakes. |
 | `where.pin_blocked` | {agent} 只在 {device} 上，它现在连不上。等它，还是换个来做？ | {agent} is only on {device}, and it can't be reached. Wait, or have someone else do it? |
 | `where.first_line` | 以后每个任务都会写明在哪台电脑上做。 | From now on, every task says which computer it's on. |
+| `move.refused` (in `who.failed`, D812) | {why}。它还在 {from} 上，原样没动。 | {why}. It stays on {from}, as it was. |
+| `move.no.no_repo` | {to} 上没有它的代码 | {to} has no copy of its code |
+| `move.no.other_origin` | {to} 上那份是别的仓库的代码 | the copy on {to} is of another repository |
+| `move.no.no_origin` | 看不出它的代码是哪个仓库的，在 {to} 上找不到对应的那份 | Ducter can't tell which repository its code is from, so it can't find the copy on {to} |
+| `move.no.diverged` | 它的分支在 {to} 上和 origin 上各自改过了，没法直接接着做 | its branch moved on both on {to} and on origin, so it can't simply carry on |
+| `move.no.unreachable` | 这会儿连不上 {to} | {to} can't be reached right now |
+| `move.no.older` | {to} 上的 Ducter 太旧，先在那边更新 | {to} runs an older Ducter; update it there first |
+| `move.no.not_here` | {to} 已经不在你的电脑里了 | {to} isn't one of your computers now |
+| `move.no.other` | {to} 没能接手，原因写在任务的步骤里 | {to} couldn't take it; the task's steps say why |
 | `newtask.computer` | 在哪台电脑上做 | On which computer |
 | `newtask.computer.always_on` | 一直醒着 | Always awake |
 | `newtask.computer.chrome_apps` | 有你的 Chrome 和 Mac 应用 | Has your Chrome and Mac apps |
@@ -353,7 +391,7 @@ test of the stage (D81's open item) should include one Lands and one Moves clip 
    conversation). The Log, the partner and Mem stay on the home. Unchanged, now said plainly
    because more tasks will run on the Mac worker.
 2. **Sign-ins stay on their computer.** No browser profile, cookie or harness login is ever
-   copied between computers (research/25, research/29). A task that needs the user's sign-ins
+   copied between computers (private research, 2026-11-08), research/29). A task that needs the user's sign-ins
    runs where they are, or the user signs in again there themselves (D151).
 3. **Never widen access silently.** Picking or moving toward the user's Chrome, or a computer
    signed in as them, needs their pick, their rule or their Go. A tie goes to the least access.
@@ -759,8 +797,16 @@ once. Research: research/219.
   on the home's account the partner thinks with, while that account (as last read) has only D89's
   reserve left, goes to a route instead when there is one; the person's own pick, a computer they
   named and a folder task stay where they are.
-- **Not yet:** a second account on the same computer (a Ducter-owned config folder), a key as a
-  route the person agrees to, the partner's own turns on another account (`design/todo.md`).
+- **Another account on the same computer** (D820, built with fakes): an extra Claude Code or
+  Codex account is a folder Ducter keeps (`<dataDir>/accounts/<agent>/<n>`, named by
+  `CLAUDE_CONFIG_DIR` / `CODEX_HOME`, `protocol/src/harnesses.ts`), signed in on the agent's own
+  sign-in from **另一个 {agent} 账号 / Another {agent} account** where an account already shows. Each
+  account is read in its own folder, is a row of its own in the ranking (its own room), and at a
+  limit hit comes first: the session file is copied into the other folder and the same session
+  resumes there (`runner/src/account-carry.ts`), with **换到 {who} 接着做 / Continued on {who}**.
+  The home only; that a copied session resumes in the other folder is INFERRED until the live check.
+- **Not yet:** other accounts on workers, a key as a route the person agrees to, the partner's own
+  turns on another account (`design/todo.md`).
 
 ## 22. A server home signs in through your Mac's browser (D505 and its rev.)
 
@@ -836,6 +882,15 @@ default computer is asked first (its copy, or a clone there when its git can rea
 hel 上做 / Your default: on hel**, the agent's **你设的默认 / your default**, and when the default agent
 can't run where the task must go, **你设的默认是 Codex，它在这儿用不了**. The hand-over sheet (D385) says
 **你设的默认 / Your default** under Where and Who.
+
+**A partner's own (D770, issue #361).** Another partner can have its own agent for its tasks
+(`PartnerInfo.taskAgent`, **任务交给 / Tasks go to** in its opened row, or `new_tasks` with `partner`).
+The order: an agent named for the task > the person's rule for that kind of work > what the task needs >
+this partner's agent > New tasks start's agent > Ducter's pick; New tasks start's computer still holds
+(`prefer`: computer 4, the partner's agent 2, New tasks start's agent 1). Said as **你给{name}设的默认 /
+your default for {name}**, moved as **你给{name}设的默认是 {agent}，它在这儿用不了**. A run nobody asked
+for in the moment (a routine's, a Keep's: `unattended`) never goes to an agent that works only when asked
+(D600: Kimi Code and OpenCode; Antigravity no longer, D771; block `direct_only`), whichever default names it: **你设的默认是 {agent}，它只在你发话时干活**.
 
 ## 24. Which computer gets which work: what it measured, what you said (D538)
 

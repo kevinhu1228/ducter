@@ -21,6 +21,13 @@ locked on your computer.
 - **Cards:** the number, expiry and the name on the card. Type the expiry as it's printed
   (08/29), or just the digits (0829, or 829 for August): the slash goes in as you type. The
   security code (the 3 or 4 digits on the back) is never saved: you type it each time you pay.
+- **Call it** (optional, on a sign-in or a card): what the list calls it, like **United
+  MileagePlus** or **Work card**. Leave it empty and it goes by its website, or by the card's
+  network and last four digits (Visa ••4242). A name is up to 40 characters; a long one shows on one line
+  in the list, cut short, and in full when you open it.
+- **Proxy passwords:** a password for a proxy that one of your computers' browsers goes out
+  through (see [Exit](devices.md#going-out-through-your-own-address)). The address carries the
+  user name; the password is kept here and handed only to that computer when its browser starts.
 - **Your details:** your name as on your ID, email, phone, seat and meal preferences, your
   passport, birthday, home address, known traveler number and loyalty numbers.
   - Your name, email, phone, seat and meal your partner can read, so it can choose a window seat
@@ -50,6 +57,8 @@ If nothing is saved, the task stops at the checkout or sign-in page and you fini
 - After you save a password or card number, it is never shown again: not to the AI, not in your
   conversation, not in Settings, and not to you. Settings shows the site and user name, or the
   card's last four. To change one, type the new one; to look one up, use your own password manager.
+  Adding a sign-in again for a site and user name already saved changes that one, so you never end
+  up with two.
 - If you paste a card number or password into the conversation, it's hidden on screen and never
   passed to a task. It has still reached the AI, so it's best to add it in Passwords & cards instead.
 - One-time codes, bank checks (3-D Secure) and passkeys are yours: a task opens that page and you

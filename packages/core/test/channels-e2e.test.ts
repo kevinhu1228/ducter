@@ -95,7 +95,7 @@ test("D301: Settings puts up WeChat's QR over the socket; the scan links it; a m
       gapMs: 0,
       sleep: async () => {},
       wechat: { api: wx.api, pollGapMs: 5 },
-      make: (_kind, rec, store) => createWechat({ token: rec.token, api: wx.api, ...(rec.base ? { base: rec.base } : {}), cdn: `${wx.api}/cdn`, botId: rec.bot?.id ?? "", pollMs: 400, backoffMs: 20, state: () => ({ ...(store.get("wechat")?.ctx ? { ctx: store.get("wechat")!.ctx } : {}) }), save: (p) => store.patch("wechat", p) }),
+      make: (_kind, rec, store) => createWechat({ token: rec.token, api: wx.api, ...(rec.base ? { base: rec.base } : {}), cdn: `${wx.api}/cdn`, botId: rec.bot?.id ?? "", pollMs: 400, backoffMs: 20, state: () => ({ ...(store.get("wechat")?.ctx ? { ctx: store.get("wechat")!.ctx } : {}), ...(store.get("wechat")?.contexts ? { contexts: store.get("wechat")!.contexts } : {}) }), save: (p) => store.patch("wechat", p) }),
     },
   });
   stops.push(() => core.stop());

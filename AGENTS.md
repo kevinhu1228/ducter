@@ -84,11 +84,12 @@ Design notes:
 - `computer-use.md`: 用电脑 / Use the computer, tasks in the person's Mac apps (D235).
 - `on-hand.md`: 任务 / Tasks, the conductor surface: projects as a lens, the strip, the folds (D261).
 - `past.md`: 做过的事 / Past tasks and 一直在跑的 / Ongoing: finding, marking, continuing, pausing (D285).
-- `remarks.md`: 引用 / Quote, several parts of the conversation with a note each in one message: the pill on a selection, Point's chips in the composer, `send.quotes` checked against each message, one fence for the partner, never an answer (D737, phase 1 built; the Mac is phase 1b).
+- `remarks.md`: 引用 / Quote, several parts of the conversation with a note each in one message: the pill on a selection, Point's chips in the composer, `send.quotes` checked against each message, one fence for the partner, never an answer (D737, phase 1 built on the web and phone; phase 1b built on the Mac).
 - `mentions.md`: @ and / in the composers: referring to a task, file, partner or PR; Ducter's actions, the person's skills and each agent's own commands that really reach it (D534).
 - `sessions.md`: every task open: ⌘K 找什么都行 / Find anything, where a task stopped, its steps, a new task from any step, and the partner's task_find / task_fork (D391).
 - `imessage.md`: the partner in iMessage through the Mac app: chat.db, AppleScript, identity, pairing (D277).
 - `task-sources.md`: 待办来源 / To-do sources, the person's GitHub issues and Obsidian Tasks bound to tasks: who owns which field, offered never started, writing back behind a Go (D341).
+- `plugins.md`: what Ducter connects to, as plugins: one manifest, plugins declare and Ducter acts; a `connector` is one MCP server the broker reaches, Mem a bundled `memory` plugin later, X Chat for a GTM Auto (D941).
 - `settings.md`: Settings pane by pane: who is in each, the flows walked, the shared pieces and the partner's word after a change (D296).
 - `voice.md`: hold to talk and read aloud, each platform's own speech, the app bridge (D305).
 - `channels.md`: 聊天软件 / Chat apps, the partner in the person's own Telegram bot, Slack app and WeChat ClawBot as more windows on the one conversation (D276, D301).
@@ -97,11 +98,18 @@ Design notes:
 - `made.md`: 给你做的 / Made for you, what Ducter made found again: asked for, or browsed in Past tasks (D383).
 - `apps.md`: 小应用 / Apps, small apps the partner makes from one sentence: kept on the home, sandboxed, changed by talking, asking the partner from inside (D405); their place 你的小应用 / Your apps, the kit, apps that open already filled (D410).
 - `documents.md`: 拿去就能发 / Ready to send, a document the person will send held to a bar, checked page by page, an Office file read as its pages (D439).
+- `neo-corp-standard.md`: the Neo-Corp standard: an Auto is an ordinary Agent Skill that wakes itself (`metadata` `auto`, `auto/owner`, `auto/wakes`), the one rule, waking as clock/address/watch, the three-sentence story (D909).
+- `auto.md`: Ducter's runtime for Autos: a `SKILL.md` found and its wake compiled by a prompt, the guards (one plain line first, cached by version, 5-minute floor, daily cap); the older `auto: 1` file in a repository with its two-way sync, plan/apply/pull/export (D831, D909).
+- `auto-ready.md`: 准备好了吗 / Ready check, an Auto walks its file read-only on each computer it would use; what Ducter can set up behind one Go per computer, what only the person can do as a line to copy; a not-ready Auto's rounds held (D890).
+- `auto-debug.md`: debug an Auto from where it stopped: 卡在 … / Stopped at … named on the card and in the thread (Ducter's gates by code, a rule by the task, the link by code at the applied commit), 改这条规则 / Change this rule as one pull request through Ducter's own writer, a live run told once when its rules change and reading them at the applied commit (D946).
 - `standing-work.md`: 看守中 / Looking after, one object for work Ducter keeps on: helpers, routines, loops and babysits as a Keep with wakes, a judged goal, held items, rounds, asks, rules; its sheet on On hand and its own page (D511, built: phases 1–3).
 - `move.md`: moving Ducter to another computer with nothing lost: what goes, what is redone and why, what follows the new address, work under way, the Mem/Bridge handover, cut-over and the way back; `ducter move --plan` first (D504).
 - `tidy.md`: 整理工作副本 / tidying the working copies Ducter made: the keep-rules, the windows (finished 3 days, dropped 7) from hel's Log, `git worktree remove` only, the quiet line, `ducter worktrees` (D514).
 - `self-repair.md`: what fails (task starts, mid-run, finish, the partner, state), the ladder Ducter climbs by itself within budgets, the partner as the judgment rung, the person once; `ducter repairs` (D473).
+- `stand-in.md`: 按你说过的答 / Answered as you said (working name), a task's question answered by the person's own partner from their own earlier words: labeled, in Done for you, taken back; never the never-list; the replay harness `packages/partner/eval/stand-in` (D965, phase 1 built).
 - `handoff.md`: a hand-off between agents as one record with an owner: given, taken, done, returned; one key per item; every door the same; never silent (D609).
+- `from-another-ai.md`: 从 ChatGPT 带进来 / Bring your AI along: a consumer AI's export read on the person's computer into one card; what it noted and the custom instructions to their own Mem, scheduled tasks as routine drafts, what the file lacks asked for (D869, research/292; phase 1 built).
+- `hand-to-ducter.md`: 交给 Ducter / Hand it to Ducter, the person's own running Claude Code conversation handed over from its terminal (`ducter take`) or picked up from Ducter when it closes: the hand-over note as brief and first checkpoint, a huge transcript carried on from its own summary (D809).
 - `handover.md`: handing over several to-dos: one sheet with a note and a shape, a group on Go, plan first for a subject, review together (D385, built).
 - `positioning.md`: what Ducter is in one line and one paragraph, zh and en: a personal AI for builders, on your own computers or servers; the GitHub description (D414).
 - `site.md`: the website (ducter.ai): the landing page, `/download`, the docs' rendering, and what's owed (D319).
@@ -148,6 +156,16 @@ Design notes:
   directory. Never modify the user's config or existing sessions. Afterwards, delete only the
   `~/.claude/projects/*` folders your experiment created. Never paste secrets, emails, or
   env dumps into reports.
+- **An experiment's sessions never reach the author's Mem.** The Mem plugin saves every Claude
+  Code session it sees when it stops (its Stop and SessionEnd hooks read the transcript), and Mem
+  then distills it into memories written as the author's own. research/306's plain `claude -p`
+  runs left 27 threads and 88 memories that way. Run every experiment call with
+  `--no-session-persistence --setting-sources "" --strict-mcp-config` (no transcript is written and
+  no plugin or hook loads), as Ducter's own cheap calls do (`isolateUserConfig`). For other
+  harnesses, use their clean setup (`harness-facts.ts`) and check `nmem t list` afterwards.
+- **Public vs private.** Public `research/` holds facts Ducter depends on: harness/model behaviour,
+  protocols, platform APIs, our own measurements and experiments, and user research about Ducter.
+  Research mainly about another product or company goes in `research/private/` (gitignored), concepts only.
 - **Closed-source sources** (e.g. `nowledge-co/mem`) go to `research/private/`, which is
   gitignored. Describe concepts and interfaces only, never source code.
 - **Watch for stale snapshots** (e.g. `raft-source` is older than current Raft). Say so in

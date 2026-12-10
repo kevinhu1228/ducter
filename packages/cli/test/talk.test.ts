@@ -9,7 +9,7 @@ import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore, type Core } from "@ducter/core/src/core.ts";
 import { parseArgs } from "../src/args.ts";
 import { commandWith, translator } from "../src/i18n.ts";
-import { channelLine, cmdAnswer, cmdOpenTask, cmdSay, cmdTail, cmdTask, resolveAgent, taskLine, type TalkCtx } from "../src/talk.ts";
+import { answersHealth, channelLine, cmdAnswer, cmdOpenTask, cmdSay, cmdTail, cmdTask, notReached, resolveAgent, taskLine, type TalkCtx } from "../src/talk.ts";
 
 const zh = translator("zh");
 const en = translator("en");
@@ -146,6 +146,18 @@ describe("talking to a running Ducter", () => {
     const down = ctx({ rest: ["hi"], port: 1 });
     expect(await cmdSay(down)).toBe(1);
     expect(down.lines[0]).toBe(zh("status.notRunning", { port: 1 }));
+  });
+
+  test("a port that answers its health check but doesn't greet in time: no answer, never 'start it'", async () => {
+    // hel, 2026-12-06: a big home's greeting took 2.4 to 3.4 s against a 3 s wait, and the CLI said
+    // "isn't running, start it with ducter up" about a Ducter that was running.
+    const mute = Bun.serve({ port: 0, fetch: (r) => (new URL(r.url).pathname === "/health" ? Response.json({ ok: true }) : new Response("", { status: 404 })) });
+    try {
+      expect(await notReached(zh, { kind: "local", port: mute.port })).toBe(zh("status.noAnswer", { port: mute.port }));
+      expect(await answersHealth(1)).toBe(false);
+    } finally {
+      mute.stop(true);
+    }
   });
 
   test("answer: by part of the question, go; the decision resolves", async () => {

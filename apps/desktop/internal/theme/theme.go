@@ -171,13 +171,24 @@ type Tokens struct {
 	// Scrim dims the page under a dialog (the New task card), in warm
 	// dark; the phone's sheet scrim (--scrim) is lighter still.
 	Scrim ui.Color
-	// Lightbox dims the page under the picture viewer (D206): the paper
-	// gives way to warm dark so the picture is what you see; LightboxInk is
-	// the bar's words and marks on it, MediaGap the hairline between tiles.
+	// Lightbox is the warm dark of a tile's own veils (the "+n" over the last
+	// tile, the upload ring's back; the web's --pic-dim and --ring-back), and
+	// LightboxInk the words and marks on it; MediaGap is the hairline between
+	// tiles. The viewer itself stands on ViewerScrim (D875).
 	Lightbox, LightboxInk ui.Color
+	// ViewerScrim is the paper the picture and pose viewers stand on (the
+	// web's --viewer-scrim, D870, D875): the theme's own paper,
+	// light in light and dark in dark, so a picture seen large follows the
+	// theme as on the web.
+	// Its words and marks are Ink and InkSoft.
+	ViewerScrim ui.Color
 	// PDFPage is a PDF page's paper (D242): printed matter, white in every theme.
-	PDFPage  ui.Color
-	MediaGap float32
+	PDFPage ui.Color
+	// PoseLight and PoseDark are the grounds a pose seen large stands on
+	// (D867): Pebble's two papers, the same in every theme, so a
+	// cutout's floor shadow, specks or holes show on one or the other.
+	PoseLight, PoseDark ui.Color
+	MediaGap            float32
 	// Family is a file's family colour (D286, --fam-* on the web): its
 	// badge's band and mark; FamilyOn the extension written on the band.
 	Family            map[string]ui.Color
@@ -433,7 +444,10 @@ func Pebble() *Tokens {
 		Floating:       Elevation{Y: 10, Blur: 32, Color: hex("#2B2118").Alpha(0.14)},
 		Scrim:          hex("#3C2814").Alpha(0.14),
 		Lightbox:       hex("#1A130D").Alpha(0.92),
+		ViewerScrim:    hex("#FFF6EA").Alpha(0.97),
 		PDFPage:        hex("#FFFFFF"),
+		PoseLight:      hex("#FFF6EA"),
+		PoseDark:       hex("#17120E"),
 		LightboxInk:    hex("#FFF6EA"),
 		MediaGap:       3,
 		Family: map[string]ui.Color{

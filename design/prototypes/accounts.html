@@ -370,7 +370,7 @@ const GLYPH = {
   linear: `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#5e6ad2"/><path d="M9 18l5 5M9 14l9 9M11 11l10 10M15 9l8 8" stroke="#fff" stroke-width="1.6"/></svg>`,
   slack: `<svg viewBox="0 0 32 32"><rect x="8" y="13" width="16" height="6" rx="3" fill="#36c5f0"/><rect x="13" y="8" width="6" height="16" rx="3" fill="#e01e5a" opacity=".9"/></svg>`,
 };
-/* the clay mailbox (research/35 §5's unlabeled winner); colour says where it runs */
+/* the clay mailbox (private research, 2026-11-09 §5's unlabeled winner); colour says where it runs */
 function mailbox(kind, cls = "") {
   const col = { oo: ["#ffa25e", "#ff8a3d", "#c9642a"], oomol: ["#ffa25e", "#ff8a3d", "#c9642a"], self: ["#6aa3d6", "#3f7fb8", "#2b5f8e"], mcp: ["#c9b9a3", "#a8977f", "#85755f"] }[kind];
   return `<svg class="mb ${cls}" viewBox="0 0 120 150" aria-hidden="true">
@@ -487,7 +487,7 @@ function proChips(key) {
 function renderBefore() {
   document.getElementById("old").innerHTML = `<div class="old">
     <div style="font:800 16px var(--head)">${L("它能看的账号", "Accounts it can read")}</div>
-    <div class="m" style="margin:2px 0 12px">${L("让 Ducter 帮你看邮件、日历和 GitHub：你问起来，它自己去看。看没关系；要发出去或改东西，都先问你。", "Let Ducter read your mail, calendar and GitHub, so when you ask, it looks for itself. Reading is fine; sending or changing anything asks you first.")}</div>
+    <div class="m" style="margin:2px 0 12px">${L("邮件、日历和 GitHub，我都能帮你看。", "Mail, calendar and GitHub: I can read them for you.")}</div>
     <div class="rw"><svg width="24" height="38" viewBox="0 0 52 84"><rect x="22" y="44" width="8" height="37" rx="3" fill="#e0c9b0"/><path d="M6 46V26C6 4 46 4 46 26V46Z" fill="#ff8a3d"/><path d="M10 44V28C10 10 42 10 42 28V44Z" fill="#fff"/><rect x="15" y="27" width="22" height="15" rx="2.5" fill="#ff8a3d"/></svg>
       <div><b>${L("oo 里的账号", "Accounts in oo")}</b><div class="ap">Gmail (2) · Discord · Google Calendar · GitHub</div><div class="m">${L("经过 oo · 邮件和登录经过 OOMOL 的服务器", "Through oo · your mail and sign-ins pass through OOMOL's servers")}</div></div>
       <span class="bt">${L("移除", "Remove")}</span></div>

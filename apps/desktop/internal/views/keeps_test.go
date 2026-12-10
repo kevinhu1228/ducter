@@ -39,7 +39,7 @@ func TestKeepRoundsNotInDoneToday(t *testing.T) {
 	if hasText(tt, "12 月 20 日上海飞东京的机票的票价") {
 		t.Errorf("the round is a row on On hand: %q", tt.Texts())
 	}
-	if !hasText(tt, "看守中") || !hasText(tt, "改签确认") {
+	if !hasText(tt, "Auto") || !hasText(tt, "改签确认") {
 		t.Errorf("On hand lost its own rows: %q", tt.Texts())
 	}
 }
@@ -143,6 +143,91 @@ func TestKeepEndHead(t *testing.T) {
 	}
 }
 
+// #379: the round-done ask in the conversation is never answered blind: the
+// Keep's title opens its page, one line says what the round did, and Details
+// holds the round's report. An older ask with no round draws as before.
+func TestKeepDoneAskShowsTheRound(t *testing.T) {
+	app, _ := iaApp(t, i18n.ZH)
+	app.Status = 2
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	report := "Ducter: #11230 已合并到 main，CI 全绿（42 项检查通过）。不用再看了。"
+	app.Receive(protocol.ServerFrame{T: "events", Events: []protocol.LogEvent{
+		protocol.NewEvent(1, now, "default", "channel", protocol.OriginSystem, protocol.KindDecision, protocol.Decision{
+			DecisionID: "d_done", Question: "「看着 #11230 直到合并」这一轮说做完了。结束它吗？", GoLabel: "结束", HoldLabel: "再看 6 轮",
+			DefaultOption: "go", Reversible: true, DefaultAt: time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
+			Keep: &protocol.KeepAsk{ID: "kp_1", Title: "看着 #11230 直到合并", Ask: "stall", Round: &protocol.KeepAskRound{
+				Line: "#11230 已合并，CI 全绿", Report: report, Done: true,
+			}},
+		}),
+	}})
+	app.Route = RouteConversation
+	tt := ui.NewTesterWith(app.View, 1150, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	frames := func() {
+		for i := 0; i < 4; i++ {
+			tt.Frame()
+			tt.Advance(100 * time.Millisecond)
+		}
+	}
+	frames()
+	for _, want := range []string{"看着 #11230 直到合并", "这一轮：#11230 已合并，CI 全绿", "详情", "结束", "再看 6 轮", "改结束条件"} {
+		if !hasText(tt, want) {
+			t.Errorf("the done ask lost %q: %q", want, tt.Texts())
+		}
+	}
+	if hasText(tt, report) {
+		t.Errorf("the report shows before Details is opened")
+	}
+	if err := tt.Click("详情"); err != nil {
+		t.Fatal(err)
+	}
+	frames()
+	if !hasText(tt, report) {
+		t.Errorf("Details lost the round's report: %q", tt.Texts())
+	}
+	// The Keep's title is the way to its page.
+	if err := tt.Click("看着 #11230 直到合并"); err != nil {
+		t.Fatal(err)
+	}
+	frames()
+	if app.oh.keep.open != "kp_1" {
+		t.Errorf("the Keep's title opened %q, not its page", app.oh.keep.open)
+	}
+}
+
+// D831 (design/auto.md §10): On hand's section is Auto, the
+// Keep page's kicker is {partner}'s Auto / {partner} 的 Auto, its life chip
+// reads 运行中 / On, and none of the rendered text keeps the old name.
+func TestKeepCalledAuto(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		app := loopApp(t, lang, 0)
+		app.closeKeep()
+		app.Route = RouteOnHand
+		tt := ui.NewTesterWith(app.View, 1150, 1200, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+		for i := 0; i < 3; i++ {
+			tt.Frame()
+		}
+		if !hasText(tt, app.L.T("keep.section")) || !hasText(tt, "Auto") {
+			t.Errorf("%s: On hand lost Auto: %q", lang, tt.Texts())
+		}
+		if hasText(tt, "看守中") {
+			t.Errorf("%s: On hand still says 看守中: %q", lang, tt.Texts())
+		}
+		app.openKeep("kp_review")
+		for i := 0; i < 3; i++ {
+			tt.Frame()
+		}
+		if !hasText(tt, app.L.T("keep.kicker", "Ducter")) {
+			t.Errorf("%s: the kicker lost %q: %q", lang, app.L.T("keep.kicker", "Ducter"), tt.Texts())
+		}
+		if !hasText(tt, app.L.T("keep.life.on")) || !hasText(tt, map[i18n.Lang]string{i18n.ZH: "运行中", i18n.EN: "On"}[lang]) {
+			t.Errorf("%s: the life chip lost 运行中 / On: %q", lang, tt.Texts())
+		}
+		if hasText(tt, "看守中") {
+			t.Errorf("%s: the Keep page still says 看守中: %q", lang, tt.Texts())
+		}
+	}
+}
+
 // D650: the stall ask's third choice opens the Keep's Until editor.
 func TestStallAskThirdChoice(t *testing.T) {
 	app, _ := iaApp(t, i18n.ZH)
@@ -150,7 +235,7 @@ func TestStallAskThirdChoice(t *testing.T) {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	app.Receive(protocol.ServerFrame{T: "events", Events: []protocol.LogEvent{
 		protocol.NewEvent(1, now, "default", "channel", protocol.OriginSystem, protocol.KindDecision, protocol.Decision{
-			DecisionID: "d_stall", Question: "已经 6 轮没有新进展了。结束看守？", GoLabel: "结束", HoldLabel: "再看 6 轮",
+			DecisionID: "d_stall", Question: "已经 6 轮没有新进展了。结束它吗？", GoLabel: "结束", HoldLabel: "再看 6 轮",
 			DefaultOption: "go", Reversible: true, DefaultAt: time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
 			Keep: &protocol.KeepAsk{ID: "kp_1", Title: "独立复审 #11230", Ask: "stall"},
 		}),

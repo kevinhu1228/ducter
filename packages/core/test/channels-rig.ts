@@ -30,7 +30,7 @@ export async function waitFor<T>(fn: () => T | undefined | false | null, ms = 40
   }
 }
 
-export function channelRig(o: { quiet?: Quiet | null; openUrl?: string; zh?: boolean; lang?: string; /** D516: the home's partners, the default first. */ partners?: { id: string; name: string }[]; /** D531: each partner's look (Slack's per-message face). */ looks?: Record<string, string>; slackScopes?: string[]; /** D580: Slack display names by user id. */ slackNames?: Record<string, string> } = {}) {
+export function channelRig(o: { quiet?: Quiet | null; openUrl?: string; zh?: boolean; lang?: string; /** D516: the home's partners, the default first. */ partners?: { id: string; name: string }[]; /** D531: each partner's look (Slack's per-message face). */ looks?: Record<string, string>; slackScopes?: string[]; /** D933: Slack enforces slackScopes but never lists them. */ slackHideScopes?: boolean; /** D580: Slack display names by user id. */ slackNames?: Record<string, string>; /** D856: Slack channel names by id. */ slackChannels?: Record<string, string>; /** D893: the channels conversations.list answers. */ slackList?: { id: string; name: string; private?: boolean; member?: boolean }[]; /** D884: Feishu group names by chat_id, and its downloadable files by key. */ feishuChats?: Record<string, string>; feishuFiles?: Record<string, Uint8Array> } = {}) {
   const t = tempDir();
   const clock = new FakeClock(Date.parse("2026-11-16T04:00:00Z")); // 12:00 in Shanghai
   const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
@@ -38,9 +38,9 @@ export function channelRig(o: { quiet?: Quiet | null; openUrl?: string; zh?: boo
   const decisions = createDecisions({ log, tasks, clock });
   const media = createMediaStore(t.dir);
   const tg = fakeTelegram();
-  const sl = fakeSlack({ ...(o.slackScopes ? { scopes: o.slackScopes } : {}), ...(o.slackNames ? { names: o.slackNames } : {}) });
+  const sl = fakeSlack({ ...(o.slackScopes ? { scopes: o.slackScopes } : {}), ...(o.slackNames ? { names: o.slackNames } : {}), ...(o.slackChannels ? { channels: o.slackChannels } : {}), ...(o.slackList ? { list: o.slackList } : {}), ...(o.slackHideScopes ? { hideScopes: true } : {}) });
   const wx = fakeWechat();
-  const fs = fakeFeishu();
+  const fs = fakeFeishu({ ...(o.feishuChats ? { chats: o.feishuChats } : {}), ...(o.feishuFiles ? { files: o.feishuFiles } : {}) });
   const dt = fakeDingtalk();
   const wc = fakeWecom();
   const sleeps: number[] = [];
@@ -76,7 +76,7 @@ export function channelRig(o: { quiet?: Quiet | null; openUrl?: string; zh?: boo
               : kind === "wecom"
                 ? createWecom({ botId: rec.appId ?? "", secret: rec.token, url: wc.url, backoffMs: 20, pingMs: 30 })
                 : kind === "wechat"
-                ? createWechat({ token: rec.token, api: wx.api, ...(rec.base ? { base: rec.base } : {}), cdn: `${wx.api}/cdn`, botId: rec.bot?.id ?? "", pollMs: 400, backoffMs: 20, state: () => ({ ...(store.get("wechat")?.ctx ? { ctx: store.get("wechat")!.ctx } : {}), ...(store.get("wechat")?.buf ? { buf: store.get("wechat")!.buf } : {}) }), save: (p) => store.patch("wechat", p) })
+                ? createWechat({ token: rec.token, api: wx.api, ...(rec.base ? { base: rec.base } : {}), cdn: `${wx.api}/cdn`, botId: rec.bot?.id ?? "", chatId: rec.linked?.chat ?? "", pollMs: 400, backoffMs: 20, state: () => ({ ...(store.get("wechat")?.ctx ? { ctx: store.get("wechat")!.ctx } : {}), ...(store.get("wechat")?.contexts ? { contexts: store.get("wechat")!.contexts } : {}), ...(store.get("wechat")?.buf ? { buf: store.get("wechat")!.buf } : {}) }), save: (p) => store.patch("wechat", p) })
                 : createSlack({ botToken: rec.token, appToken: rec.appToken ?? "", api: sl.api, backoffMs: 20 }),
     });
   const hub = make(t.dir);

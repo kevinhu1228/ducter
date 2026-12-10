@@ -18,6 +18,7 @@ that the owner endorses or partners with Ducter.
 | Kimi Code CLI (D600) | Moonshot AI's Kimi mark, the K and its blue speech bubble | LobeHub icons **1.75.0**, `kimi-color.svg`, <https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.75.0/icons/kimi-color.svg>, rendered with `rsvg-convert`; picked from two renders (the other curled the K into a hook and gave the bubble no tail; both in `.shots/agent-coins/new/`) |
 | OpenCode (D600) | OpenCode's mark, the tall rectangular frame with its window | LobeHub icons **1.106.0**, `opencode.svg`, <https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.106.0/icons/opencode.svg>, rendered with `rsvg-convert` (1.75.0 has no OpenCode mark); picked from two renders (the other came out a thin, tilted frame; both in `.shots/agent-coins/new/`) |
 | Dim (D625) | DimAgent's mark, the green open loop with its round-headed pin rising inside and joined at the lower right | arcships/dim at `c6d0c834`, `web/src/components/BrandMark.vue` (the 45:32 path; the same mark as `web/index.html`'s favicon, white on Dim green `#70C70E`), <https://github.com/arcships/dim/blob/c6d0c834bbae7c14436ef3aeb410b40ab1c4b79c/web/src/components/BrandMark.vue>, rendered with `rsvg-convert`; picked `dim3-a` after the first pair read as a tilted hoop, from seven face-on re-renders (`dim3-a`'s silhouette overlays the 45:32 path; the others added a second hanging ball at the pin, zoomed in too far, or tilted the ring; all in `.shots/agent-coins/dim/`) |
+| ACP plugin agent (D760; key `acp`, the coin for any agent plugged in over the Agent Client Protocol that has no icon of its own) | the Agent Client Protocol's own mark: one ink ribbon drawing three rounded triangles on a baseline (the a, the c's cut hook, the p's slanted descender), in ink clay, with a bone `_dark` cast | `agentclientprotocol/agent-client-protocol` at `927e3186`, `docs/logo/light.svg` (the mark agentclientprotocol.com serves as its logo; `docs/assets/acp-docs-logo-mark.webp` is the same mark), <https://github.com/agentclientprotocol/agent-client-protocol/blob/927e31867b31b1e3c961c7edee7e3680b90be718/docs/logo/light.svg>, rendered with `rsvg-convert`; picked `2pb` (`gemini-3-pro-image`) from twelve renders in two rounds on `gemini-3.1-flash-image` and `gemini-3-pro-image`: the first round's faithful tube was too thin to carry weight at 28 px, so the second asked for a plumper tube with the windows and slanted cuts kept; the others puffed the windows shut, curled the c's hook into a ball or rounded off the cuts (all in `.shots/agent-coins/acp/`, sheets `sheet-0.96.png` and `final-sheet@2x.png`). The mark is about 2.5:1, so in the square coin it is low and wide: the same clay and light as the family, less mass at 28 px than a square mark; it fills the whole width (`0.96`) to keep its height |
 
 ## What the earlier rule was, and what changed
 
@@ -34,7 +35,7 @@ token (`token_ink`) with the name beside it, a one-line change in each client's 
 
 1. Put the owner's mark, rendered flat on white at 512 px, in `design/art/assets/marks/`
    (gitignored) as `claude.png`, `codex.png`, `deepseek.png`, `pi.png`, `antigravity.png`,
-   `cursor.png`, `devin.png`, `kimi.png`, `opencode.png`, `dim.png`.
+   `cursor.png`, `devin.png`, `kimi.png`, `opencode.png`, `dim.png`, `acp.png`.
 2. Generate from `design/art/assets/batch_coins.json` (style `prompts/_style_coins.md`, one
    prompt per coin, the mark as the first reference, the clay token and the clay character for
    the style); keep the raw renders in `.shots/` and pick by putting them side by side at 20–96
@@ -77,7 +78,14 @@ dark, as the owners' own light and dark marks (GitHub, OOMOL, Tuwa's t, Cursor, 
 | Cursor, Cline, Windsurf | LobeHub icons 1.75.0 | ink |
 | Gemini | LobeHub icons 1.75.0 (`gemini-color`) | its own gradients |
 | Zed, Raycast | Simple Icons | `#084CCF`, `#FF6363` |
-| Nowledge Mem | its macOS app icon (`/Applications/Nowledge Mem.app`), cropped to the icon, 128 px for the Mac, 120 px WebP for the web | as shipped |
+| Nowledge Mem (D916) | its app icon from the official media kit, <https://mem.nowledge.co/brand/nowledge-mem-media-kit.zip> (`app-icon/nowledge-mem-app-icon-1024.png`, the same file as <https://mem.nowledge.co/brand/nowledge-mem-app-icon-1024.png>), downloaded 2026-12-08 from <https://mem.nowledge.co/brand>; cropped to the tile (the kit's transparent macOS margin removed), 128 px PNG for the Mac, 120 px WebP for the web and `design/context-loop.html`, 64/128 AVIF and WebP for the site | as supplied |
+
+Nowledge Mem's brand page (read 2026-12-08) asks for its files used as they are: no redrawing,
+recolouring, outlining, rotating or stretching of the mark or the icon, and no rebuilt gradient tile;
+the black one-colour mark on light, the white on dark; the lockup at least 16 px tall. Ducter shows Mem
+as its app, so it uses only the app icon, unaltered apart from the crop; the one-colour mark
+(`nowledge-mem-mark-{black,white}.svg`) and the lockup are not used. The page offers no animated
+version. To refresh it, download the media kit again and re-run the crop at the three sizes above.
 
 飞书 / Lark, DingTalk and WeCom are the traced marks: each product's own favicon (the product's
 mark, not a redraw) became a few paths in the set's 24, in the mark's own colours; no official

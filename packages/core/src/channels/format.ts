@@ -63,6 +63,21 @@ export function parseMarkdown(src: string): Parsed {
   return { text: out, spans };
 }
 
+/** WeChat has no message entities: remove decoration before splitting, and keep a link's target. */
+export function plainMarkdown(src: string): string {
+  const parsed = parseMarkdown(src);
+  let out = "";
+  let at = 0;
+  for (const span of parsed.spans) {
+    if (span.kind !== "link" || !span.url || span.start < at) continue;
+    out += parsed.text.slice(at, span.start);
+    const label = parsed.text.slice(span.start, span.end);
+    out += label === span.url ? label : `${label} (${span.url})`;
+    at = span.end;
+  }
+  return out + parsed.text.slice(at);
+}
+
 /** One line's inline marks; spans get offsets in the whole output (base). */
 function inline(s: string, base: number, spans: Span[]): string {
   let out = "";
@@ -188,7 +203,14 @@ export function toTelegram(p: Parsed): { text: string; entities: TgEntity[] } {
 /** &, < and > as Slack wants them in mrkdwn: the only three it needs escaped. */
 export const slackEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export function toSlack(p: Parsed): string {
+/** A Slack user mention as written in text: `<@U…>` or `<@W…>`. */
+const SLACK_MENTION = /^<@([UW][A-Z0-9]{2,})>/;
+
+/**
+ * `mentions`: user ids whose `<@id>` passes as a real mention (D979), only outside
+ * code and only where no mark opens or closes inside it; every other `<` is escaped.
+ */
+export function toSlack(p: Parsed, mentions?: ReadonlySet<string>): string {
   // Opening and closing marks at each offset; spans are well nested (parseMarkdown makes them so).
   const opens = new Map<number, Span[]>();
   const closes = new Map<number, Span[]>();
@@ -198,11 +220,25 @@ export function toSlack(p: Parsed): string {
   }
   const open = (s: Span) => (s.kind === "bold" ? "*" : s.kind === "italic" ? "_" : s.kind === "code" ? "`" : s.kind === "pre" ? "```\n" : `<${s.url!.replace(/[|>]/g, encodeURIComponent)}|`);
   const close = (s: Span) => (s.kind === "bold" ? "*" : s.kind === "italic" ? "_" : s.kind === "code" ? "`" : s.kind === "pre" ? "\n```" : ">");
+  const inCode = (i: number) => p.spans.some((s) => (s.kind === "code" || s.kind === "pre") && s.start <= i && i < s.end);
+  const mentionAt = (i: number): string | undefined => {
+    if (!mentions?.size || p.text[i] !== "<") return undefined;
+    const m = SLACK_MENTION.exec(p.text.slice(i, i + 40));
+    if (!m || !mentions.has(m[1]!) || inCode(i)) return undefined;
+    for (let k = i + 1; k < i + m[0].length; k++) if (opens.has(k) || closes.has(k)) return undefined;
+    return m[0];
+  };
   let out = "";
   for (let i = 0; i <= p.text.length; i++) {
     for (const s of closes.get(i) ?? []) out += close(s);
     if (i === p.text.length) break;
     for (const s of opens.get(i) ?? []) out += open(s);
+    const m = mentionAt(i);
+    if (m) {
+      out += m;
+      i += m.length - 1;
+      continue;
+    }
     out += slackEscape(p.text[i]!);
   }
   return out;

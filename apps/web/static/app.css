@@ -30,6 +30,10 @@
   --chip-ground: #f7ebda; /* D530: a step's code and file chips (sunken in the light) */
   --surface-sunken: #f3e6d3; /* sunken-2 */
   --surface-raised: #fffbf0;
+  /* The one line to run (D432/D459, Batch C): the ink's slab in the light, the sunken dark surface
+     in the dark, so the dark paper never turns it into a cream slab with the ink inverted. */
+  --cmd-ground: var(--ink);
+  --cmd-ink: var(--bg);
   /* D519: a list's time column (TimeCol): "14:28", 昨天 or "11 月 22 日" on one line. */
   --time-col: 76px;
   --ink: #2b2118;
@@ -54,6 +58,9 @@
   --highlight-ink: #6b5000;
   /* D242: a PDF page is printed matter: white paper in every theme. */
   --pdf-page: #fff;
+  /* D867: a pose seen large stands on Pebble's two papers, the same in every theme. */
+  --pose-light: #fff6ea;
+  --pose-dark: #17120e;
 
   --needs-dot: #ff8a3d;
   --needs-surface: #ffe3cf;
@@ -216,7 +223,9 @@
   --look-tilt: -7deg;
 
   --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* #446: while the iPhone app's keyboard moves or is up, the app gives the bottom inset itself
+     (--native-safe-bottom) together with the new size; WebKit's own env() arrives a frame later. */
+  --safe-bottom: var(--native-safe-bottom, env(safe-area-inset-bottom, 0px));
   /* A phone on its side, a foldable's vertical bar (D176). */
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -237,6 +246,8 @@
     --chip-ground: #231c16; /* D530: the code chip one step above sunken in the dark */
     --surface-raised: #2a221b;
     --surface-sunken: #1d1712;
+    --cmd-ground: var(--surface-sunken);
+    --cmd-ink: var(--ink);
     --ink: #f6ebdd;
     --ink-soft: #dccbb6;
     --ink-muted: #a8957e;
@@ -325,6 +336,8 @@
   --chip-ground: #231c16; /* D530: the code chip one step above sunken in the dark */
   --surface-raised: #2a221b;
   --surface-sunken: #1d1712;
+  --cmd-ground: var(--surface-sunken);
+  --cmd-ink: var(--ink);
   --ink: #f6ebdd;
   --ink-soft: #dccbb6;
   --ink-muted: #a8957e;
@@ -413,6 +426,17 @@ textarea {
   line-break: strict;
   text-spacing-trim: normal;
   text-autospace: normal;
+}
+/* D827: a Chinese line breaks between words, never inside one. The page keeps every run of
+   Chinese whole (keep-all, inherited from the root so a component's own word-break still wins),
+   and phrases.ts puts a zero-width space between the words of a run longer than six; a run with
+   no break that is wider than its line still wraps (break-word). Fields and code break as typed. */
+html:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+html:lang(zh) :is(textarea, input, pre, code, kbd, samp, [contenteditable]) {
+  word-break: normal;
 }
 /* Titles and asks: 800, rounded CJK (D78), Latin tightened, CJK never. */
 .top .name,
@@ -1122,7 +1146,7 @@ textarea,
 /* D291: a candidate's agent in bold, its model apart in muted ink. */
 .cand .facts.nm {
   align-items: baseline;
-  column-gap: var(--s2, 8px);
+  column-gap: var(--s2);
   font-size: var(--sm);
   color: var(--ink-muted);
 }
@@ -1557,7 +1581,8 @@ textarea,
 .decision.flash {
   animation: flash 1.4s var(--ease);
 }
-.decision .asker {
+.decision .asker,
+.askq > .asker.keep-ask {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
@@ -1569,16 +1594,19 @@ textarea,
   text-align: left;
   min-height: 24px;
 }
-.decision .asker .chev-g {
+.decision .asker .chev-g,
+.askq > .asker.keep-ask .chev-g {
   margin-inline-start: -5px;
 }
-.decision .asker > span:not(.partner-mark) {
+.decision .asker > span:not(.partner-mark),
+.askq > .asker.keep-ask > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.decision .asker:active {
+.decision .asker:active,
+.askq > .asker.keep-ask:active {
   text-decoration: underline;
 }
 /* D170 (X1): asked for one of the user's own agents; not a link, so no underline. */
@@ -1704,6 +1732,126 @@ textarea,
 }
 .look-line .it {
   overflow-wrap: anywhere;
+}
+/* D780: why a task's push or PR asks (it came from words the person didn't write): one plain
+   line of information under the question, in the soft ink of the other lines under a bubble (never
+   the needs-you or error ink); no box, no bar, no icon. */
+.untrusted-line {
+  margin: 6px 0;
+  font-size: var(--sm);
+  line-height: 1.45;
+  color: var(--ink-soft);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* D946: what stopped an Auto's run, in code's words, the same soft line as the one above; its two quiet
+   text buttons (See the rule, Change this rule) follow on one row, wrapping under it on a narrow card. */
+.autostop-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s2);
+  margin: 6px 0;
+  font-size: var(--sm);
+  line-height: 1.45;
+  color: var(--ink-soft);
+  min-width: 0;
+}
+.autostop-line .autostop-why {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.autostop-line .autostop-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: var(--s2);
+}
+.askq > .autostop-line {
+  max-width: min(88%, var(--bubble-measure));
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
+/* D946: a rule's pull request, the edit itself: before struck in soft ink, after in ink, each under a
+   small caption; the file's path above in the mono face; the words it comes from below, soft. */
+.rulepr {
+  max-width: min(88%, var(--bubble-measure));
+  margin: 4px 0 6px;
+  display: grid;
+  row-gap: 4px;
+  font-size: var(--sm);
+  line-height: 1.45;
+  min-width: 0;
+}
+/* D957: one edit of several: the same rows, a step of space between edits (row-gap carries the rest). */
+.rulepr-edit {
+  display: grid;
+  row-gap: 4px;
+  min-width: 0;
+}
+.rulepr-edit + .rulepr-edit {
+  margin-top: var(--s2);
+}
+.rulepr-file {
+  font-family: var(--mono);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.rulepr-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--s2);
+  min-width: 0;
+}
+.rulepr-cap {
+  color: var(--ink-soft);
+}
+.rulepr-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration-thickness: 1px;
+}
+.rulepr-row.before .rulepr-text {
+  color: var(--ink-soft);
+}
+.rulepr-row.after .rulepr-text {
+  text-decoration: none;
+  color: var(--ink);
+}
+.rulepr-said {
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+/* In the conversation's ask: set in like every line under a bubble, within the bubble's measure. */
+.askq > .untrusted-line {
+  max-width: min(88%, var(--bubble-measure));
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
+/* #379: a Keep's ask: the Keep's title above the question (its page, as in Tasks), set in like the
+   question's words; what the round it asks about did, one plain line under the question in the same
+   soft ink as the lines above (no box, no bar, no quote marks). */
+.askq > .asker.keep-ask {
+  max-width: min(88%, var(--bubble-measure));
+  margin: 0 0 2px 4px;
+  /* Quiet here: the question already names it (the strong head is Tasks'). */
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+.askq > .asker.keep-ask:hover {
+  color: var(--ink);
+}
+.keep-round-line {
+  margin: 6px 0;
+  font-size: var(--sm);
+  line-height: 1.45;
+  color: var(--ink-soft);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.askq > .keep-round-line {
+  max-width: min(88%, var(--bubble-measure));
+  margin: 2px 0 2px 4px;
 }
 /* D451: 第一次 / The first time. One line under the thing, in the partner's words, led by its small
    clay face held still (a line, not a chat): ink-soft at 500 on the text edge of what it sits under;
@@ -1842,6 +1990,126 @@ textarea,
   color: var(--ink-soft);
   animation: settle 320ms var(--spring);
 }
+/* D965: answered as they said: the answer, their words under it, 撤回 / Take back after. */
+.resolved.standin {
+  align-items: flex-start;
+}
+.resolved.standin .tick {
+  margin-top: 2px;
+}
+.standin-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+/* D967: the first answer's one line: the partner speaking, after the actions, in body ink. */
+.standin-first {
+  margin: var(--s2) 0 0;
+  font-size: var(--md);
+  line-height: 1.55;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+/* D967 (the shadow reveal): one row per kind that earned an offer, under the partner's words. */
+.standin-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  max-width: min(88%, var(--bubble-measure));
+}
+.standin-reveal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+}
+.standin-reveal-kind {
+  font-size: var(--sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.standin-reveal-now {
+  font-size: var(--sm);
+  color: var(--ink-muted);
+}
+.standin-undo {
+  font-size: var(--sm);
+  font-weight: 500;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+/* Their words, set apart as a quote (the document viewer's quiet bar). */
+.standin-quote {
+  margin: 0;
+  padding: 1px 0 1px var(--s3);
+  font-size: var(--sm);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  box-shadow: inset 3px 0 0 var(--line-2);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.standin-acts {
+  display: flex;
+  margin-top: 2px;
+  margin-left: -8px;
+}
+/* D967: why it answered so (one tap away): each fact its own quiet line. */
+.standin-why {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink-muted);
+  text-wrap: pretty;
+}
+.standin-read {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s2);
+}
+/* D967: the answer its kind has ready (备好 / Prepared), above the card's own choices. */
+.standin-ready {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0 0 var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+.standin-ready .standin-label {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.standin-answer {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.standin-ready .standin-acts {
+  gap: var(--s2);
+  margin-left: 0;
+}
+/* D967: 你交给它的 / What you've handed it: one row per kind of question. */
+.standin-kinds li .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.standin-kinds li + li {
+  margin-top: var(--s3);
+}
+.standin-kinds .kind-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+
 .tick {
   width: 16px;
   height: 16px;
@@ -2787,12 +3055,54 @@ textarea,
   max-width: 100%;
   overflow-wrap: anywhere;
   text-align: left;
+  /* a title that wraps keeps the rows' own leading, not the reading text's */
+  line-height: 1.5;
 }
 .recalled-wrong {
   grid-column: 2;
   justify-self: end;
   flex: none;
   color: var(--ink-muted);
+}
+/* D895: a memory fixed in place: the editor takes the row's whole width (D708's field and its one
+   row of actions); the wait and 你改过 sit in the action column; a refusal is a full-width line. */
+.recalled-fix {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s1) 0 var(--s2);
+}
+.recalled-wait,
+.recalled-done {
+  grid-column: 2;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  margin: 0;
+  min-height: 28px;
+  /* the words end where 修正这条记忆's do (a small text button's own end padding) */
+  padding-right: 10px;
+  font-size: var(--sm);
+  color: var(--ink-muted);
+}
+.recalled-done {
+  color: var(--done-ink);
+}
+/* The wait is a line of its own under the title: in the action column its words would squeeze the
+   titles to a word a line on a phone. */
+.recalled-wait {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding-right: 0;
+}
+.recalled-failed {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--s1);
+  font-size: var(--sm);
+  line-height: 1.5;
+  color: var(--failed-ink);
 }
 @media (max-width: 599px) {
   .recalled-list {
@@ -3582,6 +3892,12 @@ textarea,
 .sheet > .set-page.pushed ~ .sheet-close {
   display: none;
 }
+/* D801 (D697's leftover): Settings has one exit at every width. A phone's list opens with
+   ‹ 对话 / Conversation at its head (D644), so the sheet's own 关闭 under the last row was a second
+   way out; a swipe down, the scrim and Escape still close it. */
+.settings-sheet .sheet > .sheet-close {
+  display: none;
+}
 .sheet-frame > .grab {
   flex: none;
   width: 40px;
@@ -3594,7 +3910,10 @@ textarea,
    split pane under 700 the sheet opens at its top detent — the whole screen, the safe area at
    the top, the list's ‹ 对话 and each pane's ‹ 设置 as the ways back; no rounded top, no grab, and
    no conversation behind it. A pointer drag down at the top still closes (sheetmotion.ts), and a
-   wide screen keeps the 640 form sheet below. */
+   wide screen keeps the 640 form sheet below.
+   D865: the safe area is the frame's, on its paper, not the scroller's: scrolled, the
+   panes' cards stop under the status bar instead of passing beneath the clock (as Past tasks' and the
+   hand-over sheets already do). */
 @media (max-width: 699px) {
   .sheet-frame.settings-sheet {
     top: 0;
@@ -3603,6 +3922,7 @@ textarea,
     max-width: none;
     height: 100dvh;
     max-height: none;
+    padding-top: var(--safe-top);
     border-radius: 0;
     box-shadow: none;
   }
@@ -3610,7 +3930,16 @@ textarea,
     display: none;
   }
   .sheet-frame.settings-sheet > .sheet {
-    padding-top: calc(var(--safe-top) + 12px);
+    padding-top: 12px;
+  }
+  /* D880: a whole-screen sheet's list fades out over its own top padding, just under
+     the status bar, so what scrolls up softens into the paper instead of meeting a hard cut under
+     the clock (D851's fade, at the top). At rest the faded strip is only padding. Every phone
+     sheet that fills the screen keeps its safe area on the frame and joins this list. */
+  .sheet-frame.settings-sheet > .sheet,
+  .sheet-frame.conv-find-sheet > .sheet {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--s3));
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--s3));
   }
   .sheet-frame.settings-sheet .list-back {
     display: flex;
@@ -3639,6 +3968,232 @@ textarea,
   margin: 0;
   font-size: var(--t20);
   line-height: 1.3;
+}
+/* D754 (Batch A): the place. Below 1000 the brief is the lead and what needs you — the facts
+   stay out, because the panes' list right under it says them — and there is no rail. From 1000
+   Settings is a page with the Mac's rail (see the marked block below): the rail is the list and the
+   facts come back as the Overview's body, as on the Mac. */
+.sheet .set-brief .sb-lines {
+  display: none;
+}
+.settings-rail {
+  display: none;
+}
+.sr-back {
+  display: none;
+}
+/* D754 (settings-place): from 1000 Settings is a page with the Mac's rail. */
+@media (min-width: 1000px) {
+  /* The app behind is not dimmed: Settings is a place, not a modal (the Mac's RouteSettings). */
+  .scrim:has(~ .sheet-frame.settings-sheet) {
+    display: none;
+  }
+  /* The frame is the whole window, square, with no grab and no rise from the bottom. */
+  .sheet-frame.settings-sheet {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    translate: none;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+  }
+  .sheet-frame.settings-sheet > .grab {
+    display: none;
+  }
+  /* The body is the row: the rail at the left, the pane at the right; the body scrolls, the rail
+     sticks. The browser's own grey scrollbar is replaced by the line ink (tokens only). */
+  .sheet-frame.settings-sheet > .sheet {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+  }
+  .sheet-frame.settings-sheet > .sheet::-webkit-scrollbar {
+    width: 10px;
+  }
+  .sheet-frame.settings-sheet > .sheet::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .sheet-frame.settings-sheet > .sheet::-webkit-scrollbar-thumb {
+    background: var(--line-2);
+    border-radius: 999px;
+    border: 2px solid var(--bg);
+  }
+  /* The rail: 264 wide, the Mac's, on the deep paper with one hairline at its right. */
+  .settings-rail {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    align-self: stretch;
+    flex: 0 0 264px;
+    width: 264px;
+    padding: var(--s4) 0 var(--s3);
+    gap: var(--s3);
+    background: var(--bg-deep);
+    border-right: 1px solid var(--line-soft);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+  }
+  .settings-rail .sr-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    padding: 0 var(--s4);
+  }
+  .settings-rail .sr-back {
+    display: flex;
+  }
+  .settings-rail .sr-title {
+    margin: 2px 0 0;
+    font-family: var(--head);
+    font-size: var(--t20);
+  }
+  .settings-rail .set-find {
+    margin: 0;
+  }
+  /* The tabs are the Mac's: 56 tall, the clay at 40, the chosen one standing on the sliding knob. */
+  .settings-rail .sr-tabs {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    padding: 0 var(--s4) var(--s6);
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+    /* D851: in a short window a tab never runs cut under the version: the tabs fade out
+       over the last 32px, which is only the padding once the last tab is scrolled up. */
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s6)), transparent);
+  }
+  .settings-rail .sr-knob {
+    position: absolute;
+    left: var(--s4);
+    right: var(--s4);
+    top: 0;
+    height: 56px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: var(--knob);
+    transition: transform 300ms var(--spring), opacity 160ms ease;
+    pointer-events: none;
+  }
+  /* D851: while Find a setting's rows stand in the pane, no tab is the one shown. */
+  .settings-rail .sr-knob.off {
+    opacity: 0;
+  }
+  .settings-rail .sr-tab {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    height: 56px;
+    min-height: 56px;
+    padding: 0 var(--s2) 0 var(--s3);
+    border-radius: var(--r-md);
+    text-align: start;
+    color: inherit;
+  }
+  .settings-rail .sr-tab:not(.on):hover {
+    background: var(--row-hover);
+  }
+  .settings-rail .sr-tab:active {
+    background: var(--surface-sunken);
+  }
+  .settings-rail .sr-tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .settings-rail .sr-tab .g-tile {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Direct children only: a composed tile (Agent 通信's two coins) keeps its own sizes. */
+  .settings-rail .sr-tab .g-tile > img,
+  .settings-rail .sr-tab .g-tile > svg {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+  }
+  .settings-rail .sr-tab .grow {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .settings-rail .sr-tab b {
+    display: block;
+    font-size: var(--md);
+    font-weight: 700;
+    color: var(--ink-soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings-rail .sr-tab.on b {
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .settings-rail .sr-tab .sr-badge {
+    display: block;
+    margin-top: 1px;
+    font-size: var(--xs);
+    font-weight: 700;
+    color: var(--highlight-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings-rail .sr-version {
+    padding: 0 calc(var(--s4) + var(--s1));
+    font-size: var(--xs);
+    color: var(--ink-muted);
+  }
+  /* The pane: the Mac's 820 measure, its own padding, the whole height beside the rail. */
+  .settings-sheet .sheet > .set-page {
+    flex: 1 1 auto;
+    min-width: 0;
+    /* Settings sweep 2: the pane is as tall as what it holds, at least the sheet's height. Stretched
+       to the sheet, a pane taller than the window squeezed its cards instead of scrolling (Memory at
+       1180 cut its Nowledge Mem card's 详情 foot off). */
+    align-self: flex-start;
+    min-height: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: var(--s6) var(--s6) var(--s7);
+  }
+  /* The rail is the way back: a pushed page keeps its title, not its ‹ 设置 row; the sheet's own
+     关闭 is gone too (the rail's 对话 is the one way out). */
+  .settings-sheet .sheet > .set-page.pushed .set-back {
+    display: none;
+  }
+  .settings-sheet .sheet > .sheet-close {
+    display: none;
+  }
+  /* The facts return as the Overview's body (the rail's tabs are names only, as on the Mac). */
+  .settings-sheet .sheet .set-brief .sb-lines {
+    display: grid;
+  }
+}
+@media (min-width: 1000px) and (prefers-reduced-motion: reduce) {
+  .settings-rail .sr-knob {
+    transition: none;
+  }
 }
 .switch {
   display: flex;
@@ -3963,11 +4518,9 @@ textarea,
   font-size: var(--md);
   font-weight: 800;
 }
-.trust.own b {
-  color: var(--done-ink);
-}
+.trust.own b,
 .trust.asks b {
-  color: var(--needs-ink);
+  color: var(--ink);
 }
 .trust ul {
   margin: var(--s2) 0 0;
@@ -4517,8 +5070,23 @@ textarea,
 .acct-key input {
   flex: 1;
 }
+/* D875: the name a sign-in or a card goes by is one line in its row (at most 40 characters
+   in the form), cut with an ellipsis; the whole name is in the tooltip and the form a tap opens. */
+.set-row b.af-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .acct-field input.wrong {
   border-color: var(--failed-ink);
+}
+/* Settings pass 9: what is wrong, under the field in the failed ink, in the person's words. */
+.acct-field .af-field-err {
+  color: var(--failed-ink);
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .acct-key .qlink {
   flex: none;
@@ -4803,6 +5371,35 @@ a.btn {
 .det.lines {
   gap: 4px;
 }
+/* D967 (the morning story): what was answered for them, one line each under the sentence. */
+.standin-story > .lines {
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 0 2px 14px;
+  max-width: min(88%, var(--bubble-measure));
+  box-shadow: inset 1.5px 0 0 var(--line);
+}
+/* The task's name on its own line (one line, cut short), its answer under it in body ink; the mark
+   stays by the name. */
+.standin-story .line {
+  align-items: flex-start;
+}
+.standin-story .line .ic {
+  height: 1lh;
+}
+.standin-story .story-line .tx {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.standin-story .story-line .lead {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.standin-story .story-line .answer {
+  color: var(--ink);
+}
 /* An ask (D129): the question in the partner's bubble, one compact tray under it (Reply… · Hold
    as quiet text, Go last and named by the action), the default as one small grey line; once
    answered, a tiny line on the user's side in their own words. */
@@ -4872,6 +5469,30 @@ a.btn {
   line-height: 1.4;
   color: var(--ink-muted);
   text-align: right;
+}
+/* D967: an answer the stand-in gave sits on the partner's side, under its question, at the partner
+   side's 14px step in: the answer, their words as a quote, the why, then 为什么 / 撤回 on that edge. */
+.askq > .standin-answered {
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: calc(min(88%, var(--bubble-measure)) - 14px);
+  margin-left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  font-size: var(--sm);
+  line-height: 1.45;
+  text-wrap: pretty;
+  animation: settle 320ms var(--spring);
+}
+/* The small text buttons' 10px side padding, so their words keep this one left edge. */
+.standin-answered .standin-acts {
+  margin-top: 0;
+  margin-left: -10px;
+}
+.standin-answered .standin-line {
+  font-weight: 700;
+  color: var(--ink-soft);
 }
 .det .its {
   font-size: var(--sm);
@@ -6423,7 +7044,7 @@ button.dev-name {
 .signin-why svg { flex: none; margin-top: 2px; color: var(--ink-muted); }
 .askq.signin > .signin-why { padding: 2px 4px 0; }
 .askq.signin > .tray, .askq.signin > .said { margin-top: 2px; }
-.live { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top) var(--safe-right) env(safe-area-inset-bottom) var(--safe-left); }
+.live { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .live-top, .live-bottom { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 .live-top { min-height: 56px; border-bottom: 1px solid var(--line-soft); }
 .live-where { flex: 1; min-width: 0; text-align: center; }
@@ -6514,6 +7135,10 @@ button.dev-name {
 .chrome-site + .chrome-site { border-top: 1px solid var(--line-soft); }
 .chrome-site .dev-site-name { flex: 1; min-width: 0; }
 .chrome-site .danger-text { margin-right: -8px; }
+/* D840 (issue #433): 出口 / Exit under 上网 in the device card: one rule over it, its controls on the note's own left edge. */
+.exit-block { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line-soft); }
+.exit-block .textbox { box-sizing: border-box; width: 100%; min-height: calc(2 * 1.5em + 2 * var(--s2)); max-height: calc(8 * 1.5em + 2 * var(--s2)); padding: var(--s2) var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-md); background: var(--bg); color: var(--ink); font: inherit; font-size: var(--md); line-height: 1.5; resize: none; overflow-y: auto; field-sizing: content; }
+.exit-block .textbox:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---------- D161: the device card as a character sheet (design/prototypes/device-card.html) ---------- */
 .plist { display: flex; flex-direction: column; padding: 6px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--base); }
@@ -6529,6 +7154,7 @@ button.dev-name {
 .li-row .t small.working { color: var(--working-ink); }
 .li-row .t small.asleep { color: var(--dusk-ink); }
 .li-row .t small.away { color: var(--failed-ink); }
+.li-row .t small.needs { color: var(--needs-ink); }
 /* D213: an update is said in words in the highlight's ink, never a dot (D69). */
 .li-row .t small.update { color: var(--highlight-ink); font-weight: 700; }
 .li-row .chev { flex: none; display: inline-flex; color: var(--faint); }
@@ -6655,6 +7281,31 @@ button.dev-name {
 .dc-via { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: var(--sm); color: var(--ink-muted); }
 .more-btn { height: max(24px, 1.5rem); padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--ink-muted); font: inherit; font-weight: 800; letter-spacing: 1px; cursor: pointer; }
 .more-btn:hover, .more-btn.open { background: var(--sunken); color: var(--ink); }
+/* D975: the shared grip (controls.tsx DragGrip): six dots in the muted ink on a
+   full touch target, the sunken tint under the pointer and while its row is held. */
+.drag-grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--s6);
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-muted);
+  cursor: grab;
+  touch-action: none;
+  opacity: 0.72;
+  transition: color var(--t-hover) var(--ease), background-color var(--t-hover) var(--ease), opacity var(--t-hover) var(--ease);
+}
+@media (hover: hover) {
+  .drag-grip:hover { color: var(--ink); background: var(--surface-sunken); opacity: 1; }
+}
+.drag-grip:active,
+.dragging .drag-grip { cursor: grabbing; color: var(--ink); background: var(--surface-sunken); opacity: 1; }
+.drag-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; opacity: 1; }
 .dc-conns { margin-top: 8px; border-radius: 12px; background: var(--bg); overflow: hidden; animation: dc-enter 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .dc-conn { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: var(--sm); }
 .dc-conn + .dc-conn { border-top: 1px solid var(--line-soft); }
@@ -6766,9 +7417,9 @@ button.dev-name {
 .tile-detail .td-name > div { min-width: 0; }
 .tile-detail .td-name b { font-size: var(--md); font-weight: 800; color: var(--ink); }
 .tile-detail .td-name .small { line-height: 1.4; overflow-wrap: anywhere; }
-.tile-detail .td-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: var(--sm); line-height: 1.5; }
-.tile-detail .td-facts dt { font-weight: 700; color: var(--ink-muted); }
-.tile-detail .td-facts dd { margin: 0; color: var(--ink); }
+.tile-detail .td-facts, .g-block .td-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: var(--sm); line-height: 1.5; }
+.tile-detail .td-facts dt, .g-block .td-facts dt { font-weight: 700; color: var(--ink-muted); }
+.tile-detail .td-facts dd, .g-block .td-facts dd { margin: 0; color: var(--ink); }
 .tile-detail .td-watch { padding-top: 4px; border-top: 1px solid var(--line-soft); }
 .tile-detail .switch { margin: 0; padding: 0; min-height: 44px; background: none; box-shadow: none; font-size: var(--md); font-weight: 700; }
 .tile-detail .switch small { white-space: pre-line; }
@@ -7261,11 +7912,6 @@ button.bcard:active {
   box-shadow: none;
   color: var(--ink-soft);
 }
-.af-dots {
-  flex: none;
-  color: var(--faint);
-  letter-spacing: 2px;
-}
 /* The details' facts: the name is the row's title; the email and phone stand apart (D291), the
    phone unbroken at its spaces. */
 .set-row .af-facts {
@@ -7573,7 +8219,8 @@ dl.call-summary dd { margin: 0; }
 .signin-card { align-items: stretch; text-align: center; }
 .signin-code { align-self: center; padding: 10px 18px; border-radius: var(--r-md); background: var(--surface-sunken); font-family: var(--mono); font-size: 1.875rem; font-weight: 700; letter-spacing: 0.12em; color: var(--ink); user-select: all; }
 .call-qr { align-self: center; border-radius: 12px; box-shadow: 0 3px 0 var(--line); }
-.signin-wait { text-align: center; line-height: 1.5; }
+.signin-wait { display: flex; align-items: flex-start; justify-content: center; gap: var(--s2); text-align: center; line-height: 1.5; }
+.signin-wait .clock-mark { flex: none; margin-top: calc((1.5em - 16px) / 2); color: var(--ink-muted); }
 .signin-wait .facts { justify-content: center; }
 @media (max-width: 600px) { .call-qr { display: none; } }
 /* D190: a working card whose task uses Ducter's browser: 看看 / Watch at its corner (wide On hand). */
@@ -8432,11 +9079,98 @@ dl.call-summary dd { margin: 0; }
   inset: calc(var(--safe-top) + 56px) 0 calc(var(--safe-bottom) + 64px);
   overflow: visible;
 }
+/* Zoomed, the picture stays inside its stage: never under the top bar or the foot bar's words
+   (D842; at fit it may spill for the open and close flight and the pull to close). */
 .viewer.zoomed .stage {
+  overflow: hidden;
+}
+.viewer.zoomed .stage,
+.viewer .stage.can-pan {
   cursor: grab;
 }
-.viewer.zoomed .stage:active {
+.viewer.zoomed .stage:active,
+.viewer .stage.panning {
   cursor: grabbing;
+}
+.viewer:not(.zoomed) .v-slide img {
+  cursor: zoom-in;
+}
+/* D842: the tools sit in a small clay pill over the foot of the picture; the navigator, where
+   there is room, in the corner. Both fade as the pointer goes quiet. */
+.viewer .v-tools {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 86px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: 0 3px 0 var(--line), var(--drop-pressed);
+  transition: opacity var(--t-fast) linear;
+}
+.viewer .v-tools.off,
+.viewer.chrome-off .v-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+.viewer .v-tools .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+.viewer .v-tools .v-level {
+  min-width: 68px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.viewer .v-tools .v-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--line-2);
+}
+.viewer .v-nav {
+  position: absolute;
+  z-index: 2;
+  right: max(16px, var(--safe-right));
+  bottom: calc(var(--safe-bottom) + 64px + var(--s6));
+  box-sizing: border-box;
+  width: 148px;
+  height: 104px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--line), var(--drop-pressed);
+  cursor: grab;
+  touch-action: none;
+}
+.viewer .v-nav:active {
+  cursor: grabbing;
+}
+.viewer .v-nav img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.82;
+  pointer-events: none;
+  user-select: none;
+}
+.viewer .v-nav-eye {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer .v-tools {
+    transition: none;
+  }
 }
 .viewer .v-strip {
   position: absolute;
@@ -8831,7 +9565,7 @@ dl.call-summary dd { margin: 0; }
 .trow .l2.failed {
   color: var(--failed-ink);
 }
-/* D661 (research/245 §3.3 rule 4): the task's own report, before its gist exists, is the
+/* D661 (private research, 2026-11-27 §3.3 rule 4): the task's own report, before its gist exists, is the
    task's words, not the partner's: muted ink, no new colour. */
 .trow .l2.said {
   color: var(--ink-muted);
@@ -9967,8 +10701,14 @@ a.cal-row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .ua-more { padding: 6px 0 0 28px; font-size: var(--xs); color: var(--ink-muted); }
 .ua-note { font-size: var(--sm); line-height: 1.5; color: var(--ink-soft); }
 .ua-note.quiet { font-size: var(--xs); color: var(--ink-muted); }
+/* Batch C: the computers the one 更新 can't reach, one line to run under the list. */
+.ua-install { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s1); }
 .ua-act { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 .ua-act:empty { display: none; }
+/* Settings pass 3: the offer's 更新 after its list and order note, a step apart from them. */
+.ua > .ua-act.go { margin-top: var(--s2); }
+/* What it can't reach is the person's own step: a group of its own under the button, never its caption. */
+.ua > .ua-act.go + .ua-install, .ua > .ua-act.go + .ua-note { margin-top: var(--s3); }
 /* D314: the finished card's one decision (完成, or 再试一次 with 完成 quiet before it) stands at the right edge. */
 .ua-act > .btn.secondary:last-child { margin-left: auto; }
 .set-row small.update { color: var(--highlight-ink); font-weight: 700; }
@@ -10941,6 +11681,14 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   overflow: hidden;
 }
 .fv-page canvas { display: block; width: 100%; height: 100%; }
+/* D821 (#395): an HTML file as its page, in a sandboxed frame filling the body; its paper
+   stays white in every theme, as printed matter does (--pdf-page). The frame scrolls itself. */
+.fv-k-page:not(.fv-src) .fv-body { overflow: hidden; background: var(--pdf-page); }
+.fv-pagebox { position: relative; height: 100%; }
+.fv-page-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--pdf-page); color-scheme: light; }
+/* Parts of the page that load from elsewhere don't load: one quiet line over the bar. */
+.fv-out { flex: none; margin: 0; padding: 10px 20px 0; background: var(--surface); box-shadow: 0 -1px 0 var(--line); color: var(--ink-soft); font-size: var(--sm); text-wrap: pretty; }
+.fv-out + .fv-bar { box-shadow: none; }
 .fv-page.in canvas { animation: fv-page-in 200ms var(--ease); }
 @keyframes fv-page-in { from { opacity: 0; } }
 @media (max-width: 699px), (max-height: 639px) {
@@ -11598,7 +12346,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   width: 20px;
   height: 20px;
 }
-/* D654 (research/245 §3.2): a project row's ⋯ and its menu, one row that never wraps. */
+/* D654 (private research, 2026-11-27 §3.2): a project row's ⋯ and its menu, one row that never wraps. */
 .lens-item {
   position: relative;
   min-width: 0;
@@ -12797,9 +13545,69 @@ button.chip-file {
   height: 40px;
   color: var(--ink-soft);
 }
+/* D847: an allowed folder's path, in the source tiles (the shared Field and buttons). */
+/* D847: a folder's path is one line (its middle folded in the words, the whole one in the
+   tooltip), never a two-line block in the row. Scoped as .g-group's own row lines (pre-line, D322) are,
+   or that later rule wins and a long zh path wrapped onto a second line at 320 (ios-0178). */
+.g-group .chat-row small.lib-path {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+/* Settings P3: the middle folds by the row's own width: the head ends in … only when it must, the
+   last folder stays whole (a fixed fold was cut again at 390: 「~/Second Brain…fe and reading …」). */
+.g-group .chat-row small.lib-path.split { display: flex; min-width: 0; }
+.g-group .chat-row small.lib-path.split > .split-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-group .chat-row small.lib-path.split > .split-tail { flex: none; white-space: pre; }
+
+/* One text edge per tile: the 会看 / 先问你 pair and a quiet note start where the head's words and
+   the rows do (the text edge), directly in the group, never inside a padded block. */
+.lib-cards .lib-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  /* ios-0178: the same space above and below the pair, as every block in a group (S3). */
+  padding: var(--s3) calc(var(--set-in, var(--s4)) + var(--chat-col));
+  font-size: var(--sm);
+  line-height: 1.5;
+}
+.lib-cards .lib-facts dt { font-weight: 700; color: var(--ink-muted); }
+.lib-cards .lib-facts dd { margin: 0; color: var(--ink); }
+.lib-cards .lib-note {
+  padding: var(--s2) calc(var(--set-in, var(--s4)) + var(--chat-col)) var(--s4);
+}
+/* ios-0178: the column is a left edge only; on the right they end where the rows do (the pair's
+   words broke at half the card's width, the contacts note in three short lines). */
+.lib-cards .lib-facts,
+.lib-cards .lib-note { padding-right: var(--set-in, var(--s4)); }
+/* D857: on a phone too the pair and the note keep the head's words column (the card keeps
+   its art), with the rows and the last line (Settings pass 8's one text edge, below). */
+
+.lib-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--set-in, var(--s4)) var(--s4) calc(var(--set-in, var(--s4)) + var(--chat-col));
+}
+.lib-add .field { flex: 1 1 220px; min-width: 0; }
+.lib-add-btns { display: inline-flex; gap: var(--s2); }
+
 .set-add b {
   font-size: var(--md);
   font-weight: 700;
+}
+/* D820: an add row under an agent's own rows stands on the agent row's geometry (.ag-head):
+   no side inset, the ＋ centred in a column as wide as the coin, the title on the agent's name. */
+.set-row.set-add.flush {
+  width: 100%;
+  padding-inline: 0;
+}
+.set-add.flush .set-tile {
+  width: 36px;
 }
 .set-page.pushed .set-card > .agent {
   min-height: 64px;
@@ -12977,6 +13785,14 @@ button.chip-file {
 .set-page.pushed .src-card .signin-wait,
 .set-page.pushed .signin-card {
   text-align: start;
+}
+.set-page.pushed .src-card .signin-wait,
+.set-page.pushed .src-card .signin-wait .facts {
+  justify-content: flex-start;
+}
+/* The sign-in's Open and Cancel stay one pair on the text column, as on the Mac; a narrow window wraps Cancel under Open, never to the far edge. */
+.set-page.pushed .src-card.signin-card .phone-acts {
+  justify-content: flex-start;
 }
 /* D276: 设置 › 聊天软件 / Settings › Chat apps (channels.tsx); D283: D273's grid. Each chat app is
    one raised group; its first row is the app (a letter pebble in the tile column, its name, how it
@@ -13190,6 +14006,10 @@ button.chip-file {
   color: var(--ink-soft);
   white-space: pre;
 }
+/* D885: Feishu's permissions are a dozen lines, read whole rather than scrolled. */
+.chats-manifest.whole {
+  max-height: none;
+}
 .chats-code {
   font-family: var(--mono);
   font-size: var(--t20);
@@ -13210,8 +14030,11 @@ button.chip-file {
     flex: 1 1 11rem;
     /* D618: the words keep about 160 of real text before a control may stay beside them
        (a 12rem column is where English lines stop coming out under ~160); below that it drops
-       under them, at the right edge (D589's chat-head rule, now one rule for every row). */
-    min-width: 12rem;
+       under them, at the right edge (D589's chat-head rule, now one rule for every row).
+       Settings P1: the 11rem basis alone decides (no 12rem floor over it), so at 320 a short
+       设置, 安装 or Remove stays on its row instead of opening a line of its own; the words then
+       take what the button leaves. */
+    min-width: 0;
   }
   /* D589: a group's head row by the same rule: 连接 Tuwa beside 用 Tuwa 打 squeezed its words to a
      five-line strip on a phone. A head's switch never drops (D296). */
@@ -14526,6 +15349,8 @@ button.chip-file {
 .past-tabs { display: flex; gap: 4px; margin: 4px 28px 0; padding: 4px; border-radius: var(--pill); background: var(--sunken); align-self: flex-start; }
 .ptab-n { margin-left: 6px; min-width: 18px; height: max(18px, 1.125rem); padding: 0 5px; border-radius: var(--pill); background: var(--accent); color: var(--on-accent); font-size: 0.6875rem; font-weight: 700; display: inline-grid; place-items: center; }
 .pcard.og .pacts { opacity: 1; }
+/* D809: a conversation still open where it runs keeps its offer (等你在那边退出就接上) in sight. */
+.pcard.stillopen .pacts { opacity: 1; }
 .pcard.og.paused .pt, .pcard.og.paused .og-peb { color: var(--ink-muted); }
 .pcard.og.paused { background: var(--surface-raised); box-shadow: 0 1px 0 var(--line); }
 .pcard.og.settle .og-peb, .pcard.og.settle .pebble { transform: translateY(2px); filter: saturate(0.4); transition: transform 200ms var(--ease), filter 200ms var(--ease); }
@@ -14829,6 +15654,14 @@ button.chip-file {
 .src-cards > .g-group + .set-card,
 .calls-sec > .g-group + .g-group { margin-top: var(--s4); }
 .chat-row.tiled { padding-left: var(--set-in, var(--s4)); }
+/* Batch E: a row with no tile loses the tile column on a phone; it costs a fifth of the width. */
+@media (max-width: 480px) {
+  .chat-row:not(.tiled) { padding-left: var(--set-in, var(--s4)); }
+  /* An open row with no mark (To-do sources' 我看哪些) drops its empty tile column too. */
+  .g-open-row { padding-left: var(--set-in, var(--s4)); }
+  .g-open { padding-left: 0; }
+  .g-open > .g-tile:empty { display: none; }
+}
 .g-tile { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
 .g-tile.mark { border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line-soft); box-shadow: 0 2px 0 var(--line); }
 .g-tile img { width: 40px; height: 40px; object-fit: contain; }
@@ -14854,10 +15687,34 @@ button.chip-file {
 .g-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); padding: var(--s2); border: 0; border-radius: var(--r-md); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .g-open:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 .g-open:active { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+/* Batch B: a row whose whole body is the act (伙伴们's rows: tap the row to talk with it; 修改 at
+   its end). Same hover family as .g-open; the row's own column layout is the caller's (.partner-…). */
+.g-row-act {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+  padding: 2px var(--s1);
+  margin: -2px calc(-1 * var(--s1));
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.g-row-act:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.g-row-act:active:not(:disabled) { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.g-row-act:disabled { cursor: default; }
 .g-open .grow { flex: 1; min-width: 0; }
 .g-open b { display: flex; align-items: center; gap: 4px; font-size: var(--md); font-weight: 700; line-height: 1.5; }
 .g-open small { display: block; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-open small.warn { color: var(--failed-ink); }
+/* Settings P2 (row-as-action): the chevron at the row's trailing edge, as 伙伴们's rows draw it. */
+.g-open-end { flex: none; display: flex; align-items: center; color: var(--ink-muted); }
+/* The button's own --s2 padding plus this puts the chevron on 伙伴们' trailing edge (the Mac's openRowEnd). */
+.g-open-row:has(> .g-open > .g-open-end) { padding-inline-end: calc(var(--set-in, var(--s4)) - var(--s2)); }
 .switch.bare { flex: none; padding: 0; min-height: 0; margin: 0; background: none; border: 0; box-shadow: none; } /* D296: a switch alone, no card base under it */
 /* A bare switch inside a pushed page keeps its bare box: `.set-page.pushed .switch` (three
    classes) otherwise put a 56-tall, 12/16-padded row round it, pushing its tile off a 320 screen
@@ -14873,6 +15730,17 @@ button.chip-file {
 }
 .g-block { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3) var(--set-in, var(--s4)) var(--s4) calc(var(--set-in, var(--s4)) + var(--chat-col)); }
 .g-block.first { padding: var(--s4) var(--set-in, var(--s4)); }
+.g-block .td-facts { padding-top: 0; border-top: 0; }
+/* Batch B: 更多 has one left edge. Its opened blocks start on the row title's edge (the inset),
+   and their rows and notes keep that edge — a row with art keeps its art column, a row without
+   one has no empty gutter. */
+.more-tier .g-block { padding-inline-start: var(--set-in, var(--s4)); }
+.more-tier .g-block > .chat-row,
+.more-tier .g-block > .chat-foot,
+.more-tier .g-block > .switch,
+.more-tier .g-block > .set-row,
+.more-tier .g-block > .g-note { padding-inline: 0; }
+.more-tier .g-block > .chat-row.tiled { padding-inline-start: 0; }
 .g-group > .switch { min-height: 64px; padding: var(--s3) var(--set-in, var(--s4)) var(--s3) calc(var(--set-in, var(--s4)) + var(--chat-col)); }
 .g-acts { flex: none; display: flex; align-items: center; gap: 4px; }
 /* D583: a group of actions never runs past its line: when even the group alone doesn't fit, it
@@ -14885,6 +15753,11 @@ button.chip-file {
 .danger-text { --end-pad: 8px; }
 .chat-foot > :last-child:is(.btn.text, .danger-text),
 .chat-foot > .g-acts > :last-child:is(.btn.text, .danger-text),
+/* mem-pane: a row's and a group head's trailing quiet action (查看 ›, 每一步 ›) end on that same edge,
+   where the foot's 详情 › and the switches end (they stood 10px in, a second right edge). */
+.chat-row > :last-child:is(.btn.text, .danger-text),
+.chat-row > .g-acts > :last-child:is(.btn.text, .danger-text),
+.chat-head > :last-child:is(.btn.text, .danger-text),
 .chat-foot > .g-acts > .ask-in-place:last-child > :last-child:is(.btn.text, .danger-text) {
   margin-right: calc(-1 * var(--end-pad));
 }
@@ -14918,8 +15791,6 @@ button.chip-file {
 .g-tile .mem-dot { margin: 0; width: 10px; height: 10px; box-shadow: 0 2px 0 var(--press-accent); }
 .mem-tool-letter { display: grid; place-items: center; font-family: var(--head); font-weight: 800; line-height: 1; }
 .mem-tool-letter { width: 36px; height: 36px; border-radius: 50%; background: var(--surface-sunken); color: var(--ink-soft); font-size: var(--md); box-shadow: 0 2px 0 var(--line); }
-/* D332: an agent with no name and no tool: the drawn agent on the letter's pebble, never a minus. */
-.mem-agent svg { width: 20px; height: 20px; }
 .mem-coins { display: flex; align-items: center; }
 .mem-coins > * + * { margin-left: -8px; }
 .mem-glyph { display: grid; place-items: center; color: var(--accent); }
@@ -15204,6 +16075,49 @@ button.chip-file {
   gap: 8px 12px;
   align-items: center;
 }
+/* The first hour (research/264): the other way to think, the door to Settings › Partner. */
+.key-agent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--sm);
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+/* The first hour (research/264): the first result's line, the done character and one sentence. */
+.first-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  padding: 8px 12px 8px 8px;
+  border-radius: var(--r-lg);
+  background: var(--done-surface);
+  color: var(--done-ink);
+  animation: settle 220ms ease-out both;
+}
+.first-result .avatar,
+.first-result > .btn {
+  flex: 0 0 auto;
+}
+.first-result-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--sm);
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
 /* ---------- D300: 替你做过的 / Done for you (did.tsx, design/did.md) ---------- */
 /* Day sections like a diary: the day, its counts as separate facts, then one card per action. */
 .did-dayhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 20px 4px 10px; }
@@ -15211,13 +16125,25 @@ button.chip-file {
 .did-date { font-size: var(--xs); font-weight: 600; color: var(--ink-muted); }
 .did-dayhead .did-facts { font-size: var(--xs); font-weight: 600; color: var(--ink-muted); }
 .did-day:first-child .did-dayhead { margin-top: 10px; }
-.pcard.did { cursor: default; align-items: stretch; }
+/* D850 addendum: two columns, the card's words and its trailing slot: the amount level with the title on top,
+   the ways on under it; the same on every card and at every width (the ways on drop under the words on a phone). */
+.pcard.did { cursor: default; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; column-gap: 8px; align-items: stretch; }
+.pcard.did > .did-main { grid-column: 1; grid-row: 1 / span 2; }
+.pcard.did > .did-acts { grid-column: 2; grid-row: 2; }
+/* Under the amount, the ways on start right below it, level with the facts: the card keeps its height. */
+@media (min-width: 641px) { .pcard.did > .did-amount + .did-acts { align-content: start; padding-top: 0; padding-bottom: 0; margin-top: -8px; } }
 .did-main { cursor: default; padding-right: 16px; }
 .pcard.did .pl1 { align-items: baseline; gap: 10px; }
 .pcard.did .pt { white-space: normal; overflow: visible; }
-.did-amount { flex: none; padding: 1px 8px; border-radius: var(--pill); background: var(--tint-sand); color: var(--tint-ink); font-size: var(--sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.did-amount { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin: 14px 16px 0 0; padding: 1px 8px; border-radius: var(--pill); background: var(--tint-sand); color: var(--tint-ink); font-size: var(--sm); font-weight: 700; font-variant-numeric: tabular-nums; }
 .did-time { flex: none; width: 40px; padding-top: 9px; text-align: right; font-size: var(--xs); font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .did-what { color: var(--ink-soft); line-height: var(--lh-read); overflow-wrap: anywhere; }
+/* D832 (research/271 §4.1): a send in their words taken back in its window never went: faded by colour (D374), never see-through. */
+.pcard.did.never .pt { color: var(--faded-ink); }
+.pcard.did.never .pebble { filter: var(--faded-art); }
+.pcard.did.never .did-amount { background: var(--sunken); color: var(--faded-ink); }
+/* D832 (research/271 §4.1): a send in the person's own words: the whole text that went, a quiet block under the line. */
+.did-text { display: block; margin-top: 6px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--sunken); color: var(--ink-soft); font-size: var(--sm); line-height: var(--lh-read); white-space: pre-wrap; overflow-wrap: anywhere; }
 .did-facts { margin-top: 3px; font-size: var(--xs); color: var(--ink-muted); }
 .did-facts .unsure { font-weight: 700; color: var(--waiting-ink); }
 .pcard.did .did-acts { opacity: 1; flex: none; display: grid; grid-auto-flow: column; align-content: center; justify-items: end; column-gap: 4px; row-gap: 2px; padding: 12px 14px 12px 0; }
@@ -15233,12 +16159,12 @@ button.chip-file {
 .did-coverage { margin: 0 auto; max-width: 34em; text-align: center; font-size: var(--xs); color: var(--ink-muted); line-height: var(--lh-read); }
 .did-morning { margin: 4px 0 0 2px; }
 @media (max-width: 640px) {
-  .pcard.did { flex-wrap: wrap; }
+  .pcard.did > .did-main { grid-row: 1 / span 2; }
+  .pcard.did > .did-acts { grid-column: 1 / -1; grid-row: 3; }
   .pcard.did .did-acts { width: 100%; grid-auto-flow: row; display: flex; flex-wrap: wrap; justify-content: flex-end; padding: 0 12px 10px 12px; margin-top: -4px; }
   .did-time { width: 32px; }
   .did-main { gap: 10px; }
   .did-until { margin-right: auto; }
-  .pcard.did .pl1 { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .did-empty img { animation: none; } }
 /* ---------- D301: WeChat in Settings › Chat apps (channels.tsx WechatCard) ---------- */
@@ -15293,6 +16219,55 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   padding-top: 12px;
   padding-bottom: 12px;
 }
+/* Batch B: a resting row is one normal row (68, as every set-row): its stone, its name, one quiet
+   second line, and 正在聊 and the chevron at its trailing edge. The whole row opens its edit. */
+.partners-set .partner-row:not(.partner-editing):not(.partner-removing) {
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  /* Settings P1: room above and below, so a wrapped line never touches the row's rules; a
+     resting row is still 68 (the content's 52 plus this). */
+  padding: var(--s1) var(--s4);
+}
+.partners-set .partner-row:not(.partner-editing):not(.partner-removing) > .g-row-act {
+  flex: 1;
+  min-height: calc(68px - 2 * var(--s1));
+  padding: 0;
+  margin: 0;
+}
+.partners-set .partner-tail {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-inline-start: auto;
+  color: var(--ink-muted);
+}
+/* D975: a row the person drags lifts onto the floating clay; the rows it
+   passes part on Snappy. The grip is the shared .drag-grip. */
+.partners-set .partner-row.drag-shift { transition: transform var(--t-fast) var(--ease); }
+.partners-set .partner-row.dragging {
+  position: relative;
+  z-index: 4;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--floating), var(--base);
+  user-select: none;
+  cursor: grabbing;
+}
+.partners-set .partner-row .drag-grip { margin-inline: var(--s1) calc(-1 * var(--s2)); }
+/* The trailing state word is the row's, one size smaller than a card's; and the second line's
+   facts sit closer, so 默认 / Default stays on that one quiet line at 390. */
+.partners-set .partner-tail .tag { padding: 2px var(--s2); font-size: var(--xs); }
+/* Settings P1: under ~360 正在聊 / Talking now stands under the name, not at the trailing edge,
+   where it squeezed the words beside it to one a line at 320. */
+.partners-set .partner-talking-under { display: none; }
+.partners-set .partner-talking-under .tag { padding: 2px var(--s2); font-size: var(--xs); align-self: flex-start; }
+@media (max-width: 359px) {
+  .partners-set .partner-talking-under { display: flex; }
+  .partners-set .partner-talking-tail { display: none; }
+}
+.partners-set .partner-thinks .facts { column-gap: var(--s1); }
 .partners-set .partner-top {
   display: flex;
   align-items: center;
@@ -15567,6 +16542,26 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
 .recall-line .recall-words { min-width: 0; overflow-wrap: anywhere; }
 .recall-line .chev { flex: none; opacity: 0.7; }
 .recall-line:hover, .recall-line:focus-visible { color: var(--ink-soft); background: var(--sunken); }
+/* D822: memTalk's one offer under the first 想起了 from another AI tool: its words on the
+   recall line's text edge (4 + the notebook's 16 + 6 inside the same side margin), its two text
+   actions after them. */
+.memtalk-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s4);
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 0 0 0 26px;
+  font-size: var(--sm);
+  line-height: var(--lh-read);
+  color: var(--ink-muted);
+}
+.memtalk-offer-words { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+/* mem-polish-1207: the first action's words stand on the offer's text edge when the pair wraps under
+   the words on a phone (its 10px side padding pulled back, as .mem-ask's), not 10px in. */
+.memtalk-offer-acts { display: inline-flex; align-items: center; gap: var(--s4); margin-inline-start: -10px; }
+.memtalk-offer.done { margin-bottom: 0; }
 .recall-sheet, .learned-sheet {
   position: fixed;
   z-index: 21;
@@ -15620,6 +16615,11 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
 .mem-past-pair > small { color: var(--ink-soft); overflow-wrap: anywhere; }
 .mem-past-pair .mem-past-who { color: var(--ink-muted); }
 .chat-foot.mem-item-past { align-items: flex-start; }
+/* D799: a past conversation's card shows the lines its answer leaned on, each with who said it
+   (你 / the tool): a quiet two-column exchange under the facts, the words at three lines at most. */
+.recall-said { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s3); margin: var(--s2) 0 0; padding: var(--s2) 0 0; border-top: 1px solid var(--line-soft); font-size: var(--sm); line-height: var(--lh-read); }
+.recall-said dt { color: var(--ink-muted); font-weight: 700; }
+.recall-said dd { margin: 0; color: var(--ink-soft); overflow-wrap: anywhere; text-wrap: pretty; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 
 .learned-fix { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .learned-fix input { width: 100%; box-sizing: border-box; height: max(40px, 2.5rem); padding: 0 12px; border: 0; border-radius: var(--r-md); background: var(--bg); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--line); }
@@ -16009,7 +17009,7 @@ svg .wave.w2.on {
 /* Each small link or chip keeps how it looks; an invisible box around it takes the tap, 44 tall
    where the space around it allows. The boxes position at zero specificity (:where), so a rule
    that places one of these elsewhere still wins. */
-:where(.top .who .name, .top .who button.sum, .recall-line, .inline-link, .turns .work-head, .strip .cell, .lens-tabs .lens-row, .decision .asker, .fold-line, .past-link, .btn.sm, .pchip, .ach, .set-back, .info-btn, .bench-toggle) {
+:where(.top .who .name, .top .who button.sum, .recall-line, .inline-link, .turns .work-head, .strip .cell, .lens-tabs .lens-row, .decision .asker, .askq > .asker.keep-ask, .fold-line, .past-link, .btn.sm, .pchip, .ach, .set-back, .info-btn, .bench-toggle) {
   position: relative;
 }
 .top .who .name::before,
@@ -16020,6 +17020,7 @@ svg .wave.w2.on {
 .strip .cell::before,
 .lens-tabs .lens-row::before,
 .decision .asker::before,
+.askq > .asker.keep-ask::before,
 .fold-line::before,
 .past-link::before,
 .btn.sm::before,
@@ -16050,7 +17051,8 @@ svg .wave.w2.on {
 .btn.sm::before,
 .pchip::before,
 .set-back::before { inset: -4px 0; }
-.decision .asker::before { inset: -10px 0; }
+.decision .asker::before,
+.askq > .asker.keep-ask::before { inset: -10px 0; }
 .fold-line::before { inset: -6px 0; }
 .past-link::before { inset: -3px 0; }
 .ach::before,
@@ -16195,6 +17197,18 @@ svg .wave.w2.on {
 /* D669 (#4): the failed word and its one action, on their own row under what was noted. */
 .noted-failed-row { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .noted-line.undone .mk { color: var(--ink-muted); }
+/* A Noted or setting line on a narrow screen: the words shrink and wrap, the one action never wraps and
+   stays beside the words' last line (it had dropped onto a line of its own at 390, orphaned from its label).
+   The words don't grow, so on a wide screen the action still sits just after them. A refused undo keeps
+   its own row (D669). */
+.noted-line { flex-wrap: nowrap; align-items: last baseline; }
+.noted-line:has(> .noted-failed-row) { flex-wrap: wrap; align-items: center; }
+.noted-line > .mk,
+.noted-line > .nq { flex: 0 1 auto; min-width: 0; }
+.noted-line > .qlink { flex-shrink: 0; white-space: nowrap; overflow-wrap: normal; }
+/* D866: a setting line's value (开着, Compact, This one: Off) is a few words that never
+   break; the setting's name is what shrinks and wraps. */
+.set-said > .nq { flex-shrink: 0; white-space: nowrap; }
 
 /* D329: the Nowledge Mem app closed: its sentence, then the one way to open it, under the head. */
 .mem-closed-line { color: var(--ink-muted); line-height: 1.5; }
@@ -17034,6 +18048,19 @@ svg .wave.w2.on {
   padding: 0 4px;
   min-height: 32px;
 }
+/* Settings pass 5: the count at the head's right end, as on the Mac; its words end on the card's
+   right text edge (the link's own 4px pad hangs outside), and it never wraps or gives way. */
+.chat-head .todo-count-link {
+  flex: none;
+  margin-right: -4px;
+  min-height: 44px;
+  font-size: var(--sm);
+  font-weight: 600;
+}
+.chat-head .todo-count-none {
+  flex: none;
+  margin-top: 0;
+}
 .room-phone .todo-chips {
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -17090,15 +18117,28 @@ svg .wave.w2.on {
 .lend-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
 .lend-steps li { counter-increment: step; display: flex; align-items: center; gap: var(--s2); font-size: var(--sm); font-weight: 700; line-height: 1.35; color: var(--ink); }
 .lend-steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-sunken); color: var(--ink-soft); font-size: var(--sm); font-weight: 800; }
-.lend-copy.line { background: var(--ink); padding: var(--s2) var(--s2) var(--s2) var(--s4); }
+.lend-copy.line { background: var(--cmd-ground); padding: var(--s2) var(--s2) var(--s2) var(--s4); }
 .lend-copy.line .prompt { flex: none; font-family: var(--mono); font-size: var(--sm); line-height: 1.5; font-weight: 800; color: var(--accent); }
-.lend-copy.line code { color: var(--bg); font-size: var(--sm); font-weight: 700; }
+.lend-copy.line code { color: var(--cmd-ink); font-size: var(--sm); font-weight: 700; overflow-wrap: break-word; } /* a shell line breaks at its spaces, never inside a URL */
 .lend-copy.ghost { min-height: 64px; background: var(--surface-sunken); }
 .lend-copy.check code { font-size: var(--xs); }
+/* Settings P1: under ~360 a line to run stays one row: the command takes the flexible width and
+   scrolls in its own box (never wraps mid-command), Copy at the row's right edge, centred. */
+@media (max-width: 359px) {
+  .lend-copy.line { flex-wrap: nowrap; align-items: center; }
+  .lend-copy.line .lend-cmd { flex: 1 1 auto; min-width: 0; align-items: baseline; }
+  .lend-copy.line code { white-space: pre; overflow-x: auto; overflow-wrap: normal; scrollbar-width: none; }
+  .lend-copy.line code wbr { display: none; }
+  /* The end fades where the line runs on, so a cut command reads as one that scrolls. */
+  .lend-copy.line code { padding-inline-end: var(--s4); -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--s5)), transparent); mask-image: linear-gradient(to right, black calc(100% - var(--s5)), transparent); }
+}
 .lend-facts { display: flex; flex-direction: column; gap: 2px; }
 .lend-same { font-size: var(--sm); line-height: 1.5; color: var(--ink); }
 .lend-say { margin: 0; text-align: center; font-size: var(--md) !important; font-weight: 700; color: var(--ink) !important; }
 .lend-acts.center { justify-content: center; }
+/* research/264 finding 7: what a phone needs before a code, said as a step: a paragraph, not a headline. */
+.lend-say.lend-why { font-size: var(--sm) !important; font-weight: 500; line-height: 1.55; color: var(--ink-soft) !important; text-wrap: pretty; max-width: 34em; margin-inline: auto; }
+.lend-anywhere { width: 100%; text-align: left; }
 .pair-card { display: flex; align-items: center; gap: var(--s4); padding: var(--s4); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--base); }
 .pair-card .call-qr { flex: none; width: 144px; height: 144px; }
 .pair-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); }
@@ -17961,11 +19001,9 @@ svg .wave.w2.on {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.trust.own li svg {
-  stroke: var(--done-ink);
-}
+.trust.own li svg,
 .trust.asks li svg {
-  stroke: var(--needs-ink);
+  stroke: var(--ink-muted);
 }
 /* D413: 不用问我的 / Without asking, the third list: what, where and their words, each its own line. */
 .trust.without .grow {
@@ -18097,6 +19135,17 @@ textarea.wmem-paste { display: block; box-sizing: border-box; height: auto; widt
 .later-times .nt-chip.on { background: var(--surface-sunken); box-shadow: none; color: var(--ink-soft); font-weight: 500; }
 .later-clock { width: 72px; min-height: 30px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--sm); font-variant-numeric: tabular-nums; text-align: center; }
 .later-note { font-size: var(--sm); color: var(--ink-muted); line-height: 1.45; }
+/* D893: an Auto's chat-groups row opened: its own channels (each with 移除 that asks in
+   place), the find field, the channels to pick (SelectRow), and the /invite line for one the app isn't in. */
+.kg { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.kg-mine { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; }
+.kg-mine .kg-name { font-size: var(--sm); color: var(--ink); line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.kg-mine.kg-ask { flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--s2); }
+.kg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.kg-list { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
+.kg-list .select-row-words b { display: flex; align-items: center; gap: var(--s2); }
+.kg-invite { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
+@media (prefers-reduced-motion: reduce) { .kg-list .select-row:active { transform: none; } }
 /* Put off: when it asks again, Decide now beside it; back: said once above its buttons. */
 .later-away { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; min-width: 0; }
 .later-away .dl { color: var(--ink-muted); font-size: var(--sm); }
@@ -18361,7 +19410,7 @@ textarea.wmem-paste { display: block; box-sizing: border-box; height: auto; widt
 /* On a phone (and narrow): where it stopped fills the sheet, back goes to the list. */
 .pv-sheet { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; background: var(--bg); animation: rise 180ms var(--ease); }
 .pv-sheet .pv { flex: 1; width: auto; margin: 0 12px 12px; }
-.pv-sheet .pv-foot { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+.pv-sheet .pv-foot { padding-bottom: max(14px, var(--safe-bottom)); }
 .pv-sheet-head { display: flex; align-items: center; padding: calc(var(--safe-top) + 10px) 8px 8px; }
 .pv-back {
   display: inline-flex;
@@ -18455,7 +19504,7 @@ textarea.wmem-paste { display: block; box-sizing: border-box; height: auto; widt
   .past-sheet, .pv-sheet, .redo-sheet { overflow-x: clip; }
   .redo-head { padding: 18px 16px 6px 16px; }
   .redo-pick, .redo-body { padding: 6px 16px 10px; }
-  .redo-foot { padding: 10px 16px max(14px, env(safe-area-inset-bottom)); }
+  .redo-foot { padding: 10px 16px max(14px, var(--safe-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .redo-sheet, .pv-sheet, .redo-step, .pv-redo { animation: none; transition: none; }
@@ -19086,6 +20135,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 /* D404: iOS lays the keyboard over the page; the phone's sheet stands on it (keyboard.ts sets --kb). */
 @media not ((min-width: 700px) and (min-height: 640px)) {
   .sheet-frame { bottom: var(--kb, 0px); max-height: calc(88vh - var(--kb, 0px)); transition: bottom var(--t-fast) var(--ease); }
+  html.kb-moving .sheet-frame { transition: none; }
 }
 .mem-tried { color: var(--ink-soft) !important; }
 /* D296, the Mac walk of 0.0.98: the partner's word after a change, as the Mac draws it: a small clay
@@ -19426,11 +20476,16 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 .set-page.pushed .switch-how > .how { padding: 0 var(--set-in) var(--s3); margin-top: calc(-1 * var(--s3)); }
 .g-note + .how { padding: 0 var(--set-in, var(--s4)); margin: calc(-1 * var(--s1)) 0 var(--s1); }
 .lede-note + .how { margin: calc(-1 * var(--s1)) 0 var(--s1); }
+/* Batch E: the note and 怎么做到的 sit on the lede's text edge, past the face (36 + 12), never the
+   page edge: each pane's head has one left edge. */
+.set-page.pushed > .lede-note,
+.set-page.pushed .set > .lede-note { padding-left: calc(36px + var(--s3)); }
+.set-page.pushed .lede-note + .how { padding: 0 var(--set-in) var(--s1) calc(36px + var(--s3)); }
 /* D432: a pane still being read: its first group's shape, the tile a soft sunken square breathing. */
 .set-wait .wait-tile { border-radius: var(--r-sm); background: var(--surface-sunken); animation: own-pulse 1.6s var(--ease) infinite; }
 @media (prefers-reduced-motion: reduce) { .set-wait .wait-tile { animation: none; } }
 /* D432: under a pushed page's lede, 怎么做到的 keeps the lede's text edge. */
-.set-page.pushed .lede-note + .how { padding: 0 var(--set-in); }
+.set-page.pushed .lede-note + .how { padding: 0 var(--set-in) var(--s1) calc(36px + var(--s3)); }
 /* D432: on a phone, a choice that drops under its row's words takes the text column's width, as
    the default wait's does, never a short pill hanging at the right edge. */
 @media (max-width: 520px) {
@@ -20060,7 +21115,8 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 .pv-head small { flex: none; font-size: var(--xs); color: var(--ink-muted); }
 .pv-ask { font-size: var(--md); line-height: 1.45; }
 .pv-wait { font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
-.pv-under { margin: 0; text-align: center; font-size: var(--sm); font-weight: 600; line-height: 1.5; color: var(--ink-soft); animation: said-in var(--t-across) var(--ease-push); }
+/* D855: the caption stands further from the notes than they stand from each other. */
+.pv-under { margin: var(--s2) 0 0; text-align: center; font-size: var(--sm); font-weight: 600; line-height: 1.5; color: var(--ink-soft); animation: said-in var(--t-across) var(--ease-push); }
 .look-pv .pv-talk { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .pv-you { align-self: flex-end; max-width: 84%; padding: 10px 14px; border-radius: var(--bubble); background: var(--user-bubble); color: var(--on-user-bubble); font-size: var(--md); line-height: 1.5; }
 .pv-reply { align-self: flex-start; max-width: 84%; padding: 10px 14px; border-radius: var(--bubble-partner); background: var(--partner-bubble); color: var(--on-partner-bubble); box-shadow: 0 2px 0 var(--line); font-size: var(--md); line-height: 1.5; }
@@ -20091,6 +21147,10 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
   .ask .q,
   .task-head .headline { text-wrap: wrap; }
 }
+/* Settings sweep 2: a version in a row's line is one unbreakable piece. Under keep-all WebKit breaks
+   「0.7.37」 after 「0.」 whatever joins it (a word joiner or none; Chrome never does), so on the
+   iPhone Memory's 「可更新到 0.7.37」 ended a line on 「0.」. */
+.nobr { white-space: nowrap; }
 /* D447: at a larger text size the bar's line wraps between phrases, never inside one (随 / 时说),
    and the composer's hint ends in an ellipsis instead of losing its last words below the line. */
 .top .sum { word-break: keep-all; overflow-wrap: break-word; }
@@ -21321,7 +22381,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .ocard .o2.failed {
   color: var(--failed-ink);
 }
-/* D661 (research/245 §3.3 rule 4): the task's own report, before its gist exists, is the
+/* D661 (private research, 2026-11-27 §3.3 rule 4): the task's own report, before its gist exists, is the
    task's words, not the partner's: muted ink, no new colour. */
 .ocard .o2.said {
   color: var(--ink-muted);
@@ -22316,6 +23376,13 @@ html[data-text-size="large"] .brand-mark > svg {
   line-height: 1.55;
   color: var(--needs-ink);
 }
+/* research/264 finding 9: Your devices with nothing to think: the need, and its door on the same left edge. */
+.pane-says .ps-blind {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
 @media (max-width: 599px) {
   .set-brief {
     gap: 14px;
@@ -22456,6 +23523,27 @@ html[data-text-size="large"] .brand-mark > svg {
   border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: var(--base);
+}
+/* D773: the Memory row's own ask, in place on Overview: the card is the ask's ground. */
+.set-brief .sb-ask {
+  color: var(--ink);
+  font-weight: 400;
+}
+/* A column while asking: the words keep their own height (the phone's 10em basis is a width). */
+.set-brief .sb-need.asking > .sb-words,
+.set-brief.phone .sb-need.asking .sb-words {
+  flex: none;
+}
+.set-brief .sb-ask .dev-cut {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+.set-brief .sb-why {
+  flex-basis: 100%;
+  font-size: var(--sm);
+  line-height: 1.5;
+  color: var(--failed-ink);
 }
 .set-card > .quiet-hours {
   display: flex;
@@ -22928,9 +24016,20 @@ html[data-text-size="large"] .brand-mark > svg {
 /* 发现了就说 as a row: four choices at the right edge on a wide screen, one pill on a phone. */
 .pro-row { padding-left: var(--set-in, var(--s4)); }
 .pro-row .pro-pick { display: none; }
+/* Settings P3: 发现了就说 is one pill at every width, as on the Mac (每月看多少 keeps its four). */
+.pro-row.pill-only .pro-pick { display: flex; justify-content: flex-end; }
 @media (max-width: 599px) {
   .pro-row .pro-seg { display: none; }
   .pro-row .pro-pick { display: flex; justify-content: flex-end; }
+  /* D855: one rule for a row's pill on a phone. The pill stands on its title's line and the
+     note runs under both at the row's whole width, so 发现了就说's wider pill never drops under its
+     words while 够用多久's stays beside them (D618's 12rem floor measured each pill against its own
+     note). The pill's 33 is pulled into the title's line, its tap area kept. */
+  .chat-row.pro-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); row-gap: 2px; align-items: center; }
+  .chat-row.pro-row > .grow { display: contents; }
+  .chat-row.pro-row > .grow > b { grid-column: 1; grid-row: 1; min-width: 0; }
+  .chat-row.pro-row > .grow > small { grid-column: 1 / -1; grid-row: 2; }
+  .chat-row.pro-row > .pro-pick { grid-column: 2; grid-row: 1; margin-block: -5px; }
 }
 /* A card keeps the 40 tile column, so every saved thing's words start on one text edge. */
 .set-row .af-card { width: 40px; height: 28px; padding: 2px 4px; border-radius: 6px; font-size: var(--xs); }
@@ -23220,6 +24319,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .ho-title, .ho-ask, .pile-why { overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .ho-sheet { bottom: var(--kb, 0px); transition: bottom var(--t-fast) var(--ease); }
+  html.kb-moving .ho-sheet { transition: none; }
   .ho-sheet.thin .ho-foot { padding-bottom: calc(14px + max(0px, var(--safe-bottom) - var(--kb, 0px))); }
   .ho-sheet .ho-item > .ho-note-link.corner { position: relative; }
 }
@@ -23235,6 +24335,14 @@ html[data-text-size="large"] .brand-mark > svg {
 .partners-set .partner-removing b { font-weight: 700; }
 .passed-from:disabled { cursor: default; }
 .passed-from .stone { flex: none; }
+/* Words said in a chat app and passed on: the chip, then the link that opens them there. */
+.passed-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px var(--s2); }
+/* The person's words went to another partner: who has them now, under the bubble, at its end. */
+.passed-under { display: flex; justify-content: flex-end; }
+/* It hangs from the person's words, like the asked list: closer to them than to the next message. */
+.scroll > .user + .passed-under,
+.scroll > .user-m + .passed-under { margin-top: -6px; }
+.passed-to .stone { flex: none; }
 /* D494: 你的帮手 / Your helpers: each fact its own line; the counts side by side, never joined into one string. */
 .helper-row .helper-about { color: var(--ink-soft); overflow-wrap: anywhere; }
 .helper-row .helper-state.refused { color: var(--ink-soft); }
@@ -23427,6 +24535,21 @@ html[data-text-size="large"] .brand-mark > svg {
   pointer-events: none;
 }
 .pl-rows > li:not(.pl-knob) { position: relative; }
+/* D975: the list of partners ordered by dragging a row (a finger holds it
+   first). The row held lifts onto the floating clay; the rows it passes part on Snappy; the
+   chosen pebble glides to where it will land. */
+.pl-item { display: flex; align-items: center; }
+.pl-item > .pl-row { flex: 1 1 auto; min-width: 0; }
+.pl-item.drag-shift { transition: transform var(--t-fast) var(--ease); }
+.pl-item.dragging {
+  z-index: 4;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--floating), var(--base);
+  user-select: none;
+}
+.pl-item.dragging .pl-row { cursor: grabbing; }
+.pl-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .pl-row {
   display: flex;
   align-items: center;
@@ -23514,6 +24637,7 @@ html[data-text-size="large"] .brand-mark > svg {
 @media (prefers-reduced-motion: reduce) {
   .pl-knob, .pl-hop { transition: none; }
   .pl-hop.on, .pl-breathe, .pl-breathe .shut { animation: none; }
+  .partners-set .partner-row.drag-shift, .pl-item.drag-shift { transition: none; }
 }
 .pl-words {
   flex: 1 1 auto;
@@ -23537,6 +24661,39 @@ html[data-text-size="large"] .brand-mark > svg {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Issue 407 (D810): the quiet "new" dot (NewDot): words of a partner's own not read yet. 8 round in the soft ink,
+   never a state's colour (the accent is the needs-you dot's) and never a number; no glow, no motion.
+   Wide, it sits at the row's trailing edge on the name line's middle (the name cut before it); where the list has no line for it (slim,
+   thin) and in the bar's stack, it rides the face's top-left shoulder (the count's is the top-right),
+   ringed in the ground it sits on. */
+.pl-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.pl-head > .pl-name { flex: 1 1 auto; min-width: 0; }
+.pl-head > .new-dot { margin-inline-start: auto; }
+.new-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-soft);
+}
+.new-dot.on-face {
+  position: absolute;
+  top: 3px;
+  left: 1px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.pl-row.on .new-dot.on-face { box-shadow: 0 0 0 2px var(--surface); }
+.pl-face > .new-dot { display: none; }
+.pane.partners.slim .pl-face > .new-dot,
+.pane.partners.thin .pl-face > .new-dot { display: block; }
+.pane.partners.slim .pl-head > .new-dot,
+.pane.partners.thin .pl-head > .new-dot { display: none; }
+.pane.partners.thin .pl-face > .new-dot { top: -4px; left: -5px; }
 /* D517: a window from 1000 to 1359 (On hand stands beside): each figure with its name under it, so
    the slim list reads by itself; the last lines wait for a wider window. */
 @media (min-width: 1000px) and (max-width: 1359px) {
@@ -23548,6 +24705,8 @@ html[data-text-size="large"] .brand-mark > svg {
   .pane.partners .pl-words { flex: none; align-items: center; max-width: 100%; }
   .pane.partners .pl-name { font-size: 0.6875rem; max-width: 76px; text-align: center; }
   .pane.partners .pl-last { display: none; }
+  .pane.partners .pl-face > .new-dot { display: block; }
+  .pane.partners .pl-head > .new-dot { display: none; }
 }
 /* D541: the same slim list from 700 to 999 (an iPad upright, a foldable open): a rail flush with the
    window's left edge as from 1000, its rule running the window's height; the conversation beside it
@@ -23637,12 +24796,15 @@ html[data-text-size="large"] .brand-mark > svg {
   border-radius: 50%;
 }
 .pb-face.shown img { width: 40px; height: 40px; }
-.pb-face + .pb-face { margin-inline-start: -7px; }
-.pb-face.shown + .pb-face { margin-inline-start: -10px; }
-.pb-face + .pb-face.shown { margin-inline-start: -10px; }
-.pb-face:nth-child(1) { z-index: 3; }
-.pb-face:nth-child(2) { z-index: 2; }
-.pb-face:nth-child(3) { z-index: 1; }
+.pb-slot { position: relative; display: inline-flex; flex: none; }
+.pb-slot + .pb-slot { margin-inline-start: -7px; }
+.pb-slot.shown + .pb-slot { margin-inline-start: -10px; }
+.pb-slot + .pb-slot.shown { margin-inline-start: -10px; }
+.pb-slot:nth-child(1) { z-index: 3; }
+.pb-slot:nth-child(2) { z-index: 2; }
+.pb-slot:nth-child(3) { z-index: 1; }
+/* Issue 407 (D810): in the stack the faces overlap, so a face's dot sits centred under it, clear of its neighbours and of the count on the stack's shoulder. */
+.pb-slot > .new-dot.on-face { top: auto; bottom: -7px; left: 50%; width: 6px; height: 6px; transform: translateX(-50%); box-shadow: none; }
 /* D565: the figure is fitted whole inside its 24-point disc, never cropped by the ring. */
 .pb-face img { width: 22px; height: 22px; object-fit: contain; object-position: 50% 100%; margin-top: 0; }
 .top .partners-back .pb-chev { width: 16px; height: 16px; margin-inline-end: 2px; }
@@ -23753,12 +24915,30 @@ html[data-text-size="large"] .brand-mark > svg {
   line-height: 1.4;
   color: var(--ink);
 }
+/* D929: the facts and the tally are one line. Each fact stays whole: one that doesn't fit wraps
+   onto a line that is never shown, so a narrow card says fewer facts, never half of one (its page
+   says them all). */
 .kp-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  column-gap: 12px;
+  row-gap: 0;
+  min-width: 0;
+  max-height: 1.45em;
+  overflow: hidden;
+  line-height: 1.45;
+  white-space: nowrap;
   font-size: var(--sm);
   color: var(--ink-muted);
+}
+.kp-facts .kp-tally {
+  display: contents;
+}
+.kp-facts > span,
+.kp-facts .kp-tally > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kp-facts .needs {
   color: var(--needs-ink);
@@ -23778,6 +24958,32 @@ html[data-text-size="large"] .brand-mark > svg {
   font-size: var(--sm);
   color: var(--ink-soft);
   line-height: 1.5;
+  /* D915: one line on the sheet; the whole is on its page. */
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* D915: an item of 等你 with no card of its own, in the question card's shape. */
+.need-item > p {
+  margin: 0;
+}
+.need-item .ni-why {
+  font-size: var(--sm);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.need-item .asker.ni-partner {
+  cursor: default;
+}
+.need-item .asker.ni-partner:active {
+  text-decoration: none;
 }
 .kp-line.late {
   color: var(--needs-ink);
@@ -24287,6 +25493,10 @@ html[data-text-size="large"] .brand-mark > svg {
   cursor: pointer;
   transition: background-color var(--t-hover) ease-out;
 }
+/* D829: the same row as a link to a page elsewhere (a Keep's file on GitHub): never underlined. */
+a.edit-row.er-btn {
+  text-decoration: none;
+}
 /* Its hairline runs on the card's text edges, straight, under the rounded fill. */
 .edit-row.er-btn::after {
   content: "";
@@ -24339,6 +25549,30 @@ html[data-text-size="large"] .brand-mark > svg {
 }
 .edit-row .v.m {
   color: var(--ink-muted);
+}
+/* D831 (design/auto.md §5.5): 规则写在 / Rules live in is one row, and under it one more
+   quiet line says how the Auto stands against that file (a PR is the shared link, each named field
+   its own element); nothing when it runs as written. The note carries the row group's hairline. */
+.kp-rules .er-file {
+  border-bottom: 1px solid var(--line-soft);
+}
+.kp-rules .er-file:not(:has(~ .edit-row)) {
+  border-bottom: 0;
+}
+.kp-rules .er-note {
+  margin: -8px 0 0;
+  padding: 0 0 12px;
+  font-size: var(--sm);
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+.kp-rules .er-note .tlink {
+  color: var(--ink);
+}
+.kp-rules .er-note .tlink:hover,
+.kp-rules .er-note .tlink:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .edit-row.open {
   gap: var(--s2);
@@ -24607,7 +25841,8 @@ html[data-text-size="large"] .brand-mark > svg {
   padding: 0 12px;
 }
 /* D519: every row the same height (two title lines and its line), the open one the knob. */
-.kp-rail .k {
+:is(.kp-rail, .kp-rows) .k {
+  width: 100%;
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   gap: 10px;
@@ -24622,20 +25857,20 @@ html[data-text-size="large"] .brand-mark > svg {
   text-align: left;
   cursor: pointer;
 }
-.kp-rail .k.on {
+:is(.kp-rail, .kp-rows) .k.on {
   background: var(--surface);
   box-shadow: var(--knob);
 }
-.kp-rail .kp-rtx {
+:is(.kp-rail, .kp-rows) .kp-rtx {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
-.kp-rail .k:not(.on):hover {
+:is(.kp-rail, .kp-rows) .k:not(.on):hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
-.kp-rail .t {
+:is(.kp-rail, .kp-rows) .t {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -24646,7 +25881,7 @@ html[data-text-size="large"] .brand-mark > svg {
   color: var(--ink);
   overflow-wrap: break-word;
 }
-.kp-rail .l {
+:is(.kp-rail, .kp-rows) .l {
   font-size: var(--xs);
   line-height: 1.4;
   color: var(--ink-muted);
@@ -24654,9 +25889,29 @@ html[data-text-size="large"] .brand-mark > svg {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.kp-rail .l.needs {
+:is(.kp-rail, .kp-rows) .l.needs {
   color: var(--needs-ink);
   font-weight: 600;
+}
+/* D966 (a): an Auto in the rail beside a task is the rail's own row: the task rows' padding, rhythm
+   and title, its mark where a row has its face. */
+.kp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kp-rows .k {
+  grid-template-columns: minmax(0, 1fr) 24px;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 12px;
+}
+.kp-rows .t {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 @media (max-width: 1119px) {
   .kp-rail {
@@ -24794,7 +26049,7 @@ html[data-text-size="large"] .brand-mark > svg {
 @media (max-width: 360px) {
   .top:has(.partners-back) .who-face { display: none; }
   /* D541: the narrowest phones keep one of the others' figures (the stack's top), with the number. */
-  .top .partners-back .pb-face:nth-child(n + 2) { display: none; }
+  .top .partners-back .pb-slot:nth-child(n + 2) { display: none; }
   .top:has(.partners-back) .who-words { min-width: 0; }
 }
 /* D521: the shared TrayRow and IconBtn (controls.tsx): one dense quiet row of a tray, a drawn glyph as a button. */
@@ -25398,6 +26653,26 @@ button.tray-main:focus-visible,
   color: var(--ink-muted);
 }
 .mp-k { display: inline-flex; align-items: center; gap: 4px; }
+/* D782: the agent's own catalog still being read under a list that already stands: one quiet
+   line at the foot (the keys' footer on a wide screen, the sheet's own foot on a phone). */
+.mp-more {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--xs);
+  color: var(--ink-muted);
+}
+.mp-more .mp-breath { width: 10px; height: 10px; border-radius: 3px; }
+/* The keys' footer stands over the rows' foot: a row walked to stops above it, not behind it. */
+.mention-pop .mp-row { scroll-margin-bottom: 64px; }
+.mention-pop.sheet .mp-more {
+  position: sticky;
+  bottom: -6px;
+  background: var(--surface);
+  padding: 8px 10px;
+  border-top: 1px solid var(--line-soft);
+}
 .mp-k kbd {
   min-width: 18px;
   padding: 0 4px;
@@ -25898,7 +27173,7 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
      there, its label says where it goes. */
   .top .partners-back { min-width: 44px; margin-inline-start: -6px; margin-inline-end: 0; padding: 0 4px; }
   .top .partners-back .pb-chev { display: none; }
-  .top .partners-back .pb-face:nth-child(n + 3) { display: none; }
+  .top .partners-back .pb-slot:nth-child(n + 3) { display: none; }
   .top .partners-back .pb-faces:has(> .pl-n) { margin-inline-end: 12px; }
 }
 
@@ -26444,6 +27719,31 @@ html.kb #app {
    frames are tinted by --clay as the pebble's are; the sprout's come ready in each clay (its leaves
    stay green), so no filter touches them. */
 img[src*="art/fig/"] { filter: var(--clay, none); }
+img[src*="art/custom-fig/"] { filter: var(--clay, none); }
+/* Issue 374, D791 (b): a custom figure with no frame for its state stands as its idle and wears the
+   state's drawn mark on its shoulder, a clay pebble in the state's own surface and ink (the count
+   pebble's shape, .pl-n); resting, the idle is faded as anything down is (D374). */
+.avatar > .pose-mark {
+  left: auto;
+  bottom: auto;
+  top: 0;
+  right: -4%;
+  opacity: 1;
+  width: max(14px, 32%);
+  height: max(14px, 32%);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pm-surface);
+  color: var(--pm-ink);
+  box-shadow: 0 0 0 1.5px var(--bg), 0 2px 0 1.5px color-mix(in srgb, var(--pm-surface) 60%, var(--pm-ink));
+}
+.avatar > .pose-mark svg { width: 62%; height: 62%; }
+.avatar > .pose-mark.k-needsyou { --pm-surface: var(--needs-surface); --pm-ink: var(--needs-ink); }
+.avatar > .pose-mark.k-working { --pm-surface: var(--working-surface); --pm-ink: var(--working-ink); }
+.avatar > .pose-mark.k-waiting { --pm-surface: var(--waiting-surface); --pm-ink: var(--waiting-ink); }
+.avatar > .pose-mark.k-done { --pm-surface: var(--done-surface); --pm-ink: var(--done-ink); }
+.avatar.stand-faded img { filter: var(--faded-art); }
 img[src*="art/fig/sprout"] { filter: none !important; }
 /* The six as a 3 × 2 grid above the colours, as on the Mac. */
 /* The shared choices' clay (D76, D161, .seg): a sunken track; the chosen one a white surface standing
@@ -26457,6 +27757,15 @@ img[src*="art/fig/sprout"] { filter: none !important; }
   border-radius: var(--r-md);
   background: var(--surface-sunken);
 }
+/* D956 (issue 588): with figures of the person's own, two groups under 它的样子: the person's
+   own first, up to four a row (three on a phone), each chip wider so its folder's name takes two
+   lines before it is cut; then the six, 3 × 2 as always. Never one wall of every figure. */
+.fig-groups { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
+.fig-groups > .fig-group { color: var(--ink-muted); }
+.fig-groups > .fig-pick + .fig-group { margin-top: var(--s1); }
+.fig-pick.yours { grid-template-columns: repeat(var(--n, 4), 80px); }
+.fig-pick.yours .fig-name { white-space: normal; max-width: 72px; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@media (max-width: 480px) { .fig-pick.yours { grid-template-columns: repeat(var(--n-narrow, 3), 76px); } }
 .partners-set .partner-row > .fig-pick,
 .partners-set .partner-row > .said-line { margin-inline-start: 52px; }
 /* D582: the figure and the colours, opened by 改一下 / Change: under the name's edge, each with its
@@ -26471,9 +27780,18 @@ img[src*="art/fig/sprout"] { filter: none !important; }
 }
 .partners-set .partner-edit > .small { color: var(--ink-muted); }
 .partners-set .partner-edit > .small + .fig-pick,
-.partners-set .partner-edit > .small + .look-pick { margin-top: calc(-1 * var(--s1)); }
+.partners-set .partner-edit > .small + .look-pick,
+.partners-set .partner-edit > .small + .partner-look-line,
+.partners-set .partner-looks > .small + .look-pick { margin-top: calc(-1 * var(--s1)); }
+/* D956 (issue 588): the look it has in words, then 换个样子 / Change look on the same line; the
+   figures and the colours open under it with the same enter. */
+.partners-set .partner-look-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s1); min-height: 32px; }
+.partners-set .partner-look-now { font-weight: 700; color: var(--ink); }
+.partners-set .partner-looks { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); animation: dc-enter 220ms var(--ease) both; }
+.partners-set .partner-looks > .small { color: var(--ink-muted); }
 @media (prefers-reduced-motion: reduce) {
-  .partners-set .partner-edit { animation: none; }
+  .partners-set .partner-edit,
+  .partners-set .partner-looks { animation: none; }
 }
 .partners-set .partner-row > .said-line { padding: 0; }
 .fig-chip {
@@ -26495,7 +27813,7 @@ img[src*="art/fig/sprout"] { filter: none !important; }
 .fig-chip:not(.on):active { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .fig-chip.on { background: var(--surface); box-shadow: 0 2px 0 var(--line-2); color: var(--ink); font-weight: 700; }
 .fig-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.fig-name { line-height: 1.2; white-space: nowrap; }
+.fig-name { line-height: 1.2; white-space: nowrap; max-width: 58px; overflow: hidden; text-overflow: ellipsis; }
 /* The meeting: the six on the paper, breathing and blinking out of step; the chosen raised, a tap
    hops it forward; its name and air beneath. */
 .meet { display: flex; flex-direction: column; gap: var(--s2); }
@@ -26609,6 +27927,9 @@ img[src*="art/fig/sprout"] { filter: none !important; }
 .fc-keep > .mk-trouble .mk-fail { padding-inline-start: 9px; }
 .mk-line .btn.text.sm { padding-inline: 8px; color: var(--ink-soft); }
 .mk-line .btn.text.sm.mk-fix { color: var(--ink); }
+/* D803 (D575 (c)): Settings › Memory's 文件存到哪 / Where files are kept: D575's own answers under the
+   question's sentence, their words on the row's text edge (mk-line steps back by a text button's padding). */
+.chat-row .mem-place-ask { margin-top: var(--s1); gap: var(--s1); }
 .mk-raw { margin: 0 0 var(--s2); padding-inline-start: 1px; color: var(--ink-muted); font-size: var(--xs); line-height: 1.5; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .fv-trouble { flex: none; padding: 4px 20px 0; background: var(--surface); box-shadow: 0 -1px 0 var(--line); animation: pop-in var(--t-med) var(--spring); }
 .fv-trouble + .fv-bar { box-shadow: none; }
@@ -26803,9 +28124,12 @@ img[src*="art/fig/sprout"] { filter: none !important; }
   color: var(--ink);
   -webkit-user-select: all;
   user-select: all;
-  /* D607: a one-time code wraps in its own well; Copy keeps its place at the right. */
-  white-space: normal;
+  /* D607: a one-time code stays in its own well; Copy keeps its place at the right. Settings P1:
+     the code never wraps (8694- / B656 at 320 read as two codes); a long one scrolls in its well. */
+  white-space: nowrap;
   overflow-wrap: anywhere;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .otc .btn {
   flex: none;
@@ -26848,6 +28172,12 @@ img[src*="art/fig/sprout"] { filter: none !important; }
     font-size: 1.5rem;
     letter-spacing: 0.06em;
   }
+}
+/* Settings P1: under ~360 the code's size follows the width, so the code and Copy share one row
+   (8694-B656 beside Copy in a card at 320). */
+@media (max-width: 359px) {
+  .otc { gap: var(--s2); }
+  .otc code { font-size: clamp(1rem, 5.6vw, 1.5rem); }
 }
 
 /* D611: a computer's Ducter folder row: the move in flight and the tasks that keep it from moving. */
@@ -27173,7 +28503,7 @@ button.fd-link,
   .import-remove-ask { padding-left: var(--s4); padding-right: var(--s4); }
 }
 
-/* D662 (research/245 §3.5): 列表 / List — the same board as one dense table. 32 pt a row,
+/* D662 (private research, 2026-11-27 §3.5): 列表 / List — the same board as one dense table. 32 pt a row,
    13/600 title and 12 for the rest; every fact its own cell (PR and CI never dot-joined); the
    filter chips and the selection bar are the shared controls. */
 .onhand-list-table {
@@ -27507,6 +28837,9 @@ button.fd-link,
 }
 .find-field > svg {
   flex: none;
+  /* The gap runs from the lens's ink, not its 16 box: the handle's round end reaches 14.35
+     (13.5 and half the 1.7 stroke), so the box's last 1.65 is blank. */
+  margin-right: -1.65px;
 }
 .find-field input {
   flex: 1;
@@ -27674,6 +29007,8 @@ button.fd-link,
 .setup-step p { font-weight: 600; }
 .setup-step .grow small { display: block; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); text-wrap: pretty; }
 .setup-step .grow > .btn { align-self: flex-start; }
+/* mem-pane: a long label (Get a connect link from Nowledge Mem at 390) wraps inside the step's edge, never past it. */
+.setup-step .grow > .btn:not(.text), .setup-step .setup-acts > .btn:not(.text) { max-width: 100%; white-space: normal; text-wrap: balance; text-align: center; }
 .setup-step .grow > .btn.text { margin-inline-start: -10px; }
 .setup-step .setup-mark { transition: background-color var(--snappy, 120ms) var(--ease), color var(--snappy, 120ms) var(--ease); }
 .setup-step.look-done .setup-mark { background: var(--done-surface); color: var(--done-ink); box-shadow: 0 2px 0 color-mix(in srgb, var(--done-ink) 22%, var(--done-surface)); }
@@ -27691,6 +29026,35 @@ button.fd-link,
 .setup-step .setup-picks { display: flex; flex-direction: column; gap: var(--s1); width: 100%; max-width: 32rem; }
 /* A quiet link in a step lines its words up with the step's text (its padding is for the hover, D554). */
 .setup-step .grow .btn.text { margin-inline-start: -10px; }
+/* D865: 去注册 / Sign up as running words at the end of the line that says an account is
+   needed: the step keeps the list's rhythm (a 44 row of its own made the gap before the next step
+   larger than the others). The words are the step's ink and weight, underlined on hover; an
+   invisible box keeps a finger's 44 (D311). */
+.setup-step .setup-signup .tlink {
+  position: relative;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.setup-step .setup-signup .tlink:hover,
+.setup-step .setup-signup .tlink:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.setup-step .setup-signup .tlink::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 22px);
+  bottom: calc(50% - 22px);
+  left: calc(-1 * var(--s1));
+  right: calc(-1 * var(--s1));
+}
+.setup-step .setup-signup .tlink .btn-chev {
+  margin-inline-start: 2px;
+  vertical-align: -1px;
+}
 .chat-head .setup-checking { display: inline-flex; align-items: center; gap: var(--s2); }
 @media (prefers-reduced-motion: reduce) { .setup-step .setup-mark { transition: none; } }
 /* D670: the Available list, the app's own icon, and the plugin repositories. */
@@ -27740,13 +29104,88 @@ button.fd-link,
   .import-avail-acts { flex: 1 1 100%; justify-content: flex-end; }
 }
 
-/* D673 (research/248 phase 1): an installed theme's mark (five of its colours) and its
+/* D673 (private research, 2026-11-28) phase 1): an installed theme's mark (five of its colours) and its
    consent card. The tile mirrors the Mac's clay tile (D622); each fact is its own line. */
-.theme-tile { display: inline-flex; gap: var(--s1); padding: var(--s1); border-radius: var(--r-sm); border: 2px solid var(--ink); flex: none; box-sizing: border-box; }
-.theme-tile i { width: 18px; height: 36px; border-radius: 6px; border: 1px solid var(--line); box-sizing: border-box; }
-@media (max-width: 480px) { .theme-tile { gap: 3px; } .theme-tile i { width: 13px; height: 30px; border-radius: 5px; } }
-.theme-row + .theme-row { border-top: 1px solid var(--line-soft); }
+/* D802: Look and sound's looks as one row of tiles (LookTiles; the Mac's lookTiles): each the
+   look's own window in miniature (Plugins' card drawing in its --mw-* paper, the words as their
+   bubbles' shapes), its name under it; the look in use ringed in accent (2 px ring, 2 px air, its
+   room always kept so choosing never moves a tile), its name in ink 700. Hover lifts 2 px on the
+   snappy curve, press sinks for 70 ms, focus shows the accent ring at half strength; reduced motion
+   keeps the colours only. A look that can't be worn is grey by colour (D374). */
+.look-tiles-row { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--set-in, var(--s4)); }
+.look-tiles { display: flex; flex-wrap: wrap; gap: var(--s4); }
+.look-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: 144px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--t-fast) var(--ease);
+}
+.lt-frame {
+  display: block;
+  box-sizing: border-box;
+  width: 144px;
+  height: 94px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: calc(var(--r-md) + 4px);
+  transition: border-color var(--t-fast) var(--ease);
+}
+.look-tile.on .lt-frame { border-color: var(--accent); }
+@media (hover: hover) {
+  .look-tile:not(.on):hover { transform: translateY(-2px); }
+  .look-tile:not(.on):hover .lt-frame { border-color: var(--line-2); }
+}
+.look-tile:active { transform: translateY(1px); transition-duration: var(--t-press); }
+.look-tile:focus-visible { outline: none; }
+.look-tile:focus-visible .lt-frame { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.look-tile.on:focus-visible .lt-frame { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.lt-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-sizing: border-box;
+  width: 136px;
+  height: 86px;
+  padding: 10px var(--s3) var(--s2);
+  border-radius: var(--r-md);
+  background: var(--mw-bg);
+  box-shadow: inset 0 0 0 1px var(--mw-line), var(--drop);
+  overflow: hidden;
+}
+.lt-you { display: block; align-self: flex-end; width: 42%; height: 12px; border-radius: 6px; background: var(--mw-user); }
+.lt-them { display: flex; flex: 1; align-items: flex-end; gap: 6px; min-height: 0; }
+.lt-them .stone { width: 30px; height: 30px; flex: none; }
+.lt-talk { display: flex; flex-direction: column; gap: 5px; padding-bottom: 3px; }
+.lt-reply { display: block; width: 60px; height: 12px; border-radius: 6px; background: var(--mw-partner); box-shadow: inset 0 0 0 1px var(--mw-line); }
+.lt-noted { display: flex; align-items: center; gap: 3px; }
+.lt-noted svg path { fill: none; stroke: var(--mw-muted); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.lt-noted i { display: block; width: 36px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--mw-muted) 45%, transparent); }
+.lt-name { padding: 0 var(--s1); max-width: 136px; font-size: var(--sm); font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-tile.on .lt-name { color: var(--ink); font-weight: 700; }
+.lt-line { padding: 0 var(--s1); max-width: 136px; font-size: var(--xs); line-height: 1.4; color: var(--failed-ink); }
+.look-tile.faded .lt-mini { filter: var(--faded-art); }
+@media (prefers-reduced-motion: reduce) {
+  .look-tile, .lt-frame { transition: none; }
+  .look-tile:not(.on):hover, .look-tile:active { transform: none; }
+}
+/* A phone: two tiles to a row at 320 and 390, each sharing the row. */
+@media (max-width: 480px) {
+  .look-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--s3); }
+  .look-tile, .lt-frame { width: 100%; }
+  .lt-mini { width: 100%; }
+}
 .theme-consent { margin: 0 var(--set-in, var(--s4)) var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-sm); background: var(--surface-sunken); }
+.look-tiles-row .theme-consent { margin: 0; }
 .theme-consent p { margin: 0 0 var(--s2); }
 .theme-consent .row { display: flex; gap: var(--s2); align-items: center; margin-top: var(--s2); }
 
@@ -27966,24 +29405,62 @@ button.fd-link,
 }
 /* D677: the composer shows how it is steered. The chip names the agent before its model (muted, it
    steps out first in a narrow box); the quiet caps at the row's right while the box is empty
-   (「/ 能做的」, and 「⌘L 输入」 until the box has the keyboard), the caps give way to the warm offer, gone on touch and under 520; the
-   context ring warms at 70% (the waiting ink, as near), with its quiet 压缩 beside it. */
+   (「/ 能做的」, and 「⌘L 输入」 until the box has the keyboard), the caps give way to the warm offer, gone on touch and in a
+   narrow box (560, with the agent, D929); the context ring warms at 70% (the waiting ink, as near), with its quiet 压缩 beside it. */
 .ctune-chip .a { flex: none; font-weight: 500; color: var(--ink-muted); white-space: nowrap; }
 @container composer (max-width: 560px) { .composer .ctune-chip .a { display: none; } }
 .composer .cmp-hints { display: inline-flex; align-items: center; gap: var(--s3); align-self: center; margin-left: auto; color: var(--ink-muted); white-space: nowrap; }
 /* Stop and Send keep the edge; the caps take the auto margin only where they show (a hidden one,
    still a sibling, would pull Send off the edge on a phone). */
-@container composer (min-width: 521px) {
-  @media (any-pointer: fine) {
-    .composer.tiered .cmp-hints + .stop,
-    .composer.tiered .cmp-hints + .send-anchor { margin-left: var(--s3); }
-  }
+@media (any-pointer: fine) {
+  .composer.tiered .cmp-hints + .stop,
+  .composer.tiered .cmp-hints + .send-anchor { margin-left: var(--s3); }
+  .composer.tiered[data-drop~="hints"] .cmp-hints + .stop,
+  .composer.tiered[data-drop~="hints"] .cmp-hints + .send-anchor { margin-left: auto; }
 }
 .composer .cmp-hint { display: inline-flex; align-items: center; min-height: 28px; }
 .composer .cmp-hint .key-caps { flex-wrap: nowrap; }
 .composer:focus-within .cmp-hint.focus { display: none; }
 .composer.has-pop .cmp-hints { visibility: hidden; }
-@container composer (max-width: 520px) { .composer .cmp-hints { display: none; } }
+/* D929: the hints give way first, so a box narrow enough to lose the agent has lost them too. */
+@container composer (max-width: 560px) { .composer .cmp-hints { display: none; } }
+/* D929: an opened task's row stands on one centre line (buttons 44, the chip and the ring, the
+   caps) and gives way in one order, measured with everything shown (composer-fit.ts): the hints,
+   the meter's word, the agent's name, the effort's word; only then does the model's name cut, by
+   the room left, never by a cap of its own. */
+.composer.tiered { align-items: center; }
+.composer.tiered .ctune,
+.composer.tiered .ctx-anchor,
+.composer.tiered .cmp-hints { align-self: center; }
+.composer.tiered .ctune-chip { max-width: 100%; }
+.composer.tiered .ctune-chip .m { max-width: none; }
+/* The measure decides at every width, so a narrow pane keeps what fits; the blanket narrow-box
+   rules above stay for an untiered box. Under 340 the chip's name and the meter's figure still go. */
+@container composer (max-width: 560px) {
+  .composer.tiered .ctune-chip .a,
+  .composer.tiered .ctune-chip .e > span,
+  .composer.tiered .ctx-btn > .w { display: inline; }
+}
+/* Under 340 the chip is its level alone (issue 218): its words go with its name. */
+@container composer (max-width: 340px) {
+  .composer.tiered .ctune-chip .a,
+  .composer.tiered .ctune-chip .e > span,
+  .composer.tiered .ctx-btn > .w { display: none; }
+}
+@container composer (max-width: 560px) {
+  @media (any-pointer: fine) {
+    .composer.tiered .cmp-hints { display: inline-flex; }
+  }
+}
+.composer.tiered[data-drop~="hints"] .cmp-hints { display: none; }
+.composer.tiered[data-drop~="ring"] .ctx-btn:has(.pct) > .w { display: none; }
+.composer.tiered[data-drop~="agent"] .ctune-chip .a { display: none; }
+.composer.tiered[data-drop~="effort"] .ctune-chip .e > span { display: none; }
+.composer.tiered[data-drop~="effort"] .ctune-chip .e:not(:has(.lvl)) { display: none; }
+/* Measuring: the chip at its whole width for a moment, inside one layout read. */
+.composer.tiered.measuring .ctune { flex: none; max-width: none; }
+.composer.tiered.measuring .ctune-m,
+.composer.tiered.measuring .ctune-chip { max-width: none; }
 @media (pointer: coarse) and (not (any-pointer: fine)) { .composer .cmp-hints { display: none; } }
 .ctx-anchor.warm { display: inline-flex; align-items: center; gap: 2px; }
 .ctx-btn.warm { color: var(--waiting-ink); }
@@ -28123,9 +29600,19 @@ button.fd-link,
 }
 .top .info-btn.pr-chip .chev-g { display: inline-block; }
 @container bar (max-width: 560px) {
-  /* A pane's bar: the workbench's mark steps into ⋯ (it takes the whole screen from there). */
-  .top .acts > .bench-toggle { display: none; }
+  /* A pane's bar: the workbench's mark steps into ⋯ (it takes the whole screen from there), in the
+     whole screen's trail and beside the conversation alike. */
+  .top .acts > .bench-toggle,
+  .top > .bench-toggle { display: none; }
 }
+/* D635: the way up, ⋯ and the fill keep their 44 and their place at the bar's ends at every width.
+   A bar too narrow for the PR chip and its verb too (a foldable's half, an iPad's pane) hands them
+   to the task's head (useBarTight); nothing in the bar ever pushes the fill past the edge. */
+.top > .back,
+.top > .task-more,
+.top > .plus.fill,
+.top .acts > .task-more,
+.top .acts > .plus.fill { flex: none; }
 @container bar (max-width: 520px) {
   .top .info-btn.pr-chip .pr-w,
   .top .info-btn.pr-chip .pr-more { display: none; }
@@ -28133,7 +29620,10 @@ button.fd-link,
 /* D678, D731: Settings › 插件 / Plugins. The looks fill the pane in one grid of equal cards (at
    least 260 wide; a shelf of two shares the whole width); the importers are rows in one card; the try
    bar floats at the window's foot. */
-@media (min-width: 700px) {
+/* Only while Settings is a form sheet (700–999). From 1000 it is the whole window (D754), and this
+   cap (more specific, later) shrank that window to 780 on Plugins alone: the panes behind showed
+   through on both sides, cut mid-word. */
+@media (min-width: 700px) and (max-width: 999px) {
   .sheet-frame.settings-sheet:has(.set.market) {
     max-width: 780px;
   }
@@ -28166,13 +29656,19 @@ button.fd-link,
   flex: none;
   align-items: center;
 }
+/* Settings P1: at 320 a row with its tile has about 200 beside the tile; its words' basis is 7rem so a
+   short 安装 / Install or Set up stays beside them (Hacker News in Plugins, Slack in Chat apps
+   dropped to their own line). */
+@media (max-width: 359px) {
+  .chat-row.tiled .grow { flex-basis: 7rem; }
+  /* Settings P3: a folder's row in Notes and Folders stands on the tile column too (D857), so it has
+     the same width: 移除 stays beside 我的笔记 instead of opening a line of its own under it. */
+  .set-page .lib-cards .set-card.g-group > .chat-row:not(.tiled) > .grow { flex-basis: 7rem; }
+}
 .plug-installed {
   font-size: var(--sm);
   font-weight: 600;
   color: var(--ink-muted);
-}
-.market-coming {
-  margin-top: var(--s5);
 }
 .plug-card {
   position: relative;
@@ -28253,7 +29749,8 @@ button.fd-link,
   gap: 4px;
   margin-top: auto;
   min-height: 56px;
-  padding: var(--s2) var(--s3) var(--s3);
+  /* Batch E: the foot starts on the words column, like the title and its line. */
+  padding: var(--s2) var(--s3) var(--s3) var(--s4);
 }
 .plug-foot .g-acts {
   display: flex;
@@ -28277,14 +29774,14 @@ button.fd-link,
   min-height: 36px;
   font-size: var(--sm);
   font-weight: 700;
-  color: var(--done-ink);
+  color: var(--accent-ink, var(--accent));
 }
 .plug-card.on::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 2px var(--done-dot);
+  box-shadow: inset 0 0 0 2px var(--accent);
   pointer-events: none;
 }
 .plug-card.locked .plug-art > :not(.plug-lock) {
@@ -28305,118 +29802,80 @@ button.fd-link,
   color: var(--failed-ink);
 }
 
-/* A look's live mini-window, in its own tokens (set inline from the look's theme). */
-.mini-win {
-  position: relative;
+/* Batch E: a look's card is the real conversation (the Look pane's preview) in its own tokens:
+   the partner's clay stone, the person's line, the reply and what it noted. The miniature is inset
+   evenly on all four sides of the stage, whole and centred (the Mac's lookArt). */
+.plug-preview {
+  position: absolute;
+  inset: var(--s3);
   display: flex;
-  flex-direction: column;
-  gap: 7px;
-  width: min(236px, calc(100% - 48px));
-  height: 124px;
-  margin-bottom: -12px;
-  padding: 0 10px 22px;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3);
   border-radius: 12px;
   background: var(--mw-bg);
   box-shadow: 0 3px 0 var(--mw-line), var(--drop);
   overflow: hidden;
 }
-.mw-bar {
-  display: flex;
-  gap: 4px;
-  height: 16px;
-  align-items: center;
-  margin: 0 -10px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--mw-line);
+.plug-preview > .stone {
+  align-self: flex-end;
 }
-.mw-bar i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mw-line);
-}
-.mw-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-}
-.mw-user {
-  justify-content: flex-end;
-}
-.mw-fig {
-  position: relative;
-  flex: none;
-  width: 20px;
-  height: 22px;
-  border-radius: 50% 50% 46% 46%;
-  background: var(--mw-accent);
-  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--mw-accent) 80%, var(--mw-ink));
-}
-.mw-fig i {
-  position: absolute;
-  top: 8px;
-  width: 3px;
-  height: 5px;
-  border-radius: 2px;
-  background: var(--mw-on-accent);
-}
-.mw-fig i:first-child { left: 6px; }
-.mw-fig i:last-child { right: 6px; }
-.mw-bubble {
+.pp-talk {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 6px 8px;
-  border-radius: 9px;
+  justify-content: center;
+  gap: var(--s1);
+  flex: 1;
+  min-width: 0;
 }
-.mw-partner .mw-bubble {
-  width: 56%;
-  background: var(--mw-partner);
-  border: 1px solid var(--mw-line);
-  border-bottom-left-radius: 3px;
-}
-.mw-user .mw-bubble {
-  width: 42%;
-  background: var(--mw-user);
-  border-bottom-right-radius: 3px;
-}
-.mw-bubble i {
-  height: 3px;
-  border-radius: 2px;
-  background: var(--mw-on-partner);
-  opacity: 0.55;
-}
-.mw-bubble i.short { width: 60%; }
-.mw-user .mw-bubble i { background: var(--mw-on-user); opacity: 0.7; }
-.mw-controls {
-  justify-content: space-between;
-  align-items: center;
-  margin-top: auto;
-}
-.mw-chip {
-  display: flex;
-  align-items: center;
-  width: 38%;
-  height: 12px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: var(--mw-decide);
-}
-.mw-chip i {
-  width: 70%;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--mw-decide-ink);
-  opacity: 0.6;
-}
-.mw-knob {
-  width: 30px;
-  height: 14px;
+.pp-you,
+.pp-reply {
+  max-width: 100%;
+  padding: 3px 6px;
   border-radius: 7px;
-  background: var(--mw-accent);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--mw-accent) 70%, var(--mw-ink));
+  font-size: var(--xs);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
+.pp-you {
+  align-self: flex-end;
+  background: var(--mw-user);
+  color: var(--mw-on-user);
+  border-bottom-right-radius: 2px;
+}
+.pp-reply {
+  align-self: flex-start;
+  max-width: 100%;
+  background: var(--mw-partner);
+  color: var(--mw-on-partner);
+  border: 1px solid var(--mw-line);
+  border-bottom-left-radius: 2px;
+}
+.pp-noted {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+  padding-left: 2px;
+  font-size: var(--xxs);
+  line-height: 1.35;
+  color: var(--mw-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pp-noted svg {
+  flex: none;
+}
+.pp-noted svg path {
+  fill: none;
+  stroke: var(--mw-muted);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 /* An importer: the app's own icon meeting Ducter's clay page. */
 .imp-art {
   display: flex;
@@ -28631,6 +30090,124 @@ button.fd-link,
   display: flex;
   gap: var(--s2);
   margin-top: var(--s1);
+}
+/* D772: a computer's own ACP agents, in its agents panel (devacp.tsx). The add part sits
+   under the agents Ducter installs, set apart by a rule; a found agent is an ag-row whose second
+   line is the exact file it will run (a path breaks after a "/" first, never past the panel). An
+   ACP tile's panel is D763's sheet in the panel's own look: what it will and won't do, then the Go. */
+.acp-part {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dc-detail .ag-row + .acp-part,
+.dc-detail .ln + .acp-part {
+  margin-top: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.acp-part > .dh {
+  margin-bottom: var(--s1);
+}
+.acp-run {
+  display: block;
+  margin: 2px 0;
+  padding: 1px 6px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--r-xs);
+  background: var(--chip-ground);
+  font-family: var(--mono);
+  font-size: var(--xs);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.acp-found .ag-t .acp-run {
+  margin: 2px 0 0;
+}
+.acp-run .arg {
+  white-space: nowrap;
+}
+.acp-typed .ln b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.acp-added {
+  flex: none;
+  font-size: var(--xs);
+  color: var(--ink-muted);
+}
+.acp-part > .btn.flush {
+  align-self: flex-start;
+  margin-top: var(--s1);
+}
+.acp-typed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+.acp-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.acp-field > span {
+  font-size: var(--sm);
+  color: var(--ink-soft);
+}
+.acp-field .field {
+  width: 100%;
+}
+.acp-field.mono .field {
+  font-family: var(--mono);
+}
+.acp-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+.acp-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-left: auto;
+}
+.acp-will {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--s1);
+}
+.acp-will .ln b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.acp-list {
+  margin: 0 0 var(--s2);
+  padding: 0 0 0 var(--s4);
+  font-size: var(--sm);
+  line-height: 1.5;
+  color: var(--ink);
+}
+.acp-list small {
+  display: block;
+  font-size: var(--xs);
+  color: var(--ink-muted);
+}
+.dc-detail .ln.warn {
+  color: var(--failed-ink);
+}
+.dc-detail .dh small.ok {
+  color: var(--done-ink);
+}
+.dc-detail .dh small.warn {
+  color: var(--failed-ink);
 }
 @media (max-width: 699px) {
   .past-sheet.plug-sheet {
@@ -28867,3 +30444,686 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .live-bottom .btns:has(.live-point) { flex: none; }
 .live-bottom .btns:has(.live-point) .btn.primary { flex: none; min-width: max-content; }
 .live-point-hint > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Issue 326: local on-demand Mermaid diagram cards and pan/zoom lightbox ---------- */
+.fv-doc del, .md del { color: var(--ink-soft); text-decoration-thickness: 1.5px; }
+.md-mermaid { margin: 0 0 1em; }
+.md .md-mermaid:last-child, .fv-doc .md-mermaid:last-child { margin-bottom: 0; }
+.md-mermaid-card {
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--line-soft);
+  overflow: hidden;
+}
+.md-mermaid-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 14px;
+  background: var(--sunken);
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+}
+.md-mermaid-tag {
+  font-family: var(--mono);
+  font-size: var(--xs);
+  font-weight: 700;
+  color: var(--ink-muted);
+  letter-spacing: 0.02em;
+}
+.md-mermaid-bar .grow { flex: 1; }
+.md-mermaid-acts { display: flex; align-items: center; gap: 4px; flex: none; }
+.md-mermaid-act { width: 32px; height: 32px; }
+.md-mermaid-svg {
+  padding: 16px;
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: zoom-in;
+  background: var(--surface);
+  min-height: 84px;
+}
+.md-mermaid-svg:focus-visible { outline: 2px solid var(--ink-soft); outline-offset: -3px; }
+.md-mermaid-svg svg { display: block; max-width: 100%; height: auto; }
+.md-mermaid-card pre.md-mermaid-src {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-top: 0;
+}
+.md-mermaid-skel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 16px;
+  color: var(--ink-muted);
+  font-size: var(--sm);
+}
+.md-mermaid-skel-bars { display: flex; align-items: center; gap: 10px; }
+.md-mermaid-skel-bars span {
+  display: block;
+  width: 56px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  animation: md-mermaid-pulse 1.4s var(--ease) infinite;
+}
+.md-mermaid-skel-bars span:nth-child(2) { width: 72px; animation-delay: 140ms; }
+.md-mermaid-skel-bars span:nth-child(3) { width: 48px; animation-delay: 280ms; }
+@keyframes md-mermaid-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.md-mermaid-fallback { display: flex; flex-direction: column; }
+.md-mermaid-err {
+  padding: 10px 14px;
+  background: var(--failed-surface);
+  color: var(--failed-ink);
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+  font-size: var(--sm);
+  line-height: 1.5;
+}
+.md-mermaid-err p { margin: 0; }
+.md-mermaid-err-title { font-weight: 700; }
+.md-mermaid-err-detail {
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: var(--xs);
+  opacity: 0.88;
+  word-break: break-word;
+}
+/* Pan/zoom lightbox */
+.md-mermaid-lb {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  color: var(--ink);
+  animation: fade-in 160ms var(--ease);
+}
+.md-mermaid-lb-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--viewer-scrim);
+}
+.md-mermaid-lb-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(1160px, 100%);
+  height: min(86vh, 880px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--floating), inset 0 0 0 1px var(--line);
+  overflow: hidden;
+  transition: transform 200ms var(--ease);
+}
+.md-mermaid-lb-head {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 18px;
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--line-soft);
+  touch-action: none;
+}
+.md-mermaid-lb-grab { display: none; }
+.md-mermaid-lb-title {
+  font-family: var(--head);
+  font-weight: 800;
+  font-size: var(--md);
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.md-mermaid-lb-tools { display: flex; align-items: center; gap: 4px; flex: none; }
+.md-mermaid-zbtn { width: 36px; height: 36px; }
+.md-mermaid-lb-done { display: none; flex: none; }
+.md-mermaid-lb-x { flex: none; width: 40px; height: 40px; }
+.md-mermaid-lb-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.md-mermaid-lb-stage.dragging { cursor: grabbing; }
+.md-mermaid-lb-canvas {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  transform-origin: center center;
+  will-change: transform;
+}
+.md-mermaid-lb-canvas svg { display: block; width: min(100%, 1040px); max-width: none !important; max-height: 76vh; height: auto; }
+@media (max-width: 1179px) {
+  .md-mermaid-lb { padding: 0; place-items: stretch; }
+  .md-mermaid-lb-sheet { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+  .md-mermaid-lb-head { padding: calc(var(--safe-top) + 16px) max(12px, var(--safe-right)) 10px max(16px, var(--safe-left)); gap: 6px; }
+  .md-mermaid-lb-grab {
+    display: block;
+    position: absolute;
+    top: calc(var(--safe-top) + 6px);
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--line-2);
+  }
+  .md-mermaid-lb-done { display: inline-flex; min-height: 44px; min-width: 44px; }
+  .md-mermaid-lb-x { display: none; }
+  .md-mermaid-zbtn { width: 44px; height: 44px; }
+  .md-mermaid-lb-stage { padding: 16px max(12px, var(--safe-right)) calc(var(--safe-bottom) + 16px) max(12px, var(--safe-left)); }
+}
+@media (max-width: 699px) {
+  .md-mermaid-bar { padding: 6px 8px 6px 12px; }
+  .md-mermaid-svg { padding: 12px; }
+  .md-mermaid-lb-title { display: none; }
+  .md-mermaid-lb-tools { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-mermaid-skel-bars span { animation: none; }
+  .md-mermaid-lb { animation-duration: 1ms; }
+  .md-mermaid-lb-sheet { transition: none; }
+}
+/* Issue 326: formatted Markdown preview inside Workbench -> Files. */
+.wb-md {
+  max-width: none;
+  margin: 0;
+  padding: 18px 20px 28px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line), 0 2px 0 var(--line-soft);
+}
+@media (max-width: 699px) {
+  .wb-md { padding: 14px 14px 24px; }
+}
+/* D774 (issue 353): 要不要先问's three lists are groups: each header (先问你, 不用问我的) stands off the list above it. */
+.trust-card-more { display: flex; flex-direction: column; gap: var(--s6); }
+
+/* settings-pass-150: a to-do source's rows keep their words on the card's inset (no tile column),
+   so on a phone the choice under them spans that same column, inset alike on both sides; the
+   general rule's pull to the card's edge left the chosen pill flush on the left only. */
+@media (max-width: 520px) {
+  .set-page.pushed .set-card.todo-src > div.chat-row:not(.tiled) > .seg,
+  .todo-src .chat-row:not(.tiled) > .seg {
+    flex: 1 1 100%;
+    margin-left: 0;
+    max-width: 100%;
+  }
+}
+/* The settings sweep: the same for every card on a phone. From 480 down a row with no tile already
+   stands on the card's inset (Batch E), so the pull back over the tile column put the track past the
+   card's left edge: Tuwa's 每天最多 cut its $5 in half. The track spans the words' column, inset
+   alike on both sides. */
+@media (max-width: 480px) {
+  .chat-row:not(.tiled) > .seg,
+  .set-page.pushed .set-card > div.chat-row:not(.tiled) > .seg {
+    flex: 1 1 100%;
+    margin-left: 0;
+    max-width: 100%;
+  }
+  /* One left edge: in a card whose rows lost the tile column, its last line (the quiet note and its
+     actions) stands on that same edge instead of alone on the old one. A card whose rows all keep
+     their tiles keeps its note under their words. */
+  .set-card:has(> .chat-row:not(.tiled)) > .chat-foot {
+    padding-left: var(--set-in, var(--s4));
+  }
+}
+/* The settings sweep: a state row's quiet text action (查看 ›, 每一步 ›) is short; it stays beside its
+   words on a phone instead of dropping to a line of its own under them (D443 drops only the long
+   buttons, 改由这台收 and its like). */
+@media (max-width: 520px) {
+  .mem-g .chat-row.act-under:has(> .btn.text:last-child) { flex-wrap: nowrap; }
+  .mem-g .chat-row.act-under:has(> .btn.text:last-child) .grow { flex-basis: 0; min-width: 0; }
+}
+
+/* D808 (issue 374): a partner drawn by another, on its one card: the figure in its six states on a
+   paper tray inside the card (six in a row; three by two where the card is narrow, never one alone),
+   then its facts and the two choices. Every state stands as it will (a missing pose is its idle with
+   the state's mark, .pose-mark; resting faded). Settled, the stage goes quiet. */
+.pd-stage { container: pdstage / inline-size; border-radius: var(--r-md); background: var(--surface); box-shadow: inset 0 -2px 0 var(--needs-ledge); padding: var(--s3) var(--s2) var(--s2); }
+.pd-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s1); }
+.pd-pose { display: flex; justify-content: center; align-items: flex-end; min-height: 60px; }
+@container pdstage (max-width: 340px) {
+  .pd-row { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--s2); }
+}
+.pd-stage.settled { opacity: 0.72; transition: opacity 220ms var(--ease); }
+.pd-facts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pd-facts p { margin: 0; font-size: var(--sm); line-height: 1.45; overflow-wrap: anywhere; }
+.pd-about { color: var(--ink); font-weight: 600; }
+.pd-talk { color: var(--ink-soft); }
+@media (prefers-reduced-motion: reduce) { .pd-stage.settled { transition: none; } }
+/* D867: each pose is a button that opens it large (the shared IconBtn, the whole cell):
+   a zoom-in pointer, a sunken ground and a small lift on hover, the press sinks it. */
+.pd-pose .icon-btn.pd-pose-btn { width: 100%; height: auto; min-height: 60px; align-items: flex-end; padding: var(--s1) 0 2px; border-radius: var(--r-sm); cursor: zoom-in; }
+.pd-pose .icon-btn.pd-pose-btn:hover { background: var(--sunken); }
+.pd-pose .pd-pose-btn :is(.avatar, .stone) { transition: transform var(--t-hover) var(--ease); }
+.pd-pose .pd-pose-btn:hover :is(.avatar, .stone) { transform: translateY(-2px); }
+.pd-pose .pd-pose-btn:active :is(.avatar, .stone) { transform: none; transition-duration: var(--t-press); }
+/* The pose viewer (pose-viewer.tsx): the picture viewer holding one pose twice, on Pebble's light and
+   dark papers, side by side (one above the other where that makes each larger), each a clay ground
+   with a hairline and its ledge; the figure stands on its bottom, still; the state said under it. */
+.viewer.poses .stage { cursor: default; }
+.viewer.poses .pv-pair { display: flex; align-items: center; justify-content: center; }
+.viewer.poses .pv-pair.pv-column { flex-direction: column; }
+.viewer.poses .pv-ground { --pv-ground: var(--pose-light); position: relative; flex: none; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6%; box-sizing: border-box; border-radius: var(--r-lg); }
+.viewer.poses .pv-paper { position: absolute; inset: 0; border-radius: inherit; background: var(--pv-ground); box-shadow: inset 0 0 0 1px var(--line), var(--base); }
+.viewer.poses .pv-ground.dark { --pv-ground: var(--pose-dark); }
+.viewer.poses .pv-fig { position: relative; display: block; flex: none; }
+.viewer.poses .v-slide img { cursor: default; }
+.viewer.poses .pv-ground .avatar > .pose-mark { width: max(28px, 14%); height: max(28px, 14%); box-shadow: 0 0 0 2px var(--pv-ground), 0 2px 0 2px color-mix(in srgb, var(--pm-surface) 60%, var(--pm-ink)); }
+.viewer.poses .pv-bar { justify-content: center; }
+.viewer.poses .pv-says { font-size: var(--sm); font-weight: 700; color: var(--ink-soft); text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .pd-pose .pd-pose-btn :is(.avatar, .stone),
+  .pd-pose .pd-pose-btn:hover :is(.avatar, .stone) { transition: none; transform: none; }
+}
+/* The drawn partner's card is set in to the text like everything under a bubble (an app's card too), at the bubble's measure. */
+.askq.pdraft > .decision { box-sizing: border-box; width: min(100% - 14px, var(--bubble-measure)); gap: var(--s3); }
+/* D813: a subagent's own conversation in its task's place (agent-view.tsx): its back row and a
+   head on the task head's own edges (D542: the hand-off mark at the title's size where the partner's
+   face stands), the task's own transcript under it, and where the composer stands one quiet line. */
+.agent-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  animation: bg-in 220ms var(--ease) both;
+}
+.agent-page > .set-back,
+.agent-page > .task-head,
+.agent-page > .agent-note,
+.agent-page > .agent-wait {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 37.5rem;
+  margin-inline: auto;
+}
+.agent-page > .set-back {
+  margin-block: -6px -10px;
+  padding-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+  text-align: start;
+}
+.agent-page > .set-back .back-chev {
+  vertical-align: -1px;
+  margin-right: 2px;
+}
+.agent-head .agent-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--ink-soft);
+}
+.agent-head .agent-mark svg {
+  width: 22px;
+  height: 22px;
+}
+.agent-head .standing .who {
+  color: var(--ink-muted);
+}
+.agent-note,
+.agent-wait {
+  margin: 0;
+  font-size: var(--sm);
+  color: var(--ink-muted);
+}
+.agent-wait {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.agent-foot {
+  margin: 0;
+  padding: var(--s2) var(--s3) var(--s3);
+  font-size: var(--sm);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+/* The tray row of the conversation open now: the warmed surface, its words in ink. */
+.tray-row.here > .tray-line > button.tray-main {
+  background: var(--surface);
+  color: var(--ink);
+}
+.tray-row.here .tray-words,
+.tray-row.here .tray-mark {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-page {
+    animation: none;
+  }
+}
+
+/* ---------- D830: picks, the places a task found worth the person's own visit ----------
+   Under the partner's words, one card like a rich block: a numbered list, each pick its question
+   as the link, why it fits in one line, its facts each their own element, and a draft behind a
+   quiet link with one act, Copy. Never wider than a bubble's column. */
+.picks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  width: min(100%, 560px);
+  box-sizing: border-box;
+  margin: 6px 0 4px;
+  padding: var(--s4);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--base);
+  animation: cal-rise 220ms var(--ease) both;
+}
+.pick-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pick { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: var(--s2); padding: var(--s3) 0; }
+.pick + .pick { border-top: 1px solid var(--line-soft); }
+.pick:first-child { padding-top: 0; }
+.pick:last-child { padding-bottom: 0; }
+.pick-n { font-family: var(--head); font-weight: 800; font-size: var(--sm); color: var(--ink-muted); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.pick-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pick-body > .tlink.pick-asked { align-self: flex-start; max-width: 100%; text-align: start; font-weight: 700; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; white-space: normal; text-decoration: none; }
+.pick-body > .tlink.pick-asked:hover,
+.pick-body > .tlink.pick-asked:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.pick-body > .tlink.pick-asked .btn-chev { color: var(--ink-soft); margin-inline-start: 2px; vertical-align: -1px; }
+.pick-why { font-size: var(--sm); color: var(--ink-soft); line-height: 1.45; overflow-wrap: anywhere; }
+.pick-facts { font-size: var(--xs); color: var(--ink-muted); }
+.pick-facts > span:first-child { color: var(--ink-soft); font-weight: 600; }
+.pick-draft { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); margin-top: 2px; }
+.pick-draft > .tlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--sm);
+  font-weight: 700;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.pick-draft > .tlink:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.pick-draft-text {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  align-self: stretch;
+}
+.pick-paste { color: var(--ink-soft); font-size: var(--xs); }
+.pick-note { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .picks { animation: none; }
+}
+
+/* D830: a public site's drawn mark in the Sites shelf's rows (the importer rows' tile column). */
+.site-mark { display: block; flex: none; }
+.site-mark text { font-family: var(--head); }
+
+/* ---------- D838 (issue 437): 在对话里找 / Find in the conversation ---------- */
+.sheet-frame.conv-find-sheet { max-width: 720px; }
+.conv-find-sheet .sheet { gap: 14px; }
+.cf-head { display: flex; flex-direction: column; gap: 12px; }
+.cf-title { margin: 0; font-size: var(--t20); line-height: 1.3; }
+.cf-field { width: 100%; box-sizing: border-box; }
+.cf-all { display: flex; align-items: flex-start; }
+.cf-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(58vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -6px;
+  padding: 0 6px 6px;
+}
+.cf-hit {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cf-hit.at { background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line-soft); }
+.cf-meta { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.cf-who { font-size: var(--sm); font-weight: 700; color: var(--ink); }
+.cf-when { font-size: var(--xs); color: var(--ink-muted); }
+.cf-line { display: block; font-size: var(--sm); line-height: 1.5; color: var(--ink-soft); overflow-wrap: anywhere; }
+.cf-line mark, .palette .k-l1 .cf-when { background: var(--highlight); color: var(--highlight-ink); border-radius: 4px; padding: 0 2px; }
+.palette .k-l1 .cf-when { background: transparent; color: var(--ink-muted); padding: 0; font-weight: 600; }
+.cf-hint { margin: 14px 8px; font-size: var(--sm); color: var(--ink-muted); }
+.cf-none { padding: 18px 8px; }
+.cf-none-say { margin: 0 0 4px; font-size: var(--md); color: var(--ink); }
+.cf-none-hint { margin: 0; font-size: var(--sm); color: var(--ink-muted); }
+@media (max-width: 699px) {
+  .sheet-frame.conv-find-sheet {
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding-top: var(--safe-top);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .sheet-frame.conv-find-sheet > .grab { display: none; }
+  /* The safe area is the frame's, on its paper (D865, D880): results scrolled up stop
+     under the status bar instead of passing beneath the clock. */
+  .sheet-frame.conv-find-sheet .sheet { padding-top: 14px; }
+}
+
+/* ---------- Settings pass 4: Chat apps, Notifications, Accounts ---------- */
+/* Quiet hours' two time pills share one line: the generic .pick (a radio row's 12 of padding, none on
+   the last one) reached into them, so 23:00 stood 6 higher than 08:00 and the row grew. */
+.quiet-range .pick { padding: 0; }
+/* One left edge on a phone across Chat apps: a card with only its head and its last line (an app that
+   stopped working, or one that rests its steps) puts that line on the card's inset, as a card whose
+   rows dropped the tile column already does; a card with tiled rows keeps its note under their words. */
+@media (max-width: 480px) {
+  .chat-app:not(:has(> .chat-row.tiled)) > .chat-foot {
+    padding-left: var(--set-in, var(--s4));
+  }
+}
+/* A last line with no note (a setup's 以后再说 and 连上) keeps its buttons on one line on a phone: the
+   empty words column reserved its 12rem and pushed 连上 under 以后再说. */
+@media (max-width: 520px) {
+  .chat-foot > .grow:empty { flex: 1 1 0; min-width: 0; }
+}
+/* Accounts: the line on what happens to what it reads stands apart from the card above it. */
+.set.accounts > .small.sub.acct-honest,
+.set-page.pushed .set.accounts > .small.sub.acct-honest { margin-top: var(--s2); }
+/* D851: on a phone, Memory's Nowledge Mem card keeps one text edge under its head: an agent's
+   row (its coin) drops its tile as the untiled rows do (Batch E: the column costs a fifth of the
+   width; its title already names the agent and the computer). mem-pane's leftover: two text edges
+   at 390. Keeping the column for every row instead squeezed the switches' notes to five lines. */
+@media (max-width: 480px) {
+  .g-group.mem-setup .chat-row.tiled { padding-left: var(--set-in, var(--s4)); }
+  .g-group.mem-setup .chat-row.tiled > .g-tile { display: none; }
+  /* D863's leftover: while the setup's numbered steps show (opened with 每一步, or a step not done),
+     the card keeps its tile column (D857), so an agent's plugin row and Mem's own update keep their
+     mark in it and their words on the steps' words column, never on the card's edge beside it. */
+  .set-page .g-group.mem-setup:has(> .setup-steps) > .chat-row.tiled > .g-tile { display: flex; }
+}
+
+/* ---------- Settings pass 8 (D857) ---------- */
+/* One text edge in a card on a phone. Batch E drops the tile column from a row with no mark, but a
+   card whose head keeps its art (Accounts' contacts, notes and folders, the call card) or whose steps
+   keep their numbers (the Nowledge Mem setup in Agent messaging and Memory) has its words on that
+   column: its untiled rows, its facts and its last line stand there too, never on a second edge at
+   the card's inset (D855's leftover: two text edges at 390). */
+@media (max-width: 480px) {
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-row:not(.tiled),
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-foot,
+  .set-page .lib-cards .set-card.g-group > .chat-row:not(.tiled),
+  .set-page .lib-cards .set-card.g-group > .chat-foot,
+  .set-page .calls-sec .set-card.g-group:has(> .chat-head > .g-tile) > .chat-foot,
+  /* Settings P3: the call card's 每天最多 and 你的声音 rows too: they stood on the card's edge while
+     我在 Tuwa 上替你关了 and the last line kept the column, two text edges in one card at 390. */
+  .set-page .calls-sec .set-card.g-group:has(> .chat-head > .g-tile) > .chat-row:not(.tiled) {
+    padding-left: calc(var(--set-in, var(--s4)) + var(--chat-col));
+  }
+  /* …and its $5–$50 choice stands under its own words, from that column to the right edge. */
+  .set-page .calls-sec .set-card.g-group:has(> .chat-head > .g-tile) > .chat-row:not(.tiled) > .seg {
+    flex: 1 1 100%;
+    margin-left: 0;
+    max-width: 100%;
+  }
+}
+/* An open row's title (an address, a workspace) wraps inside itself when one word is wider than the
+   words column, so its chevron stays beside it and never runs into the row's switch (Accounts at 320). */
+.g-open b > .g-open-t { min-width: 0; overflow-wrap: anywhere; }
+/* To-do sources on a phone: a source's count is one line under its head's words, on their column.
+   Before, GitHub's 558 个没做完 dropped under a long line to the right edge, leaving a hole beside it,
+   while a vault's shorter 3 个没做完 stayed beside a title cut to 「个人知识库（工作、…」: two heads in one
+   pane on two rules. Now both read name, line, count, on one text edge, and the name keeps its width. */
+@media (max-width: 480px) {
+  .set-page .chat-head:has(> .todo-count-link, > .todo-count-none) { justify-content: flex-start; row-gap: 0; }
+  .set-page .chat-head:has(> .todo-count-link, > .todo-count-none) > .grow { flex: 1 1 calc(100% - 40px - var(--s3)); }
+  .chat-head > .todo-count-link,
+  .chat-head > .todo-count-none { margin-left: calc(40px + var(--s3)); margin-right: 0; }
+  .chat-head > .todo-count-link { padding: 0; }
+}
+
+/* ---------- Settings pass 9 (D858) ---------- */
+/* A computer's card keeps one text edge: its Ducter folder row (the shared rule row, D592) stood on
+   the card's inner edge while 或者，贴一个 API 密钥, 关于这台 and Ducter 存着的密钥 stand a fold row's
+   8 in, and its chevron ended 8 further right than theirs. */
+.dc > .edit-row { padding-inline: 8px; }
+/* The Nowledge Mem setup's 了解 Nowledge Mem on the narrowest phones: beside 查看 its words column was
+   about 140 wide, so the title broke before the name (了解 / Nowledge Mem). There the button drops
+   under the words at the right edge (D618's rule), and the title stays one line. */
+@media (max-width: 360px) {
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-row:not(.tiled):has(> .btn) { flex-wrap: wrap; }
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-row:not(.tiled):has(> .btn) > .grow { flex-basis: 100%; }
+}
+/* A form's Save and Cancel stand on the form's own edge, under its fields. They took the generic
+   `.row` look (a clay card with its own ledge and an 18 inset), so every Passwords & cards form (and
+   Accounts' form for adding an account) held a card inside its card with the buttons standing in from the fields. */
+.acct-form > .row { padding: var(--s2) 0 0; background: none; box-shadow: none; border-radius: 0; }
+/* A partner's edit: its stone stands beside the name it is called, not centred between the two
+   fields now that each says what it is (叫它什么, 它管什么). */
+.partners-set .partner-editing .partner-top { align-items: flex-start; }
+.partners-set .partner-editing .partner-top > .stone { margin-top: calc(var(--sm) * 1.5 + 6px + 2px); }
+/* D956 (issue 588): in the open row the figure is a button that opens it large (D867's pose
+   cell): it stands where the stone stood, its feet on the name field's foot. */
+.partners-set .partner-editing .partner-top > .partner-face { flex: none; width: 40px; min-height: 0; margin-top: calc(var(--sm) * 1.5 + 6px + 2px - 16px); }
+/* Its cell reaches 6 past the stone's 40 on each side (the hover ground), so the fields keep the 52 edge. */
+.partners-set .partner-editing .partner-top > .partner-face .icon-btn.pd-pose-btn { width: 52px; min-height: 60px; margin-inline: -6px; }
+/* D869 phase 2: 从 ChatGPT 带进来 / From ChatGPT. One card: the head, a line per kind with up to
+   three examples in a sunken well under it, the note once, Bring them in and Not now. Answered, it
+   folds to its head and one quiet line. Under the message that carried the export: reading, or
+   nothing to bring, in the quiet ink at the bubble's edge. */
+.askq.movein > .decision { box-sizing: border-box; width: min(100% - 14px, var(--bubble-measure)); gap: var(--s3); }
+.mi-kinds { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.mi-kind { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+.askq.movein .mi-line { margin: 0; font-size: var(--md); line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.askq.movein .mi-ex { list-style: none; margin: 0; padding: var(--s2) var(--s3); display: flex; flex-direction: column; gap: 2px; border-radius: var(--r-sm); background: var(--surface); box-shadow: inset 0 1px 0 var(--line); }
+.mi-ex li { font-size: var(--sm); line-height: 1.45; color: var(--ink-soft); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.askq.movein .mi-note { margin: 0; font-size: var(--sm); line-height: 1.45; color: var(--ink-soft); }
+.mi-reading, .askq.movein .mi-reading { display: flex; align-items: center; gap: var(--s2); margin: 0; font-size: var(--sm); color: var(--ink-soft); }
+.mi-reading .breath { width: 10px; height: 10px; border-radius: 5px; background: var(--accent); flex-shrink: 0; animation: kp-breath 1.6s ease-in-out infinite; }
+.mi-done { align-items: flex-start; font-weight: 600; line-height: 1.45; }
+.mi-done .tick { margin-top: 2px; }
+.mi-nomem { display: flex; flex-direction: column; gap: var(--s1); }
+.askq.movein .mi-nomem p { margin: 0; font-size: var(--sm); line-height: 1.45; color: var(--ink-soft); }
+.mi-under { align-self: flex-end; max-width: min(80%, var(--bubble-measure)); margin: -2px 0 0; padding: 0 var(--s1); font-size: var(--sm); line-height: 1.45; color: var(--ink-soft); text-align: end; }
+.mi-under.mi-reading { justify-content: flex-end; }
+:lang(zh) .mi-line, :lang(zh) .mi-ex li, :lang(zh) .mi-note { line-break: strict; }
+@media (prefers-reduced-motion: reduce) { .mi-reading .breath { animation: none; opacity: 0.7; } }
+
+/* ---------- Settings pass 1207 (D870) ---------- */
+/* A last line whose note is shorter than the phone's 12rem words column (刚刚读过) keeps its action
+   beside it: the column's floor is for words that need it, and 重新读一遍 stood alone under a short note. */
+@media (max-width: 520px) {
+  .chat-foot > small.grow.short { flex: 1 1 auto; min-width: auto; }
+}
+/* D869 phase 2: on a phone each example is one line (the whole text is what goes in), so the card stays about a screen tall. */
+@media (max-width: 520px) { .askq.movein .mi-ex li { display: block; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: none; } }
+/* D890: 准备好了吗 / Ready check on an Auto's page. All ready, checking or not finished: one
+   quiet line under its words. Missing: one card, a group per computer, each need its row; a fix line
+   to copy for what only the person can do, one Go per computer for what Ducter can. */
+.kp-ready-quiet { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); row-gap: var(--s1); margin: var(--s2) 0 0; padding: 0 4px; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
+.kp-ready-quiet .w { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+.kp-ready-quiet .w.ok { color: var(--ink-soft); }
+.kp-ready-quiet .at { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.kp-ready-quiet .kp-why { flex: 1 1 100%; }
+.kp-ready-quiet .breath,
+.kp-ready-go .breath { width: 10px; height: 10px; border-radius: 5px; background: var(--accent); flex-shrink: 0; animation: kp-breath 1.6s ease-in-out infinite; }
+.kp-ready-lead { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s3); margin: 0; padding: 14px 16px 4px; font-size: var(--md); font-weight: 700; color: var(--ink); }
+.kp-ready-lead .at { font-size: var(--sm); font-weight: 400; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.kp-ready-group { display: flex; flex-direction: column; gap: var(--s2); padding: 0 16px 14px; }
+.kp-ready-group + .kp-ready-group { border-top: 1px solid var(--line-soft); }
+.kp-ready-group > .sec-head { margin: var(--s2) 0 0; padding: 0; }
+.kp-ready-who { margin: var(--s1) 0 0; font-size: var(--xs); font-weight: 700; color: var(--ink-muted); }
+.kp-ready-need { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+.kp-ready-need b { font-size: var(--sm); font-weight: 600; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.kp-ready-need .saw,
+.kp-ready-need .where { font-size: var(--sm); line-height: 1.45; color: var(--ink-muted); overflow-wrap: anywhere; }
+.kp-ready-need .lend-copy { margin-top: 2px; }
+.kp-ready-go { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s1); padding: 10px 12px; border-radius: var(--r-md); background: var(--sunken); font-size: var(--sm); color: var(--ink-soft); }
+.kp-ready-go .w { display: inline-flex; align-items: center; gap: var(--s2); flex: 1 1 200px; min-width: 0; }
+.kp-ready-go .kp-why { flex: 1 1 100%; }
+@media (prefers-reduced-motion: reduce) { .kp-ready-quiet .breath, .kp-ready-go .breath { animation: none; opacity: 0.7; } }
+/* D890: a computer's card says, quietly, when an Auto it serves isn't ready. */
+.dc-notready { margin: 0; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
+.kp-ready-need + .kp-ready-who { margin-top: var(--s3); }
+
+/* ---------- Settings 3 (D925): the web's every pane, one more hand ---------- */
+/* To-do sources' head: the way to the PRs it names starts on the words' edge, never centred under them. */
+.pane-says .ps-words > .btn.flush { align-self: flex-start; }
+/* What Nowledge Mem is: the words take the row, the way to its site is a quiet link on their edge. */
+.chat-row.mem-what .grow { display: flex; flex-direction: column; align-items: flex-start; }
+.chat-row.mem-what .grow > .btn.flush { margin-top: var(--s1); min-height: 32px; }
+/* A phone: a last line whose note runs past one line takes the line, and its actions stand under it at
+   the right edge, as Telegram's two do; beside them it broke mid-clause (WeChat's 「也不替你 / 给别人」). */
+@media (max-width: 520px) {
+  .chat-foot:has(> :not(small)) > small.grow:not(.short) { flex-basis: 100%; }
+}
+/* Plugins: a look's card reads as one block (name, its character, then its foot), not three rows apart;
+   the repositories stand as far from Sites as every shelf from the one before. */
+.plug-name-row { min-height: 28px; }
+.plug-foot { min-height: 48px; padding-top: var(--s1); }
+.set.market > .import-repos { margin-top: var(--s5); }

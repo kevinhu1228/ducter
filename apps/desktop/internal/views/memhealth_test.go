@@ -97,7 +97,7 @@ func TestMemHealthHead(t *testing.T) {
 		if _, ok := tt.Find(L.T("bridge.mem.signin.link")); !ok {
 			t.Fatalf("%s: no link field", lang)
 		}
-		if _, ok := tt.Find(L.T("mem.health.resign.how")); !ok {
+		if _, ok := tt.Find(L.T("bridge.mem.signin")); !ok {
 			t.Fatalf("%s: no re-sign-in line of its own", lang)
 		}
 		app.memReSign = false

@@ -29,8 +29,13 @@ export type SetupStep = {
   /** The action's label key. */
   label?: string;
   /** D705 (issue 284): pick: the "Only me" places the person chooses between, each with the
-   *  one real fact that tells it apart (no single action). */
+   *  one real fact that tells it apart (no single action); D755: the same rows behind 换个地方
+   *  on a done place step. */
   choices?: BridgeCandidate[];
+  /** D755 (D705 (4)): a done place step with several places: 换个地方 reveals the rows. */
+  change?: true;
+  /** The place in use now: its row is checked in the 换个地方 list. */
+  current?: string;
   /** copy: the line to run on the home. */
   cmd?: string;
   /** The installer's or Mem's own words, behind 细节 / Details (never the line itself). */
@@ -88,7 +93,8 @@ function nmemStep(mem: MemView | undefined, b: BridgeView | undefined, home: str
     case "install_mem": {
       if (b.detail) return { id, look: "failed", title: w("mem.step.install"), line: w("bridge.mem.install.failed"), act: b.canRun ? "install" : b.cmd ? "copy" : "check_again", label: b.canRun ? "bridge.retry" : b.cmd ? undefined : "mem.health.again", ...(b.cmd && !b.canRun ? { cmd: b.cmd } : {}), detail: b.detail };
       if (b.canRun) return { id, look: "now", title: w("mem.step.install"), line: w("bridge.mem.install", home), act: "install", label: "bridge.mem.install.go" };
-      if (b.cmd) return { id, look: "now", title: w("mem.step.install"), line: w("memsetup.nmem.run", home), act: "copy", cmd: b.cmd };
+      // Settings P2: the line names what the line installs (pipx, the small tool Nowledge Mem goes in with).
+      if (b.cmd) return { id, look: "now", title: w("mem.step.install"), line: w(b.need === "pipx" ? "memsetup.nmem.pipx" : "memsetup.nmem.run", home), act: "copy", cmd: b.cmd };
       return { id, look: "now", title: w("mem.step.install"), line: w("memsetup.nmem.how", home), act: "check_again", label: "mem.health.again" };
     }
     case "installing":
@@ -149,13 +155,15 @@ function signinStep(mem: MemView | undefined, b: BridgeView | undefined, home: s
   if (b.state === "sign_in") {
     const said = b.signIn === "used" ? w("bridge.mem.signin.used") : b.signIn === "bad" ? w("bridge.mem.signin.bad") : b.signIn === "failed" ? w("bridge.mem.signin.failed", b.detail ?? "") : undefined;
     return said
-      ? { id, look: "failed", title: w("mem.step.signin"), line: w("bridge.mem.signin", home), why: said, act: "sign_in", label: "bridge.mem.signin.go" }
-      : { id, look: "now", title: w("mem.step.signin"), line: w("bridge.mem.signin", home), act: "sign_in", label: "bridge.mem.signin.go", ...(whereOf(b) === "server" ? {} : { account: true as const }) };
+      ? { id, look: "failed", title: w("mem.step.signin"), line: w("bridge.mem.signin"), why: said, act: "sign_in", label: "bridge.mem.signin.go" }
+      : { id, look: "now", title: w("mem.step.signin"), line: w("bridge.mem.signin"), act: "sign_in", label: "bridge.mem.signin.go", ...(whereOf(b) === "server" ? {} : { account: true as const }) };
   }
   if (b.state === "signing_in") return { id, look: "busy", title: w("mem.step.signin"), line: w("bridge.mem.signin.busy"), act: "none" };
   const sv = memStateView(mem, b, home, why);
-  // D375: a lapsed sign-in says where the new link comes from, under its line.
-  if (sv?.state === "signed_out") return { id, look: "failed", title: sv.title, line: sv.line, also: w("mem.health.resign.how"), act: "sign_in", label: sv.act };
+  // D375: a lapsed sign-in says where the new link comes from. mem-polish-1207: once, with the
+  // first sign-in's own line (where in Mem, then back here); what is lost meanwhile is the page's
+  // head and Overview's need, not said again here, and no second how-to under it.
+  if (sv?.state === "signed_out") return { id, look: "failed", title: sv.title, line: w("bridge.mem.signin"), act: "sign_in", label: sv.act };
   if (sv?.state === "unreachable") return { id, look: "failed", title: w(sv.title.key, home), line: sv.line, act: "check_again", label: sv.act };
   const where = b.where ? WHERE[b.where] : b.state === "local_mem" ? WHERE.local : undefined;
   return { id, look: "done", title: w("memsetup.signin.done"), ...(where ? { line: where === WHERE.local ? w(where, home) : w(where) } : {}), act: "none" };
@@ -169,13 +177,21 @@ function signinStep(mem: MemView | undefined, b: BridgeView | undefined, home: s
 function spaceStep(mem: MemView | undefined, b: BridgeView | undefined, mailbox: boolean): SetupStep | undefined {
   const id = "space" as const;
   if (!b) return mailbox ? { id, look: mem?.state === "connected" ? "done" : "later", title: w(mem?.state === "connected" ? "memsetup.space.done" : "memsetup.space"), act: "none" } : undefined;
-  if (b.space?.label) return { id, look: "done", title: w("memsetup.space.done"), line: w("memsetup.space.line", b.space.label), act: "none" };
+  if (b.space?.label) {
+    // D755 (D705 (4)): Mem's own answer is the place, said in one line; the list of the
+    // other places sits behind 换个地方, never on the step at rest. On Memory the step is the fact
+    // where files are kept (D664), with no agent words.
+    if (!mailbox) return { id, look: "done", title: w("memsetup.space.done"), line: w("memsetup.space.line", b.space.label), act: "none" };
+    const choices = (b.candidates ?? []).filter((c) => c && typeof c.id === "string" && c.id).map((c) => ({ id: c.id, label: typeof c.label === "string" && c.label.trim() ? c.label.trim() : c.id, ...(c.fact ? { fact: c.fact } : {}) }));
+    return { id, look: "done", title: w("memsetup.space.found", b.space.label), act: "none", ...(choices.length > 1 ? { change: true as const, choices, current: b.space.id } : {}) };
+  }
   if (!mailbox) return undefined;
   if (b.state === "local_mem") return { id, look: "failed", title: w("bridge.mem.local.title"), line: w("bridge.mem.local", b.home ?? ""), act: "connect", label: "bridge.retry" };
   if (b.state === "no_space") return { id, look: "failed", title: w("bridge.no_space.title"), line: w("bridge.no_space"), act: "check_again", label: "mem.health.again" };
   // D705 (issue 284): several "Only me" places, none marked: the places as a short choice, and
   // Ducter remembers the pick (never the false "make one" line, never a guess). The step is the
   // next one, not a failure: Mem is healthy, the choice is the person's.
+  // D755: only when Mem gives no answer at all does the list show without 换个地方.
   if (b.state === "pick_space")
     return {
       id,
@@ -251,7 +267,10 @@ export function memSetup(mem: MemView | undefined, b: BridgeView | undefined, o:
       // After the next step: its own words as a title, no line that claims a state, no action.
       // D554: the sign-in says, even before its turn, that it needs a Nowledge Mem account.
       // D730 review: on the person's own server there is no Nowledge Mem account to sign up for.
-      steps.push({ id: s.id, look: "later", title: laterTitle(s.id), act: "none", ...(s.id === "signin" ? (whereOf(b) === "server" ? { line: w("mem.step.account.server") } : { line: w("mem.step.account", o.home), account: true as const }) : {}) });
+      // settings-mem-r1: only while Nowledge Mem isn't on the home yet; a person whose Mem is closed,
+      // out of reach or too old already has an account, and is never sent to sign up.
+      const fresh = raw[next]!.id === "nmem" && raw[next]!.look !== "failed";
+      steps.push({ id: s.id, look: "later", title: laterTitle(s.id), act: "none", ...(s.id === "signin" && fresh ? (whereOf(b) === "server" ? { line: w("mem.step.account.server") } : { line: w("mem.step.account", o.home), account: true as const }) : {}) });
       continue;
     }
     if (s.look === "done") {
@@ -264,6 +283,13 @@ export function memSetup(mem: MemView | undefined, b: BridgeView | undefined, o:
   const done = next < 0;
   const left = done ? 0 : steps.length - next;
   const failed = !done && raw[next]!.look === "failed";
+  // Settings P2: Agent messaging says Memory's own steps once, with Memory's own count, and its two
+  // extra steps (the place, the mailbox) as their own: 还差 3 步，再两步就能互发消息, never a second
+  // count (还差 5 步) for the same setup.
+  const rest = done ? [] : steps.slice(next);
+  const extra = o.mailbox ? rest.filter((s) => s.id === "space" || s.id === "mailbox").length : 0;
+  const shared = left - extra;
+  const then = extra === 1 ? "one" : "two";
   return {
     steps,
     done,
@@ -281,9 +307,15 @@ export function memSetup(mem: MemView | undefined, b: BridgeView | undefined, o:
             : w("mem.app.on")
       : failed
         ? w("memsetup.head.failed")
-        : left === 1
-          ? w("memsetup.head.one")
-          : w("memsetup.head.left", String(left)),
+        : extra
+          ? shared === 0
+            ? w(`memsetup.head.then.${then}`)
+            : shared === 1
+              ? w(`memsetup.head.one.then.${then}`)
+              : w(`memsetup.head.left.then.${then}`, String(shared))
+          : left === 1
+            ? w("memsetup.head.one")
+            : w("memsetup.head.left", String(left)),
     tone: done ? "done" : failed ? "bad" : "muted",
   };
 }
@@ -311,3 +343,19 @@ export function spaceFactWords(f: BridgeSpaceFact | undefined, t: (key: string, 
 /** A later step says only what it is, the same words whatever it will turn out to be. */
 const LATER: Record<SetupStepId, string> = { nmem: "mem.step.install", signin: "mem.step.signin", space: "memsetup.space", name: "memsetup.name", mailbox: "memsetup.mailbox" };
 const laterTitle = (id: SetupStepId): MemWord => w(LATER[id]);
+
+/** Mem Cloud's own site: where an older home that names no page sends the person (the Mac's memSite). */
+export const MEM_SITE = "https://mem.nowledge.co";
+
+/**
+ * D816 (research/258 item 4): what 去 Nowledge Mem 拿连接链接 / Get a connect link from Nowledge Mem
+ * opens, from the home's own word (BridgeView.getLink): Mem Cloud's Connectors page or the person's
+ * own server's page in a new tab, or the Nowledge Mem app on the home (the home opens it). The web and
+ * the phone never read the clipboard: the field keeps paste. The Mac's twin is memGetLink (memclip.go).
+ */
+export function memGetLink(b: BridgeView | undefined): { url: string } | { app: true } {
+  const g = b?.getLink;
+  if (g?.at === "app") return { app: true };
+  if (g && "url" in g && g.url) return { url: g.url };
+  return { url: MEM_SITE };
+}

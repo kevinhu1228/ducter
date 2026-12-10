@@ -91,8 +91,9 @@ You get a notification **only when something waits for you and you haven't seen 
 half a minute. If several things come up close together, they arrive as one, so your phone
 doesn't buzz over and over.
 
-- **Results don't notify you** by default. Turn on **Also tell me when something's done** if
-  you want them.
+- **Results don't notify you** by default. Turn on **Also say when something's done** if
+  you want them. Finished tasks then come together, at most one notification an hour saying how
+  many are done; a task that didn't work still tells you on its own.
 - **Send a test** checks that notifications reach this phone.
 - **Stop notifications** turns them off for this phone.
 - On **Android**, in Chrome, you can answer with **Go** or **Hold** straight from the
@@ -154,7 +155,10 @@ in Settings shows the next time you look at Ducter, without reopening it.
 In a browser, Ducter follows the browser's own font size setting the same way.
 
 When you write, the conversation ends where the keyboard begins: the box you type in sits on the
-keyboard and the top of the screen stays where it was.
+keyboard and the top of the screen stays where it was. The iPhone app's keyboard has no ‹ › 完成
+bar above it: the page's own composer is the whole bar, and typing, dictation and the predictive
+suggestions are the keyboard's own. The status bar follows **浅色和深色** in **Settings**: on
+**深色** its words are light, on **浅色** they are dark, whichever way the phone itself is set.
 
 ## Links
 

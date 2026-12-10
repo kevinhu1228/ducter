@@ -20,6 +20,7 @@ import { registerScreen } from "./workbench-screens.ts";
 
 import { words as byLang } from "@ducter/protocol/src/lang.ts";
 import { SheetFrame } from "./sheet-frame.tsx";
+import { syncBack } from "./wide.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -567,6 +568,20 @@ registerScreen("phone", {
 /** The standalone mount: the live view as a full-screen sheet (the phone, and the Mac's window). */
 export function PhoneLiveSheet() {
   const s = PU.sheet;
+  useEffect(() => {
+    if (!s) return;
+    syncBack();
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      e.preventDefault();
+      closePhone(false);
+    };
+    addEventListener("keydown", k);
+    return () => {
+      removeEventListener("keydown", k);
+      queueMicrotask(syncBack);
+    };
+  }, [!!s]);
   if (!s) return null;
   return <PhoneLivePanel key={`${s.device}:${s.taskId ?? ""}:${s.mode}:${s.decisionId ?? ""}`} {...s} />;
 }
@@ -656,9 +671,13 @@ export function PhoneInstallSheet() {
   const [open, setOpen] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (!s) return;
+    syncBack();
     const k = (e: KeyboardEvent) => e.key === "Escape" && ((PU.install = undefined), changed());
     addEventListener("keydown", k);
-    return () => removeEventListener("keydown", k);
+    return () => {
+      removeEventListener("keydown", k);
+      queueMicrotask(syncBack);
+    };
   }, [!!s]);
   if (!s) return null;
   const close = () => ((PU.install = undefined), changed());

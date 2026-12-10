@@ -21,6 +21,8 @@ import { figArt } from "./partners.tsx";
 import { Btn, Facts } from "./controls.tsx";
 import { spoken } from "./format.ts";
 import { hlLines, escHtml } from "./hl.ts";
+import { markdownDoc } from "./markdown-doc.ts";
+import { MarkdownHtml } from "./mermaid-view.tsx";
 import { LiveView, liveSize } from "./live.tsx";
 import { MediaBlock } from "./media.tsx";
 import { attention, browsing, cantOf, finished, placeOf, reportOf, resultEvidence, type Task } from "./store.ts";
@@ -95,6 +97,7 @@ interface FileView {
   path: string;
   answer?: Extract<WbAnswer, { op: "read" }>;
   draft?: string;
+  source?: boolean;
   saving?: boolean;
   conflict?: boolean;
   err?: string;
@@ -379,6 +382,15 @@ export function Workbench({ task, sheet, over }: { task: Task; sheet?: boolean; 
     const to = tabs[i];
     if (to && to !== tab && Math.abs(el.scrollLeft - i * el.clientWidth) < 2) showTab(task, to);
   };
+  // Phone/fold Workbench sheet closes on Back before leaving the task.
+  useEffect(() => {
+    if (!sheet) return;
+    const close = () => (toggleBench(task.id, false), true);
+    A.closeBenchSheet = close;
+    return () => {
+      if (A.closeBenchSheet === close) A.closeBenchSheet = undefined;
+    };
+  }, [sheet, task.id]);
   if (!tab) return <Launcher task={task} sheet={sheet} />;
   const strip = (
     <div class="bench-tabs" role="tablist" aria-label={t("wb.tabs")}>
@@ -868,13 +880,19 @@ const Caret = ({ open }: { open: boolean }) => (
 
 const size = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
+/** #326: Markdown files open with a formatted preview in Workbench -> Files (with Source toggle and Edit). */
+export const isMarkdownPath = (path: string) => /\.(?:md|markdown|mdx)$/i.test(path);
+
 function FileView({ task }: { task: Task }) {
   const d = dataOf(task.id);
   const f = d.file!;
   const a = f.answer;
   const [dir, name] = split(f.path);
   const editing = f.draft != null;
+  const isMd = isMarkdownPath(f.path);
+  const mdFormatted = isMd && !editing && !f.source && a?.text != null && !a.binary && !a.tooBig && !a.image;
   const html = useMemo(() => (a?.text != null ? hlLines(a.text, f.path) : []), [a?.text, f.path]);
+  const mdHtml = useMemo(() => (mdFormatted && a?.text != null ? markdownDoc(a.text) : ""), [mdFormatted, a?.text]);
   const ta = useRef<HTMLTextAreaElement>(null);
   const pre = useRef<HTMLDivElement>(null);
   const draftHtml = useMemo(() => (editing ? hlLines(f.draft!, f.path).join("\n") + "\n" : ""), [editing, f.draft, f.path]);
@@ -925,7 +943,18 @@ function FileView({ task }: { task: Task }) {
               <span class="wb-unsaved">{f.draft !== a.text ? t("wb.unsaved") : ""}</span>
             </>
           ) : (
-            <Btn kind="secondary" size="sm" label={t("wb.edit")} about={name} onClick={() => ((f.draft = a.text), A.changed(), requestAnimationFrame(() => ta.current?.focus()))} />
+            <>
+              <Btn kind="secondary" size="sm" label={t("wb.edit")} about={name} onClick={() => ((f.draft = a.text), A.changed(), requestAnimationFrame(() => ta.current?.focus()))} />
+              {isMd && (
+                <Btn
+                  kind="text"
+                  size="sm"
+                  pressed={!!f.source}
+                  label={f.source ? t("file.formatted") : t("file.source")}
+                  onClick={() => ((f.source = !f.source), A.changed())}
+                />
+              )}
+            </>
           )}
         </div>
       )}
@@ -984,6 +1013,8 @@ function FileView({ task }: { task: Task }) {
             />
           </div>
         </div>
+      ) : mdFormatted ? (
+        <MarkdownHtml class="wb-md fv-doc" html={mdHtml} />
       ) : (
         <div class="code view" role="document">
           {html.map((h, i) => (

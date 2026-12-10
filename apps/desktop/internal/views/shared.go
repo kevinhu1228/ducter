@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 
 	"github.com/egoist/mygo/ui"
@@ -21,6 +22,14 @@ func (a *App) switchControl(c *ui.Context, key, label string, v *bool) bool {
 	sw := ui.Switch(c.Key("sw:"+key), v).Label(label)
 	a.sfTakeFocus(sw) // D663: a found setting's switch takes the keyboard
 	return sw.Changed()
+}
+
+// switchControlDisabled is the one switch in its disabled form: shown, still, never changed
+// (D348: Memory held off by how the home was started; the row's note says why). Settings P2: the
+// view drew a raw ui.Switch for it. The web's Switch disabled.
+func (a *App) switchControlDisabled(c *ui.Context, key, label string, on bool) {
+	v := on
+	ui.Switch(c.Key("sw:"+key), &v).Label(label).Disabled(true)
 }
 
 // dangerText is the destructive text button: failed ink, flat, a soft tint
@@ -266,9 +275,26 @@ func (a *App) menuRow(c *ui.Context, key, label string, on, off bool, body func(
 
 // menuRowEl is menuRow, with its row (to bring the chosen one into sight).
 func (a *App) menuRowEl(c *ui.Context, key, label string, on, off bool, body func()) (ui.Element, bool) {
+	return a.menuRowAs(c, key, label, on, off, false, body)
+}
+
+// menuTick is menuRow in a list where several may be chosen (issue #340,
+// Languages I write in): the same look, a check box to a screen reader; a
+// tick or an untick doesn't close the list.
+func (a *App) menuTick(c *ui.Context, key, label string, on bool, body func()) bool {
+	_, hit := a.menuRowAs(c, key, label, on, false, true, body)
+	return hit
+}
+
+func (a *App) menuRowAs(c *ui.Context, key, label string, on, off, tick bool, body func()) (ui.Element, bool) {
 	t := a.T
 	row := ui.Row(c.Key(key)).MinHeight(t.ControlSM).Padding(t.S1+2, t.S3).Gap(t.S3).Radius(t.RadiusSM).AlignItems(ui.Center).
-		Role(ui.RoleRadio).Label(label).AccessSelected(on)
+		Label(label)
+	if tick {
+		row.Role(ui.RoleCheckBox).Checked(on)
+	} else {
+		row.Role(ui.RoleRadio).AccessSelected(on)
+	}
 	switch {
 	case off:
 		row.Opacity(0.5)
@@ -376,8 +402,11 @@ func (a *App) workHead(c *ui.Context, key, words string, failed int, live, open 
 }
 
 // workHeadFacts is workHead with the work's counts after its words (D677:
-// files edited, commands run, how long), each its own element; with counts
-// it stands as a work object, a sunken pill holding them, not a hairline.
+// files edited, commands run, how long), each its own element. With counts
+// it is a work object: a quiet sunken pill that holds only its own words
+// (no ledge, never the column's width), its chevron inside it; without, it
+// is a row of the transcript's one grammar (rowEnd). Never louder than a
+// step: the words in the regular weight, the counts muted.
 func (a *App) workHeadFacts(c *ui.Context, key, words string, facts []string, failed int, live, open bool) bool {
 	t := a.T
 	name := spoken(a.L, append([]string{words}, facts...)...)
@@ -387,10 +416,18 @@ func (a *App) workHeadFacts(c *ui.Context, key, words string, facts []string, fa
 	counted := len(facts) > 0
 	row := ui.Row(c.Key("work:" + key)).Gap(t.S2).MinHeight(stepRowH).AlignItems(ui.Center).MinWidth(0).
 		Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable().Label(name)
-	if counted {
-		row.Padding(0, t.S3, 0, 10).Radius(999).Background(t.Sunken).Shadow(0, 1.5, 0, 0, t.Line).Shrink(1)
-	}
 	hover := row.Hovered()
+	if counted {
+		row.AlignSelf(ui.Start).MinHeight(stepPillH).Padding(0, t.S3, 0, t.S2).Radius(999).Background(t.SurfaceSunken).Shrink(1)
+		if hover {
+			row.Background(t.Sunken)
+		}
+	} else {
+		row.Padding(0, 6).Margin(0, -6).Radius(t.RadiusXS)
+		if hover {
+			row.Background(t.SurfaceSunken.Mix(t.Bg, 0.4))
+		}
+	}
 	row.Children(func() {
 		ink := t.InkMuted
 		if hover {
@@ -403,26 +440,44 @@ func (a *App) workHeadFacts(c *ui.Context, key, words string, facts []string, fa
 		if counted && !hover {
 			wink = t.InkSoft
 		}
-		uiText(c, words).FontSize(stepSize).FontWeight(500).TextColor(wink).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
+		uiText(c, words).FontSize(stepSize).TextColor(wink).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
 		for i, f := range facts {
-			uiText(c.Key(fmt.Sprint("wf", i)), f).FontSize(stepSize).TextColor(ink).SingleLine().Shrink(0).FontFeatures("tnum").AccessHidden(true)
+			uiText(c.Key(fmt.Sprint("wf", i)), f).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().Shrink(0).FontFeatures("tnum").AccessHidden(true)
 		}
 		if failed > 0 {
 			ui.Row(c.Key("failed")).Gap(2).AlignItems(ui.Center).Shrink(0).Tooltip(a.L.T("work.failed", failed)).Children(func() {
 				a.glyph(c, 12, drawCrossSmall(t.Failed.Ink))
-				uiText(c, strconv.Itoa(failed)).FontSize(t.XS).FontWeight(600).TextColor(t.Failed.Ink).FontFeatures("tnum").AccessHidden(true)
+				uiText(c, strconv.Itoa(failed)).FontSize(t.XS).TextColor(t.Failed.Ink).FontFeatures("tnum").AccessHidden(true)
 			})
 		}
-		a.glyph(c, 12, drawChevron(t.Faint, open))
+		if counted {
+			a.glyph(c, 12, drawChevron(t.Faint, open))
+			return
+		}
+		a.rowEnd(c, nil, true, open)
 	})
 	return row.Clicked()
 }
 
-// stepLine is a step's one row (D268, D530): 28 tall, its mark at 16, what
-// it holds, and a 12 chevron in faint ink when it opens; hovered, a soft
-// tint under it that moves nothing (it pads into its own negative margin).
-// It answers a click. The web's .step.
+// stepLine is a row of the transcript's one grammar (D268, D530): 28 tall,
+// its mark at 16, its words, then at the trailing edge its facts or time and
+// the 12 chevron in faint ink when it opens (rowEnd: the chevron's room kept
+// on every row, so the times stand in one column). Hovered, a soft tint
+// under it that moves nothing (it pads into its own negative margin). It
+// answers a click. Every event row of an opened task is one: a step, what
+// Ducter told it, a restatement, saved progress, a fold. The web's .step.
 func (a *App) stepLine(c *ui.Context, label string, expandable, open bool, children func(row ui.Element)) bool {
+	return a.stepLineEnd(c, label, expandable, open, children, nil)
+}
+
+// stepLineAt is stepLine with its time at the trailing edge.
+func (a *App) stepLineAt(c *ui.Context, label, at string, expandable, open bool, children func(row ui.Element)) bool {
+	return a.stepLineEnd(c, label, expandable, open, children, func() { a.rowAt(c, at) })
+}
+
+// stepLineEnd is stepLine with what stands at its trailing edge (trail),
+// before the chevron's place.
+func (a *App) stepLineEnd(c *ui.Context, label string, expandable, open bool, children func(row ui.Element), trail func()) bool {
 	t := a.T
 	row := ui.Row(c.Key("line")).Gap(t.S2).MinHeight(stepRowH).Padding(0, 6).Margin(0, -6).Radius(t.RadiusXS).AlignItems(ui.Center).MinWidth(0).Label(label)
 	if expandable {
@@ -433,11 +488,32 @@ func (a *App) stepLine(c *ui.Context, label string, expandable, open bool, child
 	}
 	row.Children(func() {
 		children(row)
-		if expandable {
-			ui.Box(c).Size(12, 12).Shrink(0).Draw(drawChevron(t.Faint, open))
-		}
+		a.rowEnd(c, trail, expandable, open)
 	})
 	return expandable && row.Clicked()
+}
+
+// rowEnd is a row's trailing edge in the one grammar: what came before it
+// pushed left, its facts or time (trail), then the chevron, or its room
+// kept empty.
+func (a *App) rowEnd(c *ui.Context, trail func(), opens, open bool) {
+	ui.Spacer(c)
+	if trail != nil {
+		trail()
+	}
+	chev := ui.Box(c.Key("chev")).Size(12, 12).Shrink(0)
+	if opens {
+		chev.Draw(drawChevron(a.T.Faint, open))
+	}
+}
+
+// rowAt is a row's time at its trailing edge: 12, tabular, muted.
+func (a *App) rowAt(c *ui.Context, at string) {
+	if at == "" {
+		return
+	}
+	t := a.T
+	uiText(c.Key("at"), at).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0).AccessHidden(true)
 }
 
 // stepChip is a step's object in mono on the inline code tint (D530): a
@@ -513,6 +589,9 @@ type trayLine struct {
 	open                  *bool
 	act                   func()
 	reserve               bool
+	// here (D813): the row whose conversation is open now: the warmed
+	// surface and its words in ink, said to a screen reader as selected.
+	here bool
 }
 
 // trayRow draws one trayLine; it says whether the row was pressed (only a
@@ -536,9 +615,12 @@ func (a *App) trayRow(c *ui.Context, r trayLine) bool {
 			}
 			main.Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(name).Focusable()
 			hover = main.Hovered()
+			if r.here {
+				main.Selected(true)
+			}
 			if main.Pressed() {
 				main.Background(t.LineSoft)
-			} else if hover {
+			} else if hover || r.here {
 				main.Background(t.Surface)
 			}
 			clicked = main.Clicked()
@@ -561,7 +643,7 @@ func (a *App) trayRow(c *ui.Context, r trayLine) bool {
 			if r.fold {
 				ink = t.InkMuted
 			}
-			if hover {
+			if hover || r.here {
 				ink = t.Ink
 			}
 			uiText(c, r.words).FontSize(t.SM).FontWeight(w).TextColor(ink).SingleLine().MinWidth(0).Shrink(1).Grow(1).Tooltip(r.words)
@@ -651,6 +733,14 @@ func (a *App) othersStack(c *ui.Context) {
 	if n > 0 {
 		label = a.L.T("partners.back.asks", n)
 	}
+	// #407: a face of a partner with words not read yet carries the quiet dot.
+	fresh := false
+	for _, p := range others {
+		fresh = fresh || protocol.PartnerNewDot(p, shown)
+	}
+	if fresh {
+		label = a.L.T("partners.new", label)
+	}
 	b := ui.Row(c.Key("others-stack")).Height(t.ControlSM).AlignItems(ui.Center).Padding(0, t.S1).Radius(t.RadiusSM).Shrink(0).
 		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(label).Focusable()
 	if b.Hovered() || b.Pressed() || b.FocusVisible() {
@@ -668,7 +758,13 @@ func (a *App) othersStack(c *ui.Context) {
 						disc.Margin(0, 0, 0, -7)
 					}
 					disc.ZIndex(3 - i)
-					disc.Children(func() { a.stone(c, "stack-"+p.ID, p.Look, 20) })
+					disc.Children(func() {
+						a.stone(c, "stack-"+p.ID, p.Look, 20)
+						// #407: the faces overlap, so the dot sits centred under its face.
+						if protocol.PartnerNewDot(p, shown) {
+							a.newDot(c, "stack-"+p.ID, 6, 0, t.Chrome).Absolute().Left(7).Bottom(-9)
+						}
+					})
 				}
 			})
 			if n > 0 {
@@ -682,4 +778,118 @@ func (a *App) othersStack(c *ui.Context) {
 	if b.Clicked() {
 		a.setRail("")
 	}
+}
+
+// reorderState is one list's drag (D975): the row held, how far it has moved, the
+// slot it would land in, and an epoch that starts the rows' parting afresh after each drop.
+type reorderState struct {
+	id       string
+	dy       float32
+	lifted   bool
+	from     int
+	over     int
+	epoch    int
+	dropTo   int
+	dropping bool
+}
+
+// reorderDrag (D975, D161) is a row of a list the person orders by dragging it:
+// the web's twin is controls.tsx DragGrip with partner-drag.ts useReorder. A press that moves 6
+// points lifts the row onto the floating clay under the pointer; the rows it passes part on
+// Snappy; the drop is kept in st until the list is drawn (reorderDone), so one frame never shows
+// half the rows moved. ⌥↑ and ⌥↓ on the focused row move it one place (move). It returns whether
+// this press was a drag, so the row's click is not also a switch.
+func (a *App) reorderDrag(c *ui.Context, row ui.Element, st *reorderState, id string, i, n int, step float32, move func(to int)) (dragged bool) {
+	t := a.T
+	switch {
+	case row.Shortcut(ui.Alt, ui.KeyUp) && i > 0:
+		move(i - 1)
+	case row.Shortcut(ui.Alt, ui.KeyDown) && i < n-1:
+		move(i + 1)
+	}
+	_, dy, held := row.Dragged()
+	if held && st.id == "" && !st.dropping && n > 1 {
+		st.id, st.dy, st.lifted, st.from, st.over = id, 0, false, i, i
+	}
+	if st.id == id {
+		if held {
+			st.dy += dy
+			if !st.lifted && (st.dy >= 6 || st.dy <= -6) {
+				st.lifted = true
+			}
+			lo, hi := -float32(i)*step-12, float32(n-1-i)*step+12
+			st.dy = max(lo, min(hi, st.dy))
+			st.over = max(0, min(n-1, i+int(math.Round(float64(st.dy/step)))))
+		} else if !st.dropping {
+			st.dropping, st.dropTo = true, st.over
+		}
+		if st.lifted {
+			row.Translate(0, st.dy).ZIndex(5).Cursor(ui.CursorGrabbing).Background(t.Surface).
+				Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color)
+		}
+		return st.lifted
+	}
+	target := float32(0)
+	if st.id != "" && st.lifted {
+		switch {
+		case st.from < st.over && i > st.from && i <= st.over:
+			target = -step
+		case st.from > st.over && i >= st.over && i < st.from:
+			target = step
+		}
+	}
+	key := fmt.Sprintf("part%d", st.epoch)
+	var off float32
+	if c.Preferences().ReduceMotion {
+		off = row.Jump(key, target)
+	} else {
+		off = row.AnimateTo(key, target, t.Snappy)
+	}
+	if off != 0 {
+		row.Translate(0, off)
+	}
+	return false
+}
+
+// reorderDone ends a drop once the whole list was drawn with it (reorderDrag): the row lands where
+// it was let go, and the rows' parting starts over for the next drag.
+func reorderDone(st *reorderState, move func(id string, to int)) {
+	if !st.dropping {
+		return
+	}
+	id, lifted, from, to := st.id, st.lifted, st.from, st.dropTo
+	*st = reorderState{epoch: st.epoch + 1}
+	if lifted && to != from {
+		move(id, to)
+	}
+}
+
+// previewOrder is where each row stands while one is dragged: the list as it would be dropped now.
+func (st *reorderState) previewOrder(ids []string) []string {
+	if st.id == "" || !st.lifted || st.from == st.over {
+		return ids
+	}
+	return protocol.MovePartnerID(ids, st.id, st.over)
+}
+
+// partnerChip (shared) is a small sunken chip with a partner's stone and a
+// few words, on the right under or over the person's words: who passed them on
+// (D486) or who has them now. With a look it is one action (show that
+// partner) and says whether it was pressed; with none it is only words.
+func (a *App) partnerChip(c *ui.Context, key, look, words string) bool {
+	t := a.T
+	b := ui.Row(c.Key(key)).Gap(6).AlignItems(ui.Center).Padding(2, t.S2).Radius(999).Background(t.Sunken).Label(words)
+	if look != "" {
+		b.Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable()
+		if b.Hovered() {
+			b.Background(t.SurfaceRaised)
+		}
+	}
+	b.Children(func() {
+		if look != "" {
+			a.stone(c, "st", look, 14)
+		}
+		uiText(c, keepWords(autospace(words))).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).SingleLine()
+	})
+	return look != "" && b.Clicked()
 }

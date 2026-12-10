@@ -19,18 +19,27 @@ import { Coin } from "./coin.tsx";
 import { copy } from "./conv-copy.ts";
 import { Btn, DangerButton, Facts, LinkBtn, MenuRow, Switch } from "./controls.tsx";
 import { ago, calDay, harnessName, keepClauses, receiptWords, spoken } from "./format.ts";
-import { aboutGroups, bySource, exchangeThreads, groupNoted, MEM_MIN, memHealthLook, memOpenTarget, memPhase, memStateView, memTrouble, memUpdate, memUpdateRow, ownsAgents, peersNamesUpdate, peersPhase, peersShown, peersSwitchOn, awayFor, reachRows, reachSplit, recentHandoffs, SENDER_DAILY, standing, trustOf, TRUSTED_DAILY, type Exchange as PeerExchange, type MemStateView, type ReachRow, type MemPhase, type MemUpdate, type Thread } from "./mem-view.ts";
+import { aboutGroups, arrivalLine, bySource, exchangeThreads, groupNoted, MEM_MIN, memHealthLook, memOpenTarget, memPhase, memStateView, memTrouble, memUpdate, memUpdateRow, ownsAgents, peersNamesUpdate, peersPhase, peersShown, peersSwitchOn, awayFor, reachRows, reachSplit, recentHandoffs, SENDER_DAILY, standing, trustOf, TRUSTED_DAILY, unreadRows, type Exchange as PeerExchange, type MemStateView, type ReachRow, type MemPhase, type MemUpdate, type Thread, type UnreadRow } from "./mem-view.ts";
 import { CopyLine } from "./lend.tsx";
-import { GBlock, GConfirm, GFoot, GHead, GRow, Group, Said, say, Tile } from "./set-grid.tsx";
+import { GBlock, GConfirm, GFoot, GHead, GRow, Group, Kept, Said, say, Tile } from "./set-grid.tsx";
 import { MemPluginRows } from "./mem-plugin.tsx";
+import { needsOf } from "./settings-home.tsx";
+import { landOn } from "./set-land.ts";
 import { failedWhy, MemSetup, memSetupNow } from "./mem-setup.tsx";
 import { keepWhy } from "./mem-keep.tsx";
+import { chooseFilesPlace, filesPlaceLook, filesPlaceSaid, sharedSentence } from "./mem-place.ts";
 import { openKeep } from "./keep.tsx";
 import { Avatar, Check } from "./views.tsx";
 import { title } from "./store.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 export const MEM_SITE = "https://mem.nowledge.co";
+/**
+ * mem-polish-1207: Nowledge Mem Cloud's own app, where a Cloud person's memories are (research/private/262
+ * F2: `/app/` is the app's entry path). Never MEM_SITE, Mem's product page: "Open in Nowledge Mem"
+ * opens the person's Mem, not an introduction to it. The Mac's memCloudApp.
+ */
+export const MEM_CLOUD_APP = "https://cloud.nowledge.co/app";
 
 const homeOf = (b: BridgeView | undefined) => b?.home || A.homeName || "";
 
@@ -39,13 +48,36 @@ const homeOf = (b: BridgeView | undefined) => b?.home || A.homeName || "";
  * computer for a local Mem or the person's own server (whose label names the computer). None when
  * the frame doesn't say where, so the count never sends the person to the wrong place.
  */
+/**
+ * The switch's line while it is on. D730: a Local Bridge names the picked place; D801: what
+ * turning it off reaches is Mem's own word (`revoke`): the server ends this computer's connection
+ * (nmem 0.10.127), or only this computer stops (0.10.126). Before Mem has said, the place alone.
+ */
+export function peersOnNote(b: Pick<BridgeView, "backend" | "space" | "revoke"> | undefined): string {
+  if (b?.backend !== "local" || !b.space?.label) return t("peers.switch.on");
+  const k = b.revoke === "server" ? "peers.switch.on.local.server" : b.revoke === "device" ? "peers.switch.on.local" : "peers.switch.on.local.place";
+  return t(k, b.space.label);
+}
+
 function memOpen(b: BridgeView | undefined): { how: "app" | "site"; href?: string; label: string } | undefined {
   // D691 (issue #277): a Mem of the person's own opens its own page (its host from api_url);
   // with no page to open, the row is left out rather than naming the home computer.
   if (b?.where === "server") return b.server?.page ? { how: "site", href: b.server.page, label: t("mem.all.open") } : undefined;
   const how = memOpenTarget(b);
   if (!how) return undefined;
-  return { how, label: t("mem.all.open") };
+  return how === "site" ? { how, href: MEM_CLOUD_APP, label: t("mem.all.open") } : { how, label: t("mem.all.open") };
+}
+
+/**
+ * mem-polish-1207: the one way into the person's own Nowledge Mem, wherever it lives (D669 (#4),
+ * D691): Cloud's app in a new tab, a server of their own at its page, the app on the home opened by
+ * the home. Nothing when the frame doesn't say where, so it never opens the wrong place.
+ */
+export function MemOpenBtn({ label, kind = "text" }: { label?: string; kind?: "text" | "secondary" }) {
+  const go = memOpen(A.bridge);
+  if (!go) return null;
+  const words = label ?? go.label;
+  return go.how === "site" ? <LinkBtn kind={kind} size="sm" href={go.href ?? MEM_CLOUD_APP} label={words} /> : <Btn kind={kind} size="sm" label={words} about="Nowledge Mem" onClick={() => A.openBridgeMem()} />;
 }
 
 
@@ -126,28 +158,16 @@ const ToolTile = ({ from }: { from: string }) => {
 };
 
 /**
- * An agent that left no name and no tool (D332): a drawn agent, a rounded head with two eyes and a short
- * antenna, on the same sunken pebble as a letter, so it never reads as a minus or a remove button.
+ * Another agent's tile in 最近 and 不再听的: its tool's coin or mark by its name or the tool it runs in,
+ * else the generic clay token every agent without a coin of its own wears (coin.tsx; D865:
+ * clay beside clay, never a drawn line glyph among the coins).
  */
-export const AgentMark = () => (
-  <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M10 2.6v2.6" />
-    <circle cx="10" cy="2.3" r="0.9" fill="currentColor" stroke="none" />
-    <rect x="3.6" y="5.6" width="12.8" height="10.4" rx="4" />
-    <circle cx="7.6" cy="10.6" r="1.15" fill="currentColor" stroke="none" />
-    <circle cx="12.4" cy="10.6" r="1.15" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-/** Another agent's tile in 最近 and 不再听的: its tool's coin or mark by its name or the tool it runs in, else the drawn agent. */
 const PeerTile = ({ agent, host }: { agent: string; host?: string }) =>
   agent || host ? (
     <ToolTile from={agent ? peerTool(agent) : host!} />
   ) : (
     <Tile>
-      <span class="mem-tool-letter mem-agent">
-        <AgentMark />
-      </span>
+      <Coin harness="" size={36} />
     </Tile>
   );
 
@@ -160,7 +180,7 @@ function MemHead() {
   const pinned = !on && !!s.memoryPinned;
   return (
     <Group class="mem-g" label={t("settings.tab.memory")}>
-      <GHead tile={<NotebookTile />} name={on ? t("mem.hero.on", A.speakerFor().name) : t("mem.hero.off", A.speakerFor().name)} line={!on ? t("mem.off.line") : n ? t("mem.week.count", String(n)) : t("mem.week.none")} tone={on && n ? "done" : undefined}>
+      <GHead tile={<NotebookTile />} name={t("mem.hero.on")} line={!on ? t("mem.off.line") : n ? t("mem.week.count", String(n)) : undefined} tone={on && n ? "done" : undefined}>
         <Switch label={t("partner.memory.switch")} on={on} disabled={pinned} onChange={(memory) => A.setSettings({ memory })} />
       </GHead>
       <GFoot note={on ? t("mem.switch.note") : pinned ? t("mem.pinned") : t("partner.memory.off")}>{on && n > 0 && <Btn kind="text" size="sm" chev label={t("mem.head.check")} onClick={() => A.openLearned()} />}</GFoot>
@@ -193,7 +213,8 @@ function MemRow({ m, open, onOpen, bare }: { m: MemItem; open: boolean; onOpen: 
   const failed = A.memFailed?.id === m.id ? A.memFailed : undefined;
   // D652: a refusal's one line, in the failed ink: which change, why in D590's words, and the
   // one way through that this state has (the head's own action, or trying again).
-  const failLine = failed && t(`mem.done.failed.${failed.op}`, t(`mem.done.why.${failed.why}`));
+  // D764 (#354): a leftover copy is said on its own (the memory itself may already be right).
+  const failLine = failed && (failed.why === "copy_left" ? t("mem.done.why.copy_left") : t(`mem.done.failed.${failed.op}`, t(`mem.done.why.${failed.why}`)));
   // D459: a row speaks only when it differs (D399): what the person told it is said once in the
   // section's note; only another tool's row carries a mark (its coin), never a dot on every row.
   const tile = m.by === "tool" && m.from ? <ToolTile from={m.from} /> : bare ? null : <span class="g-tile" aria-hidden="true" />;
@@ -307,7 +328,7 @@ function MemAbout() {
       {/* D444: what it knows, said back in its own words: the question goes to the conversation. */}
       {groups.length > 0 && !A.memQuery && (
         <div class="mem-ask">
-          <Btn kind="text" size="sm" chev label={t("mem.about.ask", name)} onClick={() => A.askAboutMe(t("mem.about.ask.words"))} />
+          <Btn kind="text" size="sm" chev label={t("mem.about.ask")} onClick={() => A.askAboutMe(t("mem.about.ask.words"))} />
         </div>
       )}
       {(groups.length > 0 || !!A.memQuery) && <MemFind />}
@@ -324,16 +345,20 @@ function MemAbout() {
           )}
         </Group>
       ) : !groups.length ? (
-        <Group class="mem-g" label={t("mem.about.title")}>
-          {/* D646: with Mem out of reach or signed out and nothing cached, the head says Mem is out of
-              reach (D590's line), never 「我还不太了解你」: an empty page must not read as forgetting. */}
-          {down ? (
+        // D646: with Mem out of reach or signed out and nothing cached, the head says Mem is out of
+        // reach (D590's line), never 「我还不太了解你」: an empty page must not read as forgetting.
+        // Batch D: a connected Mem already says it in the pane's head (say.memory.empty); the empty
+        // card is for a Mem that isn't connected, so one page no longer says "nothing" three times.
+        down ? (
+          <Group class="mem-g" label={t("mem.about.title")}>
             <GRow tile={<PebbleTile />} title={t(down.title.key, ...down.title.args)} line={t(down.line.key, ...down.line.args)} />
-          ) : (
-            // D675's leftovers: an empty page is not an ask: the partner's calm figure, never the noted line's pebble.
+          </Group>
+        ) : A.mem?.state === "connected" ? null : (
+          <Group class="mem-g" label={t("mem.about.title")}>
+            {/* D675's leftovers: an empty page is not an ask: the partner's calm figure, never the noted line's pebble. */}
             <GRow tile={<Avatar size={40} state="idle" still />} title={t("mem.about.empty")} line={t("mem.hero.empty.body")} />
-          )}
-        </Group>
+          </Group>
+        )
       ) : (
         // D582: a kind is titled above its card, as every group (and the Mac); never a caption inside it.
         groups.map((gr) => (
@@ -380,12 +405,14 @@ function CheckAnswers({ it }: { it: MemCheckItem }) {
   );
 }
 
-/** D465: two memories Mem found may disagree: both titles, earlier first. */
+/** D465: two memories that disagree: both titles, earlier first. D961 (#631): the partner
+ *  read both first, so the card says what differs, under its heading. */
 function CheckContra({ it }: { it: MemCheckItem }) {
   const pair = it.pair ?? [];
   return (
     <GBlock>
       <b class="mem-check-q">{t("mem.check.contra")}</b>
+      {it.differs && <small class="mem-check-body" dir="auto">{it.differs}</small>}
       <ol class="mem-pair">
         {pair.map((p, i) => (
           <li key={i}>
@@ -453,12 +480,8 @@ function MemCheckSec() {
         {open && c.asks.map((it) => (it.kind === "rule" ? <CheckRule key={it.id} it={it} /> : <CheckContra key={it.id} it={it} />))}
         {(open || n === 0) && c.more && (
           <GFoot note={t("mem.check.more")}>
-            {(() => {
-              // D669 (#4): the way to Mem's own queue goes where Mem lives, like the count's.
-              const go = memOpen(A.bridge);
-              if (!go) return null;
-              return go.how === "site" ? <LinkBtn kind="text" size="sm" href={MEM_SITE} label={go.label} /> : <Btn kind="text" size="sm" label={go.label} about="Nowledge Mem" onClick={() => A.openBridgeMem()} />;
-            })()}
+            {/* D669 (#4): the way to Mem's own queue goes where Mem lives, like the count's. */}
+            <MemOpenBtn />
           </GFoot>
         )}
       </Group>
@@ -476,7 +499,7 @@ function MemRules() {
   return (
     <section class="set mem-sec">
       <h3>{t("mem.rules.title")}</h3>
-      <Group class="mem-g" label={t("mem.rules.title")}>
+      <Group class="mem-g bare" label={t("mem.rules.title")}>
         {rules.map((r) =>
           asking === r.id ? (
             <GConfirm key={r.id} ask={t("mem.rules.off.ask", r.title)} keep={t("mem.forget.keep")} go={t("mem.rules.off")} about={r.title} onKeep={() => setAsking("")} onGo={() => (setAsking(""), A.memSettle(r.id, "not"), say("mem-rules", t("said.mem.rules.off", r.title)))} />
@@ -486,7 +509,7 @@ function MemRules() {
             </GRow>
           ),
         )}
-        <GFoot note={t("mem.rules.note", name)} />
+        <GFoot note={t("mem.rules.note")} />
       </Group>
       <Said k="mem-rules" />
     </section>
@@ -572,7 +595,8 @@ function MemUpdateRow({ u, b }: { u: MemUpdate; b: BridgeView }) {
   } else {
     title = u.newer ? t("mem.update.newer", u.newer) : t("mem.update.newer.any");
     line = u.kind === "app" ? t("mem.update.app.body", home) : u.version ? t("mem.update.newer.body", home, u.version) : t("mem.update.newer.body.any");
-    if (u.kind === "newer") go = <Btn kind="primary" size="sm" label={retry(t("bridge.mem.update.go"))} about={home} onClick={() => A.installBridgeMem()} />;
+    // mem-pane: a newer version is a choice, not a fix: secondary, as an agent plugin's 更新 beside it.
+    if (u.kind === "newer") go = <Btn kind="secondary" size="sm" label={retry(t("bridge.mem.update.go"))} about={home} onClick={() => A.installBridgeMem()} />;
   }
   return (
     <>
@@ -617,6 +641,9 @@ function MemPluginOffer() {
  * where it's kept and its name there while the steps are folded (open, the steps say them), how much
  * it holds, the one update worth a tap, the raw facts behind 详情.
  */
+/** D773: whether Memory's head names an agent plugin's update as a need: then its row leads. */
+export const memPluginPending = () => needsOf("memory").some((n) => n.row);
+
 function MemLink({ b }: { b: BridgeView | undefined }) {
   const [more, setMore] = useState(false);
   const mem = A.mem;
@@ -624,10 +651,15 @@ function MemLink({ b }: { b: BridgeView | undefined }) {
   const row = memUpdateRow(b);
   const where = memWhere(b);
   const open = memOpen(b);
+  const lead = memPluginPending();
   return (
     <MemSetup
       after={(stepsShown) => (
         <>
+          {/* D773: the update the page's head names, first in the group, right under it. */}
+          {lead && <MemPluginRows />}
+          {/* mem-pane: Mem's own update sits with the other things to do, before the facts (it sat under eight rows). */}
+          {row && b && <MemUpdateRow u={row} b={b} />}
           <MemPluginOffer />
           {!stepsShown && where && <GRow title={t("mem.app.kept.title")} line={where} />}
           {!stepsShown && mem?.keptUnder && <GRow title={t("mem.app.name.title")} line={t("mem.app.name.line", mem.keptUnder)} />}
@@ -635,22 +667,23 @@ function MemLink({ b }: { b: BridgeView | undefined }) {
           <GRow cls="act-under" title={mem?.glance?.total ? t("mem.all.count", thousands(mem.glance.total)) : t("mem.all.note")}>
             {/* D669 (#4): the way to Mem goes where the memories live: the site for Cloud, the app on its computer otherwise. */}
             {open?.how === "site" ? (
-              <LinkBtn kind="text" size="sm" href={open.href ?? MEM_SITE} label={open.label} />
+              <LinkBtn kind="text" size="sm" href={open.href ?? MEM_CLOUD_APP} label={open.label} />
             ) : open ? (
               <Btn kind="text" size="sm" label={open.label} about="Nowledge Mem" onClick={() => A.openBridgeMem()} />
             ) : null}
           </GRow>
           <MemFilesRow />
+          <MemTalkRow />
+          <MemTodayRow />
           {/* D459: one story with Agent messaging: the same Mem is how the person's other agents reach it. */}
           {peersPageShown() && (
-            <GRow cls="act-under" title={t("mem.peers.row", A.settings!.name)}>
+            <GRow cls="act-under" title={t("mem.peers.row")}>
               <Btn kind="text" size="sm" chev label={t("mem.peers.go")} onClick={() => A.openSettings("peers")} />
             </GRow>
           )}
           {/* D664: an update Mem needs before it works is the setup's first step, not a row here. */}
-          {row && b && <MemUpdateRow u={row} b={b} />}
           {/* D466: an agent's Nowledge Mem with a newer version out, or in more than once: one row each, asked in place. */}
-          <MemPluginRows />
+          {!lead && <MemPluginRows />}
           {more && b && (
             <GBlock>
               <MemFacts b={b} />
@@ -660,7 +693,7 @@ function MemLink({ b }: { b: BridgeView | undefined }) {
       )}
       foot={
         <GFoot note={b?.version ? t("mem.app.version", b.version) : ""}>
-          <Btn kind="text" size="sm" label={t("mem.details")} about="Nowledge Mem" expanded={more} onClick={() => setMore(!more)} />
+          <Btn kind="text" size="sm" chev label={t("mem.details")} about="Nowledge Mem" expanded={more} onClick={() => setMore(!more)} />
         </GFoot>
       }
     />
@@ -682,7 +715,120 @@ function MemFilesRow() {
         <Switch label={t("memfile.row")} on={on} onChange={(v) => (A.setSettings({ memFiles: v }), say("memfiles", t(v ? "said.memfiles.on" : "said.memfiles.off")))} />
       </GRow>
       <Said k="memfiles" />
+      <MemFilesPlaceRow />
     </>
+  );
+}
+
+/**
+ * D822: 让你别的 AI 也能找到我们聊过的 / Let your other AI tools find what we talk about (off by
+ * default): each closed part's summary goes to the person's Mem, from now on. Its line says what goes
+ * and what stays; the partner's word after a change says what happens to what is already there.
+ */
+export function MemTalkRow() {
+  const s = A.settings!;
+  const on = !!s.memTalk;
+  return (
+    <>
+      <GRow cls="mem-talk" title={t("memtalk.row")} line={t("memtalk.row.line")}>
+        <Switch label={t("memtalk.row")} on={on} onChange={(v) => (A.setSettings({ memTalk: v }), say("memtalk", t(v ? "said.memtalk.on" : "said.memtalk.off")))} />
+      </GRow>
+      <Said k="memtalk" />
+    </>
+  );
+}
+
+/**
+ * D905: 让你别的 AI 知道我手上在忙什么 / Let your other AI tools know what I'm working on
+ * (off by default): a few lines in the person's Working Memory, task names only. An nmem without
+ * `working-memory patch` holds the switch off and its line says to update Nowledge Mem.
+ */
+export function MemTodayRow() {
+  const s = A.settings!;
+  const on = !!s.memToday;
+  const cant = A.mem?.today?.cant === "old_nmem" && !on;
+  return (
+    <>
+      <GRow cls="mem-today" title={t("memtoday.row")} line={t(cant ? "memtoday.cant" : "memtoday.row.line")}>
+        <Switch label={t("memtoday.row")} on={on} disabled={cant} onChange={(v) => (A.setSettings({ memToday: v }), say("memtoday", t(v ? "said.memtoday.on" : "said.memtoday.off")))} />
+      </GRow>
+      <Said k="memtoday" />
+    </>
+  );
+}
+
+/**
+ * D803 (D575 (c)): 文件存到哪 / Where files are kept: where files go from now on, by Mem's own name,
+ * once a file is in play. 换个地方 / Switch place opens D575's own question under the row (the same
+ * sentence and the same two answers as under a file, the current one pressed); a change counts for
+ * future saves only and the partner's one line says files already kept stay. Not read: the real state
+ * with 再试一次 (a read-only read again).
+ */
+function MemFilesPlaceRow() {
+  const [open, setOpen] = useState(false);
+  const p = A.mem?.filesPlace;
+  if (!p) return null;
+  const look = filesPlaceLook(A.L, p);
+  const ask = look.ask;
+  const shown = ask && (look.act === "ask" || open);
+  const pick = (v: "personal" | "shared") => {
+    setOpen(false);
+    if (v === ask?.pick) return;
+    chooseFilesPlace(v);
+    say("memplace", filesPlaceSaid(A.L, v, ask!));
+  };
+  const answers = ask && (
+    <div class="mk-line mem-place-ask" role="group" aria-label={t("memfile.place.row")}>
+      {ask.personal && <Btn kind="text" size="sm" class="mk-fix" pressed={ask.pick === "personal"} label={t("memfile.pick.personal")} onClick={() => pick("personal")} />}
+      <Btn kind="text" size="sm" class="mk-fix" pressed={ask.pick === "shared"} label={t("memfile.pick.shared", ask.label)} onClick={() => pick("shared")} />
+    </div>
+  );
+  // Not yet answered: the row is the question itself (its sentence as the row's line, the answers
+  // under it). Switch place: the question opens as a row of the group's own shape under it, so it
+  // keeps the rows' text edge at every width.
+  return (
+    <>
+      {look.act === "ask" ? (
+        <div class="chat-row mem-place">
+          <span class="grow">
+            <b>{t("memfile.place.row")}</b>
+            <small>{look.line}</small>
+            {answers}
+          </span>
+        </div>
+      ) : (
+      <GRow cls="mem-place" title={t("memfile.place.row")} line={look.line}>
+        {look.act === "change" && <Btn kind="text" size="sm" chev expanded={open} label={t("memfile.place.change")} onClick={() => setOpen(!open)} />}
+        {look.act === "retry" && <Btn kind="text" size="sm" label={t("memfile.retry")} about={t("memfile.place.row")} onClick={() => chooseFilesPlace()} />}
+      </GRow>
+      )}
+      {shown && look.act === "change" && (
+        <div class="chat-row mem-place-q">
+          <span class="grow">
+            <small>{sharedSentence(A.L, ask)}</small>
+            {answers}
+          </span>
+        </div>
+      )}
+      <Said k="memplace" />
+    </>
+  );
+}
+
+/** What Nowledge Mem is, before its steps (D552). Settings 3: the way to its site is a quiet link under
+ *  the words, on their edge, as the sign-in step's 去注册 is: a button beside them left the words a
+ *  column of four or five lines on a phone (D855's leftover). */
+export function MemWhat({ line }: { line: string }) {
+  return (
+    <div class="chat-row mem-what">
+      <span class="grow">
+        <b>{t("mem.app.learn")}</b>
+        <small>
+          <Kept s={line} />
+        </small>
+        <LinkBtn kind="text" size="sm" class="flush" href={MEM_SITE} label={t("mem.app.site")} />
+      </span>
+    </div>
   );
 }
 
@@ -692,10 +838,9 @@ function MemFirst({ b }: { b: BridgeView | undefined }) {
   return (
     <MemSetup
       intro={
-        /* D552: what Nowledge Mem is, before any step (a fresh user meets the steps cold). D583: act-under. */
-        <GRow cls="act-under" title={t("mem.app.learn")} line={t("mem.app.what")}>
-          <LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("mem.app.open")} />
-        </GRow>
+        /* D552: what Nowledge Mem is, before any step (a fresh user meets the steps cold). D855: its
+           button is a short 查看 now, so the shared 12rem rule keeps it beside the line (D583 dropped a long one). */
+        <MemWhat line={t("mem.app.what")} />
       }
       after={() => <MemPluginRows />}
       foot={<GFoot note={t("mem.setup.local", home || t("mem.setup.local.here"))} />}
@@ -719,7 +864,8 @@ export function MemoryPage() {
     );
   if (phase !== "on") return <MemFirst b={b} />;
   // D563, D664: while a step isn't done, the setup comes first: its fix sits under the line that says it.
-  const first = !memSetupNow(false).done;
+  // D773: so does a plugin update the head names as a need: its row leads the group.
+  const first = !memSetupNow(false).done || memPluginPending();
   return (
     <>
       {first && <MemLink b={b} />}
@@ -745,6 +891,17 @@ const CoinsTile = ({ faded }: { faded?: boolean }) => (
   </Tile>
 );
 
+/** A colleague's agents: the same pair in the generic clay token, since the person doesn't know their
+ *  tools (D865; it was a drawn glyph beside the clay coins). The Mac's teamTile. */
+const TeamTile = () => (
+  <Tile>
+    <span class="mem-coins">
+      <Coin harness="" size={24} />
+      <Coin harness="" size={24} />
+    </span>
+  </Tile>
+);
+
 /** D324: the other home(s) that also answer, in the person's words: its name, or another computer. */
 export const otherWhere = (b: BridgeView) => {
   const o = b.others ?? [];
@@ -759,33 +916,29 @@ const Way = ({ back }: { back?: boolean }) => (
 );
 
 /**
- * D332: the page's picture, literal (D321 (6): no metaphor): the person's own agents' coins on one side,
- * the partner on the other, and the two ways between them, each said in words: they hand it work, it
- * asks them for you.
+ * D332, Batch D: the page's picture, literal (D321 (6): no metaphor): the person's own agents'
+ * coins and the partner facing each other on the clay ledge. The two ways are not labelled (D53,
+ * D43 "shown, not explained"): the head and the switch foot say what they can do.
  */
-function PeersPicture({ name }: { name: string }) {
+function PeersPicture() {
   return (
-    <figure class="peers-pic" aria-label={`${t("peers.pic.to", name)} ${t("peers.pic.back", name)}`}>
+    <figure class="peers-pic" aria-label={t("peers.pic.alt")}>
       <span class="pp-end">
         <span class="mem-coins">
           <Coin harness="claude-code" size={44} />
           <Coin harness="codex" size={44} />
         </span>
-        <small>{t("peers.pic.them")}</small>
       </span>
       <span class="pp-ways">
         <span class="pp-way">
-          <small>{t("peers.pic.to", name)}</small>
           <Way />
         </span>
         <span class="pp-way">
           <Way back />
-          <small>{t("peers.pic.back", name)}</small>
         </span>
       </span>
       <span class="pp-end">
         <Avatar size={56} />
-        <small>{name}</small>
       </span>
     </figure>
   );
@@ -864,10 +1017,12 @@ export const peersReachRows = (): ReachRow[] => reachRows(A.devices ?? [], A.own
 /** D470: the partner's sentence at the head of Agent messaging: who and it reach each other now. */
 export function peersSay(): string {
   const s = A.settings;
-  if (!s?.peers) return t("say.peers");
+  // Batch D: the resting head is the pane's long name as its lede (Agent 通信 / 和你的其他 agent
+  // 通信), so the short title and the long name are not two names one click apart.
+  if (!s?.peers) return t("settings.lede.peers");
   const on = peersSwitchOn(s.peers.reach, A.bridge);
   if (!on) return t("say.peers.off");
-  if (peersPhase(A.bridge, on) !== "on") return t("say.peers");
+  if (peersPhase(A.bridge, on) !== "on") return t("settings.lede.peers");
   const split = reachSplit(peersReachRows());
   const { oneWay, notYet } = split;
   // D489: both ways only where Mem said so; an agent whose way back Mem hasn't told is said as what it does.
@@ -886,6 +1041,8 @@ export function peersSay(): string {
   if (both.length) return t("say.peers.both", tools(both));
   if (to.length) return t("say.peers.to", tools(to));
   if (talk.length) return t("say.peers.talk", tools(talk));
+  // mem-pane: none of them read yet: say so, never that they all need the plugin.
+  if (notYet.length && notYet.every((r) => standing(r) === "unknown")) return t("say.peers.unknown");
   if (notYet.length) return t("say.peers.notyet");
   return t("say.peers");
 }
@@ -906,12 +1063,12 @@ export function peersReaching(): string[] {
  * D576: pi's row stands the same way from its plugin (0.8.20+ carries Bridge itself: it reads the reply when
  * asked; older: its update, in its own words). A tool whose plugin carries no Bridge keeps one quiet row.
  */
-function AgentRow({ r }: { r: ReachRow }) {
+function AgentRow({ r, unread }: { r: ReachRow; unread?: boolean }) {
   const st = standing(r);
   // D576: pi's update (talk) works the same way as the others' (old), in its own words.
   const fix = st === "old" || st === "talk";
   const updating = fix && !!r.busy;
-  const line = updating ? t(st === "talk" ? "peers.st.updating.talk" : "peers.st.updating") : t(`peers.st.${st}`);
+  const line = unread ? undefined : updating ? t(st === "talk" ? "peers.st.updating.talk" : "peers.st.updating") : t(`peers.st.${st}`);
   const last = r.last && st !== "install" && st !== "unknown" ? t("peers.last", ago(A.L, r.last)) : "";
   const hear = fix && r.update && r.device && !updating;
   return (
@@ -944,7 +1101,7 @@ function NoBridgeRow({ rows, name }: { rows: ReachRow[]; name: string }) {
         </Tile>
       }
       title={rows.map((r) => r.tool).join(t("acct.sep"))}
-      line={relay ? t(k, name) : t(k)}
+      line={relay ? t("peers.st.relay" + (rows.length > 1 ? "" : ".one")) : t(k)}
     />
   );
 }
@@ -958,12 +1115,14 @@ function PeersAgents({ name }: { name: string }) {
   const bridged = rows.filter((r) => r.can !== "relay" && r.can !== "none");
   const rest = rows.filter((r) => r.can === "relay" || r.can === "none");
   if (!rows.length) return null;
+  // settings-mem-r1: while no agent's plugin is read yet, the head says so once; the rows are names.
+  const unread = bridged.length > 0 && bridged.every((r) => standing(r) === "unknown");
   return (
     <section class="set mem-sec">
       <h3>{t("peers.agents.title")}</h3>
       <Group class="mem-g peers-agents" label={t("peers.agents.title")}>
         {bridged.map((r) => (
-          <AgentRow key={r.harness} r={r} />
+          <AgentRow key={r.harness} r={r} unread={unread} />
         ))}
         {rest.length > 0 && <NoBridgeRow rows={rest} name={name} />}
       </Group>
@@ -1046,7 +1205,9 @@ function exLine(x: PeerExchange): { text: string; tone?: "needs" | "bad" } {
 function exWhen(x: PeerExchange): { text: string; bad?: boolean } {
   const o = x.outcome;
   const st = o.kind === "replied" ? o.state : o.kind === "notsent" ? o.state : undefined;
-  if (st) return { text: t(`peers.out.${st}`), bad: st === "failed" || st === "unconfirmed" };
+  // settings-mem-r1: a question that didn't go says so once, in its line; the edge keeps its time.
+  const saidInLine = o.kind === "notsent" && (st === "failed" || st === "unconfirmed");
+  if (st && !saidInLine) return { text: t(`peers.out.${st}`), bad: st === "failed" || st === "unconfirmed" };
   return { text: ago(A.L, x.at) };
 }
 
@@ -1122,10 +1283,13 @@ function PeersThreads({ name, threads, p }: { name: string; threads: Thread[]; p
       <h3>{t("peers.ex.title")}</h3>
       {threads.length === 0 ? (
         <Group class="mem-g ex-invite" label={t("peers.ex.title")}>
-          <div class="ex-empty">
-            <Avatar size={40} state="idle" />
-            <p>{t("peers.ex.empty")}</p>
-          </div>
+          {/* Never "no agent has come yet" beside the Log's 上一条 … 到 (an exchange past the loaded window). */}
+          {!A.bridge?.lastArrival && (
+            <div class="ex-empty">
+              <Avatar size={40} state="idle" />
+              <p>{t("peers.ex.empty")}</p>
+            </div>
+          )}
           <GBlock>
             <TryPair name={name} />
           </GBlock>
@@ -1175,13 +1339,7 @@ function PeersRules({ p }: { p: PeersSettings }) {
       <Group class="mem-g" label={t("peers.rules.title")}>
         <GRow tile={<CoinsTile />} title={t("peers.rules.own.title")} line={t("peers.rules.own.line", SENDER_DAILY)} />
         <GRow
-          tile={
-            <Tile>
-              <span class="mem-tool-letter mem-agent">
-                <AgentMark />
-              </span>
-            </Tile>
-          }
+          tile={<TeamTile />}
           title={t("peers.rules.team.title")}
           line={t("peers.rules.team.line")}
         />
@@ -1211,24 +1369,24 @@ function PeersRules({ p }: { p: PeersSettings }) {
  * place, the Nowledge Mem app closed (D329: 打开 Nowledge Mem when the home can, else where to open it).
  * Undefined when nothing is wrong.
  */
-function PeersProblem({ b, name }: { b: BridgeView; name: string }) {
+function PeersProblem({ b }: { b: BridgeView }) {
   if (b.state === "connected") {
     if (b.pinned || !b.others?.length) return null;
     const where = otherWhere(b);
     const stuck = b.others.some((o) => o.stuck);
-    if (A.bridgeHere) return <GConfirm ask={t("peers.twice.ask", where, name)} keep={t("bridge.undo.keep")} go={t("peers.twice.go")} about={b.identity} onKeep={() => ((A.bridgeHere = false), A.changed())} onGo={() => A.onlyHereBridge()} />;
+    if (A.bridgeHere) return <GConfirm ask={t("peers.twice.ask", where)} keep={t("bridge.undo.keep")} go={t("peers.twice.go")} about={b.identity} onKeep={() => ((A.bridgeHere = false), A.changed())} onGo={() => A.onlyHereBridge()} />;
     return (
-      <GRow cls="act-under" title={t("peers.twice.title", name, where)} line={stuck ? t("peers.twice.stuck", where) : t("peers.twice.line")}>
+      <GRow cls="act-under" title={t("peers.twice.title", where)} line={stuck ? t("peers.twice.stuck", where) : t("peers.twice.line")}>
         {!stuck && <Btn kind="secondary" size="sm" label={t("peers.twice.go")} about={b.identity} onClick={() => A.onlyHereBridge()} />}
       </GRow>
     );
   }
   if (b.state === "elsewhere") {
-    if (A.bridgeHere) return <GConfirm ask={t("peers.elsewhere.ask", otherWhere(b), name)} keep={t("bridge.undo.keep")} go={t("peers.elsewhere.go")} about={b.identity} onKeep={() => ((A.bridgeHere = false), A.changed())} onGo={() => A.onlyHereBridge()} />;
+    if (A.bridgeHere) return <GConfirm ask={t("peers.elsewhere.ask", otherWhere(b))} keep={t("bridge.undo.keep")} go={t("peers.elsewhere.go")} about={b.identity} onKeep={() => ((A.bridgeHere = false), A.changed())} onGo={() => A.onlyHereBridge()} />;
     // D433: the other home Mem hasn't seen for over a day: its messages wait there, said plainly.
     const away = b.others?.length === 1 && awayFor(b.others[0]!.seenAt) ? b.others[0]! : undefined;
     return (
-      <GRow cls="act-under" tile={<CoinsTile faded />} title={t(away ? "peers.elsewhere.away" : "peers.elsewhere.title", name, otherWhere(b))} line={away ? t("peers.away", otherWhere(b), ago(A.L, new Date(away.seenAt!).toISOString())) : t("peers.elsewhere.line")}>
+      <GRow cls="act-under" tile={<CoinsTile faded />} title={t(away ? "peers.elsewhere.away" : "peers.elsewhere.title", otherWhere(b))} line={away ? t("peers.away", otherWhere(b), ago(A.L, new Date(away.seenAt!).toISOString())) : t("peers.elsewhere.line")}>
         <Btn kind="secondary" size="sm" label={t("peers.elsewhere.go")} about={b.identity} onClick={() => A.onlyHereBridge()} />
       </GRow>
     );
@@ -1275,10 +1433,10 @@ export function PeersPage() {
   const head = phase !== "getting" && phase !== "none" && (
     <section class="set mem-sec">
       <Group class="mem-g" label={t("settings.tab.peers")}>
-        <GHead tile={<CoinsTile faded={!on} />} name={t("peers.switch.title", name)} line={on ? undefined : t("peers.switch.off", name)}>
-          <Switch label={t("peers.switch", name)} on={on} onChange={flip} />
+        <GHead tile={<CoinsTile faded={!on} />} name={t("peers.switch.title")} line={on ? undefined : t("peers.switch.off")}>
+          <Switch label={t("peers.switch")} on={on} onChange={flip} />
         </GHead>
-        <GFoot note={on ? (b?.backend === "local" && b.space?.label ? t("peers.switch.on.local", b.space.label) : t("peers.switch.on", name)) : t("peers.off.kept")} />
+        <GFoot note={on ? peersOnNote(b) : t("peers.off.kept")} />
       </Group>
       <Said k="peers" />
     </section>
@@ -1289,21 +1447,23 @@ export function PeersPage() {
       {phase === "on" ? (
         <>
           {head}
-          {b && <PeersProblemGroup b={b} name={name} />}
-          {b && <PeersNames b={b} name={name} />}
-          {b?.stuck && <PeersStuck code={b.stuck.code} name={name} />}
-          {b?.state === "connected" && b.notices && <PeersNotices name={name} />}
+          {b && <PeersProblemGroup b={b} />}
+          {b && <PeersNames b={b} />}
+          {b?.stuck && <PeersStuck code={b.stuck.code} />}
+          {b?.state === "connected" && b.notices && <PeersNotices />}
           <PeersAgents name={name} />
           <PeersHelpers />
           <PeersThreads name={name} threads={threads} p={p} />
           <PeersRules p={p} />
           {threads.length > 0 && <PeersTry name={name} />}
           {/* D664: the setup, done, as one calm line at the foot (its steps one tap away). */}
-          <MemSetup mailbox />
+          {/* D757 (research/258 item 3): under the Nowledge Mem card, when the last message arrived. */}
+          {/* settings-mem-r1: with nothing come yet, 来往 already says so (said once). */}
+          <MemSetup mailbox foot={b?.state === "connected" && b.lastArrival ? <GFoot note={arrivalLine(A.L, b.lastArrival)} /> : undefined} />
         </>
       ) : (
         <>
-          <PeersPicture name={name} />
+          <PeersPicture />
           {head}
         </>
       )}
@@ -1312,22 +1472,20 @@ export function PeersPage() {
         <MemSetup
           mailbox
           intro={
-            <GRow cls="act-under" title={t("mem.app.learn")} line={t("peers.mem.what")}>
-              <LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("mem.app.open")} />
-            </GRow>
+            <MemWhat line={t("peers.mem.what")} />
           }
           foot={phase === "getting" ? <GFoot note={t("peers.mem.then")} /> : undefined}
         />
       )}
       {phase === "problem" && b?.state === "elsewhere" && (
         <Group class="mem-g" label={t("settings.tab.peers")}>
-          <PeersProblem b={b} name={name} />
+          <PeersProblem b={b} />
         </Group>
       )}
       {phase === "none" && (
         <Group class="mem-g" label={t("settings.tab.peers")}>
-          <GRow title={t("peers.none", name)}>
-            <Btn kind="secondary" size="sm" label={t("peers.mem.go")} onClick={() => A.openSettings("memory")} />
+          <GRow title={t("peers.none")}>
+            <Btn kind="secondary" size="sm" label={t("peers.mem.go")} onClick={() => landOn("memory", ["Nowledge Mem"])} />
           </GRow>
         </Group>
       )}
@@ -1360,14 +1518,14 @@ export function PeersPage() {
  * D364: an nmem too old to say who wrote (before 0.10.120) while a newer one is out: Mem's update as one
  * quiet row, said by what it gives here. The Nowledge Mem app's own copy is updated in the app.
  */
-function PeersNames({ b, name }: { b: BridgeView; name: string }) {
+function PeersNames({ b }: { b: BridgeView }) {
   const u = peersNamesUpdate(b);
   if (!u) return null;
   const home = homeOf(b);
   const failed = u.kind === "newer" ? u.detail : undefined;
   return (
-    <Group class="mem-g" label={t("peers.names.title", name)}>
-      <GRow tile={<Tile><span class="mem-glyph"><UpMark /></span></Tile>} title={t("peers.names.title", name)} line={u.kind === "app" ? t("mem.update.app.body", home) : t("peers.names.line")}>
+    <Group class="mem-g" label={t("peers.names.title")}>
+      <GRow tile={<Tile><span class="mem-glyph"><UpMark /></span></Tile>} title={t("peers.names.title")} line={u.kind === "app" ? t("mem.update.app.body", home) : t("peers.names.line")}>
         {u.kind === "newer" && <Btn kind="secondary" size="sm" label={failed ? t("bridge.retry") : t("bridge.mem.update.go")} about={home} onClick={() => A.installBridgeMem()} />}
       </GRow>
       {u.kind === "newer" && failed && (
@@ -1383,10 +1541,10 @@ function PeersNames({ b, name }: { b: BridgeView; name: string }) {
  * D369: Mem said the partner's mailbox can't be read until Mem sorts it out on its side: one quiet line,
  * Mem's own code beside it, nothing to tap. Gone once a read works again.
  */
-function PeersStuck({ code, name }: { code: string; name: string }) {
+function PeersStuck({ code }: { code: string }) {
   return (
-    <Group class="mem-g" label={t("peers.stuck.title", name)}>
-      <GRow title={t("peers.stuck.title", name)} line={t("peers.stuck.line", name)} />
+    <Group class="mem-g" label={t("peers.stuck.title")}>
+      <GRow title={t("peers.stuck.title")} line={t("peers.stuck.line")} />
       {/* D669 (#4): Mem's code is a fact for support, behind 详情, never the line. */}
       <GBlock>
         <MemMore label={t("mem.details")} text={[t("mem.details.code"), code]} />
@@ -1399,34 +1557,44 @@ function PeersStuck({ code, name }: { code: string; name: string }) {
  * D400: Nowledge Mem itself also tells the person about mail to the partner's identity: one quiet line
  * that a message may announce itself twice, nothing to tap (Mem's settings are Mem's).
  */
-function PeersNotices({ name }: { name: string }) {
+function PeersNotices() {
   return (
-    <Group class="mem-g" label={t("peers.notices.title", name)}>
-      <GRow title={t("peers.notices.title", name)} line={t("peers.notices.line", name)} />
+    <Group class="mem-g" label={t("peers.notices.title")}>
+      <GRow title={t("peers.notices.title")} line={t("peers.notices.line")} />
     </Group>
   );
 }
 
 /** The connected page's problem, if any, as its own group at the top. */
-function PeersProblemGroup({ b, name }: { b: BridgeView; name: string }) {
-  if (b.state !== "connected" || b.pinned || !b.others?.length) return null;
+function PeersProblemGroup({ b }: { b: BridgeView }) {
+  if (b.state !== "connected" || b.pinned) return null;
+  const unread = unreadRows(b);
+  if (!b.others?.length && !unread.length) return null;
   return (
     <Group class="mem-g" label={t("settings.tab.peers")}>
-      <PeersProblem b={b} name={name} />
+      <PeersProblem b={b} />
+      <PeersUnread rows={unread} name={A.settings?.name ?? ""} />
     </Group>
   );
 }
 
-/** D332: the Partner page's one quiet line for someone Ducter hasn't seen run AI agents of their own. */
-export function PeersInvite() {
-  if (peersPageShown() || !A.settings) return null;
-  const name = A.settings.name;
+/**
+ * D757 (research/258 item 3): the places Mem won't let this home read (D334's `unread`): one
+ * quiet row each with the person's partner named, and 再试一次 where a recheck helps (read-only;
+ * the revoke of a leftover connection stays the person's own 只留这台, never automatic).
+ */
+function PeersUnread({ rows, name }: { rows: UnreadRow[]; name: string }) {
+  if (!rows.length) return null;
   return (
-    <section class="set">
-      <div class="set-invite">
-        <small class="grow">{t("peers.invite")}</small>
-        <Btn kind="text" size="sm" chev label={t("peers.invite.go")} onClick={() => ((A.peersAsked = true), (A.sheet = { kind: "settings", page: "peers" }), A.changed())} />
-      </div>
-    </section>
+    <>
+      {rows.map((u) => (
+        <GRow cls="act-under" title={t("peers.unread.title", name, u.label)} line={t("peers.unread.line")}>
+          {u.retry && <Btn kind="secondary" size="sm" label={t("bridge.retry")} about="Nowledge Mem" onClick={() => A.lookAtMemSetup(true)} />}
+        </GRow>
+      ))}
+    </>
   );
 }
+
+// D332: the Partner page's quiet line for agents the person has of their own (你自己用的 agent 也能把
+// 事交给我) lives in 伙伴's More tier since Batch B (partner-story.tsx MoreTier).

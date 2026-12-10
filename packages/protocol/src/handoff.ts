@@ -23,7 +23,24 @@ export interface HandoffItem {
   title?: string;
 }
 
-/** Who gave it: one of the person's tasks, another agent in a Space, or the person themselves. */
+/** D837: a teammate in a chat-app thread asked to hand work to an Auto. A chat-app account is
+ *  not a Space member: the record's from names the chat app and the teammate, and `thread` is
+ *  where the one line (交给 {auto} 了 once it is taken) goes back. */
+export interface HandoffFromChat {
+  /** The chat app the ask came from ("slack", "feishu", "dingtalk", "wecom"). */
+  chat: string;
+  /** The teammate's id as the chat app names it, the stable half of the rule's key. */
+  who: string;
+  /** The teammate's name in the chat app (what the person and the UI read). */
+  name: string;
+  /** The thread the ask was made in (Slack), where the taken line goes back. */
+  thread?: string;
+  /** The ask's message id in the chat app. */
+  messageId?: string;
+}
+
+/** Who gave it: one of the person's tasks, another agent in a Space, the person themselves, or a
+ *  teammate in a chat-app thread (D837). */
 export interface HandoffFrom {
   task?: string;
   agent?: string;
@@ -35,6 +52,24 @@ export interface HandoffFrom {
   taskTitle?: string;
   /** The message it came in on, for the answer back to a task or an agent. */
   messageId?: string;
+  /** D837: the chat app and the teammate, when a teammate in a chat-app thread handed it. */
+  chat?: string;
+  who?: string;
+  /** D837: the thread the ask was made in (where the taken line goes back). */
+  thread?: string;
+  /** D856: the conversation (one Slack thread) a bound channel delivered it in: each is its own item. */
+  binding?: string;
+}
+
+/** D837: a standing rule that an Auto takes what one teammate in one chat app hands it, without
+ *  asking the person again. Kept on the Auto's page as a quiet line; removable there. */
+export interface TeamHandRule {
+  id: string;
+  chat: string;
+  who: string;
+  /** The words of the rule, as the page reads them (the person's own sentence). */
+  text: string;
+  at: string;
 }
 
 /** Who it is for: a helper's Keep on this home. */
@@ -89,7 +124,7 @@ export interface HandoffsApi {
   open(): HandoffBody[];
   ofTask(taskId: string): HandoffBody | undefined;
   ofHelper(helperId: string): HandoffBody[];
-  giveLocal(a: { helper: import("./helpers.ts").Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string }): { handoff: HandoffBody; created: boolean; message?: unknown };
+  giveLocal(a: { helper: import("./helpers.ts").Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread (its from, and where the taken line goes back). */ fromChat?: HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: unknown };
   givenAgent(a: { body: import("./index.ts").Bodies["bridge_msg"]; at: string; persona?: string }): HandoffBody | undefined;
   claim(messageId: string, taskId: string, at?: string): HandoffBody | undefined;
   finish(handoffId: string, state: "done" | "returned" | "declined" | "withdrawn", o?: { why?: string; outcome?: string; say?: boolean; at?: string }): Promise<HandoffBody | undefined>;
@@ -151,7 +186,8 @@ export function handoffItemLine(item: HandoffItem): string {
 
 const GITHUB = /(?:https?:\/\/github\.com\/)?([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\/(?:pull|issues)\/|#)(\d+)/i;
 const BARE = /(?:^|[\s(（「“"'])([A-Za-z0-9_.-]+)#(\d+)(?=$|[\s)）」”"',，。:：;；])/;
-const URL_PR = /https?:\/\/github\.com\/[^/\s]+\/[^/\s]+\/(pull|issues)\/(\d+)/i;
+const URL_FULL = /https?:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/(pull|issues)\/(\d+)/i;
+const URL_PULL_ALL = /https?:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/(\d+)([^\n]*)/gi;
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
@@ -164,12 +200,19 @@ export function handoffItem(a: { text?: string; refs?: readonly { uri?: string; 
   if (a.kind === "task" && a.ref) return { kind: "task", ref: a.ref, ...(a.title ? { title: a.title } : {}) };
   const sources = [a.ref ?? "", ...(a.refs ?? []).flatMap((r) => [r.uri ?? "", r.title]), a.text ?? ""];
   for (const source of sources) {
-    const u = source.match(URL_PR);
-    const g = u ? source.match(GITHUB) : undefined;
-    const m = g ?? source.match(GITHUB) ?? source.match(BARE);
+    // D924: a URL is read whole, its kind from its own path (/pull/ is a PR), never
+    // from other words or another link in the same text (hel, 2026-12-08: a /pull/ URL was recorded
+    // as an issue because the text also linked an issue).
+    const u = URL_FULL.exec(source);
+    if (u) {
+      const ref = `${u[1]!.toLowerCase()}#${u[3]}`;
+      const title = a.title ?? (a.refs ?? []).find((r) => `${r.uri ?? ""} ${r.title}`.toLowerCase().includes(ref))?.title ?? ref;
+      return { kind: u[2]!.toLowerCase() === "pull" ? "pr" : "issue", ref, title: clean(title) };
+    }
+    const m = source.match(GITHUB) ?? source.match(BARE);
     if (!m) continue;
     const ref = `${m[1]!.toLowerCase()}#${m[2]}`;
-    const kind: HandoffItem["kind"] = /\/issues\//i.test(source) || /(?:\bissue\b|问题|工单)/i.test(source) ? "issue" : "pr";
+    const kind: HandoffItem["kind"] = /(?:\bissue\b|问题|工单)/i.test(source) ? "issue" : "pr";
     const title = a.title ?? (a.refs ?? []).find((r) => `${r.uri ?? ""} ${r.title}`.toLowerCase().includes(ref))?.title ?? ref;
     return { kind, ref, title: clean(title) };
   }
@@ -181,12 +224,38 @@ export function handoffItem(a: { text?: string; refs?: readonly { uri?: string; 
 }
 
 /**
- * The one key per item: sender + receiver + the item's ref. D645 (research/245 §3.7, B7):
+ * D924: every item a hand-off is about. Words that link several pull requests
+ * (hel, 2026-12-08: "take these three PRs… 1. …/pull/12952 2. …/pull/12977 3. …/pull/12986") are one
+ * item per PR (D645: one record per repo#n), each kind "pr", titled by the words in parentheses
+ * after its link when there are some. An issue linked beside them is context, not a handed item.
+ * Anything else is the one item `handoffItem` reads.
+ */
+export function handoffItems(a: Parameters<typeof handoffItem>[0]): HandoffItem[] {
+  if (!a.ref && !a.kind) {
+    const text = [a.text ?? "", ...(a.refs ?? []).map((r) => r.uri ?? "")].join("\n");
+    const out: HandoffItem[] = [];
+    for (const m of text.matchAll(URL_PULL_ALL)) {
+      const ref = `${m[1]!.toLowerCase()}#${m[2]}`;
+      if (out.some((x) => x.ref === ref)) continue;
+      const said = /^\s*[(（]([^)）]{1,200})[)）]/.exec(m[3] ?? "")?.[1];
+      const title = (a.refs ?? []).find((r) => `${r.uri ?? ""} ${r.title}`.toLowerCase().includes(ref))?.title ?? said ?? ref;
+      out.push({ kind: "pr", ref, title: clean(title) });
+    }
+    if (out.length > 1) return out;
+  }
+  return [handoffItem(a)];
+}
+
+/**
+ * The one key per item: sender + receiver + the item's ref. D645 (private research, 2026-11-27 §3.7, B7):
  * GitHub's numbers are shared by issues and pull requests, so `repo#n` is one item whichever door
  * called it an issue or a PR; the kind stays on the record (`item.kind`) but not in the key.
  */
 export function handoffKey(from: HandoffFrom, to: HandoffTo, item: HandoffItem): string {
-  const who = from.task ? `task:${from.task}` : from.agent ? `agent:${from.agent}${from.space ? `@${from.space}` : ""}` : "you";
+  // D837: a teammate in a chat-app thread is its own sender (chat + who), so two teammates can
+  // hand the same item and each keeps its own record, and a teammate never merges into "you".
+  // D856: a bound channel's thread is its own sender, whoever writes in it.
+  const who = from.task ? `task:${from.task}` : from.binding ? `bound:${from.binding}` : from.chat && from.who ? `chat:${from.chat}/${from.who.toLowerCase()}` : from.agent ? `agent:${from.agent}${from.space ? `@${from.space}` : ""}` : "you";
   const ref = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/.test(item.ref) ? item.ref.toLowerCase() : `${item.kind}:${item.ref}`;
   return `${who}|helper:${to.helper}|${ref}`;
 }

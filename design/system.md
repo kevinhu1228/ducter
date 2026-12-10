@@ -167,6 +167,33 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
   - Claude Code and Codex sign in from their own stored logins (Keychain or
     `~/.claude/.credentials.json`; `CODEX_HOME/auth.json`); the live task test passes on both.
   - A task no longer inherits tokens such as `GITHUB_TOKEN` from the shell Ducter started in.
+- **What the person's login shell exports reaches every harness too** (D940,
+  `packages/runner/src/login-env.ts`, merged in `child-env.ts` through `oar.ts` `harnessEnv`, the
+  one place every session, probe and sign-in passes): a home or worker the Dock or launchd started
+  never ran `~/.zshrc`, so an MCP server configured with `bearer_token_env_var` failed to mount.
+  - *When:* once at start, not waited on, on the person's own long-lived computers. Not from a
+    terminal: `$SHELL -l -i -c` printing `env -0` between two markers made for that read, stdin
+    closed, 5 s at most; only what lies between the markers counts. From a terminal: the process
+    environment is the shell's, nothing is started. Never on Windows, as root, in a container,
+    with `DUCTER_LOGIN_ENV=0`, or under `bun test`. `rereadLoginEnv()` reads again (for
+    Settings; no control yet); an update or restart reads afresh. Held in memory only.
+  - *What:* what the shell adds or changes, every name, as the person's own terminal gives every
+    agent, so a secret-shaped name passes the allowlist here. Left out: `DUCTER_*`, `NMEM_*`,
+    `OO_CONFIG_DIR`, the GitHub tokens (D272), every agent's sign-in key (those keep the
+    `keys.env` route, so a key in `.zshrc` never moves a signed-in agent onto API billing) and the
+    shell's session marks (`PWD`, `SHLVL`, …). PATH: the shell's first, then the app's, D386's
+    `tools/prefer` ahead of both. What Ducter sets for the task is applied after and always wins.
+    A task started from untrusted content (D780) gets none of the layer's secret-shaped names,
+    except one the person's own config of that agent names for an MCP server (D940's open call,
+    `mcp-env-names.ts`: Codex's `bearer_token_env_var`, `env_vars`, `env_http_headers`; Claude
+    Code's user-scope `${NAME}` references; names only, never a value, never a project's `.mcp.json`).  - *Fails:* a hang, a failure or no markers keeps the app's environment with one log line; the
+    log never names a variable or a value, only how many. ACP agents (acp.ts) keep their own
+    granted list and are not widened.
+- **Ducter's own folder is not a task's** (D944). Every task's brief says its data folder is
+  Ducter's, never to be read or changed, the task's own folders in it aside; Claude Code's file
+  tools are denied Ducter's private files there (`ducter-boundary.ts`: databases, keys, settings,
+  logs, kept sign-ins, the partners' folders), never the whole folder. Codex, pi and the rest have
+  no per-session path rule: the brief line holds there.
 - **What a task inherits for git and GitHub is decided in one place** (D272,
   `packages/runner/src/task-credentials.ts` `taskCredentials`, applied by `oar.ts` `harnessEnv`):
   - *Today (`home`)*: a task runs as the person, on the computer that does the work. Its git reads
@@ -219,6 +246,13 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
   Ducter's for the task, with all of DSH's own tools. Their `log_search` / `log_read`
   are scoped to their own task (D62; built in `packages/core/src/tools.ts`). Reaching the user's own Chrome is
   allowed since D126; the harness's own browser tools are in "Screen places" below.
+- **An agent that can't be held to this** (`noWebTasks`, D416: Antigravity, Cursor, Devin CLI, Kimi
+  Code CLI, OpenCode, Dim) takes no browser place unless the person turned on its **也在网页上做事 / Work
+  on web pages too** (`settings.taskAccounts[agent].web`, D868). Then its browser place is
+  Ducter's own browser only (D151; never cua-driver, whose tools can't be denied to it, nor the
+  person's Chrome), it ranks after the held agents unless the person chose it, and one with no setup
+  isolation gets the brief's isolation note (`UNISOLATED_BROWSER_NOTE`); Cursor's own `exclude` leaves
+  its setup out.
 - **Codex tasks keep Codex's own Computer Use and browser use** (D130): `cua_repl` (a bundled
   plugin) reaches any app, including the user's signed-in Chrome. Under a clean setup a task
   (`keepNativeTools`) keeps plugins on, turns off by id every plugin the user enabled except
@@ -228,6 +262,22 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
   in bare (`-c plugins.chatcut@chatcut-inc.enabled=false`); a quoted id is not matched. Every
   Codex task outside a browser place gets the Computer Use rules in its brief
   (`codexComputerBrief`) and the tripwire below, armed once it reaches for Chrome.
+
+## The decision port (D969, research/299)
+
+A read where a cheap answer replaces a whole turn goes through one port (`packages/core/src/decide.ts`):
+one typed question, its options, and the option that is today's behaviour. The backend answers a pick
+and, when it can, a confidence. The port gives today's behaviour back on a timeout (30 s for a model,
+3 s for Jev), an error, a pick outside the options, a confidence under the floor (0.7 by default) or a
+spent daily budget, and never throws. Every read is a `decide_read` in the Log (`looks` stream) without
+the message's words.
+
+- **Backends.** The person's cheapest model through the harness (`judgeModel`, `createHarnessAsk`) by
+  default. Jev (TypeSafe's `systemone`, `packages/core/src/jev.ts`) is opt-in with the person's own key,
+  kept at `<home>/decide/jev.key` (0600); it is offered only once E3 passes.
+- **What it may decide.** What a message asks: work or not, which Auto, or nothing. Never who wrote it,
+  who was addressed, which partner, whose thread or whose yes: those stay rules (§Safety).
+- **Users today:** the Auto's door read and a teammate's @ in a group (`channels.md` §20).
 
 ## Waits (principle 16)
 
@@ -255,7 +305,10 @@ changes.
 - **Mem carried to every task (D393, `memory.md` "Mem carried to every task").** Mem is connected
   once, at the home. A task on another computer (or in a sandbox there) gets `NMEM_API_URL` (the
   home's `/mem` relay) and `NMEM_API_KEY` (a per-task key that dies with the task); the relay puts
-  on the home's own credential, which never leaves it; only Mem's data paths pass. A Claude Code
+  on the home's own credential, which never leaves it; only Mem's data paths pass, and the one team
+  read `nmem team whoami` (`GET /members/me`, D927); the library is read-only to tasks, except that
+  a task opened for an Auto may list, add to and update the one records folder its file names
+  (D932). A Claude Code
   task there without the person's own plugin gets Mem's plugin from the home by `--plugin-url`, for
   that session only. An Antigravity task (no per-session plugin) gets Mem's two steps from Ducter
   instead, on its own computer with Mem's nmem: the Context Bundle before its first turn, its thread
@@ -289,7 +342,12 @@ changes.
   win. It also writes distilled memories, the person's computer rules while Mem is on (D538), the files
   Ducter made that the person keeps there (D566: Artifacts in a 「Ducter」 folder, by a tap, their
   word or the Settings default; `memory.md` "Files in Nowledge Mem"), and,
-  if the user opts in, finished window transcripts. It never mirrors the channel and never creates Spaces without opt-in.
+  if the user opts in, finished window transcripts. It never mirrors the channel (no transcript of
+  the conversation, ever) and never creates Spaces without opt-in. Amended by D822: when the
+  person turns on **让你别的 AI 也能找到我们聊过的 / Let your other AI tools find what we talk about**
+  (Settings › 记忆, off by default), each closed part's frozen digest (D123) goes as one thread under
+  the persona, from then on: a summary they chose, not a mirror. A part with someone else's words in
+  it, or anything key-shaped, stays here (`memory.md` "The conversation in Nowledge Mem").
 - **Provenance on every Mem write.** It records *who*, *through what*, and *from where*:
   - who: the persona's AI Identity (`agent_id`), set wherever Mem accepts it;
   - through what: `source_app = ducter`;
@@ -329,12 +387,90 @@ changes.
 - **Gate the effects.** High-stakes external effects that Ducter mediates (messages, posts,
   calls, spending) are logged as intents before they run. A task's own `git push` and pull
   request are not gated (D132): a task may push its branch and open a PR itself, and what went
-  out is recorded where Ducter sees it (the report, the transcript, Sent out). A user policy decides
+  out is recorded where Ducter sees it (the report, the transcript, Sent out), except a task that
+  started from untrusted content (D780, below). A user policy decides
   which need approval and defaults to mostly auto-approve. A resumed worker checks the world
   against its intents before repeating anything.
 - **Isolation is only as strong as the environment.** A sandbox is strong; the user's Mac is
   not, and Ducter says so. On a server, the account Ducter runs as is the boundary: an ordinary
   user by default, never root unless the person asks (D549).
+
+### A task that started from untrusted content can't push by itself (D780)
+
+A task whose brief carries words that aren't the person's own can hold their private data,
+someone else's instructions and a way out at once. Prompt injection is contained, not solved:
+the containment is that the way out needs the person.
+
+- **The mark, by code.** The partner's turn knows what it took in: a forwarded message, something
+  shared from another app, others' words in a chat thread (`user_msg` forwarded, shared, thread),
+  another agent's message (a `bridge_msg` trigger, `bridge_check`, or the agent's request the
+  person said go to), a page (a web look) or an account (a connection read). A task opened in that
+  turn carries `untrusted: {from}` on its `task_open` (protocol `untrusted.ts`); the registry keeps
+  it on every later `task_open` of that task (a retitle, a switch of agent) and across restarts.
+  Not counted: the person's own words, a message another partner passed on (still theirs), and a
+  request from one of their own agents they let start work without asking (D170 X2, a helper).
+- **The gate, in the task's own environment** (`packages/runner/src/push-gate.ts`). A marked
+  task's spec carries `DUCTER_UNTRUSTED`; where its harness starts (the home or a worker),
+  `harnessEnv` adds `core.hooksPath` through `GIT_CONFIG_COUNT/KEY/VALUE` (no file of the
+  person's changed) to Ducter's hooks folder under `<dataDir>/push-gate`, whose pre-push refuses
+  and whose other hooks run the repository's own, and puts a `gh` first on `PATH` that refuses
+  `pr create|new|merge|ready` (not on Windows). The refusal tells the agent to ask with
+  `report_to_main` (step `branch_push` or `pr_open`). Its brief says the same, and lists no
+  standing goes; `open_pr` refuses it.
+- **A ref through gh is held to the hook's rule (D939 A).** The shim reads `gh api` as gh does
+  (`-f/-F/--field/--raw-field`, `-X/--method`, else POST with fields or `--input`, else GET;
+  `{owner}/{repo}` filled from the current repository). A POST to `repos/<o>/<r>/git/refs` passes
+  only if `<o>/<r> <ref>` matches `DUCTER_PUSH_ALLOW` by the hook's own function (`allowed`, with
+  its bans); PATCH or DELETE on `git/refs/...` never. A release that would create its tag (POST
+  `releases`, a PATCH with `tag_name`, `gh release create`, `gh release edit --tag`) passes only for
+  an allowed `refs/tags/<tag>`; `gh release delete --cleanup-tag` never. The API's other branch
+  writes (contents, merges, merge-upstream, a branch rename, update-branch, `gh repo sync`,
+  `gh pr update-branch`), the GraphQL mutations that move a ref, and `gh alias set|import` are
+  refused; the API's PR merge and GraphQL's PR create get the `pr_open` refusal. On those endpoints anything it
+  can't read (`--input`, a `@file` ref, a host other than github.com, a repository it can't name)
+  refuses. Every other call, reads and other endpoints, passes as before.
+- **A PR for an allowed branch opens without a Go (D939 A).** A PR only asks for review, and an
+  Auto is autonomous within what its file allows. So `gh pr create|new` passes when its head
+  branch (`--head`/`-H`, `owner:branch` read as that owner's copy, else the current branch) on its
+  repository (`-R`/`--repo`, else gh's own: the clone's origin) is `allowed` as `refs/heads/<head>`;
+  the same for `gh api` POST `repos/<o>/<r>/pulls` with an allowed `head` (no `--input`). Any
+  other head asks with `pr_open` as before. `pr merge`, `pr ready`, the API's merge and every ref
+  rewrite or delete stay refused. The marked brief says it in one clause.
+- **The card is the floor (D61 GQ5).** The task's step card carries `untrusted` with where it came
+  from and says why in one line (glossary). No default, no countdown, no **以后这类直接做 / Always
+  do this**, no answer for the person under a kept go (D499, D601, D774), never by voice.
+- **On the person's own Go Ducter takes the step**: `pushBranch` (its own branch, never the base,
+  never `--force`) or `openPr` as a draft, through Ducter's own git, never the task's gated
+  environment; the task hears that it is under way and then what came of it.
+- **A `pr_open` Go opens the PR, and says so only from GitHub (D968).** A task with its
+  own branch gets `openPr` even when its question also named a clone; only a task with no branch of
+  Ducter's goes through its clone. The PR is a draft: the card's Go says **开草稿 PR / Open draft
+  PR** whatever the task wrote, and marking it ready stays the person's. One already open for the
+  head is the answer. It is logged opened, and the task told so, only with the PR's link read back
+  from gh; a push with no link is told as "pushed, but the PR didn't open", with gh's words.
+- **Mended before anyone is asked again (D973, research/312).** A Go'd push or PR
+  that didn't go out (no PR link, the remote not at the task's commit) is tried once more the same
+  way, then the other way (the task's own branch ↔ the clone its question named). Only then does
+  the task hear it is Ducter's to mend and what was tried, and the partner sees one `job_status`
+  failed line. The person's Go stands for that step and target for 24 h: the task asking again
+  (after a commit, say) is taken on it with no new card, once; a second failure is reported
+  blocked, never asked again. In memory only: a restart asks again (the floor).
+- **From the task's own clone** (D939, research/304 row 6). A task with no branch of Ducter's (a
+  fresh clone in its scratch folder, as an Auto's repository work always is) names the clone with
+  its push question (`repo_dir`, `branch`); on the Go `clone-push.ts` checks the folder, the
+  repository's top and git directory are inside the task's scratch folder, its local git config
+  runs nothing and sends nowhere else, its origin is GitHub and the branch is plain and never the
+  remote's default, then pushes to that GitHub address with no hooks and never `--force` (pr_open:
+  a draft PR with `gh --repo --head`). A branch already on GitHub at the clone's commit (the task
+  pushed an allowed ref itself) isn't pushed again: the PR is opened for it as it is, and a PR for
+  it that is open already is the answer. On a worker the same checks and steps run there (the
+  worker's `clonePush` op, against its own scratch folder).
+- **Not a wall.** The agent runs as the person: `git push --no-verify`, its own
+  `-c core.hooksPath=`, the real gh by its full path, or curl step around it. The gate stops the ordinary path, makes any
+  other a deliberate step around an explicit refusal, and that step shows in the transcript.
+  Still ungated (`todo.md`): comments and issues through gh, any network call, ACP agents
+  (their own spawn path), to-do sources' and routines' tasks, and untrusted text read in an
+  earlier turn that is still in the partner's context.
 
 ### A doorbell is a bearer URL, and it can only ring (D620)
 
@@ -451,7 +587,8 @@ Three tags, never one boolean:
 
 | Layer | What | Where it is decided | Carried as |
 |---|---|---|---|
-| Conversation language | what the person writes in, any language | `detect` / `resolveLanguage` per message, folded from the Log's last 40 user messages (`languageOfTexts`); the Partner setting wins when fixed | the partner's `[language]` line; `Settings.language` = `auto` or a tag |
+| Conversation language | what the person writes in, any language | `detect` / `resolveLanguage` per message, folded from the Log's last 40 user messages (`languageOfTexts`), within the person's languages where the script is shared (D750); the Partner setting wins when fixed, and a language asked for in the chat sets it | the partner's `[language]` line; `Settings.language` = `auto` or a tag |
+| The person's languages (D750, issue #340) | the languages they write in | chosen in Settings, else inferred: each app's `hello.locale` (newest 3, in `settings.json`) and what the Log's last 200 user messages say with high confidence (`inferLanguages`); they narrow detection only when chosen or once a message said one (`yourLanguagesFor`) | `Settings.languages` = `{tags, by, heard}`; a patch sends a list, `[]` infers again; `inYourLanguages` for D154's hold-back and the card check |
 | Report language | what a task reports, asks and labels in | the partner: the setting, else the turn's, else the conversation's | `task_open.language` (any tag; old `zh`/`en` read), the brief's Language line, `inLanguage` checks |
 | Interface locale | the app's own words | each client: system languages through `negotiate`, or the person's first words (D262) | a tag; tables through `fallbackChain`; `hello.locale` |
 
@@ -459,7 +596,9 @@ One implementation: `packages/protocol/src/lang.ts` (TypeScript: core, partner, 
 `apps/desktop/internal/lang` (Go), both run `packages/protocol/fixtures/lang.json`; the language
 table is `packages/protocol/src/languages.json` (tag, own name, English name, `common`, `hasUI`).
 Detection is script-first with a stopword score inside Latin, Cyrillic and Arabic; no model and no
-dependency. Code-made sentences live in per-language tables read with `words(tables, tag)` and
+dependency. Inside the person's languages (D750), Latin text leaves them only when it gives
+another language at least 5 points (a stopword 1, a telling letter 2) and 4 more than any of theirs;
+the same bar decides which Latin languages the Log adds to the inferred set. Code-made sentences live in per-language tables read with `words(tables, tag)` and
 `fill("…{name}…")`; a language without a table reads English. Adding an interface language is a
 table plus `hasUI`, no code. `packages/protocol/test/lang-guard.test.ts` fails on a new inline
 zh/en branch.
@@ -846,6 +985,18 @@ the worker only holds the place (disk, checkouts, worktrees) and runs the harnes
   and what was kept flushes after the welcome. The task reads **正在重新连上 {device}… /
   Reconnecting to {device}…**, then **{device} 连回来了，接着做**; never failed or blocked. A worker
   from before D293 names none, so the old path below applies.
+- **A session the task left can't speak for it (D778, built).** A task moved to another agent
+  or computer while its old session can't be stopped (its worker is away, so the close never
+  arrives) leaves that session running there. Each move is a `switched` step in the task's Log; the
+  count is the task's **generation**, and every session's MCP token carries the generation it
+  started under (`task:<id>@<n>`, plain `task:<id>` before any move). A call over `/mcp` whose
+  token is older than the task's generation is refused on every tool (`report_to_main`,
+  `checkpoint`, a wait), and the task's steps say so once per generation (`raw.fenced`); a restart
+  counts the generation again from the Log. Its events were already dropped (the runner stops
+  listening to the old session key). A worker whose hello names a session no task listens for any
+  more is told to close it there, so it never runs on. Checked with the real core and MCP endpoint
+  (`packages/core/test/late-report-fence.test.ts`, which fails before the fix: the late report
+  landed as the task's) and the real socket (`workers.test.ts`).
 - **The worker drops mid-task** (focus-window-states invariant 1, D52) past that grace: the session ends with an
   *offline* frame; the task's residency becomes `offline` at once (silent); after the grace
   (2 min, `DUCTER_OFFLINE_GRACE_MS`) a working task becomes `blocked` with reason
@@ -1244,7 +1395,7 @@ install was run. D362's cache path was run for real into scratch prefixes and ca
 `npm cache add` of the tarball, then `npm install -g --offline` in 3 s); its code runs on a fake
 download and npm (`core/test/agent-download.test.ts`). Todo: a real npm and native round on a server.
 
-## Hooks v1 must leave open for phone and call (research/22)
+## Hooks v1 must leave open for phone and call (private research, 2026-11-08)
 
 Phone and call tasks are on the roadmap, not in v1. These seams keep them from forcing a
 redesign later:
@@ -1282,7 +1433,7 @@ redesign later:
   then hands it back.
 - **Environments hosted on the control plane** (a call needs no runner).
 
-## Screen places: browser and computer use (research/23; confirmed D47, D48)
+## Screen places: browser and computer use (private research, 2026-11-08); confirmed D47, D48)
 
 - **One family, built on cua:** a *browser* place is a *computer* place running a
   Ducter-owned Chromium profile. Both are driven by **cua-driver** (MIT; MCP over stdio + CLI;
@@ -1316,7 +1467,7 @@ redesign later:
 - **No validation spike (D47):** integrate cua-driver directly and fix issues as they appear.
 - **Credentials (D48):** Ducter keeps logged-in persistent profiles and a credential vault per
   persona, so it can work on the user's accounts over time (e.g. running social accounts).
-  Details follow `research/25`.
+  Details follow `(private research, 2026-11-08)`.
 - **Risks:**
   - cua deprecates fast (Cloud, agent, and computer-server retired in 2026), so pin exact
     versions;
@@ -1438,6 +1589,42 @@ so the main process holds one.
   (`reader.ts`) that numbers what can be acted on and never returns a password or
   one-time-code field's value; typing into those is refused; only http(s) URLs open; reads are
   labelled as the page's own text. Downloads go to the task's scratch folder. A press that pays or places an order (a click, Enter or Space on one, a submit from its form) is refused unless a D191 Pay Go is open for that task on that site (D436, `errand.md`).
+- **Fail closed, and say what happened (D748, `page.ts`, `reader.ts`, `tools.ts`, `host.ts`):**
+  - *Ducter's world.* Every script Ducter runs on a page (the reader, the checks, the fill) runs in
+    an isolated world (`Page.createIsolatedWorld "ducter"`), so the page's scripts can't see it or
+    change what it calls (`getBoundingClientRect`, `querySelectorAll`, `elementFromPoint`).
+  - *Numbers the page can't forge.* Nothing is written into the page. The reader hands back the
+    elements; the home binds each `[n]` to the browser's own `backendNodeId` (`DOM.describeNode`) in
+    the task's `TaskBrowser.refs`, with what the element was (tag, type, name, id, role,
+    autocomplete, label). Acting resolves the node (`DOM.resolveNode`) and compares: gone, changed,
+    or the tab on a new document (`loaderId`) gives "[n] is stale: … browser_read again". A number
+    stays with its node across reads of the same page and is never reused in a task (one counter
+    across its tabs and pages), so an old number never names a new element.
+  - *Before a press.* The element is shown, enabled and the topmost thing at its middle
+    (`elementFromPoint`, through open shadow roots and same-origin frames; a label's own control
+    counts); else the error names what covers it ("covered by a div ("We use cookies Accept all")
+    … close, accept or dismiss it first"). Checked again after the pointer moves and right before
+    `mousePressed`, since hovering can lay a cover. A target that isn't ready is tried every 100 ms
+    for up to 3 s, given up at once when the page has been quiet for 0.5 s (no DOM change by a
+    MutationObserver in Ducter's world, no request finishing); a field must also not be read-only.
+  - *Typing read back.* After `Input.insertText` the field's value is read back (5 × 50 ms): as
+    typed; "the site reformatted it to …" (same letters and digits); "now says …, check it";
+    or an error, "didn't take what was typed" (and Enter is not pressed).
+  - *Act and observe.* `browser_click`, `_type`, `_press`, `_scroll` and `_back` answer with what
+    happened and a compact read of the viewport (at most 40 lines, 4 KB, with "N more lines on the
+    page"): the page went to another URL; a tab the page opened (now current, "tab 2 of 2"); a
+    download landed (`Page/Browser.downloadWillBegin`, `Browser.downloadProgress`: name, size,
+    path; waited for up to 10 s); a JS dialog and what was done with it. A task's tab is brought to
+    the front before it is used (a tab behind another is throttled and its input stalls).
+  - *JS dialogs.* The home answers `Page.javascriptDialogOpening` on a task's tab itself, always
+    with dismiss: an alert is closed after its text is kept; confirm and prompt get Cancel (OK is
+    never given on the person's behalf; the result tells the model it is the user's call to ask
+    about); a beforeunload keeps the tab on the page (the result names `new_tab` as the way
+    elsewhere). While the person holds the browser (a live view), a dialog is theirs and is
+    dismissed only when they hand it back. Not yet: accepting after the person's yes (todo).
+  - *Frames and shadow roots.* The reader walks open shadow roots (and slots) and same-origin
+    iframes in place; another site's frame is a line naming its host ("its inside can't be read
+    yet"). Cross-origin frames through `Target.setAutoAttach` are in todo.
 - **Runner (`browser.ts`):** on Linux (or `DUCTER_BROWSER_DRIVER=ducter`) a browser place's
   sidecar is the `ducter` driver: no stdio MCP, `ducterBrowserBrief`, the clean per-harness
   setup as for other browser places, no Codex Computer Use rules. Not ready: the task can't
@@ -1454,6 +1641,25 @@ so the main process holds one.
 - **Sites (`sites.ts`):** the remembered sites with their cookie counts (`Storage.getCookies`),
   sign-out by `Network.deleteCookies` + `Storage.clearDataForOrigin`, clear all by
   `Storage.clearCookies`.
+- **Exit (D840, issue #433):** how this computer's browser leaves it, on its card under 上网 —
+  直接 / Direct (the default) or 走代理 / Through a proxy for all sites (`--proxy-server`) or only
+  the listed domains (`--proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,…`, never a
+  `file://` PAC: Chrome 157 ignores it), plus `--force-webrtc-ip-handling-policy=
+  disable_non_proxied_udp` whenever a proxy is set. The setting is that computer's own
+  (`<dataDir>/browser-exit.json`, 0600, atomic, like abilities.json): the home's host reads its own
+  (`host.ts`), a worker's own Ducter reads its own in `chromeLaunch` and the home only carries the
+  request and the hello's copy back — the home's `DUCTER_CHROME_FLAGS` and Exit never travel down
+  (issue #433's `127.0.0.1` bug). A change applies at the next start; while the browser runs the
+  card says 下次打开时生效. A proxy password is never in the file, the flags or a log: it lives in
+  Passwords & cards (the saved vault's `kind: "proxy"`, under the proxy's `host:port`) and is
+  handed only to the computer that runs Chrome, at launch — the home's launch reads it, a worker's
+  `chromeLaunch` call carries it once — and answered over CDP (`proxy-auth.ts`):
+  `Fetch.enable({handleAuthRequests: true})` only then, every `Fetch.requestPaused` continued, and
+  `Fetch.authRequired` answered with `continueWithAuth` only for `authChallenge.source === "Proxy"`
+  (a page's own challenge gets `Default`, never the proxy's password; 20 answers at most). A
+  socks5 proxy with a user name or password is refused with words that say why (Chrome can't send
+  it); so is a password written in the address, an empty list, or more than 50 sites. The Mac's
+  own browser (cua-driver starts it, no flags) is later; the person's own Chrome is untouched.
 - **Which browser, and the check (D154, `check.ts`):** `host.about(profile)` is
   `{device, name, version, profile}`: the machine as Devices names it, "Chrome for Testing"
   (Ducter's install), "Chrome" (`DUCTER_CHROME`) or "system Chrome", the version CDP's
@@ -1505,7 +1711,7 @@ so the main process holds one.
   with a ResizeObserver and sends `resize`; on a new socket it reopens the view on screen.
   Autofill's `browser_fill` (D191) refuses in the user's turn like every browser tool.
 - **Not built:** Xvfb for sites that refuse headless; session probes, per-site rate limits
-  (research/25 §3). Filling saved sign-ins, cards and details is Autofill (D191, `autofill.md`).
+  (private research, 2026-11-08 §3). Filling saved sign-ins, cards and details is Autofill (D191, `autofill.md`).
 
 ### The Ducter browser's identity (D62)
 
@@ -1546,7 +1752,7 @@ Preferences).
   - Tasks read only what the partner shared (`connection_share`), never write, and see the
     tools only while a connection exists.
 
-## Credentials and logged-in profiles (D48, research/25)
+## Credentials and logged-in profiles (D48, private research, 2026-11-08)
 
 The model follows the Muse pattern: the *session* (a persistent profile) is kept separate from
 the *secret*. The model never sees passwords, card numbers or one-time codes.

@@ -133,25 +133,33 @@ func TestD568PickerForEveryone(t *testing.T) {
 	if n := countAccess(tt, ui.RoleRadioGroup, app.L.T("partners.figure")); n != 0 {
 		t.Fatalf("want no figure picker open at rest, found %d", n)
 	}
-	if n := countAccess(tt, ui.RoleButton, app.L.T("partners.change")); n < len(ps) {
-		t.Fatalf("want 改一下 on each of %d rows (the default's too), found %d", len(ps), n)
+	for _, p := range ps {
+		if n := countAccess(tt, ui.RoleButton, spoken(app.L, app.L.T("partners.change"), p.Name)); n != 1 {
+			t.Fatalf("want 修改 as each of %d rows' own act (the default's too), found %d for %s", len(ps), n, p.Name)
+		}
 	}
-	if err := tt.Click(app.L.T("partners.change")); err != nil {
+	if err := tt.Click(spoken(app.L, app.L.T("partners.change"), ps[0].Name)); err != nil {
 		t.Fatal(err)
 	}
 	d513Frames(tt)
+	// D956: the open row's figures rest behind 换个样子 until asked.
+	if n := countAccess(tt, ui.RoleRadioGroup, app.L.T("partners.figure")); n != 0 {
+		t.Fatalf("改一下 should keep the figures behind 换个样子, found %d", n)
+	}
+	openLooks(t, tt, app, ps[0].Name)
 	if n := countAccess(tt, ui.RoleRadioGroup, app.L.T("partners.figure")); n != 1 {
-		t.Fatalf("改一下 should open one row's figures, found %d", n)
+		t.Fatalf("换个样子 should open one row's figures, found %d", n)
 	}
 
 	one := []protocol.PartnerInfo{{ID: "default", Name: "Ducter", Look: "sand", Figure: "bun"}}
 	app, sent = d568App(t, lang, one, "default")
 	figs, tt := figsOf(t, app, TabPartner)
 	label := app.L.T("partners.figure.label", app.L.T("partners.figure.cloud"), app.L.T("partners.figure.air.cloud"))
-	if err := tt.Click(app.L.T("partners.change")); err != nil {
+	if err := tt.Click(spoken(app.L, app.L.T("partners.change"), "Ducter")); err != nil {
 		t.Fatal(err)
 	}
 	d513Frames(tt)
+	openLooks(t, tt, app, "Ducter")
 	if _, ok := tt.Find(label); !ok {
 		t.Fatalf("one partner: no figure picker: %q", tt.Texts())
 	}

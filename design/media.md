@@ -166,10 +166,21 @@ long (`MEDIA_KEY`).
 
 ## Drawing
 
-"画一张… / Draw…" is a task with `needs.draw`. Only an agent that makes pictures takes it (Codex,
-`image_generation` kept on for tasks; `HarnessInfo.draws`); the others are blocked with **画不了图 /
-Can't make pictures**. No such agent anywhere: the open fails and the partner says in one line that
-drawing needs Codex signed in on one of their computers. The picture comes back through `show`.
+"画一张… / Draw…" is a task with `needs.draw`. Only an agent that makes pictures takes it
+(`HarnessInfo.draws`): Codex, `image_generation` kept on for tasks; and Antigravity (D793,
+#390), whose agy 1.5 hands image requests to its built-in `image-generator` subagent. Antigravity
+stays picked, not chosen (`pickOnly`): with both signed in an unpinned drawing goes to Codex, and
+Antigravity takes it when the person or the partner names it, a rule or a default does, a Switch
+moves it there, or it is the only one. The others are blocked with **画不了图 / Can't make
+pictures**, and a refusal's line names the agents that can, from the registry (`refusal.ts`,
+`candidates.ts`), so a new drawing agent never leaves "only Codex" behind. No such agent anywhere:
+the open fails and the partner says in one line that drawing needs Codex signed in on one of their
+computers (persona.ts, unchanged; Codex is the default and a true way out). The picture comes back
+through `show`. Codex's pictures can be shown where they are (`<CODEX_HOME>/generated_images`);
+Antigravity saves its own under `~/.gemini/antigravity-cli/brain/<conversation>/`, a tree that also
+holds other conversations' transcripts and uploads, so it is not a shown root: a first `show` from
+there is refused with the one fix (copy it into the evidence folder, #309) and the task reports
+again.
 
 ## Showing
 
@@ -202,20 +213,49 @@ drawing needs Codex signed in on one of their computers. The picture comes back 
   **正在打开… / Opening…**; a refusal is one line (`file.link.{missing,outside,too_big,offline,
   unsupported}`), Retry for offline and failed; Esc or × goes back. The Mac with the Ducter on
   this Mac opens a link to a file here as before (`file://`, `onThisMachine`).
-- **The viewer:** a tap grows the picture out of its tile, clipped to the tile's own crop and
-  round corners so it is one continuous picture (the tile stays empty while it flies; a fade under
-  reduced motion), onto the theme's paper; the tile's rendition shows under the full picture while
-  it loads. The pictures sit on a strip: a swipe shows the next one peeking in and lets go into it
-  (an end gives a little); ←/→, the side buttons on a wide screen (**上一张 / Previous picture**,
-  **下一张 / Next picture**) and a sideways two-finger swipe slide too. Pinch, ⌘/Ctrl and the
-  wheel zoom where the fingers or the pointer are (up to 5×); a zoomed picture pans, lets go with
-  its speed and comes back inside its edges; a double tap zooms where it was tapped. Swipe down or
-  Esc shrinks it back into its tile. Bottom bar: **保存 / Save** (the share sheet on a phone),
-  **分享 / Share** where the device can, **拷贝 / Copy**, and **来自「{task}」/ From {task}** to
-  the task that made it. The Mac: Space opens and closes, ←/→ (the next picture comes in from that
-  side), Esc, ⌘C copies, a pinch, ⌘ and the wheel or a mouse wheel zoom at the pointer, a
-  two-finger scroll pans or steps, a double click zooms, drag out to Finder; it grows from the
-  tile and shrinks back into it.
+- **The viewer (D206, D286, D842):** a tap grows the picture out of its tile, clipped to the
+  tile's own crop and round corners so it is one continuous picture (the tile stays empty while it
+  flies; a fade under reduced motion), onto the theme's paper; the tile's rendition shows under the
+  full picture while it loads. The pictures sit on a strip: a swipe shows the next one peeking in
+  and lets go into it (an end gives a little); ←/→, the side buttons on a wide screen
+  (**上一张 / Previous picture**, **下一张 / Next picture**) and a sideways two-finger swipe slide
+  too. Pinch, ⌘/Ctrl and the wheel zoom where the fingers or the pointer are (up to max(5×, 2× the
+  actual size)); a zoomed picture pans, lets go with its speed and comes back inside its edges; a
+  double tap zooms where it was tapped; zoomed, it stays inside its stage, never under the top
+  or foot bar. The tools (D842) are one small clay pill (the surface, its ledge and drop, ink on
+  it, in every state and both themes) over the foot of the picture, built only from the shared
+  controls, the level at one width so the pill never jumps: **缩小 / Zoom out** (-), the level (**适合窗口 /
+  Fit** at the fit, else the share of actual pixels, **100%** at actual size; a tap toggles Fit and
+  Actual size, its tooltip says which it will do, with the key), **放大 / Zoom in** (+), and
+  **旋转 / Rotate** (R, a quarter turn, view only, back to 0° when the picture is left, and every
+  turn fits again). With a pointer the pill shows on open and on pointer move and fades after
+  about two seconds idle (never while the pointer is on it or while zooming); on touch a tap on
+  the picture shows or hides the pill and the foot bar together. Actual size is one picture pixel
+  to one device pixel, so a screenshot reads crisp. The cursor is `grab` whenever the picture is
+  larger than the view and `grabbing` while dragging; at the fit it is the normal cursor with a
+  zoom-in hint. While zoomed, on a wide screen (≥ 700 px) or the Mac, a navigator sits in a
+  corner: a small framed card (the clay radius, its own hairline and drop) holding the whole
+  picture, the visible part outlined in the accent, dragged or clicked to move there. Rotate is a
+  drawn clockwise arrow, the same shape on every platform.
+  Zoom from the buttons and the keys centres on the view and glides (instant under reduced
+  motion). Swipe down or Esc shrinks it back into its tile. Bottom bar:
+  **保存 / Save** (the share sheet on a phone), **分享 / Share** where the device can,
+  **拷贝 / Copy**, and **来自「{task}」/ From {task}** to the task that made it. The Mac: Space
+  opens and closes, ←/→ (the next picture comes in from that side), the arrows pan while zoomed,
+  Esc, ⌘C copies, a pinch, ⌘ and the wheel or a mouse wheel zoom at the pointer, a two-finger
+  scroll pans or steps, a double click zooms, drag out to Finder; it grows from the tile and
+  shrinks back into it.
+- **A pose seen large (D867, #374):** the same viewer layer (one history entry, Esc,
+  Back, ⌘W, a tap on the scrim) opens from a pose on a partner's figure card (`personas.md`,
+  the new-partner card and the redraw card). Its strip holds the card's six poses instead of
+  pictures; each slide is the pose twice on two grounds of their own, Pebble's light paper
+  (`--pose-light`) and its dark (`--pose-dark`), side by side (stacked when the screen is taller
+  than wide, `poseLayout`), each up to 600 px, the figure at 84% of its ground and never clipped,
+  so floor shadows, specks, fringes and holes show. The figures fly out of the tapped face and
+  back into it, the grounds rising and fading behind them (a fade under reduced motion). ←/→,
+  the side buttons and a swipe step; a swipe down or a tap beside the grounds closes; the foot
+  says the state (**{name} 有事找你 / {name} needs you**…). No zoom, no tools, no answer: the
+  card's buttons stay on the card. Web `pose-viewer.tsx`, Mac `poseview.go`.
 - **A file card (D286)** is drawn as the thing it is. Its badge is a little page whose band is
   the family's colour and says the extension (PDF, TS, DOCX, ZIP, M4A, MP4), the family's mark on
   it (`fileFamily`, `fileBadge`: pdf, code, text, doc, sheet, slides, archive, audio, video,
@@ -242,7 +282,7 @@ drawing needs Codex signed in on one of their computers. The picture comes back 
   `fileView` "audio", the partner's line says "audio"); the viewer plays one; the Mac offers
   **在 Mac 上打开**.
 - Tokens only (`--pics-w`, `--pics-h`, `--pic-gap`, `--r-pics`, `--r-tile`, `--fam-*`, `--fam-on`, `--viewer-scrim`, `--pic-dim`,
-  `--ring-back`; Mac `Lightbox`, `LightboxInk`, `MediaGap`, `Family`, `FamilyOn`). No pills, no dots (D69, D73).
+  `--ring-back`; Mac `ViewerScrim`, `Lightbox`, `LightboxInk`, `MediaGap`, `Family`, `FamilyOn`). No pills, no dots (D69, D73).
 
 ## Reading a file (D239, research/75)
 
@@ -253,18 +293,18 @@ is read where it was handed over.
 
 - **Never a link.** The client fetches the bytes itself through the same keyed path an `<img>`
   uses (`GET /media/<id>?k=`), and nothing navigates to it. `&dl=1` is a download for every kind.
-- **The sheet:** the theme's paper over the dimmed page (`--scrim`; the picture viewer's dark
-  lightbox is for pictures). Wide: up to 48 rem, the text at a reading measure inside. Phone: the
+- **The sheet:** the theme's paper over the dimmed page (`--scrim`; the picture viewer stands on
+  `--viewer-scrim`, the theme's paper, D875). Wide: up to 48 rem, the text at a reading measure inside. Phone: the
   whole screen; pulling the head down closes it. Head: the file's drawn mark on a sunken tile
   (lines for a document, a grid for a table), name, **{KIND} · {size} · {n} 行**, **看原文 /
-  看排版** for Markdown and tables, ×. Foot: **来自「{task}」**, **拷贝** (the text), **存一份 / Save a
+  看排版** for Markdown, tables and pages, ×. Foot: **来自「{task}」**, **拷贝** (the text), **存一份 / Save a
   copy**. Esc, ×, or the scrim closes.
 - **By kind** (`fileView` in `@ducter/protocol`, `MediaRef.FileView` on the Mac): Markdown as a
   document (`apps/web/src/markdown-doc.ts`: every heading level, tables, quotes, task and nested
   lists, front matter shown quietly, fenced code coloured by `hl.ts`; pictures in it show their
   words, since its relative paths point at a folder the viewer doesn't have; the Mac: MyGo's
   `markdown.View`); CSV/TSV as a table (header row stays, numbers on the right; the Mac draws it
-  as a Markdown table); text, JSON, HTML source and code with line numbers and colours (the web:
+  as a Markdown table); an HTML file as its page (below); text, JSON and code with line numbers and colours (the web:
   the workbench's `.code.view` and `hl.ts`, drawn in 300-line blocks with `content-visibility`;
   the Mac: MyGo's editor, read only); the web: an SVG as a picture, a video playing. Anything
   else (Office, zip) says **这种文件在 Ducter 里还打不开** with Save a copy; the Mac adds **在 Mac
@@ -282,6 +322,46 @@ is read where it was handed over.
   never all of them; pages are drawn at twice their width in points (devicePixelRatio, at most 2,
   on the web). A PDF that can't be drawn (locked, broken) says **这个 PDF 在这里画不出来。存一份，
   用你自己的应用看。** (the Mac: **…可以用这台 Mac 上的应用看，或者存一份。** with 在 Mac 上打开).
+- **An HTML file's page (D821, #395).** `fileView` says **page** for `text/html`, whoever
+  made it (a task's report, a file the person was sent): the page itself on white paper (`--pdf-page`
+  / `PDFPage`, as a PDF's), **看原文 / 看排版** to its source and back, Find in its source. The page
+  is untrusted, always:
+  - *Served as its own document.* The home answers `/media/<id>?k=&page=1` for an HTML file only
+    (`packages/core/src/media.ts`) with `pageHeaders()` (`@ducter/protocol` `page-view.ts`): a CSP
+    of `default-src 'none'` with inline script and style, pictures and fonts only as `data:`/`blob:`,
+    `connect-src`/`form-action`/`frame-src`/`worker-src`/`base-uri` `'none'`, `frame-ancestors 'self'`
+    and `sandbox allow-scripts` (so even opened alone it has an opaque origin), plus nosniff,
+    no-referrer, CORP same-origin and a Permissions-Policy denying camera, microphone, location
+    and the like. `pageDoc` puts one small script at its top that turns a link click into a
+    message to the viewer; nothing else is changed.
+  - *The web and phone client* frame it (`page-frame.tsx`) with `sandbox="allow-scripts"`, never
+    `allow-same-origin`, `allow-popups`, `allow-forms` or `allow-top-navigation`; the client's own
+    `frame-src` keeps the frame from navigating itself off the home. A message is taken only from
+    that frame's window and only as an `http`/`https`/`mailto` address that isn't the home's
+    (`pageLink`), at most one a second; it opens outside (the apps' native `open`, else a new tab
+    with no opener).
+  - *The iPhone app:* every injected script is `forMainFrameOnly`, and the `ducter` handler answers
+    only the main frame on the home's host; its new `open` hands an outside address to the system.
+  - *The Android app:* no `addJavascriptInterface`; the bridge is a `WebMessageListener` and a
+    document-start script for the home's origin, which an opaque-origin frame never matches
+    (Chromium's `OriginMatcher`), and the shim removes itself in any subframe; `open` as on iPhone.
+  - *The Mac:* its own MyGo web view (`pagewindow.go`), `Untrusted` (no Go methods, no window, no
+    download, no other origin), on its own `ducter-page://<token>/` scheme serving the same CSP with
+    `sandbox allow-scripts allow-popups` (popups only so a `_blank` link reaches the open handler,
+    which refuses it); every navigation is refused, and a link the person clicked opens in the
+    browser. The sheet falls back to the source when no web view can be made.
+  - *What doesn't load:* scripts, styles, fonts and pictures from the web or from files beside it.
+    When the page asks for any (`pageReachesOut`), one line above the foot says **这个页面有些部分在
+    网上或别的文件里，这里不加载。** The partner reads an HTML file as text, as before.
+  - *Shown at once (D920).* The page's white paper is up as the sheet opens. On the
+    web and phone the frame is the first thing the sheet draws and fetches the page itself; the
+    viewer's own read of the text (看原文, Find, the line above) waits until the frame has loaded
+    (`textWaits`; at most 4 s), so the file never comes down twice in a row before anything shows.
+    The served page's ETag names the link script and the policy too (`PAGE_TAG`), so an opened-again
+    page is a 304 and a copy from before an update is never current. On the Mac the page's web view
+    is made the moment the sheet opens and its scheme waits for the bytes (`pageDoc.give`, at most
+    a minute): a fresh web view's start (a second or more) runs beside the fetch; the last four
+    pages read (24 MB at most) stay on the Mac, so one opened again needs no fetch.
 - **Find (D242).** ⌘F / Ctrl+F, or the head's drawn magnifier (**查找 / Find**), in a text, a
   report or a table: a field pressed into the head (**在这个文件里找 / Find in this file**), **{i} /
   {n}** (**{i} of {n}**) or **没找到 / No matches**, **上一个 / Previous** and **下一个 / Next**

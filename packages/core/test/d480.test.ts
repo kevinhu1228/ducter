@@ -7,7 +7,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentBack, mailboxChoice, memSessions, type TaskCard } from "@ducter/protocol";
-import { inspectMemBridge, type MemBridgeLook } from "@ducter/protocol/src/mem-plugins.ts";
 import { renderAgentMail } from "../../partner/src/partner.ts";
 import { createMemPlugins, memSetupBrief } from "../src/mem-plugins.ts";
 
@@ -44,31 +43,11 @@ describe("the choice is Mem's list, with Ducter's suggestion first (D480)", () =
   });
 });
 
-describe("the look on that computer (D480)", () => {
-  test("the look on a computer runs only nmem's status and the passive setup, and passes on state and Spaces only", async () => {
-    const ran: string[][] = [];
-    const exec = async (argv: string[]) => {
-      ran.push(argv.slice(1));
-      if (argv.includes("status")) return { code: 0, out: JSON.stringify({ status: "ok", api_url: "https://cloud.nowledge.co/remote-api", backend: "cloud" }) };
-      return { code: 0, out: JSON.stringify({ ...SETUP, detail: "No identity, credential or mailbox was created.", note: "x" }) };
-    };
-    const got = await inspectMemBridge(exec);
-    expect(ran).toEqual([["--json", "status"], ["--json", "bridge", "setup"]]);
-    expect(ran.flat()).not.toContain("--enable");
-    // Round 2: no server is passed on (an API URL names a relay as readily as a Mem).
-    expect(got).toEqual({ signedIn: true, setup: { state: "selection_needed", candidates: SETUP.candidates } });
-    // Not signed in: the setup isn't asked.
-    const out = await inspectMemBridge(async () => ({ code: 1, out: "" }));
-    expect(out).toEqual({ signedIn: false });
-    expect(await inspectMemBridge(async () => ({ code: 127, out: "" }))).toBeUndefined();
-  });
-});
-
-describe("the look and the open, in core (D480)", () => {
+describe("the open, in core (D560)", () => {
   let dir: string;
   beforeEach(() => (dir = mkdtempSync(join(tmpdir(), "ducter-d480-"))));
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
-  const make = (look: MemBridgeLook | "old" | undefined, awake = true) => {
+  const make = (awake = true) => {
     const opened: any[] = [];
     const log = { read: () => [], append: (e: any) => e, subscribe: () => () => {} };
     const mp = createMemPlugins({
@@ -85,32 +64,12 @@ describe("the look and the open, in core (D480)", () => {
         { id: "local", name: "hel", home: true, awake: true, harnesses: [] },
         { id: "mac", name: "MacBook Pro M3", home: false, awake, harnesses: [{ harness: "claude-code", installed: true, loggedIn: true }] },
       ],
-      bridgeLook: async () => look,
       everyMs: 0,
     });
     return { mp, opened };
   };
-  test("the author's case: the Spaces, the partner's suggested, never another Mem", async () => {
-    const { mp } = make({ signedIn: true, setup: SETUP });
-    const look = await mp.mailboxLook("mac", "claude-code", { space: "personal-4e74" });
-    expect(look.state).toBe("choose");
-    expect(look.recommend).toBe("personal-4e74");
-    expect(look.spaces?.length).toBe(6);
-    mp.stop();
-  });
-  test("away, too old, not signed in", async () => {
-    let m = make(undefined, false);
-    expect((await m.mp.mailboxLook("mac", "claude-code", {})).state).toBe("away");
-    m.mp.stop();
-    m = make("old");
-    expect((await m.mp.mailboxLook("mac", "claude-code", {})).state).toBe("old");
-    m.mp.stop();
-    m = make({ signedIn: false });
-    expect((await m.mp.mailboxLook("mac", "claude-code", {})).state).toBe("no_mem");
-    m.mp.stop();
-  });
   test("D560: no task opens a mailbox any more; an older app's tap is the plugin's update or nothing", async () => {
-    const { mp, opened } = make({ signedIn: true, setup: SETUP });
+    const { mp, opened } = make();
     const r = await mp.install("mac", "claude-code", "mailbox", { id: "all", label: "Everyone" });
     expect(r).toEqual({ ok: false, reason: "unknown" });
     expect(opened).toEqual([]);

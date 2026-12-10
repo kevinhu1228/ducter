@@ -62,6 +62,8 @@ func recallApp(t *testing.T, lang i18n.Lang) (*App, *[]any) {
 			{Seq: 103, Title: noted[2], At: at(5), MemoryID: "m_n3"},
 			{Seq: 104, Title: noted[3], At: at(12), MemoryID: "m_n4"},
 		}},
+		// mem-polish-1207: the person's Mem is Nowledge Mem Cloud, so the card can open it.
+		Bridge: &protocol.BridgeView{State: "connected", Where: "cloud"},
 	})
 	return app, sent
 }

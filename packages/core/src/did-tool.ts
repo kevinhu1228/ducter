@@ -9,7 +9,7 @@ const hm = (iso: string) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-const ALLOWED = { you: "the user agreed", default: "nobody answered; it went ahead as the card said it would", before: "agreed there earlier", said: "the user said it goes without asking", paid: "the user paid it themselves at the checkout Ducter stopped at" } as const;
+const ALLOWED = { you: "the user agreed", default: "nobody answered; it went ahead as the card said it would", before: "agreed there earlier", said: "the user said it goes without asking", paid: "the user paid it themselves at the checkout Ducter stopped at", words: "the user's own words said what to send and to whom", standin: "Ducter answered it for the user from what they had already said" } as const;
 
 /** One action as the partner reads it: short, no ids it can't use. */
 function compact(it: DidItem, withDay: boolean): Record<string, unknown> {
@@ -27,6 +27,7 @@ function compact(it: DidItem, withDay: boolean): Record<string, unknown> {
     ...(it.go ? { allowed: it.go.words ? `${ALLOWED[it.go.by]}: "${it.go.words}"` : ALLOWED[it.go.by] } : {}),
     ...(it.where?.name ? { where: it.where.name } : it.where ? { where: it.where.kind } : {}),
     ...(it.undo ? { undo_until: it.undo.until.slice(0, 10) } : {}),
+    ...(it.undone ? { undone: true } : {}),
   };
 }
 

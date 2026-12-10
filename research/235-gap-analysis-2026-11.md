@@ -6,12 +6,12 @@ find the high-priority things not yet built, and push the first one forward.
 
 Read: `AGENTS.md`, `motivation.md`, `design/principles.md`, `design/roadmap.md`, `design/todo.md`
 (headings and the open items cited), `design/scenarios.md` (the Built column of every row),
-`design/decisions.md` D500–D587, `research/02`, `research/218`, and Ducter's code where a claim
+`design/decisions.md` D500–D587, `(private research, 2026-11-08)`, `research/218`, and Ducter's code where a claim
 rests on it. Outside, read only and never run: two fresh shallow clones in the session scratchpad,
 **the open agent app** (a desktop and phone GUI over Claude Code, Codex and pi, with a hosted model;
 the same product research/218 calls by that name; its name and commit are in
 `research/private/235-gap-notes.md`) and **Raft** (`botiverse/raft-source`, the team workspace of
-research/02 §2, at its 2026-11-23 head), whose onboarding agent is called Cindy.
+(private research, 2026-11-08 §2, at its 2026-11-23 head), whose onboarding agent is called Cindy.
 
 Tags: **VERIFIED** = read in code or docs at the commit named; **DOCUMENTED** = the product's own
 page or README; **INFERRED** = judgment.
@@ -142,6 +142,65 @@ threads in this slice; they are in `todo.md` with the live check on a real tenan
 no tenant and never calls one). Built and checked against a fake open platform and long connection
 only (`packages/core/test/fake-feishu.ts` and `channels-feishu.test.ts`); zero live calls.
 
+## 5. Feishu groups, for the partner's @ and an Auto's inbox (D884, 2026-12-07)
+
+The next Feishu slice: a group chat the app is in, so the person can @ the partner there and a team
+can bind a group (报销群) to an Auto's inbox as D856 binds a Slack channel. Facts read on the open
+platform's own pages on 2026-12-07 (fetched as `.md`), and on the official Node SDK at v1.77.0. No
+tenant or app was used.
+
+| Question | Answer | Tag | Source |
+|---|---|---|---|
+| Who may use the long connection | Self-built apps only (长连接模式仅支持企业自建应用); at most 50 connections per app; cluster mode, one random client gets each event; handled within 3 s or it is pushed again | VERIFIED | [long-connection mode](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/event-subscription-guide/long-connection-mode) |
+| The console's long-connection choice | Saving it fails unless a client is connected at that moment | VERIFIED | same page |
+| Missed events | Pushed again at 15 s, 5 min, 1 h, 6 h (at most 4 retries), at least once; de-duplicate by `message_id`, not `event_id`. That an event with no client online follows the same schedule is INFERRED; no page promises a longer queue | VERIFIED / INFERRED | [event overview](https://open.feishu.cn/document/server-docs/event-subscription-guide/overview), [receive](https://open.feishu.cn/document/server-docs/im-v1/message/events/receive) |
+| Which scope makes `im.message.receive_v1` fire in a group | Any one of: `im:message.group_at_msg:readonly` (only messages that @ the bot) or `im:message.group_msg` (every message, labelled 敏感权限); direct and group scopes are separate; the bot must be in the group | VERIFIED | [receive](https://open.feishu.cn/document/server-docs/im-v1/message/events/receive) |
+| Whether a sensitive scope waits for the admin | Approval is the tenant admin's, per app or by a 免审 rule; that a sensitive scope normally waits for review is INFERRED | VERIFIED / INFERRED | [custom app review](https://open.feishu.cn/document/home/intro-to-custom-app-review) |
+| The event's fields | `sender.sender_id {open_id, union_id, user_id}`, `sender_type` user/bot; `message {message_id, root_id, parent_id, thread_id, create_time (ms), chat_id, chat_type p2p/group, message_type, content (JSON string), mentions[{key, id{open_id,…}, name}]}`; no sender name (only `mentions[].name`) | VERIFIED | same page |
+| Identity | `open_id` is per app; `union_id` per developer organisation; `user_id` per tenant (the admin console's 用户 ID), and it is in the event only with `contact:user.employee_id:readonly` | VERIFIED | [user identity](https://open.feishu.cn/document/home/user-identity-introduction/introduction) |
+| Answering in a thread | `POST /im/v1/messages/:message_id/reply` with `reply_in_thread: true` makes (or continues) a thread (话题); the answer has `thread_id`; 230071: the group doesn't allow threads | VERIFIED | [reply](https://open.feishu.cn/document/server-docs/im-v1/message/reply) |
+| Pictures and files in | `image {image_key}`, `file {file_key, file_name}`, `post` with `img`/`media` tags; downloaded by `GET /im/v1/messages/:id/resources/:key?type=image|file`, scope `im:message:readonly` (or `im:message`, `im:message.history:readonly`), **not `im:resource`**; under 100 MB whole; the bot in that chat | VERIFIED | [content](https://open.feishu.cn/document/server-docs/im-v1/message-content-description/message_content), [resources](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1/message-resource/get) |
+| Reading back history | `GET /im/v1/messages` with `container_id_type` chat or thread, `start_time` in seconds (chat only), `ByCreateTimeAsc`, 50 a page; in an ordinary group the chat lists thread roots and a thread is listed under its `thread_id`; groups need `im:message.group_msg` too | VERIFIED | [list](https://open.feishu.cn/document/server-docs/im-v1/message/list) |
+| A group's name | `GET /im/v1/chats/:chat_id`, scope `im:chat:readonly` (or `im:chat`, `im:chat:read`) | VERIFIED | [chat get](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1/chat/get) |
+| Rate limits | Send and reply: 1000/min and 50/s per app, 5 QPS to one person, 5 QPS per group shared by its bots, 230020; the gateway's 429 carries `x-ogw-ratelimit-reset`; a text message edits at most 20 times | VERIFIED | [create](https://open.feishu.cn/document/server-docs/im-v1/message/create), [rate limits](https://open.feishu.cn/document/ukTMukTMukTM/uUzN04SN3QjL1cDN), [update](https://open.feishu.cn/document/server-docs/im-v1/message/update) |
+| Adding the app to a group | In the group, @ the app and tap 添加 / Add (the group's Settings › Bots path is client-dependent) | DOCUMENTED (the author's own Feishu work, Nowledge Mem notes) | — |
+| Lark | The same APIs, scopes and long connection on `open.larksuite.com`; Lark's receive page lists fewer group scopes (the `include_bot` ones) | VERIFIED / INFERRED | [Lark receive](https://open.larksuite.com/document/server-docs/im-v1/message/events/receive) |
+| The official Node SDK | `@larksuiteoapi/node-sdk` has `WSClient` (since 1.24.0), MIT, about 30 MB unpacked, with axios, protobufjs and ws; its `Frame` has `payload_encoding` 6, `payload_type` 7 and `LogIDNew` 9 besides the fields Ducter writes | DOCUMENTED | [larksuite/node-sdk](https://github.com/larksuite/node-sdk) |
+
+**What this means for the build.** The group needs four more permissions and nothing else in the
+console: `im:message.group_msg` (every group message, so a claim needn't @ anyone; also the history
+read-back), `im:message:readonly` (pictures, files and history), `im:chat:readonly` (a row that names
+the group), `contact:user.employee_id:readonly` (the tenant-wide user ID, so a team's people table
+can name people by the ID their admin console shows). The same one event carries every case. The
+history names a sender by `open_id` only, so the binding remembers each open_id it saw live with a
+user ID. No SDK: the frames, the ack and the calls stay the ~600 lines of `feishu.ts` (D622's reason,
+unchanged: 30 MB and three HTTP/socket libraries for what `fetch` and `WebSocket` already do).
+
+### 5.1 Adding the permissions in one paste (D885, 2026-12-07)
+
+Seven permission names found and ticked one by one in the console was the slowest part of the card.
+The console has a bulk import. Read on the open platform's own pages on 2026-12-07 (fetched as `.md`,
+with the screenshots on Feishu's CDN that the page embeds); no tenant or app was used.
+
+| Question | Answer | Tag | Source |
+|---|---|---|---|
+| Is there a bulk import | Yes: **批量导入/导出权限** on the app's **开发配置 › 权限管理** page, a button beside **开通权限**; English pages call it **Batch import/export scopes** on **Permissions & Scopes**. For custom apps and store apps | DOCUMENTED (text and the page's screenshot) | [申请 API 权限 › 批量导入导出 API 权限](https://open.feishu.cn/document/server-docs/application-scope/introduction), [English](https://open.feishu.cn/document/ukTMukTMukTM/uQjN3QjL0YzN04CN2cDN?lang=en-US) |
+| The JSON | `{"scopes": {"tenant": [...], "user": [...]}}`: `tenant` are the app-identity (`tenant_access_token`) scopes, `user` the user-identity ones; the dialog's own example is `{"scopes":{"tenant":["im:chat:readonly"],"user":["im:chat"]}}`, with 恢复默认值 / 格式化 JSON beside it | DOCUMENTED (the import dialog's screenshot) | same page |
+| What import does | Each name is checked as it is typed (该权限不存在或该应用无权申请该权限); **下一步，确认新增权限**, then **申请开通**; imported scopes are added and never replace what is there; already-applied scopes are filtered out; a type the import doesn't touch gets no tab | DOCUMENTED | same page |
+| After import | A custom app's review-free scopes (or any on a test version) are enabled at once; one that needs review is 待发布 until a version is published and the tenant admin approves it; one tied to a data range needs that range set | DOCUMENTED | same page |
+| An empty `user` list | The page says a type the import doesn't touch shows no tab, so a tenant-only import is expected to work; that `"user": []` is accepted rather than refused is INFERRED (the shape is the documented one, the value untested) | INFERRED | same page |
+| Export | The 导出 tab copies every scope the app has applied for (待发布, 审核中, 已开通) in the same JSON, for importing into another app | DOCUMENTED | same page |
+| Lark | The same button and JSON on `open.larksuite.com`: Lark's own MCP tutorial says 在「开发配置」>「权限管理」页面，点击「批量导入/导出权限」 and pastes a `{"scopes":{"tenant":[...],"user":[...]}}` list. Lark's own copy of the scopes page does not have the section; the English console label on Lark is INFERRED to match Feishu's | DOCUMENTED / INFERRED | [Lark: develop an OpenAPI MCP bot](https://open.larksuite.com/document/uAjLw4CM/ukTMukTMukTM/mcp_integration/develop-mcp-intelligent-assistant-bot), [Lark: apply for API permissions](https://open.larksuite.com/document/ukTMukTMukTM/uQjN3QjL0YzN04CN2cDN) |
+| Events | No bulk import for events. **事件与回调 › 事件配置 › 添加事件** is a dialog where events are ticked (several at once) and **确认添加**; it offers **确认开通权限** to open the scopes those events need in one press. Ducter subscribes to one event, so the step stays one name | DOCUMENTED | [添加事件](https://open.feishu.cn/document/ukTMukTMukTM/uYDNxYjL2QTM24iN0EjN/event-subscription-configure-/subscription-event-case) |
+
+**What this means for the card.** Step 2 is one **拷贝权限 / Copy permissions** of exactly that JSON,
+with every scope under `tenant` and an empty `user`. The group scopes go in only when the person
+chooses groups: `im:message.group_msg` is the one the admin reviews, and an app whose version holds a
+scope still under review waits for it, so a person who wants only direct messages should never wait
+on a scope they don't use. Someone who adds groups later chooses groups, copies again and imports:
+the platform skips the three already there. Not verified: the import on a real tenant, `"user": []`,
+and Lark's English labels.
+
 ## Implications for Ducter
 
 1. Proof (#1) stays the first thing the author's server should run; nothing here replaces it.
@@ -156,6 +215,10 @@ only (`packages/core/test/fake-feishu.ts` and `channels-feishu.test.ts`); zero l
 6. Gap #5's first app is built with fakes (D622): Feishu / Lark is one card over both open
    platforms, a direct-message window with the same pairing and stranger rules; the live tenant
    check and the group/files/buttons slices stay in `todo.md`. DingTalk and WeCom are still open.
+7. Groups (§5, D884): the partner's @ in a Feishu group and a group bound to an Auto's
+   inbox are one adapter change on D856's binding, with four extra permissions; `im:message.group_msg`
+   is a sensitive scope a tenant admin approves, so a team's first group is a request to the admin,
+   said in the step. Buttons, files out and reactions stay in `todo.md`.
 
 **Summary.** Since research/218 most of its list closed in code (D502, D503, D505) or stays the
 author's (live checks, the errand, the bare Mac, the mic). Against the open agent app the clearest

@@ -353,15 +353,17 @@ func (a *App) peersOn() bool {
 // peersSay is the partner's sentence at the head of Agent messaging.
 func (a *App) peersSay() string {
 	st := a.S.Settings
+	// Batch D: the resting head is the pane's long name as its lede (Agent 通信 / 和你的其他
+	// agent 通信), so the short title and the long name are not two names one click apart.
 	if st == nil || st.Peers == nil {
-		return a.L.T("say.peers")
+		return a.L.T("settings.lede.peers")
 	}
 	on := peersSwitchOn(st.Peers.Reach, a.S.Bridge)
 	if !on {
 		return a.L.T("say.peers.off")
 	}
 	if peersPhase(a.S.Bridge, on) != "on" {
-		return a.L.T("say.peers")
+		return a.L.T("settings.lede.peers")
 	}
 	reach, one, notYet := reachSplit(a.peersReachRows())
 	// D489: both ways only where Mem said so; an agent whose way back Mem hasn't told is said as what it does.
@@ -398,6 +400,9 @@ func (a *App) peersSay() string {
 		return a.L.T("say.peers.to", a.listWords(toolsOf(to)))
 	case len(talk) > 0:
 		return a.L.T("say.peers.talk", a.listWords(toolsOf(talk)))
+	case len(notYet) > 0 && allUnknown(notYet):
+		// mem-pane: none of them read yet: say so, never that they all need the plugin.
+		return a.L.T("say.peers.unknown")
 	case len(notYet) > 0:
 		return a.L.T("say.peers.notyet")
 	}
@@ -427,6 +432,16 @@ func toolsOf(rows []reachRow) []string {
 // unknown, relay (no Bridge in its Mem plugin; Ducter's tasks on it carry messages), none (no Bridge
 // in its Mem plugin: Mem's to add). D576, an agent whose plugin carries Bridge itself (pi): ask (it
 // reads the reply when the person asks it to look), talk (its plugin's update lets it pass messages at all).
+// allUnknown: every row's plugin is still unread (standing "unknown").
+func allUnknown(rs []reachRow) bool {
+	for _, r := range rs {
+		if standing(r) != "unknown" {
+			return false
+		}
+	}
+	return true
+}
+
 func standing(r reachRow) string {
 	if r.Can == "relay" || r.Can == "none" {
 		return r.Can
@@ -459,7 +474,7 @@ func standing(r reachRow) string {
 // peersAgents is 你的 agent / Your agents (D489): a literal row per agent whose Mem plugin carries
 // Bridge (its coin, its name, what it can do with the partner, when it last came; never a
 // diagram), and the ones whose plugin doesn't on one quiet row.
-func (a *App) peersAgents(c *ui.Context, name string) {
+func (a *App) peersAgents(c *ui.Context) {
 	rows := a.peersReachRows()
 	if len(rows) == 0 {
 		return
@@ -472,12 +487,14 @@ func (a *App) peersAgents(c *ui.Context, name string) {
 			bridged = append(bridged, r)
 		}
 	}
+	// settings-mem-r1: while no agent's plugin is read yet, the head says so once; the rows are names.
+	unread := len(bridged) > 0 && allUnknown(bridged)
 	a.group(c, "peers-agents", a.L.T("peers.agents.title"), "", func() {
 		for _, r := range bridged {
-			a.peerAgentRow(c, r)
+			a.peerAgentRow(c, r, unread)
 		}
 		if len(rest) > 0 {
-			a.noBridgeRow(c, rest, name)
+			a.noBridgeRow(c, rest)
 		}
 	})
 }
@@ -486,13 +503,16 @@ func (a *App) peersAgents(c *ui.Context, name string) {
 // when it last came, 装上 when Mem's plugin is missing there, or (D560) 让它也能收到我的回话 when its
 // plugin is older than the one whose sessions receive and Mem offers the newer one: the plugin's update.
 // One whose next session will hear back says so and offers nothing.
-func (a *App) peerAgentRow(c *ui.Context, r reachRow) {
+func (a *App) peerAgentRow(c *ui.Context, r reachRow, unread bool) {
 	t := a.T
 	st := standing(r)
 	// D576: pi's update (talk) works as the others' (old), in its own words.
 	fix := st == "old" || st == "talk"
 	updating := fix && r.Busy
 	line := a.L.T("peers.st." + st)
+	if unread {
+		line = ""
+	}
 	fixLabel := a.L.T("peers.fix.hear")
 	if st == "talk" {
 		fixLabel = a.L.T("peers.fix.talk")
@@ -531,7 +551,7 @@ func (a *App) peerAgentRow(c *ui.Context, r reachRow) {
 
 // noBridgeRow is the agents whose own Mem plugin carries no Bridge, together: what Ducter's tasks on
 // them can do, never drawn as a fault.
-func (a *App) noBridgeRow(c *ui.Context, rows []reachRow, name string) {
+func (a *App) noBridgeRow(c *ui.Context, rows []reachRow) {
 	relay := false
 	var tools []string
 	for _, r := range rows {
@@ -544,7 +564,7 @@ func (a *App) noBridgeRow(c *ui.Context, rows []reachRow, name string) {
 	}
 	line := a.L.T("peers.st.none" + one)
 	if relay {
-		line = a.L.T("peers.st.relay"+one, name)
+		line = a.L.T("peers.st.relay" + one)
 	}
 	tile := func() {
 		ui.Row(c.Key("nb-coins")).Width(44).Height(40).Shrink(0).AlignItems(ui.Center).AccessHidden(true).Children(func() {
@@ -614,7 +634,10 @@ func (a *App) exLine(x exItem) (string, ui.Color) {
 	case "answered":
 		return a.L.T(head+"answered", append(args, oneLine(o.Words, 60))...), t.InkMuted
 	case "notsent":
-		return a.L.T(head+"notsent", args...), t.Failed.Ink
+		// settings-mem-r1: a send Mem hasn't confirmed yet is a wait, never "didn't go" (as the web).
+		if o.State != "unknown" {
+			return a.L.T(head+"notsent", args...), t.Failed.Ink
+		}
 	}
 	return a.L.T(head+"waiting", args...), t.InkMuted
 }
@@ -625,7 +648,11 @@ func (a *App) peersThreads(c *ui.Context, name string, threads []exThread, p *pr
 	t := a.T
 	if len(threads) == 0 {
 		a.group(c, "peers-ex", a.L.T("peers.ex.title"), "", func() {
-			a.tileRow(c, "ex-empty", func() { a.avatar(c, theme.Idle, 40) }, a.L.T("peers.ex.empty"), "", nil)
+			// The loaded conversation can hold no exchange while the Log says a message came (an older
+			// one past the window): never "no agent has come yet" beside 上一条 … 到; the try pair stays.
+			if b := a.S.Bridge; b == nil || b.LastArrival == 0 {
+				a.tileRow(c, "ex-empty", func() { a.avatar(c, theme.Idle, 40) }, a.L.T("peers.ex.empty"), "", nil)
+			}
 			a.textBlock(c, "ex-try", func() { a.tryPair(c, name) })
 		})
 		return
@@ -698,6 +725,10 @@ func (a *App) exRow(c *ui.Context, x exItem) {
 	line, ink := a.exLine(x)
 	when, whenInk := a.agoLong(x.At), t.InkMuted
 	st := x.Outcome.State
+	// settings-mem-r1: a question that didn't go says so once, in its line; the edge keeps its time.
+	if x.Outcome.Kind == "notsent" && (st == "failed" || st == "unconfirmed") {
+		st = ""
+	}
 	if st != "" {
 		when = a.L.T("peers.out." + st)
 		if st == "failed" || st == "unconfirmed" {
@@ -752,7 +783,7 @@ func (a *App) exRow(c *ui.Context, x exItem) {
 func (a *App) peersRules(c *ui.Context, p *protocol.Peers) {
 	a.group(c, "peers-rules", a.L.T("peers.rules.title"), "", func() {
 		a.tileRow(c, "rules-own", a.coinsTile(c, false), a.L.T("peers.rules.own.title"), a.L.T("peers.rules.own.line", senderDaily), nil)
-		a.tileRow(c, "rules-team", a.peerTile(c, "", ""), a.L.T("peers.rules.team.title"), a.L.T("peers.rules.team.line"), nil)
+		a.tileRow(c, "rules-team", a.teamTile(c), a.L.T("peers.rules.team.title"), a.L.T("peers.rules.team.line"), nil)
 		for _, agent := range p.Muted {
 			agent := agent
 			a.tileRow(c, "muted:"+agent, a.toolTile(c, peerName(agent)), a.L.T("peers.muted", agent), "", func() {

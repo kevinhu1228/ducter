@@ -40,6 +40,11 @@ type needItem struct {
 	ask     *protocol.PartnerAsk
 	keep    string // a truth item that lives on a Keep or a routine, with no task row
 	partner string
+	// line is what the item asks, in one line (core's waitsFor); need is why (a paused routine,
+	// a Keep's held item); keepOf names the Auto a question comes from (D915).
+	line   string
+	need   string
+	keepOf string
 }
 
 // looked: a stop, a failure or a PR ready to merge the person opened after
@@ -56,7 +61,7 @@ func (a *App) looked(task *store.Task) bool {
 // lines) always, the questions of no task with all (they belong to no
 // project's lens).
 //
-// D661 (research/245 §3.3): when the snapshot carries core's one truth, the items and only
+// D661 (private research, 2026-11-27 §3.3): when the snapshot carries core's one truth, the items and only
 // the items in its needs-you list are the person's count, in 等你's group order; the old split is
 // the fallback for a home without it.
 func (a *App) needsYouIn(b store.Board, all bool) []needItem {
@@ -66,8 +71,9 @@ func (a *App) needsYouIn(b store.Board, all bool) []needItem {
 	return a.needsYouOfSplit(b, all)
 }
 
-// needsYouOfTruth builds 等你 from the snapshot's one truth (D661, research/245 §3.3): the
-// truth's needs-you items, a stopped line counting once. Nothing outside that list is added.
+// needsYouOfTruth builds 等你 from the snapshot's one truth (D661, private research, 2026-11-27 §3.3): the
+// truth's needs-you items, a stopped line counting once. Nothing outside that list is added, but a
+// task's own newer word (the stream past the snapshot) is its word.
 func (a *App) needsYouOfTruth(b store.Board, all bool) []needItem {
 	th := a.S.OnHand.Truth
 	onBoard := map[string]bool{}
@@ -76,12 +82,28 @@ func (a *App) needsYouOfTruth(b store.Board, all bool) []needItem {
 			onBoard[x.ID] = true
 		}
 	}
+	// D915: a task's own newest word decides (needsUnderTruth), so a task the
+	// stream has moved on from leaves the count with its row, and one the stream just made ask
+	// joins it with its row; the list's order stays the count's order.
 	needs := map[string]bool{}
+	var order []string
 	for _, it := range th.NeedsYou {
 		if it.TaskID != "" {
-			needs[it.TaskID] = true
+			if n, _ := a.needsUnderTruth(a.S.Task(it.TaskID)); n && !needs[it.TaskID] {
+				needs[it.TaskID] = true
+				order = append(order, it.TaskID)
+			}
 		}
 	}
+	for _, l := range b.Lanes {
+		for _, x := range l {
+			if n, _ := a.needsUnderTruth(x); n && !needs[x.ID] {
+				needs[x.ID] = true
+				order = append(order, x.ID)
+			}
+		}
+	}
+	listed := map[string]bool{}
 	// A stopped line (D360) counts once: if any of its parts is in the truth's needs-you, the
 	// card is the item and those parts are not counted again.
 	inLine := map[string]bool{}
@@ -109,19 +131,69 @@ func (a *App) needsYouOfTruth(b store.Board, all bool) []needItem {
 		}
 		out = append(out, needItem{group: g.g.ID, partner: who})
 	}
+	for _, id := range order {
+		// A part of a stopped line is the line's; a task off this board (another lens) is not
+		// in this count.
+		if inLine[id] || !onBoard[id] || listed[id] {
+			continue
+		}
+		if x := a.S.Task(id); x != nil {
+			listed[id] = true
+			out = append(out, needItem{task: x, partner: a.taskPartner(x)})
+		}
+	}
+	// An open question of the partner's own that this Mac holds is drawn as its own card, so the
+	// count and the cards agree (D915).
+	now := time.Now()
+	live := a.partnerDecisions()
+	routineOf := func(it protocol.TruthItem) string {
+		if it.RoutineID != "" || it.KeepID == "" {
+			return it.RoutineID
+		}
+		if k := a.keepSheetOf(it.KeepID); k != nil {
+			return k.RoutineID
+		}
+		return ""
+	}
+	askOfItem := func(it protocol.TruthItem) *store.DecisionState {
+		if it.CallID != "" || it.WaiterID != "" {
+			return nil
+		}
+		r := routineOf(it)
+		for _, d := range live {
+			if d.DecisionID == firstNonEmpty(it.DecisionID, it.AskID) ||
+				(it.KeepID != "" && d.Keep != nil && d.Keep.ID == it.KeepID) ||
+				(r != "" && d.RoutineID == r) {
+				return d
+			}
+		}
+		return nil
+	}
+	drawn := map[string]bool{}
+	listedAsk := map[string]bool{}
 	for _, it := range th.NeedsYou {
+		if id := firstNonEmpty(it.DecisionID, it.AskID); id != "" {
+			listedAsk[id] = true
+		}
+	}
+	for _, it := range th.NeedsYou {
+		if it.TaskID == "" && all {
+			// D915: a question this Mac already holds answered is gone (the snapshot
+			// is behind); an Auto's or a routine's item is its open question when one asks for it.
+			if d := a.S.Decisions[firstNonEmpty(it.DecisionID, it.AskID)]; d != nil && !store.OpenAsk(d, now) {
+				continue
+			}
+			if d := askOfItem(it); d != nil {
+				if !drawn[d.DecisionID] {
+					drawn[d.DecisionID] = true
+					out = append(out, needItem{dec: d, partner: personaOr(it.Persona), keepOf: it.KeepID, line: it.WaitsFor})
+				}
+				continue
+			}
+		}
 		switch {
 		case it.TaskID != "":
-			// A part of a stopped line is the line's; a task off this board (another lens) is not
-			// in this count.
-			if inLine[it.TaskID] || !onBoard[it.TaskID] {
-				continue
-			}
-			x := a.S.Task(it.TaskID)
-			if x == nil {
-				continue
-			}
-			out = append(out, needItem{task: x, partner: a.taskPartner(x)})
+			// Counted above, by its own newest word.
 		case it.DecisionID != "":
 			if !all {
 				continue
@@ -130,18 +202,28 @@ func (a *App) needsYouOfTruth(b store.Board, all bool) []needItem {
 			if d == nil {
 				d = &store.DecisionState{Decision: protocol.Decision{DecisionID: it.DecisionID, Question: it.WaitsFor}}
 			}
-			out = append(out, needItem{dec: d, partner: personaOr(it.Persona)})
+			out = append(out, needItem{dec: d, partner: personaOr(it.Persona), keepOf: it.KeepID, line: it.WaitsFor})
 		case it.AskID != "":
 			if !all {
 				continue
 			}
 			x := protocol.PartnerAsk{Persona: it.Persona, DecisionID: it.AskID, Question: it.WaitsFor, At: it.Since}
-			out = append(out, needItem{ask: &x, partner: personaOr(it.Persona)})
+			out = append(out, needItem{ask: &x, partner: personaOr(it.Persona), keepOf: it.KeepID, line: it.WaitsFor})
 		case it.KeepID != "" || it.RoutineID != "":
 			if !all {
 				continue
 			}
-			out = append(out, needItem{keep: firstNonEmpty(it.KeepID, it.RoutineID), partner: personaOr(it.Persona)})
+			out = append(out, needItem{keep: firstNonEmpty(it.KeepID, it.RoutineID), partner: personaOr(it.Persona), line: firstNonEmpty(it.WaitsFor, it.Line), need: it.Needs})
+		}
+	}
+	// A question of the partner's own asked after the snapshot (the stream ahead of it) counts
+	// with its card, as a task the stream just made ask does.
+	if all {
+		for _, d := range live {
+			if drawn[d.DecisionID] || listedAsk[d.DecisionID] {
+				continue
+			}
+			out = append(out, needItem{dec: d, partner: a.shownPartnerID()})
 		}
 	}
 	return out
@@ -193,6 +275,31 @@ func (a *App) needsYouOfSplit(b store.Board, all bool) []needItem {
 		}
 	}
 	return out
+}
+
+// underTruth: the snapshot carries core's one truth (D661).
+func (a *App) underTruth() bool { return a.S.OnHand != nil && a.S.OnHand.Truth != nil }
+
+// needsUnderTruth is whether a task stands in core's needs-you list (D661).
+// D915: under the truth this, and only this, says a task stands in 待你处理: a look
+// on this Mac never moves one out (the count is core's and counts it still), and a failure is
+// not in it (core lists it as failed; it stands with what finished on its day).
+//
+// The list says it, unless the stream has moved past the task's card (store.Task.TruthNow): then
+// its live word is newer than the snapshot. ok is false for a home without the one truth.
+func (a *App) needsUnderTruth(x *store.Task) (needs, ok bool) {
+	if x == nil || a.S.OnHand == nil || a.S.OnHand.Truth == nil {
+		return false, false
+	}
+	if x.Card != nil && x.Card.Truth != nil && x.TruthNow() == nil {
+		return x.Attention() == protocol.NeedsYou, true // the stream moved past the snapshot
+	}
+	for _, it := range a.S.OnHand.Truth.NeedsYou {
+		if it.TaskID == x.ID {
+			return true, true
+		}
+	}
+	return false, true
 }
 
 // needsYou is the person's one count's items, across partners.

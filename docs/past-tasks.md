@@ -9,12 +9,12 @@ order: 2.6
 A task you finished doesn't disappear. Tasks shows what is going on now; everything you had
 before stays in **做过的事 / Past tasks**, ready to find and pick up again; what it made for you is
 in **给你做的 / Made for you**. Next to them,
-**看守中 / Looking after** keeps what runs on its own: things you asked for every day or every week,
+**Auto** keeps what runs on its own: things you asked for every day or every week,
 and tasks that keep looking for something.
 
 ## Opening it
 
-- At the end of Tasks, tap **做过的事 ›** (or **看守中 n 个 ›**).
+- At the end of Tasks, tap **做过的事 ›** (or **Auto n 个 ›**).
 - In Tasks' search, when nothing there matches, tap **在做过的事里找「…」** to look for the
   same words in every earlier task.
 - In the Mac app: **做过的事… / Past Tasks…** in the menu, or ⌘Y.
@@ -91,6 +91,12 @@ Your marks are kept on your home computer, so every device shows the same.
   finished, or a week after you cancelled it), the task says 工作副本已整理，接着做会重新拉一份 /
   Its working copy was tidied away; Continue makes a fresh one, and Continue puts it back from the
   branch without asking. If it was on a computer that is away right now, Ducter says so.
+- **After its work was merged:** more words to a task whose pull request merged (or whose branch is
+  already in main) carry on from the latest main, not the old code: Ducter fetches it, starts a new
+  branch for the new work (the old one stays as it was), and says so in one line, 之前的改动已经合并了，这次从最新的
+  main 接着做 / Its earlier work was merged, so this carries on from the latest main. The task still
+  knows everything it did before. If its working copy has changes that aren't committed, nothing is
+  reset: the copy stays exactly as it is, and the line says that instead.
 - **换一个 agent 接着做 / Continue with another agent** (in ⋯): the same, with another AI agent; what
   the task had done goes over to it.
 - **带着它开新任务 / New task from this** (in ⋯): New task opens at the same place with a chip that
@@ -150,9 +156,35 @@ AI agents you used there and when, and if that is likely where your conversation
 for that yes in one line. The yes stays on that computer; **别再看了 / Stop looking** on the same
 card takes it back. A conversation found there is carried on there, in its own folder.
 
-A conversation that is still open in your terminal is never carried on, since both would write to
-it at once: close it there first (`/exit`), then ask again. One your AI agent wrote to a moment ago
-gets the same reminder once; ask again once it is closed.
+A conversation that is still open in your terminal isn't carried on while it is open, since both
+would write to it at once. Instead you get **等你在那边退出就接上 / Pick it up when you close it
+there**, on its card in Past tasks or as one card in the conversation. Tap it and close the
+conversation there whenever you're ready: Ducter carries it on as soon as it closes, and Tasks
+shows it waiting meanwhile (for a day at most). One your AI agent wrote to a moment ago gets a
+reminder once; ask again once it is closed.
+
+### Hand a conversation to Ducter from inside it
+
+You can also ask the Claude Code conversation itself: "交给 Ducter" / "hand this to Ducter". It
+runs `ducter take` on the computer it is on (the one Ducter lives on, or one that does tasks for
+Ducter), with a short note of where things stand:
+
+```
+ducter take --note handover.md
+```
+
+The note says what it is doing, what it stopped or left running, and what is next. When you close
+the conversation there (`/exit`), Ducter carries it on as a task in the same folder on the same
+computer, starting from that note, and says so in one line in the conversation. Tasks shows it
+waiting until then; after a day still open, it stops waiting and says so on Tasks, with **再等等 /
+Wait again**. `ducter take --cancel` stops waiting. Asking it there is your yes for that one
+conversation; nothing else on that computer is read for it.
+
+If the conversation keeps going on its own ("every 30 minutes, check CI"), it says so with
+`--ongoing "every 30 min: check CI on the open PRs"`, and Ducter keeps that rhythm for it under
+**Auto**. A very long conversation (hundreds of MB) carries on from its own latest
+summary and the note rather than reloading every word; what was said earlier stays readable in the
+task.
 
 Ducter reads these only on the computer they are on, and only when you open Past tasks or ask for one: each
 conversation's name, folder and time and your first and last words, with any key you pasted hidden.
@@ -162,9 +194,9 @@ would if you had continued it yourself. A conversation whose folder is gone is s
 continued. Conversations on your other computers are found when you ask in the conversation (after
 your yes on that computer), but are not listed in Past tasks yet.
 
-## Looking after: pause, resume, run now
+## Auto: pause, resume, run now
 
-Each card in **看守中 / Looking after** says when it ends, how many rounds it has run and how
+Each card in **Auto** says when it ends, how many rounds it has run and how
 long it has been going, says when it runs next, and shows its recent runs as small pebbles: green
 for done, red for didn't work, yellow for "looked, nothing yet", an outline for skipped. Tap a
 pebble to open that run. When nothing has changed for six rounds it asks once under **Needs you**:

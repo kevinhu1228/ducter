@@ -167,14 +167,19 @@ host). Under the pinned Bun 1.4.4 the same runs finish. Ducter ships 1.4.4; run 
   `~/.local/bin/agy`; `agy update`; `agy acp --login` with a pasted code; `agy models` for the
   status, its answer only (D594: no token file read, checked or watched; no answer is not
   signed in).
-- **Direct only (D594, research/236).** It works when the person asks (their words, or a task the
-  partner opened from them), the way an editor's agent panel runs it, never by itself:
-  `HARNESSES.antigravity.directOnly`. Its task can't arm `wait_for` (a check, an event or a time),
-  the partner can't park it on one, a routine is never set on or moved to it and never runs on it,
-  a usage limit stops it instead of waking it at the reset (another agent may still take it over),
-  and Ducter never reads its quota (OAR's `/usage` reader is not called). The brief appended to
-  its instructions and Ducter's MCP stay: a reference GUI client for coding agents does both
-  (research/236 §3).
+- **Like the others, not direct-only (D771, research/260; was D594).** Google's terms and FAQ
+  (2026-12) permit the unmodified agy from another harness, headless `agy -p` included, and its
+  extension mechanisms. Its tasks wait (a check, an event or a time), loops, routines, Keeps and
+  helpers can run on it, and a usage limit waits for the reset like any agent's. The brief appended
+  to its instructions, Mem's bundle and Ducter's MCP are the "supported customization and extension
+  mechanisms" the FAQ names. Kimi Code and OpenCode stay direct-only (D600).
+- **Quota (D771).** `agy models` first (signed out, `/usage` would start agy's own login and
+  wait), then `agy -p /usage --output-format json`, Ducter's own reader
+  (`packages/runner/src/agy-usage.ts`): `command.data.groups[].buckets[]` (`window` `5h`/`weekly`,
+  `remaining_fraction`, `reset_time`) as windows labelled `{bucket} ({group})`. Not OAR's
+  `accountUsage`, which decodes the email from agy's token file. Not read: plan, account, credits;
+  never marked `limited` by a read. The reply shape is OAR's observation (agy 1.5.7, 2026-11-12),
+  not Google's text; any other reply reads as unavailable.
 - **Tool schemas (D479, research/207).** agy hands Ducter's MCP tools to Gemini as
   `FunctionDeclaration.parameters`, an OpenAPI subset; a schema outside it fails the whole request
   (hel 2026-11-22, 1.5.14: `wait_for`'s array without `items`, every task at its first call). A
@@ -182,7 +187,7 @@ host). Under the pinned Bun 1.4.4 the same runs finish. Ducter ships 1.4.4; run 
   task opens (OAR accepts only catalog ids). The verified range is still OAR's; an agy past 1.5.20
   shows "Ducter hasn't verified this version", which only holds back the night-time update.
 
-## Cursor, Devin CLI, Kimi Code and OpenCode (D600, research/239–242): OAR's facts
+## Cursor, Devin CLI, Kimi Code and OpenCode (D600, private research, 2026-11-26): OAR's facts
 
 The four are tasks only: OAR refuses tool denial and leaving the person's setup out for each, so
 none can be the partner, a one-shot or a quick web look, and none takes web-reading work.
@@ -323,6 +328,11 @@ each host.
 | Codex | `codex-cli` | `nowledge-mem@nowledge-community` | `-c plugins.<id>.enabled=false` (ids in config.toml only) | INFERRED: its hooks script may sit outside the plugin | unknown |
 | pi | `pi` | `npm:nowledge-mem-pi` | `--no-extensions` (every user extension; `-e` ones stay) | DOCUMENTED | unknown |
 | DeepSeek Harness | `deepseek-harness` | `nowledge-mem` (a profile bundle) | a Ducter-owned `DSH_HOME` for that task | INFERRED: DSH unverified | unknown |
+
+What Ducter itself adds to a task's start on each agent (its instructions and where they ride,
+its task tools, the first turn, and D417's Mem context bundle on Antigravity and Cursor at its
+32,000-char cap) is measured, not recorded here: `focus-window.md` "What Ducter adds to a task's
+start", held by `task-startup-budget.test.ts` (D907, D917).
 
 `bun scripts/probe-harnesses.ts` prints each channel's latest beside the verified range
 (`--offline` skips it). On 2026-11-10: Claude Code npm/installer 2.1.321, cask 2.1.311; Codex

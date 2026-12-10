@@ -29,11 +29,12 @@ describe("the app link goes where Mem lives (D669 #4)", () => {
     expect(m).toMatch(/A\.openBridgeMem\(\)/);
     // D691 (issue #277): its host from api_url, never "{home}"; no page, no row.
     expect(m).toContain("b.server?.page ? { how: \"site\", href: b.server.page, label: t(\"mem.all.open\") } : undefined");
-    expect(m).toContain('href={open.href ?? MEM_SITE}');
+    // mem-polish-1207: Cloud opens its own app, never Mem's product page.
+    expect(m).toContain('href={open.href ?? MEM_CLOUD_APP}');
     const zh = strings("zh");
     const en = strings("en");
-    expect(zh.t("mem.all.open")).toBe("去 Nowledge Mem 看");
-    expect(en.t("mem.all.open")).toBe("Open Nowledge Mem");
+    expect(zh.t("mem.all.open")).toBe("查看");
+    expect(en.t("mem.all.open")).toBe("View");
   });
 });
 
@@ -57,7 +58,7 @@ describe("no Mem code in a line (D669 #4)", () => {
 
   test("the stuck mailbox's code is behind 详情, never in the line", () => {
     const m = src("memory.tsx");
-    expect(m).toMatch(/line=\{t\("peers\.stuck\.line", name\)\}/);
+    expect(m).toMatch(/line=\{t\("peers\.stuck\.line"\)\}/);
     expect(m).toMatch(/<MemMore label=\{t\("mem\.details"\)\} text=\{\[t\("mem\.details\.code"\), code\]\} \/>/);
     expect(TABLES.zh["peers.stuck.line"]).not.toContain("%s）");
     expect(TABLES.en["peers.stuck.line"]).not.toContain("(%s)");

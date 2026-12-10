@@ -48,12 +48,37 @@ export interface OutPart {
   silent?: boolean;
   /** D531: the partner this part is from, its name and its face's public address (caps.as). */
   as?: { name: string; icon: string };
+  /** D979: chat-app user ids whose `<@id>` in `text` is sent as a real mention
+   *  (Slack); every other `<` is escaped as before. */
+  mentions?: string[];
 }
 
 export interface InFile {
   name?: string;
   bytes?: number;
+  /** Throws FileUnread when the service won't let the app read it (D893). */
   fetch(): Promise<Uint8Array>;
+}
+
+/**
+ * D893 (research/297 A.1): a file the app can't read: `no_access` (Slack Connect's
+ * access_denied, deleted, not visible to the bot, or the app lacks files:read), `external` (a link to
+ * another host, which must never get the token). The one reading it is told it exists and why.
+ */
+export class FileUnread extends Error {
+  constructor(public why: "no_access" | "external") {
+    super(`the file can't be read (${why})`);
+  }
+}
+
+/** D893: one channel the chat app can see, for the picker that connects it to an Auto. */
+export interface ChatPick {
+  id: string;
+  /** Without the #. */
+  name: string;
+  private?: boolean;
+  /** The bot is in it (only then do its posts reach Ducter). */
+  member: boolean;
 }
 
 export interface InMessage {
@@ -80,6 +105,8 @@ export interface InMessage {
   replyTo?: string;
   /** Forwarded or shared from someone else: outside data. */
   forwarded?: { from?: string };
+  /** A quoted message that may not be in Ducter's Log: outside data, never a trusted reply. */
+  externalQuote?: { title?: string; text?: string; files?: InFile[] };
   files?: InFile[];
 }
 
@@ -104,6 +131,42 @@ export interface BotInfo {
   customize?: boolean;
   /** D531, Slack: the app lacks a scope the current manifest has (made before it): Settings asks for a reinstall. */
   reinstall?: boolean;
+  /** D856, Slack: false when the app lacks a scope a channel binding needs (reactions:read, channels:read). */
+  bindScopes?: boolean;
+  /** D933, Slack: the scopes it lacks by name, the manifest's order first (absent: none known). */
+  missing?: string[];
+}
+
+/**
+ * D856: what happened in a channel the chat app reads, before the partner's own rules: a
+ * message (a thread's first one, or a reply in it) or a reaction someone added. A channel bound to an
+ * Auto's inbox takes it (true); anything else goes on as today (false).
+ */
+export interface BoundEvent {
+  kind: "message" | "reaction";
+  /** D884: the chat app it came from (the hub sets it; absent: Slack). */
+  service?: ChannelKind;
+  chat: string;
+  /** The message's own ts; for a reaction, Slack's event time. Feishu: the message's id (om_…). */
+  ts: string;
+  /** When it was said, as Slack writes a ts ("seconds.micro"), for an app whose ids are not times
+   *  (Feishu). Absent: `ts` is the time. */
+  at?: string;
+  /** The thread it is in (absent or equal to ts: it starts one). */
+  thread?: string;
+  /** `alt`: the person's other ids the app gave with it (Feishu's user_id and union_id; `id` is the open_id). */
+  from: { id: string; name?: string; alt?: string[] };
+  text?: string;
+  files?: InFile[];
+  /** A reaction: its name and the message it is on. */
+  reaction?: string;
+  on?: string;
+  /** D933: the reaction was taken away (Slack's reaction_removed). */
+  removed?: true;
+  /** Who it is said to, as the chat app marks it (structure, never meaning). D930:
+   *  "me": it @-mentions this app's bot (whatever else it mentions); "others": it @-mentions people (a
+   *  person, a group, @here, @channel) and not the bot (D914). Absent: no @ at all. */
+  addressed?: "me" | "others";
 }
 
 export type Trouble = "token" | "blocked" | "conflict" | "network" | "setup";
@@ -115,6 +178,10 @@ export interface ChannelEvents {
   trouble(t: Trouble | undefined): void;
   /** D531: what the adapter knows of the bot changed (Slack: it can't post as each partner). */
   changed?(): void;
+  /** D856: a channel's message or reaction, offered to a channel binding first (true: taken there). */
+  bound?(e: BoundEvent): Promise<boolean>;
+  /** D856: the socket is (re)connected: what a binding missed meanwhile is read back. */
+  connected?(): void;
 }
 
 export interface Channel {
@@ -127,6 +194,13 @@ export interface Channel {
   send(chat: string, part: OutPart): Promise<string>;
   edit(chat: string, id: string, part: OutPart): Promise<void>;
   typing(chat: string): Promise<void>;
+  /**
+   * The quiet sign on the person's own message that it was heard, where the app has one and no
+   * typing (Slack: a reaction by the app). on=false takes it away once the answer is there.
+   */
+  heard?(chat: string, id: string, on: boolean): Promise<void>;
+  /** A link that opens one message (in its thread) in the app, where the app has one. */
+  linkOf?(chat: string, id: string, thread?: string): string | undefined;
   /** Telegram's small toast for a tap; Slack has none. */
   answerTap(t: InTap, text?: string): Promise<void>;
   sendFile(chat: string, f: { path: string; name: string; type: string; caption?: string }): Promise<string>;
@@ -137,6 +211,23 @@ export interface Channel {
    * service didn't answer). Absent: the chat app has no threads to read.
    */
   thread?(chat: string, ts: string, o: { before: string; after?: string; max: number }): Promise<{ said: ThreadSaid[]; more: number } | { unread: "scope" | "failed" }>;
+  /** D856, Slack: a channel's name without the # (channels:read), for a binding that names it.
+   *  Feishu: a group's name (im:chat:readonly). */
+  chatName?(chat: string): Promise<string | undefined>;
+  /** D856: what a bound channel said while nobody read it, as the binding reads it (Slack, Feishu). */
+  missed?: MissedSource;
+  /** D893, Slack: the channels it can see (public ones, and private ones the bot is in). */
+  chats?(): Promise<ChatPick[]>;
+}
+
+/** D856: reading back what a bound channel missed (paged; Slack's 429 waits Retry-After). */
+export interface MissedSource {
+  /** The channel's top-level messages after `oldest` (conversations.history), oldest first. */
+  history(chat: string, oldest: string): Promise<BoundEvent[]>;
+  /** One thread's replies after `oldest` (conversations.replies), oldest first, without its first message. */
+  replies(chat: string, thread: string, oldest: string): Promise<BoundEvent[]>;
+  /** The reactions standing on one message (reactions.get), one event per person and name. */
+  reactions(chat: string, ts: string): Promise<BoundEvent[]>;
 }
 
 /** D580: one message of a thread, as the service has it (Slack's own markup made plain). */

@@ -17,7 +17,7 @@ import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandTile } from "./brand.tsx";
-import { Btn, DangerButton, How, LinkBtn, Seg } from "./controls.tsx";
+import { Btn, DangerButton, How, LinkBtn, Seg, Switch } from "./controls.tsx";
 import { keepClauses } from "./format.ts";
 import { Qr } from "./phone.tsx";
 import { GConfirm, GRow, Group, Said, say, SecHead, Waiting } from "./set-grid.tsx";
@@ -78,6 +78,17 @@ const LARK_APPS = "https://open.larksuite.com/app";
 /** D622: the exact names the app asks for; the same three in the Mac card. */
 const FEISHU_SCOPES = ["im:message.p2p_msg:readonly", "im:message:send_as_bot", "im:message:update"];
 const FEISHU_EVENTS = ["im.message.receive_v1"];
+/** D884: the extra four for groups (core's FEISHU_GROUP_SCOPES). */
+const FEISHU_GROUP_SCOPES = ["im:message.group_msg", "im:message:readonly", "im:chat:readonly", "contact:user.employee_id:readonly"];
+/**
+ * D885 (research/235 §5): the JSON the console's 批量导入/导出权限 / Batch import/export
+ * scopes takes, in its documented shape. Groups only when the person chose them: the first group scope
+ * waits for the admin's review, and an app for direct messages should never wait on it. The Mac builds
+ * the same text (feishuScopesJSON in chats.go).
+ */
+export function feishuScopesJSON(groups: boolean): string {
+  return JSON.stringify({ scopes: { tenant: groups ? [...FEISHU_SCOPES, ...FEISHU_GROUP_SCOPES] : FEISHU_SCOPES, user: [] } }, null, 2);
+}
 /** D687 (research/252): where DingTalk's app is made; Settings shows the same link. */
 const DINGTALK_CONSOLE = "https://open-dev.dingtalk.com";
 /** D531: the partner's face, as Slack shows it per message; the same PNG to upload as the app's icon. */
@@ -108,7 +119,9 @@ export function ChatAppsSettings() {
       {runs.map((r, i) =>
         r.rest ? (
           <Fragment key={r.items[0]!.kind}>
-            {i === runs.findIndex((x) => x.rest) && <SecHead title={t(runs.some((x) => !x.rest) ? "chats.more" : "chats.more.first")} />}
+            {/* Settings pass 4: 还能连上 / You can also connect only once an app is in use; an app being set
+                up is not one yet, so with none connected the head stays 可以连上这些. */}
+            {i === runs.findIndex((x) => x.rest) && <SecHead title={t(apps.some((v) => v.state !== "off") ? "chats.more" : "chats.more.first")} />}
             <Group label={t("chats.more")}>
               {r.items.map((v) => (
                 <RestRow key={v.kind} v={v} />
@@ -126,6 +139,50 @@ export function ChatAppsSettings() {
         ),
       )}
       {(imOn || lastRest < 0) && <IMessageCard frame={f} />}
+      {A.settings?.decide?.offered && <DecideJev />}
+    </>
+  );
+}
+
+/**
+ * D969: 用 Jev 判断 / Decide with Jev. In a team chat, whether a teammate's @ is work
+ * for one of your Autos is read by your own AI on its cheapest model; this switch hands that read to
+ * TypeSafe's Jev instead, with your own key. Its line says plainly that the messages go to TypeSafe.
+ * Shown only while the home offers it (after the E3 test).
+ */
+export function DecideJev() {
+  const d = A.settings!.decide!;
+  const [key, setKey] = useState("");
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <SecHead title={t("decide.head")} />
+      <Group label={t("decide.row")} class="decide-jev">
+        <GRow title={t("decide.row")} line={t(d.jev ? "decide.on" : "decide.line")}>
+          <Switch label={t("decide.row")} on={d.jev} disabled={!d.key} onChange={(v) => (A.setSettings({ decide: { jev: v } }), say("decide", t(v ? "said.decide.on" : "said.decide.off")))} />
+        </GRow>
+        {d.key ? (
+          asking ? (
+            <GConfirm ask={t("decide.key.forget.ask")} keep={t("card.stop.keep")} go={t("decide.key.forget")} about={t("decide.key")} onKeep={() => setAsking(false)} onGo={() => (setAsking(false), A.setSettings({ decide: { key: "" } }), say("decide", t("said.decide.key.off")))} />
+          ) : (
+            <Foot note={t("decide.key.kept")}>
+              <DangerButton label={t("decide.key.forget")} about={t("decide.key")} quiet onClick={() => setAsking(true)} />
+            </Foot>
+          )
+        ) : (
+          <>
+            <div class="chat-row decide-key">
+              <span class="grow">
+                <Field id="decide-key" label={t("decide.key")} value={key} placeholder={t("decide.key.placeholder")} onInput={setKey} />
+              </span>
+            </div>
+            <Foot note={t("decide.key.kept")}>
+              <Btn kind="primary" label={t("decide.key.save")} about={t("decide.key")} disabled={!key.trim()} onClick={() => (A.setSettings({ decide: { key: key.trim() } }), setKey(""), say("decide", t("said.decide.key.on")))} />
+            </Foot>
+          </>
+        )}
+      </Group>
+      <Said k="decide" />
     </>
   );
 }
@@ -147,10 +204,17 @@ export function chatRuns<T>(apps: readonly T[], rest: (v: T) => boolean): { rest
 function RestRow({ v }: { v: ChannelView }) {
   const name = nameOf(v.kind);
   return (
-    <GRow tile={<BrandTile name={v.kind} />} title={name} line={chatWho(v)}>
-      <Btn kind="secondary" size="sm" label={t("own.setup")} about={name} onClick={() => ((S.open[v.kind] = true), A.changed())} />
+    <GRow tile={<BrandTile name={v.kind} />} title={name} line={chatWhere(v)}>
+      <Btn kind="secondary" size="sm" label={t("chats.connect")} about={name} onClick={() => ((S.open[v.kind] = true), A.changed())} />
     </GRow>
   );
+}
+
+/** Batch E: where to find the partner in this app, its resting row's four words. */
+export function chatWhere(v: Pick<ChannelView, "kind" | "domain">): string {
+  if (v.kind === "wechat") return t("chats.wx.where");
+  if (v.kind === "feishu") return t(v.domain === "lark" ? "chats.fs.where.lark" : "chats.fs.where");
+  return t(v.kind === "slack" ? "chats.sl.where" : v.kind === "dingtalk" ? "chats.dt.where" : v.kind === "wecom" ? "chats.wc.where" : "chats.tg.where");
 }
 
 /** An app's one trust line: who can see what is said through it. */
@@ -232,11 +296,11 @@ function Row(p: { title: string; line?: string; how?: string; children?: Compone
 }
 
 /** A group's last line: its one quiet note, its button at the right edge. */
-function Foot(p: { note: string; children?: ComponentChildren }) {
+function Foot(p: { note?: string; children?: ComponentChildren }) {
   return (
     <div class="chat-foot">
       {/* D583: kept as GRow's lines are (keepClauses): at 390 Slack's 「。」 stood alone on a line. */}
-      <small class="grow">{keepClauses(p.note)}</small>
+      <small class="grow">{p.note ? keepClauses(p.note) : ""}</small>
       {p.children}
     </div>
   );
@@ -246,7 +310,7 @@ function Foot(p: { note: string; children?: ComponentChildren }) {
  * D399: 断开 asks in place, as on the Mac (D289): a disconnect throws the key away, and getting it
  * back means the steps again.
  */
-function ForgetFoot(p: { kind: ChannelKind; name: string; note: string; label: string; children?: ComponentChildren }) {
+function ForgetFoot(p: { kind: ChannelKind; name: string; note: string; label: string; children?: ComponentChildren; after?: ComponentChildren }) {
   const [asking, setAsking] = useState(false);
   if (asking)
     return <GConfirm ask={t("chats.forget.ask", p.name)} keep={t("card.stop.keep")} go={p.label} about={p.name} onKeep={() => setAsking(false)} onGo={() => (setAsking(false), A.send({ t: "channel_forget", kind: p.kind }), say(`chat:${p.kind}`, t("said.chats.off", p.name)))} />;
@@ -257,6 +321,7 @@ function ForgetFoot(p: { kind: ChannelKind; name: string; note: string; label: s
       <span class="g-acts">
         {p.children}
         <DangerButton label={p.label} about={p.name} quiet onClick={() => setAsking(true)} />
+        {p.after}
       </span>
     </Foot>
   );
@@ -291,11 +356,23 @@ function ChannelCard({ v, manifest }: { v: ChannelView; manifest: string }) {
         <Connect v={v} manifest={manifest} who={who} />
       ) : (
         <>
-          {v.reinstall && <Reinstall manifest={manifest} />}
+          {v.reinstall && <Reinstall manifest={manifest} scopes={v.scopes} />}
           {v.state === "unlinked" && <Link v={v} />}
           {v.state === "linked" && (
-            <Row title={linkedWho(v)} line={v.kind === "slack" ? t("chats.sl.linked.goes") : t("chats.linked.goes", name)} />
+            <Row title={linkedWho(v)} line={v.kind === "slack" ? t("chats.sl.linked.goes") : v.kind === "feishu" ? t("chats.fs.linked.goes") : t("chats.linked.goes", name)} />
           )}
+          {/* D856: a channel the team's channels.md binds to an Auto, one plain line each. */}
+          {(v.bound ?? []).map((b) => {
+            // A Feishu group is bound by its name: its messages, not posts.
+            // D930: only what is addressed to Ducter reaches the Auto, unless its wake reads every post.
+            const line = t(`chats.${v.kind === "feishu" ? "fs" : "sl"}.bound${b.every ? ".every" : ""}`, b.channel, b.auto);
+            return (
+              <Row key={b.id} title={line}>
+                {/* D857: a quiet destructive action, as the foot's 断开 (D289); the Mac's quietDanger. */}
+                <DangerButton quiet label={t("chats.sl.unbind")} about={line} onClick={() => A.send({ t: "channel_unbind", kind: v.kind, id: b.id })} />
+              </Row>
+            );
+          })}
           <ForgetFoot kind={v.kind} name={name} note={who} label={t("chats.forget", name)}>
             {v.state === "linked" && <Btn kind="text" size="sm" label={t("chats.unlink")} about={name} onClick={() => A.send({ t: "channel_unlink", kind: v.kind })} />}
           </ForgetFoot>
@@ -344,7 +421,7 @@ const TWO_PASTE: Partial<Record<ChannelKind, { steps: PasteStep[]; id: { key: st
   },
 };
 
-function TwoPasteSetup(p: { kind: ChannelKind; appId: string; setAppId: (s: string) => void; secret: string; setSecret: (s: string) => void; bad?: Result["reason"] }) {
+function TwoPasteSetup(p: { kind: ChannelKind; appId: string; setAppId: (s: string) => void; secret: string; setSecret: (s: string) => void; bad?: Result["reason"]; who: string }) {
   const spec = TWO_PASTE[p.kind]!;
   return (
     <>
@@ -365,6 +442,7 @@ function TwoPasteSetup(p: { kind: ChannelKind; appId: string; setAppId: (s: stri
               ))}
             </span>
           )}
+          {i === 0 && <small class="chat-have chat-trust">{p.who}</small>}
           {s.fields && (
             <>
               <Field id={`ch-${p.kind}-id`} label={t(spec.id.key)} placeholder={spec.id.placeholder} value={p.appId} onInput={p.setAppId} wrong={p.bad === "token"} secret={false} />
@@ -378,7 +456,11 @@ function TwoPasteSetup(p: { kind: ChannelKind; appId: string; setAppId: (s: stri
 }
 
 /** D622: the partner's own Feishu / Lark app, the same flow as Slack: steps, two pastes, Connect, code. */
-function FeishuSetup({ domain, setDomain, appId, setAppId, secret, setSecret, bad }: { domain: "feishu" | "lark"; setDomain: (d: "feishu" | "lark") => void; appId: string; setAppId: (s: string) => void; secret: string; setSecret: (s: string) => void; bad?: Result["reason"] }) {
+function FeishuSetup({ domain, setDomain, appId, setAppId, secret, setSecret, bad, who }: { domain: "feishu" | "lark"; setDomain: (d: "feishu" | "lark") => void; appId: string; setAppId: (s: string) => void; secret: string; setSecret: (s: string) => void; bad?: Result["reason"]; who: string }) {
+  const [groups, setGroups] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [view, setView] = useState(false);
+  const scopes = feishuScopesJSON(groups);
   return (
     <>
       <Step n={1} text={t(domain === "lark" ? "chats.fs.step1.lark" : "chats.fs.step1")}>
@@ -397,15 +479,30 @@ function FeishuSetup({ domain, setDomain, appId, setAppId, secret, setSecret, ba
         <span class="chat-aside">
           <LinkBtn kind="text" size="sm" href={domain === "lark" ? LARK_APPS : FEISHU_APPS} label={t(domain === "lark" ? "chats.fs.open.lark" : "chats.fs.open")} />
         </span>
+        <small class="chat-have chat-trust">{who}</small>
       </Step>
       <Step n={2} text={t("chats.fs.step2")}>
-        <span class="chat-scopes">
-          {FEISHU_SCOPES.map((x) => (
-            <code class="chat-chip" key={x}>
-              {x}
-            </code>
-          ))}
+        {/* D885: one paste into the console's bulk import, never seven names found by hand. */}
+        <span class="chat-aside">
+          <small class="chat-have">{t("chats.fs.use")}</small>
+          <Seg
+            label={t("chats.fs.use")}
+            value={groups ? "groups" : "dm"}
+            options={[
+              { v: "dm", label: t("chats.fs.use.dm") },
+              { v: "groups", label: t("chats.fs.use.groups") },
+            ]}
+            onPick={(v) => (setGroups(v === "groups"), setCopied(false))}
+          />
         </span>
+        {/* What choosing groups costs, said beside the choice. */}
+        {groups && <small class="chat-have">{t("chats.fs.group.admin")}</small>}
+        {groups && <small class="chat-have">{t("chats.fs.group.add")}</small>}
+        <span class="chat-aside">
+          <Btn kind="secondary" size="sm" label={t(copied ? "chats.sl.copied" : "chats.fs.copy")} onClick={() => void navigator.clipboard?.writeText(scopes).then(() => setCopied(true))} />
+          <Btn kind="text" size="sm" chev expanded={view} label={t(view ? "chats.sl.hide" : "chats.sl.view")} about={t("chats.fs.copy")} onClick={() => setView(!view)} />
+        </span>
+        {view && <pre class="chats-manifest whole">{scopes}</pre>}
       </Step>
       <Step n={3} text={t("chats.fs.step3")}>
         <span class="chat-scopes">
@@ -451,10 +548,25 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
   const ready = kind === "telegram" ? !!token.trim() : kind === "slack" ? !!token.trim() && !!app.trim() : !!appId.trim() && !!secret.trim();
   // The privacy line follows the console choice too, before anything is connected.
   const note = kind === "feishu" ? t(domain === "lark" ? "chats.fs.who.lark" : "chats.fs.who") : who;
+  const again = v.state === "cant_connect" && v.reason === "token";
+  const connectBtn = <Btn kind="primary" label={t(busy ? "chats.connecting" : "chats.connect")} about={nameOf(kind)} disabled={busy || !ready} onClick={go} />;
   return (
     <>
       <ol class="chat-steps">
-        {kind === "telegram" ? (
+        {kind === "telegram" && again ? (
+          // Settings pass 4: the bot is there and only its key stopped working, so the steps are the two
+          // that get a new key, never /newbot again.
+          <>
+            <Step n={1} text={t("chats.tg.again")}>
+              <span class="chat-aside">
+                <LinkBtn kind="text" size="sm" href={BOTFATHER} label={t("chats.tg.botfather")} />
+              </span>
+            </Step>
+            <Step n={2} text={t("chats.tg.step3")}>
+              <Field id="ch-telegram-a" label={t("chats.tg.key")} placeholder="123456789:AA…" value={token} onInput={setToken} wrong={bad === "token"} />
+            </Step>
+          </>
+        ) : kind === "telegram" ? (
           <>
             <Step n={1} text={t("chats.tg.step1")}>
               <span class="chat-aside">
@@ -462,6 +574,7 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
                 <LinkBtn kind="text" size="sm" href={BOTFATHER} label={t("chats.tg.botfather")} />
               </span>
               <small class="chat-have">{t("chats.tg.step1.have")}</small>
+              <small class="chat-have chat-trust">{note}</small>
             </Step>
             <Step n={2} text={t("chats.tg.step2", A.S.personaName)} />
             <Step n={3} text={t("chats.tg.step3")}>
@@ -469,9 +582,9 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
             </Step>
           </>
         ) : kind === "feishu" ? (
-          <FeishuSetup domain={domain} setDomain={setDomain} appId={appId} setAppId={setAppId} secret={secret} setSecret={setSecret} bad={bad} />
+          <FeishuSetup domain={domain} setDomain={setDomain} appId={appId} setAppId={setAppId} secret={secret} setSecret={setSecret} bad={bad} who={note} />
         ) : TWO_PASTE[kind] ? (
-          <TwoPasteSetup kind={kind} appId={appId} setAppId={setAppId} secret={secret} setSecret={setSecret} bad={bad} />
+          <TwoPasteSetup kind={kind} appId={appId} setAppId={setAppId} secret={secret} setSecret={setSecret} bad={bad} who={note} />
         ) : (
           <>
             <Step n={1} text={t("chats.sl.step1")}>
@@ -480,6 +593,7 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
                 <Btn kind="text" size="sm" chev expanded={view} label={t(view ? "chats.sl.hide" : "chats.sl.view")} about={t("chats.sl.copy")} onClick={() => setView(!view)} />
               </span>
               {view && <pre class="chats-manifest">{manifest}</pre>}
+              <small class="chat-have chat-trust">{note}</small>
             </Step>
             <Step n={2} text={t("chats.sl.step2")}>
               <span class="chat-aside">
@@ -499,9 +613,17 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
         )}
         {bad && <li class="chat-bad">{t(bad === "token" ? "chats.bad.key" : bad === "setup" ? (kind === "dingtalk" ? "chats.bad.setup.dt" : "chats.bad.setup") : "chats.bad.network")}</li>}
       </ol>
-      <Foot note={note}>
-        <Btn kind="primary" label={t(busy ? "chats.connecting" : "chats.connect")} about={nameOf(kind)} disabled={busy || !ready} onClick={go} />
-      </Foot>
+      {v.state === "cant_connect" ? (
+        // Settings pass 4: an app that was connected and stopped working can also be let go here,
+        // never a card whose only way out is a new key.
+        <ForgetFoot kind={kind} name={nameOf(kind)} note={again ? note : ""} label={t("chats.forget", nameOf(kind))} after={connectBtn} />
+      ) : (
+        <Foot>
+          {/* Settings pass 4: steps opened by 设置 fold back to their row (以后再说 / Not now). */}
+          {!busy && <Btn kind="text" label={t("chats.later")} about={nameOf(kind)} onClick={() => (delete S.open[kind], delete S.bad[kind], A.changed())} />}
+          {connectBtn}
+        </Foot>
+      )}
     </>
   );
 }
@@ -564,10 +686,17 @@ function Link({ v }: { v: ChannelView }) {
 }
 
 /** D531: an app made before the current manifest: one plain line, the new manifest one press away. */
-function Reinstall({ manifest }: { manifest: string }) {
+/** D933: with what Slack said is missing, the line names the scopes, the events and the steps. */
+export function reinstallLine(scopes?: { missing: string[]; events: string[] }): string {
+  if (!scopes?.missing.length) return t("chats.sl.re.how");
+  const sep = t("chats.sl.re.sep");
+  return scopes.events.length ? t("chats.sl.re.scopes", scopes.missing.join(sep), scopes.events.join(sep)) : t("chats.sl.re.scopes.noev", scopes.missing.join(sep));
+}
+
+function Reinstall({ manifest, scopes }: { manifest: string; scopes?: { missing: string[]; events: string[] } }) {
   const [copied, setCopied] = useState(false);
   return (
-    <Row title={t("chats.sl.re.title")} line={t("chats.sl.re.how")}>
+    <Row title={t("chats.sl.re.title")} line={reinstallLine(scopes)}>
       <Btn kind="secondary" size="sm" label={t(copied ? "chats.sl.copied" : "chats.sl.copy")} about="Slack" onClick={() => void navigator.clipboard?.writeText(manifest).then(() => setCopied(true))} />
     </Row>
   );

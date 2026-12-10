@@ -12,21 +12,30 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Bodies, ConnectionReason, ConnectionSource, ConnectionView, OoApp, OoDetect } from "@ducter/protocol";
-import { appsOf, findOo, ooCli, ooEnv, ooExec, ooLinker, ooOp, knownService, serviceTitle, type OoCli, type OoService } from "./oo-link.ts";
-import type { ConnectionCaller, ConnectionInfo, ConnectionOutcome, ConnectionsApi, LogStore } from "@ducter/protocol/src/internal.ts";
+import { appsOf, changesByName, findOo, ooCli, ooEnv, ooExec, ooLinker, ooOp, knownService, serviceTitle, type OoCli, type OoService } from "./oo-link.ts";
+import type { ConnectionCaller, ConnectionInfo, ConnectionOutcome, ConnectionsApi, LogStore, WriteFacts } from "@ducter/protocol/src/internal.ts";
+import type { ConnNever, WriteKindWord } from "@ducter/protocol";
+import { SEND_UNDO_MS } from "@ducter/protocol";
+import { realClock, type Clock } from "./clock.ts";
+import { writeKind } from "./did.ts";
 import type { SignInView } from "@ducter/protocol";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { qrRows } from "./devices.ts";
-import { discover, importedToken, pollDevice, refresh as refreshToken, revoke as revokeToken, stale, startDevice, type DeviceStart, type OAuthServer, type OAuthToken } from "./mcp-oauth.ts";
+import { discover, finishBrowser, importedToken, pollDevice, refresh as refreshToken, revoke as revokeToken, stale, startBrowser, startDevice, type BrowserStart, type DeviceStart, type OAuthServer, type OAuthToken } from "./mcp-oauth.ts";
 import { partnerOfStream } from "@ducter/protocol/src/partners.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
 
 export const CONNECTIONS_FILE = "connections.json";
 export const CONNECTION_TOKENS_FILE = "connection-tokens.json";
+/** D955: where a server's sign-in page sends the person back (core.ts serves it before the gate). */
+export const OAUTH_CALLBACK_PATH = "/oauth/callback";
 const RESULT_MAX = 24_000; // characters of a result handed to a model
 const SUMMARY_MAX = 200;
 const RECHECK_MS = 5 * 60_000;
+/** D832 (research/271 §4.1): why a send in the person's own words never went: Ducter restarted inside its Undo window. */
+export const WORDS_RESTARTED = "Ducter restarted before it went out; nothing was sent";
 
 // ---------- the MCP link (a seam for tests) ----------
 
@@ -34,7 +43,11 @@ export interface LinkTool {
   name: string;
   description?: string;
   inputSchema?: unknown;
-  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean; title?: string };
+  /** MCP 2025-06: a display name for the tool. */
+  title?: string;
+  /** D774 (#353): `_meta.inverse`: the tool on the same server that takes this one back, run with the same input. */
+  _meta?: Record<string, unknown>;
 }
 export interface LinkResult {
   isError: boolean;
@@ -49,6 +62,11 @@ export interface Link {
   search?(query: string, service?: string): Promise<LinkTool[]>;
   /** One tool by name, for a link whose tools() is not the whole catalog (the oo CLI). */
   describe?(name: string): Promise<LinkTool | undefined>;
+  /**
+   * D828 (#422): the server said at `initialize` that this connection only reads (X's
+   * `?read_only=true` says so in its instructions). Every tool without a write hint is then a read.
+   */
+  readOnly?: boolean;
 }
 export type Linker = (url: string, token?: string) => Promise<Link>;
 
@@ -61,6 +79,15 @@ export class LinkError extends Error {
     message: string,
   ) {
     super(message);
+  }
+}
+
+/** Where a connection is, for a console line: the origin only (an address's path or query may carry a key). */
+function originOf(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "(bad address)";
   }
 }
 
@@ -83,11 +110,47 @@ function linkErrorOf(err: unknown): LinkError {
   return new LinkError("not_mcp", m);
 }
 
+/**
+ * D828 (#422): whether a server's `initialize` instructions declare the whole connection
+ * read-only ("This connection is read-only", X's hosted MCP with `?read_only=true`, docs.x.com/tools/mcp).
+ * MCP has no structured field for it, so this reads the server's own sentence about itself, narrowly:
+ * the connection, server or session said to be read-only, or a read-only mode said to be on, never
+ * negated or conditional; read-only tools named among others are not enough. It can only
+ * make tools reads; a tool that carries a write hint stays a write (`opFor`), and the D61 floor holds.
+ */
+export function declaresReadOnly(instructions: string | undefined): boolean {
+  if (!instructions) return false;
+  const text = instructions.slice(0, 4000);
+  for (const m of text.matchAll(/[^.!?\n]*\bread[- ]?only\b[^.!?\n]*/gi)) {
+    const sentence = m[0];
+    if (/\b(not|isn't|never|no longer|without|unless|if|when|with)\s+(\S+\s+){0,2}read[- ]?only\b/i.test(sentence)) continue;
+    if (/\b(connection|server|session|endpoint)\b[^.]{0,40}\b(is|runs|operates|works|stays)\b[^.]{0,20}\bread[- ]?only\b/i.test(sentence)) return true;
+    if (/\bread[- ]?only (mode|connection|session|access)\b/i.test(sentence) && !/\bread[- ]?only (mode|connection|session|access) (is )?(off|disabled)\b/i.test(sentence)) return true;
+  }
+  return false;
+}
+
+/**
+ * Read or write for one tool (D828, #422): `readOnlyHint: true` is a read; on a connection
+ * whose server declared itself read-only, a tool with no write hint is a read too. A tool that says
+ * `readOnlyHint: false` or `destructiveHint: true` is a write whatever the server says of itself.
+ */
+export function opFor(t: LinkTool | undefined, readOnlyServer = false): "read" | "write" {
+  const a = t?.annotations;
+  if (a?.readOnlyHint === true) return "read";
+  if (!t || !readOnlyServer) return "write";
+  return a?.readOnlyHint === false || a?.destructiveHint === true ? "write" : "read";
+}
+
 /** The real link: one MCP client over Streamable HTTP, Bearer token in a header only. */
 export const httpLinker: Linker = async (url, token) => {
   const headers: Record<string, string> = { "User-Agent": USER_AGENT, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  return transportLink(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
+};
+
+/** One MCP client over any transport (Streamable HTTP, or D941's stdio to a plugin's own server). */
+export async function transportLink(transport: Transport): Promise<Link> {
   const client = new Client({ name: "ducter", version: DUCTER_VERSION });
-  const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } });
   try {
     await client.connect(transport);
   } catch (err) {
@@ -95,6 +158,7 @@ export const httpLinker: Linker = async (url, token) => {
     throw linkErrorOf(err);
   }
   return {
+    readOnly: declaresReadOnly(client.getInstructions()),
     async tools() {
       try {
         const r = await client.listTools();
@@ -125,11 +189,28 @@ export const httpLinker: Linker = async (url, token) => {
     },
     close: () => client.close().catch(() => {}),
   };
-};
+}
 
 // ---------- addresses ----------
 
 const PRIVATE_HOST = /^(localhost|127(\.\d{1,3}){3}|\[::1\]|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|[a-z0-9-]+\.local|host\.docker\.internal)$/i;
+
+/** Query flags an address may keep: they switch a mode and never carry a secret (X's hosted MCP, research/265). */
+const SAFE_QUERY = new Set(["read_only"]);
+
+/**
+ * D828 (#422): services that bill the person per item read, by their MCP address's host: the
+ * connection's detail says what it costs (research/265). A key the clients word; never a price
+ * computed or tracked by Ducter.
+ */
+export const PAY_PER_USE: Record<string, NonNullable<ConnectionView["cost"]>> = { "api.x.com": "x" };
+export const costOf = (url: string): ConnectionView["cost"] | undefined => {
+  try {
+    return PAY_PER_USE[new URL(url).hostname.toLowerCase()];
+  } catch {
+    return undefined;
+  }
+};
 
 /** OOMOL Hosted's MCP endpoint (research/44): Streamable HTTP, `Authorization: Bearer <API key>`. */
 export const OOMOL_HOSTED_MCP = "https://connector.oomol.com/v1/mcp";
@@ -141,6 +222,8 @@ export const OOMOL_HOSTED_MCP = "https://connector.oomol.com/v1/mcp";
  * in the clear). No credentials, query or fragment in the address.
  */
 export function normalizeUrl(raw: string): string | undefined {
+  const local = /^ducter-plugin:\/\/([a-z0-9][a-z0-9-]{1,63})\/?$/.exec(raw.trim());
+  if (local) return localConnectorUrl(local[1]!);
   let u: URL;
   try {
     u = new URL(raw.trim());
@@ -148,13 +231,23 @@ export function normalizeUrl(raw: string): string | undefined {
     return;
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") return;
-  if (u.username || u.password || u.search || u.hash) return;
+  if (u.username || u.password || u.hash) return;
+  // D828 (#422): a query only of flags known to hold no secret (X's `read_only`); any other is refused.
+  if ([...u.searchParams.keys()].some((k) => !SAFE_QUERY.has(k.toLowerCase()))) return;
+  if (!u.searchParams.size) u.search = "";
   if (u.protocol === "http:" && !PRIVATE_HOST.test(u.hostname)) return;
   const path = u.pathname.replace(/\/+$/, "");
   if (u.protocol === "https:" && u.hostname === "connector.oomol.com" && !u.port && ["", "/mcp", "/v1", "/v1/mcp"].includes(path)) return OOMOL_HOSTED_MCP;
   u.pathname = /\/mcp$/.test(path) ? path : `${path}/mcp`;
   return u.toString();
 }
+
+/**
+ * D941 phase 2: the address of an MCP server a connector plugin ships, which the home runs over
+ * stdio in the plugin sandbox. Only that plugin's own install adds a connection to it.
+ */
+export const localConnectorUrl = (id: string) => `ducter-plugin://${id}`;
+export const localConnectorId = (url: string): string | undefined => (url.startsWith("ducter-plugin://") ? url.slice("ducter-plugin://".length) : undefined);
 
 /** Whether an endpoint is OOMOL Hosted, which never answers without a key. */
 export const isOomolHosted = (url: string) => normalizeUrl(url) === OOMOL_HOSTED_MCP;
@@ -216,6 +309,18 @@ export interface OcDialect {
   account?: "appId" | "alias" | "connectionName";
 }
 const propsOf = (t: LinkTool) => Object.keys(((t.inputSchema ?? {}) as { properties?: Record<string, unknown> }).properties ?? {});
+
+/**
+ * A tool whose own schema declares no fields. `input: "none"` then rides on the server's own
+ * words (nothing to give it), never on a reading of meaning — the substitute for what a model
+ * may otherwise invent, e.g. a recipient a plain share's empty schema never asked for (D844).
+ */
+function noInput(t: LinkTool): boolean {
+  const s = t.inputSchema;
+  if (!s || typeof s !== "object" || Array.isArray(s)) return false;
+  const props = (s as { properties?: unknown }).properties;
+  return props === undefined || (typeof props === "object" && !Array.isArray(props) && Object.keys(props as Record<string, unknown>).length === 0);
+}
 const named = (tools: LinkTool[], re: RegExp) => tools.find((t) => re.test(t.name));
 export function ocDialect(tools: LinkTool[]): OcDialect | undefined {
   const exec = tools.find((t) => propsOf(t).includes("actionId") && propsOf(t).includes("input")) ?? named(tools, /(^|_)execute_action$/);
@@ -341,7 +446,9 @@ interface Record_ {
   url: string;
   source: ConnectionSource;
   addedAt: string;
-  via: "manual" | "oo";
+  via: "manual" | "oo" | "plugin";
+  /** D941: the connector plugin that added it (removing the plugin removes it). */
+  plugin?: string;
   /** Optional, hand-edited: action or tool patterns ("gmail.*", "*.send_*"); deny wins. */
   policy?: { allow?: string[]; deny?: string[] };
   /**
@@ -377,6 +484,69 @@ export function policyAllows(policy: Record_["policy"], action: string): boolean
   if (policy?.allow?.length) return policy.allow.some((p) => glob(p, action));
   return true;
 }
+
+/**
+ * D774 (#353): the floor by an action's own id (D61 GQ5): paying, passwords and sign-ins. A
+ * delete is the floor by writeKind (Done for you's classification), so neither is ever a standing go.
+ */
+const FLOOR_ACTION = /(^|[._\-/])(pay|pays|payment|payments|charge|charges|purchase|buy|checkout|refund|transfer|withdraw|payout|password|passwords|credential|credentials|secret|secrets|login|signin|sign_in|logout|oauth|authorize|api_key|apikey|token|tokens)([._\-/]|$)/i;
+/** Services where any write is seen by other people (chat, social), beside Done for you's sends. */
+const SOCIAL_SERVICES = new Set(["twitter", "x", "bluesky", "mastodon", "linkedin", "facebook", "instagram", "threads", "weibo", "reddit", "xiaohongshu"]);
+
+// D834 (research/271 §4.3): a sent message can be corrected, and on the services whose catalog
+// declares an action to edit one, edited instead. The action names are the catalog's own words
+// split into tokens, never a phrase pattern: an edit verb on the same medium the send used.
+const SEND_VERBS = new Set(["send", "reply", "forward", "post", "message", "mail", "email", "text", "tweet", "dm", "chat"]);
+const EDIT_VERBS = new Set(["edit", "update"]);
+const tokensOf = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+/** The action a connection declares to edit a message it sent (the same medium), from its catalog. */
+export function editActionOf(tools: LinkTool[], action: string): string | undefined {
+  const was = new Set(tokensOf(action));
+  if (![...was].some((x) => SEND_VERBS.has(x))) return;
+  const medium = [...was].filter((x) => SEND_VERBS.has(x));
+  return tools.find((t) => {
+    if (t.name === action) return false;
+    const is = new Set(tokensOf(t.name));
+    return [...is].some((x) => EDIT_VERBS.has(x)) && medium.some((m) => is.has(m));
+  })?.name;
+}
+
+/**
+ * D774 (#353): one write as the service declares it and as Ducter's effect ladder classifies it
+ * (code, never the model). It stays in the person's own data only when the service says so (MCP
+ * `openWorldHint: false`) and nothing in Ducter's classification says it reaches people (a send,
+ * a post, a chat or social service). A reach nobody declared is "people": it asks. Destructive is
+ * the service's word (MCP `destructiveHint`, whose default for a write is true by the MCP spec;
+ * OpenConnector `operationType: destructive`).
+ */
+export function writeFactsOf(m: { connectionId: string; connection: string; action: string; destructive: boolean; openWorld?: boolean; inverse?: string; title?: string }): WriteFacts {
+  const k = writeKind(m.action, m.connection);
+  const title = m.title?.replace(/\s+/g, " ").trim().slice(0, 60);
+  const service = /^([a-z0-9_-]+)\./i.exec(m.action)?.[1]?.toLowerCase();
+  const reachesPeople = k.kind === "sent" || (!!service && (CHAT_SERVICES.has(service) || SOCIAL_SERVICES.has(service)));
+  const floor = k.kind === "deleted" || FLOOR_ACTION.test(m.action);
+  return {
+    connectionId: m.connectionId,
+    connection: m.connection,
+    action: m.action,
+    reach: m.openWorld === false && !reachesPeople ? "own" : "people",
+    destructive: m.destructive,
+    floor,
+    ...(m.inverse && m.inverse !== m.action ? { inverse: m.inverse } : {}),
+    ...(title && title !== m.action ? { title } : {}),
+    kind: kindWord(m.action, m.connection),
+  };
+}
+
+/** D774 (#353): Done for you's classification as the word clients say a write by when its service names none. */
+export function kindWord(action: string, connection: string): WriteKindWord {
+  const k = writeKind(action, connection);
+  return k.kind === "deleted" ? "item" : k.kind === "sent" ? (k.sub === "mail" || k.sub === "post" ? k.sub : "message") : "write";
+}
+
+/** D774 (#353): a write a standing go may cover: in the person's own data, not destructive, not the floor. */
+export const standable = (f: WriteFacts) => f.reach === "own" && !f.destructive && !f.floor;
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -470,12 +640,46 @@ const errorText = (r: LinkResult) => {
   return clip(typeof r.data === "string" ? r.data : JSON.stringify(r.data), 400);
 };
 
+/**
+ * What an action's own published schema says is wrong with an input, before anything is staged:
+ * a required field that is missing, or a field whose value is not of the plain type (or one of
+ * the enum values) the schema names. Only what the schema states outright is checked (top level,
+ * single plain types); anything it can't judge passes, and the service stays the judge of the rest.
+ */
+export function inputProblems(schema: unknown, input: unknown): string[] {
+  const sc = schema as { type?: unknown; properties?: Record<string, { type?: unknown; enum?: unknown }>; required?: unknown } | undefined;
+  if (!sc || typeof sc !== "object" || (sc.type !== undefined && sc.type !== "object")) return [];
+  if (input === null || typeof input !== "object" || Array.isArray(input)) return ["the input must be a JSON object"];
+  const inp = input as Record<string, unknown>;
+  const out: string[] = [];
+  const missing = (Array.isArray(sc.required) ? sc.required : []).filter((k): k is string => typeof k === "string" && inp[k] === undefined);
+  if (missing.length) out.push(`missing required ${missing.map((k) => `\`${k}\``).join(", ")}`);
+  const kindOf = (v: unknown) => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
+  for (const [k, p] of Object.entries(sc.properties ?? {})) {
+    const v = inp[k];
+    if (v === undefined || v === null || !p || typeof p !== "object") continue;
+    const want = p.type;
+    if (typeof want === "string" && ["string", "number", "integer", "boolean", "array", "object"].includes(want)) {
+      const got = kindOf(v);
+      const fits = want === "integer" ? Number.isInteger(v) : want === got;
+      if (!fits) {
+        out.push(`\`${k}\` must be ${want === "array" || want === "object" || want === "integer" ? `an ${want}` : `a ${want}`} (got ${got === "string" ? "a string" : got === "number" ? "a number" : got})`);
+        continue;
+      }
+    }
+    if (Array.isArray(p.enum) && p.enum.length && p.enum.every((x) => x === null || ["string", "number", "boolean"].includes(typeof x)) && !p.enum.includes(v))
+      out.push(`\`${k}\` must be one of ${p.enum.map((x) => JSON.stringify(x)).join(", ")}`);
+  }
+  return out;
+}
+
 export interface ConnectionsStore extends ConnectionsApi {
   /** Settings: the user's connections, without secrets. */
   view(): ConnectionView[];
   /** Settings: checks the address and token, then saves. */
   /** apps: the accounts connected there, when it is an OpenConnector that said ([] = none yet). */
-  add(input: { url: string; token?: string; name?: string; via?: "manual" | "oo" }): Promise<{ ok: true; id: string; apps?: OoApp[] } | { ok: false; reason: ConnectionReason }>;
+  /** callbackBase (D955): the address the person's client reached Ducter at, for a browser sign-in. */
+  add(input: { url: string; token?: string; name?: string; via?: "manual" | "oo" | "plugin"; plugin?: string; callbackBase?: string }): Promise<{ ok: true; id: string; apps?: OoApp[] } | { ok: false; reason: ConnectionReason }>;
   remove(id: string): boolean;
   oo(): OoDetect;
   /** The one tap: the self-hosted OpenConnector oo is set up with (read only now). */
@@ -512,8 +716,20 @@ export interface ConnectionsStore extends ConnectionsApi {
   signInView(): SignInView | undefined;
   onSignIn(fn: (v: SignInView) => void): () => void;
   cancelSignIn(): void;
+  /**
+   * D955: the server's sign-in page sent the person back with `state` and a `code` (or an
+   * `error`). Undefined: no browser sign-in waits for that state (a stale or forged link).
+   */
+  finishSignIn(params: { state: string; code?: string; error?: string }): Promise<SignInView | undefined>;
   /** D193: sign in again to a connection that was signed out (its refresh token is gone). */
-  reauth(id: string): Promise<{ ok: true } | { ok: false; reason: ConnectionReason }>;
+  reauth(id: string, callbackBase?: string): Promise<{ ok: true } | { ok: false; reason: ConnectionReason }>;
+  /** D774 (#353): the writes set to Never (exact policy.deny entries), for Settings. */
+  nevers(): ConnNever[];
+  /**
+   * D774 (#353): Undo on a write done without asking: its inverse (the service's, else the one
+   * the person named when allowing), with the same input and account, once, recorded as `undoOf`.
+   */
+  undo(callId: string, inverseByYou?: string): Promise<ConnectionOutcome>;
 }
 
 /** One app in a source: a service and one of its accounts (oo's connection name, or a label). */
@@ -564,8 +780,17 @@ export function openConnections(opts: {
   clientName?: string;
   /** D193: a name for a connection whose tools are known (a calling connection: "Tuwa"). */
   knownName?: (tools: LinkTool[]) => string | undefined;
+  /** D832 (research/271 §4.1): the clock a send in the person's own words waits its Undo window on. */
+  clock?: Clock;
+  /** Tests: the Undo window of a send in the person's own words (default SEND_UNDO_MS). */
+  undoMs?: number;
 }): ConnectionsStore {
   const knownName = opts.knownName;
+  const clock = opts.clock ?? realClock;
+  // D832 (research/271 §4.1): sends in the person's own words still inside their Undo window,
+  // by callId. In memory only: a restart inside the window sends nothing (the sending line stays
+  // the last word, and Done for you never lists it as sent).
+  const wordsWaiting = new Map<string, { timer: unknown; stream?: string; base: Omit<Bodies["connection_call"], "callId" | "state"> }>();
   const linker = opts.linker ?? httpLinker;
   const fetcher = opts.fetcher ?? ((u: string, i: RequestInit) => fetch(u, i));
   const oo = opts.oo ?? ooSource();
@@ -634,8 +859,9 @@ export function openConnections(opts: {
     return refreshing.get(id);
   }
   const health = new Map<string, { state: ConnectionView["state"]; at: number }>();
-  const toolCache = new Map<string, { tools: LinkTool[]; at: number }>();
+  const toolCache = new Map<string, { tools: LinkTool[]; at: number; readOnly?: boolean }>();
   const opCache = new Map<string, "read" | "write">(); // `${id} ${action}`
+  const factsCache = new Map<string, { f: WriteFacts; at: number }>(); // D774 (#353): `${id} ${action}`
   const grants = new Map<string, Set<string>>(); // taskId -> connection ids
   const listeners = new Set<() => void>();
   const removed = new Set<(id: string) => void>();
@@ -705,10 +931,31 @@ export function openConnections(opts: {
   async function tools(r: Record_): Promise<LinkTool[]> {
     const c = toolCache.get(r.id);
     if (c && now() - c.at < RECHECK_MS) return c.tools;
-    const t = await withLink(r, (l) => l.tools());
-    toolCache.set(r.id, { tools: t, at: now() });
-    return t;
+    const got = await withLink(r, async (l) => ({ tools: await l.tools(), readOnly: l.readOnly === true }));
+    toolCache.set(r.id, { ...got, at: now() });
+    return got.tools;
   }
+  /** D834: the action this service declares to edit what it just sent, if any (asked once, cached). */
+  const editCache = new Map<string, { at: number; edit?: string }>();
+  async function declaredEdit(r: Record_, action: string): Promise<string | undefined> {
+    if (!tokensOf(action).some((x) => SEND_VERBS.has(x))) return;
+    const ck = `${r.id} ${action}`;
+    const hit = editCache.get(ck);
+    if (hit && now() - hit.at < RECHECK_MS) return hit.edit;
+    let edit: string | undefined;
+    if (r.source === "oo") {
+      // oo's catalog is searched for this one service, never every service's whole list.
+      edit = await withLink(r, async (l) => editActionOf((await l.search?.("edit update", action.split(".")[0])) ?? [], action)).catch(() => undefined);
+    } else {
+      // A plain MCP server's tools are its whole catalog, already read when the connection was added.
+      const ts = toolCache.get(r.id)?.tools;
+      edit = ts ? editActionOf(ts, action) : undefined;
+    }
+    editCache.set(ck, { at: now(), ...(edit ? { edit } : {}) });
+    return edit;
+  }
+  /** D828 (#422): whether the server declared this connection read-only when it was last asked. */
+  const readOnlyServer = (r: Record_) => r.source === "mcp" && toolCache.get(r.id)?.readOnly === true;
 
   const isOC = (r: Record_) => r.source === "oomol" || r.source === "self";
   /**
@@ -750,7 +997,7 @@ export function openConnections(opts: {
       return;
     }
   }
-  const opOf = (t?: LinkTool) => (t?.annotations?.readOnlyHint === true ? "read" : "write");
+  const opOf = (t?: LinkTool) => opFor(t);
 
   async function classify(key: string, action: string): Promise<"read" | "write"> {
     const c = await lookUp(key, action);
@@ -777,10 +1024,11 @@ export function openConnections(opts: {
         const d = await dialect(r);
         const g = await withLink(r, (l) => l.call(d.guide, { actionId: action }));
         if (failed(g)) return { missing: errorText(g) };
-        op = ocOperation(g.data) === "read" ? "read" : "write";
+        // D828 (#422): a catalog's "read" whose name starts with a changing verb is a write (twitter.hide_replies).
+        op = ocOperation(g.data) === "read" && !changesByName(action) ? "read" : "write";
       } else {
         const t = (await tools(r)).find((x) => x.name === action);
-        op = t?.annotations?.readOnlyHint === true ? "read" : "write";
+        op = opFor(t, readOnlyServer(r));
       }
     } catch {
       return { op: "write" }; // can't tell: treat as a write, and don't remember it
@@ -798,6 +1046,34 @@ export function openConnections(opts: {
     opts.log.append({ stream: stream ?? (watch ? "watch" : b.taskId ? `task:${b.taskId}` : "channel"), origin: watch ? "system" : b.taskId ? "task" : "partner", kind: "connection_call", body: b, ...(owner && owner !== "default" ? { persona: owner } : {}) });
     return b.callId;
   };
+
+  /**
+   * D832 (research/271 §4.1): a send in the person's own words, its Undo window over: run once
+   * (never retried), recorded done or failed under the same callId, in the conversation it began in.
+   */
+  async function finishWords(callId: string): Promise<void> {
+    const w = wordsWaiting.get(callId);
+    if (!w) return;
+    wordsWaiting.delete(callId);
+    const r = find(w.base.connectionId);
+    if (!r) {
+      record({ ...w.base, callId, state: "failed", error: "connection removed" }, false, w.stream);
+      return;
+    }
+    const staged = (w.base.input ?? {}) as { input?: unknown; account?: string };
+    try {
+      const res = await execute(r, w.base.action, staged.input, staged.account);
+      if (failed(res)) {
+        record({ ...w.base, callId, state: "failed", error: errorText(res) }, false, w.stream);
+        return;
+      }
+      const edit = await declaredEdit(r, w.base.action);
+      record({ ...w.base, callId, state: "done", summary: summarize(res.data), ...(edit ? { edit } : {}) }, false, w.stream);
+    } catch (e) {
+      // Not retried: a send whose answer was lost may have happened (research/34, G-safety).
+      record({ ...w.base, callId, state: "failed", error: (e as LinkError).reason ?? "unreachable" }, false, w.stream);
+    }
+  }
 
   async function execute(r: Record_, action: string, input: unknown, account?: string): Promise<LinkResult> {
     const args = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
@@ -817,7 +1093,7 @@ export function openConnections(opts: {
   }
 
   /** Saves a connection that answered its tool list (a pasted key, none, or a finished sign-in). */
-  async function saveNew(url: string, ts: LinkTool[], token: string | OAuthToken | undefined, input: { name?: string; via?: "manual" | "oo" }): Promise<{ ok: true; id: string; apps?: OoApp[] }> {
+  async function saveNew(url: string, ts: LinkTool[], token: string | OAuthToken | undefined, input: { name?: string; via?: "manual" | "oo" | "plugin"; plugin?: string }, readOnly?: boolean): Promise<{ ok: true; id: string; apps?: OoApp[] }> {
     const oc = isOpenConnector(ts);
     // OOMOL Hosted is OOMOL's by its address, whatever its tool list looks like (research/44).
     const source: ConnectionSource = url === OOMOL_HOSTED_MCP || (oc && isOomol(url)) ? "oomol" : oc ? "self" : "mcp";
@@ -826,32 +1102,90 @@ export function openConnections(opts: {
     // What it can read now: the accounts connected there (OpenConnector's /v1/apps).
     const apps = source === "mcp" ? undefined : await appsAt(url, typeof token === "string" ? token : undefined);
     const id = `conn_${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`;
-    records = [...records, { id, name: records.some((r) => r.name === name) ? `${name} ${records.length + 1}` : name, url, source, addedAt: new Date(now()).toISOString(), via: input.via ?? "manual" }];
+    records = [...records, { id, name: records.some((r) => r.name === name) ? `${name} ${records.length + 1}` : name, url, source, addedAt: new Date(now()).toISOString(), via: input.via ?? "manual", ...(input.plugin ? { plugin: input.plugin } : {}) }];
     if (token) tokens = { ...tokens, [id]: token };
     save();
     health.set(id, { state: "ok", at: now() });
-    toolCache.set(id, { tools: ts, at: now() });
+    toolCache.set(id, { tools: ts, at: now(), ...(readOnly ? { readOnly: true } : {}) });
     if (apps) appsCache.set(id, apps);
     changed();
     return { ok: true, id, ...(apps ? { apps } : {}) };
   }
 
-  // ---------- D193: the device sign-in (RFC 8628), one at a time ----------
-  let signIn: { view: SignInView; server: OAuthServer; start: DeviceStart; timer?: ReturnType<typeof setTimeout>; input: { name?: string; via?: "manual" | "oo"; reconnect?: string } } | undefined;
+  // ---------- D193: the sign-in, one at a time: by device code (RFC 8628), or in the browser (D955) ----------
+  type SignInInput = { name?: string; via?: "manual" | "oo" | "plugin"; plugin?: string; reconnect?: string; callbackBase?: string };
+  type SignInState = { view: SignInView; server: OAuthServer; start?: DeviceStart; browser?: BrowserStart; timer?: ReturnType<typeof setTimeout>; input: SignInInput };
+  let signIn: SignInState | undefined;
   const signInListeners = new Set<(v: SignInView) => void>();
   const emitSignIn = (v: SignInView) => {
     for (const f of signInListeners) f(v);
   };
   const msPerSec = opts.signInMsPerSec ?? 1000;
   const shortName = (s: OAuthServer, url: string) => (s.name ? s.name.split(/\s+/)[0]! : new URL(url).hostname.replace(/^(api|mcp)\./, "").split(".")[0]!).replace(/^./, (c) => c.toUpperCase());
-  async function beginSignIn(url: string, server: OAuthServer, input: { name?: string; via?: "manual" | "oo"; reconnect?: string }): Promise<boolean> {
+  /** Signed in (either way): the token for a reconnect, or a new connection once its tools answer. */
+  async function signedIn(cur: SignInState, url: string, token: OAuthToken): Promise<SignInView> {
+    const input = cur.input;
+    if (input.reconnect) {
+      if (!records.some((x) => x.id === input.reconnect)) return { ...cur.view, state: "failed" };
+      tokens = { ...tokens, [input.reconnect]: token };
+      save();
+      health.set(input.reconnect, { state: "ok", at: now() });
+      toolCache.delete(input.reconnect);
+      changed();
+      return { ...cur.view, state: "done", id: input.reconnect };
+    }
+    // Signed in: the server must now answer its tool list with the token, like any add.
+    let link: Link | undefined;
+    try {
+      link = await linker(url, token.access);
+      const ts = await link.tools();
+      const ro = link.readOnly === true;
+      await link.close();
+      link = undefined;
+      if (records.some((x) => x.url === url)) return { ...cur.view, state: "failed" };
+      // A browser sign-in keeps the name its card showed (the server's own resource_name), not the bare host.
+      const saved = await saveNew(url, ts, token, { name: input.name ?? (cur.browser ? cur.view.name : undefined), via: input.via, plugin: input.plugin }, ro);
+      return { ...cur.view, state: "done", id: saved.id };
+    } catch {
+      await link?.close();
+      return { ...cur.view, state: "failed" };
+    }
+  }
+  /**
+   * Starts a sign-in. Device code when the server has it (the person may approve on their phone);
+   * else in the browser, when the client said the address it reached Ducter at (`callbackBase`):
+   * the server's page sends the person back there, to `/oauth/callback`.
+   */
+  async function beginSignIn(url: string, server: OAuthServer, input: SignInInput): Promise<boolean> {
     if (signIn?.timer) clearTimeout(signIn.timer);
     signIn = undefined;
+    const name = input.name?.trim() || shortName(server, url);
+    if (!server.deviceEndpoint) {
+      if (!server.authorizationEndpoint || !input.callbackBase) return false;
+      const redirect = `${input.callbackBase.replace(/\/+$/, "")}${OAUTH_CALLBACK_PATH}`;
+      const b = await startBrowser(server, opts.clientName ?? "Ducter", redirect, oauthFetch, now());
+      if ("error" in b) {
+        console.warn(`[connections] sign-in ${originOf(url)}: ${b.error}`);
+        return false;
+      }
+      const view: SignInView = { url, name, kind: "browser", state: "waiting", verifyUrl: b.authorizeUrl, expiresAt: new Date(b.expiresAt).toISOString(), ...(input.reconnect ? { reconnect: true, id: input.reconnect } : {}) };
+      const cur: SignInState = { view, server, browser: b, input };
+      signIn = cur;
+      // Not finished in time: the state stops counting, and the card says so.
+      cur.timer = setTimeout(() => {
+        if (signIn !== cur) return;
+        signIn = undefined;
+        emitSignIn({ ...cur.view, state: "expired" });
+      }, b.expiresAt - now());
+      emitSignIn(view);
+      return true;
+    }
     const start = await startDevice(server, opts.clientName ?? "Ducter", oauthFetch, now());
     if ("error" in start) return false;
     const view: SignInView = {
       url,
-      name: input.name?.trim() || shortName(server, url),
+      name,
+      kind: "device",
       state: "waiting",
       userCode: start.userCode,
       verifyUrl: start.verifyUrl,
@@ -864,7 +1198,7 @@ export function openConnections(opts: {
     emitSignIn(view);
     const cur = signIn;
     const tick = async (interval: number) => {
-      if (signIn !== cur) return;
+      if (signIn !== cur || !cur.start) return;
       const r = await pollDevice(server, cur.start, oauthFetch, now());
       if (signIn !== cur) return;
       if (r.state === "pending") {
@@ -874,29 +1208,7 @@ export function openConnections(opts: {
       }
       signIn = undefined;
       if (r.state !== "done") return emitSignIn({ ...cur.view, state: r.state });
-      if (input.reconnect) {
-        if (!records.some((x) => x.id === input.reconnect)) return emitSignIn({ ...cur.view, state: "failed" });
-        tokens = { ...tokens, [input.reconnect]: r.token };
-        save();
-        health.set(input.reconnect, { state: "ok", at: now() });
-        toolCache.delete(input.reconnect);
-        changed();
-        return emitSignIn({ ...cur.view, state: "done", id: input.reconnect });
-      }
-      // Signed in: the server must now answer its tool list with the token, like any add.
-      let link: Link | undefined;
-      try {
-        link = await linker(url, r.token.access);
-        const ts = await link.tools();
-        await link.close();
-        link = undefined;
-        if (records.some((x) => x.url === url)) return emitSignIn({ ...cur.view, state: "failed" });
-        const saved = await saveNew(url, ts, r.token, { name: input.name, via: input.via });
-        emitSignIn({ ...cur.view, state: "done", id: saved.id });
-      } catch {
-        await link?.close();
-        emitSignIn({ ...cur.view, state: "failed" });
-      }
+      emitSignIn(await signedIn(cur, url, r.token));
     };
     cur.timer = setTimeout(() => void tick(start.interval), start.interval * msPerSec);
     return true;
@@ -979,8 +1291,26 @@ export function openConnections(opts: {
             out.push({ connection: r.name, kind: "oo", actions: hits.slice(0, 12).map((t) => ({ id: t.name, description: clip(t.description ?? "", 300), op: opOf(t) })) });
           } else {
             const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-            const ts = (await tools(r)).filter((t) => !words.length || words.some((w) => `${t.name} ${t.description ?? ""}`.toLowerCase().includes(w)));
-            out.push({ connection: r.name, kind: "mcp", tools: ts.slice(0, 12).map((t) => ({ id: t.name, description: clip(t.description ?? "", 300), op: t.annotations?.readOnlyHint === true ? "read" : "write" })) });
+            // A plain MCP server's tools are named and described in its own words; the query is
+            // the partner's (often the person's language). Matches come first, then the rest,
+            // with a note, so a query that half-fits or fits nothing never reads as "no actions
+            // here" when the actions are right there (D843: a to-do ask in Chinese matched one
+            // of ten tools and add_task vanished).
+            const all = await tools(r);
+            const matched = (t: { name: string; description?: string }) => !words.length || words.some((w) => `${t.name} ${t.description ?? ""}`.toLowerCase().includes(w));
+            const hits = all.filter(matched);
+            const rest = all.filter((t) => !matched(t));
+            const shown = [...hits, ...rest].slice(0, 12);
+            out.push({
+              connection: r.name,
+              kind: "mcp",
+              tools: shown.map((t) => ({ id: t.name, description: clip(t.description ?? "", 300), op: opFor(t, readOnlyServer(r)), ...(noInput(t) ? { input: "none" } : {}) })),
+              ...(hits.length && hits.length < all.length
+                ? { note: `${hits.length} of ${all.length} actions matched those words; the rest of the connection's actions follow.` }
+                : !hits.length
+                  ? { note: `No action's name or description matches those words; all ${all.length} of the connection's actions follow.` }
+                  : {}),
+            });
           }
         } catch (e) {
           out.push({ connection: r.name, error: `can't reach it right now (${(e as LinkError).reason})` });
@@ -1010,13 +1340,32 @@ export function openConnections(opts: {
         const t = (await tools(r)).find((x) => x.name === action);
         if (!t) return err(`No tool ${action} on ${r.name}.`);
         const op = opOf(t);
-        return { ok: true, op, result: { op, description: t.description, inputSchema: t.inputSchema } };
+        return { ok: true, op, result: { op, description: t.description, inputSchema: t.inputSchema, ...(noInput(t) ? { input: "none: the schema declares no fields; nothing else is needed" } : {}) } };
       } catch (e) {
         return err(`${r.name} can't be reached right now (${(e as LinkError).reason}).`);
       }
     },
 
     classify,
+
+    // A write whose input the action's own schema already rules out never reaches a card: the
+    // person's Go would be spent on a call that can only fail, and the corrected retry is one
+    // more card for the same thing. Only a plain MCP server lists a schema per tool; a catalog's
+    // guide is prose and oo's needs a call of its own, so those pass. Can't tell = no objection.
+    async inputProblem(key, action, input) {
+      const r = find(key);
+      if (!r || r.source === "oo") return;
+      try {
+        if (await speaksCatalog(r)) return;
+        const t = (await tools(r)).find((x) => x.name === action);
+        if (!t?.inputSchema) return;
+        const problems = inputProblems(t.inputSchema, input);
+        if (!problems.length) return;
+        return `${action} on ${r.name} can't take this input: ${problems.join("; ")}. Nothing was put on a card and the user has seen nothing. Fix the input from the action's own guide below and call again once.\nGuide: ${clip(t.description ?? "", 2000)}\nInput schema: ${clip(JSON.stringify(t.inputSchema), 4000)}`;
+      } catch {
+        return;
+      }
+    },
 
     async read(who, key, action, input, account) {
       const r = find(key);
@@ -1071,14 +1420,27 @@ export function openConnections(opts: {
       const why = reserved(r.id, action);
       if (why) return { ok: false, error: why };
       // D659 (#257): the same write may not sit on two open cards. An earlier one is open
-      // while it waits for Go or runs after Go (its call is still needs_go); once it is done,
-      // failed or held it no longer blocks a real retry.
+      // while it waits for Go or runs after Go; once it is done, failed or held it no longer
+      // blocks a real retry. The Log only appends: the first `needs_go` line stays for good, so
+      // "open" is read from what came after it (a later line of the same decision, or an answer
+      // that was not Go and so runs nothing), never from that line alone.
       const keyOf = writeTarget(input, account);
-      const earlier = opts.log
-        .read({ kinds: ["connection_call"], limit: 5000 })
+      const past = opts.log.read({ kinds: ["connection_call", "decision_resolved"], limit: 5000 });
+      const closed = new Set<string>();
+      for (const e of past) {
+        if (e.kind === "decision_resolved") {
+          const d = e.body as Bodies["decision_resolved"];
+          if (d.option !== "go") closed.add(d.decisionId);
+        } else {
+          const b = e.body as Bodies["connection_call"];
+          if (b.decisionId && b.state !== "needs_go") closed.add(b.decisionId);
+        }
+      }
+      const earlier = past
+        .filter((e) => e.kind === "connection_call")
         .map((e) => e.body as Bodies["connection_call"])
         .reverse()
-        .find((b) => b.staged && b.state === "needs_go" && b.connectionId === r.id && b.action === action && writeTarget((b.input as { input?: unknown; account?: string } | undefined)?.input, (b.input as { account?: string } | undefined)?.account) === keyOf);
+        .find((b) => b.staged && b.state === "needs_go" && !!b.decisionId && !closed.has(b.decisionId) && b.connectionId === r.id && b.action === action && writeTarget((b.input as { input?: unknown; account?: string } | undefined)?.input, (b.input as { account?: string } | undefined)?.account) === keyOf);
       if (earlier?.decisionId)
         return { ok: false, error: `An identical write is already on a card: ${action} on ${r.name} (decision ${earlier.decisionId}). Nothing has run; the user sees that card. End your turn and don't stage it again.` };
       const wake = o?.wake ?? "always";
@@ -1144,7 +1506,8 @@ export function openConnections(opts: {
             /* the summary is the record; the wake will say only that */
           }
         }
-        record({ ...base, state: "done", summary: summarize(res.data), ...(link ? { link } : {}) }, false, home);
+        const edit = await declaredEdit(r, s.action);
+        record({ ...base, state: "done", summary: summarize(res.data), ...(link ? { link } : {}), ...(edit ? { edit } : {}) }, false, home);
         return { ok: true, op: "write", result: forModel(payloadOf(res.data)) };
       } catch (e) {
         // Not retried: a write whose answer was lost may have happened (research/34, G-safety).
@@ -1152,6 +1515,193 @@ export function openConnections(opts: {
         return err(`It may or may not have gone through: ${r.name} didn't answer (${(e as LinkError).reason}). Tell the user to check; don't run it again.`, "write");
       } finally {
         running.delete(decisionId);
+      }
+    },
+
+    async facts(key, action) {
+      const r = find(key);
+      if (!r) return undefined;
+      const ck = `${r.id} ${action}`;
+      const hit = factsCache.get(ck);
+      if (hit && now() - hit.at < RECHECK_MS) return hit.f;
+      const base = { connectionId: r.id, connection: r.name, action };
+      let f: WriteFacts;
+      try {
+        if (r.source === "oo") {
+          // oo declares nothing about reach or harm (D122): its writes ask.
+          f = writeFactsOf({ ...base, destructive: false });
+        } else if (await speaksCatalog(r)) {
+          const d = await dialect(r);
+          const g = await withLink(r, (l) => l.call(d.guide, { actionId: action }));
+          if (failed(g)) return writeFactsOf({ ...base, destructive: true });
+          // OpenConnector's operationType: read, write or destructive (design/connectors.md §18.1).
+          // A reach is read only from MCP-style annotations on the guide, when it carries any.
+          const ann = ((g.data as { action?: { annotations?: LinkTool["annotations"] }; data?: { capability?: { annotations?: LinkTool["annotations"] } } })?.action?.annotations ??
+            (g.data as { data?: { capability?: { annotations?: LinkTool["annotations"] } } })?.data?.capability?.annotations) as LinkTool["annotations"] | undefined;
+          const act = (g.data as { action?: { title?: unknown; displayName?: unknown }; data?: { capability?: { title?: unknown } } }) ?? {};
+          const title = [act.action?.title, act.action?.displayName, act.data?.capability?.title].find((v): v is string => typeof v === "string" && !!v.trim());
+          f = writeFactsOf({ ...base, destructive: ocOperation(g.data) === "destructive" || ann?.destructiveHint === true, ...(ann?.openWorldHint === false ? { openWorld: false } : {}), ...(title ? { title } : {}) });
+        } else {
+          const ts = await tools(r);
+          const t = ts.find((x) => x.name === action);
+          const inv = typeof t?._meta?.inverse === "string" && ts.some((x) => x.name === t._meta!.inverse) ? (t._meta.inverse as string) : undefined;
+          // MCP: destructiveHint defaults to true for a tool that isn't read-only.
+          // The tool's own name for itself: annotations.title, else its title (MCP 2025-06).
+          const title = [t?.annotations?.title, t?.title].find((v): v is string => typeof v === "string" && !!v.trim());
+          f = writeFactsOf({ ...base, destructive: !t || t.annotations?.destructiveHint !== false, ...(t?.annotations?.openWorldHint === false ? { openWorld: false } : {}), ...(inv ? { inverse: inv } : {}), ...(title ? { title } : {}) });
+        }
+      } catch {
+        // Can't tell: it asks (and isn't remembered).
+        return writeFactsOf({ ...base, destructive: true });
+      }
+      factsCache.set(ck, { f, at: now() });
+      return f;
+    },
+
+    async runCovered(key, action, input, account, go, stream) {
+      const r = find(key);
+      if (!r) return err(NOT_FOUND);
+      if (!policyAllows(r.policy, action)) return err(`The user's rules for ${r.name} don't allow ${action}.`, "write");
+      const why = reserved(r.id, action);
+      if (why) return err(why, "write");
+      const f = await api.facts!(r.id, action);
+      const base = {
+        connectionId: r.id,
+        connection: r.name,
+        action,
+        op: "write" as const,
+        input: account ? { input, account } : { input },
+        standing: go.standing,
+        said: go.said.slice(0, 200),
+        ...(go.tapped ? { tapped: true as const } : {}),
+        ...(go.what ? { what: go.what.slice(0, 200) } : {}),
+      };
+      try {
+        const res = await execute(r, action, input, account);
+        if (failed(res)) {
+          const callId = record({ ...base, state: "failed", error: errorText(res) }, false, stream);
+          return { ...err(errorText(res), "write"), callId };
+        }
+        const summary = summarize(res.data);
+        const inverse = f?.inverse ?? go.inverse;
+        const edit = await declaredEdit(r, action);
+        const callId = record({ ...base, state: "done", summary, ...(inverse ? { inverse } : {}), ...(edit ? { edit } : {}) }, false, stream);
+        return { ok: true, op: "write", result: forModel(payloadOf(res.data)), callId, summary };
+      } catch (e) {
+        // Not retried: a write whose answer was lost may have happened (research/34, G-safety).
+        const callId = record({ ...base, state: "failed", error: (e as LinkError).reason }, false, stream);
+        return { ...err(`It may or may not have gone through: ${r.name} didn't answer (${(e as LinkError).reason}).`, "write"), lost: true, callId };
+      }
+    },
+
+    async runWords(key, action, input, account, go, stream) {
+      const r = find(key);
+      if (!r) return { ok: false, error: NOT_FOUND };
+      if (!policyAllows(r.policy, action)) return { ok: false, op: "write", error: `The user's rules for ${r.name} don't allow ${action}.` };
+      const why = reserved(r.id, action);
+      if (why) return { ok: false, op: "write", error: why };
+      // The floor again, by the write's own facts (the check said so too): a send, never paying,
+      // signing in, deleting or anything the service marks destructive.
+      const f = await api.facts!(r.id, action);
+      const k = writeKind(action, r.name);
+      if (!f || f.floor || f.destructive || k.kind !== "sent" || (k.sub !== "mail" && k.sub !== "message"))
+        return { ok: false, op: "write", error: "This one isn't a plain send: it takes the card." };
+      const base = {
+        connectionId: r.id,
+        connection: r.name,
+        action,
+        op: "write" as const,
+        input: account ? { input, account } : { input },
+        words: { quote: go.quote.slice(0, 400), recipients: go.recipients.slice(0, 20), text: go.text.slice(0, 8000) },
+        ...(go.what ? { what: go.what.slice(0, 200) } : {}),
+      };
+      const callId = record({ ...base, state: "sending" }, false, stream);
+      const ms = opts.undoMs ?? SEND_UNDO_MS;
+      const timer = clock.setTimeout(() => void finishWords(callId).catch((e) => console.warn(`[connections] a send in their words: ${(e as Error).message}`)), ms);
+      wordsWaiting.set(callId, { timer, ...(stream ? { stream } : {}), base });
+      return { ok: true, callId, until: new Date(now() + ms).toISOString() };
+    },
+
+    recoverWords() {
+      // A restart inside a window: the timer is gone. Never sent now on its own (resending
+      // unasked could read as a double send): recorded failed, which wakes the partner to tell the
+      // person and offer to send it again.
+      const last = new Map<string, { b: Bodies["connection_call"]; stream: string }>();
+      for (const e of opts.log.read({ kinds: ["connection_call"], limit: 5000 })) {
+        const b = e.body as Bodies["connection_call"];
+        if (b.words) last.set(b.callId, { b, stream: e.stream });
+      }
+      let n = 0;
+      for (const [callId, { b, stream }] of last) {
+        if (b.state !== "sending" || wordsWaiting.has(callId)) continue;
+        const { callId: _id, state: _st, ...base } = b;
+        record({ ...base, callId, state: "failed", error: WORDS_RESTARTED }, false, stream);
+        n++;
+      }
+      return n;
+    },
+
+    undoWords(callId) {
+      const w = wordsWaiting.get(callId);
+      if (!w) return false;
+      wordsWaiting.delete(callId);
+      clock.clearTimeout(w.timer);
+      record({ ...w.base, callId, state: "denied", error: "undone" }, false, w.stream);
+      return true;
+    },
+
+    setNever(key, action, on) {
+      const r = find(key);
+      if (!r || !action.trim()) return false;
+      const deny = r.policy?.deny ?? [];
+      const has = deny.includes(action);
+      if (on === has) return true;
+      r.policy = { ...r.policy, deny: on ? [...deny, action] : deny.filter((p) => p !== action) };
+      if (!r.policy.deny!.length) delete r.policy.deny;
+      if (!r.policy.allow?.length && !r.policy.deny?.length) delete r.policy;
+      save();
+      changed();
+      return true;
+    },
+
+    nevers() {
+      // Only exact actions (one write each): a hand-written pattern stays the person's own file.
+      // Said by the service's own name when it was looked up, else by Done for you's classification; never by the id.
+      return records.flatMap((r) =>
+        (r.policy?.deny ?? [])
+          .filter((p) => !p.includes("*"))
+          .map((action) => {
+            const title = factsCache.get(`${r.id} ${action}`)?.f.title;
+            return { connectionId: r.id, connection: r.name, action, ...(title ? { title } : {}), kind: kindWord(action, r.name) };
+          }),
+      );
+    },
+
+    async undo(callId, inverseByYou) {
+      const evs = opts.log.read({ kinds: ["connection_call"], limit: 5000 });
+      const bodies = evs.map((e) => e.body as Bodies["connection_call"]);
+      const done = bodies.find((b) => b.callId === callId && b.state === "done" && b.op === "write" && !!b.standing);
+      if (!done) return err("Nothing done without asking has that id.");
+      if (bodies.some((b) => b.undoOf === callId && (b.state === "done" || b.state === "needs_go"))) return err("That was undone already.");
+      const inverse = done.inverse ?? inverseByYou;
+      if (!inverse) return err("Nothing takes this one back here.");
+      const r = find(done.connectionId);
+      if (!r) return err("That connection was removed; nothing ran.");
+      const stream = evs.find((e) => (e.body as Bodies["connection_call"]).callId === callId)?.stream;
+      const staged_ = (done.input ?? {}) as { input?: unknown; account?: string };
+      const base = { connectionId: r.id, connection: r.name, action: inverse, op: "write" as const, input: done.input, undoOf: callId };
+      try {
+        const res = await execute(r, inverse, staged_.input, staged_.account);
+        if (failed(res)) {
+          record({ ...base, state: "failed", error: errorText(res) }, false, stream);
+          return err(errorText(res), "write");
+        }
+        record({ ...base, state: "done", summary: summarize(res.data) }, false, stream);
+        return { ok: true, op: "write", result: { undone: true } };
+      } catch (e) {
+        // Not retried either: the person sees it failed and checks.
+        record({ ...base, state: "failed", error: (e as LinkError).reason }, false, stream);
+        return err(`${r.name} didn't answer; it may or may not be undone.`, "write");
       }
     },
 
@@ -1185,10 +1735,13 @@ export function openConnections(opts: {
           source: r.source,
           addedAt: r.addedAt,
           via: r.via,
+          ...(r.plugin ? { plugin: r.plugin } : {}),
           state: h?.state ?? "unknown",
           ...(h ? { checkedAt: new Date(h.at).toISOString() } : {}),
           ...(apps ? { apps } : {}),
           ...(typeof tokens[r.id] === "object" ? { signIn: true } : {}),
+          ...(readOnlyServer(r) ? { readOnly: true } : {}),
+          ...((c) => (c && r.source === "mcp" ? { cost: c } : {}))(costOf(r.url)),
         };
       });
     },
@@ -1196,15 +1749,23 @@ export function openConnections(opts: {
     async add(input) {
       const url = normalizeUrl(input.url);
       if (!url) return { ok: false, reason: "bad_url" };
+      // A plugin's own server is reached only through that plugin (never typed into Accounts).
+      const local = localConnectorId(url);
+      if (local && !(input.via === "plugin" && input.plugin === local)) return { ok: false, reason: "bad_url" };
       if (records.some((r) => r.url === url)) return { ok: false, reason: "duplicate" };
       // D193: an OAuth token the owner already holds (JSON: a bridge's credentials or a token
       // answer), imported instead of a new device sign-in. Refreshed first when it has run out.
       if (input.token?.trim().startsWith("{")) {
+        // Each refusal says its cause on the console (the reason alone can't tell a server that
+        // never answered its sign-in metadata from a key it refused).
+        const t0 = Date.now();
         const s = await discover(url, oauthFetch).catch(() => undefined);
+        if (!s) console.warn(`[connections] add ${originOf(url)}: no sign-in metadata (no answer, or no device sign-in) after ${Date.now() - t0} ms`);
         let tok = s ? importedToken(input.token, s, now()) : undefined;
         if (!tok) return { ok: false, reason: "unauthorized" };
         if (!tok.access || stale(tok, now())) {
           const r = await refreshToken(tok, oauthFetch, now());
+          if (!r.ok) console.warn(`[connections] add ${originOf(url)}: the imported token couldn't be refreshed${r.gone ? " (refused)" : ""}`);
           if (!r.ok) return { ok: false, reason: "unauthorized" };
           tok = r.token;
         }
@@ -1212,9 +1773,11 @@ export function openConnections(opts: {
         try {
           l = await linker(url, tok.access);
           const ts = await l.tools();
-          return await saveNew(url, ts, tok, input);
+          return await saveNew(url, ts, tok, input, l.readOnly === true);
         } catch (e) {
-          return { ok: false, reason: linkErrorOf(e).reason };
+          const le = linkErrorOf(e);
+          console.warn(`[connections] add ${originOf(url)}: ${le.reason}: ${le.message.slice(0, 300)}`);
+          return { ok: false, reason: le.reason };
         } finally {
           await l?.close();
         }
@@ -1226,21 +1789,25 @@ export function openConnections(opts: {
       if (!token && url === OOMOL_HOSTED_MCP) return { ok: false, reason: "no_key" };
       let ts: LinkTool[];
       let link: Link | undefined;
+      let ro = false;
       try {
         link = await linker(url, token);
         ts = await link.tools();
+        ro = link.readOnly === true;
       } catch (e) {
-        const reason = linkErrorOf(e).reason;
+        const le = linkErrorOf(e);
+        const reason = le.reason;
         // D193: no key, and the server signs in on its own page (OAuth device code): start that.
-        if (reason === "unauthorized" && !token) {
+        if (reason === "unauthorized" && !token && !local) {
           const s = await discover(url, oauthFetch).catch(() => undefined);
-          if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
+          if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via, ...(input.plugin ? { plugin: input.plugin } : {}), ...(input.callbackBase ? { callbackBase: input.callbackBase } : {}) })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
         }
+        console.warn(`[connections] add ${originOf(url)}: ${reason}: ${le.message.slice(0, 300)}`);
         return { ok: false, reason };
       } finally {
         await link?.close();
       }
-      return saveNew(url, ts, token, input);
+      return saveNew(url, ts, token, input, ro);
     },
 
     remove(id) {
@@ -1298,12 +1865,31 @@ export function openConnections(opts: {
       if (s.timer) clearTimeout(s.timer);
       emitSignIn({ ...s.view, state: "failed" });
     },
-    async reauth(id) {
+    async reauth(id, callbackBase) {
       const r = find(id);
       if (!r) return { ok: false, reason: "unknown_connection" };
       const s = await discover(r.url, oauthFetch).catch(() => undefined);
       if (!s) return { ok: false, reason: "sign_in_failed" };
-      return (await beginSignIn(r.url, s, { reconnect: r.id })) ? { ok: true } : { ok: false, reason: "sign_in_failed" };
+      return (await beginSignIn(r.url, s, { reconnect: r.id, ...(callbackBase ? { callbackBase } : {}) })) ? { ok: true } : { ok: false, reason: "sign_in_failed" };
+    },
+    async finishSignIn({ state, code, error }) {
+      const cur = signIn;
+      // Only the one waiting browser sign-in, by its own random state; used once.
+      if (!cur?.browser || !state || state !== cur.browser.state) return;
+      signIn = undefined;
+      if (cur.timer) clearTimeout(cur.timer);
+      let v: SignInView;
+      if (!code) v = { ...cur.view, state: error === "access_denied" ? "denied" : "failed" };
+      else {
+        const r = await finishBrowser(cur.server, cur.browser, code, oauthFetch, now());
+        if (r.state === "done") v = await signedIn(cur, cur.view.url, r.token);
+        else {
+          if (r.state === "failed") console.warn(`[connections] sign-in ${originOf(cur.view.url)}: ${r.error ?? "failed"}`);
+          v = { ...cur.view, state: r.state === "pending" ? "failed" : r.state };
+        }
+      }
+      emitSignIn(v);
+      return v;
     },
 
     apps(id) {

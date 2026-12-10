@@ -140,7 +140,7 @@ func TestRecallCardFixRefusedStaysAsItWas(t *testing.T) {
 	if app.recall.busySeq != 0 || app.recall.failedSeq != 4 || app.recall.failedOp != "fix" {
 		t.Fatalf("the refusal didn't settle on the card: %#v", app.recall)
 	}
-	if !hasText(tt, "没改成功") || !hasText(tt, "登录失效") {
+	if !hasText(tt, "没改成：") || !hasText(tt, "登录失效") {
 		t.Fatalf("no failed line with why: %q", tt.Texts())
 	}
 	// The card's reading is unchanged and the actions are still there for a retry.

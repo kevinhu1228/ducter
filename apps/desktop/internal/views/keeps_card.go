@@ -11,7 +11,7 @@ import (
 var keepUndone = map[string]bool{}
 
 // keepReceipt is the receipt under the partner's words when a Keep was made
-// (D511's first-made moment, as the web's KeepReceipt): its lantern, 看守中
+// (D511's first-made moment, as the web's KeepReceipt): its lantern, Auto
 // and its title, its lines each its own row, the first round's result, and
 // 打开, 改一下 and 撤销, each its own button.
 func (a *App) keepReceipt(c *ui.Context, key string, card *protocol.KeepCard) {
@@ -34,6 +34,13 @@ func (a *App) keepReceipt(c *ui.Context, key string, card *protocol.KeepCard) {
 			})
 		})
 		rows := [][2]string{{"keep.card.when", card.When}}
+		// D892: an inbox Auto's own times, and what it does then, each its own row.
+		if card.Also != nil {
+			rows = append(rows, [2]string{"keep.card.also", card.Also.When})
+			if card.Also.Does != "" {
+				rows = append(rows, [2]string{"keep.card.alsoDoes", card.Also.Does})
+			}
+		}
 		if card.Speaks != "" {
 			rows = append(rows, [2]string{"keep.card.speaks", card.Speaks})
 		}

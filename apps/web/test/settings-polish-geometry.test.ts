@@ -6,24 +6,14 @@
 // touch width (44), none under 36 on a desktop width (the 36 controls the set allows there), and
 // nothing runs past the sheet at 320, 390, 768 or 1180.
 import { describe, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { CHROME, withChrome } from "./chrome-probe.ts";
 
 const css = readFileSync(join(import.meta.dir, "../static/app.css"), "utf8");
 const controls = readFileSync(join(import.meta.dir, "../src/controls.tsx"), "utf8");
 const views = readFileSync(join(import.meta.dir, "../src/views.tsx"), "utf8");
 const sheetFrame = readFileSync(join(import.meta.dir, "../src/sheet-frame.tsx"), "utf8");
-
-const CHROME = [
-  process.env.CHROME_PATH,
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  `${homedir()}/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`,
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-].find((p): p is string => !!p && existsSync(p));
 
 const probe = (w: number, touch: boolean) => `<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>${css}
@@ -121,7 +111,6 @@ window.__audit = (min) => {
 };
 </script></body></html>`;
 
-
 /** The real frame classes for a full-height Settings, without starting a core: the phone's top
  *  detent and the wide form sheet are CSS, and the source test below holds Settings to the class. */
 const sheetProbe = (w: number, safe: number) => `<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -147,106 +136,59 @@ window.__sheet = () => {
   const r = f.getBoundingClientRect();
   const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top')) || 0;
   const back = document.querySelector('.list-back');
-  return { top: r.top, height: r.height, width: r.width, vh: innerHeight, safe, pad: parseFloat(getComputedStyle(b).paddingTop) || 0, back: back ? getComputedStyle(back).display : '' };
+  const scrim = document.querySelector('.scrim');
+  // pad: where the content starts below the frame's top (the frame's safe area and the body's own padding).
+  const bodyTop = b.getBoundingClientRect().top;
+  return { top: r.top, height: r.height, width: r.width, vh: innerHeight, safe, bodyTop, pad: Math.round(bodyTop - r.top + (parseFloat(getComputedStyle(b).paddingTop) || 0)), back: back ? getComputedStyle(back).display : '', scrim: scrim ? getComputedStyle(scrim).display : '' };
 };
 </script></body></html>`;
 
-/** Chrome's websocket for the page target; Chrome must be the one this profile started. */
-async function cdp(port: number) {
-  for (let i = 0; i < 100; i++) {
-    try {
-      const v = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()) as { webSocketDebuggerUrl: string };
-      if (v.webSocketDebuggerUrl) return v.webSocketDebuggerUrl;
-    } catch {}
-    await Bun.sleep(100);
-  }
-  throw new Error("Chrome's debugging port never answered");
-}
-
 describe("Settings' shared controls hold at every width", () => {
-  test("no control under 44 on touch, none under 36 on a desktop, nothing past the sheet, and Settings at its top detent at 390", async () => {
+  test("no control under 44 on touch, none under 36 on a desktop, nothing past the sheet; Settings at its top detent at 390, the form sheet at 999 and the whole-window page from 1000", async () => {
     if (!CHROME) return; // a machine without Chrome already skips the other rendered geometry tests
-    const dir = mkdtempSync(join(tmpdir(), "ducter-setgeom-"));
-    const html = join(dir, "probe.html");
-    writeFileSync(html, probe(390, true));
-    const port = 9300 + Math.floor(Math.random() * 500);
-    const proc = spawn(CHROME, [
-      "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-crash-reporter", "--no-first-run",
-      "--no-default-browser-check", "--hide-scrollbars", `--remote-debugging-port=${port}`,
-      `--user-data-dir=${join(dir, "profile")}`, "about:blank",
-    ], { stdio: "ignore" });
-    try {
-      const ws = new WebSocket(await cdp(port));
-      await new Promise<void>((ok, bad) => ((ws.onopen = () => ok()), (ws.onerror = () => bad(new Error("ws")))));
-      let id = 0;
-      const pend = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
-      ws.onmessage = (m) => {
-        const msg = JSON.parse(String(m.data));
-        if (msg.id && pend.has(msg.id)) {
-          const p = pend.get(msg.id)!;
-          pend.delete(msg.id);
-          msg.error ? p.bad(new Error(JSON.stringify(msg.error))) : p.ok(msg.result);
-        }
-      };
-      const send = (method: string, params: Record<string, unknown> = {}) =>
-        new Promise<any>((ok, bad) => {
-          const n = ++id;
-          pend.set(n, { ok, bad });
-          ws.send(JSON.stringify({ id: n, method, params }));
-        });
-      const { targetId } = await send("Target.createTarget", { url: "about:blank" });
-      const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-      // The flattened session's commands carry the session id.
-      const sc = (m: string, p: Record<string, unknown> = {}) =>
-        new Promise<any>((ok, bad) => {
-          const n = ++id;
-          pend.set(n, { ok, bad });
-          ws.send(JSON.stringify({ id: n, method: m, params: p, sessionId }));
-        });
-      await sc("Page.enable");
-      await sc("Runtime.enable");
+    await withChrome(async (tab) => {
       for (const w of [320, 390, 768, 1180]) {
         const touch = w <= 768;
-        writeFileSync(html, probe(w, touch));
-        await sc("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: touch, screenWidth: w, screenHeight: 900 });
-        if (touch) await sc("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-        else await sc("Emulation.setTouchEmulationEnabled", { enabled: false });
-        await sc("Page.navigate", { url: `file://${html}` });
-        await Bun.sleep(220);
-        const r = await sc("Runtime.evaluate", { expression: `window.__audit(${touch ? 44 : 36})`, returnByValue: true });
-        const bad = r.result?.value as string[];
+        await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: touch, screenWidth: w, screenHeight: 900 });
+        if (touch) await tab.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+        else await tab.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await tab.show(probe(w, touch), "__audit");
+        const bad = await tab.probe<string[]>(`window.__audit(${touch ? 44 : 36})`);
         expect(bad, `${w}px: ${bad?.join("; ")}`).toEqual([]);
       }
-      // The full-height Settings on a phone / a split under 700; the 640 form sheet at 1180.
-      const sheetHtml = join(dir, "sheet.html");
-      for (const [w, h, safe] of [[390, 844, 47], [320, 640, 0], [1180, 820, 47]] as const) {
-        writeFileSync(sheetHtml, sheetProbe(w, safe));
-        await sc("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700, screenWidth: w, screenHeight: h });
-        if (w < 700) await sc("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-        else await sc("Emulation.setTouchEmulationEnabled", { enabled: false });
-        await sc("Page.navigate", { url: `file://${sheetHtml}` });
-        await Bun.sleep(250);
-        const r = await sc("Runtime.evaluate", { expression: "window.__sheet()", returnByValue: true });
-        const v = r.result?.value as { top: number; height: number; width: number; vh: number; safe: number; pad: number; back: string };
+      // The full-height Settings on a phone / a split under 700; from 1000 (Batch A) the whole-window
+      // page with the rail, not the 640 form sheet.
+      for (const [w, h, safe] of [[390, 844, 47], [320, 640, 0], [999, 820, 47], [1000, 820, 47], [1180, 820, 47]] as const) {
+        await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700, screenWidth: w, screenHeight: h });
+        if (w < 700) await tab.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+        else await tab.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await tab.show(sheetProbe(w, safe), "__sheet");
+        const v = await tab.probe<{ top: number; height: number; width: number; vh: number; safe: number; pad: number; bodyTop: number; back: string; scrim: string }>("window.__sheet()");
         if (w < 700) {
           expect(v.top, `${w}: Settings top ${v.top} ≤ safe ${v.safe} + 16`).toBeLessThanOrEqual(v.safe + 16);
           expect(v.height, `${w}: full height`).toBeGreaterThanOrEqual(h - 1);
           expect(v.width, `${w}: full width`).toBeCloseTo(w, 0);
           expect(v.back, `${w}: the list's way back`).not.toBe("none");
           expect(v.pad, `${w}: content below the safe area`).toBeGreaterThanOrEqual(v.safe + 12);
+          // D865: the scroller itself starts under the status bar, so nothing scrolls beneath the clock.
+          expect(v.bodyTop - v.top, `${w}: the scroller starts below the safe area`).toBeGreaterThanOrEqual(v.safe - 0.5);
+        } else if (w < 1000) {
+          // 700–999 keeps the wide form sheet (D644).
+          expect(v.top, `${w}: still the wide form sheet`).toBeGreaterThan(16);
+          expect(v.height, `${w}: not full height`).toBeLessThanOrEqual(h - 32);
+          expect(v.width, `${w}: the 640 form sheet`).toBeLessThanOrEqual(641);
+          expect(v.back, `${w}: no list back on the wide sheet`).toBe("none");
+          expect(v.scrim, `${w}: the sheet keeps its dimmed app`).not.toBe("none");
         } else {
-          expect(v.top, "1180: still the wide form sheet").toBeGreaterThan(16);
-          expect(v.height, "1180: not full height").toBeLessThanOrEqual(h - 32);
-          expect(v.width, "1180: the 640 form sheet").toBeLessThanOrEqual(641);
-          expect(v.back, "1180: no list back on the wide sheet").toBe("none");
+          // D754 (Batch A): from 1000 Settings is a page, not a sheet over a dimmed app.
+          expect(v.top, `${w}: the page starts at the window's top`).toBeLessThanOrEqual(1);
+          expect(v.height, `${w}: the whole window high`).toBeGreaterThanOrEqual(h - 1);
+          expect(v.width, `${w}: the whole window wide`).toBeCloseTo(w, 0);
+          expect(v.back, `${w}: no list back (the rail is the way)`).toBe("none");
+          expect(v.scrim, `${w}: no dimmed app behind`).toBe("none");
         }
       }
-      await send("Target.closeTarget", { targetId });
-      ws.close();
-    } finally {
-      proc.kill("SIGKILL");
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
   }, 90000);
 });
 

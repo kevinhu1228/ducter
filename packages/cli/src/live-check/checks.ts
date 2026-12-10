@@ -2,12 +2,15 @@
 // already there, or asks the person for their one step; the pure readers below are what the tests
 // hold against fakes.
 import { basename, join } from "node:path";
-import { BRIDGE_CONNECTION_FILE, pipxCmd, seenAtOf } from "@ducter/core/src/bridge-link.ts";
+import { BRIDGE_CONNECTION_FILE, isPlaceReader, labelHome, lastArrivalIn, noticesForIn, pipxCmd, seenAtOf } from "@ducter/core/src/bridge-link.ts";
 import { findNmem } from "@ducter/core/src/mem-cli.ts";
 import { popplerCmd } from "@ducter/core/src/pkg-line.ts";
 import { foundOf } from "@ducter/core/src/mem-glance.ts";
-import { contactsOf, ducterIdentity, inboxRefused, receiptOf, receiversOf, refsIn, resourceOf, stuckSpaceIn } from "@ducter/partner/src/bridge.ts";
-import { readFreeLimit, type FreeProvider, WIDER_KINDS } from "@ducter/protocol";
+import { contactsOf, ducterIdentity, inboxRefused, outgoingReceipts, receiptOf, receiversOf, refsIn, resourceOf, stuckSpaceIn } from "@ducter/partner/src/bridge.ts";
+import { OFFERS_A_DAY, readFreeLimit, type FreeProvider, WIDER_KINDS } from "@ducter/protocol";
+import { partnerOfStream } from "@ducter/protocol/src/partners.ts";
+import { effectiveSettings, inQuiet, PUSH_COALESCE_MS, PUSH_HOLD_MS, type PushSettings, type Quiet, quietEndsAt } from "@ducter/core/src/push.ts";
+import { isTodoOffer, OFFER_DAILY } from "@ducter/core/src/quiet-gap.ts";
 import { askHome, type Check, type Ctx, dayOf, doNow, fieldsOf, jsonOf, type LoggedEvent, type Observed, opt, type Step, type StepDone, yesNo } from "./kit.ts";
 import { payControls } from "./pay-page.ts";
 
@@ -20,14 +23,21 @@ const MIN = 60_000;
 export function offersWeek(events: readonly LoggedEvent[], now: number, zone?: string) {
   const offers = new Map<string, string>(); // decisionId → day
   const taken = new Set<string>();
+  // D781 (offers-batch): a time-sensitive to-do offer (a review request waiting on the person, a
+  // mention, a line due) skips the day's cap by design, so it is counted beside the bar, not in it.
+  const urgent = new Set<string>();
+  const urgentTaken = new Set<string>();
   const wider = new Map<string, Set<string>>();
   let first = Infinity;
   for (const e of events) {
     const at = Date.parse(e.ts);
-    if (e.kind === "decision" && e.body?.offer === true && typeof e.body.decisionId === "string") {
+    if (e.kind === "decision" && e.body?.offer === true && typeof e.body.decisionId === "string" && e.body.src?.kind === "offer" && e.body.src.urgent === true) {
+      urgent.add(e.body.decisionId);
+    } else if (e.kind === "decision" && e.body?.offer === true && typeof e.body.decisionId === "string") {
       offers.set(e.body.decisionId, dayOf(at, zone));
       first = Math.min(first, at);
     } else if (e.kind === "decision_resolved" && e.body?.by === "user" && e.body.option !== "hold" && offers.has(e.body.decisionId)) taken.add(e.body.decisionId);
+    else if (e.kind === "decision_resolved" && e.body?.by === "user" && e.body.option !== "hold" && urgent.has(e.body.decisionId)) urgentTaken.add(e.body.decisionId);
     else if (e.kind === "find_state" && (WIDER_KINDS as readonly string[]).includes(e.body?.kind)) {
       const s = wider.get(e.body.kind) ?? new Set<string>();
       s.add(e.body.findId);
@@ -47,8 +57,249 @@ export function offersWeek(events: readonly LoggedEvent[], now: number, zone?: s
     taken: taken.size,
     takenRate: n ? Math.round((taken.size / n) * 1000) / 1000 : 0,
     wider: Object.fromEntries(WIDER_KINDS.map((k) => [k, wider.get(k)?.size ?? 0])) as Record<string, number>,
+    urgent: urgent.size,
+    urgentTaken: urgentTaken.size,
   };
 }
+
+/**
+ * D871: the attention budget (motivation.md: "a handful a day at most, batched, held
+ * overnight"), written once so the check and design/connectors.md §5.2 say the same numbers.
+ *   interruptionsADay  notifications that may sound outside quiet hours, a day: a handful, five
+ *   nightWakes         a "now" note said in quiet hours (only a kind the person said may wake them)
+ *   todoOffersADay     D781's ordinary to-do offer cards a day (OFFER_DAILY)
+ *   offersADay         D453's offers with a find a day (notes, fold-ins, the picks) (OFFERS_A_DAY)
+ * A push of finished tasks alone is the person's own "also when done" (done is level 2): counted
+ * and shown, never inside the interruptions. Since D872 the pusher sends them as one
+ * push at most once an hour, so one push_sent (why done, count n) is one done push, not n.
+ */
+export const ATTENTION_BUDGET = { interruptionsADay: 5, nightWakes: 0, todoOffersADay: OFFER_DAILY, offersADay: OFFERS_A_DAY } as const;
+
+export interface AttentionDay {
+  day: string;
+  /** Notifications that may sound: the pusher's deliveries (estimated) but those of finished tasks alone, "now" notes and a live call's questions. */
+  interruptions: number;
+  /** The pusher's deliveries (estimated: core never logs a send), those of finished tasks alone included. */
+  pushes: number;
+  /** Deliveries of finished tasks alone ("also when done" on), and of offer cards alone (D453: an offer never needs the person). */
+  donePushes: number;
+  offerPushes: number;
+  /** The pushes were read from the Log's push_sent (core logs each send since D871), not replayed. */
+  pushesLogged: boolean;
+  /** The proactive "now" notes (time-sensitive), each its own notification. */
+  nowNotes: number;
+  /** Questions from a live call, which come through at once, also at night (D189). */
+  callQuestions: number;
+  /** "now" notes said in quiet hours. */
+  nightWakes: number;
+  /** Cards that ask the person (no offer, no find's step, no record). */
+  asks: number;
+  /** Tasks that turned to needs-you. */
+  needsYou: number;
+  /** Offer cards in all, the ordinary to-do offer cards, the finds' offers, and the morning notes (one silent notification each). */
+  offers: number;
+  todoOffers: number;
+  findOffers: number;
+  mornings: number;
+  /** Ask notices quiet hours held, and how many of them were still unseen at their end and went out as the one morning push. */
+  heldOvernight: number;
+  deliveredLater: number;
+  /** Tasks that ended done, and those that did with no ask and no needs-you on the way. */
+  done: number;
+  silentDone: number;
+}
+
+/**
+ * D871: a week of what reached the person, per day, from the Log. From the first
+ * `push_sent` on, pushes are read as core logged them; before it (a home on an older Ducter) they
+ * are replayed from the Log by the pusher's rules as they were then (an offer card pushed too)
+ * (push.ts: a decision without a find, or a time's decision_back, unseen in its conversation and
+ * unsettled after PUSH_HOLD_MS; one push per PUSH_COALESCE_MS, the rest wait and go as one; quiet
+ * hours hold every ask to their end and drop a done; a done only with "also when done" on). The
+ * day is the quiet hours' zone (the person's), else the home's.
+ */
+export function attentionWeek(events: readonly LoggedEvent[], o: { now: number; quiet: Quiet | null; done?: boolean; zone?: string; holdMs?: number; coalesceMs?: number }) {
+  const zone = o.zone ?? o.quiet?.tz;
+  const hold = o.holdMs ?? PUSH_HOLD_MS;
+  const coalesce = o.coalesceMs ?? PUSH_COALESCE_MS;
+  const days = new Map<string, AttentionDay>();
+  const dayAt = (at: number) => {
+    const d = dayOf(at, zone);
+    let x = days.get(d);
+    if (!x) days.set(d, (x = { day: d, interruptions: 0, pushes: 0, donePushes: 0, offerPushes: 0, pushesLogged: false, nowNotes: 0, callQuestions: 0, nightWakes: 0, asks: 0, needsYou: 0, offers: 0, todoOffers: 0, findOffers: 0, mornings: 0, heldOvernight: 0, deliveredLater: 0, done: 0, silentDone: 0 }));
+    return x;
+  };
+  const convOf = (stream: string) => (partnerOfStream(stream) !== undefined ? stream : "channel");
+  type Item = { key: string; conv: string; seq: number; at: number; kind: "decision" | "done"; ids: string[]; cleared: number; offer?: boolean };
+  const items: Item[] = [];
+  const asked = new Map<string, boolean>(); // decisions a push could carry → an offer
+  const reads = new Map<string, { seq: number; at: number }[]>();
+  const lastAttention = new Map<string, string>();
+  const askedTasks = new Set<string>();
+  const backToWork = new Map<string, number[]>();
+  let first = Infinity;
+  const firstLogged = events.find((e) => e.kind === "push_sent");
+  const loggedFrom = firstLogged ? Date.parse(firstLogged.ts) : Infinity;
+  for (const e of events) {
+    const at = Date.parse(e.ts);
+    if (!Number.isFinite(at)) continue;
+    first = Math.min(first, at);
+    const b = e.body ?? {};
+    switch (e.kind) {
+      case "decision": {
+        if (typeof b.decisionId !== "string") break;
+        const d = dayAt(at);
+        if (b.offer) {
+          d.offers++;
+          if (isTodoOffer(b)) d.todoOffers++;
+          if (b.findId) d.findOffers++;
+        } else if (!b.findId && !b.record) {
+          d.asks++;
+          if (typeof b.taskId === "string") askedTasks.add(b.taskId);
+        }
+        if (b.findId) break; // D165: a find's step rides in its note
+        if (b.call?.kind === "question") {
+          d.callQuestions++, d.interruptions++;
+          break;
+        }
+        asked.set(b.decisionId, !!b.offer);
+        items.push({ key: `d:${b.decisionId}`, conv: convOf(e.stream), seq: e.seq, at, kind: "decision", ids: [b.decisionId], cleared: Infinity, ...(b.offer ? { offer: true } : {}) });
+        break;
+      }
+      case "push_sent": {
+        // The "now" and passive notes are counted from their notes, a call's question from its card.
+        if (b.why !== "ask" && b.why !== "morning" && b.why !== "done") break;
+        const d = dayAt(at);
+        d.pushes++;
+        if (b.why === "done") d.donePushes++;
+        else d.interruptions++;
+        if (b.offers && b.offers === b.count) d.offerPushes++;
+        if (b.why === "morning") d.deliveredLater += Number(b.count) || 0;
+        break;
+      }
+      case "decision_back":
+        if (b.by === "time" && asked.has(b.decisionId)) {
+          items.push({ key: `d:${b.decisionId}:${e.seq}`, conv: convOf(e.stream), seq: e.seq, at, kind: "decision", ids: [b.decisionId], cleared: Infinity, ...(asked.get(b.decisionId) ? { offer: true } : {}) });
+        }
+        break;
+      case "decision_resolved":
+      case "decision_later":
+        if (typeof b.decisionId === "string") for (const it of items) if (it.ids[0] === b.decisionId && it.cleared === Infinity && it.at <= at) it.cleared = at;
+        break;
+      case "read_receipt": {
+        const l = reads.get(e.stream) ?? [];
+        l.push({ seq: Number(b.upToSeq) || 0, at });
+        reads.set(e.stream, l);
+        break;
+      }
+      case "finds": {
+        if (b.rung === "morning") dayAt(at).mornings++;
+        else if (b.rung === "now") {
+          const d = dayAt(at);
+          d.nowNotes++, d.interruptions++;
+          if (inQuiet(at, o.quiet)) d.nightWakes++;
+        }
+        break;
+      }
+      case "task_state": {
+        const id = typeof b.taskId === "string" ? b.taskId : undefined;
+        if (!id) break;
+        const before = lastAttention.get(id);
+        lastAttention.set(id, b.attention);
+        if (before === b.attention) break;
+        if (b.attention === "needs_you") dayAt(at).needsYou++, askedTasks.add(id);
+        else if (b.attention === "working" || b.attention === "queued") backToWork.set(id, [...(backToWork.get(id) ?? []), at]);
+        else if (b.attention === "done") {
+          const d = dayAt(at);
+          d.done++;
+          if (!askedTasks.has(id)) d.silentDone++;
+        }
+        if ((b.attention === "done" || b.attention === "failed") && o.done) items.push({ key: `t:${id}`, conv: convOf(e.stream), seq: e.seq, at, kind: "done", ids: [id], cleared: Infinity });
+        break;
+      }
+    }
+  }
+  // An item is seen by the first read of its conversation that covers it (D811's per-conversation reads).
+  for (const it of items) {
+    const r = (reads.get(it.conv) ?? []).find((x) => x.seq >= it.seq && x.at >= it.at);
+    if (r) it.cleared = Math.min(it.cleared, r.at);
+    if (it.kind === "done") {
+      const w = (backToWork.get(it.ids[0]!) ?? []).find((t) => t >= it.at);
+      if (w !== undefined) it.cleared = Math.min(it.cleared, w);
+    }
+  }
+  // The pusher's ticks, replayed in time order.
+  const ticks = items.map((it) => it.at + hold).filter((t) => t <= o.now);
+  const pushed = new Set<string>();
+  let lastPush = -Infinity;
+  let heldByQuiet = false;
+  const deliver = (list: Item[], t: number, morning: boolean) => {
+    for (const it of list) pushed.add(it.key);
+    lastPush = t;
+    if (t >= loggedFrom) return; // read from push_sent instead
+    const d = dayAt(t);
+    d.pushes++;
+    if (list.every((it) => it.kind === "done")) d.donePushes++;
+    else d.interruptions++;
+    if (list.every((it) => it.offer)) d.offerPushes++;
+    if (morning) d.deliveredLater += list.length;
+  };
+  const nightHeld = new Set<string>();
+  ticks.sort((a, b) => a - b);
+  for (let i = 0; i < ticks.length; i++) {
+    const t = ticks[i]!;
+    if (i && t === ticks[i - 1]) continue;
+    const ready = items.filter((it) => !pushed.has(it.key) && it.at + hold <= t && it.cleared > t);
+    if (!ready.length) continue;
+    const schedule = (at: number) => {
+      if (at > o.now) return;
+      let j = i + 1;
+      while (j < ticks.length && ticks[j]! < at) j++;
+      ticks.splice(j, 0, at);
+    };
+    if (inQuiet(t, o.quiet)) {
+      for (const it of ready) {
+        if (it.kind === "done") pushed.add(it.key);
+        else if (!nightHeld.has(it.key)) nightHeld.add(it.key), dayAt(t).heldOvernight++;
+      }
+      heldByQuiet ||= ready.some((it) => it.kind === "decision");
+      schedule(quietEndsAt(t, o.quiet) + 1000);
+      continue;
+    }
+    if (heldByQuiet) {
+      heldByQuiet = false;
+      const still = ready.filter((it) => it.kind === "decision");
+      if (still.length) {
+        deliver(still, t, true);
+        continue;
+      }
+    }
+    if (t - lastPush < coalesce) {
+      schedule(lastPush + coalesce);
+      continue;
+    }
+    deliver(ready, t, false);
+  }
+  const list = [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+  for (const d of list) d.pushesLogged = loggedFrom !== Infinity && d.day >= dayOf(loggedFrom, zone);
+  return { days: list, span: first === Infinity ? 0 : Math.max(1, Math.ceil((o.now - first) / DAY)) };
+}
+
+/** D871: each day against the budget: what broke it, by day and kind. */
+export function attentionBreaks(days: readonly AttentionDay[], budget = ATTENTION_BUDGET): string[] {
+  const out: string[] = [];
+  for (const d of days) {
+    if (d.interruptions > budget.interruptionsADay) out.push(`${d.day} interruptions ${d.interruptions} > ${budget.interruptionsADay}`);
+    if (d.nightWakes > budget.nightWakes) out.push(`${d.day} night wakes ${d.nightWakes} > ${budget.nightWakes}`);
+    if (d.todoOffers > budget.todoOffersADay) out.push(`${d.day} to-do offer cards ${d.todoOffers} > ${budget.todoOffersADay}`);
+    if (d.findOffers > budget.offersADay) out.push(`${d.day} offers with a find ${d.findOffers} > ${budget.offersADay}`);
+  }
+  return out;
+}
+
+/** One day on one line, each count named (a result file is read by people). */
+export const attentionLine = (d: AttentionDay) =>
+  `${d.day} interruptions ${d.interruptions} (pushes ${d.pushes - d.donePushes} ${d.pushesLogged ? "logged" : "replayed"}, of offers alone ${d.offerPushes}, now ${d.nowNotes}, calls ${d.callQuestions}, at night ${d.nightWakes}); done pushes ${d.donePushes}; asks ${d.asks}; needs-you ${d.needsYou}; offers ${d.offers} (to-do ${d.todoOffers}, finds ${d.findOffers}); morning notes ${d.mornings}; held overnight ${d.heldOvernight}, delivered later ${d.deliveredLater}; done ${d.done}, silently ${d.silentDone}`;
 
 export interface Hold {
   harness: string;
@@ -207,10 +458,19 @@ export function receiptShapes(j: any): Observed {
     ops: list.length,
     fields: fieldsOf(list),
     receiptField: withField.length,
+    // Mem's own confirmation: `receipt_available: true` at the top (or a nested receipt). False with
+    // read_state "unknown" is Mem saying it has no receipt yet, not a field Ducter misreads.
+    confirmed: withField.filter((o) => o.receipt_available === true || (o.read_receipt && typeof o.read_receipt === "object") || (o.receipt && typeof o.receipt === "object")).length,
     // D595: Mem's contract puts the fields at the top of each op (VERIFIED 0.10.124); a nested one is an older nmem's.
     receiptFields: fieldsOf(withField.map((o) => ("receipt_available" in o ? o : o.read_receipt && typeof o.read_receipt === "object" ? o.read_receipt : o.receipt && typeof o.receipt === "object" ? o.receipt : o))),
     read: list.filter((o) => receiptOf(o)).length,
     states: [...new Set(list.map((o) => receiptOf(o)?.state).filter(Boolean))].join(","),
+    // D913 (VERIFIED on hel 2026-12-08, nmem 0.10.129, Mem Cloud): beside `operations`
+    // (no receipt per op) the same answer lists `outgoing[{message, status, read_recipients,
+    // recipients}]`, a receipt per sent message: the one D619's 已读 reads (outgoingReceipts).
+    messages: Array.isArray(j?.outgoing) ? j.outgoing.length : 0,
+    messageReceipts: Object.keys(outgoingReceipts(j) ?? {}).length,
+    messageStates: [...new Set(Object.values(outgoingReceipts(j) ?? {}).map((r) => r.state))].join(","),
   };
 }
 
@@ -220,6 +480,37 @@ export function inboxSpaceShapes(j: any): Observed & { stuck: number } {
   const states = spaces.map((s) => `${typeof s?.status === "string" ? s.status : "?"}${typeof s?.error_code === "string" ? `:${s.error_code}` : ""}`);
   const stuck = spaces.filter((s) => typeof s?.error_code === "string" && /^cloud_mailbox_\w*_unreconciled$/.test(s.error_code)).length;
   return { spaces: spaces.length, states: [...new Set(states)].join(","), stuck, messages: Array.isArray(j?.messages) ? j.messages.length : 0, refused: inboxRefused(j) ?? null, stuckSpace: !!stuckSpaceIn(j) };
+}
+
+/**
+ * D757 (research/258 item 3): who reads a partner's mailbox, from `connections list` — the
+ * homes (a label names one, D324), the per-place readers (D334's `<label>-in-<space>` contexts, not
+ * homes), and the rest (a task's own session, D494, never offered for 只留这台). `here`: this
+ * connection's label or id, whose advisory last-seen rides along as `hereSeen`.
+ */
+export function bridgeHealthReaders(j: any, agent: string, here?: string): Observed {
+  const conns: any[] = Array.isArray(j?.connections) ? j.connections : [];
+  const homes = new Set<string>();
+  let places = 0;
+  let others = 0;
+  let hereSeen: number | undefined;
+  for (const c of conns) {
+    if (!c || c?.state !== "active") continue;
+    const label = typeof c?.client_label === "string" ? c.client_label : "";
+    if (here && (label === here || c?.connection_id === here)) {
+      const seen = seenAtOf(c, j);
+      if (seen) hereSeen = seen;
+    }
+    if (!label) continue;
+    if (isPlaceReader(label, agent)) {
+      places++;
+    } else if (label === agent || labelHome(label, agent)) {
+      homes.add(label);
+    } else {
+      others++;
+    }
+  }
+  return { readers: conns.filter((c) => c?.state === "active").length, homes: [...homes], places, others, ...(hereSeen ? { hereSeen } : {}) };
 }
 
 /** D449: the 429 as pi would pass it (the body's words), read by Ducter's own reader. */
@@ -405,8 +696,11 @@ const memShapes: Check = {
         const j = r && r.code === 0 ? jsonOf(r.out) : undefined;
         if (!j) return { outcome: "fail", note: `bridge outbox failed or gave no JSON (exit ${r?.code ?? "none"})` };
         const s = receiptShapes(j);
+        // A receipt per sent message is where D619 reads 已读: that passes, whatever the ops say.
+        if ((s.messageReceipts as number) > 0) return { outcome: "pass", observed: s, ...(s.read ? {} : { note: "receipts are per message (outgoing), none per op: Ducter reads the message ones" }) };
         if (!s.ops) return { outcome: "not-yet", observed: s, note: "nothing in the outbox yet: send one message through the partner first" };
         if (!s.receiptField) return { outcome: "not-yet", observed: s, note: "no op carries a read receipt: Mem's server may not give them yet" };
+        if (!s.confirmed) return { outcome: "not-yet", observed: s, note: "Mem has confirmed no read for any sent message yet (receipt_available false): run again after a recipient opens one" };
         return { outcome: s.read ? "pass" : "fail", observed: s, ...(s.read ? {} : { note: "a receipt is there but not where Ducter reads it (receiptOf): fix the parse from these fields" }) };
       },
     },
@@ -424,6 +718,131 @@ const memShapes: Check = {
         if (!j) return { outcome: "fail", note: `bridge inbox gave no JSON (exit ${r?.code ?? "none"})` };
         const s = inboxSpaceShapes(j);
         return { outcome: s.stuck ? "fail" : "pass", observed: s, ...(s.stuck ? { note: `${s.stuck} Space(s) still say a cloud_mailbox_*_unreconciled code` } : {}) };
+      },
+    },
+  ],
+};
+
+/**
+ * D757 (research/258 item 3): the mailbox health, read-only. `connections list` says which
+ * homes read the partner's mailbox (a per-place reader is not a home); `notices status` says whether
+ * Mem also tells the person; each place this home reads is asked (inbox lists, never acknowledges);
+ * the Log says when the last message arrived. Two homes, or a place nobody reads, is the existing
+ * one-fix row — never a revoke or a write from here.
+ */
+const bridgeHealth: Check = {
+  name: "bridge-health",
+  decisions: ["D324", "D334", "D338", "D400"],
+  title: "The mailbox health, read-only: who reads it, which places, when the last message arrived",
+  needs: ["Nowledge Mem signed in on this computer (nmem)", "the home's Bridge connection (Settings › Agent messaging)"],
+  where: "the home that reads the mailbox (hel, the author's Mac, or any home with Bridge on)",
+  minutes: 2,
+  todo: "Nowledge Bridge (D105–D111, D162–D164, D170–D171, D205, D225, D249, `design/bridge.md`)",
+  steps: [
+    {
+      id: "nmem",
+      title: "nmem is here",
+      by: "auto",
+      async run(c) {
+        const bin = nmemBin(c);
+        if (!bin) return { outcome: "fail", note: "nmem isn't on this computer", stop: true };
+        c.memo.nmem = bin;
+        const v = await c.env.run([bin, "--version"], 15_000);
+        const version = /(\d+\.\d+\.\d+\S*)/.exec(`${v?.out ?? ""} ${v?.err ?? ""}`)?.[1] ?? null;
+        return { outcome: v && v.code === 0 ? "pass" : "fail", observed: { version }, ...(v && v.code === 0 ? {} : { stop: true, note: "nmem --version failed" }) };
+      },
+    },
+    {
+      id: "connection",
+      title: "the home's Bridge connection (bridge-connection.json): the identity and the places it reads",
+      by: "auto",
+      async run(c) {
+        const rec = connectionOf(c);
+        if (!rec || typeof rec.connectionId !== "string" || typeof rec.spaceId !== "string" || typeof rec.agentId !== "string") {
+          return { outcome: "not-yet", note: "this home has no Bridge connection: connect it in Settings › Agent messaging first", stop: true };
+        }
+        c.memo.rec = rec;
+        return { outcome: "pass", observed: { wide: !!rec.wide, places: Array.isArray(rec.places) ? rec.places.length : 0, unread: Array.isArray(rec.unread) ? rec.unread.length : 0 } };
+      },
+    },
+    {
+      id: "list",
+      title: "connections list: which homes read this mailbox (a per-place reader is not a home)",
+      by: "auto",
+      async run(c) {
+        const rec = c.memo.rec as any;
+        const h = await nmem(c, ["bridge", "connections", "list", "--help"], 15_000);
+        const activity = !!h && /--include-activity/.test(`${h.out}\n${h.err}`);
+        const base = ["bridge", "connections", "list", "--space-id", rec.spaceId, "--agent-id", rec.agentId];
+        let r = await nmem(c, activity ? [...base, "--include-activity"] : base);
+        if (activity && (!r || r.code !== 0)) r = await nmem(c, base); // an activity read never costs the list
+        const j = r && r.code === 0 ? jsonOf(r.out) : undefined;
+        if (!j) return { outcome: "fail", note: `connections list failed or gave no JSON (exit ${r?.code ?? "none"})` };
+        const s = bridgeHealthReaders(j, rec.agentId, rec.context);
+        c.memo.listObserved = s;
+        const homes = s.homes as string[];
+        if (homes.length > 1) {
+          // The existing one-fix row (D324's 只留这台): read-only here; the person's own tap ends one.
+          return { outcome: "fail", observed: s, note: `${homes.length} homes read this mailbox: ${homes.join(", ")} — keep only one (Settings › Agent messaging, Keep only this one)` };
+        }
+        return { outcome: "pass", observed: s, note: homes.length === 1 ? `one home reads it: ${homes[0]}${Number(s.places) ? `; ${s.places} per-place reader(s)` : ""}` : "no active home connection for the identity here" };
+      },
+    },
+    {
+      id: "notices",
+      title: "notices status: whether Mem also tells the person about mail here (D400's fact)",
+      by: "auto",
+      async run(c) {
+        const rec = c.memo.rec as any;
+        const h = await nmem(c, ["bridge", "notices", "--help"], 15_000);
+        if (!h || !/\bstatus\b/.test(`${h.out}\n${h.err}`)) return { outcome: "pass", observed: { offered: false }, note: "this nmem has no bridge notices status: Mem's own notices are not known here" };
+        const r = await nmem(c, ["--agent-context", rec.context, "bridge", "notices", "status"], 15_000);
+        const j = r && r.code === 0 ? jsonOf(r.out) : undefined;
+        const on = j ? noticesForIn(j, [rec.agentId, rec.context]) : undefined;
+        return { outcome: "pass", observed: { offered: true, ...(on === undefined ? {} : { notices: on }) }, ...(on === true ? { note: "Mem also tells the person about mail here (D400): one message may reach them twice" } : on === undefined ? { note: "notices status gave no answer" } : {}) };
+      },
+    },
+    {
+      id: "places",
+      title: "per-place reachability: each place this home reads answers, and no place is left unread",
+      by: "auto",
+      async run(c) {
+        const rec = c.memo.rec as any;
+        const contexts: string[] = rec.wide ? [rec.context] : [rec.context, ...(Array.isArray(rec.places) ? rec.places.map((p: any) => p.context) : [])];
+        let read = 0;
+        let failed = 0;
+        let stuck = 0;
+        for (const ctx of contexts) {
+          // Read only: `inbox` lists and never acknowledges; nothing is opened (opening records a read).
+          const r = await nmem(c, ["--agent-context", ctx, "bridge", "inbox"], 120_000);
+          const j = r && r.code === 0 ? jsonOf(r.out) : undefined;
+          if (!j) {
+            failed++;
+            continue;
+          }
+          read++;
+          stuck += inboxSpaceShapes(j).stuck;
+        }
+        const refused: string[] = (Array.isArray(rec.unread) ? rec.unread : []).map((u: any) => (typeof u?.spaceLabel === "string" ? u.spaceLabel : "")).filter(Boolean);
+        if (failed || stuck) return { outcome: "fail", observed: { places: contexts.length, read, failed, stuck }, note: `${failed} place read(s) did not answer${stuck ? `; ${stuck} Space(s) still say an …_unreconciled code` : ""}` };
+        if (refused.length) return { outcome: "fail", observed: { places: contexts.length, read, refused: refused.length }, note: `${refused.join(", ")}: nobody reads it here (D334) — the pane says {name} can't get messages sent to it, with Try again` };
+        return { outcome: "pass", observed: { places: contexts.length, read }, note: rec.wide ? "one inbox reads every Space this identity is in" : `${read} place(s) read` };
+      },
+    },
+    {
+      id: "last",
+      title: "the last inbox read: when the last message arrived (the Log), and when Mem last saw this home",
+      by: "auto",
+      async run(c) {
+        const evs = c.env.events(["bridge_msg"], 0);
+        if (!evs) return { outcome: "fail", note: "no Log here: run it on the home (where ~/.ducter/ducter.db is)" };
+        const last = lastArrivalIn(evs);
+        const seen = Number((c.memo.listObserved as any)?.hereSeen) || undefined;
+        return {
+          outcome: "pass",
+          observed: { ...(last ? { lastArrival: last } : {}), ...(seen ? { lastSeen: seen } : {}) },
+          ...(last ? { note: `the last message arrived ${new Date(last).toISOString()}` } : { note: "no message has arrived in this Log yet" }),
+        };
       },
     },
   ],
@@ -449,8 +868,69 @@ const offers: Check = {
         const observed = { ...w, wider: Object.entries(w.wider).map(([k, n]) => `${k}:${n}`), meetsOneInTwenty: w.takenRate >= 0.05 };
         if (!w.offers) return { outcome: "not-yet", observed, note: "no offers in the Log yet" };
         if (w.days < 5) return { outcome: "not-yet", observed, note: `only ${w.days} days of offers: a week is owed` };
-        if (w.perMorning > 3) return { outcome: "fail", observed, note: `${w.perMorning} offers a morning: more than the one or two meant` };
+        // The last three days on their own, so a fix inside the week shows as a trend, not hidden by older days.
+        const recent = offersWeek(ev.filter((e) => Date.parse(e.ts) >= c.env.now() - 3 * 86_400_000), c.env.now());
+        Object.assign(observed, { lastThreePerMorning: recent.perMorning });
+        // D781's time-sensitive ones are said beside the bar: how many, and how many the person took.
+        const besides = w.urgent ? `; besides, ${w.urgent} time-sensitive (taken ${w.urgentTaken})` : "";
+        if (w.perMorning > 3) return { outcome: "fail", observed, note: `${w.perMorning} offers a morning: more than the one or two meant (the last three days: ${recent.perMorning})${besides}` };
         if (w.takenRate < 0.05) return { outcome: "fail", observed, note: `taken up ${w.taken} of ${w.offers}: under the 1-in-20 bar` };
+        return { outcome: "pass", observed, ...(besides ? { note: besides.slice(2) } : {}) };
+      },
+    },
+  ],
+};
+
+/** D871: the push settings in force on this home (push.json; its keys and phones are never read past a count). */
+export function pushSettingsOf(text: string | undefined): { settings: PushSettings; phones: number } {
+  const j = jsonOf(text ?? "") ?? {};
+  const s = j.settings && typeof j.settings === "object" ? j.settings : {};
+  return { settings: effectiveSettings({ quiet: s.quiet ?? null, done: !!s.done, ...(s.quietOff ? { quietOff: true } : {}), ...(s.off ? { off: true } : {}) }), phones: Array.isArray(j.subs) ? j.subs.length : 0 };
+}
+
+const ATTENTION_KINDS = ["push_sent", "decision", "decision_resolved", "decision_later", "decision_back", "read_receipt", "finds", "task_state"];
+
+const attention: Check = {
+  name: "attention-week",
+  decisions: ["D453", "D781"],
+  title: "A week of what reached the person: interruptions a day, nothing at night, asks held overnight and batched, tasks that finished silently",
+  needs: ["a home that has run a week (hel)"],
+  where: "hel (or any home with a week of use)",
+  minutes: 1,
+  todo: "attention-week: run the built check on hel after the next release",
+  steps: [
+    {
+      id: "week",
+      title: "The last 7 days, read from the Log, against the attention budget",
+      by: "auto",
+      async run(c) {
+        const ev = c.env.events(ATTENTION_KINDS, since(c, 7));
+        if (!ev) return noLog();
+        const { settings, phones } = pushSettingsOf(c.env.readText(join(c.env.dataDir, "push.json")));
+        const w = attentionWeek(ev, { now: c.env.now(), quiet: settings.quiet, done: settings.done });
+        const breaks = attentionBreaks(w.days);
+        const sum = (k: keyof AttentionDay) => w.days.reduce((n, d) => n + (d[k] as number), 0);
+        const observed: Observed = {
+          days: w.days.map(attentionLine),
+          pushes: w.days.every((d) => d.pushesLogged) ? "logged" : w.days.some((d) => d.pushesLogged) ? `logged from ${w.days.find((d) => d.pushesLogged)!.day}, replayed before` : "replayed",
+          interruptions: sum("interruptions"),
+          donePushes: sum("donePushes"),
+          offerPushes: sum("offerPushes"),
+          most: w.days.reduce((n, d) => Math.max(n, d.interruptions), 0),
+          asks: sum("asks"),
+          heldOvernight: sum("heldOvernight"),
+          deliveredLater: sum("deliveredLater"),
+          done: sum("done"),
+          silentDone: sum("silentDone"),
+          phones,
+          notificationsOff: !!settings.off,
+          quietHours: settings.quiet ? `${settings.quiet.start}-${settings.quiet.end}` : null,
+          budget: [`interruptions <= ${ATTENTION_BUDGET.interruptionsADay} a day`, `night wakes <= ${ATTENTION_BUDGET.nightWakes}`, `to-do offer cards <= ${ATTENTION_BUDGET.todoOffersADay} a day`, `offers <= ${ATTENTION_BUDGET.offersADay} a day`],
+          breaks,
+        };
+        if (!w.days.length) return { outcome: "not-yet", observed, note: "nothing reached the person in the Log yet" };
+        if (w.span < 5) return { outcome: "not-yet", observed, note: `only ${w.span} days in the Log: a week is owed` };
+        if (breaks.length) return { outcome: "fail", observed, note: `${breaks.length} over the budget: ${breaks.slice(0, 3).join("; ")}` };
         return { outcome: "pass", observed };
       },
     },
@@ -1026,6 +1506,6 @@ const workerBrowser: Check = {
 };
 
 /** Every owed check, the riskiest first (research/194 §2, research/201). */
-export const CHECKS: readonly Check[] = [errand, payWords, workerBrowser, firstAnswerCheck, freeKey, limitHit, loops, memShapes, talk, offers, addFolder, poppler, iosDevice, miniWindow, pkgLine];
+export const CHECKS: readonly Check[] = [errand, payWords, workerBrowser, firstAnswerCheck, freeKey, limitHit, loops, memShapes, bridgeHealth, talk, offers, attention, addFolder, poppler, iosDevice, miniWindow, pkgLine];
 
 export const checkNamed = (name: string) => CHECKS.find((c) => c.name === name);

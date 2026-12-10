@@ -116,12 +116,24 @@ func (a *App) tileRowOpt(c *ui.Context, key string, tile func(), title, line str
 }
 
 func (a *App) tileRowFull(c *ui.Context, key string, tile func(), title, line string, tone sideTone, control func(), oneLine bool) {
+	a.tileRowOn(c, key, tile, false, title, line, tone, control, oneLine)
+}
+
+// tileRowBare is tileRow with no tile column when there is no art: the words start on the
+// card's text edge (D501, Batch B's 更多 rows), never beside an empty gutter.
+func (a *App) tileRowBare(c *ui.Context, key string, tile func(), title, line string, control func()) {
+	a.tileRowOn(c, key, tile, true, title, line, sideMuted, control, false)
+}
+
+func (a *App) tileRowOn(c *ui.Context, key string, tile func(), bare bool, title, line string, tone sideTone, control func(), oneLine bool) {
 	t := a.T
 	a.sep(c)
 	el := ui.Row(c.Key("trow:"+key)).Gap(t.S3).Padding(t.S4, t.S5).MinHeight(64).AlignItems(ui.Center)
 	control = a.sfControl(a.sfMark(c, el, title), control) // D663
 	el.Children(func() {
-		a.tileCol(c, tile)
+		if !bare || tile != nil {
+			a.tileCol(c, tile)
+		}
 		a.wordsThenControl(c, func() {
 			if title != "" {
 				tx := uiText(c, keepClauses(title)).FontSize(t.MD).FontWeight(700).LineHeight(a.leading(1.4))
@@ -135,6 +147,34 @@ func (a *App) tileRowFull(c *ui.Context, key string, tile func(), title, line st
 					ink = a.sideInk(tone)
 				}
 				uiText(c, keepClauses(line)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink)
+			}
+		}, control)
+	})
+}
+
+// tileRowTip is tileRow whose one line keeps a shortened value (a folder's path, D847),
+// the whole of it in the tooltip: the row stays one line. The tile column stays, as every row of
+// an accounts group: a row without a mark starts on the head's text edge, never on the padding.
+func (a *App) tileRowTip(c *ui.Context, key string, tile func(), title, line, tip string, tone sideTone, control func()) {
+	t := a.T
+	a.sep(c)
+	el := ui.Row(c.Key("trow:"+key)).Gap(t.S3).Padding(t.S4, t.S5).MinHeight(64).AlignItems(ui.Center)
+	control = a.sfControl(a.sfMark(c, el, title), control) // D663
+	el.Children(func() {
+		a.tileCol(c, tile)
+		a.wordsThenControl(c, func() {
+			if title != "" {
+				uiText(c, keepClauses(title)).FontSize(t.MD).FontWeight(700).LineHeight(a.leading(1.4))
+			}
+			if line != "" {
+				ink := t.InkMuted
+				if tone != sideMuted {
+					ink = a.sideInk(tone)
+				}
+				tx := uiText(c, keepClauses(line)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).SingleLine()
+				if tip != "" {
+					tx.Tooltip(tip)
+				}
 			}
 		}, control)
 	})
@@ -285,7 +325,9 @@ func (a *App) footRow(c *ui.Context, key, note string, actions func()) {
 	t := a.T
 	a.sep(c)
 	ui.Row(c.Key("foot:"+key)).Gap(t.S3).Padding(t.S3, t.S5, t.S4, t.S5).MinHeight(56).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(40).Shrink(0)
+		if !a.settings.bareCol {
+			ui.Box(c).Width(40).Shrink(0)
+		}
 		if actions == nil {
 			uiText(c, keepClauses(note)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Grow(1).Basis(0).MinWidth(0)
 			return
@@ -309,7 +351,9 @@ func (a *App) confirmRow(c *ui.Context, key, ask, keep, goLabel, about string) (
 	var k, g bool
 	a.sep(c)
 	ui.Row(c.Key("confirm:"+key)).Gap(t.S3).Padding(t.S3, t.S5, t.S4, t.S5).MinHeight(56).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(40).Shrink(0)
+		if !a.settings.bareCol {
+			ui.Box(c).Width(40).Shrink(0)
+		}
 		uiText(c, ask).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.Ink).Grow(1).Basis(0).MinWidth(0)
 		ui.Row(c).Shrink(0).Gap(t.S1).AlignItems(ui.Center).Children(func() {
 			k = a.quietButton(c, "confirm-keep:"+key, keep, about, false, 0)
@@ -423,6 +467,13 @@ func (a *App) glyphTile(c *ui.Context, size float32, draw func(p *ui.Painter, r 
 // addRow is a group's add row (D273): a drawn ＋ in the tile column with
 // no tile under it, the title, one line; the whole row is the button.
 func (a *App) addRow(c *ui.Context, key, title, line string) bool {
+	return a.addRowIn(c, key, title, line, a.T.S5, 40)
+}
+
+// addRowEdge is an add row whose words sit on the group's text edge, exactly like its rows and the
+// web's AddRow (D847, the source tiles): the ＋ fills the tile column, never a bare slot
+// before the words.
+func (a *App) addRowEdge(c *ui.Context, key, title, line string) bool {
 	t := a.T
 	a.sep(c)
 	b := ui.Row(c.Key("add:"+key)).Gap(t.S3).Padding(t.S4, t.S5).MinHeight(60).AlignItems(ui.Center).
@@ -432,7 +483,39 @@ func (a *App) addRow(c *ui.Context, key, title, line string) bool {
 		b.Focus()
 	}
 	b.Children(func() {
-		a.tileCol(c, func() { a.glyph(c, 18, drawPlus(t.InkSoft)) })
+		a.tileCol(c, a.glyphTile(c, 18, drawPlus(t.InkSoft)))
+		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).AccessHidden(true).Children(func() {
+			uiText(c, keepClauses(title)).FontSize(t.MD).FontWeight(700).LineHeight(a.leading(1.4))
+			if line != "" {
+				uiText(c, keepClauses(line)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted)
+			}
+		})
+	})
+	return b.Clicked()
+}
+
+// agentAddRow is the add row under an agent's own rows (D820, another account): no side
+// inset and the ＋ in a column as wide as the agent row's coin, so the ＋ centres on the coin
+// above it and the title starts on the agent's name.
+func (a *App) agentAddRow(c *ui.Context, key, title, line string) bool {
+	return a.addRowIn(c, key, title, line, 0, agentCoin)
+}
+
+// agentCoin is an agent row's coin (agentRow) and its add row's ＋ column.
+const agentCoin = 36
+
+// addRowIn is the add row on a given side inset, its ＋ centred in a column col wide.
+func (a *App) addRowIn(c *ui.Context, key, title, line string, padX, col float32) bool {
+	t := a.T
+	a.sep(c)
+	b := ui.Row(c.Key("add:"+key)).Gap(t.S3).Padding(t.S4, padX).MinHeight(60).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(title).Focusable()
+	a.rowHover(c, b, groundNeutral(), false) // D529
+	if a.sfMark(c, b, title) {               // D663
+		b.Focus()
+	}
+	b.Children(func() {
+		ui.Row(c).Width(col).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Children(func() { a.glyph(c, 18, drawPlus(t.InkSoft)) })
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).AccessHidden(true).Children(func() {
 			uiText(c, keepClauses(title)).FontSize(t.MD).FontWeight(700).LineHeight(a.leading(1.4))
 			if line != "" {
@@ -446,24 +529,53 @@ func (a *App) addRow(c *ui.Context, key, title, line string) bool {
 // openRow is a tile row that opens more under it (a service of a
 // connection, a step of a setup): its tile, words and chevron are the
 // button; a control (a switch) may stand at the right edge apart from it.
-// It reports a click on the button.
+// It reports a click on the button. Settings sweep 2: its line is the closed
+// row's state, so it goes while the row is open (what opens under it says it);
+// the web's OpenRow does the same.
 func (a *App) openRow(c *ui.Context, key string, tile func(), title, line string, lineInk ui.Color, open bool, control func()) bool {
-	return a.openRowOn(c, key, tile, false, title, line, "", lineInk, open, control)
+	return a.openRowOn(c, key, tile, false, title, line, "", lineInk, open, false, control)
+}
+
+// openRowKept is openRow whose line stays while open: a line that names the row
+// (Accounts' Slack / Slack bot) or says what nothing under it repeats (做事的's
+// allowance, said once). The web's OpenRow keep.
+func (a *App) openRowKept(c *ui.Context, key string, tile func(), title, line string, lineInk ui.Color, open bool, control func()) bool {
+	return a.openRowOn(c, key, tile, false, title, line, "", lineInk, open, true, control)
 }
 
 // openRowOn is openRow; bare (D582) draws no tile column, so a list with no
 // mark to draw (Memory's 你喜欢的做法) keeps its titles on the text edge, as
 // a headRow with no tile does (D501). fact (D710) is a quiet second line under
 // the line (a corrected memory's 改过了 · day), drawn only when it has words.
-func (a *App) openRowOn(c *ui.Context, key string, tile func(), bare bool, title, line, fact string, lineInk ui.Color, open bool, control func()) bool {
+// keep holds the line while open (openRowKept); otherwise it goes then.
+func (a *App) openRowOn(c *ui.Context, key string, tile func(), bare bool, title, line, fact string, lineInk ui.Color, open, keep bool, control func()) bool {
+	return a.openRowAt(c, key, tile, bare, title, line, fact, lineInk, open, keep, false, control)
+}
+
+// openRowEnd is openRow with its chevron at the row's trailing edge (Settings P2, ui.md
+// row-as-action), on the same line as 伙伴们's actRow rows draw theirs: 伙伴 / Partner's
+// 默认用什么想事情, 做事的 and 更多's rows, which stand under those. The web's OpenRow end.
+func (a *App) openRowEnd(c *ui.Context, key string, tile func(), bare bool, title, line string, open, keep bool) bool {
+	return a.openRowAt(c, key, tile, bare, title, line, "", a.T.InkMuted, open, keep, true, nil)
+}
+
+func (a *App) openRowAt(c *ui.Context, key string, tile func(), bare bool, title, line, fact string, lineInk ui.Color, open, keep, end bool, control func()) bool {
 	t := a.T
+	if open && !keep {
+		line = ""
+	}
 	a.sep(c)
 	clicked := false
-	outer := ui.Row(c.Key("orow:"+key)).Gap(t.S3).Padding(t.S2, t.S5, t.S2, t.S4).MinHeight(64).AlignItems(ui.Center)
+	right := t.S5
+	if end {
+		// The button's own S2 padding plus this puts the chevron on actRow's S5 edge.
+		right = t.S5 - t.S2
+	}
+	outer := ui.Row(c.Key("orow:"+key)).Gap(t.S3).Padding(t.S2, right, t.S2, t.S4).MinHeight(64).AlignItems(ui.Center)
 	landed := a.sfMark(c, outer, title) // D663
 	outer.Children(func() {
 		b := ui.Row(c.Key("orow-b:"+key)).Grow(1).Basis(0).MinWidth(0).Gap(t.S3).Padding(t.S2, t.S2).Radius(t.RadiusMD).AlignItems(ui.Center).
-			Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(title + ", " + line).Expanded(open).Focusable()
+			Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(title + ", " + strings.ReplaceAll(line, "\n", ", ")).Expanded(open).Focusable()
 		a.rowHover(c, b, groundNeutral(), false) // D529
 		if landed {
 			b.Focus()
@@ -475,15 +587,24 @@ func (a *App) openRowOn(c *ui.Context, key string, tile func(), bare bool, title
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).AccessHidden(true).Children(func() {
 				ui.Row(c).Gap(t.S1).AlignItems(ui.Center).Children(func() {
 					uiText(c, keepClauses(title)).FontSize(t.MD).FontWeight(700).LineHeight(a.leading(1.4)).SingleLine().Shrink(1).MinWidth(0)
-					a.glyph(c, 12, drawChevron(t.InkMuted, open))
+					if !end {
+						a.glyph(c, 12, drawChevron(t.InkMuted, open))
+					}
 				})
-				if line != "" {
-					uiText(c, line).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(lineInk).SingleLine()
+				// The settings sweep: a line of several facts (做事的's allowance per agent) is
+				// one fact per line, each kept whole, never one run-on line cut at the edge.
+				for _, l := range strings.Split(line, "\n") {
+					if l != "" {
+						uiText(c, l).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(lineInk).SingleLine()
+					}
 				}
 				if fact != "" {
 					uiText(c, fact).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).SingleLine()
 				}
 			})
+			if end {
+				a.glyph(c, 12, drawChevron(t.InkMuted, open))
+			}
 		})
 		clicked = b.Clicked()
 		if control != nil {
@@ -491,6 +612,27 @@ func (a *App) openRowOn(c *ui.Context, key string, tile func(), bare bool, title
 		}
 	})
 	return clicked
+}
+
+// actRow is a row whose whole body is the act (Batch B: 伙伴们's rows open
+// that partner's edit in place; the tail holds 正在聊 and the chevron at the
+// trailing edge). Drawn inside a group's row column; the tile column, the
+// words and the tail are the caller's (a partner's stone, its line with the
+// agent's coin, and what stands at its end). open is the row's opened state,
+// for a reader. The web's RowAct (controls.tsx).
+func (a *App) actRow(c *ui.Context, key, label string, tile func(), words func(), tail func(), open bool) bool {
+	t := a.T
+	b := ui.Row(c.Key("arow:" + key)).Grow(1).Basis(0).MinWidth(0).Gap(t.S3).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(label).Expanded(open).Focusable()
+	a.rowHover(c, b, groundNeutral(), false) // D529
+	b.Children(func() {
+		a.tileCol(c, tile)
+		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).AccessHidden(true).Children(words)
+		if tail != nil {
+			ui.Row(c).Shrink(0).Gap(t.S2).AlignItems(ui.Center).Children(tail)
+		}
+	})
+	return b.Clicked()
 }
 
 // quietTag is a short state word at a row's right edge (即将推出 / Coming

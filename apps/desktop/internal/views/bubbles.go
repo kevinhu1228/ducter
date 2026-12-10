@@ -94,10 +94,10 @@ func (a *App) bare(r row) bool {
 	case e.User != nil:
 		return true
 	case e.AI != nil:
-		return e.AI.Cal == nil && len(a.replyTasks(e)) == 0 && len(a.notedFor(e)) == 0 && a.S.RecalledFor(e.Event.Seq) == nil
+		return e.AI.Cal == nil && len(a.replyTasks(e)) == 0 && len(a.notedFor(e)) == 0 && len(a.setLinesFor(e)) == 0 && a.S.RecalledFor(e.Event.Seq) == nil
 	case e.Job != nil:
 		st := e.Job.Status
-		if len(a.notedFor(e)) > 0 || e.Job.Ack == nil {
+		if len(a.notedFor(e)) > 0 || len(a.setLinesFor(e)) > 0 || e.Job.Ack == nil {
 			return false
 		}
 		if st == nil {
@@ -192,6 +192,14 @@ func (a *App) answeredWordsAbout(d *store.DecisionState, named string) string {
 		return a.L.T("decision.resolved.default")
 	case by == "said": // D499: Ducter said Go for them, under what they said
 		return a.L.T("decision.resolved.said")
+	case by == "standin": // D965: answered as they said (taken back: theirs again)
+		if a.S.TakenBack(d.DecisionID) {
+			return a.L.T("standin.back")
+		}
+		if d.Resolved != nil && d.Resolved.Standin != nil && d.Resolved.Standin.Default != nil {
+			return a.L.T("standin.default.went", text) // D967 phase 2
+		}
+		return a.L.T("standin.resolved.by", firstNonEmpty(a.S.PersonaName, "Ducter"), text) // D967: who answered
 	case opt == "go" && d.Resolved != nil && d.Resolved.Always: // D601: Go, and Always do this
 		return a.L.T("always.resolved", a.goLabel(d))
 	}
@@ -206,6 +214,9 @@ func (a *App) answeredWordsAbout(d *store.DecisionState, named string) string {
 	case opt == "hold":
 		return a.L.T("decision.resolved.hold")
 	}
+	if d.AfterGo != "" { // D950: what the person's own Go also did (an Auto file's yes, recorded for the gate)
+		return a.L.T("decision.resolved.also", a.L.T("decision.resolved.go", a.goLabel(d)), d.AfterGo)
+	}
 	return a.L.T("decision.resolved.go", a.goLabel(d))
 }
 
@@ -218,6 +229,10 @@ func (a *App) answeredLineAbout(c *ui.Context, d *store.DecisionState, named str
 	t := a.T
 	if d.Resolved != nil && d.Resolved.MsgSeq != 0 {
 		return // D236: answered by a reply: its words show as that bubble, not here
+	}
+	if d.Resolved != nil && d.Resolved.By == "standin" && d.Resolved.Standin != nil && !a.S.TakenBack(d.DecisionID) {
+		a.standInAnswered(c, d, named) // D967: the partner's side, under its question
+		return
 	}
 	ui.Row(c.Key("said:"+d.DecisionID)).Padding(0, t.S2, 0, 0).Children(func() {
 		ui.Spacer(c)
@@ -243,7 +258,12 @@ func (a *App) decisionTray(c *ui.Context, d *store.DecisionState, task *store.Ta
 		card.Children(func() {
 			var foot func()
 			if details {
-				foot = func() { a.detailsToggle(c, key, task.Title()) }
+				// #379: a Keep's own ask has no task: its Details are about the Keep.
+				detAbout := about
+				if task != nil {
+					detAbout = task.Title()
+				}
+				foot = func() { a.detailsToggle(c, key, detAbout) }
 			}
 			a.decideRow(c, d, about, t.ControlSM, t.Surface, nil, func() {
 				if d.Cal == nil {

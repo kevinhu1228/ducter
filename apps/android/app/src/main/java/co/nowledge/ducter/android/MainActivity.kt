@@ -26,10 +26,12 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
+import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -72,6 +74,9 @@ class MainActivity : ComponentActivity() {
 
     private var loaded: String? = null
     private var phase = "loading" // loading · ready · unreachable
+    /** Whether the ready page currently has a layer or parent level to step back to (null = older home). */
+    private var pageCanBack: Boolean? = null
+    private lateinit var backCallback: OnBackPressedCallback
     private var bridgeFor: String? = null
     private var docStart: ScriptHandler? = null
     private var fold: Fold? = null
@@ -80,6 +85,18 @@ class MainActivity : ComponentActivity() {
     private var helloed = false
     private val quietBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private var insets = IntArray(4) // top, right, bottom, left, in CSS px
+    private var insetKey: InsetKey? = null
+    private var barsPx = IntArray(4) // top, right, bottom, left
+    private var imePx = 0
+    private val applyWindowInsets = LatestFrame(post = { root.postOnAnimation(it) }) {
+        val b = barsPx
+        (web.layoutParams as FrameLayout.LayoutParams).bottomMargin = imePx
+        web.requestLayout()
+        card.setPadding(b[3] + Pebble.dp(this@MainActivity, 12), 0, b[1] + Pebble.dp(this@MainActivity, 12), maxOf(b[2], imePx) + Pebble.dp(this@MainActivity, 12))
+        homeCard.setPadding(card.paddingLeft, 0, card.paddingRight, card.paddingBottom)
+        applyOverlayInsets(b[0], b[2], b[3], b[1])
+        pushInsets()
+    }
     private var connect: ConnectView? = null
     // D305: hold to talk and read aloud (Voice.kt).
     private lateinit var voice: Voice
@@ -119,22 +136,27 @@ class MainActivity : ComponentActivity() {
             addView(homeCard, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
         }
         setContentView(root)
+        applyPaper() // D758: the chosen paper's background and system-bar icons from the first frame
         watchInsets()
         watchFold()
         watchUpdates()
         // D238: the phone's switch, a loan's end, 停下 on the pill: a `ducterhandset` event on the page.
         Handset.listener = { ev -> js("dispatchEvent(new CustomEvent('ducterhandset',{detail:$ev}))") }
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        backCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (overlay != null) return leave()
                 // D573: the page takes Back first: the sheet, viewer or menu on top closes, else the
-                // place goes up a level; at the top ("0") Back leaves, as in any app. A page without
-                // ducterBack (an older home) answers "null": its routes are history entries.
+                // place goes up a level (including Conversation -> Partners on multi-partner phones);
+                // at the top ("0") Back leaves, as in any app. A page without ducterBack (an older
+                // home) answers "null": its routes are history entries.
                 web.evaluateJavascript("window.ducterBack?(window.ducterBack()?1:0):null") { took ->
-                    when (took) {
-                        "1" -> {}
-                        "0" -> leave()
-                        else -> if (web.canGoBack()) web.goBack() else leave()
+                    when (NativeFeel.backResult(took)) {
+                        NativeFeel.BackResult.CONSUMED -> {}
+                        NativeFeel.BackResult.LEAVE -> {
+                            pageCanBack = false
+                            leave()
+                        }
+                        NativeFeel.BackResult.FALLBACK_HISTORY -> if (web.canGoBack()) web.goBack() else leave()
                     }
                 }
             }
@@ -142,9 +164,10 @@ class MainActivity : ComponentActivity() {
             private fun leave() {
                 isEnabled = false
                 onBackPressedDispatcher.onBackPressed()
-                isEnabled = true
+                syncBack()
             }
-        })
+        }
+        onBackPressedDispatcher.addCallback(this, backCallback)
         ShortcutManagerCompat.setDynamicShortcuts(this, listOf(
             ShortcutInfoCompat.Builder(this, "check-update")
                 .setShortLabel(getString(R.string.update_check))
@@ -197,6 +220,7 @@ class MainActivity : ComponentActivity() {
         ShareSender.drainSoon(this)
         web.removeCallbacks(lookEvery)
         web.postDelayed(lookEvery, 30_000)
+        syncBack()
     }
 
     // MARK: the page
@@ -206,8 +230,40 @@ class MainActivity : ComponentActivity() {
      * (Store.look), in this phone's light or dark, else Pebble's own @color/bg.
      */
     private fun paper(): Int {
+        // D758: the paper the page draws, which is this device's forced light/dark when it has one;
+        // the phone's own light/dark only when the page follows it.
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        return store.look?.bg(night) ?: Pebble.color(this, R.color.bg)
+        val dark = when (store.lookPaper) {
+            "light" -> false
+            "dark" -> true
+            else -> night
+        }
+        return store.look?.bg(dark) ?: pebblePaper(dark)
+    }
+
+    /** Pebble's own paper for a paper, forced or not (the resources' night set chosen by `dark`). */
+    private fun pebblePaper(dark: Boolean): Int {
+        val cfg = android.content.res.Configuration(resources.configuration)
+        cfg.uiMode = (cfg.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (dark) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO)
+        return ContextCompat.getColor(createConfigurationContext(cfg), R.color.bg)
+    }
+
+    /**
+     * D758: the app's own bars and ground wear the page's paper: the window, the root and the web
+     * view's paper, and the status/navigation bar icons dark on a light paper, light on a dark one,
+     * never decided by the phone's own light/dark when the page has forced a paper.
+     */
+    private fun applyPaper() {
+        val bg = paper()
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bg))
+        root.setBackgroundColor(bg)
+        web.setBackgroundColor(bg)
+        val light = NativeFeel.lightPaper(bg)
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -287,6 +343,8 @@ class MainActivity : ComponentActivity() {
             root.addView(web, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             bridgeFor = null
             loaded = null
+            pageCanBack = null
+            syncBack()
             at?.let { load(it) }
             return true
         }
@@ -361,6 +419,7 @@ class MainActivity : ComponentActivity() {
         if (url == loaded) return
         loaded = url
         phase = "loading"
+        pageCanBack = null
         reached = false
         web.alpha = 0f
         setOverlay(loadingView(this))
@@ -463,6 +522,7 @@ class MainActivity : ComponentActivity() {
         token = null
         showHomeLine(null)
         loaded = null
+        pageCanBack = null
         web.stopLoading()
         web.loadUrl("about:blank")
         web.clearHistory()
@@ -483,6 +543,13 @@ class MainActivity : ComponentActivity() {
         if (v != null) {
             root.addView(v, 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             relayout()
+        }
+        syncBack()
+    }
+
+    private fun syncBack() {
+        if (::backCallback.isInitialized) {
+            backCallback.isEnabled = NativeFeel.interceptBack(overlay != null, phase, pageCanBack)
         }
     }
 
@@ -515,7 +582,11 @@ class MainActivity : ComponentActivity() {
 
     private fun shim(): String {
         val info = JSONObject().put("platform", "android").put("version", Versions.bare(BuildConfig.VERSION_NAME)).put("appId", packageName).put("voice", 1)
-        return """(()=>{const b=window.ducterAndroid;if(!b||window.ducterBridge)return;const p=new Map();let n=0;
+        // #395: the main frame only. A frame inside the page (a page the file viewer shows, sandboxed
+        // with an opaque origin) matches no origin rule, so neither this nor ducterAndroid reaches it
+        // (Chromium's OriginMatcher matches an opaque origin's empty URL to nothing); should one ever
+        // match, it gets no bridge here and its messages are dropped (isMain below).
+        return """(()=>{if(window.top!==window){try{delete window.ducterAndroid}catch(e){}return;}const b=window.ducterAndroid;if(!b||window.ducterBridge)return;const p=new Map();let n=0;
 b.onmessage=(e)=>{try{const d=JSON.parse(e.data);const f=p.get(d.id);if(!f)return;p.delete(d.id);d.error?f[1](new Error(d.error)):f[0](d.r)}catch{}};
 window.ducterBridge=Object.freeze({postMessage:(m)=>new Promise((res,rej)=>{const id=++n;p.set(id,[res,rej]);b.postMessage(JSON.stringify({id,m}))})});
 window.ducterNative=Object.freeze($info);})();"""
@@ -573,10 +644,19 @@ window.ducterNative=Object.freeze($info);})();"""
             // #302: the home's active look (both papers), or none for Pebble: kept for the next open, worn now.
             "look" -> {
                 store.look = Look.from(m.optString("light").takeIf { it.isNotEmpty() }, m.optString("dark").takeIf { it.isNotEmpty() })
-                val bg = paper()
-                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bg))
-                root.setBackgroundColor(bg)
-                web.setBackgroundColor(bg)
+                applyPaper()
+                answer(null)
+            }
+            // D758: the page's paper setting (forced light/dark, or the phone's): the bars and the
+            // ground follow it at once, and it is kept for the next open's first frame.
+            "paper" -> {
+                store.lookPaper = NativeFeel.paperMode(m.optString("paper"))
+                applyPaper()
+                answer(null)
+            }
+            "back" -> {
+                pageCanBack = m.optBoolean("can", true)
+                syncBack()
                 answer(null)
             }
             "update.check" -> { checkNow(); answer(null) }
@@ -594,6 +674,16 @@ window.ducterNative=Object.freeze($info);})();"""
                 answer(if (tok != null && id != null) JSONObject().put("token", tok).put("deviceId", id).put("name", store.deviceName ?: "").put("personaName", store.personaName) else JSONObject())
             }
             "log" -> answer(null)
+            // #395: a link clicked in a page the file viewer shows (a sandboxed frame with an opaque
+            // origin, which this bridge never reaches: the page asked this page, which checked it).
+            // On the phone, never inside the app. Web and mail only.
+            "open" -> {
+                val s = m.optString("url")
+                val u = if (s.length in 1..2048) Uri.parse(s) else null
+                val ok = u != null && u.scheme?.lowercase() in setOf("http", "https", "mailto") && !isOurs(u)
+                if (ok) openOutside(u!!)
+                answer(JSONObject().put("ok", ok))
+            }
             // D238: 用这台手机 / Use this phone. What the app can do, the guide's settings pages,
             // and one call from the home (relayed by the page), answered when it is done.
             "handset.state" -> answer(Handset.state(this))
@@ -661,16 +751,19 @@ window.ducterNative=Object.freeze($info);})();"""
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, wi ->
             val bars = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = wi.getInsets(WindowInsetsCompat.Type.ime())
-            val d = resources.displayMetrics.density
-            val bottom = if (ime.bottom > 0) 0 else bars.bottom
-            insets = intArrayOf((bars.top / d).toInt(), (bars.right / d).toInt(), (bottom / d).toInt(), (bars.left / d).toInt())
-            (web.layoutParams as FrameLayout.LayoutParams).bottomMargin = ime.bottom
-            web.requestLayout()
-            card.setPadding(bars.left + Pebble.dp(this, 12), 0, bars.right + Pebble.dp(this, 12), maxOf(bars.bottom, ime.bottom) + Pebble.dp(this, 12))
-            homeCard.setPadding(card.paddingLeft, 0, card.paddingRight, card.paddingBottom)
-            applyOverlayInsets(bars.top, bars.bottom, bars.left, bars.right)
-            pushInsets()
-            web.post { pushFold() }
+            val key = InsetKey(bars.top, bars.right, bars.bottom, bars.left, ime.bottom, resources.displayMetrics.density)
+            if (key != insetKey) {
+                insetKey = key
+                barsPx = intArrayOf(bars.top, bars.right, bars.bottom, bars.left)
+                imePx = ime.bottom
+                val d = resources.displayMetrics.density
+                val bottom = if (ime.bottom > 0) 0 else bars.bottom
+                insets = intArrayOf((bars.top / d).toInt(), (bars.right / d).toInt(), (bottom / d).toInt(), (bars.left / d).toInt())
+                // An IME animation can report the same frame repeatedly. Apply only the latest
+                // values once per display frame; watchFold's own layout listener reports a real
+                // fold change, so an inset notification never pushes fold state by itself.
+                applyWindowInsets.request()
+            }
             wi
         }
     }

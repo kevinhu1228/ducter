@@ -19,7 +19,7 @@ func TestDayAfterRecap(t *testing.T) {
 		app, _ := iaApp(t, lang)
 		app.Status = client.Connected
 		now := time.Now().UTC().Format(time.RFC3339Nano)
-		text := map[i18n.Lang]string{i18n.ZH: "昨天我们把登录页的跳转修好了，也给 CI 开了看守。", i18n.EN: "Yesterday we fixed the login redirect and started looking after CI."}[lang]
+		text := map[i18n.Lang]string{i18n.ZH: "昨天我们把登录页的跳转修好了，也给 CI 开了个 Auto。", i18n.EN: "Yesterday we fixed the login redirect and started an Auto for CI."}[lang]
 		items := []protocol.DayAfterItem{
 			{Kind: "task", ID: "t_login", Title: map[i18n.Lang]string{i18n.ZH: "修好登录页的跳转", i18n.EN: "Fix the login redirect"}[lang]},
 			{Kind: "keep", ID: "kp_ci", Title: map[i18n.Lang]string{i18n.ZH: "每天早上看 CI", i18n.EN: "Look at CI each morning"}[lang]},
@@ -35,8 +35,8 @@ func TestDayAfterRecap(t *testing.T) {
 		tt.Frame()
 		all := strings.Join(tt.Texts(), "\n")
 		want := map[i18n.Lang][]string{
-			i18n.ZH: {text, "做完了「修好登录页的跳转」", "开始看守「每天早上看 CI」", "连上了 Gmail", "要不要我每天早上给你一句话？", "好，每天早上", "不用"},
-			i18n.EN: {text, "Finished “Fix the login redirect”", "Started looking after “Look at CI each morning”", "Connected Gmail", "Want me to say one line each morning?", "Yes, each morning", "No thanks"},
+			i18n.ZH: {text, "做完了「修好登录页的跳转」", "「每天早上看 CI」开始跑了", "连上了 Gmail", "要不要我每天早上给你一句话？", "好，每天早上", "不用"},
+			i18n.EN: {text, "Finished “Fix the login redirect”", "Started “Look at CI each morning”", "Connected Gmail", "Want me to say one line each morning?", "Yes, each morning", "No thanks"},
 		}[lang]
 		for _, s := range want {
 			if !strings.Contains(all, s) {

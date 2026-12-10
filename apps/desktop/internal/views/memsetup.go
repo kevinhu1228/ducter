@@ -10,7 +10,6 @@ package views
 
 import (
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -40,6 +39,10 @@ type setupStepView struct {
 	Account     bool
 	// D705 (issue 284): pick: the "Only me" places the person chooses between (no single action).
 	Choices []protocol.BridgeSpace
+	// D755 (D705 (4)): a done place step with several places: 换个地方 reveals the rows.
+	Change bool
+	// Current is the place in use now: its row is checked in the 换个地方 list.
+	Current string
 	// Checking: the next step while a look again is under way: its mark is the spinner; its words
 	// and action stay.
 	Checking bool
@@ -111,7 +114,12 @@ func memStepNmem(m *protocol.MemView, b *protocol.BridgeView, home, why string) 
 		case b.CanRun:
 			s.Line, s.Act, s.Label = mwp("bridge.mem.install", home), "install", "bridge.mem.install.go"
 		case b.Cmd != "":
-			s.Line, s.Act, s.Cmd = mwp("memsetup.nmem.run", home), "copy", b.Cmd
+			// Settings P2: the line names what the line installs (pipx, the small tool Mem goes in with).
+			key := "memsetup.nmem.run"
+			if b.Need == "pipx" {
+				key = "memsetup.nmem.pipx"
+			}
+			s.Line, s.Act, s.Cmd = mwp(key, home), "copy", b.Cmd
 		default:
 			s.Line, s.Act, s.Label = mwp("memsetup.nmem.how", home), "check_again", "mem.health.again"
 		}
@@ -217,7 +225,7 @@ func memStepSignin(m *protocol.MemView, b *protocol.BridgeView, home, why string
 	}
 	switch b.State {
 	case "sign_in":
-		s.Title, s.Line, s.Act, s.Label = mw("mem.step.signin"), mwp("bridge.mem.signin", home), "sign_in", "bridge.mem.signin.go"
+		s.Title, s.Line, s.Act, s.Label = mw("mem.step.signin"), mwp("bridge.mem.signin"), "sign_in", "bridge.mem.signin.go"
 		switch b.SignIn {
 		case "used":
 			s.Why = mwp("bridge.mem.signin.used")
@@ -240,8 +248,10 @@ func memStepSignin(m *protocol.MemView, b *protocol.BridgeView, home, why string
 	if v := memStateOf(m, b, home, why); v != nil {
 		switch v.State {
 		case "signed_out":
-			// D375: a lapsed sign-in says where the new link comes from, under its line.
-			s.Look, s.Title, s.Line, s.Act, s.Label, s.Also = "failed", v.Title, &v.Line, "sign_in", v.Act, mwp("mem.health.resign.how")
+			// D375: a lapsed sign-in says where the new link comes from. mem-polish-1207: once, with
+			// the first sign-in's own line; what is lost meanwhile is the page's head and Overview's
+			// need, not said again here, and no second how-to under it.
+			s.Look, s.Title, s.Line, s.Act, s.Label = "failed", v.Title, mwp("bridge.mem.signin"), "sign_in", v.Act
 			return s
 		case "unreachable":
 			s.Look, s.Title, s.Line, s.Act, s.Label = "failed", mw(v.Title.Key, home), &v.Line, "check_again", v.Act
@@ -276,7 +286,17 @@ func memStepSpace(m *protocol.MemView, b *protocol.BridgeView, mailbox bool) (se
 	case b == nil:
 		s.Look, s.Title = "later", mw("memsetup.space")
 	case b.Space != nil && b.Space.Label != "":
-		s.Look, s.Title, s.Line = "done", mw("memsetup.space.done"), mwp("memsetup.space.line", b.Space.Label)
+		// D755 (D705 (4)): on Agent messaging Mem's own answer is the place, said in one
+		// line; the other places wait behind 换个地方. On Memory the step stays the fact where
+		// files are kept (D664), with no agent words.
+		if mailbox {
+			s.Look, s.Title = "done", mw("memsetup.space.found", b.Space.Label)
+			if len(b.Candidates) > 1 {
+				s.Change, s.Choices, s.Current = true, b.Candidates, b.Space.ID
+			}
+		} else {
+			s.Look, s.Title, s.Line = "done", mw("memsetup.space.done"), mwp("memsetup.space.line", b.Space.Label)
+		}
 	case !mailbox:
 		return s, false
 	case b.State == "local_mem":
@@ -315,12 +335,12 @@ func memStepMailbox(m *protocol.MemView, b *protocol.BridgeView, home, why, part
 	case "connected", "disconnecting", "elsewhere":
 		s.Look, s.Title = "done", mw("memsetup.mailbox.done")
 	case "connecting":
-		s.Look, s.Line = "busy", mwp("peers.joining", partner)
+		s.Look, s.Line = "busy", mwp("peers.joining")
 	case "ready":
 		if b.Asks {
 			s.Look, s.Line, s.Act, s.Label = "now", mwp("memsetup.mailbox.asks"), "connect", "memsetup.mailbox.go"
 		} else {
-			s.Look, s.Line = "busy", mwp("peers.joining", partner)
+			s.Look, s.Line = "busy", mwp("peers.joining")
 		}
 	case "remote_no_bridge": // D691: same line as the space step's; memory still works.
 		s.Look, s.Title, s.Line, s.Act, s.Label = "failed", mw("bridge.remote.title"), mwp("bridge.remote.line"), "check_again", "mem.health.again"
@@ -363,7 +383,9 @@ func memSetupOf(m *protocol.MemView, b *protocol.BridgeView, o memSetupOpts) mem
 	for _, s := range raw {
 		if next >= 0 {
 			later := setupStepView{ID: s.ID, Look: "later", Title: mw(setupLater[s.ID]), Act: "none"}
-			if s.ID == "signin" {
+			// settings-mem-r1: only while Nowledge Mem isn't on the home yet; a person whose Mem is
+			// closed, out of reach or too old already has an account, and is never sent to sign up.
+			if s.ID == "signin" && raw[next].ID == "nmem" && raw[next].Look != "failed" {
 				// D554: the sign-in says, even before its turn, that it needs a Nowledge Mem account.
 				// D730 review: on the person's own server, where it signs in instead; no sign-up link.
 				if setupWhereOf(b) == "server" {
@@ -408,12 +430,42 @@ func memSetupOf(m *protocol.MemView, b *protocol.BridgeView, o memSetupOpts) mem
 		v.Tone = "done"
 	case raw[next].Look == "failed":
 		v.Head, v.Tone = mw("memsetup.head.failed"), "bad"
+	case o.Mailbox && memSetupExtra(v.Steps[next:]) > 0:
+		// Settings P2: Agent messaging says Memory's own steps once, with Memory's own count, and its
+		// two extra steps (the place, the mailbox) as their own: 还差 3 步，互发消息还要再两步,
+		// never a second count (还差 5 步) for the same setup. The web's memSetup.
+		extra := memSetupExtra(v.Steps[next:])
+		shared := len(v.Steps) - next - extra
+		then := "two"
+		if extra == 1 {
+			then = "one"
+		}
+		switch shared {
+		case 0:
+			v.Head = mw("memsetup.head.then." + then)
+		case 1:
+			v.Head = mw("memsetup.head.one.then." + then)
+		default:
+			v.Head = mw("memsetup.head.left.then."+then, strconv.Itoa(shared))
+		}
+		v.Tone = "muted"
 	case len(v.Steps)-next == 1:
 		v.Head, v.Tone = mw("memsetup.head.one"), "muted"
 	default:
 		v.Head, v.Tone = mw("memsetup.head.left", strconv.Itoa(len(v.Steps)-next)), "muted"
 	}
 	return v
+}
+
+// memSetupExtra counts Agent messaging's own steps (the place, the mailbox) among those left.
+func memSetupExtra(rest []setupStepView) int {
+	n := 0
+	for _, s := range rest {
+		if s.ID == "space" || s.ID == "mailbox" {
+			n++
+		}
+	}
+	return n
 }
 
 // memSetupNow is the setup as the panes read it now.
@@ -482,13 +534,14 @@ func (a *App) memSetup(c *ui.Context, key string, mailbox bool, intro func(), af
 				}
 			}
 		}
-		a.headRow(c, key, a.memTile(c, !v.Done), "Nowledge Mem", a.memWord(v.Head), tone, ctl)
+		a.headRow(c, key, a.memTile(c, !v.Done), a.L.T("mem.group"), a.memWord(v.Head), tone, ctl)
 		if intro != nil {
 			intro()
 		}
 		if shown {
 			a.memSetupSteps(c, key, v)
 		}
+		a.memClipSettle()
 		if after != nil {
 			after(shown)
 		}
@@ -511,7 +564,17 @@ func (a *App) memSetupSteps(c *ui.Context, key string, v memSetupView) {
 			if s.Checking {
 				look, state = "busy", a.L.T("memsetup.checking")
 			}
-			a.setupStep(c, i+1, look, a.memWord(s.Title), line, state, func() {
+			var tail func()
+			if s.Look == "later" && s.Account {
+				// D870: 去注册 › ends the line that says an account is needed, as on the web
+				// (D865 did it for the sign-in step's own 还没有账号？); it stood on a line of its own.
+				tail = func() {
+					if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), spoken(a.L, a.L.T("mem.step.account.go"), "Nowledge Mem")) {
+						a.openLink(memSite)
+					}
+				}
+			}
+			a.setupStepTail(c, i+1, look, a.memWord(s.Title), line, tail, state, func() {
 				tried := a.memTriedStep == s.ID+":"+s.Look+":"+lineKey(s) && s.ID == "nmem" && s.Look != "busy"
 				if tried {
 					a.note(c, a.L.T("mem.retry.same")) // D404: the same missing tool says so
@@ -521,9 +584,15 @@ func (a *App) memSetupSteps(c *ui.Context, key string, v memSetupView) {
 				}
 				if s.Look != "later" && s.Look != "busy" && s.Look != "done" {
 					a.memSetupAct(c, s)
-				} else if s.Look == "later" && s.Account {
-					if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), a.L.T("mem.step.account.go")) {
-						a.openLink(memSite)
+				} else if s.Look == "done" && s.Change {
+					// D755 (D705 (4)): one line, then 换个地方; only then are the other places drawn.
+					if a.quietButton(c, key+"-space", a.L.T("memsetup.space.change"), "Nowledge Mem", false, map[bool]int{false: 1, true: 2}[a.memSpaceOpen]) {
+						a.memSpaceOpen = !a.memSpaceOpen
+					}
+					if a.memSpaceOpen {
+						pick := s
+						pick.Act = "pick"
+						a.memSetupAct(c, pick)
 					}
 				}
 				if s.Detail != "" {
@@ -620,13 +689,15 @@ func (a *App) memSetupAct(c *ui.Context, s setupStepView) {
 			for _, ch := range s.Choices {
 				ch := ch
 				fact := a.memSpaceFact(ch.Fact)
-				if a.selectRow(c, "pick:"+ch.ID, spoken(a.L, ch.Label, fact), a.memPicked == ch.ID, false, true, func() {
+				on := a.memPicked == ch.ID || (a.memPicked == "" && s.Current == ch.ID)
+				if a.selectRow(c, "pick:"+ch.ID, spoken(a.L, ch.Label, fact), on, false, true, func() {
 					uiText(c, ch.Label).FontSize(t.SM).FontWeight(700).LineHeight(a.leading(1.4))
 					if fact != "" {
 						uiText(c, fact).FontSize(t.XS).TextColor(t.InkMuted).LineHeight(a.leading(1.45))
 					}
 				}) {
 					a.memPicked = ch.ID
+					a.memSpaceOpen = false
 					a.memLookedAt, a.memChecking, a.memLookFrom = a.Now(), true, a.S.SettingsN
 					a.send(protocol.BridgePickSpace{T: "bridge_pick_space", SpaceID: ch.ID})
 				}
@@ -643,22 +714,17 @@ func (a *App) memSetupAct(c *ui.Context, s setupStepView) {
 		if s.Why != nil {
 			uiText(c, keepClauses(a.memWord(*s.Why))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.Failed.Ink)
 		}
-		ui.Row(c).Gap(t.S2).AlignItems(ui.End).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				a.field(c, "bridge-link", a.L.T("bridge.mem.signin.link"), &a.bridgeLink, a.L.T("bridge.mem.signin.ph"), "")
-			})
-			if a.buttonFor(c, label, home, btnPrimary, t.ControlMD, t.Surface) && strings.TrimSpace(a.bridgeLink) != "" && b != nil {
-				b.State = "signing_in"
-				a.send(protocol.BridgeMemSignIn{T: "bridge_mem_sign_in", Link: strings.TrimSpace(a.bridgeLink)})
-				a.bridgeLink = ""
-			}
-		})
+		// D816: the way to Mem's page, the offer of a link just copied (memclip.go), the field.
+		a.memSignInRow(c, b, label, home)
 		if s.Account {
-			// D554: a fresh user learns here that this needs a Nowledge Mem account.
-			a.note(c, a.L.T("mem.step.account", home))
-			if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), a.L.T("mem.step.account.go")) {
-				a.openLink(memSite)
-			}
+			// D554: a fresh user learns here that this needs a Nowledge Mem account. D865: the
+			// way to one ends that line (还没有账号？去注册 ›), as on the web, not a line of its own.
+			ui.Row(c.Key("mem-account-line")).Gap(t.S1).AlignItems(ui.Center).Wrap().Children(func() {
+				a.note(c, a.L.T("mem.step.account.none"))
+				if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), spoken(a.L, a.L.T("mem.step.account.go"), "Nowledge Mem")) {
+					a.openLink(memSite)
+				}
+			})
 		}
 	}
 }

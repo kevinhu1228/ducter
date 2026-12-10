@@ -13,41 +13,86 @@ Cloud-only routes and stop. nowledge-co/mem#11743 (merged 2026-11-29) routes
 it. Ducter gates the Local journey on `nmem >= 0.10.126` (`BRIDGE_LOCAL_SINCE`)
 and says so; the installed-host check is still owed (todo).
 
-**Not supported on Local in 0.10.126, and never offered there:** `inbox --wait`
-and `inbox --watch` (no long-poll or stream: the partner checks on its own beat),
-`follow` (an asked question's answer arrives through the inbox), `contact-status`
-(no "can receive now" line on a card), read receipts (`open` says
-`read_receipt: "unsupported"` and Local has no outgoing list, so no 已读 / 未读 is
-said), and a body-free replay of an unresolved original (`resume` only confirms a
-committed receipt). `canWait`, `canWatch` and `canFollow` answer false on Local,
-and `check` drops reads and receipts there.
+**Mem's answers, read as they really are (D784; research/private/259 item 1 and §5).**
+Bridge Local = Cloud: a difference between the backends is Mem's to state in its answers, and Ducter
+reads the answers instead of branching on `backend: "local"`, trusting a claim only as far as a real
+read proves it. A live check on scratch 0.10.126 and 0.10.127 Local servers (2026-12-02) recorded the
+shapes below; the Local parity is in the CLI (a 0.10.127 CLI on a 0.10.126 server gets the same verbs).
+
+- **The reader, per Space on Local.** A 0.10.127 Local inbox says `coverage: "authorized_spaces"`,
+  yet in the live check it listed only its own Context's Space and missed mail waiting in a Space the
+  identity reads through another Context. So on Local each Space keeps its own Context and reader;
+  with a 0.10.127 CLI the Space is named (`bridge --space-id <id> inbox`), which returned that mail;
+  with 0.10.126, the plain selected-Space page. The home never says it receives in a Space the answer
+  says it didn't read. Cloud reads one identity inbox as before. One Local reader for every Space is
+  owed by Mem (mem#11928).
+- **Wait, watch and follow.** Offered from the CLI's help; a refusal is remembered per nmem version
+  (clap's exit 2, or 0.10.126's plain text: "Local Bridge inbox supports a passive selected-Space
+  page…", "This Bridge action has no Local identity-mailbox adapter…"). On Local, wait and watch only
+  while the home reads one Space: they observe the Context's unscoped inbox, which misses other
+  Spaces, and the partner rests its minute timer while every reader waits. A Local wait returns at
+  once while any entry is pending (`wait_applied: false`; opened entries stay pending): with nothing
+  new, the minute timer takes over, never a loop. A Local watch prints a whole inbox page per line
+  (one at the start, one per change); a changed page is a change. `follow` answers its replies by
+  id without bodies, so the inbox in the same check carries the reply.
+- **Read receipts, from the Local outbox.** A Local inbox lists no outgoing rows. The outbox's
+  `items[].read_receipt {state: "opened" | "unconfirmed", recipients, opened, last_read_at_us}` is
+  read on each check: "opened" is read (partly below all recipients), "unconfirmed" with none opened
+  says nothing (never unread). The outbox is whole when it says `has_more: false` and
+  `next_cursor: null`. 0.10.126 has no receipts anywhere, so nothing is said there.
+- **Answers read right.** A reply from another Space's Context (`mailbox_message_unavailable`, 404)
+  and a request id reused with other content (`mailbox_request_conflict`) are refused, never
+  unknown. A sender is named by Mem's own `sender_card` / `sender_display_name` before any contacts
+  lookup. The Context `connect` saves reads `invalidated` in `agents context show` while every verb
+  works, so its Space is read from the passive setup under it and its kind from Mem's Space roster.
+- **Writes per Space.** Replying in a second Space needs a Local Context selected for that exact
+  attachment, and a Local outbox lists only its own Context's originals: a send, reply, follow or
+  inspect in a Space goes with that Space's Context.
+- **Device connections.** A 0.10.127 Local list is the host's own inventory (`coverage:
+  "server_managed"`, `revoke_scope: "server_connection"`, each with `home_id` and `device_label`):
+  another computer's Ducter on the same identity is another home there (D324's row), and the connect
+  sends the home's device label. A 0.10.126 list is this device's Contexts and never is. Owed by Mem:
+  selective revoke does not reach `select`ed Contexts (`legacy_connections: "untracked"`).
+- **The server's mailbox off.** A fresh headless server answers the connect (not the passive setup)
+  `mailbox_transport_disabled` (501): the row is `local_unsupported` with Mem's words, and 再看一次
+  lets the person try again once the server's operator has turned the mailbox on.
+
+Still Local-only in Ducter: the request ID on send/reply (research/private/259 item 4), the
+`contact-status --watch` stream (the one-shot read is adopted for the S2 card, D848), and the body-free
+replay of an unresolved original (`resume` only confirms a committed receipt). Not seen live: a real
+`outcome_unknown` on Local.
 
 On a self-hosted Local server with an older CLI the row is `local_needs_update`
 (the computer's nmem is the blocker; the update is the one action when Ducter can
 run it, memory keeps working, and the old Cloud-403 text is never said). On
 0.10.126+ the Local backend is named truthfully (`where: "server"`, `backend:
-"local"`, `coverage: "selected_space_only"`): the person's own server with a
+"local"`): the person's own server with a
 Local Bridge, never the app on this computer and never Cloud. The configured
 endpoint (`nmem status`.api_url, the `/remote-api` transport) is behind 详情 for
 support, on the Memory pane, and only for a server of the person's own. A routing
 CLI whose server still lacks the capability is `local_unsupported` (the fix is on
 the server), with Mem's clipped words behind 详情.
 
-**Mem's own word on the backend (D730).** The backend is what Mem says in its
-Bridge answers, never the URL and never the status alone: core takes the passive
-setup's `backend` (and the connect answer's) and uses `status.backend` only when
-the setup says none (the pre-0.10.126 gate has nothing else to read). The partner
-takes every inbox answer's `backend` and `coverage` — a Local inbox always says
-`backend: "local"`, and Cloud's answers stay as they were, so an inbox without the
-word is Cloud's — and the status only until the first answer has said.
+**Mem's own word on the backend (D730, mem#11928).** The backend is what Mem says in its
+Bridge answers, never the URL and never the status alone: core takes the passive setup's
+`backend` (and the connect answer's) and uses `status.backend` only when the setup says none
+(the pre-0.10.126 gate has nothing else to read). The partner takes the `backend` from every
+answer that carries it — the passive setup, contacts, each inbox page, `open`, and a
+send/reply's answer — and the status only until the first answer has said. A Local answer
+always says `backend: "local"`; Cloud's answers stay as they were, so an answer without the
+word never changes what Cloud does. The inbox's `coverage` decides the reader, as above.
 
-Local Bridge has one passive inbox page per selected Agent Context. Each Context
-reads one exact Space; Ducter keeps one approved Context per readable Space and
-never claims mail from another Space was read by the home Context. The Local
-`connections list` is this device's Context inventory — per-Space readers
-included — so it is never "another home" and never offers 只留这台 or revokes a
-reader. Local disconnect only clears this device's Context; it cannot stop another
-device or retire the server mailbox. Cloud continues to use server-side
+Ducter keeps one approved Context per readable Space on Local (its reader and its
+writer) and never claims mail from a Space was read when Mem's answer didn't cover it.
+A 0.10.126 Local `connections list` is this device's Context inventory — per-Space
+Contexts included — so it is never "another home" and never offers 只留这台 or revokes a
+reader; a 0.10.127 list says `server_managed` and shows other homes, as above. What disconnect
+reaches is Mem's own word on that list (D801; research/private/259 §5.8), never the backend: on a
+0.10.127 list (`revoke_scope: "server_connection"`) the revoke ends this home's connection on the
+server and the other homes keep theirs (Mem still owes the revoke of `select`ed per-Space readers,
+which Ducter forgets on its side); on a 0.10.126 list (`this_device_context`) it only clears this
+device's Context. Neither stops another
+device's connection or retires the server mailbox. Cloud continues to use server-side
 revocation and its wide identity inbox.
 
 **Exact retries (D730).** Local send and reply require a stable request ID
@@ -65,18 +110,32 @@ send: the retry uses the kept Context name and checks its revision first, and
 core's per-Space readers only ever select a new name. Local's answer names the
 verb as its `operation`; the request ID is always the operation Ducter keeps.
 
+**No reselect under an unknown send (mem#11928).** A reselected Context refuses the exact
+replay and hides the original, so while one of the home's Local sends or replies is
+outcome_unknown the partner's client tells core to hold (`holdSelect`), and core's per-Space
+discovery waits: no `agents context select`, no new place, no new line until Mem answers (the
+exact replay commits, or `inspect` reports it committed or failed). Discovery also never
+selects a Context name `agents context show` couldn't read: a name whose state is unknown is
+left for the next look, never reselected blind.
+
 The partner's tools are unchanged in name and description; the same four
 (`bridge_check`, `bridge_contacts`, `bridge_send`, `bridge_reply`) pass the Local
 request ID when the CLI offers it and read Local's selected-Space shape. A Local
 `open` names the owner only as `sender.custodian_id`: the person's own agents are
-matched by it exactly. The Agent messaging switch's note on Local says the picked
-Space and that disconnect stops only this computer. Cloud keeps its behavior byte
+matched by it exactly against the saved Context's own custodian (read-only; never
+a name). A Local sender is named by the read-only contacts card's `display_name`
+for its agent id — never the raw id; with no card, its Space's wording stands in.
+The Agent messaging switch's note on Local says the picked
+Space and, once Mem's connection list has said (the view's `revoke`), what turning it off reaches:
+**关掉后，Nowledge Mem 不再给这台电脑传话；别的电脑照常。** on 0.10.127, **关掉只停这台电脑；Nowledge Mem 和
+别的电脑照常。** on 0.10.126, the place alone before the list is read (D801). Cloud keeps its behavior byte
 for byte.
 
-Still open: the installed self-hosted host (a real 0.10.126 server over
-`/remote-api`), the passive Local `bridge setup` shape against D705's pick
-(INFERRED from Mem's documented shape), a live multi-Space Local check, and
-whether a future server-side request-ID-free replay exists.
+Still open: the installed self-hosted host (a real 0.10.126 and 0.10.127 server over
+`/remote-api`; the scratch check of research/private/259 §5 ran over a tailnet, not
+public HTTPS), Mem's fixes owed on mem#11928 (one reader for every Space, a wait that
+holds past opened entries, selective revoke of `select`ed Contexts, a setup that says
+the mailbox is off), and whether a future server-side request-ID-free replay exists.
 
 > Design note · 2026-11-09, updated 2026-11-30 (D656: a task's unanswered question is held as its own op and said once, and `bridge follow` reads its answer behind the CLI's own help, its JSON shape INFERRED; research/243 Brief D, nmem 0.10.125; D448: tasks Ducter carries messages for; D459: one story with Memory; D494: helpers, and the home as the one receiver; D555: nmem 0.10.123, Antigravity a Bridge tool, tasks without an automatic session, read receipts parsed; D557: the live trial passed, Bridge on by default; D559: the trial runs a task Ducter carries messages for; D560: replies to your agents said from Mem's facts, no Space picker, no mailbox task; D576: pi a Bridge tool from its plugin 0.8.20; D619: 已送达 / 已读 beside a sent message; D705 #284: several unmarked personal places are the person's pick) · Principles 1, 7, 12, 14, 17, 18 · Decided: D105–D111 (outbound,
 > the outgoing ledger, the result reply, names, copy, follow-through, the Mem asks), D162 (the live check and the
@@ -127,12 +186,15 @@ holds, so the persona's context no longer needs a key or hand-made commands (D17
   their own). D332: no tap; the person's own home connects by itself once Mem is ready; any other home waits for
   the switch (D340, "Simple, by who" below).
 - **What Ducter finds by itself** (read-only): that the home's nmem has `bridge connections` (`--version`
-  ≥ 0.10.118, else the subcommand's `--help`, cached per version); the one place with `kind: "personal"`
-  ("Only me") among passive `bridge setup`'s candidates (no context, no Space, never `--enable`), by its exact
-  id — with several personal Spaces, Mem's own default (`write_default: true`, else `recommended: true`,
-  D691); the persona's identity (D141). Several with no mark, under Mem's own `selection_needed`: the
-  person picks one in the setup's place step (D705, #284; `pick_space`). No personal place at all:
-  nothing is offered.
+  ≥ 0.10.118, else the subcommand's `--help`, cached per version); the one place from Mem's own answer
+  (D755, amends D705 (4)): `nmem --json context --no-ensure --no-working-memory`'s write target
+  when it is the person's own place (`personal_zone`, or one of the `kind: "personal"` candidates),
+  else the one personal candidate `bridge setup` marks `write_default: true`, else the one it marks
+  `recommended`, else the single personal candidate — the same order memory files use (mem-place.ts,
+  shared with mem-files.ts); never `--enable`, never a write. The person's remembered pick
+  (`<dataDir>/bridge-space-pick.json`) is their explicit choice and wins over any default. Several
+  personal places with no answer at all, under Mem's own `selection_needed`, are the person's pick
+  (D705, #284; `pick_space`). No personal place at all: nothing is offered.
 - **What connecting runs** (D332: by itself on the person's own home, D340; D205's tap retired): `nmem --json bridge connections connect --space-id <that id> --agent-id ducter --context
   id, where the connection is made; the persona's identity (D141). Several personal places with no default
   marked: the place the person picked (remembered in `<dataDir>/bridge-space-pick.json`; D705, #284)
@@ -165,7 +227,7 @@ highlighted card there); D332: 和你的其他 agent 通信 walks the same insta
 | a pip copy in the user's site under a marked Python, working (D229) | a quiet line under the row: **{home} 上的 Nowledge Mem 可以换成它官方推荐的装法…登录不变，记忆不动。**, **细节**, **换一下 / Move it** | pipx got first if needed; the old copy out (`pip uninstall`, past the mark); `pipx install --force nmem-cli` in; on failure the old copy back (**原来那份还在…**). `~/.nowledge-mem` untouched |
 | Mem says a newer `nmem` is out (`status.update`) | a quiet **更新 / Update** under the row | the copy's own source |
 | the app's copy, too old | the line: update the Nowledge Mem app | nothing |
-| not signed in | a link field, **登录 / Sign in** | `nmem connect --skip-tools <link>` (sign-in only); the link is never logged or kept |
+| not signed in | **去拿连接链接 / Get a connect link** (Mem's own page for where Mem is, D816 below), then a link field, **登录 / Sign in**; on the Mac, back with Mem's link copied, **用刚复制的链接登录 / Sign in with the link you just copied** | `nmem connect --skip-tools <link>` (sign-in only); the link is never logged or kept |
 | Mem answers from the computer itself (the app, a Vault) | asked like the cloud's (D269): its one place is used; only when it offers none, one line: update Mem or sign in to a cloud workspace | passive `bridge setup` |
 | ready | D205's **连接 / Connect** | D205's connect |
 
@@ -178,6 +240,30 @@ first, the move, password-free system pipx, and a short warm line in the done co
 move (**{home} 上换好了。登录还在，什么都没丢。**); a failure keeps the installer's words behind **细节 / Details**.
 
 On hel (nmem 0.10.116 by pip, signed in): Settings › 记忆 › **更新**; the home then connects by itself (D332).
+
+### Signing in without pasting, Ducter's half (D816, research/258 item 4)
+
+The sign-in is a trip to Mem and back. Ducter shortens both legs; Mem's own one-tap sign-in (a device code
+or a browser that returns, todo B16) is Mem's to add.
+
+- **There.** The step's first action is **去拿连接链接 / Get a connect link** (under the card's Nowledge Mem head, D865).
+  It opens Mem's page for where the person's Mem is, from the home's own word (`BridgeView.getLink`, core
+  `memLinkPage` from `nmem status`, #277). Mem Cloud opens its Connectors page
+  (`https://cloud.nowledge.co/app/settings/integrations`, the path Mem itself links to; research/private/262).
+  A Mem server of the person's own opens its own `/app`. The Nowledge Mem app on the home is opened by the
+  home (`bridge_mem_open`, D329). An older home that names no page opens Mem's site. The step's line says
+  where the button lands: Connectors › Any AI agent › "Generate connect link & copy prompt".
+- **Back, on the Mac only.** When the window comes back to the front while this step is drawn, the Mac reads
+  the clipboard once and checks only its shape: Mem's link (`nmem_connect=` or `nmem_api_key=`) or the prompt
+  carrying a one-time `nmem_ct_` token. These are the shapes `connectLinkFrom` takes and `hideMemSecrets`
+  hides. When it matches, the step's actions become **用刚复制的链接登录 / Sign in with the link you just
+  copied**, with **不用 / No thanks** beside it. It never redeems by itself.
+- **What is kept.** The offer holds a SHA-256 digest of what it saw, never the text. The tap reads the
+  clipboard again and sends it only if it is still the same. A digest used or dismissed is never offered
+  again, and typing in the field puts the offer aside. Nothing is logged. The home already scrubs the link
+  (D597, `worker-mem.ts` `scrub`).
+- **Web and phone** open the same page and keep paste. They never read the clipboard: a browser asks for
+  permission each time, and the phone's paste is already one long-press.
 
 ### One home answers (D324)
 
@@ -213,6 +299,31 @@ a computer nobody looks at, and Mem's list can't say which is which (both were l
 - **Not chosen:** a Mem identity per home (`ducter-hel`). It needs no coordination but splits who the partner is
   (memory, provenance) and gives a terminal agent two Ducters to choose between. Two homes that each want their
   own address are two partners (D312).
+
+### The mailbox health, read-only (D757; research/258 item 3)
+
+Every look already reads Mem's `connections list`, and the Log already says when a message last arrived.
+Read-only, they answer three questions in the pane — which home reads, which places it reads, when the last
+message arrived — and turn the two real failures into the existing one-fix rows.
+
+- **Reads.** `BridgeView.reads` names the places this home reads (the connection's own place first, then each
+  per-Space reader, D334); `wide` says Mem's one identity inbox reads every Space (D400), so `reads` names only
+  the connection's own place; `lastArrival` (ms) is the Log's newest incoming `bridge_msg` (a local hand-over,
+  D598, never counts). A per-place reader (`<label>-in-<space>`, D334's local context) reads one place for this
+  home: it is not a home, never appears in `others`, and never raises 只留这台 or a revoke (D494's rule extended).
+- **Two homes reading one mailbox** stays D324's row (我的消息在 … 上收 / 我也在 … 上收, 只留这台). Nothing is ended
+  automatically: the revoke is still the person's own tap (D324).
+- **A place Mem won't let the home read** (D334's `unread`): one quiet row, **{name} 收不到「{label}」里发给它的消息 /
+  {name} can't get messages sent to it in "{label}"**, under it **Nowledge Mem 没让这台电脑读那里。 / Nowledge Mem
+  didn't let this computer read there.**, with **再试一次 / Try again** only where a recheck helps (a 404 Mem backed
+  off from, or a refusal that named no code). The tap is the read-only `mem_health` setup look: no connect, no
+  revoke, no write.
+- **The quiet line.** Under the Nowledge Mem card: **上一条 {ago}到 / Last message arrived {ago}**, or
+  **还没有消息来过 / No messages yet** where 来往 / Back and forth doesn't already say no agent has come
+  (settings-mem-r1: said once). A fact, never a needs-you.
+- **The check.** `ducter check run bridge-health` (D463's kit) reads `connections list`, `notices status`, each
+  place's `bridge inbox` (listing never acknowledges), and the Log's last arrival; two homes or a place nobody
+  reads fails it and names the row. It never runs a write, send, connect, setup or revoke.
 
 ### The partner's side: its own tools, 查看来信, and the card (D333)
 
@@ -373,7 +484,8 @@ and who to tell in Mem, is behind **详情** (`bridge.refused.detail`), as "Simp
 | Local server, nmem before 0.10.126 (D730, #284) | **这台电脑上的 nmem 要更新 / This computer's nmem needs an update** (without Ducter's update: **{home} 上的 nmem 要更新**) · a pending step, never the failure red; its update is the only one shown (no second new-version row); on the person's own server the sign-in step says **在你自己的 Nowledge Mem 服务器上登录** and offers no sign-up link · 记忆照常能用。这台电脑上的 nmem 是 {version}，要 {min} 以上才能用你自己的服务器收发消息。 | 你的 agent 还找不到我 · need | **更新** (this computer's copy, when Ducter can run it), else the line says how; never a Cloud fallback |
 | Local server without the capability (D730, #284) | **这个 Nowledge Mem 服务器还没开放收发** · 记忆照常能用。等服务器更新到支持收发的版本、或者打开它的收发，再点「再看一次」。 | 你的 agent 还找不到我 · need | **再看一次** |
 | no Space | **还没有只有你能看到的地方** · Nowledge Mem 里没有一处只有你能看到的地方。在 Mem 里建一个，再点「再看一次」。 | 还没给这里留一个只有你能看到的地方 · need | **再看一次** |
-| several places, none marked (D705, #284) | **有几个只有你能看到的地方** · Nowledge Mem 里有几个只有你能看到的地方，没标哪个是默认。挑一个，你的 agent 就从那里找我。 (the setup's place step lists them as a choice; no single action of its own) | 还没挑好你的 agent 从哪里找我 · need | the places as a choice in the setup's place step |
+| several places, Mem's own answer stood (D755, amends D705 (4)) | the place step is done and says one line: **你的 agent 在「{label}」里找我** with **换个地方** behind it (the list of the other places appears only behind it; each row names a place by its own label, a private one **只有你能看** in words, never a bare id) | none (Bridge is optional; nothing is lost while it waits) | **换个地方** opens the list; picking one remembers it for this home |
+| several places, none marked (D705, #284) | **有几个只有你能看到的地方** · Nowledge Mem 里有几个只有你能看到的地方，没标哪个是默认。挑一个，你的 agent 就从那里找我。 (only when Mem gives no answer at all: the setup's place step lists them as a choice; no single action of its own) | none (the pick is not an Overview need, D755) | the places as a choice in the setup's place step |
 | a refusal | see below | 你的 agent 还找不到我 · need | **再试一次**, except `lifetime_inactive`, `conflict` and `policy_invalid` (none: the way through is in Mem) |
 | failed | **没连上** · the home's own reason (`timed out`, `nmem 没能启动`) | 你的 agent 还找不到我 · need | **再试一次** |
 | unconfirmed | **连上了，还没确认** · 连上了，但 Nowledge Mem 没确认是我，所以还没打开。 | 连上了，还没确认 · need | **再试一次** |
@@ -453,6 +565,19 @@ stays parked as X5.
   - The message carries what the user asked plus the background the recipient needs, in plain sentences:
     numbered or bulleted sub-questions are refused in code (D109). Never paths or private details the user didn't
     ask to share.
+- **A session the person named (D848, nmem 0.10.129).**
+  - The person gives a native Claude Code or Codex session a name in their own terminal (`bridge session
+    --host claude-code --session-id <id> prepare --name review --discover-from authorized-spaces`, run by
+    Mem's own plugin). Plain `bridge contacts --query review` returns it on a page of its own beside
+    `contacts[]`; `--window-cursor` continues that page.
+  - Ducter reads that page (`session_contacts` or, in nmem 0.10.126's notes, `native_directory`) only when
+    Mem returns a handle. The card names the person's exact session: **发给你终端里叫「review」的 Claude Code？ /
+    Send to the Claude Code you named "review"?**. It is not an agent at large and it has no new noun:
+    窗口 / window already means a context window in the glossary.
+  - On Go Ducter sends to the returned `ss-` handle as the persona, once, exactly as any S2 send (D106).
+    The answer comes back as a reply in the persona's inbox and is linked to the original (`in_reply_to`).
+  - The first live check (whether an identity send really reaches a named session's handle) is owed by the
+    lead. The fake learns named sessions and the D559 "in no contacts answer" note is retired.
 
 ### S3 · Follow-through on silence (D110)
 
@@ -482,6 +607,10 @@ stays parked as X5.
     **…它看过了，还没回。 / …it read it but hasn't answered.**). Never after the answer, never after the task
     ended. One line per task covers its unanswered messages to the same agent; two tasks asking the same agent
     get a line each.
+  - **One look before the line (D862, research/290).** Where the CLI lists `bridge follow`, each
+    original the line names is followed once, in its own Space, right before the line would be said. An answer
+    found there is delivered as any answer and the line is not said; nothing found, a failure or an answer shape
+    the branch doesn't read leaves the line as before. Never a poll: once per original.
 - **Not built:** a time the user named ("今晚前告诉我"); `wait_until` already covers that.
 
 ## Beyond itself: what Bridge makes possible (D163–D164 decided 2026-11-10; built as D170)
@@ -1359,10 +1488,25 @@ Evidence: `research/191` (nmem still 0.10.121; a deeper read of its help and str
   typed `references` / `knowledge_references`) are resolved once when it arrives, read only (`resources get`, at most
   two, 10 s each), and logged as `bridge_msg.refs` (Mem's title, the kind, its first 600 characters, secrets
   redacted; D461: the title is `frontmatter.title` and the body's leading YAML block is cut, VERIFIED read-only; where
-  a received message's typed references sit on `bridge open` is still INFERRED: `open` records a read); a `shared_document` card is named only (reading it would mean `collab join`, which writes a replica).
+  a received message's typed references sit on `bridge open` is still INFERRED: `open` records a read).
   The partner sees them under the message as data; the line reads the address as the title, else **附了「…」**.
+- **A shared plan, read only (D903).** A `shared_document` card that carries Mem's whole
+  DocumentRef (`{scope: {backend, authority, space_incarnation}, team_id, document_id, generation}`, VERIFIED in
+  `bridge_im`'s schema) is read on the home with `nmem --agent-context <ctx> collab read --online --document-json
+  <ref> ducter-look-<document_id>-g<generation>`: "without creating a writer" (VERIFIED in nmem 0.10.131's help).
+  `<ctx>` is the Context of the plan's own Space when the home reads it, else the home's. Never `join`, `edit`,
+  `sync`, `create` or `remove`; nothing keeps syncing. Whether `read` leaves a cached view under the alias is
+  INFERRED; if it does, there is one per document generation, on the home. At most one read per document
+  generation in ten minutes; later messages read it again. The partner gets its title, body, items and notes
+  (1500 characters, secrets redacted) and "changed since an earlier message handed it to you" when the generation
+  or Mem's version (`admitted_version`, else `view_token`) moved since the last look in the Log
+  (`bridge_msg.refs[].doc`, `changed`), with one sentence: say in one line what it is or what changed, never edit
+  it. The view's fields are INFERRED from the binary and read tolerantly; a live read is owed. A card with a title
+  alone is named only; Mem refusing the read (a Local Bridge refuses Cloud descriptors) leaves it named, and the
+  partner hears Mem didn't open it. The card's line is D444's **附了一份共享计划「{title}」**, the title now from the read.
+  Sending one is phase 2.
 - **Not yet** (research/191 §asks): **已读** (delivery states exist only on the `mailbox` path), native sessions by
-  name, reading a shared plan, `feed`.
+  name, sending a shared plan, `feed`.
 - **A refused read is not a quiet inbox (D461).** An identity inbox that exits 0 with no message and every Space
   `unavailable` (a revoked connection's `cloud_agent_context_authority_denied`, VERIFIED read-only, research/200) is
   a failed check, never "nothing new".
@@ -1435,7 +1579,7 @@ every pane"): H wants who can talk to whom at a glance, C wants to feel known an
 sentence per screen. The two panes now read as one story told twice: **Memory** opens with **{name} 记得你** /
 **这周新记了 5 条** / its switch / **哪条不想让我记，说一声「别记这个」就好。**; **Agent messaging** opened the same way (until D470: now the partner's sentence, then the switch, below)
 with **你的 agent 能找到{name}** / **这周来往了 3 次** / its switch / **它们交来的事、要你定的事，都会出现在你们的对话里。**
-(off: **你的 agent 现在找不到{name}** / **关着时，{name}也不会去问它们。** / **之前的来往都还在你们的对话里。**). Then who
+(off: **你的 agent 现在找不到{name}** / **关着时，{name}也不会去问它们。** / **之前的来往都还在我们的对话里。**). Then who
 can reach it, said plainly per tool, then what came and went. Memory's Nowledge Mem group says **你的其他 agent 也通过它
 找到{name}** with **看看谁能找到 ›**; a forget or a fix there gets the partner's word (**好，忘掉「…」。**). Nothing new is
 read or stored: the week's count is the same Recently list, counted.
@@ -1486,6 +1630,8 @@ D470 rebuilt it in D469's: the partner reports, Pebble's art carries state, the 
 > D560: retired. No Space is chosen and no task opens a mailbox: a reply goes back in the message's own
 > Space (D334, D400), and Claude Code and Codex ready each session's mailbox themselves (below, "Replies
 > to your agents, from Mem's facts"). Kept for the record; the facts about Mem's explicit Space stand.
+> D913: the look itself is gone too (`mailbox_look`, the worker's `mem_bridge_look`);
+> `mailboxChoice` stays for the partner's own Space (D646).
 
 > D489: the question and its two buttons are replaced by the offer under the agent's row (**让它收到回话**,
 > the Space in its one line, **换一个空间**); the facts below (Mem's explicit Space, the suggestion, no
@@ -1571,11 +1717,21 @@ nobody can rename, a timer wake only) and reported blocked (research/211).
   to"; F never sees it. *Before:* a task that can't listen, a name nobody chose, a pane that doesn't exist.
   *After:* one line; the helper is under his name in Nowledge Mem; each PR is watched and woken by Ducter.
 - **What it is.** A named address of the person's in Nowledge Bridge (`helpers.json` on the home): its own Mem
-  identity, `ducter-helper-<its name>`, enrolled with its name and a card (what to send it, that it answers when
+  identity, `ducter-helper-<its name as a slug>`, enrolled with its name and a card (what to send it, that it answers when
   the work is done, that it reads every Space), and the home's one connection for it in the person's own place
   (`bridge connections connect`, then a passive setup; never `--enable`). Mem's identity inbox (nmem 0.10.121+)
   reads it everywhere; on an older nmem it waits, said so. Not a partner (D486): no conversation, memory or
   stone of its own. Not a routine: work starts on mail, and which task a message joins is the model's call.
+  D887: when the person names its address (「收件地址用 expense-claims」, keep_make's `inbox`, a
+  slug) that is its name in Bridge, its identity and the name a bound chat channel delivers to, while its Auto
+  keeps their title (「报销核对」); a name with no Latin letters or digits gets a short stable hash of itself
+  (`ducter-helper-h-1x2y3z`), never the shared word "helper"; a new identity never takes one kept before, and an
+  existing helper's identity never changes. A chat channel the person said will feed it (`channel`) changes its
+  ready line: what posting there will do, not how agents find it. A stopped helper stays findable in `bridge
+  contacts` (a revoked connection doesn't retire the identity), so its card is rewritten on stop (`agents set
+  --description`, only on an identity Ducter enrolled) to say it is stopped, takes no work and nothing sent is
+  read; one stopped before this is carded at the next look; a resume's connect puts its card back. Never
+  `agents delete`: a stop can be taken back, and the identity is its continuity.
 - **How it is made.** In one sentence: the partner's `helper` tool (make, stop, resume, set), listed while
   Bridge is on, never a task that loops or polls. The tool's answer says what is true: Ducter receives the
   helper's mail and starts the work; nothing polls; no mailbox for the person to open. D507: when its address
@@ -1720,7 +1876,8 @@ personal Space on setup      recommended: true on the personal candidate     a s
 Library default Space        none for folders mk                             D575 unchanged: write target, else ask
 Antigravity in inspect       host google-antigravity (per workspace)         not read yet (todo)
 session vs home              connection_kind: agent_role on every row        D560's client_label stands
-contact-status               verb ships; its card's command answers 400      not adopted (todo)
+contact-status               verb ships; its card's command answers 400      one-shot read on the S2 card (D848);
+                             (answers since 2026-12-08)                      --watch still not adopted
 first inbox page             5.2 s here (was 45-52 s); --wait still 5 s      no change needed
 error codes on --json        none (exit 1, stderr only)                      D563/D590's stderr match stays
 pi                           0.8.20's bridge skill                           D576 unchanged
@@ -1732,8 +1889,31 @@ pi                           0.8.20's bridge skill                           D57
   every message Ducter sent on their behalf, on both clients, with shots. D595 itself changed no view.
 - **Mem's side still** (a Bridge-ready note in research/237 §2's terms): a default Space for
   `artifacts folders mk`; an error code on `--json` failures (a lapsed key reads only from stderr);
-  `contact-status` answering live; a mailbox-changed line for one's own contacts on `inbox --watch`; a wait
+  a mailbox-changed line for one's own contacts on `inbox --watch`; a wait
   past 5 s; a plugin version for pi and Codex on `plugins check`.
+
+## Contact-status before the Go (D848)
+
+Evidence: nmem 0.10.129's help (VERIFIED); research/private/259 §5.7 for the Local shape (DOCUMENTED);
+Mem Cloud answered 400 from 2026-11-26 (D595's live read) and answers since its 2026-12-08 deploy
+(VERIFIED on hel, D913).
+
+- **What it is for.** S2 used to send and leave the person to learn two hours later (S3) that the
+  recipient was closed. `bridge contact-status <CONTACT>` observes one known identity contact's mailbox
+  in the selected Space. Read once when the S2 card is drawn, a definite "can't receive" becomes one
+  quiet line before the Go: **它现在收不到，开着的时候才会看到 / It can't receive right now; it'll see
+  this when it's back.**
+- **What Ducter reads, and only what Mem said.** One call, no `--watch`, a 5 s limit, the Space's own
+  Context. The first JSON line's `mailbox_state`: `available` → can receive; `unavailable` /
+  `not_registered` (Cloud's word for an identity with no mailbox) / `disabled` / `unregistered` / `revoked` → can't; anything else, a non-zero exit, a 400 or no JSON → unknown. Unknown
+  and `true` add nothing (D619: missing is unknown, never "offline"). Never retried.
+- **When it is offered.** Only when `bridge contact-status --help` exits 0, read once per nmem version
+  like `canFollowNow`; two cards on one version read the help once. A named session (above) is not an
+  identity contact, so it is skipped entirely.
+- **What does not change.** The Go / Hold choice, its default, the send, and every other card. The line
+  is text on the card; no client view gained a new part. Cloud's line, read live on hel on 2026-12-08:
+  `{backend: "cloud", coverage: "selected_space_only", event: "contact_snapshot", space_id, contact,
+  mailbox_state}`, no `reader_state`.
 
 ## Read states beside a sent message (D619)
 
@@ -1755,6 +1935,90 @@ Evidence: `research/237`; D595; the inbox check Ducter already runs.
 - **No version gate, no count invented.** `outgoingReceipts` reads the integers first and the status
   words whole; `receiptOf` adds `recipients` for the outbox and inspect shapes. Every field is read
   when present, so an older nmem shows less and never an error.
+
+## After nmem 0.10.130: a look before "hasn't answered" (D862)
+
+Evidence: research/290 (0.10.130's help, all 392 pages compared with research/272's 0.10.129 dump; every
+`bridge` page byte-identical; nothing called).
+
+- **Who and what they feel.** The developer whose terminal answered in another Space, and the consumer whose
+  Codex answered on a page the check didn't reach, were told **你的 Codex 还没回你…，它可能停了** although the
+  answer was in Mem. 不放心: a false alarm about their own agent. After: the line is said only after the one
+  read that is about that very message; when the answer is there, it simply arrives.
+- **What Ducter does.** S3's group is computed as before (2 h, the person around, never quiet hours, once).
+  Before the line, `bridge follow <operation>` runs once per original in the group, with the Space's own Context
+  (D784), behind D656's cached help read and with D656's `--max-pages 3`. A reply whose `in_reply_to` is that
+  original and that has words is delivered through the check's usual path (`heardByFollow`, taken before the
+  inbox), so the person, a task or a helper hears it exactly as an inbox answer; the line is then not said.
+  Anything else (no reply, a failure, `adopted: false`, a reply to another message) leaves the line as before.
+  The windows are read again after the look.
+- **Declined, with reasons.** `follow --wait` (up to 30 s per original): the check would be held open for no
+  moment D335's after-send checks don't already serve. `--return-host claude-code|codex` on the home's sends or
+  in a task's environment: the home is not a native session, and a return route to a task's window would bring
+  back the second reader D494 and D555 removed (the window is also a cache that is re-cut, principle 4). Ducter
+  answers the person's own window with `bridge reply` on the original (J2), so a window that asked with
+  `--return-host` gets the reply where it asked without anything from Ducter (INFERRED; live check owed).
+  `follow --repair-return-route`: Ducter makes no route to repair.
+- **Already built, confirmed.** Connections listed, dated and ended in Settings (D324, D433, D784);
+  `contact-status` and named windows on S2's card (D848).
+- **Still INFERRED.** `follow`'s answer shape (D656); one real `follow --json` read is owed (`todo.md`). A wrong
+  guess costs only the old behaviour: the line is said.
+
+## Against Mem Cloud's real answers: nothing said from an unknown (D874)
+
+Evidence (VERIFIED read-only on hel, nmem 0.10.129/0.10.130 against Mem Cloud, 2026-12-06; research/290 §4):
+`bridge follow` on an older original exits 1 with HTTP 410 `cloud_mailbox_send_original_body_unavailable`
+("The stored send body was removed … this does not settle its earlier outcome"); every outbox op says
+`receipt_available: false`, `read_state: "unknown"`; `bridge contact-status` answers 400
+`cloud_agent_recipients_request_invalid` (since 2026-11-26).
+
+```
+Mem answers                        before                                  now
+no receipt on a sent message       S3 said 「…它可能停了」 (no receipt         S3 claims neither read nor unread:
+                                   read as "not read")                      「你{when}问{who}的…，还没收到回话」
+follow 410 (body gone)             a failed look; the line said at once;    gone: never retried, never shown; that
+                                   every check followed it again            original is not followed again; the line
+                                                                            waits for one inbox read that worked
+contact-status 400                 unknown, asked again on every card       unknown, asked once per nmem version
+```
+
+- **Read state is three-valued.** `outgoingReads` and `outgoingReceipts` leave out a row with
+  `receipt_available: false` or `read_state: "unknown"`, whatever status word sits beside it. S3 says
+  **看过 / read** only when Mem said read for every message in the line, **它可能停了 / it may have
+  stopped** only when Mem said unread for every one; otherwise **你{when}问{who}的{gists}，还没收到回话。
+  回了我马上告诉你。 / I haven't heard back from {who} on what you asked {when} ({gists}). I'll tell you as
+  soon as I do.** A task's line, without a receipt, ends at the question (no 「，还没回」). The clients'
+  已送达 / 已读 (D619) already showed nothing without a receipt.
+- **A 410 falls back to the inbox (amends D862's "a failure leaves the line as before").** The client
+  returns `gone`; the partner remembers it per original for the run, so D656's task follow moves on to the
+  next waiting question and S3's look never repeats. Before S3's line names a gone original, the inbox has
+  been read whole and well since: the check that calls S3 has just read it; from the person's own activity
+  one check runs first (saying nothing itself); a check already running or failing means nothing is said now,
+  and the next check comes back. No card, no Settings line, no error: the person never sees the 410.
+- **contact-status's 400 is "can't tell".** It adds nothing to the S2 card (D848's unknown), and it is
+  asked once per nmem version per run, so no card waits 5 s on the same refusal.
+- **Fakes replay the answers.** `fake-bridge-nmem.ts`: `NMEM_FAKE_FOLLOW_GONE=1` (the 410),
+  `NMEM_FAKE_RECEIPTS=unknown` (no receipt anywhere, no counts), `NMEM_FAKE_CONTACT_STATUS=400` (Mem's code).
+- **Mem's side still (asked, never sent from here):** a correlated reply readable without the send body;
+  a receipt per operation (the per-message ones are there, below). Each, once shipped, is read where it appears
+  with no version gate.
+
+## After Mem's 2026-12-08 Cloud deploy (D913)
+
+Evidence (VERIFIED read-only on hel, Ducter 0.1.196, nmem 0.10.129, Mem Cloud, 2026-12-08; nmem 0.10.131's
+help on the author's Mac): `outbox`, `inbox`, `contacts`, two `contact-status` reads; nothing sent or opened.
+
+- **contact-status answers.** The 400 is gone; `available` and `not_registered` seen. S2's quiet line now
+  shows for `not_registered` too. The 400 path stays "can't tell" for a server that still answers it.
+- **Receipts are per message.** The outbox lists `operations[]` (`phase`, `receipt_available: false`,
+  `read_state: "unknown"`) and, beside them, `outgoing[{message, status, read_recipients, recipients}]`; the
+  inbox's `spaces[].outgoing` carries the same. D619's 已送达 / 已读 read the message rows, so they were live
+  on Cloud all along; D874's "no receipt" holds only for an operation. The mem-shapes check passes on them.
+- **New in nmem 0.10.131, not adopted:** `contacts --all-spaces` (with `--spaces-cursor`, `--window-cursor`),
+  `session find` and `session prepare --discover-from`, `connections reconnect` and `revoke --device-only`,
+  `--return-host` on every verb, `inbox --watch --progress`, `follow --repair-return-route`,
+  `contact-status --watch`. What each would unblock is in `todo.md`.
+- **Retired:** D560's `mailbox_look` and the worker's `mem_bridge_look` (no app older than D560 is in use).
 
 ## Open questions
 

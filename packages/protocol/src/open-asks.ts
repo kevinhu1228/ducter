@@ -8,7 +8,7 @@
 // (a hold default; a Go default only when the card is reversible), so it must leave every surface
 // at once, not wait for a resolution that may never have been delivered.
 
-// D746: a Go default that would reach other people (outward-ask) applies only when a second look
+// D984: a Go default that would reach other people (outward-ask) applies only when a second look
 // read what it sends and left nothing open, and a Go default never applies while another AI's
 // findings are still on the card (D437). Such a card waits for the person, however its time passed.
 
@@ -44,7 +44,7 @@ export interface OpenAskState {
 /**
  * Whether a decision applies itself at its defaultAt. A Go default applies only when the card is
  * reversible (nothing irreversible ever goes on its own, D340), when no findings are still open on
- * it, and when its Go does not reach other people unless a look read it (D746); a Hold default
+ * it, and when its Go does not reach other people unless a look read it (D984); a Hold default
  * always may, even when the card is not reversible: that is the whole of a hold offer (the
  * morning's picks).
  */

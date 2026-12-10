@@ -7,6 +7,8 @@ import {
   coalescedMessage,
   createPusher,
   decisionMessage,
+  doneBatchMessage,
+  doneMessage,
   defaultLine,
   encryptPayload,
   fitMessage,
@@ -210,7 +212,7 @@ describe("quiet hours", () => {
 });
 
 describe("the pusher", () => {
-  async function setup(o: { start?: string; channelUp?: (via: string) => boolean } = {}) {
+  async function setup(o: { start?: string; channelUp?: (via: string) => boolean; conversationOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined; partnerOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined } = {}) {
     const t = tempDir();
     const clock = new FakeClock(Date.parse(o.start ?? "2026-11-09T04:00:00Z")); // 12:00 Shanghai
     const log = openLog({ path: `${t.dir}/d.db`, persona: "default", clock });
@@ -229,6 +231,8 @@ describe("the pusher", () => {
         coalesceMs: 15 * 60_000,
         fetcher: async (url, init) => (sent.push({ url, body: init.body as Uint8Array }), new Response(null, { status: 201 })),
         ...(o.channelUp ? { channelUp: o.channelUp } : {}),
+        ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}),
+        ...(o.partnerOf ? { partnerOf: o.partnerOf } : {}),
       });
     const pusher = make();
     const restart = () => {
@@ -288,6 +292,82 @@ describe("the pusher", () => {
     expect(s.sent.length).toBe(1);
   });
 
+  test("D59: coalescing never holds a question past its own default; one that waits for the person still waits", async () => {
+    const s = await setup();
+    s.store.subscribe(s.sub);
+    decision(s.log, "d1");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    // Inside the 15-minute window: a question with no default of its own waits for the window.
+    decision(s.log, "d2");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    // One whose default goes in 5 minutes goes now, and d2 rides with it.
+    const at = new Date(s.clock.now() + 5 * 60_000).toISOString();
+    s.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d3", taskId: "t1", question: "要合并吗？", goLabel: "合并", defaultOption: "go", defaultAt: at, reversible: true } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
+    expect(JSON.parse(await decrypt(s.sent[1]!.body, s.r)).body).toContain("2");
+    // A default past the window's end changes nothing: it waits like any other.
+    const later = new Date(s.clock.now() + 60 * 60_000).toISOString();
+    s.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d4", taskId: "t1", question: "要发布吗？", goLabel: "发布", defaultOption: "go", defaultAt: later, reversible: true } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
+  });
+
+  test("#407: reading one partner's conversation never marks another's unseen question seen", async () => {
+    const s = await setup();
+    s.store.subscribe(s.sub);
+    // Partner b asks in its own conversation; the person reads further in the default's.
+    const b = s.log.append({ stream: "channel:b", origin: "system", kind: "decision", body: { decisionId: "db", taskId: "t1", question: "要 rebase 吗？", goLabel: "rebase", defaultOption: "go", reversible: true } });
+    const later = s.log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: "好的" } });
+    s.log.append({ stream: "channel", origin: "user", kind: "read_receipt", body: { upToSeq: later.seq } });
+    expect(later.seq).toBeGreaterThan(b.seq);
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1); // b's question was never seen: it is pushed
+    // A read in b's own conversation is what cancels b's next one.
+    const b2 = s.log.append({ stream: "channel:b", origin: "system", kind: "decision", body: { decisionId: "db2", taskId: "t1", question: "要合并吗？", goLabel: "合并", defaultOption: "go", reversible: true } });
+    s.log.append({ stream: "channel:b", origin: "user", kind: "read_receipt", body: { upToSeq: b2.seq } });
+    s.clock.advance(20 * 60_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+  });
+
+  test("#407: a task's done is seen by reading its own partner's conversation, not another's", async () => {
+    const s = await setup({ conversationOf: (e) => (e.stream === "task:t1" ? "channel:b" : undefined) });
+    s.store.subscribe(s.sub);
+    s.store.setSettings({ done: true });
+    const done = s.log.append({ stream: "task:t1", origin: "system", kind: "task_state", body: { taskId: "t1", attention: "done", residency: "warm" } });
+    s.log.append({ stream: "channel", origin: "user", kind: "read_receipt", body: { upToSeq: done.seq + 1 } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+  });
+
+  test("D497: another partner's task, done, links to that partner first; the default's task links as before", async () => {
+    const s = await setup({
+      conversationOf: (e) => (e.stream === "task:t2" ? "channel:p2" : undefined),
+      partnerOf: (e) => (e.stream === "task:t2" ? "小家" : "Ducter"),
+    });
+    s.store.subscribe(s.sub);
+    s.store.setSettings({ done: true });
+    s.log.append({ stream: "task:t2", origin: "system", kind: "task_state", body: { taskId: "t2", attention: "done", residency: "warm" } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    expect(JSON.parse(await decrypt(s.sent[0]!.body, s.r))).toMatchObject({ title: "小家：修 fix-ci", url: "app#p=p2/task=t2" });
+    s.log.append({ stream: "task:t1", origin: "system", kind: "task_state", body: { taskId: "t1", attention: "done", residency: "warm" } });
+    s.clock.advance(61 * 60_000); // D872: the next finished task waits for the hour
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
+    expect(JSON.parse(await decrypt(s.sent[1]!.body, s.r))).toMatchObject({ url: "app#task=t1" });
+  });
+
   test("at most one push per 15 min: the rest go out together", async () => {
     const s = await setup();
     const r = s.r;
@@ -305,6 +385,46 @@ describe("the pusher", () => {
     await s.pusher.idle();
     expect(s.sent.length).toBe(2);
     expect(JSON.parse(await decrypt(s.sent[1]!.body, r)).body).toBe("2 个待你处理");
+  });
+
+  test("D453: an offer card is never pushed; a time-sensitive to-do offer is (D781)", async () => {
+    const s = await setup();
+    s.store.subscribe(s.sub);
+    const offer = (id: string, urgent?: boolean) =>
+      s.log.append({ stream: "channel", origin: "partner", kind: "decision", body: { decisionId: id, question: "这 3 个待办我可以接", goLabel: "接", defaultOption: "hold", reversible: false, offer: true, src: { kind: "offer", ...(urgent ? { urgent: true } : {}) } } as Bodies["decision"] });
+    offer("o1");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(0);
+    offer("o2", true);
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+  });
+
+  test("D871: each push that goes out is in the Log as push_sent (why, how many, never words)", async () => {
+    const s = await setup({ start: "2026-11-09T15:00:00Z" }); // 23:00 Shanghai
+    s.store.setSettings({ quiet: { start: "23:00", end: "08:00", tz: "Asia/Shanghai" }, done: true });
+    s.store.subscribe(s.sub);
+    const pushes = () => s.log.read({ stream: "partner", kinds: ["push_sent"] }).map((e) => e.body);
+    decision(s.log, "d1");
+    decision(s.log, "d2");
+    s.clock.advance(4 * 3600_000);
+    await s.pusher.idle();
+    expect(pushes()).toEqual([]);
+    s.clock.advance(5 * 3600_000 + 120_000); // past 08:00
+    await s.pusher.idle();
+    expect(pushes()).toEqual([{ why: "morning", count: 2, via: "push", devices: 1 }]);
+    s.clock.advance(20 * 60_000);
+    s.log.append({ stream: "task:t1", origin: "system", kind: "task_state", body: { taskId: "t1", attention: "done", residency: "hot" } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(pushes().at(-1)).toEqual({ why: "done", count: 1, via: "push", devices: 1 });
+    await s.pusher.sendNow(() => coalescedMessage(1, { persona: "D", locale: "en" }), undefined, "now");
+    expect(pushes().at(-1)).toEqual({ why: "now", count: 1, via: "push", devices: 1 });
+    await s.pusher.sendNow(() => coalescedMessage(1, { persona: "D", locale: "en" })); // a test message: not counted
+    expect(pushes().length).toBe(3);
+    expect(JSON.stringify(pushes())).not.toContain("rebase");
   });
 
   test("quiet hours: nothing breaks through; one push at the end if it still waits", async () => {
@@ -342,6 +462,133 @@ describe("the pusher", () => {
     s.clock.advance(20 * 60_000);
     await s.pusher.idle();
     expect(s.sent.length).toBe(1);
+  });
+
+  describe("D872: finished tasks, one push an hour", () => {
+    const finish = (log: Awaited<ReturnType<typeof setup>>["log"], id: string, failed = false) =>
+      log.append({ stream: `task:${id}`, origin: "system", kind: "task_state", body: { taskId: id, attention: failed ? "failed" : "done", residency: "warm" } });
+    const pushes = (s: Awaited<ReturnType<typeof setup>>) => s.log.read({ stream: "partner", kinds: ["push_sent"] }).map((e) => e.body);
+    const body = async (s: Awaited<ReturnType<typeof setup>>, i: number) => JSON.parse(await decrypt(s.sent[i]!.body, s.r));
+    async function after(s: Awaited<ReturnType<typeof setup>>, ms: number) {
+      s.clock.advance(ms);
+      await s.pusher.idle();
+    }
+
+    test("a single finish after a quiet hour still goes after the hold, on its own", async () => {
+      const s = await setup();
+      s.store.subscribe(s.sub);
+      s.store.setSettings({ done: true });
+      finish(s.log, "t1");
+      await after(s, 31_000);
+      expect(s.sent.length).toBe(1);
+      expect(await body(s, 0)).toMatchObject({ body: "做完了：修 fix-ci", url: "app#task=t1" });
+    });
+
+    test("5 finishes in 40 minutes: no push inside the hour, then one with all 5, push_sent logged once", async () => {
+      const s = await setup();
+      s.store.subscribe(s.sub);
+      s.store.setSettings({ done: true });
+      finish(s.log, "t0");
+      await after(s, 31_000);
+      expect(s.sent.length).toBe(1); // the hour starts here
+      for (let i = 1; i <= 5; i++) {
+        await after(s, 8 * 60_000);
+        finish(s.log, `t${i}`);
+      }
+      await after(s, 15 * 60_000); // 55 min after the first push
+      expect(s.sent.length).toBe(1);
+      await after(s, 6 * 60_000);
+      expect(s.sent.length).toBe(2);
+      expect(await body(s, 1)).toMatchObject({ title: "Ducter", body: "做完了 5 个任务：修 fix-ci、修 fix-ci，还有 3 个", tag: "ducter:done", url: "app#onhand" });
+      expect(pushes(s)).toEqual([
+        { why: "done", count: 1, via: "push", devices: 1 },
+        { why: "done", count: 5, via: "push", devices: 1 },
+      ]);
+      await after(s, 3 * 3600_000);
+      expect(s.sent.length).toBe(2);
+    });
+
+    test("a failure inside the hour pushes alone and doesn't take the held ones with it", async () => {
+      const s = await setup();
+      s.store.subscribe(s.sub);
+      s.store.setSettings({ done: true });
+      finish(s.log, "t0");
+      await after(s, 31_000);
+      finish(s.log, "t1");
+      await after(s, 16 * 60_000);
+      finish(s.log, "t2", true);
+      await after(s, 31_000);
+      expect(s.sent.length).toBe(2);
+      expect(await body(s, 1)).toMatchObject({ body: "没成：修 fix-ci", url: "app#task=t2" });
+      await after(s, 45 * 60_000);
+      expect(s.sent.length).toBe(3);
+      expect(await body(s, 2)).toMatchObject({ body: "做完了：修 fix-ci", url: "app#task=t1" });
+      expect(pushes(s).map((p) => p.count)).toEqual([1, 1, 1]);
+    });
+
+    test("what the person already saw on a device drops out of the batch", async () => {
+      const s = await setup();
+      s.store.subscribe(s.sub);
+      s.store.setSettings({ done: true });
+      finish(s.log, "t0");
+      await after(s, 31_000);
+      finish(s.log, "t1");
+      const seenUpTo = finish(s.log, "t2");
+      s.log.append({ stream: "channel", origin: "user", kind: "read_receipt", body: { upToSeq: seenUpTo.seq } });
+      finish(s.log, "t3");
+      finish(s.log, "t4");
+      await after(s, 61 * 60_000);
+      expect(s.sent.length).toBe(2);
+      expect(pushes(s).at(-1)).toEqual({ why: "done", count: 2, via: "push", devices: 1 });
+      // everything seen: nothing goes at all
+      finish(s.log, "t5");
+      const last = finish(s.log, "t6");
+      s.log.append({ stream: "channel", origin: "user", kind: "read_receipt", body: { upToSeq: last.seq } });
+      await after(s, 2 * 3600_000);
+      expect(s.sent.length).toBe(2);
+    });
+
+    test("in English, and a restart keeps the hour", async () => {
+      const s = await setup();
+      s.store.subscribe({ ...s.sub, locale: "en" });
+      s.store.setSettings({ done: true });
+      finish(s.log, "t0");
+      await after(s, 31_000);
+      s.pusher.stop();
+      const again = s.restart();
+      finish(s.log, "t1");
+      finish(s.log, "t2");
+      finish(s.log, "t3");
+      s.clock.advance(5 * 60_000);
+      await again.idle();
+      expect(s.sent.length).toBe(1);
+      s.clock.advance(56 * 60_000);
+      await again.idle();
+      expect(s.sent.length).toBe(2);
+      expect((await body(s, 1)).body).toBe("3 tasks done: 修 fix-ci, 修 fix-ci and 1 more");
+    });
+
+    test("quiet hours: finished tasks still say nothing at night and none wait for the morning", async () => {
+      const s = await setup({ start: "2026-11-09T14:30:00Z" }); // 22:30 Shanghai
+      s.store.setSettings({ quiet: { start: "23:00", end: "08:00", tz: "Asia/Shanghai" }, done: true });
+      s.store.subscribe(s.sub);
+      finish(s.log, "t0");
+      await after(s, 31_000);
+      expect(s.sent.length).toBe(1);
+      await after(s, 40 * 60_000); // 23:11
+      finish(s.log, "t1");
+      finish(s.log, "t2");
+      await after(s, 4 * 3600_000);
+      expect(s.sent.length).toBe(1);
+      await after(s, 6 * 3600_000); // past 08:00
+      expect(s.sent.length).toBe(1);
+    });
+  });
+
+  test("doneBatchMessage: two named, the rest counted; long titles cut", () => {
+    expect(doneBatchMessage(["订牙医", "修 CI"], { persona: "Ducter", locale: "zh" }).body).toBe("做完了 2 个任务：订牙医、修 CI");
+    expect(doneBatchMessage(["Book the dentist", "Fix CI"], { persona: "Ducter", locale: "en" }).body).toBe("2 tasks done: Book the dentist and Fix CI");
+    expect(doneBatchMessage(["a".repeat(80), "b", "c"], { persona: "Ducter", locale: "en" }).body).toBe(`3 tasks done: ${"a".repeat(39)}…, b and 1 more`);
   });
 
   test("done results push only when the user asked for them", async () => {
@@ -392,4 +639,10 @@ test("another partner's question links to its conversation", () => {
   const d = { decisionId: "d_home", question: "约周六 9:30 吗？", defaultOption: "hold" } as Parameters<typeof decisionMessage>[0];
   expect(decisionMessage(d, { persona: "Ducter", locale: "zh", platform: "android", now: 0, who: "小家", pid: "p2" }).url).toBe("app#p=p2/d=d_home");
   expect(decisionMessage(d, { persona: "Ducter", locale: "zh", platform: "android", now: 0 }).url).toBe("app#d=d_home");
+});
+
+test("D497: another partner's finished task links to that partner first", () => {
+  const t = { taskId: "t_mail", title: "看邮件" };
+  expect(doneMessage(t, { persona: "Ducter", locale: "zh", who: "小家", pid: "p2" }).url).toBe("app#p=p2/task=t_mail");
+  expect(doneMessage(t, { persona: "Ducter", locale: "zh" }).url).toBe("app#task=t_mail");
 });

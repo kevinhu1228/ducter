@@ -4,11 +4,13 @@
 // and quiet hours in push.json (push.ts), the rest in settings.json.
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Bodies, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemItemPast, MemView, NewTasks, PeersSettings, QuietHours, Settings, SettingsPatch, TalkLanguage } from "@ducter/protocol";
-import { DEFAULT_PROACTIVE_BUDGET, FIRST_MEETS, isFirstMeet, DEFAULT_AFTER_CHOICES, DEFAULT_PROACTIVE, HARNESSES, PROACTIVE_MODES, isHarnessId, normalizeTag, type Brain, type HarnessId, type ProactiveMode } from "@ducter/protocol";
+import type { Bodies, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemItemPast, MemView, NewTasks, PeersSettings, QuietHours, Settings, SettingsPatch, TalkLanguage, TaskAccount } from "@ducter/protocol";
+import { DEFAULT_PROACTIVE_BUDGET, FIRST_MEETS, isFirstMeet, DEFAULT_AFTER_CHOICES, DEFAULT_PROACTIVE, HARNESSES, PROACTIVE_MODES, baseTag, inferLanguages, isHarnessId, normalizeTag, type Brain, type HarnessId, type LangTag, type ProactiveMode, type YourLanguages } from "@ducter/protocol";
+import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore, MemIdentity, SettingsApi } from "@ducter/protocol/src/internal.ts";
 import { resolveWindows, type WindowsInput } from "@ducter/protocol/src/harness-facts.ts";
 import type { PushStore } from "./push.ts";
+import { jevKeyStore } from "./jev.ts";
 
 export const SETTINGS_FILE = "settings.json";
 export const PERSONA_FILE = "persona.json";
@@ -27,7 +29,7 @@ export interface GlanceOps {
 }
 
 /** D652: what the partner's Mem client answers for one write, before it is said to the page. */
-export type MemWriteResult = { ok: boolean; id?: string; reason?: string; why?: "missing" | "signed_out" | "off"; message?: string };
+export type MemWriteResult = { ok: boolean; id?: string; reason?: string; why?: "missing" | "signed_out" | "off"; message?: string; left?: string; changed?: boolean };
 /** D652: the page's answer for 改 / 忘掉: Mem took it, or why not in D590's three words. */
 export type MemDoneResult = { ok: true; title?: string; id?: string } | { ok: false; why: MemDoneWhy };
 
@@ -37,7 +39,7 @@ interface SettingsFile {
   defaultAfterMin?: number;
   /** D85: what the partner thinks with, and which accounts tasks may use. */
   brain?: Brain;
-  taskAccounts?: Partial<Record<HarnessId, { enabled: boolean }>>;
+  taskAccounts?: Partial<Record<HarnessId, TaskAccount>>;
   /** D135: context windows, in tokens (env DUCTER_PARTNER_* / DUCTER_TASK_* override them). */
   windows?: WindowsInput;
   /** 记下了 lines forgotten here, by seq (Mem forgot them, or they are only hidden); D304: 想起了 lines too. */
@@ -64,8 +66,20 @@ interface SettingsFile {
   peers?: PeersSettings;
   /** D297: hand a task to another signed-in agent at once when a usage limit runs out (off by default). */
   limitHandoff?: boolean;
-  /** D566: a finished task's reports and documents kept in Nowledge Mem by themselves (off by default). */
+  /** D846: Autos beyond D61 (standing yes, examples), each off unless turned on. */
+  autos?: { examples?: boolean };
+  /** D566: a finished task's reports and documents kept in Nowledge Mem by themselves. D918: absent = on (the default), kept only in the person's own Space; false = the person turned it off. */
   memFiles?: boolean;
+  /** D822: the conversation's summaries go to Nowledge Mem for parts that close after this Log seq (the head when it was turned on); absent: off (the default). */
+  memTalk?: { at: number };
+  /** D822: memTalk's one offer: the 想起了 line it sits under (seq), "no" after 不用了, "done" once settled in Settings. */
+  memTalkOffer?: number | "no" | "done";
+  /** D905: Ducter's few lines in the person's Working Memory (off by default). */
+  memToday?: boolean;
+  /** D969: Jev decides at the chat-app doors (off by default; the key is in its own file). */
+  decide?: { jev?: boolean };
+  /** D965: 代你答 (absent: on). off: the person turned it off; since: when they last turned it on (the guard counts from there). */
+  standIn?: { off?: true; since?: string };
   /** D298: false after 别再看了 / Stop looking: the first words never read the person's own agents' records. */
   localAgents?: boolean;
   /** D451: the first-time lines already met, on any device. */
@@ -76,17 +90,53 @@ interface SettingsFile {
   newTasks?: NewTasks;
   /** D204: the Ducter folder the person chose per computer (device id; "local" for the home). */
   folderPaths?: Record<string, string>;
+  /** D750 (issue #340): 我用的语言 / Languages I write in, as the person chose them (absent: inferred). */
+  languages?: string[];
+  /** D750: the interface languages the person's apps said hello in, newest first (at most 3). */
+  uiLocales?: string[];
+}
+
+/** How many of the person's messages say which languages they write in, and how many languages they may choose. */
+const LANG_READ = 200;
+const LANGS_MAX = 8;
+
+/** D750: languages as kept: canonical tags, no repeats, at most LANGS_MAX; junk dropped. */
+export function cleanLanguages(v: unknown): LangTag[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: LangTag[] = [];
+  for (const x of v) {
+    const t = typeof x === "string" ? normalizeTag(x) : undefined;
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out.slice(0, LANGS_MAX);
 }
 
 /** A list of agent names as kept: trimmed, one line, at most 80 characters, 50 names, no repeats. */
 const agentList = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim().replace(/\s+/g, " ").slice(0, 80)).filter(Boolean))].slice(0, 50) : undefined;
 
+/** Non-destructive read projection for taskAccounts: ignores malformed fields without mutating disk. */
+function cleanTaskAccounts(raw: unknown): Partial<Record<HarnessId, TaskAccount>> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: Partial<Record<HarnessId, TaskAccount>> = {};
+  let any = false;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== "object") continue;
+    const o = v as { enabled?: unknown; web?: unknown };
+    const enabled = typeof o.enabled === "boolean" ? o.enabled : true;
+    const web = isHarnessId(k) && HARNESSES[k].noWebTasks && o.web === true;
+    if (typeof o.enabled !== "boolean" && !web) continue;
+    (out as Record<string, TaskAccount>)[k] = web ? { enabled, web: true } : { enabled };
+    any = true;
+  }
+  return any ? out : undefined;
+}
+
 /** D510: a New tasks start value as kept: a computer id (one line, ≤ 64) and a harness that runs tasks. */
-export function cleanNewTasks(v: unknown): NewTasks {
+export function cleanNewTasks(v: unknown, allowAgent?: (id: string) => boolean): NewTasks {
   const o = (v && typeof v === "object" ? v : {}) as { where?: unknown; agent?: unknown };
   const where = typeof o.where === "string" ? o.where.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 64) : "";
-  const agent = typeof o.agent === "string" && isHarnessId(o.agent) && HARNESSES[o.agent].task ? o.agent : undefined;
+  const agent = typeof o.agent === "string" && (isHarnessId(o.agent) ? HARNESSES[o.agent].task : agentIdOk(o.agent) && !!allowAgent?.(o.agent)) ? o.agent : undefined;
   return { ...(where ? { where } : {}), ...(agent ? { agent } : {}) };
 }
 
@@ -104,6 +154,8 @@ export interface SettingsStore extends SettingsApi {
   set(patch: SettingsPatch): string[];
   /** D298: may the first words look at this computer's AI agents' own records (on unless the person said no). */
   localAgents(): boolean;
+  /** D750 (issue #340): an app said hello in this interface language; it counts among the person's languages. */
+  sawLocale(tag: LangTag): void;
   setLocalAgents(on: boolean): void;
   /** D298: a pasted key's brain, only when nothing was chosen (the person's own choice stays). */
   brainFromKey(harness: HarnessId, model?: string): boolean;
@@ -114,7 +166,9 @@ export interface SettingsStore extends SettingsApi {
   /** D375: Mem's own health on the home (memory on and Mem connected), cached by its reader. */
   setHealth(fn: () => MemView["health"]): void;
   /** D465: what Nowledge Mem would like settled, and the rules on (mem-check.ts), read on each view. */
-  setCheck(fn: () => MemView["check"], answer: (id: string, answer: MemCheckAnswer) => Promise<boolean>): void;
+  setCheck(fn: () => MemView["check"], answer: (id: string, answer: MemCheckAnswer) => Promise<boolean>, undo?: (seq: number) => Promise<boolean>): void;
+  /** D961: Undo on two memories the partner settled (the mem_settled event's seq); true when Mem took it. */
+  undoMem(seq: number): Promise<boolean>;
   /** D465: settle one of Mem's asks; true when Mem took it. */
   answerMem(id: string, answer: MemCheckAnswer): Promise<boolean>;
   /** D321: Settings › 记忆's own rows, by Mem's id: forget one in Mem; fix its words in Mem. True when Mem did. */
@@ -151,12 +205,19 @@ export interface SettingsStore extends SettingsApi {
   bridgeChanged(): void;
   /** Mem answered "not installed or not connected" the last time it was asked (D169: then nothing about its plugin shows). */
   memMissing(): boolean;
+  /** D918: the person set 做好的文件也存进 Nowledge Mem themselves (else it is on by default, own Space only). */
+  memFilesChosen(): boolean;
   /** D566: the files kept in Mem and the last one that wasn't kept by itself (mem-files.ts), read on each view. */
-  setFiles(fn: () => Pick<MemView, "files" | "fileTrouble">): void;
+  setFiles(fn: () => Pick<MemView, "files" | "fileTrouble" | "filesPlace">): void;
+  /** D905: Ducter's lines in Working Memory (wm-section.ts), read on each view. */
+  setToday(fn: () => MemView["today"]): void;
   /** D369: Mem's code when the partner's mailbox needs sorting out on Mem's side, else undefined. */
   bridgeTrouble(): { code: string } | undefined;
   /** A reversible decision's wait, from the setting. */
   defaultAfterMs(): number;
+  /** D969: the decision port's backend: Jev only when offered, switched on and keyed; its key. */
+  decideJev(): boolean;
+  jevKey(): string | undefined;
   /** The user (or DUCTER_PARTNER_HARNESS) chose what the partner thinks with; else it's the default. */
   brainChosen(): boolean;
   /** D505 (rev.): 换过去 / Move it there on a site's first sign-in card: its sign-ins go straight to the person's Chrome from now on. */
@@ -174,8 +235,14 @@ export function openSettings(opts: {
   memoryPinnedOff?: boolean;
   /** DUCTER_PARTNER_HARNESS picks the brain until the user sets one (default process.env). */
   env?: Record<string, string | undefined>;
+  /** D763 phase 2: optional validator allowing installed & consented custom ACP agent ids. */
+  allowAgent?: (id: string) => boolean;
 }): SettingsStore {
   const path = join(opts.dataDir, SETTINGS_FILE);
+  // D969: the person's own Jev key, apart from settings.json; the row is offered only
+  // after the E3 test (DUCTER_DECIDE_JEV=1 shows it for that test).
+  const jevKeys = jevKeyStore(opts.dataDir);
+  const jevOffered = () => (opts.env ?? process.env).DUCTER_DECIDE_JEV === "1";
   let data: SettingsFile = {};
   if (existsSync(path)) {
     try {
@@ -200,14 +267,49 @@ export function openSettings(opts: {
   let glanceOps: GlanceOps | undefined;
   let health: (() => MemView["health"]) | undefined;
   let check: (() => MemView["check"]) | undefined;
-  let files: (() => Pick<MemView, "files" | "fileTrouble">) | undefined;
+  let files: (() => Pick<MemView, "files" | "fileTrouble" | "filesPlace">) | undefined;
+  let today: (() => MemView["today"]) | undefined;
   let checkAnswer: ((id: string, answer: MemCheckAnswer) => Promise<boolean>) | undefined;
+  let checkUndo: ((seq: number) => Promise<boolean>) | undefined;
   let memSeen: "connected" | "missing" | undefined;
   let bridgeTrouble: { code: string } | undefined; // D369: the partner's word, never saved
   // D135: checked once at start (env + file); a value out of range is said once, then its default runs.
   const windowsNow = () => resolveWindows(data.windows, opts.env ?? process.env);
   for (const p of windowsNow().problems) console.warn(`[settings] windows: ${p}`);
 
+  // D750 (issue #340): the person's languages, inferred from the Log (so a restart reads the
+  // same) and the interface's, kept until the Log or the locales move.
+  // D952: read again only when the person said something on the channel (the only
+  // words it reads), never on every event: settings are read on each event (D905's switch), and
+  // a reading per event kept a big home's event loop busy.
+  let langKey = "";
+  let langVal: YourLanguages = { tags: [], by: "inferred" };
+  let seenHead = -1;
+  let saidAt = 0;
+  const yourLanguages = (): YourLanguages => {
+    const chosen = cleanLanguages(data.languages);
+    if (chosen?.length) return { tags: chosen, by: "chosen" };
+    const ui = data.uiLocales ?? [];
+    try {
+      const head = opts.log.head();
+      if (head !== seenHead) {
+        // One row: the newest thing the person said (cheap beside reading and detecting LANG_READ).
+        saidAt = opts.log.read({ stream: "channel", kinds: ["user_msg"], limit: 1 })[0]?.seq ?? 0;
+        seenHead = head;
+      }
+      const key = `${saidAt}|${ui.join(",")}`;
+      if (key !== langKey) {
+        // Oldest first, so a tie between two languages goes to the one written first.
+        const texts = opts.log.read({ stream: "channel", kinds: ["user_msg"], limit: LANG_READ }).map((e) => (e.body as Bodies["user_msg"]).text ?? "");
+        const { tags, heard } = inferLanguages(texts, ui);
+        langKey = key;
+        langVal = { tags, by: "inferred", ...(heard.length ? { heard } : {}) };
+      }
+    } catch {
+      // The Log is closed (the home is stopping): the last reading stands; settings never throw for it.
+    }
+    return langVal;
+  };
   const get = (): Settings => {
     const p = opts.push.settings();
     return {
@@ -219,12 +321,19 @@ export function openSettings(opts: {
       quiet: p.quiet,
       defaultAfterMin: data.defaultAfterMin ?? 30,
       brain: data.brain ?? defaultBrain(opts.env ?? process.env),
-      ...(data.taskAccounts ? { taskAccounts: data.taskAccounts } : {}),
+      ...((ta) => (ta ? { taskAccounts: ta } : {}))(cleanTaskAccounts(data.taskAccounts)),
       windows: windowsNow().windows,
       autoUpdate: data.autoUpdate === true,
       ...(data.limitHandoff ? { limitHandoff: true } : {}),
-      ...(data.memFiles ? { memFiles: true } : {}),
-      ...((nt) => (nt.where || nt.agent ? { newTasks: nt } : {}))(cleanNewTasks(data.newTasks)),
+      ...(data.autos?.examples ? { autos: { examples: true } } : {}),
+      ...(data.memFiles !== false ? { memFiles: true } : {}),
+      ...(data.memTalk ? { memTalk: true } : {}),
+      ...(data.memToday ? { memToday: true } : {}),
+      ...(jevOffered() || data.decide?.jev ? { decide: { jev: data.decide?.jev === true && jevKeys.has(), key: jevKeys.has(), ...(jevOffered() ? { offered: true as const } : {}) } } : {}),
+      ...(data.standIn?.off || data.standIn?.since ? { standIn: { ...(data.standIn.off ? { off: true as const } : {}), ...(data.standIn.since ? { since: data.standIn.since } : {}) } } : {}),
+      // D822: the offer only while it waits: switch off, memory on, never answered.
+      ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
+      ...((nt) => (nt.where || nt.agent ? { newTasks: nt } : {}))(cleanNewTasks(data.newTasks, opts.allowAgent)),
       // D451: always sent (a client reads its absence as a home too old to keep it).
       met: FIRST_MEETS.filter((m) => data.met?.includes(m)),
       // D250: never chosen is the default (proactive with a morning note), said as such.
@@ -233,10 +342,11 @@ export function openSettings(opts: {
       // absence of the row as a home too old to have it); 0 is the person's 不限.
       proactiveBudget: data.proactiveBudget ?? DEFAULT_PROACTIVE_BUDGET,
       // D332: one switch; a stored "team" (D170) reads as on. D334: 答应 per sender.
-      peers: { reach: (data.peers?.reach as string) === "off" ? "off" : "own", trusted: data.peers?.trusted ?? [], muted: data.peers?.muted ?? [], ...(data.peers?.allowed?.length ? { allowed: data.peers.allowed } : {}) },
+      peers: { reach: (data.peers?.reach as string) === "off" ? "off" : "own", trusted: data.peers?.trusted ?? [], muted: data.peers?.muted ?? [], ...(data.peers?.allowed?.length ? { allowed: data.peers.allowed } : {}), ...(data.peers?.knowledgeAsks ? { knowledgeAsks: true } : {}) },
       // D505 (rev.): only when there is one (Settings › 上网 lists them, each with 移除 / Remove).
       ...(data.chromeSites?.length ? { chromeSites: data.chromeSites } : {}),
       ...(data.folderPaths && Object.keys(data.folderPaths).length ? { folderPaths: data.folderPaths } : {}),
+      languages: yourLanguages(),
     };
   };
   /** D170: a change to who may reach the partner, from a client or from the partner itself. */
@@ -251,6 +361,9 @@ export function openSettings(opts: {
     // D334: teammates' agents let through on their first message's card (kept only while there is one).
     const allowed = agentList(p.allowed) ?? cur.allowed ?? [];
     if (allowed.length) next.allowed = allowed;
+    // D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (off unless said).
+    const ka = typeof p.knowledgeAsks === "boolean" ? p.knowledgeAsks : cur.knowledgeAsks;
+    if (ka) next.knowledgeAsks = true;
     if (JSON.stringify(next) === JSON.stringify(cur)) return false;
     data.peers = next;
     return true;
@@ -303,9 +416,15 @@ export function openSettings(opts: {
   let corrector: ((id: string, title: string) => Promise<boolean>) | undefined;
   let replacer: ((id: string, title: string, kind?: MemItem["kind"]) => Promise<MemWriteResult>) | undefined;
   let feeder: ((id: string, note?: string) => Promise<boolean>) | undefined;
-  /** D652: Mem's own reason in D590's words, for the page's failed line. */
-  const memWhy = (r: { reason?: string; why?: string }): MemDoneWhy =>
-    r.why === "signed_out" ? "signed_out" : r.why === "off" ? "off" : r.why === "missing" ? "missing" : r.reason === "unavailable" ? "unreachable" : "refused";
+  /**
+   * D652: Mem's own reason in D590's words, for the page's failed line. D764 (#354): a verb the
+   * store lacks is `unsupported` and a correction's leftover copy `copy_left`, never "can't be reached".
+   */
+  const memWhy = (r: { reason?: string; why?: string; left?: string }): MemDoneWhy =>
+    r.left ? "copy_left" : r.why === "signed_out" ? "signed_out" : r.why === "off" ? "off" : r.why === "missing" ? "missing" : r.reason === "unsupported" ? "unsupported" : r.reason === "unavailable" ? "unreachable" : "refused";
+  /** D764 (#354): a Mem write that didn't take is logged in Mem's own words (the client clipped and scrubbed them). */
+  const memFailed = (what: string, r: { reason?: string; message?: string; left?: string }) =>
+    console.warn(`[settings] ${what} in Mem didn't take (${r.reason ?? "refused"}${r.left ? `, left ${r.left}` : ""}): ${r.message ?? "no words"}`);
   /** D652: tell Mem the recall was wrong when it can; the Log holds the intent either way. */
   const feedbackMem = async (id: string, op: MemDoneOp, note?: string) => {
     const sent = feeder ? await feeder(id, note).catch((err) => (console.warn("[settings] telling Mem a memory was wrong failed:", (err as Error).message), false)) : false;
@@ -359,9 +478,14 @@ export function openSettings(opts: {
     setHealth(fn) {
       health = fn;
     },
-    setCheck(fn, answer) {
+    setCheck(fn, answer, undo) {
       check = fn;
       checkAnswer = answer;
+      checkUndo = undo;
+    },
+    async undoMem(seq) {
+      if (!checkUndo || !Number.isSafeInteger(seq) || seq < 1) return false;
+      return checkUndo(seq).catch((err) => (console.warn("[settings] undoing a Mem settle failed:", (err as Error).message), false));
     },
     async answerMem(id, answer) {
       if (!checkAnswer || !/^(rule:)?[A-Za-z0-9_.:-]{1,130}$/.test(id) || !["newer", "older", "both", "use", "not"].includes(answer)) return false;
@@ -375,7 +499,10 @@ export function openSettings(opts: {
       if (!forgetter || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) return { ok: false, why: forgetter ? "refused" : "missing" };
       const title = glance?.()?.about.find((x) => x.id === id)?.title;
       const r = await forgetter(id).catch((err) => (console.warn("[settings] forgetting in Mem failed:", (err as Error).message), { ok: false as const, reason: "unavailable" as const }));
-      if (!r.ok) return { ok: false, why: memWhy(r) };
+      if (!r.ok) {
+        memFailed("forgetting", r);
+        return { ok: false, why: memWhy(r) };
+      }
       glanceOps?.forgot(id);
       void feedbackMem(id, "forget");
       return { ok: true, ...(title ? { title } : {}) };
@@ -387,9 +514,17 @@ export function openSettings(opts: {
       // older partner's client has only `correct`, which edits in place; the result is still a
       // correction that sticks, just without the two-copy audit trail.
       if (replacer) {
-        const r = await replacer(id, words, kind).catch((err) => (console.warn("[settings] fixing in Mem failed:", (err as Error).message), { ok: false as const, reason: "unavailable" as const }));
-        if (!r.ok) return { ok: false, why: memWhy(r) };
-        glanceOps?.replaced(id, r.id ?? id, words, kind);
+        const r: MemWriteResult = await replacer(id, words, kind).catch((err) => (console.warn("[settings] fixing in Mem failed:", (err as Error).message), { ok: false as const, reason: "unavailable" as const }));
+        if (!r.ok) {
+          memFailed("fixing", r);
+          // D764 (#354): the memory itself already reads the new words (only a leftover copy is
+          // said), so the row shows them.
+          if (r.changed) glanceOps?.fixed(id, words);
+          return { ok: false, why: memWhy(r) };
+        }
+        // D764 (#354): corrected in place (a store with no supersede) keeps its id.
+        if ((r.id ?? id) === id) glanceOps?.fixed(id, words);
+        else glanceOps?.replaced(id, r.id!, words, kind);
         void feedbackMem(id, "fix", words);
         return { ok: true, title: words, ...(r.id ? { id: r.id } : {}) };
       }
@@ -422,8 +557,12 @@ export function openSettings(opts: {
         changed();
       };
       if (replacer) {
-        const r = await replacer(id, words, k).catch((err) => (console.warn("[settings] fixing a recalled memory failed:", (err as Error).message), { ok: false as const, reason: "unavailable" as const }));
-        if (!r.ok) return { ok: false, why: memWhy(r) };
+        const r: MemWriteResult = await replacer(id, words, k).catch((err) => (console.warn("[settings] fixing a recalled memory failed:", (err as Error).message), { ok: false as const, reason: "unavailable" as const }));
+        if (!r.ok) {
+          memFailed("fixing a recalled memory", r);
+          if (r.changed) remember();
+          return { ok: false, why: memWhy(r) };
+        }
         remember(r.id);
         void feedbackMem(id, "fix", words);
         return { ok: true, title: words, ...(r.id ? { id: r.id } : {}) };
@@ -455,6 +594,8 @@ export function openSettings(opts: {
       changed();
     },
     defaultAfterMs: () => get().defaultAfterMin * 60_000,
+    decideJev: () => jevOffered() && data.decide?.jev === true && jevKeys.has(),
+    jevKey: () => jevKeys.get(),
     rememberChrome(site) {
       const s = site.trim().toLowerCase().slice(0, 200);
       const had = data.chromeSites ?? [];
@@ -475,7 +616,25 @@ export function openSettings(opts: {
       save();
       changed();
     },
+    // D822: memTalk is read only while memory itself is on (memory off sends nothing).
+    memTalkFrom: () => (data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? data.memTalk.at : undefined),
+    // D822: the one offer goes under the first 想起了 line from another AI tool, and only while it
+    // could matter (memory on, the switch off); once placed, answered or settled it never moves.
+    offerMemTalk(seq) {
+      if (data.memTalkOffer !== undefined || data.memTalk || opts.memoryPinnedOff || data.memory === false) return;
+      data.memTalkOffer = seq;
+      save();
+      changed();
+    },
     localAgents: () => data.localAgents !== false,
+    sawLocale(tag) {
+      const n = normalizeTag(tag);
+      const t = n && baseTag(n); // the interface says a language, not a region
+      if (!t || data.uiLocales?.[0] === t) return;
+      data.uiLocales = [t, ...(data.uiLocales ?? []).filter((x) => x !== t)].slice(0, 3);
+      save();
+      if (!cleanLanguages(data.languages)?.length) changed();
+    },
     setLocalAgents(on) {
       if ((data.localAgents !== false) === on) return;
       if (on) delete data.localAgents;
@@ -491,8 +650,12 @@ export function openSettings(opts: {
       return true;
     },
     memMissing: () => memSeen === "missing",
+    memFilesChosen: () => typeof data.memFiles === "boolean",
     setFiles(fn) {
       files = fn;
+    },
+    setToday(fn) {
+      today = fn;
     },
     async view() {
       const s = get();
@@ -504,6 +667,7 @@ export function openSettings(opts: {
       const h = state === "connected" ? health?.() : undefined;
       const c = state === "connected" ? check?.() : undefined;
       const fv = state !== "off" ? files?.() : undefined;
+      const tv = state === "connected" ? today?.() : undefined;
       const forgotten = forgottenRecalls();
       const undone = data.undone ?? [];
       // D708: the 想起了 lines the person corrected in the conversation, newest first (their card
@@ -519,7 +683,7 @@ export function openSettings(opts: {
         .slice(0, HIDDEN_MAX);
       const keys = memHooks?.waiting() ?? new Set<string>();
       const waiting = keys.size ? opts.log.read({ stream: "channel", kinds: ["memory_noted"], limit: 500 }).filter((x) => keys.has(String((x.body as Bodies["memory_noted"]).waiting ?? "")) && !undone.includes(x.seq)).map((x) => x.seq) : [];
-      return { settings: s, mem: { state, noted: noted(), ...(forgotten.length ? { forgotten } : {}), ...(recallFixed.length ? { recallFixed } : {}), ...(undone.length ? { undone } : {}), ...(waiting.length ? { waiting } : {}), ...(keptUnder ? { keptUnder } : {}), ...(g ? { glance: g } : {}), ...(h ? { health: h } : {}), ...(c ? { check: c } : {}), ...(fv?.files && Object.keys(fv.files).length ? { files: fv.files } : {}), ...(fv?.fileTrouble ? { fileTrouble: fv.fileTrouble } : {}) } };
+      return { settings: s, mem: { state, noted: noted(), ...(forgotten.length ? { forgotten } : {}), ...(recallFixed.length ? { recallFixed } : {}), ...(undone.length ? { undone } : {}), ...(waiting.length ? { waiting } : {}), ...(keptUnder ? { keptUnder } : {}), ...(g ? { glance: g } : {}), ...(h ? { health: h } : {}), ...(c ? { check: c } : {}), ...(fv?.files && Object.keys(fv.files).length ? { files: fv.files } : {}), ...(fv?.fileTrouble ? { fileTrouble: fv.fileTrouble } : {}), ...(fv?.filesPlace && state === "connected" ? { filesPlace: fv.filesPlace } : {}), ...(tv && (tv.cant || tv.at) ? { today: tv } : {}) } };
     },
     set(patch) {
       const did: string[] = [];
@@ -531,6 +695,13 @@ export function openSettings(opts: {
       const language: TalkLanguage | undefined = patch.language === "auto" ? "auto" : typeof patch.language === "string" ? normalizeTag(patch.language) : undefined;
       if (language) {
         if ((data.language ?? "auto") !== language) (data.language = language), did.push("language");
+      }
+      // D750 (issue #340): the person's languages as they chose them; [] goes back to inferring them.
+      const langs = cleanLanguages(patch.languages);
+      if (langs && langs.join(",") !== (cleanLanguages(data.languages) ?? []).join(",")) {
+        if (langs.length) data.languages = langs;
+        else delete data.languages;
+        did.push("languages");
       }
       if (typeof patch.memory === "boolean" && !opts.memoryPinnedOff) {
         if ((data.memory !== false) !== patch.memory) (data.memory = patch.memory), did.push("memory");
@@ -547,11 +718,56 @@ export function openSettings(opts: {
       }
       if (typeof patch.autoUpdate === "boolean" && (data.autoUpdate === true) !== patch.autoUpdate) (data.autoUpdate = patch.autoUpdate), did.push("autoUpdate");
       if (typeof patch.limitHandoff === "boolean" && (data.limitHandoff === true) !== patch.limitHandoff) (data.limitHandoff = patch.limitHandoff), did.push("limitHandoff");
-      if (typeof patch.memFiles === "boolean" && (data.memFiles === true) !== patch.memFiles) (data.memFiles = patch.memFiles), did.push("memFiles");
+      // D846: Autos' examples switch; off leaves no row at all (D909 retired standingYes:
+      // an older file's value is dropped at the next write).
+      if (patch.autos && typeof patch.autos === "object" && typeof patch.autos.examples === "boolean") {
+        const cur = data.autos ?? {};
+        if (!!patch.autos.examples !== !!cur.examples || "standingYes" in cur) {
+          if (patch.autos.examples) data.autos = { examples: true };
+          else delete data.autos;
+          did.push("autos");
+        }
+      }
+      // D918: on by default; the person's own answer is kept either way (it is then theirs, not the default).
+      if (typeof patch.memFiles === "boolean" && (data.memFiles !== false) !== patch.memFiles) (data.memFiles = patch.memFiles), did.push("memFiles");
+      // D822: the switch keeps since when it is on (only parts frozen after that go: no backfill);
+      // either answer settles the one offer, so it never comes back.
+      if (typeof patch.memTalk === "boolean" && !!data.memTalk !== patch.memTalk) {
+        if (patch.memTalk) data.memTalk = { at: opts.log.head() };
+        else delete data.memTalk;
+        if (data.memTalkOffer !== "no") data.memTalkOffer = "done";
+        did.push("memTalk");
+      }
+      // D905: Ducter's lines in Working Memory, the person's own switch.
+      if (typeof patch.memToday === "boolean" && (data.memToday === true) !== patch.memToday) {
+        if (patch.memToday) data.memToday = true;
+        else delete data.memToday;
+        did.push("memToday");
+      }
+      // D969: the key goes to its own file (never data, never the Log); "" clears it and
+      // turns Jev off. The switch turns on only with a key there.
+      if (patch.decide && typeof patch.decide === "object") {
+        if (typeof patch.decide.key === "string") {
+          const k = patch.decide.key.trim().slice(0, 400);
+          jevKeys.set(k || undefined);
+          did.push("decideKey");
+          if (!k && data.decide?.jev) (data.decide = { jev: false }), did.push("decide");
+        }
+        if (typeof patch.decide.jev === "boolean" && (data.decide?.jev === true) !== patch.decide.jev && (!patch.decide.jev || jevKeys.has())) {
+          data.decide = { jev: patch.decide.jev };
+          did.push("decide");
+        }
+      }
+      // D965: the person's own switch; turning it on again starts the guard's count afresh.
+      if (patch.standIn && typeof patch.standIn === "object" && !!data.standIn?.off !== !!patch.standIn.off) {
+        data.standIn = patch.standIn.off ? { off: true } : { since: new Date().toISOString() };
+        did.push("standIn");
+      }
+      if (patch.memTalkDecline === true && data.memTalkOffer !== "no" && !data.memTalk) (data.memTalkOffer = "no"), did.push("memTalkOffer");
       // D510: New tasks start: the whole object as sent ({} clears it); junk fields are dropped.
       if (patch.newTasks && typeof patch.newTasks === "object") {
-        const next = cleanNewTasks(patch.newTasks);
-        if (JSON.stringify(next) !== JSON.stringify(cleanNewTasks(data.newTasks ?? {}))) {
+        const next = cleanNewTasks(patch.newTasks, opts.allowAgent);
+        if (JSON.stringify(next) !== JSON.stringify(cleanNewTasks(data.newTasks ?? {}, opts.allowAgent))) {
           if (next.where || next.agent) data.newTasks = next;
           else delete data.newTasks;
           did.push("newTasks");
@@ -591,12 +807,20 @@ export function openSettings(opts: {
       }
       const ta = patch.taskAccounts;
       if (ta && typeof ta === "object") {
-        const merged = { ...(data.taskAccounts ?? {}) };
+        const merged = { ...(cleanTaskAccounts(data.taskAccounts) ?? {}) };
         let touched = false;
         for (const [k, v] of Object.entries(ta)) {
-          if (!isHarnessId(k) || !v || typeof v.enabled !== "boolean") continue;
-          if ((merged[k]?.enabled ?? true) === v.enabled) continue;
-          merged[k] = { enabled: v.enabled };
+          if (!isHarnessId(k) || !v || typeof v !== "object") continue;
+          const prev = merged[k];
+          const hasEnabled = typeof v.enabled === "boolean";
+          const hasWeb = typeof v.web === "boolean" && !!HARNESSES[k].noWebTasks;
+          if (!hasEnabled && !hasWeb) continue;
+          const nextEnabled = hasEnabled ? v.enabled! : (prev?.enabled ?? true);
+          const nextWeb = hasWeb ? v.web! : prev?.web === true;
+          const prevEnabled = prev?.enabled ?? true;
+          const prevWeb = prev?.web === true;
+          if (nextEnabled === prevEnabled && nextWeb === prevWeb) continue;
+          merged[k] = nextWeb ? { enabled: nextEnabled, web: true } : { enabled: nextEnabled };
           touched = true;
         }
         if (touched) (data.taskAccounts = merged), did.push("taskAccounts");

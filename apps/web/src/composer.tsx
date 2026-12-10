@@ -16,10 +16,13 @@ import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { mentionAt, placeToken, refPieces, refSpans, slashAt, tokenOf, type MentionItem, type Ref, type RefKind, type SlashEntry } from "@ducter/protocol";
 import { A } from "./app.ts";
+import { autoTextHeight } from "./composer-height.ts";
+import { canMeasure, dropsAt, measureFit } from "./composer-fit.ts";
 import { KeyCaps, KeyHint } from "./controls.tsx";
 import { harnessName } from "./format.ts";
 import { Menu, MenuItem } from "./menu.tsx";
-import { askMentions, closeMentions, M, mentionSections, pickRef, runSlash, slashOf, slashSections, type PopRow, type PopSection } from "./mentions.ts";
+import { syncBack } from "./wide.ts";
+import { askMentions, closeMentions, M, mentionSections, pickRef, rowKey, runSlash, slashOf, slashSections, type PopRow, type PopSection } from "./mentions.ts";
 import { scaledRow } from "./text-scale.ts";
 import { longestThatFits, WORDS_LINES } from "./words-fit.ts";
 
@@ -65,19 +68,52 @@ export function AutoText(p: { value: string; onInput: (v: string) => void; place
   const choices = typeof p.placeholder === "string" ? [p.placeholder] : p.placeholder;
   const [ph, setPh] = useState(choices[0] ?? "");
   const phKey = choices.join("\n");
-  useLayoutEffect(() => {
+  const composing = useRef(false);
+  const heldHeight = useRef(0);
+  const fitHeight = useRef(0);
+  const resize = () => {
     const el = ref.current;
     if (!el) return;
+    if (!p.value) {
+      composing.current = false;
+      heldHeight.current = 0;
+    }
     const cs = getComputedStyle(el);
     const lh = parseFloat(cs.lineHeight) || scaledRow(23);
     const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     const cap = Math.round(lh * (p.lines ?? WORDS_LINES) + pad);
     el.style.height = "auto";
     const want = el.scrollHeight;
-    el.style.height = `${Math.min(want, cap)}px`;
+    fitHeight.current = Math.min(want, cap);
+    const height = autoTextHeight(want, cap, heldHeight.current, composing.current);
+    heldHeight.current = composing.current ? height : 0;
+    el.style.height = `${height}px`;
     // It scrolls inside only at its cap: no scrollbar flashing in while it grows.
     el.style.overflowY = want > cap + 1 ? "auto" : "hidden";
-  }, [p.value]);
+  };
+  useLayoutEffect(resize, [p.value]);
+  const settleComposition = () => {
+    composing.current = false;
+    heldHeight.current = 0;
+    // The last input already measured the words. Do not clamp an ancestor by briefly resetting
+    // the textarea to auto when no further input event follows.
+    if (ref.current && fitHeight.current) ref.current.style.height = `${fitHeight.current}px`;
+  };
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Preact registers onCompositionStart as a non-existent "CompositionStart" DOM event.
+    const start = () => {
+      composing.current = true;
+      heldHeight.current = parseFloat(el.style.height) || 0;
+    };
+    el.addEventListener("compositionstart", start);
+    el.addEventListener("compositionend", settleComposition);
+    return () => {
+      el.removeEventListener("compositionstart", start);
+      el.removeEventListener("compositionend", settleComposition);
+    };
+  }, []);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || choices.length < 2) return void setPh(choices[0] ?? "");
@@ -101,10 +137,24 @@ export function AutoText(p: { value: string; onInput: (v: string) => void; place
       enterkeyhint="send"
       readOnly={p.disabled}
       {...p.aria}
-      onInput={(e) => (p.onInput((e.target as HTMLTextAreaElement).value), p.onCaret?.())}
+      onInput={(e) => {
+        const isComposing = (e as unknown as InputEvent).isComposing;
+        if (isComposing && !composing.current) {
+          composing.current = true;
+          heldHeight.current = parseFloat(ref.current?.style.height ?? "") || 0;
+        } else if (!isComposing) {
+          composing.current = false;
+          heldHeight.current = 0;
+        }
+        p.onInput((e.target as HTMLTextAreaElement).value);
+        p.onCaret?.();
+      }}
       onSelect={() => p.onCaret?.()}
       onClick={() => p.onCaret?.()}
-      onBlur={() => p.onCaret?.()}
+      onBlur={() => {
+        settleComposition();
+        p.onCaret?.();
+      }}
       onKeyDown={(e) => {
         if (p.keys?.(e)) return;
         if (e.key === "Enter" && !e.isComposing && p.onEnter && (e.metaKey || e.ctrlKey || (!e.shiftKey && !coarse()))) {
@@ -183,7 +233,7 @@ export function KindGlyph({ kind, size = 16 }: { kind: RefKind | "native" | "ski
   const d: Record<string, JSX.Element> = {
     // A task: the clay pebble with its line of work.
     task: <><rect x="2.5" y="3.5" width="11" height="9" rx="3" {...STROKE} /><path d="M5.5 8h5" {...STROKE} /></>,
-    // Looking after: an open eye.
+    // Auto: an open eye.
     keep: <><path d="M1.8 8c1.6-2.8 3.7-4.2 6.2-4.2s4.6 1.4 6.2 4.2c-1.6 2.8-3.7 4.2-6.2 4.2S3.4 10.8 1.8 8z" {...STROKE} /><circle cx="8" cy="8" r="1.7" {...STROKE} /></>,
     // A partner: a face.
     partner: <><circle cx="8" cy="8" r="5.8" {...STROKE} /><path d="M5.8 9.4c.6.8 1.3 1.2 2.2 1.2s1.6-.4 2.2-1.2" {...STROKE} /><path d="M6 6.4v.2M10 6.4v.2" {...STROKE} /></>,
@@ -317,13 +367,22 @@ function PopRowView(p: { row: PopRow; id: string; on: boolean; onHover: () => vo
 }
 
 /** The popover over the composer: its sections, its rows, its waiting and empty states, its keys. */
-function MentionPop(p: { pop: Pop; sections: PopSection[]; waiting: boolean; sel: number; harness?: string; listId: string; left: number; maxH: number; below: boolean; sheet: boolean; onHover: (i: number) => void; onPick: (r: PopRow) => void; onClose: () => void }) {
+function MentionPop(p: { pop: Pop; sections: PopSection[]; waiting: boolean; refreshing?: boolean; sel: number; harness?: string; listId: string; left: number; maxH: number; below: boolean; sheet: boolean; onHover: (i: number) => void; onPick: (r: PopRow) => void; onClose: () => void }) {
   let n = -1;
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     ref.current?.querySelector(".mp-row.on")?.scrollIntoView({ block: "nearest" });
   }, [p.sel]);
   const empty = !p.sections.length;
+  // D782: the list stands as it is known while the agent's own catalog is still read: one
+  // quiet line at the foot (in the keys' footer, which stays in view), never a spinner over rows
+  // the person can already pick.
+  const more = p.refreshing && !empty && p.harness && (
+    <div class="mp-more" role="status">
+      <span class="mp-breath" aria-hidden="true" />
+      <span>{t("slash.refreshing", harnessName(p.harness))}</span>
+    </div>
+  );
   return (
     <div
       ref={ref}
@@ -364,9 +423,11 @@ function MentionPop(p: { pop: Pop; sections: PopSection[]; waiting: boolean; sel
           })}
         </div>
       ))}
+      {p.sheet && more}
       {!p.sheet && !empty && (
-        <div class="mp-keys" aria-hidden="true">
-          <span class="mp-k">
+        <div class="mp-keys">
+          {more}
+          <span class="mp-k" aria-hidden="true">
             <kbd>
               <KeyMark k="up" />
             </kbd>
@@ -375,13 +436,13 @@ function MentionPop(p: { pop: Pop; sections: PopSection[]; waiting: boolean; sel
             </kbd>
             <span>{t("mention.keys.walk")}</span>
           </span>
-          <span class="mp-k">
+          <span class="mp-k" aria-hidden="true">
             <kbd>
               <KeyMark k="return" />
             </kbd>
             <span>{t("mention.keys.pick")}</span>
           </span>
-          <span class="mp-k">
+          <span class="mp-k" aria-hidden="true">
             <kbd>esc</kbd>
             <span>{t("mention.keys.close")}</span>
           </span>
@@ -476,7 +537,9 @@ export function ComposerBox(p: {
   const taRef = p.textRef ?? ownTa;
   const boxRef = useRef<HTMLDivElement>(null);
   const [pop, setPop] = useState<Pop | undefined>();
-  const [sel, setSel] = useState(0);
+  // D782: the selection is a row, not a position: when the agent's own catalog fills the list
+  // in under it, it stays on the row the person was on (no row has been chosen: the first).
+  const [selKey, setSelKey] = useState<string | undefined>();
   const [shut, setShut] = useState("");
   const [place, setPlace] = useState({ left: 0, maxH: 320, below: false });
   const mn = p.mentions;
@@ -496,13 +559,14 @@ export function ComposerBox(p: {
       if (pop) closeMentions();
       return setPop(undefined);
     }
-    if (!pop || pop.kind !== next.kind || pop.q !== next.q || pop.start !== next.start) setSel(0);
+    if (!pop || pop.kind !== next.kind || pop.q !== next.q || pop.start !== next.start) setSelKey(undefined);
     setPop(next);
     if (next.kind === "@") askMentions(where, next.q, !!mn.task);
   };
 
   let sections: PopSection[] = [];
   let waiting = false;
+  let refreshing = false;
   let harness: string | undefined;
   if (pop?.kind === "@") {
     const have = M.where === where ? M.items : undefined;
@@ -514,10 +578,13 @@ export function ComposerBox(p: {
     // list has no agent and keeps the plain heading.
     const list = slashOf(where, mn);
     harness = list?.harness ?? mn?.harness ?? undefined;
-    waiting = !list;
+    waiting = !list || (!!list.pending && !list.entries.length);
+    refreshing = !!list?.pending;
     sections = list ? slashSections(mn?.skillsOnly ? list.entries.filter((e) => e.group === "skills") : list.entries, pop.q, slashWord) : [];
   }
   const rows = sections.flatMap((s) => s.rows);
+  const sel = Math.max(0, selKey ? rows.findIndex((r) => rowKey(r) === selKey) : 0);
+  const setSel = (i: number) => setSelKey(rows[i] ? rowKey(rows[i]!) : undefined);
   const open = !!pop;
   const listId = `${p.id ?? "composer"}-pop`;
 
@@ -545,6 +612,42 @@ export function ComposerBox(p: {
     const below = roomAbove < 220 && roomBelow > roomAbove;
     setPlace({ left: Math.max(0, Math.min(x, br.width - w)), maxH: Math.max(120, Math.min(sheetLike() ? 420 : 340, below ? roomBelow : roomAbove)), below });
   }, [open, pop?.start, pop?.kind]);
+
+  // D929: a tiered row (an opened task) is measured with everything shown and gives way in one
+  // order (composer-fit.ts): on a size change, and when what the row holds changes (the hints come
+  // and go with the words, a chip's model, Stop), never on a keystroke inside the words.
+  const tiered = !!p.tiered;
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!tiered || !box || !canMeasure(box)) return;
+    let frame = 0;
+    const fit = () => {
+      frame = 0;
+      const drop = dropsAt(measureFit(box));
+      if (box.dataset.drop !== drop) box.dataset.drop = drop;
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(fit);
+    };
+    fit();
+    const ro = new ResizeObserver(soon);
+    ro.observe(box);
+    const inWords = (n: Node) => !!(n.nodeType === 1 ? (n as Element) : n.parentElement)?.closest(".words, .mention-pop, .composer-top");
+    const mo = new MutationObserver((ms) => {
+      if (ms.some((m) => !inWords(m.target))) soon();
+    });
+    mo.observe(box, { childList: true, subtree: true, characterData: true });
+    // 「⌘L 输入」 steps out while the box has the keyboard: the row holds less.
+    box.addEventListener("focusin", soon);
+    box.addEventListener("focusout", soon);
+    return () => {
+      box.removeEventListener("focusin", soon);
+      box.removeEventListener("focusout", soon);
+      ro.disconnect();
+      mo.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [tiered]);
 
   const pick = (r: PopRow) => {
     const ta = taRef.current;
@@ -605,6 +708,24 @@ export function ComposerBox(p: {
     return false;
   };
 
+  useEffect(() => {
+    if (!open || !pop) return;
+    syncBack();
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setShut(`${pop.kind}${pop.start}`);
+      setPop(undefined);
+      closeMentions();
+    };
+    addEventListener("keydown", onEsc);
+    return () => {
+      removeEventListener("keydown", onEsc);
+      queueMicrotask(syncBack);
+    };
+  }, [open, pop?.kind, pop?.start]);
+
   return (
     <div ref={boxRef} class={`composer${p.before ? "" : " bare"}${p.tiered ? " tiered" : ""}${p.value.trim() ? " has-words" : ""}${p.sending ? " is-sending" : ""}${open ? " has-pop" : ""}${p.class ? ` ${p.class}` : ""}`} onKeyDownCapture={p.onKeyDownCapture} onKeyDown={p.onKeyDown}>
       {open && pop && (
@@ -612,6 +733,7 @@ export function ComposerBox(p: {
           pop={pop}
           sections={sections}
           waiting={waiting}
+          refreshing={refreshing}
           sel={Math.min(sel, Math.max(0, rows.length - 1))}
           harness={harness}
           listId={listId}

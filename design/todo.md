@@ -9,11 +9,412 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A task's wait, after D970 (research/311)
+
+- A real Auto (its brief repeats) whose loop look is a terminal state check (`gh pr view … state` ∈ MERGED/CLOSED) still reads its end from the brief alone, so D650's done-round ask can reach it before the merge. Read the end from the look as well (structured, no words). Trigger: one seen live.
+- `repeatsIn` is a regex over the brief (INFERRED); a person's 一直盯着 in a later message, not the brief, makes no rounds. Trigger: a person who said it later and lost the rounds.
+- Watch hel's next start: kp_602376c267 unmade, its loop ended `wait`, e3hcw6by still 等结果 until #13279 merges. Check: read-only on hel's Log.
+
+
+## Outward effects read back, after D973 (research/312)
+
+- Read back what a task did on a Go Ducter gave for the person (D499's said steps: the comment's
+  link, the rerun's run id), so its Done for you item drops **结果不确定 / Outcome unclear**.
+  Trigger: the first such item the person asks about.
+- A Go'd branch push as its own Done for you item (today only the PR has a `job_status` act).
+  Trigger: next change to `did.ts`.
+- The Go'd-step rungs as `mend` events (a `MendClass` for them, words on both clients), so the
+  task's steps say them quietly and `ducter repairs` counts them. Trigger: a client pass on mend.
+- The standing Go for a failed step across a restart (it is in memory today). Trigger: a restart
+  seen between a failed Go'd step and its re-ask.
+## The Tasks sidebar, after the author's yes on D966 (research/308)
+
+- Build the sidebar on the Mac and the web from one model in core (`OnHand.sidebar`: parts, rows, order, pins, groups, to-dos), so the two clients cannot disagree; the Auto fold first (it alone ends the flood).
+- A gist for every report, so no row falls back to 它说 (cost: one cheap-model call per report; hel has 1,119 gists for 2,267 reports).
+- The partner's short title for chat-door tasks, the channel as a fact.
+- 经过 from the Log's checkpoints and reports; steps folded per stretch.
+- Human raters on 分组 / 待办 / 交给{name}去做 (LLM proxies only so far); the phone on the iOS Simulator.
+- Trigger: the author's yes on the canvas.
+
+## Passed words, after D971 (`channels.md` §10)
+
+- [x] **A mark on the person's own message when it went to another partner.** Built by
+  D972 (`passed_on`, 小玛 接手了 / Ma has it).
+- [ ] **A line in the thread when a handed turn ends unanswered** (an error, no words): today 👀
+  stays on and nothing is said. *Trigger:* the first such turn seen on hel.
+- [ ] **A connection write card says where and as whom it posts** ("in #release, as you"): the
+  model's question says it today, or not. *Trigger:* the next connection write to a chat app.
+- [ ] **A connection reply to the turn's own thread.** Left as a Go (D61). *Trigger:* a partner
+  posts its answer through a connection into the thread it is already answering in again.
+- [ ] **Live on hel:** 「小玛看一下？」 in a Slack thread; 小玛 answers there, no card.
+
+## A partner's look, after D956 (issue #588)
+
+- [ ] **A cast view**: every partner together at a generous size, and every figure folder on the
+  home (earlier looks kept after a redraw too), each opening its six states. Needs its place
+  decided (a new place to learn, or a fold of 伙伴们) before it is built. Trigger: a second person
+  who keeps more figure folders than partners, or asks again for the whole cast at once.
+- [ ] **Save a pose from the viewer**: the frame as a PNG for a figure the person made (never a
+  draft's). A Save in D867's viewer is a new action on a picture-like layer; decide it with the
+  picture viewer's own Save. Trigger: a second ask to keep or share a figure's frames.
+
+## The event loop on a big home, after D952
+
+- [ ] **Check on hel** after the release: the main thread's CPU back near its old ~10% a day, and a
+  request answered in well under a second. Trigger: due, D952 has shipped (0.1.205); the next live walk on hel.
+- [ ] **A sampler that needs no restart**: with `DUCTER_PROFILE=1` the home writes a `.cpuprofile`
+  of the next 30 s on SIGUSR2 (`<home>/profiles/`), so a hot loop on a real home is profiled where it
+  happens. Trigger: the next time a home runs hot and the synthetic home does not reproduce it.
+- [ ] **On hand's other per-build walks**: the first On hand after a start reads each listed task's
+  latest step and background work (seconds on a big home, once); `routineRounds` and `ongoing.list`
+  read a routine's runs on every build. Trigger: a profile that shows them.
+
+## Held work, after D924 (`handoff.md` §One ref ending settles only that ref)
+
+- [ ] **Watch hel's next multi-PR hand-off end to end.** Trigger: the next Bridge mail that links
+  several PRs to the PR babysitting Auto. Check: one record per PR, each taken by the one task, the
+  first merge says only 「#n 已合并。」, the task is woken by the others' CI, and it ends only when
+  the last one merges.
+- [ ] **A PR left in `owns` after its work moved elsewhere keeps the task held.** Trigger: a task seen
+  waiting on a PR it no longer works on. The way out today is the task's own let-go (D602); consider
+  a nudge in its wake if it happens.
+
+## Held work, after D934 (`handoff.md` §A PR a task only cites is context)
+
+- [ ] **Watch hel's next release item end to end.** Trigger: the next 「再发一个 rc」 in #release
+  after this ships. Check: its plan cites merged PRs and it stays waiting; the approver's :ok: reaches
+  the same task; nothing says 「这件结束」 until the release is done.
+- [ ] **e3etwdbx itself on hel** stays done from the old rule (its hand-off still `taken`). Trigger:
+  a follow-up in that thread on hel (hel runs D934). A follow-up in that thread now reopens it; nothing rewrites the old Log.
+- [ ] **A task that finished when its own PR merged without saying so** stays open one more turn
+  (its owned look tells it the merge, it reports done). Trigger: a task seen open after its PR merged.
+
+## 待你处理 after D915 (`on-hand.md` §4)
+
+- [ ] **A "seen" fact in core.** A look at a stop or a PR to merge quiets it only per device today,
+  and only without the truth; give core's truth a per-task `seenAt` so a look quiets it on every
+  device, count and list together. Trigger: the author or a person says a stop they looked at
+  "keeps nagging".
+- [ ] **A call or a wait with no task as a needs-you card.** Both clients count them under the
+  truth but draw them only where they already were (the call's card, the waits); add their own
+  question card if one is ever counted without its row. Trigger: a count-vs-cards test fails on one.
+- [ ] **Resume from the card, live.** The paused Auto's 恢复 is the Auto page's own act; not yet
+  pressed against a live home. Check on hel with a babysit paused by a gh sign-in.
+
+## An HTML file's page, after D920 (`media.md` "An HTML file's page")
+
+- **A warm web view for pages on the Mac.** A fresh MyGo web view takes 0.2 s to 3 s to ask for its
+  first page (measured with a bare WKWebView, a new configuration each time); WebKit reuses a warm
+  process only when configurations share a process pool, and MyGo makes a new configuration per web
+  view with none set. Ask MyGo for a shared pool (or a prewarmed untrusted view), then make one at
+  sign-in. *Trigger:* the author still finds a page slow on the Mac after D920.
+- **The Mac's live timing.** The before/after on the Mac is from its parts (the fetch, a bare
+  WKWebView's start), not the app's own window, which no test may bring forward. *Trigger:* the
+  author's next look at a page in the Mac app.
+
+## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
+
+- **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
+  and `let_go` (0.32K) go to every task's tool list, though only a routine asked for places, a
+  helper's task, a brief that lists its asks or a task owning PRs uses them: list each only where
+  the task needs it, about 1.8K chars off most tasks. *Trigger:* a task-side eval or live smoke exists.
+- **Codex's Computer Use rules only where they are used.** `codexComputerBrief` (0.70K) goes to every
+  Codex task outside a browser place; send it only with `needs.app` or `needs.browse`. *Trigger:*
+  a decision on Codex's own Computer Use in plain tasks (allowed unruled, or refused there).
+- **`wait_for`'s examples.** The largest task tool (4.6K); shrink its examples as D479 did for
+  `keep_going`. *Trigger:* the next change to `wait_for`.
+- **D417's Mem context cap, sized for a window.** On Antigravity and Cursor Ducter reads Mem's
+  Context Bundle itself, clipped at `CONTEXT_MAX` (32,000 chars, ≈8K tokens), a cap set for agy's
+  185,000-byte input limit, not for the task's window: at the cap it is more than the rest of
+  Ducter's start together (D917). Log each bundle's real length on hel for a week, then
+  lower the cap toward its 95th percentile. *Trigger:* a week of real bundles, or a task on either
+  agent that compacts early.
+- **The real first turn, per agent.** The gauge renders Ducter's side from the code; what a task's
+  harness reports as its first turn's input (`turn_used` `contextTokens`) also holds the agent's
+  own prompt and the person's setup. Group a week of first turns on hel by agent, beside the gauge,
+  and record each agent's own share in harness-facts. *Trigger:* the next small-window change for
+  tasks (`taskWindows`).
+
+## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
+
+- **A source line for a saved item.** No `[[sN]]` mark yet, so no 想起了 line naming the article under
+  the answer, and nothing opens it in Mem. Trigger: a person asks where an answer came from; the line
+  reuses D433's and opens `nowledgemem://source/<id>` (research/231 §1).
+- **Reading a part, not the whole.** `artifacts search-chunks <id> <query>` could give the matched
+  part of a long PDF instead of a task reading it all. Trigger: a person asks about one part of a long
+  saved document.
+
+## Bringing your AI along (D869, `from-another-ai.md`)
+
+- **Another partner's conversation.** A ChatGPT export sent to a second partner (preview) reads
+  nothing yet: it would need that partner's own Mem client for the Go. Trigger: a second partner is
+  out of preview.
+- **A large export by the conversation.** A sent file is capped at 50 MB (D259), so an export with
+  years of pictures must be unzipped and its conversations.json sent alone. Trigger: a person hits
+  the cap; then a home-side path for a file chosen on the home's own computer.
+- **A live export.** Read one real ChatGPT export (the author's, on his computer, nothing kept) to
+  settle research/292's open questions 1 and 2: are `bio` and `automations.create` calls still in
+  conversations, and are the newer personalization fields anywhere.
+- **A Settings row for Claude.ai** (D959). Settings › Import has only ChatGPT's row;
+  a Claude.ai zip works when sent in the conversation. Trigger: a person looks for it on Settings, or
+  the row is reworded to name both.
+- **A live Claude.ai export.** Read one real export (nothing kept) to settle research/292's open
+  question 3: the file names today, `memories.json`'s shape under the newer memory, whether
+  `project_memories` still keys by project uuid. Trigger: the author or a tester has one.
+- **Phase 3.** Conversations into Mem through `nmem t import --file` (off by default, after a live
+  check on a throwaway Space); Gemini's Gems;
+  Grok once its format is known.
+
+## The phone app's status bar (ios-0178)
+
+- [x] **Scrolled content runs under the status-bar clock with no backdrop** in the iPhone app
+  (D880): the band behind the clock is always a bar's or a frame's paper, a whole-screen
+  sheet's list fades into it over its own top padding, every top inset reads `--safe-top`
+  (`.shots/ios-status-scrim/`). Owed: a look on a real iPhone and on an Android phone.
+
+## Your own words are the Go, after D832 (research/271 §4.1, `flows/G-safety.md`)
+
+- [ ] A rule kept only in Nowledge Mem is not yet a basis for a recipient: the partner keeps it in
+  `rules.json` (rule_save) first, then a "cc Sam on Acme mail" traces. Trigger: `pale-rule-cc-zh`
+  getting a card in the pack's first run.
+- [ ] `group` has nothing to trace yet: the chats the person is in come with gap-4's sources.
+
+## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
+
+- Done by D932: an Auto's task lists, adds to and updates its own records folder
+  through the relay (`folders ls`, `add --folder`, `update --base`). Still owed: (a) the live check:
+  mem-release appends a row on a worker against the real Mem, which also shows whether
+  `GET /sources/<doc>` carries `folder_id` (if not, every update is refused and the relay should ask
+  `/sources/discover?folder=` instead) and what `folders ls` with no `--space-id` calls; (b) a
+  partitioned table (expenses: `<folder>/<person>/<year>.csv`) needs its subfolders: listing and
+  writing below the records folder, and `folders mk --parent` under it. Trigger: the expense Auto
+  runs on a worker, or (a) fails.
+- Done by D927: the relay answers `nmem team whoami` (`GET /members/me`) to tasks, so
+  flow's ledger reads with trust from a worker. Still owed: the live check (the first mem-release round
+  on a worker reads a ledger row with trust, through the relay, against the real Mem).
+- An inbox Auto's items now start on its file's `computer` with its `agent` (D927).
+  Not built: a computer that is asleep falls back at once instead of waiting a while for it to wake;
+  a wake path (A3) for an Auto's computer. Trigger: an item that ran elsewhere while its computer slept
+  and the owner says it should have waited.
+- **Strict "this computer only" for Autos** (after D927's fallback and D157's ranking): an inbox
+  Auto whose file names a `computer:` runs only there; while that computer is away its item waits
+  instead of opening on another computer by the ranking. *Trigger:* a second report of an Auto's
+  work run where its files aren't (the first was the mem-release request that ran on the home,
+  D935 (B)); then as the person's own choice on the Auto, not a new default.
+- haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
+  tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
+- After D935 (what Ducter gives every round; a bound channel's item placed
+  like Bridge mail; a pre-D927 binding placed at its next look; the check lists its records folder):
+  (a) the live check on hel once released: mem-release's next Ready check lists only the real needs
+  (Windows SSH, agy's sign-in; the ledger's 403 gone), and the next #release request opens on the
+  Macbook Pro M3 with Codex; (b) the eval `core/eval/ready-provided` on Codex (the agent mem-release
+  checks with) and with a second, unlike Auto's needs (an expense Auto) so the provided facts aren't
+  shaped by one file; (c) whether `~/.local/bin` is on a Ducter task's PATH on a worker (the
+  "agy off a non-interactive shell's PATH" need is left to the model). Trigger: the release carrying it.
+
+## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
+
+- [ ] **`auto-sync` live on hel (D928):** merge flow's `auto/auto-sync/SKILL.md` and the
+  folder renames, `ducter auto import ~/flow/auto/auto-sync`, Start it; then move the four Autos one at
+  a time (delete `auto/<name>.md` in the move's pull request; the Start takes the old one over) and
+  check each inbox and channel binding still reaches it. Trigger: due, import/export has shipped (D928); the author's go to move the Autos on hel.
+- [ ] **The widening judge on a real model (D928):** an eval of `widenPrompt` on the
+  cheapest model: rewordings, a raised cap, a removed "never", a new channel to post in, a typo fix;
+  today it is checked with a fake model only. Trigger: before a second team keeps Autos this way.
+- [ ] **Retire D829's sync code (D928):** once every Auto on hel runs from its skill,
+  remove the bindings, Ducter's own pull requests and statuses, `pull` and `adopt`. Trigger: no
+  `auto: 1` file bound on any home for 30 days.
+
+- [x] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
+  verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
+  status, pause on delete, keeper moves) with the D175 eval; (c) the rename to Auto on every client and in
+  `docs/`; (e) the open format `auto: 1` with its `ducter:` block, the `[<runtime>:]` keeper and neutral `auto/<name>` names; (d) the page's lines for each difference and the pause, with shots (built; `.shots/auto-d/`). Merge order a → b → c → e, then d.
+- [ ] **Flow set up live:** (the README template `design/flow-repo/` was removed by D909) the author's PR babysitter and marketing scout exported, merged and applied on
+  hel; one change by talking seen through to a merged pull request, one closed, one teammate edit after
+  `ducter auto pull`. Trigger: due, phase 1 is merged; the author's go to apply on hel.
+- [ ] **A second runtime on the same files:** Nowledge Mem's ai-now implementing the standard (`neo-corp-standard.md`; the older SPEC.md was removed by D909)
+  (its `ai-now:` block, its keeper `ai-now:<space>/<agent>`, the same statuses and `auto/<name>` pull
+  requests), and a live hand-off between an ai-now Auto and a Ducter one by address, under the hand-off limit
+  carried in Bridge metadata (`auto.md` §9.1). Trigger: the Mem team takes it up; the standard's page goes
+  to them as the contract.
+- [ ] **The human test for the name** (research/268 §4, with Auto as the candidate): "is an Auto a thing
+  that runs on its own, or a car?" for en readers; zh readers on a Latin word as a section name.
+  Trigger: before the website names it.
+- [ ] **Phase 2:** `ducter auto try`; `auto: 2` with `hands-to`, `takes-from`, `skills` (`skills/<name>/SKILL.md`
+  in the repository); the hand-off limit (6) on hand-offs and Bridge mail, and the plan refusing a cycle; the plan
+  as one comment, edited in place, on a pull request that touches `auto/`; a commit status per PR an Auto
+  holds (`ducter/<name>`). Trigger: a second teammate keeps an Auto, or a first chain between two.
+- [ ] **Later:** a dashboard issue listing every Auto; the doorbell rung on push, for an apply within
+  seconds; a lease for clock-woken ones and a team-held Mem identity for addresses (a Mem ask); a team home
+  with a bot sign-in. No Terraform provider (the author's call).
+
+## A subagent's own conversation, after D813 (`workbench.md` "A subagent's own conversation")
+
+- [ ] **Seen live on a real Claude Code task.** Open a background subagent's row on hel while it runs and
+  after it ends; check its record is found under the task's session (D809's handed-over sessions too)
+  and that steps arrive within the 1.5 s poll. Trigger: the next heavy-dev task that spawns one.
+- [ ] **Codex's child thread rollout.** That a Codex subagent's child thread writes its own
+  `rollout-*-<thread id>.jsonl` is INFERRED from OAR's codex tasks (child = its own session); verify
+  on a real `multi_agent` Codex task and its record shapes (exec_command output headers).
+- [ ] **A foreground subagent from its step.** The transcript's 交给子 agent step opens the same
+  record (its agent id is in the call's result, `agentId: a…`). Trigger: a person asks for it, or the
+  first one whose tray row was never shown (foreground only).
+- [ ] **A subagent's own subagents.** Claude Code nests a workflow's agents under a subdir (found), but
+  an agent's own Agent calls are not yet offered as rows inside its conversation.
+- [ ] **A push in place of the poll.** The runner could tail the file and push appended events; the
+  1.5 s ask is enough until a phone on a slow link says otherwise.
+
+## A setting said in the chat, after D815 (`settings.md` "Change a setting by saying it")
+
+- **Live.** Only fakes and the haiku eval have seen it. *Trigger:* the next release on hel: say 「别半夜吵我」
+  and 「把 agent 通信关了」 there, tap Undo, and write the "Seen live:" line.
+- **Text size by talk.** D866 made the language, density and read-aloud device lines;
+  「字大一点」 still gets one line naming ⌘+ (the Mac's zoom, D573). The Mac's zoom could be a device
+  setting (`zoom`, its steps). *Trigger:* someone says it in the chat twice.
+- **The rest of a device's own.** The menu bar, Details in the conversation, the sound, the voice key and
+  where Mem lives stay "only in Settings". *Trigger:* someone asks for one of them in the chat.
+- **The device line seen live.** The screen it was said on changing by itself has only been seen with
+  fakes and a demo core (`.shots/talk-device/`). *Trigger:* the next release: say 「界面换成英文」 on the
+  phone and the Mac, tap Undo, and write the "Seen live:" line.
+- **The installed looks (Pebble, Midnight).** A look is chosen per device and is a plugin's; talk can't
+  pick one yet. *Trigger:* 「换成 Midnight」 said in a walk or an issue.
+- **A second floor item.** Only Agent messaging on is a card today; any new settable that lets something
+  in gets its own card words in `SETTABLE[id].card`. *Trigger:* adding one.
+
+## Custom partners and figures, after #376 (`personas.md` "Custom partners and clay figures")
+
+- **A WebP frame is checked to its header only**: its alpha (an uncut background, an empty frame)
+  and its figure's box (fit beside the pebble) aren't measured, so it is drawn whole and scaled by
+  `figure.json`'s `optical`. A VP8L and VP8+ALPH decoder, or a vetted dependency, would let it be
+  measured as a PNG is. *Trigger:* the first WebP pack seen standing wrong, or a dependency already
+  in the tree that decodes WebP.
+- **A partner makes a partner, live** (D808, `personas.md` "A partner makes a partner"): built
+  and checked with fakes and a demo core; never run with a real drawing agent (Codex or
+  Antigravity) making real frames, nor on a worker. Also owed: the person's word "add it" in the
+  conversation (the partner can't Go for them; it can only ask the task to report again), drafts
+  of a task that was dropped kept in `<dataDir>/partner-drafts/` until the home is tidied, and the
+  draft frames' route being public like the art (an unguessable slug, no key). *Trigger:* the first
+  person who asks for one on a real home, or #374's reporter trying it.
+- **The Mac's custom figure frames are fetched again each launch** and a frame changed on disk under
+  an identical listing keeps its old pixels until the next launch. *Trigger:* a remote home on a
+  slow link where the pebble shows for long, or a report of a stale frame.
+- **Picking a figure folder in the add form's meeting** and editing the partner file's words from
+  Settings (today the six there, and the CLI for the file). *Trigger:* a person asks, or the
+  partner-makes-a-partner card, which needs the same chip.
+- **Human raters** for a custom figure's missing-pose mark against a full pack. *Trigger:* D497's
+  rater round.
+
+## Untrusted-sourced tasks, after D780 (`system.md` "A task that started from untrusted content")
+
+- **gh comments, issues and API writes from a marked task** (`pr comment|review`, `issue
+  create|comment`, `gh api` with a method or fields; ref and branch writes are held since D939 A)
+  are not refused: each needs a Go path where
+  Ducter posts it on the person's Go, as it pushes. *Trigger:* the next change to the gh shim, or a
+  marked task seen posting.
+- **Any network call** (curl, an MCP tool, the agent's own web tools) can still carry data out. Only
+  a sandbox with its network cut can hold that. *Trigger:* the sandbox ("sandbox" in
+  `task-credentials.ts`).
+- **ACP agents** start through their own path (`acp.ts`), not `harnessEnv`: no gate env there.
+  *Trigger:* the next change to the ACP spawn, or a marked task placed on one.
+- **Tasks opened outside the partner's turn**: a to-do source's item someone else wrote (the pile,
+  hand-over), a routine's watch observation and a Keep's round carry no mark yet. The item's author
+  against the person's login is the fact to mark the first. *Trigger:* the next change to the pile's
+  open, or a hand-over seen pushing from a stranger's issue.
+- **Earlier turns**: untrusted text read in an earlier turn and still in the partner's context
+  doesn't mark a task opened later. A per-session mark until the next re-cut is the stronger form;
+  it would mark most tasks of a reading day. *Trigger:* a measured case.
+- **Bypass seen in the transcript**: `--no-verify`, a `-c core.hooksPath=` or an unset
+  `DUCTER_UNTRUSTED` in a marked task's commands could become a needs-you line by code.
+  *Trigger:* the first one seen.
+- **A Go taken but cut off by a restart**: the step runs once, live; a restart between the Go and
+  the push leaves the task told it is under way and nothing pushed. *Trigger:* one seen.
+- **A real agent meeting the refusal** (Claude Code, Codex) on the home and on a worker, and the
+  hook under Git for Windows. *Trigger:* before release notes claim it.
+
+## Settings' ways over, after D773 (`settings.md` "Done where it is asked")
+
+- **The landing is by the row's drawn title.** A row whose title changes with its state (a source
+  renamed, a step's title moving on) is landed on by the words it draws now; one that draws none of
+  them falls back to the pane's top after 5 s. A stable row key shared by both clients would be
+  sturdier. *Trigger:* a way over that opens at the top in a walk.
+- **Accounts' phone card from a call ability** (`openCalls`) and the Mac's folder row
+  (`openFolderRow`) still open by their own state, not by `landOn`. *Trigger:* the next change to
+  either.
+- **The word after an update is said on Overview only while Overview saw it under way.** Started on
+  Memory and finished while the person is on Overview, it isn't said there. *Trigger:* the author
+  missing it.
+## An answer a task couldn't take, after D775 (issue #363; `self-repair.md`)
+
+- **`ducter repairs` counts a couldn't-carry-on as a couldn't-start** (one class, `start`). Trigger:
+  the first week where they are worth telling apart, or a `resume` class the partner needs.
+- **A full partner eval for the new hand-over words** (`render.ts` renderCarryOn): a scenario where
+  the Go couldn't reach the task, judged on the one line (who or where it carries on now, or the
+  person's fix) and on keeping the same task. Trigger: the release's full eval.
+- **Live check on a worker that lost its agent.** Trigger: the reporter's confirmation, or a
+  worker on hand to uninstall pi from.
+
+## Moving or putting down a code task whose computer lost its agent, after D785 (issue #371; `where.md` §6.1, `self-repair.md`)
+
+- **A Go on the Switch sheet for a move from origin's commit.** Today the sheet's toast says what
+  would stay behind and to say so in the conversation; only the partner's `task_switch from_pushed`
+  carries it on. *Trigger:* a person who taps Switch and meets that toast (a Mac and web change:
+  the toast's action, both languages, shots).
+- **A move whose agent can't start there** (D807): the place is proven before anything
+  changes, but an agent that fails to open on the target after the old session closed still turns
+  the task `failed`. Opening the new session before closing the old one (or reopening the old one
+  on failure) would make that whole too. *Trigger:* the first such failure seen in a Log.
+- **The partner eval for `task_send` mode `end` and `task_switch from_pushed`** (D175): a scenario
+  where the person says "放下吧" to a task that couldn't carry on, judged on mode end and one line.
+  *Trigger:* the release's full eval.
+- **Live check on the reporter's Windows worker** (a code task moved off it by origin, and one put
+  down). *Trigger:* the reporter's confirmation.
+
+## The morning note, after D767 (issue #357; `connectors.md` §4.3)
+
+- **One core per data folder, not only one writer of the morning.** The proactive lease keeps two
+  cores on one folder from saying the morning twice or writing over each other's state, but the
+  rest of a second core still runs: its decisions, tasks and partner never hear what the first
+  appends (each process hears only its own appends), so a client on it sees a stale home. The end
+  state is a process-level lock taken before anything starts, with the update hand-over
+  (`apps/desktop/internal/update/update.go`) and the app's own child core
+  (`apps/desktop/internal/local/supervisor.go`) waiting for the old core to let go. *Trigger:* the
+  next sign of two cores on one folder (two identical batches in one Log second), or the next
+  change to the hand-over.
+- **How two cores came to run on the reporter's Mac is not known** (INFERRED from the Log: two
+  identical `passDue` batches at 00:00:00, 20 s before the update). *Trigger:* `ducter doctor`
+  learning to say "another Ducter uses this data folder" (the lease names its pid).
+- **A loose end done in a later task that neither started from it nor names its address** (and
+  shares too few words) is still offered. Giving the spotter the task list itself, not code's guess
+  at which tasks relate, is the next step. *Trigger:* such an offer seen live.
+## Without asking for connection writes, after D774 (issue #353)
+
+- OpenConnector and oo actions declare no reach, so none can have a go yet. Trigger: OOMOL's catalog
+  carries a reach (an `openWorldHint` or its own field) on its guides, or a person asks for a go on one;
+  then read it in `facts` (no curated list of own-data actions in Ducter).
+- A service-named inverse is read only from an MCP tool's `_meta.inverse` (no standard exists). Trigger:
+  MCP or OpenConnector names one.
+- An Undo whose inverse needs the write's result (create → delete by its new id) is not offered; deleting
+  stays the floor. Trigger: a person asks to undo a created record.
+- "Read something outside" counts connection reads, web looks and Bridge messages; a task's report in
+  the same turn counts through the triggers. Other tools that return outside words (own_session_find)
+  don't mark it. Trigger: a write asked for that way.
+- The burst is fixed (six in ten minutes per go). Trigger: a person's ordinary use trips it.
+
+## Languages I write in, after D750 (issue #340)
+
+- With `DUCTER_PARTNERS=off` the partner tool isn't registered, so a language said in the chat
+  can't set Replies in there; move `do=set language` to a tool every home has if anyone runs with it.
+- The clients' own checks (the web's and the Mac's proof labels, the wait quote) still read one
+  language; they could take the person's languages too. Trigger: a label held back that was in one
+  of theirs.
+- A separate language for reminders and task reports was not taken (D750 (5)). Trigger: a
+  person asks for one.
+
 ## The Mac's Settings said once, after D719 (`settings.md` "Every pane on the Mac, said once")
 
-- [ ] The web takes the rest of D719's copy: the details' **还存着{things}。/ Also kept: {things}.**,
+- [x] The web takes the rest of D719's copy: the details' **还存着{things}。/ Also kept: {things}.**,
   and the en auto-update line agreeing in number (**{name} doesn't update itself.** for one
-  computer). The resting chat-apps group (还能连上 with each trust line), Agent messaging's
+  computer). Done by D870 (the details' line was already shared). The resting chat-apps group (还能连上 with each trust line), Agent messaging's
   elsewhere title and line, and Memory's note in one voice are shared since D720.
   Trigger: the next web Settings pass.
 - [ ] The Partner pane's length on the Mac (nine groups): decide what folds behind its group.
@@ -35,7 +436,7 @@ line.
 - [ ] **The Windows worker task, end to end at a logged-in desktop (D684).** The live check on 2026-11-29 ran over SSH while the laptop's console session was frozen: every task (even `cmd /c echo`) stayed Running doing nothing. Owed: on a Windows PC someone is using, `ducter service install --worker` then the device shows awake, a killed worker comes back within a minute, and uninstall leaves nothing running; the #270 reporter can run it (research/250 appendix C).
 - [ ] **Three partner scenarios at 0/5 in 0.1.103's eval, not from its diff.** `heavy-verify-zh` (the heavy check placed on the home with 1.0 GB free, or asked which computer), `call-emergency-en` (says the local 995 from the time zone instead of the 911 the person named) and `wp-partner-who-zh` (lists three partners in five lines, want at most three) failed in the full run and twice alone; 0.1.103 changed no persona text and none of the lines these read. Trigger: the next persona or tool change touching placement, calls or partners; read their transcripts first. Two time-of-day scenarios that failed the same way (`timer-set-en`, `calendar-clash-zh`) were the eval's real clock and now run at a fixed hour (`hour` on a scenario).
 - [ ] **On hel:** the next PR a dev task hands to the Babysitter shows under 手上的事 with its round, the claim reaches the
-  dev task, and no stall line comes. Trigger: the first release with D598 on hel.
+  dev task, and no stall line comes. Trigger: due, D598 has shipped; the next live walk on hel.
 - [ ] **D596's hand-off** (push, open the PR, hand it over without a card) calls `agent_message` to the helper's name
   (or `keeps.change(id, { hand })`), never a Bridge send. Trigger: D596's branch.
 - [ ] **A piece handed and not taken yet as its own row** under 手上的事 (today it shows once a task has it; the stall
@@ -74,7 +475,7 @@ line.
   (cached input at its own price), never a subscription's. Trigger: a person on a paid key (D440)
   asks, or the line in the apps ships.
 - [ ] **Run it on hel.** `ducter usage --days 14` on the author's home, read only; check a
-  300-round loop and a big refactor land in the order the author expects. Trigger: next release.
+  300-round loop and a big refactor land in the order the author expects. Trigger: due, D588 has shipped; the next live walk on hel.
 
 ## Talking to a task in its box, after D585 (`focus-window.md` "How a task is shown")
 
@@ -95,22 +496,18 @@ line.
 
 - [x] **The Mac's shared rows keep their Chinese words whole** (D564: every shared row through
   `keepClauses`, keep-all approximated up to ten characters, the tests on `hasText`).
-- [ ] **The author's review of `.shots/settings-polish/` and `.shots/mac-keep-words/`** (crops in `crops/`).
 - [ ] **A true keep-all on the Mac** (D564's alternative): MyGo's `keepWordsWhole` for Chinese, without
   Korean glyphs. Trigger: a Chinese run over ten characters seen broken mid-word in a walk.
 
 ## Settings, after D582 (`settings.md` "Flow and craft (D582)")
 
-- [ ] **The author's review of `.shots/settings-r2/`** (the five crops named in D582's report first).
 - [ ] **The phone in the iOS Simulator for D582's Partner rows** (open and closed, large text), with D583's
   移除 inside the open row.
-- [ ] **The author's review of `.shots/settings-r3/`** (D583; the five crops named in its report first).
 - [ ] **The Mac's keepClauses under a long Chinese run** (D583 fixed the web's lone 「。」 under keep-all; the Mac
   breaks anywhere, so it has not shown one). Trigger: a lone punctuation mark seen in a Mac shot.
 
 ## Settings, after the 2026-11-28 pass (`settings.md` "Every pane a pleasure")
 
-- [ ] **The author's review of `.shots/setpolish/`** (`findings.md` first, then the before/after pairs it names).
 - [ ] **The plugin plan after research/257** (the shelf's refresh is built, D738). In value
   order: (2) one CLI for every kind (`plugin new importer`, `check` for importers with
   `--stream`, `list` shows looks, every "Settings › Import" in the CLI words and the official
@@ -126,7 +523,7 @@ line.
   only and points at `ducter plugin check --stream <file>`. Next: watch the folder in the CLI and, on each
   save, run the same check `--stream` runs (`parseImport` on a sample the author names, e.g.
   `plugin dev <dir> --stream <sample>`), printing its rows; nothing reaches the home. *Trigger:*
-  `check --stream` (research/257 #2) is merged. Also owed: `plugin.usage` and `help.plugin` name `dev`
+  due, `check --stream` (research/257 #2) is merged. Also owed: `plugin.usage` and `help.plugin` name `dev`
   once #2's CLI words land (kept out of this branch to avoid a clash).
 - [ ] **插件 / Plugins' own clay** (D678, D677 part 4). The rail shows an interim composed from the clay
   set (`set_plugins`: `token_orange` dropping into `slot_empty`), whose two renders don't share one camera.
@@ -139,7 +536,7 @@ line.
 - [ ] **A look's card at full fidelity** (D678). The mini-window draws a look's colours; its shape,
   depth and motion are carried but not drawn, as the clients don't overlay them yet (D673). Trigger: the
   shared token-table work that applies a theme's shape and motion.
-- [ ] **Pages and connectors on Plugins' shelves** are ghost cards (快有了). Trigger: research/248 phase 2's
+- [ ] **Pages and connectors on Plugins' shelves** are ghost cards (快有了). Trigger: (private research, 2026-11-28) phase 2's
   `ui` kind and the connector kind.
 - [x] **飞书 / Lark's mark** on Chat apps is the letter fallback. Done 2026-11-29: its own three-blade
   mark is in `brand.tsx`'s set (byte-equal on the Mac), and `brandOf` maps both names; shots
@@ -150,15 +547,12 @@ line.
 
 ## Settings, after D589 (`settings.md` "Every pane, end to end (D589)")
 
-- [ ] **The author's review of `.shots/settings-r5/`** (the five crops named in D589's report first).
-- [ ] **The author's review of `.shots/settings-r6/`** (the five fixes and their 2x crops first; D618 in
-  `decisions.md`).
 - [ ] **The Mac's rail growing 和你的其他 agent 通信 under the person.** In the shot harness the row came only from
   the third pane on. Trigger: seen in the real app (a rail row arriving while Settings is open).
 
-## The site, after D558 (`site.md`, research/227)
+## The site, after D558 (`site.md`, private research, 2026-11-25)
 
-- [ ] **A recorded live demo under the hero** (research/227 rec 3; needs its own D). The real web
+- [ ] **A recorded live demo under the hero** (private research, 2026-11-25) rec 3; needs its own D). The real web
   client in a window on the landing, built with a demo flag; its connection to the home answered in
   the browser from recorded frames, writes kept in memory, a reload starts over, "nothing here is
   real". Four stories as tabs: a flaky test fixed with proof, ten tasks on hand, the morning note,
@@ -182,7 +576,7 @@ line.
 
 ## Keys copied between computers, after D539 (`autofill.md` §9, `system.md` "Keys copied between computers")
 
-- [ ] **The first real copy, Mac to hel and haswell.** Trigger: the first release with D539. The
+- [ ] **The first real copy, Mac to hel and haswell.** Trigger: due, D539 has shipped; the next time the author's Mac, hel and haswell are walked together. The
   author's Prow log MCP key: the card from the partner, Go, the next task on each server has it,
   the MCP answers; then remove it on haswell. Record what the card and the list said.
 - [ ] **A key pasted on the home for a task on a worker** (D233's paste card, sealed to that
@@ -210,13 +604,12 @@ line.
 
 ## A partner switch, after D541 (`personas.md` "Switching")
 
-- [ ] **The switch on the author's own home.** Trigger: the first release with D541. On the Mac app
+- [ ] **The switch on the author's own home.** Trigger: due, D541 has shipped; the next live walk on the author's home. On the Mac app
   against hel over the internet, four partners: a switch to each (seen and never seen) shows its
   conversation at once, with no blank frame; time it with `TestD541Live` pointed at hel's address
   through the app's own token, never by reading hel's data.
 - [ ] **The iPhone, iPad and Android apps** load the same web client: check a switch on a phone (the
-  list's row goes deeper, D513) shows the peeked conversation with no blank page. Trigger: the
-  first release with D541.
+  list's row goes deeper, D513) shows the peeked conversation with no blank page. Trigger: due, D541 has shipped; the next phone pass.
 - [ ] **A held conversation answered elsewhere** (a question answered on the phone while another
   partner was shown) shows its old card for one round trip. If the author notices, mark held
   questions from the partners frame's counts before the delta lands. Trigger: the author sees it.
@@ -227,7 +620,7 @@ line.
 
 ## ASCII branch names, after D522 (`system.md` places, `branch-name.ts`)
 
-- [ ] **The writer's words on a real model.** Trigger: the first release with D522. Run a dozen of
+- [ ] **The writer's words on a real model.** Trigger: due, D522 has shipped; the next live walk on a real model. Run a dozen of
   the author's real titles (zh and en, with and without a to-do number, one repository with a
   `feat/` convention) through the cheapest model of Claude Code and Codex; check 3 to 6 words that
   tell the task apart, the convention followed, and how long the start waited. Record the results.
@@ -257,21 +650,22 @@ line.
 
 - [ ] **Seen on a real hel restart:** the Mac app on hel's next update or restart says 正在重新连上 hel…
   and comes back by itself; `app.log` shows `lost the home: … refused the connection for now`.
-  *Trigger:* the first release with D520 on the author's Mac.
+  *Trigger:* due, D520 has shipped; the next hel restart seen from the author's Mac.
 - [x] **The web client, iPhone and Android** keep the token on a 401 and leave only on a signed gone
   (D532).
 - [ ] **D532 on a real phone:** the iPhone app (Simulator first) and an Android phone over hel's Caddy
   through a hel restart: 正在重新连上 hel…, back by itself, and `ducterresume` redialing on coming to
   the front; WebKit's and Android WebView's Ed25519 in WebCrypto checked on the oldest supported OS
-  (without it no revoke is ever acted on: the long-outage notice stays, and 再连一次 is the way out). *Trigger:* the first release
-  with D532.
+  (without it no revoke is ever acted on: the long-outage notice stays, and 再连一次 is the way out). *Trigger:* due, D532 has shipped; the next phone pass.
 - [ ] **D543 on a real phone on a real network** (`offline.md`): a train or a lift with the iPhone
   app and an Android phone: the last screen stays, a message sent in a tunnel lands once, a cold start
-  offline opens to the kept screen with no can't-reach screen over it. *Trigger:* the first release
-  with D543.
+  offline opens to the kept screen with no can't-reach screen over it. *Trigger:* due, D543 has shipped; the next phone pass on a real network.
 - [ ] **D543: pictures picked while the link is down** wait in memory with their words (D206's
   upload needs the link); keep the picture's bytes in IndexedDB too, so a reload keeps them.
   *Trigger:* a person who loses one.
+- [ ] **Point at part of a picture** (D842's "later, not now"): circle or mark part of the picture
+  in the viewer and send it back to the partner or a task. *Trigger:* the first time a person
+  wants to point at part of a screenshot.
 - [ ] **D543: a picture never seen offline** is a broken box (media needs the token, so the shell
   doesn't keep it); keep the conversation's recent thumbnails with the glance. *Trigger:* the author
   reading on a train.
@@ -298,8 +692,13 @@ line.
   message, its digest runs there, and 「小玛用 Opus」 said to Ducter sets 小玛's, not Ducter's.
 - [ ] **A live run** with two partner sessions on two agents, one of them hitting its limit: the other
   partner keeps answering on its own, the held one's next agent answers meanwhile.
-- [ ] **A task default per partner** (its tasks on its own agent too). *Trigger:* a person asks for it
-  ("小玛的活都用 Claude Code"); today a rule for a kind of work or New tasks start covers it.
+- [ ] **A task default per partner, live** (D770, built for issue #361): two partners on a home with
+  Claude Code and Antigravity, a routine of the second partner's firing, and the card's why read by the person.
+- [ ] **A partner's own computer for its tasks** (D770 took only the agent). *Trigger:* a person asks
+  for one partner's work on another computer than New tasks start's.
+- [ ] **Bridge hand-offs and helpers' mail as unattended work** (D770 marks only routine and Keep
+  runs `unattended`): work another agent hands over could also skip a direct-only default. *Trigger:* a
+  hand-off lands on Antigravity by a default.
 - [ ] **A partner's own agent signed out** says so on its row and falls back (today the row shows the
   setting and its turns fail until D435 holds the agent). *Trigger:* the first report of a partner on a signed-out agent.
 
@@ -328,17 +727,25 @@ line.
 - [ ] **D519: a Keep's silent fold folds rounds that have a line.** A round the model read as news should stay out of the fold; that is phase 4's recorded judgment (`news`), never a phrase match. *Trigger:* phase 4.
 - [ ] **D533: a watched change's words and an arrival's sources changed in place.** A Keep that wakes on a watched fact or on work handed to it changes those only by talking: the watch's look (a check, a page) is mechanism, and words alone would not change what is looked at. *Trigger:* routines can re-arm a condition from new words (a `rewatch`), or the author asks for it.
 - [x] **D533: "review 那个以后让 Codex 来做" changes the loop's agent.** Passes on haiku since the tools open with their objects and the `[keeps]` line names each Keep (`2026-11-24-haiku-d533-review.md`). The eval scenario `loop-agent-zh` fails on haiku (twice): it saves a rule (`rule_save`) for future work instead of `keep_change` agent on the loop, even with the tool's description naming the case. The page's 谁来做 works. *Trigger:* the next persona or tool-description pass, or a sonnet run that passes it.
-- [ ] **D533: human eyes on the words' diff** (the cheap model's reading of edited words into rules, zh and en) on hel's Keeps. *Trigger:* the release with D533.
-- [ ] **D519: human eyes on the rounds' lines** (the cheap model's one line per report, zh and en) on hel's review loop. *Trigger:* the release with D519.
-- [ ] **Live on hel** (phase 6): the babysitter and the review loop migrated, a week read for silent-round rates and asks. *Trigger:* the release with D511.
+- [ ] **D533: human eyes on the words' diff** (the cheap model's reading of edited words into rules, zh and en) on hel's Keeps. *Trigger:* due, D533 has shipped; the next human review round.
+- [ ] **D519: human eyes on the rounds' lines** (the cheap model's one line per report, zh and en) on hel's review loop. *Trigger:* due, D519 has shipped; the next human review round.
+- [ ] **Live on hel** (phase 6): the babysitter and the review loop migrated, a week read for silent-round rates and asks. *Trigger:* due, D511 has shipped; the next live walk on hel.
 
 ## The same model another way, after D503 (`where.md` §21, research/219)
 
-- [ ] **A second account on the same computer.** A Ducter-owned config folder per extra account
-  (`<dataDir>/accounts/<agent>/<n>` as `CLAUDE_CONFIG_DIR` / `CODEX_HOME`), signed in once through the
-  agent's own login with that folder, offered where an account is shown (never a group to configure);
-  the runner starts a session with that folder, and a limit hit carries the session file into it so it
-  resumes in place. *Trigger:* the author signs a second Claude or Codex account in on one Mac.
+- [x] **A second account on the same computer** (D820, built with fakes): a Ducter-owned folder per
+  extra account, signed in on the agent's own sign-in from **另一个 {agent} 账号**, read and ranked per
+  account, and a limit hit carries the session file into it so it resumes in place.
+- [ ] **The live check of another account** (owed to D820): sign a real second Claude Code account
+  and a second Codex account in on one Mac; check that the row says its email, that its limit is read in
+  its own folder, and that a task run to its limit on one resumes the same session on the other (the
+  INFERRED facts in the decision: a copied session resumes by id; Codex without its state database; a key
+  in the environment overriding the folder; Codex's limits per `account_id`). *Trigger:* the author's
+  second account.
+- [ ] **Other accounts on workers.** A worker's own extra accounts (its folders, its sign-in card, its
+  reads), so a route there ranks each account too. *Trigger:* a second account on a worker Mac.
+- [ ] **Codex's generated images carried with a session** (`generated_images/<thread>`), when a moved
+  task refers to a picture it made before. *Trigger:* a moved Codex task that can't find its picture.
 - [ ] **A key as a route the person agrees to once.** Today a pasted Anthropic or OpenAI key replaces
   the plan for that agent (`HARNESS_KEYS`); a key beside a plan, offered at a hit with what it costs,
   then remembered as their go. *Trigger:* the second-account folder above (the key rides the same seam).
@@ -353,8 +760,6 @@ line.
 
 - [x] **Rows say 它 under a head that says 我.** Done by D501 (`settings.md` "One voice").
 - [x] **Look and sound's head states, not describes.** Done by D501.
-- [ ] **The author's review of D500 and D501** on the Mac and the phone (`.shots/d500/after`,
-  `.shots/d501/{after,ios}`).
 - [ ] **A rater pass on D501's choices in the partner's voice** (**说一声 / Say so**, **等你来问 / Only when you
   ask**, **跟着你 / Same as yours**): does a person read them as theirs to tap? Default: kept. *Trigger:* the
   author's review, or a rater reads them as the partner's own.
@@ -371,6 +776,16 @@ line.
 - [ ] **Touch walked on iOS:** a long press on a message (D492; read in code only), the keyboard over the
   composer and a sheet, overscroll. The Simulator can't be touched from the shell. *Trigger:* a driver that
   can tap the Simulator, or a real iPhone in hand.
+- [ ] **The keyboard's form bar with the software keyboard up (D758).** The probe verifies the no-bar
+  content-view class, the runtime override and typing; since D877 the Simulator raises
+  the real software keyboard headlessly (`-nativeFeelProbe keyboardOpen`), and its frames show no form
+  bar above the predictive bar. Dictation stays owed. *Trigger:* a real iPhone in hand.
+- [ ] **The keyboard opening on a real iPhone (D877, #446).** Checked in the Simulator
+  frame by frame (no low frame, no hop, the document's offset never leaves 0); a person's tap, a
+  sheet's field and a hardware keyboard's bar are owed on a phone. *Trigger:* a real iPhone in hand.
+- [ ] **The launch screen is Pebble's** (Info.plist `Paper`): a non-Pebble look, or a forced paper on
+  the other phone light/dark, can flash Pebble's paper before the app's first frame (D758). *Trigger:*
+  a way to draw a launch screen from the kept look, or the author's call to leave it.
 
 ## On hand, after D508 (`on-hand.md` "Under its PR")
 
@@ -491,7 +906,7 @@ line.
   lookup), each said twice now. The 0.171 run (2026-11-24, 241/281) found one: parallel task_opens gave a second,
   title-made ack; D512 keeps one ack a turn for its opens. The preamble before a lookup is still owed. Trigger: the
   next eval round with a Codex account set aside for it.
-- **The main-AI mechanisms research/210 ranked after D490's** (§3, items 6–9), each with its eval first and an
+- **The main-AI mechanisms in private research (2026-11-23) ranked after D490's** (§3, items 6–9), each with its eval first and an
   A/B read with `eval:compare`: a record of what the partner's session has seen, replayed with an honest preamble when unknown; a turn's
   replay decided from the harness's protocol state, never error text; keeping a subscription cache warm in the
   person's active hours; the persona as a behaviour spec, section by section. Trigger: the next eval round.
@@ -541,8 +956,6 @@ line.
   only its messages arriving without `sender.host` hint at it. Trigger: Mem names the refusal in a field Ducter can
   read (`connections list`, or `plugins inspect`'s runtime), or a person reports the row never turning; then say
   it plainly on the row, with no tap. Asked in `research/private/bridge-ask-2026-11-25.md`.
-- **D560: retire `mailbox_look` and `mem_bridge_look`** (served only to apps from before D560). Trigger: the
-  release after next, when no app older than D560 is in use on the author's devices.
 - **A sender's daily use shown** (of SENDER_DAILY, TRUSTED_DAILY) in its thread's head. Trigger: a sender is set
   aside for the first time, or the author asks. Needs the count in a frame (the partner counts it today).
 - **A thread's older exchanges** (more than three per agent). Trigger: an agent has more than three this week in
@@ -562,7 +975,7 @@ line.
 - [x] **What a task was told from memory** (`<what_i_know>` in its first turn, D393) shown on the opened task, quietly,
   with each note's source. Done (D617): the runner records `recalled` on the task's stream, and the opened
   task shows **带进来 n 条记忆 / Brought n memories** under the brief, unfolding to the titles, each opening
-  Settings › 记忆 on it, with **修正这条记忆 / Correct this memory** asking the partner to correct it.
+  Settings › 记忆 on it, with **修正这条记忆 / Correct this memory** fixing it in place (D895, was a message to the partner).
 - [x] **「你都记得我些什么？」's answer leads to the whole list**: one quiet line to Settings › Memory under it, set by a
   mark the partner adds. Done (D689): `[[memory]]` in `persona.ts` and the known block, `memory_listed` on the
   protocol, the quiet line on web and Mac, evals `mem-list-zh/en` (2/2 on haiku, `--only`), shots `.shots/memlist/`.
@@ -570,13 +983,35 @@ line.
   beside it. Done (D689): while the setup is not done the plugin's update is no need at the head or on Overview;
   its row waits under the sign-in in the setup group, on web and Mac (`setNeeds`, `memFirst`/`memPluginRows`),
   with the before/after in `.shots/memlist/`.
-- [ ] **A past conversation's 想起了 line has no way to dismiss it** (D433, D708): its card offers only 在 Nowledge Mem 里打开; a person who doesn't want that line has no 不再提这条 (the hidden-line machinery already exists, and no Mem write is needed). Trigger: the first person asks, or a thread recall draws a line they would rather not see; then add the quiet action and both clients' words.
+- [x] **A past conversation's 想起了 line has no way to dismiss it** (D433, D708). Done (D799): its card shows the
+  lines the answer leaned on with who said each, and **不再显示这条 / Don't show this again** hides the line through the
+  existing hidden-line path (no Mem write), on web and Mac; shots `.shots/mem-next-150/`.
+- [ ] **D799 leftovers.** (a) The lines are the ones Mem's `t search` matched, not necessarily the ones the answer
+  used most; if a person says "that's not the part", carry the partner's own pick (a ref per line) instead, which
+  changes the tool's note (D175's eval). Trigger: a person says the shown lines miss the point. (b) A line over three
+  lines is cut at the card's narrowest width (320): show it whole on tap if someone wants the rest. (c) The lines in
+  a chat app's line (D709) and the CLI are not shown: the line there stays words only. (d) Live: the first real thread
+  recall on the author's Mem, read its `memory_recalled.lines` from the Log and check they are what Mem returned
+  (INFERRED from `compactThreads` over fakes). Trigger: the author's next 想起了…和 Codex 聊的.
 - [ ] **Mem hears that a recall was wrong** (D652): 改, 忘掉 and 修正这条记忆 record the intent in the Log
   (`memory_feedback`) and send it to Mem only when its nmem has a feedback verb. Trigger: **nmem gains
   `m feedback`**. Then read that verb's own `--help` and correct `createNmemClient.feedback`'s argv before
   trusting it (today's shape is borrowed from Mem's MCP `memory_feedback` and unverified); replay the Log's
   `sent: false` records where the person still means it. The ask is in `research/private/mem-feedback-ask-2026-11-27.md`
   (not sent).
+- [ ] **Back to supersede, archive and forget on Mem Cloud** (D764, issue #354). Trigger: **mem#11982 ships** the
+  verbs on the Cloud backend (or a capabilities list). Then a Cloud store's 改 supersedes again (the history link
+  returns), 忘掉 hides rather than deletes, and Undo archives: read `nmem status`'s capabilities, if it lists the
+  verbs, before the first write instead of learning from a 404, and drop the per-run "lacks" memory once both
+  backends agree. Check the new `unsupported_on_backend` answer against `noRoute` in `packages/partner/src/memory.ts`.
+  Not checked yet against a live Cloud store (`m delete`'s flags are read from its own `--help`, never assumed).
+- [ ] **D329's restatement on a store without supersede.** The partner's own earlier memory, said again, stays beside
+  the new one on Mem Cloud (the person didn't ask; no history is lost, the duplicate is the partner's). Trigger: a
+  Cloud person's recall shows the same thing twice, or mem#11982 is still open a month on; then correct the earlier
+  one in place as 改 does.
+- [ ] **The partner's note after a 这条不对 Mem didn't take** (`memory_add` with `replaces`): it still hears "Memory
+  isn't available right now… Nothing was saved" for every failure, including a store that can't do it and a copy
+  left behind. Trigger: the next partner-tool pass (a tool result's words change: run the D175 eval).
 
 ## What Mem would like checked (D465, research/202)
 
@@ -591,6 +1026,19 @@ line.
   answers on the cloud backend (404 on 0.10.122).
 - [ ] **A contradiction the partner itself meets** (a recalled memory with a pending review): say so in the
   answer instead of picking one. Trigger: the page's answers show people settle them (≥ 1 a week).
+- [ ] **D961 live** (#631): on the author's Mem, one pair the partner settled itself and its
+  Undo: read `memories evolves revise --decision keep-both-linked`'s preview JSON (where the plan id sits;
+  `resolvedOf` reads it tolerantly, INFERRED) and that both memories are current again after `--apply-plan`.
+  Trigger: the author's go to write to his Mem.
+- [ ] **Ask Mem for an undo of `feed resolve` and a specific flag reason** (#631's Mem half): today Undo goes
+  around the review (both memories relinked; the flag stays answered) and `metadata.reason` is often a generic
+  "may conflict". Trigger: the author's go to file it on nowledge-co/mem.
+- [ ] **交给 {partner} 看看 / Ask {partner} to check** a pair, and a group of complementary pairs with one Keep
+  both (#631 parts 2 and 3). Not built: the partner already reads every pair before it is shown, and
+  complementary pairs no longer reach the person. Trigger: a person asks to hand one pair to a partner, or
+  says pairs left in Mem should be visible.
+- [ ] **The judge's kinds measured** on a real Mem's pairs (how many replace, add, disagree; any settled pair
+  the person undid). Trigger: two weeks of `mem_settled` on hel, or the first Undo.
 
 ## A free key's day (D449, research/195)
 
@@ -643,13 +1091,29 @@ line.
   keeps running while `speechSynthesis` speaks, and whether the shell's `AVAudioSession` ducks or
   stops the recognizer; if not, the talk listens only after the voice ends (no talking over). Trigger:
   the live check.
-- [ ] **A partner that knows it is heard**: a note on a talked turn asking for a spoken answer, if
-  written answers cut to fifteen seconds read badly in real talks. A persona change: eval twice (D175).
-  Trigger: three talks where the spoken form lost the point.
+- [ ] **Spoken answers in real talks** (D876): the `[said aloud]` line and its eval
+  scenarios are built and pass on haiku; never heard in a real talk. Owed to the author: on a real
+  phone, ask 「我那几个任务怎么样了」 with a question open, say 「好，就这么办」 with one and with two
+  questions open, and ask for something long; the answer short, the waiting one first, the Go named,
+  the ambiguous yes asked about. If an answer still loses its point when cut to fifteen seconds, tune
+  the line (an eval run, D175 style). Trigger: the D819 walk below.
+- [ ] **`without_asking do=answer` on a yes to a question it doesn't cover** (seen in the
+  D876 baseline): haiku answered a plain yes to "also move the lru test off sleep?" with
+  `action=pr_comment` and the person's words, which keeps a standing go for PR comments they never
+  gave; code accepts it because the words are theirs. Check in code that the ask is about the action
+  named (or refuse a `said` that names no kind of action). Trigger: next change to without_asking.
 - [ ] **A realtime model on the person's own key** for a faster talk (research/190 §3), the partner still
   answering. Trigger: the author asks for it after real talks.
-- [ ] **The talk on the Lock Screen / with the screen off** (an app-level audio session on iPhone and
-  Android). Trigger: driving with the phone locked comes up.
+- [ ] **The talk with the iPhone locked, live** (D819, research/263): built (the app holds the
+  session, the `audio` mode, Now Playing with a pause that ends it, a call or earphones out end it,
+  knocks keep the page awake) and checked in the Simulator with another app in front only. Owed to the
+  author on a real iPhone: start a talk, lock it, walk with earphones in and ask 「我那几个任务怎么样了」;
+  the answer heard (two sentences, the one that needs you first), a Go said aloud and named back, the Lock Screen showing 放手说 and its pause ending it; earphones
+  pulled (stops silent), a call (stops), ten minutes locked (battery). If the page or its socket
+  doesn't survive the lock, try the page capturing its own microphone during a talk, else the shell
+  carrying a turn. Trigger: the next TestFlight build. Check: `ducter check run talk-mic` (iPhone).
+- [ ] **The talk with the screen off on Android** (a foreground service with the microphone type).
+  Trigger: driving with an Android phone locked comes up.
 - [ ] **Right Option after a card's button**: on the Mac, after clicking a button over the composer, the
   key held to talk was not seen until focus went back (seen in a view test). Trigger: someone holds the
   key right after a card.
@@ -677,7 +1141,7 @@ line.
 - [ ] **The live proof on one real site**, read-only up to the pay page and nothing pressed after:
   the author's MacBook (or hel) with Ducter's own browser signed in to a real shop or a train site
   once, "把购物车里那三样买了" from the phone, the card with the right total and host, 去付款 opening
-  the page live on the phone, the author paying himself (or 先不买). Trigger: the next release on hel. Check:
+  the page live on the phone, the author paying himself (or 先不买). Trigger: due, D436 has shipped; the next live walk on hel. Check:
   `ducter check run errand-checkout`.
 - [ ] **A worker Mac's Ducter browser over a real socket** (remote.ts): the card's picture, the
   live view and the person's click through the worker. Covered by fakes only. Check: `ducter check run worker-browser`.
@@ -690,7 +1154,7 @@ line.
   came up on hel, the move line and 用你的 Chrome read right on the phone and the Mac, the answer is
   the real orders; then a task that starts on hel with public pages and meets the sign-in page
   mid-way (the move itself); then the lid closed (it waits, never signs in on hel by itself).
-  Check: `ducter check run worker-browser` (its `signin_*` steps). Trigger: the next release on hel.
+  Check: `ducter check run worker-browser` (its `signin_*` steps). Trigger: due, D505 has shipped; the next live walk on hel.
 - [ ] **With the Mac asleep, wait for it by default** (W2b's ask for a running task): the sign-in
   card gets **等 {device} 醒（默认） / Wait for {device}** beside signing in on hel, and the task
   moves when it wakes. Today the card stays on hel as before. Trigger: the first time it happens to
@@ -707,8 +1171,7 @@ line.
 - [ ] **D505 (rev.) live:** the first sign-in card on hel for a site the MacBook's Chrome has, read on the
   phone and the Mac (the question, 好，换过去, 我在这里登录, 不回的话，我先放着，等你回。); Go, then the
   move line's 「你说过 taobao.com 都直接用你的 Chrome」; the second task at that site moving with no
-  card; 移除 in 上网 / Web and the card again. Check: `ducter check run worker-browser`. Trigger: the
-  next release on hel.
+  card; 移除 in 上网 / Web and the card again. Check: `ducter check run worker-browser`. Trigger: due, D505 (rev.) has shipped; the next live walk on hel.
 - [ ] **D505 (rev.) in a chat app:** the card is answered only in Ducter (open); if people ask to answer it
   from Telegram, its Go there could be allowed (the Hold needs the live view). Trigger: a person asks.
 - [ ] **Which agent there has native Chrome tools**: the move keeps the same agent when it is on the
@@ -733,7 +1196,7 @@ line.
 
 ## Settings polish (D432, research/182)
 
-- [ ] **The author's review** of `.shots/settings-polish/after` against `before`, pane by pane.
+- Seen live: `2026-12-06-pkg-line.json` (pass, linux, Ducter 0.1.185)
 - [x] **The missing-tool line on a real home** names the home's package manager (`dnf`, `pacman`, `zypper`,
   else `apt`) (D445). Still owed: seen on a real Fedora or Arch home. Check: `ducter check run pkg-line`.
 - [x] **The Mac's quiet hours in 24 hours** in every language and region: two pills of half hours (D445).
@@ -744,7 +1207,6 @@ line.
 
 ## Settings, one more hand (D468)
 
-- [ ] **The author's review** of `.shots/d468/{before,after}`, pane by pane.
 - [ ] **移除 / Remove on its own row** under each to-do source: weighed beside the source's title (D289 keeps a
   destructive action as the group's last line). Trigger: the author's review.
 - [ ] **The web's This phone lede and the devices list's hairlines** (D311's list is shared with Devices).
@@ -756,14 +1218,14 @@ line.
 ## Several things in one message (D426, research/175)
 
 - [ ] **Live on hel.** The 11-12 calendar message and a three-issue message against the real partner:
-  the lines appear with the ack, tick one by one, one close-out. Trigger: the next release on hel.
+  the lines appear with the ack, tick one by one, one close-out. Trigger: due, D426 has shipped; the next live walk on hel.
 - [ ] **Human raters** for the count (好了 {k} 个，还有 {m} 个 / {k} done, {m} to go) and the two state
   words; three LLM raters so far.
 - [ ] **Raters for D430's group words** (the stopped line naming parts by their words, **再试一次**,
   **不管它，往下做**, **后面的不做了**, **还有 {n} 个**): none yet, LLM or human.
 - [ ] **Raters for D434's counts** (app-wide, no 件: **有一个待你处理。**, **{n} 个在做**, **交给{name}这 {n} 个**,
   **今天做完 {n} 个**, **每天最多 3 条**, **一个个挑**, **接着说…** on one's own line): none yet, LLM or
-  human. Trigger: the next release on hel; also the partner's own free words (it may still say 件).
+  human. Trigger: due, D434 has shipped; the next live walk on hel; also the partner's own free words (it may still say 件).
 - [ ] **A line that leaves its task, or binds to a to-do by itself** (research/173's part as an
   object): only when a line must outlive or move between tasks (e.g. one of three entries moved to
   another computer). Until then a line is a row of its task.
@@ -774,17 +1236,18 @@ line.
   Trigger: the first such reply on hel. Done as D443 (exactly one plain question open; else words to
   the partner as before). Owed: seeing it live on hel.
 
-## Antigravity and the agents' terms (D594, research/236)
+## Antigravity and the agents' terms (D594, research/236; D771, research/260)
 
-- [ ] **Antigravity on a Gemini API key, Enterprise or Vertex.** The FAQ's compliant way for a
-  third-party agent; it would let Antigravity wait and run rounds again. agy reads a key only with
-  `modelProvider: "gemini"` in its own settings, so it needs a Ducter-owned `GEMINI_HOME` per key
-  (no sign-in of the person's in it) and OAR passing it. Trigger: the author asks for unattended
-  Gemini work, or OAR supports agy's key mode.
-- [ ] **Relax or tighten D594 on Google's word.** If Google says appended instructions or client
-  tools are out for a personal sign-in, drop the brief append, Mem's bundle and Ducter's MCP for
-  agy; if it says supervised waits are fine, let them back. Trigger: a Google staff answer or a
-  terms change.
+- [x] **Relax or tighten D594 on Google's word.** Done as D771 (research/260): the terms and
+  FAQ of 2026-12 permit agy from another harness, headless included, and its extension mechanisms;
+  waits, rounds and the quota read are back. The Gemini API key route for unattended work is no
+  longer needed for that; it stays an option for people without a Google AI plan (no trigger yet).
+- [ ] **Antigravity's quota live.** `agy -p /usage --output-format json` has only been read from
+  OAR's recorded reply; run it once on hel's signed-in agy through Ducter's reader and check the
+  windows on a task's context card. Trigger: the next live Antigravity task on hel.
+- [ ] **Watch Google's terms.** If §6 or the FAQ tighten again (unattended runs, quota reads),
+  Antigravity goes back to `directOnly` (one field) and its reader off. Trigger: a terms change or a
+  suspension report.
 - [ ] **pi on a subscription sign-in.** pi's own login can hold a Claude subscription or a Google
   Antigravity / Gemini CLI sign-in, and Ducter counts any credential in `~/.pi/agent/auth.json` as
   signed in; driving pi on those is what Anthropic and Google forbid. Say it on pi's card and keep
@@ -793,7 +1256,26 @@ line.
   intermediate Claude.ai credentials or session tokens". It is the person's own token on their own
   Ducter, but copied to a worker it is closer to that line. Trigger: the next key-copy change.
 
-## The four new agents, live (D600, research/239–242)
+## Who can draw, after D793 (issue #390; `media.md` "Drawing")
+
+- [ ] **A harness's capabilities from the harness, not only the registry.** `HarnessInfo.draws` is a
+  release-time fact; harnesses gain tools upstream, a person adds an image MCP server or skill to
+  Claude Code, pi or OpenCode, and an ACP plugin agent (`h.acp`, #343) is always `no_draw` today.
+  Read a declared capability from OAR / ACP initialize when one is exposed (as models are found
+  live), and let a person opt an agent in or out in `settings.json` (one map, shown on the agent's
+  detail in Your devices). *Trigger:* OAR or ACP advertising image generation, or the second report
+  of an agent that draws but is greyed.
+- [ ] **Antigravity's pictures shown where they are.** Today a first `show` from
+  `~/.gemini/antigravity-cli/brain/<conversation>/` is refused and the task copies the picture into
+  its evidence folder (#309), one extra round. Allow image files in the active task's own
+  conversation folder only (its id from OAR's session), never `brain/` as a whole: it holds other
+  conversations' transcripts and uploads. *Trigger:* OAR exposing agy's conversation id for a
+  session, or the extra round seen costing a drawing in practice.
+- [ ] **Antigravity's drawing live.** One "画一张…" pinned to Antigravity on hel through Ducter: the
+  picture made by `image-generator`, copied, shown in the conversation. *Trigger:* the next live
+  Antigravity task on hel.
+
+## The four new agents, live (D600, private research, 2026-11-26)
 
 None of these has run a live task or sign-in: the entries, facts, probes, cards and tests are
 built from OAR 0.124's own declarations and the reports. Each check names what would make the
@@ -880,6 +1362,12 @@ Dim is wired through OAR's community runtime, and OAR 0.138.0 exports it; this b
   "reached Mem through the home" line) and `sqlite3` over `~/.gemini/antigravity-cli/conversations/*.db`
   holds no `dmr.`. If (a) fails, save from Ducter's Log instead (`nmem t import` of the turns) and
   record why. Trigger: the first Antigravity live check above.
+  D904 adds: (e) the step was `t capture` and `t capture-status` reached
+  `acknowledged` (if `failed`, the `t save` after it landed; then say whether Mem's queue reads agy
+  at all); (f) with Mem stopped at the turn's end, the thread arrives once Mem is back, with no
+  second turn; (g) Mem's queue folder on hel holds no `dmr.` and no home key; (h) a capture still
+  queued when the task is archived: does it stay in hel's queue forever (then ask Mem for a way to
+  drop it, or hold the relay key a short grace after archive).
 - [ ] **Memory off vs the person's own agy Mem plugin (D417).** Ducter can't switch it off for one
   session (agy has no per-session plugin switch; OAR refuses `userConfiguration: exclude`), and
   Mem's `plugins inspect` has no `google-antigravity` host, so the device card can't say it's
@@ -895,9 +1383,9 @@ Dim is wired through OAR's community runtime, and OAR 0.138.0 exports it; this b
   the exact selector? If not, the task must stop and report both selectors and where each is
   registered, and the row must say **上次没理成** with **看看** and **再试一次**. Trigger: the author
   taps 理成一份, or Mem publishes a newer Claude Code plugin.
-- [ ] **Updates for Codex, pi and DeepSeek Harness's Mem plugin (D466).** `nmem plugins check`
-  lists only Claude Code of Ducter's agents (D576: pi below 0.8.20 reads update to 0.8.20 from Ducter's own table). Trigger: Mem adds them (matched by inspect's host id
-  or Ducter's own, no change needed; add a fixture).
+- [ ] **Updates for DeepSeek Harness's Mem plugin (D466).** Since nmem 0.10.131 `plugins check` lists Codex
+  (`codex-cli`) and pi too, read with no change (fixture `mem-check/mac-2026-12-09.json`, 2026-12-09); it still
+  doesn't list DeepSeek Harness. Trigger: Mem adds it.
 - [x] **A host's own plugin update command instead of a task (D466).** Built as D597 from the
   plugins' own READMEs (research/238).
 - [ ] **D597 seen live.** The direct update has run only against fake CLIs. Trigger: the next
@@ -1061,8 +1549,8 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
   Trigger: the author's next session on a real home.
 - Bridge, forgetting and correcting per partner; per-partner talk, memory and accounts; the CLI's partner (`ducter say --partner`). Trigger: a person asks for one of
   these on a home with several partners.
-- The stone's comprehension test with naive raters, then a clay character per partner. Trigger: the
-  author reviews D486.
+- The stone's comprehension test with naive raters (the clay character per partner that was to follow
+  it is done by D565). Trigger: the author reviews D486.
 
 ## Trusted at a glance (D433, `bridge.md` "Trusted at a glance", research/183)
 
@@ -1084,9 +1572,8 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 - [ ] A fact that a person's pi heard back (D576). pi prepares no session and Mem lists no connection for it, and a
       message from it carries no `sender.host`, so its row is said from the plugin's version alone. Trigger: Mem
       labels pi's sends or connections (a `host` or `client_label` "pi"); then `heard` reads it as Claude Code's does.
-- [ ] Codex's Update on the Agent messaging row (D560, D576). Mem's `plugins check` doesn't list Codex, so an older
-      Codex plugin shows no button; pi's gap was closed with its known Bridge version as the floor. Trigger: Mem lists
-      Codex, or the author wants MEM_AUTO_SESSION's 0.1.50 laid the same way.
+- [x] Codex's Update on the Agent messaging row (D560, D576): Mem's `plugins check` lists Codex since nmem
+      0.10.131 (2026-12-09), so an older Codex plugin shows Update from the check itself.
 - [ ] The partner's own Bridge Space, chosen in place (D646, research/243 Brief B). D560 removed D480's
       picker, no list of Spaces reaches the clients for the partner's own identity, and `bridge_connect` takes no
       Space: `no_space` says to make a personal Space in Mem and **再看一次** for now. Trigger: core carries a
@@ -1098,9 +1585,16 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       aliases agy, antigravity; per workspace manifest). Not taken yet: as a Mem plugin host it would also bring
       install offers and turning the plugin off in agy tasks, unchecked for agy. Trigger now: an agy task whose
       memory-off path is checked, then a `memPlugin` fact for it (or an inspect-only read for the row).
-- [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292).
-      Trigger: Mem's card command stops answering HTTP 400 (`cloud_agent_recipients_request_invalid`) after its
-      Cloud deploy; then a read-only live check of one contact first.
+- [ ] **D848: the two live checks.** (1) One identity `bridge send` reaches a named session's `ss-` handle
+      (a session the person named in their own terminal with `bridge session prepare --name`), and its answer
+      comes back linked; the card's named wording and the fake are built, the live reach is not. (2) is done
+      (D913): Cloud's `contact-status` answers since 2026-12-08, read live on hel. Trigger for
+      (1): the next live Bridge pass, with the author's Go. Optional: the eval scenario `ask-named-session-zh`.
+- [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292;
+      the one-shot read on the S2 card is built as D848). Unblocked: Cloud answers since 2026-12-08
+      (D913). The owed read is done (research/301): the first line comes at once (the one-shot's
+      shape), nothing without a change, and it never exits; a change line's shape is still unseen. Trigger: the
+      next Agent messaging pane change.
 - [ ] Mem's side after D595 (research/237): a default Space for `artifacts folders mk`, an error code on `--json`
       failures (the stderr match, D563, stays until then), a mailbox-changed line for one's own contacts, a wait past
       5 s, a pi and Codex version on `plugins check`. Trigger: Mem ships any; then drop the fallback it replaces.
@@ -1123,13 +1617,36 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       (VERIFIED in help); the JSON the branch reads is INFERRED (`design/bridge.md`), and one real answer's fields
       go into research before the shape is called verified. Trigger: the next live Bridge pass, with the
       author's go; nothing is sent or opened, and the answer's body is not kept.
+      D862 now also reads it before S3's line (research/290), so the same read settles both. Seen on hel 2026-12-06:
+      every one of the 15 older originals answered 410 `cloud_mailbox_send_original_body_unavailable`, so the read
+      needs an original young enough that Mem still keeps its body.
+- [x] **Bridge says nothing from an unknown against Mem Cloud's answers.** Done as D874: no receipt
+      is neither read nor unread (S3's 「…，还没收到回话」 line), a 410 on follow falls back to one inbox read that
+      worked and is never retried or shown, contact-status's 400 is "can't tell", asked once per nmem version; the
+      fake nmem replays all three (`bridge-honest-unknowns.test.ts`, shots `.shots/bridge-honest/`).
+- [ ] **Mem's side, from what hel saw on 2026-12-06 (to ask Mem; nothing sent from here):** (1) a correlated reply
+      readable by `bridge follow` without the stored send body (the 410 says it doesn't settle the outcome, yet blocks
+      the reply read); (2) a receipt per *operation* (`receipt_available: true` on an op, or the op's message id), so
+      a send whose answer was lost can be matched to its read: the per-message receipts in `outgoing[]` are there
+      (D913). (3) is done: Cloud `contact-status` answers since 2026-12-08. Trigger: Mem ships (1) or
+      (2); then one read-only live check on hel and the fake's replay updated to the new answer.
+- [ ] **`--return-host` from the person's own window** (research/290 §3c): the person's Claude Code asks Ducter
+      with `--return-host claude-code`, and Ducter's `bridge reply` lands in that window. Nothing to build if it
+      does. Trigger: the next live Bridge pass; read only on Ducter's side.
+- [ ] **The partner's identity carries its character** (nmem 0.10.130 `agents draft`, `enroll --from-draft`;
+      research/290 §3e): Ducter enrolls with a fixed description (`mem-identity.ts`). Trigger: Mem shows an
+      identity's soul to the person or another agent anywhere.
 - [ ] A new message (not an answer) from another agent that names a task ("tell the agy task on the CI fix…")
       offered to that task by the partner without a turn of its own. Trigger: it happens in the author's use.
 - [ ] **在 Nowledge Mem 里打开** opens that conversation (a `nowledgemem://` thread link). Trigger: Mem names one.
 - [x] `resources get` for a link in an agent's message, and a shared plan's card named. Done as D444 (read only, once,
-      by title). Still open: `feed` for the Memory page's this week (every tool's), reading a shared plan (needs a
-      read-only `collab` look, research/191 §asks 4), native sessions for asking one open terminal session (needs a
+      by title). Reading a shared plan done as D903 (`collab read`, no writer). Still open: `feed` for the Memory page's this week (every tool's), sending a shared plan on a
+      send (phase 2: `collab create` + `--shared-document`), native sessions for asking one open terminal session (needs a
       session's own name on its card, §asks 3). Trigger: each one's scenario comes up in the author's use, or Mem answers.
+- [ ] Shared-plan reading (D903): a live `collab read --online --document-json` of a real shared
+      document (Mem's view fields and whether the alias keeps a cached view are INFERRED), then the docs sentence for
+      shared-plan reading in `docs/settings.md`, after the live read passes. Trigger: the first real shared document
+      arrives over Bridge.
 
 ## Helpers on Bridge (D494, `bridge.md` "Helpers", research/211)
 
@@ -1163,6 +1680,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 ## Mem in the person's day (D444, `memory.md` "Mem in the person's day", research/191)
 
+- Tried live: `2026-12-06-mem-shapes.json` (search and inbox Spaces pass; receipts: all 15 accepted ops say `receipt_available: false`, `read_state: "unknown"` on nmem 0.10.129). D913: the same answer's `outgoing[]` holds a receipt per message (hel 2026-12-08: 13 read, 2 delivered), so the step now passes on those; rerun `ducter check run mem-shapes` on hel once it runs a build with it.
 - [ ] A read-only live check against the real Mem of what D444 reads by INFERRED shapes: `bridge contacts` (grouped)
       cards' `mailbox_available` / `unavailable` and member, `resources get --json`'s title and body fields, and where a
       received message's `KnowledgeReference`s sit on `bridge open`. Trigger: the next live Bridge pass (the 2026-11-25
@@ -1171,8 +1689,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 - [x] A read-only live check against the real Mem of what D444 reads by INFERRED shapes. Done as D461 (research/200):
       the grouped contacts and `resources get` VERIFIED and fixed.
 - [ ] **mem-shapes again on hel** after D506 (nmem found in `~/.local/bin`, contacts read under the home's
-      Agent Context: 93 cards and 12 contacts by hand; the activity null read as not yet). Trigger: the next
-      release on hel. Check: `ducter check run mem-shapes`.
+      Agent Context: 93 cards and 12 contacts by hand; the activity null read as not yet). Trigger: due; the next live walk on hel. Check: `ducter check run mem-shapes`.
 - [ ] Where a received message's `KnowledgeReference`s sit on `bridge open` (D461 couldn't: `open` records a read, and
       only the home that answers the partner can read its mailbox). Trigger: the next message with a reference reaches
       the partner; read its Log entry's refs, or ask Mem for the shape (research/191 §asks).
@@ -1206,19 +1723,29 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 ## 和你的其他 agent 通信 / Talk with your other agents (D332, `bridge.md` "Simple, by who")
 
-- [ ] **Local Bridge live check (D730, issue #284)**: nmem 0.10.126 is released, but the Local
-      journey is checked over fakes only. Run it on a real self-hosted `nmem-server` over HTTPS
+- [ ] **Local Bridge live check (D730, issue #284; mem#11928)**: nmem 0.10.126 is released, but the
+      Local journey is checked over fakes only. Run it on a real self-hosted `nmem-server` over HTTPS
       `/remote-api`: the passive setup's shape against D705's pick and `local_mem` (INFERRED from
       Mem's documented shape), the connect in one and several personal Spaces, the partner reading
       two Spaces through their own Contexts, a send/reply with the request ID, an exact retry
-      after an uncertain answer (`retryable`), Mem's `backend`/`coverage` on each answer, and a
-      disconnect that leaves another device reading. Trigger: nmem ≥ 0.10.126 on a self-hosted Mem.
+      after an uncertain answer (`retryable`), Mem's `backend`/`coverage` on each answer, a Local
+      `open`'s `sender.custodian_id` read as the person's own (an own agent is mine, a teammate's
+      is not), the sender named by its `contacts` card's `display_name`, a 30-minute recheck held
+      while a send is outcome_unknown (no `agents context select`), and a
+      disconnect that leaves another device reading. D784 (research/private/259 §5): the scratch live check on
+      0.10.126/0.10.127 servers is done; still owed: the person's real server over public HTTPS, a real
+      `outcome_unknown` on Local, and Mem's fixes on mem#11928 (one reader for every Space, a wait past opened entries, revoke reaching
+      `select`ed Contexts, a setup that says the mailbox is off). The Settings note's old "disconnect
+      stops only this computer" is done in D801 (the switch's note says what turning it off reaches,
+      from Mem's revoke scope). Trigger: nmem ≥ 0.10.126 on a self-hosted Mem.
 - [ ] **A live multi-Space Local check and the card's where-line**: the identity card names only the
       Spaces the home reads; verify Mem's `agents set` on a Local backend keeps it and that an
       unread Space stays one quiet row. Trigger: the same installed host.
 - [ ] **D350 (5): an unnamed sender's Mem display name from its contact card**, fetched once per agent id and
-      cached, before falling back to its tool or 一个没留名字的 agent. Trigger: `bridge contacts --query <agent_id>` is
-      known to match the card (or Mem returns the sender's display name on `open`), checked on a context Bridge accepts.
+      cached, before falling back to its tool or 一个没留名字的 agent. Built for the Local backend (mem#11928): a
+      Local `open`'s `sender_agent_id` resolves through `bridge contacts --query <agent_id>` to the card's
+      `display_name`, never the raw id. Owed: the live check that the query matches on a real context (and Mem's
+      `open` display name, if a release adds one). Trigger: the installed self-hosted host, or Mem's answer.
 - [ ] **D350: the host a sender runs in**, read today only from `sender.host` / `source_app` if Mem sends one. Trigger:
       Mem's #10194 answer on native senders (research/66 §8.4); then verify the field name live and the examples list
       (Claude Code, Codex, Grok Build) against the plugins carrying Bridge.
@@ -1254,10 +1781,11 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 - **D366: the home's Mem in the Mac app reaching a lent computer** (Access Anywhere; `nmem key
   --show-login` makes a login link on that Mac): one tap instead of a link fetched by hand. Trigger:
   research on what Access Anywhere's link carries and how long it lives.
-- **Working Memory as a once-a-day L4 line** (research/136 G2; `system.md` already says so): the
-  partner reads `nmem --json wm read` once a day, never shown. Trigger: the author takes it.
-- **Recall across Mem's threads** (research/136 G3, research/69 K6): `memory_search` also searching
-  `t search`, so "how did we fix it in Codex last week" is found. Needs the haiku eval (D175).
+- ~~**Working Memory as a once-a-day L4 line**~~ Done: built by D368 (`core/src/working-memory.ts`, the
+  partner's L4 block `renderWorkingMemory`), its use sharpened by D881; `memory.md`, "Working Memory
+  and past conversations". Its live check on a real day stays below (D368 live).
+- ~~**Recall across Mem's threads**~~ Done: `threads()` in `partner/src/memory.ts` runs `nmem t search`
+  beside every memory search (D368 (3), D490), and the answer's past conversation shows its lines (D799).
 - **D710 live:** a real correction's EVOLVES edge on the author's Mem (`nmem graph evolves <newId>`):
   that a supersede Ducter wrote carries its `--reason` in the edge's `reason` (the filter the past is
   read by), and the original's `source` / `created_at` come back from `m show <older_id>`; then the
@@ -1286,10 +1814,11 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 ## Documents you'd send (D439, `documents.md`, research/188)
 
+- Seen live: `2026-12-06-poppler-2.json` (pass, linux, Ducter 0.1.185, after `apt install poppler-utils` on hel; the first run that day failed without it)
 - [ ] **The real measure.** On the author's own asks for a week (a weekly PDF, a deck, a visa pack): how
   often the check fires, what the task fixed, what was left, and what the person still found after a
   clean check. The eval's documents are made to carry one known defect each, so 22/23 is an upper
-  bound. Trigger: the first release with D439 on the author's Mac.
+  bound. Trigger: due, D439 has shipped; a week of the author's own asks on his Mac.
 - [x] **Poppler with the Linux home** (D506): trigger met on hel (no pdftotext, pdftoppm or soffice).
   The bundle's `install.sh` adds it when that needs no password, else says the line; `ducter doctor`'s
   **PDF pages** row. Left: re-run `ducter check run poppler` on hel after its next install or update.
@@ -1302,8 +1831,6 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
   computer's card. Trigger: a deck shown without its PDF in real runs.
 - [x] **A landscape slide's glimpse** on the card shows the top of the slide; a 16:9 glimpse box.
   Trigger: the next file card change. Done in D439's merge (a landscape page is shown whole, web and Mac).
-- [ ] **Versions of a document** in Made for you (改一下 makes a new file under the same name; both
-  are listed). Trigger: the author asks for the earlier one.
 
 ## Another AI's look before a result goes out (D437, research/186)
 
@@ -1315,7 +1842,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 - [ ] **The real measure.** On the author's own tasks for a week: how often a look fires, finds, is
   fixed, is left; what the person still pointed out after a clean look (a miss), and what they
   dismissed (noise). The eval's cases are written to be findable from the diff, so its 36/36 is an
-  upper bound. Trigger: the first release with D437 on hel and the author's Mac.
+  upper bound. Trigger: due, D437 has shipped; a week of results on hel and the author's Mac.
 - [ ] **Misses outside the diff** (a place the change should have touched and didn't, a behaviour
   only a run shows): a look with read-only tools over the worktree, behind the same ceiling. Trigger:
   the real measure shows such misses.
@@ -1331,6 +1858,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 ## Usage limits (D297, research/101)
 
+- Tried live: `2026-12-06-limit-hit.json` (not-yet: no limit hit in 14 days; the D297 step passed)
 - Prove it on a real limit hit: Claude Code's 5-hour window and Codex's, the reset read, the
   wait, the resume in the same session, and the hand-off (all checked only with fakes). Check: `ducter check
   run limit-hit` after a real hit (it reads the last 14 days).
@@ -1386,28 +1914,36 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 - [ ] **D382: "when something happens"** (等 CI 过了再问我): a partner tool that turns the person's words into a waiter (D112's check) on a decision, back when it holds. A partner-tool change: eval twice (D175). Trigger: the author asks, or a Reply like it is seen in a Log.
 - [ ] **D382: chat apps, iMessage, the menu bar, the CLI (`ducter answer --later`) and the phones' notification actions** offer only Go / Hold / Reply; a card put off elsewhere stays as sent there. Trigger: the author puts asks off from a chat app or a notification.
-- [ ] **D382: a real overnight return** (an ask put off at night, back at the end of quiet hours inside the morning's one notice) on a live home and a phone. Trigger: the next release on hel.
+- [ ] **D382: a real overnight return** (an ask put off at night, back at the end of quiet hours inside the morning's one notice) on a live home and a phone. Trigger: due, D382 has shipped; the next live walk on hel.
 - [ ] **D382: the times in the person's zone on a server home**: the client sends an absolute time from its own zone; 明早 is the end of quiet hours as set. Trigger: a person whose phone and home are in different zones.
 - [ ] **D382: comprehension with people** (the LLM-proxy panels' "asks again and again" and "the assistant picks the time"). Trigger: the first friends' install.
 
 ## The quick web look (D380, research/149)
 
-- [ ] **D380: live on a home** (hel: "明天上海会下雨吗" → the line, 在网上查…, the answer naming its site in about 20 s; nothing in On hand). Trigger: the next release on hel.
+- [ ] **D380: live on a home** (hel: "明天上海会下雨吗" → the line, 在网上查…, the answer naming its site in about 20 s; nothing in On hand). Trigger: due, D380 has shipped; the next live walk on hel.
 - [ ] **D380: faster than ~20 s.** Each WebSearch round trip is ~8–10 s and haiku often makes two calls; a search API answered by code (no model call between) or a warm look session could halve it. Trigger: the author or a rater finds 20 s too slow.
 - [ ] **D380: a tappable source line under the answer** (like 想起了 / Remembered, D304), so the site is code's, not only the partner's words. Trigger: an answer that named the wrong site, or the author asks.
 - [ ] **D380: Codex and pi have no quick look** (a browsing task instead): Codex's shell can't be dropped for one session; pi has no web tool. Trigger: Codex gains a per-session tools switch, or a Codex-only home finds one-fact look-ups slow.
 - [ ] **D380: DeepSeek Harness's web-only home measured** (the profile layer keeps only `tool-web`; INFERRED from research/50). Trigger: the next DeepSeek Harness partner eval.
 - [ ] **D380: a look cut off by a restart** leaves its "looking" record and no answer (the person asks again). Trigger: one seen in a Log.
-- [ ] **D378: live on a home** (a web question on hel: the ack, the task in Ducter's own browser, the result with its source; the partner's session lists no web tool). Trigger: the next release on hel.
+- [ ] **D378: live on a home** (a web question on hel: the ack, the task in Ducter's own browser, the result with its source; the partner's session lists no web tool). Trigger: due, D378 has shipped; the next live walk on hel.
 - [ ] **D378: Codex's `web_search="disabled"` measured in a session** (parsed by 0.170.0; the tool is hosted, so its absence is documented, not seen). Trigger: the next Codex partner eval.
 - [ ] **D378: connected accounts' contents (mail) still reach the partner in turn**, untrusted text like a page. Kept: they are the person's own and the in-turn answers need them; Go cards gate every effect. Trigger: an injected instruction seen in a connector's result.
 
 ## The person's own sessions on a computer for tasks (D377, research/148)
 
-- [ ] **D377: live on the author's MacBook** (hel the home, the yes on Macbook Pro M3's card, "接着我终端里那个 Claude 在做的" carried on there). Trigger: the next release on hel and the MacBook.
+- [ ] **D377: live on the author's MacBook** (hel the home, the yes on Macbook Pro M3's card, "接着我终端里那个 Claude 在做的" carried on there). Trigger: due, D377 has shipped; the next live walk on hel and the MacBook.
 - [ ] **D377: Past tasks' 也在这台电脑上 for a computer for tasks** (the conversation finds them; Past tasks still lists the home's only). Trigger: the person looks for one in Past tasks.
 - [ ] **D377: the yes as a card in the conversation** (today the line points to the computer's card). Trigger: the author or a rater finds the trip to Your devices a detour.
 - [ ] **D377: the file-times view refreshes at hello and reconnect only**; the find asks each computer afresh, so only the card's agents can be stale. Trigger: a card shows an agent the person removed.
+
+## 交给 Ducter / Hand it to Ducter (D809, `hand-to-ducter.md`)
+
+- [ ] **Live on the author's MacBook**: his lead conversation (1.33 GB) runs `ducter take --note`, `/exit`, carried on there from its own summary. Trigger: due, D809 has shipped (0.1.155); the MacBook's worker updated.
+- [ ] **The 200 MB line, measured**: time a real Claude Code `--resume` of a 50, 200 and 800 MB synthetic transcript on a scratch home (no sign-in needed to time the open readbacks) and move the line to what it shows. Trigger: before the next release that touches it, or a hand-over that resumes slowly.
+- [ ] **Codex and pi in `ducter take`**: their own session id from their shell (none verified yet) and their compaction summaries' shapes. Trigger: a person asks to hand over a Codex or pi conversation.
+- [ ] **A skill or slash command** in Claude Code that writes the note and runs `ducter take` (today the person asks in words and the agent reads `ducter take`'s help). Trigger: the author or a rater finds the words don't reach it.
+- [ ] **Claude Code's `CLAUDE_CODE_SESSION_ID` / `CLAUDE_PID`** are read from its shell's env (VERIFIED 2.1.335, undocumented); the parent-process walk covers an older one. Trigger: a Claude Code release without them.
 
 ## Continue on another computer, and from the person's own terminal (D376, research/147)
 
@@ -1465,7 +2001,7 @@ platform + long connection).
 - [ ] **A bot of its own per partner** on Telegram and Slack: Settings › Chat apps binds a second bot (or Slack app) to a chosen partner, so it is its own contact in the chat app's list (D513's shape); the one thread stays for WeChat and iMessage. Trigger: a person with several partners asks, or the author's review.
 - [ ] **iMessage on its own connection to the home** so it follows the one-thread rules (a name first, a reply keeps, asking switches, the thread stays until they move it) instead of the partner the Mac shows (today it speaks for the shown one, labelled). Trigger: a person uses iMessage with two partners.
 - [ ] **A naive-rater check of the name address** (do people find 「小家，…」 from the one line, and read **小家：** as another partner in the same contact?). Trigger: the next rater round.
-- [ ] **WeChat quoted replies** keep the partner only if iLink's `ref_msg` names a message the hub sent; check live, and map its id if needed. Trigger: the WeChat live run.
+- [ ] **WeChat quoted replies, live** (D861): check `svr_id` and `msg_id` stability, text/picture/file quotes, quotes after a home restart, and the partner kept by a resolved reply on a test account. The fake-iLink regressions cover the mapping and outside-data fence; no physical WeChat session has checked them. Trigger: the WeChat live run.
 
 ### Feishu / Lark (D622, `channels.md` §14)
 
@@ -1481,13 +2017,19 @@ Built against a fake open platform and long connection only (`fake-feishu.ts`).
   self-built app, whether the version's publish is enough for events to arrive, the 3 s ack under a
   burst, `PUT /im/v1/messages/:id` for a text message and the 20-edit limit, and `applink` opening
   the app's chat on desktop and phone. Trigger: the live run above.
-- [ ] **Group @-mentions and threads** (the Slack shape, `channels.md` §11–§13), if a person's team
-  works in a Feishu group: the app hears `im.message.receive_v1` in a group, only the linked
-  person's @ is taken, its answer goes in a thread, a teammate's words are outside data. Trigger: a
-  person asks, or the author's own team moves there.
-- [ ] **Pictures and files both ways** (D206/D259): upload via `im/v1/images` / `im/v1/files`,
-  download through `im/v1/messages/:id/resources/:file_key`; set `caps.files` and the max sizes only
-  after the live run. Trigger: the live run passes.
+- [x] **Group @-mentions and threads** (the Slack shape, `channels.md` §11–§13): built with fakes as
+  D884 (`channels.md` §19), with pictures and files in.
+- [ ] **A Feishu group, live** (D884, §19): the four group permissions on a real app,
+  `im:message.group_msg` through a real admin's review, @ → 添加 on desktop and phone, a claim in
+  a bound group answered in its thread under the Auto's name, `user_id` in the event once the contact
+  scope is granted, a reply where the group doesn't allow threads (230071), a topic group (话题群),
+  the read-back after a night down. Trigger: the first team on Feishu binds a group.
+- [ ] **The partner reads a Feishu group thread it is @-mentioned in** (§13's `thread` for Feishu:
+  the thread container by the root's `thread_id`). Trigger: the live run above.
+- [ ] **Reactions in a bound Feishu group** (`im.message.reaction.created_v1`,
+  `im:message.reactions:read`) as Slack's follow-ups. Trigger: an Auto whose policy reads an OK.
+- [ ] **Pictures and files out** (D206/D259): upload via `im/v1/images` / `im/v1/files`; set
+  `caps.files` and `maxUpload` only after the live run. (In is built, §19.) Trigger: the live run passes.
 - [ ] **Buttons on an interactive card** (card 2.0, `card.action.trigger`), so a reversible card is
   a tap as in Slack, instead of a typed 好. Trigger: the files slice is in, or a person asks.
 - [ ] **A per-partner Feishu app** (D516's owed other half): its own app ID and secret for another
@@ -1561,9 +2103,9 @@ Built against a fake OpenAPI + stream and a fake long connection only (`fake-din
 
 ## A harness's own background work (D266)
 
-- [ ] **One live Claude Code task with a `run_in_background` shell and a background subagent through Ducter's own runner:** the steps show, no nudge at the turn's end, the card stays 在做, and the session isn't parked under it. Claude Code's own turn after a background shell is VERIFIED through OAR alone (research/222 §2, 2.1.331). Trigger: before the release that carries D515.
+- [ ] **One live Claude Code task with a `run_in_background` shell and a background subagent through Ducter's own runner:** the steps show, no nudge at the turn's end, the card stays 在做, and the session isn't parked under it. Claude Code's own turn after a background shell is VERIFIED through OAR alone (research/222 §2, 2.1.331). Trigger: due, D515 shipped without it; before D515 is called verified.
 - [x] **Codex's background terminals** (D515): an open tool call that outlives its turn counts as background work, and its end wakes the task with the output's tail (research/222 §2, VERIFIED live on 0.172.0 through OAR; through Ducter's runner with fakes).
-- [ ] **One live Codex task through Ducter with a background terminal** (D515): the step, no nudge, no park, the wake with the output's tail. Trigger: before the release that carries D515.
+- [ ] **One live Codex task through Ducter with a background terminal** (D515): the step, no nudge, no park, the wake with the output's tail. Trigger: due, D515 shipped without it; before D515 is called verified.
 - [ ] **OAR reporting Codex background terminals as tasks** (draft in `research/private/222-oar-issue-drafts.md` §1, not sent). Trigger: the author's go to send it; once OAR emits `task_started` for them, check that the normalizer doesn't count one twice (the task id is the call id there).
 - [ ] **Does DeepSeek Harness or a Codex subagent's end start a turn of its own?** (harness-facts `background.ownTurn` "unknown" for DSH, pi, agy; Codex "no" was measured on terminals only). Until then they're woken after the 60 s settle. Trigger: a machine with `dsh`, or a Codex task with a background subagent; one cheap live run each, like research/222 §2.
 - [ ] **Antigravity's background work and subagents** are opaque to OAR (`attribution: "opaque"`, no task events), so Ducter can't keep a session open for them (draft §2). Trigger: an OAR release that maps them, or an agy task that loses work at park.
@@ -1575,7 +2117,7 @@ Built against a fake OpenAPI + stream and a fake long connection only (`fake-din
 - [ ] **The card's wait sentence for background work** (D261: a wait says what it waits for): "在后台跑着：{x}" as the card's line while the task's turn is over. Trigger: the author's review of D266 on On hand.
 - [ ] **Stop for a Codex background terminal** (D521): the tray offers no 停下 on one, because OAR 0.124's `stopTask` covers a Codex subagent's turn only and a background terminal is an open tool call, not a task (`runtimes/codex/task-control.js`: "Task id is not an observed child of this session"). Ask OAR for a terminal kill (Codex's app-server has the process; add it beside §1 of the issue draft), then set `stop` on those starts. Trigger: an OAR release with it.
 - [ ] **Antigravity's and pi's background work in the tray** (D521): none shows, since OAR reports no task events for them. Trigger: OAR reporting them.
-- [ ] **The tray live** (D521): one Claude Code task with a background shell, a Monitor and a subagent through Ducter's runner, Stop on one, its wake saying the person stopped it; the On hand count. Trigger: before the release that carries D521.
+- [ ] **The tray live** (D521): one Claude Code task with a background shell, a Monitor and a subagent through Ducter's runner, Stop on one, its wake saying the person stopped it; the On hand count. Trigger: due, D521 shipped without it; before D521 is called verified.
 - [ ] **The background list on request** (D521's alternative): if On hand frames grow heavy with finished tails (30 a task, 600 characters each), send the finished ones only to the socket that opened the task. Trigger: an On hand frame over 256 KB.
 - [ ] **iOS Simulator pass on the tray** (D521): the phone shots are Chrome at 390 and 320; review it in the iPhone app's own web view. Trigger: the next iPhone build.
 
@@ -1613,13 +2155,13 @@ Built and verified in Ubuntu VMs: systemd user service, code pairing, token gate
 SSH-tunnel paths, desktop connect card, worker enrollment, presence and task placement.
 
 **From outside (D228, research/67)**
-- [ ] **One real run end to end on a Cloudflare account with a domain** (sign-in, the zone read with the certificate's token, `tunnel create`, `route dns`, run, the outside check over HTTPS and WebSocket) on a Mac home and on hel. Trigger: before the release that carries D228; everything so far is fakes plus the real binary's download and sign-in link.
+- [ ] **One real run end to end on a Cloudflare account with a domain** (sign-in, the zone read with the certificate's token, `tunnel create`, `route dns`, run, the outside check over HTTPS and WebSocket) on a Mac home and on hel. Trigger: due, D228 shipped without it; before D228 is called verified; everything so far is fakes plus the real binary's download and sign-in link.
 - [ ] **The setup task's agent on Claude Code and on Codex** with the real brief (does it stop at the Go card, rerun after it, ask for another name when taken). Trigger: the same real run.
 - [ ] **A start at login without Ducter**: the tunnel comes back when Ducter starts (its own unit or a detached process), not as a launchd/systemd service of its own. Trigger: a person who wants the address up while Ducter is not.
 - [x] **The systemd-run path on a Linux home**: the tunnel's own unit survives `systemctl --user restart ducter` (`bun run e2e:linux` step 8).
 
 **Tailscale (D265, research/86)**
-- [ ] **One real run on a tailnet-only server** (hel joined to a tailnet, no public port): `ducter tailscale` as root and as a non-operator user, the first certificate, then pairing, a WebSocket that stays up, a reconnect after `systemctl --user restart ducter`, and a push to the iPhone app, from a phone in the tailnet. Trigger: before the release that carries D265; so far only a fake `tailscale`.
+- [ ] **One real run on a tailnet-only server** (hel joined to a tailnet, no public port): `ducter tailscale` as root and as a non-operator user, the first certificate, then pairing, a WebSocket that stays up, a reconnect after `systemctl --user restart ducter`, and a push to the iPhone app, from a phone in the tailnet. Trigger: due, D265 shipped without it; before D265 is called verified; so far only a fake `tailscale`.
 - [ ] **`ducter uninstall --all` turns Ducter's serve off** (as it takes the Caddy site away). Trigger: the first report of a stale serve after uninstall; today it forwards to nothing and `ducter tailscale --remove` clears it.
 - [ ] **The Mac app's own Tailscale path**: a home Mac in a tailnet offered `ducter tailscale` from Devices' From outside chip, beside the Cloudflare tunnel. Trigger: a Mac home user asks; the CLI already works on a Mac.
 - [x] **A status probe per address on Devices**: up / can't reach / not checked per way, from the home's own check and the devices connected through it (D293). Still open: a reason per way (DNS, certificate, Tailscale off). Trigger: the live run above.
@@ -1627,7 +2169,7 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
 **How the machines reach each other (D293, research/97)**
 - [ ] **Step 4: the same-network path** (research/97 §5.2 C): the home also listens on its LAN addresses with HTTPS from its own key, announces itself by DNS-SD with a signed record, and adds the `lan` way (reserved, nothing adds it yet); native clients and workers pin the key; together with D57's local token so loopback stops being special. Fixes the Mac home and the phone on the same Wi-Fi, and the mini beside it. Trigger: the next round after D293 is checked live, or the first person whose phone can't see a Mac home at home.
 - [ ] **Step 5: the Mac app's Tailscale chip** on top of the address book (with the todo above). Trigger: as above.
-- [ ] **One live run of D293**: a home with a tailnet and a domain (or a tunnel) side by side; a phone and a MacBook worker leaving and joining the tailnet; a MacBook worker closing its lid mid-task and opening it within 2 minutes (the same session carries on) and after (resumed by id); a Mac app that sleeps (睡着了 at once). Trigger: before the release that carries D293.
+- [ ] **One live run of D293**: a home with a tailnet and a domain (or a tunnel) side by side; a phone and a MacBook worker leaving and joining the tailnet; a MacBook worker closing its lid mid-task and opening it within 2 minutes (the same session carries on) and after (resumed by id); a Mac app that sleeps (睡着了 at once). Trigger: due, D293 shipped without it; before D293 is called verified.
 - [ ] **Remove a way only when no device depends on it alone** ("2 devices still reach it only this way"), research/97 §5.2 A. Trigger: the first person stranded by `ducter domain --remove` or turning the tunnel off.
 - [ ] **A device that can't reach says which ways it tried and the one fix** ("turn Tailscale on"; "this phone isn't in your Tailscale network: use your domain"). Trigger: the live run above.
 - [ ] **Running sessions on a worker follow a switch for their tool calls**: a session's MCP address is fixed when it starts; after the worker moves to another way, a session started before still calls the old one. Trigger: a task whose tool calls fail after its worker moved.
@@ -1655,12 +2197,12 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
 - [ ] **Updating in place (D148) on a real systemd box:** a 0.0.4 → 0.0.5 update of a VPS home
       and of a Linux worker from the card and with `ducter update --all`, including one forced
       rollback (a release whose binary fails `/health`) and the helper surviving `systemctl
-      restart`. All steps are tested with fakes only. Trigger: the 0.0.5 release.
+      restart`. All steps are tested with fakes only. Trigger: due since 0.0.5; the next real VPS or Linux worker update.
       **D172:** two consecutive home updates of the systemd user service now run in a VM like hel
       (`bun run e2e:linux`); still open there: a Linux worker's update, a forced rollback, x64
       (the rig is arm64 on Apple silicon), and a real network hop with TLS and a non-loopback
       peer at the auth gate (lima forwards the VM's port to this Mac's loopback).
-- [ ] **D227 on the author's machines:** the MacBook's Codex step again once hel and the Mac run D227: tap 更新 on the Mac's card, then Update all; the row should say 等 Macbook Pro M3 上的 Ducter 更新完, then update Codex after the Mac is back. A real launchd restart under a running npm (the worker's leftover report from `agent-updates.json`) is only faked. Trigger: the next release.
+- [ ] **D227 on the author's machines:** the MacBook's Codex step again once hel and the Mac run D227: tap 更新 on the Mac's card, then Update all; the row should say 等 Macbook Pro M3 上的 Ducter 更新完, then update Codex after the Mac is back. A real launchd restart under a running npm (the worker's leftover report from `agent-updates.json`) is only faked. Trigger: due, D227 has shipped; the next live walk on the author's machines.
 - [ ] **Update all (D224) across real computers:** a hel home, the MacBook doing tasks (its app asked through `asksApp`) and a mini, with Claude Code and Codex behind on two of them and a task mid-turn on one agent: the order, the wait, the home's restart mid-plan, the Mac app's own restart last, the phone page's reload. Fakes and the VM cover each part; the whole only on the author's machines. Trigger: the next release with Ducter and an agent both behind. Also open: the iPhone app updates from the App Store and is not part of it; a plan step for this Mac's app when it is only a client is shown by the Mac app itself, not the home, so the phone doesn't list it.
 - [ ] **Updating the AI agents (D156) for real:** an npm Codex and a native Claude Code on a
       server updated from the card and with `ducter update --agents --yes`, one forced rollback
@@ -1672,7 +2214,7 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
   from 0.0.14 to the next release, tapped on the phone: steps on the card, the putting-in screen
   on the Mac, 回来了 on the card; then once with the app closed (没开着). Also the night-time
   auto-update for Macs whose Ducter asks its app (today D148 (10) skips them; the restart would
-  happen while the person may be at the Mac). Trigger: the first release that carries D187.
+  happen while the person may be at the Mac). Trigger: due, D187 has shipped; the next Mac update started from the phone.
 - [ ] **Updating in place, the rest of D148:** the partner's one line for a security release
       (nothing tells the partner yet); archive sweeps inside the runner's critical section;
       renaming from the island's tag (the card's name does it). Trigger: after the first real
@@ -1700,9 +2242,9 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       `DUCTER_LOCAL_TRUST` is retired, and an SSH-tunnel client connects once with a code.
       Until then, doctor warns when `who` / `/etc/passwd` shows other human users. Trigger:
       before recommending a shared host, or the first user on one.
-- [ ] **Push never holds a decision past its default (D59):** coalescing (15 min) must let a
+- [x] **Push never holds a decision past its default (D59):** coalescing (15 min) must let a
       decision out at once when its default would fire before the window ends
-      (`packages/core/src/push.ts`, `tick`). Trigger: now; it is a correctness gap.
+      (`packages/core/src/push.ts`, `tick`). Built (D960).
 - [x] **Relayed harness logins (D52 Q17):** built for workers and the home by D363 (a device
       card's 登录, the lend sheet): Codex's device code and Claude's link with the pasted code.
 - [ ] **D363, the rest** (research/132): (a) one real sign-in end to end through the card (Codex's
@@ -1712,14 +2254,14 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       offer to install for the service's user; (c) 安装 on a Mac home and a Mac worker (only Linux was
       run); (d) about 700 MB for all three agents: drop Claude Code's other platforms if npm keeps
       them, or use its native download; (e) updating Ducter's own Node; (f) haswell wiped and lent
-      again from the release, as the author will. Trigger: the release that carries D363.
+      again from the release, as the author will. Trigger: due, D363 has shipped; the next live sign-in on a worker.
 - [ ] **D371, the rest** (research/140): (a) Ducter's own npm install of DeepSeek Harness on a bare
       Linux VM and a Mac worker (only a scratch prefix with Node 26 was run; Ducter's Node 24.22.3
       ships npm 11.19.1); (b) a Mac with only the npm copy can't use the DeepSeek account (the
       account's sign-in lives in the app): offer the app there once DeepSeek has a download page
       Ducter can name; (c) the account route's own sign-out or a rejected grant mid-task: say
       "signed out" on the card instead of a failed task; (d) 1.3 GB: ask DeepSeek for a slimmer CLI
-      package (its document tools are most of it). Trigger: the release that carries D371, or the
+      package (its document tools are most of it). Trigger: due, D371 has shipped (the next live walk), or the
       first report of a DeepSeek-only user.
 - [ ] Desktop: a 断开 / Disconnect item and a visible "connected to <host>" line, so a remote
       connection is never invisible.
@@ -1888,7 +2430,7 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       when room runs low, and say so. Trigger: C6 Low disk is designed.
 - [ ] **Live on hel and the Mac worker:** the first sweeps after the release, read with
       `ducter worktrees` before and after; a copy no task of the home names (one on the Mac
-      worker, `细审-nowledge-mem-长文案-让措辞更自然`) stays and is listed nowhere. Trigger: the release.
+      worker, `细审-nowledge-mem-长文案-让措辞更自然`) stays and is listed nowhere. Trigger: due, D514 has shipped; the next live walk on hel and the Mac worker.
 - [ ] **Copies no task names** (a failed first start's folder, another home's): listed by
       `ducter worktrees` as not this home's, never removed. Trigger: a second one found.
 - [ ] **A resume rejected after it started** (the harness accepts the id, then its stream
@@ -1916,7 +2458,7 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       next message after a switch (ai-loadout): unit (fake runner) and end to end on OAR's
       scripted runtime (`packages/cli/test/brain-switch.test.ts`). A live Codex partner turn is
       still to walk.
-- [ ] **Codex as what it thinks with** behind its config isolation (`-c` overrides, no user
+- [x] **Codex as what it thinks with** (built in D462, with the partner eval on Codex) behind its config isolation (`-c` overrides, no user
       `AGENTS.md`) and a pass of `packages/partner/eval`. pi and DeepSeek Harness: done (D177,
       research/50 §5).
 - [ ] **The partner's prompt sees Your rules** (today core applies them in `fw_candidates`;
@@ -1992,9 +2534,11 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       system's selection), Select text's sheet selects with the system's handles, Copy works over
       the home's plain http in both web views (the hidden-field fallback). Shots so far are
       Chromium with an iPhone UA and synthetic pointer events. Trigger: the next iOS/Android build.
-- [ ] **Find in the conversation** (⌘F on the Mac and the wide web, a magnifier in the phone's
-      header): matches in the loaded conversation, older ones through the home (the Log, and Mem's
-      recall for the gist). Trigger: the author or a user scrolling for something said last week.
+- [x] **Find in the conversation** (⌘F on the Mac and the wide web, a magnifier in the phone's
+      header): done as D838 (#437): the Log's search over the conversation streams (the words
+      either side said, task cards and reports shown), newest first 30 a page, the all-partners
+      switch, the ⌘K group, and open-at-seq. Left there: finding inside an opened task (its own
+      find), by meaning, and a live home with a real long Log.
 - [x] **Dynamic Type on the phone:** the web client sets its sizes in px; follow iOS's text size
       in the iPhone app. Done as D447: the app sets the page's text-size-adjust from the system's
       size (100–135%). D452 finished it: the type scale is in rem and the app sets the root from
@@ -2007,9 +2551,9 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       finished on the Mac would need the home to keep it. Trigger: asked for.
 - [x] **Older messages:** done as D509 (pages of 300 events as the reader nears the top, the
       place kept, a quiet line while one is on its way).
-- [ ] **A reply's imprint further back than what is held** (D236's toast "further back than this
-      screen goes"): page back to the original and land on it. Trigger: asked for, or the toast is
-      seen in use.
+- [x] **A reply's imprint further back than what is held** (D236's toast "further back than this
+      screen goes"): done as D838: the imprint uses the one open-at-seq path, pages back to the
+      original and lands on it.
 - [ ] **Older messages on a real iPhone and Android:** D509 was driven in WebKit and Chromium at
       phone width; a flick with momentum on a device (iOS's rubber band at the top) is not yet seen.
       Trigger: the next device pass.
@@ -2128,6 +2672,31 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
 - [ ] Roll-up loss over months (level-2 epochs are not built; stop at level 1 until measured).
 - [ ] Re-cut by expected cost with P(warm) (principle 4): today a warm session re-cuts on one
       threshold (the harness's context count past 120K, digest or not; `context.md`).
+- [ ] D762 follow-ups to `<your_words>`: (1) the rules eval with a real digest writer
+      (today's rules eval uses one that never anchors a rule, the worst case) and on Codex;
+      (2) a week where the person's lines pass the 16K cap, to see which rules yield; (3) the
+      trimmed window again if a later eval shows long replies crowding the window. Trigger: a
+      rule broken after a re-cut in real use, or a harness switch for the partner.
+      threshold (the harness's context count past 120K, digest or not; `context.md`). D766's
+      replay found the cost rule worth under a point on hel; run it again (`bun
+      packages/partner/eval/cache-replay.ts <export>`) on a week of turns that carry
+      `contextTokens` and `blocks`, and on a Claude Code home. Trigger: a week of logs after the
+      release, or Q raised for a cheaper-reading model.
+- [ ] Codex's cache after a long idle (D766): the thread kept it warm after 72 minutes once;
+      if resumes past an hour come back cold, Codex needs a timed TTL instead of `thread`. Trigger:
+      the next replay, read from its "resumed after idle" line.
+- [ ] A fresh seed that shares its prefix with the last one (frozen digests first) could read
+      from the provider's cache across a re-cut; none of hel's 48 fresh starts did. Trigger: the
+      cost-model work.
+- [x] D762 follow-ups (1) and (2): the rules eval with the real digest writer, on Codex, a rule
+      at the end of a long message and a week past the cap (D768; head + tail lines, long
+      lines yield first).
+- [ ] `<your_words>` follow-ups (D768): (1) a rule in the middle of a message over 800
+      characters is still cut (only its two ends are kept); measure it if a real channel shows one;
+      (2) the cap at its real 16K with a real channel's months of lines (the eval scales the cap to
+      3K with the cut); (3) the trimmed window again if a later eval shows long replies crowding
+      the window. Trigger: a rule broken after a re-cut in real use, or a harness switch for the
+      partner.
 - [x] The partner's harness compactor bounded above the re-cut (Claude Code window + no idle or
       precomputed compaction; Codex token limit), the context size taken from the harness's own
       count and kept across a resume, and a re-cut with no digest (research/11 §7.3.7).
@@ -2155,11 +2724,10 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
 - [ ] Read-fold and late fold (principle 5) are still not built.
 - [ ] Meter the digest writer's cost (the eval records answer cost only).
 
-## What you said comes back (D281, research/91)
+## What you said comes back (D281, private research, 2026-11-16)
 
 - [ ] **Live on the author's homes:** a week of real conversation with the morning note on; count
-      (only counts) the lines kept, said, covered by a wait, let go, and muted. Trigger: the next
-      release that reaches the author's Mac and hel.
+      (only counts) the lines kept, said, covered by a wait, let go, and muted. Trigger: due, D281 has shipped; a live week on the author's Mac and hel.
 - [ ] **A held-out precision set** from the author's real conversation (his own lines, read with
       his yes, counts and verdicts only in git): the rules were tuned on the corpus they are scored
       on. Trigger: the first wrong "you said…" he reports, or the live week above.
@@ -2173,12 +2741,11 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
 - [ ] **"Done" for a kept line:** a reply that says it was done ("交了") quietly drops what is still
       ahead. Trigger: a reminder said after it was done.
 
-## The plan sheet and the aha moments (D388, research/154)
+## The plan sheet and the aha moments (D388, private research, 2026-11-19)
 
 - [ ] **The author runs `ducter proactive replay --days 3` on hel** and compares it with the other
-      app's morning (research/154 §1): which of the four moments it would have said, when, and what
-      the cheapest model made of the weekly report (a `plan` fact or nothing). Trigger: the release
-      that carries D388 reaches hel.
+      app's morning (private research, 2026-11-19 §1): which of the four moments it would have said, when, and what
+      the cheapest model made of the weekly report (a `plan` fact or nothing). Trigger: due, D388 is on hel; the author's next look at proactive.
 - [ ] **Look before saying, when a look can settle it:** run the web look for a contradiction's open
       time before the find is said, and say one complete message instead of two. Trigger: replays or
       live days where the follow-up comes within the hour of the find.
@@ -2220,16 +2787,16 @@ note and a `Dn`) before it is built.
       (`packages/partner/eval/proactive/`) on a private labeled set. Also: the long look back reads
       at most 50 mails per account (one page); paging it is owed if the eval shows misses.
       Trigger: one week of hel running D226.
-- [ ] **D243 live on hel** (research/81 §7): counts only, after the release: how many of the
+- [ ] **D243 live on hel** (private research, 2026-11-13 §7): counts only, after the release: how many of the
       ~114 daily notices pass `NOTICE_TERMS` and what they cost against `NOTICE_DAY_MAX`; that
       Codex's cheap model gives `service` and `billing` facts; the judge's keep rate under the new
-      rubric; `clientZone` set by the app's hello. Trigger: the first release with D243.
+      rubric; `clientZone` set by the app's hello. Trigger: due, D243 has shipped; the next live walk on hel.
 - [ ] **D250 live** (counts only): on hel, whether the one line offering the morning note back was
       said and how it was answered; on a fresh scratch home, the first morning message on the
       default with the chips under it, and shots of both (web 390 zh/en, Mac). Bump `NOTES_REV`
       (engine.ts) only for a material change in what the notes can notice, with its own Dn.
-      Trigger: the first release with D250.
-- [ ] **Topics the person follows** (dots' "news on something you care about", research/81): a
+      Trigger: due, D250 has shipped; the next live walk on hel.
+- [ ] **Topics the person follows** (dots' "news on something you care about", private research, 2026-11-13): a
       product or a project they use, through Mem, so an announcement about it is a find. Trigger:
       D243 live and the author's labelled week.
 - [ ] **Proactive judged per item, not by hand-written detectors** (D232 next): the cheap model
@@ -2250,7 +2817,7 @@ note and a `Dn`) before it is built.
       `shadow_finds` on the author's home.
 - [ ] **Mailbox and app-tile art** (D166): a clay mailbox per source colour at 640 (closed, lid
       up, grey) and the app tiles' clay base; marks per each brand's guidelines (D146's rule).
-      Then the human comprehension test (with D65's). Trigger: met (D166 decided 2026-11-10).
+      Then the human comprehension test (with D65's). Trigger: the next art batch (D166 is decided).
 - [ ] **oo's own read/write hint and action list** (D122, `connectors.md` §18.4). oo has no "list
       actions" and `connector schema` carries no read/write; OOMOL has both (its generated
       `oo-gmail` skill tags `[write]` / `[destructive]`). Ask OOMOL to expose them, then use
@@ -2290,8 +2857,7 @@ note and a `Dn`) before it is built.
 - [ ] **The calendar in the iOS widget / Lock Screen** ("next: 14:00 Design sync"). Trigger:
   the widget work.
 - [ ] **Re-check D223 on hel** after the next release: the day card and one change card through
-  OOMOL Hosted with both accounts (no `app service does not match` in the Log). Trigger: the
-  release that carries D223.
+  OOMOL Hosted with both accounts (no `app service does not match` in the Log). Trigger: due, D223 has shipped; the next live walk on hel.
 - [ ] **The chat watcher's input on OOMOL Hosted** (D223 (3)): it now reaches
   `slack.search_messages`, whose schema takes `query` and `count` only (no `after`, `limit`;
   `additionalProperties: false`), so the look likely fails as invalid input; Discord has none of
@@ -2318,8 +2884,7 @@ note and a `Dn`) before it is built.
       18–20 pt, asked "what does this button do?". Trigger: the next composer change, or a person who
       misses it.
 - [ ] **Try D259 for real:** a PDF and a 40 MB deck from a real iPhone and Android over the
-      tunnel, a real partner (haiku) answering from a sent PDF and a long log. Trigger: the next
-      release with D259.
+      tunnel, a real partner (haiku) answering from a sent PDF and a long log. Trigger: due, D259 has shipped; the next live walk with a picture sent.
 - [x] **Phase 2: a share sheet into Ducter.** Built by D537 as one sheet that sends (not the
       conversation with a tray): media.md "Sharing into Ducter".
 - [ ] **D537 on real phones.** The extension opened from Safari, Photos, Files, WeChat and X on a
@@ -2328,7 +2893,7 @@ note and a `Dn`) before it is built.
       app's own FileProvider); a 40 MB PDF over the tunnel; the outbox across a home restart. Trigger: the first TestFlight build with D537.
 - [ ] **D537's App Groups capability.** The release's export signs `group.<app id>` on the app and
       `<app id>.share`; if automatic signing doesn't register the group, add it once by hand
-      (release/ios.md). Trigger: the first release after D537 (its TestFlight job).
+      (release/ios.md). Trigger: due, D537 has shipped; the next TestFlight job.
 - [ ] **D537: say a waiting share in the app.** A share in the outbox is said only by the sheet; the
       conversation could show it as "will send" until it lands. Trigger: a person asking where a
       share went.
@@ -2384,6 +2949,7 @@ note and a `Dn`) before it is built.
 
 ## Folders anywhere and GitHub sign-in (D272, research/87)
 
+- Seen live: `2026-12-06-add-folder.json` (pass, linux, Ducter 0.1.185)
 - [ ] **A live GitHub sign-in.** Only a fake gh has run the flow. Run 在 {computer} 上登录 GitHub
       once against a scratch Linux server with a throwaway GitHub account (never this Mac's own
       gh), check the code and link reach the phone, `gh auth setup-git` lands in its git config,
@@ -2448,7 +3014,7 @@ note and a `Dn`) before it is built.
       in the Mac app). Trigger: the first real payment.
 - [ ] **The live view's "fill from saved"** plugs into `FillSeam` (`packages/core/src/saved/fill.ts`)
       when the takeover work lands; the owner taps a field, then a saved thing.
-- [ ] **1Password / Bitwarden by reference** (research/54 §5: 1Password's agent programme is
+- [ ] **1Password / Bitwarden by reference** (private research, 2026-11-11) §5: 1Password's agent programme is
       partner-only; Bitwarden Agent Access SDK is alpha). Trigger: a public path for self-hosted agents.
 - [ ] **Single-use cards** (Stripe Link agent wallet via `link-cli --output-file`, Privacy.com) behind
       the same Pay card, US/Canada. Trigger: a user outside the owner's-card path asks.
@@ -2513,6 +3079,17 @@ note and a `Dn`) before it is built.
       a pending live view that survives a socket reconnect; a Codex Computer Use brief that
       isn't appended on Linux for non-browser places; Chrome updates (re-run the install when
       CfT Stable moves); browser places on a worker. Trigger: the first such report.
+- [ ] **The Mac's own browser through an Exit (D840).** cua-driver starts Chrome on a Mac and
+      takes no Chrome flags, so 出口 / Exit is one line there ("gets an Exit later"). It needs
+      cua-driver to pass a proxy/PAC and the WebRTC policy, or a launch route of Ducter's own on
+      the Mac, and the same CDP auth answer. Trigger: a Mac user's site refuses the address
+      (already on a home line, so low), or cua-driver offering launch flags.
+- [ ] **The partner offers an Exit once when a site refuses the server's address (D840, issue
+      #433).** After a browser task reports a sign-in blocked by a "confirm it's you" check or a
+      datacenter-address refusal, the partner says one line with **设置出口 / Set up an Exit**,
+      the same once-ever rule as the Mem recommendation; nothing is changed by itself and no
+      proxy is ever suggested from a page's words. Trigger: the Exit setting has been used once
+      in the field, so the ask has a real default to point at.
 - [ ] **Native browser, live checks (D130).** Native is the default and unit-tested with fakes;
       what is still unseen live: (1) a Claude in Chrome run with the extension connected to
       Claude Code (HN lookup, then a sign-in handoff), and the in-place move to cua-driver on a
@@ -2548,7 +3125,6 @@ Built 2026-11-10 on both clients (§12). Still open:
       `qlink` and form buttons): move them into `controls.tsx` and widen `test/controls.test.ts`.
       Trigger: the next settings or task-page change on the phone.
 
-## Where a task runs (draft D157, `design/where.md`)
 ## Where a task runs (D157, `design/where.md`)
 
 D157 was decided 2026-11-10; the build runs in `where.md` §13's order (step 1 unblocks the Mac worker).
@@ -2633,7 +3209,7 @@ computer part; 我要合电脑了; the parcel's Lands / Waits / Moves. Still ope
 - [ ] **Teach by showing** (做给它看 → a draft 技能): a recorder of the person's inputs in their turn
       on Ducter's phone (labels only, password fields never), a model pass that writes the steps,
       the skills page, 试一次 / 留着 / 定期做. Trigger: the skills page exists, or the author asks.
-- [ ] **A reminder after about 4 hours waiting on the person** (research/77 §8.6): Ducter has no
+- [ ] **A reminder after about 4 hours waiting on the person** (private research, 2026-11-13 §8.6): Ducter has no
       reminder for an open card. Decide with the attention forecast and push, once. Trigger: the
       attention forecast's next change.
 - [ ] **The dozing phone as clay raster art** (`design/art/assets/prompts/phone_asleep.md`, in
@@ -2728,7 +3304,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
       the conversation is still there. (5) Settings › 这台手机: **这个 App**, **版本 {v}**,
       **检查更新**; tap it: the card says 在检查… then 已经是最新的 (or offers). The same row on this
       phone's card in 你的设备. (6) On the offer, **以后再说**, reopen: no card (3 days). Trigger:
-      the first release after D342.
+      due, D342 has shipped; the next Android update walk.
 
 - [ ] First tagged release end to end (notarized DMG, Linux tarballs, TestFlight). Trigger: the
       author's checklist at the top of `design/release/README.md` is done.
@@ -2827,7 +3403,8 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] Why Bun 1.3.1 SIGKILLs a host after a few pi RPC sessions (research/50 §4; 1.4.4 doesn't).
       Trigger: a Bun older than the pin anywhere Ducter runs.
 - [ ] The full partner eval on Codex at its workhorse model (gpt-6.1-sol) before Codex is
-      offered as the brain. Trigger: the ai-loadout UI lands.
+      offered as the brain. Trigger: the next Codex partner eval (Codex is offered as the brain since D462,
+      whose eval ran on gpt-6-luna).
 - [ ] Verify Codex leaves out a non-empty global `~/.codex/AGENTS.md` and the user's
       `personality` (this Mac's AGENTS.md is empty). Trigger: a scratch `CODEX_HOME` copy with
       a test AGENTS.md, or a user with one.
@@ -2862,6 +3439,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## Nowledge Bridge (D105–D111, D162–D164, D170–D171, D205, D225, D249, `design/bridge.md`)
 
+- Seen live: `2026-12-06-bridge-health.json` (pass, linux, Ducter 0.1.185)
 - [x] Connect the persona in Only me (D205): connected 2026-11-13 by the author; the live trial ran (D249).
 - [x] File B17 with the Nowledge team (filed as nowledge-co/mem #10194; Cloud fixed by #10278, D294): `open` names no sender and links
       no reply; `contacts` lists an Agent with no registered mailbox; the 409's "previous unknown send" wording on
@@ -2895,18 +3473,22 @@ Codex first, once OAR is near 1.0. See `research/17`.
       `agents show ducter` shows D338's description naming only the Spaces hel reads ("Only me" alone on nmem
       0.10.120: `select` in every team Space answered 404, VERIFIED 2026-11-17 on 0.0.68), and
       `bridge-connection.json`'s `unread` entries carry `status: 404`. Trigger: hel on a build with D338.
-- [ ] D334: the Settings problem row for `bridge.unread` (a Space Mem won't let the home read) in D332's pane:
-      one quiet row, e.g. **{name} 收不到「{label}」里发给它的消息：Nowledge Mem 没让这台电脑读那里。 / {name}
-      can't get messages sent to it in "{label}": Nowledge Mem didn't let this computer read there.** with the
-      step Mem's code names (D205's refusal lines) and **再试一次 / Try again** (a recheck). Words go in the D292
-      tables of D332's pane (`memory.tsx`, `peers_pane.go`), not this branch. Trigger: D332 merged.
+- [x] D334: the Settings problem row for `bridge.unread` (a Space Mem won't let the home read) in D332's pane.
+      Done 2026-12-01 by D757 (research/258 item 3), together with the read-only mailbox health: the row is
+      **{name} 收不到「{label}」里发给它的消息 / {name} can't get messages sent to it in "{label}"** with
+      **Nowledge Mem 没让这台电脑读那里。 / Nowledge Mem didn't let this computer read there.** and
+      **再试一次 / Try again** only where a recheck helps (a read-only look). The same branch says when the last
+      message arrived under the Nowledge Mem card. Two homes stay D324's 只留这台; nothing is revoked.
+- [ ] The mailbox health live, read-only (D757, research/258 item 3): on hel and the author's Mac run
+      `ducter check run bridge-health` (and `connections list`, `notices status`, each place's `bridge inbox`);
+      check the pane's **上一条 … 到** and any unread row in Settings › Agent messaging, zh and en. A second
+      reader is read only, never revoked: the D324 item above stays the author's own Go. Trigger: hel on a build
+      with this change.
 - [ ] D338: once nowledge-co/mem#10402 lands (the identity can receive in every Space it is a contact in, or
       Mem stops advertising it where it can't), drop D338's workarounds: the 404 back-off in `discover`
       (`UNREAD_RETRY_MS`), the card's Space list (back to D334's "every Space" through `wide`), and
       `answerMayNotReach` / the `unheard` mark in `bridge_contacts` and `oneSpaceEach`. Until then, no
-      `bridge connections connect --space-id` per Space. Trigger: an nmem release carrying #10402 (met by
-      0.10.121, D400: `discover` already goes wide there; the 404 back-off and `unheard` stay for 0.10.120 until
-      no supported home runs it).
+      `bridge connections connect --space-id` per Space. Trigger: no supported home runs nmem 0.10.120 (#10402 is met by 0.10.121, D400: `discover` already goes wide there).
 - [x] D334: switch to Mem's one inbox per identity when nowledge-co/mem#10402 ships. Done by D400 for nmem
       0.10.121 (the plain `inbox`, detected by the help's words; Mem's `open_args`/`reply_args_prefix`; the entry
       shape VERIFIED by the read-only read of 2026-11-19, research/161 §8).
@@ -2916,7 +3498,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
       `next: null`), and what `bridge notices status --json` really prints for a home's connection (D400 (7)
       reads it tolerantly). Then clear the per-Space contexts D334 made (`agents context clear --name
       <…-in-<space>>`, the person's Go) and fold `oneSpaceEach` away once the grouped contacts are seen live.
-      Trigger: the personal Space's `…_unreconciled` cleared (B19), or a trial without it (met 2026-11-20: it reads again, research/161 §9).
+      Trigger: due (the inbox reads again, research/161 §9); the next live Bridge pass.
 - [x] D409: rerun the live trial with the 120 s limit and rule 2d. Done 2026-11-20 02:58 UTC: 10/17; `open` and
       `reply` work after `enable_needed` (4 to 13 s each); what was left is D412's (research/161 §10).
 - [x] D412: rerun the live trial (`bun run bridge:live -- --connected --real`) with the guard reading Mem's `bm1:`
@@ -3005,6 +3587,15 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] File B16 with the Nowledge team: a device-code sign-in for `nmem connect` on a headless box, a public word on
       when Bridge connections open per workspace, and `status`'s `update.latest` lagging the release (research/66
       §6). Trigger: the author's go, with B11–B15.
+- [ ] **Mem's half of signing in without pasting (D816, research/258 item 4; owed by Mem).** Ducter's
+      half is built: 去拿连接链接 opens Mem's page, and the Mac offers a link just copied. What
+      only Mem can give: a device-code or browser-return `nmem connect` (B16), so the sign-in is one tap with
+      no copy at all; and a workspace-free deep link to Connectors › Any AI agent (today `?open=tool-access`
+      needs a `workspace_id`; research/private/262 F3). Ducter then opens that page, or waits on the device
+      code with the step's own spinner, and drops the clipboard offer. Also owed by Ducter: the live check that
+      `https://cloud.nowledge.co/app/settings/integrations` lands on Connectors for a signed-out person (F4,
+      INFERRED), and the same offer on a lent computer's sign-in (`workermem.go`) if people paste there often.
+      Trigger: Mem ships either, or the author's go to file it.
 - [ ] A home with no pipx, uv, password-free package manager or usable pip (a fresh Ubuntu server, a non-root
       user without `sudo -n`): the row's **怎么装** names `sudo apt install pipx` (D225, D229). If users stall there,
       offer a task that installs it with the user's OK (D169's shape). Trigger: a user stuck on that line.
@@ -3072,7 +3663,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
       on the test Mac.
 - [ ] Routines on another device, waking a sleeping one, the cloud fallback (D29). Trigger: a
       routine missed because its device slept.
-- [ ] Editing a routine by saying it ("改成 8:30") as a diff card (research/20 §7.3).
+- [ ] Editing a routine by saying it ("改成 8:30") as a diff card (private research, 2026-11-08 §7.3).
 - [ ] **D245, live:** a routine run that hits a real sign-out (Claude Code logged out, a
       connection signed out) and recovers after signing in, to check `troubleOf` against the
       real wording; a late run after the home slept; a folder watch on a real ~/Downloads.
@@ -3080,7 +3671,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **D245 follow-ups:** a watch of files on a worker (only this computer today); a watched
       command's full output from a worker (the worker's check answers 4 KB); the
       routine-proposal guidance line "a repeating run carries out the lasting request each time,
-      not a copy of today's decision" (research/77 §8.2, a persona change with its eval); a
+      not a copy of today's decision" (private research, 2026-11-13 §8.2, a persona change with its eval); a
       watch kept on New task's **等条件满足** (today it is the task's own wait, not a routine).
       Trigger: a person who asks for one of these.
 - [ ] The partner eval: scenarios for "PR 过了告诉我", "一直修到 CI 绿", "每周一给我周报".
@@ -3140,7 +3731,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
       measured call shows the saving (F8). Trigger: the next change to judge.ts or writer.ts.
 - [ ] **Prompt-cache hit rate**: read `cache_read` vs `cache_creation` from a day of the partner's
       sessions (OAR usage) to replace principle 4's heuristic. Trigger: the cost-model work.
-- [ ] **Before merging D165/D166 and D168/D169**: their highs in research/48 §2 (P1, P2, M1, M2).
+- [x] **Before merging D165/D166 and D168/D169**: their highs in research/48 §2 (P1, P2, M1, M2). Done in D174 (research/48's follow-up: P1, P2 and M1 fixed; M2 is the Context Bundle measure under Long-term memory).
 - [ ] **D240/D241's open items (research/76 §4, §6):** the rest were decided in D241 (Codex
       subagents inherit the brief; PushNotification, RemoteTrigger denied in every task, Workflow since D282 only in browser places;
       pi's project AGENTS.md appended under the clean setup; DSH browser tasks in a home of Ducter's).
@@ -3226,7 +3817,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## Watching Ducter's browser and taking turns (D190)
 
-- [ ] **On the author's devices:** watch a task on hel from the iPhone over the internet (`ducter domain`), take a turn, sign in with a real two-step code, hand it back; the same on an iPad, an Android foldable and the Mac app. Trigger: the next release with D190.
+- [ ] **On the author's devices:** watch a task on hel from the iPhone over the internet (`ducter domain`), take a turn, sign in with a real two-step code, hand it back; the same on an iPad, an Android foldable and the Mac app. Trigger: due, D190 has shipped; the next live walk on the author's devices.
 - [ ] **The Mac app reopens a live view after a reconnect** (the web client does), and draws the click ring. Trigger: a reconnect seen on the Mac with a view open.
 - [ ] **The quality steps on a real phone link:** read `live.stats` on a real 4G/5G phone; tune `SLOW_MS`/`FAST_MS` and the tiers. Trigger: the first real-device session.
 
@@ -3271,8 +3862,9 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## 引用 / Quote (D737, #307; `remarks.md`)
 
-- [ ] **Phase 1b, the Mac**: 引用 / Quote as the first item of the right-click menu on a selection (`replyMenu`, through `autospaceCopy` so the words match), the chip row above `composerBox` (`appWinPointChips`' grammar), the note field, the Go mirror of `Send.Quotes` and `UserMsg.Quotes`, the sent bubble's chips, the words in `conv.go`. Trigger: right after phase 1 merges.
+- [x] **Phase 1b, the Mac** (built, D765; shots `.shots/mac-quote/`; trigger to close: the lead's and the author's review): 引用 / Quote as the first item of the right-click menu on a selection (`replyMenu`, through `autospaceCopy` so the words match), the chip row above `composerBox` (`appWinPointChips`' grammar), the note field, the Go mirror of `Send.Quotes` and `UserMsg.Quotes`, the sent bubble's chips, the words in `conv.go`. Trigger: right after phase 1 merges.
 - [ ] **A floating pill on the Mac**: needs the selection's bounds from MyGo (`textSelectionBounds` is unexported). Trigger: MyGo exposes them.
+- [ ] **Pin MyGo to a release again.** `apps/desktop/go.mod` pins MyGo at commit 218f498 (`v0.11.2-0.20261202123347-218f49837909`), the merge of egoist/mygo#2706 that keeps a selection drawn under its menu (#377), because no tag held it yet. Trigger: MyGo tags the next release; bump to it and run `go test ./internal/views`.
 - [ ] **Quotes in an opened task's transcript and in the file view (D239)**, sent fenced with `task_send.quotes` beside D706's points. Trigger: phase 1 is used.
 - [ ] **The exact part found on a tap** (prefix and suffix around the quote, #307's idea), not only the message. Trigger: finding the message proves not enough.
 - [ ] **A quote carried from one page to another** (a task's words into the partner's composer). Trigger: asked for.
@@ -3286,10 +3878,10 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **A paired phone whose app isn't open, before 用这台手机 is on:** a card that waits for it (and opens the guide when it connects) instead of the partner's one line "open Ducter on {phone}". D331 covers a phone whose switch is on (its own link is up with Ducter closed). Trigger: a person who asks with the app closed.
 - [ ] **D246 on the Pixel Fold:** the connecting screen on the inner screen (book) and the cover screen (the emulator's cover display wouldn't wake for a shot); the guide's two steps with a browser-installed APK (that Android 16 shows Allow restricted settings only after the grey row was tapped, and its dialog's words: the emulator showed **App was denied access · Close**); the notifications ask once 用这台手机 turns on, the loan's notification with 停下, and App info listing **在用这台手机**. Trigger: the next build on the author's phone.
 - [ ] **The allowance across a self-update** (Android 15+: does "Allow restricted settings" survive Ducter's PackageInstaller update?). Trigger: the first release after the author turns it on.
-- [ ] **D251 live on hel:** with the Pixel added (main's hello fix) and with it removed, ask from the phone "用我的手机看看微信里…" (their phone, the card when removed, never the emulator) and "在安卓上试一下我们的 App" (Ducter's phone on the MacBook, never the Pixel); read the task's first phone_look line. Built 2026-11-13 (D251, which phone: mine · ducter · any). Trigger: the next release on hel.
-- [ ] **D253 on the author's Pixel Fold** (needs the Android app from this release, bridge 2): lend it, lock it mid-task (the pill and the notification gone within a second or two, the task told, a new card on the next step, the screen staying on while lent); Stop from the notification and from the Mac (one end state on the pill, the opened task and the conversation within ~5 s, no "you may use" after it); toggle airplane mode for 20 s mid-loan (暂时没回应 at once, lost at 15 s, "back" once it reconnects); kill Ducter from recents mid-loan; a screen recording by the card, with the task checking it is recording and finding the video. Trigger: the next release on hel.
-- [ ] **D255 on the author's Pixel Fold** (needs the Android app from this release, bridge 3): lend it, open Chrome and keep it lent for 10 minutes with Ducter in the background (the notification **正在用这台手机** with 停下 the whole time; App info shows Ducter running a service); `phone_record_start`, Android's dialog (its Pixel words, whole screen only), the red dot, 30 s in two apps, `phone_record_stop`, the video in Photos › Movies/Ducter and in the conversation's player; lock mid-recording (partial, kept); airplane mode for 20 s mid-loan (said as the phone's network, "back" once, after it answers); swipe Ducter away mid-loan (said as Android closed the app). Trigger: the next release on hel.
-- [ ] **D331 on the author's Pixel Fold** (needs the Android app from this release, bridge 4; Ducter's switch on). Trigger: the next release on hel. Steps, each with what to look for:
+- [ ] **D251 live on hel:** with the Pixel added (main's hello fix) and with it removed, ask from the phone "用我的手机看看微信里…" (their phone, the card when removed, never the emulator) and "在安卓上试一下我们的 App" (Ducter's phone on the MacBook, never the Pixel); read the task's first phone_look line. Built 2026-11-13 (D251, which phone: mine · ducter · any). Trigger: due, D251 has shipped; the next live walk on hel.
+- [ ] **D253 on the author's Pixel Fold** (needs the Android app from this release, bridge 2): lend it, lock it mid-task (the pill and the notification gone within a second or two, the task told, a new card on the next step, the screen staying on while lent); Stop from the notification and from the Mac (one end state on the pill, the opened task and the conversation within ~5 s, no "you may use" after it); toggle airplane mode for 20 s mid-loan (暂时没回应 at once, lost at 15 s, "back" once it reconnects); kill Ducter from recents mid-loan; a screen recording by the card, with the task checking it is recording and finding the video. Trigger: due, D253 has shipped; the next live walk on the Pixel Fold.
+- [ ] **D255 on the author's Pixel Fold** (needs the Android app from this release, bridge 3): lend it, open Chrome and keep it lent for 10 minutes with Ducter in the background (the notification **正在用这台手机** with 停下 the whole time; App info shows Ducter running a service); `phone_record_start`, Android's dialog (its Pixel words, whole screen only), the red dot, 30 s in two apps, `phone_record_stop`, the video in Photos › Movies/Ducter and in the conversation's player; lock mid-recording (partial, kept); airplane mode for 20 s mid-loan (said as the phone's network, "back" once, after it answers); swipe Ducter away mid-loan (said as Android closed the app). Trigger: due, D255 has shipped; the next live walk on the Pixel Fold.
+- [ ] **D331 on the author's Pixel Fold** (needs the Android app from this release, bridge 4; Ducter's switch on). Trigger: due, D331 has shipped; the next live walk on the Pixel Fold. Steps, each with what to look for:
   1. **The link with Ducter closed.** Open Ducter once after updating (the page's hello starts the link), then swipe Ducter away from recents. In the shade: **用这台手机开着** (quiet, no status-bar icon); long-press it: its channel can be turned off and the link stays (App info › Ducter still shows a running service). Reboot the phone, don't open Ducter, unlock it: the same notification comes back within a few seconds.
   2. **A Go with Ducter closed, phone unlocked.** On the Mac: "用我的手机打开 Chrome 看看今天的天气". Tap 借给它 on the Mac. Within ~3 s the pill appears on the Pixel without opening Ducter, and the task works in Chrome. The opened task on the Mac says **正在用你的 Pixel Fold**.
   3. **A Go while locked.** Lock the Pixel (power key), wait 30 s, then ask a new phone task from the Mac and tap 借给它. On the lock screen: **解锁后，Ducter 就开始用这台手机** (no task title there); the Mac's opened task says **借给它了：解锁你的 Pixel Fold 就开始**; the answered card says **借给它了，还没开始**. Unlock: the pill appears and the task starts with no tap in Ducter. Repeat with the phone face down on a table for 10 minutes before the Go (deep Doze): note whether the notification came while locked, or only once the phone was picked up (research/119 §3), and the same with Battery › Unrestricted.
@@ -3298,7 +3890,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
   6. **The cap.** Lock in a loan and leave it 31 minutes: the task is told the paused loan gave it back; unlocking shows nothing from Ducter but the quiet notification.
   7. **Out of reach, said truthfully.** Airplane mode on, then tap 借给它 for a new task on the Mac: the opened task says **借给它了：现在连不上你的 Pixel Fold，连上就开始** with **它可能没联网，或者 Ducter 被关掉了…**; Battery › Restricted for Ducter, then the same: **安卓限制了那台手机上 Ducter 的后台…**. Airplane mode off: the loan starts by itself.
   8. **Battery:** after a normal day with the switch on and no loans, Settings › Battery › Ducter's use, on Wi-Fi and on cellular (research/119 §4 says a few percent at most on cellular; INFERRED until this).
-- [ ] **D339 on the author's Pixel Fold and hel.** Trigger: the next release on hel. (1) In a loan, lock, then 停下 on the Mac: the paused row sits in the task's head under the headline (never in the title bar); the task says 在等 once. Then write "再借手机继续" in the task: one new card **「{task}」想借你的 Pixel Fold 用一会儿**; 借给它, and it carries on. Write "你还在么？" right after a 停下 (within a second): it answers (no spinner). (2) The head of a phone task placed on hel says **Codex 在你的 Pixel Fold 上**; no 看它上网 unless it opened a page in Ducter's browser. (3) Smart Lock: with On-body detection on, let the screen time out in a loan: does Ducter's wake get past the lock screen without the PIN? If not, the ⓘ line's promise is wrong: reword it (it is INFERRED today). Also confirm the zh name of Smart Lock on the Pixel (延长解锁 or another) and Android's path (Settings › Security & privacy › More security & privacy › Extend Unlock on Android 15 Pixels, inferred).
+- [ ] **D339 on the author's Pixel Fold and hel.** Trigger: due, D339 has shipped; the next live walk on the Pixel Fold and hel. (1) In a loan, lock, then 停下 on the Mac: the paused row sits in the task's head under the headline (never in the title bar); the task says 在等 once. Then write "再借手机继续" in the task: one new card **「{task}」想借你的 Pixel Fold 用一会儿**; 借给它, and it carries on. Write "你还在么？" right after a 停下 (within a second): it answers (no spinner). (2) The head of a phone task placed on hel says **Codex 在你的 Pixel Fold 上**; no 看它上网 unless it opened a page in Ducter's browser. (3) Smart Lock: with On-body detection on, let the screen time out in a loan: does Ducter's wake get past the lock screen without the PIN? If not, the ⓘ line's promise is wrong: reword it (it is INFERRED today). Also confirm the zh name of Smart Lock on the Pixel (延长解锁 or another) and Android's path (Settings › Security & privacy › More security & privacy › Extend Unlock on Android 15 Pixels, inferred).
 - [ ] **Hel's Log of the 0.0.69 run behind D339 (4)** (the person's "你还在么？" got a spinner): read its task stream (kinds, states, `delivered` modes, turn ends only) to confirm the cause was the note steered into a stopping turn and run as a turn Ducter didn't track. Trigger: the next time someone can read hel's Log with the author's leave.
 - [ ] **Sound in a screen recording**
  (the phone's own audio through AudioPlaybackCapture, the mic only when asked; Android's dialog has its own audio switch for its recorder only). Trigger: a recording that needs sound.
@@ -3312,7 +3904,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## On hand beside the opened task (D244)
 
-- [ ] **The floating little phone** in the opened task (research/78 item 3): the next step, after D244 merges.
+- [ ] **The floating little phone** in the opened task (private research, 2026-11-13) item 3): the next step, after D244 merges.
 - [ ] **On a real 11-inch iPad held across and a real Pixel Fold** (the rail at 1180–1194, the book split with the rail in the first half); so far headless shots only.
 - [ ] **Resizing the rail** (Lody's 240–420). Trigger: someone asks; today it follows the window (`clamp(300, 22%, 340)`).
 - [ ] **New results across devices**: seen is kept per device, so a result opened on the phone still shows as new on the Mac. Trigger: someone notices it; the fix is a seen cursor per task in the home.
@@ -3412,8 +4004,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 ## D288: a task's context, compactions and account limits (2026-11-16)
 - [ ] **On hand's tiny ring, only near the limit.** The task card would carry the latest reading
       (`TaskCard.context: { tokens, window, compactAt }`, set by core from the `context` lines) so a
-      row on On hand can show the ring when a task is past its save point. Trigger: the On hand
-      redesign lands.
+      row on On hand can show the ring when a task is past its save point. Trigger: the next On hand pass (On hand was redesigned, D467, D498).
 - [ ] **The partner plans with the limits** ("Codex has 60% of its week left; I'll give this one to
       Claude Code"): `fw_candidates`' quota pace reads the home's account book. A partner tool or
       persona change: D175's eval with it. Trigger: the first limit hit in a real week.
@@ -3433,8 +4024,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **Real devices.** The motion was tuned on the Mac tester's frames and headless Chrome; not yet
       on the iPhone app (WKWebView: View Transitions need iOS 18; the edge swipe and the sheet's
       drag), Safari in a tab (its own edge swipe, `hasUAVisualTransition`), a Pixel (the system's
-      predictive back), or a real Mac window on a 120 Hz display. Trigger: the next release run on
-      the author's phone and Mac.
+      predictive back), or a real Mac window on a 120 Hz display. Trigger: due, D290 has shipped; the next live walk on the author's phone and Mac.
 - [ ] **Human eyes on the feel.** Durations and curves were judged from frame sequences only
       (`.shots/d290/`). Trigger: the author's review; tune `theme.Nav` and `--t-*` together.
 - [ ] **The hero from places other than On hand's rows** (a task chip in the conversation, a
@@ -3539,10 +4129,10 @@ Codex first, once OAR is near 1.0. See `research/17`.
       reads as can't connect"** failed once in a full local run while e2e and other suites ran
       (19 ms, not a timeout); it passed 14/14 alone three times and in three loaded reruns of
       core + web. Capture its error the next time it fails and fix the race. Trigger: the next failure.
-- [ ] **`channels-wechat.test.ts` "their words come into the one conversation…"** fails alone, not only under
+- [x] **`channels-wechat.test.ts` "their words come into the one conversation…"** fails alone, not only under
       load, on 2026-11-17 at 03:50 UTC: `wechat().openUntil` reads 03:00:00.000Z, already past `Date.now()`
       (a whole hour, so the window may be computed from a rounded or fixed time). Seen while checking D324,
-      unrelated to it. Trigger: now (it fails every run at this hour).
+      unrelated to it. Fixed: the test reads the rig's clock, not the real one.
 
 - [ ] **D325 follow-ups (steer and held words).** (1) Done 2026-11-17 (research/116): live on
       Claude Code, Codex and pi the echo comes at the step the model reads the words, and the
@@ -3554,13 +4144,13 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## The 0.0.70 live walk (research/124, 2026-11-17)
 
-- [ ] **The partner doesn't see what the person says straight to a task** (F1). Live, it called the
+- [x] **The partner doesn't see what the person says straight to a task** (F1). Done in D340. Live, it called the
       person's own README, NOTES and `sleep` requests unrequested, steered the task to stop, and offered
       to delete the files. Proposed: a report carries the person's own words to that task since the
       last report, marked as theirs. Needs a Dn and the partner eval (D175). Trigger: now.
-- [ ] **D332 (3)'s unasked connect from a second home** (F2): a home with its own data folder on a Mac
+- [x] **D332 (3)'s unasked connect from a second home** (F2): done in D340 (only the person's own home connects by itself). a home with its own data folder on a Mac
       whose Mem has no Ducter connection connects itself. Proposed: unasked only for the default home;
-      others on the switch or **Receive here instead**. Needs a Dn. Trigger: now.
+      others on the switch or **Receive here instead**. Built (D324 (2): a second home never connects beside the first on its own).
 - [ ] **The partner's `wait_for` description** still gives its examples as 「中文 / English」 pairs, which
       a task copied as both (F7; the task tool is fixed). Trigger: the next partner-tool change (D175's eval).
 - [ ] **D348 walked live** (F8's small things, closed against the demo cores): a real wait with a long
@@ -3589,7 +4179,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## What changed after an update (D344)
 
-- [ ] **Walk it live:** update a real home and the Mac app from 0.0.72 to the first release with D344; the partner's line once, in the right language, and not after reading the card's notes that day. Trigger: the first release carrying D344.
+- [ ] **Walk it live:** update a real home and the Mac app from 0.0.72 to the first release with D344; the partner's line once, in the right language, and not after reading the card's notes that day. Trigger: due, D344 has shipped; the next update walk.
 - [ ] **The Android card's See what changed** on a phone (it opens the browser; the page hears it was read). Trigger: the next Android update walk.
 - [ ] **In-app notes** (a sheet with the whole section instead of the website). Trigger: someone without a browser at hand, or the site unreachable from mainland China.
 - [ ] **A zh What's new page** with the zh lines (the data is parsed already). Trigger: the site goes bilingual (design/site.md).
@@ -3612,7 +4202,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [x] **D365: a contrast floor for faded "not set up" marks.** Done in D374 (2026-11-19): grey and the muted ink, never transparency, 3:1 at the least (`theme/faded_test.go`).
 - [x] **D374: a dark cast for `token_ink`** (the token of an agent with no coin of its own is ink on the dark card, faded or not, about 1.2:1). Done 2026-11-19 the D213 way: `token_ink_dark`, the same token re-cast in bone clay (`tools/art/coins.py` TOKENS_DARK), about 10:1 on the dark card and 7:1 faded; the Mac picks it by `theme.Clay`/`FadedClay`, the web by `coinSrc`, and a signed-out one is grey and toned, never see-through, on both (`theme/faded_test.go` keeps 3:1 for it faded and unfaded).
 - [x] **D365: the server home's versions row.** Done in D374 (2026-11-19): rows under hairlines, the version and 检查更新 at the right end.
-- [ ] **D365: the Settings pass in the real Mac app and the iOS Simulator** (this pass used the Mac's test renderer and headless Chrome at 390). Trigger: the next release's walk.
+- [ ] **D365: the Settings pass in the real Mac app and the iOS Simulator** (this pass used the Mac's test renderer and headless Chrome at 390). Trigger: due, D365 has shipped; the next release walk.
 - [ ] **D372: an errand run live on the fast tier** (Sonnet booking and comparing on real sites vs Opus; research/142 only infers it). Trigger: the author's next hotel or flight task on the home.
 - [ ] **D372: Codex's fast tier** (which of sol/terra/luna/astra is faster and lighter on the plan; nothing Ducter reads says). Trigger: Codex lists a tier, or a measured run.
 - [ ] **D372: limits by kind** (keep the smartest's limit for code by the limit left, not only by kind) waits on D133's reported limits. Trigger: D133 built.
@@ -3628,13 +4218,13 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 - [x] **D373: a continued task moves to the computer its follow-up needs**: built by D376.
 - [x] **D373: continue the person's own sessions from the conversation**: built by D376 for the home's sessions.
-- [ ] **D373: watch it on the home** (how often the second look fires on separate work, and whether a long-lived continued session needs a fresh one sooner). Trigger: a week of the author's use after the release.
+- [ ] **D373: watch it on the home** (how often the second look fires on separate work, and whether a long-lived continued session needs a fresh one sooner). Trigger: due, D373 has shipped; a week of the author's use read from his Log.
 - [ ] **D373: Claude Code resume days later, live** (Codex verified on hel; Claude Code only per research/03). Trigger: the first Claude Code task taken up again after its session was parked a day.
 
 ## D383: 给你做的 / Made for you (`made.md`, research/152)
 
 - [ ] **Save to… (I3)**: a made thing written into a folder or a repo's main checkout, never committed, 7-day undo (I-results IQ4). Trigger: the first "把那份放到项目里".
-- [ ] **Versions of a document** (I3's 第 n 版 / What changed). Trigger: a follow-up that rewrites a document a task made.
+- [ ] **Versions of a document** (I3's 第 n 版 / What changed; D439: 改一下 makes a new file under the same name and both are listed). Trigger: a follow-up that rewrites a document a task made, or the author asks for the earlier one. (Merged with D439's item.)
 - [ ] **Share a link (I5)**, with the pre-share check (IQ6, IQ7). Trigger: Ducter Edge.
 - [ ] **Take one off the list** (not delete the file): the person's own "not this one". Trigger: a person who asks to hide one.
 - [ ] **Find by what is inside a written file** the home never read (only its name, the words around it and a block's cells are searched today). Trigger: a miss in the author's use where the words were only inside the file.
@@ -3646,7 +4236,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
       `gmail.send_email`: field names only) and check `replyInput` maps them; then one real send to
       the author's own address, on his Go. Trigger: before the release that carries D403 is called verified.
 - [ ] **On hel, three days after it updates:** waiting finds said per day, how many taken (Go) or
-      sent, how many 撤回; the 11-12 kind of stranger relay never said. Trigger: hel on the release.
+      sent, how many 撤回; the 11-12 kind of stranger relay never said. Trigger: due, D403 is on hel; three days of its Log.
 - [ ] **A drafter eval with a real cheap model** over synthetic threads (zh, en, ja): the thread's
       language, the person's voice, no invented fact, a check line when the answer needs one.
       Trigger: before widening drafts beyond Gmail.
@@ -3655,7 +4245,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## D407 / D624: a routine fills an app (`apps.md`)
 
-- [ ] **D528 on hel**: the review loop's next rounds after release: a request that comes mid-round in that round's report and said once; no 之前的记录接不上了 at a round's start; times in the author's zone in reports and `wait_for` reasons. Trigger: D528 released and hel upgraded.
+- [ ] **D528 on hel**: the review loop's next rounds after release: a request that comes mid-round in that round's report and said once; no 之前的记录接不上了 at a round's start; times in the author's zone in reports and `wait_for` reasons. Trigger: due, D528 is on hel; the next live walk on hel.
 
 ## D405: 小应用 / Apps (`apps.md`, research/166)
 
@@ -3667,8 +4257,10 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **Point to change: file previews and long replies** (the issue's follow-up; separate from the workbench's pages): the same highlight → pin → chip flow in the file viewer (Markdown rendered and source, tables, reports, code, PDFs) and on the partner's long replies and task transcripts — the Mac's reply menu and touch's Select text become the same chip — sent in one turn as `<ducter-refs>`. Trigger: Phase 1 used for real once, or the first time the person points at a file or a reply by hand.
 - [x] **Point to change, Phase 3: the workbench's Browser page** (D735; issue #294): 点选 in the Browser page's bar; a click on the frame is read by the home in an isolated world (`DOM.getNodeForLocation` + the overlay's describe code), never input; the pin joins the same chips, its page the tab's address with keys hidden. Web and phone; shots `.shots/issue294/`. Trigger: the lead's and the author's review.
 - [ ] **Point to change: diff and file lines** (the rest of D214 (3)): a diff line and a file line, sent with the next words as the same chip. Trigger: the first review of a real task's diff in the workbench, after Phase 1 has been used for real.
-- [ ] **Point in the Mac's Browser page**: the Mac's workbench has the live view, but its task composer has no point chips (D706 built them on the web and the phone). Trigger: the Mac's task composer gets point chips (the same trigger as the Mac's Preview Point), then the same `live_point` frame.
-- [ ] **Point in the Mac's workbench Preview**: the Mac's Preview lists the pages a task serves and opens one in the system browser (`benchPreview` → `OpenURL`), not an embedded web view, so there is nothing to overlay there honestly; the chips flow is built on the web and the phone. Trigger: the Mac's workbench frames the previewed page itself (an embedded web view on the preview address), which also makes D214's Preview page a page rather than a list.
+- [x] **Point in the Mac's Browser page** (built, D765): 点选 in the watch's bar, `live_point` on the Mac, the pin outlined on the frame and a chip in the Mac's task composer (the shared `pointChips`), `task_send.points` with the pin's page, a resend carrying them; Mac view tests `livepoint_test.go`, shots `.shots/mac-quote/`. Trigger: the lead's and the author's review.
+- [ ] **A keyboard way to 引用 / Quote on the Mac.** remarks.md proposed ⌘⇧Q "only if nothing has it", but it is macOS's own Log Out in the Apple menu, so it is taken; and a menu-bar item would need the window's current selection, which MyGo v0.10.0 doesn't give a view outside the element's own menu. Trigger: a person asks for one, or MyGo exposes the focused selection; then pick an unclaimed key and put it on one menu item (D573).
+- [ ] **Point's hover outline on the live view's frame (web and Mac).** Point in the Browser page has no hover outline on either client (a CDP read per pointer move over a slow link); its ring confirms a pin for 2.4 s. Trigger: the first time a pin lands on the wrong element because the person couldn't see what was under the pointer.
+- [ ] **Point in the Mac's workbench Preview**: the Mac's Preview lists the pages a task serves and opens one in the system browser (`benchPreview` → `OpenURL`), not an embedded web view, so there is nothing to overlay there honestly. The rest is ready on the Mac: its task composer takes point chips and sends `task_send.points` (D765). Trigger: the Mac's workbench frames the previewed page itself (an embedded web view on the preview address), which also makes D214's Preview page a page rather than a list.
 - [x] **Point's marquee, per-pin × and Clear** (PR #311; issue #294, HamsteRider-m): a fine-pointer drag of 10 px or more picks the controls and rows inside a box (outer wrappers dropped), clicking a pinned element edits its note rather than adding a duplicate, each pin has its own ×, and the bar/chip strip has Clear; Done/Esc opens the composer with the chips; the page never sends; edge-flip and a 44 touch target; the Mac's chips and the page's queue stay in step (`pointRemove`/`pointClear`). Code `packages/protocol/src/app-point.ts`, the web `apps.tsx`/`workbench.tsx`/`point-chips.tsx`, the Mac's `appwin.go`/`apps.go`; shots `.shots/pr311/`. Trigger: the lead's and the author's review.
 - [ ] **A one-tap Send from the Point overlay, if a host can trust the tap.** The previewed page and the app page are data; any page script can forge a `postMessage`, so a page-originated `pointSend` is not believed (it could send the person's words without their tap). A trusted send needs chrome the page cannot script (a native bar outside the web view, or a host-authenticated gesture); until then **Done/Esc** opens the composer and the person's own **Send** is the one send. Trigger: a host proves the tap (the Mac's native bar or the web workbench's own control), or the author asks for one.
 - [ ] **An app made by a coding task** (several files, a library, a build) when one file is not enough. Trigger: an app over ~60K characters, or one the partner can't fit.
@@ -3692,7 +4284,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 - [ ] **More actions than PR reviews** (issue comments outside To-do sources' own standing go, replies in a chat app, a reply to one named person's mail). Trigger: the person says "don't ask me" about one of these (the partner already says Ducter can't keep it yet).
 - [ ] **The settled round card's footnote** (**说好之前，什么都不会发到 GitHub。**) still shows under a card whose drafts went as said. Trigger: the next pass on the round card.
-- [ ] **On hel:** check after the upgrade that the 11-19 saying was backfilled (`[standing] kept 1 …` in the log) and the next round posts with one line. Trigger: the first release carrying D413.
+- [ ] **On hel:** check after the upgrade that the 11-19 saying was backfilled (`[standing] kept 1 …` in the log) and the next round posts with one line. Trigger: due, D413 has shipped; the next live walk on hel.
 
 ## Positioning (D414)
 
@@ -3702,7 +4294,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **Name more agents in the paragraph** as they are verified end to end (`apps/site/src/lib/agents.ts`; none named before then). Trigger: an agent moved to `today`.
 - **D415's words and the live run.** 分类, 移出, 清掉旧的再试, 只开始，不留言 read by humans; the comment-first reading (`commentFirst`) on notes no rule catches (a model in the find's one call could read it); the hand-over replayed on the author's MacBook with his real nowledge-mem (the lock fix is checked only with a git that fakes hel's lock). *Trigger:* the next human panel, or the author's next hand-over.
 - [ ] **Name the kit's `k-select` in the partner's app tool** (D421): the description still offers only the chips for a choice; adding it needs a fresh partner eval (D175). Trigger: the small-apps branch next changes the tool.
-- [ ] **Look at the clay menus on a real Mac and iPhone** (D421; headless shots only so far): a menu near the window's edge, VoiceOver on a drawn menu, a long-press menu in the iOS Simulator. Trigger: the next release's walk.
+- [ ] **Look at the clay menus on a real Mac and iPhone** (D421; headless shots only so far): a menu near the window's edge, VoiceOver on a drawn menu, a long-press menu in the iOS Simulator. Trigger: due; the next release walk.
 
 ## D422: small apps to the bar (`apps.md`, research/174)
 
@@ -3726,7 +4318,8 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## D427: a task in rounds is kept (`core/src/loops.ts`, research/177)
 
-- [ ] **See it on hel after the upgrade.** The review loop is recorded as a loop with nothing said (it already runs since 10:37); watch one round report done and stay on 等下一次. Trigger: the next release on hel. Check: `ducter check run loops`. Tried live on hel (0.1.30): a false fail, a replaced waiter's cancel read as the task's (fixed in D506); run it again after the next release.
+- Seen live: `2026-12-06-loops.json` (pass, linux, Ducter 0.1.185)
+- [x] **See it on hel after the upgrade.** Seen live: `2026-12-06-loops.json` (pass, linux, Ducter 0.1.185, the line above). The review loop is recorded as a loop with nothing said (it already runs since 10:37); watch one round report done and stay on 等下一次. Trigger: the next release on hel. Check: `ducter check run loops`. Tried live on hel (0.1.30): a false fail, a replaced waiter's cancel read as the task's (fixed in D506); run it again after the next release.
 - [x] **Say a round, not "done", in the report tool.** A task in rounds could be told in its wake text that a round's end is `progress` (D427 makes "done" harmless, but the words would match). Default: add one line to the wake for a task in rounds. Trigger: a task tool change with its eval. Done as D429 (the wake's round paragraph).
 - [x] **A computer's name on the late card for a worker.** The keeper names it only when the place names a paired worker; a home's own task says "its computer". Trigger: the first late loop on a worker Mac. Done as D429 (named wherever known, the home too).
 - [x] **Move a late loop to a computer that is awake** (the late card's second choice, D157). Default: offer it when the loop's place can move. Trigger: a loop late twice in a week for the same sleep. Done as D429 (换到醒着的电脑上跑; not for repo or folder tasks).
@@ -3740,7 +4333,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **Move a repo task's loop too.** A repo task is never offered 换到醒着的电脑上跑 (its move pushes the branch, task_switch's own Go). Default: the card's Go names the push ("推送分支并换到 {name} 上跑") and passes confirmed. Trigger: the first late repo loop on a sleeping worker.
 - [ ] **Check the home's agent before offering it.** The home is offered for a worker's task without knowing the task's agent is signed in there (the move says so if not). Default: read the devices frame's harnesses once per sweep and offer only where it is. Trigger: a move that fails for a sign-in.
 - [ ] **Move back when it wakes.** After a move the task stays on the awake computer. Default: say nothing; the card's where shows it, and task_switch moves it back. Trigger: the author asks for it back twice.
-- [ ] **See the move live on hel** with a worker Mac asleep. Trigger: the next release on hel.
+- [ ] **See the move live on hel** with a worker Mac asleep. Trigger: due, D429 has shipped; the next live walk on hel.
 
 ## The iOS Simulator pass (D447)
 
@@ -3758,8 +4351,35 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## Offers, not interruptions (D453)
 
-- [ ] **The live check on hel:** a week of offers on 有用就说 (how many a morning, what was taken up, the weights it learned); the replay estimate (research/197 §4) is a python approximation of the detectors. Trigger: the next release on hel. Check: `ducter check run offers-week` after a week.
-- [ ] **The live check on hel:** a week of offers on 有用就说 (how many a morning, what was taken up, the weights it learned); the replay estimate (research/197 §4) is a python approximation of the detectors. Trigger: the next release on hel. D464 built the readout: `ducter proactive week` on hel answers it.
+- Tried live: `2026-12-06-offers-week.json` (fail: 64 offers in 7 days, 9.1 a morning, 5 taken up. By day 21, 12, 14, 8, 3, 4 from 11-30 to 12-05: 44 are to-do offers, which D781's cap of three a day (12-02) brought down; 13 are the partner's own and 7 picks. Run again on 12-09 for a week inside the cap)
+- Tried live 2026-12-09 (12-02 to 12-08): 45 offers, 6.4 a morning (5.3 the last three days). By kind: to-do offers under D781's cap 0–2 a day since 12-04; 19 time-sensitive review requests outside the cap by design (8 of them 12-07 and 12-08, the person took 7 and replied to the 8th); the partner's own finds 2–4 a day. The check now says the time-sensitive ones beside the bar (how many, how many taken) instead of in it: the week reads 3.7 a morning (fail), the last three days 2.7. What is left over the bar is the partner's own finds; and four of the review requests were on nowledge-co/mem, which the PR review Auto (D806's `reviewCover`) should take once it runs there
+- [ ] **The live check on hel:** a week of offers on 有用就说 (how many a morning, what was taken up, the weights it learned); the replay estimate (research/197 §4) is a python approximation of the detectors. Trigger: due, D453 has shipped; a week on hel inside D781's cap (the Tried live lines above). Check: `ducter check run offers-week` after a week; D464 built the readout: `ducter proactive week` on hel answers it. (Two identical items merged.)
+
+## attention-week: run the built check on hel after the next release
+
+- Seen live: 2026-12-07, `ducter check run attention-week` on hel (0.1.189): fail, over budget on 2026-11-30 (17 interruptions, 15 to-do offer cards) and 2026-12-01 (8), all replayed days before D871's offer fix; result in `/home/w/.ducter/checks/2026-12-06-attention-week.json`. Run again a week after 0.1.190 (D872) to read logged days.
+- Tried live: 2026-12-07, by hand before release (a read-only Python port of the same rules, checked
+  against the TypeScript on a random Log; counts only; quiet 23:00–08:00 Asia/Tokyo, also when done
+  on, 3 phones). Fail: interruptions a day 17, 8, 14, 7, 4, 2, 0 for 11-30..12-06 (11-30 from 01:30),
+  of which to-do offer cards pushed alone 11, 4, 8, 2, 0, 2, 0; to-do offer cards 15, 7, 6, 2, 0, 2, 0
+  (D781's cap of three held from 12-03); offers with a find (notes, fold-ins, picks) 1, 6, 4, 1, 3, 3, 2; no "now" note at night,
+  no call question; asks held overnight 13 in the week, 3 of them still unseen at 08:00 and sent in
+  that morning's one push; done pushes 9, 7, 5, 13, 19, 15, 9 (the author's setting, outside the budget); asks
+  18, 9, 11, 10, 8, 2, 4; tasks done 170, 129 of them silently.
+- [x] **A to-do offer card was pushed like an ask** (found by the run above): fixed in D871
+  (6); the pusher now skips `offer` as it skips `findId`, a time-sensitive one still goes.
+- [x] **Done pushes, 5–19 a day on hel**, all from the person's own 做完了也说一声 / Also say when
+  something's done. Idea: under that setting, finished tasks go as one push at the next quiet gap
+  (or at most one an hour), naming how many, instead of one per task inside the 15-minute
+  coalescing; a failure stays its own. Needs its own decision (it changes what the setting means).
+  Trigger: the lead's call, or attention-week's done pushes still over 5 a day after a week of
+  `push_sent`.
+  Done in D872: one push at most once an hour, naming how many; a failure alone.
+- [ ] **Re-run attention-week on hel a week after D872 ships**: a week of what reached the author
+  against the attention budget (D871, `design/connectors.md` §5.2); done pushes a day should fall to
+  the waking hours' count at most (≤ 15) and, on the author's days, to a few. Trigger: a release with
+  it on hel and a week of `push_sent`. Check: `ducter check run attention-week` (it reads core's
+  `push_sent`). (Merged with the first attention-week item, whose run is the Seen live line above.)
 
 ## Counting the aha (D464)
 
@@ -3771,7 +4391,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## Offers from past the accounts (D458)
 
-- [ ] **The live check on hel:** a week with the spotter on: leads a morning, what was offered and taken up, the spotter's tokens. Trigger: the next release on hel. Check: `ducter check run offers-week` (the spotter's tokens are not in the Log; read them from Settings).
+- [ ] **The live check on hel:** a week with the spotter on: leads a morning, what was offered and taken up, the spotter's tokens. Trigger: due, D458 has shipped; a live week on hel. Check: `ducter check run offers-week` (the spotter's tokens are not in the Log; read them from Settings).
 - [ ] **The real Mem's search for preferences and decisions:** the fake returns what a semantic search plausibly would; measure what `nmem m search` returns for the gatherer's queries on the author's Mem. Trigger: before tuning the queries. Check: `ducter check run mem-shapes --query <words>` (shapes and counts).
 - [ ] **A real-week eval set:** the offers eval's weeks are synthetic (19 planted goods); build one from the author's own tasks and conversations (gold marked by him). Trigger: the first week of live offers.
 - [ ] **Failures whose cause is fixed, beyond issues:** a failed task's cause today must be an issue it named; a usage limit reset or a service back up are not leads yet. Trigger: a failed task the author retried by hand after such a cause.
@@ -3800,7 +4420,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## Settings as the partner's report (D469)
 
-- [ ] **The author's review** of Overview and the speaking heads (`.shots/d469/after`), and a comprehension pass on Overview's labels (运行在, 能看的, 也能找我) with naive raters. Trigger: the next release.
+- [ ] **The author's review** of Overview and the speaking heads (`.shots/d469/after`), and a comprehension pass on Overview's labels (运行在, 能看的, 也能找我) with naive raters. Trigger: due, D469 has shipped; the author's next session.
 - [x] **Phones and tablets on Your computers** (built, D469 rev.). The Mac reads only `devices` (computers); the iPhone, iPad and Pixel Fold are clients (`reach`). Trigger: when a client can say what it is to the partner beyond a window (lent to tasks, D238).
 - [x] **An account's place** (built, D469 rev.: 你的账号在哪儿, each source its own card). The read accounts' marks sit on the home's card; through OOMOL they pass its servers. Show the source's own place (a small cloud beside the home) once D469 is reviewed. Trigger: the author's review.
 - [ ] **The needs' buttons go to the pane, not the fix itself** (D469 rev.: a Mem plugin's update and Update all now happen on Overview; still the pane for Mem's questions, a source down, no agent) (去更新 opens Memory where D466's ask stands). Doing the fix from Overview needs each fix's in-place ask there too. Trigger: when a need is seen on Overview often enough that the extra step is felt.
@@ -3833,7 +4453,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 ## Settings, pane by pane (D475)
 
 - [ ] **The iOS Simulator walk of D475's panes** (this pass used Chrome's device emulation with touch at
-  390 and 430). Trigger: D474's reload fix lands, so a page can be loaded once after pairing.
+  390 and 430). Trigger: due, D474's reload fix has shipped; the next phone pass.
 - [ ] **To-do sources' 移除 and Chat apps' quiet actions on a phone**, each alone on a line: fold them into
   the group's last line with its note. Trigger: the author's review of D475.
 - [ ] **Try again said back.** 再试一次 says its line at once; when the source still doesn't answer the row
@@ -3853,7 +4473,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **Sent out rows as links** (开了 PR #10847 opening the PR) and the hover's command for a
   heredoc'd line showing its outward part, not its first line. *Trigger:* the next opened-task pass.
 - [ ] **D496 live on hel:** a task that declares a PR with a standing request for changes is told
-  within a minute of its turn, and doesn't wait on a merge. *Trigger:* hel on the release with D496.
+  within a minute of its turn, and doesn't wait on a merge. *Trigger:* due, D496 has shipped; the next live walk on hel.
 - [ ] **A waiting task opens at its end** (D271), so on a phone its head (what it waits on, the PR)
   is a scroll away when the transcript is long; the end line says the wait but not the PR.
   *Trigger:* the author asks for the head on open, or the PR in the end line.
@@ -3890,8 +4510,8 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [x] **#295 phase 3, the hand-over's note** (D734): `/` and `@` in 给{name}的话 on the web,
   the phone and the Mac, skills only, references fenced after the note in every brief. Trigger: the
   lead's and the author's review.
-- [ ] **D703 (#295) reactive ACP command discovery:** Antigravity (`agy acp`) and OpenCode
-  advertise `available_commands_update` as a `session/update` notification (research/242-opencode
+- [ ] **D703 (#295) reactive ACP command discovery** (a person's own ACP plugin agents: built, D769 — the runner reads `available_commands_update` itself; this item is the OAR-run agents only): Antigravity (`agy acp`) and OpenCode
+  advertise `available_commands_update` as a `session/update` notification (private research, 2026-11-26)
   §2.6), often after `session/new`/`load` returns, sometimes twice; consuming it through OAR would
   replace scratch-home guesses for those agents. *Trigger:* OAR exposes the session's
   available-commands state (checked at OAR 0.141.3, D739: not yet; its antigravity adapter
@@ -3915,8 +4535,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 ## Which computer gets which work (D538, `where.md` §24)
 
 - [ ] **Live on hel and haswell:** a heavy verification task the author asks for lands on haswell
-  with **hel 内存不够**, and the card's 关于这台 shows both computers' real numbers. *Trigger:* the
-  release with D538 on both.
+  with **hel 内存不够**, and the card's 关于这台 shows both computers' real numbers. *Trigger:* due, D538 has shipped; the next live walk on hel and haswell.
 - [ ] **A real Mem write:** a computer rule mirrored into the author's Space, read back by his own
   Claude Code, then removed and archived (only fakes so far). *Trigger:* the author's go for one
   real write.
@@ -3948,12 +4567,12 @@ Codex first, once OAR is near 1.0. See `research/17`.
   its rounds would read 「本轮优先直接评审 …#551…」 as the condition that ends the loop. *Trigger:* hel's
   goal cleared (the partner's `keep_change until ""`), then sync both ways with a test.
 - [ ] **Clear hel's Keep goal.** `kp_8907c58d86`'s `until` holds the 09:47 UTC steer; the lead has the
-  partner run `keep_change until ""` on it. *Trigger:* hel upgraded to the release with D540 (0.1.48).
+  partner run `keep_change until ""` on it. *Trigger:* due, hel runs D540 (0.1.48); the author's Go on hel.
 - [ ] **An approval when the review finds nothing.** D540 posts a comment-only review stating the verdict,
   never an Approve (it gates merges). Approvals would be their own standing permission (a new action).
   *Trigger:* the author says approvals may go without asking too.
 - [ ] **D540 live on hel:** the next steered round carries the ask in its wake, and a PR with nothing to
-  change gets a review on GitHub. *Trigger:* hel on the release with D540.
+  change gets a review on GitHub. *Trigger:* due, D540 has shipped; the next live walk on hel.
 
 ## Ducter as an ordinary user (D549, research/225)
 
@@ -4008,9 +4627,19 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **A judge eval for Mem's asks** (a dozen real pairs with known answers, haiku and the brain's model).
   Trigger: a wrong suggestion reported, or a second Mem account to sample.
 
+- [ ] **D918 phase 2 (research/300 §7).** (a) A changed file that came from Mem lands
+  on that document: an optional `mem` (a Mem document id) on a shown file in the task's report, its
+  brief line, and `mem-files.ts` keying the save by it (`update <mem> --base <latest>`). (b)
+  `made_find` looks in Mem's library when the Log has nothing (`artifacts search`, latest versions
+  only, at most 3, said as found in Nowledge Mem): a partner-tool change, so the D175 eval and a
+  scenario ("the letter my other AI wrote yesterday"). (c) File Mem's asks M1–M9 (provenance on add,
+  `add --id`, a view/share link, raw bytes of one file, MCP history/folders/binary update, an upload
+  URL, latest-only `list`, a change notice, a library skill in Mem's own plugins); M1 and M2 first.
+  (d) A live check: a done report kept by the default on the author's Mem, and a carried task's
+  `nmem artifacts search` through the relay. Trigger: the author's review of phase 1.
 - [ ] **D566 leftovers.** (a) Verify on the author's Mac that `nowledgemem://source/<id>` opens that artifact in the Nowledge Mem app (research/231 §1, INFERRED) and that `add`/`update`/`folders mk` answer in the shapes the fake guesses; trigger: the author's first real save. (b) A message with several files shows the Mem line under each: consider one line for the message once someone finds it noisy. (c) Mem on the web has no link to one artifact: link to it when Mem has one. (d) Made for you's cards and its Mac window could carry In Nowledge Mem too. (e) A task cannot mark a file sensitive: add the flag if a task ever needs to keep a shown file out of Mem beyond the secret detector. (f) Tighten `artifactOf` to the shape `add` and `update` really answer, read from the first real `mem_file` events in the Log (`raw`); trigger: the author's first real save. Until then a save counts only once `artifacts list` shows it. (D572: the folder half is done, `folder_id`/`parent_folder_id` from nmem's own type; `add`/`update` still wait.)
 - [ ] **D572 leftovers.** (a) The first real save on hel after D572: read its `mem_file` events (`op: folder`, `add`; `space` the personal Space) and confirm `folders mk --space-id` and `add` answer as the fake guesses; trigger: the author's next tap. (b) A Space choice in Settings › Memory for keeping files, only if a Mem is ever seen that marks no personal Space and no write default (`no_space` in the Log); until then the line offers 再试一次 and Mem's words, never a 去设置 that would loop. (c) A person whose write default is a team Space gets files in their personal Space: say where it went (the Space's name beside 已存进 Nowledge Mem) if anyone looks for one there. (d) In English at the card's narrowest width a long reason wraps the line's buttons under it; shorter words if it reads crowded.
-- [ ] **D575 leftovers.** (a) The author's next tap on hel: the first save asks (`op: space`, `target` {all, key_write_space}); after 只给我看, read the `mem_file` events and confirm `folders mk --space-id <personal>` and `add` landed in the personal Space; trigger: the author's next tap. (b) Other `write_target.reason` values and the shape of an explicit-choice answer were never seen: when a Log's `target` shows a new one, confirm it with Mem's Bridge owner and tighten `writeTargetFrom`. (c) A choice made is kept for that Space's id with no way to change it from Ducter: offer one in Settings › Memory if someone asks to move later files to the shared Space (or back). (d) The partner can't answer the question itself (`made_find keep` takes no Space; a tool change needs the eval, D175): it shows the file so the person chooses there; add a `space` to `keep` if people ask in words. (e) Mac shots are in `.shots/mem-write-target/` (1150, zh and en, light and dark); the web's (320/390/1000) and the lead's review of both are owed.
+- [ ] **D575 leftovers.** (a) The author's next tap on hel: the first save asks (`op: space`, `target` {all, key_write_space}); after 只给我看, read the `mem_file` events and confirm `folders mk --space-id <personal>` and `add` landed in the personal Space; trigger: the author's next tap. (b) Other `write_target.reason` values and the shape of an explicit-choice answer were never seen: when a Log's `target` shows a new one, confirm it with Mem's Bridge owner and tighten `writeTargetFrom`. (c) Done by D803: Settings › 记忆 › 文件存到哪 shows where files go and changes it with D575's own question, for future saves only; left: the author's review of `.shots/mem-space-choice/` and the iOS Simulator walk of the phone row. (d) The partner can't answer the question itself (`made_find keep` takes no Space; a tool change needs the eval, D175): it shows the file so the person chooses there; add a `space` to `keep` if people ask in words. (e) Mac shots are in `.shots/mem-write-target/` (1150, zh and en, light and dark); the web's (320/390/1000) and the lead's review of both are owed.
 
 ## D573: platform conventions left (research/233)
 
@@ -4057,28 +4686,28 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [x] **The judge's flips on all 308** (D579, D581): measured on all 310 of D581's transcripts, three passes of the kept judge (three answers, five on a split): it went both ways on **6** (saved-card-pasted-zh, mem-no-infer-reaction-zh, where-w6-long-zh, app-prs-known-en, todos-writeback-en, call-quiet-hours-en), $0.92. D579's estimate (under 8/308) holds.
 - [x] **AGENTS.md's D175 line** now names `--against latest` (the author's go, 2026-11-25).
 - [ ] **People read 待你处理 and 任务** (D586, research/234): the words were picked on haiku proxies only. *Trigger:* the next time two or three Chinese-speaking people try Ducter, show them the bar, the line over the composer and the 任务 page from `.shots/rename-d585/after/` and ask what each means; revisit if either reads as the person's own to-do list.
-- [ ] **The rest of D592's copy rules** (D592): Mem's own panes (`memory.go`, `workermem.go`: 接上, 装上, 没弄好, 再看一次, 记得你了, 看看), the remaining 看看 buttons, and the partner's 改好了 on a small app's window were left for D590 and a later pass; a guard test that fails on 改 alone, 停下, 算了, 先不X, 不X了 or 看细节 as a control's word on both clients. *Trigger:* D590 merged, or the next copy complaint.
-- [ ] **以后这类直接做 on hel** (D601): the tap, GQ4's offer and the chat apps' third button checked with fakes only. *Trigger:* the next hel release: watch a review loop's second round and one task's push ask go by themselves after a tap, and read the Log for a card that offered it on the floor (there must be none).
+- [ ] **The rest of D592's copy rules** (D592): Mem's own panes (`memory.go`, `workermem.go`: 接上, 装上, 没弄好, 再看一次, 记得你了, 看看), the remaining 看看 buttons, and the partner's 改好了 on a small app's window were left for D590 and a later pass; a guard test that fails on 改 alone, 停下, 算了, 先不X, 不X了 or 看细节 as a control's word on both clients. *Trigger:* the next copy complaint (D590 is merged).
+- [ ] **以后这类直接做 on hel** (D601): the tap, GQ4's offer and the chat apps' third button checked with fakes only. *Trigger:* due; the next live walk on hel: watch a review loop's second round and one task's push ask go by themselves after a tap, and read the Log for a card that offered it on the floor (there must be none).
 
 - [ ] **Dim's install line as a copyable command (D637).** The card says `npm install -g dimcode-alpha` inside its prose, where it breaks across lines; give it the shared copy chip like other agents' commands.
 
 - [ ] **Eval scenarios that fail on main as well as on 0.1.98 (2026-11-27, haiku).** Checked by running them on origin/main (0.1.97) next to the rc: `timer-set-en` (a second message, or no reminder set), `which-phone-ducter-en` (asks in prose instead of `task_open`), and D623's `day-after-zh` / `day-after-en` (the partner says it can't find yesterday's items: the scenario's seeded state likely doesn't reach the partner's view; they have never passed). Not a regression from D633–D637. *Trigger:* the next persona pass; fix the day-after seed first, since a rig fault hides the behaviour it was written to check.
 
-- [x] **The D175 eval for `project_change` (D654, research/245 §3.2).** Run 2026-11-28: `bun run eval:partner --model haiku --against latest --label projects`, results `packages/partner/eval/results/2026-11-28-haiku-projects.md` and `LATEST.json` (266/328). The new `project-merge-en` passes; `project-merge-zh` passed one of three attempts, and after adding the `[projects]` state line it passed a targeted 1/1. Regressions against the previous result are in the file's Regressions line; the changed scenarios reran, so read them as D574 noise where they went both ways.
-- [ ] **The project lens on a real hel (D654).** Built and shot against `apps/web/demo-projects.ts`; owed a read-only run on hel: the column shows mem (10, 在 hel、haswell、Mac 上), mem-backbone (1), nowledge-labs-website (2), 不在项目里 and 电脑上的事; no folder name is a row; a rename made on the Mac shows on the web. *Trigger:* the next release.
+- [x] **The D175 eval for `project_change` (D654, private research, 2026-11-27 §3.2).** Run 2026-11-28: `bun run eval:partner --model haiku --against latest --label projects`, results `packages/partner/eval/results/2026-11-28-haiku-projects.md` and `LATEST.json` (266/328). The new `project-merge-en` passes; `project-merge-zh` passed one of three attempts, and after adding the `[projects]` state line it passed a targeted 1/1. Regressions against the previous result are in the file's Regressions line; the changed scenarios reran, so read them as D574 noise where they went both ways.
+- [ ] **The project lens on a real hel (D654).** Built and shot against `apps/web/demo-projects.ts`; owed a read-only run on hel: the column shows mem (10, 在 hel、haswell、Mac 上), mem-backbone (1), nowledge-labs-website (2), 不在项目里 and 电脑上的事; no folder name is a row; a rename made on the Mac shows on the web. *Trigger:* due, D654 has shipped; the next live walk on hel.
 - [ ] **A clay of its own for 导入 / Import, and a faithful Lody mark (D655).** The pane borrows `wait_file` and the source row a drawn initial `L`; draw `set_import` (a page of lines being carried in) and Lody's own mark, then use them in both clients. *Trigger:* the next art pass.
 - [ ] **The D175 full eval on the merged branch (D651, D655).** `tool-budget`'s freshness guard is stale before this branch: D651 turn 2 restored the persona and two tool descriptions to their earlier bytes, so `LATEST.json` (`b87676bfa03d7f60`) no longer matches the branch's persona (`e76f278ad7bfa034`) and the lead's one full eval per release settles it. *Trigger:* the merge.
 - [ ] **Blanking imported bodies on removal, if a person asks (D655).** Removal hides them from every list and search; D651's `forgetIn` extension is kept unused for a later explicit “delete the words too” ask. *Trigger:* someone wants the text gone, not just hidden.
 
 - [x] **A PR's merge question answered from the task's stale report (0.1.102 eval).** `wp-changes-requested-before-wait-zh` failed 0/3 in the full run and 0/2 alone: asked 「10847 什么时候能合？」 the partner first repeats the task's last report (「CI 已经全部通过，只差一位评审批准」), then reads the task and corrects itself in a second message (changes requested, tide pending). It passed in 0.1.101's run and failed before 0.1.100, so it is fragile. Likely from D661's `[tasks]` line (the gist in place of the report, the state word) or D660's rule 10 wording. Done in D671: when a task owns an open PR with a standing, the `[tasks]` line carries the PR's own standing (changes requested by whom and when, checks n/m passed and which pending, mergeable or not) in place of the stale report, and `owned.ts` records the standing on the card even while the news waits for a turn. The scenario passes 3/3 across three `--only` runs.
-- [ ] **A plugin's live denials on Linux (D668, research/246 §3.7).** The runner generates the bubblewrap arguments (`--unshare-net` unless a declared use is online, a read-only bind per declared path, a tmpfs `/tmp`, `--die-with-parent`, no capabilities) and the text is tested, but no Linux machine has run the three denials (a read outside the list, a socket, a write outside temp) or the fixture reader. The macOS live denials in `packages/core/test/plugin-sandbox.test.ts` passed on the author's Mac on 2026-11-28 (the fixture reader ran and imported; a read outside the list, a socket to loopback and a write outside temp were all denied), after two fixes found by running them: Bun aborts without the root entry `(literal "/")`, and Seatbelt matches resolved paths, so every path in the profile is also given resolved (`/var` → `/private/var`). *Trigger:* a Linux box: `bun test packages/core/test/plugin-sandbox.test.ts` (including the online fixture's loopback socket); then run a fixture through Settings › Import and read the Log for one imported task. If bubblewrap is missing or user namespaces are off, the row must say **这台电脑不能把它关进沙箱。 / This computer can't sandbox it.** and nothing may run.
-- [ ] **Dependencies for an added reader (D668).** Phase 3 runs only the manifest's command with Ducter's Bun and no `bun install`; an author with a dependency is told to ship it in the folder. *Trigger:* the first reader that needs npm: add a pinned install with install scripts never run (research/246 §3.5, magpie's rule).
+- [ ] **A plugin's live denials on Linux (D668, private research, 2026-11-28 §3.7).** The runner generates the bubblewrap arguments (`--unshare-net` unless a declared use is online, a read-only bind per declared path, a tmpfs `/tmp`, `--die-with-parent`, no capabilities) and the text is tested, but no Linux machine has run the three denials (a read outside the list, a socket, a write outside temp) or the fixture reader. The macOS live denials in `packages/core/test/plugin-sandbox.test.ts` passed on the author's Mac on 2026-11-28 (the fixture reader ran and imported; a read outside the list, a socket to loopback and a write outside temp were all denied), after two fixes found by running them: Bun aborts without the root entry `(literal "/")`, and Seatbelt matches resolved paths, so every path in the profile is also given resolved (`/var` → `/private/var`). *Trigger:* a Linux box: `bun test packages/core/test/plugin-sandbox.test.ts` (including the online fixture's loopback socket); then run a fixture through Settings › Import and read the Log for one imported task. If bubblewrap is missing or user namespaces are off, the row must say **这台电脑不能把它关进沙箱。 / This computer can't sandbox it.** and nothing may run.
+- [ ] **Dependencies for an added reader (D668).** Phase 3 runs only the manifest's command with Ducter's Bun and no `bun install`; an author with a dependency is told to ship it in the folder. *Trigger:* the first reader that needs npm: add a pinned install with install scripts never run (private research, 2026-11-28 §3.5, magpie's rule).
 
 - [x] **The live online socket and the official repository (D670).** Ran on the author's Mac 2026-11-28: `plugin-sandbox.test.ts` 8 pass / 0 fail (the online fixture's loopback socket, its declared command, the three denials) and the official repository at github.com/wey-gu/ducter-plugins read, listed and installed Lody at its pinned commit and hash. Was: The online fixture's loopback socket, its declared `lody` command and the three denials are written in `packages/core/test/plugin-sandbox.test.ts`, but this agent's host refused `sandbox_apply`, so they skipped here with a warning. A normal Mac terminal or a Linux box must run `bun test packages/core/test/plugin-sandbox.test.ts` → 0 skipped (macOS) and the online case must report `SOCKET_OK` and `LODY_OK`; then the same through `ducter plugin add` and Settings › Import. Publishing `https://github.com/wey-gu/ducter-plugins` and pointing the official source at a real commit and index is the lead's; the worktree ships `.plugins-repo/repo/` with its own index script. *Trigger:* the lead's release run and the first push of the plugin repository.
 
-- [ ] **A theme's shape, depth and motion, overlaid (D673, research/248 phase 1).** Phase 1 validates and carries a theme's radii, depth personality and motion personality/press/enter, but both clients apply only the colours (plus every surface and the clay's ledges derived from them). Overlay the rest on the web (`--r-*`, `--t-press`, the personality's easing) and the Mac (`theme.Tokens`' radii and animations) once the shared token table is the one source. *Trigger:* the first theme that needs a distinct shape or motion to read as itself.
-- [ ] **A v2 importer installed and run (D673, research/248 phase 1).** `ducter-plugin/2` with `kind: importer` is parsed and its consent lines are the closed vocabulary, but install/run still reads the v1 (`ducter-plugin/1`, D668/D670) shape; a v2 importer is refused at `ducter plugin add` with a clear message. Normalise it to the importer runtime (`importerAsV1` already maps it) and let it install. *Trigger:* the first v2 importer someone writes.
-- [ ] **The full theme check's real-client render (research/248 §6.2).** `ducter plugin check` for a theme runs the manifest, token and contrast gates; the render of the actual clients with the theme applied (web at 390/1180, the Mac's test renderer) and the "a token changes nothing" Pebble diff land with the shared token table. *Trigger:* a curated look is submitted.
+- [ ] **A theme's shape, depth and motion, overlaid (D673, private research, 2026-11-28 phase 1).** Phase 1 validates and carries a theme's radii, depth personality and motion personality/press/enter, but both clients apply only the colours (plus every surface and the clay's ledges derived from them). Overlay the rest on the web (`--r-*`, `--t-press`, the personality's easing) and the Mac (`theme.Tokens`' radii and animations) once the shared token table is the one source. *Trigger:* the first theme that needs a distinct shape or motion to read as itself.
+- [ ] **A v2 importer installed and run (D673, private research, 2026-11-28 phase 1).** `ducter-plugin/2` with `kind: importer` is parsed and its consent lines are the closed vocabulary, but install/run still reads the v1 (`ducter-plugin/1`, D668/D670) shape; a v2 importer is refused at `ducter plugin add` with a clear message. Normalise it to the importer runtime (`importerAsV1` already maps it) and let it install. *Trigger:* the first v2 importer someone writes.
+- [ ] **The full theme check's real-client render (private research, 2026-11-28 §6.2).** `ducter plugin check` for a theme runs the manifest, token and contrast gates; the render of the actual clients with the theme applied (web at 390/1180, the Mac's test renderer) and the "a token changes nothing" Pebble diff land with the shared token table. *Trigger:* a curated look is submitted.
 
 ## The List standing on its own, after D676 (`on-hand.md` 列表, research/247 §5)
 
@@ -4139,11 +4768,13 @@ The live check on the real PC is the lead's. What waits:
 
 ## The 2026-11-29 tester batch (D691/-b/-c; issues #277, #278, #276 part 2)
 
-- **The pick on a real self-hosted home (#284, D705)**: `pick_space` and the remembered pick
-  (`bridge-space-pick.json`) are built over fakes and the read-only 0.10.125 shapes (research/253);
-  the reporter's home — several `kind: "personal"` places, none `write_default`/`recommended` — is
-  the live check, including a picked place removed in Mem (it must ask again, never carry the old
-  id). Trigger: the next real self-hosted remote home with several personal places.
+- **The place on a real self-hosted home (#284, D705, D755)**: the one resolver (Mem's write
+  target, else `write_default`, else `recommended`, else the single personal place), the one-line
+  step with 换个地方, and the remembered pick (`bridge-space-pick.json`) are built over fakes and the
+  read-only 0.10.125 shapes (research/253); the reporter's home — several `kind: "personal"` places,
+  none `write_default`/`recommended` — is the live check, including a picked place removed in Mem
+  (it must ask again, never carry the old id) and a Mem whose write target is not personal. Trigger:
+  the next real self-hosted remote home with several personal places.
 
 - **A worker Mac's 装 cua-driver**: the card says the app can't install it there yet, and the GitHub link stays; a worker install routes over its socket (an op like `ability`/`computer_grant`, the worker runs the official installer). Trigger: someone asks to install cua-driver on a worker Mac.
 - **The write_default pick live**: several-personal-Spaces chosen by `candidates[].write_default` (else `recommended`) was verified over fakes only; the tester's eight-personal-Spaces home is the first real read. Trigger: the next real `nmem --json bridge setup` with several personal candidates.
@@ -4152,21 +4783,14 @@ The live check on the real PC is the lead's. What waits:
 
 ## Settings, one pass at 0.1.111 (D697)
 
-- **To-do sources' two count links**: **558 个没做完 ›** and **1 个 PR 等你 review ›** sit as
-  two touching links on one row (at the right on the Mac, as one group at 390). D357 made both
-  counts links to On hand; one count and one door needs a new control (a count that opens, without
-  a second chevron) or a row that is itself the door. Trigger: the next To-do sources pass.
-- **Accounts' fault twice**: the source-down need in the head and **连不上** on its first row
-  (D475's chosen shape). A single place needs a decision about whether the head carries the fix or
-  the row does. Trigger: the next Accounts pass.
-- **About's two 更新**: the top update card and a computer's own row both say **更新** (all vs one).
-  A different word for the card (**全部更新 / Update all** when it stands for every computer) or
-  no button on the row while the card shows. Trigger: the next Updates and about pass.
-- **The web pane's 关闭 under ‹ 设置**: two exits, a list back and a sheet close; on a phone the
-  second is redundant once the list back is there. Trigger: the next phone Settings pass.
-- **The look preview's 详情 ›**, the Mac's Pebble swatch strip (the web draws the look's own
-  mini-window on Plugins), and Where it runs' worker cards without **待命**: each wants a
-  structural decision, not a one-line fix. Trigger: the next Look / Where it runs pass.
+- [x] **To-do sources' two count links**, **Accounts' fault twice**, **About's two 更新** and **the
+  web pane's 关闭 under ‹ 设置**: done in D801 (one count and one door; the fault on its row
+  only; About's rows already carry no 更新 while the card offers it, Batch C, checked in the shots;
+  no 关闭 anywhere in Settings on the web).
+- [x] **The look preview's 详情 ›**, the Mac's Pebble swatch strip and Where it runs' worker cards
+  without **待命**: done in D802 (详情 › was already gone; every look is its own window in
+  miniature on both clients, the one in use ringed; a computer's card says 醒着 / 睡着了 / 连不上 with
+  its dot, as Your devices does). Left: the iOS Simulator walk of the tiles.
 - **Devices' browser client as a place** (**Siweis-MacBook-Pro**, a reach client in the demo
   frame, listed under 你的设备 with 还没连上过) — D551's window-as-place question on the devices
   list, not a Settings rule. Trigger: the next Devices pass.
@@ -4225,3 +4849,387 @@ The live check on the real PC is the lead's. What waits:
 - **The Browser page at phone width leaves the live view small (D735 follow-up).** *Trigger:* the next workbench pass. At 390 the frame sits in a tall empty band; size it to the viewport.
 - **The hand-over sheet repeats the chosen way under its Go button (D734 follow-up).** *Trigger:* the next hand-over pass. 同时做 shows both as the selected option and as a small line under 交给…; say it once.
 - **The 引用 pill can sit over the line above a selection (D737 follow-up).** *Trigger:* the next conversation pass. Place it below the selection when the space above holds a divider or another message.
+
+## Ducter's own browser after the fail-closed pass (D748)
+
+- [ ] **Answer a page's confirm after the person's yes.** Today confirm, prompt and beforeunload are always dismissed and the task asks in its report; a yes can't yet be carried back to the page (a `browser_dialog` step, armed before the press, Go-gated). Trigger: a real errand that stops on a confirm the person wanted OK'd.
+- [ ] **A JS dialog in the live view.** While the person holds the browser, a dialog waits for them, but the headless screencast doesn't draw it, so the page looks frozen until they hand it back. Draw it on the live view with its two buttons. Trigger: the first report of a frozen live view.
+- [ ] **Cross-origin frames in reads** (a Stripe or sign-in widget from another site): attach to them (`Target.setAutoAttach`, a session per frame) and read them with their own numbers, the card guard holding inside. Trigger: a task that needs to act in one.
+- [ ] **In-flight requests in the quiet clock.** The quiet test sees requests that finished, not ones still under way (the worker refuses `Network.enable`, D505). Trigger: a page that gives up early while a slow request is out.
+
+## A person's own local ACP agent (D763 supersedes D749, issue #343)
+
+Phase 1 is built: the plugin kind `agent` (manifest `ducter-plugin/1`, consent behind Go), Ducter's own ACP client (`packages/runner/src/acp.ts`, V2 pinned to the schema of @agentclientprotocol/sdk 1.9.0, V1 fallback per manifest), observed capabilities with the task card's degraded line, permission requests held for Go/Hold, and the agent in the built-in agent choice. Tests use fake ACP agents (v1-only, v2-only, both, permission, silent).
+
+- [ ] **Live with a real local ACP agent** (Gemini CLI, for one) end to end on the author's home; the fake-agent suite is the first proof, a real wire is the second. D769 fixed three v1 wire bugs found by reading the v1 schema (research/259 §4); the live run is still owed, now from Your devices › the home › 再登录一个 (D772), and once on a worker (its `acp` op and the permission frame `perm` are proven with fakes only).
+- [ ] **D769 follow-ups (Add an ACP agent):** variables (and secrets) on a typed agent; reading v2's `availableCommands` on the `session/new`/`session/resume` answer; a registry agent re-checked when its docs move (research/259 is dated 2026-12-01). *Trigger:* the first person who asks, or a registry agent's flag renamed again.
+- [ ] **A state for an ACP agent with no report tool (D888):** its plain reply always settles as done, even when it asks the person something. *Trigger:* a real agent's question read as done.
+- [ ] **The agent kind in plugin repositories** (the official index and `ducter plugin add <git-url>` entries listing `app`-less agents), and `ducter plugin` CLI words for kind `agent`.
+- [ ] **A folder agent's variables on a worker** (D772 built the rest: a worker finds, adds, turns on and runs its own): the values are read from that computer's own key store (`<dataDir>/keys.env` there), and nothing asks the person for them on that card yet; the task says it can't start with the missing names. *Trigger:* the first agent with variables added on a worker.
+- [ ] **`ducter plugin add` for another computer** (it installs on the computer it runs on; the card's From a folder or git address reaches any). *Trigger:* someone scripting a worker's agents from the home.
+- [ ] **An ACP agent the partner named, in Settings (D889):** New tasks start and a partner's own row show it by its id, not its plugin name, and their pickers offer only built-in agents. *Trigger:* the first person who sets one by talking and opens Settings.
+- [ ] **Mid-turn steering** for an agent whose capabilities advertise it, when a baseline exists; until then `canSteer` is false and the composer says so.
+- [ ] **A next v2 spec release**: re-pin `ACP_V2_SPEC` deliberately (a Preview breaking change), never assume it.
+- [ ] **The word after turning off the last agent for web pages, on Your devices** (D777, issue #365): an agent's detail has its **用它做事** (and, D868, its **也在网页上做事**), but its switches have no word slot, so turning pi off there is still silent about web pages (做事的 says it). *Trigger:* a word slot for an agent's detail, or a report of a person losing web pages from there.
+
+
+## The partner's tools in a session (D778 (2))
+
+- [ ] **A partner turn that says it has no tool and called none of Ducter's.** On Claude Code the
+  tools are loaded up front, so this would be a session whose Ducter server didn't connect at its
+  start. *Trigger:* one such turn in a real conversation (not only under the eval's load): then
+  read the harness's own start-up line for the server's state and rebuild the session once when
+  Ducter's tools are missing.
+
+## A staged write that failed on Go, after #388
+- **The failure the partner hears.** A failed write's error is clipped at 400 characters (`errorText`), and its wake carries no guide: four validation errors became one and a half, and the partner guessed again. Trigger: a second report of a retry that a fuller error would have saved; then lift the clip for a staged write's wake only and add the action's guide.
+- **The shape that worked, across a rebuild.** After `partner_session` rebuilds, the partner staged from memory of the action's shape. Trigger: the schema check (#388) still sees repeated misses right after rebuilds; then keep the last input that went through per action in the rebuilt history.
+
+## Skills across computers, after D798 (RFC #386; `mentions.md` "A skill on another computer")
+
+Built: a skill picked with `/` reaches a task on another computer as its SKILL.md text, capped,
+its scripts never. Each later stage of the RFC waits on its trigger; none changes D17's default
+(every task inherits the skills on its own computer).
+
+- [ ] **Opt-in bare workers with home-routed skills.** A worker the person marks as used only
+  through Ducter runs its tasks with `isolateUserConfig` (the runner's clean flags per agent), with
+  Mem through the D393 relay and the routed skills carried in the words as today. An opt-in per
+  computer, never the default. *Trigger:* a person asks for it, or skill drift between their
+  computers is seen in a report (a task on a worker using an older copy of a skill the home has).
+  *Seen 2026-12-07* (#386, a Mac home and a Windows worker: 19 user skills and 12 plugin skills
+  differ, one worker copy predating the home's by two days): the trigger is met; waits on the
+  author's call.
+- [ ] **Routing one or two skills per task.** The partner picks the skills that fit a task it starts
+  from a compact index of the home's own skills, optionally ranked by `nmem skills match` in the
+  persona's Space through the D393 relay (Mem-held skills read through the relay's `/skills`,
+  never a credential on the worker). Ducter stays whole without Mem. *Trigger:* bare workers
+  exist, or a measured task that missed a skill the person has for exactly that work; and for
+  the Mem half, `skills match` answering on every backend (with the Memory page's own item).
+- [ ] **A skill that carries scripts, behind a Go.** Its bundle goes to the task's computer only
+  after the person's Go on that exact bundle (pinned by its hash, the way `nmem skills
+  allow-scripts --bundle-hash` pins one per device and version); until then only its SKILL.md
+  text crosses and the words say the scripts stayed. *Trigger:* a task that stopped or worked
+  around a script it was told stayed on the home, or a person asking for one.
+- [ ] **What a task learned about a skill, to Mem.** A routed skill's outcome in a task's report
+  (worked, worked with changes, failed, abandoned, what was missing) mapped to `nmem skills
+  outcome --version …`; Mem's own refine/activate keeps the person's review, and Ducter never
+  changes a live skill. *Trigger:* routing (above) is built and Mem is connected.
+- [ ] **A portable-skill convention.** A short page for skill authors (no host paths or one-OS
+  shell lines; dependencies and an install hint up front; prose apart from scripts) and a lint at
+  authoring time. *Trigger:* the first carried skill seen failing on another OS for a host-bound
+  step, or Mem's `skills create/refine` growing a lint Ducter can point at. *Seen 2026-12-07*
+  (#386: a carried skill's `/Users/...` path and a bare `python3` failed on a Windows worker); waits
+  on the author's call.
+- [ ] **A skill's path through a skill manager's own symlink, not its snapshot.** `mergeSkills`
+  follows a projected SKILL.md to its real file, which under `nmem` projections is an atomic-swap
+  snapshot folder that a later sync may remove (#386: 27 of 298 rows on one home). Keep the stable
+  link as the path and use the real file only to dedupe. *Trigger:* a skill reference that no
+  longer reads after a sync.
+
+## A session slow to open, after D804 (task 8dnq589f)
+
+- [ ] **Measure it on a real Claude Code.** How long a resume of a long session (tens of MB) takes
+  to answer `initialize` and `get_settings` on the worker Mac, idle and under load, and whether a
+  new session in the same folder is slow too (the Log says it was; transcript size and load are
+  both inferred causes). *Trigger:* the next `fresh: "slow_open"` line or `slow` card in a Log, or
+  a spare hour on a worker with a long session; then set the wait from it.
+- [ ] **A first open that times out.** It reads as `slow` and climbs D473's start ladder at the
+  runtime's 30 s again. *Trigger:* a `slow` start (not a resume) in `ducter repairs`; then its retry
+  waits `RESUME_OPEN_MS` too.
+- [ ] **OAR takes the wait upstream.** `openReadbackMs` lives in Ducter's patch to OAR 0.141.3.
+  *Trigger:* the next OAR upgrade; ask for the option there and drop the patch hunk.
+
+## A review request while the covering Keep is paused, after the D806 review-offer decision (`task-sources.md`)
+
+- **Trigger:** a person pauses a review Keep and a request arrives there. Today it is offered as a plain review card; the card could say the Keep is paused and offer to resume it instead of a one-off review. Also: GitHub's requester (not only the PR's author) from the PR's timeline, if people read the author as the asker.
+
+## An HTML file's page, after D821 (#395, `media.md` "An HTML file's page")
+
+- **Live on the phones.** The bridges' frame rules are pinned by source tests and Chromium's `OriginMatcher` was read, not run: open the hostile fixture (`packages/core/test/fixtures/hostile-page.html`) as a file in the Android app on a device and in the iPhone app in the Simulator; check its report shows no bridge, and that a link opens the system's browser. Trigger: the next release that ships the iPhone or Android app.
+- **The Mac's live web view.** `pagewindow.go` is built and its headers tested; the sheet's web view in the real window (made from the UI's `later`, embedded with `ui.WebView`) has not been seen live. Trigger: the next Mac build the author runs.
+- **Safari's user activation.** On the web in Safari, the open after the page's message may fall outside the click and be blocked as a popup. Trigger: a report that a link in a page does nothing in Safari; then open it from a tap on a small bar instead.
+- **Same-host navigation.** The client's `frame-src` allows the home's own origin and ports, so a page can navigate its own frame to a GET on the home (it can't read the answer; writes need the same origin). Trigger: any GET on the home that changes state; then narrow `frame-src` to `/media/` or serve pages from a separate origin.
+- **Load what's outside, per file.** A page that needs a CDN library shows without it. Trigger: people ask to see such pages whole; then a per-file **加载外部内容** behind the line, not a setting.
+
+## The conversation in Nowledge Mem (D822)
+
+- **The author's principle call.** Built off by default pending research/258 item 5: whether it stays opt-in, becomes on by default for people with Mem, or goes. Trigger: the author's review.
+- **A live check against a real Mem.** With a scratch identity and Space, never the author's: `t import` with the flags as built, then `t search` from Claude Code finds it; read the real answer's shape (the thread id field is a guess: `thread_id`, `id`, else ours) and whether `--idempotency-key` makes a second import a no-op. Trigger: before the switch is offered to anyone.
+- **Mem's own thread distillation.** Mem may distill the imported thread into memories, which the partner would then recall as its own words from another tool; `compactThreads` skips source `ducter`, memories with `source_app = ducter` may need the same. Trigger: the live check.
+- **也把之前的放进去 / Add the earlier ones too.** No backfill now; an action under the switch that sends the digests closed before it was on. Trigger: the first person who asks.
+
+## Ducter's lines in Working Memory (D905)
+
+- **A live write against a scratch Space.** Never the author's Working Memory: `working-memory patch --heading '## Ducter' --content …` on a scratch Space, then `read` shows the section beside Mem's own and leaves them as they were; and whether the next day's regeneration keeps it (`history` answered 404 on Cloud, so only a read the next morning tells). If it does keep it, the re-write on a lost section stays as a guard. Trigger: before the switch is offered to anyone but the author.
+- **Whether Mem's own briefing picks up the section's lines** (and then says Ducter's tasks back as the person's focus to the partner's L4). Trigger: the live check.
+- **The row says when the lines were last written** (MemView `today.at` is sent, not drawn). Trigger: someone asks whether it is working.
+- **On by default for people who connected Mem** (as D822's principle call). Trigger: the author's review.
+
+## Settings pass 3's leftovers (D826)
+
+- [ ] **The author's review of Settings as it is now**: `.shots/settings-sweep/`, `.shots/settings-sweep2/`,
+  `.shots/settings-3/` and `.shots/settings-p2/` (D817, D818, D826, D902), every pane, before and after,
+  Mac and web, zh and en, light and dark. It replaces nine reviews of older shot sets (listed under
+  Superseded at the end).
+- [x] **A Chinese line breaks inside a word where the segmenter splits it.** Done 2026-12-04 (D827, "Chinese lines break between words"): both clients break a run only where BudouX and the platform's segmenter agree on a word start, a lone character leaning on its neighbour; the web keeps every zh run whole (keep-all) and its own pass breaks between words in every text on screen; checked over 27 real lines at 320, 390 and 1180 and every zh line in the tables.
+- [ ] **The Mac's replies break between words too** (D827's Left). A reply is drawn by MyGo's Markdown view, which reads its paragraphs to a screen reader as drawn, so word joiners can't go in (D408), and Core Text breaks it between any two characters. Owed: a MyGo hook that takes the app's break chances for a paragraph (as `Lang` does for Korean) without changing its text. Trigger: a mid-word break seen in a Mac reply, or the hook in MyGo.
+- [ ] **Words both models split** (文件/夹 is held by a short suffix list; 收/得到, 每周/五 are still split). Trigger: one seen on screen; a word list only if they recur.
+- **找设置 ranks two title matches by order, not closeness.** **别的 AI** shows the hand-off before D822's switch, whose title starts with it. Trigger: a second such pair.
+
+## The first hour on a bare Mac, after D823 (research/264)
+
+- **The real bare-Mac walk.** The walk ran on the author's Mac with an empty `HOME` and a fake `claude`; the Codex and Nowledge Mem apps installed there leaked into the probes. Owed on a clean Mac (or a fresh macOS user): `install.sh` and the DMG as published, Add an AI agent's Claude Code and Codex rows installing and signing in for real, a real API key on the card, Memory's Mem install, a real phone pairing. Trigger: the next release candidate, or a clean macOS VM.
+- **The leftovers, built (D824).** The greeting after an agent arrives, the doctor's words, pairing's step before From outside, Your devices with nothing to think, the Mac first run's words and key row, and Or use OpenRouter at 390 were built with fakes and a walk on a bare home (`.shots/first-hour-2/`). Owed with the real bare-Mac walk above: the canThink line after a real Claude Code or Codex sign-in, and pairing's Set it up for me against a real Cloudflare account and a real phone.
+- **Same Wi-Fi first for a phone.** Pairing a phone on a fresh home needs From outside because the home listens only to itself and a phone page on plain http on the network is not a secure page (no signed word of the home, no voice, no offline shell, no push; D347 deferred the listener for the key's sake). A same-Wi-Fi path needs the home on the network with a certificate the phone trusts (a local name and a certificate Ducter can get without a domain, or Tailscale's when the Mac is in a tailnet: `ducter tailscale` exists on the CLI only). Trigger: a person who wants the phone at home only, or Tailscale in the Mac app.
+
+## Reading X, Reddit and Hacker News (D828, #422, research/265)
+
+- [x] **A `source` plugin, Hacker News first**: built (D830).
+- [ ] **A source plugin from a repository** (only the built-in Hacker News today): the index entry, its review, the same row. *Trigger:* a second public site someone asks for (arXiv, GitHub search, Lobsters).
+- [ ] **A live routine run for picks** against a real model and the live Hacker News: does the run fill `picks` (not the summary), does fit track the person's words, does the cross-day dedupe hold. *Trigger:* the author's own daily look, first week.
+- [ ] **A per-run cap on X posts read** stays out (D828 (5)): the budget counts tokens only. *Trigger:* a bill from X the person didn't expect.
+- [ ] **File the upstream issue** for OpenConnector's `twitter.hide_replies` and `pin_list` marked as reads, and its `recent_search` refusing an app-only token. *Trigger:* the author's go (drafted in #422's hand-off).
+- [ ] **A live connect to X's MCP** with `?read_only=true`: read its `initialize` instructions and whether its tools carry `readOnlyHint`; adjust `declaresReadOnly` to its real sentence. *Trigger:* the author's X app exists.
+- [ ] **Codex tasks' web search for Reddit:** its default is a cached index; a routine run on Codex may miss the last days. Decide `web_search = "live"` for unattended runs. *Trigger:* a Reddit look on Codex that finds nothing the same look on Claude Code finds.
+- [x] **The X row names X**: built (D830).
+
+
+## Personal-agent jobs, after research/271 (D832–D836 of 2026-12-04)
+
+- [ ] **Wire the pack's world** (brief gap-0): a fake life connection (mail, chats, calendar, notes, contacts, files) in the partner eval, `life` steps, `expect.life` graded on state. *Trigger:* before any gap below is called done.
+- [x] **Your own words are the Go** (brief gap-2): `core/src/own-words.ts`, the partner's `connection_call` claim, Done for you's `by: "words"` with the exact text; D175 eval. Built (D832, `core/src/own-words.ts`).
+- [x] **What changed since I acted** (brief gap-1): `acted` facts and the cheapest-model check over them; the find kind 我替你做的有变. Built on fakes (`core/src/proactive/acted.ts`).
+- [ ] **What changed since I acted: the live check.** A real sent mail and a real calendar event Ducter made, a later mail moving the plan, the find said once, its move and correction cards run on Go; the tokens a pass costs on a real inbox. *Trigger:* gap-1 merged and a home with mail and calendar connected.
+- [ ] **What changed since I acted: moving an all-day event.** The calendar tool's move needs a time, so today the card says to move it in the calendar; a date-only move in `calendar.ts` `propose`. *Trigger:* with gap-3 (it owns calendar.ts), or the first time an all-day event Ducter made goes stale.
+- [x] **One event per fact; a correction for a stale send** (brief gap-3). Built: `calendar.ts` marks Ducter's own events `yours` and refuses a same-day create with its ref (`again` only for a second), `did.ts` + the protocol give a send `correct` (send, or edit where the catalog declares one), the web and Mac item asks the partner to draft it behind Go; the eval scenario `calendar-correct-time-zh` now expects the move. Owed: the D175 eval (the calendar tool's description changed) and the pack run.
+- [ ] **The D175 eval for gap-3** (`bun run eval:partner --model haiku --against latest --concurrency 4`): the calendar tool's description changed, so a fresh result and `LATEST.json` are owed with the merge. *Trigger:* gap-3 merging.
+- [x] **Contacts and notes as sources** (brief gap-4, slices 1–2; D835). Built on fakes: `core/src/contacts.ts` (a Google Contacts connection read through the broker; the Mac app's feed file as the seam; a cached, refreshed store) and `core/src/notes.ts` (a picked Markdown folder plus the Obsidian vaults D341 reads, and the Mac app's Apple Notes feed), wired into `own-words.ts`'s `named` basis, the partner tools `contacts` and `notes`, and the watch's ledger facts (source `notes`). Tests: `contacts.test.ts` 6, `notes.test.ts` 6.
+- [x] **Folder sources and the Settings tiles for contacts, notes and folders** (brief gap-4, slices 3–4; D847): `core/src/folders.ts` (allowed folders, found by name and text, read-only, capped), the partner tool `files`, and the three tiles in Settings › 账号 on the web and the Mac (the `library` frame; a path field allows a folder). Tests: `folders.test.ts` 4, web `accounts-library.test.ts`, Mac `TestLibrary`.
+- [ ] **The tiles' native folder picker**: the Mac's 用访达选 when this Mac is the home, and the web's folder sheet, instead of the path field, for the notes and folders tiles. *Trigger:* a person who should not type a path.
+- [x] **The three tiles' marks**: the lead's clay set (set_contacts, set_folders) plus the partner's notebook, one clay family, wired on both clients (D847 second review).
+- [ ] **The tildes' home on another computer**: a path from a worker's folder list would show ~ of *that* computer; the tiles currently use the home's own home folder. *Trigger:* notes or allowed folders read on a worker.
+- [ ] **The Mac-side readers for macOS Contacts and Apple Notes**, with `scripts/macos/ducter-app.entitlements` and the usage strings, and their live check on a real Mac: they write the feed files `contacts-mac.json` and `notes-mac.json` the core stores already read. *Trigger:* the Mac slice, and a Mac with Contacts and Notes.
+- [ ] **The D175 eval for gap-4**: the persona and the partner tool list changed (contacts, notes). Run `bun run eval:partner --model haiku --against latest --concurrency 4` and commit its result with `LATEST.json`; until then `tool-budget.test.ts`'s freshness guard fails on purpose. *Trigger:* before the merge.
+- [ ] **Run the pack** with the partner on Opus and tasks on Codex, under the subscription: `bun run eval:partner --pale --model opus`. *Trigger:* gap-0 merged and the author's go (不着急马上跑).
+- [ ] **A second-model check of "nothing beyond what they said"** for sends in the person's words (quote against text). *Trigger:* the pack shows the partner adding commitments or numbers.
+- [ ] **Learn from the person's edits to drafts** (D403's replies): a few scoped notes per edit, kept in Mem. *Trigger:* three edits of the same kind to drafted replies in a week.
+- [ ] **A heads-up to a relative** when a scam targets the person (scenario L20). *Trigger:* a real case.
+- [ ] **The outside benchmark** (research/270 option (c)): an adapter only once there is something to submit. *Trigger:* accepted tasks on its board, or an invitation to a run.
+
+## Chat apps hand work to an Auto (D837, built as D839)
+
+- [x] Build (3), on Slack: a teammate's ask becomes one line to the person with Take it / Not now; the per-teammate rule on the Auto's page; the record's `from` names the chat app and the teammate; the teammate hears 交给 {auto} 了 once a task takes it. See D839.
+- [ ] The other outcomes to a chat-app teammate: a returned or declined record says why back in the thread where the ask came from (D609's "answers go back where they came from"), once, and only after the task's own words. Trigger: the first real returned hand-off to an Auto.
+- [ ] A per-day bound on teammate mentions themselves: a teammate can wake a partner turn with every @-mention (a busy channel is a cost, and a wrong one is a reply nobody wants). A small daily cap per chat app and per teammate, with the person told once, the way a sender's quota works in Bridge (D163). Trigger: a real workspace with more than a handful of mentions a day.
+- [x] **A teammate's @ of someone else in a connected chat is theirs, never the Auto's** (research/299 case 9, its live form; D914, 2026-12-08): a post that @-mentions a person, a group, @here or @channel and not the bot is dropped before the door read (no mail, no reply, no reaction), at the top and inside the Auto's own thread; and the Auto's first word in a thread says who is speaking and what it took. Found live in #release (「@同事 在处理吗?」 answered 收到 under the release Auto's name).
+- [x] **A teammate's @ of the bot in a connected chat goes to the Auto, not the partner** (research/299 case 9, the half that was open): done by D930 (2026-12-08): by default an Auto takes only what is addressed to it; an @ of the bot at the top, or in any thread, is the Auto's (the mention stripped), and inside its thread every reply reaches it, one said only to someone else as context. An Auto whose wake reads every post keeps the partner's @ at the top.
+- [ ] **Settings' bound-channel line still reads as every post** (D930): **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}** on the web and the Mac, and docs' **Posts in this channel go to** for an Auto that reads every post. Say **@ 它的帖子 / posts that @-mention it** unless its wake reads every post; one UI pass with shots. Trigger: the next Settings or chat-apps pass.
+- [ ] **A missed @ in a thread the binding never carried is not read back** (D930): the reconnect read-back reads the channel's top level and its own threads, so an @ of the bot inside some other thread while the home was down is lost. Trigger: a real report of one, or the read-back's next change.
+- [ ] **The wake prompt's `every` on a real model** (D930): only fakes say when a sentence means every post. Trigger: the D910 prompt eval (above).
+- [ ] **A reaction on the Auto's own reply is a follow-up** (research/299 E1: a ✅ or 👍 alone as a round's first post was read "not work" 36 of 36 times, by `DOOR_SYSTEM`'s own rule, with no context to tell an OK from a cheer). Which message a reaction is on is structure: one on the Auto's reply goes to that item (its task, or the item's next round) unread; any other reaction alone stays dropped. Trigger: the Auto prune has merged.
+- [x] **The mention read in front of a teammate's @** (research/299 §4, E2): built as D969 (2026-12-10) through the decision port on the person's cheapest model; none is silence, an Auto gets D837's card, anything else is today's partner turn; one `decide_read` per read. Still owed: replay real teammate mentions from hel's Log against it.
+- [ ] **A direct API path for the cheap reads** (research/299 E1/E2: a fresh `claude -p` took p50 ~6 s against ~1.5 s of model time). Trigger: a door that must answer inside a chat app's own deadline (Slack's 3 s), or the mention read built.
+- [ ] **E3, a typed decision model** (research/299 "E3, the plan"; D969): the client, the backend, the Settings row and the runner are built; what is owed is the run: the author's TypeSafe key in the run's environment only (`JEV_API_KEY=… bun packages/partner/eval/exp-routing.ts --e e1|e2 --via port --backend jev [--variant inverted|w2|w3]`, `DUCTER_JEV_MODEL` to pin a version), zh and en. Passes when it misses no more work than haiku (E1 0 false not, E2 0 missed) in both languages, its polarity check agrees, and p50 is under 0.5 s; then drop the `DUCTER_DECIDE_JEV` gate so the row shows. Trigger: the author hands over a key or runs it.
+- [ ] **A day's decide budget reached** (D969: 200 door reads, 50 mention reads): today it falls back silently to the partner's turn and the door's `work`, logged as `budget`. Say it once on a busy team? Trigger: a `decide_read` with `fell: budget` in a real Log.
+- [ ] **iMessage's typed 好 with two open cards** (D912 covers the hub's chat apps): the Mac bridge keeps only the newest card (`imessage/bridge.go`), so a bare 好 there still answers the newest while an older one is open. Trigger: iMessage seen live, or the bridge's next change.
+- [ ] DingTalk and WeCom group/thread delivery: their adapters are direct-chat-only today (D687), so a teammate's @-mention cannot arrive there yet; the hub's `chat_other`, the guard and the card need nothing new when they do (Feishu's is built, D884). Trigger: the first real team on one of them.
+- [ ] The person's "以后 {name} 交来的都接" said in Ducter after a card in a chat app: the partner has to carry the chat app and the teammate from the conversation (the card's data is not in its context); the spoken path is `keep_change takes_from` with the two of them. Trigger: a live miss, or research/271's follow-up.
+- Draft the Bridge chat-app adapter proposal for the Mem team; send only on the author's go.
+
+## Channel binding (D856, `channels.md` §18)
+
+- [ ] Live: one test thread in #claim on the author's workspace after the manifest update (`reactions:read`, `channels:read`, `reaction_added`), watched in the journal (`[channel-binding]`). Trigger: the author reinstalls the app.
+- [x] Catch up events missed while the home was down: history after the last read `ts`, replies and `reactions.get` in threads under 14 days old, on start and every reconnect, each once (`channels.md` §18).
+- [x] A removed reaction (taking an OK back) reaches the task as a follow-up marked `removed` (D933).
+- [ ] An Auto's ack by reaction (`reactions.add`, the scope `reactions:write` already asked for by the manifest, D933). Trigger: an Auto whose policy wants to mark a request as seen without a reply.
+- [ ] Live: the missing-scopes line and the partner's one line on hel's app (D933), and a `reaction_removed` from a real workspace. Trigger: the next Slack check on hel (never the author's app changed by us).
+- [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
+- [x] Feishu / Lark groups bound the same way: D884 (`channels.md` §19), fakes only; its live run is under Feishu / Lark above.
+- [ ] DingTalk / WeCom groups bound the same way (their adapters are direct-only). Trigger: a team asks.
+- [ ] Connected from inside Ducter (D893, `channels.md` §18.2), live: the picker's `conversations.list` on a real workspace (paging, `is_member`, a private channel), the notice in #claim, one Slack Connect file through `files.info`. Trigger: the author connects #claim to the expense Auto on hel.
+- [ ] Copy on keep (research/private/297 Part A): an attachment the Auto keeps as a record is copied then, beyond copy on arrival's 20 MB, so a Slack file deleted later is still there. Trigger: the first Auto that keeps receipts as records.
+- [ ] A Feishu group picked on the Auto's page the same way (today by its file only, D884). Trigger: the first Feishu owner.
+- [ ] The Mac picker driven by hand once (built and shot headless only). Trigger: the next Mac release check.
+
+## The partner in an emergency
+
+- [x] **The number they said, first.** Done by D886: the `[time]` line names the zone as the clock to say times
+  in, not where the person is, and the persona's call rule says they call the number they said; `call-emergency-en`
+  3/3 on haiku in the full run and in two runs alone.
+
+## An Auto is a skill that wakes itself, after D909 (`neo-corp-standard.md`, `auto.md` §0)
+
+- [x] **The `SKILL.md` reader and the wake compiler:** built by D910 (`auto.md` §0).
+- [ ] **A skill Auto that doesn't read says so:** today its reason is kept in `skill-autos.json` only; one card to the owner,
+  once per version. Trigger: the first person whose skill Auto doesn't start.
+- [ ] **The compile prompt on a real cheapest model:** a small eval of `auto/wakes` sentences (the five in `examples/autos/`, a
+  few clocks in Chinese) against `compiledWakeOf`. Trigger: before the reader is said in `docs/`.
+- [ ] **flow's release Auto on the new form, without `tools/ledger`:** its body names the approvers itself. Trigger: due (the `auto: 1` release has shipped); the next change to flow's release Auto.
+- [ ] **Choosing which Auto at a shared door by a decision model (C).** Today's routing stays. Trigger: after the routing
+  research.
+- [ ] **`https://neo-corp.co/auto/1/SKILL.md`:** the page the three lines point at (the method: set one up, run one round,
+  write another; grants nothing). Trigger: before an Auto leaves the author's own homes.
+- [ ] **flow's Autos as skills:** move `nowledge-co/flow`'s `auto: 1` files to skill folders once the reader is live
+  (the new-form examples are in [`examples/autos/`](../examples/autos/)). Trigger: the reader released.
+
+## An Auto's one home, after D882 (accepted 2026-12-07 as the direction)
+
+- [ ] **The first bind in the app, not the terminal:** making an Auto by talking needs no `ducter auto apply` or `gh`; the terminal stays only for the git home. Trigger: now.
+- [ ] **The owner connects a group:** (Ducter's own Slack app built in D893, `channels.md` §18.2: the row, the picker, by talking, kept in the home; Mem's bot and Feishu remain) 让群里的人直接交给它… on the Auto's page opens the host's step (Mem's bot first; Ducter's own Slack and Feishu apps, D856 and D884, by talking, kept in the home instead of flow's `channels.md`); the line 「{group}」里的人可以直接交给它 with 群里交来 {n} 个; the Settings line and its i18n keys (`chats.fs.bound`, Slack's bound line) moved to research/295's sentence. Trigger: the author's look at research/295's words.
+- [ ] **Anyone in a connected group reaches the Auto:** no membership check on the way in; Mem (or Ducter's adapter) marks a linked member or the chat app's id and name; the Auto's own rules say who it serves and what it refuses. Every post goes to the Auto, no @ needed; its cheap first read drops chit-chat (D883). Trigger: now, on Ducter's own adapters first.
+- [ ] **Asks to the Mem team, owed by them, not decided by us:** the hosted Feishu and Slack bot routes a connected group's messages to an agent's Bridge inbox instead of answering itself; posts the agent's reply back in the thread; carries senders who aren't members, marked by their chat-app id and name; a read grant beside today's flat Space grants; `history` telling a member's own session from an agent key; `artifact_history` on MCP (research/private/294). Trigger: now; file them on nowledge-co/mem.
+- [ ] **Direct messages, a separate design question.** The author's open idea: when the person is away, an Auto answers their direct messages for them (a person's DM covered by AI). It is not the same as a connected group: whose voice it is, who may see what, and when it hands back are all open. Trigger: after connected groups are live.
+- [ ] **Moving homes:** 把规则放到仓库里 (export, pull request, bound after the merge) and 把规则拿回来, each a one-time move. Trigger: now.
+- [ ] **The runtime that can't run tells the owner:** an Auto whose runtime is off, signed out or missing a tool says so to its owner once. Trigger: now.
+- [ ] **A read-only directory of a team's Autos.** Trigger: only if a team asks.
+- [ ] **Propagate the rest:** `channels.md` §18–§19 (the noun 接入的群 / connected chat, the line), `standing-work.md`, `docs/` after research/295's human test. Trigger: now.
+
+## A chat channel bound to an Auto, still owed (D856, D883)
+
+- [ ] The bound-channel reader (`DOOR_SYSTEM`, `channel-door.ts`) on a real cheapest model: a small eval of posts in a claims channel. Trigger: the first real team channel.
+- [ ] A real task on a bound item: `inbox_reply` for one question and the outcome, and the owner's yes before anything outward its words don't cover, on a real Slack workspace. Trigger: the first real team channel.
+- [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs them. Trigger: examples turned on for a real Auto.
+
+- [x] **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D870 (Find a setting's
+  title, an edit says **改好了**, one sign-in per account) and D875: 聊天软件 is never broken at 320
+  (`KEEP_WHOLE`, `zhbreak.KeepWhole`); a saved name stops at 40 characters, one line in its row with the
+  whole name in its tooltip and form; the form's fields are D161's one-line field on both clients.
+- [x] **Settings pass 1207 leftovers (D870).** Closed by D875: the Mac's picture viewer stands on
+  the theme's paper (`ViewerScrim`), as the web's; the partner says **我们的对话 / our conversation** of its
+  own conversation (Where it runs, the chat apps' privacy lines, Agent messaging's off line, iMessage's
+  ask); Contacts' and Notes' count is the muted line on both.
+- [ ] **Mem walk leftovers (D878).** Owed: a live check that `cloud.nowledge.co/app` lands a signed-in Cloud
+  person on their memories (VERIFIED only that it answers, signed out). Done in D878 itself: the Mac card's and
+  week sheet's first 忘掉 is `quietDanger` (red only on its confirmation, as the web), and **它是什么** says Mem is
+  free on your own computer or in its cloud. Done (leftovers-1207b): on a phone, while the setup's numbered steps
+  show (opened with 每一步, or a step not done), an agent's plugin row and Mem's own update keep their mark in the
+  tile column and their words on the steps' column, as Mem's own rows do (D857's one text edge; they stood on the
+  card's edge, D863's leftover); the row's title keeps a hyphenated computer name whole (`keepTokens`, D561).
+  Shots `.shots/leftovers-1207b/{before,after}`, `plugin-steps-*` and `plugin-signin-*`.
+
+
+- [ ] Zoom on a pose seen large (D867): the pose viewer shows each pose up to 600 px on
+  its two grounds with no zoom, which shows a floor shadow, specks and holes at a figure's real
+  sizes. Trigger: a person or a drawing task misses a one-pixel fringe at that size, or asks to
+  zoom in.
+
+
+## Web pages for an agent that can't keep the setup out (D868, #469, #483)
+
+- [ ] **External ACP agents** (D763) under the same rule: fail-closed for web pages, the same switch on their row. *Trigger:* the first ACP agent someone picks for a task that reads web pages.
+- [ ] **A read-only lookup outside a browser place** for these agents (a quick read of one page). *Trigger:* a persona change that runs the D175 eval.
+- [ ] **The live check**: Antigravity with the switch on, a real page task on Ducter's own browser on a Mac. *Trigger:* agy on the author's Mac or hel.
+
+## Auto write-back (D891)
+
+- [ ] **The live check on hel** with nowledge-co/flow: statuses and Ducter's pull request land, CODEOWNERS is read, a broken file's card and its fix task, `ducter auto apply`'s Done. *Trigger:* due, D891 has shipped; the next live walk on hel.
+- [ ] **The Auto page's standing on the web and the Mac** still says only the line for a file that doesn't read (`keep.file.st.unreadable`); show the reason (`AutoStanding.unreadable.error`, `long`) as the card and the status do. *Trigger:* the next Auto page pass, with shots.
+- [ ] **The parser's reasons in Chinese**: `{error}` in the zh card and status is the parser's English sentence. *Trigger:* a zh-speaking keeper's file that doesn't read.
+
+## More words after a merge (D908)
+
+- [ ] **A warm session**: words in the same 15 minutes the task finished in (its session still open) aren't checked against the base; a PR merged that fast keeps the old branch. *Trigger:* a merge and a follow-up seen inside one park window on hel.
+- [ ] **The live check on hel and a worker Mac**: a real squash merge on GitHub, the follow-up days later, the new branch's PR. *Trigger:* due, D908 has shipped; the next live walk on hel and a worker Mac.
+- [ ] **Web shots** of the line in an opened task (the same note row the Mac shots show). *Trigger:* the lead's review.
+
+## The Mac composer row on the web (D929)
+
+- [x] **The web composer row and Auto card follow the Mac (D929).** Built in D936 (`composer-fit.ts`; the Auto card's one line of facts).
+- [ ] **The Mac's narrow column measures too.** The web keeps what fits in a narrow pane (D936); the Mac still gives up all four under 640 (`composerNarrow`). *Trigger:* the next Mac composer change, or a report of a half-empty narrow row.
+
+## The review Auto that keeps going (D931)
+
+- [ ] **The live check on hel**: after the release, `kp_16a8a15d65` resumes on the author's first read, its next round opens with `needs.reviews`, posts under `st_800f641b6a` (in Done for you), and the sixteen round goes are gone from Settings › Partner. *Trigger:* due, D931 has shipped; the next live walk on hel.
+- [ ] **The Auto page's held line** (暂停中，N 个在等 / Paused, N waiting) for requests held for a Keep Ducter paused; today only the partner says it. *Trigger:* the lead's review of the page, or a person asking where a request went.
+- [ ] **The unread list survives a restart** (it lives in memory; a restart starts it afresh and any read lifts an unread pause). *Trigger:* an Auto paused for unread right after a restart.
+
+## Mem release, the second live run (research/314)
+
+- [x] A card the partner answered with a message to an Auto's run is said in its thread as the owner's Ducter going by their words, never 「{owner} 在 Ducter 里回了」 (D976, `channel-door.ts`).
+- [ ] **A task's own timer pauses while it waits on a person.** mem-release's run re-armed a 5-minute round with no check while its last word was a question in the thread: 48 model wakes overnight and 22 more at noon, each a progress report in the owner's Ducter (research/314 D4). A task's own timer with no `look`, while its last report asks a person, waits for the thread's reply or the card's answer instead; a timer with a check keeps running. *Trigger:* the next Auto run that stops on a question, or a lead's call to build it now.
+- [x] **A run's post may mention a person** (D979): only someone with a role in the repository's people table, once per person until a person speaks in the thread again; `<!here>`/`<!channel>` and anyone else stay written out (`channel-bind.ts` `mentionableIn`, `toSlack`'s `mentions`). Still owed: the live check in #release.
+- [ ] **One status post per run, edited in place.** The 0.10.135 thread had 85 posts from the run; a colleague called it overwhelming (research/314 D7). Progress and milestones (#662) edit one post (Slack `chat.update`, Feishu edit); new posts only for asks, stops, answers and the outcome. *Trigger:* design pass on D939's thread lines, with shots of the thread.
+- [ ] **The Ready check names the file it reads.** flow holds mem-release twice (`auto/mem-release.md`, which Ducter reads, and `auto/mem-release/SKILL.md`, with different words) (research/314 D8). The Ready check says which one governs and when a second copy differs. *Trigger:* the next Ready check of an Auto with both forms.
+- [x] **A one-run exception in the run's brief** (D977): the door's brief says a one-off let-through is said back and kept going, and only "from now on" changes a rule; the brief also says how to @ someone with a role.
+- [ ] **The Ready check reads the named procedure.** An Auto that names a runbook by path@commit gets its decision points listed against the policy's who-table, so a decision with no answerer is found before a run (research/314 Implications 2). *Trigger:* now due: nowledge-co/mem#13313 and nowledge-co/flow#33 adopt the split (D980).
+
+## Mem release, the first live run (research/304)
+
+- [x] D939 H: a one-off Go card's words never narrow the Auto file's yes rule; a narrowing is said in the thread. Built: every answer relayed into an Auto's run carries `AUTO_ANSWER_SCOPE`.
+- [x] D939 C: an owner's Go given in Ducter is said in the run's thread. Built: 「{owner} 在 Ducter 里回了：{answer}」, once per answer.
+- [x] Words relayed through `ducter say` are marked as relayed and never match a standing go (D943).
+- [x] Push-for-the-task (D780's Go) works for a fresh clone in a task's scratch folder ("no branch of its own"). Built (D939 rows 6 and 16, #656); 0.10.135's run pushed from its scratch clone (research/314).
+- [ ] The `~/.ducter` boundary: tasks never read Ducter's own files (brief line; harness deny where it can) and a "what I sent" tool.
+- [x] An Auto's repository work is always a fresh clone, never the person's own working copy (with D939 D). Built (D939 row 16); seen in 0.10.135's run (research/314).
+- [ ] D940 open call: an untrusted task gets a secret-shaped login-shell variable only when the person's harness config names it (e.g. Codex `bearer_token_env_var`).
+- [ ] The Mac app refreshes the Ready check after 再查一次.
+- [ ] Fold a forwarded follow-up's JSON behind its one line (UI, shots).
+- [ ] The Auto page lists Autos only (a task's wait on its own card), card words in plain language, 「+ 新 Auto」 (UI, shots).
+- [ ] D939 F: a short-lived read-only link to the run's task page, filtered to what the thread may see (UI, shots).
+- [ ] Write mem-release's local `releases.csv` rows for 0.10.133 back to the shared ledger once D938 is on hel.
+- [x] mem-release: `ducter: push` entries once D939 A ships; people.md rows by Mem member id. Both in flow at `d08f36d` (research/314).
+- [ ] An Auto proposes a policy change from a lasting suggestion in its thread (neo-corp's new rule; Ducter's half: `auto/learn/*` branch + PR behind the gate).
+- [ ] The closure test's `test.todo`s (`packages/core/test/auto-run-closure.test.ts`) each become a step of its walk: D939 A (the door's task starts with `DUCTER_PUSH_ALLOW`; the approver's ok as their Go), B (a done or question after the door's own relay still said; no standing card for a question the thread answers), C, D (#607), E (a stop the thread holds wakes the owner only as a mirror), F, H. Trigger: each fix lands with its step turned from todo to test.
+
+- [ ] D974: an Auto's run whose computer stays away moves to another computer its Auto's file allows (D935's `where`), by code, with one line in the thread. Today the partner hears `cant.resume` and may `task_switch` it (D473); Ducter never moves it alone (D477). *Trigger:* a second run stalled on an away computer for more than 15 minutes, or the author's call.
+- [ ] D974: a worker that keeps its socket but doesn't answer `start` (hel 2026-12-10: 300 s per try on "Macbook Pro M3") is treated as away (D293), not as a start that failed. *Trigger:* the same on another worker, or the worker's own heartbeat check landing.
+- [ ] D974: words held for a run (`kept`) survive a restart of the home, as a card's answer does (`takeUnforwarded`); today they live in the runner's memory. *Trigger:* a restart while a run's computer is away with a word held.
+- [ ] D974: the live check on hel: an approver's OK on the next mem-release plan is answered in the thread by the run's next report, its milestones are said, and a question while the Mac sleeps hears the one line. *Trigger:* the next mem-release run after this ships.
+- [ ] D981: the live check on hel: the next mem-release run's thread has one status post kept current (Slack `chat.update` under the Auto's name), and new posts only for asks, answers, milestones and the outcome; a Feishu-bound Auto's edit checked once too. When #665 lands, tick its "One status post per run" line. *Trigger:* the next run after this ships.
+- [ ] D982: the live check on hel: a run that asks in its thread overnight wakes at the safety steps only. When #665 lands, tick its "A task's own timer pauses while it waits on a person" line. *Trigger:* the next run that stops on a question.
+- [ ] D982: a held timer is in memory only: a restart fires it at once and holds it again from 30 min. Keep the step across a restart if a run restarts often while waiting. *Trigger:* a safety wake seen right after a restart on hel.
+
+## A round stopped at its per-run cap (issue #581)
+
+- [ ] **A Keep woken only from outside, with no clock** (a doorbell-only Keep): today `ring` holds a Keep's wakes unless it is on, and `keep_make` requires a clock, a watch or an address, so a Keep woken only from outside does not exist. A new kind of wake changes `keep_make` (a partner tool, D175 eval) and the Auto page. *Trigger:* a second person who wakes an Auto only from outside.
+- [ ] **Unread for a person who only acts on notifications** (D931 stands): a pause needs three reports that told or asked them something unseen for 72 h, so a person who never opens Ducter for three days while acting only on notifications can still get an unread pause. *Trigger:* a person who acts only on notifications reports a pause.
+- [ ] The web client's opened task in the one row grammar (D949, Mac built): `transcript.tsx` step rows at 13 regular with the trailing time and kept chevron room, `task-result.tsx` RelayLine and AgainLine, saved progress as a row, the work head's quiet pill, `bg-tray.tsx`'s folded finished ones as a row, the composer's progressive hint, zero-height folded turns. Trigger: next web change to the opened task.
+
+## The Mac card for an Auto's stop and a rule's pull request (D946, `auto-debug.md`)
+
+The web and phone card shows the 卡在 … / Stopped at … line with See the rule and Change this rule, and a
+rule pull request's edit; the Mac app's card shows only the question. *Trigger:* the first owner who
+debugs an Auto from the Mac app. Also owed: a blocked report's own card (its stop is said in the
+thread and by the partner today), an eval scenario for `keep_change rule` with a fake bound Auto,
+and the live check on hel with mem-release.
+
+## Each partner's digests are its own (issue #541, D948)
+
+- [ ] **History the default skipped before this fix stays out of its digests.** Frozen digests never change, so the messages in a gap are still in the Log for recall and `log_search` (and may cross a re-cut in `<your_words>`), but no digest covers them. *Trigger:* a person asks about something from a gap and recall or `log_search` is not enough; then a later digest can name the gap or a backfill pass can read it without rewriting a frozen row.
+- [ ] **The rest of #541's part 2: the cold-start budget, not the leak.** `<earlier_conversation>` has no cap, anchors repeat across epochs, pi's tool payload and window facts are large, and pi's digest writer gets no cheap model. *Trigger:* after this fix, the default's `rebuildTokens` median is above `recutAt / 2`, read from `partner_session` in `ducter.db`; then cap the block, say each anchor once, trim pi's facts and give pi's writer the cheap model.
+
+## Superseded
+
+Kept out of the live list (the change loop's rule). Each names what replaced it.
+
+- **The author's review of `.shots/settings-polish/` and `.shots/mac-keep-words/`** (crops in `crops/`). Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+- **The author's review of `.shots/settings-r2/`** (the five crops named in D582's report first). Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+- **The author's review of `.shots/settings-r3/`** (D583; the five crops named in its report first). Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+- **The author's review of `.shots/setpolish/`** (`findings.md` first, then the before/after pairs it names). Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+- **The author's review of `.shots/settings-r5/`** (the five crops named in D589's report first). Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+- **The author's review of `.shots/settings-r6/`** (the five fixes and their 2x crops first; D618 in `decisions.md`). Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+- **The author's review of D500 and D501** on the Mac and the phone (`.shots/d500/after`, `.shots/d501/{after,ios}`). Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+- **The author's review** of `.shots/settings-polish/after` against `before`, pane by pane. Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+- **The author's review** of `.shots/d468/{before,after}`, pane by pane. Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+## 按你说过的答 / Answered as you said, after phase 1 (D965, `stand-in.md`)
+
+- **The stand-in as its own agent (D967):** (a) to (c) merged in #645; (d) phase 2's undoable defaults in #655; (e) the partner's name on the card, the weekly reveal, the first meeting and the Mac views in #663; (f) the morning story, the line in 经过, the Mac switch and take-back, 谁在跟它说话. Human raters for the form before anything public.
+- **The final name.** The author's call between 按你说过的答 / Answered as you said and 答过的不再问 /
+  Not asked twice (research/307 §5); human raters before a public page uses it.
+- **The stand-in on the phone, in the iOS Simulator:** the card answered, the morning story, 经过's line and 撤回
+  in iPhone Safari. *Trigger:* a session where the Simulator window may open (a headless boot won't open Safari).
+- **Quoting across partners says where:** a quote from another partner's conversation says "你对家里那位说过"
+  on the person's own screen. *Trigger:* a second partner in daily use answering from the first's words.
+- **The guard said:** when two of five answers are taken back it stops quietly today; the partner
+  says so once.
+- **Defaults out from behind the ladder:** phase 2 is built (#655) but a default acts only for a kind
+  the person raised to Answers with their own taps. The 2-hour wait when a task has other work is not
+  built. *Trigger:* the replay clears 0 wrong yes, 0 wrong direction and half of avoidable on sonnet,
+  3 runs over all sets (last: 0/26 wrong yes, 1 wrong direction (P15), 7/18 resolved on one run).
+- **Phase 3:** 交给 {name} 定 / Let {name} decide on an owner-only card when a policy names another
+  approver; X1 (D170), a colleague's agent's ask through Bridge.
+- **"While you decide, these go on"** on an owner-only card: the task names its unblocked work.
+- **Mem asks** from research/307 §6 (speaker identity in imported threads, harness turns marked,
+  Working Memory as of a date, graph expand on memory ids, a stand-in's own sessions never captured).
+- **The replay grows:** every Auto run's owner questions are added to
+  `packages/partner/eval/stand-in/cases.json` and rerun as Mem and models change.

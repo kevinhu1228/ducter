@@ -12,6 +12,8 @@ import type { BrowserAbout } from "@ducter/protocol";
 import { profileRoot } from "@ducter/protocol/src/browser-profile.ts";
 import { connectCdp, type CdpConn } from "./cdp.ts";
 import { findChrome, launchChrome, type LaunchOptions, type Launched } from "./chrome.ts";
+import { attachProxyAuth, type ProxyAuth } from "./proxy-auth.ts";
+import { exitProxyKey, type ExitProxy, type ExitSettings } from "@ducter/protocol/src/browser-exit.ts";
 
 export interface TaskBrowser {
   taskId: string;
@@ -20,7 +22,38 @@ export interface TaskBrowser {
   downloads: string;
   tabs: string[]; // target ids this task opened (or its pages opened), oldest first
   current?: string;
+  /** D748: the [numbers] of each tab, held here (the page never sees them). */
+  refs?: Map<string, RefState>;
+  /** The one counter behind them: a number is never given twice in a task. */
+  refCounter?: { n: number };
+  /** D748: what happened since the task's last action (a dialog, a new tab, a download). */
+  events?: BrowserEvent[];
+  /** Downloads under way, by Chrome's guid. */
+  downloading?: Map<string, { name: string }>;
 }
+
+/**
+ * D748: a tab's [numbers]: the browser's own node ids (backendNodeId), never an attribute the
+ * page could plant or move. A number stays with its node while the document lives; a new document
+ * (its loaderId) gets new numbers, and every older one is stale. Numbers are never reused in a task.
+ */
+export interface RefState {
+  loader?: string;
+  /** The isolated world Ducter's own scripts run in (the page's scripts can't reach it). */
+  world?: number;
+  /** The task's one counter, shared by its tabs: a number names one element, ever. */
+  counter: { n: number };
+  byNode: Map<number, number>;
+  nodes: Map<number, { node: number; sig: string }>;
+  /** Fields filled from saved (D191), by node: hidden even if the page drops its mark. */
+  filled: Set<number>;
+}
+
+/** D748: what happened in a task's browser that its next action's answer says. */
+export type BrowserEvent =
+  | { kind: "dialog"; type: string; message: string; url?: string }
+  | { kind: "tab"; targetId: string; url?: string }
+  | { kind: "download"; name: string; bytes?: number; path?: string; state: "completed" | "canceled" };
 
 export interface RunningBrowser {
   name: string;
@@ -33,6 +66,8 @@ export interface RunningBrowser {
   gen: number;
   /** What CDP said it is (Browser.getVersion): "HeadlessChrome/157.0.8103.38". */
   product?: string;
+  /** Where Chrome saves downloads now (the last task tab's folder). */
+  downloadPath?: string;
 }
 
 export interface HostOptions {
@@ -53,6 +88,13 @@ export interface HostOptions {
   remote?: boolean;
   /** The page language Chrome asks for (zh-CN or en-US). */
   lang?: () => string;
+  /**
+   * D840: this computer's Exit (its own browser-exit.json), read at each start. Absent: direct,
+   * as before. A change applies at the next start; an idle browser is quit, so it reaches it soon.
+   */
+  exit?: () => ExitSettings;
+  /** D840: a proxy's password as kept in 密码和银行卡 / Passwords & cards, for the browser's launch only. */
+  proxyAuth?: (proxy: ExitProxy) => ProxyAuth | undefined;
 }
 
 export interface BrowserHost {
@@ -73,6 +115,10 @@ export interface BrowserHost {
   newTab(taskId: string, url?: string): Promise<{ b: RunningBrowser; targetId: string; sessionId: string }>;
   session(b: RunningBrowser, targetId: string): Promise<string>;
   release(taskId: string): Promise<boolean>;
+  /** D748: what happened in the task's browser since it last asked (asked once). */
+  events(taskId: string): BrowserEvent[];
+  /** D748: how many of the task's downloads are still under way. */
+  downloading(taskId: string): number;
   setLive(profile: string, id: string | undefined): void;
   blind(profile: string): boolean;
   /** Something used this profile now (resets its idle timer). */
@@ -115,9 +161,35 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
     for (const t of tasks.values()) if (t.profile === profile) (t.tabs = []), (t.current = undefined);
   };
 
+  const ownerOf = (profile: string, targetId: string) => [...tasks.values()].find((t) => t.profile === profile && t.tabs.includes(targetId));
+  const tell = (t: TaskBrowser, e: BrowserEvent) => {
+    const ev = (t.events ??= []);
+    ev.push(e);
+    if (ev.length > 20) ev.splice(0, ev.length - 20);
+  };
+  // Dialogs that opened while the person held the browser: answered when they hand it back.
+  const held: { b: RunningBrowser; owner: TaskBrowser; sessionId: string; event: Extract<BrowserEvent, { kind: "dialog" }> }[] = [];
+  /** Dismiss (Cancel; stay on the page): never OK, Leave or an answer on the person's behalf. */
+  const dismiss = async (d: (typeof held)[number]) => {
+    await d.b.cdp.send("Page.handleJavaScriptDialog", { accept: false }, d.sessionId).catch(() => {});
+    tell(d.owner, d.event);
+  };
+
   async function start(profile: string): Promise<RunningBrowser> {
     const chrome = find();
     if (!chrome) throw new Error("Ducter's browser isn't installed on this device: add Browse the web (上网) in Devices");
+    // D840: the Exit as this computer stores it. The password never goes near the flags: it rides
+    // this closure into the CDP auth handler.
+    const exit = o.exit?.() ?? { mode: "direct" as const };
+    const proxy = exit.mode === "proxy" ? exit.proxy : undefined;
+    let auth: ProxyAuth | undefined;
+    if (proxy) {
+      if (proxy.scheme === "socks5" && proxy.username) throw new Error("Chrome can't send a socks5 proxy's password: use the proxy without a user name, or an http or https proxy");
+      if (proxy.username) {
+        auth = o.proxyAuth?.(proxy);
+        if (!auth) throw new Error(`the Exit's proxy asks for a password and none is kept for ${exitProxyKey(proxy)}: save it in Passwords & cards (密码和银行卡)`);
+      }
+    }
     const dir = join(root, profile);
     mkdirSync(root, { recursive: true, mode: 0o700 });
     const launched = await launch({
@@ -127,6 +199,7 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       lang: o.lang?.() ?? "en-US",
       root: o.root ?? process.getuid?.() === 0,
       ...(o.platform ? { platform: o.platform } : {}),
+      ...(proxy ? { exit: proxy } : {}),
       // One flag per "--…", so a value may hold spaces (--host-resolver-rules=MAP a b).
       extra: ((o.env ?? process.env).DUCTER_CHROME_FLAGS ?? "").trim().split(/\s+(?=--)/).filter(Boolean),
     });
@@ -136,6 +209,7 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       throw new Error("Ducter's browser started but its DevTools port didn't answer");
     }
     const v = await cdp.send("Browser.getVersion", {}, undefined, 5_000).catch(() => undefined);
+    if (auth) await attachProxyAuth(cdp, auth);
     const b: RunningBrowser = { name: profile, dir, cdp, launched, sessions: new Map(), gen: ++gen };
     if (v?.product) b.product = String(v.product);
     cdp.onClose(() => forget(profile, b));
@@ -145,13 +219,43 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       if (e.method === "Target.targetCreated" && e.params?.targetInfo?.type === "page") {
         const info = e.params.targetInfo;
         const owner = [...tasks.values()].find((t) => t.profile === profile && info.openerId && t.tabs.includes(info.openerId));
-        if (owner && !owner.tabs.includes(info.targetId)) owner.tabs.push(info.targetId), (owner.current = info.targetId);
+        if (owner && !owner.tabs.includes(info.targetId)) {
+          owner.tabs.push(info.targetId), (owner.current = info.targetId);
+          tell(owner, { kind: "tab", targetId: info.targetId, ...(info.url ? { url: String(info.url) } : {}) });
+        }
+      }
+      // D748: a JS dialog on a task's tab never hangs it, and is never accepted for the person.
+      if (e.method === "Page.javascriptDialogOpening" && e.sessionId) {
+        const targetId = [...b.sessions].find(([, s]) => s === e.sessionId)?.[0];
+        const owner = targetId ? ownerOf(profile, targetId) : undefined;
+        if (!owner) return; // not a task's tab (the person's Try it): theirs
+        const d = { b, owner, sessionId: e.sessionId, event: { kind: "dialog" as const, type: String(e.params?.type ?? "alert"), message: String(e.params?.message ?? "").slice(0, 500), ...(e.params?.url ? { url: String(e.params.url) } : {}) } };
+        if (live.has(profile)) held.push(d); // the person holds the browser: their dialog until they hand it back
+        else void dismiss(d);
+      }
+      // D748: downloads, said to the task that started them once they land.
+      if ((e.method === "Page.downloadWillBegin" || e.method === "Browser.downloadWillBegin") && e.params?.guid) {
+        const guid = String(e.params.guid);
+        if ([...tasks.values()].some((t) => t.downloading?.has(guid))) return;
+        const targetId = e.sessionId ? [...b.sessions].find(([, s]) => s === e.sessionId)?.[0] : e.params.frameId;
+        const owner = targetId ? ownerOf(profile, targetId) : undefined;
+        if (owner) (owner.downloading ??= new Map()).set(guid, { name: String(e.params.suggestedFilename ?? "download") });
+      }
+      if (e.method === "Browser.downloadProgress" && (e.params?.state === "completed" || e.params?.state === "canceled")) {
+        const guid = String(e.params.guid ?? "");
+        const owner = [...tasks.values()].find((t) => t.downloading?.has(guid));
+        const d = owner?.downloading?.get(guid);
+        if (!owner || !d) return;
+        owner.downloading!.delete(guid);
+        const path = e.params.filePath ? String(e.params.filePath) : b.downloadPath ? join(b.downloadPath, d.name) : undefined;
+        tell(owner, { kind: "download", name: d.name, ...(typeof e.params.totalBytes === "number" ? { bytes: e.params.totalBytes } : {}), ...(path ? { path } : {}), state: e.params.state });
       }
       if (e.method === "Target.targetDestroyed") {
         b.sessions.delete(e.params?.targetId);
         for (const t of tasks.values()) {
           if (t.profile !== profile) continue;
           t.tabs = t.tabs.filter((x) => x !== e.params?.targetId);
+          t.refs?.delete(e.params?.targetId);
           if (t.current === e.params?.targetId) t.current = t.tabs[t.tabs.length - 1];
         }
       }
@@ -192,7 +296,7 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
     running: (profile) => browsers.get(profile),
     attach(taskId, a) {
       const had = tasks.get(taskId);
-      tasks.set(taskId, { taskId, profile: a.profile, evidenceDir: a.evidenceDir, downloads: a.downloads, tabs: had?.profile === a.profile ? had.tabs : [], ...(had?.current && had.profile === a.profile ? { current: had.current } : {}) });
+      tasks.set(taskId, { taskId, profile: a.profile, evidenceDir: a.evidenceDir, downloads: a.downloads, tabs: had?.profile === a.profile ? had.tabs : [], ...(had?.refCounter ? { refCounter: had.refCounter } : {}), ...(had?.refs && had.profile === a.profile ? { refs: had.refs } : {}), ...(had?.current && had.profile === a.profile ? { current: had.current } : {}) });
     },
     task: (taskId) => tasks.get(taskId),
     async session(b, targetId) {
@@ -213,7 +317,7 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       const sessionId = await api.session(b, targetId);
       // Downloads land in the task's own folder (D151), on the computer the browser runs on.
       if (!o.remote) mkdirSync(t.downloads, { recursive: true });
-      await b.cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: t.downloads, eventsEnabled: true }).catch(() => {});
+      await b.cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: t.downloads, eventsEnabled: true }).then(() => (b.downloadPath = t.downloads)).catch(() => {});
       return { b, targetId, sessionId };
     },
     async tab(taskId, opts = {}) {
@@ -240,9 +344,19 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       if (!inUse(t.profile)) return api.close(t.profile);
       return false;
     },
+    events(taskId) {
+      const t = tasks.get(taskId);
+      const ev = t?.events ?? [];
+      if (t) t.events = [];
+      return ev;
+    },
+    downloading: (taskId) => tasks.get(taskId)?.downloading?.size ?? 0,
     setLive(profile, id) {
       if (id) live.set(profile, id);
-      else live.delete(profile);
+      else {
+        live.delete(profile);
+        for (const d of held.filter((x) => x.owner.profile === profile)) held.splice(held.indexOf(d), 1), void dismiss(d);
+      }
       armIdle(profile);
     },
     blind: (profile) => live.has(profile),

@@ -112,7 +112,7 @@ const board = (lang: "zh" | "en", room: "full" | "phone") => {
     taskCard("接手 Mem 设置页 PR #11389 并跟到 Tide 合并，这个标题很长很长要占两行才能说完它到底在做什么", "它提了 PR #11389 就停下了，之后没再说话。接着做，它从这儿接着来。", ["nowledge-co/mem", "Nowledge Mem PR Babysitter"], "23 小时前", acts),
   ].join("");
   const wrap = room === "full" ? `<div class="board-wrap"><div class="board-col">` : `<div><div class="board-col">`;
-  return `<div class="onhand-list room-${room}">${wrap}<section class="tsec" aria-label="x"><h2><span class="nm">${L.t("lane.needs_you")}</span></h2><div class="tbody"><div class="ocards">${rows}</div></div></section><section class="tsec"><h2><span class="nm">看守中</span></h2><div class="tbody">${keepCard("Nowledge Mem PR Babysitter", "在看 3 个 PR，#11230 在等复审。", "随叫随到")}</div></section></div></div></div>`;
+  return `<div class="onhand-list room-${room}">${wrap}<section class="tsec" aria-label="x"><h2><span class="nm">${L.t("lane.needs_you")}</span></h2><div class="tbody"><div class="ocards">${rows}</div></div></section><section class="tsec"><h2><span class="nm">Auto</span></h2><div class="tbody">${keepCard("Nowledge Mem PR Babysitter", "在看 3 个 PR，#11230 在等复审。", "随叫随到")}</div></section></div></div></div>`;
 };
 
 const browser = chrome();

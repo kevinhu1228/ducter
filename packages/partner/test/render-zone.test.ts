@@ -11,7 +11,7 @@ test("a time on a UTC server reads in the person's zone, and [time] names it", (
   // 23:30 UTC is the next morning in Shanghai, the next day's date and weekday.
   expect(hhmm("2026-11-24T23:30:00.000Z")).toBe("2026-11-25 07:30");
   const line = renderTime(new Date("2026-11-24T23:30:00.000Z"));
-  expect(line).toBe("[time] 2026-11-25 07:30 Wed (Asia/Shanghai, the user's time)");
+  expect(line).toBe("[time] 2026-11-25 07:30 Wed (Asia/Shanghai: the clock to say times in, a setting, not where the user is)");
   expect(line).not.toContain("UTC");
 });
 

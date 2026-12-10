@@ -12,8 +12,8 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 )
 
-// D511: 照看 / Looking after (design/standing-work.md §6), as the web's
-// keep.tsx. A Keep on On hand is one sheet under 看守中: its mark, its
+// D511: Auto (design/standing-work.md §6), as the web's
+// keep.tsx. A Keep on On hand is one sheet under Auto: its mark, its
 // title, its facts each its own element (D291), its last change, when it
 // wakes next at the right, and the tasks at work on it set in under it. What
 // waits for the person stands in 等你 once; the sheet says how many. A tap
@@ -45,6 +45,8 @@ type keepState struct {
 	// action in flight while the row waits.
 	bellURL     string
 	bellSending string
+	// D893: the chat-groups row's picker.
+	groups keepGroupsUI
 	// D533: a rule or the person's words being changed in place.
 	edit  keepEdit
 	sideW float32 // D533: the rules column's width this frame
@@ -305,6 +307,10 @@ func (a *App) keepHidden() map[string]bool {
 // waitsForYou is a task that stands in 等你: it asks, it failed, its wait
 // stopped, or its PR can merge (the merge is the person's, D508).
 func (a *App) waitsForYou(task *store.Task) bool {
+	// D915: under core's truth, its needs-you list (the count) says it.
+	if needs, ok := a.needsUnderTruth(task); ok {
+		return needs
+	}
 	att := task.Attention()
 	if att == protocol.NeedsYou {
 		return true
@@ -322,7 +328,7 @@ func (a *App) waitsForYou(task *store.Task) bool {
 	return false
 }
 
-// keepSheet is one Keep under 看守中: its head opens its page; its tasks at
+// keepSheet is one Keep under Auto: its head opens its page; its tasks at
 // work nest under it (up to three).
 func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 	t := a.T
@@ -357,29 +363,29 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 					if k.Health != nil {
 						ink = t.NeedsYou.Ink
 					}
-					uiText(c.Key("line"), keepWords(autospace(line))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).MaxLines(2)
+					uiText(c.Key("line"), keepWords(autospace(line))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).SingleLine().MinWidth(0).Tooltip(line) // D915: one line; the whole is on its page
 				}
-				if len(facts) > 0 {
-					ui.Row(c.Key("facts")).Gap(t.S3).Wrap().Children(func() {
-						for i, f := range facts {
-							e := uiText(c.Key(fmt.Sprint("f", i)), f.text).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkMuted)
-							if f.needs {
-								e.TextColor(t.NeedsYou.Ink).FontWeight(600)
-							}
+				// D929: one quiet line of facts, never a paragraph: what it holds and
+				// asks, its rhythm, its end when that is a short testable sentence (D650), its rounds
+				// and age. Words longer than an end (a standing rule given as one) stay on its page.
+				ui.Row(c.Key("facts")).Gap(t.S3).AlignItems(ui.Center).MinWidth(0).Clip().Children(func() {
+					for i, f := range facts {
+						e := uiText(c.Key(fmt.Sprint("f", i)), f.text).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkMuted).SingleLine().Shrink(0)
+						if f.needs {
+							e.TextColor(t.NeedsYou.Ink).FontWeight(600)
 						}
-					})
-				}
-				if tally := a.keepTally(k); len(tally) > 0 {
-					ui.Row(c.Key("tally")).Gap(t.S3).Wrap().Children(func() {
-						for i, x := range tally {
-							ink := t.InkMuted
-							if i == 0 && k.End != nil {
-								ink = t.InkSoft // the end reads as a fact about it, not as another label
+					}
+					for i, x := range a.keepTally(k) {
+						ink := t.InkMuted
+						if i == 0 && k.End != nil {
+							if cols(x) > keepEndCols {
+								continue // its page says it whole
 							}
-							uiText(c.Key(fmt.Sprint("t", i)), x).FontSize(t.SM).LineHeight(1.45).TextColor(ink)
+							ink = t.InkSoft // the end reads as a fact about it, not as another label
 						}
-					})
-				}
+						uiText(c.Key(fmt.Sprint("t", i)), x).FontSize(t.SM).LineHeight(1.45).TextColor(ink).SingleLine().MinWidth(0).Shrink(1).Tooltip(x)
+					}
+				})
 				if stacked && beat != "" {
 					uiText(c.Key("beat"), beat).FontSize(t.SM).TextColor(t.InkMuted)
 				}
@@ -479,7 +485,7 @@ func (a *App) keepItemWords(x protocol.KeepItem) (string, ui.Color) {
 	return a.L.T("keep.item.rest"), t.InkMuted
 }
 
-// keepsSection is 看守中 / Looking after on On hand.
+// keepsSection is Auto on On hand.
 func (a *App) keepsSection(c *ui.Context, ks []protocol.KeepSheet) {
 	w := a.oh.listW
 	if w <= 0 {
@@ -500,6 +506,11 @@ const keepRailW = 264
 // two), cut at a word's end past them.
 const keepRailCols = 38
 
+// keepEndCols is the most an end may run on an Auto's card (Han count two): a testable
+// end (「#11230 合并时结束」, "Ends when #11230 merges") is short; longer words are a
+// rule given as an end, said whole on its page (D929).
+const keepEndCols = 48
+
 // keepRail lists the other Keeps beside an opened one (the rail beside an
 // opened task, D244), from railFrom: each its mark, its title in two lines
 // cut at a word's end, and one line; every row the same height, the open one
@@ -515,31 +526,58 @@ func (a *App) keepRail(c *ui.Context) {
 		}
 		for i := range a.S.OnHand.Keeps {
 			k := &a.S.OnHand.Keeps[i]
-			on := k.ID == a.oh.keep.open
-			r := ui.Row(c.Key("k:"+k.ID)).Gap(10).Padding(10, 12).MinHeight(72).Radius(t.RadiusMD).AlignItems(ui.Center).
-				Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(k.Title).Focusable()
-			switch {
-			case on:
-				a.knob(r)
-			case r.Hovered():
-				r.Background(t.Ink.Alpha(0.04))
-			}
-			r.Children(func() {
-				a.keepMark(c, k.ID, k.Life, 32)
-				ui.Column(c.Key("tx")).Gap(1).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-					uiText(c.Key("t"), noOrphan(sayWords(k.Title, keepRailCols))).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).LineHeight(1.35).MaxLines(2)
-					sub, ink := a.keepBeat(k), t.InkMuted
-					if k.Asks > 0 {
-						sub, ink = a.L.T("keep.asks", k.Asks), t.NeedsYou.Ink
-					}
-					uiText(c.Key("l"), sub).FontSize(t.XS).TextColor(ink).SingleLine()
-				})
-			})
-			if r.Clicked() {
-				a.openKeep(k.ID)
-			}
+			a.keepRow(c, k, k.ID == a.oh.keep.open)
 		}
 	})
+}
+
+// keepRow is one Auto as one row: its mark, its title in two lines cut at a
+// word's end, and one line (what waits for the person, else its beat); the open
+// one raised as the knob (D270). Beside a Keep's page and, D966 (a), in the rail
+// beside an opened task, where it stands for all its rounds.
+//
+// In the rail (D966 (a)) it is the rail's own row height: one line of title, its
+// mark at the rail face's size, its line only when it has one.
+func (a *App) keepRow(c *ui.Context, k *protocol.KeepSheet, on bool) {
+	t := a.T
+	inRail := a.oh.room == "rail"
+	r := ui.Row(c.Key("k:"+k.ID)).Gap(10).Padding(10, 12).MinHeight(72).Radius(t.RadiusMD).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(k.Title).Focusable()
+	if inRail {
+		r.MinHeight(0).Padding(t.S2, t.S3).Gap(t.S3)
+	}
+	switch {
+	case on:
+		a.knob(r)
+	case r.Hovered():
+		r.Background(t.Ink.Alpha(0.04))
+	}
+	r.Children(func() {
+		lines := 2
+		if inRail {
+			// The rail's own row: the title on the rail's left edge, the mark in the
+			// status place at the right, where a task row has its face (D244).
+			lines = 1
+		} else {
+			a.keepMark(c, k.ID, k.Life, 32)
+		}
+		ui.Column(c.Key("tx")).Gap(1).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+			uiText(c.Key("t"), noOrphan(sayWords(k.Title, keepRailCols))).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).LineHeight(1.35).MaxLines(lines)
+			sub, ink := a.keepBeat(k), t.InkMuted
+			if k.Asks > 0 {
+				sub, ink = a.L.T("keep.asks", k.Asks), t.NeedsYou.Ink
+			}
+			if sub != "" || !inRail {
+				uiText(c.Key("l"), sub).FontSize(t.XS).TextColor(ink).SingleLine()
+			}
+		})
+		if inRail {
+			a.keepMark(c, k.ID, k.Life, 24)
+		}
+	})
+	if r.Clicked() {
+		a.openKeep(k.ID)
+	}
 }
 
 func (a *App) keepSheetByID(id string) *protocol.KeepSheet {
@@ -651,6 +689,8 @@ func (a *App) keepMain(c *ui.Context, k *protocol.KeepPage, w float32) {
 		})
 	})
 	a.keepSaid(c, k, w)
+	// D890: 准备好了吗 / Ready check.
+	a.keepReady(c, k, w)
 	// 在等你: its tasks' questions, answered in place (the same card as in 等你).
 	// Its tasks' questions: its items', and its own loop's (D519), each once.
 	var asking []*store.Task

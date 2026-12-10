@@ -13,7 +13,7 @@ import (
 // rounds) keeps who it is while its long transcript is read. Once its head is
 // out of view (a task in rounds opens at its end, so at once), a slim line
 // under the bar says what the person needs at a glance while reading round
-// 302's words: that it is a Keep (its lantern and 看守中), what waits for
+// 302's words: that it is a Keep (its lantern and Auto), what waits for
 // them, when the next round comes or that one runs now, and which round
 // this is; each fact its own element (D291). A click opens the Keep's page;
 // a task in rounds without a Keep goes back to its head. The web's

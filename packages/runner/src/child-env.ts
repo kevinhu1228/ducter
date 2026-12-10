@@ -10,6 +10,8 @@
 //   - its harness's own non-secret settings (CLAUDE_* / ANTHROPIC_* for Claude Code, CODEX_* /
 //     OPENAI_* for Codex, PI_* for pi, DSH_* for DeepSeek Harness);
 //   - the keys HARNESS_KEYS grants that harness, from the environment or Ducter's key file;
+//   - D940: what the person's login shell adds (login-env.ts), every name of it, as their own
+//     terminal gives every agent; laid over the process environment, its PATH first;
 //   - whatever the session spec sets explicitly (Ducter's own, e.g. DSH_HOME).
 // Everything else, and every other secret-shaped name, is removed.
 //
@@ -19,7 +21,7 @@
 // not repeated, so OAR's own removals (Claude Code's parent-session markers) still apply.
 import { HARNESS_KEYS, type HarnessId } from "@ducter/protocol";
 import { isSecretName } from "@ducter/protocol/src/keys.ts";
-import { WINDOWS_BASICS, nameIn, type OsPlatform } from "@ducter/protocol/src/os-env.ts";
+import { WINDOWS_BASICS, joinPathDirs, nameIn, pathDirs, type OsPlatform } from "@ducter/protocol/src/os-env.ts";
 import { withGitLongPaths } from "@ducter/protocol/src/tool-env.ts";
 
 type Env = Record<string, string | null | undefined>;
@@ -45,7 +47,8 @@ const HARNESS_CONFIG: Record<HarnessId, RegExp> = {
   // started under the app (D130; protocol native-browser.ts). A pipe path, an id and a public key.
   codex: /^(?:CODEX_|OPENAI_|BROWSER_USE_ACCESS_(?:PIPE_PATH|EXECUTOR_ID|VERIFYING_IDENTITY)$)/,
   pi: /^PI_/,
-  "deepseek-harness": /^DSH_/,
+  // D783: where dsh is, when the person (or Ducter, for the copy it installed) names one.
+  "deepseek-harness": /^(?:OAR_DSH_BIN$|DSH_)/,
   // D416: where agy is and keeps its state (OAR_ANTIGRAVITY_BIN, GEMINI_HOME) and its own AGY_* switches.
   antigravity: /^(?:OAR_ANTIGRAVITY_BIN$|GEMINI_HOME$|AGY_|ANTIGRAVITY_)/,
   // D600: where the SDK may find Cursor's own non-secret switches; CURSOR_API_KEY is granted separately.
@@ -79,8 +82,15 @@ export function allowedFor(harness: HarnessId, name: string, platform: OsPlatfor
 export interface ChildEnvInput {
   /** The environment Ducter itself runs with (default process.env). */
   inherited?: Record<string, string | undefined>;
-  /** The port's overlay (e.g. a captured login-shell env), applied to `inherited` first. */
+  /** The port's overlay (Ducter's own, per port), applied after `login`. */
   overlay?: Env;
+  /**
+   * D940: the person's login-shell layer (login-env.ts, never on Windows), applied to `inherited`
+   * first; its names pass the allowlist. Its PATH goes first, then the inherited one's folders.
+   */
+  login?: Record<string, string>;
+  /** Inherited PATH folders that stay ahead of the login shell's (D386's preferred nmem folder). */
+  pathFirst?: readonly string[];
   /** Ducter's keys (readKeys(dataDir)); only the granted ones are passed. */
   keys?: Record<string, string>;
   /** Extra key names this session may receive (Codex's custom provider env_key). */
@@ -91,18 +101,34 @@ export interface ChildEnvInput {
   platform?: OsPlatform;
 }
 
+/**
+ * D940: `inherited` with the login shell's layer laid over it: its values set, its PATH first, then
+ * the inherited PATH's folders (`pathFirst`, the ones that must stay ahead, before both).
+ */
+export function withLogin(inherited: Record<string, string | undefined>, login: Record<string, string> | undefined, pathFirst: readonly string[] = [], platform: OsPlatform = process.platform): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(inherited)) if (typeof v === "string") out[k] = v;
+  for (const [k, v] of Object.entries(login ?? {})) if (k !== "PATH") out[k] = v;
+  if (login?.PATH) {
+    const app = pathDirs(out, platform);
+    out.PATH = joinPathDirs([...app.filter((d) => pathFirst.includes(d)), ...pathDirs({ PATH: login.PATH }, platform), ...app], platform);
+  }
+  return out;
+}
+
 /** The full environment a harness child ends up with (what OAR's overlay produces). */
 export function childEnvironment(harness: HarnessId, i: ChildEnvInput = {}): Record<string, string> {
   const merged: Record<string, string> = {};
-  for (const [k, v] of Object.entries(i.inherited ?? process.env)) if (typeof v === "string") merged[k] = v;
+  const platform = i.platform ?? process.platform;
+  Object.assign(merged, withLogin(i.inherited ?? process.env, i.login, i.pathFirst, platform));
   for (const [k, v] of Object.entries(i.overlay ?? {})) {
     if (v === null) delete merged[k];
     else if (typeof v === "string") merged[k] = v;
   }
-  const platform = i.platform ?? process.platform;
   const grants = new Set([...HARNESS_KEYS[harness], ...(i.grants ?? [])].filter((k) => !k.startsWith("DUCTER_")));
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(merged)) if (allowedFor(harness, k, platform) || grants.has(k)) out[k] = v;
+  const login = new Set(Object.keys(i.login ?? {}));
+  for (const [k, v] of Object.entries(merged)) if (allowedFor(harness, k, platform) || grants.has(k) || login.has(k)) out[k] = v;
   for (const k of grants) if (!out[k] && i.keys?.[k]) out[k] = i.keys[k]!;
   for (const [k, v] of Object.entries(i.explicit ?? {})) {
     if (v === null) delete out[k];
@@ -117,7 +143,7 @@ export function childEnvOverlay(harness: HarnessId, i: ChildEnvInput = {}): Reco
   const inherited = i.inherited ?? process.env;
   const want = childEnvironment(harness, { ...i, inherited });
   const out: Record<string, string | null> = {};
-  for (const k of new Set([...Object.keys(inherited), ...Object.keys(i.overlay ?? {}), ...Object.keys(i.explicit ?? {})])) {
+  for (const k of new Set([...Object.keys(inherited), ...Object.keys(i.login ?? {}), ...Object.keys(i.overlay ?? {}), ...Object.keys(i.explicit ?? {})])) {
     if (!(k in want)) out[k] = null;
   }
   for (const [k, v] of Object.entries(want)) if (inherited[k] !== v) out[k] = v;

@@ -123,6 +123,13 @@ export function wsEndpoint(t: Target | number): { url: string; headers: Record<s
   return { url: t.address.replace(/^http/, "ws") + "/ws", headers: t.token ? { authorization: `Bearer ${t.token}` } : {} };
 }
 
+/**
+ * How long a greeting may take. A home's greeting ends with its Tasks overview, which on a big,
+ * busy home (hel: a Log past 130k events) took 2.4 to 3.4 s: the 3 s a local hello had made the
+ * same command work one run and say "isn't running" the next.
+ */
+export const GREETING_MS = { local: 15_000, remote: 15_000 } as const;
+
 /** Opens the client socket with the device token, when there is one. */
 export function openSocket(t: Target | number): WebSocket {
   const e = wsEndpoint(t);

@@ -113,6 +113,36 @@ I decided to build my own personal AI for three reasons.
   Cloudflare Workers and R2, so that using AI to get things done feels seamless and efficient
   wherever you are.
 
+## Beyond one person: an organization that runs itself
+
+Ducter starts as one person's partner, but the reason it matters is bigger. People in a company
+already work with their own agents, each in a different harness, a different app, on a different
+plan. Today those agents can't find each other, don't share what the company knows, and stop the
+moment their person stops watching. The loops people build in a terminal (a PR babysitter, a
+release checklist) live and die with one session on one laptop.
+
+I want the next kind of organization to run organically, the way a good human team does, with
+every person free to use any agent they like:
+
+- **Work is written down once and run by anyone's agent.** A standing job (babysit the PRs, run
+  the release, approve the expenses, keep the service healthy) is a plain file the team can read and
+  change, and any agent runtime can keep it. Nothing is locked to one harness or one AI vendor.
+- **Mem is the organization's context layer.** What the team knows, who owns what, what was decided
+  and why, synced across every person, every agent and every chat app. Context, knowledge and the
+  team's consensus live in one place that no model or platform owns.
+- **Bridge connects free individuals and their agents.** When something is stuck at night, my agent
+  can find the colleague who owns it, or that colleague's agent, and move the work forward, the way
+  a person would leave a good note.
+- **Knowledge flows between people; authority never does.** An agent acts only for its own person.
+  Anything that would let it do more waits for that person's own yes.
+
+All of this should be easy, and none of it is a new platform to move into or a new app to learn.
+People keep using AI the way they already do: their own Claude Code, Codex or chat app, with Mem, is
+enough for the team's work to start moving.
+Ducter is where we try these ideas first and fastest, as the reference. What proves itself becomes
+an open protocol and reference implementations under Neo-Corp, and lands in Mem itself, so any
+team can work this way with the tools they already have.
+
 ## What to find out first
 
 - The key design of the partner, so it can meet everything above.

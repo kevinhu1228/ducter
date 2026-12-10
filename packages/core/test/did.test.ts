@@ -5,6 +5,7 @@ import { afterEach, expect, test } from "bun:test";
 import type { DidItem, ServerFrame } from "@ducter/protocol";
 import { realClock } from "../src/clock.ts";
 import { startCore } from "../src/core.ts";
+import { editActionOf } from "../src/connections.ts";
 import { createDid, rangeOf, writeKind } from "../src/did.ts";
 import { tempDir } from "./helpers.ts";
 import { seedDidDay } from "./did-day.ts";
@@ -189,4 +190,81 @@ test("D443: a filled detail carries its key, so each client names it in its own 
   const details = by(did.query(today()).items, "filled", "detail").filter((i) => i.to === "shop.example");
   expect(details.find((i) => i.line === "Phone")).toMatchObject({ detail: "phone" });
   expect(details.find((i) => i.line === "Odd")?.detail).toBeUndefined();
+});
+
+test("D834: a send offers a correction, and an edit where the service declares one for its sent messages", () => {
+  const t = tempDir();
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5 });
+  stops.push(t.cleanup, () => core.stop());
+  const send = (callId: string, action: string, connection: string, to: string, edit?: string) =>
+    core.log.append({
+      stream: "channel",
+      origin: "partner",
+      kind: "connection_call",
+      body: { callId, connectionId: "c_chat", connection, action, op: "write", state: "done", input: { to, text: "See you at 12" }, summary: "See you at 12", ...(edit ? { edit } : {}) },
+    });
+  send("c_send", "chat.send_message", "Chat", "a@example.com");
+  send("c_edit", "chat.send_message", "Chat", "b@example.com", "chat.edit_message");
+  send("c_mail", "gmail.send_email", "Gmail", "c@example.com");
+  const items = createDid({ log: core.log, tasks: core.tasks }).query({ since: "2020-01-01T00:00:00Z", before: "2100-01-01T00:00:00Z" }).items;
+  const correctOf = (to: string) => items.find((i) => i.kind === "sent" && i.to === to)?.correct;
+  expect(correctOf("a@example.com")).toEqual({ kind: "send" });
+  expect(correctOf("b@example.com")).toEqual({ kind: "edit" });
+  expect(correctOf("c@example.com")).toEqual({ kind: "send" });
+  // A calendar create is not a send: no correction.
+  core.log.append({ stream: "channel", origin: "partner", kind: "decision", body: { decisionId: "d_cal", question: "Add?", goLabel: "Add", defaultOption: "hold", reversible: false, cal: { kind: "create", title: "Dentist", calendar: "", start: "2026-11-18T10:00:00+09:00", end: "2026-11-18T11:00:00+09:00", notify: [] } } });
+  core.log.append({
+    stream: "channel",
+    origin: "partner",
+    kind: "connection_call",
+    body: { callId: "c_cal", connectionId: "c_cal", connection: "Google Calendar", action: "googlecalendar.create_event", op: "write", state: "done", decisionId: "d_cal", summary: "Dentist" },
+  });
+  const cal = createDid({ log: core.log, tasks: core.tasks }).query({ since: "2020-01-01T00:00:00Z", before: "2100-01-01T00:00:00Z" }).items.find((i) => i.sub === "calendar")!;
+  expect(cal.correct).toBeUndefined();
+});
+
+test("D834: the service's own catalog names the edit action for the medium it sent on", () => {
+  const tools = (...names: string[]) => names.map((name) => ({ name }));
+  expect(editActionOf(tools("chat.send_message", "chat.edit_message", "chat.delete_message"), "chat.send_message")).toBe("chat.edit_message");
+  expect(editActionOf(tools("chat.post_message", "chat.update_message"), "chat.post_message")).toBe("chat.update_message");
+  // A different medium's edit is not this message's.
+  expect(editActionOf(tools("docs.update_page"), "gmail.send_email")).toBeUndefined();
+  expect(editActionOf(tools("gmail.send_email"), "gmail.send_email")).toBeUndefined();
+});
+
+// D961 (#631): two memories the partner settled itself are a change, with what differs as
+// their line, the partner as who, and Undo until an Undo keeps both (then 撤回了 / Undone).
+test("two memories the partner settled: Changed, its line, Undo; undone after the person's Undo", () => {
+  const { core, did } = boot();
+  const e = core.log.append({ stream: "memory", origin: "partner", kind: "mem_settled", body: { id: "rv1", answer: "newer", earlier: "Dentist on Thursday", later: "Dentist moved to Friday", differs: "Thursday became Friday.", ids: ["old", "new"] } });
+  const mem = () => by(did.query(today()).items, "changed", "memory");
+  expect(mem()).toEqual([expect.objectContaining({ id: `e${e.seq}`, line: "Thursday became Friday.", who: { by: "partner" }, undoMem: { seq: e.seq } })]);
+  core.log.append({ stream: "memory", origin: "user", kind: "mem_settled", body: { ...e.body, undoOf: e.seq } });
+  const [it] = mem();
+  expect(it).toMatchObject({ undone: true });
+  expect(it!.undoMem).toBeUndefined();
+  expect(mem().length).toBe(1);
+});
+
+// D973: Done for you lists a merge or PR only with what came back, and a step the task
+// took itself on a Go as 结果不确定 / Outcome unclear until the task reported done after it.
+test("only what came back: a PR logged with a branch name isn't listed; a said step is unclear until the task reports done", () => {
+  const t = tempDir();
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5 });
+  stops.push(t.cleanup, () => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  const place = { kind: "repo" as const, device: "local", repoPath: "/r/mem", branch: "ducter/fix" };
+  core.log.append({ stream: "task:tp", origin: "system", kind: "task_open", body: { taskId: "tp", title: "fix", project: "", place, harness: "codex", brief: "fix" } });
+  core.log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: "pr_tp", taskId: "tp", state: "done", text: "opened", act: "open_pr", ref: "ducter/task-e3hcw6by" } });
+  core.log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: "pr_tp2", taskId: "tp", state: "done", text: "opened", act: "open_pr", ref: "https://github.com/nowledge-co/mem/pull/13279" } });
+  core.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "dq", taskId: "tp", question: "Rerun CI?", goLabel: "Rerun", defaultOption: "go", reversible: true } });
+  core.log.append({ stream: "channel", origin: "system", kind: "decision_resolved", body: { decisionId: "dq", option: "go", by: "said", said: "rerun flaky CI without asking", action: "ci_rerun" } });
+  const did = createDid({ log: core.log, tasks: core.tasks, uses: () => [], now: () => Date.now() + 1000 });
+  const items = did.query({ since: new Date(Date.now() - 60_000).toISOString() }).items;
+  expect(items.filter((i) => i.sub === "pr" && i.link).map((i) => i.link)).toEqual(["https://github.com/nowledge-co/mem/pull/13279"]);
+  expect(items.filter((i) => i.go?.by === "said").map((i) => i.unsure)).toEqual(["uncertain"]);
+  core.log.append({ stream: "task:tp", origin: "task", kind: "report", body: { taskId: "tp", state: "done", summary: "CI is green after the rerun.", evidence: [], questions: [] } });
+  const after = did.query({ since: new Date(Date.now() - 60_000).toISOString() }).items;
+  expect(after.filter((i) => i.go?.by === "said").map((i) => i.unsure)).toEqual([undefined]);
+  expect(after.filter((i) => i.kind === "changed" && i.sub === "pr" && !i.go?.by.startsWith("said")).length).toBe(1);
 });

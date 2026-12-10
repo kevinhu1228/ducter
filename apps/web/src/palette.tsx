@@ -3,7 +3,9 @@
 // a file, a branch, a PR, a day), what Ducter made, the person's own sessions and the places, and acts
 // on the one chosen: open it, carry it on, start a new task from one of its steps or from all it found; or tells
 // the partner the words, or starts a new task with them.
-import type { MadeItem, OutsideItem, PastItem, ServerFrame } from "@ducter/protocol";
+import type { ConvFindHit, MadeItem, OutsideItem, PastItem, ServerFrame } from "@ducter/protocol";
+import { when } from "./format.ts";
+import { Snippet } from "./conv-find-mark.tsx";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
@@ -27,20 +29,23 @@ const ACTIVE = new Set(["queued", "working", "needs_you", "blocked", "done_claim
 
 type PastRes = Extract<ServerFrame, { t: "past_result" }>;
 type MadeRes = Extract<ServerFrame, { t: "made_result" }>;
+type ConvRes = Extract<ServerFrame, { t: "conv_find_result" }>;
 
 /** What the field holds between renders: the home's answers for the words typed. */
-export const K = { q: "", past: undefined as PastRes | undefined, made: undefined as MadeRes | undefined, askedPast: "", askedMade: "", n: 0, timer: 0 as unknown as ReturnType<typeof setTimeout> | 0 };
+export const K = { q: "", past: undefined as PastRes | undefined, made: undefined as MadeRes | undefined, conv: undefined as ConvRes | undefined, askedPast: "", askedMade: "", askedConv: "", n: 0, timer: 0 as unknown as ReturnType<typeof setTimeout> | 0 };
 
 function askHome(q: string) {
   if (K.timer) clearTimeout(K.timer);
   K.q = q;
-  if (!q) return void ((K.past = K.made = undefined), (K.askedPast = K.askedMade = ""));
+  if (!q) return void ((K.past = K.made = K.conv = undefined), (K.askedPast = K.askedMade = K.askedConv = ""));
   K.timer = setTimeout(() => {
     K.timer = 0;
     K.askedPast = `kp${++K.n}`;
     K.askedMade = `km${K.n}`;
+    K.askedConv = `kf${K.n}`;
     A.send({ t: "past", id: K.askedPast, query: { q, limit: 8 } });
     A.send({ t: "made", id: K.askedMade, query: { q } });
+    A.send({ t: "conv_find", id: K.askedConv, q });
   }, 120);
 }
 
@@ -50,21 +55,24 @@ export function resetPalette() {
   K.timer = 0;
   forgetSteps(); // D456: a task at work moved on since: its steps are asked again
   K.q = "";
-  K.past = K.made = undefined;
-  K.askedPast = K.askedMade = "";
+  K.past = K.made = K.conv = undefined;
+  K.askedPast = K.askedMade = K.askedConv = "";
 }
 
 /** The home's answers to the field's own asks, handed here by app.ts (set below, so app.ts needn't import this file). */
 queueMicrotask(() => (A.palette = { frame: (f) => onPaletteFrame(f), reset: () => resetPalette() }));
 
 /** The home's answers to the field's own asks (app.ts hands them here); a stale one is dropped. */
-export function onPaletteFrame(f: PastRes | MadeRes) {
+export function onPaletteFrame(f: PastRes | MadeRes | ConvRes) {
   if (f.t === "past_result") {
     if (f.id !== K.askedPast) return;
     K.past = f;
-  } else {
+  } else if (f.t === "made_result") {
     if (f.id !== K.askedMade) return;
     K.made = f;
+  } else {
+    if (f.id !== K.askedConv) return;
+    K.conv = f;
   }
   A.changed();
 }
@@ -100,6 +108,7 @@ function itemOfTask(x: Task): PastItem {
 }
 type Row =
   | TaskRow
+  | { k: "conv"; id: string; hit: ConvFindHit }
   | { k: "made"; id: string; it: MadeItem }
   | { k: "own"; id: string; it: OutsideItem }
   | { k: "go"; id: string; label: string; keys?: string; run: () => void }
@@ -188,6 +197,9 @@ export function paletteGroups(q: string): { key: string; label?: string; rows: R
   }
   if (here.length) out.push({ key: "onhand", label: t("palette.g.onhand"), rows: here });
   const shown = new Set(here.map((r) => r.id));
+  // D838: the conversation's top three hits: one field finds tasks and what was said.
+  const conv = (K.conv && K.conv.q.trim() === q ? K.conv.hits : []).slice(0, 3).map((hit): Row => ({ k: "conv", id: `cf:${hit.partner}:${hit.seq}`, hit }));
+  if (conv.length) out.push({ key: "conv", label: t("palette.g.conv"), rows: conv });
   const earlier = (K.past?.items ?? []).filter((i) => !shown.has(i.taskId)).slice(0, 8).map(pastRow);
   if (earlier.length) out.push({ key: "past", label: t("palette.g.past"), rows: earlier });
   const made = (K.made?.items ?? []).slice(0, 4).map((it): Row => ({ k: "made", id: `made:${it.id}`, it }));
@@ -244,6 +256,9 @@ function first(r: Row, q: string) {
   switch (r.k) {
     case "task":
       return openTask(r.id);
+    case "conv":
+      A.sheet = null;
+      return A.openAtSeq(r.hit.seq, r.hit.partner);
     case "made":
       if (r.it.media || r.it.path || r.it.url) return close(), openMade(r.it, undefined, () => {});
       return openPast(q, "made");
@@ -458,6 +473,28 @@ function RowView({ r, on, q, hover, touch, peek }: { r: Row; on: boolean; q: str
             !peek && r.line && <span class="k-l2">{r.line}</span>
           )}
           <Facts class="k-facts" items={[...r.facts, r.harness ? harnessName(r.harness) : undefined]} />
+        </span>
+      </button>
+    );
+  }
+  if (r.k === "conv") {
+    const who = r.hit.who === "you" ? t("reply.you") : A.nameOf(r.hit.partner);
+    return (
+      <button role="option" aria-selected={on} class={cls} onMouseMove={hover} onClick={click}>
+        <span class="k-coin go" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <circle cx="7" cy="7" r="4.4" />
+            <path d="M10.3 10.3 13.5 13.5" />
+          </svg>
+        </span>
+        <span class="k-main">
+          <span class="k-l1">
+            <b>{who}</b>
+            <span class="cf-when">{when(A.L, r.hit.ts)}</span>
+          </span>
+          <span class="k-l2">
+            <Snippet text={r.hit.snippet} marks={r.hit.marks} />
+          </span>
         </span>
       </button>
     );

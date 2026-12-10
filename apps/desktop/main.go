@@ -19,15 +19,12 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	// MyGo's own words (the Edit and Window menus, Hide, Quit, its dialogs) in Chinese.
-	_ "github.com/egoist/mygo/locales/zh-Hans"
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/client"
 	"github.com/wey-gu/ducter/apps/desktop/internal/computer"
 	"github.com/wey-gu/ducter/apps/desktop/internal/hints"
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 	"github.com/wey-gu/ducter/apps/desktop/internal/imessage"
-	"github.com/wey-gu/ducter/apps/desktop/internal/lang"
 	"github.com/wey-gu/ducter/apps/desktop/internal/local"
 	"github.com/wey-gu/ducter/apps/desktop/internal/macax"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
@@ -85,6 +82,14 @@ func main() {
 	app.ApplyAppearance = func(v string) { mygo.Theme.SetSource(mygo.ThemeSource(v)) }
 	app.LocaleFixed = i18n.Fixed() || chosen
 	app.Local = local0
+	// #378: the unsent composers come back as they were left. They are the
+	// person's own writing on this Mac: the app's own folder (a scratch
+	// build's own), never Ducter's data folder; a bare `go run` keeps none.
+	if inApp {
+		app.DraftsDir = local.SupportDir(bid)
+		app.FiguresDir = filepath.Join(local.SupportDir(bid), "figures")
+	}
+	app.RestoreDrafts()
 	app.SystemLang = system
 	app.Version, app.Commit = buildVersion()
 	app.OpenExternal = local.OpenURL
@@ -105,6 +110,8 @@ func main() {
 	// would keep them on screen, blank and beach-balling. Gone at once
 	// instead: registered first, so it runs before every other handler.
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { flushWindows() })
+	// #378: what typing changed in the last moment is written before the app goes.
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { app.FlushDrafts() })
 
 	// The app runs the Ducter of this Mac itself, unless the window is
 	// pointed somewhere else (DUCTER_URL, or a saved remote connection).
@@ -247,6 +254,7 @@ func main() {
 	}
 
 	installApps(app) // D405: the apps' scheme, before any window
+	installPages()   // #395: an HTML file's page, its own scheme
 	mygo.App.WhenReady(func() {
 		// Asked once the app has launched, when macOS knows how it was.
 		if !local0.TitleSeen() && !mygo.App.WasOpenedAtLogin() && os.Getenv("DUCTER_NO_TITLE") == "" {
@@ -274,6 +282,7 @@ func main() {
 		})
 		app.Win = win
 		app.Desktop = desktop{win}
+		app.PageView = pageViewIn(win, local.OpenURL) // #395
 		// D305: hold to talk and Read aloud with the Mac's own engines; Fn
 		// is watched while a window of this app is in front.
 		app.Voice, app.Speaker = voice.NewSystem(), voice.NewSpeaker()
@@ -557,11 +566,9 @@ func main() {
 // View: the four places (⌘1–⌘4). Help: the docs and Report a problem.
 // lc adds the update line (after About) and Help's Report a problem (D72);
 // Stop Ducter only when this app runs the Ducter of this Mac.
-// mygoLocale is the language tag MyGo knows a window language by.
-// It has words for these two; any other tag reads its fallback chain.
-func mygoLocale(l i18n.Lang) string {
-	return lang.Words(map[string]string{"zh": "zh-Hans", "en": "en"}, string(l))
-}
+// mygoLocale is the language tag MyGo knows a window language by
+// (i18n.MyGoLocale, which also links MyGo's Chinese and Ducter's words for it).
+func mygoLocale(l i18n.Lang) string { return i18n.MyGoLocale(l) }
 
 func appMenu(app *views.App, l *i18n.Strings, win *mygo.Window, lc *lifecycle) *mygo.Menu {
 	// Stop Ducter only when this app really runs one now; a window onto a home elsewhere stops

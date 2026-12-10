@@ -6,8 +6,10 @@
 // and placement that stays inside the window. test/menus.test.ts fails on a raw role="menu" or a
 // native <select> anywhere else. Each caller keeps its own class for where the panel sits.
 import type { ComponentChildren, JSX } from "preact";
+import { Fragment } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { syncBack } from "./wide.ts";
 
 /** The rows the keys walk: every enabled button in the panel (a menuitem, or a Btn in an inline menu). */
 const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
@@ -16,6 +18,7 @@ const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>("bu
  *  arrow keys under it don't walk too. */
 export function menuKeys(e: KeyboardEvent, el: HTMLElement | null, close?: () => void) {
   if (!el) return;
+  if (e.key === "Escape" && close) return e.preventDefault(), e.stopPropagation(), close();
   const list = rows(el);
   if (!list.length) return;
   const i = list.indexOf(document.activeElement as HTMLButtonElement);
@@ -85,6 +88,8 @@ export type MenuProps = {
   /** The caller walks the rows itself (a picker with its own roving focus). */
   ownKeys?: boolean;
   role?: "menu" | "listbox";
+  /** A listbox where several rows may be chosen (MultiSelect). */
+  multi?: boolean;
   /** What opened it (the ⋯, the select's button): a press on it is not "outside". */
   anchor?: { current: Element | null };
   style?: JSX.CSSProperties;
@@ -107,10 +112,14 @@ export function Menu(p: MenuProps) {
     else if (!p.ownKeys && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
   }, []);
   useEffect(
-    () => () => {
-      // Back to what opened it, when the menu had the focus.
-      const o = opener.current;
-      if (o instanceof HTMLElement && o.isConnected && (document.activeElement === document.body || !document.activeElement)) o.focus({ preventScroll: true });
+    () => {
+      syncBack();
+      return () => {
+        // Back to what opened it, when the menu had the focus.
+        const o = opener.current;
+        if (o instanceof HTMLElement && o.isConnected && (document.activeElement === document.body || !document.activeElement)) o.focus({ preventScroll: true });
+        queueMicrotask(syncBack);
+      };
     },
     [],
   );
@@ -142,6 +151,7 @@ export function Menu(p: MenuProps) {
       ref={ref}
       class={`dmenu${p.class ? ` ${p.class}` : ""}`}
       role={p.role ?? "menu"}
+      aria-multiselectable={p.multi || undefined}
       aria-label={p.label}
       tabIndex={-1}
       style={p.style}
@@ -210,6 +220,57 @@ export function MenuItem(
         </kbd>
       )}
     </button>
+  );
+}
+
+/**
+ * Issue #340: the clay select for several of many (Languages I write in): the same button and
+ * caret as Select, showing what is chosen; its list stays open while rows are ticked and unticked,
+ * each chosen one checked. A row may open a group with a small heading (MenuHead). The Mac's `pill`
+ * + `listPanel` with `menuRow`s that don't close it.
+ */
+export function MultiSelect<V extends string>(p: { label: string; shown: string; values: readonly V[]; options: { v: V; label: string; head?: string }[]; onToggle: (v: V) => void; class?: string }) {
+  const [open, setOpen] = useState(false);
+  const [byKey, setByKey] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const shut = () => (setOpen(false), btn.current?.focus({ preventScroll: true }));
+  return (
+    <span class={`dselect multi${open ? " open" : ""}${p.class ? ` ${p.class}` : ""}`}>
+      <button
+        ref={btn}
+        type="button"
+        class="dselect-btn"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${p.label}: ${p.shown}`}
+        onClick={() => (setByKey(false), setOpen(!open))}
+        onKeyDown={(e) => {
+          if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) e.preventDefault(), setByKey(true), setOpen(true);
+        }}
+      >
+        <span class="dselect-v">{p.shown}</span>
+        <svg class="dselect-caret" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M2 3.5 5 6.7 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+      {open &&
+        createPortal(
+          <Menu class="dselect-list" role="listbox" multi label={p.label} onClose={shut} focusFirst={byKey} anchor={btn}>
+            {p.options.map((o) => {
+                const on = p.values.includes(o.v);
+                return (
+                  <Fragment key={o.v}>
+                    {o.head && <MenuHead>{o.head}</MenuHead>}
+                    <MenuItem role="option" checked={on} onClick={() => p.onToggle(o.v)}>
+                      {o.label}
+                    </MenuItem>
+                  </Fragment>
+                );
+              })}
+          </Menu>,
+          document.body,
+        )}
+    </span>
   );
 }
 

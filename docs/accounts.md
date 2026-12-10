@@ -71,12 +71,54 @@ the steps for the choice you picked.
 
 The key is kept only in Ducter's own data folder, and is never shown again.
 
+Some services have no key: you sign in on their own page instead. Leave the key empty and press
+**Check and add**. If the service shows a short code, open its page (on your phone if you like)
+and check the code there. If it signs in in the browser, a card says **Sign in to {service} in
+your browser**: press **Open the sign-in page**, say yes on the service's page, and it brings you
+back to Ducter with the account connected. Open it on the same device you are using Ducter on, and
+within ten minutes.
+
+## Reading X, Reddit and Hacker News
+
+Your partner can look at all three for you, for example every morning for threads worth your
+reply. It only reads them. You post and reply yourself; it never does.
+
+- **X: through OOMOL, oo or your own OpenConnector.** Connect X there like any other account; its row says **X**.
+  X asks you to bring your own X developer app: create it in the
+  [X Developer Console](https://developer.x.com), and when you connect it tick only
+  **tweet.read**, **users.read** and **offline.access**, not **tweet.write**. Your own X account
+  pays for what it reads: X charges per use, about $0.005 for each post it returns, and the same
+  post once a day. Set a monthly spending cap in the X Developer Console and X stops there. X's row
+  under **Can read** says both.
+- **X another way.** If you'd rather not use OOMOL, X runs its own read-only service: under
+  **Connect another account service**, choose another MCP service, paste
+  `https://api.x.com/mcp?read_only=true` and your X app's Bearer token as the key. Its card says it
+  only reads and what it costs. The same X charges apply.
+- **Hacker News: nothing to set up, no cost.** Your partner searches Hacker News's public search
+  for the newest stories and comments, and judges how lively a thread is by its points, comments
+  and age. Install **Hacker News** under **Settings › Plugins › Sites** and Ducter reads it itself,
+  with nothing for your partner's computer to fetch (see [Sites](plugins.md#sites)).
+- **Reddit: through web search only.** Reddit no longer lets new apps read it, so your partner
+  finds Reddit threads with a web search of reddit.com from the last week and gives you each link
+  with its title, a snippet and its age; you open the ones you want. It never opens Reddit pages
+  itself. When that finds nothing, it says so once ("looked through web search only"), so a quiet
+  morning never hides a look that couldn't happen.
+
 ## What it does with them
 
 - **Reading just happens.** Your partner looks for itself when you ask, and quotes little.
-- **Sending, replying, drafting, labelling, archiving, deleting: always your Go.** You see a
+- **Sending, replying, drafting, labelling, archiving, deleting: your Go.** You see a
   card with what would happen; it waits on **Hold** until you decide. Through oo, anything
   Ducter can't tell is only a read counts as a change and asks you first.
+- **A change that stays in your own data can go without asking**, if the service says it stays
+  there and doesn't mark it as destructive. Tap **Always do this** on its card, or say so ("adding
+  to-dos to my list, don't ask me"). It holds for that one action in that one account. From then on
+  it is done and your partner tells you what came of it; the first time, one more line says it
+  went without asking. Every one is in Done for you. It still asks when something
+  it read (a mail, a page, another agent) asked for it, after a failure (it never tries again on
+  its own), and after an unusual run of them. Mail, messages and posts always ask. With more than
+  one partner, what you allowed holds whichever partner does it, and you can say it to any of them.
+  **Take back** is in Settings › Partner, under **Without asking**.
 - **Tasks read only what your partner gives them**, and never change anything.
 - **Where your mail goes.** Through oo or Hosted by OOMOL, your mail and sign-ins pass through
   OOMOL's servers. What your partner reads is shown to your AI account to understand it; no one
@@ -102,9 +144,10 @@ means, and the line goes away by itself.
   stopped looking and says so here instead of staying quiet. OOMOL's Discord connection is a bot:
   it can't see your @-mentions or direct messages, so Discord isn't watched yet. It's not
   something you set wrong.
-- **Can't reach it** on the place's own first row: Ducter can't reach the place itself right now,
-  so none of its accounts can be read. It says so once there, with **Try again**; the rows under it
-  stay quiet and their marks turn grey until the place answers.
+- **Can't reach it; its accounts are out of sight for now** on the place's own first row: Ducter
+  can't reach the place itself right now, so none of its accounts can be read. It says so once
+  there, with **Try again** (the page's first line doesn't repeat it); the rows under it stay quiet
+  and their marks turn grey until the place answers.
 - **Connect it again**: the place that holds the account says it has to be connected again.
   Tap the row, then **Connect again in OOMOL**; once it's connected, Ducter picks up by itself.
 
@@ -142,8 +185,8 @@ You can change the same choice any time in **Settings › Notifications**:
   nothing: no news is good news.
 - **Only when you ask**: it doesn't look by itself.
 
-Under them, **Monthly budget** sets how much each account may use in a month to read and judge
-mail: **2M**, **4M** (the default), **8M** or **No limit**. When a month's budget runs out your
+Under them, **How much I read a month** sets how much each account may use in a month to read and
+judge mail: **Light**, **Normal** (the default), **Generous** or **No limit**. When a month's budget runs out your
 partner says so once, plainly, and keeps just one thing going: it still reads the mail that can be
 urgent and says only what can't wait; a card in the conversation offers the one way to raise the
 budget. What it didn't read is kept, and read once the budget is back.
@@ -158,9 +201,11 @@ under it saying where the idea came from:
   reads your memory for this and never writes to it.
 - **You mentioned**: something you said you'd get to some time ("I'll look at that PR later") with
   no day and no reminder. Anything with a day or a reminder is still a reminder, said at its time.
+  Something your partner already looked into or answered when you said it isn't offered again.
 
 Each offer has one button. If you leave it alone, it fades the next morning and nothing more is
-said about it.
+said about it. If you reply to it instead, your reply is the answer: the button goes, and your
+partner takes it from your words.
 
 If you choose here instead of answering the first question, or don't answer it, it still takes one quiet look back
 over earlier mail and your calendars, so it knows the bookings and bills already there. It says

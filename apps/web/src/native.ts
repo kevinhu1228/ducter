@@ -64,5 +64,26 @@ export const tellLook = (bg: { light: string; dark: string } | null) => {
   void nativeCall({ t: "look", light: bg?.light ?? "", dark: bg?.dark ?? "" });
 };
 
+/**
+ * D758 (native feel, round 2): which paper the page is in, as the device's own setting says:
+ * the phone's light and dark ("system"), or this device's forced light or dark. The app puts its
+ * status bar, its bar icons and the paper behind the page on that paper, never on the phone's own
+ * light/dark; a forced dark paper on a light phone (or the reverse) keeps readable bar content.
+ */
+export const tellPaper = (paper: "system" | "light" | "dark") => {
+  if (!inApp()) return;
+  void nativeCall({ t: "paper", paper });
+};
+
+/**
+ * Predictive Back on Android (enableOnBackInvokedCallback): tells the Android shell whether Back
+ * currently has a layer or parent level to step back to (true) or is at the root level where
+ * Android's native predictive back-to-home gesture should take over (false).
+ */
+export const tellBack = (can: boolean) => {
+  if (nativeInfo()?.platform !== "android") return;
+  void nativeCall({ t: "back", can });
+};
+
 /** Why this phone gets no notifications, when it can't: a browser, the Android app (not yet), the iPhone app. */
 export const unsupportedKey = () => (!inApp() ? "notify.unsupported" : nativeInfo()?.platform === "android" ? "notify.android.later" : "notify.app.unavailable");

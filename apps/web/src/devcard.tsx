@@ -8,29 +8,34 @@ import { PhoneBlock, PhoneInfo, startInstall } from "./phone-use.tsx";
 import { ComputerBlock, ComputerInfo } from "./computer-use.tsx";
 import { Guard, HandsetBody, HandsetChip } from "./handset.tsx";
 import { updatingWords } from "./agent-progress.ts";
-import type { DeviceHarness, DeviceUpdate, DeviceVia, DeviceView, ReachWay } from "@ducter/protocol";
+import type { DeviceHarness, DeviceUpdate, DeviceVia, DeviceView, ExitView, ReachWay } from "@ducter/protocol";
 import { inApp } from "./native.ts";
 import { AppUpdateRow, androidAppVersion } from "./app-update.tsx";
-import { clientShape, computerKey, computerName, TRY_LIVE } from "@ducter/protocol";
+import { clientShape, computerKey, computerName, moreAccounts, TRY_LIVE } from "@ducter/protocol";
 import { changelogUrl } from "@ducter/protocol/src/version.ts";
 import { tidySize } from "@ducter/protocol/src/tidy.ts";
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
-import { BackRow, Btn, Chip, LinkBtn, CoinButton, DangerButton, Facts, Fold, ListRow, MoreButton, RenameTitle, SocketButton, Toggle } from "./controls.tsx";
+import { AddRow, BackRow, Btn, Chip, LinkBtn, CoinButton, DangerButton, Facts, Field, Fold, ListRow, MoreButton, RenameTitle, Seg, SocketButton, TextBox, Toggle, TextLink } from "./controls.tsx";
 import { Coin } from "./coin.tsx";
+import { noBrain, webOptIn } from "./partner-story.tsx";
 import { AboutComputer } from "./about-computer.tsx";
-import { ago, behind, harnessName, memWords, phaseLine as phaseWords, spoken } from "./format.ts";
+import { openKeep } from "./keep.tsx";
+import { ago, behind, harnessName, keepNames, memWords, phaseLine as phaseWords, spoken } from "./format.ts";
 import { agentBehind, agentRunning, androidApp, chipsFor, type ChipLook, type Client, lendWord, listWord, statusLine, versionFacts, viaText } from "./sheet.ts";
 import { attention, placeOf } from "./store.ts";
 import { disablePush } from "./push-client.ts";
 import { turnOnPush } from "./views.tsx";
 import { liveSize } from "./live.tsx";
 import { Mark, UpdateAllCard } from "./updateall.tsx";
+import { isWin, updateLine, updatableFromHere } from "./update-lines.ts";
 import { Qr } from "./phone.tsx";
+import { AnywhereInfo } from "./anywhere-info.tsx";
 import { AddDeviceRow, CopyLine, LendSheet } from "./lend.tsx";
 import { AgentRow, SetupAnswer, canSignOut } from "./agent-setup.tsx";
 import { MemOnDevice } from "./worker-mem.tsx";
+import { ACP, AcpAddPart, AcpCoinDetail } from "./devacp.tsx";
 import { MemAction } from "./mem-plugin.tsx";
 import { RecordsOnDevice } from "./worker-records.tsx";
 import { KeptKeys } from "./autofill.tsx";
@@ -43,18 +48,8 @@ const art = (n: string) => `app/art/${n}.webp`;
 // D690 (#280): the one line to run on a computer whose Ducter can't be updated from here: its
 // platform's installer, or the checkout's own update. A Windows worker from before this release
 // reports source although it is a compiled zip install, so it gets the installer, and self-update
-// works from then on.
-const updateLineSh = "curl -fsSL https://ducter.ai/install.sh | sh";
-const updateLinePs1 = `powershell -NoProfile -Command "irm https://ducter.ai/install.ps1 | iex"`;
-const isWin = (dv: DeviceView) => /^win/i.test(dv.platform ?? "");
-export function updateLine(dv: DeviceView): string {
-  const u = dv.update;
-  if (!u) return "";
-  if (u.how === "manual" || (u.how === "source" && isWin(dv))) return isWin(dv) ? updateLinePs1 : updateLineSh;
-  if (u.how === "source") return "git pull";
-  if (u.how === "app") return updateLineSh;
-  return "";
-}
+// works from then on. Batch C: the list row speaks only where the hero can't update the computer.
+export { updateLine };
 
 // D155: one computer, one card. The command line (and the app window on a computer that does
 // tasks) folds into its computer's card; alone, it stands as its computer, never "CLI on …".
@@ -175,8 +170,9 @@ export function DevicesSection({ open, setOpen }: { open: string | null; setOpen
       <UpdateAllCard />
       <div class="plist">
         {list.map((dv) => {
-          const w = listWord(A.L, dv, { persona: A.S.personaName, running: runningOn(dv) });
-          return <ListRow key={dv.id} art={deviceArt(dv)} name={dv.name} word={w.text} tone={w.tone} update={dv.update && behind(dv.update) ? t("devices.update_word") : undefined} onClick={() => setOpen(`dev:${dv.id}`)} />;
+          const w = listWord(A.L, dv, { persona: A.S.personaName, running: runningOn(dv), blind: !!A.settings && noBrain() });
+          // Batch C: only a computer the one 更新 can't reach speaks in its row; the others are in the hero.
+          return <ListRow key={dv.id} art={deviceArt(dv)} name={dv.name} word={w.text} tone={w.tone} update={dv.update && behind(dv.update) && !updatableFromHere(dv) ? t("devices.update_word") : undefined} onClick={() => setOpen(`dev:${dv.id}`)} />;
         })}
         {A.reach?.clients
           .filter((cl) => !f.hidden.has(cl.id))
@@ -203,7 +199,8 @@ export function DevicesSection({ open, setOpen }: { open: string | null; setOpen
         {A.settings && (
           <Toggle
             label={t("settings.versions.night")}
-            help={nightHelp(list, A.settings)}
+            // Settings pass 3: each computer's name stays whole (「MacBook / Air」 broke at 1180).
+            help={keepNames(nightHelp(list, A.settings))}
             how={t("settings.versions.night.how")}
             checked={!!A.settings.autoUpdate}
             onChange={(v) => A.setSettings({ autoUpdate: v })}
@@ -224,14 +221,18 @@ function upToDate(u: DeviceUpdate): string {
 /**
  * D690 (#280): the night's plan covers only the computers that update themselves (how "self");
  * the switch says which ones, so it never reads as "everything". An app, a source checkout or an
- * old one is named apart, and its row says how it updates.
+ * old one is named apart, and its row says how it updates. Off, there is no night plan to describe:
+ * it says what off means (Settings P3: a new version waits for 更新; "each row says how" pointed at rows that
+ * said nothing when every computer was current).
  */
 export function nightHelp(devices: DeviceView[], s: NonNullable<typeof A.settings>): string {
+  if (!s.autoUpdate) return t("settings.versions.night.off");
   const said = (xs: string[]) => xs.join(t("acct.sep"));
   const covered = devices.filter((d) => d.update?.how === "self").map((d) => d.name);
   if (!covered.length) return t("settings.versions.night.none");
   const others = devices.filter((d) => d.update && d.update.how !== "self").map((d) => d.name);
-  const tail = others.length ? t("settings.versions.night.others", said(others)) : "";
+  // D719's words, taken by the web (D870): one computer agrees in number.
+  const tail = others.length ? t(others.length === 1 ? "settings.versions.night.other1" : "settings.versions.night.others", said(others)) : "";
   return (s.quiet?.start ? t("settings.versions.night.quiet", s.quiet.start, s.quiet.end, said(covered)) : t("settings.versions.night.note", said(covered))) + tail;
 }
 
@@ -302,6 +303,12 @@ function DeviceSheet({ dv, folded, go }: { dv: DeviceView; folded: Client[]; go:
       <DucterLine dv={dv} />
       {/* D514: what Ducter tidied away here, one quiet line; nothing before the first. */}
       {dv.tidied && dv.tidied.count > 0 && <div class="dc-status dc-tidied">{A.L.t("card.tidied", dv.tidied.count, tidySize(dv.tidied.bytes))}</div>}
+      {/* D890: an Auto this computer serves isn't ready: one quiet line each, its name opens its page. */}
+      {(dv.notReady ?? []).map((x) => (
+        <div key={x.keepId} class="dc-status dc-notready">
+          <TextLink label={A.L.t("ready.device", x.title)} onClick={() => openKeep(x.keepId)} />
+        </div>
+      ))}
       {/* D538: what this computer measured of itself, and the person's rules about it. */}
       {dv.kind !== "phone" && <AboutComputer dv={dv} />}
       {/* D539: the keys Ducter keeps on this computer for its tasks here (names only), folded. */}
@@ -451,8 +458,19 @@ function CoinTray({ dv }: { dv: DeviceView }) {
   const arriving = (h: DeviceHarness) => h.setup?.phase === "installing" || h.setup?.phase === "queued";
   const shown = dv.harnesses.filter((h) => h.installed || arriving(h));
   const missing = dv.harnesses.filter((h) => !h.installed && !arriving(h));
-  const n = shown.length + (missing.length ? 1 : 0);
+  // D772: the socket is always there on a computer: an ACP agent on it is added from here
+  // even when every agent Ducter installs is already on it.
+  const socket = missing.length > 0 || dv.harnesses.length > 0;
+  const n = shown.length + (socket ? 1 : 0);
   const idx = open === "+" ? shown.length : shown.findIndex((h) => h.harness === open);
+  // D772: an ACP agent just added opens on its own tile (what it runs, and 打开 / Turn on).
+  useEffect(() => {
+    const s = ACP.select;
+    if (s?.device === dv.id && shown.some((h) => h.harness === s.id)) {
+      ACP.select = undefined;
+      setOpen(s.id);
+    }
+  });
   // D518: tiles are as wide as their names, so the notch points at the chosen tile where it is drawn.
   const tray = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<number | undefined>(undefined);
@@ -470,7 +488,8 @@ function CoinTray({ dv }: { dv: DeviceView }) {
         {shown.map((h) => {
           const name = harnessName(h.harness);
           const dot = agentBehind(h);
-          const label = spoken(A.L, name, dv.name, !h.loggedIn && t("coin.signed_out"), dot && t("agentv.available", h.latest));
+          // D772: an ACP agent is off until its Go, never "signed out".
+          const label = spoken(A.L, name, dv.name, !h.loggedIn && t(h.acp ? "acp.dev.off" : "coin.signed_out"), dot && t("agentv.available", h.latest));
           const k = `${dv.id}|${h.harness}`;
           return (
             <CoinButton
@@ -487,13 +506,13 @@ function CoinTray({ dv }: { dv: DeviceView }) {
             />
           );
         })}
-        {!!missing.length && <SocketButton label={t("coin.socket")} sel={open === "+"} onClick={() => setOpen(open === "+" ? "" : "+")} />}
+        {socket && <SocketButton label={t("coin.socket")} sel={open === "+"} onClick={() => setOpen(open === "+" ? "" : "+")} />}
       </div>
       {idx >= 0 && (
         <div class="dc-detail" style={{ "--notch": notch }}>
           {open === "+" ? (
             <>
-              <div class="ln">{t("coin.socket.there", dv.name)}</div>
+              {!!missing.length && <div class="ln">{t("coin.socket.there", dv.name)}</div>}
               {missing.map((h) => (
                 <AgentRow key={h.harness} dv={dv} h={h} />
               ))}
@@ -504,12 +523,31 @@ function CoinTray({ dv }: { dv: DeviceView }) {
               {missing.some((h) => h.trouble?.kind !== "coming") && (
                 <div class="ln small">{t(missing.some((h) => h.installable && h.harness !== "antigravity") ? "ag.where" : "coin.there", dv.name)}</div>
               )}
+              {/* D772: the ACP agents on this computer, added here like any other agent. */}
+              <AcpAddPart dv={dv} />
             </>
+          ) : shown[idx]!.acp ? (
+            <AcpCoinDetail dv={dv} h={shown[idx]!} />
           ) : (
             <CoinDetail dv={dv} h={shown[idx]!} />
           )}
         </div>
       )}
+    </>
+  );
+}
+
+/** D820 (where.md §21): an agent's other accounts on the home, under its own: who each is, its
+ *  limit, 移除; one being signed in shows its sign-in in place; then 另一个 {agent} 账号. */
+function OtherAccounts({ dv, h }: { dv: DeviceView; h: DeviceHarness }) {
+  if (!moreAccounts(h.harness) || h.billing === "usage") return null;
+  const mine = (dv.accounts ?? []).filter((x) => x.harness === h.harness);
+  return (
+    <>
+      {mine.map((x) => (
+        <AgentRow key={x.slot} dv={dv} h={x} />
+      ))}
+      {dv.state === "awake" && <AddRow flush label={t("loadout.acct.another", harnessName(h.harness))} help={t("loadout.acct.another.line")} onClick={() => A.agentSetup(dv.id, "login", { harness: h.harness, slot: "new" })} />}
     </>
   );
 }
@@ -589,7 +627,12 @@ function CoinDetail({ dv, h }: { dv: DeviceView; h: DeviceHarness }) {
           {(behindNow || retry) && dv.state === "awake" && <Btn kind="primary" size="sm" label={t(retry ? "agentv.retry" : "agentv.button")} about={name} onClick={() => A.updateAgent(dv.id, h.harness)} />}
         </div>
       )}
-      {A.settings && <Toggle label={t("loadout.acct.tasks")} checked={ready} onChange={(v) => A.setSettings({ taskAccounts: { ...(A.settings?.taskAccounts ?? {}), [h.harness]: { enabled: v } } })} />}
+      {A.settings && <Toggle label={t("loadout.acct.tasks")} checked={ready} onChange={(v) => A.setSettings({ taskAccounts: { [h.harness]: { enabled: v } } })} />}
+      {/* D868 (#469): an agent that can't keep the person's setup out of web pages takes
+          them only after its own switch, with what that lets it see said under it (D777's line moves here). */}
+      {A.settings && h.noWebTasks && <Toggle label={t("loadout.acct.web")} help={t("loadout.acct.web.help")} checked={webOptIn(h.harness)} onChange={(v) => A.setSettings({ taskAccounts: { [h.harness]: { web: v } } })} />}
+      {/* D820 (where.md §21): its other accounts here, each a row of its own, and one more. */}
+      {dv.home && <OtherAccounts dv={dv} h={h} />}
       {/* D416: an agent Ducter can sign out with its own sign-out (Antigravity). */}
       {canSignOut(h.harness) ? (
         dv.state === "awake" && <Btn kind="text" size="sm" label={t("ag.signout")} about={name} onClick={() => A.agentSetup(dv.id, "logout", { harness: h.harness })} />
@@ -666,6 +709,7 @@ function Chips({ dv, go }: { dv: DeviceView; go: (id: string) => void }) {
           {elsewhere(info) ? t(`ability.${info}.elsewhere`, elsewhere(info)!.name) : t(about(info))}
           {info === "call" && <div class="small sub">{t(look("call") === "fail" ? "ability.call.signed_out" : "ability.call.where")}</div>}
           {info === "web" && web?.where === "ducter" && web.state === "on" && !web.setup && <Sites dv={dv} />}
+          {info === "web" && <ExitBlock dv={dv} />}
           {info === "phone" && !elsewhere(info) && look(info) !== "later" && <PhoneInfo dv={dv} />}
           {info === "computer" && !elsewhere(info) && <ComputerInfo dv={dv} />}
           {info === "remote" && dv.home && <AnywhereInfo dv={dv} />}
@@ -673,113 +717,6 @@ function Chips({ dv, go }: { dv: DeviceView; go: (id: string) => void }) {
         </div>
       )}
     </>
-  );
-}
-
-const STEP_MARK = { todo: "queued", doing: "running", waiting: "waiting", done: "done", failed: "failed" } as const;
-
-/**
- * D228: 从外面连 / From outside in its ⓘ, on the home. Off: what it needs in one line and 让 Ducter
- * 帮我设好 (a task on the home sets up the person's own Cloudflare tunnel to their own domain). Being
- * set up: the steps, ticking by themselves, the sign-in link (and a QR to open on a phone), and the
- * task. On: the address, who gets in, where TLS ends; 关掉 asks once more and says the tunnel stays
- * in their Cloudflare account.
- */
-function AnywhereInfo({ dv }: { dv: DeviceView }) {
-  const [sure, setSure] = useState(false);
-  const any = A.reach?.anywhere;
-  const address = A.reach?.address;
-  const awake = dv.state === "awake";
-  const answer = A.anywhereAnswer && <div class="small sub any-why">{t(`anywhere.answer.${A.anywhereAnswer}`)}</div>;
-  if (!any) {
-    if (!awake) return null;
-    return (
-      <div class="dev-anywhere">
-        <div class="small">{t("anywhere.need")}</div>
-        <div class="small sub">{t("anywhere.setup.what")}</div>
-        {answer}
-        <div class="acts">
-          <Btn kind="primary" size="sm" label={t("anywhere.setup")} onClick={() => A.beginAnywhere()} />
-        </div>
-      </div>
-    );
-  }
-  if (any.state === "off")
-    return (
-      <div class="dev-anywhere">
-        <div class="small sub">{t("anywhere.kept", any.hostname ?? "")}</div>
-        {awake && (
-          <div class="acts">
-            <Btn kind="primary" size="sm" label={t("anywhere.turnOn")} onClick={() => A.anywhereOn(true)} />
-          </div>
-        )}
-      </div>
-    );
-  if (any.state === "setup" && any.setup) {
-    const s = any.setup;
-    const failed = s.steps.find((x) => x.state === "failed");
-    return (
-      <div class="dev-anywhere" aria-live="polite">
-        <div class="ua-list any-steps" role="list">
-          {s.steps.map((x) => (
-            <div key={x.id} class={`ua-row ${STEP_MARK[x.state]}`} role="listitem">
-              <Mark state={STEP_MARK[x.state]} />
-              <span class="ua-what">
-                <span class="ua-name">{x.id === "name" && !s.hostname ? t("anywhere.step.name.bare") : t(`anywhere.step.${x.id}`, s.hostname ?? "")}</span>
-              </span>
-              {x.id === "name" && x.state === "waiting" && <span class="ua-state waiting">{t("anywhere.go.wait")}</span>}
-              {x.state === "failed" && <span class="ua-state failed">{t(`anywhere.why.${x.reason ?? "failed"}`, s.hostname ?? "")}</span>}
-            </div>
-          ))}
-        </div>
-        {s.login && (
-          <div class="any-login">
-            <div class="small">{t(s.login.opened ? "anywhere.login.opened" : "anywhere.login.open")}</div>
-            <div class="any-login-row">
-              {!s.login.opened && s.login.qr && <Qr rows={s.login.qr} label={t("anywhere.login.qr")} />}
-              <div class="any-login-go">
-                <LinkBtn kind="primary" size="sm" href={s.login.url} label={t("anywhere.login.button")} />
-                {!s.login.opened && s.login.qr && <div class="small sub any-qr-note">{t("anywhere.login.qr")}</div>}
-              </div>
-            </div>
-          </div>
-        )}
-        {answer}
-        <div class="acts">
-          {failed && awake && <Btn kind="secondary" size="sm" label={t("anywhere.retry")} onClick={() => A.beginAnywhere()} />}
-          {s.taskId && <Btn kind="text" size="sm" label={t("anywhere.task")} onClick={() => A.openTaskPage(s.taskId!)} />}
-        </div>
-      </div>
-    );
-  }
-  if (any.state === "starting") return <div class="small sub">{t("anywhere.starting", any.hostname ?? "")}</div>;
-  if (any.state === "failed")
-    return (
-      <>
-        <div class="small sub">{t("anywhere.failed", t(`anywhere.why.${any.reason ?? "failed"}`, any.hostname ?? ""))}</div>
-        {awake && (
-          <div class="acts">
-            <Btn kind="secondary" size="sm" label={t("anywhere.retry")} onClick={() => A.anywhereOn(true)} />
-          </div>
-        )}
-      </>
-    );
-  const throughIt = !!address && typeof location === "object" && location.origin === new URL(address).origin;
-  return (
-    <div class="dev-anywhere">
-      {address && <code class="dev-cmd">{address}</code>}
-      <div class="small">{t("anywhere.who")}</div>
-      <div class="small sub">{t(any.how === "own" ? "anywhere.own" : "anywhere.edge")}</div>
-      {any.how !== "own" && awake && (
-        <>
-          {sure && <div class="small sub">{t(throughIt ? "anywhere.off.self" : "anywhere.off.note", dv.name)}</div>}
-          <div class="acts">
-            {sure && <Btn kind="secondary" size="sm" label={t("anywhere.keep")} onClick={() => setSure(false)} />}
-            {sure ? <DangerButton label={t("anywhere.off.sure")} onClick={() => (setSure(false), A.anywhereOn(false))} /> : <Btn kind="text" size="sm" label={t("anywhere.off")} onClick={() => setSure(true)} />}
-          </div>
-        </>
-      )}
-    </div>
   );
 }
 
@@ -838,6 +775,97 @@ function Sites({ dv }: { dv: DeviceView }) {
           <Btn kind="text" size="sm" label={t("sites.clear")} onClick={() => setClearing(true)} />
         ))}
       <ChromeSites />
+    </div>
+  );
+}
+
+/**
+ * D840 (issue #433): 出口 / Exit, under 上网 / Browse's ⓘ. Direct (the default) or through a
+ * proxy, for every site or only the listed ones. The setting is this computer's own (its
+ * browser-exit.json), read at each start of its Chrome; a change says 下次打开时生效 while it is
+ * running. A proxy's password is never here: it lives in 密码和银行卡 / Passwords & cards.
+ */
+function ExitBlock({ dv }: { dv: DeviceView }) {
+  const web = dv.abilities.find((a) => a.id === "web");
+  const mine = A.exit && (A.exit.device ?? "local") === dv.id ? A.exit : undefined;
+  const view: ExitView | undefined = mine?.exit ?? dv.exit;
+  const [mode, setMode] = useState<"direct" | "proxy">(view?.mode === "proxy" ? "proxy" : "direct");
+  const [address, setAddress] = useState(view?.proxy?.address ?? "");
+  const [scope, setScope] = useState<"listed" | "all">(view?.proxy?.scope === "all" ? "all" : "listed");
+  const [sites, setSites] = useState((view?.proxy?.sites ?? []).join("\n"));
+  // Ask each time this card opens: the answer also says whether its browser is running now.
+  useEffect(() => {
+    A.send({ t: "browser_exit", device: dv.id });
+  }, [dv.id]);
+  // The computer's own setting as it stands: a save's answer (or someone else's change) reseeds the form.
+  const seed = view ? `${view.mode}\u0000${view.proxy?.address ?? ""}\u0000${view.proxy?.scope ?? ""}\u0000${(view.proxy?.sites ?? []).join(",")}` : "";
+  useEffect(() => {
+    if (!view) return;
+    setMode(view.mode === "proxy" ? "proxy" : "direct");
+    setAddress(view.proxy?.address ?? "");
+    setScope(view.proxy?.scope === "all" ? "all" : "listed");
+    setSites((view.proxy?.sites ?? []).join("\n"));
+  }, [seed]);
+  if (web?.where !== "ducter" || web.state !== "on" || web.setup) return null;
+  // The Mac's browser is started by cua-driver, which takes no flags: said plainly, never a dead end.
+  if ((dv.platform ?? "").startsWith("darwin")) return <div class="small sub exit-block">{t("exit.later")}</div>;
+  const answer = mine && typeof mine.ok === "boolean" ? mine : undefined;
+  const shown = view?.proxy;
+  const same = mode === (view?.mode ?? "direct") && (mode === "direct" || (address === (shown?.address ?? "") && scope === (shown?.scope ?? "listed") && sites === (shown?.sites ?? []).join("\n")));
+  const canSave = mode === "proxy" ? !!address.trim() && !same : view?.mode === "proxy";
+  const hasUser = address.includes("@");
+  const kept = hasUser && !!shown?.passwordKept && shown.address === address.trim();
+  const running = view?.running;
+  return (
+    <div class="dev-web exit-block">
+      <div class="dev-sub">{t("exit.title")}</div>
+      <div class="small">{t("exit.about")}</div>
+      <Seg
+        label={t("exit.title")}
+        value={mode}
+        options={[
+          { v: "direct", label: t("exit.direct") },
+          { v: "proxy", label: t("exit.proxy") },
+        ]}
+        onPick={(v) => setMode(v)}
+      />
+      {mode === "proxy" && (
+        <>
+          <div class="small">{t("exit.address")}</div>
+          <Field value={address} label={t("exit.address")} placeholder={t("exit.address.ph")} onInput={setAddress} />
+          <Seg
+            label={t("exit.scope")}
+            value={scope}
+            options={[
+              { v: "listed", label: t("exit.scope.listed") },
+              { v: "all", label: t("exit.scope.all") },
+            ]}
+            onPick={(v) => setScope(v)}
+          />
+          {scope === "listed" ? (
+            <>
+              <div class="small">{t("exit.sites")}</div>
+              <TextBox value={sites} label={t("exit.sites")} class="exit-sites" onInput={setSites} />
+              <div class="small sub">{t("exit.sites.note")}</div>
+            </>
+          ) : (
+            <div class="small sub">{t("exit.scope.all.note")}</div>
+          )}
+          {hasUser && (
+            <div class="small sub">
+              {kept ? t("exit.password.kept") : t("exit.password.need")}{" "}
+              <TextLink label={t("exit.password.open")} onClick={() => A.openSettings("autofill")} />
+            </div>
+          )}
+        </>
+      )}
+      <div class="acts">
+        <Btn kind="primary" size="sm" label={t("exit.save")} disabled={!canSave} onClick={() => A.send({ t: "browser_exit", device: dv.id, exit: { mode, ...(mode === "proxy" ? { address: address.trim(), scope, sites: sites.split(/\s+/).filter(Boolean) } : {}) } })} />
+      </div>
+      {running && <div class="small sub">{t("exit.next")}</div>}
+      {answer?.ok === true && <div class="small ok" role="status">{t("exit.saved")}</div>}
+      {answer?.ok === false && <div class="small warn" role="alert">{t(`exit.why.${answer.problem ?? "failed"}`)}</div>}
+      <div class="small sub">{t("exit.stays")}</div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type { AgentModels, BridgeReceipt, DeviceHarness, DeviceUpdate, MemPlugin
 import { MEM_CONNECT_TOOLS, undomainedName } from "@ducter/protocol";
 import { compareVersions, isVersion } from "@ducter/protocol/src/version.ts";
 import type { Strings } from "./i18n.ts";
+import { runBreaks } from "./phrases.ts";
 import { words } from "@ducter/protocol/src/lang.ts";
 
 /** D619: how a sent message reads beside its time: 已送达 / Delivered while nobody has opened it,
@@ -143,15 +144,19 @@ export function deviceLabel(L: Strings, d: string | undefined): string {
 
 /**
  * D556, as the Mac's keepClauses: a sentence's Chinese words kept whole where a break reads worst.
- * A run of up to four characters stays together, and in a longer run the last four before a clause's
- * punctuation (or the end): never 「…后天到」 with 「期，」 next. Word joiners (U+2060), which every
- * browser honours; a long run still wraps anywhere else. Latin keeps its last two words together.
+ * D827: a run of Chinese breaks only between its phrases (phrases.ts: BudouX's model, never
+ * the platform's word segmenter, which split 时段 and 密钥), and only when it is longer than six
+ * characters: a short clause stays whole. Neither end of a run is ever one character alone, and
+ * before a clause's punctuation (or the end) its last four stay together: never 「…后天到」 with
+ * 「期，」 next. Inside a run, word joiners (U+2060) hold every other pair, which every browser
+ * honours under any word-break; a zero-width space marks each phrase break. Latin keeps its last
+ * two words together.
  */
 export function keepClauses(s: string): string {
   const rs = [...keepTokens(keepCounts(keepNames(s)))];
   const han = (c: string | undefined) => !!c && /\p{Script=Han}/u.test(c);
-  const punct = "\uff0c\u3002\uff1b\uff1a\uff1f\uff01\u3001";
   const gluePunct = "\uff0c\u3002\uff1b\uff1a\uff1f\uff01\u3001\uff09\u300d\u300f\u3011\u300b\u3009";
+  const breaks = runBreaks(rs.join(""));
   let out = "";
   for (let i = 0; i < rs.length; ) {
     let j = i;
@@ -164,17 +169,9 @@ export function keepClauses(s: string): string {
       if (!/\s/.test(ch) && i < rs.length && gluePunct.includes(rs[i]!)) out += "\u2060";
       continue;
     }
-    const end = j === rs.length || punct.includes(rs[j]!);
-    const n = j - i;
-    // D583: Settings sets keep-all (D561), so a long run had no break inside it and Chrome's emergency
-    // break fell anywhere: mid-word (\u7535 / \u8bdd) or before the clause's \u300c\u3002\u300d, alone on a line. A run over six
-    // now breaks only between its words (Intl.Segmenter, a zero-width space), and its kept tail starts
-    // at a word: the last word start at or before its last four characters.
-    const starts = n > 6 ? wordStarts(rs.slice(i, j).join("")) : [];
-    const tail = n <= 4 ? 0 : end && n > 6 ? Math.max(0, ...starts.filter((w) => w <= n - 4)) || n - 4 : end ? 0 : n;
-    for (let k = 0; k < n; k++) {
-      if (k > 0 && ((k < tail && starts.includes(k)) || (k === tail && n > 6))) out += "\u200b";
-      out += rs[i + k] + (k < n - 1 && k >= tail ? "\u2060" : "");
+    for (let k = i; k < j; k++) {
+      if (k > i) out += breaks.has(k) ? "\u200b" : "\u2060";
+      out += rs[k];
     }
     // D583: the clause's punctuation stays with its last character.
     if (j < rs.length && gluePunct.includes(rs[j]!)) out += "\u2060";
@@ -182,6 +179,17 @@ export function keepClauses(s: string): string {
   }
   // Latin: the last two words together (a no-break space), never one word alone on the last line.
   if (rs.length > 1 && !han(rs[rs.length - 1]) && !han(rs[rs.length - 2])) out = out.replace(/ (\S+)$/, "\u00a0$1");
+  // D855: a Latin word keeps the Chinese that follows it (「Obsidian 里」, 「ducter.ai 的」,
+  // 「Server 上」): the space between them never breaks, so a line ends at its clause's punctuation, not
+  // on a bare name with its particle on the next line (「GitHub、Obsidian / 里的待办」 at 390).
+  out = out.replace(/(?<=[A-Za-z0-9.)\]’'"%+])[ ](?=\p{Script=Han})/gu, "\u00a0");
+  // Settings 3: a clause that opens with a short word before a name or a number (「？在 Hetzner
+  // Server 上」, 「。还有 1 套外观」) keeps that word with it: a line never ends on a lone 在 or 还有.
+  out = out.replace(/(?<=(?:^|[，。；：？！、」）])(?:\p{Script=Han}[​⁠]?){1,3})[ ](?=[A-Za-z0-9])/gu, " ");
+  // D855: a short quoted phrase (「今天有什么安排」, at most ten characters) is said whole: its
+  // word breaks are kept shut, so a line breaks before the quote, never inside it (Accounts at 390).
+  // D857: a space inside it is a no-break one too, as the Mac's keepQuotes.
+  out = out.replace(/「[^」]{1,24}」/g, (q) => ([...q.replace(/[\u200b\u2060]/g, "")].length <= 12 ? q.replace(/\u200b/g, "\u2060").replace(/ /g, "\u00a0") : q));
   return out;
 }
 
@@ -190,7 +198,9 @@ export function keepClauses(s: string): string {
  *  so 「存进 Nowledge / Mem」 never splits the name across lines. English lines wrap as English. */
 export function keepNames(s: string): string {
   if (!/\p{Script=Han}/u.test(s)) return s;
-  return s.replace(/(?<![\w.'’-])[A-Z0-9][\w.+'’-]*(?: [A-Z0-9][\w.+'’-]*){1,2}(?![\w])/g, (name) => (name.length <= 24 ? name.replaceAll(" ", "\u00a0") : name));
+  // Settings sweep 2: a version (0.7.34) is a word of its own, never glued to the name before it:
+  // glued, "Nowledge Mem 0.7.34," was one chunk wider than a phone column and iOS Safari cut it at a dot.
+  return s.replace(/(?<![\w.'’-])[A-Z0-9][\w.+'’-]*(?: [A-Z0-9][\w.+'’-]*){1,2}(?![\w])/g, (name) => (name.length <= 24 ? name.replaceAll(" ", "\u00a0").replace(/\u00a0(?=\d+(?:\.\d+)+\b)/g, " ") : name));
 }
 
 /** D675 findings 10–14: a count and its measure word never break apart (「2 个密钥」, never 「2 / 个密钥」).
@@ -199,26 +209,12 @@ function keepCounts(s: string): string {
   return s.replace(/(\d)[ \t\u00a0]+(?=\p{Script=Han})/gu, "$1\u00a0");
 }
 
-/** D583: where Chinese words start in a run of Han characters (code point indexes, never 0), by the
- *  platform's own segmenter; none where it has none. */
-function wordStarts(run: string): number[] {
-  type Seg = new (l: string, o: { granularity: "word" }) => { segment(s: string): Iterable<{ index: number }> };
-  const Segmenter = (Intl as unknown as { Segmenter?: Seg }).Segmenter;
-  if (!Segmenter) return [];
-  const byUnit = new Map<number, number>();
-  let u = 0;
-  [...run].forEach((c, k) => (byUnit.set(u, k), (u += c.length)));
-  const at: number[] = [];
-  for (const seg of new Segmenter("zh", { granularity: "word" }).segment(run)) {
-    const k = byUnit.get(seg.index);
-    if (k) at.push(k);
-  }
-  return at;
-}
-
 /** D561, as the Mac's keepTokens: a short Latin token with a hyphen (GPT-6.2-Sol, gpt-5-codex) never breaks
  *  at its hyphen; word joiners (U+2060) around it. A long one (over 24) may still wrap there. */
 export function keepTokens(s: string): string {
+  // Settings sweep 2: a version stays whole. Safari on iOS broke 「0.7.34」 after 「0.7.」 in a row's
+  // line (Chrome never did); a word joiner on each side of a dot between digits holds it.
+  s = s.replace(/(\d)\.(?=\d)/g, "$1\u2060.\u2060");
   return s.replace(/[A-Za-z0-9][A-Za-z0-9._]*(?:-[A-Za-z0-9._]+)+/g, (tok) => (tok.length <= 24 ? tok.replaceAll("-", "\u2060-\u2060") : tok));
 }
 
@@ -236,7 +232,14 @@ export function firstClause(s: string): string {
 }
 
 export function harnessName(h: string): string {
-  return { "claude-code": "Claude Code", codex: "Codex", pi: "pi", "deepseek-harness": "DeepSeek Harness", antigravity: "Antigravity", cursor: "Cursor", devin: "Devin CLI", kimi: "Kimi Code CLI", opencode: "OpenCode", dim: "Dim" }[h] ?? h;
+  return { "claude-code": "Claude Code", codex: "Codex", pi: "pi", "deepseek-harness": "DeepSeek Harness", antigravity: "Antigravity", cursor: "Cursor", devin: "Devin CLI", kimi: "Kimi Code CLI", opencode: "OpenCode", dim: "Dim" }[h] ?? agentNames.get(h) ?? h;
+}
+
+/** D769: an ACP plugin agent is named by its plugin name, never its id (D763), wherever an
+ *  agent is named by id (the / list's "{agent}'s commands"); learned from the agents frame. */
+const agentNames = new Map<string, string>();
+export function noteAgentNames(rows: [string, string][]): void {
+  for (const [id, name] of rows) agentNames.set(id, name);
 }
 
 /** The words each agent lists its models with, learned from its lists (the computers' accounts, the

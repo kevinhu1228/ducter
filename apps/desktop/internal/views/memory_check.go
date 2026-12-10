@@ -193,6 +193,10 @@ func (a *App) memCheck(c *ui.Context) {
 					}
 				} else {
 					uiText(c, a.L.T("mem.check.contra")).FontSize(t.MD).FontWeight(600).TextColor(t.Ink).LineHeight(a.leading(1.4))
+					// D961 (#631): the partner read both first; what differs, under the heading.
+					if it.Differs != "" {
+						uiText(c, autospace(it.Differs)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(a.leading(1.5))
+					}
 					for i, p := range it.Pair {
 						when := "mem.check.earlier"
 						if i > 0 {
@@ -236,6 +240,10 @@ func (a *App) memRules(c *ui.Context) {
 	ps := &a.memPage
 	defer a.saidLine(c, "mem-rules")
 	a.group(c, "mem-rules", a.L.T("mem.rules.title"), "", func() {
+		// mem-pane: a list with nothing to draw has no tile column (D589 #3), its foot with it.
+		prev := a.settings.bareCol
+		a.settings.bareCol = true
+		defer func() { a.settings.bareCol = prev }()
 		for _, r := range m.Check.Rules {
 			r := r
 			if ps.ruleOff == r.ID {
@@ -250,12 +258,12 @@ func (a *App) memRules(c *ui.Context) {
 				}
 				continue
 			}
-			a.tileRow(c, "mrule:"+r.ID, nil, autospace(r.Title), autospace(r.Body), func() {
+			a.tileRowBare(c, "mrule:"+r.ID, nil, autospace(r.Title), autospace(r.Body), func() {
 				if a.quietButton(c, "mrule-off:"+r.ID, a.L.T("mem.rules.off"), r.Title, false, 0) {
 					ps.ruleOff = r.ID
 				}
 			})
 		}
-		a.footRow(c, "mem-rules", a.L.T("mem.rules.note", a.personaName()), nil)
+		a.footRow(c, "mem-rules", a.L.T("mem.rules.note"), nil)
 	})
 }

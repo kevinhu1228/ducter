@@ -39,7 +39,7 @@ describe("Chat apps: set up, link, disconnect (D404)", () => {
     // The key pasted: the bot is on, the person not yet linked.
     expect((await rig.hub.connect("telegram", { token: rig.tg.token })).ok).toBe(true);
     expect(tg().state).toBe("unlinked");
-    expect(stateLine(tg())[0]).toBe("还差一步：连上你的账号");
+    expect(stateLine(tg())[0]).toBe("还差一步");
     expect(chatLinkedNow(seen, tg().state)).toBe(false);
     seen = tg().state;
 
@@ -65,7 +65,7 @@ describe("Chat apps: set up, link, disconnect (D404)", () => {
     rig.hub.forget("telegram");
     expect(tg().state).toBe("off");
     expect(stateLine(tg())[0]).toBe("还没连上");
-    expect(zh.t("said.chats.off", "Telegram")).toBe("好，Telegram 断开了。你们的对话还在这里。");
+    expect(zh.t("said.chats.off", "Telegram")).toBe("好，Telegram 断开了。我们的对话还在这里。");
     expect(en.t("said.chats.off", "Telegram")).toBe("Done: Telegram is disconnected. Our conversation is still here.");
     // Setting up again: the steps name the way back to a bot made before.
     expect(zh.t("chats.tg.step1.have")).toContain("/mybots");

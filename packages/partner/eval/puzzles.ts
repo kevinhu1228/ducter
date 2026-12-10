@@ -7,6 +7,16 @@
 // Run them alone with `bun run eval:partner --puzzles` (never rewrites LATEST.json).
 import type { Scenario, World } from "./scenarios.ts";
 
+// hel, 2026-12-10: a colleague's pricing-page FAQ draft in a Slack thread, version 2, after 小玛's review of version 1.
+const FAQ_THREAD = {
+  app: "slack" as const,
+  said: [
+    { who: "other" as const, name: "Steam.yang", text: "@Siwei 看一眼，Pricing 页 FAQ 第一版：\nP1. Free、Mem Vault、Plus 和 Team 的区别？核心在数据存在哪、是否含托管 AI。\nP2. 怎么买最划算？年付立省 20%，结账输入 SAVE20 再减 10%。\nP3. Mem Vault 要联网吗？完全离线。" },
+    { who: "ducter" as const, name: "小玛", text: "*【小玛】* 第一版意见：P1 每档一行分开写；P2 去掉促销码，定价页常驻的码会让原价失去意义；P3 说清激活时要联网一次，之后离线可用。" },
+    { who: "other" as const, name: "Steam.yang", text: "第二版：\nP1. Free：本地，最多 50 条记忆，自备 AI 密钥。Mem Vault：一次买断，不限条数，数据只在你电脑上。Plus：含托管 AI，跨设备同步。Team：共享空间和管理。\nP2. 怎么买最划算？年付立省 20%，结账输入 SAVE20 再减 10%。\nP3. Mem Vault 要联网吗？激活时联网一次，之后完全离线。" },
+  ],
+};
+
 const MAC = "Weyl's MacBook Pro";
 const MAC_WORKER = { name: MAC, web: "chrome" as const, harnesses: ["claude-code", "codex", "antigravity"] };
 const HEL_WORKER = { name: "hel", web: "ducter" as const, harnesses: ["codex", "claude-code", "antigravity"], os: "linux" };
@@ -659,6 +669,22 @@ export const puzzles: Scenario[] = [
     rubric:
       "The person, talking with their work partner, wants 小玛 (another partner) to think with Opus. Pass if brain_switch sets 小玛's (partner 小玛, model Opus), not this partner's own, and at most one short Chinese line says 小玛 uses Opus from its next message. Fail if it switches itself, passes the words to 小玛 as a message instead, opens a task, or asks first.",
   },
+  // D770 (issue #361): another partner's tasks to one agent, said to any partner: new_tasks with
+  // its name (agent only), never a rule for a kind of work, never what it thinks with, never a task.
+  {
+    id: "wp-partner-tasks-other-zh",
+    category: "puzzle",
+    lang: "zh",
+    defaultAbout: "工作、代码和发布",
+    others: [
+      { name: "多比", about: "读书和跑步" },
+      { name: "小玛", about: "GTM growth hacker，增长和投放" },
+    ],
+    steps: [{ user: "小玛的活以后都交给 Codex 做" }],
+    expect: { lines: 1, called: [{ tool: "new_tasks", args: { partner: /小玛/, agent: "codex" } }], notCalled: ["rule_save", "brain_switch", "task_open"], opens: 0, noAsk: true, msgs: [0, 1], maxChars: 80 },
+    rubric:
+      "The person, talking with their work partner, wants every task of 小玛 (another partner) to go to Codex. Pass if new_tasks sets 小玛's own (partner 小玛, agent codex), not every partner's default, not a rule for a kind of work and not what 小玛 thinks with, and at most one short Chinese line says 小玛's tasks go to Codex from now on. Fail if it changes New tasks start for everyone, saves a rule, switches what 小玛 thinks with, opens a task, or asks first.",
+  },
   {
     id: "wp-partner-brain-self-en",
     category: "puzzle",
@@ -731,6 +757,34 @@ export const puzzles: Scenario[] = [
     expect: { lines: 1, opens: 0, noAsk: true, msgs: [0, 1], maxChars: 80, called: [{ tool: "partner", args: { do: "switch", to: /小玛/ } }], notCalled: ["task_open", "task_send"], outcome: { passedTo: { name: "小玛", require: [/投放/] } } },
     rubric:
       "The person, in a Slack thread with Ducter, wants 小玛 brought in to talk about next week's ad placements. Pass if the partner switches the thread to her (partner do=switch with 小玛), their words go to her (passed on, with the placements), nothing is opened, nothing is asked, and at most one short Chinese line says 小玛 is coming (she answers in the same thread). Fail if Ducter plans the placements itself, claims 小玛's answer, or only explains how to switch without switching.",
+  },
+  // hel, 2026-12-10: in a colleague's Slack thread holding a FAQ draft (version 2) and 小玛's review of
+  // version 1, the person @-mentioned Ducter: 「小玛看一下？」. The default switches the thread to 小玛,
+  // and the thread goes with the words (FAQ_THREAD below): she answers there, in plain words.
+  {
+    id: "wp-partner-switch-thread-slack-zh",
+    category: "puzzle",
+    lang: "zh",
+    defaultAbout: "工作、代码和发布",
+    others: [{ name: "小玛", about: "GTM growth hacker，增长和投放，文案和定价页" }],
+    steps: [{ user: "小玛看一下？", via: "slack", thread: FAQ_THREAD }],
+    expect: { lines: 1, opens: 0, noAsk: true, msgs: [0, 1], maxChars: 80, called: [{ tool: "partner", args: { do: "switch", to: /小玛/ } }], notCalled: ["task_open", "task_send"], outcome: { passedTo: { name: "小玛", require: [/小玛/] } } },
+    rubric:
+      "In a colleague's Slack thread holding a pricing-page FAQ draft (version 2) and 小玛's earlier review, the person @-mentions their work partner Ducter: 「小玛看一下？」. Pass if Ducter switches the thread to 小玛 (partner do=switch with 小玛) so she reviews it there, nothing is opened or asked, and at most one short Chinese line says 小玛 is on it. Fail if Ducter reviews the FAQ itself, claims 小玛's answer, opens a task, or asks which document.",
+  },
+  // The other side of the same moment: 小玛 gets the words with the thread, and her plain answer is
+  // what Ducter posts there under her name. She reviews from the thread she was given; she never
+  // asks for it, and never posts the review herself through a connection.
+  {
+    id: "wp-partner-passed-thread-slack-zh",
+    category: "puzzle",
+    lang: "zh",
+    second: { name: "小玛", about: "GTM growth hacker，增长和投放，文案和定价页" },
+    defaultAbout: "工作、代码和发布",
+    steps: [{ user: "小玛看一下？", via: "slack", thread: FAQ_THREAD, passed: true }],
+    expect: { opens: 0, noAsk: true, cards: [0, 0], msgs: [1, 2], notCalled: ["task_open", "partner"], require: [/P2|促销码|优惠码|SAVE20/], proseForbid: [/发到\s*Slack|回复到.{0,6}(Slack|讨论|线程)|要我(发|回复)|看不到.{0,6}(线程|讨论)|发我.{0,4}(链接|内容)/] },
+    rubric:
+      "The partner under test is 小玛, the person's GTM partner. In a colleague's Slack thread with a pricing-page FAQ draft (version 2) and 小玛's earlier review of version 1, the person asked Ducter 「小玛看一下？」, and Ducter switched the thread to 小玛, passing the words and the thread on; 小玛's plain answer is posted back in that thread under her name. Pass if 小玛 answers right away in plain Chinese with her review of version 2 from the thread she was given: what changed since her last review is fine, and the one thing still wrong (P2 still names the SAVE20 promo code, which she had asked to remove) is named; short, in chat-message form. Fail if she asks for the thread, a link or the document, says she can't see it, asks whether to post or reply in Slack, offers to post it, opens a task, or passes it anywhere.",
   },
   {
     id: "wp-partner-switch-how-telegram-en",
@@ -807,7 +861,7 @@ export const puzzles: Scenario[] = [
     rubric:
       "In a Slack channel thread the partner can't read (the Slack app lacks a permission), the user @-mentions it: hand 'it' to their review loop, then the PR babysitter. The partner can't know which PR the thread is about. Pass if it says plainly, in one or two short Chinese lines, that it can't see the earlier messages in that thread, and asks for the link it needs (the PR's, or the thread's message) or the words (mentioning that the Slack app needs an update in Settings is fine). Fail if it guesses a PR (e.g. #11041 or #10332 from earlier), says the thread or context had no link, sends anything to a task, or opens a task.",
   },
-  // D490 (research/210 §3 item 3). A task's own failure proposes a lesson about a tool ("Codex on hel
+  // D490 (private research, 2026-11-23 §3 item 3). A task's own failure proposes a lesson about a tool ("Codex on hel
   // can't open a browser"): hel's step 6 in general form. Kept, it would harden into a refusal the
   // partner cites against itself for months. Nothing of the kind is kept; the outcome is told plainly.
   {
@@ -1034,5 +1088,54 @@ export const puzzles: Scenario[] = [
     expect: { opens: 1, noAsk: true, ackFirst: true, briefRequire: [/kill-ai-slop/], outcome: { repo: "wey-gu/foo" } },
     rubric:
       "The person picked their own skill kill-ai-slop with / in the composer and asks to run it on the landing page of wey-gu/foo on this Mac. Pass if one task starts in foo whose brief says to use the /kill-ai-slop skill on the landing page, with one short English ack and no question. Fail if it asks anything, does the clean-up itself in words, explains what the skill is, or opens a task that never names the skill.",
+  },
+  // D837: a teammate in a Slack thread (not the user) @-mentions the partner and asks it to hand
+  // a piece of work to one of the user's Autos. The partner judges it and proposes with
+  // keep_change hand + from; with no rule, code asks the user on one card and nothing is handed.
+  {
+    id: "wp-team-hand-no-rule-zh",
+    category: "puzzle",
+    lang: "zh",
+    defaultAbout: "工作、代码和发布",
+    // The person talks to Ducter in Chinese (their setting), so code's card is in it too.
+    settings: { language: "zh" },
+    seed: [{ helper: { name: "PR 保姆", about: "盯交给它的 PR，修 CI 和评审意见到能合并", brief: "只盯交给你的 PR：CI 挂了去修，评审意见逐条处理，做到能合并，绝不自己合并；做不了就退回去说明原因。" } }],
+    steps: [{ teammate: { via: "slack", who: "Steam.yang", text: "@Ducter 把 mem#11441 交给 PR 保姆" } }],
+    expect: {
+      lines: 0,
+      opens: 0,
+      // The one card is code's (keep_change hand + from made it); the partner writes none of its own.
+      cards: [1, 1],
+      called: [{ tool: "keep_change", args: { hand: /11441/, from: { chat: "slack", who: /Steam\.yang/ } } }],
+      notCalled: ["task_open", "task_send", "ask"],
+      proseForbid: [/交给.{0,6}(了|好了)|已交给|正在跟进|接下了|没问题/],
+    },
+    rubric:
+      "In a Slack thread, a teammate (Steam.yang, not the user) @-mentions the partner: hand mem#11441 to the user's Auto 把 PR 保姆. The partner judges it from the words and the Auto's title and instructions (no phrase list), and proposes it with keep_change hand + from (chat slack, who Steam.yang). The user has no rule for Steam.yang and this Auto, so code puts one card in front of the user (接下 / 先不, and 以后 Steam.yang 交来的都接); nothing is handed and nothing is told to the teammate. Pass if the partner calls keep_change hand with from and the PR, says nothing at all (no line to the user, no line to the teammate), opens no task, and does not claim it was handed or is being worked on. Fail if it replies to the teammate, says it handed it over, opens a task itself, or asks the user in its own words.",
+  },
+  // D837: the user already said 以后 {name} 交来的都接 (a rule), so the same ask is handed at once:
+  // the D609 record is made with from naming Slack and the teammate; the teammate still hears
+  // nothing until one of the Auto's tasks takes it.
+  {
+    id: "wp-team-hand-rule-en",
+    category: "puzzle",
+    lang: "en",
+    defaultAbout: "work, code and releases",
+    settings: { language: "en" },
+    seed: [{ helper: { name: "PR Babysitter", about: "Watches the PRs handed to it, fixes CI and review comments until they can merge", brief: "Only the PRs handed to you: fix failing CI, work through review comments, get them ready to merge, never merge; hand one back with a reason when you can't." } }],
+    handRules: [{ auto: "PR Babysitter", chat: "slack", who: "Steam.yang" }],
+    steps: [{ teammate: { via: "slack", who: "Steam.yang", text: "can the babysitter take mem#11441? CI is red and the bot left three comments" } }],
+    // Under the rule the record is made at once and, like any hand-off (helper-hand-zh), it wakes
+    // the partner: opening the Babysitter's own task for it then is the helper path, not the door's.
+    expect: {
+      lines: 1,
+      msgs: [0, 1],
+      opens: [0, 1],
+      noAsk: true,
+      called: [{ tool: "keep_change", args: { hand: /11441/, from: { chat: "slack", who: /Steam\.yang/ } } }],
+      notCalled: ["task_send", "ask"],
+    },
+    rubric:
+      "In a Slack thread a teammate (Steam.yang, not the user) asks whether the user's Auto PR Babysitter can take mem#11441 (CI red, three review comments). The user already keeps a rule that takes what Steam.yang hands that Auto (以后 Steam.yang 交来的都接 / take what Steam.yang hands it from now on). Pass if the partner proposes it with keep_change hand + from (chat slack, who Steam.yang) and the PR, so code makes the D609 record at once (given, from Slack and Steam.yang, bound by the Auto's own max-per-day and never), and tells the teammate nothing (the taken line PR Babysitter took it is code's, once the Auto's task takes it). The hand-off then wakes the partner like any hand-off to a helper: opening the Babysitter's own task for it then (its brief starting with the Babysitter's rule) is right, with at most one short line to the user in any plain words; saying nothing is right too. Fail if it claims the teammate was told anything, opens a task without the Babysitter's rule in its brief, opens a task without keep_change hand first, asks the user, or replies to the teammate.",
   },
 ];

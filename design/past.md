@@ -77,13 +77,13 @@ Hover (or the keys on it) lifts the card 2 pt with a deeper drop, and shows its 
 | Action | What it does |
 |---|---|
 | Open (click the card) | The task as it is, read-only until you write to it (the opened task, D152) |
-| **接着做 / Continue** | The same task goes back to work and opens: its own session resumed when the agent still has it; otherwise a new session in the same task from its brief and saved progress (the runner's resume-or-seed); a worktree removed after a merge comes back from its branch; a task on a computer that is away says so and starts when it is back. Still on hand: **打开 / Open** instead |
+| **接着做 / Continue** | The same task goes back to work and opens: its own session resumed when the agent still has it; otherwise a new session in the same task from its brief and saved progress (the runner's resume-or-seed); a worktree removed after a merge comes back from its branch, except that work already in its base (its PR merged) carries on from the base as it is now, on a new branch, its working copy never reset (D908, `tidy.md`); a task on a computer that is away says so and starts when it is back. Still on hand: **打开 / Open** instead |
 | **换一个 agent 接着做 / Continue with another agent** | The ⋯ menu: the same, with another agent; the saved progress goes over (D89's switch) |
 | **带着它开新任务 / New task from this** | New task opens at the same place with a chip **带着「{name}」的发现 / With what "{name}" found**; the new task's brief is the person's words, then that task's reports, branch and files. The chip can be removed |
 | **标记 / Mark** | The marks popover |
 | **从这一步开新任务 / New task from this step** (D391) | On a step in 停在哪儿 / Where it stopped, or 从某一步开新任务… in the foot: a new task does that step again from what led up to it, its code from the last commit before it, any agent; the original stays (`sessions.md`) |
 
-A task brought in from another app (D651, research/246) offers **打开 / Open** and
+A task brought in from another app (D651, private research, 2026-11-28) offers **打开 / Open** and
 **带着它开新任务 / New task from this** only: never Continue, Continue with another agent, or a
 redo, because Ducter holds a copy and the conversation lives in the other app.
 
@@ -148,11 +148,14 @@ name, one state line (**{cadence} · 下次 {time}**, **每 45 分钟看一次 �
 pebbles in the state colours (done and it happened green, didn't work red, skipped an outline,
 looked yellow, running blue and breathing); a pebble opens its run. Sections: 待你处理, 正在跑,
 **等下一次 / Up next** (soonest first), **暂停了 / Paused**. A paused card is calmer: muted ink, its
-pebble settled 2 pt; it lifts back on resume.
+pebble settled 2 pt; it lifts back on resume. A kept wait or a paused-until never outlives the
+work it was for: an entry whose task is over or gone, or whose loop ended, is pruned from
+`paused.json` at start and on every sweep, so nothing is armed again for a task that finished
+any other way than resume (`core/src/ongoing.ts`, D947).
 
 | Gesture | Routine | Task resting on a wait |
 |---|---|---|
-| **暂停 / Pause** ▾ 1 小时 · 明天早上 · 一周 · 直到我恢复 | the routine's own pause; the time kept beside it | its waits end and are kept as they were (`paused.json`) |
+| **暂停 / Pause** ▾ 1 小时 · 明天早上 · 一周 · 直到我恢复 | the routine's own pause; the time kept beside it | its waits end and are kept as they were (`paused.json`), pruned once the task ends (D947) |
 | **恢复 / Resume** | resumes; also by itself at the time | the same waits armed again |
 | **现在跑一次 / Run now** · **现在就去看一次 / Check now** | one run now (also while paused) | one look now |
 | **改时间 / Change when** | every day, weekdays, every week, every few hours, and the time | (a wait keeps its own pace) |
@@ -165,7 +168,11 @@ A task that rests on its own wait between rounds ("每 45 分钟 review 一轮",
 is a **loop**: Ducter keeps it (`core/src/loops.ts`, a `task_loop` record on the task's stream,
 rebuilt on every start), not the agent's habit of calling `wait_for` again. It is known from the
 person's words in the brief (每 45 分钟, 每天, 一直, every morning, keep checking) when it first
-rests on its own wait, or from its rounds (it rested again after a wake). Then:
+rests on its own wait, or from its rounds (it rested on its own **timer** again after a wake).
+A wait for something outside (a check, an event, a judge: "#13279 合并或关闭") re-armed after a wake is
+still the task's own wait, never rounds, so it never becomes an Auto (D970,
+research/311). A done step while the task still rests on such a wait leaves it 等结果 on that wait, which
+ends it when it holds. Then:
 
 - **Only the person ends it**: dropping the task, **结束 / End** on its card, "别跑了" through the
   partner (`routine_change end`), or a stop said to the task itself; or the end condition they
@@ -182,6 +189,14 @@ rests on its own wait, or from its rounds (it rested again after a wake). Then:
   "asleep" card). The card closes by itself (不用回了 / No answer needed now) once that is no longer
   so: the round started, a round worked, the loop or its task ended (D481). An agent out of
   allowance says nothing more: D297's wait carries on at the reset.
+- **Waiting on a person, its own clock stays quiet (D982).** When the task's own plain
+  timer comes due while the task waits on a person (a card of it open in Ducter, or, for an Auto's
+  run, an ask in its thread that no word has answered), the timer is held and the person's answer
+  wakes it. A safety wake stays: the held timer fires after 30 min, the next one held after 60, then
+  120, and every 120 after that, until the wait on the person ends. State, never words: a wait on a
+  machine (a check, an event, a judge: CI, a build, a merge), **现在跑一次 / Run it now** and a wait
+  for an agent's allowance are never held. (hel 2026-12-09: mem-release's 5-minute timer woke the
+  model 48 times overnight while the author slept, research/314 D4.)
 - **A round that only runs long is never said from the time alone (D481, principle 21).** Past
   three rhythms (at least two hours) the keeper hands the partner the round's facts (a `mend` of
   class `round`: when it began, its rhythm, how long its earlier rounds took, its latest steps,
@@ -230,12 +245,12 @@ talking (`routine_change`: pause, resume, run now, every, end). `#ongoing` opens
   marked; 改时间 opens its own small sheet at the ⋯ (a time field has no place in a menu); 打开,
   标记, then 结束 in the failed ink.
 
-## 从别的 app 带进来的 / Brought in from another app (D651, research/246)
+## 从别的 app 带进来的 / Brought in from another app (D651, private research, 2026-11-28)
 
 Leaving an agent app shouldn't mean leaving its months of conversations. A reader prints
 `ducter-import/1` (JSON lines: a source, threads, messages, what was skipped, an end) and
 `reader | ducter import -` copies them in as read-only past tasks. The format, its limits and how
-to write a reader are in `docs/import.md`; the evidence and the mapping are in `research/246`.
+to write a reader are in `docs/import.md`; the evidence and the mapping are in `(private research, 2026-11-28)`.
 
 - **Checked once.** The validator in `packages/core/src/imports/format.ts` is the only reader of
   the format: types, order, 256 KB a message, 200 characters a title, 20,000 messages a thread a
@@ -339,10 +354,11 @@ same conversation in Ducter.** Where they live and what their records say: `rese
   what the session said, D282's condensed start; also the fallback when the agent refuses the
   resume), and **不再显示 {agent} 的 / Don't show {agent} here** (for good, on the home; the
   section's last line **不显示的：{agents} / Not shown: {agents}** with **再显示 / Show again**).
-- **Still open where the person runs it** (D376): never carried on. Claude Code keeps one file per
-  running process (`sessions/<pid>.json`, with the session's id): a live one says **它还在 {agent}
-  里开着。先在那边退出（/exit），再在这里接着做。 / It's still open in {agent}. Close it there first
-  (/exit), then carry it on here.** A session written in the last two minutes (Codex and pi keep no
+- **Still open where the person runs it** (D376): never carried on while open. Claude Code keeps one file per
+  running process (`sessions/<pid>.json`, with the session's id): a live one is never a dead end
+  (D809, `hand-to-ducter.md`): the card says **还在 {agent} 里开着 / Still open in {agent}** and its button
+  becomes **等你在那边退出就接上 / Pick it up when you close it there**; once tapped, **等你退出就接上 /
+  Picked up when you close it**, Tasks shows the wait, and it is carried on when it closes there. A session written in the last two minutes (Codex and pi keep no
   such file) says once **{agent} 刚刚还在写它。那边关掉了的话，再试一次。 / {agent} wrote to it a
   moment ago. If it's closed there, try again.**, and goes when asked again within 10 minutes.
 - **From the conversation** (D376): "接着我终端里那个 Claude 在做的" finds it with the same reader
@@ -364,5 +380,8 @@ same conversation in Ducter.** Where they live and what their records say: `rese
   the partner's whole answer is **你最近在 {computer} 上用过 {agents}，那台电脑上的记录我还没读过。在
   「你的设备」里打开 {computer}，点「读它们留下的记录」，我就去找。** The first-look line names the
   computers whose records it read, once per computer.
+- **Handed over from inside** (D809, `hand-to-ducter.md`): a conversation that ran `ducter take` is
+  carried on by itself when it closes, with its own hand-over note as the task's brief and first
+  checkpoint; one too large to resume (200 MB) is carried on from its own compaction summary.
 - **Not here yet:** a computer for tasks' sessions in Past tasks' list (the conversation only, D377),
   New task from an outside session.

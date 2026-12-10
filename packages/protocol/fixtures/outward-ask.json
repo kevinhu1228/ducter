@@ -1,5 +1,5 @@
 {
-  "about": "D746: the words of a card whose Go would reach other people. Read by packages/protocol/test/outward-ask.test.ts and apps/desktop/internal/store/outward_ask_test.go, so the TypeScript predicate and its Go port can never disagree.",
+  "about": "D984: the words of a card whose Go would reach other people. Read by packages/protocol/test/outward-ask.test.ts and apps/desktop/internal/store/outward_ask_test.go, so the TypeScript predicate and its Go port can never disagree.",
   "cases": [
     {
       "question": "现在把分支推上去并开 PR 吗？",

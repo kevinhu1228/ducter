@@ -75,6 +75,9 @@ func (a *App) keepEditSync(id string) {
 						e.status, e.statusFull = f, false
 					}
 				}
+			} else if e.saving == "groups" {
+				// D893: the picker's refusal in the person's words.
+				e.err, e.errAt = a.groupErr(f.Error), e.saving
 			} else {
 				e.err, e.errAt = a.L.T("keep.edit.failed", f.Error), e.saving
 			}
@@ -181,9 +184,15 @@ func (a *App) keepEditInline(field, v string) string {
 
 // keepEditSentence is one change said in words, never an arrow (D533):
 // 你把每 45 分钟一轮改成了每小时一轮 / You changed every 45 minutes to every hour.
-func (a *App) keepEditSentence(by string, e protocol.KeepEdit) string {
+func (a *App) keepEditSentence(by string, e protocol.KeepEdit, file ...*protocol.KeepEditFile) string {
 	who := a.L.T("keep.edit.you")
-	if by != "you" {
+	switch {
+	case by == "file" && len(file) > 0 && file[0] != nil && file[0].Commit != "":
+		// D829: a change the Keep's file made names its commit.
+		who = a.L.T("keep.edit.file", file[0].Commit)
+	case by == "file":
+		who = a.L.T("keep.edit.fileNoCommit")
+	case by != "you":
 		who = a.S.PersonaName
 	}
 	shown := e.Field == "speaks" || e.Field == "until" || e.Field == "limits" || e.Field == "where" || e.Field == "agent"
@@ -204,9 +213,19 @@ func (a *App) keepEditSentence(by string, e protocol.KeepEdit) string {
 // keepEditLines is a change among the rounds, one sentence per field (core
 // already took undone ones away and folded close ones together).
 func (a *App) keepEditLines(ed *protocol.KeepEditLine) []string {
+	// D829: bound to a file, or its file deleted (it stopped): one line each.
+	if f := ed.File; f != nil && f.Bound != nil {
+		return []string{a.L.T("keep.file.bound", f.Bound.Repo, f.Bound.Path)}
+	}
+	if f := ed.File; f != nil && f.Gone {
+		if f.Commit != "" {
+			return []string{a.L.T("keep.file.gone", f.Commit)}
+		}
+		return []string{a.L.T("keep.file.goneNoCommit")}
+	}
 	var out []string
 	for _, e := range ed.Edits {
-		out = append(out, a.keepEditSentence(ed.By, e))
+		out = append(out, a.keepEditSentence(ed.By, e, ed.File))
 	}
 	return out
 }
@@ -289,7 +308,7 @@ func (a *App) keepPickers(k *protocol.KeepPage) (where []string, whereIDs []stri
 }
 
 // keepRules is 怎么照看 / How it runs: each rule a row that opens its own
-// control in place (D533), then 暂停 ▾, 立即运行 and 结束看守 (D592).
+// control in place (D533), then 暂停 ▾, 立即运行 and 结束 / End (D592).
 func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 	t := a.T
 	w := a.oh.keep.sideW
@@ -315,6 +334,10 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				case "at":
 					onlyArrives = false
 					wakes = append(wakes, keepFactParts(x.Words)...)
+					// D892: an inbox Auto's own times say what that round does.
+					if x.Does != "" {
+						wakes = append(wakes, x.Does)
+					}
 				default:
 					if x.Words != "" {
 						onlyArrives = false
@@ -328,6 +351,7 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				key, label string
 				values     []string
 				muted      string
+				soft       map[int]bool
 				can        bool
 				openIt     func()
 				editor     func()
@@ -336,6 +360,27 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 			}
 			cancel := func() { e.open, e.err, e.errAt = "", "", "" }
 			var rules []rule
+			// D829 (research/266): where its rules live and at which commit; the row opens the file.
+			// D831 (§5.5): one more quiet line under it says how it stands against that file.
+			if s := k.Spec; s != nil {
+				vals := []string{s.Repo, s.Path}
+				if s.Commit != "" {
+					vals = append(vals, a.L.T("keep.file.at", s.Commit))
+				}
+				note := a.specStanding(s)
+				muted := a.L.T("keep.file.how")
+				if len(note) == 0 && s.Standing == nil && s.Waits != "" {
+					muted = a.L.T("keep.file.waits." + s.Waits)
+				}
+				// A deleted file holds no rules to change: the standing line says so alone.
+				if st := s.Standing; st != nil && st.Kind == "paused" && st.Why == "fileDeleted" {
+					muted = ""
+				}
+				a.editRow(c, editRowOpts{key: "file", label: a.L.T("keep.rule.file"), values: vals, muted: muted, about: a.L.T("keep.rule.file"), href: s.URL, last: len(note) > 0})
+				if len(note) > 0 {
+					a.specNote(c, "file", note)
+				}
+			}
 
 			// 什么时候醒: a rhythm in minutes, or a clock (every day or weekday at a time).
 			wk := rule{key: "wakes", label: a.L.T("keep.rule.wakes"), values: wakes}
@@ -602,6 +647,40 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				rules = append(rules, r)
 			}
 
+			// D837: 以后 {name} 交来的都接 / Whatever {name} hands it: one quiet row per
+			// teammate, opened to remove it (the same grammar as every rule here).
+			for _, tr := range k.TakesFrom {
+				tr := tr
+				r := rule{key: "takes:" + tr.ID, label: a.L.T("keep.rule.takesFrom"), values: []string{a.L.T("keep.takesFrom", tr.Who)}, can: k.Life != "done" && k.Life != "stopped"}
+				r.openIt = func() {}
+				r.editor = func() {
+					uiText(c.Key("takes-note:"+tr.ID), a.L.T("keep.takesFrom", tr.Who)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(a.leading(1.45))
+				}
+				r.foot = func() {
+					ui.Row(c.Key("takes-foot:" + tr.ID)).Width(a.ctlAvail).Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
+						if a.quietDanger(c, "takes-rm:"+tr.ID, a.L.T("keep.takesFrom.remove"), tr.Who) {
+							a.keepSend(k, "takes:"+tr.ID, protocol.KeepChange{HandRuleRemove: tr.ID}, false)
+							e.open, e.err, e.errAt = "", "", ""
+						}
+						if a.buttonFor(c, a.L.T("keep.takesFrom.keep"), tr.Who, btnText, t.ControlSM, t.Surface) {
+							e.open, e.err, e.errAt = "", "", ""
+						}
+					})
+				}
+				rules = append(rules, r)
+			}
+
+			// D893: 群 / Chat groups: the channels whose people can hand it work; opened,
+			// the picker of Slack channels (「让群里的人直接交给它…」).
+			if k.Run == "perItem" && k.Groups != nil {
+				vals, soft := a.groupValues(k.Groups)
+				r := rule{key: "groups", label: a.L.T("keep.rule.groups"), values: vals, soft: soft, can: true}
+				r.openIt = func() { a.groupsOpen(k) }
+				r.editor = func() { a.groupsEditor(c, k) }
+				r.foot = func() { a.groupsFoot(c, k) }
+				rules = append(rules, r)
+			}
+
 			for i, r := range rules {
 				r := r
 				err := ""
@@ -609,7 +688,7 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 					err = e.err
 				}
 				a.editRow(c, editRowOpts{
-					key: r.key, label: r.label, values: r.values, muted: r.muted,
+					key: r.key, label: r.label, values: r.values, muted: r.muted, soft: r.soft,
 					can: r.can && k.Life != "done" && k.Life != "stopped", open: e.open == r.key, saving: e.saving == r.key,
 					foot: r.foot,
 					err:  err, about: r.label, last: i == len(rules)-1, editor: r.editor,
@@ -698,7 +777,7 @@ func (a *App) keepStatusLong(s string, w float32) bool {
 	return width > 2*w
 }
 
-// keepGestures are 暂停 ▾ (or 恢复), 立即运行 and, last and apart, 结束看守 with its ask (D592).
+// keepGestures are 暂停 ▾ (or 恢复), 立即运行 and, last and apart, 结束 / End with its ask (D592).
 func (a *App) keepGestures(c *ui.Context, k *protocol.KeepPage, onlyArrives bool) {
 	t := a.T
 	ks := &a.oh.keep
@@ -733,7 +812,7 @@ func (a *App) keepGestures(c *ui.Context, k *protocol.KeepPage, onlyArrives bool
 		if !busy && k.Life == "on" && !onlyArrives {
 			a.actKeepButton(c, "keep:"+k.ID+":look", a.L.T("keep.look"), a.L.T("keep.act.looking"), k.Title, btnSecondary, t.ControlSM, t.Surface, k.ID, "look_now", "")
 		}
-		// D592: 结束看守 ends it for good, so it is the destructive one, last, apart (D289, D583).
+		// D592: 结束 / End ends it for good, so it is the destructive one, last, apart (D289, D583).
 		ui.Box(c.Key("gap")).Grow(1)
 		if !busy && !ks.stop && a.quietDanger(c, "keep-stop", a.L.T("keep.stop"), k.Title) {
 			ks.stop = true

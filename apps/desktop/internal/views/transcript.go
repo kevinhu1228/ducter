@@ -253,11 +253,26 @@ var tolds = []struct {
 	{regexp.MustCompile(`^The user\b`), "other"},
 }
 
+var (
+	standInTold = regexp.MustCompile(`^Ducter answered this for the user from what they already said \("((?s:.*?))"\): ([^\n]+)`)
+	standInBack = regexp.MustCompile(`^The user took back the answer Ducter gave for them on your question \("([^\n]*?)"\)`)
+)
+
 // toldOf is what Ducter told the agent (D271), from a user-role line:
 // from "ducter" always is; an older line from the user is when its words
 // are one of Ducter's own. ok=false for the person's words.
 func toldOf(text, from string) (say, name string, ok bool) {
 	text = strings.TrimSpace(text)
+	// D967: the stand-in's answer as the task heard it, and its take-back (protocol transcript.ts).
+	if m := standInTold.FindStringSubmatch(text); m != nil {
+		if m[1] == "" {
+			return "standin_default", strings.TrimSpace(m[2]), true
+		}
+		return "standin", strings.TrimSpace(m[2]), true
+	}
+	if m := standInBack.FindStringSubmatch(text); m != nil {
+		return "standin_back", strings.TrimSpace(m[1]), true
+	}
 	for _, x := range tolds {
 		if m := x.re.FindStringSubmatch(text); m != nil {
 			if len(m) > 1 {
@@ -381,6 +396,26 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 		return Block{Say: "mend_" + str(obj("mend")["how"]), Name: str(obj("mend")["name"])}, true
 	case truthy(r["stall"]):
 		return Block{Say: "stalled"}, true
+	// D908: more words after the work was merged: from the
+	// latest base, or the working copy kept as it was.
+	case obj("freshBase") != nil:
+		fb := obj("freshBase")
+		switch str(fb["kept"]) {
+		case "":
+			return Block{Say: "fresh_base", Name: str(fb["base"])}, true
+		case "uncommitted":
+			return Block{Say: "fresh_base_kept", Name: str(fb["base"])}, true
+		case "unpushed":
+			return Block{Say: "fresh_base_kept_unpushed", Name: str(fb["base"])}, true
+		default:
+			return Block{Say: "fresh_base_kept_other", Name: str(fb["base"])}, true
+		}
+	// D804: picking up the last session took too long, so a new one carries on.
+	case r["fresh"] == "slow_open":
+		return Block{Say: "fresh_slow"}, true
+	// D809: a handed-over conversation too large to resume: a new session from its own summary.
+	case r["fresh"] == "large":
+		return Block{Say: "fresh_large"}, true
 	// D528: a round's designed fresh session is silent; only a refused resume is said.
 	case truthy(r["fresh"]) && r["fresh"] != "round":
 		return Block{Say: "fresh"}, true
@@ -399,6 +434,17 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 	case obj("retuned") != nil:
 		rt := obj("retuned")
 		return Block{Say: "retuned", Name: str(rt["model"]), Effort: str(rt["effort"])}, true
+	// D820 (where.md §21): the same agent on another of its accounts here.
+	case obj("accountMoved") != nil:
+		am := obj("accountMoved")
+		if w := str(am["who"]); w != "" {
+			return Block{Say: "account", Name: w}, true
+		}
+		agent := ""
+		if h := str(am["harness"]); h != "" {
+			agent = harnessName(h)
+		}
+		return Block{Say: "account_other", Name: agent}, true
 	// D157: another computer; D282: another agent.
 	case obj("moved") != nil:
 		return Block{Say: "moved", Name: str(obj("moved")["to"])}, true
@@ -418,7 +464,8 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 	case r["waits"] == "asleep" || r["waits"] == "unreachable":
 		return Block{Say: "waiting_device", Name: or(str(r["name"]), from(waitingForRe))}, true
 	case deliveryRe.MatchString(text):
-		return Block{Say: "error_delivery", Bad: true}, true
+		// #363: with why it didn't get through, said inline.
+		return Block{Say: "error_delivery", Bad: true, Cant: cantOfRaw(r["cant"])}, true
 	case startFailRe.MatchString(text):
 		// D472: each attempt says why it couldn't start, as the page does.
 		return Block{Say: "error_start", Bad: true, Cant: cantOfRaw(r["cant"])}, true
@@ -857,6 +904,11 @@ func promptOf(ev *protocol.LogEvent, briefed bool) (Block, bool) {
 		text := strings.TrimSpace(b.Text)
 		if text == "" && len(b.Media) == 0 {
 			return Block{}, false
+		}
+		// D813: in a subagent's own conversation, what the task's agent asked it opens each turn.
+		if b.From == "agent" {
+			t, full := clipWords(text)
+			return Block{K: "brief", Seq: ev.Seq, Text: t, Full: full, By: "agent"}, true
 		}
 		if b.From == "runner" || b.From == "" && (strings.HasPrefix(text, `Start the task "`) || strings.HasPrefix(text, "<brief>")) {
 			return Block{}, false // the runner's kickoff, not something anyone said

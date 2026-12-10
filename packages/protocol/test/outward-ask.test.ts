@@ -1,4 +1,4 @@
-// D746: what a card's Go would send to other people, read from its words. The Mac reads the same
+// D984: what a card's Go would send to other people, read from its words. The Mac reads the same
 // fixture in store/outward_ask_test.go, so the two ports can never disagree.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";

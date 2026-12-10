@@ -38,7 +38,7 @@ func TestMemStateRowsAt1150And1400(t *testing.T) {
 		memCase := func(name, state string, h *protocol.MemHealth, canRun bool, title, line, act string) {
 			cases = append(cases, c{name: name, tab: TabMemory, state: state, health: h, bridge: &protocol.BridgeView{State: "connected", Identity: "ducter", Home: "hel", Version: "0.10.121", CanRun: canRun}, title: title, line: line, act: act, head: true})
 		}
-		memCase("signed-out", "signed_out", &protocol.MemHealth{Issue: "signed_out"}, false, L.T("mem.health.signed_out"), L.T("mem.health.signed_out.line"), L.T("mem.health.signin"))
+		memCase("signed-out", "signed_out", &protocol.MemHealth{Issue: "signed_out"}, false, L.T("mem.health.signed_out"), L.T("bridge.mem.signin"), L.T("mem.health.signin"))
 		memCase("unreachable", "unreachable", &protocol.MemHealth{Issue: "unreachable"}, false, L.T("mem.health.unreachable", "hel"), L.T("mem.health.unreachable.line", "hel"), L.T("mem.health.again"))
 		memCase("old-update", "old", &protocol.MemHealth{Issue: "old"}, true, L.T("mem.health.old"), L.T("mem.health.old.line"), L.T("mem.health.old.go"))
 		memCase("old-elsewhere", "old_elsewhere", &protocol.MemHealth{Issue: "old"}, false, L.T("mem.health.old"), L.T("mem.health.old.elsewhere", "hel"), "")

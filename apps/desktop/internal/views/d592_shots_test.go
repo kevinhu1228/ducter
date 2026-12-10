@@ -17,7 +17,7 @@ import (
 )
 
 // D592: a Keep's page, its rule rows as buttons (at rest and hovered), its
-// gestures (暂停, 立即运行, and 结束看守 last, apart; then its ask), and the
+// gestures (暂停, 立即运行, and 结束 / End last, apart; then its ask), and the
 // last change's line under the card (two lines, then 展开), at 1150, with
 // 2x crops. A live run only, against the demo home:
 //
@@ -105,7 +105,7 @@ func TestD592Shots(t *testing.T) {
 		crop(name("said-hover-2x"), image.Rect(int(saidR.X)-24, int(saidR.Y)-20, int(saidR.X)+520, int(saidR.Y)+120))
 	}
 	h.tt.Move(2, 2)
-	// 结束看守's ask in place.
+	// 结束 / End's ask in place.
 	h.app.oh.keep.stop = true
 	settle()
 	crop(name("stop-ask-2x"), image.Rect(int(top.X)-30, int(pause.Y)-14, int(top.X)+340, int(pause.Y)+150))

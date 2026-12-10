@@ -1,4 +1,4 @@
-// research/248 phase 1 (D673): `ducter plugin check <dir> [--json]` for a theme plugin. The
+// (private research, 2026-11-28) phase 1 (D673): `ducter plugin check <dir> [--json]` for a theme plugin. The
 // check is the host's own gate — the same manifest and token validation an install runs — plus the
 // contrast floors on both papers. A missing token falls back to Pebble's value (the person's
 // brief); a pair under its floor is a failure, not a warning. Exit 0 all pass, 1 a failure, 2 a
@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { PLUGIN_FILE, PLUGIN_FORMAT_V1, PLUGIN_FORMAT_V2, RESERVED_KINDS } from "@ducter/protocol/src/plugins.ts";
+import { PLUGIN_FILE, PLUGIN_FORMAT_V1, PLUGIN_FORMAT_V2, RESERVED_KINDS, type PluginManifestV2 } from "@ducter/protocol/src/plugins.ts";
 import { contrast, contrastPairs, MOTION_ENTER, MOTION_PRESS, THEME_FORMAT } from "@ducter/protocol/src/theme.ts";
 import type { ThemeContrastPair, ThemeManifest } from "@ducter/protocol/src/theme.ts";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
@@ -146,7 +146,7 @@ export interface CheckOptions {
   platform?: NodeJS.Platform;
 }
 
-/** Checks any plugin folder: a look (ducter-plugin/2 theme) or an importer (ducter-plugin/1). */
+/** Checks any plugin folder: a look (ducter-plugin/2 theme), a connector (D941) or an importer (ducter-plugin/1). */
 export async function checkPlugin(dir: string, o: CheckOptions = {}): Promise<CheckResult> {
   let format: unknown;
   try {
@@ -156,16 +156,51 @@ export async function checkPlugin(dir: string, o: CheckOptions = {}): Promise<Ch
   }
   if (format === PLUGIN_FORMAT_V1) return checkImporter(dir, o);
   try {
-    readManifest(dir);
+    const r = readManifest(dir);
+    if (r.v2?.kind === "connector") return checkConnector(r.v2, dir);
   } catch (err) {
     // A manifest error names its field: `format` for a v2 importer (importers are ducter-plugin/1).
     const msg = (err as Error).message;
-    const field = fieldOf(msg);
+    const field = fieldOf(msg) ?? (/^(connector|permissions\.network)/.test(msg) ? msg.split(/[ :]/)[0] : undefined);
     if (field) return { ok: false, exit: 2, checks: [{ id: "manifest", ok: false, field, detail: msg }], summary: "nothing was checked: the manifest can't be read" };
   }
   const r = checkTheme(dir);
   if (r.ok && o.stream) r.checks.push({ id: "stream", ok: true, detail: "a look runs nothing; there is no stream to check" });
   return r;
+}
+
+/**
+ * D941: a connector plugin. The host's own gates: the manifest (the server's address, its host named
+ * in permissions.network, the sign-in kind; or, phase 2, the server it ships: its program in the
+ * folder) and the Ducter range. What the server can do is the server's to say, so nothing more is
+ * checked offline.
+ */
+export function checkConnector(m: PluginManifestV2, dir?: string): CheckResult {
+  const c = m.connector!;
+  const plugin = { id: m.id, kind: "connector", version: m.version, format: PLUGIN_FORMAT_V2 };
+  const checks: CheckItem[] = [{ id: "manifest", ok: true, detail: `${PLUGIN_FORMAT_V2} ${m.id} ${m.version} connector` }];
+  if ("url" in c.mcp) {
+    checks.push({ id: "connector", ok: true, detail: `${c.mcp.url}, sign-in ${c.auth}${c.dialect ? `, ${c.dialect}` : ""}; it reaches only ${(m.permissions.network ?? []).join(", ")}` });
+  } else {
+    const [first, second] = c.mcp.command;
+    // The program it starts: a file in the folder (`./server`), or the script Ducter's Bun runs.
+    const file = first === "bun" ? second : first;
+    const inFolder = !!dir && !!file && !file.startsWith("-") && existsSync(resolve(dir, file)) && !relative(resolve(dir), resolve(dir, file)).startsWith("..");
+    const reads = m.permissions.files?.read ?? [];
+    const hosts = m.permissions.network ?? [];
+    checks.push({
+      id: "connector",
+      ok: inFolder,
+      ...(inFolder ? {} : { field: "connector.mcp.command" }),
+      detail: inFolder
+        ? `runs \`${c.mcp.command.join(" ")}\` on this computer in its sandbox, sign-in ${c.auth}; reads ${reads.length ? reads.join(", ") : "only its own folder"}; ${hosts.length ? `goes online to ${hosts.join(", ")}` : "never goes online"}`
+        : `connector.mcp.command: ${file ?? "(nothing)"} isn't in the plugin's folder`,
+    });
+  }
+  if (hostRangeOk(m.ducter)) checks.push({ id: "ducter", ok: true, detail: `${m.ducter} covers ${DUCTER_VERSION}` });
+  else checks.push({ id: "ducter", ok: false, field: "ducter", detail: `ducter: ${m.ducter} doesn't cover this Ducter (${DUCTER_VERSION})` });
+  const failed = checks.filter((x) => !x.ok).length;
+  return { ok: failed === 0, exit: failed ? 1 : 0, plugin, checks, summary: `${failed} thing${failed === 1 ? "" : "s"} to fix` };
 }
 
 /** Checks one importer folder; with `stream`, runs it in the sandbox and reads what it printed. */

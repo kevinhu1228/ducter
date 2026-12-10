@@ -1,7 +1,9 @@
 package views
 
 import (
+	"encoding/json"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -40,7 +42,32 @@ const (
 
 // D622: the exact names the Feishu / Lark app asks for; the web card shows the same three.
 var feishuScopes = []string{"im:message.p2p_msg:readonly", "im:message:send_as_bot", "im:message:update"}
+
+// feishuGroupScopes is D884's extra line: a group (an @ of the partner there, a group
+// bound to an Auto's inbox), its pictures and files, its name, and people's tenant-wide user ID.
+// The same list as core's FEISHU_GROUP_SCOPES.
+var feishuGroupScopes = []string{"im:message.group_msg", "im:message:readonly", "im:chat:readonly", "contact:user.employee_id:readonly"}
 var feishuEvents = []string{"im.message.receive_v1"}
+
+// feishuScopesJSON is what the console's 批量导入/导出权限 / Batch import/export scopes
+// takes, in its documented shape (D885, research/235 §5); the web card
+// builds the same text. The group scopes only when the person chose groups: the first
+// waits for the admin's review, and an app for direct messages never waits on it.
+func feishuScopesJSON(groups bool) string {
+	tenant := append([]string{}, feishuScopes...)
+	if groups {
+		tenant = append(tenant, feishuGroupScopes...)
+	}
+	var v struct {
+		Scopes struct {
+			Tenant []string `json:"tenant"`
+			User   []string `json:"user"`
+		} `json:"scopes"`
+	}
+	v.Scopes.Tenant, v.Scopes.User = tenant, []string{}
+	b, _ := json.MarshalIndent(v, "", "  ")
+	return string(b)
+}
 
 // D687 (research/252): the "two pastes" apps, DingTalk and WeCom, from one table: their
 // steps (a sentence each), the console link (DingTalk has one; WeCom is set up in the WeCom app),
@@ -92,9 +119,16 @@ type chatsState struct {
 	bad        map[string]string // the last connect's refusal: token | network
 	code       map[string]protocol.ServerFrame
 	copied     bool
-	reCopied   bool   // D531: the reinstall row's Copy
-	manifest   bool   // the manifest's View is open
+	reCopied   bool // D531: the reinstall row's Copy
+	manifest   bool // the manifest's View is open
+	// D885: Feishu's step 2: groups chosen, its Copy pressed, its View open.
+	fsGroups   bool
+	fsCopied   bool
+	fsView     bool
 	forgetting string // D289: the app whose Disconnect asks in place
+	// D969: the TypeSafe key being pasted, and 移除密钥 asking in place.
+	decideKey string
+	decideAsk bool
 	// was is each app's state as last drawn, so becoming linked is answered once (D404).
 	was map[string]string
 	// open: the apps whose setup the person opened with 设置 / Set up (D365): an
@@ -173,9 +207,15 @@ func (a *App) chatsPanel(c *ui.Context) {
 			}
 			a.saidLine(c, "chat:"+v.Kind)
 		}
-		a.chatsResting(c, resting, len(resting) < len(f.Channels))
+		// Settings pass 4: 还能连上 only once an app is in use; one being set up is not in use yet.
+		inUse := false
+		for _, v := range f.Channels {
+			inUse = inUse || v.State != "off"
+		}
+		a.chatsResting(c, resting, inUse)
 	}
 	a.imessageGroup(c)
+	a.decideGroup(c)
 }
 
 // chatsResting is the apps never set up, one card titled 还能连上 / You can also connect (可以连上这些
@@ -193,12 +233,32 @@ func (a *App) chatsResting(c *ui.Context, vs []protocol.ChannelView, inUse bool)
 	a.group(c, "chats-more", title, "", func() {
 		for _, v := range vs {
 			name := a.chatName(v.Kind)
-			a.tileRow(c, "rest:"+v.Kind, func() { a.chatTile(c, v.Kind) }, name, a.chatWho(v), a.chatSetUp(c, v.Kind, name))
+			a.tileRow(c, "rest:"+v.Kind, func() { a.chatTile(c, v.Kind) }, name, a.chatWhere(v), a.chatSetUp(c, v.Kind, name))
 		}
 	})
 	for _, v := range vs {
 		a.saidLine(c, "chat:"+v.Kind)
 	}
+}
+
+// chatWhere is where to find the partner in this app: the resting row's four words (Batch E).
+func (a *App) chatWhere(v protocol.ChannelView) string {
+	switch v.Kind {
+	case "wechat":
+		return a.L.T("chats.wx.where")
+	case "slack":
+		return a.L.T("chats.sl.where")
+	case "feishu":
+		if v.Domain == "lark" {
+			return a.L.T("chats.fs.where.lark")
+		}
+		return a.L.T("chats.fs.where")
+	case "dingtalk":
+		return a.L.T("chats.dt.where")
+	case "wecom":
+		return a.L.T("chats.wc.where")
+	}
+	return a.L.T("chats.tg.where")
 }
 
 // chatWho is an app's trust line: who can see what is said through it.
@@ -337,7 +397,7 @@ func (a *App) chatResting(kind string, v protocol.ChannelView) bool {
 // chatSetUp is the resting row's one button: it opens the app's steps.
 func (a *App) chatSetUp(c *ui.Context, kind, name string) func() {
 	return func() {
-		if a.buttonFor(c, a.L.T("own.setup"), name, btnSecondary, a.T.ControlSM, a.T.Surface) {
+		if a.buttonFor(c, a.L.T("chats.connect"), name, btnSecondary, a.T.ControlSM, a.T.Surface) {
 			a.chats.open[kind] = true
 		}
 	}
@@ -496,8 +556,7 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 	a.chatGroup(c, "chat-"+v.Kind, name, func() {
 		line, tone := a.chatState(v)
 		if a.chatResting(v.Kind, v) {
-			a.chatHeadWith(c, v.Kind, name, line, tone, a.chatSetUp(c, v.Kind, name))
-			a.chatFoot(c, "rest:"+v.Kind, a.L.T(who), nil)
+			a.chatHeadWith(c, v.Kind, name, a.chatWhere(v), tone, a.chatSetUp(c, v.Kind, name))
 			return
 		}
 		a.chatHead(c, v.Kind, name, line, tone)
@@ -508,12 +567,46 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 		}
 		switch {
 		case v.State == "off" || (v.State == "cant_connect" && (v.Reason == "token" || ((v.Kind == "feishu" || v.Kind == "dingtalk" || v.Kind == "wecom") && v.Reason == "setup"))):
-			note := a.chatConnect(c, v.Kind, manifest, who)
-			a.chatFoot(c, "connect:"+v.Kind, a.L.T(note), func() { a.chatConnectButton(c, v.Kind) })
+			again := v.State == "cant_connect" && v.Reason == "token"
+			a.chatConnect(c, v.Kind, manifest, who, again)
+			if v.State == "cant_connect" {
+				// Settings pass 4: an app that was connected and stopped working can also be let go
+				// here, never a card whose only way out is a new key.
+				if a.chats.forgetting == v.Kind {
+					a.chatForgetAsk(c, v.Kind, name)
+					return
+				}
+				// Telegram's two new-key steps carry no trust line, so it stays in the last line, as on a
+				// connected app's card; the full steps say it in their first step.
+				footNote := ""
+				if again {
+					footNote = a.L.T(who)
+				}
+				a.chatFoot(c, "connect:"+v.Kind, footNote, func() {
+					// Only the last control ends on the right edge; the quiet one keeps its padding
+					// so it never touches 连上.
+					trail := a.settings.trailAlign
+					a.settings.trailAlign = false
+					if a.quietDanger(c, "chat-forget:"+v.Kind, a.L.T("chats.forget", name), name) {
+						a.chats.forgetting = v.Kind
+					}
+					a.settings.trailAlign = trail
+					a.chatConnectButton(c, v.Kind)
+				})
+				return
+			}
+			a.chatFoot(c, "connect:"+v.Kind, "", func() {
+				// Settings pass 4: steps opened by 设置 fold back to their row (以后再说 / Not now).
+				if !a.chats.busy[v.Kind] && a.buttonFor(c, a.L.T("chats.later"), name, btnText, t.ControlMD, t.Surface) {
+					delete(a.chats.open, v.Kind)
+					delete(a.chats.bad, v.Kind)
+				}
+				a.chatConnectButton(c, v.Kind)
+			})
 			return
 		}
 		if v.Reinstall {
-			a.chatReinstall(c, manifest)
+			a.chatReinstall(c, manifest, v.Scopes)
 		}
 		switch {
 		case v.State == "unlinked":
@@ -544,19 +637,38 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 			if v.Kind == "slack" {
 				goes = a.L.T("chats.sl.linked.goes") // D531: @-mentions in a channel too
 			}
+			if v.Kind == "feishu" {
+				goes = a.L.T("chats.fs.linked.goes") // D884: an @ in a group too, answered in a thread
+			}
 			a.chatRow(c, "linked:"+v.Kind, whoLine, goes, nil)
+		}
+		// D856: each channel the team's channels.md binds to an Auto, one plain line.
+		for _, b := range v.Bound {
+			b := b
+			// D930: only what is addressed to Ducter reaches the Auto, unless its wake reads every post.
+			key := "chats.sl.bound"
+			if v.Kind == "feishu" {
+				key = "chats.fs.bound" // a group, by its name: its messages, not posts
+			}
+			if b.Every {
+				key += ".every"
+			}
+			line := a.L.T(key, b.Channel, b.Auto)
+			a.chatRow(c, "bound:"+b.ID, line, "", func() {
+				// D857: 解除 is a quiet destructive action as the foot's 断开 Slack is (D289:
+				// the failed ink only under the pointer), and its words end on the card's one right
+				// edge where 断开 Slack's end (it stood a text button's padding in from it).
+				prev := a.settings.trailAlign
+				a.settings.trailAlign = true
+				if a.quietDanger(c, "unbind:"+b.ID, a.L.T("chats.sl.unbind"), line) {
+					a.send(protocol.ChannelUnbindReq{T: "channel_unbind", Kind: v.Kind, ID: b.ID})
+				}
+				a.settings.trailAlign = prev
+			})
 		}
 		// D289: a destructive action is quiet until hovered, and asks in place.
 		if a.chats.forgetting == v.Kind {
-			keep, forget := a.confirmRow(c, "chat-forget:"+v.Kind, a.L.T("chats.forget.ask", name), a.L.T("card.stop.keep"), a.L.T("chats.forget", name), name)
-			if keep {
-				a.chats.forgetting = ""
-			}
-			if forget {
-				a.chats.forgetting = ""
-				a.send(protocol.ChannelOpReq{T: "channel_forget", Kind: v.Kind})
-				a.say("chat:"+v.Kind, a.L.T("said.chats.off", name)) // D404
-			}
+			a.chatForgetAsk(c, v.Kind, name)
 			return
 		}
 		// D583: the link's quiet actions are one group in the foot, as a connection's on Accounts:
@@ -572,7 +684,22 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 	})
 }
 
-func (a *App) chatConnect(c *ui.Context, kind, manifest, who string) string {
+// chatForgetAsk is 断开 {app} asking in place (D289).
+func (a *App) chatForgetAsk(c *ui.Context, kind, name string) {
+	keep, forget := a.confirmRow(c, "chat-forget:"+kind, a.L.T("chats.forget.ask", name), a.L.T("card.stop.keep"), a.L.T("chats.forget", name), name)
+	if keep {
+		a.chats.forgetting = ""
+	}
+	if forget {
+		a.chats.forgetting = ""
+		a.send(protocol.ChannelOpReq{T: "channel_forget", Kind: kind})
+		a.say("chat:"+kind, a.L.T("said.chats.off", name)) // D404
+	}
+}
+
+// chatConnect is an app's steps. again: Telegram's bot is there and only its key stopped working,
+// so the steps are the two that get a new key (settings pass 4), never /newbot again.
+func (a *App) chatConnect(c *ui.Context, kind, manifest, who string, again bool) string {
 	t := a.T
 	s := &a.chats
 	tok, app := s.token[kind], s.app[kind]
@@ -587,7 +714,16 @@ func (a *App) chatConnect(c *ui.Context, kind, manifest, who string) string {
 		}
 	}
 	a.chatBody(c, "connect:"+kind, func() {
-		if kind == "telegram" {
+		if kind == "telegram" && again {
+			a.chatStep(c, 1, a.L.T("chats.tg.again"), func() {
+				if a.quietLink(c, "botfather", a.L.T("chats.tg.botfather"), a.L.T("chats.tg.botfather")) {
+					a.openLink(botFatherURL)
+				}
+			})
+			a.chatStep(c, 2, a.L.T("chats.tg.step3"), func() {
+				a.chatField(c, "chat-tg", a.L.T("chats.tg.key"), &tok, "123456789:AA…")
+			})
+		} else if kind == "telegram" {
 			a.chatStep(c, 1, a.L.T("chats.tg.step1"), func() {
 				ui.Row(c).Gap(t.S4).AlignItems(ui.Center).Children(func() {
 					a.chatChip(c, "/newbot", t.MonoSM)
@@ -596,6 +732,7 @@ func (a *App) chatConnect(c *ui.Context, kind, manifest, who string) string {
 					}
 				})
 				a.note(c, a.L.T("chats.tg.step1.have")) // D404: a bot made before keeps its key in BotFather
+				a.note(c, a.L.T(who))                   // Batch E: the privacy line waits in the first step
 			})
 			a.chatStep(c, 2, a.L.T("chats.tg.step2", a.personaName()), nil)
 			a.chatStep(c, 3, a.L.T("chats.tg.step3"), func() {
@@ -623,13 +760,48 @@ func (a *App) chatConnect(c *ui.Context, kind, manifest, who string) string {
 				if a.quietLink(c, "feishu-console", a.L.T(openLabel), a.L.T(openLabel)) {
 					a.openLink(openURL)
 				}
+				a.note(c, a.L.T(who))
 			})
+			// D885: one paste into the console's bulk import, never seven names found by hand.
 			a.chatStep(c, 2, a.L.T("chats.fs.step2"), func() {
-				ui.Column(c).Gap(t.S1).Children(func() {
-					for _, x := range feishuScopes {
-						a.chatChip(c, x, t.MonoSM)
+				a.note(c, a.L.T("chats.fs.use"))
+				use := []string{a.L.T("chats.fs.use.dm"), a.L.T("chats.fs.use.groups")}
+				sel := 0
+				if s.fsGroups {
+					sel = 1
+				}
+				if i := a.choices(c, "chat-fs-use", a.L.T("chats.fs.use"), use, sel); i >= 0 && (i == 1) != s.fsGroups {
+					s.fsGroups, s.fsCopied = i == 1, false
+				}
+				// What choosing groups costs, said beside the choice.
+				if s.fsGroups {
+					a.note(c, a.L.T("chats.fs.group.admin"))
+					a.note(c, a.L.T("chats.fs.group.add"))
+				}
+				scopes := feishuScopesJSON(s.fsGroups)
+				ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
+					label := a.L.T("chats.fs.copy")
+					if s.fsCopied {
+						label = a.L.T("chats.sl.copied")
+					}
+					if a.buttonFor(c, label, a.chatName("feishu"), btnSecondary, t.ControlSM, t.Surface) {
+						c.WriteClipboard(scopes)
+						s.fsCopied = true
+					}
+					view, chev := a.L.T("chats.sl.view"), 1
+					if s.fsView {
+						view, chev = a.L.T("chats.sl.hide"), 2
+					}
+					if a.quietButton(c, "chat-fs-scopes", view, a.L.T("chats.fs.copy"), false, chev) {
+						s.fsView = !s.fsView
 					}
 				})
+				if s.fsView {
+					// A dozen lines, read whole rather than scrolled (the web's .chats-manifest.whole).
+					ui.Column(c).Radius(t.RadiusSM).Background(t.SurfaceSunken).Children(func() {
+						uiText(c, scopes).Font(t.Mono).FontSize(t.XS).LineHeight(1.5).TextColor(t.InkSoft).Padding(t.S3, t.S4).Selectable()
+					})
+				}
 			})
 			a.chatStep(c, 3, a.L.T("chats.fs.step3"), func() {
 				ui.Column(c).Gap(t.S1).Children(func() {
@@ -661,6 +833,9 @@ func (a *App) chatConnect(c *ui.Context, kind, manifest, who string) string {
 						a.chatField(c, "chat-"+kind+"-id", a.L.T(spec.idLabel), &fsID, spec.idHolder, true)
 						a.chatField(c, "chat-"+kind+"-secret", a.L.T(spec.secretLabel), &fsSecret, spec.secretHolder)
 					}
+					if i == 0 {
+						a.note(c, a.L.T(who))
+					}
 				})
 			}
 		} else {
@@ -687,6 +862,7 @@ func (a *App) chatConnect(c *ui.Context, kind, manifest, who string) string {
 						uiText(c, manifest).Font(t.Mono).FontSize(t.XS).LineHeight(1.5).TextColor(t.InkSoft).Padding(t.S3, t.S4).Selectable()
 					})
 				}
+				a.note(c, a.L.T(who))
 			})
 			a.chatStep(c, 2, a.L.T("chats.sl.step2"), func() {
 				ui.Row(c).Gap(t.S4).AlignItems(ui.Center).Children(func() {
@@ -870,9 +1046,21 @@ func (a *App) slackFaceURL() string {
 
 // chatReinstall is D531's one plain line for a Slack app made before the
 // current manifest: what to do, and the new manifest one press away.
-func (a *App) chatReinstall(c *ui.Context, manifest string) {
+//
+// D933: with what Slack said is missing, the line names the
+// scopes, the events and the steps.
+func (a *App) chatReinstall(c *ui.Context, manifest string, scopes *protocol.ChannelScopes) {
 	t := a.T
-	a.chatRow(c, "reinstall:slack", a.L.T("chats.sl.re.title"), a.L.T("chats.sl.re.how"), func() {
+	how := a.L.T("chats.sl.re.how")
+	if scopes != nil && len(scopes.Missing) > 0 {
+		sep := a.L.T("chats.sl.re.sep")
+		if len(scopes.Events) > 0 {
+			how = a.L.T("chats.sl.re.scopes", strings.Join(scopes.Missing, sep), strings.Join(scopes.Events, sep))
+		} else {
+			how = a.L.T("chats.sl.re.scopes.noev", strings.Join(scopes.Missing, sep))
+		}
+	}
+	a.chatRow(c, "reinstall:slack", a.L.T("chats.sl.re.title"), how, func() {
 		label := a.L.T("chats.sl.copy")
 		if a.chats.reCopied {
 			label = a.L.T("chats.sl.copied")

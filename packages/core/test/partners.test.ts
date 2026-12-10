@@ -8,6 +8,7 @@ import { channelOf, isOtherChannel, needsAcross, nextLook, partnerNameProblem, p
 import { startCore, type Core } from "../src/core.ts";
 import { openLog } from "../src/log.ts";
 import { openPartners, PARTNERS_FILE } from "../src/partners.ts";
+import { PASS_MAX } from "../src/partner-tool.ts";
 import { decisionMessage, doneMessage } from "../src/push.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -72,7 +73,6 @@ test("a second partner is made with a name, a look and what it looks after, kept
   expect(b.ok && b.partner.look).toBe("plum");
   expect(b.ok && b.partner.figure).toBe("sprout");
   expect(partners.add({ name: "Leo" }).ok).toBe(true);
-  expect(partners.add({ name: "Ann" })).toEqual({ ok: false, error: "full" }); // four in all
   expect(partners.list().map((p) => p.name)).toEqual(["Ducter", "小家", "Mia", "Leo"]);
   expect(existsSync(join(dir, PARTNERS_FILE))).toBe(true);
   expect(JSON.parse(readFileSync(join(dir, PARTNERS_FILE), "utf8")).others).toHaveLength(3);
@@ -223,6 +223,56 @@ test("D513: with more than one partner the partners frame carries each one's las
   await home.until((f) => f.t === "partners" && f.partners[1]?.last?.text === "记下了，周六下午两点提醒你。", n);
 });
 
+test("#407: a partner's conversation is unread while its own newest words are past that conversation's read_receipt and the person's own words", () => {
+  const { log, partners } = rig();
+  partners.add({ name: "小家" });
+  expect(partners.unread("p2")).toBe(false); // nothing said yet
+  const mine = log.append({ stream: "channel:p2", origin: "user", kind: "user_msg", body: { text: "周六带小米看牙" } as Bodies["user_msg"] });
+  expect(partners.unread("p2")).toBe(false); // the person's own words are never news to them
+  const report = log.append({ stream: "channel:p2", origin: "partner", kind: "ai_msg", body: { text: "这周没有要你处理的。" } as Bodies["ai_msg"] });
+  expect(report.seq).toBeGreaterThan(mine.seq);
+  expect(partners.unread("p2")).toBe(true);
+  // Reading another conversation further never clears it: each is its own.
+  const other = log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: "好的" } as Bodies["ai_msg"] });
+  log.append({ stream: "channel", origin: "user", kind: "read_receipt", body: { upToSeq: other.seq } });
+  expect(partners.unread("p2")).toBe(true);
+  expect(partners.unread("default")).toBe(false);
+  // Its own receipt clears it; a question after it is new again.
+  log.append({ stream: "channel:p2", origin: "user", kind: "read_receipt", body: { upToSeq: report.seq } });
+  expect(partners.unread("p2")).toBe(false);
+  log.append({ stream: "channel:p2", origin: "partner", kind: "decision", body: { decisionId: "d1", question: "约周六 9:30 吗？", reversible: true } as Bodies["decision"] });
+  expect(partners.unread("p2")).toBe(true);
+  // The person answering from a chat app had read it there.
+  log.append({ stream: "channel:p2", origin: "user", kind: "user_msg", body: { text: "好", via: "telegram" } as Bodies["user_msg"] });
+  expect(partners.unread("p2")).toBe(false);
+  // A state that is no words (a job's status) is never news.
+  log.append({ stream: "channel:p2", origin: "system", kind: "job_status", body: { jobId: "j1", text: "在约", state: "running" } as Bodies["job_status"] });
+  expect(partners.unread("p2")).toBe(false);
+});
+
+test("#407: the partners frame carries unread for a conversation with new words, and a read in it takes it away", async () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, partners: true });
+  stops.push(() => core.stop());
+  core.setPartner({ onTrigger() {} });
+  expect(core.partners.add({ name: "小家", look: "sage" }).ok).toBe(true);
+  const home = await client(core);
+  const n = home.frames.length;
+  const said = core.log.append({ stream: "channel:p2", origin: "partner", kind: "ai_msg", body: { text: "这周没有要你处理的。" } as Bodies["ai_msg"] });
+  await home.until((f) => f.t === "partners" && f.partners[1]?.unread === true, n);
+  // Reading the default's conversation (this socket's) never clears p2's.
+  const m = home.frames.length;
+  home.send({ t: "read", upToSeq: said.seq + 5 });
+  await new Promise((r) => setTimeout(r, 60));
+  const after = home.frames.slice(m).filter((f) => f.t === "partners") as Extract<ServerFrame, { t: "partners" }>[];
+  for (const f of after) expect(f.partners[1]?.unread).toBe(true);
+  const family = await client(core, { persona: "p2" });
+  const k = home.frames.length;
+  family.send({ t: "read", upToSeq: said.seq });
+  await home.until((f) => f.t === "partners" && f.partners[1]?.unread === undefined, k);
+});
+
 test("each socket shows one partner's conversation; the other's words never reach it, and only the default's wake the default partner", async () => {
   const t = tempDir();
   stops.push(t.cleanup);
@@ -313,8 +363,10 @@ test("partner_add and partner_set over the socket: every socket hears the change
   a.send({ t: "partner_set", id: "p2", look: "sky", about: "孩子和看病", clientId: "k3" });
   expect(((await a.until((f) => f.t === "partners" && f.clientId === "k3")) as Extract<ServerFrame, { t: "partners" }>).partners[1]).toMatchObject({ look: "sky", about: "孩子和看病" });
   // D486: a removal: every socket hears it, and one that showed it shows the default's again.
+  // The hello's own partners frame shows p2. A broadcast of k3's change can still land after the
+  // hello was sent, showing this socket's earlier partner, so wait for the hello's, never the first.
   const n = await b.hi({ persona: "p2" });
-  expect((b.frames.slice(n).find((f) => f.t === "partners") as Extract<ServerFrame, { t: "partners" }>).shown).toBe("p2");
+  expect(await b.until((f) => f.t === "partners" && f.shown === "p2", n)).toMatchObject({ shown: "p2" });
   const b1 = b.frames.length;
   a.send({ t: "partner_remove", id: "p2", clientId: "k4" });
   expect(((await a.until((f) => f.t === "partners" && f.clientId === "k4")) as Extract<ServerFrame, { t: "partners" }>).partners.map((p) => p.id)).toEqual(["default"]);
@@ -356,6 +408,23 @@ test("D486: the partner tool makes a partner, passes the person's words into ano
 
   expect(await call({ do: "set", to: "小家", name: "家", about: "家里" })).toMatchObject({ ok: true, now: { name: "家", about: "家里" } });
   expect(await call({ do: "set", to: "Ducter", name: "X" })).toMatchObject({ ok: false });
+});
+
+test("issue #340: a language said in the chat sets Replies in, the same setting Settings shows", async () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, partners: true });
+  stops.push(() => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  const call = (args: object) => core.mcp.call({ role: "partner" }, "partner", args) as Promise<any>;
+  // "keep this conversation in Brazilian Portuguese": the model names the language; code checks the tag.
+  expect(await call({ do: "set", language: "pt_BR" })).toMatchObject({ ok: true, language: "pt-BR" });
+  expect(core.settings.get().language).toBe("pt-BR");
+  expect(await call({ do: "set", language: "not a language!" })).toMatchObject({ ok: false });
+  expect(core.settings.get().language).toBe("pt-BR");
+  // "just follow me again"
+  expect(await call({ do: "set", language: "auto" })).toMatchObject({ ok: true, language: "auto" });
+  expect(core.settings.get().language).toBe("auto");
 });
 
 test("a question in a second partner's conversation counts for every client, and a decision there shows only there", async () => {
@@ -402,6 +471,42 @@ test("D649: the partner tool switches a chat-app thread, and only from a chat ap
 
   // Already here: an answer, not a move.
   expect(await call({ do: "switch", to: "小家" }, "p2")).toMatchObject({ ok: true, with: "小家" });
+});
+
+// hel, 2026-12-10: a switch in a Slack thread reached 小玛 without the thread, so it fetched the
+// thread itself and tried to post through a connection. The thread goes along with the words.
+test("a switch or pass made in a chat-app thread carries the thread and the turn to the other partner", async () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, partners: true });
+  stops.push(() => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  core.setPartnerFactory(() => ({ onTrigger: () => {} }));
+  core.partners.add({ name: "小玛", about: "GTM" });
+  const call = (args: object) => core.mcp.call({ role: "partner" }, "partner", args) as Promise<Record<string, unknown>>;
+  const thread = { app: "slack" as const, said: [{ who: "other" as const, name: "Steam.yang", text: "FAQ 第二版" }, { who: "ducter" as const, name: "小玛", text: "第一版的意见" }] };
+
+  const u = core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "小玛看一下？", via: "slack", thread } });
+  expect(await call({ do: "switch", to: "小玛" })).toMatchObject({ ok: true, with: "小玛" });
+  expect(core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 5 }).at(-1)!.body).toEqual({ text: "小玛看一下？", thread, passed: { from: "default", via: "slack", seq: u.seq } });
+  // Under the person's words here, a line says 小玛 has them.
+  expect(core.log.read({ stream: "channel", kinds: ["passed_on"], limit: 1 })[0]!.body).toEqual({ aboutSeq: u.seq, to: "p2", how: "switch" });
+
+  // A pass in the same turn: the person's words for it, with the turn and the thread too.
+  const v = core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "也让小玛记一下", via: "slack", thread } });
+  expect(await call({ do: "pass", to: "小玛", text: "记一下 FAQ 第二版要上线" })).toMatchObject({ ok: true });
+  expect(core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 5 }).at(-1)!.body).toEqual({ text: "记一下 FAQ 第二版要上线", thread, passed: { from: "default", via: "slack", seq: v.seq } });
+  expect(core.log.read({ stream: "channel", kinds: ["passed_on"], limit: 1 })[0]!.body).toEqual({ aboutSeq: v.seq, to: "p2", how: "pass" });
+
+  // 小玛, answering in that thread, can hand it back the same way: the turn and the thread go along.
+  const back = core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 1 })[0]!;
+  expect(await core.mcp.call({ role: "partner", persona: "p2" }, "partner", { do: "switch", to: "Ducter" })).toMatchObject({ ok: true, with: "Ducter" });
+  expect(core.log.read({ stream: "channel", kinds: ["user_msg"], limit: 1 })[0]!.body).toEqual({ text: "记一下 FAQ 第二版要上线", thread, passed: { from: "p2", via: "slack", seq: back.seq } });
+
+  // The passed text stays bounded.
+  core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "x".repeat(5_000), via: "slack", thread } });
+  expect(await call({ do: "switch", to: "小玛" })).toMatchObject({ ok: true });
+  expect((core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 5 }).at(-1)!.body as Bodies["user_msg"]).text.length).toBe(PASS_MAX);
 });
 
 test("push: with more than one partner a notification says whose; with one it reads as before", () => {
@@ -457,4 +562,11 @@ test("#268: a woken partner's turn runs as itself, both directions, with an asyn
     ["p2", "周六上午提醒你。"],
   ]);
   expect(core.log.read({ stream: "channel", kinds: ["ack", "ai_msg"] }).map((e) => e.persona)).toEqual(["default", "default"]);
+});
+
+test("D787 (#373): a home holds eight partners, the default and seven; the ninth is full", () => {
+  const { partners } = rig();
+  for (const name of ["A1", "A2", "A3", "A4", "A5", "A6", "A7"]) expect(partners.add({ name }).ok).toBe(true);
+  expect(partners.list()).toHaveLength(8);
+  expect(partners.add({ name: "A8" })).toEqual({ ok: false, error: "full" });
 });

@@ -3,6 +3,7 @@ package views
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,7 +58,7 @@ func (a *App) taskSolo(c *ui.Context, task *store.Task) {
 	if w <= 0 {
 		w = 1280
 	}
-	rail, bench := panes(w, a.benchShown(task))
+	rail, bench := a.sidePanes(w, a.benchShown(task))
 	// D271: the task's own column, for the locator (wide only).
 	a.tpage.colW = w
 	if rail {
@@ -118,22 +119,31 @@ func (a *App) taskColumnsView(c *ui.Context, cols []*store.Task, hidden int) {
 	if w <= 0 {
 		w = 1280
 	}
-	rail := w >= railFrom
+	rail, _ := a.sidePanes(w, false)
 	a.columnsOn = true
 	defer func() { a.columnsOn = false }()
+	rw := float32(0)
+	if rail {
+		rw = railWidth(w)
+	}
+	// D685: each column's actual width drives composerNarrow() and locator(), never a stale
+	// solo width left over from taskSolo.
+	nCols := max(1, len(cols))
+	colW := (w - rw - float32(nCols-1)) / float32(nCols)
+	a.tpage.colW = colW
+	if a.infoOpen && !slices.ContainsFunc(cols, func(x *store.Task) bool { return x.ID == a.infoTask }) {
+		// The working-copy panel belongs to one column; its column gone, it closes.
+		a.infoOpen, a.infoTask = false, ""
+	}
 	still := c.Preferences().ReduceMotion
 	ui.Row(c.Key("benchrow")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		rw := float32(0)
-		if rail {
-			rw = railWidth(w)
-		}
 		a.slide(c, "rail", rw, func(cw float32) { a.onHandRail(c, cw) })
 		ui.Row(c.Key("colsrow")).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			for i, task := range cols {
 				focused := task.ID == a.TaskID
 				col := ui.Column(c.Key("taskcol:" + task.ID)).Grow(1).Basis(0).MinWidth(0).MinHeight(0)
 				if i > 0 {
-					col.BorderWidth(0, 1, 0, 0).BorderColor(t.ChromeLine)
+					col.BorderWidth(0, 0, 0, 1).BorderColor(t.ChromeLine)
 				}
 				// D290 Across: a new column slides in from the right; instant under reduced motion.
 				k := col.AnimateTo("in", 1, ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseOut, NonMotion: still})
@@ -145,11 +155,11 @@ func (a *App) taskColumnsView(c *ui.Context, cols []*store.Task, hidden int) {
 					if focused && a.colTabs && hidden > 0 {
 						a.columnTabs(c)
 					}
-					ui.Column(c.Key("body:" + task.ID)).Grow(1).MinHeight(0).Children(func() {
+					ui.Column(c.Key("body:"+task.ID)).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(t.LineSoft).Children(func() {
 						a.taskBody(c, task)
 					})
 					if focused && a.benchShown(task) {
-						a.columnBench(c, task)
+						a.columnBench(c, task, colW)
 					}
 				})
 			}
@@ -161,7 +171,7 @@ func (a *App) taskColumnsView(c *ui.Context, cols []*store.Task, hidden int) {
 // focused column's raised clay ledge (D296's knob); the others lie flat.
 func (a *App) taskColumnHead(c *ui.Context, task *store.Task, focused bool, hidden int, solo bool) {
 	t := a.T
-	head := ui.Column(c.Key("colhead:"+task.ID)).Shrink(0).MinWidth(0).Padding(t.S2, t.S3).Gap(t.S1).Radius(t.RadiusMD)
+	head := ui.Column(c.Key("colhead:"+task.ID)).Shrink(0).MinWidth(0).Margin(t.S2).Padding(t.S2, t.S3).Gap(t.S1).Radius(t.RadiusMD)
 	if solo {
 		// The folded-to-one depth keeps the head on the page's 720 measure, as the page does.
 		head.Width(720).MaxWidthPercent(100).AlignSelf(ui.Center)
@@ -227,17 +237,8 @@ func (a *App) columnTabs(c *ui.Context) {
 
 // columnBench is the workbench as a sheet over its own column (with several columns it never
 // takes the rail's place, and never covers its neighbours).
-func (a *App) columnBench(c *ui.Context, task *store.Task) {
+func (a *App) columnBench(c *ui.Context, task *store.Task, colW float32) {
 	t := a.T
-	w := a.winW
-	if w <= 0 {
-		w = 1280
-	}
-	n := len(a.beside)
-	if n < 1 {
-		n = 1
-	}
-	colW := (w - railWidth(w) - float32(n-1)) / float32(n)
 	ui.Column(c.Key("colbench:" + task.ID)).Absolute().Fill().Background(t.BgDeep).Children(func() {
 		a.workbench(c, task, max(320, colW))
 	})
@@ -248,6 +249,10 @@ func (a *App) columnBench(c *ui.Context, task *store.Task) {
 // state is in words under it, the rest is in Details.
 func (a *App) taskHeader(c *ui.Context, task *store.Task) {
 	a.placeBar(c, "task", RouteTask, func() {
+		// D966: where the sidebar is folded beside the task, the bar's 任务栏 brings it (⌃⌘S).
+		if rail, _ := a.sidePanes(a.barW(), a.benchShown(task)); !rail {
+			a.sidebarToggle(c)
+		}
 		// D679: a narrow bar keeps the task's name: 对话 goes first (⌘1 and
 		// the place buttons still go there), 任务 / and the title stay.
 		if !a.compactBar() {
@@ -269,6 +274,16 @@ func (a *App) taskTitle(c *ui.Context, task *store.Task) {
 	if title == "" {
 		title, full = a.L.T("task.unknown"), a.L.T("task.unknown")
 	}
+	// D813: a subagent's conversation open: the task is a crumb back to it, the subagent the title.
+	if j, ok := a.agentJobFor(task); ok {
+		a.crumbDo(c, title, func() { a.CloseAgent(task.ID) })
+		name := shortTitle(j.Title)
+		if name == "" {
+			name = a.L.T("bg.untitled.agent")
+		}
+		a.chromeTitle(c, name).Tooltip(j.Title)
+		return
+	}
 	a.chromeTitle(c, title).Tooltip(full)
 }
 
@@ -281,7 +296,7 @@ func (a *App) taskActions(c *ui.Context, task *store.Task) {
 	// D456: the walk between tasks, only while On hand's rail is not
 	// beside (the rail is where it sits); its tooltips name the neighbours.
 	// A narrow bar leaves it to ⋯ and the keys (⌘⇧[ ⌘⇧]).
-	if rail, _ := panes(a.barW(), a.benchShown(task)); !rail && !a.compactBar() {
+	if rail, _ := a.sidePanes(a.barW(), a.benchShown(task)); !rail && !a.compactBar() {
 		a.taskNav(c, task.ID)
 	}
 	// D679: the task's PR (else its branch), opening the working-copy
@@ -747,8 +762,8 @@ func (a *App) cantStart(c *ui.Context, task *store.Task, k *protocol.CantStart) 
 	t := a.T
 	uiText(c.Key("cant-line"), a.cantLine(k)).FontSize(t.MD).LineHeight(1.5).TextColor(t.Ink).MaxWidth(readMeasure)
 	// D415: the agent's own words, then what the fix does, muted under the reason.
-	if k.Detail != "" {
-		uiText(c.Key("cant-detail"), k.Detail).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkMuted).MaxWidth(readMeasure)
+	if d := cantDetail(k); d != "" {
+		uiText(c.Key("cant-detail"), d).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkMuted).MaxWidth(readMeasure)
 	}
 	if hint := a.cantHint(k); hint != "" {
 		uiText(c.Key("cant-hint"), hint).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkMuted).MaxWidth(readMeasure)
@@ -765,9 +780,9 @@ func (a *App) cantStart(c *ui.Context, task *store.Task, k *protocol.CantStart) 
 			}
 		}
 	})
-	if open && k.More != "" {
+	if more := cantMore(k); open && more != "" {
 		ui.Column(c.Key("cant-more")).Padding(t.S2+2, t.S3, t.S2+2, t.S3).Radius(t.RadiusSM).Background(t.Sunken).MaxWidth(readMeasure).Children(func() {
-			uiText(c, k.More).Font(t.Mono).Selectable().FontSize(t.SM).LineHeight(1.5).TextColor(t.InkSoft)
+			uiText(c, more).Font(t.Mono).Selectable().FontSize(t.SM).LineHeight(1.5).TextColor(t.InkSoft)
 		})
 	}
 }
@@ -831,16 +846,24 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 	// the composer.
 	working := task.Attention() == protocol.Working
 	agent := task.Harness()
-	steers := protocol.HarnessSteers(agent)
+	agentWord := harnessName(agent)
+	if task.Card != nil && task.Card.HarnessName != "" {
+		agentWord = task.Card.HarnessName // issue #343: an ACP agent plugin's own name
+	}
+	// issue #343: an ACP plugin agent's session can't take words mid-turn (canSteer false).
+	steers := protocol.HarnessSteers(agent) && !(task.Card != nil && task.Card.Acp != nil)
 	place := a.L.T("composer.task")
 	if agent != "" {
-		place = a.L.T("composer.task.agent", harnessName(agent)) // D677: who reads it
+		place = a.L.T("composer.task.agent", agentWord) // D677: who reads it
 	}
 	switch {
+	case a.composerNarrow() && agent != "":
+		// A narrow column keeps the short "Tell {agent}…": a text area's placeholder wraps
+		// but never sizes the box, so a long one would be cut in half.
 	case working && steers:
 		place = a.L.T("composer.steer.place")
 	case working:
-		place = a.L.T("composer.nosteer.place", harnessName(agent))
+		place = a.L.T("composer.nosteer.place", agentWord)
 	}
 	mode := func(queue bool) string {
 		switch {
@@ -851,21 +874,43 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 		}
 		return "steer"
 	}
-	ui.Row(c).Justify(ui.Center).Padding(t.S2, t.S5, t.S4, t.S5).Children(func() {
+	padX := t.S5
+	if a.columnsOn {
+		padX = t.S4
+	}
+	// D929: the row under the words is measured first, so it stands on one
+	// line and gives way in one order (cmpFit): the hints, the ring's word, the agent, the
+	// effort's word; the model's name last.
+	// The hint shows only while the box has the keyboard (calm at rest), and
+	// only where it fits beside what the row already holds: it never makes
+	// the row give anything up, so nothing moves when the box takes focus.
+	hints := strings.TrimSpace(draft) == "" && !a.composerNarrow() && !warmOf(task, meterOfTask(task)) && a.ctune.focused == task.ID
+	a.ctune.fit = 0
+	if w := a.tpage.colW; w > 0 {
+		rowW := min(w-2*padX, readMeasure) - 2*t.S2
+		a.ctune.fit = a.cmpFit(c, task, rowW, false, working)
+		if hints && a.cmpFit(c, task, rowW, true, working) > a.ctune.fit {
+			hints = false
+		}
+	}
+	defer func() { a.ctune.fit = 0 }()
+	ui.Row(c).Justify(ui.Center).Padding(t.S2, padX, t.S4, padX).Children(func() {
 		ui.Column(c).Grow(1).MaxWidth(readMeasure).MinWidth(0).Gap(t.S1).Children(func() {
 			a.heldChips(c, task, working, steers)
 			var over bool
 			var box ui.Element
-			ui.Row(c).Children(func() {
+			ui.Row(c).MinWidth(0).Children(func() {
 				box = a.composerBox(c, composerOpts{
 					key: "taskcomposer:" + task.ID, draft: &draft, placeholder: place, label: a.L.T("composer.task"), lines: 6, focus: a.focusComposer && task.ID == a.TaskID,
 					mentions: &mentionPlace{where: task.ID, task: true, harness: task.Harness(), device: placeDevice(task.Place().Device)}, // D534, #295
-					tray:     tray,                                                                                                         // #68
-					box:      func(box ui.Element) { over = a.takeDrops(box, tray) },                                                       // D206
+					onDraft:  func(text string) { a.taskDrafts[task.ID] = text },
+					tray:     tray,                                                   // #68
+					box:      func(box ui.Element) { over = a.takeDrops(box, tray) }, // D206
 					before: func() {
 						if over {
 							a.dropHint(c)
 						}
+						a.taskPointChips(c, task.ID) // D706, #294: the pins pointed at in its pages
 						a.picTray(c, tray)
 					},
 					lead: a.attachLead(c, tray),
@@ -879,7 +924,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 					end: func() {
 						// D677: how the box is steered, while it is empty: / and ⌘L in drawn caps.
 						// They give way first: to a narrow column and to the warm ring's offer.
-						if strings.TrimSpace(draft) == "" && !a.composerNarrow() && !warmOf(task, meterOfTask(task)) {
+						if hints && !a.composerNarrow() {
 							a.composerHints(c)
 						}
 						if working && a.roundButton(c, a.L.T("task.action.pause"), btnSecondary, drawStop) {
@@ -887,6 +932,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 						}
 					},
 					tiered: true,
+					tight:  a.composerNarrow(),
 					keys: func(k ui.TextKey) bool {
 						if a.pictureKeys(tray, k) {
 							return true
@@ -900,7 +946,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 						}
 						return false
 					},
-					canSend: ptrBool(strings.TrimSpace(draft) != "" || len(a.med().trays[tray]) > 0),
+					canSend: ptrBool(strings.TrimSpace(draft) != "" || len(a.med().trays[tray]) > 0 || len(a.taskPoints[task.ID]) > 0),
 					sendMenu: func(m *ui.Menu) {
 						if !working || !steers {
 							return
@@ -933,6 +979,14 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 			// D685: typing into a column gives it the keyboard (its head rises).
 			if box.FocusWithin() && a.TaskID != task.ID {
 				a.FocusColumn(task.ID)
+			}
+			switch focused := box.FocusWithin(); {
+			case focused && a.ctune.focused != task.ID:
+				a.ctune.focused = task.ID
+				c.Invalidate() // the hint comes with the keyboard
+			case !focused && a.ctune.focused == task.ID:
+				a.ctune.focused = ""
+				c.Invalidate()
 			}
 		})
 	})

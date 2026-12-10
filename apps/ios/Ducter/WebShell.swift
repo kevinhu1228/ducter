@@ -8,6 +8,8 @@ import WebKit
 final class Shell: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
     enum Phase: Equatable { case loading, ready, unreachable }
     @Published var phase: Phase = .loading
+    /// D758: bumped when the page's paper changes, so SwiftUI's own ground (loading, can't reach) follows it.
+    @Published var paperChanged = 0
     let web: WKWebView
     /// D578: the one view that says yes to the status bar's tap, a point wide and never seen.
     private let topTap = UIScrollView()
@@ -20,6 +22,16 @@ final class Shell: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
             self.web.evaluateJavaScript("window.ducterVoice && window.ducterVoice(\(js))")
         }
         return v
+    }()
+    /// D819: a talk holds the sound through the lock (TalkAudio.swift); its end by the app
+    /// goes to window.ducterTalk.
+    private lazy var talkAudio: TalkAudio = {
+        let a = TalkAudio(voice: voice)
+        a.emit = { [weak self] e in
+            guard let self, let d = try? JSONSerialization.data(withJSONObject: e), let js = String(data: d, encoding: .utf8) else { return }
+            self.web.evaluateJavaScript("window.ducterTalk && window.ducterTalk(\(js))")
+        }
+        return a
     }()
 
     /// D317: phone, tablet or foldable, from the idiom and the screen's size classes.
@@ -39,7 +51,7 @@ final class Shell: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
         // D176: on an iPad too, the page as it is, laid out from the width it has (WebKit would
         // otherwise ask for it as a Mac's desktop page, and the pairing would name a "Browser").
         config.defaultWebpagePreferences.preferredContentMode = .mobile
-        let info = "window.ducterNative = Object.freeze({platform: 'ios', version: '\(Native.version)', bundleId: '\(Native.bundleId)', apnsEnv: '\(Native.apnsEnv)', voice: 1});"
+        let info = "window.ducterNative = Object.freeze({platform: 'ios', version: '\(Native.version)', bundleId: '\(Native.bundleId)', apnsEnv: '\(Native.apnsEnv)', voice: 1, talk: 1});"
         config.userContentController.addUserScript(WKUserScript(source: info, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #if DEBUG
         // Page errors and warnings in the app's log (`xcrun simctl spawn booted log stream`).
@@ -73,6 +85,10 @@ final class Shell: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
         topTap.contentOffset = CGPoint(x: 0, y: 1)
         web.addSubview(topTap)
         web.allowsLinkPreview = false
+        // D758 (native feel): no ‹ › 完成 / Done bar above the keyboard when a field in the page is
+        // focused (NativeFeel.swift: WebKit's content view gets a runtime subclass whose
+        // inputAccessoryView is nil; guarded, and the bar simply stays if WebKit changes).
+        KeyboardBar.remove(from: web)
         // D743 (native feel): never zoomed by accident. The page's viewport caps the scale
         // (maximum-scale=1, which WKWebView honours), and the web view's own scroll view neither
         // pinches nor double-taps into a zoom (`viewForZooming` is nil, the scales are 1). Nor does
@@ -237,6 +253,7 @@ final class Shell: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
         // café's sign-in page in its place goes to the kept page once, then the can't-reach screen.
         let fromCache = cacheFirst
         fitText(force: true)
+        KeyboardBar.remove(from: webView) // D758: the content view exists now, and a reload keeps the no-bar class
         webView.evaluateJavaScript(Shell.pageCheck) { [weak self] r, _ in
             guard let self, let url = self.loaded else { return }
             let (ours, named) = Shell.readPageCheck(r)
@@ -390,6 +407,17 @@ final class Shell: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
         }
     }
 
+    /// D758: wears the page's paper on the app's own ground and puts the status bar on it: the window's
+    /// interface style is the forced paper when there is one, else the phone's own.
+    private func applyLook() {
+        let paper = Look.paper
+        web.backgroundColor = paper
+        web.scrollView.backgroundColor = paper
+        web.superview?.backgroundColor = paper
+        Look.apply(to: web.window)
+        paperChanged += 1
+    }
+
     // MARK: the bridge
 
     func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
@@ -437,13 +465,24 @@ final class Shell: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
         case "haptic":
             Haptics.play(m["kind"] as? String ?? "light")
             return (nil, nil)
+        case "open":
+            // #395: a link clicked in a page the file viewer shows (a sandboxed frame, which never
+            // reaches this bridge itself: the page asked this page, which checked it). On the phone,
+            // never inside the app: its browser, or the app the link belongs to. Web and mail only.
+            guard let s = m["url"] as? String, s.count <= 2048, let u = URL(string: s),
+                  let scheme = u.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme), !isOurs(u) else { return (["ok": false], nil) }
+            openOutside(u)
+            return (["ok": true], nil)
         case "look":
             // #302: the home's active look's paper, kept for the next open and worn now.
             Look.keep(light: m["light"] as? String, dark: m["dark"] as? String)
-            let paper = Look.paper
-            web.backgroundColor = paper
-            web.scrollView.backgroundColor = paper
-            web.superview?.backgroundColor = paper
+            applyLook()
+            return (nil, nil)
+        case "paper":
+            // D758: which paper the page is in (forced light/dark, or the phone's own): the window's
+            // interface style, the status bar and the bar content follow that paper, never the phone's.
+            Look.keepPaper(m["paper"] as? String)
+            applyLook()
             return (nil, nil)
         case "push.state":
             return (["state": await AppDelegate.shared?.state() ?? "unsupported"], nil)
@@ -481,6 +520,8 @@ final class Shell: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
             return (tok.map { ["token": $0] } ?? [:], nil)
         case "voice.can", "voice.start", "voice.stop", "voice.cancel", "voice.settings", "speak", "speak.stop":
             return (await voice.handle(t, m), nil)
+        case "talk.begin", "talk.alive", "talk.end":
+            return (talkAudio.handle(t, m), nil)
         default:
             return (nil, "unknown")
         }
@@ -506,6 +547,24 @@ extension Shell: UIScrollViewDelegate {
     func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
         if scrollView === topTap { web.evaluateJavaScript("window.ducterTop && window.ducterTop()") }
         return false
+    }
+
+    /// #446: while the page is fitted above the keyboard (D447), nothing but a finger moves the
+    /// document. Focusing a field makes WebKit reveal it (`_zoomToFocusRect`) against the layout it
+    /// still has, the full-height one, so it animates the document up by the keyboard's height; the
+    /// page's new, shorter layout lands a few milliseconds later and UIKit puts the offset back to 0
+    /// without animation, but the reveal's additive `bounds.origin` animation keeps running: the page
+    /// was drawn a keyboard-height low for a frame and slid up. Here the offset goes straight back
+    /// and that animation is dropped, so the page moves once, with the web view's frame and the
+    /// keyboard (whose own `bounds.size` and `position` animations are left alone).
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard scrollView === web.scrollView, scrollView.contentOffset != .zero,
+              !scrollView.isDragging, !scrollView.isDecelerating,
+              let host = web.superview, web.frame.height < host.bounds.height - 1 else { return }
+        UIView.performWithoutAnimation { scrollView.contentOffset = .zero }
+        for key in scrollView.layer.animationKeys() ?? [] where (scrollView.layer.animation(forKey: key) as? CAPropertyAnimation)?.keyPath == "bounds.origin" {
+            scrollView.layer.removeAnimation(forKey: key)
+        }
     }
 
     /// D743: nothing to zoom, in the web view or the relay.
@@ -536,8 +595,7 @@ struct WebShellView: UIViewRepresentable {
     private func adopt(into v: UIView) {
         guard shell.web.superview !== v else { return }
         shell.web.removeFromSuperview()
-        shell.web.frame = v.bounds
-        shell.web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        shell.web.autoresizingMask = []
         v.addSubview(shell.web)
         (v as? Host)?.fit()
     }
@@ -555,9 +613,18 @@ struct WebShellView: UIViewRepresentable {
             super.init(frame: frame)
             NotificationCenter.default.addObserver(self, selector: #selector(keyboard(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
             NotificationCenter.default.addObserver(self, selector: #selector(keyboard(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(keyboardGone(_:)), name: UIResponder.keyboardDidHideNotification, object: nil)
         }
 
         required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+        // D758: the first frame already wears the kept paper's interface style (the status bar and the
+        // keyboard start on the right side), not the phone's when the page is in the other paper.
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            backgroundColor = Look.paper
+            Look.apply(to: window)
+        }
 
         @objc private func keyboard(_ n: Notification) {
             guard let end = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue, let window else { return }
@@ -568,6 +635,26 @@ struct WebShellView: UIViewRepresentable {
             let duration = (n.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
             let curve = (n.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt) ?? 7
             UIView.animate(withDuration: duration, delay: 0, options: UIView.AnimationOptions(rawValue: curve << 16)) { self.fit() }
+            tellSafeBottom()
+        }
+
+        /// The keyboard gone, WebKit's own env(safe-area-inset-bottom) is right again: the page goes back to it.
+        @objc private func keyboardGone(_ n: Notification) {
+            if keyboardTop == nil { webView?.evaluateJavaScript("document.documentElement.style.removeProperty('--native-safe-bottom')") }
+        }
+
+        private var webView: WKWebView? { subviews.first(where: { $0 is WKWebView }) as? WKWebView }
+
+        /// #446: WebKit hands the page its new size at once but its new bottom safe area only with
+        /// its next visible-rect update, so for one frame the page was laid out at the new height
+        /// with the old inset (the composer 34 pt off, then a hop). The app knows both: it gives the
+        /// page the inset its new frame has (`--native-safe-bottom`, which `--safe-bottom` prefers),
+        /// sent right after the frame so the two reach the page together.
+        private func tellSafeBottom() {
+            guard let web = webView, let window else { return }
+            let bottom = convert(CGPoint(x: 0, y: web.frame.maxY), to: window).y
+            let inset = max(0, window.safeAreaInsets.bottom - (window.bounds.height - bottom))
+            web.evaluateJavaScript("document.documentElement.style.setProperty('--native-safe-bottom','\(Int(inset.rounded()))px')")
         }
 
         override func layoutSubviews() {
@@ -575,6 +662,8 @@ struct WebShellView: UIViewRepresentable {
             fit()
         }
 
+        /// The only writer of the web frame: adoption, host layout and keyboard notifications all
+        /// pass here; autoresizing must not apply a second, competing height.
         func fit() {
             guard let web = subviews.first(where: { $0 is WKWebView }) as? WKWebView else { return }
             let h = keyboardTop.map { min(bounds.height, max(0, $0)) } ?? bounds.height

@@ -14,7 +14,7 @@ const FAKE = join(import.meta.dir, "../../partner/eval/fake-artifacts-nmem.ts");
 /** The fake's personal Space (its "Only me"), as Mem's passive setup lists it. */
 const PERSONAL = "personal-00000000-0000-0000-0000-00000000fake";
 
-function seed(o: { space?: string; auto?: boolean; env?: Record<string, string> } = {}) {
+function seed(o: { space?: string; auto?: boolean; byDefault?: boolean; env?: Record<string, string>; later?: (fn: () => void, ms: number) => () => void } = {}) {
   const t = tempDir();
   const log = openLog({ path: join(t.dir, "ducter.db"), persona: "ann", clock: { now: () => Date.now(), setTimeout: () => 0, clearTimeout: () => {} } as never });
   const media = createMediaStore(t.dir);
@@ -29,7 +29,9 @@ function seed(o: { space?: string; auto?: boolean; env?: Record<string, string> 
     log,
     media,
     memory: () => memory,
-    autoOn: () => !!o.auto,
+    autoOn: () => !!o.auto || !!o.byDefault,
+    autoChosen: () => !o.byDefault,
+    ...(o.later ? { later: o.later } : {}),
     memState: () => "connected",
     identity: () => ({ agentId: "ducter", ...(o.space ? { space: o.space } : {}) }),
     taskTitle: (id) => (id === "kyoto" ? "排 12 月京都三日行程" : undefined),
@@ -180,6 +182,103 @@ test("the Settings default keeps a finished task's documents only, once", async 
   for (let i = 0; i < 60 && !s.mf.view()[doc.id]; i++) await Bun.sleep(50);
   expect(s.mf.view()[doc.id]).toBeTruthy();
   expect(s.mem().docs.map((d) => d.name)).toEqual(["trip.md"]);
+});
+
+// D918 (research/300): on by default, into the person's own Space only; offline, tried again.
+const doneReport = (s: ReturnType<typeof seed>, media: MediaRef[]) => s.log.append({ stream: "task:kyoto", origin: "task", kind: "report", body: { taskId: "kyoto", state: "done", summary: "", questions: [], evidence: [], media } as Bodies["report"] });
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 80 && !ok(); i++) await Bun.sleep(50);
+};
+
+test("on by default: a done report's document goes to the person's own Space, and where files go shows only once one is kept", async () => {
+  const s = seed({ byDefault: true });
+  expect(s.mf.place()).toBeUndefined(); // calm until something is kept
+  const doc = s.put("visa-checklist.md", "# Visa checklist");
+  doneReport(s, [doc]);
+  await until(() => !!s.mf.view()[doc.id]);
+  expect(s.mem().docs.map((d) => [d.name, d.space_id])).toEqual([["visa-checklist.md", PERSONAL]]);
+  expect(s.mf.trouble()).toBeUndefined();
+  expect(s.mf.place()).toBeTruthy();
+  // The same name from the same task again, changed: the next version of the one artifact.
+  const v2 = s.put("visa-checklist.md", "# Visa checklist\n\n- passport photo");
+  doneReport(s, [v2]);
+  await until(() => !!s.mf.view()[v2.id]);
+  expect(s.mem().docs).toHaveLength(1);
+  expect(s.mf.view()[v2.id]!.rev).toBe(2);
+});
+
+test("on by default, where Mem only offers a Space others read: nothing kept, nothing asked, nothing said", async () => {
+  for (const spaces of ["hel", "commons"]) {
+    const s = seed({ byDefault: true, env: { NMEM_FAKE_SPACES: spaces } });
+    const doc = s.put("gtm-plan.md", "# GTM plan");
+    doneReport(s, [doc]);
+    await until(() => s.calls().some((c) => c.includes("context")));
+    await Bun.sleep(300);
+    expect(s.calls().some((c) => c.includes("add") || c.includes("mk"))).toBe(false);
+    expect(s.mf.trouble()).toBeUndefined();
+    expect(s.mf.place()).toBeUndefined(); // no question waits in Settings
+    // A tap still asks, as D575 says.
+    expect(await s.mf.save(doc.id)).toMatchObject({ ok: false, why: "shared_space" });
+  }
+  // Turned on by the person, it asks once (D566, D575): the trouble line says so.
+  const t = seed({ auto: true, env: { NMEM_FAKE_SPACES: "hel" } });
+  doneReport(t, [t.put("gtm-plan.md", "# GTM plan")]);
+  await until(() => !!t.mf.trouble());
+  expect(t.mf.trouble()?.why).toBe("shared_space");
+});
+
+test("Mem unreachable: the default tries again by itself, kept across a restart, and at once when another save gets through", async () => {
+  const timers: { fn: () => void; ms: number; live: boolean }[] = [];
+  const later = (fn: () => void, ms: number) => {
+    const t = { fn, ms, live: true };
+    timers.push(t);
+    return () => (t.live = false);
+  };
+  /** A timer comes due (once). */
+  const fire = () => {
+    const t = timers.find((x) => x.live)!;
+    t.live = false;
+    t.fn();
+  };
+  const s = seed({ byDefault: true, env: { NMEM_FAKE_DOWN: "1" }, later });
+  const doc = s.put("load-test.md", "# Load test\n\np99 220 ms");
+  doneReport(s, [doc]);
+  await until(() => !!s.mf.trouble());
+  expect(s.mf.trouble()?.why).toBe("unreachable");
+  expect(JSON.parse(readFileSync(join(s.t.dir, "mem-files.json"), "utf8")).retry).toEqual({ [doc.id]: 1 });
+  expect(timers.filter((t) => t.live).map((t) => t.ms)).toEqual([60_000]);
+  // Still down at the first retry: the next wait is longer, and only one timer runs.
+  fire();
+  await until(() => JSON.parse(readFileSync(join(s.t.dir, "mem-files.json"), "utf8")).retry?.[doc.id] === 2);
+  expect(timers.filter((t) => t.live).map((t) => t.ms)).toEqual([5 * 60_000]);
+  // Back: the next try keeps it, and nothing waits any more.
+  delete s.env.NMEM_FAKE_DOWN;
+  fire();
+  await until(() => !!s.mf.view()[doc.id]);
+  expect(s.mem().docs.map((d) => d.name)).toEqual(["load-test.md"]);
+  expect(s.mf.trouble()).toBeUndefined();
+  expect(JSON.parse(readFileSync(join(s.t.dir, "mem-files.json"), "utf8")).retry).toEqual({});
+  s.mf.stop();
+
+  // A waiting file survives a restart, and goes as soon as any save gets through (a tap here).
+  const r = seed({ byDefault: true, env: { NMEM_FAKE_DOWN: "1" }, later });
+  const a = r.put("q4-plan.md", "# Q4");
+  doneReport(r, [a]);
+  await until(() => !!r.mf.trouble());
+  r.mf.stop();
+  const again = createMemFiles({ dataDir: r.t.dir, log: r.log, media: r.media, memory: () => true, autoOn: () => true, autoChosen: () => false, later, memState: () => "connected", identity: () => ({ agentId: "ducter" }), taskTitle: () => undefined, changed: () => {}, run: async (argv) => {
+    const p = Bun.spawn(["bun", FAKE, "--json", ...argv], { stdout: "pipe", stderr: "pipe", env: { ...process.env, ...r.env } });
+    const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+    return { code, out, err };
+  } });
+  expect(timers.filter((t) => t.live).map((t) => t.ms)).toEqual([60_000]); // armed on start
+  delete r.env.NMEM_FAKE_DOWN;
+  const b = r.put("tap.md", "# Tapped");
+  expect((await again.save(b.id)).ok).toBe(true);
+  await until(() => !!again.view()[a.id]);
+  expect(r.mem().docs.map((d) => d.name).sort()).toEqual(["q4-plan.md", "tap.md"]);
+  again.stop();
+  expect(timers.some((t) => t.live)).toBe(false);
 });
 
 test("Mem's answers, read: add and update shapes, the stale refusal, the reasons", () => {
@@ -356,7 +455,7 @@ test("Mem's facts, read: the write target, the Spaces, and where that puts a fil
   const c = (o: object) => JSON.stringify({ state: "selection_needed", candidates: [{ id: "all", label: "Everyone", kind: "commons", readers: 10, write_default: true }, o] });
   const spaces = spacesFrom(c({ id: "personal-1", label: "Only me", kind: "personal", readers: 1, write_default: false }));
   expect(spaces).toEqual([
-    { id: "all", label: "Everyone", kind: "commons", readers: 10 },
+    { id: "all", label: "Everyone", kind: "commons", readers: 10, writeDefault: true },
     { id: "personal-1", label: "Only me", kind: "personal", readers: 1 },
   ]);
   expect(spacesFrom(JSON.stringify({ state: "candidates_unavailable", candidates: [] }))).toBe("off");
@@ -382,12 +481,91 @@ test("Mem's recommended personal Space is the personal one; without it, the kind
   const desk = { id: "personal-old", label: "Desktop", kind: "personal", readers: 1, write_default: false };
   const mine = { id: "personal-m", label: "Only me", kind: "personal", readers: 1, write_default: true, recommended: true };
   const now = spacesFrom(setup([everyone, desk, mine]));
-  expect(now).toContainEqual({ id: "personal-m", label: "Only me", kind: "personal", readers: 1, recommended: true });
+  expect(now).toContainEqual({ id: "personal-m", label: "Only me", kind: "personal", readers: 1, writeDefault: true, recommended: true });
   expect(placeFrom(undefined, now)).toEqual({ personal: "personal-m" });
   expect(placeFrom({ id: "all", reason: "key_write_space" }, now)).toEqual({ shared: { id: "all", label: "Everyone", kind: "commons", readers: 10 }, personal: "personal-m" });
-  // 0.10.123: no `recommended` anywhere: the first personal, as D575 read it.
+  // D755 (D705 (4)): without `recommended`, the `write_default` mark is the answer; an older
+  // nmem with neither mark still reads the one personal place.
   const old = spacesFrom(setup([everyone, desk, { ...mine, recommended: undefined }]));
-  expect(placeFrom(undefined, old)).toEqual({ personal: "personal-old" });
+  expect(placeFrom(undefined, old)).toEqual({ personal: "personal-m" });
+  const unmarked = spacesFrom(setup([everyone, desk]));
+  expect(placeFrom(undefined, unmarked)).toEqual({ personal: "personal-old" });
   // A recommended Space that isn't personal is never taken as the person's own.
   expect(placeFrom(undefined, spacesFrom(setup([{ ...everyone, recommended: true }])))).toBe("none");
+});
+
+// D803 (D575 (c)): where files kept in Mem go, seen and changed in Settings › Memory. Future saves
+// only: a file already kept stays where it is (never a move or a delete); Mem's own names; the real state
+// when Mem's Spaces can't be read; nothing shown while no file is in play.
+test("the place: nothing before a file is in play; then Mem's own name, and the choice once made", async () => {
+  const s = seed({ env: { NMEM_FAKE_SPACES: "hel" } });
+  expect(s.mf.place()).toBeUndefined(); // a fresh person: no row, no read of Mem
+  expect(s.calls()).toEqual([]);
+  const m = s.put("gtm-plan.md", "# GTM plan");
+  expect((await s.mf.save(m.id, "tap", "personal")).ok).toBe(true);
+  expect(await s.mf.placeRead()).toEqual({ state: "here", label: "Only me", readers: 1, mine: true, choice: { label: "Everyone", readers: 10, personal: true, pick: "personal" } });
+});
+
+test("changing the place: future saves go there, files already kept stay where they are", async () => {
+  const s = seed({ env: { NMEM_FAKE_SPACES: "hel" } });
+  const plan = s.put("gtm-plan.md", "# GTM plan");
+  expect((await s.mf.save(plan.id, "tap", "personal")).ok).toBe(true);
+  const changes = s.changes();
+  expect(await s.mf.choose("shared")).toEqual({ ok: true, place: { state: "here", label: "Everyone", readers: 10, choice: { label: "Everyone", readers: 10, personal: true, pick: "shared" } } });
+  expect(s.changes()).toBeGreaterThan(changes);
+  // The next file, by itself or asked in words, goes to Mem's target; the kept one is untouched.
+  expect((await s.mf.save(s.put("q4.md", "# Q4").id, "partner")).ok).toBe(true);
+  expect(s.mem().docs.map((d) => [d.name, d.space_id])).toEqual([["gtm-plan.md", PERSONAL], ["q4.md", "all"]]);
+  expect(s.mf.view()[plan.id]).toBeDefined();
+  // A newer version of the kept file is a new artifact in the new place; the old one stays in Mem.
+  expect((await s.mf.save(s.put("gtm-plan.md", "# GTM plan v2").id)).ok).toBe(true);
+  expect(s.mem().docs.map((d) => [d.name, d.space_id])).toEqual([["gtm-plan.md", PERSONAL], ["q4.md", "all"], ["gtm-plan.md", "all"]]);
+  expect(s.calls().some((c) => c.includes("delete") || c.includes("move") || c.includes("mv") || c.includes("rename"))).toBe(false);
+  // And back: kept, so a restart reads it.
+  expect((await s.mf.choose("personal")).place).toMatchObject({ state: "here", label: "Only me", mine: true });
+  expect(JSON.parse(readFileSync(join(s.t.dir, "mem-files.json"), "utf8")).choice).toMatchObject({ target: "all", pick: "personal" });
+});
+
+test("the place before the first answer: the same ask, and choosing it there counts", async () => {
+  const s = seed({ auto: true, env: { NMEM_FAKE_SPACES: "hel" } });
+  expect(await s.mf.placeRead()).toEqual({ state: "ask", choice: { label: "Everyone", readers: 10, personal: true } });
+  expect(s.calls().some((c) => c.includes("mk") || c.includes("add"))).toBe(false); // seeing it writes nothing
+  expect((await s.mf.choose("personal")).ok).toBe(true);
+  expect((await s.mf.save(s.put("a.md", "a").id, "auto")).ok).toBe(true);
+  expect(s.mem().docs[0]!.space_id).toBe(PERSONAL);
+});
+
+test("the place with only Mem's shared Space: said, and 'only me' can't be chosen", async () => {
+  const s = seed({ env: { NMEM_FAKE_SPACES: "commons" } });
+  expect((await s.mf.save(s.put("a.md", "a").id, "tap", "shared")).ok).toBe(true);
+  expect(await s.mf.placeRead()).toEqual({ state: "here", label: "Everyone", readers: 10, choice: { label: "Everyone", readers: 10, personal: false, pick: "shared" } });
+  expect(await s.mf.choose("personal")).toMatchObject({ ok: false });
+  expect((await s.mf.placeRead())?.choice?.pick).toBe("shared");
+});
+
+test("the place where nothing is chosen: the personal Space by Mem's own target, the persona's Space, Spaces off, none", async () => {
+  const mac = seed();
+  expect((await mac.mf.save(mac.put("a.md", "a").id)).ok).toBe(true);
+  // Mem's personal_zone target: its own name read from the passive setup; nothing to choose.
+  expect(await mac.mf.placeRead()).toEqual({ state: "here", label: "Only me", readers: 1, mine: true });
+  expect(await mac.mf.choose("shared")).toMatchObject({ ok: false });
+  expect(mac.calls().some((c) => c.includes("--enable"))).toBe(false);
+  const bound = seed({ space: "Research", auto: true });
+  expect(await bound.mf.placeRead()).toEqual({ state: "here", label: "Research", bound: true });
+  expect(bound.calls()).toEqual([]);
+  const off = seed({ auto: true, env: { NMEM_FAKE_SPACES: "off" } });
+  expect(await off.mf.placeRead()).toEqual({ state: "default" });
+  const none = seed({ auto: true, env: { NMEM_FAKE_SPACES: "none" } });
+  expect(await none.mf.placeRead()).toEqual({ state: "none" });
+});
+
+test("the place when Mem's Spaces can't be read: the real reason, then read again on asking", async () => {
+  const s = seed({ auto: true, env: { NMEM_FAKE_SPACES: "hel", NMEM_FAKE_SIGNED_OUT: "1" } });
+  expect(s.mf.place()).toEqual({ state: "reading" });
+  expect(await s.mf.placeRead()).toEqual({ state: "unread", why: "signed_out" });
+  expect(await s.mf.choose("shared")).toMatchObject({ ok: false, place: { state: "unread", why: "signed_out" } });
+  delete s.env.NMEM_FAKE_SIGNED_OUT;
+  expect((await s.mf.choose()).place).toEqual({ state: "ask", choice: { label: "Everyone", readers: 10, personal: true } });
+  const down = seed({ auto: true, env: { NMEM_FAKE_DOWN: "1" } });
+  expect(await down.mf.placeRead()).toEqual({ state: "unread", why: "unreachable" });
 });

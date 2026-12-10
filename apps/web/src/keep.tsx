@@ -1,18 +1,19 @@
-// D511: 照看 / Looking after (design/standing-work.md §6, the prototype apps/web/demo-standing-work.html).
-// A Keep on On hand is one sheet under 看守中: its mark, its title, its facts each its own element
+// D511: Auto (design/standing-work.md §6, the prototype apps/web/demo-standing-work.html).
+// A Keep on On hand is one sheet under Auto: its mark, its title, its facts each its own element
 // (D291), its last change, when it wakes next at the right, and the tasks at work on it set in under
 // it. What waits for the person stands in 等你 once; the sheet only says how many. A tap opens the
 // Keep's own page in the board's place (never Settings, never Bridge): its life, 你说的, 在等你,
 // 手上的, 每一轮 (silent rounds folded), a talk box, and 怎么做 with 暂停 and 停下. The receipt
 // card under the partner's words when one is made is here too.
-import { cutAtWord, foldRounds, noOrphan, keepBeat, type HandoffLine, type KeepCard, type KeepChange, type KeepEdit, type KeepField, type KeepItem, type KeepPage, type KeepProposal, type KeepRound, type KeepSheet, type ServerFrame } from "@ducter/protocol";
+import { KEEP_SPEC_FIELD_WORDS, cutAtWord, foldRounds, noOrphan, keepBeat, shortSha, type HandoffLine, type KeepCard, type KeepChange, type KeepEdit, type KeepEditLine, type KeepField, type KeepItem, type KeepPage, type KeepProposal, type KeepRound, type KeepSheet, type KeepSpecFact, type KeepSpecField, type ServerFrame } from "@ducter/protocol";
 import { Fragment, type ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { A } from "./app.ts";
-import { Btn, Chev, DangerButton, EditRow, Facts, Field, MoreButton, NumberField, SectionHead, Seg, Tag, TextBox, TimeCol, WorkHead } from "./controls.tsx";
+import { Btn, Chev, DangerButton, EditRow, Facts, Field, MoreButton, NumberField, SectionHead, Seg, Tag, TextBox, TextLink, TimeCol, WorkHead } from "./controls.tsx";
 import { ComposerBox, echoed } from "./composer.tsx";
 import { CopyLine } from "./lend.tsx";
+import { ReadyCard } from "./keep-ready.tsx";
 import { clock, colTime, harnessName, receiptWords, spoken, splitFacts, when } from "./format.ts";
 import { prFacts, prPhaseWords } from "./onhand-pr.tsx";
 import { holderFacts, soon } from "./onhand.tsx";
@@ -24,6 +25,7 @@ import { finished } from "./store.ts";
 import { Menu, MenuItem, Select } from "./menu.tsx";
 import { PartnerMark } from "./partners.tsx";
 import { SEG_MAX, taskAgents, taskComputers } from "./partner-story.tsx";
+import { GroupsRow, onChatGroups, onGroupsChanged, resetGroups } from "./keep-groups.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -41,6 +43,9 @@ export const K = {
   undone: new Set<string>(),
   sig: "",
   askedAt: 0,
+  /** A retry timer while the page is missing (a request sent before the socket's welcome is dropped). */
+  retry: undefined as ReturnType<typeof setTimeout> | undefined,
+  retries: 0,
   talk: { text: "", sending: "", at: 0, sent: "" },
   // D533: the rule row open for a change (its drafts, on its way, its error), the person's words being
   // changed (reading them, the rules read from them), and the last change with its Undo.
@@ -53,6 +58,8 @@ export const K = {
   bellBusy: false,
   bellError: "",
   bellSending: "" as "" | "on" | "off" | "new",
+  // D837: the quiet rule that takes what a teammate hands this Auto: the one open for removal.
+  take: { open: "", busy: false, error: "" },
 };
 
 const freshEdit = () => ({ field: "" as KeepField | "", draft: {} as Record<string, string>, busy: false, error: "" });
@@ -65,6 +72,9 @@ const fullNow = () => A.route.name !== "conv" && !!A.route.full;
  *  whole screen (its rail) it stays at the whole screen. */
 export function openKeep(id: string, field?: KeepField) {
   K.open = id;
+  K.retries = 0;
+  clearTimeout(K.retry);
+  K.retry = undefined;
   K.pause = K.stop = false;
   K.talk = { text: "", sending: "", at: 0, sent: "" };
   K.edit = { ...freshEdit(), ...(field ? { field } : {}) };
@@ -75,6 +85,8 @@ export function openKeep(id: string, field?: KeepField) {
   K.bellBusy = false;
   K.bellError = "";
   K.bellSending = "";
+  K.take = { open: "", busy: false, error: "" };
+  resetGroups(id);
   A.send({ t: "keep", id });
   if (A.route.name !== "onhand") A.go(fullNow() ? { name: "onhand", full: true } : { name: "onhand" });
   else A.changed();
@@ -110,6 +122,8 @@ export function onKeepFrame(f: Extract<ServerFrame, { t: "keep_result" }>) {
 /** D533: an edit came back (closed with its line and Undo, or its error at the row), or the rules read from edited words. */
 export function onKeepEdit(f: Extract<ServerFrame, { t: "keep_changed" | "keep_proposal" }>) {
   if (f.id !== K.open) return;
+  // D893: the groups row's connect or remove.
+  if (f.t === "keep_changed" && onGroupsChanged(f.ok, f.error)) return;
   if (f.t === "keep_proposal") {
     if (K.words.phase === "reading") (K.words.phase = "read"), (K.words.proposal = f.proposal);
   } else if (K.bellSending && f.id === K.open) {
@@ -169,8 +183,9 @@ function inSentence(field: KeepField, v?: string): string {
 }
 
 /** One change said in words, never an arrow (D533): 你把每 45 分钟一轮改成了每小时一轮 / You changed every 45 minutes to every hour. */
-export function editSentence(by: "you" | "partner", e: KeepEdit, persona?: string): string {
-  const who = by === "you" ? t("keep.edit.you") : A.nameOf(persona);
+export function editSentence(by: KeepEditLine["by"], e: KeepEdit, persona?: string, file?: KeepEditLine["file"]): string {
+  // D829: a change the Keep's file made names its commit (按 abc1234 的文件 / The file at abc1234).
+  const who = by === "you" ? t("keep.edit.you") : by === "file" ? (file?.commit ? t("keep.edit.file", file.commit) : t("keep.edit.fileNoCommit")) : A.nameOf(persona);
   // D593: words added from now on are said as what was added; any other change to the words as a change.
   if (e.field === "said") return e.to ? t("keep.edit.added", who, e.to) : t("keep.edit.said", who);
   const shown = ["speaks", "until", "limits", "where", "agent"].includes(e.field);
@@ -181,7 +196,63 @@ export function editSentence(by: "you" | "partner", e: KeepEdit, persona?: strin
 /** A change as lines among its rounds (core already took undone ones away and folded close ones together). */
 export function editLines(r: KeepRound, persona?: string): string[] {
   const ed = r.edit;
-  return ed ? ed.edits.map((e) => editSentence(ed.by, e, persona)) : [];
+  if (!ed) return [];
+  // D829: bound to a file, or its file deleted (it stopped): one line each.
+  if (ed.file?.bound) return [t("keep.file.bound", ed.file.bound.repo, ed.file.bound.path)];
+  if (ed.file?.gone) return [ed.file.commit ? t("keep.file.gone", ed.file.commit) : t("keep.file.goneNoCommit")];
+  return ed.edits.map((e) => editSentence(ed.by, e, persona, ed.file));
+}
+
+/** One part of a standing line: words, or a link to a page elsewhere (a PR). */
+export type SpecPart = { text: string } | { label: string; href: string };
+
+/** A sentence with one %s, around the parts that fill it (a PR link, a commit, named fields). The
+ *  placeholder is filled with an invisible mark and split there, so a raw %s never reaches a person. */
+function specAround(key: string, ...inner: SpecPart[]): SpecPart[] {
+  const mark = "\u2063";
+  const words = t(key, mark);
+  const i = words.indexOf(mark);
+  if (i < 0) return [{ text: words }];
+  return [...(i > 0 ? [{ text: words.slice(0, i) }] : []), ...inner, ...(words.slice(i + mark.length) ? [{ text: words.slice(i + mark.length) }] : [])];
+}
+
+/**
+ * D831 (design/auto.md §5.5): how a bound Auto stands against its file, in the design's
+ * own words: the one quiet line under 规则写在 / Rules live in. Nothing when it runs as written, or
+ * when the difference isn't the file's (the person paused it, it is quiet, it ended). A difference
+ * is never called drift or a spec here.
+ */
+export function specStanding(spec: KeepSpecFact): SpecPart[] {
+  const s = spec.standing;
+  if (!s || s.kind === "quiet" || s.kind === "ended") return [];
+  const pr = (n?: number): SpecPart[] => (n ? [{ label: `PR #${n}`, href: `https://github.com/${spec.repo}/pull/${n}` }] : []);
+  const fields = (fs: KeepSpecField[]): SpecPart[] => fs.flatMap((f, i) => [...(i ? [{ text: t("keep.file.st.sep") }] : []), { text: KEEP_SPEC_FIELD_WORDS[A.L.lang][f] }] as SpecPart[]);
+  switch (s.kind) {
+    case "asWritten":
+      return [{ text: t("keep.file.st.asWritten") }];
+    case "changedHere":
+      return s.pr ? specAround("keep.file.st.changedHere", ...pr(s.pr)) : [{ text: t("keep.file.st.changedHereNoPr") }];
+    case "keptAfterClose":
+      return specAround("keep.file.st.keptAfterClose", ...pr(s.pr));
+    case "foreign":
+      return specAround("keep.file.st.foreign", ...pr(s.pr));
+    case "fileNewer":
+      if (s.waits === "notNow") return specAround("keep.file.st.fileNewer.notNow", { text: shortSha(s.commit) });
+      return [{ text: t(s.waits === "go" ? "keep.file.st.fileNewer.go" : "keep.file.st.fileNewer.look") }];
+    case "bothChanged":
+      return specAround("keep.file.st.bothChanged", ...fields(s.fields));
+    case "unreadable":
+      return [{ text: t("keep.file.st.unreadable", String(s.line ?? "?"), shortSha(s.commit)) }];
+    case "paused":
+      if (s.why === "fileDeleted") return s.commit ? specAround("keep.file.st.paused.fileDeleted", { text: shortSha(s.commit) }) : [{ text: t("keep.file.st.paused.fileDeletedNoCommit") }];
+      if (s.why === "repoUnread") return [{ text: t("keep.file.st.paused.repoUnread") }];
+      if (s.why === "renamedHome") return [{ text: t("keep.file.st.paused.renamedHome") }];
+      return [];
+    case "moving":
+      return specAround("keep.file.st.moving", { text: s.to });
+    default:
+      return [];
+  }
 }
 
 /** The rule a field stands under on the page. */
@@ -241,6 +312,19 @@ export function keepEndWords(k: KeepSheet): string {
   return k.end?.sentence ?? (k.noEnd ? t("keep.end.none") : "");
 }
 
+/** How wide a run of text reads: a Han or full-width character two (the Mac's cols). */
+export const textCols = (s: string) => [...s].reduce((n, c) => n + (/\p{Script=Han}/u.test(c) || (c >= "＀" && c <= "￯") ? 2 : 1), 0);
+
+/** D929: the most an end may run on an Auto's card: a testable end (「#11230 合并时结束」) is short;
+ *  longer words are a rule handed as an end (D650 says it is none), said whole on its page. */
+export const KEEP_END_COLS = 48;
+
+/** D929: the end as the card says it: the head's words when they fit KEEP_END_COLS, else none. */
+export function keepCardEnd(k: KeepSheet): string {
+  const e = keepEndWords(k);
+  return e && textCols(e) <= KEEP_END_COLS ? e : "";
+}
+
 /** D650: how long it has run, in the person's words ("跑了 40 分钟"). */
 export function keepAgeWords(k: KeepSheet, now = Date.now()): string {
   if (!k.since) return "";
@@ -283,7 +367,7 @@ const prNum = (pr?: string) => (pr ? pr.replace(/^.*#/, "#") : "");
 
 // ---------- On hand: one sheet ----------
 
-/** One Keep under 看守中: its head opens its page; its tasks at work nest under it (up to three). */
+/** One Keep under Auto: its head opens its page; its tasks at work nest under it (up to three). */
 /** D602: a held item's quiet ⋯ on On hand's sheet: 不用跟了 / Stop following asks in place on the
  *  Keep's page; 打开任务 opens its task. */
 function ItemMore({ keepId, x }: { keepId: string; x: KeepItem }) {
@@ -308,6 +392,8 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
   const facts = keepFacts(k);
   const line = k.run === "perItem" && !k.health ? "" : keepLine(k);
   const beat = keepBeatWords(k);
+  const end = keepCardEnd(k);
+  const age = keepAgeWords(k);
   const nested = k.run === "perItem" ? k.items.filter((x) => x.at !== "you" && x.at !== "ready") : [];
   const shown = nested.slice(0, 3);
   return (
@@ -321,21 +407,27 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
           </span>
           {/* D677: one row grid: the title, then the reason, then the quiet facts. */}
           {line && <span class={`kp-line${k.health ? " late" : ""}`}>{line}</span>}
-          {facts.length > 0 && (
+          {/* D929: one quiet line of facts, never a paragraph: what it holds and asks, its rhythm,
+              then the head's tally (D650): its end when that is a short testable sentence, its
+              rounds and age. Words longer than an end (a standing rule handed as one) stay on its page. */}
+          {(facts.length > 0 || end || k.roundsRun > 0 || age) && (
             <span class="kp-facts">
               {facts.map((f) => (
                 <span key={f.text} class={f.tone ? `f ${f.tone}` : "f"}>
                   {f.text}
                 </span>
               ))}
+              <span class="kp-tally">
+                {end && (
+                  <span class="e" title={end}>
+                    {end}
+                  </span>
+                )}
+                {k.roundsRun > 0 && <span>{t("keep.rounds.n", k.roundsRun)}</span>}
+                {age && <span>{age}</span>}
+              </span>
             </span>
           )}
-          {/* D650: the head's three facts: when it ends, how many rounds, how long it has run. */}
-          <span class="kp-tally">
-            {keepEndWords(k) && <span class="e">{noOrphan(keepEndWords(k))}</span>}
-            {k.roundsRun > 0 && <span>{t("keep.rounds.n", k.roundsRun)}</span>}
-            {keepAgeWords(k) && <span>{keepAgeWords(k)}</span>}
-          </span>
           {stacked && beat && <span class="kp-beat">{beat}</span>}
         </span>
         {!stacked && beat && <span class="kp-beat">{beat}</span>}
@@ -698,7 +790,7 @@ function wakeLines(k: KeepPage): string[] {
       : w.kind === "every"
         ? [t("keep.every", rhythm(w.everyMs))]
         : w.kind === "at"
-          ? splitFacts(w.words) // D291: the clock and its zone are two facts
+          ? [...splitFacts(w.words), ...(w.does ? [w.does] : [])] // D291: the clock and its zone are two facts; D892: what that round does
           : [w.words ? t("keep.wake.changes", w.words) : t("keep.wake.changes.prs")],
   );
 }
@@ -784,6 +876,39 @@ function HowItRuns({ k }: { k: KeepPage }) {
   const wakeField: KeepField | undefined = ed.has("every") ? "every" : ed.has("at") ? "at" : undefined;
   const helper = k.run === "perItem";
   const rows = [
+    // D829 (research/266): where its rules live and at which commit; the row opens the file there.
+    // D831 (§5.5): one more quiet line under it says how it stands against that file, with its PR
+    // as the shared link; nothing when it runs as written.
+    ...(k.spec
+      ? [
+          (() => {
+            const spec = k.spec!;
+            const note = specStanding(spec);
+            const gone = spec.standing?.kind === "paused" && spec.standing.why === "fileDeleted";
+            const how = gone ? "" : note.length || spec.standing ? t("keep.file.how") : t(spec.waits === "go" ? "keep.file.waits.go" : spec.waits === "broken" ? "keep.file.waits.broken" : "keep.file.how");
+            return (
+              <div key="keep.rule.file" class="er-file">
+                <EditRow
+                  label={t("keep.rule.file")}
+                  values={[spec.repo, spec.path, ...(spec.commit ? [t("keep.file.at", spec.commit)] : [])]}
+                  muted={how}
+                  editable={false}
+                  open={false}
+                  href={spec.url}
+                  onOpen={() => {}}
+                  onSave={() => {}}
+                  onCancel={() => {}}
+                />
+                {note.length > 0 && (
+                  <p class="er-note" role="status">
+                    {note.map((x, i) => ("href" in x ? <TextLink key={i} href={x.href} label={x.label} /> : <span key={i}>{x.text}</span>))}
+                  </p>
+                )}
+              </div>
+            );
+          })(),
+        ]
+      : []),
     row({
       field: wakeField,
       label: "keep.rule.wakes",
@@ -911,6 +1036,33 @@ function HowItRuns({ k }: { k: KeepPage }) {
     <>
       <div class="kp-card kp-rules">
         {rows}
+        {/* D837: 以后 {name} 交来的都接 / Whatever {name} hands it: one quiet line per
+            teammate, shown as any other rule; opening it offers 移除 / Remove. */}
+        {(k.takesFrom ?? []).map((r) => (
+          <EditRow
+            key={r.id}
+            label={t("keep.rule.takesFrom")}
+            values={[t("keep.takesFrom", r.who)]}
+            editable={!ended}
+            open={K.take.open === r.id}
+            error={K.take.open === r.id ? K.take.error : ""}
+            onOpen={() => ((K.take = { open: r.id, busy: false, error: "" }), A.changed())}
+            onSave={() => {}}
+            onCancel={() => ((K.take = { open: "", busy: false, error: "" }), A.changed())}
+            foot={
+              <>
+                <DangerButton quiet label={t("keep.takesFrom.remove")} about={r.who} onClick={() => {
+                  K.take = { open: "", busy: true, error: "" };
+                  A.send({ t: "keep_change", id: k.id, change: { handRuleRemove: r.id } });
+                  A.changed();
+                }} />
+                <Btn kind="text" size="sm" label={t("keep.takesFrom.keep")} onClick={() => ((K.take = { open: "", busy: false, error: "" }), A.changed())} />
+              </>
+            }
+          />
+        ))}
+        {/* D893: the chat-app channels whose people can hand it work; opened, the picker. */}
+        {helper && k.groups && <GroupsRow k={k} g={k.groups} ended={ended} />}
         {!helper && bellRow}
         {!ended && (
           <div class="acts">
@@ -938,7 +1090,7 @@ function HowItRuns({ k }: { k: KeepPage }) {
                   {k.life === "on" && !k.wakes.every((w) => w.kind === "arrives" || (w.kind === "changes" && !w.words)) && (looking ? (
                     <Btn kind="secondary" size="sm" grow busy label={t("keep.act.looking")} onClick={() => {}} />
                   ) : !busy && <Btn kind="secondary" size="sm" grow label={t("keep.look")} onClick={() => act(k.id, { action: "look_now" })} />)}
-                  {/* D592: 结束看守 ends it for good: the destructive one, last, apart, asking in place (D289, D583). */}
+                  {/* D592: 结束 / End ends it for good: the destructive one, last, apart, asking in place (D289, D583). */}
                   {!K.stop && !stopping && (
                     <span class="end">
                       <DangerButton quiet label={t("keep.stop")} about={k.title} onClick={() => ((K.stop = true), (K.pause = false), A.changed())} />
@@ -1131,19 +1283,31 @@ export function KeepRail() {
     <aside class="kp-rail" aria-label={t("keep.section")}>
       {/* D535: no back link here: the way back is the header's breadcrumb (对话 / 任务 / the Keep). */}
       <SectionHead label={t("keep.section")} />
-      {ks.map((k) => {
-        const facts = keepFacts(k).filter((f) => f.tone === "needs");
-        return (
-          <button key={k.id} class={`k${k.id === K.open ? " on" : ""}`} onClick={() => openKeep(k.id)} aria-current={k.id === K.open ? "page" : undefined} title={k.title}>
-            <KeepMark life={k.life} size={32} />
-            <span class="kp-rtx">
-              <span class="t">{noOrphan(cutAtWord(k.title, RAIL_COLS))}</span>
-              <span class={facts.length ? "l needs" : "l"}>{facts[0]?.text ?? keepBeatWords(k)}</span>
-            </span>
-          </button>
-        );
-      })}
+      {ks.map((k) => (
+        <KeepRow key={k.id} k={k} on={k.id === K.open} />
+      ))}
     </aside>
+  );
+}
+
+/** One Auto as one row: its mark, its title in two lines cut at a word's end, and one line (what
+ *  waits for the person, else its beat). Beside a Keep's page and, D966 (a), in the rail beside an
+ *  opened task, where it stands for all its rounds. */
+//
+// In the rail beside a task it is that rail's own row: the title on one line at the rows' left edge,
+// its line under it only when it has one, the mark at the right where a task row has its face.
+export function KeepRow({ k, on, rail = false }: { k: KeepSheet; on: boolean; rail?: boolean }) {
+  const facts = keepFacts(k).filter((f) => f.tone === "needs");
+  const line = facts[0]?.text ?? keepBeatWords(k);
+  return (
+    <button class={`k${on ? " on" : ""}`} onClick={() => openKeep(k.id)} aria-current={on ? "page" : undefined} title={k.title}>
+      {!rail && <KeepMark life={k.life} size={32} />}
+      <span class="kp-rtx">
+        <span class="t">{rail ? k.title : noOrphan(cutAtWord(k.title, RAIL_COLS))}</span>
+        {(line || !rail) && <span class={facts.length ? "l needs" : "l"}>{line}</span>}
+      </span>
+      {rail && <KeepMark life={k.life} size={24} />}
+    </button>
   );
 }
 
@@ -1157,6 +1321,16 @@ export function KeepPageView({ room }: { room: string }) {
     K.sig = sig;
     K.askedAt = Date.now();
     queueMicrotask(() => A.send({ t: "keep", id: K.open }));
+  }
+  // A page asked for before the connection's welcome is dropped (only task actions wait for it in
+  // conn.ts), so a phone opened on #keep=… sat at 正在打开… forever with nothing to render it again.
+  // Ask again on a timer until the page arrives (or a few tries: a page that is gone stays gone).
+  if (k) {
+    clearTimeout(K.retry);
+    K.retry = undefined;
+  } else if (!K.retry && K.retries < 8) {
+    K.retries++;
+    K.retry = setTimeout(() => ((K.retry = undefined), A.changed()), 1600);
   }
   if (!k) return <div class="kp-page loading">{sheet ? t("keep.loading") : t("keep.gone")}</div>;
   const wide = room === "full";
@@ -1193,6 +1367,8 @@ export function KeepPageView({ room }: { room: string }) {
           </div>
         </header>
         <Said k={k} />
+        {/* D890: 准备好了吗 / Ready check. */}
+        <ReadyCard k={k} />
         {decisions.length > 0 && (
           <>
             <SectionHead label={t("keep.waiting")} />
@@ -1224,6 +1400,9 @@ export function KeepReceipt({ card }: { card: KeepCard }) {
   const undone = card.undone || K.undone.has(card.id);
   const rows = [
     { k: "keep.card.when", v: card.when },
+    // D892: an inbox Auto's own times, and what it does then, each its own row.
+    ...(card.also ? [{ k: "keep.card.also", v: card.also.when }] : []),
+    ...(card.also?.does ? [{ k: "keep.card.alsoDoes", v: card.also.does }] : []),
     ...(card.speaks ? [{ k: "keep.card.speaks", v: card.speaks }] : []),
     ...(card.until ? [{ k: "keep.card.until", v: card.until }] : []),
     ...(card.where ? [{ k: "keep.card.where", v: card.where }] : []),
@@ -1270,3 +1449,4 @@ A.leftOnHand = () => {
 };
 A.onKeepFrame = onKeepFrame;
 A.onKeepEdit = onKeepEdit;
+A.onChatGroups = onChatGroups;

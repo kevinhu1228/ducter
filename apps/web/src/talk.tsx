@@ -19,8 +19,9 @@ import { figArt } from "./partners.tsx";
 import { LinkBtn, Btn } from "./controls.tsx";
 import { haptic } from "./native.ts";
 import { noBrain } from "./partner-story.tsx";
+import { shownAi } from "./shown.ts";
 import type { DecisionState } from "./store.ts";
-import type { Recognizer, Speaker } from "./voice-engine.ts";
+import { AppTalkHold, appHasTalk, type HoldEnd, type Recognizer, type Speaker, type TalkHold } from "./voice-engine.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 const ASKED = "ducter.talk.asked";
@@ -45,6 +46,7 @@ export type TalkUi = "idle" | "ask" | "on" | "off" | "denied" | "cant";
 
 export interface TalkHost {
   changed(): void;
+  /** A turn said aloud: sent marked spoken, so the partner answers to be heard (D876). */
   send(text: string): boolean;
   decide(id: string, option: "go" | "hold"): void;
   /** The conversation's language (the recognizer's), and the interface's. */
@@ -58,6 +60,8 @@ export interface TalkHost {
   openIds(): string[];
   /** D450: nothing on the home can think yet (D440): no talk, nothing said into the void. */
   cant?(): boolean;
+  /** The partner's name, for the Lock Screen while a talk holds the sound (the iPhone app). */
+  who?(): string;
 }
 
 /** The words a talk says of its own, in the conversation's language. */
@@ -82,11 +86,21 @@ export class TalkCtl {
   private asked = new Set<string>();
   private timer?: ReturnType<typeof setInterval>;
   private lock?: { release(): Promise<void> };
+  private held = false;
+  private ticks = 0;
   constructor(
     public rec: Recognizer,
     public spk: Speaker,
     private host: TalkHost,
-  ) {}
+    /** The iPhone app's hold on the sound through the lock (D819); absent elsewhere. */
+    private hold?: TalkHold,
+  ) {
+    if (hold) {
+      hold.onEnded = (why) => this.away(why);
+      // Away from the screen the page's own timer sleeps; the app's knocks run the tick instead.
+      hold.onKnock = () => this.tick();
+    }
+  }
 
   get on() {
     return this.ui === "on";
@@ -159,6 +173,13 @@ export class TalkCtl {
     this.ui = "on";
     this.host.changed();
     haptic("light");
+    // The app holds the sound for the whole talk before the first turn listens (the iPhone app).
+    if (this.hold) {
+      this.held = true;
+      this.ticks = 0;
+      await this.hold.begin({ title: this.host.t("talk.name"), who: this.host.who?.() || "Ducter", bye: talkWords(this.host.t).bye, lang: this.locale() });
+      if (!this.on) return;
+    }
     await this.listen();
     if (!this.on) return;
     this.timer = setInterval(() => this.tick(), 200);
@@ -194,6 +215,9 @@ export class TalkCtl {
     if (!this.on) return;
     // D450: the home lost what it thinks with mid-talk: it ends, saying nothing more.
     if (this.host.cant?.()) return this.dispatch({ k: "cant", at: this.host.now() });
+    // The page's pulse for the app, once a second: a page that stopped running with the screen
+    // locked goes quiet, and the app ends the talk and lets go of the microphone.
+    if (this.held && ++this.ticks % 5 === 1) this.hold?.alive();
     this.dispatch({ k: "tick", at: this.host.now() });
   }
 
@@ -253,7 +277,24 @@ export class TalkCtl {
     this.card = undefined;
     this.level = 0;
     void this.awake(false);
+    if (this.held) {
+      this.held = false;
+      this.hold?.end();
+    }
     if (this.st.phase !== "ended") this.st = { ...this.st, phase: "ended", endedBy: "tap" };
+  }
+
+  /** The app ended the talk itself (the iPhone app: locked and this page stopped running, a call,
+   *  the earphones gone, the Lock Screen's pause). Nothing more is said; the line says why when
+   *  the page is seen again, except after the person's own pause. */
+  away(why: HoldEnd) {
+    if (!this.on) return;
+    this.held = false; // the app has already let go
+    this.stop();
+    this.ui = "idle";
+    this.note = why === "remote" ? undefined : `talk.ended.${why}`;
+    if (this.note) setTimeout(() => ((this.note = undefined), this.host.changed()), 4000);
+    this.host.changed();
   }
 
   /** 结束 / End. */
@@ -329,7 +370,7 @@ export function talk(engines?: () => { rec: Recognizer; spk: Speaker }): TalkCtl
   const { rec, spk } = engines!();
   ctl = new TalkCtl(rec, spk, {
     changed: () => A.changed(),
-    send: (text) => A.sendMessage(text),
+    send: (text) => A.sendMessage(text, false, true),
     decide: (id, option) => A.decide(id, option),
     lang: () => A.convLang ?? A.L.locale,
     ui: () => A.L.locale,
@@ -338,7 +379,8 @@ export function talk(engines?: () => { rec: Recognizer; spk: Speaker }): TalkCtl
     lastSeq: () => A.S.channel.at(-1)?.firstSeq ?? 0,
     openIds: () => A.S.openDecisions().map((d) => d.decisionId),
     cant: () => (A.S.first ? !!A.S.first.noBrain : noBrain()),
-  });
+    who: () => A.S.personaName,
+  }, appHasTalk() ? new AppTalkHold() : undefined);
   return ctl;
 }
 /** The talk if one was ever made (the conversation's feed asks without making one). */
@@ -507,11 +549,11 @@ export function useTalkFeed(rows: readonly { firstSeq: number; ai?: { text: stri
     // the same render, so the last row alone would miss the reply).
     for (let i = rows.length - 1; i >= 0 && i >= rows.length - 8; i--) {
       if (rows[i]!.firstSeq <= c.seenSeq()) {
-        for (const r of rows.slice(i + 1)) if (r.ai) c.reply(r.firstSeq, r.ai.text, r.ai.decisionId);
+        for (const r of rows.slice(i + 1)) if (r.ai) c.reply(r.firstSeq, shownAi(r.ai).text, r.ai.decisionId);
         return;
       }
     }
-    for (const r of rows.slice(-8)) if (r.ai) c.reply(r.firstSeq, r.ai.text, r.ai.decisionId);
+    for (const r of rows.slice(-8)) if (r.ai) c.reply(r.firstSeq, shownAi(r.ai).text, r.ai.decisionId);
   }, [last, c?.ui]);
   const open = c?.on ? A.S.openDecisions() : [];
   const ids = open.map((d) => d.decisionId).join(",");

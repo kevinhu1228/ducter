@@ -28,6 +28,19 @@ func (a *App) stoppedWait(task *store.Task) bool {
 	if task.Attention() != protocol.Blocked {
 		return false
 	}
+	// D796 (issue #387): when core has said where the task stands (D661), that is the
+	// answer, never second-guessed by a rule of the client's own. A wait core named (a PR on CI
+	// or a reviewer, the next round, an answer put off, another agent, a computer, a blind read in
+	// its half hour) comes back by itself: never a stop. A stop core already aged is one. Only a
+	// fresh stop is aged here, by the same clock, because the snapshot is older than now.
+	if truth := task.TruthNow(); truth != nil {
+		switch truth.State {
+		case protocol.TruthWaiting:
+			return false
+		case protocol.TruthNeedsYou:
+			return truth.Needs == "stopped"
+		}
+	}
 	if _, later := a.laterRow(task); later {
 		return false // D382: it asks again at its time
 	}
@@ -78,6 +91,16 @@ func (a *App) splitOf(b store.Board) boardSplit {
 			s.working = append(s.working, x) // D473, D471: Ducter is mending it: at work, not yours yet
 			continue
 		}
+		// D915: under core's truth, its needs-you list says it (a look here never
+		// takes a stop out of a count that still counts it).
+		if needs, ok := a.needsUnderTruth(x); ok {
+			if needs {
+				s.stopped = append(s.stopped, x)
+			} else {
+				s.waiting = append(s.waiting, x)
+			}
+			continue
+		}
 		// D517: a stop the person has looked at waits with the rest (its card keeps 接着做).
 		if a.stoppedWait(x) && !a.looked(x) {
 			s.stopped = append(s.stopped, x)
@@ -85,11 +108,26 @@ func (a *App) splitOf(b store.Board) boardSplit {
 			s.waiting = append(s.waiting, x)
 		}
 	}
+	truth := a.underTruth()
 	for _, x := range b.Lanes[store.LaneDone] {
 		_, _, mending := mendingOf(x)
+		needs, _ := a.needsUnderTruth(x)
 		switch {
 		case mending:
 			s.working = append(s.working, x)
+		// D915: under core's truth a failure is a fact, not a question: it is not
+		// in the count, so it stands with what finished on its day (its card keeps 再试一次); a
+		// PR to merge stands in 待你处理 exactly while the count counts it.
+		case truth && needs:
+			s.ready = append(s.ready, x)
+		case truth && x.Attention() == protocol.Failed:
+			if onDay(x.FinishedAt(), a.Now()) {
+				s.today = append(s.today, x)
+			} else {
+				s.earlier = append(s.earlier, x)
+			}
+		case truth && prStandsAt(x) != "":
+			s.waiting = append(s.waiting, x)
 		// D517: a failure or a PR ready to merge the person has looked at
 		// leaves 等你: the failure stands with what finished on its day, the PR
 		// with what waits (each card keeps its action).

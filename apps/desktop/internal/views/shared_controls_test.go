@@ -18,9 +18,10 @@ var sharedControls = map[string]bool{
 	// the button family (components.go, quiet.go)
 	"buttonFor": true, "buttonForState": true, "busyButton": true, "iconButton": true, "iconButtonTip": true, "navButton": true, "quietButton": true, "quietLink": true,
 	// switches, choices and rows (shared.go, partner.go, settings.go)
-	"switchControl": true, "choices": true, "selectRow": true, "disclosureRow": true, "linkRow": true,
+	"switchControl": true, "switchControlDisabled": true, "choices": true, "selectRow": true, "disclosureRow": true, "linkRow": true,
 	"dangerText": true, "moreButton": true, "candRow": true, "railTab": true, "sideLink": true,
-	"factPill": true, // D544: a task in rounds' line under the bar (shared.go)
+	"factPill":    true, // D544: a task in rounds' line under the bar (shared.go)
+	"partnerChip": true, // D486, D972: who passed the person's words on, who has them now (shared.go)
 	// the D161 pieces: the renamable name, coins, chips, the list's rows
 	"cardName": true, "coinTile": true, "socketTile": true, "abilityChip": true, "listRow": true, "trayToken": true,
 	// D166: an app a source can read, on the accounts card
@@ -29,18 +30,28 @@ var sharedControls = map[string]bool{
 	"othersStack": true,
 	// D565: a partner's figure: the 3 × 2 picker and the six met when one is made (figures.go)
 	"figurePick": true, "meetStage": true,
+	// D802: the looks as tiles, each its own window in miniature, the one in use ringed
+	"lookTiles": true,
 	// D185: a card's property that opens a list, and the list's rows (New task)
 	"pill": true, "menuRow": true, "menuRowEl": true, "choice": true, "foldHead": true,
+	// issue #340: the same row in a list where several may be chosen (Languages I write in)
+	"menuRowAs": true, "menuTick": true,
 	// D289: a group's add row, and a destructive action before it is confirmed
-	"addRow": true, "quietDanger": true, "openRow": true, "openRowOn": true,
+	"addRow": true, "addRowIn": true, "addRowEdge": true, "quietDanger": true, "openRow": true, "openRowOn": true, "openRowAt": true, // addRowEdge (D847): an add row whose words sit on the group's text edge
 	// D296: a row that goes elsewhere with its tile
 	"tileLinkRow": true,
+	// Batch B: a row whose whole body is the act (伙伴们's rows switch to that partner)
+	"actRow": true,
 	// D398: a card's foot that folds what can wait, and an optional step as a row
 	"sheetFold": true, "extraStep": true,
 	// D518: a step's number in a short numbered sequence
 	"stepNumber": true,
+	// D966: the sidebar's part head (its fold and its name) and its one-line row (sidebar.go)
+	"sidebarHead": true, "sidebarRow": true,
+	// D966: a find field's look that opens a find elsewhere (components.go)
+	"findOpener": true,
 	// D530: the opened task's steps: the work's head, a step's row, its object chip and its file chip
-	"workHead": true, "stepLine": true, "stepChip": true, "fileChip": true,
+	"workHead": true, "stepLine": true, "stepLineEnd": true, "stepChip": true, "fileChip": true,
 	// D677: the work's head with its counts; what Ducter told a task as one line; a restatement folded (taskresult.go)
 	"workHeadFacts": true, "relayLine": true, "againLine": true,
 	// D519: the one composer and its send, the section head, the tag, the time column, a menu's opener
@@ -61,6 +72,10 @@ var sharedControls = map[string]bool{
 	// D722: the backstory line above a needs-you card's question and its timeline's steps;
 	// the chip with the small × after its words (the subject lens)
 	"backstoryLine": true, "backstoryStep": true, "chipButtonClose": true,
+	// D704, D706, D737: the numbered chips in a composer (a pin, a quote) and their number bead
+	"pointChips": true,
+	// D867: a figure card's pose as a button that opens it large
+	"poseTile": true,
 }
 
 // controlFiles are the cards and settings pages the rule covers.
@@ -68,7 +83,7 @@ var controlFiles = []string{
 	"devicecard.go", "devupdate.go", "computers.go", "sites.go", "abilities.go", "agentversion.go",
 	"settings.go", "settings_panels.go", "settings_update.go", "partner.go", "loadout.go", "whereswitch.go", "shared.go", "memplugin.go",
 	"accounts.go", "finds.go", "newtask.go", "newtaskwhere.go", "byproject.go", "phone.go", "chats.go", "imessage.go",
-	"settings_rows.go", "ownphone.go", "devguard.go", "handset.go", "reach.go", "agentsetup.go", "components.go", "bgtray.go", "onhandtable.go", "setfind.go",
+	"settings_rows.go", "ownphone.go", "devguard.go", "handset.go", "reach.go", "agentsetup.go", "components.go", "bgtray.go", "onhandtable.go", "setfind.go", "library.go", // D847: Accounts' source tiles
 }
 
 // adHoc reports a call that makes a control by hand.

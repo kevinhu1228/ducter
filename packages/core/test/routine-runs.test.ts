@@ -15,7 +15,7 @@ import { triggersPartner } from "../src/core.ts";
 import { openLog } from "../src/log.ts";
 import { createMcpHub } from "../src/mcp.ts";
 import { createRegistry } from "../src/registry.ts";
-import { actedBy, CLOSE_WAIT_MS, troubleOf } from "../src/routines.ts";
+import { actedBy, CLOSE_WAIT_MS, SITES_BRIEF, troubleOf } from "../src/routines.ts";
 import { createWork } from "../src/work.ts";
 import { openTask, report, tempDir, tick } from "./helpers.ts";
 
@@ -29,7 +29,7 @@ const flush = async () => {
   for (let i = 0; i < 20; i++) await tick();
 };
 
-function setup(o: { exec?: Exec; start?: number; dir?: string; log?: ReturnType<typeof openLog>; ready?: () => boolean; connections?: unknown } = {}) {
+function setup(o: { exec?: Exec; start?: number; dir?: string; log?: ReturnType<typeof openLog>; ready?: () => boolean; connections?: unknown; conversationOf?: (taskId: string) => string } = {}) {
   const t = o.dir ? { dir: o.dir, cleanup: () => {} } : tempDir();
   const clock = new FakeClock(o.start ?? Date.parse("2026-11-09T02:00:00Z")); // Mon 10:00 in Shanghai
   const log = o.log ?? openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
@@ -50,7 +50,7 @@ function setup(o: { exec?: Exec; start?: number; dir?: string; log?: ReturnType<
     },
     async interrupt() {},
   } as unknown as Runner;
-  const work = createWork({ log, tasks, mcp: createMcpHub({ secret: "s" }), runner: () => (o.ready && !o.ready() ? undefined : runner), clock, persona: "default", exec: o.exec, minEveryMs: 1000, restartLookMs: 10, defaultZone: "Asia/Shanghai", connections: o.connections as never });
+  const work = createWork({ log, tasks, mcp: createMcpHub({ secret: "s" }), runner: () => (o.ready && !o.ready() ? undefined : runner), clock, persona: "default", exec: o.exec, minEveryMs: 1000, restartLookMs: 10, defaultZone: "Asia/Shanghai", connections: o.connections as never, ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}) });
   tasks.setDecorator((x) => work.decorate(x));
   cleanups.push(() => {
     work.stop();
@@ -79,6 +79,52 @@ async function active(s: ReturnType<typeof setup>, input: Parameters<ReturnType<
   return v;
 }
 
+
+// ---------- #407: unread reports are read in the routine's own partner's conversation ----------
+
+test("#407: reading partner A's conversation never counts as reading partner B's routine reports; three unread pause it", async () => {
+  // Partner B's routine: its runs are B's tasks, their reports in B's conversation (core: whose.ofTask).
+  const s = setup({ conversationOf: () => "channel:b" });
+  const v = await active(s, { name: "日报", trigger: daily9, brief: "Daily notes." });
+  const readIn = (stream: string) => s.log.append({ stream, origin: "user", kind: "read_receipt", body: { upToSeq: s.log.read({}).at(-1)!.seq } });
+  const day = async (i: number, stream: string) => {
+    s.clock.advance(24 * 60 * MIN);
+    await flush();
+    expect(s.started()).toHaveLength(i);
+    report(s.log, s.task(i), { state: "done", summary: "日报写好了。" });
+    turnEnd(s.log, s.task(i), { inputTokens: 1000, outputTokens: 100 });
+    await flush();
+    readIn(stream);
+    await flush();
+  };
+  // Day 1 is read in B's own conversation: the count starts from nothing.
+  await day(1, "channel:b");
+  // Days 2–5: the person reads only partner A's conversation; B's reports stay unread (D931:
+  // the pause waits until three of them have sat unseen for 72 hours, so day 5 still runs).
+  for (const i of [2, 3, 4, 5]) await day(i, "channel");
+  s.clock.advance(24 * 60 * MIN);
+  await flush();
+  expect(s.runs().at(-1)).toMatchObject({ state: "skipped", reason: "unread" });
+  expect(s.work.routines.get(v.routineId)!.state).toBe("paused");
+});
+
+test("#407: B's routine reports read in B's own conversation keep it running", async () => {
+  const s = setup({ conversationOf: () => "channel:b" });
+  const v = await active(s, { name: "日报", trigger: daily9, brief: "Daily notes." });
+  for (const i of [1, 2, 3, 4]) {
+    s.clock.advance(24 * 60 * MIN);
+    await flush();
+    report(s.log, s.task(i), { state: "done", summary: "日报写好了。" });
+    turnEnd(s.log, s.task(i), { inputTokens: 1000, outputTokens: 100 });
+    await flush();
+    s.log.append({ stream: "channel:b", origin: "user", kind: "read_receipt", body: { upToSeq: s.log.read({}).at(-1)!.seq } });
+    await flush();
+  }
+  s.clock.advance(24 * 60 * MIN);
+  await flush();
+  expect(s.started()).toHaveLength(5);
+  expect(s.work.routines.get(v.routineId)!.state).toBe("active");
+});
 
 // ---------- D650: the budget unit, the cap, and the first run's real number ----------
 
@@ -162,6 +208,25 @@ test("a late run of the user's own routine says so after their words", async () 
   expect(back.started().at(-1)!.lateMin).toBe(60);
 });
 
+// D828 (#422): every run, the partner's and the user's own, is told how to read X, Reddit and
+// HN the official ways: Reddit through web search only (never reddit.com), HN through Algolia's
+// search_by_date with stories and comments, X only through a connection; it never posts.
+test("a run is told how to look at X, Reddit and Hacker News", async () => {
+  const s = setup();
+  await active(s, { name: "找讨论", trigger: daily9, brief: "找值得我参与的 AI 记忆讨论。" });
+  s.work.routines.yours({ name: "看帖子", trigger: { kind: "time", every: "day", time: "09:00", zone: "world", tz: "Asia/Shanghai" }, brief: "看看有没有关于 agent memory 的帖子。" });
+  s.clock.advance(23 * 60 * MIN);
+  await flush();
+  expect(s.briefs.length).toBe(2);
+  for (const b of s.briefs) expect(b).toContain(SITES_BRIEF);
+  expect(SITES_BRIEF).toContain("site:reddit.com");
+  expect(SITES_BRIEF).toContain("Never open or fetch reddit.com pages yourself");
+  expect(SITES_BRIEF).toContain("search_by_date?query=<words>&tags=(story,comment)&numericFilters=created_at_i>");
+  expect(SITES_BRIEF).toContain("never post, reply, vote or message");
+  expect(SITES_BRIEF).toContain("twitter.recent_search");
+  expect(SITES_BRIEF).toContain("public_metrics");
+});
+
 // ---------- one safe retry ----------
 
 test("a run that failed before doing anything is tried once more, 12 minutes later; then it counts", async () => {
@@ -237,12 +302,13 @@ test("D308: a run reported done closes on the turn's usage that follows, so the 
   await flush();
   expect(s.runs().at(-1)).toMatchObject({ state: "done", tokens: 76_233 });
   expect(s.work.routines.get(v.routineId)!.budget.perRunTokens).toBe(152_466);
-  // The next run goes past the per-run budget before it reports: stopped, said as the budget.
+  // The next run goes past the effective per-run cap (a tenth of 20M) before it reports:
+  // stopped, said as the budget.
   s.clock.advance(24 * 60 * MIN);
   await flush();
-  turnEnd(s.log, s.task(2), { inputTokens: 150_000, outputTokens: 5_000 });
+  turnEnd(s.log, s.task(2), { inputTokens: 2_100_000, outputTokens: 5_000 });
   await flush();
-  expect(s.runs().at(-1)).toMatchObject({ state: "failed", reason: "budget", tokens: 155_000 });
+  expect(s.runs().at(-1)).toMatchObject({ state: "failed", reason: "budget", tokens: 2_105_000 });
   // The month's count is the runs' tokens: rebuilt the same after a restart.
   s.work.stop();
   const back = setup({ dir: s.dir, log: s.log, start: s.clock.now() });

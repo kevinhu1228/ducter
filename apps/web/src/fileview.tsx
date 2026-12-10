@@ -1,22 +1,25 @@
 // D239: a file a task showed opens inside Ducter, never as a link to the home. The card's sheet
 // of paper grows out of it (a shared element; a fade under reduced motion) and is read in the
 // viewer that suits the file: a Markdown report as a document, a CSV as a table, text and source
-// with their colours and line numbers, an SVG as a picture, a video playing; anything else says
+// with their colours and line numbers, an HTML file as the page it is (sandboxed, page-frame.tsx;
+// 看原文 shows its source), an SVG as a picture, a video playing; anything else says
 // plainly that it can't be shown here and offers Save a copy. D242: a PDF's pages are drawn by
 // pdf.js (fileview-pdf.tsx); ⌘F / Ctrl+F (or the head's magnifier) finds in a text, a report or a
 // table, every match marked and the current one centred. The bytes come through this
 // client's own fetch (the same keyed path the pictures use), the first FILE_VIEW_BYTES of a text,
 // cut at a whole line; Save a copy takes the whole file to this device (the share sheet on a
 // phone, a download elsewhere), never by sending the person to the home's address.
-import { ANY_FILE, EXT_OF, FILE_VIEW_BYTES, FILE_VIEW_ROWS, fileLinkName, fileView, pagesRef, parseTable, sizeWords, tableSep, viewText, type FileOpenError, type MediaRef } from "@ducter/protocol";
+import { ANY_FILE, EXT_OF, FILE_VIEW_BYTES, FILE_VIEW_ROWS, fileLinkName, fileView, pageReachesOut, pagesRef, parseTable, sizeWords, tableSep, viewText, type FileOpenError, type MediaRef } from "@ducter/protocol";
 import { askFile, fileLinkSender } from "./filelink-ask.ts";
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { hlLines } from "./hl.ts";
 import { markdownDoc } from "./markdown-doc.ts";
+import { MarkdownHtml } from "./mermaid-view.tsx";
 import { findAll, rangeOf, textMap } from "./fileview-find.ts";
 import { PdfBody } from "./fileview-pdf.tsx";
+import { PageBody, textWaits } from "./page-frame.tsx";
 import { mediaFetch, mediaUrl } from "./media-fresh.ts";
 import { title } from "./store.ts";
 import { Facts, IconBtn } from "./controls.tsx";
@@ -193,12 +196,13 @@ export async function saveCopy(m: MediaRef) {
 
 type Loaded = { state: "loading" } | { state: "failed" } | { state: "ready"; text?: string; cut?: boolean; pic?: string };
 
-function useFile(m: MediaRef, again: number): Loaded {
+/** `hold`: not yet (D920: a page's text waits until its frame has drawn it). */
+function useFile(m: MediaRef, again: number, hold = false): Loaded {
   const kind = fileView(m);
   const own = kind === "video" || kind === "audio" || kind === "none" || kind === "pdf";
   const [got, setGot] = useState<Loaded>({ state: own ? "ready" : "loading" });
   useEffect(() => {
-    if (own) return;
+    if (own || hold) return;
     const ac = new AbortController();
     let pic: string | undefined;
     setGot({ state: "loading" });
@@ -219,7 +223,7 @@ function useFile(m: MediaRef, again: number): Loaded {
       ac.abort();
       if (pic) URL.revokeObjectURL(pic);
     };
-  }, [m.id, again]);
+  }, [m.id, again, hold]);
   return got;
 }
 
@@ -414,7 +418,11 @@ export function FileViewer() {
   // D439: an Office file shown with its PDF reads as its pages; Save keeps the file itself.
   const asPdf = pagesRef(m) as MediaRef | undefined;
   const kind = asPdf ? "pdf" : fileView(m);
-  const got = useFile(m, again);
+  // D920: a page's frame goes up at once and fetches the page itself; its text (for
+  // 看原文, Find and the line about parts that don't load) comes after the frame has drawn it, so the
+  // file isn't fetched twice over one line before anything shows.
+  const [drawnFor, setDrawnFor] = useState("");
+  const got = useFile(m, again, textWaits(kind, source, drawnFor === m.id));
   const name = fileName(m);
   // D567: 铺满 / Fill the window, as the person last chose for this kind of file.
   const [fill, setFill] = useState(() => kind !== "none" && !!filled()[kind]);
@@ -472,7 +480,8 @@ export function FileViewer() {
   }, []);
 
   const text0 = got.state === "ready" ? got.text : undefined;
-  const findable = text0 != null && (kind === "markdown" || kind === "table" || kind === "text");
+  // A page is found in its source: the frame is the page's own, out of this window's reach.
+  const findable = text0 != null && (kind === "markdown" || kind === "table" || kind === "text" || (kind === "page" && source));
   const openFind = () => {
     if (!findable) return;
     setFind((f) => f ?? { q: "", at: 0 });
@@ -549,7 +558,9 @@ export function FileViewer() {
 
   const text = text0;
   const lines = text != null ? text.split("\n").length : 0;
-  const canToggle = (kind === "markdown" || kind === "table") && text != null;
+  const canToggle = (kind === "markdown" || kind === "table" || kind === "page") && text != null;
+  // A page whose parts load from elsewhere (a CDN's script, a picture on the web): said once, quietly.
+  const reachesOut = kind === "page" && !source && text != null && pageReachesOut(text);
   const copy = async () => {
     try {
       const all = got.state === "ready" && got.cut ? await (await mediaFetch(m)).text() : text ?? "";
@@ -566,7 +577,9 @@ export function FileViewer() {
   // D291: kind, size, lines, pages: each its own small element.
   const meta = [kindWord(m), sizeWords(m.bytes), lines && kind !== "table" ? t("file.lines", lines) : "", pages ? t(pages === 1 ? "file.pages.one" : "file.pages", pages) : ""];
   const body =
-    got.state === "loading" ? (
+    kind === "page" && !source ? (
+      <PageBody m={m} name={name} onDrawn={() => setDrawnFor(m.id)} />
+    ) : got.state === "loading" ? (
       <p class="fv-note quiet">{t("file.loading")}</p>
     ) : got.state === "failed" ? (
       <div class="fv-note">
@@ -665,6 +678,7 @@ export function FileViewer() {
         </div>
         {/* D572: why it wasn't kept in Nowledge Mem, its own line above the bar (mem-keep.tsx). */}
         <MemKeepTrouble m={m} />
+        {reachesOut && <p class="fv-out">{t("file.page.outside")}</p>}
         <footer class="fv-bar">
           {from && (
             <button type="button" class="from" onClick={() => ((A.fileView = undefined), A.go({ name: "task", id: from }))}>
@@ -700,5 +714,5 @@ export function FileViewer() {
 
 function Doc({ text }: { text: string }) {
   const html = useMemo(() => markdownDoc(text), [text]);
-  return <div class="fv-doc" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <MarkdownHtml class="fv-doc" html={html} />;
 }

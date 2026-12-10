@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ServerFrame } from "@ducter/protocol";
-import { activityShapes, CHECKS, checkNamed, checkoutOf, contactShapes, expectedManager, firstAnswer, holdsOf, holdVerdict, inboxSpaceShapes, limitShapes, loopsOf, offersWeek, receiptShapes } from "../src/live-check/checks.ts";
+import { activityShapes, attentionBreaks, attentionWeek, CHECKS, checkNamed, checkoutOf, contactShapes, expectedManager, firstAnswer, holdsOf, holdVerdict, inboxSpaceShapes, limitShapes, loopsOf, offersWeek, pushSettingsOf, receiptShapes } from "../src/live-check/checks.ts";
 import { realCheckEnv } from "../src/live-check/env.ts";
 import { askHome, automatic, type CheckEnv, type CheckResult, latest, listText, type LoggedEvent, outcomeOf, readResults, reportText, resultText, runCheck, todoLine, writeResult } from "../src/live-check/kit.ts";
 import { checkMain, parseOpts } from "../src/live-check/main.ts";
@@ -169,7 +169,7 @@ describe("the catalogue", () => {
   });
 
   test("the checks that need nobody read the Log, Mem, the home and the tools", () => {
-    expect(CHECKS.filter(automatic).map((c) => c.name).sort()).toEqual(["add-folder", "limit-hit", "loops", "mem-shapes", "offers-week", "pkg-line", "poppler"]);
+    expect(CHECKS.filter(automatic).map((c) => c.name).sort()).toEqual(["add-folder", "attention-week", "bridge-health", "limit-hit", "loops", "mem-shapes", "offers-week", "pkg-line", "poppler"]);
   });
 
   test("only free-key-429 spends anything outside, and it says so", () => {
@@ -220,10 +220,141 @@ describe("offers-week (D453, D458)", () => {
     expect((await runCheck(checkNamed("offers-week")!, fakeEnv({ events: week(5, 7, 2) }))).outcome).toBe("fail");
     expect((await runCheck(checkNamed("offers-week")!, fakeEnv({ events: week(2, 7, 1000) }))).outcome).toBe("fail");
   });
+  test("D781: time-sensitive review offers are said beside the bar, not in it", async () => {
+    const extra = [0, 1, 2, 3].flatMap((i) => [
+      ev("decision", T0 - DAY - i * 3_600_000, { decisionId: `u${i}`, offer: true, question: "PR?", src: { kind: "offer", urgent: true } }),
+      ev("decision_resolved", T0 - DAY - i * 3_600_000 + MIN, { decisionId: `u${i}`, option: "go", by: "user" }),
+    ]);
+    const w = offersWeek([...week(2, 7, 7), ...extra], T0);
+    expect(w.perMorning).toBe(2);
+    expect(w.urgent).toBe(4);
+    expect(w.urgentTaken).toBe(4);
+    const r = await runCheck(checkNamed("offers-week")!, fakeEnv({ events: [...week(2, 7, 7), ...extra] }));
+    expect(r.outcome).toBe("pass");
+    expect(r.steps[0]!.note).toContain("4 time-sensitive (taken 4)");
+  });
   test("no Log here says where to run it", async () => {
     const r = await runCheck(checkNamed("offers-week")!, fakeEnv());
     expect(r.outcome).toBe("fail");
     expect(r.steps[0]!.note).toContain("run it on the home");
+  });
+});
+
+describe("attention-week (D871)", () => {
+  const quiet = { start: "23:00", end: "08:00", tz: "UTC" };
+  const pushJson = JSON.stringify({ subs: [{ endpoint: "x" }], settings: { quiet, done: false } });
+  const env = (events: LoggedEvent[]) => fakeEnv({ events, readText: (p) => (p.endsWith("push.json") ? pushJson : undefined) });
+  const H = 3_600_000;
+  // Day d before T0's day at hh:mm UTC.
+  const at = (d: number, h: number, m = 0) => Date.parse("2026-11-22T00:00:00Z") - d * DAY + h * H + m * MIN;
+  let n = 0;
+  const ask = (t: number, taskId?: string) => ev("decision", t, { decisionId: `a${++n}`, question: "?", goLabel: "Go", defaultOption: "hold", reversible: false, ...(taskId ? { taskId } : {}) }, taskId ? `task:${taskId}` : "channel");
+  const state = (taskId: string, attention: string, t: number) => ev("task_state", t, { taskId, attention, residency: "hot" }, `task:${taskId}`);
+  /** A calm week: two asks a day nobody saw at once, a task done silently and one done after an ask. */
+  const calm = () => {
+    const out: LoggedEvent[] = [];
+    for (let d = 6; d >= 0; d--) {
+      out.push(ask(at(d, 10)), ask(at(d, 15)));
+      out.push(state(`s${d}`, "working", at(d, 9)), state(`s${d}`, "done", at(d, 9, 40)));
+      out.push(state(`k${d}`, "working", at(d, 11)), ask(at(d, 11, 10), `k${d}`), state(`k${d}`, "done", at(d, 12)));
+    }
+    return out;
+  };
+
+  test("a calm week passes: each unseen ask one push, tasks done silently counted", async () => {
+    const w = attentionWeek(calm(), { now: T0 + 12 * H, quiet });
+    expect(w.days.length).toBe(7);
+    const d = w.days.find((x) => x.day === "2026-11-20")!;
+    expect(d).toMatchObject({ asks: 3, pushes: 3, interruptions: 3, done: 2, silentDone: 1 });
+    const r = await runCheck(checkNamed("attention-week")!, env(calm()));
+    expect(r.outcome).toBe("pass");
+    expect(r.steps[0]!.observed.phones).toBe(1);
+  });
+
+  test("asks inside the coalescing window go as one; an ask seen within the hold is never pushed", () => {
+    const a = ask(at(1, 10)), b = ask(at(1, 10, 2)), c = ask(at(1, 10, 5));
+    const seen = ask(at(1, 14));
+    const read = ev("read_receipt", at(1, 14) + 10_000, { upToSeq: seen.seq });
+    const d = attentionWeek([a, b, c, seen, read], { now: T0, quiet }).days[0]!;
+    expect(d.asks).toBe(4);
+    expect(d.pushes).toBe(2); // a at once; b and c together at the end of the 15 minutes
+  });
+
+  test("a read in another partner's conversation never counts as seen (D811)", () => {
+    const a = ask(at(1, 10));
+    const read = ev("read_receipt", at(1, 10) + 5_000, { upToSeq: a.seq + 5 }, "channel:p2");
+    expect(attentionWeek([a, read], { now: T0, quiet }).days[0]!.pushes).toBe(1);
+  });
+
+  test("asks at night are held to the morning and go as one push; one answered before morning is not delivered", () => {
+    const a = ask(at(1, 2)), b = ask(at(1, 3));
+    const c = ask(at(1, 4));
+    const done = ev("decision_resolved", at(1, 6), { decisionId: (c.body as any).decisionId, option: "go", by: "user" });
+    const d = attentionWeek([a, b, c, done], { now: T0, quiet }).days[0]!;
+    expect(d).toMatchObject({ heldOvernight: 3, deliveredLater: 2, pushes: 1, nightWakes: 0 });
+  });
+
+  test("a loud day fails, naming the day and the kind", async () => {
+    const loud = calm().filter((e) => !e.ts.startsWith("2026-11-19"));
+    for (let i = 0; i < 8; i++) loud.push(ask(at(3, 9 + i)));
+    loud.sort((x, y) => x.ts.localeCompare(y.ts));
+    const r = await runCheck(checkNamed("attention-week")!, env(loud));
+    expect(r.outcome).toBe("fail");
+    expect(r.steps[0]!.note).toContain("2026-11-19 interruptions 8 > 5");
+  });
+
+  test("a now note at night breaks quiet hours; a live call's question comes through and is no break", () => {
+    const night = ev("finds", at(1, 3), { noteId: "n1", rung: "now", opening: "", finds: [] });
+    const call = ev("decision", at(2, 3), { decisionId: "c1", question: "?", goLabel: "", defaultOption: "hold", reversible: false, call: { kind: "question" } });
+    const w = attentionWeek([call, night], { now: T0, quiet });
+    expect(w.days.map((d) => [d.day, d.interruptions, d.nightWakes, d.callQuestions])).toEqual([["2026-11-20", 1, 0, 1], ["2026-11-21", 1, 1, 0]]);
+    expect(attentionBreaks(w.days)).toEqual(["2026-11-21 night wakes 1 > 0"]);
+  });
+
+  test("four ordinary to-do offer cards in a day break D781's three; a time-sensitive one is outside the count", () => {
+    const offer = (t: number, urgent = false) => ev("decision", t, { decisionId: `o${++n}`, question: "?", offer: true, src: { kind: "offer", ...(urgent ? { urgent: true } : {}) } });
+    const w = attentionWeek([offer(at(1, 9)), offer(at(1, 12)), offer(at(1, 15)), offer(at(1, 16), true), offer(at(1, 18))], { now: T0, quiet });
+    expect(w.days[0]).toMatchObject({ offers: 5, todoOffers: 4 });
+    expect(attentionBreaks(w.days)).toEqual(["2026-11-21 to-do offer cards 4 > 3"]);
+  });
+
+  test("a push of finished tasks alone is the person's own setting, outside the interruptions; an offer card pushed is counted as one", () => {
+    const t = (id: string, h: number) => [state(id, "working", at(1, h)), state(id, "done", at(1, h, 30))];
+    const offer = ev("decision", at(1, 18), { decisionId: "of1", question: "?", offer: true, src: { kind: "offer" } });
+    const d = attentionWeek([...t("x", 10), ...t("y", 12), offer], { now: T0, quiet, done: true }).days[0]!;
+    expect(d).toMatchObject({ pushes: 3, donePushes: 2, offerPushes: 1, interruptions: 1, done: 2, silentDone: 2 });
+  });
+
+  test("pushes core logged (push_sent) are read as they are; days before them are replayed, and it says which", async () => {
+    const sentEv = (t: number, why: string, count = 1, offers = 0) => ev("push_sent", t, { why, count, via: "push", devices: 1, ...(offers ? { offers } : {}) }, "partner");
+    const events = [
+      ask(at(2, 10)), // before any push_sent: replayed, one push
+      ask(at(1, 10)), // logged from here: the replay's push is not counted again
+      sentEv(at(1, 10) + 31_000, "ask"),
+      sentEv(at(1, 11), "done"),
+      sentEv(at(1, 12), "now"), // counted from its note, not twice
+      sentEv(at(1, 13), "ask", 2, 2),
+      sentEv(at(1, 8, 1), "morning", 3),
+    ].sort((x, y) => x.ts.localeCompare(y.ts));
+    const w = attentionWeek(events, { now: T0, quiet });
+    expect(w.days.map((d) => [d.day, d.pushesLogged, d.pushes, d.interruptions, d.donePushes, d.offerPushes, d.deliveredLater])).toEqual([
+      ["2026-11-20", false, 1, 1, 0, 0, 0],
+      ["2026-11-21", true, 4, 3, 1, 1, 3],
+    ]);
+  });
+
+  test("three days is not yet a week; no Log says where to run it", async () => {
+    const short = calm().filter((e) => Date.parse(e.ts) >= at(2, 0));
+    expect((await runCheck(checkNamed("attention-week")!, env(short))).outcome).toBe("not-yet");
+    expect((await runCheck(checkNamed("attention-week")!, fakeEnv())).steps[0]!.note).toContain("run it on the home");
+  });
+
+  test("push.json: the quiet hours in force and a count of phones, nothing else", () => {
+    expect(pushSettingsOf(pushJson)).toMatchObject({ phones: 1, settings: { quiet } });
+    const none = pushSettingsOf(undefined);
+    expect(none.phones).toBe(0);
+    expect(none.settings.quiet).toMatchObject({ start: "23:00", end: "08:00" });
+    expect(pushSettingsOf(JSON.stringify({ settings: { quiet: null, quietOff: true } })).settings.quiet).toBeNull();
   });
 });
 
@@ -447,11 +578,20 @@ describe("mem-shapes (D433, D444, D458)", () => {
     const out = (j: any) => ({ "--agent-context ducter-hel bridge outbox": { code: 0, out: JSON.stringify(j), err: "" } });
     const step = async (j: any) => (await runCheck(checkNamed("mem-shapes")!, env(out(j)))).steps.find((s) => s.id === "receipts")!;
     expect(receiptShapes({ operations: [{ operation: "bo1:a", phase: "settled" }] })).toMatchObject({ ops: 1, receiptField: 0, read: 0 });
+    // VERIFIED on hel, nmem 0.10.129 (2026-12-06): every accepted op says receipt_available false,
+    // read_state "unknown": Mem has no receipt yet, which is not-yet, never a parse failure.
+    expect(receiptShapes({ operations: [{ operation: "bo1:b", phase: "accepted", receipt_available: false, read_state: "unknown" }] })).toMatchObject({ ops: 1, receiptField: 1, confirmed: 0, read: 0 });
     expect((await step({ operations: [{ operation: "bo1:a", phase: "settled" }] })).outcome).toBe("not-yet"); // 0.10.121's bare entry
     expect((await step({ operations: [] })).outcome).toBe("not-yet");
     const odd = await step({ operations: [{ operation: "bo1:a", read_receipt: { receipt_available: true, opened: 1 } }] });
     expect(odd).toMatchObject({ outcome: "fail", observed: { receiptField: 1, read: 0, receiptFields: ["opened", "receipt_available"] } });
     expect(JSON.stringify(odd)).not.toContain("bo1:a"); // no ids kept
+    // VERIFIED on hel, nmem 0.10.129 (2026-12-08): the ops say no receipt, `outgoing` has one per message.
+    const cloud = { operations: [{ operation: "bo1:c", phase: "accepted", receipt_available: false, read_state: "unknown" }], outgoing: [{ message: "m-1", status: "read", read_recipients: 1, recipients: 1 }, { message: "m-2", status: "delivered", read_recipients: 0, recipients: 1 }], outcome_unknown: false };
+    expect(receiptShapes(cloud)).toMatchObject({ ops: 1, confirmed: 0, messages: 2, messageReceipts: 2, messageStates: "read,unread" });
+    const got = await step(cloud);
+    expect(got).toMatchObject({ outcome: "pass", note: "receipts are per message (outgoing), none per op: Ducter reads the message ones" });
+    expect(JSON.stringify(got)).not.toContain("m-1"); // no ids kept
   });
 
   test("inbox Spaces: a personal Space still unreconciled fails and says so", async () => {
@@ -506,6 +646,99 @@ describe("mem-shapes (D433, D444, D458)", () => {
     const r = await runCheck(checkNamed("mem-shapes")!, fakeEnv());
     expect(r.steps[0]!.note).toBe("nmem isn't on this computer");
     expect(r.steps.slice(1).every((s) => s.outcome === "skip")).toBe(true);
+  });
+});
+
+describe("bridge-health (D757, research/258 item 3)", () => {
+  const HEL = "ducter-on-hel-abc123";
+  const MAC = "ducter-on-mac-def456";
+  const rec = (x: Record<string, unknown> = {}) => ({
+    context: HEL, agentId: "ducter", spaceId: "p1", spaceLabel: "Only me", connectionId: "c-hel", confirmed: true,
+    places: [{ context: `${HEL}-in-everyone`, spaceId: "s2", spaceLabel: "Everyone" }],
+    ...x,
+  });
+  const conn = (id: string, label: string) => ({ connection_id: id, client_label: label, state: "active", agent_id: "ducter" });
+  const nmemOut = (r: unknown) => ({ code: 0, out: JSON.stringify(r), err: "" });
+  const env = (o: { connections?: unknown[]; rec?: unknown; events?: LoggedEvent[]; inbox?: unknown; vars?: Record<string, string> } = {}) => {
+    const C = o.connections ?? [conn("c-hel", HEL)];
+    return fakeEnv({
+      ...(o.vars ? { vars: o.vars } : {}),
+      which: (c) => (c === "nmem" ? "/opt/bin/nmem" : undefined),
+      readText: (p) => (p.endsWith("bridge-connection.json") ? JSON.stringify(o.rec ?? rec()) : undefined),
+      events: (kinds, since) => (o.events ?? [ev("bridge_msg", T0 - 3 * MIN, { direction: "in", messageId: "m1" })]).filter((e) => kinds.includes(e.kind) && Date.parse(e.ts) >= since),
+      run: async (argv) => {
+        expect(argv[0]).toBe("/opt/bin/nmem");
+        const key = (argv[1] === "--json" ? argv.slice(2) : argv.slice(1)).join(" ");
+        if (key === "--version") return { code: 0, out: "nmem 0.10.121\n", err: "" };
+        if (key === "bridge connections list --help") return { code: 0, out: "  --include-activity  show activity", err: "" };
+        if (key === "bridge connections list --space-id p1 --agent-id ducter --include-activity") return nmemOut({ schema_version: 2, activity_available: true, connections: C, next_connection_id: null });
+        if (key === "bridge notices --help") return { code: 0, out: "Commands:\n  status  show", err: "" };
+        if (key === `--agent-context ${HEL} bridge notices status`) return nmemOut({});
+        if (key === `--agent-context ${HEL} bridge inbox` || key === `--agent-context ${HEL}-in-everyone bridge inbox`) return nmemOut(o.inbox ?? { messages: [], spaces: [{ space_id: "s2", status: "observed" }] });
+        return undefined;
+      },
+    });
+  };
+
+  test("healthy: one home, its places, notices, reachability, and when the last message arrived", async () => {
+    const r = await runCheck(checkNamed("bridge-health")!, env());
+    expect(r.steps.map((s) => [s.id, s.outcome])).toEqual([["nmem", "pass"], ["connection", "pass"], ["list", "pass"], ["notices", "pass"], ["places", "pass"], ["last", "pass"]]);
+    expect(r.outcome).toBe("pass");
+    expect(r.steps[2]!.observed).toMatchObject({ readers: 1, homes: [HEL], places: 0 });
+    expect(r.steps[4]!.observed).toMatchObject({ places: 2, read: 2 });
+    expect(r.steps[5]!.observed).toMatchObject({ lastArrival: T0 - 3 * MIN });
+    expect(JSON.stringify(r)).not.toContain("Everyone"); // labels stay out of the observed facts
+  });
+
+  test("two home labels -> the existing one-fix row's fact, and the check fails", async () => {
+    const r = await runCheck(checkNamed("bridge-health")!, env({ connections: [conn("c-hel", HEL), conn("c-mac", MAC)] }));
+    expect(r.outcome).toBe("fail");
+    expect(r.steps[2]).toMatchObject({ outcome: "fail" });
+    expect(r.steps[2]!.observed).toMatchObject({ homes: [HEL, MAC] });
+    expect(r.steps[2]!.note).toContain("2 homes read this mailbox");
+    expect(JSON.stringify(r.steps[2]!.observed)).not.toContain("收不到"); // the row's words live on the pane, not here
+  });
+
+  test("a per-place reader is not a home: no row, and the place still counted", async () => {
+    const r = await runCheck(checkNamed("bridge-health")!, env({ connections: [conn("c-hel", HEL), conn("c-place", `${MAC}-in-everyone`)] }));
+    expect(r.outcome).toBe("pass");
+    expect(r.steps[2]!.observed).toMatchObject({ homes: [HEL], places: 1 });
+  });
+
+  test("a place Mem won't let the home read -> the unread row's fact, and the check fails", async () => {
+    const r = await runCheck(checkNamed("bridge-health")!, env({ rec: rec({ unread: [{ spaceId: "s3", spaceLabel: "Everyone", status: 404 }] }) }));
+    expect(r.outcome).toBe("fail");
+    expect(r.steps[4]).toMatchObject({ outcome: "fail" });
+    expect(r.steps[4]!.note).toContain("Everyone");
+    expect(r.steps[4]!.note).toContain("D334");
+  });
+
+  test("a Space still unreconciled on Mem's side fails the place read", async () => {
+    const r = await runCheck(checkNamed("bridge-health")!, env({ inbox: { messages: [], spaces: [{ space_id: "s2", status: "unavailable", error_code: "cloud_mailbox_own_source_unreconciled" }] } }));
+    expect(r.steps[4]).toMatchObject({ outcome: "fail" });
+    expect(r.steps[4]!.note).toContain("unreconciled");
+  });
+
+  test("no connection here: not yet, and nothing after it runs", async () => {
+    const r = await runCheck(checkNamed("bridge-health")!, fakeEnv({ which: (c) => (c === "nmem" ? "/opt/bin/nmem" : undefined), run: async (argv) => (argv[1] === "--version" ? { code: 0, out: "nmem 0.10.121", err: "" } : undefined) }));
+    expect(r.steps[1]).toMatchObject({ outcome: "not-yet" });
+    expect(r.steps.slice(2).every((s) => s.outcome === "skip")).toBe(true);
+    expect(r.outcome).toBe("not-yet");
+  });
+
+  test("the check's plain output: named, each read, its outcome, and a result file", async () => {
+    const out: string[] = [];
+    const dir = tmp();
+    // The kit prints each step through env.say; checkMain adds the head and the result path.
+    const e = { ...env({ vars: { DUCTER_CHECKS_DIR: dir } }), say: (l: string) => void out.push(l) };
+    expect(await checkMain(["run", "bridge-health"], { env: e, out: (s) => void out.push(s) })).toBe(0);
+    const text = out.join("\n");
+    expect(text).toContain("bridge-health");
+    expect(text).toContain("connections list");
+    expect(text).toContain("notices status");
+    expect(text).toContain("per-place reachability");
+    expect(text).toContain("PASS");
+    expect(readdirSync(dir).some((f) => /-bridge-health\.json$/.test(f))).toBe(true);
   });
 });
 

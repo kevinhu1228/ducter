@@ -39,7 +39,7 @@ test("a taskless decision: user Go wakes the partner, nothing is forwarded, card
   expect(woke.map((e) => e.kind)).toEqual(["decision_resolved", "decision_resolved"]);
 });
 
-// D746: a partner's card whose Go would reach other people waits for the person: no look reads a
+// D984: a partner's card whose Go would reach other people waits for the person: no look reads a
 // partner's own ask, so its default never applies itself.
 test("a partner's outward card (a draft PR) never goes by itself, though it slipped through as reversible with a Go default", async () => {
   const t = tempDir();

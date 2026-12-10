@@ -8,6 +8,7 @@ import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { isHarnessId, isWorkKind, type Place, type PlaceRule, type RuleView, type TaskNeeds, type WorkKind } from "@ducter/protocol";
+import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 
 export const RULES_FILE = "rules.json";
 const MAX_RULES = 50;
@@ -15,7 +16,7 @@ const MAX_RULES = 50;
 export interface RulesStore {
   list(): RuleView[];
   /** D372: kinds: the kinds of work it covers; never: never this agent (model) for that work. */
-  add(r: { text: string; harness: string; model?: string; match: string[]; device?: string; kinds?: string[]; never?: boolean }): RuleView;
+  add(r: { text: string; harness: import("@ducter/protocol").TaskAgentId; model?: string; match: string[]; device?: string; kinds?: string[]; never?: boolean }): RuleView;
   /** D165: a rule about what it tells the person (这类不用告诉我, or a kind that may wake them). */
   addNotice(r: { text: string; kind: string; sender?: string; wake?: boolean; kinds?: WorkKind[]; match?: string[] }): RuleView;
   /**
@@ -30,13 +31,13 @@ export interface RulesStore {
   onChange(fn: () => void): () => void;
 }
 
-export function openRules(dataDir: string, now: () => Date = () => new Date()): RulesStore {
+export function openRules(dataDir: string, now: () => Date = () => new Date(), allowAgent?: (id: string) => boolean): RulesStore {
   const path = join(dataDir, RULES_FILE);
   let rules: RuleView[] = [];
   if (existsSync(path)) {
     try {
       const raw = JSON.parse(readFileSync(path, "utf8"));
-      if (Array.isArray(raw?.rules)) rules = raw.rules.filter((r: RuleView) => r && typeof r.id === "string" && typeof r.text === "string" && (isHarnessId(r.harness) || (r.notice && typeof r.notice.kind === "string") || (r.where && typeof r.device === "string" && !!r.device)));
+      if (Array.isArray(raw?.rules)) rules = raw.rules.filter((r: RuleView) => r && typeof r.id === "string" && typeof r.text === "string" && (agentIdOk(r.harness) || (r.notice && typeof r.notice.kind === "string") || (r.where && typeof r.device === "string" && !!r.device)));
     } catch (err) {
       console.warn(`[rules] ${path} is unreadable; starting with none:`, (err as Error).message);
     }
@@ -52,7 +53,8 @@ export function openRules(dataDir: string, now: () => Date = () => new Date()): 
   return {
     list: () => rules.map((r) => ({ ...r, match: [...r.match], ...(r.kinds ? { kinds: [...r.kinds] } : {}), ...(r.where ? { where: { ...r.where } } : {}) })),
     add(r) {
-      if (!isHarnessId(r.harness)) throw new Error(`unknown AI agent ${r.harness}`);
+      // D763 phase 2: a built-in harness, or an installed & consented ACP agent allowed by core.
+      if (!(isHarnessId(r.harness) || (agentIdOk(r.harness) && !!allowAgent?.(r.harness)))) throw new Error(`unknown AI agent ${r.harness}`);
       const text = r.text.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
       if (!text) throw new Error("a rule needs its words");
       const match = [...new Set(r.match.map((m) => String(m).trim().toLowerCase()).filter((m) => m.length > 0 && m.length <= 40))].slice(0, 16);

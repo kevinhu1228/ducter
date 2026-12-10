@@ -1,6 +1,7 @@
 package views
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -24,6 +25,9 @@ import (
 type loadoutState struct {
 	// choosing: 换一个 was pressed; the agents it could think with are listed.
 	choosing bool
+	// Batch B: the thinks and does cards' own state (collapsed to their
+	// state line; the row is the act).
+	open, tasksOpen bool
 	// pending is a brain sent and not yet confirmed; pendingFrom the
 	// settings frame it was sent against (a newer one is the server's word).
 	pending     *protocol.Brain
@@ -201,17 +205,74 @@ func (a *App) trayHarness(id string) *protocol.DeviceHarness {
 	return nil
 }
 
+// moreAccounts (D820, where.md §21): the agent keeps one account per config folder Ducter can
+// name (Claude Code, Codex), and is on a plan, so another account is another allowance.
+func moreAccounts(h protocol.DeviceHarness) bool {
+	return (h.Harness == "claude-code" || h.Harness == "codex") && h.Billing != "usage"
+}
+
 // taskReady: signed in and switched on for tasks.
 func (a *App) taskReady(h protocol.DeviceHarness) bool {
 	if !h.Installed || !h.LoggedIn {
 		return false
 	}
 	if st := a.S.Settings; st != nil {
-		if ta, ok := st.TaskAccounts[h.Harness]; ok && !ta.Enabled {
+		if ta, ok := st.TaskAccounts[accountKey(h)]; ok && !ta.Enabled {
 			return false
 		}
 	}
 	return true
+}
+
+// homeAccounts (D820, where.md §21) is the agents' other accounts on the home, each a row of
+// its own.
+func (a *App) homeAccounts() []protocol.DeviceHarness {
+	if hd := a.homeDevice(); hd != nil {
+		return hd.Accounts
+	}
+	return nil
+}
+
+// withAccounts is the ready agents with each one's signed-in other accounts right after it.
+func withAccounts(agents, extra []protocol.DeviceHarness) []protocol.DeviceHarness {
+	if len(extra) == 0 {
+		return agents
+	}
+	var out []protocol.DeviceHarness
+	for _, h := range agents {
+		out = append(out, h)
+		for _, x := range extra {
+			if x.Harness == h.Harness && x.Installed && x.LoggedIn {
+				out = append(out, x)
+			}
+		}
+	}
+	return out
+}
+
+// twoOf: another row of the same agent is in rows (its rows then say whose account each is).
+func twoOf(h protocol.DeviceHarness, rows []protocol.DeviceHarness) bool {
+	for _, x := range rows {
+		if x.Harness == h.Harness && x.Slot != h.Slot {
+			return true
+		}
+	}
+	return false
+}
+
+// rowName is a row's name in a line that names it: the agent, or with two of one agent, whose
+// account.
+func (a *App) rowName(h protocol.DeviceHarness, rows []protocol.DeviceHarness) string {
+	if !twoOf(h, rows) {
+		return harnessName(h.Harness)
+	}
+	if h.Slot > 0 {
+		return a.accountName(h)
+	}
+	if h.Who != "" {
+		return h.Who
+	}
+	return a.L.T("loadout.acct.yours.of", harnessName(h.Harness))
 }
 
 type modelChoice struct {
@@ -428,6 +489,26 @@ func (a *App) brainOthers(b protocol.Brain) []protocol.DeviceHarness {
 	return out
 }
 
+// tasksTile is 做事的's head mark (settings sweep 2): with one agent, every task goes to it and
+// its coin says so; with more, the partner picks for each task, so the mark is the partner's own
+// figure (the one the pane's head shows), never one agent's coin, which read as that agent chosen.
+// The web's TasksSection.
+func (a *App) tasksTile(c *ui.Context, ready []protocol.DeviceHarness) func() {
+	if len(ready) == 1 {
+		return a.agentTile(c, ready[0].Harness, false)
+	}
+	return func() { a.stoneOf(c, "tasks-pick", a.speakerFor(speakShown), 40) }
+}
+
+// rulesFold is 做事的规则's closed line (settings sweep 2, D291): one rule per line, never joined
+// with 、; two at most, the second saying how many more when there are three or more. The web's rulesFold.
+func (a *App) rulesFold(lines []string) string {
+	if len(lines) <= 2 {
+		return strings.Join(lines, "\n")
+	}
+	return lines[0] + "\n" + a.L.T("loadout.rules.more", len(lines)-1)
+}
+
 // agentTile is an AI agent's coin at the tile size; off: not there yet.
 func (a *App) agentTile(c *ui.Context, harness string, off bool) func() {
 	return a.clayTile(c, coinArt(harness, off), off && !coinKnown(harness))
@@ -459,7 +540,7 @@ func (a *App) thinksGroup(c *ui.Context) {
 	// D536: with more than one partner this is the default every partner without its own follows.
 	note := ""
 	if a.manyPartners() {
-		title, note = a.L.T("loadout.brain.title.default"), a.L.T("loadout.brain.default.note", a.defaultName())
+		title, note = a.L.T("loadout.brain.title.default"), a.L.T("loadout.brain.default.note")
 	}
 	if a.noBrain() {
 		a.group(c, "brain", title, "", func() {
@@ -471,6 +552,8 @@ func (a *App) thinksGroup(c *ui.Context) {
 	h := a.trayHarness(b.Harness)
 	others := a.brainOthers(b)
 	models := a.brainModels(b, h)
+	// Batch B: the thinks card says only the model — no allowance (the quota is
+	// said once, on 做事的's row). The held state and a free key's day stay.
 	var lines []string
 	// D435: its own agent held comes first, said plainly.
 	held := a.brainHeld()
@@ -494,14 +577,21 @@ func (a *App) thinksGroup(c *ui.Context) {
 		lines = append(lines, a.L.T("loadout.budget.look"))
 	} else if h != nil && h.Billing == "usage" {
 		lines = append(lines, a.L.T("loadout.brain.key"))
-	} else if l := a.limitWords(h, true); l != "" && (held == nil || !held.Waits) {
-		if h.Allowance.Left > protocol.PartnerReserve {
-			l = a.L.T("loadout.left.kept", pct(h.Allowance.Left))
-		}
-		lines = append(lines, l)
+	}
+	// The state line: the model, never an allowance (Batch B).
+	sel := brainModelIndex(models, b.Model)
+	state := a.L.T("partners.thinks.with", harnessName(b.Harness))
+	if len(models) > 0 {
+		state = a.L.T("loadout.brain.line", harnessName(b.Harness), models[sel].label)
 	}
 	a.group(c, "brain", title, note, func() {
-		a.headRow(c, "brain", a.agentTile(c, b.Harness, false), harnessName(b.Harness), strings.Join(lines, "\n"), sideMuted, func() {
+		if a.openRowEnd(c, "brain", a.agentTile(c, b.Harness, false), false, state, strings.Join(lines, "\n"), lo.open, false) {
+			lo.open = !lo.open
+		}
+		if !lo.open {
+			return
+		}
+		a.headRow(c, "brain", a.agentTile(c, b.Harness, false), state, strings.Join(lines, "\n"), sideMuted, func() {
 			switch {
 			case lo.choosing:
 				if a.button(c, a.L.T("loadout.cancel"), btnSecondary, t.ControlSM, t.Surface) {
@@ -517,7 +607,7 @@ func (a *App) thinksGroup(c *ui.Context) {
 			for _, o := range others {
 				o := o
 				name := harnessName(o.Harness)
-				line := a.limitWords(&o, false)
+				line := ""
 				if o.Billing == "usage" {
 					line = a.L.T("loadout.acct.paid.short")
 				}
@@ -535,7 +625,6 @@ func (a *App) thinksGroup(c *ui.Context) {
 			}
 		}
 		if len(models) > 1 && !lo.choosing {
-			sel := brainModelIndex(models, b.Model)
 			labels := make([]string, len(models))
 			for i, m := range models {
 				labels[i] = m.label
@@ -562,7 +651,7 @@ func (a *App) thinksGroup(c *ui.Context) {
 		}
 		// D536: how hard it thinks, where the model names its levels (its own default first).
 		if !lo.choosing && len(models) > 0 {
-			cur := models[brainModelIndex(models, b.Model)]
+			cur := models[sel]
 			var levels []string
 			for _, m := range a.brainModelsFor(b.Harness) {
 				if m.ID == cur.id {
@@ -637,141 +726,279 @@ func (a *App) setBrain(b protocol.Brain) {
 	a.SetSettings(protocol.SettingsPatch{Brain: &b})
 }
 
-// tasksGroup is 做事的 / Who does the tasks: one row per signed-in AI agent
-// with how it stands, how Ducter chooses in one sentence, the person's
-// rules, and that a task can switch on its own.
+// tasksGroup is 做事的 / Who does the tasks. Batch B: one card collapsed to its state line (who does
+// the tasks, and the quota said once here — the thinks card says only the model); the routing rules
+// live in 更多's 做事的规则 row.
 func (a *App) tasksGroup(c *ui.Context) {
-	ready := a.readyAgents()
+	agents := a.readyAgents()
 	title := a.L.T("loadout.tasks.title")
-	if len(ready) == 0 {
+	if len(agents) == 0 {
 		return // 想事情用 already says nothing can; adding one is the next group
 	}
+	// D820 (where.md §21): each other account of an agent is a row of its own, right after the
+	// agent's own, with its own limit and its own Use it for tasks; one being signed in shows in place.
+	extra := a.homeAccounts()
+	ready := withAccounts(agents, extra)
+	home := a.homeDevice()
+	lo := &a.lo
+	b := a.brain()
 	note := a.L.T("loadout.tasks.how")
 	if len(ready) == 1 {
 		note = a.L.T("loadout.tasks.only", harnessName(ready[0].Harness))
 	}
-	b := a.brain()
-	if len(ready) == 1 && ready[0].Harness == b.Harness && len(a.S.Rules) == 0 && len(a.S.RuleDefaults) == 0 {
-		// The one agent is the one it thinks with, already shown above: one line, no repeat.
-		a.sectionHead(c, title, note)
-		return
+	// Batch B: the quota, said once, on the collapsed row (each agent's own words, its name on the line; the settings sweep: one agent per line).
+	var quotas []string
+	for i := range ready {
+		h := &ready[i]
+		if l := a.limitWords(h, h.Harness == b.Harness); l != "" {
+			quotas = append(quotas, a.L.T("loadout.quota", a.rowName(*h, ready), l))
+		}
 	}
-	a.group(c, "tasks", title, note, func() {
-		for _, h := range ready {
-			h := h
+	a.group(c, "tasks", title, "", func() {
+		if a.openRowEnd(c, "tasks", a.tasksTile(c, ready), false, note, strings.Join(quotas, "\n"), lo.tasksOpen, true) {
+			lo.tasksOpen = !lo.tasksOpen
+		}
+		if !lo.tasksOpen {
+			return
+		}
+		for i := range ready {
+			h := &ready[i]
 			agent := harnessName(h.Harness)
+			key := accountKey(*h)
 			var lines []string
+			// D820: with two accounts of one agent, each row says whose it is.
+			two := twoOf(*h, ready)
+			if two {
+				switch {
+				case h.Slot > 0:
+					lines = append(lines, a.accountName(*h))
+				case h.Who != "":
+					lines = append(lines, h.Who)
+				default:
+					lines = append(lines, a.L.T("loadout.acct.yours"))
+				}
+			}
+			named := agent
+			if two {
+				named = a.rowName(*h, ready)
+			}
+			// The billing stands on the row; the allowance was said once above.
 			if bn := a.S.BrainNow; h.Harness == "pi" && bn != nil && bn.Budget != nil {
 				// D449: pi on the free key: its day is shared with the partner.
 				lines = append(lines, a.L.T("loadout.acct.free.short"))
 			} else if h.Billing == "usage" {
 				lines = append(lines, a.L.T("loadout.acct.paid.short"))
-			} else if l := a.limitWords(&h, h.Harness == b.Harness); l != "" {
-				lines = append(lines, l)
-				if h.Allowance.SharedBy > 1 {
-					lines = append(lines, a.L.T("loadout.acct.shared", h.Allowance.SharedBy))
-				}
 			}
-			if h.Harness == b.Harness && h.CanBePartner {
+			if h.Harness == b.Harness && h.CanBePartner && h.Slot == 0 {
 				lines = append(lines, a.L.T("loadout.acct.thinks"))
 			}
-			if l := a.partnersOnAgent(h.Harness); l != "" {
+			if l := a.partnersOnAgent(h.Harness); l != "" && h.Slot == 0 {
 				lines = append(lines, l) // D536
+			}
+			if l := a.partnersTaskingAgent(h.Harness); l != "" && h.Slot == 0 {
+				lines = append(lines, l) // D770 (#361)
+			}
+			if h.NoWebTasks && (a.S.Settings == nil || !a.S.Settings.TaskAccounts[h.Harness].WebAllowed()) {
+				// D777 (#365): an agent that never takes web-page work says so beside its switch (D43),
+				// until the person turns on its Work on web pages too (D868).
+				lines = append(lines, a.L.T("switch.cant.webpages"))
 			}
 			var control func()
 			if len(ready) > 1 {
-				on := a.taskReady(h)
+				on := a.taskReady(*h)
 				control = func() {
 					v := on
-					if a.switchControl(c, "tasks:"+h.Harness, a.L.T("loadout.acct.tasks")+", "+agent, &v) {
+					if a.switchControl(c, "tasks:"+key, a.L.T("loadout.acct.tasks")+", "+named, &v) {
+						var before map[string]protocol.TaskAccount
+						if a.S.Settings != nil {
+							before = maps.Clone(a.S.Settings.TaskAccounts)
+						}
 						if a.S.Settings != nil {
 							if a.S.Settings.TaskAccounts == nil {
 								a.S.Settings.TaskAccounts = map[string]protocol.TaskAccount{}
 							}
-							a.S.Settings.TaskAccounts[h.Harness] = protocol.TaskAccount{Enabled: v}
+							prev := a.S.Settings.TaskAccounts[key]
+							a.S.Settings.TaskAccounts[key] = protocol.TaskAccount{Enabled: v, Web: prev.Web}
 						}
-						a.SetSettings(protocol.SettingsPatch{TaskAccounts: map[string]protocol.TaskAccount{h.Harness: {Enabled: v}}})
-						if v {
-							a.say("tasks", a.L.T("said.tasks.on", agent))
-						} else {
-							a.say("tasks", a.L.T("said.tasks.off", agent))
+						a.SetSettings(protocol.SettingsPatch{TaskAccounts: map[string]protocol.TaskAccount{key: {Enabled: v}}})
+						switch {
+						case v:
+							a.say("tasks", a.L.T("said.tasks.on", named))
+						case h.Slot > 0:
+							a.say("tasks", a.L.T("said.tasks.off", named))
+						default:
+							a.say("tasks", a.saidTasksOff(h.Harness, before))
 						}
 					}
 				}
 			}
-			a.tileRow(c, "agent:"+h.Harness, a.agentTile(c, h.Harness, false), agent, strings.Join(lines, "\n"), control)
+			a.tileRow(c, "agent:"+key, a.agentTile(c, h.Harness, false), agent, strings.Join(lines, "\n"), control)
 		}
-		if len(ready) < 2 && len(a.S.Rules) == 0 && len(a.S.RuleDefaults) == 0 {
-			return
-		}
-		for _, r := range a.S.Rules {
-			r := r
-			words := a.ruleWords(r.Text)
-			// D289/D296: removing a rule asks in place; its word waits for the home's rules frame.
-			if a.settings.ruleRemove == r.ID {
-				keep, rm := a.confirmRow(c, "rule-remove:"+r.ID, a.L.T("loadout.rule.remove.ask", words), a.L.T("loadout.rule.remove.keep"), a.L.T("loadout.rule.remove"), words)
-				if keep {
-					a.settings.ruleRemove = ""
+		if home != nil {
+			// D820: another account being signed in, in place, on the agent's own sign-in card.
+			for _, x := range extra {
+				if !x.LoggedIn {
+					a.agentRow(c, home, x, nil)
 				}
-				if rm {
-					a.settings.ruleRemove = ""
-					a.settings.ruleAsked = &ruleAsked{id: r.ID, words: words}
-					a.send(protocol.RuleRemove{T: "rule_remove", ID: r.ID})
+			}
+			// D820: where an account already shows, one more: 另一个 {agent} 账号.
+			if home.State == protocol.DeviceAwake {
+				// The why is said once, on the first offer; a second would only repeat it.
+				said := false
+				for _, h := range agents {
+					if !moreAccounts(h) {
+						continue
+					}
+					why := ""
+					if !said {
+						why, said = a.L.T("loadout.acct.another.line"), true
+					}
+					if a.addRow(c, "more-acct:"+h.Harness, a.L.T("loadout.acct.another", harnessName(h.Harness)), why) {
+						a.agentSetupReq(home, "login", protocol.AgentSetupReq{Harness: h.Harness, Slot: "new"})
+					}
 				}
-				continue
 			}
-			line := a.L.T("loadout.rule.line")
-			if r.Never {
-				line = a.L.T("loadout.rule.line.never") // D372
-			}
-			// D372: the rule's agent on the coin column (dimmed for a never-rule), one compact row.
-			var tile func()
-			if r.Harness != "" {
-				tile = a.agentTile(c, r.Harness, r.Never)
-			}
-			a.tileRow(c, "rule:"+r.ID, tile, words, line, func() {
-				if a.quietDanger(c, "rule:"+r.ID, a.L.T("loadout.rule.remove"), words) {
-					a.settings.ruleRemove = r.ID
-				}
-			})
-		}
-		a.saidLineIn(c, "tasks-rule") // D296: the rule's word, under the rules it left
-		// D372: the built-in default per kind of work, in literal words.
-		rest := ""
-		for _, d := range a.S.RuleDefaults {
-			if d.Work == "rest" {
-				rest = a.whoName(d.Harness, d.Model)
-			}
-		}
-		// A rule about errands (to an agent, or never one) speaks for them.
-		errandRule := false
-		for _, r := range a.S.Rules {
-			for _, k := range r.Kinds {
-				errandRule = errandRule || k == "errand"
-			}
-		}
-		for _, d := range a.S.RuleDefaults {
-			if d.Work == "errand" && errandRule {
-				continue
-			}
-			// D510: New tasks start naming an agent speaks for the built-in default.
-			if st := a.S.Settings; st != nil && st.NewTasks != nil && st.NewTasks.Agent != "" {
-				continue
-			}
-			if d.Work == "errand" {
-				a.tileRow(c, "default:errand", a.agentTile(c, d.Harness, false), a.L.T("loadout.default.errand", a.whoName(d.Harness, d.Model)), a.L.T("loadout.default.errand.line", a.padEnd(rest)), nil)
-			} else {
-				a.tileRow(c, "default:rest", a.agentTile(c, d.Harness, false), a.L.T("loadout.default.rest", a.whoName(d.Harness, d.Model)), a.L.T("loadout.default.rest.line"), nil)
-			}
-		}
-		if a.addRow(c, "rule", a.L.T("loadout.rule.add"), a.L.T("loadout.rule.add.line")) {
-			a.Route = RouteConversation
-			a.draft = a.L.T("loadout.rule.prefill")
-			a.focusComposer = true
 		}
 		a.footRow(c, "tasks", a.L.T("loadout.tasks.override"), nil)
 	})
 	a.saidLine(c, "tasks")
+}
+
+// webAgents (D777, issue #365) is the signed-in AI agents that can work on web pages, on a
+// computer that browses and can be reached; with onlyOn, only those whose Use it for tasks is on in
+// accounts. The same two gates the home's ranking holds a web-page task to (D416, D296).
+func webAgents(devices []protocol.DeviceView, accounts map[string]protocol.TaskAccount, onlyOn bool) []string {
+	var out []string
+	for _, d := range devices {
+		if d.Kind == "phone" || d.State == protocol.DeviceUnreachable {
+			continue
+		}
+		browses := false
+		for _, ab := range d.Abilities {
+			if ab.ID == "web" && ab.State == "on" {
+				browses = true
+			}
+		}
+		if !browses {
+			continue
+		}
+		for _, h := range d.Harnesses {
+			if !h.Installed || !h.LoggedIn || (h.NoWebTasks && !accounts[h.Harness].WebAllowed()) || (h.Trouble != nil && h.Trouble.Kind == "root") {
+				continue
+			}
+			if ta, ok := accounts[h.Harness]; onlyOn && ok && !ta.Enabled {
+				continue
+			}
+			if !slices.Contains(out, h.Harness) {
+				out = append(out, h.Harness)
+			}
+		}
+	}
+	return out
+}
+
+// saidTasksOff (D777, #365) is the partner's word when Use it for tasks goes off for harness:
+// the plain one, or, when that leaves no AI agent that can work on web pages, that, and which to
+// turn back on. accounts is the switches as they were before the change.
+func (a *App) saidTasksOff(harness string, accounts map[string]protocol.TaskAccount) string {
+	agent := harnessName(harness)
+	next := maps.Clone(accounts)
+	if next == nil {
+		next = map[string]protocol.TaskAccount{}
+	}
+	prev := next[harness]
+	next[harness] = protocol.TaskAccount{Enabled: false, Web: prev.Web}
+	if len(webAgents(a.S.Devices, accounts, true)) == 0 || len(webAgents(a.S.Devices, next, true)) > 0 {
+		return a.L.T("said.tasks.off", agent)
+	}
+	var names []string
+	for _, h := range webAgents(a.S.Devices, next, false) {
+		names = append(names, harnessName(h))
+	}
+	list := agent
+	if n := len(names); n == 1 {
+		list = names[0]
+	} else if n > 1 {
+		list = strings.Join(names[:n-1], a.L.T("said.tasks.web.sep")) + a.L.T("said.tasks.web.or") + names[n-1]
+	}
+	return a.L.T("said.tasks.off.noweb", agent, list)
+}
+
+// rulesRows is 做事的's routing rules (Batch B, in 更多's 做事的规则): the person's own rules and the
+// built-in default per kind of work, in literal words, and one way to add another.
+func (a *App) rulesRows(c *ui.Context) {
+	st := a.S.Settings
+	for _, r := range a.S.Rules {
+		r := r
+		words := a.ruleWords(r.Text)
+		// D289/D296: removing a rule asks in place; its word waits for the home's rules frame.
+		if a.settings.ruleRemove == r.ID {
+			keep, rm := a.confirmRow(c, "rule-remove:"+r.ID, a.L.T("loadout.rule.remove.ask", words), a.L.T("loadout.rule.remove.keep"), a.L.T("loadout.rule.remove"), words)
+			if keep {
+				a.settings.ruleRemove = ""
+			}
+			if rm {
+				a.settings.ruleRemove = ""
+				a.settings.ruleAsked = &ruleAsked{id: r.ID, words: words}
+				a.send(protocol.RuleRemove{T: "rule_remove", ID: r.ID})
+			}
+			continue
+		}
+		line := a.L.T("loadout.rule.line")
+		if r.Never {
+			line = a.L.T("loadout.rule.line.never") // D372
+		}
+		// D372: the rule's agent on the coin column (dimmed for a never-rule), one compact row.
+		var tile func()
+		if r.Harness != "" {
+			tile = a.agentTile(c, r.Harness, r.Never)
+		}
+		control := func() {
+			if a.quietDanger(c, "rule:"+r.ID, a.L.T("loadout.rule.remove"), words) {
+				a.settings.ruleRemove = r.ID
+			}
+		}
+		// Batch B: a rule with no art has no empty coin gutter; the words keep the text edge.
+		if tile == nil {
+			a.tileRowBare(c, "rule:"+r.ID, nil, words, line, control)
+		} else {
+			a.tileRow(c, "rule:"+r.ID, tile, words, line, control)
+		}
+	}
+	a.saidLineIn(c, "tasks-rule") // D296: the rule's word, under the rules it left
+	// D372: the built-in default per kind of work, in literal words.
+	rest := ""
+	for _, d := range a.S.RuleDefaults {
+		if d.Work == "rest" {
+			rest = a.whoName(d.Harness, d.Model)
+		}
+	}
+	// A rule about errands (to an agent, or never one) speaks for them.
+	errandRule := false
+	for _, r := range a.S.Rules {
+		for _, k := range r.Kinds {
+			errandRule = errandRule || k == "errand"
+		}
+	}
+	for _, d := range a.S.RuleDefaults {
+		if d.Work == "errand" && errandRule {
+			continue
+		}
+		// D510: New tasks start naming an agent speaks for the built-in default.
+		if st != nil && st.NewTasks != nil && st.NewTasks.Agent != "" {
+			continue
+		}
+		if d.Work == "errand" {
+			a.tileRow(c, "default:errand", a.agentTile(c, d.Harness, false), a.L.T("loadout.default.errand", a.whoName(d.Harness, d.Model)), a.L.T("loadout.default.errand.line", a.padEnd(rest)), nil)
+		} else {
+			a.tileRow(c, "default:rest", a.agentTile(c, d.Harness, false), a.L.T("loadout.default.rest", a.whoName(d.Harness, d.Model)), a.L.T("loadout.default.rest.line"), nil)
+		}
+	}
+	if a.addRow(c, "rule", a.L.T("loadout.rule.add"), a.L.T("loadout.rule.add.line")) {
+		a.Route = RouteConversation
+		a.draft = a.L.T("loadout.rule.prefill")
+		a.focusComposer = true
+	}
 }
 
 // taskComputers are the computers that run tasks (D510): the home and the
@@ -829,7 +1056,8 @@ func (a *App) taskAgents() []string {
 // newTasksGroup is 新任务默认 / New tasks start (D510): where every new task
 // starts and who does it, set once, shown only where there is a choice (two
 // computers, two agents). 自动 / Automatic is Ducter's own pick. The partner's
-// new_tasks tool writes the same setting from the person's words.
+// new_tasks tool writes the same setting from the person's words. Batch B: its
+// rows live in 更多's own OpenRow (newtasksState is the row's collapsed line).
 func (a *App) newTasksGroup(c *ui.Context) {
 	st := a.S.Settings
 	if st == nil {
@@ -868,6 +1096,7 @@ func (a *App) newTasksGroup(c *ui.Context) {
 			whoSel = i + 1
 		}
 	}
+	// Batch B: with no pick the row says only 自动 (the instructing note is out).
 	showWhere := len(comps) > 1 || whereSel > 0
 	showWho := len(agents) > 1 || whoSel > 0
 	if !showWhere && !showWho {
@@ -881,60 +1110,139 @@ func (a *App) newTasksGroup(c *ui.Context) {
 	}
 	// D556: a column only once an agent is picked (its coin); both 自动, the words on the text edge.
 	col := showWho && whoSel > 0
-	a.group(c, "newtasks", a.L.T("newtasks.title"), "", func() {
-		if showWhere {
-			line := a.L.T("newtasks.where.auto")
-			if whereSel > 0 {
-				line = a.L.T("newtasks.where.on", comps[whereSel-1].Name)
-			}
-			a.choiceRow(c, "newtasks:where", col, nil, a.L.T("newtasks.where"), line, func() {
-				if i := a.fewOrPill(c, "newtasks-where", a.L.T("newtasks.where"), whereLabels, whereSel); i >= 0 && i != whereSel {
-					n := nt
-					n.Where = ""
-					said := a.L.T("said.newtasks.where.auto", name)
-					if i > 0 {
-						n.Where = idOf(comps[i-1])
-						said = a.L.T("said.newtasks.where", comps[i-1].Name)
-						// D690 (#276): a pinned AI that isn't on the computer now chosen can't
-						// stay a default there — it would only fall back at the task.
-						if n.Agent != "" && !slices.Contains(a.agentsOn(&comps[i-1]), n.Agent) {
-							dropped := n.Agent
-							n.Agent = ""
-							said += " " + a.L.T("said.newtasks.who.dropped", harnessName(dropped), comps[i-1].Name)
-						}
-					}
-					set(n)
-					a.say("newtasks", said)
-				}
-			})
+	if showWhere {
+		line := a.L.T("newtasks.where.auto")
+		if whereSel > 0 {
+			line = a.L.T("newtasks.where.on", comps[whereSel-1].Name)
 		}
-		if showWho {
-			line := a.L.T("newtasks.who.auto")
-			if whereSel > 0 && whoSel == 0 {
-				line = a.L.T("newtasks.who.auto.here", comps[whereSel-1].Name)
-			}
-			var tile func()
-			if whoSel > 0 {
-				line = a.L.T("newtasks.who.on", harnessName(agents[whoSel-1]))
-				tile = a.agentTile(c, agents[whoSel-1], false)
-			}
-			a.choiceRow(c, "newtasks:who", col, tile, a.L.T("newtasks.who"), line, func() {
-				if i := a.fewOrPill(c, "newtasks-who", a.L.T("newtasks.who"), whoLabels, whoSel); i >= 0 && i != whoSel {
-					n := nt
-					n.Agent = ""
-					said := a.L.T("said.newtasks.who.auto", name)
-					if i > 0 {
-						n.Agent = agents[i-1]
-						said = a.L.T("said.newtasks.who", harnessName(agents[i-1]))
+		a.choiceRow(c, "newtasks:where", col, nil, a.L.T("newtasks.where"), line, func() {
+			if i := a.fewOrPill(c, "newtasks-where", a.L.T("newtasks.where"), whereLabels, whereSel); i >= 0 && i != whereSel {
+				n := nt
+				n.Where = ""
+				said := a.L.T("said.newtasks.where.auto", name)
+				if i > 0 {
+					n.Where = idOf(comps[i-1])
+					said = a.L.T("said.newtasks.where", comps[i-1].Name)
+					// D690 (#276): a pinned AI that isn't on the computer now chosen can't
+					// stay a default there — it would only fall back at the task.
+					if n.Agent != "" && !slices.Contains(a.agentsOn(&comps[i-1]), n.Agent) {
+						dropped := n.Agent
+						n.Agent = ""
+						said += " " + a.L.T("said.newtasks.who.dropped", harnessName(dropped), comps[i-1].Name)
 					}
-					set(n)
-					a.say("newtasks", said)
 				}
-			})
+				set(n)
+				a.say("newtasks", said)
+			}
+		})
+	}
+	if showWho {
+		line := ""
+		if whereSel > 0 && whoSel == 0 {
+			line = a.L.T("newtasks.who.auto.here", comps[whereSel-1].Name)
 		}
-		a.pickFoot(c, "newtasks", a.L.T("newtasks.foot"), col)
-	})
+		var tile func()
+		if whoSel > 0 {
+			line = a.L.T("newtasks.who.on", harnessName(agents[whoSel-1]))
+			tile = a.agentTile(c, agents[whoSel-1], false)
+		}
+		a.choiceRow(c, "newtasks:who", col, tile, a.L.T("newtasks.who"), line, func() {
+			if i := a.fewOrPill(c, "newtasks-who", a.L.T("newtasks.who"), whoLabels, whoSel); i >= 0 && i != whoSel {
+				n := nt
+				n.Agent = ""
+				said := a.L.T("said.newtasks.who.auto", name)
+				if i > 0 {
+					n.Agent = agents[i-1]
+					said = a.L.T("said.newtasks.who", harnessName(agents[i-1]))
+				}
+				set(n)
+				a.say("newtasks", said)
+			}
+		})
+	}
+	a.pickFoot(c, "newtasks", a.L.T("newtasks.foot"), col)
 	a.saidLine(c, "newtasks")
+}
+
+// newTasksShown is whether 新任务默认 has a choice at all (two computers or two
+// agents; Batch B: the More row is drawn only then — a row that opens to
+// nothing is not a row).
+func (a *App) newTasksShown() bool {
+	return a.newTasksChoice().shown
+}
+
+// newTasksChoice is 新任务默认's choices as newTasksGroup reads them.
+func (a *App) newTasksChoice() struct {
+	shown     bool
+	whereSel  int
+	whoSel    int
+	showWhere bool
+	showWho   bool
+} {
+	var out struct {
+		shown     bool
+		whereSel  int
+		whoSel    int
+		showWhere bool
+		showWho   bool
+	}
+	comps := a.taskComputers()
+	var nt protocol.NewTasks
+	if st := a.S.Settings; st != nil && st.NewTasks != nil {
+		nt = *st.NewTasks
+	}
+	idOf := func(d protocol.DeviceView) string {
+		if d.Home {
+			return "local"
+		}
+		return d.ID
+	}
+	for i, d := range comps {
+		if nt.Where != "" && idOf(d) == nt.Where {
+			out.whereSel = i + 1
+		}
+	}
+	agents := a.taskAgents()
+	if out.whereSel > 0 {
+		agents = a.agentsOn(&comps[out.whereSel-1])
+	}
+	for i, h := range agents {
+		if nt.Agent == h {
+			out.whoSel = i + 1
+		}
+	}
+	out.showWhere = len(comps) > 1 || out.whereSel > 0
+	out.showWho = len(agents) > 1 || out.whoSel > 0
+	out.shown = out.showWhere || out.showWho
+	return out
+}
+
+// newTasksState is 新任务默认's one line on the More row: what was set, or (the settings sweep)
+// that nothing was, so the row never reads blank.
+func (a *App) newTasksState() string {
+	st := a.S.Settings
+	if st == nil {
+		return ""
+	}
+	if st.NewTasks == nil {
+		return a.L.T("newtasks.state.auto")
+	}
+	var parts []string
+	if st.NewTasks.Where != "" {
+		for _, d := range a.taskComputers() {
+			if (d.Home && st.NewTasks.Where == "local") || (!d.Home && d.ID == st.NewTasks.Where) {
+				parts = append(parts, d.Name)
+			}
+		}
+	}
+	if st.NewTasks.Agent != "" {
+		parts = append(parts, harnessName(st.NewTasks.Agent))
+	}
+	if len(parts) == 0 {
+		return a.L.T("newtasks.state.auto")
+	}
+	// Settings sweep 2 (D291): where and who are two facts, one per line, never joined with 、.
+	return strings.Join(parts, "\n")
 }
 
 // addGroup is 再添一个 AI agent / Add another AI agent, said once: the
@@ -981,6 +1289,10 @@ func (a *App) addGroup(c *ui.Context) {
 		note, title = a.L.T("loadout.add.none"), a.L.T("loadout.add.title.first")
 	case 1:
 		note = a.L.T("loadout.add.one")
+	}
+	// Pass 5: with no AI agent yet, the thinks group above already says what adding one does; said once.
+	if a.noBrain() {
+		note = ""
 	}
 	onName := a.homeName()
 	if on != nil {
@@ -1069,7 +1381,21 @@ func (a *App) whoLine(task *store.Task) (who, why string) {
 		if w.Why.Kind == "rule" {
 			return who, a.L.T("who.why.newtasks")
 		}
+		if w.Why.Blocked == "direct_only" { // D770: it works only when asked (D594)
+			return who, a.L.T("who.why.newtasks.direct", harnessName(w.Why.From))
+		}
 		return who, a.L.T("who.why.newtasks.away", harnessName(w.Why.From))
+	}
+	// D770 (#361): this partner's own task default (Text: its name).
+	if w.Why.RuleID == "partner_tasks" {
+		p := firstNonEmpty(w.Why.Text, a.ownerName(task.Card.Persona))
+		switch {
+		case w.Why.Kind == "rule":
+			return who, a.L.T("who.why.partnertasks", p)
+		case w.Why.Blocked == "direct_only":
+			return who, a.L.T("who.why.partnertasks.direct", p, harnessName(w.Why.From))
+		}
+		return who, a.L.T("who.why.partnertasks.away", p, harnessName(w.Why.From))
 	}
 	switch w.Why.Kind {
 	case "rule":
@@ -1303,9 +1629,24 @@ func (a *App) drainSwitch() {
 			lo.switchMsg = a.L.T("who.done", to)
 			lo.switchFor = ""
 		} else {
-			lo.switchMsg = a.L.T("who.failed", r.Message)
+			why := r.Message
+			if r.MoveRefused != nil {
+				why = a.moveRefusedWords(*r.MoveRefused)
+			}
+			lo.switchMsg = a.L.T("who.failed", why)
 		}
 	}
+}
+
+// moveRefusedWords (D812, D807) is a refused move's reason in the
+// screens' language, from its code: why, then where it stays, as it was. The
+// runner's English stays in the task's steps; the web's twin is move-refused.ts.
+func (a *App) moveRefusedWords(r protocol.MoveRefused) string {
+	why := a.L.T("move.no."+r.Why, wholeName(r.To))
+	if strings.HasPrefix(why, "move.no.") { // a code from a newer home
+		why = a.L.T("move.no.other", wholeName(r.To))
+	}
+	return a.L.T("move.refused", why, wholeName(r.From)) // each name kept whole: it never wraps inside itself
 }
 
 // switchSheet is 换谁来做 / Switch who does it: who does it now, the top
@@ -1326,7 +1667,7 @@ func (a *App) switchSheet(c *ui.Context, task *store.Task) {
 				a.glyph(c, 22, drawCheck(t.Done.Ink))
 			}
 		}, func() {
-			uiText(c, lo.switchMsg).FontSize(t.SM).FontWeight(700).MaxLines(2)
+			uiText(c, keepClauses(lo.switchMsg)).FontSize(t.SM).FontWeight(700).MaxLines(3)
 		}, nil)
 	}
 	if lo.switchFor != task.ID {
@@ -1483,7 +1824,20 @@ func (a *App) whoSentence(task *store.Task) string {
 		if w.Why.Kind == "rule" {
 			return a.L.T("who.sentence.newtasks", who)
 		}
+		if w.Why.Blocked == "direct_only" { // D770
+			return a.L.T("who.sentence.newtasks.direct", who, harnessName(w.Why.From))
+		}
 		return a.L.T("who.sentence.newtasks.away", who, harnessName(w.Why.From))
+	}
+	if w.Why.RuleID == "partner_tasks" { // D770 (#361)
+		p := firstNonEmpty(w.Why.Text, a.ownerName(task.Card.Persona))
+		switch {
+		case w.Why.Kind == "rule":
+			return a.L.T("who.sentence.partnertasks", who, p)
+		case w.Why.Blocked == "direct_only":
+			return a.L.T("who.sentence.partnertasks.direct", who, p, harnessName(w.Why.From))
+		}
+		return a.L.T("who.sentence.partnertasks.away", who, p, harnessName(w.Why.From))
 	}
 	switch w.Why.Kind {
 	case "rule":

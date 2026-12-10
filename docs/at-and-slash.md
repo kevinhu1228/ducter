@@ -17,7 +17,7 @@ Type **@** and a list opens above what you're writing:
 
 - **Tasks**: the current ones first; type a few words to find earlier ones too.
 - **Files**: inside a task, the files in the folder it works in.
-- **Looking after**: what Ducter looks after for you.
+- **Auto**: what Ducter looks after for you.
 - **Partners**: your other partners.
 - **PRs and issues**: the ones your tasks opened or started from.
 
@@ -59,6 +59,10 @@ Type **/** for what you can use.
 Only what really reaches the agent is listed, and what is listed is read on the computer the task
 runs on: a task on a computer you added lists that computer's commands and skills. Switching who
 does it, or where, refreshes the list right away.
+
+A skill you pick from this computer for a task that runs on another one goes along in the task's
+words, so it can follow the skill there. Only the skill's written instructions go; any scripts in
+it stay on this computer.
 
 A command you type stays the first word of your message: anything Ducter adds (like a note about
 files you changed, or the brief again after a long conversation) goes after it, never before.

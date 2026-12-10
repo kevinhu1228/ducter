@@ -35,17 +35,21 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AgentLoginState, AgentSetupReason, AgentSetupState } from "@ducter/protocol";
 import { cleanKey } from "@ducter/protocol/src/api-keys.ts";
-import { DSH_APP, DSH_KEY_PAGE, dshAppPaths, dshCredentialsFile, dshSignIns } from "@ducter/protocol/src/dsh.ts";
+import { DSH_APP, DSH_KEY_PAGE, DSH_LAUNCHER_TEXT, dshAppPaths, dshCredentialsFile, dshLauncher, dshSignIns } from "@ducter/protocol/src/dsh.ts";
 import { ANTIGRAVITY, HARNESS_FACTS, agyPlatform } from "@ducter/protocol/src/harness-facts.ts";
-import { DSH_KEY_ENV, HARNESSES, isHarnessId, type HarnessId } from "@ducter/protocol/src/harnesses.ts";
+import { DSH_KEY_ENV, HARNESSES, HARNESS_KEYS, accountKey, accountOfKey, isHarnessId, moreAccounts, type HarnessId } from "@ducter/protocol/src/harnesses.ts";
+import { accountEnv } from "@ducter/protocol/src/accounts.ts";
+
+/** D820: the agent an account key names (`codex@2` is Codex's). */
+const agentOf = (key: string) => accountOfKey(key).harness;
 import { readKeys, writeKey } from "@ducter/protocol/src/keys.ts";
 import { CURSOR_MIN_NODE_VERSION, CURSOR_SDK_PACKAGE, CURSOR_SDK_VERSION } from "@ducter/protocol/src/cursor.ts";
 import { toolEnv } from "@ducter/protocol/src/tool-env.ts";
 import { spawnNow } from "@ducter/protocol/src/which.ts";
 import { toolsNodeBin } from "./agent-path.ts";
 import { checkDeepSeekKey } from "./api-key.ts";
-import { agyPaths, agyVersion, compareVersions, pickAgy } from "./harness-probe.ts";
-import { joinPathDirs } from "@ducter/protocol/src/os-env.ts";
+import { agyPaths, agyVersion, compareVersions, pickAgy, versionIn } from "./harness-probe.ts";
+import { joinPathDirs, pathDirs } from "@ducter/protocol/src/os-env.ts";
 
 /** Node.js Ducter puts in its tools folder for the agents' npm packages (an LTS line every agent supports). */
 export const NODE_RELEASE = {
@@ -159,6 +163,32 @@ const lastLine = (text: string) =>
     .filter((l) => l && !/^npm (warn|notice)/i.test(l))
     .pop()
     ?.slice(0, 160);
+
+/** The first line an agent said about itself, its error's own line when there is one (never more than 160 characters). */
+const firstLine = (text: string) => {
+  const lines = text
+    .replace(ANSI, "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return (lines.find((l) => /^[A-Za-z]*Error\b/.test(l)) ?? lines[0])?.slice(0, 160);
+};
+
+/** The command each npm-installed agent puts in the tools folder (Cursor's SDK has none). */
+const NPM_COMMAND: Partial<Record<HarnessId, string>> = { codex: "codex", "claude-code": "claude", pi: "pi", "deepseek-harness": "dsh", opencode: "opencode" };
+
+/** The lowest Node a package's own `engines.node` accepts (">=24.9.0", "^20.17.0 || >=22.9.0" reads 20.17.0), as x.y.z. */
+export function nodeFloor(packageJson: string | undefined): string | undefined {
+  let range: unknown;
+  try {
+    range = packageJson ? JSON.parse(packageJson)?.engines?.node : undefined;
+  } catch {
+    return undefined;
+  }
+  if (typeof range !== "string") return undefined;
+  const floors = [...range.matchAll(/(?:>=|\^|~|=|^|\s)\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/g)].map((m) => `${m[1]}.${m[2] ?? 0}.${m[3] ?? 0}`);
+  return floors.sort((a, b) => compareVersions(a, b) ?? 0)[0];
+}
 
 /** The link and code an agent's sign-in prints (Codex: link + XXXX-XXXXX; Claude: a long link). */
 export function parseLogin(h: string, text: string): { url?: string; code?: string } {
@@ -372,7 +402,50 @@ export function createAgentSetup(o: {
     };
     const r = await sys.run([join(nodeBin, "node"), join(nodeBin, "npm"), "install", "-g", "--prefix", nodeDir, `${pin.pkg}@${pin.version}`], { env, timeoutMs: 10 * 60_000 });
     if (r.code !== 0) return fail(h, reasonOf(r.out), lastLine(r.out));
+    // D783: dsh needs a newer Node than a computer's own may be, and its entry takes the first
+    // `node` on PATH: a launcher that runs it under the Node just used to install it.
+    if (h === "deepseek-harness" && sys.platform !== "win32") {
+      try {
+        const launcher = dshLauncher(o.dataDir);
+        mkdirSync(dirname(launcher), { recursive: true });
+        writeFile(launcher, new TextEncoder().encode(DSH_LAUNCHER_TEXT));
+        (sys.chmod ?? ((p: string) => chmodSync(p, 0o755)))(launcher);
+      } catch (e) {
+        return fail(h, reasonOf(String(e)), lastLine(String((e as Error)?.message ?? e)));
+      }
+    }
+    const silent = await firstAnswer(h, pin.pkg);
+    if (silent) return void setups.set(h, silent);
     setups.delete(h);
+  };
+
+  /**
+   * D786 (issue #368): an install that ended well, and the agent still doesn't answer. Its
+   * command is run the way the card's probe runs it (the tools folder last on PATH, D363; DeepSeek
+   * Harness through its launcher, D783); no version back is said as no_answer, with the facts read
+   * here: the Node its entry runs under against its package's own `engines.node`, else the first
+   * line of its own error. Undefined when it answers (or has no command to ask: Cursor's SDK).
+   */
+  const firstAnswer = async (h: HarnessId, pkg: string): Promise<AgentSetupState | undefined> => {
+    const cmd = NPM_COMMAND[h];
+    if (!cmd) return undefined;
+    const base = sys.env(cmd);
+    const dirs = [...pathDirs(base, sys.platform), nodeBin];
+    const env: Record<string, string> = { ...base, PATH: joinPathDirs(dirs, sys.platform) };
+    const launched = h === "deepseek-harness" && sys.platform !== "win32" && exists(dshLauncher(o.dataDir));
+    const bin = launched ? dshLauncher(o.dataDir) : join(nodeBin, cmd);
+    const v = await sys.run([bin, "--version"], { env, timeoutMs: 15_000 }).catch(() => ({ code: -1, out: "" }));
+    if (v.code === 0 && versionIn(v.out)) return undefined;
+    // Its entry is `#!/usr/bin/env node`: the first `node` on that PATH (the launcher: Ducter's own).
+    const need = nodeFloor(read(join(nodeDir, "lib", "node_modules", ...pkg.split("/"), "package.json")));
+    const node = launched ? join(nodeBin, "node") : dirs.map((d) => join(d, "node")).find((p) => exists(p));
+    if (need && node) {
+      const r = await sys.run([node, "--version"], { env, timeoutMs: 15_000 }).catch(() => undefined);
+      const have = r && r.code === 0 ? versionIn(r.out) : undefined;
+      if (have && (compareVersions(have, need) ?? 0) < 0) return { phase: "failed", reason: "no_answer", node: { have, need } };
+    }
+    const said = firstLine(v.out);
+    return { phase: "failed", reason: "no_answer", ...(said ? { detail: said } : {}) };
   };
 
   const drain = async () => {
@@ -560,7 +633,7 @@ export function createAgentSetup(o: {
     proc.onOutput((text) => {
       if (logins.get(h) !== entry) return;
       entry.out = (entry.out + text).slice(-20_000);
-      const got = parseLogin(h, entry.out);
+      const got = parseLogin(agentOf(h), entry.out);
       // Claude answers a wrong paste and keeps waiting for another (2.1.322: "Invalid code.").
       if (entry.view.state === "checking" && entry.mark !== undefined && entry.mark >= 0 && /invalid|expired|error/i.test(entry.out.slice(entry.mark).replace(ANSI, ""))) {
         if (entry.check) clearTimer(entry.check);
@@ -568,9 +641,9 @@ export function createAgentSetup(o: {
         entry.view = { ...entry.view, state: "waiting", reason: "wrong_code" };
         return o.changed();
       }
-      if (got.url && entry.view.state === "starting" && ((h !== "codex" && h !== "kimi") || got.code)) {
+      if (got.url && entry.view.state === "starting" && ((agentOf(h) !== "codex" && agentOf(h) !== "kimi") || got.code)) {
         note(h, "its link is out; waiting for the person");
-        entry.view = { state: "waiting", url: got.url, ...(got.code ? { code: got.code } : {}), ...(h === "claude-code" || h === "antigravity" ? { paste: true } : {}), until };
+        entry.view = { state: "waiting", url: got.url, ...(got.code ? { code: got.code } : {}), ...(agentOf(h) === "claude-code" || agentOf(h) === "antigravity" ? { paste: true } : {}), until };
         o.changed();
       }
     });
@@ -667,6 +740,22 @@ export function createAgentSetup(o: {
     login(h) {
       const prev = logins.get(h);
       if (prev && (prev.view.state === "starting" || prev.view.state === "waiting" || prev.view.state === "checking")) return;
+      // D820 (where.md §21): another account of Claude Code or Codex (its key `<agent>@<n>`):
+      // the agent's own sign-in, the same card, with that account's folder named to it and no key
+      // of the agent's in its environment (a key would sign it in instead).
+      const acct = accountOfKey(h);
+      if (acct.slot) {
+        const argv = acct.harness === "codex" ? ["codex", "login", "--device-auth"] : acct.harness === "claude-code" ? ["claude", "auth", "login"] : undefined;
+        const bin = argv ? sys.which(argv[0]!) : null;
+        if (!argv || !bin || !moreAccounts(acct.harness)) {
+          note(h, `can't start: ${argv ? `${argv[0]} not found on PATH` : "no other account Ducter can keep"}`);
+          logins.set(h, { view: { state: "failed", reason: "failed" }, out: "" });
+          return o.changed();
+        }
+        const env: Record<string, string> = { ...sys.env(argv[0]!), ...accountEnv(o.dataDir, acct.harness, acct.slot) };
+        for (const k of HARNESS_KEYS[acct.harness as HarnessId]) delete env[k];
+        return runLogin(h, [bin, ...argv.slice(1)], env);
+      }
       if (h === "pi") {
         logins.set(h, { view: { state: "terminal", command: "pi" }, out: "" });
         return o.changed();
@@ -753,10 +842,14 @@ export function createAgentSetup(o: {
     },
     decorate(rows) {
       return rows.map((r) => {
-        const h = r.harness ?? r.id ?? "";
+        // D820: an extra account's row carries its own sign-in (keyed `<agent>@<n>`).
+        const h = accountKey(r.harness ?? r.id ?? "", (r as { slot?: number }).slot);
         const s = api.state(h);
         // A sign-in that finished shows no more once the probe says signed in; a setup once it's there.
-        const setup = s.setup && !(r.installed && s.setup.phase !== "failed") ? s.setup : undefined;
+        // D786 (#368): an install that read as not answering is over once the probe finds it
+        // answering after all (the person's own copy, a Node updated by hand): cleared, not resurrected.
+        if (r.installed && s.setup?.reason === "no_answer") setups.delete(h);
+        const setup = s.setup && !(r.installed && (s.setup.phase !== "failed" || s.setup.reason === "no_answer")) ? s.setup : undefined;
         // D416: a sign-out under way, or one that didn't take, shows on a row that still reads signed in.
         const signOut = s.login?.state === "signing_out" || s.login?.reason === "signout_failed";
         const login = s.login && (signOut || !(r.loggedIn && s.login.state !== "done")) ? s.login : undefined;

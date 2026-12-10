@@ -7,7 +7,9 @@
 //   within the hold (default 30 s) earns one push; at most one push per coalescing window
 //   (15 min), the rest wait and go out as one; quiet hours hold everything (D52 Q12: nothing
 //   breaks through) and release at most one push at the end if something still waits. A done
-//   result pushes only when the user turned "also when done" on (I-results: done is level 2).
+//   result pushes only when the user turned "also when done" on (I-results: done is level 2), and
+//   then as one push at most once an hour naming how many (D872); a failure still
+//   goes on its own, with the asks.
 // - iOS gets tap-to-open only (D52 Q11); Android also gets Go / Hold actions, answered through
 //   POST /api/decide by the service worker.
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -19,6 +21,7 @@ import { isOtherChannel, partnerOfStream } from "@ducter/protocol/src/partners.t
 import { redactDeep } from "@ducter/protocol/src/redact.ts";
 import { realClock, type Clock } from "./clock.ts";
 import { APNS_PREFIX, type ApnsSender } from "./apns.ts";
+import { conversationOf, createReadPositions } from "./read-positions.ts";
 
 // ---------- base64url ----------
 
@@ -283,6 +286,8 @@ const COPY = {
     hour: (n: number) => `${n} 小时`,
     done: (s: string) => `做完了：${s}`,
     failed: (s: string) => `没成：${s}`,
+    // D872: finished tasks held to one push an hour (D434: 个任务, never 件).
+    doneMany: (n: number, names: string[], more: number) => `做完了 ${n} 个任务：${names.join("、")}${more ? `，还有 ${more} 个` : ""}`,
     many: (n: number) => `${n} 个待你处理`,
     morning: (n: number) => `早上好。${n} 个待你处理。`,
     test: "通知设好了。需要你的时候，我会这样告诉你。",
@@ -306,6 +311,7 @@ const COPY = {
     hour: (n: number) => `${n} h`,
     done: (s: string) => `Done: ${s}`,
     failed: (s: string) => `Didn't work: ${s}`,
+    doneMany: (n: number, names: string[], more: number) => `${n} tasks done: ${more ? `${names.join(", ")} and ${more} more` : names.join(" and ")}`,
     many: (n: number) => `${n} need you`,
     morning: (n: number) => `Morning. ${n} need you.`,
     test: "Notifications work. This is how I'll call you when something needs you.",
@@ -325,7 +331,7 @@ export interface PushMessage {
   title: string;
   body: string;
   tag: string; // one notification per item; a newer push about it replaces the old one
-  url: string; // relative to the app's base: app#d=<id> or app#task=<id>
+  url: string; // relative to the app's base: app#d=<id> or app#task=<id>, each maybe after p=<partner>/ (D497)
   decisionId?: string;
   actions?: { action: "go" | "hold"; title: string }[];
   /** D165 (Apple's interruption levels, research/46): passive = no sound; time-sensitive may come through. */
@@ -402,10 +408,19 @@ function goTitle(d: Bodies["decision"], c: (typeof COPY)["zh"]): string {
   return d.goLabel ? fill(c.goWith, { label: d.goLabel }) : c.go;
 }
 
-export function doneMessage(t: { taskId: string; title: string; summary?: string; failed?: boolean }, o: { persona: string; locale: LangTag; who?: string }): PushMessage {
+export function doneMessage(t: { taskId: string; title: string; summary?: string; failed?: boolean }, o: { persona: string; locale: LangTag; who?: string; /** D497: another partner's own task: its tap shows that partner behind the task. */ pid?: string }): PushMessage {
   const c = copy(o.locale);
   const line = (t.summary ?? "").split("\n")[0]!.trim().slice(0, 140) || t.title;
-  return { title: partnerTitle(t.title, o.who, o.locale) || o.who || o.persona, body: t.failed ? c.failed(line) : c.done(line), tag: `t:${t.taskId}`, url: `app#task=${encodeURIComponent(t.taskId)}` };
+  const at = `app#${o.pid && o.who ? `p=${encodeURIComponent(o.pid)}/` : ""}task=${encodeURIComponent(t.taskId)}`;
+  return { title: partnerTitle(t.title, o.who, o.locale) || o.who || o.persona, body: t.failed ? c.failed(line) : c.done(line), tag: `t:${t.taskId}`, url: at };
+}
+
+/** D872: the finished tasks held this hour, as one push: how many, the first one or two by name. */
+export function doneBatchMessage(titles: string[], o: { persona: string; locale: LangTag }): PushMessage {
+  const c = copy(o.locale);
+  const cut = (s: string) => ([...s].length > 40 ? [...s].slice(0, 39).join("") + "…" : s);
+  const names = titles.slice(0, 2).map(cut);
+  return { title: o.persona, body: c.doneMany(titles.length, names, titles.length - names.length), tag: "ducter:done", url: "app#onhand" };
 }
 
 export function coalescedMessage(n: number, o: { persona: string; locale: LangTag; morning?: boolean }): PushMessage {
@@ -481,6 +496,8 @@ export async function sendPush(sub: PushSub, msg: PushMessage, v: Vapid, fetcher
 
 export const PUSH_HOLD_MS = 30_000;
 export const PUSH_COALESCE_MS = 15 * 60_000;
+/** D872: with "also when done" on, finished tasks go as one push at most this often. */
+export const DONE_BATCH_MS = 60 * 60_000;
 
 interface Item {
   key: string; // d:<decisionId> | t:<taskId>
@@ -491,8 +508,10 @@ interface Item {
   done?: { taskId: string; title: string; summary?: string; failed?: boolean };
   /** D309: whose it is, said only on a home with more than one partner. */
   who?: string;
-  /** D497: a question in another partner's conversation: its tap shows that conversation first. */
+  /** D497: a question in, or a task of, another partner's conversation: its tap shows that partner first. */
   pid?: string;
+  /** #407: the conversation stream it is seen in (that conversation's own read_receipt decides). */
+  conv: string;
 }
 
 /** D497: the partner whose own conversation a question is in, when it is another than the default's. */
@@ -504,7 +523,7 @@ export interface Pusher {
   /** Resolves once every send the policy has started is done (tests advance a fake clock, then wait on this). */
   idle(): Promise<void>;
   /** Sends a message to every subscription now (bypasses the policy). */
-  sendNow(msg: (sub: PushSub) => PushMessage, only?: (s: PushSub) => boolean): Promise<SendResult[]>;
+  sendNow(msg: (sub: PushSub) => PushMessage, only?: (s: PushSub) => boolean, why?: "now" | "passive"): Promise<SendResult[]>;
   stop(): void;
 }
 
@@ -519,6 +538,8 @@ export function createPusher(opts: {
   clock?: Clock;
   holdMs?: number;
   coalesceMs?: number;
+  /** D872: at most one push of finished tasks this often (default an hour). */
+  doneBatchMs?: number;
   fetcher?: Fetcher;
   /** Sends to the iPhone app's subscriptions (apns.ts). */
   apns?: ApnsSender;
@@ -532,30 +553,53 @@ export function createPusher(opts: {
   decisionOf?: (id: string) => Bodies["decision"] | undefined;
   /** D276: a chat app already carried this item (d:<decisionId>): it is not pushed too. */
   claimed?: (key: string) => boolean;
+  /** #407: the conversation an event that is in none (a task's) is seen in: its owner partner's. */
+  conversationOf?: (e: LogEvent) => string | undefined;
 }): Pusher {
   const clock = opts.clock ?? realClock;
   const hold = opts.holdMs ?? PUSH_HOLD_MS;
   const coalesce = opts.coalesceMs ?? PUSH_COALESCE_MS;
+  const doneEvery = opts.doneBatchMs ?? DONE_BATCH_MS;
   const enabled = opts.enabled ?? true;
   const items = new Map<string, Item>();
   // D382: the questions asked, so one back from Ask me later can be pushed again.
   const asked = new Map<string, Bodies["decision"]>();
   const pushed = new Set<string>(); // one push per item, ever
-  let maxRead = 0;
+  // #407: how far the person has read, per conversation stream. Seqs are global, so one position for
+  // every conversation let reading partner A mark partner B's unseen question seen.
+  const reads = createReadPositions();
   let lastVia: string | undefined; // D277: where the person's last words came from (absent: an app)
   let lastPushAt = -Infinity;
+  // D872: when finished tasks last went out, read back from the Log's push_sent so a
+  // restart doesn't let the next one through early.
+  let lastDoneAt = (() => {
+    const last = opts.log.read({ stream: "partner", kinds: ["push_sent"], limit: 50 }).filter((e) => (e.body as Bodies["push_sent"]).why === "done").at(-1);
+    const at = last ? Date.parse(last.ts) : NaN;
+    return Number.isNaN(at) ? -Infinity : at;
+  })();
   let heldByQuiet = false;
   let timer: unknown;
+  let timerAt = Infinity; // when the pending tick fires
   // Ticks run one at a time: a tick that fires while a send is still in
   // flight waits for it, so an item is never delivered twice.
   let running: Promise<void> = Promise.resolve();
 
-  const seen = (it: Item) => maxRead >= it.seq;
+  const seen = (it: Item) => reads.seen(it.conv, it.seq);
+  /** D59: when a question's default would go by itself (Infinity: it waits for the person). */
+  const defaultGoesAt = (it: Item): number => {
+    const d = it.kind === "decision" ? it.decision : undefined;
+    const at = d?.defaultOption === "go" && d.defaultAt ? Date.parse(d.defaultAt) : NaN;
+    return Number.isNaN(at) ? Infinity : at;
+  };
+  /** #407: the conversation an event is seen in: its own stream when it is one, else its owner's (the default's when unknown). */
+  const convOf = (e: LogEvent): string => conversationOf(e.stream, opts.conversationOf?.(e));
 
   const schedule = (ms: number) => {
     if (timer) clock.clearTimeout(timer);
+    timerAt = clock.now() + Math.max(0, ms);
     timer = clock.setTimeout(() => {
       timer = undefined;
+      timerAt = Infinity;
       running = running.then(tick).catch((err) => console.warn(`[push] tick failed: ${(err as Error).message}`));
     }, Math.max(0, ms));
   };
@@ -567,10 +611,19 @@ export function createPusher(opts: {
       return false;
     });
 
+  /** D871: what went out, in the Log (counts only), so the attention budget is read, not replayed. */
+  const sent = (why: Bodies["push_sent"]["why"], count: number, via: "push" | "chat", extra: { offers?: number; devices?: number } = {}) =>
+    opts.log.append({ stream: "partner", origin: "system", kind: "push_sent", body: { why, count, via, ...(extra.offers ? { offers: extra.offers } : {}), ...(extra.devices !== undefined ? { devices: extra.devices } : {}) } });
+  const whyOf = (list: Item[], morning: boolean, urgent: boolean): Bodies["push_sent"]["why"] => (urgent ? "call" : morning ? "morning" : list.every((it) => it.kind === "done") ? "done" : "ask");
+  const offersIn = (list: Item[]) => list.filter((it) => it.decision?.offer).length;
+  /** A finished task that ended well: these wait for the hour's one push (a failure goes with the asks). */
+  const batched = (it: Item) => it.kind === "done" && !it.done?.failed;
   const deliver = async (list: Item[], morning = false, urgent = false) => {
     if (opts.store.settings().off) return; // the user switched notifications off (D71)
     if (!urgent && lastVia && opts.channelUp?.(lastVia)) {
       for (const it of list) pushed.add(it.key); // D277: the chat app carried it
+      if (list.length && list.every(batched)) lastDoneAt = clock.now();
+      if (list.length) sent(whyOf(list, morning, urgent), list.length, "chat", { offers: offersIn(list) });
       return;
     }
     const subs = liveSubs();
@@ -581,18 +634,21 @@ export function createPusher(opts: {
     const persona = (whos.size === 1 ? list[0]!.who : undefined) ?? opts.personaName();
     for (const it of list) pushed.add(it.key);
     lastPushAt = clock.now();
+    if (list.every(batched)) lastDoneAt = lastPushAt;
     const results = await Promise.all(
       subs.map((s) => {
         let msg: PushMessage;
-        if (list.length > 1 || morning) msg = coalescedMessage(list.length, { persona, locale: s.locale, morning });
+        if (list.length > 1 && list.every(batched)) msg = doneBatchMessage(list.map((it) => it.done!.title), { persona, locale: s.locale });
+        else if (list.length > 1 || morning) msg = coalescedMessage(list.length, { persona, locale: s.locale, morning });
         else if (list[0]!.kind === "decision") {
           const d = list[0]!.decision!;
           msg = decisionMessage(d, { persona, task: d.taskId ? opts.taskTitle(d.taskId) : undefined, locale: s.locale, platform: s.platform, now: clock.now(), ...(list[0]!.who ? { who: list[0]!.who } : {}), ...(list[0]!.pid ? { pid: list[0]!.pid } : {}) });
-        } else msg = doneMessage(list[0]!.done!, { persona, locale: s.locale, ...(list[0]!.who ? { who: list[0]!.who } : {}) });
+        } else msg = doneMessage(list[0]!.done!, { persona, locale: s.locale, ...(list[0]!.who ? { who: list[0]!.who } : {}), ...(list[0]!.pid ? { pid: list[0]!.pid } : {}) });
         return sendPush(s, msg, v, opts.fetcher, "high", opts.apns);
       }),
     );
     for (const r of results) if (r.gone) opts.store.unsubscribe(r.endpoint);
+    sent(whyOf(list, morning, urgent), list.length, "push", { offers: offersIn(list), devices: results.filter((r) => r.status >= 200 && r.status < 300).length });
   };
 
   const tick = async () => {
@@ -617,17 +673,35 @@ export function createPusher(opts: {
         return next.length ? schedule(Math.min(...next) - now) : undefined;
       }
     }
-    if (ready.length) {
-      if (now - lastPushAt < coalesce) return schedule(lastPushAt + coalesce - now);
-      await deliver(ready);
+    // An ask (and a failure) goes after the hold, at most one push per coalescing window.
+    const wakes: number[] = [];
+    const asks = ready.filter((it) => !batched(it));
+    if (asks.length) {
+      // D59: coalescing never holds a question past its own default. One whose default would go
+      // before the window ends goes now, and the others waiting ride with it in the one push.
+      const windowEnds = lastPushAt + coalesce;
+      if (now - lastPushAt < coalesce && !asks.some((it) => defaultGoesAt(it) < windowEnds)) wakes.push(windowEnds);
+      else await deliver(asks);
     }
-    const later = open.filter((it) => !pushed.has(it.key)).map((it) => it.at + hold).filter((t) => t > clock.now());
-    if (later.length) schedule(Math.min(...later) - clock.now());
+    // D872: finished tasks wait for one push an hour; the first after a quiet hour
+    // goes after the hold, so a single finish still comes promptly. Every one still unseen then
+    // rides in it (a just-finished one too); none goes inside the asks' coalescing window.
+    if (ready.some(batched)) {
+      const t = clock.now();
+      const due = Math.max(lastDoneAt + doneEvery, lastPushAt + coalesce);
+      if (t < due) wakes.push(due);
+      else await deliver([...items.values()].filter((it) => batched(it) && !pushed.has(it.key) && !seen(it)));
+    }
+    const t = clock.now();
+    for (const it of items.values()) if (!pushed.has(it.key) && it.at + hold > t) wakes.push(it.at + hold);
+    const soonest = wakes.filter((w) => w > t);
+    if (soonest.length) schedule(Math.min(...soonest) - t);
   };
   const add = (it: Omit<Item, "at">) => {
     if (!enabled || pushed.has(it.key) || items.has(it.key)) return;
     items.set(it.key, { ...it, at: clock.now() });
-    if (!timer) schedule(hold);
+    // A tick already due later (the done batch's hour) must not hold a new item past its hold.
+    if (!timer || timerAt > clock.now() + hold) schedule(hold);
   };
 
   const off = opts.log.subscribe((e: LogEvent) => {
@@ -637,6 +711,9 @@ export function createPusher(opts: {
         asked.set(d.decisionId, d);
         // D165: a find's next step rides in its note, which is the one notification.
         if (d.findId) return;
+        // D453, D871: an offer never needs the person, so it is never pushed; a
+        // time-sensitive to-do offer (a review request, a mention, due by tomorrow: D781) still is.
+        if (d.offer && !d.src?.urgent) return;
         // D189 (5): a question from a live call goes out at once, also in quiet hours and inside
         // the coalescing window: the owner approved a live call, and someone is on the line.
         if (d.call?.kind === "question") {
@@ -644,13 +721,13 @@ export function createPusher(opts: {
           if (!enabled || pushed.has(key)) return;
           const who = opts.partnerOf?.(e);
           const pid = otherPartner(e);
-          const it: Item = { key, seq: e.seq, at: clock.now(), kind: "decision", decision: d, ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) };
+          const it: Item = { key, seq: e.seq, conv: convOf(e), at: clock.now(), kind: "decision", decision: d, ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) };
           running = running.then(() => deliver([it], false, true)).catch((err) => console.warn(`[push] call question: ${(err as Error).message}`));
           return;
         }
         const who = opts.partnerOf?.(e);
         const pid = otherPartner(e);
-        add({ key: `d:${d.decisionId}`, seq: e.seq, kind: "decision", decision: d, ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) });
+        add({ key: `d:${d.decisionId}`, seq: e.seq, conv: convOf(e), kind: "decision", decision: d, ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) });
         return;
       }
       case "user_msg":
@@ -682,11 +759,11 @@ export function createPusher(opts: {
         if (!d || d.findId) return;
         const who = opts.partnerOf?.(e);
         const pid = otherPartner(e);
-        add({ key: `d:${b.decisionId}:${e.seq}`, seq: e.seq, kind: "decision", decision: untimed(d), ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) });
+        add({ key: `d:${b.decisionId}:${e.seq}`, seq: e.seq, conv: convOf(e), kind: "decision", decision: untimed(d), ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) });
         return;
       }
       case "read_receipt":
-        maxRead = Math.max(maxRead, (e.body as Bodies["read_receipt"]).upToSeq);
+        reads.note(e);
         for (const [k, it] of items) if (seen(it)) items.delete(k);
         return;
       case "task_state": {
@@ -705,10 +782,16 @@ export function createPusher(opts: {
         const before = opts.log.read({ stream: e.stream, kinds: ["task_state"], beforeSeq: e.seq, limit: 1 }).at(-1);
         if (before && (before.body as Bodies["task_state"]).attention === s.attention) return;
         const who = opts.partnerOf?.(e);
+        // D497: a task's owner is the partner whose conversation it is seen in; another than the
+        // default's names it in the link, so the tap shows that partner, not the one last shown.
+        const conv = convOf(e);
+        const pid = isOtherChannel(conv) ? partnerOfStream(conv) : undefined;
         add({
           ...(who ? { who } : {}),
+          ...(who && pid ? { pid } : {}),
           key: `t:${s.taskId}`,
           seq: e.seq,
+          conv,
           kind: "done",
           done: { taskId: s.taskId, title: opts.taskTitle(s.taskId) ?? s.taskId, summary: opts.lastSummary?.(s.taskId), failed: s.attention === "failed" },
         });
@@ -723,11 +806,12 @@ export function createPusher(opts: {
       // Until the chain stops growing: a tick queued while we wait is waited for too.
       for (let last: Promise<void> | undefined; last !== running; ) await (last = running);
     },
-    async sendNow(make, only) {
+    async sendNow(make, only, why) {
       const v = await opts.store.vapid();
       const subs = liveSubs().filter((s) => !only || only(s));
       const results = await Promise.all(subs.map((s) => { const m = make(s); return sendPush(s, m, v, opts.fetcher, m.level === "passive" ? "low" : "high", opts.apns); }));
       for (const r of results) if (r.gone) opts.store.unsubscribe(r.endpoint);
+      if (why && subs.length) sent(why, 1, "push", { devices: results.filter((r) => r.status >= 200 && r.status < 300).length });
       return results;
     },
     stop() {

@@ -4,7 +4,7 @@ package views
 // (apps/web/src/partners.tsx). With one partner nothing here shows. D497:
 // with more, each partner is the clay figure in its own clay (theme.LookClay),
 // D513: the others are in the list of partners at the conversation's left
-// (partners_list.go), and a click on one (or ⌥⌘1–⌥⌘4) shows its conversation. Settings
+// (partners_list.go), and a click on one (or ⌥⌘1–⌥⌘8) shows its conversation. Settings
 // › 伙伴 lists them, changes a look and adds one (a name, what it looks
 // after and a colour). D486: what each looks after shows under its name, a
 // partner's name and that line change in place, and another partner is
@@ -28,6 +28,7 @@ type partnersUI struct {
 	adding  bool
 	name    string
 	about   string
+	talks   string // D967: 谁在跟它说话 in the add form ("other", or "" for 我自己)
 	look    string
 	focused bool
 	cid     string
@@ -40,11 +41,16 @@ type partnersUI struct {
 	hopAt   time.Time
 	meetID  string
 	meetAt  time.Time
+	// D808: a drawn partner's Add it tapped here, waiting for the home to list it.
+	drawnName string
+	drawnAt   time.Time
 	// D486: the row being changed (its name and line), or asked about removing.
 	editing   string
 	editName  string
 	editAbout string
 	removing  string
+	// D956 (#588): the open row's figures and colours, shown behind 换个样子 / Change look.
+	looking bool
 }
 
 // manyPartners: more than one partner, so the bar shows whose this is.
@@ -249,8 +255,8 @@ func (a *App) SwitchPartner(id string) {
 		hello.Cursor = &cur
 	}
 	a.sw.to, a.sw.sameSock = id, a.S.Welcomed && a.Status == client.Connected
-	if a.Send != nil {
-		_ = a.Send(hello) // never the outbox: a hello is the link's own
+	if a.Send != nil && a.Send(hello) == nil { // never the outbox: a hello is the link's own
+		a.saidHello() // #382: its welcome is the switch's answer; any earlier one is not
 	}
 }
 
@@ -353,44 +359,86 @@ func (a *App) otherAskRow(c *ui.Context, x protocol.PartnerAsk) {
 }
 
 // passedLine is the small line over the person's words that another
-// partner passed on (D486): who passed them; a click shows that partner.
-func (a *App) passedLine(c *ui.Context, key, from string) {
+// partner passed on (D486): who passed them; a click shows that partner. In
+// a chat-app turn it names the chat app, with a link that opens the
+// person's message there.
+func (a *App) passedLine(c *ui.Context, key string, passed *protocol.PassedFrom) {
 	t := a.T
+	from := passed.From
 	var p *protocol.PartnerInfo
 	for i := range a.S.Partners {
 		if a.S.Partners[i].ID == from {
 			p = &a.S.Partners[i]
 		}
 	}
-	words := a.L.T("partners.passed.gone")
-	if p != nil {
-		words = a.L.T("partners.passed", p.Name)
+	app := ""
+	if passed.Via != "" {
+		app = a.L.T("chats." + passed.Via)
 	}
-	ui.Row(c.Key("passed:" + key)).Children(func() {
+	words := a.L.T("partners.passed.gone")
+	switch {
+	case p != nil && app != "":
+		words = a.L.T("partners.passed.via", p.Name, app)
+	case p != nil:
+		words = a.L.T("partners.passed", p.Name)
+	case app != "":
+		words = a.L.T("partners.passed.gone.via", app)
+	}
+	link := ""
+	if app != "" && strings.HasPrefix(passed.Link, "https://") {
+		link = passed.Link
+	}
+	ui.Row(c.Key("passed:" + key)).Gap(t.S2).AlignItems(ui.Center).Children(func() {
 		ui.Spacer(c)
-		b := ui.Row(c.Key("b")).Gap(6).AlignItems(ui.Center).Padding(2, t.S2).Radius(999).Background(t.Sunken).Label(words)
+		look := ""
 		if p != nil {
-			b.Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable()
+			look = a.wearOf(p)
 		}
-		b.Children(func() {
-			if p != nil {
-				a.stone(c, "passed-"+key, a.wearOf(p), 14)
+		if a.partnerChip(c, "b", look, words) && p != nil {
+			a.SwitchPartner(p.ID)
+		}
+		if link != "" {
+			open := a.L.T("partners.passed.open", app)
+			if a.quietLink(c, "passed-open:"+key, keepWords(autospace(open)), open) {
+				a.openLink(link)
 			}
-			uiText(c, keepWords(autospace(words))).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).SingleLine()
-		})
-		if p != nil && b.Clicked() {
+		}
+	})
+}
+
+// passedToLine is under the person's words that went to another partner
+// (switch or pass): who has them now; a click shows that partner.
+func (a *App) passedToLine(c *ui.Context, seq int64) {
+	po := a.S.PassedOn[seq]
+	if po == nil {
+		return
+	}
+	var p *protocol.PartnerInfo
+	for i := range a.S.Partners {
+		if a.S.Partners[i].ID == po.To {
+			p = &a.S.Partners[i]
+		}
+	}
+	if p == nil {
+		return
+	}
+	t := a.T
+	words := a.L.T("partners.passed.to", p.Name)
+	ui.Row(c.Key(fmt.Sprint("passedto:", seq))).Padding(t.S1, t.S1, 0, 0).Children(func() {
+		ui.Spacer(c)
+		if a.partnerChip(c, "b", a.wearOf(p), words) {
 			a.SwitchPartner(p.ID)
 		}
 	})
 }
 
-// partnerKeys: ⌥⌘1–⌥⌘4 show the first to fourth partner (D497), in the
+// partnerKeys: ⌥⌘1–⌥⌘8 show the first to eighth partner (D497, D787), in the
 // order Settings lists them, the default first.
 func (a *App) partnerKeys(c *ui.Context) {
 	if !a.manyPartners() {
 		return
 	}
-	for i, k := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4} {
+	for i, k := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8} {
 		if i < len(a.S.Partners) && c.Shortcut(ui.Cmd|ui.Alt, k) {
 			a.SwitchPartner(a.S.Partners[i].ID)
 			return
@@ -498,80 +546,124 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 					}
 					ps.editing = ""
 				}
-				// D513: three lines, as on the web: who it is, its colours, then
-				// its actions, the last two under its name. One line gave the
-				// buttons the width and squeezed the words on a phone.
-				ui.Column(c.Key("partner-row:"+id)).Gap(t.S2).Padding(t.S3, t.S5).Children(func() {
-					ui.Row(c).Gap(t.S3).AlignItems(ui.Center).MinWidth(0).Children(func() {
-						a.stoneOf(c, "row-"+id, a.speakerFor(id), 40)
-						ui.Column(c).Grow(1).MinWidth(0).Gap(t.S1).Children(func() {
-							if ps.editing == id {
-								// D536: the shared field, both at the control height (the line used
-								// to be a small font in a 260-wide box that cut its words off).
-								a.lineField(c, "partner-name:"+id, a.L.T("partners.rename"), &ps.editName, "", true, save)
-								a.lineField(c, "partner-about:"+id, a.L.T("partners.about"), &ps.editAbout, a.L.T("partners.about.placeholder"), false, save)
-							} else {
-								uiText(c, p.Name).FontSize(t.MD).FontWeight(700).TextColor(t.Ink).SingleLine()
-								if p.About != "" {
-									uiText(c, a.L.T("partners.about.shown", p.About)).FontSize(t.SM).TextColor(t.InkSoft).MaxLines(2)
-								}
-								a.thinksLine(c, p)
-							}
-						})
-					})
-					// D565: its figure above its colours, free to change any
-					// time; it says one line in its new shape. D582: they rest
-					// behind 改一下 with the name (the row shows the figure it
-					// has); open on every row they made the pane four screens long.
+				// Batch B: a resting row is one normal row — its stone, its name, one quiet
+				// second line — with 正在聊 and its chevron at the trailing edge. The whole row
+				// opens its edit; there is no 修改 button on a line of its own. Editing keeps the
+				// old opened shape (the name field and what it looks after, then its colours
+				// and actions under the name).
+				ui.Column(c.Key("partner-row:" + id)).Children(func() {
 					if ps.editing == id {
-						edit := ui.Column(c.Key("partner-edit:"+id)).Gap(t.S2).Padding(0, 0, 0, 52)
-						a.enter(c, edit)
-						edit.Children(func() {
-							uiText(c, a.L.T("partners.figure")).FontSize(t.SM).TextColor(t.InkMuted)
-							was := firstNonEmpty(p.Figure, "pebble")
-							if f := a.figurePick(c, id, was, p.Look, false); f != "" && f != was {
-								a.send(protocol.PartnerSet{T: "partner_set", ID: id, Figure: f})
-								a.sayAs("fig:"+id, a.L.T("said.figure", a.L.T("partners.figure."+f)), theme.Wear(p.Look, f))
-							}
-							uiText(c, a.L.T("partners.look")).FontSize(t.SM).TextColor(t.InkMuted)
-							if l := a.lookPick(c, id, p.Look, p.Figure); l != "" && l != p.Look {
-								a.send(protocol.PartnerSet{T: "partner_set", ID: id, Look: l})
-							}
-						})
-						a.thinksPick(c, p)
-					}
-					// A quiet 改一下 / Change that starts the line starts its words, not its tap
-					// padding, on the text edge under the name (the web's --end-pad pull).
-					actsIn := float32(52)
-					if ps.editing != id && p.ID == shown && !many {
-						actsIn -= a.textPad(a.controlHeight(t.ControlSM))
-					}
-					ui.Row(c).Gap(t.S2).Wrap().AlignItems(ui.Center).Padding(0, 0, 0, actsIn).Children(func() {
-						if ps.editing == id {
-							if a.button(c, a.L.T("partners.rename.save"), btnPrimary, t.ControlSM, t.Surface) {
-								save()
-							}
-							// D583: 移除 rests with the rest of 改一下, the shared quiet destructive
-							// action (D289) at the far end, asking in place. At rest a row has
-							// only what a person does often: 换到 and 改一下.
-							if id != protocol.DefaultPartner {
-								ui.Box(c).Grow(1)
-								if a.quietDanger(c, "partner-remove:"+id, a.L.T("partners.remove"), p.Name) {
-									ps.removing, ps.editing = id, ""
+						ui.Column(c).Gap(t.S2).Padding(t.S3, t.S5).Children(func() {
+							ui.Row(c).Gap(t.S3).AlignItems(ui.Start).MinWidth(0).Children(func() {
+								// Settings pass 9: the stone stands beside the name field, under its label.
+								// D956 (#588): it opens large, its six states on a light and a
+								// dark ground (D867's viewer, which changes nothing).
+								ui.Column(c).Width(40).Padding(t.SM*1.5+t.S1+2-12, 0, 0, 0).Children(func() {
+									a.rowFace(c, id)
+								})
+								ui.Column(c).Grow(1).MinWidth(0).Gap(t.S1).Children(func() {
+									// D536: the shared field, both at the control height (the line used
+									// to be a small font in a 260-wide box that cut its words off).
+									// Settings pass 9: each field says what it is, as in the add form
+									// (the about field was only a placeholder).
+									uiText(c, a.L.T("partners.add.name")).FontSize(t.SM).TextColor(t.InkMuted)
+									a.lineField(c, "partner-name:"+id, a.L.T("partners.add.name"), &ps.editName, "", true, save)
+									uiText(c, a.L.T("partners.about")).FontSize(t.SM).TextColor(t.InkMuted)
+									a.lineField(c, "partner-about:"+id, a.L.T("partners.about"), &ps.editAbout, a.L.T("partners.about.placeholder"), false, save)
+									if id == protocol.DefaultPartner && a.manyPartners() {
+										uiText(c, a.L.T("partners.thinks.default.line")).FontSize(t.SM).TextColor(t.InkMuted)
+									}
+								})
+							})
+							// D565: its figure above its colours, free to change any
+							// time; it says one line in its new shape. D582: they rest
+							// behind 改一下 with the name (the row shows the figure it
+							// has); open on every row they made the pane four screens long.
+							edit := ui.Column(c.Key("partner-edit:"+id)).Gap(t.S2).Padding(0, 0, 0, 52)
+							a.enter(c, edit)
+							edit.Children(func() {
+								uiText(c, a.L.T("partners.figure")).FontSize(t.SM).TextColor(t.InkMuted)
+								was := firstNonEmpty(p.Figure, "pebble")
+								// D956 (#588): the look it has in words, and 换个样子 / Change
+								// look, which opens the figures and the colours in place.
+								ui.Row(c.Key("look-line")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
+									uiText(c, a.figureName(was)).FontSize(t.MD).FontWeight(700).TextColor(t.Ink)
+									chev := 1
+									if ps.looking {
+										chev = 2
+									}
+									if a.quietButton(c, "look:"+id, a.L.T("partners.figure.change"), p.Name, false, chev) {
+										ps.looking = !ps.looking
+									}
+								})
+								if !ps.looking {
+									return
 								}
+								looks := ui.Column(c.Key("looks:" + id)).Gap(t.S2)
+								a.enter(c, looks)
+								looks.Children(func() {
+									if f := a.figurePick(c, id, was, p.Look, false); f != "" && f != was {
+										a.send(protocol.PartnerSet{T: "partner_set", ID: id, Figure: f})
+										a.sayAs("fig:"+id, a.L.T("said.figure", a.figureName(f)), theme.Wear(p.Look, f))
+									}
+									// #374, D791 (e): a figure of the person's own that keeps its own
+									// colours has no colour to pick: no row, never one that changes nothing.
+									if !theme.KeepsOwnColours(p.Figure) {
+										uiText(c, a.L.T("partners.look")).FontSize(t.SM).TextColor(t.InkMuted)
+										if l := a.lookPick(c, id, p.Look, p.Figure); l != "" && l != p.Look {
+											a.send(protocol.PartnerSet{T: "partner_set", ID: id, Look: l})
+										}
+									}
+								})
+							})
+							a.thinksPick(c, p)
+							a.tasksPick(c, p)
+							a.talksPick(c, p)
+							// A quiet 改一下 / Change that starts the line starts its words, not its tap
+							// padding, on the text edge under the name (the web's --end-pad pull).
+							ui.Row(c).Gap(t.S2).Wrap().AlignItems(ui.Center).Padding(0, 0, 0, 52).Children(func() {
+								if a.button(c, a.L.T("partners.rename.save"), btnPrimary, t.ControlSM, t.Surface) {
+									save()
+								}
+								// Settings pass 9: a way out that keeps nothing typed (Esc was the only one).
+								if a.button(c, a.L.T("partners.add.cancel"), btnText, t.ControlSM, t.Surface) {
+									ps.editing = ""
+								}
+								// D583: 移除 rests with the rest of 改一下, the shared quiet destructive
+								// action (D289) at the far end, asking in place.
+								if id != protocol.DefaultPartner {
+									ui.Box(c).Grow(1)
+									if a.quietDanger(c, "partner-remove:"+id, a.L.T("partners.remove"), p.Name) {
+										ps.removing, ps.editing = id, ""
+									}
+								}
+							})
+							ui.Column(c).Padding(0, 0, 0, 52).Children(func() {
+								a.saidLineAt(c, "fig:"+id, 0)
+								a.saidLineAt(c, "tasks:"+id, 0)
+							})
+						})
+						return
+					}
+					ui.Row(c.Key("partner-rest:"+id)).Padding(t.S2, t.S5).MinHeight(64).AlignItems(ui.Center).Children(func() {
+						// The whole row opens its edit (the shared actRow): its label says 修改.
+						opened := a.actRow(c, "partner-act:"+id, spoken(a.L, a.L.T("partners.change"), p.Name), func() {
+							a.stoneOf(c, "row-"+id, a.speakerFor(id), 40)
+						}, func() {
+							uiText(c, p.Name).FontSize(t.MD).FontWeight(700).TextColor(t.Ink).SingleLine()
+							// One quiet second line: what it thinks with. Settings P2: no bare 默认 /
+							// Default on the default partner's (it read as the model's name); the
+							// others' 跟 Ducter 一样 / Same as Ducter says whose is the default, and its
+							// edit says it in words. The about line rests in the opened state.
+							a.thinksLine(c, p)
+						}, func() {
+							if many && id == shown {
+								a.tag(c, "talking:"+id, a.L.T("partners.talking"), tagOn)
 							}
-							return
-						}
-						// D589: the one you're talking with says so where the others have 换到, as
-						// the shared state word: every row's actions start on one edge, one height.
-						if many && p.ID == shown {
-							a.tag(c, "talking:"+id, a.L.T("partners.talking"), tagOn)
-						}
-						if p.ID != shown && a.button(c, a.L.T("partners.switch", p.Name), btnSecondary, t.ControlSM, t.Surface) {
-							a.SwitchPartner(id)
-						}
-						if a.button(c, a.L.T("partners.change"), btnText, t.ControlSM, t.Surface) {
-							ps.editing, ps.editName, ps.editAbout, ps.removing = id, p.Name, p.About, ""
+							a.glyph(c, 12, drawChevron(t.InkMuted, false))
+						}, false)
+						if opened {
+							ps.editing, ps.editName, ps.editAbout, ps.removing, ps.looking = id, p.Name, p.About, "", false
 						}
 					})
 					ui.Column(c).Padding(0, 0, 0, 52).Children(func() { a.saidLineAt(c, "fig:"+id, 0) })
@@ -584,7 +676,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 		if !ps.adding {
 			// D500: the shared add row (a ＋, the title, one line of what for), as on the web.
 			if a.addRow(c, "partner-add", a.L.T("partners.add"), a.L.T("partners.add.help")) {
-				ps.adding, ps.name, ps.focused, ps.cid = true, "", false, ""
+				ps.adding, ps.name, ps.focused, ps.cid, ps.talks = true, "", false, "", ""
 				// D565: the first figure nobody has, in its own clay unless taken.
 				figs := map[string]bool{}
 				for _, p := range a.S.Partners {
@@ -606,7 +698,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 				return
 			}
 			ps.cid = fmt.Sprintf("pa-%d", time.Now().UnixNano())
-			a.send(protocol.PartnerAdd{T: "partner_add", Name: ps.name, Look: ps.look, Figure: ps.figure, About: strings.TrimSpace(ps.about), ClientID: ps.cid})
+			a.send(protocol.PartnerAdd{T: "partner_add", Name: ps.name, Look: ps.look, Figure: ps.figure, About: strings.TrimSpace(ps.about), Talks: ps.talks, ClientID: ps.cid})
 		}
 		a.sep(c)
 		ui.Column(c.Key("partner-add")).Gap(t.S3).Padding(t.S4, t.S5).Children(func() {
@@ -626,6 +718,16 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 			uiText(c, a.L.T("partners.look")).FontSize(t.SM).TextColor(t.InkMuted)
 			if l := a.lookPick(c, "add", ps.look, ps.figure); l != "" {
 				ps.look, ps.ownLook = l, true
+			}
+			// D967: 谁在跟它说话 / Who talks to it, 我自己 / Me by default.
+			talksTitle := a.L.T("partners.talks.title")
+			uiText(c, talksTitle).FontSize(t.SM).TextColor(t.InkMuted)
+			was := 0
+			if ps.talks == "other" {
+				was = 1
+			}
+			if i := a.pickPill(c, "add-talks", talksTitle, []string{a.L.T("partners.talks.me"), a.L.T("partners.talks.other")}, was, true); i >= 0 {
+				ps.talks = map[int]string{0: "", 1: "other"}[i]
 			}
 			if ans := a.S.PartnerAnswer; ans != nil && ans.ClientID == ps.cid && ans.WbError != "" {
 				uiText(c, a.L.T("partners.error."+ans.WbError)).FontSize(t.SM).TextColor(t.Failed.Ink).Role(ui.RoleAlert)

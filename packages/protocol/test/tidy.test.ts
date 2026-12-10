@@ -1,6 +1,6 @@
 // D514: the keep-rules of the working-copy tidy, one by one, as a pure function of facts.
 import { expect, test } from "bun:test";
-import { TIDY_DROPPED_MS, TIDY_FINISHED_MS, copyVerdict, taskVerdict, tidiedLine, tidySize, tidyVerdict, type CopyFacts, type TaskTidyFacts } from "../src/tidy.ts";
+import { TIDY_DROPPED_MS, TIDY_FINISHED_MS, copyVerdict, taskVerdict, tidiedLine, tidySize, tidyVerdict, tidyWords, type CopyFacts, type TaskTidyFacts } from "../src/tidy.ts";
 
 const NOW = Date.parse("2026-11-24T12:00:00Z");
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
@@ -13,6 +13,11 @@ test("a finished task idle past 3 days, its copy Ducter's, clean and pushed: tid
   for (const attention of ["done_claimed", "failed", "superseded"] as const) expect(tidyVerdict(finished({ attention }), clean, NOW)).toEqual({ tidy: true, why: "finished" });
   // A warm session (idle, its process up) is closed by the tidy: not a reason to keep.
   expect(tidyVerdict(finished({ residency: "warm" }), clean, NOW).tidy).toBe(true);
+});
+
+test("the tidy's hold words name the kind Auto (design/auto.md §10)", () => {
+  expect(tidyWords("zh").keep.looking_after).toBe("Auto");
+  expect(tidyWords("en").keep.looking_after).toBe("An Auto uses it");
 });
 
 test("live: working, waiting, needing the person, queued, a turn or a start under way, a hot session", () => {

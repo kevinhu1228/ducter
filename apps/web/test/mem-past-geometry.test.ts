@@ -4,13 +4,9 @@
 // button's own padding). The pair behind it starts on the same edge. Rendered under the real
 // app.css in headless Chrome at 390 (the phone sheet) and 1180 (the laptop sheet, 600 wide).
 import { expect, test } from "bun:test";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-
-const CHROME = [process.env.CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p): p is string => !!p && existsSync(p));
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+import { CHROME, withChrome } from "./chrome-probe.ts";
 
 /** The card as recall.tsx draws it, with the fact long enough to wrap at both widths. */
 const card = () => `<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${CSS}</style></head><body>
@@ -63,23 +59,6 @@ window.__geo = () => {
 // The stylesheet the page loads, read here so the test and the probe share one source.
 const CSS = (await Bun.file(join(import.meta.dir, "../static/app.css")).text());
 
-const browser = CHROME ?? (Bun.which("google-chrome") || Bun.which("chromium") || undefined);
-
-function cdp(port: number): Promise<string> {
-  return (async () => {
-    for (let i = 0; i < 80; i++) {
-      try {
-        const list = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as { webSocketDebuggerUrl: string }[];
-        if (list.length) return list[0]!.webSocketDebuggerUrl;
-      } catch {
-        /* opening */
-      }
-      await sleep(100);
-    }
-    throw new Error("Chrome did not open its debugger");
-  })();
-}
-
 interface Geo {
   textLeft: number;
   cardLeft?: number;
@@ -95,55 +74,15 @@ interface Geo {
   gap: number;
 }
 
-async function measure(html: string, w: number): Promise<Geo> {
-  const dir = mkdtempSync(join(tmpdir(), "ducter-mempast-geo-"));
-  const file = join(dir, "probe.html");
-  writeFileSync(file, html);
-  const port = 9300 + Math.floor(Math.random() * 500);
-  const proc = spawn(browser!, ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-crash-reporter", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", `--remote-debugging-port=${port}`, `--user-data-dir=${join(dir, "profile")}`, "about:blank"], { stdio: "ignore" });
-  try {
-    const ws = new WebSocket(await cdp(port));
-    await new Promise<void>((ok, bad) => ((ws.onopen = () => ok()), (ws.onerror = () => bad(new Error("ws")))));
-    let id = 0;
-    const pend = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
-    ws.onmessage = (m) => {
-      const msg = JSON.parse(String(m.data));
-      if (msg.id && pend.has(msg.id)) {
-        const p = pend.get(msg.id)!;
-        pend.delete(msg.id);
-        msg.error ? p.bad(new Error(JSON.stringify(msg.error))) : p.ok(msg.result);
-      }
-    };
-    const send = (method: string, params: Record<string, unknown> = {}) =>
-      new Promise<any>((ok, bad) => {
-        const n = ++id;
-        pend.set(n, { ok, bad });
-        ws.send(JSON.stringify({ id: n, method, params }));
-      });
-    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
-    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-    const sc = (m: string, p: Record<string, unknown> = {}) =>
-      new Promise<any>((ok, bad) => {
-        const n = ++id;
-        pend.set(n, { ok, bad });
-        ws.send(JSON.stringify({ id: n, method: m, params: p, sessionId }));
-      });
-    await sc("Page.enable");
-    await sc("Runtime.enable");
-    await sc("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 700, screenWidth: w, screenHeight: 900 });
-    await sc("Page.navigate", { url: `file://${file}` });
-    await sleep(250);
-    const r = await sc("Runtime.evaluate", { expression: "window.__geo()", returnByValue: true });
-    await send("Target.closeTarget", { targetId });
-    ws.close();
-    return r.result?.value as Geo;
-  } finally {
-    proc.kill("SIGKILL");
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
+/** The probe's numbers at width `w`, read once the page has loaded and settled (chrome-probe.ts). */
+const measure = (html: string, w: number) =>
+  withChrome(async (tab) => {
+    await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 700, screenWidth: w, screenHeight: 900 });
+    await tab.show(html, "__geo");
+    return tab.probe<Geo>("window.__geo()");
+  });
 
-if (!browser) {
+if (!CHROME) {
   test.skip("a corrected memory's fact keeps the card's left edge (no Chrome or Chromium here)", () => {});
 } else {
   for (const w of [390, 1180]) {
@@ -159,7 +98,7 @@ if (!browser) {
         expect(g.factLeft, `${w}: the inline fact one facts gap after the one before`).toBeCloseTo(g.prevRight + g.gap, 0);
       }
       expect(g.pairLeft, `${w}: the pair's first line on the card's left edge`).toBeCloseTo(g.textLeft, 0);
-    });
+    }, 60000);
 
     test(`the week's line keeps the same left edge at ${w}`, async () => {
       const g = await measure(learned(), w);
@@ -170,7 +109,7 @@ if (!browser) {
         expect(g.factLeft, `${w}: the week's inline fact one facts gap after the one before`).toBeCloseTo(g.prevRight + g.gap, 0);
       }
       expect(g.pairLeft, `${w}: the week's pair on the same edge`).toBeCloseTo(g.textLeft, 0);
-    });
+    }, 60000);
   }
 }
 

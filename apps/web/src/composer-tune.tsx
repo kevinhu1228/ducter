@@ -14,6 +14,7 @@ import { harnessName, inPlaceTune, modelName, spoken } from "./format.ts";
 import { usePlaced } from "./pop-place.ts";
 import { attention, effortOf, harnessOf, modelOf, placeOf, type Task } from "./store.ts";
 import { Menu } from "./menu.tsx";
+import { syncBack } from "./wide.ts";
 
 const t = (k: string, ...a: unknown[]) => A.L.t(k, ...a);
 
@@ -44,7 +45,7 @@ export function tuneStill(task: Task): { agent: string; model: string; effort: s
   if (!tunable(task)) return undefined;
   const m = modelOf(task);
   const e = effortOf(task);
-  return { agent: harnessName(harnessOf(task)), model: m ? modelName(m) : t("newtask.effort.default"), effort: e ? effortWord(A.L, e) : "" };
+  return { agent: task.card?.harnessName ?? harnessName(harnessOf(task)), model: m ? modelName(m) : t("newtask.effort.default"), effort: e ? effortWord(A.L, e) : "" };
 }
 
 /** The levels the control shows: the ones this model takes, in the agent's order; none, no control. */
@@ -110,7 +111,7 @@ export function ComposerTune({ task }: { task: Task }) {
     );
   }
   const { models, model, effort } = tu;
-  const agent = harnessName(harnessOf(task));
+  const agent = task.card?.harnessName ?? harnessName(harnessOf(task));
   const levels = effortSteps(model);
   const i = stepOf(levels, effort);
   const eWord = effort ? effortWord(A.L, effort) : t("newtask.effort.default");
@@ -201,7 +202,13 @@ function TuneCard(p: { task: Task; models: ModelChoice[]; model: ModelChoice; ef
     (p.byKey || view === "models" ? first : box.current)?.focus({ preventScroll: true });
     return () => removeEventListener("pointerdown", away, true);
   }, [view]);
-  useEffect(() => () => clearTimeout(settle.current), []);
+  useEffect(() => {
+    syncBack();
+    return () => {
+      clearTimeout(settle.current);
+      queueMicrotask(syncBack);
+    };
+  }, []);
   const keys = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault(), e.stopPropagation();

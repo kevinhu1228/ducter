@@ -28,6 +28,30 @@ export function zoned(y: number, m: number, d: number, hh: number, mm: number, t
   return t;
 }
 
+/**
+ * D954: 0 when `ms` is inside the window's hours in its zone, else how long until it next
+ * opens (today's `from` if it is still ahead, else tomorrow's).
+ */
+export function windowOpensIn(w: { from: string; to: string; tz: string }, ms: number): number {
+  const at = wall(ms, w.tz);
+  const now = at.hh * 60 + at.mm;
+  const from = windowMinutes(w.from);
+  const to = windowMinutes(w.to);
+  if (now >= from && now < to) return 0;
+  const f = parseTime(w.from);
+  const day = now < from ? at.d : at.d + 1;
+  const opens = zoned(at.y, at.m, day, f.hh, f.mm, w.tz);
+  return Math.max(0, opens - ms);
+}
+
+/** D954: a watch's window, checked: HH:MM before HH:MM (or 24:00), a zone that exists. */
+export function validateWindow(w: unknown): string | undefined {
+  const x = w as { from?: unknown; to?: unknown; tz?: unknown } | undefined;
+  if (!x || typeof x !== "object" || typeof x.from !== "string" || typeof x.to !== "string" || typeof x.tz !== "string") return "a window needs from, to (HH:MM) and its time zone";
+  if (!(/^([01]\d|2[0-3]):[0-5]\d$/.test(x.from) && /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(x.to) && windowMinutes(x.from) < windowMinutes(x.to))) return "a window is HH:MM-HH:MM, starting before it ends";
+  if (!validZone(x.tz)) return `unknown time zone ${x.tz}`;
+}
+
 export function validZone(tz: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz });
@@ -42,6 +66,22 @@ const parseTime = (s: string) => {
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new Error(`time must be HH:MM, got ${s}`);
   return { hh: Number(m[1]), mm: Number(m[2]) };
 };
+const windowMinutes = (s: string) => {
+  if (s === "24:00") return 24 * 60;
+  const t = parseTime(s);
+  return t.hh * 60 + t.mm;
+};
+
+/** The day of a month's nth weekday: n = 1..4, or -1 for the last. */
+function nthWeekday(y: number, m: number, n: number, weekday: number): number {
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (n === -1) {
+    const back = (new Date(Date.UTC(y, m - 1, last)).getUTCDay() - weekday + 7) % 7;
+    return last - back;
+  }
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  return 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
+}
 
 export function validateTimeTrigger(t: TimeTrigger): string | undefined {
   try {
@@ -52,8 +92,11 @@ export function validateTimeTrigger(t: TimeTrigger): string | undefined {
   if (!validZone(t.tz)) return `unknown time zone ${t.tz}`;
   if (t.every === "once" && !parseDate(t.date)) return `a one-time routine needs date (YYYY-MM-DD), got ${t.date ?? "nothing"}`;
   if (t.every === "week" && !(t.days?.length && t.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))) return "a weekly routine needs days (0 = Sunday … 6)";
-  if (t.every === "month" && !(t.dayOfMonth && t.dayOfMonth >= 1 && t.dayOfMonth <= 31)) return "a monthly routine needs dayOfMonth (1–31)";
+  if (t.every === "month" && !((t.dayOfMonth && t.dayOfMonth >= 1 && t.dayOfMonth <= 31) || t.dayOfMonth === -1 || t.nth)) return "a monthly routine needs dayOfMonth (1–31), last or an nth weekday";
   if (t.every === "hours" && !(t.hours && t.hours >= 1 && t.hours <= 24)) return "an hourly routine needs hours (1–24)";
+  if (t.every === "minutes" && !(t.minutes && t.minutes >= 1 && t.minutes <= 59)) return "a minutes rhythm needs minutes (1–59)";
+  if (t.days?.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) return "days are 0 (Sunday) to 6";
+  if (t.window && !(/^([01]\d|2[0-3]):[0-5]\d-(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(`${t.window.from}-${t.window.to}`) && windowMinutes(t.window.from) < windowMinutes(t.window.to))) return "a window is HH:MM-HH:MM, starting before it ends";
   return undefined;
 }
 
@@ -66,8 +109,17 @@ function parseDate(s: string | undefined): { y: number; m: number; d: number } |
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? { y, m: mo, d } : undefined;
 }
 
-/** The firings strictly after `fromMs`, at most n, within a year. `tz` overrides the trigger's. */
-export function nextFirings(t: TimeTrigger, fromMs: number, n: number, tz = t.tz): number[] {
+/**
+ * The firings strictly after `fromMs`, at most n, within a year. `tz` overrides the trigger's.
+ *
+ * D805 (a stalled hourly review routine, hel 2026-12-03): "every N hours from HH:MM" runs
+ * around the clock, every N hours on the person's wall clock, HH:MM its first firing and its
+ * phase. It used to start again at HH:MM each day and stop at midnight, so 「从 18:51 起每 1 小时」
+ * ran six times a day (18:51–23:51) and was silent for the other eighteen hours. The chain is
+ * counted from `anchorMs` (the routine's own start: nothing before HH:MM on that day); without
+ * one, from 1970-01-01, which is the same chain whenever N divides 24.
+ */
+export function nextFirings(t: TimeTrigger, fromMs: number, n: number, tz = t.tz, anchorMs?: number): number[] {
   const { hh, mm } = parseTime(t.time);
   if (t.every === "once") {
     const day = parseDate(t.date);
@@ -77,17 +129,33 @@ export function nextFirings(t: TimeTrigger, fromMs: number, n: number, tz = t.tz
   const out: number[] = [];
   const start = wall(fromMs, tz);
   let day = Date.UTC(start.y, start.m - 1, start.d);
+  const a = anchorMs !== undefined ? wall(anchorMs, tz) : undefined;
+  const anchorDay = a ? Date.UTC(a.y, a.m - 1, a.d) : 0;
+  const rhythm = t.every === "hours" || t.every === "minutes";
+  const step = t.every === "hours" ? (t.hours ?? 1) * 60 : t.every === "minutes" ? (t.minutes ?? 1) : 0;
   for (let i = 0; i < 400 && out.length < n; i++, day += DAY) {
     const dt = new Date(day);
     const y = dt.getUTCFullYear(), m = dt.getUTCMonth() + 1, d = dt.getUTCDate(), wd = dt.getUTCDay();
     const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const ok =
-      t.every === "day" || t.every === "hours" ? true
+      t.every === "day" || t.every === "hours" || t.every === "minutes" ? !t.days || t.days.includes(wd)
       : t.every === "weekday" ? wd >= 1 && wd <= 5
       : t.every === "week" ? Boolean(t.days?.includes(wd))
+      : t.nth ? d === nthWeekday(y, m, t.nth.n, t.nth.weekday)
+      : t.dayOfMonth === -1 ? d === last
       : d === Math.min(t.dayOfMonth ?? 1, last);
     if (!ok) continue;
-    const times = t.every === "hours" ? Array.from({ length: Math.ceil((24 * 60 - (hh * 60 + mm)) / ((t.hours ?? 1) * 60)) }, (_, k) => hh * 60 + mm + k * (t.hours ?? 1) * 60) : [hh * 60 + mm];
+    const times = !rhythm
+      ? [hh * 60 + mm]
+      : t.window
+        ? (() => {
+            const from = windowMinutes(t.window.from);
+            const to = windowMinutes(t.window.to);
+            const out2: number[] = [];
+            for (let min = from; min <= to && min < 24 * 60; min += step) out2.push(min);
+            return out2;
+          })()
+        : hourly(hh * 60 + mm, step, Math.round((day - anchorDay) / DAY), a !== undefined);
     for (const min of times) {
       const at = zoned(y, m, d, Math.floor(min / 60), min % 60, tz);
       if (at > fromMs) out.push(at);
@@ -97,9 +165,21 @@ export function nextFirings(t: TimeTrigger, fromMs: number, n: number, tz = t.tz
   return out;
 }
 
+/**
+ * One day's wall-clock minutes on an every-`step` chain through `base`, `dayIndex` days after the
+ * anchor's day. With an anchor, nothing before it: no firing on earlier days, none before `base` on its day.
+ */
+function hourly(base: number, step: number, dayIndex: number, anchored: boolean): number[] {
+  if (anchored && dayIndex < 0) return [];
+  const out: number[] = [];
+  for (let min = (((base - dayIndex * 24 * 60) % step) + step) % step; min < 24 * 60; min += step) if (!anchored || dayIndex > 0 || min >= base) out.push(min);
+  return out;
+}
+
 /** The time between two firings, roughly (for how late a missed one may still run). */
 export function periodMs(t: TimeTrigger): number {
   if (t.every === "hours") return (t.hours ?? 1) * 3_600_000;
+  if (t.every === "minutes") return (t.minutes ?? 1) * 60_000;
   if (t.every === "day" || t.every === "weekday" || t.every === "once") return DAY;
   if (t.every === "week") return (7 / Math.max(1, t.days?.length ?? 1)) * DAY;
   return 30 * DAY;
@@ -114,6 +194,7 @@ const W = {
     day: "每天 {time}",
     weekday: "工作日 {time}",
     hours: "从 {time} 起每 {hours} 小时",
+    minutes: "从 {time} 起每 {minutes} 分钟",
     month: "每月 {day} 号 {time}",
     week: "每{days} {time}",
     ordinal: (n: number) => String(n),
@@ -129,6 +210,7 @@ const W = {
     day: "Every day {time}",
     weekday: "Weekdays {time}",
     hours: "Every {hours} h from {time}",
+    minutes: "Every {minutes} min from {time}",
     month: "Monthly on the {day} {time}",
     week: "{days} {time}",
     ordinal: (n: number) => `${n}${["th", "st", "nd", "rd"][n % 10 > 3 || [11, 12, 13].includes(n) ? 0 : n % 10]}`,
@@ -154,7 +236,8 @@ export function describeTrigger(t: RoutineTrigger, lang: LangTag): string {
     t.every === "day" ? fill(w.day, { time })
     : t.every === "weekday" ? fill(w.weekday, { time })
     : t.every === "hours" ? fill(w.hours, { time, hours: String(t.hours) })
-    : t.every === "month" ? fill(w.month, { day: w.ordinal(t.dayOfMonth!), time })
+    : t.every === "minutes" ? fill(w.minutes, { time, minutes: String(t.minutes) })
+    : t.every === "month" ? fill(w.month, { day: t.nth ? `${t.nth.n === -1 ? "last" : w.ordinal(t.nth.n)} ${w.days[t.nth.weekday]}` : w.ordinal(t.dayOfMonth!), time })
     : fill(w.week, { days: (t.days ?? []).map((d) => w.days[d]).join(w.daysJoin), time });
   const zone = t.zone === "personal" ? w.personal : fill(w.world, { tz: t.tz });
   // D291: the zone qualifies the time, in parentheses, never joined by a dot.

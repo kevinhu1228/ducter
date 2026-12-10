@@ -7,7 +7,7 @@
 // Tokens ride only in the Authorization header; no error or log line here ever carries one.
 import { readFileSync } from "node:fs";
 import { parseMarkdown, slackEscape, splitParsed, toSlack } from "./format.ts";
-import { ChannelError, RetryAfter, type BotInfo, type Channel, type ChannelEvents, type InFile, type InMessage, type OutPart, type ThreadSaid } from "./port.ts";
+import { ChannelError, FileUnread, RetryAfter, type BotInfo, type ChatPick, type Channel, type ChannelEvents, type BoundEvent, type MissedSource, type InFile, type InMessage, type OutPart, type ThreadSaid } from "./port.ts";
 
 export const SLACK_API = "https://slack.com/api";
 /** Slack keeps 40,000 characters of a message's text; a section block holds 3,000. */
@@ -25,10 +25,41 @@ export const faceUrl = (look: string) => `${FACE_BASE}/${/^[a-z]+$/.test(look) ?
 export const SLACK_CUSTOMIZE = "chat:write.customize";
 /** D531: what the current manifest adds to an older app; one missing means a reinstall. */
 export const SLACK_NEWER_SCOPES = [SLACK_CUSTOMIZE, "app_mentions:read", "channels:history", "groups:history"];
+/**
+ * D856: what a channel bound to an Auto's inbox needs beyond D571's: the reactions people add
+ * there (reaction_added), and a channel's name for a binding that names it (#claim). Asked for (the
+ * "needs an update" line) only while this home has a binding, or while the person picks a channel.
+ * D893: and its posts (channels:history, groups:history) and their files (files:read),
+ * which an app made for the DM alone may lack. groups:read (private channels in the picker) is in
+ * the manifest but never asked for: without it the picker lists public channels only.
+ */
+export const SLACK_BIND_SCOPES = ["reactions:read", "channels:read", "channels:history", "groups:history", "files:read"];
 /** D571: what a thread it answers in needs: the channel's messages (public and private), read only there. */
 export const SLACK_THREAD_SCOPES = ["channels:history", "groups:history"];
+/**
+ * D933: the bot scopes the manifest asks for, in its order (the pane and the
+ * partner's line name the missing ones in this order). reactions:write is asked for, never used yet.
+ */
+export const SLACK_BOT_SCOPES = ["app_mentions:read", "channels:history", "channels:read", "chat:write", SLACK_CUSTOMIZE, "groups:history", "groups:read", "im:history", "im:read", "im:write", "reactions:read", "reactions:write", "users:read", "files:read", "files:write"];
+/** D933: the events the manifest subscribes to. */
+export const SLACK_BOT_EVENTS = ["app_mention", "message.channels", "message.groups", "message.im", "reaction_added", "reaction_removed"];
+/**
+ * D933: the events a scope brings. Slack never says which events an app is
+ * subscribed to, so an app missing a scope is told to add that scope's events too.
+ */
+export const SLACK_SCOPE_EVENTS: Record<string, string[]> = {
+  "app_mentions:read": ["app_mention"],
+  "channels:history": ["message.channels"],
+  "groups:history": ["message.groups"],
+  "im:history": ["message.im"],
+  "reactions:read": ["reaction_added", "reaction_removed"],
+};
+/** D933: the events to add along with these missing scopes, in the manifest's order. */
+export const slackEventsFor = (missing: string[]) => SLACK_BOT_EVENTS.filter((ev) => missing.some((x) => SLACK_SCOPE_EVENTS[x]?.includes(ev)));
 /** D531: opens the app's messages in Slack (the desktop app when there is one, else the browser). */
 export const slackAppLink = (appId: string, teamId?: string) => `https://slack.com/app_redirect?app=${encodeURIComponent(appId)}${teamId ? `&team=${encodeURIComponent(teamId)}` : ""}`;
+/** D893: opens one channel in Slack (where the person types /invite). */
+export const slackChannelLink = (channel: string, teamId?: string) => `https://slack.com/app_redirect?channel=${encodeURIComponent(channel)}${teamId ? `&team=${encodeURIComponent(teamId)}` : ""}`;
 
 export const isSlackBotToken = (t: string) => /^xoxb-[A-Za-z0-9-]{20,}$/.test(t.trim());
 export const isSlackAppToken = (t: string) => /^xapp-[A-Za-z0-9-]{20,}$/.test(t.trim());
@@ -44,6 +75,10 @@ export const isSlackAppToken = (t: string) => /^xapp-[A-Za-z0-9-]{20,}$/.test(t.
  * in a thread the partner answered in reach it without an @ (Slack sends a channel's messages only
  * with these; the hub takes only the linked person's, only in such a thread). D580: the same scopes
  * let it read a thread it is @-mentioned in (conversations.replies), on the person's words there only.
+ * D856: reactions:read with reaction_added, and channels:read, for a channel bound to an
+ * Auto's inbox (a reaction there is a follow-up; a binding may name the channel instead of its id).
+ * D933: reaction_removed (a withdrawn reaction is a follow-up too) and
+ * reactions:write (asked for now, so a later ack by reaction needs no second reinstall).
  */
 export function slackManifest(name: string): string {
   const n = name.trim().slice(0, 35) || "Ducter";
@@ -54,9 +89,9 @@ export function slackManifest(name: string): string {
         app_home: { home_tab_enabled: false, messages_tab_enabled: true, messages_tab_read_only_enabled: false },
         bot_user: { display_name: n, always_online: true },
       },
-      oauth_config: { scopes: { bot: ["app_mentions:read", "channels:history", "chat:write", SLACK_CUSTOMIZE, "groups:history", "im:history", "im:read", "im:write", "users:read", "files:read", "files:write"] } },
+      oauth_config: { scopes: { bot: [...SLACK_BOT_SCOPES] } },
       settings: {
-        event_subscriptions: { bot_events: ["app_mention", "message.channels", "message.groups", "message.im"] },
+        event_subscriptions: { bot_events: [...SLACK_BOT_EVENTS] },
         interactivity: { is_enabled: true },
         org_deploy_enabled: false,
         socket_mode_enabled: true,
@@ -78,7 +113,8 @@ export interface SlackOpts {
   backoffMs?: number;
 }
 
-type SlackFile = { id: string; name?: string; size?: number; url_private_download?: string; url_private?: string };
+/** `file_access: "check_file_info"`: a Slack Connect stub (no url, files.info has the rest); `is_external`: a link to another host. */
+type SlackFile = { id: string; name?: string; size?: number; url_private_download?: string; url_private?: string; file_access?: string; is_external?: boolean };
 type SlackEvent = {
   type: string;
   channel?: string;
@@ -91,6 +127,10 @@ type SlackEvent = {
   thread_ts?: string;
   files?: SlackFile[];
   attachments?: { is_share?: boolean; is_msg_unfurl?: boolean; text?: string; fallback?: string; author_name?: string; author_subname?: string }[];
+  /** reaction_added / reaction_removed: its name, the message it is on, and when. */
+  reaction?: string;
+  item?: { type?: string; channel?: string; ts?: string };
+  event_ts?: string;
 };
 
 export function createSlack(o: SlackOpts): Channel {
@@ -102,9 +142,15 @@ export function createSlack(o: SlackOpts): Channel {
   let running = false;
   let sock: WebSocket | undefined;
   let me: BotInfo | undefined;
+  /** The workspace's own address (auth.test's url), for links that open a message. */
+  let teamUrl: string | undefined;
+  /** reactions:write was refused once: the heard mark stays off until a restart after a reinstall. */
+  let noReactions = false;
   let myBot: string | undefined;
   const names = new Map<string, string>();
   let scopes: string | null = null;
+  /** D933: scopes a call was refused for (Slack's `needed`), until a listed scope set has them. */
+  const learned = new Set<string>();
   let events: ChannelEvents | undefined;
 
   const call = async <T extends Record<string, unknown>>(method: string, body: Record<string, unknown>, token = bot): Promise<T> => {
@@ -131,10 +177,18 @@ export function createSlack(o: SlackOpts): Channel {
     const listed = token === bot ? res.headers.get("x-oauth-scopes") : null;
     if (listed !== null) {
       scopes = listed;
-      if (me && fresh(me, listed)) events?.changed?.();
+      if (me && fresh(me, listed, learned)) events?.changed?.();
     }
     if (j.ok) return j;
     const e = String(j.error ?? "error");
+    // D933: a refusal names the scope it needed and the ones the token has: kept,
+    // so Settings and the partner can name exactly what to add (with or without the header).
+    if (e === "missing_scope" && token === bot) {
+      const x = j as { needed?: string; provided?: string };
+      for (const n of String(x.needed ?? "").split(",").map((v) => v.trim()).filter(Boolean)) learned.add(n);
+      if (listed === null && typeof x.provided === "string") scopes = x.provided;
+      if (me && fresh(me, scopes, learned)) events?.changed?.();
+    }
     // D531: an app made before chat:write.customize: its own name and face can't be set; the hub
     // posts plainly and Settings asks once for a reinstall (never a refused token).
     if (e === "missing_scope" && String((j as { needed?: string }).needed ?? "").includes(SLACK_CUSTOMIZE)) throw new NoCustomize();
@@ -156,22 +210,42 @@ export function createSlack(o: SlackOpts): Channel {
     }
   };
 
-  const fileOf = (x: SlackFile): InFile => ({
+  const fileOf = (x: SlackFile): InFile => {
+    const inf: InFile = {
     name: x.name,
     bytes: x.size,
     async fetch() {
-      const url = x.url_private_download ?? x.url_private;
-      if (!url) throw new ChannelError("refused", "Slack gave no file");
+      // D893 (research/297 A.1): a Slack Connect file comes as a stub; files.info has its
+      // url, or says the host organization keeps it from this app (access_denied).
+      let file = x;
+      if (x.file_access === "check_file_info" || !(x.url_private_download ?? x.url_private)) {
+        try {
+          file = (await call<{ file?: SlackFile }>("files.info", { file: x.id })).file ?? x;
+          // A stub has no name: the full object's is the one the Auto is told.
+          inf.name ??= file.name;
+          inf.bytes ??= file.size;
+        } catch (err) {
+          if (err instanceof ChannelError && /access_denied|not_visible|file_not_found|file_deleted|missing_scope|not_allowed/.test(err.message)) throw new FileUnread("no_access");
+          throw err;
+        }
+      }
+      // Another host's link must never get the token.
+      if (file.is_external) throw new FileUnread("external");
+      const url = file.url_private_download ?? file.url_private;
+      if (!url) throw new FileUnread("no_access");
       let res: Response;
       try {
         res = await f(url, { headers: { authorization: `Bearer ${bot}` } });
       } catch {
         throw new ChannelError("network", "Slack's file can't be reached");
       }
+      if (res.status === 403 || res.status === 404) throw new FileUnread("no_access");
       if (!res.ok) throw new ChannelError("refused", `Slack's file answered ${res.status}`);
       return new Uint8Array(await res.arrayBuffer());
     },
-  });
+    };
+    return inf;
+  };
 
   /** Slack's own markup in the person's words, back to what they typed (<@U…>, <url|label>, entities). */
   const plain = (s: string) =>
@@ -185,7 +259,81 @@ export function createSlack(o: SlackOpts): Channel {
 
   /** D531: what came in and why it was dropped, at info level, so a silent bot can be diagnosed (never the words). */
   const note = (what: string) => console.info(`[slack] ${what}`);
+  /**
+   * D856: a channel's message or reaction as a channel binding reads it: people's own words
+   * only (no bot, no edit, no deletion, nothing of its own). D930: a message that
+   * @-mentions the bot comes too, marked `addressed: "me"` (the binding says whether it is the Auto's
+   * or, for an Auto that watches every post, still the partner's); Slack's app_mention for the same
+   * post is the same message (one ts, one key).
+   */
+  const boundOf = (ev: SlackEvent): BoundEvent | undefined => {
+    if (!me) return undefined;
+    // D933: a reaction taken away is a follow-up too (a withdrawn ok).
+    if (ev.type === "reaction_added" || ev.type === "reaction_removed") {
+      if (!ev.user || ev.user === me.id || ev.item?.type !== "message" || !ev.item.channel || !ev.item.ts || !ev.reaction) return undefined;
+      return { kind: "reaction", chat: ev.item.channel, ts: ev.event_ts ?? ev.ts ?? ev.item.ts, from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, reaction: ev.reaction, on: ev.item.ts, ...(ev.type === "reaction_removed" ? { removed: true as const } : {}) };
+    }
+    const mention = ev.type === "app_mention" && /^[CG]/.test(ev.channel ?? "");
+    if (!mention && (ev.type !== "message" || (ev.channel_type !== "channel" && ev.channel_type !== "group"))) return undefined;
+    if (ev.bot_id || !ev.user || ev.user === me.id || !ev.channel || !ev.ts) return undefined;
+    if (ev.subtype && ev.subtype !== "file_share" && ev.subtype !== "thread_broadcast") return undefined;
+    const raw = ev.text ?? "";
+    const toMe = mention || raw.includes(`<@${me.id}`);
+    const files = (ev.files ?? []).map(fileOf);
+    // D914: an @ of a person or a group (<@U…>, <!subteam^…>, <!here>, <!channel>,
+    // <!everyone>) and none of the bot: said to them. Structure, not meaning: the binding drops it.
+    const others = !toMe && /<@[UW][A-Z0-9]+|<!(subteam\^|here|channel|everyone)/.test(raw);
+    // The bot's own @ is taken out of the words: the Auto reads what was asked of it, not its handle.
+    const text = toMe ? raw.split(new RegExp(`<@${me.id}(?:\\|[^>]*)?>\\s*`)).join("") : raw;
+    return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(text), ...(files.length ? { files } : {}), ...(toMe ? { addressed: "me" as const } : others ? { addressed: "others" as const } : {}) };
+  };
+  /** D856: one Web API read, waiting Slack's Retry-After on a 429 (a few times at most). */
+  const read = async <T extends Record<string, unknown>>(method: string, body: Record<string, unknown>): Promise<T> => {
+    for (let n = 1; ; n++) {
+      try {
+        return await call<T>(method, body);
+      } catch (err) {
+        if (!(err instanceof RetryAfter) || n >= 5) throw err;
+        await new Promise((r) => setTimeout(r, Math.min(err.ms, 120_000)));
+      }
+    }
+  };
+  /** Every page of a cursor-paged read (at most MISSED_PAGES). */
+  const paged = async (method: string, body: Record<string, unknown>): Promise<SlackEvent[]> => {
+    const all: SlackEvent[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MISSED_PAGES; page++) {
+      const r = await read<{ messages?: SlackEvent[]; has_more?: boolean; response_metadata?: { next_cursor?: string } }>(method, { ...body, limit: "200", ...(cursor ? { cursor } : {}) });
+      all.push(...(r.messages ?? []));
+      cursor = r.response_metadata?.next_cursor || undefined;
+      if (!r.has_more || !cursor) break;
+    }
+    return all;
+  };
+  const asBound = (chat: string, ms: SlackEvent[]) =>
+    ms
+      .map((m) => boundOf({ ...m, type: "message", channel: chat, channel_type: chat.startsWith("G") ? "group" : "channel" }))
+      .filter((e): e is BoundEvent => !!e)
+      .sort((a, b) => cmpTs(a.ts, b.ts));
+  const missed: MissedSource = {
+    async history(chat, oldest) {
+      return asBound(chat, (await paged("conversations.history", { channel: chat, oldest, inclusive: "false" })).filter((m) => !m.thread_ts || m.thread_ts === m.ts));
+    },
+    async replies(chat, thread, oldest) {
+      return asBound(chat, (await paged("conversations.replies", { channel: chat, ts: thread, oldest, inclusive: "false" })).filter((m) => m.ts !== thread && cmpTs(m.ts ?? "0", oldest) > 0));
+    },
+    async reactions(chat, ts) {
+      const r = await read<{ message?: { reactions?: { name: string; users?: string[] }[] } }>("reactions.get", { channel: chat, timestamp: ts, full: "true" });
+      const out: BoundEvent[] = [];
+      for (const x of r.message?.reactions ?? []) for (const u of x.users ?? []) if (u !== me?.id) out.push({ kind: "reaction", chat, ts, from: { id: u, ...(names.get(u) ? { name: names.get(u) } : {}) }, reaction: x.name, on: ts });
+      return out;
+    },
+  };
   const onEvent = async (ev: SlackEvent, on: ChannelEvents) => {
+    if (on.bound) {
+      const d = boundOf(ev);
+      if (d && (await on.bound(d))) return note(d.addressed === "others" ? "taken: a message that @-mentions someone else (a bound channel)" : `taken: a ${d.kind} in a bound channel`);
+    }
     const mention = ev.type === "app_mention";
     const where = mention ? "a mention" : `a message (${ev.channel_type ?? "?"})`;
     if (ev.type !== "message" && !mention) return note(`ignored: event ${ev.type}`);
@@ -249,7 +397,8 @@ export function createSlack(o: SlackOpts): Channel {
           } catch {
             return;
           }
-          if (env.type === "hello") return on.trouble(undefined);
+          // D856: each (re)connect reads back what a bound channel said meanwhile.
+          if (env.type === "hello") return on.trouble(undefined), on.connected?.();
           if (env.type === "disconnect") return ws.close();
           const ack = () => env.envelope_id && ws.readyState === 1 && ws.send(JSON.stringify({ envelope_id: env.envelope_id }));
           const p = env.payload;
@@ -288,14 +437,15 @@ export function createSlack(o: SlackOpts): Channel {
       },
     ];
   };
-  const textOf = (p: OutPart) => toSlack(splitParsed(parseMarkdown(p.text), SLACK_MAX_TEXT)[0]!) || "…";
+  const textOf = (p: OutPart) => toSlack(splitParsed(parseMarkdown(p.text), SLACK_MAX_TEXT)[0]!, p.mentions?.length ? new Set(p.mentions) : undefined) || "…";
 
   return {
     kind: "slack",
     caps: { buttons: true, edit: true, links: true, typing: false, files: true, as: true, maxText: SLACK_MAX_TEXT, maxDownload: 50 * 1024 * 1024, maxUpload: 50 * 1024 * 1024, silent: false },
     async start(on) {
       events = on;
-      const r = await call<{ user_id: string; user?: string; team?: string; team_id?: string; bot_id?: string }>("auth.test", {});
+      const r = await call<{ user_id: string; user?: string; team?: string; team_id?: string; bot_id?: string; url?: string }>("auth.test", {});
+      teamUrl = typeof r.url === "string" && /^https:\/\/[^/]+\/?$/.test(r.url) ? r.url.replace(/\/?$/, "/") : undefined;
       // The app token is checked by opening the socket once (a refusal throws here, in words).
       await call("apps.connections.open", {}, app).catch((err) => {
         if (err instanceof ChannelError && err.trouble === "token") throw new ChannelError("token", "Slack refused the app-level token");
@@ -306,7 +456,7 @@ export function createSlack(o: SlackOpts): Channel {
       // Slack lists a token's scopes on every answer; absent (an older proxy), assume it can and learn on the first post.
       myBot = r.bot_id;
       me = { id: r.user_id, name: r.user ?? "Ducter", ...(r.team ? { team: r.team } : {}), ...(r.team_id ? { teamId: r.team_id } : {}), ...(appId ? { appId } : {}) };
-      if (scopes !== null) fresh(me, scopes);
+      if (scopes !== null || learned.size) fresh(me, scopes, learned);
       running = true;
       void connect(on);
       return me;
@@ -321,7 +471,7 @@ export function createSlack(o: SlackOpts): Channel {
       // D531: each partner under its own name and face, when the app may.
       if (p.as && me?.customize !== false) {
         try {
-          return (await call<{ ts: string }>("chat.postMessage", { ...body, username: p.as.name.slice(0, 80), icon_url: p.as.icon })).ts;
+          return (await call<{ ts: string }>("chat.postMessage", { ...body, username: p.as.name.slice(0, 80), ...(p.as.icon ? { icon_url: p.as.icon } : {}) })).ts;
         } catch (err) {
           if (!(err instanceof NoCustomize)) throw err;
           if (me) (me.customize = false), (me.reinstall = true);
@@ -335,6 +485,22 @@ export function createSlack(o: SlackOpts): Channel {
       await call("chat.update", { channel: chat, ts: id, text, blocks: blocks(p, text) ?? [] });
     },
     async typing() {},
+    // Slack shows no typing to a bot: an 👀 from the app on the person's message says it was heard,
+    // taken off once the answer is in the thread (reactions:write, in the manifest since D933).
+    async heard(chat, id, on) {
+      // An app installed before reactions:write: no mark (Settings already names the scope, D933), asked once.
+      if (noReactions) return;
+      await call(on ? "reactions.add" : "reactions.remove", { channel: chat, timestamp: id, name: "eyes" }).catch((err) => {
+        const why = String((err as Error).message);
+        if (/missing_scope/.test(why)) return void (noReactions = true);
+        if (/already_reacted|no_reaction|message_not_found/.test(why)) return;
+        throw err;
+      });
+    },
+    linkOf(chat, id, thread) {
+      if (!teamUrl) return undefined;
+      return `${teamUrl}archives/${encodeURIComponent(chat)}/p${id.replace(".", "")}${thread && thread !== id ? `?thread_ts=${encodeURIComponent(thread)}&cid=${encodeURIComponent(chat)}` : ""}`;
+    },
     async answerTap() {},
     async sendFile(chat, file) {
       const bytes = readFileSync(file.path);
@@ -348,6 +514,31 @@ export function createSlack(o: SlackOpts): Channel {
       if (!res.ok) throw new ChannelError("refused", `Slack's upload answered ${res.status}`);
       await call("files.completeUploadExternal", { files: [{ id: up.file_id, title: file.name }], channel_id: chat, ...(file.caption ? { initial_comment: slackEscape(file.caption) } : {}) });
       return up.file_id;
+    },
+    missed,
+    // D893: the channels the picker offers: every public one (channels:read) with whether
+    // the bot is in it, and the private ones it is in (groups:read, when the app has it). Paged.
+    async chats() {
+      const has = scopes === null ? undefined : new Set(scopes.split(",").map((x) => x.trim()));
+      const types = !has || has.has("groups:read") ? "public_channel,private_channel" : "public_channel";
+      const out: ChatPick[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < LIST_PAGES; page++) {
+        const r = await read<{ channels?: { id: string; name?: string; is_private?: boolean; is_member?: boolean; is_archived?: boolean }[]; response_metadata?: { next_cursor?: string } }>("conversations.list", { types, exclude_archived: "true", limit: "200", ...(cursor ? { cursor } : {}) });
+        for (const c of r.channels ?? []) if (c.id && c.name && !c.is_archived) out.push({ id: c.id, name: c.name, ...(c.is_private ? { private: true } : {}), member: !!c.is_member });
+        cursor = r.response_metadata?.next_cursor || undefined;
+        if (!cursor) break;
+      }
+      return out;
+    },
+    // D856: a channel's name, for a binding that names it (#claim) rather than its id.
+    async chatName(chat) {
+      try {
+        const r = await call<{ channel?: { name?: string } }>("conversations.info", { channel: chat });
+        return r.channel?.name;
+      } catch {
+        return undefined;
+      }
     },
     // D580: the thread so far, when the partner is first @-mentioned in it (or what it missed since),
     // through conversations.replies (channels:history / groups:history). Read only on the linked
@@ -403,6 +594,10 @@ export function createSlack(o: SlackOpts): Channel {
   };
 }
 
+/** D893: at most this many pages (200 a page) of a workspace's channels. */
+const LIST_PAGES = 25;
+/** D856: at most this many pages (200 a page) read back for one channel or thread. */
+const MISSED_PAGES = 10;
 /** D580: at most this many pages of conversations.replies (200 a page) for one thread. */
 const THREAD_PAGES = 5;
 /** D580: the kinds of a thread's messages that are someone's words (joins, topic changes and the like are not). */
@@ -415,15 +610,27 @@ export function cmpTs(a: string, b: string): number {
   return ai.length !== bi.length ? ai.length - bi.length : ai !== bi ? (ai < bi ? -1 : 1) : af.padEnd(6, "0") < bf.padEnd(6, "0") ? -1 : af.padEnd(6, "0") > bf.padEnd(6, "0") ? 1 : 0;
 }
 
-/** D531: what the bot token's listed scopes say it can do; true when that changed. */
-function fresh(me: BotInfo, listed: string): boolean {
-  const has = new Set(listed.split(",").map((x) => x.trim()));
-  const before = `${me.customize}|${me.reinstall}`;
-  if (has.has(SLACK_CUSTOMIZE)) delete me.customize;
-  else me.customize = false;
-  if (SLACK_NEWER_SCOPES.some((x) => !has.has(x))) me.reinstall = true;
-  else delete me.reinstall;
-  return `${me.customize}|${me.reinstall}` !== before;
+/**
+ * D531: what the bot token's listed scopes say it can do; true when that changed.
+ * D933: and which scopes it lacks by name (`missing`: the manifest's it hasn't,
+ * then any a call was refused for). `listed` null: Slack sent no list, so only refusals count.
+ */
+function fresh(me: BotInfo, listed: string | null, learned: Set<string>): boolean {
+  const before = `${me.customize}|${me.reinstall}|${me.bindScopes}|${me.missing?.join(",")}`;
+  const has = listed === null ? undefined : new Set(listed.split(",").map((x) => x.trim()));
+  if (has) {
+    for (const x of [...learned]) if (has.has(x)) learned.delete(x);
+    if (has.has(SLACK_CUSTOMIZE)) delete me.customize;
+    else me.customize = false;
+    if (SLACK_NEWER_SCOPES.some((x) => !has.has(x))) me.reinstall = true;
+    else delete me.reinstall;
+  }
+  const missing = [...new Set([...(has ? SLACK_BOT_SCOPES.filter((x) => !has.has(x)) : []), ...learned])];
+  if (missing.some((x) => SLACK_BIND_SCOPES.includes(x))) me.bindScopes = false;
+  else delete me.bindScopes;
+  if (missing.length) me.missing = missing;
+  else delete me.missing;
+  return `${me.customize}|${me.reinstall}|${me.bindScopes}|${me.missing?.join(",")}` !== before;
 }
 
 /** D531: Slack refused a name and face for lack of chat:write.customize. */

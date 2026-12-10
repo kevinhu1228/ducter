@@ -21,13 +21,17 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
-import { ANY_FILE, EXT_OF, FILE_TYPES, MEDIA_KEY, MEDIA_LIMITS, TEXT_EXTS, isImageType, type MediaRef } from "@ducter/protocol";
+import { ANY_FILE, EXT_OF, FILE_TYPES, MEDIA_KEY, MEDIA_LIMITS, PAGE_LINK_JS, TEXT_EXTS, isImageType, pageDoc, pageHeaders, type MediaRef } from "@ducter/protocol";
 
 export interface Sniffed {
   type: string;
   w?: number;
   h?: number;
 }
+
+// D920: what a served page is besides its file (the link script, the policy): in its
+// ETag, so a frame's copy from before an update is never taken as current.
+const PAGE_TAG = createHash("sha256").update(PAGE_LINK_JS).update(JSON.stringify(pageHeaders())).digest("hex").slice(0, 12);
 
 const be16 = (b: Uint8Array, i: number) => (b[i]! << 8) | b[i + 1]!;
 const le16 = (b: Uint8Array, i: number) => b[i]! | (b[i + 1]! << 8);
@@ -296,7 +300,9 @@ export function createMediaStore(dataDir: string, opts: MediaStoreOptions = {}):
       return undefined;
     }
   };
-  const fileOf = (id: string, type: string) => join(dir, `${id}.${EXT_OF[type] ?? "bin"}`);
+  // A JSON file's bytes never share their name with the meta beside them (`<id>.json`): before this, the
+  // meta overwrote a JSON file a task showed or a person sent, and its bytes were lost.
+  const fileOf = (id: string, type: string) => join(dir, `${id}.${EXT_OF[type] === "json" ? "data.json" : (EXT_OF[type] ?? "bin")}`);
   const refOf = (id: string, m: Meta): MediaRef => ({
     id,
     type: m.type,
@@ -418,6 +424,16 @@ export function createMediaStore(dataDir: string, opts: MediaStoreOptions = {}):
       if (!meta || !verify(id, url.searchParams.get("k") ?? "")) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
       const f = fileOf(id, meta.type);
       if (!existsSync(f)) return new Response("not found", { status: 404 });
+      // D821 (#395): an HTML file as the page it is, for the viewer's frame: under its own
+      // policy and a sandbox (an opaque origin: nothing of the home's, nothing from outside), with
+      // the one script that sends a clicked link outside Ducter (page-view.ts). Only for a page.
+      if (url.searchParams.get("page") === "1") {
+        if (meta.type !== "text/html") return new Response("not a page", { status: 404, headers: { "cache-control": "no-store" } });
+        const etag = `"${id.slice(0, 32)}-page-${PAGE_TAG}"`;
+        const ph = { ...pageHeaders(), etag };
+        if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: ph });
+        return new Response(req.method === "HEAD" ? null : pageDoc(new Uint8Array(readFileSync(f))), { headers: ph });
+      }
       const headers: Record<string, string> = {
         "content-type": meta.type,
         // The bytes behind an id never change.

@@ -1,7 +1,6 @@
 package views
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -58,8 +57,9 @@ func (a *App) proactiveSel(st *protocol.Settings) (int, []string, string) {
 	return sel, labels, note
 }
 
-// proactiveChips is 发现了就说 (D165 §5) inside the morning note: the
-// segmented choice and its note; never answered shows none chosen.
+// proactiveChips is 发现了就说 (D165 §5) inside the morning note: the one
+// pill and its note; never answered shows none chosen. Batch D: the same
+// control the web uses (and Notifications), not four long words in a track.
 func (a *App) proactiveChips(c *ui.Context, key string) {
 	t := a.T
 	st := a.S.Settings
@@ -68,9 +68,10 @@ func (a *App) proactiveChips(c *ui.Context, key string) {
 	}
 	sel, labels, note := a.proactiveSel(st)
 	ui.Column(c.Key("proactive:" + key)).Gap(t.S2).Children(func() {
-		if i := a.choices(c, "proactive-"+key, a.L.T("proactive.title"), labels, sel); i >= 0 {
+		if i := a.pickPill(c, "proactive-"+key, a.L.T("proactive.title"), labels, sel, false); i >= 0 {
 			st.Proactive = protocol.ProactiveModes[i]
 			a.SetSettings(protocol.SettingsPatch{Proactive: st.Proactive})
+			a.cheer()
 		}
 		a.note(c, a.L.T(note))
 	})
@@ -90,12 +91,19 @@ func proactiveBudgetValues(cur int64) []int64 {
 	return append(out, cur)
 }
 
-// proactiveBudgetWords is the value as the person reads it: 4M, 16M, or 不限.
+// proactiveBudgetWords is the value as the person reads it (D729 rev., Batch
+// D; Settings P1 words): 少一些 / 平常 / 多一些 / 不限 — a share of a month, never a bare token count.
 func (a *App) proactiveBudgetWords(v int64) string {
-	if v == 0 {
+	switch {
+	case v == 0:
 		return a.L.T("proactive.budget.none")
+	case v <= 2_000_000:
+		return a.L.T("proactive.budget.sparing")
+	case v <= 4_000_000:
+		return a.L.T("proactive.budget.usual")
+	default:
+		return a.L.T("proactive.budget.generous")
 	}
-	return strconv.FormatFloat(float64(v)/1e6, 'f', -1, 64) + "M"
 }
 
 func (a *App) proactiveBudgetSel(st *protocol.Settings) ([]int64, int, []string) {
@@ -133,7 +141,8 @@ func (a *App) proactiveSection(c *ui.Context, key string, day bool) {
 	}
 	a.group(c, "proactive:"+key, head, "", func() {
 		a.row(c, "proactive:"+key, a.L.T("proactive.title"), keepClauses(a.L.T(note)), func() { // D561: never 急的随 / 时说
-			if i := a.choices(c, "proactive-"+key, a.L.T("proactive.title"), labels, sel); i >= 0 {
+			// Batch D: four long choices as one pill, as the web (never a track of them).
+			if i := a.pickPill(c, "proactive-"+key, a.L.T("proactive.title"), labels, sel, false); i >= 0 {
 				st.Proactive = protocol.ProactiveModes[i]
 				a.SetSettings(protocol.SettingsPatch{Proactive: st.Proactive})
 				a.cheer()
@@ -420,7 +429,8 @@ func (a *App) sourceCard(c *ui.Context, cv protocol.ConnectionView) {
 		// D222: a calendar new to this client, or Gmail without one.
 		a.calFirstLine(c, cv)
 		a.calNudge(c, cv)
-		if cv.Source == "oo" || cv.Source == "oomol" {
+		// Settings pass 4: never offered while the source can't be reached (its fix is Try again above).
+		if (cv.Source == "oo" || cv.Source == "oomol") && cv.State != "unreachable" && cv.State != "unauthorized" {
 			if a.addRow(c, "more:"+cv.ID, a.L.T("tile.more."+cv.Source), a.L.T("acct.more.line")) {
 				a.openLink(oomolAccounts)
 			}
@@ -438,6 +448,10 @@ func (a *App) connLine(cv protocol.ConnectionView) string {
 	switch cv.Source {
 	case "oo", "oomol":
 		return a.L.T("card.conn."+cv.Source, a.flows(cv))
+	case "mcp":
+		if cv.ReadOnly {
+			return a.L.T("card.conn.mcp.ro")
+		}
 	}
 	return a.L.T("card.conn." + cv.Source)
 }
@@ -478,7 +492,9 @@ func (a *App) sourceStatus(cv protocol.ConnectionView) (string, ui.Color) {
 	case cv.State == "unauthorized":
 		return a.L.T("card.key_bad"), t.Failed.Ink
 	case cv.State == "unreachable":
-		return a.L.T("card.unreachable"), t.Failed.Ink
+		// D801: the fault is said here only, with what it costs and 再试一次 beside it; the
+		// pane's head no longer says it again (Overview's need lands on this row).
+		return a.L.T("card.unreachable.src"), t.Failed.Ink
 	case cv.Source != "mcp" && cv.Apps != nil && len(cv.Apps) == 0:
 		return a.L.T("card.empty"), t.InkSoft
 	}
@@ -512,6 +528,31 @@ func tilesOf(cv protocol.ConnectionView) []protocol.AppWatch {
 }
 
 func tileKey(w protocol.AppWatch) string { return w.Service + ":" + w.Account }
+
+// accountTitle is Batch E's row title: the account when there is one, so two Gmail
+// addresses never read Gmail twice; the service is the mark.
+func (a *App) accountTitle(w protocol.AppWatch, title string) string {
+	if w.Account != "" {
+		return w.Account
+	}
+	return title
+}
+
+// rowApp is the settings sweep's line for a row whose title another row of the same source
+// shares (one address that is both a mail and a calendar, one Slack workspace read as Slack and
+// as Slack bot): its app, so the two are told apart without reading the marks. Empty when the
+// title is its own. The web's rowApp (accounts.tsx).
+func rowApp(titles []string, i int, app string) string {
+	if app == titles[i] {
+		return ""
+	}
+	for j, x := range titles {
+		if j != i && x == titles[i] {
+			return app
+		}
+	}
+	return ""
+}
 
 // tileWords is a tile's two lines: the app (日历 for any calendar) and,
 // when the app has more than one account here, the account's short form.
@@ -601,10 +642,18 @@ func (a *App) serviceRows(c *ui.Context, cv protocol.ConnectionView) {
 	t := a.T
 	cs := a.cards()
 	open := cs.tile[cv.ID]
-	for _, w := range tilesOf(cv) {
+	tiles := tilesOf(cv)
+	titles := make([]string, len(tiles))
+	for i, w := range tiles {
+		title, _ := a.tileWords(w, nil)
+		titles[i] = a.accountTitle(w, title)
+	}
+	for i, w := range tiles {
 		w := w
 		k := tileKey(w)
 		title, _ := a.tileWords(w, nil)
+		rowTitle := titles[i]
+		app := rowApp(titles, i, title)
 		state, ink := a.serviceState(cv, w)
 		sw := kindOf(w.Service) != "other" && !w.Excluded && !sourceDown(cv)
 		control := func() {
@@ -634,7 +683,7 @@ func (a *App) serviceRows(c *ui.Context, cv protocol.ConnectionView) {
 				}
 			}
 		}
-		if a.openRow(c, "svc:"+cv.ID+"|"+k, a.serviceTileFaded(c, "app:"+cv.ID+"|"+k, w.Service, sourceDown(cv)), title, w.Account, t.InkMuted, open == k, control) {
+		if a.openRowKept(c, "svc:"+cv.ID+"|"+k, a.serviceTileFaded(c, "app:"+cv.ID+"|"+k, w.Service, sourceDown(cv)), rowTitle, app, t.InkMuted, open == k, control) {
 			if open == k {
 				cs.tile[cv.ID] = ""
 			} else {
@@ -728,6 +777,15 @@ func (a *App) tileDetail(c *ui.Context, cv protocol.ConnectionView, w protocol.A
 		}
 		if k == "chat" && w.Trouble == "" {
 			notes = append(notes, a.L.T("tile.mentions"))
+		}
+		// D828 (#422): X through OOMOL, oo or the person's own
+		// OpenConnector: read scopes only, and their own X account pays per post.
+		if (w.Service == "twitter" || w.Service == "x") && cv.Source != "mcp" {
+			where := via
+			if cv.Source == "self" {
+				where = cv.Name
+			}
+			notes = append(notes, a.L.T("tile.x.scopes", where), a.L.T("card.cost.x"))
 		}
 		// A stopped app's why is said above; the held line and the budget would contradict it.
 		if st := a.S.Settings; w.Trouble == "" && st != nil && (st.Proactive == "" || st.Proactive == "off") && w.Watch {
@@ -839,6 +897,10 @@ func (a *App) connActions(c *ui.Context, cv protocol.ConnectionView, name string
 			a.say("acct-stop", a.L.T("said.acct.stop", name)) // D404
 		}
 		return
+	}
+	// D828 (#422): a service that bills per item read says what it costs, once, above the last line.
+	if cv.Cost != "" {
+		a.footRow(c, "cost:"+cv.ID, a.L.T("card.cost."+cv.Cost), nil)
 	}
 	a.footRow(c, "conn:"+cv.ID, a.connLine(cv), func() {
 		open := cs.reads == cv.ID

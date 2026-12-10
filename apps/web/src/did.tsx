@@ -9,7 +9,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { A } from "./app.ts";
 import { figArt } from "./partners.tsx";
 import { Btn, Facts } from "./controls.tsx";
-import { clock, day } from "./format.ts";
+import { clock, day, keepClauses } from "./format.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 type Result = Extract<ServerFrame, { t: "did_result" }>;
@@ -30,6 +30,7 @@ export const D = {
   asked: "",
   n: 0,
   undoing: new Set<string>(),
+  /** D850 addendum: each item whose 撤回同意 went out, until the list comes back. */
   timer: 0 as unknown as ReturnType<typeof setTimeout> | 0,
 };
 
@@ -85,6 +86,7 @@ export function DidGlyph({ k, sub, size = 20 }: { k: DidKind; sub?: string; size
 /** The card's line, from the table by kind and sub-kind (design/did.md). */
 /** D443: the row's own words; a filled detail is named in the person's language (电话, not "Phone"). */
 export function didOwn(it: DidItem): string | undefined {
+  if (it.sub === "auto") return undefined; // its line is the title already
   if (it.detail) {
     const k = `did.detail.${it.detail}`;
     const s = t(k);
@@ -95,7 +97,11 @@ export function didOwn(it: DidItem): string | undefined {
 
 export function lineOf(it: DidItem): string {
   const app = it.via || t("did.app");
+  // D832 (research/271 §4.1): a send in their words taken back in its window: it never went.
+  if (it.undone && it.text !== undefined) return t(it.sub === "mail" ? "did.never.mail" : "did.never.message", it.to ?? "");
   switch (`${it.kind}.${it.sub}`) {
+    case "sent.answer":
+      return t("did.l.sent.answer", it.to ?? "");
     case "sent.mail":
     case "sent.agent":
       return t(`did.l.${it.kind}.${it.sub}`, it.to ?? it.via ?? "");
@@ -117,6 +123,9 @@ export function lineOf(it: DidItem): string {
       return t("did.l.changed.files", it.count ?? 0);
     case "read.account":
       return t("did.l.read.account", it.via ?? "");
+    // D850: an Auto's act for a teammate: the act itself is the title ("Marked kai's claim E-104 agreed").
+    case "changed.auto":
+      return it.line ?? t("did.l.changed.write", app);
     default:
       return t(`did.l.${it.kind}.${it.sub}`, app);
   }
@@ -124,6 +133,8 @@ export function lineOf(it: DidItem): string {
 
 function whoOf(it: DidItem): string {
   if (it.who.by === "routine") return t("did.who.routine", it.who.routine ?? it.who.title ?? "");
+  if (it.who.by === "auto") return t("did.who.auto", it.who.auto ?? "");
+  if (it.who.by === "partner") return t("did.who.partner");
   if (it.who.by === "task" && it.who.title) return t("did.who.task", it.who.title);
   return t("did.who.you");
 }
@@ -131,8 +142,11 @@ function whoOf(it: DidItem): string {
 function goOf(it: DidItem): string {
   if (!it.go) return "";
   if (it.go.by === "you") return t("did.go.you", it.go.at ? clock(it.go.at) : "");
-  if (it.go.by === "said") return t("did.go.said", it.go.words ?? "");
+  // D774 (#353): a go kept by a tap is said as a tap, never as their words.
+  if (it.go.by === "said") return t(it.go.tapped ? "did.go.tapped" : "did.go.said", it.go.words ?? "");
+  if (it.go.by === "standin") return it.go.words ? t("did.go.standin", it.go.words) : t("did.go.standin.default"); // D965; D967 phase 2: a default rests on no quote
   if (it.go.by === "paid") return t("did.go.paid", it.go.at ? clock(it.go.at) : ""); // D436
+  if (it.go.by === "words") return t(it.undone ? "did.go.words.never" : "did.go.words", it.go.words ?? ""); // D832 (research/271 §4.1): not sent, only their words
   return t(`did.go.${it.go.by}`);
 }
 
@@ -158,18 +172,40 @@ function dayLabel(dayStart: number): { name: string; date?: string } {
 // ---------- pieces ----------
 
 function undo(it: DidItem) {
-  if (!it.undo) return;
+  if (!it.undo && !it.undoWrite && !it.undoMem && !it.takeBack) return;
   D.undoing.add(it.id);
-  A.folderAction(it.undo.taskId, "undo");
+  // D961: two memories the partner settled: both kept in Mem, then the list is read again.
+  if (it.undoMem) {
+    A.send({ t: "mem_undo", seq: it.undoMem.seq });
+    setTimeout(() => ask(true), 800);
+    A.toast(t("did.undo.sent"));
+    return;
+  }
+  // D965: an answer given as they said: taken back, the question is theirs again.
+  if (it.takeBack) return void (A.standInUndo(it.takeBack.decisionId), setTimeout(() => ask(true), 600));
+  // D774 (#353): a connection write done without asking: its inverse runs once, then the list is read again.
+  if (it.undoWrite) A.send({ t: "write_undo", callId: it.undoWrite.callId }), setTimeout(() => ask(true), 600);
+  else A.folderAction(it.undo!.taskId, "undo");
   A.toast(t("did.undo.sent"));
+}
+
+// D834 (research/271 §4.3): a send that says the old thing. The tap is the person speaking: the
+// partner drafts the correction from the newer fact and stages it as a card (Ducter wrote it).
+function correct(it: DidItem) {
+  if (!it.correct) return;
+  const to = it.to ? t("did.correct.to", it.to) : "";
+  const ask = t(it.correct.kind === "edit" ? "did.edit.ask" : "did.correct.ask", to, it.line ?? it.text ?? "");
+  close();
+  A.sendMessage(ask);
 }
 
 function Card({ it }: { it: DidItem }) {
   const openTask = it.taskId && A.S.tasks.get(it.taskId) ? it.taskId : undefined;
-  const undoable = it.undo && Date.parse(it.undo.until) > Date.now() && !D.undoing.has(it.id);
+  const folderUndo = !!it.undo && Date.parse(it.undo.until) > Date.now() && !D.undoing.has(it.id);
+  const undoable = folderUndo || ((!!it.undoWrite || !!it.undoMem || !!it.takeBack) && !D.undoing.has(it.id));
   const tint = TINT[it.kind];
   return (
-    <div class={`pcard did ${it.kind}`} data-id={it.id}>
+    <div class={`pcard did ${it.kind}${it.undone && it.text !== undefined ? " never" : ""}`} data-id={it.id}>
       <div class="pmain did-main">
         <span class="did-time">{clock(it.at)}</span>
         <span class={`pebble${tint ? ` own tint-${tint}` : " guess"}`} style={{ width: 36, height: 36 }} aria-hidden="true">
@@ -177,10 +213,11 @@ function Card({ it }: { it: DidItem }) {
         </span>
         <span class="pbody">
           <span class="pl1">
-            <span class="pt">{lineOf(it)}</span>
-            {it.amount && <span class="did-amount">{it.amount}</span>}
+            {/* An Auto's act names a claim (E-104): its words and ids kept whole, never 「E-」 then 「104」. */}
+            <span class="pt">{it.sub === "auto" ? keepClauses(lineOf(it)) : lineOf(it)}</span>
           </span>
           {didOwn(it) && <span class="pl2 did-what">{didOwn(it)}</span>}
+          {it.text && <span class="did-text">{it.text}</span>}
           <Facts
             class="did-facts"
             items={[
@@ -191,16 +228,22 @@ function Card({ it }: { it: DidItem }) {
               it.files && it.files.removed > 0 && t("did.files.removed", it.files.removed),
               whoOf(it),
               goOf(it),
+              // D774 (#353): done without asking: undone, or said plainly that it can't be undone here.
+              it.undone && t("did.undone"),
+              it.noUndo && t("did.noUndo"),
               whereOf(it),
-              it.kind !== "read" && it.via && it.where?.kind === "home" && it.sub !== "agent" && t("did.where.home", it.via),
+              it.kind !== "read" && it.via && it.where?.kind === "home" && it.sub !== "agent" && it.sub !== "auto" && t("did.where.home", it.via),
             ]}
           />
         </span>
       </div>
-      {(openTask || it.link || undoable) && (
+      {/* D850 addendum: the amount has one place, the card's trailing slot level with the title, its ways on under it (a payment's). */}
+      {it.amount && <span class="did-amount">{it.amount}</span>}
+      {(openTask || it.link || undoable || it.correct) && (
         <span class="pacts on did-acts">
-          {undoable && <span class="did-until">{t("did.undo.until", day(A.L, it.undo!.until))}</span>}
-          {undoable && <Btn kind="secondary" size="sm" label={t("did.undo")} onClick={() => undo(it)} />}
+          {folderUndo && <span class="did-until">{t("did.undo.until", day(A.L, it.undo!.until))}</span>}
+          {undoable && <Btn kind="secondary" size="sm" label={t(it.takeBack ? "standin.undo" : "did.undo")} onClick={() => undo(it)} />}
+          {it.correct && <Btn kind="text" size="sm" label={t(it.correct.kind === "edit" ? "did.edit" : "did.correct")} onClick={() => correct(it)} />}
           {it.link && <Btn kind="text" size="sm" label={t("did.see")} onClick={() => window.open(it.link, "_blank", "noopener")} />}
           {openTask && <Btn kind="text" size="sm" label={t("did.open")} onClick={() => (close(), A.go({ name: "task", id: openTask }))} />}
         </span>
@@ -231,21 +274,24 @@ function EmptyDay({ items }: { items: DidItem[] }) {
     <div class="did-empty">
       <img src={figArt("idle", A.shownWear())} alt="" draggable={false} />
       <p>{t("did.empty")}</p>
-      <Facts class="did-facts center" items={rest.length ? rest.map(([k, n]) => t(`did.n.${k}`, n)) : [t("did.empty.else")]} />
+      {/* What did happen: the changes are the cards right below, so the count says so once (D850). */}
+      <Facts class="did-facts center" items={rest.length ? rest.map(([k, n]) => (k === "changed" ? t(n === 1 ? "did.empty.below.one" : "did.empty.below", n) : t(`did.n.${k}`, n))) : [t("did.empty.else")]} />
     </div>
   );
 }
 
-function DayHead({ start, items }: { start: number; items: DidItem[] }) {
+function DayHead({ start, items, hero }: { start: number; items: DidItem[]; hero?: boolean }) {
   const l = dayLabel(start);
-  const n = DID_KINDS.map((k) => [k, items.filter((i) => i.kind === k).length] as const).filter(([, c]) => c > 0);
+  // D832 (research/271 §4.1): a send in their words taken back in its window never went: not counted.
+  const n = DID_KINDS.map((k) => [k, items.filter((i) => i.kind === k && !(i.undone && i.text !== undefined)).length] as const).filter(([, c]) => c > 0);
   return (
     <div class="did-dayhead">
       <h3>
         <span>{l.name}</span>
         {l.date && <span class="did-date">{l.date}</span>}
       </h3>
-      <Facts class="did-facts" items={n.map(([k, c]) => t(`did.n.${k}`, c))} />
+      {/* Under the empty day's character the counts are said there, not twice. */}
+      {!hero && <Facts class="did-facts" items={n.map(([k, c]) => t(`did.n.${k}`, c))} />}
     </div>
   );
 }
@@ -292,7 +338,7 @@ export function DidSheet() {
             .sort((a, b) => b[0] - a[0])
             .map(([start, list]) => (
               <section key={start} class="past-sec did-day">
-                <DayHead start={start} items={list} />
+                <DayHead start={start} items={list} hero={browsing && start === today && !!D.res && !list.some((i) => DID_OUTWARD.includes(i.kind))} />
                 {browsing && start === today && D.res && !list.some((i) => DID_OUTWARD.includes(i.kind)) && <EmptyDay items={list} />}
                 {list.map((it) => (
                   <Card key={it.id} it={it} />

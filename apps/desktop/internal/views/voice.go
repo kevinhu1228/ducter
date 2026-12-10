@@ -218,6 +218,7 @@ func (a *App) voiceFinal(g int, text string) {
 		return
 	}
 	if vs.intent == voice.Send {
+		vs.filled = text // so the send is marked dictated
 		if a.SendMessage(voice.JoinHeard(a.draft, text)) {
 			a.draft, vs.filled = "", ""
 			a.sentByVoice()
@@ -619,7 +620,7 @@ func (a *App) readBack() {
 	for _, e := range a.S.Channel {
 		if e != nil && e.AI != nil && e.FirstSeq > after && strings.TrimSpace(e.AI.Text) != "" {
 			a.vox.readAfter = 0
-			a.readAloud(nil, e.FirstSeq, e.AI.Text)
+			a.readAloud(nil, e.FirstSeq, a.shownAI(e.AI).Text)
 			return
 		}
 	}
@@ -702,7 +703,7 @@ func (a *App) hoverRead(c *ui.Context, r *replyTo, show bool) {
 	text := ""
 	for _, e := range a.S.Channel {
 		if e != nil && e.AI != nil && e.FirstSeq == r.seq {
-			text = e.AI.Text
+			text = a.shownAI(e.AI).Text
 			break
 		}
 	}

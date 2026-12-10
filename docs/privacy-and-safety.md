@@ -14,7 +14,11 @@ exactly what it will and won't do. This page lists it.
 - **It never merges your code.** A finished coding task offers **Merge into main** or **Open
   draft PR**. Nothing lands in your main branch until you choose. A task may push its own
   branch or open a pull request itself when the work calls for it; when it does, the result
-  says so under **Sent out**.
+  says so under **Sent out**. A task that started from something that isn't your own words (an
+  email, a web page, a forwarded message, other people's messages in a chat, another agent's
+  message) doesn't: its card says **This one came from…, so it asks before anything goes out.**,
+  and the branch or pull request goes out only when you tap Go. Your standing "go ahead"
+  doesn't cover it.
 - **It never works in your own checkout.** Each coding task works in its own copy of the project,
   on its own branch (`ducter/…`). Your checkout changes only when you choose **Merge into main**.
 - **It never works in Ducter's own data.** The hidden folder where Ducter keeps its history and
@@ -47,6 +51,10 @@ exactly what it will and won't do. This page lists it.
   AI or into your conversation. Afterwards the task reads pages as the signed-in you, but never
   the contents of password fields, and it can't type into them. What it can see: the pages it
   opens, their text and links, and pictures of them it saves as evidence.
+- **It never says OK to a page for you.** When a page in Ducter's own browser pops up *Are you
+  sure?* or asks for an answer, Ducter answers Cancel, and the task can ask you instead. It presses
+  only what you could press yourself: a button that is greyed out, or hidden under a banner, is
+  left alone, and the task is told what is in the way.
 - **Your sign-ins stay on the computer they're on.** When Ducter runs on a server and a task needs
   a site you're signed in to on your Mac, Ducter asks you once for that site, then the task runs
   on your Mac rather than asking for your password on the server. It never uses your own Chrome
@@ -156,7 +164,10 @@ yourself, in your words; it never keeps something it guessed from how you react.
 It also reads, never writes, the day's focus your Nowledge Mem keeps for you, so it knows what
 you're on when it suggests what to do first or picks the morning's few things; it never repeats it
 back. Ask it how you did something in another AI tool ("how did I fix this in Codex last week?")
-and it looks through those past conversations Nowledge Mem keeps, a few lines at a time.
+and it looks through those past conversations Nowledge Mem keeps, a few lines at a time. Ask it for
+an article, page or file you saved in Nowledge Mem ("the article I saved last week about…") and it
+finds it there and tells you what it says from a short part of it; it reads, never changes it, and
+can hand the whole thing to a task to go through.
 Its tasks know you too. A task runs with your Nowledge Mem plugin, under your partner's name in
 Nowledge Mem, so it starts with what you and your partner know and its work is kept there the
 way your own sessions are. On a computer where the plugin isn't installed for that AI agent, your
@@ -168,17 +179,30 @@ memories itself; it can suggest something worth keeping, and your partner decide
 browser get none of it, so a web page can't ask for it. Turn off **Remember things** and tasks get
 no memory: the plugin is switched off inside them too.
 
+**Your conversation, for your other AI tools.** Off unless you turn it on. With **Let your other AI
+tools find what we talk about** on (**Settings › Memory**), each time a part of your conversation
+with your partner is done, a summary of it goes to your Nowledge Mem, marked as from Ducter, so
+Claude Code or Codex can find "the release plan I talked about with Ducter". The chat itself never
+goes, only the summary, and only parts from after you turned it on. A part with someone else's words
+in it (a group chat, a forwarded message, something shared from another app) stays in Ducter, and so
+does one with anything that looks like a key or password. Your partner offers it once, in one quiet
+line under the first thing it remembered from another AI tool; **No thanks** and it never asks again.
+Turn it off and nothing more goes; what is already there stays in Nowledge Mem until you delete the
+conversations from Ducter there.
+
 **Files you keep there.** With Nowledge Mem connected, a file your partner or a task made shows
 **Save to Nowledge Mem** under it (and in the file's own view). One tap keeps it in a folder named
 **Ducter** in your Nowledge Mem, in your own account: in your own space there that only you read.
 If Nowledge Mem would save it somewhere other people read too (a space for everyone on your team,
 say), nothing goes until you choose: the first time, the line under the file says where Nowledge
 Mem would put it and how many people read it there, with **Only me** and **Put it in “{space}”**.
-Your choice is kept, so it asks once. **In Nowledge Mem** says it is there. Saving it
+Your choice is kept, so it asks once; **Settings › Memory › Where files are kept** shows where files
+go and lets you change it for files you keep from then on (files already kept stay where they are). **In Nowledge Mem** says it is there. Saving it
 again after the task changed it makes a new version of the same file, never a copy. You can also
 just ask: "save this report to Mem". It is your own data going to your own memory, so it doesn't
-ask first. Nothing goes by itself unless you turn on **Also keep files I make in Nowledge Mem**, and
-even then only a finished task's reports and documents. A file with what looks like a key or
+ask first. By itself, only a finished task's reports and documents go, and only into the space in
+Nowledge Mem that only you read; turn off **Also keep files I make in Nowledge Mem** and nothing goes
+by itself. A file with what looks like a key or
 password in it never goes, not even on a tap. If Nowledge Mem can't take it, one line under the file
 (or above the buttons in the file's own view) says why in plain words, with the one thing that fixes
 it; **Its words** shows what Nowledge Mem itself said. The file stays in Ducter.

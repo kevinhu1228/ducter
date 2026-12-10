@@ -384,7 +384,7 @@ export const WORKER_BRANCHES_MS = 3_000;
 export interface NewTaskInput {
   words: string;
   place?: Place;
-  harness?: string;
+  harness?: import("@ducter/protocol").TaskAgentId;
   model?: string;
   /** D202: one of the model's own effort levels (checked where the task runs; dropped with a line if it isn't). */
   effort?: string;
@@ -405,6 +405,8 @@ export interface NewTaskInput {
    *  issue's words are not the person's: an English issue told the task English). */
   title?: string;
   language?: LangTag;
+  /** D806: what code already knows the task needs (a review request's task reviews: D612's needs.reviews). */
+  needs?: import("@ducter/protocol/src/loadout.ts").TaskNeeds;
 }
 
 export type NewTaskResult = { ok: true; card: TaskCard } | { ok: true; routine: RoutineView } | { ok: false; reason: NewTaskReason; message: string };
@@ -499,7 +501,7 @@ export async function defaultBranch(repoPath: string, run: GitRun = realGit): Pr
 }
 
 
-/** D654 (research/245 §3.2): the project a place belongs to, stamped on the task open. */
+/** D654 (private research, 2026-11-27 §3.2): the project a place belongs to, stamped on the task open. */
 async function projectOfPlace(d: NewTaskDeps, place: Place): Promise<{ key: string; name: string } | undefined> {
   if (place.kind !== "repo" && place.kind !== "folder") return undefined;
   // D654: a place that names the home is the home, and a worker's name is its id, so the key it
@@ -603,6 +605,7 @@ export async function openYourTask(d: NewTaskDeps, input: NewTaskInput): Promise
       ...(input.from && input.brief ? { from: input.from } : {}),
       ...(input.from && input.brief && input.fromStep ? { fromStep: input.fromStep, ...(input.fromCommit ? { fromCommit: input.fromCommit } : {}) } : {}),
       ...(input.todo ? { todo: input.todo } : {}),
+      ...(input.needs ? { needs: input.needs } : {}),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

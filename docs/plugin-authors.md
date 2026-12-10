@@ -20,9 +20,17 @@ exact bytes, and shows it on the shelf in **Settings › 插件 / Plugins**.
 - **An importer** (`kind: "importer"`): a small program that reads another app's conversations
   and prints them in Ducter's import format. Ducter runs it in the computer's own sandbox, with
   only the paths it declared, and asks the person before it installs.
+- **An ACP agent** (`kind: "agent"`): a local agent that speaks the Agent Client Protocol (ACP). A
+  task runs on it through Ducter's own ACP client, and before it may run the person sees exactly
+  what it runs and gets and taps 打开 / Turn on.
 
-Pages, connectors and to-do sources as plugins are coming soon. A manifest that names one of
-those kinds is refused with a message that says so.
+- **A connector** (`kind: "connector"`): an account Ducter reaches through one MCP server. The
+  manifest only says where the server is and how the person signs in; what the account can do
+  comes from the server itself, and anything it would send, pay or delete asks the person first.
+  Connectors are added from the command line today; their card on the shelf is coming soon.
+
+Pages and to-do sources as plugins are coming soon. A manifest that names one of those kinds is
+refused with a message that says so.
 
 ## A look in five minutes
 
@@ -104,7 +112,7 @@ An importer's manifest uses the format `ducter-plugin/1`:
 ```
 
 Every field is in [The importer's manifest](#the-importers-manifest). Ducter shows `reads`, every
-command in `uses` and its `why`, word for word, on the sheet the person reads before **装上 /
+command in `uses` and its `why`, word for word, on the sheet the person reads before **安装 /
 Install**.
 
 ### What your reader gets, and what it prints
@@ -174,6 +182,178 @@ the reader doesn't run, and the shelf says it can't run here.
 `ducter plugin check` checks looks only today. A first importer from `ducter plugin new
 importer` is coming soon, and so is `ducter plugin check` for an importer, with `--stream <file>`
 to check a sample of what it prints.
+
+## An ACP agent
+
+An agent is a program that speaks the [Agent Client Protocol](https://agentclientprotocol.com)
+(ACP) over its own stdin and stdout, as its command line. Ducter starts it, negotiates the wire
+version, and turns its work into a task like any other agent's: the same brief, Log, report and
+Go. **Ducter speaks ACP itself** — your agent connects to Ducter, not to a third-party runtime.
+
+Its manifest is also `ducter-plugin/1`:
+
+```json
+{
+  "format": "ducter-plugin/1",
+  "id": "acme-kestrel",
+  "kind": "agent",
+  "version": "0.1.0",
+  "name": { "en": "Kestrel", "zh": "Kestrel" },
+  "author": { "name": "Your name" },
+  "ducter": "^0.1",
+  "agent": {
+    "command": "kestrel",
+    "args": ["acp"],
+    "cwd": "task",
+    "env": ["ACME_TOKEN", "ACME_REGION"],
+    "secrets": ["ACME_TOKEN"],
+    "mcp": ["ducter"],
+    "acp": { "prefer": "v2", "fallback": true }
+  }
+}
+```
+
+### What the person sees before it runs
+
+`ducter plugin add <folder-or-git-url>` adds your agent to the computer it runs on; so does, on
+any of the person's computers, its card in **你的设备 / Your devices** › **再登录一个 / Add an AI** ›
+**从文件夹或 git 地址添加 / From a folder or git address** (the folder or address is read on that
+computer). (A person whose agent needs no manifest of its own can also add it there by its command
+line, or pick it from **{device} 上的 ACP agent / ACP agents on {device}**; Ducter then writes the
+manifest itself, with no variables, ACP v1 only.) It joins that computer's agents as a grey coin,
+**关着 / Off**, and its card names, word for word:
+
+- the **command and its arguments** — the whole line, exactly as Ducter will start it;
+- **where it works** — the task's folder (`"cwd": "task"`, the default) or the plugin's own folder (`"cwd": "plugin"`);
+- **the variables it may see** — every name in `env`, the ones in `secrets` marked **秘密 / secret**,
+  with the line that their values stay in Ducter's key store, never in the plugin and never logged;
+- the **MCP servers** it may reach (the names Ducter offers);
+- **how it speaks** — ACP v2 first with a v1 fallback, or v2 only, or v1 first with v2, or v1 only.
+
+Until the person taps **打开 / Turn on** it never runs at all. An agent with no command is refused
+at install.
+
+### What it gets
+
+- **Its environment is an allowlist.** The agent sees only the variables the manifest lists,
+  with values from Ducter's own key store (the same place an API key the person grants lives),
+  plus a fixed `HOME`, `TMPDIR` and the folders the command can come from. Nothing of Ducter's
+  own environment reaches it.
+- **Its working folder** is the task's folder, or the plugin's own, as its manifest said and the
+  sheet showed.
+- **MCP servers** it named in `mcp`, only when the negotiated version advertises that transport.
+- **Version:** Ducter offers the version in `acp.prefer`; what the agent answers is what runs.
+  When `fallback` is true, the other version is asked for on a fresh start. When it is false, an
+  agent that answers the other version is refused — never silently downgraded. V2 means one
+  pinned preview of the ACP specification (the schema Ducter was built and tested against), shown
+  in the task's own opening line.
+
+### What the task card says
+
+An agent's capabilities are **observed, never assumed from the version name**. The card's quiet
+line under who does the task says, in plain words, what this agent can't do — for example that it
+can't take words mid-turn, so anything the person sends waits for the turn to end.
+
+### Asking the person
+
+Your agent's own slash commands: send ACP's `available_commands_update` (a `session/update`) with
+the whole list whenever it changes, and they appear when the person types `/` in a task running on
+your agent, under your agent's name. Ducter offers exactly those, nothing else; a picked one arrives
+as the prompt's text, `/name` and what the person typed after it.
+
+When the agent asks for permission (ACP's `session/request_permission`), Ducter holds the request
+as a question for the person. An answer that matches one of the agent's own options verbatim is
+given to it; anything else cancels the request. Ducter never answers a permission request by
+itself, never for an option the agent didn't offer, and an unsupported request stops safely.
+
+### Test it
+
+Write a small fake agent in your tests that speaks the JSON-RPC lines your real agent will, and
+drive it through a real task. The first install should be a folder you control, so the hash
+matches and the sheet shows exactly your manifest.
+
+## A connector
+
+A connector is an account behind an MCP server: your own service, or one you run for your team.
+No code of yours runs inside Ducter. Ducter connects to the server itself, lists its tools, reads
+with the ones that only read, and puts every one that writes behind the person's Go.
+
+```json
+{
+  "format": "ducter-plugin/2",
+  "id": "acme-notes",
+  "kind": "connector",
+  "version": "1.0.0",
+  "name": { "en": "Acme Notes", "zh": "Acme Notes" },
+  "author": { "name": "Your name" },
+  "ducter": ">=0.1.207",
+  "connector": {
+    "mcp": { "url": "https://mcp.acme.example/mcp" },
+    "auth": "oauth"
+  },
+  "permissions": { "network": ["mcp.acme.example"] }
+}
+```
+
+- `mcp.url` is the server's address: `https`, or `http` only on the person's own computer. It
+  carries no user, key or query. Its host must also be in `permissions.network`, so what the
+  person is told and where Ducter goes are the same.
+- `auth` is how the person signs in: `none`; `token`, a key the person gives when they add it
+  (it is kept in Ducter's key store, never in your manifest); or `oauth`, the server's own
+  sign-in page.
+- Say what your server can do in its tools and their annotations (`readOnlyHint`), not in the
+  manifest. A tool that doesn't say it only reads is treated as a write and asks first.
+
+### A server your plugin ships
+
+When there is no MCP server to point at, or the account needs code on the person's side, your plugin
+can carry the server itself. Instead of `url`, give the command that starts it over standard input
+and output:
+
+```json
+"connector": {
+  "mcp": { "command": ["bun", "server.ts"] },
+  "auth": "token"
+},
+"permissions": { "network": ["api.acme.example"] }
+```
+
+- The command runs on **Ducter's own Bun** (`"bun"`) or is **a program inside your folder**
+  (`"./bin/server"`). A program from the person's `PATH` is refused, and the plugin starts no other
+  program.
+- It runs in the same sandbox as an importer: it reads its own folder and the paths in
+  `permissions.files.read`, writes only a temporary folder (also its `HOME`), and goes online only if
+  `permissions.network` names a host.
+- `auth` is `none` or `token`. The key the person gives arrives as the `DUCTER_KEY` environment
+  variable; nothing else of the person's environment does.
+- Ducter starts it for each call it makes and stops it after, so keep its start quick and its state
+  in its folder's temporary space or on your own service.
+- Ducter copies your folder when it is added and pins it by its contents. If a file changes after
+  that, it won't start; add it again to take the change.
+
+### Add it and try it
+
+Check the folder, then add it to the Ducter running on this computer:
+
+```sh
+ducter plugin check ~/src/acme-notes
+ducter plugin add ~/src/acme-notes
+```
+
+For `auth: "token"`, give the key on standard input so it never sits in your shell's history:
+
+```sh
+pbpaste | ducter plugin add ~/src/acme-notes --with-token
+```
+
+A plugin that ships its own server is added this way only, from its folder on the computer
+Ducter runs on.
+
+For `auth: "oauth"`, the command prints the sign-in page (and a code, when the server uses one)
+and waits until the person has signed in. The account then shows in **Settings › 账号 / Accounts**
+like any other. `ducter plugin remove acme-notes` removes it and signs it out. An account the
+person added by hand to the same server is never touched: adding your plugin then says it is
+already there.
 
 ## Manifest reference
 
@@ -265,6 +445,44 @@ The 12 pairs `check` holds to 4.5 to 1 in each paper are `ink` and `inkMuted` on
 
 An importer written as `ducter-plugin/2` is refused at install for now: write `ducter-plugin/1`.
 One manifest format for both kinds is coming soon.
+
+### The agent's manifest
+
+`ducter-plugin.json`, format `ducter-plugin/1`:
+
+| Field | Needed | What it is |
+|---|---|---|
+| `format` | yes | `"ducter-plugin/1"` |
+| `id` | yes | 2 to 64 characters: lower-case letters, digits and `-`, starting with a letter or digit. Unique on the shelf. |
+| `kind` | yes | `"agent"` |
+| `version` | yes | Your agent's own version, like `0.1.0`. |
+| `name` | yes | `{ "en": "…", "zh": "…" }`; `en` is needed. This is the name people see on the shelf and in the agent choice. |
+| `author` | yes | `{ "name": "…", "url": "…" }`; `name` is needed and shown on the sheet. |
+| `ducter` | yes | The Ducter versions it works with, as for a look. |
+| `agent` | yes | The object below. |
+| `agent.command` | yes | The program to start: a name found on a limited PATH, or an absolute path. Empty is refused: an agent with no command never runs. |
+| `agent.args` | no | Up to 32 arguments. |
+| `agent.cwd` | no | `"task"` (default: the task's folder) or `"plugin"` (the plugin's own folder). |
+| `agent.env` | yes | 1 to 32 variable names: the only environment the agent may see. |
+| `agent.secrets` | no | A subset of `env`: the variables whose values are secrets, marked on the sheet. Values always come from Ducter's key store. |
+| `agent.mcp` | no | Up to 8 MCP server names Ducter offers, granted by name on the sheet. |
+| `agent.acp` | yes | `{ "prefer": "v2" | "v1", "fallback": true | false }`. `fallback` defaults to false; when true, the other version is offered on a fresh start. |
+
+### The connector's manifest
+
+`ducter-plugin.json`, format `ducter-plugin/2`:
+
+| Field | Needed | What it is |
+|---|---|---|
+| `format` | yes | `"ducter-plugin/2"` |
+| `id` | yes | As for a look. |
+| `kind` | yes | `"connector"` |
+| `version`, `name`, `author`, `ducter` | yes | As for a look. `name.en` is what the account is called in Settings. |
+| `connector.mcp.url` | one of these | The MCP server's address: `https`, or `http` on this computer only; no user, key, query or fragment. |
+| `connector.mcp.command` | one of these | A server your plugin ships: `["bun", "server.ts"]` or `["./bin/server", …]`, up to 32 parts. |
+| `connector.auth` | yes | `"none"`, `"token"` (a key the person gives) or `"oauth"` (the server's sign-in page; not for a server your plugin ships). |
+| `permissions.network` | for `url` | Must name the host of `connector.mcp.url`. For a server your plugin ships, the hosts it may reach; leave it out and it never goes online. |
+| `permissions.files.read` | no | Only for a server your plugin ships: the paths it may read besides its folder. A connector at a `url` reads no files. |
 
 ## Publish your plugin
 
@@ -380,7 +598,12 @@ Going back to the version before an update (`ducter plugin rollback <id>`) is co
 | `a v1 manifest is an importer, not a theme` | `check` reads looks only today. Test an importer as in [Test it](#test-it). |
 | `kind "importer" is not a theme` | The same, for an importer written in the newer format. |
 | `kind names what the plugin is` | Add `"kind": "theme"`. |
-| `kind "ui" is reserved …` (or `connector`, `source`) | Those kinds are coming soon; only looks and importers install today. |
+| `kind "ui" is reserved …` (or `channel`, `memory`) | Those kinds are coming soon. |
+| `permissions.network must name connector.mcp.url's host` | Add the server's host to `permissions.network`. |
+| `connector.mcp.url must be https` | Use the server's `https` address; `http` works only for a server on the same computer. |
+| `connector.mcp.command runs on Ducter's own Bun … never one from PATH` | Start your server with `"bun"` or a program inside your folder (`"./…"`). |
+| `connector.mcp.command: … isn't in the plugin's folder` | The script or program the command names must be a file in the folder. |
+| `blocked` when you add it | Ducter couldn't start your server in its sandbox: on Linux, install bubblewrap (`bwrap`); or a file changed after it was added. |
 | `kind must be importer or theme (others are reserved)` | Use `"theme"` for a look. |
 | `unknown manifest key "…"` | A typo, or a field Ducter doesn't read. Check the name against [The look's manifest](#the-looks-manifest). |
 | `unknown theme key "…"` | `theme` holds only `file`. |

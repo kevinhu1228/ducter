@@ -25,20 +25,21 @@ On the left is a row of tabs; the one you pick shows on the right. Settings open
 
 | Tab | What's in it |
 |---|---|
-| **Overview** | Your partner telling you how everything stands, and your computers |
+| **Overview** | Your partner telling you how everything stands: what needs you first, then the tabs (on a Mac the few facts about your partner with each taking you to its tab) |
 | **Partner** | Its name, what it thinks with, who does the tasks, a pasted API key, what happens when a limit runs out, how it talks, what your AI agents keep, and what it does on its own or asks you first |
 | **Memory** | What it remembers about you, and Nowledge Mem: its version and updates |
 | **Agent messaging** | Your Claude Code, Codex or pi handing it work, and it asking them (shown if you use them yourself) |
 | **Notifications** | When I come to you, quiet hours, and how long it waits if you don't answer |
 | **Accounts** | The mail, calendars and other accounts it can read |
 | **Passwords & cards** | Sign-ins, cards, your details and keys, for signing in, paying and filling in addresses; locked on your computer |
-| **Look and sound** | The look, light or dark, the menu bar, the window's language, Details in the conversation, the intro's sound, voice |
+| **Look and sound** | The look, light or dark, the menu bar, the window's language, Details in the conversation, the sound on open, voice |
 | **Where it runs** | Which computer Ducter runs on, stopping it, data and logs, and Remove Ducter |
 | **Updates and about** | The version, updates, help links and credits |
 
 On a phone, tap the grid at the top right and then **Settings** (or your partner's name at the top of the conversation):
-Settings opens with the same overview at the top (your partner's few lines and your computers), then a list of the same sections (**Partner**, **Memory**, **Notifications**, **Accounts**, **To-do sources**, **Import**, **Your devices**, **This phone**), and tapping one opens
-it. **This phone** (**This computer** in a browser on a computer) holds what is this device's own: **Light and dark** (**Follow the system**, **Light** or **Dark**), **An opened task** (**Comfortable** or **Compact**),
+Settings opens with the same overview at the top (your partner's line, and what needs you when something does), then a list of the same sections (**Partner**, **Memory**, **Agent messaging**, **Notifications**, **Accounts**, **To-do sources**, **Import**, **Chat apps**, **Passwords & cards**, **This phone**, **Plugins**, **Your devices**), and tapping one opens
+it. In a browser window 1000 wide or more, Settings is a page like on a Mac: the tabs as a rail on
+the left, the pane beside it, and no dimmed app behind; below that it is the list. **This phone** (**This computer** in a browser on a computer) holds what is this device's own: **Light and dark** (**Follow the system**, **Light** or **Dark**), **An opened task** (**Comfortable** or **Compact**),
 the language of its screens, Details in the conversation, and reading replies aloud when you talk by voice.
 A small preview at the top shows your partner, a message of yours and its reply as they look here, and
 changes the moment you pick something.
@@ -59,53 +60,74 @@ If nothing matches, your partner says so and offers **Tell Ducter in the convers
 ask it to change something just by saying it. **⌘K** finds the settings you name too, under
 **Settings**.
 
+## Change a setting by saying it
+
+You can also just say it in the conversation: "don't ping me between 11pm and 8am", "stop telling
+me what you notice, I'll ask", "turn off Agent messaging". Your partner changes it and says so in
+one line, and a quiet line under its reply names the setting with **Undo**, there until you say
+something next.
+
+A few things work differently:
+
+- **Light and dark, the language, how compact an opened task is, and reading replies aloud** belong
+  to each device. Say "switch the app to English" and the screen you said it on changes, with
+  **Undo** under the reply; on your other devices the same line offers it, like **Use English on this
+  one**, for a tap.
+- **Turning Agent messaging on** lets your other agents reach your partner, so it is never changed
+  from words alone: a card asks, and only your tap turns it on.
+- **Sign-ins, keys, cards, chat apps and plugins** are yours to set up. Your partner says so, and
+  **Open in Settings** under its reply takes you right to the row.
+
 ## Overview
 
-Settings opens with your partner telling you, in a few lines, how things stand: where it runs, what it
-thinks with, which accounts it reads (and that anything sent or paid asks you first), what it
-remembers, and where else you can reach it (your chat apps, and your own agents that can reach it,
-such as **Your Codex, Claude Code**). Click a line to open its tab. When something needs you
+Settings opens with what needs you first. Your partner says so in one line (with a little flag
+when something does, or **All's well. I'm right here.**), and what needs you comes right under it,
+each with a button that takes you to where you fix it. Then come the tabs. On a Mac the few facts
+are underneath instead — where your partner runs, what it thinks with, which accounts it reads,
+what it remembers, and where else you can reach it — and each line takes you to its tab. When something needs you
 (a source of accounts that can't be reached, Nowledge Mem closed, signed out, out of reach or too
 old, a connection problem that stops your agents reaching your partner, a newer Nowledge Mem for one
 of your AI agents that can be updated from here (with the computer's name when it isn't the one your
 partner runs on, or you have more than one), updates ready), your partner raises its little flag,
-says so first, and gives you a button that takes you to where you fix it. When all is well it simply
-says **All's well. I'm right here.**
+says so first, and gives you a button that takes you to where you fix it.
 
-Updates ready start with one tap, right there. A newer Nowledge Mem for one of your AI agents opens
-**Memory**, where the row asks you first and then updates it on that computer (any AI signed in
-there does it); the page's head is the same line, and the row carries the one **Update**. When the app
+Updates ready start with one tap, right there. A newer Nowledge Mem for one of your AI agents is
+updated right on Overview: **Update** asks you first what it will do and on which computer, then
+updates it there (any AI signed in there does it), reads **Updating…** while it runs, and your
+partner says **Updated to 0.7.37; start Claude Code again to use it** when it's done. On **Memory**
+the same update is the first row under the page's head while it waits. Any other button that takes
+you to another tab opens it on the very row you need, in view and briefly highlighted. When the app
 is closed, **Remembered** on Overview says **Nowledge Mem isn't open**, never **Not connected yet**,
 and a connection problem on Agent messaging is named here too, with a way to that page. What
 Nowledge Mem itself isn't sure about never asks for your
 attention here; it waits quietly on the **Memory** page.
 
-Under it, **Your computers and phones** shows each computer, phone and tablet as a little clay
-picture with what it is to your partner (**Ducter runs here**, **Does tasks for Ducter**, **Reaches
-Ducter anywhere**) and what it is doing now (**2 tasks under way**, **Asleep**, **Connected now**).
-The computer Ducter runs on says your conversation and memory are there. Click one to open
-**Devices**.
-
-**Where your accounts are** shows each place your accounts come through (OOMOL, for example): the
-accounts it brings, that your mail, calendars and messages pass through it, and what your partner
-may do with them: read and draft on its own, and ask before anything goes out or costs money.
-
-Every other tab starts the same way: your partner says, in one sentence, what is true there right
+Your computers and your accounts have their own tabs — **Devices** (on the phone, **Your devices**)
+and **Accounts** — with the same clay pictures and marks. Every tab starts the same way: your partner says, in one sentence, what is true there right
 now ("I'm keeping an eye on 7 accounts…"), and anything on that tab that needs you comes right under
 it.
 
 ## Partner
 
 At the top is your partner, its name and one line: where it lives and what it thinks with
-("Runs on hel, thinks with Codex").
+("Runs on hel, thinks with Codex"). Below it the pane is three tiers: the partner itself, then
+one card each for **What I think with** and **Who does the tasks** (each collapsed to its one
+line of how it stands; open a card to change it), then the rows for a home with AI agents of its
+own behind **More** — shown only once an AI agent is signed in.
 
 - **Its name.** Click **Rename**, type a new name, and press Return. The new name shows at once
   in every window and on your phone.
-- **What I think with.** The AI agent your partner itself runs on (Claude Code, Codex,
-  DeepSeek Harness or pi, whichever are signed in there), with how much of its limit is left. When
+- **What I think with.** One card that says the AI agent your partner itself runs on and its
+  model (Claude Code, Codex, DeepSeek Harness or pi, whichever are signed in there). Open it to
+  switch the agent, the model or how hard it thinks; the card's one line says only the model,
+  never the quota — that is said once, on the **Who does the tasks** card. Under
+  it, **Where this week's allowance went** shows what used it up, when something has: the AI
+  agents' shares of this week's use said in words (**Claude Code took 62%**, never a bare number
+  that could read like a limit left), then the three tasks that used the most, each opening its
+  task, and the tray's own **More** folds the rest. When
   you haven't picked one, your partner uses Claude Code if it is signed in, else Codex, else
   DeepSeek Harness, else pi. When the one it thinks with runs out of its limit, another signed-in
-  one answers meanwhile and this row says which, why, and when it goes back; with no other, it
+  one answers meanwhile and this card says which, why, and when it goes back; with no other, it
   says when your partner answers again. With Claude Code, pick **Opus** or **Sonnet**; the line under the
   choice says what the one you picked is like (Opus thinks the deepest, Sonnet answers faster);
   with DeepSeek Harness, or pi signed in to DeepSeek, pick DeepSeek's **V4 Pro** (smartest) or
@@ -115,14 +137,33 @@ At the top is your partner, its name and one line: where it lives and what it th
   takes over from your next message. On every one of them your partner only reads and decides: it
   can't change your files or run commands itself; that is what its tasks do. Where the model offers
   levels, **Effort** sets how hard it thinks (**Default** is the model's own). With more than one
-  partner this group is called **What partners think with by default**: your first partner and every
+  partner this card is called **What partners think with by default**: your first partner and every
   partner you haven't given its own use it.
-- **Who does the tasks.** One line says how your partner picks: the best fit with the most limit
-  left, or the one your rule names. Each signed-in AI agent is a row with its limit; with two or
-  more, each has **Use it for tasks** (on unless you turn it off). One paid per use says so. With
-  only one, the line says every task goes to it.
+- **Who does the tasks.** One card that says how your partner picks: the best fit with the most
+  limit left, or the one your rule names. Each signed-in AI agent's limit is said once, on this
+  card, one agent per line, with the agent's name. Open it to see each agent: with two or
+  more, each has **Use it for tasks** (on unless you turn it off); one paid per use says so, and one
+  that can't keep your own setup out of web pages (Antigravity, for one) says **Doesn't work on web
+  pages** until you turn on its **Work on web pages too**, on its row on **Your devices**. Turned on,
+  it browses for you in Ducter's own browser with your own MCP servers, skills and hooks still
+  loaded, and when you pick it for a task that reads web pages, it takes it. If
+  turning one off leaves no AI agent that can work on web pages, your partner says so right there
+  and names the ones to turn back on. With only one, the line says every task goes to it.
+- **Another account.** If you have a second Claude Code or Codex subscription, open **Who does
+  the tasks** (or the agent on **Your devices**) and tap **Another Claude Code account** (or
+  **Another Codex account**). The agent's own sign-in opens right there; sign in with the other
+  account. It then has a row of its own, with its email, its own limit and its own **Use it for
+  tasks**, and your partner counts it as one more place to put a task. When one account's limit
+  runs out, the task carries on on the other one, in the same conversation, and the task says so.
+  **Remove** on its row forgets it. For now this is for the computer Ducter lives on; other
+  computers are coming soon.
+- **More.** The rows for a home with AI agents of its own rest behind this one card, shown only
+  once an AI agent is signed in: **Task rules**, **New tasks start**, **When a limit runs out**,
+  **What your AI agents keep**, **On my own, or ask you first**, and **Your own agents can hand me
+  work too**. Each row says where it stands before you open it (**I pick for each task**, **I ask
+  before sending, signing in, paying, or anything that can't be undone**), and opens in place.
 - **Your rules.** Say a rule in the conversation, like "backend work on Codex", and your
-  partner repeats it back and keeps it. Your rules are listed under Who does the tasks;
+  partner repeats it back and keeps it. Your rules are listed under **More › Task rules**;
   **Remove** asks once, then drops one, and your partner says what will now happen: it won't go by
   that rule any more. A rule can also say what not to use ("don't use Claude Code for hotels and
   flights"): that AI agent then never takes that kind of work unless you ask for it on one task.
@@ -168,6 +209,12 @@ At the top is your partner, its name and one line: where it lives and what it th
   Español and more under **Other language…**) and it always answers in that one. Ducter's own
   screens are in Chinese or English for now; a task's results are shown in the language you
   talk in. Under the choice, a short reply from your partner shows how it sounds in that language.
+  If you ask in the conversation ("keep this in Brazilian Portuguese"), it sets this for you.
+- **Languages you write in.** The languages you use, for example Português (Brasil) and English. With
+  nothing set they are guessed from what you've written and your screen's language. Ducter only
+  chooses among them when it reads a short message or one without accents, so "voce esta" stays
+  Portuguese, and a result your task wrote in any of them is shown as it is. Pick them yourself
+  from the list, or choose **Guess from what you write** to go back.
 - **What your AI agents keep.** **Read what they keep**: lists the conversations you had in Claude
   Code, Codex and pi on your home computer in Past tasks, and lets your partner find what to pick up
   when you ask it to look. Tap **How it works** under the switch to see exactly what is read: only
@@ -182,7 +229,12 @@ At the top is your partner, its name and one line: where it lives and what it th
   back**. You don't have to say it: a question about one of these comes with **Always do this** beside
   its Go (**Always post** on a review round's), which does this one now and stops asking about that
   kind in that GitHub account or organization; it shows as **You tapped “Always do this”** with the
-  day. Say Go to the same kind twice in two weeks and the next question offers it first. The same works for the steps a task takes on its own pull request: rerunning its checks,
+  day. Say Go to the same kind twice in two weeks and the next question offers it first. A change in one of
+  your accounts that stays in your own data (adding a to-do to your own list, say) works the same way, one
+  action in one account at a time: it is then done, and one line afterwards tells you what was done. The row
+  says whether **Done for you** can undo it. Anything that reaches other people (a mail, a message, a post)
+  keeps asking, and so does anything your partner was asked to do by something it read. You can also say
+  an action should never run ("never share my lists"): it shows as **“…” never runs**, with **Take back**. The same works for the steps a task takes on its own pull request: rerunning its checks,
   commenting on it, pushing its own branch. Say it about one task ("get this PR to mergeable, don't
   ask me about these") and it holds for that task only (**Only in "…"**) until the task ends. When a
   task then asks about such a step, your partner answers it for you: the question reads **Went ahead,
@@ -193,6 +245,12 @@ At the top is your partner, its name and one line: where it lives and what it th
   time, one line says so with the links; after that every one is in Done for you. Work that isn't
   verified yet gets no pull request: it says what is left. Merging, and anything on your default
   branch, still stays yours.
+- **Answered as you said.** When a task asks something you already answered (in the conversation,
+  in its thread, or in a rule you kept), your partner answers it in your own words. The question
+  reads **Answered as you said** with your words under it and **Take back**. Take it back and the
+  question comes back to you, and the task is told. It never answers a payment, a deletion, skipping
+  a check, or an OK that has to be yours, and it is listed in **Done for you**. It is on from the
+  start; turn it off under **On my own, or ask you first** (on the web and the phone for now).
 
 ### More than one partner
 
@@ -201,7 +259,7 @@ the family. With one partner, **Your partners** is the last group on the Partner
 more, it comes first. Each has its own name, look, colour, conversation and memory, and none of them sees the
 others' conversations. Your computers, accounts and **Tasks** are shared, and **Needs you**
 counts for all of them. Tasks shows every partner's tasks, whichever partner you're talking to:
-each task, routine and standing job carries the small figure of the partner that started it, in
+each task, routine and Auto carries the small figure of the partner that started it, in
 that partner's shape and colour, and an opened task says which partner gave it the work.
 
 - **Make one.** Tell your partner ("make me another partner for things at home, call it Home"), or
@@ -215,7 +273,7 @@ that partner's shape and colour, and an opened task says which partner gave it t
   more than one, **Your partners** lists them the way a messaging app lists its chats: each with
   its figure, its name, the last thing said, and a number when something of theirs waits on you.
   On a computer the list sits at the left of the conversation (a narrower window keeps each
-  figure with its name under it); click one, or press ⌥⌘1 to ⌥⌘4, or find it with ⌘K. On a phone, tap
+  figure with its name under it); click one, or press ⌥⌘1 to ⌥⌘4 (in the order you give them), or find it with ⌘K. On a phone, tap
   the little faces of your other partners at the top left of the conversation (or swipe in from the
   left edge) to see them all; the number on them is what waits on you with the others. Tap one to
   talk to it. Switching is instant: each conversation comes back where you left it, with what you
@@ -225,20 +283,50 @@ that partner's shape and colour, and an opened task says which partner gave it t
   A notification about another partner's question opens that partner. Each device remembers which
   partner it shows. The first time you open a new partner, it tells you who it is and what it looks
   after.
+- **Put them in your order.** Drag a partner by the dots at the end of its row in **Your
+  partners**, or drag a row in the list beside the conversation (on a phone, hold it a moment
+  first). Your first partner can go anywhere. The order is the same on all your devices, and
+  ⌥⌘1 to ⌥⌘4 follow it. With the keyboard, hold Option (Alt) and press the up or down arrow to move the row you're on.
 - **Pass something on.** Say it to the partner you're talking to ("tell Home to remind me about the
   vaccine on Saturday"). It goes into that partner's conversation as your words, with **Passed on
   by …** over them, and that partner answers there. Nothing else of the conversation goes along.
-- **Change or remove one.** In **Your partners**, each partner shows as the figure it has. Press
-  **Change** under its name to rename it, edit what it looks after, or pick another figure (**How
-  it looks**) or colour; a new figure or colour takes at once, and it tells you it's still itself.
-  **Save** closes it again. Your first partner can change its figure too, even when it is your only
-  one. **Remove** sits at the far end of the same open row, across from **Save**, and asks once. Its conversation is kept, and your first partner takes over its tasks.
+- **Change or remove one.** In **Your partners**, each partner is one row: its figure, its name,
+  and one quiet line saying what it thinks with. The one you're talking with says **Talking now**
+  and every row has a chevron at its end. Click the row itself to rename it, edit what it looks
+  after, or change its look: under **How it looks**, **Change look** shows the figures and colours,
+  and a new figure or colour takes at once, and it tells you it's still itself. Click its figure
+  there to **See it large**: its six moments on a light and a dark background, one after another
+  with ← and →; nothing changes. **Save** closes it again. Your first partner can change its
+  figure too, even when it is your only one, and its quiet line says **Default** (what new
+  partners get by default). **Remove** sits at the far end of the same open row, across from
+  **Save**, and asks once. Its conversation is kept, and your first partner takes over its tasks.
+- **A figure of your own.** Besides the six, a partner can wear a figure you or your agent drew:
+  run `ducter partner kit` to read what a figure folder holds, then `ducter partner figures add
+  <folder>` and give a partner that figure in its partner file (`ducter partner import`). The Mac
+  app and the web show it everywhere a partner's figure appears. If the folder has no picture for a
+  moment (at work, needs you, waiting, done), its resting picture shows with that moment's small
+  mark on its shoulder. Under **Change look**, **Your figures** come first, by their own names, above
+  the six (**Built-in figures**): pick one of the six and yours stays there, so you can pick it back. A figure that keeps its own colours
+  has no colour to pick. While a folder can't be used, the pebble stands in.
+- **Have one drawn.** Say how it should look ("make me a research partner, a little clay owl").
+  Your partner gives the drawing to one task, done by an agent that can make pictures (Codex or
+  Antigravity). When it's ready, one card in the conversation shows it in each of its moments,
+  with its name, what it looks after and how it talks, and asks whether to add it. **Add it** puts
+  it on your list and opens its conversation; **Not now** leaves the drawing with the task, so you
+  can ask for changes there and add it later. Nothing is added until you tap. With eight partners,
+  the card says so and offers no Add.
 - **Give one its own AI.** Under each partner's name a line says what it thinks with; one you
-  haven't set says **Thinks with the same as** your first partner. **Change** on its row shows
+  haven't set says **Same as** your first partner. Opening its row shows
   **Thinks with**: keep **Same as …**, or pick another signed-in AI agent, then its model and
   **Effort**. Its conversation, memory and replies run on it from its next message; its tasks are
   still picked as **New tasks start** and your rules say. You can also just say it to any partner:
   "Have Ma think with Opus".
+- **Send one's tasks to its own AI.** With two or more AI agents signed in, opening another
+  partner's row also shows **Tasks go to**: keep **Same as New tasks start**, or pick an agent, and
+  that partner's tasks go to it from then on. An AI agent you name for one task, and a rule of yours
+  for that kind of work, still come first. Kimi Code CLI and OpenCode work only when you ask, so
+  anything that partner has on a timer or on repeat goes to another AI agent, and the task says why.
+  Saying it works too: "Ma's tasks all go to Antigravity".
 
 Chat apps (Telegram, Slack, Feishu / Lark, WeChat, iMessage) talk to your first partner for now.
 
@@ -268,8 +356,8 @@ computer.
   switch. Its tasks use memory too, through your Nowledge Mem plugin. Off, it neither recalls nor
   notes anything, in the conversation or in its tasks; what it noted stays. When a task starts
   with a few memories, its page says so in one quiet line under your brief, **Brought n memories**;
-  open it to see the titles, open one in **Memory**, or tap **Correct this memory** to ask your partner
-  to correct it; the partner saves the right version in place of that exact memory, so the next task
+  open it to see the titles, open one in **Memory**, or tap **Correct this memory** to fix its words
+  right there; Nowledge Mem keeps the right version in place of that exact memory, so the next task
   and every other AI tool read the corrected one.
 - **What I know about you** groups what Nowledge Mem holds about you: **How you like things**,
   **What you decided** and **What it knows**, the newest of each first. What you told it is the usual source, so those lines
@@ -279,10 +367,13 @@ computer.
   is retired, whoever wrote it, and the row waits for Nowledge Mem before the partner says **OK, it now
   reads "…"**. A memory you fixed says **Fixed Nov 28** quietly on its row; open it and you also see
   what it said before, who wrote the original and when. **Forget** asks first and reaches Nowledge Mem, so your other AI tools won't recall it
-  either (it is hidden, never deleted), and the partner says **OK, forgetting "…"** once Nowledge Mem
-  agrees. If Nowledge Mem didn't take a change (its sign-in lapsed, it can't be reached, or it refused),
-  one line says which right under the row, the memory stays exactly as it was, and the line tells you the
-  one way through. **Search what it remembers** finds one thing. **Ask {name}
+  either (it is hidden, never deleted; a Nowledge Mem that can't hide a memory deletes it instead, since
+  you asked for it gone), and the partner says **OK, forgetting "…"** once Nowledge Mem agrees. If Nowledge
+  Mem didn't take a change (its sign-in lapsed, it can't be reached, it refused, or this Nowledge Mem can't
+  do that yet), one line says which right under the row, the memory stays exactly as it was, and the line
+  tells you the one way through. On a Nowledge Mem that can't retire the old memory yet, **Fix** changes
+  the memory's own words instead, so there is still only one; if an extra copy is ever left behind, the
+  line says so and which one to delete. **Search what it remembers** finds one thing. **Ask {name}
   what it remembers about you** goes back to your conversation with that question ready to send; your
   partner answers in a few lines of its own, and you can tell it what's wrong there. Under that answer,
   one quiet line opens **Memory** with the whole list, where you can fix or forget any of it.
@@ -290,26 +381,39 @@ computer.
   you corrected says **Fixed Nov 28** there too; tap it to see what it said before, who wrote the
   original and when.
 - **Nowledge Mem isn't sure about n things** is one quiet row for what Nowledge Mem couldn't settle while
-  tidying your memories. It never asks for your attention; **Look** opens it. Each is two memories that
-  **seem to disagree** (**The later one holds**, **The earlier one holds** or **Both hold**) or a rule it
-  **learned from how you work** (**Use it** or **Not this**), with your partner's suggestion and why, read
-  from what the two memories say. **Take the suggestions** answers them all; any one can be answered
+  tidying your memories. It never asks for your attention; **Look** opens it. Your partner reads every
+  pair first: when one memory simply replaces the other (a newer number, a corrected detail), it settles it
+  the way Nowledge Mem suggested and lists it in **Done for you**, with **Undo**; when both hold, it leaves
+  them to Nowledge Mem. What reaches you is two memories that **disagree**, with one line on what differs
+  (**The later one holds**, **The earlier one holds** or **Both hold**), or a rule it **learned from how you
+  work** (**Use it** or **Not this**), with your partner's suggestion and why. **Take the suggestions** answers them all; any one can be answered
   differently. No answer is fine too: after a while Nowledge Mem leaves them as they are. Other
   suggestions, like ways of working worth keeping as a skill, stay in Nowledge Mem. When nothing is
   waiting, the row isn't there.
+- **Let your other AI tools find what we talk about** (off unless you turn it on): after each part of
+  your conversation, its summary goes to your Nowledge Mem, so your other AI tools can find it; the
+  chat itself never does, and a part with someone else's words or anything like a key stays in
+  Ducter. Only parts from after you turn it on go. Off, nothing more goes; what is already there
+  stays in Nowledge Mem until you delete the conversations from Ducter there.
+- **Let your other AI tools know what I'm working on** (off unless you turn it on): each morning, and
+  when something starts waiting for you, your partner keeps a few lines in your Nowledge Mem saying
+  what it is doing, what waits for you and what just finished, by task name only. Your other AI
+  tools that read Nowledge Mem when they start, like Claude Code or Codex, see them. Nothing else in
+  your Nowledge Mem changes. Off, the lines say they are out of date. If your Nowledge Mem is too old
+  to keep them, the switch says so: update Nowledge Mem first.
 - **What all your AI tools follow** lists the rules in Nowledge Mem that every AI tool connected to it
   reads at each new conversation, your partner included. **Turn off** asks first.
 - **Your other AI tools share this memory** says which tools, like Claude Code, Codex or Cursor,
   wrote to the same Nowledge Mem this week and how many working notes. Those notes are about their
   work, not about you, so they aren't listed; your partner can still recall them.
 - **Nowledge Mem** says it is connected, **Where it's kept** (Nowledge Mem Cloud, the Nowledge Mem
-  app on one computer, or your own Mem server) and **Its name** there, with how many memories Nowledge Mem holds in all and **Open Nowledge Mem**: for Nowledge Mem Cloud that opens its website; for the app on a computer it opens the app there, and for your own server it opens that server's page (with no page to open, there is no button). When a newer Nowledge Mem is
+  app on one computer, or your own Mem server) and **Its name** there, with how many memories Nowledge Mem holds in all, and the row's **View** opens Nowledge Mem itself: for Nowledge Mem Cloud that is its web app, where your memories are; for the app on a computer the button opens the app there, and for your own server it opens that server's page (with no page to open, there is no button). When a newer Nowledge Mem is
   out, a row says so with **Update** (your sign-in and your memories stay as they are), and the
   Settings entry for Memory says it too. **Details** shows the exact computer, version, identity,
   space and, on your own server, its address, for when you need help. When Nowledge Mem is in one of your AI agents twice, its row
   says so with **Keep one**; if that didn't work last time, the row says **Last try: …** with
   **See the task** and **Try again**, and disappears once one copy is left. When you use agents of
-  your own, **Your other agents reach {name} through it too** leads to **Agent messaging**. When
+  your own, **Your other agents reach me through it too** leads to **Agent messaging**. When
   Nowledge Mem's sign-in stopped
   working, it can't be reached, or it is too old, this group comes first on the page, with its one
   button (**Sign in**, **Check again** or **Update**), right under the line that says so. While that
@@ -317,27 +421,37 @@ computer.
   top: its row waits under the sign-in, after it. When it is
   too old to say how it is, **Update** fixes it if Ducter can update that copy; otherwise the line
   names the computer where it has to be updated. With no place only you read, the line says so and
-  **Check again** reads Mem again after you make one. If Nowledge Mem shows several places only you
-  can see and marks none as the default, that step lists them as quiet rows, each with a fact that
-  tells it apart (how many memories it holds, when it was last written, who can see it, or a short
-  id): pick one, and your agents reach your partner there. A place that later disappears from the
-  list asks you again. On your own Nowledge Mem server with a Local
+  **Check again** reads Mem again after you make one. Nowledge Mem's own answer is the place, so
+  the step is done without asking: it says one line, **Your agents reach me in “{place}”**, with
+  **Switch place** behind it, and the list of the other places appears only after **Switch place** (or when
+  Nowledge Mem gives no answer at all) as quiet rows, each with a fact that tells it apart (how many
+  memories it holds, when it was last written, who can see it — a private one is just “only you” — or
+  a short id): pick one, and your agents reach your partner there. A place that later disappears
+  from the list asks again. On your own Nowledge Mem server with a Local
   Bridge (its command-line tool on this computer 0.10.126 or later), the partner reads the place
-  you picked there and answers in the place a message came from; disconnecting stops only this
-  computer, not your other computers or the mailbox on the server. With an older command-line
+  you picked there and answers in the place a message came from. The line under the switch says what
+  turning it off reaches: with a 0.10.127 command-line tool, Nowledge Mem stops passing messages to
+  this computer and your other computers carry on; with 0.10.126, only this computer stops. With an older command-line
   tool the line says this computer needs the update first, with **Update**; memory keeps working.
   A server that doesn't offer agent messages yet says **This Nowledge Mem server doesn't offer
   messaging yet**, and **Check again** looks once it does. Until
   then, if you ask about something you told it before, it says it can't look back right now rather than
   acting as if it forgot.
-- **Also keep files I make in Nowledge Mem**, off until you turn it on: when a task is done, the
+- **Also keep files I make in Nowledge Mem**, on unless you turn it off: when a task is done, the
   reports and documents it made (PDFs, documents, sheets, slides, Markdown and text) go to a folder
   named **Ducter** in your Nowledge Mem (in your own space there, the one only you read; if Nowledge
   Mem would put them where others read too, nothing goes until you choose once, under a file), so
-  your other AI tools find them too. Logs, code and
+  your other AI tools find them too. If Nowledge Mem can't be reached just then, Ducter tries again
+  by itself later. Logs, code and
   screenshots don't, nor any file with what looks like a key or password in it. A newer version of
   the same file becomes its next version there, never a second copy. If one couldn't go (its
   sign-in had stopped working, say), the line under the switch says which and why.
+- **Where files are kept**, once you have kept a file (or turned the switch above on): the space in
+  your Nowledge Mem those files go to, by its name there, and who can read it. If Nowledge Mem would
+  put them where others read too, **Switch place** asks the same question as under a file (**Only
+  me** or **Put it in “{space}”**), so a wrong tap the first time is one tap to undo. A change is for
+  files you keep from then on: files already kept stay where they are, and the line after the change
+  says so. If Nowledge Mem can't be reached, the row says that, with **Try again**.
 - The same group also names any of your AI agents, on any of your computers, whose Nowledge Mem
   is worth a tap: **Claude Code on Mac mini**, "Nowledge Mem 0.7.34; 0.7.37 is out", with **Update**;
   or "Nowledge Mem is in twice: 0.1.10 and 0.1.53", with **Keep one**. Each asks first what it will
@@ -359,13 +473,19 @@ computer.
   your partner's memory doesn't need it.
 - Without [Nowledge Mem](https://mem.nowledge.co), your partner still remembers your
   conversation on its own. The **Nowledge Mem** group then says what Nowledge Mem adds and shows its
-  setup as a short list of steps, each saying how it stands right now: **Nowledge Mem is installed**
+  setup as a short list of steps under its name, each saying how it stands right now: **Installed**
   (on which computer, which version), **Signed in** (and where it keeps things), **Kept where only you
-  can see it**, and **In Nowledge Mem I'm** your partner's name. The next step not done has the one
+  can see it**, and **In Nowledge Mem I'm “…”** with your partner's name. The next step not done has the one
   thing to do on it: **Install** (one tap puts it on the computer Ducter runs on), a line to copy and
-  run when a small tool is missing, or the sign-in: paste what Nowledge Mem copies when you click
-  **Generate connect link & copy prompt** under its **Settings › Connectors › Any AI agent**, and tap
-  **Sign in** (it needs a Nowledge Mem account; **Sign up for Nowledge Mem** takes you to its site).
+  run when a small tool is missing, or the sign-in. For the sign-in, **Get a connect link** opens
+  the right place: the Connectors page on Nowledge Mem's site, your own Nowledge
+  Mem server's page, or the Nowledge Mem app. There, under **Any AI agent**, click **Generate connect
+  link & copy prompt**, come back, paste what it copied and tap **Sign in**. On the Mac you don't need
+  to paste: when you come back with the link copied, tap **Sign in with the link you just copied**, or
+  **No thanks** to leave it. The Mac only looks at what you copied when you come back to this step,
+  and only to see whether it is a Nowledge Mem link; it never signs in until you tap, and it keeps
+  nothing. The sign-in needs a Nowledge Mem account (**Sign up**, at the end of that line, takes you to
+  its site).
   The steps after it stay grey until their turn. Already use the Nowledge Mem app? Open it on that
   computer and your partner finds it.
 - The steps look again by themselves when you open the page and when you come back to it, so
@@ -388,13 +508,15 @@ grows with them; **Done fixing** sends your corrected words back to Nowledge Mem
 old memory, so every other AI tool reads the new one, and **Cancel** leaves it as it was; the card
 waits for Nowledge Mem, and a refusal says why with the one way through), **Forget** (it asks first;
 forgetting reaches Nowledge Mem, so your other tools won't recall it either) and **Open in
-Nowledge Mem**. Once Nowledge Mem answers, its card says **Fixed Nov 28** quietly, and tapping that
+Nowledge Mem** (your own Nowledge Mem, where it lives, as Memory's **View** opens it). Once Nowledge Mem answers, its card says **Fixed Nov 28** quietly, and tapping that
 shows what it said before, who wrote the original and when.
 
 When the answer came from one of your past conversations with another AI tool that Nowledge Mem
 keeps, the line says so: **Remembered your talk with Codex on Nov 12**. Tapping it shows that
-conversation's title and day, and **Open in Nowledge Mem**; the conversation stays with that tool,
-so there is nothing to forget here.
+conversation's title and day, the lines the answer leaned on with who said each (you or the tool),
+and **Open in Nowledge Mem**. The conversation stays with that tool, so there is nothing to fix or
+forget here; **Don't show this again** takes the line away, and the conversation is still in
+Nowledge Mem.
 
 ### What it noted, in the conversation
 
@@ -409,17 +531,17 @@ it's back**, and it does, by itself. If Nowledge Mem refuses to take one back, t
 taken back, so it won't say it forgot; you can try again or change the memory in **Memory**.
 
 Once a week, in the first morning note of the week, one line offers to show what it noted about you
-in the last seven days. **Have a look** opens **What I learned this week**: mark a line **Right**,
+in the last seven days. **View** opens **What I learned this week**: mark a line **Right**,
 **Fix** its words (the fix goes back to Nowledge Mem), or **Forget** it.
 
-## Talk with your other agents
+## Agent messaging
 
 Any agent of yours connected to Nowledge Mem, such as Claude Code, Codex or Grok Build (in a
 terminal, a desktop app or your editor), can message your partner through Nowledge Bridge, and
-your partner can message it back. **Talk with your other agents** is where that lives: your agents
-hand your partner work, or send it what needs your call, and your partner asks them things for you.
-It shows in Settings, as **Agent messaging**, once Ducter sees you use such an agent; otherwise the
-end of the **Partner** page has one line, **Have a look**, that opens it.
+your partner can message it back. **Agent messaging** (its full name is **Talk with your other
+agents**) is where that lives: your agents hand your partner work, or send it what needs your call,
+and your partner asks them things for you. It shows in Settings once Ducter sees you use such an
+agent; otherwise the end of the **Partner** page has one line, **View**, that opens it.
 
 They find each other through Nowledge Mem, which is free; an agent joins in once Nowledge Mem's
 plugin is in it. If Nowledge Mem isn't on your computer yet, the page puts it in and signs you in,
@@ -430,12 +552,17 @@ Your partner speaks first at the top of the page, saying how things stand now, f
 **Codex and I talk both ways; Claude Code is one step away.** When one of your agents can hand your
 partner work but your partner's answers can't get back to it yet, the same step waits for you on
 Settings' **Overview**. The picture at the top shows who they are: agents connected to Nowledge
-Mem. Then comes the one switch, **Let them reach {name}**, and under it what it gives you: they can
-hand {name} work and ask it things, {name} asks them for you, and anything that needs your call shows
-up in your conversation. A message {name} sends one of them for you says quietly beside its time
+Mem. Then comes the one switch, **Let them reach me**, and under it what it gives you: they can
+hand your partner work and ask it things, your partner asks them for you, and anything that needs
+your call shows up in your conversation. A message {name} sends one of them for you says quietly beside its time
 whether it arrived and whether it has been read: **Delivered** while nobody has opened it, **Read**
 once someone has, and **2/5 read** in a Space with several people. When Nowledge Mem has no read
 receipt for it, nothing is shown rather than a guess.
+
+If you named one of those sessions in its own terminal, your partner can ask that exact session: the
+card names it by your name for it, and the answer comes back in your conversation. If Nowledge Mem says
+that session can't receive right now, the card says **It can't receive right now; it'll see this when
+it's back** before you tap Send; when Nowledge Mem doesn't say, the card adds nothing.
 
 When a connection can't be made, the page says what you can do in your own words, as a title and one
 line: this sign-in can't act as you yet, this connection is bound elsewhere, Nowledge Mem can't take
@@ -454,6 +581,12 @@ again once you make one. If Nowledge Mem shows several places only you can see a
 default, the step lists them as quiet rows, each with a fact that tells it apart (how many memories
 it holds, when it was last written, who can see it, or a short id): pick one, and your agents reach
 your partner there. A place that later disappears from the list asks you again.
+
+Under the Nowledge Mem card the page also says when the last message arrived, in words (**Last message
+arrived 3 min ago**, or **No messages yet**). If Nowledge Mem won't let this computer read one of your
+places, one quiet row says so, naming your partner and the place, with **Try again** where looking again
+can help. Nothing is revoked or changed from here: when another computer also receives your partner's
+messages, the row's **Keep only this one** is your own tap.
 
 **Your agents** lists each AI tool you use, one row each: its mark, its name, and what it can do with
 your partner, in plain words, with when it last came at the right:
@@ -490,7 +623,7 @@ If Nowledge Mem says your partner's mailbox needs sorting out on its side, one q
 nothing here needs doing: **Details** shows Mem's own code for when you ask for help, and your partner
 picks up again by itself once Mem sorts it.
 
-**Your helpers** lists each helper's address, with **Open** to its page under **Tasks › Looking after**. A helper is a name of yours in Nowledge Mem that your
+**Your helpers** lists each helper's address, with **Open** to its page under **Tasks › Auto**. A helper is a name of yours in Nowledge Mem that your
 agents hand one kind of work to, for example "Nowledge Mem PR babysitter": your agents pass it a pull
 request, and it watches the checks and the reviews, fixes and pushes what it may, and tells the agent
 that sent it when the work can merge. If it can't take something, it says why back to that agent, where
@@ -584,8 +717,8 @@ notifications off it shows where the question waits instead.
 - **When I notice something** (once you have accounts, under **What I find**): how your partner tells you what it
   noticed by itself: **Only urgent**, **Up to 3 a day**, **Whenever useful** (until you choose) or **Only when I
   ask**; see [When I notice something](accounts.md#when-i-notice-something).
-  Under it, **Monthly budget** sets how much each account may use a month to read and judge:
-  **2M**, **4M** (the default), **8M** or **No limit**. When it runs out, your partner says so once
+  Under it, **How much I read a month** sets how much each account may use a month to read and judge:
+  **Light**, **Normal** (the default), **Generous** or **No limit**. When it runs out, your partner says so once
   and offers the one way to raise it; until the month turns it only looks for what's urgent.
   Under it, **What I looked at today** shows, in numbers only, what it looked at, what it read
   closely and why it said nothing about the rest (not urgent, waiting for the morning message,
@@ -602,21 +735,28 @@ On a phone, this page also turns on notifications for that phone and sends a tes
 Your partner can read your Gmail, calendar, Slack, GitHub and other accounts when you ask. If
 you use OOMOL's `oo` and are signed in, it's one tap on **Use these accounts**; otherwise **Add
 one** takes an address and a key. Each place your accounts come from is one group, with a
-row for each app it can read and its switch; tap a row for what it reads, or to stop it reading.
+row for each app it can read and its switch, named by the account (**weyl@example.com**) with the
+service as its mark, so two Gmail addresses never read Gmail twice. When two rows would still read
+the same (one Slack workspace read as Slack and as Slack bot), each says its app under the name. Tap a
+row for what it reads, or to stop it reading.
 Reading just happens; sending or changing anything waits for your Go. If a place your accounts come
-from can't be reached, its first row says so once, with **Try again**, and its apps' marks turn grey
+from can't be reached, its first row says so once, with what it costs and **Try again** (the page's
+first line doesn't say it again), and its apps' marks turn grey
 until it answers. For calls, **Tuwa** says **Ready to call** and today's calls only while it can
 actually call; when it can't be reached right now, its row says **Can't reach Tuwa right
 now** with **Try again**, and a lapsed sign-in says **Sign in again**. All of it is in [Accounts your partner can read](accounts.md). The AI accounts
 (Claude Code, Codex, pi, DeepSeek Harness) live on **Devices**; the last row, **AI accounts**, goes there.
+Calling from your own number is one quiet row: its clay, the title, and **Coming soon** as the
+second line, until that act is built.
 
 ## Passwords & cards
 
 What Ducter uses to sign in, pay and fill in addresses for you: your sign-ins, your cards, your
 details and the keys tasks ask for, kept locked on the computer Ducter runs on. In Chinese it is
 **密码和银行卡**. Under the title your partner says what it keeps for you (*I keep 3 sign-ins, 2 cards and 2
-keys locked for you…*); each sign-in shows its site's first letter, each card a small card with its last
-four digits. Ducter fills them in without the AI seeing them, and every payment waits for your
+keys locked for you…*); each sign-in shows its site's first letter and no password mask, each card a
+small card with its last four digits, and a key's state speaks only when it differs (an empty use
+history is one note under its heading, not a card). Ducter fills them in without the AI seeing them, and every payment waits for your
 Go. All of it is in [Passwords & cards](passwords-and-cards.md).
 
 ## Look and sound
@@ -624,9 +764,11 @@ Go. All of it is in [Passwords & cards](passwords-and-cards.md).
 At the top is a small preview of the window as it looks now. Your partner smiles when you pick
 something.
 
-- **Look:** Pebble, the warm paper and clay look, first in the list. Looks you install appear
-  here too, each with a small preview of its colours; tap one to put it on the whole app, and
-  **Back to Pebble** is always one tap away. See [Plugins](plugins.md).
+- **Look:** each look is a small window of itself in its own colours, with its name under it:
+  Pebble, the warm paper and clay look, first, then the looks you install. The one in use has a
+  ring around it; tap another to put it on the whole app, and tapping Pebble always takes you
+  back. **More looks** opens Plugins' shelf, where each look's card shows the same little window,
+  larger, with its words. See [Plugins](plugins.md).
 - **Light and dark:** **Follow the system** (the default) turns the window dark when your Mac
   does, and back again, with a short fade. **Light** or **Dark** keeps it that way on this Mac.
 - **An opened task:** **Comfortable** (the default) or **Compact**, where your partner's picture
@@ -640,8 +782,7 @@ something.
   partner says, with each message's checks, changes and task one click away under **Details**.
   **Shown** opens them all, lists what is still being worked on, and shows every question that
   waits for you. On a phone, the same choice is under **This phone**.
-- **The intro's sound:** the sound of the intro when Ducter opens for the first time. **Play**
-  lets you hear it. **Replay the intro** shows the intro again.
+- **Sound on open:** the sound when Ducter opens; **Play** beside it lets you hear it.
 - **Voice:** **Key to hold** to talk (**Right Option**, **Fn** or **None**) and **Read replies aloud
   when I talk by voice**. See [Voice](voice.md).
 
@@ -649,7 +790,9 @@ something.
 
 Under the title your partner says where it runs and what closing the window does. Below are your
 computers and phones, each drawn as itself with what it is to your partner (where it runs, a computer
-that does tasks for it, a phone you reach it from) and what it is doing now when that matters.
+that does tasks for it, a phone you reach it from). Under each computer that does tasks is its state
+with a small dot, in the same words as its line on Your devices: **Awake**, **Doing 2 tasks**,
+**Asleep** or **Can't reach**.
 
 - **Where it runs:** this Mac (Apple silicon or Intel, macOS 13 or later), or a Linux server the
   app is connected to, and in words what happens when you close the window. On this Mac, **Stop**
@@ -671,13 +814,15 @@ that does tasks for it, a phone you reach it from) and what it is doing now when
 
 ## Updates and about
 
-The version, and your partner's word on it: *I'm up to date on every computer*, or the update that is
-waiting. Then **Updates**: whether this version is the newest, **Check now**, and **Update
-automatically when quitting**. When Ducter runs on this Mac, that one line and button cover both the
-app and Ducter itself. When a new version is ready, **Restart Now** installs it: the window says it's putting the new
-version in, and Ducter opens again on it. Under
-**Help** are the docs, **Report a problem…** and the licenses; **Credits** opens the recordings
-behind the intro's sound.
+The version, and your partner's word on it: *I'm up to date on every computer*, or one line saying
+an update is waiting, with one **Update** button. That button updates everything it can from here;
+under it you see what will update and in what order. When Ducter runs on this Mac, that one line and
+button cover both the app and Ducter itself. Below are **Ducter on each computer**, each computer's
+version. A computer that can't be updated from here says why, and the computers that need the same
+command share it once: run it on each of them. **Update automatically** names the computers it
+covers. When a new version is ready, **Restart Now** installs it: the window says it's putting the
+new version in, and Ducter opens again on it. Under **Help** are the docs, **Watch the welcome again**
+(the welcome, with its sound), **Report a problem…** and the licenses; **Credits** opens the recordings behind the sound on open.
 
 ## The menu bar
 

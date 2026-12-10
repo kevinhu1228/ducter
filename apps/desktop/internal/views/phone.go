@@ -25,6 +25,7 @@ type phoneState struct {
 	stopping   bool                 // 不用 Tuwa 打电话了 asks in place
 	deleting   bool                 // 删除我的声音 asks in place
 	voiceAbout bool                 // D289: 说明 under the voice row is open
+	voiceBack  bool                 // Batch D: 去 Tuwa 录 was tapped; 录好了 shows once, as the confirm
 	summary    map[string]bool      // a Go card's provider summary, unfolded
 	open       map[string]bool      // an ended call's result, open in place
 	script     map[string]bool      // its transcript, unfolded
@@ -128,8 +129,11 @@ func (a *App) phoneOffer(c *ui.Context) {
 	})
 }
 
-// phoneSignIn is the device sign-in (RFC 8628): the QR to scan with the
-// phone, the code to check there, the link, and the wait; then how it ended.
+// phoneSignIn is a remote server's sign-in. By device code (RFC 8628): the
+// QR to scan with the phone, the code to check there, the link, and the wait.
+// In the browser (D955, Kind "browser"): only the server's own page,
+// opened here, which brings the person back to Ducter; no code, no QR. Then
+// how it ended.
 func (a *App) phoneSignIn(c *ui.Context) {
 	t := a.T
 	si := a.S.SignIn
@@ -138,15 +142,23 @@ func (a *App) phoneSignIn(c *ui.Context) {
 	}
 	p := a.ph()
 	name := firstNonEmpty(si.Name, "Tuwa")
+	browser := si.Kind == "browser"
+	// The browser's words where they differ from the device code's (which speak of a phone and a code).
+	key := func(k string) string {
+		if browser {
+			return "conn.signin." + k
+		}
+		return "phone.signin." + k
+	}
 	switch si.State {
 	case "done":
-		a.partner.say(a.L.T("phone.signin.done", name), noticeDone, a.Now())
+		a.partner.say(a.L.T(key("done"), name), noticeDone, a.Now())
 		a.S.SignIn, p.connecting = nil, false
 		return
 	case "waiting":
 	default:
 		p.connecting = false
-		words := map[string]string{"denied": a.L.T("phone.signin.denied", name), "expired": a.L.T("phone.signin.expired")}[si.State]
+		words := map[string]string{"denied": a.L.T("phone.signin.denied", name), "expired": a.L.T(key("expired"))}[si.State]
 		if words == "" {
 			words = a.L.T("phone.signin.failed", name)
 		}
@@ -169,20 +181,24 @@ func (a *App) phoneSignIn(c *ui.Context) {
 	}
 	ui.Row(c.Key("signin")).Gap(t.S5).Padding(t.S5).Radius(t.RadiusLG).Background(t.Surface).
 		Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color).AlignItems(ui.Center).Wrap().Role(ui.RoleGroup).
-		Label(a.L.T("phone.signin.title", name)).Children(func() {
-		if len(si.QR) > 0 {
+		Label(a.L.T(key("title"), name)).Children(func() {
+		if len(si.QR) > 0 && !browser {
 			qrBox(c, si.QR, 148, t.Ink, t.Surface)
 		}
 		ui.Column(c).Grow(1).Basis(280).MinWidth(0).Gap(t.S3).Children(func() {
-			a.heading(c, autospace(a.L.T("phone.signin.title", name)), t.LG)
-			a.note(c, a.L.T("phone.signin.lede"))
-			ui.Column(c).Gap(2).Padding(t.S3, t.S4).Radius(t.RadiusMD).Background(t.SurfaceSunken).AlignSelf(ui.Start).Children(func() {
-				uiText(c, a.L.T("phone.signin.code")).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted)
-				uiText(c, spaced(si.UserCode)).FontSize(t.XL + 6).FontWeight(800).FontFeatures("tnum").Label(si.UserCode)
-			})
+			a.heading(c, autospace(a.L.T(key("title"), name)), t.LG)
+			if browser {
+				a.note(c, a.L.T("conn.signin.lede", name))
+			} else {
+				a.note(c, a.L.T("phone.signin.lede"))
+				ui.Column(c).Gap(2).Padding(t.S3, t.S4).Radius(t.RadiusMD).Background(t.SurfaceSunken).AlignSelf(ui.Start).Children(func() {
+					uiText(c, a.L.T("phone.signin.code")).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted)
+					uiText(c, spaced(si.UserCode)).FontSize(t.XL + 6).FontWeight(800).FontFeatures("tnum").Label(si.UserCode)
+				})
+			}
 			ui.Row(c).Gap(t.S2).AlignItems(ui.Center).Children(func() {
 				a.glyph(c, 16, drawClock(t.InkMuted))
-				line := a.L.T("phone.signin.waiting")
+				line := a.L.T(key("waiting"))
 				if at := store.ParseTime(si.ExpiresAt); !at.IsZero() {
 					if m := int(time.Until(at).Minutes() + 0.5); m > 0 {
 						line += "  " + a.L.T("phone.signin.valid", m)
@@ -377,12 +393,17 @@ func (a *App) phoneVoice(c *ui.Context, cv protocol.ConnectionView) {
 	v := cv.Phone.Voice
 	if v == nil || !v.Enrolled {
 		a.tileRow(c, "phone-voice", nil, a.L.T("phone.voice.title"), a.L.T("phone.voice.none"), func() {
-			// D551: the primary first (D533, D543): record, then the quiet "done recording".
+			// Batch D: one state — not recorded shows 去 Tuwa 录 › alone; 录好了 is the
+			// one-time confirm after recording (set by the record tap), never resting beside it.
 			if a.buttonFor(c, a.L.T("phone.voice.record"), a.L.T("phone.voice.title"), btnSecondary, t.ControlSM, t.Surface) {
+				a.ph().voiceBack = true
 				a.send(protocol.PhoneVoice{T: "phone_voice", Action: "record"})
 			}
-			if a.quietButton(c, "phone-voice-recorded", a.L.T("phone.voice.recorded"), a.L.T("phone.voice.title"), false, 0) {
-				a.send(protocol.PhoneVoice{T: "phone_voice", Action: "refresh"})
+			if a.ph().voiceBack {
+				if a.quietButton(c, "phone-voice-recorded", a.L.T("phone.voice.recorded"), a.L.T("phone.voice.title"), false, 0) {
+					a.ph().voiceBack = false
+					a.send(protocol.PhoneVoice{T: "phone_voice", Action: "refresh"})
+				}
 			}
 		})
 		return

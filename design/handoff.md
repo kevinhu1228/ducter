@@ -62,7 +62,7 @@ handoff  { id, from: {task | agent+Space}, to: helper, item: {kind: pr|issue|tas
 - **One key per item.** A second hand-off of the same item to the same receiver merges into the
   open one, adding what's new. It is never a second record. The sender can't spam, and
   retrying is safe. GitHub's numbers are shared by issues and pull requests, so the key is
-  `repo#n` whichever door named it (D645, research/245 §3.7); an older home's `issue:`/`pr:`
+  `repo#n` whichever door named it (D645, private research, 2026-11-27 §3.7); an older home's `issue:`/`pr:`
   pair for one number is one record when read, never rewritten in the Log.
 - **Taken is a fact.** It is true only when one of the receiver's tasks claims the hand-off by
   id. Until then:
@@ -72,6 +72,8 @@ handoff  { id, from: {task | agent+Space}, to: helper, item: {kind: pr|issue|tas
   - a Ducter task's `hand_to`;
   - the partner's `keep_change hand`;
   - D596's `open_pr` hand-off;
+  - a teammate's ask in a chat-app thread, once the person took it or made it a rule (D837, built as
+    D839: the partner proposes it with `keep_change hand` + `from {chat, who}`; code guards it);
   - Bridge mail to a helper, in **any** Space the helper is reachable in, whether or not
     Bridge threaded it under an old message.
 
@@ -87,19 +89,65 @@ handoff  { id, from: {task | agent+Space}, to: helper, item: {kind: pr|issue|tas
 - **One truth for a PR (D628).** A hand-off whose subject is a PR settles by itself when that
   PR merges or closes: `settled`, why `merged` or `closed`, never a reminder to anyone. The fact is
   Ducter's own owned look (`owned_news`), not a phrase in anyone's words. A task whose work was that
-  merged PR and whose only remaining waits are timers is done: its waiters are cancelled and it
-  leaves 等结果; when it wakes anyway for something else, its wake says the hand-off is over and to
-  report done, never to wait for an acknowledgement. An issue hand-off settles when GitHub says the
+  merged PR and that holds nothing else open is done: its waiters are cancelled and it leaves
+  等结果; when it wakes anyway for something else, its wake says the hand-off is over and to report
+  done, never to wait for an acknowledgement. Holding something else open is defined in the D633
+  item below (D924). An issue hand-off settles when GitHub says the
   issue is closed (the usual way is the merged PR); that look runs only for an issue a helper got.
 - **Everything held about an outside thing settles when it ends (D633).** The one path is
   `packages/core/src/holdings.ts` (`settleRef`). A PR or an issue is read from GitHub itself (`gh api …`,
   the same read-only reader the owned look uses), on start and then hourly, grouped by repository, and
   the facts Ducter already knows (`owned_news`, a new hand-off) settle at once. Every holder settles
-  from that state: a task (its own PR, the item it was handed, the ref its report names, the wait it
-  armed), the hand-off, a Keep's held item (a helper's, a loop's, a routine's watch) and a wait.
+  from that state: a task (its own PR, the item it was handed, the wait it armed), the hand-off, a Keep's held item (a helper's, a loop's, a routine's watch) and a wait.
   Why: other agents open PRs and hand them over, so Ducter never watched them (hel: #11441,
   mem-backbone#378, #11389, #11408). Nothing is written to GitHub: the read is a read. The person hears
   one quiet summary (`ai_msg.settled`) when holders actually changed, never one line per item.
+- **One ref ending settles only that ref (D924).** A task holding several things is
+  done only when nothing else is open: no other PR it carries, none in its latest checkpoint `owns`
+  that is not known merged or closed, no other hand-off it took, no rounds loop on and no timer whose
+  words don't name this ref, no other real wait. A task in a turn is never set done from outside.
+  While other work is open the task hears one line naming only that ref, once: **#12952 已合并。 /
+  #12952 merged.**; the ending line (**…，这件结束。**) is said once, only when it really ends. Why:
+  hel, 2026-12-08, a PR babysitting task holding three PRs was set done when the first merged and
+  never woken for the other two.
+- **A PR a task only cites is context (D934).** A task holds only what it opened (a
+  PR on its card from Ducter's own look), declared (its latest checkpoint `owns`), took (a hand-off
+  record) or gave away, and what its own waits are about. A PR its report cites as evidence, its words
+  name, or a gh call reads is never collected: nothing is written to its card, no line is said, it
+  ends nothing. A PR it declared or carries that was already merged or closed when Ducter first saw it
+  held never ends it either (it built on it). An inbox Auto's item (a task that took a hand-off) ends
+  only by its own report or the person: a merged PR ends it only when that PR is what it was handed;
+  any other says **#n 已合并。** once. Why: hel, 2026-12-08, the mem-release item cited the merged
+  version bump PR #13018 in its plan and was ended while it waited for the approver's 🆗.
+- **Several PR links are several hand-offs (D924, D645).** Words that link two or more
+  pull requests are one record per PR, each kind `pr`, titled by the words in parentheses after its
+  link; an issue linked beside them is context. A single link's kind is its own path (`/pull/` is a
+  PR). A claim of the message takes every record it carried, and the task's finish ends them
+  together, said back once. A review the receiving task posts on a PR it took never lets that PR go
+  (`standing-work.md`, D650's review standing).
+
+## 3a. A teammate in a chat-app thread (D837, built as D839)
+
+A chat-app account is not a Space member, so a teammate's @-mention is never a Go. The partner reads
+it (a `chat_other` event, outside data) and judges whether it asks to hand an item to one of the
+person's Autos, from their words and the Auto's title and instructions — no phrase list.
+
+- **With no rule for that teammate and that Auto:** nothing is handed. The person gets one card,
+  `{name} 在 {chat} 里想把这件交给 {Auto}：「{item}」` / `{name}, in {chat}, wants {Auto} to take this: “{item}”`, with 接下 / Take it,
+  先不 / Not now, and 以后 {name} 交来的都接 / Always take from {name}. Take it makes the record
+  (`from` names the chat app, the teammate and the thread); Not now tells the teammate nothing.
+- **The rule:** the second choice, or the person's words (`takes_from`), keeps one rule per teammate
+  and Auto in the home (`hand-rules.json`, 0600). It shows on the Auto's page as one quiet line
+  (谁交来的都接 › 以后 {name} 交来的都接) and is removed there. The next one is a record at once.
+- **What arrives is work:** the record goes through this store like any other (given → taken only by
+  a claim from one of the Auto's tasks); the Auto's `max-per-day` and `never` are untouched, and the
+  teammate door opens no task.
+- **The teammate hears one line, once it is true:** on the claim, core posts `交给 {Auto} 了` /
+  `{Auto} took it` into the thread the ask came from. Nothing before it; nothing on Not now.
+- **The person's own words are unchanged:** their mention is their words, and their partner hands
+  with no `from` (one record at once). Their own "把 #12 交给 PR 保姆" needs no card.
+- Deferred: returned/declined said back to a chat-app teammate, a per-day bound on teammate mentions
+  themselves, and Feishu/DingTalk/WeCom group/thread delivery (their adapters are direct-only today).
 
 ## 4. What the person sees
 
@@ -129,6 +177,9 @@ handoff  { id, from: {task | agent+Space}, to: helper, item: {kind: pr|issue|tas
 | A replay test over hel's real 11-24→26 sequence: every row of §1 ends taken or said | built (D614): `packages/partner/test/handoff-d609-replay.test.ts` (the muted dev-team hand-off, the two 3× resends, the 11-25 one, and the 10-minute line) |
 | **A PR's hand-off settles when the PR merges or closes; the task that gave it is done, its timers cancelled** | built (D628, now the one path in D633's `core/src/holdings.ts`): `core/test/waits-truth.test.ts`, the `settled` state and words on both clients |
 | **Everything held about an outside thing settles when it ends; the person hears one quiet summary** | built (D633): `core/src/holdings.ts` (`settleRef`), `core/src/handoffs.ts` `observeGithub`, `core/test/close-loop-dpending.test.ts` |
+| **One ref ending settles only that ref; a review never lets go of a held PR; several PR links are several records** | built (D924): `core/src/{holdings,owned,handoffs}.ts`, `protocol/src/handoff.ts` `handoffItems`; `core/test/owns-hold.test.ts` (hel's three-PR hand-off replayed on a fake clock). Not on hel yet. |
+| **A cited PR is context; first seen ended ends nothing; an inbox item ends only when the item ends; a follow-up reopens its task** | built (D934): `core/src/{holdings,channel-bind,channel-door}.ts`; `core/test/context-ref.test.ts` (hel's mem-release item replayed), `channel-door.test.ts`. Not on hel yet. |
+| **A teammate in a chat-app thread hands an item to an Auto, on the person's rule or one Go; one line to the teammate once taken** | built (D839): core's `team-hands.ts` (the door, the card, the rule, `hand-rules.json`), `keep_change` `from`/`takes_from`, the hub's `chat_other` and `post`, the Auto's page line on both clients; `core/test/team-hand-d837.test.ts`, the partner eval's `wp-team-hand-no-rule-zh` and `wp-team-hand-rule-en` (written, not run) |
 
 **Alternative not taken:** keep mail, and add more heuristics for "is this work". That's the
 path that failed five times. The record makes the failure state visible by construction.

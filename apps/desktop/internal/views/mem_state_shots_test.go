@@ -5,6 +5,8 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,6 +39,9 @@ func TestMemStateShots(t *testing.T) {
 	h.until("welcome", func() bool { return h.app.S.Welcomed && h.app.S.OnHand != nil })
 	h.app.LocaleFixed, h.app.L = true, i18n.New(lang)
 	h.tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
+	if os.Getenv("DUCTER_SHOTS_SCALE") == "2" {
+		h.tt.SetScale(2)
+	}
 	paper := "light"
 	if os.Getenv("DUCTER_SHOTS_DARK") != "" {
 		h.tt.SetDark(true)
@@ -60,11 +65,29 @@ func TestMemStateShots(t *testing.T) {
 		f.Close()
 	}
 	for _, tab := range []struct{ name, key string }{{"memory", TabMemory}, {"peers", TabPeers}, {"overview", TabHome}} {
+		if only := os.Getenv("DUCTER_SHOTS_TABS"); only != "" && !strings.Contains(only, tab.name) {
+			continue
+		}
 		h.app.openTab(tab.key)
 		h.until("tab", func() bool { return h.app.S.Settings != nil })
 		settle()
-		for _, w := range []int{1150, 1400} {
-			shoot(tab.name, w, 2200)
+		for _, w := range memShotWidths(1150, 1400) {
+			shoot(tab.name, w, 2000)
 		}
 	}
+}
+
+// memShotWidths: DUCTER_SHOTS_WIDTHS (e.g. "1000,1400") or the defaults.
+func memShotWidths(def ...int) []int {
+	v := os.Getenv("DUCTER_SHOTS_WIDTHS")
+	if v == "" {
+		return def
+	}
+	var out []int
+	for _, f := range strings.Split(v, ",") {
+		if n, err := strconv.Atoi(strings.TrimSpace(f)); err == nil {
+			out = append(out, n)
+		}
+	}
+	return out
 }

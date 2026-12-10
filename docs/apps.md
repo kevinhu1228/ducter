@@ -121,12 +121,12 @@ into a board" or "make me a little app for my PRs". Your partner makes it like a
 each round writes the latest into it, so there's nothing to read in the conversation between
 rounds. Nothing is offered by itself.
 
-For pull request work you may not need an app at all: **Tasks › Looking after** already shows each
+For pull request work you may not need an app at all: **Tasks › Auto** already shows each
 pull request a task is holding, with its CI, whether it is a draft, a conflict or changes asked
 for, and the commit it last looked at.
 
 If a board or app shows work it does not follow round by round, it is a snapshot: it says **截至** the
-time its numbers were read. When the task or Keep an app follows ends, the app says **已停止更新** and
+time its numbers were read. When the task or Auto an app follows ends, the app says **已停止更新** and
 **截至** the last time it was updated, and promises nothing more. An app you already have stays
 yours; nothing deletes it or changes it because of this.
 

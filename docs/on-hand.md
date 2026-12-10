@@ -96,7 +96,7 @@ Below that, the rest:
 - **Waiting**: tasks waiting for something, such as a check to pass, an email, or a computer to
   wake up. A question you put off with **Ask me later** waits here too, saying when it
   will ask you again; **Decide now** brings it back at once.
-- **Looking after**: what Ducter keeps on for you, such as a review every 45 minutes, a fare it
+- **Auto**: what Ducter keeps on for you, such as a review every 45 minutes, a fare it
   checks every morning, or a helper your agents hand pull requests to. Each is one card with a
   lantern: what it holds, how many wait for you, how often it wakes, its last change, and when it
   wakes next. Whatever needs you from it is under **Needs you**, once, with its name.
@@ -312,7 +312,8 @@ answer fold into one line you can open; what it says to you never folds away.
 the spots you mean. Each one becomes a numbered chip in the task's message box; say what to change
 and send, and the task gets the exact spots with your words. In the Browser page a tap only points:
 it never clicks the page or interrupts the task. Press **Esc** or **Point** again to stop. On the
-web and the phone; on the Mac this is coming soon.
+Mac, Point works in the Browser page's view of the task's tab; the Mac's **Preview** opens the page
+in your browser, where pointing is coming soon.
 
 - **While it works**, your message reaches it at its next step; under your message you see **It'll
   see this at its next step**, then **Seen**. To wait until it's done instead, choose **After this
@@ -350,8 +351,8 @@ web and the phone; on the Mac this is coming soon.
   more of the work on screen) and back. If you open the **Workbench** and the window is too narrow for all three, the
   Workbench takes the list's place until you close it. The Workbench belongs to the task you
   opened it in: the next task you open starts at its conversation, with the list back beside it.
-- In the list beside a task, something under **Looking after** that runs in rounds opens its own page, with
-  the others under Looking after at its left. On a touch screen, a tap anywhere on a row opens it.
+- In the list beside a task, something under **Auto** that runs in rounds opens its own page, with
+  the others under Auto at its left. On a touch screen, a tap anywhere on a row opens it.
 - In the list beside a task, a row says only its title and a small picture of your partner while
   something is going on: raising a flag when it needs you, reading while it works, smiling with
   its phone when it has a **New result** you haven't opened yet. Open the task and the picture
@@ -397,6 +398,13 @@ watch on a log. Ducter shows these in the open task, just above where you type:
 - What ended folds under **22 done**. Open it to see each one's result: **Exit 2** when a
   command failed, **Stopped**, or **Result unknown** when Ducter restarted before it heard the
   end. Open a row to read the last lines of its output.
+- A subagent's row, running or done, opens **its own conversation** in the task's place (for
+  Claude Code and Codex tasks): what the task's agent asked it, every step it took, folded the
+  way the task's own steps are, its words and its result. While it runs, new steps come in as it
+  takes them. It is for reading: to change what it does, say so in the task. **Back to
+  "{the task}"** (on a Mac, the task's name in the bar), Esc or your phone's Back returns to the
+  task. Ducter reads it from the record the agent keeps on that computer; if the agent kept
+  none, the page says so.
 - Click the heading to fold the list away; on a computer it stays the way you left it. On a
   phone the list starts folded.
 
@@ -435,14 +443,14 @@ The same: the projects as a row of names you can swipe, the four numbers, and th
 row to open it: the row grows into the task's page. To go back, tap **‹** at the top left, or, in
 the app, swipe in from the left edge. A sheet (Settings, a new task) closes when you pull it down.
 
-## Looking after
+## Auto
 
 Ask once, in a sentence, and Ducter keeps at it: "keep an eye on the Dec 20 Tokyo fare every morning,
 tell me under ¥2,000, stop once I book", "every Monday at 9, draft my weekly report", or "make a
 helper my agents hand PRs to, and watch them until they can merge". Your partner says it in one line
 and puts a card under it: when it runs, when it tells you, until when, and **Open**, **Edit**, **Undo**.
 
-Each one is a card under **Looking after**. Its lantern is lit while it is on and dim while paused.
+Each one is a card under **Auto**. Its lantern is lit while it is on and dim while paused.
 Its head says when it ends, how many rounds it has run and how long it has been going ("#11230 merges, round 5, running for 40 minutes"); when your words gave no end it says **No end was given**, and
 **Change the end** on its page is where you add one. The tasks at work on it are listed under it;
 one that needs you (a question, a pull request ready to merge) is under **Needs you** instead, with
@@ -456,12 +464,61 @@ used up (20M). Raise it?"), never a code.
 Tap a card to open its page: what you said, what waits for you (answered right there), what it holds
 (each pull request with its own title and checks), every round (newest first, each in one plain line
 of what happened; **Details** shows what the task reported; the quiet ones fold into one line),
-and **How it runs**. To go back to the whole list, tap **Tasks** at the top (or press Esc); when
+and **How it runs**. An Auto that takes work handed in and also has times of its own shows both on its card: **Also on time** with its times, and **Then it** with what it does then. To go back to the whole list, tap **Tasks** at the top (or press Esc); when
 you leave Tasks and come back, it opens on the whole list again. Type what to change in the box under the rounds ("make it every hour", "tell me
 under ¥1,800"), or use **Pause** (an hour, until tomorrow morning, a week, or until you resume),
 **Run now**, and, last, **End**, which asks once and ends it for good. To change one rule yourself, tap it under **How it runs**. A round never ends it by itself: it ends when the end you gave it can be read and holds, or when you end it. "Stop looking" ends it; **Pause** is only for a while.
 
 To give a helper one more piece of work, say so: "hand mem#11393 to the PR Babysitter: review it, /lgtm if it's fine". Your tasks can hand it work too, once their pull request is ready. When a task handed it over, that task keeps one quiet line under its last report: 交给 {helper}，等它接手, then {helper} 接手了, then what came of it. The helper's page groups what it holds in one card: 等接手 first, then 在做, then 退回了 or 没接. A 等接手 row has 让它现在接 and 不用跟了; after 不用跟了, the sending task's line says 不用 {helper} 跟了. It shows up there as soon as one of its tasks takes it, and only then does your partner say the helper is on it; until then it says the work is handed over and waiting to be taken. If nothing takes it within ten minutes, your partner says so once and offers to do it directly. Handing the same item over again adds what is new to that one piece of work; it never becomes two. If the helper can't take it, the reason goes back to whoever handed it over, where it came from. Something you add from now on ("the Babysitter owns each PR to the end") reaches the work the helper already holds, at once.
+
+### Ready check
+
+Before its first real round, an Auto checks that everything it will need is there on each computer it
+will use: the tools, the sign-ins, the repositories, the computers it reaches over SSH. It only looks;
+it changes nothing. Its page shows the result under **Ready check**:
+
+- when everything is there, one quiet line: **Everything it needs is there**;
+- when something is missing, **n things missing**, by computer. What only you can do (a sign-in, a
+  browser step) is under **Only you**, with the exact line to run, where to run it, and **Copy**. What
+  Ducter can set up itself is under **I can do it**, with one **Go** per computer: it sets those up
+  on that computer, then checks again.
+
+It checks again by itself when its rules change, and when a round fails because something on a
+computer is missing. **Check again** on its page, or asking your partner, checks right away. While
+something is missing, its rounds wait instead of failing, and the page says so once. A computer's card
+under your devices says which Auto on it isn't ready yet.
+
+### Its rules in a file your team reviews
+
+A helper or a routine your team relies on can keep its rules in a file in one of your repositories, so
+teammates read them and change them by pull request. From a terminal on the computer Ducter runs on:
+
+```sh
+ducter keep export "Nowledge Mem PR Babysitter" > .ducter/keeps/pr-babysitter.md
+# commit it and merge it, then:
+ducter keep adopt your-org/your-repo .ducter/keeps/pr-babysitter.md
+```
+
+`adopt` shows the file and what following it changes, and asks once. Ducter reads the file through
+`gh`, signed in on that computer. From then on, its page says **Rules live in**, with the repository,
+the file and the commit, and opens the file when you tap it. Under it, the page says how it stands
+against the file: in step with it, changed in Ducter while a pull request waits, a newer file waiting
+for your yes, or both changed.
+
+When a change to the file is merged, Ducter reads it within ten minutes:
+
+- a change that only does less (fewer a day, a longer wait between rounds) applies, with one line among
+  the rounds naming the commit;
+- a change that lets it do more (new words, a higher limit, a new end) waits under **Needs you** until
+  you tap **Apply the file**; nothing else applies it;
+- a file that doesn't read keeps it running on the last good version, and tells you once why, with
+  **Open a pull request that fixes it**;
+- a deleted file pauses it, with one ask to end it; putting the file back resumes it.
+
+While its rules live in the file, saying a new rule to your partner gets you a reply that the rule lives
+in the file, and an offer to draft the pull request. **Pause**, **Run now**, a one-round ask and handing
+it work still happen at once. [Auto as code, for teams](auto-as-code.md) tells how the same rules can
+live in one repository your team changes from either side, once that is built.
 
 ## Groups
 

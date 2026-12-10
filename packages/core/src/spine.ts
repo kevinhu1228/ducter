@@ -47,8 +47,17 @@ interface Row {
   body: string;
 }
 
+/**
+ * D822: which closed parts went to the person's Nowledge Mem (or stayed here, and why), one row
+ * per digest id. Its own table, made on every open (it came after the Log's schema version 1); a
+ * row is never changed, so a part goes at most once.
+ */
+const SPINE_MEM_SCHEMA = "CREATE TABLE IF NOT EXISTS spine_mem (id TEXT PRIMARY KEY, at TEXT NOT NULL, outcome TEXT NOT NULL)";
+
 export function openSpine(db: Database, clock: Clock): SpineStore {
+  db.exec(SPINE_MEM_SCHEMA);
   const insert = db.prepare("INSERT INTO spine (id, kind, from_seq, to_seq, created, body) VALUES (?, ?, ?, ?, ?, ?)");
+  const exists = db.prepare("SELECT 1 FROM spine WHERE id = ?");
   const iso = () => new Date(clock.now()).toISOString();
   return {
     list() {
@@ -67,6 +76,9 @@ export function openSpine(db: Database, clock: Clock): SpineStore {
       insert.run(rec.id, rec.kind, rec.fromSeq, rec.toSeq, rec.createdAt, JSON.stringify(rec.body));
       return rec;
     },
+    has(id) {
+      return !!exists.get(id);
+    },
     attempt(a: SpineAttempt) {
       db.prepare("INSERT INTO spine_attempts (at, from_seq, to_seq, n, ok, writer, reasons) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
         a.at ?? iso(),
@@ -84,6 +96,12 @@ export function openSpine(db: Database, clock: Clock): SpineStore {
     },
     recalled(r) {
       db.prepare("INSERT INTO spine_recall (at, turn_seq, query, hits, admitted) VALUES (?, ?, ?, ?, ?)").run(iso(), r.turnSeq ?? null, r.query, JSON.stringify(r.hits), r.admitted ? 1 : 0);
+    },
+    memSettled() {
+      return new Map((db.query("SELECT id, outcome FROM spine_mem").all() as { id: string; outcome: string }[]).map((r) => [r.id, r.outcome]));
+    },
+    memSettle(id, outcome) {
+      db.prepare("INSERT OR IGNORE INTO spine_mem (id, at, outcome) VALUES (?, ?, ?)").run(id, iso(), outcome);
     },
   };
 }

@@ -9,15 +9,17 @@ import { Api, baseUrl, codeFromHash, pair, storage, type Me, type PairError } fr
 import { kvSet } from "./idb.ts";
 import { forgetGlance, loadGlance, type Glance } from "./glance.ts";
 import { registerWorker } from "./push-client.ts";
-import { deviceFromApp, inApp, tellApp } from "./native.ts";
+import { deviceFromApp, inApp, tellApp, tellPaper } from "./native.ts";
 import { startAutospace } from "./autospace.ts";
+import { startPhrases } from "./phrases.ts";
 import { listenForCodeCopy } from "./conv-copy.ts";
 import { Avatar, Conversation, OnHand, Places, Sheets, TaskView, Toasts } from "./views.tsx";
 import { LiveView } from "./live.tsx";
 import { Board, Rail } from "./board.tsx";
 import { openKey, ROOMY, ROOMY_BENCH, useRoomy } from "./wide.ts";
-import { PartnerList, partnerKey } from "./partners.tsx";
-import { backOne, escUp, layerUp, phoneNow, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
+import { PartnerList, clayFilter, partnerKey } from "./partners.tsx";
+import { backOne, escUp, layerUp, phoneNow, syncBack, syncBackSoon, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
+import { convFindKey } from "./conv-find.tsx";
 import { benchKey, benchOpen, benchShown, Workbench } from "./workbench.tsx";
 import { TaskColumns, useColumnWidth } from "./task-cols.tsx";
 import { liveInBench } from "./live.tsx";
@@ -28,9 +30,9 @@ import { edgeSwipe, navBusy, popMove } from "./nav.ts";
 import { layerHistory } from "./layer-history.ts";
 import { installFocusTrap } from "./focus-trap.ts";
 import { scrollToTop } from "./scroll-top.ts";
-import { wideNow } from "./fold.ts";
+import { currentSplit, onFoldChange, wideNow } from "./fold.ts";
 import { applyDensity, applyPaper, densityKey } from "./settings-more.tsx";
-import { applyThemeTokens, savedTheme } from "./theme.ts";
+import { applyThemeTokens, savedPaper, savedTheme } from "./theme.ts";
 import { keepAboveKeyboard } from "./keyboard.ts";
 import { watchTextSize } from "./text-scale.ts";
 import { holdZoom } from "./zoom.ts";
@@ -43,7 +45,7 @@ import { askStandingWeb } from "@ducter/protocol/src/reach-verify-web.ts";
 applyPaper(); // D307: this device's own light or dark, before the first paint
 applyThemeTokens(savedTheme()); // #302 (D262): the look this device last wore, so the first frame isn't Pebble's
 applyDensity(); // D457: and its own density
-keepAboveKeyboard(); // D404: iOS lays the keyboard over a sheet; the sheet stands on it
+keepAboveKeyboard(); // D404: browser only; the iPhone and Android apps resize their own web view
 
 const base = baseUrl();
 const token = () => storage.get()?.token;
@@ -71,12 +73,24 @@ function App() {
   // an update's card on Android (D181), follow it.
   const lang = A.L.lang;
   useEffect(() => {
-    if (inApp()) tellApp({ base: base.href, locale: lang, personaName: A.S.personaName });
+    if (inApp()) {
+      tellApp({ base: base.href, locale: lang, personaName: A.S.personaName });
+      tellPaper(savedPaper());
+    }
   }, [lang]);
   const r = A.route;
-  // D497: the page's clay figure is in the shown partner's own clay (app.css --clay); one partner: as drawn.
-  const clay = (A.partners?.length ? A.speakerFor().wear.look : undefined) ?? ""; // D568
-  if (typeof document !== "undefined" && (document.documentElement.dataset.clay ?? "") !== clay) document.documentElement.dataset.clay = clay;
+  // D497 / #374: the page's clay figure is in the shown partner's own clay (app.css --clay); a custom
+  // figure painted in its own colours (figure.json tint "none") keeps them; one partner: as drawn.
+  const shownWear = A.partners?.length ? A.speakerFor().wear : undefined;
+  const clay = shownWear?.look ?? ""; // D568
+  if (typeof document !== "undefined") {
+    if ((document.documentElement.dataset.clay ?? "") !== clay) document.documentElement.dataset.clay = clay;
+    if (shownWear?.tint !== undefined) {
+      document.documentElement.style.setProperty("--clay", clayFilter(shownWear.look, shownWear.tint));
+    } else if (document.documentElement.style.getPropertyValue("--clay")) {
+      document.documentElement.style.removeProperty("--clay");
+    }
+  }
   // D176: wide enough for two (an iPad held across, a 13" iPad upright, a wide window): the
   // conversation stays on the left, and On hand, or the task opened from it, stands beside it.
   const wide = useWide();
@@ -97,7 +111,7 @@ function App() {
   // D685: with several columns it opens as a sheet over the focused one.
   const benchTask = r.name === "task" ? A.S.tasks.get(r.id) : undefined;
   const benched = benchOpen(benchTask) && (fill || !wide || multi);
-  liveInBench.taskId = benchShown.taskId = benched && benchTask ? benchTask.id : "";
+  A.liveInBenchId = liveInBench.taskId = benchShown.taskId = benched && benchTask ? benchTask.id : "";
   // D216: a task at the whole screen keeps On hand beside it as a rail when there is room (more
   // room when its workbench is open beside it too).
   const roomy = useRoomy(ROOMY);
@@ -310,6 +324,7 @@ const root = document.getElementById("app")!;
 watchTextSize(); // D452: rows that stack at the largest text sizes
 holdZoom(); // D743: a page zoomed by accident goes back to 1 on a resize or a turn
 startAutospace(document.body); // the CJK-Latin gap where the browser lacks text-autospace (D78)
+startPhrases(document.body); // a Chinese line breaks between words, never inside one (D827)
 // D254: every code block's own Copy, wherever a message draws one.
 listenForCodeCopy(() => ({ copy: t("reply.copy"), copied: t("conv.copied"), failed: t("conv.copy.failed") }), (s) => A.toast(s));
 
@@ -402,6 +417,7 @@ async function opening(pairing?: PairView) {
 function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   if (had) void kvSet("token", had);
   tellApp({ token: had, base: base.href, locale: A.L.lang, personaName: me.personaName, ...recordForApp() });
+  tellPaper(savedPaper()); // D758: the app's status bar and bar icons follow this paper
   if (!inApp()) void registerWorker(base); // the app's notifications are its own (APNs)
   A.glanceDevice = device;
   A.onPhoneFrame = phoneFrame; // D217
@@ -425,8 +441,11 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   // The app's menus and hardware-keyboard shortcuts (⌘N, ⌘1…⌘4, ⌘, and ⌘K, as on the Mac; D176).
   (globalThis as { ducterCommand?: (c: string) => void }).ducterCommand = (c) => A.command(c);
   // D573: the Android app's Back asks the page first: the layer on top closes, else the place goes
-  // up; false at the top, where Back leaves the app.
+  // up; false at the top, where Back leaves the app. Keep the Android shell synced for Predictive Back.
   (globalThis as { ducterBack?: () => boolean }).ducterBack = backOne;
+  A.onChange(syncBackSoon);
+  onFoldChange(syncBackSoon);
+  syncBack();
   // D578: the iPhone app relays a tap on the status bar: the view being read goes to its top.
   (globalThis as { ducterTop?: () => boolean }).ducterTop = () => scrollToTop();
   // D573: the tab says what waits for the person.
@@ -441,9 +460,10 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   addEventListener("keydown", (e) => void benchKey(e));
   addEventListener("keydown", escUp);
   addEventListener("keydown", openKey);
+  addEventListener("keydown", convFindKey); // D838 (#437): ⌘F in the conversation, never the browser's
   addEventListener("keydown", walkKey);
   addEventListener("keydown", nthKey);
-  addEventListener("keydown", partnerKey); // D497: ⌥⌘1–⌥⌘4
+  addEventListener("keydown", partnerKey); // D497, D787: ⌥⌘1–⌥⌘8
   addEventListener("keydown", keysKey);
   addEventListener("keydown", composeKey); // D677: ⌘L, the message box
   addEventListener("keydown", colsKey); // D685: ⌃Tab between columns, ⌘\ opens beside
@@ -457,7 +477,7 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   A.onChange(() => void (shown = location.hash));
   // D578: a sheet, the live view or a viewer is a history entry of its own, so Back closes it and
   // stays in Ducter even from the tab's first page; a menu (no entry) is still closed by Back below.
-  const layers = layerHistory(history, () => location.href, () => !!(A.sheet || A.live || A.viewer || A.fileView || A.fileLink));
+  const layers = layerHistory(history, () => location.href, () => !!(A.sheet || A.live || A.viewer || A.fileView || A.fileLink || A.agentView));
   A.onChange(() => layers.sync());
   layers.sync();
   addEventListener("popstate", (e) => {
@@ -481,14 +501,12 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
       // The whole screen is a level of its own at every width: on an iPad held across, a task or a
       // Keep opened from Tasks has no browser edge gesture, so the page's own swipe takes it back.
       () =>
-        !A.sheet &&
-        !A.viewer &&
-        !A.fileView &&
-        ((A.route.name !== "conv" && (!wideNow() || !!A.route.full)) || (A.route.name === "conv" && A.manyPartners() && A.railMode === "hidden" && (!wideNow() || !A.partnersOpen))),
+        !layerUp() &&
+        ((A.route.name !== "conv" && (!wideNow() || !!A.route.full)) ||
+          (A.route.name === "conv" && A.manyPartners() && !A.partnersOpen && (phoneNow() || !!currentSplit() || A.railMode === "hidden"))),
       () => {
-        if (A.route.name === "conv") return A.railMode === "hidden" && !phoneNow() ? A.setRail("") : A.showPartners();
-        if (wideNow() && A.route.full && backOne()) return;
-        if (history.length > 1 && location.hash) return history.back();
+        if (A.route.name === "conv") return A.railMode === "hidden" && !phoneNow() && !currentSplit() ? A.setRail("") : A.showPartners();
+        if (backOne()) return;
         history.replaceState(null, "", location.pathname);
         A.applyRoute({ name: "conv" });
       },

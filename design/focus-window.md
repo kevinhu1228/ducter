@@ -1,7 +1,7 @@
 # Focus Windows: Handoff, Report, Checkpoint, Body
 
 > Design note for principles 9, 11–14 · States: `focus-window-states.md` · Evidence:
-> `research/06`, `07`, `02`.
+> `research/07`; (private research, 2026-11-08) on delegation and handoff.
 
 ## Brief: the push (principle 11)
 
@@ -20,7 +20,9 @@ gave the task: each memory's id, its one-line title, its Space and whether it is
 stated preferences or a search hit, never its text again. The opened task shows one muted line under
 the brief card, **带进来 {n} 条记忆 / Brought {n} memories**, unfolding into the titles; each opens
 Settings › 记忆 on that memory (Mem has no per-memory deep link), and **修正这条记忆 / Correct this memory**
-sends the partner a message naming the id, so a wrong memory can be found and fixed. Nothing shows
+fixes it in place: the row becomes the 想起了 card's editor (D708), the words go back to Nowledge Mem,
+which retires the old memory, and the row reads the new words with **你改过 / You fixed it** (D895).
+Nothing shows
 when nothing was brought in.
 
 The brief gets no skills list, because windows inherit the user's harness config
@@ -52,6 +54,87 @@ hears **Go** with the words and that the step needs no question from now on; the
 **按你说过的，没再问你 / Went ahead, as you said**; Done for you lists it with the words; no partner
 turn wakes on it. The person's words are only theirs: their messages, card replies, words typed to a
 task, never a report's or another agent's. Merging stays the person's (their Merge, or a card).
+
+### What Ducter adds to a task's start (D907)
+
+A task's window is for its work. What Ducter itself puts in front of every task (not the
+partner's brief, not the harness's own prompt, not the person's own setup) is measured from the
+real code and held under a ceiling, as the partner's tool list is (`tool-budget.test.ts`):
+
+- **Instructions:** `taskBrief` appended to the harness's own (`--append-system-prompt` or its
+  equivalent), after `withBrowser` and `adaptSpec`; Codex adds its Computer Use rules
+  (`codexComputerBrief`) to every task outside a browser place. pi's project files and Codex's or
+  Claude Code's skill listings are the person's own and not counted. Every agent a task can run on
+  is measured (D917), with its runtime's own refusals as the runner passes them: an
+  agent with no prompt channel takes the same brief at the head of its first message ("They ride
+  in"), which is sent once, not on each resume.
+- **Task tools:** the `tools/list` a task gets from Ducter's MCP endpoint (names, descriptions,
+  schemas): `report_to_main`, `wait_for`, `checkpoint`, `log_search`, `log_read`, `ask_for_key`,
+  `sign_in_with_code`, `memory_search`. Under Claude Code, Ducter also *removes* nine built-ins
+  (`DISALLOWED`).
+- **First turn:** `kickoff`, with Ducter's own memory block at its cap (`<what_i_know>`, 4 notes,
+  `KNOWN_MAX`) where the Mem plugin is absent, or at most three of the person's other tools'
+  memories by title (`othersTurn`) where it is on. The plugin's own Context Bundle is Mem's, not
+  counted here.
+- **Mem context (D417):** where Mem's plugin can't load in a session (Antigravity, Cursor:
+  harness-facts `memSteps`), Ducter reads the Context Bundle itself and puts it at the head of the
+  first message, clipped at `CONTEXT_MAX` (32,000 chars). Counted at that cap: the real bundle is
+  the person's own size, usually smaller.
+- Ducter carries **no skills** by default: only one the person picked with `/` from another
+  computer (#386, capped at `SKILL_CARRY_MAX`).
+
+Today (2026-12-08; a repo task on the home, Chinese, a time zone, the larger of the two memory
+modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
+
+| Harness | Instructions | They ride in | Task tools (tools/list) | First turn | Mem context (D417, at its cap) | Total |
+|---|---|---|---|---|---|---|
+| claude-code | 10.3K (2.6K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| codex | 11.0K (2.8K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 26.0K (6.5K) |
+| pi | 10.3K (2.6K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| deepseek-harness | 10.3K (2.6K) | first message | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| antigravity | 10.6K (2.7K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 32.2K (8.0K) | 57.7K (14.5K) |
+| cursor | 10.6K (2.7K) | first message | 13.2K (3.3K) | 1.8K (0.4K) | 32.2K (8.0K) | 57.7K (14.5K) |
+| devin | 10.3K (2.6K) | first message | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| kimi | 10.3K (2.6K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| opencode | 10.3K (2.6K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| dim | 10.3K (2.6K) | first message | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+
+| Section only some tasks get | Adds |
+|---|---|
+| memory section (Ducter's own memory) | 0.9K (0.2K) |
+| memory section (Mem plugin) | 1.1K (0.3K) |
+| Mem context bundle note (memSteps) | 0.3K (0.1K) |
+| goes (one kept go, pr_open) | 1.0K (0.3K) |
+| untrusted (one source) | 0.7K (0.2K) |
+| agents (Bridge relayed): brief section | 1.7K (0.4K) |
+| agents (Bridge relayed): agent_message tool | 0.9K (0.2K) |
+| doc (a document to send) | 1.9K (0.5K) |
+| phone | 5.5K (1.4K) |
+| apps (Use the computer) | 2.0K (0.5K) |
+| a picture, not the user's turn (phone or apps) | 0.7K (0.2K) |
+| frugal (free key) | 0.5K (0.1K) |
+
+About 6.4K tokens of a 200K task window (`taskWindows`), 3% of it, before the brief. The largest
+parts: the brief's "How you report" section (6.3K chars), `report_to_main` (4.7K) and `wait_for`
+(4.6K). The frame is above focus-window's 2K-token target for the brief alone; the target is for
+the partner's words, the frame is Ducter's. On Antigravity and Cursor, Ducter's Mem steps can add
+up to 8K tokens more, more than the rest together: a full bundle takes a task there to about 14.5K
+tokens, 7% of the window (a smaller cap waits on the real bundles' sizes, `todo.md`).
+
+**The rule.** `packages/partner/test/task-startup-budget.test.ts` renders all of it per harness
+(`startup-context.ts`) and fails when any line (each harness's instructions, tools, first turn, Mem
+context and total, and each optional section) passes its ceiling, today's size + ~10%, naming what grew and
+each tool's size. Growing is fine with a reason written next to the ceiling; this table moves in
+the same change (`bun scripts/task-context.ts` prints it).
+
+**Trimmed.** The brief's `show` bullet repeated `report_to_main.show`'s description almost word for
+word (568 chars beside 539): it now points at the field and keeps only what the field doesn't say
+(where an image tool saves a picture, the user's own pictures need no showing back), -0.32K.
+
+**Where it could shrink next** (each changes what a task reads; in `todo.md` with its trigger):
+`report_to_main`'s fields few tasks use, listed per task (`picks` + `picks_asked` 0.64K, `handoff`
+0.54K, `asks` 0.32K, `let_go` 0.32K); Codex's Computer Use rules (0.70K) only with `needs.app` or
+`needs.browse`; `wait_for`'s examples (4.6K, the largest tool) shrunk as D479 did for `keep_going`.
 
 ## Pull tools
 
@@ -90,7 +173,7 @@ read the whole Log.
   and digits glued in turns, such as `5requests4mentions`) is sent back once, unlogged, to be
   written again; the second one goes as it is
 - `questions[]`: each has `blocking`, a `default`, and whether the default is reversible. The
-  home keeps the task's `reversible`, but drops a Go default (the card holds, with no time, D746)
+  home keeps the task's `reversible`, but drops a Go default (the card holds, with no time, D984)
   while another AI's look still has findings open on the result, and for a Go that would reach
   other people (its words, or a step among `branch_push`, `pr_open`, `pr_comment`,
   `issue_comment`, `ci_rerun`) until a look has read what it sends and left nothing open
@@ -341,7 +424,7 @@ What the window writes is what the user reads when they open the task, in one co
   other message between) is drawn as that card alone, its own words one tap away under **它的原话 /
   Its own words** (D680). Inside, the agent's words at their own size and one 28-tall row per
   step: a drawn mark by kind (shell, read, edit, search, web, subagent, a service's plug,
-  thinking), a plain verb in 13 medium, and its object: a command or pattern in a mono chip cut
+  thinking), a plain verb in 13 regular (D949), and its object: a command or pattern in a mono chip cut
   at a word's end, its heredoc left out (`chipText`), a file as a file chip that opens it in
   Ducter's viewer (D356; the row carries the tool's whole `path`), a query, a subagent's task or
   a thought's first line in muted words. A connected service's tool is said by the service and

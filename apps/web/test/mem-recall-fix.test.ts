@@ -15,7 +15,8 @@ describe("Fix on the card the partner recalled from", () => {
   test("改 sends the memory's id, kind and the line's seq; the wait and the word belong to that card", async () => {
     const { A } = await import("../src/app.ts");
     const { Store } = await import("../src/store.ts");
-    const { saidFor } = await import("../src/set-grid.tsx");
+    const { saidFor, saidClear } = await import("../src/set-grid.tsx");
+    saidClear(); // File order can change: another memory test must not supply this card's said line.
     A.L = strings("zh");
     A.S = new Store();
     A.mem = { state: "connected", noted: [], recallFixed: [] } as never;

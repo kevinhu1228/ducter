@@ -41,6 +41,9 @@ type Entry struct {
 	// answer revises it in place.
 	Finds *protocol.Finds
 	Peer  *protocol.BridgeMsg // D170: one quiet line about the user's other agents
+	// Words (D832, research/271 §4.1): a send the person's own words
+	// allowed: one quiet line, its latest state in WordsSends.
+	Words *protocol.ConnectionCall
 	// Set (D385) is a set of to-dos found in the conversation; a later
 	// todo_set with the same SetID (handed over) revises it in place.
 	Set *protocol.TodoSet
@@ -104,6 +107,8 @@ type Send struct {
 	Media []protocol.MediaRef
 	// Refs (D534): what its words refer to with @, sent again with a resend.
 	Refs []protocol.Ref
+	// Points (D706): the pins pointed at in the task's pages, sent again with a resend.
+	Points []protocol.AppPoint
 }
 
 // CheckpointAt is a checkpoint with its time.
@@ -267,11 +272,11 @@ func (t *Task) Title() string {
 	return ""
 }
 
-// Attention is the task's live attention state. D661 (research/245 §3.3): when the card
+// Attention is the task's live attention state. D661 (private research, 2026-11-27 §3.3): when the card
 // carries core's one derived state, that is the answer, unless a newer live task_state has
 // already moved past the card; the old lookup is the fallback for a home without it.
 func (t *Task) Attention() protocol.Attention {
-	if t.Card != nil && t.Card.Truth != nil && (t.State == nil || t.State.Attention == t.Card.Attention) {
+	if t.TruthNow() != nil {
 		// Issue #293: an ending is off the board, not a stop. Keep the card's own ending word for
 		// anything that opens it (dropped or superseded); both lanes are hidden.
 		if t.Card.Truth.State == protocol.TruthEnded {
@@ -318,6 +323,15 @@ func attentionOfTruth(s protocol.TruthState) (protocol.Attention, bool) {
 }
 
 // Truth is core's one derived state for the task: the only state every surface reads.
+// TruthNow is core's derived state on the card while it is still the answer (D661): a live
+// task_state that moved past the card is newer, and then the card's truth is old news.
+func (t *Task) TruthNow() *protocol.TaskTruth {
+	if t.Card != nil && t.Card.Truth != nil && (t.State == nil || t.State.Attention == t.Card.Attention) {
+		return t.Card.Truth
+	}
+	return nil
+}
+
 func (t *Task) Truth() *protocol.TaskTruth {
 	if t.Card != nil {
 		return t.Card.Truth
@@ -470,7 +484,7 @@ func (t *Task) Project() string {
 	return ""
 }
 
-// ProjectKey (D654, research/245 §3.2): the project identity core derived. Never a folder
+// ProjectKey (D654, private research, 2026-11-27 §3.2): the project identity core derived. Never a folder
 // name: the Mac reads what the home sent.
 func (t *Task) ProjectKey() string {
 	if t.Open != nil && t.Open.ProjectKey != "" {
@@ -528,6 +542,8 @@ type Store struct {
 	// answered this window's own add or set (its ClientID, WbError).
 	Partners      []protocol.PartnerInfo
 	PartnerAnswer *protocol.ServerFrame
+	// Figures are the home's figure folders (#374), from the partners frame.
+	Figures []protocol.CustomFigureInfo
 	// Past is 做过的事 / Past tasks (D285, past.go).
 	Past PastState
 	// Mentions is the composers' @ and / lists (D534, mentions.go).
@@ -545,6 +561,12 @@ type Store struct {
 	// KeepChanged and KeepProposals (D533) are, by Keep, the last edit's
 	// result (keep_changed) and the rules read from edited words (keep_proposal).
 	KeepChanged map[string]*protocol.KeepEditFrame
+	// D893: the last chat_groups answer (the Auto page's picker).
+	ChatGroups *protocol.ChatGroupsFrame
+	// D967: the last standin frame (nil until asked for).
+	StandIn *protocol.StandInFrame
+	// D967 phase 2: the stand-in's undoable defaults waiting, by decision id (how each is undone).
+	StandInDefaults map[string]string
 	// Views (D662) are the person's saved views as the home last said them.
 	Views         []protocol.BoardView
 	KeepProposals map[string]*protocol.KeepEditFrame
@@ -588,9 +610,23 @@ type Store struct {
 	Older     OlderState
 	Jobs      map[string]*Job
 	Decisions map[string]*DecisionState
+	// RetriedBy (#388): a write card whose write failed on Go → the card
+	// that asks again, corrected (it says so). The earlier one folds away.
+	RetriedBy map[string]string
+	// AskedAgain (D965): a card answered for the person and
+	// taken back -> the card that asks it again.
+	AskedAgain map[string]string
 	// KeyCopies (D539): what a copy card's Go did, by decision: the
 	// computers that got the key and those that didn't (why).
 	KeyCopies map[string]*protocol.KeyCopy
+	// MoveIns (D869 phase 2): how a sent ChatGPT export went, the latest
+	// per card (its bringing and done lines) and per message (its reading
+	// and nothing-found lines, under it).
+	MoveIns      map[string]*protocol.MoveIn
+	MoveInsByMsg map[int64]*protocol.MoveIn
+	// PassedOn is the partner the person's words at a seq went to (switch or
+	// pass), by that message's seq: one line under them.
+	PassedOn map[int64]*protocol.PassedOn
 	// KeptKeys (D539): the keys Ducter keeps on each computer, by device,
 	// as it last answered (names only).
 	KeptKeys map[string]*protocol.ServerFrame
@@ -608,6 +644,10 @@ type Store struct {
 	// DecisionCalls are the latest connection_call of each decision's Go,
 	// by decision id (D222: a calendar change settles from it).
 	DecisionCalls map[string]*protocol.ConnectionCall
+	// WordsSends are each send in the person's own words, its latest record
+	// by call id (D832); WordsAt is when its sending began.
+	WordsSends map[string]*protocol.ConnectionCall
+	WordsAt    map[string]string
 	// LastUserSeq is the user's latest message.
 	LastUserSeq int64
 	notes       map[string]*Entry
@@ -658,6 +698,11 @@ type Store struct {
 	Live         *LiveView
 	LiveClosed   *protocol.ServerFrame
 	BrowserSites *protocol.ServerFrame
+	// BrowserExit (D840) is the last browser_exit answer: 出口 / Exit as it
+	// stands on the device it names (Device "", the home), or why a save
+	// was refused (Problem). The Exit block reads it only when its Device
+	// is the card's own.
+	BrowserExit *protocol.ServerFrame
 	// Phone is Ducter's phone (D217): its live view, install sheet and results.
 	Phone PhoneState
 	// Saved is 设置 › 密码和银行卡 / Passwords & cards (D191): names, last four, where used; never a secret.
@@ -676,9 +721,20 @@ type Store struct {
 	// ImportAnswers are the answers to a consent, a run or a removal (the views read and drop them).
 	Imports       *protocol.ImportsFrame
 	ImportAnswers []protocol.ImportsFrame
+	// Library is 设置 › 账号 / Accounts' three source tiles (D847), nil until asked.
+	Library *protocol.LibraryFrame
 	// Themes (D673): Settings › 外观和声音 / Look and sound's installed themes.
 	Themes       *protocol.ThemesFrame
 	ThemeAnswers []protocol.ThemesFrame
+	// SourcePlugins (D830): Settings › Plugins › Sites; SourcePluginAnswers: install and
+	// removal answers (the view reads and drops them).
+	SourcePlugins       *protocol.SourcePluginsFrame
+	SourcePluginAnswers []protocol.SourcePluginsFrame
+	// AcpAgents and AcpFound (issue #343, D772): each computer's own ACP agents and what was
+	// found on it, by device id ("local" = the home); AgentAdded: the last add's answer.
+	AcpAgents  map[string]*protocol.AcpAgentsFrame
+	AcpFound   map[string]*protocol.AcpAgentsFoundFrame
+	AgentAdded *protocol.AcpAgentAddedFrame
 	// PairCode is the newest pairing code the server minted for this app.
 	PairCode *protocol.ServerFrame
 	// Lend is 加一台做事的电脑 / Add a computer for tasks's code as last said (D347):
@@ -746,6 +802,9 @@ type Store struct {
 	// Listed is the one whole-list line under an answer about what it remembers
 	// (D689), by the seq of the message it stands under.
 	Listed map[int64]*Listed
+	// SetLines (D815, 说一声就改) are the setting lines under the
+	// partner's replies, oldest first.
+	SetLines []SetLine
 	// OutOps (D433) is each outgoing Bridge message's latest word, by its op:
 	// sending, sent, failed, unknown or unconfirmed, so 最近 / Recently can
 	// say one that hasn't gone, not only the ones that did.
@@ -767,7 +826,9 @@ type Store struct {
 	RuleDefaults []protocol.KindDefault
 	// Standing (D413): 不用问我的 / Without asking.
 	Standing []protocol.StandingView
-	RulesAt  time.Time
+	// Nevers (D774, #353): connection writes set to Never.
+	Nevers  []protocol.ConnNever
+	RulesAt time.Time
 	// Pins are 置顶 / Pinned, newest first, as the home last sent (D381);
 	// PinRefused is why the last pin didn't happen, until shown.
 	Pins       []protocol.PinView
@@ -820,6 +881,7 @@ func New() *Store {
 		bySeq:         map[int64]*Entry{},
 		Jobs:          map[string]*Job{},
 		Decisions:     map[string]*DecisionState{},
+		RetriedBy:     map[string]string{},
 		Tasks:         map[string]*Task{},
 		FindStates:    map[string]*protocol.FindState{},
 		FindSends:     map[string]*protocol.FindState{},
@@ -873,6 +935,7 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 		}
 	case "partners":
 		s.Partners = f.Partners
+		s.Figures = f.Figures
 		if f.ClientID != "" {
 			fc := f
 			s.PartnerAnswer = &fc
@@ -930,6 +993,10 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 		if f.Imports != nil {
 			s.Imports = f.Imports
 		}
+	case "library":
+		if f.Library != nil {
+			s.Library = f.Library
+		}
 	case "import_answer":
 		if f.Imports != nil {
 			s.ImportAnswers = append(s.ImportAnswers, *f.Imports)
@@ -938,9 +1005,35 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 		if f.Themes != nil {
 			s.Themes = f.Themes
 		}
+	case "source_plugins":
+		if f.SourcePlugins != nil {
+			s.SourcePlugins = f.SourcePlugins
+		}
+	case "source_plugin_answer":
+		if f.SourcePlugins != nil {
+			s.SourcePluginAnswers = append(s.SourcePluginAnswers, *f.SourcePlugins)
+		}
 	case "theme_answer":
 		if f.Themes != nil {
 			s.ThemeAnswers = append(s.ThemeAnswers, *f.Themes)
+		}
+	case "agents":
+		if f.Agents != nil {
+			if s.AcpAgents == nil {
+				s.AcpAgents = map[string]*protocol.AcpAgentsFrame{}
+			}
+			s.AcpAgents[acpDevice(f.Agents.Device)] = f.Agents
+		}
+	case "agents_found":
+		if f.AgentsFound != nil {
+			if s.AcpFound == nil {
+				s.AcpFound = map[string]*protocol.AcpAgentsFoundFrame{}
+			}
+			s.AcpFound[acpDevice(f.AgentsFound.Device)] = f.AgentsFound
+		}
+	case "agent_added":
+		if f.AgentAdded != nil {
+			s.AgentAdded = f.AgentAdded
 		}
 	case "source_items_result", "pile_items_result", "pile_result", "pile_find_result", "pile_how_result", "group_review_result": // D359, D385: the pile's answers by clientId too
 		if f.Sources != nil {
@@ -965,6 +1058,9 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 	case "browser_sites":
 		fc := f
 		s.BrowserSites = &fc
+	case "browser_exit": // D840
+		fc := f
+		s.BrowserExit = &fc
 	case "pair_code":
 		fc := f
 		s.PairCode = &fc
@@ -1083,6 +1179,7 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 	case "rules":
 		s.Rules, s.RuleDefaults, s.RulesAt = f.Rules, f.Defaults, time.Now()
 		s.Standing = f.StandingList
+		s.Nevers = f.Nevers
 	case "pins":
 		s.Pins, s.PinRefused = f.Pins, f.Refused
 	case "apps":
@@ -1189,6 +1286,12 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 		} else {
 			delete(s.KeepPages, f.ID)
 		}
+		s.KeepsVersion++
+	case "standin":
+		s.StandIn = f.StandIn
+		s.StandInDefaults = f.StandInDefaults
+	case "chat_groups":
+		s.ChatGroups = f.ChatGroups
 		s.KeepsVersion++
 	case "keep_changed":
 		if s.KeepChanged == nil {
@@ -1521,6 +1624,20 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 			s.Missed[w.WaiterID] = &m
 		}
 	}
+	if mi, ok := body.(*protocol.MoveIn); ok {
+		if s.MoveInsByMsg == nil {
+			s.MoveInsByMsg = map[int64]*protocol.MoveIn{}
+		}
+		s.MoveInsByMsg[mi.MsgSeq] = mi
+		if mi.DecisionID != "" {
+			if s.MoveIns == nil {
+				s.MoveIns = map[string]*protocol.MoveIn{}
+			}
+			s.MoveIns[mi.DecisionID] = mi
+		}
+		s.bySeq[ev.Seq] = nil
+		return
+	}
 	if kc, ok := body.(*protocol.KeyCopy); ok {
 		if kc.DecisionID != "" {
 			if s.KeyCopies == nil {
@@ -1537,6 +1654,27 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 				s.DecisionCalls = map[string]*protocol.ConnectionCall{}
 			}
 			s.DecisionCalls[cc.DecisionID] = cc
+		}
+		// D832 (research/271 §4.1): a send in the person's own words is one quiet line.
+		if cc.Words != nil && ev.Stream == "channel" {
+			if s.WordsSends == nil {
+				s.WordsSends = map[string]*protocol.ConnectionCall{}
+				s.WordsAt = map[string]string{}
+			}
+			_, seen := s.WordsSends[cc.CallID]
+			s.WordsSends[cc.CallID] = cc
+			if _, ok := s.WordsAt[cc.CallID]; !ok {
+				s.WordsAt[cc.CallID] = ev.TS
+			}
+			if _, had := s.bySeq[ev.Seq]; had {
+				return
+			}
+			if cc.State == "sending" && !seen {
+				s.add(&Entry{Event: ev, Words: cc})
+				return
+			}
+			s.bySeq[ev.Seq] = nil
+			return
 		}
 		if ev.Stream == "channel" {
 			s.bySeq[ev.Seq] = nil
@@ -1745,6 +1883,15 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 			s.Recalled[b.AboutSeq] = &Recalled{Seq: ev.Seq, MemoryRecalled: *b}
 		}
 		s.bySeq[ev.Seq] = nil
+	case *protocol.PassedOn:
+		// Not an entry: one quiet line under the words it names.
+		if s.PassedOn == nil {
+			s.PassedOn = map[int64]*protocol.PassedOn{}
+		}
+		if _, had := s.PassedOn[b.AboutSeq]; !had {
+			s.PassedOn[b.AboutSeq] = b
+		}
+		s.bySeq[ev.Seq] = nil
 	case *protocol.MemoryListed:
 		// D689: not an entry: one quiet line under the message it names.
 		if s.Listed == nil {
@@ -1753,6 +1900,9 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 		if _, had := s.Listed[b.AboutSeq]; !had {
 			s.Listed[b.AboutSeq] = &Listed{Seq: ev.Seq, MemoryListed: *b}
 		}
+		s.bySeq[ev.Seq] = nil
+	case *protocol.SettingSaid:
+		s.SetLines = append(s.SetLines, SetLine{Seq: ev.Seq, SettingSaid: *b})
 		s.bySeq[ev.Seq] = nil
 	case *protocol.MemoryNoted:
 		if strings.TrimSpace(b.Title) == "" {
@@ -1955,6 +2105,7 @@ func (s *Store) addFinds(ev protocol.LogEvent, b *protocol.Finds) {
 }
 
 func (s *Store) addDecision(ev protocol.LogEvent, d *protocol.Decision) {
+	s.noteRetry(d)
 	if old := s.Decisions[d.DecisionID]; old != nil {
 		old.Decision = *d
 		if old.Seq == 0 {
@@ -1965,12 +2116,12 @@ func (s *Store) addDecision(ev protocol.LogEvent, d *protocol.Decision) {
 	s.Decisions[d.DecisionID] = &DecisionState{Decision: *d, Seq: ev.Seq, AskedAt: ev.TS}
 }
 
-// outwardAsk (D746): the words of a question, or of its Go button, whose Go would reach other
+// outwardAsk (D984): the words of a question, or of its Go button, whose Go would reach other
 // people (a push, a PR, a post, a comment, a reply, a merge, an e-mail). The same list as
 // OUTWARD_ASK in packages/protocol/src/outward-ask.ts; the shared fixture proves both agree.
 var outwardAsk = regexp.MustCompile(`(?i)发出去|发到|发布|发送|发给|提交|贴到|贴上|回复|回帖|留言|评论|推送|推上去|推到|开(一个|个)?\s*(draft\s*)?PR|提(一个|个)?\s*PR|合并|合进|发邮件|\b(post|send|publish|submit|reply|comment|push|merge|e-?mail|open (a |the )?(draft )?(PR|pull request))\b`)
 
-// SettlesByDefault (D608, D746): whether the home applies this card's default at its time. A Hold
+// SettlesByDefault (D608, D984): whether the home applies this card's default at its time. A Hold
 // default always may (the morning's picks); a Go default only on a reversible card with no findings
 // still open on it, and not when it reaches other people unless a look read it (a card with no look
 // record was read by no one, one with an empty list was read and found clean). The TypeScript side
@@ -1998,7 +2149,7 @@ func SettlesByDefault(d *DecisionState) bool {
 // (D608): an offer (D453) never needs the person, a question put off with
 // 晚点再问我 (D382) is not open now, and neither is one whose default has come
 // due. A Go default applies only on a reversible card; a Hold default applies
-// even when it is not reversible (the morning's picks). D746: a Go default
+// even when it is not reversible (the morning's picks). D984: a Go default
 // with findings still open, or one that reaches other people unread, never
 // applies itself, so such a card stays counted however long it has waited. The
 // TypeScript side is packages/protocol/src/open-asks.ts; both read
@@ -2309,6 +2460,37 @@ func (s *Store) LatestLiving() *Entry {
 
 // DecisionShownInLiving reports whether a living message carries the
 // decision, so the conversation does not show it twice.
+func (s *Store) noteRetry(d *protocol.Decision) {
+	if d.Again != "" {
+		if s.AskedAgain == nil {
+			s.AskedAgain = map[string]string{}
+		}
+		s.AskedAgain[d.Again] = d.DecisionID
+	}
+	if d.Retries == "" {
+		return
+	}
+	if s.RetriedBy == nil {
+		s.RetriedBy = map[string]string{}
+	}
+	s.RetriedBy[d.Retries] = d.DecisionID
+}
+
+// TakenBack (D965) is true for an answer given as the person
+// said that they took back (the question was asked again).
+func (s *Store) TakenBack(id string) bool { return s.AskedAgain[id] != "" }
+
+// Retried (#388) is true for an answered write card whose write failed on Go
+// and was asked again, corrected, by a later card that says so: the same
+// question never stands twice in the conversation.
+func (s *Store) Retried(id string) bool {
+	if s.RetriedBy[id] == "" {
+		return false
+	}
+	d := s.Decisions[id]
+	return d != nil && (d.Resolved != nil || d.Pending != "")
+}
+
 func (s *Store) DecisionShownInLiving(id string) bool {
 	for _, e := range s.Channel {
 		if e.Living == nil {
@@ -2444,7 +2626,7 @@ func (s *Store) Board() Board {
 		if away[t.ID] {
 			continue
 		}
-		// D661 (research/245 §3.3 rule 5): its outside thing is shown once, under its
+		// D661 (private research, 2026-11-27 §3.3 rule 5): its outside thing is shown once, under its
 		// holder's row, so this row never stands on the board beside it.
 		if t.HeldUnder() != nil {
 			continue
@@ -2603,4 +2785,12 @@ func subjectCardsPut(list []protocol.SubjectCard, c protocol.SubjectCard) []prot
 		}
 	}
 	return append(list, c)
+}
+
+// acpDevice is the computer an agents frame is about: its device id, the home's ("local") when none.
+func acpDevice(d string) string {
+	if d == "" {
+		return "local"
+	}
+	return d
 }

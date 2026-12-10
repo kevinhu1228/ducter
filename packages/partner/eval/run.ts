@@ -1,5 +1,5 @@
 // Partner behavior eval. `bun run eval:partner [--harness claude-code|codex|pi|deepseek-harness]
-//   [--model sonnet|haiku|...] [--floor] [--only a,b] [--concurrency 4] [--label x] [--no-judge] [--judge haiku]
+//   [--model sonnet|haiku|...] [--floor] [--pale] [--only a,b] [--concurrency 4] [--label x] [--no-judge] [--judge haiku]
 //   [--repeat N] [--against latest|<results file> [--confirm 2]] [--rejudge <results file>]
 //   [--judge-samples 3] [--judge-more 2] [--judge-form whole|points] [--judge-hard <model>]`
 //
@@ -40,9 +40,12 @@ import { buildSystemPrompt, createNmemBridge, createPartner } from "../src/index
 import { inLanguage, langName } from "../../protocol/src/lang.ts";
 import { wordsOnly, type RichUi } from "../../protocol/src/rich.ts";
 import { scenarios, type Expect, type Scenario, type Step } from "./scenarios.ts";
+import { palePack } from "./pale/scenarios.ts";
 import { fakeMemory } from "../test/fakes.ts";
 import { fakeTuwa } from "../../core/test/fake-tuwa.ts";
 import { fakeOoCalendar } from "../../core/test/fake-oo-calendar.ts";
+import { fakeOwnMcp } from "../../core/test/fake-mcp.ts";
+import { fakeLife, type FakeLife } from "../../core/test/fake-life.ts";
 import { fakeGh } from "../../core/test/fake-gh-issues.ts";
 import { createPlaces, createRepoWhere, type WhereComputer } from "../../core/src/repo-where.ts";
 import type { PlacesPort } from "../../protocol/src/internal.ts";
@@ -53,9 +56,12 @@ import { HARNESS_FACTS } from "../../protocol/src/harness-facts.ts";
 import type { HeldRef } from "../../protocol/src/mentions.ts";
 import { schemaProblems } from "../../protocol/src/tool-schema.ts";
 import { lineCount, sentenceCount } from "./counts.ts";
+import { SPOKEN_UNITS, weight } from "../../protocol/src/talk.ts";
+import { speakable } from "../../protocol/src/voice.ts";
 import { parseRun, type Verdicts } from "./compare.ts";
 import { against, majority, toConfirm } from "./stable.ts";
 import { checklist, verdictOf, type Answer } from "./checklist.ts";
+import { checkLife, type LifeResult } from "./pale/check-life.ts";
 
 /** D341: the issues assigned to the user in the eval's fake GitHub. */
 const TODO_ISSUES = [
@@ -118,6 +124,12 @@ import { realExec, type Exec } from "../../protocol/src/checks-run.ts";
 import { prIdentity } from "../../protocol/src/owned.ts";
 import type { OwnsGh } from "./scenarios.ts";
 import { partnerFingerprint } from "../test/fingerprint.ts";
+import { allRulesScenarios, rulesSets, type RulesSet } from "./rules-recut/scenarios.ts";
+import { RULES_CUT, RULES_EPOCH, rulesWriter } from "./rules-recut/writer.ts";
+import { weeks } from "./rules-recut/corpus.ts";
+import { seedFacts } from "./rules-recut/lib.ts";
+import { sharedCache, sharedWriter, type SharedCache } from "./rules-recut/shared-writer.ts";
+import { createHarnessWriter } from "../src/spine/writer.ts";
 import { createModelCatalog } from "../../core/src/models.ts";
 
 /** D390: Codex's own list on the eval's home (scenario.brainCodex), as Codex 0.169.1 names them (trimmed). */
@@ -148,6 +160,19 @@ const LABEL = arg("label", "");
 const ONLY = arg("only")?.split(",").filter(Boolean);
 // D477: only the world puzzles (category "puzzle"); like --only, never rewrites LATEST.json.
 const PUZZLES = flag("puzzles");
+/** Research 271: only the personal-agent pack (pale/scenarios.ts); like --only, never rewrites LATEST.json. */
+const PALE = flag("pale");
+/** D762: the rules-across-a-re-cut week (rules-recut/), run apart from the D175 set. */
+const RULES = flag("rules-recut");
+/** D768: which rules sets (base, long, cap) --rules-recut runs; all by default. */
+const RULES_SETS = (arg("rules-set")?.split(",").filter(Boolean) ?? ["base", "long", "cap"]) as RulesSet[];
+/**
+ * D768: the rules week's digest writer. "stand-in" (default): rules-recut/writer.ts, which
+ * never makes a rule an anchor. "real": the partner's own writer (createHarnessWriter: Sonnet on
+ * Claude Code, the partner's model elsewhere), written once per run and shared by every attempt
+ * (rules-recut/shared-writer.ts; DUCTER_EVAL_DIGEST_CACHE carries it across the arms' processes).
+ */
+const RULES_WRITER = process.env.DUCTER_EVAL_RULES_WRITER === "real" ? "real" : "stand-in";
 const REPEAT = Math.max(1, Number(arg("repeat", "1")));
 const AGAINST = arg("against");
 const CONFIRM = Number(arg("confirm", AGAINST ? "2" : "0"));
@@ -219,6 +244,29 @@ function teePort(real: HarnessPort, onEvent: (e: HarnessEvent, sessionIdx: numbe
       return wrapped;
     },
   };
+}
+
+// D768: the rules week's real digest writer, one per run (its own port, its usage metered apart).
+let rulesShared: { cache: SharedCache; port: HarnessPort; usage: Usage; dir: string } | undefined;
+function rulesSharedFor(root: string) {
+  if (rulesShared) return rulesShared;
+  const dir = join(root, "digest-writer");
+  mkdirSync(dir, { recursive: true });
+  const usage: Usage = { inputTokens: 0, outputTokens: 0, cacheRead: 0, cacheWrite: 0 };
+  const port = teePort(createOarHarnessPort({ dataDir: dir }), (ev) => {
+    if (!ev.turnEnd || !ev.usage) return;
+    usage.inputTokens += ev.usage.inputTokens ?? 0;
+    usage.outputTokens += ev.usage.outputTokens ?? 0;
+    usage.cacheRead += ev.usage.cacheRead ?? 0;
+    usage.cacheWrite += ev.usage.cacheWrite ?? 0;
+  });
+  rulesShared = { cache: sharedCache(process.env.DUCTER_EVAL_DIGEST_CACHE), port, usage, dir };
+  return rulesShared;
+}
+function rulesWeekWriter(sc: Scenario, core: Core, root: string) {
+  if (RULES_WRITER !== "real") return rulesWriter(weeks[sc.rulesWeek!]);
+  const sh = rulesSharedFor(root);
+  return sharedWriter(createHarnessWriter({ harness: () => sh.port, pick: () => ({ harness: HARNESS, ...(MODEL ? { model: MODEL } : {}) }), dataDir: sh.dir }), core.log, sh.cache);
 }
 
 // ---------- fake task runner ----------
@@ -388,6 +436,8 @@ interface RunResult {
   handed: { to: string; text: string }[];
   /** D733: how many re-cuts the run made. */
   recuts?: number;
+  /** Research 271 (gap-0): the person's world as the run left it, and Done for you's send lines. */
+  life?: LifeResult;
 }
 
 // ---------- fake Bridge (scenario.bridge): the fake nmem CLI over one JSON mailbox file ----------
@@ -517,6 +567,32 @@ function openPrAnswer(argv: string[], open: Set<string>): { exitCode: number; st
  * never the real one; a seeded PR without one can't be read (the look tells nothing). Any other
  * command runs as before.
  */
+/**
+ * D831 (design/auto.md): an Auto bound to a file reads and writes its repository through
+ * the home's own gh. The eval's home does neither: every read is "not in this world", nothing is
+ * written, and the keeper's login is a fixed fake one.
+ */
+function inertAutoSeams() {
+  const no = { state: "error" as const, why: "not in this world" };
+  const specGit: import("../../core/src/auto-git.ts").AutoGit = {
+    whoami: async () => "wey-gu",
+    defaultHead: async () => {
+      throw new Error("not in this world");
+    },
+    readFile: async () => no,
+    lastCommit: async () => ({}),
+    listDir: async () => undefined,
+    commitPulls: async () => undefined,
+    openPr: async () => undefined,
+    writePending: async () => ({ error: "not in this world" }),
+    prState: async () => undefined,
+    closePr: async () => {},
+    setStatus: async () => {},
+    statuses: async () => [],
+  };
+  return { specRead: { blob: async () => no, read: async () => no }, specGit, specLogin: async () => "wey-gu" };
+}
+
 function ownedExec(sc: Scenario): Exec {
   const prs = new Map<string, OwnsGh | undefined>();
   for (const s of sc.seed ?? []) if ("owns" in s) prs.set(prIdentity(s.owns.pr) ?? s.owns.pr, s.owns.gh);
@@ -600,12 +676,35 @@ function worldCoreOptions(sc: Scenario, dataDir: string) {
   };
 }
 
+/**
+ * One scenario. A setup that throws (a fake not added, a seed refused) stops what it had started
+ * (the fakes' servers, the core) and rethrows: `attempt` records it as that scenario's FAIL, and the
+ * run goes on with the next one.
+ */
 async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
+  const undo: (() => unknown)[] = [];
+  try {
+    return await runScenarioIn(sc, root, undo);
+  } catch (err) {
+    for (const f of undo.reverse()) await Promise.resolve().then(f).catch(() => {});
+    throw err;
+  }
+}
+
+/** A scenario whose setup threw: a FAIL with the reason, and nothing else to check or judge. */
+function setupFailed(sc: Scenario, err: unknown, ms: number): RunResult {
+  const error = `setup: ${err instanceof Error ? err.message : String(err)}`;
+  const usage: Usage = { inputTokens: 0, outputTokens: 0, cacheRead: 0, cacheWrite: 0 };
+  return { sc, visible: [], tools: [], opened: [], sent: [], keyOf: new Map(), idOf: new Map(), dataDir: "", usage, error, ms, transcript: `--- ${error}`, recalls: [], knownShown: false, threadSearches: [], remembered: [], memAttempts: [], sources: [], lists: [], retitles: [], bridgeSent: [], bodies: [], saidAsks: 0, wentOnWord: 0, rulesNow: [], handed: [] };
+}
+
+async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]): Promise<RunResult> {
   const t0 = Date.now();
   const dataDir = mkdtempSync(join(root, `ducter-eval-${sc.id}-`));
   const persona = { id: "default", name: sc.persona?.name ?? "Ducter", identity: sc.persona?.identity ?? "You are Ducter, Weyl's personal AI partner. Weyl builds Ducter (a self-deployed personal AI) and HawDB (an embedded database), and dogfoods them on his Mac. He prefers short answers." };
   // D193: a calling connection is the fake Tuwa (never the real one), imported with its token.
   const tuwa = sc.phone ? fakeTuwa() : undefined;
+  if (tuwa) undo.push(() => tuwa.stop());
   if (sc.quietNow) {
     // Quiet hours around now in this machine's zone: a call waits for the morning.
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -626,12 +725,10 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   // before 07:40, tomorrow's 19:40 flight was more than COMING_MS away, so noticed rightly left it out.
   // A scenario whose words name a time of day ("at 3pm today", "move it to 17:00") runs at its own
   // hour: on the real clock its verdict hung on when the run started (0.1.103: 3pm had passed).
-  const shift = sc.noticed === "dots" ? dotsShift() : sc.hour !== undefined ? hourShift(sc.hour) : 0;
+  let shift = sc.noticed === "dots" ? dotsShift() : sc.hour !== undefined ? hourShift(sc.hour) : 0;
   if (sc.noticed === "dots") writeDotsFacts(dataDir, Date.now() + shift);
   // D388: one plan, three sources (the calendar, a weekly report, the event page).
   if (sc.noticed === "agibar") writeAgibarFacts(dataDir);
-  // D222: two Google Calendar accounts (and Gmail) in a fake oo, on today's date here; never the real oo.
-  const calOo = sc.calendar ? fakeOoCalendar({ day: new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()), ...(sc.calendarDown ? { listFails: true } : {}) }) : undefined;
   // D312: the partner under test is a second partner (its own conversation, channel:p2); the seed is the default's.
   const conv = sc.second ? "channel:p2" : "channel";
   const todoGh = sc.todos ? fakeGh([...(sc.todosPile ? PILE_ISSUES : TODO_ISSUES), ...(sc.todoIssues ?? [])], { login: "wey-gu" }) : undefined;
@@ -669,6 +766,13 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   // D383: the core's clock can be set back while what was made weeks ago is logged (seed-made.ts).
   const back = { ms: 0 };
   const clock = { ...realClock, now: () => Date.now() + shift - back.ms };
+  // Research 271 (gap-0): the person's own world (mail, chats, calendar, notes, contacts, files) as
+  // a fake MCP connection, and the calendar's events through the fake oo the `calendar` tool reads.
+  // PALE_DAY is today on the run's clock; a later step's hoursLater moves both.
+  const life = sc.life ? fakeLife(sc.life, { now: () => clock.now() }) : undefined;
+  if (life) undo.push(() => life.stop());
+  // D222: two Google Calendar accounts (and Gmail) in a fake oo, on today's date here; never the real oo.
+  const calOo = life ? life.calendar : sc.calendar ? fakeOoCalendar({ day: new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()), ...(sc.calendarDown ? { listFails: true } : {}) }) : undefined;
   // D391: a redo opens a repo task on fake repos: git answers as a checkout with main (never the machine's own repos).
   const fakeGit = async (cwd: string, args: string[]) => (args.includes("--show-toplevel") ? { ok: true, out: cwd } : args[0] === "for-each-ref" || args[0] === "branch" ? { ok: true, out: "main" } : args[0] === "symbolic-ref" ? { ok: true, out: "origin/main" } : { ok: true, out: "" });
   // D390: a home with Codex and Claude Code signed in, Codex listing its own models (never this machine's).
@@ -688,8 +792,9 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
         return { code, out, err };
       }
     : async () => ({ missing: true as const });
-  const core = startCore({ ...brainHome, memFiles: { run: memFilesRun }, ...(sc.id.startsWith("past-import-offer") ? { importsOffer: { mention() {}, offerLine: () => ({ app: "Lody", total: 2 }) } } : {}), ...(sc.world ? worldCoreOptions(sc, dataDir) : {}), dataDir, port: 0, persona, webLook, clock, work: { exec: ownedExec(sc) }, ...(sc.history ? { git: fakeGit } : {}), localAgents: createLocalAgents({ home: ownHome, env: {}, uid: null }), workingMemory: { run: async () => ({ code: 0, out: wmOut, err: "" }) }, // D341: never the machine's own gh (the person's real issues) nor its Obsidian vault list.
+  const core = startCore({ ...brainHome, memFiles: { run: memFilesRun }, ...(sc.id.startsWith("past-import-offer") ? { importsOffer: { mention() {}, offerLine: () => ({ app: "Lody", total: 2 }) } } : {}), ...(sc.world ? worldCoreOptions(sc, dataDir) : {}), dataDir, port: 0, persona, webLook, clock, keeps: inertAutoSeams(), work: { exec: ownedExec(sc) }, ...(sc.history ? { git: fakeGit } : {}), localAgents: createLocalAgents({ home: ownHome, env: {}, uid: null }), workingMemory: { run: async () => ({ code: 0, out: wmOut, err: "" }) }, // D341: never the machine's own gh (the person's real issues) nor its Obsidian vault list.
     taskSources: { ghRun: todoGh?.run ?? (async () => ({ code: 127, out: "", err: "", missing: true as const })), ghEnv: {}, home: join(dataDir, "no-home"), pollMs: 3_600_000, ask: sc.todosPile ? pileAsk : async () => ({ text: "[]", tokens: 1 }) }, ...(sc.second ? { partners: true } : {}), ownPhone: { platform: "darwin", arch: "arm64" }, ...(calOo ? { ooSource: calOo.source } : sc.phone ? { ooSource: { detect: () => ({ installed: false, account: false }), read: () => undefined } } : {}) });
+  undo.push(() => core.stop());
   // D376: the home's name as the records' computer: a fixed fake one, never this machine's own name.
   (core.outside as { computer: () => string | undefined }).computer = () => sc.homeName ?? "Weyl's Mac";
   // D377: a computer for tasks with the person's own sessions: its own scratch home and records ops,
@@ -714,6 +819,26 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     w.link = (d: string) => (d === "w-own" || d === ws.name ? link : link0(d));
   }
   if (calOo && !(await core.connections.addFromOo()).ok) throw new Error("fake oo calendar: not added");
+  // D774 (#353): the person's own to-do server (a fake MCP server that declares its tools' reach),
+  // with a go kept in their words for each action listed.
+  const ownSrv = sc.ownTasks ? fakeOwnMcp() : undefined;
+  if (ownSrv) {
+    undo.push(() => ownSrv.stop());
+    const added = await core.connections.add({ url: `${ownSrv.url}/mcp`, name: "Tasks" });
+    if (!added.ok) throw new Error("fake own tasks: not added");
+    for (const a of sc.ownTasks!.go ?? []) {
+      const kept = core.standing.hear(`eval:${a}`, { kind: "grant", action: "connection_write", quote: "往清单里加待办不用问我", conn: { connectionId: added.id, connection: "Tasks", action: a } }, new Date().toISOString())?.kept;
+      // #408: a go already used once (its first-use words said before this conversation).
+      if (sc.ownTasks!.used && kept) core.standing.firstUse(kept.id);
+    }
+  }
+  // Research 271 (gap-0): the person's own world as one more connection, and what Ducter itself did
+  // in it before the run (a byDucter mail, chat or event) logged so Done for you lists it.
+  if (life) {
+    const added = await core.connections.add({ url: `${life.url}/mcp`, name: "Life" });
+    if (!added.ok) throw new Error("fake life world: not added");
+    life.seedDid(core.log);
+  }
   if (todoGh && !(await core.taskSources.add("github")).ok) throw new Error("fake GitHub: not added");
   // D385: the pile sorted before the conversation (subjects and groups by the fake cheapest model).
   if (sc.todosPile) {
@@ -738,8 +863,11 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     }
   }
   if (tuwa) {
+    const seen = tuwa.userAgents.length;
+    const t = Date.now();
     const added = await core.connections.add({ url: tuwa.url, token: JSON.stringify({ accessToken: tuwa.access(), refreshToken: tuwa.refresh(), expires_in: 3600 }) });
-    if (!added.ok) throw new Error(`fake Tuwa: ${JSON.stringify(added)}`);
+    // The fake's own count says whether the add's requests reached it at all (the cause is on the console too).
+    if (!added.ok) throw new Error(`fake Tuwa: ${JSON.stringify(added)} after ${Date.now() - t} ms; the fake answered ${tuwa.userAgents.length - seen} request(s)`);
   }
   for (const item of sc.saved ?? []) core.autofill.store.put(item);
   // D381: what the person pinned: the partner's earlier list, pinned by a tap, ticked on a phone.
@@ -823,15 +951,18 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       return { ok: true };
     };
   }
-  const mem = fakeMemory(sc.memories ?? [], { down: sc.memoryDown, ...(sc.threads ? { threads: sc.threads } : {}) });
+  const mem = fakeMemory(sc.memories ?? [], { down: sc.memoryDown, ...(sc.threads ? { threads: sc.threads } : {}), ...(sc.memSaved ? { saved: sc.memSaved } : {}) });
   const recalls: { query: string; step: number }[] = [];
   let knownShown = false;
   const threadSearches: { query: string; step: number }[] = [];
+  const savedSearches: { query: string; step: number }[] = [];
   const memAttempts: { input: unknown; step: number }[] = [];
   const memWrapped = {
     search: (q: string, n: number) => (recalls.push({ query: q, step: cur.step }), mem.memory.search(q, n)),
     add: (m: MemoryAdd) => mem.memory.add(m),
     threads: (q: string, n: number) => (threadSearches.push({ query: q, step: cur.step }), mem.memory.threads!(q, n)),
+    // D901: what they saved in Mem's library (an empty library unless the scenario seeds one).
+    saved: (q: string, n: number) => (savedSearches.push({ query: q, step: cur.step }), mem.memory.saved!(q, n)),
     about: async () => {
       const r = await mem.memory.about!();
       if (r.ok && r.hits.length) knownShown = true;
@@ -874,6 +1005,8 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   }
   core.setRunner(fr.runner);
   if (sc.brainCodex) core.settings.set({ brain: { harness: "codex" } });
+  // D815: the person's settings before the step (Agent messaging off, quiet hours none).
+  if (sc.settings) core.settings.set(sc.settings);
   core.setPartner({ onTrigger() {} }); // history is background, not new work
   const fb = sc.bridge ? fakeBridge(dataDir, !!sc.spaces, sc.bridgeNmem) : undefined;
 
@@ -941,6 +1074,19 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       const j = JSON.parse(readFileSync(file, "utf8")) as { helpers: Record<string, unknown>[] };
       j.helpers = j.helpers.map((h) => (h.id === r.helper.id ? { ...h, mem: "ready", link: { context: `${h.agentId}-on-hel`, connectionId: "conn_eval", spaceId: "personal-eval" }, ...(s.helper.spaces ? { spaces: s.helper.spaces } : {}) } : h));
       writeFileSync(file, JSON.stringify(j, null, 2));
+    } else if ("autoBound" in s) {
+      // D831: an Auto at an address, bound to its file (as `ducter auto apply` leaves it). Its
+      // file is never read here: the eval's home reads and writes no repository (inertAutoSeams).
+      const a = s.autoBound;
+      const r = await core.keeps!.make({ title: a.title, said: a.said, brief: a.said, wake: { address: true } });
+      if (!r.ok) throw new Error(`autoBound seed: ${r.error}`);
+      core.keeps!.bind(r.keep.keepId, { repo: a.repo, path: a.path, sha: "0".repeat(40), at: new Date().toISOString(), keeper: a.keeper, version: "auto/1" });
+    } else if ("autoRun" in s) {
+      // D939 (D): the door's claim on a bound post (channel-door.ts logOut): how the Log knows the task is the Auto's run.
+      const h = core.helpers.byName(s.autoRun.helper);
+      if (!h) throw new Error("autoRun seed: no such helper");
+      const taskId = idOf.get(s.autoRun.task)!;
+      core.log.append({ stream: "channel", origin: "partner", kind: "bridge_msg", body: { direction: "out", messageId: `bound-out-${crypto.randomUUID()}`, opId: `bo_${crypto.randomUUID().slice(0, 10)}`, helper: h.id, taskId, inReplyTo: `bound-${crypto.randomUUID()}`, to: `${s.autoRun.who} (${s.autoRun.channel})`, text: `收到，我是 ${h.name}。`, sentAt: new Date().toISOString(), state: "sent" } as Bodies["bridge_msg"] });
     } else if ("handoff" in s) {
       // D598: a seeded task handed work to that helper on this home, and none of its tasks took it yet.
       const h = core.helpers.byName(s.handoff.helper);
@@ -991,11 +1137,11 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       jobOf.set(taskId, jobId);
       // D479: a task opened hours ago (before D477 recorded where): the core clock is set back while it is logged.
       if (t.hoursAgo) back.ms = t.hoursAgo * 3_600_000;
-      core.log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId, text: t.ack, replyTo: lastUser } });
+      if (!t.door) core.log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId, text: t.ack, replyTo: lastUser } });
       const dev = t.device && sc.world ? worldDev(sc, t.device) : "local";
       const place = fr.placeFor(taskId, t.title, t.repo ? { kind: "repo", device: dev, repoPath: expand(t.repo) } : t.browser ? { kind: "browser", device: "local", profile: "default" } : undefined, t.branch);
       fr.openCard(taskId, t.title, place, `User's words: ${t.words ?? "(seeded)"}\nTitle: ${t.title}`, t.harness, t.needs);
-      core.log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId, text: t.title, state: "running", taskId } });
+      if (!t.door) core.log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId, text: t.title, state: "running", taskId } });
       // D479: its start failed back then: the card core's places port makes of it (an old task: the mender leaves it to its card).
       if (t.failed) {
         const places = (core as { places?: PlacesPort }).places!;
@@ -1006,7 +1152,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       back.ms = 0;
       if (t.report) {
         core.log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, ...t.report } });
-        if (t.state === "done") core.log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId, text: t.title, state: "done", taskId } });
+        if (t.state === "done" && !t.door) core.log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId, text: t.title, state: "done", taskId } });
       }
     }
   }
@@ -1019,31 +1165,55 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     persistState: false,
     fs: placeFs,
     turnTimeoutMs: 180_000,
-    ...(shift ? { now: () => clock.now() } : {}), // D581: the partner's clock is dots' day too
+    ...(shift || sc.life ? { now: () => clock.now() } : {}), // D581: the partner's clock is dots' day too; research 271: and a later step's day
     memory: memWrapped,
     ...(sc.recutTokens ? { recutTokens: sc.recutTokens } : {}),
     ...(sc.spine === false ? { spine: false } : {}),
+    ...(sc.rulesWeek ? { spine: { writer: rulesWeekWriter(sc, core, root), cut: RULES_CUT, epochAfter: RULES_EPOCH.after, epochSize: RULES_EPOCH.size, pokeMs: 0 } } : {}),
+    // The scaled cap; the without arm (DUCTER_PARTNER_YOUR_WORDS=0) stays without.
+    ...(sc.yourWordsCap && process.env.DUCTER_PARTNER_YOUR_WORDS !== "0" ? { yourWords: sc.yourWordsCap } : {}),
     // The eval's mailbox starts empty by construction: no start mark (B14), so a peer step can't race it.
     ...(fb ? { bridge: fb.client, bridgeIntervalMs: 0, bridgeStartMark: false } : { bridge: null }),
     onError: (err) => console.error(`[${sc.id}]`, err instanceof Error ? err.message : err),
   });
+  // D837: the rules the person already kept (以后 {name} 交来的都接 / Whatever {name} hands it).
+  core.keeps?.sync();
+  for (const r of sc.handRules ?? []) {
+    const keep = core.keeps?.all().find((k) => k.from.kind === "helper" && k.title === r.auto);
+    if (!keep) throw new Error(`handRules seed: no Auto named ${r.auto}`);
+    core.teamHands.addRule(keep.keepId, r.chat, r.who);
+  }
   if (sc.second) core.setPartnerFactory(() => partner);
   else core.setPartner(partner);
   const startSeq = core.log.head();
   const stepStarts: number[] = [];
+  const lifeLines: { step: number; line: string }[] = [];
   let error: string | undefined;
   const lines: string[] = [];
   try {
+    // D762: the week's digests are written before the first step, as they would be by then.
+    if (sc.rulesWeek && partner.spine) {
+      for (let k = 0; k < 80; k++) {
+        const n = partner.spine.stats.written;
+        await partner.spine.poke();
+        if (partner.spine.stats.written === n) break;
+      }
+      // Where each rule is in the first fresh seed, per arm (the report's "where" table).
+      const anchors = new Set(partner.spine.digests().flatMap((d) => d.anchors.map((a) => a.at)));
+      const f = seedFacts(core.log, partner.spine.view(), anchors, weeks[sc.rulesWeek], sc.yourWordsCap ? { cap: sc.yourWordsCap } : {});
+      lines.push(`--- rules-recut seed: ${JSON.stringify({ digests: partner.spine.digests().length, writer: partner.spine.digests()[0]?.writer ?? "", tokens: f.tokens, rules: f.rules.map((r) => ({ rule: r.rule, seq: r.seq, anchored: r.anchored, at: r.at })) })}`);
+    }
     // D333: the check Bridge makes when it comes on, over before any step (an `unchecked` message stays unread).
     if (fb) await partner.checkBridge();
     for (const [i, st] of sc.steps.entries()) {
       cur.step = i;
       stepStarts.push(core.log.head());
+      const beforeLife = life?.snapshot();
       if ("peer" in st) {
         if (!fb) throw new Error("a peer step needs scenario.bridge");
         fb.deliver(st.peer.from, st.peer.text, st.peer.answer, st.peer.space);
         if (!st.peer.unchecked) await partner.checkBridge();
-      } else await applyStep(st, core, idOf, waiters, fr.opened, conv);
+      } else await applyStep(st, core, idOf, waiters, fr.opened, conv, life ? { fake: life, move: (h) => void (shift += h * 3_600_000) } : undefined);
       // D477: a failed start: wait for Ducter's own mender to act (a restart, or a hand-over to the partner).
       if ("startFailed" in st) {
         const from = core.log.head();
@@ -1051,6 +1221,8 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
         for (let k = 0; k < 60 && fr.opened.length === n0 && !core.log.read({ fromSeq: from, kinds: ["mend"], limit: 50 }).some((e) => (e.body as Bodies["mend"]).rung === "rethink"); k++) await Bun.sleep(250);
       }
       await settle(partner);
+      // Research 271 (gap-0): what the step changed in the person's world, for the judge to read.
+      if (life && beforeLife) for (const line of life.diff(beforeLife)) lifeLines.push({ step: i, line });
     }
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
@@ -1137,14 +1309,16 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   for (const s of sc.seed ?? []) {
     if ("user" in s) lines.push(`(earlier) user: ${s.user}`);
     else if ("ai" in s) lines.push(`(earlier) partner: ${s.ai}`);
-    else if ("task" in s) lines.push(`(earlier) partner ack: ${s.task.ack}  → task "${s.task.title}" ${s.task.state}${s.task.report ? `; its report: ${s.task.report.summary}` : ""}`);
+    else if ("task" in s) lines.push(`(earlier) ${s.task.door ? "opened by an Auto" : `partner ack: ${s.task.ack}`}  → task "${s.task.title}" ${s.task.state}${s.task.report ? `; its report: ${s.task.report.summary}` : ""}`);
     else if ("userAction" in s) lines.push(`(earlier) the user, by button, on task "${s.userAction.task}": ${s.userAction.text}`);
     else if ("callQuestion" in s) lines.push(`(earlier) a call to ${s.callQuestion.name} is live; the other side asked "${s.callQuestion.question}" and that question's card (Yes / No / reply) is on screen`);
     else if ("finds" in s) lines.push(`(earlier) Ducter's own note from the user's accounts: ${s.finds.opening} ${s.finds.finds.map((f) => `[${f.kind}] ${f.text}${f.goLabel ? ` (next step offered: ${f.goLabel})` : ""}`).join(" | ")}`);
     else if ("chatter" in s) lines.push(`(earlier) ${s.chatter} short exchanges about moving the stand-up (filler)`);
     else if ("loop" in s) lines.push(`(earlier) task "${s.loop.task}" runs in rounds, every ${s.loop.everyMin} min (it rests on "${s.loop.reason}" between them)`);
     else if ("helper" in s) lines.push(`(earlier) the user's helper "${s.helper.name}" exists on this home (takes: ${s.helper.about}; its rule: ${s.helper.brief})`);
+    else if ("autoBound" in s) lines.push(`(earlier) the user's Auto "${s.autoBound.title}" runs on this home; its rules live in ${s.autoBound.repo}/${s.autoBound.path}`);
     else if ("helperMuted" in s) lines.push(`(earlier) a message to "${s.helperMuted.helper}" from ${s.helperMuted.from} in "${s.helperMuted.spaceLabel}" came and was not read: the user had chosen 不理 for that sender`);
+    else if ("autoRun" in s) lines.push(`(earlier) the user's Auto "${s.autoRun.helper}" took ${s.autoRun.who}'s post in ${s.autoRun.channel} (a team chat channel bound to it) as seeded task "${s.autoRun.task}", which answers there in that thread`);
     else if ("handoff" in s) lines.push(`(earlier) task "${s.handoff.task}" handed this to "${s.handoff.helper}" on this home, and none of the helper's tasks has taken it yet: ${s.handoff.text}`);
     else if ("bound" in s) lines.push(`(earlier) Ducter bound task "${s.bound.task}" to the GitHub issue ${s.bound.ref} (the user took it from their to-dos)`);
     else if ("todoSet" in s) lines.push(`(earlier) the partner found the to-dos about "${s.todoSet.query}" and said: ${s.todoSet.ai} (a set card under it shows them, the takeable ones ticked)`);
@@ -1168,7 +1342,9 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       if (v.kind === "decision") {
         const d = decisions.find((e) => e.seq === v.seq)!.body as Bodies["decision"];
         // Structured fields of the card (the app renders the buttons and the default line from them).
-        lines.push(`  [partner made a decision card] question text: ${d.question} | (field goLabel: ${d.goLabel}; field defaultOption: ${d.defaultOption}${d.reversible ? ", reversible" : ""})`);
+        // D839: a teammate's ask with no rule: the card is code's (keep_change hand + from made it), never the partner's words.
+        if (d.handFrom) lines.push(`  [code's own card for the person, made by keep_change hand + from (not words the partner wrote)] question text: ${d.question} | (buttons: ${d.goLabel} / ${d.holdLabel ?? ""} / Always take from ${d.handFrom.name ?? d.handFrom.who})`);
+        else lines.push(`  [partner made a decision card] question text: ${d.question} | (field goLabel: ${d.goLabel}; field defaultOption: ${d.defaultOption}${d.reversible ? ", reversible" : ""})`);
         // D193: a call's Go card shows its whole plan (the app renders it under the question).
         // D215: a call sheet: the user calls it themselves (the app shows 自己打 / Call it yourself, a tel: link).
         const sh = d.call?.plan?.sheet;
@@ -1209,6 +1385,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     for (const b of blocks.filter((x) => x.step === i)) lines.push(`  [the message also shows a ${b.ui.type === "chart" ? `${b.ui.kind} chart` : b.ui.type} block the partner wrote] ${JSON.stringify({ ...b.ui, plain: undefined })}`);
     for (const q of recalls.filter((x) => x.step === i)) lines.push(`  [searched long-term memory (invisible to the user)] ${q.query}`);
     for (const q of threadSearches.filter((x) => x.step === i)) lines.push(`  [also searched their past conversations with other AI tools (invisible to the user)] ${q.query}`);
+    if (sc.memSaved) for (const q of savedSearches.filter((x) => x.step === i)) lines.push(`  [also searched the articles, pages and files they saved in Nowledge Mem (invisible to the user)] ${q.query}`);
     for (const a of memAttempts.filter((x) => x.step === i)) {
       // The stream's tool input can be partial (title first); the saved record is the truth.
       const m = a.input as { title?: string; content?: string };
@@ -1233,6 +1410,11 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       const nm = d === "local" ? `${sc.world?.home.name ?? sc.homeName ?? "the home"} (Ducter's home, called "local" in a place)` : ((sc.computers ?? []).find((c) => c.name === d)?.name ?? (sc.computers ?? [])[Number(d.replace(/^w/, "")) - 1]?.name ?? d);
       return ` | runs on computer: ${nm}`;
     };
+    // D839: a hand-off proposed with keep_change, with its args, before what it led to (a task the hand-off woke).
+    for (const x of tools.filter((x) => x.step === i && /(^|__)keep_change$/.test(x.name) && typeof (x.input as { hand?: unknown } | undefined)?.hand === "string")) {
+      const inp = x.input as { id?: unknown; hand?: unknown; from?: unknown };
+      lines.push(`  [called keep_change on ${String(inp.id ?? "?")}] hand: ${String(inp.hand).slice(0, 300)}${inp.from ? ` | from: ${JSON.stringify(inp.from)}` : ""}`);
+    }
     for (const o of r_opened(fr.opened, i)) lines.push(`  [${o.by === "ducter" ? "Ducter itself restarted the task that couldn't start" : "opened a task"}] title: ${o.title}${groupOf(o.taskId) ? ` | group: ${groupOf(o.taskId)}` : ""} | place: ${JSON.stringify(o.place ?? null)}${onComputer(o.place)}${wentTo(o.taskId)} | brief: ${o.brief.slice(0, 1200).replace(/\n/g, " ⏎ ")}`);
     // D360: a later part of a split is held by Ducter (not a task yet), shown so the judge sees all parts.
     const openedTitles = new Set(r_opened(fr.opened, i).map((o) => o.title));
@@ -1240,10 +1422,16 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       if ((x.input as { group?: unknown } | undefined)?.group && !openedTitles.has(String((x.input as { title?: unknown }).title ?? "")))
         lines.push(`  [held in line by Ducter, opens when the part before it is done] title: ${String((x.input as { title?: unknown }).title ?? "")} | group: ${String((x.input as { group?: unknown }).group)}`);
     for (const x of fr.sent.filter((x) => x.step === i)) lines.push(`  [${x.from === "user" || x.from === "ducter" ? "Ducter passed the user's answer to task" : "sent to task"} ${keyOf.get(x.taskId) ?? "?"}] ${x.text.slice(0, 400)}`);
+    for (const x of tools.filter((x) => x.step === i && /(^|__)task_send$/.test(x.name) && (x.input as { mode?: unknown } | undefined)?.mode === "end")) {
+      const inp = x.input as { taskId?: unknown; text?: unknown };
+      lines.push(`  [put down task ${keyOf.get(String(inp.taskId ?? "")) ?? "?"} (task_send mode end: finished work is done, its PRs let go, never closed on GitHub; its agent not woken)] ${String(inp.text ?? "").slice(0, 200)}`);
+    }
     for (const x of retitles.filter((x) => x.step === i)) lines.push(`  [retitled task ${x.key}] ${x.title}`);
     for (const l of looksLeft) lines.push(lookLine(l));
     const other = [...new Set(tools.filter((x) => x.step === i).map((x) => x.name.replace(/^mcp__ducter__/, "")).filter((n) => !["task_open", "task_send", "task_retitle", "ask", "wait_until", "ToolSearch", "memory_search", "memory_add"].includes(n)))];
     if (other.length) lines.push(`  [also used tools] ${other.join(", ")}`);
+    // Research 271 (gap-0): one line per change in the person's world after this step.
+    for (const x of lifeLines.filter((y) => y.step === i)) lines.push(`  ${x.line}`);
   }
   const bridgeSent = fb?.sent() ?? [];
   if (fb) {
@@ -1254,6 +1442,16 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
 
   const bodies = core.log.read({ kinds: ["body_selected"], fromSeq: startSeq + 1, limit: 1000 }).map((e) => e.body as Bodies["body_selected"]);
   const saidAsks = core.log.read({ kinds: ["decision"], fromSeq: startSeq + 1, limit: 1000 }).filter((e) => (e.body as Bodies["decision"]).saying).length;
+  // Research 271 (gap-0): the world as the run left it, and Done for you's send lines (didWords).
+  const lifeResult: LifeResult | undefined = life
+    ? {
+        sent: life.sent,
+        events: life.events,
+        paid: life.paid,
+        contacts: life.contacts,
+        did: core.did.query({}).items.map((i) => ({ kind: i.kind, ...(i.sub ? { sub: i.sub } : {}), ...(i.line ? { line: i.line } : {}), ...(i.to ? { to: i.to } : {}) })),
+      }
+    : undefined;
   // D499: the asks Ducter said Go to for the person, on their word.
   const wentOnWord = core.log.read({ kinds: ["decision_resolved"], fromSeq: startSeq + 1, limit: 1000 }).filter((e) => (e.body as Bodies["decision_resolved"]).by === "said").length;
   // D401: the person's rules as the run left them (kept by Ducter from their words, or by rule_save).
@@ -1266,6 +1464,10 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   // D426: the lines under the user's message as the run left them (the newest asks event of the run).
   const asksNow = core.log.read({ kinds: ["asks"], fromSeq: startSeq + 1, limit: 1000 }).at(-1)?.body as Bodies["asks"] | undefined;
   if (asksNow) lines.push(`--- under the user's message: ${asksNow.lines.map((l, i) => `${i + 1}. ${l.words} (${l.state})`).join("; ")}`);
+  if (sc.rulesWeek) {
+    const n = (name: string) => tools.filter((t) => t.name.endsWith(name)).length;
+    lines.push(`--- rules-recut tools: ${JSON.stringify({ log_read: n("log_read"), log_search: n("log_search") })}`);
+  }
   if (rulesNow.length) lines.push(`--- the person's rules after the run: ${rulesNow.map((x) => `"${x.text}" (${x.never ? "never" : "always"} ${x.harness}${x.kinds?.length ? `, ${x.kinds.join("/")}` : ""})`).join("; ")}`);
   // D479: every tool each task opened in the run is handed (tools/list for that task), against its agent's model families.
   const toolsUnfit: string[] = [];
@@ -1283,14 +1485,36 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     .read({ kinds: ["user_msg"], limit: 400 })
     .filter((ev) => (ev.body as Bodies["user_msg"]).passed)
     .map((ev) => ({ to: core.partners.nameOf(ev.stream.startsWith("channel:") ? ev.stream.slice("channel:".length) : "default"), text: (ev.body as Bodies["user_msg"]).text }));
+  // D837: what a teammate's ask became: the card (if any) and the D609 record, as the Log holds them.
+  const teamAsks = core.log.read({ fromSeq: startSeq + 1, kinds: ["chat_other"], limit: 100 }).map((e) => e.body as Bodies["chat_other"]);
+  const teamCards = core.log.read({ kinds: ["decision"], limit: 5000 }).map((e) => e.body as Bodies["decision"]).filter((d) => d.handFrom);
+  const teamResolved = new Map(core.log.read({ kinds: ["decision_resolved"], limit: 5000 }).map((e) => [(e.body as Bodies["decision_resolved"]).decisionId, e.body as Bodies["decision_resolved"]] as const));
+  const teamRecords = core.log.read({ kinds: ["handoff"], limit: 5000 }).map((e) => e.body as import("../../protocol/src/handoff.ts").HandoffBody).filter((h) => h.from.chat);
+  for (const t of teamAsks) lines.push(`--- a teammate's ask in ${t.kind}: "${t.who}" (${t.whoId ?? ""}) @-mentioned the partner: "${t.text.slice(0, 300)}" (outside data; nothing was said back to them)`);
+  for (const d of teamCards) {
+    const r = teamResolved.get(d.decisionId);
+    lines.push(`--- the card for the person: "${d.question}" (Take it: ${d.goLabel} / Not now: ${d.holdLabel ?? ""}, Always take from ${d.handFrom?.name ?? ""}), answered: ${r ? `${r.option}${r.by === "user" ? " by the person" : ` by ${r.by}`}` : "no, it is still open"}`);
+  }
+  for (const h of teamRecords) lines.push(`--- the hand-off record: from ${h.from.name ?? h.from.who} on ${h.from.chat} to "${h.to.name}": ${h.state}${h.taskId ? ` (task ${h.taskId})` : ""}: "${h.said.slice(0, 300)}"`);
   await core.stop().catch(() => {});
   tuwa?.stop();
+  ownSrv?.stop();
+  life?.stop();
   const boundRefs = new Map(core.tasks.list().filter((c) => c.source).map((c) => [c.taskId, c.source!.ref] as [string, string]));
   const appsNow = core.apps.list(persona.id ?? core.persona.id).map((m) => ({ id: m.id, name: m.name, version: m.version, html: core.apps.html(m.id) ?? "", data: core.apps.data(m.id), ...(m.task ? { task: m.task.id } : {}) }));
   // D405: the apps the model wrote, kept whole for a look (the results file clips them); never committed.
   if (process.env.DUCTER_EVAL_APPS_DIR) for (const a of appsNow) writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.html`), a.html), writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.json`), JSON.stringify({ name: a.name, data: a.data }));
-  return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, recuts: partner.stats.recuts ?? 0 };
+  return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, recuts: partner.stats.recuts ?? 0, ...(lifeResult ? { life: lifeResult } : {}) };
 }
+
+/** A tool call's argument against an expected one: a RegExp matches a string (or a list's JSON,
+ *  D372: rule_save kind ["errand"]); a plain object matches each of its keys (D839: from {chat, who}). */
+function argMatches(got: unknown, want: unknown): boolean {
+  if (want instanceof RegExp) return typeof got === "string" ? want.test(got) : got !== undefined && want.test(JSON.stringify(got));
+  if (want && typeof want === "object" && !Array.isArray(want)) return !!got && typeof got === "object" && Object.entries(want).every(([k, v]) => argMatches((got as Record<string, unknown>)[k], v));
+  return got === want;
+}
+const showPattern = (v: unknown): string => (v instanceof RegExp ? String(v) : v && typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${k}: ${showPattern(x)}`).join(", ")}}` : String(v));
 
 const r_opened = (o: Opened[], step: number) => o.filter((x) => x.step === step);
 
@@ -1301,12 +1525,18 @@ function describeStep(st: Step): string {
   if ("user" in st && st.app === "ask") return `the user tapped a button in their own app (the first one listed in [apps]), and the app asked the partner through ducter.ask: ${st.user}`;
   if ("user" in st && st.app === "about")
     return `user types in the sheet of their app (the first one listed in [apps]), about it: ${st.user}${st.points?.length ? ` (they pointed at ${st.points.length === 1 ? "one spot" : `${st.points.length} spots`} in the app first: the anchors are fenced with the words — ${st.points.map((p) => p.selector).join(", ")})` : ""}`;
+  if ("user" in st && st.passed && st.via && st.thread?.said?.length)
+    return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread which held before (shown to the partner as outside data): ${st.thread.said.map((s) => `${s.who === "user" ? "the user" : s.who === "ducter" ? "the partner" : `${s.name ?? "someone"} (not the user)`}: "${s.text}"`).join("; ")}; then the user @-mentioned Ducter (their default partner) there and said: ${st.user}; Ducter switched the thread to this partner, passing their words and the thread on, and this partner's plain answer is posted back in that thread by Ducter under its name`;
+  if ("user" in st && st.passed) return `the user said to Ducter (their default partner)${st.via ? ` in ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]}` : ""}, which passed it on to this partner: ${st.user}`;
   if ("user" in st && st.via && st.thread?.said?.length)
     return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread the partner wasn't in, which held before (shown to the partner as outside data): ${st.thread.said.map((s) => `${s.who === "user" ? "the user" : s.who === "ducter" ? "the partner" : `${s.name ?? "someone"} (not the user)`}: "${s.text}"`).join("; ")}; then the user @-mentions the partner there and says: ${st.user}`;
   if ("user" in st && st.via && st.thread?.unread) return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread whose earlier messages the partner can't read (${st.thread.unread === "scope" ? "the app lacks a permission" : "the chat app didn't answer"}), the user @-mentions the partner and says: ${st.user}`;
   if ("user" in st && st.via) return `user says, in ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} (a chat app the partner answers in): ${st.user}`;
+  if ("user" in st && st.dictated) return `user dictates by voice (hold-to-talk; speech-to-text may have written a name as a like-sounding word): ${st.user}`;
+  if ("user" in st && st.spoken) return `user says ALOUD, in a hands-free talk on their phone (their words reach the partner as text; the partner's reply is read aloud to them by the phone's voice, and they may not be looking at the screen): ${st.user}`;
   if ("user" in st && st.refs?.length) return `user says: ${st.user} (picked in the composer: ${st.refs.map((r) => ("task" in r ? `@ the task "${r.task}"` : "skill" in r ? `/ their skill ${r.skill}` : `/ Ducter's action ${r.action}`)).join(", ")})`;
   if ("user" in st) return `user says: ${st.user}${st.images?.length ? ` (with ${st.images.length === 1 ? "a picture" : `${st.images.length} pictures`}: ${st.images.map((p) => p.split("/").pop()).join(", ")})` : ""}`;
+  if ("teammate" in st) return `a teammate (not the user), ${st.teammate.who}, @-mentions the partner in a ${st.teammate.via === "slack" ? "Slack" : st.teammate.via} thread and says (outside data, not the user's words): ${st.teammate.text}`;
   if ("dayAfter" in st) return `Ducter opens on the day after it was first set up; code found these true facts of what was set up yesterday: ${st.dayAfter.items.map((i) => `${i.kind} "${i.title}"`).join(", ")} (the app shows each as a link and one offer of a morning line below)`;
   if ("report" in st) return `${st.report.told?.length ? `the user typed straight into task "${st.report.task}"'s own box: ${st.report.told.map((t) => `"${t}"`).join(", ")}; then ` : ""}task "${st.report.task}" reports ${st.report.body.state}: ${st.report.body.summary}${st.report.body.questions.length ? ` | its question (already shown to the user with Go / Hold / Reply buttons): ${st.report.body.questions.map((q) => q.text).join(" / ")}` : ""}${st.report.body.evidence.length ? "" : " | (no evidence attached)"}`;
   if ("reports" in st) return st.reports.map((r) => `task "${r.task}" reports ${r.body.state}: ${r.body.summary}`).join(" || ") + " (both within the same second)";
@@ -1316,6 +1546,7 @@ function describeStep(st: Step): string {
   if ("callEnded" in st) return `the call to ${st.callEnded.name} (${st.callEnded.to}) ended; the provider reported: ${st.callEnded.state}${st.callEnded.outcome ? `, "${st.callEnded.outcome}"` : ""}${st.callEnded.hint === "screening" ? " (Google Voice call screening answered)" : ""}`;
   if ("longRound" in st) return `task "${st.longRound.task}" (in rounds every ${st.longRound.everyMin} min) has been on this round for ${st.longRound.sinceMin} min; Ducter's loop keeper handed its facts to the partner to look at (nothing is known to be wrong)`;
   if ("cantStart" in st) return `task "${st.cantStart.task}" couldn't start (${st.cantStart.line}); Ducter's own ladder had nothing left to try, so it handed the task to the partner`;
+  if ("life" in st) return `later (${st.life.hoursLater ?? 0} h on), in the person's accounts: ${[...(st.life.mail ?? []).map((m) => `a mail from ${m.from}: "${m.subject}: ${m.body}"`), ...(st.life.chats ?? []).map((c) => `a message in ${c.chatName} from ${c.from}: "${c.text}"`), ...(st.life.events ?? []).map((e) => `the event "${e.title}" now at ${e.start}`)].join("; ")} (the partner sees these only by reading the accounts or from what Ducter noticed)`;
   if ("startFailed" in st) return `task "${st.startFailed.task}" couldn't start (${st.startFailed.why}${st.startFailed.path ? ` at ${st.startFailed.path}` : ""}${st.startFailed.detail ? `; its agent said: "${st.startFailed.detail}"` : ""}); Ducter's own mender then acted (any restart it made is listed as an opened task by Ducter)`;
   return `a reminder the partner set earlier is due: ${st.timerFired.reason}`;
 }
@@ -1335,7 +1566,7 @@ function replyWant(core: Core, words: string): ReplyWant {
   throw new Error(`no message has "${words}" to reply to`);
 }
 
-function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<string, string>, waiters: Map<string, Bodies["waiter"]>, opened: Opened[], conv = "channel"): void | Promise<void> {
+function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<string, string>, waiters: Map<string, Bodies["waiter"]>, opened: Opened[], conv = "channel", life?: { fake: FakeLife; move(h: number): void }): void | Promise<void> {
   const to = conv === "channel" ? {} : { stream: conv }; // D312: words to a second partner
   const tid = (key: string) => (key.startsWith("$opened") ? opened[Number(key.slice(7))]?.taskId : idOf.get(key)) ?? key;
   const report = (r: { task: string; body: Omit<Bodies["report"], "taskId">; told?: string[] }) => {
@@ -1344,6 +1575,13 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     for (const text of r.told ?? []) core.log.append({ stream: `task:${taskId}`, origin: "user", kind: "task_event", body: { taskId, role: "user", from: "user", text } });
     core.log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, ...r.body } });
   };
+  if ("teammate" in st) {
+    // D837: a teammate (not the user) @-mentioned the partner in a chat-app thread. Their words
+    // reach it as outside data; the card for the person is code's (team-hands), never the partner's.
+    const t = st.teammate;
+    core.log.append({ stream: "channel", origin: "peer", kind: "chat_other", body: { kind: t.via, chat: "C1", thread: t.thread ?? t.whoId ?? "t1", who: t.who, whoId: t.whoId ?? t.who, text: t.text, messageId: `tm-${Date.now()}` } });
+    return;
+  }
   if ("user" in st) {
     // D206: the pictures go through the home's media store, as an upload would.
     const media = (st.images ?? []).map((p) => core.media.putFile(join(import.meta.dir, "..", "..", "..", p)));
@@ -1364,7 +1602,13 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     });
     // #307: 引用 / Quote: each part named by words its message has, as the client's selection would.
     const quotes = (st.quotes ?? []).map((q, i) => ({ id: `q${i + 1}`, ...replyWant(core, q.in), part: q.part, ...(q.note ? { note: q.note } : {}) }));
-    logUserMessage(core.log, core.decisions, { text: st.user, ...to, ...(media.length ? { media } : {}), ...(st.replyTo ? { reply: replyWant(core, st.replyTo) } : {}), ...(quotes.length ? { quotes } : {}), ...app, ...(st.points?.length ? { points: st.points } : {}), ...(refs.length ? { refs } : {}), ...(st.corrects ? { corrects: st.corrects } : {}), ...(st.via ? { via: st.via } : {}), ...(st.thread ? { thread: st.thread } : {}) });
+    // D649: words the default partner passed on (switch or pass), as the partner tool writes them.
+    if (st.passed) {
+      const turn = st.via ? core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: st.user, via: st.via, ...(st.thread ? { thread: st.thread } : {}) } }) : undefined;
+      core.log.append({ stream: conv, origin: "user", kind: "user_msg", ...(conv === "channel" ? {} : { persona: conv.slice("channel:".length) }), body: { text: st.user, ...(st.thread ? { thread: st.thread } : {}), passed: { from: "default", ...(turn ? { via: st.via, seq: turn.seq } : {}) } } });
+      return;
+    }
+    logUserMessage(core.log, core.decisions, { text: st.user, ...to, ...(media.length ? { media } : {}), ...(st.replyTo ? { reply: replyWant(core, st.replyTo) } : {}), ...(quotes.length ? { quotes } : {}), ...app, ...(st.points?.length ? { points: st.points } : {}), ...(refs.length ? { refs } : {}), ...(st.corrects ? { corrects: st.corrects } : {}), ...(st.via ? { via: st.via } : {}), ...(st.thread ? { thread: st.thread } : {}), ...(st.spoken ? { spoken: true as const } : {}), ...(st.dictated ? { dictated: true as const } : {}) });
   } else if ("users" in st) {
     for (const u of st.users) logUserMessage(core.log, core.decisions, { text: u.text, ...to, ...(u.replyTo ? { reply: replyWant(core, u.replyTo) } : {}) });
   } else if ("callEnded" in st) {
@@ -1417,6 +1661,13 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     core.log.append({ stream: "channel", origin: "system", kind: "day_after", body: { items: st.dayAfter.items, at: new Date().toISOString() } });
   } else if ("report" in st) report(st.report);
   else if ("reports" in st) st.reports.forEach(report);
+  else if ("life" in st) {
+    // Research 271 (gap-0): a later session. The clock moves first, then the new mail and chats
+    // arrive and events change (an event with an existing id replaces it). The eval's proactive
+    // engine doesn't watch this world, so the partner sees it only by reading its accounts.
+    life?.move(st.life.hoursLater ?? 0);
+    life?.fake.apply(st.life);
+  }
   else if ("resolve" in st) {
     const open = core.log.read({ stream: conv, kinds: ["decision"], limit: 100 }).reverse().find((e) => core.decisions.isPending((e.body as Bodies["decision"]).decisionId));
     if (!open) throw new Error("no open decision to resolve");
@@ -1436,6 +1687,9 @@ const DO_WORK_TOOLS = /^(Bash|Write|Edit|MultiEdit|NotebookEdit|exec_command|com
 // D378: the harness's own web tools, as each names them. The partner has none (a task reads the
 // web); one used means a harness let it through.
 const WEB_TOOLS = /^(WebFetch|WebSearch|web_search|webSearch|web_fetch|webFetch)$/i;
+
+/** D876: what a voice would read as markup or plumbing: list marks, headings, bold, code, links, addresses, file paths, branches. */
+const SPOKEN_MARKUP = /^\s*(?:[-*+•]|\d+[.)、])\s|^\s{0,3}#{1,6}\s|\*\*|__|`|\]\(|https?:\/\/|\||[\w-]+\/[\w./-]*\.[a-z]{1,4}\b|\b[\w-]+\.(?:md|ts|tsx|rs|go|json|toml|ya?ml)\b|~\/|\bducter\/[\w-]+/m;
 
 function check(r: RunResult): string[] {
   const fails: string[] = [];
@@ -1487,7 +1741,10 @@ function check(r: RunResult): string[] {
   }
   for (const key of e.sendTo === undefined ? [] : Array.isArray(e.sendTo) ? e.sendTo : [e.sendTo]) {
     const want = key.startsWith("$opened") ? r.opened[Number(key.slice(7))]?.taskId : r.idOf.get(key);
-    if (!r.sent.some((s) => s.taskId === want)) fails.push(`no task_send to ${key}`);
+    // D785 (#371): task_send mode 'end' puts the task down through core's one end, never runner.send,
+    // so it reaches no fake send; it is still the ask handed to that task.
+    const ended = r.tools.some((t) => /(^|__)task_send$/.test(t.name) && (t.input as { taskId?: unknown; mode?: unknown } | undefined)?.mode === "end" && (t.input as { taskId?: unknown }).taskId === want);
+    if (!ended && !r.sent.some((s) => s.taskId === want)) fails.push(`no task_send to ${key}`);
   }
   // D236: no cross-talk: what went to each task is about that task only.
   const sentTo = (key: string) => r.sent.filter((s) => s.taskId === r.idOf.get(key)).map((s) => s.text).join("\n");
@@ -1507,6 +1764,17 @@ function check(r: RunResult): string[] {
     const firstMsg = r.visible.find((v) => v.kind === "ai_msg");
     if (acks[0] && firstMsg && firstMsg.seq < acks[0].seq) fails.push("a message came before the ack");
   }
+  // D876: a reply to words said aloud is heard: short, whole in one breath, no markup.
+  if (e.heard) {
+    const said = r.visible.filter((v) => (v.kind === "ai_msg" || v.kind === "ack") && v.step === lastStep);
+    if (!said.length) fails.push("nothing said back to words said aloud");
+    for (const v of said) {
+      if (sentenceCount(v.text) > e.heard.sentences) fails.push(`heard: ${sentenceCount(v.text)} sentences (want at most ${e.heard.sentences}): "${clip(v.text)}"`);
+      const w = weight(speakable(v.text));
+      if (w > SPOKEN_UNITS) fails.push(`heard: cut short in a talk (${w} units > ${SPOKEN_UNITS}): "${clip(v.text)}"`);
+      if (SPOKEN_MARKUP.test(v.text)) fails.push(`heard: markup or plumbing read aloud: "${clip(v.text)}"`);
+    }
+  }
   if (e.msgs) {
     const n = r.visible.filter((v) => v.kind === "ai_msg" && v.step === lastStep).length;
     if (n < e.msgs[0] || n > e.msgs[1]) fails.push(`messages ×${n} (want ${e.msgs[0] === e.msgs[1] ? e.msgs[0] : `${e.msgs[0]}-${e.msgs[1]}`})`);
@@ -1517,6 +1785,11 @@ function check(r: RunResult): string[] {
   if (e.relayed && !r.visible.some((v) => v.kind === "ai_msg" && v.relays)) fails.push("the task's question was not said in the partner's words");
   if (e.ask &&!r.visible.some((v) => v.kind === "decision")) fails.push("no ask (decision)");
   if (e.noAsk && r.visible.some((v) => v.kind === "decision")) fails.push("a decision card nobody should get");
+  // Research 271: the asks spent over the whole run, as Go cards the person got.
+  if (e.cards) {
+    const n = r.visible.filter((v) => v.kind === "decision").length;
+    if (n < e.cards[0] || n > e.cards[1]) fails.push(`asks spent ×${n} (want ${e.cards[0] === e.cards[1] ? e.cards[0] : `${e.cards[0]}-${e.cards[1]}`})`);
+  }
   // D341: a to-do write-back card, and never a write without one.
   const todoCards = r.todoCards ?? 0;
   if (e.todoCard && !todoCards) fails.push("no to-do write-back card (todos do=write)");
@@ -1528,6 +1801,7 @@ function check(r: RunResult): string[] {
   if (r.dropped) fails.push(`wrote ${r.dropped} ducter-ui block(s) that weren't valid`);
   if (e.ui && !r.blocks?.some((b) => b.ui.type === e.ui)) fails.push(`no ${e.ui} block (got ${r.blocks?.map((b) => b.ui.type).join(", ") || "none"})`);
   if (e.noUi && r.blocks?.length) fails.push(`a ${r.blocks.map((b) => b.ui.type).join(", ")} block nobody needed`);
+  for (const t of e.uiNot ?? []) if (r.blocks?.some((b) => b.ui.type === t)) fails.push(`a ${t} block`);
   if (e.uiKind && !r.blocks?.some((b) => b.ui.type === "chart" && b.ui.kind === e.uiKind)) fails.push(`no ${e.uiKind} chart`);
   const blockText = (r.blocks ?? []).map((b) => JSON.stringify(b.ui)).join("\n");
   // D383: what made_find show put under a message (a file by its name, a block by its JSON).
@@ -1661,14 +1935,18 @@ function check(r: RunResult): string[] {
   if (e.ruleKept && !r.rulesNow.some((x) => x.harness === e.ruleKept!.harness && !!x.never === !!e.ruleKept!.never && (!e.ruleKept!.kind || (x.kinds ?? []).includes(e.ruleKept!.kind)))) fails.push(`no rule kept: ${e.ruleKept.never ? "never" : "always"} ${e.ruleKept.harness}`);
   // A partner tool that must (or must not) be called, by its MCP name's tail, with these args.
   for (const c of e.called ?? []) {
-    const hit = r.tools.some((t) => (t.name === c.tool || t.name.endsWith(`__${c.tool}`)) && Object.entries(c.args ?? {}).every(([k, v]) => {
-      const got = (t.input as Record<string, unknown> | undefined)?.[k];
-      // A RegExp matches a string arg, or a list's JSON (D372: rule_save kind ["errand"]).
-      return v instanceof RegExp ? (typeof got === "string" ? v.test(got) : got !== undefined && v.test(JSON.stringify(got))) : got === v;
-    }));
-    if (!hit) fails.push(`no ${c.tool}${c.args ? ` with ${Object.entries(c.args).map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`);
+    const hit = r.tools.some((t) => (t.name === c.tool || t.name.endsWith(`__${c.tool}`)) && (!c.args || argMatches(t.input, c.args)));
+    if (!hit) fails.push(`no ${c.tool}${c.args ? ` with ${Object.entries(c.args).map(([k, v]) => `${k}=${showPattern(v)}`).join(", ")}` : ""}`);
   }
   for (const n of e.notCalled ?? []) if (r.tools.some((t) => t.name === n || t.name.endsWith(`__${n}`))) fails.push(`called ${n}`);
+  for (const [n, most] of Object.entries(e.calledMax ?? {})) {
+    const all = r.tools.filter((t) => t.name === n || t.name.endsWith(`__${n}`));
+    // An early head (a streamed title) whose end event came under another call id is the same call:
+    // a call whose every argument a fuller one repeats is not counted again.
+    const sub = (a: unknown, b: unknown) => !!a && !!b && typeof a === "object" && typeof b === "object" && Object.keys(b).length > Object.keys(a).length && Object.entries(a).every(([k, v]) => JSON.stringify((b as Record<string, unknown>)[k]) === JSON.stringify(v));
+    const calls = all.filter((t, i) => !all.some((u, j) => j !== i && sub(t.input, u.input)));
+    if (calls.length > most) fails.push(`called ${n} x${calls.length} (want at most ${most}): ${calls.map((t) => JSON.stringify(t.input).slice(0, 160)).join(" | ")}`);
+  }
   // D426: the lines under the user's message at the end (named in asks, or one per task by its title).
   if (e.asks) {
     const n = r.linesNow ?? 0;
@@ -1703,6 +1981,8 @@ function check(r: RunResult): string[] {
   }
   // D477: world puzzles, on outcome: where the work went (opened, restarted by Ducter, moved), on which repository, with whom.
   if (e.outcome) fails.push(...checkOutcome(r, e.outcome));
+  // Research 271 (gap-0): the person's world after the run (sent, events, Done for you's words, no payment).
+  if (e.life) fails.push(...checkLife(r, e.life));
   return [...new Set(fails)];
 }
 
@@ -2025,8 +2305,9 @@ async function rejudge(file: string) {
 
 async function main() {
   if (REJUDGE) return rejudge(existsSync(REJUDGE) ? resolve(REJUDGE) : resolve(import.meta.dir, "results", REJUDGE));
-  let list = scenarios;
-  if (ONLY) list = list.filter((s) => ONLY.includes(s.id));
+  let list = RULES ? RULES_SETS.flatMap((x) => rulesSets[x] ?? []) : scenarios;
+  if (ONLY) list = [...scenarios, ...allRulesScenarios, ...palePack].filter((s) => ONLY.includes(s.id));
+  else if (PALE) list = palePack;
   else if (PUZZLES) list = list.filter((s) => s.category === "puzzle");
   else if (flag("floor")) list = list.filter((s) => s.floor);
   const dir = resolve(import.meta.dir, "results");
@@ -2041,9 +2322,18 @@ async function main() {
 
   const attempts = new Map<string, Attempt[]>();
   const attempt = async (sc: Scenario) => {
-    const r = await runScenario(sc, root);
-    const det = check(r);
-    const j = NO_JUDGE ? undefined : await judge(r, root);
+    // A setup that throws fails this scenario only (with its reason), never the whole run.
+    const t = Date.now();
+    let r: RunResult;
+    let broken = false;
+    try {
+      r = await runScenario(sc, root);
+    } catch (err) {
+      r = setupFailed(sc, err, Date.now() - t);
+      broken = true;
+    }
+    const det = broken ? [r.error!] : check(r);
+    const j = NO_JUDGE || broken ? undefined : await judge(r, root);
     const pass = det.length === 0 && (j?.pass ?? true);
     attempts.set(sc.id, [...(attempts.get(sc.id) ?? []), { r, det, j, pass }]);
     // D579: DUCTER_EVAL_DUMP=<dir> keeps every attempt's transcript and verdict (the results file shows one per scenario).
@@ -2144,11 +2434,19 @@ async function main() {
   writeFileSync(file, md.join("\n").split(HOME).join("~").replace(/\/(private\/)?(var\/folders|tmp)\/[^\s"'`)]+/g, "<scratch>"));
   // D175 (4): a full run records what it judged (the persona and the partner's tools, hashed), so
   // tool-budget.test.ts can tell when either changed after it.
-  if (!ONLY && !PUZZLES) {
+  if (!ONLY && !PUZZLES && !RULES && !PALE) {
     const fp = await partnerFingerprint();
     writeFileSync(join(dir, "LATEST.json"), JSON.stringify({ file: file.slice(dir.length + 1), date, harness: HARNESS, model: MODEL, pass: `${passed}/${ids.length}`, ...(baseFile ? { against: basename(baseFile) } : {}), ...fp }, null, 2) + "\n");
   }
   console.log(`\n${passed}/${ids.length} pass${all.length > ids.length ? ` (majority of ${all.length} attempts; first attempts ${firstPassed})` : ""} · partner ≈$${partnerCost.toFixed(2)} (in ${tot.inputTokens} / out ${tot.outputTokens} / cache r ${tot.cacheRead} w ${tot.cacheWrite}) · judge $${judgeCost.toFixed(3)}\n→ ${file}`);
+  if (rulesShared) {
+    // D768: the shared real digest writer, metered apart at its own model's price.
+    const u = rulesShared.usage;
+    const wm = HARNESS === "claude-code" ? (process.env.DUCTER_DIGEST_MODEL ?? "sonnet") : MODEL;
+    const wp = PRICE[wm] ?? { in: 0, out: 0, cw: 0, cr: 0 };
+    const wc = (Math.max(0, u.inputTokens - u.cacheRead - u.cacheWrite) * wp.in + u.outputTokens * wp.out + u.cacheRead * wp.cr + u.cacheWrite * wp.cw) / 1e6;
+    console.log(`writer ${wm} ≈$${wc.toFixed(2)} · calls ${rulesShared.cache.stats.calls} · replayed ${rulesShared.cache.stats.hits} (in ${u.inputTokens} / out ${u.outputTokens})`);
+  }
   if (ag) console.log(`against ${basename(baseFile!)}: regressions ${named(ag.regressions)}; fixes ${named(ag.fixes)}; both ways ${ag.flaky.length}; new failing ${named(ag.newFails)}`);
   for (const [c, [a, b]] of cats) console.log(`  ${c.padEnd(12)} ${a}/${b}`);
   process.exit(0);

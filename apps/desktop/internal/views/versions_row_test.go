@@ -137,7 +137,7 @@ func TestCantUpdateRowsSayWhyAndTheLine(t *testing.T) {
 		}
 		return d
 	}
-	_, tt := versionsRow(t,
+	app, tt := versionsRow(t,
 		protocol.DeviceView{ID: "local", Name: homeRow, Kind: "server", Home: true, State: protocol.DeviceAwake, Version: "0.1.109",
 			Update: &protocol.DeviceUpdate{Current: "0.1.109", Latest: "0.1.109", How: "self", CheckedAt: at}},
 		behind("w1", "Win Worker", "win32-x64", "self"),
@@ -164,17 +164,26 @@ func TestCantUpdateRowsSayWhyAndTheLine(t *testing.T) {
 			t.Errorf("no %q in %q", want, texts)
 		}
 	}
-	// Another Mac's app: update once there (the installer line), and its row's button only with fromHere.
-	if !strings.Contains(texts, "在那台 Mac 上更新一次") || !strings.Contains(texts, "curl -fsSL https://ducter.ai/install.sh | sh") {
+	// Another Mac's app: run the installer line there once (D851: said once, with the line),
+	// and its row's button only with fromHere.
+	if !strings.Contains(texts, "在它上面运行一次下面这行") || !strings.Contains(texts, "curl -fsSL https://ducter.ai/install.sh | sh") {
 		t.Errorf("the other Mac's app doesn't say to open it: %q", texts)
 	}
 	if !hasText(tt, "Remote Mac") || !hasText(tt, "更新") {
 		t.Errorf("a remote Mac app with fromHere has no button: %q", texts)
 	}
-	// The night switch says which computers it covers: the two self ones, and why the rest aren't in it.
+	// Settings P1 (D900): off, the switch's line describes no night plan; each row says how that
+	// computer updates.
+	if !strings.Contains(texts, "关着：有新版本时，等你点「更新」再更新。") || strings.Contains(texts, "hel、Win Worker") {
+		t.Errorf("the night switch off still describes a night plan: %q", texts)
+	}
+	// On, it says which computers it covers: the self ones, and which aren't in it.
+	app.Receive(protocol.ServerFrame{T: "settings", Settings: &protocol.Settings{AutoUpdate: true, Quiet: &protocol.QuietHours{Start: "23:00", End: "08:00"}}})
+	tt.Frame()
+	texts = strings.Join(tt.Texts(), "\n")
 	for _, want := range []string{"自动更新", "hel、Win Worker", "Sleepy", "不自动更新"} {
 		if !strings.Contains(texts, want) {
-			t.Errorf("the night switch doesn't say %q in %q", want, texts)
+			t.Errorf("the night switch on doesn't say %q in %q", want, texts)
 		}
 	}
 }

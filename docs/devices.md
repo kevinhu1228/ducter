@@ -30,7 +30,7 @@ back to the middle one, because everything connects through the computer Ducter 
   and when it was last seen. Nothing needs fixing on your side; it shows up again when it's back.
 
 The list on the left has one line per device: its name and the one thing worth knowing about it
-now (*Ducter runs here*, *Ready*, *2 tasks*, *Asleep*, *Can be lent*, *Online 2 h ago*). The last line, **Add a device**, adds one: it asks what the
+now (*Ducter runs here*, *Awake*, *2 tasks*, *Asleep*, *Tasks can borrow it*, *Online 2 h ago*). The last line, **Add a device**, adds one: it asks what the
 device is for. **To talk with Ducter** is a phone, a tablet or another computer you chat from;
 **For Ducter to do tasks on** is a server at home, a NAS, another Mac or a Windows PC (preview)
 ([Add a computer](add-a-computer.md); [A Windows PC](windows-worker.md) for Windows). Choose a line
@@ -43,8 +43,10 @@ top to bottom like a character in a game:
   (it carries on when it wakes) or *Can't reach* (last seen 2 h ago).
 - **What it carries:** its AI agents, one coin each. A grey coin is signed out; a small dot means
   a newer version is out. Tap a coin to see its details right there: its version and how it was
-  installed, an update, **Use it for tasks**, and who shares its account. **Add an AI** at the end
-  of the row lists the agents not on that device yet.
+  installed, an update, **Use it for tasks** (with **Doesn't work on web pages** under it on an agent
+  that never takes web-page work), and who shares its account. **Add an AI** at the end
+  of the row lists the agents not on that device yet, and the [ACP agents](#acp-agents) on it you
+  can add.
 - **What it can do:** a few chips, such as **Browse**, **Use the computer** and **From outside**. One tap
   turns one on or off. The small **i** on a chip says what it does.
   - **Calls** is on the card of the computer Ducter runs on, because a call doesn't run on any
@@ -207,6 +209,27 @@ computer it's on (see [Which computer a task runs on](#which-computer-a-task-run
   **Update** button on its card. A computer that can't update itself from here says why and shows
   the one line to run on it, with **Copy**. See [Updates](install.md#updates).
 
+### ACP agents
+
+An agent that speaks ACP (the Agent Client Protocol), such as Gemini CLI, goose or Qwen Code, can
+take tasks like the agents Ducter already knows. Add it on the computer it's on: open that computer's
+card and tap **再登录一个 / Add an AI** at the end of its agents.
+
+- **{device} 上的 ACP agent / ACP agents on {device}** lists the ones Ducter knows that are installed
+  on that computer (Gemini CLI, goose, Qwen Code, GitHub Copilot CLI, Auggie, Cline, Kiro CLI,
+  Mistral Vibe and OpenHands), each with the exact command it will run. Ducter only looks for the
+  file; nothing runs. Tap **添加 / Add**.
+- **用命令添加 / Add by its command**: give it a name and the command that starts it in ACP mode (for
+  example `kestrel --acp`). Or tap **从文件夹或 git 地址添加 / From a folder or git address** for an
+  agent that comes with its own plugin file.
+
+It joins that computer's agents as a grey coin, **关着 / Off**, and its card opens: what it will run,
+the folder it works in, the variables it gets, how it speaks, and what it won't do. Nothing runs until
+you tap **打开 / Turn on**. After that it's one of the agents you can pick for a task on that
+computer, and its own slash commands show when you type `/` in its task. You can also just say so in the conversation: ask for a task on it, move a task to it, make it where new tasks start, or keep a rule like "backend work → goose". Tap its coin later to
+**关掉 / Turn off** or **删掉 / Remove** it. This works on any of your computers, the one Ducter runs on
+and the ones that help with tasks.
+
 ### Your AI agents' versions
 
 Tap an AI agent's coin on a device's card to see the version it runs there and how it was
@@ -260,6 +283,10 @@ that tried and **Try again**. It goes away once the check finds one copy left.
 Nowledge Mem's own setup guide. It changes only that agent's own settings, nothing of
 Ducter's, and asks you for a connect link if Nowledge Mem isn't connected there yet. Start the
 agent again afterwards to use it. Nothing is ever installed without your tap.
+
+On a computer for tasks, signing it in to Nowledge Mem also connects its AI agents. If the
+sign-in works but an agent there doesn't connect (it can happen on a Windows PC), the row says
+**Not connected yet:** and names the agent, with **Connect** to try again.
 
 When an AI agent on one of your computers doesn't have it, your partner recommends it once, with
 **Install** and **Not now**, and waits for your answer. It never asks again for that computer and
@@ -390,6 +417,33 @@ there. **Sign out** forgets one site's sign-in on the server; **Clear all** forg
 
 Good to know: sites see a server's address, which some treat with suspicion; you may get a
 "confirm it's you" check or a puzzle the first time. Solve it in the same live view.
+
+### Going out through your own address
+
+If a site refuses the server's address (it may keep asking for checks, or not let you sign in),
+Ducter's browser can leave through an address you already have: your home connection, or a
+proxy. Open the computer's card, tap the **i** on **Browse**, and under **Exit** choose
+**Through a proxy**; **Direct** is the default and means what happens today.
+
+- **Proxy address**: the address you were given, starting with `http://`, `https://` or
+  `socks5://`. If it needs a user name, put it in the address, as in
+  `http://me@proxy.example.com:8080`.
+- **Only these sites** (recommended) sends just the sites you list through the proxy, one per
+  line, such as `github.com`; their subdomains count too, and every other site connects
+  directly. **All sites** sends everything through it.
+- **Its password** lives in [Passwords & cards](passwords-and-cards.md), under **Proxy passwords**; the
+  card's Exit line takes you there. It is never kept in the setting, a log or the command that
+  starts the browser. A socks5 proxy can't take a password (Chrome can't send one), so use
+  socks5 without a user name, or an http or https proxy.
+- **Save**, and the change applies the next time the browser opens. If a task is using it now,
+  the card says so; the task carries on as it was.
+- **This setting stays on this computer.** Another computer's Exit is its own, even when the
+  same Ducter runs both.
+- A proxy only changes the address sites see. A site that also looks for automation may still
+  refuse, and you may be asked to confirm it's you once after the address changes.
+
+On a Mac, Ducter's browser is started by a helper that doesn't take these settings yet, so the
+card says an Exit comes later there. Your own Chrome is never changed.
 
 ## Which computer a task runs on
 

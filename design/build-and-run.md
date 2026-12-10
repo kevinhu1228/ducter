@@ -171,7 +171,7 @@ touches the real `~/ducter`. `ducter uninstall --all` removes its `worktrees/`, 
 |---|---|
 | `ducter up` | Start Ducter (and the desktop app). Ctrl-C stops everything. Runs `doctor` on first start |
 | `ducter open` | Reopen the desktop app for a running Ducter |
-| `ducter doctor` | Check bun, git, Claude Code, Codex, Nowledge Mem, cua-driver, the port, and the data folder |
+| `ducter doctor` | Check bun, git, Claude Code, Codex, Nowledge Mem, cua-driver, the port, and the data folder; any one AI agent is enough. `--verbose` also names pi and DeepSeek Harness |
 | `ducter status` | Tasks and open decisions from the running Ducter, with finished work still waiting to be merged (`--json` for scripts). Hints repeat the `--port` / `--data-dir` given |
 | `ducter merge <part of a title>` | Merge one finished task's branch into its base branch, as the app's Merge does (its worktree is then removed, the branch kept) |
 | `ducter task "<words>" [--repo <dir>\|none] [--agent <name>] [--base <branch>]` | Open a task yourself (D128): your words go to it as they are, as its brief. `--repo` defaults to the current folder when it is a git repo (else one line says how to name one; `none` = no particular place); `--agent` pins who does it (`codex`, `claude-code/haiku`, `sonnet`: a harness, harness/model, or a model on the candidate list), else the top candidate; `--base` defaults to the repo's default branch. Prints `开始了：「…」· <repo> · <agent>（你选的）` and the next commands. Nothing appears in the conversation |
@@ -370,6 +370,7 @@ first:
 | `mem-shapes` | D433 D444 D458 | nmem signed in; optional `--uri`, `--message <saved bridge open>`, `--query` | automatic: `bridge contacts`, `connections list --include-activity`, `m search`, `resources get`, a message's references, each through Ducter's own reader |
 | `talk-mic` | D442 | one platform a run (`--platform`), speakers and earphones | you answer each: the gaps in zh and en, the echo guard, talking over it, a long silence, the screen, a card by voice |
 | `offers-week` | D453 D458 | a week of offers (hel) | automatic: offers a morning (≤ 3), taken up (≥ 1 in 20), the wider kinds |
+| `attention-week` | D453 D781 | a week of use (hel) | automatic: per day, interruptions (≤ 5; pushes read from `push_sent`, replayed for days before it, done-only pushes apart), none at night, asks held overnight and sent as one, to-do offer cards (≤ 3), offers with a find (≤ 10), tasks done silently |
 | `add-folder` | D455 | hel and an awake worker | automatic: the home's folders, `/` refused outside the roots, each awake worker's folders |
 | `poppler` | D439 | nothing | automatic: Poppler and LibreOffice on this home |
 | `ios-device` | D447 D452 D425 D431 | an iPhone with the latest build | you answer each: the keyboard, Accessibility sizes, the waiting line's motion, apps, the long-press menu |

@@ -6,7 +6,7 @@
 import { startMemoryWatch } from "@ducter/core/src/memory-watch.ts";
 import { refreshOnStart } from "@ducter/core/src/unit-refresh.ts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { arch, platform } from "node:os";
+import { arch, homedir, platform } from "node:os";
 import { thisComputer } from "@ducter/core/src/this-computer.ts";
 import { dirname, join } from "node:path";
 import pkg from "../package.json" with { type: "json" };
@@ -19,10 +19,13 @@ import { localDeviceKind } from "@ducter/core/src/devices.ts";
 import { bundledPiVersion, detectAgent, probeHarnesses as probeLocalHarnesses, signedInNow } from "@ducter/core/src/harness-probe.ts";
 import { agentSignature, captureLoginPath, saveLoginPath, widenAgentPath } from "@ducter/core/src/agent-path.ts";
 import { createAgentSetup, realAgentSetupSys, type AgentSetup } from "@ducter/core/src/agent-setup.ts";
+import { createAgentPlugins } from "@ducter/core/src/plugins/agent.ts";
+import { ACP_OPS, acpOp, type AcpOp } from "@ducter/core/src/plugins/acp-ops.ts";
 import { createWorkerMem, realWorkerMemSys } from "@ducter/core/src/worker-mem.ts";
 import { realMemUpdateSys, runMemPluginUpdate } from "@ducter/core/src/mem-plugin-update.ts";
 import { createWorkerRecords } from "@ducter/core/src/worker-records.ts";
-import { createLocalAgents } from "@ducter/core/src/local-agents/index.ts";
+import { createLocalAgents, type LocalAgent } from "@ducter/core/src/local-agents/index.ts";
+import { cleanHandover, createHandoverWatch, readHandovers, removeHandover, writeHandover, type HandoverSeen } from "@ducter/core/src/handovers.ts";
 import { ducterFolder } from "@ducter/protocol/src/ducter-folder.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
 import { createResourceProbe } from "@ducter/protocol/src/resources.ts";
@@ -35,7 +38,7 @@ import { EXIT_UPDATE, realSys, updateHow, writeAlive } from "@ducter/core/src/up
 import { createWorkerBrowse } from "@ducter/core/src/worker-browse.ts";
 import { createPhoneHost } from "@ducter/core/src/android/host.ts";
 import { packagesFor } from "@ducter/core/src/android/sdk.ts";
-import { inspectMemBridge, inspectMemPlugins, nmemInspectExec } from "@ducter/protocol/src/mem-plugins.ts";
+import { inspectMemPlugins, nmemInspectExec } from "@ducter/protocol/src/mem-plugins.ts";
 import { createKeeper, fpFromLink, normalizeBase, race, type ReachWay } from "@ducter/protocol/src/reach.ts";
 import { proveHome } from "@ducter/protocol/src/reach-verify.ts";
 import { createHold, createPinger, realClock } from "./uplink.ts";
@@ -103,7 +106,7 @@ async function probeHarnesses(_t: T, dataDir: string, setup?: AgentSetup) {
   });
   // D156: each agent's version and how it was installed ride along; the main reads its latest.
   // D503: whose account it is, as a fingerprint, so the main can tell one limit from two.
-  const rows = found.map((h) => ({ id: h.harness, installed: h.installed, loggedIn: h.loggedIn, ...(h.version ? { version: h.version } : {}), ...(h.how ? { how: h.how } : {}), ...(h.account ? { account: h.account } : {}), ...(h.trouble ? { trouble: h.trouble } : {}) }));
+  const rows = found.map((h) => ({ id: h.harness, installed: h.installed, loggedIn: h.loggedIn, ...(h.version ? { version: h.version } : {}), ...(h.how ? { how: h.how } : {}), ...(h.account ? { account: h.account } : {}), ...(h.trouble ? { trouble: h.trouble } : {}), ...(h.acp ? { acp: true as const, ...(h.name ? { name: h.name } : {}) } : {}) }));
   return setup ? setup.decorate(rows) : rows;
 }
 
@@ -225,6 +228,8 @@ export async function cmdWorker(o: {
   // D363: the person's own agents, wherever their shell would find them; then putting agents here
   // and signing them in, asked for from the home (the agent_setup op).
   await startAgentPath(o.dataDir);
+  // D940: the person's login-shell environment for every task here, read once now (never waited on).
+  void runnerMod.startLoginEnv();
   let rows: Awaited<ReturnType<typeof probeHarnesses>> = [];
   const sendAgents = (harnesses: typeof rows) => ((rows = harnesses), (hello.harnesses = harnesses), sendUp({ t: "agents", harnesses }));
   const reprobe = () => probeHarnesses(t, o.dataDir, setup).then(sendAgents);
@@ -265,24 +270,63 @@ export async function cmdWorker(o: {
   });
   // D377: the person's own agents' records here (Claude Code, Codex, pi), for the partner at the
   // home: read only after the person's yes for this computer, kept here (records.json).
+  const outsideReader = process.env.DUCTER_OUTSIDE === "0" ? createLocalAgents({ home: join(o.dataDir, "no-outside"), env: {} }) : createLocalAgents(process.env.DUCTER_OUTSIDE_HOME ? { home: process.env.DUCTER_OUTSIDE_HOME, env: {} } : {});
+  // D809: 交给 Ducter / Hand it to Ducter. Conversations the person handed to Ducter in their own
+  // terminal here (`ducter take`): only this computer can tell when one closes, so it looks every few
+  // seconds and says what it sees to the home, which carries each on once it closed.
+  const handoverHome = process.env.DUCTER_OUTSIDE_HOME || homedir();
+  const handoverItems = (items: HandoverSeen[]) => items.map((h) => ({ ...h, home: handoverHome }));
+  const handovers = createHandoverWatch({
+    dataDir: o.dataDir,
+    reader: outsideReader,
+    changed: (items) => {
+      (hello as { handovers?: unknown }).handovers = handoverItems(items);
+      sendUp({ t: "handovers", items: handoverItems(items) });
+    },
+  });
+  const handoverOps = {
+    // The home carried it on (or it ran out): forgotten here.
+    handover_done: async (a: { agent?: unknown; id?: unknown }) => {
+      const gone = removeHandover(o.dataDir, String(a?.agent ?? ""), String(a?.id ?? ""));
+      handovers.look();
+      return { removed: gone };
+    },
+    // The pull path: a Go in Ducter on a session still open here. Its process is read here.
+    handover_wait: async (a: { agent?: unknown; id?: unknown; ask?: unknown }) => {
+      const agent = String(a?.agent ?? "") as LocalAgent;
+      const id = String(a?.id ?? "");
+      const s = outsideReader.summary(agent, id);
+      if (!s) throw new Error("I can't find that session any more.");
+      const pid = outsideReader.pidOf(agent, id);
+      const h = cleanHandover({ agent, sessionId: id, cwd: s.cwd, ...(pid ? { pid } : {}), ...(typeof a?.ask === "string" ? { ask: a.ask } : {}), by: "ducter" }, Date.now());
+      if (typeof h === "string") throw new Error(h);
+      writeHandover(o.dataDir, h);
+      return { items: handoverItems(handovers.look(true)) };
+    },
+  };
   const records = createWorkerRecords({
     dataDir: o.dataDir,
-    reader: process.env.DUCTER_OUTSIDE === "0" ? createLocalAgents({ home: join(o.dataDir, "no-outside"), env: {} }) : createLocalAgents(process.env.DUCTER_OUTSIDE_HOME ? { home: process.env.DUCTER_OUTSIDE_HOME, env: {} } : {}),
+    reader: outsideReader,
     ducterFolder: () => ducterFolder({ dataDir: o.dataDir }).path,
     changed: () => {
       const v = records.view();
       (hello as { records?: unknown }).records = v;
       sendUp({ t: "records", records: v });
     },
+    // D809: a session handed over here is read for that one session, its terminal's ask the consent.
+    handed: (agent, id) => readHandovers(o.dataDir).some((h) => h.agent === agent && h.sessionId === id),
   });
   const hello = {
     t: "hello",
     name: saved.name,
     records: records.view(),
+    handovers: handoverItems(handovers.scan()),
     os: platform(),
     arch: arch(),
     kind,
     abilities: await browse.abilities(),
+    // D840: this computer's own Exit (出口), as it stores it; the home fills in whether its password is kept.
+    exit: browse.exit(),
     alwaysOn: browse.alwaysOn(kind),
     version: pkg.version,
     // D204: where this computer's Ducter folder is (Settings › Where it runs reads it from the
@@ -313,7 +357,13 @@ export async function cmdWorker(o: {
   const resTimer = setInterval(lookRes, 15_000);
   (resTimer as { unref?: () => void }).unref?.();
   // DUCTER_SCRIPTED_MODEL=1: canned model words, real tools (scripted.ts), for demos and e2e.
-  const harness = process.env.DUCTER_SCRIPTED_MODEL === "1" ? scriptedHarness(runnerMod) : runnerMod.createOarHarnessPort({ dataDir: o.dataDir });
+  // D772: this computer's own ACP agents (plugins, kind `agent`, in its own data folder): found,
+  // added, turned on and off and removed from its card on the home (the `acp` op), and run here by
+  // Ducter's own ACP client beside OAR, after the person's Go, exactly as on the home.
+  const acpAgents = createAgentPlugins({ dataDir: o.dataDir });
+  acpAgents.onChange(() => void reprobe().catch(() => {}));
+  const oarPort = process.env.DUCTER_SCRIPTED_MODEL === "1" ? scriptedHarness(runnerMod) : runnerMod.createOarHarnessPort({ dataDir: o.dataDir });
+  const harness = runnerMod.compositeHarnessPort(oarPort, acpAgents);
   const s = saved;
   const dataDir = o.dataDir;
   updater = createWorkerUpdater({
@@ -338,7 +388,7 @@ export async function cmdWorker(o: {
     sendUp = send;
     // D293: one host for the life of this process; its sessions outlive a dropped socket for the
     // grace. mainBase follows the way in use, for the sessions started after a switch.
-    const host = runnerMod.createWorkerHost({ dataDir, harness, get mainBase() { return s.url; }, deviceToken: s.token, send, keys: keptKeys, browser: { ducter: browse.ducter }, extraOps: { ...browse.ops, ...records.ops, mem_plugins: async () => (await inspectMemPlugins(nmemInspectExec(process.env))) ?? null, mem_bridge_look: async () => (await inspectMemBridge(nmemInspectExec(process.env))) ?? null, mem_connect: (a: { harnesses?: unknown }) => mem.connectTools(Array.isArray(a?.harnesses) ? a.harnesses.filter((x): x is string => typeof x === "string") : []), mem_plugin_update: async (a: { harness?: unknown }) => (typeof a?.harness === "string" ? ((await runMemPluginUpdate(a.harness, realMemUpdateSys())) ?? null) : null) }, abilities: browse });
+    const host = runnerMod.createWorkerHost({ dataDir, harness, get mainBase() { return s.url; }, deviceToken: s.token, send, keys: keptKeys, browser: { ducter: browse.ducter }, extraOps: { ...browse.ops, ...records.ops, ...handoverOps, mem_plugins: async () => (await inspectMemPlugins(nmemInspectExec(process.env))) ?? null, mem_connect: (a: { harnesses?: unknown }) => mem.connectTools(Array.isArray(a?.harnesses) ? a.harnesses.filter((x): x is string => typeof x === "string") : []), mem_plugin_update: async (a: { harness?: unknown }) => (typeof a?.harness === "string" ? ((await runMemPluginUpdate(a.harness, realMemUpdateSys())) ?? null) : null), acp: async (a: { op?: { t?: unknown } }) => (a?.op && ACP_OPS.has(String(a.op.t)) ? acpOp(acpAgents, a.op as AcpOp, { which: (c) => whichNow(c) }) : null) }, abilities: browse });
     // Nobody to drive Ducter's browser here once the socket is gone: quit it (sign-ins saved).
     const closeAll = host.closeAll;
     host.closeAll = async () => {
@@ -398,6 +448,9 @@ export async function cmdWorker(o: {
     void mem.look();
     // D377: and which of the person's agents wrote here since (file times alone).
     sendUp({ t: "records", records: ((hello as { records?: unknown }).records = records.view()) });
+    // D809: and the conversations handed to Ducter here (one may have closed while it was away).
+    handovers.look(true);
+    handovers.start();
     // The AI agents too: the hello was probed when this worker started, and an agent updated
     // since (by Ducter before a reconnect, or by hand) must not be offered again at its old
     // version (that update then "fails" with nothing newer). Fresh on every welcome, and every

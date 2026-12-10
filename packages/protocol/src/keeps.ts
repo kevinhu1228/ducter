@@ -26,8 +26,9 @@ export type KeepLife = "on" | "paused" | "done" | "stopped";
 export type KeepWake =
   /** A rhythm (D427): from one round's wake to the next. */
   | { kind: "every"; everyMs: number }
-  /** Times on the clock (D114), in words (每天 08:00 · 跟着你的时区). */
-  | { kind: "at"; words: string }
+  /** Times on the clock (D114), in words (每天 08:00 · 跟着你的时区). D892: on an Auto with an
+   *  inbox, a second wake of its own, with what that round does in the person's words (`does`). */
+  | { kind: "at"; words: string; does?: string }
   /** An arrival: work handed to its address by the person's other agents (D494). */
   | { kind: "arrives" }
   /** A watched fact changed (a PR's CI or reviews, a page, a price), in words; none: the PRs it holds. */
@@ -37,7 +38,7 @@ export type KeepWake =
 export type KeepFrom = { kind: "loop"; taskId: string } | { kind: "routine"; routineId: string } | { kind: "helper"; helperId: string };
 
 /**
- * D650 (research/245 §3.8): one read Ducter can run itself to test a Keep's end. A pull request
+ * D650 (private research, 2026-11-27 §3.8): one read Ducter can run itself to test a Keep's end. A pull request
  * merged or closed, an issue closed, or a date passed: facts, never a sentence's meaning.
  */
 export type KeepEndLook = { kind: "pr"; ref: string; what: "merged" | "closed" } | { kind: "issue"; ref: string; what: "closed" } | { kind: "date"; at: string };
@@ -103,6 +104,9 @@ export interface KeepBody {
   stall?: { at: string; round: string; n: number };
   /** Carried over on start from `made`'s older record (D511's migration), never changing that record. */
   migratedAt?: string;
+  /** D970: never an Auto: its loop was only a task's wait for something outside, read
+   *  as rounds by mistake. The record that ends it; a Keep with this is in no list, ever. */
+  unmade?: string;
   /** D533: the last time the person (or the partner) changed it: from then on each round is told its rules as they are now. */
   editedAt?: string;
   /** D540: a one-off ask for its next round only, in the person's words ("这一轮先审 #551"): the
@@ -116,6 +120,44 @@ export interface KeepBody {
   /** D676 (research/247 §5.5): the one pull request or issue it looks after (`owner/repo#n`),
    *  when it is about one: a second keep_make on it returns this Keep instead of a second. */
   pr?: string;
+  /** D892: an Auto with an inbox may also wake on its own clock. The routine under it
+   *  (kept as code, never a routine or a Keep of its own) starts a fresh round at those times, with
+   *  `does` in the Auto's context; the items handed to it keep their own perItem runs. */
+  clock?: KeepClock;
+  /** D829 (research/266): the file in a repository its rules are declared in, once the person
+   *  adopted it: which blob this home applied, and what waits (a widening's Go, a broken file). The
+   *  file is the truth of what is wanted; the Log stays the truth of what happened. */
+  spec?: import("./keep-spec.ts").KeepSpecBinding;
+  /** Experiment (research/277): the keeper's corrections kept as examples (situation → what they
+   *  want), replayed against a rule change before it applies. Checks, never read by a round. */
+  examples?: KeepExample[];
+}
+
+/** D892: an inbox Auto's own clock: the routine its time rounds run on, and what each does. */
+export interface KeepClock {
+  routineId: string;
+  /** What a time round does, in the person's words; absent: what the Auto's words say for that time. */
+  does?: string;
+}
+
+/** Experiment (research/277): one correction kept as an example. `from` is what made it: the
+ *  keeper's own words (quoted), their act on a round's ask (declined or edited), or its file. */
+export interface KeepExample {
+  id: string;
+  situation: string;
+  want: string;
+  from: { kind: "words" | "act" | "file"; text?: string };
+  at: string;
+}
+
+/** Experiment (research/277): an example a rule change would break, as the cheap judge read it. */
+export interface KeepExampleBreak {
+  id: string;
+  situation: string;
+  want: string;
+  why: string;
+  /** How many of the judge's answers said it breaks, of how many. */
+  votes: [number, number];
 }
 
 /** One thing a Keep holds now: a task at work on it, with the PR it owns and where that PR stands. */
@@ -182,20 +224,28 @@ export interface KeepEdit {
   cut?: true;
 }
 
-/** D533: one change: who made it and what changed; undo: it put back the change before it. */
+/** D533: one change: who made it and what changed; undo: it put back the change before it.
+ *  D829: `by: "file"`, the file it is bound to changed (`file.commit` names the commit), or
+ *  it was bound to one (`file.bound`), or the file was deleted and the Keep stopped (`file.gone`). */
 export interface KeepEditLine {
-  by: "you" | "partner";
+  by: "you" | "partner" | "file";
   edits: KeepEdit[];
   undo?: true;
+  /** D831: `note` is a line the file itself caused and the page says verbatim (a pause, a move
+   *  away, a closed pull request put back). */
+  file?: { commit?: string; bound?: { repo: string; path: string }; gone?: true; note?: string };
 }
 
 /** D533: the cap a person may set on a Keep with an address: pieces of work a day before it asks. */
 export const KEEP_CAP_MIN = 1;
 export const KEEP_CAP_MAX = 30;
-/** D533: a Keep's own words: a title or an address, a rule's words, the person's words. */
+/** D533: a Keep's own words: a title or an address, a rule's words, the person's words.
+ *  D853: a rule's words (`until`, when it speaks, its limits, what it watches, one `never`
+ *  item) are the person's own and are bounded like them: Ducter takes them by talking at that length,
+ *  so its file reads them back and export never refuses an Auto it runs. */
 export const KEEP_TITLE_MAX = 48;
-export const KEEP_RULE_MAX = 200;
 export const KEEP_SAID_MAX = 2000;
+export const KEEP_RULE_MAX = KEEP_SAID_MAX;
 /** D620: a doorbell's label (the caller's "about" header) is at most this many printable
  *  characters; it is shown to the person, never read into the model. */
 export const BELL_ABOUT_MAX = 60;
@@ -211,7 +261,7 @@ export const BELL_RATE_WINDOW_MS = 60_000;
 export interface KeepSheet {
   id: string;
   title: string;
-  /** D654 (research/245 §3.2): the project its task's folder belongs to, from core. */
+  /** D654 (private research, 2026-11-27 §3.2): the project its task's folder belongs to, from core. */
   projectKey?: string;
   projectName?: string;
   persona?: string;
@@ -227,7 +277,7 @@ export interface KeepSheet {
   roundsRun: number;
   /** D650: why it is paused when Ducter paused it, in words (a budget, a sign-in), never a reason code. */
   pausedWhy?: string;
-  /** D661 (research/245 §3.3): who paused it. A person's pause is not an ask; a system pause is. */
+  /** D661 (private research, 2026-11-27 §3.3): who paused it. A person's pause is not an ask; a system pause is. */
   pausedBy?: "user" | "partner" | "system";
   /** D661: a routine's id, so a paused routine and its one decision are one item. */
   routineId?: string;
@@ -292,10 +342,71 @@ export interface KeepPage extends KeepSheet {
   handoffs?: import("./handoff.ts").HandoffLine[];
   /** D620: its doorbell; `url` only in the one page that reveals it (never in a sheet). */
   bell?: KeepBell & { url?: string };
+  /** D829: where its rules live (a file in a repository) and at which commit; `url` opens it there. */
+  spec?: KeepSpecFact;
+  /** D837: the quiet rules for who may hand work to it without asking: a teammate in one chat app
+   *  ("以后 {name} 交来的都接" / "Whatever {name} hands it"), kept by the person's own
+   *  tap or words, removable here. */
+  takesFrom?: import("./handoff.ts").TeamHandRule[];
+  /** D890: 准备好了吗 / Ready check, as its last check said it (absent: never checked). */
+  ready?: import("./auto-ready.ts").AutoReady;
+  /** D893: the chat-app channels whose people can hand this Auto work (a helper's page only). */
+  groups?: KeepGroups;
+}
+
+/**
+ * D893: an Auto's connected channels, and whether one can be connected here now: `ready`
+ * (Ducter's Slack app is up with every scope a binding needs), `update` (it lacks one: D531's
+ * "Your Slack app needs an update"), `off` (Slack isn't connected to Ducter).
+ */
+export interface KeepGroups {
+  list: KeepGroup[];
+  slack: "ready" | "update" | "off";
+}
+export interface KeepGroup {
+  /** The row's id: 移除 / Remove sends it (an app row only). */
+  id: string;
+  /** The channel as people see it ("#报销"). */
+  name: string;
+  /** The chat app ("slack", "feishu"). */
+  app: "slack" | "feishu";
+  /** Connected here in Ducter, or written in a team's flow repository (removed there, or unbound in Settings). */
+  from: "app" | "file";
+  /** An app row a file's row for the same channel replaced: shown, quiet, never two at work. */
+  replaced?: true;
+  /** Pieces of work its people handed in (posts taken as work); absent: none yet. */
+  handed?: number;
+}
+
+/** D893: one channel the picker offers. */
+export interface ChatGroupPick {
+  id: string;
+  /** Without the #. */
+  name: string;
+  private?: boolean;
+  /** Ducter's app is in it: only then can it connect (else 「/invite @{app}」 first). */
+  member: boolean;
+  /** Opens it in Slack. */
+  url: string;
+  /** The Auto it already goes to (its title). */
+  bound?: string;
+}
+
+/** D829: the one fact a bound Keep's page shows: the file and the commit it runs on. */
+export interface KeepSpecFact {
+  repo: string;
+  path: string;
+  /** The short commit it runs on (absent when the read didn't name one). */
+  commit?: string;
+  url: string;
+  /** A newer version of the file waits: for the keeper's Go (it widens), or to be fixed (it doesn't read). */
+  waits?: "go" | "broken";
+  /** D831: how this Auto stands against its file (design/auto.md §5.5). */
+  standing?: import("./auto.ts").AutoStanding;
 }
 
 /** What 暂停 / Pause, 恢复 / Resume, 立即运行 / Run now and 结束看守 / End (D592) do to a Keep. */
-export type KeepAction = { action: "pause"; until?: string } | { action: "resume" } | { action: "look_now" } | { action: "stop" };
+export type KeepAction = { action: "pause"; until?: string } | { action: "resume" } | { action: "look_now" } | { action: "stop" } | /** D890: 再查一次 / Check again */ { action: "ready_check" } | /** D890: the one Go on 我来 / I can do it: a task on that computer fixes its needs, then a check again */ { action: "ready_fix"; computer: string };
 
 /** D511: the receipt card under the partner's words when a Keep was made (the first-made moment). */
 export interface KeepCard {
@@ -303,6 +414,8 @@ export interface KeepCard {
   title: string;
   /** Its four lines, each its own row: when it wakes, when it speaks, until when, where. */
   when: string;
+  /** D892: an inbox Auto's own times, its second wake: when (每月 1 日 09:00) and what that round does. */
+  also?: { when: string; does?: string };
   speaks?: string;
   until?: string;
   where?: string;
@@ -390,7 +503,10 @@ export interface KeepMakeInput {
   /** What each round does, self-contained. */
   brief: string;
   /** What brings it back: times on the clock, a watched fact, or an address other agents hand work to. */
+  /** D892: an address may also have times on the clock (one Auto, two wakes); a watch stands alone. */
   wake: { at?: Extract<RoutineTrigger, { kind: "time" }>; watch?: Extract<RoutineTrigger, { kind: "condition" }>; address?: true };
+  /** D892: with an address and at, what its own time round does, in the person's words (导出上个月的记录). */
+  atDoes?: string;
   whenWords?: string;
   until?: string;
   speaks?: string;
@@ -402,6 +518,17 @@ export interface KeepMakeInput {
   persona?: string;
   /** D676: the one pull request or issue it is about (`owner/repo#n` or its link), when it is. */
   pr?: string;
+  /** D887: with an address, the name the person gave it (收件地址 expense-claims, a
+   *  slug): its name in Bridge, which other agents and a bound chat channel hand work to; the title
+   *  stays theirs. Absent: the title is its name. */
+  inbox?: string;
+  /** D887: with an address, a chat channel the person said will feed it (#claim), in their words. */
+  channel?: string;
+  /** D931: its rounds review other people's pull requests (the partner's judgment): each opens as a review task. */
+  reviews?: boolean;
+  /** D930: with an address, its wake says to read every new post in that channel
+   *  (absent: only what is addressed to it). */
+  everyPost?: boolean;
 }
 
 export interface KeepChange {
@@ -446,10 +573,10 @@ export interface KeepBellUrl {
 }
 
 /** D533: what a change did: each field from and to, and the change that puts it back (Undo). */
-export type KeepChanged = { ok: true; keep: KeepBody; edits: KeepEdit[]; undo?: KeepChange; bell?: KeepBellUrl } | { ok: false; error: string };
+export type KeepChanged = { ok: true; keep: KeepBody; edits: KeepEdit[]; undo?: KeepChange; bell?: KeepBellUrl; /** D837: the hand-off wasn't made: the teammate's ask went to the person's decision card (its id). */ asked?: string } | { ok: false; error: string; /** D829: refused because this rule lives in the Keep's file. */ file?: import("./keep-spec.ts").KeepSpecBinding; /** Experiment (research/277): not applied, because it would break these examples (keep_anyway applies it). */ breaks?: KeepExampleBreak[]; /** How many examples were replayed, and how many were left out by the cap. */ replayed?: { n: number; capped: number } };
 
 /** D533: the rules the cheap model read from the person's edited words, shown as a diff before one Go. */
-export type KeepProposal = { ok: true; said: string; change: KeepChange; edits: KeepEdit[] } | { ok: false; said: string; error: string };
+export type KeepProposal = { ok: true; said: string; change: KeepChange; edits: KeepEdit[]; /** Experiment (research/277): examples the edit would break, said before its Go. */ breaks?: KeepExampleBreak[] } |{ ok: false; said: string; error: string };
 
 export interface KeepsApi {
   /** Every Keep, ended ones too. */
@@ -468,7 +595,7 @@ export interface KeepsApi {
   /** `already`: a Keep stood on the same `pr` and is returned (extended), not a second (D676). */
   make(input: KeepMakeInput): Promise<{ ok: true; keep: KeepBody; card: KeepCard; already?: true } | { ok: false; error: string }>;
   /** One path for the partner's keep_change and the person's edit on the page (D533): checked in code, recorded as a line among its rounds. */
-  change(id: string, c: KeepChange, o?: { by?: "you" | "partner"; undo?: boolean }): Promise<KeepChanged>;
+  change(id: string, c: KeepChange, o?: { by?: "you" | "partner" | "file"; undo?: boolean; /** by file: the commit it came from. */ commit?: string; /** D831: a partner turn that answers the person's own message. */ personSaid?: boolean; /** Experiment (research/277): the keeper heard which examples it breaks and keeps the change anyway. */ keepAnyway?: boolean; /** D837: a hand that came from a teammate in a chat-app thread (the partner's keep_change, or the mention read's pick, D969). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string } }): Promise<KeepChanged>;
   /**
    * D620: a ring from outside, by its secret token (a hash in the home's 0600 doorbells
    * file). It never reads a body: at most `label`, the caller's declared "about", is kept on the
@@ -482,6 +609,8 @@ export interface KeepsApi {
   propose(id: string, said: string): Promise<KeepProposal>;
   /** Every mechanism's record without a Keep gets one; every Keep's life follows its mechanism. */
   sync(): { made: number; changed: number };
+  /** Experiment (research/277): Autos with a round that ended within `withinMs`, newest first, with its line. */
+  recentRounds?(persona: string | undefined, withinMs: number): { id: string; title: string; line: string; at: string }[];
   /** The one-line answer for one Keep in the person's language (keep_list's `say`). */
   say(id: string): string;
   stop(): void;

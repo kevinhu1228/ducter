@@ -61,6 +61,13 @@ user docs rendered from `docs/` at `/docs`. What it says was audited in
   page with three or more `##` sections gets **On this page**: a rail at 1240 px and wider, a fold
   under the lede otherwise. Every code block has **Copy**.
 
+- **`/talks/neo-corp-auto`** and **`/talks/context-loop`**: two design pages that double as talk decks,
+  `design/neo-corp-auto.html` and `design/context-loop.html`, copied as they are into `public/talks/` at
+  build time by `scripts/talks.mjs` (generated and gitignored, like `public/skills/`), so each has a
+  stable address to open or to iframe (`?bare=1` hides the controls; `#id` or `?scene=` opens one
+  slide). Nothing links to them from the home or the docs: they are builder material, reached by their
+  address. Each is one self-contained file; change the design page, and the next site build carries it.
+
 ## Release facts
 
 `src/lib/github.ts` reads the latest release at build time: the tag, its date, its page, and the
@@ -290,7 +297,7 @@ words; the builder section at 1440 and 390; full pages).
 
 The author: 「仔细深思学习给我们的官网 readme 好好打磨一下吧……我们能连各种东西有浏览器 phone 啥的是不是也要提一下」.
 The reasoning and the words are in decisions.md (D558) and [positioning.md](positioning.md); the
-evidence is [research/227](../research/227-similar-project-framing.md).
+evidence is (private research, 2026-11-25).
 
 - **Who lands, and the first thirty seconds.** The developer from GitHub knows the category from
   D414's line but sees no job go through; the consumer and the fresh visitor read "builders" and

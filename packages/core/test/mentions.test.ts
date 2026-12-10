@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import type { TaskCard } from "@ducter/protocol";
-import { createMentions, followLinksSafe, mergeSkills, nativeEntries, skillRefEntries } from "../src/mentions.ts";
+import { createMentions, folderHolds, followLinksSafe, mergeSkills, nativeEntries, readSkillHere, skillRefEntries } from "../src/mentions.ts";
 
 const card = (taskId: string, title: string, attention: TaskCard["attention"], extra: Partial<TaskCard> = {}): TaskCard =>
   ({ taskId, persona: "default", title, project: "ducter", place: { kind: "repo", device: "local", repoPath: "/r", branch: `b-${taskId}`, baseBranch: "main", worktree: `/r/wt/${taskId}` }, harness: "claude-code", attention, updatedAt: "2026-11-24T10:00:00Z", ...extra }) as TaskCard;
@@ -226,4 +226,59 @@ test("#295: a New task's / list reads the chosen computer's own catalog; a failu
   expect(f.entries).toEqual([]);
   await fails.slashFor({ harness: "antigravity", device: "worker-1", cwd: "/w" });
   expect(tries).toBe(2);
+});
+
+// D769 (#295's remainder): an ACP plugin agent's / list is what it announced itself in this
+// session (available_commands_update): no registry facts, so no fixed ones, and read live each time.
+test("an ACP plugin agent's own announced commands reach /, live and never cached; none announced lists none", async () => {
+  const kestrel = card("t9", "Fix the login", "working", { place: { kind: "repo", repoPath: "/r" }, harness: "kestrel-acp" });
+  let announced: { name: string; description?: string; source?: string }[] | undefined = [{ name: "review", description: "Review the changes", source: "acp" }];
+  let reads = 0;
+  const m = createMentions({
+    persona: () => "default",
+    tasks: () => [kestrel],
+    task: (id) => (id === "t9" ? kestrel : undefined),
+    native: async () => {
+      reads++;
+      return announced ? { harness: "kestrel-acp", commands: announced, live: true as const } : { harness: "kestrel-acp", partial: true as const };
+    },
+  });
+  const a = await m.slash("t9");
+  expect(a.entries.filter((e) => e.group === "native")).toEqual([{ name: "review", group: "native", insert: "/review ", about: "Review the changes", source: "acp" }]);
+  announced = [{ name: "plan", source: "acp" }];
+  const b = await m.slash("t9");
+  expect(b.entries.filter((e) => e.group === "native").map((e) => e.name)).toEqual(["plan"]);
+  expect(reads).toBe(2);
+  announced = undefined;
+  expect((await m.slash("t9")).entries.filter((e) => e.group === "native")).toEqual([]);
+  // Without the live mark (a harness Ducter has no facts for), nothing is offered at all.
+  expect(nativeEntries("kestrel-acp", { commands: [{ name: "review" }] })).toEqual([]);
+});
+
+// #386 (a Windows worker's trace): poteto-help has no scripts but a references/ folder its text
+// names; a carried copy says those stayed behind. SKILL.md alone (and hidden files) says nothing.
+test("folderHolds: scripts and other files are told apart; SKILL.md alone holds neither", () => {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? "/tmp", "ducter-holds-"));
+  try {
+    const only = join(dir, "only");
+    mkdirSync(only);
+    writeFileSync(join(only, "SKILL.md"), "# only");
+    writeFileSync(join(only, ".DS_Store"), "");
+    expect(folderHolds(only)).toEqual({ scripts: false, files: false });
+    expect(readSkillHere(join(only, "SKILL.md"))).toEqual({ md: "# only", total: 6, scripts: false });
+    const refs = join(dir, "refs");
+    mkdirSync(join(refs, "references"), { recursive: true });
+    writeFileSync(join(refs, "SKILL.md"), "See references/recipes.md");
+    writeFileSync(join(refs, "references", "recipes.md"), "x");
+    expect(folderHolds(refs)).toEqual({ scripts: false, files: true });
+    expect(readSkillHere(join(refs, "SKILL.md"))?.files).toBe(true);
+    const both = join(dir, "both");
+    mkdirSync(join(both, "scripts"), { recursive: true });
+    mkdirSync(join(both, "references"), { recursive: true });
+    writeFileSync(join(both, "SKILL.md"), "run scripts/log.sh");
+    writeFileSync(join(both, "references", "template.tsv"), "a\tb");
+    expect(folderHolds(both)).toEqual({ scripts: true, files: true });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

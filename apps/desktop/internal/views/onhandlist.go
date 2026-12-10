@@ -88,7 +88,7 @@ type onHandState struct {
 	// D360: the group being renamed in place, and its draft name; the
 	// selection's name for a new group (bulk 放进一个分组).
 	groupRename, groupDraft string
-	// D654 (research/245 §3.2): the project being renamed in place, its
+	// D654 (private research, 2026-11-27 §3.2): the project being renamed in place, its
 	// draft, and 来自 / From's filter (a source, never a lens).
 	projRename, projDraft, source string
 	// A drag on a project row keeps the person's order (the Mac and the wide web).
@@ -96,6 +96,8 @@ type onHandState struct {
 	projFrom, projOver string
 	// D662: 列表 / List (onhandtable.go).
 	tbl tableState
+	// D966: the sidebar (sidebar.go).
+	sb sidebarState
 }
 
 // latestStep is the task's latest step or words: the newest one this Mac
@@ -181,7 +183,7 @@ func (a *App) eventStory(task *store.Task, ev *protocol.LogEvent) (rowStory, boo
 func (a *App) storyOf(task *store.Task) rowStory {
 	att := task.Attention()
 	rep := task.Report()
-	// D645 (research/245 §3.7, B1): no computer could read GitHub for it; after its quiet the
+	// D645 (private research, 2026-11-27 §3.7, B1): no computer could read GitHub for it; after its quiet the
 	// row says so, with the fix (install gh there, or read it on the home).
 	if c := task.Card; c != nil && c.GitHubBlind != nil && (att == protocol.Blocked || att == protocol.Working || att == protocol.Queued) {
 		if since, err := time.Parse(time.RFC3339, c.GitHubBlind.Since); err == nil && time.Since(since) >= 30*time.Minute {
@@ -190,7 +192,7 @@ func (a *App) storyOf(task *store.Task) rowStory {
 	}
 	switch att {
 	case protocol.NeedsYou:
-		// D661 (research/245 §3.3): the truth's one line of what it waits for is the row's
+		// D661 (private research, 2026-11-27 §3.3): the truth's one line of what it waits for is the row's
 		// words; a question is never wrapped in 它说.
 		if t := task.Truth(); t != nil && strings.TrimSpace(t.WaitsFor) != "" {
 			return rowStory{words: t.WaitsFor, tone: "needs"}
@@ -238,7 +240,7 @@ func (a *App) storyOf(task *store.Task) rowStory {
 			}
 			return rowStory{words: a.L.T("onhand.wait.agent", who)}
 		}
-		// D661 (research/245 §3.3 rule 4): the report's one person-language line; without
+		// D661 (private research, 2026-11-27 §3.3 rule 4): the report's one person-language line; without
 		// one, the raw report is shown muted as what it said.
 		if g := task.Gist(); g != nil && strings.TrimSpace(g.Text) != "" {
 			return rowStory{words: g.Text}
@@ -267,7 +269,7 @@ func (a *App) storyOf(task *store.Task) rowStory {
 		if task.Card != nil && task.Card.TurnAt != "" && len(stepsHeld(task)) > 0 {
 			return rowStory{words: a.L.T("onhand.turn.fresh")}
 		}
-		// D661 (research/245 §3.3 rule 4): no live step yet; its latest report's one
+		// D661 (private research, 2026-11-27 §3.3 rule 4): no live step yet; its latest report's one
 		// person-language line says where it is.
 		if g := task.Gist(); g != nil && strings.TrimSpace(g.Text) != "" {
 			return rowStory{words: g.Text}
@@ -283,7 +285,7 @@ func (a *App) storyOf(task *store.Task) rowStory {
 		return rowStory{words: s}
 	}
 	s := rowStory{}
-	// D661 (research/245 §3.3 rule 4): its latest report's one person-language line; without
+	// D661 (private research, 2026-11-27 §3.3 rule 4): its latest report's one person-language line; without
 	// a gist, the raw report is shown muted as what it said.
 	if g := task.Gist(); g != nil && strings.TrimSpace(g.Text) != "" {
 		s.words = g.Text
@@ -433,7 +435,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	for id := range inGroup {
 		hidden[id] = true
 	}
-	// D511: 看守中 / Looking after takes the place of 你的帮手 and 一直在跑的
+	// D511: Auto takes the place of 你的帮手 and 一直在跑的
 	// when the home sends Keeps: a task a Keep owns stands under it, never in
 	// 在做 or 在等; one that waits for the person stays in 等你, naming it.
 	// D702: with a filter on, only what the filter shows stands: a Keep, a helper or a to-do
@@ -445,6 +447,18 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 		keeps = a.S.OnHand.Keeps
 		for id := range a.keepHidden() {
 			hidden[id] = true
+		}
+	}
+	// D966 (a): beside an opened task an Auto is one row too, never its rounds: its
+	// tasks leave the rail's sections (one that waits for the person stays, naming it)
+	// and each Auto stands once under Auto, opening its page (D542).
+	var railKeeps []protocol.KeepSheet
+	if keepsOn && rail && q == "" {
+		railKeeps = a.S.OnHand.Keeps
+		for id := range a.keepHidden() {
+			if id != a.TaskID { // the round opened from its Auto's page stays while open
+				hidden[id] = true
+			}
 		}
 	}
 	if !keepsOn && !rail && !filtered && q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) && a.S.OnHand != nil {
@@ -534,6 +548,15 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 			if len(s.ts) > 0 {
 				a.listSection(c, s.key, a.L.T(s.name), len(s.ts), func() { a.taskRows(c, s.ts, false) })
 			}
+			if s.key == "waiting" && len(railKeeps) > 0 {
+				a.listSection(c, "keeps", a.L.T("keep.section"), len(railKeeps), func() {
+					ui.Column(c.Key("rows:keeps")).Gap(t.S1 - 2).Children(func() { // the rail's rows' rhythm, as taskRows
+						for i := range railKeeps {
+							a.keepRow(c, &railKeeps[i], false)
+						}
+					})
+				})
+			}
 		}
 		return
 	}
@@ -607,14 +630,21 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	var pds []*store.DecisionState
 	var loose, missed []*protocol.Waiter
 	var others []protocol.PartnerAsk // D312: another partner's own questions
+	var looseNeeds []needItem        // D915: an Auto's item, a question with no card here
 	if q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) {
-		pds, loose, missed = a.partnerDecisions(), a.looseWaiters(), a.S.MissedToday(time.Now())
-		others = a.otherAsks()
+		loose, missed = a.looseWaiters(), a.S.MissedToday(time.Now())
+		if !filtered {
+			pds, others, looseNeeds = a.needsLoose(b)
+		}
 	}
 	// What needs you comes first and takes no room when there is none (the
 	// board's head says so in one calm sentence).
-	if len(needs)+len(stopped)+len(ready)+len(failed)+len(pds)+len(others)+nGroups(0)+len(hsYou) > 0 && show(1) {
+	if len(needs)+len(stopped)+len(ready)+len(failed)+len(pds)+len(others)+len(looseNeeds)+nGroups(0)+len(hsYou) > 0 && show(1) {
 		n := count(sp.needs, needs) + count(sp.stopped, stopped) + count(sp.ready, ready) + count(sp.failed, failed) + len(pds) + len(others)
+		if a.underTruth() && q == "" && !filtered {
+			// D915: the section says the head's number: the count's items here.
+			n = len(a.needsYouIn(b, a.oh.lens == "" || a.oh.lens == lensOther))
+		}
 		a.listSection(c, "needs", a.L.T("lane.needs_you"), n, func() {
 			for _, h := range hsYou {
 				a.helperSheet(c, h)
@@ -625,6 +655,9 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 			}
 			for _, x := range others {
 				a.otherAskRow(c, x)
+			}
+			for _, it := range looseNeeds {
+				a.needsItemCard(c, it)
 			}
 			var plain []*store.Task
 			for _, task := range needs {
@@ -1014,11 +1047,11 @@ func (a *App) rowActs(c *ui.Context, task *store.Task, hover bool) bool {
 func (a *App) findField(c *ui.Context) ui.Element {
 	t := a.T
 	var in ui.Element
-	ui.Row(c.Key("find")).Grow(1).Shrink(1).MinWidth(200).Height(40).Gap(t.S2).Padding(0, t.S3+2).AlignItems(ui.Center).
+	// The lens's ink t.S2 from the words' and on their middle line (leadMark, glyphInput).
+	ui.Row(c.Key("find")).Grow(1).Shrink(1).MinWidth(200).Height(40).Gap(t.S2).Padding(0, t.S3+2, 0, t.S3+2+lensInset(16)).AlignItems(ui.Center).
 		Radius(t.RadiusSM).Background(t.Sunken).Children(func() {
-		a.glyph(c, 16, drawLens(t.InkMuted))
-		in = ui.TextInput(c.Key("find-in"), &a.oh.find).Placeholder(a.L.T("onhand.find.placeholder")).Label(a.L.T("onhand.find.placeholder")).
-			FontSize(t.MD).Grow(1).Background(ui.Color{}).Border(0, ui.Color{})
+		leadMark(c, 16, lensInset(16), drawLens(t.InkMuted))
+		in = glyphInput(c.Key("find-in"), &a.oh.find, a.L.T("onhand.find.placeholder"), t.MD)
 	})
 	return in
 }

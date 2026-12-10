@@ -296,6 +296,9 @@ const LINES = {
     refuses_root: "没能开始：{what} 不肯在 {computer} 上以 root 身份运行",
     old: "没能开始：{computer} 上的 Ducter 版本太旧，还用不了 {what}",
     away: "没能开始：{computer} 连不上了",
+    // D804: it took too long to open (on a resume: to pick up the last session), never "its settings".
+    slow: "没能开始：{what} 在 {computer} 上启动太慢",
+    slow_resume: "没能接着做：{what} 在 {computer} 上接上次的会话太慢",
     other: "没能开始：{what} 在 {computer} 上一开始就出了错",
     other_bare: "没能开始：开始的时候出了问题",
     cloning: "{what} 的代码还没在哪台电脑上，我先在 {computer} 上拉一份。",
@@ -312,12 +315,16 @@ const LINES = {
     refuses_root: "Couldn't start: {what} won't run as root on {computer}",
     old: "Couldn't start: Ducter on {computer} is too old for {what}",
     away: "Couldn't start: {computer} can't be reached",
+    slow: "Couldn't start: {what} took too long to start on {computer}",
+    slow_resume: "Couldn't carry on: {what} took too long to pick up the last session on {computer}",
     other: "Couldn't start: {what} hit an error as it started on {computer}",
     other_bare: "Couldn't start: something went wrong as it started",
     cloning: "{what}'s code isn't on any of your computers yet, so I'm cloning it on {computer} first.",
     cloningHere: "{computer} doesn't have {what}'s code yet, so I'm cloning it there first.",
   },
 } as const;
+/** #363: every line's lead, and the one a task that had run and couldn't carry on says instead. */
+const LEAD = { zh: { start: "没能开始：", resume: "没能接着做：" }, en: { start: "Couldn't start: ", resume: "Couldn't carry on: " } } as const;
 const line = (lang: "zh" | "en", k: keyof (typeof LINES)["zh"], v: Record<string, string>) => LINES[lang][k].replace(/\{(\w+)\}/g, (_, n: string) => v[n] ?? "");
 
 export interface PlacesDeps {
@@ -340,6 +347,8 @@ export interface PlacesDeps {
   rules?(): RuleView[];
   /** D538: the awake computers without room for heavy work now (ids, "local" the home), with their free memory. */
   noRoom?(): Promise<{ id: string; free?: number }[]>;
+  /** #371: a place's repository origin as Ducter already knows it (D654's project identity), read without asking its computer. */
+  remoteOf?(place: Place): string | undefined;
 }
 
 /** D538: bytes as a person reads them ("1.0 GB"). */
@@ -372,6 +381,9 @@ export function createPlaces(d: PlacesDeps): PlacesPort {
   const remoteOfTask = (c: TaskCard | undefined, words: string[]): string | undefined => {
     if (c?.place.kind === "repo" && c.place.clone) return c.place.clone;
     if (c?.source?.kind === "github" && c.source.where) return c.source.where;
+    // D654: the project identity core stamped at open is the repository's normalized origin
+    // (host/owner/name) when it has one; a folder's key (computer and path) is not an origin.
+    if (c?.projectKey && /^[a-z0-9.-]+\.[a-z]{2,}\/[^/\s]+\/[^/\s]+$/i.test(c.projectKey)) return `https://${c.projectKey}`;
     for (const w of words) {
       const r = remoteIn(w);
       if (r) return r;
@@ -488,7 +500,7 @@ export function createPlaces(d: PlacesDeps): PlacesPort {
       // D415: the agent's own name when it is the agent that didn't start; a repository's name for a
       // lock (the lock's own path is never the card's word); else the repository or the folder.
       const repoOf = c?.place.kind === "repo" ? basename(c.place.repoPath) : "";
-      const agentWhy = p.why === "agent" || p.why === "not_installed" || p.why === "signed_out" || p.why === "old" || p.why === "refuses_root" || p.why === "other";
+      const agentWhy = p.why === "agent" || p.why === "not_installed" || p.why === "signed_out" || p.why === "old" || p.why === "refuses_root" || p.why === "slow" || p.why === "other";
       // D472: a folder that isn't there may still be a repository Ducter knows by its name (a project's origin).
       // D476: from every project and task place Ducter knows, and the task's own words ("Nowledge Mem").
       const folderName = basename(p.path) || "";
@@ -515,6 +527,15 @@ export function createPlaces(d: PlacesDeps): PlacesPort {
       // D472: or a folder already on that computer, chosen there (D455's sheet), and it starts in it.
       if ((p.why === "no_folder" || p.why === "no_repo") && here?.online) cant.pickHere = true;
       const lk = p.why === "other" && (!computer || !what) ? "other_bare" : p.why;
+      // #363: it had run and couldn't carry on. Its fixes resume it where it is: a copy elsewhere, a
+      // clone or a folder picked would start it again from its brief, losing what it did, so none
+      // is offered; moving it is task_switch's (its progress and the answer it holds go with it).
+      if (p.resume) {
+        for (const k of ["elsewhere", "cloneHere", "pickHere", "clearLock"] as const) delete cant[k];
+        cant.resume = true;
+        const said = line(lang, p.why === "slow" ? "slow_resume" : lk, { computer, what });
+        return { ...cant, line: said.startsWith(LEAD[lang].start) ? LEAD[lang].resume + said.slice(LEAD[lang].start.length) : said };
+      }
       return { ...cant, line: line(lang, lk, { computer, what }) };
     },
     async replan(taskId, how, by = "person") {
@@ -555,6 +576,25 @@ export function createPlaces(d: PlacesDeps): PlacesPort {
       const r = await d.where.resolve({ remote, ...(how.action === "start_at" && how.device ? { named: how.device } : stay), ...given, ...(b ? { bound: b } : {}) });
       if (!r.ok) return { ok: false, message: r.message };
       return { ok: true, place: { ...r.place, ...keep } };
+    },
+    async moveTarget(taskId, device) {
+      const c = d.tasks.get(taskId);
+      if (!c || c.place.kind !== "repo") return undefined;
+      const o = d.opened(taskId);
+      // The repository as Ducter knows it: its clone address, its to-do, its words, then the origin
+      // its project was read with (kept, so the computer it leaves need not answer: #371).
+      const remote = remoteOfTask(c, o ? [o.title, o.brief] : []) ?? d.remoteOf?.(c.place);
+      if (!remote) return undefined;
+      const target = findComputer(device);
+      if (!target) return { ok: false, message: "That computer isn't one of this home's any more." };
+      // The person's Go to move it there is their word for that computer (as replan by the person).
+      let b = boundOf(taskId);
+      if (b) b = { ...b, ...(b.only && b.only !== idOf(target) ? { only: idOf(target) } : {}), not: (b.not ?? []).filter((x) => x !== idOf(target)) };
+      d.where.forget(target.id);
+      const r = await d.where.resolve({ remote, named: idOf(target), ...(b ? { bound: b } : {}) });
+      if (!r.ok) return { ok: false, message: r.message };
+      if (r.place.device !== target.id) return { ok: false, message: `${target.name} has no copy of ${repoName(remote)} and can't clone it.` };
+      return { ok: true, place: { ...r.place, ...(c.place.baseBranch ? { baseBranch: c.place.baseBranch } : {}) } };
     },
     boundOf,
     nameOf: (dev) => nameOf(dev),

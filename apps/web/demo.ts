@@ -244,6 +244,8 @@ if (process.env.DEMO_LONG) {
 
 // D325: DEMO_STEER=1 adds a task at work with steers (one read, one not yet) and two held messages.
 if (process.env.DEMO_STEER === "1") await (await import("./demo-steer.ts")).seedSteer(core as never, zh, tick);
+// D929: DEMO_LAYOUT=1 adds two opened tasks whose composer row carries everything (.shots/weblayout/).
+if (process.env.DEMO_LAYOUT === "1") await (await import("./demo-weblayout.ts")).seedLayout(core as never, zh, tick);
 
 // D297: DEMO_LIMIT=1 adds tasks resting on their agent's usage limit (three share one reset).
 if (process.env.DEMO_LIMIT === "1") await (await import("./demo-limits.ts")).seedLimits(core, zh);
@@ -281,6 +283,16 @@ if (process.env.DEMO_RICH === "1") {
 }
 // D304: DEMO_RECALL=1 adds the week's what-it-learned note and two replies with their 想起了 line.
 if (process.env.DEMO_RECALL === "1" && memOn) (await import("./demo-mem.ts")).seedRecall(core as never, zh, (ms) => (skew = ms));
+// D822: DEMO_MEMTALK=offer: the one offer waits under the 想起了 from Claude Code (with DEMO_RECALL=1);
+// on: Settings › 记忆's 让你别的 AI 也能找到我们聊过的 is on.
+if (process.env.DEMO_MEMTALK && memOn) {
+  const ev = log.read({ stream: "channel", kinds: ["memory_recalled"], limit: 50 }).find((e) => (e.body as { by?: string }).by === "tool");
+  if (process.env.DEMO_MEMTALK === "offer" && ev) core.settings.offerMemTalk?.(ev.seq);
+  if (process.env.DEMO_MEMTALK === "on") core.settings.set({ memTalk: true });
+}
+// D905: DEMO_MEMTODAY=on: Settings › 记忆's 让你别的 AI 知道我手上在忙什么 is on; old: the
+// pretend nmem has no `working-memory patch`, so the switch is held off (demo-mem.ts).
+if (process.env.DEMO_MEMTODAY === "on" && memOn) core.settings.set({ memToday: true });
 // D710: DEMO_MEMPAST=1 corrects one memory in the week's list and one on the 想起了 card (the real
 // settings paths, against the pretend Mem), so their pasts show on every surface.
 if (process.env.DEMO_MEMPAST === "1" && memOn) {
@@ -341,6 +353,26 @@ if (process.env.DEMO_PARTNERS === "1") {
     const hv = core.partnerView(home.partner.id);
     hv.log.append({ stream: "task:t_home1", origin: "partner", kind: "task_open", body: { taskId: "t_home1", title: zh ? "查社区游泳馆周日的课" : "Sunday swimming lessons at the pool", project: "", place: { kind: "none" }, harness: "claude-code", brief: "Find the community pool's Sunday lessons for a seven-year-old." } });
     hv.log.append({ stream: "task:t_home1", origin: "task", kind: "report", body: { taskId: "t_home1", state: "progress", summary: zh ? "在看游泳馆的课表" : "Reading the pool's timetable", questions: [], evidence: [] } });
+    // #374: DEMO_FIGURE_DIR=<a figure folder>: the home partner wears a figure of the person's own
+    // (installed as "mochi", the way `ducter partner figures add` does).
+    const figDir = process.env.DEMO_FIGURE_DIR;
+    if (figDir) {
+      const r = core.customFigures.install(figDir, "mochi");
+      if (!r.ok) console.error(`DEMO_FIGURE_DIR: ${r.issues.join(" ")}`);
+      else core.partners.set(home.partner.id, { figure: "mochi" });
+      // D956 (#588): DEMO_FIGURE_MORE=1: an earlier look of the same figure kept after a
+      // redraw (D860), its name long enough to need two lines in How it looks.
+      if (process.env.DEMO_FIGURE_MORE === "1") {
+        const { cpSync, mkdtempSync, writeFileSync } = await import("node:fs");
+        const { tmpdir } = await import("node:os");
+        const { join } = await import("node:path");
+        const first = join(mkdtempSync(join(tmpdir(), "demo-fig-")), "mochi-first");
+        cpSync(figDir, first, { recursive: true });
+        writeFileSync(join(first, "figure.json"), JSON.stringify({ name: zh ? "糯米团子最早那一版" : "Mochi, the very first try", tint: "none" }));
+        const r2 = core.customFigures.install(first, "mochi-first");
+        if (!r2.ok) console.error(`DEMO_FIGURE_MORE: ${r2.issues.join(" ")}`);
+      }
+    }
     await tick();
   }
   // D497: DEMO_PARTNER_NEW=1: a third partner the person made but never talked to (its empty
@@ -358,6 +390,56 @@ if (process.env.DEMO_PARTNERS === "1") {
       await tick();
     }
   }
+}
+
+// D808: DEMO_PARTNER_DRAFT=<a folder holding figure/>: a partner makes a partner. The person's
+// ask, the partner's line, the drawing task (its files read from that folder, as a runner reads a
+// task's), its check and its done: the card comes the way it comes from a real task.
+// DEMO_PARTNER_DRAFT_FULL=1 fills the home to the cap while it is drawn.
+// DEMO_PARTNER_DRAFT_REDRAW=<a partner's name, or "second"> (D852): the same task redraws a partner
+// the person already has instead of making one, so its card asks 换上 / Wear it and nothing else of
+// that partner changes.
+if (process.env.DEMO_PARTNER_DRAFT) {
+  const { cpSync, mkdtempSync, readFileSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const base = stubRunner(core);
+  core.setRunner({ ...base, openTask: async (i: { persona: string; title: string; brief: string }) => {
+    const taskId = "t_draw";
+    log.append({ stream: `task:${taskId}`, origin: "partner", kind: "task_open", body: { taskId, title: i.title, project: "", place: { kind: "none" }, harness: "codex", brief: i.brief } });
+    return { taskId };
+  }, fileOpen: async (p: string) => {
+    try {
+      return core.media!.put(new Uint8Array(readFileSync(p)), { name: p.split("/").at(-1)!, sent: true });
+    } catch {
+      throw Object.assign(new Error("missing"), { code: "missing" });
+    }
+  } } as never);
+  // D852: a redraw names the partner it dresses ("second": the one beside the default, so the demo
+  // reads the same in both languages).
+  const to = process.env.DEMO_PARTNER_DRAFT_REDRAW
+    ? process.env.DEMO_PARTNER_DRAFT_REDRAW === "second"
+      ? core.partners.list()[1]?.name ?? core.partners.list()[0]?.name
+      : process.env.DEMO_PARTNER_DRAFT_REDRAW
+    : undefined;
+  const looks = to
+    ? zh ? "一只海盗船船长造型的泥塑企鹅" : "a pirate-captain clay penguin"
+    : zh ? "一只薄荷色的泥塑小团子" : "a little mint clay dumpling";
+  const ask = log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: to ? zh ? `把${to}换成海盗船船长的造型` : `Give ${to} a pirate-captain look` : zh ? "给我做一个管研究的伙伴，样子是一只薄荷色的泥塑小团子" : "Make me a research partner that looks like a little mint clay dumpling" } });
+  log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: to ? zh ? `好，我让人画一个新造型，画好了给你看，你说换上才换。` : `On it: a new look is being drawn. You'll see it, and it only changes when you say so.` : zh ? "好，我让人画一只薄荷色的小团子，画好了给你看。" : "On it: I'm having a little mint dumpling drawn, and you'll see it before it joins.", replyTo: ask.seq } });
+  const r = await core.partnerDrafts.start("default", to ? { looks, to } : { looks, about: zh ? "研究" : "research" });
+  // The cap reached while it was being drawn (do=design refuses to start at the cap).
+  if (process.env.DEMO_PARTNER_DRAFT_FULL === "1") for (let i = core.partners.list().length; i < 8; i++) core.partners.add({ name: zh ? ["阿青", "小满", "团团", "阿乐", "知了", "小舟", "麦穗"][i % 7]! : ["Sage", "Pip", "Tuck", "Juno", "Wren", "Moss", "Rye"][i % 7]! });
+  if (r.ok) {
+    const work = mkdtempSync(join(tmpdir(), "demo-draft-"));
+    cpSync(join(process.env.DEMO_PARTNER_DRAFT, "figure"), join(work, "partner", "figure"), { recursive: true });
+    // A redraw's file keeps only the partner's own name (its words and ways are never replaced).
+    writeFileSync(join(work, "partner", "partner.json"), JSON.stringify(to ? { name: to } : { name: zh ? "糯米" : "Mochi", about: zh ? "研究资料、读论文、整理笔记" : "Research, papers and notes", look: "sage", profile: { style: zh ? "安静，条理清楚，先说结论" : "Quiet and orderly; it leads with the answer." } }));
+    const c = await core.partnerDrafts.check(r.taskId, join(work, "partner"));
+    if (!c.ok) console.error("DEMO_PARTNER_DRAFT:", c.issues.join(" "));
+    log.append({ stream: `task:${r.taskId}`, origin: "task", kind: "report", body: { taskId: r.taskId, state: "done", summary: to ? zh ? "画好了：一只海盗船船长造型的泥塑企鹅" : "Drawn: a pirate-captain clay penguin" : zh ? "画好了：糯米，一只薄荷色的泥塑小团子" : "Drawn: Mochi, a little mint clay dumpling", questions: [], evidence: [] } });
+    await Bun.sleep(300);
+  } else console.error("DEMO_PARTNER_DRAFT:", r.error);
 }
 
 // After the seed, a scripted partner answers new messages the way a real one paces itself, so

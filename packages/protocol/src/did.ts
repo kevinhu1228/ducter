@@ -14,7 +14,8 @@ export type DidKind = (typeof DID_KINDS)[number];
 /**
  * The finer shape, which picks the clients' words for the line:
  *   sent: mail (a mail account's send), message (an app on a phone or computer, a chat
- *     connection), agent (Nowledge Bridge to another agent), post (a public post);
+ *     connection), agent (Nowledge Bridge to another agent), post (a public post), answer (a task's
+ *     question answered for the person from their own words, D965);
  *   paid: card (a saved card after Pay), buy (a tap that buys or pays in an app), checkout (an
  *     errand stopped at the checkout and the person paid there themselves, D436);
  *   called: call (a call Ducter placed, from a line or the person's own number);
@@ -22,26 +23,29 @@ export type DidKind = (typeof DID_KINDS)[number];
  *     account (a sign-in tap in an app);
  *   changed: calendar, merge (merged into its base), pr (a draft PR opened), files (a folder
  *     task's changes), setting (a setting in an app or on a phone), install, write (any other
- *     write to an account);
+ *     write to an account), memory (two memories the partner settled, D961);
  *   deleted: calendar (an event cancelled), item (anything else deleted);
  *   read: account (one account looked at, counted per day).
  */
 export type DidSub =
-  | "mail" | "message" | "agent" | "post"
+  | "mail" | "message" | "agent" | "post" | "answer"
   | "card" | "buy" | "checkout"
   | "call"
   | "signin" | "detail" | "key" | "account"
-  | "calendar" | "merge" | "pr" | "files" | "setting" | "install" | "write"
+  | "calendar" | "merge" | "pr" | "files" | "setting" | "install" | "write" | "auto" | "memory"
   | "item";
 
 /** Who asked for it. you: the person, in the conversation (or their own tap); task; routine. */
 export interface DidWho {
-  by: "you" | "task" | "routine";
+  /** partner (D961): the partner itself, after reading both memories, as Mem suggested. */
+  by: "you" | "task" | "routine" | "auto" | "partner";
   taskId?: string;
   /** The task's title (the person's own name for it when they gave one). */
   title?: string;
   /** A routine's own name, when a routine's run did it. */
   routine?: string;
+  /** by "auto": the Auto's own name, when one of the person's Autos did it. */
+  auto?: string;
 }
 
 /**
@@ -51,11 +55,17 @@ export interface DidWho {
  * its own folder).
  */
 export interface DidGo {
-  /** D413: said = under a standing permission the person said (不用问我的), with their words. */
-  by: "you" | "default" | "before" | "said" | "paid"; // paid (D436): the person paid it themselves and said so at `at`
+  /** D413: said = under a standing permission the person said (不用问我的), with their words.
+   *  words (D832, research/271 §4.1): the person said what to send and to whom in this turn,
+   *  so those words were the Go for one send; `words` is their quote. */
+  by: "you" | "default" | "before" | "said" | "paid" | "words" | "standin"; // paid (D436): the person paid it themselves and said so at `at`; standin: 代你答 answered from their earlier words (`words`, said at `saidAt`)
   at?: string;
-  /** said: the person's own words that allowed it. */
+  /** said: the person's own words that allowed it. words: the quote they grounded the send on. */
   words?: string;
+  /** D774 (#353): said, but the go was a tap on Always do this: `words` is the button's label (你点过「…」). */
+  tapped?: true;
+  /** D965: when the person said the words the stand-in stood on. */
+  saidAt?: string;
 }
 
 /** Where it happened: the computer or phone, a phone line, or the home itself (an account's API). */
@@ -78,6 +88,16 @@ export interface DidItem {
   /** The action itself as it was said then (the card's sentence, a message's start, an event's
    *  title), at most DID_LINE characters. Never a secret, never a read's content. */
   line?: string;
+  /** D832 (research/271 §4.1): a send in the person's own words: the whole text that went
+   *  out, unclipped, so they can see what the partner made of their words and correct it. Only
+   *  for that kind; `line` keeps its 140-character start. */
+  text?: string;
+  /**
+   * D834 (research/271 §4.3): a send (mail or message) now says something no longer true, and
+   * offers a correction drafted from the newer fact, behind Go. `edit` only when the service
+   * declares an action that edits a message it sent (the connection's own catalog).
+   */
+  correct?: { kind: "send" | "edit" };
   /** filled, detail: which of the person's details went (D443): clients name it in their own
    *  language (电话, not the store's "Phone"); `line` keeps the store's words for older clients. */
   detail?: import("./saved.ts").DetailKey;
@@ -100,6 +120,21 @@ export interface DidItem {
   link?: string;
   /** Undo, where one truly exists: a folder task's copy until `until` (task_action "undo"). */
   undo?: { kind: "folder"; taskId: string; until: string };
+  /**
+   * D774 (#353): a connection write done without asking whose inverse exists (the service named
+   * it, or the person did when allowing): Undo runs it once (`write_undo` with this callId).
+   */
+  undoWrite?: { callId: string };
+  /** D961: two memories the partner settled: Undo keeps both (`mem_undo` with this seq). */
+  undoMem?: { seq: number };
+  /** D774 (#353): done without asking and nothing takes it back here: said plainly. */
+  noUndo?: true;
+  /** D774 (#353): its Undo ran (撤回了 / Undone). */
+  undone?: true;
+  /** D965: an answer the stand-in gave: 撤回 / Take back while its task is open (`standin_undo`). */
+  takeBack?: { decisionId: string };
+  /** D965: the question it answered (sent · answer). */
+  asked?: string;
 }
 
 export const DID_LINE = 140;
@@ -133,3 +168,11 @@ export type DidServerFrame = {
 
 /** The kinds that reach outside: what "nothing sent or paid" means. */
 export const DID_OUTWARD: readonly DidKind[] = ["sent", "paid", "called"];
+
+/**
+ * D832 (research/271 §4.1): a recipient of a send in the person's own words as it is shown:
+ * the name their words used first when code traced one (王先生 <wang@…>), else the address alone.
+ */
+export function wordsRecipient(r: { address: string; name?: string }): string {
+  return r.name ? `${r.name} <${r.address}>` : r.address;
+}

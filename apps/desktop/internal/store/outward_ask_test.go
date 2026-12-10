@@ -1,6 +1,6 @@
 package store
 
-// D746: the words of a card whose Go would reach other people. The TypeScript predicate
+// D984: the words of a card whose Go would reach other people. The TypeScript predicate
 // (packages/protocol/src/outward-ask.ts) reads the same fixture in
 // packages/protocol/test/outward-ask.test.ts, so the two ports can never disagree.
 

@@ -484,3 +484,12 @@ test("D552: the work a failed update task hands on stays the update; when it lan
   expect(mp.view("local", agents("claude-code"))[0]!.mem!.updated).toBeUndefined();
   mp.stop();
 });
+
+test("D576: pi's Update says the check lists it once Mem's check does (nmem 0.10.131), else the published floor", () => {
+  const what = { kind: "update" as const, from: "0.8.19", to: "0.8.24" };
+  const floor = memSetupBrief({ agent: "pi", host: "pi", device: "hel", lang: "en", harness: "pi", what });
+  expect(floor).toContain("doesn't list pi");
+  const listed = memSetupBrief({ agent: "pi", host: "pi", device: "hel", lang: "en", harness: "pi", what, listed: true });
+  expect(listed).not.toContain("doesn't list");
+  expect(listed).toContain("plugins check` says a newer one is out");
+});

@@ -6,7 +6,7 @@
 // the page (设置 / Set up), as on a real home.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Channel } from "../../packages/core/src/channels/port.ts";
+import { ChannelError, type Channel } from "../../packages/core/src/channels/port.ts";
 import { noOo } from "./demo-oo.ts";
 import { startCore, stubRunner } from "./demo-core.ts";
 
@@ -17,13 +17,19 @@ const zh = (process.env.DEMO_LANG ?? "zh") === "zh";
 const state = process.env.DEMO_STATE ?? "empty";
 const stamp = new Date(Date.now() - 6 * 86400_000).toISOString();
 
-// Channels as the home has them: empty, waiting for a one-time code, or linked.
+// Channels as the home has them: empty, waiting for a one-time code, linked, or bad (settings
+// pass 4: Telegram's key revoked, DingTalk unreachable, WeCom linked and well).
 const channels: Record<string, unknown> = { lastRoute: "app" };
 const dingtalk = { token: "demo-dingtalk-not-a-secret", appId: "dingdemo12345678", robotCode: "dingdemo12345678", bot: { id: "dingdemo12345678", name: "" } };
 const wecom = { token: "demo-wecom-not-a-secret", appId: "bot_demo_wecom_1", bot: { id: "bot_demo_wecom_1", name: "" } };
 if (state === "setup" || state === "linked") {
   channels.dingtalk = dingtalk;
   channels.wecom = wecom;
+}
+if (state === "bad") {
+  channels.telegram = { token: "demo-telegram-not-a-token", bot: { id: "8000000001", name: "Wey's Ducter", handle: "weys_ducter_bot" }, linked: { id: "1001", chat: "1001", name: "Wey Gu", at: stamp } };
+  channels.dingtalk = { ...dingtalk, linked: { id: "st_wey", chat: "st_wey", name: "小鸭", at: stamp } };
+  channels.wecom = { ...wecom, linked: { id: "u_wey", chat: "u_wey", name: "", at: stamp } };
 }
 if (state === "linked") {
   channels.dingtalk = { ...dingtalk, linked: { id: "st_wey", chat: "st_wey", name: zh ? "小鸭" : "小鸭", at: stamp } };
@@ -35,7 +41,11 @@ writeFileSync(join(dataDir, "channels.json"), JSON.stringify(channels, null, 2),
 const stub = (kind: string, bot: { id: string; name: string }): Channel => ({
   kind: kind as Channel["kind"],
   caps: { buttons: false, edit: false, typing: false, files: false, as: false, maxText: 5000, maxDownload: 0, maxUpload: 0, silent: false },
-  start: async () => bot,
+  start: async () => {
+    if (state === "bad" && kind === "telegram") throw new ChannelError("token", "demo: the key was revoked");
+    if (state === "bad" && kind === "dingtalk") throw new ChannelError("network", "demo: unreachable");
+    return bot;
+  },
   stop() {},
   send: async () => "m1",
   edit: async () => {},

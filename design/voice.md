@@ -133,6 +133,12 @@ The page asks; the app answers and pushes events. `ducterNative.voice = 1` says 
 | `{t:"voice.settings", which?}` | opens the app's page in the system's Settings |
 | `{t:"speak", id, text, lang}` | `{ok:true}` or `{ok:false, why:"voice"}` |
 | `{t:"speak.stop"}` | stops; `spoken` follows |
+| `{t:"talk.begin", title, who, bye, lang}` | the iPhone app holds the sound for a talk (below); `{ok}`; `ducterNative.talk = 1` says it can |
+| `{t:"talk.alive"}` | the page's pulse, once a second while a talk is on |
+| `{t:"talk.end"}` | lets go of everything the talk held |
+
+App → page, the talk's hold: `window.ducterTalk?.(e)` with `e` `{knock: 1}` (five times a second
+while away from the screen: run the talk's tick) or `{ended}` (`away`, `interrupted`, `route`, `remote`).
 
 App → page: `window.ducterVoice?.(e)` with `e` one of `{id, kind:"level", level}` (0–1, at most
 20 a second: `(dB + 50) / 40` clamped), `{id, kind:"partial", text}`, `{id, kind:"final", text}`,
@@ -209,8 +215,28 @@ decide, speak, hush, listen again, end).
 **The spoken form** (`spokenReply`): the message's words as read (`speakable`), whole sentences up to
 about fifteen seconds (a Han character weighs 1, another word 1.5, 60 in all), the first always
 whole; cut short, **其余的写在屏幕上了。/ The rest is on the screen.** A card's own message is said as
-the card. Only what comes after the talk began is said. No partner persona change: it already writes
-short (research/190 §4).
+the card. Only what comes after the talk began is said.
+
+**Words read as heard (D937).** Hold-to-talk words go marked `dictated` (the web and phone's `voiceDraft`, the
+Mac's `vox.filled`), and a talk's turn is `spoken`; for either the partner gets one **[heard]** line: a word that
+matches nothing it knows but sounds like something in the person's world (「Memory Leak」 for Mem release) means
+that thing, answered as if typed right, never "found nothing by that name". Checked with real models: the en
+scenario passes on haiku, the zh one passes on sonnet and still fails on haiku.
+
+**A partner that knows it is heard (D876).** Every turn the talk sends is marked
+`spoken` (the `send` frame and the `user_msg`; the web talk and the Mac's), and on such a turn the
+partner reads one more context line, `[said aloud]` (`spokenTurn` in `packages/partner/src/partner.ts`):
+a voice reads the reply, maybe with the screen out of sight, and about fifteen seconds of it are
+said; so at most two short sentences, what needs the person first, plain speech with no list, markup,
+links, file names, paths or ids; a longer answer is its gist and an offer to put the rest on the
+screen; a yes said aloud names what it acts on, and with two or more tasks' questions open it acts on
+none and asks which. The line lists the tasks' questions open now (code reads them from the Log), so
+the partner never guesses which one a yes was for. A typed turn never gets the line; no persona or
+tool changed. The partner eval holds it (`category: "spoken"`, zh and en): how are my tasks (the one
+that needs you first, two sentences), one Go said aloud (named, in one sentence, sent to its task),
+an ambiguous yes with two open (asks which, acts on neither), a long answer (the gist and an offer).
+Code counts what can be counted (`expect.heard`: sentences, the whole reply within one breath of
+`spokenReply`, no markup or plumbing); the judge reads meaning only.
 
 **Talking over it**: while it speaks, what is heard has the voice's own words taken off its front
 (`afterEcho`); two units or more, **停 / stop**, or (while a card is asked) an answer, stops the voice.
@@ -228,7 +254,7 @@ deletes (D340's words); what one of the person's own agents or a stranger asked 
 must be seen (a written draft, a tap on a phone or in the person's apps, a phone call's Go, the
 person's own phone lent). Said as its question and **这个要你在屏幕上点一下。/ This one needs a tap on
 the screen.**; "好" to it gets that line again and is never a Go or a message. The talk shows the
-line and **去看看 / Show it**, which ends the talk so the card is in sight. **Shown once (D446):** what
+line and **查看 / View**, which ends the talk so the card is in sight. **Shown once (D446):** what
 the card shows is not shown again as the big line above it (`talkShown`, the Mac's `TalkShown`, one
 fixture): while its question (with the hint or floor line after it) is said, and while a floor card's
 line is said again after a "好", the big line shows only who speaks (在说 / Speaking).
@@ -241,6 +267,45 @@ heard for a minute, so it stopped.** for 2.4 s.
 **Engines**: D305's, unchanged: macOS's Speech framework and voice, the iPhone and Android apps' own
 through the bridge (`voice.start` per turn), the Web Speech API in a browser. A recognizer session that
 ends on its own is started again. No realtime model (research/190 §3).
+
+### A talk through the lock (the iPhone app, D819)
+
+Evidence: `research/263-ios-talk-locked.md`. The developer walking with the phone locked in a pocket
+asks 「我那几个任务怎么样了」 and hears two sentences in the earphones; the driver's mounted phone
+locks mid-talk; the fresh user presses the side button out of habit. Before: the talk froze on a lock
+and was found stuck later. After: it simply goes on, and the Lock Screen shows it. Nothing new to
+meet: the talk the person already started keeps going.
+
+- **Why the app must act.** The talk runs in the page, and WebKit suspends a page about 0.1 s after the
+  app leaves the screen unless the page is seen, plays its own audible media or captures its own
+  microphone; native audio doesn't count. A call from the app into the page resumes it for that call.
+- **The hold** (`apps/ios/Ducter/TalkAudio.swift`, rules in `TalkHold.swift`): from `talk.begin` (sent
+  before the first turn listens) to `talk.end`, one audio session, play and record, mode spoken audio,
+  others ducked, the speaker, Bluetooth both ways. The per-turn recognizer and the voice use it as it
+  is. Info.plist's `UIBackgroundModes` `audio` keeps the app running while it records. The screen
+  doesn't dim by itself while a talk is on in front.
+- **The page kept awake:** away from the screen, the app knocks five times a second; each knock runs
+  the talk's tick (turn gaps, replies said, the quiet minute) while the page's own timer sleeps.
+- **The Lock Screen:** Now Playing shows 放手说 / Talk hands-free, the partner's name and the clay
+  partner; its pause ends the talk at once, even with the page asleep; nothing there starts one.
+- **The app ends it, never resumes it:**
+
+  | When | Said | The line when the page is seen (4 s) |
+  |---|---|---|
+  | away and no pulse from the page for 4 s | 我先不听了。/ I'll stop listening now. (at most 6 s, then let go) | 锁屏或换到别的应用后，先停了。/ Stopped when the screen locked or another app came up. |
+  | a call, an alarm, Siri | nothing | 有电话或别的声音进来，先停了。/ A call or another sound came in, so it stopped. |
+  | earphones or the car gone | nothing (it would be said to the room) | 耳机断开了，先停了。/ Your earphones disconnected, so it stopped. |
+  | the Lock Screen's pause | nothing | none |
+
+  A check long after the last one (the app itself was asleep) doesn't end a talk the person is
+  coming back to.
+- **Trust:** the microphone is held only between the person's own start and the talk's end; iOS's
+  orange dot and the Lock Screen say it is on; the session is let go the moment the talk ends.
+- **Elsewhere:** a browser, the Android app and the Mac have no hold; their talk is unchanged.
+- **Owed:** a real iPhone locked, walking and on the speaker, the answers heard short and a Go said
+  aloud named back; the Lock Screen's Now Playing seen;
+  battery (`todo.md`). If the knocks don't keep a locked page or its socket alive, the page capturing
+  its own microphone during a talk, or the shell carrying a turn, comes next.
 
 ## Never
 

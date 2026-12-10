@@ -6,9 +6,9 @@ import { render } from "preact";
 import {
   AddRow, AppTile, AskText, BackRow, BackstoryLine, BackstoryStep, Btn, CalLeaf, Chev, Chip, ChipButton, Choice, ChoiceMark, CodeChip, CodeToCopy,
   CoinButton, CountDoor, CountPebble, CrumbStep, DangerButton, EditRow, FactPill, Facts, Field, FileChip, FindField, Fold, How, IconBtn, KeyCaps,
-  KeyHint, KindMark, LinkBtn, ListRow, MenuRow, MoreButton, NavBtn, NeedsDoor, Notice, NumberField, OpenRow, OptionRow, Pill, PlaceSeg, PlacesMenu,
-  PluginCard, RenameTitle, SectionHead, Seg, SelectionBar, SelectRow, SetupStep, SocketButton, StepNumber, StepRow, Switch, TableRow, Tag, TaskLink, TextBox,
-  TextLink, TimeCol, Toggle, TrayRow, TryBar, WorkHead,
+  DragGrip, KeyHint, KindMark, LinkBtn, ListRow, MenuRow, MoreButton, NavBtn, NeedsDoor, Notice, NumberField, OpenRow, OptionRow, RowAct, Pill, PlaceSeg, PlacesMenu,
+  PluginCard, RailTab, RenameTitle, SectionHead, Seg, SelectionBar, SelectRow, SetupStep, SocketButton, StepNumber, StepRow, Switch, TableRow, Tag, TaskLink, TextBox,
+  TextLink, TimeCol, Toggle, TrayRow, TryBar, WorkHead, LookTiles,
 } from "../src/controls.tsx";
 
 const no = () => {};
@@ -35,6 +35,7 @@ const controls = (
     {C("How", <How about="Mem" detail="一份记忆，所有电脑共用。" />)}
     {C("DangerButton", <DangerButton label="忘掉这台 Forget this one" onClick={no} />)}
     {C("MoreButton", <MoreButton label="更多 More" open={false} onClick={no} />)}
+    {C("DragGrip", <DragGrip id="p2" label="拖动调整小家的顺序 Drag to reorder Home" onStart={no} onKey={no} />)}
     {C("CoinButton", <CoinButton harness="claude" name="Claude Code" label="Claude Code" off={false} dot={false} running={false} pop={false} sel={false} onClick={no} />)}
     {C("SocketButton", <SocketButton label="Codex" sel={false} onClick={no} />)}
     {C("Chip", <Chip label="日历 Calendar" look="on" onClick={no} />)}
@@ -44,6 +45,7 @@ const controls = (
     {C("SetupStep", <SetupStep n={1} look="now" title="连上 GitHub" state="正在做" />)}
     {C("ListRow", <ListRow art="data:image/gif;base64,R0lGODlhAQABAAAAACw=" name="Codex" word="已连接" onClick={no} />)}
     {C("BackRow", <BackRow label="设置 Settings" onClick={no} />)}
+    {C("RailTab", <RailTab art={<span />} label="伙伴 Partner" badge="有更新" on={true} onClick={no} />)}
     {C("Seg", <Seg label="主题" value="light" options={[{ v: "light", label: "浅色 Light" }, { v: "dark", label: "深色 Dark" }]} onPick={no} />)}
     {C("AppTile", <AppTile label="记账 Spend" sub="今天 3 笔" onClick={no} />)}
     {C("Pill", <Pill label="在哪 Where" about="where" open={false} onClick={no}>hel</Pill>)}
@@ -55,11 +57,12 @@ const controls = (
     {C("KindMark", <KindMark kind="ask" />)}
     {C("CalLeaf", <CalLeaf month="11月" day="30" weekday="周一" />)}
     {C("OpenRow", <OpenRow tile={<span>T</span>} title="Telegram" line="已连上" open={false} onClick={no} />)}
+    {C("RowAct", <RowAct label="换到小满" onClick={no}><span>小满</span><span class="grow">管家里的事</span></RowAct>)}
     {C("Switch", <Switch label="通知 Notifications" on={true} onChange={no} />)}
     {C("CrumbStep", <CrumbStep label="项目 Projects" onClick={no} />)}
     {C("OptionRow", <OptionRow at={true} onClick={no}>修好登录 Fix the sign-in</OptionRow>)}
     {C("SectionHead", <SectionHead label="正在做 Working" />)}
-    {C("Tag", <Tag text="看守中 Looking after" />)}
+    {C("Tag", <Tag text="Auto" />)}
     {C("ChipButton", <ChipButton label="hel" onClick={no} />)}
     {C("BackstoryLine", <BackstoryLine quote="修好 CI" open={false} label="来龙去脉" onToggle={no} />)}
     {C("BackstoryStep", <BackstoryStep lead="你说" words="把 CI 修好" onClick={no} />)}
@@ -77,6 +80,7 @@ const controls = (
     {C("SelectionBar", <SelectionBar label="选了 2 个 2 picked"><Btn kind="text" label="完成 Done" onClick={no} /></SelectionBar>)}
     {C("KeyCaps", <KeyCaps items={[{ keys: "⌘K", words: "找 Find" }]} />)}
     {C("PluginCard", <PluginCard name="日历 Calendar" art={<span />} char="C" line="所有日历一天看完" foot={<Btn kind="secondary" label="打开 Open" onClick={no} />} />)}
+    {C("LookTiles", <LookTiles label="外观 Looks" looks={[{ id: "pebble", name: "Pebble", on: true, vars: {} }, { id: "midnight", name: "午夜 Midnight", on: false, line: "它需要更新的 Ducter", vars: {} }]} stone={<span />} onPick={no} />)}
     {C("TryBar", <TryBar mark={<span />} title="试一下 Try it" note="30 秒后还原" ms={30000} back="还原 Undo" keep="留着 Keep" onBack={no} onKeep={no} />)}
     {/* Content: selectable everywhere, a phone included. */}
     {C("Field", <Field value="Ducter" label="名字 Name" onInput={no} />)}
