@@ -1155,6 +1155,12 @@ export function createWsHandler(deps: WsDeps) {
         if (ws.data.partner === id && r.ok) delete ws.data.partner;
         return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
       }
+      case "partner_reorder": {
+        if (!deps.partners) throw new Error("partners unavailable");
+        const ids = Array.isArray(f.ids) ? f.ids.filter((id): id is string => typeof id === "string") : [];
+        const r = deps.partners.reorder(ids);
+        return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
+      }
       case "channel_status": {
         // D277: how this Mac app's iMessage bridge stands; gone with the socket.
         // D323: and on which Mac, so every Chat apps page can say where it is on.
