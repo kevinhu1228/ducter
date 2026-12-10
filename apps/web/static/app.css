@@ -2003,10 +2003,17 @@ textarea,
   gap: 2px;
   min-width: 0;
 }
-.standin-said {
+/* Their words, set apart as a quote (the document viewer's quiet bar). */
+.standin-quote {
+  margin: 0;
+  padding: 1px 0 1px var(--s3);
+  font-size: var(--sm);
   font-weight: 500;
+  line-height: 1.45;
   color: var(--ink-muted);
+  box-shadow: inset 3px 0 0 var(--line-2);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .standin-acts {
   display: flex;
@@ -2018,8 +2025,8 @@ textarea,
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: var(--s1);
   color: var(--ink-muted);
+  text-wrap: pretty;
 }
 .standin-read {
   display: flex;
@@ -5397,18 +5404,29 @@ a.btn {
   color: var(--ink-muted);
   text-align: right;
 }
-/* D965: under an answer given as the person said: their words, then 撤回 / Take back. */
-.askq > .said.standin-foot {
+/* D967: an answer the stand-in gave sits on the partner's side, under its question, at the partner
+   side's 14px step in: the answer, their words as a quote, the why, then 为什么 / 撤回 on that edge. */
+.askq > .standin-answered {
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: calc(min(88%, var(--bubble-measure)) - 14px);
+  margin-left: 14px;
   display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  margin-top: -2px;
-}
-.standin-foot .standin-said {
+  flex-direction: column;
+  gap: var(--s1);
   font-size: var(--sm);
-  overflow-wrap: anywhere;
+  line-height: 1.45;
+  text-wrap: pretty;
+  animation: settle 320ms var(--spring);
+}
+/* The small text buttons' 10px side padding, so their words keep this one left edge. */
+.standin-answered .standin-acts {
+  margin-top: 0;
+  margin-left: -10px;
+}
+.standin-answered .standin-line {
+  font-weight: 700;
+  color: var(--ink-soft);
 }
 .det .its {
   font-size: var(--sm);

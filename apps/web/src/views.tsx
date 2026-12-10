@@ -603,7 +603,7 @@ export function Resolved({ d, named }: { d: DecisionState; named?: string }) {
       {st ? (
         <span class="standin-body">
           <span>{msg}</span>
-          <small class="standin-said">{t("standin.said", st.quote)}</small>
+          {st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
           {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
           <span class="standin-acts">
             <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
@@ -670,12 +670,17 @@ function StandInReady({ d }: { d: DecisionState }) {
 }
 
 /** D965: under an answer given as the person said: the words it stood on, and 撤回 / Take back. */
-function StandInFoot({ d }: { d: DecisionState }) {
-  const st = d.resolved?.by === "standin" && !d.takenBack ? d.resolved.standin : undefined;
-  if (!st) return null;
+/**
+ * D967: an answer the stand-in gave, on the partner's side under its question (never the person's
+ * side: they didn't say it this time): the answer, their words set apart as a quote, the why, and
+ * 为什么 / 撤回 on the same left edge.
+ */
+function StandInAnswered({ d, children }: { d: DecisionState; children: string }) {
+  const st = d.resolved!.standin!;
   return (
-    <div class="said standin-foot">
-      <small class="standin-said">{t("standin.said", st.quote)}</small>
+    <div class="standin-answered" role="status">
+      <div class="standin-line">{children}</div>
+      {st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
       {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
       <span class="standin-acts">
         <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
@@ -1740,10 +1745,13 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
         // Answered: one tiny line on the user's side, in their own words (D722: naming its
         // question when another question follows it, so the line stands alone).
         <>
-          <div class="said" role="status">
-            {answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}
-          </div>
-          <StandInFoot d={d} />
+          {d.resolved?.by === "standin" && d.resolved.standin && !d.takenBack ? (
+            <StandInAnswered d={d}>{answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}</StandInAnswered>
+          ) : (
+            <div class="said" role="status">
+              {answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}
+            </div>
+          )}
           {draft.trim() && <LeftDraft d={d} text={draft.trim()} />}
         </>
       )}

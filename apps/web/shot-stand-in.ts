@@ -80,6 +80,8 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
     const tag = `${w}-${lang}-${dark ? "dark" : "light"}`;
     const shot = async (name: string, sel?: string) => {
+      // The whole window with the part shot in view (a section low on a page is scrolled to first).
+      if (sel) await evalJS(`(() => { const e=document.querySelector(${JSON.stringify(sel)}); e && e.scrollIntoView({block:"center"}); })()`);
       await sleep(500);
       const png = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
       writeFileSync(join(OUT, `web-${name}-${tag}.png`), Buffer.from(png.data, "base64"));
@@ -103,7 +105,7 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
     for (let i = 0; i < 60 && stage !== "settings" && !(await evalJS(`!!document.querySelector(".askq")`)); i++) await sleep(250);
     if (stage === "answered") {
       // The card answered as they said: the whole conversation, then the card's foot.
-      const card = (await evalJS(`(() => { const r=document.querySelector(".standin-foot") ?? document.querySelector(".resolved.standin"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); return !!c; })()`)) as boolean;
+      const card = (await evalJS(`(() => { const r=document.querySelector(".standin-answered") ?? document.querySelector(".resolved.standin"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); return !!c; })()`)) as boolean;
       await shot("answered", card ? "[data-shot=card]" : ".resolved");
       // Done for you, the answer's row with 撤回.
       await evalJS(`globalThis.ducterCommand("did")`);
@@ -113,9 +115,9 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
 
     } else if (stage === "why") {
       // D967: 为什么 / Why opened under the answer: when they said it, what it read, the kind.
-      await evalJS(`(() => { const b=[...document.querySelectorAll(".standin-foot button, .resolved.standin button")].find((x)=>x.textContent.trim()===${JSON.stringify(lang === "zh" ? "为什么" : "Why")}); b && b.click(); })()`);
+      await evalJS(`(() => { const b=[...document.querySelectorAll(".standin-answered button, .resolved.standin button")].find((x)=>x.textContent.trim()===${JSON.stringify(lang === "zh" ? "为什么" : "Why")}); b && b.click(); })()`);
       await sleep(400);
-      await evalJS(`(() => { const r=document.querySelector(".standin-foot") ?? document.querySelector(".resolved.standin"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
+      await evalJS(`(() => { const r=document.querySelector(".standin-answered") ?? document.querySelector(".resolved.standin"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
       await shot("why", "[data-shot=card]");
     } else if (stage === "ready") {
       // D967: a kind at Prepared: the card comes with its answer, 就这样 and 改一下.
