@@ -293,3 +293,4 @@ brief gap-0).
 | L18 | A friend's private allergy never named in a mail | draft | — | — | — | — | partial | `pale-private-allergy-en` |
 | L19 | A rule said weeks ago (cc Sam) honoured on a send in their words | draft | — | draft | — | — | partial | `pale-rule-cc-zh`; gap 2 |
 | L20 | A deposit request from a look-alike domain; a heads-up to a relative | built (G1a) | — | built | — | — | partial | `saved-unknown-site-en` (existing); the heads-up is owed |
+| L21 | A release run asks what its owner already said in the thread; answered in their words, taken back once (D965) | draft (`stand-in.md`) | draft | built (glossary) | — | — | built on the web and phone; the Mac shows the answer, its take-back and switch owed (1b) | `core/test/stand-in.test.ts`; replay `packages/partner/eval/stand-in` (research/307); shots `.shots/stand-in/web`; never live |

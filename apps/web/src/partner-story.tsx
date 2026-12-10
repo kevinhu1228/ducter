@@ -659,6 +659,17 @@ function RecordsRows() {
   );
 }
 
+/** D965: 按你说过的答 / Answered as you said: the person's own switch, on by default. */
+function StandInRow() {
+  const s = A.settings;
+  if (!s) return null;
+  return (
+    <GRow cls="standin-row" title={t("standin.row")} line={t("standin.row.line")}>
+      <Switch label={t("standin.row")} on={!s.standIn?.off} onChange={(v) => (A.setSettings({ standIn: v ? {} : { off: true } }), say("trust", t(v ? "said.standin.on" : "said.standin.off")))} />
+    </GRow>
+  );
+}
+
 /** D413: 不用问我的 / Without asking, inside 要不要先问: what the person said may go without asking, each with 收回. */
 function StandingList() {
   const xs = A.standing;
@@ -790,6 +801,7 @@ function TrustRows() {
         {list("partner.trust.asks", "partner.trust.asks", "asks")}
         <StandingList />
       </div>
+      <StandInRow />
       <Said k="trust" />
     </>
   );

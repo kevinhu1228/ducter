@@ -28,6 +28,7 @@ import { outwardOf } from "@ducter/protocol/src/outward.ts";
 import { migrateKeys, readKeys, scrubKeysFromEnv } from "@ducter/protocol/src/keys.ts";
 import { HeldClock, realClock, type Clock } from "./clock.ts";
 import { createDecisions, forwardFrom, plainAsk, type Decisions } from "./decisions.ts";
+import { createStandIn } from "./stand-in.ts";
 import { createLiving, type Living } from "./living.ts";
 import { openLog, type SqliteLog } from "./log.ts";
 import { createMcpHub, type CoreMcpHub } from "./mcp.ts";
@@ -426,6 +427,8 @@ export interface CoreOptions {
   workingMemory?: { run?: NmemCall; ttlMs?: number };
   /** D569: the partner's judge for Nowledge Mem's asks (tests and demos: a fake; else the cheap model, never in a test). */
   memAdvise?: (prompt: string) => Promise<string>;
+  /** D965: the stand-in's model turn (tests and demos: a fake; else the partner's own model, never in a test). */
+  standInAsk?: import("./stand-in.ts").StandInAsk;
   /** D380: the quick web look (tests, the eval and demos: a fake; else one on the agent the partner thinks with). */
   webLook?: import("@ducter/protocol/src/internal.ts").WebLookPort;
   /** D218: seams for the own-number phone (tests and demos: a fake phone, a loopback cable, a fake voice engine). */
@@ -2574,6 +2577,28 @@ export function startCore(opts: CoreOptions = {}): Core {
     decisions.goOnTheirWord(decisionId, { said: s.text, action, standing: s.id });
     return { ok: true, standing: s, question: d.question };
   };
+  // D965: 代你答 / Answers for you, phase 1: a task's plain question goes first to the
+  // stand-in, which answers only what the person already answered (research/307: the partner's own
+  // model, not the cheap one; its session isolated so nothing of it reaches Mem).
+  const standIn = createStandIn({
+    log,
+    decisions,
+    clock,
+    ask: () =>
+      opts.standInAsk ??
+      (process.env.NODE_ENV === "test" || !runner?.harness
+        ? undefined
+        : async (system, prompt) => (await createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: false, dir: "stand-in", timeoutMs: 90_000, system })(prompt)).text),
+    settings: () => settings.get().standIn,
+    name: () => "the user",
+    lang: () => langNow(),
+    task: (taskId) => ((c) => (c ? { title: c.title, open: !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention) } : undefined))(tasks.get(taskId)),
+    standing: (taskId) => standing.list().filter((v) => !v.taskId || v.taskId === taskId),
+    mem: () => (memLookRef && settings.get().memory ? memLookRef : undefined),
+    tell: async (taskId, text) => void (await runner?.send(taskId, text, undefined, "ducter")),
+    needsYou: (taskId) => ((c) => c && tasks.setState(taskId, "needs_you", c.residency))(tasks.get(taskId)),
+  });
+  api.standIn = standIn;
   // D478, D479, D747 (#338): a task_open that records `replaces` retires that task (replaces.ts):
   // by its id, never by title, whatever the open's origin (the runner's real opens are origin system).
   retireOnOpen({ log, tasks, away: onHandAway });
@@ -3382,6 +3407,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     flushUpdate();
   };
   const ws = createWsHandler({
+    standIn: { undo: (id) => api.standIn?.undo(id) ?? { ok: false as const, error: "answers for you are not available" } },
     home: {
       fp: identity.fp,
       ways: waysFrame,
@@ -4809,6 +4835,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       handovers.stop(); // D809: the look at handed-over conversations here
       wmSection.stop(); // D905: its morning look and debounce
       moveIn.stop(); // D869 phase 2: the card's Go listener
+      api.standIn?.stop(); // D965: nothing answered after the home stops
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
       keepSpecsRef?.stop();
       skillAutosRef?.stop();

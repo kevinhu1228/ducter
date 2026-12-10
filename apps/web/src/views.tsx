@@ -504,6 +504,8 @@ export function answeredWords(d: DecisionState, named?: string): string {
   if (d.resolved?.by === "default") return t("decision.resolved.default");
   // D499: Ducter said Go for them, under what they said.
   if (d.resolved?.by === "said") return t("decision.resolved.said");
+  // D965: answered for them from their own words (its quote and 撤回 under it, Resolved).
+  if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : t("standin.resolved", d.resolved.text ?? "");
   // D601: Go, and Always do this.
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
@@ -591,12 +593,36 @@ export function Resolved({ d, named }: { d: DecisionState; named?: string }) {
   // D236: answered by a reply: its words are that bubble, not a line under the question.
   if (d.resolved?.msgSeq) return null;
   const msg = answeredWords(d, named);
+  // D965: answered as they said: the words it stood on, each its own line, and 撤回 / Take back.
+  const st = d.resolved?.by === "standin" && !d.takenBack ? d.resolved.standin : undefined;
   return (
-    <div class="resolved" role="status">
+    <div class={`resolved${st ? " standin" : ""}`} role="status">
       <span class="tick">
         <Check />
       </span>
-      {msg}
+      {st ? (
+        <span class="standin-body">
+          <span>{msg}</span>
+          <small class="standin-said">{t("standin.said", st.quote)}</small>
+          <span class="standin-acts">
+            <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
+          </span>
+        </span>
+      ) : (
+        msg
+      )}
+    </div>
+  );
+}
+
+/** D965: under an answer given as the person said: the words it stood on, and 撤回 / Take back. */
+function StandInFoot({ d }: { d: DecisionState }) {
+  const st = d.resolved?.by === "standin" && !d.takenBack ? d.resolved.standin : undefined;
+  if (!st) return null;
+  return (
+    <div class="said standin-foot">
+      <small class="standin-said">{t("standin.said", st.quote)}</small>
+      <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
     </div>
   );
 }
@@ -1656,6 +1682,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
           <div class="said" role="status">
             {answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}
           </div>
+          <StandInFoot d={d} />
           {draft.trim() && <LeftDraft d={d} text={draft.trim()} />}
         </>
       )}

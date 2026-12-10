@@ -1990,6 +1990,29 @@ textarea,
   color: var(--ink-soft);
   animation: settle 320ms var(--spring);
 }
+/* D965: answered as they said: the answer, their words under it, 撤回 / Take back after. */
+.resolved.standin {
+  align-items: flex-start;
+}
+.resolved.standin .tick {
+  margin-top: 2px;
+}
+.standin-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.standin-said {
+  font-weight: 500;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.standin-acts {
+  display: flex;
+  margin-top: 2px;
+  margin-left: -8px;
+}
 .tick {
   width: 16px;
   height: 16px;
@@ -5320,6 +5343,19 @@ a.btn {
   line-height: 1.4;
   color: var(--ink-muted);
   text-align: right;
+}
+/* D965: under an answer given as the person said: their words, then 撤回 / Take back. */
+.askq > .said.standin-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: -2px;
+}
+.standin-foot .standin-said {
+  font-size: var(--sm);
+  overflow-wrap: anywhere;
 }
 .det .its {
   font-size: var(--sm);

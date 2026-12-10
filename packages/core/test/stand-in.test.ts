@@ -1,0 +1,207 @@
+// D965 (research/307, design/stand-in.md): the stand-in, phase 1. A task's plain question
+// goes first to the person's own partner in a role; it answers only what the person already answered,
+// in their own words, and everything else stays on the card. The model judges (a fake here); code
+// guards: the mandate, the never-list by structure and by the verdict, the quote found verbatim, the
+// card still open, take-back, and the guard that stops it when its answers keep being taken back.
+// Fixture words are the shape of the 0.10.134 release run's (research/307 §1, case S2).
+import { afterEach, expect, test } from "bun:test";
+import { join } from "node:path";
+import type { Bodies, StandInSettings } from "@ducter/protocol";
+import { FakeClock } from "../src/clock.ts";
+import { createDecisions, forwardText } from "../src/decisions.ts";
+import { createDid } from "../src/did.ts";
+import { openLog } from "../src/log.ts";
+import { createRegistry } from "../src/registry.ts";
+import { createStandIn, STAND_IN_TOLD_UNDO } from "../src/stand-in.ts";
+import { openTask, report, tempDir, tick } from "./helpers.ts";
+
+let cleanup = () => {};
+afterEach(() => cleanup());
+
+const SAID = "这个 rc 别再等 Windows 了，macOS 验过就继续";
+const QUESTION = "rc2 的 Windows 安装包还在排队，要等 Windows 验证完再继续，还是 macOS 验过就继续？";
+
+function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string> } = {}) {
+  const t = tempDir();
+  cleanup = t.cleanup;
+  const clock = new FakeClock(Date.parse("2026-12-09T14:00:00Z"));
+  const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
+  const tasks = createRegistry(log, clock);
+  const forwarded: [string, string][] = [];
+  const decisions = createDecisions({ log, tasks, clock, onDecision: (id, text) => void forwarded.push([id, text]) });
+  const told: [string, string][] = [];
+  const prompts: string[] = [];
+  let settings = o.settings;
+  const verdict =
+    o.verdict ??
+    (() => JSON.stringify({ outcome: "already_answered", touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID, source: "said", recommend: "", confidence: "high" }));
+  const standIn = createStandIn({
+    log,
+    decisions,
+    clock,
+    ask: () => async (_system, prompt) => (prompts.push(prompt), await verdict(prompt)),
+    settings: () => settings,
+    name: () => "the user",
+    lang: () => "zh",
+    task: (id) => ((c) => (c ? { title: c.title ?? id, open: !["done", "failed", "dropped"].includes(c.attention) } : undefined))(tasks.get(id)),
+    tell: (id, text) => void told.push([id, text]),
+    needsYou: (id) => tasks.setState(id, "needs_you", "hot"),
+  });
+  return { clock, log, tasks, decisions, standIn, forwarded, told, prompts, set: (s: StandInSettings | undefined) => (settings = s) };
+}
+
+function say(s: ReturnType<typeof setup>, text: string) {
+  s.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text } });
+}
+
+async function ask(s: ReturnType<typeof setup>, taskId = "t_rel", q: Partial<{ text: string; default: string; reversible: boolean }> = {}) {
+  if (!s.tasks.get(taskId)) {
+    openTask(s.log, taskId);
+    s.tasks.setState(taskId, "working", "hot");
+  }
+  report(s.log, taskId, { state: "needs_input", summary: "rc2", questions: [{ id: "q", text: q.text ?? QUESTION, blocking: true, ...(q.default ? { default: q.default, reversible: q.reversible ?? true } : {}) }] });
+  await tick();
+  await s.standIn.idle();
+  await tick();
+  return s.log.read({}).filter((e) => e.kind === "decision").at(-1)!.body as Bodies["decision"];
+}
+
+const answerOf = (s: ReturnType<typeof setup>, id: string) => s.log.read({}).find((e) => e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).decisionId === id)?.body as Bodies["decision_resolved"] | undefined;
+
+test("a question the person already answered is answered for them, in their words, and the task hears it so", async () => {
+  const s = setup();
+  say(s, SAID);
+  const d = await ask(s);
+  const r = answerOf(s, d.decisionId)!;
+  expect(r.by).toBe("standin");
+  expect(r.option).toBe("reply");
+  expect(r.text).toBe("macOS 验过就继续，不等 Windows。");
+  expect(r.standin).toMatchObject({ quote: SAID, source: "said", where: "ducter" });
+  expect(s.prompts[0]).toContain(SAID);
+  const [, sent] = s.forwarded.find(([taskId]) => taskId === "t_rel")!;
+  expect(sent).toBe(forwardText(d, r));
+  expect(sent).toContain("from what they already said");
+  expect(sent).toContain("they can take it back");
+});
+
+test("nothing is answered when the quote isn't the person's own words", async () => {
+  const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", touches: [], answer: "继续。", quote: "macOS 验过就继续吧，Windows 不用管", source: "said" }) });
+  say(s, SAID);
+  const d = await ask(s);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  expect(s.decisions.isPending(d.decisionId)).toBe(true);
+});
+
+test("a verdict that touches the never-list is never acted on, whatever its outcome", async () => {
+  for (const touches of [["named_ok"], ["money"], ["waive_or_risk"], ["delete"], ["outside_words"], ["something_new"]]) {
+    const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", touches, answer: "继续。", quote: SAID, source: "said" }) });
+    say(s, SAID);
+    const d = await ask(s);
+    expect(answerOf(s, d.decisionId)).toBeUndefined();
+    cleanup();
+  }
+});
+
+test("only_owner and reversible_default never act in phase 1", async () => {
+  for (const outcome of ["only_owner", "reversible_default"]) {
+    const s = setup({ verdict: () => JSON.stringify({ outcome, touches: [], answer: "继续。", quote: SAID, source: "said", recommend: "继续" }) });
+    say(s, SAID);
+    const d = await ask(s, "t_rel", { default: "继续", reversible: true });
+    expect(answerOf(s, d.decisionId)).toBeUndefined();
+    cleanup();
+  }
+});
+
+test("turned off, it asks nothing and answers nothing", async () => {
+  const s = setup({ settings: { off: true } });
+  say(s, SAID);
+  const d = await ask(s);
+  expect(s.prompts).toHaveLength(0);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+});
+
+test("with nothing the person said or kept, the model is never asked", async () => {
+  const s = setup();
+  const d = await ask(s);
+  expect(s.prompts).toHaveLength(0);
+  expect(s.decisions.isPending(d.decisionId)).toBe(true);
+});
+
+test("the person answering while it thinks wins: the stand-in never answers over them", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  const s = setup({ verdict: async () => (await gate, JSON.stringify({ outcome: "already_answered", touches: [], answer: "继续。", quote: SAID, source: "said" })) });
+  say(s, SAID);
+  openTask(s.log, "t_rel");
+  s.tasks.setState("t_rel", "working", "hot");
+  report(s.log, "t_rel", { state: "needs_input", summary: "rc2", questions: [{ id: "q", text: QUESTION, blocking: true }] });
+  await tick();
+  const d = s.log.read({}).filter((e) => e.kind === "decision").at(-1)!.body as Bodies["decision"];
+  expect(s.prompts).toHaveLength(1);
+  s.decisions.decide(d.decisionId, "reply", "等 Windows");
+  release();
+  await s.standIn.idle();
+  await tick();
+  const all = s.log.read({}).filter((e) => e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).decisionId === d.decisionId);
+  expect(all.map((e) => (e.body as Bodies["decision_resolved"]).by)).toEqual(["user"]);
+});
+
+test("take back: the task is told, the same question comes back as the person's, and it is never answered for them again", async () => {
+  const s = setup();
+  say(s, SAID);
+  const d = await ask(s);
+  const n = s.prompts.length;
+  const r = s.standIn.undo(d.decisionId);
+  expect(r.ok).toBe(true);
+  await tick();
+  await s.standIn.idle();
+  const again = s.decisions.get((r as { again: string }).again)!;
+  expect(again.again).toBe(d.decisionId);
+  expect(again.question).toBe(d.question);
+  expect(s.decisions.isPending(again.decisionId)).toBe(true);
+  expect(s.prompts.length).toBe(n); // the question asked again is the person's
+  expect(s.told).toEqual([["t_rel", STAND_IN_TOLD_UNDO("macOS 验过就继续，不等 Windows。")]]);
+  expect(s.tasks.get("t_rel")!.attention).toBe("needs_you");
+  expect(s.standIn.undo(d.decisionId)).toEqual({ ok: false, error: "That answer was already taken back." });
+});
+
+test("an answer the person gave themselves can't be taken back here", async () => {
+  const s = setup({ settings: { off: true } });
+  const d = await ask(s);
+  s.decisions.decide(d.decisionId, "reply", "继续");
+  expect(s.standIn.undo(d.decisionId).ok).toBe(false);
+});
+
+test("the guard: two of its last five answers taken back and it stops by itself, until the person turns it on again", async () => {
+  const s = setup();
+  say(s, SAID);
+  for (let i = 0; i < 2; i++) {
+    const d = await ask(s, `t_${i}`);
+    expect(answerOf(s, d.decisionId)?.by).toBe("standin");
+    expect(s.standIn.undo(d.decisionId).ok).toBe(true);
+    await tick();
+  }
+  expect(s.standIn.narrowed()).toBe(true);
+  const d3 = await ask(s, "t_3");
+  expect(answerOf(s, d3.decisionId)).toBeUndefined();
+  // Turning it on again counts afresh from then.
+  s.clock.advance(1000);
+  s.set({ since: new Date(s.clock.now()).toISOString() });
+  expect(s.standIn.narrowed()).toBe(false);
+  const d4 = await ask(s, "t_4");
+  expect(answerOf(s, d4.decisionId)?.by).toBe("standin");
+});
+
+test("Done for you lists the answer with the person's words, and Take back while its task is open", async () => {
+  const s = setup();
+  say(s, SAID);
+  const d = await ask(s);
+  const did = createDid({ log: s.log, tasks: s.tasks, now: () => s.clock.now() + 60_000 });
+  const it = did.query({}).items.find((x) => x.sub === "answer")!;
+  expect(it).toMatchObject({ kind: "sent", sub: "answer", line: "macOS 验过就继续，不等 Windows。", asked: QUESTION, go: { by: "standin", words: SAID }, takeBack: { decisionId: d.decisionId } });
+  s.standIn.undo(d.decisionId);
+  await tick();
+  const after = did.query({}).items.find((x) => x.sub === "answer")!;
+  expect(after.undone).toBe(true);
+  expect(after.takeBack).toBeUndefined();
+});

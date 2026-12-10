@@ -5153,3 +5153,17 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 - **The author's review of D500 and D501** on the Mac and the phone (`.shots/d500/after`, `.shots/d501/{after,ios}`). Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
 - **The author's review** of `.shots/settings-polish/after` against `before`, pane by pane. Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
 - **The author's review** of `.shots/d468/{before,after}`, pane by pane. Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
+## 按你说过的答 / Answered as you said, after phase 1 (D965, `stand-in.md`)
+
+- **The final name.** The author's call between 按你说过的答 / Answered as you said and 答过的不再问 /
+  Not asked twice (research/307 §5); human raters before a public page uses it.
+- **Mac phase 1b:** the card's 撤回 / Take back, Done for you's take-back and the Settings switch.
+- **The guard said:** when two of five answers are taken back it stops quietly today; the partner
+  says so once.
+- **Phase 2, the reversible default:** only with the "a default moves forward" invariant and a
+  replay that holds it (research/307 §4).
+- **Another agent's ask (X1, D170)** through Bridge goes through the stand-in too.
+- **Mem asks** from research/307 §6 (speaker identity in imported threads, harness turns marked,
+  Working Memory as of a date, graph expand on memory ids, a stand-in's own sessions never captured).
+- **The replay grows:** every Auto run's owner questions are added to
+  `packages/partner/eval/stand-in/cases.json` and rerun as Mem and models change.

@@ -63,6 +63,7 @@ export * from "./past.ts";
 export * from "./did.ts";
 export * from "./peer-self.ts";
 export * from "./did-glyphs.ts";
+export * from "./stand-in.ts";
 export * from "./computer-name.ts";
 export * from "./done-today.ts";
 export * from "./turn-end.ts";
@@ -695,6 +696,9 @@ export interface Bodies {
     // hands it; Hold tells the teammate nothing. Answered by code (core/src/team-hands.ts), never
     // by a partner turn: the record's from names the chat app and the teammate (D609).
     handFrom?: import("./handoff.ts").HandoffFromChat & { keepId: string; helper: string; auto: string; text: string };
+    // D965: the same question asked again because the person took back the answer the
+    // stand-in gave for them (撤回 / Take back): the earlier card's id. That card reads 已撤回 / Taken back.
+    again?: string;
   };
   // now (D208): a call's Go given as 现在就打 / Call now, over the callee's courtesy hours.
   // delivered (D233): the task already has the answer (it came back in the tool call it was waiting
@@ -709,10 +713,12 @@ export interface Bodies {
   // D499 by "said": a task's ask answered Go by Ducter for the person, under what they said (a kept
   // 不用问我的, or their words about this task): `said` their words, `action` the step it covered,
   // `standing` the permission's id. Shown 按你说过的，没再问你 / Went ahead, as you said.
+  // D965 by "standin": the stand-in answered it from the person's own earlier words (a
+  // reply, `standin` the words it stood on); labeled where it is shown and in Done for you, with 撤回.
   // D539: a key copied between the person's computers on their Go (names only, never a value), or
   // one removed from a computer in Settings (removed: that computer's name, by "user").
   key_copy: { decisionId?: string; env: string; name: string; from: string; to: string[]; failed?: { name: string; why: string }[]; removed?: string; by: "go" | "user" };
-  decision_resolved: { decisionId: string; option: "go" | "hold" | "reply"; text?: string; by: "user" | "default" | "ended" | "said"; now?: boolean; delivered?: boolean; msgSeq?: number; settled?: true; /** D599: a one-time-code sign-in seen through (its CLI's own check, or the task's word): settled, by "ended", and its task goes on. */ signedIn?: true; posted?: true; said?: string; action?: StandingAction; standing?: string; /** D601: Go given with 以后这类直接做 / Always do this: `standing` is the permission the tap kept. */ always?: true; /** D585: answered by the person's own words typed in the task itself: closes the card, wakes nobody (the task heard them). */ inTask?: true; /** D659 (#257): a staged connection write; its outcome (not this line) wakes the partner. */ write?: { connection: string; action: string }; /** D943: answered through the CLI (`ducter answer`): its reply is never the person's own words for a standing go. */ relayed?: "cli" };
+  decision_resolved: { decisionId: string; option: "go" | "hold" | "reply"; text?: string; by: "user" | "default" | "ended" | "said" | "standin"; now?: boolean; delivered?: boolean; msgSeq?: number; settled?: true; /** D599: a one-time-code sign-in seen through (its CLI's own check, or the task's word): settled, by "ended", and its task goes on. */ signedIn?: true; posted?: true; said?: string; action?: StandingAction; standing?: string; /** D601: Go given with 以后这类直接做 / Always do this: `standing` is the permission the tap kept. */ always?: true; /** D585: answered by the person's own words typed in the task itself: closes the card, wakes nobody (the task heard them). */ inTask?: true; /** D659 (#257): a staged connection write; its outcome (not this line) wakes the partner. */ write?: { connection: string; action: string }; /** D943: answered through the CLI (`ducter answer`): its reply is never the person's own words for a standing go. */ relayed?: "cli"; /** D965: by "standin": 代你答 answered it for the person from their own earlier words (option reply, `text` the answer); the words it stood on. */ standin?: import("./stand-in.ts").StandInAnswer };
   // D382: 晚点再问我 / Ask me later: the person put a waiting question off to `until`. It stays
   // open (answering it still works) but out of Needs you; its countdown stops.
   decision_later: { decisionId: string; until: string; by: "user" };
@@ -2286,6 +2292,8 @@ export type ClientFrame =
   | { t: "rule_where"; id?: string; device: string; avoid?: boolean; work: "heavy" | "web" | "all"; lang?: string }
   // D413: 收回 / Take back a standing permission (不用问我的 / Without asking); a fresh rules frame follows.
   | { t: "standing_revoke"; id: string }
+  /** D965: 撤回 / Take back an answer the stand-in gave for the person (the question comes back to them). */
+  | { t: "standin_undo"; decisionId: string }
   // D774 (#353): Never for one connection write taken back (its exact policy.deny entry goes; it asks again).
   | { t: "connection_never"; connectionId: string; action: string; on: false }
   // D774 (#353): Undo on a connection write done without asking: its inverse runs once, audited.
@@ -3962,6 +3970,8 @@ export interface Settings {
    * written each morning and when something starts waiting for them. Off by default.
    */
   memToday?: boolean;
+  /** D965: the person's document for the stand-in (absent: on, answering only what they already answered). */
+  standIn?: import("./stand-in.ts").StandInSettings;
   /**
    * D451: the first-time lines already met, on any device (first-meet.ts names them). A patch's names
    * are added, never removed; an empty list in a patch starts them over (Settings › Look and sound).

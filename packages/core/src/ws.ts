@@ -162,6 +162,8 @@ export interface WsDeps {
   rules?: RulesStore;
   /** D413: 不用问我的 / Without asking, listed with the rules; absent in tests that don't need it. */
   standing?: import("./standing.ts").StandingStore;
+  /** D965: take back an answer the stand-in gave. */
+  standIn?: { undo(decisionId: string): { ok: true; again: string } | { ok: false; error: string } };
   /** D381: 置顶 / Pinned (pins.ts); absent in tests that don't need it. */
   pins?: import("./pins.ts").PinsStore;
   /** D405: 小应用 / Apps (apps.ts); absent in tests that don't need them. */
@@ -1956,6 +1958,12 @@ export function createWsHandler(deps: WsDeps) {
       case "pin_tick": {
         if (!deps.pins) throw new Error("pins are not available");
         if (!deps.pins.tick(String(f.id ?? ""), String(f.item ?? ""), f.on === true)) send(ws, pinsFrame("gone"));
+        return;
+      }
+      case "standin_undo": {
+        if (!deps.standIn) throw new Error("answers for you are not available");
+        const r = deps.standIn.undo(String(f.decisionId ?? ""));
+        if (!r.ok) throw new Error(r.error);
         return;
       }
       case "standing_revoke": {

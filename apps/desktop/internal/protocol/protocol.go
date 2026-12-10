@@ -288,6 +288,9 @@ type Decision struct {
 	// Retries (#388): the write card this one asks again, corrected, after
 	// its write failed on Go; this card says so, and that one folds away.
 	Retries string `json:"retries,omitempty"`
+	// Again (D965): the card answered for the person and taken
+	// back; this one asks the same question again, now theirs.
+	Again string `json:"again,omitempty"`
 	// Later and BackAt (D382) come on a task card's pendingDecision: put
 	// off until Later (晚点再问我 / Ask me later), or back since BackAt.
 	Later  string `json:"later,omitempty"`
@@ -571,6 +574,18 @@ type DecisionResolved struct {
 	SignedIn bool `json:"signedIn,omitempty"`
 	// Always (D601): Go given with 以后这类直接做 / Always do this.
 	Always bool `json:"always,omitempty"`
+	// Standin (D965, By "standin"): answered for the person
+	// from their own earlier words; Quote is those words.
+	Standin *StandInAnswer `json:"standin,omitempty"`
+}
+
+// StandInAnswer (D965, packages/protocol/src/stand-in.ts): the
+// words an answer given as the person said stood on.
+type StandInAnswer struct {
+	Quote  string `json:"quote"`
+	Source string `json:"source"`
+	At     string `json:"at,omitempty"`
+	Where  string `json:"where,omitempty"`
 }
 
 // AlwaysAsk (D601, packages/protocol/src/standing.ts): the standing action

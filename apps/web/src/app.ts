@@ -5151,6 +5151,15 @@ class AppState {
 
   /** D142, a folder task: 改回去 / Undo all changes (path: one entry; force: after confirming),
    *  or 就这样 / Keep the changes. The list comes back fresh after either. */
+  /** D965: 撤回 / Take back an answer given as the person said; the question comes back to them. */
+  standInUndo(decisionId: string) {
+    const d = this.S.decisions.get(decisionId);
+    if (d) d.takenBack = true;
+    this.send({ t: "standin_undo", decisionId });
+    this.toast(this.L.t("standin.undo.sent"));
+    this.changed();
+  }
+
   folderAction(id: string, action: "undo" | "keep", o: { path?: string; force?: boolean } = {}) {
     const t = this.S.tasks.get(id);
     if (t) (t.confirm = undefined), (t.acting = o.path ? undefined : action);

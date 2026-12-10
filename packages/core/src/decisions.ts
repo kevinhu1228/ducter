@@ -139,6 +139,11 @@ export function scopedForAuto(text: string): string {
   return text ? `${text}\n\n${AUTO_ANSWER_SCOPE}` : text;
 }
 
+/** D965: what a task hears of an answer the stand-in gave (model-visible). */
+export function standInForward(answer: string, quote: string): string {
+  return `Ducter answered this for the user from what they already said ("${quote.slice(0, 300)}"): ${answer}\nIt is labeled as answered for them where it shows, and they can take it back; if they do, you'll be told. Go on with it.`;
+}
+
 export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"]): string {
   // D780: Ducter takes the step itself on this Go (takeStep); the task hears that now, and what came of it next.
   if (r.option === "go" && d.untrusted?.step) return untrustedGoText(d.goLabel, d.untrusted.step);
@@ -147,6 +152,8 @@ export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"
   // D499: answered for the person by their own word: the task goes, and learns not to ask about it again.
   if (r.option === "go" && r.by === "said" && r.action)
     return `Go: ${d.goLabel}. Ducter answered this for the user: they already allowed ${STEP_WORDS[r.action]} ("${(r.said ?? "").slice(0, 200)}"). From now on in this task, do that without asking and say it in your report; anything else that reaches other people still asks.`;
+  // D965: answered for the person by the stand-in, from their own earlier words.
+  if (r.by === "standin" && r.text) return standInForward(r.text, r.standin?.quote ?? "");
   // D151: the user signed in themselves in the live view; the task checks the page again.
   // D157: where it runs is the runner's to change (it re-places the task); the task hears nothing.
   if (d.where) return "";
