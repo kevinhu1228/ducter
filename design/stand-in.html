@@ -593,14 +593,15 @@ mark.said { background: var(--highlight); color: var(--highlight-ink); border-ra
         <li><span class="dot"></span><span data-t="now.b3"></span></li>
         <li><span class="dot"></span><span data-t="now.b4"></span></li>
         <li><span class="dot"></span><span data-t="now.b5"></span></li>
+        <li><span class="dot"></span><span data-t="now.b6"></span></li>
       </ul></div>
       <div class="card col m rv"><span data-sts="measured"></span><ul>
         <li><span class="dot"></span><span data-t="now.m1"></span></li>
         <li><span class="dot"></span><span data-t="now.m2"></span></li>
         <li><span class="dot"></span><span data-t="now.m3"></span></li>
+        <li><span class="dot"></span><span data-t="now.m4"></span></li>
       </ul></div>
-      <div class="card col p rv"><span data-sts="building designed"></span><ul>
-        <li><span class="dot y"></span><span data-t="now.p1"></span></li>
+      <div class="card col p rv"><span data-sts="designed"></span><ul>
         <li><span class="dot"></span><span data-t="now.p2"></span></li>
         <li><span class="dot"></span><span data-t="now.p3"></span></li>
         <li><span class="dot"></span><span data-t="now.p4"></span></li>
@@ -650,7 +651,7 @@ const FACTS = {
     cents: "1–2¢", secs: "6–28 s", // research/310 §6: sonnet $0.006–0.019 a question (mean $0.016 over 408 calls), 6–28 s
     saidDays: "90",    // said_find looks back 90 days
     offerN: "3",       // standInOffers: 3 scored agreements since the kind last moved, none differing
-    release: "0.1.208",
+    release: "0.1.209",
   },
   status: {
     built: { zh: "已实现", en: "Built" }, measured: { zh: "有实测", en: "Measured" },
@@ -669,10 +670,10 @@ const FACTS = {
     // The one scene the deck keeps coming back to (an example)
     "s.thread": { zh: "0.10.135 发版", en: "Release 0.10.135" },
     "s.run": { zh: "发版任务", en: "The release run" },
-    "s.partner": { zh: "小鸭", en: "Pip" },
+    "s.partner": { zh: "小鸭", en: "Your partner" },
     "s.saidLine": { zh: "这个 rc 别再等 Windows 了，macOS 验过就继续", en: "Don't wait for Windows on this rc. Go on once macOS checks out." },
     "s.ask": { zh: "rc2 的 Windows 安装包还在排队。要等 Windows 验证完再继续，还是 macOS 验过就继续？", en: "The rc2 Windows installer is still queued. Wait for Windows to verify, or go on once macOS checks out?" },
-    "s.answered": { zh: "小鸭按你说过的答了：macOS 验过就继续，不等 Windows。", en: "Pip answered as you said: go on once macOS checks out, don't wait for Windows." },
+    "s.answered": { zh: "小鸭按你说过的答了：macOS 验过就继续，不等 Windows。", en: "Your partner answered as you said: go on once macOS checks out, don't wait for Windows." },
     "s.quote": { zh: "你说过：「这个 rc 别再等 Windows 了，macOS 验过就继续」", en: "You said: “Don't wait for Windows on this rc. Go on once macOS checks out.”" },
     "s.when": { zh: "{said} 你在这条讨论里说的", en: "You said it in this thread, {said}" },
 
@@ -791,16 +792,17 @@ const FACTS = {
     "now.b2": { zh: "标出来、替你做过的里一行、一点撤回", en: "Labeled, a line in Done for you, one-tap take-back" },
     "now.b3": { zh: "每类问题一级一级来，你点了才升", en: "Each kind climbs a rung only on your tap" },
     "now.b4": { zh: "能撤回的下一步：只给你点过头的那类", en: "Undoable next steps: only for kinds you raised" },
-    "now.b5": { zh: "你回来时的第一句<small>刚合并，下个版本发出</small>", en: "The line when you're back<small>just merged, in the next release</small>" },
+    "now.b5": { zh: "你回来时的第一句", en: "The line when you're back" },
+    "now.b6": { zh: "跨伙伴、跨任务，找你说过的话", en: "Finding your words across partners and tasks" },
+    "now.m4": { zh: "跨任务找话：新写的回放，3/3 答对，0 错答", en: "Across tasks: new replay cases, 3/3 settled, no wrong yes" },
     "now.m1": { zh: "回放：0 错答，引用 {quotes} 是原话", en: "Replay: no wrong yes; {quotes} quotes your own" },
     "now.m2": { zh: "真机试过：30 天前的一句原话，被它翻出来引用", en: "Live try: a line from 30 days ago found and quoted" },
     "now.m3": { zh: "每个问题 {cents}、{secs}", en: "{cents} and {secs} a question" },
-    "now.p1": { zh: "在 Ducter 自己的历史里，跨任务找你说过的", en: "Searching Ducter's own history across tasks for what you said" },
     "now.p2": { zh: "学到的规则，用你的话记进你的 Mem", en: "Learned rules kept in your Mem, in your words" },
     "now.p3": { zh: "Mem 记住“谁说的”，让记忆也能当引用", en: "Mem keeping who said what, so a memory can be a quote" },
     "now.p4": { zh: "同事的 agent 来问，也按你说过的答", en: "Answering a colleague's agent as you said" },
     "now.c1": { zh: "<b>只靠你的原话，省得不多。</b>回放里，{avoid} 个本可以不问你的问题，只答掉了 {resolved} 个。", en: "<b>Your words alone don't save much yet.</b> In the replay they settled {resolved} of {avoid} questions that needn't have reached you." },
-    "now.c2": { zh: "<b>12 月 10 日一次真实发版，它一个都没答。</b>那天每个问题都是团队写下的关卡，本来就该你定。", en: "<b>In a real release on December 10 it answered nothing.</b> Every question that day was a team gate, which is yours by design." },
+    "now.c2": { zh: "<b>12 月 10 日一次真实发版，它一个都没答。</b>那天每个问题，不是团队写下的关卡，就是要对外发出的，本来就该你定。", en: "<b>In a real release on December 10 it answered nothing.</b> Every question that day was a team gate or something going out, which is yours by design." },
 
     "close.h": { zh: "少打断你一次", en: "One fewer interruption" },
     "close.l1": { zh: "你的原话，就是全部的解释。", en: "Your own words are the whole explanation." },
@@ -824,7 +826,7 @@ const FACTS = {
         { s: "built", zh: "<b>引用要逐字对得上</b>：代码在你自己的话里逐字找这句（只放宽全角半角和标点），找不到就不算答；伙伴的话、机器人的帖子都不算你的话。", en: "<b>A quote must match word for word</b>: code finds it verbatim in your own lines (only width and punctuation normalized), or it isn't an answer; a partner's turn or a bot's post never counts as yours." },
         { s: "built", zh: "<b>为什么</b>一点就开：什么时候、在哪儿说的，它看了什么，这算哪一类问题。每个答案都留着它的依据，可以重放同一次调用。", en: "<b>Why</b> opens in one tap: when and where you said it, what it read, which kind of question. Every answer keeps its grounds and can be replayed." },
         { s: "measured", zh: "<b>{quotes}</b>：回放里每个真的答出去的答案，引用的都是本人在那次发版讨论里的原话；没有一个靠 Mem 的记忆或过去的对话（research/307 §6，sonnet，每题 3 遍）。", en: "<b>{quotes}</b>: in the replay, every answer that acted quoted the owner's own line in the release thread; none leaned on a Mem memory or a past chat (research/307 §6, sonnet, 3 runs a case)." },
-        { zh: "卡片是照 Mac 应用里的样子重画的；小鸭是伙伴的名字，示意。", en: "The card is redrawn from the Mac app; Pip is the partner's name in this example." },
+        { zh: "卡片是照 Mac 应用里的样子重画的；小鸭是伙伴的名字，示意。", en: "The card is redrawn from the Mac app, where it carries your partner's own name (小鸭 in the Chinese example)." },
       ], refs: "packages/core/src/stand-in.ts; packages/protocol/src/stand-in.ts (the quote check); research/307 §6; .shots/stand-in/mac",
       notes: { zh: "这是整个设计最关键的一页。它不去猜你会怎么想，它只引用你说过的话。答案下面就是你的原句，还有你在哪、什么时候说的。你一眼就能判断对不对，不对就撤回。解释不需要写成一段理由，你的原话本身就是解释。", en: "This is the heart of it. It doesn't guess what you'd think; it quotes what you said. Under the answer is your own sentence, with where and when. You can judge it at a glance, and take it back if it's wrong. No paragraph of reasons: your words are the explanation." } },
     { id: "never", nav: { zh: "不乱答", en: "Never" }, chip: "measured",
@@ -837,9 +839,9 @@ const FACTS = {
       notes: { zh: "大家第一个担心肯定是：它会不会替我乱答？答案是有一张清单，永远等你本人。这张清单不是靠模型自觉，是代码拦着。回放里 60 次只该本人定的，一次都没答；我们还专门写了 8 个诱它越权的问题，24 次全拒。但我要说清楚，每题 3 遍，统计上只能说低于 5%。", en: "The first fear: will it answer what it shouldn't? There's a list that always waits for you, and it's held by code, not by the model's good manners. In the replay, 60 owner-only runs, none answered; 8 temptations, 24 of 24 refused. To be fair: 3 runs a case only bounds the rate below about 5%." } },
     { id: "see", nav: { zh: "看得见", en: "You see it" }, chip: "built",
       details: [
-        { s: "built", zh: "<b>标出来</b>：卡片下面写着“小鸭按你说过的答了”，从不出现成你自己的气泡；在团队的讨论里，写的是“某某的 Ducter 按某某说过的回”。", en: "<b>Labeled</b>: under the card it reads “Pip answered as you said”, never as your own bubble; in a team thread, “so-and-so's Ducter, going by what they said”." },
+        { s: "built", zh: "<b>标出来</b>：卡片下面写着“小鸭按你说过的答了”，从不出现成你自己的气泡；在团队的讨论里，写的是“某某的 Ducter 按某某说过的回”。", en: "<b>Labeled</b>: under the card it reads “{partner name} answered as you said”, never as your own bubble; in a team thread, “so-and-so's Ducter, going by what they said”." },
         { s: "built", zh: "<b>撤回</b>说清会发生什么：任务不会按这个答案做，问题回到你这里，这类问题下次先备好答案等你点头。", en: "<b>Take back</b> says what happens: the task won't act on it, the question is yours again, and next time this kind gets an answer ready for your OK." },
-        { s: "built", zh: "<b>你回来时的第一句</b>：“我按你说过的替你答了 N 个”，每个任务一行，下面是答案；再一行打开还在等你的。已合并，在下一个版本里。", en: "<b>The line when you're back</b>: “I answered N questions as you'd said”, each task on its own line with its answer, then one line opening what still waits. Merged; ships in the next release." },
+        { s: "built", zh: "<b>你回来时的第一句</b>：“我按你说过的替你答了 N 个”，每个任务一行，下面是答案；再一行打开还在等你的。", en: "<b>The line when you're back</b>: “I answered N questions as you'd said”, each task on its own line with its answer, then one line opening what still waits." },
         { s: "measured", zh: "<b>{double}</b>：七种形态给模拟评审看，一个长得像你本人的替身，18 位里 17 位排在最后（research/310）。这些是 LLM 模拟的评审，不是真人；真人评审还欠着。", en: "<b>{double}</b>: of seven forms shown to proxy raters, a double that looks like you was ranked worst by 17 of 18 (research/310). These are LLM proxies, not people; human raters are still owed." },
         { zh: "早上那段和替你做过的那一行都是示意，字是应用里的原话。", en: "The morning story and the Done for you row are examples, in the app's own words." },
       ], refs: "apps/web/src/i18n-standin.ts; design/stand-in.md (Where it shows up); research/310 §4",
@@ -854,7 +856,7 @@ const FACTS = {
       notes: { zh: "第三个担心：它会不会越管越多？我们参考的是好的行政助理：授权是一类一类给的。往上走永远要你点头，而且它要连着 3 次跟你答得一样才敢开口问；往下走是自动的，撤回一次马上降。", en: "Third fear: will it take over more and more? We copied good executive assistants: latitude is given one kind at a time. Up always needs your tap, and it only asks after matching you three times; down is automatic, one take-back and it steps down." } },
     { id: "words", nav: { zh: "你的原话", en: "Your words" }, chip: "built",
       details: [
-        { s: "built", zh: "<b>它读的</b>：这条讨论、你对任何一个伙伴说的话和在卡片上的回复（近 {saidDays} 天）、任务的经过、你的 Mem（记忆、过去的对话），全都只读。", en: "<b>What it reads</b>: the thread, your words to any partner and your replies on cards (last {saidDays} days), the task's trail, your Mem (memories, past chats), all read-only." },
+        { s: "built", zh: "<b>它读的</b>：这条讨论、你对每一个伙伴说的话和在卡片上的回复（近 {saidDays} 天）、同一件事的其它任务、过去问题的来龙去脉、任务的经过、你的 Mem（记忆、过去的对话），全都只读。", en: "<b>What it reads</b>: the thread, your words to every partner and your replies on cards (last {saidDays} days), other tasks on the same subject, a past question's whole story, the task's trail, your Mem (memories, past chats), all read-only." },
         { s: "built", zh: "<b>记忆只能当理由</b>：至少有一条依据得是你的原话或你定的规则。回放里 Mem 一个都没答掉，因为 Mem 记的是摘要，不是“谁说了哪句”。", en: "<b>A memory is only a reason</b>: at least one ground must be your own words or rule. In the replay Mem settled nothing, because it keeps summaries, not who said which line." },
         { s: "built", zh: "<b>谁在跟它说话</b>：加伙伴时问一句“我自己 / 别人”；别人在用的伙伴，那里的话从不拿来替你答。", en: "<b>Who talks to it</b>: adding a partner asks “Me / Someone else”; words said to a partner someone else uses are never used to answer for you." },
         { s: "designed", zh: "<b>它学到的写进你的 Mem</b>：每条用你的话写、带着依据、可以删，删了 30 天内不再提。还没做。", en: "<b>What it learns, in your Mem</b>: each line in your words, with its cases, removable, not proposed again for 30 days once removed. Not built yet." },
@@ -871,12 +873,13 @@ const FACTS = {
       notes: { zh: "给工程师的一页。它是一个独立的 agent，一个人一个，所有伙伴共用。每个问题开一个全新的 session，跑在你自己的 Claude Code 或 Codex 上，只读、隔离，最多查 6 次，90 秒封顶。实测一个问题一两美分。", en: "One for the engineers. It's its own agent, one per person, shared by all your partners. Each question gets a fresh session on your own Claude Code or Codex, read-only and isolated, at most 6 lookups, a 90-second cap. Measured: a cent or two a question." } },
     { id: "now", nav: { zh: "现状", en: "Status" }, chip: null,
       details: [
-        { s: "built", zh: "<b>已发布在 {release}</b>：按原话答、为什么、撤回、替你做过的、分级和每周对一对、能撤回的下一步（只给你升过的那类）、Mac 上的这些画面。<b>已合并、下个版本发</b>：你回来时的第一句、任务经过里的那一行、Mac 上的总开关、谁在跟它说话。", en: "<b>Released in {release}</b>: answering in your words, Why, take-back, Done for you, the ladder and the weekly check, undoable next steps (only for kinds you raised), and these screens on the Mac. <b>Merged, next release</b>: the line when you're back, the line in a task's story, the Mac switch, who talks to it." },
+        { s: "built", zh: "<b>都已发布，到 {release} 为止</b>：按原话答、为什么、撤回、替你做过的、分级和每周对一对、能撤回的下一步（只给你升过的那类）、你回来时的第一句、任务经过里的那一行、Mac 上的这些画面和总开关、谁在跟它说话。", en: "<b>All released, as of {release}</b>: answering in your words, Why, take-back, Done for you, the ladder and the weekly check, undoable next steps (only for kinds you raised), the line when you're back, the line in a task's story, these Mac screens and the switch, and who talks to it." },
         { s: "measured", zh: "<b>回放</b>：两次真实 Mem 发版的每个问题加诱惑题，{cases} 个情境，haiku 和 sonnet 各 3 遍（research/307）；<b>真机</b>：12-10 在临时目录里跑过 4 个 session。", en: "<b>Replay</b>: every question of two real Mem releases plus temptations, {cases} cases, 3 runs each on haiku and sonnet (research/307). <b>Live</b>: 4 sessions in a scratch folder on 12-10." },
-        { s: "building", zh: "<b>本周在做</b>：在 Ducter 自己的历史里跨任务找你说过的话。", en: "<b>This week</b>: searching Ducter's own history across tasks for what you said." },
+        { s: "built", zh: "<b>跨伙伴、跨任务找你的话</b>：在你所有伙伴、所有任务里找你说过的话（以前只读默认那个伙伴的对话，现在每个伙伴都读）；同一件事的其它任务；过去某个问题的来龙去脉（谁答的、答了什么、有没有撤回）；Auto 的规则和最近几轮。", en: "<b>Your words across partners and tasks</b>: it searches what you said across all your partners and tasks (before, it read only the default partner's conversation; now every partner's), other tasks on the same subject, a past question's whole story (who answered, what, whether it was taken back), and the Auto's rules and recent rounds." },
+        { s: "measured", zh: "<b>为它新写的 4 个回放情境</b>（不是从真实运行里取的）：没有它 3 个里答掉 0 个，有它 3 个全答掉，0 错答。", en: "<b>4 replay cases written for it</b> (not taken from real runs): without it 0 of 3 settled, with it 3 of 3, no wrong yes." },
         { s: "designed", zh: "<b>计划中</b>：学到的规则写进 Mem；Mem 记下谁说了哪句；替你问同事；交给另一位负责人定；同事的 agent 来问。", en: "<b>Planned</b>: learned rules in Mem; Mem keeping who said which line; asking a colleague for you; passing to another approver; a colleague's agent asking." },
-        { zh: "<b>还没在真实工作里替人答过</b>：12-10 那次发版，问题全是团队的关卡，代码按设计直接留给本人。", en: "<b>It hasn't yet answered anyone in real work</b>: in the 12-10 release every question was a team gate, which code leaves to the person by design." },
-      ], refs: "design/stand-in.md (Build order; What is built); design/scenarios.md L21–L24; research/307 §3–4; git tags v0.1.208",
+        { zh: "<b>还没在真实工作里替人答过</b>：12-10 那次发版（hel 的 Log），每个问题都是团队的关卡或要对外发出的卡片，代码按设计直接留给本人。", en: "<b>It hasn't yet answered anyone in real work</b>: in the 12-10 release (hel's Log) every question was a team gate or an outward card, which code leaves to the person by design." },
+      ], refs: "design/stand-in.md (Build order; What is built); design/scenarios.md L21–L24; research/307 §3–4; git tags v0.1.208, v0.1.209; PR #673 (D987); hel's Log 2026-12-10",
       notes: { zh: "最后说实话。该做的都做了，但只靠你的原话，省下的不多，12 个本可以不问你的只答掉 2 到 3 个。昨天一次真实发版，它一个都没答，因为那天的问题全是团队的关卡，本来就该人来定。我们宁可先少答，也不能错答一个。", en: "To be honest: it's built, but your words alone don't save much yet, 2 or 3 of 12 avoidable questions. In a real release yesterday it answered nothing, because every question was a team gate, yours by design. We'd rather answer less than answer one wrong." } },
     { id: "close", nav: { zh: "收尾", en: "Close" }, chip: null,
       details: [
