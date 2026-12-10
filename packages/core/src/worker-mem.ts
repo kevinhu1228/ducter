@@ -221,37 +221,44 @@ export function memRegistrationFailed(out: string): boolean {
 }
 
 /** The agent CLIs Mem wires, as the first word of a command it would run (`claude`, `codex`, …). */
-const AGENT_CLI = /^(claude|codex|gemini|cursor-agent|opencode)(\.(exe|cmd|bat))?$/i;
+const AGENT_CLI = /^(claude|codex|gemini|cursor-agent|opencode)$/i;
+/**
+ * D-PENDING-WINMEM: a word of a command Ducter will run for Mem. Plain words only (a plugin, a
+ * marketplace, a flag): nothing cmd.exe reads as its own (`& | < > ^ % ! " ( )`, a space inside a
+ * word, a newline), so what Mem's answer names is run as words and never as a shell line.
+ */
+const SAFE_WORD = /^[A-Za-z0-9@._:/=+,~-]+$/;
+/** Mem couldn't start the agent's program (not a plugin that failed for its own reason). */
+const COULD_NOT_START = /could not run|program not found|cannot find the file|os error 2\b/i;
 
 /**
- * D684: the commands Mem itself would run for the tools whose step failed because it couldn't start
- * the agent's command (`claude` is an npm shim, `claude.cmd`, on Windows: nmem's Rust `Command`
- * cannot run a `.cmd`). Only those: one segment per step, each starting with an agent CLI Ducter
- * knows, so nothing else in an answer is ever run.
+ * D684, D-PENDING-WINMEM: the commands Mem itself would run for the tools whose step failed because
+ * it couldn't start the agent's command (`claude` is an npm shim, `claude.cmd`, on Windows: nmem's
+ * Rust `Command` cannot run a `.cmd`). Each is its words (argv), one per `&&` segment, starting
+ * with an agent CLI Ducter knows and made only of plain words; a segment with anything else is
+ * dropped whole, and a tool that failed for another reason, or that worked, is never run again.
  */
-export function toolCommands(out: string): string[] {
+export function toolCommands(out: string): string[][] {
   const j = jsonAnswer(out.replace(/\r\n?/g, "\n"));
   if (!j || typeof j !== "object") return [];
   const o = j as Record<string, unknown>;
   if (o.registrationFailed !== true) return [];
-  const lines: string[] = [];
+  const cmds: string[][] = [];
   for (const t of Array.isArray(o.tools) ? o.tools : []) {
     if (!t || typeof t !== "object") continue;
     const tool = t as Record<string, unknown>;
     if (tool.status !== "failed") continue;
-    const why = typeof tool.error === "string" ? tool.error : "";
-    // A program Mem couldn't start, not a plugin that failed for its own reason: that one is its own.
-    if (!/could not run|program not found|cannot find|not found/i.test(why)) continue;
+    if (!COULD_NOT_START.test(typeof tool.error === "string" ? tool.error : "")) continue;
     for (const c of Array.isArray(tool.manual_commands) ? tool.manual_commands : []) {
-      if (typeof c !== "string") continue;
-      for (const seg of c.split("&&").map((s) => s.trim())) {
-        if (!seg) continue;
-        const base = (seg.split(/\s+/)[0] ?? "").replace(/\\/g, "/").split("/").pop() ?? "";
-        if (AGENT_CLI.test(base)) lines.push(seg);
+      if (typeof c !== "string" || /[\r\n]/.test(c)) continue;
+      for (const seg of c.split("&&")) {
+        const words = seg.trim().split(/[ \t]+/).filter(Boolean);
+        if (words.length < 2 || !AGENT_CLI.test(words[0]!) || !words.every((w) => SAFE_WORD.test(w))) continue;
+        cmds.push(words);
       }
     }
   }
-  return lines;
+  return cmds;
 }
 
 /** What `nmem connect` said when it didn't (Mem answers a used or expired link with one 410). */
@@ -504,9 +511,11 @@ export function createWorkerMem(o: {
     if (sys.platform !== "win32") return false;
     const cmds = toolCommands(out);
     if (!cmds.length) return false;
-    for (const line of cmds) {
-      const r = await sys.run(["cmd", "/c", line], { env: sys.env(), timeoutMs: 5 * 60_000 });
-      if (r.code !== 0) return false;
+    for (const words of cmds) {
+      // `cmd /d /c` finds the .cmd shim (no AutoRun); every word is plain (toolCommands), so none is
+      // read by the shell. A marketplace or plugin already there (a second 接上) is not a failure.
+      const r = await sys.run(["cmd", "/d", "/c", ...words], { env: sys.env(), timeoutMs: 5 * 60_000 });
+      if (r.code !== 0 && !/already (installed|added|exists|registered)/i.test(r.out)) return false;
     }
     return true;
   }
