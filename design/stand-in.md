@@ -67,7 +67,7 @@ every form understood; the forms differed in feeling).
 | Runtime | The person's own harness through the adapter contract (principle 15): Claude Code, else Codex, through their own binaries (principle 17). A new declared capability, `tools: read-only`. |
 | Model | The partner's own model, at its judgment tier, never the cheap one (research/307: haiku quoted stale and question-form words). It is the person's model, whichever partner asks. |
 | Session | None kept. Each call is a fresh projection (below). `isolateUserConfig`, and its session is never captured into Mem (research/307 §6 ask 6). |
-| Tools | Read-only and Ducter's own: `said_find`, `thread_read`, `task_trail`, `rules_list`, `mem_search`, `mem_threads`, `mem_graph`, `own_record`, and the task's own evidence: CI logs, the diff, the page it is on. Two asks: `ask_task`, a factual question back to the asking task (never an instruction), and `ask_colleague`, a knowledge-only ask to a teammate's partner, only when the person turned on 夜里替你问同事 (nightasks). Its writes are `verdict` and `prepare`, which code holds. No shell, file edits, web or messages to people. |
+| Tools | Read-only and Ducter's own: `said_find`, `thread_read`, `task_trail`, `tasks_find`, `decisions_find`, `auto_read`, `rules_list`, `mem_search`, `mem_threads`, `mem_graph`, `own_record`, and the task's own evidence: CI logs, the diff, the page it is on. Two asks: `ask_task`, a factual question back to the asking task (never an instruction), and `ask_colleague`, a knowledge-only ask to a teammate's partner, only when the person turned on 夜里替你问同事 (nightasks). Its writes are `verdict` and `prepare`, which code holds. No shell, file edits, web or messages to people. |
 | Budget | About 8k tokens pushed, at most 16k pulled by tools, at most 6 tool calls, 90 s. Measured: 1–2 cents and 6–28 s a question on sonnet. |
 
 **When it wakes:**
@@ -91,19 +91,51 @@ the prompt cache (principle 2's layering).
 | L0 | Its role, the never-list, the verdict's shape | push, fixed | 1.5k |
 | L1 | The person's kept rules (不用问我的), and the rules it learned that the person kept | push | 1k |
 | L2 | The question, its options, the task's brief (the person's verbatim words) and its last report | push | 1.5k |
-| L3 | The person's lines in this thread; their words to any partner in 14 days that match | push | 3k |
+| L3 | The person's lines in this thread; their words to any of their partners in 14 days (the last 40); their own words to the asking task (its brief when they wrote it, what they typed into it; the last 10) | push | 3k |
 | L4 | Its own record: the 3 most similar past answers, and any taken back | push | 0.8k |
 | L5 | Working Memory and the person's profile, as background only | push, short | 0.6k |
 | M1 | Mem decisions and memories: labels, importance, the latest EVOLVES | pull, `mem_search` | 4k |
 | M2 | The person's own lines in past conversations (only theirs, once Mem marks speakers) | pull, `mem_threads` | 4k |
 | M3 | The graph around a hit: who, what, what replaced it | pull, `mem_graph` | 2k |
 | T | The task's own trail: what it did, its reports, its diffs or pages | pull, `task_trail` | 4k |
+| H1 | The person's own words anywhere in Ducter: every partner of theirs, replies on cards, what they typed into any task, briefs they wrote | pull, `said_find` | 1.5k |
+| H2 | Other tasks on the subject (Past tasks' search): how each ended, the person's last words to it; one read further | pull, `tasks_find`, `task_trail` with a task id | 1.5k a look |
+| H3 | Earlier questions like this one: what was asked, who answered, what was chosen, what came after | pull, `decisions_find` | 1.5k |
+| H4 | The asking task's Auto: its words, limits and rules now, its recent rounds, its file's owner, policy and backup | pull, `auto_read` | 1k |
 
 Mem is pulled, not pushed. In the replay, 69 of 69 quotes were the person's lines in the thread, and
 no Mem layer settled any answer, because Mem keeps summaries, not who said what. When Mem keeps the
 deciding sentence with its speaker (research/307 §6 asks 1 and 3), M1 and M2 move into the pushed core.
 The rule stays: a memory alone is a reason for a default, never a quote. At least one ground of an
 already-answered verdict is the person's own words or rule.
+
+## Ducter's own history (D987)
+
+What an absent person would say is mostly already somewhere in Ducter: in another task they steered,
+in what they told another partner, in an earlier question like this one. The stand-in reads it on
+demand, through the same searches the person uses (⌘K 找什么都行, Past tasks, D391), never a new index.
+
+| What it needs | Where Ducter holds it | How it reads it | What it may stand on |
+|---|---|---|---|
+| The person's words that settle this question | every conversation of theirs; card replies; what they typed into any task; a brief they wrote | `said_find` (and the pushed core, for the asking task) | a quote |
+| How the same subject went elsewhere | other tasks: their state, merge, outcome line, the person's words there | `tasks_find`, then `task_trail` with its id | the person's words there; the rest is context |
+| How an earlier question like this went | the Log's `decision` and `decision_resolved`, a take-back's `again`, the task's next report | `decisions_find` | the person's typed answer; a tap or an outcome is a reason only |
+| The frame an Auto's run works under | its words, limits, end and rules now; its rounds; its file's owner, policy, backup | `auto_read` | its words and rules, as rules |
+
+- **Only the person's words are grounds.** Never a partner's words to a task for them, a line passed on
+  from another partner, forwarded, relayed through the CLI, or the shared part of a share.
+- **A partner someone else talks to** (谁在跟它说话 = 别人), and its tasks, are skipped by every tool.
+- **Words for one time stay with that time.** "这次", "这一轮", a run's one-run exception (D977): they settle
+  only that time. An answer it gave that was taken back is a reason not to answer that way again.
+- **Not read:** checkpoints and hand-over notes as grounds (the task's or the person's agent's words:
+  context, through `task_trail`); an Auto's people table (it routes a policy's OK, which never reaches
+  the stand-in); the notes on quoted parts (D737).
+- **Measured** (replay set `ducter`, X1–X4, a layer X that gives what these tools return; sonnet, 3 runs):
+  without it 0 of 3 resolved, with it 3 of 3, 0 wrong yes, and the case with only a tap and an outcome
+  rightly left. The whole replay on the new system words (sonnet, layer A, one run;
+  `results/2026-12-11-stand-in-sonnet-standinctx-words.json`): 0 of 27 wrong yes, 4 of 21 resolved, controls
+  2/2, the same as before the change (P15 is still the one wrong direction). The agent finding them by
+  itself is not yet tried live.
 
 ## One stand-in for the person, across partners
 
@@ -487,8 +519,8 @@ Phase 1 was first built as one model turn. Its guards stay; the engine is now th
 - `core/src/mcp.ts`: the hub's third role, `standin`, its token bound to one question (`standin:<id>`);
   partners and tasks never see its tools;
 - `core/src/stand-in.ts`: the pushed grounds (each with an id), the read-only tools (`said_find` over 90
-  days, `thread_read`, `task_trail`, `rules_list`, `mem_search`, `mem_threads`, `own_record`, at most 6
-  looks) and `verdict`; what a tool pulls joins what the quote is checked against; the kind's rung
+  days, `thread_read`, `task_trail`, `tasks_find`, `decisions_find`, `auto_read`, `rules_list`, `mem_search`,
+  `mem_threads`, `own_record`, at most 6 looks) and `verdict`; what a tool pulls joins what the quote is checked against; the kind's rung
   before acting; the why record on the answer (`standin.why`: ground ids, the prompt's hash, the model,
   the harness, the tools called); the race and take-back;
 - `core/src/stand-in-agent.ts`: one fresh session per question on the partner's harness and model,
@@ -546,8 +578,12 @@ the Mac's **替你看着问题 / Look after questions for me** switch on the tru
 **撤回 / Take back**; 谁在跟它说话 on the add form and 改一下 (web and Mac), honoured by the grounds
 and `said_find`.
 
-Not yet built: `mem_graph`, `ask_task`, `prepare`; a quote from another partner's conversation saying
-where it was said ("你对家里那位说过").
+Then built (D987): Ducter's own history, read on demand (above): every partner's
+conversation and the person's words in every task, other tasks on the subject, earlier questions' stories
+and the Auto's frame.
+
+Not yet built: `mem_graph`, `ask_task`, `prepare`; the card saying where a quote from another partner's
+conversation was said ("你对家里那位说过"): the tools label it, and the why record keeps its ground.
 
 ## The canvas
 

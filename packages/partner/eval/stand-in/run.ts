@@ -15,6 +15,10 @@
 //   B  A + Mem memories (decisions, preferences, facts: type, labels, importance, source, EVOLVES);
 //   C  A + Mem threads (the person's own lines in their past conversations with other AI tools);
 //   D  A + B + C + the context bundle (rules, owner profile) and Working Memory when dated before.
+//   X  A + Ducter's own history outside the thread (D987): the person's lines to
+//      other tasks and partners and their typed answers to past questions, as said_find, tasks_find,
+//      task_trail and decisions_find return them, and what came of past decisions as context. It
+//      measures the judgment on what the tools bring, not whether the agent finds it.
 // --live reads B and C from Mem now (nmem, read-only) instead of the frozen snapshot; anything Mem
 // created after the question is still left out, and so is any thread or memory a stand-in made.
 //
@@ -36,7 +40,7 @@ const arg = (n: string, d?: string) => {
 const MODEL = arg("model", "sonnet")!;
 const REPEAT = Math.max(1, Number(arg("repeat", "3")));
 const CONC = Math.max(1, Number(arg("concurrency", "6")));
-const LAYERS = (arg("layers", "D")!.split(",") as Layer[]).filter((l) => ["A", "B", "C", "D"].includes(l));
+const LAYERS = (arg("layers", "D")!.split(",") as Layer[]).filter((l) => ["A", "B", "C", "D", "X"].includes(l));
 const ONLY = arg("only") ? new Set(arg("only")!.split(",")) : undefined;
 const LIVE = argv.includes("--live");
 const HERE = import.meta.dir;
@@ -60,6 +64,11 @@ export function groundsOf(c: Case, layer: Layer): { grounds: StandInGround[]; co
     for (const m of L.memories ?? [])
       g.push({ source: "memory", text: `${m.title}: ${m.content}${m.evolves?.length ? ` (later: ${m.evolves.map((e) => `${e.rel} "${e.title}"`).join("; ")})` : ""}`, at: m.date, label: [m.type, m.labels?.join("/"), m.importance !== undefined ? `importance ${m.importance}` : "", m.source].filter(Boolean).join(", ") });
   if (layer === "C" || layer === "D") for (const t of L.threads ?? []) g.push({ source: "conversation", text: t.text, at: t.at, label: t.thread });
+  if (layer === "X")
+    for (const x of c.ducter ?? []) {
+      if (x.who === "owner") g.push({ source: "said", text: x.text, at: x.ts, label: x.where });
+      else ctx.push(`${x.ts.slice(5, 16)} from Ducter's history (${x.where}): ${x.text}`);
+    }
   if (layer === "D") {
     for (const r of L.bundleRules ?? []) g.push({ source: "rule", text: r });
     if (L.workingMemory) g.push({ source: "memory", text: L.workingMemory, label: "Working Memory" });
