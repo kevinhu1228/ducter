@@ -89,7 +89,11 @@ read the whole Log.
   them, D61 GQ10). A summary that reads as notes (two or more runs of letters
   and digits glued in turns, such as `5requests4mentions`) is sent back once, unlogged, to be
   written again; the second one goes as it is
-- `questions[]`: each has `blocking`, a `default`, and whether the default is reversible
+- `questions[]`: each has `blocking`, a `default`, and whether the default is reversible. The
+  home keeps the task's `reversible`, but drops a Go default (the card holds, with no time, D746)
+  while another AI's look still has findings open on the result, and for a Go that would reach
+  other people (its words, or a step among `branch_push`, `pr_open`, `pr_comment`,
+  `issue_comment`, `ci_rerun`) until a look has read what it sends and left nothing open
 - `evidence[]`: refs such as CI run, artifact, diff, URL
 
 Ducter adds two fields when a done or failed report is logged, never the task: `branch` (what
