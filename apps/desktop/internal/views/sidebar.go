@@ -756,6 +756,12 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 		k := it.keep
 		title = k.Title
 		right = a.keepBeat(k) // 下一轮 12:51, 已暂停, 已结束: a quiet time on the right
+		// D-PENDING-RUNLIVE (amends D966 (5) for an Auto): a round at work says where it stands on
+		// the right (正在做, 在等, {computer} 没响应) and what it is doing now on its second line.
+		if run := keepRunOf(k); run != nil {
+			right, _ = a.keepRunWords(run)
+			second = run.Now
+		}
 		if k.Asks > 0 {
 			second, ink = a.L.T("keep.asks", k.Asks), t.NeedsYou.Ink // the only Auto row with a second line
 		}
@@ -883,7 +889,19 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 				}
 			})
 			if second != "" {
-				uiText(c.Key("l2"), keepWords(autospace(second))).FontSize(t.XS).LineHeight(1.4).TextColor(ink).SingleLine().MinWidth(0).Tooltip(second)
+				ui.Row(c.Key("l2r")).Gap(t.S1 + 2).AlignItems(ui.Center).MinWidth(0).Children(func() {
+					// D-PENDING-RUNLIVE: an Auto's round moving: D498's pebble, beating once when a step lands.
+					if it.keep != nil && it.keep.Asks == 0 {
+						if run := keepRunOf(it.keep); run != nil && run.State == "moving" {
+							var beat time.Time
+							if x := a.S.Task(keepRunTask(it.keep)); x != nil {
+								beat = a.beatOf(x)
+							}
+							ui.Box(c.Key("peb")).Size(8, 8).Shrink(0).AccessHidden(true).Draw(drawPebble(t.Working.Dot, beat, a.aliveResting(c)))
+						}
+					}
+					uiText(c.Key("l2"), keepWords(autospace(second))).FontSize(t.XS).LineHeight(1.4).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(second)
+				})
 			}
 		})
 	})

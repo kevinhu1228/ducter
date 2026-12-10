@@ -246,3 +246,54 @@ test("D966 (a): the rail beside an opened task shows an Auto once, not its round
   expect(L.order.some((id) => id.startsWith("r"))).toBe(false); // ⌘⇧] never walks a round
   render(null, root as never);
 });
+
+// D-PENDING-RUNLIVE: an Auto's row and card show its round's live state, never its last report alone.
+// hel 2026-12-10 (mem-release, 732hkw6y): the card said 正在做 beside the raw Slack title and the row
+// 随叫随到 while the run wrote checkpoints and its Mac dropped.
+test("an Auto's row and card say what its round is doing now, moving or away", async () => {
+  const { A } = await import("../src/app.ts");
+  const { Store } = await import("../src/store.ts");
+  const { strings } = await import("../src/i18n.ts");
+  A.S = new Store();
+  A.L = strings("zh");
+  A.send = (() => true) as never;
+  A.S.welcomed = true;
+  const TITLE = "Siwei（wey-gu 本人） 在 #release：发一个 rc 然后 尽快 promote 到 GA";
+  const OLD = "0.10.136 的版本升级已合入。";
+  const NOW = "M3 恢复后继续；未推 release branch/tag，仍准备 RC。";
+  const sheet = (run: Record<string, unknown>) => ({ id: "kp_rel", title: "mem-release", run: "perItem", life: "on", taskIds: ["t_run"], items: [{ taskId: "t_run", title: TITLE, at: "work", run }], wakes: [{ kind: "arrives" }], roundsRun: 3, asks: 0, week: 3, since: now });
+  const { KeepRow, KeepSheetCard } = await import("../src/keep.tsx");
+  const { render, h } = await import("preact");
+  const draw = (el: unknown) => {
+    const root = new El("div");
+    render(el as never, root as never);
+    const text = root.textContent;
+    const classes = root.all().map((e) => e.attrs.class ?? "");
+    render(null, root as never);
+    return { text, classes };
+  };
+  const moving = sheet({ state: "moving", now: NOW, at: "2026-12-10T15:56:30.940Z" });
+  A.receive({ t: "on_hand", onHand: { tasks: [{ ...card("t_run", TITLE, "working"), residency: "hot" }], counts: { needs_you: 0, working: 1, waiting: 0, done_today: 0 }, waiters: [], keeps: [moving] } } as never);
+  const row = draw(h(KeepRow, { k: moving as never, on: false, rail: true }));
+  expect(row.text).toContain(NOW);
+  expect(row.text).not.toContain("随叫随到");
+  expect(row.classes.some((c) => c.startsWith("kp-peb"))).toBe(true);
+  const cardM = draw(h(KeepSheetCard, { k: moving as never, stacked: false }));
+  expect(cardM.text).toContain(NOW);
+  expect(cardM.text).toContain("正在做");
+  expect(cardM.text).not.toContain(OLD);
+  expect(cardM.classes.some((c) => c.startsWith("kp-peb"))).toBe(true);
+
+  const away = sheet({ state: "away", computer: "Macbook Pro M3", now: NOW, at: "2026-12-10T15:56:30.940Z" });
+  const rowA = draw(h(KeepRow, { k: away as never, on: false, rail: true }));
+  expect(rowA.text).toContain("Macbook Pro M3 没响应");
+  expect(rowA.classes.some((c) => c.startsWith("kp-peb"))).toBe(false);
+  const cardA = draw(h(KeepSheetCard, { k: away as never, stacked: false }));
+  expect(cardA.text).toContain("Macbook Pro M3 没响应");
+  expect(cardA.text).toContain(NOW);
+
+  const resting = sheet({ state: "resting", now: "检查 RC 预检所需的子模块是否下载完成", at: "2026-12-10T15:56:31Z" });
+  const cardR = draw(h(KeepSheetCard, { k: resting as never, stacked: false }));
+  expect(cardR.text).toContain("在等");
+  expect(cardR.text).toContain("检查 RC 预检所需的子模块是否下载完成");
+});

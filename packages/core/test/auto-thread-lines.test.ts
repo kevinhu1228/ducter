@@ -11,7 +11,7 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Bodies, Helper, LogEvent } from "@ducter/protocol";
 import { createChannelBind, type ChannelBind } from "../src/channel-bind.ts";
-import { createChannelDoor, DOWN_AFTER_MS, type ChannelDoor } from "../src/channel-door.ts";
+import { ANSWER_ASK_MS, ANSWER_SAY_MS, createChannelDoor, DOWN_AFTER_MS, type ChannelDoor } from "../src/channel-door.ts";
 import { createHandoffs, type Handoffs } from "../src/handoffs.ts";
 import { channelRig, waitFor } from "./channels-rig.ts";
 
@@ -185,15 +185,25 @@ test("hel 07:58: a question while the run's computer can't start it hears one ho
   expect(s.posts().at(-1)!.text).toBe("我在 Macbook Pro M3 上跑，它现在没响应；它一醒我就接着。");
 });
 
-test("a word that reaches a run whose session is up waits for its report; no line from code", async () => {
+// D-PENDING-RUNLIVE (refines the above): a word to a run whose session is up waits a little for the
+// run's own answer; one that hears nothing gets one line, once (here no way to ask the run first).
+test("a word that reaches a run whose session is up waits for its report; unanswered, the door says one line, once", async () => {
   const s = setup();
   const root = await planPosted(s);
   const before = s.posts().length;
   s.rig.sl.inChannel(APPROVER, "在 GA 流程了么？", { thread_ts: root }, RELEASE);
   await waitFor(() => s.told.length === 1);
-  s.rig.clock.advance(5 * DOWN_AFTER_MS);
+  s.rig.clock.advance(ANSWER_ASK_MS - 1000);
   await settle();
   expect(s.posts()).toHaveLength(before);
+  s.rig.clock.advance(2000);
+  await waitFor(() => s.posts().length === before + 1);
+  expect(s.posts().at(-1)).toMatchObject({ thread_ts: root, text: "还在做，你的消息看到了。" });
+  // Never echoed, never said twice for the same word.
+  expect(String(s.posts().at(-1)!.text)).not.toContain("在 GA 流程了么");
+  s.rig.clock.advance(10 * ANSWER_SAY_MS);
+  await settle();
+  expect(s.posts()).toHaveLength(before + 1);
 });
 
 // D985 (hel 13:40, task ig2cumi2): the run's first session after its Mac updated itself

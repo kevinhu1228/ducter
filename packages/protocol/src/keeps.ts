@@ -172,6 +172,22 @@ export interface KeepItem {
   pr?: string;
   /** D508: where that PR stands. */
   said?: PrSaid;
+  /** D-PENDING-RUNLIVE: the round at work on it, as it stands now (absent when it isn't at work). */
+  run?: KeepItemRun;
+}
+
+/**
+ * D-PENDING-RUNLIVE: a round at work, live: moving (a turn runs), resting (its session waits on its
+ * own wait), away (its computer isn't answering). `now` is its newest words about where it stands
+ * (its latest checkpoint, the reason it waits on, or its last report, whichever is newest; never a
+ * report older than a checkpoint), first sentence only; `at` when they were written.
+ */
+export interface KeepItemRun {
+  state: "moving" | "resting" | "away";
+  now?: string;
+  at?: string;
+  /** away: the computer by its name. */
+  computer?: string;
 }
 
 /** One round: one wake, what it did, and whether it spoke. Facts only; `did` is the round's own line. */
