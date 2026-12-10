@@ -228,6 +228,9 @@ interface TurnState {
   // the MCP call; a stream event for a call the handler already acked must not ack again.
   opensSeen: number;
   opensHandled: number;
+  opensEnded?: number;
+  openCallsSeen?: Set<string>;
+  openCallsEnded?: Set<string>;
   acked?: boolean; // an ack went out this turn
   /** #268: task_open's own answer said "write nothing more": after the ack, no line (a question still gets out, D120). */
   silentAfterAck?: boolean;
@@ -1454,8 +1457,104 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   (spineTimer as { unref?: () => void } | null)?.unref?.();
 
   // ---------- channel output ----------
+  const HR_RE = /^[-*_]{3,}$/;
+  const TABLE_ROW_RE = /^\|/;
+  const splitParagraphs = (text: string): { text: string; fenced: boolean }[] => {
+    const lines = text.replace(/\r\n/g, "\n").split("\n");
+    const out: { text: string; fenced: boolean }[] = [];
+    let buf: string[] = [];
+    let fence: { ch: string; len: number } | null = null;
+    let hasFence = false;
+    const flush = () => {
+      const joined = buf.join("\n").trim();
+      if (joined) out.push({ text: joined, fenced: hasFence });
+      buf = [];
+      hasFence = false;
+    };
+    for (const line of lines) {
+      const m = line.match(/^\s*(`{3,}|~{3,})/);
+      if (fence) {
+        buf.push(line);
+        if (m && m[1]![0] === fence.ch && m[1]!.length >= fence.len && line.trim().length === m[1]!.length) fence = null;
+        continue;
+      }
+      if (m) {
+        fence = { ch: m[1]![0]!, len: m[1]!.length };
+        hasFence = true;
+        buf.push(line);
+        continue;
+      }
+      if (!line.trim()) {
+        flush();
+        continue;
+      }
+      buf.push(line);
+    }
+    flush();
+    return out;
+  };
+  const foldBlockLines = (block: string): string => {
+    const lines = block.split("\n");
+    if (lines.length <= 1) return block;
+    const collapsed: string[] = [];
+    for (const line of lines) {
+      const trimmed = line.trim();
+      const prev = collapsed.length ? collapsed[collapsed.length - 1]!.trim() : undefined;
+      if (trimmed && prev === trimmed && !HR_RE.test(trimmed) && !TABLE_ROW_RE.test(trimmed)) continue;
+      collapsed.push(line);
+    }
+    let cur = collapsed;
+    while (cur.length >= 2 && cur.length % 2 === 0) {
+      const half = cur.length / 2;
+      let same = true;
+      for (let i = 0; i < half; i++) {
+        if (cur[i]!.trim() !== cur[i + half]!.trim()) {
+          same = false;
+          break;
+        }
+      }
+      if (!same) break;
+      cur = cur.slice(0, half);
+    }
+    return cur.join("\n").trim();
+  };
+  /** Fold adjacent duplicate paragraphs/lines and drop paragraphs already said this turn (D570). */
+  const dedupeUtterance = (text: string, said?: ReadonlySet<string>): string => {
+    const norm = text.replace(/\r\n/g, "\n").trim();
+    if (!norm) return "";
+    if (said?.has(norm)) return "";
+    const paras = splitParagraphs(norm);
+    if (!paras.length) return "";
+    const kept: string[] = [];
+    const seen = new Set<string>(said ?? []);
+    let prevKey: string | undefined;
+    for (const p of paras) {
+      const body = p.fenced ? p.text : foldBlockLines(p.text);
+      if (!body) continue;
+      const isHr = !p.fenced && HR_RE.test(body);
+      if (!isHr) {
+        if (body === prevKey || seen.has(body)) continue;
+        seen.add(body);
+      }
+      kept.push(body);
+      prevKey = isHr ? undefined : body;
+    }
+    const out = kept.join("\n\n").trim();
+    if (!out || said?.has(out)) return "";
+    return out;
+  };
+  const recordSaid = (t: TurnState, text: string) => {
+    const norm = text.replace(/\r\n/g, "\n").trim();
+    if (!norm) return;
+    const set = (t.saidLines ??= new Set());
+    set.add(norm);
+    for (const p of splitParagraphs(norm)) {
+      const body = p.fenced ? p.text : foldBlockLines(p.text);
+      if (body && (p.fenced || !HR_RE.test(body))) set.add(body);
+    }
+  };
   const appendAiMsg = (text: string, decisionId?: string, mark?: string, list?: true) => {
-    const raw = text.trim();
+    const raw = decisionId ? text.trim() : dedupeUtterance(text, turn?.saidLines);
     if (!raw) return;
     // research/244 §5.2: Ducter talking to itself is not conversation. A turn woken only by its
     // own local traffic acts (opens the helper's task) and writes no line of its own.
@@ -1569,7 +1668,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       turn.dayAfter = undefined;
     }
     const e = core.log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body });
-    if (turn && !decisionId) (turn.saidLines ??= new Set()).add(raw);
+    if (turn && !decisionId) recordSaid(turn, raw);
     if (pinAsks.length) core.pins!.put(e.seq, rich.ui, pinAsks);
     if (turn && !decisionId) turn.lastSaid = e.seq;
     if (!decisionId) recalledUnder(e.seq, mark);
@@ -1778,9 +1877,23 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       t.acked = true;
       return { jobId };
     }
-    const e = core.log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId, text: parseRich(text.trim(), userLang()).text, replyTo: replyToFor(t) } });
+    const deduped = dedupeUtterance(text, t.saidLines);
+    if (!deduped) {
+      t.acked = true;
+      const mark = t.pendingMark;
+      t.pendingMark = undefined;
+      const list = t.pendingList;
+      t.pendingList = undefined;
+      if (t.lastSaid !== undefined) {
+        recalledUnder(t.lastSaid, mark);
+        listedUnder(t.lastSaid, list);
+      }
+      endWaiting();
+      return { jobId };
+    }
+    const e = core.log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId, text: parseRich(deduped, userLang()).text, replyTo: replyToFor(t) } });
     t.acked = true;
-    (t.saidLines ??= new Set()).add(text.trim()); // D570
+    recordSaid(t, deduped); // D570
     // D304: "像上次那样" opens a task the way it went last time: the ack carries what it remembered.
     t.lastSaid = e.seq;
     const mark = t.pendingMark;
@@ -1861,12 +1974,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   };
   const flushPending = () => {
     if (!turn || turn.pending === null) return;
-    const p = turn.pending;
+    const rawPending = turn.pending;
     const mark = turn.pendingMark;
     const list = turn.pendingList;
     turn.pending = null;
     turn.pendingMark = undefined;
     turn.pendingList = undefined;
+    const p = dedupeUtterance(rawPending, turn.quiet ? undefined : turn.saidLines);
     // D304: a mark said on its own after the answer belongs to the words just said.
     if (!p.trim()) {
       if (mark && turn.lastSaid !== undefined) recalledUnder(turn.lastSaid, mark);
@@ -1910,7 +2024,19 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     appendAiMsg(p, undefined, mark, list);
   };
   const claimAck = (t: TurnState): { jobId: string } | null => {
-    if (t.unboundAck) return t.unboundAck;
+    if (t.unboundAck) {
+      if (t.pending !== null) {
+        const remaining = dedupeUtterance(t.pending, t.saidLines);
+        if (!remaining) {
+          t.pending = null;
+          t.pendingMark = undefined;
+          t.pendingList = undefined;
+        } else {
+          t.pending = remaining;
+        }
+      }
+      return t.unboundAck;
+    }
     if (t.pending === null || !t.pending.trim()) return null;
     const text = t.pending;
     t.pending = null;
@@ -2068,32 +2194,48 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         (turn.pending = null), (turn.pendingList = undefined); // its ack went out in the cut-off turn
       } else if (TASK_OPEN_RE.test(ev.tool.name)) {
         const kind = (ev.raw as { kind?: string } | undefined)?.kind;
-        // One call yields up to three stream events (started, title, ended); count calls by
-        // the start event (a tool event with no output yet).
-        if (kind === "tool_call_started" || (!kind && !ev.tool.output && ev.tool.ok === undefined)) turn.opensSeen++;
-        const handled = turn.opensSeen <= turn.opensHandled; // the MCP handler already acked it
-        if (!handled) {
-          // No-op if there is no pending text or an ack is already waiting.
-          const ack = claimAck(turn);
-          // No line before the call: ack by the title as soon as it streams in, instead of
-          // after the whole brief is written (live: 5 s).
-          const title = (ev.tool.input as { title?: unknown } | undefined)?.title;
-          // D360: a later part of a split this turn already acked says nothing of its own.
-          const grp = (ev.tool.input as { group?: unknown } | undefined)?.group;
-          const gk = typeof grp === "string" && grp.trim() ? grp.trim().toLowerCase() : "";
-          // A title written before its group, in a turn that already opened a split: wait for the head to say.
-          const laterPart = gk ? !!turn.groupsSeen?.has(gk) : kind === "tool_call_title" && !!turn.groupsSeen?.size;
-          if (gk) (turn.groupsSeen ??= new Set()).add(gk);
-          // D462: the same task_open again this turn (a duplicate call) says nothing of its own.
-          const again = typeof title === "string" && !!turn.ackedTitles?.has(title.trim());
-          if (ack) turn.openAcked = true;
-          else if (!laterPart && !again && !turn.openAcked && typeof title === "string" && title.trim()) (turn.unboundAck = appendAck(turn, ackFor(turn, title.trim(), mine()))), (turn.openAcked = true);
-          if (typeof title === "string" && title.trim()) (turn.ackedTitles ??= new Set()).add(title.trim());
-          // Title and place are written, the brief is still coming: start the task now (D120).
-          const callId = (ev.raw as { callId?: string } | undefined)?.callId;
-          // #304: the title names no place or kind yet. The head does: one open, no speculative one
-          // to replace when the title's guess differs from the call's own fields.
-          if (kind === "tool_call_head") openEarly(turn, ev.tool.input as Record<string, unknown>, callId);
+        const callId = (ev.raw as { callId?: string } | undefined)?.callId;
+        const ended = kind === "tool_call_ended" || ev.tool.output !== undefined || ev.tool.ok !== undefined;
+        const started = kind === "tool_call_started" || (!kind && !ended);
+        // One call yields up to three stream events (started, title, ended); count calls once per
+        // callId on start, and reconcile on end so calls rejected before the MCP handler never drift
+        // opensSeen ahead of opensHandled.
+        if (started) {
+          if (!callId || !turn.openCallsSeen?.has(callId)) {
+            if (callId) (turn.openCallsSeen ??= new Set()).add(callId);
+            turn.opensSeen++;
+          }
+        }
+        if (ended) {
+          if (!callId || !turn.openCallsEnded?.has(callId)) {
+            if (callId) (turn.openCallsEnded ??= new Set()).add(callId);
+            turn.opensEnded = (turn.opensEnded ?? 0) + 1;
+            if (turn.opensSeen < turn.opensEnded) turn.opensSeen = turn.opensEnded;
+            if (turn.opensHandled < turn.opensEnded) turn.opensHandled = turn.opensEnded;
+          }
+        } else if (!(callId && turn.openCallsEnded?.has(callId))) {
+          const handled = turn.opensSeen <= turn.opensHandled; // the MCP handler already acked it
+          if (!handled) {
+            // No-op if there is no pending text or an ack is already waiting.
+            const ack = claimAck(turn);
+            // No line before the call: ack by the title as soon as it streams in, instead of
+            // after the whole brief is written (live: 5 s).
+            const title = (ev.tool.input as { title?: unknown } | undefined)?.title;
+            // D360: a later part of a split this turn already acked says nothing of its own.
+            const grp = (ev.tool.input as { group?: unknown } | undefined)?.group;
+            const gk = typeof grp === "string" && grp.trim() ? grp.trim().toLowerCase() : "";
+            // A title written before its group, in a turn that already opened a split: wait for the head to say.
+            const laterPart = gk ? !!turn.groupsSeen?.has(gk) : kind === "tool_call_title" && !!turn.groupsSeen?.size;
+            if (gk) (turn.groupsSeen ??= new Set()).add(gk);
+            // D462: the same task_open again this turn (a duplicate call) says nothing of its own.
+            const again = typeof title === "string" && !!turn.ackedTitles?.has(title.trim());
+            if (ack) turn.openAcked = true;
+            else if (!laterPart && !again && !turn.openAcked && typeof title === "string" && title.trim()) (turn.unboundAck = appendAck(turn, ackFor(turn, title.trim(), mine()))), (turn.openAcked = true);
+            if (typeof title === "string" && title.trim()) (turn.ackedTitles ??= new Set()).add(title.trim());
+            // #304: the title names no place or kind yet. The head does: one open, no speculative one
+            // to replace when the title's guess differs from the call's own fields.
+            if (kind === "tool_call_head") openEarly(turn, ev.tool.input as Record<string, unknown>, callId);
+          }
         }
       } else if (QUIET_TOOL_RE.test(ev.tool.name)) {
         // Lookups between the ack line and task_open (Claude Code's deferred-tool ToolSearch,
@@ -3286,6 +3428,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D462: the same call twice in one turn (Codex, live in the eval: two identical task_opens,
       // two tasks on one branch) opens one task; the second gets the first's answer.
       const t0 = turn;
+      let handledCounted = false;
+      const markHandled = () => {
+        if (!handledCounted && t0) {
+          handledCounted = true;
+          t0.opensHandled++;
+        }
+      };
       const sig = t0 && typeof raw0?.title === "string" ? JSON.stringify([raw0.title, raw0.place ?? null, raw0.brief ?? null]) : "";
       // One that was refused (D373's ask back, a missing brief) runs again: calling it again is the answer.
       const prev = sig ? t0!.openSigs?.get(sig) : undefined;
@@ -3293,7 +3442,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       if (sig) (t0!.openSigs ??= new Map()).set(sig, new Promise((r) => (done = r)));
       const dup = prev ? await prev : undefined;
       if ((dup as { ok?: unknown } | undefined)?.ok === true) {
-        t0!.opensHandled++;
+        markHandled();
         done(dup);
         return { ...(dup as object), note: "The same task_open already ran this turn: the task is open once. Don't call it again." };
       }
@@ -3364,7 +3513,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const again = t?.carried && carriedTask(t.carried, args.title, true);
       if (again) {
         (t!.pending = null), (t!.pendingList = undefined);
-        t!.opensHandled++;
+        markHandled();
         if (again.unbound) {
           const jobId = again.jobId ?? newId("job");
           jobs.set(again.taskId, { jobId, title: again.title, replyTo: replyToFor(t!), state: "running" });
@@ -3381,7 +3530,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const f = followsFinished(t);
         if (f) {
           t.openWeighed = true;
-          t.opensHandled++;
+          markHandled();
           const early = t.early.find((e) => !e.used);
           if (early) {
             early.used = true;
@@ -3404,7 +3553,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const weigh = !run && !t.autoWeighed ? autoRuns() : [];
         if (run || weigh.length) {
           t.autoWeighed = true;
-          t.opensHandled++;
+          markHandled();
           const early = t.early.find((e) => !e.used);
           if (early) {
             early.used = true;
@@ -3526,7 +3675,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // Opened from the streamed head already (D120): this call only brings its brief.
         early.used = true;
         t.unboundAck = null;
-        t.opensHandled++;
+        markHandled();
         jobId = early.jobId;
         const card = await early.card;
         // The needs too: they pick the computer and the agent, and say which tools the session
@@ -3568,7 +3717,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         if (!ack) ack = openLine(t, args.title);
         t.openAcked = true;
         t.unboundAck = null;
-        t.opensHandled++;
+        markHandled();
         jobId = ack.jobId;
       } else {
         jobId = newId("job");
@@ -3656,6 +3805,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         })();
         return out;
       } finally {
+        markHandled();
         done(out);
       }
     },
