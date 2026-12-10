@@ -292,6 +292,33 @@ describe("the pusher", () => {
     expect(s.sent.length).toBe(1);
   });
 
+  test("D59: coalescing never holds a question past its own default; one that waits for the person still waits", async () => {
+    const s = await setup();
+    s.store.subscribe(s.sub);
+    decision(s.log, "d1");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    // Inside the 15-minute window: a question with no default of its own waits for the window.
+    decision(s.log, "d2");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    // One whose default goes in 5 minutes goes now, and d2 rides with it.
+    const at = new Date(s.clock.now() + 5 * 60_000).toISOString();
+    s.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d3", taskId: "t1", question: "要合并吗？", goLabel: "合并", defaultOption: "go", defaultAt: at, reversible: true } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
+    expect(JSON.parse(await decrypt(s.sent[1]!.body, s.r)).body).toContain("2");
+    // A default past the window's end changes nothing: it waits like any other.
+    const later = new Date(s.clock.now() + 60 * 60_000).toISOString();
+    s.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d4", taskId: "t1", question: "要发布吗？", goLabel: "发布", defaultOption: "go", defaultAt: later, reversible: true } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
+  });
+
   test("#407: reading one partner's conversation never marks another's unseen question seen", async () => {
     const s = await setup();
     s.store.subscribe(s.sub);
