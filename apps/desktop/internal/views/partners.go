@@ -389,17 +389,11 @@ func (a *App) passedLine(c *ui.Context, key string, passed *protocol.PassedFrom)
 	}
 	ui.Row(c.Key("passed:" + key)).Gap(t.S2).AlignItems(ui.Center).Children(func() {
 		ui.Spacer(c)
-		b := ui.Row(c.Key("b")).Gap(6).AlignItems(ui.Center).Padding(2, t.S2).Radius(999).Background(t.Sunken).Label(words)
+		look := ""
 		if p != nil {
-			b.Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable()
+			look = a.wearOf(p)
 		}
-		b.Children(func() {
-			if p != nil {
-				a.stone(c, "passed-"+key, a.wearOf(p), 14)
-			}
-			uiText(c, keepWords(autospace(words))).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).SingleLine()
-		})
-		if p != nil && b.Clicked() {
+		if a.partnerChip(c, "b", look, words) && p != nil {
 			a.SwitchPartner(p.ID)
 		}
 		if link != "" {
@@ -431,13 +425,7 @@ func (a *App) passedToLine(c *ui.Context, seq int64) {
 	words := a.L.T("partners.passed.to", p.Name)
 	ui.Row(c.Key(fmt.Sprint("passedto:", seq))).Padding(t.S1, t.S1, 0, 0).Children(func() {
 		ui.Spacer(c)
-		b := ui.Row(c.Key("b")).Gap(6).AlignItems(ui.Center).Padding(2, t.S2).Radius(999).Background(t.Sunken).Label(words).
-			Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable()
-		b.Children(func() {
-			a.stone(c, fmt.Sprint("passedto-", seq), a.wearOf(p), 14)
-			uiText(c, keepWords(autospace(words))).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).SingleLine()
-		})
-		if b.Clicked() {
+		if a.partnerChip(c, "b", a.wearOf(p), words) {
 			a.SwitchPartner(p.ID)
 		}
 	})

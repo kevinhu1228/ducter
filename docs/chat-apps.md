@@ -78,7 +78,7 @@ under its own name and face.
 
 Add your partner to a channel: type `/invite @` and its name there, or mention it and let Slack add it. Then
 **@ it there** and it answers you in a thread under your message, so the channel stays quiet.
-A 👀 on your message means it heard you; it comes off when the answer lands. In a channel it
+An eyes reaction on your message means it heard you; it comes off when the answer lands. In a channel it
 signs as **Ma (Wey's Ducter)**, so your teammates never take its words for yours.
 **Keep talking in that thread without the @:** everything you write there is for your partner.
 Elsewhere in the channel it only hears you when you @ it. Everyone in that channel can read the
