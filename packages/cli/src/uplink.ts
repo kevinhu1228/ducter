@@ -4,7 +4,7 @@
 //   changed Wi-Fi leaves it half-open), and a tick that comes much later than it should means the
 //   computer slept, so the socket is redialled at once instead of waiting out the 45 s; a tick late
 //   by less than the home's own 45 s (this computer busy, or a short nap) only pings and looks again
-//   a few seconds later (D-PENDING-LINK, research/316: a late tick alone used to cut a live socket);
+//   a few seconds later (D994, research/316: a late tick alone used to cut a live socket);
 // - the hold: after a drop the worker keeps its sessions for 2 minutes and keeps what they say;
 //   back in time, the home reattaches them and gets what it missed; past the grace they close and
 //   the home resumes them by id later (as before D293).
@@ -16,7 +16,7 @@ export const DEAD_MS = 45_000;
 export const HOLD_MS = 120_000;
 /** A tick this much later than due: the computer was asleep, or too busy to run its timers. */
 const SLEPT_MS = 10_000;
-/** D-PENDING-LINK: after a late tick the home has this long to prove the socket is alive. */
+/** D994: after a late tick the home has this long to prove the socket is alive. */
 export const PROVE_MS = 5_000;
 /** What a hold keeps while the socket is down; past it, the grace ends early (the home resumes by id). */
 const HOLD_MAX_FRAMES = 5000;
@@ -136,7 +136,7 @@ export function createHold(o: { clock: Clock; expire(): void | Promise<void>; gr
 }
 
 /**
- * D-PENDING-LINK: the wait before the next dial: the backoff with "equal jitter" (half fixed, half
+ * D994: the wait before the next dial: the backoff with "equal jitter" (half fixed, half
  * random), so the workers of a home that just restarted don't all dial in the same second.
  */
 export function jittered(ms: number, rand: () => number = Math.random): number {
@@ -160,7 +160,7 @@ export function closeCause(e: { code?: number; reason?: string } | undefined, ou
 }
 
 /**
- * D-PENDING-LINK: one outage, said twice: once when the link goes (its cause and how long it had
+ * D994: one outage, said twice: once when the link goes (its cause and how long it had
  * been up) and once when it is back (how long it was down and how many dials it took), never a line
  * per retry (research/316: 2,039 of a worker log's 2,241 lines were retries, none with a time).
  */
@@ -191,7 +191,7 @@ export function createOutage(o: { clock: Pick<Clock, "now">; down(cause: string,
 }
 
 /**
- * D-PENDING-LINK: every line this process writes to a log file starts with its ISO time (a worker's
+ * D994: every line this process writes to a log file starts with its ISO time (a worker's
  * stdout and stderr under launchd or systemd go to a file that had none). Wraps `write` in place.
  */
 export function stampLines(stream: { write(c: unknown, ...rest: unknown[]): boolean }, now: () => Date = () => new Date()): void {
@@ -222,7 +222,7 @@ export function stampConsole(c: Pick<Console, "log" | "info" | "warn" | "error">
 }
 
 /**
- * D-PENDING-LINK: how long a dial may take to open. Bun's WebSocket has no deadline of its own: a
+ * D994: how long a dial may take to open. Bun's WebSocket has no deadline of its own: a
  * proxy or middlebox that takes the TCP connection and never answers the upgrade left the worker
  * "connecting" with nothing in its log (research/316, measured: still CONNECTING after 3 s, no error).
  */

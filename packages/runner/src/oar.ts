@@ -1138,7 +1138,7 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
       // as root at all: its own words, at once, instead of a process that exits under a first turn.
       const refusal = rootRefusal(spec.harness, (opts.uid ?? (() => process.getuid?.()))());
       if (refusal) throw new Error(refusal);
-      // D-PENDING-LINK: each step timed, so a slow start says where its time went (research/316).
+      // D994: each step timed, so a slow start says where its time went (research/316).
       const steps: OpenStep[] = [];
       let at = performance.now();
       const step = (name: string) => {

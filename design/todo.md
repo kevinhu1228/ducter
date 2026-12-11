@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## The worker link, after D-PENDING-LINK (research/316 §6)
+## The worker link, after D994 (research/316 §6)
 - **Read the next slow start's `open` line.** If Codex's `open (resume)` is the long step again, measure
   `thread/resume` against the size of `~/.codex/thread_history_*.sqlite` (with the author's yes) and
   take a deadline for Codex's open to OAR upstream (P5). Trigger: the next `[runner] … session start

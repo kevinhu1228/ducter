@@ -59,7 +59,7 @@ export interface WorkerHostOptions {
   abilities?: { set(id: "web" | "computer", on: boolean): Promise<{ ok: boolean; reason?: string; detail?: string }> };
   /** D539: the keys Ducter keeps on this computer (key-shelf.ts): its ops, a session's keyRefs, and what a task's events never carry up. */
   keys?: import("@ducter/protocol/src/key-shelf.ts").KeyShelf;
-  /** D-PENDING-LINK: a line for this computer's own log (the worker's stamped stdout); none in tests unless given. */
+  /** D994: a line for this computer's own log (the worker's stamped stdout); none in tests unless given. */
   log?(line: string): void;
   /** Test seam: the clock a start's own steps are measured with (default performance.now). */
   now?(): number;
@@ -221,7 +221,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     async start(a) {
       // D539: the keys this task holds here go into its environment here; the home never sent a value.
       const spec = rewriteMcp(a.spec, o.mainBase, o.deviceToken);
-      // D-PENDING-LINK: what this start did and how long each step took, in this computer's log and
+      // D994: what this start did and how long each step took, in this computer's log and
       // back to the home with the answer (research/316: a 9-minute resume said nothing anywhere).
       const t0 = now();
       const what = `${String(a.spec?.harness ?? "?")}${a.spec?.resumeSessionId ? " resume" : ""}`;

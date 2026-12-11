@@ -111,7 +111,7 @@ type Handlers = { open(ws: any): void; close(ws: any, code?: number, reason?: st
 export const PING_MS = 15_000;
 export const DEAD_MS = 45_000;
 /**
- * D-PENDING-LINK (research/316): the largest frame the home's sockets take. Bun's default is 16 MB,
+ * D994 (research/316): the largest frame the home's sockets take. Bun's default is 16 MB,
  * and a bigger frame closes the socket (1006 "Received too big message"): a worker's answer to
  * `shown` (a file up to MEDIA_LIMITS.bytes, 25 MB, sent as base64) or `wbFetch` (WB_FETCH_CAP,
  * 16 MB, base64) cut its own link, and the retry cut it again. Room for the largest, as base64 in JSON.
@@ -240,7 +240,7 @@ export function createWorkers(opts: {
   holdMs?: number;
   /** D809: what a worker sees of the conversations handed to Ducter there (its hello, then a `handovers` frame per change). */
   onHandovers?: (deviceId: string, items: unknown) => void;
-  /** D-PENDING-LINK: a line for the home's own log when a worker's link comes or goes (default console.log). */
+  /** D994: a line for the home's own log when a worker's link comes or goes (default console.log). */
   log?: (line: string) => void;
 }): Workers {
   const say = opts.log ?? ((line: string) => console.log(line));
@@ -428,7 +428,7 @@ export function createWorkers(opts: {
       close(ws, code, reason) {
         const entry = live.get(ws.data.device.id);
         if (entry?.ws !== ws) return;
-        // D-PENDING-LINK (research/316): the home's journal said nothing of a worker's link.
+        // D994 (research/316): the home's journal said nothing of a worker's link.
         const upFor = Date.parse(ws.data.since);
         say(`[workers] ${ws.data.device.name}: link closed (${code ?? "?"}${reason ? ` ${reason}` : ""}) after ${Number.isFinite(upFor) ? spanText(now().getTime() - upFor) : "?"}`);
         live.delete(ws.data.device.id);

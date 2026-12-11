@@ -1141,12 +1141,12 @@ export interface HarnessSession {
   /** D782: the slash commands a session announced itself when it started (Claude Code's
    *  system/init `slash_commands`, names only), undefined until it has. Not ACP's (that is `commands`). */
   announced?(): NativeEntry[] | undefined;
-  /** D-PENDING-LINK: how long each step of this session's start took, in order (where it started:
+  /** D994: how long each step of this session's start took, in order (where it started:
    *  the home's own runtime, or a worker's, said back with its answer). Absent from an older worker. */
   openSteps?: OpenStep[];
 }
 
-/** D-PENDING-LINK: one step of a session's start and how long it took. */
+/** D994: one step of a session's start and how long it took. */
 export interface OpenStep {
   step: string;
   ms: number;

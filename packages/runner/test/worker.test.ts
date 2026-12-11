@@ -758,7 +758,7 @@ test("the worker closes an orphan session the home names with a string id, and a
   expect(sent.find((f) => f.id === "orphan:k1")).toEqual({ t: "res", id: "orphan:k1", ok: true, result: {} });
 });
 
-// D-PENDING-LINK: a start says its own steps, in this computer's log and back to the home.
+// D994: a start says its own steps, in this computer's log and back to the home.
 test("a start on the worker logs its steps and durations and sends them back with its answer", async () => {
   const sent: any[] = [];
   const lines: string[] = [];
@@ -775,7 +775,7 @@ test("a start on the worker logs its steps and durations and sends them back wit
   expect(lines.at(-1)).toBe("session start (codex) failed after 30 s: codex did not answer");
 });
 
-// D-PENDING-LINK: the next slow start explains itself in the task's Log: the home's steps and the
+// D994: the next slow start explains itself in the task's Log: the home's steps and the
 // worker's own (its runtime, its agent's install, the open), as one raw line no transcript shows.
 test("a session start on a worker leaves one Log line with the home's steps and the worker's", async () => {
   const seen = { options: [] as any[] };

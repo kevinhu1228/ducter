@@ -273,7 +273,7 @@ test("D520: the home's signed word on a device: live, revoked or unknown, over t
   expect((await fetch(`${base}${STANDING_PATH}?n=${nonce}`, { headers: remote })).status).toBe(400);
 });
 
-// D-PENDING-LINK (research/316): the home's own log says when a worker's link comes and goes, and why.
+// D994 (research/316): the home's own log says when a worker's link comes and goes, and why.
 test("the home logs a worker's connect, its replacement and its close with the code and how long it was up", () => {
   const lines: string[] = [];
   let at = Date.parse("2026-12-11T00:00:00Z");

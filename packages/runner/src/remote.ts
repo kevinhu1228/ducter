@@ -144,7 +144,7 @@ function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string
     : {};
   return {
     ...asks,
-    // D-PENDING-LINK: the worker's own steps of this start (a worker before it says none).
+    // D994: the worker's own steps of this start (a worker before it says none).
     ...(Array.isArray(init.steps) ? { openSteps: init.steps.filter((x): x is OpenStep => !!x && typeof x.step === "string" && typeof x.ms === "number") } : {}),
     get id() {
       return id;

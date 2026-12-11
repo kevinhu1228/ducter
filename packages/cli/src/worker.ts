@@ -209,7 +209,7 @@ export async function cmdWorker(o: {
   if (!saved) return console.log(t("worker.usage")), 2;
   // D347: joined; the service keeps it running from here (this process doesn't stay connected).
   if (args.service && o.installService) return o.installService();
-  // D-PENDING-LINK: under a service its output is a log file: every line from here on says when.
+  // D994: under a service its output is a log file: every line from here on says when.
   if (!process.stdout.isTTY) stampLines(process.stdout as unknown as { write(c: unknown, ...r: unknown[]): boolean });
   if (!process.stderr.isTTY) stampLines(process.stderr as unknown as { write(c: unknown, ...r: unknown[]): boolean });
   if (!process.stdout.isTTY || !process.stderr.isTTY) stampConsole();
@@ -516,7 +516,7 @@ async function stayConnected(
 ): Promise<number> {
   let backoff = 1000;
   let announced = false;
-  // D-PENDING-LINK: one line when the link goes, one when it is back (research/316).
+  // D994: one line when the link goes, one when it is back (research/316).
   const outage = createOutage({
     clock: realClock,
     down: (cause, upFor) => console.log(style.dim(t("worker.down", { url: s.url, cause, up: upFor ?? "-" }))),
@@ -543,7 +543,7 @@ async function stayConnected(
     const outcome = await new Promise<"closed" | "refused" | "app">((resolve) => {
       const ws = new WebSocket(`${wsBase(s.url)}/worker`, { headers: { authorization: `Bearer ${s.token}` } } as any);
       current = ws;
-      // D-PENDING-LINK: a dial that never opens is given up after DIAL_MS (it closes; the loop dials again).
+      // D994: a dial that never opens is given up after DIAL_MS (it closes; the loop dials again).
       const opened = dialDeadline({
         clock: realClock,
         giveUp: () => {
@@ -639,7 +639,7 @@ async function stayConnected(
       return EXIT_REFUSED;
     }
     if (switching) continue;
-    // D-PENDING-LINK: no line per retry (the outage said it once); the wait is jittered.
+    // D994: no line per retry (the outage said it once); the wait is jittered.
     await Bun.sleep(jittered(backoff));
     backoff = Math.min(backoff * 2, 30_000);
   }

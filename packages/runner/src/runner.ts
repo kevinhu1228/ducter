@@ -153,7 +153,7 @@ export interface RunnerExt extends Runner {
 const RECALL_MS = 6_000;
 /** D985: the wait before a session refused for want of Ducter's tools is started once more. */
 const TOOLS_RETRY_MS = 5_000;
-/** D-PENDING-LINK: a session start this long or longer is also said in the home's own log. */
+/** D994: a session start this long or longer is also said in the home's own log. */
 export const OPEN_SLOW_MS = 30_000;
 /** D339: how long words wait for a stopped turn's end before they go anyway. */
 const STOP_SETTLE_MS = 15_000;
@@ -1105,7 +1105,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
 
   /** `waitMs`: how long each of the open's readbacks may take (D804); a resume waits RESUME_OPEN_MS unless told. */
   async function startSession(t: TaskRt, resume: boolean, waitMs?: number) {
-    // D-PENDING-LINK: each step of the start timed here, and the worker's (or this runtime's) own
+    // D994: each step of the start timed here, and the worker's (or this runtime's) own
     // steps beside them, in one Log line; a slow one also in the home's own log (research/316).
     const t0 = performance.now();
     await prepareSpec(t);
@@ -1161,7 +1161,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /**
-   * D-PENDING-LINK: how a session start went, step by step: always in the task's Log (a raw line no
+   * D994: how a session start went, step by step: always in the task's Log (a raw line no
    * transcript shows), and in the home's own log when it took OPEN_SLOW_MS or more or failed.
    * `start` is the whole harness start as seen here (on a worker: the round trip, its steps inside).
    */

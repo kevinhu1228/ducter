@@ -4807,7 +4807,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D228: the self-check's socket says the check string and closes; every other socket is Ducter's.
     websocket: {
       ...sockets,
-      // D-PENDING-LINK: a worker's largest answer fits in one frame (workers.ts WS_MAX_FRAME).
+      // D994: a worker's largest answer fits in one frame (workers.ts WS_MAX_FRAME).
       maxPayloadLength: WS_MAX_FRAME,
       open: (w) => ((w.data as { anywhereCheck?: boolean })?.anywhereCheck ? (w.send(anywhere.checkToken()), w.close(1000, "ok")) : sockets.open!(w)),
       message: (w, m) => ((w.data as { anywhereCheck?: boolean })?.anywhereCheck ? undefined : sockets.message(w, m)),

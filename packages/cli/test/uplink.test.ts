@@ -96,7 +96,7 @@ test("too much said during the grace ends it early rather than growing without b
   expect(expired).toBe(1);
 });
 
-// D-PENDING-LINK (research/316): a tick late by less than the home's own 45 s is not a verdict.
+// D994 (research/316): a tick late by less than the home's own 45 s is not a verdict.
 test("a tick 20 s late (a busy computer) pings and looks again instead of cutting a live socket", () => {
   const c = fakeClock();
   let pings = 0;

@@ -179,7 +179,7 @@ end could say why a link went.
 and C (a session left running with approvals off after the home asked to close it). All three are
 small and fixed here with tests; none changes the wire format.
 
-## 5. What this change does (D-PENDING-LINK)
+## 5. What this change does (D994)
 
 1. Every line the worker writes under a service starts with its ISO time (stdout, stderr, the
    console and Bun's own warnings).
