@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.211 - 2026-12-12
+
+<!-- whats-new
+zh: 任务在另一台电脑上卡住时会自己接着做
+zh: 伙伴问你的事，你说过的就替你答
+en: A task stuck starting on another computer carries on by itself
+en: Your partner's questions you already answered are answered for you
+-->
+
+**Tasks**
+- A task that takes too long to pick up its last session on another computer carries on in a new session from its saved progress, instead of failing and starting the same slow pickup again.
+
+**Answered as you said**
+- Your partner's own plain questions, not only a task's, are answered from what you already said, quoting your words; you can take an answer back, and your partner goes by your own answer then.
+
+**Autos**
+- A team's sync Auto wakes only when something is new, and syncs only the Autos already kept in its repository.
+
+**Site**
+- The agents on the home page keep each one's own shape and read the same size.
+
 ## 0.1.210 - 2026-12-11
 
 <!-- whats-new
