@@ -132,6 +132,8 @@ export interface ChannelDoorDeps {
   pushNeed?: (taskId: string, at: { dir: string; branch: string }) => Promise<string | undefined>;
   /** D974: the computer the run's task works on, by its name; undefined for this home. */
   computer?: (taskId: string) => string | undefined;
+  /** D993: whether the run's computer is connected now (undefined: not known, e.g. the home itself). */
+  reachable?: (taskId: string) => boolean | undefined;
   /** D974: the person's time zone, for the time of the last report said in the thread. */
   zone?: () => string | undefined;
   /** D974: timers (the fake clock in tests). */
@@ -189,8 +191,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", standin: "{owner} 的 Ducter 按 {owner} 说过的回：{answer}（{owner} 说过：「{quote}」）", standinPrivate: "{owner} 的 Ducter 按 {owner} 之前说过的回：{answer}", ownerless: "负责人", hold: "先不用", down: "我在 {computer} 上跑，它现在没响应；它一醒我就接着。", downHeld: "我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。", downHere: "跑这件事的会话现在起不来；一起来我就接着，你刚问的我记着。", toolsDown: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经告诉 {owner} 了。", toolsDownNoOwner: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经报上去了。", lastSaid: "{summary}（上次 {time}）", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、", stStep: "阶段：{x}", stNow: "现在：{x}", stWait: "在等：{x}", stLinks: "链接：", stDone: "做完了：{x}", stAt: "（{time} 更新）", waitOwner: "{owner} 在 Ducter 里确认", waitReply: "回复：{q}", busy: "还在做，你的消息看到了。", busyNow: "还在做，你的消息看到了。现在：{now}（{time}）" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", standin: "{owner}'s Ducter, going by what {owner} said: {answer} ({owner} said: “{quote}”)", standinPrivate: "{owner}'s Ducter, going by what {owner} said before: {answer}", ownerless: "The owner", hold: "Not now", down: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back.", downHeld: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back, and I've kept what you just asked.", downHere: "The session doing this can't start right now; I'll carry on as soon as it does, and I've kept what you just asked.", toolsDown: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and {owner} has been told.", toolsDownNoOwner: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and it has been reported.", lastSaid: "{summary} (as of {time})", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", ", stStep: "Step: {x}", stNow: "Now: {x}", stWait: "Waiting on: {x}", stLinks: "Links:", stDone: "Done: {x}", stAt: "(updated {time})", waitOwner: "{owner} to confirm in Ducter", waitReply: "a reply: {q}", busy: "Still on it; I've seen your message.", busyNow: "Still on it; I've seen your message. Now: {now} (as of {time})" },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", standin: "{owner} 的 Ducter 按 {owner} 说过的回：{answer}（{owner} 说过：「{quote}」）", standinPrivate: "{owner} 的 Ducter 按 {owner} 之前说过的回：{answer}", ownerless: "负责人", hold: "先不用", down: "我在 {computer} 上跑，它现在没响应；它一醒我就接着。", downHeld: "我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。", downHere: "跑这件事的会话现在起不来；一起来我就接着，你刚问的我记着。", waking: "正在 {computer} 上把会话接上，接上就回你。", wakingHere: "正在把跑这件事的会话接上，接上就回你。", toolsDown: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经告诉 {owner} 了。", toolsDownNoOwner: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经报上去了。", lastSaid: "{summary}（上次 {time}）", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、", stStep: "阶段：{x}", stNow: "现在：{x}", stWait: "在等：{x}", stLinks: "链接：", stDone: "做完了：{x}", stAt: "（{time} 更新）", waitOwner: "{owner} 在 Ducter 里确认", waitReply: "回复：{q}", busy: "还在做，你的消息看到了。", busyNow: "还在做，你的消息看到了。现在：{now}（{time}）" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", standin: "{owner}'s Ducter, going by what {owner} said: {answer} ({owner} said: “{quote}”)", standinPrivate: "{owner}'s Ducter, going by what {owner} said before: {answer}", ownerless: "The owner", hold: "Not now", down: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back.", downHeld: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back, and I've kept what you just asked.", downHere: "The session doing this can't start right now; I'll carry on as soon as it does, and I've kept what you just asked.", waking: "Bringing my session back up on {computer}; I'll answer as soon as it's up.", wakingHere: "Bringing the session doing this back up; I'll answer as soon as it's up.", toolsDown: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and {owner} has been told.", toolsDownNoOwner: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and it has been reported.", lastSaid: "{summary} (as of {time})", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", ", stStep: "Step: {x}", stNow: "Now: {x}", stWait: "Waiting on: {x}", stLinks: "Links:", stDone: "Done: {x}", stAt: "(updated {time})", waitOwner: "{owner} to confirm in Ducter", waitReply: "a reply: {q}", busy: "Still on it; I've seen your message.", busyNow: "Still on it; I've seen your message. Now: {now} (as of {time})" },
 };
 /** The first line of some words, short: what a status line says of a question. */
 const firstLine = (x: string) => {
@@ -433,7 +435,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   const milestoneSaid = new Map<string, string>();
   /** Where each run's session stands (from its task_state), and whether this outage was said. */
   const residency = new Map<string, string>();
-  const down = new Map<string, { said: boolean; timers: unknown[]; /** The status post's 在等 this outage set (cleared when it ends). */ wait?: string }>();
+  const down = new Map<string, { said: boolean; timers: unknown[]; /** The status post's 在等 this outage set (cleared when it ends). */ wait?: string; /** The last report this outage already put in the thread (D992: never twice). */ last?: string }>();
   /** A word to the run said to someone else (D953's "others" in the binding's fields) asks it nothing. */
   const toOthers = (text: string) => /"addressed":\s*"others"/.test(text);
   /** The seq of the last word in the thread that reached the run and no line of it answered yet. */
@@ -485,7 +487,8 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   };
   /**
    * The run's computer can't bring its session up: once per outage, one honest line, and with a word
-   * waiting, the last report as its answer. A later word in the same outage hears the last report alone.
+   * waiting, the last report as its answer. A later word in the same outage hears the last report alone,
+   * and only when it is newer than the one already in the thread (D992).
    */
   const downInThread = async (taskId: string, o: { computer?: string; word?: boolean; tools?: boolean } = {}) => {
     const t = tasks.get(taskId);
@@ -501,11 +504,21 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const computer = d.computer?.(taskId) ?? o.computer;
       // D985: its session came up without Ducter's tools (twice): said as that, never as a computer asleep.
       const owner = d.owner?.(t.helper);
-      const first = o.tools && computer ? (owner ? W.toolsDown.replace("{owner}", owner) : W.toolsDownNoOwner).replace("{computer}", computer) : computer ? (held ? W.downHeld : W.down).replace("{computer}", computer) : held ? W.downHere : undefined;
+      // D993: a parked session being brought back on a computer that is connected (provisioning) is not a computer that isn't answering
+      // (hel 2026-12-11: M3 was online; its session took 9 minutes to come back and the thread heard 没响应).
+      const waking = !o.tools && residency.get(taskId) === "provisioning" && d.reachable?.(taskId) === true;
+      const first = waking ? (computer ? W.waking.replace("{computer}", computer) : W.wakingHere) : o.tools && computer ? (owner ? W.toolsDown.replace("{owner}", owner) : W.toolsDownNoOwner).replace("{computer}", computer) : computer ? (held ? W.downHeld : W.down).replace("{computer}", computer) : held ? W.downHere : undefined;
       if (!first) return;
       st.said = true;
       line = last ? `${first}\n${last}` : first;
-    } else line = o.word ? last : undefined;
+      if (last) st.last = last;
+    } else {
+      // D992 (hel 2026-12-11 00:25–00:28, mem-release): four of the owner's touches in one outage (an
+      // :ok:, 「确认 go ga」, a second :ok:, an :eyes: taken back) each got the same last report again.
+      // The thread already shows it: a later word hears it only if the run has said something new.
+      line = o.word && last && last !== st.last ? last : undefined;
+      if (line) st.last = line;
+    }
     if (!line) return;
     // D981: with no word waiting it is where the run stands: the status post.
     st.wait = held ? line.split("\n")[0] : line;

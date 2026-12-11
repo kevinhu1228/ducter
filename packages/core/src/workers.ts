@@ -3,7 +3,7 @@
 // request/response + session-frame transport (WorkerLink) that the runner uses to place tasks
 // on a worker (runner/src/remote.ts; design/system.md "Workers").
 import type { ServerWebSocket } from "bun";
-import type { WorkerInfo, WorkerLink, WorkerLinks, WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
+import { spanText, type WorkerInfo, type WorkerLink, type WorkerLinks, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import type { Device } from "./auth.ts";
 import type { DeviceVia, ReachWay } from "@ducter/protocol/src/reach.ts";
 import { parseResources, resourcesMoved } from "@ducter/protocol/src/resources.ts";
@@ -99,7 +99,7 @@ export interface Workers extends WorkerLinks {
   ways(frame: { t: "ways"; ways: ReachWay[]; key?: string; fp?: string }): void;
   websocket: {
     open(ws: ServerWebSocket<WorkerSocketData>): void;
-    close(ws: ServerWebSocket<WorkerSocketData>): void;
+    close(ws: ServerWebSocket<WorkerSocketData>, code?: number, reason?: string): void;
     message(ws: ServerWebSocket<WorkerSocketData>, raw: string | Buffer): void;
   };
   stop(): void;
@@ -110,6 +110,14 @@ type Handlers = { open(ws: any): void; close(ws: any, code?: number, reason?: st
 /** D293: every socket is pinged this often, and closed when nothing came from it for DEAD_MS. */
 export const PING_MS = 15_000;
 export const DEAD_MS = 45_000;
+/**
+ * D994 (research/316): the largest frame the home's sockets take. Bun's default is 16 MB,
+ * and a bigger frame closes the socket (1006 "Received too big message"): a worker's answer to
+ * `shown` (a file up to MEDIA_LIMITS.bytes, 25 MB, sent as base64) or `wbFetch` (WB_FETCH_CAP,
+ * 16 MB, base64) cut its own link, and the retry cut it again. Room for the largest, as base64 in JSON.
+ */
+export const WS_MAX_FRAME = 64 * 1024 * 1024;
+
 /** Close code for a socket that stopped answering. */
 export const CLOSE_SILENT = 4408;
 
@@ -184,7 +192,7 @@ export function splitSockets(
     close: (ws, code, reason) => {
       alive.forget(ws);
       withDevice.delete(ws);
-      return isWorker(ws) ? workers.websocket.close(ws) : client.close(ws, code, reason);
+      return isWorker(ws) ? workers.websocket.close(ws, code, reason) : client.close(ws, code, reason);
     },
     message: (ws, m) => (alive.heard(ws), isWorker(ws) ? workers.websocket.message(ws, m) : client.message(ws, m)),
     pong: (ws) => alive.touch(ws),
@@ -232,7 +240,10 @@ export function createWorkers(opts: {
   holdMs?: number;
   /** D809: what a worker sees of the conversations handed to Ducter there (its hello, then a `handovers` frame per change). */
   onHandovers?: (deviceId: string, items: unknown) => void;
+  /** D994: a line for the home's own log when a worker's link comes or goes (default console.log). */
+  log?: (line: string) => void;
 }): Workers {
+  const say = opts.log ?? ((line: string) => console.log(line));
   const now = opts.now ?? (() => new Date());
   type Live = { ws: ServerWebSocket<WorkerSocketData>; hello?: WorkerHello };
   const live = new Map<string, Live>();
@@ -407,15 +418,19 @@ export function createWorkers(opts: {
         live.set(ws.data.device.id, { ws });
         sleeping.delete(ws.data.device.id);
         if (old) {
+          say(`[workers] ${ws.data.device.name}: a new connection replaced the one open since ${old.ws.data.since}`);
           old.ws.close(4000, "replaced");
           // D293: the same worker on a new socket (it changed networks before the old one died):
           // its sessions wait for the hello, which says which it still has.
           away(stateFor(ws.data.device));
         }
       },
-      close(ws) {
+      close(ws, code, reason) {
         const entry = live.get(ws.data.device.id);
         if (entry?.ws !== ws) return;
+        // D994 (research/316): the home's journal said nothing of a worker's link.
+        const upFor = Date.parse(ws.data.since);
+        say(`[workers] ${ws.data.device.name}: link closed (${code ?? "?"}${reason ? ` ${reason}` : ""}) after ${Number.isFinite(upFor) ? spanText(now().getTime() - upFor) : "?"}`);
         live.delete(ws.data.device.id);
         gone.set(ws.data.device.id, { lastSeen: now().toISOString(), asleep: sleeping.delete(ws.data.device.id), ...(entry.hello ? { hello: entry.hello } : {}) });
         away(stateFor(ws.data.device));
@@ -438,6 +453,7 @@ export function createWorkers(opts: {
           if (res) (entry.hello.resources = res), shownRes.set(ws.data.device.id, res);
           else delete entry.hello.resources;
           gone.delete(ws.data.device.id);
+          say(`[workers] ${ws.data.device.name}: connected${typeof f.version === "string" ? ` (${f.version})` : ""}${ws.data.via?.kind ? ` via ${ws.data.via.kind}` : ""}`);
           const restarted = typeof f.boot === "string" && st.boot !== undefined ? st.boot !== f.boot : st.version !== undefined && typeof f.version === "string" && st.version !== f.version;
           st.boot = typeof f.boot === "string" ? f.boot : undefined;
           st.version = typeof f.version === "string" ? f.version : undefined;

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { docAsk, prLink, readBack, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
 import { PUSH_ALLOW_ENV, UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
-import type { CoreApi, HarnessEvent, HarnessPort, HarnessSession, MoveBehind, Runner, SendFile, SendImage, SessionSpec } from "@ducter/protocol/src/internal.ts";
+import { spanText, stepsText, type CoreApi, type HarnessEvent, type HarnessPort, type HarnessSession, type MoveBehind, type OpenStep, type Runner, type SendFile, type SendImage, type SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
 import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@ducter/protocol/src/harness-facts.ts";
 import { createOarHarnessPort, INVENTORY_MS, toolsDown } from "./oar.ts";
@@ -153,6 +153,8 @@ export interface RunnerExt extends Runner {
 const RECALL_MS = 6_000;
 /** D985: the wait before a session refused for want of Ducter's tools is started once more. */
 const TOOLS_RETRY_MS = 5_000;
+/** D994: a session start this long or longer is also said in the home's own log. */
+export const OPEN_SLOW_MS = 30_000;
 /** D339: how long words wait for a stopped turn's end before they go anyway. */
 const STOP_SETTLE_MS = 15_000;
 /** D282: how much of a task's own history a switch to another agent carries (the rest is in the Log). */
@@ -1103,7 +1105,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
 
   /** `waitMs`: how long each of the open's readbacks may take (D804); a resume waits RESUME_OPEN_MS unless told. */
   async function startSession(t: TaskRt, resume: boolean, waitMs?: number) {
+    // D994: each step of the start timed here, and the worker's (or this runtime's) own
+    // steps beside them, in one Log line; a slow one also in the home's own log (research/316).
+    const t0 = performance.now();
     await prepareSpec(t);
+    const prepared = performance.now();
     // D156: its agent is being updated on this machine: start once the updater is done (at most 15 min).
     for (const end = Date.now() + 15 * 60_000; harnessHold.has(t.spec.harness) && !t.ops.device && Date.now() < end; ) await Bun.sleep(1000);
     let spec: SessionSpec = resume && t.sessionId ? { ...t.spec, resumeSessionId: t.sessionId } : t.spec;
@@ -1123,9 +1129,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     const go = () => t.ops.harness.start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
     let session: HarnessSession;
+    const asked = performance.now();
     try {
       session = await go();
     } catch (err) {
+      openSlow(t, { resume: !!spec.resumeSessionId, prepare: prepared - t0, wait: asked - prepared, start: performance.now() - asked, error: String((err as Error)?.message ?? err) });
       // D985: its agent refused a session without Ducter's own tools (Codex's required
       // server didn't come up: a computer just restarted, its link to the home still settling). Once
       // more after a short wait; a second refusal is the start's failure, never a session run blind.
@@ -1135,6 +1143,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (t.dropped || disposed) throw err;
       session = await go();
     }
+    openSlow(t, { resume: !!spec.resumeSessionId, prepare: prepared - t0, wait: asked - prepared, start: performance.now() - asked, steps: session.openSteps });
     t.session = session;
     // The launch grant decides before start; the negotiated transport confirms it now.
     const degraded = ("acp" in session ? (session as import("./acp.ts").AcpSession).acp.degraded : core.tasks.get(t.id)?.acp?.degraded) ?? [];
@@ -1149,6 +1158,21 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // D293: its worker dropped and holds the session for a while (away), or came back with it (back).
     session.onLink?.((s) => (t.session === session ? (s === "away" ? linkAway(t) : linkBack(t)) : undefined));
     void pump(t, session);
+  }
+
+  /**
+   * D994: how a session start went, step by step: always in the task's Log (a raw line no
+   * transcript shows), and in the home's own log when it took OPEN_SLOW_MS or more or failed.
+   * `start` is the whole harness start as seen here (on a worker: the round trip, its steps inside).
+   */
+  function openSlow(t: TaskRt, o: { resume: boolean; prepare: number; wait: number; start: number; steps?: OpenStep[]; error?: string }) {
+    const ms = Math.round(o.prepare + o.wait + o.start);
+    const here: OpenStep[] = [{ step: "prepare", ms: Math.round(o.prepare) }, ...(o.wait >= 1 ? [{ step: "agent update", ms: Math.round(o.wait) }] : []), { step: t.ops.device ? `start on ${t.ops.device.name}` : "start", ms: Math.round(o.start) }];
+    const device = t.ops.device ? { device: t.ops.device.id } : {};
+    logEvent(t, { role: "system", from: "runner", raw: { open: { ms, resume: o.resume, harness: t.spec.harness, steps: here, ...(o.steps?.length ? { inside: o.steps } : {}), ...device, ...(o.error ? { failed: preview(o.error, 300) } : {}) } } });
+    if (ms < OPEN_SLOW_MS && !o.error) return;
+    const inside = o.steps?.length ? ` (${stepsText(o.steps)})` : "";
+    console.log(`[runner] ${t.id} ${t.spec.harness}${o.resume ? " resume" : ""} session start ${o.error ? "failed after" : "took"} ${spanText(ms)}: ${stepsText(here)}${inside}${o.error ? `: ${preview(o.error, 200)}` : ""}`);
   }
 
   /**

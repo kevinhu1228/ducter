@@ -456,6 +456,14 @@ the rules are pure functions in `apps/web/src/follow.ts` and `apps/desktop/inter
 - **At the end, it follows.** Within 80pt of the end the conversation follows what comes: a new
   row glides up; a picture loading, a card or a living message growing, the phone's keyboard opening
   keep the end. Only scrolling *up* lets go. Sending always goes to the end.
+- **Typing never moves the bubbles (D995, #528).** The conversation stands on the
+  composer, so the composer's words decide where the bubbles sit. The words are measured on a twin
+  out of the page's flow, never by collapsing the box (a collapse clamped the conversation's scroll
+  and left it off the end). The box grows with what is typed and shrinks only when the words got
+  shorter (a deletion, a cut, an undo), when they are set from outside (sent, a draft brought back)
+  or when the person leaves the box; an IME's commit (Pinyin's 我们 for wo men, a voice draft) is
+  measured against the words before it began, so it never shrinks the box it just grew. A keystroke
+  redraws the composer alone, and the draft turning empty or not redraws only the hello.
 - **Scrolled up, it stays.** Nothing moves under the reader's eye. Over the composer a clay pebble
   is the way back: round with the drawn arrow when the reader is more than about a screen up
   (**回到最新 / Jump to latest**); when the partner said something meanwhile, it widens to

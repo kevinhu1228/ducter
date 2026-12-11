@@ -93,7 +93,7 @@ import { DEFAULT_PARTNER, channelOf, isOtherChannel } from "@ducter/protocol/src
 import { asSeenBy, createWhose, defaultSpine, partnerView } from "./partner-view.ts";
 import { createGate, openDeviceAuth, type DeviceAuth } from "./auth.ts";
 import { handleDoorbell } from "./doorbell.ts";
-import { createWorkers, deviceRoutes, splitSockets, type Workers, type WorkerSocketData } from "./workers.ts";
+import { createWorkers, deviceRoutes, splitSockets, WS_MAX_FRAME, type Workers, type WorkerSocketData } from "./workers.ts";
 import { createPusher, inQuiet, openPushStore, type Pusher, type PushStore } from "./push.ts";
 import { offerRoom, quietGap } from "./quiet-gap.ts";
 import { createReviewCover } from "./review-cover.ts";
@@ -2087,6 +2087,14 @@ export function startCore(opts: CoreOptions = {}): Core {
       const dev = p && "device" in p ? p.device : undefined;
       if (!dev || dev === "local") return undefined;
       return devices.list().find((x) => x.id === dev || x.name === dev)?.name ?? dev;
+    },
+    // D993: connected now: its session is being brought back, not a computer that isn't answering.
+    reachable: (taskId) => {
+      const p = tasks.get(taskId)?.place;
+      const dev = p && "device" in p ? p.device : undefined;
+      if (!dev || dev === "local") return undefined;
+      const id = devices.list().find((x) => x.id === dev || x.name === dev)?.id ?? dev;
+      return !!workersRef?.link(id)?.online();
     },
     zone: () => settings.get().quiet?.tz ?? opts.work?.defaultZone,
     setTimer: (fn, ms) => clock.setTimeout(fn, ms),
@@ -4799,6 +4807,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D228: the self-check's socket says the check string and closes; every other socket is Ducter's.
     websocket: {
       ...sockets,
+      // D994: a worker's largest answer fits in one frame (workers.ts WS_MAX_FRAME).
+      maxPayloadLength: WS_MAX_FRAME,
       open: (w) => ((w.data as { anywhereCheck?: boolean })?.anywhereCheck ? (w.send(anywhere.checkToken()), w.close(1000, "ok")) : sockets.open!(w)),
       message: (w, m) => ((w.data as { anywhereCheck?: boolean })?.anywhereCheck ? undefined : sockets.message(w, m)),
       close: (w, code, reason) => ((w.data as { anywhereCheck?: boolean })?.anywhereCheck ? undefined : sockets.close!(w, code, reason)),
