@@ -1120,6 +1120,49 @@ export const HARNESS_FACTS: Record<HarnessId, HarnessFacts> = {
       value: { npm: "dimcode-alpha" },
       evidence: { kind: "DOCUMENTED", source: "OAR c8792876 community/dim/install.ts: the npm package `dimcode-alpha` (its latest dist-tag is the alpha, its only bin `dima`); docs/runtimes/dim.md Installation" },
     },
+  },  // D996: Bub through its ACP server (`bub acp`, the bub-acp-server plugin), OAR's community
+  // runtime (createBubRuntime from @botiverse/oar/community since 0.148.0; docs/runtimes/bub.md).
+  // Every fact below is read from OAR's adapter and docs (OAR verified it against the real `bub acp`
+  // with a scripted provider and DeepSeek's API, 2026-11-27); Ducter has not run it live. A task
+  // agent only (HARNESSES.bub), never the partner. Baseline bub 0.6.3.dev1 with bub-acp-server
+  // 0.1.0; OAR calls the versions evidence baselines, not a support range.
+  bub: {
+    harness: "bub",
+    root: { value: { as: "runs" }, evidence: { kind: "INFERRED", why: "Bub's docs and OAR's adapter have no root check; nothing refuses uid 0 (OAR 0.148.0 community/bub)" } },
+    toolSchema: { value: ["anthropic", "openai", "gemini"], evidence: { kind: "INFERRED", why: "Bub's models come from Republic's providers (anthropic, deepseek, gemini, openai, openrouter and more); OAR passes Ducter's tools through (bub.md Native concepts)" } },
+    version: { command: ["bub", "--version"], pattern: /^bub\s+(\d+\.\d+\.\d+\S*)$/m },
+    verified: { from: "0.6.3", to: "0.6.3" },
+    models: { value: {}, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md Models and effort: listModels is unsupported; the `model` config option lists BUB_MODEL, its fallbacks and the provider's listing" } },
+    windowKnob: { value: { via: "none", key: "", note: "the provider's own window; when it reports none, Bub says BUB_ACP_SERVER_CONTEXT_WINDOW_SIZE (default 128000), which Ducter never sets" }, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md Known gaps: Context window" } },
+    compactAtKnob: { value: { via: "none", key: "", note: "Bub keeps its tapes; OAR has no compaction for it" }, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md Known gaps: no compaction through OAR" } },
+    defaultCompactAt: { value: "Bub's own", evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md Known gaps" } },
+    preCompactHook: { value: { supported: false }, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 community/bub: no hook channel" } },
+    compactionEvents: { value: { started: false, ended: false }, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md Known gaps: no compaction through OAR" } },
+    contextReport: { value: "usage_update after each prompt (OAR contextUsage); the window is BUB_ACP_SERVER_CONTEXT_WINDOW_SIZE when the provider reports none", evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md High-level mapping: Usage; Known gaps: Context window" } },
+    toolSearch: { value: "Ducter's MCP through its stdio bridge (Bub refuses entries carrying env or headers); Bub names each tool mcp_<server>_<tool> behind its deferred tool loading, so the model may look one up first", evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md Session MCP servers" } },
+    resume: { value: { supported: true, how: "ACP session/resume, confirmed against session/list (an unlisted id or another cwd is refused); dispose detaches (detachOnDispose). Two sessions on one BUB_HOME can drop one from the index, and its resume is then refused" }, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md Open, resume and dispose; Known gaps: overlapping sessions" } },
+    browser: { value: "none Ducter drives; OAR maps no browser for Bub", evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 community/bub: no browser mapping" } },
+    nativeCommands: {
+      value: { discover: [], fixed: ["model", "effort"], hidden: [], how: "OAR has no Bub command or skill inventory; model and effort are the session's config options" },
+      evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md Models and effort; Known gaps" },
+    },
+    background: { value: { ownTurn: "unknown", how: "subagent events are Lody extensions the adapter does not read; attribution is opaque" }, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md High-level mapping: Subagents" } },
+    noTools: { value: { args: [] }, evidence: { kind: "INFERRED", why: "OAR 0.148.0 community/bub/options.js: disallowedTools refused; it is never a one-shot" } },
+    noWeb: { value: { how: "not offered: tool denial is refused, so it is never the partner", deny: [], args: [], rows: [] }, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 community/bub/options.js: disallowedTools refused before launch" } },
+    webLook: { value: { supported: false, how: "not offered: no session can be held to its web tools alone", args: [], rows: [] }, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 community/bub/options.js: disallowedTools and userConfiguration refused" } },
+    readOnly: { value: { how: "not possible: Bub's tools run without permission prompts, and tool denial and leaving the person's setup out are refused", tools: [] }, evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 community/bub/options.js: disallowedTools, userConfiguration, nativePermissions" } },
+    effort: {
+      value: { levels: ["auto", "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"], how: "the `reasoning_effort` config option (category thought_level), passed to the provider; whether a level works depends on the model", perModel: false, defaultListed: true },
+      evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md Models and effort" },
+    },
+    session: {
+      value: { steer: false, stopTask: false, queue: "volatile", attribution: "opaque" },
+      evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 docs/runtimes/bub.md: capabilities { queue: { durable: false }, attribution: \"opaque\" }; no steer and no task stop" },
+    },
+    channels: {
+      value: {},
+      evidence: { kind: "DOCUMENTED", source: "OAR 0.148.0 community/bub/install.js: Bub's own script installer (https://bub.build/install.sh --preset acp) into ~/.bub/.venv, linked at ~/.local/bin/bub; Ducter runs no updater for it" },
+    },
   },
 };
 
@@ -1433,5 +1476,6 @@ export const MCP_CALL_WAIT: Record<HarnessId, Fact<number>> = {
   opencode: { value: 50_000, evidence: { kind: "INFERRED", why: "no documented MCP call limit; kept under the shortest known (Codex's 60 s)" } },
   // D625: no documented MCP call limit; OAR's 30 s ACP request timeout is the protocol's, not
   // a tool call's, so the same 50 s bound as the other agents.
-  dim: { value: 50_000, evidence: { kind: "INFERRED", why: "no documented MCP call limit; kept under the shortest known (Codex's 60 s)" } },
+  dim: { value: 50_000, evidence: { kind: "INFERRED", why: "no documented MCP call limit; kept under the shortest known (Codex's 60 s)" } },  // D996: the same: Bub documents no MCP call limit.
+  bub: { value: 50_000, evidence: { kind: "INFERRED", why: "no documented MCP call limit; kept under the shortest known (Codex's 60 s)" } },
 };

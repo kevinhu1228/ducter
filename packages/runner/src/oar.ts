@@ -611,7 +611,7 @@ function piCommand(): { command: string; args: string[] } | undefined {
 export type RuntimeLoader = (harness: HarnessId, variant?: PiVariant) => Promise<Runtime | undefined>;
 
 /** D625: the community entry, loaded dynamically; OAR 0.138.0 exports `createDimRuntime`. */
-type CommunityModule = { createDimRuntime?: () => Runtime };
+type CommunityModule = { createDimRuntime?: () => Runtime; createBubRuntime?: () => Runtime };
 
 /**
  * D625: Dim's runtime out of the community entry, feature-detected. Undefined means this
@@ -624,8 +624,16 @@ export function dimRuntimeFrom(community: unknown): Runtime | undefined {
   return typeof make === "function" ? make() : undefined;
 }
 
+/** D996: Bub's runtime out of the community entry (OAR 0.148.0 exports `createBubRuntime`), feature-detected like Dim's. */
+export function bubRuntimeFrom(community: unknown): Runtime | undefined {
+  const make = (community as CommunityModule | undefined)?.createBubRuntime;
+  return typeof make === "function" ? make() : undefined;
+}
+
 /** D625: the one line a build without Dim's runtime says, in the runner and on its setup row. */
 export const DIM_COMING = "Dim needs an @botiverse/oar build that exports createDimRuntime; this Ducter build's runtime does not";
+/** D996: Bub's line, the same way. */
+export const BUB_COMING = "Bub needs an @botiverse/oar build that exports createBubRuntime; this Ducter build's runtime does not";
 
 /** Lazy per-runtime import. A failed load is retried next time, never cached. */
 const defaultLoader = async (
@@ -689,6 +697,11 @@ const defaultLoader = async (
     // is feature-detected, never fatal; the port's start() says the line.
     case "dim": {
       rt = dimRuntimeFrom(await (community ?? (() => import("@botiverse/oar/community")))().catch(() => undefined));
+      break;
+    }
+    // D996: Bub, the same community entry (0.148.0 exports `createBubRuntime`).
+    case "bub": {
+      rt = bubRuntimeFrom(await (community ?? (() => import("@botiverse/oar/community")))().catch(() => undefined));
       break;
     }
   }
@@ -1024,6 +1037,14 @@ export function adaptSpec(spec: SessionSpec, ctx0: { env?: Record<string, string
       if ((launchArgs ?? []).some((a) => a === "--model-config" || a.startsWith("--model-config="))) modelAllowed = false;
       break;
     }
+    case "bub":
+      // D996: Bub's ACP server refuses tool denial, both prompt channels (the refused map moves the
+      // prompt to the first message), launchArgs (its settings are BUB_* variables) and MCP entries
+      // carrying env or headers: Ducter's endpoint goes through the stdio bridge, as for Dim.
+      disallowed = [];
+      launchArgs = undefined;
+      mcpServers = bridged(mcpServers, ctx.dataDir).filter((m) => !("env" in m && m.env && Object.keys(m.env).length));
+      break;
   }
 
   if (spec.readOnly) {
@@ -1148,7 +1169,7 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
       };
       const rt = await load(spec.harness, piVariant(spec));
       step("runtime");
-      if (!rt) throw new Error(spec.harness === "dim" ? DIM_COMING : `harness ${spec.harness} is not supported`);
+      if (!rt) throw new Error(spec.harness === "dim" ? DIM_COMING : spec.harness === "bub" ? BUB_COMING : `harness ${spec.harness} is not supported`);
       const inst = await rt.installation?.({ env: harnessEnv(spec.harness, { env: opts.env, dataDir }) });
       step("installation");
       // D416: a copy OAR refuses (agy below its floor) says why, not "not installed".
@@ -1220,7 +1241,7 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
           // `configured` when one is set; that key is a real sign-in, so it counts (private research, 2026-11-26).
           const loggedIn = auth
             ? auth.kind === "logged_in" || (harness === "cursor" && auth.kind === "unknown" && !!harnessKey(dataDir, "CURSOR_API_KEY", opts.env ?? {}))
-            : harness === "deepseek-harness" ? !!dshSignIn(dataDir, opts.env ?? {}) : harness === "dim" ? true : (models?.length ?? 0) > 0;
+            : harness === "deepseek-harness" ? !!dshSignIn(dataDir, opts.env ?? {}) : harness === "dim" || harness === "bub" ? true : (models?.length ?? 0) > 0;
           out.push({ harness, installed: true, loggedIn, models });
         } catch {
           out.push({ harness, installed: false, loggedIn: false });

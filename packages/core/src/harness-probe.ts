@@ -57,6 +57,8 @@ export interface HarnessProbeEnv {
   cursorNode?: () => { version: string; via: "ducter" | "system" } | undefined;
   /** D625: does this build's @botiverse/oar/community export createDimRuntime? Default: the real check, cached. */
   dimRuntime?: () => Promise<boolean>;
+  /** D996: does it export createBubRuntime? Default: the real check, cached. */
+  bubRuntime?: () => Promise<boolean>;
   /** D416: a link that is there but points at nothing (default: the file system's). */
   dangling?: (p: string) => boolean;
   /** D549: the user id Ducter runs as here (default process.getuid; 0 is root). */
@@ -148,7 +150,7 @@ export function agentPaths(
   const exists = o.exists ?? existsSync;
   const add = (p: string | undefined | null) => (p && exists(p) ? p : undefined);
   if (h === "antigravity") return agyPaths(o);
-  const pinned: string | undefined = { cursor: env.OAR_CURSOR_BIN, devin: env.OAR_DEVIN_BIN, kimi: env.OAR_KIMI_BIN, opencode: env.OAR_OPENCODE_BIN, dim: env.OAR_DIM_BIN }[h as "cursor" | "devin" | "kimi" | "opencode" | "dim"];
+  const pinned: string | undefined = { cursor: env.OAR_CURSOR_BIN, devin: env.OAR_DEVIN_BIN, kimi: env.OAR_KIMI_BIN, opencode: env.OAR_OPENCODE_BIN, dim: env.OAR_DIM_BIN, bub: env.OAR_BUB_BIN }[h as "cursor" | "devin" | "kimi" | "opencode" | "dim" | "bub"];
   if (pinned) return [pinned];
   const cmd = HARNESS_FACTS[h].version.command[0]!;
   const onPath = o.which(cmd);
@@ -164,6 +166,9 @@ export function agentPaths(
     // D625: Dim's npm package puts `dima` on PATH; OAR also accepts the nightly's names.
     case "dim":
       return [...new Set([onPath, o.which("dim-nightly"), o.which("dimn")].filter((p): p is string => !!p))];
+    // D996: Bub's installer links ~/.local/bin/bub, which a service's PATH may not have.
+    case "bub":
+      return [...new Set([onPath, add(join(home, ".local", "bin", "bub"))].filter((p): p is string => !!p))];
     default:
       return [...new Set([onPath].filter((p): p is string => !!p))];
   }
@@ -227,6 +232,19 @@ export async function dimRuntimeAvailable(): Promise<boolean> {
     dimSeen = false;
   }
   return dimSeen;
+}
+
+let bubSeen: boolean | undefined;
+/** D996: whether this build can run Bub: `createBubRuntime` in `@botiverse/oar/community` (0.148.0), checked like Dim's. */
+export async function bubRuntimeAvailable(): Promise<boolean> {
+  if (bubSeen !== undefined) return bubSeen;
+  try {
+    const m = (await import("@botiverse/oar/community")) as { createBubRuntime?: unknown };
+    bubSeen = typeof m.createBubRuntime === "function";
+  } catch {
+    bubSeen = false;
+  }
+  return bubSeen;
 }
 
 /** One agent's copy on this machine, or undefined when it isn't there. */
@@ -546,6 +564,20 @@ export async function probeHarnesses(o: HarnessProbeEnv): Promise<DeviceHarness[
     if (v.code !== 0 || !HARNESS_FACTS.dim.version.pattern.test(v.out)) return { harness: "dim", installed: false, loggedIn: false };
     return { harness: "dim", installed: true, loggedIn: true };
   };
+  // D996: Bub, the same way. OAR needs its ACP plugin (`bub acp --help` describes the server), so a
+  // Bub without bub-acp-server isn't offered. Bub reads its keys from its own settings, which OAR
+  // can't ask about: presence is all this can say, and a missing key ends the first turn as auth.
+  const bub = async (): Promise<RawHarness> => {
+    const ready = await (o.bubRuntime ?? bubRuntimeAvailable)().catch(() => false);
+    if (!ready) return { harness: "bub", installed: false, loggedIn: false, trouble: { kind: "coming" } };
+    const bin = agentPaths("bub", { which: o.which, env, home, ...(o.exists ? { exists: o.exists } : {}) })[0];
+    if (!bin) return { harness: "bub", installed: false, loggedIn: false };
+    const v = await o.exec([bin, "--version"], 15_000);
+    if (v.code !== 0 || !HARNESS_FACTS.bub.version.pattern.test(v.out.trim())) return { harness: "bub", installed: false, loggedIn: false };
+    const acp = await o.exec([bin, "acp", "--help"], 15_000);
+    if (acp.code !== 0 || !/ACP agent/i.test(acp.out)) return { harness: "bub", installed: false, loggedIn: false };
+    return { harness: "bub", installed: true, loggedIn: true };
+  };
   const probes: [string, () => Promise<RawHarness>][] = [
     ["claude-code", claude],
     ["codex", codex],
@@ -557,6 +589,7 @@ export async function probeHarnesses(o: HarnessProbeEnv): Promise<DeviceHarness[
     ["kimi", kimi],
     ["opencode", opencode],
     ["dim", dim],
+    ["bub", bub],
   ];
   // D549 (research/225): an agent that refuses to run as root, on a computer where Ducter runs as
   // root, is there and may be signed in, but can't take a task here: said as trouble "root".

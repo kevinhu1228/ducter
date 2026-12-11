@@ -4506,7 +4506,6 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - **Phone and capability blocks handed on.** Research/205's 7 phone tasks and 3 capability blocks were real asks, but some had another way (another phone, the partner doing the step with its own connection, D446's hand-over). Give them a typed hand-over like a stall. *Trigger:* after D446's live check.
 - **A live run.** The ladder has run on fakes only. *Trigger:* the next release on the author's home: read `ducter repairs --weeks 1` a week later and compare with research/205's 0 of 3.
 - **D483 live checks.** On hel: a PR task's check-runs wait over a failed CI with a long log (fires, or tells the task), an expired wait (the task told, nothing asked by code), a review comment and CI's end on an owned PR (one message each look), and a resume in a Chinese-named worktree (the old Antigravity session comes back). *Trigger:* the next release on hel.
-- **OAR's directory identity upstream.** `patches/@botiverse%2Foar@0.124.0.patch` makes `sameDirectory` hold percent-encoded, file-URI and NFD spellings; ask OAR to take it and drop the patch. Verify agy's `session/list` spelling on hel (INFERRED from the task's diagnosis). *Trigger:* the next OAR bump (the patch is pinned to 0.124.0 and fails the install on another version).
 - **Owned beyond PRs.** `checkpoint.owns` takes pull requests only; an issue, a deploy, a release or a doc a task owns could wake it the same way. A routine's watch whose look can't be read still backs off silently (D245's rule); say it on the routine's card. *Trigger:* a live case of a task missing news about an issue or a release it owns, or a routine stuck on an unreadable look.
 - **Own comments.** A comment the task itself posted (as the person's gh account) wakes it once with its own words; Ducter can't tell it from the person's comment by the account. *Trigger:* a task woken by its own comments more than once a day in `ducter repairs` or the Log.
 
@@ -5002,8 +5001,11 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **A first open that times out.** It reads as `slow` and climbs D473's start ladder at the
   runtime's 30 s again. *Trigger:* a `slow` start (not a resume) in `ducter repairs`; then its retry
   waits `RESUME_OPEN_MS` too.
-- [ ] **OAR takes the wait upstream.** `openReadbackMs` lives in Ducter's patch to OAR 0.141.3.
-  *Trigger:* the next OAR upgrade; ask for the option there and drop the patch hunk.
+- [ ] **OAR takes the wait upstream.** `openReadbackMs` lives in Ducter's patch to OAR 0.148.0
+  (D996 ported it by hand: 0.148.0 moved the hunks' context). *Next:* a focused PR to OAR from the
+  wey-gu fork, failing test first (OAR keeps its open limits internal on purpose, so the PR says
+  why a host needs it: a long session's resume answers after 30 s). Drop the patch when it ships.
+  D483's `sameDirectory` hunk is already gone (D996: OAR fixed it at agy's listing).
 
 ## A review request while the covering Keep is paused, after the D806 review-offer decision (`task-sources.md`)
 
@@ -5303,3 +5305,5 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
   Working Memory as of a date, graph expand on memory ids, a stand-in's own sessions never captured).
 - **The replay grows:** every Auto run's owner questions are added to
   `packages/partner/eval/stand-in/cases.json` and rerun as Mem and models change.
+
+- **mygo 1.0 (D1001).** The Mac app runs mygo 0.11 with our fork's exit-copy fix. 1.0 builds each view once (a reactive tree); `mygo migrate-ui` would touch 231 files and leave 340 TODOs. Trigger: a quiet week after the first tagged release; start with one view (Settings) to measure, then decide.

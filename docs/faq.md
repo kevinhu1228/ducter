@@ -39,13 +39,15 @@ your partner. You need at least one. Your partner thinks with Claude Code; when 
 signed in, it picks the first that is of Codex, DeepSeek Harness and pi, so a server with just one
 of them works.
 
-**Devin CLI**, **Cursor** and **Dim** take any task, but they can never be your partner. Cursor
+**Devin CLI**, **Cursor**, **Dim** and **Bub** take any task, but they can never be your partner. Cursor
 runs through the SDK Ducter installs into its own folder when you add it from its card, and signs
 in with a cursor.com link (or a Cursor API key already in that computer's keys file). Dim comes
 from its own npm package (`npm install -g dimcode-alpha`): Ducter doesn't install it for you, and
 once `dima` is on that computer its card shows Dim. Dim signs in inside `dima` (`/login`, or
 `/connect` for a key), which Ducter can't see, so its card says it's ready once `dima` is there; a
-missing sign-in shows up on the first task. **Antigravity** takes any task too, through its own
+missing sign-in shows up on the first task. **Bub** takes any task the same way: install it with its
+own script (`curl -fsSL https://bub.build/install.sh | bash -s -- --preset acp`), set it up with
+`bub onboard` (a model provider and its API key), and its card shows Bub. **Antigravity** takes any task too, through its own
 command line, and is offered last: Ducter gives it a task when you name it, or when nothing else
 can. **Kimi Code CLI** and **OpenCode** take a task only when you ask for them by name: their terms
 keep those sign-ins to interactive use, so they never wait, wake on a timer or run a routine or a

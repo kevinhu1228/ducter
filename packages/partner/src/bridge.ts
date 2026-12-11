@@ -436,6 +436,7 @@ const HOSTS: Record<string, string> = {
   "copilot-cli": "Copilot CLI",
   opencode: "OpenCode",
   dim: "Dim",
+  bub: "Bub",
   pi: "pi",
 };
 
