@@ -57,6 +57,7 @@ export const reportToMainSchema = {
           // D939 (research/304 row 6): the brief says when (untrustedBrief); the task tools' budget is tight.
           repo_dir: { type: "string" },
           branch: { type: "string" },
+          later_pushes: { type: "boolean" },
         },
         required: ["id", "text", "blocking", "reversible"],
       },
@@ -234,6 +235,8 @@ export function normalizeReport(taskId: string, raw: any, o: { seenPicks?: Reado
         ...((q?.step === "branch_push" || q?.step === "pr_open") && typeof q?.repo_dir === "string" && q.repo_dir.trim() && typeof q?.branch === "string" && q.branch.trim()
           ? { repoDir: cut(q.repo_dir.trim(), 1000), branch: cut(q.branch.trim(), 200) }
           : {}),
+        // D1004: a push's Go asked to cover later pushes to the same branch (code holds the scope).
+        ...(q?.step === "branch_push" && q?.later_pushes === true ? { laterPushes: true as const } : {}),
       }))
     : [];
   const evidence: EvidenceRef[] = Array.isArray(args?.evidence)

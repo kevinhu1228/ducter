@@ -324,6 +324,13 @@ export interface Question {
    */
   repoDir?: string;
   branch?: string;
+  /**
+   * D1004: with step branch_push on a task started from untrusted content, the task asks that the
+   * person's Go also cover its later pushes to this same branch (it judges from the task's context:
+   * the person's own words handing the branch's fixes over, the repo's way of merging). The card says
+   * so in Ducter's words; code holds it to this task, this branch, and a plain push.
+   */
+  laterPushes?: true;
 }
 
 /**
@@ -692,7 +699,7 @@ export interface Bodies {
     // D780: a task that started from untrusted content asks to push or open its PR: the card
     // says why (untrustedLine), Go is the person's own tap (no default, no standing go, no Always
     // do this, never by voice) and Ducter takes the step itself on that Go (`step`).
-    untrusted?: import("./untrusted.ts").TaskUntrusted & { step?: import("./untrusted.ts").GatedStep; /** D939: the task's own clone the step pushes from (its question's repo_dir and branch). */ at?: { dir: string; branch: string } };
+    untrusted?: import("./untrusted.ts").TaskUntrusted & { step?: import("./untrusted.ts").GatedStep; /** D939: the task's own clone the step pushes from (its question's repo_dir and branch). */ at?: { dir: string; branch: string }; /** D1004: the Go also covers this task's later plain pushes to this branch (its name). */ laterPushes?: string };
     // D837: a teammate in a chat-app thread asked to hand work to one of the person's Autos.
     // With no rule for that teammate and that Auto nothing is handed: this card asks the person
     // (Take it / Not now, and Always take from {name} which keeps the rule). Go (or the always tap)

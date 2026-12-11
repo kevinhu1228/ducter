@@ -41,7 +41,7 @@ const OPTIONAL_CEILING: Record<string, number> = {
   "memory section (Mem plugin)": 1_200, // 1.07K: D923 adds one line telling a task to look in Mem's library before remaking a file, and never to save there itself
   "Mem context bundle note (memSteps)": 300, // 0.26K
   "goes (one kept go, pr_open)": 1_100, // 0.98K
-  "untrusted (one source)": 850, // 0.74K
+  "untrusted (one source)": 1150, // 1.03K; D1004: later_pushes, only for a task from untrusted content
   "agents (Bridge relayed): brief section": 1_850, // 1.67K
   "agents (Bridge relayed): agent_message tool": 1_000, // 0.90K
   "doc (a document to send)": 2_100, // 1.90K
