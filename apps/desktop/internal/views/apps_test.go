@@ -289,9 +289,9 @@ func TestAppsShots(t *testing.T) {
 func TestAppLine(t *testing.T) {
 	for in, want := range map[string]string{
 		"4 PRs waiting · 0 landed": "4 PRs waiting, 0 landed",
-		"2 次·上次 09:05":            "2 次，上次 09:05",
-		"2 笔，合计 ¥1,698":                "2 笔，合计 ¥1,698",
-		"  a   b ":                     "a b",
+		"2 次·上次 09:05":             "2 次，上次 09:05",
+		"2 笔，合计 ¥1,698":            "2 笔，合计 ¥1,698",
+		"  a   b ":                 "a b",
 	} {
 		if got := appLine(in); got != want {
 			t.Errorf("appLine(%q) = %q, want %q", in, got, want)
