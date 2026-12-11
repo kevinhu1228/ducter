@@ -517,6 +517,8 @@ export interface Core extends CoreApi {
   work: Work;
   /** D829 (research/266): Keeps declared in a file (export, adopt, the one-way read). */
   keepSpecs?: import("./keep-specs.ts").KeepSpecs;
+  /** D928: the Autos kept as skills (export reads them as the files they are). */
+  skillAutos: import("./skill-autos.ts").SkillAutos;
   /** D890: 准备好了吗 / Ready check (tests and demos start one themselves). */
   autoReady?: import("./auto-ready.ts").AutoReadies;
   /** D633: open hand-offs' PRs and issues read from GitHub (start, hourly; tests call sweep). */
@@ -4839,6 +4841,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     newTask,
     holdings,
     keepSpecs,
+    skillAutos,
     autoReady: autoReadyRef,
     handoffs,
     channelUp: (via: string) => ws.channelUp(via),
