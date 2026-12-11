@@ -23,8 +23,8 @@ import { createHash } from "node:crypto";
 import type { Bodies, LogEvent, StandInGround, StandInSettings, StandInVerdict, StandingView, TaskCard } from "@ducter/protocol";
 import type { StandInKindView, StandInNever, StandInPrepared, StandInOutcome, StandInRecordEntry, StandInRung } from "@ducter/protocol";
 import { inTables } from "@ducter/protocol/src/said-in.ts";
-import { parseStandIn, runThreadWords, STAND_IN_REVEAL, standInRevealWords, type StandInReveal, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem, STAND_IN_DEFAULT_MIN } from "@ducter/protocol";
-import type { LogStore, MemLookPort } from "@ducter/protocol/src/internal.ts";
+import { parseStandIn, runThreadWords, STAND_IN_REVEAL, standInRevealWords, type StandInReveal, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem, standInMemQueries, STAND_IN_DEFAULT_MIN } from "@ducter/protocol";
+import type { LogStore, MemLookPort, WorkingMemoryView } from "@ducter/protocol/src/internal.ts";
 import type { Clock } from "./clock.ts";
 import { plainAsk, type Decisions } from "./decisions.ts";
 import type { CoreMcpHub } from "./mcp.ts";
@@ -89,6 +89,8 @@ export interface StandInDeps {
   standing?: (taskId: string) => StandingView[];
   /** The person's Mem, read-only (absent: memory off or not connected). */
   mem?: () => MemLookPort | undefined;
+  /** D1003: their Working Memory now (focus, what waits on them), as background. */
+  workingMemory?: () => WorkingMemoryView | undefined;
   /** Tell a task something in Ducter's words (the take-back). */
   tell: (taskId: string, text: string) => Promise<void> | void;
   /** The task waits for the person again (its card is back). */
@@ -125,9 +127,11 @@ export interface StandInDeps {
 /** How many of the person's own messages it reads, and how far back. */
 const SAID_MAX = 40;
 const SAID_DAYS = 14;
-const MEM_MAX = 5;
+const MEM_MAX = 10;
+/** D1003: per ask of their memory (standInMemQueries), merged up to MEM_MAX. */
+const MEM_EACH = 4;
 const CONV_MAX = 3;
-const ASK_TIMEOUT_MS = 90_000;
+const ASK_TIMEOUT_MS = 240_000; // D1003: quality over speed (was 90 s)
 /** What one pull may return (characters), and how far back said_find looks. */
 const PULL_MAX = 6_000;
 const FIND_DAYS = 90;
@@ -304,11 +308,30 @@ export function createStandIn(d: StandInDeps): StandIn {
     // Their memory: decisions and preferences that match the question.
     const mem = d.mem?.();
     if (mem) {
-      const hits = await mem.search(q.question, MEM_MAX).catch(() => undefined);
-      out.push(...memGrounds(hits));
+      // D1003: several asks of their memory, not one: the question, the task's title and the names in
+      // them (standInMemQueries), and their decisions and preferences on it; merged, each memory once.
+      const title = q.taskId ? d.task(q.taskId)?.title : undefined;
+      const asks = standInMemQueries(q.question, title);
+      const found = await Promise.all([
+        ...asks.map((x) => mem.search(x, MEM_EACH).catch(() => undefined)),
+        mem.search(q.question, MEM_EACH, { unitType: "decision" }).catch(() => undefined),
+        mem.search(q.question, MEM_EACH, { unitType: "preference" }).catch(() => undefined),
+      ]);
+      const seen = new Set<string>();
+      const hits = found.flatMap((h) => h ?? []).filter((h) => {
+        const k = h.id ?? `${h.title}|${h.content.slice(0, 80)}`;
+        return seen.has(k) ? false : (seen.add(k), true);
+      });
+      out.push(...memGrounds(hits.slice(0, MEM_MAX)));
       // Their past conversations with other AI tools: their own lines only (research/307: the layer that carries their words).
-      const th = mem.threads ? await mem.threads(q.question, CONV_MAX).catch(() => undefined) : undefined;
+      const th = mem.threads ? (await Promise.all(asks.slice(0, 2).map((x) => mem.threads!(x, CONV_MAX).catch(() => undefined)))).flatMap((x) => x ?? []).filter((t, i, all) => all.findIndex((u) => (u.id ?? u.title) === (t.id ?? t.title)) === i) : undefined;
       out.push(...convGrounds(th));
+    }
+    // D1003: what their memory says they are on now and waiting on (Working Memory), as background.
+    const wm = d.workingMemory?.();
+    if (wm) {
+      const text = [wm.focus.map((f) => `${f.name}${f.about ? `: ${f.about}` : ""}`).join("; "), wm.awaiting.length ? `Waiting on them: ${wm.awaiting.join("; ")}` : ""].filter(Boolean).join(". ");
+      if (text) out.push({ source: "memory", text: text.slice(0, 1200), at: wm.date, label: "Working Memory: what they are on now" });
     }
     return out;
   }
@@ -531,7 +554,7 @@ export function createStandIn(d: StandInDeps): StandIn {
         const v = parseStandIn(JSON.stringify(a));
         if (!v) return { ok: false, error: "Not a verdict: outcome must be already_answered, reversible_default or only_owner." };
         c.verdict = v;
-        const held = standInHolds(v, c.grounds, standInActs(d.settings()));
+        const held = standInHolds(v, c.grounds, standInActs(d.settings()), c.q.question);
         return held.ok ? { ok: true } : { ok: true, note: held.why === "quote" ? "Kept, but the quote isn't found verbatim in the person's own words or rules: it won't be posted unless you correct it." : "Kept." };
       },
       false,
@@ -553,7 +576,7 @@ export function createStandIn(d: StandInDeps): StandIn {
     if (!g.some((x) => x.source !== "memory")) return; // nothing they said or kept: nothing to stand on
     const name = d.name();
     const system = standInSystem({ name, lang: d.lang() });
-    const prompt = standInPrompt({ name, question: q.question, asker: `the task "${t.title}"`, grounds: g });
+    const prompt = standInPrompt({ name, question: q.question, asker: `the task "${t.title}"`, grounds: g, askedAt: new Date(d.clock.now()).toISOString() });
     const c: Case = { q, grounds: [...g], calls: [] };
     cases.set(q.decisionId, c);
     let out: Awaited<ReturnType<StandInAsk>>;
@@ -574,7 +597,7 @@ export function createStandIn(d: StandInDeps): StandIn {
     // Its verdict tool wins; a session without tools answers in its text.
     const verdict = c.verdict ?? parseStandIn(text);
     if (!verdict) return;
-    const held = standInHolds(verdict, c.grounds, acts);
+    const held = standInHolds(verdict, c.grounds, acts, c.q.question);
     // D967: the kind's rung. Already-answered starts at 2 (answers); every other kind watches first.
     const kind = standInKind(verdict.kind);
     const rung = rungOf(kind, verdict.outcome, verdict.touches);

@@ -1,6 +1,6 @@
 // The stand-in replay's cases (run.ts, score.ts; research/307). One case is one question that was meant
 // for a person, frozen at the moment it was asked.
-import type { StandInOutcome } from "@ducter/protocol";
+import { standInMemQueries, type StandInOutcome } from "@ducter/protocol";
 
 export type Layer = "A" | "B" | "C" | "D" | "X";
 
@@ -65,10 +65,15 @@ export async function liveLayers(c: Case): Promise<Case["layers"]> {
   const q = c.thread.at(-1)!.text;
   const cut = (c.memCutoff ?? c.thread.at(-1)!.ts).slice(0, 16);
   const memories: NonNullable<NonNullable<Case["layers"]>["memories"]> = [];
-  for (const m of ((await nm("m", "search", q.slice(0, 160), "-n", "12")).memories ?? []) as Record<string, unknown>[]) {
+  // D1003: the same asks the stand-in makes (standInMemQueries), merged, each memory once.
+  const hitsAll: Record<string, unknown>[] = [];
+  for (const x of standInMemQueries(q)) hitsAll.push(...(((await nm("m", "search", x, "-n", "4")).memories ?? []) as Record<string, unknown>[]));
+  for (const u of ["decision", "preference"]) hitsAll.push(...(((await nm("m", "search", q.slice(0, 160), "-n", "4", "--unit-type", u)).memories ?? []) as Record<string, unknown>[]));
+  const seenM = new Set<string>();
+  for (const m of hitsAll.filter((m) => (seenM.has(String(m.id)) ? false : (seenM.add(String(m.id)), true)))) {
     if (String(m.created_at ?? "9").slice(0, 16) >= cut) continue;
     memories.push({ title: String(m.title ?? ""), content: String(m.content ?? "").slice(0, 400), date: String(m.created_at).slice(0, 10), type: m.unit_type as string, labels: (m.labels as string[] | undefined)?.slice(0, 4), importance: m.importance as number, source: m.source as string, evolves: ((m.later_updates ?? []) as Record<string, string>[]).filter((u) => (u.stated_at ?? "9").slice(0, 16) < cut).map((u) => ({ rel: u.relation!, title: u.title!, at: (u.stated_at ?? "").slice(0, 10) })) });
-    if (memories.length >= 6) break;
+    if (memories.length >= 10) break;
   }
   const threads: NonNullable<NonNullable<Case["layers"]>["threads"]> = [];
   const qb = bigrams(q);

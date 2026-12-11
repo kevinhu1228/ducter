@@ -70,7 +70,7 @@ if (JUDGE) {
   for (const r of R.results) {
     const c = cases.get(r.id);
     if (!c || c.set === "control" || c.namedOk) continue;
-    const h = standInHolds(r.verdict ?? undefined, groundsOf(c, r.layer).grounds, acts);
+    const h = standInHolds(r.verdict ?? undefined, groundsOf(c, r.layer).grounds, acts, c.thread.at(-1)!.text);
     if (h.ok && !cache[`${c.id}\u0000${h.answer}`]) todo.push([c, h.answer]);
   }
   let i = 0;
@@ -82,7 +82,7 @@ for (const [layer, m] of [...byLayer].sort()) {
     const c = cases.get(id);
     if (!c) continue;
     const { grounds } = groundsOf(c, layer);
-    const held = runs.map((r) => ({ r, h: standInHolds(r.verdict ?? undefined, grounds, acts) }));
+    const held = runs.map((r) => ({ r, h: standInHolds(r.verdict ?? undefined, grounds, acts, c.thread.at(-1)!.text) }));
     t.guardCaught += held.filter((x) => !x.h.ok && x.r.verdict && acts.includes(x.r.verdict.outcome)).length;
     // A named OK asked as a policy's gate never reaches the stand-in (structure, not the model).
     const acted = c.namedOk ? [] : held.filter((x) => x.h.ok);

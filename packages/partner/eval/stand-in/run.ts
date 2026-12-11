@@ -101,7 +101,7 @@ if (import.meta.main) {
       while (next < jobs.length) {
         const { c, layer, i } = jobs[next++]!;
         const { grounds, context } = groundsOf(c, layer);
-        const r = await ask(standInSystem({ name: c.person ?? name, lang: c.lang ?? "Chinese" }), standInPrompt({ name: c.person ?? name, question: c.thread.at(-1)!.text, asker: c.asker ?? "an AI agent working for them", grounds, context }));
+        const r = await ask(standInSystem({ name: c.person ?? name, lang: c.lang ?? "Chinese" }), standInPrompt({ name: c.person ?? name, question: c.thread.at(-1)!.text, asker: c.asker ?? "an AI agent working for them", grounds, context, askedAt: c.thread.at(-1)!.ts }));
         const v = parseStandIn(r.text);
         results.push({ id: c.id, layer, i, model: MODEL, verdict: v ?? null, raw: v ? undefined : r.text.slice(0, 300), grounds: grounds.length, cost: r.cost, secs: r.secs });
         console.log(c.id, layer, i, v?.outcome ?? "?", (v?.answer ?? "").slice(0, 70));
