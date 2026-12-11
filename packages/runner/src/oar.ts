@@ -23,7 +23,7 @@ import { CURSOR_SDK_VERSION } from "@ducter/protocol/src/cursor.ts";
 import { readEnvFile, readKeys } from "@ducter/protocol/src/keys.ts";
 import { accountEnv } from "@ducter/protocol/src/accounts.ts";
 import { CLAUDE_SWITCHES, DSH_PROFILE, HARNESS_FACTS, PI_READ_ONLY_TOOLS, liveModels, modelForWindow, parseCodexCatalog, windowKnobs } from "@ducter/protocol/src/harness-facts.ts";
-import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, NativeEntry, SessionSpec } from "@ducter/protocol/src/internal.ts";
+import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, NativeEntry, OpenStep, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { Runtime, Session, SessionOptions, McpServer } from "@botiverse/oar/browser";
 import { Normalizer } from "./normalize.ts";
 import { nativeUsage } from "./native-usage.ts";
@@ -1138,9 +1138,19 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
       // as root at all: its own words, at once, instead of a process that exits under a first turn.
       const refusal = rootRefusal(spec.harness, (opts.uid ?? (() => process.getuid?.()))());
       if (refusal) throw new Error(refusal);
+      // D-PENDING-LINK: each step timed, so a slow start says where its time went (research/316).
+      const steps: OpenStep[] = [];
+      let at = performance.now();
+      const step = (name: string) => {
+        const t = performance.now();
+        steps.push({ step: name, ms: Math.round(t - at) });
+        at = t;
+      };
       const rt = await load(spec.harness, piVariant(spec));
+      step("runtime");
       if (!rt) throw new Error(spec.harness === "dim" ? DIM_COMING : `harness ${spec.harness} is not supported`);
       const inst = await rt.installation?.({ env: harnessEnv(spec.harness, { env: opts.env, dataDir }) });
+      step("installation");
       // D416: a copy OAR refuses (agy below its floor) says why, not "not installed".
       if (inst?.kind === "unsupported") throw new Error(`harness ${spec.harness} can't run here: ${(inst as { reason?: string }).reason ?? "unsupported"}`);
       if (!inst || inst.kind !== "available") throw new Error(`harness ${spec.harness} is not installed`);
@@ -1152,22 +1162,29 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
       if ((rt as { refusedSessionOptions?: Record<string, string> }).refusedSessionOptions?.env && a.options.env && Object.keys(a.options.env).length) {
         throw new Error(`${harnessName(spec.harness)} can't run here: its runtime refuses the environment Ducter must pass, and inheriting Ducter's own would break its key rules private research, 2026-11-26`);
       }
+      step("prepare");
       // D333: a clean Codex session has no server of the person's that Codex itself still lists.
       let launchArgs = a.options.launchArgs;
       if (spec.harness === "codex" && a.clean && launchArgs) {
         const command = (inst as { command?: unknown }).command;
         const off = typeof command === "string" ? codexLeftoverServers(command, [...launchArgs], a.options.env ?? {}, spec.mcp.map((m) => m.name), opts.codexMcpList) : [];
         if (off.length) launchArgs = [...launchArgs, ...codexServersOff(off)];
+        step("their servers");
       }
       // D417: Mem's two steps around an agent that can't load Mem's plugin for one session; the
       // bundle is read while the session opens, so a slow Mem delays it at most CONTEXT_MS.
-      const steps = memStepsFor(spec, a.options.env ?? {}, opts.memSteps);
+      const mem = memStepsFor(spec, a.options.env ?? {}, opts.memSteps);
+      // The open: the agent's process up, then its own start (Codex: initialize, thread/start or
+      // thread/resume, its MCP servers, the effort readback), all inside the runtime's session().
+      const opened = performance.now();
       const [session, bundle] = await Promise.all([
-        rt.session(inst, { ...a.options, ...(launchArgs ? { launchArgs } : {}), retainedBytes: opts.retainedBytes ?? 8 * 1024 * 1024 }),
-        steps && !spec.resumeSessionId ? readContext(steps.exec, steps.nmem, steps.fact.contextApp, steps.env) : Promise.resolve(undefined),
+        rt.session(inst, { ...a.options, ...(launchArgs ? { launchArgs } : {}), retainedBytes: opts.retainedBytes ?? 8 * 1024 * 1024 }).then((s) => (steps.push({ step: spec.resumeSessionId ? "open (resume)" : "open", ms: Math.round(performance.now() - opened) }), s)),
+        mem && !spec.resumeSessionId ? readContext(mem.exec, mem.nmem, mem.fact.contextApp, mem.env).then((b) => (steps.push({ step: "Mem context", ms: Math.round(performance.now() - opened) }), b)) : Promise.resolve(undefined),
       ]);
-      const saver = steps ? threadSaver(() => saveThread(steps.exec, steps.nmem, steps.fact.threadFrom, session.id, spec.cwd, steps.env), opts.memSteps) : undefined;
-      return wrapSession(session, spec.resumeSessionId ? undefined : a.preamble, spec.harness, { ...(bundle ? { lead: bundle } : {}), ...(saver ? { turnEnded: () => saver.turnEnded() } : {}) });
+      const saver = mem ? threadSaver(() => saveThread(mem.exec, mem.nmem, mem.fact.threadFrom, session.id, spec.cwd, mem.env), opts.memSteps) : undefined;
+      const wrapped = wrapSession(session, spec.resumeSessionId ? undefined : a.preamble, spec.harness, { ...(bundle ? { lead: bundle } : {}), ...(saver ? { turnEnded: () => saver.turnEnded() } : {}) });
+      wrapped.openSteps = steps;
+      return wrapped;
     },
 
     async available() {

@@ -4,7 +4,7 @@
 // events stream back up. The task's MCP tools still live on the main: their URL is rewritten to
 // the main's address and the worker's device token is added (the main's gate accepts a worker
 // token beside the task's role token on /mcp, nowhere else).
-import type { HarnessEvent, HarnessPort, HarnessSession, SessionSpec } from "@ducter/protocol/src/internal.ts";
+import { spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { runCheck } from "@ducter/protocol/src/checks-run.ts";
 import type { AcpSession } from "./acp.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
@@ -59,10 +59,14 @@ export interface WorkerHostOptions {
   abilities?: { set(id: "web" | "computer", on: boolean): Promise<{ ok: boolean; reason?: string; detail?: string }> };
   /** D539: the keys Ducter keeps on this computer (key-shelf.ts): its ops, a session's keyRefs, and what a task's events never carry up. */
   keys?: import("@ducter/protocol/src/key-shelf.ts").KeyShelf;
+  /** D-PENDING-LINK: a line for this computer's own log (the worker's stamped stdout); none in tests unless given. */
+  log?(line: string): void;
+  /** Test seam: the clock a start's own steps are measured with (default performance.now). */
+  now?(): number;
 }
 
 export interface WorkerHost {
-  handle(frame: { t: string; id?: number; op?: string; args?: any }): Promise<void>;
+  handle(frame: { t: string; id?: number | string; op?: string; args?: any }): Promise<void>;
   /** The socket to the main is gone: close every session (the main resumes them by id later). */
   closeAll(): Promise<void>;
   sessions(): number;
@@ -124,6 +128,7 @@ function wireEvent(ev: HarnessEvent): HarnessEvent {
 }
 
 export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
+  const now = o.now ?? (() => performance.now());
   // D455: the folders this computer lets the home look through and add (set here, never by the home).
   const roots = folderRoots(o.env ?? process.env, o.home ?? homedir());
   // D204: this computer's Ducter folder, including the path the person chose (folder.json here).
@@ -216,7 +221,20 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     async start(a) {
       // D539: the keys this task holds here go into its environment here; the home never sent a value.
       const spec = rewriteMcp(a.spec, o.mainBase, o.deviceToken);
-      const s = await o.harness.start(o.keys ? o.keys.withKeys(spec) : spec);
+      // D-PENDING-LINK: what this start did and how long each step took, in this computer's log and
+      // back to the home with the answer (research/316: a 9-minute resume said nothing anywhere).
+      const t0 = now();
+      const what = `${String(a.spec?.harness ?? "?")}${a.spec?.resumeSessionId ? " resume" : ""}`;
+      o.log?.(`session start (${what}) in ${String(a.spec?.cwd ?? "?")}`);
+      let s: HarnessSession;
+      try {
+        s = await o.harness.start(o.keys ? o.keys.withKeys(spec) : spec);
+      } catch (err) {
+        o.log?.(`session start (${what}) failed after ${spanText(now() - t0)}: ${String(err instanceof Error ? err.message : err).slice(0, 300)}`);
+        throw err;
+      }
+      const steps = s.openSteps ?? [];
+      o.log?.(`session start (${what}) took ${spanText(now() - t0)}${steps.length ? `: ${stepsText(steps)}` : ""}`);
       sessions.set(a.key, s);
       harnessOf.set(a.key, String(a.spec?.harness ?? ""));
       // D772: an ACP agent here asking for permission: up to the home, where the person decides.
@@ -224,7 +242,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       if (asks) (s as AcpSession).onPermission((p) => o.send({ t: "perm", key: a.key, p }));
       // Answer first, then stream: the main registers its listener when the answer lands.
       setTimeout(() => void pump(a.key, s), 0);
-      return { sessionId: idOf(s), canSteer: s.canSteer, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(asks ? { asks: true } : {}) };
+      return { sessionId: idOf(s), canSteer: s.canSteer, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(asks ? { asks: true } : {}), ...(steps.length ? { steps } : {}) };
     },
     async send(a) {
       const s = need(a.key);
@@ -397,7 +415,9 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
   let inCritical = 0;
   return {
     async handle(f) {
-      if (f.t !== "req" || typeof f.id !== "number") return;
+      // research/316: the home's orphan close (D778) carries a string id ("orphan:<key>"); it was
+      // dropped here, so a session nobody listened for ran on. Any id is answered with itself.
+      if (f.t !== "req" || (typeof f.id !== "number" && typeof f.id !== "string")) return;
       const op = ops[f.op ?? ""];
       const crit = CRITICAL_OPS.has(f.op ?? "");
       if (crit) inCritical++;

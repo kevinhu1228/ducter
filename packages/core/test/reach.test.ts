@@ -272,3 +272,26 @@ test("D520: the home's signed word on a device: live, revoked or unknown, over t
   expect((await ask(paired.token, "short")).status).toBe(400);
   expect((await fetch(`${base}${STANDING_PATH}?n=${nonce}`, { headers: remote })).status).toBe(400);
 });
+
+// D-PENDING-LINK (research/316): the home's own log says when a worker's link comes and goes, and why.
+test("the home logs a worker's connect, its replacement and its close with the code and how long it was up", () => {
+  const lines: string[] = [];
+  let at = Date.parse("2026-12-11T00:00:00Z");
+  const w = createWorkers({ personaName: () => "Ducter", now: () => new Date(at), log: (l) => lines.push(l) });
+  const s1 = fakeSocket("w1");
+  (s1 as any).data.since = new Date(at).toISOString();
+  w.websocket.open(s1 as any);
+  w.websocket.message(s1 as any, JSON.stringify({ t: "hello", version: "0.1.210" }));
+  at += 3 * 3600_000 + 2 * 60_000;
+  w.websocket.close(s1 as any, 1006, "");
+  const s2 = fakeSocket("w1");
+  (s2 as any).data.since = new Date(at).toISOString();
+  w.websocket.open(s2 as any);
+  const s3 = fakeSocket("w1");
+  w.websocket.open(s3 as any);
+  const name = (s1 as any).data.device.name;
+  expect(lines[0]).toBe(`[workers] ${name}: connected (0.1.210)`);
+  expect(lines[1]).toBe(`[workers] ${name}: link closed (1006) after 3 h 2 m`);
+  expect(lines[2]).toBe(`[workers] ${name}: a new connection replaced the one open since ${new Date(at).toISOString()}`);
+  w.stop();
+});
