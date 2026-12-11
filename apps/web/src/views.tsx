@@ -2592,16 +2592,17 @@ export function Composer({ taskId }: { taskId?: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const over = useDropPaste(wrap, where);
   const value = taskId ? (A.taskDrafts.get(taskId) ?? "") : A.draft;
-  // #528: a keystroke redraws this composer, not the whole app (a long conversation made every
-  // key lag on a phone). The rest of the page reads only whether the conversation's draft is
-  // empty (the hello's typing), so the app redraws when that flips, and for clearing on a send.
+  // #528: a keystroke redraws this composer, never the whole app (a long conversation made every
+  // key lag on a phone, and each redraw of the conversation could move its bubbles). Outside the
+  // composer only the hello reads the draft (it leans while there are words), so the draft's
+  // emptiness flipping redraws the hello alone; a send redraws the app by itself.
   const [, redraw] = useState(0);
   const set = (v: string) => {
     const was = taskId ? (A.taskDrafts.get(taskId) ?? "") : A.draft;
     if (taskId) A.taskDrafts.set(taskId, v);
     else (A.draft = v), voice().typed();
-    if (draftRedrawsApp(was, v)) A.changed();
-    else redraw((n) => n + 1);
+    if (!taskId && draftRedrawsApp(was, v)) for (const f of helloWatch) f();
+    redraw((n) => n + 1);
   };
   const submit = (queue = false) => {
     // What is typed now, not this render's copy (Enter can come before the next render).
@@ -3103,7 +3104,16 @@ export function sentences(s: string): string[] {
  *  it can do for this person (or the one timely thing, for someone returning), and offers 3–4
  *  things to say, worded on the home. A starter fills the composer; it never sends. The partner
  *  waves once when it appears and leans toward the composer while there are words in it. */
+/** #528: the hellos on the screen, redrawn when the draft's emptiness flips (Composer's set). */
+const helloWatch = new Set<() => void>();
+
 function Hello() {
+  const [, lean] = useState(0);
+  useEffect(() => {
+    const f = () => lean((n) => n + 1);
+    helloWatch.add(f);
+    return () => void helloWatch.delete(f);
+  }, []);
   const f = A.S.first;
   const words = (w: { zh: string; en: string }) => byLang(w, A.L.lang);
   const visit = f?.visit === "returning" ? "back" : "first";
