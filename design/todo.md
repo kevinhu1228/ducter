@@ -9,6 +9,21 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## The worker link, after D994 (research/316 §6)
+- **Read the next slow start's `open` line.** If Codex's `open (resume)` is the long step again, measure
+  `thread/resume` against the size of `~/.codex/thread_history_*.sqlite` (with the author's yes) and
+  take a deadline for Codex's open to OAR upstream (P5). Trigger: the next `[runner] … session start
+  took` line in hel's journal.
+- **No synchronous work on the worker's event loop** (P1): `codex mcp list` async, the records and
+  handover scans off the loop. Trigger: a `worker.stalled` line in a worker log.
+- **Answers through a blip, and a cut-off start adopted** (P2, P3), gated on the hello's version.
+  Trigger: a start or merge lost to a drop, in a task's Log.
+- **A start says its step while it runs** (P4), so a slow start reads as slow on the card and in a
+  run's thread. Trigger: the author's call on the words.
+- **Security: token rotation on welcome (P7), a socket bound to the pinned key (P8), no plaintext
+  worker addresses (P9), a session's cwd inside `DUCTER_FOLDER_ROOTS` (P10), a per-device frame
+  budget (P11), `worker.log` 0600 and rotated (P12).** Trigger: the author's yes on the set.
+
 ## X Chat and servers that stay, after D991 (`plugins.md` 2b, research/315)
 - **The first live run against X.** The author's or a test X account: a developer app with
   pay-per-use credits, `setup.ts` (OAuth PKCE, a connected app owner's fresh keys), `bun install` in

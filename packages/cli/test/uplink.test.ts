@@ -1,6 +1,6 @@
 // D293: a worker's socket liveness and its sessions through a drop, on a fake clock.
 import { expect, test } from "bun:test";
-import { createHold, createPinger, type Clock } from "../src/uplink.ts";
+import { closeCause, createHold, createOutage, createPinger, dialDeadline, jittered, spanOf, stampConsole, stampLines, type Clock } from "../src/uplink.ts";
 
 function fakeClock(): Clock & { advance(ms: number): void; at: number } {
   let id = 0;
@@ -94,4 +94,119 @@ test("too much said during the grace ends it early rather than growing without b
   h.down(1);
   for (let i = 0; i < 4; i++) h.send({ t: "ev", key: "k1", i });
   expect(expired).toBe(1);
+});
+
+// D994 (research/316): a tick late by less than the home's own 45 s is not a verdict.
+test("a tick 20 s late (a busy computer) pings and looks again instead of cutting a live socket", () => {
+  const c = fakeClock();
+  let pings = 0;
+  const killed: string[] = [];
+  const stalls: number[] = [];
+  const p = createPinger({ clock: c, ping: () => pings++, kill: (w) => killed.push(w), stalled: (ms) => stalls.push(ms) });
+  p.start();
+  // The event loop was blocked: the 15 s tick runs 20 s late; the home's pong was waiting unread.
+  c.at += 35_000;
+  c.advance(0);
+  expect(killed).toEqual([]);
+  expect(stalls).toEqual([20_000]);
+  expect(pings).toBe(1);
+  p.heard(); // the frames read once the loop was free
+  c.advance(5_000); // the look again: alive, back on the 15 s rhythm
+  expect(pings).toBe(2);
+  for (let i = 0; i < 4; i++) c.advance(15_000), p.heard();
+  expect(killed).toEqual([]);
+  expect(pings).toBe(6);
+});
+
+test("after a late tick, a home that really stopped answering is still cut, on the usual 45 s", () => {
+  const c = fakeClock();
+  const killed: string[] = [];
+  const p = createPinger({ clock: c, ping: () => {}, kill: (w) => killed.push(w), stalled: () => {} });
+  p.start(); // heard at 0
+  c.at += 35_000; // the tick at 15 s runs at 35 s
+  c.advance(0);
+  expect(killed).toEqual([]);
+  c.advance(9_000); // 44 s: not yet
+  expect(killed).toEqual([]);
+  c.advance(20_000);
+  expect(killed).toEqual(["silent"]);
+});
+
+test("a tick late by the home's dead time or more still redials at once (it let the socket go)", () => {
+  const c = fakeClock();
+  const killed: string[] = [];
+  const p = createPinger({ clock: c, ping: () => {}, kill: (w) => killed.push(w), stalled: () => {} });
+  p.start();
+  c.at += 15_000 + 45_000;
+  c.advance(0);
+  expect(killed).toEqual(["woke"]);
+});
+
+test("the wait before a dial is jittered between half and all of the backoff", () => {
+  expect(jittered(8000, () => 0)).toBe(4000);
+  expect(jittered(8000, () => 1)).toBe(8000);
+  expect(jittered(1000, () => 0.5)).toBe(750);
+});
+
+test("an outage is said once when it starts and once when it ends, never a line per retry", () => {
+  const c = { now: () => at };
+  let at = 0;
+  const lines: string[] = [];
+  const o = createOutage({ clock: c, down: (cause, up) => lines.push(`down ${cause} up ${up}`), back: (after, tries, cause) => lines.push(`back ${after} tries ${tries} ${cause}`) });
+  o.up(); // first welcome: nothing to say
+  at = 3 * 3600_000 + 2 * 60_000;
+  o.closed("close 1006");
+  at += 1000;
+  o.closed("close 1006");
+  at += 2000;
+  o.closed("close 1006");
+  at += 89_000;
+  o.up();
+  expect(lines).toEqual(["down close 1006 up 3 h 2 m", "back 1 m 32 s tries 3 close 1006"]);
+  expect(o.outage()).toBeUndefined();
+});
+
+test("a close says its code and reason, or what this side meant by closing it", () => {
+  expect(closeCause({ code: 1006, reason: "" })).toBe("close 1006");
+  expect(closeCause({ code: 4000, reason: "replaced" })).toBe("close 4000 replaced");
+  expect(closeCause({ code: 4000, reason: "silent" }, "no answer from the home for 45 s")).toBe("no answer from the home for 45 s");
+  expect(closeCause(undefined)).toBe("close ?");
+  expect(spanOf(4_400)).toBe("4 s");
+});
+
+test("every line written to a log file starts with its ISO time, across writes that split lines", () => {
+  const out: string[] = [];
+  const stream = { write: (c: unknown) => (out.push(String(c)), true) };
+  const when = new Date("2026-12-11T00:25:52.552Z");
+  stampLines(stream, () => when);
+  stream.write("one\ntwo ");
+  stream.write("still two\n");
+  stream.write(new TextEncoder().encode("three\n"));
+  expect(out.join("")).toBe("2026-12-11T00:25:52.552Z one\n2026-12-11T00:25:52.552Z two still two\n2026-12-11T00:25:52.552Z three\n");
+});
+
+test("console lines go through the stamped streams, formatted as console formats them", () => {
+  const out: string[] = [];
+  const err: string[] = [];
+  const c = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  stampConsole(c, { write: (x) => (out.push(String(x)), true) }, { write: (x) => (err.push(String(x)), true) });
+  c.log("Connected to %s as %s.", "https://hel.example", "M3");
+  c.error("failed", 3);
+  expect(out).toEqual(["Connected to https://hel.example as M3.\n"]);
+  expect(err).toEqual(["failed 3\n"]);
+});
+
+test("a dial that never opens is given up after 30 s; one that opens in time is not", () => {
+  const c = fakeClock();
+  let gaveUp = 0;
+  dialDeadline({ clock: c, giveUp: () => void gaveUp++ });
+  c.advance(29_999);
+  expect(gaveUp).toBe(0);
+  c.advance(1);
+  expect(gaveUp).toBe(1);
+  const opened = dialDeadline({ clock: c, giveUp: () => void gaveUp++ });
+  c.advance(1000);
+  opened();
+  c.advance(60_000);
+  expect(gaveUp).toBe(1);
 });

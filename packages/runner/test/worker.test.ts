@@ -741,3 +741,55 @@ test("#363: the person's Go reaches a parked task whose worker is away: it waits
   expect(core.events.some((e) => e.kind === "task_event" && ((e.body as Bodies["task_event"]).raw as any)?.carried?.includes(go.seq))).toBe(true);
   await runner.dispose();
 });
+
+// research/316: the home closes a session it holds no listener for (D778's orphan close) with a
+// string id; the worker dropped every request whose id wasn't a number, so that session ran on.
+test("the worker closes an orphan session the home names with a string id, and answers it", async () => {
+  const sent: any[] = [];
+  let closed = 0;
+  const session = { id: "thr-1", canSteer: false, busy: () => false, send: async () => {}, interrupt: async () => {}, close: async () => void closed++, events: async function* () { await new Promise(() => {}); } };
+  const harness = { start: async () => session as any, available: async () => [] };
+  const host = createWorkerHost({ dataDir: join(dir, "w3"), harness, mainBase: "http://main", deviceToken: "dvc", send: (f) => sent.push(f) });
+  await host.handle({ t: "req", id: 1, op: "start", args: { key: "k1", spec: { harness: "codex", cwd: dir, mcp: [] } } });
+  expect(host.held()).toEqual(["k1"]);
+  await host.handle({ t: "req", id: "orphan:k1", op: "close", args: { key: "k1" } });
+  expect(closed).toBe(1);
+  expect(host.held()).toEqual([]);
+  expect(sent.find((f) => f.id === "orphan:k1")).toEqual({ t: "res", id: "orphan:k1", ok: true, result: {} });
+});
+
+// D994: a start says its own steps, in this computer's log and back to the home.
+test("a start on the worker logs its steps and durations and sends them back with its answer", async () => {
+  const sent: any[] = [];
+  const lines: string[] = [];
+  let at = 0;
+  const steps = [{ step: "runtime", ms: 12 }, { step: "open (resume)", ms: 521_000 }];
+  const session = { id: "thr-2", canSteer: true, busy: () => false, send: async () => {}, interrupt: async () => {}, close: async () => {}, events: async function* () { await new Promise(() => {}); }, openSteps: steps };
+  const harness = { start: async () => ((at += 521_400), session as any), available: async () => [] };
+  const host = createWorkerHost({ dataDir: join(dir, "w4"), harness, mainBase: "http://main", deviceToken: "dvc", send: (f) => sent.push(f), log: (l) => lines.push(l), now: () => at });
+  await host.handle({ t: "req", id: 7, op: "start", args: { key: "k2", spec: { harness: "codex", cwd: "/w/mem", mcp: [], resumeSessionId: "thr-2" } } });
+  expect(sent.find((f) => f.id === 7).result).toEqual({ sessionId: "thr-2", canSteer: true, steps });
+  expect(lines).toEqual(["session start (codex resume) in /w/mem", "session start (codex resume) took 8 m 41 s: runtime 12 ms, open (resume) 8 m 41 s"]);
+  const failing = createWorkerHost({ dataDir: join(dir, "w5"), harness: { start: async () => ((at += 30_000), Promise.reject(new Error("codex did not answer"))), available: async () => [] }, mainBase: "http://main", deviceToken: "dvc", send: (f) => sent.push(f), log: (l) => lines.push(l), now: () => at });
+  await failing.handle({ t: "req", id: 8, op: "start", args: { key: "k3", spec: { harness: "codex", cwd: "/w/mem", mcp: [] } } });
+  expect(lines.at(-1)).toBe("session start (codex) failed after 30 s: codex did not answer");
+});
+
+// D994: the next slow start explains itself in the task's Log: the home's steps and the
+// worker's own (its runtime, its agent's install, the open), as one raw line no transcript shows.
+test("a session start on a worker leaves one Log line with the home's steps and the worker's", async () => {
+  const seen = { options: [] as any[] };
+  const w = fakeWorker(async (t) => {
+    await t.tool("mcp__ducter__report_to_main", "{}", () => core.call("report_to_main", { state: "done", summary: "ok" }, "tsk00071"));
+  }, seen);
+  core.workers = { link: (d) => (d === "vps-2" || d === "w1" ? w.link : undefined), list: () => [] };
+  const runner = createRunner(core, { newId: () => "tsk00071" });
+  const card = await runner.openTask({ persona: "p1", title: "Check the build", brief: "check it", place: { kind: "none", device: "vps-2" } });
+  await runner.whenStarted(card.taskId);
+  const open = core.log.read({ stream: `task:${card.taskId}` }).map((e) => (e.body as any).raw?.open).find(Boolean);
+  expect(open.resume).toBe(false);
+  expect(open.device).toBe("w1");
+  expect(open.steps.map((s: any) => s.step)).toEqual(["prepare", "start on vps-2"]);
+  expect(open.inside.map((s: any) => s.step)).toEqual(["runtime", "installation", "prepare", "open"]);
+  expect(open.inside.every((s: any) => typeof s.ms === "number" && s.ms >= 0)).toBe(true);
+});

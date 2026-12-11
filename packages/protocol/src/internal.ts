@@ -1141,7 +1141,28 @@ export interface HarnessSession {
   /** D782: the slash commands a session announced itself when it started (Claude Code's
    *  system/init `slash_commands`, names only), undefined until it has. Not ACP's (that is `commands`). */
   announced?(): NativeEntry[] | undefined;
+  /** D994: how long each step of this session's start took, in order (where it started:
+   *  the home's own runtime, or a worker's, said back with its answer). Absent from an older worker. */
+  openSteps?: OpenStep[];
 }
+
+/** D994: one step of a session's start and how long it took. */
+export interface OpenStep {
+  step: string;
+  ms: number;
+}
+
+/** "8 m 41 s", "2.1 s", "340 ms": a duration for a log line (never the person's words). */
+export function spanText(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
+  const s = Math.round(ms / 1000);
+  if (s < 3600) return `${Math.floor(s / 60)} m ${s % 60} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} m`;
+}
+
+/** The steps as one log fragment: "runtime 12 ms, open 8 m 41 s". */
+export const stepsText = (steps: OpenStep[]): string => steps.map((s) => `${s.step} ${spanText(s.ms)}`).join(", ");
 
 export interface HarnessPort {
   start(spec: SessionSpec): Promise<HarnessSession>;
