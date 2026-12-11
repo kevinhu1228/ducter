@@ -456,7 +456,7 @@ the rules are pure functions in `apps/web/src/follow.ts` and `apps/desktop/inter
 - **At the end, it follows.** Within 80pt of the end the conversation follows what comes: a new
   row glides up; a picture loading, a card or a living message growing, the phone's keyboard opening
   keep the end. Only scrolling *up* lets go. Sending always goes to the end.
-- **Typing never moves the bubbles (D-PENDING-JITTER, #528).** The conversation stands on the
+- **Typing never moves the bubbles (D995, #528).** The conversation stands on the
   composer, so the composer's words decide where the bubbles sit. The words are measured on a twin
   out of the page's flow, never by collapsing the box (a collapse clamped the conversation's scroll
   and left it off the end). The box grows with what is typed and shrinks only when the words got
