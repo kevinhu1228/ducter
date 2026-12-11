@@ -2708,7 +2708,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // already answered.
   const agreeAsk = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: "stand-in-score", timeoutMs: 60_000, system: "You answer with one line of JSON and nothing else. You never use tools." });
   const standInAgree = async (o: { question: string; would: string; said: string }) => standInSame((await agreeAsk(standInSamePrompt(o))).text);
-  const standInAgent = createStandInAgent({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), mcp, dataDir, timeoutMs: 90_000 });
+  const standInAgent = createStandInAgent({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), mcp, dataDir, timeoutMs: 240_000 }); // D1003: quality over speed
   const standIn = createStandIn({
     log,
     decisions,
@@ -2757,6 +2757,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     task: (taskId) => ((c) => (c ? { title: c.title, open: !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention) } : undefined))(tasks.get(taskId)),
     standing: (taskId) => standing.list().filter((v) => !v.taskId || v.taskId === taskId),
     mem: () => (memLookRef && settings.get().memory ? memLookRef : undefined),
+    workingMemory: () => (settings.get().memory ? workingMemory.get() : undefined), // D1003
     tell: async (taskId, text) => void (await runner?.send(taskId, text, undefined, "ducter")),
     needsYou: (taskId) => ((c) => c && tasks.setState(taskId, "needs_you", c.residency))(tasks.get(taskId)),
   });

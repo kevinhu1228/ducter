@@ -137,6 +137,17 @@ demand, through the same searches the person uses (⌘K 找什么都行, Past ta
   2/2, the same as before the change (P15 is still the one wrong direction). The agent finding them by
   itself is not yet tried live.
 
+## Quality first (D1003, research/318)
+
+Latency doesn't matter here; being right does. What it reads first is what the person said just
+before stepping away (code finds that stretch by time alone), and newer words on a subject replace
+older ones. Their memory is asked several ways (the question, the task's title, the PR, repo and
+version names, their decisions and preferences) and Working Memory says what they are on now: the
+model uses it to understand how they decide, never as a quote. A scope they handed over covers an
+undoable step inside it that reaches no one new. It thinks before it answers, may look 12 times, and
+has 4 minutes. Code's guards read the question's own options: choosing among them is not inventing a
+value. Measured: resolved about 6–7 → 9–11 of 21 avoidable replay questions, 0 wrong yes of 27.
+
 ## One stand-in for the person, across partners
 
 All of the person's partners share one stand-in: work's coding task, home's errand, a colleague's
