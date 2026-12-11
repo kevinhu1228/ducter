@@ -114,6 +114,7 @@
   /* depth: one clay language (D76). A card rests on a solid 4px base and never moves; a window
      frame adds a soft fall-off; buttons stand on a ledge (below). */
   --base-card: 0 4px 0 var(--line);
+  --base-chip: 0 2px 0 var(--line);
   --base-window: 0 4px 0 var(--line), 0 18px 40px -18px rgb(43 33 24 / 0.25);
   --clay-drop: 0 7px 12px -4px rgb(43 33 24 / 0.28);
   --clay-drop-pressed: 0 1px 3px rgb(43 33 24 / 0.22);
@@ -169,6 +170,7 @@
     --band-bg: #0d0a07;
     --band-ink: #f6ebdd;
     --base-card: 0 4px 0 #0d0a07;
+    --base-chip: 0 2px 0 #0d0a07;
     --base-window: 0 4px 0 #0d0a07, 0 18px 40px -18px rgb(0 0 0 / 0.6);
     --clay-drop: 0 7px 12px -4px rgb(0 0 0 / 0.5);
     --clay-drop-pressed: 0 1px 3px rgb(0 0 0 / 0.4);
@@ -1650,19 +1652,27 @@ h1 .line.quiet { margin-top: 0.22em; font-size: 0.56em; line-height: 1.08; lette
 .add-computer .ways { margin-top: 20px; }
 .add-computer .dl-small { margin-top: 16px; }
 
-/* The agents tasks run on, under "a whole team of AI agents": two labelled rows of coin chips. */
-.agents { margin-top: clamp(28px, 4vw, 44px); display: grid; gap: var(--s3); }
-.agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
-.agent-hd { flex: 0 0 13.5em; font-size: 15px; font-weight: 700; color: var(--muted); }
-.agent-row ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
-.agent-row li { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 6px; border-radius: 999px;
-  background: var(--surface); box-shadow: var(--base-card); font-size: 15px; font-weight: 650; color: var(--ink); }
-.agent-row li picture, .agent-row li img { width: 28px; height: 28px; flex: none; }
-.agents-more { justify-self: start; font-family: var(--display); font-weight: 700; font-size: var(--t15); color: var(--ink); text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+/* The agents tasks run on, under "a whole team of AI agents": two labelled rows of coin chips.
+   Each coin keeps its own shape inside one square (never stretched), and the heavy solid ones are
+   drawn a little smaller so every coin reads the same size; a chip sits on a thin clay base. */
+.agents { margin-top: clamp(28px, 4vw, 44px); display: grid; gap: var(--s4); }
+.agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); }
+.agent-hd { flex: 0 0 12.5em; font-size: 15px; font-weight: 700; color: var(--muted); }
+.agent-row ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s3) var(--s2); }
+.agent-row li { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px 0 9px; border-radius: 999px;
+  background: var(--surface); box-shadow: var(--base-chip); font-size: 15px; font-weight: 650; color: var(--ink); white-space: nowrap; }
+.agent-row li picture { display: grid; place-items: center; width: 28px; height: 28px; flex: none; }
+.agent-row li img { width: 100%; height: 100%; object-fit: contain; transform: scale(var(--coin-k, 1)); }
+.agent-row li[data-coin="coin_opencode"] { --coin-k: 0.78; }
+.agent-row li[data-coin="coin_cursor"] { --coin-k: 0.88; }
+.agent-row li[data-coin="coin_kimi"] { --coin-k: 0.86; }
+.agent-row li[data-coin="coin_pi"] { --coin-k: 0.86; }
+.agent-row li[data-coin="coin_antigravity"] { --coin-k: 0.92; }
+.agents-more { justify-self: start; margin-top: var(--s1); font-family: var(--display); font-weight: 700; font-size: var(--t15); color: var(--ink); text-underline-offset: 4px; text-decoration-thickness: 1.5px; min-height: 44px; display: inline-flex; align-items: center; }
 @media (max-width: 700px) { .agent-hd { flex-basis: 100%; } }
 /* Dark: a dark coin (Cursor, Kimi, OpenCode) would sink into a dark chip; each coin sits on a warm light disc. */
 @media (prefers-color-scheme: dark) {
-  .agent-row li picture { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #f3e6d3; }
-  .agent-row li picture img { width: 24px; height: 24px; }
-  .agent-row li { padding-left: 4px; }
+  .agent-row li picture { width: 32px; height: 32px; border-radius: 50%; background: #f3e6d3; }
+  .agent-row li img { width: 22px; height: 22px; }
+  .agent-row li { padding-left: 6px; }
 }
