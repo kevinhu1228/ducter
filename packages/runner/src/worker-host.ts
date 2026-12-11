@@ -9,6 +9,7 @@ import { runCheck } from "@ducter/protocol/src/checks-run.ts";
 import type { AcpSession } from "./acp.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
 import { tidyScratch } from "./scratch-tidy.ts";
+import { startBefore, startDeadlineMs } from "./open-wait.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type PrOptions } from "./integrate.ts";
 import { wbErrorOf, wbHost, type WbCall, type WbFetch } from "./workbench.ts";
 import { pushFromClone } from "./clone-push.ts";
@@ -64,6 +65,11 @@ export interface WorkerHostOptions {
   log?(line: string): void;
   /** Test seam: the clock a start's own steps are measured with (default performance.now). */
   now?(): number;
+  /**
+   * Test seam: how long a start here may take before this computer gives it up itself, in ms
+   * (default: the home's own wait less a margin, startDeadlineMs in open-wait.ts).
+   */
+  startDeadlineMs?(spec: SessionSpec): number;
 }
 
 export interface WorkerHost {
@@ -229,7 +235,12 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       o.log?.(`session start (${what}) in ${String(a.spec?.cwd ?? "?")}`);
       let s: HarnessSession;
       try {
-        s = await o.harness.start(o.keys ? o.keys.withKeys(spec) : spec);
+        s = await startBefore(o.harness.start(o.keys ? o.keys.withKeys(spec) : spec), (o.startDeadlineMs ?? startDeadlineMs)(spec), String(a.spec?.harness ?? "the agent"), (late) => {
+          // The home was told this start took too long and carries on with a new session: one that
+          // opens after all is closed here, never left running with no one listening (research/317 P3).
+          o.log?.(`session start (${what}) opened after ${spanText(now() - t0)}, after this computer gave it up: closed`);
+          void late.close().catch(() => {});
+        });
       } catch (err) {
         o.log?.(`session start (${what}) failed after ${spanText(now() - t0)}: ${String(err instanceof Error ? err.message : err).slice(0, 300)}`);
         throw err;

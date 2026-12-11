@@ -97,7 +97,11 @@ agent or model by code. Only when that fails too is the task failed with `cant.w
 (**没能接着做：{agent} 在 {computer} 上接上次的会话太慢 / Couldn't carry on: {agent} took too long
 to pick up the last session on {computer}**, about 6 min at worst) and handed to the partner as above, told what was
 tried and that nothing points at its model or settings. The wait rides `SessionSpec.openWaitMs`
-to a patch of OAR's (`openReadbackMs`) until OAR has it.
+to a patch of OAR's (`openReadbackMs`) until OAR has it. On a worker the open of an agent with no
+readback wait of its own (Codex's `thread/resume`) is bounded by the worker itself (D1005): it gives
+a start up 20 s before the home's own wait runs out, in the same slow-open words, so this rung
+carries on in a new session instead of the home failing the start and the mend ladder starting the
+same slow resume again; a session that opens after that is closed there.
 
 **Moving it or putting it down (#371, D785).** A code task moves to another computer like
 any other (its branch pushed behind the person's Go; the Switch sheet offers the other computers,

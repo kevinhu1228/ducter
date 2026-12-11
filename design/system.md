@@ -1005,6 +1005,9 @@ the worker only holds the place (disk, checkouts, worktrees) and runs the harnes
   logs its steps with their durations (the runtime, the agent's install, the open), sends them
   back with its answer, and the home writes one raw `open` line in the task's Log with its own
   steps and the worker's (also in the home's journal when it took 30 s or more, or failed).
+- **A start is given up on the worker first (D1005).** A start there may take the home's own wait
+  less 20 s (`startDeadlineMs`); past it the worker answers a slow open (D804's new session carries
+  on) and closes the session if it opens later, so no session runs there with no one listening.
 - **An orphan close reaches the worker (D994).** The home's close of a session nobody
   listens for (D778, id `orphan:<key>`) is answered; a worker before it dropped any request whose
   id wasn't a number, so that session ran on.
