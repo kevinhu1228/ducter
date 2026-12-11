@@ -433,7 +433,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   const milestoneSaid = new Map<string, string>();
   /** Where each run's session stands (from its task_state), and whether this outage was said. */
   const residency = new Map<string, string>();
-  const down = new Map<string, { said: boolean; timers: unknown[]; /** The status post's 在等 this outage set (cleared when it ends). */ wait?: string }>();
+  const down = new Map<string, { said: boolean; timers: unknown[]; /** The status post's 在等 this outage set (cleared when it ends). */ wait?: string; /** The last report this outage already put in the thread (D992: never twice). */ last?: string }>();
   /** A word to the run said to someone else (D953's "others" in the binding's fields) asks it nothing. */
   const toOthers = (text: string) => /"addressed":\s*"others"/.test(text);
   /** The seq of the last word in the thread that reached the run and no line of it answered yet. */
@@ -485,7 +485,8 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   };
   /**
    * The run's computer can't bring its session up: once per outage, one honest line, and with a word
-   * waiting, the last report as its answer. A later word in the same outage hears the last report alone.
+   * waiting, the last report as its answer. A later word in the same outage hears the last report alone,
+   * and only when it is newer than the one already in the thread (D992).
    */
   const downInThread = async (taskId: string, o: { computer?: string; word?: boolean; tools?: boolean } = {}) => {
     const t = tasks.get(taskId);
@@ -505,7 +506,14 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       if (!first) return;
       st.said = true;
       line = last ? `${first}\n${last}` : first;
-    } else line = o.word ? last : undefined;
+      if (last) st.last = last;
+    } else {
+      // D992 (hel 2026-12-11 00:25–00:28, mem-release): four of the owner's touches in one outage (an
+      // :ok:, 「确认 go ga」, a second :ok:, an :eyes: taken back) each got the same last report again.
+      // The thread already shows it: a later word hears it only if the run has said something new.
+      line = o.word && last && last !== st.last ? last : undefined;
+      if (line) st.last = line;
+    }
     if (!line) return;
     // D981: with no word waiting it is where the run stands: the status post.
     st.wait = held ? line.split("\n")[0] : line;

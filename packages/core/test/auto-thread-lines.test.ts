@@ -165,23 +165,28 @@ test("hel 07:58: a question while the run's computer can't start it hears one ho
   await settle();
   expect(s.posts()).toHaveLength(before + 1);
 
-  // A second question in the same outage hears the last report alone.
+  // D992: a second question (or a reaction) in the same outage doesn't repeat the report the
+  // thread already shows (hel 2026-12-11: four touches, the same line four times).
   s.rig.sl.inChannel(APPROVER, "现在到哪一步了？", { thread_ts: root }, RELEASE);
   await waitFor(() => s.told.length === 2);
   s.rig.clock.advance(DOWN_AFTER_MS + 1000);
-  await waitFor(() => s.posts().length === before + 2);
-  expect(s.posts().at(-1)!.text).toBe(`${LAST}（上次 ${hm(last.ts)}）`);
+  await settle();
+  s.rig.sl.inChannel(APPROVER, "确认 go ga", { thread_ts: root }, RELEASE);
+  await waitFor(() => s.told.length === 3);
+  s.rig.clock.advance(DOWN_AFTER_MS + 1000);
+  await settle();
+  expect(s.posts()).toHaveLength(before + 1);
 
   // 08:01:40 the session comes up; its report answers the questions in the thread.
   s.state("working", "hot");
   const NOW = "在 GA 流程中：发布说明已上线，RC2 晋升 GA 的流程已启动。";
   s.report("progress", NOW);
-  await waitFor(() => s.posts().length === before + 3);
+  await waitFor(() => s.posts().length === before + 2);
   expect(s.posts().at(-1)).toMatchObject({ thread_ts: root, text: NOW });
 
   // A later outage is said again, once.
   s.state("failed", "parked", { reason: "没能接着做", cant: { why: "other", computer: "Macbook Pro M3", what: "Codex", resume: true } });
-  await waitFor(() => s.posts().length === before + 4);
+  await waitFor(() => s.posts().length === before + 3);
   expect(s.posts().at(-1)!.text).toBe("我在 Macbook Pro M3 上跑，它现在没响应；它一醒我就接着。");
 });
 
