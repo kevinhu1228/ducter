@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.1.210 - 2026-12-11
+
+<!-- whats-new
+zh: 你不在时，替你答得更多更准
+zh: 修好了 Mac 上连着点开任务时的崩溃
+en: More answered for you while you're away, and more often right
+en: Fixed a Mac crash when opening tasks one after another
+-->
+
+**Answered as you said**
+- What you said just before stepping away is read first, and newer words on a subject replace older ones.
+- When a question itself offers choices, picking one that can be undone is answered for you instead of waiting.
+- Your memory is searched several ways (the question, the task, the PR or version it names, your decisions and preferences), so answers follow how you decide.
+- Nothing others would see goes out as an answer for you: no PR, issue, comment or message.
+- Answers also read what you typed in tasks and in your other partners' conversations.
+
+**Tasks**
+- A task that started from someone else's words can ask that your Go also covers its later plain pushes to the same branch; the card says exactly that, and a PR, a comment or a merge still asks.
+- A late round of an Auto with nothing known wrong starts once by itself instead of asking you.
+- Bub can take tasks. OAR 0.148.0.
+- Once a task is put away, its scratch folder sheds rebuildable build folders (node_modules, Rust target).
+- On a Mac, tasks' working copies stay out of Spotlight; they still open at ~/Ducter/worktrees.
+
+**Autos**
+- A word you send to a running Auto is answered within minutes, and its card says what the round is doing now.
+- Changing an Auto's words changes what its next rounds are told.
+- While a computer is asleep, the thread doesn't repeat the same report to each word you send; while a session is being brought back, it says so.
+- A helper's inbox that can't be read is said in Settings.
+
+**Apps**
+- An app is checked before your partner calls it ready: it opens on a phone and a wide screen, its data shows, and its line reads right.
+
+**Mac**
+- Fixed a crash when opening tasks one after another.
+- The link to your other computers says why it dropped and stops cutting itself.
+
+**Phone and web**
+- Typing never moves the messages above the composer, with Pinyin and voice input too. Thanks to HamsteRider-m.
+- An opening line is said once, not repeated when the partner retries starting a task. Thanks to HamsteRider-m.
+
 ## 0.1.209 - 2026-12-11
 
 <!-- whats-new
