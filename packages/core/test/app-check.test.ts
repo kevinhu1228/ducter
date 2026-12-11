@@ -3,7 +3,7 @@
 // itself opened as a device opens it: no error, fits 390, shows what it was filled with, a shelf
 // line in words. The look of k-check and k-days is the shots' (.shots/apps-bar/).
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APP_KIT_CSS, appKitRedrawn, appLint, appSummary } from "@ducter/protocol";
@@ -64,6 +64,20 @@ test("the store's check: no Chrome, the parse alone; an unknown app finds nothin
   }
 });
 
+test("a line an app said before the bar reads as words when the home loads it again", () => {
+  const dir = mkdtempSync(join(tmpdir(), "app-check-"));
+  try {
+    const one = openApps({ dataDir: dir, checkChrome: "" });
+    const r = one.make("default", { name: "PRs", html: `<main class="k-app"></main>` });
+    if (!r.ok) throw new Error(r.error);
+    const file = join(dir, "apps", r.app.id, "meta.json");
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), summary: "4 PRs waiting \u00b7 0 landed" }));
+    expect(openApps({ dataDir: dir, checkChrome: "" }).get(r.app.id)?.summary).toBe("4 PRs waiting, 0 landed");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // The page itself, where this computer has a Chrome (CI's Linux runners may not: the parse is above).
 const chrome = appCheckChrome("/nowhere", { ...process.env, DUCTER_APP_CHECK: "1" });
 test.skipIf(!chrome)("opened headless: a throw, a page past 390, data not drawn, a joined or zero shelf line", async () => {
@@ -83,4 +97,14 @@ test.skipIf(!chrome)("opened headless: a throw, a page past 390, data not drawn,
   expect(empty.some((x) => /says 0 while it keeps nothing/.test(x))).toBe(true);
   const joined = await appCheck({ id: "a4", name: "PRs", html: `<main class="k-app"><section class="k-sum">4</section></main><script>ducter.summary("4 PRs waiting · 1 landed")</script>`, data: { prs: [{ title: "Compaction cut" }] } }, { chrome });
   expect(joined.some((x) => /joins facts with a dot/.test(x))).toBe(true);
+}, 60_000);
+
+test.skipIf(!chrome)("opened headless: two facts drawn touching are said; in a k-facts, or a k-sum-sub of spans, they keep their gap", async () => {
+  const feeds = { feeds: [{ ml: 120, note: "左边先喂" }, { ml: 90, note: "右边" }] };
+  const body = (sub: string) => `<main class="k-app"><section class="k-sum"><span class="k-sum-value">210ml</span>${sub}</section><ul class="k-list"><li class="k-row">左边先喂</li><li class="k-row">右边</li></ul></main>`;
+  const mashed = await appCheck({ id: "b1", name: "宝宝喝奶", html: body(`<p class="k-muted"><span>2 次</span><span>上次 09:05</span></p>`), data: feeds }, { chrome, lang: "zh-CN" });
+  expect(mashed.some((x) => /draws two facts touching \("2 次上次 09:05"/.test(x))).toBe(true);
+  for (const sub of [`<p class="k-facts"><span>2 次</span><span>上次 09:05</span></p>`, `<div class="k-sum-sub"><span>2 次</span><span>上次 09:05</span></div>`, `<p><b>120</b><span>ml</span></p>`]) {
+    expect(await appCheck({ id: "b2", name: "宝宝喝奶", html: body(sub), data: feeds }, { chrome, lang: "zh-CN" })).toEqual([]);
+  }
 }, 60_000);

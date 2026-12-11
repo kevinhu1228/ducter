@@ -32,7 +32,10 @@ const ASKS: Record<string, string> = {
   "app-edit-zh": "加个合计，放在最上面，大一点",
 };
 const ids: string[] = [];
-for (const f of readdirSync(dir).filter((x) => x.endsWith(".html")).sort()) {
+// A home seeded before is walked as it is (its apps' lines as the home loads them from disk).
+const had = core.apps.list(persona).map((m) => m.id);
+ids.push(...had);
+for (const f of had.length ? [] : readdirSync(dir).filter((x) => x.endsWith(".html")).sort()) {
   const scenario = f.replace(/-a[0-9a-f]+-v\d+\.html$/, "");
   const meta = JSON.parse(readFileSync(join(dir, f.replace(/\.html$/, ".json")), "utf8")) as { name: string; data: Record<string, unknown>; icon?: AppIcon; summary?: string };
   const ask = ASKS[scenario] ?? meta.name;

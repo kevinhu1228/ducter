@@ -141,7 +141,12 @@ export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the C
       if (id.startsWith(".")) continue;
       try {
         const m = JSON.parse(readFileSync(join(root, id, "meta.json"), "utf8")) as AppMeta;
-        if (m && m.id === id && typeof m.name === "string" && existsSync(join(root, id, "index.html"))) metas.set(id, m);
+        if (m && m.id === id && typeof m.name === "string" && existsSync(join(root, id, "index.html"))) {
+          // D990: a line an app said before the bar ("4 waiting · 0 landed") reads as words from the first load on.
+          if (typeof m.summary === "string") m.summary = appSummary(m.summary) || undefined;
+          if (!m.summary) delete m.summary;
+          metas.set(id, m);
+        }
       } catch (err) {
         console.warn(`[apps] ${id} is unreadable; left out:`, (err as Error).message);
       }

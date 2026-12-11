@@ -63,8 +63,9 @@ const PRE = `<script>window.__ck={errs:[],sum:null};addEventListener("message",f
 const DRIVER = (words: string[]) => `<script>setTimeout(function(){try{var vw=document.documentElement.clientWidth,over=[];
 var all=document.querySelectorAll("body *");for(var i=0;i<all.length&&over.length<4;i++){var el=all[i];if(el.id==="__ck")continue;var r=el.getBoundingClientRect();if(!r.width||!r.height)continue;var cs=getComputedStyle(el);if(cs.position==="fixed"||cs.visibility==="hidden")continue;
 if(r.right>vw+1){var p=el.parentElement,inside=false;while(p&&p!==document.body){var o=getComputedStyle(p).overflowX;if(o==="auto"||o==="scroll"||o==="hidden"){inside=true;break;}p=p.parentElement;}if(!inside)over.push((el.className&&typeof el.className==="string"?"."+el.className.trim().split(/\\s+/).join("."):el.tagName.toLowerCase())+" ("+Math.round(r.right-vw)+"px)");}}
+var mash=[];for(var j=0;j<all.length&&mash.length<3;j++){var ks=all[j].children;for(var k=1;k<ks.length;k++){var x=ks[k-1],y=ks[k];var dx=getComputedStyle(x).display,dy=getComputedStyle(y).display;if(dx.indexOf("inline")<0||dy.indexOf("inline")<0)continue;var tx=(x.textContent||"").trim(),ty=(y.textContent||"").trim();if(!/\\d/.test(tx)||!/\\d/.test(ty))continue;var rx=x.getBoundingClientRect(),ry=y.getBoundingClientRect();if(Math.abs(rx.top-ry.top)<4&&ry.left-rx.right<2&&ry.left>=rx.left){mash.push(tx+"|"+ty);break;}}}
 var text=(document.body.innerText||"").replace(/\\s+/g," ");var W=${JSON.stringify(words)};var missing=W.filter(function(w){return text.indexOf(w.replace(/\\s+/g," "))<0});
-var pre=document.createElement("pre");pre.id="__ck";pre.textContent=JSON.stringify({errs:__ck.errs.slice(0,3),wide:document.documentElement.scrollWidth>vw+1,over:over,blank:text.trim().length===0,missing:missing.slice(0,4),shown:W.length-missing.length,of:W.length,sum:__ck.sum,empty:document.documentElement.hasAttribute("data-empty")});document.body.appendChild(pre);}catch(e){var q=document.createElement("pre");q.id="__ck";q.textContent=JSON.stringify({fail:String(e)});document.body.appendChild(q);}},900);</script>`;
+var pre=document.createElement("pre");pre.id="__ck";pre.textContent=JSON.stringify({errs:__ck.errs.slice(0,3),wide:document.documentElement.scrollWidth>vw+1,over:over,blank:text.trim().length===0,missing:missing.slice(0,4),shown:W.length-missing.length,of:W.length,mash:mash,sum:__ck.sum,empty:document.documentElement.hasAttribute("data-empty")});document.body.appendChild(pre);}catch(e){var q=document.createElement("pre");q.id="__ck";q.textContent=JSON.stringify({fail:String(e)});document.body.appendChild(q);}},900);</script>`;
 
 interface Seen {
   errs: string[];
@@ -74,6 +75,8 @@ interface Seen {
   missing: string[];
   shown: number;
   of: number;
+  /** Two facts drawn touching, each with a number ("2 次" right against "上次 09:05"). */
+  mash?: string[];
   /** What it said for its shelf line (ducter.summary), if it did. */
   sum: string | null;
   /** The bridge's first state: it keeps nothing of the person's yet. */
@@ -124,8 +127,10 @@ export async function appCheck(a: { id: string; name: string; html: string; data
   if (phone?.blank) out.push("shows nothing when it opens: draw the k-sum and its items at once, not only after a tap");
   const seen = phone ?? wide;
   if (seen && seen.of >= 2 && seen.shown * 2 < seen.of) out.push(`doesn't show what it was filled with (${seen.missing.slice(0, 3).map((w) => `"${w.slice(0, 30)}"`).join(", ")} are in its data, not on the page): read them with ducter.get and draw them`);
+  const mash = [...(phone?.mash ?? []), ...(wide?.mash ?? [])];
+  if (mash.length) out.push(`draws two facts touching ("${mash[0]!.replace("|", "")}" reads as one): put each fact in its own span inside a .k-facts, which keeps the gap between them`);
   const sum = (phone ?? wide)?.sum;
-  if (sum && /\s[\u00b7\u2022|]\s/.test(sum)) out.push(`its shelf line joins facts with a dot ("${sum.slice(0, 60)}"): say it as one short line in words ("2 笔，合计 ¥1,698", "3 waiting, 1 landed")`);
+  if (sum && /[\u00b7\u2022]|\s\|\s/.test(sum)) out.push(`its shelf line joins facts with a dot ("${sum.slice(0, 60)}"): say it as one short line in words ("2 笔，合计 ¥1,698", "3 waiting, 1 landed")`);
   if (sum && (phone ?? wide)?.empty && /(^|[^\d.,])0([.,]0+)?(?![\d.,])/.test(sum)) out.push(`its shelf line says 0 while it keeps nothing ("${sum.slice(0, 60)}"): say what it will show instead (还没记 / Nothing yet)`);
   return out;
 }

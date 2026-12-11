@@ -3,8 +3,8 @@
   "date": "2026-12-11",
   "harness": "claude-code",
   "model": "haiku",
-  "pass": "334/406",
-  "against": "2026-12-10-haiku-d966.md",
+  "pass": "341/406",
+  "against": "2026-12-11-haiku.md",
   "persona": "28581e2af9396595",
-  "tools": "52e28f2ebba0e255"
+  "tools": "30e76f0ce30436c8"
 }

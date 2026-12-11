@@ -93,9 +93,12 @@ words as data.
    6:10 喝了 120ml」 opens with today's 210ml).
 5. One short line that says what it filled in (「做好了，就叫「北京出差 11/20–21」。高铁和两晚酒店已经从你的
    预订里填进去了。」), then the card: the app's clay tile, its name, D990: **its own line, live** (the one its
-   tile shows, 「2 笔，合计 ¥1,698」, when it has one), **{name}给你做的小应用，放在「你的小
-   应用」里，随时再打开。 / An app {name} made for you. It stays in Your apps; open it any time.**,
-   **打开 / Open**. Never the code, never a feature list.
+   tile shows, 「2 笔，合计 ¥1,698」, when it has one), **打开 / Open**. Where apps live, **{name}给你做的小应用，
+   放在「你的小应用」里，随时再打开。 / An app {name} made for you. It stays in Your apps; open it any time.**, is
+   said on the person's first app only, and on a card with no line yet; every later card is the name, its line
+   and Open (D990, after the lead's review: the sentence on every card made each one five lines at 390). A card
+   with its line says no 改好了 / 填好了 either: the partner's words above it said what changed. Never the code,
+   never a feature list.
 6. **The first time it opens**, a line over it: **{name}先填好了 / {name} filled in** and the note
    (「高铁和两晚酒店，来自你的预订」). Once, one slim line; it goes after 8 s or at the first touch
    inside the app (D603).
@@ -127,6 +130,7 @@ so a small model draws a finished app without inventing a design, and never the 
 | `k-bar` > `i` | a bar |
 | `button.k-check[aria-pressed][aria-label]` | D990: a tick at a row's end (a to-do, a habit, a PR that landed): a 44 px target round a clay well; pressed, the well fills good and a drawn tick springs in; the row's words go muted |
 | `k-days` > `button.k-day[aria-pressed]` | D990: a week of days to tick, seven that always fit (a 320 phone too); a day's word over its number in `<b>`; today `aria-current="date"`; pressed, the soft good clay |
+| `k-facts` > `span` | D990: facts side by side, each its own span, with the kit's gap (12 px), wrapping on a phone; a `k-sum-sub` or `k-sum-next` of two or more spans keeps the same gap without it |
 | `button.k-row` | D990: a row that is a button stays a row, never a clay button; a `p.k-from` or `div.k-from` wraps as a line |
 
 ## The bar: before it's called ready (D990)
@@ -146,7 +150,7 @@ the kit draws it. **First time:** nothing to see; the partner just says 「做�
 | 2 | **It fits.** Nothing runs past a 390 phone's edge; it reads at 1400 | code: opened at 390 and 1400 |
 | 3 | **It shows what it was filled with.** The words in its data (names, not ids, keys, dates or numbers) are on the page | code: at least half of up to 12 such words drawn |
 | 4 | **It looks like Ducter.** It is drawn with the kit and doesn't redraw the kit's classes; the kit's controls, never the system's | code: the lint (D410–D431, D990's redrawn classes) |
-| 5 | **Each fact is its own element**, in the app and in its shelf line (D291); the shelf line never shows a 0 while it keeps nothing (D431) | code: the lint's `·`; the line the page says as it opens |
+| 5 | **Each fact is its own element**, in the app and in its shelf line (D291), with the kit's gap between them (`k-facts`); the shelf line never shows a 0 while it keeps nothing (D431) | code: the lint's `·`; two touching elements that each hold a number (「2 次」 right against 「上次 09:05」); the line the page says as it opens |
 | 6 | **Answer first, the first state, adding last** (D422, D431) | the model (the tool's rules); the kit draws the first state |
 | 7 | **Useful for this person**: named for what Ducter knows, filled with it, the one thing they'd open it for on top; a mistake typed in is said, not swallowed | the model |
 
@@ -160,7 +164,9 @@ the kit draws it. **First time:** nothing to see; the partner just says 「做�
   same call as `fix` (with the lint's), so the partner fixes it before its line; nothing found, nothing said. It
   never changes the file itself.
 - **The shelf line's comma.** A Chinese line keeps its full-width comma (「2 笔,合计」 → 「2 笔，合计」); a number's own comma
-  stays; a dot between facts becomes a comma, even in a line an app said before. That is code, at the line's one door (`appSummary`).
+  stays; a dot between facts becomes a comma, even in a line an app said before. That is code, at the line's one door (`appSummary`), when
+  the home loads an app's line from disk too, and again where the web and the Mac draw it (an older home's line). What the
+  line says is the model's: 「4 个在等，还没有合进去的」 reads; code only never joins facts with a dot.
 
 **Inside the conversation, as a block? (the Notion lesson, decided).** Notion places an agent-made tool where the
 work is (a block on a page, a view of a database, a whole page); ChatGPT keeps an app inline to a glance with at

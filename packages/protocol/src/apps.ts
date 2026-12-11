@@ -323,7 +323,7 @@ export const APP_TOKENS = {
  *   k-app (the page) · k-sum > k-sum-label, k-sum-value, k-sum-sub · k-card · k-h · k-list > k-row >
  *   k-row-main, k-row-sub, k-row-value · k-chips > button.k-chip[aria-pressed] · input.k-num ·
  *   k-field > label + input.k-input · select.k-select (D421) · k-btn, k-btn.primary, k-btn.quiet · k-from · k-empty · k-bar > i ·
- *   button.k-check[aria-pressed] (D990: a tick) · k-days > button.k-day[aria-pressed] (D990: a week of days)
+ *   button.k-check[aria-pressed] (D990: a tick) · k-days > button.k-day[aria-pressed] (D990: a week of days) · k-facts > span (D990: facts side by side, each its own)
  */
 export const APP_KIT_CSS = [
   `*,*::before,*::after{box-sizing:border-box}`,
@@ -362,6 +362,8 @@ export const APP_KIT_CSS = [
   `.k-add{border-radius:var(--d-radius)}.k-add>summary{list-style:none;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;background:var(--d-accent);color:var(--d-on-accent);font-weight:800;cursor:pointer;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.38),0 3px 0 var(--d-accent-ledge)}`,
   `.k-add>summary::-webkit-details-marker{display:none}.k-add[open]>summary{background:var(--d-card);color:var(--d-soft);box-shadow:inset 0 0 0 1px var(--d-line),0 3px 0 var(--d-line)}`,
   `.k-add>:not(summary){margin-top:12px}.k-add[open]{padding-bottom:4px}`,
+  // D990: facts side by side keep a gap; a k-sum-sub or k-sum-next of spans keeps it even without k-facts.
+  `.k-facts,.k-sum-sub:has(>span+span),.k-sum-next:has(>span+span){display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}`,
   `.k-sum-next{display:block;margin-top:10px;padding-top:10px;border-top:1px solid var(--d-line);font-size:14px;font-weight:700;color:var(--d-ink)}`,
   `.k-empty{padding:22px 18px;border-radius:var(--d-radius);background:var(--d-sunken);color:var(--d-soft);text-align:center;font-size:14px}`,
   // D431: the first state. While the app keeps nothing yet (html[data-empty], set by the bridge), its
