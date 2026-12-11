@@ -17,8 +17,9 @@ func TestHarnessFourNamesAndLogin(t *testing.T) {
 		"kimi":     "Kimi Code CLI",
 		"opencode": "OpenCode",
 		"dim":      "Dim",
+		"bub":      "Bub",
 	}
-	badges := map[string]string{"cursor": "cu", "devin": "dv", "kimi": "km", "opencode": "oc", "dim": "dm"}
+	badges := map[string]string{"cursor": "cu", "devin": "dv", "kimi": "km", "opencode": "oc", "dim": "dm", "bub": "bb"}
 	for h, want := range names {
 		if got := harnessName(h); got != want {
 			t.Errorf("harnessName(%q) = %q, want %q", h, got, want)
@@ -84,7 +85,7 @@ func TestHarnessFourNamesAndLogin(t *testing.T) {
 			t.Errorf("%s: missing ag.node_old.why.system", l)
 		}
 	}
-	wantOrder := []string{"codex", "claude-code", "deepseek-harness", "pi", "antigravity", "opencode", "devin", "kimi", "cursor", "dim"}
+	wantOrder := []string{"codex", "claude-code", "deepseek-harness", "pi", "antigravity", "opencode", "devin", "kimi", "cursor", "dim", "bub"}
 	if len(installOrder) != len(wantOrder) {
 		t.Fatalf("installOrder = %v", installOrder)
 	}

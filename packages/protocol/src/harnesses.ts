@@ -3,7 +3,7 @@
 // it; only the runner turns it into OAR options (packages/runner/src/oar.ts).
 // Evidence: research/34-harness-adapters.md.
 
-export const HARNESS_IDS = ["claude-code", "codex", "pi", "deepseek-harness", "antigravity", "cursor", "devin", "kimi", "opencode", "dim"] as const;
+export const HARNESS_IDS = ["claude-code", "codex", "pi", "deepseek-harness", "antigravity", "cursor", "devin", "kimi", "opencode", "dim", "bub"] as const;
 export type HarnessId = (typeof HARNESS_IDS)[number];
 /** An agent that can take tasks: a built-in harness or a custom ACP agent plugin id. */
 export type TaskAgentId = HarnessId | (string & { readonly __acpAgent?: never });
@@ -414,6 +414,33 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
     signIn: "dima itself: /login, or /connect in its TUI for an API key",
     noWebTasks: true,
   },
+  // D996: Bub over its ACP server (`bub acp`, the bub-acp-server plugin), OAR's community runtime
+  // (createBubRuntime from @botiverse/oar/community since 0.148.0; docs/runtimes/bub.md). Tasks
+  // only, the same shape as Dim: the server refuses tool denial, a replaced or appended prompt and
+  // leaving the person's setup out, so it is never the partner, a one-shot or a quick web look.
+  // Pictures, stdio and HTTP MCP; no steer, no task stop, opaque attribution, a non-durable queue.
+  // A model is `provider:model` from Bub's own settings (BUB_MODEL); keys are BUB_* variables or
+  // Bub's own config, and OAR has no login, model listing or usage reader for it.
+  bub: {
+    id: "bub",
+    name: "Bub",
+    badge: "bb",
+    command: "bub",
+    partner: false,
+    task: true,
+    images: true,
+    steer: false,
+    isolation: "none",
+    systemPrompt: "none",
+    taskInstructions: "first-turn",
+    mcp: "stdio-bridge",
+    login: "provider-keys",
+    billing: "usage",
+    modelForm: "provider:model, from Bub's own settings (BUB_MODEL) or the session's model list",
+    install: "curl -fsSL https://bub.build/install.sh | bash -s -- --preset acp",
+    signIn: "bub onboard, or a BUB_<PROVIDER>_API_KEY in Ducter's keys",
+    noWebTasks: true,
+  },
 };
 
 /** D594/D600: the one-line why for an agent that works only when asked. */
@@ -490,6 +517,9 @@ export const HARNESS_KEYS: Readonly<Record<HarnessId, readonly string[]>> = {
   // file can name any apiKeyEnv, which Ducter cannot grant by name without knowing the file. Nothing
   // static is granted here.
   dim: [],
+  // D996: Bub reads BUB_<PROVIDER>_API_KEY or BUB_API_KEY (docs/runtimes/bub.md); its own config
+  // file and a workspace .env are Bub's and need nothing from Ducter.
+  bub: ["BUB_API_KEY", "BUB_ANTHROPIC_API_KEY", "BUB_DEEPSEEK_API_KEY", "BUB_GEMINI_API_KEY", "BUB_OPENAI_API_KEY", "BUB_OPENROUTER_API_KEY"],
 };
 
 /**

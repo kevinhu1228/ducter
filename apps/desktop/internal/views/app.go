@@ -1704,6 +1704,8 @@ func harnessName(h string) string {
 		return "OpenCode"
 	case "dim":
 		return "Dim"
+	case "bub":
+		return "Bub"
 	}
 	if n := acpAgentNames[h]; n != "" {
 		return n
@@ -1731,6 +1733,8 @@ func harnessBadge(h string) string {
 		return "oc"
 	case "dim":
 		return "dm"
+	case "bub":
+		return "bb"
 	}
 	if len(h) >= 2 {
 		return h[:2]

@@ -86,8 +86,8 @@ test("D625/D637: Dim runs as a task agent, and the partner may name it", () => {
 });
 
 test("D600: Cursor, Devin CLI, Kimi Code and OpenCode are task agents with every fact checked", () => {
-  expect(HARNESS_IDS.slice(-5)).toEqual(["cursor", "devin", "kimi", "opencode", "dim"]);
-  for (const h of ["cursor", "devin", "kimi", "opencode"] as const) {
+  expect(HARNESS_IDS.slice(-6)).toEqual(["cursor", "devin", "kimi", "opencode", "dim", "bub"]);
+  for (const h of ["cursor", "devin", "kimi", "opencode", "bub"] as const) {
     expect(HARNESSES[h].task).toBe(true);
     expect(HARNESSES[h].partner).toBe(false);
     const f = HARNESS_FACTS[h];
