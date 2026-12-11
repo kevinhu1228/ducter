@@ -1391,6 +1391,7 @@ func (a *App) newTaskFoot(c *ui.Context) {
 // this Mac's own home: a place may be on the server or another Mac. The
 // web sheet uses the same rule.
 func tildePath(p string) string {
+	p = strings.Replace(p, "/.worktrees.noindex/", "/worktrees/", 1) // D1002: the name a person sees (the link)
 	for _, root := range []string{"/Users/", "/home/"} {
 		if !strings.HasPrefix(p, root) {
 			continue
