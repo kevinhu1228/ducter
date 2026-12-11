@@ -572,3 +572,33 @@ test("D528: wait_for gives the next round in the person's time and a round's wak
   await flush();
   expect(b.woke[0]!.text).toContain(`对方那里现在是 ${local(b.clock.now())}。`);
 });
+
+// D999 (hel, 2026-12-11 02:26): a round late for no known reason, its computer awake, was a card with
+// Run now (default hold) on the owner while a colleague waited in the release thread. Ducter now
+// starts it once by itself; only a round still late after that is said with the card.
+test("D999: a round that didn't start for no known reason is started once by Ducter, and said only if still late", async () => {
+  let fail: string | undefined;
+  const b = boot({ sendFails: () => fail });
+  open(b);
+  await waitFor(b, "swj3zc4w");
+  fail = "the session didn't answer";
+  b.clock.advance(45 * MIN);
+  await flush();
+  fail = undefined; // the next try can start
+  b.clock.advance(25 * MIN);
+  await flush();
+  b.clock.advance(SWEEP_MS);
+  await flush();
+  expect(cards(b)).toHaveLength(0);
+  expect(b.woke.length).toBeGreaterThanOrEqual(1);
+  // A round that still can't start after Ducter's own try is said, with Run now.
+  const c = boot({ sendFails: () => "the session didn't answer" });
+  open(c);
+  await waitFor(c, "swj3zc4w");
+  for (let i = 0; i < 8; i++) {
+    c.clock.advance(15 * MIN);
+    await flush();
+  }
+  expect(cards(c)).toHaveLength(1);
+  expect(cards(c)[0]!.question).toContain("晚了");
+});

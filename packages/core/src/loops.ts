@@ -169,6 +169,7 @@ interface State {
   failWhy?: string;
   wakeFail?: { at: number; error: string; asleep: boolean; dev?: string };
   told?: number; // when the watchdog last said something about it
+  selfRan?: number; // D999: when the watchdog last started a late round by itself, instead of asking
   looked?: { round: number; at: number }; // D481: the round last handed to the partner to look at, and when
   endedAt?: number;
   settle?: unknown; // the timer after a turn's end
@@ -486,6 +487,19 @@ export function createLoops(o: {
     if (s.told && now - s.told < 12 * HOUR) return;
     if (tasks.pendingDecisions(s.b.taskId).length) return; // it already asks (the runner's "asleep" card)
     if ([...told.values()].includes(s.b.taskId)) return;
+    // D999 (hel, 2026-12-11 02:26: "该 10:10 跑一轮…还没开始" with Run now, default hold, on the
+    // release run's owner while a colleague waited in its thread): a round that is late for no known
+    // reason on a computer that is awake is started once by Ducter itself, as the person's Run now
+    // would; only a round still late after that is said with the card. Asleep (Run now can't help,
+    // or a move is the person's) and failing rounds are said as before.
+    if (h.state === "late" && h.why === "lost" && h.fix === "run_now" && (!s.selfRan || now - s.selfRan >= 12 * HOUR)) {
+      s.selfRan = now;
+      // A journal line only: a mend of class round hands a long round to the partner (lookLong), not this.
+      console.warn(`[loops] ${s.b.taskId}: a round due at ${hm(s.lastFire ?? now)} hadn't started; started it now`);
+      runNow(s.b.taskId);
+      return;
+    }
+    if (s.selfRan && now - s.selfRan < graceOf(s.b.everyMs)) return; // D999: its own try gets the grace to start
     const w = words(W, lang());
     const title = titleOf(s.b.taskId);
     let question: string;
