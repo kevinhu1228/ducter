@@ -279,13 +279,15 @@ line.
 
 ## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
 
-- [ ] **`auto-sync` live on hel (D928):** merge flow's `auto/auto-sync/SKILL.md` and the
-  folder renames, `ducter auto import ~/flow/auto/auto-sync`, Start it; then move the four Autos one at
-  a time (delete `auto/<name>.md` in the move's pull request; the Start takes the old one over) and
-  check each inbox and channel binding still reaches it. Trigger: due, import/export has shipped (D928); the author's go to move the Autos on hel.
-- [ ] **The widening judge on a real model (D928):** an eval of `widenPrompt` on the
-  cheapest model: rewordings, a raised cap, a removed "never", a new channel to post in, a typo fix;
-  today it is checked with a fake model only. Trigger: before a second team keeps Autos this way.
+- [ ] **The Autos moved to skills on hel (D928, D1006):** `auto-sync` runs on hel since
+  2026-12-11 (D1006). Left: start the skill copies of Access requests and the PR Babysitter (each card
+  takes the running one over, and carries widenings the owner said Not now to on the old file, so the
+  owner decides), give Expenses its #claim binding, export Mem release to a skill folder, then delete
+  each `auto/<name>.md` in its own pull request and check each inbox and channel binding still reaches
+  it. Trigger: the owner's Start on each card.
+- [x] **The widening judge on a real model (D928):** done 2026-12-11 (D1006):
+  `packages/core/eval/widen/run.ts`, 16 edits of two Autos shaped like flow's own (an expense check in
+  Chinese, a repository sync in English), haiku ×3: 24/24 widenings caught, 24/24 no-more left quiet, $0.03.
 - [ ] **Retire D829's sync code (D928):** once every Auto on hel runs from its skill,
   remove the bindings, Ducter's own pull requests and statuses, `pull` and `adopt`. Trigger: no
   `auto: 1` file bound on any home for 30 days.

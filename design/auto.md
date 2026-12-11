@@ -114,8 +114,9 @@ repository and Ducter in step.
   says the same, changing nothing. One line per Auto; exit 3 when something waits for a Go.
 - **Never two of one Auto.** A new skill whose name is a running Auto's inbox, or its title as a name
   (`Mem release` → `mem-release`), takes that one over on its Start.
-- **The loop** is flow's `auto/auto-sync/SKILL.md` (owner: the keeper; wakes every 10 minutes and when a
-  pull request touching `auto/` merges): pull main; import what changed on main, never a branch; export
+- **The loop** is flow's `auto/auto-sync/SKILL.md` (owner: the keeper; D1006: a watch on its read-only
+  `look.sh`, looked at every 10 minutes, that starts a round only when main's last `auto/` commit or the
+  Autos kept in flow as Ducter exports them changed; only Autos already in flow are exported or proposed): pull main; import what changed on main, never a branch; export
   what changed in Ducter and open or update one pull request per Auto on `auto/<name>`, never merging
   it; never widen another Auto itself (the import asks its owner); one line per round.
 - **Inbox names.** A skill's inbox is its `name`, so a moved Auto keeps today's inbox by its folder's
