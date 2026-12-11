@@ -99,7 +99,8 @@ branch, in the Ducter folder: on a Mac such as `~/Ducter/worktrees/hawdb/fix-fla
 such as `~/ducter/worktrees/hawdb/fix-flaky-test`; an opened task shows its path over its changes.
 
 Each computer has one **Ducter folder**, that holds what Ducter makes there for you: `projects`
-(folders it made and repositories it cloned for you) and `worktrees` (tasks' copies). On a Mac its
+(folders it made and repositories it cloned for you) and `worktrees` (tasks' copies; on a Mac Spotlight
+leaves them out of its index, so a busy day of tasks doesn't slow your Mac's search). On a Mac its
 suggested name is `~/Ducter`, like your other folders there; on Linux it is `~/ducter`. If that name
 is already someone else's, Ducter leaves it alone and uses `~/Ducter-work` (`~/ducter-work` on
 Linux). To move it, open **Settings › Where it runs**, tap **Ducter folder**, and choose a new place
