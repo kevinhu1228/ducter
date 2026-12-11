@@ -228,7 +228,7 @@ const reach: Reach[] = [
           <span class="agent-hd">{row.title}</span>
           <ul>
             {row.agents.map(([coin, name]) => (
-              <li><Art name={coin} alt="" sizes="28px" class={coin === "coin_codex" ? "coin-codex" : undefined} /><span>{name}</span></li>
+              <li data-coin={coin}><Art name={coin} alt="" sizes="28px" class={coin === "coin_codex" ? "coin-codex" : undefined} /><span>{name}</span></li>
             ))}
           </ul>
         </div>
