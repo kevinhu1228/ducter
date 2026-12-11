@@ -74,7 +74,7 @@ import { bridgeFor, bridgeKeyFor, createNmemBridge, MEM_TTL_MS, PLAN_LOOK_MS, ty
 import { BOUND_MSG, HELPER_DAILY, HELPER_TAKE_MS, LOCAL_MSG, isHelperWork, type Helper } from "../../protocol/src/helpers.ts";
 import { helperQuestions } from "../../protocol/src/handoff.ts";
 import { paneName } from "../../protocol/src/settings-panes.ts";
-import { CHANNEL_OUT_PREFIX, claimText, fixedOutcome, followCandidates, followGroup, followLine, foldOut, taskWaits, inQuiet, langOfRequest, lostLine, mayHaveGone, namesForUser, overAsks, peerAnswer, pingLine, recipientKey, whoForModel, whoForUser, PING_LATE_MS, PING_SAID_MS, AFTER_SEND_MS, CHECK_EVERY_MS, DAY_MS, FOLLOW_ACTIVE_MS, LIVE_CHECK_MS, LIVE_MS, WAIT_RETRY_MS, WATCH_BACKOFF_MAX_MS, WATCH_BACKOFF_MS, WATCH_TRIES, WAIT_S, WAITING_EVERY_MS, STUCK_EVERY_MS, PEER_ASKS_OPEN, PEER_NOT_YET_MS, SENDER_DAILY, TRUST_AFTER, TRUST_WINDOW_MS, TRUSTED_DAILY, type OutKind, type OutOp, type OutState } from "./bridge-out.ts";
+import { CHANNEL_OUT_PREFIX, claimText, fixedOutcome, followCandidates, followGroup, followLine, foldOut, taskWaits, inQuiet, langOfRequest, lostLine, mayHaveGone, namesForUser, overAsks, peerAnswer, pingLine, recipientKey, whoForModel, whoForUser, PING_LATE_MS, PING_SAID_MS, AFTER_SEND_MS, CHECK_EVERY_MS, DAY_MS, FOLLOW_ACTIVE_MS, LIVE_CHECK_MS, LIVE_MS, WAIT_RETRY_MS, WATCH_BACKOFF_MAX_MS, WATCH_BACKOFF_MS, WATCH_TRIES, WAIT_S, WAITING_EVERY_MS, STUCK_EVERY_MS, READ_FAILING_MS, PEER_ASKS_OPEN, PEER_NOT_YET_MS, SENDER_DAILY, TRUST_AFTER, TRUST_WINDOW_MS, TRUSTED_DAILY, type OutKind, type OutOp, type OutState } from "./bridge-out.ts";
 import { createNmemClient, noMemory, SAVED_MAX, THREAD_LINES_MAX, THREADS_MAX, type MemoryClient, type MemoryHit, type MemThread, type MemWhy, type Replaced, type SavedHit, type ThreadHit, type ThreadOpts } from "./memory.ts";
 import { withOutbox } from "./outbox.ts";
 import { AI_TOOLS, memSource } from "../../protocol/src/mem-source.ts";
@@ -7366,9 +7366,33 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     troubleSaid = code;
     core.settings?.setBridgeTrouble?.(code ? { code } : undefined);
   };
+  /**
+   * D997 (mem#13434): each reader whose inbox reads keep failing ("" the partner's own, else a
+   * helper's id): since when, and the CLI's last words. On hel a hot journal in nmem's context
+   * database failed every read for 30 hours, a helper's silently: a handoff to the PR Babysitter
+   * sat unread and nobody was told. Past READ_FAILING_MS it is said on Settings' Bridge row and in
+   * the journal once; the next read that works clears it. Mem's state is never touched from here.
+   */
+  const readFailing = new Map<string, { since: number; words: string; said?: boolean }>();
+  const noteRead = (who: string, ok: boolean, words?: string) => {
+    const was = readFailing.get(who);
+    if (ok) {
+      readFailing.delete(who);
+      if (was?.said) console.error(`[bridge] ${who || "the partner"}: its inbox reads again`);
+      return;
+    }
+    const f = was ?? { since: now(), words: "" };
+    f.words = (words ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    readFailing.set(who, f);
+    if (!f.said && now() - f.since >= READ_FAILING_MS) {
+      f.said = true;
+      console.error(`[bridge] ${who || "the partner"}: no inbox read has worked since ${new Date(f.since).toISOString()}: ${f.words || "nmem said nothing"}`);
+    }
+  };
+  const failingTrouble = (): string | undefined => ([...readFailing.values()].some((f) => f.said) ? "read_failed" : undefined);
   const setStuck = (code: string | undefined, partly?: string) => {
     stuck = code;
-    sayTrouble(code ?? partly);
+    sayTrouble(code ?? partly ?? failingTrouble());
   };
   /** D333: while bridge_check reads, what arrives is collected for that turn instead of waking one. */
   let absorbing: LogEvent[] | null = null;
@@ -7548,7 +7572,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const followMsgs = [...heardByFollow.splice(0), ...(await followTaskReplies())];
       const known = new Set([...loggedBridge().filter((e) => e.body.direction === "in" && !mutedThenHeard(e.body, peers)).map((e) => e.body.messageId), ...start.skip]);
       const forInbox = new Set([...known, ...followMsgs.map((m) => m.messageId)]);
-      const r = await bridge.check(forInbox);
+      const r = await bridge.check(forInbox).catch((err): Awaited<ReturnType<BridgeClient["check"]>> => ({ ok: false, reason: "unavailable", message: String(err) }));
+      noteRead("", r.ok, r.ok ? undefined : r.message);
       if (!r.ok) setStuck(r.stuck ? r.code : undefined);
       if (!r.ok || closed) return 0;
       inboxReadAt = now();
@@ -7566,12 +7591,16 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D494: mail to the person's helpers, read with each one's own context (Mem's identity inbox).
       const helperMail: (BridgeMessage & { helper: string })[] = [];
       for (const h of core.helpers?.listening() ?? []) {
-        const hr = await clientFor(h.id)?.check(known).catch(() => undefined);
+        const c = clientFor(h.id);
+        const hr = c ? await c.check(known).catch((err): Awaited<ReturnType<BridgeClient["check"]>> => ({ ok: false, reason: "unavailable", message: String(err) })) : undefined;
+        // D997: a helper's failed read is counted like the partner's own, never dropped unseen.
+        if (hr) noteRead(h.id, hr.ok, hr.ok ? undefined : hr.message);
         if (hr?.ok) for (const m of hr.messages) helperMail.push({ ...m, helper: h.id });
         // D604: where it receives, as Mem's identity inbox read it just now: a fact for [helpers] and its sheet.
         if (hr?.ok && hr.receives?.length) core.helpers?.setSpaces?.(h.id, hr.receives);
         if (hr?.ok) noteReceipts(hr.receipts); // D619: a helper's replies carry receipts too
       }
+      sayTrouble(stuck ?? r.stuckIn?.code ?? failingTrouble()); // D997: a helper's inbox that keeps failing is said too
       let n = 0;
       // D418: the very first message any agent sent this persona carries the one-time note (a client's
       // window of the Log can't tell which is first: on hel it said 「第一次」 a week after the first).
