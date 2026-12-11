@@ -773,7 +773,7 @@ export function createAgentSetup(o: {
       }
       // D600: Devin and OpenCode sign in from a terminal on that computer, with their own command.
       // D625: Dim's sign-in is its own (`dima` then /login, or /connect for a key).
-      const terminal = h === "devin" ? "devin auth login" : h === "opencode" ? "opencode auth login" : h === "dim" ? "dima" : undefined;
+      const terminal = h === "devin" ? "devin auth login" : h === "opencode" ? "opencode auth login" : h === "dim" ? "dima" : h === "bub" ? "bub onboard" : undefined;
       if (terminal) return void (logins.set(h, { view: { state: "terminal", command: terminal }, out: "" }), o.changed());
       const argv = h === "codex" ? ["codex", "login", "--device-auth"] : h === "claude-code" ? ["claude", "auth", "login"] : undefined;
       const bin = argv ? sys.which(argv[0]!) : null;

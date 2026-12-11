@@ -11,7 +11,7 @@ import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import type { FreshBase, MoveWhy, Place } from "@ducter/protocol";
 import { gitEnv } from "@ducter/protocol/src/tool-env.ts";
-import { ducterDataRefusal, ducterFolder, isDucterData, markDucterFolder } from "@ducter/protocol/src/ducter-folder.ts";
+import { ducterDataRefusal, ducterFolder, isDucterData, linkWorktrees, markDucterFolder, worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
 import { cloneRepo, cloneTarget } from "@ducter/protocol/src/clone.ts";
 import { remoteKey } from "@ducter/protocol/src/clones.ts";
 import { cutAtWordEnd } from "@ducter/protocol/src/names.ts";
@@ -352,7 +352,8 @@ function taken(dir: string, name: string): boolean {
  * only what Ducter made (worktreesRootOf). `folder` defaults to this computer's Ducter folder.
  */
 export function worktreeFor(dataDir: string, repoPath: string, branch: string, folder = ducterFolder({ dataDir }).path): string {
-  const dir = join(folder, "worktrees", segment(basename(repoPath)));
+  linkWorktrees(folder);
+  const dir = join(folder, worktreesName(), segment(basename(repoPath)));
   const base = segment(branch.replace(/^ducter\//, ""));
   let name = base;
   for (let n = 2; taken(dir, name); n++) name = `${base}-${n}`;

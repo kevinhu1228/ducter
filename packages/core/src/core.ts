@@ -660,7 +660,7 @@ export const defaultDataDir = () => process.env.DUCTER_DATA_DIR || join(homedir(
 // #295: the harnesses with an OAR skills reader (research/224 §1: every runtime has skills,
 // commands, mcpServers and tools readers; Dim's has no inventory at all). The fallback for the
 // partner's / Your skills before the home's probe first reports what is installed.
-const SKILL_READER_HARNESSES: readonly string[] = HARNESS_IDS.filter((h) => h !== "dim");
+const SKILL_READER_HARNESSES: readonly string[] = HARNESS_IDS.filter((h) => h !== "dim" && h !== "bub");
 
 /** D587: a done report made in a turn the person opened with their own words in the task. */
 export const directDone = (r: Bodies["report"]): boolean => r.state === "done" && !!r.direct;

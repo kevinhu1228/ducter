@@ -1,4 +1,6 @@
+import { worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,7 +79,7 @@ describe("places", () => {
     const card = await runner.openTask({ persona: "p1", title: "Fix the flaky test!", brief: "b", place: { kind: "repo", device: "mac", repoPath: repo } });
     await runner.whenStarted(card.taskId);
     // D198: <worktrees>/<repo name>/<branch slug>, readable in Finder and an editor's recent list.
-    const wt = join(core.dataDir, "ducter", "worktrees", "repo", "fix-the-flaky-test");
+    const wt = join(core.dataDir, "ducter", WT, "repo", "fix-the-flaky-test");
     expect(existsSync(join(wt, "README.md"))).toBe(true);
     expect((await git(wt, ["rev-parse", "--abbrev-ref", "HEAD"])).out).toBe("ducter/fix-the-flaky-test");
     expect(card.place).toMatchObject({ kind: "repo", worktree: wt, branch: "ducter/fix-the-flaky-test", baseBranch: "main" });
@@ -88,23 +90,23 @@ describe("places", () => {
     await runner.whenStarted(card2.taskId);
     // D415: the next free number, the same for the branch and its folder.
     expect((card2.place as any).branch).toBe("ducter/fix-the-flaky-test-2");
-    expect((card2.place as any).worktree).toBe(join(core.dataDir, "ducter", "worktrees", "repo", "fix-the-flaky-test-2"));
+    expect((card2.place as any).worktree).toBe(join(core.dataDir, "ducter", WT, "repo", "fix-the-flaky-test-2"));
     await runner.dispose();
   });
 
   test("D198: a worktree's folder is the repo and the branch's slug; a taken one gets -2, -3", () => {
     const data = join(dir, "d198");
     const repo = "/Users/me/code/My Repo";
-    expect(worktreeFor(data, repo, "ducter/fix-login")).toBe(join(data, "ducter", "worktrees", "My-Repo", "fix-login"));
+    expect(worktreeFor(data, repo, "ducter/fix-login")).toBe(join(data, "ducter", WT, "My-Repo", "fix-login"));
     // Planned in this process but not on disk yet: never handed out twice.
-    expect(worktreeFor(data, repo, "ducter/fix-login")).toBe(join(data, "ducter", "worktrees", "My-Repo", "fix-login-2"));
+    expect(worktreeFor(data, repo, "ducter/fix-login")).toBe(join(data, "ducter", WT, "My-Repo", "fix-login-2"));
     // Already on disk (a task of a branch of the same name before): the next free number.
-    mkdirSync(join(data, "ducter", "worktrees", "My-Repo", "wal-bench"), { recursive: true });
-    mkdirSync(join(data, "ducter", "worktrees", "My-Repo", "wal-bench-2"), { recursive: true });
-    expect(worktreeFor(data, repo, "ducter/wal-bench")).toBe(join(data, "ducter", "worktrees", "My-Repo", "wal-bench-3"));
+    mkdirSync(join(data, "ducter", WT, "My-Repo", "wal-bench"), { recursive: true });
+    mkdirSync(join(data, "ducter", WT, "My-Repo", "wal-bench-2"), { recursive: true });
+    expect(worktreeFor(data, repo, "ducter/wal-bench")).toBe(join(data, "ducter", WT, "My-Repo", "wal-bench-3"));
     // A branch not under ducter/ keeps its words; a slash or dots never climb out of the folder.
-    expect(worktreeFor(data, repo, "feature/a b")).toBe(join(data, "ducter", "worktrees", "My-Repo", "feature-a-b"));
-    expect(worktreeFor(data, "/r/..", "ducter/../..")).toBe(join(data, "ducter", "worktrees", "task", "task"));
+    expect(worktreeFor(data, repo, "feature/a b")).toBe(join(data, "ducter", WT, "My-Repo", "feature-a-b"));
+    expect(worktreeFor(data, "/r/..", "ducter/../..")).toBe(join(data, "ducter", WT, "task", "task"));
   });
 
   test("none place gets a scratch dir; folder uses the path; bad repo fails the task", async () => {
@@ -1199,3 +1201,5 @@ describe("small windows (D135): save before a compaction, the brief and progress
     await runner.dispose();
   });
 });
+
+const WT = worktreesName(); // D1002
