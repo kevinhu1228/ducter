@@ -27,7 +27,7 @@ func authorSidebar(t *testing.T, w int, dark bool) (*App, *ui.Tester) {
 	oh.Sidebar = &protocol.SidebarView{
 		Pins:  []protocol.SidebarRef{{Kind: "task", ID: "s1"}, {Kind: "keep", ID: "k5"}},
 		Order: map[string][]string{},
-		Todos: []protocol.SidebarTodo{{ID: "td1", Text: "回 Dylan 关于 Bridge 命名的邮件", At: time.Now().Add(-time.Hour).UTC().Format(time.RFC3339Nano)}},
+		Todos: []protocol.SidebarTodo{{ID: "td1", Text: "回 Dylan 关于 Bridge 命名的邮件", At: app.Now().Add(-time.Hour).UTC().Format(time.RFC3339Nano)}},
 	}
 	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
 	return app, tt
