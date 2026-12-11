@@ -46,6 +46,23 @@ func (a *App) appCard(c *ui.Context, key string, card *protocol.AppCard) {
 	case card.Change == "data":
 		what = a.L.T("app.filled")
 	}
+	// D990: the card is the app's glance: name, its own line, 打开. The sentence that says where
+	// apps live stands on the person's first app only (and on a card with no line yet).
+	line := ""
+	if !gone && now != nil {
+		line = appLine(now.Summary)
+	}
+	first := false
+	if len(a.S.Apps) > 0 {
+		f := a.S.Apps[0]
+		for _, m := range a.S.Apps[1:] {
+			if m.Made < f.Made {
+				f = m
+			}
+		}
+		first = f.ID == card.ID
+	}
+	showWhat := gone || line == "" || card.Change == "removed" || (card.Change == "made" && first)
 	ui.Row(c.Key("appcard:"+key)).MaxWidth(420).MaxWidthPercent(84).Padding(t.S3).Gap(t.S3).AlignItems(ui.Center).Radius(t.RadiusMD).
 		Background(t.Surface).Shadow(0, t.Raised.Y, 0, 0, t.Raised.Color).Role(ui.RoleGroup).Label(name).Children(func() {
 		a.appClay(c, "face", 48, now, gone || (card.Change == "removed" && now == nil))
@@ -56,7 +73,13 @@ func (a *App) appCard(c *ui.Context, key string, card *protocol.AppCard) {
 			}
 			// D562: the name takes two lines before it is cut; the line under it keeps its clauses whole.
 			uiText(c, keepWords(autospace(name))).FontSize(t.MD).FontWeight(800).TextColor(ink).MaxLines(2).Shrink(1).MinWidth(0).Tooltip(name)
-			uiText(c, keepClauses(autospace(what))).FontSize(t.SM).TextColor(t.InkMuted).MinWidth(0)
+			// D990: the app's own line, live (what its tile says): the glance where the person already is.
+			if line != "" {
+				uiText(c, keepClauses(autospace(line))).FontSize(t.MD).FontWeight(700).TextColor(t.InkSoft).MaxLines(2).Shrink(1).MinWidth(0)
+			}
+			if showWhat {
+				uiText(c, keepClauses(autospace(what))).FontSize(t.SM).TextColor(t.InkMuted).MinWidth(0)
+			}
 		})
 		switch {
 		case card.Change == "removed" && now == nil:
@@ -438,4 +461,19 @@ func (a *App) appRefMark(c *ui.Context, m *protocol.AppMeta, ink ui.Color) {
 		draw = drawAppIcon(m.IconOf(), ink, ui.Transparent, ui.Transparent)
 	}
 	ui.Box(c.Key("g")).Size(14, 14).Shrink(0).AccessHidden(true).Draw(draw)
+}
+
+// appLine is an app's own line as the card shows it (D990, protocol appSummary): never facts
+// joined with a dot; a Chinese line gets its full-width comma. The home already says it this
+// way; this keeps a line from an older home the same.
+var appLineDot = regexp.MustCompile(`\s*[\x{00b7}\x{2022}]\s*`)
+var appLineDotSpaced = regexp.MustCompile(`\s+[\x{00b7}\x{2022}]\s+`)
+var appLineHan = regexp.MustCompile(`\p{Han}`)
+
+func appLine(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if appLineHan.MatchString(s) {
+		return appLineDot.ReplaceAllString(s, "，")
+	}
+	return appLineDotSpaced.ReplaceAllString(s, ", ")
 }

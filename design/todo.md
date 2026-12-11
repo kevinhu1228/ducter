@@ -9,6 +9,15 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Apps, after D990 (`apps.md` "The bar")
+- **A check that uses the app** (adds a thing, edits it, reopens): today the check opens the page and reads
+  it; a flow walk would catch an add button that saves nothing. Trigger: an app reported broken after
+  "ready" that the open alone would not have caught.
+- **The check on a home with no Chrome** (a bare server): only the parse runs. Offer the Chrome Ducter already
+  installs for browsing (`browser/chrome.ts`) for the check too, or run it on the person's next open and say it to the partner.
+  Trigger: a server home whose apps break on first open.
+- **The card's own line on a real phone** and the Mac window next to it. Trigger: the author's next look.
+
 ## The worker link, after D994 (research/316 §6)
 - **Read the next slow start's `open` line.** If Codex's `open (resume)` is the long step again, measure
   `thread/resume` against the size of `~/.codex/thread_history_*.sqlite` (with the author's yes) and

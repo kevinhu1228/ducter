@@ -43,7 +43,7 @@ func appsApp(t *testing.T, lang i18n.Lang) (*App, *[]any) {
 	}
 	app.Receive(protocol.ServerFrame{T: "welcome", Persona: "default", PersonaName: "Ducter", HeadSeq: 6})
 	app.Receive(protocol.ServerFrame{T: "events", Events: evs})
-	f, err := protocol.DecodeServerFrame([]byte(fmt.Sprintf(`{"t":"apps","apps":[{"id":"a1b2c3","name":%q,"persona":"default","made":"2026-11-20T00:45:00Z","updated":"2026-11-20T00:47:00Z","version":2,"size":5200,"back":true}]}`, name)))
+	f, err := protocol.DecodeServerFrame([]byte(fmt.Sprintf(`{"t":"apps","apps":[{"id":"a1b2c3","name":%q,"persona":"default","made":"2026-11-20T00:45:00Z","updated":"2026-11-20T00:47:00Z","version":2,"size":5200,"back":true,"summary":%q}]}`, name, w("2 笔，合计 ¥1,698", "2 costs, ¥1,698 in all"))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +57,16 @@ func TestAppsCardLineAndOpen(t *testing.T) {
 	app.OpenAppWindow = func(id, name string) { opened = append(opened, id+" "+name) }
 	tt := ui.NewTesterWith(app.View, 1280, 1400, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
-	for _, want := range []string{"北京出差花销", "改好了", unjoin(keepWords(autospace("关于「北京出差花销」"))), unjoin(keepWords(autospace("「北京出差花销」问"))), "打开"} {
+	// D990: the card carries the app's own line, live (what its tile says).
+	teach := unjoin(keepClauses(autospace(app.L.T("app.made", "Ducter"))))
+	for _, want := range []string{"北京出差花销", unjoin(keepClauses(autospace("2 笔，合计 ¥1,698"))), teach, unjoin(keepWords(autospace("关于「北京出差花销」"))), unjoin(keepWords(autospace("「北京出差花销」问"))), "打开"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
+	}
+	// The card is the app's glance: a card with its own line says no "改好了" under it.
+	if hasText(tt, "改好了") {
+		t.Errorf("a card with a line still says what happened: %q", tt.Texts())
 	}
 	// The app's own ask sits on the left, not in the person's bubble on the right;
 	// the person's own words about the app stay on the right.
@@ -74,6 +80,15 @@ func TestAppsCardLineAndOpen(t *testing.T) {
 	}
 	if len(opened) != 1 || opened[0] != "a1b2c3 北京出差花销" {
 		t.Errorf("open %v", opened)
+	}
+	// Not the person's first app: where apps live is not said again.
+	app.Receive(protocol.ServerFrame{T: "apps", AppsF: &protocol.AppsFrame{T: "apps", Apps: []protocol.AppMeta{{ID: "old", Name: "x", Made: "2026-10-01T00:00:00Z"}, {ID: "a1b2c3", Name: "北京出差花销", Made: "2026-11-20T00:45:00Z", Summary: "4 个在等 · 还没有合进去的"}}}})
+	tt.Frame()
+	if hasText(tt, teach) {
+		t.Errorf("the teaching sentence on a second app: %q", tt.Texts())
+	}
+	if !hasText(tt, unjoin(keepClauses(autospace("4 个在等，还没有合进去的")))) {
+		t.Errorf("an older dot-joined line is not said as words: %q", tt.Texts())
 	}
 	// Gone from the list: the card says so and offers no Open.
 	app.Receive(protocol.ServerFrame{T: "apps", AppsF: &protocol.AppsFrame{T: "apps", Apps: []protocol.AppMeta{{ID: "zz", Name: "x"}}}})
@@ -267,6 +282,19 @@ func TestAppsShots(t *testing.T) {
 				}
 				shotTester(t, tt, fmt.Sprintf("mac-apps-conv-%d-%s-%s", width, lang, mode))
 			}
+		}
+	}
+}
+
+func TestAppLine(t *testing.T) {
+	for in, want := range map[string]string{
+		"4 PRs waiting · 0 landed": "4 PRs waiting, 0 landed",
+		"2 次·上次 09:05":             "2 次，上次 09:05",
+		"2 笔，合计 ¥1,698":            "2 笔，合计 ¥1,698",
+		"  a   b ":                 "a b",
+	} {
+		if got := appLine(in); got != want {
+			t.Errorf("appLine(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

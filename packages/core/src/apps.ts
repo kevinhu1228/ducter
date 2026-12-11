@@ -6,6 +6,7 @@
 // the conversation as the person's message from that app, rate-limited here.
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { appCheck, appCheckChrome } from "./app-check.ts";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   APP_ASKS_PER_HOUR,
@@ -75,6 +76,13 @@ export interface AppsStore {
   /** 改回去: the version before comes back as a new one. */
   back(id: string): { ok: true; app: AppMeta } | { ok: false; error: string };
   remove(id: string): boolean;
+  /**
+   * D990: the bar a made or changed app clears before the partner calls it ready (app-check.ts): its
+   * scripts parse, and where this computer has a Chrome, it opens at 390 and 1400 with no error,
+   * nothing past a phone's edge, what it was filled with showing, its shelf line in words. Findings
+   * go back to the partner as `fix`; nothing found, nothing said. Never throws.
+   */
+  check(id: string, o?: { lang?: string }): Promise<string[]>;
   /** A key written (null deletes); by the app on a device, or by the partner. */
   put(id: string, key: string, value: unknown, by: "app" | "partner" | "task"): { ok: true } | { ok: false; error: string };
   /**
@@ -120,7 +128,7 @@ const write = (path: string, text: string) => {
   renameSync(tmp, path);
 };
 
-export function openApps(o: { dataDir: string; now?: () => Date }): AppsStore {
+export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the Chrome the check opens apps in; "" for none (the parse check only). */ checkChrome?: string }): AppsStore {
   const now = o.now ?? (() => new Date());
   const root = join(o.dataDir, "apps");
   const metas = new Map<string, AppMeta>();
@@ -133,7 +141,12 @@ export function openApps(o: { dataDir: string; now?: () => Date }): AppsStore {
       if (id.startsWith(".")) continue;
       try {
         const m = JSON.parse(readFileSync(join(root, id, "meta.json"), "utf8")) as AppMeta;
-        if (m && m.id === id && typeof m.name === "string" && existsSync(join(root, id, "index.html"))) metas.set(id, m);
+        if (m && m.id === id && typeof m.name === "string" && existsSync(join(root, id, "index.html"))) {
+          // D990: a line an app said before the bar ("4 waiting · 0 landed") reads as words from the first load on.
+          if (typeof m.summary === "string") m.summary = appSummary(m.summary) || undefined;
+          if (!m.summary) delete m.summary;
+          metas.set(id, m);
+        }
       } catch (err) {
         console.warn(`[apps] ${id} is unreadable; left out:`, (err as Error).message);
       }
@@ -276,6 +289,16 @@ export function openApps(o: { dataDir: string; now?: () => Date }): AppsStore {
     },
     get: (id) => metas.get(id),
     html,
+    async check(id, c) {
+      const m = metas.get(id);
+      const h = html(id);
+      if (!m || h === undefined) return [];
+      try {
+        return await appCheck({ id, name: m.name, html: h, data: data(id) }, { chrome: o.checkChrome === undefined ? appCheckChrome(o.dataDir) : o.checkChrome || undefined, ...(c?.lang ? { lang: c.lang } : {}) });
+      } catch {
+        return [];
+      }
+    },
     data: (id) => (metas.has(id) ? data(id) : {}),
     open(id, t) {
       const m = metas.get(id);

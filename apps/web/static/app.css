@@ -19870,6 +19870,8 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 /* D562: the card's name takes two lines before it is cut (a phone cut "Beijing trip, Nov 2…" mid-word); its line keeps clauses whole. */
 .app-card .app-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .app-what { font-size: var(--sm); color: var(--ink-muted); line-height: 1.35; text-wrap: pretty; }
+/* D990: the card carries the app's own line, live, as its tile does: ink, tabular, two lines at most. */
+.app-card-line { font-size: var(--md); font-weight: 700; color: var(--ink-soft); line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .app-open { flex: none; }
 .app-card.gone .app-face { background: var(--sunken); color: var(--faded-ink); box-shadow: none; }
 .app-card.gone .app-name { color: var(--ink-muted); }

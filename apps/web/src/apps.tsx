@@ -5,7 +5,7 @@
 // goes into the conversation and its answer comes back), and a line under the app asks the
 // partner to change it. Facts are separate elements (D291), never joined.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { APP_GLYPH_STROKE, APP_GLYPHS, APP_POINTS_MAX, APP_SANDBOX, appIcon, appShowRef, appState, appTint, type AppCard, type AppIcon, type AppIdea, type AppMeta, type AppOpen, type AppPoint, type Bodies, type LogEvent, type ServerFrame } from "@ducter/protocol";
+import { APP_GLYPH_STROKE, APP_GLYPHS, APP_POINTS_MAX, APP_SANDBOX, appIcon, appShowRef, appState, appSummary, appTint, type AppCard, type AppIcon, type AppIdea, type AppMeta, type AppOpen, type AppPoint, type Bodies, type LogEvent, type ServerFrame } from "@ducter/protocol";
 import { PointChips } from "./point-chips.tsx";
 import { A } from "./app.ts";
 import { ComposerBox } from "./composer.tsx";
@@ -323,7 +323,7 @@ export function StateLine({ m }: { m: AppMeta }) {
   );
 }
 
-/** The card under the partner's words: the app's mark, its name, what happened, 打开 / Open. */
+/** The card under the partner's words: the app's mark, its name, its own line (D990), what happened, 打开 / Open. */
 export function AppCardView({ c }: { c: AppCard }) {
   const now = AP.list.find((a) => a.id === c.id);
   // D410: deleted on the person's word: the card says so, with 撤销 / Undo while it can come back.
@@ -349,12 +349,19 @@ export function AppCardView({ c }: { c: AppCard }) {
     );
   }
   const gone = AP.seen && !now ? true : false;
+  const line = !gone && now?.summary ? appSummary(now.summary) : "";
+  // D990: the card is the app's glance: name, its own line, 打开. The sentence that says where apps
+  // live stands on the person's first app only (and on a card with no line yet), never on every card.
+  const first = AP.list.length > 0 && [...AP.list].sort((x, y) => x.made.localeCompare(y.made))[0]!.id === c.id;
+  const what = gone || !line || (c.change === "made" && first);
   return (
     <div class={`app-card${gone ? " gone" : ""}`} role="group" aria-label={c.name}>
       <AppFace m={now ?? { id: c.id }} gone={gone} />
       <span class="app-body">
         <span class="app-name">{now?.name ?? c.name}</span>
-        <span class="app-what">{gone ? t("app.gone") : c.change === "made" ? t("app.made", A.defaultName() || "Ducter") : c.change === "data" ? t("app.filled") : t("app.changed")}</span>
+        {/* D990: the app's own line, live (what its shelf tile says): a glance where the person already is. */}
+        {line && <span class="app-card-line">{line}</span>}
+        {what && <span class="app-what">{gone ? t("app.gone") : c.change === "made" ? t("app.made", A.defaultName() || "Ducter") : c.change === "data" ? t("app.filled") : t("app.changed")}</span>}
       </span>
       {!gone && (
         <button type="button" class="btn sm app-open" onClick={() => openApp(c.id)}>
