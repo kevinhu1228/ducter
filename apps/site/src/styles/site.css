@@ -1649,3 +1649,20 @@ h1 .line.quiet { margin-top: 0.22em; font-size: 0.56em; line-height: 1.08; lette
 .add-computer h2 { margin: 0 0 8px; }
 .add-computer .ways { margin-top: 20px; }
 .add-computer .dl-small { margin-top: 16px; }
+
+/* The agents tasks run on, under "a whole team of AI agents": two labelled rows of coin chips. */
+.agents { margin-top: clamp(28px, 4vw, 44px); display: grid; gap: var(--s3); }
+.agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.agent-hd { flex: 0 0 13.5em; font-size: 15px; font-weight: 700; color: var(--muted); }
+.agent-row ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.agent-row li { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 6px; border-radius: 999px;
+  background: var(--surface); box-shadow: var(--base-card); font-size: 15px; font-weight: 650; color: var(--ink); }
+.agent-row li picture, .agent-row li img { width: 28px; height: 28px; flex: none; }
+.agents-more { justify-self: start; font-family: var(--display); font-weight: 700; font-size: var(--t15); color: var(--ink); text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+@media (max-width: 700px) { .agent-hd { flex-basis: 100%; } }
+/* Dark: a dark coin (Cursor, Kimi, OpenCode) would sink into a dark chip; each coin sits on a warm light disc. */
+@media (prefers-color-scheme: dark) {
+  .agent-row li picture { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #f3e6d3; }
+  .agent-row li picture img { width: 24px; height: 24px; }
+  .agent-row li { padding-left: 4px; }
+}

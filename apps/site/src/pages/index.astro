@@ -102,6 +102,14 @@ const beforeWith = [
   ["The one mail that matters hides in your inbox.", "It reads the pile for you, and brings up that one with a next step."],
 ];
 
+// The agents tasks run on (the author's ask, 2026-12-11): the ones built today, each by its own
+// coin, in two rows: those your partner can think with, and those that take tasks only. docs/faq.md
+// "Which AI agents does it work with?" is the source; keep the two in step.
+const agentRows: { title: string; agents: [keyof typeof import("../art.json"), string][] }[] = [
+  { title: "Your partner thinks with", agents: [["coin_claude_code", "Claude Code"], ["coin_codex", "Codex"], ["coin_pi", "pi"], ["coin_deepseek_harness", "DeepSeek Harness"]] },
+  { title: "Tasks also run on", agents: [["coin_antigravity", "Antigravity"], ["coin_cursor", "Cursor"], ["coin_devin", "Devin CLI"], ["coin_kimi", "Kimi Code"], ["coin_opencode", "OpenCode"], ["coin_dim", "Dim"]] },
+];
+
 // D558: what it can reach and use, in the person's words, each with the clay object the app
 // draws for it and the page that says how. Only what is built; a part that isn't says so.
 type Reach = { art: (keyof typeof import("../art.json"))[]; title: string; text: string; href: string };
@@ -214,6 +222,19 @@ const reach: Reach[] = [
       <li><span><b>Every question comes with a default.</b> Tap Go on all of them at once, or let the ones that can be undone go ahead on their own.</span></li>
       <li><span><b>Your code stays as you left it.</b> Each coding task works in its own copy, on its own branch, and merging is always your call.</span></li>
     </ul>
+    <div class="agents reveal">
+      {agentRows.map((row) => (
+        <div class="agent-row">
+          <span class="agent-hd">{row.title}</span>
+          <ul>
+            {row.agents.map(([coin, name]) => (
+              <li><Art name={coin} alt="" sizes="28px" class={coin === "coin_codex" ? "coin-codex" : undefined} /><span>{name}</span></li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <a class="agents-more" href="/docs/faq#which-ai-agents-does-it-work-with">How each one signs in</a>
+    </div>
   </div>
 </section>
 
