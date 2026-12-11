@@ -26,7 +26,11 @@ func authorTasks(t *testing.T, w int, dark bool) (*App, *ui.Tester) {
 		app.Status = client.Connected
 		app.LocaleFixed = true
 		app.S.Welcomed = true
-		now := time.Now()
+		// A fixed evening today: the fixture's "4 hours ago" stays today whenever the suite runs
+		// (it failed every night between 00:00 and ~11:00, when those tasks landed on yesterday).
+		y, mo, d := time.Now().Date()
+		now := time.Date(y, mo, d, 20, 0, 0, 0, time.Local)
+		app.Now = func() time.Time { return now }
 		at := func(ago time.Duration) string { return now.Add(-ago).UTC().Format(time.RFC3339Nano) }
 		var cards []protocol.TaskCard
 		var roundIDs []string
