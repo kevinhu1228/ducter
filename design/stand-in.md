@@ -241,6 +241,7 @@ Phase 2 is rung 2 for undoable defaults, earned per kind.
 |---|---|
 | A quote is really theirs | The quote is found verbatim (width and punctuation normalized) in the grounds code supplied, which are the person's own lines, never a partner's turn or a bot's post. A memory alone is never a quote. |
 | The never-list is never answered | By structure (gate stops, pay, sign-in, keys, asked-again) before the model; by the verdict's `touches` after; and by the kind's cap at rung 1. A model's "no touches" can't raise the cap. |
+| The partner's own questions only from their words (D1007) | A question the partner asks with no task reaches it only when it is plain by shape and is no offer, round's end, Auto start or rule change, write in their name, hand-over from someone else, or card with its own default clock; it is answered only as `already_answered` (a verbatim quote), never by a default. A take-back asks the person the same question, and their answer reaches the partner as the one that replaces it. |
 | Every act is undoable or held | Only rung 2 and 3 kinds act. A default needs its `undo` line and the `step` kind. A question whose step can't be undone is held. |
 | Every answer has a replayable why | The answer keeps its **trail**: the grounds' ids (Log seqs, thread line ids, rule ids, Mem memory ids with their version), the prompt's hash and the model. "为什么" opens it, and `ducter standin why <id>` replays the same call. |
 | Shadow first | At rung 0 the verdict is kept and never shown until it is scored against the person's real answer. |
