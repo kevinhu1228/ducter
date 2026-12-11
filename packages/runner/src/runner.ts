@@ -13,6 +13,7 @@ import { TIDY_DROPPED_MS, TIDY_FINISHED_MS, copyVerdict, taskVerdict, type CopyF
 import { browserSidecar, codexComputerBrief, computerUseGuard, type BrowserGuardHit, type BrowserOptions, type BrowserSidecar, type BrowserTool, type SidecarInput } from "./browser.ts";
 import { checkEvidence } from "./evidence.ts";
 import { PREVIEW_MAX, preview } from "./normalize.ts";
+import { tidyScratch } from "./scratch-tidy.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type PrOptions } from "./integrate.ts";
 import { pushFromClone, type CloneAt } from "./clone-push.ts";
 import { branchRules, nameBranch } from "./branch-name.ts";
@@ -598,6 +599,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     changes: (place) => branchChanges(place),
     archive: (place, o) => archiveWorktree(place, core.dataDir, o),
     copyFacts: (place) => copyFacts(place, core.dataDir),
+    scratchTidy: async (taskId) => tidyScratch(core.dataDir, taskId),
     branchRules: async (place) => (place.kind === "repo" ? branchRules(expandHome(place.repoPath)) : undefined),
     folder: localFolderOps(folders),
     shown: async (a) => readShown(a, { dataDir: core.dataDir }),
@@ -1985,6 +1987,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    */
   async function sweepArchive(): Promise<string[]> {
     if (!(archiveIdleMs > 0)) return [];
+    await sweepArchivedScratch().catch(() => {});
     const archived: string[] = [];
     const ms = now().getTime();
     const keptPaths = keptCopyPaths(ms);
@@ -2039,10 +2042,29 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         continue;
       }
       if (a.removed || a.gone) tidied(t, card.place, a, v.why);
+      await scratchTidied(t);
       setState(t, card.attention, "archived");
       archived.push(t.id);
     }
     return archived;
+  }
+
+  /** D1000: past its horizon, the rebuildable folders in the task's scratch go, on its computer (an older worker: nothing). */
+  async function scratchTidied(t: TaskRt) {
+    const r = await t.ops.scratchTidy?.(t.id).catch(() => undefined);
+    if (r?.removed.length) console.warn(`[tidy] ${t.id}: ${r.removed.length} build folders in its scratch went (${Math.round(r.bytes / 1048576)} MB)`);
+  }
+  /** D1000: tasks archived before scratch was tidied: once each, on the next sweeps (the marker skips a tidied one). */
+  const scratchSeen = new Set<string>();
+  async function sweepArchivedScratch() {
+    for (const t of tasks.values()) {
+      if (scratchSeen.has(t.id)) continue;
+      const card = core.tasks.get(t.id);
+      if (!card || card.residency !== "archived") continue;
+      if (t.ops.device && !t.ops.device.online()) continue;
+      scratchSeen.add(t.id);
+      await scratchTidied(t);
+    }
   }
 
   /** D514: the task's side of the keep-rules, from the runner and the home. */
