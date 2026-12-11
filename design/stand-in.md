@@ -638,3 +638,11 @@ a good experience.
 3. **Where a kind starts:** already-answered questions at 先答马上说; every other kind in shadow
    (看着). A kind rises only on the person's tap.
 4. **The name:** 按你说过的答 / Answered as you said.
+
+**Asked 2026-12-11 (D998).** Words the person leaves before going away ("I'm off to bed; in tonight's
+release thread, follow the rc plan") are not a new permission and get no form, expiry or scope of
+their own. They only have to be seen: they are the person's newest words, so the pushed core carries
+them wherever they were said (any partner, a task, the run's thread), and the stand-in reasons over
+them like any other line. The never-list and the ladder still decide what it may do with them.
+`packages/core/test/stand-in.test.ts` holds it: after 80 other lines, a line to another partner is
+in what the stand-in is given, saying where.
