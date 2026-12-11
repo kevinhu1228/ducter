@@ -462,6 +462,14 @@ the containment is that the way out needs the person.
   failed line. The person's Go stands for that step and target for 24 h: the task asking again
   (after a commit, say) is taken on it with no new card, once; a second failure is reported
   blocked, never asked again. In memory only: a restart asks again (the floor).
+- **One Go for a branch's later pushes (D1004).** When the person's own words already handed a
+  branch's fixes to the task, its `branch_push` question may carry `later_pushes`. The task judges
+  from its repo how it merges (a merge bot that merges once approval is on the PR, a queue), asks
+  only where a push merges nothing by itself, and says what a push sets off. Code holds the scope:
+  the card adds Ducter's own line (this Go covers this task's later plain pushes to `<branch>`;
+  a PR, a comment, `/lgtm` or `/approve`, a merge still ask one at a time), and on the person's
+  own Go a later `branch_push` from the same task to the same branch and clone is taken on it with
+  no new card. Another branch, another task, `pr_open` and anything after a restart ask again.
 - **From the task's own clone** (D939, research/304 row 6). A task with no branch of Ducter's (a
   fresh clone in its scratch folder, as an Auto's repository work always is) names the clone with
   its push question (`repo_dir`, `branch`); on the Go `clone-push.ts` checks the folder, the

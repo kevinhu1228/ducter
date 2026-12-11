@@ -105,7 +105,7 @@ modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
 | memory section (Mem plugin) | 1.1K (0.3K) |
 | Mem context bundle note (memSteps) | 0.3K (0.1K) |
 | goes (one kept go, pr_open) | 1.0K (0.3K) |
-| untrusted (one source) | 0.7K (0.2K) |
+| untrusted (one source) | 1.0K (0.3K) |
 | agents (Bridge relayed): brief section | 1.7K (0.4K) |
 | agents (Bridge relayed): agent_message tool | 0.9K (0.2K) |
 | doc (a document to send) | 1.9K (0.5K) |

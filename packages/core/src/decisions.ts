@@ -22,6 +22,12 @@ import { GATED_STEPS, type GatedStep } from "@ducter/protocol/src/untrusted.ts";
 const GO_PLAIN = { en: "Continue", zh: "继续", "zh-Hant": "繼續", ja: "続ける", ko: "계속" } as const;
 /** D780: a marked task's pr_open Go opens a draft PR, so its card says that (glossary: 开草稿 PR / Open draft PR), never the task's own "Ready". */
 const GO_DRAFT_PR = { en: "Open draft PR", zh: "开草稿 PR", "zh-Hant": "開草稿 PR" } as const;
+/** D1004: what a push's Go covers when the task asked it to cover later pushes, in Ducter's words (code's, not the task's). */
+const LATER_PUSHES = {
+  en: "This Go also covers this task's later plain pushes to {b}. Everything else still asks, one at a time: opening a PR, a comment (commands such as /lgtm or /approve too), a merge.",
+  zh: "这次 Go 也包括这个任务之后往 {b} 的普通推送。别的照样一件一件问：开 PR、评论（包括 /lgtm、/approve 这类命令）、合并。",
+  "zh-Hant": "這次 Go 也包括這個任務之後往 {b} 的普通推送。別的照樣一件一件問：開 PR、留言（包括 /lgtm、/approve 這類指令）、合併。",
+} as const;
 
 export type DecisionHook = (taskId: string, text: string, resolved: Bodies["decision_resolved"]) => void | Promise<void>;
 
@@ -373,6 +379,8 @@ export function createDecisions(opts: {
       for (const q of qs) {
         // D973: a gated step the person already said Go to, asked again after it didn't go out.
         if (q.step && tasks.get(r.taskId)?.untrusted && (GATED_STEPS as readonly string[]).includes(q.step) && onEarlierGo(r.taskId, q.step, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined)) continue;
+        // D1004: a later push to a branch whose earlier Go covered later pushes: taken on that Go, no card.
+        if (q.step === "branch_push" && tasks.get(r.taskId)?.untrusted && onCoveredPush(r.taskId, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined)) continue;
         // D340: a task's question whose Go would delete or wipe something has no default: it waits.
         const named = !!q.default?.trim();
         // D984: a Go that would reach other people (its words, or the step the task named) has no
@@ -431,6 +439,13 @@ export function createDecisions(opts: {
           body.untrusted = { from: mark.from, ...(gated ? { step: q.step as GatedStep } : {}), ...(gated && q.repoDir && q.branch ? { at: { dir: q.repoDir, branch: q.branch } } : {}) };
           body.defaultOption = "hold";
           if (q.step === "pr_open") body.goLabel = words(GO_DRAFT_PR, langOf(r.taskId, q.text));
+          // D1004: the task asked that this Go cover its later pushes to the same branch: the card says
+          // exactly that in Ducter's words, and the Go, the person's own, makes it so.
+          const branch = q.branch ?? ((p) => (p?.kind === "repo" ? p.branch : undefined))(tasks.get(r.taskId)?.place);
+          if (q.step === "branch_push" && q.laterPushes && branch) {
+            body.untrusted.laterPushes = branch;
+            body.question = `${q.text}\n\n${words(LATER_PUSHES, langOf(r.taskId, q.text)).replace("{b}", branch)}`;
+          }
         }
         if (q.reversible && hasDefault && !q.deviceSignIn && !body.untrusted) body.defaultAt = new Date(clock.now() + delay()).toISOString();
         // D601: a step a tap may keep: its second choice; one the person already let go: Go for them.
@@ -527,6 +542,21 @@ export function createDecisions(opts: {
     // D780: the person's own Go on a marked task's push: Ducter pushes (and opens the PR), then tells the task.
     const step = d.untrusted?.step;
     if (step && r.option === "go" && r.by === "user") take(taskId, step, d.untrusted?.at, r, false);
+    // D1004: the person's own Go on a card that said it covers later pushes to this branch.
+    if (step === "branch_push" && d.untrusted?.laterPushes && r.option === "go" && r.by === "user") covered.set(taskId, { branch: d.untrusted.laterPushes, ...(d.untrusted.at ? { dir: d.untrusted.at.dir } : {}), r });
+  };
+
+  /** D1004: per task, the branch a Go covers later pushes to (its own branch, or the clone it named), and that Go. */
+  const covered = new Map<string, { branch: string; dir?: string; r: Bodies["decision_resolved"] }>();
+  const onCoveredPush = (taskId: string, at: { dir: string; branch: string } | undefined): boolean => {
+    const c = covered.get(taskId);
+    if (!c) return false;
+    const p = tasks.get(taskId)?.place;
+    const branch = at?.branch ?? (p?.kind === "repo" ? p.branch : undefined);
+    if (!branch || branch !== c.branch || (at?.dir ?? undefined) !== c.dir) return false;
+    if (hook) void Promise.resolve(hook(taskId, `This push goes on the user's earlier Go, which covers this task's later plain pushes to ${branch}. Ducter is pushing your branch now; don't push yourself. The next message says what came of it.`, c.r)).catch(() => {});
+    take(taskId, "branch_push", at, c.r, false);
+    return true;
   };
 
   /**

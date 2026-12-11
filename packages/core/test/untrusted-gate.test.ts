@@ -278,3 +278,47 @@ test("nothing went out after every way: one honest failed line, the task told it
   expect(n).toBe(3);
   expect(jobsOf(core, "t9").filter((j) => j.state === "done").map((j) => j.ref)).toEqual(["https://github.com/nowledge-co/mem/pull/10"]);
 });
+
+test("D1004: a Go that the task asked to cover its later pushes to the branch takes the next push with no new card; another branch, another task, a PR still ask", async () => {
+  const { core, told, pushed } = boot();
+  task(core, "t20", MARK);
+  task(core, "t21", MARK);
+  const later = (taskId: string, extra: Record<string, unknown> = {}) => {
+    core.log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, state: "needs_input", summary: "修了评审意见。", evidence: [], questions: [{ id: "q", text: "把修复推到 ducter/fix？", blocking: true, default: "推送", reversible: true, step: "branch_push", ...extra }] } });
+    return core.log.read({ stream: "channel", kinds: ["decision"], limit: 200 }).map((e) => e.body as Bodies["decision"]).filter((d) => d.taskId === taskId);
+  };
+  const first = later("t20", { laterPushes: true }).at(-1)!;
+  // The card says exactly what this Go covers, in Ducter's words, and keeps the floor.
+  expect(first.untrusted).toEqual({ ...MARK, step: "branch_push", laterPushes: "ducter/fix" });
+  expect(first.question).toContain("这次 Go 也包括这个任务之后往 ducter/fix 的普通推送");
+  expect(first.question).toContain("/lgtm");
+  expect(first.defaultOption).toBe("hold");
+  expect(plainAsk(first)).toBe(false);
+  core.decisions.decide(first.decisionId, "go");
+  await until(() => pushed.length === 1);
+
+  // The next push to the same branch in the same task: taken on that Go, no new card.
+  const n = later("t20").length;
+  await until(() => pushed.length === 2);
+  expect(n).toBe(1);
+  expect(told.some((t) => t.taskId === "t20" && t.text.includes("earlier Go, which covers this task's later plain pushes to ducter/fix"))).toBe(true);
+
+  // Another branch (a clone it named) asks again; so does a PR; so does another task.
+  expect(later("t20", { repoDir: "/s/t20/mem", branch: "other" }).length).toBe(2);
+  core.log.append({ stream: "task:t20", origin: "task", kind: "report", body: { taskId: "t20", state: "needs_input", summary: "开 PR？", evidence: [], questions: [{ id: "q", text: "开 PR？", blocking: true, default: "开", reversible: true, step: "pr_open" }] } });
+  expect(core.log.read({ stream: "channel", kinds: ["decision"], limit: 200 }).filter((e) => (e.body as Bodies["decision"]).taskId === "t20").length).toBe(3);
+  expect(later("t21").length).toBe(1);
+  expect(pushed).toEqual(["t20", "t20"]);
+});
+
+test("D1004: a Go on a card that didn't ask to cover later pushes covers only that push", async () => {
+  const { core, pushed } = boot();
+  task(core, "t22", MARK);
+  const d = ask(core, "t22", "branch_push");
+  expect(d.untrusted?.laterPushes).toBeUndefined();
+  core.decisions.decide(d.decisionId, "go");
+  await until(() => pushed.length === 1);
+  ask(core, "t22", "branch_push");
+  expect(core.log.read({ stream: "channel", kinds: ["decision"], limit: 200 }).filter((e) => (e.body as Bodies["decision"]).taskId === "t22").length).toBe(2);
+  expect(pushed).toEqual(["t22"]);
+});
