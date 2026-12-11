@@ -11,6 +11,7 @@ import type { Bodies } from "@ducter/protocol";
 import type { WorkerLink, WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import { DEVICE_BACK, createOarHarnessPort, createRunner, createWorkerHost, registerTaskTools, rewriteMcp, unreachableReason } from "../src/index.ts";
 import { asleepReason } from "../src/runner.ts";
+import { remoteStartMs, slowOpen, startDeadlineMs } from "../src/open-wait.ts";
 import { createFakeCore, waitFor, type FakeCore } from "./fake-core.ts";
 
 let dir: string;
@@ -792,4 +793,32 @@ test("a session start on a worker leaves one Log line with the home's steps and 
   expect(open.steps.map((s: any) => s.step)).toEqual(["prepare", "start on vps-2"]);
   expect(open.inside.map((s: any) => s.step)).toEqual(["runtime", "installation", "prepare", "open"]);
   expect(open.inside.every((s: any) => typeof s.ms === "number" && s.ms >= 0)).toBe(true);
+});
+
+// D1005 (research/317 P3): a start past its deadline is given up here, before the home's own wait, with
+// words the runner's ladder reads as a slow open (D804: a new session carries on); a session that
+// opens after all is closed, never left running with no one listening.
+test("a start past its deadline is given up on the worker and the late session closed", async () => {
+  const sent: any[] = [];
+  const lines: string[] = [];
+  let closed = 0;
+  let open!: (s: unknown) => void;
+  const session = { id: "thr-9", canSteer: true, busy: () => false, send: async () => {}, interrupt: async () => {}, close: async () => void closed++, events: async function* () { await new Promise(() => {}); } };
+  const harness = { start: () => new Promise((r) => (open = r)) as any, available: async () => [] };
+  const host = createWorkerHost({ dataDir: join(dir, "w9"), harness, mainBase: "http://main", deviceToken: "dvc", send: (f) => sent.push(f), log: (l) => lines.push(l), startDeadlineMs: () => 20 });
+  await host.handle({ t: "req", id: 9, op: "start", args: { key: "k9", spec: { harness: "codex", cwd: "/w/mem", mcp: [], resumeSessionId: "thr-9" } } });
+  const res = sent.find((f) => f.id === 9);
+  expect(res.ok).toBe(false);
+  expect(slowOpen(res.error)).toBe(true);
+  open(session);
+  await waitFor(() => closed === 1);
+  expect(lines.at(-1)).toMatch(/^session start \(codex resume\) opened after .*, after this computer gave it up: closed$/);
+  expect(host.held()).toEqual([]);
+});
+
+test("the worker gives a start up before the home does", () => {
+  for (const w of [undefined, 180_000]) expect(startDeadlineMs({ openWaitMs: w })).toBeLessThan(remoteStartMs(w));
+  // An older worker's start the home stopped waiting for reads as slow too.
+  expect(slowOpen("Macbook Pro M3 didn't answer start in 300 s")).toBe(true);
+  expect(slowOpen("Macbook Pro M3 didn't answer merge in 300 s")).toBe(false);
 });
