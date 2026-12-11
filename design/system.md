@@ -982,10 +982,24 @@ the worker only holds the place (disk, checkouts, worktrees) and runs the harnes
     `/mcp` (beside the task's HMAC role token) and `/worker`.
   - The worker's cwd is recorded in the task's `session started` event, so a restarted main
     resumes the right session on the right disk.
-- **Liveness (D293).** Every socket on the home is pinged every 15 s and cut after 45 s of
-  silence; a worker pings every 15 s, redials after 45 s without an answer and at once after its
-  computer slept (a ping timer far too late). The Mac app says `{t:"sleep"}` before system sleep
-  and dials again on wake; the home marks the worker on that computer asleep with it.
+- **Liveness (D293, D994).** Every socket on the home is pinged every 15 s and cut after
+  45 s of silence; a worker pings every 15 s and redials after 45 s without an answer. A ping timer
+  late by the home's 45 s or more (the computer slept) redials at once; one late by less (a short
+  nap, or the worker too busy to run timers) is not a verdict: it pings, looks again 5 s later and
+  says the stall in its log. The Mac app says `{t:"sleep"}` before system sleep and dials again on
+  wake; the home marks the worker on that computer asleep with it. Redials wait 1 s doubling to
+  30 s, each wait jittered between half and all of it, so a restarted home's workers don't dial in
+  one second. A frame may be up to 64 MB (`WS_MAX_FRAME`; Bun's 16 MB default closed the link
+  on a worker's largest answers).
+- **The worker's own log (D994).** Under a service, every line starts with its ISO time.
+  An outage is two lines: when the link went (its close code and reason, or the pinger's verdict,
+  and how long it had been up) and when it is back (how long, how many dials). A session start
+  logs its steps with their durations (the runtime, the agent's install, the open), sends them
+  back with its answer, and the home writes one raw `open` line in the task's Log with its own
+  steps and the worker's (also in the home's journal when it took 30 s or more, or failed).
+- **An orphan close reaches the worker (D994).** The home's close of a session nobody
+  listens for (D778, id `orphan:<key>`) is answered; a worker before it dropped any request whose
+  id wasn't a number, so that session ran on.
 - **A blip keeps the session (D293).** A worker holds its sessions for 2 minutes after its socket
   drops, keeping what they say; its next hello names the sessions it still has (`held`), the home
   (which held them 2 min 15 s, `away` frames to the runner) reattaches those and ends the rest,

@@ -41,7 +41,7 @@ import { packagesFor } from "@ducter/core/src/android/sdk.ts";
 import { inspectMemPlugins, nmemInspectExec } from "@ducter/protocol/src/mem-plugins.ts";
 import { createKeeper, fpFromLink, normalizeBase, race, type ReachWay } from "@ducter/protocol/src/reach.ts";
 import { proveHome } from "@ducter/protocol/src/reach-verify.ts";
-import { createHold, createPinger, realClock } from "./uplink.ts";
+import { closeCause, createHold, createOutage, createPinger, dialDeadline, jittered, realClock, stampConsole, stampLines } from "./uplink.ts";
 
 /** Exit status when the main refuses this worker; the unit sets RestartPreventExitStatus to it. */
 export const EXIT_REFUSED = 3;
@@ -209,6 +209,10 @@ export async function cmdWorker(o: {
   if (!saved) return console.log(t("worker.usage")), 2;
   // D347: joined; the service keeps it running from here (this process doesn't stay connected).
   if (args.service && o.installService) return o.installService();
+  // D994: under a service its output is a log file: every line from here on says when.
+  if (!process.stdout.isTTY) stampLines(process.stdout as unknown as { write(c: unknown, ...r: unknown[]): boolean });
+  if (!process.stderr.isTTY) stampLines(process.stderr as unknown as { write(c: unknown, ...r: unknown[]): boolean });
+  if (!process.stdout.isTTY || !process.stderr.isTTY) stampConsole();
   // D102: a worker's keys live in its own <dataDir>/keys.env, as on the main.
   try {
     migrateKeys(o.dataDir);
@@ -388,7 +392,7 @@ export async function cmdWorker(o: {
     sendUp = send;
     // D293: one host for the life of this process; its sessions outlive a dropped socket for the
     // grace. mainBase follows the way in use, for the sessions started after a switch.
-    const host = runnerMod.createWorkerHost({ dataDir, harness, get mainBase() { return s.url; }, deviceToken: s.token, send, keys: keptKeys, browser: { ducter: browse.ducter }, extraOps: { ...browse.ops, ...records.ops, ...handoverOps, mem_plugins: async () => (await inspectMemPlugins(nmemInspectExec(process.env))) ?? null, mem_connect: (a: { harnesses?: unknown }) => mem.connectTools(Array.isArray(a?.harnesses) ? a.harnesses.filter((x): x is string => typeof x === "string") : []), mem_plugin_update: async (a: { harness?: unknown }) => (typeof a?.harness === "string" ? ((await runMemPluginUpdate(a.harness, realMemUpdateSys())) ?? null) : null), acp: async (a: { op?: { t?: unknown } }) => (a?.op && ACP_OPS.has(String(a.op.t)) ? acpOp(acpAgents, a.op as AcpOp, { which: (c) => whichNow(c) }) : null) }, abilities: browse });
+    const host = runnerMod.createWorkerHost({ dataDir, harness, log: (line) => console.log(style.dim(line)), get mainBase() { return s.url; }, deviceToken: s.token, send, keys: keptKeys, browser: { ducter: browse.ducter }, extraOps: { ...browse.ops, ...records.ops, ...handoverOps, mem_plugins: async () => (await inspectMemPlugins(nmemInspectExec(process.env))) ?? null, mem_connect: (a: { harnesses?: unknown }) => mem.connectTools(Array.isArray(a?.harnesses) ? a.harnesses.filter((x): x is string => typeof x === "string") : []), mem_plugin_update: async (a: { harness?: unknown }) => (typeof a?.harness === "string" ? ((await runMemPluginUpdate(a.harness, realMemUpdateSys())) ?? null) : null), acp: async (a: { op?: { t?: unknown } }) => (a?.op && ACP_OPS.has(String(a.op.t)) ? acpOp(acpAgents, a.op as AcpOp, { which: (c) => whichNow(c) }) : null) }, abilities: browse });
     // Nobody to drive Ducter's browser here once the socket is gone: quit it (sign-ins saved).
     const closeAll = host.closeAll;
     host.closeAll = async () => {
@@ -512,6 +516,12 @@ async function stayConnected(
 ): Promise<number> {
   let backoff = 1000;
   let announced = false;
+  // D994: one line when the link goes, one when it is back (research/316).
+  const outage = createOutage({
+    clock: realClock,
+    down: (cause, upFor) => console.log(style.dim(t("worker.down", { url: s.url, cause, up: upFor ?? "-" }))),
+    back: (after, tries, cause) => console.log(style.dim(t("worker.back", { url: s.url, after, tries, cause }))),
+  });
   let current: WebSocket | undefined;
   const hold = createHold({ clock: realClock, expire: () => host.closeAll() });
   // Nobody to report to past the grace: stop the sessions; the main resumes them by id when we're back.
@@ -528,9 +538,21 @@ async function stayConnected(
     const url = await pickWay(s);
     if (url !== s.url) (s.url = url), persist();
     let switching = false;
+    // Why this side closed the socket, when it did (the pinger's verdict, or another way to the home).
+    let ours: string | undefined;
     const outcome = await new Promise<"closed" | "refused" | "app">((resolve) => {
       const ws = new WebSocket(`${wsBase(s.url)}/worker`, { headers: { authorization: `Bearer ${s.token}` } } as any);
       current = ws;
+      // D994: a dial that never opens is given up after DIAL_MS (it closes; the loop dials again).
+      const opened = dialDeadline({
+        clock: realClock,
+        giveUp: () => {
+          ours = "the dial didn't open in 30 s";
+          try {
+            ws.close();
+          } catch {}
+        },
+      });
       const up = (x: object) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(x));
       const pinger = createPinger({
         clock: realClock,
@@ -539,12 +561,16 @@ async function stayConnected(
         // A half-open socket after a network change, or a wake from sleep: drop it and dial again.
         kill: (why) => {
           if (why === "woke") backoff = 1000;
+          ours = why === "woke" ? "this computer slept past the home's 45 s" : "no answer from the home for 45 s";
           try {
             ws.close(4000, why);
           } catch {}
         },
+        // A tick late by less than the home's dead time: kept, and said (the evidence a busy computer leaves).
+        stalled: (late) => console.log(style.dim(t("worker.stalled", { s: Math.round(late / 1000) }))),
       });
       ws.onopen = () => {
+        opened();
         ws.send(JSON.stringify({ ...hello, held: hold.held(host.held()) }));
         pinger.start();
       };
@@ -565,6 +591,7 @@ async function stayConnected(
         if (f.t === "ways" && Array.isArray(f.ways)) return void ((s.ways = f.ways), persist());
         if (f.t === "welcome") {
           backoff = 1000;
+          outage.up();
           if (Array.isArray(f.ways)) s.ways = f.ways;
           if (!s.fp && typeof f.fp === "string") s.fp = f.fp;
           if (Array.isArray(f.ways) || f.fp) persist();
@@ -582,13 +609,16 @@ async function stayConnected(
             s.url = next;
             persist();
             switching = true;
+            ours = "moving to another way to the home";
             ws.close(4000, "another way");
           }, 30_000);
           (keepTimer as any).unref?.();
         }
       };
-      ws.onclose = async () => {
+      ws.onclose = async (e: { code?: number; reason?: string }) => {
         pinger.stop();
+        opened();
+        outage.closed(closeCause(e, ours));
         clearInterval(keepTimer);
         // D293: the sessions wait for the grace; past it, they close (the hold's expire).
         hold.down(host.sessions());
@@ -609,8 +639,8 @@ async function stayConnected(
       return EXIT_REFUSED;
     }
     if (switching) continue;
-    console.log(style.dim(t("worker.lost", { url: s.url, s: Math.round(backoff / 1000) })));
-    await Bun.sleep(backoff);
+    // D994: no line per retry (the outage said it once); the wait is jittered.
+    await Bun.sleep(jittered(backoff));
     backoff = Math.min(backoff * 2, 30_000);
   }
 }
