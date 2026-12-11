@@ -1,5 +1,5 @@
 diff --git a/dist/contracts/session-options.d.ts b/dist/contracts/session-options.d.ts
-index 03d2db45fb69f303be7dedfea43dcb374e0f3d49..529c903df37fd0da62e65939845d7cf37e338bdd 100644
+index ada1246..0710002 100644
 --- a/dist/contracts/session-options.d.ts
 +++ b/dist/contracts/session-options.d.ts
 @@ -58,6 +58,11 @@ export interface SessionOptions {
@@ -11,11 +11,11 @@ index 03d2db45fb69f303be7dedfea43dcb374e0f3d49..529c903df37fd0da62e65939845d7cf3
 +     * get_status, get_usage) may take, in ms. Omitted: OAR's default (30 s).
 +     */
 +    readonly openReadbackMs?: number;
+     /** Open an ephemeral session not materialized to the runtime's persisted store or UI session list (Codex `>= 0.169.0` `thread/start` and `thread/fork`, confirmed on readback; refused with `resume` without `fork`, with `name` or `goals: true` on Codex, and by unsupported runtimes). Not recorded. */
+     readonly ephemeral?: boolean;
      /**
-      * Enable structured native goals, including any model-visible goal tools.
-      * Codex and DSH support true. Other runtimes refuse it before open.
 diff --git a/dist/runtimes/claude/open-deadline.d.ts b/dist/runtimes/claude/open-deadline.d.ts
-index d8fcb026b8f9570f104d230c044a70b05b13e2b1..faf9cfe2cd7084e81694af4f83a8ca942d40b9f3 100644
+index d8fcb02..faf9cfe 100644
 --- a/dist/runtimes/claude/open-deadline.d.ts
 +++ b/dist/runtimes/claude/open-deadline.d.ts
 @@ -10,6 +10,10 @@ export declare const claudeOpenLimits: ClaudeOpenLimits;
@@ -30,7 +30,7 @@ index d8fcb026b8f9570f104d230c044a70b05b13e2b1..faf9cfe2cd7084e81694af4f83a8ca94
      private readonly limits;
      private readonly hooks;
 diff --git a/dist/runtimes/claude/open-deadline.js b/dist/runtimes/claude/open-deadline.js
-index eab77e4acb9658a9f4f529a51876ccd397ac8f6a..804a7b9989c1e6db0b6cbaf66d9b1284b88db057 100644
+index eab77e4..804a7b9 100644
 --- a/dist/runtimes/claude/open-deadline.js
 +++ b/dist/runtimes/claude/open-deadline.js
 @@ -3,6 +3,15 @@ export const claudeOpenLimits = {
@@ -50,7 +50,7 @@ index eab77e4acb9658a9f4f529a51876ccd397ac8f6a..804a7b9989c1e6db0b6cbaf66d9b1284
   * Only native root SessionStart reports suspend opening readbacks. Overlapping
   * hooks consume wall time once; the pause allowance spans every open readback.
 diff --git a/dist/runtimes/claude/open-settings.js b/dist/runtimes/claude/open-settings.js
-index c7d671d82920ab7a4c5a630af6668befa4a202a0..def736af3b12a5d7fca223adf86799dbed6d88ae 100644
+index 6d38de4..bf07d50 100644
 --- a/dist/runtimes/claude/open-settings.js
 +++ b/dist/runtimes/claude/open-settings.js
 @@ -6,7 +6,7 @@ import { sessionCredentialRedactor } from "../../shared/credential-redactor.js";
@@ -62,7 +62,7 @@ index c7d671d82920ab7a4c5a630af6668befa4a202a0..def736af3b12a5d7fca223adf86799db
  import { claudeServiceTierRefusal } from "./service-tier.js";
  import { claudeUsageBaseline } from "./token-usage.js";
  import { claudeForkIdRefusal, claudeStatusRequest } from "./fork-identity.js";
-@@ -164,7 +164,7 @@ export function claudeOpenSettings(child, limits = claudeOpenLimits) {
+@@ -165,7 +165,7 @@ export function claudeOpenSettings(child, limits = claudeOpenLimits) {
              const id = `oar-status-${randomUUID()}`;
              pending = { id, method: "get_status", settle: resolve };
              privateIds.add(id);
@@ -71,7 +71,7 @@ index c7d671d82920ab7a4c5a630af6668befa4a202a0..def736af3b12a5d7fca223adf86799db
              try {
                  if (lifetime.exited) {
                      resolve(exitError("get_status"));
-@@ -201,7 +201,7 @@ export function claudeOpenSettings(child, limits = claudeOpenLimits) {
+@@ -202,7 +202,7 @@ export function claudeOpenSettings(child, limits = claudeOpenLimits) {
              const id = `oar-usage-${randomUUID()}`;
              pending = { id, method: "get_usage", settle: resolve };
              privateIds.add(id);
@@ -81,7 +81,7 @@ index c7d671d82920ab7a4c5a630af6668befa4a202a0..def736af3b12a5d7fca223adf86799db
                  // skip_behaviors: the answer's local-transcript scan is not needed.
                  child.write(`${JSON.stringify({ type: "control_request", request_id: id, request: { subtype: "get_usage", skip_behaviors: true } })}\n`);
 diff --git a/dist/runtimes/claude/session.js b/dist/runtimes/claude/session.js
-index 8160a8750078798bc2efb8474860b1e25c4820d3..4d9dbb349076768f49b4ab866fde7ac7b8436c66 100644
+index 1e89d54..558cd77 100644
 --- a/dist/runtimes/claude/session.js
 +++ b/dist/runtimes/claude/session.js
 @@ -5,6 +5,7 @@ import { withSessionCredentials } from "../../shared/session-credentials.js";
@@ -89,10 +89,10 @@ index 8160a8750078798bc2efb8474860b1e25c4820d3..4d9dbb349076768f49b4ab866fde7ac7
  import { streamJsonSession } from "../../shared/stream-json/session.js";
  import { claudeOpenSettings } from "./open-settings.js";
 +import { claudeOpenLimitsFor } from "./open-deadline.js";
+ import { redactedClaudeEffortReport } from "./effort.js";
  import { claudePermissionDenial, claudeQuestionReply, claudeUserQuestionRefusal } from "./user-questions.js";
  import { closeLineProcess } from "../../shared/executable/close.js";
- import { claudeContextBreakdownReader } from "./context-breakdown.js";
-@@ -29,7 +30,7 @@ export const claudeSession = withSessionCredentials(async (installation, options
+@@ -30,7 +31,7 @@ export const claudeSession = withSessionCredentials(async (installation, options
      if (requests !== undefined) {
          child.onExit(requests.remove);
      }
@@ -101,63 +101,3 @@ index 8160a8750078798bc2efb8474860b1e25c4820d3..4d9dbb349076768f49b4ab866fde7ac7
      const contextBreakdown = claudeContextBreakdownReader(child);
      const compaction = claudeCompaction(child);
      const session = await streamJsonSession(child, sessionId, credentials, {
-diff --git a/dist/shared/same-directory.js b/dist/shared/same-directory.js
-index fcd8600834d1ddb5286d51b5645a3e97a56d4847..b73ab65324df6106ba6cc4fbfd5a25c43134d86e 100644
---- a/dist/shared/same-directory.js
-+++ b/dist/shared/same-directory.js
-@@ -1,6 +1,7 @@
- /* oxlint-disable import/prefer-default-export -- the package exports names only. */
- import { realpathSync } from "node:fs";
- import path from "node:path";
-+import { fileURLToPath } from "node:url";
- function real(dir, paths) {
-     try {
-         // The native lookup also resolves Windows 8.3 names and stored casing.
-@@ -10,6 +11,34 @@ function real(dir, paths) {
-         return paths.resolve(dir);
-     }
- }
-+/**
-+ * Ducter D483 (patch): one directory has several spellings in session stores. agy reports a
-+ * session's cwd from its workspace URI, so a folder named in Chinese or with spaces comes back
-+ * percent-encoded (/root/w/%E5%9C%A8-hel) or as a file:// URI, and the raw path never matched it:
-+ * every resume of such a task was refused and started afresh. Each side is read as a path first:
-+ * a file URI as its path, percent escapes decoded (an invalid escape is left as written), and
-+ * Unicode in NFC (macOS hands out NFD names).
-+ */
-+function spelled(dir) {
-+    let d = dir;
-+    if (/^file:\/\//iu.test(d)) {
-+        try {
-+            d = fileURLToPath(d);
-+        }
-+        catch {
-+            // not a valid file URI: keep it as written
-+        }
-+    }
-+    else if (/%[0-9A-Fa-f]{2}/u.test(d)) {
-+        try {
-+            d = decodeURIComponent(d);
-+        }
-+        catch {
-+            // not a valid escape: keep it as written
-+        }
-+    }
-+    return d.normalize("NFC");
-+}
- /** The same directory, spelled or linked differently. */
- export function sameDirectory(left, right, platform = process.platform) {
-     const paths = platform === "win32" ? path.win32 : path.posix;
-@@ -18,6 +47,11 @@ export function sameDirectory(left, right, platform = process.platform) {
-     const normalize = (dir) => platform === "win32" && /^\/[A-Za-z]:\//u.test(dir) ? dir.slice(1) : dir;
-     const a = normalize(left);
-     const b = normalize(right);
--    return paths.resolve(a) === paths.resolve(b) || real(a, paths) === real(b, paths);
-+    if (paths.resolve(a) === paths.resolve(b) || real(a, paths) === real(b, paths)) {
-+        return true;
-+    }
-+    const x = normalize(spelled(left));
-+    const y = normalize(spelled(right));
-+    return paths.resolve(x) === paths.resolve(y) || real(x, paths).normalize("NFC") === real(y, paths).normalize("NFC");
- }
- //# sourceMappingURL=same-directory.js.map

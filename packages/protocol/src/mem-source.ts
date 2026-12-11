@@ -18,6 +18,7 @@ export const AI_TOOLS: Record<string, string> = {
   openclaw: "OpenClaw",
   opencode: "OpenCode",
   dim: "Dim",
+  bub: "Bub",
   pi: "pi",
   cline: "Cline",
   copilot: "GitHub Copilot",
