@@ -2088,6 +2088,14 @@ export function startCore(opts: CoreOptions = {}): Core {
       if (!dev || dev === "local") return undefined;
       return devices.list().find((x) => x.id === dev || x.name === dev)?.name ?? dev;
     },
+    // D993: connected now: its session is being brought back, not a computer that isn't answering.
+    reachable: (taskId) => {
+      const p = tasks.get(taskId)?.place;
+      const dev = p && "device" in p ? p.device : undefined;
+      if (!dev || dev === "local") return undefined;
+      const id = devices.list().find((x) => x.id === dev || x.name === dev)?.id ?? dev;
+      return !!workersRef?.link(id)?.online();
+    },
     zone: () => settings.get().quiet?.tz ?? opts.work?.defaultZone,
     setTimer: (fn, ms) => clock.setTimeout(fn, ms),
     clearTimer: (h) => clock.clearTimeout(h),

@@ -31,7 +31,7 @@ afterEach(async () => {
   stops = [];
 });
 
-function setup() {
+function setup(o: { reachable?: boolean } = {}) {
   const rig = channelRig({ slackChannels: { [RELEASE]: "release" }, slackNames: { [COLLEAGUE]: "Kai", [APPROVER]: "Lin" } });
   const helper: Helper = { id: "h_rel", name: "mem-release", about: "Cut a Nowledge Mem release: plan, an approver's ok, rc, verify, GA.", brief: "Each request in #release is one release.", persona: "default", agentId: "a1", state: "on", createdAt: "2026-12-08T00:00:00Z", mem: "ready" };
   const told: { taskId: string; text: string }[] = [];
@@ -47,6 +47,7 @@ function setup() {
     post: (id, text) => bind!.reply(id, text),
     owner: () => "wey-gu",
     computer: () => "Macbook Pro M3",
+    ...(o.reachable !== undefined ? { reachable: () => o.reachable } : {}),
     zone: () => ZONE,
     setTimer: (fn, ms) => rig.clock.setTimeout(fn, ms),
     clearTimer: (h) => rig.clock.clearTimeout(h),
@@ -229,4 +230,23 @@ test("hel 13:40: a run whose session came up without Ducter's tools says so in i
   expect(sent().slice(n).filter((t) => t.includes(LINE))).toHaveLength(0);
   // A start that failed for any other reason, never run, stays as it was (no line of D974's).
   expect(sent().filter((t) => t.includes("没响应"))).toHaveLength(0);
+});
+
+// D993 (hel 2026-12-11 08:25–08:34, local): M3 was connected; its parked session took 9 minutes to come
+// back and the thread heard 「它现在没响应」. A computer that is connected is bringing the session back.
+test("a word while a parked session is brought back on a connected computer hears that, never 没响应", async () => {
+  const s = setup({ reachable: true });
+  const root = await planPosted(s);
+  s.report("progress", "RC1 的构建都过了，等 GA 确认。");
+  await settle();
+  const before = s.posts().length;
+  s.state("blocked", "parked");
+  s.state("blocked", "provisioning");
+  s.rig.sl.inChannel(APPROVER, "确认 go ga", { thread_ts: root }, RELEASE);
+  await waitFor(() => s.told.length === 1);
+  s.rig.clock.advance(DOWN_AFTER_MS + 1000);
+  await waitFor(() => s.posts().length === before + 1);
+  const text = String(s.posts().at(-1)!.text);
+  expect(text).toStartWith("正在 Macbook Pro M3 上把会话接上，接上就回你。");
+  expect(text).not.toContain("没响应");
 });
