@@ -130,7 +130,7 @@ ignores `fresh` and answers nothing: the task carries on as before.
 
 ## Not here (todo)
 
-Scratch folders of tasks with no place (`<data>/scratch/<id>`, 8.8 GB on hel against 1.6 GB of
-worktrees), a toggle for keep on the Past card, a disk budget per computer, and ignored files a
+Scratch folders beyond their build outputs (D1000 removes Cargo's `target` and `node_modules` past the
+horizon; the rest stays), a toggle for keep on the Past card, a disk budget per computer, and ignored files a
 fresh copy needs back (an `.env` the agent made goes with the copy): `todo.md`. The size said is
 `du -sk`, so dependencies hardlinked to a package store count though removing them frees little.

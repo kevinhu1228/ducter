@@ -8,6 +8,7 @@ import { spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessS
 import { runCheck } from "@ducter/protocol/src/checks-run.ts";
 import type { AcpSession } from "./acp.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
+import { tidyScratch } from "./scratch-tidy.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type PrOptions } from "./integrate.ts";
 import { wbErrorOf, wbHost, type WbCall, type WbFetch } from "./workbench.ts";
 import { pushFromClone } from "./clone-push.ts";
@@ -296,6 +297,8 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     archive: (a) => archiveWorktree(a.place, o.dataDir, { unstarted: a.unstarted === true }),
     // D514: read-only facts about a copy here, for the home's tidy (the removal itself is archive, checked again here).
     copyFacts: (a) => copyFacts(a.place, o.dataDir),
+    // D1000: the rebuildable folders in one task's scratch here (Cargo's target, node_modules); the home decided it is past its horizon.
+    scratchTidy: async (a) => tidyScratch(o.dataDir, String(a.taskId ?? "")),
     // D522: what a repository here says about naming branches, for the home's slug writer (read only).
     branchRules: async (a) => (a.place?.kind === "repo" && typeof a.place.repoPath === "string" ? (branchRules(expandHome(a.place.repoPath)) ?? null) : null),
     folderPrepare: (a) => folders.prepare(String(a.taskId), String(a.folder)),
