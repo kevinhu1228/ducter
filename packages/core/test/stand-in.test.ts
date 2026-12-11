@@ -798,3 +798,18 @@ test("a policy's gate stop never reaches the model, even when the answer is in a
   await s.standIn.idle();
   expect(s.prompts).toHaveLength(0);
 });
+
+// The author's call (2026-12-11): what the person said before leaving needs no new permission; it
+// only has to reach the stand-in, which reads it and reasons. After a long day of other messages,
+// and said to another partner than the one that asks, the last words before they left are still
+// in what it is given, saying where they were said.
+test("words left before leaving reach it after a busy day, said to another partner", async () => {
+  const s = setup();
+  for (let i = 0; i < 80; i++) say(s, `白天的第 ${i} 句：别的事`);
+  const LEFT = "我去睡了。今晚发版线程里要人确认的，按 rc 的计划走就行，Windows 等不到就别等";
+  s.log.append({ stream: "channel:home", origin: "user", kind: "user_msg", body: { text: LEFT } });
+  s.clock.advance(5 * 3600_000);
+  await ask(s);
+  expect(s.prompts[0]).toContain(LEFT);
+  expect(s.prompts[0]).toContain("家里");
+});
