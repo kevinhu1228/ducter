@@ -5305,3 +5305,5 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
   Working Memory as of a date, graph expand on memory ids, a stand-in's own sessions never captured).
 - **The replay grows:** every Auto run's owner questions are added to
   `packages/partner/eval/stand-in/cases.json` and rerun as Mem and models change.
+
+- **mygo 1.0 (D1001).** The Mac app runs mygo 0.11 with our fork's exit-copy fix. 1.0 builds each view once (a reactive tree); `mygo migrate-ui` would touch 231 files and leave 340 TODOs. Trigger: a quiet week after the first tagged release; start with one view (Settings) to measure, then decide.
