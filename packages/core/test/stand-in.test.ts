@@ -4,6 +4,8 @@
 // guards: the mandate, the never-list by structure and by the verdict, the quote found verbatim, the
 // card still open, take-back, and the guard that stops it when its answers keep being taken back.
 // Fixture words are the shape of the 0.10.134 release run's (research/307 §1, case S2).
+import type { MemLookPort } from "@ducter/protocol/src/internal.ts";
+import { STAND_IN_TOOL_CALLS } from "@ducter/protocol";
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { Bodies, StandInSettings } from "@ducter/protocol";
@@ -26,7 +28,7 @@ afterEach(() => cleanup());
 const SAID = "这个 rc 别再等 Windows 了，macOS 验过就继续";
 const QUESTION = "rc2 的 Windows 安装包还在排队，要等 Windows 验证完再继续，还是 macOS 验过就继续？";
 
-function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean>; present?: () => boolean; someoneElse?: (persona: string | undefined) => boolean; auto?: (taskId: string) => StandInAuto | undefined } = {}) {
+function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean>; present?: () => boolean; someoneElse?: (persona: string | undefined) => boolean; auto?: (taskId: string) => StandInAuto | undefined; mem?: MemLookPort } = {}) {
   const t = tempDir();
   cleanup = t.cleanup;
   const clock = new FakeClock(Date.parse("2026-12-09T14:00:00Z"));
@@ -52,6 +54,7 @@ function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => st
     ...(o.present ? { present: o.present } : {}),
     ...(o.someoneElse ? { someoneElse: o.someoneElse } : {}),
     ...(o.auto ? { auto: o.auto } : {}),
+    ...(o.mem ? { mem: () => o.mem } : {}),
     past: () => past,
     card: (id) => tasks.get(id),
     partnerName: (p) => ({ home: "家里", kid: "小宝" })[p],
@@ -264,20 +267,21 @@ test("its tools serve only the stand-in's token, and only for the question being
   expect(await s.mcp.call({ role: "standin", questionId: "d_none" }, "said_find", { query: "x" })).toEqual({ ok: false, error: "This question is no longer being decided." });
 });
 
-test("it may look at most six times; then it decides from what it has", async () => {
+test("it may look at most STAND_IN_TOOL_CALLS times (D1003: 12); then it decides from what it has", async () => {
   const outs: unknown[] = [];
   const s = setup({
     agent: (hub) => async (_s, _p, call) => {
       const ctx = { role: "standin" as const, questionId: call!.questionId };
-      for (let i = 0; i < 7; i++) outs.push(await hub.call(ctx, "rules_list", {}));
+      for (let i = 0; i <= STAND_IN_TOOL_CALLS; i++) outs.push(await hub.call(ctx, "rules_list", {}));
       await hub.call(ctx, "verdict", { outcome: "already_answered", kind: "k", touches: [], answer: "macOS 验过就继续。", quote: SAID });
       return "";
     },
   });
   say(s, SAID);
   const d = await ask(s);
-  expect((outs[6] as { ok: boolean }).ok).toBe(false);
-  expect(answerOf(s, d.decisionId)?.standin?.why?.calls?.length).toBe(7);
+  expect((outs[STAND_IN_TOOL_CALLS - 1] as { ok: boolean }).ok).not.toBe(false);
+  expect((outs[STAND_IN_TOOL_CALLS] as { ok: boolean }).ok).toBe(false);
+  expect(answerOf(s, d.decisionId)?.standin?.why?.calls?.length).toBe(STAND_IN_TOOL_CALLS + 1);
 });
 
 test("a take-back drops that kind of question a rung: that kind waits for the person, other kinds are still answered", async () => {
@@ -812,4 +816,20 @@ test("words left before leaving reach it after a busy day, said to another partn
   await ask(s);
   expect(s.prompts[0]).toContain(LEFT);
   expect(s.prompts[0]).toContain("家里");
+});
+
+test("D1003: the person's last words before stepping away come first, and its memory is asked several ways", async () => {
+  const asked: string[] = [];
+  const s = setup({
+    verdict: () => JSON.stringify({ outcome: "only_owner", kind: "k", touches: [], answer: "", quote: "", recommend: "等本人" }),
+    mem: { search: async (q: string) => (asked.push(q), [{ id: `m-${asked.length}`, title: "发版习惯", content: "PR 范围要和实际修复对齐" }]) },
+  });
+  say(s, "#13286 只修 frontmatter，别扩大范围");
+  s.clock.advance(2 * 60 * 60_000);
+  await ask(s, "t_rel", { text: "是否扩大 #13286 的修复范围？" });
+  const p = s.prompts.at(-1) ?? "";
+  expect(p).toContain("JUST BEFORE STEPPING AWAY");
+  expect(p).toContain("#13286 只修 frontmatter");
+  expect(asked).toContain("#13286");
+  expect(p).toContain("PR 范围要和实际修复对齐");
 });
