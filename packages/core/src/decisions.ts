@@ -120,7 +120,14 @@ export function undelivered(evs: LogEvent[], seq: number): boolean {
  * Go that deletes nothing (D340). The floor (D61 GQ5) is these kinds; none of them ever goes for them.
  */
 export function plainAsk(d: Bodies["decision"]): boolean {
-  if (!d.taskId) return false;
+  return !!d.taskId && plainShape(d);
+}
+
+/**
+ * D1007: a plain question by its shape alone, whoever asks it: nothing to pay, sign in to, fill,
+ * send, start or hand over; no device step; no outward step a marked task asked for; no destructive choice.
+ */
+export function plainShape(d: Bodies["decision"]): boolean {
   if (d.pay || d.checkout || d.key || d.copyKey || d.signIn || d.deviceSignIn || d.signInWhere || d.fill || d.phone || d.computer || d.handset || d.where || d.relay || d.call || d.anywhere) return false;
   if (d.routineId || d.forApp || d.loop || d.memPlugin || d.src || d.saying || d.findId || d.cal || d.write || d.closing || d.offer || d.draft || d.asker || d.trust || d.sender) return false;
   // D780: a task that started from untrusted content asking for an outward step: the floor.

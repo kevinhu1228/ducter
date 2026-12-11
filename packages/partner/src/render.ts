@@ -771,6 +771,10 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
       if (d && !d.taskId) {
         // The partner's own ask: the answer is for us to act on now.
         const what = b.option === "go" ? `: go ahead with "${d.goLabel}"` : b.option === "hold" ? ": wait, don't start it" : "";
+        // D1007: answered for the user by their stand-in, from words they already said; they may take it back.
+        if (b.by === "standin") return `[your question answered for the user by their stand-in, from their own words "${clip(b.standin?.quote ?? "", 200)}"] "${d.question}" · answer: ${b.text ?? ""}. Act on it as their answer; don't ask them again. They can take it back.`;
+        // D1007: they took back the stand-in's answer and answered themselves.
+        if (d.again) return `[your question answered by the user themselves: ${b.option}${by}] "${d.question}"${what}${b.text ? ` · user: ${b.text}` : ""}. This replaces the answer given for them earlier, which they took back: go by this one, undo what you did on the earlier one if you can, and say in one line what changed.`;
         return `[your question answered: ${b.option}${by}] "${d.question}"${what}${b.text ? ` · user: ${b.text}` : ""}`;
       }
       const about = d ? ` (task ${d.taskId}: "${d.question}")` : ` (decision ${b.decisionId})`;

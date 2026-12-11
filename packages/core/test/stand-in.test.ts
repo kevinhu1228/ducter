@@ -833,3 +833,51 @@ test("D1003: the person's last words before stepping away come first, and its me
   expect(asked).toContain("#13286");
   expect(p).toContain("PR 范围要和实际修复对齐");
 });
+
+// D1007: the partner's own plain question (no task), as on hel 2026-12-11: "让 PR Babysitter 接手同事的
+// Mem #12813…吗？" after the person had said how such hand-overs go. Only from their own words; never
+// an offer, a round's end, an Auto's start, a write in their name, someone else's hand-over.
+const PARTNER_Q = "让 PR Babysitter 接手同事的 Mem #12813，只把必要的修复推到原 PR，跟到可交给 Tide 吗？";
+const PARTNER_SAID = "同事交给 Babysitter 的 PR 直接接手就行，只推必要修复，不用再问我";
+function partnerAsks(s: ReturnType<typeof setup>, extra: Record<string, unknown> = {}, persona?: string) {
+  const id = `d_p${Math.random().toString(36).slice(2, 8)}`;
+  s.log.append({ stream: "channel", origin: "partner", kind: "decision", ...(persona ? { persona } : {}), body: { decisionId: id, question: PARTNER_Q, goLabel: "接手", defaultOption: "hold", reversible: true, ...extra } as Bodies["decision"] });
+  return id;
+}
+const partnerVerdict = () => JSON.stringify({ outcome: "already_answered", kind: "接手同事 PR", touches: [], answer: "接手，只推必要修复。", quote: PARTNER_SAID, source: "said" });
+
+test("D1007: the partner's own plain question is answered from what the person already said", async () => {
+  const s = setup({ verdict: partnerVerdict });
+  say(s, PARTNER_SAID);
+  const id = partnerAsks(s);
+  await tick();
+  await s.standIn.idle();
+  const r = answerOf(s, id)!;
+  expect(r.by).toBe("standin");
+  expect(r.text).toBe("接手，只推必要修复。");
+  expect(r.standin).toMatchObject({ quote: PARTNER_SAID, source: "said" });
+  expect(s.prompts[0]).toContain("their partner");
+  // Take back: the same question comes back as the person's; no task to tell.
+  const u = s.standIn.undo(id);
+  expect(u.ok).toBe(true);
+  expect(s.decisions.get((u as { again: string }).again)!.again).toBe(id);
+  expect(s.told).toEqual([]);
+});
+
+test("D1007: the partner's offers, round ends, Auto starts, writes and hand-overs never reach it", async () => {
+  const s = setup({ verdict: partnerVerdict, someoneElse: (p) => p === "kid" });
+  say(s, PARTNER_SAID);
+  const ids = [
+    partnerAsks(s, { offer: { kind: "todos" } }),
+    partnerAsks(s, { keep: { id: "kp_1", title: "x", ask: "stall" } }),
+    partnerAsks(s, { auto: { kind: "start" } }),
+    partnerAsks(s, { write: { connection: "slack", action: "post" } }),
+    partnerAsks(s, { sender: { name: "colleague" } }),
+    partnerAsks(s, { defaultAt: "2026-12-09T15:00:00Z" }),
+    partnerAsks(s, {}, "kid"),
+  ];
+  await tick();
+  await s.standIn.idle();
+  for (const id of ids) expect(answerOf(s, id)).toBeUndefined();
+  expect(s.prompts.length).toBe(0); // none of them is put to the model at all
+});

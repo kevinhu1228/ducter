@@ -26,7 +26,7 @@ import { inTables } from "@ducter/protocol/src/said-in.ts";
 import { parseStandIn, runThreadWords, STAND_IN_REVEAL, standInRevealWords, type StandInReveal, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem, standInMemQueries, STAND_IN_DEFAULT_MIN } from "@ducter/protocol";
 import type { LogStore, MemLookPort, WorkingMemoryView } from "@ducter/protocol/src/internal.ts";
 import type { Clock } from "./clock.ts";
-import { plainAsk, type Decisions } from "./decisions.ts";
+import { plainAsk, plainShape, type Decisions } from "./decisions.ts";
 import type { CoreMcpHub } from "./mcp.ts";
 import type { Past } from "./past.ts";
 import { DEFAULT_PARTNER, partnerOfStream } from "@ducter/protocol/src/partners.ts";
@@ -562,21 +562,31 @@ export function createStandIn(d: StandInDeps): StandIn {
   }
   if (d.mcp) serveTools(d.mcp);
 
-  async function consider(q: Bodies["decision"]) {
-    if (!q.taskId || stopped) return;
+  /** D1007: the partner's own plain question, in one of the person's own conversations. */
+  function partnerAsk(q: Bodies["decision"], persona: string | undefined): boolean {
+    if (q.taskId || !plainShape(q)) return false;
+    if (q.keep || q.auto || q.afterGo || q.defaultAt) return false;
+    return !d.someoneElse?.(persona);
+  }
+
+  async function consider(q: Bodies["decision"], persona?: string) {
+    if (stopped) return;
     const acts = standInActs(d.settings());
     if (!acts.length || narrowed()) return;
     // The never-list by structure: only a task's plain question (D499), never an Auto's gate stop,
     // a marked task's step, a record, or a question asked again after a take-back (it is the person's now).
-    if (!plainAsk(q) || q.stop || q.record || q.again || q.rulePr || d.skip?.(q)) return;
+    // D1007: or the partner's own plain question (no task): never an offer, a round's end, an Auto's
+    // start or rule change, a write in their name, someone else's hand-over (plainShape and the keys below).
+    const own = !q.taskId;
+    if (!(own ? partnerAsk(q, persona) : plainAsk(q)) || q.stop || q.record || q.again || q.rulePr || d.skip?.(q)) return;
     const ask = d.ask();
-    const t = d.task(q.taskId);
-    if (!ask || !t?.open) return;
+    const t = q.taskId ? d.task(q.taskId) : undefined;
+    if (!ask || (!own && !t?.open)) return;
     const g = await grounds(q);
     if (!g.some((x) => x.source !== "memory")) return; // nothing they said or kept: nothing to stand on
     const name = d.name();
     const system = standInSystem({ name, lang: d.lang() });
-    const prompt = standInPrompt({ name, question: q.question, asker: `the task "${t.title}"`, grounds: g, askedAt: new Date(d.clock.now()).toISOString() });
+    const prompt = standInPrompt({ name, question: q.question, asker: t ? `the task "${t.title}"` : "their partner (you speak for them to it)", grounds: g, askedAt: new Date(d.clock.now()).toISOString() });
     const c: Case = { q, grounds: [...g], calls: [] };
     cases.set(q.decisionId, c);
     let out: Awaited<ReturnType<StandInAsk>>;
@@ -623,6 +633,8 @@ export function createStandIn(d: StandInDeps): StandIn {
     // Still open, still on, still not narrowed: the person may have answered while it thought.
     if (stopped || !d.decisions.isPending(q.decisionId) || !standInActs(d.settings()).length || narrowed()) return;
     // D967 phase 2: an undoable default waits first (while the person is there, it doesn't count down).
+    // D1007: the partner's own question is answered only from what they already said, never by a default.
+    if (own && held.undo !== undefined) return;
     if (held.undo !== undefined) {
       // A question the task already gave its own default to keeps that default's own clock (decisions.ts).
       if (q.defaultAt) return;
@@ -753,7 +765,7 @@ export function createStandIn(d: StandInDeps): StandIn {
     void p.finally(() => inFlight.delete(p));
   };
   const off = d.log.subscribe((e: LogEvent) => {
-    if (e.kind === "decision") return track(consider(e.body as Bodies["decision"]).catch((err) => console.warn(`[stand-in] ${(err as Error).message}`)));
+    if (e.kind === "decision") return track(consider(e.body as Bodies["decision"], e.persona).catch((err) => console.warn(`[stand-in] ${(err as Error).message}`)));
     if (e.kind === "report") return stalledBy(e.body as Bodies["report"], (e.body as Bodies["report"]).taskId);
     if (e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).by === "user") track(score(e.body as Bodies["decision_resolved"]).catch((err) => console.warn(`[stand-in] ${(err as Error).message}`)));
   });
@@ -762,16 +774,20 @@ export function createStandIn(d: StandInDeps): StandIn {
     undo(decisionId) {
       const r = d.decisions.resolution(decisionId);
       const q = d.decisions.get(decisionId);
-      if (!q?.taskId || r?.by !== "standin") return { ok: false, error: "That wasn't answered for you." };
+      if (!q || r?.by !== "standin") return { ok: false, error: "That wasn't answered for you." };
       if (history().find((h) => h.decisionId === decisionId)?.undone) return { ok: false, error: "That answer was already taken back." };
-      if (!d.task(q.taskId)?.open) return { ok: false, error: "That task has finished; its answer can't be taken back now." };
+      if (q.taskId && !d.task(q.taskId)?.open) return { ok: false, error: "That task has finished; its answer can't be taken back now." };
       const again = "d_" + crypto.randomUUID().replaceAll("-", "").slice(0, 10);
       const { defaultAt: _a, backstory: _b, ...rest } = q;
       // The same question, now the person's: no default, never answered for them again.
       d.log.append({ stream: "channel", origin: "system", kind: "decision", body: { ...rest, decisionId: again, defaultOption: "hold", reversible: false, again: decisionId } });
+      // D1007: the partner's own question: the card asked again is the person's, and its answer
+      // reaches the partner as the one that replaces the answer given for them (render.ts).
+      if (!q.taskId) return { ok: true, again };
+      const taskId = q.taskId;
       const told = STAND_IN_TOLD_UNDO(r.text ?? "") + (r.standin?.default ? ` It was a default; how it is undone: ${r.standin.default.undo}` : "");
-      void Promise.resolve(d.tell(q.taskId, told)).catch((err) => console.warn(`[stand-in] the take-back didn't reach ${q.taskId}: ${(err as Error).message}`));
-      d.needsYou(q.taskId);
+      void Promise.resolve(d.tell(taskId, told)).catch((err) => console.warn(`[stand-in] the take-back didn't reach ${taskId}: ${(err as Error).message}`));
+      d.needsYou(taskId);
       return { ok: true, again };
     },
     narrowed,
