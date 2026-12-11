@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sameComputer } from "@ducter/protocol/src/computer-name.ts";
 import { HARNESS_KEYS, isHarnessId } from "@ducter/protocol/src/harnesses.ts";
-import { ducterFolder } from "@ducter/protocol/src/ducter-folder.ts";
+import { ducterFolder, worktreesRoots } from "@ducter/protocol/src/ducter-folder.ts";
 import type { MsgKey, T } from "./i18n.ts";
 import {
   homeHasWork,
@@ -366,10 +366,10 @@ export function planMove(i: PlanMoveInput): MovePlanResult {
   }
 
   // ---------- what stays on this computer ----------
-  const folder = join(ducterFolder({ ...(i.home ? { home: i.home } : {}), dataDir, env: i.env ?? process.env }).path, "worktrees");
+  const folders = worktreesRoots(ducterFolder({ ...(i.home ? { home: i.home } : {}), dataDir, env: i.env ?? process.env }).path); // D1002
   const hereTasks = work.filter((w) => w.then === "stays").length + (log?.routines.here ?? 0);
   if (hereTasks) stays.push({ id: "local-work", what: t("move.stays.local", { n: hereTasks }), detail: t("move.stays.local.why", { computer }), key: "move.stays.local", detailKey: "move.stays.local.why", vars: { n: hereTasks, computer } });
-  if (exists(folder)) stays.push({ id: "worktrees", what: t("move.stays.worktrees"), detail: t("move.stays.worktrees.why"), bytes: sizeOf(folder), key: "move.stays.worktrees", detailKey: "move.stays.worktrees.why" });
+  if (folders.some(exists)) stays.push({ id: "worktrees", what: t("move.stays.worktrees"), detail: t("move.stays.worktrees.why"), bytes: folders.reduce((a, f) => a + sizeOf(f), 0), key: "move.stays.worktrees", detailKey: "move.stays.worktrees.why" });
   if (from === "darwin" && to?.os !== "darwin") stays.push({ id: "mac", what: t("move.stays.mac"), detail: t("move.stays.mac.why", { computer, target }), key: "move.stays.mac", detailKey: "move.stays.mac.why", vars: { computer, target } });
   if (exists(at("phone"))) stays.push({ id: "phone", what: t("move.stays.phone"), detail: t("move.stays.phone.why", { computer, target }), key: "move.stays.phone", detailKey: "move.stays.phone.why", vars: { computer, target } });
 

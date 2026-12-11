@@ -1,4 +1,5 @@
 // D201: a title as one readable name in its own script (a folder named before D522, a branch someone named). D522: new tasks get ASCII branches (branch-name.test.ts).
+import { worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,13 +65,13 @@ test("D201: at most 40 characters, never a split surrogate pair or grapheme, nev
 test("D201: the folder is the branch's slug in its own script; an NFD twin of a folder is taken", () => {
   const data = join(dir, "data");
   const repo = "/Users/me/code/我的仓库";
-  expect(worktreeFor(data, repo, "ducter/修复登录")).toBe(join(data, "ducter", "worktrees", "我的仓库", "修复登录"));
+  expect(worktreeFor(data, repo, "ducter/修复登录")).toBe(join(data, "ducter", WT, "我的仓库", "修复登录"));
   // A folder already there under the decomposed spelling counts as the same name (ext4 keeps both).
-  mkdirSync(join(data, "ducter", "worktrees", "我的仓库", "café".normalize("NFD")), { recursive: true });
-  expect(worktreeFor(data, repo, "ducter/café")).toBe(join(data, "ducter", "worktrees", "我的仓库", "café-2"));
-  expect(worktreeFor(data, repo, "ducter/café".normalize("NFD"))).toBe(join(data, "ducter", "worktrees", "我的仓库", "café-3"));
+  mkdirSync(join(data, "ducter", WT, "我的仓库", "café".normalize("NFD")), { recursive: true });
+  expect(worktreeFor(data, repo, "ducter/café")).toBe(join(data, "ducter", WT, "我的仓库", "café-2"));
+  expect(worktreeFor(data, repo, "ducter/café".normalize("NFD"))).toBe(join(data, "ducter", WT, "我的仓库", "café-3"));
   // A branch named another way keeps its own case and dots.
-  expect(worktreeFor(data, repo, "feature/Ünïcode v1.2")).toBe(join(data, "ducter", "worktrees", "我的仓库", "feature-Ünïcode-v1.2"));
+  expect(worktreeFor(data, repo, "feature/Ünïcode v1.2")).toBe(join(data, "ducter", WT, "我的仓库", "feature-Ünïcode-v1.2"));
 });
 
 test("D201, D522: a Chinese branch named before still makes its folder in git; a clash on it gets -2", async () => {
@@ -81,14 +82,16 @@ test("D201, D522: a Chinese branch named before still makes its folder in git; a
   // D522: new tasks get ASCII names (branch-name.test.ts); one named before D522 keeps its words.
   const old = "ducter/修复登录页的闪退";
   const r = await planPlace({ kind: "repo", device: "local", repoPath: repo, branch: old }, "t1", "修复登录页的闪退", data);
-  expect(r.place).toMatchObject({ branch: old, worktree: join(data, "ducter", "worktrees", "repo", "修复登录页的闪退") });
+  expect(r.place).toMatchObject({ branch: old, worktree: join(data, "ducter", WT, "repo", "修复登录页的闪退") });
   await provisionPlace(r);
   expect(existsSync(r.cwd)).toBe(true);
   expect((await git(r.cwd, ["rev-parse", "--abbrev-ref", "HEAD"])).out).toBe(old);
   // The same name again: the branch is checked out in the first one's worktree: the next free number (D415).
   const again = await planPlace({ kind: "repo", device: "local", repoPath: repo, branch: old }, "t2", "修复登录页的闪退", data);
-  expect(again.place).toMatchObject({ branch: "ducter/修复登录页的闪退-2", worktree: join(data, "ducter", "worktrees", "repo", "修复登录页的闪退-2") });
+  expect(again.place).toMatchObject({ branch: "ducter/修复登录页的闪退-2", worktree: join(data, "ducter", WT, "repo", "修复登录页的闪退-2") });
   // Unnamed: the ASCII fallback, never the title's own script.
   const none = await planPlace({ kind: "repo", device: "local", repoPath: repo }, "t3", "修复登录页的闪退", data);
-  expect(none.place).toMatchObject({ branch: "ducter/task-t3", worktree: join(data, "ducter", "worktrees", "repo", "task-t3") });
+  expect(none.place).toMatchObject({ branch: "ducter/task-t3", worktree: join(data, "ducter", WT, "repo", "task-t3") });
 });
+
+const WT = worktreesName(); // D1002

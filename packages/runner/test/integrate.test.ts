@@ -1,5 +1,6 @@
 // merge / open_pr / undrop over real git (no model calls), and the "no done with an open
 // question" rule against the real core.
+import { worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -403,7 +404,7 @@ test("merge archives a done task: session closed, worktree removed, branch kept;
   const { core, runner, taskId } = await bootWithTask({ kind: "repo", device: "local", repoPath: repo });
   const place = core.tasks.get(taskId)!.place as Extract<Place, { kind: "repo" }>;
   // D204: a new task's worktree is in the Ducter folder (with a data folder of its own: <data>/ducter).
-  expect(place.worktree).toBe(join(dir, "data", "ducter", "worktrees", "repo", place.branch!.replace("ducter/", "")));
+  expect(place.worktree).toBe(join(dir, "data", "ducter", worktreesName(), "repo", place.branch!.replace("ducter/", "")));
   writeFileSync(join(place.worktree!, "b.txt"), "b\n");
   sh(place.worktree!, "add", ".");
   sh(place.worktree!, "commit", "-qm", "b");

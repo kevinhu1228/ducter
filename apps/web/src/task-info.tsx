@@ -18,7 +18,7 @@ import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
 const t = (k: string, ...a: unknown[]) => A.L.t(k, ...a);
 
 /** The working copy's path as shown: under a home folder it reads ~/… (no user name on screen, D198). */
-export const tildePath = (p: string) => p.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
+export const tildePath = (p: string) => p.replace("/.worktrees.noindex/", "/worktrees/").replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~"); // D1002
 
 /** A long branch keeps its start and its end ("ducter/plano-teste…simulador"). */
 export function midCut(s: string, n = 28): string {
