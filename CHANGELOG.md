@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.215 - 2026-12-12
+
+<!-- whats-new
+zh: iPad 上的设置随时都能退回对话
+en: On an iPad, Settings always has a way back to the conversation
+-->
+
+**Settings**
+- On an iPad, upright or laid flat, Settings now shows its way back to the conversation, below the status bar. Before, it could only be closed with a keyboard.
+- On an iPad held upright, Settings fills the screen like on a phone, with the page kept at a comfortable reading width.
+
+**Tasks**
+- Add a folder and Share now have a Close button.
+
 ## 0.1.214 - 2026-12-12
 
 <!-- whats-new
