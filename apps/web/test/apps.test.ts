@@ -41,9 +41,9 @@ const past = readFileSync(join(import.meta.dir, "..", "src", "past.tsx"), "utf8"
 test("an app's ducter.open({draft}) opens that PR's draft sheet, and closing it comes back to the app", () => {
   const at = apps.indexOf('m.t === "show"');
   expect(at).toBeGreaterThan(0);
-  const branch = apps.slice(at, at + 500);
-  expect(branch).toContain("appShowRef(m)");
-  expect(branch).toContain("appHooks.showDraft?.(ref, () => openApp(back))");
+  const branch = apps.slice(at, at + 1400);
+  expect(branch).toContain("appShow(m)");
+  expect(branch).toContain("appHooks.showDraft?.(show.draft, () => openApp(back))");
   expect(pile).toMatch(/appHooks\.showDraft = \(ref, back\) => \{\s*openRead\(ref\);\s*PL\.back = back;/);
   // Only the open app's own frame is heard (the bridge's one gate, before any branch).
   expect(apps.indexOf("e.source !== o.frame.contentWindow")).toBeLessThan(at);
@@ -56,3 +56,19 @@ test("the Ongoing card opens the app its task keeps current; no board offer is d
   expect(views).not.toContain("BoardOfferFacts");
   expect(views).not.toContain("d.board");
 });
+
+// D1012: ducter.open({ taskId }) and ({ newTask }): read again by the window, paced, nothing started.
+test("an app opens a task's page only when it exists, and New task with its text, coming back on close", () => {
+  const at = apps.indexOf('m.t === "show"');
+  const branch = apps.slice(at, apps.indexOf('m.t === "error"', at));
+  expect(branch).toContain('A.sheet?.kind === "newtask") return');
+  expect(branch).toContain("appShowPace(times, Date.now())");
+  expect(branch).toMatch(/A\.S\.tasks\.get\(show\.taskId\) && \(\(A\.sheet = null\), A\.go\(\{ name: "task", id: show\.taskId \}\)\)/);
+  expect(branch).toContain("A.nt.words = show.newTask.text;");
+  expect(branch).toContain("A.ntBack = () => openApp(back);");
+  // Nothing from the app starts a task: the branch never sends a task frame.
+  expect(branch).not.toMatch(/startNewTask|t: "task_new"|A\.send\(/);
+  const nt = readFileSync(join(import.meta.dir, "..", "src", "newtask.tsx"), "utf8");
+  expect(nt).toContain("const back = A.ntBack;");
+});
+
