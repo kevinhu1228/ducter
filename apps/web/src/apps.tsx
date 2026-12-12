@@ -299,6 +299,9 @@ export function StateLine({ m }: { m: AppMeta }) {
   const s = appState(m);
   // D1013: its own Keep (made with it) is the app updating itself: no Keep named, and when it last did.
   const own = !!m.keep?.own && !!k;
+  // D1014: an app rounds keep says it updated when a round last wrote it (fed), never when one only
+  // ran; its own Keep's app with nothing written yet says no time at all.
+  const last = m.fed ?? (own ? undefined : (k?.last ?? m.updated));
   const words =
     own && s === "kept_failed" ? t("app.own.failed")
     : own && s === "kept_paused" ? t("app.own.paused")
@@ -317,14 +320,14 @@ export function StateLine({ m }: { m: AppMeta }) {
     <span class={`app-state s-${s}`}>
       {s === "changing" && <span class="app-state-track" aria-hidden="true" />}
       {words && <span class="app-state-words">{words}</span>}
-      {s === "kept_ended" && <span class="app-state-when">{t("app.kept.asof", stamp(A.L, k?.last ?? m.updated))}</span>}
+      {s === "kept_ended" && <span class="app-state-when">{t("app.kept.asof", stamp(A.L, m.fed ?? k?.last ?? m.updated))}</span>}
       {m.live?.snapshot && (
         <>
           <span class="app-state-words">{t("app.snapshot")}</span>
           <span class="app-state-when">{t("app.snapshot.asof", stamp(A.L, m.live.snapshot.at))}</span>
         </>
       )}
-      {!m.live?.snapshot && (s === "plain" || s === "kept_next" || s === "old") && <span class="app-state-when">{t("app.updated", stamp(A.L, k?.last ?? m.updated))}</span>}
+      {!m.live?.snapshot && (s === "plain" || s === "kept_next" || s === "old") && last && <span class="app-state-when">{t("app.updated", stamp(A.L, last))}</span>}
     </span>
   );
 }

@@ -23,6 +23,7 @@
 import { createKeyShelf } from "../../protocol/src/key-shelf.ts";
 import { fileKey } from "../../protocol/src/lock-key.ts";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { HARNESSES, HARNESS_IDS, isHarnessId, type Bodies, type HarnessId, type LogEvent, type Place, type ReplyWant, type TaskCard, type TaskNeeds } from "../../protocol/src/index.ts";
@@ -959,10 +960,13 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   const threadSearches: { query: string; step: number }[] = [];
   const savedSearches: { query: string; step: number }[] = [];
   const memAttempts: { input: unknown; step: number }[] = [];
+  // Ducter's own reads of Mem (the stand-in, D1003, asks it several ways; the morning's offers) go
+  // through the partner's setMemLook: they are not the partner's memory_search, so they are not counted.
+  const ownLook = new AsyncLocalStorage<true>();
   const memWrapped = {
-    search: (q: string, n: number) => (recalls.push({ query: q, step: cur.step }), mem.memory.search(q, n)),
+    search: (q: string, n: number, so?: unknown) => (ownLook.getStore() || recalls.push({ query: q, step: cur.step }), (mem.memory.search as (q: string, n: number, so?: unknown) => ReturnType<typeof mem.memory.search>)(q, n, so)),
     add: (m: MemoryAdd) => mem.memory.add(m),
-    threads: (q: string, n: number) => (threadSearches.push({ query: q, step: cur.step }), mem.memory.threads!(q, n)),
+    threads: (q: string, n: number) => (ownLook.getStore() || threadSearches.push({ query: q, step: cur.step }), mem.memory.threads!(q, n)),
     // D901: what they saved in Mem's library (an empty library unless the scenario seeds one).
     saved: (q: string, n: number) => (savedSearches.push({ query: q, step: cur.step }), mem.memory.saved!(q, n)),
     about: async () => {
@@ -1164,7 +1168,17 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   }
   await Bun.sleep(20);
 
-  const partner = createPartner(sc.second ? core.partnerView("p2") : core, fr.runner, {
+  const partnerCore = sc.second ? core.partnerView("p2") : core;
+  {
+    const c = partnerCore as { setMemLook?: (m: unknown) => void };
+    const set = c.setMemLook?.bind(c);
+    if (set)
+      c.setMemLook = (m) => {
+        const look = m as { search: (...a: unknown[]) => unknown; threads?: (...a: unknown[]) => unknown } | undefined;
+        set(look && { ...look, search: (...a: unknown[]) => ownLook.run(true, () => look.search(...a)), ...(look.threads ? { threads: (...a: unknown[]) => ownLook.run(true, () => look.threads!(...a)) } : {}) });
+      };
+  }
+  const partner = createPartner(partnerCore, fr.runner, {
     ...(sc.second ? { dir: join(dataDir, "partners", "p2") } : {}),
     harness: HARNESS,
     ...(MODEL ? { model: MODEL } : {}),

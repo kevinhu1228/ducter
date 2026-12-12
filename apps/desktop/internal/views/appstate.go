@@ -126,6 +126,9 @@ func (a *App) appStateLine(c *ui.Context, key string, m *protocol.AppMeta) {
 			if m.Live != nil && m.Live.Kept != nil && m.Live.Kept.Last != "" {
 				at = m.Live.Kept.Last
 			}
+			if m.Fed != "" {
+				at = m.Fed
+			}
 			if when := a.agoLong(at); when != "" {
 				uiText(c.Key("asof"), keepWords(autospace(a.L.T("app.kept.asof", when)))).FontSize(t.XS).TextColor(t.InkMuted)
 			}
@@ -138,11 +141,7 @@ func (a *App) appStateLine(c *ui.Context, key string, m *protocol.AppMeta) {
 			}
 		}
 		if (s == "plain" || s == "kept_next" || s == "old") && (m.Live == nil || m.Live.Snapshot == nil) {
-			at := m.Updated
-			if m.Live != nil && m.Live.Kept != nil && m.Live.Kept.Last != "" {
-				at = m.Live.Kept.Last
-			}
-			if when := a.agoLong(at); when != "" {
+			if when := a.agoLong(appUpdatedAt(m)); when != "" {
 				uiText(c.Key("when"), keepWords(autospace(a.L.T("app.updated", when)))).FontSize(t.XS).TextColor(t.InkMuted)
 			}
 		}
@@ -162,4 +161,20 @@ func (a *App) appTrack(c *ui.Context) {
 		}
 	})
 	c.Invalidate()
+}
+
+// appUpdatedAt (D1014) is when the tile says an app updated: when a round last wrote its data (Fed),
+// never when a round only ran; an app with its own Keep and nothing written yet says no time ("").
+// Else the task or Keep's last round, else the app's own last change. The web's StateLine is the same.
+func appUpdatedAt(m *protocol.AppMeta) string {
+	if m.Fed != "" {
+		return m.Fed
+	}
+	if m.Keep != nil && m.Keep.Own && m.Live != nil && m.Live.Kept != nil {
+		return ""
+	}
+	if m.Live != nil && m.Live.Kept != nil && m.Live.Kept.Last != "" {
+		return m.Live.Kept.Last
+	}
+	return m.Updated
 }

@@ -55,6 +55,8 @@ test("app_data: a task given an app writes its data, nothing else; capped and ra
   expect(await call("tfare", "app_data", { app: id, set: { fares: [{ train: "G1", price: 553 }], at: "07:00" } })).toMatch(/^Kept: fares, at\. But the app shows only the keys fares, so at is seen nowhere/);
   expect(await call("tfare", "app_data", { app: id, set: { fares: [{ train: "G1", price: 553 }] } })).toMatch(/^Kept: fares\. Every device/);
   expect(core.apps.data(id)).toEqual({ fares: [{ train: "G1", price: 553 }], at: "07:00" });
+  // D1014: the round's write is the time the tile says it updated.
+  expect(core.apps.get(id)?.fed).toBe(core.apps.get(id)?.updated);
   expect(core.apps.html(id)).toBe(html);
   expect(await call("tfare", "app_data", { app: id, set: { at: null } })).toMatch(/^Kept/);
   expect(core.apps.data(id)).toEqual({ fares: [{ train: "G1", price: 553 }] });
