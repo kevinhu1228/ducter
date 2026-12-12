@@ -5341,4 +5341,5 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 Settings had none on an iPad. Walk the same check (`apps/web/shot-settings-exit.ts`: a visible way back
 below a 24-point status bar, at least 36 tall, tap it and the place closes) over every other place and
 sheet: Tasks, an opened task, Your apps and an app's window, Past tasks, New task, Find, the decision
-and hand-over sheets, at 744, 820, 1024, 1180 and 1366. Trigger: now (the author's report, 2026-12-12).
+and hand-over sheets, at 744, 820, 1024, 1180 and 1366. Trigger: now (the author's report, 2026-12-12). A static pass (2026-12-12) found no other rule hiding a close or back; two sheets had none at
+all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk itself, live, per place.
