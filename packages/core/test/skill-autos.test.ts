@@ -47,11 +47,11 @@ function fakeModel() {
   return { compile, prompts };
 }
 
-function boot(paths: string[], model: ReturnType<typeof fakeModel>, dataDir?: string) {
+function boot(paths: string[], model: ReturnType<typeof fakeModel>, dataDir?: string, me?: string) {
   const t = dataDir ? { dir: dataDir, cleanup: () => {} } : tempDir();
   // #579: a file's words become its round's brief by code, so this fake is never what a skill's edit
   // relies on (it is there so no test reaches a real model through the wiring).
-  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, skillAutos: { list: async () => paths, compile: model.compile, everyMs: 30 }, keeps: { endAsk: async () => ({ none: true }), briefAsk: async (w) => w.brief }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, skillAutos: { list: async () => paths, compile: model.compile, everyMs: 30, ...(me ? { me: async () => me } : {}) }, keeps: { endAsk: async () => ({ none: true }), briefAsk: async (w) => w.brief }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
   core.setPartner({ onTrigger: () => {} });
   let n = 0;
   core.setRunner({
@@ -312,3 +312,19 @@ test("#579: a refused words change keeps the old version running and records why
   expect(after.error).toBeUndefined();
   expect(after.runsText).toBe(good);
 });
+
+test("D1011: an Auto someone else owns is theirs to run: never started here, its owner's runs here as before", async () => {
+  const model = fakeModel();
+  const core = boot([], model, undefined, "Lin");
+  const mine = { path: "/flow/auto/standup/SKILL.md", text: skill("standup", "every weekday at 9:00, my time", "Write the standup.") };
+  const theirs = { path: "/flow/auto/digest/SKILL.md", text: skill("digest", "every weekday at 9:00, my time", "Write the digest.").replace("auto/owner: lin", "auto/owner: alice") };
+  const plan = await core.skillAutos.importFiles([mine, theirs], true);
+  expect(plan.map((r) => [r.name, r.act])).toEqual([["standup", "new"], ["digest", "theirs"]]);
+  const rows = await core.skillAutos.importFiles([mine, theirs]);
+  expect(rows.find((r) => r.name === "digest")).toMatchObject({ act: "theirs", owner: "alice" });
+  // Only the person's own asks for a Start; nothing of alice's waits on this computer.
+  const cards = await waitFor(() => (asks(core).length ? asks(core) : undefined));
+  expect(cards).toHaveLength(1);
+  expect(cards[0]!.question).not.toContain("alice");
+});
+

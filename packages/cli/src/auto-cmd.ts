@@ -641,6 +641,8 @@ export function importText(t: T, r: AutoImportRow, plan: boolean): string {
       return t("auto.import.plain");
     case "elsewhere":
       return t("auto.import.elsewhere", { where: r.error ?? "" });
+    case "theirs":
+      return t("auto.import.theirs", { owner: r.owner ?? "" });
     case "unreadable":
       return t("auto.import.unreadable", { error: r.error ?? "" });
   }

@@ -101,6 +101,8 @@ export interface SkillAutosDeps {
   byInbox?: (name: string) => { keepId: string; title: string } | undefined;
   /** The person's words a running Auto has now (a change made in Ducter shows in its export). */
   saidOf?: (keepId: string) => string | undefined;
+  /** D1011: who this runtime runs for (the GitHub login); unknown when it can't be read. */
+  me?: () => Promise<string | undefined>;
   /** Every running Auto made by talking, for export. */
   exportable?: () => Promise<SkillExportable[]>;
 }
@@ -422,6 +424,12 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
     const base = { path, name: a.name, ...(a.owner ? { owner: a.owner } : {}) };
     // A skill that names no wake is a skill: it runs when asked.
     if (!a.wakes && !(had && bound(had))) return { ...base, act: "plain" };
+    // D1011: one Auto, one keeper. An Auto someone else owns runs on their own runtime: it is never
+    // started here, where only this person could tap its Start. One that already runs here stays.
+    if (a.owner && !(had && bound(had))) {
+      const me = await d.me?.().catch(() => undefined);
+      if (me && a.owner.trim().toLowerCase() !== me.trim().toLowerCase()) return { ...base, act: "theirs" };
+    }
 
     if (had && had.version === version) {
       // Seen before. A state from before texts were kept learns them now from the version that runs.
