@@ -7122,6 +7122,15 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 |---|---|---|---|
 | D1007 | **The author's go (2026-12-11, "按建议"); built, `packages/core/test/stand-in.test.ts` D1007.** *Who:* the person who steps away while their partner hands work around (a colleague's PR to the PR Babysitter, say). *Felt before (VERIFIED, hel's Log 2026-12-04 to 12-11):* 69 of 121 questions had no task, and none reached the stand-in; most of them rightly (offers, a round's end, an Auto's start or rule change, a write in the person's name, someone else's hand-over), but the partner's own plain ones too ("让 PR Babysitter 接手同事的 Mem #12813，只把必要的修复推到原 PR，跟到可交给 Tide 吗？", 2026-12-11 10:54 UTC) waited for the person even when they had said how such hand-overs go. *Now:* a question the partner asks with no task, plain by shape (`plainShape`, the same list as a task's) and none of those kinds, in one of the person's own conversations, is judged like a task's; it is answered only from their own words (`already_answered` with a verbatim quote), never by a reversible default; the partner hears it was answered for them, from which words, and that they can take it back; a take-back asks the person the same question, and their answer reaches the partner as the one that replaces it. *Kept:* every guard of D967 (the quote, the never-list, the kinds' rungs, the take-back guard). | hel's Log; D967, D987 | `stand-in.md` (the guards table), `stand-in.ts`, `decisions.ts` (`plainShape`), partner `render.ts` |
 
+## 2026-12-12: auto-sync's watch is a gh command, not a script (D1008; D1006)
+
+| # | Decision | Source | Propagated to |
+|---|---|---|---|
+| D1008 | **Under the author's go of D1006; live on hel 2026-12-11.** *Felt before (VERIFIED, hel's journal):* D1006's watch on `look.sh` never ran: a watch runs only the commands a check may run (gh, curl, git, test, stat, ls, cat, head, tail, wc, grep, nc -z, ping -c, dig, host, date, pgrep), one command with no shell, and `sh -c` with `$HOME` was refused ("a check is one command"), so the Auto sat started and silent. *Now:* the watch is `gh api` on main's last commit touching `auto/` (each commit an item, key `sha`), every 10 minutes; a change made in Ducter to an Auto kept in flow goes out with the next round, or at once when the owner asks for a round (flow #40, #41). *Kept:* the check allowlist; a team's watch is shaped to it rather than the list widened for one script. *Why not widen it:* a script in a team repository is code any member can change, and a watch runs without anyone's Go. | hel's journal; `protocol/src/checks.ts` | `auto.md` (the loop) |
+
+## Superseded
+
+- **D1006's watch on `look.sh` (main's last `auto/` commit and a fingerprint of Ducter's exports)**: superseded by D1008. A watch runs one allowlisted command, never a script.
 ## 2026-12-12: a long skill Auto exports as its file, never its clipped words (D1009; D989, D928)
 
 | # | Decision | Source | Propagated to |
