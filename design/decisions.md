@@ -7131,3 +7131,8 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 ## Superseded
 
 - **D1006's watch on `look.sh` (main's last `auto/` commit and a fingerprint of Ducter's exports)**: superseded by D1008. A watch runs one allowlisted command, never a script.
+## 2026-12-12: a long skill Auto exports as its file, never its clipped words (D1009; D989, D928)
+
+| # | Decision | Source | Propagated to |
+|---|---|---|---|
+| D1009 | **Under the author's go of D1006; found by auto-sync's first round on hel (task ytrpkahn, 2026-12-11 17:00 UTC).** *Felt before (VERIFIED):* flow's auto-sync is 2,417 characters. Its rounds read the file whole (D989), but its Keep holds the words clipped at 2,000, and export took the clipped words as "a change made in Ducter", so the next round would have proposed a copy without step 4 or its never-list back to the team's repository. The round saw that and held off. *Now:* export treats a Keep's words that are the file's own words clipped at 2,000 as the file unchanged, and gives the file whole; a real change made in Ducter still exports. *Kept:* the 2,000 cap on words a person types; the rounds' brief is still the whole file. | hel's Log; `skill-autos.test.ts` #579 | `skill-autos.ts` (export) |

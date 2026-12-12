@@ -575,8 +575,11 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
       if (!r?.ok || !hit(s.name, s.keepId)) continue;
       mark(s.name, s.keepId);
       seen.add(s.keepId!);
+      // D1009: a long file's Keep holds its words clipped (D989: the rounds read the file whole), so
+      // the clipped words are the file unchanged, never a change made in Ducter to export.
       const said = d.saidOf?.(s.keepId!)?.trim();
-      const out = said && norm(said) !== norm(r.auto.body) ? `${frontOf(text!)}${said}\n` : text!;
+      const same = (w: string) => norm(w) === norm(r.auto.body) || norm(w) === norm([...r.auto.body.trim()].slice(0, KEEP_SAID_MAX).join(""));
+      const out = said && !same(said) ? `${frontOf(text!)}${said}\n` : text!;
       files.push({ name: s.name, title: s.name, text: out });
     }
     // An Auto made by talking: rendered; its inbox's name is its name, so whoever mails it still reaches it.

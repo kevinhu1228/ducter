@@ -271,6 +271,9 @@ test("#579: a 2,600-character body changed after 2,200: the round's brief holds 
   const st = storeOf(t.dir).find((x) => x.path === path)!;
   expect(st.error).toBeUndefined();
   expect(st.runsText).toBe(second);
+  // D1009: the clipped words are the file unchanged, so export gives the file whole, never the clip.
+  const out = await core.skillAutos.exportFiles(["long"]);
+  expect(out.files.map((f) => f.text)).toEqual([second]);
 });
 
 test("#579: a refused words change keeps the old version running and records why", async () => {
