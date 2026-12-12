@@ -1397,6 +1397,25 @@ top and the back rows close; from 700 to 999 the wide form sheet stays (D754, Ba
 and shots `.shots/settings-polish/fullheight/` (every pane's first screen at 390 × 844 and 320 ×
 640, before and after, wide samples and 2× top crops).
 
+### One way back at every width (D1016)
+
+The author, on an iPad: 「进入设置完全没法退出」. Two faults, one cause. From 700 to 999 Settings was
+the 640 form sheet with **‹ 对话** shown only under 700 and 关闭 removed (D801), so an iPad upright
+had no exit but a 24-point strip of scrim. From 1000 the rail's **‹ 对话** was hidden by the list's
+own `.set-back.list-back { display: none }`, a rule of equal weight later in `app.css`, so an iPad
+laid flat had none either; on a Mac or a desktop browser Escape hid it. Each decision removed a
+"second" exit at one width and nobody walked every width.
+
+- **Below 1000 Settings is the whole screen** (a phone, a split pane, an iPad upright): the frame
+  as under 700 before, the list's **‹ 对话**, each pane's **‹ 设置**; from 700 the list and its
+  panes keep a 720 measure, centred. The form sheet and Plugins' 780 cap are gone.
+- **From 1000 the rail's ‹ 对话 shows** (`.settings-rail .set-back.sr-back`, three classes) and the
+  rail and pane stand below `--safe-top`.
+- **The rule:** a place has exactly one way back that a finger can see and reach at every width,
+  below the status bar, at least 36 tall. `apps/web/shot-settings-exit.ts` walks it at 390, 744,
+  820, 1024, 1180 and 1366 with a 24-point status bar (tap it, the conversation is back; a pane's
+  way back too); `settings-exit-d1016.test.ts` holds the cascade. Shots `.shots/settings-exit/`.
+
 ## 导入 / Import (D655, D668, D670; private research, 2026-11-28 §3.10, §3.11, §4)
 
 Leaving an app shouldn't mean leaving the months of conversations in it. Settings › 导入 / Import

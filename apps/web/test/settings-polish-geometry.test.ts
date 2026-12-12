@@ -144,7 +144,7 @@ window.__sheet = () => {
 </script></body></html>`;
 
 describe("Settings' shared controls hold at every width", () => {
-  test("no control under 44 on touch, none under 36 on a desktop, nothing past the sheet; Settings at its top detent at 390, the form sheet at 999 and the whole-window page from 1000", async () => {
+  test("no control under 44 on touch, none under 36 on a desktop, nothing past the sheet; Settings the whole screen below 1000 (D1016) and the whole-window page from 1000", async () => {
     if (!CHROME) return; // a machine without Chrome already skips the other rendered geometry tests
     await withChrome(async (tab) => {
       for (const w of [320, 390, 768, 1180]) {
@@ -164,7 +164,9 @@ describe("Settings' shared controls hold at every width", () => {
         else await tab.send("Emulation.setTouchEmulationEnabled", { enabled: false });
         await tab.show(sheetProbe(w, safe), "__sheet");
         const v = await tab.probe<{ top: number; height: number; width: number; vh: number; safe: number; pad: number; bodyTop: number; back: string; scrim: string }>("window.__sheet()");
-        if (w < 700) {
+        // D1016: below 1000 Settings is the whole screen with ‹ 对话 (it was a 640 form sheet from 700
+        // to 999 with no way back an iPad could tap).
+        if (w < 1000) {
           expect(v.top, `${w}: Settings top ${v.top} ≤ safe ${v.safe} + 16`).toBeLessThanOrEqual(v.safe + 16);
           expect(v.height, `${w}: full height`).toBeGreaterThanOrEqual(h - 1);
           expect(v.width, `${w}: full width`).toBeCloseTo(w, 0);
@@ -172,13 +174,6 @@ describe("Settings' shared controls hold at every width", () => {
           expect(v.pad, `${w}: content below the safe area`).toBeGreaterThanOrEqual(v.safe + 12);
           // D865: the scroller itself starts under the status bar, so nothing scrolls beneath the clock.
           expect(v.bodyTop - v.top, `${w}: the scroller starts below the safe area`).toBeGreaterThanOrEqual(v.safe - 0.5);
-        } else if (w < 1000) {
-          // 700–999 keeps the wide form sheet (D644).
-          expect(v.top, `${w}: still the wide form sheet`).toBeGreaterThan(16);
-          expect(v.height, `${w}: not full height`).toBeLessThanOrEqual(h - 32);
-          expect(v.width, `${w}: the 640 form sheet`).toBeLessThanOrEqual(641);
-          expect(v.back, `${w}: no list back on the wide sheet`).toBe("none");
-          expect(v.scrim, `${w}: the sheet keeps its dimmed app`).not.toBe("none");
         } else {
           // D754 (Batch A): from 1000 Settings is a page, not a sheet over a dimmed app.
           expect(v.top, `${w}: the page starts at the window's top`).toBeLessThanOrEqual(1);

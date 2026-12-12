@@ -5335,3 +5335,10 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 - **mygo 1.0 (D1001).** The Mac app runs mygo 0.11 with our fork's exit-copy fix. 1.0 builds each view once (a reactive tree); `mygo migrate-ui` would touch 231 files and leave 340 TODOs. Trigger: a quiet week after the first tagged release; start with one view (Settings) to measure, then decide.
 - **D958 phase 2: who says what the accounts bring.** The judge's call names the partner whose 它管什么 a find plainly fits; the first partner asks once per kind; 它替你留意 / Looks out for on the partner's page. Trigger: now (next build after phase 1 ships).
 - **D958 phase 3: 它能用的账号 / Accounts it can use** on each partner's page; a partner reachable by other people starts with none of the person's accounts. Trigger: after phase 2.
+
+## Every place's way back at iPad widths (D1016)
+
+Settings had none on an iPad. Walk the same check (`apps/web/shot-settings-exit.ts`: a visible way back
+below a 24-point status bar, at least 36 tall, tap it and the place closes) over every other place and
+sheet: Tasks, an opened task, Your apps and an app's window, Past tasks, New task, Find, the decision
+and hand-over sheets, at 744, 820, 1024, 1180 and 1366. Trigger: now (the author's report, 2026-12-12).
