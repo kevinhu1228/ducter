@@ -5,7 +5,7 @@
 // goes into the conversation and its answer comes back), and a line under the app asks the
 // partner to change it. Facts are separate elements (D291), never joined.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { APP_GLYPH_STROKE, APP_GLYPHS, APP_POINTS_MAX, APP_SANDBOX, appIcon, appShowRef, appState, appSummary, appTint, type AppCard, type AppIcon, type AppIdea, type AppMeta, type AppOpen, type AppPoint, type Bodies, type LogEvent, type ServerFrame } from "@ducter/protocol";
+import { APP_GLYPH_STROKE, APP_GLYPHS, APP_POINTS_MAX, APP_SANDBOX, appIcon, appShow, appShowPace, appState, appSummary, appTint, type AppCard, type AppIcon, type AppIdea, type AppMeta, type AppOpen, type AppPoint, type Bodies, type LogEvent, type ServerFrame } from "@ducter/protocol";
 import { PointChips } from "./point-chips.tsx";
 import { A } from "./app.ts";
 import { ComposerBox } from "./composer.tsx";
@@ -244,19 +244,29 @@ function onMessage(e: MessageEvent) {
       A.changed();
     }
   } else if (m.t === "show") {
-    // D407: ducter.open({ draft }): that PR's draft sheet over the app; closing it comes back here.
-    const ref = appShowRef(m);
-    const now = Date.now();
-    if (!ref || now - lastShow < 800) return;
-    lastShow = now;
+    // D407, D1012: ducter.open: read again here (the page's own check is never trusted), paced per
+    // app, and never over a New task sheet the app already opened. Nothing here starts anything.
+    const show = appShow(m);
+    if (!show || A.sheet?.kind === "newtask") return;
+    const times = shown.get(o.id) ?? [];
+    shown.set(o.id, times);
+    if (!appShowPace(times, Date.now())) return;
     const back = o.id;
-    appHooks.showDraft?.(ref, () => openApp(back));
+    if ("draft" in show) return appHooks.showDraft?.(show.draft, () => openApp(back));
+    // D1012: a task's page, only if there is such a task; read-only, the app hears nothing back.
+    if ("taskId" in show) return void (A.S.tasks.get(show.taskId) && ((A.sheet = null), A.go({ name: "task", id: show.taskId })));
+    // D1012: Ducter's own New task sheet with the text in it; closing it comes back to the app.
+    A.openNewTask();
+    A.nt.words = show.newTask.text;
+    A.ntBack = () => openApp(back);
+    A.changed();
   } else if (m.t === "error" && o.app) {
     // D422: its page threw: the home keeps it on this version, and the tile and the window say so with a fix.
     A.send({ t: "app_error", id: o.id, version: o.app.version, text: String(m.text ?? "").slice(0, 300) });
   }
 }
-let lastShow = 0;
+/** D1012: when each app last opened something (appShowPace). */
+const shown = new Map<string, number[]>();
 
 /** D422: words about one app, said as the person's own (its fix, its new look): the partner answers in the conversation. */
 function sayAbout(m: AppMeta, text: string) {

@@ -14,6 +14,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { MEM_PLUGIN_UPDATE, type MemUpdateRun, type MemUpdateStep } from "@ducter/protocol/src/mem-plugins.ts";
+import { piOwnCommand } from "@ducter/protocol/src/pi.ts";
 import { toolEnv } from "@ducter/protocol/src/tool-env.ts";
 import { compareVersions } from "@ducter/protocol/src/version.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
@@ -117,14 +118,19 @@ export function newestCodexHooks(home = process.env.CODEX_HOME ?? join(homedir()
   return found.at(-1)?.p;
 }
 
-/** The real seams: the agents' commands with the basics and their own homes, never Ducter's keys. */
-export function realMemUpdateSys(env: () => Record<string, string> = () => toolEnv({ extra: ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "NVM_DIR", "NPM_CONFIG_PREFIX", "SSH_AUTH_SOCK"] })): MemUpdateSys {
+/**
+ * The real seams: the agents' commands with the basics and their own homes, never Ducter's keys.
+ * D1015: the pi Ducter installed (in `dataDir`) is run under Ducter's own Node, as its tasks are.
+ */
+export function realMemUpdateSys(dataDir: string, env: () => Record<string, string> = () => toolEnv({ extra: ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "NVM_DIR", "NPM_CONFIG_PREFIX", "SSH_AUTH_SOCK"] })): MemUpdateSys {
   return {
     which: (cmd) => !!whichNow(cmd, env()),
     codexHooks: () => newestCodexHooks(env().CODEX_HOME ?? join(env().HOME ?? homedir(), ".codex")),
     async run(argv, timeoutMs) {
       try {
-        const p = Bun.spawn(argv, { env: env(), stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+        const e = env();
+        const pi = argv[0] === "pi" ? piOwnCommand({ dataDir, which: (c) => whichNow(c, e) }) : undefined;
+        const p = Bun.spawn(pi ? [...pi, ...argv.slice(1)] : argv, { env: e, stdout: "pipe", stderr: "pipe", stdin: "ignore" });
         const timer = setTimeout(() => p.kill(), timeoutMs);
         const [a, b] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
         const code = await p.exited;

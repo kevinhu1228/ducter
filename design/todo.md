@@ -4106,6 +4106,12 @@ Codex first, once OAR is near 1.0. See `research/17`.
       each language, especially short Latin messages the stopword score is unsure of. Trigger: the
       next non-Chinese, non-English user report, or the first interface table after zh/en.
 
+## Apps open tasks (D1012)
+
+- **The partner makes apps that use `ducter.open`** (a checklist's item becomes a New task, a board's row
+  opens its task): the app tool's description doesn't name `ducter.open` at all yet (not even D407's
+  draft). Trigger: the next change to the app tool's words, with its D175 eval and the prompt budget.
+
 ## Apps that keep themselves current (D1013)
 
 - **Live check on hel:** one app made with updates from a real sentence; its first look fills it, the
@@ -4119,8 +4125,15 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## Rich answers (D303)
 
-- **More kinds:** a chart with two series, a pie or a progress ring, a small form. Trigger: three
-  real asks the four kinds can't answer, or the "your own small apps" work (roadmap Later).
+- **Build `sections` and `form` from a task (D1010, issue #675):** protocol and Go limits and
+  `plainOf`, `report_to_main`'s optional block (refused once with a reason, then dropped so a task
+  never loops), the question card's form on the web, phone and Mac, the once-only answer keyed by
+  message and block, fixtures both clients pass, shots at 320–1400 in both themes.
+- **More kinds:** a chart with two series, a pie or a progress ring; the partner's own `sections`
+  and `form` (D1010 keeps them to tasks). Trigger: three real asks the six kinds can't answer.
+- **A task's HTML page sends picks back (#675 phase 2):** only a task's own page, the sandbox and
+  CSP unchanged, a flat map ≤ 2 KB, the preview drawn by Ducter from the values and frozen on the
+  tap, fenced like Point. Trigger: three asks a form can't answer.
 - **Ticks across devices** for a list that isn't pinned: a pinned list's are on the home (D381); an
   unpinned one's still stay on the device. Trigger: a person who ticks an unpinned list on one
   device and looks on the other.

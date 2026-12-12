@@ -422,7 +422,7 @@ export function createAgentSetup(o: {
   /**
    * D786 (issue #368): an install that ended well, and the agent still doesn't answer. Its
    * command is run the way the card's probe runs it (the tools folder last on PATH, D363; DeepSeek
-   * Harness through its launcher, D783); no version back is said as no_answer, with the facts read
+   * Harness through its launcher, D783; pi under the tools Node, D1015); no version back is said as no_answer, with the facts read
    * here: the Node its entry runs under against its package's own `engines.node`, else the first
    * line of its own error. Undefined when it answers (or has no command to ask: Cursor's SDK).
    */
@@ -433,12 +433,14 @@ export function createAgentSetup(o: {
     const dirs = [...pathDirs(base, sys.platform), nodeBin];
     const env: Record<string, string> = { ...base, PATH: joinPathDirs(dirs, sys.platform) };
     const launched = h === "deepseek-harness" && sys.platform !== "win32" && exists(dshLauncher(o.dataDir));
+    // D1015: pi is started with the tools Node named in its command (no launcher).
+    const own = h === "pi" && sys.platform !== "win32";
     const bin = launched ? dshLauncher(o.dataDir) : join(nodeBin, cmd);
-    const v = await sys.run([bin, "--version"], { env, timeoutMs: 15_000 }).catch(() => ({ code: -1, out: "" }));
+    const v = await sys.run([...(own ? [join(nodeBin, "node")] : []), bin, "--version"], { env, timeoutMs: 15_000 }).catch(() => ({ code: -1, out: "" }));
     if (v.code === 0 && versionIn(v.out)) return undefined;
-    // Its entry is `#!/usr/bin/env node`: the first `node` on that PATH (the launcher: Ducter's own).
+    // Its entry is `#!/usr/bin/env node`: the first `node` on that PATH (the launcher, and pi: Ducter's own).
     const need = nodeFloor(read(join(nodeDir, "lib", "node_modules", ...pkg.split("/"), "package.json")));
-    const node = launched ? join(nodeBin, "node") : dirs.map((d) => join(d, "node")).find((p) => exists(p));
+    const node = launched || own ? join(nodeBin, "node") : dirs.map((d) => join(d, "node")).find((p) => exists(p));
     if (need && node) {
       const r = await sys.run([node, "--version"], { env, timeoutMs: 15_000 }).catch(() => undefined);
       const have = r && r.code === 0 ? versionIn(r.out) : undefined;

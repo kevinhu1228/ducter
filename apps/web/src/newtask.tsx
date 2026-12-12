@@ -189,7 +189,13 @@ export function NewTaskSheet() {
     if (!TS.frame && A.S.welcomed) A.send({ t: "sources" });
   }, []);
   // D290: the sheet goes back down the way it came; on a phone it follows the finger down.
-  const { sheet: sheetEl, body: sheetBody, scrim, close } = useSheetMotion(() => ((A.sheet = null), A.changed()));
+  const { sheet: sheetEl, body: sheetBody, scrim, close } = useSheetMotion(() => {
+    // D1012: opened by an app: closing it goes back to that app.
+    const back = A.ntBack;
+    A.ntBack = undefined;
+    A.sheet = null;
+    back ? back() : A.changed();
+  });
   const ref = useRef<HTMLTextAreaElement>(null);
   const condRef = useRef<HTMLInputElement>(null);
   // D206: a picture dropped or pasted on the What row goes to the task with the words.

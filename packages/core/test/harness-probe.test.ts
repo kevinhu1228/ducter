@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bubRuntimeAvailable, compareVersions, dimRuntimeAvailable, probeHarnesses } from "../src/harness-probe.ts";
+import { bubRuntimeAvailable, compareVersions, detectAgent, dimRuntimeAvailable, probeHarnesses } from "../src/harness-probe.ts";
 
 const files = (m: Record<string, string>) => (p: string) => m[p];
 
@@ -103,6 +103,19 @@ test("D783: the dsh Ducter installed is asked through its launcher (Ducter's Nod
   asked.length = 0;
   await probeHarnesses({ ...base, env: { OAR_DSH_BIN: "/opt/dsh" }, which: (c) => (c === "dsh" ? own : null), exists: (p) => p === launcher, exec });
   expect(new Set(asked)).toEqual(new Set(["/opt/dsh"]));
+});
+
+test("D1015: the pi Ducter installed is asked under Ducter's Node; the person's own copy as it is", async () => {
+  const own = "/d/tools/node/bin/pi";
+  const node = "/d/tools/node/bin/node";
+  const asked: string[][] = [];
+  const exec = async (argv: string[]) => (asked.push(argv), argv[0] === node ? { code: 0, out: "1.9.0\n" } : { code: 1, out: "SyntaxError" });
+  const base = { env: {}, dataDir: "/d", exists: (p: string) => p === node, realpath: (p: string) => (p === own ? "/d/tools/node/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" : p), exec };
+  expect(await detectAgent("pi", { ...base, which: (c) => (c === "pi" ? own : null) })).toMatchObject({ version: "1.9.0", how: "npm", path: own });
+  expect(asked).toEqual([[node, own, "--version"]]);
+  asked.length = 0;
+  await detectAgent("pi", { ...base, which: (c) => (c === "pi" ? "/usr/local/bin/pi" : null) });
+  expect(asked).toEqual([["/usr/local/bin/pi", "--version"]]);
 });
 
 test("D371: DeepSeek Harness.app's own dsh, signed in with the DeepSeek account (no key): installed with the app, signed in", async () => {
