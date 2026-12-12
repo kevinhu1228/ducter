@@ -4,6 +4,10 @@ The site is `apps/site` (Astro, static, deployed on Vercel): the landing page, `
 user docs rendered from `docs/` at `/docs`. What it says was audited in
 [site-audit-2026-11.md](site-audit-2026-11.md); this note is how it is built and what is still owed.
 
+Only `main` deploys (`git.deploymentEnabled` in `apps/site/vercel.json`, the author 2026-12-12): a
+pull request builds no Vercel preview, because most never touch the site and each one cost a build. A
+site change is checked locally (`astro build`, the shots in this note) before it merges.
+
 ## Pages
 
 - **`/`** (D326, D414, D558) answers a visitor's questions in their order, each section with a real
