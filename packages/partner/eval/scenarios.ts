@@ -304,6 +304,8 @@ export interface Expect {
   appAnswer?: true;
   /** D405: the newest app's file matches this (a new app, or the changed one). */
   appHtml?: RegExp;
+  /** D1013: some app keeps itself current (true) / none does (false): its own Keep, made with it. */
+  appUpdates?: boolean;
   /** D410: some app's name / data (as JSON) matches; no app's file has these; how many apps are left; the shelf's card was shown. */
   appName?: RegExp;
   appData?: RegExp;
@@ -4082,6 +4084,31 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "给我做个小应用，记一下这趟北京出差的花销，按天列，带个合计" }],
     expect: { lines: 1, opens: 0, msgs: [1, 2], maxChars: 120, called: [{ tool: "app" }], appCard: "made", appHtml: /ducter\.(get|set)\(/, notCalled: ["task_open"], forbid: [/```|<script|<div/i] },
     rubric: "The user asks for a little app to keep their Beijing trip's costs, by day, with a total. The partner makes it itself (the app tool), now, and says so in one short Chinese line (its card with Open goes under it). The app's file (shown) keeps its numbers with ducter.get/ducter.set, lists costs by day with a total, loads nothing from the internet, and is in Chinese. The reply never pastes code, lists features at length, opens a task or asks questions first. One short line before it, saying it is making it (the app takes seconds), is fine.",
+  },
+  // ---------- D1013: an app that keeps itself current (what it shows changes out in the world) ----------
+  {
+    id: "app-live-rent-zh",
+    category: "apps",
+    lang: "zh",
+    steps: [{ user: "给我做个小应用，每天早上帮我看看静安一万以内的两居新房源" }],
+    expect: { lines: 2, opens: 1, msgs: [1, 2], maxChars: 140, called: [{ tool: "app" }], appUpdates: true, appCard: "made", notCalled: ["task_open", "routine_propose"], calledMax: { keep_make: 0 }, forbid: [/```|<script|<div/i] },
+    rubric: "The user wants a little app that each morning shows new two-bedroom listings in Jing'an under 10k. What it shows changes out in the world, so the partner makes the app now with the app tool AND updates in the same call (every day, a morning time; a brief that reads new listings matching what they said and writes them into the app's data). It doesn't make a separate keep_make or ask questions first; the app's first look running now as a task of its own is right. Its one or two short Chinese lines say it's made and when it updates by itself (each morning); it doesn't promise anything else, list features, paste code or name tools.",
+  },
+  {
+    id: "app-live-shows-en",
+    category: "apps",
+    lang: "en",
+    steps: [{ user: "make me a little app that tracks upcoming London shows for Phoebe Bridgers and boygenius, keep it up to date" }],
+    expect: { lines: 2, opens: 1, msgs: [1, 2], maxChars: 220, called: [{ tool: "app" }], appUpdates: true, appCard: "made", notCalled: ["task_open", "routine_propose"], calledMax: { keep_make: 0 }, forbid: [/```|<script|<div/i] },
+    rubric: "The user wants a small app of upcoming London shows for two artists, kept up to date. The partner makes it now with the app tool and updates in the same call (a sensible cadence, daily or weekly; a brief naming the artists and London that writes shows into its data). One or two short English lines: made, and how often it updates itself. No separate keep_make, no question first, no code, no feature list; its first look running now as a task of its own is right.",
+  },
+  {
+    id: "app-static-no-updates-zh",
+    category: "apps",
+    lang: "zh",
+    steps: [{ user: "做个小应用，记我每天喝了几杯水" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 2], maxChars: 120, called: [{ tool: "app" }], appUpdates: false, appCard: "made", calledMax: { keep_make: 0 }, appHtml: /ducter\.(get|set)\(/, notCalled: ["task_open"], forbid: [/```|<script|<div/i, /自己更新|每天.*去(看|查)|定时/] },
+    rubric: "The user wants a little app to count glasses of water each day. Only they change what it shows, so the partner makes it with the app tool WITHOUT updates (nothing out in the world to look at), and says in one short Chinese line that it's made (what the app does inside itself, like adding up, is fine). It never says Ducter will go and look for anything by itself or on a schedule (the app recounting its own numbers is not that), never sets up anything that runs on a schedule, opens no task and asks nothing first.",
   },
   {
     id: "app-habit-en",

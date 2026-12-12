@@ -1004,6 +1004,23 @@ export function startCore(opts: CoreOptions = {}): Core {
   const pins = openPins({ dataDir, log });
   // D405: the apps the partner made (the partner frees an app's ask when it answers it).
   const apps = openApps({ dataDir });
+  // D1013: an app's own Keep (made with it, to keep it current) rests while the app is deleted:
+  // deleting pauses it, Undo resumes it. A Keep the app was given (a helper's, a review loop) is the person's own.
+  {
+    const remove = apps.remove.bind(apps);
+    const restore = apps.restore.bind(apps);
+    apps.remove = (id) => {
+      const k = apps.get(id)?.keep;
+      const ok = remove(id);
+      if (ok && k?.own) void keepsRef?.act(k.id, { action: "pause" }).catch(() => undefined);
+      return ok;
+    };
+    apps.restore = (id) => {
+      const r = restore(id);
+      if (r.ok && r.app.keep?.own) void keepsRef?.act(r.app.keep.id, { action: "resume" }).catch(() => undefined);
+      return r;
+    };
+  }
   // D379: who does which work, said and never saved: read from the Log and recalled memories; Go keeps it.
   const said = openSaid({ log, rules, dataDir });
   keepSaidOnGo(log, rules);

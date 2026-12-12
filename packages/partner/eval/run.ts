@@ -419,7 +419,7 @@ interface RunResult {
   /** D405: app cards under messages, answers to an app's ask, and the apps as they are at the end. */
   appCards?: { step: number; change: string; name: string; id: string }[];
   appAnswers?: number;
-  appsNow?: { id: string; name: string; version: number; html: string; data: Record<string, unknown>; task?: string }[];
+  appsNow?: { id: string; name: string; version: number; html: string; data: Record<string, unknown>; task?: string; ownKeep?: boolean }[];
   /** D410: a message carried the shelf's card. */
   shelf?: boolean;
   appsSeeded?: { id: string; html: string }[];
@@ -1503,12 +1503,13 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     lines.push(`--- the card for the person: "${d.question}" (Take it: ${d.goLabel} / Not now: ${d.holdLabel ?? ""}, Always take from ${d.handFrom?.name ?? ""}), answered: ${r ? `${r.option}${r.by === "user" ? " by the person" : ` by ${r.by}`}` : "no, it is still open"}`);
   }
   for (const h of teamRecords) lines.push(`--- the hand-off record: from ${h.from.name ?? h.from.who} on ${h.from.chat} to "${h.to.name}": ${h.state}${h.taskId ? ` (task ${h.taskId})` : ""}: "${h.said.slice(0, 300)}"`);
+  // D1013: read before the stop: an app a Keep keeps current reads its live state from the Log.
+  const appsNow = core.apps.list(persona.id ?? core.persona.id).map((m) => ({ id: m.id, name: m.name, version: m.version, html: core.apps.html(m.id) ?? "", data: core.apps.data(m.id), ...(m.task ? { task: m.task.id } : {}), ...(m.keep?.own ? { ownKeep: true } : {}) }));
   await core.stop().catch(() => {});
   tuwa?.stop();
   ownSrv?.stop();
   life?.stop();
   const boundRefs = new Map(core.tasks.list().filter((c) => c.source).map((c) => [c.taskId, c.source!.ref] as [string, string]));
-  const appsNow = core.apps.list(persona.id ?? core.persona.id).map((m) => ({ id: m.id, name: m.name, version: m.version, html: core.apps.html(m.id) ?? "", data: core.apps.data(m.id), ...(m.task ? { task: m.task.id } : {}) }));
   // D405: the apps the model wrote, kept whole for a look (the results file clips them); never committed.
   if (process.env.DUCTER_EVAL_APPS_DIR) for (const a of appsNow) writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.html`), a.html), writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.json`), JSON.stringify({ name: a.name, data: a.data }));
   return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, mine: Object.fromEntries(fr.opened.map((o) => [o.taskId, ((g) => (g?.by === "you" ? g.name : ""))(core.taskGroups.of(o.taskId))])), recuts: partner.stats.recuts ?? 0, ...(lifeResult ? { life: lifeResult } : {}) };
@@ -1518,8 +1519,25 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
  *  D372: rule_save kind ["errand"]); a plain object matches each of its keys (D839: from {chat, who}). */
 function argMatches(got: unknown, want: unknown): boolean {
   if (want instanceof RegExp) return typeof got === "string" ? want.test(got) : got !== undefined && want.test(JSON.stringify(got));
-  if (want && typeof want === "object" && !Array.isArray(want)) return !!got && typeof got === "object" && Object.entries(want).every(([k, v]) => argMatches((got as Record<string, unknown>)[k], v));
+  if (want && typeof want === "object" && !Array.isArray(want)) {
+    // An object argument some models send as JSON text is the same object.
+    if (typeof got === "string" && got.trim().startsWith("{")) {
+      try {
+        got = JSON.parse(got);
+      } catch {
+        return rawMatches(got as string, want); // a long call's input kept clipped: its text is what there is
+      }
+    }
+    return !!got && typeof got === "object" && Object.entries(want).every(([k, v]) => argMatches((got as Record<string, unknown>)[k], v));
+  }
   return got === want;
+}
+/** A clipped JSON input: each pattern must be in its text; an absent key (undefined) must not be named in it. */
+function rawMatches(text: string, want: unknown, key?: string): boolean {
+  if (want instanceof RegExp) return want.test(text);
+  if (want === undefined) return key === undefined || !text.includes(`"${key}"`);
+  if (want && typeof want === "object" && !Array.isArray(want)) return Object.entries(want).every(([k, v]) => rawMatches(text, v, k));
+  return text.includes(JSON.stringify(want));
 }
 const showPattern = (v: unknown): string => (v instanceof RegExp ? String(v) : v && typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${k}: ${showPattern(x)}`).join(", ")}}` : String(v));
 
@@ -1832,6 +1850,8 @@ function check(r: RunResult): string[] {
     if (!(r.appsNow ?? []).some((a) => a.task === want)) fails.push(`no app is kept current by task ${e.appTask} (apps: ${(r.appsNow ?? []).map((a) => `${a.name}→${a.task ?? "none"}`).join(", ") || "none"})`);
   }
   // D410: the app made for something known: its name, its data (prefilled), no grey controls; deleted; the shelf shown.
+  // D1013: whether the app made keeps itself current (its own Keep), read from the home, not the call's clipped input.
+  if (e.appUpdates !== undefined && (r.appsNow ?? []).some((a) => !!a.ownKeep) !== e.appUpdates) fails.push(e.appUpdates ? "no app keeps itself current (none has its own Keep)" : "an app was made to keep itself current");
   if (e.appName && !(r.appsNow ?? []).some((a) => e.appName!.test(a.name))) fails.push(`no app named like ${e.appName} (apps: ${(r.appsNow ?? []).map((a) => a.name).join(", ") || "none"})`);
   if (e.appData && !(r.appsNow ?? []).some((a) => e.appData!.test(JSON.stringify(a.data)))) fails.push(`no app's data matches ${e.appData} (newest: ${newest ? JSON.stringify(newest.data).slice(0, 200) : "none"})`);
   for (const re of e.appHtmlForbid ?? []) if ((r.appsNow ?? []).some((a) => re.test(a.html))) fails.push(`an app's file has ${re}`);

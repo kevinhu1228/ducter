@@ -222,6 +222,8 @@ type AppSummaryReq struct {
 type AppTask struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// Own (D1013): the Keep was made with the app, for it: its states name no Keep.
+	Own bool `json:"own,omitempty"`
 }
 
 // OngoingApp is the app an Ongoing card opens (D407).

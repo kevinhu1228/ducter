@@ -453,6 +453,36 @@ the person's own words change an app. **Anything outward** an app asks for (send
 never done on its word, whatever it claims ("already approved"): it goes on an ask card for the
 person's own Go, and the app is told it waits for their Go.
 
+## An app that keeps itself current (D1013)
+
+*Who:* anyone who asks for a small app about something that changes out in the world: flats for rent,
+a fare, a band's shows, a repo's releases (research/319: Muse's Spaces lead with this; our own apps were
+snapshots, and hel's one app was opened once in two weeks). *Before:* a page that was right the day it
+was made. *After:* a page worth opening each morning, that nobody has to remember to refresh. *How it
+starts:* one sentence; nothing to set up.
+
+- **One call.** The app tool's `updates: { at, brief }` on a new app makes the app and its own Keep
+  together (`keeps.make`: its title the app's name, the person's words as said, the brief plus "write
+  what you find into the app with app_data", speaks only when something needs them, `lookNow`). The app
+  holds it as `AppMeta.keep` with `own: true`. No Keep card: the app's card is the one receipt.
+- **The model judges which apps.** What only the person changes (costs, habits, notes) never gets
+  `updates`; what changes out there does. No code reads the words.
+- **First look now.** Its first round runs at once and fills it within minutes; the partner's line says
+  when it updates and that it fills in shortly, never that it waits for the next time.
+- **Its states name no Keep** (`own`): **正在更新 / Updating now**, **{time} 再更新 / Updates again
+  {time}**, **上次没更新成 / Couldn't update last time** (with 现在再试一次), **暂停了，先不更新 /
+  Paused, not updating for now** (with 恢复), **会自己更新 / Updates itself**; then **{time} 更新**. A
+  Keep the app was given (a helper's, a review loop) keeps naming itself, as before.
+- **Quiet rounds** (D407): a round that only wrote the app wakes nobody.
+- **Deleting the app pauses its own Keep; Undo resumes it** (core wraps `apps.remove` / `restore`). A
+  given Keep is the person's own and is left alone. The Keep stays visible and changeable under Auto.
+- **A home that can't keep things** (no Keeps) refuses `updates`: the app is made as a snapshot and
+  the partner says so.
+
+Phase 2 (todo): a button inside the app that acts out in the world (add to calendar, reply, book)
+reaches the person as a Go card, never on its own. Phase 3: when an app shows (Spaces' scheduled
+appearance) and pinning to the home's first screen.
+
 ## A routine fills an app (D407; D624)
 
 A task that repeats can keep one of the person's apps current instead of writing the same report

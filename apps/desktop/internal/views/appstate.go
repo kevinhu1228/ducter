@@ -22,6 +22,22 @@ func (a *App) appStateWords(m *protocol.AppMeta) (string, bool) {
 	if m.Live != nil {
 		k = m.Live.Kept
 	}
+	// D1013: its own Keep (made with it) is the app updating itself: no Keep named.
+	if k != nil && m.Keep != nil && m.Keep.Own {
+		switch m.StateOf() {
+		case "kept_failed":
+			return a.L.T("app.own.failed"), true
+		case "kept_paused":
+			return a.L.T("app.own.paused"), false
+		case "kept_running":
+			return a.L.T("app.own.running"), false
+		case "kept_next":
+			if at, err := time.Parse(time.RFC3339Nano, k.Next); err == nil && k.Next != "" {
+				return a.L.T("app.own.next", a.when(at)), false
+			}
+			return a.L.T("app.own"), false
+		}
+	}
 	switch m.StateOf() {
 	case "changing":
 		return a.L.T("app.live.changing", a.appsPartner()), false

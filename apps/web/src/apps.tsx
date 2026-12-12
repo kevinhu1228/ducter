@@ -297,8 +297,14 @@ export function StateLine({ m }: { m: AppMeta }) {
   const partner = A.defaultName() || "Ducter";
   const k = m.live?.kept;
   const s = appState(m);
+  // D1013: its own Keep (made with it) is the app updating itself: no Keep named, and when it last did.
+  const own = !!m.keep?.own && !!k;
   const words =
-    s === "changing" ? t("app.live.changing", partner)
+    own && s === "kept_failed" ? t("app.own.failed")
+    : own && s === "kept_paused" ? t("app.own.paused")
+    : own && s === "kept_running" ? t("app.own.running")
+    : own && s === "kept_next" ? (k!.next ? t("app.own.next", when(A.L, k!.next)) : t("app.own"))
+    : s === "changing" ? t("app.live.changing", partner)
     : s === "broke" ? t("app.live.broke")
     : s === "kept_failed" ? t("app.kept.failed", k!.title)
     : s === "kept_paused" ? t("app.kept.paused", k!.title)

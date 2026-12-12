@@ -4101,7 +4101,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "app",
-      "Make or change one of the user's own small apps: one HTML file Ducter keeps in their 你的小应用 / Your apps; they reopen it on any device. Only when they ask for an app, tracker, tool or page to keep (a one-off answer stays a table or list). New: name + html + icon + summary. Change: id + edits [{find, replace}] (exact text; read: true first if unsure) or the whole html. data puts values into its storage (a new one, or when they ask you to fill it). remove: only when they say to delete it, and then at once, with no card (they said it). It opens filled: what they just told you and what you know (a trip on their calendar, what you booked or paid for, a task's numbers) goes into data in the same call (never into the file; it reads them with ducter.get), items you knew with from (\"你的预订\"); name it for that (\"北京出差 11/20–21\"); note one short line of what you filled in. Answer first: the k-sum on top holds the one thing they'd open it for (the total, what's left, the streak), k-sum-next the next thing; then their items; adding last, folded: <details class=\"k-add\"><summary>记一笔</summary>…</details>. The file: inline CSS and JS only, nothing from the internet (no CDN, fetch or URLs), no alert/confirm/localStorage. ducter.get(key) / ducter.set(key, value) (JSON, the same on every device), ducter.onChange(fn); ducter.ask(text) returns your answer as a Promise, only on the user's tap; ducter.summary(text) on every change: its shelf line (\"3 笔，合计 ¥1,698\"). Draw with Ducter's kit, never the system's select, number, date or time input: <main class=\"k-app\">, k-sum (k-sum-label, k-sum-value, k-sum-sub), k-h, k-card, k-list > k-row (k-row-main, k-row-sub, k-row-value), k-chips > button.k-chip[aria-pressed] (a longer list: select.k-select), a tick button.k-check[aria-pressed], a week k-days > button.k-day, input.k-num inputmode=decimal, k-field > label + input.k-input, k-btn / k-btn primary, k-from, k-empty (once: what will list there). Nothing known: the k-sum still says what it will show (<span class=\"k-sum-value k-none\">还没记</span>, never a 0; k-sum-sub what shows there); each fact a span in k-facts, never joined with ·; no delete button on every row (tap a row to change it); colours var(--d-bg|card|sunken|ink|soft|muted|line|accent|good|bad). 360px wide first; the user's language. If [apps] already has one for the same purpose, task or Keep, change that one instead of making a second. task: a repeating task that fills it each round; keep: a Keep's id from [keeps] whose rounds fill it (a helper's work, a review loop); make the app as above (name and html) with task or keep set. snapshot: true when it shows a task's or a Keep's work that is NOT given to it: it says 截至 the time it was read, and your line says plainly it is a snapshot, not kept current.",
+      "Make or change one of the user's own small apps: one HTML file Ducter keeps in their 你的小应用 / Your apps; they reopen it on any device. Only when they ask for an app, tracker, tool or page to keep (a one-off answer stays a table or list). New: name + html + icon + summary. Change: id + edits [{find, replace}] (exact text; read: true first if unsure) or the whole html. data puts values into its storage (a new one, or when they ask you to fill it). remove: only when they say to delete it, and then at once, with no card (they said it). It opens filled: what they just told you and what you know (a trip on their calendar, what you booked or paid for, a task's numbers) goes into data in the same call (never into the file; it reads them with ducter.get), items you knew with from (\"你的预订\"); name it for that (\"北京出差 11/20–21\"); note one short line of what you filled in. Answer first: the k-sum on top holds the one thing they'd open it for (the total, what's left, the streak), k-sum-next the next thing; then their items; adding last, folded: <details class=\"k-add\"><summary>记一笔</summary>…</details>. The file: inline CSS and JS only, nothing from the internet (no CDN, fetch or URLs), no alert/confirm/localStorage. ducter.get(key) / ducter.set(key, value) (JSON, the same on every device), ducter.onChange(fn); ducter.ask(text) returns your answer as a Promise, only on the user's tap; ducter.summary(text) on every change: its shelf line (\"3 笔，合计 ¥1,698\"). Draw with Ducter's kit, never the system's select, number, date or time input: <main class=\"k-app\">, k-sum (k-sum-label, k-sum-value, k-sum-sub), k-h, k-card, k-list > k-row (k-row-main, k-row-sub, k-row-value), k-chips > button.k-chip[aria-pressed] (a longer list: select.k-select), a tick button.k-check[aria-pressed], a week k-days > button.k-day, input.k-num inputmode=decimal, k-field > label + input.k-input, k-btn / k-btn primary, k-from, k-empty (once: what will list there). Nothing known: the k-sum still says what it will show (<span class=\"k-sum-value k-none\">还没记</span>, never a 0; k-sum-sub what shows there); each fact a span in k-facts, never joined with ·; no delete button on every row (tap a row to change it); colours var(--d-bg|card|sunken|ink|soft|muted|line|accent|good|bad). 360px wide first; the user's language. If [apps] already has one for the same purpose, task or Keep, change that one instead of making a second. task: a repeating task that fills it each round; keep: a Keep's id from [keeps] whose rounds fill it (a helper's work, a review loop); make the app as above (name and html) with task or keep set. snapshot: true when it shows a task's or a Keep's work that is NOT given to it: it says 截至 the time it was read, and your line says plainly it is a snapshot, not kept current. updates: a new app showing what changes out in the world (listings, prices, shows, releases, PRs) gets updates in the same call (at: one wake, when they'd look first; brief: what each look reads, the keys it writes); it then updates itself quietly, first look now. Never for what only they change.",
       {
         type: "object",
         properties: {
@@ -4119,9 +4119,17 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           task: { type: "string", description: "Its id from [tasks]" },
           keep: { type: "string", description: "A Keep's id from [keeps] whose rounds fill it (never with task)" },
           snapshot: { type: "boolean", description: "It shows a task's or Keep's work but is not given to it: a snapshot as of now, never kept current" },
+          updates: {
+            type: "object",
+            properties: {
+              at: { type: "object", properties: { every: { type: "string", enum: ["day", "weekday", "week", "hours"] }, time: { type: "string" }, days: { type: "array", items: { type: "number" } }, hours: { type: "number" } }, required: ["every", "time"] },
+              brief: { type: "string" },
+            },
+            required: ["at", "brief"],
+          },
         },
       },
-      async (a: { id?: unknown; name?: unknown; html?: unknown; edits?: unknown; data?: unknown; read?: unknown; note?: unknown; task?: unknown; keep?: unknown; snapshot?: unknown; icon?: unknown; summary?: unknown; remove?: unknown; shelf?: unknown }) => {
+      async (a: { id?: unknown; name?: unknown; html?: unknown; edits?: unknown; data?: unknown; read?: unknown; note?: unknown; task?: unknown; keep?: unknown; snapshot?: unknown; icon?: unknown; summary?: unknown; remove?: unknown; shelf?: unknown; updates?: unknown }) => {
         const t = turn;
         if (!t || bridgeOnly(t)) return { ok: false, error: "Only when the user asks, in this turn." };
         // D410: "我的小应用在哪": the shelf's card under one short line.
@@ -4166,11 +4174,45 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         if (keepId && !keep) return { ok: false, error: `No Keep ${keepId}: use an id from [keeps].` };
         if (keep && task) return { ok: false, error: "Give the app to the task or the Keep, not both." };
         if (keep && !own(t)) return { ok: false, error: "Only the user's own words give an app to a Keep." };
+        // D1013: updates make its own Keep: a new app only, on the person's own words, never with task or keep.
+        // Some model families send an object argument as JSON text (D479): read it either way.
+        let u0: unknown = a.updates;
+        if (typeof u0 === "string" && u0.trim().startsWith("{")) {
+          try {
+            u0 = JSON.parse(u0);
+          } catch {
+            return { ok: false, error: "updates: give an object { at: { every, time }, brief }." };
+          }
+        }
+        const updates = u0 && typeof u0 === "object" ? (u0 as { at?: { every?: string; time?: string; days?: number[]; hours?: number }; brief?: unknown }) : undefined;
+        if (updates) {
+          if (m) return { ok: false, error: "updates is for a new app; an app already kept current changes by its Keep (keep_change)." };
+          if (task || keep) return { ok: false, error: "updates makes its own Keep: give updates, or task / keep, not both." };
+          if (!own(t)) return { ok: false, error: "Only the user's own words make an app keep itself current." };
+          if (!core.keeps) return { ok: false, error: "This home can't look after things on its own: make the app without updates and say it's a snapshot." };
+          if (!updates.at?.every || !updates.at.time || typeof updates.brief !== "string" || !updates.brief.trim()) return { ok: false, error: "updates needs at (every, time) and brief." };
+        }
         if (a.read === true) {
           if (!m) return { ok: false, error: "read needs an id." };
           const h = apps.html(m.id) ?? "";
           const d = JSON.stringify(apps.data(m.id));
           return { ok: true, id: m.id, name: m.name, version: m.version, html: h.length > 60_000 ? h.slice(0, 60_000) + "\n<!-- … clipped -->" : h, data: d.length > 8_000 ? d.slice(0, 8_000) + "…" : d };
+        }
+        async function ownKeep(app: AppMeta, u: NonNullable<typeof updates>, said: string): Promise<{ ok: true; when: string } | { ok: false; error: string }> {
+          const at = u.at!;
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+          const time = { kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? ""), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}) } as const;
+          const r = await core.keeps!.make({
+            title: app.name,
+            said: said || app.name,
+            brief: `${String(u.brief).trim()}\nWrite what you find into the app 「${app.name}」 with app_data, once a look; say nothing to the person unless something there needs them.`,
+            wake: { at: time },
+            speaks: "only when something needs them",
+            lookNow: true,
+          });
+          if (!r.ok) return { ok: false, error: r.error };
+          apps.giveKeep?.(app.id, { id: r.keep.keepId, title: r.keep.title, own: true });
+          return { ok: true, when: r.card.when ?? "" };
         }
         if (!m) {
           if (html === undefined) return { ok: false, error: "A new app needs name and html." };
@@ -4178,11 +4220,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           const r = apps.make(persona, { name: typeof a.name === "string" ? a.name : "", html, ...(ask ? { ask: (ask.body as Bodies["user_msg"]).text } : {}), ...(note ? { note } : {}), ...(task ? { task: { id: task.taskId, title: task.title } } : {}), ...(keep ? { keep: { id: keep.keepId, title: keep.title } } : {}), ...(a.snapshot === true ? { snapshot: true as const } : {}), ...(seed ? { data: seed } : {}), ...(summary ? { summary } : {}), ...(icon ? { icon } : {}) });
           if (!r.ok) return { ok: false, error: r.error };
           card(t, r.app, "made");
+          // D1013: it keeps itself current: its own Keep, made with it, whose rounds fill its data.
+          const fresh = updates ? await ownKeep(r.app, updates, ask ? (ask.body as Bodies["user_msg"]).text : "") : undefined;
           // D422: its tile needs its mark and its line from the start (the shelf shows both).
           // D990: the bar: the file's rules, then the page itself as a device opens it (it runs, fits, shows its data).
           const seen = (await apps.check?.(r.app.id, { lang: userLang() ?? "en" })) ?? [];
           const lint = [...appLint(html), ...seen, ...(icon ? [] : ["no icon: call again with this id and icon, the mark for what it's about"]), ...(summary || /ducter\.summary\(/.test(html) ? [] : ["no shelf line: call ducter.summary(...) on every change in the file, or give summary"])];
-          return { ok: true, id: r.app.id, ...(r.lifted ? { inData: r.lifted, inDataNote: "The lists you wrote into the file are in its data now under these keys; the file reads them with ducter.get. Fill or change them with data." } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits before you say it's ready. " : "") + (seed ? "Your line says what you already filled in and from where (\"做好了，11/20 的高铁和两晚酒店已经从你的预订里填进去了。\"). " : "It is empty. If you already know things for it (a trip this conversation booked or its calendar has, its costs and dates; a task's numbers), first call again with this id: data (each item with from) and a name for that, then say what you filled in. ") + after };
+          return { ok: true, id: r.app.id, ...(fresh ? (fresh.ok ? { updates: fresh.when, updatesNote: `True now: it updates itself ${fresh.when}, and its first look is running now, so it fills in shortly; your line says both, never that it waits for the next time.` } : { updatesFailed: `It was made, but keeping it current didn't take: ${fresh.error} Say it's made and that it doesn't update by itself yet.` }) : {}), ...(r.lifted ? { inData: r.lifted, inDataNote: "The lists you wrote into the file are in its data now under these keys; the file reads them with ducter.get. Fill or change them with data." } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits before you say it's ready. " : "") + (seed ? "Your line says what you already filled in and from where (\"做好了，11/20 的高铁和两晚酒店已经从你的预订里填进去了。\"). " : "It is empty. If you already know things for it (a trip this conversation booked or its calendar has, its costs and dates; a task's numbers), first call again with this id: data (each item with from) and a name for that, then say what you filled in. ") + after };
         }
         let changed: AppMeta | undefined;
         let lifted: string[] | undefined;

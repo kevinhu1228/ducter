@@ -371,7 +371,7 @@ export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the C
     giveKeep(id, keep) {
       const m = metas.get(id);
       if (!m) return false;
-      if (keep) m.keep = { id: keep.id, title: appName(keep.title) || keep.id };
+      if (keep) m.keep = { id: keep.id, title: appName(keep.title) || keep.id, ...(keep.own ? { own: true as const } : {}) };
       else delete m.keep;
       saveMeta(m);
       emit({ kind: "list" });

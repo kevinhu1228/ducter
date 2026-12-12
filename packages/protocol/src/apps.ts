@@ -76,6 +76,11 @@ export function appSummary(s: unknown): string {
 export interface AppTask {
   id: string;
   title: string;
+  /**
+   * D1013: the Keep was made with the app, for it (the app keeps itself current): its states name no
+   * Keep ("18:00 再更新", never 「{name}」…), and deleting the app pauses it (Undo resumes it).
+   */
+  own?: true;
 }
 
 export interface AppMeta {

@@ -4106,6 +4106,17 @@ Codex first, once OAR is near 1.0. See `research/17`.
       each language, especially short Latin messages the stopword score is unsure of. Trigger: the
       next non-Chinese, non-English user report, or the first interface table after zh/en.
 
+## Apps that keep themselves current (D1013)
+
+- **Live check on hel:** one app made with updates from a real sentence; its first look fills it, the
+  next wake updates it quietly, the tile's state reads right on web, Mac and phone. Trigger: the release.
+- **Phase 2, acting from inside:** `ducter.act` (or an ask the app sends) for add-to-calendar, reply,
+  book, as a Go card in the conversation. Trigger: after the live check.
+- **Phase 3, where it shows:** pin to the home's first screen, show at set times (Spaces' weekday
+  planner). Trigger: two people keep a kept app for a week.
+- **A Keep deleted with its app for good:** after the 30-day bin, an own Keep paused with a deleted
+  app could stop too. Trigger: the first purge.
+
 ## Rich answers (D303)
 
 - **More kinds:** a chart with two series, a pie or a progress ring, a small form. Trigger: three

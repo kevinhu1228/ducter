@@ -113,6 +113,27 @@ into the app. Your partner treats what an app asks as a question, not as you say
 that goes out (sending an email, paying, posting) still waits for your own **Go** in the
 conversation, whatever the app says.
 
+## An app that keeps itself up to date
+
+Some apps show what changes out in the world: new flats for rent, a fare, upcoming shows, new
+releases. Ask for one like that and it keeps itself current:
+
+- "给我做个小应用，每天早上帮我看看静安一万以内的两居新房源"
+- "Make me a little app that tracks upcoming London shows for two bands I like, and keep it up to date"
+
+Your partner makes the app and, in the same step, starts looking after it: its first look runs right
+away, so it fills in within a few minutes, and then it looks again at the time you asked (every
+morning, say). Each look writes what it found straight into the app. You don't hear about it in the
+conversation unless something needs you.
+
+The app says what it's doing in one line: **18:00 再更新 / Updates again 18:00**, **正在更新 / Updating
+now**, or **上次没更新成 / Couldn't update last time** with **Try again now**, plus when it last
+updated. It also shows up under **Tasks › Auto**, where you can pause it, change when it looks, or
+stop it. Delete the app and its looking pauses with it; **Undo** brings both back.
+
+An app only you fill in (your costs, a habit, glasses of water) never does this: there's nothing out
+there to look at.
+
 ## An app a task keeps up to date
 
 Some things your partner does again and again: checking train fares every morning, running a
