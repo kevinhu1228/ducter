@@ -3915,34 +3915,14 @@ textarea,
    panes' cards stop under the status bar instead of passing beneath the clock (as Past tasks' and the
    hand-over sheets already do). */
 @media (max-width: 699px) {
-  .sheet-frame.settings-sheet {
-    top: 0;
-    bottom: 0;
-    width: 100%;
-    max-width: none;
-    height: 100dvh;
-    max-height: none;
-    padding-top: var(--safe-top);
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .sheet-frame.settings-sheet > .grab {
-    display: none;
-  }
-  .sheet-frame.settings-sheet > .sheet {
-    padding-top: 12px;
-  }
   /* D880: a whole-screen sheet's list fades out over its own top padding, just under
      the status bar, so what scrolls up softens into the paper instead of meeting a hard cut under
      the clock (D851's fade, at the top). At rest the faded strip is only padding. Every phone
-     sheet that fills the screen keeps its safe area on the frame and joins this list. */
-  .sheet-frame.settings-sheet > .sheet,
+     sheet that fills the screen keeps its safe area on the frame and joins this list (Settings'
+     own is in its whole-screen block below, D1016). */
   .sheet-frame.conv-find-sheet > .sheet {
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--s3));
     mask-image: linear-gradient(to bottom, transparent, #000 var(--s3));
-  }
-  .sheet-frame.settings-sheet .list-back {
-    display: flex;
   }
 }
 /* An iPad or a wide window (D176): a sheet stands in the middle as a card, like an iPad form
@@ -3962,6 +3942,47 @@ textarea,
   }
   .sheet-frame > .grab {
     display: none;
+  }
+}
+/* D1016: Settings is a place at every width, with one way back you can see and reach. Below 1000 it
+   is the whole screen (a phone, a split pane, an iPad upright): the safe area at the top, the list's
+   ‹ 对话 and each pane's ‹ 设置; no grab, no rounded top, no conversation behind it. It was a 640
+   form sheet from 700 to 999 with no ‹ 对话 (phones only) and no 关闭 (D801), so an iPad upright had
+   no exit but a 24-point strip of scrim. From 700 the list and its panes keep a reading measure.
+   D865: the safe area is the frame's, so scrolled cards stop under the status bar. Later than the
+   form-sheet block above, so it wins there. */
+@media (max-width: 999px) {
+  .sheet-frame.settings-sheet {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    translate: none;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding-top: var(--safe-top);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .sheet-frame.settings-sheet > .grab {
+    display: none;
+  }
+  .sheet-frame.settings-sheet > .sheet {
+    padding-top: 12px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--s3));
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--s3));
+  }
+  .sheet-frame.settings-sheet .list-back {
+    display: flex;
+  }
+}
+@media (min-width: 700px) and (max-width: 999px) {
+  .sheet-frame.settings-sheet > .sheet > .set-page {
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
   }
 }
 .sheet h2 {
@@ -4037,7 +4058,8 @@ textarea,
     align-self: stretch;
     flex: 0 0 264px;
     width: 264px;
-    padding: var(--s4) 0 var(--s3);
+    /* D1016: the rail's ‹ 对话 stands below the status bar (an iPad laid flat), never under it. */
+    padding: calc(var(--safe-top) + var(--s4)) 0 var(--s3);
     gap: var(--s3);
     background: var(--bg-deep);
     border-right: 1px solid var(--line-soft);
@@ -4051,7 +4073,9 @@ textarea,
     gap: var(--s2);
     padding: 0 var(--s4);
   }
-  .settings-rail .sr-back {
+  /* D1016: three classes, so the list's own hiding rule (.set-back.list-back, later in the file)
+     never wins here: it did, and from 1000 the rail had no ‹ 对话 at all (Escape was the only exit). */
+  .settings-rail .set-back.sr-back {
     display: flex;
   }
   .settings-rail .sr-title {
@@ -4175,7 +4199,7 @@ textarea,
     min-height: 100%;
     max-width: 820px;
     margin: 0 auto;
-    padding: var(--s6) var(--s6) var(--s7);
+    padding: calc(var(--safe-top) + var(--s6)) var(--s6) var(--s7);
   }
   /* The rail is the way back: a pushed page keeps its title, not its ‹ 设置 row; the sheet's own
      关闭 is gone too (the rail's 对话 is the one way out). */
@@ -29721,14 +29745,6 @@ button.fd-link,
 /* D678, D731: Settings › 插件 / Plugins. The looks fill the pane in one grid of equal cards (at
    least 260 wide; a shelf of two shares the whole width); the importers are rows in one card; the try
    bar floats at the window's foot. */
-/* Only while Settings is a form sheet (700–999). From 1000 it is the whole window (D754), and this
-   cap (more specific, later) shrank that window to 780 on Plugins alone: the panes behind showed
-   through on both sides, cut mid-word. */
-@media (min-width: 700px) and (max-width: 999px) {
-  .sheet-frame.settings-sheet:has(.set.market) {
-    max-width: 780px;
-  }
-}
 .plug-shelf {
   margin-top: var(--s5);
 }
