@@ -470,7 +470,7 @@ export interface CoreOptions {
   /** D969: the decision port's backend (tests pass a fake; absent under test: no read, every door falls back). */
   decide?: { backend: () => DecideBackend | undefined };
   /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
-  skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number };
+  skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number; me?: () => Promise<string | undefined> };
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** D989 (#579): the cheap model that rewrites a routine's brief when the words change. */ briefAsk?: import("./keeps.ts").KeepBriefAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean; /** D950: how the home writes a gate pin line here (a fake in tests; under test without one, nothing is written). */ pinWrite?: (line: string) => { ok: true } | { ok: false; error: string } };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
@@ -3140,6 +3140,15 @@ export function startCore(opts: CoreOptions = {}): Core {
     return [...out];
   };
   const skillAutosFile = join(dataDir, "skill-autos.json");
+  // D1011: who this runtime runs Autos for, read once in a while (a look reads many files).
+  let meAt = 0;
+  let meWas: string | undefined;
+  const skillAutoMe = async () => {
+    if (clock.now() - meAt < 10 * 60_000) return meWas;
+    meWas = (await keepSpecsRef?.whoami().catch(() => undefined))?.runsOn?.split("/")[0];
+    meAt = clock.now();
+    return meWas;
+  };
   const skillAutos = (skillAutosRef = createSkillAutos({
     log,
     now: () => clock.now(),
@@ -3203,6 +3212,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       return undefined;
     },
     saidOf: (id) => keeps.get(id)?.said,
+    me: opts.skillAutos?.me ?? (process.env.NODE_ENV === "test" ? async () => undefined : skillAutoMe),
     exportable: async () => {
       const login = (await keepSpecsRef?.whoami().catch(() => undefined))?.runsOn?.split("/")[0];
       const out: import("./skill-autos.ts").SkillExportable[] = [];
