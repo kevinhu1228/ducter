@@ -147,7 +147,7 @@ import { openRules, type RulesStore } from "./rules.ts";
 import { openPins, type PinsStore } from "./pins.ts";
 import { openApps, type AppsStore } from "./apps.ts";
 import { appIconResponse } from "./app-icon.ts";
-import { APP_DATA_SCHEMA, createAppFill } from "./app-fill.ts";
+import { APP_DATA_SCHEMA, createAppFill, unreadKeys } from "./app-fill.ts";
 import { autoWhere } from "./auto-where.ts";
 import { computerBy } from "@ducter/protocol/src/where.ts";
 import { writeGatePin } from "@ducter/protocol/src/gate-pin.ts";
@@ -1632,7 +1632,13 @@ export function startCore(opts: CoreOptions = {}): Core {
         return { ok: false, error: (err as Error).message };
       }
       const r = apps.fill(String(a.app ?? ""), ctx.taskId, set);
-      return r.ok ? `Kept: ${r.keys.join(", ")}. Every device with the app open shows it now. Now wait_for the next round and end your turn.` : r.error;
+      if (!r.ok) return r.error;
+      // D1014: a key the app never reads is kept but shown nowhere; say so, with the keys it reads.
+      const written = Object.keys(set).filter((k) => set[k] !== null);
+      const { unread, reads } = unreadKeys(apps.html(String(a.app ?? "")), written);
+      if (unread.length)
+        return `Kept: ${r.keys.join(", ")}. But the app shows only the keys ${reads.join(", ")}, so ${unread.join(", ")} ${unread.length === 1 ? "is" : "are"} seen nowhere. If they hold what it should show, write them again under the keys it reads, now. Then wait_for the next round and end your turn.`;
+      return `Kept: ${r.keys.join(", ")}. Every device with the app open shows it now. Now wait_for the next round and end your turn.`;
     },
     (ctx) => !!ctx.taskId && appFor(ctx.taskId).length > 0,
   );

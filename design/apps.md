@@ -478,6 +478,11 @@ starts:* one sentence; nothing to set up.
   given Keep is the person's own and is left alone. The Keep stays visible and changeable under Auto.
 - **A home that can't keep things** (no Keeps) refuses `updates`: the app is made as a snapshot and
   the partner says so.
+- **A key it never shows is said at once (D1014).** An app that reads its data by name
+  (`ducter.get("homes")`) and never all of it (`ducter.all()`) shows only those keys. When a round's
+  `app_data` writes a key outside them, the write is kept and its answer names the keys the app shows,
+  so the round can write them again under the right name. Code compares names only; which key holds
+  what stays the round's call. Without it an app kept current could sit empty with no word.
 
 Phase 2 (todo): a button inside the app that acts out in the world (add to calendar, reply, book)
 reaches the person as a Go card, never on its own. Phase 3: when an app shows (Spaces' scheduled
