@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.1.214 - 2026-12-12
+
+<!-- whats-new
+zh: 一句话做的小应用能自己更新，比如每天早上看新房源
+en: Small apps made in one sentence can keep themselves up to date
+-->
+
+**Apps**
+- Ask for an app about something that changes out there, such as new flats for rent or a band's shows, and it keeps itself up to date: its first look starts right away, then it checks again when you said, quietly.
+- The app says how it stands: updating now, when it updates next, or that it couldn't update last time with a button to try again. Deleting it pauses its updates; Undo brings them back.
+- The time an app says it updated is when new results actually went in.
+- An app can open a task, or Ducter's New task sheet already filled in.
+
+**Tasks**
+- A long answer from a task can fold, and a question it asks can be a small form you fill in.
+
+**Autos**
+- An Auto that someone else owns runs on their computer and is never copied into yours.
+
+**Proactive help**
+- How much it reads is paced through the day, and each account keeps its own share.
+
+**Agents**
+- pi installed by Ducter now starts on computers whose own Node is older. Thanks to kikko-me.
+
 ## 0.1.213 - 2026-12-12
 
 <!-- whats-new
