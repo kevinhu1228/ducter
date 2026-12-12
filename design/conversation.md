@@ -314,6 +314,11 @@ choice is one tap; nothing extra when a sentence will do.
 - **Choices:** a tap sends the option's words as the person's message (no pictures, no reply-to),
   exactly as if typed. They work while nothing from the person came after the message; then they
   stay as a record, the one they said in the accent, the rest faded and not tappable.
+- **From a task, two more (D1010, not built):** `sections`, a short verdict over at most 6 folds
+  that open on the device only; and `form`, at most 5 fields (one choice, several, a switch, one
+  short line) on a task's question card, answered once, keyed by the message and block, locked on
+  every client from the Log, and not lapsing at the next message (it closes when submitted or when
+  its question is settled another way).
 - **Ticks** stay on the device (web `localStorage`, the Mac's `desktop.json`), keyed by the
   message and the block; a pinned list's live on the home (D381, below). Only `tell: true` adds **报一下进度 / Send progress**, which sends what is
   ticked and what is left as the person's reply, at any time.
