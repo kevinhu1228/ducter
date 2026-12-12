@@ -20,7 +20,7 @@ type AppMeta struct {
 	Made    string `json:"made"`
 	Updated string `json:"updated"`
 	// Fed (D1014): when a task's or Keep's round last wrote its data.
-	Fed string `json:"fed,omitempty"`
+	Fed     string `json:"fed,omitempty"`
 	Version int    `json:"version"`
 	Size    int    `json:"size"`
 	Opened  string `json:"opened,omitempty"`
