@@ -40,6 +40,7 @@ import { UNTRUSTED_ENV } from "@ducter/protocol/src/untrusted.ts";
 import { CODEX_NATIVE_MCP, CODEX_NATIVE_PLUGINS } from "@ducter/protocol/src/native-browser.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
 import { envGet } from "@ducter/protocol/src/os-env.ts";
+import { piOwnCommand } from "@ducter/protocol/src/pi.ts";
 import { dshCredentialKey as ownDshKey, dshCredentialsFile, dshModel, dshOwnBin, dshOwnSignIns } from "@ducter/protocol/src/dsh.ts";
 import { killTree } from "@ducter/protocol/src/which.ts";
 
@@ -595,8 +596,19 @@ export function unwrapManagedPi(
   return node ? { command: node, args: [cliPath] } : fallback;
 }
 
-/** pi's RPC process: OAR's bundled pi under node, else the user's `pi`. Bun cannot host it (research/34). */
-function piCommand(): { command: string; args: string[] } | undefined {
+/** The first `pi` on PATH, as the command to start it with. */
+export function piOnPath(dataDir: string | undefined, which: (cmd: string) => string | null = whichNow): { command: string; args: string[] } | undefined {
+  const own = dataDir ? piOwnCommand({ dataDir, which }) : undefined;
+  if (own) return { command: own[0], args: [own[1]] };
+  const pi = which("pi");
+  return pi ? unwrapManagedPi(pi) : undefined;
+}
+
+/**
+ * pi's RPC process: OAR's bundled pi under node, else the first `pi` on PATH (D1013: the copy
+ * Ducter installed, under Ducter's own Node). Bun cannot host it (research/34).
+ */
+function piCommand(dataDir: string | undefined): { command: string; args: string[] } | undefined {
   try {
     const here = fileURLToPath(import.meta.resolve("@botiverse/oar/runtimes/pi"));
     const entry = Bun.resolveSync("@earendil-works/pi-coding-agent/rpc-entry", dirname(here));
@@ -604,8 +616,7 @@ function piCommand(): { command: string; args: string[] } | undefined {
   } catch {
     /* a single binary: no node_modules on disk */
   }
-  const pi = whichNow("pi");
-  return pi ? unwrapManagedPi(pi) : undefined;
+  return piOnPath(dataDir);
 }
 
 export type RuntimeLoader = (harness: HarnessId, variant?: PiVariant) => Promise<Runtime | undefined>;
@@ -640,7 +651,7 @@ const defaultLoader = async (
   harness: HarnessId,
   variant?: PiVariant,
   community?: () => Promise<unknown>,
-  cursor?: { dataDir: string; compiled?: boolean; execPath?: string },
+  ducter?: { dataDir: string; compiled?: boolean; execPath?: string },
 ): Promise<Runtime | undefined> => {
   const key = `${harness}:${piFlags(variant).join(" ")}`;
   const cache = loaded.get(key);
@@ -655,7 +666,7 @@ const defaultLoader = async (
       break;
     case "pi": {
       const m: any = await import("@botiverse/oar/runtimes/pi");
-      const cmd = piCommand();
+      const cmd = piCommand(ducter?.dataDir);
       if (variant?.clean && !cmd) throw new Error("pi needs node or the pi command on PATH to run with Ducter's clean setup");
       // Memory off must hold (D168): without a pi command to pass the flag to, the task doesn't start.
       if (variant?.extensionsOff && !cmd) throw new Error("pi needs node or the pi command on PATH to run with memory off");
@@ -677,8 +688,8 @@ const defaultLoader = async (
     // v0.137.0). In-process would refuse the D102 env overlay; a compiled binary re-enters itself
     // as the child (`__cursor-child`) because it cannot run `node -e`.
     case "cursor": {
-      if (!cursor) throw new Error("Cursor needs its SDK installed in Ducter's tools folder");
-      const plan = cursorRuntimePlan(cursor);
+      if (!ducter) throw new Error("Cursor needs its SDK installed in Ducter's tools folder");
+      const plan = cursorRuntimePlan(ducter);
       if (!plan) throw new Error(`Cursor needs ${CURSOR_SDK_VERSION} in Ducter's tools folder; add Cursor from its device card private research, 2026-11-26`);
       rt = (await import("@botiverse/oar/runtimes/cursor")).createCursorRuntime(plan) as unknown as Runtime;
       break;

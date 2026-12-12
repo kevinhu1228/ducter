@@ -26,6 +26,7 @@ import { ANTIGRAVITY, HARNESS_FACTS } from "@ducter/protocol/src/harness-facts.t
 import type { HarnessId } from "@ducter/protocol/src/harnesses.ts";
 import { readKeys } from "@ducter/protocol/src/keys.ts";
 import { CURSOR_MIN_NODE_VERSION, cursorSdkReady, cursorSdkVersion } from "@ducter/protocol/src/cursor.ts";
+import { piOwnCommand } from "@ducter/protocol/src/pi.ts";
 import { dshCredentialsFile, dshOwnBin, dshSignIns } from "@ducter/protocol/src/dsh.ts";
 import { toolsNodeBin } from "./agent-path.ts";
 import { readInstalledLedger } from "./plugins/ledger.ts";
@@ -266,7 +267,9 @@ export async function detectAgent(h: HarnessId, o: Pick<HarnessProbeEnv, "exec" 
   // D783: Ducter's own dsh answers through its launcher (Ducter's Node); where it is and how it was
   // installed are still read from the copy itself.
   const run = h === "deepseek-harness" && o.dataDir ? dshOwnBin({ dataDir: o.dataDir, env: o.env ?? {}, which: o.which, ...(o.exists ? { exists: o.exists } : {}) }) : undefined;
-  const r = await o.exec([run ?? path, ...HARNESS_FACTS[h].version.command.slice(1)], 15_000);
+  // D1013: and Ducter's own pi under Ducter's Node, as the runner starts it.
+  const pi = h === "pi" && o.dataDir ? piOwnCommand({ dataDir: o.dataDir, which: o.which, ...(o.exists ? { exists: o.exists } : {}) }) : undefined;
+  const r = await o.exec([...(pi ?? [run ?? path]), ...HARNESS_FACTS[h].version.command.slice(1)], 15_000);
   const version = r.code === 0 ? versionIn(r.out) : undefined;
   const real = (o.realpath ?? realpathSafe)(path);
   return { ...(version ? { version } : {}), ...agentHow(h, real, o.exists), path };

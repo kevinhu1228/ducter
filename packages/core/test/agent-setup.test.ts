@@ -183,6 +183,16 @@ test("#368: installed and its own --version answers: ready as before, asked the 
   r.done();
 });
 
+test("D1013: pi, once installed, is asked under the tools Node, as it is started; a computer's older node first on PATH is no fault of it", async () => {
+  const r = rig({ nodeThere: true, exists: (p) => p === "/usr/bin/node", answer: (argv) => (argv[0]!.endsWith(join("bin", "pi")) ? { code: 1, out: "SyntaxError" } : argv[1]?.endsWith(join("bin", "pi")) ? { code: 0, out: "1.9.0\n" } : undefined) });
+  r.s.install(["pi"]);
+  await settle(r.s);
+  const bin = join(r.dir, "tools", "node", "bin");
+  expect(r.runs.filter((x) => x.argv.at(-1) === "--version").map((x) => x.argv)).toContainEqual([join(bin, "node"), join(bin, "pi"), "--version"]);
+  expect(r.s.state("pi").setup).toBeUndefined();
+  r.done();
+});
+
 test("#368: installed, but it runs under a Node older than its package needs: no_answer with both versions, read from that computer", async () => {
   const files: Record<string, string> = {};
   const r = rig({
