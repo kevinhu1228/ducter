@@ -117,6 +117,8 @@ export function ShareSheet({ task, state, onClose }: { task: Task; state: string
         <Btn kind="secondary" label={done === "link" ? t("share.copied") : t("share.copy.link")} onClick={() => void doCopy("link")} />
         {canOsShare() && <Btn kind="text" label={t("share.os")} onClick={() => void navigator.share({ title: s.title, text: s.text, url: s.url }).then(close, () => {})} />}
       </div>
+      {/* D1016: every sheet has a way out a finger can see. */}
+      <Btn kind="secondary" class="sheet-close" label={t("sheet.close")} onClick={close} />
     </SheetFrame>
   );
 }
