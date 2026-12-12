@@ -1670,8 +1670,12 @@ class AppState {
   }
 
   /** 开一个任务 / New task (D128): opens the sheet, at a place when given, asking what it offers. */
+  /** D1012: an app opened New task: closing the sheet comes back to that app. */
+  ntBack?: () => void;
+
   openNewTask(at?: Place, harness?: string) {
     this.nt = freshDraft(this.nt.words);
+    this.ntBack = undefined;
     // D677: a project's ＋ names the agent that worked there last (matched by agent, any computer).
     if (harness) this.nt.pick = harness;
     let ask: Place | undefined;

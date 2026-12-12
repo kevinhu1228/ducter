@@ -189,6 +189,8 @@ type AppBridge struct {
 	q     map[string]*appQueue
 	// look is the last appearance told to the pages: 0 none yet, 1 light, 2 dark.
 	look int8
+	// shown is when each app last opened something (D1012: at most one a second, five a minute).
+	shown map[string][]time.Time
 }
 
 type appQueue struct {
@@ -234,13 +236,18 @@ func (b *AppBridge) Open(id string, dark bool) (*protocol.AppOpen, bool) {
 // Post is what the app posted to /bridge: a key written, or an ask.
 func (b *AppBridge) Post(id string, body []byte) {
 	var m struct {
-		T     string             `json:"t"`
-		Key   string             `json:"key"`
-		Value json.RawMessage    `json:"value"`
-		Text  string             `json:"text"`
-		Ref   string             `json:"ref"`
-		ID    string             `json:"id"`
-		Draft string             `json:"draft"`
+		T     string          `json:"t"`
+		Key   string          `json:"key"`
+		Value json.RawMessage `json:"value"`
+		Text  string          `json:"text"`
+		Ref   string          `json:"ref"`
+		ID    string          `json:"id"`
+		Draft string          `json:"draft"`
+		// D1012: ducter.open({ taskId }) and ({ newTask: { text } }).
+		TaskID  string `json:"taskId"`
+		NewTask *struct {
+			Text string `json:"text"`
+		} `json:"newTask"`
 		On    bool               `json:"on"`
 		Point *protocol.AppPoint `json:"point"`
 	}
@@ -296,13 +303,38 @@ func (b *AppBridge) Post(id string, body []byte) {
 			}
 		})
 	case "show":
-		// D407: ducter.open({ draft }): that PR's draft sheet, in the main
-		// window (brought forward); nothing is sent.
-		if !draftRefRe.MatchString(m.Draft) {
+		// D407, D1012: ducter.open, read again here (the page's own check is
+		// never trusted), paced per app, never over a New task already open.
+		// Nothing here starts anything; the app hears nothing back.
+		draft, task, text := "", "", ""
+		switch {
+		case draftRefRe.MatchString(m.Draft):
+			draft = m.Draft
+		case appTaskIDRe.MatchString(m.TaskID):
+			task = m.TaskID
+		case m.NewTask != nil:
+			text = appNewTaskText(m.NewTask.Text)
+		}
+		if draft == "" && task == "" && text == "" {
 			return
 		}
 		b.do(func() {
-			b.a.openPreRead(m.Draft)
+			if b.a.nt.open || !b.paced(id, time.Now()) {
+				return
+			}
+			switch {
+			case draft != "":
+				b.a.openPreRead(draft)
+			case task != "":
+				if b.a.S.Task(task) == nil {
+					return
+				}
+				b.a.OpenTask(task)
+			default:
+				b.a.OpenNewTask(nil)
+				b.a.nt.words = text
+				b.a.nt.seq++ // the field shows the new words
+			}
 			if b.a.ShowMain != nil {
 				b.a.ShowMain()
 			}
@@ -312,6 +344,50 @@ func (b *AppBridge) Post(id string, body []byte) {
 
 // draftRefRe is what ducter.open may show: one pull request (owner/repo#n).
 var draftRefRe = regexp.MustCompile(`^[\w.-]+/[\w.-]+#\d+$`)
+
+// appTaskIDRe is a task id as an app may name one (D1012, protocol APP_TASK_ID).
+var appTaskIDRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{3,31}$`)
+
+// appNewTaskMax is the most text an app may put in New task's field (D1012).
+const appNewTaskMax = 4000
+
+// appNewTaskText cleans an app's New task text as the web does (protocol
+// appShow): newlines kept, other control characters dropped, trimmed, capped.
+func appNewTaskText(s string) string {
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	var out []rune
+	for _, r := range s {
+		if r < 0x20 && r != '\n' && r != '\t' || r == 0x7f || (r >= 0x80 && r < 0xa0) {
+			continue
+		}
+		out = append(out, r)
+	}
+	t := []rune(strings.TrimSpace(string(out)))
+	if len(t) > appNewTaskMax {
+		t = t[:appNewTaskMax]
+	}
+	return strings.TrimSpace(string(t))
+}
+
+// paced says whether app id may open something now: at most one a second and
+// five a minute (D1012, protocol appShowPace). Called on the UI thread.
+func (b *AppBridge) paced(id string, now time.Time) bool {
+	if b.shown == nil {
+		b.shown = map[string][]time.Time{}
+	}
+	var recent []time.Time
+	for _, t := range b.shown[id] {
+		if now.Sub(t) < time.Minute {
+			recent = append(recent, t)
+		}
+	}
+	if len(recent) >= 5 || (len(recent) > 0 && now.Sub(recent[len(recent)-1]) < time.Second) {
+		b.shown[id] = recent
+		return false
+	}
+	b.shown[id] = append(recent, now)
+	return true
+}
 
 // Events returns what happened to the app after event number after (data
 // written elsewhere, an answer, a refusal), waiting up to wait for one.

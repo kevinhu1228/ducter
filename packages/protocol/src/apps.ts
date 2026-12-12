@@ -265,6 +265,39 @@ export function appShowRef(x: unknown): string | undefined {
   return typeof d === "string" && /^[\w.-]+\/[\w.-]+#\d+$/.test(d) ? d : undefined;
 }
 
+/** D1012: the most text an app may put in New task's field. */
+export const APP_NEWTASK_MAX = 4000;
+/** D1012: a task id as an app may name one. */
+export const APP_TASK_ID = /^[a-z0-9][a-z0-9_-]{3,31}$/i;
+
+/**
+ * D407, D1012: what ducter.open may show, read again by the window around the app (the page's own
+ * check is never trusted): one pull request's draft, one task's page, or Ducter's own New task sheet
+ * with text in its field. Nothing here starts anything: the person's tap in Ducter's sheet does.
+ */
+export type AppShow = { draft: string } | { taskId: string } | { newTask: { text: string } };
+export function appShow(x: unknown): AppShow | undefined {
+  if (!x || typeof x !== "object") return undefined;
+  const draft = appShowRef(x);
+  if (draft) return { draft };
+  const o = x as { taskId?: unknown; newTask?: unknown };
+  if (typeof o.taskId === "string" && APP_TASK_ID.test(o.taskId)) return { taskId: o.taskId };
+  const nt = o.newTask && typeof o.newTask === "object" ? (o.newTask as { text?: unknown }).text : undefined;
+  if (typeof nt !== "string") return undefined;
+  const text = [...nt.replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").trim()].slice(0, APP_NEWTASK_MAX).join("").trim();
+  return text ? { newTask: { text } } : undefined;
+}
+
+/** D1012: a window opens at most one thing a second and five a minute for one app. */
+export function appShowPace(times: number[], now: number): boolean {
+  const recent = times.filter((t) => now - t < 60_000);
+  times.length = 0;
+  times.push(...recent);
+  if (recent.length >= 5 || (recent.length && now - recent[recent.length - 1]! < 1000)) return false;
+  times.push(now);
+  return true;
+}
+
 /** A key the bridge accepts: short, printable. */
 export function appKeyOk(key: unknown): key is string {
   return typeof key === "string" && key.length > 0 && key.length <= APP_KEY_MAX && !/[\p{Cc}]/u.test(key);
@@ -468,7 +501,9 @@ const esc = (s: string) => s.replace(/</g, "\\u003c").split(LS).join("\\u2028").
  *   ducter.get(key) → the value (sync; the data comes with the app) · ducter.set(key, value) ·
  *   ducter.all() · ducter.onChange(fn(key, value, by)) · ducter.ask(text) → Promise<string> ·
  *   ducter.lang · ducter.dark · ducter.open({ draft: "owner/repo#n" }) (D407: the person's own draft
- *   sheet for that pull request opens over the app; nothing is sent) · ducter.summary(text) (D410:
+ *   sheet for that pull request opens over the app; nothing is sent), ducter.open({ taskId }) (D1012:
+ *   that task's page) and ducter.open({ newTask: { text } }) (D1012: Ducter's New task sheet with the
+ *   text in it; nothing starts until the person taps Start) · ducter.summary(text) (D410:
  *   the one line its shelf tile shows, "3 笔，合计 ¥1,698"; said again on every change, sent once it settles).
  * D603: the bridge also tells the window around it of the person's first touch in the app (`touch`:
  * the first-open line has been seen) and of / or ⌘L pressed outside the app's own fields (`compose`:
@@ -502,7 +537,7 @@ all:function(){return JSON.parse(JSON.stringify(data));},
 set:function(k,v){if(typeof k!=="string"||!k)throw new Error("ducter.set needs a key");if(v===undefined)v=null;var s=JSON.stringify(v);if(v===null)delete data[k];else data[k]=JSON.parse(s);post({t:"put",key:k,value:v});mark();return v;},
 onChange:function(f){subs.push(f);return function(){subs=subs.filter(function(x){return x!==f})};},
 ask:function(text){var ref="a"+(++n)+"-"+Date.now().toString(36);return new Promise(function(res,rej){asks[ref]=[res,rej];post({t:"ask",text:String(text||""),ref:ref});});},
-open:function(w){var d=w&&typeof w.draft==="string"?w.draft:"";if(/^[\\w.-]+\\/[\\w.-]+#\\d+$/.test(d))post({t:"show",draft:d});},
+open:function(w){if(!w||typeof w!=="object")return;var d=typeof w.draft==="string"?w.draft:"";if(/^[\\w.-]+\\/[\\w.-]+#\\d+$/.test(d))return post({t:"show",draft:d});if(typeof w.taskId==="string"&&/^[a-z0-9][a-z0-9_-]{3,31}$/i.test(w.taskId))return post({t:"show",taskId:w.taskId});var nt=w.newTask&&typeof w.newTask==="object"&&typeof w.newTask.text==="string"?w.newTask.text.slice(0,${APP_NEWTASK_MAX}):"";if(nt.trim())post({t:"show",newTask:{text:nt}});},
 summary:function(t){var s=String(t==null?"":t).slice(0,200);if(s===said)return;said=s;clearTimeout(st);st=setTimeout(function(){post({t:"summary",text:s});},400);}};
 Object.freeze(ducter);window.ducter=ducter;
 function kept(v,d){if(typeof v==="number")return v!==0;if(!v||typeof v!=="object"||d>4)return false;if(Array.isArray(v)){if(v.some(function(x){return x&&typeof x==="object"}))return true;return v.some(function(x){return typeof x==="number"||(typeof x==="string"&&x.trim()&&!/^\\d{4}-\\d\\d-\\d\\d/.test(x))});}for(var k in v)if(kept(v[k],d+1))return true;return false;}
