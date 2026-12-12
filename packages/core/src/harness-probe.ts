@@ -267,7 +267,7 @@ export async function detectAgent(h: HarnessId, o: Pick<HarnessProbeEnv, "exec" 
   // D783: Ducter's own dsh answers through its launcher (Ducter's Node); where it is and how it was
   // installed are still read from the copy itself.
   const run = h === "deepseek-harness" && o.dataDir ? dshOwnBin({ dataDir: o.dataDir, env: o.env ?? {}, which: o.which, ...(o.exists ? { exists: o.exists } : {}) }) : undefined;
-  // D1013: and Ducter's own pi under Ducter's Node, as the runner starts it.
+  // D1015: and Ducter's own pi under Ducter's Node, as the runner starts it.
   const pi = h === "pi" && o.dataDir ? piOwnCommand({ dataDir: o.dataDir, which: o.which, ...(o.exists ? { exists: o.exists } : {}) }) : undefined;
   const r = await o.exec([...(pi ?? [run ?? path]), ...HARNESS_FACTS[h].version.command.slice(1)], 15_000);
   const version = r.code === 0 ? versionIn(r.out) : undefined;

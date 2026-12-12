@@ -105,7 +105,7 @@ test("D783: the dsh Ducter installed is asked through its launcher (Ducter's Nod
   expect(new Set(asked)).toEqual(new Set(["/opt/dsh"]));
 });
 
-test("D1013: the pi Ducter installed is asked under Ducter's Node; the person's own copy as it is", async () => {
+test("D1015: the pi Ducter installed is asked under Ducter's Node; the person's own copy as it is", async () => {
   const own = "/d/tools/node/bin/pi";
   const node = "/d/tools/node/bin/node";
   const asked: string[][] = [];

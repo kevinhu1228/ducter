@@ -422,7 +422,7 @@ export function createAgentSetup(o: {
   /**
    * D786 (issue #368): an install that ended well, and the agent still doesn't answer. Its
    * command is run the way the card's probe runs it (the tools folder last on PATH, D363; DeepSeek
-   * Harness through its launcher, D783; pi under the tools Node, D1013); no version back is said as no_answer, with the facts read
+   * Harness through its launcher, D783; pi under the tools Node, D1015); no version back is said as no_answer, with the facts read
    * here: the Node its entry runs under against its package's own `engines.node`, else the first
    * line of its own error. Undefined when it answers (or has no command to ask: Cursor's SDK).
    */
@@ -433,7 +433,7 @@ export function createAgentSetup(o: {
     const dirs = [...pathDirs(base, sys.platform), nodeBin];
     const env: Record<string, string> = { ...base, PATH: joinPathDirs(dirs, sys.platform) };
     const launched = h === "deepseek-harness" && sys.platform !== "win32" && exists(dshLauncher(o.dataDir));
-    // D1013: pi is started with the tools Node named in its command (no launcher).
+    // D1015: pi is started with the tools Node named in its command (no launcher).
     const own = h === "pi" && sys.platform !== "win32";
     const bin = launched ? dshLauncher(o.dataDir) : join(nodeBin, cmd);
     const v = await sys.run([...(own ? [join(nodeBin, "node")] : []), bin, "--version"], { env, timeoutMs: 15_000 }).catch(() => ({ code: -1, out: "" }));

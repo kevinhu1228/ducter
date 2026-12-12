@@ -120,7 +120,7 @@ export function newestCodexHooks(home = process.env.CODEX_HOME ?? join(homedir()
 
 /**
  * The real seams: the agents' commands with the basics and their own homes, never Ducter's keys.
- * D1013: the pi Ducter installed (in `dataDir`) is run under Ducter's own Node, as its tasks are.
+ * D1015: the pi Ducter installed (in `dataDir`) is run under Ducter's own Node, as its tasks are.
  */
 export function realMemUpdateSys(dataDir: string, env: () => Record<string, string> = () => toolEnv({ extra: ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "NVM_DIR", "NPM_CONFIG_PREFIX", "SSH_AUTH_SOCK"] })): MemUpdateSys {
   return {

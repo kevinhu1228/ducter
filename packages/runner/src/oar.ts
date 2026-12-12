@@ -605,7 +605,7 @@ export function piOnPath(dataDir: string | undefined, which: (cmd: string) => st
 }
 
 /**
- * pi's RPC process: OAR's bundled pi under node, else the first `pi` on PATH (D1013: the copy
+ * pi's RPC process: OAR's bundled pi under node, else the first `pi` on PATH (D1015: the copy
  * Ducter installed, under Ducter's own Node). Bun cannot host it (research/34).
  */
 function piCommand(dataDir: string | undefined): { command: string; args: string[] } | undefined {

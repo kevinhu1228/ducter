@@ -183,7 +183,7 @@ test("#368: installed and its own --version answers: ready as before, asked the 
   r.done();
 });
 
-test("D1013: pi, once installed, is asked under the tools Node, as it is started; a computer's older node first on PATH is no fault of it", async () => {
+test("D1015: pi, once installed, is asked under the tools Node, as it is started; a computer's older node first on PATH is no fault of it", async () => {
   const r = rig({ nodeThere: true, exists: (p) => p === "/usr/bin/node", answer: (argv) => (argv[0]!.endsWith(join("bin", "pi")) ? { code: 1, out: "SyntaxError" } : argv[1]?.endsWith(join("bin", "pi")) ? { code: 0, out: "1.9.0\n" } : undefined) });
   r.s.install(["pi"]);
   await settle(r.s);

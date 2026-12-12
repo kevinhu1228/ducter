@@ -1,4 +1,4 @@
-// D1013: a computer whose own `node` is too old, first on PATH, and the pi Ducter installed in its
+// D1015: a computer whose own `node` is too old, first on PATH, and the pi Ducter installed in its
 // tools folder, last on PATH. Real files and real processes: the old node is a script that refuses.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ function computer() {
   return { system, tools, dataDir: join(dir, "data"), env, which: (c: string) => whichNow(c, env) };
 }
 
-test.skipIf(process.platform === "win32")("D1013: the pi Ducter installed starts under Ducter's Node, whatever node is first on PATH; run as it is, it fails", async () => {
+test.skipIf(process.platform === "win32")("D1015: the pi Ducter installed starts under Ducter's Node, whatever node is first on PATH; run as it is, it fails", async () => {
   const c = computer();
   const cmd = piOnPath(c.dataDir, c.which)!;
   expect(cmd).toEqual({ command: join(c.tools, "node"), args: [join(c.tools, "pi")] });
@@ -33,14 +33,14 @@ test.skipIf(process.platform === "win32")("D1013: the pi Ducter installed starts
   expect(run([join(c.tools, "pi"), "--version"]).exitCode).toBe(1);
 });
 
-test.skipIf(process.platform === "win32")("D1013: the person's own pi, first on PATH, is started as it is", () => {
+test.skipIf(process.platform === "win32")("D1015: the person's own pi, first on PATH, is started as it is", () => {
   const c = computer();
   const theirs = join(c.system, "pi");
   writeFileSync(theirs, "#!/usr/bin/env node\n", { mode: 0o755 });
   expect(piOnPath(c.dataDir, c.which)).toEqual({ command: theirs, args: [] });
 });
 
-test.skipIf(process.platform === "win32")("D1013: pi's plugin update runs under Ducter's Node too", async () => {
+test.skipIf(process.platform === "win32")("D1015: pi's plugin update runs under Ducter's Node too", async () => {
   const c = computer();
   const r = await runMemPluginUpdate("pi", realMemUpdateSys(c.dataDir, () => c.env));
   expect(r).toEqual({ ok: true, steps: [{ cmd: "pi update npm:nowledge-mem-pi", code: 0, tail: "ran: update npm:nowledge-mem-pi" }] });
