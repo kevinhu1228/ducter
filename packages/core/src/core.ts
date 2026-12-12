@@ -4116,7 +4116,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(mp.updateLocal || !agentTesting
       ? {
           updateDirect: async (id: string, home: boolean, harness: string) => {
-            if (home) return (mp.updateLocal ?? ((h: string) => runMemPluginUpdate(h, realMemUpdateSys())))(harness);
+            if (home) return (mp.updateLocal ?? ((h: string) => runMemPluginUpdate(h, realMemUpdateSys(dataDir))))(harness);
             const link = workers.link(id);
             if (!link?.online()) return undefined;
             return link
