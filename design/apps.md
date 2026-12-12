@@ -435,8 +435,15 @@ ducter.onChange((key, value, by) => …)   // by: "app" (another device) | "part
 ducter.ask(text)           // → Promise<string>: the partner's answer
 ducter.lang, ducter.dark   // the theme follows Ducter's while it is open (the Mac's window too, D446)
 ducter.open({ draft: "owner/repo#n" })   // D407: that PR's draft sheet opens over the app; nothing is sent
+ducter.open({ taskId })                  // D1012: that task's page, if there is one; the app hears nothing back
+ducter.open({ newTask: { text } })       // D1012: Ducter's New task sheet with the text in it; nothing starts until the person taps Start
 ducter.summary(text)       // D410: its shelf line ("2 笔，合计 ¥1,698"), said on every change, sent once it settles
 ```
+
+D1012: the window reads every `open` again (the page's own check is never trusted): a task id as
+`/^[a-z0-9][a-z0-9_-]{3,31}$/i`, New task's text with newlines kept and other control characters
+dropped, at most 4,000 characters; at most one open a second and five a minute per app; none while a New
+task sheet is already up. Closing a New task an app opened comes back to the app.
 
 The bridge also tells the window around it two things the app never calls (D603): the person's first
 touch in the page (`touch`, once per page: the first-open line has been seen), and / or ⌘L pressed

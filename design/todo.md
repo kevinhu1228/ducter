@@ -4106,6 +4106,12 @@ Codex first, once OAR is near 1.0. See `research/17`.
       each language, especially short Latin messages the stopword score is unsure of. Trigger: the
       next non-Chinese, non-English user report, or the first interface table after zh/en.
 
+## Apps open tasks (D1012)
+
+- **The partner makes apps that use `ducter.open`** (a checklist's item becomes a New task, a board's row
+  opens its task): the app tool's description doesn't name `ducter.open` at all yet (not even D407's
+  draft). Trigger: the next change to the app tool's words, with its D175 eval and the prompt budget.
+
 ## Rich answers (D303)
 
 - **More kinds:** a chart with two series, a pie or a progress ring, a small form. Trigger: three
