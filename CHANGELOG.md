@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.213 - 2026-12-12
+
+<!-- whats-new
+zh: 团队仓库里的长 Auto 同步时保持完整
+en: A long Auto kept in a team's repository syncs back whole
+-->
+
+**Autos**
+- An Auto kept as a long skill file is exported as the whole file, never cut at 2,000 characters, so a team's sync never offers its repository a shortened copy. (Listed under 0.1.212 by mistake; it ships here.)
+
 ## 0.1.212 - 2026-12-12
 
 <!-- whats-new
@@ -8,7 +18,7 @@ en: A long Auto kept in a team's repository syncs back whole
 -->
 
 **Autos**
-- An Auto kept as a long skill file is exported as the whole file, never cut at 2,000 characters, so a team's sync never offers its repository a shortened copy.
+- A team's sync Auto wakes on its repository's new commits through a plain GitHub check.
 
 ## 0.1.211 - 2026-12-12
 
