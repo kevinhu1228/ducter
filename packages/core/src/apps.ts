@@ -371,7 +371,7 @@ export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the C
     giveKeep(id, keep) {
       const m = metas.get(id);
       if (!m) return false;
-      if (keep) m.keep = { id: keep.id, title: appName(keep.title) || keep.id };
+      if (keep) m.keep = { id: keep.id, title: appName(keep.title) || keep.id, ...(keep.own ? { own: true as const } : {}) };
       else delete m.keep;
       saveMeta(m);
       emit({ kind: "list" });
@@ -413,6 +413,12 @@ export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the C
       for (const k of Object.keys(d)) delete d[k];
       Object.assign(d, next);
       write(join(dir(id), "data.json"), JSON.stringify(d));
+      // D1014: the tile's "updated" is when a round last wrote, never when a round only ran.
+      const at = new Date(t).toISOString();
+      m.updated = at;
+      m.filled ??= at;
+      m.fed = at;
+      saveMeta(m);
       for (const [k] of entries) emit({ kind: "data", id, key: k, value: d[k] ?? null, by: "task" });
       return { ok: true, keys: entries.map(([k]) => k) };
     },

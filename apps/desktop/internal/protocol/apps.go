@@ -19,6 +19,8 @@ type AppMeta struct {
 	Persona string `json:"persona"`
 	Made    string `json:"made"`
 	Updated string `json:"updated"`
+	// Fed (D1014): when a task's or Keep's round last wrote its data.
+	Fed     string `json:"fed,omitempty"`
 	Version int    `json:"version"`
 	Size    int    `json:"size"`
 	Opened  string `json:"opened,omitempty"`
@@ -222,6 +224,8 @@ type AppSummaryReq struct {
 type AppTask struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// Own (D1013): the Keep was made with the app, for it: its states name no Keep.
+	Own bool `json:"own,omitempty"`
 }
 
 // OngoingApp is the app an Ongoing card opens (D407).

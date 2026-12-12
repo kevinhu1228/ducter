@@ -76,6 +76,11 @@ export function appSummary(s: unknown): string {
 export interface AppTask {
   id: string;
   title: string;
+  /**
+   * D1013: the Keep was made with the app, for it (the app keeps itself current): its states name no
+   * Keep ("18:00 再更新", never 「{name}」…), and deleting the app pauses it (Undo resumes it).
+   */
+  own?: true;
 }
 
 export interface AppMeta {
@@ -95,6 +100,8 @@ export interface AppMeta {
   /** D636: the first time its data was filled (a screen, a task or the partner): its card
    *  stands once, at the make or at this first fill, never after every later fill. */
   filled?: string;
+  /** D1014: when a task's or Keep's round last wrote its data (app_data): the time its tile says it updated. */
+  fed?: string;
   /** The person's words it was made from. */
   ask?: string;
   /** What the last change was, in the partner's own short words ("加了合计"). */

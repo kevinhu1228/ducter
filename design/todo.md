@@ -4112,6 +4112,17 @@ Codex first, once OAR is near 1.0. See `research/17`.
   opens its task): the app tool's description doesn't name `ducter.open` at all yet (not even D407's
   draft). Trigger: the next change to the app tool's words, with its D175 eval and the prompt budget.
 
+## Apps that keep themselves current (D1013)
+
+- **Live check on hel:** one app made with updates from a real sentence; its first look fills it, the
+  next wake updates it quietly, the tile's state reads right on web, Mac and phone. Trigger: the release.
+- **Phase 2, acting from inside:** `ducter.act` (or an ask the app sends) for add-to-calendar, reply,
+  book, as a Go card in the conversation. Trigger: after the live check.
+- **Phase 3, where it shows:** pin to the home's first screen, show at set times (Spaces' weekday
+  planner). Trigger: two people keep a kept app for a week.
+- **A Keep deleted with its app for good:** after the 30-day bin, an own Keep paused with a deleted
+  app could stop too. Trigger: the first purge.
+
 ## Rich answers (D303)
 
 - **Build `sections` and `form` from a task (D1010, issue #675):** protocol and Go limits and

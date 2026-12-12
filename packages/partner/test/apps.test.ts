@@ -270,3 +270,36 @@ test("an app the partner keeps filling posts its card once, and again only when 
   expect(outs[2]!.app).toMatchObject({ id: made.app.id, change: "data" });
   expect(apps.get(made.app.id)!.filled).toBeTruthy();
 });
+
+// D1013: an app that keeps itself current: one call makes the app and its own Keep (silent rounds,
+// the first look now); the app names it as its own; updates is refused on a change or with keep.
+test("每天早晚帮我看新房源的小应用: made with its own Keep, bound as its own, its first look now", async () => {
+  let r: (R & { updates?: string; updatesFailed?: string }) | undefined;
+  let bad: R | undefined;
+  const made: Record<string, unknown>[] = [];
+  const { fc, apps, partner, user } = setup(async (_i, s) => {
+    r = await call(fc, { name: "静安两居", html: TRIP, icon: "home", summary: "还没看", updates: { at: { every: "day", time: "08:00" }, brief: "Read new two-bedroom listings in Jing'an under 10k a month; write them to listings." } });
+    bad = await call(fc, { id: r!.id, updates: { at: { every: "day", time: "09:00" }, brief: "again" } });
+    s.say("做好了，每天 8 点自己更新。");
+    s.end();
+  });
+  (fc.core as { keeps?: unknown }).keeps = {
+    get: () => undefined,
+    all: () => [],
+    sheets: () => [],
+    recentRounds: () => [],
+    make: async (i: Record<string, unknown>) => {
+      made.push(i);
+      return { ok: true, keep: { keepId: "k_rent", title: i.title }, card: { id: "k_rent", title: i.title, when: "每天 8:00" } };
+    },
+  };
+  user("给我做个小应用，每天早晚帮我看静安一万以内的两居新房源");
+  await partner.idle();
+  expect(r!.ok).toBe(true);
+  expect(r!.updates).toBe("每天 8:00");
+  expect(made).toHaveLength(1);
+  expect(made[0]).toMatchObject({ title: "静安两居", said: "给我做个小应用，每天早晚帮我看静安一万以内的两居新房源", lookNow: true, wake: { at: { kind: "time", every: "day", time: "08:00" } } });
+  expect(String(made[0]!.brief)).toContain("app_data");
+  expect(apps.get(r!.id!)!.keep).toEqual({ id: "k_rent", title: "静安两居", own: true });
+  expect(bad!.ok).toBe(false);
+});
