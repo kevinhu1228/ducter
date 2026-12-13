@@ -217,6 +217,8 @@ export interface KeepSpecBinding {
   /** D946 phase 4: each policy document's blob as last seen (its path from the repository's root):
    *  a new blob tells the Auto's live runs to read its rules again. */
   policyBlobs?: Record<string, string>;
+  /** D1020: the policy blobs as they were when `commit` was last set (a later difference moves it to the head). */
+  commitDocs?: Record<string, string>;
 }
 
 /** The fields a file holds, by their names in the file. */

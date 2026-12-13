@@ -1083,13 +1083,15 @@ export function createKeepSpecs(o: {
         break;
       }
     }
-    if (JSON.stringify(seen) === JSON.stringify(b.policyBlobs ?? {})) return;
-    // D1020: the Auto's file unchanged and only its documents moved, the commit its runs read and
-    // start the gate at is the default branch's head (where those documents were read), never the
-    // file's old commit: an old commit names rules that are no longer the ones in force.
-    const head = moved.length && fileSame && !b.wait ? await git.defaultHead(b.repo).then((h) => h.sha, () => undefined) : undefined;
+    // D1020: the Auto's file unchanged and its documents not as they were when its commit was set,
+    // the commit its runs read and start the gate at is the default branch's head (where those
+    // documents were read), never the file's old commit: that names rules no longer in force.
+    // A binding from before D1020 has no record of them: its first look sets it once.
+    const docsAhead = fileSame && !b.wait && JSON.stringify(seen) !== JSON.stringify(b.commitDocs ?? {});
+    if (!docsAhead && JSON.stringify(seen) === JSON.stringify(b.policyBlobs ?? {})) return;
+    const head = docsAhead ? await git.defaultHead(b.repo).then((h) => h.sha, () => undefined) : undefined;
     const cur = keeps.get(id);
-    if (cur?.spec) keeps.bind(id, { ...cur.spec, policyBlobs: seen, ...(head ? { commit: head } : {}) });
+    if (cur?.spec) keeps.bind(id, { ...cur.spec, policyBlobs: seen, ...(head ? { commit: head, commitDocs: seen } : {}) });
     if (moved.length) {
       const last = head ? { commit: head } : await git.lastCommit(b.repo, moved[0]!).catch(() => ({}) as { commit?: string });
       o.onRulesChanged?.(id, { ...(last.commit ? { commit: last.commit } : {}), what: moved });

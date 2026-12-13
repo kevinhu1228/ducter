@@ -342,6 +342,19 @@ test("a policy document that changes while a run is live: the run is told once, 
   expect(sends).toHaveLength(1);
 });
 
+test("D1020: a binding that saw a document change before the fix, its commit still the file's, catches up to the head on its next look", async () => {
+  const { core, github, k } = await started();
+  await core.keepSpecs!.reconcile(k.keepId);
+  const old = core.keeps!.get(k.keepId)!.spec!;
+  const at = github.write(POLICY, POLICY_TEXT.replace("approver says ok", "approver and QA say ok"), "wey-gu");
+  await core.keepSpecs!.reconcile(k.keepId);
+  // As hel had it: the new blob recorded, the commit left behind, nothing recorded of the commit's documents.
+  const seen = core.keeps!.get(k.keepId)!.spec!.policyBlobs;
+  core.keeps!.bind(k.keepId, { ...core.keeps!.get(k.keepId)!.spec!, commit: old.commit!, policyBlobs: seen, commitDocs: undefined });
+  await core.keepSpecs!.reconcile(k.keepId);
+  expect(core.keeps!.get(k.keepId)!.spec!.commit).toBe(at);
+});
+
 test("a newer Auto file applied while a run is live: told with its sections; a widening first waits for the owner's Go", async () => {
   const { core, github, k, sends } = await started();
   await core.keepSpecs!.reconcile(k.keepId);

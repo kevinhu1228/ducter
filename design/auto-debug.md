@@ -114,7 +114,8 @@ starts `neo-corp-gate run --ref` at) moves to the default branch's head where th
 Before, it stayed at the file's own last commit, so a run started after the change read the old rules
 and the gate refused it as changed since the owner's yes, though the owner had already pinned the new
 commit (hel, 2026-12-13: Mem 0.10.138's run stopped at its first step). The gate's pin is still the
-owner's yes: a document the owner hasn't pinned is still refused there.
+owner's yes: a document the owner hasn't pinned is still refused there. The binding keeps the documents' blobs as they
+were when its commit was set (`commitDocs`), so a home that saw the change before this catches up on its next look.
 
 ## Left out
 
