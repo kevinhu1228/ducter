@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.217 - 2026-12-13
+
+<!-- whats-new
+zh: Auto 在聊天频道里等你确认时，在帖子里回一句就行
+en: When an Auto waits on you in a chat thread, a reply there is enough
+-->
+
+**Autos**
+- When an Auto you started from a chat channel waits for your OK to push or open a pull request, you can reply in its thread (or react) from your own account instead of opening Ducter. A yes goes ahead, a no holds, and anything else reaches the Auto as your words. Payments, keys, sign-ins and deleting still ask in Ducter.
+
 ## 0.1.216 - 2026-12-12
 
 <!-- whats-new
