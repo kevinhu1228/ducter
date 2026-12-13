@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: boolean; /** The person's own Slack account (default UOWNER001). */ self?: string; /** D1018 */ ownerWord?: (taskId: string, said: string, at: { messageId: string; chat?: string }) => Promise<unknown> } = {}) {
-  rig = channelRig({ slackChannels: { [CLAIM]: "claim", C1: "general" }, ...(o.slackScopes ? { slackScopes: o.slackScopes } : {}), ...(o.slackHideScopes ? { slackHideScopes: true } : {}) });
+  rig = channelRig({ slackChannels: { [CLAIM]: "claim", C1: "general" }, slackBots: ["UAPPBOT01"], ...(o.slackScopes ? { slackScopes: o.slackScopes } : {}), ...(o.slackHideScopes ? { slackHideScopes: true } : {}) });
   const told: { taskId: string; text: string }[] = [];
   const handoffs: Handoffs = createHandoffs({ log: rig.log, helper: (id) => (id === helper.id ? helper : undefined), now: () => rig!.clock.now() });
   const make = () =>
@@ -444,4 +444,35 @@ test("D1018: the owner's own reply or reaction in a run's thread is offered to i
   rig.sl.reacts("UOWNER001", CLAIM, root, "white_check_mark");
   await waitFor(() => seen.length === 2);
   expect(seen[1]).toMatchObject({ taskId: "t_exp", said: "(a reaction :white_check_mark:)" });
+});
+
+test("D1019: a message Slack puts under a person's name is theirs even when another app posted it; a bot's, and Ducter's own, are not", async () => {
+  const { rig } = setup();
+  await rig.linked("slack");
+  // Through another app with the owner's own token: user is the person, bot_id the app.
+  const viaApp = rig.sl.inChannel("UOWNER001", "Access request: Stripe for steam@example.com", { bot_id: "B0OTHER01", app_id: "A0OTHER01" }, CLAIM);
+  const b = await waitFor(() => boundMsgs()[0]);
+  expect(envOf(b)).toMatchObject({ kind: "act", from: { slack_user_id: "UOWNER001" }, slack: { ts: viaApp } });
+  // A bot user's post, and Ducter's own, stay out.
+  rig.sl.inChannel("UAPPBOT01", "Deploy finished", { bot_id: "B0OTHER01" }, CLAIM);
+  rig.sl.inChannel("UBOT", "Ducter's own line", { bot_id: "B1" }, CLAIM);
+  await new Promise((r) => setTimeout(r, 300));
+  expect(boundMsgs()).toHaveLength(1);
+});
+
+test("D1019: read back after a drop, a person's message posted through another app is theirs too; a bot user's isn't", async () => {
+  const { rig, make } = setup();
+  await rig.linked("slack");
+  rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
+  await waitFor(() => boundMsgs()[0]);
+  rig.sl.posted("UOWNER001", "Access request: Stripe", { bot_id: "B0OTHER01" }, CLAIM);
+  rig.sl.posted("UAPPBOT01", "Deploy finished", { bot_id: "B0OTHER01" }, CLAIM);
+  rig.hub.setBinding(make());
+  const opened = rig.sl.opened();
+  rig.sl.refresh();
+  await waitFor(() => rig!.sl.opened() > opened);
+  const b = await waitFor(() => boundMsgs()[1], 6000);
+  expect(envOf(b)).toMatchObject({ from: { slack_user_id: "UOWNER001" }, text: "Access request: Stripe" });
+  await new Promise((r) => setTimeout(r, 300));
+  expect(boundMsgs()).toHaveLength(2);
 });

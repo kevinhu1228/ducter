@@ -7,7 +7,7 @@ import type { ServerWebSocket } from "bun";
  * A post with a username or icon_url without chat:write.customize answers missing_scope.
  * hideScopes: the scopes are still enforced, but never listed in x-oauth-scopes (only a refusal's `provided` says them).
  */
-export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D856: channel names by id (conversations.info). */ channels?: Record<string, string>; /** D893: the workspace's channels as conversations.list answers (member: the bot is in it). */ list?: { id: string; name: string; private?: boolean; member?: boolean }[]; hideScopes?: boolean } = {}) {
+export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D1019: user ids users.info calls bots. */ bots?: string[]; /** D856: channel names by id (conversations.info). */ channels?: Record<string, string>; /** D893: the workspace's channels as conversations.list answers (member: the bot is in it). */ list?: { id: string; name: string; private?: boolean; member?: boolean }[]; hideScopes?: boolean } = {}) {
   const botToken = o.botToken ?? "xoxb-1111-2222-abcdefghijklmnopqrst";
   const appToken = o.appToken ?? "xapp-1-A111-2222-abcdefghijklmnopqrst";
   const calls: { method: string; body: Record<string, any>; ts?: string }[] = [];
@@ -146,7 +146,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
         case "conversations.info":
           return o.channels?.[body.channel] ? ok({ channel: { id: body.channel, name: o.channels[body.channel] } }) : Response.json({ ok: false, error: "channel_not_found" });
         case "users.info":
-          return ok({ user: { id: body.user, name: "wey", real_name: o.names?.[body.user] ?? "Wey Gu", profile: { display_name: o.names?.[body.user] ?? "Wey" } } });
+          return ok({ user: { id: body.user, name: "wey", ...(o.bots?.includes(body.user) || body.user === "UBOT" ? { is_bot: true } : {}), real_name: o.names?.[body.user] ?? "Wey Gu", profile: { display_name: o.names?.[body.user] ?? "Wey" } } });
         case "files.getUploadURLExternal":
           return ok({ upload_url: `http://127.0.0.1:${server.port}/upload`, file_id: "F1" });
         case "files.completeUploadExternal":
