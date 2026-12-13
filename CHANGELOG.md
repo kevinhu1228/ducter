@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.218 - 2026-12-13
+
+<!-- whats-new
+zh: 重启之后，你已经放行过的例行工作不会再来问一遍
+en: After a restart, a routine you already let go ahead doesn't ask again
+-->
+
+**Looking after**
+- A Go you gave to one round of a routine is kept for the routine itself. A start-order error stopped that from happening each time Ducter started, so the next rounds could ask you again. Fixed.
+
 ## 0.1.217 - 2026-12-13
 
 <!-- whats-new
