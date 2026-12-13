@@ -177,6 +177,9 @@ export interface ChannelBindDeps {
   door?: Pick<ChannelDoor, "canTake" | "take"> & Partial<Pick<ChannelDoor, "reopened">>;
   /** Words into a task (the runner's send): one at work, or the item's ended task it reopens. */
   tellTask: (taskId: string, text: string, media?: MediaRef[]) => Promise<boolean>;
+  /** D1018: the owner's own word (their linked account) reached their run's task: it may answer the run's open card.
+   *  `said` is the message as written, or "(a reaction :x:)". Called before the task hears the word. */
+  ownerWord?: (taskId: string, said: string, at: { messageId: string; chat?: string }) => Promise<unknown>;
   /** Whether a task is still at work (a follow-up for an ended one reopens it). */
   atWork: (taskId: string) => boolean;
   /** D934: whether the task may be reopened (absent: yes). A task the person dropped
@@ -482,6 +485,10 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         if (h.taskId && d.atWork(h.taskId)) {
           // One thread is one conversation: its follow-up goes into the task already on it.
           logIn({ ...base, taskId: h.taskId, state: "task" });
+          if (m.owner && d.ownerWord) {
+            const said = m.raw?.reaction && !m.raw.removed ? `(a reaction :${m.raw.reaction}:)` : m.raw?.removed ? "" : (m.raw?.text ?? "");
+            if (said.trim()) await d.ownerWord(h.taskId, said, { messageId: m.messageId, chat: svcOf(c) }).catch((err) => note(`the owner's word didn't answer the card: ${(err as Error).message}`));
+          }
           await d.tellTask(h.taskId, m.text, m.media);
           return;
         }

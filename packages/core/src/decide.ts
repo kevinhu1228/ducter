@@ -3,9 +3,10 @@
 // always falls back to what the door did before it existed: on a timeout, an error, a pick below
 // the confidence the question asks, an answer that isn't one of the options, or a day's budget spent.
 //
-// What it may decide is meaning only (is this work, for which Auto). Who sent it, who was addressed,
-// which thread a task owns, which channel feeds which Auto and whose yes it was stay rules in the
-// hub and the binding; no question here ever names a sender, says yes, or picks a channel's owner.
+// What it may decide is meaning only (is this work, for which Auto; D1018: do the owner's words say yes to
+// a card's step). Who sent it, who was addressed, which thread a task owns, which channel feeds which Auto
+// and whose yes it was stay rules in the hub and the binding; no question here ever names a sender, is
+// itself a yes, or picks a channel's owner.
 //
 // Two backends: the person's own agent on its cheapest model (the default: nothing goes anywhere
 // new), and Jev, TypeSafe AI's typed decision model (opt-in: the person's own key, and the words
@@ -14,7 +15,7 @@
 import type { Bodies } from "@ducter/protocol";
 import type { JevClient } from "./jev.ts";
 
-export type DecideDoor = "door" | "mention";
+export type DecideDoor = "door" | "mention" | "answer";
 export interface DecideOption {
   id: string;
   /** What picking it means, positively worded (a typed backend's criterion for it). */
@@ -65,7 +66,7 @@ export class Unreadable extends Error {}
 export const DECIDE_TIMEOUT_MS = 30_000;
 export const DECIDE_MIN_P = 0.7;
 /** Reads a day per door, past which the fallback applies without a call (research/299 §4). */
-export const DECIDE_BUDGET: Record<DecideDoor, number> = { door: 200, mention: 50 };
+export const DECIDE_BUDGET: Record<DecideDoor, number> = { door: 200, mention: 50, answer: 100 };
 const DAY = 86_400_000;
 
 export function createDecide(o: { backend: () => DecideBackend | undefined; now: () => number; log?: (b: Bodies["decide_read"]) => void; timeoutMs?: number | ((b: DecideBackend["id"]) => number); budget?: Partial<Record<DecideDoor, number>> }): Decide {

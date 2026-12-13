@@ -116,11 +116,11 @@ test("a push the Auto's file doesn't cover: the thread says the one line the fil
   rig.log.append({ stream: "task:t_rel1", origin: "task", kind: "report", body: { taskId: "t_rel1", state: "needs_input", summary: "补丁好了", questions: [{ id: "web", text: GATE, blocking: true, reversible: false, step: "branch_push", repoDir: "website", branch: "release/0.10.133" }], evidence: [] } } as never);
   await waitFor(() => posts().length === 2);
   expect(needs).toEqual([{ taskId: "t_rel1", at: { dir: "website", branch: "release/0.10.133" } }]);
-  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: `在等 wey-gu 在 Ducter 里确认：${GATE}\n要它自己推，Auto 文件的 push 里需要这一行：\`nowledge-co/nowledge-labs-website refs/heads/release/*\`` });
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: `在等 wey-gu 确认：${GATE}\nwey-gu 在这里回一句就行，在 Ducter 里点也可以。\n要它自己推，Auto 文件的 push 里需要这一行：\`nowledge-co/nowledge-labs-website refs/heads/release/*\`` });
   // A question that names no clone says nothing of the file.
   rig.log.append({ stream: "task:t_rel1", origin: "task", kind: "report", body: { taskId: "t_rel1", state: "needs_input", summary: "等", questions: [{ id: "web2", text: "推送？", blocking: true, reversible: false, step: "branch_push" }], evidence: [] } } as never);
   await waitFor(() => posts().length === 3);
-  expect(posts().at(-1)!.text).toBe("在等 wey-gu 在 Ducter 里确认：推送？");
+  expect(posts().at(-1)!.text).toBe("在等 wey-gu 确认：推送？\nwey-gu 在这里回一句就行，在 Ducter 里点也可以。");
   await settle();
   expect(needs).toHaveLength(1);
 });
@@ -132,12 +132,12 @@ test("D946 with the push line: Ducter's push gate is said once (the line it need
   const stop = { kind: "push_gate", keepId: "k1", title: "Mem release", ref: "refs/heads/release/0.10.133", link: LINK };
   rig.log.append({ stream: "task:t_rel1", origin: "task", kind: "report", body: { taskId: "t_rel1", state: "needs_input", summary: "补丁好了", questions: [{ id: "web", text: GATE, blocking: true, reversible: false, step: "branch_push", repoDir: "website", branch: "release/0.10.133" }], evidence: [], stop } } as never);
   await waitFor(() => posts().length === 2);
-  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: `在等 wey-gu 在 Ducter 里确认：${GATE}\n要它自己推，Auto 文件的 push 里需要这一行：\`nowledge-co/nowledge-labs-website refs/heads/release/*\`\n${LINK}` });
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: `在等 wey-gu 确认：${GATE}\nwey-gu 在这里回一句就行，在 Ducter 里点也可以。\n要它自己推，Auto 文件的 push 里需要这一行：\`nowledge-co/nowledge-labs-website refs/heads/release/*\`\n${LINK}` });
   expect(posts().at(-1)!.text).not.toContain("卡在");
   // A push with no clone named: no needed line, so the stop's own sentence says it.
   rig.log.append({ stream: "task:t_rel1", origin: "task", kind: "report", body: { taskId: "t_rel1", state: "needs_input", summary: "等", questions: [{ id: "web2", text: "推送？", blocking: true, reversible: false, step: "branch_push" }], evidence: [], stop } } as never);
   await waitFor(() => posts().length === 3);
-  expect(posts().at(-1)!.text).toBe(`在等 wey-gu 在 Ducter 里确认：推送？\n卡在 Ducter 的推送关卡：Auto 文件的 push 里没有 release/0.10.133\n${LINK}`);
+  expect(posts().at(-1)!.text).toBe(`在等 wey-gu 确认：推送？\nwey-gu 在这里回一句就行，在 Ducter 里点也可以。\n卡在 Ducter 的推送关卡：Auto 文件的 push 里没有 release/0.10.133\n${LINK}`);
 });
 
 test("the push line: none when the list covers it or none could; a branch under a folder is named by its folder", () => {

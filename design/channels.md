@@ -794,7 +794,16 @@ The run keeps one task: when the owner asks their partner about the run's work o
 up again and puts its next outcome in the thread), never a second task. task_open refuses work that
 names the run or answers it, and weighs the first open once while a run is on hand (D939 D).
 The partner's own questions about a run are the thread's too: a card it asks the owner is said there
-as waiting on them, and the owner's answer in Ducter follows it there (C). Before it asks, the latest
+as waiting on them, and the owner's answer in Ducter follows it there (C). **The owner's own word in the thread answers the run's card (D1018).** When the owner, from the
+account they linked, replies in the thread (or reacts) while the run's card waits, the cheapest model
+reads whether the words say yes to that card's step, no, something else about it, or nothing about it:
+a yes is their Go, a no their Hold, something else closes the card with their words (the run reads
+them as they came); unsure, it waits in Ducter as before. Code guards who (never a bot, never a
+colleague, whose OK the Auto's own approver table decides) and which cards: never the floor (paying,
+keys, sign-ins, fills, devices, where it runs, a message to another agent, a call, a connection write,
+another AI's flag still open, a deleting choice), which stays Ducter's. A push or PR step waiting on
+the owner says so: 「在等 {owner} 确认：{q}」 and 「{owner} 在这里回一句就行，在 Ducter 里点也可以。」; once
+answered there the thread hears 「照 {owner} 在这里的回复：{answer}」, never 「在 Ducter 里回了」. Before it asks, the latest
 words of the thread are in front of it, the owner's own marked as theirs; if the owner already said
 yes there, the partner tells the run to go on and asks nothing (the model judges whether the words
 cover the step). A step in another repository is still the run's (it works in fresh clones); a push
