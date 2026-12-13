@@ -1033,6 +1033,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D499: a go kept for one task ends with it (listed and honoured while the task is open).
   // D596: a pr_open go said with no owners holds where the person's tasks work now (their repos' owners).
   const taskOwners = (): string[] => [...new Set(tasks.list().flatMap((c) => (c.place.kind === "repo" && c.place.clone ? [repoOfClone(c.place.clone)?.owner] : [])).filter((x): x is string => !!x))];
+  // Declared before the standing permissions read it (reviewOrgs): liftRounds below runs at start, and
+  // a later `let` threw "Cannot access 'taskSourcesRef' before initialization" there on every start (hel 0.1.216/0.1.217).
+  let taskSourcesRef: TaskSources | undefined;
   // D931: a go said on a routine's round binds to the routine's work (late-bound: work starts below).
   let routineOfRound: (taskId: string) => string | undefined = () => undefined;
   let liftedToRoutine: (routineId: string, action: StandingAction) => void = () => {};
@@ -1577,7 +1580,6 @@ export function startCore(opts: CoreOptions = {}): Core {
   };
   let replayRef: ((o: { days?: number; web?: boolean }) => Promise<import("@ducter/protocol").ReplayReport>) | undefined;
   let calendarRef: Calendar | undefined;
-  let taskSourcesRef: TaskSources | undefined;
   // D624: a small app can still be filled by a task's app_data; no board is offered.
   let isReview: (taskId: string) => boolean = () => false;
   /** D540: the standing permission to post reviews, as a fact with its means, for a review task (or nothing). */
