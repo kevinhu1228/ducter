@@ -810,6 +810,14 @@ cover the step). A step in another repository is still the run's (it works in fr
 its file doesn't list is said with the one line the file would need under `push:`. The second reader
 (另一个 AI 看过) reads a run against those same latest words, not only the first ask.
 
+**A person's words posted through another app are theirs (D1019).** Slack marks a message another
+app posted with someone's own sign-in with both: `user` is the person, `bot_id` the app. The door
+dropped every message with a `bot_id`, so the owner speaking through any other app (a connector,
+an assistant posting for them) was never heard. Now a message is a bot's when it carries Ducter's own
+bot id, no `user`, or a `user` Slack's users.info calls a bot (or doesn't answer for); otherwise it is
+that person's, as if typed in Slack, live and in a read-back alike. What it may do is unchanged: the
+same person's rules apply (the owner's word, an approver's OK).
+
 **Every word in the thread gets an answer, and the thread hears each step (D974).**
 The run's first report after a word that reached it is said in the thread, unless the task answered
 there itself; a report the task marks `milestone` (an approval it took, a step of its plan done) is
