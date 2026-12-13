@@ -334,6 +334,9 @@ test("a policy document that changes while a run is live: the run is told once, 
   expect(sends[0]).toMatchObject({ taskId: "item1", mode: "steer", from: "ducter" });
   expect(sends[0]!.text).toContain(`Your Auto's rules changed at ${at.slice(0, 7)}: ${POLICY}.`);
   expect(sends[0]!.text).toContain(`?ref=${at}`);
+  // D1020: the Auto's own file didn't change, so what its runs read and start the gate at moves to that commit too.
+  expect(core.keeps!.get(k.keepId)!.spec!.commit).toBe(at);
+  expect(core.autoRunOf!("item1")).toMatchObject({ commit: at });
   // Once: the same change is never said again; a run that isn't live hears nothing.
   await core.keepSpecs!.reconcile(k.keepId);
   expect(sends).toHaveLength(1);

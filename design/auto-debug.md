@@ -108,6 +108,14 @@ headings of the words' sections that changed (`§ Approvals`), or the document's
 hears **规则改了：{what}，这次运行接着用新的。 / The rules changed: {what}. This run carries on with the
 new ones.**
 
+**A moved document moves the commit (D1020).** When only a policy document changed and the Auto's
+own file is the same, the commit Ducter keeps for the Auto (the one each new run is told to read, and
+starts `neo-corp-gate run --ref` at) moves to the default branch's head where the document was read.
+Before, it stayed at the file's own last commit, so a run started after the change read the old rules
+and the gate refused it as changed since the owner's yes, though the owner had already pinned the new
+commit (hel, 2026-12-13: Mem 0.10.138's run stopped at its first step). The gate's pin is still the
+owner's yes: a document the owner hasn't pinned is still refused there.
+
 ## Left out
 
 - Replay (phase 3) is researched separately (research/305): not here.
