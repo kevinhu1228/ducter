@@ -10,6 +10,9 @@ en: What you post in Slack through another app now counts as yours
 **Chat apps**
 - A Slack message another app posted under your own name (a connector, an assistant posting for you) was dropped as a bot's. Now it counts as yours, the same as if you typed it. Ducter's own bot and other bots are still never heard.
 
+**Autos**
+- When only a policy document an Auto names changed, a new run still read the Auto's old commit and stopped at its start check, asking you to approve rules that were no longer in force. It now reads the rules as they stand. Fixed.
+
 ## 0.1.218 - 2026-12-13
 
 <!-- whats-new
