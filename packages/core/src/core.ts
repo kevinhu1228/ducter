@@ -123,6 +123,7 @@ import { createKeeps, keepBriefAsk, keepEndAsk, keepRoundAsk, keepRulesAsk, next
 import { keepExampleJudge, keepExamplePicker } from "./keep-examples.ts";
 import { createKeepSpecs, ghSpecReader } from "./keep-specs.ts";
 import { createAutoStops, ownerSaidInThread } from "./auto-stop.ts";
+import { answerFromThread } from "./thread-answer.ts";
 import { rulePathCandidates } from "@ducter/protocol/src/auto-stop.ts";
 import { createAutoChecks, fileCheckMemory, gitCheckExec } from "./auto-check.ts";
 import { createAutoReadies, bothGates } from "./auto-ready.ts";
@@ -859,7 +860,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // only when offered, switched on and given the person's own key. Every read is logged
   // (`decide_read`, the looks stream), never with the words. Under test only a passed backend reads.
   const decideModel = modelBackend(
-    (door, system) => createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: door === "door" ? "channel-door" : "mention-read", timeoutMs: DECIDE_TIMEOUT_MS, system }),
+    (door, system) => createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: door === "door" ? "channel-door" : door === "answer" ? "thread-answer" : "mention-read", timeoutMs: DECIDE_TIMEOUT_MS, system }),
     () => judgeModel(brainInUse().harness, brainInUse().model),
   );
   const decideJev = jevBackend(createJev({ key: () => settings.jevKey(), ...(process.env.DUCTER_JEV_MODEL ? { model: process.env.DUCTER_JEV_MODEL } : {}) }));
@@ -2171,6 +2172,8 @@ export function startCore(opts: CoreOptions = {}): Core {
       await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined, { keep: true });
       return true;
     },
+    // D1018: the owner's own word in the run's thread answers its open card, as their tap would.
+    ownerWord: (taskId, said, at) => answerFromThread({ decisions, decide }, taskId, said, at),
     atWork: (taskId) => {
       const c = tasks.get(taskId);
       return !!c && !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention);

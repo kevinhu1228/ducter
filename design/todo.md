@@ -5350,3 +5350,8 @@ below a 24-point status bar, at least 36 tall, tap it and the place closes) over
 sheet: Tasks, an opened task, Your apps and an app's window, Past tasks, New task, Find, the decision
 and hand-over sheets, at 744, 820, 1024, 1180 and 1366. Trigger: now (the author's report, 2026-12-12). A static pass (2026-12-12) found no other rule hiding a close or back; two sheets had none at
 all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk itself, live, per place.
+
+## The owner's word in a run's thread, after D1018
+
+- **Trigger:** the first live run where the owner answers a run's card from the thread. Check it on hel (the `decide_read` with door `answer`, the card resolved with `thread`, the thread's 「照 … 的回复」 line), then decide whether the partner's own cards about a run (no taskId, D939 C) are answered the same way.
+

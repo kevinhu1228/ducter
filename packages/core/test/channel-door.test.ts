@@ -529,7 +529,7 @@ test("a task's question goes into its thread, once; a push only the owner can al
   await new Promise((r) => setTimeout(r, 80));
   ask([{ id: "q2", text: "推送分支 claims/2291？", blocking: true, reversible: false, step: "branch_push" }]);
   await waitFor(() => posts().length === 3);
-  expect(posts().at(-1)!.text).toBe("在等 wey-gu 在 Ducter 里确认：推送分支 claims/2291？");
+  expect(posts().at(-1)!.text).toBe("在等 wey-gu 确认：推送分支 claims/2291？\nwey-gu 在这里回一句就行，在 Ducter 里点也可以。");
 });
 
 // D939 (E): hel 2026-12-09, GA stopped on a gate and the thread heard nothing. A stop the task
@@ -611,12 +611,17 @@ test("the owner's answer in Ducter is said in the run's thread, once per answer"
   expect([...line.slice("wey-gu 在 Ducter 里回了：".length)]).toHaveLength(120);
   expect(line.endsWith("…")).toBe(true);
   expect(line).not.toContain("第二行");
+  // D1018: answered by the owner's own word in this thread: said as what it went by, never "in Ducter".
+  card("d_thread");
+  rig.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: "d_thread", option: "go", by: "user", thread: { said: "可以，标吧", messageId: "bound-slack-x" } } } as never);
+  await waitFor(() => posts().length === 5);
+  expect(posts().at(-1)!.text).toBe("照 wey-gu 在这里的回复：标记已付");
   // A card of a task that isn't an Auto's run is not the thread's.
   rig.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d_other", taskId: "t_mine", question: "推送？", goLabel: "推送", defaultOption: "hold" } } as never);
   answer("d_other", "go", "user");
   // The task's question after the owner's answer is still said (the line is not the task's own words).
   rig.log.append({ stream: "task:t_exp1", origin: "task", kind: "report", body: { taskId: "t_exp1", state: "needs_input", summary: "等", questions: [{ id: "q9", text: "发票抬头是公司吗？", blocking: true, reversible: true }], evidence: [] } } as never);
-  await waitFor(() => posts().length === 5);
+  await waitFor(() => posts().length === 6);
   expect(posts().at(-1)!.text).toBe("发票抬头是公司吗？");
 });
 
