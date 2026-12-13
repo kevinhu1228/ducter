@@ -1069,7 +1069,7 @@ export function createKeepSpecs(o: {
    * tells its live runs to read again (the first look only records it). A document that doesn't read
    * is left as it was: the Ready check and the run say that one.
    */
-  async function policyMoved(id: string, b: KeepSpecBinding) {
+  async function policyMoved(id: string, b: KeepSpecBinding, fileSame = false) {
     const docs = (b.neo?.policy ?? []).map((p) => rulePathCandidates(b.path, p));
     if (!docs.length) return;
     const seen: Record<string, string> = { ...(b.policyBlobs ?? {}) };
@@ -1083,11 +1083,17 @@ export function createKeepSpecs(o: {
         break;
       }
     }
-    if (JSON.stringify(seen) === JSON.stringify(b.policyBlobs ?? {})) return;
+    // D1020: the Auto's file unchanged and its documents not as they were when its commit was set,
+    // the commit its runs read and start the gate at is the default branch's head (where those
+    // documents were read), never the file's old commit: that names rules no longer in force.
+    // A binding from before D1020 has no record of them: its first look sets it once.
+    const docsAhead = fileSame && !b.wait && JSON.stringify(seen) !== JSON.stringify(b.commitDocs ?? {});
+    if (!docsAhead && JSON.stringify(seen) === JSON.stringify(b.policyBlobs ?? {})) return;
+    const head = docsAhead ? await git.defaultHead(b.repo).then((h) => h.sha, () => undefined) : undefined;
     const cur = keeps.get(id);
-    if (cur?.spec) keeps.bind(id, { ...cur.spec, policyBlobs: seen });
+    if (cur?.spec) keeps.bind(id, { ...cur.spec, policyBlobs: seen, ...(head ? { commit: head, commitDocs: seen } : {}) });
     if (moved.length) {
-      const last = await git.lastCommit(b.repo, moved[0]!).catch(() => ({}) as { commit?: string });
+      const last = head ? { commit: head } : await git.lastCommit(b.repo, moved[0]!).catch(() => ({}) as { commit?: string });
       o.onRulesChanged?.(id, { ...(last.commit ? { commit: last.commit } : {}), what: moved });
     }
   }
@@ -1618,7 +1624,7 @@ export function createKeepSpecs(o: {
       // names that changed tells its live runs (phase 4).
       await settleRulePrs(id).catch(() => undefined);
       if (!b.moving && !b.pausedBy) {
-        await policyMoved(id, b).catch(() => undefined);
+        await policyMoved(id, b, blob.sha === b.sha).catch(() => undefined);
         b = keeps.get(id)?.spec ?? b;
       }
       // A file already seen: nothing new to read. A moving copy (it watches for the new keeper's
