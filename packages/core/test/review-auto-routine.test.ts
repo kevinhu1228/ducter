@@ -210,3 +210,28 @@ test("createReviewCover: a system-paused Keep covers, one the person paused does
   expect(createReviewCover({ log, keeps: () => [keep], pausedBySystem: () => true })("nowledge-co/mem#2")).toEqual({ keepId: "kp_1", title: "评审", paused: true });
   expect(createReviewCover({ log, keeps: () => [keep], pausedBySystem: () => false })("nowledge-co/mem#2")).toBeUndefined();
 });
+
+// hel 0.1.216/0.1.217 logged 「[standing] couldn't lift round goes: Cannot access 'taskSourcesRef' before
+// initialization」 on every start: the lift read the org reviews through a `let` declared further down
+// core, so a round's go was never lifted on a real home. Started again over a round's go, it is.
+test("on a restart, a go kept on a routine's round is lifted to the routine, with no start-order error", async () => {
+  const first = boot();
+  const { routineId, round } = await reviewKeep(first, false);
+  first.core.stop();
+  const at = new Date(NOW).toISOString();
+  writeFileSync(join(first.dir, "data", STANDING_FILE), JSON.stringify({ items: [{ id: "st_round1", action: "pr_review", taskId: round.taskId, taskTitle: "18:51 的评审", text: ROUND_SAID, createdAt: at }], heard: {} }));
+  const warned: string[] = [];
+  const was = console.warn;
+  console.warn = (...a: unknown[]) => void warned.push(a.map(String).join(" "));
+  try {
+    const again = boot(first.dir);
+    await flush();
+    expect(warned.filter((w) => w.includes("couldn't lift"))).toEqual([]);
+    const kept = again.core.standing.list().find((x) => x.id === "st_round1");
+    expect(kept).toMatchObject({ action: "pr_review", text: ROUND_SAID });
+    expect(kept!.taskId).toBeUndefined();
+    expect(again.core.work.routines.get(routineId)).toBeDefined();
+  } finally {
+    console.warn = was;
+  }
+});
