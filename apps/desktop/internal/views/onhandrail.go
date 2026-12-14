@@ -31,6 +31,34 @@ const (
 // railWidth is the sidebar beside a task (D966: the same column as on the overview).
 func railWidth(w float32) float32 { return sidebarWidth(w) }
 
+// sidebarSheet is the sidebar where the window is too narrow for it beside the page (D1026): the
+// same column, as a sheet from the left edge under the title bar. Escape, a click beside it or
+// opening what it lists puts it away; ⌃⌘S and the bar's 任务栏 bring it.
+func (a *App) sidebarSheet(c *ui.Context, w float32, on bool) {
+	sb := &a.oh.sb
+	if !on {
+		sb.overAt = ""
+		return
+	}
+	here := fmt.Sprintf("%d:%s", a.Route, a.TaskID)
+	if sb.overAt != "" && sb.overAt != here {
+		sb.shown, sb.overAt = false, "" // a row opened something: the sheet has done its work
+		return
+	}
+	sb.overAt = here
+	t := a.T
+	_, h := c.Size()
+	sw := min(a.sideW(w), w-t.S7)
+	a.dialogBase(c, &sb.shown, func(back, panel ui.Element) {
+		back.Background(t.Scrim).AlignItems(ui.Start).Justify(ui.Start).Padding(sheetTop(c), 0, 0, 0)
+		panel.Width(sw).Height(max(240, h-sheetTop(c))).Background(t.BgDeep).Radius(0, t.RadiusXL, 0, 0).BorderWidth(0, 1, 0, 0).BorderColor(t.Line2).
+			Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color).Label(a.L.T("sidebar"))
+		sb.over = true
+		a.sidebar(c, sw-1, true)
+		sb.over = false
+	})
+}
+
 // sidePanes is panes with the person's ⌃⌘S: the sidebar folded where it would
 // show, or shown where the width folds it.
 func (a *App) sidePanes(w float32, bench bool) (rail, benchOn bool) {
@@ -333,6 +361,10 @@ func (a *App) ToggleSidebar() {
 	w := a.winW
 	if w <= 0 {
 		w = 1280
+	}
+	if a.oh.sb.shown && a.oh.sb.overAt != "" {
+		a.oh.sb.shown = false // D1026: the sheet over a narrow window goes as it came
+		return
 	}
 	shown := sidebarOn(w)
 	if a.Route == RouteTask {

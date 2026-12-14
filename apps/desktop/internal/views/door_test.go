@@ -1,7 +1,6 @@
 package views
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -38,7 +37,14 @@ func TestD535KeepPageNavigation(t *testing.T) {
 				t.Fatalf("%s %d: the breadcrumb doesn't name the Keep: %q", lang, w, tt.Texts())
 			}
 			// Once as the crumb, once as the places' mark: never a back link too.
-			if n := strings.Count(strings.Join(tt.Texts(), "\n"), onhand); n != 2 {
+			// (Counted as whole texts: the sidebar's own name, 任务栏, stands beside the page too, D1026.)
+			n := 0
+			for _, s := range tt.Texts() {
+				if s == onhand {
+					n++
+				}
+			}
+			if n != 2 {
 				t.Fatalf("%s %d: 手头的事 said %d times on a Keep's page (the crumb and the place, no back link): %q", lang, w, n, tt.Texts())
 			}
 			// Leaving On hand closes the page: next time On hand opens on its overview.

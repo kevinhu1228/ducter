@@ -35,6 +35,10 @@ func TestKeepHeadChipsStayInTheirColumn(t *testing.T) {
 				t.Fatalf("%s %d: no side column: %q", lang, w, tt.Texts())
 			}
 			sideX := side.X
+			if side.X < float32(w)/2 {
+				// D1026: too narrow for two columns, the rules stand under the body: no edge to cross.
+				sideX = float32(w) + 1000
+			}
 			// The head's chips (one of them the whole goal sentence).
 			for _, s := range []string{L.T("keep.life.on"), L.T("keep.asks", 1), end, L.T("keep.rounds.n", 3), L.T("keep.since", app.when(tapnowTime()))} {
 				r, ok := tt.Find(s)
@@ -49,8 +53,8 @@ func TestKeepHeadChipsStayInTheirColumn(t *testing.T) {
 			// reading column into the side one, or past the window.
 			for _, s := range tt.Texts() {
 				r, ok := tt.Find(s)
-				if !ok || r.W <= 0 {
-					continue
+				if !ok || r.W <= 0 || r.Y+r.H <= 60 {
+					continue // the title bar's own controls are above the page's columns
 				}
 				if r.X < sideX-2 && r.X+r.W > sideX+2 {
 					t.Errorf("%s %d: the text %q crosses the column edge (%.1f..%.1f vs %.1f)", lang, w, s, r.X, r.X+r.W, sideX)

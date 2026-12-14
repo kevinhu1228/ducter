@@ -7,6 +7,7 @@ package i18n
 
 var zhSidebar = Table{
 	"sidebar":              "任务栏",
+	"sidebar.resize":       "拖动改变任务栏宽度，双击恢复",
 	"sidebar.keys":         "在任务栏里",
 	"sidebar.pinned":       "置顶",
 	"sidebar.recent":       "最近",
@@ -38,6 +39,7 @@ var zhSidebar = Table{
 
 var enSidebar = Table{
 	"sidebar":              "Sidebar",
+	"sidebar.resize":       "Drag to resize the sidebar; double-click to reset",
 	"sidebar.keys":         "In the sidebar",
 	"sidebar.pinned":       "Pinned",
 	"sidebar.recent":       "Recent",
