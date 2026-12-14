@@ -5373,3 +5373,4 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
 
 
 - **D1024 follow-up: the rest of the rebuild.** The open-items ledger (28k characters on hel) and the person's own words (25k) have no share of their own yet; once the digest cap is live, read hel's `rebuildTokens` for a week and give each a share if a rebuild still lands above half the re-cut. Then remove `DUCTER_PARTNER_RECUT_AT` from hel's `~/.ducter/env`. Trigger: D1024 released and a week of hel's turn_used.
+- **D1032: every partner makes its own small apps; one Your apps.** `partnerView.apps` scoped to the partner, `ws.ts`'s list/open/rename/ask by the app's maker, `ducter.ask` to the maker's conversation, being-changed and kept-current by the maker (issue #739). Trigger: #736 shipped.

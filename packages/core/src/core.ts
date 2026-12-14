@@ -4283,6 +4283,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     claimed: (k) => channels.claimed(k),
     // #407: a task's item is seen in its owner partner's conversation (each keeps its own read position).
     conversationOf: (e) => (e.stream.startsWith("task:") ? conversationOfTask(e.stream.slice(5)) : undefined),
+    // D1031 (#736): a routine's run or a helper's item is a round of an Auto.
+    roundOf: (id) => !!workRef?.routines.ofTask(id) || helperIndex.tasks.has(id),
   });
   // D306: the iPhone's Live Activities follow the Log, through the same key or relay as alerts.
   const ambient = createAmbient({

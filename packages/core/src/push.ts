@@ -412,19 +412,31 @@ function goTitle(d: Bodies["decision"], c: (typeof COPY)["zh"]): string {
   return d.goLabel ? fill(c.goWith, { label: d.goLabel }) : c.go;
 }
 
-export function doneMessage(t: { taskId: string; title: string; summary?: string; failed?: boolean }, o: { persona: string; locale: LangTag; who?: string; /** D497: another partner's own task: its tap shows that partner behind the task. */ pid?: string }): PushMessage {
+export function doneMessage(t: { taskId: string; title: string; summary?: string; failed?: boolean; /** D1031 (#736): a round of an Auto whose result the partner said: its line. */ said?: string; round?: boolean }, o: { persona: string; locale: LangTag; who?: string; /** D497: another partner's own task: its tap shows that partner behind the task. */ pid?: string }): PushMessage {
   const c = copy(o.locale);
+  // D1031 (#736): a round of an Auto is the partner telling the person something: its tap opens the
+  // conversation where the partner said it, and its body is that line, so the two never disagree.
   const line = (t.summary ?? "").split("\n")[0]!.trim().slice(0, 140) || t.title;
+  if (t.round && !t.failed) {
+    // The line may come a moment after the push; by the tap it is there.
+    const said = t.said?.split("\n")[0]!.trim().slice(0, 140);
+    return { title: partnerTitle(t.title, o.who, o.locale) || o.who || o.persona, body: said || c.done(line), tag: `t:${t.taskId}`, url: conversationLink(o.pid && o.who ? o.pid : undefined) };
+  }
   const at = `app#${o.pid && o.who ? `p=${encodeURIComponent(o.pid)}/` : ""}task=${encodeURIComponent(t.taskId)}`;
   return { title: partnerTitle(t.title, o.who, o.locale) || o.who || o.persona, body: t.failed ? c.failed(line) : c.done(line), tag: `t:${t.taskId}`, url: at };
 }
 
+/** D1031 (#736): a partner's conversation: the default's is the app itself, another's `p=<id>/`. */
+export function conversationLink(pid?: string): string {
+  return pid ? `app#p=${encodeURIComponent(pid)}/` : "app";
+}
+
 /** D872: the finished tasks held this hour, as one push: how many, the first one or two by name. */
-export function doneBatchMessage(titles: string[], o: { persona: string; locale: LangTag }): PushMessage {
+export function doneBatchMessage(titles: string[], o: { persona: string; locale: LangTag; /** D1031 (#736): every item one partner's Auto rounds: its conversation (pid absent: the default's). */ rounds?: { pid?: string } }): PushMessage {
   const c = copy(o.locale);
   const cut = (s: string) => ([...s].length > 40 ? [...s].slice(0, 39).join("") + "…" : s);
   const names = titles.slice(0, 2).map(cut);
-  return { title: o.persona, body: c.doneMany(titles.length, names, titles.length - names.length), tag: "ducter:done", url: "app#onhand" };
+  return { title: o.persona, body: c.doneMany(titles.length, names, titles.length - names.length), tag: "ducter:done", url: o.rounds ? conversationLink(o.rounds.pid) : "app#onhand" };
 }
 
 export function coalescedMessage(n: number, o: { persona: string; locale: LangTag; morning?: boolean }): PushMessage {
@@ -559,6 +571,8 @@ export function createPusher(opts: {
   claimed?: (key: string) => boolean;
   /** #407: the conversation an event that is in none (a task's) is seen in: its owner partner's. */
   conversationOf?: (e: LogEvent) => string | undefined;
+  /** D1031 (#736): a round of an Auto (a routine's run or a helper's item), not work handed over. */
+  roundOf?: (taskId: string) => boolean;
 }): Pusher {
   const clock = opts.clock ?? realClock;
   const hold = opts.holdMs ?? PUSH_HOLD_MS;
@@ -623,6 +637,30 @@ export function createPusher(opts: {
   const offersIn = (list: Item[]) => list.filter((it) => it.decision?.offer).length;
   /** A finished task that ended well: these wait for the hour's one push (a failure goes with the asks). */
   const batched = (it: Item) => it.kind === "done" && !it.done?.failed;
+  // D1031 (#736): the partner's line about a round, said in its conversation after the round ended.
+  const saidAbout = (it: Item): string | undefined => {
+    const taskId = it.done?.taskId;
+    if (!taskId || !it.conv) return undefined;
+    for (const e of opts.log.read({ stream: it.conv, kinds: ["ai_msg"], fromSeq: it.seq, limit: 200 })) {
+      const b = e.body as Bodies["ai_msg"];
+      if (b.aboutTask === taskId && b.text?.trim()) return b.text;
+    }
+    return undefined;
+  };
+  const isRound = (it: Item) => !!(it.done && opts.roundOf?.(it.done.taskId));
+  const withSaid = (it: Item) => {
+    if (!it.done || !isRound(it)) return it.done!;
+    const said = saidAbout(it);
+    return { ...it.done, round: true, ...(said ? { said } : {}) };
+  };
+  // A batch that is all one partner's rounds opens that partner's conversation; a mixed one, Tasks.
+  const roundsOf = (list: Item[]): { rounds?: { pid?: string } } => {
+    if (!list.every(isRound)) return {};
+    const pids = new Set(list.map((it) => it.pid ?? ""));
+    if (pids.size !== 1) return {};
+    const pid = list[0]!.pid;
+    return { rounds: pid ? { pid } : {} };
+  };
   const deliver = async (list: Item[], morning = false, urgent = false) => {
     if (opts.store.settings().off) return; // the user switched notifications off (D71)
     if (!urgent && lastVia && opts.channelUp?.(lastVia)) {
@@ -643,12 +681,12 @@ export function createPusher(opts: {
     const results = await Promise.all(
       subs.map((s) => {
         let msg: PushMessage;
-        if (list.length > 1 && list.every(batched)) msg = doneBatchMessage(list.map((it) => it.done!.title), { persona, locale: s.locale });
+        if (list.length > 1 && list.every(batched)) msg = doneBatchMessage(list.map((it) => it.done!.title), { persona, locale: s.locale, ...roundsOf(list) });
         else if (list.length > 1 || morning) msg = coalescedMessage(list.length, { persona, locale: s.locale, morning });
         else if (list[0]!.kind === "decision") {
           const d = list[0]!.decision!;
           msg = decisionMessage(d, { persona, task: d.taskId ? opts.taskTitle(d.taskId) : undefined, locale: s.locale, platform: s.platform, now: clock.now(), ...(list[0]!.who ? { who: list[0]!.who } : {}), ...(list[0]!.pid ? { pid: list[0]!.pid } : {}) });
-        } else msg = doneMessage(list[0]!.done!, { persona, locale: s.locale, ...(list[0]!.who ? { who: list[0]!.who } : {}), ...(list[0]!.pid ? { pid: list[0]!.pid } : {}) });
+        } else msg = doneMessage(withSaid(list[0]!), { persona, locale: s.locale, ...(list[0]!.who ? { who: list[0]!.who } : {}), ...(list[0]!.pid ? { pid: list[0]!.pid } : {}) });
         return sendPush(s, msg, v, opts.fetcher, "high", opts.apns);
       }),
     );

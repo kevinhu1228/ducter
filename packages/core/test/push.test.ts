@@ -217,7 +217,7 @@ describe("quiet hours", () => {
 });
 
 describe("the pusher", () => {
-  async function setup(o: { start?: string; channelUp?: (via: string) => boolean; conversationOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined; partnerOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined } = {}) {
+  async function setup(o: { start?: string; channelUp?: (via: string) => boolean; conversationOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined; partnerOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined; roundOf?: (taskId: string) => boolean } = {}) {
     const t = tempDir();
     const clock = new FakeClock(Date.parse(o.start ?? "2026-11-09T04:00:00Z")); // 12:00 Shanghai
     const log = openLog({ path: `${t.dir}/d.db`, persona: "default", clock });
@@ -238,6 +238,7 @@ describe("the pusher", () => {
         ...(o.channelUp ? { channelUp: o.channelUp } : {}),
         ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}),
         ...(o.partnerOf ? { partnerOf: o.partnerOf } : {}),
+        ...(o.roundOf ? { roundOf: o.roundOf } : {}),
       });
     const pusher = make();
     const restart = () => {
@@ -353,6 +354,32 @@ describe("the pusher", () => {
     s.clock.advance(31_000);
     await s.pusher.idle();
     expect(s.sent.length).toBe(1);
+  });
+
+  test("D1031 (#736): an Auto's round opens the conversation where the partner said it, with its line", async () => {
+    const s = await setup({
+      conversationOf: (e) => (e.stream === "task:r2" ? "channel:p2" : undefined),
+      partnerOf: (e) => (e.stream === "task:r2" ? "小家" : "Ducter"),
+      roundOf: (id) => id.startsWith("r"),
+    });
+    s.store.subscribe(s.sub);
+    s.store.setSettings({ done: true });
+    s.log.append({ stream: "task:r2", origin: "system", kind: "task_state", body: { taskId: "r2", attention: "done", residency: "warm" } });
+    s.log.append({ stream: "channel:p2", origin: "partner", kind: "ai_msg", body: { text: "今天的账单都对上了，有一笔 ¥38 的重复扣款，我记下了。", aboutTask: "r2" } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(JSON.parse(await decrypt(s.sent[0]!.body, s.r))).toMatchObject({ body: "今天的账单都对上了，有一笔 ¥38 的重复扣款，我记下了。", url: "app#p=p2/" });
+    // A task handed over keeps its own page.
+    s.log.append({ stream: "task:t1", origin: "system", kind: "task_state", body: { taskId: "t1", attention: "done", residency: "warm" } });
+    s.clock.advance(61 * 60_000);
+    await s.pusher.idle();
+    expect(JSON.parse(await decrypt(s.sent[1]!.body, s.r))).toMatchObject({ url: "app#task=t1" });
+  });
+
+  test("D1031 (#736): a batch of one partner's rounds opens its conversation; a mixed batch, Tasks", () => {
+    expect(doneBatchMessage(["早报", "账单"], { persona: "Ducter", locale: "zh", rounds: {} }).url).toBe("app");
+    expect(doneBatchMessage(["早报", "账单"], { persona: "小家", locale: "zh", rounds: { pid: "p2" } }).url).toBe("app#p=p2/");
+    expect(doneBatchMessage(["早报", "修 CI"], { persona: "Ducter", locale: "zh" }).url).toBe("app#onhand");
   });
 
   test("D497: another partner's task, done, links to that partner first; the default's task links as before", async () => {
