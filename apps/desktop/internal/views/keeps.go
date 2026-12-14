@@ -23,7 +23,8 @@ import (
 
 // keepTwoColMin is the board width under which a Keep's rules go under its
 // body (the board beside the rail in a window just under 1000 wide).
-const keepTwoColMin = 600
+// D1026: the reading column keeps 520 beside the rules (now that the sidebar stays beside the page).
+const keepTwoColMin = 820
 
 // keepState is the Keep whose page is open ("" the list) and the page's own
 // state.
@@ -632,10 +633,6 @@ func (a *App) keepsSection(c *ui.Context, ks []protocol.KeepSheet) {
 	})
 }
 
-// keepRailW is the rail beside an opened Keep: two lines of a title at the
-// small type beside its mark.
-const keepRailW = 264
-
 // keepRailCols is a title in the rail: two lines at its width (Han count
 // two), cut at a word's end past them.
 const keepRailCols = 38
@@ -644,26 +641,6 @@ const keepRailCols = 38
 // end (「#11230 合并时结束」, "Ends when #11230 merges") is short; longer words are a
 // rule given as an end, said whole on its page (D929).
 const keepEndCols = 48
-
-// keepRail lists the other Keeps beside an opened one (the rail beside an
-// opened task, D244), from railFrom: each its mark, its title in two lines
-// cut at a word's end, and one line; every row the same height, the open one
-// raised as the knob (D270).
-func (a *App) keepRail(c *ui.Context) {
-	t := a.T
-	ui.Column(c.Key("keep-rail")).Width(keepRailW).Shrink(0).Gap(2).Padding(t.S5, t.S3, t.S5, t.S5).Children(func() {
-		// D535: the way back is the header's breadcrumb (对话 / 任务 / the
-		// Keep), never a link here: the column is one list under its head.
-		a.secHead(c, "rail", a.L.T("keep.section"))
-		if a.S.OnHand == nil {
-			return
-		}
-		for i := range a.S.OnHand.Keeps {
-			k := &a.S.OnHand.Keeps[i]
-			a.keepRow(c, k, k.ID == a.oh.keep.open)
-		}
-	})
-}
 
 // keepRow is one Auto as one row: its mark, its title in two lines cut at a
 // word's end, and one line (what waits for the person, else its beat); the open
@@ -791,10 +768,10 @@ func (a *App) keepPage(c *ui.Context, w float32) {
 	if k.Bell != nil && k.Bell.URL != "" {
 		ks.bellURL = a.bellURL(k.Bell.URL)
 	}
-	// D533: two columns hold down to the 1000-wide window (the rules card narrows to 256); only
-	// below that the rules go under the body. 1150 is the common laptop window.
+	// D533, D1026: two columns while the reading column keeps 520 beside the rules card (256 to
+	// 320); narrower, the rules go under the body. 1150, the common laptop window, has two.
 	wide := w >= keepTwoColMin
-	mainW, sideW := w, min(w, 320)
+	mainW, sideW := w, w
 	if wide {
 		sideW = max(256, min(320, w*0.34))
 		mainW = w - sideW - t.S6

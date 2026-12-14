@@ -9,26 +9,43 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
 )
 
-// benchGrip is the workbench's left edge: nothing at rest, a grip on
-// hover, a darker one while dragged; dragging sets the width (kept on this
-// Mac), the arrows with a keyboard.
+// benchGrip is the workbench's left edge (D244).
 func (a *App) benchGrip(c *ui.Context) {
-	t := a.T
-	g := ui.Box(c.Key("bench-grip")).Absolute().Left(0).Top(0).Bottom(0).Width(10).ZIndex(2).
-		Cursor(ui.CursorResizeEW).Role(ui.RoleSeparator).Label(a.L.T("wb.resize")).Focusable()
-	dx, _, dragging := g.Dragged()
 	w := a.bench.colW
 	if w <= 0 {
 		w = benchWidth
 	}
+	a.edgeGrip(c, "bench-grip", a.L.T("wb.resize"), true, w, benchMin, benchMax, a.Local.SetBenchWidth, func() { a.Local.SetBenchWidth(0) })
+}
+
+// edgeGrip is a pane's resizable edge, the one shared grip (D161; the workbench's and the
+// sidebar's, D1026): nothing at rest, a grip on hover, a darker one while dragged. Dragging sets
+// the width (kept on this Mac), the arrows do it with a keyboard, a double click puts it back.
+// left: the grip is the pane's left edge (dragging left widens it), else its right edge.
+func (a *App) edgeGrip(c *ui.Context, key, label string, left bool, w, lo, hi float32, set func(float32), reset func()) {
+	t := a.T
+	g := ui.Box(c.Key(key)).Absolute().Top(0).Bottom(0).Width(10).ZIndex(2).
+		Cursor(ui.CursorResizeEW).Role(ui.RoleSeparator).Label(label).Focusable()
+	if left {
+		g.Left(0)
+	} else {
+		g.Right(0)
+	}
+	sign := float32(1)
+	if left {
+		sign = -1
+	}
+	dx, _, dragging := g.Dragged()
 	if dragging && dx != 0 {
-		a.Local.SetBenchWidth(max(benchMin, min(benchMax, w-dx)))
+		set(max(lo, min(hi, w+sign*dx)))
 	}
 	switch {
+	case g.DoubleClicked():
+		reset()
 	case g.Focused() && c.Shortcut(0, ui.KeyLeft):
-		a.Local.SetBenchWidth(min(benchMax, w+24))
+		set(max(lo, min(hi, w-sign*24)))
 	case g.Focused() && c.Shortcut(0, ui.KeyRight):
-		a.Local.SetBenchWidth(max(benchMin, w-24))
+		set(max(lo, min(hi, w+sign*24)))
 	}
 	var ink ui.Color
 	shown := true
@@ -42,7 +59,11 @@ func (a *App) benchGrip(c *ui.Context) {
 	}
 	if shown {
 		g.Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Fill(ui.Rect{X: r.X + 3, Y: r.Y + r.H/2 - 20, W: 4, H: 40}, ink, 2)
+			x := r.X + 3
+			if !left {
+				x = r.X + r.W - 7
+			}
+			p.Fill(ui.Rect{X: x, Y: r.Y + r.H/2 - 20, W: 4, H: 40}, ink, 2)
 		})
 	}
 }

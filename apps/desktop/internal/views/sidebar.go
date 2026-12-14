@@ -35,10 +35,30 @@ func sidebarWidth(w float32) float32 {
 	return float32(math.Round(float64(min(max(w*0.206, 256), 300))))
 }
 
+// The sidebar's dragged width stays in this room (D1026): never so narrow a title is a stub,
+// never so wide the task beside it is squeezed under sbTaskMin.
+const (
+	sbMinW    = 220
+	sbMaxW    = 440
+	sbTaskMin = 560
+)
+
+// sideW is the sidebar at a window w wide: the width the person dragged on this Mac, else the
+// window's own (D1026).
+func (a *App) sideW(w float32) float32 {
+	d := a.Local.SidebarWidth()
+	if d <= 0 {
+		return sidebarWidth(w)
+	}
+	return float32(math.Round(float64(max(sbMinW, min(d, sbMaxW, max(sbMinW, w-sbTaskMin))))))
+}
+
 // sidebarState is what this Mac holds while the sidebar is drawn.
 type sidebarState struct {
 	hidden    bool                // ⌃⌘S folded it beside an opened task (this Mac only)
 	shown     bool                // ⌃⌘S showed it where it folds by width
+	over      bool                // D1026: drawn as the sheet over a window too narrow for it beside
+	overAt    string              // the place the sheet opened over (it goes when that changes)
 	more      map[string]bool     // parts whose finished rows beyond five are open
 	todoAdd   string              // the part a new to-do is being written in ("" none)
 	todoDraft string              // its words
@@ -404,6 +424,10 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 			}
 			a.didLink(c, "rail-did")
 		})
+		// D1026: its right edge is the shared grip (drag, arrows, a double click puts it back).
+		if !a.oh.sb.over {
+			a.edgeGrip(c, "sb-grip", a.L.T("sidebar.resize"), false, w, sbMinW, sbMaxW, a.Local.SetSidebarWidth, func() { a.Local.SetSidebarWidth(0) })
+		}
 	})
 	a.sidebarDrop(c)
 }

@@ -38,6 +38,7 @@ var zhSidebar = Table{
 	"sidebar.paused":        "已暂停",
 	"sidebar.ended":         "已结束",
 	"sidebar.next.round":    "下一轮 %s",
+	"sidebar.resize":        "拖动改变任务栏宽度，双击恢复",
 }
 
 var enSidebar = Table{
@@ -73,6 +74,7 @@ var enSidebar = Table{
 	"sidebar.paused":        "Paused",
 	"sidebar.ended":         "Ended",
 	"sidebar.next.round":    "Next %s",
+	"sidebar.resize":        "Drag to resize the sidebar; double-click to reset",
 }
 
 func init() {
