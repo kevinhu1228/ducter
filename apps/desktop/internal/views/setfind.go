@@ -70,6 +70,15 @@ var setIndex = []setEntry{
 	{id: "add", tab: TabPartner, key: "loadout.add.title", alt: []string{"loadout.add.title.first"}},
 	{id: "key", tab: TabPartner, key: "key.settings.row", near: "loadout.add.title"},
 	{id: "handoff", tab: TabPartner, key: "handoff.row", near: "handoff.title", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.LimitHandoff) })},
+	// D1022: 小判断交给 / Quick calls go to, in 更多 wherever quick calls are made.
+	{id: "decide", tab: TabPartner, key: "decide.row", near: "partner.more", value: sfSet(func(a *App) string {
+		if a.S.Settings.Decide != nil && a.S.Settings.Decide.Jev {
+			return a.L.T("decide.pick.jev")
+		}
+		return a.L.T("decide.pick.model")
+	}), shown: func(a *App) bool {
+		return a.S.Settings != nil && a.S.Settings.Decide != nil && a.S.Settings.Decide.Offered
+	}},
 	{id: "talk", tab: TabPartner, key: "settings.talk.row", near: "partner.talk.title"},
 	{id: "records", tab: TabPartner, key: "records.look", near: "records.title"},
 	{id: "trust", tab: TabPartner, key: "partner.trust.title"},
@@ -130,10 +139,6 @@ var setIndex = []setEntry{
 	{id: "wecom", tab: TabChats, key: "chats.wecom"},
 	{id: "wechat", tab: TabChats, key: "chats.wechat"},
 	{id: "imessage", tab: TabChats, brand: "iMessage"},
-	// D969: drawn only while the home offers it (after E3).
-	{id: "decide", tab: TabChats, key: "decide.row", near: "decide.head", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.Decide != nil && a.S.Settings.Decide.Jev) }), shown: func(a *App) bool {
-		return a.S.Settings != nil && a.S.Settings.Decide != nil && a.S.Settings.Decide.Offered
-	}},
 	// 密码和银行卡 / Passwords & cards
 	{id: "signins", tab: TabAutofill, key: "af.signins"},
 	{id: "cards", tab: TabAutofill, key: "af.cards"},

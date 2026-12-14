@@ -109,7 +109,7 @@ test("no Auto takes work from others: silence with no read at all (the turn coul
   expect(others()).toEqual([]);
 });
 
-test("Settings: the Jev row is offered only for the E3 test; the key goes to its own file, never settings.json, the Log or the view", async () => {
+test("Settings: the quick-calls row is offered where quick calls are made (or for the E3 test); the key goes to its own file, never settings.json, the Log or the view", async () => {
   const t = tempDir();
   stops.push(t.cleanup);
   const was = process.env.DUCTER_DECIDE_JEV;
@@ -133,11 +133,30 @@ test("Settings: the Jev row is offered only for the E3 test; the key goes to its
   expect(JSON.stringify(core.settings.get())).not.toContain(KEY);
   expect(readFileSync(join(t.dir, "settings.json"), "utf8")).not.toContain(KEY);
   expect(JSON.stringify(core.log.read({ limit: 1000 }))).not.toContain(KEY);
-  // Withdrawn (the row hidden again): the port goes back to the person's own model at once.
+  // D1022: once on, the row stays (so it can be turned off) and Jev keeps reading, gate or not.
   delete process.env.DUCTER_DECIDE_JEV;
-  expect(core.settings.decideJev()).toBe(false);
+  expect(core.settings.get().decide).toEqual({ jev: true, key: true, offered: true });
+  expect(core.settings.decideJev()).toBe(true);
   process.env.DUCTER_DECIDE_JEV = "1";
   // An empty paste clears the key and turns Jev off.
   core.settings.set({ decide: { key: "" } });
   expect(core.settings.get().decide).toEqual({ jev: false, key: false, offered: true });
+});
+
+test("D1022: the quick-calls row shows wherever quick calls are made, with no gate", async () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const was = process.env.DUCTER_DECIDE_JEV;
+  stops.push(() => void (was === undefined ? delete process.env.DUCTER_DECIDE_JEV : (process.env.DUCTER_DECIDE_JEV = was)));
+  delete process.env.DUCTER_DECIDE_JEV;
+  const { openSettings } = await import("../src/settings.ts");
+  const { openLog } = await import("../src/log.ts");
+  const { openPushStore } = await import("../src/push.ts");
+  let used = false;
+  const log = openLog({ path: join(t.dir, "log.db"), persona: "p" });
+  stops.push(() => log.close());
+  const s = openSettings({ dataDir: t.dir, log, push: openPushStore(t.dir), persona: { name: "Ducter", identity: "" }, env: {}, decideUsed: () => used });
+  expect(s.get().decide).toBeUndefined();
+  used = true; // a chat app linked, or a second partner
+  expect(s.get().decide).toEqual({ jev: false, key: false, offered: true });
 });

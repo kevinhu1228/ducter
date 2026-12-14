@@ -123,6 +123,11 @@ func moved(before, after map[string]ui.Rect) []string {
 	}
 	for k := range after {
 		if _, ok := before[k]; !ok {
+			// D1023: a row's ⋯ revealed in place, laid over its time (the boxes around it are still
+			// compared above, so a reveal that pushed anything is still caught).
+			if strings.HasPrefix(k, fmt.Sprintf("%v:", ui.RoleMenuButton)) {
+				continue
+			}
 			out = append(out, "came "+k)
 		}
 	}

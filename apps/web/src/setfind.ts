@@ -63,6 +63,8 @@ export const SET_INDEX: SetEntry[] = [
   { id: "add", page: "partner", key: "loadout.add.title", alt: ["loadout.add.title.first"] },
   { id: "key", page: "partner", key: "key.settings.row", near: "loadout.add.title" },
   { id: "handoff", page: "partner", key: "handoff.row", near: "handoff.title", value: () => (S() ? onOff(S()!.limitHandoff) : "") },
+  // D1022: 小判断交给 / Quick calls go to, in 更多 wherever quick calls are made.
+  { id: "decide", page: "partner", key: "decide.row", near: "partner.more", value: () => (S()?.decide ? t(S()!.decide!.jev ? "decide.pick.jev" : "decide.pick.model") : ""), shown: () => !!S()?.decide?.offered },
   { id: "talk", page: "partner", key: "settings.talk.row", near: "partner.talk.title", value: () => (!S() ? "" : S()!.language === "auto" ? t("partner.talk.auto") : autonym(S()!.language)) },
   { id: "records", page: "partner", key: "records.look", near: "records.title" },
   { id: "trust", page: "partner", key: "partner.trust.title" },
@@ -117,7 +119,6 @@ export const SET_INDEX: SetEntry[] = [
   { id: "wechat", page: "chats", key: "chats.wechat" },
   { id: "imessage", page: "chats", brand: "iMessage" },
   // D969: drawn only while the home offers it (after E3).
-  { id: "decide", page: "chats", key: "decide.row", near: "decide.head", value: () => (S()?.decide ? onOff(!!S()!.decide!.jev) : ""), shown: () => !!S()?.decide?.offered },
   // 密码和银行卡 / Passwords & cards
   { id: "signins", page: "autofill", key: "af.signins" },
   { id: "cards", page: "autofill", key: "af.cards" },

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.1.222 - 2026-12-14
+
+<!-- whats-new
+zh: 正在做的排在最前；Auto 等一会儿没人反对就照做
+en: In progress comes first; an Auto goes ahead if nobody objects in time
+zh: 在 Slack 里交代的事，要你确认时就在同一个线程里问
+en: When a Slack ask needs your yes, it asks in that same thread
+-->
+
+**Tasks**
+- 任务 / Tasks now shows what is in progress first. A task you spoke into yourself is yours, even if a helper started it, so it no longer folds away under that helper.
+- Every action on a sidebar row is in sight: rename, delete a group (its tasks stay), and a field you opened can always be left with Cancel or Escape.
+- On the Mac the sidebar stays where you put it: drag it to the width you like, and it stays there in a narrow window too.
+
+**Autos**
+- 例行 is now called an Auto everywhere: one word for work Ducter keeps doing by itself.
+- An Auto can ask with a time on it: if nobody says wait within that many minutes, it goes ahead with the default it named. It does this only where its own file says silence is enough.
+- What an Auto may change is part of its settings, and changing it waits for your Go.
+- When an Auto finishes a round, the notification opens the conversation where your partner said it.
+- An Auto moved into a skill folder keeps the computer and agent it ran with.
+- A file a task made opens straight from its card, without loading it twice.
+
+**Chat apps and partners**
+- When you ask your partner for something in Slack and it needs your yes, the question now comes in that same thread, not in your direct messages. Tap Go or Hold there, or just reply 好. Only your own tap counts, even in a shared channel. Something that can't be undone, like filing an issue for you, is answered there too, unless it carries a draft or file you should see in Ducter first.
+- A new conversation in a direct message is read for which partner it is meant for. The quick model calls this uses have one place in Settings, under your partners.
+- A second partner's own tools, such as making a small app, now work when you ask it. Thanks to kikko-me.
+- A fresh task session starts with its tools ready and sends its message in one piece.
+
 ## 0.1.221 - 2026-12-14
 
 <!-- whats-new

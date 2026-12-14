@@ -114,6 +114,23 @@ func (l *Local) SetBeside(ids []string) {
 	l.save()
 }
 
+// SidebarWidth is the sidebar's dragged width, or 0 (D1026).
+func (l *Local) SidebarWidth() float32 {
+	if l == nil {
+		return 0
+	}
+	return l.st.SidebarWidth
+}
+
+// SetSidebarWidth keeps the sidebar's width; 0 goes back to the window's own.
+func (l *Local) SetSidebarWidth(w float32) {
+	if l == nil || l.st.SidebarWidth == w {
+		return
+	}
+	l.st.SidebarWidth = w
+	l.save()
+}
+
 // SetBenchWidth keeps the workbench's width.
 func (l *Local) SetBenchWidth(w float32) {
 	if l == nil {

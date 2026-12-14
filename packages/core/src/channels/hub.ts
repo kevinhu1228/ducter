@@ -49,6 +49,7 @@ import { createTelegram, isTelegramToken } from "./telegram.ts";
 import { createWechat, wechatLogin, WECHAT_API, type WechatLogin } from "./wechat.ts";
 import { qrRows } from "../devices.ts";
 import type { MentionRead } from "../mention-read.ts";
+import { ROUTE_QUIET_MS, type RouteTo } from "../route-read.ts";
 
 /** The chat apps' own names, for the mention read's prompt. */
 const APP_LABEL: Partial<Record<ChannelKind, string>> = { slack: "Slack", feishu: "Feishu", telegram: "Telegram", dingtalk: "DingTalk", wecom: "WeCom", wechat: "WeChat" };
@@ -161,6 +162,8 @@ export interface ChannelDeps {
   /** D969: a teammate's @, read through the decision port before a partner turn
    *  (core's mention-read.ts). Absent: every teammate's @ is the partner's to judge (D837). */
   teammate?: MentionRead;
+  /** D1022: whom the person's own unaddressed words in a DM are for, read when a new conversation starts there. */
+  route?: import("../route-read.ts").RouteRead;
   /** Tests: the adapters against fakes. */
   make?: (kind: ChannelKind, rec: ChannelRec, store: ChannelStore) => Channel;
   sleep?: (ms: number) => Promise<void>;
@@ -243,13 +246,18 @@ export interface ChannelBinding {
 const BINDABLE = new Set<ChannelKind>(["slack", "feishu"]);
 
 /** research/79 §6: which cards a chat app may answer with a button. */
-export function cardPolicy(d: Bodies["decision"]): Policy {
+export function cardPolicy(d: Bodies["decision"], o: { turn?: boolean } = {}): Policy {
   // D837: a teammate's ask to hand work to an Auto: Take it / Not now (and Always take from
   // {name}) are safe here — the record is one like any hand-off, bound by the Auto's own file.
   if (d.handFrom) return "buttons";
   if (d.pay || d.key || d.copyKey || d.fill || d.signIn || d.checkout) return "never"; // D436: paying is in the live view
   // D505 (rev.): where a sign-in happens widens access to their Chrome: answered in Ducter itself (and 我在这里登录 opens a live view).
-  if (!d.reversible || d.signInWhere || d.phone || d.computer || d.handset || d.call || d.cal || d.anywhere || d.memPlugin || d.asker || d.trust || d.findId) return "open";
+  if (d.signInWhere || d.phone || d.computer || d.handset || d.call || d.cal || d.anywhere || d.memPlugin || d.asker || d.trust || d.findId) return "open";
+  // D1033: a step that can't be undone, asked in a turn the person started in this chat, is
+  // answered there: their tap is checked as theirs, as the app's is. Raised on its own: in Ducter.
+  // What only Ducter's card shows (a draft, a file, a rule's change, a setting, a hand-over) is read there.
+  const more = d.record || d.media || d.partnerDraft || d.write || d.rulePr || d.handover || d.keep || d.setting || d.moveIn || d.bring;
+  if (!d.reversible) return o.turn && !more ? "buttons" : "open";
   return "buttons";
 }
 
@@ -262,6 +270,8 @@ interface Live {
 interface Card {
   kind: ChannelKind;
   chat: string;
+  /** D1033: the thread of the @-mention whose turn asked it; the card is said and settled there. */
+  thread?: string;
   ids: string[];
   words: string;
   policy: Policy;
@@ -428,6 +438,8 @@ export function createChannels(deps: ChannelDeps): Channels {
   /** The partner each chat app's thread is with: the one the person last addressed, chose or was
    *  handed; it stays until they change it (D649), across a restart, never a quiet fall-back. */
   const withOf = new Map<ChannelKind, { id: string; at: number }>();
+  /** D1022: a DM's partner being read now, for words that arrive meanwhile. */
+  const routing = new Map<ChannelKind, Promise<RouteTo>>();
   // What the store kept from before this run: the thread is where the person left it.
   for (const kind of CHANNEL_KINDS) {
     const rec = store.get(kind)?.with;
@@ -1037,11 +1049,11 @@ export function createChannels(deps: ChannelDeps): Channels {
     return b && "url" in b ? `\n\n${W.openAt(b.url)}` : `\n\n${W.open()}`;
   };
 
-  const sendCard = (kind: ChannelKind, d: Bodies["decision"], said: string, seq: number, mode: Route["mode"], who: string = DEFAULT_PARTNER) => {
-    const policy = cardPolicy(d);
+  const sendCard = (kind: ChannelKind, d: Bodies["decision"], said: string, seq: number, r: Route, who: string = DEFAULT_PARTNER) => {
+    const policy = cardPolicy(d, { turn: r.mode === "turn" });
     const acc = linkedOf(kind);
     if (!acc || cards.has(d.decisionId)) return;
-    const card: Card = { kind, chat: acc.chat, ids: [], words: said, policy, at: clock.now() };
+    const card: Card = { kind, chat: r.chat ?? acc.chat, ...(r.thread ? { thread: r.thread } : {}), ids: [], words: said, policy, at: clock.now() };
     cards.set(d.decisionId, card);
     let text: string;
     let buttons: OutButton[];
@@ -1069,7 +1081,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       buttons = [{ label: W.go(d.goLabel), data: tapData("go", d.decisionId), style: "primary" }, ...(second ? [second] : []), { label: W.hold(), data: tapData("hold", d.decisionId) }];
     }
     text += hintOf(kind);
-    void say(kind, text, { buttons, seq, who }).then((ids) => {
+    void say(kind, text, { buttons, seq, who, ...(r.chat ? { chat: r.chat } : {}), ...(r.thread ? { replyTo: r.thread } : {}) }).then((ids) => {
       card.ids = ids;
       // Settled while it was on its way: show the end state at once.
       if (!decisions.isPending(d.decisionId)) settleCard(d.decisionId);
@@ -1099,7 +1111,11 @@ export function createChannels(deps: ChannelDeps): Channels {
     let route: Route | undefined;
     const place = placeNow();
     // Asked during a turn that is still now: where it started (an app's turn: not mirrored).
-    if (lastUser && clock.now() - lastUser.at < TURN_MS) route = lastUser.via && reach(lastUser.via) ? { kind: lastUser.via, mode: "turn" } : undefined;
+    // D1033: in the thread of the @-mention that started it, as the turn's words are.
+    if (lastUser && clock.now() - lastUser.at < TURN_MS) {
+      const at = mentionOf.get(lastUser.seq);
+      route = lastUser.via && reach(lastUser.via) ? { kind: lastUser.via, mode: "turn", ...(at ? { chat: at.chat, thread: at.thread } : {}) } : undefined;
+    }
     else if (place) route = { kind: place, mode: "own" };
     if (!route || (route.mode === "own" && deps.notifyOff?.())) return;
     const r = route;
@@ -1108,7 +1124,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       const w = words.get(d.decisionId);
       if (w) clock.clearTimeout(w.timer), words.delete(d.decisionId);
       if (!decisions.isPending(d.decisionId)) return;
-      const run = () => sendCard(r.kind, d, said, e.seq, r.mode, whoseOf(e.stream));
+      const run = () => sendCard(r.kind, d, said, e.seq, r, whoseOf(e.stream));
       if (r.mode === "own") own(run, d.decisionId);
       else run();
     };
@@ -1392,10 +1408,12 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (kind === "telegram" && /^\/start\b/.test(text)) return; // Telegram's own start, not words
     // A typed 好 / 先等等 answers the one open card with buttons, as its button would. With two or
     // more open it answers none: the words go to the partner, who asks which (D912).
-    if (!m.forwarded && !m.files?.length && !m.replyTo && !m.externalQuote) {
+    // D1033: in a thread, the card that thread holds (a reply there is not a quote of something else).
+    const inThread = (c: Card) => (m.replyTo ? c.chat === m.chat && c.thread === m.replyTo : !c.thread);
+    if (!m.forwarded && !m.files?.length && !m.externalQuote && (!m.replyTo || [...cards.values()].some(inThread))) {
       const goWord = GO_WORDS.test(text) ? "go" : HOLD_WORDS.test(text) ? "hold" : undefined;
       if (goWord) {
-        const open = [...cards].filter(([id, c]) => c.kind === kind && c.policy === "buttons" && clock.now() - c.at < GO_WORD_MS && decisions.isPending(id));
+        const open = [...cards].filter(([id, c]) => c.kind === kind && inThread(c) && c.policy === "buttons" && clock.now() - c.at < GO_WORD_MS && decisions.isPending(id));
         if (open.length === 1) return decideFromChat(kind, open[0]![0], goWord);
       }
     }
@@ -1426,13 +1444,37 @@ export function createChannels(deps: ChannelDeps): Channels {
     // D516: which partner the words are for: the one whose message they reply to, else the one
     // named at their start, else the one the person is talking with here, else the default.
     let to = DEFAULT_PARTNER;
+    let routed: Bodies["user_msg"]["routed"];
     if (many() && threadTs) {
       // D571: a channel thread is its own: a name at the start, else the partner it is with, else the default.
       to = (m.forwarded ? undefined : addressed(text)) ?? (known && partnerList().some((p) => p.id === known.with) ? known.with : DEFAULT_PARTNER);
     } else if (many()) {
       const replied = replySeq !== undefined ? log.read({ fromSeq: replySeq, limit: 1 })[0] : undefined;
       const cur = withOf.get(kind);
-      to = (replied?.seq === replySeq && replied ? whoseOf(replied.stream) : undefined) ?? (m.forwarded ? undefined : addressed(text)) ?? (cur && still(cur.id) ? cur.id : DEFAULT_PARTNER);
+      const ruled = (replied?.seq === replySeq && replied ? whoseOf(replied.stream) : undefined) ?? (m.forwarded ? undefined : addressed(text));
+      to = ruled ?? (cur && still(cur.id) ? cur.id : DEFAULT_PARTNER);
+      // D1022: no reply and no name: when the DM has been quiet long enough for this to start a new
+      // conversation, whom it is for is read (the partner it was with is the fallback). Within a
+      // conversation the partner stays, and one given words meant for another passes them.
+      // Words that arrive while it is read go where the read puts the first (one conversation).
+      const quietMs = cur ? clock.now() - cur.at : undefined;
+      const reading = routing.get(kind);
+      if (!ruled && reading) {
+        const r = await reading;
+        if (accountKey(kind) !== account) return void seenIds.delete(clientId);
+        if (still(r.to)) to = r.to;
+      } else if (!ruled && deps.route && text && (quietMs === undefined || quietMs >= ROUTE_QUIET_MS)) {
+        const was = to;
+        const read = deps.route({ kind, text, current: was, ...(quietMs !== undefined ? { quietMs } : {}) }).catch(() => ({ to: was }) as RouteTo);
+        routing.set(kind, read);
+        const r = await read.finally(() => routing.get(kind) === read && routing.delete(kind));
+        if (accountKey(kind) !== account) return void seenIds.delete(clientId);
+        if (still(r.to) && (r.to !== was || r.auto)) {
+          to = r.to;
+          routed = { ...(r.to !== was ? { from: was } : {}), ...(r.auto ? { keep: r.auto } : {}) };
+          note(kind, `read as for ${r.to}${r.auto ? ` (the Auto ${r.auto.id})` : ""}${r.to !== was ? `, not ${was}` : ""}`);
+        }
+      }
       // The person's words keep the thread where it is, or move it by name or by a reply (D649):
       // written down, so a restart doesn't hand them back to the default.
       setThread(kind, to);
@@ -1446,7 +1488,7 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (accountKey(kind) !== account) return void seenIds.delete(clientId);
     fromChat++;
     try {
-      const e = logUserMessage(log, decisions, { text, clientId, media, ...(externalQuote ? { externalQuote } : {}), ...(reply ? { reply } : {}), via: kind, ...(m.forwarded ? { forwarded: m.forwarded } : {}), ...(before ? { thread: before } : {}), ...(to !== DEFAULT_PARTNER ? { stream: channelOf(to) } : {}) });
+      const e = logUserMessage(log, decisions, { text, clientId, media, ...(externalQuote ? { externalQuote } : {}), ...(reply ? { reply } : {}), via: kind, ...(m.forwarded ? { forwarded: m.forwarded } : {}), ...(before ? { thread: before } : {}), ...(routed ? { routed } : {}), ...(to !== DEFAULT_PARTNER ? { stream: channelOf(to) } : {}) });
       mapMessageRef(kind, m.chat, m.id, e.seq, account);
       // D531: its answer goes in a thread under the mention (or in the thread it was made in).
       // D571: and the thread is one it answers in from now on: the person's replies there need no @.
@@ -1479,7 +1521,7 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (!m) return void ch.answerTap(t).catch(() => {});
     const id = m[2]!;
     const d = decisions.get(id);
-    if (!d || cardPolicy(d) !== "buttons") return void ch.answerTap(t).catch(() => {});
+    if (!d || (cards.get(id)?.policy ?? cardPolicy(d)) !== "buttons") return void ch.answerTap(t).catch(() => {});
     if (!decisions.isPending(id)) {
       await ch.answerTap(t, W.already()).catch(() => {});
       settleCard(id);

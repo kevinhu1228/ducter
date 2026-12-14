@@ -281,10 +281,13 @@ the message's words.
 
 - **Backends.** The person's cheapest model through the harness (`judgeModel`, `createHarnessAsk`) by
   default. Jev (TypeSafe's `systemone`, `packages/core/src/jev.ts`) is opt-in with the person's own key,
-  kept at `<home>/decide/jev.key` (0600); it is offered only once E3 passes.
-- **What it may decide.** What a message asks: work or not, which Auto, or nothing. Never who wrote it,
-  who was addressed, which partner, whose thread or whose yes: those stay rules (§Safety).
-- **Users today:** the Auto's door read and a teammate's @ in a group (`channels.md` §20).
+  kept at `<home>/decide/jev.key` (0600); a preview until E3 passes. Set in 伙伴 › 更多 › 小判断 /
+  Partner › More › Quick calls (D1022).
+- **What it may decide.** What a message asks or is about: work or not, which Auto, nothing, or (D1022)
+  which partner a DM's new conversation is for. Never who wrote it, who was addressed by a name or a
+  reply, whose thread or whose yes: those stay rules (§Safety).
+- **Users today:** the Auto's door read, a teammate's @ in a group (`channels.md` §20), D1018's thread
+  answer, and whom a DM's new conversation is for (`route-read.ts`, `channels.md` §10).
 
 ## Waits (principle 16)
 

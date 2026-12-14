@@ -217,3 +217,14 @@ export function Said(p: { k: string; in?: boolean }) {
     </div>
   );
 }
+
+/** A field inside a settings group (a chat app's token, a TypeSafe key): its label over it, a password
+ *  input unless `secret` is false. Shared by Chat apps and Partner › More (D1022). */
+export function GField(p: { id: string; label: string; value: string; placeholder: string; onInput: (v: string) => void; wrong?: boolean; secret?: boolean }) {
+  return (
+    <label class="acct-field chat-field" for={p.id}>
+      <span>{p.label}</span>
+      <input id={p.id} class={p.wrong ? "wrong" : undefined} type={p.secret === false ? "text" : "password"} autocomplete="off" spellcheck={false} placeholder={p.placeholder} value={p.value} onInput={(e) => p.onInput((e.target as HTMLInputElement).value)} />
+    </label>
+  );
+}

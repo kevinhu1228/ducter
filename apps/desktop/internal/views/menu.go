@@ -41,12 +41,19 @@ func (a *App) menuText(c *ui.Context, key, label string, build func(m *ui.Menu))
 
 // menuMark is the one ⋯ that opens the clay menu (D421) for a row or a tile that has more than the
 // menu's own opener (a project's rename/merge/hide/pin). It is drawn by the set, never by a view.
-func (a *App) menuMark(c *ui.Context, key, label string, size float32, build func(m *ui.Menu)) ui.Element {
+// open, when given, is the menu's open state the caller keeps (a ⋯ shown only
+// under the pointer stays while its menu is open, D1023).
+func (a *App) menuMark(c *ui.Context, key, label string, size float32, build func(m *ui.Menu), open ...*bool) ui.Element {
 	t := a.T
 	b := ui.Box(c.Key("mm:"+key)).Size(size, size).Radius(a.buttonRadius(size)).Label(label).Tooltip(label).
 		Role(ui.RoleButton).Cursor(ui.CursorPointer).Focusable().Shrink(0)
 	fg := a.buttonLook(c, b, btnText, size, t.Surface)
 	b.Draw(drawMore(fg))
+	if len(open) > 0 && open[0] != nil {
+		o := ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd, Panel: a.menuPanel, Item: a.menuItemRow, Open: open[0]}
+		a.inMenuTheme(c, func() { b.PopoverMenuButton(build, o) })
+		return b
+	}
 	a.menuButton(c, b, build)
 	return b
 }

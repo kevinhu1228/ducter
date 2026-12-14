@@ -8,6 +8,7 @@ import { PARTNER_RESERVE } from "@ducter/protocol/src/loadout.ts";
 import { useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { Coin } from "./coin.tsx";
+import { DecideRows, decideState } from "./quick-calls.tsx";
 import { AddRow, Btn, DangerButton, OpenRow, Seg, Switch, Toggle } from "./controls.tsx";
 import { Select } from "./menu.tsx";
 import { KeyCard } from "./first-words.tsx";
@@ -906,6 +907,18 @@ export function MoreTier(p: { peers?: boolean }) {
           <div class="g-block">
             <HandoffRows />
           </div>
+        )}
+        {/* D1022: 小判断交给 / Quick calls go to: which model reads the small calls (whom a DM is for, an @ for
+            an Auto, a thread's yes), wherever they are made (a chat app linked, or several partners). */}
+        {A.settings?.decide?.offered && (
+          <>
+            <OpenRow tile={undefined} end title={t("decide.row")} line={decideState()} open={isOpen("decide")} onClick={() => toggle("decide")} />
+            {isOpen("decide") && (
+              <div class="g-block">
+                <DecideRows />
+              </div>
+            )}
+          </>
         )}
         <OpenRow tile={undefined} end title={t("records.title")} line={recordsLine} open={isOpen("records")} onClick={() => toggle("records")} />
         {isOpen("records") && (
