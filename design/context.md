@@ -60,6 +60,12 @@ API key when the harness asks for it, Codex thread-cached, 55 minutes when unkno
 cache signals and the cost comparison are not built in the turn path; the cost rule below is
 replayed offline from the Log (D766, "The re-cut replay").
 
+A rebuild must land well under the re-cut, or every turn re-cuts (D1024, live: 35 a day). The
+digests take at most a fifth of the re-cut: the newest whole, older ones their heading and topics,
+then their heading, then one line of their range and ids; the Log keeps every word. A fresh
+session's first turn waits for Ducter's own tools to connect (Codex starts them in the
+background and leaves a server still starting out of that turn).
+
 The design:
 
 - Estimate P(warm) from the last request time, the TTL, and harness signals (Claude Code
