@@ -4047,12 +4047,18 @@ class AppState {
     // push, a link): the list is no page of its own, so back never bounces into it.
     if (hash !== "#partners") this.partnersOpen = false;
     // D497: a push about another partner's own question names it first: #p=<partner>/d=<id>.
-    const pm = /^#p=([^/]{1,64})\/(.+)$/.exec(hash);
+    // D1031 (#736): #p=<partner>/ alone is that partner's conversation (an Auto's round said there).
+    const pm = /^#p=([^/]{1,64})\/(.*)$/.exec(hash);
     if (pm) {
       const id = decodeURIComponent(pm[1]!);
-      hash = `#${pm[2]}`;
+      hash = pm[2] ? `#${pm[2]}` : "";
       if (this.partners) this.switchPartner(id);
       else if (id !== this.partnerShown) savePartner((this.partnerShown = id)); // before the first hello
+      if (!hash) {
+        history.replaceState(null, "", location.pathname);
+        this.route = { name: "conv" };
+        return this.changed();
+      }
     }
     const task = /^#task=(.+)$/.exec(hash);
     const d = /^#d=(.+)$/.exec(hash);

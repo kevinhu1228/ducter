@@ -872,6 +872,9 @@ func (a *App) shortcuts(c *ui.Context) {
 	case a.Route == RouteConversation && c.Shortcut(ui.Cmd, ui.KeyDown):
 		a.ToLatest() // D254: to the newest message
 	case c.Shortcut(0, ui.KeyEscape):
+		if a.sbEsc() {
+			break // D1023: a sidebar field written in place closes, as it was
+		}
 		if a.closePops() {
 			break // D534: Esc closes a composer's @ or / list first, and nothing else
 		}

@@ -508,7 +508,7 @@ export interface Bodies {
   // via "imessage" (D277): through the Mac app's iMessage bridge.
   // app (D405): words about one of the person's apps (typed in its sheet), or the app's own ask (app.ask).
   // passed (D486): the person's words, said to another partner and passed on by it (that partner's id).
-  user_msg: { text: string; clientId?: string; media?: MediaRef[]; reply?: ReplyRef; /** A chat-app quote not resolved to a Log reply: outside data, with its own media. */ externalQuote?: { title?: string; text?: string; media?: MediaRef[] }; via?: ChannelKind | "imessage" | "share"; /** D876: said aloud in a hands-free talk (放手说): the reply is heard, not read. */ spoken?: true; /** Hold-to-talk dictation made (some of) these words: a name may be misheard as a like-sounding one. */ dictated?: true; /** D652: the memory id the person's own 这条不对 tap named, carried to the partner. */ corrects?: string; /** D537: through the phone's share sheet: where the shared thing begins in text, and from which app. */ shared?: import("./share.ts").SharedFrom; forwarded?: { from?: string }; /** D580: the chat-app thread these words were written in, before them (outside data). */ thread?: ChatThread; app?: AppRef; passed?: { from: string; /** D649: the chat app this turn came from, and which of the person's messages it was. */ via?: ChannelKind; seq?: number; /** A link that opens the person's message in that chat app (its thread), where the app has one. */ link?: string }; /** D511: typed on a Keep's page: about that Keep. D946: `rule`, the rule that stopped its run, when the person pressed 改这条规则 / Change this rule on that card. */ keep?: { id: string; title: string; rule?: import("./auto-stop.ts").AutoStop }; /** D534: what the person referred to with @ or /, as the home resolved it. */ refs?: import("./mentions.ts").HeldRef[]; /** D704 (#294): the pins the person pointed at in the app, as the home cleaned them; the partner reads them fenced. */ points?: import("./app-point.ts").AppPoint[]; /** #307 (D737): the parts of earlier messages the person quoted, each with its note, in the order made (quote.ts); never an answer. */ quotes?: import("./quote.ts").QuoteRef[]; /** D943: came through the CLI (`ducter say`), a path another program may use on the person's behalf: never their own words for a standing go. */ relayed?: "cli" };
+  user_msg: { text: string; clientId?: string; media?: MediaRef[]; reply?: ReplyRef; /** A chat-app quote not resolved to a Log reply: outside data, with its own media. */ externalQuote?: { title?: string; text?: string; media?: MediaRef[] }; via?: ChannelKind | "imessage" | "share"; /** D876: said aloud in a hands-free talk (放手说): the reply is heard, not read. */ spoken?: true; /** Hold-to-talk dictation made (some of) these words: a name may be misheard as a like-sounding one. */ dictated?: true; /** D652: the memory id the person's own 这条不对 tap named, carried to the partner. */ corrects?: string; /** D537: through the phone's share sheet: where the shared thing begins in text, and from which app. */ shared?: import("./share.ts").SharedFrom; forwarded?: { from?: string }; /** D580: the chat-app thread these words were written in, before them (outside data). */ thread?: ChatThread; app?: AppRef; passed?: { from: string; /** D649: the chat app this turn came from, and which of the person's messages it was. */ via?: ChannelKind; seq?: number; /** A link that opens the person's message in that chat app (its thread), where the app has one. */ link?: string }; /** D511: typed on a Keep's page: about that Keep. D946: `rule`, the rule that stopped its run, when the person pressed 改这条规则 / Change this rule on that card. */ keep?: { id: string; title: string; rule?: import("./auto-stop.ts").AutoStop }; /** D534: what the person referred to with @ or /, as the home resolved it. */ refs?: import("./mentions.ts").HeldRef[]; /** D704 (#294): the pins the person pointed at in the app, as the home cleaned them; the partner reads them fenced. */ points?: import("./app-point.ts").AppPoint[]; /** #307 (D737): the parts of earlier messages the person quoted, each with its note, in the order made (quote.ts); never an answer. */ quotes?: import("./quote.ts").QuoteRef[]; /** D943: came through the CLI (`ducter say`), a path another program may use on the person's behalf: never their own words for a standing go. */ relayed?: "cli"; /** D1022: a chat app's DM words read as for this partner when a new conversation started there: `from`, the partner the DM was with before; `keep`, the Auto it keeps that they read as about. Set by code only. */ routed?: { from?: string; keep?: { id: string; title: string } } };
   // decisionId: a task's question said in the partner's own words (D129); clients show it as
   // that decision's question, not as a message of its own.
   // media (D206): what a task showed, relayed with the partner's words about it.
@@ -1288,7 +1288,7 @@ export interface Bodies {
   // whether it fell back to today's behaviour (and why). Never the words read. On the "looks"
   // stream, never shown; the replay and `ducter usage` read it.
   decide_read: {
-    door: "door" | "mention" | "answer";
+    door: "door" | "mention" | "answer" | "route";
     backend: "model" | "jev" | "none";
     model?: string;
     /** The question's id (its wording's version), so a change of wording splits the measurements. */
@@ -4074,10 +4074,10 @@ export interface Settings {
    */
   folderPaths?: Record<string, string>;
   /**
-   * D969: 用 Jev 判断 / Decide with Jev, the decision port's opt-in backend at the
-   * chat-app doors. jev: the switch (off: the person's own cheapest model decides); key: whether
-   * the person's own TypeSafe key is set (the key itself never leaves the home); offered: the home
-   * shows the row (absent until the E3 test passes: DUCTER_DECIDE_JEV=1 shows it for that test).
+   * D969, D1022: 小判断 / Quick calls, the decision port's backend. jev: Jev makes them (off: the
+   * person's own cheapest model); key: whether the person's own TypeSafe key is set (the key itself
+   * never leaves the home); offered: the home shows the row (quick calls are made here: a chat app
+   * linked or several partners; or Jev is on; DUCTER_DECIDE_JEV=1 for the E3 test).
    */
   decide?: DecideSettings;
 }

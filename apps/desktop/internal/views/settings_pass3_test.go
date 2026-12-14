@@ -147,6 +147,12 @@ func paneGeometry(tt *ui.Tester, w float32) []string {
 	var boxes []box
 	seen := map[string]bool{}
 	var bad []string
+	// A resizable edge's name is for a screen reader: it is no text a person sees (D1026).
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleSeparator {
+			seen[a.Name] = true
+		}
+	}
 	for _, s := range tt.Texts() {
 		if strings.TrimSpace(s) == "" || seen[s] {
 			continue

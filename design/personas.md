@@ -40,7 +40,7 @@ one's conversation.
 | Accounts (connections), keys, subscriptions | yes: they are the person's; read once per home for proactive help, one budget (D958) | **它能用的账号 / Accounts it can use**: all by default; a partner others can talk to starts with none (D958 phase 3, owed) |
 | 不用问我的 / Without asking (kept goes, D413, D774) | yes: one list, the person's; any partner keeps one from the person's own words to it, and a kept go covers a write whichever partner stages it (D792, #384) | answering a task's ask under a kept go (D499) and the goes listed for a task: its own tasks only |
 | Settings | notifications, quiet hours, look and sound, devices; **默认用什么想事情 / What partners think with by default** (D536) | its name, look, what it looks after (D486); what it thinks with when the person gives it its own (D536); later its own talk and memory switches |
-| Chat apps (Telegram, Slack, WeChat, Feishu / Lark, iMessage) | one thread per chat app, the default's contact (D516) | who the person's words are for (a reply, its name first, the one the thread is with — kept until they change it — or a switch by asking); with several, every partner's words lead with its name |
+| Chat apps (Telegram, Slack, WeChat, Feishu / Lark, iMessage) | one thread per chat app, the default's contact (D516) | who the person's words are for (a reply, its name first, the one the thread is with within a conversation — D1022: a new conversation's first words are read for whom they are — or a switch by asking); with several, every partner's words lead with its name |
 | Notifications | one stream, one quiet hours | each says whose it is |
 
 **A Keep is its conversation's.** A Keep made from a partner's words records that partner as its
@@ -484,8 +484,9 @@ else the one the thread is with, else the default. **Asking for someone is switc
 聊」「切到小玛」「小玛呢」, or the name alone: the model judges it and the partner tool
 (`do=switch`) hands the thread over with the person's words and what the thread held, so that
 partner answers there first under its name, in plain words that Ducter posts there. **The thread
-stays with the person's choice until they change it**; there is no quiet 15-minute fall-back, and
-back to the default is the same way (「回到 Ducter」). Switching in the Mac or web app never moves a
+stays with the person's choice within a conversation** (D1022: after 30 quiet minutes, the first words
+with no name and no reply are read for whom they are, the partner it was with the fallback, and the one
+that answers carries its name), and back to the default is the same way (「回到 Ducter」). Switching in the Mac or web app never moves a
 chat-app thread. The first time the person writes with several partners, one line lists them and
 says how to switch, once per chat app. Every partner's asks and results reach the person's one
 place, with whose they are; the needs-you count stays the person's. iMessage, for now, speaks for the

@@ -803,6 +803,15 @@ func (a *App) moreGroup(c *ui.Context, st *protocol.Settings) {
 		if openOf("handoff") {
 			a.handoffRows(c, st)
 		}
+		// D1022: 小判断交给 / Quick calls go to (the web's MoreTier row), wherever quick calls are made.
+		if a.decideShown(st) {
+			if a.openRowEnd(c, "more-decide", nil, true, a.L.T("decide.row"), a.decideState(st), openOf("decide"), false) {
+				toggle("decide")
+			}
+			if openOf("decide") {
+				a.decideRows(c, st)
+			}
+		}
 		if f := a.S.First; f != nil {
 			if a.openRowEnd(c, "more-records", nil, true, a.L.T("records.title"), recordsNote, openOf("records"), false) {
 				toggle("records")

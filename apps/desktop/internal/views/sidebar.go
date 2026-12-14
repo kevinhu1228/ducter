@@ -35,15 +35,37 @@ func sidebarWidth(w float32) float32 {
 	return float32(math.Round(float64(min(max(w*0.206, 256), 300))))
 }
 
+// The sidebar's dragged width stays in this room (D1026): never so narrow a title is a stub,
+// never so wide the task beside it is squeezed under sbTaskMin.
+const (
+	sbMinW    = 220
+	sbMaxW    = 440
+	sbTaskMin = 560
+)
+
+// sideW is the sidebar at a window w wide: the width the person dragged on this Mac, else the
+// window's own (D1026).
+func (a *App) sideW(w float32) float32 {
+	d := a.Local.SidebarWidth()
+	if d <= 0 {
+		return sidebarWidth(w)
+	}
+	return float32(math.Round(float64(max(sbMinW, min(d, sbMaxW, max(sbMinW, w-sbTaskMin))))))
+}
+
 // sidebarState is what this Mac holds while the sidebar is drawn.
 type sidebarState struct {
 	hidden    bool                // ⌃⌘S folded it beside an opened task (this Mac only)
 	shown     bool                // ⌃⌘S showed it where it folds by width
+	over      bool                // D1026: drawn as the sheet over a window too narrow for it beside
+	overAt    string              // the place the sheet opened over (it goes when that changes)
 	more      map[string]bool     // parts whose finished rows beyond five are open
 	todoAdd   string              // the part a new to-do is being written in ("" none)
 	todoDraft string              // its words
 	todoEdit  string              // the to-do edited in place
 	editDraft string              // its words
+	rename    string              // the task renamed in place (D1023)
+	nameDraft string              // its new name
 	nameNext  string              // a task just grouped: its new group opens its name in place
 	firstPin  time.Time           // when the first pin said its one line
 	groupLens string              // a group's head narrowing the board ("" none)
@@ -54,6 +76,7 @@ type sidebarState struct {
 	undo      *protocol.TaskGroup // a group just taken apart, for 撤销 / Undo
 	tipSeen   bool                // the first pin's line has been shown on this Mac
 	fold      map[string]bool     // a fold the person asked for, shown at once until the home's sidebar agrees
+	menus     map[string]*bool    // each row's and head's ⋯ menu, open or not, so its ⋯ stays while it is
 }
 
 // sbItem is one row: a task, an Auto, a to-do, or a pinned group or project.
@@ -401,6 +424,10 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 			}
 			a.didLink(c, "rail-did")
 		})
+		// D1026: its right edge is the shared grip (drag, arrows, a double click puts it back).
+		if !a.oh.sb.over {
+			a.edgeGrip(c, "sb-grip", a.L.T("sidebar.resize"), false, w, sbMinW, sbMaxW, a.Local.SetSidebarWidth, func() { a.Local.SetSidebarWidth(0) })
+		}
 	})
 	a.sidebarDrop(c)
 }
@@ -519,31 +546,52 @@ func (a *App) sbFocus(in ui.Element, key string) {
 	}
 }
 
-// todoField writes a new to-do into a part.
-func (a *App) todoField(c *ui.Context, part string) {
+// sbInline is every field the sidebar opens in place (D1023): a new to-do, a
+// to-do's words, a group's or a task's name. Each closes the same ways: Enter
+// keeps it, Esc or its ✕ leaves it as it was, and a press anywhere else keeps
+// what was written (an empty field just closes), as Reminders and Finder do.
+func (a *App) sbInline(c *ui.Context, key, label string, v *string, placeholder string, keep func(text string), done func()) {
 	t := a.T
-	ui.Row(c.Key("todo-add:"+part)).Padding(t.S1, t.S2).Children(func() {
-		key := "todo-add:" + part
-		in := a.lineFieldW(c, "todo-add", a.L.T("sidebar.todo"), &a.oh.sb.todoDraft, a.L.T("sidebar.todo"), false, 0, func() {
-			text := strings.TrimSpace(a.oh.sb.todoDraft)
-			if text != "" {
-				f := protocol.SidebarFrame{T: "sidebar", Op: "todo_add", Text: text}
-				switch {
-				case strings.HasPrefix(part, "group:"):
-					f.GroupID = strings.TrimPrefix(part, "group:")
-				case strings.HasPrefix(part, "project:"):
-					f.ProjectKey = strings.TrimPrefix(part, "project:")
-				}
-				a.send(f)
-			}
-			a.oh.sb.todoAdd, a.oh.sb.todoDraft = "", ""
-		})
+	row := ui.Row(c.Key("inline:"+key)).Gap(t.S1).AlignItems(ui.Center).Padding(t.S1, t.S2)
+	closed := false
+	finish := func(save bool) {
+		if closed {
+			return
+		}
+		closed = true
+		if text := strings.TrimSpace(*v); save && text != "" {
+			keep(text)
+		}
+		*v = ""
+		a.oh.sb.focusFor = ""
+		done()
+	}
+	row.Children(func() {
+		in := a.lineFieldW(c, "sbf:"+key, label, v, placeholder, false, 0, func() { finish(true) })
 		in.Grow(1)
 		a.sbFocus(in, key)
-		if in.Focused() && c.Shortcut(0, ui.KeyEscape) {
-			a.oh.sb.todoAdd, a.oh.sb.todoDraft = "", ""
+		cancel := a.L.T("sidebar.field.cancel")
+		if a.iconButtonTip(c, "sbx:"+key, cancel, cancel+" (Esc)", 20, btnText, drawCrossSmall) {
+			finish(false)
 		}
 	})
+	if row.PressedOutside() {
+		finish(true)
+	}
+}
+
+// todoField writes a new to-do into a part.
+func (a *App) todoField(c *ui.Context, part string) {
+	a.sbInline(c, "todo-add:"+part, a.L.T("sidebar.todo"), &a.oh.sb.todoDraft, a.L.T("sidebar.todo"), func(text string) {
+		f := protocol.SidebarFrame{T: "sidebar", Op: "todo_add", Text: text}
+		switch {
+		case strings.HasPrefix(part, "group:"):
+			f.GroupID = strings.TrimPrefix(part, "group:")
+		case strings.HasPrefix(part, "project:"):
+			f.ProjectKey = strings.TrimPrefix(part, "project:")
+		}
+		a.send(f)
+	}, func() { a.oh.sb.todoAdd = "" })
 }
 
 // sidebarHead is a part's head (D966; one of the shared controls, D161): the
@@ -552,21 +600,12 @@ func (a *App) todoField(c *ui.Context, part string) {
 func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 	t := a.T
 	if p.group != nil && a.oh.groupRename == p.group.ID {
-		ui.Row(c.Key("head-rename")).Padding(t.S1, t.S2).Children(func() {
-			g := p.group
-			key := "rename:" + g.ID
-			in := a.lineFieldW(c, "group-rename", a.L.T("group.rename"), &a.oh.groupDraft, a.L.T("group.make.name"), false, 0, func() {
-				if n := strings.TrimSpace(a.oh.groupDraft); n != "" && n != g.Name {
-					a.send(protocol.TaskGroupFrame{T: "task_group", Op: "rename", GroupID: g.ID, Name: n})
-				}
-				a.oh.groupRename, a.oh.groupDraft = "", ""
-			})
-			in.Grow(1)
-			a.sbFocus(in, key)
-			if in.Focused() && c.Shortcut(0, ui.KeyEscape) {
-				a.oh.groupRename, a.oh.groupDraft = "", "" // Esc keeps the name it has
+		g := p.group
+		a.sbInline(c, "rename:"+g.ID, a.L.T("group.rename"), &a.oh.groupDraft, a.L.T("group.make.name"), func(n string) {
+			if n != g.Name {
+				a.send(protocol.TaskGroupFrame{T: "task_group", Op: "rename", GroupID: g.ID, Name: n})
 			}
-		})
+		}, func() { a.oh.groupRename = "" })
 		return
 	}
 	head := ui.Row(c.Key("head")).Gap(t.S1).AlignItems(ui.Center).MinHeight(28).Padding(t.S2, t.S2, 2, t.S1).Radius(t.RadiusSM)
@@ -625,10 +664,14 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 				a.newTaskIn(p.proj)
 			}
 		}
-		if p.group != nil && p.group.By == "you" && head.Hovered() {
+		if p.group != nil && p.group.By == "you" && (head.Hovered() || head.FocusWithin()) {
 			if a.iconButtonTip(c, "todo:"+p.key, a.L.T("sidebar.todo"), a.L.T("sidebar.todo.add"), 20, btnText, drawPlus) {
 				a.oh.sb.todoAdd, a.oh.sb.todoDraft = p.key, ""
 			}
+		}
+		// D1023: what the right-click holds is also one visible ⋯, under the pointer or the focus.
+		if sbHeadHasMenu(p) && (head.Hovered() || head.FocusWithin() || a.sbMenuOpen("h:"+p.key)) {
+			a.sbMenuMark(c, "h:"+p.key, a.tp("sidebar.more.of", p.name), func(m *ui.Menu) { a.headMenu(c, m, p) })
 		}
 	})
 	a.contextMenu(c, head, func(m *ui.Menu) { a.headMenu(c, m, p) })
@@ -654,7 +697,7 @@ func (a *App) headMenu(c *ui.Context, m *ui.Menu, p *sbPart) {
 		if m.Item(a.L.T("group.rename")).Chosen() {
 			a.oh.groupRename, a.oh.groupDraft = g.ID, g.Name
 		}
-		if m.Item(a.L.T("group.ungroup")).Chosen() {
+		if m.Item(a.L.T("group.ungroup")).Danger().Chosen() {
 			a.ungroup(c, g)
 		}
 	}
@@ -694,7 +737,7 @@ func (a *App) ungroup(c *ui.Context, g *protocol.TaskGroup) {
 	if c == nil {
 		return
 	}
-	c.AddToast(ui.Toast{ID: "sb-ungroup:" + g.ID, Title: a.L.T("away.done", g.Name), Timeout: sbUndoFor, Action: a.L.T("sidebar.undo"), OnAction: func() {
+	c.AddToast(ui.Toast{ID: "sb-ungroup:" + g.ID, Title: a.L.T("sidebar.group.deleted", g.Name), Timeout: sbUndoFor, Action: a.L.T("sidebar.undo"), OnAction: func() {
 		var ids []string
 		for _, mb := range keep.Members {
 			if mb.TaskID != "" {
@@ -860,21 +903,22 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 		opened = true
 	}
 	if it.todo != nil && a.oh.sb.todoEdit == it.todo.ID {
-		ui.Row(c.Key("edit:"+key)).Padding(t.S1, t.S2).Children(func() {
-			td := it.todo
-			key := "edit:" + td.ID
-			in := a.lineFieldW(c, "todo-edit", a.L.T("sidebar.todo"), &a.oh.sb.editDraft, "", false, 0, func() {
-				if s := strings.TrimSpace(a.oh.sb.editDraft); s != "" && s != td.Text {
-					a.send(protocol.SidebarFrame{T: "sidebar", Op: "todo_edit", TodoID: td.ID, Text: s})
-				}
-				a.oh.sb.todoEdit, a.oh.sb.editDraft = "", ""
-			})
-			in.Grow(1)
-			a.sbFocus(in, key)
-			if in.Focused() && c.Shortcut(0, ui.KeyEscape) {
-				a.oh.sb.todoEdit = ""
+		td := it.todo
+		a.sbInline(c, "edit:"+td.ID, a.L.T("sidebar.todo"), &a.oh.sb.editDraft, "", func(text string) {
+			if text != td.Text {
+				a.send(protocol.SidebarFrame{T: "sidebar", Op: "todo_edit", TodoID: td.ID, Text: text})
 			}
-		})
+		}, func() { a.oh.sb.todoEdit = "" })
+		return
+	}
+	if it.task != nil && a.oh.sb.rename == it.task.ID {
+		x := it.task
+		a.sbInline(c, "task-name:"+x.ID, a.L.T("sidebar.task.rename"), &a.oh.sb.nameDraft, shortTitle(x.Title()), func(text string) {
+			if text != x.Title() {
+				n := text
+				a.send(protocol.PastMarkReq{T: "past_mark", TaskID: x.ID, Patch: protocol.PastMarkPatch{Name: &n}})
+			}
+		}, func() { a.oh.sb.rename = "" })
 		return
 	}
 	role := ui.RoleLink
@@ -916,9 +960,20 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 				if it.todo != nil && it.done {
 					ti.TextColor(t.InkMuted)
 				}
+				// D1023: the row's ⋯ has its own room after the time, clear until the pointer or the
+				// keyboard is on the row (D529: nothing comes, goes or moves on hover). Focus counts when
+				// it came from the keyboard or sits on the ⋯: a clicked row keeps the focus, not the ⋯.
+				more := row.Hovered() || row.FocusVisible() || (row.FocusWithin() && !row.Focused()) || a.sbMenuOpen("r:"+key)
 				if right != "" {
 					uiText(c.Key("r"), right).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
 				}
+				mb := ui.Box(c.Key("more")).Size(20, 20).Shrink(0)
+				if !more {
+					mb.Opacity(0).AccessHidden(true)
+				}
+				mb.Children(func() {
+					a.sbMenuMark(c, "r:"+key, a.tp("sidebar.more.of", title), func(m *ui.Menu) { a.rowMenu(c, m, it) })
+				})
 			})
 			if second != "" {
 				ui.Row(c.Key("l2r")).Gap(t.S1 + 2).AlignItems(ui.Center).MinWidth(0).Children(func() {
@@ -990,6 +1045,13 @@ func (a *App) rowMenu(c *ui.Context, m *ui.Menu, it sbItem) {
 		})
 		if in != "" && m.Item(a.L.T("group.out")).Chosen() {
 			a.send(protocol.TaskGroupFrame{T: "task_group", Op: "remove", GroupID: in, Member: x.ID})
+		}
+		if m.Item(a.L.T("sidebar.task.rename")).Chosen() {
+			a.oh.sb.rename, a.oh.sb.nameDraft = x.ID, x.Title()
+		}
+		// D1023: a task still at work can be cancelled from its row; 撤销 comes with it (issue #293).
+		if !finished(x) && x.Attention() != protocol.Dropped && m.Item(a.L.T("task.action.drop")).Danger().Chosen() {
+			a.DropTask(x.ID)
 		}
 	}
 	if td := it.todo; td != nil {
@@ -1410,3 +1472,43 @@ func (a *App) sidebarOrder() []string {
 }
 
 var _ = theme.Idle
+
+// sbHeadHasMenu: a part's head has something in its menu (D1023).
+func sbHeadHasMenu(p *sbPart) bool {
+	return p.group != nil || p.proj != nil || p.key != "auto"
+}
+
+// sbMenuOpen: that ⋯'s menu shows now.
+func (a *App) sbMenuOpen(key string) bool {
+	o := a.oh.sb.menus[key]
+	return o != nil && *o
+}
+
+// sbMenuMark is a sidebar row's or head's ⋯ (D1023): the shared menuMark, kept
+// on screen while its menu is open.
+func (a *App) sbMenuMark(c *ui.Context, key, label string, build func(m *ui.Menu)) {
+	if a.oh.sb.menus == nil {
+		a.oh.sb.menus = map[string]*bool{}
+	}
+	o := a.oh.sb.menus[key]
+	if o == nil {
+		o = new(bool)
+		a.oh.sb.menus[key] = o
+	}
+	a.menuMark(c, "sb:"+key, strings.ReplaceAll(label, "\u2060", ""), 20, build, o)
+}
+
+// sbEsc closes a field the sidebar opened in place, leaving things as they
+// were (D1023). The window's Esc comes first (a text field leaves Esc to the
+// shortcuts), so it asks here before anything else: the field the person is in
+// is the nearest thing Esc can close.
+func (a *App) sbEsc() bool {
+	sb := &a.oh.sb
+	if sb.todoAdd == "" && sb.todoEdit == "" && sb.rename == "" && a.oh.groupRename == "" {
+		return false
+	}
+	sb.todoAdd, sb.todoDraft, sb.todoEdit, sb.editDraft, sb.rename, sb.nameDraft = "", "", "", "", "", ""
+	a.oh.groupRename, a.oh.groupDraft = "", ""
+	sb.focusFor = ""
+	return true
+}

@@ -12,16 +12,17 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D969: 用 Jev 判断 / Decide with Jev in Settings › 聊天软件. The web's twin:
-// packages/core/test/mention-read.test.ts (the home) and channels.tsx DecideJev.
+// D969, D1022: 小判断交给 / Quick calls go to in Settings › 伙伴 › 更多. The web's twin:
+// packages/core/test/mention-read.test.ts (the home) and channels.tsx DecideRows.
 
 func decideApp(t *testing.T, lang i18n.Lang, d *protocol.DecideSettings, h int) (*App, *[]any, *ui.Tester) {
 	app, sent := iaApp(t, lang)
 	f := settingsFrame()
 	f.Settings.Decide = d
 	app.Receive(f)
-	app.Receive(protocol.ServerFrame{T: "channels", Channels: []protocol.ChannelView{{Kind: "slack", State: "off"}}})
-	app.openTab(TabChats)
+	app.Receive(readyFrame())
+	app.openTab(TabPartner)
+	app.open = map[string]bool{"more:decide": true}
 	tt := ui.NewTesterWith(app.View, 1150, h, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 	tt.Frame()
@@ -42,21 +43,29 @@ func decidePatches(sent *[]any) []*protocol.DecidePatch {
 func TestDecideGroup(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		L := i18n.New(lang)
-		// Not offered (before E3): nothing at all.
-		_, _, tt := decideApp(t, lang, nil, 2400)
+		// Not offered (no chat app linked, one partner): nothing at all.
+		_, _, tt := decideApp(t, lang, nil, 3200)
 		if hasText(tt, L.T("decide.row")) {
 			t.Fatalf("%s: drawn while not offered", lang)
 		}
-		// Offered, no key: the switch is held off and the key field waits; Save sends the key.
-		app, sent, tt := decideApp(t, lang, &protocol.DecideSettings{Offered: true}, 2400)
-		for _, w := range []string{L.T("decide.head"), L.T("decide.row"), L.T("decide.line"), L.T("decide.key"), L.T("decide.key.kept")} {
+		// Closed, it says where quick calls go.
+		closed, _, _ := decideApp(t, lang, &protocol.DecideSettings{Offered: true, Key: true, Jev: true}, 3200)
+		closed.open = map[string]bool{}
+		ct := ui.NewTesterWith(closed.View, 1150, 3200, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+		ct.Frame()
+		ct.Frame()
+		if !hasText(ct, L.T("decide.pick.jev")) || hasText(ct, L.T("decide.line")) {
+			t.Fatalf("%s: the closed row doesn't say Jev: %q", lang, ct.Texts())
+		}
+		// Offered, no key: the row says where calls go, the key field waits; no choice yet.
+		app, sent, tt := decideApp(t, lang, &protocol.DecideSettings{Offered: true}, 3200)
+		for _, w := range []string{L.T("decide.row"), L.T("decide.nokey"), L.T("decide.key"), L.T("decide.key.kept")} {
 			if !hasText(tt, w) {
 				t.Fatalf("%s: no %q in %q", lang, w, tt.Texts())
 			}
 		}
-		clickRowSwitch(tt, L.T("decide.row"), L.T("decide.line"), func() bool { return len(decidePatches(sent)) > 0 })
-		if len(decidePatches(sent)) != 0 {
-			t.Fatalf("%s: the switch turned on without a key", lang)
+		if hasText(tt, L.T("decide.pick.jev")) {
+			t.Fatalf("%s: Jev offered without a key", lang)
 		}
 		app.chats.decideKey = "  ts-test-not-a-real-key-0000 "
 		if err := tt.Click(spoken(L, L.T("decide.key.save"), L.T("decide.key"))); err != nil {
@@ -70,15 +79,19 @@ func TestDecideGroup(t *testing.T) {
 		if app.chats.decideKey != "" || !hasText(tt, L.T("said.decide.key.on")) {
 			t.Fatalf("%s: the field kept the key or no word: %q", lang, tt.Texts())
 		}
-		// With a key: the switch turns it on.
+		// With a key: the choice; picking Jev sends it and says so.
+		tt.Frame()
 		*sent = nil
-		clickRowSwitch(tt, L.T("decide.row"), L.T("decide.line"), func() bool { return len(decidePatches(sent)) > 0 })
-		ps = decidePatches(sent)
-		if len(ps) != 1 || ps[0].Jev == nil || !*ps[0].Jev {
-			t.Fatalf("%s: the switch sent %#v", lang, ps)
+		if err := tt.Click(L.T("decide.pick.jev")); err != nil {
+			t.Fatalf("%s: %v in %q", lang, err, tt.Texts())
 		}
 		tt.Frame()
-		if !hasText(tt, L.T("decide.on")) {
+		ps = decidePatches(sent)
+		if len(ps) != 1 || ps[0].Jev == nil || !*ps[0].Jev {
+			t.Fatalf("%s: the pick sent %#v", lang, ps)
+		}
+		tt.Frame()
+		if !hasText(tt, L.T("decide.on")) || !hasText(tt, L.T("said.decide.on")) {
 			t.Fatalf("%s: the on line isn't shown: %q", lang, tt.Texts())
 		}
 		// Remove key asks in place, then sends an empty key.
@@ -111,23 +124,26 @@ func TestDecideShots(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		for _, mode := range []string{"light", "dark"} {
 			for _, w := range []int{1000, 1150, 1400} {
-				for _, st := range []string{"nokey", "key", "on", "ask"} {
+				for _, st := range []string{"closed", "nokey", "key", "on", "ask"} {
 					d := &protocol.DecideSettings{Offered: true, Key: st != "nokey", Jev: st == "on"}
-					app, _, _ := decideApp(t, lang, d, 2400)
+					app, _, _ := decideApp(t, lang, d, 3200)
 					L := app.L
 					app.Local.SetAppearance(mode)
 					app.chats.decideAsk = st == "ask"
-					tt := ui.NewTesterWith(app.View, w, 2400, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+					if st == "closed" {
+						app.open = map[string]bool{}
+					}
+					tt := ui.NewTesterWith(app.View, w, 3200, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 					tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 					tt.SetScale(2)
 					tt.Frame()
 					tt.Frame()
 					img := tt.Image()
-					r, ok := tt.Find(L.T("decide.head"))
+					r, ok := tt.Find(L.T("partner.more"))
 					if !ok {
-						t.Fatalf("%s: no group in %q", lang, tt.Texts())
+						t.Fatalf("%s: no More in %q", lang, tt.Texts())
 					}
-					d596Write(t, dir, fmt.Sprintf("mac-%s-%d-%s-%s-crop-2x", st, w, lang, mode), img.SubImage(image.Rect(int((r.X-60)*2), int((r.Y-30)*2), img.Bounds().Max.X, min(img.Bounds().Max.Y, int((r.Y+330)*2)))))
+					d596Write(t, dir, fmt.Sprintf("mac-%s-%d-%s-%s-crop-2x", st, w, lang, mode), img.SubImage(image.Rect(int((r.X-60)*2), int((r.Y-30)*2), img.Bounds().Max.X, min(img.Bounds().Max.Y, int((r.Y+620)*2)))))
 				}
 			}
 		}

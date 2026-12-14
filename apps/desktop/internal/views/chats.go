@@ -215,7 +215,6 @@ func (a *App) chatsPanel(c *ui.Context) {
 		a.chatsResting(c, resting, inUse)
 	}
 	a.imessageGroup(c)
-	a.decideGroup(c)
 }
 
 // chatsResting is the apps never set up, one card titled 还能连上 / You can also connect (可以连上这些
@@ -492,7 +491,9 @@ func (a *App) chatFoot(c *ui.Context, key, note string, buttons func()) {
 	t := a.T
 	a.sep(c)
 	ui.Row(c.Key("chat-foot:"+key)).Gap(t.S3).Padding(t.S3, t.S5, t.S4, t.S5).MinHeight(60).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(40).Shrink(0)
+		if !a.settings.bareCol {
+			ui.Box(c).Width(40).Shrink(0)
+		}
 		uiText(c, keepClauses(note)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Grow(1).Basis(0).MinWidth(0)
 		if buttons != nil {
 			ui.Row(c).Shrink(0).Gap(t.S2).AlignItems(ui.Center).Children(func() {

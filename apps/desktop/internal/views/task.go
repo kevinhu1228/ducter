@@ -59,10 +59,12 @@ func (a *App) taskSolo(c *ui.Context, task *store.Task) {
 		w = 1280
 	}
 	rail, bench := a.sidePanes(w, a.benchShown(task))
+	// D1026: shown where the window is too narrow for it beside the task: a sheet over it.
+	a.sidebarSheet(c, w, !rail && a.oh.sb.shown)
 	// D271: the task's own column, for the locator (wide only).
 	a.tpage.colW = w
 	if rail {
-		a.tpage.colW -= railWidth(w)
+		a.tpage.colW -= a.sideW(w)
 	}
 	if bench {
 		a.tpage.colW -= a.benchW(w)
@@ -70,7 +72,7 @@ func (a *App) taskSolo(c *ui.Context, task *store.Task) {
 	ui.Row(c.Key("benchrow")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 		rw := float32(0)
 		if rail {
-			rw = railWidth(w)
+			rw = a.sideW(w)
 		}
 		a.slide(c, "rail", rw, func(cw float32) { a.onHandRail(c, cw) })
 		// D290, D343: keyed by the task, so one task to the next changes
@@ -120,11 +122,12 @@ func (a *App) taskColumnsView(c *ui.Context, cols []*store.Task, hidden int) {
 		w = 1280
 	}
 	rail, _ := a.sidePanes(w, false)
+	a.sidebarSheet(c, w, !rail && a.oh.sb.shown)
 	a.columnsOn = true
 	defer func() { a.columnsOn = false }()
 	rw := float32(0)
 	if rail {
-		rw = railWidth(w)
+		rw = a.sideW(w)
 	}
 	// D685: each column's actual width drives composerNarrow() and locator(), never a stale
 	// solo width left over from taskSolo.

@@ -24,9 +24,9 @@ where the window has the room (1120, ⌃⌘S folds or shows it); its head narrow
 project. On a phone, and in the pane beside the conversation, 待你处理 / Needs you keeps its cards and
 the same parts follow them as the tree, each needs-you task said once; Find and a filter keep the
 state sections. Drag is by pointer on a desktop; a touch screen moves a row with its ⋯ menu.
-**放下 / Put down** is in sight wherever a task can still be put down, whatever its state (at work,
-waiting, an Auto's round running): the opened task's facts end with it, and a task row's ⋯ menu has
-it; the toast undoes it. Before, only 待你处理's cards showed it.
+**取消任务 / Cancel task** (D1023: the glossary's word off a quiet wait's card; it was 放下 here) is in
+sight wherever a task can still be put down, whatever its state (at work, waiting, an Auto's round
+running): the opened task's facts end with it, and a task row's ⋯ menu has it; the toast undoes it. Before, only 待你处理's cards showed it.
 
 **Filed by the partner.** When a new task plainly is more of one of the person's own groups (the model
 judges from the groups' names and a few of their tasks in its world state, never the same repository
@@ -69,8 +69,21 @@ sidebar didn't change; it's back as it was.** says so once. At the foot, **做�
 - *First pin:* the only time pinning says anything, once, for 4 s: **置顶了。你的每台设备上都在最上面。**
 - *First group:* a row held over another shows the drop ring; letting go makes the group with the
   cursor in its name, filled with the partner's guess (⏎ keeps it, Esc keeps the guess too).
-- *Ungroup:* **取消分组（任务都留着）** asks nothing more; the tasks go back to where they were, with
-  **撤销 / Undo** for 8 s.
+- *Delete a group (D1023):* **删除分组（任务都留着） / Delete group (the tasks stay)**, last in the
+  group's menu, asks nothing more; the tasks go back to where they were, the toast says
+  **删掉了分组「{name}」，里面的任务都还在 / Deleted the group "{name}". Its tasks are all still here.**,
+  with **撤销 / Undo** for 8 s.
+- *Every action in sight (D1023):* each head and each row shows its ⋯ under the pointer or the focus
+  (on a row, in its own room after the time, clear until then), holding what its right-click holds, and stays while its menu is
+  open; a touch screen always shows it. A group's: **置顶**, **+ 待办**, **重命名**, **删除分组**; a project's:
+  **置顶**, **+ 待办**; a task's: **置顶**, **放进分组…**, **移出这个分组**, **重命名 / Rename** (D285's name,
+  its title everywhere), and **取消任务 / Cancel task** while it still runs or waits (undone by the toast);
+  a to-do's: hand it over, check, edit, remove.
+- *A field opened in place (D1023):* a new to-do, a to-do's words, a group's or a task's name. It has
+  its ✕ (**取消 / Cancel**, Esc); ⏎ keeps it (a new to-do stays open for the next); a press anywhere
+  else keeps what was written, and an empty one just closes. Esc there comes before every other Esc
+  of the window. Before, a field opened by + could only be left by a press of Esc that the window
+  caught first, so it could not be left at all.
 - *Drag edges:* an Auto takes no drop (it dims, the row springs back); onto **置顶** pins; a group
   dropped on a group moves, never merges; past the edge the list scrolls; Esc cancels.
 - *An Auto:* on, its next round as a quiet time on the right (**下一轮 12:51**); asking, the only Auto

@@ -171,6 +171,14 @@ export const PlusMark = () => {
     </svg>
   );
 }
+/** D1023: the ✕ that leaves a field opened in place as it was (the Mac's drawCrossSmall). */
+export const CrossMark = () => {
+  return (
+    <svg class="nav-g" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+      <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  );
+}
 export const UpdatePebble = () => {
   return (
     <svg class="nav-g up" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true">
@@ -933,7 +941,7 @@ export function TextBox(p: { value: string; label: string; lang?: string; class?
 /** D536: one line of words someone types (a partner's name, what it looks after): 44 tall, a hairline
  *  that becomes the one accent ring while typing in it (never the page's outer focus ring on top).
  *  The Mac's `lineField`. */
-export function Field(p: { value: string; label: string; placeholder?: string; maxLength?: number; autoFocus?: boolean; strong?: boolean; onInput: (v: string) => void; onKeyDown?: (e: KeyboardEvent) => void }) {
+export function Field(p: { value: string; label: string; placeholder?: string; maxLength?: number; autoFocus?: boolean; strong?: boolean; onInput: (v: string) => void; onKeyDown?: (e: KeyboardEvent) => void; onBlur?: () => void }) {
   return (
     <input
       class={`field${p.strong ? " strong" : ""}`}
@@ -944,6 +952,7 @@ export function Field(p: { value: string; label: string; placeholder?: string; m
       autoFocus={p.autoFocus}
       onInput={(e) => p.onInput((e.target as HTMLInputElement).value)}
       onKeyDown={p.onKeyDown}
+      onBlur={p.onBlur}
     />
   );
 }
@@ -1799,7 +1808,7 @@ export function FindOpener(p: { label: string; keys?: string; class?: string; on
  *  name in the small 700 muted type (a button that narrows the board when it is a group's or a
  *  project's), its own end (a project's ＋, a group's + 待办) and its right-click menu. The Mac's
  *  `sidebarHead`. */
-export function SidebarHead(p: { name: string; folded: boolean; foldLabel: string; on?: boolean; drop?: boolean; onFold: () => void; onName?: () => void; onMenu?: (e: MouseEvent) => void; end?: ComponentChildren; children?: ComponentChildren }) {
+export function SidebarHead(p: { name: string; folded: boolean; foldLabel: string; on?: boolean; drop?: boolean; onFold: () => void; onName?: () => void; onMenu?: (e: MouseEvent) => void; end?: ComponentChildren; more?: ComponentChildren; children?: ComponentChildren }) {
   return (
     <div class={`sb-head${p.on ? " on" : ""}${p.drop ? " drop" : ""}`} onContextMenu={p.onMenu && ((e) => (e.preventDefault(), p.onMenu!(e)))}>
       <button type="button" class="sb-chev" aria-label={`${p.foldLabel} ${p.name}`} aria-expanded={!p.folded} onClick={p.onFold}>
@@ -1815,7 +1824,12 @@ export function SidebarHead(p: { name: string; folded: boolean; foldLabel: strin
         </span>
       )}
       {p.children}
-      {p.end && <span class="sb-head-end">{p.end}</span>}
+      {(p.end || p.more) && (
+        <span class="sb-head-end">
+          {p.end}
+          {p.more}
+        </span>
+      )}
     </div>
   );
 }

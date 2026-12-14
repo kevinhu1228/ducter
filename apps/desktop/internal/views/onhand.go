@@ -54,14 +54,15 @@ func (a *App) onHand(c *ui.Context) {
 	}
 	// D966: the one sidebar the person owns, in the project column's place; a
 	// group's or a project's head narrows the board, as the lens did.
-	column := !keepOpen && sidebarOn(w) && !a.oh.sb.hidden
-	sideW := sidebarWidth(w)
+	// D1026: an opened Auto's page keeps the same sidebar (its row raised): the person's one
+	// sidebar never trades places with another list.
+	column := sidebarOn(w) && !a.oh.sb.hidden
+	sideW := a.sideW(w)
+	// D1026: too narrow for it beside the board, the sidebar the person showed is a sheet over it.
+	a.sidebarSheet(c, w, !sidebarOn(w) && a.oh.sb.shown)
 	ui.Row(c.Key("onhand-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 		if column {
 			a.sidebar(c, sideW, false)
-		}
-		if keepOpen && w >= railFrom {
-			a.keepRail(c)
 		}
 		// D662: a selection's bar stands under the board, so the rows scroll above it.
 		full := lensBoard(b, lens)
@@ -87,8 +88,8 @@ func (a *App) onHand(c *ui.Context) {
 					}
 					if keepOpen {
 						avail := w - 2*t.S6
-						if w >= railFrom {
-							avail -= keepRailW
+						if column {
+							avail -= sideW
 						}
 						ui.Row(c.Key("keep-row")).Justify(ui.Center).Children(func() { a.keepPage(c, min(avail, 1060)) })
 						return
