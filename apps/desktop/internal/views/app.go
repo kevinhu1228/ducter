@@ -422,6 +422,13 @@ type App struct {
 	taskPoints map[string][]protocol.AppPoint
 	// An Auto's page asked ahead while the pointer rested on its row, and when (prefetchKeep).
 	keepAhead map[string]time.Time
+	// D1036: the sidebar and group changes shown ahead of the home (ahead.go), and the home's
+	// own sidebar and groups from the On hand they are laid over.
+	ahead       []aheadOp
+	aheadSeq    int
+	aheadBase   *protocol.OnHand
+	homeSidebar *protocol.SidebarView
+	homeGroups  []protocol.TaskGroup
 	// doneAt is when a task last came back done (the done glow).
 	doneAt time.Time
 	// historyAsked marks the tasks whose stream was asked for.
@@ -619,7 +626,7 @@ func (a *App) send(frame any) {
 	switch frame.(type) {
 	case protocol.Send, protocol.TaskSend:
 		msg = true
-	case protocol.Decide, protocol.TaskAction, protocol.PileHandReq:
+	case protocol.Decide, protocol.TaskAction, protocol.PileHandReq, protocol.SidebarFrame, protocol.TaskGroupFrame:
 		// D638: a Go belongs to the person's tap too: a dropped link sends it after welcome
 		// (core answers one clientId once).
 		keep = true
@@ -1438,13 +1445,16 @@ func (a *App) Receive(f protocol.ServerFrame) {
 		a.oh.keep.pending = false // a new socket: the open page is asked again at once
 		a.keepAhead = nil
 	}
-	if f.T == "sidebar_result" {
-		if !f.OK {
-			a.sidebarRefused()
-		}
+	if f.T == "sidebar_result" || f.T == "task_group_result" {
+		a.aheadAnswered(f.ClientID, f.OK) // D1036: settles the change it names
+		a.aheadShow()
 		return
 	}
 	a.S.Apply(f)
+	if f.T == "on_hand" || f.T == "welcome" {
+		a.aheadSettled() // what the home said yes to, it now holds itself
+		a.aheadShow()
+	}
 	if f.T == "events" {
 		a.applyOwnLines(f.Events) // D866: a device's own setting said from this Mac
 	}

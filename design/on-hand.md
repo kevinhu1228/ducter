@@ -59,13 +59,19 @@ Auto's lantern), drawn on the ground with no tile behind it, the title (the part
 needs-you ink) or why it stopped; never **它说：**. A state change never moves a row to another part. A
 part shows its open rows, then today's finished receding, and folds past five into **还有 n 个今天做完的
 / n more done today**; what finished before today is in 做过的事, found by ⌘K. Each head folds, kept on
-the home; the part folds the moment its chevron is clicked, and the home's sidebar catches up a round
-trip later (a far home takes a second or more: before, a click seemed to do nothing and a second one
-undid the first). If the home refuses, the part goes back and **任务栏没改成，已按原来的样子放回。 / The
-sidebar didn't change; it's back as it was.** says so once. At the foot, **做过的事 ›** and **替你做过的 ›**.
+the home. **Every change the person makes to the sidebar shows in the frame it is made (D1036):** a
+fold, a pin, a drag, a group made or renamed or taken apart, a to-do written, checked, moved or
+removed is laid over the home's sidebar at once, and the home's answer (which echoes the change's
+own id) settles it a round trip later (a far home takes a second or more: before, a click seemed to
+do nothing, and a to-do written appeared long after). If the home refuses, or says nothing within
+10 s, the change goes back and **任务栏没改成，已按原来的样子放回。 / The sidebar didn't change; it's
+back as it was.** says so once. **新建 / New task** in the bar is the one way in (D1036): its card
+holds **开始 / Start** and, for words to keep, **先记着 / Keep for later**, which makes them a to-do
+in 最近 without starting anything. A to-do pressed opens New task with its words (one Start hands it
+over, and the to-do lets go); its words are reworded from its menu. At the foot, **做过的事 ›** and **替你做过的 ›**.
 
 **States (walked on the canvas's States board).**
-- *Nothing yet:* the one line **现在没有任务。在对话里说一句，{name} 就去做。** and **+ 待办**; no heads.
+- *Nothing yet:* the one line **现在没有任务。在对话里说一句，{name} 就去做。**; no heads.
 - *First pin:* the only time pinning says anything, once, for 4 s: **置顶了。你的每台设备上都在最上面。**
 - *First group:* a row held over another shows the drop ring; letting go makes the group with the
   cursor in its name, filled with the partner's guess (⏎ keeps it, Esc keeps the guess too).
@@ -75,8 +81,8 @@ sidebar didn't change; it's back as it was.** says so once. At the foot, **做�
   with **撤销 / Undo** for 8 s.
 - *Every action in sight (D1023):* each head and each row shows its ⋯ under the pointer or the focus
   (on a row, in its own room after the time, clear until then), holding what its right-click holds, and stays while its menu is
-  open; a touch screen always shows it. A group's: **置顶**, **+ 待办**, **重命名**, **删除分组**; a project's:
-  **置顶**, **+ 待办**; a task's: **置顶**, **放进分组…**, **移出这个分组**, **重命名 / Rename** (D285's name,
+  open; a touch screen always shows it. A group's: **置顶**, **记一条待办 / Jot a to-do**, **重命名**, **删除分组**; a project's:
+  **置顶**, **记一条待办**; a task's: **置顶**, **放进分组…**, **移出这个分组**, **重命名 / Rename** (D285's name,
   its title everywhere), and **取消任务 / Cancel task** while it still runs or waits (undone by the toast);
   a to-do's: hand it over, check, edit, remove.
 - *A field opened in place (D1023):* a new to-do, a to-do's words, a group's or a task's name. It has

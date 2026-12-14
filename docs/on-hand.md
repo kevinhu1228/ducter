@@ -541,5 +541,11 @@ a folder run side by side.
 - In the list on the left, every row and every group heading shows **⋯** when you point at it. It
   holds everything that row can do: pin it, put it in a group, **Rename** a task or **Cancel task**,
   add a to-do to a group, rename or delete the group. Right-click works too.
+- **New task** at the top is where anything new starts. Write what you want, then **Start**; or, if
+  it's an idea for later, **Keep for later** puts it in the list as a to-do without starting it.
+  Click a to-do when you're ready: it opens as a new task with its words, one **Start** away.
+- Pinning, grouping, folding, moving and to-dos change in the list the moment you click. If your
+  computer running Ducter says no, or doesn't answer within a few seconds, the list goes back and
+  says so once.
 - A name or a to-do you're typing in the list closes the way you'd expect: Return keeps it, Esc or
   its **×** leaves things as they were, and clicking elsewhere keeps what you typed.

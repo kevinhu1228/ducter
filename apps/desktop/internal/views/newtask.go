@@ -27,6 +27,8 @@ type newTaskState struct {
 	// words are what the user typed; kept when the card closes without
 	// starting, so a slip of Esc loses nothing.
 	words string
+	// fromTodo (D1036): the sidebar to-do this card was opened from; started, it lets go.
+	fromTodo string
 	// placeKey is the chosen place ("" = the first offered, noneKey = no
 	// particular place); prefill is a place to offer even when the server
 	// doesn't list it (a task's own, ⌘N inside it).
@@ -342,6 +344,27 @@ func (a *App) ntWhen() (*protocol.NewTaskWhen, string) {
 	return nil, ""
 }
 
+// OpenNewTaskFromTodo opens New task with a sidebar to-do's words (D1036): Start hands it over.
+func (a *App) OpenNewTaskFromTodo(id, words string) {
+	a.nt.words = words
+	a.OpenNewTask(nil)
+	a.nt.fromTodo = id
+}
+
+// KeepAsTodo is 先记着 / Keep for later (D1036): the card's words become a to-do in the
+// sidebar, shown at once, and nothing starts.
+func (a *App) KeepAsTodo() {
+	nt := &a.nt
+	words := strings.TrimSpace(nt.words)
+	if words == "" {
+		nt.focus = true
+		return
+	}
+	a.sbSend(protocol.SidebarFrame{Op: "todo_add", Text: words})
+	nt.open, nt.words, nt.err, nt.started, nt.startedTask = false, "", "", "", ""
+	nt.seq++
+}
+
 // StartNewTask sends what the card holds; again keeps the card open for
 // the next one (⇧⌘⏎). It reports whether it went.
 func (a *App) StartNewTask(again ...bool) bool {
@@ -496,6 +519,11 @@ func (a *App) drainNewTask() {
 		nt.sending = ""
 		if r.OK && (r.TaskID != "" || r.RoutineID != "") {
 			a.takeTray("nt") // they went with it
+			if nt.fromTodo != "" {
+				// D1036: the to-do it was opened from is handed over: it lets go.
+				a.sbSend(protocol.SidebarFrame{Op: "todo_remove", TodoID: nt.fromTodo})
+				nt.fromTodo = ""
+			}
 			title := ""
 			if r.Card != nil {
 				title = r.Card.Title
@@ -1360,6 +1388,13 @@ func (a *App) newTaskFoot(c *ui.Context) {
 			}
 			if a.button(c, a.L.T("newtask.cancel"), btnText, t.ControlMD, t.Surface) {
 				nt.open, nt.err, nt.errEmpty, nt.started, nt.startedTask = false, "", false, "", ""
+			}
+			// D1036: 先记着 / Keep for later: the words as a sidebar to-do, nothing started (not
+			// for one opened from a to-do, nor for a start that is timed).
+			if nt.fromTodo == "" && (nt.when == "" || nt.when == "now") && strings.TrimSpace(nt.words) != "" {
+				if a.buttonFor(c, a.L.T("newtask.keep"), a.L.T("newtask.keep.about"), btnText, t.ControlMD, t.Surface) {
+					a.KeepAsTodo()
+				}
 			}
 		}
 		ui.Row(c.Key("nt-foot-line")).Grow(1).MinWidth(0).Gap(t.S2).Justify(ui.End).AlignItems(ui.Center).Children(func() {

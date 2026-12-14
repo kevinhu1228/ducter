@@ -164,7 +164,8 @@ func TestSidebarFrames(t *testing.T) {
 			ops = append(ops, "group:"+x.Op)
 		}
 	}
-	if got := strings.Join(ops, ","); got != "sidebar:pin,group:make,sidebar:order" {
+	// D1036: the new group shows at once with the task alone in it, so ⌥↓ has nowhere to move it.
+	if got := strings.Join(ops, ","); got != "sidebar:pin,group:make" {
 		t.Fatalf("frames %s", got)
 	}
 	tt.Key(ui.Ctrl|ui.Cmd, ui.KeyS)
@@ -457,15 +458,17 @@ func TestSidebarFoldAtOnce(t *testing.T) {
 	if hasText(tt, todo) {
 		t.Fatal("最近 didn't fold before the home answered")
 	}
-	// The home agrees: still folded, and nothing is held on this Mac any more.
+	// The home agrees (its answer names the change, then its On hand holds it): still folded,
+	// and nothing is held ahead on this Mac any more (D1036).
+	app.Receive(protocol.ServerFrame{T: "sidebar_result", OK: true, ClientID: sent[len(sent)-1].(protocol.SidebarFrame).ClientID})
 	oh := *app.S.OnHand
 	sv := *oh.Sidebar
 	sv.Folded = []string{"recent"}
 	oh.Sidebar = &sv
 	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
 	sbSettle(tt)
-	if hasText(tt, todo) || len(app.oh.sb.fold) != 0 {
-		t.Fatalf("after the home agreed: shown=%v held=%v", hasText(tt, todo), app.oh.sb.fold)
+	if hasText(tt, todo) || len(app.ahead) != 0 {
+		t.Fatalf("after the home agreed: shown=%v ahead=%v", hasText(tt, todo), app.ahead)
 	}
 	// Unfold, and the home says no: back as the home has it, said once.
 	tt.ClickAt(head.X-14, head.Y+head.H/2)
@@ -476,7 +479,8 @@ func TestSidebarFoldAtOnce(t *testing.T) {
 	if !hasText(tt, todo) {
 		t.Fatal("最近 didn't open before the home answered")
 	}
-	f, err := protocol.DecodeServerFrame([]byte(`{"t":"sidebar_result","ok":false,"error":"That part isn't in the sidebar."}`))
+	cid := sent[len(sent)-1].(protocol.SidebarFrame).ClientID
+	f, err := protocol.DecodeServerFrame([]byte(`{"t":"sidebar_result","ok":false,"clientId":"` + cid + `","error":"That part isn't in the sidebar."}`))
 	if err != nil {
 		t.Fatalf("sidebar_result isn't decoded: %v", err)
 	}

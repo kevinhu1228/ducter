@@ -63,6 +63,9 @@ export type TaskGroupFrame = {
   clientId?: string;
 };
 
+/** D1036: the home's answer to a task_group change that carried a clientId (the Mac shows the change at once and settles it here). */
+export type TaskGroupResultFrame = { t: "task_group_result"; ok: boolean; clientId: string; groupId?: string; error?: string };
+
 /**
  * D454: 移走 / Remove a finished card from Tasks: a task that is done or didn't work out, or a group
  * none of whose parts is still at work (what waits in line after a stopped part is dropped with it).
