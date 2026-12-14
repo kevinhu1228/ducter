@@ -9,6 +9,19 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Your computers are one place, after D1021
+
+- **Phase 2, every line leads to its work:** the ask card's task title as a link (Mac `conversation.go`
+  `decisionCard`, web), kept on an answered ask's record, and on the partner's line about a task.
+  Shots before merge (UI bar).
+- **Phase 3, the right one acts:** the partner does what a task asked of it once the person said so
+  (open a task on another computer, hand to an Auto), never "没能" without the tool call; the stand-in
+  sends a question a task put to the partner to the partner; partners pass, not offer (D486). Each
+  with D175 eval scenarios from the 2026-12-14 incidents (p6cx87um, the Slack DM with 小玛).
+- Bring files live between two real computers (the Mac and haswell), and a folder over a slow link.
+- The flow repository's `auto/access-requests.md` names the skill without its page: give it the
+  standard three lines (D852), so a runtime without D1021 (2) finds it too.
+
 ## A bound channel's post waiting for mail, after D1017
 
 - **Say it in the thread.** A post for an Auto on another runtime that can't be mailed yet waits in the

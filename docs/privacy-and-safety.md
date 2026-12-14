@@ -115,6 +115,18 @@ If you give Ducter an API key or a sign-in token, it's kept in a private file in
 handed only to the AI agent that signs in with it, never to the others or to every task. A task
 doesn't get the keys or tokens from the environment Ducter was started in, either.
 
+### Files on another of your computers
+
+When a task on one of your computers needs files that are on another (say a folder of notes on
+your Mac, and the task runs on your server), Ducter brings a copy, so you never have to set up a
+shared folder or a remote login. It shows one card: **Bring these files from {Mac} for “{task}” (it
+runs on {server})?**, with each file or folder and its size. Only your own tap on **Bring them**
+brings them; **Not now** leaves them where they are, and the task carries on without them.
+
+- The task gets a copy. The originals on both computers stay as they are.
+- Keys, sign-ins, password stores and the AI agents' own settings folders never go this way, even
+  inside a folder you bring: they are left out.
+
 ### A key you already have, on another of your computers
 
 When a task on one of your computers needs a key you already have on another (say it's set in

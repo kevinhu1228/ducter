@@ -1806,6 +1806,30 @@ the *secret*. The model never sees passwords, card numbers or one-time codes.
 - **Open:** whether the encrypted volume survives a gVisor sandbox restart; filling through
   cua-driver (only Ducter's own browser fills today).
 
+### Files brought between computers (D1021)
+
+A task on one of the person's computers that needs files on another (a skill folder, a hand-over
+note, a git bundle) gets a copy on their one Go: **拿文件 / Bring files**. Built 2026-12-14
+(`packages/protocol/src/bring-files.ts`, `packages/runner/src/bring-files.ts`,
+`packages/core/src/bring-files.ts`).
+
+- **Who judges (principle 21).** The model says which files and where (`bring_files {from,
+  paths[], why}`); code checks that `from` is the home or a paired worker other than the task's own,
+  that it is connected and new enough, that each path is there and within the limits (50 MB a file
+  or packed folder, 5,000 files a folder, 100 MB and 10 paths an ask), and that none is on the
+  never-list (`BRING_NEVER`, `BRING_NEVER_NAMES`: keys, sign-ins, the agents' and Ducter's own
+  folders, a whole home or disk). Inside a folder those files are left out and links not followed.
+- **The card** is made only by code: no default, no countdown, no stand-in (`plainShape` false),
+  never answered by words or a thread reply (`threadFloor`), and `decide(go)` refuses it from any
+  path but `bring.answer`. A chat app may show its buttons (a copy changes nothing).
+- **How it moves.** Every computer answers `files_look` (what each path is) and `files_pack` (one
+  item's bytes: the file, or the system's tar of the folder); the home calls its own. On Go the home
+  keeps each in the media store as a sent file (D259) and sends the task one message with them,
+  which writes them on the task's computer under `media-in/files/<id12>/` and names their paths.
+  Nothing on either computer is changed. Not now tells the task to go on without them.
+- **The brief** says files on another computer come only this way: never ssh, never a network copy
+  of the task's own, never a path, shared folder or host key asked of the person.
+
 ### Keys copied between computers (D539, `autofill.md` §9)
 
 A key the person already has on one of their computers (a variable in their shell there, or

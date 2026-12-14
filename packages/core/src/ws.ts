@@ -225,6 +225,7 @@ export interface WsDeps {
   autofill?: import("./saved/index.ts").Autofill;
   /** D539: keys copied between the person's computers (the card's Go, Settings' lists). */
   keyCopy?: import("./key-copy.ts").KeyCopy;
+  bringFiles?: import("./bring-files.ts").BringFiles;
   /** D837: a teammate's ask to hand work to an Auto, and the quiet rule that takes it (the card's
    *  Always take tap, and the Auto page's 移除 / Remove). */
   teamHands?: import("./team-hands.ts").TeamHands;
@@ -1183,6 +1184,12 @@ export function createWsHandler(deps: WsDeps) {
         if (deps.keyCopy?.isCopyAsk(f.decisionId)) {
           if (f.option !== "go" && f.option !== "hold") throw new Error("a copy card is answered with Copy or Not now");
           void deps.keyCopy.answer(f.decisionId, f.option).catch((err) => console.warn(`[keys] copy ${f.decisionId}: ${(err as Error).message}`));
+          return;
+        }
+        // D1021: a bring card: Go reads the files on the computer that has them and sends them to the task.
+        if (deps.bringFiles?.isBringAsk(f.decisionId)) {
+          if (f.option !== "go" && f.option !== "hold") throw new Error("a bring card is answered with Bring them or Not now");
+          void deps.bringFiles.answer(f.decisionId, f.option).catch((err) => console.warn(`[bring] ${f.decisionId}: ${(err as Error).message}`));
           return;
         }
         const keys = deps.autofill?.keys;

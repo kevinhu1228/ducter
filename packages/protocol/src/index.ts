@@ -303,6 +303,8 @@ export interface Question {
   key?: KeyAsk;
   /** D539: copy a key the person has on another computer to this task's (set by ask_for_key only). */
   copyKey?: CopyKeyAsk;
+  /** D1021: bring files from another of the person's computers to this task's (set by bring_files only). */
+  bring?: import("./bring-files.ts").BringFilesAsk;
   /** D235: one action in the person's apps that commits (go), or their own turn (user); set by the app tools only. */
   computer?: ComputerAsk;
   /** D238: may this task use the person's own phone now (set by the home's handset code only). */
@@ -620,6 +622,7 @@ export interface Bodies {
     checkout?: CheckoutAsk; // D436: 去付款 / Go to checkout: the person pays in the live view; Go = 付好了 / I've paid, no default
     fill?: FillAsk; // D191: first use of a saved sign-in or detail on a site
     key?: KeyAsk; // D233: {task} 需要一个密钥 / {task} needs a key: Go carries the value (never logged); Hold is 不给 / Don't give; no default
+    bring?: import("./bring-files.ts").BringFilesAsk; // D1021: 拿文件 / Bring files from one of the person's computers for a task on another; only the person's own tap brings them; no default, no stand-in
     copyKey?: CopyKeyAsk; // D539: 复制密钥 / Copy a key from one of the person's computers to others, for Ducter's tasks there; only the person's own Go copies; no default
     phone?: PhoneAsk; // D217: one tap on Ducter's phone that commits (Go taps it once), or the user's turn on it (Go = 好了 / Done)
     computer?: ComputerAsk; // D235: one action in the person's apps that commits (Go does it once), or their own turn (Go = 好了 / Done)

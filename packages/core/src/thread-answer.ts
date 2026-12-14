@@ -21,7 +21,7 @@ import type { Decisions } from "./decisions.ts";
 /** A card only Ducter answers: the D61 floor and every card of its own kind (decisions' plainShape, less the
  *  marked-task step: the owner's own word is their Go to it, as their tap is). */
 export function threadFloor(q: Bodies["decision"]): boolean {
-  if (q.pay || q.checkout || q.key || q.copyKey || q.signIn || q.deviceSignIn || q.signInWhere || q.fill || q.phone || q.computer || q.handset || q.where || q.relay || q.call || q.anywhere) return true;
+  if (q.pay || q.checkout || q.key || q.copyKey || q.bring || q.signIn || q.deviceSignIn || q.signInWhere || q.fill || q.phone || q.computer || q.handset || q.where || q.relay || q.call || q.anywhere) return true;
   if (q.write || q.forApp || q.memPlugin || q.cal || q.loop || q.routineId) return true;
   if (q.look?.left.length) return true;
   return destructiveChoice(q.question, q.goLabel);
