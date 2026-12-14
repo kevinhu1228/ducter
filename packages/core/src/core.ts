@@ -1725,7 +1725,7 @@ export function startCore(opts: CoreOptions = {}): Core {
         }
       : {}),
   });
-  decideUsed = () => channels.view().some((v) => v.state === "linked") || (partners.on() && partners.list().length > 1);
+  decideUsed = () => channels.view().some((v) => v.state === "linked") || partners.count() > 1;
 
   const early: LogEvent[] = []; // triggers that arrive before the partner is wired
   const trigger = (e: LogEvent) => {
