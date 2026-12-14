@@ -37,5 +37,5 @@ test("the bar's line speaks for the partner it sits under; each other partner's 
 });
 
 test("D497: a push about another partner's question shows that partner first (#p=<id>/d=<id>)", () => {
-  expect(src("app.ts")).toContain("^#p=([^/]{1,64})\\/(.+)$");
+  expect(src("app.ts")).toContain("^#p=([^/]{1,64})\\/(.*)$"); // D1031: #p=<id>/ alone opens that partner's conversation
 });
