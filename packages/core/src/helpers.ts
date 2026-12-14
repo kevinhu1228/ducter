@@ -111,7 +111,7 @@ export interface Helpers {
    *  agents and a bound channel hand work to, while the Keep keeps their title. `channel`: a chat channel
    *  they said will feed it, in their words; `every`: its wake reads every new post there. */
   make(a: { name: string; about: string; brief: string; persona?: string; inbox?: string; channel?: string; every?: boolean }):{ ok: true; helper: Helper } | { ok: false; error: "empty" | "taken" | "full" | "inbox" };
-  set(id: string, a: { about?: string; brief?: string; daily?: number }): Helper | undefined;
+  set(id: string, a: { about?: string; brief?: string; daily?: number; channel?: string; every?: boolean }): Helper | undefined;
   /** D533: a new name other agents find it by: its Mem identity stays, its address is brought up to date. */
   rename(id: string, name: string): { ok: true; helper: Helper } | { ok: false; error: "empty" | "taken" | "gone" };
   /** Stopped: its connection ended (senders hear its mailbox is closed); its work on hand keeps going. */
@@ -240,7 +240,20 @@ export function createHelpers(o: {
       return { ok: true, helper };
     },
     set(id, a) {
-      return update(id, (h) => ({ ...h, ...(a.about !== undefined ? { about: cleanLine(a.about, HELPER_ABOUT_MAX) } : {}), ...(a.brief !== undefined ? { brief: cleanBrief(a.brief) } : {}), ...(a.daily !== undefined ? { daily: a.daily } : {}) }));
+      return update(id, (h) => {
+        const n = { ...h, ...(a.about !== undefined ? { about: cleanLine(a.about, HELPER_ABOUT_MAX) } : {}), ...(a.brief !== undefined ? { brief: cleanBrief(a.brief) } : {}), ...(a.daily !== undefined ? { daily: a.daily } : {}) };
+        // D1025: an Auto taking over this mailbox brings its own channel and wake.
+        if (a.channel !== undefined) {
+          const c = cleanLine(a.channel, 80);
+          if (c) n.channel = c;
+          else delete n.channel;
+        }
+        if (a.every !== undefined) {
+          if (a.every) n.every = true;
+          else delete n.every;
+        }
+        return n;
+      });
     },
     rename(id, name0) {
       const name = cleanHelperName(name0);
