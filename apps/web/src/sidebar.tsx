@@ -14,7 +14,7 @@ import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { ago, clock } from "./format.ts";
 import { attention, finished, title, type Task } from "./store.ts";
 import { shortTitle } from "./transcript.tsx";
-import { K, KeepMark, keepBeatWords, keepOfTask, openKeep, runOf, runWords } from "./keep.tsx";
+import { K, KeepMark, keepBeatWords, keepOfTask, openKeep, prefetchKeep, runOf, runWords } from "./keep.tsx";
 import { COMPUTERS, doorItems, L, lensGroups, lensOf, mendingOf, ongoingCount, OTHER, projectStart, readLens, setLens, storyOf, waitNext, waitsForYou } from "./onhand.tsx";
 import { lastStepAt, QUIET_STEP_MS, turnStart } from "./onhand-brief.tsx";
 import { statusOf } from "./seen.ts";
@@ -59,6 +59,14 @@ const TIP = "ducter.sidebar.tip";
 const FILED_MS = 12 * 3600_000;
 
 export const sidebarView = (): SidebarView => A.S.onHand?.sidebar ?? { pins: [], order: {}, folded: [], todos: [] };
+/** Whether a part is folded: as the person just asked, until the home's sidebar says the same. */
+const foldedOf = (key: string) => {
+  const home = sidebarView().folded.includes(key);
+  const want = A.sbFold.get(key);
+  if (want === undefined) return home;
+  if (want === home) A.sbFold.delete(key);
+  return want;
+};
 const send = (f: Omit<SidebarFrame, "t">) => A.send({ t: "sidebar", ...f } as SidebarFrame);
 const pinned = (kind: string, id: string) => sidebarView().pins.some((p) => p.kind === kind && p.id === id);
 const todayStart = () => new Date(new Date().setHours(0, 0, 0, 0)).getTime();
@@ -686,7 +694,7 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
   const label = [w.title, w.right, w.second].filter(Boolean).join(t("sidebar.join"));
   const style = d?.on && d.key === key ? { transform: `translateY(${d.dy}px)` } : undefined;
   return (
-    <div class="sb-slot" style={style}>
+    <div class="sb-slot" style={style} onPointerEnter={it.keep ? () => prefetchKeep(it.keep!.id) : undefined}>
       <SidebarRow
         id={key}
         href={href}
@@ -736,8 +744,7 @@ function Filed({ g }: { g: TaskGroupView }) {
 }
 
 function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set<string>; skip?: Set<string> }) {
-  const sv = sidebarView();
-  const folded = heads && sv.folded.includes(p.key);
+  const folded = heads && foldedOf(p.key);
   const shown = sbShown(p, SB.more.has(p.key));
   const rows = skip ? shown.rows.filter((r) => !(r.task && skip.has(r.task.id))) : shown.rows;
   const naming = p.group && SB.rename === p.group.id;
@@ -776,7 +783,7 @@ function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set
               foldLabel={t(folded ? "onhand.fold.open" : "onhand.fold.close")}
               on={lensOnFor(p)}
               drop={dropHead}
-              onFold={() => send({ op: folded ? "unfold" : "fold", section: p.key })}
+              onFold={() => (A.sbFold.set(p.key, !folded), send({ op: folded ? "unfold" : "fold", section: p.key }), A.changed())}
               onName={p.group || p.proj ? () => narrow(p) : undefined}
               onMenu={p.key === "recent" || p.key === "pinned" ? undefined : menuAt(`part:${p.key}`)}
               end={

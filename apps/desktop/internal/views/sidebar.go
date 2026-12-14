@@ -53,6 +53,7 @@ type sidebarState struct {
 	drag      sbDrag              // the row being dragged
 	undo      *protocol.TaskGroup // a group just taken apart, for 撤销 / Undo
 	tipSeen   bool                // the first pin's line has been shown on this Mac
+	fold      map[string]bool     // a fold the person asked for, shown at once until the home's sidebar agrees
 }
 
 // sbItem is one row: a task, an Auto, a to-do, or a pinned group or project.
@@ -104,6 +105,29 @@ func (a *App) sidebarView() *protocol.SidebarView {
 		return a.S.OnHand.Sidebar
 	}
 	return &protocol.SidebarView{}
+}
+
+// sbFolded is whether a part is folded: as the person just asked, until the
+// home's sidebar says the same (a fold waits a round trip to the home, which
+// can be a second or more; without this a click seemed to do nothing, and a
+// second click undid the first).
+func (a *App) sbFolded(key string) bool {
+	home := slices.Contains(a.sidebarView().Folded, key)
+	want, ok := a.oh.sb.fold[key]
+	if !ok {
+		return home
+	}
+	if want == home {
+		delete(a.oh.sb.fold, key)
+	}
+	return want
+}
+
+// sidebarRefused is the home's no to a sidebar change: the folds asked for go
+// back to how the home has them, and the person hears it once.
+func (a *App) sidebarRefused() {
+	a.oh.sb.fold = nil
+	a.toast(a.L.T("sidebar.refused"))
 }
 
 // sidebarParts lays the board into the person's parts.
@@ -445,8 +469,7 @@ func (a *App) nextNeeds(b store.Board) {
 // sidebarPart is one part: its head (when heads show), its open rows, today's finished.
 func (a *App) sidebarPart(c *ui.Context, p *sbPart, heads bool) {
 	t := a.T
-	sv := a.sidebarView()
-	folded := slices.Contains(sv.Folded, p.key)
+	folded := a.sbFolded(p.key)
 	ui.Column(c.Key("sbp:" + p.key)).Gap(1).Children(func() {
 		if heads {
 			a.sidebarHead(c, p, folded)
@@ -569,6 +592,11 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 			if folded {
 				op = "unfold"
 			}
+			// The part folds at once; the home's sidebar catches up a round trip later.
+			if a.oh.sb.fold == nil {
+				a.oh.sb.fold = map[string]bool{}
+			}
+			a.oh.sb.fold[p.key] = !folded
 			a.send(protocol.SidebarFrame{T: "sidebar", Op: op, Section: p.key})
 		}
 		narrows := p.group != nil || p.proj != nil
@@ -910,6 +938,9 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 		})
 	})
 	a.sbDragRow(c, row, key, it)
+	if it.keep != nil && row.Hovered() {
+		a.prefetchKeep(it.keep.ID)
+	}
 	if row.Clicked() && !(d.on && d.key == key) {
 		a.sbOpen(c, it)
 	}

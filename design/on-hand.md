@@ -59,7 +59,10 @@ Auto's lantern), drawn on the ground with no tile behind it, the title (the part
 needs-you ink) or why it stopped; never **它说：**. A state change never moves a row to another part. A
 part shows its open rows, then today's finished receding, and folds past five into **还有 n 个今天做完的
 / n more done today**; what finished before today is in 做过的事, found by ⌘K. Each head folds, kept on
-the home. At the foot, **做过的事 ›** and **替你做过的 ›**.
+the home; the part folds the moment its chevron is clicked, and the home's sidebar catches up a round
+trip later (a far home takes a second or more: before, a click seemed to do nothing and a second one
+undid the first). If the home refuses, the part goes back and **任务栏没改成，已按原来的样子放回。 / The
+sidebar didn't change; it's back as it was.** says so once. At the foot, **做过的事 ›** and **替你做过的 ›**.
 
 **States (walked on the canvas's States board).**
 - *Nothing yet:* the one line **现在没有任务。在对话里说一句，{name} 就去做。** and **+ 待办**; no heads.

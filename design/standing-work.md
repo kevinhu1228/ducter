@@ -416,6 +416,13 @@ name. "每 {n} 一轮 / A round every {n}" stays.
 **Its own place, not Settings, not Bridge.** A Keep's home is its page; On hand shows it; Settings and Bridge
 only link to it.
 
+**The page is asked once and waited for.** A client asks the home for a page when it opens and again when
+the sheet's own facts change (its items, asks, life, latest line, lines, next round), one ask at a time: an
+ask is asked again only after its answer, a new socket, or 8 s without one. The pointer resting on an Auto's
+row in the sidebar asks its page ahead (once a minute at most), so the click usually finds it there. Before
+(2026-12-14), a missing page was asked every 1.5 s and the web asked on every change of the sheet; to a far
+home (a second or more each way) the asks piled up and a first open waited for all of them.
+
 ### On hand, at a glance
 
 Sections by attention, as D467: **待你处理, 在做, 在等, 看守中, 今天做完**. Each Keep is one clay sheet in **看守中**:

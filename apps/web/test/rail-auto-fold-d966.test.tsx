@@ -303,3 +303,90 @@ test("an Auto's row and card say what its round is doing now, moving or away", a
   expect(cardR.text).toContain("在等");
   expect(cardR.text).toContain("检查 RC 预检所需的子模块是否下载完成");
 });
+
+// D966: a part's chevron folds it at once. The home's sidebar answers a round trip later (a second or
+// more to a far home); before, a click seemed to do nothing and a second one undid the first. The
+// home's no puts it back.
+test("a sidebar part folds at once, and a refused fold goes back", async () => {
+  const { A } = await import("../src/app.ts");
+  const { Store } = await import("../src/store.ts");
+  const { strings } = await import("../src/i18n.ts");
+  A.S = new Store();
+  A.L = strings("zh");
+  const sent: { t: string; op?: string; section?: string }[] = [];
+  A.send = ((f: { t: string }) => (sent.push(f), true)) as never;
+  A.S.welcomed = true;
+  A.sbFold.clear();
+  const onHand = (folded: string[]) => ({ t: "on_hand", onHand: { tasks: [card("t_rel", "发 Mem 0.10.134：rc 过了就 GA", "blocked"), card("t_conn", "Connect every local AI tool", "working")], counts: { needs_you: 0, working: 1, waiting: 1, done_today: 0 }, waiters: [], keeps: [{ id: "kp_rev", title: "nowledge-co 自动 PR 评审", run: "fresh", life: "on", taskIds: [], items: [], wakes: [], roundsRun: 3, asks: 0, week: 168, since: now }], sidebar: { pins: [], order: {}, folded, todos: [] } } });
+  A.receive(onHand([]) as never);
+  A.route = { name: "task", id: "t_rel", full: true };
+  const { Sidebar } = await import("../src/sidebar.tsx");
+  const { render, h } = await import("preact");
+  const root = new El("div");
+  const draw = () => render(h(Sidebar, { beside: true }), root as never);
+  const chev = () => root.all().find((e) => e.attrs.class === "sb-chev" && (e.attrs["aria-label"] ?? "").includes("最近"));
+  draw();
+  expect(root.textContent).toContain("Connect every local AI tool");
+  expect(chev()).toBeTruthy();
+  (chev() as unknown as { l: Record<string, (e: unknown) => void> }).l.Clickfalse!({});
+  draw();
+  expect(sent.at(-1)).toMatchObject({ t: "sidebar", op: "fold", section: "recent" });
+  expect(root.textContent).not.toContain("Connect every local AI tool"); // folded before the home answered
+  A.receive(onHand(["recent"]) as never);
+  draw();
+  expect(root.textContent).not.toContain("Connect every local AI tool");
+  expect(A.sbFold.size).toBe(0); // the home agrees: nothing held here any more
+  (chev() as unknown as { l: Record<string, (e: unknown) => void> }).l.Clickfalse!({});
+  draw();
+  expect(sent.at(-1)).toMatchObject({ op: "unfold" });
+  expect(root.textContent).toContain("Connect every local AI tool");
+  A.receive({ t: "sidebar_result", ok: false, error: "That part isn't in the sidebar." } as never);
+  draw();
+  expect(root.textContent).not.toContain("Connect every local AI tool"); // back as the home has it
+  render(null, root as never);
+});
+
+// An Auto's page is asked once and waited for (a far home answers a second or more later; an ask
+// every 1.5 s, and one on every change of its sheet, piled page after page). Resting on its row asks ahead.
+test("an Auto's page is asked once while its answer is on the way", async () => {
+  const { A } = await import("../src/app.ts");
+  const { Store } = await import("../src/store.ts");
+  const { strings } = await import("../src/i18n.ts");
+  A.S = new Store();
+  A.L = strings("zh");
+  const sent: { t: string; id?: string }[] = [];
+  A.send = ((f: { t: string }) => (sent.push(f), true)) as never;
+  A.S.welcomed = true;
+  const sheet = (asks: number, roundsRun: number) => ({ id: "kp_rev", title: "nowledge-co 自动 PR 评审", run: "fresh", life: "on", taskIds: [], items: [], wakes: [], roundsRun, asks, week: 168, since: now });
+  const other = { ...sheet(0, 1), id: "kp_rel", title: "Mem release" };
+  const onHand = (asks: number, roundsRun: number) => ({ t: "on_hand", onHand: { tasks: [], counts: { needs_you: 0, working: 0, waiting: 0, done_today: 0 }, waiters: [], keeps: [sheet(asks, roundsRun), other] } });
+  A.receive(onHand(0, 3) as never);
+  const { K, KeepPageView, openKeep, onKeepFrame, prefetchKeep } = await import("../src/keep.tsx");
+  K.pages.clear();
+  const { render, h } = await import("preact");
+  const root = new El("div");
+  const asks = (id: string) => sent.filter((f) => f.t === "keep" && f.id === id).length;
+  const draw = async () => (render(h(KeepPageView, { room: "full" }), root as never), await new Promise((r) => setTimeout(r, 0)));
+  openKeep("kp_rev");
+  for (let i = 0; i < 5; i++) await draw();
+  expect(asks("kp_rev")).toBe(1);
+  K.askedAt = Date.now() - 9000; // unanswered past the wait: asked again, once
+  await draw();
+  await draw();
+  expect(asks("kp_rev")).toBe(2);
+  onKeepFrame({ t: "keep_result", id: "kp_rev", keep: { ...sheet(0, 3), said: [], rounds: [], decisions: [] } } as never);
+  K.askedAt = 0;
+  await draw();
+  expect(asks("kp_rev")).toBe(2); // answered: nothing more while nothing changes
+  A.receive(onHand(0, 4) as never); // a change the page doesn't follow (its round count)
+  await draw();
+  expect(asks("kp_rev")).toBe(2);
+  A.receive(onHand(1, 4) as never); // it asks something now: the page follows
+  await draw();
+  await draw();
+  expect(asks("kp_rev")).toBe(3);
+  prefetchKeep("kp_rel");
+  prefetchKeep("kp_rel");
+  expect(asks("kp_rel")).toBe(1);
+  render(null, root as never);
+});

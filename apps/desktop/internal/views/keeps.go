@@ -33,6 +33,11 @@ type keepState struct {
 	said    string
 	askedAt time.Time
 	sig     string
+	// The page's ask in flight, and whether the home has answered this page since it opened: one
+	// ask at a time, because a far home answers a second or more later (an ask every 1.5 s piled
+	// up page after page on a slow link).
+	pending  bool
+	answered bool
 	// D519: the talk box's words in flight (their clientId and when), the
 	// Keep last told, and the round whose 看细节 is open.
 	sending string
@@ -63,8 +68,55 @@ func (a *App) openKeep(id string) {
 	}
 	// D533: answers to edits made before this page opened are not this page's.
 	a.oh.keep.edit.seen, a.oh.keep.edit.seenProp = a.S.KeepChanged[id], a.S.KeepProposals[id]
-	a.send(protocol.KeepReq{T: "keep", ID: id})
+	a.askKeep(a.keepSig(id))
 	a.Route = RouteOnHand
+}
+
+// keepAskWait is how long an unanswered ask for the open page waits before it is asked again
+// (an ask before the home's welcome is dropped; a reconnect asks at once).
+const keepAskWait = 8 * time.Second
+
+// keepSig is what the open page follows of its sheet: the page is asked again when it changes.
+func (a *App) keepSig(id string) string {
+	sheet := a.keepSheetByID(id)
+	if sheet == nil {
+		return id
+	}
+	line := ""
+	if sheet.Line != nil {
+		line = sheet.Line.At + sheet.Line.Text
+	}
+	return fmt.Sprintf("%s|%d|%d|%s|%s|%d|%s", id, len(sheet.Items), sheet.Asks, sheet.Life, line, sheet.Lines, sheet.NextAt)
+}
+
+// askKeep asks the home for the open page, as of the sheet's sig.
+func (a *App) askKeep(sig string) {
+	ks := &a.oh.keep
+	ks.sig, ks.askedAt, ks.pending = sig, time.Now(), true
+	a.send(protocol.KeepReq{T: "keep", ID: ks.open})
+}
+
+// keepAnswered notes the home's answer to a page ask (the open page's, or one asked ahead).
+func (a *App) keepAnswered(id string) {
+	if id == a.oh.keep.open {
+		a.oh.keep.pending, a.oh.keep.answered = false, true
+	}
+}
+
+// prefetchKeep asks for an Auto's page while the pointer rests on its row, so a click finds it
+// there (the first open of a page waits a round trip to the home). Once a minute at most per Auto.
+func (a *App) prefetchKeep(id string) {
+	if !a.S.Welcomed || a.S.KeepPages[id] != nil || id == a.oh.keep.open {
+		return
+	}
+	if at, ok := a.keepAhead[id]; ok && time.Since(at) < time.Minute {
+		return
+	}
+	if a.keepAhead == nil {
+		a.keepAhead = map[string]time.Time{}
+	}
+	a.keepAhead[id] = time.Now()
+	a.send(protocol.KeepReq{T: "keep", ID: id})
 }
 
 // openKeepEdit opens a Keep's page with one rule's editor already open (D650:
@@ -719,18 +771,11 @@ func (a *App) keepPage(c *ui.Context, w float32) {
 	ks := &a.oh.keep
 	sheet := a.keepSheetByID(ks.open)
 	k := a.S.KeepPages[ks.open]
-	// The page follows On hand: asked again when its sheet changed.
-	sig := ks.open
-	if sheet != nil {
-		line := ""
-		if sheet.Line != nil {
-			line = sheet.Line.At + sheet.Line.Text
-		}
-		sig = fmt.Sprintf("%s|%d|%d|%s|%s|%d|%s", ks.open, len(sheet.Items), sheet.Asks, sheet.Life, line, sheet.Lines, sheet.NextAt)
-	}
-	if sig != ks.sig || (k == nil && time.Since(ks.askedAt) > 1500*time.Millisecond) {
-		ks.sig, ks.askedAt = sig, time.Now()
-		a.send(protocol.KeepReq{T: "keep", ID: ks.open})
+	// The page follows On hand: asked again when its sheet changed, one ask at a time; an ask
+	// not answered (sent before the home's welcome, or lost) is asked again after keepAskWait.
+	sig := a.keepSig(ks.open)
+	if (sig != ks.sig || (k == nil && !ks.answered)) && a.S.Welcomed && (!ks.pending || time.Since(ks.askedAt) > keepAskWait) {
+		a.askKeep(sig)
 	}
 	a.keepEditSync(ks.open)
 	if k == nil {

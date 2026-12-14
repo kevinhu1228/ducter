@@ -488,6 +488,8 @@ class AppState {
   nevers: ConnNever[] = [];
   /** D967: the stand-in's kinds of question (你交给它的 / What you've handed it), and the answers it has ready by question. */
   standInKinds: StandInKindView[] = [];
+  /** D966: a sidebar part's fold the person asked for, shown at once until the home's sidebar agrees (a round trip to a far home is a second or more). */
+  sbFold = new Map<string, boolean>();
   standInReady = new Map<string, StandInPrepared>();
   /** Answers whose why is open. */
   standInWhy = new Set<string>();
@@ -1260,6 +1262,11 @@ class AppState {
     if (f.t === "standin") {
       this.standInKinds = f.kinds;
       this.standInReady = new Map((f.prepared ?? []).map((p) => [p.decisionId, p]));
+      return void this.changed();
+    }
+    if (f.t === "sidebar_result") {
+      // D966: the home's no to a sidebar change: the folds asked for go back to how the home has them.
+      if (!f.ok) this.sbFold.clear(), this.toast(this.L.t("sidebar.refused"));
       return void this.changed();
     }
     if (f.t === "pins") {
