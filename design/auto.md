@@ -254,7 +254,9 @@ its rules at the top, the words every round hears below. The file names one **ke
 their runtime instance (`runs-on: wey-gu`, a Ducter computer; later `ai-now:<space>/<agent>`). Only
 that instance runs it, and only that person's tap lets it do more. Every teammate runs their own; nobody
 shares one. D1011: an import leaves an Auto someone else owns alone ("{owner}'s Auto: it runs on {owner}'s
-own computer, not here"), so a keeper's sync never holds a teammate's Start. The format is open (its SPEC.md was removed by D909); Ducter is the first runtime that keeps it.
+own computer, not here"), so a keeper's sync never holds a teammate's Start. D1035: nor does the file
+come in: an import copies only the person's own Autos onto their computer, and takes none while their
+Ducter can't tell who it runs for (signed out of GitHub). The format is open (its SPEC.md was removed by D909); Ducter is the first runtime that keeps it.
 
 **The file is the truth for the rules; the keeper's Ducter is the truth for what happened.** Rules,
 words, limits and who runs it live in the file. Rounds, items, asks and replies stay in the keeper's own

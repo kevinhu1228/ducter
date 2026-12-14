@@ -556,6 +556,17 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
         continue;
       }
       const target = join(d.autosDir, name, "SKILL.md");
+      // D1035: from a shared repository, only this person's own Autos come in. One its owner names as
+      // someone else, or any while this Ducter can't tell whose it is, is never copied here (it
+      // runs on its owner's own runtime); one that already runs here stays, as consider() keeps it.
+      const hadHere = byPath.get(target);
+      if (r.auto.owner && !(hadHere && bound(hadHere))) {
+        const me = await d.me?.().catch(() => undefined);
+        if (!me || r.auto.owner.trim().toLowerCase() !== me.trim().toLowerCase()) {
+          rows.push({ path: f.path, name, owner: r.auto.owner, act: "theirs", ...(me ? {} : { error: "this Ducter doesn't know whose Autos are its own yet: sign in with ducter git login" }) });
+          continue;
+        }
+      }
       // Another folder already runs an Auto by this name (an agent's own skills): left to that one.
       const other = [...byPath.values()].find((s) => s.name === name && s.path !== target && s.keepId && d.alive(s.keepId));
       if (other) {
