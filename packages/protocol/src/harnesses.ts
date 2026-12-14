@@ -348,8 +348,8 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
     signOut: true,
     directOnly: true,
     directOnlyWhy: {
-      zh: "{agent} 只在你发话时干活：Kimi Code 的订阅只限个人交互使用，Ducter 不会让它自己等、定时醒来，也不会把它排进例行任务或 Auto。这件事交给别的 AI，或者到时候你再叫它。",
-      en: "{agent} works only when you ask: Kimi Code subscriptions are for personal interactive use, so Ducter never lets it wait, wake on a timer or run in routines or Keeps. Give this to another AI, or ask it again when the time comes.",
+      zh: "{agent} 只在你发话时干活：Kimi Code 的订阅只限个人交互使用，Ducter 不会让它自己等、定时醒来，也不会把它排进 Auto。这件事交给别的 AI，或者到时候你再叫它。",
+      en: "{agent} works only when you ask: Kimi Code subscriptions are for personal interactive use, so Ducter never lets it wait, wake on a timer or run in an Auto. Give this to another AI, or ask it again when the time comes.",
       source: "https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html",
     },
     noWebTasks: true,
