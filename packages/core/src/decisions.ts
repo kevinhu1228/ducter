@@ -33,7 +33,7 @@ export type DecisionHook = (taskId: string, text: string, resolved: Bodies["deci
 
 export interface Decisions {
   /** extra.delivered (D233): the task already has the answer; it is not forwarded. extra.msgSeq (D236): the reply message that answered it, when the answer was a reply in the conversation. */
-  decide(decisionId: string, option: "go" | "hold" | "reply", text?: string, extra?: { delivered?: boolean; msgSeq?: number; copied?: true; /** D601: Go with Always do this, and the permission it kept. */ always?: true; standing?: string; /** D943: through the CLI: never the person's own words for a standing go. */ relayed?: "cli"; /** D1018: the owner's word in their Auto run's thread. */ thread?: { said: string; messageId: string } }): LogEvent<"decision_resolved">;
+  decide(decisionId: string, option: "go" | "hold" | "reply", text?: string, extra?: { delivered?: boolean; msgSeq?: number; copied?: true; /** D1021: a bring card whose files went. */ brought?: true; /** D601: Go with Always do this, and the permission it kept. */ always?: true; standing?: string; /** D943: through the CLI: never the person's own words for a standing go. */ relayed?: "cli"; /** D1018: the owner's word in their Auto run's thread. */ thread?: { said: string; messageId: string } }): LogEvent<"decision_resolved">;
   get(decisionId: string): Bodies["decision"] | undefined;
   isPending(decisionId: string): boolean;
   /** D443: a task's questions still open (oldest first), for a reply to its line under a message. */
@@ -128,7 +128,7 @@ export function plainAsk(d: Bodies["decision"]): boolean {
  * send, start or hand over; no device step; no outward step a marked task asked for; no destructive choice.
  */
 export function plainShape(d: Bodies["decision"]): boolean {
-  if (d.pay || d.checkout || d.key || d.copyKey || d.signIn || d.deviceSignIn || d.signInWhere || d.fill || d.phone || d.computer || d.handset || d.where || d.relay || d.call || d.anywhere) return false;
+  if (d.pay || d.checkout || d.key || d.copyKey || d.bring || d.signIn || d.deviceSignIn || d.signInWhere || d.fill || d.phone || d.computer || d.handset || d.where || d.relay || d.call || d.anywhere) return false;
   if (d.routineId || d.forApp || d.loop || d.memPlugin || d.src || d.saying || d.findId || d.cal || d.write || d.closing || d.offer || d.draft || d.asker || d.trust || d.sender) return false;
   // D780: a task that started from untrusted content asking for an outward step: the floor.
   if (d.untrusted) return false;
@@ -192,6 +192,8 @@ export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"
   if (d.handset) return "";
   // D539: copied to its computer (its ask_for_key now gives it at once), or not.
   if (d.copyKey) return r.option === "go" ? `The person copied ${d.copyKey.env} (${d.copyKey.name}) to this computer for you. Call ask_for_key for ${d.copyKey.env} again now: it comes at once. Carry on with the work that needed it.` : r.option === "hold" ? `The person chose not to copy ${d.copyKey.env} here. Don't ask for it again in this task; carry on with what you can do without it, and say in your report what is left undone and why.` : "";
+  // D1021: brought (the files came as a message with their paths), or not.
+  if (d.bring) return r.option === "go" ? "" : r.option === "hold" ? "The person chose not to bring those files here. Don't ask for them again in this task; carry on with what you can do without them, and say in your report what is left undone and why." : "";
   // D233: a key given (it is in the task's key file now) or refused; both resume the task.
   if (d.key) return r.option === "go" ? keyReadyText(d.key, true) : r.option === "hold" ? keyRefusedText(d.key) : "";
   // D436: the errand's stop. 付好了 is the person's word that they paid, not something the task saw.
@@ -417,6 +419,8 @@ export function createDecisions(opts: {
           ...(q.key ? { key: q.key, goLabel: "Save and continue", defaultOption: "hold" as const } : {}),
           // D539: copy a key from another of the person's computers: no default ever; only their own Go copies.
           ...(q.copyKey ? { copyKey: q.copyKey, goLabel: "Copy", holdLabel: "Not now", defaultOption: "hold" as const, reversible: false } : {}),
+          // D1021: bring files from another of the person's computers: no default ever; only their own Go brings them.
+          ...(q.bring ? { bring: q.bring, goLabel: q.bring.labels?.go ?? "Bring them", holdLabel: q.bring.labels?.hold ?? "Not now", defaultOption: "hold" as const, reversible: true } : {}),
           // D217: a commit on Ducter's phone has no default (Go taps it once); the user's turn on it is Done.
           ...(q.phone ? { phone: q.phone, ...(q.phone.kind === "go" ? { goLabel: "Go", defaultOption: "hold" as const } : { goLabel: "Done", defaultOption: "hold" as const }) } : {}),
           // D235: the same in the person's apps: Go does that one action; their own turn is Done.
@@ -537,7 +541,7 @@ export function createDecisions(opts: {
     // (and back to where it stood if that turn owes nothing), so the card is not moved here.
     else if (!left.length && !r.inTask) {
       // D233: 不给 / Don't give on a key is an answer the task carries on with, not a wait.
-      if (r.option === "hold" && !d.key && !d.copyKey && !d.checkout) setAttention(taskId, "blocked"); // no reason text: the card shows Waiting (D436: 先不买 is an answer it finishes on)
+      if (r.option === "hold" && !d.key && !d.copyKey && !d.bring && !d.checkout) setAttention(taskId, "blocked"); // no reason text: the card shows Waiting (D436: 先不买 is an answer it finishes on)
       else setAttention(taskId, "working");
     }
     const text = silent.delete(r.decisionId) ? "" : relayText(d, r);
@@ -821,7 +825,7 @@ export function createDecisions(opts: {
         if (resolved.has(id) || !all.has(id)) continue;
         // D233: a key is never answered by a message (a key never goes through the conversation):
         // its card stays until the person gives it or says no.
-        if (all.get(id)!.key || all.get(id)!.copyKey) continue;
+        if (all.get(id)!.key || all.get(id)!.copyKey || all.get(id)!.bring) continue;
         silent.add(id);
         log.append({
           stream: "channel",
@@ -846,6 +850,8 @@ export function createDecisions(opts: {
       if (dropped(all.get(decisionId)!.taskId)) throw new Error("That task was dropped. Undo the drop first, then answer.");
       // D539: a copy card's Go is the person's tap on that card, after the copy ran (key-copy.ts): never another path.
       if (option === "go" && all.get(decisionId)!.copyKey && !extra?.copied) throw new Error("a copy card is answered on the card itself");
+      // D1021: the same for a bring card: its Go is the tap that ran the bringing (bring-files.ts).
+      if (option === "go" && all.get(decisionId)!.bring && !extra?.brought) throw new Error("a bring card is answered on the card itself");
       const body: Bodies["decision_resolved"] = { decisionId, option, by: "user", ...(all.get(decisionId)!.write ? { write: all.get(decisionId)!.write } : {}) };
       // D597: a Mem connect link or key typed into a reply never reaches the task or the Log.
       if (text) body.text = hideMemSecrets(text).text;

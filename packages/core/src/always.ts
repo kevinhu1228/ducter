@@ -152,7 +152,7 @@ export function createAlways(o: {
  */
 export function plainWrite(d: Bodies["decision"]): boolean {
   if (!d.write || d.taskId) return false;
-  if (d.pay || d.checkout || d.key || d.copyKey || d.signIn || d.deviceSignIn || d.signInWhere || d.fill || d.phone || d.computer || d.handset || d.call || d.cal || d.src) return false;
+  if (d.pay || d.checkout || d.key || d.copyKey || d.bring || d.signIn || d.deviceSignIn || d.signInWhere || d.fill || d.phone || d.computer || d.handset || d.call || d.cal || d.src) return false;
   if (d.look?.left.length) return false;
   return !destructiveChoice(d.question, d.goLabel) && !beyondStanding(d.question, d.goLabel);
 }

@@ -30,6 +30,7 @@ import { answerClones } from "@ducter/protocol/src/clones.ts";
 import { newProjectFolder } from "@ducter/protocol/src/new-folder.ts";
 import { createGitLogin, type GhRun } from "@ducter/protocol/src/git-login.ts";
 import { writeGatePin } from "@ducter/protocol/src/gate-pin.ts";
+import { bringOps } from "./bring-files.ts";
 
 export interface WorkerHostOptions {
   dataDir: string; // the worker's own ~/.ducter (worktrees, scratch)
@@ -269,6 +270,10 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       await s.send(keepFiles(a.text, a.files), a.mode, images?.length ? images : undefined, undefined, typeof a.inputId === "string" ? a.inputId : undefined);
       return { busy: busyOf(s) };
     },
+    // D1021: 拿文件 / Bring files: what asked paths are here, and one of them read for the home on
+    // the person's Go (read only; keys and the agents' own folders never go).
+    files_look: async (a) => bringOps.files_look(a),
+    files_pack: async (a) => bringOps.files_pack(a),
     // D206: a file a task here shows the user (only from its own folders, shown.ts).
     shown: async (a: { path?: unknown; cwd?: unknown; taskId?: unknown }) => {
       const f = readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? "") }, { dataDir: o.dataDir });

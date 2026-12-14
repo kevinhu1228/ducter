@@ -72,6 +72,23 @@ export function createSubjects(d: SubjectsDeps): Subjects {
   const starts = new Map<string, { key: string; msgSeq: number; title: string; taskId: string }>();
   const pendingWake = new Map<number, boolean>();
   const decisionTask = new Map<string, string>();
+  // D1021 (5): a finished task taken up again for a new question from the person (a second job on
+  // it). That job's done is their answer, so it wakes even though the subject was done before or the
+  // task still watches its earlier PR or wait (2026-12-14: a question continued onto an Auto's
+  // finished run was answered in its report and never said). A task's first job keeps D653's rule.
+  const jobbed = new Set<string>();
+  const awaited = new Set<string>();
+  const onJob = (e: LogEvent): void => {
+    const b = e.body as Bodies["job_status"];
+    if (e.origin !== "partner" || !b.taskId) return;
+    if (b.state === "running") {
+      if (jobbed.has(b.taskId)) awaited.add(b.taskId);
+    } else {
+      awaited.delete(b.taskId);
+      jobbed.add(b.taskId);
+    }
+  };
+  for (const e of log.read({ fromSeq: Math.max(0, log.head() - 20_000), limit: Number.MAX_SAFE_INTEGER, kinds: ["job_status"] })) onJob(e);
 
   // Rebuilt from the Log so a restart keeps every card and the one already-done subject stays quiet.
   // A card whose key changed (a task joined its hand-off's PR) replaces the old one: one per subject.
@@ -362,6 +379,7 @@ export function createSubjects(d: SubjectsDeps): Subjects {
       case "failed":
         return prev?.state !== "failed";
       case "done":
+        if (awaited.has(r.taskId)) return true;
         if (watching(r.taskId)) return false;
         return prev?.state !== "done";
       default:
@@ -419,6 +437,9 @@ export function createSubjects(d: SubjectsDeps): Subjects {
         put(cardFor(id, e.ts));
         break;
       }
+      case "job_status":
+        onJob(e);
+        break;
       case "subject_info": {
         const b = e.body as Bodies["subject_info"];
         info(b.taskId, b.text, e.ts);

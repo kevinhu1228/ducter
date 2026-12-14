@@ -11,15 +11,17 @@ import { HARNESSES, measure, type Harness } from "./startup-context.ts";
 /** Characters (estimated tokens ≈ chars / 4, a CJK character one). */
 type Ceiling = { instructions: number; tools: number; firstTurn: number; memContext: number; total: number };
 /** The brief and tool list every agent shares (D907), the first turn's memory block, no Mem context of Ducter's. */
-const SHARED: Ceiling = { instructions: 11_350, tools: 14_500, firstTurn: 1_950, memContext: 1, total: 27_850 };
+// D1021: + bring_files (0.83K tools) and the brief's lines on it and on an Auto's method page (~0.4K):
+// files from another of the person's computers on one Go, never ssh or a path asked of them.
+const SHARED: Ceiling = { instructions: 11_750, tools: 15_400, firstTurn: 1_950, memContext: 1, total: 29_100 };
 /** D917: D417's Mem context bundle at its cap (CONTEXT_MAX 32,000 + its wrapper: 32.18K), and the brief's line saying so (0.26K). */
-const MEM_STEPS: Ceiling = { instructions: 11_650, tools: 14_500, firstTurn: 1_950, memContext: 33_000, total: 59_500 };
+const MEM_STEPS: Ceiling = { instructions: 12_050, tools: 15_400, firstTurn: 1_950, memContext: 33_000, total: 60_800 };
 const CEILING: Record<Harness, Ceiling> = {
   // D907: 10.30K instructions, 13.22K tools, 1.78K first turn, 25.30K in all (2026-12-08,
   // after the brief's `show` bullet left what report_to_main.show already says to the tool, -0.32K; 10.62K before)
   "claude-code": SHARED,
   // the same, plus Codex's Computer Use rules (codexComputerBrief, 0.70K): 11.00K instructions, 25.99K in all
-  codex: { ...SHARED, instructions: 12_100, total: 28_600 },
+  codex: { ...SHARED, instructions: 12_500, total: 29_900 },
   // the same as Claude Code (pi's project files are the person's own, not counted)
   pi: SHARED,
   // D917 (2026-12-08): the same brief on every other agent, riding where its runtime

@@ -9,6 +9,22 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Your computers are one place, after D1021
+
+- **Phase 3, the right one acts:** the partner does what a task asked of it once the person said so,
+  never "没能" without the tool call; partners pass, not offer (D486). A first persona draft failed
+  `wp-partner-pass-not-offer-zh` and `wp-open-on-other-computer-zh` 0/3 on haiku (2026-12-14); it
+  waits on how a chat app's words reach a partner (the Slack DM that reached 小玛 by the thread's
+  sticky partner, channels.md rule 3), under discussion with the author.
+- **The stand-in and a task's question to the partner:** a question a task put to the partner (not the
+  person) goes to the partner, never answered by the stand-in back into the task (p6cx87um).
+- **A new question never continues an Auto's finished run:** the partner's task_send weighing (D373,
+  D939) with an eval scenario from hel 2026-12-14 (the Mem bug question sent onto the #13485 review
+  run); D1021 (5) makes sure its answer is said, not that it lands in the right place.
+- Bring files live between two real computers (the Mac and haswell), and a folder over a slow link.
+- The flow repository's `auto/access-requests.md` names the skill without its page: give it the
+  standard three lines (D852), so a runtime without D1021 (2) finds it too.
+
 ## A bound channel's post waiting for mail, after D1017
 
 - **Say it in the thread.** A post for an Auto on another runtime that can't be mailed yet waits in the

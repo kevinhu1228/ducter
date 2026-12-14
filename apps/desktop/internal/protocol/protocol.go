@@ -177,6 +177,9 @@ type AIMsg struct {
 	// stands in for their folded quiet line.
 	Pings   []string `json:"pings,omitempty"`
 	ReplyTo int64    `json:"replyTo,omitempty"`
+	// AboutTask (D1021): the one task whose report alone woke the turn that
+	// said this line; its action row shows under it, as a reply's tasks' do.
+	AboutTask string `json:"aboutTask,omitempty"`
 	// DecisionID: a task's question in the partner's own words (D129); it
 	// shows as that decision's question, not as a message of its own.
 	DecisionID string `json:"decisionId,omitempty"`

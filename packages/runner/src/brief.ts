@@ -1,4 +1,5 @@
 // Every model-visible string the runner produces lives in this file (snapshot-tested).
+import { SKILL_AUTO_METHOD_URL } from "@ducter/protocol/src/skill-auto.ts";
 import type { DocAsk, FreshBase, Place, RecalledMemory, StandingAction } from "@ducter/protocol";
 import type { TaskMemoryNote } from "@ducter/protocol/src/internal.ts";
 import { STEP_WORDS } from "@ducter/protocol/src/standing.ts";
@@ -77,6 +78,7 @@ export function autoRunBrief(a: AutoRunBrief, noReportTool = false): string {
 ## This is a run of the Auto "${a.title}"
 
 Its rules are in ${a.repo}: ${read}. Read each at commit \`${a.commit}\`, the version Ducter applied, never from a working copy, which can change while you run: \`gh api "repos/${a.repo}/contents/${first}?ref=${a.commit}" --jq .content | base64 --decode\`, or \`git show ${a.commit}:${first}\` in a checkout of it. If they change while you run, Ducter tells you once, with the new commit; nothing else does.
+Where its words say to read the neo-corp-auto skill (the method for Autos), it is the page ${SKILL_AUTO_METHOD_URL}: read it from there (\`curl -fsSL ${SKILL_AUTO_METHOD_URL}\`); it is never installed anywhere, so never look for it on disk. If that page can't be read, do what the rules say, and before anything outward they don't cover, ask the owner where you were asked.
 ${report} What you set aside or stop is stopped where it lives (a hold on a pull request a merge queue would take, a cancelled run), never only in your words. Never change the rules yourself, and go on by them as they stand until Ducter tells you they changed.
 `;
 }
@@ -253,7 +255,7 @@ ${timeLine(b.zone, true)}
 - The user can also open this task and write to you in its own box; such a message ends with a line saying so. They read your reply right under it, as in a chat: answer them there, in full and in their language, and do what they ask.`;
   return `Use the \`report_to_main\` tool on the \`${b.mcpServerName}\` MCP server. It is the only way ${b.partnerName} hears from you.
 - Call it when you are **done** (state "done"), **failed** (state "failed"), **blocked** (state "blocked"), or **need a decision** (state "needs_input").
-- "blocked" is a wait something else ends by itself (CI, another computer, a usage limit). When only the user can unblock you (a step in their hands, a choice), it is "needs_input" with one question, so they get a card. A key or token a command or config needs: call \`ask_for_key\` (Ducter brings it from another of their computers, or asks them on a card); never tell them to set or paste it themselves. A sign-in that shows a page and a one-time code (gh auth login, codex login --device-auth): run it in the background and call \`sign_in_with_code\` with them, never put them in a question, and never ask the person to reply that they did it: Ducter sees it finish.
+- "blocked" is a wait something else ends by itself (CI, another computer, a usage limit). When only the user can unblock you (a step in their hands, a choice), it is "needs_input" with one question, so they get a card. A key or token a command or config needs: call \`ask_for_key\` (Ducter brings it from another of their computers, or asks them on a card); never tell them to set or paste it themselves. Files you need that are on another of the person's computers (a skill folder, a hand-over note, a git bundle): call \`bring_files\` with where they are (Ducter brings a copy on their one Go); never ssh or copy over the network yourself, and never ask the person for a path, a shared folder or a host key. A sign-in that shows a page and a one-time code (gh auth login, codex login --device-auth): run it in the background and call \`sign_in_with_code\` with them, never put them in a question, and never ask the person to reply that they did it: Ducter sees it finish.
 ${languageLine(b.language)}
 ${timeLine(b.zone)}
 - \`summary\` is written for the user, not for you: they read it as it is, often on their phone. Open with the result in one plain sentence anyone could follow (what is now true for them), then at most a few short lines on what stands. Write ordinary sentences with ordinary spacing: a number keeps its unit and its spaces ("16 checks, 15 passed", "16 项检查，15 项通过"), never glued into notes like "16checks15success". Leave out your own bookkeeping (round numbers, counters, ledger or note file names, ids, hashes) unless the user needs one to act; it goes in \`evidence\` or your checkpoint. At most 600 characters; shorter is better.
