@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.221 - 2026-12-14
+
+<!-- whats-new
+zh: 答应告诉你的结果一定会说；任务能从别的电脑取文件
+en: A promised answer is always said; tasks bring files from your other computers
+-->
+
+**Conversation**
+- When you asked your partner about something an Auto had already finished, it took the work up again and said it would tell you, but when the answer came it stayed silent until you asked a second time. An answer promised to you is now always said when it arrives.
+- A partner's line about one task now has 详情 / Details under it, so you can open that task straight from the conversation.
+
+**Your computers**
+- A task can bring the files it needs from another of your computers by itself, without ssh or anything to set up: it asks that computer's Ducter for them and says what it brought.
+- An Auto's run now knows its own method and who it works for, so it no longer asks you what it should already know.
+
 ## 0.1.220 - 2026-12-14
 
 <!-- whats-new
