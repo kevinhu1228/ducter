@@ -19,6 +19,7 @@
 // D942: one check finds everything it can. The brief has it walk every step of the file and of the
 // documents it links, on every computer they name, and go on past a missing need; a need it can only
 // try once another is fixed is listed with `after`, never left for the next round.
+import { runtimeOf } from "../../protocol/src/keeps.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AutoReady, LangTag, ReadyNeed, ReadyWhy } from "@ducter/protocol";
@@ -191,7 +192,8 @@ export function createAutoReadies(o: {
    *  applied file named, where its items run too (D926, D927). */
   const named = (keepId: string) => {
     const s = o.keeps.specOf(keepId);
-    const w = (s.ok ? s.spec.where : undefined) ?? o.keeps.get(keepId)?.spec?.where;
+    // D1025: else what this Ducter holds for it (its runtime settings, kept when its words moved).
+    const w = (s.ok ? s.spec.where : undefined) ?? runtimeOf(o.keeps.get(keepId)).where;
     return w && w !== "auto" ? w : undefined;
   };
   /** Where an Auto's rounds run: its `computer` (a device id, or a name a file wrote), else the home. */
@@ -202,7 +204,7 @@ export function createAutoReadies(o: {
   const agentOf = (keepId: string) => {
     const s = o.keeps.specOf(keepId);
     // An inbox Auto's agent is its applied file's, as its items run with it (D927).
-    const a = (s.ok ? s.spec.agent : undefined) ?? o.keeps.get(keepId)?.spec?.agent;
+    const a = (s.ok ? s.spec.agent : undefined) ?? runtimeOf(o.keeps.get(keepId)).agent;
     return a && a !== "auto" ? a : undefined;
   };
 

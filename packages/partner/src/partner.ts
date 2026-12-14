@@ -3279,7 +3279,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   // D462: a partner tool that ran marks the turn as having acted (its stream event can come after
   // the handler, and a test calls the handler with none).
   // D490: one that brings the partner back by itself (a task, a card) and didn't refuse keeps a [[later]].
+  // D312: these tools act in this session's turn, for this partner. The default registers its own on
+  // the shared hub, so another partner that has no such tool (its view lacks the port) would be
+  // listed the default's, and its call would run on the default's turn and land as the default's.
+  const another = (ctx: { role: string; persona?: string } | undefined): boolean => ctx?.role === "partner" && !!ctx.persona && ctx.persona !== core.persona.id;
   const acted = (name: string, h: ToolHandler): ToolHandler => async (a, ctx) => {
+    if (another(ctx)) return { ok: false, error: `${name} is another partner's tool: you can't use it yet, and asking the user to say it again won't help. Say so in one short line.` };
     const t = ctx?.role === "partner" ? turn : null;
     if (t) t.tooled = true;
     const out = await h(a, ctx);
@@ -3287,8 +3292,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     return out;
   };
   const tools: Pick<typeof core.mcp, "register" | "registerWhen"> = {
-    register: (role, name, description, schema, h) => core.mcp.register(role, name, description, schema, acted(name, h)),
-    ...(core.mcp.registerWhen ? { registerWhen: (role, name, description, schema, h, visible) => core.mcp.registerWhen!(role, name, description, schema, acted(name, h), visible) } : {}),
+    register: (role, name, description, schema, h) =>
+      role === "partner" && core.mcp.registerWhen
+        ? core.mcp.registerWhen(role, name, description, schema, acted(name, h), (ctx) => !another(ctx))
+        : core.mcp.register(role, name, description, schema, acted(name, h)),
+    ...(core.mcp.registerWhen ? { registerWhen: (role, name, description, schema, h, visible) => core.mcp.registerWhen!(role, name, description, schema, acted(name, h), (ctx) => !another(ctx) && visible(ctx)) } : {}),
   };
   let groupChain: Promise<void> = Promise.resolve(); // D360: grouped task_opens, one at a time
   /**

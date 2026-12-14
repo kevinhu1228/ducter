@@ -19,6 +19,26 @@ import type { Place, RoutineTrigger } from "./index.ts";
 /** How a round runs: one task across rounds (a loop), a fresh task each round (a routine), a task per item (a helper). */
 export type KeepRun = "same" | "fresh" | "perItem";
 
+/** D1025: what the owner's runtime holds for an Auto (see KeepBody.runtime). */
+export interface KeepRuntime {
+  where?: string;
+  agent?: string;
+  push?: string[];
+  needs?: string[];
+}
+
+/** D1025: an Auto's runtime settings in force: its bound file's as applied, else what this Ducter holds. */
+export function runtimeOf(k: { spec?: { where?: string; agent?: string; push?: string[]; needs?: string[] }; runtime?: KeepRuntime } | undefined): KeepRuntime {
+  if (!k) return {};
+  const s = k.spec;
+  const r = k.runtime ?? {};
+  const where = s?.where && s.where !== "auto" ? s.where : r.where;
+  const agent = s?.agent && s.agent !== "auto" ? s.agent : r.agent;
+  const push = s?.push?.length ? s.push : r.push;
+  const needs = s?.needs?.length ? s.needs : r.needs;
+  return { ...(where ? { where } : {}), ...(agent ? { agent } : {}), ...(push?.length ? { push: [...push] } : {}), ...(needs?.length ? { needs: [...needs] } : {}) };
+}
+
 /** on (its health aside), paused (its wakes held), done (its goal met, with evidence), stopped (by the person). */
 export type KeepLife = "on" | "paused" | "done" | "stopped";
 
@@ -78,6 +98,13 @@ export interface KeepBody {
   title: string;
   /** The person's words, verbatim (or, carried over, the words its record kept). */
   said: string;
+  /**
+   * D1025: an inbox Auto's runtime settings as this Ducter holds them for its owner: the computer its
+   * items run on, the agent, what its tasks may push by themselves, the accounts it needs. Not the
+   * file's: they stay when its words move from an older file to a skill (a Start that takes it over
+   * carries them), and the owner changes them on its page. A file's own, while bound, wins.
+   */
+  runtime?: KeepRuntime;
   from: KeepFrom;
   run: KeepRun;
   wakes: KeepWake[];
@@ -549,6 +576,9 @@ export interface KeepMakeInput {
   /** D930: with an address, its wake says to read every new post in that channel
    *  (absent: only what is addressed to it). */
   everyPost?: boolean;
+  /** D1025: the running Auto at the same inbox this one takes over (a Start of its skill): its mailbox,
+   *  its identity in Bridge and its runtime settings go on under the new one; the older Keep ends. Code sets it. */
+  takeOver?: string;
 }
 
 export interface KeepChange {

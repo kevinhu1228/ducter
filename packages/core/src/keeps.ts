@@ -11,6 +11,7 @@
 //   - Code guards facts and invariants: what woke a round, what it reported, whether it asked, what
 //     the person did (pause, resume, stop). Whether a goal holds or a round is news is the model's
 //     to judge (principle 21); nothing here reads meaning from words.
+import { runtimeOf } from "../../protocol/src/keeps.ts";
 import type { AutoPending, KeepEditLine, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecField } from "@ducter/protocol";
 import { autoBranch, autoStem, keeperOf, KEEP_EXAMPLE_LINE_MAX, KEEP_EXAMPLES_MAX, renderKeepSpec, shortSha, specUrl, type KeepExample, type KeepExampleBreak } from "@ducter/protocol";
 import { KEEP_EXAMPLE_TOOL, notTheirWords, replayExamples, type ExampleJudge, type ExamplePicker } from "./keep-examples.ts";
@@ -200,6 +201,8 @@ export type Keeps = KeepsApi & {
   specOf(id: string): { ok: true; spec: KeepSpec } | { ok: false; error: string };
   /** D829: bind it to a file (undefined: unbind). */
   bind(id: string, b: KeepSpecBinding | undefined): KeepBody | undefined;
+  /** D1025: what this Ducter holds for an Auto as its runtime settings (undefined clears them). */
+  setRuntime(id: string, r: import("../../protocol/src/keeps.ts").KeepRuntime | undefined): KeepBody | undefined;
   /** D829: one line among its rounds about its file (bound to it; deleted, so it stopped). */
   fileLine(id: string, file: NonNullable<KeepEditLine["file"]>): void;
   /** Single-Keep sheet lookup without rebuilding every Keep's sheet. */
@@ -1975,9 +1978,22 @@ export function createKeeps(o: {
         const hs = o.helpers?.();
         if (!hs) return { ok: false, error: "Addresses in Nowledge Bridge aren't available on this home." };
         // D887: the address the person named is its name in Bridge; the title stays theirs.
-        const r = hs.make({ name: title, about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), ...(persona ? { persona } : {}), ...(input.inbox?.trim() ? { inbox: input.inbox } : {}), ...(input.channel?.trim() ? { channel: input.channel } : {}), ...(input.everyPost ? { every: true } : {}) });
+        // D1025: taking over the running Auto at this inbox keeps its mailbox: the same identity in
+        // Bridge (so what colleagues hand it still arrives), its daily cap and its runtime settings.
+        const prev = input.takeOver ? byId.get(input.takeOver) : undefined;
+        const prevHelper = prev && prev.from.kind === "helper" && prev.life !== "done" && prev.life !== "stopped" ? hs.get(prev.from.helperId) : undefined;
+        if (prev && prevHelper) {
+          hs.set(prevHelper.id, { about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), channel: input.channel ?? "", every: !!input.everyPost });
+          if (prevHelper.state !== "on") hs.resume(prevHelper.id);
+          if (prev.clock?.routineId) o.routines.end(prev.clock.routineId);
+          put({ ...prev, life: "stopped", endedAt: iso(clock.now()), pausedUntil: undefined });
+        }
+        const r = prevHelper
+          ? ({ ok: true, helper: hs.get(prevHelper.id)! } as const)
+          : hs.make({ name: title, about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), ...(persona ? { persona } : {}), ...(input.inbox?.trim() ? { inbox: input.inbox } : {}), ...(input.channel?.trim() ? { channel: input.channel } : {}), ...(input.everyPost ? { every: true } : {}) });
         if (!r.ok) return { ok: false, error: { empty: "It needs a name.", taken: input.inbox?.trim() ? "That address is taken by another one; ask them for another." : "That name is taken by another one; pick another title.", full: "There are as many with an address as a home keeps (6).", inbox: "inbox is a slug: lower-case letters, digits and dashes (expense-claims)." }[r.error] };
-        const k: KeepBody = { keepId: newId(), ...(persona ? { persona } : {}), title: input.inbox?.trim() ? title : r.helper.name, said, from: { kind: "helper", helperId: r.helper.id }, run: "perItem", wakes: [{ kind: "arrives" }, { kind: "changes" }], ...(ref ? { pr: ref } : {}), ...(input.until ? { until: input.until } : {}), ...(input.speaks ? { speaks: input.speaks } : {}), ...(input.limits ? { limits: input.limits } : {}), life: "on", createdAt: iso(clock.now()), made: "keep_make" };
+        const carried = prev ? runtimeOf(prev) : {};
+        const k: KeepBody = { keepId: newId(), ...(persona ? { persona } : {}), title: input.inbox?.trim() ? title : r.helper.name, said, ...(carried.where || carried.agent || carried.push || carried.needs ? { runtime: carried } : {}), from: { kind: "helper", helperId: r.helper.id }, run: "perItem", wakes: [{ kind: "arrives" }, { kind: "changes" }], ...(ref ? { pr: ref } : {}), ...(input.until ? { until: input.until } : {}), ...(input.speaks ? { speaks: input.speaks } : {}), ...(input.limits ? { limits: input.limits } : {}), life: "on", createdAt: iso(clock.now()), made: "keep_make" };
         put(k);
         // D892: its own times beside its inbox, under the same Keep.
         if (both) {
@@ -2029,8 +2045,8 @@ export function createKeeps(o: {
       ...(f.kind === "loop" && lb?.at ? { at: lb.at, atWords: lb.atWords ?? describeTrigger(lb.at, lang()) } : {}),
       ...(r?.trigger.kind === "time" ? { at: r.trigger, atWords: r.triggerWords } : {}),
       ...(h ? { cap: h.daily ?? HELPER_DAILY, address: h.name } : {}),
-      ...(r?.place?.device ? { device: r.place.device } : c ? { device: c.place.device || "local" } : {}),
-      ...(r?.harness ? { agent: r.harness } : c?.harness ? { agent: c.harness } : {}),
+      ...(r?.place?.device ? { device: r.place.device } : c ? { device: c.place.device || "local" } : f.kind === "helper" && runtimeOf(k).where ? { device: runtimeOf(k).where } : {}),
+      ...(r?.harness ? { agent: r.harness } : c?.harness ? { agent: c.harness } : f.kind === "helper" && runtimeOf(k).agent ? { agent: runtimeOf(k).agent } : {}),
     };
   }
 
@@ -2045,7 +2061,9 @@ export function createKeeps(o: {
     // D831 brief f: a file-driven `when` schedule is changed as times on the clock; a plain rhythm as before.
     if (f.kind === "loop" && lb && !lb.look) (lb.at ? out.push("at") : out.push("every"));
     if (r?.trigger.kind === "time" && r.trigger.every !== "once") out.push("at");
-    if (f.kind === "helper") out.push("cap", "address");
+    // D1025: an inbox Auto's computer and agent are its owner's runtime settings, changed on its page
+    // (a bound file's own still win while it is bound).
+    if (f.kind === "helper") out.push("cap", "address", ...(k.spec ? [] : (["where", "agent"] as KeepField[])));
     else {
       out.push("limits", "agent");
       if (f.kind === "loop" || (r?.place ?? { kind: "none" }).kind === "none") out.push("where");
@@ -2263,6 +2281,13 @@ export function createKeeps(o: {
       } else if (f.kind === "loop") {
         const r = o.move ? await o.move(f.taskId, moveTo) : { ok: false, message: "Moving it isn't available here." };
         if (!r.ok) return { ok: false, error: r.message ?? "It didn't move." };
+      } else if (f.kind === "helper") {
+        // D1025: an inbox Auto's items run where its owner's runtime settings say.
+        if (k.spec) return { ok: false, error: "Its file says where it runs: change the file." };
+        const rt = { ...(byId.get(id)!.runtime ?? {}) };
+        if (moveTo.device !== undefined) moveTo.device === "auto" ? delete rt.where : (rt.where = moveTo.device);
+        if (moveTo.harness !== undefined) moveTo.harness === "auto" ? delete rt.agent : (rt.agent = moveTo.harness);
+        setRuntime(id, rt);
       }
     }
     const hs = hid ? o.helpers?.() : undefined;
@@ -2431,7 +2456,9 @@ export function createKeeps(o: {
     if (neo?.records) s.records = neo.records;
     if (neo?.backup) s.backup = neo.backup;
     // D939 (A): the pushes its tasks may make by themselves, as the file had them when applied.
-    if (k.spec?.push?.length) s.push = [...k.spec.push];
+    // D1025: or, its words moved to a skill, what this Ducter holds for it.
+    const rt = runtimeOf(k);
+    if (rt.push?.length) s.push = [...rt.push];
     // D854: the file's check as applied (it lives on the binding: Ducter never makes one).
     if (k.spec?.check && f.kind !== "helper") s.check = { path: k.spec.check.path, ...(k.spec.check.timeout !== undefined ? { timeout: k.spec.check.timeout } : {}) };
     if (f.kind === "loop") {
@@ -2461,7 +2488,7 @@ export function createKeeps(o: {
       if (n.device) s.where = n.device;
     }
     // A helper's held pull requests are read through the keeper home's GitHub sign-in (D483).
-    const needs = k.spec?.needs ?? (f.kind === "helper" ? ["github"] : undefined);
+    const needs = rt.needs ?? (f.kind === "helper" ? ["github"] : undefined);
     if (needs?.length) s.needs = [...needs];
     // Experiment (research/277): its examples go with its file, two lines each.
     if (k.examples?.length) s.examples = k.examples.map((e) => ({ situation: e.situation, want: e.want }));
@@ -2550,6 +2577,16 @@ export function createKeeps(o: {
   }
 
   /** The binding to a file written on the Keep (undefined: unbound). */
+  function setRuntime(id: string, r: import("../../protocol/src/keeps.ts").KeepRuntime | undefined): KeepBody | undefined {
+    const k = byId.get(id);
+    if (!k) return undefined;
+    const has = r && (r.where || r.agent || r.push?.length || r.needs?.length);
+    const { runtime: _old, ...rest } = k;
+    put(has ? { ...rest, runtime: { ...r } } : rest);
+    o.onChange?.();
+    return byId.get(id);
+  }
+
   function bind(id: string, b: KeepSpecBinding | undefined): KeepBody | undefined {
     const k = byId.get(id);
     if (!k) return undefined;
@@ -2792,6 +2829,7 @@ export function createKeeps(o: {
     change,
     specOf,
     bind,
+    setRuntime,
     fileLine,
     ring,
     takeBell,
