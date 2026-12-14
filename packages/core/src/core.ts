@@ -116,6 +116,7 @@ import { createChannelDoor, doorReader, type ChannelDoor, type DoorJudge } from 
 import { createDecide, DECIDE_TIMEOUT_MS, jevBackend, modelBackend, type DecideBackend } from "./decide.ts";
 import { createJev, JEV_TIMEOUT_MS } from "./jev.ts";
 import { createMentionRead } from "./mention-read.ts";
+import { createRouteRead } from "./route-read.ts";
 import { createHoldings, HOLDINGS_EVERY_MS, type Holdings } from "./holdings.ts";
 import { createCloseLoopRepair } from "./close-loop-repair.ts";
 import { isHelperWork } from "@ducter/protocol/src/helpers.ts";
@@ -858,13 +859,15 @@ export function startCore(opts: CoreOptions = {}): Core {
     onDevices: (id: string) => (workersRef?.list() ?? []).some((w) => w.online && w.harnesses?.some((h) => h.id === id)),
   };
   const allowTaskAgent = (id: string) => !taskAgentError(id, taskAgentCheck);
-  const settings = openSettings({ dataDir, log, push, persona, memoryPinnedOff: process.env.DUCTER_MEMORY === "off", allowAgent: allowTaskAgent });
+  // D1022: whether quick calls are made here (a chat app linked, or several partners), set once both exist.
+  let decideUsed = () => false;
+  const settings = openSettings({ dataDir, log, push, persona, memoryPinnedOff: process.env.DUCTER_MEMORY === "off", allowAgent: allowTaskAgent, decideUsed: () => decideUsed() });
   // D969 (research/299): the decision port at the chat-app doors. The person's own
   // agent on its cheapest model by default (tool-less, its own folder, once the runner is up); Jev
   // only when offered, switched on and given the person's own key. Every read is logged
   // (`decide_read`, the looks stream), never with the words. Under test only a passed backend reads.
   const decideModel = modelBackend(
-    (door, system) => createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: door === "door" ? "channel-door" : door === "answer" ? "thread-answer" : "mention-read", timeoutMs: DECIDE_TIMEOUT_MS, system }),
+    (door, system) => createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: door === "door" ? "channel-door" : door === "answer" ? "thread-answer" : door === "route" ? "route-read" : "mention-read", timeoutMs: DECIDE_TIMEOUT_MS, system }),
     () => judgeModel(brainInUse().harness, brainInUse().model),
   );
   const decideJev = jevBackend(createJev({ key: () => settings.jevKey(), ...(process.env.DUCTER_JEV_MODEL ? { model: process.env.DUCTER_JEV_MODEL } : {}) }));
@@ -1688,6 +1691,20 @@ export function startCore(opts: CoreOptions = {}): Core {
     // anything else is the partner's turn as before. Under test only with a passed backend.
     ...(process.env.NODE_ENV !== "test" || opts.decide
       ? {
+          // D1022: the person's own unaddressed words in a DM, when they start a new conversation there:
+          // which partner (or an Auto a partner keeps) they are for, the partner the DM was with the fallback.
+          route: createRouteRead({
+            decide,
+            partners: () =>
+              partners.on()
+                ? partners.list().map((p) => ({
+                    id: p.id,
+                    name: p.name,
+                    ...(p.about ? { about: p.about } : {}),
+                    autos: (keepsRef?.all() ?? []).filter((k) => k.life === "on" && (isOther(k.persona) ? k.persona === p.id : p.id === DEFAULT_PARTNER)).map((k) => ({ id: k.keepId, title: k.title, ...(k.said?.trim() ? { about: k.said } : {}) })),
+                  }))
+                : [],
+          }),
           teammate: createMentionRead({
             decide,
             // The default partner's Autos that take work as it comes (D837: a teammate's @ reaches the default's bot).
@@ -1707,6 +1724,8 @@ export function startCore(opts: CoreOptions = {}): Core {
         }
       : {}),
   });
+  decideUsed = () => channels.view().some((v) => v.state === "linked") || (partners.on() && partners.list().length > 1);
+
   const early: LogEvent[] = []; // triggers that arrive before the partner is wired
   const trigger = (e: LogEvent) => {
     try {

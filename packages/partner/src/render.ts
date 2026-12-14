@@ -62,7 +62,14 @@ const threadWho = (s: NonNullable<ChatThread["said"]>[number]) =>
  * D580: the chat-app thread the user's words were written in, before them: fenced outside data,
  * who said each part marked; only the user's own message after it is their request.
  */
-export function threadBlock(t: ChatThread): string {
+export /** D1022: why these words came to this partner: read by Ducter as theirs, the first in a while in a DM. */
+function routedLine(r: NonNullable<Bodies["user_msg"]["routed"]>, ctx: RenderCtx): string {
+  const from = r.from ? `, not for ${clip(ctx.partnerName?.(r.from) ?? "the partner", 40)}, whom they last talked with there` : "";
+  const keep = r.keep ? `, about what you look after for them, "${clip(r.keep.title, 60)}" (keep ${r.keep.id})` : "";
+  return `(Ducter read these words, their first in a while in that chat app, as for you${from}${keep}. Words plainly meant for another partner: pass them with the partner tool, do=pass, and one short line.)`;
+}
+
+function threadBlock(t: ChatThread): string {
   const app = APP_NAME[t.app] ?? t.app;
   if (t.unread)
     return `[the user wrote the message below in a ${app} thread whose ${t.since ? "newer" : "earlier"} messages you can't read (${t.unread === "scope" ? `the ${app} app lacks a permission; Settings › Chat apps asks the user to update it` : `${app} didn't answer`}). Their message is about what that thread is on: whatever it leaves unnamed ("this", "it", "the PR", or a verb with no object, like 「交给…看下」 handing something over) is there, where you can't see it. Don't guess it from earlier talk, act on nothing yet, and never say the thread had nothing in it: say once, plainly, that you can't see the earlier messages in that thread, and ask for the link (or the words) you need.]`;
@@ -681,7 +688,9 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
       // D444: 别记这个, taken back by Ducter.
       const tb = e.seq > 0 ? (ctx.takenBack?.(e.seq) ?? []) : [];
       const said = quoted && !b.text.trim() ? "(no words: only the quotes below)" : b.text;
-      return `${b.thread ? `${threadBlock(b.thread)}\n` : ""}[user] ${said}${pics}${external}${quoted}${kept.length ? `\n${keptLine(kept)}` : ""}${tb.length ? `\n${takenBackLine(tb)}` : ""}${al}${f ? `\n${followsLine(f)}` : ""}`;
+      // D1022: the first words in a while in a chat app's DM, read as for this partner (or an Auto it keeps).
+      const rt = b.routed ? `\n${routedLine(b.routed, ctx)}` : "";
+      return `${b.thread ? `${threadBlock(b.thread)}\n` : ""}[user] ${said}${pics}${rt}${external}${quoted}${kept.length ? `\n${keptLine(kept)}` : ""}${tb.length ? `\n${takenBackLine(tb)}` : ""}${al}${f ? `\n${followsLine(f)}` : ""}`;
     }
     case "report": {
       const r = e.body as Bodies["report"];

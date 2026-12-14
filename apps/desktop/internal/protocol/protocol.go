@@ -2641,8 +2641,8 @@ type Settings struct {
 	// MemTalk (D822): 让你别的 AI 也能找到我们聊过的, each closed part's
 	// summary kept in the person's Mem (off by default).
 	MemTalk bool `json:"memTalk,omitempty"`
-	// Decide (D969): 用 Jev 判断 / Decide with Jev, present only
-	// while it is offered or on; the key itself never comes to a client.
+	// Decide (D969, D1022): 小判断 / Quick calls, present only while it
+	// is offered (quick calls are made here) or Jev is on; the key itself never comes to a client.
 	Decide *DecideSettings `json:"decide,omitempty"`
 	// MemTalkOffer (D822): the 想起了 line (its seq) memTalk's one offer
 	// waits under; 0 when none waits.
@@ -2697,8 +2697,8 @@ type NewTasks struct {
 
 // SettingsPatch is a change to some settings. Quiet is sent as given, so
 // a patch that sets ClearQuiet sends "quiet": null.
-// DecideSettings is 用 Jev 判断 / Decide with Jev: on, whether a key is kept,
-// and whether it is offered at all (D969).
+// DecideSettings is 小判断 / Quick calls (D969, D1022): Jev on, whether a key
+// is kept, and whether the row is offered at all.
 type DecideSettings struct {
 	Jev     bool `json:"jev"`
 	Key     bool `json:"key"`

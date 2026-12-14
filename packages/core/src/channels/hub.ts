@@ -49,6 +49,7 @@ import { createTelegram, isTelegramToken } from "./telegram.ts";
 import { createWechat, wechatLogin, WECHAT_API, type WechatLogin } from "./wechat.ts";
 import { qrRows } from "../devices.ts";
 import type { MentionRead } from "../mention-read.ts";
+import { ROUTE_QUIET_MS, type RouteTo } from "../route-read.ts";
 
 /** The chat apps' own names, for the mention read's prompt. */
 const APP_LABEL: Partial<Record<ChannelKind, string>> = { slack: "Slack", feishu: "Feishu", telegram: "Telegram", dingtalk: "DingTalk", wecom: "WeCom", wechat: "WeChat" };
@@ -161,6 +162,8 @@ export interface ChannelDeps {
   /** D969: a teammate's @, read through the decision port before a partner turn
    *  (core's mention-read.ts). Absent: every teammate's @ is the partner's to judge (D837). */
   teammate?: MentionRead;
+  /** D1022: whom the person's own unaddressed words in a DM are for, read when a new conversation starts there. */
+  route?: import("../route-read.ts").RouteRead;
   /** Tests: the adapters against fakes. */
   make?: (kind: ChannelKind, rec: ChannelRec, store: ChannelStore) => Channel;
   sleep?: (ms: number) => Promise<void>;
@@ -428,6 +431,8 @@ export function createChannels(deps: ChannelDeps): Channels {
   /** The partner each chat app's thread is with: the one the person last addressed, chose or was
    *  handed; it stays until they change it (D649), across a restart, never a quiet fall-back. */
   const withOf = new Map<ChannelKind, { id: string; at: number }>();
+  /** D1022: a DM's partner being read now, for words that arrive meanwhile. */
+  const routing = new Map<ChannelKind, Promise<RouteTo>>();
   // What the store kept from before this run: the thread is where the person left it.
   for (const kind of CHANNEL_KINDS) {
     const rec = store.get(kind)?.with;
@@ -1426,13 +1431,37 @@ export function createChannels(deps: ChannelDeps): Channels {
     // D516: which partner the words are for: the one whose message they reply to, else the one
     // named at their start, else the one the person is talking with here, else the default.
     let to = DEFAULT_PARTNER;
+    let routed: Bodies["user_msg"]["routed"];
     if (many() && threadTs) {
       // D571: a channel thread is its own: a name at the start, else the partner it is with, else the default.
       to = (m.forwarded ? undefined : addressed(text)) ?? (known && partnerList().some((p) => p.id === known.with) ? known.with : DEFAULT_PARTNER);
     } else if (many()) {
       const replied = replySeq !== undefined ? log.read({ fromSeq: replySeq, limit: 1 })[0] : undefined;
       const cur = withOf.get(kind);
-      to = (replied?.seq === replySeq && replied ? whoseOf(replied.stream) : undefined) ?? (m.forwarded ? undefined : addressed(text)) ?? (cur && still(cur.id) ? cur.id : DEFAULT_PARTNER);
+      const ruled = (replied?.seq === replySeq && replied ? whoseOf(replied.stream) : undefined) ?? (m.forwarded ? undefined : addressed(text));
+      to = ruled ?? (cur && still(cur.id) ? cur.id : DEFAULT_PARTNER);
+      // D1022: no reply and no name: when the DM has been quiet long enough for this to start a new
+      // conversation, whom it is for is read (the partner it was with is the fallback). Within a
+      // conversation the partner stays, and one given words meant for another passes them.
+      // Words that arrive while it is read go where the read puts the first (one conversation).
+      const quietMs = cur ? clock.now() - cur.at : undefined;
+      const reading = routing.get(kind);
+      if (!ruled && reading) {
+        const r = await reading;
+        if (accountKey(kind) !== account) return void seenIds.delete(clientId);
+        if (still(r.to)) to = r.to;
+      } else if (!ruled && deps.route && text && (quietMs === undefined || quietMs >= ROUTE_QUIET_MS)) {
+        const was = to;
+        const read = deps.route({ kind, text, current: was, ...(quietMs !== undefined ? { quietMs } : {}) }).catch(() => ({ to: was }) as RouteTo);
+        routing.set(kind, read);
+        const r = await read.finally(() => routing.get(kind) === read && routing.delete(kind));
+        if (accountKey(kind) !== account) return void seenIds.delete(clientId);
+        if (still(r.to) && (r.to !== was || r.auto)) {
+          to = r.to;
+          routed = { ...(r.to !== was ? { from: was } : {}), ...(r.auto ? { keep: r.auto } : {}) };
+          note(kind, `read as for ${r.to}${r.auto ? ` (the Auto ${r.auto.id})` : ""}${r.to !== was ? `, not ${was}` : ""}`);
+        }
+      }
       // The person's words keep the thread where it is, or move it by name or by a reply (D649):
       // written down, so a restart doesn't hand them back to the default.
       setThread(kind, to);
@@ -1446,7 +1475,7 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (accountKey(kind) !== account) return void seenIds.delete(clientId);
     fromChat++;
     try {
-      const e = logUserMessage(log, decisions, { text, clientId, media, ...(externalQuote ? { externalQuote } : {}), ...(reply ? { reply } : {}), via: kind, ...(m.forwarded ? { forwarded: m.forwarded } : {}), ...(before ? { thread: before } : {}), ...(to !== DEFAULT_PARTNER ? { stream: channelOf(to) } : {}) });
+      const e = logUserMessage(log, decisions, { text, clientId, media, ...(externalQuote ? { externalQuote } : {}), ...(reply ? { reply } : {}), via: kind, ...(m.forwarded ? { forwarded: m.forwarded } : {}), ...(before ? { thread: before } : {}), ...(routed ? { routed } : {}), ...(to !== DEFAULT_PARTNER ? { stream: channelOf(to) } : {}) });
       mapMessageRef(kind, m.chat, m.id, e.seq, account);
       // D531: its answer goes in a thread under the mention (or in the thread it was made in).
       // D571: and the thread is one it answers in from now on: the person's replies there need no @.

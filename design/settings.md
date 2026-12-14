@@ -663,6 +663,24 @@ only when asked, **…它只在你发话时干活，定时和重复的事我交�
 一样了。** Shots: `.shots/partner-task-default/` (web 390 and 1280, Mac 1000/1150/1400, zh and en, light
 and dark, the pop-up, 2x crops of the new pick and of the resting rows).
 
+## 小判断 / Quick calls (D1022)
+
+**Who:** H with chat apps linked or several partners, who asked where the decision model is set and why
+it was named after one backend; C with a partner per family member; F never sees it (one partner, no
+chat app). **Where:** one row of 伙伴 › 更多 / Partner › More, after 额度用完的时候 / When a limit runs
+out, the last of the rows about which AI does what. Not Chat apps: the calls are about partners and
+Autos too. Not Your devices: Jev is a service reached with a key, nothing on a computer (if it ever runs
+on one, its card on that computer carries it, D43). Not onboarding: the default needs no choice.
+**Closed:** **小判断 / Quick calls** with **你最便宜的模型 / Your cheapest model** or **Jev（预览）/ Jev
+(preview)**. **Opened:** **交给谁 / Made by**, its line naming the calls (which partner a DM is for, a
+group @ for an Auto, a thread reply's yes), the two-way choice (web `Seg`, Mac `fewOrPill`) once a
+TypeSafe key is kept; before that the same line saying the cheapest model makes them now and the key
+field with **存好 / Save**; then the key's foot with **移除密钥 / Remove key**, asking in place. 更多's rows
+carry no tile column, so the foot and the ask start on the text edge (Mac `bareCol`). Settings search
+finds it by 判断, Jev, TypeSafe, 私信给谁. The word after a change is said under it (D296). Shots:
+`.shots/d1022/` (Mac 1000, 1150, 1400, zh and en, light and dark, closed, no key, key, Jev, the ask;
+`web/` 320, 390 and 1180).
+
 ## Not done
 
 - D459's leftovers: the phone's sign-in still answers with a boxed notice at the top (`partnerToast`), not

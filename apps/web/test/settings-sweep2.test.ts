@@ -68,7 +68,8 @@ describe("更多 / More", () => {
     return [...more.matchAll(/a\.openRowEnd\(c, "more-[a-z]+", nil, true, a\.L\.T\("([^"]+)"\)/g)].map((m) => m[1]);
   };
   test("both clients draw its rows in one order", () => {
-    const want = ["loadout.rules.title", "newtasks.title", "handoff.title", "records.title", "partner.trust.title"];
+    // D1022: 小判断 / Quick calls after the hand-off, the last of the rows about which AI does what.
+    const want = ["loadout.rules.title", "newtasks.title", "handoff.title", "decide.row", "records.title", "partner.trust.title"];
     expect(webOrder()).toEqual(want);
     expect(macOrder()).toEqual(want);
   });
