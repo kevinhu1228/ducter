@@ -604,7 +604,7 @@ export interface Bodies {
     // (a budget, a sign-in). Go is the first choice, Hold the second; the Keep's page is the third.
     // D788 (#379): a stall ask carries the round it is about (`round`): what that round did in
     // one line, its report and evidence behind Details, and its task, so End is never chosen blind.
-    keep?: { id: string; title: string; ask: "stall" | "paused" | "file" | "fileBroken"; round?: KeepAskRound };
+    keep?: { id: string; title: string; ask: "stall" | "paused" | "file" | "fileBroken" | "writes"; round?: KeepAskRound };
     // D831: an Auto file's ask (keep-specs.ts): what its Go means, carried out by code where the file
     // is read (D891: it wakes no partner turn).
     auto?: { kind: string; [k: string]: unknown };
@@ -815,6 +815,9 @@ export interface Bodies {
   // D661 (private research, 2026-11-27 §3.3 rule 4): one cheap-model line for one report, in the person's
   // language, appended after the report; the card's `gist` is the newest one.
   task_gist: { taskId: string; reportSeq: number; text: string };
+  // D1028: the person gave this task work of their own (their words, relayed in a turn their message
+  // started, or typed into it): it is theirs from now on, never an Auto's item or round.
+  task_owner: { taskId: string; owner: "person" };
   // role "user" + from "user" = text the user sent straight into the task (logged by the runner).
   task_event: {
     taskId: string;

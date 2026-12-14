@@ -45,7 +45,7 @@ test("tasks: a failure whose cause closed after it, and a routine whose result c
   const r2 = card({ taskId: "r2", title: "Nightly CI check", fromRoutine: { routineId: "rt1", name: "Nightly CI check" }, attention: "failed", openedAt: iso(NOW - 1 * D), updatedAt: iso(NOW - 20 * H), lastReport: report("3 tests fail on main since a1b2c3: the planner's join order changed.", "failed") });
   const leads = taskLeads(input({ tasks: [failed, r1, r2], refs: [{ ref: "oven-sh/bun#24011", label: "#24011", title: "test runner crashes on workers", state: "closed", updatedAt: iso(NOW - 1 * D) }] }));
   expect(leads.map((l) => l.hint).sort()).toEqual(["fixed_upstream", "routine_changed"]);
-  expect(leads.find((l) => l.hint === "routine_changed")!.origin.en).toBe("From the last two runs of the routine “Nightly CI check”");
+  expect(leads.find((l) => l.hint === "routine_changed")!.origin.en).toBe("From the last two runs of the Auto “Nightly CI check”");
 });
 
 test("tasks: a routine that said the same thing again is no lead", () => {

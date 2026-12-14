@@ -40,8 +40,8 @@ test("the section, tab, group, kicker, stop, receipt and day line say Auto and t
   expect(pastWords.en["og.link"]).toBe("Auto %d");
   expect(convWords.zh["day.after.keep"]).toBe("「%s」开始跑了");
   expect(convWords.en["day.after.keep"]).toBe("Started “%s”");
-  expect(agentSetupWords.zh["ag.kimi.terms"]).toContain("例行任务或 Auto");
-  expect(agentSetupWords.en["ag.kimi.terms"]).toContain("routines or an Auto");
+  expect(agentSetupWords.zh["ag.kimi.terms"]).toContain("排进 Auto");
+  expect(agentSetupWords.en["ag.kimi.terms"]).toContain("puts it in an Auto");
 });
 
 test("no value in the five tables keeps 看守 or Looking after / looking after", () => {

@@ -62,7 +62,7 @@ var zhDid = Table{
 	// Who asked.
 	"did.who.you":     "你让它做的",
 	"did.who.task":    "任务「%s」",
-	"did.who.routine": "例行「%s」",
+	"did.who.routine": "Auto「%s」",
 	"did.who.auto":    "Auto「%s」",
 	// D961: two memories the partner settled itself, as Mem suggested.
 	"did.l.changed.memory": "理顺了两条记忆",
@@ -183,7 +183,7 @@ var enDid = Table{
 	"did.l.read":                     "Looked at an account",
 	"did.who.you":                    "You asked",
 	"did.who.task":                   "Task “%s”",
-	"did.who.routine":                "Routine “%s”",
+	"did.who.routine":                "Auto “%s”",
 	"did.who.auto":                   "Auto “%s”",
 	"did.l.changed.memory":           "Settled two memories",
 	"did.who.partner":                "I read both and went with Nowledge Mem's suggestion",

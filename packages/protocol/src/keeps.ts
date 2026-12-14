@@ -602,6 +602,9 @@ export interface KeepChange {
   address?: string;
   /** A gesture: pause (until a time), resume, look now, stop. */
   act?: KeepAction;
+  /** D1027: its rounds change code where they run (true) or only read (false). Narrowing applies at
+   *  once; widening waits for the person's Go on a card (the answer says asked, never done). */
+  writes?: boolean;
   /** D540: a one-off ask for its next round only (a task in rounds); empty clears it. */
   next?: string;
   /** D593: a standing instruction from now on, in the person's words ("以后只发 /lgtm", "不用再看

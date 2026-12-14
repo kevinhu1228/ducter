@@ -85,4 +85,22 @@ describe("a helper for one kind of work that is not PRs", () => {
     expect(after.handoffs).toMatchObject([{ state: "done", item: { kind: "issue", ref: ISSUE_REF } }]);
     expect(after.rounds.find((r) => r.woke === "arrival")!.did).toContain(ISSUE_REF);
   });
+
+  test("D1028: a helper's task the person gives work of their own is theirs, and stays theirs", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    const core = boot(t.dir, new FakeClock(Date.parse("2026-11-27T10:00:00Z")));
+    stops.push(() => core.stop());
+    const { helper, keep, body } = seedIssueHelper(core);
+    openTask(core, ISSUE_TASK, ISSUE_TASK_TITLE);
+    const out = (text: string) => core.log.append({ stream: "channel", origin: "partner", kind: "bridge_msg", body: { direction: "out", messageId: "", state: "sent", helper: helper.id, inReplyTo: body.messageId, taskId: ISSUE_TASK, text, to: ISSUE_AGENT } });
+    out("Taken");
+    expect(core.keeps.page(keep.keepId)!.items.map((x) => x.taskId)).toEqual([ISSUE_TASK]);
+    // The person typed into it: theirs from now on, even when it writes from the helper's address again.
+    core.log.append({ stream: `task:${ISSUE_TASK}`, origin: "user", kind: "task_event", body: { taskId: ISSUE_TASK, role: "user", from: "user", text: "顺便把官网那 5 个 PR 也合了" } });
+    expect(core.keeps.page(keep.keepId)!.items).toEqual([]);
+    out("Done");
+    expect(core.keeps.page(keep.keepId)!.items).toEqual([]);
+    expect(core.log.read({ stream: `task:${ISSUE_TASK}`, kinds: ["task_owner"] })).toHaveLength(1);
+  });
 });
