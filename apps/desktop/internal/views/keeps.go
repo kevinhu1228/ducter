@@ -642,7 +642,6 @@ const keepRailCols = 38
 // rule given as an end, said whole on its page (D929).
 const keepEndCols = 48
 
-
 // keepRow is one Auto as one row: its mark, its title in two lines cut at a
 // word's end, and one line (what waits for the person, else its beat); the open
 // one raised as the knob (D270). Beside a Keep's page and, D966 (a), in the rail
