@@ -184,16 +184,20 @@ test("D912: with two cards open, a bare 好 answers neither and goes to the part
   expect(rig.userMsgs().some((m) => m.text === "ok")).toBe(false);
 });
 
-test("people, devices and merges get one sentence and Open in Ducter; money and keys never go there", async () => {
+test("devices, and what only Ducter's card shows, get one sentence and Open in Ducter; money and keys never go there", async () => {
   rig = channelRig({ openUrl: "https://home.example.com/" });
   const { tg } = rig;
   await rig.linked("telegram");
   tg.says(PERSON, "发给老王");
   await waitFor(() => rig!.userMsgs().length);
+  // D1033: in the person's own turn, a step that can't be undone is answered here, by their own tap.
   const send = (rig.ask({ question: "把这封信发给老王？", goLabel: "发", reversible: false, defaultAt: undefined, defaultOption: "hold" }).body as { decisionId: string }).decisionId;
   const card = await waitFor(() => tg.sent("sendMessage").find((m) => m.text.startsWith("把这封信发给老王")));
-  expect(card.text).toBe("把这封信发给老王？");
-  expect(card.reply_markup.inline_keyboard[0]).toEqual([{ text: "在 Ducter 里看看", url: `https://home.example.com/app#d=${send}` }]);
+  expect(card.reply_markup.inline_keyboard.flat().map((b: { callback_data?: string }) => b.callback_data)).toEqual([`g:${send}`, `h:${send}`]);
+  // A phone, or a card carrying what only Ducter shows (here a file), is read in Ducter.
+  const phone = (rig.ask({ question: "借用你的手机？", goLabel: "借", reversible: false, defaultAt: undefined, defaultOption: "hold", phone: true as never }).body as { decisionId: string }).decisionId;
+  const pc = await waitFor(() => tg.sent("sendMessage").find((m) => m.text.startsWith("借用你的手机")));
+  expect(pc.reply_markup.inline_keyboard[0]).toEqual([{ text: "在 Ducter 里看看", url: `https://home.example.com/app#d=${phone}` }]);
   rig.ask({ question: "用尾号 1881 的卡付 ¥89？", goLabel: "付", reversible: false, defaultAt: undefined, defaultOption: "hold", pay: { merchant: "x", amount: "¥89", card: "1881" } as never });
   const pay = await waitFor(() => tg.sent("sendMessage").find((m) => m.text.startsWith("有个决定要你在 Ducter 里确认")));
   expect(JSON.stringify(pay)).not.toContain("1881");

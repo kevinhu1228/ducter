@@ -309,11 +309,14 @@ Ducter app on that Mac; see [Talk to your partner in iMessage](imessage.md).
 
 ## Answering questions in a chat app
 
-- A question you can change your mind about later comes with buttons in Telegram and Slack: **Go**
-  and **Hold**. You can also just type **ok** or **好**. In Feishu, DingTalk, WeCom and WeChat there
-  are no buttons: reply **好** / **ok** or **先等等** / **wait**.
-- Anything that reaches other people, your phone or computer, or merges work shows one sentence
-  and **Open in Ducter**, so you decide with the whole picture.
+- A question comes where you asked: in the same chat, and under a Slack @-mention in that same
+  thread. It has buttons in Telegram and Slack: **Go** and **Hold**. You can also just type **ok** or
+  **好** there. In Feishu, DingTalk, WeCom and WeChat there are no buttons: reply **好** / **ok** or
+  **先等等** / **wait**. Only your own tap or reply counts, even in a shared channel.
+- A step that can't be undone, such as sending in your name or filing an issue, is answered there
+  too when you asked for it in that chat. When it carries something only Ducter shows (a draft, a
+  file, a change to a rule), or it uses your phone or computer, it shows one sentence and **Open in
+  Ducter**, so you decide with the whole picture.
 - **Payments, sign-ins and keys never go to a chat app.** You only see "Something needs you in
   Ducter".
 - Answered anywhere, the question updates everywhere: the chat message changes to what you said.
