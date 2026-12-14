@@ -1214,7 +1214,7 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
         mem && !spec.resumeSessionId ? readContext(mem.exec, mem.nmem, mem.fact.contextApp, mem.env).then((b) => (steps.push({ step: "Mem context", ms: Math.round(performance.now() - opened) }), b)) : Promise.resolve(undefined),
       ]);
       const saver = mem ? threadSaver(() => saveThread(mem.exec, mem.nmem, mem.fact.threadFrom, session.id, spec.cwd, mem.env), opts.memSteps) : undefined;
-      const wrapped = wrapSession(session, spec.resumeSessionId ? undefined : a.preamble, spec.harness, { ...(bundle ? { lead: bundle } : {}), ...(saver ? { turnEnded: () => saver.turnEnded() } : {}) });
+      const wrapped = wrapSession(session, spec.resumeSessionId ? undefined : a.preamble, spec.harness, { ...(bundle ? { lead: bundle } : {}), ...(saver ? { turnEnded: () => saver.turnEnded() } : {}), servers: spec.mcp.map((m) => m.name) });
       wrapped.openSteps = steps;
       return wrapped;
     },
@@ -1498,7 +1498,18 @@ export function announcedCommands(native: unknown): NativeEntry[] | undefined {
   return [...new Set(names)].map((name) => ({ name }));
 }
 
-function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { lead?: string; turnEnded?: () => void } = {}): HarnessSessionExt {
+/**
+ * D1024: how long a turn waits for Ducter's own tools to connect. Codex starts a new thread's
+ * MCP servers in the background and leaves one still starting out of that turn ("startup still
+ * pending; omitted from this turn", Codex 0.177): the partner then saw none of its tools and
+ * told the person it couldn't do what it can. `first` bounds the wait for a report to arrive at
+ * all, on a runtime that reports startup; `ready` bounds the wait once a server said it is starting.
+ */
+export const TOOLS_WAIT = { first: 3_000, ready: 20_000 };
+/** The runtimes whose OAR adapter reports each MCP server's startup (OAR `mcp_server_startup`). */
+const REPORTS_MCP_STARTUP = new Set<string>(["codex", "grok"]);
+
+function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { lead?: string; turnEnded?: () => void; servers?: string[] } = {}): HarnessSessionExt {
   // At turn_ended OAR has already folded the turn's usage (live, claude 2.1.319: contextUsage()
   // read in the turn_ended callback equals the usage record that follows it).
   const normalizer = new Normalizer(() => {
@@ -1542,7 +1553,26 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
     }
     return undefined;
   };
+  // D1024: Ducter's own MCP servers, as the session reports their startup.
+  const own = new Set(mem.servers ?? []);
+  const startup = new Map<string, string>();
+  let startupWake: (() => void) | undefined;
+  let toolsChecked = !own.size;
+  const toolsReady = async () => {
+    if (toolsChecked) return;
+    toolsChecked = true;
+    const t0 = Date.now();
+    const sleep = (ms: number) => new Promise<void>((r) => ((startupWake = r), setTimeout(r, ms)));
+    const unknown = () => [...own].some((n) => !startup.has(n));
+    const pending = () => [...own].some((n) => startup.get(n) === "pending");
+    if (harness && REPORTS_MCP_STARTUP.has(harness)) while (!ended && unknown() && Date.now() - t0 < TOOLS_WAIT.first) await sleep(Math.min(250, TOOLS_WAIT.first));
+    while (!ended && pending() && Date.now() - t0 < TOOLS_WAIT.ready) await sleep(250);
+  };
   const unsubscribe = s.events((ev) => {
+    if (ev.kind === "mcp_server_startup" && !ev.agentPath.length) {
+      startup.set(String((ev as { server?: unknown }).server), String((ev as { status?: unknown }).status));
+      startupWake?.();
+    }
     if (ev.kind === "compaction_ended" && !ev.agentPath.length) normalizer.native({ compact: nativeOf(ev.seq)?.compact });
     if (ev.kind === "turn_ended" && !ev.agentPath.length) mem.turnEnded?.();
     push(normalizer.push(ev as any));
@@ -1583,6 +1613,8 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       // runner already told an agent that can't see them, so this is the last guard).
       const images = pics?.length && s.capabilities?.images !== false ? pics.map((p) => ({ path: p.path, mediaType: p.mediaType })) : undefined;
       const o = { origin: { kind: "user" as const, source: "ducter" }, ...(images ? { images } : {}), ...(inputId ? { inputId } : {}) };
+      // D1024: the first turn goes once Ducter's own tools are there (bounded, TOOLS_WAIT).
+      await toolsReady();
       if (mode === "turn") {
         reject("prompt", await s.prompt(input, o));
       } else if (mode === "steer") {

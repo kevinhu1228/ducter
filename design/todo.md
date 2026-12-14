@@ -5372,3 +5372,5 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
 
 - **Trigger:** the first live run where the owner answers a run's card from the thread. Check it on hel (the `decide_read` with door `answer`, the card resolved with `thread`, the thread's 「照 … 的回复」 line), then decide whether the partner's own cards about a run (no taskId, D939 C) are answered the same way.
 
+
+- **D1024 follow-up: the rest of the rebuild.** The open-items ledger (28k characters on hel) and the person's own words (25k) have no share of their own yet; once the digest cap is live, read hel's `rebuildTokens` for a week and give each a share if a rebuild still lands above half the re-cut. Then remove `DUCTER_PARTNER_RECUT_AT` from hel's `~/.ducter/env`. Trigger: D1024 released and a week of hel's turn_used.

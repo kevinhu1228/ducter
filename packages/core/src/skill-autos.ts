@@ -99,6 +99,8 @@ export interface SkillAutosDeps {
   write?: (path: string, text: string) => void;
   /** The running Auto whose inbox has this name, when there is one (a Start takes it over). */
   byInbox?: (name: string) => { keepId: string; title: string } | undefined;
+  /** D1025: the runtime settings of the Auto a Start takes over go to the one it makes (computer, agent, pushes, accounts). */
+  carryRuntime?: (fromKeepId: string, toKeepId: string) => void;
   /** The person's words a running Auto has now (a change made in Ducter shows in its export). */
   saidOf?: (keepId: string) => string | undefined;
   /** D1011: who this runtime runs for (the GitHub login); unknown when it can't be read. */
@@ -299,13 +301,18 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
     const inbox = w.address ? slug(a.name) : undefined;
     // The Start took over the Auto already at this inbox (an older file's, or one made by talking).
     const before = d.byInbox?.(inbox ?? slug(a.name));
-    if (before && before.keepId !== s.keepId) await d.end(before.keepId).catch(() => undefined);
-    const made = await d.make({ title: a.name, said: a.body.trim(), brief: skillAutoBrief(a, s.path), wake, whenWords: w.line, ...(inbox ? { inbox } : {}), ...(w.address?.channel ? { channel: w.address.channel } : {}), ...(w.address?.every ? { everyPost: true } : {}) });
+    // D1025: an inbox Auto takes the older one's mailbox and settings over (never a stop and a new
+    // address); any other kind ends the older one first.
+    const over = before && before.keepId !== s.keepId ? before.keepId : undefined;
+    if (over && !inbox) await d.end(over).catch(() => undefined);
+    const made = await d.make({ title: a.name, said: a.body.trim(), brief: skillAutoBrief(a, s.path), wake, whenWords: w.line, ...(inbox ? { inbox } : {}), ...(w.address?.channel ? { channel: w.address.channel } : {}), ...(w.address?.every ? { everyPost: true } : {}), ...(over && inbox ? { takeOver: over } : {}) });
     if (!made.ok) {
       s.error = made.error;
       return;
     }
     s.keepId = made.keep.keepId;
+    // D1025: what its owner's runtime held for the older one stays: where it runs, its agent, what it may push.
+    if (before && before.keepId !== made.keep.keepId) d.carryRuntime?.(before.keepId, made.keep.keepId);
     took(s, text);
     s.error = undefined;
   }

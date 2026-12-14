@@ -1,4 +1,5 @@
 // Assembles the control plane: Log, registry, decisions, living message, MCP hub, WS server.
+import { runtimeOf } from "../../protocol/src/keeps.ts";
 import { createPreviews, loopbackOf } from "./preview.ts";
 import { actAs, actingPersona } from "./acting.ts";
 import { createAlways, type Always } from "./always.ts";
@@ -2470,7 +2471,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   const pushAllowFor = (taskId: string, forAuto?: string): string[] | undefined => {
     // The task's own Auto, or (before the door has logged its claim) the Auto it was opened for.
     const id = keepsRef?.ofTask(taskId)?.id ?? (forAuto ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === forAuto && x.life !== "stopped")?.keepId : undefined);
-    const push = id ? keepsRef?.get(id)?.spec?.push : undefined;
+    // D1025: its bound file's as applied, else what this Ducter holds for it (kept when its words moved to a skill).
+    const push = id ? runtimeOf(keepsRef?.get(id)).push : undefined;
     return push?.length ? [...push] : undefined;
   };
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: defaultSpine(log.spine), bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
@@ -3042,8 +3044,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   // computer and agent as applied); what can't hold falls back and is said once (auto-where.ts).
   api.autoWhere = async (helperId) => {
     const k = keeps.all().find((x) => x.from.kind === "helper" && x.from.helperId === helperId && x.life !== "done" && x.life !== "stopped");
-    const b = k?.spec;
-    if (!k || !b || (!b.where && !b.agent)) return undefined;
+    // D1025: its bound file's computer and agent, else what this Ducter holds for it.
+    const b = runtimeOf(k);
+    if (!k || (!b.where && !b.agent)) return undefined;
     return autoWhere({ ...(b.where ? { computer: b.where } : {}), ...(b.agent ? { agent: b.agent } : {}) }, await loadout.computers(), { title: k.title, lang: langNow(), settings: settings.get() });
   };
   // D829 (research/266): a Keep bound to a file in a repository reads it at each wake and every
@@ -3264,6 +3267,10 @@ export function startCore(opts: CoreOptions = {}): Core {
       }
       mkdirSync(folder, { recursive: true });
       writeFileSync(path, text);
+    },
+    carryRuntime: (from, to) => {
+      const rt = runtimeOf(keeps.get(from));
+      if (rt.where || rt.agent || rt.push?.length || rt.needs?.length) keeps.setRuntime(to, rt);
     },
     byInbox: (name) => {
       for (const k of keeps.all()) {
