@@ -37,7 +37,7 @@ import (
 // ---------- a fake home for pictures ----------
 
 type fakeHome struct {
-	gets map[string]int // GETs of each file, by id
+	gets   map[string]int // GETs of each file, by id
 	mu     sync.Mutex
 	srv    *httptest.Server
 	files  map[string][]byte
