@@ -1426,6 +1426,12 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	if f.T == "action_result" {
 		a.actResolve(f) // D715 (tapnow): the tap whose id it echoes is released
 	}
+	if f.T == "sidebar_result" {
+		if !f.OK {
+			a.sidebarRefused()
+		}
+		return
+	}
 	a.S.Apply(f)
 	if f.T == "events" {
 		a.applyOwnLines(f.Events) // D866: a device's own setting said from this Mac

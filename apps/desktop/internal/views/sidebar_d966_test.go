@@ -428,3 +428,64 @@ func TestSidebarPolishShots(t *testing.T) {
 		}
 	}
 }
+
+// A part's chevron folds it at once: the home's sidebar answers a round trip
+// later (a second or more to a home far away), and before, a click seemed to
+// do nothing and a second one undid the first. The home's no puts it back.
+func TestSidebarFoldAtOnce(t *testing.T) {
+	app, tt := authorSidebar(t, 1400, false)
+	var sent []any
+	app.Send = func(f any) error { sent = append(sent, f); return nil }
+	app.OpenTask("s1")
+	sbSettle(tt)
+	const todo = "回 Dylan 关于 Bridge 命名的邮件"
+	if !hasText(tt, todo) {
+		t.Fatalf("最近's to-do isn't shown: %q", tt.Texts())
+	}
+	head, ok := tt.Find("最近")
+	if !ok {
+		t.Fatal("no 最近 head")
+	}
+	tt.ClickAt(head.X-14, head.Y+head.H/2)
+	sbSettle(tt)
+	if len(sent) == 0 {
+		t.Fatal("the chevron sent nothing")
+	}
+	if f, ok := sent[len(sent)-1].(protocol.SidebarFrame); !ok || f.Op != "fold" || f.Section != "recent" {
+		t.Fatalf("the chevron sent %#v", sent[len(sent)-1])
+	}
+	if hasText(tt, todo) {
+		t.Fatal("最近 didn't fold before the home answered")
+	}
+	// The home agrees: still folded, and nothing is held on this Mac any more.
+	oh := *app.S.OnHand
+	sv := *oh.Sidebar
+	sv.Folded = []string{"recent"}
+	oh.Sidebar = &sv
+	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
+	sbSettle(tt)
+	if hasText(tt, todo) || len(app.oh.sb.fold) != 0 {
+		t.Fatalf("after the home agreed: shown=%v held=%v", hasText(tt, todo), app.oh.sb.fold)
+	}
+	// Unfold, and the home says no: back as the home has it, said once.
+	tt.ClickAt(head.X-14, head.Y+head.H/2)
+	sbSettle(tt)
+	if f, ok := sent[len(sent)-1].(protocol.SidebarFrame); !ok || f.Op != "unfold" {
+		t.Fatalf("the second click sent %#v", sent[len(sent)-1])
+	}
+	if !hasText(tt, todo) {
+		t.Fatal("最近 didn't open before the home answered")
+	}
+	f, err := protocol.DecodeServerFrame([]byte(`{"t":"sidebar_result","ok":false,"error":"That part isn't in the sidebar."}`))
+	if err != nil {
+		t.Fatalf("sidebar_result isn't decoded: %v", err)
+	}
+	app.Receive(f)
+	sbSettle(tt)
+	if hasText(tt, todo) {
+		t.Fatal("a refused unfold stayed open")
+	}
+	if !hasText(tt, "任务栏没改成，已按原来的样子放回。") {
+		t.Fatalf("the refusal wasn't said: %q", tt.Texts())
+	}
+}
