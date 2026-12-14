@@ -4,7 +4,7 @@
 //   an Auto runs (a clock, an address with its channel, a watch) -> cached by version ->
 //   only the words changed: taken quietly -> the wake changed: asked again -> the daily cap.
 import { afterEach, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { AUTO_DAILY_CAP, AUTO_WATCH_FLOOR_MS, KEEP_SAID_MAX, type Bodies, type KeepBody, type TaskCard } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
@@ -326,6 +326,28 @@ test("D1011: an Auto someone else owns is theirs to run: never started here, its
   const cards = await waitFor(() => (asks(core).length ? asks(core) : undefined));
   expect(cards).toHaveLength(1);
   expect(cards[0]!.question).not.toContain("alice");
+});
+
+// D1035: the keeper's auto-sync imports every folder of a shared repository; a colleague's Auto
+// must not land on the keeper's computer, and a Ducter that can't tell whose it is takes none.
+test("D1035: an import from a shared repository copies only this person's own Autos; unknown whose, it takes none", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  const theirs = { path: "/flow/auto/digest/SKILL.md", text: skill("digest", "every weekday at 9:00, my time", "Write the digest.").replace("auto/owner: lin", "auto/owner: alice") };
+  const mine = { path: "/flow/auto/standup/SKILL.md", text: skill("standup", "every weekday at 9:00, my time", "Write the standup.") };
+  const core = boot([], fakeModel(), t.dir, "Lin");
+  const rows = await core.skillAutos.importFiles([theirs, mine]);
+  expect(rows.map((r) => [r.name, r.act])).toEqual([["digest", "theirs"], ["standup", "new"]]);
+  expect(existsSync(join(t.dir, "autos", "digest"))).toBe(false);
+  expect(existsSync(join(t.dir, "autos", "standup", "SKILL.md"))).toBe(true);
+  // Who this Ducter runs for is unknown (no GitHub sign-in): nothing from the repository is taken, and it says why.
+  const u = tempDir();
+  stops.push(() => u.cleanup());
+  const blind = boot([], fakeModel(), u.dir);
+  const none = await blind.skillAutos.importFiles([mine]);
+  expect(none[0]).toMatchObject({ name: "standup", act: "theirs" });
+  expect(none[0]!.error).toContain("ducter git login");
+  expect(existsSync(join(u.dir, "autos", "standup"))).toBe(false);
 });
 
 

@@ -53,7 +53,7 @@ function boot(o: { seed?: boolean } = {}) {
   const dir = temp("ducter-cli-autosync-");
   if (o.seed) seedOld(dir);
   const model = fakeModel();
-  const c = startCore({ dataDir: dir, port: 0, push: false, platform: "linux", batchMs: 5, skillAutos: { list: async () => [], compile: model.compile, everyMs: 0 }, keeps: { endAsk: async () => ({ none: true }), specLogin: async () => "lin", specEveryMs: 3_600_000 } });
+  const c = startCore({ dataDir: dir, port: 0, push: false, platform: "linux", batchMs: 5, skillAutos: { list: async () => [], compile: model.compile, everyMs: 0, me: async () => "lin" }, keeps: { endAsk: async () => ({ none: true }), specLogin: async () => "lin", specEveryMs: 3_600_000 } });
   core = c;
   c.setPartner({ onTrigger: () => {} });
   let n = 0;
