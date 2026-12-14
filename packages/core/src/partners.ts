@@ -80,6 +80,8 @@ export interface Partners {
   on(): boolean;
   /** Every partner, the default first, with its conversation's open questions. */
   list(): PartnerInfo[];
+  /** How many partners there are (no Log read; for a cheap "more than one" check). */
+  count(): number;
   /** A partner by id (the default included). */
   get(id: string): PartnerInfo | undefined;
   /** Whether a client may show this partner's conversation. */
@@ -272,6 +274,7 @@ export function openPartners(opts: {
 
   return {
     on: () => on,
+    count: () => (on ? 1 + file.others.length : 1),
     list: () => {
       sync(true);
       return listOrdered();

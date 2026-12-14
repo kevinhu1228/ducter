@@ -285,9 +285,15 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   2. a partner's name at the start, exact (case folded), after an optional `@`, then a space,
      punctuation or nothing (**小家，…**, **@多比 …**, **Ducter, …**); 「小家里的灯」 is no address;
      the longest name wins. This stays the fast path;
-  3. the partner the thread is with: the one they last addressed, replied to or asked for. **It stays
-     there until they change it** — no quiet 15-minute fall-back. It is written in `channels.json`
-     `with` (id and when), so a restart keeps it; a Slack channel thread keeps its own in `threads`;
+  3. the partner the thread is with: the one they last addressed, replied to or asked for, written in
+     `channels.json` `with` (id and when) so a restart keeps it; a Slack channel thread keeps its own in
+     `threads`. **Within a conversation it stays there.** D1022: in a DM, words that start a new
+     conversation (the DM quiet 30 minutes or more, or with no partner yet) and carry no reply and no
+     name are read once through the decision port (§20): each partner with what it looks after, and each
+     Auto a partner keeps; the partner the DM was with is the fallback and the prompt's hint. An Auto's
+     pick goes to the partner keeping it. The words carry `routed` (`from`, the partner it was with;
+     `keep`, the Auto), so the partner is told it was read as theirs and passes words plainly meant for
+     another (`do=pass`); its answer carries its name, as every partner's words there do;
   4. the default.
   The words are logged as typed, in that partner's conversation (`channelOf`), with their `via`,
   so D276's rules (§3) send its answers back. A forwarded message never addresses anyone. An address
@@ -1167,8 +1173,8 @@ or group. Evidence: `research/235` §5.
 ## 20. The decision port at the doors (D969)
 
 **Built 2026-12-10 in the home, the web and the Mac; checked with fakes** (`decide.test.ts`,
-`mention-read.test.ts`, `channel-door.test.ts`) **and research/299's corpus through the port on haiku.**
-Jev is built and tested against recorded shapes only, and not offered.
+`mention-read.test.ts`, `channel-door.test.ts`; D1022's `route-read.test.ts`) **and research/299's corpus
+through the port on haiku.** Jev is built and tested against recorded shapes only, offered as a preview.
 
 - **The moment.** Kai, on the lead's team, writes 「@Ducter 这张发票帮我报一下」 in #general. The lead has
   an expense Auto on. *Felt before:* the lead's partner woke, read the thread, and handed it on; most
@@ -1182,13 +1188,17 @@ Jev is built and tested against recorded shapes only, and not offered.
   teammate's @ in a group (D837), when the person has Autos on: each Auto, `none` or `partner`, falling
   back to `partner`. `none` is silence with a `missed` line; an Auto gets the D837 hand (a card, never a
   Go); `partner` is today's turn. No Autos on: silence, no read.
-- **What stays with rules.** Who wrote it, who was addressed, which partner (a reply, a name, the
-  thread's partner, the default), whose thread it is and whose yes counts. A model reads only what a
-  message asks.
-- **Backends.** The person's own cheapest model by default. **用 Jev 判断 / Decide with Jev** (TypeSafe's
-  Jev, one `choice` question) is opt-in: the last group of Settings › 聊天软件, one switch held off until
-  the person pastes a TypeSafe key, its line saying the messages go to TypeSafe. The key stays on the
-  home. The group shows only once E3 passed (today only with `DUCTER_DECIDE_JEV=1`).
+- **A third door (D1022): whom a DM's new conversation is for.** The person's own words, with no reply and
+  no name, after 30 quiet minutes: each partner and each Auto a partner keeps, falling back to the
+  partner the DM was with (§10, rule 3).
+- **What stays with rules.** Who wrote it, who was addressed (a reply, a name), a channel thread's
+  partner, whose thread it is and whose yes counts. A model reads only what a message asks or is about.
+- **Backends.** The person's own cheapest model by default; TypeSafe's Jev (one `choice` question) is the
+  other. Both are set in one place, **伙伴 › 更多 › 小判断 / Partner › More › Quick calls** (D1022,
+  `settings.md`): closed it says which; opened, **交给谁 / Made by**, the two choices once a TypeSafe key is
+  kept (**Jev（预览）/ Jev (preview)** until E3), before that the key field, its line saying the messages
+  go to TypeSafe. The key stays on the home. The row shows wherever quick calls are made (a chat app
+  linked, or several partners) and while Jev is on.
 - **Seen afterwards.** Every read is a `decide_read` in the Log (`looks`): door, backend, question id,
   options, pick, confidence, latency, why it fell back. The words are not in it.
 - **Not verified:** Jev live (E3, in zh and en), a real workspace, the budgets' reach on a busy team.

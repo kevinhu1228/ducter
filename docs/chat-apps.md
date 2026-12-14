@@ -338,8 +338,10 @@ first partner's messages carry its name too, so you can always tell who is answe
   answers.
 - **Go back to your first partner** the same way: "回到 Ducter", "switch back to Ducter", or start
   with its name.
-- **It stays with the partner you chose** until you name another one or ask for another. It doesn't
-  quietly go back to your first partner after a while.
+- **It stays with the partner you're talking to** while you talk. When you come back after half an
+  hour or more and write without a name, your first words go to the partner they're about: write about
+  the house and 小家 answers, even if you last talked with 小玛. Whoever answers has its name in front,
+  and if it's the wrong one, it passes your words on. A name or a reply always decides.
 - **In a Slack channel thread,** the thread stays with the partner you last talked to there, until
   you ask for another one or start with its name. Your direct messages keep a partner of their own.
 - **Every partner's questions and results come to the one place you last talked from**, each with

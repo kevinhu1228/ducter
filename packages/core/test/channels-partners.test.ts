@@ -264,3 +264,62 @@ test("WeChat quotes resolve their partner after restarts, with msg_id fallback a
   expect(external.reply).toBeUndefined();
   expect((external as any).externalQuote).toMatchObject({ title: "多比：不要按标题切换伙伴", text: "原始上下文" });
 });
+
+// D1022, from hel's Log 2026-12-14: a Slack DM about a PR went to 小玛 because the DM was last with
+// 小玛, hours before. Words that start a new conversation (the DM quiet 30 minutes or more) are read;
+// within a conversation, and with a name or a reply, nothing is.
+test("D1022: words starting a new conversation in a DM are read for whom they are; within one, and by name, nothing is read", async () => {
+  const asked: { text: string; current: string; quietMs?: number }[] = [];
+  rig = channelRig({
+    partners: PARTNERS,
+    route: async (m) => {
+      asked.push({ text: m.text, current: m.current, ...(m.quietMs !== undefined ? { quietMs: m.quietMs } : {}) });
+      return m.text.includes("PR") ? { to: "default" } : m.text.includes("房租") ? { to: "home", auto: { id: "k1", title: "每月房租" } } : { to: m.current };
+    },
+  });
+  const { tg, clock } = rig;
+  await rig.linked("telegram");
+  // A name at the start: a rule, no read; the DM is with 多比 from then on.
+  tg.says(PERSON, "多比，今天跑步了吗");
+  await waitFor(() => msgsIn(rig!, "channel:dobby").length === 1);
+  expect(asked).toEqual([]);
+  // Within the conversation: 多比's, no read.
+  clock.advance(5 * 60_000);
+  tg.says(PERSON, "帮我看下这个 PR");
+  await waitFor(() => msgsIn(rig!, "channel:dobby").length === 2);
+  expect(asked).toEqual([]);
+  // Three hours later, the incident's shape: read, and it goes to Ducter, told it was read as its.
+  clock.advance(3 * 3_600_000);
+  tg.says(PERSON, "mem 那个 PR 怎么样了");
+  const [u] = await waitFor(() => (rig!.userMsgs().length ? rig!.userMsgs() : undefined));
+  expect(u).toMatchObject({ text: "mem 那个 PR 怎么样了", routed: { from: "dobby" } });
+  expect(asked).toMatchObject([{ text: "mem 那个 PR 怎么样了", current: "dobby" }]);
+  expect(asked[0]!.quietMs).toBeGreaterThanOrEqual(3 * 3_600_000);
+  expect(rec(rig, "telegram").with?.id).toBe("default");
+  // A read that names an Auto goes to the partner keeping it, with the Auto named.
+  clock.advance(2 * 3_600_000);
+  tg.says(PERSON, "这个月房租交了吗");
+  const [h] = await waitFor(() => (msgsIn(rig!, "channel:home").length ? msgsIn(rig!, "channel:home") : undefined));
+  expect(h!.routed).toEqual({ from: "default", keep: { id: "k1", title: "每月房租" } });
+  // A read that keeps the partner it was with marks nothing.
+  clock.advance(2 * 3_600_000);
+  tg.says(PERSON, "谢谢");
+  await waitFor(() => msgsIn(rig!, "channel:home").length === 2);
+  expect(msgsIn(rig, "channel:home")[1]!.routed).toBeUndefined();
+  expect(asked.length).toBe(3);
+});
+
+test("D1022: a read that fails or names a partner no longer there leaves the words where the DM was", async () => {
+  rig = channelRig({ partners: PARTNERS, route: async (m) => (m.text === "坏了" ? Promise.reject(new Error("down")) : { to: "gone" }) });
+  const { tg, clock } = rig;
+  await rig.linked("telegram");
+  tg.says(PERSON, "小家，在吗");
+  await waitFor(() => msgsIn(rig!, "channel:home").length === 1);
+  clock.advance(3_600_000);
+  tg.says(PERSON, "坏了");
+  await waitFor(() => msgsIn(rig!, "channel:home").length === 2);
+  clock.advance(3_600_000);
+  tg.says(PERSON, "还在吗");
+  await waitFor(() => msgsIn(rig!, "channel:home").length === 3);
+  expect(msgsIn(rig, "channel:home").map((m) => m.routed)).toEqual([undefined, undefined, undefined]);
+});

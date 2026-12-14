@@ -237,12 +237,15 @@ export function openSettings(opts: {
   env?: Record<string, string | undefined>;
   /** D763 phase 2: optional validator allowing installed & consented custom ACP agent ids. */
   allowAgent?: (id: string) => boolean;
+  /** D1022: whether this home makes quick calls at all (a chat app linked, or several partners): the row shows then. */
+  decideUsed?: () => boolean;
 }): SettingsStore {
   const path = join(opts.dataDir, SETTINGS_FILE);
-  // D969: the person's own Jev key, apart from settings.json; the row is offered only
-  // after the E3 test (DUCTER_DECIDE_JEV=1 shows it for that test).
+  // D969: the person's own Jev key, apart from settings.json. D1022: the row (Settings › Partner ›
+  // More, 小判断交给 / Quick calls go to) shows wherever quick calls are made, Jev marked a preview
+  // until E3; DUCTER_DECIDE_JEV=1 still shows it anywhere, for that test.
   const jevKeys = jevKeyStore(opts.dataDir);
-  const jevOffered = () => (opts.env ?? process.env).DUCTER_DECIDE_JEV === "1";
+  const jevOffered = () => (opts.env ?? process.env).DUCTER_DECIDE_JEV === "1" || (opts.decideUsed?.() ?? false);
   let data: SettingsFile = {};
   if (existsSync(path)) {
     try {
@@ -329,7 +332,7 @@ export function openSettings(opts: {
       ...(data.memFiles !== false ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
       ...(data.memToday ? { memToday: true } : {}),
-      ...(jevOffered() || data.decide?.jev ? { decide: { jev: data.decide?.jev === true && jevKeys.has(), key: jevKeys.has(), ...(jevOffered() ? { offered: true as const } : {}) } } : {}),
+      ...(jevOffered() || data.decide?.jev ? { decide: { jev: data.decide?.jev === true && jevKeys.has(), key: jevKeys.has(), ...(jevOffered() || data.decide?.jev ? { offered: true as const } : {}) } } : {}),
       ...(data.standIn?.off || data.standIn?.since ? { standIn: { ...(data.standIn.off ? { off: true as const } : {}), ...(data.standIn.since ? { since: data.standIn.since } : {}) } } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
       ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
@@ -594,7 +597,7 @@ export function openSettings(opts: {
       changed();
     },
     defaultAfterMs: () => get().defaultAfterMin * 60_000,
-    decideJev: () => jevOffered() && data.decide?.jev === true && jevKeys.has(),
+    decideJev: () => data.decide?.jev === true && jevKeys.has(),
     jevKey: () => jevKeys.get(),
     rememberChrome(site) {
       const s = site.trim().toLowerCase().slice(0, 200);
