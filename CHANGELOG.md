@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.223 - 2026-12-14
+
+<!-- whats-new
+zh: 你说了要建的 issue 和 PR，不再回头问你
+en: An issue or PR you asked for is filed without asking again
+-->
+
+**Conversation**
+- When you ask your partner for an issue, a comment or a pull request in a repository you name, it now just does it and tells you in one line what it is filing where. It used to ask you to confirm what you had just said.
+- A push to main, a merge, a release, a public post or a delete is still asked first, however you put it.
+
+**Autos**
+- Importing Autos from a shared repository brings in only your own. A colleague's Auto is no longer copied onto your computer, and if Ducter can't tell which Autos are yours (signed out of GitHub), it imports none and says to sign in first.
+
 ## 0.1.222 - 2026-12-14
 
 <!-- whats-new
