@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.220 - 2026-12-14
+
+<!-- whats-new
+zh: 任务栏的分组一点就收起，Auto 打开更快
+en: Sidebar groups fold at once; an Auto opens faster
+-->
+
+**Tasks**
+- Folding a group in the Tasks sidebar waited for your Ducter to answer, which can take a second or more when it runs on a server far away, so a click seemed to do nothing and a second click undid it. A group now folds the moment you click. If Ducter can't keep the change, the group goes back and you're told once.
+- Opening an Auto's page for the first time asked your Ducter for it again every second and a half until it came, so on a slow connection the requests piled up. It now asks once and waits, and resting the pointer on an Auto in the sidebar fetches its page ahead, so it is usually there when you click.
+
 ## 0.1.219 - 2026-12-13
 
 <!-- whats-new
