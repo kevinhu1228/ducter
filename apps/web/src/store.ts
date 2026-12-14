@@ -314,6 +314,8 @@ export class Store {
   readUpTo = 0;
   channelSeq = 0;
   welcomed = false;
+  /** How many welcomes this page has had: an ask sent on an older socket never gets its answer. */
+  welcomes = 0;
   channel: Entry[] = [];
   bySeq = new Map<number, Entry | null>();
   /**
@@ -424,6 +426,7 @@ export class Store {
         this.persona = f.persona;
         this.headSeq = f.headSeq;
         this.welcomed = true;
+        this.welcomes++;
         if (f.personaName) this.personaName = f.personaName;
         this.older.asked = 0; // D509: a page asked on the old socket never comes
         this.asksAsked.clear(); // D481: a new socket asks again for what it still lacks

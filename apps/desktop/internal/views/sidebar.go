@@ -938,6 +938,9 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 		})
 	})
 	a.sbDragRow(c, row, key, it)
+	if it.keep != nil && row.Hovered() {
+		a.prefetchKeep(it.keep.ID)
+	}
 	if row.Clicked() && !(d.on && d.key == key) {
 		a.sbOpen(c, it)
 	}

@@ -345,3 +345,48 @@ test("a sidebar part folds at once, and a refused fold goes back", async () => {
   expect(root.textContent).not.toContain("Connect every local AI tool"); // back as the home has it
   render(null, root as never);
 });
+
+// An Auto's page is asked once and waited for (a far home answers a second or more later; an ask
+// every 1.5 s, and one on every change of its sheet, piled page after page). Resting on its row asks ahead.
+test("an Auto's page is asked once while its answer is on the way", async () => {
+  const { A } = await import("../src/app.ts");
+  const { Store } = await import("../src/store.ts");
+  const { strings } = await import("../src/i18n.ts");
+  A.S = new Store();
+  A.L = strings("zh");
+  const sent: { t: string; id?: string }[] = [];
+  A.send = ((f: { t: string }) => (sent.push(f), true)) as never;
+  A.S.welcomed = true;
+  const sheet = (asks: number, roundsRun: number) => ({ id: "kp_rev", title: "nowledge-co 自动 PR 评审", run: "fresh", life: "on", taskIds: [], items: [], wakes: [], roundsRun, asks, week: 168, since: now });
+  const other = { ...sheet(0, 1), id: "kp_rel", title: "Mem release" };
+  const onHand = (asks: number, roundsRun: number) => ({ t: "on_hand", onHand: { tasks: [], counts: { needs_you: 0, working: 0, waiting: 0, done_today: 0 }, waiters: [], keeps: [sheet(asks, roundsRun), other] } });
+  A.receive(onHand(0, 3) as never);
+  const { K, KeepPageView, openKeep, onKeepFrame, prefetchKeep } = await import("../src/keep.tsx");
+  K.pages.clear();
+  const { render, h } = await import("preact");
+  const root = new El("div");
+  const asks = (id: string) => sent.filter((f) => f.t === "keep" && f.id === id).length;
+  const draw = async () => (render(h(KeepPageView, { room: "full" }), root as never), await new Promise((r) => setTimeout(r, 0)));
+  openKeep("kp_rev");
+  for (let i = 0; i < 5; i++) await draw();
+  expect(asks("kp_rev")).toBe(1);
+  K.askedAt = Date.now() - 9000; // unanswered past the wait: asked again, once
+  await draw();
+  await draw();
+  expect(asks("kp_rev")).toBe(2);
+  onKeepFrame({ t: "keep_result", id: "kp_rev", keep: { ...sheet(0, 3), said: [], rounds: [], decisions: [] } } as never);
+  K.askedAt = 0;
+  await draw();
+  expect(asks("kp_rev")).toBe(2); // answered: nothing more while nothing changes
+  A.receive(onHand(0, 4) as never); // a change the page doesn't follow (its round count)
+  await draw();
+  expect(asks("kp_rev")).toBe(2);
+  A.receive(onHand(1, 4) as never); // it asks something now: the page follows
+  await draw();
+  await draw();
+  expect(asks("kp_rev")).toBe(3);
+  prefetchKeep("kp_rel");
+  prefetchKeep("kp_rel");
+  expect(asks("kp_rel")).toBe(1);
+  render(null, root as never);
+});

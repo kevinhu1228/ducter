@@ -43,6 +43,12 @@ export const K = {
   undone: new Set<string>(),
   sig: "",
   askedAt: 0,
+  /** The page's ask in flight (on which socket), and whether the home answered this page since it
+   *  opened: one ask at a time, since a far home answers a second or more later (an ask every
+   *  1.5 s, and one on every change of its sheet, piled page after page on a slow link). */
+  pending: false,
+  askSock: 0,
+  answered: false,
   /** A retry timer while the page is missing (a request sent before the socket's welcome is dropped). */
   retry: undefined as ReturnType<typeof setTimeout> | undefined,
   retries: 0,
@@ -87,7 +93,8 @@ export function openKeep(id: string, field?: KeepField) {
   K.bellSending = "";
   K.take = { open: "", busy: false, error: "" };
   resetGroups(id);
-  A.send({ t: "keep", id });
+  K.answered = false;
+  askKeep(keepSig(id));
   if (A.route.name !== "onhand") A.go(fullNow() ? { name: "onhand", full: true } : { name: "onhand" });
   else A.changed();
 }
@@ -112,7 +119,36 @@ export function closeKeep() {
 /** D620: the home may hand the URL to the page once (a partner turned it on). */
 const bellHref = (url: string) => (url.startsWith("/") ? `${location.origin}${url}` : url);
 
+/** An unanswered ask for the open page is asked again after this long. */
+const KEEP_ASK_WAIT = 8000;
+
+/** What the open page follows of its sheet: the page is asked again when it changes. */
+function keepSig(id: string): string {
+  const s = (A.S.onHand?.keeps ?? []).find((x) => x.id === id);
+  return s ? [id, s.items.length, s.asks, s.life, s.line ? s.line.at + s.line.text : "", s.lines ?? 0, s.nextAt ?? ""].join("|") : id;
+}
+
+/** Asks the home for the open page, as of its sheet's sig. */
+function askKeep(sig: string) {
+  K.sig = sig;
+  K.askedAt = Date.now();
+  K.pending = true;
+  K.askSock = A.S.welcomes;
+  A.send({ t: "keep", id: K.open });
+}
+
+/** Asks for an Auto's page while the pointer rests on its row, so a click finds it there (a first
+ *  open waits a round trip to the home). Once a minute at most per Auto. */
+const ahead = new Map<string, number>();
+export function prefetchKeep(id: string) {
+  if (!A.S.welcomed || K.pages.has(id) || id === K.open) return;
+  if (Date.now() - (ahead.get(id) ?? 0) < 60_000) return;
+  ahead.set(id, Date.now());
+  A.send({ t: "keep", id });
+}
+
 export function onKeepFrame(f: Extract<ServerFrame, { t: "keep_result" }>) {
+  if (f.id === K.open) (K.pending = false), (K.answered = true);
   if (f.keep) K.pages.set(f.id, f.keep);
   else K.pages.delete(f.id);
   if (f.keep?.bell?.url) K.bell = { id: f.id, url: bellHref(f.keep.bell.url) };
@@ -1382,12 +1418,10 @@ export function KeepPageView({ room }: { room: string }) {
   const k = K.pages.get(K.open);
   const sheet = (A.S.onHand?.keeps ?? []).find((x) => x.id === K.open);
   // The page follows On hand: asked again when its sheet changed, or when the first ask went before the home was there.
-  const sig = `${K.open}|${JSON.stringify(sheet ?? null)}`;
-  if (sig !== K.sig || (!k && Date.now() - K.askedAt > 1500)) {
-    K.sig = sig;
-    K.askedAt = Date.now();
-    queueMicrotask(() => A.send({ t: "keep", id: K.open }));
-  }
+  // One ask at a time; an ask not answered (sent before the welcome, on an older socket, or lost) is asked again.
+  const sig = keepSig(K.open);
+  const inFlight = K.pending && K.askSock === A.S.welcomes && Date.now() - K.askedAt < KEEP_ASK_WAIT;
+  if ((sig !== K.sig || (!k && !K.answered)) && A.S.welcomed && !inFlight) queueMicrotask(() => askKeep(sig));
   // A page asked for before the connection's welcome is dropped (only task actions wait for it in
   // conn.ts), so a phone opened on #keep=… sat at 正在打开… forever with nothing to render it again.
   // Ask again on a timer until the page arrives (or a few tries: a page that is gone stays gone).

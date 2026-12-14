@@ -14,7 +14,7 @@ import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { ago, clock } from "./format.ts";
 import { attention, finished, title, type Task } from "./store.ts";
 import { shortTitle } from "./transcript.tsx";
-import { K, KeepMark, keepBeatWords, keepOfTask, openKeep, runOf, runWords } from "./keep.tsx";
+import { K, KeepMark, keepBeatWords, keepOfTask, openKeep, prefetchKeep, runOf, runWords } from "./keep.tsx";
 import { COMPUTERS, doorItems, L, lensGroups, lensOf, mendingOf, ongoingCount, OTHER, projectStart, readLens, setLens, storyOf, waitNext, waitsForYou } from "./onhand.tsx";
 import { lastStepAt, QUIET_STEP_MS, turnStart } from "./onhand-brief.tsx";
 import { statusOf } from "./seen.ts";
@@ -694,7 +694,7 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
   const label = [w.title, w.right, w.second].filter(Boolean).join(t("sidebar.join"));
   const style = d?.on && d.key === key ? { transform: `translateY(${d.dy}px)` } : undefined;
   return (
-    <div class="sb-slot" style={style}>
+    <div class="sb-slot" style={style} onPointerEnter={it.keep ? () => prefetchKeep(it.keep!.id) : undefined}>
       <SidebarRow
         id={key}
         href={href}

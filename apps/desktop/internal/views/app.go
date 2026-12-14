@@ -420,6 +420,8 @@ type App struct {
 	// taskPoints (D706, #294 Phase 3): the pins pointed at in a task's pages
 	// (the Browser page's live view), waiting in its composer.
 	taskPoints map[string][]protocol.AppPoint
+	// An Auto's page asked ahead while the pointer rested on its row, and when (prefetchKeep).
+	keepAhead map[string]time.Time
 	// doneAt is when a task last came back done (the done glow).
 	doneAt time.Time
 	// historyAsked marks the tasks whose stream was asked for.
@@ -1425,6 +1427,13 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	a.noteResults(f)
 	if f.T == "action_result" {
 		a.actResolve(f) // D715 (tapnow): the tap whose id it echoes is released
+	}
+	if f.T == "keep_result" {
+		a.keepAnswered(f.ID)
+	}
+	if f.T == "welcome" {
+		a.oh.keep.pending = false // a new socket: the open page is asked again at once
+		a.keepAhead = nil
 	}
 	if f.T == "sidebar_result" {
 		if !f.OK {

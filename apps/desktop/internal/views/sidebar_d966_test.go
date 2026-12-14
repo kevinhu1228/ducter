@@ -489,3 +489,67 @@ func TestSidebarFoldAtOnce(t *testing.T) {
 		t.Fatalf("the refusal wasn't said: %q", tt.Texts())
 	}
 }
+
+// An Auto's page is asked once and waited for: a far home answers a second or more later, and an
+// ask every 1.5 s piled page after page on a slow link (the author's first open of an Auto took
+// long, 2026-12-14). An unanswered ask is asked again after keepAskWait; the pointer resting on an
+// Auto's row asks its page ahead.
+func TestKeepPageAskedOnce(t *testing.T) {
+	app, tt := authorSidebar(t, 1400, false)
+	var sent []any
+	app.Send = func(f any) error { sent = append(sent, f); return nil }
+	asks := func(id string) int {
+		n := 0
+		for _, f := range sent {
+			if k, ok := f.(protocol.KeepReq); ok && k.ID == id {
+				n++
+			}
+		}
+		return n
+	}
+	app.OpenTask("s1")
+	sbSettle(tt)
+	// The pointer on another Auto's row asks its page ahead, once.
+	row, ok := tt.Find("Mem release")
+	if !ok {
+		t.Fatal("k5's row isn't in the sidebar")
+	}
+	tt.Move(row.X+row.W/2, row.Y+row.H/2)
+	sbSettle(tt)
+	tt.Move(row.X+row.W/2+2, row.Y+row.H/2)
+	sbSettle(tt)
+	if n := asks("k5"); n != 1 {
+		t.Fatalf("hovering k5's row asked %d times, want 1", n)
+	}
+	app.openKeep("k1")
+	for i := 0; i < 20; i++ {
+		tt.Frame()
+		tt.Advance(200 * time.Millisecond)
+	}
+	if n := asks("k1"); n != 1 {
+		t.Fatalf("asked %d times while the first ask was on its way", n)
+	}
+	// Unanswered past keepAskWait: asked again, once.
+	app.oh.keep.askedAt = time.Now().Add(-keepAskWait - time.Second)
+	sbSettle(tt)
+	if n := asks("k1"); n != 2 {
+		t.Fatalf("asked %d times after the wait, want 2", n)
+	}
+	// The answer: no more asks while nothing changes.
+	app.Receive(protocol.ServerFrame{T: "keep_result", ID: "k1", Keep: &protocol.KeepPage{KeepSheet: *app.keepSheetByID("k1")}})
+	app.oh.keep.askedAt = time.Now().Add(-time.Hour)
+	sbSettle(tt)
+	if n := asks("k1"); n != 2 {
+		t.Fatalf("asked again after the answer: %d", n)
+	}
+	// Its sheet changes: asked once more.
+	oh := *app.S.OnHand
+	ks := append([]protocol.KeepSheet(nil), oh.Keeps...)
+	ks[0].Asks = 1
+	oh.Keeps = ks
+	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
+	sbSettle(tt)
+	if n := asks("k1"); n != 3 {
+		t.Fatalf("a changed sheet asked %d times in all, want 3", n)
+	}
+}
