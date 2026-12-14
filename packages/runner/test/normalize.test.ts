@@ -107,3 +107,25 @@ test("D733: a turn carries the cache it wrote, as the session total grows", () =
   const second = n.push({ kind: "turn_ended", outcome: { kind: "completed" } }).find((e) => e.turnEnd)!;
   expect(second.usage!.turn).toEqual({ input: 80, output: 15, cached: 60, written: 25 });
 });
+
+test("D1024: a lifecycle report mid-message never cuts it in two (live: cut at \"[\" when an MCP server said ready)", () => {
+  const n = new Normalizer(() => undefined);
+  const out = [
+    ...n.push({ kind: "text_delta", text: "现在没法直接创建。\n\n[", messageId: "m1" } as any),
+    ...n.push({ kind: "mcp_server_startup", server: "ducter", status: "ready" } as any),
+    ...n.push({ kind: "model", model: "x" } as any),
+    ...n.push({ kind: "text_delta", text: "创建 issue](https://example.test/new)", messageId: "m1" } as any),
+    ...n.push({ kind: "turn_ended", outcome: { kind: "completed" } } as any),
+  ];
+  const texts = out.filter((e) => e.role === "assistant" && e.text).map((e) => e.text);
+  expect(texts).toEqual(["现在没法直接创建。\n\n[创建 issue](https://example.test/new)"]);
+});
+
+test("D1024: a tool call still ends the words before it", () => {
+  const n = new Normalizer(() => undefined);
+  const out = [
+    ...n.push({ kind: "text_delta", text: "我去开个任务。", messageId: "m1" } as any),
+    ...n.push({ kind: "tool_call_started", callId: "c1", name: "task_open" } as any),
+  ];
+  expect(out.some((e) => e.role === "assistant" && e.text === "我去开个任务。")).toBe(true);
+});

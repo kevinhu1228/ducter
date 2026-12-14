@@ -123,6 +123,9 @@ export function headBefore(partial: string, key: string): Record<string, unknown
   return null;
 }
 
+/** The events that stand in order with the words around them, so the words before them are said first. */
+const ORDERED = new Set(["user_message", "tool_call_started", "tool_call_input", "tool_call_ended", "task_started", "task_updated", "task_ended", "turn_ended", "exited", "control_rejected", "input_dropped", "retry", "compaction_started", "compaction_ended"]);
+
 /**
  * Stateful normalizer for one session. Text deltas are buffered and flushed as one
  * assistant event when anything else happens; tool start+input+end collapse into one
@@ -237,6 +240,10 @@ export class Normalizer {
     }
     if (ev.kind === "tool_call_progress") return out;
     if (ev.kind === "task_updated" && !this.taskUpdated(ev)) return out;
+    // D1024: only what stands in order with the words ends them: a lifecycle report arriving
+    // mid-message (an MCP server's startup, model, turn_started, …) never cuts one message in two
+    // (live: a reply cut at "[" when Ducter's own server reported ready while it streamed).
+    if (!ORDERED.has(ev.kind)) return out;
     this.flushText(out);
     switch (ev.kind) {
       case "user_message":
