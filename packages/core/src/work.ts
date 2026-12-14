@@ -209,6 +209,11 @@ const wordsOf = (reason: string) => words(W, langOfText(reason));
 
 /** D628: after this many same-reason timer re-arms with nothing new, the wait backs off. */
 export const WAIT_REPEAT_N = 6;
+/** A timer this short, armed again and again with no look between, is polling. */
+export const SHORT_TIMER_MS = 10 * 60_000;
+export const SHORT_TIMER_NUDGE = 4;
+const POLLING_NOTE =
+  "This is your {n}th short timer in a row with no look between. When what you wait on has an end of its own (a workflow run, a deploy, CI, a PR's merge), wait_for with a check on it instead (for a run: `gh run view <id> --json status --jq .status`, met when it says completed): it wakes you the moment it ends and spends no rounds before. Waiting on several things, wait on the one that ends first.";
 const WAIT_MAX_BACKOFF_MS = 8 * 60 * 60_000;
 const normReason = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -619,6 +624,19 @@ export function createWork(o: WorkOptions): Work {
     return n;
   };
 
+  /** How many short timers (10 min or less) this task armed in a row, with no look between: polling. */
+  const shortStreak = (taskId: string): number => {
+    let n = 0;
+    for (const e of log.read({ stream: "channel", kinds: ["waiter"], limit: 2000 }).reverse()) {
+      const w = e.body as Bodies["waiter"];
+      if (w.taskId !== taskId || w.state !== "armed") continue;
+      if (w.check || w.event || w.watch || w.judge || !w.at) break;
+      if (Date.parse(w.at) - Date.parse(e.ts) > SHORT_TIMER_MS) break;
+      n++;
+    }
+    return n;
+  };
+
   const timerFor = (taskId: string, reason: string, a: { afterMinutes?: number; atISO?: string }) => {
     const notes = shorthand(reason);
     if (notes) return { ok: false, error: `reason is shown to the person as written, after 等 / Waiting until: write it as plain words in their language (再看一轮评审 / look at the reviews again), not notes like "${notes}".` };
@@ -642,6 +660,9 @@ export function createWork(o: WorkOptions): Work {
       at = Math.min(now + WAIT_MAX_BACKOFF_MS, now + (at - now) * factor);
     }
     const backedOff = !a.atISO && !rhythm && streak > WAIT_REPEAT_N;
+    // Seen live (the 0.10.138 release, 2026-12-14): ~100 rounds of "look again in 3 minutes" while a
+    // run, a deploy and a PR each had an end it could have waited on. Code counts; the task judges.
+    const polling = !rhythm && at - now <= SHORT_TIMER_MS ? shortStreak(taskId) + 1 : 0;
     const every = backedOff ? `${Math.max(1, Math.round((at - now) / 60_000))} min` : "";
     if (backedOff && streak === WAIT_REPEAT_N + 1) {
       // D667 (research/247 Brief A): the backed-off fact rides the task's card, not a line of
@@ -669,7 +690,8 @@ export function createWork(o: WorkOptions): Work {
           (loops.get(taskId)?.state === "on"
             ? "Armed; it replaces any timer you had. If you tell the person when, say atLocal (their time) or \"in N minutes\", never UTC. End your turn now; you will be woken then, and nobody needs a report from a round that found nothing new. Ducter keeps this task going in rounds until the person says stop: a round's report never ends it."
             : "Armed; it replaces any timer you had. If you tell the person when, say atLocal (their time) or \"in N minutes\", never UTC. End your turn now; you will be woken then, and nobody needs a report from a round that found nothing new. To repeat, call wait_for again when you wake.") +
-          (backedOff ? ` ${fill(wordsOf(reason).slowNote, { n: String(streak), every })}` : ""),
+          (backedOff ? ` ${fill(wordsOf(reason).slowNote, { n: String(streak), every })}` : "") +
+          (polling >= SHORT_TIMER_NUDGE ? ` ${fill(POLLING_NOTE, { n: String(polling) })}` : ""),
       };
     } catch (err) {
       return { ok: false, error: (err as Error).message };

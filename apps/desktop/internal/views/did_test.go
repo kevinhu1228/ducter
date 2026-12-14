@@ -85,7 +85,7 @@ func TestDidRendersAndAsks(t *testing.T) {
 	for _, want := range []string{"替你做过的", "今天", "昨天", "发邮件给张伟", "付给 hotel-okura.jp", "USD 128.00", "打给 Sushi Saito",
 		"登录了 github.com", "加了日程", "合并了 task/fix-flaky-ci", "改了 14 个文件", "看了 Gmail", "23 次", "发给你的 Claude Code",
 		"发消息给妈妈", "周三前可以改回去", "在 Notion 里删了东西", "没人接", "任务「准备 Q4 预算」", "你点了好 9:12", "之前允许过", "Ducter 的浏览器",
-		"在 Wey's MacBook Pro 上", "用 Tuwa 的号码", "通过 Gmail", "Ducter 的手机", "用你自己的号码", "例行「早上看邮件」", "没人回，按默认做了",
+		"在 Wey's MacBook Pro 上", "用 Tuwa 的号码", "通过 Gmail", "Ducter 的手机", "用你自己的号码", "Auto「早上看邮件」", "没人回，按默认做了",
 		"发了 2", "付了 1 笔", "打了 1 个", "更早的", "这里记的是经过 Ducter 的事；任务在电脑上直接跑的命令不在这里。"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())

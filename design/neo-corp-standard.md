@@ -71,6 +71,12 @@ the same way (D978).
   repository's own skill, named by the body at the commit it read. The Auto and its documents say
   only the organization's part: who asks, whose yes, the limits, where it runs. The skill names the
   decisions it asks for; the policy says who answers each (D980).
+- **Silence is a yes only when the body says so, and the ask says when.** A body (or its policy) may
+  say that no word from the named person for a stated time is the yes for a named step that can
+  still be stopped or undone. The ask then says that time where it is asked ("if nobody says wait
+  within 5 minutes, I'll start"), the runtime wakes the round when it ends, any word before then is
+  an answer, and the record says the yes was silence. Never for paying, deleting or writing to
+  someone new (D1030).
 - **Words for once stay once.** The named person's explicit words in the thread that let this one
   round past one named step are that round's exception: said back, recorded, no file changed. Only
   words that say "from now on" change a rule (D977).

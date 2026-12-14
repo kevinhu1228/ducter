@@ -3901,6 +3901,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // the task's open decision. Every automated wake or watcher news leaves this unset.
         const r = await runner.send(args.taskId, redactSecrets(args.text, t?.userTexts ?? []) + asksBrief(sendWords), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: true });
         linesUnder(t, args.taskId, sendWords);
+        // D1028: the person's own message started this turn, so this is their work in that task now.
+        if (t?.triggers.some((e) => e.kind === "user_msg" && e.origin === "user") && !core.log.read({ stream: `task:${args.taskId}`, kinds: ["task_owner"], limit: 1 }).length)
+          core.log.append({ stream: `task:${args.taskId}`, origin: "partner", kind: "task_owner", body: { taskId: args.taskId, owner: "person" } } as never);
         // D939 (D), D934: an Auto's run taken up again: its next outcome goes into its thread again.
         if (was && FINISHED.has(was)) core.channelDoor?.reopened?.(args.taskId);
         // D598: work handed to a helper, joined to the helper's task already on it: that task took it (its claim goes back).
@@ -4056,10 +4059,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           speaks: { type: "string" },
           pr: { type: "string" },
           reviews: { type: "boolean", description: "rounds review others' pull requests" },
+          writes: { type: "boolean", description: "their words ask its rounds to change code (fix, test, open PRs): it starts reading, and a card asks their Go to change code" },
         },
         required: ["title", "said", "brief"],
       },
-      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown }) => {
+      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown; writes?: unknown }) => {
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
         const at = a.at && typeof a.at === "object" ? a.at : undefined;
         const address = a.address === true || a.address === "true";
@@ -4095,7 +4099,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const where = !addr ? "" : chan ? ` Its address is "${addr}". Once they hand ${chan} to it, people there @-mention it to hand it work, and every reply in a thread it was called into reaches it (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that @-mentioning it in ${chan} hands it work, not how agents find it.` : ` Their agents find it in Nowledge Mem as "${addr}" and hand it work there (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that their agents hand it work there.`;
         // D892: one Auto, both wakes: the person hears it as one thing.
         const two = r.card.also ? ` The same Auto also wakes on its own times (${r.card.also.when}) for that timed work; both are on its one card: no second one.` : "";
-        return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where}${two} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, and nothing the card already shows.` };
+        // D1027: rounds that change code are the person's Go: the card asks it now, beside the receipt.
+        const asksWrites = a.writes === true && r.keep.from.kind === "routine" ? await keeps.change(r.keep.keepId, { writes: true }, { by: "partner" }) : undefined;
+        const writesNote = asksWrites?.ok && asksWrites.asked ? " Its rounds only read until they tap Let it on the card asking whether it may change code: say so in the same line, never that it already changes code." : "";
+        return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where}${two} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, and nothing the card already shows.${writesNote}` };
       },
     );
   }

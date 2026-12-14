@@ -37,6 +37,7 @@ import (
 // ---------- a fake home for pictures ----------
 
 type fakeHome struct {
+	gets map[string]int // GETs of each file, by id
 	mu     sync.Mutex
 	srv    *httptest.Server
 	files  map[string][]byte
@@ -56,7 +57,7 @@ type fakeHome struct {
 }
 
 func newFakeHome(t *testing.T) *fakeHome {
-	h := &fakeHome{files: map[string][]byte{}}
+	h := &fakeHome{files: map[string][]byte{}, gets: map[string]int{}}
 	h.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
 		defer h.mu.Unlock()
@@ -77,6 +78,7 @@ func newFakeHome(t *testing.T) *fakeHome {
 			return
 		}
 		id := strings.TrimPrefix(r.URL.Path, "/media/")
+		h.gets[id]++
 		if b, ok := h.files[id]; ok {
 			w.Write(b)
 			return

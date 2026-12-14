@@ -96,6 +96,9 @@ const W = {
     stall: "「{title}」{n} 轮没有新进展了（最后一次变化在 {at}）。结束它吗？",
     stallDone: "「{title}」这一轮说做完了。结束它吗？",
     stallEnd: "结束",
+    writesQ: "让「{title}」以后每一轮直接改代码？推分支、开 PR 仍按你说过的「不用问我」来，别的往外发的事照旧先问你。",
+    writesGo: "让它改",
+    writesHold: "先不",
     stallMore: "再看 6 轮",
     stallChange: "改结束条件",
     stallNote: "结束以后不再有下一轮；也可以先再看 6 轮，或者改一下做到什么时候。",
@@ -137,6 +140,9 @@ const W = {
     stall: "“{title}” hasn't moved for {n} rounds (the last change was {at}). End it?",
     stallDone: "“{title}” says it is done this round. End it?",
     stallEnd: "End",
+    writesQ: "Let “{title}” change code in each round from now on? Pushing branches and opening PRs still follow what you said may go without asking; anything else outward still asks you first.",
+    writesGo: "Let it",
+    writesHold: "Not now",
     stallMore: "Six more rounds",
     stallChange: "Change the end",
     stallNote: "Ending stops every next round; you can also give it six more rounds, or change when it ends.",
@@ -1105,6 +1111,17 @@ export function createKeeps(o: {
     }
   }
 
+  /** D1027: the one card that lets an Auto's rounds change code (its Go is the person's own). */
+  function askWrites(k: KeepBody): string {
+    const w = words(W, lang());
+    const id = newDecisionId();
+    const question = fill(w.writesQ, { title: k.title });
+    const body: Bodies["decision"] = { decisionId: id, question, goLabel: w.writesGo, holdLabel: w.writesHold, defaultOption: "hold", reversible: true, keep: { id: k.keepId, title: k.title, ask: "writes" } };
+    log.append({ stream: "channel", origin: "system", kind: "decision", body, ...(k.persona ? { persona: k.persona } : {}) } as never);
+    asksOpen.set(id, { decisionId: id, keepId: k.keepId, question, ask: "writes", open: true });
+    return id;
+  }
+
   /** D650: after N rounds with nothing new (or a round that says it is done), one ask in 待你处理. */
   function makeStallAsk(k: KeepBody, n: number, lastChangeAt: string, newestAt: string, done = false, round?: KeepAskRound) {
     if (k.life !== "on" || openAskOfKeep(k.keepId)) return;
@@ -1166,6 +1183,12 @@ export function createKeeps(o: {
       if (!a.keepId) return;
       // D829: a file's ask (a widening's Go, a broken file) is answered where the file is read.
       if (a.ask === "file" || a.ask === "fileBroken") return void o.onChange?.();
+      // D1027: the person's Go lets its rounds change code; Not now leaves them reading.
+      if (a.ask === "writes") {
+        const kw = byId.get(a.keepId);
+        if (b.option === "go" && kw?.from.kind === "routine" && kw.life !== "stopped" && kw.life !== "done") o.routines.setEffect(kw.from.routineId, "local_writes");
+        return void o.onChange?.();
+      }
       const k = byId.get(a.keepId);
       if (!k || k.life !== "on") return;
       // End, or six more rounds. A change of the end is the page's own control (the card links there).
@@ -2030,7 +2053,7 @@ export function createKeeps(o: {
     return out;
   }
 
-  const FIELD_OF: Record<Exclude<keyof KeepChange, "act" | "next" | "hand" | "bell">, KeepField> = { also: "said", title: "title", until: "until", speaks: "speaks", limits: "limits", everyMinutes: "every", at: "at", said: "said", cap: "cap", where: "where", agent: "agent", address: "address" };
+  const FIELD_OF: Record<Exclude<keyof KeepChange, "act" | "next" | "hand" | "bell" | "writes">, KeepField> = { also: "said", title: "title", until: "until", speaks: "speaks", limits: "limits", everyMinutes: "every", at: "at", said: "said", cap: "cap", where: "where", agent: "agent", address: "address" };
   /** D540: what is state, not a rule: a gesture, this round's ask, a hand-off, its doorbell. A Keep's file never holds them. */
   const STATE_KEYS = new Set<keyof KeepChange>(["act", "next", "hand", "bell"]);
   const HARNESS = /^[a-z][a-z0-9-]{1,39}$/;
@@ -2058,8 +2081,8 @@ export function createKeeps(o: {
     for (const key of Object.keys(c) as (keyof KeepChange)[]) {
       // A gesture, D540's one-off ask for a round, and D620's doorbell are checked where they
       // apply, not as rules.
-      if (key === "act" || key === "next" || key === "hand" || key === "bell" || c[key] === undefined) continue;
-      const field = FIELD_OF[key as Exclude<keyof KeepChange, "act" | "next" | "hand" | "bell">];
+      if (key === "act" || key === "next" || key === "hand" || key === "bell" || key === "writes" || c[key] === undefined) continue;
+      const field = FIELD_OF[key as Exclude<keyof KeepChange, "act" | "next" | "hand" | "bell" | "writes">];
       if (!field) return `${String(key)} isn't something a Keep has.`;
       // D831 brief f: a task in rounds' wake is one thing whether it is a rhythm or a full `when`;
       // the code checks each below, so either change is legal on a loop whatever its page shows.
@@ -2169,6 +2192,26 @@ export function createKeeps(o: {
       if (r && "error" in r) return { ok: false, error: r.error };
       if (r && "asked" in r && r.asked) return { ok: true, keep: k, edits: [], asked: r.asked };
       return { ok: true, keep: k, edits: [] };
+    }
+    // D1027: whether its rounds change code. Narrowing applies at once; a widening is the person's
+    // Go on a card, so the answer says asked (never that it changed).
+    let askedWrites: string | undefined;
+    if (c0.writes !== undefined) {
+      const rid = f.kind === "routine" ? f.routineId : undefined;
+      const r = rid ? o.routines.get(rid) : undefined;
+      if (!rid || !r) return { ok: false, error: "Only an Auto that wakes on its own clock or watch has this setting: a helper's tasks and a task in rounds already work in their own place." };
+      if (!c0.writes) {
+        if (r.effect !== "read_only") o.routines.setEffect(rid, "read_only");
+      } else if (r.effect !== "local_writes") {
+        const open = [...asksOpen.values()].find((x) => x.keepId === k.keepId && x.ask === "writes" && x.open);
+        askedWrites = open?.decisionId ?? askWrites(k);
+      }
+      const { writes: _w, ...rest } = c0;
+      if (!Object.values(rest).some((v) => v !== undefined)) {
+        o.onChange?.();
+        return { ok: true, keep: byId.get(id) ?? k, edits: [], ...(askedWrites ? { asked: askedWrites } : {}) };
+      }
+      c0 = rest;
     }
     const bad = guard(k, c0, opt.by);
     if (bad) return { ok: false, error: bad };
@@ -2936,13 +2979,14 @@ export function registerKeepTools(
         from: { type: "object", description: "D837: this hand came from a teammate in a chat-app thread (their @-mention), not from the user. With no rule for them and this Auto nothing is handed: the user gets a card (Take it / Not now, or 以后 {name} 交来的都接), never the teammate a line. Only a teammate's own ask in a chat app, never the user's words.", properties: { chat: { type: "string", description: "the chat app: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in the chat app, as the thread showed it" }, thread: { type: "string" }, messageId: { type: "string" } }, required: ["chat", "who"] },
         takes_from: { type: "object", description: "D837: the user said 以后 {name} 交来的都接 / Whatever {name} hands it, for this Auto: keep it (one rule per teammate + Auto) and say so in one line. Their words only, never offered.", properties: { chat: { type: "string", description: "the chat app the ask comes from: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in that chat app" } }, required: ["chat", "who"] },
         doorbell: { type: "boolean", description: "true: a secret URL that wakes a round now (the URL is on its page, never in chat); false: turn it off" },
+        writes: { type: "boolean", description: "a routine's rounds change code where they run (true: \"这个任务不是只读的，要做开发和验证\"; it waits for their Go on a card) or only read (false, at once). Changing its words never changes this." },
         channel: { type: "string", description: "the #channel" },
         rule: { type: "object", description: "A rule in its repository file or a policy document it names, as the user said it (from now on): file, the exact text to replace (once in it), the new text, said (their words, verbatim). Ducter opens the pull request; it applies once they merge it.", properties: { file: { type: "string" }, find: { type: "string" }, replace: { type: "string" }, said: { type: "string" } }, required: ["file", "find", "replace", "said"] },
         ...(examplesOn() ? { keep_anyway: { type: "boolean", description: "the change was refused because it breaks an example they gave before, and they said to change it anyway" } } : {}),
       },
       required: ["id"],
     },
-    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; channel?: string; keep_anyway?: boolean; rule?: { file?: string; find?: string; replace?: string; said?: string } }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
+    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; writes?: boolean; channel?: string; keep_anyway?: boolean; rule?: { file?: string; find?: string; replace?: string; said?: string } }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
       const me = persona();
       const k = find(String(a.id ?? ""));
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
@@ -3031,6 +3075,7 @@ export function registerKeepTools(
         ...(typeof a.agent === "string" ? { agent: a.agent } : {}),
         ...(typeof a.address === "string" ? { address: a.address } : {}),
         ...(bell ? { bell } : {}),
+        ...(typeof a.writes === "boolean" ? { writes: a.writes } : {}),
       }, { by: "partner", personSaid: ctx?.personSaid === true, keepAnyway: a.keep_anyway === true && ctx?.personSaid === true });
       // Experiment (research/277): it would break what they asked for before: said in one line, nothing applied.
       if (!r.ok && r.breaks?.length)
@@ -3051,6 +3096,8 @@ export function registerKeepTools(
           tell: "This rule lives in its file in that repository, so it changes there, by a pull request; nothing changed now. Call keep_change again with rule (the file, the exact text to replace, the new text, their words as said): Ducter opens the pull request and shows its card. If what it should say isn't clear from their words, ask them first. Pause, resume, run now and an ask for this round only still work at once.",
         };
       if (!r.ok) return { ok: false, error: r.error };
+      // D1027: a widening is the person's Go: nothing changed yet, and the words must say so.
+      if (r.asked && a.writes === true) return { ok: true, writes: "asked", tell: "Nothing changed yet: its rounds still only read. The user sees a card asking whether it may change code from now on; say in one line that you asked them there, never that it now writes." };
       if (bell) return { ok: true, doorbell: r.keep.bell ? "on" : "off", tell: r.keep.bell ? "Say in one line that its doorbell is on. The URL is on its page, under How it runs; never put it in chat yourself, and never guess it." : "Say in one line that its doorbell is off, and the old URL stopped working at once." };
       const s = keeps.sheets(me).find((x) => x.id === k.keepId);
       // D540: where the one-off ask went: its round under way has it now, or its next round's wake carries it first.

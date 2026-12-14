@@ -325,7 +325,7 @@ export function taskLeads(i: WiderInput): Lead[] {
     // A run that only said the same with a count off by a few is not news (the spotter judges what's left).
     if (!flipped && (overlap(a, b) >= 0.8 || nums(a) === nums(b))) continue;
     const name = last.fromRoutine!.name;
-    out.push({ id: "", key: `routine:${routineId}:${last.taskId}`, src: "task", hint: "routine_changed", what: clip(name, 80), detail: clip(`before (${prev.attention}): ${a} | now (${last.attention}): ${b}`, 360), at: last.updatedAt, origin: { zh: `从例行「${sayName(clean(name), 40)}」最近两次的结果想到的`, en: `From the last two runs of the routine “${sayName(clean(name), 40)}”` }, how: [{ src: "task", what: say(prev.title, 80), at: prev.updatedAt, says: say(a, 60) }, { src: "task", what: say(last.title, 80), at: last.updatedAt, says: say(b, 60) }], cost: HINT_COST.routine_changed, topic: clip(name, 40), ...(last.place && last.place.kind !== "none" ? { place: last.place } : {}), ...(last.project ? { project: last.project } : {}) });
+    out.push({ id: "", key: `routine:${routineId}:${last.taskId}`, src: "task", hint: "routine_changed", what: clip(name, 80), detail: clip(`before (${prev.attention}): ${a} | now (${last.attention}): ${b}`, 360), at: last.updatedAt, origin: { zh: `从 Auto「${sayName(clean(name), 40)}」最近两次的结果想到的`, en: `From the last two runs of the Auto “${sayName(clean(name), 40)}”` }, how: [{ src: "task", what: say(prev.title, 80), at: prev.updatedAt, says: say(a, 60) }, { src: "task", what: say(last.title, 80), at: last.updatedAt, says: say(b, 60) }], cost: HINT_COST.routine_changed, topic: clip(name, 40), ...(last.place && last.place.kind !== "none" ? { place: last.place } : {}), ...(last.project ? { project: last.project } : {}) });
   }
   return out;
 }

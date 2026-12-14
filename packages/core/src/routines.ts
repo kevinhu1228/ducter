@@ -181,6 +181,8 @@ export interface Routines {
   rebrief(routineId: string, brief: string): boolean;
   /** D533: where its runs go and who does them, from its next run ("auto": Ducter picks). False: it ended. */
   relocate(routineId: string, to: { device?: string; harness?: string }): boolean;
+  /** D1027: what its runs may touch (a widening only after the person's Go, which keeps.ts holds). */
+  setEffect(routineId: string, effect: RoutineBody["effect"]): boolean;
   end(routineId: string): boolean;
   get(routineId: string): RoutineView | undefined;
   views(): RoutineView[];
@@ -289,12 +291,12 @@ export function perRunCap(budget: { perRunTokens?: number; monthTokens: number }
 // The routine's own cards (D292: in its language, through the fallback chain; ko → en).
 const W = {
   zh: {
-    propose: "开始例行「{name}」？",
+    propose: "开始 Auto「{name}」？",
     runTitle: "{when}的{name}",
     start: "开始",
-    review: "例行「{name}」到期了，还要吗？",
+    review: "Auto「{name}」到期了，还要吗？",
     keep: "保留",
-    unsure: "例行「{name}」这次看到的跟平时很不一样（{observed}），可能是没看对。要照样做一次吗？",
+    unsure: "Auto「{name}」这次看到的跟平时很不一样（{observed}），可能是没看对。要照样做一次吗？",
     runAnyway: "照样做",
     // D650 (B11/B12): a system pause is an ask in words, with its number; never the raw reason.
     budgetAsk: "「{name}」这个月的用量到了上限（{n}）。要放宽到 {to} 吗？",
@@ -304,12 +306,12 @@ const W = {
     budgetStop: "「{name}」这一轮用到了单轮上限（{cap}），先停在这里；下一轮照常。",
   },
   en: {
-    propose: "Start the routine “{name}”?",
+    propose: "Start the Auto “{name}”?",
     runTitle: "{name} for {when}",
     start: "Start",
-    review: 'The routine "{name}" is up for review. Keep this?',
+    review: 'The Auto "{name}" is up for review. Keep this?',
     keep: "Keep it",
-    unsure: 'The routine "{name}" saw something unusual this time ({observed}); it may not have looked right. Run it anyway?',
+    unsure: 'The Auto "{name}" saw something unusual this time ({observed}); it may not have looked right. Run it anyway?',
     runAnyway: "Run it anyway",
     budgetAsk: "“{name}” has used this month's limit ({n}). Raise it to {to}?",
     budgetGo: "Raise it to {to}",
@@ -1523,6 +1525,12 @@ export function createRoutines(opts: {
       setState(s, { trigger: next, triggerWords: describeTrigger(next, languageOfTexts([s.r.triggerWords, s.r.name]) ?? "en") });
       s.lastScheduled = clock.now();
       if (s.r.state === "active") arm(s);
+      return true;
+    },
+    setEffect(id, effect) {
+      const s = states.get(id);
+      if (!s || s.r.state === "ended" || s.r.state === "dismissed") return false;
+      if (s.r.effect !== effect) setState(s, { effect });
       return true;
     },
     relocate(id, to) {

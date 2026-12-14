@@ -62,6 +62,7 @@ import { registerUsageTool } from "./usage-tool.ts";
 import { recentFolders } from "./first-words.ts";
 import { createOngoing } from "./ongoing.ts";
 import { registerCoreTools } from "./tools.ts";
+import { countdownAsk, countdownMinutes } from "./ask-countdown.ts";
 import type { Waiters } from "./waiters.ts";
 import { createWork, type Work } from "./work.ts";
 import { createHarnessAsk, createHarnessJudge, judgeModel, type LookUsed } from "./judge.ts";
@@ -1411,20 +1412,37 @@ export function startCore(opts: CoreOptions = {}): Core {
   let helpersRef: Helpers | undefined;
   let wsUp = false;
   const helperIndex = { tasks: new Map<string, string>(), ins: [] as { helper: string; at: number }[], questions: new Set<string>() };
+  const ownedByPerson = new Set<string>();
   const indexHelper = (e: LogEvent) => {
+    // D1028: a task the person gave work of their own leaves the helper's items for good, and so
+    // does one they typed into themselves.
+    if (e.kind === "task_owner") {
+      const own = (e.body as Bodies["task_owner"]).taskId;
+      ownedByPerson.add(own);
+      helperIndex.tasks.delete(own);
+      return;
+    }
     if (e.kind !== "bridge_msg") return;
     const b = e.body as Bodies["bridge_msg"];
     if (!b.helper) return;
-    if (b.direction === "out" && b.taskId) helperIndex.tasks.set(b.taskId, b.helper);
+    if (b.direction === "out" && b.taskId && !ownedByPerson.has(b.taskId)) helperIndex.tasks.set(b.taskId, b.helper);
     // D609: only a question one of the helper's tasks asked makes a reply an answer; a reply under
     // any other old message (its claim, its outcome) is new work.
     if (b.direction === "out" && b.by === "task" && b.taskId && b.messageId && helperIndex.tasks.has(b.taskId)) helperIndex.questions.add(b.messageId);
     // D883: a bound channel's item the home took itself ("auto") is work it took too.
     if (isHelperWork(b, helperIndex.questions) || (b.direction === "in" && b.state === "auto")) helperIndex.ins.push({ helper: b.helper, at: Date.parse(e.ts) });
   };
+  for (const e of log.read({ kinds: ["task_owner"], limit: 5000 })) indexHelper(e);
   for (const e of log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 })) indexHelper(e);
   log.subscribe((e) => {
-    if (e.kind !== "bridge_msg") return;
+    // D1028: words the person typed straight into a helper's task make it theirs (said once, kept).
+    if (e.kind === "task_event") {
+      const b = e.body as Bodies["task_event"];
+      if (b.role === "user" && b.from === "user" && helperIndex.tasks.has(b.taskId) && !ownedByPerson.has(b.taskId))
+        log.append({ stream: `task:${b.taskId}`, origin: "user", kind: "task_owner", body: { taskId: b.taskId, owner: "person" } } as never);
+      return;
+    }
+    if (e.kind !== "bridge_msg" && e.kind !== "task_owner") return;
     indexHelper(e);
     onHandChanged();
   });
@@ -2156,13 +2174,29 @@ export function startCore(opts: CoreOptions = {}): Core {
     "task",
     "inbox_reply",
     "Write into the chat thread the work you are on came from (a post in a channel bound to the Auto's inbox). Short, in the poster's language; the user is not in that thread. kind: ask (a question or an OK you need from someone there; their answer comes back to you as a new message), answer (to what someone there just said), status (where it stands: what runs, what you wait on; it edits the run's one status post there, no new message).",
-    { type: "object", properties: { text: { type: "string", description: "Your words to the person who posted it" }, kind: { type: "string", enum: ["ask", "answer", "status"] } }, required: ["text", "kind"] },
+    { type: "object", properties: { text: { type: "string", description: "Your words to the person who posted it" }, kind: { type: "string", enum: ["ask", "answer", "status"] },
+        goesAfterMin: { type: "number", description: "With kind ask only: go ahead with your default if nobody there answers in this many minutes (1 to 120). Only for a step that can still be stopped or undone, or one your rules say goes on silence; never for paying, deleting, or writing to someone new. Ducter adds the countdown to your words and wakes you then." },
+        default: { type: "string", description: "With goesAfterMin: what you will do when nobody answers, in their language (按计划发 RC1)" } }, required: ["text", "kind"] },
     async (args, ctx) => {
       if (!ctx.taskId || !channelDoor.taskOf(ctx.taskId)) return { ok: false, note: "This task isn't working on a post from a bound channel: there is no thread to write into." };
-      const text = typeof (args as { text?: unknown })?.text === "string" ? (args as { text: string }).text : "";
+      let text = typeof (args as { text?: unknown })?.text === "string" ? (args as { text: string }).text : "";
       const k = (args as { kind?: unknown })?.kind;
       const kind = k === "ask" || k === "answer" || k === "status" ? k : undefined;
+      // D1030: silence is a yes after a said time: the countdown is said where the ask is, so the go is never a surprise.
+      const a = args as { goesAfterMin?: unknown; default?: unknown };
+      const mins = countdownMinutes(a.goesAfterMin);
+      const dflt = typeof a.default === "string" ? a.default.trim() : "";
+      if (mins && (kind !== "ask" || !dflt)) return { ok: false, note: "goesAfterMin goes with kind ask and a default: what you will do when nobody answers." };
+      const cd = mins ? countdownAsk(text, mins, dflt) : undefined;
+      if (cd) text = cd.text;
       const ok = await channelDoor.reply(ctx.taskId, text, kind);
+      if (ok && cd && workRef) {
+        const taskId = ctx.taskId;
+        const before = workRef.waiters.views().filter((v) => v.taskId === taskId && v.wakes === "task" && v.state === "armed" && !v.check && !v.event && !v.watch && !v.judge);
+        const w = workRef.waiters.arm({ reason: cd.reason, taskId, at: new Date(clock.now() + mins * 60_000).toISOString(), wakes: "task" });
+        for (const v of before) workRef.waiters.cancel(v.waiterId, { by: "task", replacedBy: w.waiterId });
+        return { ok: true, goesAt: w.at, note: `Posted with its countdown. You are woken in ${mins} minutes: if nobody there answered by then, do what you said (${dflt}) and say in one line in the thread that you started; if someone answered, follow their words instead. End your turn now.` };
+      }
       return ok ? { ok: true, note: kind === "status" ? "The run's status post in their thread says it now." : "Posted into their thread. Their answer, if any, arrives here as a new message." } : { ok: false, note: "It didn't go into the thread (the chat app refused or is away). Carry on; your done summary is posted when you report." };
     },
     (ctx) => !!channelDoor.taskOf(ctx.taskId),
