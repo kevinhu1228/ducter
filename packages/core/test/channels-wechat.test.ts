@@ -171,9 +171,10 @@ test("no buttons there: a question says which words answer it, and a typed 好 d
   wx.says(SCANNER, "好");
   await waitFor(() => !decisions.isPending(id));
   expect(rig.userMsgs().length).toBe(1);
-  const send = (rig.ask({ question: "把这封信发给老王？", goLabel: "发", reversible: false, defaultAt: undefined, defaultOption: "hold" }).body as { decisionId: string }).decisionId;
-  const open = await waitFor(() => wx.texts().find((t) => t.startsWith("把这封信发给老王")));
-  expect(open).toBe(`把这封信发给老王？\n\n在 Ducter 里看看：https://home.example.com/app#d=${send}`);
+  // D1033: a phone is read in Ducter, with its address written out.
+  const send = (rig.ask({ question: "借用你的手机？", goLabel: "借", reversible: false, defaultAt: undefined, defaultOption: "hold", phone: true as never }).body as { decisionId: string }).decisionId;
+  const open = await waitFor(() => wx.texts().find((t) => t.startsWith("借用你的手机")));
+  expect(open).toBe(`借用你的手机？\n\n在 Ducter 里看看：https://home.example.com/app#d=${send}`);
   // A long job gets no status line there (it couldn't be brought up to date).
   log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId: "job_1", text: "我去跑全部测试。", replyTo: u.seq } });
   await waitFor(() => wx.texts().includes("我去跑全部测试。"));

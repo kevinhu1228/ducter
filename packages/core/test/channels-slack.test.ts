@@ -484,3 +484,43 @@ test("D580: a long thread comes bounded: its first message, then the newest, abo
   expect(said.at(-1)).toMatchObject({ who: "user" });
   expect(said.at(-1)!.name).toBeUndefined();
 });
+
+// D1033: live on hel, the person @-mentioned the partner in a channel to file an issue; the card went
+// to the DM with only Open in Ducter, and the thread never showed it was asked or settled.
+test("D1033: a card asked in an @-mention's turn is in that thread, with buttons even when it can't be undone; a tap or a 好 there settles it there", async () => {
+  rig = channelRig({ slackScopes: SCOPES });
+  const { sl, decisions } = rig;
+  await rig.linked("slack");
+  const t = sl.mentions("UWEY", "C0TIME", "帮忙建一个总 issue 来 track");
+  await waitFor(() => rig!.userMsgs().length);
+  const id = (rig.ask({ question: "在 Mem 仓库建总 issue 吗？", goLabel: "创建并关联", reversible: false, defaultOption: "hold" }).body as { decisionId: string }).decisionId;
+  const card = await waitFor(() => sl.sent("chat.postMessage").find((m) => String(m.text).startsWith("在 Mem 仓库建总 issue")));
+  expect(card).toMatchObject({ channel: "C0TIME", thread_ts: t });
+  expect(card.blocks[1].elements.map((b: { value: string }) => b.value)).toEqual([`g:${id}`, `h:${id}`]);
+  await rig.hub.idle();
+  const cardTs = sl.lastTs();
+  // A teammate's tap in the shared thread decides nothing.
+  sl.taps("UOTHER", cardTs, `g:${id}`);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(decisions.isPending(id)).toBe(true);
+  sl.taps("UWEY", cardTs, `g:${id}`);
+  await waitFor(() => !decisions.isPending(id));
+  const up = await waitFor(() => sl.sent("chat.update").find((m) => m.ts === cardTs));
+  expect(up).toMatchObject({ channel: "C0TIME" });
+  expect(String(up.text)).toContain("你说：好，创建并关联");
+  // Words in the thread answer the card that thread holds, as its button would.
+  const two = (rig.ask({ question: "再补建两个子项？", goLabel: "补建", reversible: false }).body as { decisionId: string }).decisionId;
+  await waitFor(() => sl.sent("chat.postMessage").some((m) => String(m.text).startsWith("再补建两个子项") && m.thread_ts === t));
+  await rig.hub.idle();
+  sl.inChannel("UWEY", "好", { thread_ts: t }, "C0TIME");
+  await waitFor(() => !decisions.isPending(two));
+});
+
+test("D1033: an undoable-only card gets buttons only in the person's own turn; the special kinds stay in Ducter", async () => {
+  const { cardPolicy } = await import("../src/channels/hub.ts");
+  const d = { decisionId: "d1", question: "q", goLabel: "go", defaultOption: "hold", reversible: false } as const;
+  expect(cardPolicy(d)).toBe("open");
+  expect(cardPolicy(d, { turn: true })).toBe("buttons");
+  expect(cardPolicy({ ...d, phone: true } as never, { turn: true })).toBe("open");
+  expect(cardPolicy({ ...d, pay: true } as never, { turn: true })).toBe("never");
+});

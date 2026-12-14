@@ -80,8 +80,13 @@ The model never chooses a channel.
 | Card | In the chat app |
 |---|---|
 | Reversible, none of the kinds below | the question, its default line in italics, buttons **好，{Go} / Go: {Go}** (primary) and **先等等 / Hold** |
-| Not reversible (merges, sends as you), a phone, the computer, the person's own phone, a call, a calendar change, a tunnel, an install, another agent's ask, a trust rule, a find's step | the question in one sentence plus **在 Ducter 里看看 / Open in Ducter** (a link button when the home has an https address, D228; else the words) |
+| Not reversible (merges, sends as you) and asked in the person's own turn in this chat, with nothing only Ducter's card shows (D1033) | as Reversible: the question and the buttons, in the place the turn started (a Slack @-mention's thread); the linked person's tap or typed 好 there answers it |
+| Not reversible on its own (no turn of the person's), or carrying a draft, a file, a rule's change, a setting, a hand-over; a phone, the computer, the person's own phone, a call, a calendar change, a tunnel, an install, another agent's ask, a trust rule, a find's step | the question in one sentence plus **在 Ducter 里看看 / Open in Ducter** (a link button when the home has an https address, D228; else the words) |
 | Money, a sign-in, a key, a saved thing's first use | never its content: **有个决定要你在 Ducter 里确认。/ Something needs you in Ducter.** plus Open in Ducter |
+
+**Where a card goes (D1033).** A card asked during a turn the person started in a chat app goes where
+that turn's words go: the chat, and for a Slack @-mention its thread, never the DM beside it; it is
+settled in that same message. A card raised on its own goes to the person's place (the DM).
 
 A task's question waits up to 20 s (`WORDS_MS`) for the partner's own words about it (D129),
 then uses its own. **Answered anywhere, settled everywhere:** when a card resolves (the app, the

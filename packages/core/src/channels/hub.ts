@@ -243,13 +243,18 @@ export interface ChannelBinding {
 const BINDABLE = new Set<ChannelKind>(["slack", "feishu"]);
 
 /** research/79 §6: which cards a chat app may answer with a button. */
-export function cardPolicy(d: Bodies["decision"]): Policy {
+export function cardPolicy(d: Bodies["decision"], o: { turn?: boolean } = {}): Policy {
   // D837: a teammate's ask to hand work to an Auto: Take it / Not now (and Always take from
   // {name}) are safe here — the record is one like any hand-off, bound by the Auto's own file.
   if (d.handFrom) return "buttons";
   if (d.pay || d.key || d.copyKey || d.fill || d.signIn || d.checkout) return "never"; // D436: paying is in the live view
   // D505 (rev.): where a sign-in happens widens access to their Chrome: answered in Ducter itself (and 我在这里登录 opens a live view).
-  if (!d.reversible || d.signInWhere || d.phone || d.computer || d.handset || d.call || d.cal || d.anywhere || d.memPlugin || d.asker || d.trust || d.findId) return "open";
+  if (d.signInWhere || d.phone || d.computer || d.handset || d.call || d.cal || d.anywhere || d.memPlugin || d.asker || d.trust || d.findId) return "open";
+  // D1033: a step that can't be undone, asked in a turn the person started in this chat, is
+  // answered there: their tap is checked as theirs, as the app's is. Raised on its own: in Ducter.
+  // What only Ducter's card shows (a draft, a file, a rule's change, a setting, a hand-over) is read there.
+  const more = d.record || d.media || d.partnerDraft || d.write || d.rulePr || d.handover || d.keep || d.setting || d.moveIn || d.bring;
+  if (!d.reversible) return o.turn && !more ? "buttons" : "open";
   return "buttons";
 }
 
@@ -262,6 +267,8 @@ interface Live {
 interface Card {
   kind: ChannelKind;
   chat: string;
+  /** D1033: the thread of the @-mention whose turn asked it; the card is said and settled there. */
+  thread?: string;
   ids: string[];
   words: string;
   policy: Policy;
@@ -1037,11 +1044,11 @@ export function createChannels(deps: ChannelDeps): Channels {
     return b && "url" in b ? `\n\n${W.openAt(b.url)}` : `\n\n${W.open()}`;
   };
 
-  const sendCard = (kind: ChannelKind, d: Bodies["decision"], said: string, seq: number, mode: Route["mode"], who: string = DEFAULT_PARTNER) => {
-    const policy = cardPolicy(d);
+  const sendCard = (kind: ChannelKind, d: Bodies["decision"], said: string, seq: number, r: Route, who: string = DEFAULT_PARTNER) => {
+    const policy = cardPolicy(d, { turn: r.mode === "turn" });
     const acc = linkedOf(kind);
     if (!acc || cards.has(d.decisionId)) return;
-    const card: Card = { kind, chat: acc.chat, ids: [], words: said, policy, at: clock.now() };
+    const card: Card = { kind, chat: r.chat ?? acc.chat, ...(r.thread ? { thread: r.thread } : {}), ids: [], words: said, policy, at: clock.now() };
     cards.set(d.decisionId, card);
     let text: string;
     let buttons: OutButton[];
@@ -1069,7 +1076,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       buttons = [{ label: W.go(d.goLabel), data: tapData("go", d.decisionId), style: "primary" }, ...(second ? [second] : []), { label: W.hold(), data: tapData("hold", d.decisionId) }];
     }
     text += hintOf(kind);
-    void say(kind, text, { buttons, seq, who }).then((ids) => {
+    void say(kind, text, { buttons, seq, who, ...(r.chat ? { chat: r.chat } : {}), ...(r.thread ? { replyTo: r.thread } : {}) }).then((ids) => {
       card.ids = ids;
       // Settled while it was on its way: show the end state at once.
       if (!decisions.isPending(d.decisionId)) settleCard(d.decisionId);
@@ -1099,7 +1106,11 @@ export function createChannels(deps: ChannelDeps): Channels {
     let route: Route | undefined;
     const place = placeNow();
     // Asked during a turn that is still now: where it started (an app's turn: not mirrored).
-    if (lastUser && clock.now() - lastUser.at < TURN_MS) route = lastUser.via && reach(lastUser.via) ? { kind: lastUser.via, mode: "turn" } : undefined;
+    // D1033: in the thread of the @-mention that started it, as the turn's words are.
+    if (lastUser && clock.now() - lastUser.at < TURN_MS) {
+      const at = mentionOf.get(lastUser.seq);
+      route = lastUser.via && reach(lastUser.via) ? { kind: lastUser.via, mode: "turn", ...(at ? { chat: at.chat, thread: at.thread } : {}) } : undefined;
+    }
     else if (place) route = { kind: place, mode: "own" };
     if (!route || (route.mode === "own" && deps.notifyOff?.())) return;
     const r = route;
@@ -1108,7 +1119,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       const w = words.get(d.decisionId);
       if (w) clock.clearTimeout(w.timer), words.delete(d.decisionId);
       if (!decisions.isPending(d.decisionId)) return;
-      const run = () => sendCard(r.kind, d, said, e.seq, r.mode, whoseOf(e.stream));
+      const run = () => sendCard(r.kind, d, said, e.seq, r, whoseOf(e.stream));
       if (r.mode === "own") own(run, d.decisionId);
       else run();
     };
@@ -1392,10 +1403,12 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (kind === "telegram" && /^\/start\b/.test(text)) return; // Telegram's own start, not words
     // A typed 好 / 先等等 answers the one open card with buttons, as its button would. With two or
     // more open it answers none: the words go to the partner, who asks which (D912).
-    if (!m.forwarded && !m.files?.length && !m.replyTo && !m.externalQuote) {
+    // D1033: in a thread, the card that thread holds (a reply there is not a quote of something else).
+    const inThread = (c: Card) => (m.replyTo ? c.chat === m.chat && c.thread === m.replyTo : !c.thread);
+    if (!m.forwarded && !m.files?.length && !m.externalQuote && (!m.replyTo || [...cards.values()].some(inThread))) {
       const goWord = GO_WORDS.test(text) ? "go" : HOLD_WORDS.test(text) ? "hold" : undefined;
       if (goWord) {
-        const open = [...cards].filter(([id, c]) => c.kind === kind && c.policy === "buttons" && clock.now() - c.at < GO_WORD_MS && decisions.isPending(id));
+        const open = [...cards].filter(([id, c]) => c.kind === kind && inThread(c) && c.policy === "buttons" && clock.now() - c.at < GO_WORD_MS && decisions.isPending(id));
         if (open.length === 1) return decideFromChat(kind, open[0]![0], goWord);
       }
     }
@@ -1479,7 +1492,7 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (!m) return void ch.answerTap(t).catch(() => {});
     const id = m[2]!;
     const d = decisions.get(id);
-    if (!d || cardPolicy(d) !== "buttons") return void ch.answerTap(t).catch(() => {});
+    if (!d || (cards.get(id)?.policy ?? cardPolicy(d)) !== "buttons") return void ch.answerTap(t).catch(() => {});
     if (!decisions.isPending(id)) {
       await ch.answerTap(t, W.already()).catch(() => {});
       settleCard(id);
