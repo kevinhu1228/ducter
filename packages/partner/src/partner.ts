@@ -1425,6 +1425,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(opts.spine?.cut ? { cut: opts.spine.cut } : {}),
           ...(opts.spine?.epochAfter ? { epochAfter: opts.spine.epochAfter } : {}),
           ...(opts.spine?.epochSize ? { epochSize: opts.spine.epochSize } : {}),
+          // D1024: the digests take at most a fifth of the re-cut, so a rebuilt session is well under it.
+          earlierCap: () => Math.round(recutTokens / 5),
           onError,
         })
       : null;

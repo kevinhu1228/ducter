@@ -31,6 +31,13 @@ export interface SpineOptions {
   epochSize?: number; // segments per epoch (default 8)
   backfill?: number; // on first use, digest at most this many segments' worth of old history (default 10)
   capTokens?: number; // digest size cap (default 3000)
+  /**
+   * D1024: what the digests may take of a rebuilt session, in tokens (default 24000). Past it the
+   * older parts shrink to their headings and topics, then their headings alone (the Log keeps every
+   * word: log_read and log_search reach them). Unbounded, the digests outgrew the re-cut itself and
+   * the partner started a fresh session on every turn (live, hel 2026-12-14: 35 a day).
+   */
+  earlierCap?: () => number;
   maxInfraFailures?: number; // writer errors on one segment before a mechanical index (default 4)
   retryMs?: number; // after a writer error, wait this long before trying again (default 10 min)
   onError?: (err: unknown) => void;
@@ -275,7 +282,7 @@ export function createSpine(o: SpineOptions): Spine {
       }
       const when = (seq: number) => o.log.read({ fromSeq: seq, limit: 1 })[0]?.ts;
       return {
-        earlier: ds.map(renderDigest).join("\n\n"),
+        earlier: renderEarlier(ds, o.earlierCap?.() ?? EARLIER_CAP),
         ledger: ds.length ? renderLedger(computeLedger(ds), when) : "",
         window: tail.map((u) => u.e),
         ...(gap ? { gap } : {}),
@@ -289,6 +296,36 @@ export function createSpine(o: SpineOptions): Spine {
     },
     stats,
   };
+}
+
+/** D1024: the digests' default share of a rebuilt session, in tokens. */
+export const EARLIER_CAP = 24_000;
+
+/**
+ * D1024: the digests within `cap` tokens, newest kept whole: going back, a part that no longer fits
+ * whole keeps its heading and topics, then its heading alone; the ones before that are one line of
+ * their range and ids. Every part stays named.
+ */
+export function renderEarlier(ds: AnyDigest[], cap: number): string {
+  const out: string[] = [];
+  let used = 0;
+  for (let i = ds.length - 1; i >= 0; i--) {
+    const full = renderDigest(ds[i]!);
+    const lines = full.split("\n");
+    const head = lines[0]!;
+    const topicsEnd = lines.findIndex((l, j) => j > 1 && /^[A-Z][^:]*:/.test(l) && !l.startsWith("- "));
+    const topics = lines.slice(0, topicsEnd > 0 ? topicsEnd : lines.length).join("\n");
+    const pick = [full, topics, head].find((t) => used + estTokens(t) <= cap);
+    if (!pick) {
+      // Not even its heading fits: it and every older part are one line, by their range and ids.
+      const older = ds.slice(0, i + 1);
+      out.unshift(`## #${older[0]!.from}–#${older[older.length - 1]!.to} · ${older.length} older parts (${older[0]!.id}–${older[older.length - 1]!.id}): in the Log; log_search finds what was said there`);
+      break;
+    }
+    used += estTokens(pick);
+    out.unshift(pick);
+  }
+  return out.join("\n\n");
 }
 
 /** An in-memory spine store (tests and the eval); the real one lives in the Log's database. */
