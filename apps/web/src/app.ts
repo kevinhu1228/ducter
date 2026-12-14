@@ -5451,7 +5451,7 @@ class AppState {
     // living message's done line, then the partner's own result.
     for (const e of rows) {
       if (e.job?.status?.taskId) chipOwner.set(e.job.status.taskId, e.firstSeq);
-      else if (e.ai?.replyTo) for (const id of S.tasksOfReply(e.ai.replyTo)) chipOwner.set(id, e.firstSeq);
+      else if (e.ai?.replyTo || e.ai?.aboutTask) for (const id of aiTasks(e.ai!)) chipOwner.set(id, e.firstSeq);
       else if (e.living) for (const it of livingItems(e)) if (it.kind === "done" || it.kind === "failed") chipOwner.set(it.taskId, e.firstSeq);
     }
     this.pending = this.pending.filter((p) => !echoed.has(p.clientId));
@@ -5461,6 +5461,13 @@ class AppState {
     this.peerOrigin = spoken.origin;
     return { rows, livingItems, chipOwner };
   }
+}
+
+/** The tasks a partner line leads to: those its reply started, or the one whose report it said
+ *  (D1021). */
+export function aiTasks(ai: { replyTo?: number; aboutTask?: string }): string[] {
+  const ids = ai.replyTo ? A.S.tasksOfReply(ai.replyTo) : [];
+  return ai.aboutTask && !ids.includes(ai.aboutTask) ? [...ids, ai.aboutTask] : ids;
 }
 
 function short(ref: string) {

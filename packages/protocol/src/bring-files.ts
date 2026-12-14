@@ -106,7 +106,7 @@ const MB = 1024 * 1024;
 export const bytesWords = (n: number, lang: "zh" | "en"): string => {
   if (n >= MB) return `${(n / MB).toFixed(n >= 10 * MB ? 0 : 1)} MB`;
   if (n >= 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
-  return lang === "zh" ? `${n} 字节` : `${n} bytes`;
+  return BRING_WORDS[lang].bytes(n);
 };
 
 /** The card's words: one place for every client and the chat apps. */
@@ -115,6 +115,8 @@ export const BRING_WORDS = {
     title: (task: string, from: string, to: string) => `把 ${from} 上的这些文件拿给「${task}」用（它在 ${to}）？`,
     note: "拿过去的是一份副本，两边的原文件都不动。",
     item: (name: string, size: string, files?: number) => (files ? `${name}（${files} 个文件，${size}）` : `${name}（${size}）`),
+    bytes: (n: number) => `${n} 字节`,
+    sep: "、",
     go: "拿过去",
     hold: "先不",
     done: (n: number, to: string) => `已把 ${n} 样东西拿到 ${to}`,
@@ -125,6 +127,8 @@ export const BRING_WORDS = {
     title: (task: string, from: string, to: string) => `Bring these files from ${from} for “${task}” (it runs on ${to})?`,
     note: "It gets a copy; the originals on both computers stay as they are.",
     item: (name: string, size: string, files?: number) => (files ? `${name} (${files} files, ${size})` : `${name} (${size})`),
+    bytes: (n: number) => `${n} bytes`,
+    sep: ", ",
     go: "Bring them",
     hold: "Not now",
     done: (n: number, to: string) => `Brought ${n} to ${to}`,

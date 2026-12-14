@@ -11,13 +11,16 @@ line.
 
 ## Your computers are one place, after D1021
 
-- **Phase 2, every line leads to its work:** the ask card's task title as a link (Mac `conversation.go`
-  `decisionCard`, web), kept on an answered ask's record, and on the partner's line about a task.
-  Shots before merge (UI bar).
-- **Phase 3, the right one acts:** the partner does what a task asked of it once the person said so
-  (open a task on another computer, hand to an Auto), never "没能" without the tool call; the stand-in
-  sends a question a task put to the partner to the partner; partners pass, not offer (D486). Each
-  with D175 eval scenarios from the 2026-12-14 incidents (p6cx87um, the Slack DM with 小玛).
+- **Phase 3, the right one acts:** the partner does what a task asked of it once the person said so,
+  never "没能" without the tool call; partners pass, not offer (D486). A first persona draft failed
+  `wp-partner-pass-not-offer-zh` and `wp-open-on-other-computer-zh` 0/3 on haiku (2026-12-14); it
+  waits on how a chat app's words reach a partner (the Slack DM that reached 小玛 by the thread's
+  sticky partner, channels.md rule 3), under discussion with the author.
+- **The stand-in and a task's question to the partner:** a question a task put to the partner (not the
+  person) goes to the partner, never answered by the stand-in back into the task (p6cx87um).
+- **A new question never continues an Auto's finished run:** the partner's task_send weighing (D373,
+  D939) with an eval scenario from hel 2026-12-14 (the Mem bug question sent onto the #13485 review
+  run); D1021 (5) makes sure its answer is said, not that it lands in the right place.
 - Bring files live between two real computers (the Mac and haswell), and a folder over a slow link.
 - The flow repository's `auto/access-requests.md` names the skill without its page: give it the
   standard three lines (D852), so a runtime without D1021 (2) finds it too.

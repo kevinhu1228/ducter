@@ -436,3 +436,27 @@ test("a report that shows a new file wakes the partner: a progress draft, a seco
   expect(subjectsWoke(woke, later)).toBe(true);
 });
 const subjectsWoke = (woke: LogEvent[], e: LogEvent): boolean => woke.some((w) => w.seq === e.seq);
+
+// D1021 (5), hel 2026-12-14: the person's question was continued onto an Auto's finished run that
+// still watched its PR; the run's answer came as a done report and woke nobody, so the partner's
+// "查清楚告诉你" was never kept until they asked again.
+test("a finished task taken up again for the person: its done is their answer and wakes", () => {
+  const { log, woke, msg } = setup();
+  openTask(log, "run", "独立复审 Mem #13485");
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j1", text: "复审", state: "running", taskId: "run" } });
+  report(log, "run", { state: "done", summary: "#13485 已合并，复审通过。" });
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j1", text: "复审", state: "done", taskId: "run" } });
+  const first = woke.length;
+  // It still watches the world (an armed wait), as the Auto's run did.
+  log.append({ stream: "task:run", origin: "task", kind: "waiter", body: { waiterId: "w9", taskId: "run", state: "armed", reason: "看板", at: AT } });
+  // The person's new question goes to the same task.
+  const ack = log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId: "j2", text: "我去查，查清楚告诉你。", replyTo: msg.seq } });
+  expect(ack.seq).toBeGreaterThan(0);
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j2", text: "复审", state: "running", taskId: "run" } });
+  report(log, "run", { state: "done", summary: "有人报过相同报错，但没有同因工单。" });
+  expect(woke.length).toBe(first + 1);
+  // Its job closed: a later repeat of the same done is quiet again.
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j2", text: "复审", state: "done", taskId: "run" } });
+  report(log, "run", { state: "done", summary: "有人报过相同报错，但没有同因工单。" });
+  expect(woke.length).toBe(first + 1);
+});

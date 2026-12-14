@@ -80,7 +80,7 @@ export function createBringFiles(o: {
 
   const questionOf = (a: BringFilesAsk, task: string) => {
     const w = BRING_WORDS[lang()];
-    const items = a.items.map((it) => w.item(it.name, bytesWords(it.bytes, lang()), it.files)).join(lang() === "zh" ? "、" : ", ");
+    const items = a.items.map((it) => w.item(it.name, bytesWords(it.bytes, lang()), it.files)).join(w.sep);
     return `${w.title(task, a.from.name, a.to.name)} ${items}。${w.note}`.replace("。。", "。").replace(/\.。/, ".");
   };
 

@@ -31,7 +31,7 @@ import type { JSX } from "preact";
 import { AmbientLine } from "./ambient.tsx";
 import { AliveLine } from "./alive.tsx";
 import { aliveFace, aliveMotion, aliveSub, aliveWords } from "@ducter/protocol/src/alive.ts";
-import { A, candKey, effortWord, HANDHELD, placeKey, type SettingsPage, type Wear } from "./app.ts";
+import { A, aiTasks, candKey, effortWord, HANDHELD, placeKey, type SettingsPage, type Wear } from "./app.ts";
 import { FirstMeetLine } from "./first-meet.tsx";
 import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE, wordsRecipient, type HeldMsg } from "@ducter/protocol";
 import type { PingGroup } from "./store.ts";
@@ -1931,7 +1931,7 @@ const clockOf = (iso: string) => {
 };
 
 function replyTasks(e: Entry, chipOwner: Map<string, number>): Task[] {
-  const ids = e.ai?.replyTo ? A.S.tasksOfReply(e.ai.replyTo).filter((id) => chipOwner.get(id) === e.firstSeq) : [];
+  const ids = e.ai ? aiTasks(e.ai).filter((id) => chipOwner.get(id) === e.firstSeq) : [];
   return ids.map((id) => A.S.tasks.get(id)).filter((x): x is Task => !!x);
 }
 

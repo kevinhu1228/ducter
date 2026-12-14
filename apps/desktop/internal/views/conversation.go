@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -106,8 +107,8 @@ func (a *App) rows() []row {
 		switch {
 		case e.Job != nil && e.Job.Status != nil && e.Job.Status.TaskID != "":
 			a.chipOwner[e.Job.Status.TaskID] = e.FirstSeq
-		case e.AI != nil && e.AI.ReplyTo != 0:
-			for _, id := range a.tasksOfReply(e.AI.ReplyTo) {
+		case e.AI != nil && (e.AI.ReplyTo != 0 || e.AI.AboutTask != ""):
+			for _, id := range a.aiTasks(e) {
 				a.chipOwner[id] = e.FirstSeq
 			}
 		case e.Living != nil:
@@ -892,16 +893,29 @@ func (a *App) entry(c *ui.Context, e *store.Entry) {
 // replyTasks are the tasks an AI message's reply started whose lines show
 // under it (each under the newest message about it).
 func (a *App) replyTasks(e *store.Entry) []*store.Task {
-	if e.AI == nil || e.AI.ReplyTo == 0 {
+	if e.AI == nil || (e.AI.ReplyTo == 0 && e.AI.AboutTask == "") {
 		return nil
 	}
 	var tasks []*store.Task
-	for _, id := range a.tasksOfReply(e.AI.ReplyTo) {
+	for _, id := range a.aiTasks(e) {
 		if t := a.S.Task(id); t != nil && a.chipOwner[id] == e.FirstSeq {
 			tasks = append(tasks, t)
 		}
 	}
 	return tasks
+}
+
+// aiTasks are the tasks a partner line leads to: those its reply started, or
+// the one whose report it said (D1021).
+func (a *App) aiTasks(e *store.Entry) []string {
+	var ids []string
+	if e.AI.ReplyTo != 0 {
+		ids = a.tasksOfReply(e.AI.ReplyTo)
+	}
+	if id := e.AI.AboutTask; id != "" && !slices.Contains(ids, id) {
+		ids = append(ids, id)
+	}
+	return ids
 }
 
 // tasksOfReply are the tasks the jobs answering a user message started.

@@ -198,6 +198,20 @@ export interface PartnerHandle extends Partner {
 /** D435: a partner turn that failed on its own agent, as core's hold takes it. */
 type HoldHit = Parameters<NonNullable<CoreApi["brainHold"]>["hit"]>[0];
 
+/** D1021 (4): the task a turn speaks about when its triggers are that one task's reports and
+ *  nothing anyone said: the line it says carries the task's action row. Anything else (the
+ *  person's words, another task, a Bridge message) and the line belongs to no one task. */
+export function aboutTaskOf(triggers: readonly LogEvent[]): string | undefined {
+  let id: string | undefined;
+  for (const e of triggers) {
+    if (e.kind !== "report") return undefined;
+    const t = (e.body as { taskId?: string }).taskId;
+    if (!t || (id && id !== t)) return undefined;
+    id = t;
+  }
+  return id;
+}
+
 interface TurnState {
   triggers: LogEvent[];
   /** D623: the day after's true facts, carried on the one message that says them. */
@@ -1597,6 +1611,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       src.links = src.whys = undefined;
     }
     const body: Bodies["ai_msg"] = turn?.replyTo !== undefined ? { text: t, replyTo: turn.replyTo } : { text: t };
+    // D1021 (4): a line said because one task reported leads to that task.
+    const about = turn && !decisionId && turn.replyTo === undefined ? aboutTaskOf(turn.triggers) : undefined;
+    if (about) body.aboutTask = about;
     // D381: a block asked to be pinned, or to stand in for a pinned one: the home says which pin it is.
     const pinAsks = !decisionId && core.pins ? rich.pins : [];
     if (pinAsks.length) for (const [i, id] of core.pins!.claim(pinAsks)) rich.ui[i] = { ...rich.ui[i]!, pin: id };
