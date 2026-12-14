@@ -328,3 +328,38 @@ test("D1011: an Auto someone else owns is theirs to run: never started here, its
   expect(cards[0]!.question).not.toContain("alice");
 });
 
+
+test("D1025: a Start that takes over an older Auto keeps what its owner's runtime held for it: computer, agent, pushes", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  mkdirSync(join(t.dir, "mem-release"));
+  copyFileSync(join(EX, "mem-release", "SKILL.md"), join(t.dir, "mem-release", "SKILL.md"));
+  const model = fakeModel();
+  const core = boot([join(t.dir, "mem-release", "SKILL.md")], model);
+  // The older one at the same inbox, with the settings this Ducter held for it.
+  const old = await core.keeps!.make({ title: "Mem release", said: "Cut releases asked for in #release.", brief: "Cut releases asked for in #release.", wake: { address: true }, inbox: "mem-release" });
+  if (!old.ok) throw new Error(old.error);
+  const PUSH = ["nowledge-co/mem refs/heads/release/*", "nowledge-co/mem refs/tags/v0.*"];
+  core.keeps!.setRuntime(old.keep.keepId, { where: "Macbook Pro M3", agent: "codex", push: PUSH, needs: ["github", "mem"] });
+  const card = await waitFor(() => asks(core)[0]);
+  go(core, card.decisionId);
+  const made = await waitFor(() => core.keeps!.all().find((k) => k.life === "on" && k.keepId !== old.keep.keepId));
+  // The same mailbox goes on: colleagues' Bridge address is unchanged, and it is never stopped.
+  expect(made.from).toEqual(old.keep.from);
+  expect(core.helpers.get((old.keep.from as { helperId: string }).helperId)?.state).toBe("on");
+  expect(core.keeps!.get(old.keep.keepId)!.life).toBe("stopped");
+  expect(made.runtime).toEqual({ where: "Macbook Pro M3", agent: "codex", push: PUSH, needs: ["github", "mem"] });
+});
+
+test("D1025: an inbox Auto with no file: its computer and agent are changed on its page and held as its runtime settings", async () => {
+  const model = fakeModel();
+  const core = boot([], model);
+  const k = await core.keeps!.make({ title: "PR babysitter", said: "Keep handed PRs mergeable.", brief: "Keep handed PRs mergeable.", wake: { address: true }, inbox: "pr-babysitter" });
+  if (!k.ok) throw new Error(k.error);
+  const r = await core.keeps!.change(k.keep.keepId, { agent: "codex" });
+  expect(r.ok).toBe(true);
+  expect(core.keeps!.get(k.keep.keepId)!.runtime).toEqual({ agent: "codex" });
+  const back = await core.keeps!.change(k.keep.keepId, { agent: "auto" });
+  expect(back.ok).toBe(true);
+  expect(core.keeps!.get(k.keep.keepId)!.runtime).toBeUndefined();
+});
