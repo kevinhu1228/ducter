@@ -31467,6 +31467,29 @@ button.sb-name:hover {
   width: 24px;
   height: 24px;
 }
+/* D1023: a head's ⋯ beside its +, shown with it, and kept while its menu is open. */
+.sb-head .sb-head-more .more-btn {
+  width: 24px;
+  height: 24px;
+}
+.sb-head-end:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+/* D1023: a field opened in place, with its ✕. */
+.sb-inline {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.sb-inline .field {
+  flex: 1;
+  min-width: 0;
+}
+.sb-inline .icon-btn.sb-x {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
 .sb-row {
   position: relative;
   display: flex;

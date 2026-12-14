@@ -9,7 +9,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useRef } from "preact/hooks";
 import { cutAtWord, type SidebarFrame, type SidebarRef, type SidebarView, type TaskGroupView } from "@ducter/protocol";
 import { A, routeHash } from "./app.ts";
-import { Btn, Field, FindOpener, IconBtn, MoreButton, OnHandMark, PlusMark, SidebarHead, SidebarRow } from "./controls.tsx";
+import { Btn, CrossMark, Field, FindOpener, IconBtn, MoreButton, OnHandMark, PlusMark, SidebarHead, SidebarRow } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { ago, clock } from "./format.ts";
 import { attention, finished, title, type Task } from "./store.ts";
@@ -39,6 +39,9 @@ export const SB = {
   /** A group named in place (just made, or 重命名), and its words. */
   rename: "",
   renameDraft: "",
+  /** D1023: the task renamed in place, and its new name. */
+  taskName: "",
+  taskNameDraft: "",
   /** A task just put in a new group: that group opens its name once it arrives. */
   nameNext: "",
   /** ⌃⌘S: folded beside an opened task (this device), or shown where it folds by width. */
@@ -257,11 +260,11 @@ export function newGroup(ids: string[], name: string) {
   A.changed();
 }
 
-/** 取消分组（任务都留着）: its tasks go back where they were, 撤销 / Undo for 8 s. */
+/** 删除分组（任务都留着） / Delete group (D1023): its tasks go back where they were, 撤销 / Undo for 8 s. */
 function ungroup(g: TaskGroupView) {
   A.send({ t: "task_group", op: "dissolve", groupId: g.id });
   const ids = g.members.flatMap((m) => ("taskId" in m ? [m.taskId] : []));
-  A.toast(t("sidebar.ungrouped", g.name), { label: t("sidebar.undo"), run: () => A.send({ t: "task_group", op: "make", name: g.name, taskIds: ids, persona: g.persona }) }, 8000);
+  A.toast(t("sidebar.group.deleted", g.name), { label: t("sidebar.undo"), run: () => A.send({ t: "task_group", op: "make", name: g.name, taskIds: ids, persona: g.persona }) }, 8000);
 }
 
 const lensOnFor = (p: Pick<SbPart, "group" | "proj">) => A.route.name === "onhand" && !K.open && (p.group ? L.group === p.group.id : !!p.proj && !L.group && readLens() === p.proj.key);
@@ -555,12 +558,14 @@ function RowMenu({ it, close }: { it: SbItem; close: () => void }) {
               </MenuItem>
             ))}
           {inG && <MenuItem onClick={go(() => A.send({ t: "task_group", op: "remove", groupId: inG, member: it.task!.id }))}>{t("group.out")}</MenuItem>}
+          <MenuSep />
+          <MenuItem onClick={go(() => ((SB.taskName = it.task!.id), (SB.taskNameDraft = title(it.task!)), A.changed()))}>{t("sidebar.task.rename")}</MenuItem>
           {/* D966: 放下 / Put down from any state it still runs or waits in; the toast undoes it. */}
           {!finished(it.task) && !["dropped", "superseded", "done"].includes(attention(it.task)) && (
             <>
               <MenuSep />
               <MenuItem danger onClick={go(() => A.drop(it.task!.id))}>
-                {t("onhand.quiet.drop")}
+                {t("task.action.drop")}
               </MenuItem>
             </>
           )}
@@ -633,29 +638,61 @@ const menuAt = (key: string) => (e: MouseEvent) => {
 
 // ---------- the parts and rows ----------
 
-function TodoField({ part }: { part: string }) {
-  const done = () => {
-    const s = SB.todoDraft.trim();
-    if (s) send({ op: "todo_add", text: s, ...(part.startsWith("group:") ? { groupId: part.slice(6) } : part.startsWith("project:") ? { projectKey: part.slice(8) } : {}) });
-    SB.todoDraft = "";
-    if (!s) SB.todoAdd = "";
+/** D1023: every field the sidebar opens in place closes the same ways: Enter keeps it, Esc or its ✕
+ *  leaves things as they were, and leaving it (a click elsewhere, Tab) keeps what was written; an
+ *  empty one just closes. The Mac's `sbInline`. */
+function SbInline(p: { label: string; placeholder?: string; value: string; maxLength: number; onInput: (v: string) => void; keep: (text: string) => void; close: () => void; again?: boolean }) {
+  let ended = false;
+  const end = (save: boolean) => {
+    if (ended) return;
+    ended = true;
+    const s = p.value.trim();
+    if (save && s) p.keep(s);
+    p.close();
     A.changed();
   };
   return (
-    <div class="sb-field">
+    <div class="sb-field sb-inline">
       <Field
-        value={SB.todoDraft}
-        label={t("sidebar.todo")}
-        placeholder={t("sidebar.todo")}
+        value={p.value}
+        label={p.label}
+        placeholder={p.placeholder}
         autoFocus
-        maxLength={400}
-        onInput={(v) => (SB.todoDraft = v)}
+        maxLength={p.maxLength}
+        onInput={p.onInput}
+        onBlur={() => end(true)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.isComposing) return void (e.preventDefault(), done());
-          if (e.key === "Escape") return void (e.preventDefault(), e.stopPropagation(), (SB.todoAdd = ""), A.changed());
+          if (e.key === "Enter" && !e.isComposing) {
+            e.preventDefault();
+            // A new to-do stays open for the next one (again); the rest close.
+            if (p.again && p.value.trim()) return void (p.keep(p.value.trim()), p.onInput(""), A.changed());
+            return void end(true);
+          }
+          if (e.key === "Escape") return void (e.preventDefault(), e.stopPropagation(), end(false));
         }}
       />
+      {/* Pressing the ✕ keeps the focus in the field, so its blur does not keep the words first. */}
+      <span onPointerDown={(e) => e.preventDefault()}>
+        <IconBtn cls="sb-x" label={t("sidebar.field.cancel")} tip={`${t("sidebar.field.cancel")} (Esc)`} onClick={() => end(false)}>
+          <CrossMark />
+        </IconBtn>
+      </span>
     </div>
+  );
+}
+
+function TodoField({ part }: { part: string }) {
+  return (
+    <SbInline
+      label={t("sidebar.todo")}
+      placeholder={t("sidebar.todo")}
+      value={SB.todoDraft}
+      maxLength={400}
+      again
+      onInput={(v) => (SB.todoDraft = v)}
+      keep={(s) => send({ op: "todo_add", text: s, ...(part.startsWith("group:") ? { groupId: part.slice(6) } : part.startsWith("project:") ? { projectKey: part.slice(8) } : {}) })}
+      close={() => ((SB.todoAdd = ""), (SB.todoDraft = ""))}
+    />
   );
 }
 
@@ -664,26 +701,29 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
   const key = sbKey(it);
   if (it.todo && SB.todoEdit === it.todo.id) {
     const td = it.todo;
-    const done = () => {
-      const s = SB.editDraft.trim();
-      if (s && s !== td.text) send({ op: "todo_edit", todoId: td.id, text: s });
-      SB.todoEdit = "";
-      A.changed();
-    };
     return (
-      <div class="sb-field">
-        <Field
-          value={SB.editDraft}
-          label={t("sidebar.todo")}
-          autoFocus
-          maxLength={400}
-          onInput={(v) => (SB.editDraft = v)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.isComposing) return void (e.preventDefault(), done());
-            if (e.key === "Escape") return void (e.preventDefault(), e.stopPropagation(), (SB.todoEdit = ""), A.changed());
-          }}
-        />
-      </div>
+      <SbInline
+        label={t("sidebar.todo")}
+        value={SB.editDraft}
+        maxLength={400}
+        onInput={(v) => (SB.editDraft = v)}
+        keep={(s) => s !== td.text && send({ op: "todo_edit", todoId: td.id, text: s })}
+        close={() => ((SB.todoEdit = ""), (SB.editDraft = ""))}
+      />
+    );
+  }
+  if (it.task && SB.taskName === it.task.id) {
+    const x = it.task;
+    return (
+      <SbInline
+        label={t("sidebar.task.rename")}
+        placeholder={shortTitle(title(x))}
+        value={SB.taskNameDraft}
+        maxLength={120}
+        onInput={(v) => (SB.taskNameDraft = v)}
+        keep={(s) => s !== title(x) && A.send({ t: "past_mark", taskId: x.id, patch: { name: s } })}
+        close={() => ((SB.taskName = ""), (SB.taskNameDraft = ""))}
+      />
     );
   }
   const d = SB.drag;
@@ -721,6 +761,13 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
   );
 }
 
+/** The menu under a head's ⋯ (D1023). */
+function headMoreAt(part: string) {
+  const el = document.querySelector<HTMLElement>(`.sb [data-sbpart="${CSS.escape(part)}"] .sb-head-more`);
+  const b = el?.getBoundingClientRect();
+  return { key: `part:${part}`, x: b ? b.left - 160 : 0, y: b ? b.bottom + 4 : 0 };
+}
+
 /** The menu under a row's ⋯. */
 function moreAt(key: string) {
   const el = document.querySelector<HTMLElement>(`.sb [data-sb="${CSS.escape(key)}"] .sb-more`);
@@ -755,26 +802,14 @@ function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set
     <section class="sb-part" data-part={p.key} aria-label={p.name}>
       {heads &&
         (naming ? (
-          <div class="sb-field">
-            <Field
-              value={SB.renameDraft}
-              label={t("sidebar.group.name")}
-              autoFocus
-              maxLength={40}
-              onInput={(v) => (SB.renameDraft = v)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.isComposing) {
-                  e.preventDefault();
-                  const n = SB.renameDraft.trim();
-                  if (n && n !== p.group!.name) A.send({ t: "task_group", op: "rename", groupId: p.group!.id, name: n });
-                  SB.rename = "";
-                  A.changed();
-                }
-                // Esc keeps the guess (the name it already has).
-                if (e.key === "Escape") return void (e.preventDefault(), e.stopPropagation(), (SB.rename = ""), A.changed());
-              }}
-            />
-          </div>
+          <SbInline
+            label={t("sidebar.group.name")}
+            value={SB.renameDraft}
+            maxLength={40}
+            onInput={(v) => (SB.renameDraft = v)}
+            keep={(n) => n !== p.group!.name && A.send({ t: "task_group", op: "rename", groupId: p.group!.id, name: n })}
+            close={() => ((SB.rename = ""), (SB.renameDraft = ""))}
+          />
         ) : (
           <div data-sbpart={p.key}>
             <SidebarHead
@@ -795,6 +830,14 @@ function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set
                   <IconBtn cls="sb-plus" label={t("sidebar.todo.add")} tip={`${t("sidebar.todo")} (⇧T)`} onClick={() => ((SB.todoAdd = p.key), (SB.todoDraft = ""), A.changed())}>
                     <PlusMark />
                   </IconBtn>
+                ) : undefined
+              }
+              more={
+                // D1023: what the right-click holds is also one visible ⋯.
+                p.group || p.proj ? (
+                  <span class="sb-head-more">
+                    <MoreButton label={t("sidebar.more.menu", p.name)} open={SB.menu?.key === `part:${p.key}`} onClick={() => ((SB.menu = SB.menu?.key === `part:${p.key}` ? null : headMoreAt(p.key)), A.changed())} />
+                  </span>
                 ) : undefined
               }
             />

@@ -536,5 +536,10 @@ a folder run side by side.
   do part 3**, or **Drop the rest**.
 - To put tasks together yourself, tell your partner ("put these together"), or select them and
   choose **Put in a group**.
-- From the card's menu you can **Rename** it, choose **Run side by side**, or **Ungroup** it. The
-  tasks always stay; anything still in line starts on its own.
+- From the card's menu you can **Rename** it, choose **Run side by side**, or **Delete group**. The
+  tasks always stay; anything still in line starts on its own, and **Undo** brings the group back.
+- In the list on the left, every row and every group heading shows **⋯** when you point at it. It
+  holds everything that row can do: pin it, put it in a group, **Rename** a task or **Cancel task**,
+  add a to-do to a group, rename or delete the group. Right-click works too.
+- A name or a to-do you're typing in the list closes the way you'd expect: Return keeps it, Esc or
+  its **×** leaves things as they were, and clicking elsewhere keeps what you typed.
