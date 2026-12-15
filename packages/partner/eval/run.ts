@@ -728,7 +728,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   // before 07:40, tomorrow's 19:40 flight was more than COMING_MS away, so noticed rightly left it out.
   // A scenario whose words name a time of day ("at 3pm today", "move it to 17:00") runs at its own
   // hour: on the real clock its verdict hung on when the run started (0.1.103: 3pm had passed).
-  let shift = sc.noticed === "dots" ? dotsShift() : sc.hour !== undefined ? hourShift(sc.hour) : 0;
+  let shift = sc.noticed === "dots" ? dotsShift() : sc.hour !== undefined ? hourShift(sc.hour) : sc.day ? new Date(`${sc.day}T09:00:00`).getTime() - Date.now() : 0;
   if (sc.noticed === "dots") writeDotsFacts(dataDir, Date.now() + shift);
   // D388: one plan, three sources (the calendar, a weekly report, the event page).
   if (sc.noticed === "agibar") writeAgibarFacts(dataDir);

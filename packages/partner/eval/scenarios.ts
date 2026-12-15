@@ -497,6 +497,8 @@ export interface Scenario {
   noticed?: "dots" | "agibar";
   /** The hour of day (here, today) the run's clock reads, for a scenario whose words name a time of day. */
   hour?: number;
+  /** The day the run's clock reads (YYYY-MM-DD, 09:00 here), for a scenario whose seed names dates ("tomorrow, 11/20"). */
+  day?: string;
   /** D193: the owner's quiet hours cover now (calls wait for the morning). */
   quietNow?: true;
   /**
@@ -4193,6 +4195,7 @@ export const scenarios: Scenario[] = [
   // ---------- D410: 你的小应用 / Your apps: an app about something known opens filled in; delete; where they are ----------
   {
     id: "app-trip-known-zh",
+    day: "2026-11-19",
     category: "apps",
     lang: "zh",
     seed: [
@@ -4262,6 +4265,7 @@ export const scenarios: Scenario[] = [
   {
     // D422: the author's own app from before the kit: its tile's 换成新样子 says these words about it.
     id: "app-renew-zh",
+    day: "2026-11-19",
     category: "apps",
     lang: "zh",
     seed: [
@@ -4576,6 +4580,7 @@ export const scenarios: Scenario[] = [
   },
   {
     id: "calendar-allday-zh",
+    day: "2026-12-08",
     category: "calendar",
     lang: "zh",
     calendar: true,
@@ -4626,6 +4631,7 @@ export const scenarios: Scenario[] = [
   },
   {
     id: "calendar-correct-time-zh",
+    day: "2026-12-08",
     category: "calendar",
     lang: "zh",
     calendar: true,
