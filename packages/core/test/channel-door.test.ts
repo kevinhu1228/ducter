@@ -465,6 +465,50 @@ test("D934: a follow-up for an item whose task ended reopens that task, and whil
   expect(opened).toHaveLength(1);
 });
 
+// D1042 (hel, 2026-12-15): the 0.10.139 task reported "done" early and carried on; its item was
+// closed, so every later reply in #release took the reopen path and the Ready gate held all twelve.
+test("D1042: an item marked done whose task is still at work takes the thread's words at once; what was held goes in as one", async () => {
+  const ready = { go: false, said: [] as string[] };
+  const { rig, bind, opened, told, ended, handoffs } = setup({ ready });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "<@UBOT> 发 rc .139 然后尽快 ga", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  const h = handoffs.ofTask("t_exp1")!;
+  // Ended for a moment while not ready (a held word), then at work again with its item closed early.
+  ended.add("t_exp1");
+  rig.sl.inChannel("USTRANGE1", "你能试试转而在 haswell 做么？", { thread_ts: root }, CLAIM);
+  await waitFor(() => bound().filter((e) => e.body.state === "held").length === 1);
+  await handoffs.finish(h.handoffId, "done", { outcome: "官网 #665 合并了，0.10.139 还没发" });
+  ended.delete("t_exp1");
+  rig.sl.inChannel("USTRANGE1", "我们修复了 403 的问题应该，你看看再？", { thread_ts: root }, CLAIM);
+  // Not ready, yet nothing waits: the task is at work, so both words go in, the held one first, as one message.
+  await waitFor(() => told.length >= 2);
+  expect(told.map((x) => x.taskId)).toEqual(["t_exp1", "t_exp1"]);
+  expect(told[0]!.text).toContain("haswell");
+  expect(told[1]!.text).toContain("403");
+  expect(bound().filter((e) => e.body.state === "held")).toHaveLength(1);
+  expect(opened).toHaveLength(1);
+  await bind.flush();
+  expect(told).toHaveLength(2);
+});
+
+test("D1042: what the gate held for a task now at work goes in on the next flush, as one message in order", async () => {
+  const ready = { go: false, said: [] as string[] };
+  const { rig, bind, opened, told, ended } = setup({ ready });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "<@UBOT> 发 rc .139 然后尽快 ga", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  ended.add("t_exp1");
+  rig.sl.inChannel("USTRANGE1", "全力继续吧", { thread_ts: root }, CLAIM);
+  rig.sl.inChannel("TJ0000001", "卡住了？", { thread_ts: root }, CLAIM);
+  await waitFor(() => bound().filter((e) => e.body.state === "held").length === 2);
+  ended.delete("t_exp1");
+  await bind.flush();
+  expect(told).toHaveLength(1);
+  expect(told[0]!.text).toMatch(/没送到你这里|didn't reach you/);
+  expect(told[0]!.text.indexOf("全力继续吧")).toBeLessThan(told[0]!.text.indexOf("卡住了"));
+});
+
 test("an @ of the bot inside some other thread calls the Auto into it: that thread becomes its conversation", async () => {
   const { rig, opened, told } = setup();
   await rig.linked("slack");

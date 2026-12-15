@@ -252,8 +252,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（这句 @ 的是别人，不是你；是不是要你做，你来判断）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", picture: "（附了一张图「{name}」，图片 {id}，随这条消息给你：先看图）", attached: "（附了一个文件「{name}」，文件 {id}，在哪里读随这条消息说明）", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", selfAs: "{who}（{owner} 本人）", reactedMine: "{who} 在{where}你发的「{text}」上点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (this @-mentions someone else, not you; judge whether it is yours to do)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", picture: " (a picture is attached: {name}, picture {id}; it comes with this message: look at it)", attached: " (a file is attached: {name}, file {id}; where to read it comes with this message)", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", selfAs: "{who} ({owner} themself)", reactedMine: "{who} reacted :{reaction}: in {where} on your message “{text}”", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（这句 @ 的是别人，不是你；是不是要你做，你来判断）", contextHead: "这个帖子里之前说给别人的（供参考）：", heldHead: "这些话之前在这个帖子里说给你，当时没送到你这里（按时间先后）。都读完，再按最新的那句做：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", picture: "（附了一张图「{name}」，图片 {id}，随这条消息给你：先看图）", attached: "（附了一个文件「{name}」，文件 {id}，在哪里读随这条消息说明）", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", selfAs: "{who}（{owner} 本人）", reactedMine: "{who} 在{where}你发的「{text}」上点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (this @-mentions someone else, not you; judge whether it is yours to do)", contextHead: "Said to others earlier in this thread (context):", heldHead: "These were said to you in this thread earlier and didn't reach you then (oldest first). Read them all, then act on the latest:", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", picture: " (a picture is attached: {name}, picture {id}; it comes with this message: look at it)", attached: " (a file is attached: {name}, file {id}; where to read it comes with this message)", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", selfAs: "{who} ({owner} themself)", reactedMine: "{who} reacted :{reaction}: in {where} on your message “{text}”", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -462,12 +462,36 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
    *  the Auto isn't ready it is held (logged `held`, the Ready check's one line said by its gate), and
    *  runs on the first flush after; one held before keeps every later one behind it, in order. */
   const reopen = async (c: Conv, helper: string, taskId: string, body: Bodies["bridge_msg"]) => {
+    // D1042: a task still at work (its item marked done early, while it carries on) takes the words
+    // at once: the Ready gate is for starting a round, and this one runs already (hel, 2026-12-15:
+    // twelve replies in #release held from 18:44 on, none reached the 0.10.139 release).
+    if (d.atWork(taskId)) {
+      if (c.held?.length) await releaseHeld(c);
+      await tellReopened(taskId, body);
+      return;
+    }
     if (c.held?.length || (d.ready && !(await d.ready(helper)))) {
       (c.held ??= []).push({ taskId, body });
       logIn({ ...body, taskId, state: "held" });
       return;
     }
     await tellReopened(taskId, body);
+  };
+  /** D1042: what waited in this thread, to a task at work, as one message in order (never a burst of turns). */
+  const releaseHeld = async (c: Conv) => {
+    const held = (c.held ?? []).splice(0);
+    const byTask = new Map<string, Bodies["bridge_msg"][]>();
+    for (const x of held) byTask.set(x.taskId, [...(byTask.get(x.taskId) ?? []), x.body]);
+    for (const [taskId, bodies] of byTask) {
+      if (bodies.length === 1) {
+        await tellReopened(taskId, bodies[0]!);
+        continue;
+      }
+      for (const b of bodies) logIn({ ...b, taskId, state: "task" });
+      const W = wordsOf(d.lang());
+      const media = bodies.flatMap((b) => b.media ?? []);
+      await d.tellTask(taskId, `${W.heldHead}\n\n${bodies.map((b) => b.text.split("\n\n```json")[0]).join("\n\n---\n\n")}`, media.length ? media : undefined);
+    }
   };
   const tellReopened = async (taskId: string, body: Bodies["bridge_msg"]) => {
     if (!d.atWork(taskId)) d.door?.reopened?.(taskId);
@@ -856,8 +880,11 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       for (const c of Object.values(st.convs)) {
         if (!c.held?.length) continue;
         const helper = d.local(c.inbox)?.helper;
-        if (!helper || (d.ready && !(await d.ready(helper)))) continue;
-        for (const x of c.held.splice(0)) await tellReopened(x.taskId, x.body);
+        // D1042: words held for a task that is at work go to it now, whatever the Ready gate says.
+        const atWork = c.held.every((x) => d.atWork(x.taskId));
+        if (!atWork && (!helper || (d.ready && !(await d.ready(helper))))) continue;
+        if (atWork) await releaseHeld(c);
+        else for (const x of c.held.splice(0)) await tellReopened(x.taskId, x.body);
         dirty = true;
       }
       // D1017: one queued as mail whose Auto this home runs after all (it was missed by its
