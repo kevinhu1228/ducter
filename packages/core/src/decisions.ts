@@ -826,6 +826,11 @@ export function createDecisions(opts: {
         // D233: a key is never answered by a message (a key never goes through the conversation):
         // its card stays until the person gives it or says no.
         if (all.get(id)!.key || all.get(id)!.copyKey || all.get(id)!.bring) continue;
+        // D1050: nor a push or PR card of a task that started from untrusted content (D780): only the
+        // person's own Go takes that step, so a word sent to the task (the partner's, the stand-in's)
+        // never settles it. Settled as "reply", it pushed nothing and left the person no card to tap
+        // (hel 2026-12-15: the 0.10.139 website PR card, closed twice that way).
+        if (all.get(id)!.untrusted?.step) continue;
         silent.add(id);
         log.append({
           stream: "channel",
