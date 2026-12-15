@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.227 - 2026-12-15
+
+<!-- whats-new
+zh: 线程里没送到的话，会自己补送给正在做的任务
+en: Thread replies that waited now reach the task on their own
+-->
+
+**Autos**
+- Replies in an Auto's chat thread that had waited for its task now go in on their own within a minute, and after a restart, instead of waiting for something else to happen first.
+
 ## 0.1.226 - 2026-12-15
 
 <!-- whats-new
