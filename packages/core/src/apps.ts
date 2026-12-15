@@ -25,6 +25,7 @@ import {
   appSummary,
   appTint,
   type AppIcon,
+  type AppRead,
   type AppTint,
   appKeyOk,
   appName,
@@ -46,7 +47,7 @@ export interface AppsStore {
   open(id: string, o: { transport: "message" | "fetch"; dark?: boolean; lang?: string }): AppOpen | undefined;
   make(persona: string, a: { name: string; html: string; ask?: string; note?: string; task?: AppTask; keep?: AppTask; kind?: AppMeta["kind"]; snapshot?: true; data?: Record<string, unknown>; summary?: string; icon?: AppIcon; tint?: AppTint }): { ok: true; app: AppMeta; lifted?: string[] } | { ok: false; error: string };
   /** D410: the shelf's 「⋯」: a new name, pinned or not, no task keeping it current any more. */
-  set(id: string, c: { name?: string; pinned?: boolean; untask?: boolean; icon?: AppIcon }): { ok: true; app: AppMeta } | { ok: false; error: string };
+  set(id: string, c: { name?: string; pinned?: boolean; untask?: boolean; icon?: AppIcon; /** D1044: what it reads (validated by appReads first); [] clears. */ reads?: AppRead[]; /** D1044: the reads' signature the person said Go to; null clears. */ readsOk?: string | null }): { ok: true; app: AppMeta } | { ok: false; error: string };
   /** D410: the app's own line for its tile (ducter.summary, or the partner's). */
   summarize(id: string, text: string): boolean;
   /** D410: a deleted app comes back (within APP_REMOVED_DAYS), its data with it. */
@@ -523,6 +524,12 @@ export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the C
         m.name = name;
       }
       if (c.icon) m.icon = c.icon;
+      if (c.reads) {
+        if (c.reads.length) m.reads = c.reads;
+        else delete m.reads;
+      }
+      if (c.readsOk === null) delete m.readsOk;
+      else if (typeof c.readsOk === "string") m.readsOk = c.readsOk;
       if (c.pinned === true) m.pinned = true;
       else if (c.pinned === false) delete m.pinned;
       const untask = c.untask && m.task;

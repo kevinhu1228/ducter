@@ -223,7 +223,12 @@
   `.shots/tapnow/`; the record is D715 in `design/decisions.md`.
 - **`keep_make`** makes one at once for times on the clock (a routine, `run: fresh`) or an address
   (a helper, `run: perItem`); a first look now is the model's call (a fare has a value today, a weekly
-  report doesn't). Rounds that would act outward unasked still go through `routine_propose`'s Go.
+  report doesn't). D1043: the clock takes a rhythm as well as a time (`every: minutes` with `minutes`,
+  and an optional `window {from, to}`: "every 30 minutes, 09:00–19:00"), and `computer` names where its
+  rounds run (an unknown name is refused in words). The wake is how often it works; a report time is
+  `speaks`, never the wake. Its answer carries the next round and where, and the partner's line says
+  them back in one sentence (when the next round runs, how often after that, where it reports), so a
+  wrong reading shows at once and is fixed with `keep_change` before it runs. Rounds that would act outward unasked still go through `routine_propose`'s Go.
   A Keep in rounds on one task (`run: same`) is still made by a task in rounds (D427): its brief says it
   repeats, its hand-over said it keeps going, or it re-armed its own timer after a wake. A task that
   re-arms a wait for something outside (its PR to merge) is a task waiting, 等结果, and never an Auto

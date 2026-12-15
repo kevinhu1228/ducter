@@ -571,6 +571,8 @@ export function createKeeps(o: {
   move?: (taskId: string, to: { device?: string; harness?: string }) => Promise<{ ok: boolean; message?: string }>;
   /** D533: a computer's name by its id ("local": the home); undefined: not one of this home's. */
   deviceName?: (device: string) => string | undefined;
+  /** D1043: a computer's id by the name the person said; undefined: not one of this home's. */
+  deviceIdOf?: (name: string) => string | undefined;
   /** The partner a Keep with no persona is for. */
   persona: () => string;
   /** Whether a Keep's persona is this partner's (D312: absent and the default partner are the same). */
@@ -1936,6 +1938,13 @@ export function createKeeps(o: {
   }
 
   async function make(input: KeepMakeInput): Promise<{ ok: true; keep: KeepBody; card: KeepCard; already?: true } | { ok: false; error: string }> {
+    // D1043: the computer they named, as the same id keep_change sends; never guessed.
+    if (input.computer?.trim()) {
+      const name = input.computer.trim();
+      const id = name === "auto" ? undefined : o.deviceIdOf?.(name);
+      if (name !== "auto" && !id) return { ok: false, error: `No computer called "${name}" here; name one of the user's computers as [devices] lists it.` };
+      if (id) input = { ...input, place: { ...(input.place ?? { kind: "none" as const }), device: id } as Place };
+    }
     const title = input.title?.trim().slice(0, 80);
     if (!title) return { ok: false, error: "It needs a short title." };
     const said = input.said?.trim() || input.brief?.trim();
@@ -2015,8 +2024,11 @@ export function createKeeps(o: {
       // The first round now, when it can: a watch already looked once (its dry run); a time Keep runs one round.
       if (trigger.kind === "time" && input.lookNow) o.routines.runNow(v.routineId);
       const first = v.dryRun?.summary ? firstLine(v.dryRun.summary) : undefined;
-      const where = input.place && input.place.kind !== "none" ? (input.place.kind === "repo" ? input.place.repoPath : input.place.kind === "folder" ? input.place.path : undefined) : undefined;
-      return { ok: true, keep: k, card: { id: k.keepId, title: k.title, when: v.triggerWords, ...(k.speaks ? { speaks: k.speaks } : {}), ...(k.until ? { until: k.until } : {}), ...(where ? { where } : {}), ...(first ? { first } : {}), ...(firstEver ? { firstEver } : {}) } };
+      const folder = input.place && input.place.kind !== "none" ? (input.place.kind === "repo" ? input.place.repoPath : input.place.kind === "folder" ? input.place.path : undefined) : undefined;
+      // D1043: the card's where names the computer too (a routine with no folder runs on one).
+      const device = input.place?.device ? (o.deviceName?.(input.place.device) ?? input.place.device) : undefined;
+      const where = [device, folder].filter(Boolean).join(" ") || undefined;
+      return { ok: true, keep: k, card: { id: k.keepId, title: k.title, when: v.triggerWords, ...(k.speaks ? { speaks: k.speaks } : {}), ...(k.until ? { until: k.until } : {}), ...(where ? { where } : {}), ...(v.nextAt ? { next: v.nextAt } : {}), ...(first ? { first } : {}), ...(firstEver ? { firstEver } : {}) } };
     } finally {
       quiet = false;
       o.onChange?.();

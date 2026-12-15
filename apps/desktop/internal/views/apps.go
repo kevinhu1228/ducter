@@ -2,6 +2,8 @@ package views
 
 import (
 	"encoding/json"
+	"net"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -250,6 +252,9 @@ func (b *AppBridge) Post(id string, body []byte) {
 		} `json:"newTask"`
 		On    bool               `json:"on"`
 		Point *protocol.AppPoint `json:"point"`
+		// D1044: ducter.read(name) and a link's address (ducter.open({ url }), an <a href>).
+		Name string `json:"name"`
+		URL  string `json:"url"`
 	}
 	if json.Unmarshal(body, &m) != nil {
 		return
@@ -262,6 +267,13 @@ func (b *AppBridge) Post(id string, body []byte) {
 		b.do(func() { b.a.send(protocol.AppPutReq{T: "app_put", ID: id, Key: m.Key, Value: m.Value}) })
 	case "ask":
 		b.do(func() { b.a.send(protocol.AppAskReq{T: "app_ask", ID: id, Text: m.Text, Ref: m.Ref}) })
+	case "read":
+		// D1044: the home runs one of the app's declared reads, on the person's Go.
+		name, ref := m.Name, m.Ref
+		if len(name) > 40 || len(ref) > 40 {
+			return
+		}
+		b.do(func() { b.a.send(protocol.AppReadReq{T: "app_read", ID: id, Name: name, Ref: ref}) })
 	case "compose":
 		// D603: / or ⌘L inside the app's page (not in one of its fields): the composer comes up.
 		b.do(func() { b.a.ComposeApp(id) })
@@ -306,6 +318,15 @@ func (b *AppBridge) Post(id string, body []byte) {
 		// D407, D1012: ducter.open, read again here (the page's own check is
 		// never trusted), paced per app, never over a New task already open.
 		// Nothing here starts anything; the app hears nothing back.
+		// D1044: a link in the app opens in the person's own browser (http or https, a public host).
+		if u := appLinkURL(m.URL); u != "" {
+			b.do(func() {
+				if b.paced(id, time.Now()) {
+					b.a.openLink(u)
+				}
+			})
+			return
+		}
 		draft, task, text := "", "", ""
 		switch {
 		case draftRefRe.MatchString(m.Draft):
@@ -340,6 +361,23 @@ func (b *AppBridge) Post(id string, body []byte) {
 			}
 		})
 	}
+}
+
+// appLinkURL (D1044) is a link an app may open in the person's browser: http or https, never this
+// computer's or a private network's (protocol appPublicHost); "" for anything else.
+func appLinkURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	h := strings.ToLower(u.Hostname())
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".internal") || !strings.Contains(h, ".") && !strings.Contains(h, ":") {
+		return ""
+	}
+	if ip := net.ParseIP(h); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()) {
+		return ""
+	}
+	return u.String()
 }
 
 // draftRefRe is what ducter.open may show: one pull request (owner/repo#n).
@@ -501,6 +539,22 @@ func (b *AppBridge) receive(f protocol.ServerFrame) {
 			b.push(af.ID, map[string]any{"ducterApp": af.ID, "t": "data", "key": af.Key, "value": af.Value, "by": af.By})
 		case "app_ask_refused":
 			b.push(af.ID, map[string]any{"ducterApp": af.ID, "t": "refused", "ref": af.Ref, "why": af.Why})
+		case "app_read_result":
+			// D1044: a read's answer, to the app that asked for it.
+			msg := map[string]any{"ducterApp": af.ID, "t": "readResult", "ref": af.Ref, "ok": af.OK}
+			if len(af.Value) > 0 {
+				msg["value"] = af.Value
+			}
+			if af.Why != "" {
+				msg["why"] = af.Why
+			}
+			if af.Message != "" {
+				msg["message"] = af.Message
+			}
+			if af.At != "" {
+				msg["at"] = af.At
+			}
+			b.push(af.ID, msg)
 		}
 		return
 	}
