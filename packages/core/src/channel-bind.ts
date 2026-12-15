@@ -880,11 +880,17 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       for (const c of Object.values(st.convs)) {
         if (!c.held?.length) continue;
         const helper = d.local(c.inbox)?.helper;
-        // D1042: words held for a task that is at work go to it now, whatever the Ready gate says.
-        const atWork = c.held.every((x) => d.atWork(x.taskId));
-        if (!atWork && (!helper || (d.ready && !(await d.ready(helper))))) continue;
-        if (atWork) await releaseHeld(c);
-        else for (const x of c.held.splice(0)) await tellReopened(x.taskId, x.body);
+        // D1042: words held for a task that is at work go to it now, whatever the Ready gate says;
+        // the rest (a task that ended) still wait for the gate, in order.
+        const rest = c.held.filter((x) => !d.atWork(x.taskId));
+        if (rest.length < c.held.length) {
+          c.held = c.held.filter((x) => d.atWork(x.taskId));
+          await releaseHeld(c);
+          c.held = rest;
+          dirty = true;
+        }
+        if (!c.held.length || !helper || (d.ready && !(await d.ready(helper)))) continue;
+        for (const x of c.held.splice(0)) await tellReopened(x.taskId, x.body);
         dirty = true;
       }
       // D1017: one queued as mail whose Auto this home runs after all (it was missed by its
