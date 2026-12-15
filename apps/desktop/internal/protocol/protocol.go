@@ -1868,6 +1868,8 @@ type TaskGroupFrame struct {
 	Order   string   `json:"order,omitempty"`
 	// Persona is whose group a make with no task is (D966).
 	Persona string `json:"persona,omitempty"`
+	// ClientID (D1036): the change's own id; task_group_result echoes it.
+	ClientID string `json:"clientId,omitempty"`
 }
 
 // PartnerAsk (D312) is one partner's own open question, as On hand lists it.
@@ -4792,7 +4794,9 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		"connection_signin", "phone_voice_result", "own_phone_result", "wb", "file_open", "channels", "channel_result",
 		"handset_dial_result", "ways", "pong", "key_add_result", "partners", "task_index", "pins", "keep_result", "partner_peek",
 		// D966: the answer to a sidebar change (ok, or its error in WbError).
-		"sidebar_result":
+		"sidebar_result",
+		// D1036: the answer to a task_group change that carried its id.
+		"task_group_result":
 	case "past_result", "past_marked", "outside_adopted", "outside_hidden":
 		return decodePast(data, f)
 	case "past_steps_result", "past_forked":

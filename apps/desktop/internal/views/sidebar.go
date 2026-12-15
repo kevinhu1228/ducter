@@ -75,7 +75,6 @@ type sidebarState struct {
 	drag      sbDrag              // the row being dragged
 	undo      *protocol.TaskGroup // a group just taken apart, for 撤销 / Undo
 	tipSeen   bool                // the first pin's line has been shown on this Mac
-	fold      map[string]bool     // a fold the person asked for, shown at once until the home's sidebar agrees
 	menus     map[string]*bool    // each row's and head's ⋯ menu, open or not, so its ⋯ stays while it is
 }
 
@@ -135,21 +134,12 @@ func (a *App) sidebarView() *protocol.SidebarView {
 // can be a second or more; without this a click seemed to do nothing, and a
 // second click undid the first).
 func (a *App) sbFolded(key string) bool {
-	home := slices.Contains(a.sidebarView().Folded, key)
-	want, ok := a.oh.sb.fold[key]
-	if !ok {
-		return home
-	}
-	if want == home {
-		delete(a.oh.sb.fold, key)
-	}
-	return want
+	return slices.Contains(a.sidebarView().Folded, key) // D1036: a fold is shown ahead of the home
 }
 
 // sidebarRefused is the home's no to a sidebar change: the folds asked for go
 // back to how the home has them, and the person hears it once.
 func (a *App) sidebarRefused() {
-	a.oh.sb.fold = nil
 	a.toast(a.L.T("sidebar.refused"))
 }
 
@@ -363,6 +353,7 @@ func sidebarOn(w float32) bool { return w >= sbFrom }
 // sidebar is the column itself: the needs line, the parts, the foot.
 func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 	t := a.T
+	a.aheadTick(c) // D1036
 	b := a.S.Board()
 	parts := a.sidebarParts(b)
 	a.sidebarKeys(c, parts)
@@ -379,7 +370,7 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 		col.BorderWidth(0, 1, 0, 0).BorderColor(t.LineSoft)
 	}
 	col.Children(func() {
-		// Find, ＋ 待办 and what needs the person stay put; the parts scroll under them.
+		// Find and what needs the person stay put; the parts scroll under them.
 		ui.Column(c.Key("sb-head")).Shrink(0).Gap(t.S3).Padding(t.S4, t.S2, t.S2, t.S2).Children(func() { a.sidebarTop(c, b) })
 		ui.Box(c.Key("sb-list")).Grow(1).MinHeight(0).Children(func() {
 			ui.Scroll(c.Key("sb-scroll")).Grow(1).MinHeight(0).Children(func() {
@@ -440,7 +431,7 @@ func (a *App) sidebarToggle(c *ui.Context) {
 	}
 }
 
-// sidebarTop is Find and ＋ 待办, then {n} 个待你处理 with 下一个 while anything needs the person.
+// sidebarTop is Find (D1036: 新建 in the bar is the one way to a new task or to-do), then {n} 个待你处理 with 下一个 while anything needs the person.
 func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 	t := a.T
 	ui.Row(c.Key("sb-top")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
@@ -450,9 +441,6 @@ func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 				a.OpenSwitcher()
 			}
 		})
-		if a.quietButton(c, "sb-todo", a.L.T("sidebar.todo.add"), a.L.T("sidebar.todo")+" (⇧T)", false, 0) {
-			a.oh.sb.todoAdd, a.oh.sb.todoDraft = "recent", ""
-		}
 	})
 	needs := a.needsYouIn(b, true)
 	if len(needs) == 0 {
@@ -583,14 +571,14 @@ func (a *App) sbInline(c *ui.Context, key, label string, v *string, placeholder 
 // todoField writes a new to-do into a part.
 func (a *App) todoField(c *ui.Context, part string) {
 	a.sbInline(c, "todo-add:"+part, a.L.T("sidebar.todo"), &a.oh.sb.todoDraft, a.L.T("sidebar.todo"), func(text string) {
-		f := protocol.SidebarFrame{T: "sidebar", Op: "todo_add", Text: text}
+		f := protocol.SidebarFrame{Op: "todo_add", Text: text}
 		switch {
 		case strings.HasPrefix(part, "group:"):
 			f.GroupID = strings.TrimPrefix(part, "group:")
 		case strings.HasPrefix(part, "project:"):
 			f.ProjectKey = strings.TrimPrefix(part, "project:")
 		}
-		a.send(f)
+		a.sbSend(f)
 	}, func() { a.oh.sb.todoAdd = "" })
 }
 
@@ -603,7 +591,7 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 		g := p.group
 		a.sbInline(c, "rename:"+g.ID, a.L.T("group.rename"), &a.oh.groupDraft, a.L.T("group.make.name"), func(n string) {
 			if n != g.Name {
-				a.send(protocol.TaskGroupFrame{T: "task_group", Op: "rename", GroupID: g.ID, Name: n})
+				a.groupSend(protocol.TaskGroupFrame{Op: "rename", GroupID: g.ID, Name: n})
 			}
 		}, func() { a.oh.groupRename = "" })
 		return
@@ -631,12 +619,8 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 			if folded {
 				op = "unfold"
 			}
-			// The part folds at once; the home's sidebar catches up a round trip later.
-			if a.oh.sb.fold == nil {
-				a.oh.sb.fold = map[string]bool{}
-			}
-			a.oh.sb.fold[p.key] = !folded
-			a.send(protocol.SidebarFrame{T: "sidebar", Op: op, Section: p.key})
+			// The part folds at once (D1036); the home's sidebar catches up a round trip later.
+			a.sbSend(protocol.SidebarFrame{Op: op, Section: p.key})
 		}
 		narrows := p.group != nil || p.proj != nil
 		name := ui.Row(c.Key("name")).Gap(t.S2).AlignItems(ui.Baseline).Grow(1).MinWidth(0)
@@ -723,7 +707,7 @@ func (a *App) pin(c *ui.Context, ref protocol.SidebarRef, on bool) {
 		op = "pin"
 	}
 	r := ref
-	a.send(protocol.SidebarFrame{T: "sidebar", Op: op, Ref: &r})
+	a.sbSend(protocol.SidebarFrame{Op: op, Ref: &r})
 	if on && len(a.sidebarView().Pins) == 0 && !a.oh.sb.tipSeen && c != nil {
 		a.oh.sb.tipSeen = true
 		c.AddToast(ui.Toast{ID: "sb-first-pin", Title: a.L.T("sidebar.pin.first"), Timeout: sbFirstPinFor})
@@ -733,7 +717,7 @@ func (a *App) pin(c *ui.Context, ref protocol.SidebarRef, on bool) {
 // ungroup takes a group apart: its tasks go back where they were, 撤销 for 8 s.
 func (a *App) ungroup(c *ui.Context, g *protocol.TaskGroup) {
 	keep := *g
-	a.send(protocol.TaskGroupFrame{T: "task_group", Op: "dissolve", GroupID: g.ID})
+	a.groupSend(protocol.TaskGroupFrame{Op: "dissolve", GroupID: g.ID})
 	if c == nil {
 		return
 	}
@@ -744,7 +728,7 @@ func (a *App) ungroup(c *ui.Context, g *protocol.TaskGroup) {
 				ids = append(ids, mb.TaskID)
 			}
 		}
-		a.send(protocol.TaskGroupFrame{T: "task_group", Op: "make", Name: keep.Name, TaskIDs: ids, Persona: keep.Persona})
+		a.groupSend(protocol.TaskGroupFrame{Op: "make", Name: keep.Name, TaskIDs: ids, Persona: keep.Persona})
 	}})
 }
 
@@ -906,7 +890,7 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 		td := it.todo
 		a.sbInline(c, "edit:"+td.ID, a.L.T("sidebar.todo"), &a.oh.sb.editDraft, "", func(text string) {
 			if text != td.Text {
-				a.send(protocol.SidebarFrame{T: "sidebar", Op: "todo_edit", TodoID: td.ID, Text: text})
+				a.sbSend(protocol.SidebarFrame{Op: "todo_edit", TodoID: td.ID, Text: text})
 			}
 		}, func() { a.oh.sb.todoEdit = "" })
 		return
@@ -1012,7 +996,11 @@ func (a *App) sbOpen(c *ui.Context, it sbItem) {
 		a.Route = RouteOnHand
 		a.openKeep(it.keep.ID)
 	case it.todo != nil:
-		a.oh.sb.todoEdit, a.oh.sb.editDraft = it.todo.ID, it.todo.Text
+		// D1036: a to-do opens as a new task with its words, one Start from handed over;
+		// rewording it is on its menu (改名).
+		if it.todo.DoneAt == "" {
+			a.OpenNewTaskFromTodo(it.todo.ID, it.todo.Text)
+		}
 	case it.group != nil:
 		a.sbNarrow(&sbPart{group: it.group})
 	case it.proj != nil:
@@ -1038,13 +1026,13 @@ func (a *App) rowMenu(c *ui.Context, m *ui.Menu, it sbItem) {
 						continue
 					}
 					if sm.Item(g.Name).Chosen() {
-						a.send(protocol.TaskGroupFrame{T: "task_group", Op: "add", GroupID: g.ID, TaskIDs: []string{x.ID}})
+						a.groupSend(protocol.TaskGroupFrame{Op: "add", GroupID: g.ID, TaskIDs: []string{x.ID}})
 					}
 				}
 			}
 		})
 		if in != "" && m.Item(a.L.T("group.out")).Chosen() {
-			a.send(protocol.TaskGroupFrame{T: "task_group", Op: "remove", GroupID: in, Member: x.ID})
+			a.groupSend(protocol.TaskGroupFrame{Op: "remove", GroupID: in, Member: x.ID})
 		}
 		if m.Item(a.L.T("sidebar.task.rename")).Chosen() {
 			a.oh.sb.rename, a.oh.sb.nameDraft = x.ID, x.Title()
@@ -1056,20 +1044,20 @@ func (a *App) rowMenu(c *ui.Context, m *ui.Menu, it sbItem) {
 	}
 	if td := it.todo; td != nil {
 		if m.Item(a.L.T("sidebar.todo.hand", a.S.PersonaName)).Chosen() {
-			a.send(protocol.SidebarFrame{T: "sidebar", Op: "todo_hand", TodoID: td.ID})
+			a.sbSend(protocol.SidebarFrame{Op: "todo_hand", TodoID: td.ID})
 		}
 		check, op := a.L.T("sidebar.todo.check"), "todo_check"
 		if td.DoneAt != "" {
 			check, op = a.L.T("sidebar.todo.uncheck"), "todo_uncheck"
 		}
 		if m.Item(check).Chosen() {
-			a.send(protocol.SidebarFrame{T: "sidebar", Op: op, TodoID: td.ID})
+			a.sbSend(protocol.SidebarFrame{Op: op, TodoID: td.ID})
 		}
 		if m.Item(a.L.T("group.rename")).Chosen() {
 			a.oh.sb.todoEdit, a.oh.sb.editDraft = td.ID, td.Text
 		}
 		if m.Item(a.L.T("away.remove")).Danger().Chosen() {
-			a.send(protocol.SidebarFrame{T: "sidebar", Op: "todo_remove", TodoID: td.ID})
+			a.sbSend(protocol.SidebarFrame{Op: "todo_remove", TodoID: td.ID})
 		}
 	}
 }
@@ -1092,7 +1080,7 @@ func (a *App) groupOfTask(id string) string {
 // newGroup makes the person's group from rows; its name opens in place,
 // filled with the guess (⏎ keeps it, Esc keeps it too).
 func (a *App) newGroup(ids []string, name string) {
-	a.send(protocol.TaskGroupFrame{T: "task_group", Op: "make", TaskIDs: ids, Name: cutAtWord(name, 40)})
+	a.groupSend(protocol.TaskGroupFrame{Op: "make", TaskIDs: ids, Name: cutAtWord(name, 40)})
 	if len(ids) > 0 {
 		a.oh.sb.nameNext = ids[0]
 	}
@@ -1105,8 +1093,8 @@ func (a *App) sidebarNameNext() {
 		return
 	}
 	for _, g := range a.S.OnHand.Groups {
-		if g.By != "you" {
-			continue
+		if g.By != "you" || strings.HasPrefix(g.ID, "ahead:") {
+			continue // D1036: shown ahead; its name opens once the home's own group has come
 		}
 		for _, m := range g.Members {
 			if m.TaskID == id {
@@ -1162,7 +1150,7 @@ func (a *App) sbMark(c *ui.Context, it sbItem) {
 			if done {
 				op = "todo_uncheck"
 			}
-			a.send(protocol.SidebarFrame{T: "sidebar", Op: op, TodoID: it.todo.ID})
+			a.sbSend(protocol.SidebarFrame{Op: op, TodoID: it.todo.ID})
 		}
 		return
 	case it.group != nil:
@@ -1312,7 +1300,7 @@ func (a *App) sbDropAt(c *ui.Context, s sbSlot) {
 			a.pin(c, it.ref, true)
 		}
 	case s.head && strings.HasPrefix(s.part, "group:") && it.task != nil:
-		a.send(protocol.TaskGroupFrame{T: "task_group", Op: "add", GroupID: strings.TrimPrefix(s.part, "group:"), TaskIDs: []string{it.task.ID}})
+		a.groupSend(protocol.TaskGroupFrame{Op: "add", GroupID: strings.TrimPrefix(s.part, "group:"), TaskIDs: []string{it.task.ID}})
 	case s.head && it.todo != nil:
 		a.todoMove(it.todo.ID, s.part)
 	case s.head:
@@ -1323,7 +1311,7 @@ func (a *App) sbDropAt(c *ui.Context, s sbSlot) {
 		// onto another row: a group (or into the target's group)
 		if g := a.groupOfTask(s.item.task.ID); g != "" {
 			if g != a.groupOfTask(it.task.ID) {
-				a.send(protocol.TaskGroupFrame{T: "task_group", Op: "add", GroupID: g, TaskIDs: []string{it.task.ID}})
+				a.groupSend(protocol.TaskGroupFrame{Op: "add", GroupID: g, TaskIDs: []string{it.task.ID}})
 			}
 			return
 		}
@@ -1333,22 +1321,22 @@ func (a *App) sbDropAt(c *ui.Context, s sbSlot) {
 	case it.todo != nil && s.part != "":
 		a.todoMove(it.todo.ID, s.part)
 	case it.task != nil && strings.HasPrefix(s.part, "group:"):
-		a.send(protocol.TaskGroupFrame{T: "task_group", Op: "add", GroupID: strings.TrimPrefix(s.part, "group:"), TaskIDs: []string{it.task.ID}})
+		a.groupSend(protocol.TaskGroupFrame{Op: "add", GroupID: strings.TrimPrefix(s.part, "group:"), TaskIDs: []string{it.task.ID}})
 	case it.task != nil && s.part == "recent" && strings.HasPrefix(it.part, "group:"):
-		a.send(protocol.TaskGroupFrame{T: "task_group", Op: "remove", GroupID: strings.TrimPrefix(it.part, "group:"), Member: it.task.ID})
+		a.groupSend(protocol.TaskGroupFrame{Op: "remove", GroupID: strings.TrimPrefix(it.part, "group:"), Member: it.task.ID})
 	}
 }
 
 // todoMove moves a to-do into a part.
 func (a *App) todoMove(id, part string) {
-	f := protocol.SidebarFrame{T: "sidebar", Op: "todo_move", TodoID: id}
+	f := protocol.SidebarFrame{Op: "todo_move", TodoID: id}
 	switch {
 	case strings.HasPrefix(part, "group:"):
 		f.GroupID = strings.TrimPrefix(part, "group:")
 	case strings.HasPrefix(part, "project:"):
 		f.ProjectKey = strings.TrimPrefix(part, "project:")
 	}
-	a.send(f)
+	a.sbSend(f)
 }
 
 // sbReorder keeps the part's new order: the dragged row before the target, or after it past its middle.
@@ -1373,10 +1361,10 @@ func (a *App) sbReorder(s sbSlot) {
 		}
 	}
 	if s.part == "pinned" {
-		a.send(protocol.SidebarFrame{T: "sidebar", Op: "pins", Refs: refs})
+		a.sbSend(protocol.SidebarFrame{Op: "pins", Refs: refs})
 		return
 	}
-	a.send(protocol.SidebarFrame{T: "sidebar", Op: "order", Section: s.part, IDs: ids})
+	a.sbSend(protocol.SidebarFrame{Op: "order", Section: s.part, IDs: ids})
 }
 
 // ---------- keys ----------
@@ -1444,14 +1432,14 @@ func (a *App) sbStep(parts []sbPart, cur sbItem, by int) {
 		}
 		refs[i], refs[j] = refs[j], refs[i]
 		if p.key == "pinned" {
-			a.send(protocol.SidebarFrame{T: "sidebar", Op: "pins", Refs: refs})
+			a.sbSend(protocol.SidebarFrame{Op: "pins", Refs: refs})
 			return
 		}
 		ids := make([]string, len(refs))
 		for k, r := range refs {
 			ids[k] = r.ID
 		}
-		a.send(protocol.SidebarFrame{T: "sidebar", Op: "order", Section: p.key, IDs: ids})
+		a.sbSend(protocol.SidebarFrame{Op: "order", Section: p.key, IDs: ids})
 		return
 	}
 }

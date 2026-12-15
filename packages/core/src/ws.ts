@@ -2731,9 +2731,12 @@ export function createWsHandler(deps: WsDeps) {
         const g = deps.taskGroups?.();
         if (!g) throw new Error("groups aren't available here");
         const r = await g.frame(f);
-        if (!r.ok) return send(ws, { t: "error", message: r.error });
+        // D1036: a change that carried its id is answered with it (the client showed it at once).
+        const gcid = typeof f.clientId === "string" && f.clientId ? f.clientId : "";
+        if (!r.ok) return send(ws, gcid ? { t: "task_group_result", ok: false, clientId: gcid, error: r.error } : { t: "error", message: r.error });
         // D966: a group taken apart lets go of its pin and its place; its to-dos go back to 最近.
         if (f.op === "dissolve" && f.groupId) deps.sidebar?.forget({ kind: "group", id: f.groupId });
+        if (gcid) send(ws, { t: "task_group_result", ok: true, clientId: gcid, ...("group" in r && r.group ? { groupId: (r.group as { id: string }).id } : {}) });
         return;
       }
       // D454: 移走 / Remove a finished card or group from Tasks (back: 撤销 / Undo).

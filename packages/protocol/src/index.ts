@@ -2830,6 +2830,7 @@ export type ServerFrame =
   // D662 (private research, 2026-11-27 §3.5): the person's views as they stand at the home, after a save or a
   // removal (the same list OnHand.views carries).
   | import("./sidebar.ts").SidebarResultFrame
+  | import("./task-groups.ts").TaskGroupResultFrame
   | { t: "view_saved"; views: import("./views.ts").BoardView[] }
   // D662 (private research, 2026-11-27 §3.5): one batch's answer: what moved, what was skipped and why, how
   // many are still at work and will stop when this round ends, and the id whose Undo is good for

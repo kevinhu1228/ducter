@@ -113,7 +113,13 @@ test("a to-do: jotted in a part, checked off, and handed over becomes a task in 
   await opened(core, "w1", "设计 2026 Wrapped 年度洞察页");
   await opened(core, "w2", "核算 Wrapped 的落地成本");
   const a = await client(core);
-  a.send({ t: "task_group", op: "make", taskIds: ["w1", "w2"], name: "Wrapped 年度回顾" });
+  a.send({ t: "task_group", op: "make", taskIds: ["w1", "w2"], name: "Wrapped 年度回顾", clientId: "g-c1" });
+  // D1036: a change that carried its id is answered with it, so the Mac that showed it at once settles it.
+  const made = await a.until<Extract<ServerFrame, { t: "task_group_result" }>>((f) => f.t === "task_group_result" && f.clientId === "g-c1");
+  expect(made.ok).toBe(true);
+  a.send({ t: "task_group", op: "rename", groupId: "no-such-group", name: "x", clientId: "g-c2" });
+  const refused = await a.until<Extract<ServerFrame, { t: "task_group_result" }>>((f) => f.t === "task_group_result" && f.clientId === "g-c2");
+  expect(refused.ok).toBe(false);
   const g = await a.until((f) => f.t === "on_hand" && !!(f as OnHandFrame).onHand.groups?.length);
   const groupId = (g as OnHandFrame).onHand.groups![0]!.id;
   a.send({ t: "sidebar", op: "todo_add", text: "  给 Wrapped   写发布文案 ", groupId, clientId: "c1" });
