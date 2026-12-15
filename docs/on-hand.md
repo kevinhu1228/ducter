@@ -181,6 +181,9 @@ language, like **Ducter told it #11230 merged**; tap
 it to read exactly what the task was told. When the task only says the same result again, that folds
 under **Checked again, nothing changed**, which opens if you want to see it. Each run of steps
 reads as one line with what it did: how many steps, files edited, commands run and how long.
+Inside, the commands and file reads between what the task says stay folded too, as one line such as
+**Ran 3 commands**, so you read its words and its thinking; tap the line to see every step. A step
+that failed, and the one it's doing now, always show.
 
 ### Calm when there is a lot
 

@@ -103,9 +103,7 @@ func TestOpenedTaskMemStretches(t *testing.T) {
 		if !strings.Contains(all, head) {
 			t.Errorf("%s: no work head: %q", lang, all)
 		}
-		for _, tu := range turnsOf(app.blocks(app.S.Task("mem1"))) {
-			app.open[fmt.Sprintf("turn:mem1:%d", tu.Seq)] = true
-		}
+		openStretches(app, "mem1")
 		tt.Advance(time.Second)
 		tt.Frame()
 		tt.Frame()
@@ -136,6 +134,14 @@ func openStretches(app *App, id string) {
 				if l.K == "group" {
 					app.open[fmt.Sprintf("group:%s:%d", id, l.Seq)] = true
 				}
+			}
+			// D1037: each run of steps between the agent's words, folded by default.
+			for _, it := range itemsOf(b.Lines) {
+				seq := it.Seq
+				if it.K == "row" {
+					seq = it.Row.Seq
+				}
+				app.open[fmt.Sprintf("run:%s:%d:%d", id, b.Seq, seq)] = true
 			}
 		}
 	}
