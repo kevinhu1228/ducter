@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.225 - 2026-12-15
+
+<!-- whats-new
+zh: 你接手过的 Auto 任务照样能记台账
+en: An Auto's task you stepped into still keeps its records
+zh: 电脑重启后，正在跑的任务自己接回工具
+en: Tasks at work get their tools back after your computer restarts
+-->
+
+**Autos**
+- A piece of an Auto's work that you answered yourself in Ducter keeps reading and writing that Auto's records. Before, once it also waited in rounds, every records call was refused and the work stalled.
+
+**Tasks**
+- When the computer running Ducter restarts under a task that's at work on another computer, the task picks its tools back up: it carries on in a fresh session with nothing lost, instead of failing every report and being asked again and again.
+- **Continue** and **Put down** on a stopped task show they're working the moment you tap them, until it's done.
+
 ## 0.1.224 - 2026-12-15
 
 <!-- whats-new
