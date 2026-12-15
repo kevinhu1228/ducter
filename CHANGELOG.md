@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.228 - 2026-12-15
+
+<!-- whats-new
+zh: 小应用可以读你的 GitHub、网页和 Mem，问过你才读
+en: Mini apps can show live GitHub, web and Mem data, once you let them
+zh: Auto 可以每隔几分钟跑一次，在你选的电脑上
+en: An Auto can run every few minutes, on the computer you choose
+-->
+
+**Mini apps**
+- "Apps" are now **Mini apps** in English. A mini app can show what's out there, live: pull requests and issues on GitHub, a public web page, a search of your Mem, or your own tasks and Autos in Ducter. It asks once on a card (**Let it read**), then reads only what it named. Links in it open in your browser.
+- Boards look better: counts at the top, rows grouped by state, and a short mark that says what each group doesn't.
+
+**Autos**
+- Ask for an Auto that runs every 30 minutes, only in working hours, or on a certain computer, and it is set up that way. The partner says back when it runs next.
+- An Auto's task that you answered, or one that is waiting to check again later, can still push what its Auto allows. Before, such a task could be told it may not push, and then wait for a tag it was allowed to make itself.
+
 ## 0.1.227 - 2026-12-15
 
 <!-- whats-new
