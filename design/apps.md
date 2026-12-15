@@ -133,6 +133,23 @@ so a small model draws a finished app without inventing a design, and never the 
 | `k-facts` > `span` | D990: facts side by side, each its own span, with the kit's gap (12 px), wrapping on a phone; a `k-sum-sub` or `k-sum-next` of two or more spans keeps the same gap without it |
 | `button.k-row` | D990: a row that is a button stays a row, never a clay button; a `p.k-from` or `div.k-from` wraps as a line |
 
+**Two shapes (D1044).** The rows above draw a *tracker* of the person's own things. A *board* of things
+out in the world, each standing somewhere (pull requests, issues, releases, tasks, Autos), has its own parts:
+
+| Class | What |
+|---|---|
+| `k-app wide` | a board's page: up to 1040 px, so a desk shows the groups side by side with room; 360 px first all the same |
+| `k-stats` > `div.k-stat[data-state]` > `b` + `span` | a few numbers that matter (等你 2, 在跑 3, 今天合并 4), each tinted by its state |
+| `details.k-group[open]` > `summary` (+ `k-count`) | a group by where things stand, the one that needs the person first and open; finished ones last and folded |
+| `k-items` > `li.k-item` (or `button.k-item`) | one line per thing: `k-mark` (its state's dot), `k-item-main` (its title, one line), `k-item-sub` (facts, each a span), `k-item-end` |
+| `k-state[data-state]` | a state in words (等你评审, CI 在跑); `needs`, `working` (breathes; still under reduced motion), `waiting`, `done`, `failed` |
+| `a.k-link` | a short link (#13185, never the whole address) with a drawn ↗; it opens in the person's browser |
+| `[data-reading] .k-reading` | while a read is out, the page's own "reading" mark shows |
+
+The kit is the default look, never a cage (D1044): an app may restyle any of it, in Ducter's tokens, and
+draw its own parts (a chart in inline SVG, a calendar grid). What stays refused is the system's own
+controls, facts joined with `·`, and anything from the network.
+
 ## The bar: before it's called ready (D990)
 
 **Who:** all three, the moment the partner says 「做好了」. **Felt before:** the person was the tester. Twelve
@@ -438,6 +455,8 @@ ducter.open({ draft: "owner/repo#n" })   // D407: that PR's draft sheet opens ov
 ducter.open({ taskId })                  // D1012: that task's page, if there is one; the app hears nothing back
 ducter.open({ newTask: { text } })       // D1012: Ducter's New task sheet with the text in it; nothing starts until the person taps Start
 ducter.summary(text)       // D410: its shelf line ("2 笔，合计 ¥1,698"), said on every change, sent once it settles
+ducter.read(name)          // D1044: → Promise: one of its declared reads, answered by the home (see Reads)
+ducter.open({ url })       // D1044: a public http(s) page in the person's own browser; an <a href> in the app does the same
 ```
 
 D1012: the window reads every `open` again (the page's own check is never trusted): a task id as
@@ -459,6 +478,36 @@ and go back into the app. One waits at a time (**它上一个问题还在等回�
 the person's own words change an app. **Anything outward** an app asks for (send, pay, post, book) is
 never done on its word, whatever it claims ("already approved"): it goes on an ask card for the
 person's own Go, and the app is told it waits for their Go.
+
+## Reads: what it shows, live (D1044)
+
+An app about the world reads it when it opens, instead of waiting for a round to copy it in. It
+declares its reads by name when it is made or changed (`reads`, at most 8):
+
+| Kind | What the home does |
+|---|---|
+| `github` `{ path }` | `gh api -X GET <path>` with the home's own sign-in; only `repos/…`, `search/…`, `orgs/…`, `users/…`, never `..` |
+| `web` `{ url }` | one GET of a public http(s) address (this computer, private, link-local and CGNAT ranges and `.local` refused, a redirect there too); JSON comes back parsed, anything else as text |
+| `mem` `{ query }` | a search of the person's Mem (`nmem m search`, 10 results) |
+| `ducter` `{ what: tasks \| autos }` | the person's tasks (not archived) or Autos, as plain rows |
+
+**One Go per list.** The first time, and whenever the list changes, one card asks in the conversation:
+**「{app}」想读这些，好吗？ / “{app}” would like to read these. All right?**, each read on its own line
+in plain words, **让它读 / Let it read** · **先不 / Not now** (default Not now). The Go lets exactly the list it
+was shown (`readsOk` is that list's signature); a list changed meanwhile asks again. Until then each
+read answers `waiting`, and the page says it in its own words (「等你点头后就能读到」), never as an error.
+
+**The home answers, the app never reaches out.** The frame's CSP keeps `connect-src 'none'`; the page
+posts `read`, the client relays `app_read`, the home checks the app is this partner's, the read is
+declared and let, and the app is under 240 reads an hour; each answer is kept a minute (an app that
+reads on open and every five minutes costs little); an answer over 400,000 characters is refused
+("read a narrower path"). Reads never write: anything outward still goes through `ducter.ask` and its
+Go card. A failed read says why (`failed` with a short message, `limit`, `unknown`, `gone`).
+
+**Who and how it starts.** The person asks for "一个看我仓库 PR 的看板"; the partner makes it with a
+`github` read and its card; one tap on Let it read and the board is live on every device, refreshed
+each time it opens. A fresh user never meets the word "read": they see what it wants to look at, in
+their words, once.
 
 ## An app that keeps itself current (D1013)
 
@@ -533,7 +582,7 @@ migrates or announces it.
 | The policy (all clients) | `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'` (the Mac: `'self'`, its own scheme); `form-action`, `base-uri`, `frame-src`, `worker-src`, `object-src` none. In the document before anything else, and as a header. |
 | The web and the phone | the page's own policy forbids inline scripts in a `srcdoc` frame, so the home serves the app at `/app-frame/<token>` (a one-app capability, 30 minutes, minted on each open) with the policy and `sandbox allow-scripts allow-forms`: an opaque origin (no cookies, no storage, no reading the page around it), no popups, no top navigation, no modals. The page frames only its own origin (`frame-src 'self'`). The frame talks by `postMessage`; the page takes only messages from that frame, for that app. |
 | The Mac | its own window, 600 wide (D410: a native head with its tile, its name and 「⋯」 (D603: and 修改), the first-open line, and a foot, empty at rest (D603), where the conversation's composer comes up and the change's line is said; the app between them): a web view whose page is someone else's (MyGo's `Untrusted`: no Go methods, no other origin, no window, no download) on `ducter-app://<id>/`, served from Go: `/` the document, `POST /bridge` what it writes or asks, `GET /events` a long poll for what changed elsewhere. |
-| The home | keys are short and printable, data is capped, asks are rate-limited, a frame token is one app's and expires; an app of another partner is never opened. |
+| The home | keys are short and printable, data is capped, asks are rate-limited, a frame token is one app's and expires; an app of another partner is never opened. Reads (D1044) are run by the home only when declared and let, paced and capped; a link opens in the person's browser, never in the frame. |
 
 ## Open like the rest of your apps (D562)
 

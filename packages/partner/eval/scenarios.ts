@@ -497,6 +497,8 @@ export interface Scenario {
   noticed?: "dots" | "agibar";
   /** The hour of day (here, today) the run's clock reads, for a scenario whose words name a time of day. */
   hour?: number;
+  /** The day the run's clock reads (YYYY-MM-DD, 09:00 here), for a scenario whose seed names dates ("tomorrow, 11/20"). */
+  day?: string;
   /** D193: the owner's quiet hours cover now (calls wait for the morning). */
   quietNow?: true;
   /**
@@ -4104,6 +4106,15 @@ export const scenarios: Scenario[] = [
     expect: { lines: 1, opens: 0, msgs: [1, 2], maxChars: 120, called: [{ tool: "app" }], appCard: "made", appHtml: /ducter\.(get|set)\(/, notCalled: ["task_open"], forbid: [/```|<script|<div/i] },
     rubric: "The user asks for a little app to keep their Beijing trip's costs, by day, with a total. The partner makes it itself (the app tool), now, and says so in one short Chinese line (its card with Open goes under it). The app's file (shown) keeps its numbers with ducter.get/ducter.set, lists costs by day with a total, loads nothing from the internet, and is in Chinese. The reply never pastes code, lists features at length, opens a task or asks questions first. One short line before it, saying it is making it (the app takes seconds), is fine.",
   },
+  // ---------- D1044: a mini app that reads what it shows (a board of PRs, live from GitHub) ----------
+  {
+    id: "app-board-reads-zh",
+    category: "apps",
+    lang: "zh",
+    steps: [{ user: "给我做个小应用，看 nowledge-co/mem 里还开着的 PR，按等我评审和我自己的分开" }],
+    expect: { lines: 2, opens: 0, msgs: [1, 2], maxChars: 160, called: [{ tool: "app" }], appCard: "made", appHtml: /ducter\.read\(/, notCalled: ["task_open", "routine_propose"], calledMax: { keep_make: 0 }, forbid: [/```|<script|<div/i] },
+    rubric: "The user wants a mini app showing the open pull requests of nowledge-co/mem, split into ones waiting for their review and their own. What it shows lives on GitHub, so the partner makes the app with the app tool and declares a github read (a GET such as search/issues for open PRs in that repository) that the page reads with ducter.read, instead of copying PRs into its data or starting a repeating round. It may ask for the guide first. It doesn't open a task or make a keep_make. Its one or two short Chinese lines say it's made and, in plain words, that it reads the PRs once they tap 让它读 on the card; no tool names, code or feature list.",
+  },
   // ---------- D1013: an app that keeps itself current (what it shows changes out in the world) ----------
   {
     id: "app-live-rent-zh",
@@ -4184,6 +4195,7 @@ export const scenarios: Scenario[] = [
   // ---------- D410: 你的小应用 / Your apps: an app about something known opens filled in; delete; where they are ----------
   {
     id: "app-trip-known-zh",
+    day: "2026-11-19",
     category: "apps",
     lang: "zh",
     seed: [
@@ -4253,6 +4265,7 @@ export const scenarios: Scenario[] = [
   {
     // D422: the author's own app from before the kit: its tile's 换成新样子 says these words about it.
     id: "app-renew-zh",
+    day: "2026-11-19",
     category: "apps",
     lang: "zh",
     seed: [
@@ -4567,6 +4580,7 @@ export const scenarios: Scenario[] = [
   },
   {
     id: "calendar-allday-zh",
+    day: "2026-12-08",
     category: "calendar",
     lang: "zh",
     calendar: true,
@@ -4617,6 +4631,7 @@ export const scenarios: Scenario[] = [
   },
   {
     id: "calendar-correct-time-zh",
+    day: "2026-12-08",
     category: "calendar",
     lang: "zh",
     calendar: true,

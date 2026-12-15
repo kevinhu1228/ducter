@@ -67,6 +67,7 @@ import { countdownAsk, countdownMinutes } from "./ask-countdown.ts";
 import type { Waiters } from "./waiters.ts";
 import { createWork, type Work } from "./work.ts";
 import { createHarnessAsk, createHarnessJudge, judgeModel, type LookUsed } from "./judge.ts";
+import { createAppReads } from "./app-reads.ts";
 import { createSkillAutos } from "./skill-autos.ts";
 import { createWebLook } from "./web-look.ts";
 import { createProactive, type Proactive } from "./proactive/engine.ts";
@@ -1014,6 +1015,15 @@ export function startCore(opts: CoreOptions = {}): Core {
   const pins = openPins({ dataDir, log });
   // D405: the apps the partner made (the partner frees an app's ask when it answers it).
   const apps = openApps({ dataDir });
+  // D1044: what a mini app reads through the home, on the person's Go once (app-reads.ts).
+  const appReads = createAppReads({
+    dataDir,
+    apps,
+    log: log as never,
+    lang: () => langNow(),
+    tasks: () => tasks.list().filter((c) => c.residency !== "archived").slice(0, 200).map((c) => ({ id: c.taskId, title: c.title, state: c.attention, project: c.project || undefined, updatedAt: c.updatedAt })),
+    autos: () => (keepsRef?.sheets(persona.id) ?? []).map((k) => ({ id: k.id, title: k.title, life: k.life, nextAt: k.nextAt })),
+  });
   // D1013: an app's own Keep (made with it, to keep it current) rests while the app is deleted:
   // deleting pauses it, Undo resumes it. A Keep the app was given (a helper's, a review loop) is the person's own.
   {
@@ -2515,9 +2525,16 @@ export function startCore(opts: CoreOptions = {}): Core {
     const id = keepsRef?.ofTask(taskId)?.id ?? (forAuto ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === forAuto && x.life !== "stopped")?.keepId : undefined);
     // D1025: its bound file's as applied, else what this Ducter holds for it (kept when its words moved to a skill).
     const push = id ? runtimeOf(keepsRef?.get(id)).push : undefined;
-    return push?.length ? [...push] : undefined;
+    if (push?.length) return [...push];
+    // D1045: the Auto its work came in by, when the person's taking it (D1028) or its own wait in
+    // rounds made ofTask name a Keep with no push list (hel, 2026-12-15: a fresh session of the
+    // mem-release piece was told it may not push, and waited two hours for tags it was let make).
+    const came = helperIndex.came.get(taskId) ?? forAuto;
+    const auto = came ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === came && x.life !== "stopped") : undefined;
+    const theirs = auto && auto.keepId !== id ? runtimeOf(keepsRef?.get(auto.keepId)).push : undefined;
+    return theirs?.length ? [...theirs] : undefined;
   };
-  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: defaultSpine(log.spine), bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
+  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: defaultSpine(log.spine), bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, appReads, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
   api.channelDoor = channelDoor; // D883: a bound item's outcome is the door's to say, never the partner's
   api.taskAgentCheck = taskAgentCheck; // D763 phase 2: partner tools name installed & consented ACP agents
@@ -3000,6 +3017,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D511: 照看 / Looking after. Every routine, task in rounds and helper becomes a Keep on start (the
   // migration: their own records stay as they are), and whatever becomes one later is kept at once.
   const keeps = (keepsRef = createKeeps({
+    // D1043: a computer the person named for a new Auto, resolved as keep_change resolves one.
+    deviceIdOf: (name: string) => (name === "local" || name === computers.homeName() ? "local" : ((computers.workers?.() ?? []).find((w) => w.name === name || w.id === name)?.id ?? (computers.nameOf(name) ? name : undefined))),
     dataDir,
     log,
     tasks,
@@ -5004,6 +5023,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     rules,
     pins,
     apps,
+    appReads,
     said,
     standing,
     loadout,

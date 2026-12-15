@@ -178,6 +178,12 @@ export function onAppsFrame(f: ServerFrame): boolean {
     post({ t: "data", key: f.key, value: f.value, by: f.by });
     return true;
   }
+  if (f.t === "app_read_result") {
+    // D1044: a read's answer, to the open app that asked for it.
+    const o = AP.open;
+    if (o?.id === f.id) post({ t: "readResult", ref: f.ref, ok: f.ok, value: f.value, why: f.why, message: f.message, at: f.at });
+    return true;
+  }
   if (f.t === "app_ask_refused") {
     const o = AP.open;
     if (o?.id === f.id && o.asks.delete(f.ref)) post({ t: "refused", ref: f.ref, why: f.why });
@@ -210,6 +216,9 @@ function onMessage(e: MessageEvent) {
   } else if (m.t === "ask" && typeof m.ref === "string") {
     o.asks.add(m.ref);
     A.send({ t: "app_ask", id: o.id, text: String(m.text ?? ""), ref: m.ref });
+  } else if (m.t === "read" && typeof m.ref === "string") {
+    // D1044: ducter.read(name): the home runs one of its declared reads, on the person's Go.
+    A.send({ t: "app_read", id: o.id, name: String((m as { name?: unknown }).name ?? "").slice(0, 40), ref: m.ref.slice(0, 40) });
   } else if (m.t === "compose") {
     // D603: / or ⌘L inside the app (not in one of its fields): the composer comes up.
     composeApp();
@@ -252,6 +261,8 @@ function onMessage(e: MessageEvent) {
     shown.set(o.id, times);
     if (!appShowPace(times, Date.now())) return;
     const back = o.id;
+    // D1044: a link in the app opens in the person's own browser, never in the app's frame.
+    if ("url" in show) return void window.open(show.url, "_blank", "noopener,noreferrer");
     if ("draft" in show) return appHooks.showDraft?.(show.draft, () => openApp(back));
     // D1012: a task's page, only if there is such a task; read-only, the app hears nothing back.
     if ("taskId" in show) return void (A.S.tasks.get(show.taskId) && ((A.sheet = null), A.go({ name: "task", id: show.taskId })));

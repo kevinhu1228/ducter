@@ -22,11 +22,11 @@ test("the words a person would see from its data: names, not ids, keys, dates or
   expect(appDataWords({ feeds: [{ id: "f1", time: "06:10", ml: 120, date: "2026-12-11", note: "左边先喂" }], cat: "food", prs: [{ repo: "wey-gu/ducter#412", title: "Compaction cut" }] })).toEqual(["左边先喂", "Compaction cut"]);
 });
 
-test("the lint: the kit redrawn, facts joined with ·; one kit tweak and a · in CSS or a comment pass", () => {
-  const redrawn = `<main class="k-app"></main><style>.k-app{font:15px system-ui}.k-sum{background:#fff}.k-row,.k-chip{border:0}</style>`;
+// D1044 (Ducter Mini Apps): the kit is the default, never a cage: an app may restyle it in Ducter's tokens.
+test("the lint: restyling the kit is the app's own; facts joined with · still are not; a · in CSS or a comment passes", () => {
+  const redrawn = `<main class="k-app"></main><style>.k-app{font:15px system-ui}.k-sum{background:var(--d-card)}.k-row,.k-chip{border:0}</style>`;
   expect(appKitRedrawn(redrawn)).toEqual(["k-app", "k-sum", "k-row", "k-chip"]);
-  expect(appLint(redrawn).some((x) => /redraws the kit/.test(x))).toBe(true);
-  expect(appLint(`<main class="k-app"></main><style>.k-sum-value{color:var(--d-good)}.mine{gap:4px}</style>`).some((x) => /redraws the kit/.test(x))).toBe(false);
+  expect(appLint(redrawn).some((x) => /redraws the kit/.test(x))).toBe(false);
   expect(appLint(`<main class="k-app"></main><script>el.textContent = p.repo + ' · ' + p.title;</script>`).some((x) => /joins facts/.test(x))).toBe(true);
   expect(appLint(`<main class="k-app"></main><style>.a::after{content:" · "}</style><script>// a · b\n</script>`).some((x) => /joins facts/.test(x))).toBe(false);
 });

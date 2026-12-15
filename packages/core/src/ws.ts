@@ -169,6 +169,8 @@ export interface WsDeps {
   pins?: import("./pins.ts").PinsStore;
   /** D405: 小应用 / Apps (apps.ts); absent in tests that don't need them. */
   apps?: import("./apps.ts").AppsStore;
+  /** D1044: what a mini app reads through the home (ducter.read). */
+  appReads?: import("./app-reads.ts").AppReads;
   loadout?: Loadout;
   /** D390: each agent's live models (models.ts, D202): the partner's on the home, for Settings › Partner; absent in tests that don't need it. */
   models?: import("./models.ts").ModelCatalog;
@@ -1914,6 +1916,16 @@ export function createWsHandler(deps: WsDeps) {
         deps.apps.asked(id, ref);
         logUserMessage(log, decisions, { text, app: { id, name: m!.name, ask: ref } });
         return;
+      }
+      case "app_read": {
+        // D1044: ducter.read(name): one of the app's declared reads, run by the home on the person's Go.
+        if (!deps.apps) throw new Error("apps are not available");
+        const id = String(f.id ?? "");
+        const ref = String(f.ref ?? "").slice(0, 40);
+        const m = deps.apps.get(id);
+        if (!m || m.persona !== appsPersona() || !deps.appReads) return send(ws, { t: "app_read_result", id, ref, ok: false, why: "gone" });
+        const r = await deps.appReads.read(id, String(f.name ?? "").slice(0, 40));
+        return send(ws, r.ok ? { t: "app_read_result", id, ref, ok: true, value: r.value, at: r.at } : { t: "app_read_result", id, ref, ok: false, why: r.why, ...(r.message ? { message: r.message } : {}) });
       }
       case "app_back": {
         if (!deps.apps) throw new Error("apps are not available");

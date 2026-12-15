@@ -397,7 +397,7 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    `nowledge-co/mem refs/tags/v*-rc*`; each pattern under `refs/heads/` or `refs/tags/`, a literal part
    before any `*`, `*` within one segment only, never `main`, `master`, `trunk` or `develop`; held the
    same for `git push` and for a ref or release tag written through gh, `system.md`; an entry
-   added does more and waits for the owner's Go, one removed does less). A runtime reads only its own
+   added does more and waits for the owner's Go, one removed does less; D1045: "its own tasks" includes a piece that came in by the Auto and became the person's, or waits in rounds with a Keep of its own). A runtime reads only its own
    block and skips every other block whole. Every line, inside any block, still passes the secret check
    (SPEC §8).
 4. **`runs-on` names a person's runtime, never a computer: `[<runtime>:]<owner>[/<instance>]`.** One

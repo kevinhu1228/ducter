@@ -43,7 +43,7 @@ var enConventions = Table{
 	"menu.zoom.out":     "Zoom Out",
 	"menu.help.keys":    "Keyboard Shortcuts",
 	"menu.speech":       "Speech",
-	"menu.view.apps":    "Your Apps",
+	"menu.view.apps":    "Your Mini Apps",
 	"menu.float":        "Mini Window",
 	"menu.fullscreen":   "Enter Full Screen",
 	"menu.fullscreen.x": "Exit Full Screen",

@@ -419,7 +419,7 @@ describe("#276 part 2: the words and the shared pieces", () => {
       expect(appWords.en[k]).toBeTruthy();
     }
     expect(appWords.zh["apps.empty.composer"]).toBe("说说你想要的小应用");
-    expect(appWords.en["apps.empty.composer"]).toBe("Describe your own app");
+    expect(appWords.en["apps.empty.composer"]).toBe("Describe your own mini app");
     expect(appWords.zh["apps.empty.composer.about"]).toBe("比如「记一下这个月的花销」");
     expect(appWords.en["apps.empty.composer.about"]).toBe("For example, “keep track of this month's spending”");
     // D161: one send word, reused, never a second.

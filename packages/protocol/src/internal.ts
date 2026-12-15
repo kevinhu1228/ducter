@@ -520,10 +520,12 @@ export interface CoreApi {
     /** D407: the routine task that keeps the app current. */
     give?(id: string, task: import("./apps.ts").AppTask | undefined): boolean;
     /** D422: a new mark for an app the partner changes. */
-    set?(id: string, c: { icon?: import("./apps.ts").AppIcon }): { ok: boolean };
+    set?(id: string, c: { icon?: import("./apps.ts").AppIcon; reads?: import("./apps.ts").AppRead[] }): { ok: boolean };
     /** D990: the bar, checked as the person's device would open it: findings for the partner to fix. */
     check?(id: string, o?: { lang?: string }): Promise<string[]>;
   };
+  /** D1044: after an app's reads were set, the card that asks the person's Go for them. */
+  appReads?: { consider(appId: string): void; waiting(appId: string): boolean };
 }
 
 /** D380: what a quick web look came back with: typed and clipped by Ducter, never page text. */

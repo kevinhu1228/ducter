@@ -328,6 +328,18 @@ type AppsFrame struct {
 	By    string          `json:"by,omitempty"`
 	Ref   string          `json:"ref,omitempty"`
 	Why   string          `json:"why,omitempty"`
+	// D1044: app_read_result: whether the read went, and its message when it didn't.
+	OK      bool   `json:"ok,omitempty"`
+	Message string `json:"message,omitempty"`
+	At      string `json:"at,omitempty"`
+}
+
+// AppReadReq (D1044) is ducter.read(name): one of the app's declared reads, run by the home.
+type AppReadReq struct {
+	T    string `json:"t"` // app_read
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Ref  string `json:"ref"`
 }
 
 // decodeApps reads the apps frames on their own.

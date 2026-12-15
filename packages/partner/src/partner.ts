@@ -50,6 +50,7 @@
 //   state.json keeps the session id, last activity, and the highest trigger seq a finished
 //   turn covered. On start, triggers after that seq (a turn cut off by the restart, or events
 //   that arrived while down) are queued again; user messages that already got a reply are not.
+import { APP_GUIDE } from "./app-guide.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
@@ -91,7 +92,7 @@ import { parseRich, RICH_LIMITS, wordsOnly, type RichUi } from "../../protocol/s
 import { picksView, type PicksView } from "../../protocol/src/picks.ts";
 import { MADE_KINDS, type MadeItem, type MadeKind, type MadeQuery } from "../../protocol/src/made.ts";
 import { PINS_MAX, type PinView } from "../../protocol/src/pins.ts";
-import { APP_ICONS, appLint, appTasks, type AppCard, type AppIcon, type AppMeta } from "../../protocol/src/apps.ts";
+import { APP_ICONS, appLint, appReads, appTasks, type AppCard, type AppIcon, type AppMeta } from "../../protocol/src/apps.ts";
 import type { KeepCard } from "../../protocol/src/keeps.ts";
 import type { PastForkInput, PastItem, PastQuery, PastStep } from "../../protocol/src/past.ts";
 
@@ -4045,7 +4046,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "keep_make",
-      "Ducter looks after something from now on, once: a time (\"每周一 9 点给我周报\", a fare each morning) or an address their other agents hand one kind of work to (a helper: issues, mail, PRs; a \"loop agent\" in Bridge), or both. The user sees it under Auto. On at once: rounds only read and draft, anything outward waits for their Go. title (short, their language), said (their words, verbatim), brief (what each round does, self-contained), at/address, until (the goal that ends it), speaks (when it speaks), in their words. pr: owner/repo#n if about one PR or issue (one already on it is returned). Then one short line, 好，我来照看：… / Done, I'll look after it: …; its card shows the rest.",
+      "Ducter looks after something from now on, once: a clock (\"每周一 9 点给我周报\"), a rhythm (\"每 30 分钟一轮\": minutes or hours, window for its hours), or an address their agents hand one kind of work to (a helper; a \"loop agent\" in Bridge), or address and clock. The wake is how often it works; a report time is speaks. Under Auto, on at once: rounds only read and draft, anything outward waits for their Go. title (short, their language), said (verbatim), brief (each round, self-contained), at/address, computer (if named), until (its end), speaks, in their words. pr: owner/repo#n if about one PR or issue.",
       {
         type: "object",
         properties: {
@@ -4055,10 +4056,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           at: {
             type: "object",
             description: "when it wakes, on the user's clock",
-            properties: { every: { type: "string", enum: ["day", "weekday", "week", "month", "hours", "once"] }, time: { type: "string", description: "09:00" }, days: { type: "array", items: { type: "number" }, description: "week: 0 = Sunday" }, dayOfMonth: { type: "number" }, hours: { type: "number" }, date: { type: "string", description: "once: 2026-12-01" } },
+            properties: { every: { type: "string", enum: ["day", "weekday", "week", "month", "hours", "minutes", "once"] }, time: { type: "string", description: "09:00" }, days: { type: "array", items: { type: "number" }, description: "week: 0 = Sunday" }, dayOfMonth: { type: "number" }, hours: { type: "number" }, minutes: { type: "number" }, window: { type: "object", description: "09:00–19:00", properties: { from: { type: "string" }, to: { type: "string" } } }, date: { type: "string", description: "once: 2026-12-01" } },
             required: ["every", "time"],
           },
           address: { type: "boolean", description: "their agents hand it work through Bridge; with at, also that clock" },
+          computer: { type: "string", description: "as [devices] names it" },
           at_does: { type: "string", description: "with address and at: that round's work" },
           inbox: { type: "string", description: "with address: the name they gave it (收件地址 expense-claims)" },
           channel: { type: "string", description: "with address: a chat channel they said will feed it" },
@@ -4071,13 +4073,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         },
         required: ["title", "said", "brief"],
       },
-      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown; writes?: unknown }) => {
+      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; minutes?: number; window?: { from?: string; to?: string }; date?: string }; computer?: unknown; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown; writes?: unknown }) => {
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
         const at = a.at && typeof a.at === "object" ? a.at : undefined;
         const address = a.address === true || a.address === "true";
         if (!at && !address) return { ok: false, error: "Give at (when it wakes) or address: true (their agents hand it work)." };
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-        const time = at ? ({ kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? ""), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.dayOfMonth !== undefined ? { dayOfMonth: Number(at.dayOfMonth) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}), ...(at.date ? { date: String(at.date) } : {}) } as const) : undefined;
+        const time = at ? ({ kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? ""), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.dayOfMonth !== undefined ? { dayOfMonth: Number(at.dayOfMonth) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}), ...(at.minutes !== undefined ? { minutes: Number(at.minutes) } : {}), ...(at.window?.from && at.window?.to ? { window: { from: String(at.window.from), to: String(at.window.to) } } : {}), ...(at.date ? { date: String(at.date) } : {}) } as const) : undefined;
         const r = await keeps.make({
           title: str(a.title),
           said: str(a.said),
@@ -4087,6 +4089,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(address && time && str(a.at_does) ? { atDoes: str(a.at_does) } : {}),
           ...(str(a.until) ? { until: str(a.until) } : {}),
           ...(str(a.speaks) ? { speaks: str(a.speaks) } : {}),
+          ...(str(a.computer) ? { computer: str(a.computer) } : {}),
           lookNow: a.look_now === true || a.look_now === "true",
           ...(str(a.pr) ? { pr: str(a.pr) } : {}),
           // D887: the address name they said, and a channel they said will feed it.
@@ -4110,7 +4113,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // D1027: rounds that change code are the person's Go: the card asks it now, beside the receipt.
         const asksWrites = a.writes === true && r.keep.from.kind === "routine" ? await keeps.change(r.keep.keepId, { writes: true }, { by: "partner" }) : undefined;
         const writesNote = asksWrites?.ok && asksWrites.asked ? " Its rounds only read until they tap Let it on the card asking whether it may change code: say so in the same line, never that it already changes code." : "";
-        return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where}${two} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, and nothing the card already shows.${writesNote}` };
+        // D1043: the one line says what will actually happen, so a shape that isn't what they meant is seen at once.
+        const next = r.card.next ? ` Its next round: ${r.card.next} (say it in their zone, as a time).` : "";
+        const ran = r.card.where ? ` It runs on ${r.card.where}.` : "";
+        return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where}${two}${next}${ran} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, that says what will actually happen: when its next round runs, how often after that, and where it reports. If that isn't what they asked for (a rhythm made a clock, a report time made the wake), fix it with keep_change before you say anything.${writesNote}` };
       },
     );
   }
@@ -4135,7 +4141,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "app",
-      "Make or change one of the user's own small apps: one HTML file Ducter keeps in their 你的小应用 / Your apps; they reopen it on any device. Only when they ask for an app, tracker, tool or page to keep (a one-off answer stays a table or list). New: name + html + icon + summary. Change: id + edits [{find, replace}] (exact text; read: true first if unsure) or the whole html. data puts values into its storage (a new one, or when they ask you to fill it). remove: only when they say to delete it, and then at once, with no card (they said it). It opens filled: what they just told you and what you know (a trip on their calendar, what you booked or paid for, a task's numbers) goes into data in the same call (never into the file; it reads them with ducter.get), items you knew with from (\"你的预订\"); name it for that (\"北京出差 11/20–21\"); note one short line of what you filled in. Answer first: the k-sum on top holds the one thing they'd open it for (the total, what's left, the streak), k-sum-next the next thing; then their items; adding last, folded: <details class=\"k-add\"><summary>记一笔</summary>…</details>. The file: inline CSS and JS only, nothing from the internet (no CDN, fetch or URLs), no alert/confirm/localStorage. ducter.get(key) / ducter.set(key, value) (JSON, the same on every device), ducter.onChange(fn); ducter.ask(text) returns your answer as a Promise, only on the user's tap; ducter.summary(text) on every change: its shelf line (\"3 笔，合计 ¥1,698\"). Draw with Ducter's kit, never the system's select, number, date or time input: <main class=\"k-app\">, k-sum (k-sum-label, k-sum-value, k-sum-sub), k-h, k-card, k-list > k-row (k-row-main, k-row-sub, k-row-value), k-chips > button.k-chip[aria-pressed] (a longer list: select.k-select), a tick button.k-check[aria-pressed], a week k-days > button.k-day, input.k-num inputmode=decimal, k-field > label + input.k-input, k-btn / k-btn primary, k-from, k-empty (once: what will list there). Nothing known: the k-sum still says what it will show (<span class=\"k-sum-value k-none\">还没记</span>, never a 0; k-sum-sub what shows there); each fact a span in k-facts, never joined with ·; no delete button on every row (tap a row to change it); colours var(--d-bg|card|sunken|ink|soft|muted|line|accent|good|bad). 360px wide first; the user's language. If [apps] already has one for the same purpose, task or Keep, change that one instead of making a second. task: a repeating task that fills it each round; keep: a Keep's id from [keeps] whose rounds fill it (a helper's work, a review loop); make the app as above (name and html) with task or keep set. snapshot: true when it shows a task's or a Keep's work that is NOT given to it: it says 截至 the time it was read, and your line says plainly it is a snapshot, not kept current. updates: a new app showing what changes out in the world (listings, prices, shows, releases, PRs) gets updates in the same call (at: one wake, when they'd look first; brief: what each look reads, the keys it writes); it then updates itself quietly, first look now. Never for what only they change.",
+      "Make or change one of the user's own mini apps (小应用): one HTML file Ducter keeps in their 你的小应用 / Your mini apps; they reopen it on any device. Only when they ask for an app, tracker, board, tool or page to keep (a one-off answer stays a table or list). guide: true first, once a turn, for how to build one well: a tracker of their own things or a board of things out there, Ducter's kit, reads. New: name + html + icon + summary. Change: id + edits [{find, replace}] (exact text; read: true first if unsure) or the whole html. data puts values into its storage. remove: only when they say to delete it, and then at once, with no card (they said it). It opens filled: what they just told you and what you know (a trip on their calendar, what you booked, a task's numbers) goes into data in the same call (never into the file), items you knew with from (\"你的预订\"); name it for that (\"北京出差 11/20–21\"); note one short line of what you filled in. Your line after: one sentence, made and what you filled in (or, with reads, that it shows them once they tap 让它读), never its features. reads: what it reads live through Ducter by name (ducter.read): github (path, a GET of the API), web (url), mem (query), ducter (what: tasks|autos); a card asks their Go the first time. Links open in their browser. If [apps] already has one for the same purpose, task or Keep, change that one. task: a repeating task that fills it each round; keep: a Keep from [keeps] whose rounds fill it. snapshot: true when it shows a task's or a Keep's work NOT given to it: it says 截至 the time it was read, and your line says it is a snapshot. updates: a new app about what changes out in the world that no read reaches gets updates in the same call (at: one wake; brief: what each look reads, the keys it writes); it updates itself quietly, first look now. Never for what only they change.",
       {
         type: "object",
         properties: {
@@ -4145,6 +4151,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           edits: { type: "array", items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" } }, required: ["find", "replace"] } },
           data: jsonText("Keys to put into its storage (null deletes one)"),
           read: { type: "boolean", description: "Get its file and data back" },
+          guide: { type: "boolean", description: "How to build one well" },
+          reads: { type: "array", items: { type: "object", properties: { name: { type: "string" }, kind: { type: "string", enum: ["github", "web", "mem", "ducter"] }, path: { type: "string" }, url: { type: "string" }, query: { type: "string" }, what: { type: "string", enum: ["tasks", "autos"] } }, required: ["name", "kind"] } },
           icon: { type: "string", enum: [...APP_ICONS], description: "Its mark, by what it's about" },
           summary: { type: "string", description: "Its shelf line, when you fill it" },
           remove: { type: "boolean" },
@@ -4163,14 +4171,26 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           },
         },
       },
-      async (a: { id?: unknown; name?: unknown; html?: unknown; edits?: unknown; data?: unknown; read?: unknown; note?: unknown; task?: unknown; keep?: unknown; snapshot?: unknown; icon?: unknown; summary?: unknown; remove?: unknown; shelf?: unknown; updates?: unknown }) => {
+      async (a: { id?: unknown; name?: unknown; html?: unknown; edits?: unknown; data?: unknown; read?: unknown; guide?: unknown; reads?: unknown; note?: unknown; task?: unknown; keep?: unknown; snapshot?: unknown; icon?: unknown; summary?: unknown; remove?: unknown; shelf?: unknown; updates?: unknown }) => {
         const t = turn;
         if (!t || bridgeOnly(t)) return { ok: false, error: "Only when the user asks, in this turn." };
+        // D1044: how to build one well, asked for once a turn.
+        if (a.guide === true && !a.html && !a.edits && !a.id) return { ok: true, guide: APP_GUIDE };
+        // D1044: its reads, read again here (the model's word is never trusted as is).
+        const readsIn = a.reads === undefined ? undefined : appReads(a.reads);
+        if (readsIn && !readsIn.ok) return { ok: false, error: `reads: ${readsIn.error}` };
+        // D1044: its reads kept with it; a card asks the person's Go for a new list (once per list).
+        const applyReads = (appId: string): string | undefined => {
+          if (!readsIn?.ok) return undefined;
+          apps.set?.(appId, { reads: readsIn.reads });
+          core.appReads?.consider(appId);
+          return readsIn.reads.length && core.appReads?.waiting(appId) ? "A card asks their Go for what it reads; until then each read answers why \"waiting\" (the page says so). Your line says it reads them once they tap Let it read." : undefined;
+        };
         // D410: "我的小应用在哪": the shelf's card under one short line.
         if (a.shelf === true && !a.id && a.html === undefined) {
           t.appShelf = true;
           const n = apps.list(core.persona.id).length;
-          return { ok: true, apps: n, say: n ? "Then one short line (they're all in 你的小应用 / Your apps, at the top); its card opens it. Never list them all." : "They have none yet: one short line that 你的小应用 / Your apps is at the top and offer to make one for what they're doing now." };
+          return { ok: true, apps: n, say: n ? "Then one short line (they're all in 你的小应用 / Your mini apps, at the top); its card opens it. Never list them all." : "They have none yet: one short line that 你的小应用 / Your apps is at the top and offer to make one for what they're doing now." };
         }
         const persona = core.persona.id;
         const id = typeof a.id === "string" ? a.id.trim() : "";
@@ -4254,13 +4274,14 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           const r = apps.make(persona, { name: typeof a.name === "string" ? a.name : "", html, ...(ask ? { ask: (ask.body as Bodies["user_msg"]).text } : {}), ...(note ? { note } : {}), ...(task ? { task: { id: task.taskId, title: task.title } } : {}), ...(keep ? { keep: { id: keep.keepId, title: keep.title } } : {}), ...(a.snapshot === true ? { snapshot: true as const } : {}), ...(seed ? { data: seed } : {}), ...(summary ? { summary } : {}), ...(icon ? { icon } : {}) });
           if (!r.ok) return { ok: false, error: r.error };
           card(t, r.app, "made");
+          const readsNote = applyReads(r.app.id);
           // D1013: it keeps itself current: its own Keep, made with it, whose rounds fill its data.
           const fresh = updates ? await ownKeep(r.app, updates, ask ? (ask.body as Bodies["user_msg"]).text : "") : undefined;
           // D422: its tile needs its mark and its line from the start (the shelf shows both).
           // D990: the bar: the file's rules, then the page itself as a device opens it (it runs, fits, shows its data).
           const seen = (await apps.check?.(r.app.id, { lang: userLang() ?? "en" })) ?? [];
           const lint = [...appLint(html), ...seen, ...(icon ? [] : ["no icon: call again with this id and icon, the mark for what it's about"]), ...(summary || /ducter\.summary\(/.test(html) ? [] : ["no shelf line: call ducter.summary(...) on every change in the file, or give summary"])];
-          return { ok: true, id: r.app.id, ...(fresh ? (fresh.ok ? { updates: fresh.when, updatesNote: `True now: it updates itself ${fresh.when}, and its first look is already running as its own task (open none for it). Your line says both, in your words: when it updates (${fresh.when}) and that the first look is running now. Nothing else: never that it waits for the next time, how long the look takes, that the facts can't be looked up, what it will list, or a question about their words.` } : { updatesFailed: `It was made, but keeping it current didn't take: ${fresh.error} Say it's made and that it doesn't update by itself yet.` }) : {}), ...(r.lifted ? { inData: r.lifted, inDataNote: "The lists you wrote into the file are in its data now under these keys; the file reads them with ducter.get. Fill or change them with data." } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits before you say it's ready. " : "") + (seed ? "Your line says what you already filled in and from where (\"做好了，11/20 的高铁和两晚酒店已经从你的预订里填进去了。\"). " : fresh?.ok ? "" : "It is empty. If you already know things for it (a trip this conversation booked or its calendar has, its costs and dates; a task's numbers), first call again with this id: data (each item with from) and a name for that, then say what you filled in. ") + after };
+          return { ok: true, id: r.app.id, ...(readsNote ? { readsNote } : {}), ...(fresh ? (fresh.ok ? { updates: fresh.when, updatesNote: `True now: it updates itself ${fresh.when}, and its first look is already running as its own task (open none for it). Your line says both, in your words: when it updates (${fresh.when}) and that the first look is running now. Nothing else: never that it waits for the next time, how long the look takes, that the facts can't be looked up, what it will list, or a question about their words.` } : { updatesFailed: `It was made, but keeping it current didn't take: ${fresh.error} Say it's made and that it doesn't update by itself yet.` }) : {}), ...(r.lifted ? { inData: r.lifted, inDataNote: "The lists you wrote into the file are in its data now under these keys; the file reads them with ducter.get. Fill or change them with data." } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits before you say it's ready. " : "") + (seed ? "Your line says what you already filled in and from where (\"做好了，11/20 的高铁和两晚酒店已经从你的预订里填进去了。\"). " : fresh?.ok ? "" : "It is empty. If you already know things for it (a trip this conversation booked or its calendar has, its costs and dates; a task's numbers), first call again with this id: data (each item with from) and a name for that, then say what you filled in. ") + after };
         }
         let changed: AppMeta | undefined;
         let lifted: string[] | undefined;
@@ -4286,11 +4307,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         }
         if (summary) apps.summarize?.(m.id, summary);
         if (icon && icon !== m.icon) apps.set?.(m.id, { icon });
-        if (!changed && !put.length && !task && !keep && !summary && !icon) return { ok: false, error: "Nothing to do: give html, edits, data, a new name, task, keep or read: true." };
+        const readsNote = applyReads(m.id);
+        if (!changed && !put.length && !task && !keep && !summary && !icon && !readsIn) return { ok: false, error: "Nothing to do: give html, edits, data, reads, a new name, task, keep or read: true." };
         // D990: a changed file, or new data, is checked again as a device opens it.
         const seen = changed || (put.length && own(t)) ? ((await apps.check?.(m.id, { lang: userLang() ?? "en" })) ?? []) : [];
         const lint = [...(changed ? appLint(apps.html(m.id) ?? "") : []), ...seen];
-        return { ok: true, id: m.id, ...(changed ? { version: changed.version } : {}), ...(put.length ? { put } : {}), ...(lifted ? { inData: lifted } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits. " : "") + after };
+        return { ok: true, id: m.id, ...(readsNote ? { readsNote } : {}), ...(changed ? { version: changed.version } : {}), ...(put.length ? { put } : {}), ...(lifted ? { inData: lifted } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits. " : "") + after };
       },
     );
   }

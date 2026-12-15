@@ -468,6 +468,8 @@ export interface KeepCard {
   where?: string;
   /** The first round's result, when it ran at once. */
   first?: string;
+  /** D1043: when its next round runs (ISO), for the one line that says what will happen. */
+  next?: string;
   /** The first Keep ever: the one line on where it lives. */
   firstEver?: boolean;
   /** Undone (撤销): the card says so and offers nothing more. */
@@ -559,6 +561,8 @@ export interface KeepMakeInput {
   speaks?: string;
   limits?: string;
   place?: Place;
+  /** D1043: the computer its rounds run on, by the name the person said ("haswell"); the home resolves it. */
+  computer?: string;
   effect?: "read_only" | "drafts";
   /** The first round now (the model's call: a fare has a value today, a weekly report doesn't); a watch always looks once. */
   lookNow?: boolean;
