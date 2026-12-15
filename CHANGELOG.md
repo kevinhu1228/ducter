@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.226 - 2026-12-15
+
+<!-- whats-new
+zh: 在聊天软件线程里回的话，一定送到正在做的任务
+en: Replies in a chat thread always reach the task that's at work
+zh: 手机上长的回答读起来像你自己的话
+en: On the phone, a long answer reads as your own words
+-->
+
+**Autos**
+- A reply in an Auto's chat thread now always reaches its task while the task is still at work. Before, if the task had reported early and carried on, replies there could wait behind its Ready check and never arrive; any that waited now go in together, oldest first.
+
+**Conversation**
+- On the phone, a long answer under a card (your own reply, or a long choice) reads as yours: **You said** on its own line, your words below it, folded after three lines. Short answers stay one line.
+
 ## 0.1.225 - 2026-12-15
 
 <!-- whats-new

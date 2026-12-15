@@ -5494,6 +5494,38 @@ a.btn {
   color: var(--ink-muted);
   text-align: right;
 }
+/* D1041: a long answer reads as the person's own words: 你说 as a small caption on its own line,
+   the words left-aligned in the right-hand block (never ragged on the left), three lines then
+   folded; a tap opens the rest. Same ink and size as the short line: it is still the quiet echo. */
+.askq > .said.said-long {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: start;
+}
+.said-long .said-lead {
+  font-size: var(--xs);
+  font-weight: 600;
+  color: var(--ink-muted);
+  opacity: 0.8;
+}
+.said-long .said-words {
+  all: unset;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  border-radius: var(--r-xs);
+}
+.said-long.open .said-words { -webkit-line-clamp: unset; display: block; }
+
 /* D967: an answer the stand-in gave sits on the partner's side, under its question, at the partner
    side's 14px step in: the answer, their words as a quote, the why, then 为什么 / 撤回 on that edge. */
 .askq > .standin-answered {
