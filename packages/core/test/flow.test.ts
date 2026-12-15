@@ -386,3 +386,20 @@ test("D587: a done made in the person's own turn in the task wakes nobody and sa
   await tick();
   expect((kinds(log, "decision").at(-1)!.body as Bodies["decision"]).direct).toBeUndefined();
 });
+
+// D1050 (hel 2026-12-15): a word sent to a task (the partner's, the stand-in's) settled its push card
+// as "reply": nothing was pushed and the person had no card left to tap. Only their Go takes it.
+test("a word to a task never settles its untrusted push card; an ordinary question it does", async () => {
+  const { log, decisions } = setup();
+  log.append({ stream: "task:tu", origin: "system", kind: "task_open", body: { taskId: "tu", title: "release", project: "", place: { kind: "none" }, harness: "codex", brief: "x", untrusted: { from: ["chat"] } } } as never);
+  report(log, "tu", { state: "needs_input", summary: "PR?", questions: [{ id: "q", text: "Open the website PR?", blocking: true, reversible: true, step: "pr_open", repoDir: "/tmp/x", branch: "b" } as never] });
+  openTask(log, "tp");
+  report(log, "tp", { state: "needs_input", summary: "Which?", questions: [{ id: "q", text: "Which branch?", blocking: true, reversible: true }] });
+  await tick();
+  const card = (t: string) => log.read({ kinds: ["decision"] }).map((e) => e.body as Bodies["decision"]).find((d) => d.taskId === t)!;
+  expect(card("tu").untrusted?.step).toBe("pr_open");
+  decisions.answeredByMessage("tu", "keep the card, don't bypass", "partner");
+  decisions.answeredByMessage("tp", "main", "partner");
+  expect(decisions.isPending(card("tu").decisionId)).toBe(true);
+  expect(decisions.isPending(card("tp").decisionId)).toBe(false);
+});
