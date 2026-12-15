@@ -144,3 +144,20 @@ test("an entry removed applies at once, without an ask", async () => {
   expect(live(core, k.keepId)).toBeUndefined();
   expect(core.pushAllowFor?.("item1")).toBeUndefined();
 });
+
+// D1045 (hel, 2026-12-15): the mem-release piece was answered in Ducter, so it became the person's
+// (D1028), and its wait in rounds gave it a loop Keep of its own: ofTask then named that Keep, its
+// fresh session's brief carried no push list, and it waited two hours for tags it was let make.
+test("an Auto's piece the person took, waiting in rounds, keeps the Auto's push list", async () => {
+  const { core, k } = await started();
+  const helperId = (k.from as { helperId: string }).helperId;
+  core.log.append({ stream: "task:t_piece", origin: "partner", kind: "task_open", body: { taskId: "t_piece", title: "rc .139 then GA", project: "", place: { kind: "none" }, harness: "codex", brief: "x" } } as never);
+  core.log.append({ stream: "channel", origin: "task", kind: "bridge_msg", body: { direction: "out", messageId: "m-piece", helper: helperId, taskId: "t_piece", text: "Taken", state: "sent" } } as never);
+  core.log.append({ stream: "task:t_piece", origin: "user", kind: "task_owner", body: { taskId: "t_piece", owner: "person" } } as never);
+  core.log.append({ stream: "task:t_piece", origin: "task", kind: "task_loop", body: { taskId: "t_piece", state: "on", reason: "wait for the tags", since: new Date(START).toISOString(), by: "rounds", rhythmBy: "task", everyMs: 600_000 } } as never);
+  await flush();
+  expect(core.keeps!.ofTask("t_piece")?.id).not.toBe(k.keepId);
+  expect(core.pushAllowFor?.("t_piece")).toEqual([BRANCH]);
+  // A task that never came in by an Auto still has none.
+  expect(core.pushAllowFor?.("someone-elses")).toBeUndefined();
+});

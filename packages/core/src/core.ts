@@ -2525,7 +2525,14 @@ export function startCore(opts: CoreOptions = {}): Core {
     const id = keepsRef?.ofTask(taskId)?.id ?? (forAuto ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === forAuto && x.life !== "stopped")?.keepId : undefined);
     // D1025: its bound file's as applied, else what this Ducter holds for it (kept when its words moved to a skill).
     const push = id ? runtimeOf(keepsRef?.get(id)).push : undefined;
-    return push?.length ? [...push] : undefined;
+    if (push?.length) return [...push];
+    // D1045: the Auto its work came in by, when the person's taking it (D1028) or its own wait in
+    // rounds made ofTask name a Keep with no push list (hel, 2026-12-15: a fresh session of the
+    // mem-release piece was told it may not push, and waited two hours for tags it was let make).
+    const came = helperIndex.came.get(taskId) ?? forAuto;
+    const auto = came ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === came && x.life !== "stopped") : undefined;
+    const theirs = auto && auto.keepId !== id ? runtimeOf(keepsRef?.get(auto.keepId)).push : undefined;
+    return theirs?.length ? [...theirs] : undefined;
   };
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: defaultSpine(log.spine), bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, appReads, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
