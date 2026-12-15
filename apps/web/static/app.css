@@ -13132,6 +13132,13 @@ button.chip-file {
 .turns .step.earlier-steps .words {
   color: var(--ink-muted);
 }
+/* D1037: a run of steps between the agent's words, folded to one line; opened, its rows sit under it. */
+.turns .step.earlier-steps.run {
+  cursor: pointer;
+}
+.turns .run-in {
+  padding-left: 22px;
+}
 /* D530: the transcript's foot while it works: a hairline, On hand's working pulse, the state in its
    own words and the turn's clock at the right, in the meta line's 12. */
 .work-foot.folded {

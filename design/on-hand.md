@@ -107,7 +107,9 @@ lens did. The peek beside it shows from 1560 while the sidebar shows.
 **The opened task.** Under the title its facts as quiet words, never chips (**来自 Slack #release**,
 **你在 13:48 说的**, the agent, the computer). **现在 / Now** (one sentence in the state's ink, and its one action), then
 **经过 / How it went** (its switch with **每一步** is its only heading): the person's words that started it, each checkpoint and report as a sentence
-with its time, and the steps under each as **跑了 23 条命令，看了 9 个文件**, opening in place. **每一步
+with its time, and the steps under each as **跑了 23 条命令，看了 9 个文件**, opening in place. D1037:
+inside a turn too, live or finished, each run of two or more steps between the agent's words is one
+such line, folded until pressed; a thought, a failure, the live step and a lone step stay their own rows. **每一步
 / Every step** shows the log, kept per device. An Auto's round opens the Auto's page.
 
 **Widths.** Mac 1400: sidebar | board or task (| workbench from 1560, as D244). Mac 1000: the sidebar
