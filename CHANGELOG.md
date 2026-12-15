@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.224 - 2026-12-15
+
+<!-- whats-new
+zh: 任务栏点了就变；新任务可以先记着
+en: The sidebar changes the moment you click; New task can keep an idea for later
+zh: 任务里的命令和读文件收成一行，只看它说的话
+en: In a task, commands and file reads fold to one line, so you read what it says
+-->
+
+**Tasks**
+- Pinning, grouping, folding, dragging and to-dos in the sidebar now change the moment you click, instead of a second or more later. If your computer running Ducter says no, or doesn't answer within a few seconds, the sidebar goes back and says so once. A change made while the connection is down is no longer lost; it goes out when you're back.
+- **New task** is the one way to start something. Its card has **Keep for later**, which puts your words in the sidebar as a to-do without starting anything. Click a to-do and it opens as a new task with its words filled in.
+- In an opened task, the commands and file reads between what the task says fold into one line each, such as **Ran 3 commands**, in a running task too. Tap one to see every step. Its thinking, a step that failed and the step it's on now always show.
+
 ## 0.1.223 - 2026-12-14
 
 <!-- whats-new
