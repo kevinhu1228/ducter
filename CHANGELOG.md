@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.229 - 2026-12-15
+
+<!-- whats-new
+zh: 你在 Auto 的频道里亲自交代的事，它像你自己开的任务一样直接做完
+en: What you ask your own Auto in its channel now runs as your own task
+-->
+
+**Autos**
+- When you ask your own Auto in its chat channel, the work runs as your own task: it pushes and opens pull requests its flow calls for itself, instead of waiting for a confirmation you couldn't see. Requests from other people work as before.
+- A run doesn't wait for something it is meant to make itself (a tag, a pull request); it makes it.
+- When a run has gone quiet for over 20 minutes, its thread says how long, instead of "still on it".
+
 ## 0.1.228 - 2026-12-15
 
 <!-- whats-new
