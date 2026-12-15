@@ -608,6 +608,48 @@ function LeftDraft({ d, text }: { d: DecisionState; text: string }) {
   );
 }
 
+/** D1041: the person's answer, when it is their own words or a choice's words (no named
+ *  question, no sentence of the home's): its caption and the words apart, so a long one can lay
+ *  out as theirs. undefined for every other answered line (those stay one sentence). */
+export function answeredQuote(d: DecisionState, named?: string): string | undefined {
+  const by = d.resolved?.by;
+  if (named || d.where || d.elsewhere || d.resolved?.posted || by === "ended" || by === "default" || by === "said" || by === "standin") return undefined;
+  if (d.resolved?.settled && d.memPlugin) return undefined;
+  if (d.resolved?.signedIn && d.deviceSignIn) return undefined;
+  const opt = d.resolved?.option ?? (d.pending || "go");
+  if (opt === "hold" || (opt === "go" && (d.resolved?.always || d.afterGo))) return undefined;
+  return opt === "reply" ? d.resolved?.text ?? "" : goLabel(d);
+}
+
+/** Display width in Latin-letter units (a CJK character is two). */
+const saidWidth = (s: string) => [...s].reduce((n, ch) => n + (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch) ? 2 : 1), 0);
+/** Past this, the answer is no longer one short line on a phone (390 wide: about 22 CJK characters at 14px in 72%). */
+const SAID_LONG = 40;
+
+/**
+ * D1041: one tiny line on the person's side for a short answer (你说：好，rebase); a long one
+ * (a reply of their own, a long choice) as a quote of theirs: 你说 as its own small caption, the
+ * words left-aligned in the right-hand block, three lines then folded (a tap opens the rest).
+ */
+export function SaidLine({ d, named }: { d: DecisionState; named?: string }) {
+  const [open, setOpen] = useState(false);
+  const words = answeredQuote(d, named);
+  if (words === undefined || saidWidth(words) <= SAID_LONG)
+    return (
+      <div class="said" role="status">
+        {answeredWords(d, named)}
+      </div>
+    );
+  return (
+    <div class={`said said-long${open ? " open" : ""}`} role="status">
+      <span class="said-lead">{t("decision.said.lead")}</span>
+      <button type="button" class="said-words" dir="auto" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {words}
+      </button>
+    </div>
+  );
+}
+
 export function Resolved({ d, named }: { d: DecisionState; named?: string }) {
   // D236: answered by a reply: its words are that bubble, not a line under the question.
   if (d.resolved?.msgSeq) return null;
@@ -1800,9 +1842,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
           {d.resolved?.by === "standin" && d.resolved.standin && !d.takenBack ? (
             <StandInAnswered d={d}>{answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}</StandInAnswered>
           ) : (
-            <div class="said" role="status">
-              {answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}
-            </div>
+            <SaidLine d={d} {...(nameQuestion ? { named: subjectNameOf(d.question, task && title(task) ? title(task) : undefined) } : {})} />
           )}
           {draft.trim() && <LeftDraft d={d} text={draft.trim()} />}
         </>
