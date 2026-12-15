@@ -1415,7 +1415,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   // Log grows, and the first messages each helper took (its week): On hand stands a helper's tasks under it.
   let helpersRef: Helpers | undefined;
   let wsUp = false;
-  const helperIndex = { tasks: new Map<string, string>(), ins: [] as { helper: string; at: number }[], questions: new Set<string>() };
+  // D1039: came is which Auto's inbox each task's work came in by; a task the person took as their
+  // own (D1028) leaves the Auto's items but still runs by its file, so its records stay its.
+  const helperIndex = { tasks: new Map<string, string>(), came: new Map<string, string>(), ins: [] as { helper: string; at: number }[], questions: new Set<string>() };
   const ownedByPerson = new Set<string>();
   const indexHelper = (e: LogEvent) => {
     // D1028: a task the person gave work of their own leaves the helper's items for good, and so
@@ -1429,6 +1431,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     if (e.kind !== "bridge_msg") return;
     const b = e.body as Bodies["bridge_msg"];
     if (!b.helper) return;
+    if (b.direction === "out" && b.taskId && !helperIndex.came.has(b.taskId)) helperIndex.came.set(b.taskId, b.helper);
     if (b.direction === "out" && b.taskId && !ownedByPerson.has(b.taskId)) helperIndex.tasks.set(b.taskId, b.helper);
     // D609: only a question one of the helper's tasks asked makes a reply an answer; a reply under
     // any other old message (its claim, its outcome) is new work.
@@ -4255,10 +4258,17 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D932: a task opened for an Auto reaches its own records folder, as its file names it.
     // D935: an Auto's Ready check lists it too (read only), so the check meets
     // what a round will meet instead of a 403 a round never gets.
+    // D1039: a task can be its Auto's and its own loop's (an Auto's piece that waits in rounds);
+    // the folder is the Auto's, whichever of them ofTask names, never lost to the loop.
     recordsFolder: (id) => {
+      const folderOf = (k: KeepBody | undefined) => (k ? recordsFolderOf({ ...(k.spec?.neo?.records !== undefined ? { records: k.spec.neo.records } : {}), said: k.said }) : undefined);
       const of = keepsRef?.ofTask(id)?.id ?? autoReadyRef?.checkOf(id);
-      const k = of ? keepsRef?.all().find((x) => x.keepId === of) : undefined;
-      return k ? recordsFolderOf({ ...(k.spec?.neo?.records !== undefined ? { records: k.spec.neo.records } : {}), said: k.said }) : undefined;
+      const own = folderOf(of ? keepsRef?.all().find((x) => x.keepId === of) : undefined);
+      if (own) return own;
+      // D1039: the Auto its work came in by, when a loop of its own or the person's taking it (D1028)
+      // made ofTask name something else (hel, 2026-12-15: every ledger call of a release 403'd).
+      const came = helperIndex.came.get(id);
+      return came ? folderOf(keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === came)) : undefined;
     },
     recordsListOnly: (id) => !keepsRef?.ofTask(id) && !!autoReadyRef?.checkOf(id),
     ...(mr?.fetch ? { fetch: mr.fetch } : {}),
