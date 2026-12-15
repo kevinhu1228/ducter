@@ -181,6 +181,9 @@ interface StartCtx {
 }
 
 interface TaskRt {
+  /** D1040: a Ducter tool call this turn failed in the harness's own MCP link (its client gave the
+   *  link up, as Codex does after the home restarts under it): the turn's end parks it for a fresh one. */
+  toolsLost?: boolean;
   id: string;
   persona: string;
   /** D472: a start again is under way (its place asked, its launch not settled): a second 再试一次 is the same one. */
@@ -696,6 +699,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   function logEvent(t: TaskRt, ev: Omit<Bodies["task_event"], "taskId">) {
+    if (ev.role === "tool" && ducterLinkLost(ev.tool)) t.toolsLost = true;
     // D778 (fencing): a move to another agent or computer starts a new session generation.
     if ((ev.raw as { switched?: unknown } | undefined)?.switched) t.gen = (t.gen ?? 0) + 1;
     return core.log.append({ persona: t.persona, stream: stream(t.id), origin: "task", kind: "task_event", body: { taskId: t.id, ...ev } });
@@ -1838,6 +1842,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.stallNoted = false;
       return;
     }
+    // D1040: its link to Ducter's tools is gone (the home restarted under a live session): park it
+    // now, so the next turn resumes the same session in a fresh process with a fresh link.
+    if (t.toolsLost) {
+      t.toolsLost = false;
+      logEvent(t, { role: "system", from: "runner", text: "Ducter's tools were lost in this session; it resumes in a fresh one", raw: { fresh: "tools" } });
+      await park(t);
+    }
     if (reported || rests) {
       t.nudged = false;
       t.stallNoted = false;
@@ -1899,6 +1910,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (!t.nudged) {
       t.nudged = true;
       try {
+        // D1040: parked because its link to Ducter's tools was lost: the nudge resumes it fresh.
+        if (!t.session && t.sessionId) await startSession(t, true);
         await sendTurn(t, NUDGE, "runner");
       } catch (err) {
         logEvent(t, { role: "system", text: `nudge failed: ${preview(String(err), 500)}` });
@@ -4059,4 +4072,16 @@ function remoteCwd(place: Place): string {
   if (place.kind === "repo") return place.worktree ?? place.repoPath;
   if (place.kind === "folder") return place.path;
   return "";
+}
+
+/**
+ * D1040: a Ducter tool call that failed in the harness's own MCP client, not in the tool: the
+ * client gave the link up (Codex's rmcp "Transport send error" after the home restarted under a
+ * live session) and every later call fails the same way until the process is new.
+ */
+export function ducterLinkLost(tool: unknown): boolean {
+  const x = tool as { name?: unknown; output?: unknown; ok?: unknown } | undefined;
+  if (!x || x.ok === true || typeof x.name !== "string" || typeof x.output !== "string") return false;
+  if (!/^(mcp__ducter__|ducter[/.])/.test(x.name)) return false;
+  return /Transport (send )?error|transport (is )?closed|session (has )?expired|tool call failed for `ducter\//i.test(x.output);
 }

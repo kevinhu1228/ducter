@@ -9,6 +9,7 @@ import { scriptedRuntime, type ScriptedTask } from "@botiverse/oar/testing";
 import type { Bodies } from "@ducter/protocol";
 import type { HarnessEvent, HarnessPort, HarnessSession, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { backgroundEnded, createOarHarnessPort, createRunner, NUDGE, registerTaskTools } from "../src/index.ts";
+import { ducterLinkLost } from "../src/runner.ts";
 import { Normalizer } from "../src/normalize.ts";
 import { createFakeCore, waitFor, type FakeCore } from "./fake-core.ts";
 
@@ -359,3 +360,33 @@ class FakePort implements HarnessPort {
     throw new Error("forbidden: available() during task flow");
   }
 }
+
+// D1040 (hel, 2026-12-15): the home restarted under a live Codex session on a worker; Codex's MCP
+// client gave its Ducter link up ("Transport send error"), so report_to_main failed every turn and
+// the runner nudged it again and again. A turn whose Ducter tool call failed in the link itself
+// parks the session; the next input resumes the same session in a fresh process.
+describe("a lost link to Ducter's tools (D1040)", () => {
+  test("the turn's end parks it; the nudge resumes the same session in a fresh one", async () => {
+    const fake = new FakePort();
+    const runner = createRunner(core, { harness: fake, newId: nextId, parkIdleMs: 0 });
+    const card = await runner.openTask({ persona: "p1", title: "Ship 0.10.137 GA", brief: "b" });
+    await runner.whenStarted(card.taskId);
+    const s = fake.sessions[0]!;
+    s.emit({ role: "tool", tool: { name: "mcp__ducter__report_to_main", input: { state: "done" }, ok: false, output: "error: tool call error: tool call failed for `ducter/report_to_main`\n\nCaused by:\n    Transport send error: Transport [codex_rmcp_client::tool_list_changes::ToolListChanges] error" } });
+    s.emit(turnEnd);
+    await waitFor(() => s.closed, "parked after the lost link");
+    expect(taskEvents(card.taskId).some((e) => (e.raw as { fresh?: string } | undefined)?.fresh === "tools")).toBe(true);
+    // The nudge (no report this turn) resumes it: a new process on the same session id.
+    await waitFor(() => fake.sessions.length === 2, "resumed");
+    expect(fake.specs[1]!.resumeSessionId).toBe(s.id);
+    await waitFor(() => fake.sessions[1]!.sent.some((x) => x.text === NUDGE), "the nudge in the fresh session");
+    await runner.dispose();
+  });
+
+  test("a Ducter tool that answered no, or another tool's transport error, parks nothing", async () => {
+    expect(ducterLinkLost({ name: "mcp__ducter__report_to_main", ok: false, output: "That task isn't yours." })).toBe(false);
+    expect(ducterLinkLost({ name: "mcp__github__search", ok: false, output: "Transport send error" })).toBe(false);
+    expect(ducterLinkLost({ name: "mcp__ducter__wait_for", ok: true, output: "Transport send error in your log line" })).toBe(false);
+    expect(ducterLinkLost({ name: "ducter/report_to_main", ok: false, output: "Transport send error: closed" })).toBe(true);
+  });
+});
