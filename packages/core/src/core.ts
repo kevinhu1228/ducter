@@ -2286,6 +2286,11 @@ export function startCore(opts: CoreOptions = {}): Core {
     notice: (chat, text, kind) => channels.post(kind ?? "slack", chat, text),
     onChange: () => channels.setBinding(channelBind),
   }));
+  // D1042: what a bound thread held for a task drains on its own: once at start and every minute,
+  // not only on a hand-off or Ready change (hel, 2026-12-15: sixteen words waited through a restart).
+  const channelBindTimer = process.env.NODE_ENV === "test" ? undefined : setInterval(() => void channelBind.flush().catch(() => {}), 60_000);
+  (channelBindTimer as { unref?: () => void } | undefined)?.unref?.();
+  if (channelBindTimer) setTimeout(() => void channelBind.flush().catch(() => {}), 5_000).unref?.();
   channels.setBinding(channelBind);
   // D893: an Auto's owner connects a Slack channel to it from its page, or by telling the partner.
   const chatGroups: ChatGroups = createChatGroups({
@@ -5148,6 +5153,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       keepSpecsRef?.stop();
       skillAutosRef?.stop();
       if (skillAutosTimer) clearInterval(skillAutosTimer);
+      if (channelBindTimer) clearInterval(channelBindTimer);
       pluginDev.close(); // D741: its folder watch ends with the home
       clearInterval(homeLookTimer);
       clearInterval(agentLook);
