@@ -2337,7 +2337,7 @@ export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabe
         {/* D966: 放下 / Put down in sight for any state it can be put down from (at work, waiting, an
             Auto's round running), never only on 待你处理's cards; undone from the toast. */}
         {!finished(task) && !["dropped", "superseded", "done"].includes(attention(task)) && (
-          <Btn kind="text" size="sm" class="st-drop" label={t("onhand.quiet.drop")} about={title(task)} onClick={() => A.drop(task.id)} />
+          <Btn kind="text" size="sm" class="st-drop" label={A.acting(`task:${task.id}:drop`) ? t("onhand.quiet.drop.busy") : t("onhand.quiet.drop")} busy={A.acting(`task:${task.id}:drop`)} about={title(task)} onClick={() => A.drop(task.id)} />
         )}
       </span>
     </div>

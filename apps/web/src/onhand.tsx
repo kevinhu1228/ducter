@@ -2004,9 +2004,9 @@ const TaskCard = memo(function TaskCard({ task, room, focus, sel }: RowProps) {
           {w && (w.check || w.event) ? (
             <Btn kind="secondary" size="sm" label={t("onhand.quiet.look")} about={title(task)} onClick={() => A.waiterAction(w.waiterId, "look")} />
           ) : (
-            <Btn kind="secondary" size="sm" label={t("onhand.quiet.go")} about={title(task)} onClick={() => A.continueTask(`past:${task.id}:continue`, task.id, t("onhand.quiet.go"))} />
+            <Btn kind="secondary" size="sm" label={A.acting(`past:${task.id}:continue`) ? t("onhand.quiet.go.busy") : t("onhand.quiet.go")} busy={A.acting(`past:${task.id}:continue`)} about={title(task)} onClick={() => A.continueTask(`past:${task.id}:continue`, task.id, t("onhand.quiet.go"))} />
           )}
-          <Btn kind="text" size="sm" label={t("onhand.quiet.drop")} about={title(task)} onClick={() => A.drop(task.id)} />
+          <Btn kind="text" size="sm" label={A.acting(`task:${task.id}:drop`) ? t("onhand.quiet.drop.busy") : t("onhand.quiet.drop")} busy={A.acting(`task:${task.id}:drop`)} about={title(task)} onClick={() => A.drop(task.id)} />
           {joined}
         </span>
       ) : failed && fin ? (

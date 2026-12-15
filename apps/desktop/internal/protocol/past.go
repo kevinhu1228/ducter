@@ -340,6 +340,8 @@ type PastContinue struct {
 	Harness string `json:"harness,omitempty"`
 	Model   string `json:"model,omitempty"`
 	Words   string `json:"words,omitempty"`
+	// ClientID (D1038): the tap's own id; core's action_result echoes it.
+	ClientID string `json:"clientId,omitempty"`
 }
 
 // decodePast reads a past frame on its own: its items are not Autofill's
