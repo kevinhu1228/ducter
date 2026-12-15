@@ -23,6 +23,9 @@ type fixButton struct {
 	label string
 	kind  btnKind
 	do    func()
+	// key and busy (D1038): a fix that goes to the home shows the shared busy control, with busy
+	// as its words, from the tap until the home answers (D715's book), never a still button.
+	key, busy string
 }
 
 // stuckFix is what the partner says about a stuck task, and its fixes.
@@ -64,14 +67,17 @@ func (a *App) stuckFix(task *store.Task) stuckFix {
 	name := a.briefTitle(task.Title())
 	id := task.ID
 	place := task.Place()
-	retry := fixButton{a.L.T("away.retry"), btnSecondary, func() { a.Retry([]string{id}) }}
-	why := fixButton{a.L.T("away.why"), btnText, func() { a.OpenTask(id) }}
+	retry := fixButton{a.L.T("away.retry"), btnSecondary, func() { a.Retry([]string{id}) }, "", ""}
+	why := fixButton{a.L.T("away.why"), btnText, func() { a.OpenTask(id) }, "", ""}
 	goOn := func(label, words string) fixButton {
+		key := "task:" + id + ":continue"
 		return fixButton{label, btnSecondary, func() {
-			a.send(protocol.PastContinue{T: "past_continue", TaskID: id, Words: words})
-		}}
+			if cid, ok := a.actStart(key); ok { // D1038: busy until core's action_result echoes it
+				a.send(protocol.PastContinue{T: "past_continue", TaskID: id, Words: words, ClientID: cid})
+			}
+		}, key, a.L.T("onhand.quiet.go.busy")}
 	}
-	drop := fixButton{a.L.T("onhand.quiet.drop"), btnText, func() { a.DropTask(id) }}
+	drop := fixButton{a.L.T("onhand.quiet.drop"), btnText, func() { a.DropTask(id) }, "task:" + id + ":drop", a.L.T("onhand.quiet.drop.busy")}
 	// 1. It couldn't start where it was to work: the task page's own fixes.
 	if k := task.Cant(); failed && k != nil {
 		// D472: the page's own fixes, the real one first (cant.go);
@@ -82,7 +88,7 @@ func (a *App) stuckFix(task *store.Task) stuckFix {
 				continue
 			}
 			x, k := x, k
-			f.buttons = append(f.buttons, fixButton{x.label, btnSecondary, func() { a.doCantFix(id, k, x) }})
+			f.buttons = append(f.buttons, fixButton{x.label, btnSecondary, func() { a.doCantFix(id, k, x) }, "", ""})
 		}
 		return f
 	}
@@ -101,7 +107,7 @@ func (a *App) stuckFix(task *store.Task) stuckFix {
 				{a.L.T("onhand.brief.signin.go"), btnSecondary, func() {
 					a.agentSetupReq(&d, "login", protocol.AgentSetupReq{Harness: hn})
 					a.OpenDevices()
-				}}, drop}}
+				}, "", ""}, drop}}
 		}
 	}
 	// 3. Its computer went away (never one that said it would sleep: it wakes by itself).
@@ -119,7 +125,7 @@ func (a *App) stuckFix(task *store.Task) stuckFix {
 			for _, ab := range dv.Abilities {
 				if ab.ID == "computer" && ab.Perms != nil && (!ab.Perms.Accessibility || !ab.Perms.Screen) {
 					return stuckFix{kind: "perm", sentence: a.L.T("onhand.brief.perm", name, a.computerName(dev)), line: a.L.T("onhand.stuck.perm", a.computerName(dev)), buttons: []fixButton{
-						{a.L.T("onhand.brief.perm.go"), btnSecondary, func() { a.computerGrant(dev) }}, drop}}
+						{a.L.T("onhand.brief.perm.go"), btnSecondary, func() { a.computerGrant(dev) }, "", ""}, drop}}
 				}
 			}
 		}
@@ -141,7 +147,7 @@ func (a *App) stuckFix(task *store.Task) stuckFix {
 			key = "onhand.stuck.lock"
 		}
 		return stuckFix{kind: "unknown", sentence: a.L.T("onhand.brief.failed", name, a.L.T(key)), line: a.L.T(key), buttons: []fixButton{
-			{a.L.T("away.why"), btnSecondary, func() { a.OpenTask(id) }}, {a.L.T("away.retry"), btnText, func() { a.Retry([]string{id}) }}}}
+			{a.L.T("away.why"), btnSecondary, func() { a.OpenTask(id) }, "", ""}, {a.L.T("away.retry"), btnText, func() { a.Retry([]string{id}) }, "", ""}}}
 	}
 	if failed {
 		return stuckFix{kind: "failed", sentence: a.L.T("onhand.brief.failed", name, said), line: a.L.T("onhand.stuck.failed", said), buttons: []fixButton{retry, why}}
@@ -215,6 +221,10 @@ func (a *App) fixButtons(c *ui.Context, key string, f stuckFix, bg ui.Color, act
 	t := a.T
 	ui.Row(c.Key(key)).Gap(t.S1).Wrap().AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() { // D471: a second fix wraps under the first
 		for _, b := range f.buttons {
+			if b.key != "" && a.actBusy(b.key) {
+				a.actBusyControl(c, b.key, b.busy, b.label, t.ControlSM, bg)
+				continue
+			}
 			if a.button(c, b.label, b.kind, t.ControlSM, bg) {
 				if acted != nil {
 					*acted = true
