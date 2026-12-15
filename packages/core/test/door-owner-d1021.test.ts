@@ -29,3 +29,9 @@ describe("D1021: the owner in a bound channel is the user", () => {
     expect(b).toContain("The user is not in that thread.");
   });
 });
+
+test("D1047: a wait names who acts; a step of this run is done, never waited for", () => {
+  const b = doorBrief(h, msg(true), "wey-gu");
+  expect(b).toContain("name who makes it");
+  expect(b).toContain("it is yours: do it now, never wait for it");
+});

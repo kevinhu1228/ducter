@@ -252,3 +252,25 @@ test("the status post follows the round: a checkpoint's first sentence is its �
   await settle();
   expect(s.posts()).toHaveLength(before + 1);
 });
+
+// D1049 (hel 2026-12-14 22:19–23:36): a power cut took the run's session; the thread heard "还在做…"
+// with the same line four times over 77 minutes. Past 20 minutes of nothing new, it says so.
+test("a run quiet for over 20 minutes that doesn't answer: the thread hears how long, never 'still on it'", async () => {
+  const s = setup({ nudge: "ignores" });
+  const root = await upTo1545(s);
+  const before = s.posts().length;
+  const cp = s.checkpoint(CP2);
+  s.rig.clock.advance(21 * 60_000);
+  await settle();
+  s.rig.sl.inChannel(OWNER, "怎么样了", { thread_ts: root }, RELEASE);
+  await waitFor(() => s.told.length === 2);
+  s.rig.clock.advance(ANSWER_ASK_MS);
+  await waitFor(() => s.nudged.length === 1);
+  await settle();
+  s.rig.clock.advance(ANSWER_SAY_MS + 1000);
+  await waitFor(() => s.posts().length > before);
+  const text = String(s.posts().at(-1)!.text);
+  expect(text).not.toContain("还在做");
+  expect(text).toContain("分钟没有新进展");
+  expect(text).toContain(`（${hm(cp.ts)}）`);
+});

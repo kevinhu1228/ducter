@@ -712,3 +712,19 @@ test("D893: a post's picture opens the Auto's task with it, as a person's own pi
   expect(opened[0]!.media?.map((m) => m.type)).toEqual(["image/png"]);
   expect(opened[0]!.brief).toContain("附了一张图「taxi.png」");
 });
+
+// D1046 (hel, 2026-12-15): the owner asked their own release Auto in its channel; the brief said
+// "that is the user themself" (D1021) but the task was still marked as carrying a chat's words, so
+// its gate refused the tags and the website PR its owner asked for, and it waited for hours.
+test("the owner's own ask in the channel is the user's own task: no untrusted mark; a teammate's stays marked", async () => {
+  const { rig, opened } = setup({ every: true });
+  await rig.linked("slack");
+  rig.sl.inChannel("UWEY", "发 rc .139 然后尽快 ga", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  expect(opened[0]!.untrusted).toBeUndefined();
+  expect(opened[0]!.brief).toContain("that is the user themself, the Auto's owner");
+  rig.sl.inChannel("USTRANGE1", "报销：午饭 120 元", {}, CLAIM);
+  await waitFor(() => opened.length === 2);
+  expect(opened[1]!.untrusted).toEqual({ from: ["chat"] });
+  expect(opened[1]!.brief).toContain("They are not the user");
+});
