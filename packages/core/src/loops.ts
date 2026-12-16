@@ -243,6 +243,14 @@ export function createLoops(o: {
     return (e?.body as Bodies["task_open"] | undefined)?.outside?.ongoing === true;
   };
   const titleOf = (taskId: string) => tasks.get(taskId)?.title ?? taskId;
+  /**
+   * D1059: a loop read from rounds whose wait is now a look (the task moved from its timer to a wait
+   * for something outside) is that task's wait, never rounds (D970), whatever rhythm it kept from
+   * before. hel, 2026-12-16, qhdumntk: rounds every 15 min, then "预检修复 PR #13685 的 Tide 检查结束";
+   * the PR merged, each done re-armed the look, which held at once: woken every 5 min for 6 hours.
+   */
+  const onlyAWait = (b: TaskLoopBody): boolean =>
+    b.state !== "ended" && b.by === "rounds" && !b.at && !!b.look && b.rhythmBy !== "user" && !repeatsIn(briefOf(b.taskId)) && !keepsGoing(b.taskId);
   const lang = (): LangTag => o.lang?.() ?? "en";
   // D805, as routines read it: a 「跟着你的时区」 schedule is never read in the server's zone; it
   // waits for the person's zone (a client's or Settings'), and a home with no zone source keeps defaultZone.
@@ -410,6 +418,8 @@ export function createLoops(o: {
       if (GONE.has(b.attention)) return void end(b.taskId, "user");
       if (s.b.state !== "on") return;
       if (FINISHED.has(b.attention)) {
+        // D1059: a task done while its loop was only its wait is done; the look is never re-armed.
+        if (b.attention !== "failed" && onlyAWait(s.b)) return void end(b.taskId, "wait");
         // Ended by something other than the person (a crashed harness, a confirmed done): the
         // waiters cancel its waits on this same event; the next round comes back right after.
         const failed = b.attention === "failed";
@@ -667,8 +677,7 @@ export function createLoops(o: {
   // the task's own wait stays armed and wakes it as any wait does; its Keep goes (keeps.ts).
   for (const [taskId, s] of loops) {
     const b = s.b;
-    if (b.state === "ended" || b.by !== "rounds" || b.at || !b.look || b.everyMs) continue;
-    if (repeatsIn(briefOf(taskId)) || keepsGoing(taskId)) continue;
+    if (!onlyAWait(b)) continue;
     write(s, { state: "ended", endedBy: "wait" });
     s.endedAt = clock.now();
   }
@@ -696,6 +705,11 @@ export function createLoops(o: {
       const s = loops.get(taskId);
       if (!s || s.b.state !== "on") return false;
       if (s.b.until) return false; // its done means the end condition the person gave holds
+      // D1059: only the task's wait: its done is the task's, and the loop ends quietly (D970 (2)).
+      if (onlyAWait(s.b)) {
+        end(taskId, "wait");
+        return false;
+      }
       if (stopSaid(taskId)) {
         end(taskId, "user");
         return false;
