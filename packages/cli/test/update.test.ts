@@ -2,7 +2,7 @@
 // install): --check --json for agents, and --yes required off a terminal.
 import { afterEach, expect, test } from "bun:test";
 import { parseArgs } from "../src/args.ts";
-import { cmdUpdate, createWorkerUpdater, itemState, lastOutcome, selfReportAfterRestart } from "../src/update.ts";
+import { cmdUpdate, createWorkerUpdater, itemState, lastOutcome, outcomeOnWelcome, selfReportAfterRestart } from "../src/update.ts";
 import { planFile, readPlan, readResult, writePlan, writeResult } from "@ducter/core/src/update.ts";
 import { translator } from "../src/i18n.ts";
 import { ansiStyle } from "../src/doctor.ts";
@@ -232,4 +232,30 @@ test("the helper's own outcome is never overwritten by the worker's", () => {
   selfReportAfterRestart(dataDir.dir, "0.0.4");
   expect(readResult(dataDir.dir)).toMatchObject({ ok: false, rolledBack: true });
   expect(readPlan(planFile(dataDir.dir))).toBeDefined(); // the helper's outcome still to be said
+});
+
+test("a worker's outcome is said once: in its hello, or on the welcome when it was written after the hello", () => {
+  const dataDir = tempDir();
+  stops.push(dataDir.cleanup);
+  const sent: unknown[] = [];
+  const result = { from: "0.0.3", to: "0.0.4", ok: true, at: new Date().toISOString() };
+  const build = () => ({ update: lastOutcome(dataDir.dir, { version: "0.0.4" }) });
+  const welcome = (hello: ReturnType<typeof build>) => outcomeOnWelcome(dataDir.dir, hello, "0.0.4", (f) => sent.push(f));
+
+  // Written between the hello and the welcome: sent up, then not again on a reconnect.
+  const late = build();
+  expect(late.update).toBeUndefined();
+  writeResult(dataDir.dir, result);
+  welcome(late);
+  welcome(late);
+  expect(sent).toEqual([{ t: "update", phase: "done", from: "0.0.3", to: "0.0.4" }]);
+  expect(readResult(dataDir.dir)?.reported).toBe(true);
+
+  // In the hello already: not sent twice, and the next hello no longer carries it.
+  writeResult(dataDir.dir, result);
+  const said = build();
+  expect(said.update).toMatchObject({ phase: "done" });
+  welcome(said);
+  expect(sent).toHaveLength(1);
+  expect(said.update).toBeUndefined();
 });

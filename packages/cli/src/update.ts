@@ -49,6 +49,17 @@ export function lastOutcome(dataDir: string, o: { markReported?: boolean; versio
 }
 
 /**
+ * The main answered the hello: the outcome is said once. One written after the hello was built is
+ * sent up now, never only marked reported; and the hello stops carrying it, so a reconnect during
+ * the next update doesn't say the last one's outcome again.
+ */
+export function outcomeOnWelcome(dataDir: string, hello: { update?: WorkerUpdateFrame }, version: string, send: (f: WorkerUpdateFrame) => void): void {
+  const f = lastOutcome(dataDir, { markReported: true, version });
+  if (f && !hello.update) send(f);
+  delete hello.update;
+}
+
+/**
  * D690 (#280): a Windows worker's helper (the previous binary, `update --finish`) may be taken
  * with the task instance that ended. A restarted worker that reaches its main is healthy, so it
  * writes the outcome itself when a Windows plan names the version running now and nothing the

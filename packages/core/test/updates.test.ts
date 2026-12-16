@@ -7,6 +7,7 @@ import type { DeviceView, ServerFrame } from "@ducter/protocol";
 import { startCore, type Core } from "../src/core.ts";
 import type { DeviceProbes } from "../src/devices.ts";
 import { createReleaseWatch } from "../src/release.ts";
+import { ducterMidUpdate } from "../src/update-all.ts";
 import { createUpdates } from "../src/updates.ts";
 import { readResult, realSys, writeResult, type RunInput, type RunOutcome } from "../src/update.ts";
 import { createWorkerUpdater } from "../../cli/src/update.ts";
@@ -248,6 +249,63 @@ test("a worker updates over its own socket: accepted, each step up the socket, b
     ["vps-2", "restarting"],
     ["vps-2", "done"],
   ]);
+});
+
+// A Mac came back on its target and its hello carried no outcome: its card said restarting for
+// hours, and every agent step there waited for a Ducter update that was long over.
+test("a worker back on its target without its outcome is done, and nothing waits on it (D167)", async () => {
+  const core = boot();
+  await core.release.check(true);
+  const w = core.devices.redeem(core.devices.createCode({ kind: "worker" }).code, { name: "mac-2", platform: "darwin-arm64" }) as { token: string; device: { id: string } };
+  const c = await client(core.url);
+  c.send({ t: "devices" });
+  const join = async (hello: object) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${core.port}/worker`, { headers: { "x-forwarded-for": "203.0.113.9", authorization: `Bearer ${w.token}` } } as any);
+    await new Promise<void>((res) => (ws.onopen = () => res()));
+    stops.push(() => ws.close());
+    ws.send(JSON.stringify({ t: "hello", os: "darwin", arch: "arm64", how: "app", asksApp: true, ...hello }));
+    return ws;
+  };
+  const mine = (f: ServerFrame) => (f.t === "devices" ? (f as Devices).devices.find((d) => d.name === "mac-2") : undefined);
+  const old = await join({ version: "0.0.3", boot: "a" });
+  await c.until((f) => mine(f)?.state === "awake");
+  old.send(JSON.stringify({ t: "update", phase: "restarting", from: "0.0.3", to: "0.0.4" }));
+  await c.until((f) => mine(f)?.update?.phase === "restarting");
+
+  // The old process drops and comes back: still under way.
+  let n = c.frames.length;
+  await join({ version: "0.0.3", boot: "a" });
+  await c.until((f) => mine(f)?.state === "awake", n);
+  expect(steps(core)).toEqual(["restarting"]);
+
+  n = c.frames.length;
+  await join({ version: "0.0.4", boot: "b" });
+  const back = mine(await c.until((f) => mine(f)?.update?.phase === "done", n))!;
+  expect(back.update).toMatchObject({ current: "0.0.4", available: false, from: "0.0.3", to: "0.0.4" });
+  expect(ducterMidUpdate(back)).toBe(false);
+  expect(steps(core)).toEqual(["restarting", "done"]);
+});
+
+test("only a worker that reached its target ends its update: not the version it left, not an older one", () => {
+  const release = createReleaseWatch({ dataDir: tempDir().dir, fetch: feed("0.0.7"), timer: false });
+  const u = createUpdates({ dataDir: tempDir().dir, log: { append: () => ({}) } as any, release, sys: realSys, self: { execPath: "/x", how: "self", arch: "x64", port: 0 }, name: () => "hel", autoEveryMs: 0, resultWatchMs: 0 });
+  stops.push(() => u.stop());
+  const after = (from: string, to: string, v: string, restarted: boolean) => {
+    u.fromWorker("w1", "mac", { t: "update", phase: "restarting", from, to });
+    u.reconnected("w1", "mac", v, { restarted });
+    return u.view("w1", v, "self")?.phase;
+  };
+  expect(after("0.0.5", "0.0.7", "0.0.5", true)).toBe("restarting");
+  expect(after("0.0.5", "0.0.7", "0.0.6", true)).toBe("restarting");
+  expect(after("0.0.5", "0.0.6", "0.0.7", true)).toBe("done"); // past it
+  expect(after("0.0.7", "0.0.5", "0.0.7", false)).toBe("restarting"); // going back, not there yet
+  expect(after("0.0.7", "0.0.5", "0.0.5", true)).toBe("done");
+  expect(after("0.0.7", "0.0.7", "0.0.7", false)).toBe("restarting"); // the same version again
+  expect(after("0.0.7", "0.0.7", "0.0.7", true)).toBe("done");
+  // An outcome already said stands.
+  u.fromWorker("w1", "mac", { t: "update", phase: "failed", from: "0.0.6", to: "0.0.7", reason: "health" });
+  u.reconnected("w1", "mac", "0.0.6", { restarted: true });
+  expect(u.view("w1", "0.0.6", "self")?.phase).toBe("failed");
 });
 
 // D690 (#280): a Windows worker's compiled binary updates itself, so it takes part like a Linux
