@@ -1,6 +1,7 @@
 package views
 
 import (
+	"errors"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -90,6 +91,15 @@ func TestReconnectShots(t *testing.T) {
 					t.Errorf("%s: no long-outage notice: %q", sz, h.tt.Texts())
 				}
 				shoot(h.tt, "2-long-outage"+sz)
+
+				// D1057: the home said it is restarting: the quiet line says so, no notice.
+				a.Linked(client.Connected, nil)
+				a.Receive(protocol.ServerFrame{T: "going_away"})
+				a.Linked(client.Disconnected, errors.New("EOF"))
+				now = now.Add(LongOutage + 15*time.Second)
+				h.tt.Frame()
+				shoot(h.tt, "2b-restarting"+sz)
+				a.restartAt = time.Time{}
 
 				a.Linked(client.Disconnected, &client.GoneError{Reason: "revoked"})
 				h.tt.Frame()

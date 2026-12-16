@@ -159,6 +159,8 @@ export interface ImportSourcesPort {
 }
 
 export interface CoreApi {
+  /** D1057: every client hears the home is stopping on purpose (a restart or an update). */
+  goingAway?(): void;
   log: LogStore;
   tasks: TaskRegistry;
   mcp: McpHub;

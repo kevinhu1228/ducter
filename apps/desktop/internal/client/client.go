@@ -80,16 +80,28 @@ type Options struct {
 	// OffMachine applies the rules for a home on another computer whatever
 	// the address (tests' fake homes listen on loopback).
 	OffMachine bool
+	// DialTimeout overrides the package's DialTimeout for this client (tests).
+	DialTimeout time.Duration
 }
 
 // Waits between tries (D520): 250 ms doubling to RetryCap; after an outage
 // of LongAfter, to LongCap. A home that said this device is gone is asked
 // again only every GoneWait (a pairing or a kick asks at once).
 var (
-	RetryCap  = 5 * time.Second
-	LongAfter = time.Minute
+	RetryCap = 5 * time.Second
+	// D1057: a home's restart or update is a minute or two; only an outage
+	// longer than that slows the tries (it was one minute, so an update on
+	// hel left the app waiting 15 s between tries just as the home came back).
+	LongAfter = 5 * time.Minute
 	LongCap   = 15 * time.Second
-	GoneWait  = time.Minute
+	// DialTimeout bounds one dial (D1057): a dial that hangs (a VPN that drops
+	// packets, a proxy that never answers) is given up and tried again,
+	// never waited on with no end while the app says it is connecting.
+	DialTimeout = 20 * time.Second
+	// BackSoonFor is how long a home that said it is restarting is dialled
+	// every second (D1057); then the usual waits.
+	BackSoonFor = 3 * time.Minute
+	GoneWait    = time.Minute
 )
 
 // Client is a connection that keeps itself up.
@@ -100,6 +112,8 @@ type Client struct {
 	conn *websocket.Conn
 	// kick cuts a reconnect's wait short.
 	kick chan struct{}
+	// backSoon: until then the home said it is restarting (D1057): tries every second.
+	backSoon time.Time
 	// next is when the next attempt starts, while waiting.
 	next time.Time
 	// url and token are what the next attempt dials (Retarget changes them).
@@ -215,6 +229,9 @@ type GoneError struct{ Reason string }
 func (e *GoneError) Error() string        { return ErrUnauthorized.Error() }
 func (e *GoneError) Is(target error) bool { return target == ErrUnauthorized }
 
+// errKicked: a dial cut short by Retry (D1057), dialled again at once.
+var errKicked = errors.New("ducter: dial cut short to try again now")
+
 // ErrRefused means the socket was refused off this machine without the
 // home saying this device is gone: a proxy in front of a home that is
 // restarting (502), or a home that can't be asked. The pairing stays.
@@ -255,6 +272,10 @@ func (c *Client) Run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		if errors.Is(err, errKicked) {
+			backoff = first // Retry pressed while a dial hung: a fresh dial now
+			continue
+		}
 		if time.Since(start) > 10*time.Second {
 			backoff = first // it was up a while: retry soon
 		}
@@ -266,6 +287,9 @@ func (c *Client) Run(ctx context.Context) {
 		ceiling := RetryCap
 		if now.Sub(c.down) > LongAfter {
 			ceiling = LongCap // a long outage: still trying, a little less often
+		}
+		if now.Before(c.backSoon) {
+			ceiling = time.Second // D1057: it said it is restarting: back any second
 		}
 		backoff = min(backoff, ceiling)
 		wait := c.jitter(backoff)
@@ -332,7 +356,35 @@ func (c *Client) session(ctx context.Context) error {
 	if token != "" {
 		cfg.Header.Set("Authorization", "Bearer "+token)
 	}
-	conn, err := cfg.DialContext(ctx)
+	// D1057: the dial has its own limit, and Retry cuts it short (before, a kick was read
+	// only between tries, so pressing Retry during a hung dial did nothing).
+	limit := DialTimeout
+	if c.opt.DialTimeout > 0 {
+		limit = c.opt.DialTimeout
+	}
+	dctx, cancel := context.WithTimeout(ctx, limit)
+	done := make(chan struct{})
+	var kicked bool
+	var kmu sync.Mutex
+	go func() {
+		select {
+		case <-c.kick:
+			kmu.Lock()
+			kicked = true
+			kmu.Unlock()
+			cancel()
+		case <-done:
+		}
+	}()
+	conn, err := cfg.DialContext(dctx)
+	close(done)
+	cancel() // the dial's context ends with the dial; the socket outlives it (x/net/websocket)
+	kmu.Lock()
+	wasKicked := kicked
+	kmu.Unlock()
+	if err != nil && wasKicked {
+		return errKicked
+	}
 	if err != nil {
 		// Off this machine, a refused upgrade may be Ducter's gate saying no,
 		// or a proxy saying the home is away (502 while it restarts): only
@@ -424,6 +476,12 @@ func (c *Client) session(ctx context.Context) error {
 					}
 				}
 			}()
+		}
+		if f.T == "going_away" {
+			// D1057: the home stops on purpose; dial again every second while it comes back.
+			c.mu.Lock()
+			c.backSoon = time.Now().Add(BackSoonFor)
+			c.mu.Unlock()
 		}
 		if c.opt.OnFrame != nil {
 			c.opt.OnFrame(f)

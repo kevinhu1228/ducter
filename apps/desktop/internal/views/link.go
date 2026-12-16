@@ -21,10 +21,11 @@ import (
 type linkState int
 
 const (
-	linkUp   linkState = iota // connected, or still in a launch's quiet first moment
-	linkBack                  // lost a moment ago: the header says it is reconnecting
-	linkLost                  // lost for LongOutage: a notice says what is wrong
-	linkGone                  // the home said this Mac is disconnected: the connect card
+	linkUp      linkState = iota // connected, or still in a launch's quiet first moment
+	linkBack                     // lost a moment ago: the header says it is reconnecting
+	linkLost                     // lost for LongOutage: a notice says what is wrong
+	linkRestart                  // D1057: the home said it is restarting: a quiet line, no notice
+	linkGone                     // the home said this Mac is disconnected: the connect card
 )
 
 // LongOutage is how long a lost link is only said quietly.
@@ -76,6 +77,8 @@ func (a *App) link() linkState {
 		return linkGone
 	case a.downAt.IsZero() || a.Status == client.Connected:
 		return linkUp
+	case !a.restartAt.IsZero() && a.Now().Sub(a.restartAt) < client.BackSoonFor:
+		return linkRestart
 	case a.Now().Sub(a.downAt) >= LongOutage:
 		return linkLost
 	}
@@ -104,6 +107,11 @@ func (a *App) linkWords() string {
 		return a.L.T("conn.reconnecting", a.linkHome())
 	case linkLost:
 		return a.L.T("conn.offline", a.linkHome())
+	case linkRestart:
+		if h := a.homeElsewhere(); h != "" {
+			return a.L.T("conn.restarting", h)
+		}
+		return a.L.T("conn.restarting.local")
 	}
 	return ""
 }
@@ -111,8 +119,12 @@ func (a *App) linkWords() string {
 // linkTick redraws when a quiet loss becomes a long one, so the plain
 // words come on their own.
 func (a *App) linkTick(c *ui.Context) {
-	if a.link() == linkBack {
+	switch a.link() {
+	case linkBack:
 		c.After(LongOutage - a.Now().Sub(a.downAt) + 10*time.Millisecond)
+	case linkRestart:
+		// D1057: past its few minutes a restart that never came back is said plainly.
+		c.After(client.BackSoonFor - a.Now().Sub(a.restartAt) + 10*time.Millisecond)
 	}
 }
 

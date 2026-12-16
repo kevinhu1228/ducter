@@ -246,7 +246,9 @@ type App struct {
 	// link was lost (zero while up); linkTry when the last try began.
 	goneWhy         string
 	downAt, linkTry time.Time
-	conn            connectState
+	// restartAt: when the home last said it is restarting (D1057); a welcome clears it.
+	restartAt time.Time
+	conn      connectState
 	// UseLocal forgets the connection to another computer and starts the
 	// app again on this Mac's own Ducter (set by main).
 	UseLocal func()
@@ -1491,7 +1493,10 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	a.followUserLanguage()
 	a.Local.SetPersonaName(a.S.PersonaName) // D262: the next launch starts with it
 	switch f.T {
+	case "going_away":
+		a.restartAt = a.Now()
 	case "welcome":
+		a.restartAt = time.Time{}
 		if switched {
 			a.switchWelcomed()
 		} else {
