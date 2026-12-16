@@ -581,11 +581,14 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
     },
     async saveThread(th) {
       if (!SAFE_ID.test(th.id)) return { ok: false, reason: "rejected", message: "Not a thread id Ducter writes." };
-      // D822: nmem 0.10.128's `t import` (help, VERIFIED): --messages JSON, --id, -s, --agent-id,
-      // --space, --idempotency-key. Who: the persona's identity; through what: source "ducter"; from
-      // where: the thread id (persona, part and its Log range). Never `t save`, which reads a session file.
+      // D822: `t import` (help, VERIFIED on 0.10.128 and 0.10.139): --messages JSON, --id, -s,
+      // --agent-id, --space. Who: the persona's identity; through what: source "ducter"; from where:
+      // the thread id (persona, part and its Log range). Never `t save`, which reads a session file.
+      // #766: no --idempotency-key: since 0.10.135 it means a checkpointed suffix append and needs
+      // --expected-message-count, so nmem refused every import. A part is one whole thread under its
+      // own stable --id, settled once by the sweep.
       const who = opts.identity?.();
-      const args = ["t", "import", `--title=${th.title}`, `--id=${th.id}`, "-s", "ducter", `--idempotency-key=${th.id}`, `--messages=${JSON.stringify(th.messages)}`];
+      const args = ["t", "import", `--title=${th.title}`, `--id=${th.id}`, "-s", "ducter", `--messages=${JSON.stringify(th.messages)}`];
       if (who) args.push("--agent-id", who.agentId, ...(who.space ? ["--space", who.space] : []));
       const r = await run(args);
       if ("missing" in r || r.code !== 0) {
