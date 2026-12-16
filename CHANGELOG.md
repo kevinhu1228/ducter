@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.231 - 2026-12-16
+
+<!-- whats-new
+zh: 你自己的 agent 交给 Auto 的活，它当成你的事来做
+en: Work your own agent hands to your Auto runs as your own
+-->
+
+**Autos**
+- Work one of your own agents hands to one of your Autos now counts as your own, even when something else woke the same moment, so it can push and open pull requests as you set it up to instead of waiting on a draft forever.
+
+**Servers**
+- `ducter profile` shows where Ducter's time goes on a computer, sampled for a few seconds, without a restart; a slow start now says in its log where its time went.
+
 ## 0.1.230 - 2026-12-16
 
 <!-- whats-new
