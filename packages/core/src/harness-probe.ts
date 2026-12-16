@@ -92,13 +92,17 @@ export function versionIn(out: string): string | undefined {
 /**
  * How a copy was installed, from where its binary really lives (research/42 §5). A desktop app's
  * copy first (never touched), then Homebrew, the agent's own installer, a global npm package; a
- * pnpm, yarn or bun global, or anything else, is unknown and never updated.
+ * pnpm, yarn or bun global, or anything else, is unknown and never updated. Homebrew means a cask
+ * (`/Caskroom/`); a formula under `/Cellar/` is the user's own npm only when it is Node itself
+ * (`node`, `node@22`), whose `lib/node_modules` an `npm -g` fills; any other formula that ships an
+ * npm CLI (`<formula>/<ver>/libexec/lib/node_modules`) belongs to brew, not to the user's npm.
  */
 export function agentHow(h: HarnessId, realPath: string, exists: (p: string) => boolean = existsSync): { how: AgentHow; prefix?: string; app?: string } {
   const ch = HARNESS_FACTS[h].channels.value;
   const p = realPath.replace(/\\/g, "/");
   if (ch.app && ch.app.marks.some((m) => p.includes(m))) return { how: "app", app: ch.app.name };
-  if (/\/(Caskroom|Cellar)\//.test(p)) return ch.cask ? { how: "brew" } : { how: "unknown" };
+  if (/\/Caskroom\//.test(p)) return ch.cask ? { how: "brew" } : { how: "unknown" };
+  if (/\/Cellar\/(?!node(?:@[^/]+)?\/)/.test(p)) return { how: "unknown" };
   const mark = ch.installer?.mark;
   if (mark?.startsWith("file:")) {
     const name = mark.slice(5);
