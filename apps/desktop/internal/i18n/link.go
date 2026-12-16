@@ -7,6 +7,8 @@ package i18n
 var zhLink = Table{
 	"conn.reconnecting":     "正在重新连上 %s…",
 	"conn.offline":          "连不上 %s，正在重试",
+	"conn.restarting":       "%s 上的 Ducter 正在重启，马上回来",
+	"conn.restarting.local": "Ducter 正在重启，马上回来",
 	"conn.lost.title":       "连不上 %s 上的 Ducter",
 	"conn.lost.body":        "%s 开着吗？网络通吗？这里会一直自己重试，一连上就接着来，什么都不会丢。",
 	"conn.lost.title.local": "这台 Mac 上的 Ducter 没有回应",
@@ -21,6 +23,8 @@ var zhLink = Table{
 var enLink = Table{
 	"conn.reconnecting":     "Reconnecting to %s…",
 	"conn.offline":          "Can't reach %s, retrying",
+	"conn.restarting":       "Ducter on %s is restarting, back in a moment",
+	"conn.restarting.local": "Ducter is restarting, back in a moment",
 	"conn.lost.title":       "Can't reach your Ducter on %s",
 	"conn.lost.body":        "Is %s on, and is the network up? This keeps trying by itself and carries on the moment it's back. Nothing is lost.",
 	"conn.lost.title.local": "Ducter on this Mac isn't answering",

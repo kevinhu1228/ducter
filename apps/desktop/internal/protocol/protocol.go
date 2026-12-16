@@ -4796,7 +4796,9 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		// D966: the answer to a sidebar change (ok, or its error in WbError).
 		"sidebar_result",
 		// D1036: the answer to a task_group change that carried its id.
-		"task_group_result":
+		"task_group_result",
+		// D1057: the home is stopping on purpose.
+		"going_away":
 	case "past_result", "past_marked", "outside_adopted", "outside_hidden":
 		return decodePast(data, f)
 	case "past_steps_result", "past_forked":

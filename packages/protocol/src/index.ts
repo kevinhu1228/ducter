@@ -2850,6 +2850,8 @@ export type ServerFrame =
   // D293: the ways to reach the home and its key, right after the welcome and whenever they change.
   | { t: "ways"; ways: ReachWay[]; key?: string; fp?: string }
   | { t: "pong" }
+  /** D1057: the home is stopping on purpose (a restart, an update): clients say so and dial again every second for a few minutes. */
+  | { t: "going_away"; why: "restart" }
   | { t: "ability_result"; device: string; ability: AbilityId; on: boolean; ok: boolean; reason?: AbilityReason; detail?: string }
   | { t: "anywhere_setup_result"; ok: boolean; taskId?: string; step?: AnywhereStepResult; reason?: AnywhereReason | "own_address" | "no_agent" | "running" | "not_home"; detail?: string }
   | { t: "pair_code"; code: string; expiresAt: string; address?: string; link?: string; qr?: string[] }

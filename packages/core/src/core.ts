@@ -5164,6 +5164,10 @@ export function startCore(opts: CoreOptions = {}): Core {
       firstReader.forget();
       outsideReader.forget();
     },
+    /** D1057: every client hears the home is stopping on purpose, before it stops. */
+    goingAway() {
+      ws.broadcast({ t: "going_away", why: "restart" });
+    },
     async stop() {
       handovers.stop(); // D809: the look at handed-over conversations here
       await connectors.stop().catch(() => {}); // D991: plugin servers that stay

@@ -160,6 +160,8 @@ export const backoff = (attempt: number, downFor: number, rand = Math.random) =>
   const base = downFor >= LONG_DOWN ? BACKOFF_LONG : BACKOFF[Math.min(attempt, BACKOFF.length - 1)]!;
   return Math.round(base * (0.8 + 0.4 * rand()));
 };
+/** D1057: how long a home that said it is restarting is dialled every second. */
+export const BACK_SOON_MS = 3 * 60_000;
 const LIVE_EVERY = 15_000;
 const LIVE_DEAD = 45_000;
 /** D543: a socket asked to prove it is alive (coming back, the network back, a message written)
@@ -182,6 +184,8 @@ export const gunzip = (buf: ArrayBuffer): Promise<string> => new Response(new Bl
 
 export class Connection {
   status: ConnStatus = "connecting";
+  /** D1057: until then the home said it is restarting. */
+  backSoon = 0;
   private ws?: WebSocket;
   private outbox: ClientFrame[] = [];
   private welcomed = false;
@@ -383,7 +387,8 @@ export class Connection {
     if (this.stopped) return;
     if (!this.downSince) this.downSince = Date.now();
     this.setStatus(this.attempt === 0 && this.status === "connecting" ? "connecting" : "offline");
-    const wait = backoff(this.attempt++, Date.now() - this.downSince);
+    // D1057: a home that said it is restarting is dialled every second for a few minutes.
+    const wait = Date.now() < this.backSoon ? Math.round(1000 * (0.8 + 0.4 * Math.random())) : backoff(this.attempt++, Date.now() - this.downSince);
     this.nextAt = Date.now() + wait;
     this.timer = setTimeout(() => ((this.nextAt = 0), this.open()), wait);
     if (refused) this.onRefused?.();
@@ -412,6 +417,7 @@ export class Connection {
       this.pings = !!f.ping;
       if (f.ping) this.keepAlive();
     }
+    if (f.t === "going_away") this.backSoon = Date.now() + BACK_SOON_MS;
     if (f.t === "pong") {
       if (this.pingAt) this.answered(Date.now() - this.pingAt), (this.pingAt = 0);
       return;

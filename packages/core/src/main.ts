@@ -265,6 +265,11 @@ export async function main(mods: BootModules = {}) {
     stopping = true;
     console.log(`[ducter] ${sig}: shutting down`);
     const force = setTimeout(() => process.exit(1), 5000);
+    // D1057: the apps say "restarting, back in a moment" and dial again every second, never
+    // "can't reach" with 15 s between tries while the home comes back.
+    try {
+      core.goingAway?.();
+    } catch {}
     memoryWatch?.stop();
     for (const [label, part] of [["partner", partner], ["runner", runner]] as [string, any][]) {
       const t0 = Date.now();
