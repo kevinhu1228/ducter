@@ -33,7 +33,7 @@ import { probeEnv } from "./doctor.ts";
 import { createWorkerAgentUpdater } from "@ducter/core/src/agents.ts";
 import { migrateKeys, readKeys, scrubKeysFromEnv } from "@ducter/protocol/src/keys.ts";
 import { isCompiled } from "./doctor.ts";
-import { createWorkerUpdater, lastOutcome, selfReportAfterRestart, type WorkerUpdater } from "./update.ts";
+import { createWorkerUpdater, lastOutcome, outcomeOnWelcome, selfReportAfterRestart, type WorkerUpdater } from "./update.ts";
 import { EXIT_UPDATE, realSys, updateHow, writeAlive } from "@ducter/core/src/update.ts";
 import { createWorkerBrowse } from "@ducter/core/src/worker-browse.ts";
 import { createPhoneHost } from "@ducter/core/src/android/host.ts";
@@ -434,7 +434,7 @@ export async function cmdWorker(o: {
     // D690 (#280): if the Windows helper was cut off with the old instance, this process is the
     // proof the update took; say it before the hello does.
     selfReportAfterRestart(dataDir, pkg.version);
-    lastOutcome(dataDir, { markReported: true, version: pkg.version });
+    outcomeOnWelcome(dataDir, hello, pkg.version, sendUp);
     // The helper writes the outcome only after it saw alive.json, so after this hello: look for
     // it a while longer and send it up when it comes (D167).
     if (!outcomeWatch) {

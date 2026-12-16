@@ -85,6 +85,11 @@ export interface Updates {
   start(id: string, o?: { to?: string; by?: "user" | "night" }): Promise<{ ok: true } | Fail>;
   /** A worker's update frame (its socket) or the result in its hello. */
   fromWorker(id: string, name: string, f: WorkerUpdateFrame): void;
+  /**
+   * A worker said hello on this version. An update the home still thinks is under way there is over
+   * once it runs the target, also when its outcome never came: the version decides (D167).
+   */
+  reconnected(id: string, name: string, version: string | undefined, o: { restarted: boolean }): void;
   /** Reads the latest release again now. */
   check(): Promise<Release | undefined>;
   /** Devices or Updates and about opened: read it again when the last answer is older than 15 min. */
@@ -374,6 +379,15 @@ export function createUpdates(d: UpdatesDeps): Updates {
     set(id, name, { phase: f.phase, from: f.from, to: f.to, ...(f.progress !== undefined ? { progress: f.progress } : {}), ...(f.reason ? { reason: f.reason } : {}), ...(f.detail ? { detail: f.detail } : {}), ...(f.rolledBack !== undefined ? { rolledBack: f.rolledBack } : {}) }, quiet);
   }
 
+  function reconnected(id: string, name: string, v: string | undefined, o: { restarted: boolean }) {
+    const p = states.get(id);
+    if (!p || !running(id) || !v || !isVersion(v) || compareVersions(v, p.to) < 0) return;
+    // Still on the version it left: a plain reconnect mid-update (the same version installed
+    // again, or an older one asked for) says nothing; only a restart onto the target does.
+    if (v === p.from && !(o.restarted && v === p.to)) return;
+    set(id, name, { phase: "done", from: p.from, to: p.to });
+  }
+
   /** D148 (10): in quiet hours, nothing working, nothing critical: workers first, then the home. */
   async function nightly() {
     const s = d.settings?.();
@@ -396,6 +410,7 @@ export function createUpdates(d: UpdatesDeps): Updates {
     view,
     start,
     fromWorker,
+    reconnected,
     check: () => d.release.check(true),
     freshen,
     sawVersion,
