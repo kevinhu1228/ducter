@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.230 - 2026-12-16
+
+<!-- whats-new
+zh: 换谁来做一打开就有，不再等着看谁能做
+en: Switch who does it opens at once, no more waiting to see who can
+-->
+
+**Tasks**
+- **Switch who does it** opens at once. Ducter checks your computers' agents again behind it and updates the list if anything changed; right after you sign in or install one, it still waits for a fresh look.
+
+**Computers**
+- After Ducter updates itself on another computer, its card no longer stays on restarting when that computer is already back on the new version, and agent updates there no longer wait on it. Thanks @kikko-me.
+
+**Autos**
+- A word you or your partner send to a task no longer closes its push or pull request card by accident; only your own Go takes that step.
+
+**Agents**
+- Ducter now runs on OAR 0.155.1: faster status checks in long sessions, clearer reasons when a Codex update fails, and Antigravity no longer leaves an empty conversation behind when Ducter lists its models.
+
 ## 0.1.229 - 2026-12-15
 
 <!-- whats-new
