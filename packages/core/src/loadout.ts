@@ -34,6 +34,24 @@ export const RULE_HINT_SUFFIX = "_rule_hint";
 
 export type { TaskAgentCheck } from "@ducter/protocol";
 
+/**
+ * The computer explicitly pinned for a place that can otherwise run anywhere.
+ * - `kind: "none"`: `device` is optional (absent = auto), so any non-empty value including
+ *   `"local"` is an explicit pin (e.g. a Keep/routine locked to the home computer).
+ * - `kind: "browser"`: `device` is required in the Place schema and defaults to `"local"` when
+ *   unspecified (`resolvePlace`), so `"local"` on a browser place is only a pin when `bound`
+ *   explicitly names or restricts it.
+ * - `kind: "repo" | "folder"`: fixed to its computer by `fit()` (`elsewhere`), not `pinDevice`.
+ */
+export function pinOf(place?: Place, bound?: TaskBound): string | undefined {
+  if (place && (place.kind === "repo" || place.kind === "folder")) return undefined;
+  if (bound?.only) return bound.only;
+  const d = place?.device?.trim();
+  if (place?.kind === "none") return d || bound?.named || undefined;
+  if (d && d.toLowerCase() !== "local") return d;
+  return bound?.named || undefined;
+}
+
 export interface Loadout {
   /** Who does a new task: the pick and why, "none" with a reason when nobody can, undefined without device info. */
   choose(work: { title: string; brief?: string; place?: Place; harness?: TaskAgentId; model?: string; effort?: string; by?: "you"; needs?: TaskNeeds; workKind?: WorkKind; /** D476: the person's word on where it runs */ bound?: TaskBound; /** D770: whose task it is (its own task default) */ persona?: string; /** D770: a run nobody asked for in the moment (a routine's, a Keep's) */ unattended?: true }): Promise<BodyChoice | { none: string } | undefined>;
@@ -140,12 +158,6 @@ export function createLoadout(o: {
       n.set(d, (n.get(d) ?? 0) + 1);
     }
     return n;
-  };
-  /** A computer the user named in the place (not the home's "local" default), for a place that can go anywhere. */
-  const pinOf = (place?: Place) => {
-    if (!place || place.kind === "repo" || place.kind === "folder") return undefined;
-    const d = place.device?.trim();
-    return d && d !== "local" ? d : undefined;
   };
   /** The AI agents on the device a task runs on (home unless the place names a worker). */
   const harnessesFor = async (device?: string): Promise<DeviceHarness[] | undefined> => {
@@ -298,7 +310,7 @@ export function createLoadout(o: {
       const multi = comps && comps.length > 1 && comps.some((c) => c.harnesses.length);
       const hs = multi ? [] : await harnessesFor(work.place && "device" in work.place ? work.place.device : undefined);
       if (!multi && !hs) return undefined;
-      const pinDevice = pinOf(work.place);
+      const pinDevice = pinOf(work.place, work.bound);
       // One computer: still the ranking's view of it (whether it can browse), with the agents on the place's device.
       const one = !multi && comps?.length === 1 && (comps[0]!.web || comps[0]!.phone) ? [{ ...comps[0]!, harnesses: hs! }] : undefined;
       // D372: the kind of work, as the partner said it, else read from its needs and place.

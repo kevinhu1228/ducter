@@ -99,5 +99,5 @@ export function resolvePlace(
       if (re.test(text)) return { kind: "repo", device: "local", repoPath: path };
     }
   }
-  return { kind: "none" };
+  return explicit?.kind === "none" && device === "local" ? { kind: "none", device: "local" } : { kind: "none" };
 }
