@@ -7327,6 +7327,13 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 |---|---|---|---|
 | D1050 | **Found live (2026-12-15):** the 0.10.139 run's website PR card (step pr_open, a task started from untrusted content) was settled twice as "reply" by a word sent to the task (the stand-in's, then the partner's relaying the author), so nothing was pushed and the author had no card left to tap. A word sent to a task still settles its ordinary questions; it never settles a push or PR card of a marked task (D780): only the person's own Go takes that step, as a key or bring card already stays. | U, L | `packages/core/src/decisions.ts` (`answeredByMessage`), `packages/core/test/flow.test.ts` |
 
+
+## 2026-12-16: who can do it answers at once (D1051)
+
+| # | Decision | Source | Propagated to |
+|---|---|---|---|
+| D1051 | **Found by the author (2026-12-16):** 换谁来做 / Switch who does it sat on 在看谁能做… / Seeing who can do it… for seconds each time, because the home's reading of its agents (installed, signed in, accounts) lasted a minute and then every ask waited for each agent's CLI again. A reading past its minute now answers at once and Ducter reads again behind it, telling the views when anything changed; a refresh (a sign-in, an install, cua set up) still drops it and waits for a fresh one, so a change the person just made is never answered from before it. | U | `packages/core/src/devices.ts` (`local`), `packages/core/test/devices-stale.test.ts` |
+
 ## Superseded
 - **research/79 §6 / channels.md §4: "Not reversible (merges, sends as you) → one sentence and Open in Ducter" in every case.** Superseded by D1033 (2): in the person's own turn, with nothing only Ducter shows, it is answered in the chat.
 - **channels.md §4's implicit rule that a card always goes to the linked chat (the DM).** Superseded by D1033 (1): it goes where the turn started.
