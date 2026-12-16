@@ -106,6 +106,8 @@ export interface SpineStore {
 export interface TaskRegistry {
   get(taskId: string): TaskCard | undefined;
   list(): TaskCard[];
+  /** D1055: the tasks bound to a to-do (all bound ones without a ref), copied alone: never every card copied to find a few. */
+  sourced?(ref?: string): TaskCard[];
   onHand(): OnHand;
   setState(taskId: string, attention: Attention, residency: Residency, reason?: string, cant?: import("./index.ts").CantStart, waitsFor?: string): void; // appends task_state
 }
