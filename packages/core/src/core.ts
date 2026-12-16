@@ -3819,7 +3819,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D809: the conversations handed to Ducter on that computer, as it sees them.
     onHandovers: (id, items) => void handovers.fromWorker(id, items).catch(() => undefined),
     // D227: a worker back after its Ducter restarted: an agent update it no longer runs died with it.
-    onHello: (id, name, hello, o) => (lendRef?.hello(id), agentsRef?.reconnected(id, name, { restarted: o.restarted, running: Array.isArray(hello.agentUpdates) ? hello.agentUpdates : [], harnesses: (hello.harnesses ?? []).map((h) => ({ id: h.id, ...(h.version ? { version: h.version } : {}) })) })),
+    // Its own Ducter's update is judged by the version it came back on, outcome said or not (D167).
+    onHello: (id, name, hello, o) => (lendRef?.hello(id), updatesRef?.reconnected(id, name, hello.version, { restarted: o.restarted }), agentsRef?.reconnected(id, name, { restarted: o.restarted, running: Array.isArray(hello.agentUpdates) ? hello.agentUpdates : [], harnesses: (hello.harnesses ?? []).map((h) => ({ id: h.id, ...(h.version ? { version: h.version } : {}) })) })),
     // A disconnected (revoked) worker still resolves, as a link that is never online: its tasks
     // show 连不上 / Can't reach and new ones are refused, instead of silently running here.
     find: (d) => {

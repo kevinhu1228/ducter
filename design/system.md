@@ -1171,7 +1171,9 @@ worker looks for it for 10 min after it reached its main and sends it up. Agains
 (`judgeResult`): on the target → 回来了; still on the version it started from and not ok →
 没更新成; moved on since (an older attempt's file, the update before this one, the installer run
 again) → nothing, marked `reported`. The home's card also drops a failure whose device no
-longer runs its `from`, and so do both clients (a home older than this rule). The card shows
+longer runs its `from`, and so do both clients (a home older than this rule). A worker that says
+hello on its target ends an update the home still shows under way, outcome said or not
+(`Updates.reconnected`), so nothing waits on a Ducter update that is over. The card shows
 回来了 30 min, a failure 24 h; 没更新成 opens its why, what was seen, and 再试一次 on a tap.
 On a server the file is `<dataDir>/updates/result.json` (`~/.ducter` unless the unit sets
 `DUCTER_DATA_DIR`).
