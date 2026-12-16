@@ -853,7 +853,8 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 		// D702: one toolbar line. 筛选 is one control with a count when anything is on;
 		// 来自 / From is one of its dimensions, never a row of chips of its own. The views sit
 		// beside it; the sort is quiet at the far end, before the way of looking and Find.
-		ui.Row(c.Key("tools-row")).Gap(t.S3).AlignItems(ui.Center).Children(func() {
+		// D1056: the row wraps before anything in it breaks: Find goes to a line of its own.
+		ui.Row(c.Key("tools-row")).Gap(t.S3).Wrap().AlignItems(ui.Center).Children(func() {
 			a.filterChip(c, tableTasks(full), listOn)
 			a.viewsChip(c, tableTasks(full))
 			if here {
@@ -879,12 +880,16 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 				if a.Local.BoardList() {
 					sel = 1
 				}
-				if pick := a.choices(c, "board-mode", a.L.T("onhand.view.label"), []string{a.L.T("onhand.overview"), a.L.T("onhand.list")}, sel); pick >= 0 && pick != sel {
+				// D1056: one line at every width and zoom (List wrapped under Overview at 1.5×).
+				a.ctlKeep = true
+				pick := a.choices(c, "board-mode", a.L.T("onhand.view.label"), []string{a.L.T("onhand.overview"), a.L.T("onhand.list")}, sel)
+				a.ctlKeep = false
+				if pick >= 0 && pick != sel {
 					a.setBoardList(pick == 1)
 				}
 			}
 			if total >= findFrom {
-				ui.Row(c.Key("findbox")).Width(260).Shrink(1).MinWidth(180).Children(func() { find = a.findField(c) })
+				ui.Row(c.Key("findbox")).Width(260).Shrink(1).MinWidth(160).Children(func() { find = a.findField(c) })
 			}
 		})
 	})
