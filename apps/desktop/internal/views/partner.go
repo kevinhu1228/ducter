@@ -286,7 +286,9 @@ func (a *App) choices(c *ui.Context, key, name string, labels []string, sel int)
 		}
 		track.Gap(t.S1).Padding(t.S1).Radius(t.RadiusMD).Background(t.SurfaceSunken).
 			Role(ui.RoleRadioGroup).Label(name).Shrink(1).MinWidth(0)
-		if !stack {
+		if !stack && a.ctlKeep {
+			track.Shrink(0)
+		} else if !stack {
 			track.Wrap()
 			if fixed {
 				// The shared column is the track's width, not a preference to shrink: two

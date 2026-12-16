@@ -590,8 +590,10 @@ export interface KeepChange {
   until?: string;
   speaks?: string;
   limits?: string;
-  /** A new rhythm in minutes (a task in rounds). */
+  /** A new rhythm in minutes (a task in rounds, or a routine's trigger). */
   everyMinutes?: number;
+  /** D1054: with everyMinutes, counted from each round's end. */
+  afterRound?: boolean;
   /** New times on the clock (a Keep on a schedule). */
   at?: Extract<RoutineTrigger, { kind: "time" }>;
   /** D533: the person's own words, edited (their rules change only through a proposal they took). */

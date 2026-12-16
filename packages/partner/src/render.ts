@@ -844,6 +844,8 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
       // D931: an unread pause lifts by itself once its reports were read.
       if (r.news === "read_again") return `[routine running again] "${r.name}" (${r.triggerWords}): Ducter had paused it because its reports went unread; they were read, so it runs on its usual times again by itself. Say so in one short line.`;
       if (r.pauseReason === "unread") return `[routine paused] "${r.name}" (${r.triggerWords}): its reports went unread for 3 days. It runs again by itself as soon as the user reads them; tell them in one line.`;
+      // D1054: its round rested it after a report, as its rules say: the user's go-ahead resumes it.
+      if (r.pauseReason === "rest") return `[routine resting] "${r.name}": a round reported and, as its rules say, it waits for the user's go-ahead. When they give it ("继续", "go on"), resume it with keep_change action resume: its next round starts then. Nothing to say now; the report already reached them.`;
       const why = { failures: "3 runs in a row didn't work", unread: "its reports went unread", budget: "it reached its monthly budget", review: "it is up for review", asked: "asked" }[r.pauseReason ?? "asked"];
       return `[routine paused] "${r.name}" (${r.triggerWords}): ${why}. Only the user can resume it from its card; tell them in one line.`;
     }

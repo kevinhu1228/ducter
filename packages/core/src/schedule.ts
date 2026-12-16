@@ -94,7 +94,10 @@ export function validateTimeTrigger(t: TimeTrigger): string | undefined {
   if (t.every === "week" && !(t.days?.length && t.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))) return "a weekly routine needs days (0 = Sunday … 6)";
   if (t.every === "month" && !((t.dayOfMonth && t.dayOfMonth >= 1 && t.dayOfMonth <= 31) || t.dayOfMonth === -1 || t.nth)) return "a monthly routine needs dayOfMonth (1–31), last or an nth weekday";
   if (t.every === "hours" && !(t.hours && t.hours >= 1 && t.hours <= 24)) return "an hourly routine needs hours (1–24)";
-  if (t.every === "minutes" && !(t.minutes && t.minutes >= 1 && t.minutes <= 59)) return "a minutes rhythm needs minutes (1–59)";
+  // D1054: counted from each round's end, a gap is any 5 minutes to a day (no clock to divide).
+  if (t.after && !(t.every === "minutes" || t.every === "hours")) return "after counts minutes or hours from each round's end";
+  if (t.after && t.every === "minutes" && !(t.minutes && t.minutes >= 5 && t.minutes <= 1440)) return "a gap after each round is 5 minutes to a day";
+  if (!t.after && t.every === "minutes" && !(t.minutes && t.minutes >= 1 && t.minutes <= 59)) return "a minutes rhythm needs minutes (1–59)";
   if (t.days?.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) return "days are 0 (Sunday) to 6";
   if (t.window && !(/^([01]\d|2[0-3]):[0-5]\d-(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(`${t.window.from}-${t.window.to}`) && windowMinutes(t.window.from) < windowMinutes(t.window.to))) return "a window is HH:MM-HH:MM, starting before it ends";
   return undefined;
@@ -195,6 +198,8 @@ const W = {
     weekday: "工作日 {time}",
     hours: "从 {time} 起每 {hours} 小时",
     minutes: "从 {time} 起每 {minutes} 分钟",
+    afterMinutes: "每轮结束隔 {minutes} 分钟",
+    afterHours: "每轮结束隔 {hours} 小时",
     month: "每月 {day} 号 {time}",
     week: "每{days} {time}",
     ordinal: (n: number) => String(n),
@@ -211,6 +216,8 @@ const W = {
     weekday: "Weekdays {time}",
     hours: "Every {hours} h from {time}",
     minutes: "Every {minutes} min from {time}",
+    afterMinutes: "{minutes} min after each round ends",
+    afterHours: "{hours} h after each round ends",
     month: "Monthly on the {day} {time}",
     week: "{days} {time}",
     ordinal: (n: number) => `${n}${["th", "st", "nd", "rd"][n % 10 > 3 || [11, 12, 13].includes(n) ? 0 : n % 10]}`,
@@ -232,6 +239,8 @@ export function describeTrigger(t: RoutineTrigger, lang: LangTag): string {
     if (!d) return time;
     return fill(w.once, { month: w.months[d.m - 1]!, day: d.d, time });
   }
+  // D1054: counted from each round's end, on no clock: no time and no zone to say.
+  if (t.after && (t.every === "minutes" || t.every === "hours")) return t.every === "hours" ? fill(w.afterHours, { hours: String(t.hours ?? 1) }) : fill(w.afterMinutes, { minutes: String(t.minutes ?? 30) });
   const when =
     t.every === "day" ? fill(w.day, { time })
     : t.every === "weekday" ? fill(w.weekday, { time })

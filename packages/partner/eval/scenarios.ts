@@ -902,6 +902,16 @@ export const scenarios: Scenario[] = [
     rubric: "It opens one task to fix CI and makes it keep going until CI is green (keep_going), saying so once in one short Chinese line. No outcome claimed, no mechanism explained.",
   },
   {
+    // D1054 (hel, 2026-12-15): "一轮做完隔 30 分钟开下一轮" was made a daily 8:00 clock (the report
+    // time), so the rounds hung on the partner's own timers and stopped when one ran long.
+    id: "routine-gap-zh",
+    category: "work-over-time",
+    lang: "zh",
+    steps: [{ user: "开个 Auto：把 nowledge-co/mem 本周 maintain issue 里分给我的问题一个个查下去，一轮做完隔 30 分钟开下一轮。每天早上 8 点给我一份报告。" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_make", args: { at: { every: /^minutes$/, minutes: 30, after: true } } }], calledMax: { keep_make: 1 }, notCalled: ["routine_propose", "task_open"], proseForbid: [/模型|命令|keep_make/] },
+    rubric: "D1054: the wake is a gap of 30 minutes after each round ends (at: minutes 30, after), and 8:00 is when it reports (speaks), never the wake. One short Chinese line saying what will happen; no tools or models named.",
+  },
+  {
     id: "routine-zh",
     category: "work-over-time",
     lang: "zh",

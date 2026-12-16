@@ -401,8 +401,23 @@ export function createRoutines(opts: {
   /** How late a missed firing may still run (D114): half its period, at most 12 h. */
   const lateOk = (s: State) => (s.r.trigger.kind === "time" ? Math.min(periodMs(s.r.trigger) / 2, 12 * 3_600_000) : Infinity);
   /** Regular firings after the last scheduled one, up to now (time triggers). */
+  // D1054: a rhythm counted from the end of the last round: due its gap after that round ended
+  // (or after the Auto was made), never while one runs; the round's end arms it.
+  const gapDue = (s: State): number | undefined => {
+    const t = s.r.trigger;
+    if (t.kind !== "time" || !t.after || s.running || s.starting) return undefined;
+    const step = (t.every === "hours" ? (t.hours ?? 1) * 60 : (t.minutes ?? 30)) * 60_000;
+    const ended = s.lastRun && s.lastRun.state !== "started" ? Date.parse(s.lastRun.at) : Date.parse(s.r.createdAt);
+    const due = ended + step;
+    return s.lastScheduled !== undefined && s.lastScheduled >= due ? s.lastScheduled + step : due;
+  };
+
   const missedSince = (s: State) => {
     if (s.r.trigger.kind !== "time") return [];
+    if (s.r.trigger.after) {
+      const due = gapDue(s);
+      return due !== undefined && due <= clock.now() ? [due] : [];
+    }
     return nextFirings(s.r.trigger, s.lastScheduled ?? Date.parse(s.r.createdAt), 50, zoneOf(s.r), Date.parse(s.r.createdAt)).filter((t) => t <= clock.now());
   };
 
@@ -779,7 +794,13 @@ export function createRoutines(opts: {
     if (!cur) return;
     s.running = undefined;
     if (cur.reported) clock.clearTimeout(cur.reported.timer);
-    if (state === "failed") return afterFailure(s, cur, reason ?? "failed", opt);
+    // D1054: a gap after each round starts counting the moment a round ends.
+    const gap = s.r.trigger.kind === "time" && !!s.r.trigger.after;
+    if (state === "failed") {
+      afterFailure(s, cur, reason ?? "failed", opt);
+      if (gap) arm(s);
+      return;
+    }
     run({ routineId: s.r.routineId, runId: cur.runId, scheduledFor: cur.scheduledFor, state, taskId: cur.taskId, tokens: cur.tokens, ...(cur.attempt ? { attempt: cur.attempt } : {}) });
     const patch: Partial<RoutineBody> = noteDone(s, cur.taskId, reportSeq, cur.asked);
     // Per-run budget: 2x what the first run actually cost (D29), stored so its numbers stay
@@ -796,6 +817,7 @@ export function createRoutines(opts: {
       log.append({ stream: `task:${cur.taskId}`, origin: "system", kind: "subject_info", body: { taskId: cur.taskId, text: fill(w.budgetFirst, { name: s.r.name, n: tokensWords(cur.tokens), month: tokensWords(month), cap: tokensWords(cap) }) } });
     }
     if (Object.keys(patch).length) setState(s, patch);
+    if (gap) arm(s);
   }
 
   // ---------- scheduling ----------
@@ -843,11 +865,12 @@ export function createRoutines(opts: {
     if (r.trigger.kind === "time") {
       // A personal trigger waits for the person's zone: never arm 09:00 personal at 09:00 on a
       // server home in UTC. setUserZone (a client's zone) or the guard arms it once it is known.
-      if (r.trigger.zone === "personal" && !zoneKnown()) return;
-      const next = nextFirings(r.trigger, Math.max(clock.now(), s.lastScheduled ?? 0), 1, zoneOf(r), Date.parse(r.createdAt))[0];
+      if (r.trigger.zone === "personal" && !zoneKnown() && !r.trigger.after) return;
+      const next = r.trigger.after ? gapDue(s) : nextFirings(r.trigger, Math.max(clock.now(), s.lastScheduled ?? 0), 1, zoneOf(r), Date.parse(r.createdAt))[0];
       // A firing due again (retry, backoff, catch-up) goes first; regular ones before it fold into it.
       const due = s.pending ? s.pending.at : next;
       if (due === undefined) {
+        if (r.trigger.after) return; // a round is at work: its end arms the next
         // A one-time one whose time is behind it (run, or missed past catching up): it's over.
         if (r.trigger.every === "once" && !s.running && !s.pending) setState(s, { state: "ended" });
         return;
@@ -881,7 +904,7 @@ export function createRoutines(opts: {
   function catchUp(s: State) {
     const r = s.r;
     if (r.trigger.kind !== "time" || r.state !== "active") return;
-    if (r.trigger.zone === "personal" && !zoneKnown()) return;
+    if (r.trigger.zone === "personal" && !zoneKnown() && !r.trigger.after) return;
     const missed = missedSince(s);
     if (!missed.length) return;
     const latest = missed.at(-1)!;
@@ -1296,7 +1319,9 @@ export function createRoutines(opts: {
         // A one-time one with its run behind it has no next time: nothing to arm.
         if (s.r.state !== "active" || s.r.trigger.kind !== "time" || s.r.trigger.every === "once" || s.timer !== undefined) continue;
         // Waiting for the person's zone is not a clock that went missing.
-        if (s.r.trigger.zone === "personal" && !zoneKnown()) continue;
+        if (s.r.trigger.zone === "personal" && !zoneKnown() && !s.r.trigger.after) continue;
+        // D1054: a gap after each round has no clock while a round is at work: its end arms it.
+        if (s.r.trigger.after && (s.running || s.starting)) continue;
         console.warn(`[routines] ${s.r.name}: ${s.starting ? "its run is still opening" : "its clock was not armed"}; armed again`);
         catchUp(s);
         arm(s);
@@ -1490,12 +1515,15 @@ export function createRoutines(opts: {
       s.quiet = undefined;
       s.lastDoneSeq = undefined;
       s.pending = undefined;
+      // D1054: it rested after a report until the person's word: that word is "go on", now.
+      const rested = s.r.pausedBy === "system" && s.r.pauseReason === "rest";
       const reviewAt = s.r.pauseReason === "review" || Date.parse(s.r.reviewAt) <= clock.now() ? iso(clock.now() + REVIEW_DAYS * DAY) : s.r.reviewAt;
       // The person resumed it: whatever kept it from running, they have seen to it.
       setState(s, { state: "active", reviewAt, backoff: undefined, budgetAsked: undefined });
       closeBudgetAsks(id);
       s.lastScheduled = Math.max(s.lastScheduled ?? 0, clock.now());
       arm(s);
+      if (rested) void startRun(s, clock.now()).finally(() => arm(s));
       return true;
     },
     runNow(id) {
@@ -1519,6 +1547,8 @@ export function createRoutines(opts: {
       if (!s || s.r.trigger.kind !== "time" || trigger?.kind !== "time" || !trigger.time || !trigger.every) return false;
       if (s.r.state === "ended" || s.r.state === "dismissed") return false;
       const next = { ...s.r.trigger, ...trigger };
+      // D1054: counted from each round's end only when the new times say so.
+      if (!trigger.after) delete next.after;
       if (validateTimeTrigger(next)) return false;
       disarm(s);
       s.pending = undefined;

@@ -64,6 +64,8 @@ export interface SubjectsDeps {
   tasks: TaskRegistry;
   /** D609's records, read lazily (the store is made after this one at core start). */
   handoffs?: () => { all(): HandoffBody[] } | undefined;
+  /** D1055: whether this task is a round of an Auto (read lazily, as handoffs). */
+  autoRound?: (taskId: string) => boolean;
 }
 
 export function createSubjects(d: SubjectsDeps): Subjects {
@@ -77,10 +79,13 @@ export function createSubjects(d: SubjectsDeps): Subjects {
   // task still watches its earlier PR or wait (2026-12-14: a question continued onto an Auto's
   // finished run was answered in its report and never said). A task's first job keeps D653's rule.
   const jobbed = new Set<string>();
+  /** D1055: tasks a partner's job started or took up (said in a turn, never by a clock). */
+  const partnerOpened = new Set<string>();
   const awaited = new Set<string>();
   const onJob = (e: LogEvent): void => {
     const b = e.body as Bodies["job_status"];
     if (e.origin !== "partner" || !b.taskId) return;
+    partnerOpened.add(b.taskId);
     if (b.state === "running") {
       if (jobbed.has(b.taskId)) awaited.add(b.taskId);
     } else {
@@ -143,14 +148,20 @@ export function createSubjects(d: SubjectsDeps): Subjects {
 
   function startOf(taskId: string, at: string): { key: string; msgSeq: number; title: string; taskId: string } {
     const was = starts.get(taskId);
-    if (was && (was.msgSeq || !openOf(taskId))) return was;
+    // D1055: a round its own clock opened keeps no message until a job of the partner's takes it up.
+    if (was && (was.msgSeq || (!partnerOpened.has(taskId) && d.autoRound?.(taskId)) || !openOf(taskId))) return was;
     const c = tasks.get(taskId);
     const open = openOf(taskId);
     const h = handoffOf(taskId);
     const ref = h ? githubRef(h.item.ref) ?? (h.item.kind === "pr" || h.item.kind === "issue" ? h.item.ref : undefined) : prOf(c);
     const key = subjectKey({ taskId, ...(h ? { handoffKey: h.key } : {}), ...(ref ? { ref } : {}) });
     const title = h?.item.title?.trim() || c?.title || open?.body.title || taskId;
-    const start = { key, msgSeq: open ? startMsg(open.seq, c?.persona) : 0, title, taskId };
+    // D1055 (hel, 2026-12-16): a round an Auto's own clock opened was started by no one's message:
+    // it never hangs under the person's latest one (a later round and another Auto's round sat
+    // under a message about the first). The partner's own line about it carries it. A round the
+    // person asked for (the partner's job) stays under their message; msgSeq 0 is looked at again.
+    const ownClock = !!d.autoRound?.(taskId) && !partnerOpened.has(taskId);
+    const start = { key, msgSeq: open && !ownClock ? startMsg(open.seq, c?.persona) : 0, title, taskId };
     starts.set(taskId, start);
     return start;
   }
@@ -316,7 +327,7 @@ export function createSubjects(d: SubjectsDeps): Subjects {
     return {
       key: s.key,
       // One subject, one place: a helper's card joins the giver's, never moving it to another message.
-      msgSeq: prevCard?.msgSeq ?? s.msgSeq,
+      msgSeq: prevCard?.msgSeq || s.msgSeq, // D1055: a card with no message yet takes the one found later
       title: s.title,
       state,
       line: line || "",

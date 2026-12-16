@@ -506,6 +506,13 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
     // search, the partner's task_find). `get` still answers: the import service must find an
     // existing stream to append to when the source is brought in again.
     list: () => [...cards.values()].filter((c) => !hidden.has(c.taskId)).map(copy),
+    // D1055 (hel, 2026-12-16: 83% of an idle core): the to-dos' look asked "which task is this one
+    // on" once per to-do, each time copying every card; only the bound ones are copied here.
+    sourced: (ref) => {
+      const out: TaskCard[] = [];
+      for (const c of cards.values()) if (c.source && (ref === undefined || c.source.ref === ref) && !hidden.has(c.taskId)) out.push(copy(c));
+      return out;
+    },
     pendingDecisions: (id) => [...(pending.get(id) ?? [])],
     waiters: () => [...waiters.values()].map((w) => ({ ...w })),
     onHand(): OnHand {

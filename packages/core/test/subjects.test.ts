@@ -460,3 +460,36 @@ test("a finished task taken up again for the person: its done is their answer an
   report(log, "run", { state: "done", summary: "有人报过相同报错，但没有同因工单。" });
   expect(woke.length).toBe(first + 1);
 });
+
+// D1055 (hel, 2026-12-16): the person asked for one round of an Auto ("现在就开下一轮"); the next
+// round its clock opened, and another Auto's round, hung under that same message as if it had
+// started them. A clock's round has no message of the person's; the one they asked for keeps it.
+test("an Auto's round opened by its own clock never hangs under the person's latest message", () => {
+  const t = tempDir();
+  const clock = new FakeClock(Date.parse(AT));
+  const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
+  const tasks = createRegistry(log, clock);
+  const rounds = new Set(["asked", "clock1", "clock2"]);
+  const subjects = createSubjects({ log, tasks, autoRound: (id) => rounds.has(id) });
+  log.subscribe((e) => subjects.onEvent(e));
+  cleanups.push(() => {
+    log.close?.();
+    t.cleanup();
+  });
+  const msg = log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "「Mem Vault/App 本周维护」现在就开下一轮。" } });
+  // The round they asked for: the partner's job opens it.
+  openTask(log, "asked", "12月16日 13:10的Mem Vault/App 本周维护");
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j1", text: "13:10 的本周维护", state: "running", taskId: "asked" } });
+  report(log, "asked", { state: "progress", summary: "在查 #14319" });
+  expect(subjects.cardOf("asked")?.msgSeq).toBe(msg.seq);
+  // Two rounds the clocks opened later, with no word from the person between.
+  for (const id of ["clock1", "clock2"]) {
+    openTask(log, id, `${id} round`);
+    report(log, id, { state: "progress", summary: "working" });
+    expect(subjects.cardOf(id)?.msgSeq ?? 0).not.toBe(msg.seq);
+  }
+  // An ordinary task the partner opened still goes under the message that started it.
+  openTask(log, "plain", "修下载按钮");
+  report(log, "plain", { state: "progress", summary: "在看" });
+  expect(subjects.cardOf("plain")?.msgSeq).toBe(msg.seq);
+});

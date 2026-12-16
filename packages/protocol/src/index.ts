@@ -1944,6 +1944,9 @@ export type RoutineTrigger =
       hours?: number; // hours: every n hours
       minutes?: number; // minutes: every n minutes
       window?: { from: string; to: string }; // hours/minutes: the first wake and the last (inclusive)
+      // D1054: hours/minutes counted from the end of the last round ("一轮做完隔 30 分钟"): never
+      // while one runs, however long it takes or waits on the person; `time`/`window`/`days` unused.
+      after?: boolean;
       nth?: { n: 1 | 2 | 3 | 4 | -1; weekday: number }; // month: the nth weekday (-1: the last)
       time: string; // "09:00"
       zone: "personal" | "world"; // personal follows the user; world stays pinned (D29)
@@ -2009,7 +2012,7 @@ export interface RoutineBody {
   createdAt: string;
   reviewAt: string; // 30 days after it starts; then it asks "Keep this?"
   pausedBy?: "user" | "partner" | "system";
-  pauseReason?: "asked" | "failures" | "unread" | "review" | "budget";
+  pauseReason?: "asked" | "failures" | "unread" | "review" | "budget" | "rest";
   /** D185: made by the user on the New task card (no proposal card; active at once). Its runs
    *  take the brief as the user's own words, and the agent they picked. */
   by?: "you";
