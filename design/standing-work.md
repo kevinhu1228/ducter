@@ -563,6 +563,15 @@ detail of the Keep; the partner's ready line (D507) becomes the card's **Nowledg
   asked for more; the partner's line is about the report and the picks stand under it (`connectors.md` §18.8,
   "Picks"). Never what was read; a draft is copy only.
 
+### A gap after each round, and a rest after a report (D1054)
+
+- **"一轮做完隔 30 分钟开下一轮"** is a wake of its own: counted from the end of the last round, never while
+  one runs, however long it takes or waits on the person. Its words are 每轮结束隔 30 分钟 / 30 min after each
+  round ends. A report time said beside it ("每天 8 点报告") is when it speaks, never its wake.
+- **"报告后等我回「继续」"** is the Auto's own rest: the round that wrote the report rests it (`keep_rest`), Tasks
+  shows it waiting for the person (报告发了，等你说继续 / It reported; waiting for you to say go on), and no
+  round opens meanwhile. Their go-ahead resumes it and its next round starts at once.
+
 ### How it ends
 
 - **Goal met**: the round that sees it records `goal: met` with its evidence; the Keep says one line,

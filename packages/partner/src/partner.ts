@@ -4052,7 +4052,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "keep_make",
-      "Ducter looks after something from now on, once: a clock (\"每周一 9 点给我周报\"), a rhythm (\"每 30 分钟一轮\": minutes or hours, window for its hours), or an address their agents hand one kind of work to (a helper; a \"loop agent\" in Bridge), or address and clock. The wake is how often it works; a report time is speaks. Under Auto, on at once: rounds only read and draft, anything outward waits for their Go. title (short, their language), said (verbatim), brief (each round, self-contained), at/address, computer (if named), until (its end), speaks, in their words. pr: owner/repo#n if about one PR or issue.",
+      "Ducter looks after something from now on, once: a clock (\"每周一 9 点给我周报\"), a rhythm (\"每 30 分钟一轮\": minutes or hours, window for its hours; \"一轮做完隔 30 分钟\": after), or an address their agents hand one kind of work to (a helper; a \"loop agent\" in Bridge), or address and clock. The wake is how often it works; a report time is speaks. Under Auto, on at once: rounds only read and draft, anything outward waits for their Go. title (short, their language), said (verbatim), brief (each round, self-contained), at/address, computer (if named), until (its end), speaks, in their words. pr: owner/repo#n if about one PR or issue.",
       {
         type: "object",
         properties: {
@@ -4062,7 +4062,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           at: {
             type: "object",
             description: "when it wakes, on the user's clock",
-            properties: { every: { type: "string", enum: ["day", "weekday", "week", "month", "hours", "minutes", "once"] }, time: { type: "string", description: "09:00" }, days: { type: "array", items: { type: "number" }, description: "week: 0 = Sunday" }, dayOfMonth: { type: "number" }, hours: { type: "number" }, minutes: { type: "number" }, window: { type: "object", description: "09:00–19:00", properties: { from: { type: "string" }, to: { type: "string" } } }, date: { type: "string", description: "once: 2026-12-01" } },
+            properties: { every: { type: "string", enum: ["day", "weekday", "week", "month", "hours", "minutes", "once"] }, time: { type: "string", description: "09:00" }, days: { type: "array", items: { type: "number" }, description: "week: 0 = Sunday" }, dayOfMonth: { type: "number" }, hours: { type: "number" }, minutes: { type: "number" }, after: { type: "boolean", description: "minutes/hours counted from when each round ends (\"一轮做完隔 30 分钟\"), never while one runs" }, window: { type: "object", description: "09:00–19:00", properties: { from: { type: "string" }, to: { type: "string" } } }, date: { type: "string", description: "once: 2026-12-01" } },
             required: ["every", "time"],
           },
           address: { type: "boolean", description: "their agents hand it work through Bridge; with at, also that clock" },
@@ -4079,13 +4079,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         },
         required: ["title", "said", "brief"],
       },
-      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; minutes?: number; window?: { from?: string; to?: string }; date?: string }; computer?: unknown; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown; writes?: unknown }) => {
+      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; minutes?: number; after?: boolean; window?: { from?: string; to?: string }; date?: string }; computer?: unknown; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown; writes?: unknown }) => {
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
         const at = a.at && typeof a.at === "object" ? a.at : undefined;
         const address = a.address === true || a.address === "true";
         if (!at && !address) return { ok: false, error: "Give at (when it wakes) or address: true (their agents hand it work)." };
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-        const time = at ? ({ kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? ""), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.dayOfMonth !== undefined ? { dayOfMonth: Number(at.dayOfMonth) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}), ...(at.minutes !== undefined ? { minutes: Number(at.minutes) } : {}), ...(at.window?.from && at.window?.to ? { window: { from: String(at.window.from), to: String(at.window.to) } } : {}), ...(at.date ? { date: String(at.date) } : {}) } as const) : undefined;
+        const time = at ? ({ kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? (at.after === true ? "00:00" : "")), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.dayOfMonth !== undefined ? { dayOfMonth: Number(at.dayOfMonth) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}), ...(at.minutes !== undefined ? { minutes: Number(at.minutes) } : {}), ...(at.after === true ? { after: true } : {}), ...(at.window?.from && at.window?.to ? { window: { from: String(at.window.from), to: String(at.window.to) } } : {}), ...(at.date ? { date: String(at.date) } : {}) } as const) : undefined;
         const r = await keeps.make({
           title: str(a.title),
           said: str(a.said),

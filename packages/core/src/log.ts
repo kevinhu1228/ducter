@@ -187,13 +187,15 @@ export function openLog(opts: { path: string; persona: string; clock?: Clock }):
       return e;
     },
 
-    read({ stream, fromSeq, beforeSeq, limit = 1000, kinds } = {}) {
+    read({ stream, fromSeq, beforeSeq, limit = 1000, kinds, has } = {}) {
       const where: string[] = [];
       const args: (string | number)[] = [];
       if (stream) (where.push("stream = ?"), args.push(stream));
       if (fromSeq != null) (where.push("seq >= ?"), args.push(fromSeq));
       if (beforeSeq != null) (where.push("seq < ?"), args.push(beforeSeq));
       if (kinds?.length) (where.push(`kind IN (${kinds.map(() => "?").join(",")})`), args.push(...kinds));
+      // D1055: a key the caller needs, matched in SQLite so the rows without it are never parsed.
+      if (has?.length) (where.push(`(${has.map(() => "instr(body, ?) > 0").join(" OR ")})`), args.push(...has.map((k) => JSON.stringify(k))));
       const cond = where.length ? `WHERE ${where.join(" AND ")}` : "";
       // With a start point read forward; otherwise return the latest `limit` events, oldest first.
       const sql =

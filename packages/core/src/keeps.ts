@@ -103,7 +103,7 @@ const W = {
     stallMore: "再看 6 轮",
     stallChange: "改结束条件",
     stallNote: "结束以后不再有下一轮；也可以先再看 6 轮，或者改一下做到什么时候。",
-    pauseWhy: { budget: "这个月的用量到了上限（{n}），等你决定要不要放宽", failures: "连着几次没做成，等你决定", unread: "结果还没看，等你决定", review: "到期了，等你决定", asked: "停了，等你决定" },
+    pauseWhy: { budget: "这个月的用量到了上限（{n}），等你决定要不要放宽", failures: "连着几次没做成，等你决定", unread: "结果还没看，等你决定", review: "到期了，等你决定", asked: "停了，等你决定", rest: "报告发了，等你说继续" },
     // D892: a round of an inbox Auto on its own clock: its own words, in the Auto's context.
     clockBrief: "这是「{title}」按自己的时间醒来的一轮（{when}）。这一轮要做：{does}",
     clockDoesSaid: "按下面这段话里说好在这个时间做的事去做。",
@@ -147,7 +147,7 @@ const W = {
     stallMore: "Six more rounds",
     stallChange: "Change the end",
     stallNote: "Ending stops every next round; you can also give it six more rounds, or change when it ends.",
-    pauseWhy: { budget: "This month's usage is used up ({n}); waiting for you to decide", failures: "It didn't work several times; waiting for you", unread: "Its results haven't been read; waiting for you", review: "It is due for a review; waiting for you", asked: "It is paused; waiting for you" },
+    pauseWhy: { budget: "This month's usage is used up ({n}); waiting for you to decide", failures: "It didn't work several times; waiting for you", unread: "Its results haven't been read; waiting for you", review: "It is due for a review; waiting for you", asked: "It is paused; waiting for you", rest: "It reported; waiting for you to say go on" },
     clockBrief: "This is a round of “{title}” on its own clock ({when}). This round: {does}",
     clockDoesSaid: "Do what the words below say is done at this time.",
     clockContext: "What “{title}” is for, in the person's words: “{said}”\nThe pieces of work handed to its inbox each have their own task; leave them alone this round and do only the timed work.",
@@ -2083,7 +2083,7 @@ export function createKeeps(o: {
     return out;
   }
 
-  const FIELD_OF: Record<Exclude<keyof KeepChange, "act" | "next" | "hand" | "bell" | "writes">, KeepField> = { also: "said", title: "title", until: "until", speaks: "speaks", limits: "limits", everyMinutes: "every", at: "at", said: "said", cap: "cap", where: "where", agent: "agent", address: "address" };
+  const FIELD_OF: Record<Exclude<keyof KeepChange, "act" | "next" | "hand" | "bell" | "writes" | "afterRound">, KeepField> = { also: "said", title: "title", until: "until", speaks: "speaks", limits: "limits", everyMinutes: "every", at: "at", said: "said", cap: "cap", where: "where", agent: "agent", address: "address" };
   /** D540: what is state, not a rule: a gesture, this round's ask, a hand-off, its doorbell. A Keep's file never holds them. */
   const STATE_KEYS = new Set<keyof KeepChange>(["act", "next", "hand", "bell"]);
   const HARNESS = /^[a-z][a-z0-9-]{1,39}$/;
@@ -2111,15 +2111,18 @@ export function createKeeps(o: {
     for (const key of Object.keys(c) as (keyof KeepChange)[]) {
       // A gesture, D540's one-off ask for a round, and D620's doorbell are checked where they
       // apply, not as rules.
-      if (key === "act" || key === "next" || key === "hand" || key === "bell" || key === "writes" || c[key] === undefined) continue;
-      const field = FIELD_OF[key as Exclude<keyof KeepChange, "act" | "next" | "hand" | "bell" | "writes">];
+      if (key === "act" || key === "next" || key === "hand" || key === "bell" || key === "writes" || key === "afterRound" || c[key] === undefined) continue;
+      const field = FIELD_OF[key as Exclude<keyof KeepChange, "act" | "next" | "hand" | "bell" | "writes" | "afterRound">];
       if (!field) return `${String(key)} isn't something a Keep has.`;
       // D831 brief f: a task in rounds' wake is one thing whether it is a rhythm or a full `when`;
       // the code checks each below, so either change is legal on a loop whatever its page shows.
       const loopWhen = k.from.kind === "loop" && (field === "every" || field === "at");
+      // D1054: a routine on the clock takes a rhythm by talking too (its trigger is retimed; its page
+      // keeps showing it as its times).
+      const routineEvery = k.from.kind === "routine" && field === "every" && ed.has("at");
       // D892: an inbox Auto takes its own times by talking or from its file (a page edits them once they stand).
       const clockNew = k.from.kind === "helper" && !k.clock && field === "at" && (by === "partner" || by === "file");
-      if (!ed.has(field) && !loopWhen && !clockNew) return k.life === "done" || k.life === "stopped" ? "It has ended; nothing on it changes now." : NOT_HERE[field];
+      if (!ed.has(field) && !loopWhen && !clockNew && !routineEvery) return k.life === "done" || k.life === "stopped" ? "It has ended; nothing on it changes now." : NOT_HERE[field];
     }
     if (c.title !== undefined && (!c.title.trim() || [...c.title.trim()].length > KEEP_TITLE_MAX)) return `A title is 1 to ${KEEP_TITLE_MAX} characters.`;
     if (c.address !== undefined && (!c.address.trim() || [...c.address.trim()].length > KEEP_TITLE_MAX)) return `A name is 1 to ${KEEP_TITLE_MAX} characters.`;
@@ -2266,6 +2269,18 @@ export function createKeeps(o: {
       const r = await o.ongoing()?.act("task", f.taskId, { action: "every", minutes: c.everyMinutes });
       if (!r?.ok) return { ok: false, error: r?.message ?? "The rhythm didn't change." };
     }
+    // D1054: a routine's rhythm is its trigger: `every` retimes it (on hel, "每轮结束隔 30 分钟" was
+    // recorded as the Keep's rhythm while its routine stayed on its daily clock).
+    if (c.everyMinutes !== undefined && f.kind === "routine" && !c.at) {
+      const t0 = o.routines.get(f.routineId)?.trigger;
+      const t1 = t0?.kind === "time" ? t0 : undefined;
+      const hourly = !c.afterRound && c.everyMinutes >= 60 && c.everyMinutes % 60 === 0;
+      const trigger: Extract<RoutineTrigger, { kind: "time" }> = { kind: "time", ...(hourly ? { every: "hours" as const, hours: c.everyMinutes / 60 } : { every: "minutes" as const, minutes: c.everyMinutes }), time: t1?.time ?? "00:00", zone: t1?.zone ?? "personal", tz: t1?.tz ?? "UTC", ...(c.afterRound ? { after: true } : {}) };
+      const bad = validateTimeTrigger(trigger);
+      if (bad) return { ok: false, error: bad };
+      const r = await o.ongoing()?.act("routine", f.routineId, { action: "retime", trigger });
+      if (!r?.ok) return { ok: false, error: r?.message ?? "The rhythm didn't change." };
+    }
     if (c.at && f.kind === "routine") {
       const r = await o.ongoing()?.act("routine", f.routineId, { action: "retime", trigger: c.at });
       if (!r?.ok) return { ok: false, error: r?.message ?? "Its times didn't change." };
@@ -2324,7 +2339,7 @@ export function createKeeps(o: {
                   ? [{ kind: "every" as const, everyMs: lb.everyMs }]
                   : cur.wakes;
             })()
-          : c.at
+          : c.at || f.kind === "routine"
             ? cur.wakes.map((w) => (w.kind === "at" ? { ...w, words: r0?.triggerWords ?? w.words } : w))
             : cur.wakes
         : undefined;
@@ -3015,6 +3030,7 @@ export function registerKeepTools(
         id: { type: "string" },
         action: { type: "string", enum: ["pause", "resume", "look_now", "every", "stop", "ready_check"], description: "ready_check: \"准备好了吗\" / \"is it ready?\": try, changing nothing, what its rounds need on its computers" },
         minutes: { type: "number" },
+        after_round: { type: "boolean", description: "every: count the minutes from when each round ends (\"一轮做完隔 30 分钟\" / \"30 min after each round\"), never while one runs" },
         until_iso: { type: "string", description: "pause: until when" },
         until: { type: "string" },
         next_round: { type: "string" },
@@ -3036,7 +3052,7 @@ export function registerKeepTools(
       },
       required: ["id"],
     },
-    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; writes?: boolean; channel?: string; keep_anyway?: boolean; rule?: { file?: string; find?: string; replace?: string; said?: string } }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
+    async (a: { id?: string; action?: string; minutes?: number; after_round?: boolean; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; writes?: boolean; channel?: string; keep_anyway?: boolean; rule?: { file?: string; find?: string; replace?: string; said?: string } }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
       const me = persona();
       const k = find(String(a.id ?? ""));
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
@@ -3114,7 +3130,7 @@ export function registerKeepTools(
       const bell = typeof a.doorbell === "boolean" ? (a.doorbell ? "on" : "off") : undefined;
       const r = await keeps.change(k.keepId, {
         ...(act ? { act } : {}),
-        ...(action === "every" ? { everyMinutes: Number(a.minutes) } : {}),
+        ...(action === "every" ? { everyMinutes: Number(a.minutes), ...(a.after_round === true ? { afterRound: true } : {}) } : {}),
         ...(typeof a.until === "string" ? { until: a.until } : {}),
         ...(typeof a.next_round === "string" ? { next: a.next_round } : {}),
         ...(typeof a.also === "string" ? { also: a.also } : {}),

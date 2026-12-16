@@ -1830,7 +1830,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D653 (research/244 rules 1 and 8): one living card per subject, and who speaks. The card
   // is kept before the wake below decides, so a repeated done/progress only revises it.
   let handoffsForSubjects: ReturnType<typeof createHandoffs> | undefined;
-  const subjects = createSubjects({ log, tasks, handoffs: () => handoffsForSubjects });
+  const subjects = createSubjects({ log, tasks, handoffs: () => handoffsForSubjects, autoRound: (taskId) => !!work.routines.ofTask(taskId) });
   log.subscribe((e) => subjects.onEvent(e));
   // D661 (private research, 2026-11-27 §3.3 rule 4): one cheap-model line per report for the task's row. The
   // asker is set once the runner exists (below); until then reports wait in its queue.
@@ -3561,6 +3561,24 @@ export function startCore(opts: CoreOptions = {}): Core {
       remove: (keepId, id) => teamHandsRef?.removeRule(keepId, id) ?? false,
     },
   });
+  // D1054: a round whose Auto's rules say to wait for the person after it reports ("报告后等我回
+  // 「继续」") rests the Auto itself: no round starts until the person's word resumes it (keep_change
+  // resume), and Tasks shows it waiting for them. Before, the pause lived in a file on the computer
+  // the rounds ran on, so rounds kept opening to read it, and the person's 继续 had nothing to resume.
+  mcp.registerWhen(
+    "task",
+    "keep_rest",
+    "Only when this task is one round of an Auto whose rules say to wait for the person after a report (\"报告后等我回「继续」再接着做\" / \"wait for my go-ahead after each report\"): call it once that report is written. No round of it starts until they say to go on; they see it waiting for them. Never to end a round or to wait on CI, a merge or a time (those are waits).",
+    { type: "object", properties: {} },
+    async (_a: unknown, ctx: { taskId?: string }) => {
+      const routineId = ctx.taskId ? work.routines.ofTask(ctx.taskId) : undefined;
+      if (!routineId) return { ok: false, error: "This task isn't a round of an Auto." };
+      if (!work.routines.pause(routineId, "system", "rest")) return { ok: false, error: "It is already resting or has ended." };
+      return { ok: true, note: "It rests until they say to go on; their word resumes it and its next round starts then. Say in your report what you need from them." };
+    },
+    // Listed only to a round of an Auto (no other task pays for it).
+    (ctx) => !!ctx.taskId && !!work.routines.ofTask(ctx.taskId),
+  );
   // D407: an app given to a task (or taken back) changes what its Ongoing card opens.
   apps.onChange((c) => void (c.kind === "give" && setTimeout(() => ws.ongoingChanged(), 0)));
   // D422: an app's state has one truth each. Kept current: the Ongoing card of the task that keeps

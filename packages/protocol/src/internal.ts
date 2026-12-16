@@ -48,7 +48,8 @@ export interface AppendInput<K extends EventKind = EventKind> {
 
 export interface LogStore {
   append<K extends EventKind>(e: AppendInput<K>): LogEvent<K>;
-  read(opts: { stream?: string; fromSeq?: number; beforeSeq?: number; limit?: number; kinds?: EventKind[] }): LogEvent[];
+  /** has: only events whose body names at least one of these JSON keys (`"key"`), checked by the store before any is parsed (D1055). */
+  read(opts: { stream?: string; fromSeq?: number; beforeSeq?: number; limit?: number; kinds?: EventKind[]; has?: string[] }): LogEvent[];
   // FTS5 over CJK bigrams + exact substrings, rank-fused (core/src/search.ts); best match first.
   search(query: string, opts?: { stream?: string; limit?: number; beforeSeq?: number }): LogEvent[];
   head(): number;
