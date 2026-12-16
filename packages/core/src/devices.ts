@@ -355,6 +355,20 @@ export function createDevicesView(o: DevicesOptions): DevicesView {
   let inflightGen = -1;
   const local = async (): Promise<Cached> => {
     if (cached && now() - cached.at < cacheMs) return cached;
+    // D1051: a reading past its minute still answers at once; Ducter looks again behind it and says
+    // so when anything changed. Waiting seconds for every agent's CLI made 换谁来做 / Switch who
+    // does it sit on 在看谁能做… each time. A refresh (a sign-in, an install) drops it and waits.
+    if (cached) {
+      const stale = cached;
+      void probe().then((got) => {
+        if (JSON.stringify({ ...got, at: 0 }) !== JSON.stringify({ ...stale, at: 0 })) changed();
+      }, () => undefined);
+      return stale;
+    }
+    return probe();
+  };
+  const probe = async (): Promise<Cached> => {
+    if (cached && now() - cached.at < cacheMs) return cached;
     if (inflight && inflightGen === gen) return inflight;
     const earlier = inflight;
     const g = gen;
