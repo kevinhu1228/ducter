@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.234 - 2026-12-16
+
+<!-- whats-new
+zh: 服务器启动快了许多
+zh: 做完的任务不会再被反复叫醒
+en: Ducter on a server starts much faster
+en: A finished task is no longer woken again and again
+-->
+
+**Servers**
+- Ducter starts much faster on a computer with a long history: reading one task's events no longer walks every task's.
+
+**Tasks**
+- A task that went from checking on a timer to waiting for a pull request now finishes when it says it is done, instead of being woken every few minutes by a check that has already passed.
+
 ## 0.1.233 - 2026-12-16
 
 <!-- whats-new
