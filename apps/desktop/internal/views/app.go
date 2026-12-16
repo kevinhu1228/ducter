@@ -83,6 +83,9 @@ type App struct {
 	// ctlAvail is the width a row's control may take while it is built
 	// (wordsThenControl, last frame's); 0 outside a row (D468).
 	ctlAvail float32
+	// ctlKeep: the next choices stand on one line and never shrink (D1056: a toolbar's
+	// segmented switch; the row around it gives way instead).
+	ctlKeep bool
 	// ctlRow is that control's own row while it is built: a choice that
 	// stacks takes the row's whole width under the words (D468).
 	ctlRow *ui.Element

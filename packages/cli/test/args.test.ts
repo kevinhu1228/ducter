@@ -91,3 +91,9 @@ describe("server and pairing commands", () => {
     expect(err(["report", "--out"]).key).toBe("err.missingValue");
   });
 });
+
+// D1053/D1055: `ducter profile 30` takes its seconds (0.1.231 said "Unknown command: 30" on hel).
+test("profile takes its seconds", () => {
+  const r = parseArgs(["profile", "30"]);
+  expect(r).toMatchObject({ ok: true, args: { command: "profile", rest: ["30"] } });
+});

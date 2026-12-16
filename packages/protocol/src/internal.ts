@@ -48,7 +48,8 @@ export interface AppendInput<K extends EventKind = EventKind> {
 
 export interface LogStore {
   append<K extends EventKind>(e: AppendInput<K>): LogEvent<K>;
-  read(opts: { stream?: string; fromSeq?: number; beforeSeq?: number; limit?: number; kinds?: EventKind[] }): LogEvent[];
+  /** has: only events whose body names at least one of these JSON keys (`"key"`), checked by the store before any is parsed (D1055). */
+  read(opts: { stream?: string; fromSeq?: number; beforeSeq?: number; limit?: number; kinds?: EventKind[]; has?: string[] }): LogEvent[];
   // FTS5 over CJK bigrams + exact substrings, rank-fused (core/src/search.ts); best match first.
   search(query: string, opts?: { stream?: string; limit?: number; beforeSeq?: number }): LogEvent[];
   head(): number;
@@ -105,6 +106,8 @@ export interface SpineStore {
 export interface TaskRegistry {
   get(taskId: string): TaskCard | undefined;
   list(): TaskCard[];
+  /** D1055: the tasks bound to a to-do (all bound ones without a ref), copied alone: never every card copied to find a few. */
+  sourced?(ref?: string): TaskCard[];
   onHand(): OnHand;
   setState(taskId: string, attention: Attention, residency: Residency, reason?: string, cant?: import("./index.ts").CantStart, waitsFor?: string): void; // appends task_state
 }

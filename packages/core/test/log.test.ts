@@ -99,3 +99,15 @@ test("an existing loose data dir from an older install is tightened", async () =
   await core.stop();
   expect(statSync(dir).mode & 0o777).toBe(0o700);
 });
+
+// D1055 (hel: 70 s of a 126 s start parsed every task_event to find a few session ids): `has` keeps
+// only the events whose body names a key, matched by the store, in seq order across streams.
+test("read with has: only events naming one of the keys, across streams, in order", () => {
+  const { log } = fresh();
+  for (let i = 0; i < 50; i++) log.append({ stream: `task:t${i % 3}`, origin: "task", kind: "task_event", body: { taskId: `t${i % 3}`, raw: { kind: "tool_use", text: `step ${i} sessionIdish` } } as never });
+  const a = log.append({ stream: "task:t1", origin: "task", kind: "task_event", body: { taskId: "t1", raw: { sessionId: "s1" } } as never });
+  const b = log.append({ stream: "task:t2", origin: "task", kind: "task_event", body: { taskId: "t2", raw: { kind: "compaction_ended", compactions: 2 } } as never });
+  log.append({ stream: "task:t2", origin: "task", kind: "report", body: { taskId: "t2", state: "done", summary: "sessionId in a report", questions: [], evidence: [] } as never });
+  const got = log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"], has: ["sessionId", "compaction_ended"] });
+  expect(got.map((e) => e.seq)).toEqual([a.seq, b.seq]);
+});

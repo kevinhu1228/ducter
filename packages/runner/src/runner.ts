@@ -2407,6 +2407,15 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   // second one with the brief, and a retitle logs one with the new title.
   const opens = new Map<string, LogEvent>();
   for (const e of core.log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_open"] })) opens.set((e.body as Bodies["task_open"]).taskId, e);
+  // D1055 (hel, 2026-12-16: 70 s of a 126 s start): the few task_events recovery reads (a session
+  // id, a switch, a move, a compaction count, a folder answer), every task's at once, matched by
+  // the store; never each task's whole history parsed one task at a time.
+  const RECOVERY_KEYS = ["sessionId", "accountMoved", "compaction_ended", "switched", "folder"];
+  const recoveryEvents = new Map<string, LogEvent[]>();
+  for (const ev of core.log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"], has: RECOVERY_KEYS })) {
+    const list = recoveryEvents.get(ev.stream);
+    list ? list.push(ev) : recoveryEvents.set(ev.stream, [ev]);
+  }
   for (const e of opens.values()) {
     const open = e.body as Bodies["task_open"];
     const card = core.tasks.get(open.taskId);
@@ -2425,7 +2434,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const t = newRt(open.taskId, e.persona, card, specFor(open.taskId, now, cwd), ops, ops.device ? dataDirFromCwd(cwd, open.taskId) : core.dataDir);
     if (open.language) t.lang = open.language;
     let asked = false; // D142: it asked before changing a folder it couldn't copy
-    for (const ev of core.log.read({ stream: stream(open.taskId), kinds: ["task_event"], limit: 50_000 })) {
+    for (const ev of recoveryEvents.get(stream(open.taskId)) ?? []) {
       const raw = (ev.body as Bodies["task_event"]).raw as { sessionId?: string; harness?: string; cwd?: string; kind?: string; compactions?: number; switched?: { from: string; to?: string; back?: boolean }; moved?: unknown; folder?: { ask?: string; direct?: boolean }; accountMoved?: { to?: number } } | undefined;
       // D820: moved to another account of the same agent: it resumes there (the same session id).
       if (raw?.accountMoved) {
@@ -2460,6 +2469,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     tasks.set(open.taskId, t);
     recovered.push(t);
   }
+  recoveryEvents.clear();
   for (const t of recovered) {
     const was = t.attention;
     if (t.residency === "hot" || t.residency === "warm" || t.residency === "provisioning") setState(t, was, "parked");
