@@ -188,3 +188,75 @@ test("a task whose brief says it repeats still keeps rounds on a look (an Auto t
   expect(b.core.work.loops.get(ID)).toMatchObject({ state: "on", by: "brief" });
   expect(keepOf(b)).toBeDefined();
 });
+
+// D1059: hel, 2026-12-16, qhdumntk. A release task kept rounds on a 15-minute timer, then rested on a
+// wait for its fix PR's checks. The loop kept its old rhythm beside the new look, so D970 passed it
+// by; the PR merged, the look held, the task said done, and the loop re-armed the look, which held
+// at once: woken every 5 minutes for six hours, each wake a turn.
+const CHECKS = { argv: ["gh", "pr", "checks", "13685", "-R", "nowledge-co/mem", "--json", "bucket"], succeedWhen: { path: "[].bucket", oneOf: ["pass", "fail"] } };
+
+test("a task in rounds that moved to a wait for its PR is done when it says done: the look is never re-armed", async () => {
+  const b = boot();
+  open(b);
+  const timer = () => b.core.mcp.call({ role: "task", taskId: ID } as never, "wait_for", { reason: "复查修复 PR 和正式 E2E 的生产启用记录", afterMinutes: 15 }) as Promise<{ ok: boolean }>;
+  // Two timer rounds: a loop read from rounds.
+  for (let i = 0; i < 2; i++) {
+    expect((await timer()).ok).toBe(true);
+    turnEnd(b);
+    await flush();
+    b.clock.advance(15 * MIN + 1000);
+    await flush();
+    b.core.tasks.setState(ID, "working", "hot");
+  }
+  expect((await timer()).ok).toBe(true);
+  turnEnd(b);
+  await flush();
+  expect(b.core.work.loops.get(ID)).toMatchObject({ state: "on", by: "rounds" });
+  b.clock.advance(15 * MIN + 1000);
+  await flush();
+  // The round now rests on a wait for the PR's checks.
+  b.core.tasks.setState(ID, "working", "hot");
+  expect(((await b.core.mcp.call({ role: "task", taskId: ID } as never, "wait_for", { reason: "预检修复 PR #13685 的 Tide 检查结束", check: CHECKS, everyMinutes: 5 })) as { ok: boolean }).ok).toBe(true);
+  turnEnd(b);
+  await flush();
+  expect(b.core.work.loops.get(ID)?.look).toBeDefined();
+  // It holds; woken, the task says it is all done.
+  const first = armed(b)[0]!;
+  b.core.work.waiters.cancel(first.waiterId, { by: "system" });
+  b.core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { ...first, state: "fired" } });
+  await flush();
+  b.core.tasks.setState(ID, "working", "hot");
+  report(b, "done", "Mem 0.10.137 GA 已发布，预检修复 PR #13685 已合并。");
+  await flush();
+  turnEnd(b);
+  const woke = b.woke.length;
+  for (let i = 0; i < 12; i++) b.clock.advance(5 * MIN), await flush();
+  expect(b.core.work.loops.get(ID)).toMatchObject({ state: "ended", endedBy: "wait" });
+  expect(armed(b)).toHaveLength(0);
+  expect(b.woke.length).toBe(woke);
+  expect(["done", "done_claimed"]).toContain(b.core.tasks.get(ID)!.attention);
+  expect(sheets(b)).toHaveLength(0);
+});
+
+test("hel's Log: a rounds loop that kept its old rhythm beside a look ends as the task's wait on start", async () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const since = new Date(START).toISOString();
+  {
+    const clock = new FakeClock(START);
+    const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
+    log.append({ stream: `task:${ID}`, origin: "partner", kind: "task_open", body: { taskId: ID, title: TITLE, project: "", place: { kind: "none", device: "local" }, harness: "codex", brief: BRIEF } });
+    log.append({ stream: `task:${ID}`, origin: "system", kind: "task_state", body: { taskId: ID, attention: "blocked", residency: "warm", reason: "预检修复 PR #13685 的 Tide 检查结束" } });
+    log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { waiterId: "w_checks", reason: "预检修复 PR #13685 的 Tide 检查结束", state: "armed", taskId: ID, check: CHECKS, everyMs: 5 * MIN } });
+    const loopBody = { taskId: ID, state: "on", reason: "预检修复 PR #13685 的 Tide 检查结束", since, by: "rounds", rhythmBy: "task", everyMs: 45 * MIN, look: { check: CHECKS, everyMs: 5 * MIN } };
+    log.append({ stream: `task:${ID}`, origin: "system", kind: "task_loop", body: loopBody as never });
+    log.close();
+  }
+  const b = boot({ dir: t.dir, clock: new FakeClock(START + 10 * MIN) });
+  await flush();
+  b.clock.advance(SETTLE_MS + 1000);
+  await flush();
+  expect(b.core.work.loops.get(ID)).toMatchObject({ state: "ended", endedBy: "wait" });
+  expect(sheets(b)).toHaveLength(0);
+  expect(armed(b).map((w) => w.waiterId)).toEqual(["w_checks"]);
+});
