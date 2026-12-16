@@ -1240,11 +1240,18 @@ export function createKeeps(o: {
 
   // ---------- what a Keep holds, and its rounds ----------
 
+  // D1058: a routine's round tasks, read once and kept until its next run is logged (ofTask runs
+  // for every task's spec, and read each routine's runs every time: 17% of hel's start).
+  const roundTasks = new Map<string, string[]>();
   const routineTasks = (routineId: string, limit = 40): string[] => {
-    const ids: string[] = [];
-    for (const e of log.read({ stream: `routine:${routineId}`, kinds: ["routine_run"], limit: 400 })) {
-      const b = e.body as Bodies["routine_run"];
-      if (b.taskId && !ids.includes(b.taskId)) ids.push(b.taskId);
+    let ids = roundTasks.get(routineId);
+    if (!ids) {
+      ids = [];
+      for (const e of log.read({ stream: `routine:${routineId}`, kinds: ["routine_run"], limit: 400 })) {
+        const b = e.body as Bodies["routine_run"];
+        if (b.taskId && !ids.includes(b.taskId)) ids.push(b.taskId);
+      }
+      roundTasks.set(routineId, ids);
     }
     return ids.slice(-limit);
   };
@@ -1325,8 +1332,9 @@ export function createKeeps(o: {
     const own = log.read({ stream: `task:${taskId}`, kinds: ["waiter", "report", "decision"], limit: READ_MAX });
     // D550: the task's review_reports (a review loop's; others have none). One that marked a PR
     // changed makes its round changed; the newest in a round is its review standing (D650 B10).
-    const steps = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX });
-    const reviews = steps.filter((e) => {
+    // D1058: only the steps whose body names review_report (or, below, settled) are read and parsed
+    // (hel: a task's thousands of steps, every one parsed per round read, 12% of its start).
+    const reviews = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX, text: "review_report" }).filter((e) => {
       const tool = (e.body as Bodies["task_event"]).tool;
       return !!tool && /(^|__)review_report$/.test(tool.name);
     });
@@ -1335,7 +1343,7 @@ export function createKeeps(o: {
       return Array.isArray(prs) && prs.some((x) => x?.changed === true);
     };
     // D633: an outside thing that ended is the round's own line ("#11389 已合并，这件结束").
-    const settled = steps.filter((e) => {
+    const settled = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX, has: ["settled"] }).filter((e) => {
       const raw = (e.body as Bodies["task_event"]).raw as { settled?: { text?: string } } | undefined;
       return !!raw?.settled?.text;
     });
@@ -2787,7 +2795,9 @@ export function createKeeps(o: {
   };
   for (const e of log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["routine_run"] })) noteRun(e.body as Bodies["routine_run"]);
   const runUnsubscribe = log.subscribe((e) => {
-    if (e.kind === "routine_run") noteRun(e.body as Bodies["routine_run"]);
+    if (e.kind !== "routine_run") return;
+    noteRun(e.body as Bodies["routine_run"]);
+    if (e.stream.startsWith("routine:")) roundTasks.delete(e.stream.slice(8));
   });
 
   return {

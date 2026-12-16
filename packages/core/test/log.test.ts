@@ -111,3 +111,15 @@ test("read with has: only events naming one of the keys, across streams, in orde
   const got = log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"], has: ["sessionId", "compaction_ended"] });
   expect(got.map((e) => e.seq)).toEqual([a.seq, b.seq]);
 });
+
+// D1058: `text` keeps only events whose body holds the plain text anywhere: a tool's name with its
+// server's prefix (mcp__ducter__review_report), which a quoted key would miss.
+test("read with text: a plain substring of the body, the latest limit of them", () => {
+  const { log } = fresh();
+  for (let i = 0; i < 30; i++) log.append({ stream: "task:t1", origin: "task", kind: "task_event", body: { taskId: "t1", tool: { name: "Bash", input: { cmd: `ls ${i}` } } } as never });
+  const a = log.append({ stream: "task:t1", origin: "task", kind: "task_event", body: { taskId: "t1", tool: { name: "mcp__ducter__review_report", input: { prs: [] } } } as never });
+  log.append({ stream: "task:t2", origin: "task", kind: "task_event", body: { taskId: "t2", tool: { name: "review_report", input: {} } } as never });
+  const b = log.append({ stream: "task:t1", origin: "task", kind: "task_event", body: { taskId: "t1", tool: { name: "review_report", input: {} } } as never });
+  expect(log.read({ stream: "task:t1", kinds: ["task_event"], text: "review_report" }).map((e) => e.seq)).toEqual([a.seq, b.seq]);
+  expect(log.read({ stream: "task:t1", kinds: ["task_event"], text: "review_report", limit: 1 }).map((e) => e.seq)).toEqual([b.seq]);
+});
