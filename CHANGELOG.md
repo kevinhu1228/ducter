@@ -10,6 +10,9 @@ en: Switch who does it opens at once, no more waiting to see who can
 **Tasks**
 - **Switch who does it** opens at once. Ducter checks your computers' agents again behind it and updates the list if anything changed; right after you sign in or install one, it still waits for a fresh look.
 
+**Computers**
+- After Ducter updates itself on another computer, its card no longer stays on restarting when that computer is already back on the new version, and agent updates there no longer wait on it. Thanks @kikko-me.
+
 **Autos**
 - A word you or your partner send to a task no longer closes its push or pull request card by accident; only your own Go takes that step.
 
