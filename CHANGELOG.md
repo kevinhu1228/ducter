@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.233 - 2026-12-16
+
+<!-- whats-new
+zh: 服务器启动又快了一大截
+en: Ducter on a server starts much faster again
+-->
+
+**Servers**
+- Ducter starts faster again on a computer with a long history: it reads only the few events it needs for your Autos and background work instead of whole logs.
+
 ## 0.1.232 - 2026-12-16
 
 <!-- whats-new
