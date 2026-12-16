@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.232 - 2026-12-16
+
+<!-- whats-new
+zh: 服务器重启时说正在重启，马上回来
+zh: Auto 可以每轮结束隔一会儿再跑
+en: A restarting server now says it will be back in a moment
+en: An Auto can run again a set time after each round ends
+-->
+
+**Connection**
+- When the computer your Ducter runs on restarts (an update, say), the app says it is restarting and back in a moment instead of saying it can't reach it, and tries again every second until it's back.
+- A connection attempt that hangs (a VPN that swallows it, say) is given up after 20 seconds, and **Connect it again** now really starts a fresh one at once.
+
+**Autos**
+- An Auto can run again a set time after each round ends (say, 30 minutes after), instead of only at fixed times, and it can rest after sending its report until you say go on.
+- An Auto's round card now sits by itself in the conversation, not under your last message.
+
+**Servers**
+- Ducter starts much faster on a computer with a long history, and uses far less CPU while idle.
+
+**Tasks**
+- The Overview and List switch stays on one line at every window width and zoom.
+
+**Memory**
+- Saving your conversation to Nowledge Mem works again with Mem 0.10.135 and later; what waited is sent on its own. Thanks @HamsteRider-m for the exact report.
+
+**Agents**
+- An agent you installed with Homebrew's npm (Codex, say) is updated with npm instead of failing as a Homebrew cask. Thanks @teeps-heisenberg.
+
 ## 0.1.231 - 2026-12-16
 
 <!-- whats-new
