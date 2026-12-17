@@ -2123,7 +2123,7 @@ var outwardAsk = regexp.MustCompile(`(?i)发出去|发到|发布|发送|发给|�
 
 // outwardSteps (D601, D984): the steps a task may name for its Go, each reaching other people. The
 // same list as TASK_STEP_ACTIONS in packages/protocol/src/standing.ts.
-var outwardSteps = map[string]bool{"ci_rerun": true, "pr_comment": true, "branch_push": true, "issue_comment": true, "pr_open": true}
+var outwardSteps = map[string]bool{"ci_rerun": true, "pr_comment": true, "branch_push": true, "issue_comment": true, "pr_open": true, "pr_ready": true}
 
 // outwardCard (D984): a card's Go reaches other people by its words, or by the step the task named
 // (carried as Always.Action), so a card whose words say nothing outward is still known by its step.

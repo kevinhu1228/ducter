@@ -96,6 +96,15 @@ export function troubleOf(text: string | undefined): RoutineTrouble | undefined 
  * only. Model-visible, in every routine run's brief (a daily look for threads is a routine's work);
  * the run reads, the person posts and replies by hand.
  */
+/**
+ * D1065: a round that stops to wait for the person's word asks it as a question, never a done
+ * report that says so in words (hel 2026-12-17: the Mem Vault Auto's 08:00 round reported done
+ * with 「维护已暂停，等你回复“继续”」, no card, nothing in Needs you, and a round every 30 minutes
+ * said "still paused"). A round waiting on its question holds the next ones (previous_running).
+ */
+export const ASK_NOT_PAUSE =
+  "If you stop and need the user's word before going on (to continue, to choose, to approve), report_to_main needs_input with that one blocking question, its default the word they would say (继续 / Continue); never report done saying you are waiting for them. The next rounds wait for their answer.";
+
 export const SITES_BRIEF = [
   "If this run looks at X, Reddit or Hacker News, read them only these ways, and never post, reply, vote or message there (the user does that themselves):",
   "- Reddit: only through your own web search, `site:reddit.com <words>` limited to a recent window (the last week unless the brief says otherwise). Give each thread's link, title, snippet and age; the user opens it. Never open or fetch reddit.com pages yourself, in a browser or otherwise. When Reddit gives nothing, say once in your report, in the user's language, that Reddit was looked at through web search only.",
@@ -621,7 +630,7 @@ export function createRoutines(opts: {
       // D185: the user's own words, as they wrote them, then one line on when this is; the user
       // picked the agent and the place. A one-time one is just their task, opened at its time.
       const note = [`This is one run of something the user set to repeat: ${r.triggerWords}. Scheduled for ${at}.${folded}`, lateLine, retryLine, s.lastRun?.taskId ? `The previous run was task ${s.lastRun.taskId}; read it with log_read if you need what it found.` : ""].filter(Boolean).join(" ");
-      const yourBrief = once ? [r.brief, ...(lateLine ? ["", `(${lateLine})`] : [])].join("\n") : [r.brief, "", `(${note})`, "", SITES_BRIEF].join("\n");
+      const yourBrief = once ? [r.brief, ...(lateLine ? ["", `(${lateLine})`] : [])].join("\n") : [r.brief, "", `(${note})`, "", SITES_BRIEF, ASK_NOT_PAUSE].join("\n");
       try {
         const card = await runner.openTask({
           persona: r.persona ?? opts.persona,
@@ -670,6 +679,7 @@ export function createRoutines(opts: {
       ...(goes ? [goes] : []),
       "If you are unsure whether a step is wanted or safe, don't do it: ask in your report instead.",
       SITES_BRIEF,
+      ASK_NOT_PAUSE,
       r.reports === "on_change" ? 'Report done with a summary starting "No change" when nothing changed since the last run.' : r.reports === "needs_you" ? "Report only what needs the user; otherwise a one-line done." : "Report the result every time.",
       ...(s.lastRun?.taskId ? [`The previous run was task ${s.lastRun.taskId}; read it with log_read if you need what it found.`] : []),
       ...((x) => (x ? ["", x] : []))(opts.rules?.(r.routineId)),

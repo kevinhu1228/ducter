@@ -233,6 +233,22 @@ export async function openDraftPr(place: Place, opts: { gh?: string } & PrOption
   return { ok: true, message: `Opened a ${opts.ready ? "" : "draft "}PR for ${p.branch}.`, ref: url };
 }
 
+/**
+ * D1065: a marked task's PR (owner/repo#n) marked ready for review on the person's own Go, by
+ * Ducter's gh (the task's gate refuses `gh pr ready`). Done only when GitHub reads back not a draft.
+ */
+export async function markPrReady(pr: string, opts: { gh?: string; cwd?: string } = {}): Promise<ActionResult> {
+  const m = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(pr.trim());
+  if (!m) return { ok: false, message: `${pr} isn't a PR Ducter can name (owner/repo#123): nothing was marked.` };
+  const gh = opts.gh ?? "gh";
+  const cwd = opts.cwd ?? process.cwd();
+  const r = await run([gh, "pr", "ready", m[2]!, "-R", m[1]!], cwd);
+  const back = await run([gh, "pr", "view", m[2]!, "-R", m[1]!, "--json", "isDraft,url", "--jq", '(.isDraft|tostring) + " " + .url'], cwd);
+  const [draft, url] = back.out.split(" ");
+  if (back.ok && draft === "false" && url && prUrlOf(url)) return { ok: true, message: `Marked ${pr} ready for review.`, ref: url };
+  return { ok: false, message: r.ok ? `gh said ${pr} is ready, but GitHub still reads it as a draft.` : `Marking ${pr} ready didn't go: gh said ${r.err.split("\n")[0] || "nothing"}` };
+}
+
 /** A GitHub PR's link in gh's words (`https://…/pull/<n>`), else undefined. */
 export function prUrlOf(text: string): string | undefined {
   return text.split("\n").map((l) => l.trim()).find((l) => /^https?:\/\/\S+\/pull\/\d+$/.test(l));

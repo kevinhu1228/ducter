@@ -9,7 +9,7 @@
 // review round's card is pr_review by what it is. Code keeps the invariants: only a plain ask
 // (plainAsk: never the floor, D61 GQ5), never a merge or a force push (beyondStanding), only where
 // an owner is known. A card whose step is covered already goes on the person's word (D499).
-import { GQ4_DAYS, GQ4_GOES, GQ4_QUIET_DAYS, STEP_WORDS, TASK_STEP_ACTIONS, beyondStanding, words, type AlwaysAsk, type Bodies, type LangTag, type StandingAction, type StandingView } from "@ducter/protocol";
+import { GQ4_DAYS, GQ4_GOES, GQ4_QUIET_DAYS, STANDING_ACTIONS, STEP_WORDS, TASK_STEP_ACTIONS, beyondStanding, words, type AlwaysAsk, type Bodies, type LangTag, type StandingAction, type StandingView } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { destructiveChoice } from "@ducter/protocol/src/destructive.ts";
 import { plainAsk, type Decisions } from "./decisions.ts";
@@ -94,7 +94,8 @@ export function createAlways(o: {
       const where = [...new Set((d.src.items ?? []).map((x) => ownerOf(x.item.ref)).filter(Boolean))];
       return where.length ? { action: "pr_review", where } : undefined;
     }
-    if (!step || !d.taskId || !TASK_STEP_ACTIONS.includes(step)) return undefined;
+    // D1065: pr_ready is a task's ask only, never kept (not in STANDING_ACTIONS).
+    if (!step || !d.taskId || !TASK_STEP_ACTIONS.includes(step) || !STANDING_ACTIONS.includes(step)) return undefined;
     // The floor (payments, passwords and sign-ins, keys, deleting, what another AI flagged…) and
     // every card of its own kind: never.
     if (!plainAsk(d)) return undefined;
