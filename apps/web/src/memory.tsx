@@ -1150,13 +1150,7 @@ export function PeersHelpers() {
           const beat = k ? keepBeatWords(k) : "";
           return (
           <div key={h.id} class="chat-row tiled helper-row">
-            {k ? (
-              <KeepMark life={k.life} size={40} />
-            ) : (
-              <Tile>
-                <span class="mem-tool-letter">{[...h.name][0]?.toUpperCase()}</span>
-              </Tile>
-            )}
+            <Tile>{k ? <KeepMark life={k.life} size={40} /> : <span class="mem-tool-letter">{[...h.name][0]?.toUpperCase()}</span>}</Tile>
             <span class="grow">
               <b>{h.name}</b>
               {beat && <small class="helper-about">{beat}</small>}
