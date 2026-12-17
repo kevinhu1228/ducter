@@ -982,7 +982,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
   });
   // D815: 说一声就改: what the partner can set by talk, and the floor card's Go, through settings.set.
-  const settingTalk = createSettingTalk({ settings, log, decisions: () => decisions, lang: langNow });
+  const settingTalk = createSettingTalk({ settings, log, decisions: () => decisions, lang: langNow, rules: () => rules });
   const living = createLiving({ log, tasks, decisions, clock, partnerHears: () => !!partner, ...(partners.on() ? { streamOf: (c: TaskCard) => channelOf(whose.ofTask(c.taskId)) } : {}) });
   const mcpSecret = loadSecret(dataDir);
   const mcp = createMcpHub({ secret: mcpSecret });

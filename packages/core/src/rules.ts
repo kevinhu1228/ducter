@@ -32,6 +32,8 @@ export interface RulesStore {
   /** D538: the Nowledge Mem memory a placement rule is mirrored to (undefined: no longer). */
   setMem(id: string, mem: string | undefined): void;
   remove(id: string): boolean;
+  /** D1073: Undo of a removal: the rules back as they were (same ids, same place by age). */
+  restore(rs: RuleView[]): number;
   onChange(fn: () => void): () => void;
 }
 
@@ -148,6 +150,15 @@ export function openRules(dataDir: string, now: () => Date = () => new Date(), a
       if (rules.length === before) return false;
       save();
       return true;
+    },
+    restore(rs) {
+      const have = new Set(rules.map((r) => r.id));
+      // A placement rule's Mem copy was let go with it: it is mirrored afresh (no stale mem id).
+      const back = rs.filter((r) => r && typeof r.id === "string" && !have.has(r.id)).map((r) => (r.where?.mem ? { ...r, where: (({ mem: _m, ...w }) => w)(r.where) } : r));
+      if (!back.length) return 0;
+      rules = [...rules, ...back].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      save();
+      return back.length;
     },
     onChange(fn) {
       listeners.add(fn);

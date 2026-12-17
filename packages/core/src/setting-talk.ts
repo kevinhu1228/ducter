@@ -12,6 +12,7 @@ import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { channelOf, DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
 import { DEVICE_VALUES, SETTING_TALK } from "@ducter/protocol/src/setting-talk.ts";
 import type { SettingsStore } from "./settings.ts";
+import type { RulesStore } from "./rules.ts";
 
 /** One setting the home can change by talk: what it is (for the model), now, its choices, the patch. */
 interface Settable {
@@ -38,6 +39,11 @@ const onOff = (b: boolean | undefined) => (b ? "on" : "off");
 /** A floor card's words when the setting names none, and its hold label (D292: a table, not a branch). */
 const CARD_WORDS = { zh: ["改这个设置？", "改"], en: ["Change this setting?", "Change it"] } as const;
 const HOLD_LABEL = { zh: "先不要", en: "Not now" } as const;
+/** D1073: the card for a never-rule the person said to drop: its question (the rules named) and Go. */
+const RULE_CARD = {
+  zh: { ask: (names: string[]) => `删掉${names.map((n) => `「${n}」`).join("、")}？这是你定的「不用」，删了以后它可能又会被用上。`, go: "删掉" },
+  en: { ask: (names: string[]) => `Remove ${names.map((n) => `“${n}”`).join(", ")}? It is a “never” you set; once it's gone, that agent may be used for this work again.`, go: "Remove" },
+} as const;
 
 export function parseRange(v: string): { start: string; end: string } | undefined {
   const m = v.match(/^\s*(\d{1,2})(?::(\d{2}))?\s*(?:-|–|—|~|to)\s*(\d{1,2})(?::(\d{2}))?\s*$/i);
@@ -188,6 +194,12 @@ export interface SettingTalk {
   change(a: { id: string; value?: string; persona?: string; replyTo?: number; via?: string }): Record<string, unknown>;
   /** 撤销 / Undo on a fresh line: true when it went back. */
   undo(seq: number): boolean;
+  /**
+   * D1073 (#782): rules the person said to drop this turn. Their words are the go: gone at once, a
+   * line under the reply with Undo. A never-rule loosens a limit they set: a card, and only their Go
+   * removes it.
+   */
+  removeRules(a: { ids: string[]; persona?: string; replyTo?: number }): Record<string, unknown>;
   stop(): void;
 }
 
@@ -197,6 +209,8 @@ export function createSettingTalk(o: {
   decisions: () => { get(id: string): Bodies["decision"] | undefined } | undefined;
   /** The card's words, in the person's language. */
   lang: () => string;
+  /** D1073: Your rules, for a removal said in words. */
+  rules?: () => RulesStore | undefined;
 }): SettingTalk {
   const streamOf = (persona?: string) => channelOf(persona && persona !== DEFAULT_PARTNER ? persona : undefined);
   const said = (persona: string | undefined, body: Bodies["setting_said"]) =>
@@ -208,6 +222,11 @@ export function createSettingTalk(o: {
     const r = e.body as Bodies["decision_resolved"];
     if (r.option !== "go" || r.by !== "user") return;
     const card = o.decisions()?.get(r.decisionId);
+    if (card?.rulesRemove?.length) {
+      const ids = card.rulesRemove;
+      queueMicrotask(() => ids.forEach((id) => o.rules?.()?.remove(id)));
+      return;
+    }
     if (!card?.setting) return;
     queueMicrotask(() => o.settings.set(card.setting!.patch));
   });
@@ -290,12 +309,52 @@ export function createSettingTalk(o: {
       said(a.persona, { id, did: "set", undo, ...(a.replyTo !== undefined ? { replyTo: a.replyTo } : {}) });
       return { ok: true, was: before, now, note: "Changed through Settings; a line under your reply says so with Undo. Say it back in one short line in their words, nothing more." };
     },
+    removeRules(a) {
+      const store = o.rules?.();
+      if (!store) return { ok: false, error: "Rules aren't kept here. Nothing changed." };
+      const all = store.list();
+      const ids = [...new Set(a.ids.map((x) => String(x).trim()).filter(Boolean))];
+      const unknown = ids.filter((id) => !all.some((r) => r.id === id));
+      if (!ids.length || unknown.length)
+        return { ok: false, error: `${ids.length ? `No rule ${unknown.join(", ")}` : "Name the rules by id"}: pick them by id from this list. Nothing changed.`, rules: all.map((r) => ({ id: r.id, text: r.text, ...(r.never ? { never: true } : {}) })) };
+      const picked = ids.map((id) => all.find((r) => r.id === id)!);
+      const nevers = picked.filter((r) => r.never);
+      const plain = picked.filter((r) => !r.never);
+      for (const r of plain) store.remove(r.id);
+      if (plain.length) said(a.persona, { id: "rules", did: "removed", rules: plain.map((r) => r.text), restore: plain, ...(a.replyTo !== undefined ? { replyTo: a.replyTo } : {}) });
+      if (nevers.length) {
+        const lang = o.lang().startsWith("zh") ? "zh" : "en";
+        o.log.append({
+          stream: streamOf(a.persona),
+          origin: "partner",
+          kind: "decision",
+          ...(a.persona && a.persona !== DEFAULT_PARTNER ? { persona: a.persona } : {}),
+          body: {
+            decisionId: "d_" + crypto.randomUUID().replaceAll("-", "").slice(0, 10),
+            question: RULE_CARD[lang].ask(nevers.map((r) => r.text)),
+            goLabel: RULE_CARD[lang].go,
+            holdLabel: HOLD_LABEL[lang],
+            defaultOption: "hold",
+            reversible: false,
+            rulesRemove: nevers.map((r) => r.id),
+          },
+        });
+      }
+      const gone = plain.length ? `Removed ${plain.map((r) => `"${r.text}"`).join(", ")}; a line under your reply says so with Undo.` : "";
+      const held = nevers.length ? ` ${nevers.map((r) => `"${r.text}"`).join(", ")} ${nevers.length > 1 ? "are" : "is"} a "never" they set: still there; a card asks and only their tap removes it.` : "";
+      return { ok: true, removed: plain.map((r) => r.text), ...(nevers.length ? { card: nevers.map((r) => r.text) } : {}), note: `${gone}${held} Say it back in one short line, in their words; never "removed" for one on the card.`.trim() };
+    },
     undo(seq) {
       const e = o.log.read({ kinds: ["setting_said"], limit: 2000 }).find((x) => x.seq === seq);
       const b = e?.body as Bodies["setting_said"] | undefined;
-      if (!e || !b || b.did !== "set" || !b.undo) return false;
+      if (!e || !b || !((b.did === "set" && b.undo) || (b.did === "removed" && b.restore?.length))) return false;
       if (o.log.read({ stream: e.stream, kinds: ["setting_said"], fromSeq: seq + 1, limit: 2000 }).some((x) => (x.body as Bodies["setting_said"]).of === seq)) return false;
-      o.settings.set(b.undo);
+      if (b.did === "removed") {
+        o.rules?.()?.restore(b.restore!);
+        o.log.append({ stream: e.stream, origin: "user", kind: "setting_said", ...(e.persona ? { persona: e.persona } : {}), body: { id: b.id, did: "undone", of: seq, rules: b.rules, ...(b.replyTo !== undefined ? { replyTo: b.replyTo } : {}) } });
+        return true;
+      }
+      o.settings.set(b.undo!);
       o.log.append({ stream: e.stream, origin: "user", kind: "setting_said", ...(e.persona ? { persona: e.persona } : {}), body: { id: b.id, did: "undone", of: seq, ...(b.replyTo !== undefined ? { replyTo: b.replyTo } : {}) } });
       return true;
     },

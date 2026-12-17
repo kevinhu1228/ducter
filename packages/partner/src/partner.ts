@@ -5350,6 +5350,26 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     );
   }
 
+  // ---------- D1073 (#782): a rule dropped because the person said so ----------
+  // Their own words this turn are the go (like setting_change): gone at once with Undo under the
+  // line. A never-rule loosens a limit they set, so core makes it a card. Code checks only that the
+  // person spoke this turn; which rules they meant is the model's to judge from rule_list.
+  if (core.settingTalk) {
+    const talk = core.settingTalk;
+    tools.register(
+      "partner",
+      "rule_remove",
+      'Drop rules from Your rules because the user said so in their own words this turn ("那条后端给 Codex 的不要了", "把重复的那几条合成一条"). rule_list first; ids from it. Gone at once with Undo under your line; a "never" rule becomes a card they tap. To change a rule: rule_save the new one, rule_remove the old. Then one short line.',
+      { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+      async (a: { ids?: unknown }) => {
+        const said = turn?.triggers.filter((e) => e.kind === "user_msg" && e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded) ?? [];
+        if (!turn || !said.length) return { ok: false, error: "Only the user drops their rules, in their own words this turn. Nothing changed." };
+        const ids = Array.isArray(a?.ids) ? a.ids.map(String) : typeof a?.ids === "string" ? [a.ids] : [];
+        return talk.removeRules({ ids, persona: core.persona.id, ...(turn.replyTo !== undefined ? { replyTo: turn.replyTo } : {}) });
+      },
+    );
+  }
+
   // ---------- D495: 不用问我的 / Without asking, recorded by the partner ----------
   // The person says an outward kind of action may go from now on without asking them ("review 直接发，
   // 别问我", in the conversation, in a loop's ask, or replying to a card). The partner judges that it is

@@ -446,6 +446,20 @@ longer without them doing anything.
   pick says so like a rule that names an agent: why `rule`, **按你的规则「{words}」**. The words
   read are D379's; a where ("都在 MacBook 上做") is not read by code yet (todo).
 
+### A rule dropped by saying so (D1073, #782)
+
+The person's own words this turn are the go, as for a setting said in the chat (D815): the partner
+reads `rule_list` and calls `rule_remove` with the ids it judges they meant (code checks only that
+they spoke this turn). Each rule is gone at once; one quiet line under the reply says
+**删掉了规则「{words}」 撤销 / Removed from your rules “{words}” Undo** (a `setting_said` line, id
+`rules`, did `removed`, carrying the rules whole), and Undo puts them back as they were, same ids
+(a placement rule is mirrored to Mem afresh). A never-rule loosens a limit they set, so it is a
+card instead (Hold by default, `decision.rulesRemove`), and only their Go removes it. Changing a
+rule is `rule_save` the new one and `rule_remove` the old. A sentence asking to drop a rule is never
+read as a new saying (`said.ts` `DROPS_A_RULE`): "drop the rule about never using Claude Code" had
+been kept as a fresh never-rule before the partner's turn. Hygiene (duplicates, rules on a
+computer gone) stays quiet next to Your rules; not built yet.
+
 ## Summary
 
 There is no place today; the partner is hard-coded to Claude Code. Recommendation: two cards at

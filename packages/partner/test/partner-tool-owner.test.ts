@@ -11,7 +11,7 @@ import { logUserMessage } from "../../core/src/reply.ts";
 import { createPartner } from "../src/partner.ts";
 import { fakeRunner, type Script } from "./fakes.ts";
 
-const DEFAULTS_OWN = ["app", "made_find", "own_session_continue", "own_session_find", "setting_change", "task_find", "task_fork"];
+const DEFAULTS_OWN = ["app", "made_find", "own_session_continue", "own_session_find", "rule_remove", "setting_change", "task_find", "task_fork"];
 const APP = { name: "Reading list", html: "<h1>Reading list</h1>" };
 
 let stops: (() => Promise<void> | void)[] = [];
