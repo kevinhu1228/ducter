@@ -1,7 +1,7 @@
 // The phone app's state and actions (the views read it and call these). One store, one socket.
 import { ACT_WAIT_MS, Acts } from "./acts.ts";
 import { onWbFrame } from "./workbench-ask.ts";
-import { onFileOpenFrame } from "./filelink-ask.ts";
+import { askFilesAgain, onFileOpenFrame } from "./filelink-ask.ts";
 import { onMemFileFrame } from "./mem-keep-state.ts";
 import { onPastFrame, openPast } from "./past.tsx";
 import { onStepsFrame } from "./past-preview.tsx";
@@ -1452,6 +1452,7 @@ class AppState {
       this.flushOutbox(resent);
     } else if (f.t === "welcome") {
       this.peeked.clear(); // D541: a new socket asks again
+      askFilesAgain(); // D1068: and a file the old one never answered
       this.memBusy = undefined; // D652: the socket that was waiting for Mem is gone; a fresh page asks again
       // D532: the home answered this device: pin its key if pairing didn't, and end an old home's run of 401s.
       if (f.fp) pinFp(f.fp);

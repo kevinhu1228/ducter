@@ -9,6 +9,11 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Opening fast, after D1068
+
+- **Prefetch what the person will open (D1068).** The newest window of the tasks behind the newest reports, the running ones and Tasks' first rows, asked when idle and kept between launches, so an open paints from the device. Trigger: the Mac's "newest window took" log still shows opens over a second once D1068 is live.
+- **A linked file kept on the home by path and fingerprint (D1068).** A second open of the same file is answered from the media store after a cheap stat on the worker, not fetched whole again; the client keeps the last copy and shows it at once while asking. Trigger: next file-preview work.
+
 ## Waiting asks, after D1065
 
 - [ ] (E) A wait's re-check whose observation hasn't changed doesn't wake the task: code looks, the task sleeps (hel ev5jd5n5: 36 wakes in three days, one at 2.24M input tokens). Trigger: now.

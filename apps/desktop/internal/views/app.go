@@ -1199,10 +1199,12 @@ func (a *App) showTask(id string) {
 	// D284: what the store holds shows at once; the newest window is asked
 	// only when it was never loaded or a reconnect may have left a gap.
 	// D320: and its session index, which lays out the whole session.
-	a.askIndex(id)
+	// D1068: the newest window first, the index after: a task opened for the first time has
+	// its index made on the home, and the screen the person waits on never waits behind it.
 	if t := a.S.Task(id); t == nil || !t.HistoryLoaded || t.HistStale {
 		a.askHistory(id, 0)
 	}
+	a.askIndex(id)
 	a.refreshDiff(id)
 }
 
@@ -1375,8 +1377,12 @@ func (a *App) Welcomed() {
 	a.resendUnechoed()
 	a.flushOutbox()
 	if a.Route == RouteTask && a.TaskID != "" {
-		a.askIndex(a.TaskID)
 		a.askHistory(a.TaskID, 0)
+		a.askIndex(a.TaskID)
+	}
+	// D1068: a linked file the old socket never answered is asked again on the new one.
+	if fv := a.fileView; fv != nil && fv.link != "" && fv.loading {
+		a.askFileLink(fv)
 	}
 	// Devices are pushed only to sockets that asked: ask again on a new one.
 	inSettings := a.Route == RoutePartner || a.Route == RouteSettings
