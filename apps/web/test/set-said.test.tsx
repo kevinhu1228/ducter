@@ -22,7 +22,7 @@ const ev = (seq: number, kind: string, body: unknown, origin = "partner"): LogEv
 describe("the setting line", () => {
   test("zh and en name the same keys", () => {
     const zh = Object.keys(setFindWords.zh).filter((k) => k.startsWith("setsaid."));
-    expect(zh.length).toBe(19);
+    expect(zh.length).toBe(22);
     expect(Object.keys(setFindWords.en).filter((k) => k.startsWith("setsaid.")).sort()).toEqual(zh.sort());
   });
 
@@ -54,6 +54,30 @@ describe("the setting line", () => {
       expect(buttons(after)).toEqual([]);
       A.S.applyEvent(ev(14, "user_msg", { text: "谢谢" }, "user"));
       expect(setLinesFor(reply)).toEqual([]);
+    } finally {
+      (A as any).send = send;
+    }
+  });
+
+  test("D1073: a rule dropped by talk: its own words, Undo sends setting_undo, taken back says so alone", async () => {
+    const { A } = await import("../src/app.ts");
+    const { SetLine } = await import("../src/set-said.tsx");
+    A.L = strings("zh");
+    const sent: unknown[] = [];
+    const send = A.send;
+    (A as any).send = (f: unknown) => sent.push(f);
+    try {
+      const n = { seq: 31, id: "rules", did: "removed" as const, rules: ["后端的事 → Codex"], replyTo: 30 };
+      const v = SetLine({ n }) as V;
+      expect(flat(v)).toBe("删掉了规则|「后端的事 → Codex」|撤销");
+      buttons(v)[0]!.onClick();
+      expect(sent).toEqual([{ t: "setting_undo", seq: 31 }]);
+      A.S.applyEvent(ev(32, "setting_said", { id: "rules", did: "undone", of: 31, replyTo: 30, rules: ["后端的事 → Codex"] }, "user"));
+      const after = SetLine({ n }) as V;
+      expect(flat(after)).toBe("放回去了规则|「后端的事 → Codex」");
+      expect(buttons(after)).toEqual([]);
+      A.L = strings("en");
+      expect(flat(SetLine({ n: { ...n, seq: 33 } }) as V)).toBe("Removed from your rules|“后端的事 → Codex”|Undo");
     } finally {
       (A as any).send = send;
     }

@@ -561,7 +561,7 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
   mcp.register(
     "partner",
     "rule_save",
-    "The user's standing rules about all their work: save one for who does which kind of work, for every task of that kind from now on (shown on the Partner page as Your rules); one thing Ducter looks after is changed with keep_change, not here. Only after the user said it or agreed to it: restate it in one line first. Newest wins over an older rule for the same kind of work. \"别用 Claude Code 订酒店\": never, claude-code, kind errand. A computer for some work (\"验证的活多放 haswell\", \"hel 别跑浏览器\"): place, device, for; no harness. The user removes rules on the Partner page; never remove one yourself.",
+    "The user's standing rules about all their work: save one for who does which kind of work, for every task of that kind from now on (shown on the Partner page as Your rules); one thing Ducter looks after is changed with keep_change, not here. Only after the user said it or agreed to it: restate it in one line first. Newest wins over an older rule for the same kind of work. \"别用 Claude Code 订酒店\": never, claude-code, kind errand. A computer for some work (\"验证的活多放 haswell\", \"hel 别跑浏览器\"): place, device, for; no harness. To drop one they named: rule_remove.",
     {
       type: "object",
       properties: {

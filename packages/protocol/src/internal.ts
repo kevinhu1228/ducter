@@ -279,6 +279,8 @@ export interface CoreApi {
     change(a: { id: string; value?: string; persona?: string; replyTo?: number }): Record<string, unknown>;
     /** 撤销 / Undo on a fresh line: true when the setting went back. */
     undo(seq: number): boolean;
+    /** D1073 (#782): rules the person said to drop this turn. */
+    removeRules(a: { ids: string[]; persona?: string; replyTo?: number }): Record<string, unknown>;
   };
   /**
    * D856: a Slack channel bound to an Auto's inbox. A reply to a message it delivered goes into

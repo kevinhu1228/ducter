@@ -1031,6 +1031,8 @@ type SettingSaid struct {
 	ReplyTo int64  `json:"replyTo,omitempty"`
 	To      string `json:"to,omitempty"`
 	Of      int64  `json:"of,omitempty"`
+	// D1073 (#782): did "removed": the rules dropped, each in its own words (restore stays on the home).
+	Rules []string `json:"rules,omitempty"`
 }
 
 // SettingAsk names the setting a floor card changes (D815).

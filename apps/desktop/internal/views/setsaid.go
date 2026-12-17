@@ -90,6 +90,20 @@ func (a *App) setLine(c *ui.Context, n store.SetLine) {
 	}
 	a.noteLineRow(c.Key("set:"+itoa(n.Seq)), func() {
 		switch n.Did {
+		case "removed":
+			// D1073 (#782): rules dropped because the person said so, each in its own words.
+			undone := a.setLineUndone(n.Seq)
+			if undone {
+				words("restored", a.L.T("setsaid.restored"))
+			} else {
+				words("removed", a.L.T("setsaid.removed"))
+			}
+			for i, r := range n.Rules {
+				words("rule:"+itoa(int64(i)), a.L.T("setsaid.rule", r))
+			}
+			if !undone && a.noteAction(c, "undo", a.L.T("setsaid.undo"), a.L.T("setsaid.removed")) {
+				a.send(protocol.SettingUndo{T: "setting_undo", Seq: n.Seq})
+			}
 		case "set":
 			if a.setLineUndone(n.Seq) {
 				words("undone", a.L.T("setsaid.undone", title))

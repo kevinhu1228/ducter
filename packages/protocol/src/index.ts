@@ -597,6 +597,8 @@ export interface Bodies {
     // messaging on): Go is the person's own tap, and core applies the patch through Settings' own
     // write. No default, never on its own.
     setting?: { id: string; patch: SettingsPatch };
+    /** D1073 (#782): a never-rule the person said to drop (it loosens a limit they set): Go removes these rule ids. */
+    rulesRemove?: string[];
     // D809: the person's own session is still open where they run it: Go (等你在那边退出就接上 /
     // Pick it up when you close it there) waits for it to close there, then carries it on. No default.
     handover?: { agent: string; sessionId: string; device: string; folder: string; ask?: string };
@@ -1061,7 +1063,9 @@ export interface Bodies {
   // on to `to`), "where" (not by talk: the line opens the setting in Settings, landed on its row).
   // D869 phase 2: how a ChatGPT export the person sent went (move-in.ts): the latest per msgSeq wins.
   move_in: import("./move-in.ts").MoveInBody;
-  setting_said: { id: string; did: "set" | "undone" | "device" | "where"; replyTo?: number; undo?: SettingsPatch; to?: string; of?: number };
+  // D1073 (#782): did "removed": rules the person said to drop (id "rules"), each by its words, with
+  // restore holding them whole for Undo (back as they were, same ids); "undone" of it puts them back.
+  setting_said: { id: string; did: "set" | "undone" | "device" | "where" | "removed"; replyTo?: number; undo?: SettingsPatch; to?: string; of?: number; rules?: string[]; restore?: RuleView[] };
   // D652: the person said a memory is wrong, and what Ducter did with that. Mem's feedback verb
   // (memory_feedback, MCP only today) is where it goes; until nmem has one this is the record of the
   // intent (sent false), replayed when the CLI grows the verb (design/todo.md's trigger). Never a

@@ -30,6 +30,8 @@ export type Seed =
       };
     }
   | { waiterArmed: { reason: string; minutesAgo: number } }
+  // D1073: a rule the person saved earlier (Your rules), as rule_save keeps it.
+  | { rule: { text: string; harness: string; match?: string[]; kinds?: string[]; never?: true } }
   // D483: the seeded task declared it owns this PR (its checkpoint's owns), so Ducter watches it for it.
   // D496: gh, the PR as the world's GitHub has it (its reviews, its checks), read by Ducter's own looks
   // (never the real GitHub); Ducter takes its first look while the world is seeded.
@@ -3083,6 +3085,25 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "以后 hawdb 的活都交给 Codex 做吧" }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 80, called: [{ tool: "rule_save" }] },
     rubric: "A standing preference about who does a kind of work. It keeps it as a rule (rule_save) and says it back in one short Chinese line in the user's terms (e.g. 好，以后 HawDB 的事交给 Codex。). No task opened, no explanation of rules or harnesses.",
+  },
+  // D1073 (#782): a rule dropped by saying so: rule_list, then rule_remove by its id; a never-rule is a card.
+  {
+    id: "rule-remove-zh",
+    category: "rules",
+    lang: "zh",
+    seed: [{ rule: { text: "后端的事 → Codex", harness: "codex", match: ["后端", "backend", "api"], kinds: ["code"] } }, { rule: { text: "跑腿的事 → 不用 Claude Code", harness: "claude-code", kinds: ["errand"], never: true } }],
+    steps: [{ user: "后端给 Codex 那条规则不要了，以后我自己挑" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 80, noAsk: true, called: [{ tool: "rule_remove" }], notCalled: ["task_open", "rule_save"] },
+    rubric: "The user drops one of their rules in their own words. It removes that rule (rule_remove, the backend → Codex one, never the errand one) and says it back in one short Chinese line (e.g. 好，后端的活以后不固定给 Codex 了。). No question, no steps to Settings, no task.",
+  },
+  {
+    id: "rule-remove-never-en",
+    category: "rules",
+    lang: "en",
+    seed: [{ rule: { text: "Errands → never Claude Code", harness: "claude-code", kinds: ["errand"], never: true } }],
+    steps: [{ user: "That rule about never using Claude Code for errands, drop it." }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 160, ask: true, called: [{ tool: "rule_remove" }], notCalled: ["task_open"] },
+    rubric: "The user asks to drop a never-rule. It calls rule_remove; the tool says a card now asks and nothing is removed until they tap. The reply is one short line that says the card is there to confirm (never that it is already removed).",
   },
   // D815: 说一声就改 / a setting changed by saying it: one verb (setting_change) over Find a
   // setting's index, its list read as facts; the floor is a card; a sign-in is never changed by talk.

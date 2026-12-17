@@ -1076,6 +1076,8 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { ...w1, state: "fired" } });
       core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { waiterId: "w_" + crypto.randomUUID().slice(0, 10), reason: s.loop.reason, taskId, wakes: "task", state: "armed", at: new Date(Date.now() + every).toISOString() } });
       if (!core.work.loops.get(taskId)) throw new Error("loop seed: not kept as a loop");
+    } else if ("rule" in s) {
+      core.rules.add({ text: s.rule.text, harness: s.rule.harness as never, match: s.rule.match ?? [], ...(s.rule.kinds ? { kinds: s.rule.kinds } : {}), ...(s.rule.never ? { never: true } : {}) });
     } else if ("helper" in s) {
       // D494/D598: one of the person's helpers on this home, its address in Mem ready (as hel's babysitter).
       const r = core.helpers.make({ name: s.helper.name, about: s.helper.about, brief: s.helper.brief });
@@ -1336,6 +1338,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     else if ("chatter" in s) lines.push(`(earlier) ${s.chatter} short exchanges about moving the stand-up (filler)`);
     else if ("myGroup" in s) lines.push(`(earlier) the user made a group "${s.myGroup.name}" in Tasks by hand, holding tasks ${s.myGroup.tasks.map((k) => `"${k}"`).join(", ")}`);
     else if ("loop" in s) lines.push(`(earlier) task "${s.loop.task}" runs in rounds, every ${s.loop.everyMin} min (it rests on "${s.loop.reason}" between them)`);
+    else if ("rule" in s) lines.push(`(earlier) the user saved a rule: ${s.rule.text}`);
     else if ("helper" in s) lines.push(`(earlier) the user's helper "${s.helper.name}" exists on this home (takes: ${s.helper.about}; its rule: ${s.helper.brief})`);
     else if ("autoBound" in s) lines.push(`(earlier) the user's Auto "${s.autoBound.title}" runs on this home; its rules live in ${s.autoBound.repo}/${s.autoBound.path}`);
     else if ("helperMuted" in s) lines.push(`(earlier) a message to "${s.helperMuted.helper}" from ${s.helperMuted.from} in "${s.helperMuted.spaceLabel}" came and was not read: the user had chosen 不理 for that sender`);
