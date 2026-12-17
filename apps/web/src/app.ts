@@ -5330,7 +5330,7 @@ class AppState {
   linkMemo = memoStore(typeof localStorage === "undefined" ? undefined : localStorage);
   /** The link as the person meets it now. */
   link(now = Date.now()): LinkState {
-    return linkState(this.status, this.conn?.downSince ?? 0, now);
+    return linkState(this.status, this.conn?.downSince ?? 0, now, this.conn?.backSoon ?? 0);
   }
   /** The home in the link's words: its own name when it is elsewhere ("hel"), else Ducter. */
   linkHome(): string {
@@ -5367,7 +5367,10 @@ class AppState {
     // D543: one redraw when a quiet drop becomes worth saying, one when it becomes a long one.
     const quiet = LINK_QUIET_MS - (Date.now() - down);
     const left = LONG_OUTAGE_MS - (Date.now() - down);
+    // D1057: and one when a restart's wait is up (restarting becomes the plain loss).
+    const soon = (this.conn?.backSoon ?? 0) - Date.now();
     if (quiet > 0) this.linkTimer = setTimeout(() => (this.changed(), this.linkTick()), quiet + 20);
+    else if (soon > 0) this.linkTimer = setTimeout(() => (this.changed(), this.linkTick()), soon + 20);
     else if (left > 0) this.linkTimer = setTimeout(() => this.changed(), left + 20);
   }
 
@@ -5392,6 +5395,7 @@ class AppState {
     // D532: a lost link is said quietly, then plainly after LONG_OUTAGE_MS (the notice says the rest).
     const ls = this.link();
     if (ls === "back") return { words: L.t("conn.reconnecting", this.linkHome()), link: false, filter: 0 };
+    if (ls === "restarting") return { words: this.linkElsewhere() ? L.t("conn.restarting", this.linkHome()) : L.t("conn.restarting.local"), link: false, filter: 0 };
     if (ls === "lost") return { words: L.t("conn.offline", this.linkHome()), link: false, filter: 0 };
     // D209: painted from the last screen, the line it showed then stands until the home answers
     // (a second at most), rather than "connecting" on every open.

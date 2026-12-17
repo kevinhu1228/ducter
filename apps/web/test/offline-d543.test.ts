@@ -385,6 +385,20 @@ describe("a short drop never blocks the screen (D543)", () => {
     expect(linkState("offline", t0, t0 + LONG_OUTAGE_MS)).toBe("lost");
   });
 
+  test("D1057: a home that said it is restarting is said as restarting, never lost, until its wait is up", () => {
+    const t0 = 1_000_000;
+    const soon = t0 + 3 * 60_000;
+    expect(linkState("offline", t0, t0 + LINK_QUIET_MS - 1, soon)).toBe("up");
+    expect(linkState("offline", t0, t0 + LINK_QUIET_MS, soon)).toBe("restarting");
+    expect(linkState("offline", t0, t0 + LONG_OUTAGE_MS + 60_000, soon)).toBe("restarting");
+    expect(linkState("offline", t0, soon, soon)).toBe("lost");
+    expect(linkState("connected", t0, t0 + 5000, soon)).toBe("up");
+    for (const lang of ["zh", "en"] as const) {
+      expect(strings(lang).t("conn.restarting", "hel")).toContain("hel");
+      expect(strings(lang).t("conn.restarting.local")).not.toBe("conn.restarting.local");
+    }
+  });
+
   test("a real drop of a few seconds: the page stays the app (no boot ground, no pair screen), the partner doesn't nap, and it comes back by itself", async () => {
     home = fakeHome();
     const port = home.port;
