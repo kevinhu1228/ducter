@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.236 - 2026-12-17
+
+<!-- whats-new
+zh: 一直等不到的事，会来问你
+zh: 你点了 Go 的标记 Ready，现在真的会做
+en: Something that keeps not happening now asks you
+en: Your Go to mark a PR ready now really marks it
+-->
+
+**Tasks**
+- When a task's wait runs out a second time in a row, the task asks you: keep waiting, try another way, or stop. It no longer sets the same wait again and again without telling you.
+- A task that came from someone else's content can ask to mark its pull request ready for review; on your Go, Ducter marks it and says once GitHub shows it.
+- Recent no longer lists an old task as finished today when it is only put away.
+
+**Autos**
+- A round that stops for your word now asks you on a card in Needs you, and the next rounds wait for your answer instead of starting only to say it is paused.
+
 ## 0.1.235 - 2026-12-17
 
 <!-- whats-new
