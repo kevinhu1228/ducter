@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.239 - 2026-12-18
+
+<!-- whats-new
+zh: 说一句就能删掉一条规则，还能撤销
+en: Drop a rule just by saying so, with Undo
+-->
+
+**Your rules**
+- Tell your partner a rule can go ("drop the rule that sends backend work to Codex") and it's gone at once; a line under the reply says so, and Undo puts it back as it was. To change a rule, say the new one and that the old one can go.
+- Dropping a "never" rule asks first, on a card, since it lets that AI agent take that work again.
+- Asking to drop a "never" rule is no longer mistaken for a new "never" rule.
+
 ## 0.1.238 - 2026-12-17
 
 <!-- whats-new
