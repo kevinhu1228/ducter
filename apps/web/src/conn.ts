@@ -413,6 +413,8 @@ export class Connection {
       this.attempt = 0;
       this.downSince = 0;
       this.nextAt = 0;
+      // D1057: back after a restart: a later drop is a plain one again.
+      this.backSoon = 0;
       this.setStatus("connected");
       this.pings = !!f.ping;
       if (f.ping) this.keepAlive();

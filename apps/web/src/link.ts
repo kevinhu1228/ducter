@@ -28,11 +28,14 @@ export const ME_EVERY_MS = 5_000;
  */
 export const LINK_QUIET_MS = 2_500;
 
-export type LinkState = "up" | "back" | "lost";
+/** D1057: up, lost a moment ago (back), lost for a while, or the home said it is restarting (for BACK_SOON_MS). */
+export type LinkState = "up" | "back" | "lost" | "restarting";
 
 /** The link as the person meets it: up (or down for under LINK_QUIET_MS), lost a moment ago (back), or lost for a while. */
-export function linkState(status: "connecting" | "connected" | "offline", downAt: number, now: number): LinkState {
+export function linkState(status: "connecting" | "connected" | "offline", downAt: number, now: number, backSoon = 0): LinkState {
   if (status === "connected" || !downAt || now - downAt < LINK_QUIET_MS) return "up";
+  // D1057: a home that said it is restarting is waited for quietly, never with the lost notice.
+  if (now < backSoon) return "restarting";
   return now - downAt >= LONG_OUTAGE_MS ? "lost" : "back";
 }
 
