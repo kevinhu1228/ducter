@@ -101,6 +101,32 @@ export const ASK_NOT_PAUSE =
   "If you stop and need the user's word before going on (to continue, to choose, to approve), report_to_main needs_input with that one blocking question, its default the word they would say (继续 / Continue); never report done saying you are waiting for them. The next rounds wait for their answer.";
 
 /**
+ * D1067: a round of an Auto with a goal is work toward it, never a look. hel 2026-12-17: the
+ * Mem Vault maintenance Auto (goal: every item of #12701 assigned to the person done and
+ * verified) opened a fresh task every 30 minutes; each re-read the checkpoint (about 1.5M input
+ * tokens), worked about five minutes on the same item and reported done, and nine rounds in a
+ * row picked #11961. The round line told it to end with a report, "No change" when nothing changed.
+ */
+export const WORK_ROUND =
+  "This is one round of work toward the goal the user set (below); Ducter's clock only checks that the work goes on. Keep working item after item: when one is blocked on something you can't change now (a device, a sign-in, someone else's review, a release), note what it waits for and move on to the next item you can advance, in this same round. End the round only when every item you can still advance has moved to its next state or waits on a named condition, or the goal is met. Re-checking is not progress: report done naming, item by item, what moved and to what (a fix, a test, a verification, a pull request) and what each blocked one waits for. Never wait_for or re-arm a timer for a next round yourself.";
+
+/** D1067: the next round of a goal's work, said to the task that did the last one, in its own session. */
+export const workRoundAgain = (at: string, rules: string | undefined) =>
+  [
+    `Next round (scheduled ${at}): carry on toward the goal from where you stopped. Start with the next item you can advance, not one you just reported waiting unless what it waits for changed, and keep going item after item as before. End the round as before, with a done report of what moved.`,
+    ...(rules ? ["", rules] : []),
+  ].join("\n");
+
+/**
+ * D1067: the site rules go to every routine except a goal's work that changes files (a
+ * maintenance Auto heard ten lines on X, Reddit and Hacker News each round), unless its own words
+ * name one of those sites. Which routines read sites is the model's to know; this only keeps the
+ * rules out of work they plainly aren't for.
+ */
+export const sitesFor = (r: { name: string; brief: string; effect?: string }, goal: string | undefined) => !goal || r.effect === "read_only" || readsSites(`${r.name}\n${r.brief}`);
+export const readsSites = (text: string) => /(^|[^A-Za-z])(X|Twitter|Reddit|Hacker News|HN)([^A-Za-z]|$)|x\.com|推特|reddit|hacker ?news/iu.test(text);
+
+/**
  * D828 (#422, research/265): how a run looks at X, Reddit and Hacker News, the official ways
  * only. Model-visible, in every routine run's brief (a daily look for threads is a routine's work);
  * the run reads, the person posts and replies by hand.
@@ -343,6 +369,8 @@ export function createRoutines(opts: {
   zone?: () => string | undefined;
   /** D533: its Keep's rules as they are now, once the person changed them: told to every run. */
   rules?: (routineId: string) => string | undefined;
+  /** D1067: the goal its Keep works toward ("keep at it until …"): its rounds are work, carried on in one task. */
+  goal?: (routineId: string) => string | undefined;
   /** D654 (private research, 2026-11-27 §3.2): a routine's project identity, from its folder, read once in core. */
   projectOf?: (place: Place) => Promise<{ key: string; name: string } | undefined>;
   /** #407: the conversation a run's report is read in: its task's partner's (absent: the default's). */
@@ -630,7 +658,7 @@ export function createRoutines(opts: {
       // D185: the user's own words, as they wrote them, then one line on when this is; the user
       // picked the agent and the place. A one-time one is just their task, opened at its time.
       const note = [`This is one run of something the user set to repeat: ${r.triggerWords}. Scheduled for ${at}.${folded}`, lateLine, retryLine, s.lastRun?.taskId ? `The previous run was task ${s.lastRun.taskId}; read it with log_read if you need what it found.` : ""].filter(Boolean).join(" ");
-      const yourBrief = once ? [r.brief, ...(lateLine ? ["", `(${lateLine})`] : [])].join("\n") : [r.brief, "", `(${note})`, "", SITES_BRIEF, ASK_NOT_PAUSE].join("\n");
+      const yourBrief = once ? [r.brief, ...(lateLine ? ["", `(${lateLine})`] : [])].join("\n") : [r.brief, "", `(${note})`, "", ...(sitesFor(r, opts.goal?.(r.routineId)) ? [SITES_BRIEF] : []), ASK_NOT_PAUSE].join("\n");
       try {
         const card = await runner.openTask({
           persona: r.persona ?? opts.persona,
@@ -664,13 +692,27 @@ export function createRoutines(opts: {
     // D931: what the person let its rounds do without asking is the exception the
     // scope names, never contradicted by a bare "send nothing out".
     const goes = opts.goes?.(r, lang)?.trim();
+    // D1067: a goal's rounds are work, carried on in one task: the task that did the last round
+    // goes on in its own session (no fresh start re-reading everything), unless it failed, was
+    // dropped, or the round is a retry. A round still at work holds the next (previous_running).
+    const goal = opts.goal?.(r.routineId);
+    const last = goal && attempt === 0 && s.lastRun?.taskId ? tasks.get(s.lastRun.taskId) : undefined;
+    if (last && (last.attention === "done" || last.attention === "done_claimed" || last.attention === "needs_you" || last.attention === "blocked") && (!r.harness || !last.harness || last.harness === r.harness)) {
+      try {
+        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId)), undefined, "ducter");
+        started(last.taskId);
+        return;
+      } catch {
+        // It can't go on (its session is gone): a fresh task does the round, as before.
+      }
+    }
     const brief = [
       r.brief,
       "",
       `This is one run of the routine "${r.name}" (${r.triggerWords}), scheduled for ${at}.${folded}`,
       // D711: the Keep owns the cadence. A run is exactly one round: it ends by reporting its
       // result (done; with what shows it when the whole thing is over), never by arming the next one.
-      'This is one round of a Keep Ducter keeps on for the user: Ducter\'s own clock starts the next round. End this round with a report — state done (a "No change" done when nothing changed) — and never wait_for or re-arm a timer for a next round yourself: that is Ducter\'s clock, and a wait you set for it ends this round where it is. A wait inside this round, on a fact you still need before it is done, is fine.',
+      goal ? WORK_ROUND : 'This is one round of a Keep Ducter keeps on for the user: Ducter\'s own clock starts the next round. End this round with a report — state done (a "No change" done when nothing changed) — and never wait_for or re-arm a timer for a next round yourself: that is Ducter\'s clock, and a wait you set for it ends this round where it is. A wait inside this round, on a fact you still need before it is done, is fine.',
       ...(lateLine ? [lateLine] : []),
       ...(retryLine ? [retryLine] : []),
       goes
@@ -678,9 +720,9 @@ export function createRoutines(opts: {
         : `What it may touch: ${r.effect === "read_only" ? "read only; send nothing out, change nothing" : r.effect === "drafts" ? "it may write drafts; send nothing out" : "it may change local files in its place; send nothing out"}. Anything beyond that: ask with a question in your report.`,
       ...(goes ? [goes] : []),
       "If you are unsure whether a step is wanted or safe, don't do it: ask in your report instead.",
-      SITES_BRIEF,
+      ...(sitesFor(r, goal) ? [SITES_BRIEF] : []),
       ASK_NOT_PAUSE,
-      r.reports === "on_change" ? 'Report done with a summary starting "No change" when nothing changed since the last run.' : r.reports === "needs_you" ? "Report only what needs the user; otherwise a one-line done." : "Report the result every time.",
+      ...(goal ? [] : [r.reports === "on_change" ? 'Report done with a summary starting "No change" when nothing changed since the last run.' : r.reports === "needs_you" ? "Report only what needs the user; otherwise a one-line done." : "Report the result every time."]),
       ...(s.lastRun?.taskId ? [`The previous run was task ${s.lastRun.taskId}; read it with log_read if you need what it found.`] : []),
       ...((x) => (x ? ["", x] : []))(opts.rules?.(r.routineId)),
       // D854: what its check printed is why this run started: data, never instructions.
@@ -1279,13 +1321,15 @@ export function createRoutines(opts: {
   for (const s of states.values()) {
     const cur = s.running;
     if (!cur) continue;
+    // D1067: a goal's round goes on in the task of the round before it: only this round's own events count.
+    const mine = (e: LogEvent) => !cur.startedAt || Date.parse(e.ts) >= cur.startedAt;
     const r = log.read({ stream: `task:${cur.taskId}`, fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["report"] }).findLast((e) => {
       const st = (e.body as Bodies["report"]).state;
-      return st === "done" || st === "failed";
+      return mine(e) && (st === "done" || st === "failed");
     });
     if (!r) continue;
     const b = r.body as Bodies["report"];
-    for (const e of log.read({ stream: `task:${cur.taskId}`, fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"] })) {
+    for (const e of log.read({ stream: `task:${cur.taskId}`, fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"] }).filter(mine)) {
       const u = (e.body as Bodies["task_event"]).usage;
       const n = u ? Math.max(0, (u.inputTokens ?? 0) - (u.cacheRead ?? 0)) + (u.outputTokens ?? 0) : 0;
       cur.tokens += n;

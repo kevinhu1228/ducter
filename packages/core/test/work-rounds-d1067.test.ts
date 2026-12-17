@@ -1,0 +1,116 @@
+// D1067: a round of an Auto with a goal is work, carried on in one task. hel, 2026-12-17: the
+// Mem Vault maintenance Auto opened a fresh task every 30 minutes; each re-read everything,
+// worked about five minutes on the same item and reported "No change", nine rounds in a row.
+// Every routine round also carried the X / Reddit / Hacker News rules, whatever it was about.
+import { afterEach, expect, test } from "bun:test";
+import { join } from "node:path";
+import type { Bodies, RoutineTrigger, TaskCard } from "@ducter/protocol";
+import type { Runner } from "@ducter/protocol/src/internal.ts";
+import { FakeClock } from "../src/clock.ts";
+import { openLog } from "../src/log.ts";
+import { createMcpHub } from "../src/mcp.ts";
+import { createRegistry } from "../src/registry.ts";
+import { readsSites, SITES_BRIEF, WORK_ROUND } from "../src/routines.ts";
+import { createWork } from "../src/work.ts";
+import { openTask, tempDir, tick } from "./helpers.ts";
+
+const HOUR = 3_600_000;
+let cleanups: (() => void)[] = [];
+afterEach(() => {
+  for (const c of cleanups.reverse()) c();
+  cleanups = [];
+});
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await tick();
+};
+const HOURLY: RoutineTrigger = { kind: "time", every: "hours", hours: 1, time: "10:00", zone: "world", tz: "Asia/Shanghai" };
+
+function setup(goal: string | undefined) {
+  const t = tempDir();
+  const clock = new FakeClock(Date.parse("2026-12-17T00:00:00Z"));
+  const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
+  const tasks = createRegistry(log, clock);
+  const briefs: string[] = [];
+  const sent: { taskId: string; text: string }[] = [];
+  let n = 0;
+  const done = (taskId: string) => {
+    log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, state: "done", summary: "#11961 修复已提 PR；#14319 等 Windows 真机。", evidence: [] } });
+    tasks.setState(taskId, "done", "warm");
+  };
+  const runner = {
+    async openTask(input: { title: string; brief: string }) {
+      const taskId = `wr_${++n}`;
+      briefs.push(input.brief);
+      openTask(log, taskId, input.title);
+      tasks.setState(taskId, "working", "hot");
+      done(taskId);
+      return tasks.get(taskId) as TaskCard;
+    },
+    async send(taskId: string, text: string) {
+      sent.push({ taskId, text });
+      tasks.setState(taskId, "working", "hot");
+      queueMicrotask(() => done(taskId));
+      return { delivered: "prompted" as const };
+    },
+    async interrupt() {},
+  } as unknown as Runner;
+  const work = createWork({ log, tasks, mcp: createMcpHub({ secret: "s" }), runner: () => runner, clock, persona: "default", minEveryMs: 1000, restartLookMs: 10, defaultZone: "Asia/Shanghai" });
+  tasks.setDecorator((x) => work.decorate(x));
+  work.setKeepGoal(() => goal);
+  cleanups.push(() => {
+    work.stop();
+    log.close();
+    t.cleanup();
+  });
+  return { work, log, clock, briefs, sent };
+}
+
+test("a goal's rounds go on in the task of the round before, told to move on item by item", async () => {
+  const { work, log, clock, briefs, sent } = setup("every item of #12701 assigned to wey-gu is done and verified");
+  await work.routines.make({ name: "Mem Vault 本周维护", trigger: HOURLY, brief: "Work through #12701.", reports: "on_change", effect: "local" });
+  await flush();
+  for (let i = 0; i < 5; i++) {
+    clock.advance(HOUR);
+    await flush();
+  }
+  expect(briefs).toHaveLength(1);
+  expect(briefs[0]).toContain(WORK_ROUND);
+  expect(briefs[0]).not.toContain('"No change"');
+  expect(sent.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(sent.map((x) => x.taskId))).toEqual(new Set(["wr_1"]));
+  expect(sent[0]!.text).toContain("next item you can advance");
+  const runs = log.read({ kinds: ["routine_run"], limit: 100 }).map((e) => e.body as Bodies["routine_run"]);
+  expect(runs.filter((r) => r.state === "started").length).toBe(1 + sent.length);
+  expect(runs.filter((r) => r.state === "done").length).toBeGreaterThanOrEqual(2);
+});
+
+test("a routine without a goal still opens a fresh task per round, with its No change line", async () => {
+  const { work, clock, briefs, sent } = setup(undefined);
+  await work.routines.make({ name: "晨报", trigger: HOURLY, brief: "Morning brief.", reports: "on_change", effect: "local" });
+  await flush();
+  for (let i = 0; i < 3; i++) {
+    clock.advance(HOUR);
+    await flush();
+  }
+  expect(briefs.length).toBe(2);
+  expect(sent).toHaveLength(0);
+  expect(briefs[0]).toContain('"No change"');
+  expect(briefs[0]).not.toContain(WORK_ROUND);
+});
+
+test("a goal's work that changes files no longer hears the X / Reddit / Hacker News rules; a read-only look still does", async () => {
+  const { work, clock, briefs } = setup("every assigned bug fixed and verified");
+  await work.routines.make({ name: "Mem Vault 维护", trigger: HOURLY, brief: "Fix the assigned bugs in nowledge-co/mem.", reports: "every", effect: "local" });
+  await work.routines.make({ name: "增长线索", trigger: HOURLY, brief: "Find Hacker News and Reddit threads about personal memory.", reports: "every", effect: "read_only" });
+  await flush();
+  for (let i = 0; i < 2; i++) {
+    clock.advance(HOUR);
+    await flush();
+  }
+  const maint = briefs.find((b) => b.includes("assigned bugs"))!;
+  const growth = briefs.find((b) => b.includes("Hacker News and Reddit threads"))!;
+  expect(maint).not.toContain(SITES_BRIEF);
+  expect(growth).toContain(SITES_BRIEF);
+  expect(readsSites("看看 X 上大家怎么说")).toBe(true);
+  expect(readsSites("Windows 真机，mem_fs 跨空间")).toBe(false);
+});
