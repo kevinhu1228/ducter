@@ -67,6 +67,13 @@ var setIndex = []setEntry{
 	{id: "effort", tab: TabPartner, key: "newtask.effort", near: "loadout.brain.title"},
 	{id: "tasks", tab: TabPartner, key: "loadout.tasks.title"},
 	{id: "newtasks", tab: TabPartner, key: "newtasks.title"},
+	// D1063 (#771): how hard new tasks think, inside 新任务默认.
+	{id: "newtasks-effort", tab: TabPartner, key: "newtasks.effort", near: "newtasks.title", value: sfSet(func(a *App) string {
+		if nt := a.S.Settings.NewTasks; nt != nil && nt.Effort != "" {
+			return a.L.T("effort." + nt.Effort)
+		}
+		return a.L.T("newtasks.effort.default")
+	})},
 	{id: "add", tab: TabPartner, key: "loadout.add.title", alt: []string{"loadout.add.title.first"}},
 	{id: "key", tab: TabPartner, key: "key.settings.row", near: "loadout.add.title"},
 	{id: "handoff", tab: TabPartner, key: "handoff.row", near: "handoff.title", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.LimitHandoff) })},

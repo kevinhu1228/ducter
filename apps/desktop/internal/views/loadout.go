@@ -1058,6 +1058,10 @@ func (a *App) taskAgents() []string {
 // computers, two agents). 自动 / Automatic is Ducter's own pick. The partner's
 // new_tasks tool writes the same setting from the person's words. Batch B: its
 // rows live in 更多's own OpenRow (newtasksState is the row's collapsed line).
+// newTaskEfforts is D1063's levels for new tasks (the web's NEW_TASK_EFFORTS): each
+// agent's model takes the nearest it has.
+var newTaskEfforts = []string{"low", "medium", "high"}
+
 func (a *App) newTasksGroup(c *ui.Context) {
 	st := a.S.Settings
 	if st == nil {
@@ -1099,9 +1103,6 @@ func (a *App) newTasksGroup(c *ui.Context) {
 	// Batch B: with no pick the row says only 自动 (the instructing note is out).
 	showWhere := len(comps) > 1 || whereSel > 0
 	showWho := len(agents) > 1 || whoSel > 0
-	if !showWhere && !showWho {
-		return
-	}
 	name := a.S.PersonaName
 	set := func(n protocol.NewTasks) {
 		v := n
@@ -1160,6 +1161,32 @@ func (a *App) newTasksGroup(c *ui.Context) {
 			}
 		})
 	}
+	// D1063 (#771): how hard new tasks think, always a choice (one computer and one AI still think at some depth).
+	effortLabels := []string{a.L.T("newtasks.effort.default")}
+	effortSel := 0
+	for i, e := range newTaskEfforts {
+		effortLabels = append(effortLabels, a.L.T("effort."+e))
+		if nt.Effort == e {
+			effortSel = i + 1
+		}
+	}
+	effortLine := a.L.T("newtasks.effort.line.default")
+	if effortSel > 0 {
+		effortLine = a.L.T("newtasks.effort.line.on", effortLabels[effortSel])
+	}
+	a.choiceRow(c, "newtasks:effort", col, nil, a.L.T("newtasks.effort"), effortLine, func() {
+		if i := a.fewOrPill(c, "newtasks-effort", a.L.T("newtasks.effort"), effortLabels, effortSel); i >= 0 && i != effortSel {
+			n := nt
+			n.Effort = ""
+			said := a.L.T("said.newtasks.effort.default")
+			if i > 0 {
+				n.Effort = newTaskEfforts[i-1]
+				said = a.L.T("said.newtasks.effort", effortLabels[i])
+			}
+			set(n)
+			a.say("newtasks", said)
+		}
+	})
 	a.pickFoot(c, "newtasks", a.L.T("newtasks.foot"), col)
 	a.saidLine(c, "newtasks")
 }
@@ -1213,7 +1240,8 @@ func (a *App) newTasksChoice() struct {
 	}
 	out.showWhere = len(comps) > 1 || out.whereSel > 0
 	out.showWho = len(agents) > 1 || out.whoSel > 0
-	out.shown = out.showWhere || out.showWho
+	// D1063 (#771): the effort row is always a choice, so the More row is always drawn.
+	out.shown = true
 	return out
 }
 
@@ -1237,6 +1265,9 @@ func (a *App) newTasksState() string {
 	}
 	if st.NewTasks.Agent != "" {
 		parts = append(parts, harnessName(st.NewTasks.Agent))
+	}
+	if st.NewTasks.Effort != "" {
+		parts = append(parts, a.L.T("newtasks.effort.state", a.L.T("effort."+st.NewTasks.Effort)))
 	}
 	if len(parts) == 0 {
 		return a.L.T("newtasks.state.auto")

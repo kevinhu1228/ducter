@@ -4110,6 +4110,8 @@ export interface DecideSettings {
 export interface NewTasks {
   where?: string;
   agent?: TaskAgentId;
+  /** D1063 (#771): how hard new tasks think, when nothing nearer says (the task's own pick); absent: each agent's own default. */
+  effort?: string;
 }
 
 /**

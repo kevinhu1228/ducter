@@ -2542,7 +2542,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const pick = picked && (HARNESSES.includes(picked.harness as HarnessId) || acpAgentOn(picked.harness, (picked as { device?: string }).device)) ? picked : undefined;
     // D202: an effort is sent only when the chosen model on its computer offers it (core checks
     // it against the agent's own list); else it is left out, with one line in the task.
-    const effort = input.effort ? (pick ? pick.effort : undefined) : undefined;
+    // D1063 (#771): with none asked for, New tasks start's effort as core fitted it to the model
+    // (a model without that level runs at its own default, said nowhere: the person set a default).
+    const effort = pick?.effort;
     const effortDropped = input.effort && !effort ? (pick?.effortDropped ?? `effort ${input.effort} was left out: couldn't check which efforts the model offers here`) : undefined;
     // D157: the computer goes with who: the pick's computer becomes the place's (a repo or a
     // folder stays where it is; browsing work gets a browser place there).

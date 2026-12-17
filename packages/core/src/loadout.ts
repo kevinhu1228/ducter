@@ -361,7 +361,9 @@ export function createLoadout(o: {
           if (check !== "ok") return { none: check };
         }
         const picked = work.by === "you" || pinDevice || work.place?.kind === "folder" ? picked0 : await keepForPartner(picked0, work, comps);
-        return work.effort ? withEffort(picked, work.effort) : picked;
+        // D1063 (#771): the task's own effort, else New tasks start's (the nearest level the model has).
+        const effort = work.effort ?? o.settings.get().newTasks?.effort;
+        return effort ? withEffort(picked, effort) : picked;
       }
       // D777 (#365): with its facts, so the person's line is said in their language.
       return noAgentRefusal({ ...unpinned, rules: said.length ? [...saved, ...said] : saved });
