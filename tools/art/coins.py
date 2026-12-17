@@ -60,6 +60,10 @@ COINS = {
     # The Agent Client Protocol's mark (D760), the fallback for an ACP plugin agent with no
     # icon of its own: a wide mark (about 2.5:1), so it fills the whole width to keep its height.
     "acp": 0.96,
+    # D1070: the public sites Ducter reads (Settings › Plugins › Sites): X's mark in ink clay, and
+    # Hacker News' Y on its orange cushion (a solid square reads big, so it sits a little smaller).
+    "x": 0.86,
+    "hackernews": 0.80,
 }
 
 # The unavailable coin's grey clay (the old coins' grey body).
@@ -76,6 +80,7 @@ DARK = {
     "kimi": "#DCD4C8",    # the K is ink black; the pale cast keeps the mark and its bubble
     "opencode": "#DCD4C8",  # ink-black frame; pale cast on the dark ground
     "acp": "#DCD4C8",       # ACP's ink ribbon; pale cast on the dark ground
+    "x": "#DCD4C8",         # X's ink mark; pale cast on the dark ground
 }
 
 # The plain clay token an agent with no coin of its own gets (token_ink, made with the AI-account
