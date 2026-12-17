@@ -92,15 +92,15 @@ export function troubleOf(text: string | undefined): RoutineTrouble | undefined 
 }
 
 /**
- * D828 (#422, research/265): how a run looks at X, Reddit and Hacker News, the official ways
- * only. Model-visible, in every routine run's brief (a daily look for threads is a routine's work);
+ * D828 (#422, research/265), D1066: how a run looks at X, Reddit and Hacker News, public and official
+ * ways only. Model-visible, in every routine run's brief (a daily look for threads is a routine's work);
  * the run reads, the person posts and replies by hand.
  */
 export const SITES_BRIEF = [
   "If this run looks at X, Reddit or Hacker News, read them only these ways, and never post, reply, vote or message there (the user does that themselves):",
   "- Reddit: only through your own web search, `site:reddit.com <words>` limited to a recent window (the last week unless the brief says otherwise). Give each thread's link, title, snippet and age; the user opens it. Never open or fetch reddit.com pages yourself, in a browser or otherwise. When Reddit gives nothing, say once in your report, in the user's language, that Reddit was looked at through web search only.",
   "- Hacker News: when connection_search lists a Hacker News connection, read through it (`search_by_date` with the same parameters, `item` for a thread); else its free search, no key: `https://hn.algolia.com/api/v1/search_by_date?query=<words>&tags=(story,comment)&numericFilters=created_at_i><unix time>`. A story's heat is `points` and `num_comments`; a comment has neither, so judge it by its story (`story_id`; `https://hn.algolia.com/api/v1/items/<id>` is the whole thread). Add `points>N` or `num_comments>N` only with `tags=story`: they drop every comment.",
-  "- X: only through the user's X account in their connections (`connection_search` for `twitter.recent_search`, the last 7 days), never x.com pages. Ask for `tweetFields: [\"public_metrics\", \"created_at\"]`: heat is `publicMetrics` (likes, replies, reposts, quotes) and age. The user's own X account pays about $0.005 a post, so keep `maxResults` small and fetch no more than 100 posts in a run unless the brief says otherwise. With no X account connected, say once that X needs one.",
+  "- X: to read a post, its replies or a public account, use the X source (host api.fxtwitter.com) when connection_search lists it (`post`, `replies`, `account`, `account_posts`; a post's id is the number after /status/ in its link). To find posts on a topic, use your own web search, `site:x.com <words>` in a recent window, as for Reddit, then read the ones worth it through that source. Never open x.com pages yourself. Heat is a post's likes, replies, reposts and quotes, and its age. Only when the user's own X account is in their connections (`twitter.recent_search`) may you search X itself: it pays about $0.005 a post, so keep `maxResults` small and at most 100 posts a run. When X gives nothing, say once that X was looked at through web search only.",
   "- When the brief asks you to find places for the user to show up in or read themselves, put each in report_to_main `picks` (link, what is asked, why it fits them, fit, heat, post time, and a short draft reply only if it helps), five at most unless the brief names a number; the summary says only how many and about what. Never list what you looked at, only the picks; when nothing is worth it, say so in one line.",
 ].join("\n");
 

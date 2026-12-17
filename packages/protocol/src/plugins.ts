@@ -63,6 +63,8 @@ export interface SourceRead {
   params: Record<string, { description: string; required?: boolean; type?: "string" | "number" }>;
   list?: string;
   fields?: string[];
+  /** D1066: query parameters every request of this read carries as written (a host that answers nothing without one); never one of its params. */
+  query?: Record<string, string>;
 }
 
 /**

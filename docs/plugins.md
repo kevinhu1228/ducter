@@ -34,19 +34,20 @@ offers no install.
 ## Sites
 
 **网站 / Sites** are public places your partner and your routines can read for you, with no account
-and no key. Hacker News is the first. Its row says what it may do, **只读公开的 Hacker News，不登录，
-不发东西。 / Reads public Hacker News only; never signs in or posts.**, and **安装 / Install** puts it
+and no key: **Hacker News** and **X**. Each row says what it may do, for example **只读公开的
+Hacker News，不登录，不发东西。 / Reads public Hacker News only; never signs in or posts.**, and **安装 / Install** puts it
 to work at once; there is nothing else to agree to. After that, ask your partner to look there, or
 give a routine the job (see [Places worth your reply](waiting-and-routines.md#places-worth-your-reply)).
 
 What a site plugin can and can't do:
 
 - it reads only that one site's public pages, the way its own search does, and Ducter makes every
-  request itself; it never signs in, posts, votes or sends a message;
+  request itself; it never signs in, posts, votes or sends a message (X reads X's public
+  posts through FxEmbed's public service, api.fxtwitter.com, so that is the site it asks);
 - the words your partner searches for go to that site, like a search you'd type there yourself;
 - what it reads is kept small, and Ducter keeps its own limit on how often it asks.
 
-To stop, open the row's **⋯** and choose **删掉 / Remove**. X and Reddit are read another way: see
+To stop, open the row's **⋯** and choose **删掉 / Remove**. Searching X and reading Reddit work another way: see
 [Reading X, Reddit and Hacker News](accounts.md#reading-x-reddit-and-hacker-news). More sites are
 coming soon.
 
