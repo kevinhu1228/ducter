@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.1.238 - 2026-12-17
+
+<!-- whats-new
+zh: 点开任务和文件更快了；Auto 只有一个名字，也会说它刚看过
+en: Tasks and files open faster; an Auto has one name and says when it last looked
+-->
+
+**Opening things**
+- A task you open shows its newest messages first, then its steps, so a task opened for the first time no longer waits on its whole index. The tasks you are most likely to open next are fetched a moment after the screen settles, on the Mac, the web and the phone.
+- Opening a task or a file on a connection that quietly died now notices within a few seconds and connects again, instead of waiting up to 45 seconds. A file asked for on the old connection is asked again on the new one.
+
+**Autos**
+- Everything Ducter keeps doing for you is called an Auto, everywhere: Settings, Tasks, the partner's replies and the docs. Settings › Agent messaging lists "Autos your agents hand work to", each with its own mark and how it is doing.
+- An Auto that looked and found nothing new says so: "Looked at 17:40, nothing new".
+- An Auto run by hand stays on the computer and agent its last good round used, instead of following the current default.
+
+**Your rules**
+- Each rule in Task rules says what it really covers, for example "Covers coding, and tasks that mention “backend”, on Hetzner Server", or "Not for errands".
+
+**Sites**
+- X and Hacker News wear clay coins like the rest of Ducter's sites, in light and dark.
+
+**Your home**
+- The home's log says when a phone, Mac or page connects and disconnects, and when a sign-in is refused, so a device that can't connect can be traced.
+
 ## 0.1.237 - 2026-12-17
 
 <!-- whats-new
