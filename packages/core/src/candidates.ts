@@ -732,7 +732,8 @@ export function chooseBody(inp: Omit<CandidateInput, "current"> & { pinned?: { h
     const mine = pool.filter((c) => c.harness === inp.pinned!.harness);
     // D372: a pin in the moment ("这次就用 Claude Code") goes past a rule's never.
     const free = (c: Row) => !c.blocked || c.blocked === "ruled_out";
-    const usable = mine.filter(free);
+    // On the named computer, one that can start without a rule's never comes first.
+    const usable = [...mine.filter((c) => free(c) && named.includes(c)), ...mine.filter(free)];
     const best = usable.find((c) => !inp.pinned!.model || c.model === inp.pinned!.model) ?? usable[0];
     if (best) {
       // D128: the user picked it on the New task card (or `ducter task --agent`): "…，是你选的".
