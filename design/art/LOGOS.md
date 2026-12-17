@@ -20,6 +20,17 @@ that the owner endorses or partners with Ducter.
 | Dim (D625) | DimAgent's mark, the green open loop with its round-headed pin rising inside and joined at the lower right | arcships/dim at `c6d0c834`, `web/src/components/BrandMark.vue` (the 45:32 path; the same mark as `web/index.html`'s favicon, white on Dim green `#70C70E`), <https://github.com/arcships/dim/blob/c6d0c834bbae7c14436ef3aeb410b40ab1c4b79c/web/src/components/BrandMark.vue>, rendered with `rsvg-convert`; picked `dim3-a` after the first pair read as a tilted hoop, from seven face-on re-renders (`dim3-a`'s silhouette overlays the 45:32 path; the others added a second hanging ball at the pin, zoomed in too far, or tilted the ring; all in `.shots/agent-coins/dim/`) |
 | ACP plugin agent (D760; key `acp`, the coin for any agent plugged in over the Agent Client Protocol that has no icon of its own) | the Agent Client Protocol's own mark: one ink ribbon drawing three rounded triangles on a baseline (the a, the c's cut hook, the p's slanted descender), in ink clay, with a bone `_dark` cast | `agentclientprotocol/agent-client-protocol` at `927e3186`, `docs/logo/light.svg` (the mark agentclientprotocol.com serves as its logo; `docs/assets/acp-docs-logo-mark.webp` is the same mark), <https://github.com/agentclientprotocol/agent-client-protocol/blob/927e31867b31b1e3c961c7edee7e3680b90be718/docs/logo/light.svg>, rendered with `rsvg-convert`; picked `2pb` (`gemini-3-pro-image`) from twelve renders in two rounds on `gemini-3.1-flash-image` and `gemini-3-pro-image`: the first round's faithful tube was too thin to carry weight at 28 px, so the second asked for a plumper tube with the windows and slanted cuts kept; the others puffed the windows shut, curled the c's hook into a ball or rounded off the cuts (all in `.shots/agent-coins/acp/`, sheets `sheet-0.96.png` and `final-sheet@2x.png`). The mark is about 2.5:1, so in the square coin it is low and wide: the same clay and light as the family, less mass at 28 px than a square mark; it fills the whole width (`0.96`) to keep its height |
 
+### The public sites' coins (D1070)
+
+The sites Ducter reads for the person (Settings › Plugins › Sites) get coins too, made the same way, shown at 40 in the tile column instead of a coloured letter tile.
+
+| Site | The mark the coin is sculpted from | Reference used |
+|---|---|---|
+| X (`x`, site `x-public`) | X's mark: the wide slotted stroke and the thin crossing stroke, in ink clay, with a bone `_dark` cast | Simple Icons 13.21.0 (CC0) `x.svg`, filled `#111111`, rendered with `rsvg-convert`; picked `a` of two `gemini-3-pro-image` renders (`b` was more faithful in stroke weight but thinner at 28 px) |
+| Hacker News (`hackernews`) | Y Combinator's white Y on its orange square, as a white clay Y raised on an orange clay cushion | Simple Icons 13.21.0 (CC0) `ycombinator.svg`, `#FF6600`; picked `a` of two renders (plumper Y) |
+
+No `_off` cast: a site is installed or not, never signed out.
+
 ## What the earlier rule was, and what changed
 
 Until D183 the coins followed each owner's terms, read 2026-11-10 (D146): Anthropic's
