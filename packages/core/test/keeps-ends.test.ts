@@ -4,7 +4,7 @@
 // ask are never an end; six unchanged rounds ask once in 待你处理; stop is an end; a budget pause is an
 // ask in words with its number; the head's line is the newest round's, never an older one; a review
 // standing dies with its round; and a scanned loop follows its current rhythm.
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { join } from "node:path";
 import type { Bodies, KeepBody, TaskLoopBody } from "@ducter/protocol";
 import { FakeClock } from "../src/clock.ts";
@@ -13,6 +13,11 @@ import { cleanTokensUp } from "../src/routines.ts";
 import { keepEndAsk, keepRoundAsk, roundLineOf, type KeepEndAsk, type KeepRoundAsk } from "../src/keeps.ts";
 import { tempDir, tick } from "./helpers.ts";
 import { HEL_ENDS, NOW, seedEnds, seedHeldLoop, seedStall } from "./fixtures/keeps-ends.ts";
+
+// The fixtures are hel's Keeps as they stood on NOW (2026-11-27), with fixed created and review dates:
+// run the file on that day, or from 2026-12-18 on their review dates pause them and the asks change.
+beforeAll(() => setSystemTime(new Date(NOW + 30 * 60_000)));
+afterAll(() => setSystemTime());
 
 
 let stops: (() => Promise<void> | void)[] = [];
