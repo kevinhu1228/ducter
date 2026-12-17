@@ -9,6 +9,12 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Waiting asks, after D1065
+
+- [ ] (E) A wait's re-check whose observation hasn't changed doesn't wake the task: code looks, the task sleeps (hel ev5jd5n5: 36 wakes in three days, one at 2.24M input tokens). Trigger: now.
+- [ ] (F) Tasks overview leads with what is being done now; an Auto's round that told the person (an `ai_msg` with its `aboutTask`) isn't folded into "looked N more times" on the web and the Mac. Visible: shots first. Trigger: now.
+- [ ] Live check of `pr_ready` on hel: a marked task's draft PR marked ready on the person's Go.
+
 ## Your computers are one place, after D1021
 
 - **Phase 3, the right one acts:** the partner does what a task asked of it once the person said so,
