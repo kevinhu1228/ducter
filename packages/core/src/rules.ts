@@ -12,11 +12,15 @@ import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 
 export const RULES_FILE = "rules.json";
 const MAX_RULES = 50;
+/** #781: a full list refuses the new rule with this, never drops the person's oldest one in silence. */
+export const RULES_FULL = `${MAX_RULES} rules are kept already: the person removes an old one on the Partner page (Your rules) first.`;
+/** A set of words or kinds, as a key that ignores their order. */
+const setKey = (xs: readonly string[] | undefined) => [...(xs ?? [])].sort().join();
 
 export interface RulesStore {
   list(): RuleView[];
   /** D372: kinds: the kinds of work it covers; never: never this agent (model) for that work. */
-  add(r: { text: string; harness: import("@ducter/protocol").TaskAgentId; model?: string; match: string[]; device?: string; kinds?: string[]; never?: boolean }): RuleView;
+  add(r: { text: string; harness: import("@ducter/protocol").TaskAgentId; model?: string; match: string[]; device?: string; kinds?: string[]; never?: boolean }): RuleView & { replaced?: { id: string; text: string; match: string[]; kinds?: string[] }[] };
   /** D165: a rule about what it tells the person (这类不用告诉我, or a kind that may wake them). */
   addNotice(r: { text: string; kind: string; sender?: string; wake?: boolean; kinds?: WorkKind[]; match?: string[] }): RuleView;
   /**
@@ -65,17 +69,22 @@ export function openRules(dataDir: string, now: () => Date = () => new Date(), a
       // The same kind of work said again: the newer rule replaces the older one (newest wins). D372:
       // a "never" rule replaces an older one for the same agent, and a rule that sends this work to
       // the agent it now rules out; a rule that sends it somewhere replaces the older one and any
-      // "never" for the agent it now names.
-      rules = rules.filter((x) => {
-        if (x.notice || x.where || !overlaps(x)) return true;
-        if (never) return !(x.harness === r.harness && (x.never || !x.model || !r.model || x.model === r.model));
-        return x.never ? x.harness !== r.harness : false;
-      });
+      // "never" for the agent it now names. #781: never in silence: the replaced rules ride on the new
+      // one's answer (`replaced`), so the partner says which went and what else they covered; words
+      // are often one kind of work in two languages ("backend", "后端"), so code never splits them.
+      const replaced = (x: RuleView) => {
+        if (x.notice || x.where || !overlaps(x)) return false;
+        if (never) return x.harness === r.harness && (!!x.never || !x.model || !r.model || x.model === r.model);
+        return x.never ? x.harness === r.harness : true;
+      };
+      const gone = rules.filter(replaced);
+      const kept = rules.filter((x) => !replaced(x));
+      if (kept.length >= MAX_RULES) throw new Error(RULES_FULL);
       const device = r.device?.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 64);
       const rule: RuleView = { id: `rule_${randomBytes(5).toString("hex")}`, text, harness: r.harness, ...(r.model ? { model: r.model } : {}), match, ...(kinds.length ? { kinds } : {}), ...(never ? { never: true as const } : {}), createdAt: now().toISOString(), ...(device && !never ? { device } : {}) };
-      rules = [...rules, rule].slice(-MAX_RULES);
+      rules = [...kept, rule];
       save();
-      return { ...rule };
+      return { ...rule, ...(gone.length ? { replaced: gone.map((x) => ({ id: x.id, text: x.text, match: [...x.match], ...(x.kinds ? { kinds: [...x.kinds] } : {}) })) } : {}) };
     },
     addNotice(r) {
       const text = r.text.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
@@ -85,11 +94,12 @@ export function openRules(dataDir: string, now: () => Date = () => new Date(), a
       // D437: a 这类不用复查 rule covers kinds of work or words (none: everything).
       const kinds = [...new Set((r.kinds ?? []).filter(isWorkKind))];
       const match = [...new Set((r.match ?? []).map((m) => String(m).trim().toLowerCase()).filter((m) => m.length > 0 && m.length <= 40))].slice(0, 16);
-      const sameScope = (x: RuleView) => (x.kinds ?? []).join() === kinds.join() && x.match.join() === match.join();
+      const sameScope = (x: RuleView) => setKey(x.kinds) === setKey(kinds) && setKey(x.match) === setKey(match);
       // The same kind (and sender, and scope) said again replaces the older rule.
       rules = rules.filter((x) => !(x.notice && x.notice.kind === notice.kind && (x.notice.sender ?? "") === (notice.sender ?? "") && Boolean(x.notice.wake) === Boolean(notice.wake) && sameScope(x)));
       const rule: RuleView = { id: `rule_${randomBytes(5).toString("hex")}`, text, harness: "", match, ...(kinds.length ? { kinds } : {}), createdAt: now().toISOString(), notice };
-      rules = [...rules, rule].slice(-MAX_RULES);
+      if (rules.length >= MAX_RULES) throw new Error(RULES_FULL);
+      rules = [...rules, rule];
       save();
       return { ...rule, match: [...match], ...(kinds.length ? { kinds: [...kinds] } : {}), notice: { ...notice } };
     },
@@ -98,12 +108,15 @@ export function openRules(dataDir: string, now: () => Date = () => new Date(), a
       if (!text) throw new Error("a rule needs its words");
       const device = r.device.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 64);
       if (!device) throw new Error("a placement rule names its computer");
-      const kinds = [...new Set((r.kinds ?? []).filter(isWorkKind))];
-      const match = [...new Set((r.match ?? []).map((m) => String(m).trim().toLowerCase()).filter((m) => m.length > 0 && m.length <= 40))].slice(0, 16);
-      const where: PlaceRule = { ...(r.avoid ? { avoid: true as const } : {}), ...(r.heavy ? { heavy: true as const } : {}), ...(r.web ? { web: true as const } : {}) };
-      const scope = (x: RuleView) => `${x.device?.toLowerCase()}|${x.where?.heavy ? 1 : 0}${x.where?.web ? 1 : 0}|${(x.kinds ?? []).join()}|${x.match.join()}`;
       const at = r.id ? rules.findIndex((x) => x.id === r.id && x.where) : -1;
       const old = at >= 0 ? rules[at]! : undefined;
+      // #781: a change by id (About this computer's 多放 / 少放) keeps the work the rule was narrowed
+      // to (its kinds and words) unless the change says them anew.
+      const kinds = [...new Set((r.kinds ?? old?.kinds ?? []).filter(isWorkKind))];
+      const match = [...new Set((r.match ?? old?.match ?? []).map((m) => String(m).trim().toLowerCase()).filter((m) => m.length > 0 && m.length <= 40))].slice(0, 16);
+      const where: PlaceRule = { ...(r.avoid ? { avoid: true as const } : {}), ...(r.heavy ? { heavy: true as const } : {}), ...(r.web ? { web: true as const } : {}) };
+      // #781: the same work in another order is the same work.
+      const scope = (x: RuleView) => `${x.device?.toLowerCase()}|${x.where?.heavy ? 1 : 0}${x.where?.web ? 1 : 0}|${setKey(x.kinds)}|${setKey(x.match)}`;
       const rule: RuleView = {
         id: old?.id ?? `rule_${randomBytes(5).toString("hex")}`,
         text,
@@ -117,7 +130,8 @@ export function openRules(dataDir: string, now: () => Date = () => new Date(), a
       // The same computer and the same work said again: the newer word replaces the older one.
       const mine = scope(rule);
       rules = rules.filter((x) => x.id === rule.id || !(x.where && scope(x) === mine));
-      rules = old ? rules.map((x) => (x.id === rule.id ? rule : x)) : [...rules, rule].slice(-MAX_RULES);
+      if (!old && rules.length >= MAX_RULES) throw new Error(RULES_FULL);
+      rules = old ? rules.map((x) => (x.id === rule.id ? rule : x)) : [...rules, rule];
       save();
       return { ...rule, match: [...match], where: { ...rule.where } };
     },
@@ -203,6 +217,12 @@ export const browsesFor = (needs: TaskNeeds | undefined, place?: Place) => !!(ne
 export function placeRulesFor(rules: RuleView[], work: RuleWork, needs: TaskNeeds | undefined, place?: Place): RuleView[] {
   const hay = `${work.title}\n${work.brief ?? ""}`.toLowerCase();
   const web = browsesFor(needs, place);
+  // #781: the most specific first (its words in the task, then its kind, then heavy or web work, then
+  // any work), newest first within each, so an older, broader rule never ties a newer, narrower one.
+  const rank = (r: RuleView) => {
+    const c = r.match.length || r.kinds?.length ? covers(r, work, hay) : undefined;
+    return c === "word" ? 0 : c === "kind" ? 1 : r.where!.heavy || r.where!.web ? 2 : 3;
+  };
   return rules
     .filter((r) => {
       if (!r.where || !r.device) return false;
@@ -211,7 +231,10 @@ export function placeRulesFor(rules: RuleView[], work: RuleWork, needs: TaskNeed
       if (r.match.length || r.kinds?.length) return !!covers(r, work, hay);
       return true;
     })
-    .reverse();
+    .reverse()
+    .map((r, i) => ({ r, i, k: rank(r) }))
+    .sort((a, b) => a.k - b.k || a.i - b.i)
+    .map((x) => x.r);
 }
 
 /** D372: whether a never rule rules out this agent and model. */

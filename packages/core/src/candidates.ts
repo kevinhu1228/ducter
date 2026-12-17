@@ -282,6 +282,10 @@ function rank(inp: CandidateInput): { rows: Row[]; multi: boolean } {
   const nevers = neverFor(inp.rules, inp.work);
   // D538: the person's placement rules for this work: 多放 and 少放 a computer, newest first.
   const places = placeRulesFor(inp.rules, inp.work, inp.needs, inp.place);
+  // #781: 多放 rules for different computers never tie: the most specific, newest one counts most,
+  // and the next ones less, so an older, broader rule still beats a computer no rule names.
+  const prefers = places.filter((r) => !r.where?.avoid);
+  const preferWeight = (r: (typeof places)[number] | undefined) => (r && !r.where?.avoid ? 1 - prefers.indexOf(r) / (prefers.length + 1) : 0);
   const all: Row[] = [];
   for (const c of comps) {
     const f = fit(c, inp.needs, inp.place, inp.moves);
@@ -327,7 +331,7 @@ function rank(inp: CandidateInput): { rows: Row[]; multi: boolean } {
         const placed = places.find((r) => isComputer(c, r.device));
         const avoided = !!placed?.where?.avoid && !pinned;
         // The person's word: their pin of a computer, then their rule (its agent, its computer; D538: a 多放 rule's).
-        const word = (pinned ? 4 : 0) + (ruled ? 2 : 0) + ((rule?.device && isComputer(c, rule.device)) || (placed && !placed.where?.avoid) ? 1 : 0);
+        const word = (pinned ? 4 : 0) + (ruled ? 2 : 0) + (rule?.device && isComputer(c, rule.device) ? 1 : preferWeight(placed));
         // Least access that does the job: Ducter's own browser (signed in where needed) over the user's Chrome.
         // D235: work in a Mac app goes to a Mac where the person added 用电脑 / Use the computer.
         const access = f.uses === "ducter" && !f.needsSignIn ? 2 : f.uses === "chrome" ? 1 : inp.needs?.app && c.computer ? 1 : 0;
