@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.235 - 2026-12-17
+
+<!-- whats-new
+zh: 新任务可以设一个默认的思考深度
+zh: 网页和手机上也会说 Ducter 正在重启
+en: New tasks can start at an effort you pick
+en: The web and phone say when Ducter is restarting
+-->
+
+**Tasks**
+- Settings › Partner › New tasks start has Effort: Default, Low, Medium or High. An effort picked on a task still comes first; a model without that level uses the nearest one. Thanks @kikko-me (#771).
+- A computer named in a rule or in New tasks start is kept for background work that names no place. Thanks @HamsteRider-m (#787, #788).
+
+**Your rules**
+- Saying the same rule again in another order no longer adds a copy; when a new rule replaces an older one, the partner says which and asks whether to keep the rest of what it covered.
+- Rules about which computer to use rank the most specific first, newest within each; changing one from About this computer keeps the words it was narrowed to.
+- At 50 rules a new one is refused with a word to remove an old one, instead of silently dropping the oldest. Thanks @HamsteRider-m (#781).
+
+**Web and phone**
+- While Ducter restarts, the header says it is restarting and will be back in a moment, instead of showing a lost connection.
+
 ## 0.1.234 - 2026-12-16
 
 <!-- whats-new
