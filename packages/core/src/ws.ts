@@ -21,6 +21,13 @@ import { briefOf, placeForRepo } from "./task-sources/index.ts";
 import { sessionIndexes } from "./session-index.ts";
 import { indexFrom } from "@ducter/protocol/src/session.ts";
 import { machineId } from "./machine.ts";
+import { spanText } from "@ducter/protocol/src/internal.ts";
+
+/** D1072: a paired device's socket coming and going, in the home's log (never in tests' output). */
+const clientLine = (line: string) => {
+  if (process.env.NODE_ENV !== "test") console.log(`[clients] ${line}`);
+};
+const deviceName = (ws: ServerWebSocket<WsData>) => ws.data.device?.name || ws.data.device?.id || "a device";
 import type { SettingsStore } from "./settings.ts";
 import { placeRuleText, type RulesStore } from "./rules.ts";
 import type { Loadout } from "./loadout.ts";
@@ -68,7 +75,9 @@ export interface WsData {
   /** D673: subscribed to Settings › 外观和声音 / Look and sound's themes. */
   themes?: boolean;
   /** The paired device behind a remote socket (core.ts). */
-  device?: { id: string };
+  device?: { id: string; name?: string };
+  /** D1072: when a paired device's socket opened, for its closing line. */
+  openedAt?: number;
   /** D741: the socket came in over this computer's loopback with no device token (core.ts). */
   local?: boolean;
   /** Settles when this socket's hello is handled: frames sent right behind it wait for it. */
@@ -3899,11 +3908,16 @@ export function createWsHandler(deps: WsDeps) {
     websocket: {
       open(ws: ServerWebSocket<WsData>) {
         sockets.add(ws);
+        // D1072: a paired device's socket (a phone, a Mac app, a page) says it came and went, so
+        // "my phone can't connect" is answered from the home's own log: it never arrived, or it
+        // came and dropped, and how.
+        if (ws.data.device) (ws.data.openedAt = Date.now()), clientLine(`${deviceName(ws)}: connected via ${ws.data.via?.kind ?? "?"}`);
         if (ws.data.device) devicesView()?.changed();
         deps.home?.socketsChanged?.();
       },
-      close(ws: ServerWebSocket<WsData>) {
+      close(ws: ServerWebSocket<WsData>, code?: number, reason?: string) {
         sockets.delete(ws);
+        if (ws.data.device) clientLine(`${deviceName(ws)}${ws.data.client ? ` (${ws.data.client})` : ""}: closed (${code ?? "?"}${reason ? ` ${reason.slice(0, 60)}` : ""}) after ${ws.data.openedAt ? spanText(Date.now() - ws.data.openedAt) : "?"}`);
         if (ws.data.sink) void deps.browser?.live.drop(ws.data.sink);
         if (ws.data.phoneSink) void deps.ownPhone?.drop(ws.data.phoneSink);
         // D741: the CLI running `plugin dev` went away (Ctrl+C): the look before comes back.
