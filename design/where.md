@@ -919,7 +919,9 @@ under its share (one per 8 GB, at least one). A computer whose memory isn't know
 
 **Placement** (the ranking §4.3, the repository resolver §18): what the task needs first; then the
 person's 少放 rule; then can it start now (room, for heavy work); then the person's word (a pin, an
-agent rule's computer, a 多放 rule's computer); then Ducter's own heuristics. A heavy task whose
+agent rule's computer, a 多放 rule's computer: D1061, the most specific 多放 rule for this work counts
+most, its words before its kind before heavy or web before all work, newest first within each, so two
+computers' rules never tie); then Ducter's own heuristics. A heavy task whose
 computer has no room waits (**在等 hel 腾出内存 / Waiting for room on hel**), looked at again every
 15 s, and starts by itself when there is room. When the partner itself names a computer that the
 person's 少放 rule excludes, or that has no room while another does, pre-flight gives it the facts and
