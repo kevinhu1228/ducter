@@ -355,8 +355,8 @@ D394's **8 个请求在等你：3 个有新提交已复审，5 个没变**; else
 section. *Who:* the heavy developer whose agents hand PRs on; the consumer who asked for something to keep an
 eye on their PRs; the fresh user never meets it until they ask. Its **head**: its first letter on the sunken
 pebble (the Settings tile: the literal mark kept, the raters' tray owed as art), its name (15/700), how it
-reads at a glance (**还没有活交过来 / Nothing handed over yet** with **你的 agent 在 Nowledge Mem 里按这个名字找到
-它，就能把活交给它**; **手头有 {n} 个**; **{n} 个在等你 / {n} waiting for you** in the needs-you ink, then **手头有
+reads at a glance (**还没收到任务 / Nothing handed over yet** with **你的 agent 在 Nowledge Mem 里搜这个名字，
+就能把任务发给它**; **手头有 {n} 个**; **{n} 个在等你 / {n} waiting for you** in the needs-you ink, then **手头有
 {n} 个**; its address's Settings words while not ready), **接：{about}** (two lines at most), and **这周接了 {n}
 个** on the time edge; each its own element. A tap opens its row in Settings › Agent 通信. **Under it**, set in
 by the mark's width (38 wide, 36 stacked; Mac 46) on the same sheet, the work it keeps, each the board's own row

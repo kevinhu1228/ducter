@@ -15,23 +15,25 @@ type OngoingRun struct {
 
 // OngoingItem is a routine or a task resting on its own wait or loop.
 type OngoingItem struct {
-	Kind        string          `json:"kind"` // routine | task
-	ID          string          `json:"id"`
-	Title       string          `json:"title"`
-	Project     string          `json:"project,omitempty"`
-	State       string          `json:"state"` // running | resting | paused | needs_you | proposed
-	Trigger     *RoutineTrigger `json:"trigger,omitempty"`
-	Cadence     string          `json:"cadence,omitempty"`
-	EveryMs     int64           `json:"everyMs,omitempty"`
-	Reason      string          `json:"reason,omitempty"`
-	NextAt      string          `json:"nextAt,omitempty"`
-	PausedUntil string          `json:"pausedUntil,omitempty"`
-	PausedBy    string          `json:"pausedBy,omitempty"` // user | partner | system
-	PauseWhy    string          `json:"pauseWhy,omitempty"`
-	Runs        []OngoingRun    `json:"runs"`
-	TaskID      string          `json:"taskId,omitempty"`
-	StartedAt   string          `json:"startedAt"`
-	Mark        *PastMark       `json:"mark,omitempty"`
+	Kind    string          `json:"kind"` // routine | task
+	ID      string          `json:"id"`
+	Title   string          `json:"title"`
+	Project string          `json:"project,omitempty"`
+	State   string          `json:"state"` // running | resting | paused | needs_you | proposed
+	Trigger *RoutineTrigger `json:"trigger,omitempty"`
+	Cadence string          `json:"cadence,omitempty"`
+	EveryMs int64           `json:"everyMs,omitempty"`
+	Reason  string          `json:"reason,omitempty"`
+	NextAt  string          `json:"nextAt,omitempty"`
+	// LookedAt (D1069): a routine that wakes on a change last looked then and found nothing new.
+	LookedAt    string       `json:"lookedAt,omitempty"`
+	PausedUntil string       `json:"pausedUntil,omitempty"`
+	PausedBy    string       `json:"pausedBy,omitempty"` // user | partner | system
+	PauseWhy    string       `json:"pauseWhy,omitempty"`
+	Runs        []OngoingRun `json:"runs"`
+	TaskID      string       `json:"taskId,omitempty"`
+	StartedAt   string       `json:"startedAt"`
+	Mark        *PastMark    `json:"mark,omitempty"`
 	// D394: a review task's standing after its last round.
 	Reviews *ReviewStanding `json:"reviews,omitempty"`
 	// D407: the small app this task keeps current (the card opens it).

@@ -2173,7 +2173,6 @@ function HelperSheet({ h, room }: { h: HelperWork; room: Room }) {
               {you > 0 && h.items.length > you && <span class="w more">{t("peers.helper.open", h.items.length)}</span>}
             </span>
             {g === "idle" && <span class="oquiet">{t("peers.helper.ready")}</span>}
-            {h.about && <span class="oquiet habout">{t("peers.helper.takes", h.about)}</span>}
             {stacked && beat && (
               <span class="ometa">
                 <span class="ow still">{beat}</span>

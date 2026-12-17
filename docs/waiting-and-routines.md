@@ -1,10 +1,10 @@
 ---
-title: Waiting, keep going, routines
+title: Waiting, keep going, Autos
 description: Ask Ducter to tell you when something happens, to keep at a task until it works, or to do something every week.
 order: 6
 ---
 
-# Waiting, keep going, routines
+# Waiting, keep going, Autos
 
 Some work is about time: something you are waiting for, a fix that takes a few tries, a report
 you want every Monday. You say it the way you would say it to a colleague. Ducter answers once,
@@ -122,7 +122,7 @@ asked.
 When you mention something you'll do on a given day, the morning message that day starts with it:
 **On Monday you said you'd renew the passport today.** **How I know** shows the line you wrote.
 It brings back only lines like that, never a question, a guess, or something that repeats. For
-something every week, ask for a routine (below). It says each one once. If you'd rather it
+something every week, ask for an Auto (below). It says each one once. If you'd rather it
 didn't, **Don't tell me this kind** is under it.
 
 The morning message also says what is coming back today and what has been waiting on you since
@@ -149,15 +149,15 @@ Ducter answers with a card: when (with the next date on a little calendar), what
 will tell you, what it may touch and what it costs. Nothing starts until you press **Go:
 Start**.
 
-Your routines sit at the bottom of **Tasks**, each with a little desk calendar showing when it
+Your Autos sit at the bottom of **Tasks**, each with a little desk calendar showing when it
 runs next. **Pause** stops one;
-only you can **Resume** it. Ducter pauses a routine by itself if three runs in a row don't work,
+only you can **Resume** it. Ducter pauses an Auto by itself if three runs in a row don't work,
 or if three things it told or asked you have gone unread for three days (runs that found nothing
 new don't count). That pause ends by itself, with one line, as soon as you read them, here or in
 your chat app. After 30 days it asks whether to keep it.
 
 A run that goes fine stays quiet in the conversation: Ducter tells you only what the run found that
-you asked to hear about. A routine you asked to report every time, like the weekly report, still
+you asked to hear about. An Auto you asked to report every time, like the weekly report, still
 tells you each run. A run that doesn't work is said once, however many in a row didn't.
 
 Each run uses a little of your AI allowance. If one run uses much more than usual, Ducter stops
@@ -167,31 +167,34 @@ it and asks you.
 
 > Whenever a new file shows up in ~/Downloads/invoices, rename it to the date and vendor.
 
-Ducter can also run a routine when something changes: files in a folder, a web page, what a
+Ducter can also run an Auto when something changes: files in a folder, a web page, what a
 command prints, or what one of your connected apps shows. It looks for changes itself, without
 using your AI, so nothing is spent until something actually changes. Its card says so under
 **Cost**. When it runs, it is told what is new, what changed and what is gone. If a look ever
 seems wrong (everything vanished at once), Ducter asks **Run it anyway?** before doing anything.
+While nothing has changed, its card says when it last looked: **Looked at 17:40, nothing new**.
+That is an Auto at work, not one that stopped.
 
 ### When things don't go to plan
 
-- **It ran late.** If your computer was asleep or Ducter was off at the time, the routine runs
+- **It ran late.** If your computer was asleep or Ducter was off at the time, the Auto runs
   once when it's back, not once per missed time. It knows it's late and adjusts: a morning brief
-  at 3 pm says so. The routine shows **12 min late** under its last run.
+  at 3 pm says so. The Auto shows **12 min late** under its last run.
 - **A run didn't work.** If it failed before doing anything, Ducter tries once more about 12
   minutes later (**Tries again 9:12**).
 - **An account needs signing in again**, or your allowance ran out. Ducter tells you once what to
   do and keeps trying by itself, less and less often (**Can't run for now: needs signing in
   again**). Once it works again, it carries on, and Ducter tells you.
 
-Some of this is still coming: a routine that runs on another of your computers, and editing a
-routine by just saying the change.
+An Auto keeps the computer and AI agent its rounds have been using: once a round has gone fine on
+one, later rounds go there too, even if you change where new tasks start. To move it, say so ("run
+auto-sync on haswell") or change it on its page.
 
 ### Places worth your reply
 
 > Every morning, find the Hacker News, X and Reddit threads about agent memory worth joining.
 
-A routine like this brings back a few places, not everything it read: five at most unless you ask
+An Auto like this brings back a few places, not everything it read: five at most unless you ask
 for more, the best fit first, then the newest and the liveliest. Under your partner's message each
 one shows what's being asked there (tap it to open the thread), why it fits you, and where it is,
 how many points and replies it has and how old it is. One it already showed you on an earlier day
@@ -255,8 +258,8 @@ write what to do, and tap **When it starts** under your words:
   then, with your words as you wrote them. In **Tasks** it waits with its date on the little
   calendar; **Don't do it** calls it off.
 - **On a schedule**: every day, weekdays, one day a week, or every few hours. Each time it starts
-  a fresh task with your words. It sits with your routines (or, **By project**, in its folder's
-  group) and pauses and asks like any routine.
+  a fresh task with your words. It sits with your Autos (or, **By project**, in its folder's
+  group) and pauses and asks like any Auto.
 - **When something happens**: write what to wait for ("PR #1592's CI passes"). The task opens
   now, waits under **Waiting**, and does the rest when it holds.
 - **Keep going until…**: write what should hold ("every test passes"). It tries again until it

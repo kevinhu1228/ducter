@@ -171,6 +171,7 @@ export function createOngoing(o: {
         cadence: r.triggerWords,
         ...(r.trigger.kind !== "time" && r.trigger.kind ? { reason: (r.trigger as { condition?: string }).condition } : {}),
         ...(state === "resting" && r.nextAt ? { nextAt: r.nextAt } : {}),
+        ...(state === "resting" && r.lookedAt ? { lookedAt: r.lookedAt } : {}),
         ...(r.state === "paused" ? { pausedBy: r.pausedBy ?? "user", ...(r.pauseReason && r.pauseReason !== "asked" ? { pauseWhy: r.pauseReason } : {}), ...(routineUntil[r.routineId] ? { pausedUntil: routineUntil[r.routineId] } : {}) } : {}),
         runs,
         ...(r.running ? { taskId: r.running } : {}),

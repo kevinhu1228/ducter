@@ -125,7 +125,7 @@ const KEEP_ASK_WAIT = 8000;
 /** What the open page follows of its sheet: the page is asked again when it changes. */
 function keepSig(id: string): string {
   const s = (A.S.onHand?.keeps ?? []).find((x) => x.id === id);
-  return s ? [id, s.items?.length ?? 0, s.asks ?? 0, s.life, s.line ? s.line.at + s.line.text : "", s.lines ?? 0, s.nextAt ?? ""].join("|") : id;
+  return s ? [id, s.items?.length ?? 0, s.asks ?? 0, s.life, s.line ? s.line.at + s.line.text : "", s.lines ?? 0, s.nextAt ?? "", s.lookedAt ?? ""].join("|") : id;
 }
 
 /** Asks the home for the open page, as of its sheet's sig. */
@@ -390,6 +390,8 @@ export function keepBeatWords(k: KeepSheet, now = Date.now()): string {
   switch (keepBeat(k)) {
     case "arrives":
       return t("keep.beat.arrives");
+    case "looked":
+      return t("keep.beat.looked", soon(k.lookedAt!, now));
     case "next":
       return t("keep.beat.next", soon(k.nextAt!, now));
     case "running":

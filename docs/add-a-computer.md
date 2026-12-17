@@ -81,7 +81,7 @@ alone doesn't count: it carries no command line, and the card says so with an **
 in, tap **Sign in**, open the Google link on any device, and paste back the code that page gives
 you (or the address it ends on); on a server nothing opens there. Google's terms allow other apps
 to run the unmodified Antigravity through its own command line, which is how Ducter uses it, so it
-works like the others: it can wait for something and carry on, run a routine or keep looking after
+works like the others: it can wait for something and carry on, run an Auto or keep looking after
 something, and Ducter shows how much of its limit is left, read with Antigravity's own usage
 command. Ducter never looks where it keeps its sign-in. **Sign out** on its card signs it out again
 with its own sign-out. Ducter only gives it a task when you name it ("让 Antigravity 来做"), or when

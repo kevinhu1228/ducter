@@ -27,7 +27,7 @@ changed. Then one card per action, newest first:
   Signed in to github.com, Added an event, Changed 14 files. Under it, the thing's own words when
   it has them (the message's start, the event's title).
 - **Who asked**: you (in the conversation, or your own tap), a task by its name, or something
-  that runs on its own (a routine).
+  that runs on its own (an Auto).
 - **The Go**: when you said Go, or that nobody answered and the card went ahead as it said it
   would, or that you allowed it there before.
 - **Where**: which computer or phone, Ducter's browser, a phone line or your own number, or
