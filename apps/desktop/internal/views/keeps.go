@@ -87,7 +87,7 @@ func (a *App) keepSig(id string) string {
 	if sheet.Line != nil {
 		line = sheet.Line.At + sheet.Line.Text
 	}
-	return fmt.Sprintf("%s|%d|%d|%s|%s|%d|%s", id, len(sheet.Items), sheet.Asks, sheet.Life, line, sheet.Lines, sheet.NextAt)
+	return fmt.Sprintf("%s|%d|%d|%s|%s|%d|%s|%s", id, len(sheet.Items), sheet.Asks, sheet.Life, line, sheet.Lines, sheet.NextAt, sheet.LookedAt)
 }
 
 // askKeep asks the home for the open page, as of the sheet's sig.
@@ -332,6 +332,8 @@ func (a *App) keepBeat(k *protocol.KeepSheet) string {
 			return a.L.T("keep.beat.away", r.Computer)
 		}
 		return a.L.T("keep.beat.awayShort")
+	case k.LookedAt != "": // D1069: it wakes on a change: it looked, and nothing new was there
+		return a.L.T("keep.beat.looked", a.soon(store.ParseTime(k.LookedAt)))
 	case k.NextAt != "":
 		return a.L.T("keep.beat.next", a.soon(store.ParseTime(k.NextAt)))
 	}

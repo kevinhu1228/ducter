@@ -33,11 +33,11 @@ offers no install.
 
 ## Sites
 
-**网站 / Sites** are public places your partner and your routines can read for you, with no account
+**网站 / Sites** are public places your partner and your Autos can read for you, with no account
 and no key: **Hacker News** and **X**. Each row says what it may do, for example **只读公开的
 Hacker News，不登录，不发东西。 / Reads public Hacker News only; never signs in or posts.**, and **安装 / Install** puts it
 to work at once; there is nothing else to agree to. After that, ask your partner to look there, or
-give a routine the job (see [Places worth your reply](waiting-and-routines.md#places-worth-your-reply)).
+give an Auto the job (see [Places worth your reply](waiting-and-routines.md#places-worth-your-reply)).
 
 What a site plugin can and can't do:
 

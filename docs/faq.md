@@ -50,7 +50,7 @@ own script (`curl -fsSL https://bub.build/install.sh | bash -s -- --preset acp`)
 `bub onboard` (a model provider and its API key), and its card shows Bub. **Antigravity** takes any task too, through its own
 command line, and is offered last: Ducter gives it a task when you name it, or when nothing else
 can. **Kimi Code CLI** and **OpenCode** take a task only when you ask for them by name: their terms
-keep those sign-ins to interactive use, so they never wait, wake on a timer or run a routine or a
+keep those sign-ins to interactive use, so they never wait, wake on a timer or run an Auto or a
 Keep. Devin CLI, Kimi Code CLI and
 OpenCode are installed with their own installers or from the computer's card, and signed in
 there.
@@ -186,7 +186,7 @@ and which model are doing it.
 at the time you type), **On a schedule** (every day, weekdays, one day a week, or every few
 hours), **When something happens** (it opens now and waits for what you write, like "PR #1592's
 CI passes") or **Keep going until…** (it tries again until what you write holds). See
-[Waiting, keep going, routines](waiting-and-routines.md).
+[Waiting, keep going, Autos](waiting-and-routines.md).
 
 On the Mac, **Tasks** can also group tasks **By project**: each folder you work in is a
 project, with each task's branch, what it waits for or which try it is on, and how many lines it
@@ -403,7 +403,7 @@ first. It can never start work on your computers. **Ignore** (the default) keeps
 undo that in Settings, and what it sent meanwhile is read then. Answering the card in your own words
 lets it in too, and your partner uses your words when it answers.
 
-A helper of yours has one name in every Space you are in, and receives in all of them: its page lists
+An Auto of yours has one name in every Space you are in, and receives in all of them: its page lists
 them under **How your agents find it**. If it can't take something, its reason goes back to the agent
 that sent it, where it came from.
 

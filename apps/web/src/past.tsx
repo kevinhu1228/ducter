@@ -987,7 +987,8 @@ function stateLine(it: OngoingItem): string[] {
   if (it.state === "needs_you") return [t("og.s.needs_you")];
   if (it.state === "proposed") return [t("og.s.proposed")];
   const how = it.kind === "routine" ? (it.cadence ?? "") : it.everyMs ? t(it.loop ? "og.round.every" : "og.every", rhythm(it.everyMs)) : "";
-  return [how, it.nextAt ? t("og.next", soon(it.nextAt)) : ""].filter(Boolean);
+  // D1069: one that wakes on a change says it looked, so resting never reads as stopped.
+  return [how, it.lookedAt ? t("keep.beat.looked", soon(it.lookedAt)) : it.nextAt ? t("og.next", soon(it.nextAt)) : ""].filter(Boolean);
 }
 
 /** D427: when it isn't keeping its time: how late or how many failed, and why, each its own fact. On time says nothing. */

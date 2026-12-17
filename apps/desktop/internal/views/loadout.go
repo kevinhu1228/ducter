@@ -948,6 +948,9 @@ func (a *App) rulesRows(c *ui.Context) {
 		if r.Never {
 			line = a.L.T("loadout.rule.line.never") // D372
 		}
+		if c := a.ruleCovers(r); c != "" {
+			line = c // D1071 (#781): what it really covers, not that it is a rule
+		}
 		// D372: the rule's agent on the coin column (dimmed for a never-rule), one compact row.
 		var tile func()
 		if r.Harness != "" {
@@ -1914,4 +1917,41 @@ func (a *App) fewOrPill(c *ui.Context, key, title string, labels []string, sel i
 		return a.choices(c, key, title, labels, sel)
 	}
 	return a.pickPill(c, key, title, labels, sel, false)
+}
+
+// ruleCovers is what a routing or placement rule really covers (D1071, #781): its kinds of work,
+// the words a task must mention, and the computer it names, in one plain sentence ("管写代码这类，
+// 和提到「后端」的任务，在 MacBook Pro M3 上"). A rule about what to tell the person has none ("").
+func (a *App) ruleCovers(r protocol.RuleView) string {
+	if r.Harness == "" && r.Where == nil {
+		return ""
+	}
+	var parts []string
+	if len(r.Kinds) > 0 {
+		ks := make([]string, 0, len(r.Kinds))
+		for _, k := range r.Kinds {
+			ks = append(ks, a.L.T("rule.kind."+k))
+		}
+		parts = append(parts, a.L.T("rule.covers.kinds", strings.Join(ks, a.L.T("rule.covers.sep"))))
+	}
+	if len(r.Match) > 0 {
+		ws := make([]string, 0, len(r.Match))
+		for _, w := range r.Match {
+			ws = append(ws, a.L.T("rule.covers.word", w))
+		}
+		parts = append(parts, a.L.T("rule.covers.words", strings.Join(ws, a.L.T("rule.covers.wsep"))))
+	}
+	what := strings.Join(parts, a.L.T("rule.covers.and"))
+	if what == "" {
+		what = a.L.T("rule.covers.all")
+	}
+	key := "rule.covers"
+	if r.Never {
+		key = "rule.covers.never"
+	}
+	line := a.L.T(key, what)
+	if r.Device != "" {
+		line += a.L.T("rule.covers.on", r.Device)
+	}
+	return line
 }
