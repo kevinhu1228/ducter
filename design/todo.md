@@ -11,7 +11,7 @@ line.
 
 ## Opening fast, after D1068
 
-- **Prefetch what the person will open (D1068).** The newest window of the tasks behind the newest reports, the running ones and Tasks' first rows, asked when idle and kept between launches, so an open paints from the device. Trigger: the Mac's "newest window took" log still shows opens over a second once D1068 is live.
+- **Prefetch wider (D1068 phase 2).** D1068 fetches four likely tasks ahead; the Mac keeps them only in memory. Keep the Mac's on disk too, and widen to the rows on screen in Tasks. Trigger: the Mac's "newest window took" log still shows opens over a second once D1068 is live.
 - **A linked file kept on the home by path and fingerprint (D1068).** A second open of the same file is answered from the media store after a cheap stat on the worker, not fetched whole again; the client keeps the last copy and shows it at once while asking. Trigger: next file-preview work.
 
 ## Waiting asks, after D1065

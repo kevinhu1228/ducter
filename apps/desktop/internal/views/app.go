@@ -65,8 +65,10 @@ type pendingMsg struct {
 
 // App is the window's state.
 type App struct {
-	standInAsked   bool            // D967: the standin frame asked for since the last welcome
-	standInWhyOpen map[string]bool // D967: 为什么 opened under an answer given for them, by decision
+	// aheadOwed (D1068): the likely tasks' newest windows are to be fetched ahead.
+	aheadOwed, aheadInTests bool
+	standInAsked            bool            // D967: the standin frame asked for since the last welcome
+	standInWhyOpen          map[string]bool // D967: 为什么 opened under an answer given for them, by decision
 	// saidHere (D866, setsaid.go): the messages this Mac sent and the device
 	// lines it changed by itself, for a device's own setting said in the chat.
 	saidHere saidHere
@@ -1549,6 +1551,7 @@ func (a *App) Receive(f protocol.ServerFrame) {
 			a.updAllMine, a.updAllAsked = f.ID, false
 		}
 	case "on_hand":
+		a.aheadSoon() // D1068
 		// on_hand closes the replay that follows a welcome.
 		if a.inDoubt != nil {
 			a.settleInDoubt()

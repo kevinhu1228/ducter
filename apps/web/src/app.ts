@@ -2,6 +2,7 @@
 import { ACT_WAIT_MS, Acts } from "./acts.ts";
 import { onWbFrame } from "./workbench-ask.ts";
 import { askFilesAgain, onFileOpenFrame } from "./filelink-ask.ts";
+import { likelyOpens } from "@ducter/protocol/src/likely-opens.ts";
 import { onMemFileFrame } from "./mem-keep-state.ts";
 import { onPastFrame, openPast } from "./past.tsx";
 import { onStepsFrame } from "./past-preview.tsx";
@@ -1529,6 +1530,7 @@ class AppState {
     // D209: the last screen follows what the home sent (on_hand closes a replay: caught up).
     if (f.t === "events") for (const ev of f.events) if (ev.stream === "channel") this.kept.set(ev.seq, ev);
     if (f.t === "on_hand") (this.fromGlance = false), void this.checkBuild();
+    if (f.t === "on_hand" && this.S.welcomed) this.aheadSoon(); // D1068
     if (f.t === "events" || f.t === "on_hand" || f.t === "first_screen" || f.t === "welcome" || f.t === "task_history") this.keepGlance();
     if (f.t === "events") this.noteFirstResult(f.events);
     if (f.t === "events") for (const ev of f.events) if (!this.livingAway.has(ev.seq) && ev.kind === "living_msg") this.livingAway.set(ev.seq, (ev.seq <= this.S.headSeq && ev.seq > this.S.readUpTo) || (typeof document === "object" && document.hidden));
@@ -4142,16 +4144,37 @@ class AppState {
     this.openedLately(id);
     if (!t?.historyLoaded) void this.hydrateTask(id);
     if (!this.S.welcomed) return;
-    // D320: its session index first (all of it, or from its last turn after a new socket).
+    // D1068: the newest window first (unless it is here or on its way), then the session index
+    // (D320: all of it, or from its last turn after a new socket), so a task opened the first
+    // time never waits behind its index being made on the home.
+    const ask = !t?.histPending && (force || !(this.historyAsked.has(id) || t?.historyLoaded) || !!t?.histStale);
+    if (ask) this.historyAsked.add(id), this.askHistory(id, 0);
     if (!t?.indexPending && (!t?.index || t.indexStale)) {
       const from = t?.index && t.indexStale ? t.index.turns.at(-1)?.seq : undefined;
       this.S.task(id).indexPending = true;
       this.send({ t: "task_index", taskId: id, ...(from ? { fromSeq: from } : {}) });
     }
-    if (t?.histPending) return;
-    if (!force && (this.historyAsked.has(id) || t?.historyLoaded) && !t?.histStale) return this.windowStep(id);
-    this.historyAsked.add(id);
-    this.askHistory(id, 0);
+    if (!ask && !t?.histPending) this.windowStep(id);
+  }
+
+  /** D1068: the tasks likely opened next, their newest windows fetched ahead (and kept on the device). */
+  private likely: string[] = [];
+  private aheadTimer?: ReturnType<typeof setTimeout>;
+  private aheadSoon() {
+    if (this.aheadTimer) return;
+    // a moment after the screen settles, never in the way of what the person asked for
+    this.aheadTimer = setTimeout(() => {
+      this.aheadTimer = undefined;
+      if (!this.S.welcomed) return;
+      this.likely = likelyOpens(this.S.onHand);
+      for (const id of this.likely) {
+        const t = this.S.tasks.get(id);
+        if (this.historyAsked.has(id) || t?.historyLoaded || t?.histPending) continue;
+        this.historyAsked.add(id);
+        this.S.historyAsked(id, HISTORY_FIRST);
+        this.send({ t: "task_history", taskId: id, limit: HISTORY_FIRST, ahead: true });
+      }
+    }, 1500);
   }
 
   /** D543: the tasks opened on this page, the newest first (their windows are kept with the glance). */
@@ -4178,7 +4201,7 @@ class AppState {
   private keptWinAt = new Map<string, number>();
   private keepTaskWindows(now = false) {
     if (!this.glanceDevice) return;
-    for (const id of this.opened) {
+    for (const id of new Set([...this.opened, ...this.likely])) {
       const t = this.S.tasks.get(id);
       if (!t?.historyLoaded || !t.events.length) continue;
       // A task at work changes all the time: its window is written at most every 30 s (and on hide).
