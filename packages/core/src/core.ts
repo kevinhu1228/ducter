@@ -3519,6 +3519,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   if (opts.keeps?.exampleJudge) keeps.setExampleJudge(opts.keeps.exampleJudge);
   // D533: a round of a Keep the person changed hears its rules as they are now.
   work.setKeepRules((of) => keeps.rulesFor(of));
+  work.setKeepGoal((routineId) => keeps.goalFor({ routineId }));
   // D612: an app a Keep's rounds fill: each round's task may write it with app_data, and hears how once.
   apps.taskKeep((taskId) => {
     const k = keeps.ofTask(taskId);

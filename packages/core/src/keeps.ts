@@ -185,6 +185,8 @@ export type Keeps = KeepsApi & {
   replaySpec(id: string, want: KeepSpec, extra?: KeepSpec["examples"]): Promise<{ breaks: KeepExampleBreak[]; replayed: { n: number; capped: number } } | undefined>;
   /** D533: a Keep's rules as they are now, for its next round, once the person (or the partner) changed it. */
   rulesFor(of: { taskId: string } | { routineId: string }): string | undefined;
+  /** D1067: the goal its rounds work toward ("keep at it until …"), when its Keep has one and is on or paused. */
+  goalFor(of: { routineId: string }): string | undefined;
   /** The partner's view of its newest round (keep_list): its line to the person, else its report's first line. */
   lastRound(id: string): string | undefined;
   /** Experiment (research/277): this partner's Autos with a round that ended within `withinMs`, newest first, with its line. */
@@ -2714,7 +2716,9 @@ export function createKeeps(o: {
     // are its round's brief); one edited before this change has no briefAt and keeps the line, at the
     // whole length code guards, never a 600-character clip.
     const said = k.briefAt ? [] : [fill(w.saidLine, { said: [...k.said].slice(0, KEEP_SAID_MAX).join("") })];
-    return [...ring, w.rulesHead, ...said, end ? fill(w.untilLine, { until: end }) : "", k.speaks ? fill(w.speaksLine, { speaks: k.speaks }) : "", k.limits ? fill(w.limitsLine, { limits: k.limits }) : ""].filter(Boolean).join("\n");
+        // D1067: the person's words end with their own stop; the line adds one, never two (「结束。。」).
+    const bare = (x: string) => x.trim().replace(/[。.！!；;，,\s]+$/u, "");
+    return [...ring, w.rulesHead, ...said, end ? fill(w.untilLine, { until: bare(end) }) : "", k.speaks ? fill(w.speaksLine, { speaks: bare(k.speaks) }) : "", k.limits ? fill(w.limitsLine, { limits: k.limits }) : ""].filter(Boolean).join("\n");
   }
 
   /**
@@ -2872,6 +2876,12 @@ export function createKeeps(o: {
     takeBell,
     propose,
     rulesFor,
+    goalFor(of) {
+      const id = byFrom.get(`routine:${of.routineId}`) ?? byClock.get(of.routineId);
+      const k = id ? byId.get(id) : undefined;
+      if (!k || (k.life !== "on" && k.life !== "paused")) return undefined;
+      return endSentenceOf(k)?.trim() || undefined;
+    },
     sync,
     setEndAsk(a) {
       endAsk = a;

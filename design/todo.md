@@ -14,6 +14,9 @@ line.
 - [ ] (E) A wait's re-check whose observation hasn't changed doesn't wake the task: code looks, the task sleeps (hel ev5jd5n5: 36 wakes in three days, one at 2.24M input tokens). Trigger: now.
 - [ ] (F) Tasks overview leads with what is being done now; an Auto's round that told the person (an `ai_msg` with its `aboutTask`) isn't folded into "looked N more times" on the web and the Mac. Visible: shots first. Trigger: now.
 - [ ] Live check of `pr_ready` on hel: a marked task's draft PR marked ready on the person's Go.
+- [ ] (D1067) Three goal rounds in a row that moved nothing ask the person: report_to_main gains a structured `moved` list (item, to); code counts empty ones. Trigger: a goal Auto seen spinning after D1067.
+- [ ] (D1067) A goal round said to the same task shows in the opened task as Ducter's line (from "ducter"), folded, never as the person's message; check on the Mac and the web with shots.
+- [ ] (D1067) Live check on hel: the Mem Vault maintenance Auto's next rounds go on in one task and move different items.
 
 ## Your computers are one place, after D1021
 
