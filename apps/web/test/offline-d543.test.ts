@@ -181,6 +181,27 @@ describe("a message sent through a drop reaches the home once (D543)", () => {
     }
   }, 20_000);
 
+  test("an ask answered on a live socket doesn't swallow the next ask's probe when the link dies just after (D1068)", async () => {
+    home = fakeHome();
+    const link = deadLink(home.port);
+    try {
+      page(link.port());
+      await until(() => A.linkUp());
+      // An ask while the link is fine: its probe is answered at once.
+      A.conn?.send({ t: "task_index", taskId: "t_any" } as never);
+      await Bun.sleep(200);
+      const t0 = Date.now();
+      link.kill();
+      A.sendMessage("刚问完就断了");
+      await until(() => home!.dials >= 2 && A.linkUp(), PROBE_MS + 6000);
+      expect(Date.now() - t0).toBeLessThan(PROBE_MS + 4000);
+      await until(() => inLog(home!, "刚问完就断了") === 1);
+    } finally {
+      A.conn?.stop();
+      link.stop();
+    }
+  }, 20_000);
+
   test("coming back to the front on a half-open socket redials at once (ducterresume, visibilitychange, focus)", async () => {
     home = fakeHome();
     const link = deadLink(home.port);

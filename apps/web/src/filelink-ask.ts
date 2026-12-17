@@ -3,7 +3,7 @@
 import type { ClientFrame, FileOpenError, MediaRef } from "@ducter/protocol";
 
 let seq = 0;
-const waiting = new Map<string, { resolve: (m: MediaRef) => void; reject: (e: { error: FileOpenError; message?: string }) => void }>();
+const waiting = new Map<string, { frame: ClientFrame; resolve: (m: MediaRef) => void; reject: (e: { error: FileOpenError; message?: string }) => void }>();
 let sender: ((f: ClientFrame) => void) | undefined;
 
 /** Where requests go (fileview.tsx sets it to the app's socket). */
@@ -15,9 +15,10 @@ export function fileLinkSender(send: (f: ClientFrame) => void) {
 export function askFile(path: string, taskId?: string, timeoutMs = 60_000): Promise<MediaRef> {
   const id = `fo${++seq}`;
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject });
+    const frame: ClientFrame = { t: "file_open", id, path, ...(taskId ? { taskId } : {}) };
+    waiting.set(id, { frame, resolve, reject });
     if (!sender) return void (waiting.delete(id), reject({ error: "offline" }));
-    sender({ t: "file_open", id, path, ...(taskId ? { taskId } : {}) });
+    sender(frame);
     setTimeout(() => {
       if (waiting.delete(id)) reject({ error: "failed" });
     }, timeoutMs);
@@ -31,4 +32,9 @@ export function onFileOpenFrame(f: { id: string; ok: boolean; file?: MediaRef; e
   waiting.delete(f.id);
   if (f.ok && f.file) w.resolve(f.file);
   else w.reject({ error: f.error ?? "failed", ...(f.message ? { message: f.message } : {}) });
+}
+
+/** D1068: a new socket: a file the old one never answered is asked again (the same id). */
+export function askFilesAgain() {
+  if (sender) for (const w of waiting.values()) sender(w.frame);
 }
