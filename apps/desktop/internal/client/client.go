@@ -125,9 +125,11 @@ type Client struct {
 	down time.Time
 	// D1068 (D543 on the Mac): heard is when the open socket last said
 	// anything; probing, a probe is out; pings, the home answers pings;
-	// pingAt, the last ping sent; slowest, the slowest pong lately.
+	// pingAt, the last ping sent; slowest, the slowest pong lately; probeN
+	// numbers the probes, so an old one's timer never ends a newer one.
 	heard   time.Time
 	probing bool
+	probeN  int
 	pings   bool
 	pingAt  time.Time
 	slowest time.Duration
@@ -482,6 +484,10 @@ func (c *Client) session(ctx context.Context) error {
 		c.mu.Lock()
 		if c.conn == conn {
 			c.heard = time.Now()
+			// A probe is over once anything is heard: the next ask gets its own
+			// (one left out would swallow it, and a link that dies just after
+			// would wait for the steady ping).
+			c.probing = false
 		}
 		c.mu.Unlock()
 		data, err := Unzip(msg)
@@ -615,6 +621,8 @@ func (c *Client) probeLocked() {
 	}
 	from := time.Now()
 	c.probing = true
+	c.probeN++
+	n := c.probeN
 	if c.pings {
 		if c.pingAt.IsZero() {
 			c.pingAt = from
@@ -624,8 +632,8 @@ func (c *Client) probeLocked() {
 	wait := patience(ProbeWait, c.slowest)
 	time.AfterFunc(wait, func() {
 		c.mu.Lock()
-		dead := c.conn == conn && c.heard.Before(from)
-		if c.conn == conn {
+		dead := c.conn == conn && c.probeN == n && c.heard.Before(from)
+		if c.conn == conn && c.probeN == n {
 			c.probing = false
 		}
 		c.mu.Unlock()

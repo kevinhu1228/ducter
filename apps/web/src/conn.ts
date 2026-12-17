@@ -345,6 +345,10 @@ export class Connection {
     }, patience(this.waits.welcome, this.slowest, this.missed));
     ws.onmessage = (m) => {
       this.heardAt = Date.now();
+      // D1068: a probe is over once anything is heard: the socket proved itself, and the next ask
+      // gets its own probe (one left pending would swallow it, and a link that dies just after
+      // goes unnoticed until the steady ping).
+      if (this.probing) clearTimeout(this.probing), (this.probing = undefined);
       const data = m.data as string | ArrayBuffer;
       if (typeof data === "string" && !this.unzipping) return this.take(data);
       // In order: a frame behind a gzipped one waits for it.

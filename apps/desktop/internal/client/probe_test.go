@@ -125,3 +125,25 @@ func TestNoWelcomeIsDialledAgain(t *testing.T) {
 		t.Fatalf("a dial with no welcome was waited on (dials %d)", dials())
 	}
 }
+
+// D1068: a probe ends once anything is heard. An ask answered at once on a live socket must not
+// swallow the probe of the next ask, made just after while the link died: that one redials too.
+func TestAskJustAfterAnAnsweredOneStillProbes(t *testing.T) {
+	slowSteady(t)
+	ProbeWait = 400 * time.Millisecond
+	url, dials := probeHome(t, true, func(dial int, m string) bool { return dial == 1 && strings.Contains(m, "task_index") })
+	welcomed := make(chan struct{}, 4)
+	c := New(Options{URL: url, OnFrame: func(f protocol.ServerFrame) {
+		if f.T == "welcome" {
+			welcomed <- struct{}{}
+		}
+	}})
+	run(t, c)
+	<-welcomed
+	_ = c.Send(map[string]any{"t": "task_history", "taskId": "x"})
+	time.Sleep(60 * time.Millisecond) // its pong is in; its probe's timer is still out
+	_ = c.Send(map[string]any{"t": "task_index", "taskId": "x"})
+	if !waitFor(t, 3*time.Second, func() bool { return dials() >= 2 }) {
+		t.Fatalf("the second ask's probe was swallowed by the first (dials %d)", dials())
+	}
+}
