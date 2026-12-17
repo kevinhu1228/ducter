@@ -337,7 +337,11 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
         else delete c.cant;
         // D651 (private research, 2026-11-28): an imported task's day is its source's; copying it in is not
         // work done that day, so the closing state never moves it.
-        if (!c.imported) c.updatedAt = e.ts;
+        // D1064 (hel, 2026-12-17): putting a finished task away (parked, then archived three days on)
+        // changes where it lives, not when its work ended; moving updatedAt made a 12/14 round "done
+        // today" in Recent every hour. A changed attention, or any move of live work, still counts.
+        const putAway = was === b.attention && (was === "done" || was === "dropped" || was === "failed" || was === "superseded") && (b.residency === "parked" || b.residency === "archived");
+        if (!c.imported && !putAway) c.updatedAt = e.ts;
         // D712: work that is not a turn (a question, a wait, an end) is not "acting on the answer";
         // only a task the person answered and that is going (working/queued) keeps that fact. An
         // *unchanged* attention is the D633 parked guard keeping the old rest (an answer-given flip
