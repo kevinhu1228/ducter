@@ -109,7 +109,7 @@ function reservedKind(kind: string): ManifestError {
 }
 
 const SOURCE_KEYS = new Set(["host", "perHour", "reads"]);
-const READ_KEYS = new Set(["id", "description", "path", "params", "list", "fields"]);
+const READ_KEYS = new Set(["id", "description", "path", "params", "list", "fields", "query"]);
 const PARAM_KEYS = new Set(["description", "required", "type"]);
 const HOST_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const READ_ID_RE = /^[a-z][a-z0-9_]{0,39}$/;
@@ -162,7 +162,18 @@ function sourceObject(o: Record<string, unknown>, p: PluginPermissions): SourceO
     if (list !== undefined && !PARAM_RE.test(list)) throw new ManifestError("bad_manifest", `read ${id}'s list names one key`);
     const fields = r.fields === undefined ? undefined : strings(r.fields, `read ${id}'s fields`, 40, true);
     if (fields && !list) throw new ManifestError("bad_manifest", `read ${id}'s fields need its list`);
-    reads.push({ id, description, path, params, ...(list ? { list } : {}), ...(fields ? { fields } : {}) });
+    if (fields?.some((f) => !f.split(".").every((p) => /^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(p)) || f.split(".").length > 4)) throw new ManifestError("bad_manifest", `read ${id}'s fields are names, or dotted paths of at most 4 names`);
+    // D1066: fixed query parameters: plain names and short plain values, none a param's name.
+    let query: Record<string, string> | undefined;
+    if (r.query !== undefined) {
+      if (!isObj(r.query) || Object.keys(r.query).length > 8) throw new ManifestError("bad_manifest", `read ${id}'s query is an object of at most 8 names`);
+      query = {};
+      for (const [k, v] of Object.entries(r.query)) {
+        if (!PARAM_RE.test(k) || typeof v !== "string" || !/^[A-Za-z0-9_.,-]{1,40}$/.test(v) || k in params) throw new ManifestError("bad_manifest", `read ${id}'s query "${k}" is a plain name with a short plain value, and not one of its params`);
+        query[k] = v;
+      }
+    }
+    reads.push({ id, description, path, params, ...(list ? { list } : {}), ...(fields ? { fields } : {}), ...(query ? { query } : {}) });
   }
   return { host, ...(perHour ? { perHour } : {}), reads };
 }

@@ -15,8 +15,13 @@ import (
 
 // siteMarks are the sites' own colours and letter, by id; any other site its first letter on the
 // clay tile (brandTile's fallback).
-var siteMarks = map[string]struct{ bg, ink, letter string }{
-	"hackernews": {"#FF6600", "#FFFFFF", "Y"},
+// D1066: edge keeps a hairline round a near-black mark so it still reads as a tile on a dark card.
+var siteMarks = map[string]struct {
+	bg, ink, letter string
+	edge            bool
+}{
+	"hackernews": {"#FF6600", "#FFFFFF", "Y", false},
+	"x-public":   {"#0F1419", "#FFFFFF", "X", true},
 }
 
 func (a *App) siteTile(c *ui.Context, id, name string) func() {
@@ -26,8 +31,12 @@ func (a *App) siteTile(c *ui.Context, id, name string) func() {
 		return a.brandTile(c, name, false)
 	}
 	return func() {
-		ui.Row(c.Key("sitetile:"+id)).Size(40, 40).Radius(t.RadiusSM).Background(ui.Hex(m.bg)).
-			Shadow(0, 2, 0, 0, t.Line).Justify(ui.Center).AlignItems(ui.Center).AccessHidden(true).Children(func() {
+		tile := ui.Row(c.Key("sitetile:"+id)).Size(40, 40).Radius(t.RadiusSM).Background(ui.Hex(m.bg)).
+			Shadow(0, 2, 0, 0, t.Line).Justify(ui.Center).AlignItems(ui.Center).AccessHidden(true)
+		if m.edge {
+			tile.Border(1, t.Line)
+		}
+		tile.Children(func() {
 			uiText(c, m.letter).Font(t.Display).FontSize(t.LG).FontWeight(800).TextColor(ui.Hex(m.ink)).LineHeight(1)
 		})
 	}

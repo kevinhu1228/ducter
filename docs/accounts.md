@@ -83,17 +83,16 @@ within ten minutes.
 Your partner can look at all three for you, for example every morning for threads worth your
 reply. It only reads them. You post and reply yourself; it never does.
 
-- **X: through OOMOL, oo or your own OpenConnector.** Connect X there like any other account; its row says **X**.
-  X asks you to bring your own X developer app: create it in the
-  [X Developer Console](https://developer.x.com), and when you connect it tick only
-  **tweet.read**, **users.read** and **offline.access**, not **tweet.write**. Your own X account
-  pays for what it reads: X charges per use, about $0.005 for each post it returns, and the same
-  post once a day. Set a monthly spending cap in the X Developer Console and X stops there. X's row
-  under **Can read** says both.
-- **X another way.** If you'd rather not use OOMOL, X runs its own read-only service: under
-  **Connect another account service**, choose another MCP service, paste
-  `https://api.x.com/mcp?read_only=true` and your X app's Bearer token as the key. Its card says it
-  only reads and what it costs. The same X charges apply.
+- **X: nothing to set up, no cost.** Install **X** under **Settings › Plugins › Sites** and
+  your partner can read any public post, its replies and a public account's recent posts, through
+  FxEmbed's public service (api.fxtwitter.com), with no X account. To find posts on a topic it
+  searches the web for x.com from the last week, then reads the ones worth it. It never opens x.com
+  pages itself, and when it finds nothing it says once that it looked through web search only.
+- **X's own search, if you pay for it.** X's own search costs money: your own X developer account
+  pays about $0.005 for each post it returns. If you have one, connect X under **Connect another
+  account service** as another MCP service, with `https://api.x.com/mcp?read_only=true` and your X
+  app's Bearer token as the key; set a monthly cap in the [X Developer Console](https://developer.x.com).
+  Its card says it only reads and what it costs.
 - **Hacker News: nothing to set up, no cost.** Your partner searches Hacker News's public search
   for the newest stories and comments, and judges how lively a thread is by its points, comments
   and age. Install **Hacker News** under **Settings › Plugins › Sites** and Ducter reads it itself,
