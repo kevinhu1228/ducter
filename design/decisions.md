@@ -7433,6 +7433,13 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 |---|---|---|---|
 | D1070 | **Built (the Mac, the web and phone, core serving the files), checked with the Sites shots on the Mac (zh/en, light/dark, 1000/1400).** *Who:* anyone opening Settings › Plugins › Sites. *Felt before:* the author, 12-17: 「X 和 YC 的 icon 有点丑，如果能有我们 icon 同款的黏土风格的就好了」; the two rows were flat coloured letter tiles (D830, D1066) beside the clay art of every other row. **Decided:** a site with a known mark gets a clay coin made by the agents' coin pipeline (design/art/LOGOS.md): X's mark in ink clay with a bone cast on the dark theme, Hacker News' Y on its orange cushion. Any other site keeps its first letter on the clay tile. *Tradeoff:* two more images in the app (about 30 KB each on the Mac). *Alternative not taken:* the owners' flat marks on the small white clay tile (D314), faithful but not what the author asked for. | U (2026-12-17); D183, D314, D830, D1066 | `design/art/LOGOS.md`, `tools/art/coins.py`, `design/art/assets/prompts/coin_{x,hackernews}.md`, Mac `views/plugins_sites.go`, web `market.tsx`, `core/src/web.ts`, this entry |
 
+
+## 2026-12-17: the home says when a device came and went (D1072)
+
+| # | Decision | Evidence | Where |
+|---|---|---|---|
+| D1072 | **Built (core), checked with typecheck and the auth and socket tests.** *Who:* the author, whose phone would not connect to hel; hel's log said nothing of phones, so the only answer was "nothing from your phone arrived", read off the open connections by hand. *What:* a paired device's socket logs `[clients] <name>: connected via <way>` when it opens and `[clients] <name> (<client>): closed (<code>) after <span>` when it closes; a device that offers a token the home no longer knows is logged as refused, at most once a minute, with its address. Tests print none of it. *Why:* "it won't connect" splits three ways (never arrived, refused, arrived and dropped) and each has its own fix; the home is where all three can be told apart, and workers already say the same of their links. | hel 12-17: 12 connections on 443, none from a phone; workers' own `[workers] … link closed` lines | `packages/core/src/ws.ts`, `packages/core/src/auth.ts` |
+
 ## Superseded
 - **research/79 §6 / channels.md §4: "Not reversible (merges, sends as you) → one sentence and Open in Ducter" in every case.** Superseded by D1033 (2): in the person's own turn, with nothing only Ducter shows, it is answered in the chat.
 - **channels.md §4's implicit rule that a card always goes to the linked chat (the DM).** Superseded by D1033 (1): it goes where the turn started.

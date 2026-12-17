@@ -50,6 +50,14 @@ export interface Device {
 export type DeviceForm = "cli" | "app";
 
 /** A device's form and computer, also for a CLI paired before D155 by its name "CLI on <computer>". */
+let refusedAt = 0;
+function refusedLine(ip: string | undefined) {
+  const now = Date.now();
+  if (now - refusedAt < 60_000 || process.env.NODE_ENV === "test") return;
+  refusedAt = now;
+  console.log(`[clients] a device's sign-in was refused (not paired with this home any more)${ip ? ` from ${ip}` : ""}`);
+}
+
 export function deviceForm(d: Pick<Device, "name" | "kind" | "form" | "computer">): { form?: DeviceForm; computer?: string } {
   const legacy = /^CLI on (.+)$/.exec(d.name);
   const form = d.form ?? (d.kind === "client" && legacy ? "cli" : undefined);
@@ -455,6 +463,9 @@ export function createGate(opts: { auth: DeviceAuth; trustLoopback?: boolean; pe
       if (url.pathname === "/health") return { pass: false, response: json(200, { ok: true }) };
       const token = tokenOf(req, url.pathname);
       const device = token ? opts.auth.verify(token) : undefined;
+      // D1072: a device that offers a token the home no longer knows (removed, or paired with
+      // another home) is said in the log, at most once a minute, so "it won't connect" has a why.
+      if (!device && token && url.pathname === "/ws") refusedLine(peerIp);
       if (!device) return { pass: false, response: json(401, { error: "unauthorized" }) };
       return { pass: true, via: "device", device };
     },
