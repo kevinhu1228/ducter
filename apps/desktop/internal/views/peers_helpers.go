@@ -27,11 +27,20 @@ func (a *App) peersHelpers(c *ui.Context) {
 			}
 			a.sep(c)
 			ui.Row(c.Key("helper:"+h.ID)).Gap(t.S3).Padding(t.S4, t.S5).MinHeight(64).AlignItems(ui.Center).Children(func() {
-				a.tileCol(c, a.toolTile(c, h.Name))
+				// D1069: it is an Auto: the Auto's own mark, and the line its card says
+				// (when it wakes, or why not), never its brief.
+				k := a.helperAuto(h.Name)
+				if k != nil {
+					a.tileCol(c, func() { a.keepMark(c, "helper:"+h.ID, k.Life, 40) })
+				} else {
+					a.tileCol(c, a.toolTile(c, h.Name))
+				}
 				a.wordsThenControl(c, func() {
 					uiText(c, h.Name).FontSize(t.MD).FontWeight(700).LineHeight(a.leading(1.4))
-					if h.About != "" {
-						uiText(c, a.L.T("peers.helper.takes", h.About)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft)
+					if k != nil {
+						if beat := a.keepBeat(k); beat != "" {
+							uiText(c, beat).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft)
+						}
 					}
 					uiText(c, a.L.T("peers.helper."+state)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted)
 					if h.Open > 0 || h.Week > 0 {
@@ -46,15 +55,11 @@ func (a *App) peersHelpers(c *ui.Context) {
 					}
 				}, func() {
 					// D511: a helper is a Keep with an address; its home is the Keep's page.
-					if a.S.OnHand != nil {
-						for _, k := range a.S.OnHand.Keeps {
-							if k.Address != nil && k.Address.Name == h.Name {
-								if a.buttonFor(c, a.L.T("keep.card.open"), h.Name, btnText, t.ControlSM, t.Surface) {
-									a.openKeep(k.ID)
-								}
-								return
-							}
+					if k != nil {
+						if a.buttonFor(c, a.L.T("keep.card.open"), h.Name, btnText, t.ControlSM, t.Surface) {
+							a.openKeep(k.ID)
 						}
+						return
 					}
 					label, kind := a.L.T("peers.helper.stop"), "helper_stop"
 					if h.State == "stopped" {
@@ -80,4 +85,17 @@ func (a *App) peersHelpers(c *ui.Context) {
 			uiText(c, a.L.T("peers.helpers.foot")).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted)
 		})
 	})
+}
+
+// helperAuto is the Auto an address belongs to (D511, D1069), or nil.
+func (a *App) helperAuto(name string) *protocol.KeepSheet {
+	if a.S.OnHand == nil {
+		return nil
+	}
+	for i := range a.S.OnHand.Keeps {
+		if k := &a.S.OnHand.Keeps[i]; k.Address != nil && k.Address.Name == name {
+			return k
+		}
+	}
+	return nil
 }

@@ -8,7 +8,7 @@ order: 3.2
 
 Your Ducter runs on one computer: maybe the Mac you started on. One day you may want it on a
 Linux server that never sleeps, or on a new Mac. Moving it should lose nothing: not the conversation,
-not your partners, not the phone you paired, not the routines it runs for you.
+not your partners, not the phone you paired, not the Autos it runs for you.
 
 **The switch-over is coming soon.** You can already see the plan, make one encrypted bundle of
 what moves, send it over your network, and receive it on the new computer. The new computer
@@ -36,9 +36,9 @@ no code to type. Any other name is taken to be a Linux server, and the plan says
 The plan comes in your language (`DUCTER_LOCALE=zh` or `en` picks one) and has six parts:
 
 - **Goes with it:** the conversation and every task's record (with how many entries), your
-  partners, settings, routines, the keys you gave Ducter (named, never shown), your saved
+  partners, settings, Autos, the keys you gave Ducter (named, never shown), your saved
   sign-ins and cards, your paired devices, chat apps, notifications, who your partner is in
-  Nowledge Mem, your helpers, and what Ducter made for you, each with its size.
+  Nowledge Mem, your Autos, and what Ducter made for you, each with its size.
 - **To do again on the new computer:** signing in to each AI agent, to GitHub and to Nowledge
   Mem. Those sign-ins belong to each program on this computer, and Ducter never copies them.
   Moving to a different kind of computer (a Mac to a Linux server) also means signing in again
@@ -78,10 +78,10 @@ answering. The Log is taken as one consistent snapshot, not as a copy of a file 
 written.
 
 **What the bundle carries:** the conversation and every task's record, your partners and their
-looks, settings and projects, routines, the keys you gave Ducter, account connections,
+looks, settings and projects, Autos, the keys you gave Ducter, account connections,
 your saved sign-ins and cards (locked again, so the old computer's key stays there), your paired
 devices with Ducter's own key, chat apps and where they had read up to, notifications, who your
-partner is in Nowledge Mem, helpers, what Ducter made for you, and the Cloudflare tunnel if you
+partner is in Nowledge Mem, Autos, what Ducter made for you, and the Cloudflare tunnel if you
 use one.
 
 **What it leaves out, and says so:** the AI agents' sign-ins, GitHub's and Nowledge Mem's
@@ -131,7 +131,7 @@ On the **old** computer, run that command:
 ducter move --to http://192.168.1.20:51234 --code ABCD-EFGH
 ```
 
-The old Ducter first freezes itself: no new task starts, routines and Keeps stop waking, chat
+The old Ducter first freezes itself: no new task starts, Autos stop waking, chat
 apps stop reading (their place is kept), and Nowledge Bridge stays quiet. A task already at work is
 allowed to reach a turn end; if any are still running after ten minutes, it asks before going on.
 It then sends the same encrypted bundle the file path makes, over one encrypted connection, and

@@ -83,6 +83,10 @@ import coinDimOff from "../../../apps/web/static/art/coin_dim_off.webp" with { t
 import coinAcp from "../../../apps/web/static/art/coin_acp.webp" with { type: "file" };
 import coinAcpOff from "../../../apps/web/static/art/coin_acp_off.webp" with { type: "file" };
 import coinAcpDark from "../../../apps/web/static/art/coin_acp_dark.webp" with { type: "file" };
+// D1070: the public sites' clay coins (Settings › Plugins › Sites).
+import coinX from "../../../apps/web/static/art/coin_x.webp" with { type: "file" };
+import coinXDark from "../../../apps/web/static/art/coin_x_dark.webp" with { type: "file" };
+import coinHackernews from "../../../apps/web/static/art/coin_hackernews.webp" with { type: "file" };
 // Work over time (D112): Ducter waiting, and the clay things it waits for.
 import artWaiting from "../../../apps/web/static/art/waiting.webp" with { type: "file" };
 import waitPr from "../../../apps/web/static/art/wait_pr.webp" with { type: "file" };
@@ -188,6 +192,9 @@ const ASSETS: Record<string, [string, string]> = {
   "art/coin_acp.webp": [coinAcp, "image/webp"],
   "art/coin_acp_off.webp": [coinAcpOff, "image/webp"],
   "art/coin_acp_dark.webp": [coinAcpDark, "image/webp"],
+  "art/coin_x.webp": [coinX, "image/webp"],
+  "art/coin_x_dark.webp": [coinXDark, "image/webp"],
+  "art/coin_hackernews.webp": [coinHackernews, "image/webp"],
   "art/waiting.webp": [artWaiting, "image/webp"],
   "art/wait_pr.webp": [waitPr, "image/webp"],
   "art/wait_ci.webp": [waitCi, "image/webp"],

@@ -2049,6 +2049,8 @@ export interface RoutineView extends RoutineBody {
   lastRun?: Bodies["routine_run"] & { at: string };
   running?: string; // the task id of a run in progress
   monthTokens?: number; // used this month
+  /** D1069: a watching Auto's last look (condition triggers): it looked and nothing new was there. */
+  lookedAt?: string;
 }
 
 /** How much of a counted goal holds: checks that pass, or items a judge counted (done of total). */
