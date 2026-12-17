@@ -2054,7 +2054,11 @@ export function createWsHandler(deps: WsDeps) {
         const device = String(f.device ?? "").trim();
         const work = f.work === "heavy" || f.work === "web" ? f.work : "all";
         if (!device) return send(ws, await rulesFrame());
-        deps.rules.addWhere({ text: placeRuleText(typeof f.lang === "string" ? f.lang : undefined, device, f.avoid === true, work), device, ...(f.avoid === true ? { avoid: true } : {}), ...(work === "heavy" ? { heavy: true } : work === "web" ? { web: true } : {}), ...(typeof f.id === "string" && f.id ? { id: f.id } : {}) });
+        // #781: a rule narrowed to some words keeps them, in its words too.
+        const lang = typeof f.lang === "string" ? f.lang : undefined;
+        const was = typeof f.id === "string" && f.id ? deps.rules.list().find((r) => r.id === f.id && r.where) : undefined;
+        const text = placeRuleText(lang, device, f.avoid === true, work) + (was?.match.length ? ((lang ?? "").toLowerCase().startsWith("zh") ? `（${was.match.slice(0, 3).join("、")}）` : ` (${was.match.slice(0, 3).join(", ")})`) : "");
+        deps.rules.addWhere({ text, device, ...(f.avoid === true ? { avoid: true } : {}), ...(work === "heavy" ? { heavy: true } : work === "web" ? { web: true } : {}), ...(typeof f.id === "string" && f.id ? { id: f.id } : {}) });
         return;
       }
       case "rule_remove": {

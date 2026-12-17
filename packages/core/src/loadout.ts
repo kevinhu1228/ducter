@@ -612,7 +612,12 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
           ...(Array.isArray(a.kind) ? { kinds: a.kind.map(String) } : typeof a.kind === "string" ? { kinds: [a.kind] } : {}),
           ...(a.never === true ? { never: true } : {}),
         });
-        return { ok: true, rule: r, note: "Saved. It shows on the Partner page under Your rules." };
+        // #781: an older rule it replaced is said, never dropped in silence; one that also covered other
+        // work is the person's to keep: offer to save that part again.
+        const note = r.replaced?.length
+          ? `Saved, and it replaced ${r.replaced.map((x) => `"${x.text}"`).join(", ")}. Say so in one short line; where a replaced rule also covered other work this one doesn't (its match/kinds), ask whether to keep that part and rule_save it again if they say yes.`
+          : "Saved. It shows on the Partner page under Your rules.";
+        return { ok: true, rule: r, note };
       } catch (err) {
         return { ok: false, error: (err as Error).message };
       }
