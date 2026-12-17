@@ -92,11 +92,6 @@ export function troubleOf(text: string | undefined): RoutineTrouble | undefined 
 }
 
 /**
- * D828 (#422, research/265): how a run looks at X, Reddit and Hacker News, the official ways
- * only. Model-visible, in every routine run's brief (a daily look for threads is a routine's work);
- * the run reads, the person posts and replies by hand.
- */
-/**
  * D1065: a round that stops to wait for the person's word asks it as a question, never a done
  * report that says so in words (hel 2026-12-17: the Mem Vault Auto's 08:00 round reported done
  * with 「维护已暂停，等你回复“继续”」, no card, nothing in Needs you, and a round every 30 minutes
@@ -105,6 +100,11 @@ export function troubleOf(text: string | undefined): RoutineTrouble | undefined 
 export const ASK_NOT_PAUSE =
   "If you stop and need the user's word before going on (to continue, to choose, to approve), report_to_main needs_input with that one blocking question, its default the word they would say (继续 / Continue); never report done saying you are waiting for them. The next rounds wait for their answer.";
 
+/**
+ * D828 (#422, research/265): how a run looks at X, Reddit and Hacker News, the official ways
+ * only. Model-visible, in every routine run's brief (a daily look for threads is a routine's work);
+ * the run reads, the person posts and replies by hand.
+ */
 export const SITES_BRIEF = [
   "If this run looks at X, Reddit or Hacker News, read them only these ways, and never post, reply, vote or message there (the user does that themselves):",
   "- Reddit: only through your own web search, `site:reddit.com <words>` limited to a recent window (the last week unless the brief says otherwise). Give each thread's link, title, snippet and age; the user opens it. Never open or fetch reddit.com pages yourself, in a browser or otherwise. When Reddit gives nothing, say once in your report, in the user's language, that Reddit was looked at through web search only.",
