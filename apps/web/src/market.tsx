@@ -459,12 +459,13 @@ A.onSourcePluginsFrame = onSourcePluginsFrame;
 
 /** D830: a public site's mark: its own colour and letter, drawn (a table by id; any other
  *  site its first letter on the raised surface). */
-const SITE_MARKS: Record<string, { bg: string; ink: string; letter: string }> = { hackernews: { bg: "#FF6600", ink: "#FFFFFF", letter: "Y" } };
+// D1066: a near-black mark keeps a hairline edge so it still reads as a tile on a dark card.
+const SITE_MARKS: Record<string, { bg: string; ink: string; letter: string; edge?: boolean }> = { hackernews: { bg: "#FF6600", ink: "#FFFFFF", letter: "Y" }, "x-public": { bg: "#0F1419", ink: "#FFFFFF", letter: "X", edge: true } };
 export function SiteMark({ id, name }: { id: string; name: string }) {
-  const m = SITE_MARKS[id] ?? { bg: "var(--surface-raised)", ink: "var(--ink)", letter: name.slice(0, 1).toUpperCase() };
+  const m: { bg: string; ink: string; letter: string; edge?: boolean } = SITE_MARKS[id] ?? { bg: "var(--surface-raised)", ink: "var(--ink)", letter: name.slice(0, 1).toUpperCase() };
   return (
     <svg class="site-mark" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-      <rect x="2" y="2" width="32" height="32" rx="9" fill={m.bg} />
+      <rect x="2" y="2" width="32" height="32" rx="9" fill={m.bg} {...(m.edge ? { stroke: "var(--line)", "stroke-width": 1 } : {})} />
       <text x="18" y="24.5" text-anchor="middle" font-size="18" font-weight="700" fill={m.ink}>
         {m.letter}
       </text>

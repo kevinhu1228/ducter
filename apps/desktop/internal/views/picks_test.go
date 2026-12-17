@@ -109,6 +109,7 @@ func TestPicksUnderWords(t *testing.T) {
 func sitesFrame(installed bool) protocol.ServerFrame {
 	return protocol.ServerFrame{T: "source_plugins", SourcePlugins: &protocol.SourcePluginsFrame{Rows: []protocol.SourcePluginRow{
 		{ID: "hackernews", Name: protocol.ThemeName{En: "Hacker News"}, Host: "hn.algolia.com", Installed: installed, BuiltIn: true},
+		{ID: "x-public", Name: protocol.ThemeName{En: "X"}, Host: "api.fxtwitter.com", BuiltIn: true},
 	}}}
 }
 
@@ -126,7 +127,7 @@ func TestSitesShelf(t *testing.T) {
 		tt := ui.NewTesterWith(app.View, 1150, 2400, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 		tt.Frame()
 		all := strings.Join(tt.Texts(), "\n")
-		for _, s := range []string{app.L.T("plugins.shelf.sites"), app.L.T("plugins.site.line", "Hacker News")} {
+		for _, s := range []string{app.L.T("plugins.shelf.sites"), app.L.T("plugins.site.line", "Hacker News"), app.L.T("plugins.site.line", "X")} {
 			if !strings.Contains(squash(all), squash(s)) {
 				t.Errorf("%s: lacks %q in %q", lang, s, tt.Texts())
 			}
@@ -218,6 +219,55 @@ func TestMarketingShots(t *testing.T) {
 			name = fmt.Sprintf("mac-x-row-%s-%s-1150", lang, mode)
 			shotTester(t, tt, name)
 			picksCrop(t, tt, name, 0.0, 0.6)
+		}
+	}
+}
+
+// D1066: the X row on the Sites shelf, both themes, at the common widths (DUCTER_D1066_SHOTS=dir).
+func TestD1066SitesShots(t *testing.T) {
+	dir := os.Getenv("DUCTER_D1066_SHOTS")
+	if dir == "" {
+		t.Skip("set DUCTER_D1066_SHOTS to a folder")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		for _, mode := range []string{"light", "dark"} {
+			for _, w := range []int{1000, 1400} {
+				app, _ := iaApp(t, lang)
+				app.Status = client.Connected
+				app.LocaleFixed = true
+				app.Local.SetAppearance(mode)
+				app.Receive(settingsFrame())
+				app.Receive(protocol.ServerFrame{T: "themes", Themes: &protocol.ThemesFrame{Active: "pebble"}})
+				app.Receive(sitesFrame(false))
+				app.openTab(TabPlugins)
+				tt := ui.NewTester(app.View, w, 2400)
+				tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
+				for i := 0; i < 4; i++ {
+					tt.Frame()
+					tt.Advance(300 * time.Millisecond)
+				}
+				head, ok := tt.Find(app.L.T("plugins.shelf.sites"))
+				line, ok2 := tt.Find(app.L.T("plugins.site.line", "X"))
+				if !ok || !ok2 {
+					t.Fatalf("no Sites shelf in %q", tt.Texts())
+				}
+				var img image.Image = tt.Image()
+				s := float32(img.Bounds().Dx()) / float32(w)
+				if sub, ok := img.(interface {
+					SubImage(r image.Rectangle) image.Image
+				}); ok {
+					img = sub.SubImage(image.Rect(0, int((head.Y-24)*s), img.Bounds().Dx(), int((line.Y+line.H+48)*s)))
+				}
+				f, err := os.Create(filepath.Join(dir, fmt.Sprintf("mac-sites-%d-%s-%s.png", w, lang, mode)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = png.Encode(f, img)
+				f.Close()
+			}
 		}
 	}
 }
