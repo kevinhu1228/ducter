@@ -108,7 +108,7 @@ var zhKeep = Table{
 	"keep.bell.curl":                          "在 CI、webhook 或别的服务器上，这样按：",
 	"keep.address.spaces":                     "在这些 Space 收信：%s",
 	"keep.address.sep":                        "、",
-	"keep.wake.arrives":                       "你的 agent 把活交给它时",
+	"keep.wake.arrives":                       "你的 agent 发来任务时",
 	"keep.wake.changes.prs":                   "它手上的 PR 的 CI 或评审有变化时",
 	"keep.wake.changes":                       "%s 有变化时",
 	"keep.until.none":                         "一直做下去，直到你结束它",

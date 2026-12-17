@@ -105,7 +105,7 @@ export const keepWords: { zh: Record<string, string>; en: Record<string, string>
     "keep.bell.done": "好了",
     "keep.bell.hidden": "地址已经显示过了。要再拿一个，就换一个地址。",
     "keep.bell.curl": "在 CI、webhook 或别的服务器上，这样按：",
-    "keep.wake.arrives": "你的 agent 把活交给它时",
+    "keep.wake.arrives": "你的 agent 发来任务时",
     "keep.wake.changes.prs": "它手上的 PR 的 CI 或评审有变化时",
     "keep.wake.changes": "%s 有变化时",
     "keep.until.none": "一直做下去，直到你结束它",
