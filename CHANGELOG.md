@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.237 - 2026-12-17
+
+<!-- whats-new
+zh: 有目标的 Auto 会一直往下干，不再每半小时看一眼就停
+en: An Auto with a goal keeps working through it, not a look every half hour
+-->
+
+**Autos**
+- An Auto with a goal now carries on in the same task from round to round, starting with the next item it can move. A blocked item is noted with what it waits for, and the round goes on to the next. Each round reports what moved and to what, never "No change".
+- An Auto with a goal that changes files no longer gets the guidance on reading X, Reddit and Hacker News, unless its own words name one of them. Its rules line no longer ends with a doubled full stop.
+
 ## 0.1.236 - 2026-12-17
 
 <!-- whats-new
