@@ -79,8 +79,62 @@ export const HACKERNEWS_MANIFEST = {
   },
 } as const;
 
+/**
+ * D1066: X's public posts through FxEmbed's public API (api.fxtwitter.com: no account, no key;
+ * VERIFIED 2026-12-17: a post, its replies and thread, an account and its recent posts). No search:
+ * its search answers 503, and every free way to search X works around X's own controls (Nitter,
+ * Tor, a solved challenge), which Ducter never does; search stays the agent's own web search.
+ */
+const X_POST_FIELDS = ["id", "url", "text", "created_at", "lang", "likes", "replies", "reposts", "quotes", "views", "author.screen_name", "author.name", "author.followers", "replying_to", "reposted_by.screen_name", "quote.url", "quote.text", "quote.author.screen_name", "media.all.type", "media.all.url", "community_note"];
+export const X_PUBLIC_MANIFEST = {
+  format: "ducter-plugin/2",
+  id: "x-public",
+  kind: "source",
+  version: "1.0.0",
+  name: { en: "X" },
+  summary: { en: "Reads public posts on X, their replies and public accounts, through FxEmbed; never signs in or posts.", zh: "只读 X 上公开的帖子、回复和账号，经 FxEmbed 读，不登录，不发东西。" },
+  author: { name: "Ducter" },
+  ducter: "*",
+  permissions: { network: ["api.fxtwitter.com"] },
+  source: {
+    host: "api.fxtwitter.com",
+    perHour: 300,
+    reads: [
+      {
+        id: "post",
+        description: "One public post by its id (the number after /status/ in an x.com link): its words, author, media, quote and counts.",
+        path: "/2/status/{id}",
+        params: { id: { description: "The post's id, digits only", required: true, type: "string" } },
+      },
+      {
+        id: "replies",
+        description: "The replies to a public post, the first page (about 30), each with its author and counts.",
+        path: "/2/conversation/{id}",
+        params: { id: { description: "The post's id, digits only", required: true, type: "string" } },
+        list: "replies",
+        fields: X_POST_FIELDS,
+      },
+      {
+        id: "account",
+        description: "A public account by its handle (without @): name, bio, followers, posts.",
+        path: "/2/profile/{handle}",
+        params: { handle: { description: "The handle, without @", required: true, type: "string" } },
+      },
+      {
+        id: "account_posts",
+        description: "An account's recent public posts and replies, newest first (about 25).",
+        path: "/2/profile/{handle}/statuses",
+        params: { handle: { description: "The handle, without @", required: true, type: "string" } },
+        query: { with_replies: "1" },
+        list: "results",
+        fields: X_POST_FIELDS,
+      },
+    ],
+  },
+} as const;
+
 /** The sources that ship with Ducter, installable from the shelf. */
-export const BUILT_IN_SOURCES: readonly unknown[] = [HACKERNEWS_MANIFEST];
+export const BUILT_IN_SOURCES: readonly unknown[] = [HACKERNEWS_MANIFEST, X_PUBLIC_MANIFEST];
 
 export type SourceFetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -97,7 +151,7 @@ export function sourceUrl(src: SourceObject, read: SourceRead, input: Record<str
   const extra = Object.keys(input).filter((k) => !(k in read.params));
   if (extra.length) return { error: `${read.id} doesn't take ${extra.map((k) => `\`${k}\``).join(", ")}; it takes ${takes.length ? takes.join(", ") : "nothing"}.` };
   let path = read.path;
-  const query = new URLSearchParams();
+  const query = new URLSearchParams(read.query ?? {});
   for (const [k, p] of Object.entries(read.params)) {
     const v = input[k];
     if (v === undefined || v === null || v === "") {
@@ -148,13 +202,28 @@ async function readCapped(res: Response, max: number): Promise<{ text: string; c
   return { text: new TextDecoder().decode(all), cut };
 }
 
-/** Only the named fields of each item in the read's list; the answer's plain counts are kept. */
+/**
+ * Only the named fields of each item in the read's list; the answer's plain counts are kept. D1066:
+ * a field may be a dotted path (author.screen_name) that keeps only that part of a nested object.
+ */
 function project(data: unknown, read: SourceRead): unknown {
   if (!read.list || !read.fields || !isObj(data) || !Array.isArray(data[read.list])) return data;
-  const keep = new Set(read.fields);
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(data)) if (k !== read.list && (typeof v === "number" || typeof v === "boolean")) out[k] = v;
-  out[read.list] = (data[read.list] as unknown[]).map((x) => (isObj(x) ? Object.fromEntries(Object.entries(x).filter(([k]) => keep.has(k))) : x));
+  const pick = (x: Record<string, unknown>) => {
+    const o: Record<string, unknown> = {};
+    for (const f of read.fields!) {
+      const path = f.split(".");
+      let v: unknown = x;
+      for (const p of path) v = isObj(v) ? v[p] : undefined;
+      if (v === undefined) continue;
+      let at = o;
+      for (const p of path.slice(0, -1)) at = (isObj(at[p]) ? at[p] : (at[p] = {})) as Record<string, unknown>;
+      at[path.at(-1)!] = v;
+    }
+    return o;
+  };
+  out[read.list] = (data[read.list] as unknown[]).map((x) => (isObj(x) ? pick(x) : x));
   return out;
 }
 
