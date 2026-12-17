@@ -278,6 +278,8 @@ interface State {
   timer?: unknown;
   review?: unknown;
   lastRun?: Bodies["routine_run"] & { at: string; seq: number };
+  /** D1069: the task of the last round that ended done: its computer and agent are the Auto's own. */
+  lastGood?: string;
   lastScheduled?: number;
   running?: Running;
   pending?: Pending;
@@ -433,6 +435,7 @@ export function createRoutines(opts: {
     const e = log.append({ stream: `routine:${b.routineId}`, origin: "schedule", kind: "routine_run", body: b });
     const s = states.get(b.routineId);
     if (s && b.state !== "skipped") s.lastRun = { ...b, at: e.ts, seq: e.seq };
+    if (s && b.state === "done" && b.taskId) s.lastGood = b.taskId;
     return e;
   };
   /** How late a missed firing may still run (D114): half its period, at most 12 h. */
@@ -631,13 +634,21 @@ export function createRoutines(opts: {
     const replaces = attempt && extra.replaces ? { replaces: extra.replaces } : {};
     // D947: a retry of a routine whose own place names no computer opens on the
     // computer of the try it repeats (its folder is there); the runner's own rules still apply.
+    // D1069: and every round of an Auto whose own words name no computer or agent runs where and
+    // with whom its last good round did: a change to the defaults elsewhere (a new rule, New tasks
+    // start) never moves it. hel 2026-12-17: auto-sync's rounds ran on the home with Codex for a
+    // week; after 0.1.235 a round went to the author's Mac with Claude Code and failed to start.
+    // Its first round, or one whose last good round's task is gone, is placed as any task is.
+    const good = s.lastGood ? tasks.get(s.lastGood) : undefined;
     const place = (() => {
       if (attempt > 0 && extra.replaces && !r.place?.device) {
         const device = tasks.get(extra.replaces)?.place.device;
         if (device) return { ...(r.place ?? { kind: "none" as const }), device };
       }
+      if (!r.place?.device && good?.place.device && (!r.place || r.place.kind === "none")) return { ...(r.place ?? { kind: "none" as const }), device: good.place.device };
       return r.place;
     })();
+    const harness = r.harness ? undefined : good?.harness;
     // D963: the task of the round before this one (read before this one's "started" replaces it).
     const prevTask = s.lastRun?.taskId;
     const carry = (taskId: string) => {
@@ -667,7 +678,7 @@ export function createRoutines(opts: {
           ...(place ? { place } : {}),
           project: r.project ?? "",
           ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}),
-          ...(r.harness ? { harness: r.harness, ...(r.model ? { model: r.model } : {}), ...(r.effort ? { effort: r.effort } : {}) } : {}),
+          ...(r.harness ? { harness: r.harness, ...(r.model ? { model: r.model } : {}), ...(r.effort ? { effort: r.effort } : {}) } : harness ? { harness } : {}),
           language: lang,
           origin: "you",
           // D770: it starts at its time, not at the person's word: never on an agent that works only when asked.
@@ -732,7 +743,7 @@ export function createRoutines(opts: {
     try {
       // D533: the agent the person picked on its Keep's page, when they did.
       // D931: a routine whose rounds review PRs opens each as a review task (D612's one flag).
-      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(place ? { place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, ...replaces });
+      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(place ? { place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : harness ? { harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, ...replaces });
       started(card.taskId);
     } catch (err) {
       afterFailure(s, { runId, scheduledFor: at, attempt, acted: false, coalesced, tokens: 0, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) }, (err as Error).message);
@@ -1280,6 +1291,7 @@ export function createRoutines(opts: {
       if (!s) continue;
       s.lastScheduled = Math.max(s.lastScheduled ?? 0, Date.parse(b.scheduledFor));
       if (b.state !== "skipped") s.lastRun = { ...b, at: e.ts, seq: e.seq };
+      if (b.state === "done" && b.taskId) s.lastGood = b.taskId;
       if (b.taskId) byTask.set(b.taskId, b.routineId);
       if (b.state === "started" && b.taskId) {
         s.pending = undefined;
@@ -1390,6 +1402,11 @@ export function createRoutines(opts: {
     if (s.running && !s.running.reported) v.running = s.running.taskId;
     if (s.monthTokens) v.monthTokens = s.monthTokens;
     if (s.dryRun) v.dryRun = s.dryRun;
+    // D1069: a watching one says when it last looked, so resting reads as looking, not stopped.
+    if (s.r.trigger.kind === "condition" && s.r.state === "active" && s.waiterId) {
+      const w = waiters.views().find((x) => x.waiterId === s.waiterId);
+      if (w?.lastLookAt) v.lookedAt = w.lastLookAt;
+    }
     if (s.r.trigger.kind === "time" && (s.r.state === "active" || s.r.state === "proposed") && (s.r.trigger.zone !== "personal" || zoneKnown())) {
       const from = s.r.state === "active" ? Math.max(clock.now(), s.lastScheduled ?? 0) : clock.now();
       const next = nextFirings(s.r.trigger, from, 5, zoneOf(s.r), Date.parse(s.r.createdAt)).map(iso);

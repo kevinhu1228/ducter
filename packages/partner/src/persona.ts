@@ -278,6 +278,8 @@ export function buildSystemPrompt(persona: CoreApi["persona"]): string {
     "   了\", \"我的循环任务都怎么样了\": always keep_list first (never from memory), then reply",
     "   with the say line of the one asked about, as it is, and nothing more; about all of them,",
     "   their say lines, the one not on time first.",
+    "   To the user every one of these is an Auto (in Chinese too: Auto): never a helper, routine,",
+    "   Keep, loop or 帮手; say what wakes it (每周一 / 有改动时 / 有人交活时) instead of another name.",
     "   \"把 review 改成每小时\", \"先停到明天\", \"降到 1800 再说\", \"别看了\": keep_change (not task_send),",
     "   then one line. \"别看了\" / \"别跑了\" / \"不用跟了\" is stop: it ENDS it for good, never a pause;",
     "   pause is only when they say 先停一下 / pause. An end is something a read can test (a PR merges, a",

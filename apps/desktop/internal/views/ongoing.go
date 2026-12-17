@@ -345,7 +345,9 @@ func (a *App) ongoingLine(it *protocol.OngoingItem) []string {
 		how = a.hanTight(a.L.T(key, a.rhythm(time.Duration(it.EveryMs)*time.Millisecond)))
 	}
 	next := ""
-	if at := store.ParseTime(it.NextAt); !at.IsZero() {
+	if at := store.ParseTime(it.LookedAt); !at.IsZero() { // D1069
+		next = a.L.T("keep.beat.looked", a.soon(at))
+	} else if at := store.ParseTime(it.NextAt); !at.IsZero() {
 		next = a.L.T("og.next", a.ongoingWhen(at))
 	}
 	return nonEmpty(how, next)

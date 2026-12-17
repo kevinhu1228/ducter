@@ -30,6 +30,8 @@ export const keepWords: { zh: Record<string, string>; en: Record<string, string>
     "keep.ask.round.stall": "最近一轮：%s",
     "keep.beat.arrives": "随叫随到",
     "keep.beat.next": "下一轮 %s",
+    // D1069: an Auto that wakes on a change, resting: it looked, and nothing new was there.
+    "keep.beat.looked": "%s 看过，没有新的",
     "keep.beat.running": "这一轮正在做",
     "keep.beat.away": "这一轮在 %s 上，它没响应",
     "keep.beat.awayShort": "这一轮没响应",
@@ -298,6 +300,7 @@ export const keepWords: { zh: Record<string, string>; en: Record<string, string>
     "keep.ask.round.stall": "The latest round: %s",
     "keep.beat.arrives": "On call",
     "keep.beat.next": "Next round %s",
+    "keep.beat.looked": "Looked at %s, nothing new",
     "keep.beat.running": "Working on a round",
     "keep.beat.away": "This round is on %s, which isn't answering",
     "keep.beat.awayShort": "This round isn't answering",

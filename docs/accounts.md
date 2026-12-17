@@ -195,7 +195,7 @@ The morning message can also offer things that don't come from your accounts, ea
 under it saying where the idea came from:
 
 - **A next step**: what a finished task leaves to do, such as a follow-up issue still open after a
-  merge, something a task noticed and left alone, or a routine whose result changed.
+  merge, something a task noticed and left alone, or an Auto whose result changed.
 - **Remembered**: something in your Nowledge Mem that matters now, such as a seat preference when
   a flight is coming up, or a conversation with another AI tool you left halfway. Ducter only
   reads your memory for this and never writes to it.

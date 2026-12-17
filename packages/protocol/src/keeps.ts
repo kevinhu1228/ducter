@@ -341,6 +341,8 @@ export interface KeepSheet {
   cadence?: string;
   /** When it wakes next (absent while a round runs, paused, or when it wakes on arrivals only). */
   nextAt?: string;
+  /** D1069: an Auto that wakes on a change: when it last looked and found nothing new. */
+  lookedAt?: string;
   /** A round runs now. */
   running?: boolean;
   /** How it keeps time, when not on time (D427/D429). */
@@ -477,10 +479,12 @@ export interface KeepCard {
 }
 
 /** D511: how a Keep reads at its right edge: when it wakes next, or why it doesn't. */
-export function keepBeat(k: Pick<KeepSheet, "life" | "nextAt" | "running" | "wakes">): "running" | "next" | "arrives" | "paused" | "ended" | "none" {
+export function keepBeat(k: Pick<KeepSheet, "life" | "nextAt" | "running" | "wakes" | "lookedAt">): "running" | "next" | "looked" | "arrives" | "paused" | "ended" | "none" {
   if (k.life === "done" || k.life === "stopped") return "ended";
   if (k.life === "paused") return "paused";
   if (k.running) return "running";
+  // D1069: an Auto that wakes on a change says it is looking (its next look is no round).
+  if (k.lookedAt) return "looked";
   if (k.nextAt) return "next";
   return k.wakes.some((w) => w.kind === "arrives") ? "arrives" : "none";
 }

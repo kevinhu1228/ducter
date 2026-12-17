@@ -1742,6 +1742,7 @@ export function createKeeps(o: {
       ...(everyMs ? { everyMs } : {}),
       ...(og?.kind === "routine" && og.cadence ? { cadence: og.cadence } : {}),
       ...(og?.nextAt && og.state !== "running" ? { nextAt: og.nextAt } : ck?.nextAt && !ck.running ? { nextAt: ck.nextAt } : {}),
+      ...(og?.lookedAt && og.state === "resting" ? { lookedAt: og.lookedAt } : ck?.lookedAt && !ck.running ? { lookedAt: ck.lookedAt } : {}),
       // D988: a held item's round at work is a round running (its head says so, never 随叫随到).
       ...(og?.state === "running" || ck?.running || items.some((x) => x.run && x.run.state !== "away") ? { running: true } : {}),
       ...(og?.health ? { health: og.health } : {}),

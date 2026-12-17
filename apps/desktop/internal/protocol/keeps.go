@@ -192,13 +192,15 @@ type KeepSheet struct {
 	// PausedBy (D661, private research, 2026-11-27 §3.3): who paused it; a system pause is an ask.
 	PausedBy string `json:"pausedBy,omitempty"`
 	// RoutineID (D661): a paused routine and its one decision are one item.
-	RoutineID   string          `json:"routineId,omitempty"`
-	Items       []KeepItem      `json:"items"`
-	TaskIDs     []string        `json:"taskIds"`
-	Asks        int             `json:"asks"`
-	EveryMs     int64           `json:"everyMs,omitempty"`
-	Cadence     string          `json:"cadence,omitempty"`
-	NextAt      string          `json:"nextAt,omitempty"`
+	RoutineID string     `json:"routineId,omitempty"`
+	Items     []KeepItem `json:"items"`
+	TaskIDs   []string   `json:"taskIds"`
+	Asks      int        `json:"asks"`
+	EveryMs   int64      `json:"everyMs,omitempty"`
+	Cadence   string     `json:"cadence,omitempty"`
+	NextAt    string     `json:"nextAt,omitempty"`
+	// LookedAt (D1069): an Auto that wakes on a change last looked then and found nothing new.
+	LookedAt    string          `json:"lookedAt,omitempty"`
 	Running     bool            `json:"running,omitempty"`
 	Health      *OngoingHealth  `json:"health,omitempty"`
 	Line        *KeepLine       `json:"line,omitempty"`
