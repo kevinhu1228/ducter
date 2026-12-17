@@ -134,11 +134,16 @@ function cleanTaskAccounts(raw: unknown): Partial<Record<HarnessId, TaskAccount>
 
 /** D510: a New tasks start value as kept: a computer id (one line, ≤ 64) and a harness that runs tasks. */
 export function cleanNewTasks(v: unknown, allowAgent?: (id: string) => boolean): NewTasks {
-  const o = (v && typeof v === "object" ? v : {}) as { where?: unknown; agent?: unknown };
+  const o = (v && typeof v === "object" ? v : {}) as { where?: unknown; agent?: unknown; effort?: unknown };
   const where = typeof o.where === "string" ? o.where.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 64) : "";
   const agent = typeof o.agent === "string" && (isHarnessId(o.agent) ? HARNESSES[o.agent].task : agentIdOk(o.agent) && !!allowAgent?.(o.agent)) ? o.agent : undefined;
-  return { ...(where ? { where } : {}), ...(agent ? { agent } : {}) };
+  // D1063 (#771): one of the level words agents share; a model without it gets the nearest (loadout).
+  const effort = typeof o.effort === "string" && NEW_TASK_EFFORTS.includes(o.effort) ? o.effort : undefined;
+  return { ...(where ? { where } : {}), ...(agent ? { agent } : {}), ...(effort ? { effort } : {}) };
 }
+
+/** D1063: the levels New tasks start may hold (Settings offers low, medium, high). */
+export const NEW_TASK_EFFORTS: readonly string[] = ["minimal", "low", "medium", "high", "xhigh", "max"];
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -336,7 +341,7 @@ export function openSettings(opts: {
       ...(data.standIn?.off || data.standIn?.since ? { standIn: { ...(data.standIn.off ? { off: true as const } : {}), ...(data.standIn.since ? { since: data.standIn.since } : {}) } } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
       ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
-      ...((nt) => (nt.where || nt.agent ? { newTasks: nt } : {}))(cleanNewTasks(data.newTasks, opts.allowAgent)),
+      ...((nt) => (nt.where || nt.agent || nt.effort ? { newTasks: nt } : {}))(cleanNewTasks(data.newTasks, opts.allowAgent)),
       // D451: always sent (a client reads its absence as a home too old to keep it).
       met: FIRST_MEETS.filter((m) => data.met?.includes(m)),
       // D250: never chosen is the default (proactive with a morning note), said as such.
@@ -771,7 +776,7 @@ export function openSettings(opts: {
       if (patch.newTasks && typeof patch.newTasks === "object") {
         const next = cleanNewTasks(patch.newTasks, opts.allowAgent);
         if (JSON.stringify(next) !== JSON.stringify(cleanNewTasks(data.newTasks ?? {}, opts.allowAgent))) {
-          if (next.where || next.agent) data.newTasks = next;
+          if (next.where || next.agent || next.effort) data.newTasks = next;
           else delete data.newTasks;
           did.push("newTasks");
         }

@@ -1,7 +1,11 @@
 package views
 
 import (
+	"fmt"
+	"image"
+	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -86,7 +90,8 @@ func TestD510NewTasksGroup(t *testing.T) {
 	}
 }
 
-// One computer and one agent: nothing to choose, no group.
+// One computer and one agent: no Where or Who to choose; D1063 (#771): the
+// effort is still a choice, so the group holds that one row.
 func TestD510NoChoiceNoGroup(t *testing.T) {
 	app, _ := iaApp(t, i18n.ZH)
 	app.Receive(settingsFrame())
@@ -96,13 +101,64 @@ func TestD510NoChoiceNoGroup(t *testing.T) {
 	tt := ui.NewTesterWith(app.View, 1280, 1400, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
 	tt.Frame()
-	if hasText(tt, "新任务默认") {
-		t.Errorf("New tasks start shown with nothing to choose: %q", tt.Texts())
+	if err := tt.Click("新任务默认"); err != nil {
+		t.Fatalf("open 新任务默认: %v in %q", err, tt.Texts())
 	}
-	// Batch B: the whole More tier is one openRow group, and this home has an
-	// agent — 更多 shows, but 新任务默认's row does not (a row that opens to nothing).
-	if !hasText(tt, "更多") {
-		t.Errorf("More hidden while an agent is signed in: %q", tt.Texts())
+	tt.Frame()
+	if hasText(tt, "在哪儿做") || hasText(tt, "谁来做") {
+		t.Errorf("Where or Who shown with nothing to choose: %q", tt.Texts())
+	}
+	if !hasText(tt, "思考深度") || !hasText(tt, "每个 AI 按它自己默认的深度想。") {
+		t.Errorf("no effort row: %q", tt.Texts())
+	}
+}
+
+// D1063 (#771): the effort row sends the whole setting with the level, keeps
+// where and who, and says the level on the row and on the collapsed line.
+func TestD1063NewTasksEffort(t *testing.T) {
+	for _, tc := range []struct {
+		lang                    i18n.Lang
+		title, pill, high, line string
+	}{
+		{i18n.ZH, "新任务默认", "默认", "高", "新任务都按「高」想，任务上另选的除外。"},
+		{i18n.EN, "New tasks start", "Default", "High", "New tasks think at High effort, unless a task picks its own."},
+	} {
+		app, sent := d510App(t, tc.lang, &protocol.NewTasks{Where: "dev_hel"})
+		tt := ui.NewTesterWith(app.View, 1280, 2400, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+		tt.Frame()
+		tt.Frame()
+		if err := tt.Click(tc.title); err != nil {
+			t.Fatalf("%s: open: %v in %q", tc.lang, err, tt.Texts())
+		}
+		tt.Frame()
+		*sent = nil
+		if err := tt.Click(tc.pill); err != nil {
+			t.Fatalf("%s: open the effort menu: %v in %q", tc.lang, err, tt.Texts())
+		}
+		tt.Frame()
+		if err := tt.Click(tc.high); err != nil {
+			t.Fatalf("%s: pick %s: %v in %q", tc.lang, tc.high, err, tt.Texts())
+		}
+		tt.Frame()
+		var got *protocol.NewTasks
+		for _, m := range *sent {
+			if p, ok := m.(protocol.SettingsSet); ok && p.Patch.NewTasks != nil {
+				got = p.Patch.NewTasks
+			}
+		}
+		if got == nil || got.Effort != "high" || got.Where != "dev_hel" {
+			t.Fatalf("%s: sent %+v, want effort high on dev_hel", tc.lang, got)
+		}
+		tt.Frame()
+		if !hasText(tt, unjoin(keepClauses(tc.line))) {
+			t.Errorf("%s: no %q in %q", tc.lang, tc.line, tt.Texts())
+		}
+		if s := app.newTasksState(); !strings.Contains(s, tc.high) {
+			t.Errorf("%s: collapsed line %q says no level", tc.lang, s)
+		}
+		if dir := os.Getenv("DUCTER_D1063_SHOTS"); dir != "" {
+			d1063Shots(t, dir, tc.lang)
+		}
 	}
 }
 
@@ -236,5 +292,57 @@ func TestPerComputerAgents(t *testing.T) {
 	texts = strings.Join(tt.Texts(), "\n")
 	if strings.Contains(texts, "Win Worker 上还没装。") {
 		t.Errorf("自动 asks about a computer-specific install: %q", texts)
+	}
+}
+
+// d1063Shots: New tasks start opened with the effort at its default and at
+// 高 / High, at 1000, 1150 and 1400, light and dark, into dir.
+func d1063Shots(t *testing.T, dir string, lang i18n.Lang) {
+	t.Helper()
+	L := i18n.New(lang)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range []struct {
+		name string
+		nt   *protocol.NewTasks
+	}{{"default", nil}, {"high", &protocol.NewTasks{Effort: "high"}}} {
+		for _, mode := range []string{"light", "dark"} {
+			for _, w := range []int{1000, 1150, 1400} {
+				app, _ := d510App(t, lang, st.nt)
+				app.Local.SetAppearance(mode)
+				tt := ui.NewTester(app.View, w, 2400)
+				tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
+				for i := 0; i < 4; i++ {
+					tt.Frame()
+					tt.Advance(300 * time.Millisecond)
+				}
+				if err := tt.Click(L.T("newtasks.title")); err != nil {
+					t.Fatalf("open: %v", err)
+				}
+				for i := 0; i < 4; i++ {
+					tt.Frame()
+					tt.Advance(300 * time.Millisecond)
+				}
+				head, ok := tt.Find(L.T("newtasks.title"))
+				foot, ok2 := tt.Find(L.T("newtasks.foot"))
+				if !ok || !ok2 {
+					t.Fatalf("no group in %q", tt.Texts())
+				}
+				var img image.Image = tt.Image()
+				s := float32(img.Bounds().Dx()) / float32(w)
+				if sub, ok := img.(interface {
+					SubImage(r image.Rectangle) image.Image
+				}); ok {
+					img = sub.SubImage(image.Rect(0, int((head.Y-16)*s), img.Bounds().Dx(), int((foot.Y+foot.H+40)*s)))
+				}
+				f, err := os.Create(filepath.Join(dir, fmt.Sprintf("mac-newtasks-effort-%s-%d-%s-%s.png", st.name, w, lang, mode)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = png.Encode(f, img)
+				f.Close()
+			}
+		}
 	}
 }

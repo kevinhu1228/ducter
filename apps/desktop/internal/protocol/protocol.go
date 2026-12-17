@@ -2695,6 +2695,8 @@ func (y *YourLanguages) Narrowing() []string {
 type NewTasks struct {
 	Where string `json:"where,omitempty"`
 	Agent string `json:"agent,omitempty"`
+	// D1063 (#771): how hard new tasks think ("" is each agent's own default).
+	Effort string `json:"effort,omitempty"`
 }
 
 // SettingsPatch is a change to some settings. Quiet is sent as given, so

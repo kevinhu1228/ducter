@@ -410,6 +410,9 @@ export function agentsOn(dv: DeviceView | undefined): string[] {
 }
 
 /** D690 (#276): the computer New tasks start names ("local" is the home), when it names one. */
+/** D1063 (#771): the levels Settings offers for new tasks (each agent's model takes the nearest it has). */
+export const NEW_TASK_EFFORTS = ["low", "medium", "high"] as const;
+
 export function newTasksComputer(where: string | undefined): DeviceView | undefined {
   if (!where) return undefined;
   return taskComputers().find((d) => (d.home ? "local" : d.id) === where);
@@ -438,15 +441,15 @@ export function NewTasksSection() {
   const agents = agentsOn(whereOn);
   const showWhere = comps.length > 1 || !!whereOn;
   const showWho = agents.length > 1 || (!!nt.agent && agents.includes(nt.agent));
-  if (!showWhere && !showWho) return null;
-  const set = (next: { where?: string; agent?: string }) => A.setSettings({ newTasks: { ...(next.where ? { where: next.where } : {}), ...(next.agent ? { agent: next.agent as never } : {}) } });
+  // D1063 (#771): the effort row is always there (one computer and one AI still think at some depth).
+  const set = (next: { where?: string; agent?: string; effort?: string }) => A.setSettings({ newTasks: { ...(next.where ? { where: next.where } : {}), ...(next.agent ? { agent: next.agent as never } : {}), ...(next.effort ? { effort: next.effort } : {}) } });
   const pickWhere = (v: string) => {
     if (v === (nt.where ?? "")) return;
     const c = comps.find((d) => idOf(d) === v);
     // Moving the default to a computer that doesn't have the chosen AI clears it (D690, #276):
     // a pin that can't run there would only fall back at the task.
     const kept = !!nt.agent && agentsOn(c).includes(nt.agent);
-    set({ ...nt, where: v || undefined, ...(kept ? { agent: nt.agent } : {}) });
+    set({ ...nt, where: v || undefined, agent: kept ? nt.agent : undefined });
     const said = c ? t("said.newtasks.where", c.name) : t("said.newtasks.where.auto", name);
     say("newtasks", nt.agent && !kept ? `${said} ${t("said.newtasks.who.dropped", harnessName(nt.agent), c?.name ?? "")}` : said);
   };
@@ -456,6 +459,12 @@ export function NewTasksSection() {
     whoPicked = v;
     say("newtasks", v ? t("said.newtasks.who", harnessName(v)) : t("said.newtasks.who.auto", name));
   };
+  const pickEffort = (v: string) => {
+    if (v === (nt.effort ?? "")) return;
+    set({ ...nt, effort: v || undefined });
+    say("newtasks", v ? t("said.newtasks.effort", t(`effort.${v}`)) : t("said.newtasks.effort.default"));
+  };
+  const effortOpts = [{ v: "", label: t("newtasks.effort.default") }, ...NEW_TASK_EFFORTS.map((e) => ({ v: e, label: t(`effort.${e}`) }))];
   const whereOpts = [{ v: "", label: t("newtasks.auto") }, ...comps.map((d) => ({ v: idOf(d), label: d.name }))];
   const whoOpts = [{ v: "", label: t("newtasks.auto") }, ...agents.map((h) => ({ v: h, label: harnessName(h) }))];
   const control = (label: string, value: string, options: { v: string; label: string }[], onPick: (v: string) => void) =>
@@ -478,6 +487,9 @@ export function NewTasksSection() {
           {control(t("newtasks.who"), nt.agent ?? "", whoOpts, pickWho)}
         </GRow>
       )}
+      <GRow title={t("newtasks.effort")} line={nt.effort ? t("newtasks.effort.line.on", t(`effort.${nt.effort}`)) : t("newtasks.effort.line.default")}>
+        {control(t("newtasks.effort"), nt.effort ?? "", effortOpts, pickEffort)}
+      </GRow>
       <GFoot note={t("newtasks.foot")} />
       <Said k="newtasks" />
     </>
@@ -496,6 +508,7 @@ export function newTasksState(): string {
     if (c) parts.push(c.name);
   }
   if (nt.agent) parts.push(harnessName(nt.agent));
+  if (nt.effort) parts.push(t("newtasks.effort.state", t(`effort.${nt.effort}`)));
   // Settings sweep 2 (D291): where and who are two facts, one per line, never joined with 、.
   return parts.length ? parts.join("\n") : t("newtasks.state.auto");
 }

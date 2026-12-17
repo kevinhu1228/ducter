@@ -60,6 +60,8 @@ export const SET_INDEX: SetEntry[] = [
   { id: "effort", page: "partner", key: "newtask.effort", near: "loadout.brain.title" },
   { id: "tasks", page: "partner", key: "loadout.tasks.title" },
   { id: "newtasks", page: "partner", key: "newtasks.title" },
+  // D1063 (#771): how hard new tasks think, inside 新任务默认.
+  { id: "newtasks-effort", page: "partner", key: "newtasks.effort", near: "newtasks.title", value: () => (S()?.newTasks?.effort ? t(`effort.${S()!.newTasks!.effort}`) : t("newtasks.effort.default")) },
   { id: "add", page: "partner", key: "loadout.add.title", alt: ["loadout.add.title.first"] },
   { id: "key", page: "partner", key: "key.settings.row", near: "loadout.add.title" },
   { id: "handoff", page: "partner", key: "handoff.row", near: "handoff.title", value: () => (S() ? onOff(S()!.limitHandoff) : "") },
