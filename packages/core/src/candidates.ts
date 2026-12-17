@@ -727,10 +727,12 @@ export function chooseBody(inp: Omit<CandidateInput, "current"> & { pinned?: { h
     };
   };
   if (inp.pinned) {
-    const mine = all.filter((c) => c.harness === inp.pinned!.harness);
+    // D353: when a computer is explicitly pinned, never let an agent pin escape to another computer.
+    const pool = there ? all.filter((c) => c.comp.id === there.id) : all;
+    const mine = pool.filter((c) => c.harness === inp.pinned!.harness);
     // D372: a pin in the moment ("这次就用 Claude Code") goes past a rule's never.
     const free = (c: Row) => !c.blocked || c.blocked === "ruled_out";
-    const usable = [...mine.filter((c) => free(c) && named.includes(c)), ...mine.filter(free)];
+    const usable = mine.filter(free);
     const best = usable.find((c) => !inp.pinned!.model || c.model === inp.pinned!.model) ?? usable[0];
     if (best) {
       // D128: the user picked it on the New task card (or `ducter task --agent`): "…，是你选的".

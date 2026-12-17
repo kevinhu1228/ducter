@@ -3529,7 +3529,10 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D511: the partner's keep_list and keep_change (keep_make is the partner's own, with its receipt card).
   // D631 (#243): the caller (the hub sets it with actAs), never the captured default, so each
   // partner lists and changes its own Keeps, and another partner's is a plain refusal.
-  registerKeepTools(mcp, keeps, () => actingPersona() ?? persona.id, (name) => (name === "local" || name === computers.homeName() ? "local" : ((computers.workers?.() ?? []).find((w) => w.name === name || w.id === name)?.id ?? (computers.nameOf(name) ? name : undefined))), {
+  registerKeepTools(mcp, keeps, () => actingPersona() ?? persona.id, (name) => {
+    const c = computerBy(whereComputers(), name);
+    return c ? (c.home ? "local" : c.id) : (computers.nameOf(name) ? name : undefined);
+  }, {
     isOf,
     nameOf: keepOwnerName,
     // D846 §7: examples and the replay before a change, behind Settings' autos.examples (off by default).
