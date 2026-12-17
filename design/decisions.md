@@ -7388,6 +7388,12 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 |---|---|---|---|
 | D1060 | **Measured on hel at 0.1.233 (2026-12-16):** the start still took 49 s after D1058; `background.load` was 28% and `taskRoundsRead` 14%, both inside `read > all`. `EXPLAIN QUERY PLAN` showed why: with a stream and kinds, SQLite (no `sqlite_stat1`) chose `events_kind (kind=? AND seq>?)` and walked all 132k task events for every one of 567 tasks (0.1–0.18 s each); the latest-N form also sorted them in a temp B-tree. D1055/D1058's body filters saved parsing, never the walk. **Within one stream the kind never picks the index (`+kind IN (...)`), so every per-stream read walks only that stream (events_stream): all 567 tasks' background reads in 0.47 s.** Checked by `log.test.ts` (the plan of the SQL `read` sends names events_stream and never events_kind; it fails before the change). Alternative not taken: a third index (stream, kind, seq), better for a huge stream with a rare kind but a one-time build over hel's 1.2 GB Log on start. | hel's sampler and `EXPLAIN QUERY PLAN` on its Log (read-only) | `packages/core/src/log.ts`, `packages/core/test/log.test.ts` |
 
+## 2026-12-17: the web and phone say a restart too (D1062; finishes D1057)
+
+| # | Decision | Source | Propagated to |
+|---|---|---|---|
+| D1062 | **D1057's owed words, built on the web and phone:** after the home's `going_away`, the link is `restarting` for its three minutes (`linkState`'s fourth state), and the header says the Mac's words: {home} 上的 Ducter 正在重启，马上回来 / Ducter on {home} is restarting, back in a moment (Ducter 正在重启，马上回来 on the home's own page), never the lost notice; when the three minutes are up without a welcome, the plain loss comes as before (one redraw then). A welcome ends the window, so a later drop is a plain one. Checked by `offline-d543.test.ts` and shots from a scratch home stopped with SIGTERM (`.shots/restarting-d1057/web/`, 390 and 1024, zh and en, light and dark). | D1057 | `apps/web/src/link.ts`, `conn.ts`, `app.ts`, `i18n-link.ts`; test `apps/web/test/offline-d543.test.ts`; this entry |
+
 ## Superseded
 - **research/79 §6 / channels.md §4: "Not reversible (merges, sends as you) → one sentence and Open in Ducter" in every case.** Superseded by D1033 (2): in the person's own turn, with nothing only Ducter shows, it is answered in the chat.
 - **channels.md §4's implicit rule that a card always goes to the linked chat (the DM).** Superseded by D1033 (1): it goes where the turn started.
