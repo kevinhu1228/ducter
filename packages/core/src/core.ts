@@ -924,6 +924,20 @@ export function startCore(opts: CoreOptions = {}): Core {
     // branch (and opens a draft PR) through its own git, never the task's gated environment.
     // D939 (research/304 row 6): from the task's own clone in its scratch folder, when its question named one.
     takeStep: async (taskId, step, at) => {
+      // D1065: ready for review: each open PR the task owns, by Ducter's gh, read back from GitHub.
+      if (step === "pr_ready") {
+        const prs = workRef?.owned.of(taskId) ?? [];
+        const ready = runner?.markReady?.bind(runner);
+        if (!ready) return { ok: false, text: "Ducter couldn't mark the PR ready from here right now: nothing changed. Say so in your report." };
+        if (!prs.length) return { ok: false, text: "Ducter knows of no open PR this task owns, so nothing was marked ready. Declare it in your checkpoint's owns (owner/repo#123), then ask with step pr_ready once more; the user's Go stands for it." };
+        const res = await Promise.all(prs.map((pr) => ready(taskId, pr).catch((err: Error) => ({ ok: false, message: err.message, ref: undefined as string | undefined }))));
+        const done = res.filter((r) => r.ok && r.ref);
+        for (const r of done) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `ready_${taskId}`, taskId, state: "done", text: `Ducter marked this task's PR ready for review on the user's Go: ${r.ref}`, ref: r.ref } });
+        const failed = res.filter((r) => !(r.ok && r.ref)).map((r) => r.message);
+        if (!failed.length) return { ok: true, text: `Done on the user's Go: ${done.map((r) => r.message).join(" ")} Carry on: its review and CI are yours to follow; merging stays the user's.` };
+        log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `ready_${taskId}`, taskId, state: "failed", text: `On the user's Go, Ducter couldn't mark this task's PR ready: ${failed.join(" ")}` } });
+        return { ok: false, text: `${done.length ? `${done.map((r) => r.message).join(" ")} But ` : ""}Ducter couldn't mark it ready: ${failed.join(" ")} That is Ducter's to mend, not a new question for the user: if you can fix the cause, ask with step pr_ready once more and Ducter takes it on the same Go; else report blocked with this.` };
+      }
       if (!runner?.pushBranch || !runner.openPr) return { ok: false, text: "Ducter couldn't push from here right now: nothing went out. Say so in your report." };
       const rn = runner as Required<Pick<Runner, "pushBranch" | "openPr">>;
       // A PR on the Go always goes through openPr when the task has its own branch (whatever clone its
