@@ -151,6 +151,8 @@ export type ConnStatus = "connecting" | "connected" | "offline";
 
 const KEEP = new Set(["task_action"]);
 const MSG = new Set(["send", "task_send", "decide", "pile_hand"]);
+/** D1068: what else the person waits on (a task opened, a file, the workbench) makes the socket prove itself too. */
+const ASKS = new Set([...MSG, "task_history", "task_index", "file_open", "wb"]);
 /** D532 (the Mac's D520): quick at first, at most 5 s apart, 15 s once down for a minute; ±20%
  *  jitter, so devices behind one proxy don't all knock at once when their home comes back. */
 const BACKOFF = [500, 1000, 2000, 4000, 5000];
@@ -343,6 +345,10 @@ export class Connection {
     }, patience(this.waits.welcome, this.slowest, this.missed));
     ws.onmessage = (m) => {
       this.heardAt = Date.now();
+      // D1068: a probe is over once anything is heard: the socket proved itself, and the next ask
+      // gets its own probe (one left pending would swallow it, and a link that dies just after
+      // goes unnoticed until the steady ping).
+      if (this.probing) clearTimeout(this.probing), (this.probing = undefined);
       const data = m.data as string | ArrayBuffer;
       if (typeof data === "string" && !this.unzipping) return this.take(data);
       // In order: a frame behind a gzipped one waits for it.
@@ -464,7 +470,7 @@ export class Connection {
       this.ws.send(JSON.stringify(f));
       if (this.welcomed) this.onWritten?.(f);
       // D543: something the person waits on went out: within PROBE_MS the socket shows it is alive.
-      if (MSG.has(f.t)) this.probe();
+      if (ASKS.has(f.t)) this.probe();
     } else if (KEEP.has(f.t)) this.outbox.push(f);
   }
 

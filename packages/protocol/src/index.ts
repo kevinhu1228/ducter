@@ -2049,6 +2049,8 @@ export interface RoutineView extends RoutineBody {
   lastRun?: Bodies["routine_run"] & { at: string };
   running?: string; // the task id of a run in progress
   monthTokens?: number; // used this month
+  /** D1069: a watching Auto's last look (condition triggers): it looked and nothing new was there. */
+  lookedAt?: string;
 }
 
 /** How much of a counted goal holds: checks that pass, or items a judge counted (done of total). */
@@ -2198,7 +2200,8 @@ export type ClientFrame =
   // D284: an opened task asks for its newest window first (limit ~200), then older pages with
   // beforeSeq = the oldest seq it holds; limit is at most 2,000.
   // D320: afterSeq = the newest seq it holds of a far stretch: the page after it, oldest first.
-  | { t: "task_history"; taskId: string; beforeSeq?: number; afterSeq?: number; limit?: number }
+  // D1068: ahead: fetched before the person opens it (likely next), so a routine's round is not marked read.
+  | { t: "task_history"; taskId: string; beforeSeq?: number; afterSeq?: number; limit?: number; ahead?: boolean }
   // D509: an older page of the conversation this socket shows: the events before beforeSeq (the
   // oldest seq the client holds), at most `limit` (default 300, at most 2,000). Answered with a
   // channel_history frame.

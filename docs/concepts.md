@@ -65,7 +65,7 @@ your **Go**, and **[Done for you](done-for-you.md)** lists all of it afterwards.
 | **Tasks** | Every task at a glance, and what is waiting for you. |
 | **Needs you** | A task or question that is waiting for your decision. |
 | **Waiting** | A task that is waiting for something to happen, such as "Waiting until PR #1592 passes". It looks by itself and carries on when it does. |
-| **Routine** | Work that comes back on its own: every Monday at 9, or whenever something happens. You say yes to each one once, and can pause it any time. |
+| **Auto** | Work that keeps going on its own: every Monday at 9, whenever something changes, whenever your agents hand it work, or until a goal you set is met. You say yes to each one once, and can pause it any time. |
 | **Accounts it can read** | Your mail, calendar and other accounts your partner can look in when you ask, and, if you say yes, keep an eye on for you. Reading just happens; sending or changing anything waits for your Go. |
 | **Go, Hold and Reply…** | Your answers to a decision. Go takes the suggested default, Hold says "not yet", Reply lets you say it in your own words. |
 | **Ask me later** | Puts a decision off to a time you pick. It leaves what needs you, nothing happens meanwhile, and it asks you again once at that time. |

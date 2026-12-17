@@ -4,7 +4,7 @@
 // AI agent, how Ducter picks, the override in a task), and one place to add another AI (an agent to
 // sign in, or a pasted key) with what it would give. Coins at the tile size; the tray is on Devices.
 import { accountKey, FREE_TIERS, HARNESSES, isHarnessId, moreAccounts, type DeviceHarness, type DeviceView, type FreeBudget, type OutsideAgent, type PeersSettings, type StandingView } from "@ducter/protocol";
-import { PARTNER_RESERVE } from "@ducter/protocol/src/loadout.ts";
+import { PARTNER_RESERVE, type RuleView } from "@ducter/protocol/src/loadout.ts";
 import { useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { Coin } from "./coin.tsx";
@@ -370,7 +370,7 @@ function RulesRows() {
             }}
           />
         ) : (
-          <GRow key={r.id} cls="one-line" tile={r.harness ? <AgentTile harness={r.harness} off={!!r.never} /> : undefined} title={ruleWords(r.text)} line={t(r.never ? "loadout.rule.line.never" : "loadout.rule.line")}>
+          <GRow key={r.id} cls="one-line" tile={r.harness ? <AgentTile harness={r.harness} off={!!r.never} /> : undefined} title={ruleWords(r.text)} line={ruleCovers(r) || t(r.never ? "loadout.rule.line.never" : "loadout.rule.line")}>
             <DangerButton quiet label={t("loadout.rule.remove")} about={ruleWords(r.text)} onClick={() => setRemoving(r.id)} />
           </GRow>
         ),
@@ -959,4 +959,15 @@ export function MoreTier(p: { peers?: boolean }) {
       </Group>
     </section>
   );
+}
+
+/** D1071 (#781): what a routing or placement rule really covers: its kinds of work, the words a task
+ *  must mention and the computer it names, in one plain sentence. A notice rule has none (""). */
+export function ruleCovers(r: RuleView): string {
+  if (!r.harness && !r.where) return "";
+  const parts: string[] = [];
+  if (r.kinds?.length) parts.push(t("rule.covers.kinds", r.kinds.map((k) => t(`rule.kind.${k}`)).join(t("rule.covers.sep"))));
+  if (r.match.length) parts.push(t("rule.covers.words", r.match.map((w) => t("rule.covers.word", w)).join(t("rule.covers.wsep"))));
+  const line = t(r.never ? "rule.covers.never" : "rule.covers", parts.join(t("rule.covers.and")) || t("rule.covers.all"));
+  return r.device ? line + t("rule.covers.on", r.device) : line;
 }

@@ -7,6 +7,7 @@ package store
 
 import (
 	"encoding/json"
+	"log"
 	"regexp"
 	"sort"
 	"strings"
@@ -147,6 +148,8 @@ type Task struct {
 	// HistPending: a task_history request is on its way (histAsk events).
 	HistPending bool
 	histAsk     int
+	// histAt: when the pending task_history went out (D1068: a slow one is logged).
+	histAt time.Time
 	// D320: the task's session index (one small row per turn, from the
 	// home, kept live by the views with indexAdd); IndexStale: the socket
 	// was replaced since, so it is asked again from its last turn;
@@ -1247,7 +1250,13 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 		if f.AfterSeq == nil {
 			page.More = f.More || (t.histAsk > 0 && len(f.Events) >= t.histAsk)
 		}
-		t.HistPending, t.histAsk = false, 0
+		// D1068: what an open costs, for the next look: a newest window over a second is logged.
+		if !t.histAt.IsZero() && f.AfterSeq == nil && f.BeforeSeq == 0 {
+			if d := time.Since(t.histAt); d > time.Second {
+				log.Printf("ducter: task %s: its newest window took %v (%d events)", f.TaskID, d.Round(10*time.Millisecond), len(f.Events))
+			}
+		}
+		t.HistPending, t.histAsk, t.histAt = false, 0, time.Time{}
 		if f.AfterSeq == nil && f.BeforeSeq == 0 {
 			t.HistoryLoaded, t.HistStale = true, false
 		}
@@ -1445,7 +1454,7 @@ func (t *Task) Holds(seq int64) bool {
 // HistoryAsked notes a task_history request on its way for limit events (D284).
 func (s *Store) HistoryAsked(id string, limit int) {
 	t := s.task(id)
-	t.HistPending, t.histAsk = true, limit
+	t.HistPending, t.histAsk, t.histAt = true, limit, time.Now()
 }
 
 // Task returns a task, or nil.

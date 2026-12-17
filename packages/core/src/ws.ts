@@ -3546,7 +3546,8 @@ export function createWsHandler(deps: WsDeps) {
         const more = page.length > limit;
         const events = more ? page.slice(1) : page;
         // D931: the person opened the task (its newest window): a routine's round read there is read.
-        if (f.beforeSeq == null && ws.data.client !== "cli") deps.work?.seen?.({ taskId: f.taskId });
+        // D1068: not when the client fetched it ahead, before the person opened anything.
+        if (f.beforeSeq == null && !f.ahead && ws.data.client !== "cli") deps.work?.seen?.({ taskId: f.taskId });
         send(ws, { t: "task_history", taskId: f.taskId, events, more, ...(f.beforeSeq != null ? { beforeSeq: f.beforeSeq } : {}) });
         return;
       }

@@ -2064,6 +2064,8 @@ type TaskHistoryReq struct {
 	// AfterSeq (D320): the page after a far stretch the client holds.
 	AfterSeq *int64 `json:"afterSeq,omitempty"`
 	Limit    int    `json:"limit,omitempty"`
+	// Ahead (D1068): fetched before the person opens it, so a routine's round is not marked read.
+	Ahead bool `json:"ahead,omitempty"`
 }
 
 // ChannelHistoryReq asks for the page of the conversation before BeforeSeq

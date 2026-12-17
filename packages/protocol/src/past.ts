@@ -234,6 +234,8 @@ export interface OngoingItem {
   reason?: string;
   /** When it runs or looks next (absent while paused or running). */
   nextAt?: string;
+  /** D1069: a routine that wakes on a change: when it last looked and found nothing new. */
+  lookedAt?: string;
   /** Paused: until when it stays paused (absent: until resumed), and who paused it. */
   pausedUntil?: string;
   pausedBy?: "user" | "partner" | "system";

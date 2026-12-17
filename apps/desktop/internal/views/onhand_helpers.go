@@ -122,9 +122,7 @@ func (a *App) helperHead(c *ui.Context, h protocol.HelperWork, you int, w float3
 			if h.Mem == "ready" && len(h.Items) == 0 {
 				uiText(c.Key("how"), a.L.T("peers.helper.ready")).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkMuted)
 			}
-			if h.About != "" {
-				uiText(c.Key("about"), keepWords(autospace(a.L.T("peers.helper.takes", h.About)))).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkMuted).MaxLines(2)
-			}
+			// D1069: never its brief: an Auto's words to its rounds are not a line for the person.
 		})
 		whenW := float32(112)
 		if w < 700 {

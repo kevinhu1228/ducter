@@ -241,7 +241,7 @@ own behind **More** — shown only once an AI agent is signed in.
   as you said**, and it shows in Done for you with your words. Merging stays yours. Tell it how your
   coding work should end ("once it's researched, built and verified, open the PR and hand it to my PR
   babysitter, no need to ask") and that is a row too: when a task's work is verified, it pushes its own
-  branch, opens the pull request and hands it to the helper you named, with no question. The first
+  branch, opens the pull request and hands it to the Auto you named, with no question. The first
   time, one line says so with the links; after that every one is in Done for you. Work that isn't
   verified yet gets no pull request: it says what is left. Merging, and anything on your default
   branch, still stays yours.
@@ -259,7 +259,7 @@ the family. With one partner, **Your partners** is the last group on the Partner
 more, it comes first. Each has its own name, look, colour, conversation and memory, and none of them sees the
 others' conversations. Your computers, accounts and **Tasks** are shared, and **Needs you**
 counts for all of them. Tasks shows every partner's tasks, whichever partner you're talking to:
-each task, routine and Auto carries the small figure of the partner that started it, in
+each task and Auto carries the small figure of the partner that started it, in
 that partner's shape and colour, and an opened task says which partner gave it the work.
 
 - **Make one.** Tell your partner ("make me another partner for things at home, call it Home"), or
@@ -623,15 +623,15 @@ If Nowledge Mem says your partner's mailbox needs sorting out on its side, one q
 nothing here needs doing: **Details** shows Mem's own code for when you ask for help, and your partner
 picks up again by itself once Mem sorts it.
 
-**Your helpers** lists each helper's address, with **Open** to its page under **Tasks › Auto**. A helper is a name of yours in Nowledge Mem that your
+**Autos your agents hand work to** lists each one's address, with **Open** to its page under **Tasks › Auto**. Each is a name of yours in Nowledge Mem that your
 agents hand one kind of work to, for example "Nowledge Mem PR babysitter": your agents pass it a pull
 request, and it watches the checks and the reviews, fixes and pushes what it may, and tells the agent
 that sent it when the work can merge. If it can't take something, it says why back to that agent, where
-it came from. Ask your partner for one in a sentence ("make a helper my agents
+it came from. Ask your partner for one in a sentence ("make an Auto my agents
 hand PRs to, and watch them until they can merge"). Nothing on any of your computers has to keep
 listening for it: the computer Ducter runs on receives its messages and starts the work, and your
 partner tells you once when its name is ready (or, if Nowledge Mem doesn't take the name, what to do).
-Its work shows in **Tasks**, under the helper: one card, 等接手 first, then 在做, then 退回了
+Its work shows in **Tasks**, under the Auto: one card, 等接手 first, then 在做, then 退回了
 or 没接, each group named. Each row shows what it takes, whether your agents can reach it yet, and
 how much it is working on; **Stop** closes it (work it already took still
 finishes) and **Take work again** reopens it.
