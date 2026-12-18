@@ -65,6 +65,8 @@ type pendingMsg struct {
 
 // App is the window's state.
 type App struct {
+	// richOpen (D1010): the task folds opened on this device, by message, block and label; nothing is sent.
+	richOpen map[string]bool
 	// aheadOwed (D1068): the likely tasks' newest windows are to be fetched ahead.
 	aheadOwed, aheadInTests bool
 	standInAsked            bool            // D967: the standin frame asked for since the last welcome

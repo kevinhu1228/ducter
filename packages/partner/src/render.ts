@@ -251,6 +251,13 @@ function renderReport(r: Bodies["report"], title?: string, told?: string[], undo
     lines.push(
       `  it picked ${r.picks.length === 1 ? "one place" : `${r.picks.length} places`} worth the user's own visit (${r.picks.map((p) => `"${clip(p.asked, 60)}"`).join("; ")}). They appear under your message about this report with their links, heat and any draft reply: say in a line how many and what about; never list them, never repeat a draft, never offer to post, reply or vote: the user does that themselves.`,
     );
+  // D1010 (#675): its result's folds are drawn under the partner's words; the partner says the verdict
+  // in its own words and never retells what the folds hold.
+  const folds = r.ui?.find((b) => b.type === "sections");
+  if (folds?.type === "sections")
+    lines.push(
+      `  its detail is drawn under your message about this report as ${folds.sections.length} folds the user opens (${folds.sections.map((s) => `"${clip(s.label, 40)}"`).join(", ")}): say the verdict in a line or two; never retell what the folds hold.`,
+    );
   // #309: files it meant to show that could not be attached are a fact. The model words it, and
   // never repeats the task's claim that everything is attached.
   if (r.notShown?.length)

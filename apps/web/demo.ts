@@ -281,6 +281,19 @@ if (process.env.DEMO_RICH === "1") {
     await tick();
   }
 }
+// D1010 (#675): DEMO_SECTIONS=1 ends the conversation with a task's result as a verdict over folds,
+// under the partner's words about it, as the partner's message carries it.
+if (process.env.DEMO_SECTIONS === "1") {
+  const { TASK_UI } = await import("@ducter/protocol/fixtures/rich-cases.ts");
+  const { plainOf, validateRich } = await import("@ducter/protocol/src/rich.ts");
+  const lang = zh ? "zh" : "en";
+  for (const x of TASK_UI.filter((y) => y.lang === lang)) {
+    const b = validateRich(x.block);
+    const ui = [{ ...b, plain: plainOf(b, lang) }];
+    log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: `${x.words}\n\n${ui[0]!.plain}`, ui } });
+    await tick();
+  }
+}
 // D304: DEMO_RECALL=1 adds the week's what-it-learned note and two replies with their 想起了 line.
 if (process.env.DEMO_RECALL === "1" && memOn) (await import("./demo-mem.ts")).seedRecall(core as never, zh, (ms) => (skew = ms));
 // D822: DEMO_MEMTALK=offer: the one offer waits under the 想起了 from Claude Code (with DEMO_RECALL=1);

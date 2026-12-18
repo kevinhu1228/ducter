@@ -2,6 +2,8 @@
 // registers the handlers. Call once at wiring time (main.ts) unless core registers its own.
 import { ASK_NOTE_MAX, ASKS_MAX, MEDIA_LIMITS, TASK_STEP_ACTIONS, type AskReport, type Attention, type Bodies, type BranchChanges, type EvidenceRef, type FolderSummary, type MediaRef, type Question, type RememberNote } from "@ducter/protocol";
 import type { CoreApi } from "@ducter/protocol/src/internal.ts";
+import { plainOf, validateRich, type RichUi } from "@ducter/protocol/src/rich.ts";
+import type { LangTag } from "@ducter/protocol/src/lang.ts";
 import { letGoPr, prIdentity } from "@ducter/protocol/src/owned.ts";
 import { directTurn } from "./direct.ts";
 import { normalizePicks, pickKey, PICK_LIMITS } from "@ducter/protocol/src/picks.ts";
@@ -101,6 +103,8 @@ export const reportToMainSchema = {
       },
     },
     picks_asked: { type: "number", description: "Only if the brief asks for other than five picks" },
+    // D1010 (#675): when to use it is in the brief (the task tools' budget is tight).
+    sections: { type: "array", maxItems: 6, items: { type: "object", properties: { label: { type: "string" }, badge: { type: "string" }, line: { type: "string" }, body: { type: "string" } }, required: ["label", "body"] } },
     // D946: only in an Auto's run (its brief says when); Ducter builds the link, checks the path.
     rule: {
       type: "object",
@@ -414,9 +418,28 @@ export function sameWaitAgain(core: CoreApi, taskId: string, body: Bodies["repor
   return false;
 }
 
+/** D292: the language the person reads this task's reports in (set when it opened). */
+function taskLang(core: CoreApi, taskId: string): LangTag | undefined {
+  const open = core.log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0]?.body as { language?: LangTag } | undefined;
+  return open?.language;
+}
+
+/** D1010: a report's sections as a checked `sections` block, its verdict the report's summary; or why not. */
+export function sectionsBlock(summary: string, sections: unknown[], lang: LangTag | undefined): { ui: RichUi } | { error: string } {
+  try {
+    const b = validateRich({ type: "sections", summary, sections });
+    return { ui: { ...b, plain: plainOf(b, lang) } };
+  } catch (e) {
+    const why = (e as Error).message;
+    return { error: why.startsWith("sections.summary") ? "with sections, the summary is only the verdict, in at most 200 characters" : why };
+  }
+}
+
 export function registerTaskTools(core: CoreApi, opts: TaskToolOptions = {}): void {
   // D349: tasks already asked once to write a crammed summary again; the second one goes as it is.
   const askedPlain = new Set<string>();
+  // D1010: tasks already told once what was wrong with their sections; the next bad ones are dropped.
+  const askedSections = new Set<string>();
   core.mcp.register(
     "task",
     "report_to_main",
@@ -440,6 +463,16 @@ export function registerTaskTools(core: CoreApi, opts: TaskToolOptions = {}): vo
         askedPlain.add(ctx.taskId);
         const runs = gluedRuns(body.summary).slice(0, 3).join(", ");
         return `Not sent yet: this summary reads as your own notes (${runs}), and the user reads it as it is. Call report_to_main again with the same state, written for them in their language: the result in one plain sentence, then at most a few short lines, ordinary spacing, numbers with their units, and none of your own counters, round numbers or ids.`;
+      }
+      // D1010 (#675): the result's folds, checked as a block (the summary is its verdict). Wrong ones
+      // go back once with why; after that they are left out and the summary goes alone (never a loop).
+      if (Array.isArray(args?.sections) && args.sections.length) {
+        const made = sectionsBlock(body.summary, args.sections, taskLang(core, ctx.taskId));
+        if ("ui" in made) body.ui = [made.ui];
+        else if (!askedSections.has(ctx.taskId)) {
+          askedSections.add(ctx.taskId);
+          return `Not sent yet: ${made.error}. Call report_to_main again with the same state: summary the verdict in one or two sentences (at most 200 characters), and each section a label, an optional badge, a line and a body (at most 600 characters, plain words).`;
+        }
       }
       // D946: an Auto's run that stops or asks: which gate or rule, named by code (its link built
       // from the Auto's repository and applied commit, never the task's), before anything reads it.

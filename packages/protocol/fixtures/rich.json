@@ -1188,6 +1188,75 @@
      "words": "End."
     }
    ]
+  },
+  {
+   "name": "task-home-zh",
+   "text": "比完了：放家里选 Mac mini，便宜，也不用管电池。两台的细节在下面。\n\n放家里选 Mac mini：便宜，插着电一直开，不用管电池。\n\n- Mac mini M4（推荐）：¥4,499，插着电一直开\n16 GB 内存够跑 Ducter 和两个任务。\n不用管电池，放书架上就行。\n\n- MacBook Air M4：¥7,999，能带出门\n合上盖子会睡，要在设置里改成一直开。\n电池一直插电会老得快一些。\n\n- 旧的 Intel Mac：不花钱，但慢\n能用，开两个任务就卡。",
+   "ui": [
+    {
+     "type": "sections",
+     "summary": "放家里选 Mac mini：便宜，插着电一直开，不用管电池。",
+     "sections": [
+      {
+       "label": "Mac mini M4",
+       "badge": "推荐",
+       "line": "¥4,499，插着电一直开",
+       "body": "16 GB 内存够跑 Ducter 和两个任务。\n不用管电池，放书架上就行。"
+      },
+      {
+       "label": "MacBook Air M4",
+       "line": "¥7,999，能带出门",
+       "body": "合上盖子会睡，要在设置里改成一直开。\n电池一直插电会老得快一些。"
+      },
+      {
+       "label": "旧的 Intel Mac",
+       "line": "不花钱，但慢",
+       "body": "能用，开两个任务就卡。"
+      }
+     ],
+     "plain": "放家里选 Mac mini：便宜，插着电一直开，不用管电池。\n\n- Mac mini M4（推荐）：¥4,499，插着电一直开\n16 GB 内存够跑 Ducter 和两个任务。\n不用管电池，放书架上就行。\n\n- MacBook Air M4：¥7,999，能带出门\n合上盖子会睡，要在设置里改成一直开。\n电池一直插电会老得快一些。\n\n- 旧的 Intel Mac：不花钱，但慢\n能用，开两个任务就卡。"
+    }
+   ],
+   "parts": [
+    {
+     "words": "比完了：放家里选 Mac mini，便宜，也不用管电池。两台的细节在下面。"
+    },
+    {
+     "block": 0
+    }
+   ]
+  },
+  {
+   "name": "task-plan-en",
+   "text": "The research is in: go with the staged rollout. Both options are below.\n\nRoll it out in stages: the safest, and only a day slower.\n\n- Staged rollout (Recommended): 10%, then 50%, then everyone over 3 days\nEach step waits for a clean day of errors. If anything breaks, only a tenth of people see it.\n\n- All at once: Fastest, and the riskiest\nEveryone gets it on Monday. A bad bug reaches every person before anyone notices.",
+   "ui": [
+    {
+     "type": "sections",
+     "summary": "Roll it out in stages: the safest, and only a day slower.",
+     "sections": [
+      {
+       "label": "Staged rollout",
+       "badge": "Recommended",
+       "line": "10%, then 50%, then everyone over 3 days",
+       "body": "Each step waits for a clean day of errors. If anything breaks, only a tenth of people see it."
+      },
+      {
+       "label": "All at once",
+       "line": "Fastest, and the riskiest",
+       "body": "Everyone gets it on Monday. A bad bug reaches every person before anyone notices."
+      }
+     ],
+     "plain": "Roll it out in stages: the safest, and only a day slower.\n\n- Staged rollout (Recommended): 10%, then 50%, then everyone over 3 days\nEach step waits for a clean day of errors. If anything breaks, only a tenth of people see it.\n\n- All at once: Fastest, and the riskiest\nEveryone gets it on Monday. A bad bug reaches every person before anyone notices."
+    }
+   ],
+   "parts": [
+    {
+     "words": "The research is in: go with the staged rollout. Both options are below."
+    },
+    {
+     "block": 0
+    }
+   ]
   }
  ],
  "model": [
@@ -2068,6 +2137,92 @@
    },
    "model": {
     "type": "lend"
+   }
+  },
+  {
+   "name": "task-home-zh#0",
+   "block": {
+    "type": "sections",
+    "summary": "放家里选 Mac mini：便宜，插着电一直开，不用管电池。",
+    "sections": [
+     {
+      "label": "Mac mini M4",
+      "badge": "推荐",
+      "line": "¥4,499，插着电一直开",
+      "body": "16 GB 内存够跑 Ducter 和两个任务。\n不用管电池，放书架上就行。"
+     },
+     {
+      "label": "MacBook Air M4",
+      "line": "¥7,999，能带出门",
+      "body": "合上盖子会睡，要在设置里改成一直开。\n电池一直插电会老得快一些。"
+     },
+     {
+      "label": "旧的 Intel Mac",
+      "line": "不花钱，但慢",
+      "body": "能用，开两个任务就卡。"
+     }
+    ],
+    "plain": "放家里选 Mac mini：便宜，插着电一直开，不用管电池。\n\n- Mac mini M4（推荐）：¥4,499，插着电一直开\n16 GB 内存够跑 Ducter 和两个任务。\n不用管电池，放书架上就行。\n\n- MacBook Air M4：¥7,999，能带出门\n合上盖子会睡，要在设置里改成一直开。\n电池一直插电会老得快一些。\n\n- 旧的 Intel Mac：不花钱，但慢\n能用，开两个任务就卡。"
+   },
+   "model": {
+    "type": "sections",
+    "summary": "放家里选 Mac mini：便宜，插着电一直开，不用管电池。",
+    "sections": [
+     {
+      "label": "Mac mini M4",
+      "badge": "推荐",
+      "line": "¥4,499，插着电一直开",
+      "body": "16 GB 内存够跑 Ducter 和两个任务。\n不用管电池，放书架上就行。"
+     },
+     {
+      "label": "MacBook Air M4",
+      "line": "¥7,999，能带出门",
+      "body": "合上盖子会睡，要在设置里改成一直开。\n电池一直插电会老得快一些。"
+     },
+     {
+      "label": "旧的 Intel Mac",
+      "line": "不花钱，但慢",
+      "body": "能用，开两个任务就卡。"
+     }
+    ]
+   }
+  },
+  {
+   "name": "task-plan-en#0",
+   "block": {
+    "type": "sections",
+    "summary": "Roll it out in stages: the safest, and only a day slower.",
+    "sections": [
+     {
+      "label": "Staged rollout",
+      "badge": "Recommended",
+      "line": "10%, then 50%, then everyone over 3 days",
+      "body": "Each step waits for a clean day of errors. If anything breaks, only a tenth of people see it."
+     },
+     {
+      "label": "All at once",
+      "line": "Fastest, and the riskiest",
+      "body": "Everyone gets it on Monday. A bad bug reaches every person before anyone notices."
+     }
+    ],
+    "plain": "Roll it out in stages: the safest, and only a day slower.\n\n- Staged rollout (Recommended): 10%, then 50%, then everyone over 3 days\nEach step waits for a clean day of errors. If anything breaks, only a tenth of people see it.\n\n- All at once: Fastest, and the riskiest\nEveryone gets it on Monday. A bad bug reaches every person before anyone notices."
+   },
+   "model": {
+    "type": "sections",
+    "summary": "Roll it out in stages: the safest, and only a day slower.",
+    "sections": [
+     {
+      "label": "Staged rollout",
+      "badge": "Recommended",
+      "line": "10%, then 50%, then everyone over 3 days",
+      "body": "Each step waits for a clean day of errors. If anything breaks, only a tenth of people see it."
+     },
+     {
+      "label": "All at once",
+      "line": "Fastest, and the riskiest",
+      "body": "Everyone gets it on Monday. A bad bug reaches every person before anyone notices."
+     }
+    ]
    }
   }
  ],

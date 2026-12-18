@@ -17,7 +17,22 @@ export type RichBlock =
   | { type: "checklist"; title?: string; items: string[]; tell?: boolean }
   | { type: "choices"; options: string[] }
   // D347: the 加一台做事的电脑 / Add a computer for tasks card: one button that opens the guided sheet.
-  | { type: "lend" };
+  | { type: "lend" }
+  // D1010 (#675): from a task only: a verdict in a sentence or two over a few folds that open on the
+  // device (nothing is sent). Its folds are `sections`, never `items` (a checklist's are text: an
+  // older client reading objects there would fail to read the whole message).
+  | { type: "sections"; summary: string; sections: RichSection[] };
+
+/** D1010: one fold: what it is, an optional short tag ("推荐 / Recommended"), one line seen closed, and what opens. */
+export interface RichSection {
+  label: string;
+  badge?: string;
+  line?: string;
+  body: string;
+}
+
+/** D1010: the kinds only a task writes (its report's `ui`); the partner's own reply never draws them. */
+export const TASK_ONLY: readonly RichBlock["type"][] = ["sections"];
 
 /**
  * A block as stored on an ai_msg: the block and the plain text that stands in for it in `text`.
@@ -62,20 +77,23 @@ export const RICH_LIMITS = {
   chart: { points: [2, 14], label: 16, unit: 8, summary: 200 },
   checklist: { items: [1, 12], item: 120 },
   choices: { options: [2, 5], option: 40 },
+  sections: { summary: 200, sections: [1, 6], label: 40, badge: 16, line: 120, body: 600 },
 } as const;
 
 // The punctuation a plain form is written with, by language (D292: a table, never a branch).
 // `after` is what follows a part that already ends in its own punctuation ("…your app." then the
 // next cell), so the separator never doubles it.
 const PLAIN: { en: Punct } & Record<string, Punct> = {
-  en: { colon: ": ", comma: ", ", after: " " },
-  zh: { colon: "：", comma: "，", after: "" },
-  ja: { colon: "：", comma: "、", after: "" },
+  en: { colon: ": ", comma: ", ", after: " ", open: " (", close: ")" },
+  zh: { colon: "：", comma: "，", after: "", open: "（", close: "）" },
+  ja: { colon: "：", comma: "、", after: "", open: "（", close: "）" },
 };
 interface Punct {
   colon: string;
   comma: string;
   after: string;
+  open: string;
+  close: string;
 }
 /** A part ending in a stop, a comma, a colon or a closing quote of its own, in any script. */
 const ENDS_PUNCT = /[.!?;:,…。！？；：，、．｡]["'”’»」』）)]*$/u;
@@ -94,6 +112,21 @@ const str = (v: unknown, max: number, what: string, need = true): string => {
 };
 const count = (n: number, [lo, hi]: readonly [number, number], what: string) => {
   if (n < lo || n > hi) throw new Error(`${what}: ${lo}–${hi}, got ${n}`);
+};
+
+/** D1010: a fold's body keeps its line breaks (a short list reads as one), each line's spaces tidied; no fence inside. */
+const bodyText = (v: unknown, max: number, what: string): string => {
+  if (typeof v !== "string") throw new Error(`${what} must be text`);
+  const s = v
+    .split(/\r?\n/)
+    .map((l) => l.replace(/[ \t]+/g, " ").trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!s) throw new Error(`${what} is empty`);
+  if (s.includes("```")) throw new Error(`${what} has a code fence; a fold holds words`);
+  if (len(s) > max) throw new Error(`${what} is longer than ${max} characters`);
+  return s;
 };
 
 /** A block from its JSON, checked against the schema and the limits; throws with why not. */
@@ -147,8 +180,24 @@ export function validateRich(raw: unknown): RichBlock {
     }
     case "lend":
       return { type: "lend" };
+    case "sections": {
+      const L = RICH_LIMITS.sections;
+      const summary = str(o.summary, L.summary, "sections.summary (the verdict, in a sentence or two)");
+      if (!Array.isArray(o.sections)) throw new Error("sections.sections must be a list");
+      count(o.sections.length, L.sections, "sections");
+      const sections = o.sections.map((x, i): RichSection => {
+        const q = (x ?? {}) as Record<string, unknown>;
+        const label = str(q.label, L.label, `section ${i + 1} label`);
+        const badge = str(q.badge, L.badge, `section ${i + 1} badge`, false);
+        const line = str(q.line, L.line, `section ${i + 1} line`, false);
+        const body = bodyText(q.body, L.body, `section ${i + 1} body`);
+        return { label, ...(badge ? { badge } : {}), ...(line ? { line } : {}), body };
+      });
+      if (new Set(sections.map((s) => s.label)).size !== sections.length) throw new Error("two sections have the same label");
+      return { type: "sections", summary, sections };
+    }
   }
-  throw new Error('type is "table", "chart", "checklist", "choices" or "lend"');
+  throw new Error('type is "table", "chart", "checklist", "choices", "lend" or "sections"');
 }
 
 /** The block as plain text: what a chat app, a push, a copy and an older client show. */
@@ -171,6 +220,15 @@ export function plainOf(b: RichBlock, lang: LangTag | undefined): string {
       return b.options.map((x) => `- ${x}`).join("\n");
     case "lend":
       return words(LEND_PLAIN, lang);
+    case "sections":
+      // The verdict, then each fold as a line of its own with what opens under it.
+      return [
+        b.summary,
+        ...b.sections.map((s) => {
+          const head = `- ${s.label}${s.badge ? `${p.open}${s.badge}${p.close}` : ""}`;
+          return [s.line ? joinPlain([head, s.line], p.colon, p.after) : head, s.body].join("\n");
+        }),
+      ].join("\n\n");
   }
 }
 
@@ -213,6 +271,8 @@ export function parseRich(src: string, lang: LangTag | undefined): { text: strin
         throw new Error("not valid JSON");
       }
       const b = validateRich(raw);
+      // D1010: a task's kinds come only through its report; in the partner's own reply they are not drawn.
+      if (TASK_ONLY.includes(b.type)) throw new Error(`a ${b.type} block comes from a task's report, not a reply`);
       if (b.type === "choices" && choices++) throw new Error("one choices block per message");
       const plain = plainOf(b, lang);
       const ask = pinAsk(raw, b, ui.length);
@@ -320,7 +380,8 @@ export type RichModel =
   | ({ type: "chart"; kind: "bar" | "line"; title: string; unit: string; summary: string } & ChartModel)
   | { type: "checklist"; title: string; items: string[]; tell: boolean }
   | { type: "choices"; options: string[] }
-  | { type: "lend" };
+  | { type: "lend" }
+  | { type: "sections"; summary: string; sections: RichSection[] };
 
 const round9 = (x: number) => Math.round(x * 1e9) / 1e9;
 
@@ -384,12 +445,14 @@ export function richModel(b: RichBlock): RichModel {
       return { type: "choices", options: b.options };
     case "lend":
       return { type: "lend" };
+    case "sections":
+      return { type: "sections", summary: b.summary, sections: b.sections };
   }
 }
 
 /** What the partner reads of a message it sent with blocks (render.ts): which were shown. */
 export function richShownWords(ui: readonly RichUi[] | undefined, dropped?: number): string {
-  const kinds = (ui ?? []).map((b) => (b.type === "chart" ? `a ${b.kind} chart` : b.type === "choices" ? "choices the user can tap" : b.type === "lend" ? "the Add a computer for tasks card" : `a ${b.type}`));
+  const kinds = (ui ?? []).map((b) => (b.type === "chart" ? `a ${b.kind} chart` : b.type === "choices" ? "choices the user can tap" : b.type === "lend" ? "the Add a computer for tasks card" : b.type === "sections" ? "a task's verdict over folds the user opens" : `a ${b.type}`));
   const shown = kinds.length ? ` [shown in the app as ${kinds.join(" and ")}, in place of its plain text above]` : "";
   const lost = dropped ? ` [${dropped === 1 ? "a ducter-ui block you wrote was" : `${dropped} ducter-ui blocks you wrote were`} not valid and not shown]` : "";
   return shown + lost;

@@ -885,6 +885,8 @@ export interface Bodies {
     ruleChange?: { said: string; file: string; find: string; replace: string; also?: import("./auto-stop.ts").RuleEdit[] };
     /** D974: an Auto's run's own word that this progress is a step its thread waits on (an approval taken, a step of its plan done): code posts it there. */
     milestone?: true;
+    /** D1010 (#675): the result as a block Ducter checked (a `sections` verdict over folds), drawn under the partner's words about it. */
+    ui?: import("./rich.ts").RichUi[];
   };
   /** D483: owns: what the task declared it owns outside ("owner/repo#123"), so news about it wakes it (core/src/owned.ts). */
   checkpoint: { taskId: string; text: string; gitRef?: string; owns?: string[] };

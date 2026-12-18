@@ -9,6 +9,7 @@ import { PINNABLE, richModel, type RichModel, type RichUi } from "@ducter/protoc
 import { pinAt, pinTitle, pinWas, type PinView } from "@ducter/protocol/src/pins.ts";
 import { A } from "./app.ts";
 import { LendCard } from "./lend.tsx";
+import { Fold } from "./controls.tsx";
 import { openPins, PIN_GLYPH, tickPin } from "./pins.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -41,7 +42,31 @@ export function RichBlock({ b, at }: { b: RichUi; at: RichAt }) {
       return <RichChoices m={m} at={at} />;
     case "lend":
       return <LendCard />;
+    case "sections":
+      return <RichSections m={m} />;
   }
+}
+
+/**
+ * D1010 (#675): a task's verdict over its folds. The verdict reads first; each fold's label (with its
+ * tag) and line are read closed, and a tap opens what it holds in place. Opening stays on this device
+ * and sends nothing.
+ */
+function RichSections({ m }: { m: M<"sections"> }) {
+  return (
+    <section class="rich-card rich-sections" aria-label={m.summary}>
+      <p class="rich-verdict">{m.summary}</p>
+      <div class="rich-folds">
+        {m.sections.map((s) => (
+          <Fold key={s.label} title={s.label} tag={s.badge} summary={s.line} stack>
+            <div class="rich-sec-body">
+              {s.body.split("\n").map((l, i) => (l.trim() ? <p key={i}>{l}</p> : null))}
+            </div>
+          </Fold>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 type M<K extends RichModel["type"]> = Extract<RichModel, { type: K }>;
