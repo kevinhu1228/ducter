@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.242 - 2026-12-18
+
+<!-- whats-new
+zh: 任务要你定几件事时，一张卡上一次选完
+en: When a task needs a few answers, you set them all on one card
+-->
+
+**Tasks**
+- When a task needs a few answers from you before it goes on, its question card shows them together: choices, a switch, a line to write in. Pick, press the card's button, and it goes on. Once sent, the card shows what you chose on every device. In chat apps the settings come as numbered lines you answer in words.
+
+**Your computers**
+- Build files a finished task left behind (Rust, Bazel, Node) are cleared after it has been idle for six hours, also for an Auto's rounds. Your code, commits and anything not pushed stay.
+
 ## 0.1.241 - 2026-12-18
 
 <!-- whats-new
