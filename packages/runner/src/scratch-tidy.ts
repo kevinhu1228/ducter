@@ -10,7 +10,7 @@
 // Spotlight: the data folder is hidden (~/.ducter), which Spotlight leaves alone (VERIFIED with
 // mdfind on the author's Mac); a `.metadata_never_index` file in an ordinary folder is NOT honored
 // (VERIFIED: a probe folder with one was indexed; a folder named `*.noindex` was not).
-import { existsSync, lstatSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const MARK = ".ducter-tidied";
@@ -39,12 +39,45 @@ function sizeOf(dir: string): number {
   return n;
 }
 
-/** Removes the rebuildable folders in one task's scratch; what went and its size. Never follows a link. */
-export function tidyScratch(dataDir: string, taskId: string): { removed: string[]; bytes: number } {
+/** D1078: what a build makes again. Cargo's tagged target; node_modules; a Bazel output base (its
+ *  DO_NOT_BUILD_HERE or execroot), and a Bazel disk cache (cas and ac side by side). */
+function rebuildable(p: string, name: string): boolean {
+  if (name === "node_modules") return true;
+  if (name === "target" && existsSync(join(p, "CACHEDIR.TAG"))) return true;
+  if (existsSync(join(p, "DO_NOT_BUILD_HERE")) || existsSync(join(p, "execroot"))) return true;
+  return existsSync(join(p, "cas")) && existsSync(join(p, "ac"));
+}
+
+/** Bazel leaves its trees read-only: a removal that fails is made writable, never following a link, and tried once more. */
+function remove(p: string) {
+  try {
+    rmSync(p, { recursive: true, force: true });
+    return;
+  } catch {}
+  const stack = [p];
+  while (stack.length) {
+    const d = stack.pop()!;
+    try {
+      const s = lstatSync(d);
+      if (!s.isDirectory()) continue;
+      chmodSync(d, 0o755);
+      for (const n of readdirSync(d)) stack.push(join(d, n));
+    } catch {}
+  }
+  rmSync(p, { recursive: true, force: true });
+}
+
+/** Removes the rebuildable folders in one task's scratch; what went and its size. Never follows a link.
+ *  `since` (D1078): the task's last change; a scratch tidied before it (the task built again) is looked at again. */
+export function tidyScratch(dataDir: string, taskId: string, since?: string): { removed: string[]; bytes: number } {
   if (!/^[A-Za-z0-9_-]+$/.test(taskId)) return { removed: [], bytes: 0 };
   const root = join(dataDir, "scratch", taskId);
   try {
-    if (!statSync(root).isDirectory() || existsSync(join(root, MARK))) return { removed: [], bytes: 0 };
+    if (!statSync(root).isDirectory()) return { removed: [], bytes: 0 };
+    if (existsSync(join(root, MARK))) {
+      const at = readFileSync(join(root, MARK), "utf8").trim();
+      if (!since || at >= since) return { removed: [], bytes: 0 };
+    }
   } catch {
     return { removed: [], bytes: 0 };
   }
@@ -66,10 +99,10 @@ export function tidyScratch(dataDir: string, taskId: string): { removed: string[
         continue;
       }
       if (!s.isDirectory() || name === ".git") continue;
-      if (name === "node_modules" || (name === "target" && existsSync(join(p, "CACHEDIR.TAG")))) {
+      if (rebuildable(p, name)) {
         const b = sizeOf(p);
         try {
-          rmSync(p, { recursive: true, force: true });
+          remove(p);
           removed.push(p.slice(root.length + 1));
           bytes += b;
         } catch {}
