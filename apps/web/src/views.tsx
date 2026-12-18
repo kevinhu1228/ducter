@@ -638,7 +638,8 @@ const SAID_LONG = 40;
 export function SaidLine({ d, named }: { d: DecisionState; named?: string }) {
   const [open, setOpen] = useState(false);
   const words = answeredQuote(d, named);
-  if (words === undefined || saidWidth(words) <= SAID_LONG)
+  // D1077: a sent form's values stand above it as fields; the line only says it was sent.
+  if (d.resolved?.form || words === undefined || saidWidth(words) <= SAID_LONG)
     return (
       <div class="said" role="status">
         {answeredWords(d, named)}
@@ -1819,7 +1820,13 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
           {/* One compact card under the words (D129; D482: one grammar): the action first, named by
               what it does; 先不用 · 回复… · 晚点再问我 as quiet text after it; the default once, inside
               the card; Reply… opens its field in place of the row. */}
-          {buttons ? (
+          {d.form ? (
+            // D1077: a task's few settings: the fields, then its Send as the card's lead; no default.
+            <div class="tray dk-card">
+              <TaskFormFields d={d} />
+              <DecideRow d={d} about={about} sm dflt={false} lead={<Btn kind="primary" size="sm" two label={d.goLabel} about={about} disabled={!formCanSend(d)} onClick={() => sendForm(d)} />} />
+            </div>
+          ) : buttons ? (
             <div class="tray dk-card">
               {/* D967: its kind is at Prepared: the answer it has ready, first. */}
               <StandInReady d={d} />
@@ -1847,6 +1854,12 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
         // Answered: one tiny line on the user's side, in their own words (D722: naming its
         // question when another question follows it, so the line stands alone).
         <>
+          {/* D1077: a sent form: the values given, each under its field's name. */}
+          {d.form && d.resolved?.form && (
+            <div class="tray dk-card">
+              <TaskFormFields d={d} locked />
+            </div>
+          )}
           {d.resolved?.by === "standin" && d.resolved.standin && !d.takenBack ? (
             <StandInAnswered d={d}>{answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}</StandInAnswered>
           ) : (

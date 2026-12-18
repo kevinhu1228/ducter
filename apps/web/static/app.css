@@ -31817,3 +31817,25 @@ button.sb-name:hover {
   max-height: calc(100vh - 24px);
   overflow-y: auto;
 }
+
+/* D1077: a task's few settings on its question card. Each field its label over its control, a
+   group's gap more than a field's; the switch a plain row of the card (no card in a card). */
+.task-form { display: flex; flex-direction: column; gap: var(--s4); margin: var(--s3) 0 var(--s4); }
+.task-form .tf-row { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.task-form .tf-label { font-size: var(--sm); font-weight: 700; color: var(--ink-soft); line-height: 1.4; overflow-wrap: anywhere; }
+.task-form .tf-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.task-form .chip-btn { min-height: 36px; padding: 0 14px; font-size: var(--sm); white-space: normal; text-align: start; }
+@media (pointer: coarse) { .task-form .chip-btn { min-height: 44px; } }
+.task-form .switch { margin: 0; padding: 0; min-height: 44px; background: none; box-shadow: none; }
+.task-form .switch > span { font-size: var(--sm); color: var(--ink-soft); }
+.task-form .field { width: 100%; }
+/* Sent: each field its label and the value given, one quiet row each. */
+/* One grid for every row, so the values share one left edge; a long label wraps in its own column. */
+.task-form.locked { display: grid; grid-template-columns: fit-content(36%) minmax(0, 1fr); column-gap: var(--s4); row-gap: var(--s2); margin: 0; }
+.task-form .tf-row.sent { display: contents; }
+.task-form .tf-row.sent .tf-label { font-weight: 600; color: var(--ink-muted); }
+.task-form .tf-row.sent .tf-value { font-size: var(--sm); font-weight: 700; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .task-form.locked { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .task-form .tf-row.sent .tf-value { margin-bottom: var(--s2); }
+}
