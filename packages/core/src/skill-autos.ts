@@ -26,7 +26,7 @@
  */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { AUTO_DAILY_CAP, SKILL_NAME, compiledWakeOf, parseSkillAuto, renderSkillAuto, skillAutoRule, type AutoImportRow, type AutoSkillFile, type CompiledWake, type KeepChange, type KeepMakeInput, type LangTag, type SkillAuto } from "@ducter/protocol";
+import { AUTO_DAILY_CAP, KEEP_SAID_MAX, SKILL_NAME, compiledWakeOf, parseSkillAuto, renderSkillAuto, skillAutoRule, type AutoImportRow, type AutoSkillFile, type CompiledWake, type KeepChange, type KeepMakeInput, type LangTag, type SkillAuto } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 
 /** One Auto found, as the home keeps it between looks. */
@@ -82,7 +82,9 @@ export interface SkillAutosDeps {
   /** The prompt that judges whether a new version does more (widenPrompt); default: compile. */
   judge?: (prompt: string) => Promise<string | undefined>;
   make: (input: KeepMakeInput) => Promise<{ ok: true; keep: { keepId: string } } | { ok: false; error: string }>;
-  change: (keepId: string, c: KeepChange) => Promise<unknown>;
+  /** D989 (#579): changes a running Auto's words (its Keep's, clipped) and, when a file's edit
+   *  passed them, its routine's whole brief (opt.brief); ok false: the words guard refused it. */
+  change: (keepId: string, c: KeepChange, brief?: string) => Promise<{ ok: boolean; error?: string }>;
   /** Stops an Auto for good (a changed wake replaces it). */
   end: (keepId: string) => Promise<unknown>;
   /** Whether an Auto is still there and not ended. */
@@ -97,8 +99,12 @@ export interface SkillAutosDeps {
   write?: (path: string, text: string) => void;
   /** The running Auto whose inbox has this name, when there is one (a Start takes it over). */
   byInbox?: (name: string) => { keepId: string; title: string } | undefined;
+  /** D1025: the runtime settings of the Auto a Start takes over go to the one it makes (computer, agent, pushes, accounts). */
+  carryRuntime?: (fromKeepId: string, toKeepId: string) => void;
   /** The person's words a running Auto has now (a change made in Ducter shows in its export). */
   saidOf?: (keepId: string) => string | undefined;
+  /** D1011: who this runtime runs for (the GitHub login); unknown when it can't be read. */
+  me?: () => Promise<string | undefined>;
   /** Every running Auto made by talking, for export. */
   exportable?: () => Promise<SkillExportable[]>;
 }
@@ -295,13 +301,18 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
     const inbox = w.address ? slug(a.name) : undefined;
     // The Start took over the Auto already at this inbox (an older file's, or one made by talking).
     const before = d.byInbox?.(inbox ?? slug(a.name));
-    if (before && before.keepId !== s.keepId) await d.end(before.keepId).catch(() => undefined);
-    const made = await d.make({ title: a.name, said: a.body.trim(), brief: skillAutoBrief(a, s.path), wake, whenWords: w.line, ...(inbox ? { inbox } : {}), ...(w.address?.channel ? { channel: w.address.channel } : {}), ...(w.address?.every ? { everyPost: true } : {}) });
+    // D1025: an inbox Auto takes the older one's mailbox and settings over (never a stop and a new
+    // address); any other kind ends the older one first.
+    const over = before && before.keepId !== s.keepId ? before.keepId : undefined;
+    if (over && !inbox) await d.end(over).catch(() => undefined);
+    const made = await d.make({ title: a.name, said: a.body.trim(), brief: skillAutoBrief(a, s.path), wake, whenWords: w.line, ...(inbox ? { inbox } : {}), ...(w.address?.channel ? { channel: w.address.channel } : {}), ...(w.address?.every ? { everyPost: true } : {}), ...(over && inbox ? { takeOver: over } : {}) });
     if (!made.ok) {
       s.error = made.error;
       return;
     }
     s.keepId = made.keep.keepId;
+    // D1025: what its owner's runtime held for the older one stays: where it runs, its agent, what it may push.
+    if (before && before.keepId !== made.keep.keepId) d.carryRuntime?.(before.keepId, made.keep.keepId);
     took(s, text);
     s.error = undefined;
   }
@@ -319,8 +330,17 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
     const r = parseSkillAuto(text);
     if (!r.ok) return;
     if (bound(s) && (r.auto.wakes ?? "") === (s.runsWakes ?? r.auto.wakes ?? "")) {
-      await d.change(s.keepId!, { said: r.auto.body.trim() }).catch(() => undefined);
-      took(s, text);
+      // D989 (#579): a file's words reach its routine's brief whole (the full text, never
+      // clipped), while the Keep's words stay the summary its page shows. A refused change keeps the
+      // old version running and records why: it never counts as taken.
+      const said = [...r.auto.body.trim()].slice(0, KEEP_SAID_MAX).join("");
+      const changed = await d.change(s.keepId!, { said }, skillAutoBrief(r.auto, s.path)).catch((err: unknown) => ({ ok: false as const, error: (err as Error)?.message || "the change didn't take." }));
+      if (changed.ok) {
+        took(s, text);
+        s.error = undefined;
+      } else {
+        s.error = changed.error ?? "the change didn't take.";
+      }
       return;
     }
     const old = s.keepId;
@@ -411,6 +431,12 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
     const base = { path, name: a.name, ...(a.owner ? { owner: a.owner } : {}) };
     // A skill that names no wake is a skill: it runs when asked.
     if (!a.wakes && !(had && bound(had))) return { ...base, act: "plain" };
+    // D1011: one Auto, one keeper. An Auto someone else owns runs on their own runtime: it is never
+    // started here, where only this person could tap its Start. One that already runs here stays.
+    if (a.owner && !(had && bound(had))) {
+      const me = await d.me?.().catch(() => undefined);
+      if (me && a.owner.trim().toLowerCase() !== me.trim().toLowerCase()) return { ...base, act: "theirs" };
+    }
 
     if (had && had.version === version) {
       // Seen before. A state from before texts were kept learns them now from the version that runs.
@@ -530,6 +556,17 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
         continue;
       }
       const target = join(d.autosDir, name, "SKILL.md");
+      // D1035: from a shared repository, only this person's own Autos come in. One its owner names as
+      // someone else, or any while this Ducter can't tell whose it is, is never copied here (it
+      // runs on its owner's own runtime); one that already runs here stays, as consider() keeps it.
+      const hadHere = byPath.get(target);
+      if (r.auto.owner && !(hadHere && bound(hadHere))) {
+        const me = await d.me?.().catch(() => undefined);
+        if (!me || r.auto.owner.trim().toLowerCase() !== me.trim().toLowerCase()) {
+          rows.push({ path: f.path, name, owner: r.auto.owner, act: "theirs", ...(me ? {} : { error: "this Ducter doesn't know whose Autos are its own yet: sign in with ducter git login" }) });
+          continue;
+        }
+      }
       // Another folder already runs an Auto by this name (an agent's own skills): left to that one.
       const other = [...byPath.values()].find((s) => s.name === name && s.path !== target && s.keepId && d.alive(s.keepId));
       if (other) {
@@ -564,8 +601,11 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
       if (!r?.ok || !hit(s.name, s.keepId)) continue;
       mark(s.name, s.keepId);
       seen.add(s.keepId!);
+      // D1009: a long file's Keep holds its words clipped (D989: the rounds read the file whole), so
+      // the clipped words are the file unchanged, never a change made in Ducter to export.
       const said = d.saidOf?.(s.keepId!)?.trim();
-      const out = said && norm(said) !== norm(r.auto.body) ? `${frontOf(text!)}${said}\n` : text!;
+      const same = (w: string) => norm(w) === norm(r.auto.body) || norm(w) === norm([...r.auto.body.trim()].slice(0, KEEP_SAID_MAX).join(""));
+      const out = said && !same(said) ? `${frontOf(text!)}${said}\n` : text!;
       files.push({ name: s.name, title: s.name, text: out });
     }
     // An Auto made by talking: rendered; its inbox's name is its name, so whoever mails it still reaches it.

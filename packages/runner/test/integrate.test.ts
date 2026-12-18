@@ -1,5 +1,6 @@
 // merge / open_pr / undrop over real git (no model calls), and the "no done with an open
 // question" rule against the real core.
+import { worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -142,6 +143,54 @@ test("open_pr with a signed-in gh pushes the branch and logs an outside effect",
   expect((await git(remote, ["rev-parse", "ducter/fix"])).ok).toBe(true);
   const ev = core.log.read({ stream: `task:${taskId}`, kinds: ["task_event"] }).at(-1)!;
   expect(ev.body).toMatchObject({ role: "system", raw: { effect: "outside", what: "draft_pr", ref: "https://github.com/me/repo/pull/7" } });
+  await runner.dispose();
+});
+
+test("hel 2026-12-10 (e3hcw6by): a PR asked for with a clone named, on a task with its own branch, opens the PR, never a plain push", async () => {
+  const p = repoWithTaskBranch();
+  const remote = join(dir, "remote.git");
+  Bun.spawnSync(["git", "init", "-q", "--bare", remote]);
+  sh(p.repoPath, "remote", "add", "origin", remote);
+  const argsFile = join(dir, "gh-args");
+  const gh = join(dir, "gh");
+  writeFileSync(gh, `#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\nprintf '%s\\n' "$@" > '${argsFile}'\necho https://github.com/me/repo/pull/13279\n`, { mode: 0o755 });
+  const { core, runner, taskId } = await bootWithTask(p, { gh });
+  const r = await runner.pushBranch(taskId, { at: { dir: join(dir, "scratch-clone"), branch: "ducter/fix" }, pr: true });
+  expect(r).toEqual({ ok: true, message: "Opened a draft PR for ducter/fix.", ref: "https://github.com/me/repo/pull/13279" });
+  expect(await Bun.file(argsFile).text()).toContain("create");
+  expect((await git(remote, ["rev-parse", "ducter/fix"])).ok).toBe(true);
+  const ev = core.log.read({ stream: `task:${taskId}`, kinds: ["task_event"] }).at(-1)!;
+  expect(ev.body).toMatchObject({ raw: { effect: "outside", what: "draft_pr", ref: "https://github.com/me/repo/pull/13279" } });
+  await runner.dispose();
+});
+
+test("a PR is opened only with its link read back: no link is a failure that says the branch is pushed; one already open is found", async () => {
+  const p = repoWithTaskBranch();
+  const remote = join(dir, "remote.git");
+  Bun.spawnSync(["git", "init", "-q", "--bare", remote]);
+  sh(p.repoPath, "remote", "add", "origin", remote);
+  const gh = join(dir, "gh");
+  writeFileSync(gh, '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\necho "Creating pull request for ducter/fix"\n', { mode: 0o755 });
+  expect(await openDraftPr(p, { gh })).toEqual({ ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh gave back no PR link." });
+  writeFileSync(gh, '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\nif [ "$2" = view ]; then echo https://github.com/me/repo/pull/5; exit 0; fi\necho "a pull request for branch \\"ducter/fix\\" into branch \\"main\\" already exists" >&2\nexit 1\n', { mode: 0o755 });
+  expect(await openDraftPr(p, { gh })).toEqual({ ok: true, message: "Pushed ducter/fix; its PR is open already.", ref: "https://github.com/me/repo/pull/5" });
+  writeFileSync(gh, '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\necho "GraphQL: Head sha can\'t be blank" >&2\nexit 1\n', { mode: 0o755 });
+  expect(await openDraftPr(p, { gh })).toEqual({ ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh said GraphQL: Head sha can't be blank" });
+});
+
+test("D973: a push is done only with the commit the remote holds, read back from it", async () => {
+  const p = repoWithTaskBranch();
+  const remote = join(dir, "remote.git");
+  Bun.spawnSync(["git", "init", "-q", "--bare", remote]);
+  sh(p.repoPath, "remote", "add", "origin", remote);
+  const gh = join(dir, "gh");
+  writeFileSync(gh, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const { core, runner, taskId } = await bootWithTask(p, { gh });
+  const r = await runner.pushBranch(taskId);
+  const head = (await git(remote, ["rev-parse", "ducter/fix"])).out;
+  expect(r).toMatchObject({ ok: true, ref: "ducter/fix", sha: head });
+  const ev = core.log.read({ stream: `task:${taskId}`, kinds: ["task_event"] }).at(-1)!;
+  expect(ev.body).toMatchObject({ raw: { effect: "outside", what: "push", readBack: head } });
   await runner.dispose();
 });
 
@@ -355,7 +404,7 @@ test("merge archives a done task: session closed, worktree removed, branch kept;
   const { core, runner, taskId } = await bootWithTask({ kind: "repo", device: "local", repoPath: repo });
   const place = core.tasks.get(taskId)!.place as Extract<Place, { kind: "repo" }>;
   // D204: a new task's worktree is in the Ducter folder (with a data folder of its own: <data>/ducter).
-  expect(place.worktree).toBe(join(dir, "data", "ducter", "worktrees", "repo", place.branch!.replace("ducter/", "")));
+  expect(place.worktree).toBe(join(dir, "data", "ducter", worktreesName(), "repo", place.branch!.replace("ducter/", "")));
   writeFileSync(join(place.worktree!, "b.txt"), "b\n");
   sh(place.worktree!, "add", ".");
   sh(place.worktree!, "commit", "-qm", "b");

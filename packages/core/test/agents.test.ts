@@ -43,6 +43,28 @@ test("how: the real path decides the channel (research/42)", () => {
   expect(agentHow("pi", "/home/u/somewhere/pi", none)).toEqual({ how: "unknown" });
 });
 
+test("how: Homebrew's node is the user's npm, a formula that ships an npm CLI is brew's (#770)", () => {
+  const none = () => false;
+  // npm -g under Homebrew's own node: the Cellar prefix, not a cask.
+  expect(agentHow("codex", "/opt/homebrew/Cellar/node/22.22.0/lib/node_modules/@openai/codex/bin/codex.js", none)).toEqual({ how: "npm", prefix: "/opt/homebrew/Cellar/node/22.22.0" });
+  expect(agentHow("claude-code", "/opt/homebrew/Cellar/node/22.22.0/lib/node_modules/@anthropic-ai/claude-code/cli.js", none)).toEqual({ how: "npm", prefix: "/opt/homebrew/Cellar/node/22.22.0" });
+  expect(agentHow("codex", "/opt/homebrew/Cellar/node@22/22.22.0/lib/node_modules/@openai/codex/bin/codex.js", none)).toEqual({ how: "npm", prefix: "/opt/homebrew/Cellar/node@22/22.22.0" });
+  expect(agentHow("codex", "/home/linuxbrew/.linuxbrew/Cellar/node/22.22.0/lib/node_modules/@openai/codex/bin/codex.js", none)).toEqual({ how: "npm", prefix: "/home/linuxbrew/.linuxbrew/Cellar/node/22.22.0" });
+  // An agent without a cask, too.
+  expect(agentHow("pi", "/opt/homebrew/Cellar/node/22.22.0/lib/node_modules/@earendil-works/pi-coding-agent/dist/cli.js", none)).toEqual({ how: "npm", prefix: "/opt/homebrew/Cellar/node/22.22.0" });
+  // A formula that packages an npm CLI keeps it in its own libexec: brew's, never the user's npm.
+  expect(agentHow("codex", "/opt/homebrew/Cellar/codex/0.177.4/libexec/lib/node_modules/@openai/codex/bin/codex.js", none)).toEqual({ how: "unknown" });
+  expect(agentHow("claude-code", "/opt/homebrew/Cellar/claude-code/2.1.321/libexec/lib/node_modules/@anthropic-ai/claude-code/cli.js", none)).toEqual({ how: "unknown" });
+  // Only a cask (Caskroom) is `brew`; a formula's other binary stays unknown even for a harness with a cask.
+  expect(agentHow("codex", "/opt/homebrew/Cellar/codex/0.177.4/bin/codex", none)).toEqual({ how: "unknown" });
+  expect(agentHow("claude-code", "/opt/homebrew/Caskroom/claude-code/2.1.311/claude", none)).toEqual({ how: "brew" });
+  // The update for such a copy is npm under that prefix (Homebrew's node), never `brew upgrade --cask`.
+  const found = agentHow("codex", "/opt/homebrew/Cellar/node/22.22.0/lib/node_modules/@openai/codex/bin/codex.js", none);
+  const npm = "/opt/homebrew/Cellar/node/22.22.0/bin/npm";
+  const plan = updatePlan("codex", { ...found, version: "0.159.0" }, "0.177.4", { exists: (p) => p.replaceAll("\\", "/") === npm });
+  expect(plan?.argv.map((x) => x.replaceAll("\\", "/"))).toEqual([npm, "--prefix", "/opt/homebrew/Cellar/node/22.22.0", "install", "-g", "@openai/codex@0.177.4"]);
+});
+
 test("detect: the version from its own --version, pi inside Ducter says so", async () => {
   const a = await detectAgent("codex", {
     which: (c) => (c === "codex" ? "/opt/homebrew/bin/codex" : null),

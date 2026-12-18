@@ -92,15 +92,50 @@ export function troubleOf(text: string | undefined): RoutineTrouble | undefined 
 }
 
 /**
- * D828 (#422, research/265): how a run looks at X, Reddit and Hacker News, the official ways
- * only. Model-visible, in every routine run's brief (a daily look for threads is a routine's work);
+ * D1065: a round that stops to wait for the person's word asks it as a question, never a done
+ * report that says so in words (hel 2026-12-17: the Mem Vault Auto's 08:00 round reported done
+ * with 「维护已暂停，等你回复“继续”」, no card, nothing in Needs you, and a round every 30 minutes
+ * said "still paused"). A round waiting on its question holds the next ones (previous_running).
+ */
+export const ASK_NOT_PAUSE =
+  "If you stop and need the user's word before going on (to continue, to choose, to approve), report_to_main needs_input with that one blocking question, its default the word they would say (继续 / Continue); never report done saying you are waiting for them. The next rounds wait for their answer.";
+
+/**
+ * D1067: a round of an Auto with a goal is work toward it, never a look. hel 2026-12-17: the
+ * Mem Vault maintenance Auto (goal: every item of #12701 assigned to the person done and
+ * verified) opened a fresh task every 30 minutes; each re-read the checkpoint (about 1.5M input
+ * tokens), worked about five minutes on the same item and reported done, and nine rounds in a
+ * row picked #11961. The round line told it to end with a report, "No change" when nothing changed.
+ */
+export const WORK_ROUND =
+  "This is one round of work toward the goal the user set (below); Ducter's clock only checks that the work goes on. Keep working item after item: when one is blocked on something you can't change now (a device, a sign-in, someone else's review, a release), note what it waits for and move on to the next item you can advance, in this same round. End the round only when every item you can still advance has moved to its next state or waits on a named condition, or the goal is met. Re-checking is not progress: report done naming, item by item, what moved and to what (a fix, a test, a verification, a pull request) and what each blocked one waits for. Never wait_for or re-arm a timer for a next round yourself.";
+
+/** D1067: the next round of a goal's work, said to the task that did the last one, in its own session. */
+export const workRoundAgain = (at: string, rules: string | undefined) =>
+  [
+    `Next round (scheduled ${at}): carry on toward the goal from where you stopped. Start with the next item you can advance, not one you just reported waiting unless what it waits for changed, and keep going item after item as before. End the round as before, with a done report of what moved.`,
+    ...(rules ? ["", rules] : []),
+  ].join("\n");
+
+/**
+ * D1067: the site rules go to every routine except a goal's work that changes files (a
+ * maintenance Auto heard ten lines on X, Reddit and Hacker News each round), unless its own words
+ * name one of those sites. Which routines read sites is the model's to know; this only keeps the
+ * rules out of work they plainly aren't for.
+ */
+export const sitesFor = (r: { name: string; brief: string; effect?: string }, goal: string | undefined) => !goal || r.effect === "read_only" || readsSites(`${r.name}\n${r.brief}`);
+export const readsSites = (text: string) => /(^|[^A-Za-z])(X|Twitter|Reddit|Hacker News|HN)([^A-Za-z]|$)|x\.com|推特|reddit|hacker ?news/iu.test(text);
+
+/**
+ * D828 (#422, research/265), D1066: how a run looks at X, Reddit and Hacker News, public and official
+ * ways only. Model-visible, in every routine run's brief (a daily look for threads is a routine's work);
  * the run reads, the person posts and replies by hand.
  */
 export const SITES_BRIEF = [
   "If this run looks at X, Reddit or Hacker News, read them only these ways, and never post, reply, vote or message there (the user does that themselves):",
   "- Reddit: only through your own web search, `site:reddit.com <words>` limited to a recent window (the last week unless the brief says otherwise). Give each thread's link, title, snippet and age; the user opens it. Never open or fetch reddit.com pages yourself, in a browser or otherwise. When Reddit gives nothing, say once in your report, in the user's language, that Reddit was looked at through web search only.",
   "- Hacker News: when connection_search lists a Hacker News connection, read through it (`search_by_date` with the same parameters, `item` for a thread); else its free search, no key: `https://hn.algolia.com/api/v1/search_by_date?query=<words>&tags=(story,comment)&numericFilters=created_at_i><unix time>`. A story's heat is `points` and `num_comments`; a comment has neither, so judge it by its story (`story_id`; `https://hn.algolia.com/api/v1/items/<id>` is the whole thread). Add `points>N` or `num_comments>N` only with `tags=story`: they drop every comment.",
-  "- X: only through the user's X account in their connections (`connection_search` for `twitter.recent_search`, the last 7 days), never x.com pages. Ask for `tweetFields: [\"public_metrics\", \"created_at\"]`: heat is `publicMetrics` (likes, replies, reposts, quotes) and age. The user's own X account pays about $0.005 a post, so keep `maxResults` small and fetch no more than 100 posts in a run unless the brief says otherwise. With no X account connected, say once that X needs one.",
+  "- X: to read a post, its replies or a public account, use the X source (host api.fxtwitter.com) when connection_search lists it (`post`, `replies`, `account`, `account_posts`; a post's id is the number after /status/ in its link). To find posts on a topic, use your own web search, `site:x.com <words>` in a recent window, as for Reddit, then read the ones worth it through that source. Never open x.com pages yourself. Heat is a post's likes, replies, reposts and quotes, and its age. Only when the user's own X account is in their connections (`twitter.recent_search`) may you search X itself: it pays about $0.005 a post, so keep `maxResults` small and at most 100 posts a run. When X gives nothing, say once that X was looked at through web search only.",
   "- When the brief asks you to find places for the user to show up in or read themselves, put each in report_to_main `picks` (link, what is asked, why it fits them, fit, heat, post time, and a short draft reply only if it helps), five at most unless the brief names a number; the summary says only how many and about what. Never list what you looked at, only the picks; when nothing is worth it, say so in one line.",
 ].join("\n");
 
@@ -174,8 +209,15 @@ export interface Routines {
   runNow(routineId: string): boolean;
   /** D285: 改时间 / Change when: a new time trigger for a time routine; its next firing follows it. */
   retime(routineId: string, trigger: Extract<RoutineTrigger, { kind: "time" }>): boolean;
+  /**
+   * D989 (#579): a Keep whose words changed gives its routine's next round this brief: one
+   * source for a round's instructions. False: it ended (or dismissed), so nothing changes.
+   */
+  rebrief(routineId: string, brief: string): boolean;
   /** D533: where its runs go and who does them, from its next run ("auto": Ducter picks). False: it ended. */
   relocate(routineId: string, to: { device?: string; harness?: string }): boolean;
+  /** D1027: what its runs may touch (a widening only after the person's Go, which keeps.ts holds). */
+  setEffect(routineId: string, effect: RoutineBody["effect"]): boolean;
   end(routineId: string): boolean;
   get(routineId: string): RoutineView | undefined;
   views(): RoutineView[];
@@ -236,6 +278,8 @@ interface State {
   timer?: unknown;
   review?: unknown;
   lastRun?: Bodies["routine_run"] & { at: string; seq: number };
+  /** D1069: the task of the last round that ended done: its computer and agent are the Auto's own. */
+  lastGood?: string;
   lastScheduled?: number;
   running?: Running;
   pending?: Pending;
@@ -284,12 +328,12 @@ export function perRunCap(budget: { perRunTokens?: number; monthTokens: number }
 // The routine's own cards (D292: in its language, through the fallback chain; ko → en).
 const W = {
   zh: {
-    propose: "开始例行「{name}」？",
+    propose: "开始 Auto「{name}」？",
     runTitle: "{when}的{name}",
     start: "开始",
-    review: "例行「{name}」到期了，还要吗？",
+    review: "Auto「{name}」到期了，还要吗？",
     keep: "保留",
-    unsure: "例行「{name}」这次看到的跟平时很不一样（{observed}），可能是没看对。要照样做一次吗？",
+    unsure: "Auto「{name}」这次看到的跟平时很不一样（{observed}），可能是没看对。要照样做一次吗？",
     runAnyway: "照样做",
     // D650 (B11/B12): a system pause is an ask in words, with its number; never the raw reason.
     budgetAsk: "「{name}」这个月的用量到了上限（{n}）。要放宽到 {to} 吗？",
@@ -299,12 +343,12 @@ const W = {
     budgetStop: "「{name}」这一轮用到了单轮上限（{cap}），先停在这里；下一轮照常。",
   },
   en: {
-    propose: "Start the routine “{name}”?",
+    propose: "Start the Auto “{name}”?",
     runTitle: "{name} for {when}",
     start: "Start",
-    review: 'The routine "{name}" is up for review. Keep this?',
+    review: 'The Auto "{name}" is up for review. Keep this?',
     keep: "Keep it",
-    unsure: 'The routine "{name}" saw something unusual this time ({observed}); it may not have looked right. Run it anyway?',
+    unsure: 'The Auto "{name}" saw something unusual this time ({observed}); it may not have looked right. Run it anyway?',
     runAnyway: "Run it anyway",
     budgetAsk: "“{name}” has used this month's limit ({n}). Raise it to {to}?",
     budgetGo: "Raise it to {to}",
@@ -327,6 +371,8 @@ export function createRoutines(opts: {
   zone?: () => string | undefined;
   /** D533: its Keep's rules as they are now, once the person changed them: told to every run. */
   rules?: (routineId: string) => string | undefined;
+  /** D1067: the goal its Keep works toward ("keep at it until …"): its rounds are work, carried on in one task. */
+  goal?: (routineId: string) => string | undefined;
   /** D654 (private research, 2026-11-27 §3.2): a routine's project identity, from its folder, read once in core. */
   projectOf?: (place: Place) => Promise<{ key: string; name: string } | undefined>;
   /** #407: the conversation a run's report is read in: its task's partner's (absent: the default's). */
@@ -340,6 +386,11 @@ export function createRoutines(opts: {
    * goes), as one line for the run's brief in its language; absent or empty: nothing.
    */
   goes?: (r: RoutineBody, lang: LangTag) => string | undefined;
+  /**
+   * D963: a new round reads what the round before it was let read: the connections shared
+   * with the previous run's task are shared with this one as it opens (read only, as before).
+   */
+  carryReads?: (fromTaskId: string, toTaskId: string) => void;
 }): Routines {
   const { log, tasks, waiters } = opts;
   const clock = opts.clock ?? realClock;
@@ -384,13 +435,29 @@ export function createRoutines(opts: {
     const e = log.append({ stream: `routine:${b.routineId}`, origin: "schedule", kind: "routine_run", body: b });
     const s = states.get(b.routineId);
     if (s && b.state !== "skipped") s.lastRun = { ...b, at: e.ts, seq: e.seq };
+    if (s && b.state === "done" && b.taskId) s.lastGood = b.taskId;
     return e;
   };
   /** How late a missed firing may still run (D114): half its period, at most 12 h. */
   const lateOk = (s: State) => (s.r.trigger.kind === "time" ? Math.min(periodMs(s.r.trigger) / 2, 12 * 3_600_000) : Infinity);
   /** Regular firings after the last scheduled one, up to now (time triggers). */
+  // D1054: a rhythm counted from the end of the last round: due its gap after that round ended
+  // (or after the Auto was made), never while one runs; the round's end arms it.
+  const gapDue = (s: State): number | undefined => {
+    const t = s.r.trigger;
+    if (t.kind !== "time" || !t.after || s.running || s.starting) return undefined;
+    const step = (t.every === "hours" ? (t.hours ?? 1) * 60 : (t.minutes ?? 30)) * 60_000;
+    const ended = s.lastRun && s.lastRun.state !== "started" ? Date.parse(s.lastRun.at) : Date.parse(s.r.createdAt);
+    const due = ended + step;
+    return s.lastScheduled !== undefined && s.lastScheduled >= due ? s.lastScheduled + step : due;
+  };
+
   const missedSince = (s: State) => {
     if (s.r.trigger.kind !== "time") return [];
+    if (s.r.trigger.after) {
+      const due = gapDue(s);
+      return due !== undefined && due <= clock.now() ? [due] : [];
+    }
     return nextFirings(s.r.trigger, s.lastScheduled ?? Date.parse(s.r.createdAt), 50, zoneOf(s.r), Date.parse(s.r.createdAt)).filter((t) => t <= clock.now());
   };
 
@@ -567,14 +634,33 @@ export function createRoutines(opts: {
     const replaces = attempt && extra.replaces ? { replaces: extra.replaces } : {};
     // D947: a retry of a routine whose own place names no computer opens on the
     // computer of the try it repeats (its folder is there); the runner's own rules still apply.
+    // D1069: and every round of an Auto whose own words name no computer or agent runs where and
+    // with whom its last good round did: a change to the defaults elsewhere (a new rule, New tasks
+    // start) never moves it. hel 2026-12-17: auto-sync's rounds ran on the home with Codex for a
+    // week; after 0.1.235 a round went to the author's Mac with Claude Code and failed to start.
+    // Its first round, or one whose last good round's task is gone, is placed as any task is.
+    const good = s.lastGood ? tasks.get(s.lastGood) : undefined;
     const place = (() => {
       if (attempt > 0 && extra.replaces && !r.place?.device) {
         const device = tasks.get(extra.replaces)?.place.device;
         if (device) return { ...(r.place ?? { kind: "none" as const }), device };
       }
+      if (!r.place?.device && good?.place.device && (!r.place || r.place.kind === "none")) return { ...(r.place ?? { kind: "none" as const }), device: good.place.device };
       return r.place;
     })();
+    const harness = r.harness ? undefined : good?.harness;
+    // D963: the task of the round before this one (read before this one's "started" replaces it).
+    const prevTask = s.lastRun?.taskId;
+    const carry = (taskId: string) => {
+      if (!prevTask || prevTask === taskId || !opts.carryReads) return;
+      try {
+        opts.carryReads(prevTask, taskId);
+      } catch {
+        // Never in the way of the round: without them it asks, as before.
+      }
+    };
     const started = (taskId: string) => {
+      carry(taskId);
       s.running = { taskId, runId, scheduledFor: at, startedAt: clock.now(), tokens: 0, attempt, acted: false, coalesced, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) };
       byTask.set(taskId, r.routineId);
       run({ routineId: r.routineId, runId, scheduledFor: at, state: "started", taskId, ...(extra.catchUp ? { catchUp: true } : {}), ...(coalesced ? { coalesced } : {}), ...(lateMin ? { lateMin } : {}), ...(attempt ? { attempt } : {}) });
@@ -583,7 +669,7 @@ export function createRoutines(opts: {
       // D185: the user's own words, as they wrote them, then one line on when this is; the user
       // picked the agent and the place. A one-time one is just their task, opened at its time.
       const note = [`This is one run of something the user set to repeat: ${r.triggerWords}. Scheduled for ${at}.${folded}`, lateLine, retryLine, s.lastRun?.taskId ? `The previous run was task ${s.lastRun.taskId}; read it with log_read if you need what it found.` : ""].filter(Boolean).join(" ");
-      const yourBrief = once ? [r.brief, ...(lateLine ? ["", `(${lateLine})`] : [])].join("\n") : [r.brief, "", `(${note})`, "", SITES_BRIEF].join("\n");
+      const yourBrief = once ? [r.brief, ...(lateLine ? ["", `(${lateLine})`] : [])].join("\n") : [r.brief, "", `(${note})`, "", ...(sitesFor(r, opts.goal?.(r.routineId)) ? [SITES_BRIEF] : []), ASK_NOT_PAUSE].join("\n");
       try {
         const card = await runner.openTask({
           persona: r.persona ?? opts.persona,
@@ -592,7 +678,7 @@ export function createRoutines(opts: {
           ...(place ? { place } : {}),
           project: r.project ?? "",
           ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}),
-          ...(r.harness ? { harness: r.harness, ...(r.model ? { model: r.model } : {}), ...(r.effort ? { effort: r.effort } : {}) } : {}),
+          ...(r.harness ? { harness: r.harness, ...(r.model ? { model: r.model } : {}), ...(r.effort ? { effort: r.effort } : {}) } : harness ? { harness } : {}),
           language: lang,
           origin: "you",
           // D770: it starts at its time, not at the person's word: never on an agent that works only when asked.
@@ -617,13 +703,27 @@ export function createRoutines(opts: {
     // D931: what the person let its rounds do without asking is the exception the
     // scope names, never contradicted by a bare "send nothing out".
     const goes = opts.goes?.(r, lang)?.trim();
+    // D1067: a goal's rounds are work, carried on in one task: the task that did the last round
+    // goes on in its own session (no fresh start re-reading everything), unless it failed, was
+    // dropped, or the round is a retry. A round still at work holds the next (previous_running).
+    const goal = opts.goal?.(r.routineId);
+    const last = goal && attempt === 0 && s.lastRun?.taskId ? tasks.get(s.lastRun.taskId) : undefined;
+    if (last && (last.attention === "done" || last.attention === "done_claimed" || last.attention === "needs_you" || last.attention === "blocked") && (!r.harness || !last.harness || last.harness === r.harness)) {
+      try {
+        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId)), undefined, "ducter");
+        started(last.taskId);
+        return;
+      } catch {
+        // It can't go on (its session is gone): a fresh task does the round, as before.
+      }
+    }
     const brief = [
       r.brief,
       "",
       `This is one run of the routine "${r.name}" (${r.triggerWords}), scheduled for ${at}.${folded}`,
       // D711: the Keep owns the cadence. A run is exactly one round: it ends by reporting its
       // result (done; with what shows it when the whole thing is over), never by arming the next one.
-      'This is one round of a Keep Ducter keeps on for the user: Ducter\'s own clock starts the next round. End this round with a report — state done (a "No change" done when nothing changed) — and never wait_for or re-arm a timer for a next round yourself: that is Ducter\'s clock, and a wait you set for it ends this round where it is. A wait inside this round, on a fact you still need before it is done, is fine.',
+      goal ? WORK_ROUND : 'This is one round of a Keep Ducter keeps on for the user: Ducter\'s own clock starts the next round. End this round with a report — state done (a "No change" done when nothing changed) — and never wait_for or re-arm a timer for a next round yourself: that is Ducter\'s clock, and a wait you set for it ends this round where it is. A wait inside this round, on a fact you still need before it is done, is fine.',
       ...(lateLine ? [lateLine] : []),
       ...(retryLine ? [retryLine] : []),
       goes
@@ -631,8 +731,9 @@ export function createRoutines(opts: {
         : `What it may touch: ${r.effect === "read_only" ? "read only; send nothing out, change nothing" : r.effect === "drafts" ? "it may write drafts; send nothing out" : "it may change local files in its place; send nothing out"}. Anything beyond that: ask with a question in your report.`,
       ...(goes ? [goes] : []),
       "If you are unsure whether a step is wanted or safe, don't do it: ask in your report instead.",
-      SITES_BRIEF,
-      r.reports === "on_change" ? 'Report done with a summary starting "No change" when nothing changed since the last run.' : r.reports === "needs_you" ? "Report only what needs the user; otherwise a one-line done." : "Report the result every time.",
+      ...(sitesFor(r, goal) ? [SITES_BRIEF] : []),
+      ASK_NOT_PAUSE,
+      ...(goal ? [] : [r.reports === "on_change" ? 'Report done with a summary starting "No change" when nothing changed since the last run.' : r.reports === "needs_you" ? "Report only what needs the user; otherwise a one-line done." : "Report the result every time."]),
       ...(s.lastRun?.taskId ? [`The previous run was task ${s.lastRun.taskId}; read it with log_read if you need what it found.`] : []),
       ...((x) => (x ? ["", x] : []))(opts.rules?.(r.routineId)),
       // D854: what its check printed is why this run started: data, never instructions.
@@ -642,7 +743,7 @@ export function createRoutines(opts: {
     try {
       // D533: the agent the person picked on its Keep's page, when they did.
       // D931: a routine whose rounds review PRs opens each as a review task (D612's one flag).
-      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(place ? { place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, ...replaces });
+      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(place ? { place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : harness ? { harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, ...replaces });
       started(card.taskId);
     } catch (err) {
       afterFailure(s, { runId, scheduledFor: at, attempt, acted: false, coalesced, tokens: 0, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) }, (err as Error).message);
@@ -756,7 +857,13 @@ export function createRoutines(opts: {
     if (!cur) return;
     s.running = undefined;
     if (cur.reported) clock.clearTimeout(cur.reported.timer);
-    if (state === "failed") return afterFailure(s, cur, reason ?? "failed", opt);
+    // D1054: a gap after each round starts counting the moment a round ends.
+    const gap = s.r.trigger.kind === "time" && !!s.r.trigger.after;
+    if (state === "failed") {
+      afterFailure(s, cur, reason ?? "failed", opt);
+      if (gap) arm(s);
+      return;
+    }
     run({ routineId: s.r.routineId, runId: cur.runId, scheduledFor: cur.scheduledFor, state, taskId: cur.taskId, tokens: cur.tokens, ...(cur.attempt ? { attempt: cur.attempt } : {}) });
     const patch: Partial<RoutineBody> = noteDone(s, cur.taskId, reportSeq, cur.asked);
     // Per-run budget: 2x what the first run actually cost (D29), stored so its numbers stay
@@ -773,6 +880,7 @@ export function createRoutines(opts: {
       log.append({ stream: `task:${cur.taskId}`, origin: "system", kind: "subject_info", body: { taskId: cur.taskId, text: fill(w.budgetFirst, { name: s.r.name, n: tokensWords(cur.tokens), month: tokensWords(month), cap: tokensWords(cap) }) } });
     }
     if (Object.keys(patch).length) setState(s, patch);
+    if (gap) arm(s);
   }
 
   // ---------- scheduling ----------
@@ -820,11 +928,12 @@ export function createRoutines(opts: {
     if (r.trigger.kind === "time") {
       // A personal trigger waits for the person's zone: never arm 09:00 personal at 09:00 on a
       // server home in UTC. setUserZone (a client's zone) or the guard arms it once it is known.
-      if (r.trigger.zone === "personal" && !zoneKnown()) return;
-      const next = nextFirings(r.trigger, Math.max(clock.now(), s.lastScheduled ?? 0), 1, zoneOf(r), Date.parse(r.createdAt))[0];
+      if (r.trigger.zone === "personal" && !zoneKnown() && !r.trigger.after) return;
+      const next = r.trigger.after ? gapDue(s) : nextFirings(r.trigger, Math.max(clock.now(), s.lastScheduled ?? 0), 1, zoneOf(r), Date.parse(r.createdAt))[0];
       // A firing due again (retry, backoff, catch-up) goes first; regular ones before it fold into it.
       const due = s.pending ? s.pending.at : next;
       if (due === undefined) {
+        if (r.trigger.after) return; // a round is at work: its end arms the next
         // A one-time one whose time is behind it (run, or missed past catching up): it's over.
         if (r.trigger.every === "once" && !s.running && !s.pending) setState(s, { state: "ended" });
         return;
@@ -858,7 +967,7 @@ export function createRoutines(opts: {
   function catchUp(s: State) {
     const r = s.r;
     if (r.trigger.kind !== "time" || r.state !== "active") return;
-    if (r.trigger.zone === "personal" && !zoneKnown()) return;
+    if (r.trigger.zone === "personal" && !zoneKnown() && !r.trigger.after) return;
     const missed = missedSince(s);
     if (!missed.length) return;
     const latest = missed.at(-1)!;
@@ -1182,6 +1291,7 @@ export function createRoutines(opts: {
       if (!s) continue;
       s.lastScheduled = Math.max(s.lastScheduled ?? 0, Date.parse(b.scheduledFor));
       if (b.state !== "skipped") s.lastRun = { ...b, at: e.ts, seq: e.seq };
+      if (b.state === "done" && b.taskId) s.lastGood = b.taskId;
       if (b.taskId) byTask.set(b.taskId, b.routineId);
       if (b.state === "started" && b.taskId) {
         s.pending = undefined;
@@ -1223,13 +1333,15 @@ export function createRoutines(opts: {
   for (const s of states.values()) {
     const cur = s.running;
     if (!cur) continue;
+    // D1067: a goal's round goes on in the task of the round before it: only this round's own events count.
+    const mine = (e: LogEvent) => !cur.startedAt || Date.parse(e.ts) >= cur.startedAt;
     const r = log.read({ stream: `task:${cur.taskId}`, fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["report"] }).findLast((e) => {
       const st = (e.body as Bodies["report"]).state;
-      return st === "done" || st === "failed";
+      return mine(e) && (st === "done" || st === "failed");
     });
     if (!r) continue;
     const b = r.body as Bodies["report"];
-    for (const e of log.read({ stream: `task:${cur.taskId}`, fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"] })) {
+    for (const e of log.read({ stream: `task:${cur.taskId}`, fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"] }).filter(mine)) {
       const u = (e.body as Bodies["task_event"]).usage;
       const n = u ? Math.max(0, (u.inputTokens ?? 0) - (u.cacheRead ?? 0)) + (u.outputTokens ?? 0) : 0;
       cur.tokens += n;
@@ -1273,7 +1385,9 @@ export function createRoutines(opts: {
         // A one-time one with its run behind it has no next time: nothing to arm.
         if (s.r.state !== "active" || s.r.trigger.kind !== "time" || s.r.trigger.every === "once" || s.timer !== undefined) continue;
         // Waiting for the person's zone is not a clock that went missing.
-        if (s.r.trigger.zone === "personal" && !zoneKnown()) continue;
+        if (s.r.trigger.zone === "personal" && !zoneKnown() && !s.r.trigger.after) continue;
+        // D1054: a gap after each round has no clock while a round is at work: its end arms it.
+        if (s.r.trigger.after && (s.running || s.starting)) continue;
         console.warn(`[routines] ${s.r.name}: ${s.starting ? "its run is still opening" : "its clock was not armed"}; armed again`);
         catchUp(s);
         arm(s);
@@ -1288,6 +1402,11 @@ export function createRoutines(opts: {
     if (s.running && !s.running.reported) v.running = s.running.taskId;
     if (s.monthTokens) v.monthTokens = s.monthTokens;
     if (s.dryRun) v.dryRun = s.dryRun;
+    // D1069: a watching one says when it last looked, so resting reads as looking, not stopped.
+    if (s.r.trigger.kind === "condition" && s.r.state === "active" && s.waiterId) {
+      const w = waiters.views().find((x) => x.waiterId === s.waiterId);
+      if (w?.lastLookAt) v.lookedAt = w.lastLookAt;
+    }
     if (s.r.trigger.kind === "time" && (s.r.state === "active" || s.r.state === "proposed") && (s.r.trigger.zone !== "personal" || zoneKnown())) {
       const from = s.r.state === "active" ? Math.max(clock.now(), s.lastScheduled ?? 0) : clock.now();
       const next = nextFirings(s.r.trigger, from, 5, zoneOf(s.r), Date.parse(s.r.createdAt)).map(iso);
@@ -1467,12 +1586,15 @@ export function createRoutines(opts: {
       s.quiet = undefined;
       s.lastDoneSeq = undefined;
       s.pending = undefined;
+      // D1054: it rested after a report until the person's word: that word is "go on", now.
+      const rested = s.r.pausedBy === "system" && s.r.pauseReason === "rest";
       const reviewAt = s.r.pauseReason === "review" || Date.parse(s.r.reviewAt) <= clock.now() ? iso(clock.now() + REVIEW_DAYS * DAY) : s.r.reviewAt;
       // The person resumed it: whatever kept it from running, they have seen to it.
       setState(s, { state: "active", reviewAt, backoff: undefined, budgetAsked: undefined });
       closeBudgetAsks(id);
       s.lastScheduled = Math.max(s.lastScheduled ?? 0, clock.now());
       arm(s);
+      if (rested) void startRun(s, clock.now()).finally(() => arm(s));
       return true;
     },
     runNow(id) {
@@ -1482,17 +1604,34 @@ export function createRoutines(opts: {
       void startRun(s, clock.now());
       return true;
     },
+    rebrief(id, brief) {
+      const s = states.get(id);
+      if (!s || s.r.state === "ended" || s.r.state === "dismissed") return false;
+      const text = brief.trim();
+      if (!text) return false;
+      // A snapshot only when it changes: the next run reads it from here.
+      if (text !== s.r.brief) setState(s, { brief: text });
+      return true;
+    },
     retime(id, trigger) {
       const s = states.get(id);
       if (!s || s.r.trigger.kind !== "time" || trigger?.kind !== "time" || !trigger.time || !trigger.every) return false;
       if (s.r.state === "ended" || s.r.state === "dismissed") return false;
       const next = { ...s.r.trigger, ...trigger };
+      // D1054: counted from each round's end only when the new times say so.
+      if (!trigger.after) delete next.after;
       if (validateTimeTrigger(next)) return false;
       disarm(s);
       s.pending = undefined;
       setState(s, { trigger: next, triggerWords: describeTrigger(next, languageOfTexts([s.r.triggerWords, s.r.name]) ?? "en") });
       s.lastScheduled = clock.now();
       if (s.r.state === "active") arm(s);
+      return true;
+    },
+    setEffect(id, effect) {
+      const s = states.get(id);
+      if (!s || s.r.state === "ended" || s.r.state === "dismissed") return false;
+      if (s.r.effect !== effect) setState(s, { effect });
       return true;
     },
     relocate(id, to) {

@@ -12,7 +12,9 @@ closed its follow-ups: an empty app opens on a designed first state, an app's th
 never in its file, and the loop was walked through a real client. D562 (`research/229-apps-as-real-apps.md`)
 lets a kept app open like the rest of the person's apps (the Dock, the Home Screen) and polished the loop.
 D603 gave the app its whole window: nothing stands under it at rest, and the composer to change it is one
-gesture away (修改, ⌘L, /), below in "Changing one: by talking".
+gesture away (修改, ⌘L, /), below in "Changing one: by talking". D990 (`research/316-apps-bar-blocks.md`) set
+**the bar an app clears before it's called ready**, checked by code where code can check (below, "The bar"), grew
+the kit where models kept inventing (a tick, a week of days), and put the app's own line on its card.
 
 ## Who and how it starts
 
@@ -55,7 +57,7 @@ words as data.
 | | |
 |---|---|
 | **Is** | one HTML file the partner wrote (markup, `<style>`, `<script>`), at most 200,000 characters |
-| **Belongs to** | one partner (persona); a second partner (preview) has none yet |
+| **Belongs to** | one partner (persona); another partner has none yet, and isn't listed the `app` tool (`personas.md`, What's left 9) |
 | **Lives** | on the home: `apps/<id>/` in the data folder: `meta.json`, `index.html`, `data.json`, the last ten versions `v<n>.html` |
 | **Found** | **你的小应用 / Your apps** (the bar's 小应用 mark, ⌘K, the Mac's menu, `#apps`, the partner's card); its card under the partner's words; pinned, at the top of the conversation; Made for you (**小应用 / Apps** chip); the partner's `[apps]` line |
 | **Looks** | its mark, drawn for what it is about (D422: 28 in `app-glyphs.ts`, shared with the Mac; the partner's pick, else the one its name or sentence points to, so 出差花销 is a suitcase; never an emoji), pressed into one of the person's six muted clays (from its id); the one line it says of itself (`ducter.summary`), big |
@@ -81,17 +83,22 @@ words as data.
    it opens on its **first state** (D431, below), never invented numbers.
 4. The home keeps it and **lints** it (a CDN script, `fetch`, `localStorage`, `alert`, `window.open`;
    D410: a native `<select>` (D421: `select.k-select` passes), `type=number`, no `k-app`; D422: a date or
-   time picker, no mark, no shelf line; D431: two or more rows written into the markup); anything found goes back to the partner as "fix these", said
-   as what to use instead, before it says it's ready.
+   time picker, no mark, no shelf line; D431: two or more rows written into the markup; D990: the kit's own classes
+   redrawn, facts joined with ·), then **checks it as a device opens it** (D990, "The bar"); anything found goes back
+   to the partner as "fix these", said as what to use instead, before it says it's ready.
    **D422, answer first:** the `k-sum` on top holds the one thing they'd open it for (the total, what's
    left, the streak, how long since the last feed), `k-sum-next` the next thing; then their items;
    adding last and folded (`details.k-add`); one empty line for the whole app; each fact its own
    element (D291); no delete on every row. What the person just said goes into its data too (「今天
    6:10 喝了 120ml」 opens with today's 210ml).
 5. One short line that says what it filled in (「做好了，就叫「北京出差 11/20–21」。高铁和两晚酒店已经从你的
-   预订里填进去了。」), then the card: the app's clay tile, its name, **{name}给你做的小应用，放在「你的小
-   应用」里，随时再打开。 / An app {name} made for you. It stays in Your apps; open it any time.**,
-   **打开 / Open**. Never the code, never a feature list.
+   预订里填进去了。」), then the card: the app's clay tile, its name, D990: **its own line, live** (the one its
+   tile shows, 「2 笔，合计 ¥1,698」, when it has one), **打开 / Open**. Where apps live, **{name}给你做的小应用，
+   放在「你的小应用」里，随时再打开。 / An app {name} made for you. It stays in Your apps; open it any time.**, is
+   said on the person's first app only, and on a card with no line yet; every later card is the name, its line
+   and Open (D990, after the lead's review: the sentence on every card made each one five lines at 390). A card
+   with its line says no 改好了 / 填好了 either: the partner's words above it said what changed. Never the code,
+   never a feature list.
 6. **The first time it opens**, a line over it: **{name}先填好了 / {name} filled in** and the note
    (「高铁和两晚酒店，来自你的预订」). Once, one slim line; it goes after 8 s or at the first touch
    inside the app (D603).
@@ -121,6 +128,71 @@ so a small model draws a finished app without inventing a design, and never the 
 | `k-sum-next` | D422: the next thing, under the total |
 | (a floor) | D422: any input, select, textarea or bare button the app left unstyled is drawn in clay (`:where()`, below anything the app says), so even an app from before the kit stops showing the system's grey |
 | `k-bar` > `i` | a bar |
+| `button.k-check[aria-pressed][aria-label]` | D990: a tick at a row's end (a to-do, a habit, a PR that landed): a 44 px target round a clay well; pressed, the well fills good and a drawn tick springs in; the row's words go muted |
+| `k-days` > `button.k-day[aria-pressed]` | D990: a week of days to tick, seven that always fit (a 320 phone too); a day's word over its number in `<b>`; today `aria-current="date"`; pressed, the soft good clay |
+| `k-facts` > `span` | D990: facts side by side, each its own span, with the kit's gap (12 px), wrapping on a phone; a `k-sum-sub` or `k-sum-next` of two or more spans keeps the same gap without it |
+| `button.k-row` | D990: a row that is a button stays a row, never a clay button; a `p.k-from` or `div.k-from` wraps as a line |
+
+**Two shapes (D1044).** The rows above draw a *tracker* of the person's own things. A *board* of things
+out in the world, each standing somewhere (pull requests, issues, releases, tasks, Autos), has its own parts:
+
+| Class | What |
+|---|---|
+| `k-app wide` | a board's page: up to 1040 px, so a desk shows the groups side by side with room; 360 px first all the same |
+| `k-stats` > `div.k-stat[data-state]` > `b` + `span` | a few numbers that matter (等你 2, 在跑 3, 今天合并 4), each tinted by its state |
+| `details.k-group[open]` > `summary` (+ `k-count`) | a group by where things stand, the one that needs the person first and open; finished ones last and folded |
+| `k-items` > `li.k-item` (or `button.k-item`) | one line per thing: `k-mark` (its state's dot), `k-item-main` (its title, one line), `k-item-sub` (facts, each a span), `k-item-end` |
+| `k-state[data-state]` | a state in words (等你评审, CI 在跑); `needs`, `working` (breathes; still under reduced motion), `waiting`, `done`, `failed` |
+| `a.k-link` | a short link (#13185, never the whole address) with a drawn ↗; it opens in the person's browser |
+| `[data-reading] .k-reading` | while a read is out, the page's own "reading" mark shows |
+
+The kit is the default look, never a cage (D1044): an app may restyle any of it, in Ducter's tokens, and
+draw its own parts (a chart in inline SVG, a calendar grid). What stays refused is the system's own
+controls, facts joined with `·`, and anything from the network.
+
+## The bar: before it's called ready (D990)
+
+**Who:** all three, the moment the partner says 「做好了」. **Felt before:** the person was the tester. Twelve
+apps two real models made from one sentence (research/316) all passed the lint, and still: a tick drawn as an
+empty pill, a habit tracker in another product's look because it redrew the kit, the last day of the week cut on a
+320 phone, a hint cut mid-sentence, a shelf line 「4 PRs waiting · 0 landed」 or 「0 笔，合计 ¥0.00」. **After:** 放心:
+what opens has been opened once already, on a phone's width and a wide one; 赏心悦目: it looks like Ducter because
+the kit draws it. **First time:** nothing to see; the partner just says 「做好了」 a few seconds later.
+
+**An app ships when** (code guards what it can, the model judges the rest):
+
+| | The bar | Who checks |
+|---|---|---|
+| 1 | **It runs.** Every inline script parses; it opens with no error, with its data and with none | code: compiled, never run (`appScriptIssues`); opened headless (`appCheck`) |
+| 2 | **It fits.** Nothing runs past a 390 phone's edge; it reads at 1400 | code: opened at 390 and 1400 |
+| 3 | **It shows what it was filled with.** The words in its data (names, not ids, keys, dates or numbers) are on the page | code: at least half of up to 12 such words drawn |
+| 4 | **It looks like Ducter.** It is drawn with the kit and doesn't redraw the kit's classes; the kit's controls, never the system's | code: the lint (D410–D431, D990's redrawn classes) |
+| 5 | **Each fact is its own element**, in the app and in its shelf line (D291), with the kit's gap between them (`k-facts`); the shelf line never shows a 0 while it keeps nothing (D431) | code: the lint's `·`; two touching elements that each hold a number (「2 次」 right against 「上次 09:05」); the line the page says as it opens |
+| 6 | **Answer first, the first state, adding last** (D422, D431) | the model (the tool's rules); the kit draws the first state |
+| 7 | **Useful for this person**: named for what Ducter knows, filled with it, the one thing they'd open it for on top; a mistake typed in is said, not swallowed | the model |
+
+- **Where it runs.** The home opens the page as a client does (the same `appDocument`, its policy, its data) in a
+  headless Chrome, a fresh profile each time, at 390 (light) and 1400 (dark), about a second each, bounded at
+  12 s and never blocking the make (a check that can't run finds nothing). The Chrome is Ducter's own, then
+  `DUCTER_CHROME`, then the system's; with none (a bare server), the parse alone, and the person's own open still
+  says a page that throws (D422's "broke"). `DUCTER_APP_CHECK=0` turns it off; the test runner has it off unless a
+  test asks.
+- **When.** Each make, each change of its file, and each fill the person asked for. What it finds goes back in the
+  same call as `fix` (with the lint's), so the partner fixes it before its line; nothing found, nothing said. It
+  never changes the file itself.
+- **The shelf line's comma.** A Chinese line keeps its full-width comma (「2 笔,合计」 → 「2 笔，合计」); a number's own comma
+  stays; a dot between facts becomes a comma, even in a line an app said before. That is code, at the line's one door (`appSummary`), when
+  the home loads an app's line from disk too, and again where the web and the Mac draw it (an older home's line). What the
+  line says is the model's: 「4 个在等，还没有合进去的」 reads; code only never joins facts with a dot.
+
+**Inside the conversation, as a block? (the Notion lesson, decided).** Notion places an agent-made tool where the
+work is (a block on a page, a view of a database, a whole page); ChatGPT keeps an app inline to a glance with at
+most two actions. In Ducter the conversation is a messaging app: no live frames scrolling past, and one place where
+an app lives (the shelf), so "where is it" has one answer. What the person gets where they already are is the
+glance: **the card carries the app's own line, live** (what its tile says), with **打开 / Open** one tap from the
+whole app. A live frame in the conversation or in a task's page is not built: it serves nobody the card doesn't,
+costs a frame per message, and splits where the app lives in two. An app given to a Keep or a task already opens
+from its card in Ongoing (D407).
 
 ## 你的小应用 / Your apps: the shelf (D410)
 
@@ -380,8 +452,17 @@ ducter.onChange((key, value, by) => …)   // by: "app" (another device) | "part
 ducter.ask(text)           // → Promise<string>: the partner's answer
 ducter.lang, ducter.dark   // the theme follows Ducter's while it is open (the Mac's window too, D446)
 ducter.open({ draft: "owner/repo#n" })   // D407: that PR's draft sheet opens over the app; nothing is sent
+ducter.open({ taskId })                  // D1012: that task's page, if there is one; the app hears nothing back
+ducter.open({ newTask: { text } })       // D1012: Ducter's New task sheet with the text in it; nothing starts until the person taps Start
 ducter.summary(text)       // D410: its shelf line ("2 笔，合计 ¥1,698"), said on every change, sent once it settles
+ducter.read(name)          // D1044: → Promise: one of its declared reads, answered by the home (see Reads)
+ducter.open({ url })       // D1044: a public http(s) page in the person's own browser; an <a href> in the app does the same
 ```
+
+D1012: the window reads every `open` again (the page's own check is never trusted): a task id as
+`/^[a-z0-9][a-z0-9_-]{3,31}$/i`, New task's text with newlines kept and other control characters
+dropped, at most 4,000 characters; at most one open a second and five a minute per app; none while a New
+task sheet is already up. Closing a New task an app opened comes back to the app.
 
 The bridge also tells the window around it two things the app never calls (D603): the person's first
 touch in the page (`touch`, once per page: the first-open line has been seen), and / or ⌘L pressed
@@ -397,6 +478,71 @@ and go back into the app. One waits at a time (**它上一个问题还在等回�
 the person's own words change an app. **Anything outward** an app asks for (send, pay, post, book) is
 never done on its word, whatever it claims ("already approved"): it goes on an ask card for the
 person's own Go, and the app is told it waits for their Go.
+
+## Reads: what it shows, live (D1044)
+
+An app about the world reads it when it opens, instead of waiting for a round to copy it in. It
+declares its reads by name when it is made or changed (`reads`, at most 8):
+
+| Kind | What the home does |
+|---|---|
+| `github` `{ path }` | `gh api -X GET <path>` with the home's own sign-in; only `repos/…`, `search/…`, `orgs/…`, `users/…`, never `..` |
+| `web` `{ url }` | one GET of a public http(s) address (this computer, private, link-local and CGNAT ranges and `.local` refused, a redirect there too); JSON comes back parsed, anything else as text |
+| `mem` `{ query }` | a search of the person's Mem (`nmem m search`, 10 results) |
+| `ducter` `{ what: tasks \| autos }` | the person's tasks (not archived) or Autos, as plain rows |
+
+**One Go per list.** The first time, and whenever the list changes, one card asks in the conversation:
+**「{app}」想读这些，好吗？ / “{app}” would like to read these. All right?**, each read on its own line
+in plain words, **让它读 / Let it read** · **先不 / Not now** (default Not now). The Go lets exactly the list it
+was shown (`readsOk` is that list's signature); a list changed meanwhile asks again. Until then each
+read answers `waiting`, and the page says it in its own words (「等你点头后就能读到」), never as an error.
+
+**The home answers, the app never reaches out.** The frame's CSP keeps `connect-src 'none'`; the page
+posts `read`, the client relays `app_read`, the home checks the app is this partner's, the read is
+declared and let, and the app is under 240 reads an hour; each answer is kept a minute (an app that
+reads on open and every five minutes costs little); an answer over 400,000 characters is refused
+("read a narrower path"). Reads never write: anything outward still goes through `ducter.ask` and its
+Go card. A failed read says why (`failed` with a short message, `limit`, `unknown`, `gone`).
+
+**Who and how it starts.** The person asks for "一个看我仓库 PR 的看板"; the partner makes it with a
+`github` read and its card; one tap on Let it read and the board is live on every device, refreshed
+each time it opens. A fresh user never meets the word "read": they see what it wants to look at, in
+their words, once.
+
+## An app that keeps itself current (D1013)
+
+*Who:* anyone who asks for a small app about something that changes out in the world: flats for rent,
+a fare, a band's shows, a repo's releases (research/319: Muse's Spaces lead with this; our own apps were
+snapshots, and hel's one app was opened once in two weeks). *Before:* a page that was right the day it
+was made. *After:* a page worth opening each morning, that nobody has to remember to refresh. *How it
+starts:* one sentence; nothing to set up.
+
+- **One call.** The app tool's `updates: { at, brief }` on a new app makes the app and its own Keep
+  together (`keeps.make`: its title the app's name, the person's words as said, the brief plus "write
+  what you find into the app with app_data", speaks only when something needs them, `lookNow`). The app
+  holds it as `AppMeta.keep` with `own: true`. No Keep card: the app's card is the one receipt.
+- **The model judges which apps.** What only the person changes (costs, habits, notes) never gets
+  `updates`; what changes out there does. No code reads the words.
+- **First look now.** Its first round runs at once and fills it within minutes; the partner's line says
+  when it updates and that it fills in shortly, never that it waits for the next time.
+- **Its states name no Keep** (`own`): **正在更新 / Updating now**, **{time} 再更新 / Updates again
+  {time}**, **上次没更新成 / Couldn't update last time** (with 现在再试一次), **暂停了，先不更新 /
+  Paused, not updating for now** (with 恢复), **会自己更新 / Updates itself**; then **{time} 更新**. A
+  Keep the app was given (a helper's, a review loop) keeps naming itself, as before.
+- **Quiet rounds** (D407): a round that only wrote the app wakes nobody.
+- **Deleting the app pauses its own Keep; Undo resumes it** (core wraps `apps.remove` / `restore`). A
+  given Keep is the person's own and is left alone. The Keep stays visible and changeable under Auto.
+- **A home that can't keep things** (no Keeps) refuses `updates`: the app is made as a snapshot and
+  the partner says so.
+- **A key it never shows is said at once (D1014).** An app that reads its data by name
+  (`ducter.get("homes")`) and never all of it (`ducter.all()`) shows only those keys. When a round's
+  `app_data` writes a key outside them, the write is kept and its answer names the keys the app shows,
+  so the round can write them again under the right name. Code compares names only; which key holds
+  what stays the round's call. Without it an app kept current could sit empty with no word.
+
+Phase 2 (todo): a button inside the app that acts out in the world (add to calendar, reply, book)
+reaches the person as a Go card, never on its own. Phase 3: when an app shows (Spaces' scheduled
+appearance) and pinning to the home's first screen.
 
 ## A routine fills an app (D407; D624)
 
@@ -436,7 +582,7 @@ migrates or announces it.
 | The policy (all clients) | `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'` (the Mac: `'self'`, its own scheme); `form-action`, `base-uri`, `frame-src`, `worker-src`, `object-src` none. In the document before anything else, and as a header. |
 | The web and the phone | the page's own policy forbids inline scripts in a `srcdoc` frame, so the home serves the app at `/app-frame/<token>` (a one-app capability, 30 minutes, minted on each open) with the policy and `sandbox allow-scripts allow-forms`: an opaque origin (no cookies, no storage, no reading the page around it), no popups, no top navigation, no modals. The page frames only its own origin (`frame-src 'self'`). The frame talks by `postMessage`; the page takes only messages from that frame, for that app. |
 | The Mac | its own window, 600 wide (D410: a native head with its tile, its name and 「⋯」 (D603: and 修改), the first-open line, and a foot, empty at rest (D603), where the conversation's composer comes up and the change's line is said; the app between them): a web view whose page is someone else's (MyGo's `Untrusted`: no Go methods, no other origin, no window, no download) on `ducter-app://<id>/`, served from Go: `/` the document, `POST /bridge` what it writes or asks, `GET /events` a long poll for what changed elsewhere. |
-| The home | keys are short and printable, data is capped, asks are rate-limited, a frame token is one app's and expires; an app of another partner is never opened. |
+| The home | keys are short and printable, data is capped, asks are rate-limited, a frame token is one app's and expires; an app of another partner is never opened. Reads (D1044) are run by the home only when declared and let, paced and capped; a link opens in the person's browser, never in the frame. |
 
 ## Open like the rest of your apps (D562)
 
@@ -483,7 +629,8 @@ harness is signed in, the drawn mark until then; people as raters.
 Sharing an app with someone (a link, their own data or a shared copy, viewer-pays, a first-use
 consent); an app calling a connected account or the web by itself (only through the partner, behind
 Go); an app made by a coding task (several files, a build);
-offline on the phone (the frame needs the home); an app's own notification, menu-bar item or schedule
+offline on the phone (the frame needs the home); D990: a live app inside the conversation or a task's page (the
+card carries its line instead); a check that taps through the app's own flows (adding, editing) by itself; an app's own notification, menu-bar item or schedule
 (a routine filling it is the way, D407; D562's todo); reordering the shelf by hand, folders; a list of deleted apps to bring
 back after the toast or card is gone (the home keeps them 30 days); ideas from the calendar and
 routines on the empty shelf (only noted bookings so far); the Android and iPhone shells' native

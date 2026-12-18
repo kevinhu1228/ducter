@@ -121,7 +121,7 @@ test("installed from the shelf, it reads for the partner and any task, never wri
   const { f, calls } = fakeFetch();
   const core = startCore({ dataDir: dir, port: 0, push: false, platform: "darwin", sourceFetch: f });
   cores.push(core);
-  expect(core.sources.rows()).toEqual([{ id: "hackernews", name: { en: "Hacker News" }, host: "hn.algolia.com", installed: false, builtIn: true }]);
+  expect(core.sources.rows()).toEqual([{ id: "hackernews", name: { en: "Hacker News" }, host: "hn.algolia.com", installed: false, builtIn: true }, { id: "x-public", name: { en: "X" }, host: "api.fxtwitter.com", installed: false, builtIn: true }]);
   // Not installed: nothing lists it.
   expect(core.connections.list({ role: "partner" }).some((c) => c.source === "public")).toBe(false);
   expect(core.sources.install("hackernews")).toEqual({ ok: true });

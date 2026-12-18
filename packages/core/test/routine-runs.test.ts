@@ -223,8 +223,10 @@ test("a run is told how to look at X, Reddit and Hacker News", async () => {
   expect(SITES_BRIEF).toContain("Never open or fetch reddit.com pages yourself");
   expect(SITES_BRIEF).toContain("search_by_date?query=<words>&tags=(story,comment)&numericFilters=created_at_i>");
   expect(SITES_BRIEF).toContain("never post, reply, vote or message");
+  // D1066: X is read through the built-in X source (FxEmbed), searched through web search; the paid API only if connected.
+  expect(SITES_BRIEF).toContain("api.fxtwitter.com");
+  expect(SITES_BRIEF).toContain("site:x.com");
   expect(SITES_BRIEF).toContain("twitter.recent_search");
-  expect(SITES_BRIEF).toContain("public_metrics");
 });
 
 // ---------- one safe retry ----------

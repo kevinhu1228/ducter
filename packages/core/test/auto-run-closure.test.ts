@@ -150,7 +150,7 @@ test("a release asked in its thread runs to done in that thread; the owner's own
   const GATE = "推送 main 上的 CHANGELOG 修改？";
   report("needs_input", "等推送确认", [{ id: "push-main", text: GATE, blocking: true, reversible: false, step: "branch_push" }]);
   await waitFor(() => posts().length === 4);
-  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: `在等 wey-gu 在 Ducter 里确认：${GATE}` });
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: `在等 wey-gu 确认：${GATE}\nwey-gu 在这里回一句就行，在 Ducter 里点也可以。` });
 
   // 7. The approver's second ok, in the thread (the policy's ok for GA), reaches the task (#7).
   //    (A word in is needed before the done today: see the D939 B todo below.)

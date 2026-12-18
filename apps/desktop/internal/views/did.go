@@ -481,7 +481,7 @@ func (a *App) didLine(it *protocol.DidItem) string {
 	switch {
 	case k == "changed" && s == "calendar":
 		return l.T("did.l.changed.calendar." + firstNonEmpty(it.Cal, "create"))
-	case k == "deleted" && s == "calendar", k == "sent" && s == "post", k == "changed" && s == "pr":
+	case k == "deleted" && s == "calendar", k == "sent" && s == "post", k == "changed" && s == "pr", k == "changed" && s == "memory":
 		return l.T("did.l." + k + "." + s)
 	case k == "changed" && s == "files":
 		n := it.Count
@@ -533,6 +533,8 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 		}
 	case "you":
 		out = append(out, l.T("did.who.you"))
+	case "partner": // D961: two memories it read and settled, as Mem suggested
+		out = append(out, l.T("did.who.partner"))
 	}
 	if g := it.Go; g != nil {
 		switch g.By {
@@ -551,6 +553,12 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 				out = append(out, l.T("did.go.tapped", g.Words))
 			} else {
 				out = append(out, l.T("did.go.said", g.Words))
+			}
+		case "standin": // D965: answered as they said, in their words
+			if g.Words == "" { // D967 phase 2: a default rests on no quote
+				out = append(out, l.T("did.go.standin.default"))
+			} else {
+				out = append(out, l.T("did.go.standin", g.Words))
 			}
 		case "words": // D832 (research/271 §4.1): their own words this turn were the Go
 			if it.Undone { // taken back in its window: not sent, only their words
@@ -675,14 +683,19 @@ func (a *App) didActs(c *ui.Context, it *protocol.DidItem) {
 	about := a.didLine(it)
 	// Pulled out by the text buttons' padding: their words end on the card's
 	// text edge, under the time, and they add no height to the row.
-	ui.Row(c.Key("acts")).Margin(-t.S1, -a.textPad(t.ControlSM), -t.S1, 0).Gap(t.S1).AlignItems(ui.Center).Shrink(0).Children(func() {
+	// D961: a clay Undo that ends the row alone (a settled memory has no task) keeps the card's inset.
+	pull := a.textPad(t.ControlSM)
+	if task == "" && it.Link == "" && it.Correct == nil {
+		pull = 0
+	}
+	ui.Row(c.Key("acts")).Margin(-t.S1, -pull, -t.S1, 0).Gap(t.S1).AlignItems(ui.Center).Shrink(0).Children(func() {
 		// Undo first: the clay button sits inside the row, the text ones end it.
 		if undo {
 			if _, busy := a.did.undoing[it.ID]; busy {
 				ui.Box(c.Key("undo-wait")).Size(t.ControlSM, t.ControlSM).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 					ui.Spinner(c).Size(14, 14)
 				})
-			} else if a.buttonFor(c, a.L.T("did.undo"), about, btnSecondary, t.ControlSM, t.Surface) {
+			} else if a.buttonFor(c, a.L.T(map[bool]string{true: "standin.undo", false: "did.undo"}[it.TakeBack != nil]), about, btnSecondary, t.ControlSM, t.Surface) {
 				a.didUndo(it)
 			}
 		}
@@ -712,6 +725,12 @@ func (a *App) didActs(c *ui.Context, it *protocol.DidItem) {
 func (a *App) didUndoable(it *protocol.DidItem) bool {
 	if it.UndoWrite != nil && it.UndoWrite.CallID != "" {
 		return true
+	}
+	if it.UndoMem != nil && it.UndoMem.Seq > 0 {
+		return true
+	}
+	if it.TakeBack != nil && it.TakeBack.DecisionID != "" {
+		return true // D965: an answer given as they said
 	}
 	return it.Undo != nil && it.Undo.TaskID != "" && store.ParseTime(it.Undo.Until).After(a.Now())
 }
@@ -747,6 +766,18 @@ func (a *App) didUndo(it *protocol.DidItem) {
 	ds.undoing[it.ID] = time.Time{} // the view's clock starts the wait (didUndoTick)
 	if it.UndoWrite != nil {
 		a.send(protocol.WriteUndo{T: "write_undo", CallID: it.UndoWrite.CallID})
+		return
+	}
+	if it.UndoMem != nil { // D961: both memories kept in Mem
+		a.send(protocol.MemUndo{T: "mem_undo", Seq: it.UndoMem.Seq})
+		return
+	}
+	if it.TakeBack != nil { // D965: taken back, the question is theirs again
+		a.send(struct {
+			T          string `json:"t"`
+			DecisionID string `json:"decisionId"`
+		}{T: "standin_undo", DecisionID: it.TakeBack.DecisionID})
+		a.toast(a.L.T("standin.undo.sent"))
 		return
 	}
 	if task := a.S.Task(it.Undo.TaskID); task != nil {

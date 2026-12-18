@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AcpAgentManifest, AgentGrant } from "@ducter/protocol/src/acp.ts";
+import type { ConnectorObject } from "@ducter/protocol/src/plugins.ts";
 
 /** The one ledger of installed plugins. */
 export const INSTALLED_LEDGER = "plugins.json";
@@ -16,7 +17,7 @@ export const LEGACY_IMPORT_LEDGER = "import-plugins.json";
 export const INSTALLED_LEDGER_FORMAT = "ducter-plugins-installed/2";
 
 /** A plugin's kind in the ledger. */
-export type InstalledKind = "importer" | "theme" | "agent" | "source";
+export type InstalledKind = "importer" | "theme" | "agent" | "source" | "connector";
 
 /**
  * One installed plugin. The importer's fields (D668/D670) and the theme's share the record; the
@@ -64,6 +65,10 @@ export interface InstalledRecord {
   /** D769: a manifest Ducter wrote itself from Plugins' Add sheet: for an agent found on this
    *  computer, or from a command line the person typed. Its folder is Ducter's, removed with it. */
   made?: "found" | "typed";
+  // connector (D941): the manifest's object as installed, and the connection it added (absent while
+  // an OAuth sign-in is still open: the connection carries the plugin's id when it lands).
+  connector?: ConnectorObject;
+  connectionId?: string;
 }
 
 /** The record of a version set aside by an update, as it was, and when. */
@@ -98,7 +103,7 @@ export function readInstalledLedger(dataDir: string): Record<string, InstalledRe
     for (const [id, v] of Object.entries(raw.plugins)) {
       if (!isObj(v) || typeof v.dir !== "string" || typeof v.hash !== "string" || typeof v.version !== "string") continue;
       const r = { ...v } as unknown as InstalledRecord;
-      if (r.pluginKind !== "theme" && r.pluginKind !== "agent" && r.pluginKind !== "source") r.pluginKind = "importer";
+      if (r.pluginKind !== "theme" && r.pluginKind !== "agent" && r.pluginKind !== "source" && r.pluginKind !== "connector") r.pluginKind = "importer";
       out[id] = r;
     }
     return out;

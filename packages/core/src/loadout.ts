@@ -34,6 +34,24 @@ export const RULE_HINT_SUFFIX = "_rule_hint";
 
 export type { TaskAgentCheck } from "@ducter/protocol";
 
+/**
+ * The computer explicitly pinned for a place that can otherwise run anywhere.
+ * - `kind: "none"`: `device` is optional (absent = auto), so any non-empty value including
+ *   `"local"` is an explicit pin (e.g. a Keep/routine locked to the home computer).
+ * - `kind: "browser"`: `device` is required in the Place schema and defaults to `"local"` when
+ *   unspecified (`resolvePlace`), so `"local"` on a browser place is only a pin when `bound`
+ *   explicitly names or restricts it.
+ * - `kind: "repo" | "folder"`: fixed to its computer by `fit()` (`elsewhere`), not `pinDevice`.
+ */
+export function pinOf(place?: Place, bound?: TaskBound): string | undefined {
+  if (place && (place.kind === "repo" || place.kind === "folder")) return undefined;
+  if (bound?.only) return bound.only;
+  const d = place?.device?.trim();
+  if (place?.kind === "none") return d || bound?.named || undefined;
+  if (d && d.toLowerCase() !== "local") return d;
+  return bound?.named || undefined;
+}
+
 export interface Loadout {
   /** Who does a new task: the pick and why, "none" with a reason when nobody can, undefined without device info. */
   choose(work: { title: string; brief?: string; place?: Place; harness?: TaskAgentId; model?: string; effort?: string; by?: "you"; needs?: TaskNeeds; workKind?: WorkKind; /** D476: the person's word on where it runs */ bound?: TaskBound; /** D770: whose task it is (its own task default) */ persona?: string; /** D770: a run nobody asked for in the moment (a routine's, a Keep's) */ unattended?: true }): Promise<BodyChoice | { none: string } | undefined>;
@@ -140,12 +158,6 @@ export function createLoadout(o: {
       n.set(d, (n.get(d) ?? 0) + 1);
     }
     return n;
-  };
-  /** A computer the user named in the place (not the home's "local" default), for a place that can go anywhere. */
-  const pinOf = (place?: Place) => {
-    if (!place || place.kind === "repo" || place.kind === "folder") return undefined;
-    const d = place.device?.trim();
-    return d && d !== "local" ? d : undefined;
   };
   /** The AI agents on the device a task runs on (home unless the place names a worker). */
   const harnessesFor = async (device?: string): Promise<DeviceHarness[] | undefined> => {
@@ -298,7 +310,7 @@ export function createLoadout(o: {
       const multi = comps && comps.length > 1 && comps.some((c) => c.harnesses.length);
       const hs = multi ? [] : await harnessesFor(work.place && "device" in work.place ? work.place.device : undefined);
       if (!multi && !hs) return undefined;
-      const pinDevice = pinOf(work.place);
+      const pinDevice = pinOf(work.place, work.bound);
       // One computer: still the ranking's view of it (whether it can browse), with the agents on the place's device.
       const one = !multi && comps?.length === 1 && (comps[0]!.web || comps[0]!.phone) ? [{ ...comps[0]!, harnesses: hs! }] : undefined;
       // D372: the kind of work, as the partner said it, else read from its needs and place.
@@ -349,7 +361,9 @@ export function createLoadout(o: {
           if (check !== "ok") return { none: check };
         }
         const picked = work.by === "you" || pinDevice || work.place?.kind === "folder" ? picked0 : await keepForPartner(picked0, work, comps);
-        return work.effort ? withEffort(picked, work.effort) : picked;
+        // D1063 (#771): the task's own effort, else New tasks start's (the nearest level the model has).
+        const effort = work.effort ?? o.settings.get().newTasks?.effort;
+        return effort ? withEffort(picked, effort) : picked;
       }
       // D777 (#365): with its facts, so the person's line is said in their language.
       return noAgentRefusal({ ...unpinned, rules: said.length ? [...saved, ...said] : saved });
@@ -547,7 +561,7 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
   mcp.register(
     "partner",
     "rule_save",
-    "The user's standing rules about all their work: save one for who does which kind of work, for every task of that kind from now on (shown on the Partner page as Your rules); one thing Ducter looks after is changed with keep_change, not here. Only after the user said it or agreed to it: restate it in one line first. Newest wins over an older rule for the same kind of work. \"别用 Claude Code 订酒店\": never, claude-code, kind errand. A computer for some work (\"验证的活多放 haswell\", \"hel 别跑浏览器\"): place, device, for; no harness. The user removes rules on the Partner page; never remove one yourself.",
+    "The user's standing rules about all their work: save one for who does which kind of work, for every task of that kind from now on (shown on the Partner page as Your rules); one thing Ducter looks after is changed with keep_change, not here. Only after the user said it or agreed to it: restate it in one line first. Newest wins over an older rule for the same kind of work. \"别用 Claude Code 订酒店\": never, claude-code, kind errand. A computer for some work (\"验证的活多放 haswell\", \"hel 别跑浏览器\"): place, device, for; no harness. To drop one they named: rule_remove.",
     {
       type: "object",
       properties: {
@@ -598,7 +612,12 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
           ...(Array.isArray(a.kind) ? { kinds: a.kind.map(String) } : typeof a.kind === "string" ? { kinds: [a.kind] } : {}),
           ...(a.never === true ? { never: true } : {}),
         });
-        return { ok: true, rule: r, note: "Saved. It shows on the Partner page under Your rules." };
+        // #781: an older rule it replaced is said, never dropped in silence; one that also covered other
+        // work is the person's to keep: offer to save that part again.
+        const note = r.replaced?.length
+          ? `Saved, and it replaced ${r.replaced.map((x) => `"${x.text}"`).join(", ")}. Say so in one short line; where a replaced rule also covered other work this one doesn't (its match/kinds), ask whether to keep that part and rule_save it again if they say yes.`
+          : "Saved. It shows on the Partner page under Your rules.";
+        return { ok: true, rule: r, note };
       } catch (err) {
         return { ok: false, error: (err as Error).message };
       }

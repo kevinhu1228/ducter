@@ -86,8 +86,8 @@ test("D625/D637: Dim runs as a task agent, and the partner may name it", () => {
 });
 
 test("D600: Cursor, Devin CLI, Kimi Code and OpenCode are task agents with every fact checked", () => {
-  expect(HARNESS_IDS.slice(-5)).toEqual(["cursor", "devin", "kimi", "opencode", "dim"]);
-  for (const h of ["cursor", "devin", "kimi", "opencode"] as const) {
+  expect(HARNESS_IDS.slice(-6)).toEqual(["cursor", "devin", "kimi", "opencode", "dim", "bub"]);
+  for (const h of ["cursor", "devin", "kimi", "opencode", "bub"] as const) {
     expect(HARNESSES[h].task).toBe(true);
     expect(HARNESSES[h].partner).toBe(false);
     const f = HARNESS_FACTS[h];
@@ -104,7 +104,7 @@ test("D600: Cursor, Devin CLI, Kimi Code and OpenCode are task agents with every
   expect(HARNESS_IDS.filter((h) => directOnly(h))).toEqual(["kimi", "opencode"]);
   for (const h of ["kimi", "opencode"] as const) expect(directOnlyWhy(h)?.source).toMatch(/^https:\/\//);
   // D831 (design/auto.md §10): Kimi's line names the kind Auto in zh; its en stays as designed.
-  expect(directOnlyWhy("kimi")?.zh).toContain("例行任务或 Auto");
+  expect(directOnlyWhy("kimi")?.zh).toContain("排进 Auto");
   expect(directOnlyWhy("kimi")?.zh).not.toContain("看守");
   // D600: Cursor's SDK key, Devin's one env key, Kimi's OAuth (no key), OpenCode's own key only.
   expect(HARNESS_KEYS.cursor).toEqual(["CURSOR_API_KEY"]);

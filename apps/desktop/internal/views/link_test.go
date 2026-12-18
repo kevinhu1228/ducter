@@ -417,3 +417,46 @@ func TestLinkViewStates(t *testing.T) {
 		}
 	}
 }
+
+// D1057: the home says it is restarting (an update on hel): the header says so, no lost
+// notice through the minutes it is given, and the plain words come only if it never returns.
+func TestLinkRestarting(t *testing.T) {
+	h := newHarness(t, i18n.ZH)
+	a := h.app
+	now := time.Now()
+	a.Now = func() time.Time { return now }
+	a.URL = "wss://hel.example.com/ws"
+	a.RetryNow = func() {}
+	tt := ui.NewTesterWith(a.View, 1000, 760, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	a.Linked(client.Connected, nil)
+	tt.Frame()
+	a.Receive(protocol.ServerFrame{T: "going_away"})
+	a.Linked(client.Disconnected, errors.New("EOF"))
+	for _, after := range []time.Duration{0, LongOutage, time.Minute} {
+		now = now.Add(after)
+		tt.Frame()
+		if got := a.link(); got != linkRestart {
+			t.Fatalf("+%v: state %d, want restarting", after, got)
+		}
+		if !hasText(tt, "hel.example.com 上的 Ducter 正在重启，马上回来") {
+			t.Errorf("+%v: lacks the restarting line: %q", after, tt.Texts())
+		}
+		if hasText(tt, "连不上 hel.example.com 上的 Ducter") {
+			t.Errorf("+%v: the lost notice shows during a restart", after)
+		}
+	}
+	// It never came back: past its minutes, what is wrong is said plainly.
+	now = now.Add(client.BackSoonFor)
+	tt.Frame()
+	if a.link() != linkLost || !hasText(tt, "连不上 hel.example.com 上的 Ducter") {
+		t.Errorf("a restart that never returned: state %d, %q", a.link(), tt.Texts())
+	}
+	// Back: a later drop is an ordinary one again.
+	a.Linked(client.Connected, nil)
+	a.Receive(protocol.ServerFrame{T: "welcome"})
+	a.Linked(client.Disconnected, errors.New("EOF"))
+	tt.Frame()
+	if a.link() != linkBack {
+		t.Errorf("a drop after the restart: state %d, want back", a.link())
+	}
+}

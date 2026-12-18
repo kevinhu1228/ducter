@@ -457,16 +457,24 @@ function onSourcePluginsFrame(f: SourcePluginsServerFrame) {
 }
 A.onSourcePluginsFrame = onSourcePluginsFrame;
 
-/** D830: a public site's mark: its own colour and letter, drawn (a table by id; any other
- *  site its first letter on the raised surface). */
-const SITE_MARKS: Record<string, { bg: string; ink: string; letter: string }> = { hackernews: { bg: "#FF6600", ink: "#FFFFFF", letter: "Y" } };
+/** D830: a public site's mark. D1070: a site with a clay coin (its own mark sculpted in Ducter's
+ *  clay, design/art/LOGOS.md) shows it, with a bone cast on the dark theme where its clay is ink;
+ *  any other site its first letter on the raised surface. */
+const SITE_COINS: Record<string, { coin: string; dark?: boolean }> = { hackernews: { coin: "hackernews" }, "x-public": { coin: "x", dark: true } };
 export function SiteMark({ id, name }: { id: string; name: string }) {
-  const m = SITE_MARKS[id] ?? { bg: "var(--surface-raised)", ink: "var(--ink)", letter: name.slice(0, 1).toUpperCase() };
+  const c = SITE_COINS[id];
+  if (c)
+    return (
+      <span class={`coin-art site-mark${c.dark ? " has-dark" : ""}`} style={{ width: "40px", height: "40px" }} aria-hidden="true">
+        <img src={`app/art/coin_${c.coin}.webp`} alt="" width={40} height={40} />
+        {c.dark && <img class="dk" src={`app/art/coin_${c.coin}_dark.webp`} alt="" width={40} height={40} />}
+      </span>
+    );
   return (
     <svg class="site-mark" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-      <rect x="2" y="2" width="32" height="32" rx="9" fill={m.bg} />
-      <text x="18" y="24.5" text-anchor="middle" font-size="18" font-weight="700" fill={m.ink}>
-        {m.letter}
+      <rect x="2" y="2" width="32" height="32" rx="9" fill="var(--surface-raised)" />
+      <text x="18" y="24.5" text-anchor="middle" font-size="18" font-weight="700" fill="var(--ink)">
+        {name.slice(0, 1).toUpperCase()}
       </text>
     </svg>
   );

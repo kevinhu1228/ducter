@@ -48,7 +48,9 @@ export interface AppendInput<K extends EventKind = EventKind> {
 
 export interface LogStore {
   append<K extends EventKind>(e: AppendInput<K>): LogEvent<K>;
-  read(opts: { stream?: string; fromSeq?: number; beforeSeq?: number; limit?: number; kinds?: EventKind[] }): LogEvent[];
+  /** has: only events whose body names at least one of these JSON keys (`"key"`), checked by the store before any is parsed (D1055).
+   *  text: only events whose body holds this plain text somewhere (D1058; a tool name with its server's prefix). The caller still checks what it reads. */
+  read(opts: { stream?: string; fromSeq?: number; beforeSeq?: number; limit?: number; kinds?: EventKind[]; has?: string[]; text?: string }): LogEvent[];
   // FTS5 over CJK bigrams + exact substrings, rank-fused (core/src/search.ts); best match first.
   search(query: string, opts?: { stream?: string; limit?: number; beforeSeq?: number }): LogEvent[];
   head(): number;
@@ -90,6 +92,8 @@ export interface SpineAttempt {
 export interface SpineStore {
   list(): SpineRecord[]; // by fromSeq, an epoch before the segments it covers
   freeze(r: Omit<SpineRecord, "createdAt">): SpineRecord; // throws on a duplicate id
+  /** D948 (#541): whether the raw table already holds `id` (a filtered view may not list it). */
+  has?(id: string): boolean;
   attempt(a: SpineAttempt): void;
   attempts(limit?: number): SpineAttempt[];
   /** Automatic recall offered to the model (model-visible means logged). */
@@ -103,6 +107,8 @@ export interface SpineStore {
 export interface TaskRegistry {
   get(taskId: string): TaskCard | undefined;
   list(): TaskCard[];
+  /** D1055: the tasks bound to a to-do (all bound ones without a ref), copied alone: never every card copied to find a few. */
+  sourced?(ref?: string): TaskCard[];
   onHand(): OnHand;
   setState(taskId: string, attention: Attention, residency: Residency, reason?: string, cant?: import("./index.ts").CantStart, waitsFor?: string): void; // appends task_state
 }
@@ -116,7 +122,7 @@ export interface McpHub {
   // something is on, e.g. Bridge's forMessage, D205).
   register(role: "partner" | "task", name: string, description: string, inputSchema: object | (() => object), handler: ToolHandler): void;
   // Listed only while `visible` holds (checked on each tools/list); D205: Bridge's tools while it is on.
-  registerWhen?(role: "partner" | "task", name: string, description: string, inputSchema: object | (() => object), handler: ToolHandler, visible: (ctx: { role: "partner" | "task"; taskId?: string }) => boolean): void;
+  registerWhen?(role: "partner" | "task", name: string, description: string, inputSchema: object | (() => object), handler: ToolHandler, visible: (ctx: { role: "partner" | "task"; taskId?: string; persona?: string }) => boolean): void;
   // MCP server config to inject into a harness session for this role. gen: the task's session
   // generation (D778 fencing), minted into the token; absent for a task that never moved.
   configFor(role: "partner" | { taskId: string; gen?: number }): { name: string; url: string; headers: Record<string, string> };
@@ -154,6 +160,8 @@ export interface ImportSourcesPort {
 }
 
 export interface CoreApi {
+  /** D1057: every client hears the home is stopping on purpose (a restart or an update). */
+  goingAway?(): void;
   log: LogStore;
   tasks: TaskRegistry;
   mcp: McpHub;
@@ -271,6 +279,8 @@ export interface CoreApi {
     change(a: { id: string; value?: string; persona?: string; replyTo?: number }): Record<string, unknown>;
     /** 撤销 / Undo on a fresh line: true when the setting went back. */
     undo(seq: number): boolean;
+    /** D1073 (#782): rules the person said to drop this turn. */
+    removeRules(a: { ids: string[]; persona?: string; replyTo?: number }): Record<string, unknown>;
   };
   /**
    * D856: a Slack channel bound to an Auto's inbox. A reply to a message it delivered goes into
@@ -308,6 +318,8 @@ export interface CoreApi {
    * D499: a task's open ask answered Go for the person under a kept permission (code checks the ask
    * is a task's plain question, not the floor, and that a kept permission covers the step there).
    */
+  /** D965: the stand-in (代你答): take back an answer it gave; whether its guard stopped it; settle what is in flight (tests). */
+  standIn?: { undo(decisionId: string): { ok: true; again: string } | { ok: false; error: string }; narrowed(): boolean; kinds(): import("./stand-in.ts").StandInKindView[]; prepared(): import("./stand-in.ts").StandInPrepared[]; move(kind: string, dir: "up" | "down"): { ok: true } | { ok: false; error: string }; idle(): Promise<void>; stop(): void };
   answerFor?(decisionId: string, action: import("./standing.ts").StandingAction): { ok: true; standing: import("./standing.ts").StandingView; question: string } | { ok: false; error: string };
   /**
    * D601: 以后这类直接做 / Always do this on a card that offers it: keeps the standing permission
@@ -516,8 +528,12 @@ export interface CoreApi {
     /** D407: the routine task that keeps the app current. */
     give?(id: string, task: import("./apps.ts").AppTask | undefined): boolean;
     /** D422: a new mark for an app the partner changes. */
-    set?(id: string, c: { icon?: import("./apps.ts").AppIcon }): { ok: boolean };
+    set?(id: string, c: { icon?: import("./apps.ts").AppIcon; reads?: import("./apps.ts").AppRead[] }): { ok: boolean };
+    /** D990: the bar, checked as the person's device would open it: findings for the partner to fix. */
+    check?(id: string, o?: { lang?: string }): Promise<string[]>;
   };
+  /** D1044: after an app's reads were set, the card that asks the person's Go for them. */
+  appReads?: { consider(appId: string): void; waiting(appId: string): boolean };
 }
 
 /** D380: what a quick web look came back with: typed and clipped by Ducter, never page text. */
@@ -1041,6 +1057,12 @@ export interface SessionSpec {
   // Tasks (D130): under the clean setup, Codex keeps its own browser and Computer Use plugins.
   // The partner and the judge leave it unset (their clean setup turns them off).
   keepNativeTools?: boolean;
+  /**
+   * D985: a task's session never runs without Ducter's own MCP server ("ducter"): where
+   * the agent can require a server at its start (Codex `required = true`), it is required, so a
+   * server that didn't come up fails the start instead of leaving the task blind.
+   */
+  requireOwnTools?: boolean;
   /** D168: the user's plugins to turn off by id in this session only (their Mem plugin, when memory is off in Ducter). */
   disablePlugins?: string[];
   /** D393: plugins this session loads for itself only, by URL (Claude Code `--plugin-url`): Mem's plugin the home carries where the computer has none. */
@@ -1131,7 +1153,28 @@ export interface HarnessSession {
   /** D782: the slash commands a session announced itself when it started (Claude Code's
    *  system/init `slash_commands`, names only), undefined until it has. Not ACP's (that is `commands`). */
   announced?(): NativeEntry[] | undefined;
+  /** D994: how long each step of this session's start took, in order (where it started:
+   *  the home's own runtime, or a worker's, said back with its answer). Absent from an older worker. */
+  openSteps?: OpenStep[];
 }
+
+/** D994: one step of a session's start and how long it took. */
+export interface OpenStep {
+  step: string;
+  ms: number;
+}
+
+/** "8 m 41 s", "2.1 s", "340 ms": a duration for a log line (never the person's words). */
+export function spanText(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
+  const s = Math.round(ms / 1000);
+  if (s < 3600) return `${Math.floor(s / 60)} m ${s % 60} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} m`;
+}
+
+/** The steps as one log fragment: "runtime 12 ms, open 8 m 41 s". */
+export const stepsText = (steps: OpenStep[]): string => steps.map((s) => `${s.step} ${spanText(s.ms)}`).join(", ");
 
 export interface HarnessPort {
   start(spec: SessionSpec): Promise<HarnessSession>;
@@ -1233,7 +1276,7 @@ export interface Runner {
   // lost: the task holds it and it goes first with the next words that reach it, its card says
   // why it couldn't carry on (failed + cant.resume), and a computer that is away gets it when it
   // is back. logged: the seq of the answer already logged as input (a restart's re-send).
-  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number }): Promise<{ delivered: Delivery }>;
+  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number; /** D974: held (never thrown) when the session can't start; goes first with the next one. */ keep?: boolean }): Promise<{ delivered: Delivery }>;
   // D325: the person's held words (TaskCard.held): change one, take it back, or say it now.
   // Throws when that id is no longer held (it already went).
   held?(taskId: string, id: string, op: "edit" | "drop" | "now", text?: string): Promise<{ delivered?: Delivery }>;
@@ -1254,7 +1297,9 @@ export interface Runner {
   /** D596: pr: the title, body and ready-for-review of a PR opened under the person's standing go. */
   openPr?(taskId: string, pr?: { title?: string; body?: string; ready?: boolean }): Promise<{ ok: boolean; message: string; ref?: string }>;
   /** D780: push the task's own branch to origin (never the base, never --force), as Ducter, in its own environment. D939: `clone`, the task's own clone in its scratch folder its question named (and, with pr, a draft PR too). */
-  pushBranch?(taskId: string, clone?: { at: { dir: string; branch: string }; pr?: boolean }): Promise<{ ok: boolean; message: string; ref?: string }>;
+  pushBranch?(taskId: string, clone?: { at: { dir: string; branch: string }; pr?: boolean; fromClone?: boolean }): Promise<{ ok: boolean; message: string; ref?: string; sha?: string }>;
+  /** D1065: mark a PR the task owns (owner/repo#n) ready for review, as Ducter, on the person's Go. */
+  markReady?(taskId: string, pr: string): Promise<{ ok: boolean; message: string; ref?: string }>;
   // Optional (D89): move a task to another AI agent. A running task is handed off: its session
   // closes and the new one starts from the brief, the saved progress and the task's own history
   // condensed (D282), or resumes that agent's own earlier session on the task. The same agent

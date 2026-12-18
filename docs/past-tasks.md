@@ -210,4 +210,4 @@ pebble to open that run. When nothing has changed for six rounds it asks once un
 - **改时间 / Change when** (in ⋯): every day, weekdays, every week or every few hours, and the time.
 - **结束 / End** (in ⋯): it stops for good; what it did stays in Past tasks.
 
-To set up something that runs on its own, see [Waiting, keep going, routines](waiting-and-routines.md).
+To set up something that runs on its own, see [Waiting, keep going, Autos](waiting-and-routines.md).

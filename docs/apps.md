@@ -1,10 +1,10 @@
 ---
-title: Your own small apps
+title: Your own mini apps
 description: Ask your partner for a little app (a trip expense tracker, a habit tracker, a board) and it makes one you keep, open on any device, change by asking, and ask your partner from inside.
 order: 5.85
 ---
 
-# Your own small apps
+# Your own mini apps
 
 Ask your partner for a little app and it makes one, right there in the conversation:
 
@@ -26,9 +26,9 @@ If there's nothing to fill in yet, it opens ready for your first one: the top sa
 to add the first is already open. Once you've added one, the top shows the real number and the form
 folds back into its button.
 
-## Your apps
+## Your mini apps
 
-Every app your partner made for you lives in **Your apps**: the **Apps** mark at the top of the
+Every mini app your partner made for you lives in **Your mini apps**: the **Mini apps** mark at the top of the
 screen (four little tiles), or ⌘K. Each tile shows a little picture of what the app is about (a
 suitcase for a trip, a bottle for a baby's feeds), what's in the app right now, big ("2 costs, ¥1,698
 in all"), and one line about what it's doing:
@@ -57,7 +57,7 @@ Inside an open app, the end of its **⋯** also says who can see it and when it 
 You can also just ask: "where are my apps?" or "open my trip expenses app". Apps are also listed in
 **Past tasks › Made for you**.
 
-No apps yet? **Your apps** suggests a few to start with, your own coming trip first, and its own
+No mini apps yet? **Your mini apps** suggests a few to start with, your own coming trip first, and its own
 composer: **Describe your own app**. Type what you'd like ("keep track of this month's spending")
 right there and send it — it goes to your conversation like any ask, and your partner makes it. Tap
 a suggestion or send your own words, and your partner makes it.
@@ -113,6 +113,44 @@ into the app. Your partner treats what an app asks as a question, not as you say
 that goes out (sending an email, paying, posting) still waits for your own **Go** in the
 conversation, whatever the app says.
 
+## An app that shows what's out there, live
+
+Some apps are about things that live somewhere else: your open pull requests, a repository's
+issues, a public page or feed, what your Mem knows about a subject, or your own tasks and Autos in
+Ducter. Ask for one and it reads them each time you open it, so it is never a stale copy:
+
+- "给我做个看板，看我仓库里还开着的 PR，按等我评审、在跑、已合并分开"
+- "Make me a board of the issues assigned to me in our main repository"
+
+The first time, a card in the conversation says exactly what the app would like to read, in plain
+words (**GitHub: search/issues?q=…**, **Your tasks in Ducter**), with **Let it read** and **Not now**.
+Until you tap Let it read, the app shows that it is waiting for you. If you later ask for it to read
+something else, it asks again for the new list.
+
+It reads with your own Ducter's sign-ins and never writes: it can't comment, merge or send anything.
+Links in it open in your browser.
+
+## An app that keeps itself up to date
+
+Some apps show what changes out in the world: new flats for rent, a fare, upcoming shows, new
+releases. Ask for one like that and it keeps itself current:
+
+- "给我做个小应用，每天早上帮我看看静安一万以内的两居新房源"
+- "Make me a little app that tracks upcoming London shows for two bands I like, and keep it up to date"
+
+Your partner makes the app and, in the same step, starts looking after it: its first look runs right
+away, so it fills in within a few minutes, and then it looks again at the time you asked (every
+morning, say). Each look writes what it found straight into the app. You don't hear about it in the
+conversation unless something needs you.
+
+The app says what it's doing in one line: **18:00 再更新 / Updates again 18:00**, **正在更新 / Updating
+now**, or **上次没更新成 / Couldn't update last time** with **Try again now**, plus when it last
+updated. It also shows up under **Tasks › Auto**, where you can pause it, change when it looks, or
+stop it. Delete the app and its looking pauses with it; **Undo** brings both back.
+
+An app only you fill in (your costs, a habit, glasses of water) never does this: there's nothing out
+there to look at.
+
 ## An app a task keeps up to date
 
 Some things your partner does again and again: checking train fares every morning, running a
@@ -135,7 +173,8 @@ yours; nothing deletes it or changes it because of this.
 Only you can see your apps, and each is the same on every device. An app runs closed off, for your
 safety:
 
-- It can't reach the internet, load anything from outside itself, or open other pages.
+- It can't reach the internet or load anything from outside itself. What it reads, your Ducter reads
+  for it, only what you let it read, and never writes. Its links open in your browser.
 - It keeps its data only on your own Ducter, never in the browser.
 - It can only talk to your partner, at most one question at a time and 20 an hour.
 

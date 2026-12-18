@@ -60,7 +60,7 @@ func agentRowLook(h protocol.DeviceHarness) string {
 }
 
 // installOrder is the order the lend sheet offers them in.
-var installOrder = []string{"codex", "claude-code", "deepseek-harness", "pi", "antigravity", "opencode", "devin", "kimi", "cursor", "dim"}
+var installOrder = []string{"codex", "claude-code", "deepseek-harness", "pi", "antigravity", "opencode", "devin", "kimi", "cursor", "dim", "bub"}
 
 // agentTrouble is what the row says of an agent partly there (D416), and
 // what its one button does then: install, update (its own updater) or
@@ -519,6 +519,8 @@ func terminalKey(harness string) string {
 		return "ag.login.opencode"
 	case "dim":
 		return "ag.login.dim"
+	case "bub":
+		return "ag.login.bub"
 	}
 	return "ag.login.pi"
 }
@@ -534,6 +536,8 @@ func manualWhereKey(harness string) string {
 		return "ag.kimi.where"
 	case "dim":
 		return "ag.dim.where"
+	case "bub":
+		return "ag.bub.where"
 	}
 	return ""
 }

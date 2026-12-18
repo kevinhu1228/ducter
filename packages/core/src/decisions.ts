@@ -1,13 +1,14 @@
 // Reports -> attention + decisions (D10). Reversible defaults auto-resolve; resolutions are
 // forwarded to the task through the onDecision hook (main.ts wires it to runner.send).
 import type { AlwaysAsk, Attention, Bodies, EvidenceRef, LogEvent, Question, StandingAction, StandingView } from "@ducter/protocol";
-import { STEP_WORDS } from "@ducter/protocol/src/standing.ts";
+import { STEP_WORDS, TASK_STEP_ACTIONS } from "@ducter/protocol/src/standing.ts";
 import { hideMemSecrets } from "@ducter/protocol/src/mem-plugins.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import type { CoreRegistry } from "./registry.ts";
 import { keyReadyText, keyRefusedText } from "./saved/key-words.ts";
 import { destructiveChoice } from "@ducter/protocol/src/destructive.ts";
+import { outwardCard, outwardChoice } from "@ducter/protocol/src/outward-ask.ts";
 import { laterable, laterRefusal } from "@ducter/protocol/src/later.ts";
 import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { conversationOf, createReadPositions } from "./read-positions.ts";
@@ -19,12 +20,20 @@ import { GATED_STEPS, type GatedStep } from "@ducter/protocol/src/untrusted.ts";
 
 /** The Go of a task's question that names none, in the task's language (the card reads "好，继续", never "好，Continue"). */
 const GO_PLAIN = { en: "Continue", zh: "继续", "zh-Hant": "繼續", ja: "続ける", ko: "계속" } as const;
+/** D780: a marked task's pr_open Go opens a draft PR, so its card says that (glossary: 开草稿 PR / Open draft PR), never the task's own "Ready". */
+const GO_DRAFT_PR = { en: "Open draft PR", zh: "开草稿 PR", "zh-Hant": "開草稿 PR" } as const;
+/** D1004: what a push's Go covers when the task asked it to cover later pushes, in Ducter's words (code's, not the task's). */
+const LATER_PUSHES = {
+  en: "This Go also covers this task's later plain pushes to {b}. Everything else still asks, one at a time: opening a PR, a comment (commands such as /lgtm or /approve too), a merge.",
+  zh: "这次 Go 也包括这个任务之后往 {b} 的普通推送。别的照样一件一件问：开 PR、评论（包括 /lgtm、/approve 这类命令）、合并。",
+  "zh-Hant": "這次 Go 也包括這個任務之後往 {b} 的普通推送。別的照樣一件一件問：開 PR、留言（包括 /lgtm、/approve 這類指令）、合併。",
+} as const;
 
 export type DecisionHook = (taskId: string, text: string, resolved: Bodies["decision_resolved"]) => void | Promise<void>;
 
 export interface Decisions {
   /** extra.delivered (D233): the task already has the answer; it is not forwarded. extra.msgSeq (D236): the reply message that answered it, when the answer was a reply in the conversation. */
-  decide(decisionId: string, option: "go" | "hold" | "reply", text?: string, extra?: { delivered?: boolean; msgSeq?: number; copied?: true; /** D601: Go with Always do this, and the permission it kept. */ always?: true; standing?: string; /** D943: through the CLI: never the person's own words for a standing go. */ relayed?: "cli" }): LogEvent<"decision_resolved">;
+  decide(decisionId: string, option: "go" | "hold" | "reply", text?: string, extra?: { delivered?: boolean; msgSeq?: number; copied?: true; /** D1021: a bring card whose files went. */ brought?: true; /** D601: Go with Always do this, and the permission it kept. */ always?: true; standing?: string; /** D943: through the CLI: never the person's own words for a standing go. */ relayed?: "cli"; /** D1018: the owner's word in their Auto run's thread. */ thread?: { said: string; messageId: string } }): LogEvent<"decision_resolved">;
   get(decisionId: string): Bodies["decision"] | undefined;
   isPending(decisionId: string): boolean;
   /** D443: a task's questions still open (oldest first), for a reply to its line under a message. */
@@ -79,7 +88,8 @@ export const DEFAULT_DELAY_MS = 30 * 60 * 1000;
  * task's page draws as a quiet chip, never as the person's bubble.
  */
 export function forwardFrom(r: Bodies["decision_resolved"]): "user" | "ducter" {
-  return r.option === "reply" ? "user" : "ducter";
+  // D967: the stand-in's answer is Ducter's word to the task, never the person's own.
+  return r.option === "reply" && r.by !== "standin" ? "user" : "ducter";
 }
 
 /**
@@ -110,8 +120,15 @@ export function undelivered(evs: LogEvent[], seq: number): boolean {
  * Go that deletes nothing (D340). The floor (D61 GQ5) is these kinds; none of them ever goes for them.
  */
 export function plainAsk(d: Bodies["decision"]): boolean {
-  if (!d.taskId) return false;
-  if (d.pay || d.checkout || d.key || d.copyKey || d.signIn || d.deviceSignIn || d.signInWhere || d.fill || d.phone || d.computer || d.handset || d.where || d.relay || d.call || d.anywhere) return false;
+  return !!d.taskId && plainShape(d);
+}
+
+/**
+ * D1007: a plain question by its shape alone, whoever asks it: nothing to pay, sign in to, fill,
+ * send, start or hand over; no device step; no outward step a marked task asked for; no destructive choice.
+ */
+export function plainShape(d: Bodies["decision"]): boolean {
+  if (d.pay || d.checkout || d.key || d.copyKey || d.bring || d.signIn || d.deviceSignIn || d.signInWhere || d.fill || d.phone || d.computer || d.handset || d.where || d.relay || d.call || d.anywhere) return false;
   if (d.routineId || d.forApp || d.loop || d.memPlugin || d.src || d.saying || d.findId || d.cal || d.write || d.closing || d.offer || d.draft || d.asker || d.trust || d.sender) return false;
   // D780: a task that started from untrusted content asking for an outward step: the floor.
   if (d.untrusted) return false;
@@ -121,8 +138,8 @@ export function plainAsk(d: Bodies["decision"]): boolean {
 
 /** D780: what a marked task hears on the person's Go to a step Ducter takes for it (model-visible). */
 export function untrustedGoText(goLabel: string, step: GatedStep): string {
-  const what = step === "pr_open" ? "pushing your branch and opening its PR" : "pushing your branch";
-  return `Go: ${goLabel}. The user said go. Ducter is ${what} now: this task started from content that isn't the user's own words, so it doesn't push by itself. Don't push or open a PR yourself; the next message says what came of it.`;
+  const what = step === "pr_open" ? "pushing your branch and opening its PR as a draft (ask with step pr_ready when it should be marked ready)" : step === "pr_ready" ? "marking your PR ready for review" : "pushing your branch";
+  return `Go: ${goLabel}. The user said go. Ducter is ${what} now: this task started from content that isn't the user's own words, so it doesn't push by itself. Don't push, open or ready a PR yourself; the next message says what came of it.`;
 }
 
 /**
@@ -139,6 +156,11 @@ export function scopedForAuto(text: string): string {
   return text ? `${text}\n\n${AUTO_ANSWER_SCOPE}` : text;
 }
 
+/** D965: what a task hears of an answer the stand-in gave (model-visible). */
+export function standInForward(answer: string, quote: string): string {
+  return `Ducter answered this for the user from what they already said ("${quote.slice(0, 300)}"): ${answer}\nIt is labeled as answered for them where it shows, and they can take it back; if they do, you'll be told. Go on with it.`;
+}
+
 export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"]): string {
   // D780: Ducter takes the step itself on this Go (takeStep); the task hears that now, and what came of it next.
   if (r.option === "go" && d.untrusted?.step) return untrustedGoText(d.goLabel, d.untrusted.step);
@@ -147,6 +169,8 @@ export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"
   // D499: answered for the person by their own word: the task goes, and learns not to ask about it again.
   if (r.option === "go" && r.by === "said" && r.action)
     return `Go: ${d.goLabel}. Ducter answered this for the user: they already allowed ${STEP_WORDS[r.action]} ("${(r.said ?? "").slice(0, 200)}"). From now on in this task, do that without asking and say it in your report; anything else that reaches other people still asks.`;
+  // D965: answered for the person by the stand-in, from their own earlier words.
+  if (r.by === "standin" && r.text) return standInForward(r.text, r.standin?.quote ?? "");
   // D151: the user signed in themselves in the live view; the task checks the page again.
   // D157: where it runs is the runner's to change (it re-places the task); the task hears nothing.
   if (d.where) return "";
@@ -168,6 +192,8 @@ export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"
   if (d.handset) return "";
   // D539: copied to its computer (its ask_for_key now gives it at once), or not.
   if (d.copyKey) return r.option === "go" ? `The person copied ${d.copyKey.env} (${d.copyKey.name}) to this computer for you. Call ask_for_key for ${d.copyKey.env} again now: it comes at once. Carry on with the work that needed it.` : r.option === "hold" ? `The person chose not to copy ${d.copyKey.env} here. Don't ask for it again in this task; carry on with what you can do without it, and say in your report what is left undone and why.` : "";
+  // D1021: brought (the files came as a message with their paths), or not.
+  if (d.bring) return r.option === "go" ? "" : r.option === "hold" ? "The person chose not to bring those files here. Don't ask for them again in this task; carry on with what you can do without them, and say in your report what is left undone and why." : "";
   // D233: a key given (it is in the task's key file now) or refused; both resume the task.
   if (d.key) return r.option === "go" ? keyReadyText(d.key, true) : r.option === "hold" ? keyRefusedText(d.key) : "";
   // D436: the errand's stop. 付好了 is the person's word that they paid, not something the task saw.
@@ -207,6 +233,19 @@ export function evidenceConfirmable(evidence: EvidenceRef[]): boolean {
   return !evidence.some((e) => e.check === "missing");
 }
 
+/**
+ * D984: whether this card's Go may ever apply itself. Never while another AI's findings are still
+ * on it (D437), never when it deletes something (D340), and never when it would reach other people
+ * without a look that read it: a card with no look record was read by no one, one whose record is
+ * empty was read and found clean. Checked again when a default comes due, so a card made before
+ * this rule (or by a client) is held too.
+ */
+export function goMayApplyItself(d: Pick<Bodies["decision"], "question" | "goLabel" | "look" | "always">): boolean {
+  if (d.look?.left.length) return false;
+  if (destructiveChoice(d.question, d.goLabel)) return false;
+  return !outwardCard(d) || !!d.look;
+}
+
 export function createDecisions(opts: {
   log: LogStore;
   tasks: CoreRegistry;
@@ -221,6 +260,9 @@ export function createDecisions(opts: {
   rests?: (taskId: string) => boolean;
   /** D427: a task in rounds: a round's done or failed report ends the round, never the task. */
   keeps?: (taskId: string) => boolean;
+  /** D970: the reason of the task's own armed wait for something outside (a check,
+   *  an event, a judge; never a timer, a limit or Ducter's own watch), if it rests on one. */
+  awaits?: (taskId: string) => string | undefined;
   /**
    * D601: what a task's card carries for Always do this (always.ts dress): its second choice, or
    * the standing permission that covers its step already (then Ducter says Go for them, D499).
@@ -231,7 +273,7 @@ export function createDecisions(opts: {
    * card), and the step Ducter takes on the person's own Go (push its branch, or push and open its
    * PR), answering with what the task hears of it.
    */
-  takeStep?: (taskId: string, step: GatedStep, at?: { dir: string; branch: string }) => Promise<string>;
+  takeStep?: (taskId: string, step: GatedStep, at?: { dir: string; branch: string }) => Promise<{ ok: boolean; text: string }>;
   /** D939 (H): a task that is an Auto's run (a bound channel's item): its relayed answers carry AUTO_ANSWER_SCOPE. */
   autoRun?: (taskId: string) => boolean;
 }): Decisions {
@@ -302,7 +344,8 @@ export function createDecisions(opts: {
     if (laterAt.has(d.decisionId)) return; // D382: put off: its countdown waits until it is back
     if (unseen.has(d.decisionId)) return; // D382: back but not seen yet: no default on a card nobody saw
     // D340: a card whose Go deletes something never goes by itself, whoever made it.
-    if (d.defaultOption === "go" && destructiveChoice(d.question, d.goLabel)) return;
+    // D984: nor one with findings still open, nor one that reaches other people unread.
+    if (d.defaultOption === "go" && !goMayApplyItself(d)) return;
     const ms = Date.parse(d.defaultAt!) - clock.now();
     const fire = () => {
       timers.delete(d.decisionId);
@@ -319,7 +362,7 @@ export function createDecisions(opts: {
   const settleDefault = (d: Bodies["decision"]): boolean => {
     if (resolved.has(d.decisionId)) return false;
     if (dropped(d.taskId)) return false; // no default for a dropped task; it waits for Undo
-    if (d.defaultOption === "go" && destructiveChoice(d.question, d.goLabel)) return false;
+    if (d.defaultOption === "go" && !goMayApplyItself(d)) return false;
     log.append({
       stream: "channel",
       origin: "system",
@@ -343,9 +386,20 @@ export function createDecisions(opts: {
       const qs: Question[] = blocking.length ? blocking : [{ id: "q", text: r.summary, blocking: true, reversible: false }];
       const made: string[] = [];
       for (const q of qs) {
+        // D973: a gated step the person already said Go to, asked again after it didn't go out.
+        if (q.step && tasks.get(r.taskId)?.untrusted && (GATED_STEPS as readonly string[]).includes(q.step) && onEarlierGo(r.taskId, q.step, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined)) continue;
+        // D1004: a later push to a branch whose earlier Go covered later pushes: taken on that Go, no card.
+        if (q.step === "branch_push" && tasks.get(r.taskId)?.untrusted && onCoveredPush(r.taskId, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined)) continue;
         // D340: a task's question whose Go would delete or wipe something has no default: it waits.
         const named = !!q.default?.trim();
-        const hasDefault = named && !destructiveChoice(q.text, q.default);
+        // D984: a Go that would reach other people (its words, or the step the task named) has no
+        // default either until a look has read what it sends and left nothing open. The card waits
+        // for the person, however long they take, and keeps its buttons (the action is still what
+        // the task said it was); their own standing permission is untouched (D499 answers a plain
+        // card for them, never one with findings on it).
+        const outward = (!!q.step && TASK_STEP_ACTIONS.includes(q.step)) || outwardChoice(q.text, q.default);
+        const goAlone = !r.look?.left.length && (!outward || !!r.look);
+        const hasDefault = named && !destructiveChoice(q.text, q.default) && goAlone;
         const body: Bodies["decision"] = {
           decisionId: newId(),
           taskId: r.taskId,
@@ -365,6 +419,8 @@ export function createDecisions(opts: {
           ...(q.key ? { key: q.key, goLabel: "Save and continue", defaultOption: "hold" as const } : {}),
           // D539: copy a key from another of the person's computers: no default ever; only their own Go copies.
           ...(q.copyKey ? { copyKey: q.copyKey, goLabel: "Copy", holdLabel: "Not now", defaultOption: "hold" as const, reversible: false } : {}),
+          // D1021: bring files from another of the person's computers: no default ever; only their own Go brings them.
+          ...(q.bring ? { bring: q.bring, goLabel: q.bring.labels?.go ?? "Bring them", holdLabel: q.bring.labels?.hold ?? "Not now", defaultOption: "hold" as const, reversible: true } : {}),
           // D217: a commit on Ducter's phone has no default (Go taps it once); the user's turn on it is Done.
           ...(q.phone ? { phone: q.phone, ...(q.phone.kind === "go" ? { goLabel: "Go", defaultOption: "hold" as const } : { goLabel: "Done", defaultOption: "hold" as const }) } : {}),
           // D235: the same in the person's apps: Go does that one action; their own turn is Done.
@@ -377,8 +433,9 @@ export function createDecisions(opts: {
           ...(q.signInWhere ? { signInWhere: { site: q.signInWhere.site, url: q.signInWhere.url, to: q.signInWhere.to }, goLabel: q.default?.trim() || "Move it there", defaultOption: "hold" as const, reversible: true, ...(q.signInWhere.hold ? { holdLabel: q.signInWhere.hold } : {}) } : {}),
           // D238: may it use the person's own phone now: no default ever (silence never lends a phone).
           ...(q.handset ? { handset: q.handset, goLabel: "Go", defaultOption: "hold" as const } : {}),
-          // D437: what another AI still found in what this Go sends: said on the card, plainly.
-          ...(r.look?.left.length ? { look: { by: r.look.by, left: r.look.left } } : {}),
+          // D437: what another AI found in what this Go sends: still open, said on the card plainly;
+          // nothing open, recorded so the default knows it was read (D984; nothing is drawn for it).
+          ...(r.look ? { look: { by: r.look.by, left: r.look.left } } : {}),
           // D587: a direct done's own ask: nobody relays it, its card says it.
           ...(r.direct && r.state === "done" ? { direct: true as const } : {}),
           // D946: an Auto's run: which gate or rule stopped it, on its card (Change this rule beside it).
@@ -392,6 +449,14 @@ export function createDecisions(opts: {
           // D939 (research/304 row 6): the task's own clone the step pushes from, when it named one.
           body.untrusted = { from: mark.from, ...(gated ? { step: q.step as GatedStep } : {}), ...(gated && q.repoDir && q.branch ? { at: { dir: q.repoDir, branch: q.branch } } : {}) };
           body.defaultOption = "hold";
+          if (q.step === "pr_open") body.goLabel = words(GO_DRAFT_PR, langOf(r.taskId, q.text));
+          // D1004: the task asked that this Go cover its later pushes to the same branch: the card says
+          // exactly that in Ducter's words, and the Go, the person's own, makes it so.
+          const branch = q.branch ?? ((p) => (p?.kind === "repo" ? p.branch : undefined))(tasks.get(r.taskId)?.place);
+          if (q.step === "branch_push" && q.laterPushes && branch) {
+            body.untrusted.laterPushes = branch;
+            body.question = `${q.text}\n\n${words(LATER_PUSHES, langOf(r.taskId, q.text)).replace("{b}", branch)}`;
+          }
         }
         if (q.reversible && hasDefault && !q.deviceSignIn && !body.untrusted) body.defaultAt = new Date(clock.now() + delay()).toISOString();
         // D601: a step a tap may keep: its second choice; one the person already let go: Go for them.
@@ -436,6 +501,12 @@ export function createDecisions(opts: {
           if (opts.holds?.(r.taskId)) return setAttention(r.taskId, "working");
           // D427: a round of a loop is done, not the loop (hel, round 185: its "done" ended the review loop).
           if (opts.keeps?.(r.taskId)) return setAttention(r.taskId, opts.rests?.(r.taskId) ? "blocked" : "working");
+          // D970: a task that still rests on its own wait for something outside (its PR
+          // to merge) did a step, not the task: it stays 等结果 on that wait, which ends it when it holds.
+          {
+            const on = opts.awaits?.(r.taskId);
+            if (on) return setAttention(r.taskId, "blocked", on.slice(0, 120));
+          }
           // C checks evidence mechanically (the runner set each ref's `check` before the report
           // was logged): a ref verified and none missing -> done. Otherwise it stays "Done ·
           // checking" until the partner confirms it in its result (evidenceConfirmable).
@@ -470,7 +541,7 @@ export function createDecisions(opts: {
     // (and back to where it stood if that turn owes nothing), so the card is not moved here.
     else if (!left.length && !r.inTask) {
       // D233: 不给 / Don't give on a key is an answer the task carries on with, not a wait.
-      if (r.option === "hold" && !d.key && !d.copyKey && !d.checkout) setAttention(taskId, "blocked"); // no reason text: the card shows Waiting (D436: 先不买 is an answer it finishes on)
+      if (r.option === "hold" && !d.key && !d.copyKey && !d.bring && !d.checkout) setAttention(taskId, "blocked"); // no reason text: the card shows Waiting (D436: 先不买 is an answer it finishes on)
       else setAttention(taskId, "working");
     }
     const text = silent.delete(r.decisionId) ? "" : relayText(d, r);
@@ -481,14 +552,58 @@ export function createDecisions(opts: {
     }
     // D780: the person's own Go on a marked task's push: Ducter pushes (and opens the PR), then tells the task.
     const step = d.untrusted?.step;
-    if (step && r.option === "go" && r.by === "user" && opts.takeStep) {
-      const take = opts.takeStep;
-      const at = d.untrusted?.at;
-      Promise.resolve()
-        .then(() => take(taskId, step, at))
-        .then((said) => (hook && said ? hook(taskId, said, r) : undefined))
-        .catch((err) => console.error(`[decisions] ${step} for ${taskId} failed:`, err));
+    if (step && r.option === "go" && r.by === "user") take(taskId, step, d.untrusted?.at, r, false);
+    // D1004: the person's own Go on a card that said it covers later pushes to this branch.
+    if (step === "branch_push" && d.untrusted?.laterPushes && r.option === "go" && r.by === "user") covered.set(taskId, { branch: d.untrusted.laterPushes, ...(d.untrusted.at ? { dir: d.untrusted.at.dir } : {}), r });
+  };
+
+  /** D1004: per task, the branch a Go covers later pushes to (its own branch, or the clone it named), and that Go. */
+  const covered = new Map<string, { branch: string; dir?: string; r: Bodies["decision_resolved"] }>();
+  const onCoveredPush = (taskId: string, at: { dir: string; branch: string } | undefined): boolean => {
+    const c = covered.get(taskId);
+    if (!c) return false;
+    const p = tasks.get(taskId)?.place;
+    const branch = at?.branch ?? (p?.kind === "repo" ? p.branch : undefined);
+    if (!branch || branch !== c.branch || (at?.dir ?? undefined) !== c.dir) return false;
+    if (hook) void Promise.resolve(hook(taskId, `This push goes on the user's earlier Go, which covers this task's later plain pushes to ${branch}. Ducter is pushing your branch now; don't push yourself. The next message says what came of it.`, c.r)).catch(() => {});
+    take(taskId, "branch_push", at, c.r, false);
+    return true;
+  };
+
+  /**
+   * D973: a gated step the person said Go to that didn't go out, per task. Their Go
+   * stands for that step and target (the task's own branch, or the clone it named): the task asking
+   * again is taken on it, once, with no new card. Kept in memory: a restart asks again (the floor).
+   */
+  const owed = new Map<string, { step: GatedStep; at?: { dir: string; branch: string }; ts: number; r: Bodies["decision_resolved"]; retaken: boolean }>();
+  const OWED_MS = 24 * 3600_000;
+  const take = (taskId: string, step: GatedStep, at: { dir: string; branch: string } | undefined, r: Bodies["decision_resolved"], retake: boolean) => {
+    const run = opts.takeStep;
+    if (!run) return;
+    Promise.resolve()
+      .then(() => run(taskId, step, at))
+      .then((res) => {
+        if (res.ok) owed.delete(taskId);
+        else owed.set(taskId, { step, ...(at ? { at } : {}), ts: clock.now(), r, retaken: retake });
+        return hook && res.text ? hook(taskId, res.text, r) : undefined;
+      })
+      .catch((err) => console.error(`[decisions] ${step} for ${taskId} failed:`, err));
+  };
+  /** The task asks a step its person already said Go to and that didn't go: taken on that Go (true), never a second card. */
+  const onEarlierGo = (taskId: string, step: string, at: { dir: string; branch: string } | undefined): boolean => {
+    const o = owed.get(taskId);
+    if (!o || o.step !== step || clock.now() - o.ts > OWED_MS) return false;
+    const p = tasks.get(taskId)?.place;
+    const same = (p?.kind === "repo" && !!p.branch) || (o.at?.dir === at?.dir && o.at?.branch === at?.branch);
+    if (!same) return false;
+    if (o.retaken) {
+      // Taken again once already and still not out: no third try and no card; the task reports it.
+      if (hook) void Promise.resolve(hook(taskId, "Ducter already took this step twice on the user's Go and it still didn't go out. Don't ask again: report blocked with what Ducter tried, and the partner takes it from there.", o.r)).catch(() => {});
+      return true;
     }
+    if (hook) void Promise.resolve(hook(taskId, untrustedGoText("the user's earlier Go", o.step), o.r)).catch(() => {});
+    take(taskId, o.step, at ?? o.at, o.r, true);
+    return true;
   };
 
   // ---------- D382: 晚点再问我 / Ask me later ----------
@@ -515,6 +630,7 @@ export function createDecisions(opts: {
   const restartAt = (id: string): string | undefined => {
     const d = all.get(id);
     if (!d?.reversible || !d.defaultAt) return undefined;
+    if (d.defaultOption === "go" && !goMayApplyItself(d)) return undefined;
     const asked = askedTs.get(id);
     const len = asked !== undefined && Number.isFinite(asked) ? Math.max(60_000, Date.parse(d.defaultAt) - asked) : delay();
     return new Date(clock.now() + len).toISOString();
@@ -528,7 +644,7 @@ export function createDecisions(opts: {
   /** Its countdown, once it needs one, from the first read past its return. */
   const counts = (id: string) => {
     const d = all.get(id);
-    return !!d?.reversible && !!d.defaultAt;
+    return !!d?.reversible && !!d.defaultAt && (d.defaultOption !== "go" || goMayApplyItself(d));
   };
   const seen = () => {
     for (const [id, seq] of [...unseen]) {
@@ -709,7 +825,12 @@ export function createDecisions(opts: {
         if (resolved.has(id) || !all.has(id)) continue;
         // D233: a key is never answered by a message (a key never goes through the conversation):
         // its card stays until the person gives it or says no.
-        if (all.get(id)!.key || all.get(id)!.copyKey) continue;
+        if (all.get(id)!.key || all.get(id)!.copyKey || all.get(id)!.bring) continue;
+        // D1050: nor a push or PR card of a task that started from untrusted content (D780): only the
+        // person's own Go takes that step, so a word sent to the task (the partner's, the stand-in's)
+        // never settles it. Settled as "reply", it pushed nothing and left the person no card to tap
+        // (hel 2026-12-15: the 0.10.139 website PR card, closed twice that way).
+        if (all.get(id)!.untrusted?.step) continue;
         silent.add(id);
         log.append({
           stream: "channel",
@@ -734,12 +855,15 @@ export function createDecisions(opts: {
       if (dropped(all.get(decisionId)!.taskId)) throw new Error("That task was dropped. Undo the drop first, then answer.");
       // D539: a copy card's Go is the person's tap on that card, after the copy ran (key-copy.ts): never another path.
       if (option === "go" && all.get(decisionId)!.copyKey && !extra?.copied) throw new Error("a copy card is answered on the card itself");
+      // D1021: the same for a bring card: its Go is the tap that ran the bringing (bring-files.ts).
+      if (option === "go" && all.get(decisionId)!.bring && !extra?.brought) throw new Error("a bring card is answered on the card itself");
       const body: Bodies["decision_resolved"] = { decisionId, option, by: "user", ...(all.get(decisionId)!.write ? { write: all.get(decisionId)!.write } : {}) };
       // D597: a Mem connect link or key typed into a reply never reaches the task or the Log.
       if (text) body.text = hideMemSecrets(text).text;
       if (extra?.delivered) body.delivered = true;
       if (extra?.msgSeq) body.msgSeq = extra.msgSeq;
       if (extra?.relayed) body.relayed = extra.relayed;
+      if (extra?.thread) body.thread = extra.thread;
       // D601: only a Go on a card that offered it (always.ts tap keeps the permission first).
       if (extra?.always && option === "go" && all.get(decisionId)!.always) (body.always = true), extra.standing && (body.standing = extra.standing);
       return log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body });

@@ -73,6 +73,9 @@ same path the partner's `keep_make` uses: a routine on a clock or a watch, an in
 skill's name, its channel when the sentence names one). A round's brief is the one rule, then the
 skill's words. A changed version whose wake is the same changes the running Auto's words quietly; a
 changed wake asks again, and Not now keeps the old one and never asks again for that version. The
+changed words reach the round's brief too (D989, issue #579): a file's words are
+code's — the full text is the brief, the Keep's `said` its page's summary (clipped at 2000), and a
+version the words refuse is held with its reason on the card, never counted as running. The
 daily cap is a skipped round (`daily_cap`) in `routines.ts`. A watch runs only reading commands
 (`routines.ts`'s own list). Checked with fakes: `protocol/test/skill-auto.test.ts`,
 `core/test/skill-autos.test.ts`. Not built: a page of its own (it shows as any Auto on Tasks), and a
@@ -111,8 +114,10 @@ repository and Ducter in step.
   says the same, changing nothing. One line per Auto; exit 3 when something waits for a Go.
 - **Never two of one Auto.** A new skill whose name is a running Auto's inbox, or its title as a name
   (`Mem release` → `mem-release`), takes that one over on its Start.
-- **The loop** is flow's `auto/auto-sync/SKILL.md` (owner: the keeper; wakes every 10 minutes and when a
-  pull request touching `auto/` merges): pull main; import what changed on main, never a branch; export
+- **The loop** is flow's `auto/auto-sync/SKILL.md` (owner: the keeper; D1006, D1008: a watch on main's last
+  `auto/` commit through `gh api`, looked at every 10 minutes, that starts a round only on a new one; a
+  change made in Ducter goes out with the next round, or at once when the owner asks for a round; only
+  Autos already in flow are exported or proposed): pull main; import what changed on main, never a branch; export
   what changed in Ducter and open or update one pull request per Auto on `auto/<name>`, never merging
   it; never widen another Auto itself (the import asks its owner); one line per round.
 - **Inbox names.** A skill's inbox is its `name`, so a moved Auto keeps today's inbox by its folder's
@@ -248,7 +253,10 @@ stays in its owner's runtime and never needs it.
 its rules at the top, the words every round hears below. The file names one **keeper**, a person and
 their runtime instance (`runs-on: wey-gu`, a Ducter computer; later `ai-now:<space>/<agent>`). Only
 that instance runs it, and only that person's tap lets it do more. Every teammate runs their own; nobody
-shares one. The format is open (its SPEC.md was removed by D909); Ducter is the first runtime that keeps it.
+shares one. D1011: an import leaves an Auto someone else owns alone ("{owner}'s Auto: it runs on {owner}'s
+own computer, not here"), so a keeper's sync never holds a teammate's Start. D1035: nor does the file
+come in: an import copies only the person's own Autos onto their computer, and takes none while their
+Ducter can't tell who it runs for (signed out of GitHub). The format is open (its SPEC.md was removed by D909); Ducter is the first runtime that keeps it.
 
 **The file is the truth for the rules; the keeper's Ducter is the truth for what happened.** Rules,
 words, limits and who runs it live in the file. Rounds, items, asks and replies stay in the keeper's own
@@ -389,7 +397,7 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    `nowledge-co/mem refs/tags/v*-rc*`; each pattern under `refs/heads/` or `refs/tags/`, a literal part
    before any `*`, `*` within one segment only, never `main`, `master`, `trunk` or `develop`; held the
    same for `git push` and for a ref or release tag written through gh, `system.md`; an entry
-   added does more and waits for the owner's Go, one removed does less). A runtime reads only its own
+   added does more and waits for the owner's Go, one removed does less; D1045: "its own tasks" includes a piece that came in by the Auto and became the person's, or waits in rounds with a Keep of its own). A runtime reads only its own
    block and skips every other block whole. Every line, inside any block, still passes the secret check
    (SPEC §8).
 4. **`runs-on` names a person's runtime, never a computer: `[<runtime>:]<owner>[/<instance>]`.** One
@@ -912,7 +920,9 @@ Channel id | Feeds inbox | Auto |`), The keeper's `ducter
 auto apply` reads it, and their Ducter's own Slack app carries the channel: a thread's first message
 is an `act` to the inbox, its replies and reactions follow-ups on the same conversation, the Auto's reply
 goes back into the thread. To an Auto this Ducter runs it is the same inbox path as Bridge mail; to one on
-another runtime it is real Bridge mail. It widens nothing: what arrives is work, bounded by the Auto's
+another runtime it is real Bridge mail. An Auto this Ducter runs is found by its name or by its address
+(D1017: an imported Auto is named by its title while its address is its inbox), and a post queued as mail
+to an inbox this Ducter turns out to run goes into it on the next flush. It widens nothing: what arrives is work, bounded by the Auto's
 own file. Details: `channels.md` §18. The sender is the chat app's own id and name (D909
 retired the people table).
 Since D883 the binding is the owner's go for work arriving there: each new post is read

@@ -38,7 +38,7 @@ export function createAppFill(d: AppFillDeps): AppFill {
     if (!apps.length) return "";
     return apps
       .map((a) => {
-        const keys = [...new Set([...(d.apps.html(a.id) ?? "").matchAll(/ducter\.get\(\s*["'`]([^"'`]{1,64})["'`]/g)].map((x) => x[1]!))].slice(0, 12);
+        const keys = appReadKeys(d.apps.html(a.id)).slice(0, 12);
         return `[Ducter] The person keeps this work's rounds in their small app "${a.name}" (app ${a.id}). Each round, write what stands now into it with app_data (app ${a.id}, set {key: value}; null removes a key)${keys.length ? `; the app reads the keys ${keys.join(", ")}` : ""}. Write whole values, once a round; a round that only updated it needs no report_to_main.`;
       })
       .join("\n");
@@ -56,7 +56,7 @@ export function createAppFill(d: AppFillDeps): AppFill {
       }
       return;
     }
-    const keys = [...new Set([...(d.apps.html(a.id) ?? "").matchAll(/ducter\.get\(\s*["'`]([^"'`]{1,64})["'`]/g)].map((x) => x[1]!))].slice(0, 12);
+    const keys = appReadKeys(d.apps.html(a.id)).slice(0, 12);
     d.tell(
       c.task.id,
       `[Ducter] The person now keeps this work's rounds in their small app "${a.name}" (app ${a.id}). Each round, write what stands now into it with app_data (app ${a.id}, set {key: value}; null removes a key)${keys.length ? `; the app reads the keys ${keys.join(", ")}` : ""}. Write whole values (a key's value is replaced), once a round. Then don't report_to_main for a round that only updated it: report only when something needs the person.`,
@@ -74,6 +74,23 @@ export function createAppFill(d: AppFillDeps): AppFill {
       return !(b.state === "done" && !b.questions?.length && follows);
     },
   };
+}
+
+/** The keys an app's file reads by name (`ducter.get("k")`), in order, once each. */
+export function appReadKeys(html: string | undefined): string[] {
+  return [...new Set([...(html ?? "").matchAll(/ducter\.get\(\s*["'`]([^"'`]{1,64})["'`]/g)].map((x) => x[1]!))];
+}
+
+/**
+ * D1014: what a round wrote that the app never shows. An app that reads its data by name
+ * (`ducter.get`) and never all of it (`ducter.all`) shows only those keys; a key written outside
+ * them is kept but seen by nobody, and an app kept current by rounds would sit empty with no word.
+ * The fact goes back to the writer; which key to write is its call.
+ */
+export function unreadKeys(html: string | undefined, written: string[]): { unread: string[]; reads: string[] } {
+  const reads = appReadKeys(html);
+  if (!reads.length || /ducter\.all\(/.test(html ?? "")) return { unread: [], reads };
+  return { unread: written.filter((k) => !reads.includes(k)), reads };
 }
 
 /** The app_data task tool's input (data only: keys and JSON values). */

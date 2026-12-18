@@ -26,7 +26,7 @@ func d370App(t *testing.T, lang i18n.Lang, never bool) *App {
 		}
 	}
 	app, _ := d322App(t, lang, two)
-	rules := []protocol.RuleView{{ID: "r1", Harness: "codex", Text: map[i18n.Lang]string{i18n.ZH: "后端的事 → Codex", i18n.EN: "Backend work → Codex"}[lang]}}
+	rules := []protocol.RuleView{{ID: "r1", Harness: "codex", Text: map[i18n.Lang]string{i18n.ZH: "后端的事 → Codex", i18n.EN: "Backend work → Codex"}[lang], Match: []string{"后端", "backend"}, Kinds: []string{"code"}, Device: "Hetzner Server"}}
 	if never {
 		rules = append(rules, protocol.RuleView{ID: "r2", Text: map[i18n.Lang]string{i18n.ZH: "跑腿的事 → 不用 Claude Code", i18n.EN: "Errands → not Claude Code"}[lang], Harness: "claude-code", Kinds: []string{"errand"}, Never: true})
 	}
@@ -66,7 +66,11 @@ func TestD372PartnerRules(t *testing.T) {
 					t.Errorf("%s: a space after a full-width bracket in %q", lang, s)
 				}
 			}
-			if never && !hasText(tt, L.T("loadout.rule.line.never")) {
+			// D1071 (#781): each rule says what it really covers: kinds, words, computer.
+			if c := app.ruleCovers(app.S.Rules[0]); !hasText(tt, c) || !strings.Contains(c, "Hetzner Server") || !strings.Contains(c, "backend") {
+				t.Errorf("%s: the rule's covers line %q isn't shown in %q", lang, c, tt.Texts())
+			}
+			if never && !hasText(tt, app.ruleCovers(app.S.Rules[1])) {
 				t.Errorf("%s: no never line", lang)
 			}
 			if dir := os.Getenv("DUCTER_D372_SHOTS"); dir != "" {

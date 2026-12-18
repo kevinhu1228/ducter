@@ -4,6 +4,7 @@ export const importWords: { zh: Record<string, string>; en: Record<string, strin
   zh: {
     // D869 phase 2: 从 ChatGPT 带进来, the card and its Settings row (glossary).
     "movein.reading": "正在读这份 ChatGPT 导出…",
+    "movein.reading.claude": "正在读这份 Claude.ai 导出…",
     "movein.bringing": "正在带…",
     "movein.hold": "先不",
     "movein.held": "先不带。什么都没放进去。",
@@ -134,6 +135,7 @@ export const importWords: { zh: Record<string, string>; en: Record<string, strin
   en: {
     // D869 phase 2: Bring in from ChatGPT, the card and its Settings row (glossary).
     "movein.reading": "Reading this ChatGPT export…",
+    "movein.reading.claude": "Reading this Claude.ai export…",
     "movein.bringing": "Bringing them in…",
     "movein.hold": "Not now",
     "movein.held": "Not now. Nothing went in.",

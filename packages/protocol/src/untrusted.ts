@@ -30,9 +30,13 @@ export interface TaskUntrusted {
   from: UntrustedFrom[];
 }
 
-/** The steps a marked task can't take by itself: Ducter takes them on the person's own Go. */
-export type GatedStep = "branch_push" | "pr_open";
-export const GATED_STEPS: readonly GatedStep[] = ["branch_push", "pr_open"];
+/**
+ * The steps a marked task can't take by itself: Ducter takes them on the person's own Go.
+ * D1065: every step the gate refuses has one here, so a Go always does what it said (hel
+ * 2026-12-15, taihxcyi: a Go to "mark #13993 ready" had no step, did nothing, and the task waited two days).
+ */
+export type GatedStep = "branch_push" | "pr_open" | "pr_ready";
+export const GATED_STEPS: readonly GatedStep[] = ["branch_push", "pr_open", "pr_ready"];
 
 /** The variable that turns the gate on in a task's own environment (its value: the `from` list). */
 export const UNTRUSTED_ENV = "DUCTER_UNTRUSTED";

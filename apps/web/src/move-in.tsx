@@ -86,7 +86,7 @@ export function MoveInLine({ b }: { b: Bodies["move_in"] }) {
     return (
       <p class="mi-under mi-reading" role="status" data-move-in={b.msgSeq}>
         <i class="breath" aria-hidden="true" />
-        {t("movein.reading")}
+        {t(b.from === "claude" ? "movein.reading.claude" : "movein.reading")}
       </p>
     );
   if ((b.state === "empty" || b.state === "failed") && b.line)

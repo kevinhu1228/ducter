@@ -19,6 +19,26 @@ import type { Place, RoutineTrigger } from "./index.ts";
 /** How a round runs: one task across rounds (a loop), a fresh task each round (a routine), a task per item (a helper). */
 export type KeepRun = "same" | "fresh" | "perItem";
 
+/** D1025: what the owner's runtime holds for an Auto (see KeepBody.runtime). */
+export interface KeepRuntime {
+  where?: string;
+  agent?: string;
+  push?: string[];
+  needs?: string[];
+}
+
+/** D1025: an Auto's runtime settings in force: its bound file's as applied, else what this Ducter holds. */
+export function runtimeOf(k: { spec?: { where?: string; agent?: string; push?: string[]; needs?: string[] }; runtime?: KeepRuntime } | undefined): KeepRuntime {
+  if (!k) return {};
+  const s = k.spec;
+  const r = k.runtime ?? {};
+  const where = s?.where && s.where !== "auto" ? s.where : r.where;
+  const agent = s?.agent && s.agent !== "auto" ? s.agent : r.agent;
+  const push = s?.push?.length ? s.push : r.push;
+  const needs = s?.needs?.length ? s.needs : r.needs;
+  return { ...(where ? { where } : {}), ...(agent ? { agent } : {}), ...(push?.length ? { push: [...push] } : {}), ...(needs?.length ? { needs: [...needs] } : {}) };
+}
+
 /** on (its health aside), paused (its wakes held), done (its goal met, with evidence), stopped (by the person). */
 export type KeepLife = "on" | "paused" | "done" | "stopped";
 
@@ -78,6 +98,13 @@ export interface KeepBody {
   title: string;
   /** The person's words, verbatim (or, carried over, the words its record kept). */
   said: string;
+  /**
+   * D1025: an inbox Auto's runtime settings as this Ducter holds them for its owner: the computer its
+   * items run on, the agent, what its tasks may push by themselves, the accounts it needs. Not the
+   * file's: they stay when its words move from an older file to a skill (a Start that takes it over
+   * carries them), and the owner changes them on its page. A file's own, while bound, wins.
+   */
+  runtime?: KeepRuntime;
   from: KeepFrom;
   run: KeepRun;
   wakes: KeepWake[];
@@ -104,8 +131,15 @@ export interface KeepBody {
   stall?: { at: string; round: string; n: number };
   /** Carried over on start from `made`'s older record (D511's migration), never changing that record. */
   migratedAt?: string;
+  /** D970: never an Auto: its loop was only a task's wait for something outside, read
+   *  as rounds by mistake. The record that ends it; a Keep with this is in no list, ever. */
+  unmade?: string;
   /** D533: the last time the person (or the partner) changed it: from then on each round is told its rules as they are now. */
   editedAt?: string;
+  /** D989 (#579): when its brief was last made to follow its words. From then on every round
+   *  hears the words in its brief, never again as a clip in its rules; a Keep edited before this
+   *  change has none and keeps the line. */
+  briefAt?: string;
   /** D540: a one-off ask for its next round only, in the person's words ("这一轮先审 #551"): the
    *  round's wake carries it first, then it is gone. Never its goal (`until`). */
   next?: { text: string; at: string };
@@ -169,6 +203,22 @@ export interface KeepItem {
   pr?: string;
   /** D508: where that PR stands. */
   said?: PrSaid;
+  /** D988: the round at work on it, as it stands now (absent when it isn't at work). */
+  run?: KeepItemRun;
+}
+
+/**
+ * D988: a round at work, live: moving (a turn runs), resting (its session waits on its
+ * own wait), away (its computer isn't answering). `now` is its newest words about where it stands
+ * (its latest checkpoint, the reason it waits on, or its last report, whichever is newest; never a
+ * report older than a checkpoint), first sentence only; `at` when they were written.
+ */
+export interface KeepItemRun {
+  state: "moving" | "resting" | "away";
+  now?: string;
+  at?: string;
+  /** away: the computer by its name. */
+  computer?: string;
 }
 
 /** One round: one wake, what it did, and whether it spoke. Facts only; `did` is the round's own line. */
@@ -291,6 +341,8 @@ export interface KeepSheet {
   cadence?: string;
   /** When it wakes next (absent while a round runs, paused, or when it wakes on arrivals only). */
   nextAt?: string;
+  /** D1069: an Auto that wakes on a change: when it last looked and found nothing new. */
+  lookedAt?: string;
   /** A round runs now. */
   running?: boolean;
   /** How it keeps time, when not on time (D427/D429). */
@@ -418,6 +470,8 @@ export interface KeepCard {
   where?: string;
   /** The first round's result, when it ran at once. */
   first?: string;
+  /** D1043: when its next round runs (ISO), for the one line that says what will happen. */
+  next?: string;
   /** The first Keep ever: the one line on where it lives. */
   firstEver?: boolean;
   /** Undone (撤销): the card says so and offers nothing more. */
@@ -425,10 +479,12 @@ export interface KeepCard {
 }
 
 /** D511: how a Keep reads at its right edge: when it wakes next, or why it doesn't. */
-export function keepBeat(k: Pick<KeepSheet, "life" | "nextAt" | "running" | "wakes">): "running" | "next" | "arrives" | "paused" | "ended" | "none" {
+export function keepBeat(k: Pick<KeepSheet, "life" | "nextAt" | "running" | "wakes" | "lookedAt">): "running" | "next" | "looked" | "arrives" | "paused" | "ended" | "none" {
   if (k.life === "done" || k.life === "stopped") return "ended";
   if (k.life === "paused") return "paused";
   if (k.running) return "running";
+  // D1069: an Auto that wakes on a change says it is looking (its next look is no round).
+  if (k.lookedAt) return "looked";
   if (k.nextAt) return "next";
   return k.wakes.some((w) => w.kind === "arrives") ? "arrives" : "none";
 }
@@ -509,6 +565,8 @@ export interface KeepMakeInput {
   speaks?: string;
   limits?: string;
   place?: Place;
+  /** D1043: the computer its rounds run on, by the name the person said ("haswell"); the home resolves it. */
+  computer?: string;
   effect?: "read_only" | "drafts";
   /** The first round now (the model's call: a fare has a value today, a weekly report doesn't); a watch always looks once. */
   lookNow?: boolean;
@@ -526,6 +584,9 @@ export interface KeepMakeInput {
   /** D930: with an address, its wake says to read every new post in that channel
    *  (absent: only what is addressed to it). */
   everyPost?: boolean;
+  /** D1025: the running Auto at the same inbox this one takes over (a Start of its skill): its mailbox,
+   *  its identity in Bridge and its runtime settings go on under the new one; the older Keep ends. Code sets it. */
+  takeOver?: string;
 }
 
 export interface KeepChange {
@@ -533,8 +594,10 @@ export interface KeepChange {
   until?: string;
   speaks?: string;
   limits?: string;
-  /** A new rhythm in minutes (a task in rounds). */
+  /** A new rhythm in minutes (a task in rounds, or a routine's trigger). */
   everyMinutes?: number;
+  /** D1054: with everyMinutes, counted from each round's end. */
+  afterRound?: boolean;
   /** New times on the clock (a Keep on a schedule). */
   at?: Extract<RoutineTrigger, { kind: "time" }>;
   /** D533: the person's own words, edited (their rules change only through a proposal they took). */
@@ -549,6 +612,9 @@ export interface KeepChange {
   address?: string;
   /** A gesture: pause (until a time), resume, look now, stop. */
   act?: KeepAction;
+  /** D1027: its rounds change code where they run (true) or only read (false). Narrowing applies at
+   *  once; widening waits for the person's Go on a card (the answer says asked, never done). */
+  writes?: boolean;
   /** D540: a one-off ask for its next round only (a task in rounds); empty clears it. */
   next?: string;
   /** D593: a standing instruction from now on, in the person's words ("以后只发 /lgtm", "不用再看
@@ -592,7 +658,7 @@ export interface KeepsApi {
   /** `already`: a Keep stood on the same `pr` and is returned (extended), not a second (D676). */
   make(input: KeepMakeInput): Promise<{ ok: true; keep: KeepBody; card: KeepCard; already?: true } | { ok: false; error: string }>;
   /** One path for the partner's keep_change and the person's edit on the page (D533): checked in code, recorded as a line among its rounds. */
-  change(id: string, c: KeepChange, o?: { by?: "you" | "partner" | "file"; undo?: boolean; /** by file: the commit it came from. */ commit?: string; /** D831: a partner turn that answers the person's own message. */ personSaid?: boolean; /** Experiment (research/277): the keeper heard which examples it breaks and keeps the change anyway. */ keepAnyway?: boolean }): Promise<KeepChanged>;
+  change(id: string, c: KeepChange, o?: { by?: "you" | "partner" | "file"; undo?: boolean; /** by file: the commit it came from. */ commit?: string; /** D831: a partner turn that answers the person's own message. */ personSaid?: boolean; /** Experiment (research/277): the keeper heard which examples it breaks and keeps the change anyway. */ keepAnyway?: boolean; /** D837: a hand that came from a teammate in a chat-app thread (the partner's keep_change, or the mention read's pick, D969). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string } }): Promise<KeepChanged>;
   /**
    * D620: a ring from outside, by its secret token (a hash in the home's 0600 doorbells
    * file). It never reads a body: at most `label`, the caller's declared "about", is kept on the

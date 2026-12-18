@@ -27,6 +27,19 @@ type KeepItem struct {
 	Yours  string  `json:"yours,omitempty"`
 	PR     string  `json:"pr,omitempty"`
 	Said   *PRSaid `json:"said,omitempty"`
+	// Run is the round at work on it, live (D988): absent when it isn't at work.
+	Run *KeepItemRun `json:"run,omitempty"`
+}
+
+// KeepItemRun is a round at work as it stands now (D988): moving (a
+// turn runs), resting (its session waits on its own wait) or away (its computer
+// isn't answering); Now is its newest words (a checkpoint, the reason it waits
+// on, or its last report, whichever is newest), At when they were written.
+type KeepItemRun struct {
+	State    string `json:"state"`
+	Now      string `json:"now,omitempty"`
+	At       string `json:"at,omitempty"`
+	Computer string `json:"computer,omitempty"`
 }
 
 // PrWake is what changed on one pull request (D560): its number ("#11093") and
@@ -179,13 +192,15 @@ type KeepSheet struct {
 	// PausedBy (D661, private research, 2026-11-27 §3.3): who paused it; a system pause is an ask.
 	PausedBy string `json:"pausedBy,omitempty"`
 	// RoutineID (D661): a paused routine and its one decision are one item.
-	RoutineID   string          `json:"routineId,omitempty"`
-	Items       []KeepItem      `json:"items"`
-	TaskIDs     []string        `json:"taskIds"`
-	Asks        int             `json:"asks"`
-	EveryMs     int64           `json:"everyMs,omitempty"`
-	Cadence     string          `json:"cadence,omitempty"`
-	NextAt      string          `json:"nextAt,omitempty"`
+	RoutineID string     `json:"routineId,omitempty"`
+	Items     []KeepItem `json:"items"`
+	TaskIDs   []string   `json:"taskIds"`
+	Asks      int        `json:"asks"`
+	EveryMs   int64      `json:"everyMs,omitempty"`
+	Cadence   string     `json:"cadence,omitempty"`
+	NextAt    string     `json:"nextAt,omitempty"`
+	// LookedAt (D1069): an Auto that wakes on a change last looked then and found nothing new.
+	LookedAt    string          `json:"lookedAt,omitempty"`
 	Running     bool            `json:"running,omitempty"`
 	Health      *OngoingHealth  `json:"health,omitempty"`
 	Line        *KeepLine       `json:"line,omitempty"`

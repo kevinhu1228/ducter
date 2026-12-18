@@ -150,3 +150,29 @@ describe("D628: a wait that keeps coming back backs off", () => {
     expect(facts).toHaveLength(1);
   });
 });
+
+describe("a task polling with short timers is pointed at a wait that ends", () => {
+  test("the fourth short timer in a row says so; a check between starts the count again", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    const clock = new FakeClock(Date.parse("2026-12-14T10:00:00Z"));
+    const core = boot(t.dir, clock);
+    stops.push(() => core.stop());
+    seedTask(core, "t-poll", "发 0.10.138");
+    const reasons = ["等官网部署", "等 Tide 合并", "等 PyPI 产物", "等官网部署和 Mac 烟测"];
+    const notes: string[] = [];
+    for (const reason of reasons) {
+      const r = (await core.mcp.call({ role: "task", taskId: "t-poll" }, "wait_for", { reason, afterMinutes: 3 })) as { ok: boolean; note: string };
+      expect(r.ok).toBe(true);
+      notes.push(r.note);
+      clock.advance(3 * 60_000);
+    }
+    expect(notes.slice(0, 3).some((n) => n.includes("short timer in a row"))).toBe(false);
+    expect(notes[3]).toContain("4th short timer in a row");
+    // A long timer is not polling.
+    const long = (await core.mcp.call({ role: "task", taskId: "t-poll" }, "wait_for", { reason: "明早再看", afterMinutes: 60 })) as { note: string };
+    expect(long.note).not.toContain("short timer in a row");
+    const after = (await core.mcp.call({ role: "task", taskId: "t-poll" }, "wait_for", { reason: "等官网部署", afterMinutes: 3 })) as { note: string };
+    expect(after.note).not.toContain("short timer in a row");
+  });
+});

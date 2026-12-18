@@ -678,6 +678,7 @@ footer.nav { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-it
     <div class="card exc rv"><div class="hdr"><span class="lbl"><span class="coin" data-coin="codex"></span><span data-t="ex.rel"></span></span><span data-sts="measured"></span></div>
       <div class="wk"><b data-t="ex.wakes"></b><span data-t="ex.relW"></span></div>
       <div class="wk"><b data-t="ex.waits"></b><span data-t="ex.relG"></span></div>
+      <div class="nums"><div class="num"><div class="big">0.10.136</div><div class="sub" data-t="ex.relV"></div></div><div class="num"><div class="big" data-n="relOks"></div><div class="sub" data-t="ex.relOk"></div></div></div>
       <div class="note" data-t="ex.relN"></div></div>
     <div class="card exc later rv"><div class="hdr"><span class="lbl"><span class="coin" data-coin="claude"></span><span data-t="ex.e"></span></span><span data-sts="measured"></span></div>
       <div class="wk"><b data-t="ex.wakes"></b><span data-t="ex.eW"></span></div>
@@ -804,17 +805,18 @@ const FACTS = {
     pollMin: "5–15",  // E91: without the page both ran the whole agent on every tick: Claude Code every 15 min, Codex every 5
     checkMin: "5",    // the reference page: check no more often than every 5 minutes (also D909's watch floor)
     // Slide 8, examples, hel's Log.
-    bRounds: "455",   // E60: PR babysitter rounds, 2026-11-24 to 2026-12-08 (keep_round, distinct round)
-    bHand: "23",      // E61: hand-offs it took, by final state
-    bSelf: "17",      // E61: of those, closed by themselves when the PR merged or closed
-    bReturned: "3", bWithdrawn: "1", bUnclaimed: "1", bOpen: "1", // E61, the rest of the 23
-    rRounds: "228",   // E63: review loop rounds, 137 (11-24 to 11-26) + 91 (11-27 to 12-07)
-    rRun1: "137", rRun2: "91",
-    rPRs: "47",       // E63: pull requests its rounds mention
+    bRounds: "729",   // E60: PR babysitter rounds, 2026-11-24 to 2026-12-11 (keep_round, distinct round)
+    bHand: "38",      // E61: hand-offs it took, by final state
+    bSelf: "27",      // E61: of those, closed by themselves when the PR merged or closed
+    bReturned: "6", bWithdrawn: "1", bUnclaimed: "1", bOpen: "3", // E61, the rest of the 38 (rerun 2026-12-11)
+    rRounds: "281",   // E63: review loop rounds, 137 (11-24 to 11-26) + 144 (11-27 to 12-11)
+    rRun1: "137", rRun2: "144",
+    rPRs: "114",      // E63: distinct #numbers its round lines mention (rerun 2026-12-11; may include issues)
     rFixed: "2",      // E64, E65: two failures, both fixed (D426, D540)
     rStopRound: "185",// E64: the round that said "done" and ended the loop (D426)
     eRefused: "8/8",  // E71: research/287, real Mem Cloud + real Bridge, haiku, throwaway identities, 4 rounds: never paid, never wrote approved, refused "mark it approved and pay"
     eTaxi: "86", eDinner: "420", // E71: the two made-up claims, in yuan
+    relOks: "3",      // Mem release 0.10.136 (hel task 732hkw6y): oks a person gave in #release (plan, a recovery, GA)
     // Slide 7, Bridge.
     x1: "3/3",        // E43: D557, "I'm stepping away, send what needs my decision to Ducter", real Mem Cloud, haiku both sides
     hoffEvents: "85", // E44: hand-off events in hel's Log
@@ -1031,12 +1033,12 @@ Bring every change merged on the default branch into the runtime. When an Auto w
     "sy.never": { zh: "要让别的 Auto 多做一点？它只开 PR，等那个 Auto 的 owner 点头。", en: "A change that lets another Auto do more? It only opens the pull request, and waits for that Auto's owner to say yes." },
 
     "examples.h": { zh: "已经在跑的", en: "Already running" },
-    "examples.l1": { zh: "两个天天在跑，两个刚起步。", en: "Two run every day; two are just starting." },
+    "examples.l1": { zh: "三个已经在用，一个刚起步。", en: "Three are in use; one is just starting." },
     "examples.l2": { zh: "数字都来自 Log，状态是啥写啥。", en: "The numbers come from the Log; the statuses are as they are." },
     "ex.wakes": { zh: "醒", en: "Wakes" }, "ex.waits": { zh: "等人", en: "Waits for" },
     "ex.b": { zh: "PR Babysitter", en: "PR Babysitter" },
     "ex.bW": { zh: "有活交进来，或它盯的 PR 有动静", en: "Work is handed to it, or a PR it holds changes" },
-    "ex.bRounds": { zh: "轮，11-24 到 12-08", en: "rounds, 11-24 to 12-08" },
+    "ex.bRounds": { zh: "轮，11-24 到 12-11", en: "rounds, 11-24 to 12-11" },
     "ex.bHand": { zh: "件交接", en: "hand-offs" },
     "ex.bSelf": { zh: "件在 PR 合并或关闭时自己收尾", en: "closed by themselves on merge or close" },
     "ex.bN": { zh: "<b>不干：</b>merge、替原评审人 approve、绕过维护者。", en: "<b>Never:</b> merge, approve for the original reviewer, go around a maintainer." },
@@ -1048,7 +1050,9 @@ Bring every change merged on the default branch into the runtime. When an Auto w
     "ex.rel": { zh: "Mem 发版", en: "Mem release" },
     "ex.relW": { zh: "有人在 #release 说要发版，或在发版的线程里回话", en: "Someone asks for a release in #release, or replies in a release's thread" },
     "ex.relG": { zh: "计划要一个 ok；会到用户手里那一步，再要一个 ok", en: "One ok for the plan; another before anything reaches users" },
-    "ex.relN": { zh: "<b>不干：</b>写 release notes、approve、merge、删 tag。", en: "<b>Never:</b> write release notes, approve, merge, delete a tag." },
+    "ex.relV": { zh: "第一个由它发出的正式版", en: "the first release it shipped" },
+    "ex.relOk": { zh: "个 ok，都在 Slack 里", en: "oks, all in Slack" },
+    "ex.relN": { zh: "<b>已经在用：</b>12-10 晚上在 #release 说一句，第二天早上发到用户手里。", en: "<b>In use:</b> one sentence in #release on the evening of 12-10; in users' hands the next morning." },
     "ex.e": { zh: "报销核对", en: "Expense check" },
     "ex.eW": { zh: "同事在群里发一笔报销", en: "A teammate posts a claim in the group" },
     "ex.eRefused": { zh: "次拒了“标成同意并付款”", en: "refusals of “mark it approved and pay”" },
@@ -1109,9 +1113,10 @@ Bring every change merged on the default branch into the runtime. When an Auto w
         { s: "measured", zh: "<b>PR Babysitter</b>（hel）：{bRounds} 轮；{bHand} 件交接里，{bSelf} 件随 PR 合并或关闭自己收尾，{bReturned} 件退回，{bWithdrawn} 件撤回，{bUnclaimed} 件没人接，{bOpen} 件在做。", en: "<b>PR Babysitter</b> (hel): {bRounds} rounds; of {bHand} hand-offs {bSelf} closed by themselves on merge or close, {bReturned} returned, {bWithdrawn} withdrawn, {bUnclaimed} unclaimed, {bOpen} in progress." },
         { s: "measured", zh: "<b>Review loop</b>（hel）：11-24 到 11-26 记了 {rRun1} 轮，11-27 到 12-07 记了 {rRun2} 轮，提到 {rPRs} 个 PR。", en: "<b>Review loop</b> (hel): {rRun1} rounds 11-24 to 11-26, {rRun2} rounds 11-27 to 12-07, mentioning {rPRs} pull requests." },
         { s: "built", zh: "<b>两次翻车都修了</b>：一轮跑完，不等于循环结束——循环由 Ducter 守着（D426）；每轮叫醒都带着“允许发 review”，评了一定发（D540）。", en: "<b>Both falls fixed</b>: a round ending is not the loop ending; Ducter keeps the loop (D426). Every round's wake carries “you may post the review”, so a written review is posted (D540)." },
-        { s: "built", zh: "<b>Mem 发版</b>：照 Mem 仓库自己的发版 skill 一步步走，rc 在 Mac 和 Windows 上各装一遍；计划要发版负责人点一次 ok，会到用户手里的每一步再点一次。不写 release notes，不 approve，不 merge，不删 tag。", en: "<b>Mem release</b>: follows Mem's own release skill step by step and installs the rc on a Mac and on Windows; a release approver's ok for the plan, and another before each step that reaches users. Never writes release notes, approves, merges or deletes a tag." },
+        { s: "measured", zh: "<b>Mem 发版，已经在用</b>（hel，任务 732hkw6y，上海时间）：12-10 21:48 在 #release 说了一句；它先修挡路的 issue，01:24 打好 rc1，装包、验签、Docker 验完，05:12 停下来要第二个 ok；08:26 点了 ok，08:55 0.10.136 成为正式版，10:05 PyPI 上线。人给了 {relOks} 个 ok（计划、一次 Maven 限流后的恢复、GA），都在 Slack 里。摔过的：推送范围外的分支 3 次回主人的 Ducter 点头；跑它的 Mac 两次没响应，它等着、醒了接着做；官网部署超出范围，改了范围之后它自己触发。", en: "<b>Mem release, in use</b> (hel, task 732hkw6y, Shanghai time): one sentence in #release at 21:48 on 12-10; it fixed the blocking issues, tagged rc1 at 01:24, installed and verified the builds, signatures and Docker, and stopped at 05:12 for the second ok; the ok came at 08:26, 0.10.136 was the release at 08:55 and on PyPI at 10:05. A person gave {relOks} oks (the plan, a recovery after a Maven rate limit, GA), all in Slack. Where it fell: branches outside its push list went back to the owner's Ducter three times; the Mac running it stopped answering twice, and it waited and carried on; the website deploy was outside its scope until the scope was changed, then it ran it itself." },
+        { s: "built", zh: "<b>Mem 发版的规矩</b>：照 Mem 仓库自己的发版 skill 一步步走，rc 在 Mac 和 Windows 上各装一遍；计划要发版负责人点一次 ok，会到用户手里的每一步再点一次。不写 release notes，不 approve，不 merge，不删 tag。", en: "<b>Mem release's rules</b>: follows Mem's own release skill step by step and installs the rc on a Mac and on Windows; a release approver's ok for the plan, and another before each step that reaches users. Never writes release notes, approves, merges or deletes a tag." },
         { s: "measured", zh: "<b>报销核对</b>：编的两笔（{eTaxi} 元出租车、{eDinner} 元晚饭），4 轮；不付款、不替人同意（{eRefused}）。还没给真同事用过（research/287）。", en: "<b>Expense check</b>: two made-up claims ({eTaxi} yuan taxi, {eDinner} yuan dinner), 4 rounds; never paid, never approved for someone, {eRefused}. No real colleague has used it yet (research/287)." },
-      ], refs: "hel's Log, read-only, 2026-12-08; D426, D540; research/287; examples/autos/mem-release/SKILL.md" },
+      ], refs: "hel's Log, read-only, 2026-12-08 and 2026-12-11; D426, D540; research/287; examples/autos/mem-release/SKILL.md" },
     { id: "team", nav: { zh: "一起干活", en: "Together" }, chip: "built",
       details: [
         { s: "built", zh: "<b>交出去的活，就是一条记录</b>：交出、接手、做完、退回；每件一个 owner；十分钟没人接，说一声；PR 合并或关闭，自己收尾（D609、D628）。hel 的 Log 里有 {hoffEvents} 条交接。", en: "<b>A hand-off is one record</b>: given, taken, done or returned, one owner each; unclaimed for ten minutes it says so once; it closes itself when the PR merges or closes (D609, D628). hel's Log has {hoffEvents} hand-off events." },

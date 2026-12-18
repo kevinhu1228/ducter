@@ -126,6 +126,9 @@ type chatsState struct {
 	fsCopied   bool
 	fsView     bool
 	forgetting string // D289: the app whose Disconnect asks in place
+	// D969: the TypeSafe key being pasted, and 移除密钥 asking in place.
+	decideKey string
+	decideAsk bool
 	// was is each app's state as last drawn, so becoming linked is answered once (D404).
 	was map[string]string
 	// open: the apps whose setup the person opened with 设置 / Set up (D365): an
@@ -488,7 +491,9 @@ func (a *App) chatFoot(c *ui.Context, key, note string, buttons func()) {
 	t := a.T
 	a.sep(c)
 	ui.Row(c.Key("chat-foot:"+key)).Gap(t.S3).Padding(t.S3, t.S5, t.S4, t.S5).MinHeight(60).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(40).Shrink(0)
+		if !a.settings.bareCol {
+			ui.Box(c).Width(40).Shrink(0)
+		}
 		uiText(c, keepClauses(note)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Grow(1).Basis(0).MinWidth(0)
 		if buttons != nil {
 			ui.Row(c).Shrink(0).Gap(t.S2).AlignItems(ui.Center).Children(func() {

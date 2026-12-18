@@ -40,6 +40,8 @@ function setup(o: { channels?: string; atWork?: () => boolean } = {}) {
   const handoffs: Handoffs = createHandoffs({ log: rig.log, helper: (id) => (id === helper.id ? helper : undefined), now: () => rig!.clock.now() });
   const make = () =>
     createChannelBind({
+      // The person's own Feishu account (the one rig.linked links): their @ of the bot is the partner's.
+      self: (svc) => (svc === "feishu" ? "ou_wey" : undefined),
       dataDir: rig!.dir,
       log: rig!.log,
       // The fake's create_time starts after 1700000000 s, so a read-back from "now" finds them.

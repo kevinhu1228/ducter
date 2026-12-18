@@ -20,6 +20,7 @@ package views
 import (
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -56,6 +57,11 @@ type railUI struct {
 	lastAt   map[string]string
 	hopAt    map[string]time.Time
 	switched time.Time
+	// order is a row being dragged to reorder the list (D975); sent is the
+	// order sent to the home and not answered yet, drawn through any partners frame before it.
+	order     reorderState
+	sentOrder []string
+	sentCID   string
 }
 
 // partnerRailW is the column's width: wide with words, slim with names,
@@ -211,9 +217,10 @@ func (a *App) partnerRail(c *ui.Context) {
 		if a.railThin() {
 			rowH = railRowThin
 		}
+		// The chosen pebble glides to where its row stands, or will land while it is dragged.
 		at := 0
-		for i, p := range a.S.Partners {
-			if p.ID == shown {
+		for i, id := range a.rail.order.previewOrder(a.partnerIDs()) {
+			if id == shown {
 				at = i
 			}
 		}
@@ -246,6 +253,7 @@ func (a *App) partnerRail(c *ui.Context) {
 						a.noteNew(p, needs[p.ID])
 						a.partnerRailRow(c, i, p, p.ID == shown, wide, rowH, needs[p.ID])
 					}
+					reorderDone(&a.rail.order, a.movePartner)
 				})
 			})
 		})
@@ -284,6 +292,8 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 	if row.FocusVisible() {
 		row.Border(2, t.Accent) // the keyboard's ring, as every focusable control has
 	}
+	// D975: the person orders the list by dragging a row (or ⌥↑ ⌥↓ on it).
+	wasDragged := a.reorderDrag(c, row, &a.rail.order, p.ID, i, len(a.S.Partners), rowH+railRowGap, func(to int) { a.movePartner(p.ID, to) })
 	nameInk := t.InkSoft
 	if on {
 		nameInk = t.Ink
@@ -310,7 +320,7 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 			uiText(c, a.partnerLastWords(p)).FontSize(t.SM).TextColor(t.InkMuted).SingleLine()
 		})
 	})
-	if row.Clicked() {
+	if row.Clicked() && !wasDragged {
 		// D535: the partner shown, with something waiting: its row is the
 		// door too (the keyboard's way to the pebble's).
 		if door || (on && needs > 0) {
@@ -320,6 +330,55 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 		}
 	}
 	_ = i
+}
+
+// partnerIDs is the partners' ids in the order the list shows them.
+func (a *App) partnerIDs() []string {
+	ids := make([]string, len(a.S.Partners))
+	for i, p := range a.S.Partners {
+		ids[i] = p.ID
+	}
+	return ids
+}
+
+// movePartner (D975) puts a partner at slot to: drawn at once, sent to the
+// home once, and kept drawn through any partners frame that comes before the home's answer.
+func (a *App) movePartner(id string, to int) {
+	ids := a.partnerIDs()
+	next := protocol.MovePartnerID(ids, id, to)
+	if slices.Equal(next, ids) {
+		return
+	}
+	a.orderPartners(next)
+	a.rail.sentOrder = next
+	a.rail.sentCID = fmt.Sprintf("po-%d", time.Now().UnixNano())
+	a.send(protocol.PartnerReorder{T: "partner_reorder", IDs: next, ClientID: a.rail.sentCID})
+}
+
+// orderPartners draws the partners in the order given (any id it lacks after, as they were).
+func (a *App) orderPartners(order []string) {
+	by := make(map[string]protocol.PartnerInfo, len(a.S.Partners))
+	for _, p := range a.S.Partners {
+		by[p.ID] = p
+	}
+	out := make([]protocol.PartnerInfo, 0, len(a.S.Partners))
+	for _, id := range protocol.NormalizePartnerOrder(order, a.partnerIDs()) {
+		out = append(out, by[id])
+	}
+	a.S.Partners = out
+}
+
+// partnersCame keeps an order sent and not answered yet over a partners frame that came first;
+// the home's answer (its clientId) ends it, and a refusal leaves the home's order standing.
+func (a *App) partnersCame(f protocol.ServerFrame) {
+	if a.rail.sentCID == "" {
+		return
+	}
+	if f.ClientID == a.rail.sentCID {
+		a.rail.sentOrder, a.rail.sentCID = nil, ""
+		return
+	}
+	a.orderPartners(a.rail.sentOrder)
 }
 
 // railFace is a partner's figure in its own clay: it breathes and blinks

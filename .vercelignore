@@ -3,11 +3,12 @@
 !/apps
 /apps/*
 !/apps/site
-# the two design pages that double as talk decks (apps/site/scripts/talks.mjs)
+# the design pages that double as talk decks (apps/site/scripts/talks.mjs)
 !/design
 /design/*
 !/design/neo-corp-auto.html
 !/design/context-loop.html
+!/design/stand-in.html
 /apps/site/node_modules
 /apps/site/dist
 /apps/site/.astro

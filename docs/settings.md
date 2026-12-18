@@ -165,7 +165,9 @@ own behind **More** — shown only once an AI agent is signed in.
 - **Your rules.** Say a rule in the conversation, like "backend work on Codex", and your
   partner repeats it back and keeps it. Your rules are listed under **More › Task rules**;
   **Remove** asks once, then drops one, and your partner says what will now happen: it won't go by
-  that rule any more. A rule can also say what not to use ("don't use Claude Code for hotels and
+  that rule any more. You can also just say it ("drop the rule that sends backend work to Codex"):
+  it's gone at once, and a line under the reply says so with **Undo**. Dropping a "never" rule
+  asks first, on a card, since it lets that AI agent take that work again. A rule can also say what not to use ("don't use Claude Code for hotels and
   flights"): that AI agent then never takes that kind of work unless you ask for it on one task.
   Said in passing counts too: the moment you say it, it's one of your rules, in your own words,
   and the very next task goes by it, even one you ask for in the same message. The task then
@@ -241,10 +243,16 @@ own behind **More** — shown only once an AI agent is signed in.
   as you said**, and it shows in Done for you with your words. Merging stays yours. Tell it how your
   coding work should end ("once it's researched, built and verified, open the PR and hand it to my PR
   babysitter, no need to ask") and that is a row too: when a task's work is verified, it pushes its own
-  branch, opens the pull request and hands it to the helper you named, with no question. The first
+  branch, opens the pull request and hands it to the Auto you named, with no question. The first
   time, one line says so with the links; after that every one is in Done for you. Work that isn't
   verified yet gets no pull request: it says what is left. Merging, and anything on your default
   branch, still stays yours.
+- **Answered as you said.** When a task asks something you already answered (in the conversation,
+  in its thread, or in a rule you kept), your partner answers it in your own words. The question
+  reads **Answered as you said** with your words under it and **Take back**. Take it back and the
+  question comes back to you, and the task is told. It never answers a payment, a deletion, skipping
+  a check, or an OK that has to be yours, and it is listed in **Done for you**. It is on from the
+  start; turn it off under **On my own, or ask you first** (on the web and the phone for now).
 
 ### More than one partner
 
@@ -253,7 +261,7 @@ the family. With one partner, **Your partners** is the last group on the Partner
 more, it comes first. Each has its own name, look, colour, conversation and memory, and none of them sees the
 others' conversations. Your computers, accounts and **Tasks** are shared, and **Needs you**
 counts for all of them. Tasks shows every partner's tasks, whichever partner you're talking to:
-each task, routine and Auto carries the small figure of the partner that started it, in
+each task and Auto carries the small figure of the partner that started it, in
 that partner's shape and colour, and an opened task says which partner gave it the work.
 
 - **Make one.** Tell your partner ("make me another partner for things at home, call it Home"), or
@@ -267,7 +275,7 @@ that partner's shape and colour, and an opened task says which partner gave it t
   more than one, **Your partners** lists them the way a messaging app lists its chats: each with
   its figure, its name, the last thing said, and a number when something of theirs waits on you.
   On a computer the list sits at the left of the conversation (a narrower window keeps each
-  figure with its name under it); click one, or press ⌥⌘1 to ⌥⌘4, or find it with ⌘K. On a phone, tap
+  figure with its name under it); click one, or press ⌥⌘1 to ⌥⌘4 (in the order you give them), or find it with ⌘K. On a phone, tap
   the little faces of your other partners at the top left of the conversation (or swipe in from the
   left edge) to see them all; the number on them is what waits on you with the others. Tap one to
   talk to it. Switching is instant: each conversation comes back where you left it, with what you
@@ -277,6 +285,10 @@ that partner's shape and colour, and an opened task says which partner gave it t
   A notification about another partner's question opens that partner. Each device remembers which
   partner it shows. The first time you open a new partner, it tells you who it is and what it looks
   after.
+- **Put them in your order.** Drag a partner by the dots at the end of its row in **Your
+  partners**, or drag a row in the list beside the conversation (on a phone, hold it a moment
+  first). Your first partner can go anywhere. The order is the same on all your devices, and
+  ⌥⌘1 to ⌥⌘4 follow it. With the keyboard, hold Option (Alt) and press the up or down arrow to move the row you're on.
 - **Pass something on.** Say it to the partner you're talking to ("tell Home to remind me about the
   vaccine on Saturday"). It goes into that partner's conversation as your words, with **Passed on
   by …** over them, and that partner answers there. Nothing else of the conversation goes along.
@@ -378,10 +390,12 @@ computer.
   you corrected says **Fixed Nov 28** there too; tap it to see what it said before, who wrote the
   original and when.
 - **Nowledge Mem isn't sure about n things** is one quiet row for what Nowledge Mem couldn't settle while
-  tidying your memories. It never asks for your attention; **Look** opens it. Each is two memories that
-  **seem to disagree** (**The later one holds**, **The earlier one holds** or **Both hold**) or a rule it
-  **learned from how you work** (**Use it** or **Not this**), with your partner's suggestion and why, read
-  from what the two memories say. **Take the suggestions** answers them all; any one can be answered
+  tidying your memories. It never asks for your attention; **Look** opens it. Your partner reads every
+  pair first: when one memory simply replaces the other (a newer number, a corrected detail), it settles it
+  the way Nowledge Mem suggested and lists it in **Done for you**, with **Undo**; when both hold, it leaves
+  them to Nowledge Mem. What reaches you is two memories that **disagree**, with one line on what differs
+  (**The later one holds**, **The earlier one holds** or **Both hold**), or a rule it **learned from how you
+  work** (**Use it** or **Not this**), with your partner's suggestion and why. **Take the suggestions** answers them all; any one can be answered
   differently. No answer is fine too: after a while Nowledge Mem leaves them as they are. Other
   suggestions, like ways of working worth keeping as a skill, stay in Nowledge Mem. When nothing is
   waiting, the row isn't there.
@@ -618,15 +632,15 @@ If Nowledge Mem says your partner's mailbox needs sorting out on its side, one q
 nothing here needs doing: **Details** shows Mem's own code for when you ask for help, and your partner
 picks up again by itself once Mem sorts it.
 
-**Your helpers** lists each helper's address, with **Open** to its page under **Tasks › Auto**. A helper is a name of yours in Nowledge Mem that your
+**Autos your agents hand work to** lists each one's address, with **Open** to its page under **Tasks › Auto**. Each is a name of yours in Nowledge Mem that your
 agents hand one kind of work to, for example "Nowledge Mem PR babysitter": your agents pass it a pull
 request, and it watches the checks and the reviews, fixes and pushes what it may, and tells the agent
 that sent it when the work can merge. If it can't take something, it says why back to that agent, where
-it came from. Ask your partner for one in a sentence ("make a helper my agents
+it came from. Ask your partner for one in a sentence ("make an Auto my agents
 hand PRs to, and watch them until they can merge"). Nothing on any of your computers has to keep
 listening for it: the computer Ducter runs on receives its messages and starts the work, and your
 partner tells you once when its name is ready (or, if Nowledge Mem doesn't take the name, what to do).
-Its work shows in **Tasks**, under the helper: one card, 等接手 first, then 在做, then 退回了
+Its work shows in **Tasks**, under the Auto: one card, 等接手 first, then 在做, then 退回了
 or 没接, each group named. Each row shows what it takes, whether your agents can reach it yet, and
 how much it is working on; **Stop** closes it (work it already took still
 finishes) and **Take work again** reopens it.

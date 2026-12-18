@@ -50,6 +50,7 @@
 //   state.json keeps the session id, last activity, and the highest trigger seq a finished
 //   turn covered. On start, triggers after that seq (a turn cut off by the restart, or events
 //   that arrived while down) are queued again; user messages that already got a reply are not.
+import { APP_GUIDE } from "./app-guide.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
@@ -74,7 +75,7 @@ import { bridgeFor, bridgeKeyFor, createNmemBridge, MEM_TTL_MS, PLAN_LOOK_MS, ty
 import { BOUND_MSG, HELPER_DAILY, HELPER_TAKE_MS, LOCAL_MSG, isHelperWork, type Helper } from "../../protocol/src/helpers.ts";
 import { helperQuestions } from "../../protocol/src/handoff.ts";
 import { paneName } from "../../protocol/src/settings-panes.ts";
-import { CHANNEL_OUT_PREFIX, claimText, fixedOutcome, followCandidates, followGroup, followLine, foldOut, taskWaits, inQuiet, langOfRequest, lostLine, mayHaveGone, namesForUser, overAsks, peerAnswer, pingLine, recipientKey, whoForModel, whoForUser, PING_LATE_MS, PING_SAID_MS, AFTER_SEND_MS, CHECK_EVERY_MS, DAY_MS, FOLLOW_ACTIVE_MS, LIVE_CHECK_MS, LIVE_MS, WAIT_RETRY_MS, WATCH_BACKOFF_MAX_MS, WATCH_BACKOFF_MS, WATCH_TRIES, WAIT_S, WAITING_EVERY_MS, STUCK_EVERY_MS, PEER_ASKS_OPEN, PEER_NOT_YET_MS, SENDER_DAILY, TRUST_AFTER, TRUST_WINDOW_MS, TRUSTED_DAILY, type OutKind, type OutOp, type OutState } from "./bridge-out.ts";
+import { CHANNEL_OUT_PREFIX, claimText, fixedOutcome, followCandidates, followGroup, followLine, foldOut, taskWaits, inQuiet, langOfRequest, lostLine, mayHaveGone, namesForUser, overAsks, peerAnswer, pingLine, recipientKey, whoForModel, whoForUser, PING_LATE_MS, PING_SAID_MS, AFTER_SEND_MS, CHECK_EVERY_MS, DAY_MS, FOLLOW_ACTIVE_MS, LIVE_CHECK_MS, LIVE_MS, WAIT_RETRY_MS, WATCH_BACKOFF_MAX_MS, WATCH_BACKOFF_MS, WATCH_TRIES, WAIT_S, WAITING_EVERY_MS, STUCK_EVERY_MS, READ_FAILING_MS, PEER_ASKS_OPEN, PEER_NOT_YET_MS, SENDER_DAILY, TRUST_AFTER, TRUST_WINDOW_MS, TRUSTED_DAILY, type OutKind, type OutOp, type OutState } from "./bridge-out.ts";
 import { createNmemClient, noMemory, SAVED_MAX, THREAD_LINES_MAX, THREADS_MAX, type MemoryClient, type MemoryHit, type MemThread, type MemWhy, type Replaced, type SavedHit, type ThreadHit, type ThreadOpts } from "./memory.ts";
 import { withOutbox } from "./outbox.ts";
 import { AI_TOOLS, memSource } from "../../protocol/src/mem-source.ts";
@@ -84,13 +85,14 @@ import { ducterDataRefusal, isDucterData } from "../../protocol/src/ducter-folde
 import { FILE_INLINE_CHARS, refsLine, renderHistoryLine, renderProjection, renderPromises, renderTime, renderTrigger, renderYourWords, reportMakesCard, setRenderZone, type RenderCtx } from "./render.ts";
 import { namesAgent, relayAnswer, relayHead, relayLocal, relayNotSent, relayQuestion, relayWaiting, whoForTask } from "./bridge-relay.ts";
 import { destructiveChoice } from "../../protocol/src/destructive.ts";
+import { outwardChoice } from "../../protocol/src/outward-ask.ts";
 import { heldWords as writeHeldWords, retryWords, toldLine } from "../../protocol/src/write-told.ts";
 import { refusalTitled, type Refusal } from "../../protocol/src/refusal.ts";
 import { parseRich, RICH_LIMITS, wordsOnly, type RichUi } from "../../protocol/src/rich.ts";
 import { picksView, type PicksView } from "../../protocol/src/picks.ts";
 import { MADE_KINDS, type MadeItem, type MadeKind, type MadeQuery } from "../../protocol/src/made.ts";
 import { PINS_MAX, type PinView } from "../../protocol/src/pins.ts";
-import { APP_ICONS, appLint, appTasks, type AppCard, type AppIcon, type AppMeta } from "../../protocol/src/apps.ts";
+import { APP_ICONS, appLint, appReads, appTasks, type AppCard, type AppIcon, type AppMeta } from "../../protocol/src/apps.ts";
 import type { KeepCard } from "../../protocol/src/keeps.ts";
 import type { PastForkInput, PastItem, PastQuery, PastStep } from "../../protocol/src/past.ts";
 
@@ -197,6 +199,20 @@ export interface PartnerHandle extends Partner {
 /** D435: a partner turn that failed on its own agent, as core's hold takes it. */
 type HoldHit = Parameters<NonNullable<CoreApi["brainHold"]>["hit"]>[0];
 
+/** D1021 (4): the task a turn speaks about when its triggers are that one task's reports and
+ *  nothing anyone said: the line it says carries the task's action row. Anything else (the
+ *  person's words, another task, a Bridge message) and the line belongs to no one task. */
+export function aboutTaskOf(triggers: readonly LogEvent[]): string | undefined {
+  let id: string | undefined;
+  for (const e of triggers) {
+    if (e.kind !== "report") return undefined;
+    const t = (e.body as { taskId?: string }).taskId;
+    if (!t || (id && id !== t)) return undefined;
+    id = t;
+  }
+  return id;
+}
+
 interface TurnState {
   triggers: LogEvent[];
   /** D623: the day after's true facts, carried on the one message that says them. */
@@ -227,6 +243,9 @@ interface TurnState {
   // the MCP call; a stream event for a call the handler already acked must not ack again.
   opensSeen: number;
   opensHandled: number;
+  opensEnded?: number;
+  openCallsSeen?: Set<string>;
+  openCallsEnded?: Set<string>;
   acked?: boolean; // an ack went out this turn
   /** #268: task_open's own answer said "write nothing more": after the ack, no line (a question still gets out, D120). */
   silentAfterAck?: boolean;
@@ -710,7 +729,13 @@ export function untrustedOfTurn(t: Pick<TurnState, "triggers" | "outside"> | nul
       if (b.forwarded) from.add("forwarded");
       if (b.shared) from.add("shared");
       if (b.thread) from.add("chat");
-    } else if (e.kind === "bridge_msg") from.add("agent");
+    } else if (e.kind === "bridge_msg") {
+      // D1052: work one of the person's own agents handed to one of their helpers is their own
+      // (making the helper was the go, D494), whatever else woke the same turn; a teammate's agent,
+      // or a message to the partner itself, still counts.
+      const b = e.body as Bodies["bridge_msg"];
+      if (!(b.mine && b.helper && b.direction === "in")) from.add("agent");
+    }
   }
   if (o.forAgent) from.add("agent");
   if (o.trustedAgent) from.delete("agent");
@@ -1346,6 +1371,15 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       }
       return undefined;
     },
+    // D966 (3): the groups the user made in Tasks, by name, so a new task of the same subject can be filed there.
+    yourGroups: () =>
+      ((core as { taskGroups?: { list(): TaskGroupView[] } }).taskGroups?.list() ?? [])
+        .filter((g) => g.by === "you" && g.persona === core.persona.id)
+        .slice(0, 12)
+        .map((g) => {
+          const ids = g.members.flatMap((m) => ("taskId" in m ? [m.taskId] : []));
+          return { name: g.name, tasks: ids.length, titles: ids.slice(-3).map((id) => core.tasks.get(id)?.title ?? "").filter(Boolean) };
+        }),
     handGroup: (id) => {
       const g = (core as { taskGroups?: { get?(id: string): TaskGroupView | undefined } }).taskGroups?.get?.(id);
       return g?.hand ? { name: g.name, planning: !!g.hand.plan && g.hand.plan.state !== "going" } : undefined;
@@ -1398,6 +1432,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(opts.spine?.cut ? { cut: opts.spine.cut } : {}),
           ...(opts.spine?.epochAfter ? { epochAfter: opts.spine.epochAfter } : {}),
           ...(opts.spine?.epochSize ? { epochSize: opts.spine.epochSize } : {}),
+          // D1024: the digests take at most a fifth of the re-cut, so a rebuilt session is well under it.
+          earlierCap: () => Math.round(recutTokens / 5),
           onError,
         })
       : null;
@@ -1444,8 +1480,104 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   (spineTimer as { unref?: () => void } | null)?.unref?.();
 
   // ---------- channel output ----------
+  const HR_RE = /^[-*_]{3,}$/;
+  const TABLE_ROW_RE = /^\|/;
+  const splitParagraphs = (text: string): { text: string; fenced: boolean }[] => {
+    const lines = text.replace(/\r\n/g, "\n").split("\n");
+    const out: { text: string; fenced: boolean }[] = [];
+    let buf: string[] = [];
+    let fence: { ch: string; len: number } | null = null;
+    let hasFence = false;
+    const flush = () => {
+      const joined = buf.join("\n").trim();
+      if (joined) out.push({ text: joined, fenced: hasFence });
+      buf = [];
+      hasFence = false;
+    };
+    for (const line of lines) {
+      const m = line.match(/^\s*(`{3,}|~{3,})/);
+      if (fence) {
+        buf.push(line);
+        if (m && m[1]![0] === fence.ch && m[1]!.length >= fence.len && line.trim().length === m[1]!.length) fence = null;
+        continue;
+      }
+      if (m) {
+        fence = { ch: m[1]![0]!, len: m[1]!.length };
+        hasFence = true;
+        buf.push(line);
+        continue;
+      }
+      if (!line.trim()) {
+        flush();
+        continue;
+      }
+      buf.push(line);
+    }
+    flush();
+    return out;
+  };
+  const foldBlockLines = (block: string): string => {
+    const lines = block.split("\n");
+    if (lines.length <= 1) return block;
+    const collapsed: string[] = [];
+    for (const line of lines) {
+      const trimmed = line.trim();
+      const prev = collapsed.length ? collapsed[collapsed.length - 1]!.trim() : undefined;
+      if (trimmed && prev === trimmed && !HR_RE.test(trimmed) && !TABLE_ROW_RE.test(trimmed)) continue;
+      collapsed.push(line);
+    }
+    let cur = collapsed;
+    while (cur.length >= 2 && cur.length % 2 === 0) {
+      const half = cur.length / 2;
+      let same = true;
+      for (let i = 0; i < half; i++) {
+        if (cur[i]!.trim() !== cur[i + half]!.trim()) {
+          same = false;
+          break;
+        }
+      }
+      if (!same) break;
+      cur = cur.slice(0, half);
+    }
+    return cur.join("\n").trim();
+  };
+  /** Fold adjacent duplicate paragraphs/lines and drop paragraphs already said this turn (D570). */
+  const dedupeUtterance = (text: string, said?: ReadonlySet<string>): string => {
+    const norm = text.replace(/\r\n/g, "\n").trim();
+    if (!norm) return "";
+    if (said?.has(norm)) return "";
+    const paras = splitParagraphs(norm);
+    if (!paras.length) return "";
+    const kept: string[] = [];
+    const seen = new Set<string>(said ?? []);
+    let prevKey: string | undefined;
+    for (const p of paras) {
+      const body = p.fenced ? p.text : foldBlockLines(p.text);
+      if (!body) continue;
+      const isHr = !p.fenced && HR_RE.test(body);
+      if (!isHr) {
+        if (body === prevKey || seen.has(body)) continue;
+        seen.add(body);
+      }
+      kept.push(body);
+      prevKey = isHr ? undefined : body;
+    }
+    const out = kept.join("\n\n").trim();
+    if (!out || said?.has(out)) return "";
+    return out;
+  };
+  const recordSaid = (t: TurnState, text: string) => {
+    const norm = text.replace(/\r\n/g, "\n").trim();
+    if (!norm) return;
+    const set = (t.saidLines ??= new Set());
+    set.add(norm);
+    for (const p of splitParagraphs(norm)) {
+      const body = p.fenced ? p.text : foldBlockLines(p.text);
+      if (body && (p.fenced || !HR_RE.test(body))) set.add(body);
+    }
+  };
   const appendAiMsg = (text: string, decisionId?: string, mark?: string, list?: true) => {
-    const raw = text.trim();
+    const raw = decisionId ? text.trim() : dedupeUtterance(text, turn?.saidLines);
     if (!raw) return;
     // research/244 §5.2: Ducter talking to itself is not conversation. A turn woken only by its
     // own local traffic acts (opens the helper's task) and writes no line of its own.
@@ -1488,6 +1620,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       src.links = src.whys = undefined;
     }
     const body: Bodies["ai_msg"] = turn?.replyTo !== undefined ? { text: t, replyTo: turn.replyTo } : { text: t };
+    // D1021 (4): a line said because one task reported leads to that task.
+    const about = turn && !decisionId && turn.replyTo === undefined ? aboutTaskOf(turn.triggers) : undefined;
+    if (about) body.aboutTask = about;
     // D381: a block asked to be pinned, or to stand in for a pinned one: the home says which pin it is.
     const pinAsks = !decisionId && core.pins ? rich.pins : [];
     if (pinAsks.length) for (const [i, id] of core.pins!.claim(pinAsks)) rich.ui[i] = { ...rich.ui[i]!, pin: id };
@@ -1559,7 +1694,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       turn.dayAfter = undefined;
     }
     const e = core.log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body });
-    if (turn && !decisionId) (turn.saidLines ??= new Set()).add(raw);
+    if (turn && !decisionId) recordSaid(turn, raw);
     if (pinAsks.length) core.pins!.put(e.seq, rich.ui, pinAsks);
     if (turn && !decisionId) turn.lastSaid = e.seq;
     if (!decisionId) recalledUnder(e.seq, mark);
@@ -1768,9 +1903,23 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       t.acked = true;
       return { jobId };
     }
-    const e = core.log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId, text: parseRich(text.trim(), userLang()).text, replyTo: replyToFor(t) } });
+    const deduped = dedupeUtterance(text, t.saidLines);
+    if (!deduped) {
+      t.acked = true;
+      const mark = t.pendingMark;
+      t.pendingMark = undefined;
+      const list = t.pendingList;
+      t.pendingList = undefined;
+      if (t.lastSaid !== undefined) {
+        recalledUnder(t.lastSaid, mark);
+        listedUnder(t.lastSaid, list);
+      }
+      endWaiting();
+      return { jobId };
+    }
+    const e = core.log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId, text: parseRich(deduped, userLang()).text, replyTo: replyToFor(t) } });
     t.acked = true;
-    (t.saidLines ??= new Set()).add(text.trim()); // D570
+    recordSaid(t, deduped); // D570
     // D304: "像上次那样" opens a task the way it went last time: the ack carries what it remembered.
     t.lastSaid = e.seq;
     const mark = t.pendingMark;
@@ -1851,12 +2000,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   };
   const flushPending = () => {
     if (!turn || turn.pending === null) return;
-    const p = turn.pending;
+    const rawPending = turn.pending;
     const mark = turn.pendingMark;
     const list = turn.pendingList;
     turn.pending = null;
     turn.pendingMark = undefined;
     turn.pendingList = undefined;
+    const p = dedupeUtterance(rawPending, turn.quiet ? undefined : turn.saidLines);
     // D304: a mark said on its own after the answer belongs to the words just said.
     if (!p.trim()) {
       if (mark && turn.lastSaid !== undefined) recalledUnder(turn.lastSaid, mark);
@@ -1900,7 +2050,19 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     appendAiMsg(p, undefined, mark, list);
   };
   const claimAck = (t: TurnState): { jobId: string } | null => {
-    if (t.unboundAck) return t.unboundAck;
+    if (t.unboundAck) {
+      if (t.pending !== null) {
+        const remaining = dedupeUtterance(t.pending, t.saidLines);
+        if (!remaining) {
+          t.pending = null;
+          t.pendingMark = undefined;
+          t.pendingList = undefined;
+        } else {
+          t.pending = remaining;
+        }
+      }
+      return t.unboundAck;
+    }
     if (t.pending === null || !t.pending.trim()) return null;
     const text = t.pending;
     t.pending = null;
@@ -2058,32 +2220,48 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         (turn.pending = null), (turn.pendingList = undefined); // its ack went out in the cut-off turn
       } else if (TASK_OPEN_RE.test(ev.tool.name)) {
         const kind = (ev.raw as { kind?: string } | undefined)?.kind;
-        // One call yields up to three stream events (started, title, ended); count calls by
-        // the start event (a tool event with no output yet).
-        if (kind === "tool_call_started" || (!kind && !ev.tool.output && ev.tool.ok === undefined)) turn.opensSeen++;
-        const handled = turn.opensSeen <= turn.opensHandled; // the MCP handler already acked it
-        if (!handled) {
-          // No-op if there is no pending text or an ack is already waiting.
-          const ack = claimAck(turn);
-          // No line before the call: ack by the title as soon as it streams in, instead of
-          // after the whole brief is written (live: 5 s).
-          const title = (ev.tool.input as { title?: unknown } | undefined)?.title;
-          // D360: a later part of a split this turn already acked says nothing of its own.
-          const grp = (ev.tool.input as { group?: unknown } | undefined)?.group;
-          const gk = typeof grp === "string" && grp.trim() ? grp.trim().toLowerCase() : "";
-          // A title written before its group, in a turn that already opened a split: wait for the head to say.
-          const laterPart = gk ? !!turn.groupsSeen?.has(gk) : kind === "tool_call_title" && !!turn.groupsSeen?.size;
-          if (gk) (turn.groupsSeen ??= new Set()).add(gk);
-          // D462: the same task_open again this turn (a duplicate call) says nothing of its own.
-          const again = typeof title === "string" && !!turn.ackedTitles?.has(title.trim());
-          if (ack) turn.openAcked = true;
-          else if (!laterPart && !again && !turn.openAcked && typeof title === "string" && title.trim()) (turn.unboundAck = appendAck(turn, ackFor(turn, title.trim(), mine()))), (turn.openAcked = true);
-          if (typeof title === "string" && title.trim()) (turn.ackedTitles ??= new Set()).add(title.trim());
-          // Title and place are written, the brief is still coming: start the task now (D120).
-          const callId = (ev.raw as { callId?: string } | undefined)?.callId;
-          // #304: the title names no place or kind yet. The head does: one open, no speculative one
-          // to replace when the title's guess differs from the call's own fields.
-          if (kind === "tool_call_head") openEarly(turn, ev.tool.input as Record<string, unknown>, callId);
+        const callId = (ev.raw as { callId?: string } | undefined)?.callId;
+        const ended = kind === "tool_call_ended" || ev.tool.output !== undefined || ev.tool.ok !== undefined;
+        const started = kind === "tool_call_started" || (!kind && !ended);
+        // One call yields up to three stream events (started, title, ended); count calls once per
+        // callId on start, and reconcile on end so calls rejected before the MCP handler never drift
+        // opensSeen ahead of opensHandled.
+        if (started) {
+          if (!callId || !turn.openCallsSeen?.has(callId)) {
+            if (callId) (turn.openCallsSeen ??= new Set()).add(callId);
+            turn.opensSeen++;
+          }
+        }
+        if (ended) {
+          if (!callId || !turn.openCallsEnded?.has(callId)) {
+            if (callId) (turn.openCallsEnded ??= new Set()).add(callId);
+            turn.opensEnded = (turn.opensEnded ?? 0) + 1;
+            if (turn.opensSeen < turn.opensEnded) turn.opensSeen = turn.opensEnded;
+            if (turn.opensHandled < turn.opensEnded) turn.opensHandled = turn.opensEnded;
+          }
+        } else if (!(callId && turn.openCallsEnded?.has(callId))) {
+          const handled = turn.opensSeen <= turn.opensHandled; // the MCP handler already acked it
+          if (!handled) {
+            // No-op if there is no pending text or an ack is already waiting.
+            const ack = claimAck(turn);
+            // No line before the call: ack by the title as soon as it streams in, instead of
+            // after the whole brief is written (live: 5 s).
+            const title = (ev.tool.input as { title?: unknown } | undefined)?.title;
+            // D360: a later part of a split this turn already acked says nothing of its own.
+            const grp = (ev.tool.input as { group?: unknown } | undefined)?.group;
+            const gk = typeof grp === "string" && grp.trim() ? grp.trim().toLowerCase() : "";
+            // A title written before its group, in a turn that already opened a split: wait for the head to say.
+            const laterPart = gk ? !!turn.groupsSeen?.has(gk) : kind === "tool_call_title" && !!turn.groupsSeen?.size;
+            if (gk) (turn.groupsSeen ??= new Set()).add(gk);
+            // D462: the same task_open again this turn (a duplicate call) says nothing of its own.
+            const again = typeof title === "string" && !!turn.ackedTitles?.has(title.trim());
+            if (ack) turn.openAcked = true;
+            else if (!laterPart && !again && !turn.openAcked && typeof title === "string" && title.trim()) (turn.unboundAck = appendAck(turn, ackFor(turn, title.trim(), mine()))), (turn.openAcked = true);
+            if (typeof title === "string" && title.trim()) (turn.ackedTitles ??= new Set()).add(title.trim());
+            // #304: the title names no place or kind yet. The head does: one open, no speculative one
+            // to replace when the title's guess differs from the call's own fields.
+            if (kind === "tool_call_head") openEarly(turn, ev.tool.input as Record<string, unknown>, callId);
+          }
         }
       } else if (QUIET_TOOL_RE.test(ev.tool.name)) {
         // Lookups between the ack line and task_open (Claude Code's deferred-tool ToolSearch,
@@ -2465,7 +2643,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     // D486: the person's other partners, while there are any (one partner: no line).
     // D536: with what each thinks (its own setting, else the first partner's, the default).
     // D571: the chat app this turn's words came from, so "can you switch?" gets the way that works there.
-    const chatVia = (lastUser?.body as Bodies["user_msg"] | undefined)?.via;
+    // Words another partner passed on during a chat-app turn came from that chat app too (D649).
+    const lastBody = lastUser?.body as Bodies["user_msg"] | undefined;
+    const chatVia = lastBody?.via ?? lastBody?.passed?.via;
     const partnerChat = chatVia === "telegram" || chatVia === "slack" || chatVia === "wechat" || chatVia === "feishu" || chatVia === "dingtalk" || chatVia === "wecom" ? chatVia : undefined;
     status.push(["partners", renderPartners(core.partnersNow?.(), partnerRun(), partnerChat)]);
     // D478: what is running where, and what each live task waits on, beside the computers.
@@ -3106,7 +3286,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   // D462: a partner tool that ran marks the turn as having acted (its stream event can come after
   // the handler, and a test calls the handler with none).
   // D490: one that brings the partner back by itself (a task, a card) and didn't refuse keeps a [[later]].
+  // D312: these tools act in this session's turn, for this partner. The default registers its own on
+  // the shared hub, so another partner that has no such tool (its view lacks the port) would be
+  // listed the default's, and its call would run on the default's turn and land as the default's.
+  const another = (ctx: { role: string; persona?: string } | undefined): boolean => ctx?.role === "partner" && !!ctx.persona && ctx.persona !== core.persona.id;
   const acted = (name: string, h: ToolHandler): ToolHandler => async (a, ctx) => {
+    if (another(ctx)) return { ok: false, error: `${name} is another partner's tool: you can't use it yet, and asking the user to say it again won't help. Say so in one short line.` };
     const t = ctx?.role === "partner" ? turn : null;
     if (t) t.tooled = true;
     const out = await h(a, ctx);
@@ -3114,8 +3299,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     return out;
   };
   const tools: Pick<typeof core.mcp, "register" | "registerWhen"> = {
-    register: (role, name, description, schema, h) => core.mcp.register(role, name, description, schema, acted(name, h)),
-    ...(core.mcp.registerWhen ? { registerWhen: (role, name, description, schema, h, visible) => core.mcp.registerWhen!(role, name, description, schema, acted(name, h), visible) } : {}),
+    register: (role, name, description, schema, h) =>
+      role === "partner" && core.mcp.registerWhen
+        ? core.mcp.registerWhen(role, name, description, schema, acted(name, h), (ctx) => !another(ctx))
+        : core.mcp.register(role, name, description, schema, acted(name, h)),
+    ...(core.mcp.registerWhen ? { registerWhen: (role, name, description, schema, h, visible) => core.mcp.registerWhen!(role, name, description, schema, acted(name, h), (ctx) => !another(ctx) && visible(ctx)) } : {}),
   };
   let groupChain: Promise<void> = Promise.resolve(); // D360: grouped task_opens, one at a time
   /**
@@ -3208,7 +3396,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       type: "object",
       properties: {
         asks: { type: "array", items: { type: "string" }, description: "Set it whenever the message asks for two or more separate things (even when each gets its own task): the ones THIS task does, each in the user's own short words; the app lists them under the message and ticks each off. One goal told in several clauses is not several things." },
-        group: { type: "string", description: "When the user lists separate parts to do in turn (\"先…然后…最后…\", \"一件做完再做下一件\"): one task per part, one short name on every part, written first. Parts in the same repo or folder run one after another, each from the one before's branch (Ducter holds the later ones): open every part now, in order." },
+        group: { type: "string", description: "When the user lists separate parts to do in turn (\"先…然后…最后…\", \"一件做完再做下一件\"): one task per part, one short name on every part, written first. Parts in the same repo or folder run one after another, each from the one before's branch (Ducter holds the later ones): open every part now, in order. Or the exact name of one of the user's own groups (under <tasks>) when this new task is plainly more of its subject, not just the same repo." },
         title: { type: "string", description: "A whole short title in the user's language (about 24 Han characters or 48 letters), naming the work; never a sentence cut off mid-clause" },
         kind: {
           type: "string",
@@ -3274,6 +3462,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D462: the same call twice in one turn (Codex, live in the eval: two identical task_opens,
       // two tasks on one branch) opens one task; the second gets the first's answer.
       const t0 = turn;
+      let handledCounted = false;
+      const markHandled = () => {
+        if (!handledCounted && t0) {
+          handledCounted = true;
+          t0.opensHandled++;
+        }
+      };
       const sig = t0 && typeof raw0?.title === "string" ? JSON.stringify([raw0.title, raw0.place ?? null, raw0.brief ?? null]) : "";
       // One that was refused (D373's ask back, a missing brief) runs again: calling it again is the answer.
       const prev = sig ? t0!.openSigs?.get(sig) : undefined;
@@ -3281,7 +3476,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       if (sig) (t0!.openSigs ??= new Map()).set(sig, new Promise((r) => (done = r)));
       const dup = prev ? await prev : undefined;
       if ((dup as { ok?: unknown } | undefined)?.ok === true) {
-        t0!.opensHandled++;
+        markHandled();
         done(dup);
         return { ...(dup as object), note: "The same task_open already ran this turn: the task is open once. Don't call it again." };
       }
@@ -3352,7 +3547,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const again = t?.carried && carriedTask(t.carried, args.title, true);
       if (again) {
         (t!.pending = null), (t!.pendingList = undefined);
-        t!.opensHandled++;
+        markHandled();
         if (again.unbound) {
           const jobId = again.jobId ?? newId("job");
           jobs.set(again.taskId, { jobId, title: again.title, replyTo: replyToFor(t!), state: "running" });
@@ -3369,7 +3564,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const f = followsFinished(t);
         if (f) {
           t.openWeighed = true;
-          t.opensHandled++;
+          markHandled();
           const early = t.early.find((e) => !e.used);
           if (early) {
             early.used = true;
@@ -3392,7 +3587,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const weigh = !run && !t.autoWeighed ? autoRuns() : [];
         if (run || weigh.length) {
           t.autoWeighed = true;
-          t.opensHandled++;
+          markHandled();
           const early = t.early.find((e) => !e.used);
           if (early) {
             early.used = true;
@@ -3477,9 +3672,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D360: one part of a split: joined to its group; a later part in the same folder is held in line.
       const groupName = typeof raw.group === "string" ? raw.group.trim().slice(0, 40) : "";
       const groups = (core as { taskGroups?: TaskGroupsPort }).taskGroups;
+      // D966 (3): a group the user made in Tasks: this one task is filed into it (one quiet line with 撤销
+      // there), never a split's part: it opens and acks like any task.
+      const mine = !!groupName && groups?.named(core.persona.id, groupName)?.by === "you";
       const note = forOriginal
         ? `Task opened. Ducter already told ${forOriginal.agent ?? forOriginal.from ?? "the agent that asked"} it is taken; don't reply to it now. When the task reports, you'll be told to send the outcome.`
-        : groupName && groups
+        : groupName && groups && !mine
           ? GROUP_NOTE
           : OPENED_NOTE;
       const joinGroup = (taskId: string) => {
@@ -3511,7 +3709,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // Opened from the streamed head already (D120): this call only brings its brief.
         early.used = true;
         t.unboundAck = null;
-        t.opensHandled++;
+        markHandled();
         jobId = early.jobId;
         const card = await early.card;
         // The needs too: they pick the computer and the agent, and say which tools the session
@@ -3536,7 +3734,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         }
         early.brief.reject(new Error("the call names another place, agent or needs")); // dropped; opened below instead
       } else if (t) {
-        const isolated = !askWords.length && !groupName;
+        const isolated = !askWords.length && (!groupName || mine);
         let ack = reclaimFailedOpen(t, args.title, false) ?? claimAck(t);
         if (!ack && !t.openAcked) {
           // The MCP call can overtake the streamed text; give the stream a moment.
@@ -3547,13 +3745,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           }
         }
         if (!ack) ack = reclaimFailedOpen(t, args.title, isolated);
-        const later = !!groupName && !!groups?.named(core.persona.id, groupName);
+        const later = !!groupName && !mine && !!groups?.named(core.persona.id, groupName);
         if (!ack && later) ack = { jobId: newId("job") } as NonNullable<typeof ack>;
         // D512: the turn's ack is out (a parallel open): this one says nothing of its own.
         if (!ack) ack = openLine(t, args.title);
         t.openAcked = true;
         t.unboundAck = null;
-        t.opensHandled++;
+        markHandled();
         jobId = ack.jobId;
       } else {
         jobId = newId("job");
@@ -3641,6 +3839,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         })();
         return out;
       } finally {
+        markHandled();
         done(out);
       }
     },
@@ -3717,6 +3916,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // the task's open decision. Every automated wake or watcher news leaves this unset.
         const r = await runner.send(args.taskId, redactSecrets(args.text, t?.userTexts ?? []) + asksBrief(sendWords), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: true });
         linesUnder(t, args.taskId, sendWords);
+        // D1028: the person's own message started this turn, so this is their work in that task now.
+        if (t?.triggers.some((e) => e.kind === "user_msg" && e.origin === "user") && !core.log.read({ stream: `task:${args.taskId}`, kinds: ["task_owner"], limit: 1 }).length)
+          core.log.append({ stream: `task:${args.taskId}`, origin: "partner", kind: "task_owner", body: { taskId: args.taskId, owner: "person" } } as never);
         // D939 (D), D934: an Auto's run taken up again: its next outcome goes into its thread again.
         if (was && FINISHED.has(was)) core.channelDoor?.reopened?.(args.taskId);
         // D598: work handed to a helper, joined to the helper's task already on it: that task took it (its claim goes back).
@@ -3850,7 +4052,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "keep_make",
-      "Ducter looks after something from now on, once: a time (\"每周一 9 点给我周报\", a fare each morning) or an address their other agents hand one kind of work to (a helper: issues, mail, PRs; a \"loop agent\" in Bridge), or both. The user sees it under Auto. On at once: rounds only read and draft, anything outward waits for their Go. title (short, their language), said (their words, verbatim), brief (what each round does, self-contained), at/address, until (the goal that ends it), speaks (when it speaks), in their words. pr: owner/repo#n if about one PR or issue (one already on it is returned). Then one short line, 好，我来照看：… / Done, I'll look after it: …; its card shows the rest.",
+      "Ducter looks after something from now on, once: a clock (\"每周一 9 点给我周报\"), a rhythm (\"每 30 分钟一轮\": minutes or hours, window for its hours; \"一轮做完隔 30 分钟\": after), or an address their agents hand one kind of work to (a helper; a \"loop agent\" in Bridge), or address and clock. The wake is how often it works; a report time is speaks. Under Auto, on at once: rounds only read and draft, anything outward waits for their Go. title (short, their language), said (verbatim), brief (each round, self-contained), at/address, computer (if named), until (its end), speaks, in their words. pr: owner/repo#n if about one PR or issue.",
       {
         type: "object",
         properties: {
@@ -3860,10 +4062,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           at: {
             type: "object",
             description: "when it wakes, on the user's clock",
-            properties: { every: { type: "string", enum: ["day", "weekday", "week", "month", "hours", "once"] }, time: { type: "string", description: "09:00" }, days: { type: "array", items: { type: "number" }, description: "week: 0 = Sunday" }, dayOfMonth: { type: "number" }, hours: { type: "number" }, date: { type: "string", description: "once: 2026-12-01" } },
+            properties: { every: { type: "string", enum: ["day", "weekday", "week", "month", "hours", "minutes", "once"] }, time: { type: "string", description: "09:00" }, days: { type: "array", items: { type: "number" }, description: "week: 0 = Sunday" }, dayOfMonth: { type: "number" }, hours: { type: "number" }, minutes: { type: "number" }, after: { type: "boolean", description: "minutes/hours counted from when each round ends (\"一轮做完隔 30 分钟\"), never while one runs" }, window: { type: "object", description: "09:00–19:00", properties: { from: { type: "string" }, to: { type: "string" } } }, date: { type: "string", description: "once: 2026-12-01" } },
             required: ["every", "time"],
           },
           address: { type: "boolean", description: "their agents hand it work through Bridge; with at, also that clock" },
+          computer: { type: "string", description: "as [devices] names it" },
           at_does: { type: "string", description: "with address and at: that round's work" },
           inbox: { type: "string", description: "with address: the name they gave it (收件地址 expense-claims)" },
           channel: { type: "string", description: "with address: a chat channel they said will feed it" },
@@ -3872,16 +4075,17 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           speaks: { type: "string" },
           pr: { type: "string" },
           reviews: { type: "boolean", description: "rounds review others' pull requests" },
+          writes: { type: "boolean", description: "their words ask its rounds to change code (fix, test, open PRs): it starts reading, and a card asks their Go to change code" },
         },
         required: ["title", "said", "brief"],
       },
-      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown }) => {
+      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; minutes?: number; after?: boolean; window?: { from?: string; to?: string }; date?: string }; computer?: unknown; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown; writes?: unknown }) => {
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
         const at = a.at && typeof a.at === "object" ? a.at : undefined;
         const address = a.address === true || a.address === "true";
         if (!at && !address) return { ok: false, error: "Give at (when it wakes) or address: true (their agents hand it work)." };
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-        const time = at ? ({ kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? ""), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.dayOfMonth !== undefined ? { dayOfMonth: Number(at.dayOfMonth) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}), ...(at.date ? { date: String(at.date) } : {}) } as const) : undefined;
+        const time = at ? ({ kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? (at.after === true ? "00:00" : "")), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.dayOfMonth !== undefined ? { dayOfMonth: Number(at.dayOfMonth) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}), ...(at.minutes !== undefined ? { minutes: Number(at.minutes) } : {}), ...(at.after === true ? { after: true } : {}), ...(at.window?.from && at.window?.to ? { window: { from: String(at.window.from), to: String(at.window.to) } } : {}), ...(at.date ? { date: String(at.date) } : {}) } as const) : undefined;
         const r = await keeps.make({
           title: str(a.title),
           said: str(a.said),
@@ -3891,6 +4095,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(address && time && str(a.at_does) ? { atDoes: str(a.at_does) } : {}),
           ...(str(a.until) ? { until: str(a.until) } : {}),
           ...(str(a.speaks) ? { speaks: str(a.speaks) } : {}),
+          ...(str(a.computer) ? { computer: str(a.computer) } : {}),
           lookNow: a.look_now === true || a.look_now === "true",
           ...(str(a.pr) ? { pr: str(a.pr) } : {}),
           // D887: the address name they said, and a channel they said will feed it.
@@ -3911,7 +4116,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const where = !addr ? "" : chan ? ` Its address is "${addr}". Once they hand ${chan} to it, people there @-mention it to hand it work, and every reply in a thread it was called into reaches it (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that @-mentioning it in ${chan} hands it work, not how agents find it.` : ` Their agents find it in Nowledge Mem as "${addr}" and hand it work there (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that their agents hand it work there.`;
         // D892: one Auto, both wakes: the person hears it as one thing.
         const two = r.card.also ? ` The same Auto also wakes on its own times (${r.card.also.when}) for that timed work; both are on its one card: no second one.` : "";
-        return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where}${two} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, and nothing the card already shows.` };
+        // D1027: rounds that change code are the person's Go: the card asks it now, beside the receipt.
+        const asksWrites = a.writes === true && r.keep.from.kind === "routine" ? await keeps.change(r.keep.keepId, { writes: true }, { by: "partner" }) : undefined;
+        const writesNote = asksWrites?.ok && asksWrites.asked ? " Its rounds only read until they tap Let it on the card asking whether it may change code: say so in the same line, never that it already changes code." : "";
+        // D1043: the one line says what will actually happen, so a shape that isn't what they meant is seen at once.
+        const next = r.card.next ? ` Its next round: ${r.card.next} (say it in their zone, as a time).` : "";
+        const ran = r.card.where ? ` It runs on ${r.card.where}.` : "";
+        return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where}${two}${next}${ran} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, that says what will actually happen: when its next round runs, how often after that, and where it reports. If that isn't what they asked for (a rhythm made a clock, a report time made the wake), fix it with keep_change before you say anything.${writesNote}` };
       },
     );
   }
@@ -3936,7 +4147,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "app",
-      "Make or change one of the user's own small apps: one HTML file Ducter keeps in their 你的小应用 / Your apps; they reopen it on any device. Only when they ask for an app, tracker, tool or page to keep (a one-off answer stays a table or list). New: name + html + icon + summary. Change: id + edits [{find, replace}] (exact text; read: true first if unsure) or the whole html. data puts values into its storage (a new one, or when they ask you to fill it). remove: only when they say to delete it, and then at once, with no card (they said it). It opens filled: what they just told you and what you know (a trip on their calendar, what you booked or paid for, a task's numbers) goes into data in the same call (never into the file; it reads them with ducter.get), items you knew with from (\"你的预订\"); name it for that (\"北京出差 11/20–21\"); note one short line of what you filled in. Answer first: the k-sum on top holds the one thing they'd open it for (the total, what's left, the streak), k-sum-next the next thing; then their items; adding last, folded: <details class=\"k-add\"><summary>记一笔</summary>…</details>. The file: inline CSS and JS only, nothing from the internet (no CDN, fetch or URLs), no alert/confirm/localStorage. ducter.get(key) / ducter.set(key, value) (JSON, the same on every device), ducter.onChange(fn); ducter.ask(text) returns your answer as a Promise, only on the user's tap; ducter.summary(text) on every change: its shelf line (\"3 笔，合计 ¥1,698\"). Draw with Ducter's kit, never the system's select, number, date or time input: <main class=\"k-app\">, k-sum (k-sum-label, k-sum-value, k-sum-sub), k-h, k-card, k-list > k-row (k-row-main, k-row-sub, k-row-value), k-chips > button.k-chip[aria-pressed] (a longer list: select.k-select), input.k-num inputmode=decimal, k-field > label + input.k-input, k-btn / k-btn primary, k-from, k-empty (once: what will list there). Nothing known: the k-sum still says what it will show (<span class=\"k-sum-value k-none\">还没记</span>, never a 0; k-sum-sub what shows there); each fact its own element, never joined with ·; no delete button on every row (tap a row to change or remove it); colours var(--d-bg|card|sunken|ink|soft|muted|line|accent|good|bad). 360px wide first; the user's language. Before making one, read [apps]: if one already shows the same thing (same purpose, same task or Keep), change or extend that app instead of making a second. task: a repeating task that fills it each round; keep: a Keep's id from [keeps] whose rounds fill it (a helper's work, a review loop); make the app as above (name and html) with task or keep set. snapshot: true when it shows a task's or a Keep's work that is NOT given to it: it says 截至 the time it was read, and your line says plainly it is a snapshot, not kept current.",
+      "Make or change one of the user's own mini apps (小应用): one HTML file Ducter keeps in their 你的小应用 / Your mini apps; they reopen it on any device. Only when they ask for an app, tracker, board, tool or page to keep (a one-off answer stays a table or list). guide: true first, once a turn, for how to build one well: a tracker of their own things or a board of things out there, Ducter's kit, reads. New: name + html + icon + summary. Change: id + edits [{find, replace}] (exact text; read: true first if unsure) or the whole html. data puts values into its storage. remove: only when they say to delete it, and then at once, with no card (they said it). It opens filled: what they just told you and what you know (a trip on their calendar, what you booked, a task's numbers) goes into data in the same call (never into the file), items you knew with from (\"你的预订\"); name it for that (\"北京出差 11/20–21\"); note one short line of what you filled in. Your line after: one sentence, made and what you filled in (or, with reads, that it shows them once they tap 让它读), never its features. reads: what it reads live through Ducter by name (ducter.read): github (path, a GET of the API), web (url), mem (query), ducter (what: tasks|autos); a card asks their Go the first time. Links open in their browser. If [apps] already has one for the same purpose, task or Keep, change that one. task: a repeating task that fills it each round; keep: a Keep from [keeps] whose rounds fill it. snapshot: true when it shows a task's or a Keep's work NOT given to it: it says 截至 the time it was read, and your line says it is a snapshot. updates: a new app about what changes out in the world that no read reaches gets updates in the same call (at: one wake; brief: what each look reads, the keys it writes); it updates itself quietly, first look now. Never for what only they change.",
       {
         type: "object",
         properties: {
@@ -3946,6 +4157,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           edits: { type: "array", items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" } }, required: ["find", "replace"] } },
           data: jsonText("Keys to put into its storage (null deletes one)"),
           read: { type: "boolean", description: "Get its file and data back" },
+          guide: { type: "boolean", description: "How to build one well" },
+          reads: { type: "array", items: { type: "object", properties: { name: { type: "string" }, kind: { type: "string", enum: ["github", "web", "mem", "ducter"] }, path: { type: "string" }, url: { type: "string" }, query: { type: "string" }, what: { type: "string", enum: ["tasks", "autos"] } }, required: ["name", "kind"] } },
           icon: { type: "string", enum: [...APP_ICONS], description: "Its mark, by what it's about" },
           summary: { type: "string", description: "Its shelf line, when you fill it" },
           remove: { type: "boolean" },
@@ -3954,16 +4167,36 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           task: { type: "string", description: "Its id from [tasks]" },
           keep: { type: "string", description: "A Keep's id from [keeps] whose rounds fill it (never with task)" },
           snapshot: { type: "boolean", description: "It shows a task's or Keep's work but is not given to it: a snapshot as of now, never kept current" },
+          updates: {
+            type: "object",
+            properties: {
+              at: { type: "object", properties: { every: { type: "string", enum: ["day", "weekday", "week", "hours"] }, time: { type: "string" }, days: { type: "array", items: { type: "number" } }, hours: { type: "number" } }, required: ["every", "time"] },
+              brief: { type: "string" },
+            },
+            required: ["at", "brief"],
+          },
         },
       },
-      async (a: { id?: unknown; name?: unknown; html?: unknown; edits?: unknown; data?: unknown; read?: unknown; note?: unknown; task?: unknown; keep?: unknown; snapshot?: unknown; icon?: unknown; summary?: unknown; remove?: unknown; shelf?: unknown }) => {
+      async (a: { id?: unknown; name?: unknown; html?: unknown; edits?: unknown; data?: unknown; read?: unknown; guide?: unknown; reads?: unknown; note?: unknown; task?: unknown; keep?: unknown; snapshot?: unknown; icon?: unknown; summary?: unknown; remove?: unknown; shelf?: unknown; updates?: unknown }) => {
         const t = turn;
         if (!t || bridgeOnly(t)) return { ok: false, error: "Only when the user asks, in this turn." };
+        // D1044: how to build one well, asked for once a turn.
+        if (a.guide === true && !a.html && !a.edits && !a.id) return { ok: true, guide: APP_GUIDE };
+        // D1044: its reads, read again here (the model's word is never trusted as is).
+        const readsIn = a.reads === undefined ? undefined : appReads(a.reads);
+        if (readsIn && !readsIn.ok) return { ok: false, error: `reads: ${readsIn.error}` };
+        // D1044: its reads kept with it; a card asks the person's Go for a new list (once per list).
+        const applyReads = (appId: string): string | undefined => {
+          if (!readsIn?.ok) return undefined;
+          apps.set?.(appId, { reads: readsIn.reads });
+          core.appReads?.consider(appId);
+          return readsIn.reads.length && core.appReads?.waiting(appId) ? "A card asks their Go for what it reads; until then each read answers why \"waiting\" (the page says so). Your line says it reads them once they tap Let it read." : undefined;
+        };
         // D410: "我的小应用在哪": the shelf's card under one short line.
         if (a.shelf === true && !a.id && a.html === undefined) {
           t.appShelf = true;
           const n = apps.list(core.persona.id).length;
-          return { ok: true, apps: n, say: n ? "Then one short line (they're all in 你的小应用 / Your apps, at the top); its card opens it. Never list them all." : "They have none yet: one short line that 你的小应用 / Your apps is at the top and offer to make one for what they're doing now." };
+          return { ok: true, apps: n, say: n ? "Then one short line (they're all in 你的小应用 / Your mini apps, at the top); its card opens it. Never list them all." : "They have none yet: one short line that 你的小应用 / Your apps is at the top and offer to make one for what they're doing now." };
         }
         const persona = core.persona.id;
         const id = typeof a.id === "string" ? a.id.trim() : "";
@@ -4001,11 +4234,45 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         if (keepId && !keep) return { ok: false, error: `No Keep ${keepId}: use an id from [keeps].` };
         if (keep && task) return { ok: false, error: "Give the app to the task or the Keep, not both." };
         if (keep && !own(t)) return { ok: false, error: "Only the user's own words give an app to a Keep." };
+        // D1013: updates make its own Keep: a new app only, on the person's own words, never with task or keep.
+        // Some model families send an object argument as JSON text (D479): read it either way.
+        let u0: unknown = a.updates;
+        if (typeof u0 === "string" && u0.trim().startsWith("{")) {
+          try {
+            u0 = JSON.parse(u0);
+          } catch {
+            return { ok: false, error: "updates: give an object { at: { every, time }, brief }." };
+          }
+        }
+        const updates = u0 && typeof u0 === "object" ? (u0 as { at?: { every?: string; time?: string; days?: number[]; hours?: number }; brief?: unknown }) : undefined;
+        if (updates) {
+          if (m) return { ok: false, error: "updates is for a new app; an app already kept current changes by its Keep (keep_change)." };
+          if (task || keep) return { ok: false, error: "updates makes its own Keep: give updates, or task / keep, not both." };
+          if (!own(t)) return { ok: false, error: "Only the user's own words make an app keep itself current." };
+          if (!core.keeps) return { ok: false, error: "This home can't look after things on its own: make the app without updates and say it's a snapshot." };
+          if (!updates.at?.every || !updates.at.time || typeof updates.brief !== "string" || !updates.brief.trim()) return { ok: false, error: "updates needs at (every, time) and brief." };
+        }
         if (a.read === true) {
           if (!m) return { ok: false, error: "read needs an id." };
           const h = apps.html(m.id) ?? "";
           const d = JSON.stringify(apps.data(m.id));
           return { ok: true, id: m.id, name: m.name, version: m.version, html: h.length > 60_000 ? h.slice(0, 60_000) + "\n<!-- … clipped -->" : h, data: d.length > 8_000 ? d.slice(0, 8_000) + "…" : d };
+        }
+        async function ownKeep(app: AppMeta, u: NonNullable<typeof updates>, said: string): Promise<{ ok: true; when: string } | { ok: false; error: string }> {
+          const at = u.at!;
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+          const time = { kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? ""), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}) } as const;
+          const r = await core.keeps!.make({
+            title: app.name,
+            said: said || app.name,
+            brief: `${String(u.brief).trim()}\nWrite what you find into the app 「${app.name}」 with app_data, once a look; say nothing to the person unless something there needs them.`,
+            wake: { at: time },
+            speaks: "only when something needs them",
+            lookNow: true,
+          });
+          if (!r.ok) return { ok: false, error: r.error };
+          apps.giveKeep?.(app.id, { id: r.keep.keepId, title: r.keep.title, own: true });
+          return { ok: true, when: r.card.when ?? "" };
         }
         if (!m) {
           if (html === undefined) return { ok: false, error: "A new app needs name and html." };
@@ -4013,9 +4280,14 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           const r = apps.make(persona, { name: typeof a.name === "string" ? a.name : "", html, ...(ask ? { ask: (ask.body as Bodies["user_msg"]).text } : {}), ...(note ? { note } : {}), ...(task ? { task: { id: task.taskId, title: task.title } } : {}), ...(keep ? { keep: { id: keep.keepId, title: keep.title } } : {}), ...(a.snapshot === true ? { snapshot: true as const } : {}), ...(seed ? { data: seed } : {}), ...(summary ? { summary } : {}), ...(icon ? { icon } : {}) });
           if (!r.ok) return { ok: false, error: r.error };
           card(t, r.app, "made");
+          const readsNote = applyReads(r.app.id);
+          // D1013: it keeps itself current: its own Keep, made with it, whose rounds fill its data.
+          const fresh = updates ? await ownKeep(r.app, updates, ask ? (ask.body as Bodies["user_msg"]).text : "") : undefined;
           // D422: its tile needs its mark and its line from the start (the shelf shows both).
-          const lint = [...appLint(html), ...(icon ? [] : ["no icon: call again with this id and icon, the mark for what it's about"]), ...(summary || /ducter\.summary\(/.test(html) ? [] : ["no shelf line: call ducter.summary(...) on every change in the file, or give summary"])];
-          return { ok: true, id: r.app.id, ...(r.lifted ? { inData: r.lifted, inDataNote: "The lists you wrote into the file are in its data now under these keys; the file reads them with ducter.get. Fill or change them with data." } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits before you say it's ready. " : "") + (seed ? "Your line says what you already filled in and from where (\"做好了，11/20 的高铁和两晚酒店已经从你的预订里填进去了。\"). " : "It is empty. If you already know things for it (a trip this conversation booked or its calendar has, its costs and dates; a task's numbers), first call again with this id: data (each item with from) and a name for that, then say what you filled in. ") + after };
+          // D990: the bar: the file's rules, then the page itself as a device opens it (it runs, fits, shows its data).
+          const seen = (await apps.check?.(r.app.id, { lang: userLang() ?? "en" })) ?? [];
+          const lint = [...appLint(html), ...seen, ...(icon ? [] : ["no icon: call again with this id and icon, the mark for what it's about"]), ...(summary || /ducter\.summary\(/.test(html) ? [] : ["no shelf line: call ducter.summary(...) on every change in the file, or give summary"])];
+          return { ok: true, id: r.app.id, ...(readsNote ? { readsNote } : {}), ...(fresh ? (fresh.ok ? { updates: fresh.when, updatesNote: `True now: it updates itself ${fresh.when}, and its first look is already running as its own task (open none for it). Your line says both, in your words: when it updates (${fresh.when}) and that the first look is running now. Nothing else: never that it waits for the next time, how long the look takes, that the facts can't be looked up, what it will list, or a question about their words.` } : { updatesFailed: `It was made, but keeping it current didn't take: ${fresh.error} Say it's made and that it doesn't update by itself yet.` }) : {}), ...(r.lifted ? { inData: r.lifted, inDataNote: "The lists you wrote into the file are in its data now under these keys; the file reads them with ducter.get. Fill or change them with data." } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits before you say it's ready. " : "") + (seed ? "Your line says what you already filled in and from where (\"做好了，11/20 的高铁和两晚酒店已经从你的预订里填进去了。\"). " : fresh?.ok ? "" : "It is empty. If you already know things for it (a trip this conversation booked or its calendar has, its costs and dates; a task's numbers), first call again with this id: data (each item with from) and a name for that, then say what you filled in. ") + after };
         }
         let changed: AppMeta | undefined;
         let lifted: string[] | undefined;
@@ -4041,9 +4313,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         }
         if (summary) apps.summarize?.(m.id, summary);
         if (icon && icon !== m.icon) apps.set?.(m.id, { icon });
-        if (!changed && !put.length && !task && !keep && !summary && !icon) return { ok: false, error: "Nothing to do: give html, edits, data, a new name, task, keep or read: true." };
-        const lint = changed ? appLint(apps.html(m.id) ?? "") : [];
-        return { ok: true, id: m.id, ...(changed ? { version: changed.version } : {}), ...(put.length ? { put } : {}), ...(lifted ? { inData: lifted } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits. " : "") + after };
+        const readsNote = applyReads(m.id);
+        if (!changed && !put.length && !task && !keep && !summary && !icon && !readsIn) return { ok: false, error: "Nothing to do: give html, edits, data, reads, a new name, task, keep or read: true." };
+        // D990: a changed file, or new data, is checked again as a device opens it.
+        const seen = changed || (put.length && own(t)) ? ((await apps.check?.(m.id, { lang: userLang() ?? "en" })) ?? []) : [];
+        const lint = [...(changed ? appLint(apps.html(m.id) ?? "") : []), ...seen];
+        return { ok: true, id: m.id, ...(readsNote ? { readsNote } : {}), ...(changed ? { version: changed.version } : {}), ...(put.length ? { put } : {}), ...(lifted ? { inData: lifted } : {}), ...(lint.length ? { fix: lint } : {}), say: (lint.length ? "Fix these with edits. " : "") + after };
       },
     );
   }
@@ -4795,7 +5070,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       }
       // D340: a card whose Go deletes or wipes something is never reversible and never goes by itself
       // (research/124: 「要把它自己加的 README.md 和 NOTES.md 删掉吗？」 defaulted to 「好，删掉」).
+      // D984: nor a default on a card whose Go would reach other people (a push, a PR, a post, a
+      // comment, a reply, a merge, an e-mail): the partner's own ask has no second look, so it
+      // waits for the person. It keeps its buttons (cardPolicy), it just never goes by itself.
       const reversible = asker || destructiveChoice(args.question, args.goLabel) ? false : Boolean(args.reversible);
+      const outward = outwardChoice(args.question, args.goLabel);
       const body: Bodies["decision"] = {
         decisionId: newId("d"),
         // The question states the choice; a default written into it contradicts the card's
@@ -4804,7 +5083,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         goLabel: args.goLabel.trim(),
         // D67 (2): every reversible ask has a default and a time, so reversible means Go unless
         // the model explicitly chose hold (an omitted default waited forever on Hold).
-        defaultOption: reversible && args.default !== "hold" ? "go" : "hold",
+        defaultOption: reversible && !outward && args.default !== "hold" ? "go" : "hold",
         reversible,
         ...(asker ? { asker } : {}),
       };
@@ -5067,6 +5346,26 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const from = (said.at(-1)!.body as Bodies["user_msg"]).via;
         const via = from && from !== "share" ? from : undefined;
         return talk.change({ id, ...(typeof a.value === "string" || typeof a.value === "number" ? { value: String(a.value) } : {}), persona: core.persona.id, ...(turn.replyTo !== undefined ? { replyTo: turn.replyTo } : {}), ...(via ? { via } : {}) });
+      },
+    );
+  }
+
+  // ---------- D1073 (#782): a rule dropped because the person said so ----------
+  // Their own words this turn are the go (like setting_change): gone at once with Undo under the
+  // line. A never-rule loosens a limit they set, so core makes it a card. Code checks only that the
+  // person spoke this turn; which rules they meant is the model's to judge from rule_list.
+  if (core.settingTalk) {
+    const talk = core.settingTalk;
+    tools.register(
+      "partner",
+      "rule_remove",
+      'Drop rules from Your rules because the user said so in their own words this turn ("那条后端给 Codex 的不要了", "把重复的那几条合成一条"). rule_list first; ids from it. Gone at once with Undo under your line; a "never" rule becomes a card they tap. To change a rule: rule_save the new one, rule_remove the old. Then one short line.',
+      { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+      async (a: { ids?: unknown }) => {
+        const said = turn?.triggers.filter((e) => e.kind === "user_msg" && e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded) ?? [];
+        if (!turn || !said.length) return { ok: false, error: "Only the user drops their rules, in their own words this turn. Nothing changed." };
+        const ids = Array.isArray(a?.ids) ? a.ids.map(String) : typeof a?.ids === "string" ? [a.ids] : [];
+        return talk.removeRules({ ids, persona: core.persona.id, ...(turn.replyTo !== undefined ? { replyTo: turn.replyTo } : {}) });
       },
     );
   }
@@ -7193,9 +7492,33 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     troubleSaid = code;
     core.settings?.setBridgeTrouble?.(code ? { code } : undefined);
   };
+  /**
+   * D997 (mem#13434): each reader whose inbox reads keep failing ("" the partner's own, else a
+   * helper's id): since when, and the CLI's last words. On hel a hot journal in nmem's context
+   * database failed every read for 30 hours, a helper's silently: a handoff to the PR Babysitter
+   * sat unread and nobody was told. Past READ_FAILING_MS it is said on Settings' Bridge row and in
+   * the journal once; the next read that works clears it. Mem's state is never touched from here.
+   */
+  const readFailing = new Map<string, { since: number; words: string; said?: boolean }>();
+  const noteRead = (who: string, ok: boolean, words?: string) => {
+    const was = readFailing.get(who);
+    if (ok) {
+      readFailing.delete(who);
+      if (was?.said) console.error(`[bridge] ${who || "the partner"}: its inbox reads again`);
+      return;
+    }
+    const f = was ?? { since: now(), words: "" };
+    f.words = (words ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    readFailing.set(who, f);
+    if (!f.said && now() - f.since >= READ_FAILING_MS) {
+      f.said = true;
+      console.error(`[bridge] ${who || "the partner"}: no inbox read has worked since ${new Date(f.since).toISOString()}: ${f.words || "nmem said nothing"}`);
+    }
+  };
+  const failingTrouble = (): string | undefined => ([...readFailing.values()].some((f) => f.said) ? "read_failed" : undefined);
   const setStuck = (code: string | undefined, partly?: string) => {
     stuck = code;
-    sayTrouble(code ?? partly);
+    sayTrouble(code ?? partly ?? failingTrouble());
   };
   /** D333: while bridge_check reads, what arrives is collected for that turn instead of waking one. */
   let absorbing: LogEvent[] | null = null;
@@ -7375,7 +7698,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const followMsgs = [...heardByFollow.splice(0), ...(await followTaskReplies())];
       const known = new Set([...loggedBridge().filter((e) => e.body.direction === "in" && !mutedThenHeard(e.body, peers)).map((e) => e.body.messageId), ...start.skip]);
       const forInbox = new Set([...known, ...followMsgs.map((m) => m.messageId)]);
-      const r = await bridge.check(forInbox);
+      const r = await bridge.check(forInbox).catch((err): Awaited<ReturnType<BridgeClient["check"]>> => ({ ok: false, reason: "unavailable", message: String(err) }));
+      noteRead("", r.ok, r.ok ? undefined : r.message);
       if (!r.ok) setStuck(r.stuck ? r.code : undefined);
       if (!r.ok || closed) return 0;
       inboxReadAt = now();
@@ -7393,12 +7717,16 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D494: mail to the person's helpers, read with each one's own context (Mem's identity inbox).
       const helperMail: (BridgeMessage & { helper: string })[] = [];
       for (const h of core.helpers?.listening() ?? []) {
-        const hr = await clientFor(h.id)?.check(known).catch(() => undefined);
+        const c = clientFor(h.id);
+        const hr = c ? await c.check(known).catch((err): Awaited<ReturnType<BridgeClient["check"]>> => ({ ok: false, reason: "unavailable", message: String(err) })) : undefined;
+        // D997: a helper's failed read is counted like the partner's own, never dropped unseen.
+        if (hr) noteRead(h.id, hr.ok, hr.ok ? undefined : hr.message);
         if (hr?.ok) for (const m of hr.messages) helperMail.push({ ...m, helper: h.id });
         // D604: where it receives, as Mem's identity inbox read it just now: a fact for [helpers] and its sheet.
         if (hr?.ok && hr.receives?.length) core.helpers?.setSpaces?.(h.id, hr.receives);
         if (hr?.ok) noteReceipts(hr.receipts); // D619: a helper's replies carry receipts too
       }
+      sayTrouble(stuck ?? r.stuckIn?.code ?? failingTrouble()); // D997: a helper's inbox that keeps failing is said too
       let n = 0;
       // D418: the very first message any agent sent this persona carries the one-time note (a client's
       // window of the Log can't tell which is first: on hel it said 「第一次」 a week after the first).

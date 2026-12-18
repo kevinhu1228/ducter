@@ -42,18 +42,21 @@ func (a *App) workWords(w Work) string {
 	return s
 }
 
-// stepItems draws a stretch of steps (D530): its rows, a run of file reads
-// as one; past stepTail, the last ones under "前面还有 n 步", which opens
-// the rest in place. The live stretch's last step is its own row.
+// stepItems draws a stretch of steps (D530, D1037). What the person reads is the agent's words
+// and its thinking; the tools between are how it got there. So each run of two or more steps
+// between them is one quiet line in words ("看了 9 个文件，跑了 2 条命令") that opens in place,
+// folded by default, finished turns and the live one alike. A thought, a failure (said in words)
+// and the live step (present tense, the spinner and its clock) always stand as their own rows.
 func (a *App) stepItems(c *ui.Context, task *store.Task, b *Block) {
-	t := a.T
 	items := itemsOf(b.Lines)
+	var live *Item
 	if b.Live && len(items) > 0 {
 		// The live step stands alone, even out of a run of reads.
-		if last := &items[len(items)-1]; last.K == "files" {
+		last := items[len(items)-1]
+		items = items[:len(items)-1]
+		if last.K == "files" {
 			r := last.Rows[len(last.Rows)-1]
 			rest := last.Rows[:len(last.Rows)-1]
-			items = items[:len(items)-1]
 			if len(rest) >= 2 {
 				items = append(items, Item{K: "files", Seq: rest[0].Seq, Rows: rest})
 			} else {
@@ -62,44 +65,122 @@ func (a *App) stepItems(c *ui.Context, task *store.Task, b *Block) {
 					items = append(items, Item{K: "row", Row: &x})
 				}
 			}
-			items = append(items, Item{K: "row", Row: &r})
+			live = &Item{K: "row", Row: &r}
+		} else {
+			live = &last
 		}
 	}
-	key := fmt.Sprintf("stretch:%s:%d", task.ID, b.Seq)
-	from := 0
-	if len(items) > stepTail && !a.open[key] {
-		from = len(items) - stepTail
+	stands := func(it *Item) bool {
+		return it.K == "row" && (it.Row.Step == nil || it.Row.Outcome == "error")
 	}
 	ui.Column(c.Key("items")).MinWidth(0).Children(func() {
-		if from > 0 {
-			n := 0
-			for _, it := range items[:from] {
-				if it.K == "files" {
-					n += len(it.Rows)
-				} else if it.Row.Step != nil {
-					n += it.Row.N
-				} else {
-					n++
-				}
+		var run []Item
+		flush := func() {
+			if len(run) > 0 {
+				a.stepRun(c, task, b, run)
 			}
-			label := a.L.T("steps.earlier", n)
-			ui.Column(c.Key("earlier")).MinWidth(0).Children(func() {
-				if a.stepLine(c, label, true, false, func(ui.Element) {
-					a.glyph(c, 16, drawMore(t.Faint))
-					uiText(c, label).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
-				}) {
-					a.open[key] = true
-				}
-			})
+			run = nil
 		}
-		for i := from; i < len(items); i++ {
-			it := &items[i]
-			if it.K == "files" {
-				a.filesRow(c.Key(fmt.Sprintf("f%d", it.Seq)), task, it)
+		for i := range items {
+			if stands(&items[i]) {
+				flush()
+				a.stepRow(c.Key(fmt.Sprintf("r%d", items[i].Row.Seq)), task, items[i].Row, false)
 				continue
 			}
-			a.stepRow(c.Key(fmt.Sprintf("r%d", it.Row.Seq)), task, it.Row, b.Live && i == len(items)-1)
+			run = append(run, items[i])
 		}
+		flush()
+		if live != nil {
+			if live.K == "files" {
+				a.filesRow(c.Key(fmt.Sprintf("f%d", live.Seq)), task, live)
+			} else {
+				a.stepRow(c.Key(fmt.Sprintf("r%d", live.Row.Seq)), task, live.Row, true)
+			}
+		}
+	})
+}
+
+// runSteps is how many steps a run holds, and its rows for the tally.
+func runSteps(run []Item) (int, []StepRow) {
+	n := 0
+	var rows []StepRow
+	for _, it := range run {
+		if it.K == "files" {
+			n += len(it.Rows)
+			rows = append(rows, it.Rows...)
+			continue
+		}
+		if it.Row.Step != nil {
+			n += max(it.Row.N, 1)
+			rows = append(rows, *it.Row)
+		}
+	}
+	return n, rows
+}
+
+// runKey is the fold of one run of steps: its task, its stretch and the run's first step.
+func runKey(taskID string, stretch int64, run []Item) string {
+	first := run[0].Seq
+	if run[0].K == "row" {
+		first = run[0].Row.Seq
+	}
+	return fmt.Sprintf("run:%s:%d:%d", taskID, stretch, first)
+}
+
+// stepRun is one run of steps between the agent's words (D1037): a single step as its own row;
+// two or more as one line in words, folded until pressed, its rows under it once open (the last
+// stepTail of a long one, "前面还有 n 步" opening the rest).
+func (a *App) stepRun(c *ui.Context, task *store.Task, b *Block, run []Item) {
+	t := a.T
+	n, rows := runSteps(run)
+	draw := func(it *Item) {
+		if it.K == "files" {
+			a.filesRow(c.Key(fmt.Sprintf("f%d", it.Seq)), task, it)
+		} else {
+			a.stepRow(c.Key(fmt.Sprintf("r%d", it.Row.Seq)), task, it.Row, false)
+		}
+	}
+	if n < 2 || len(rows) == 0 {
+		for i := range run {
+			draw(&run[i])
+		}
+		return
+	}
+	key := runKey(task.ID, b.Seq, run)
+	open := a.open[key]
+	label := a.tallyWords(tallyOf(rows))
+	ui.Column(c.Key(key)).MinWidth(0).Children(func() {
+		if a.stepLine(c, label, true, open, func(ui.Element) {
+			a.glyph(c, 16, drawMore(t.Faint))
+			uiText(c, label).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
+		}) {
+			a.open[key] = !open
+		}
+		if !open {
+			return
+		}
+		from := 0
+		allKey := key + ":all"
+		if len(run) > stepTail && !a.open[allKey] {
+			from = len(run) - stepTail
+		}
+		ui.Column(c.Key("in")).MinWidth(0).Padding(0, 0, 0, 22).Children(func() {
+			if from > 0 {
+				m, _ := runSteps(run[:from])
+				more := a.L.T("steps.earlier", m)
+				ui.Column(c.Key("earlier")).MinWidth(0).Children(func() {
+					if a.stepLine(c, more, true, false, func(ui.Element) {
+						a.glyph(c, 16, drawMore(t.Faint))
+						uiText(c, more).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
+					}) {
+						a.open[allKey] = true
+					}
+				})
+			}
+			for i := from; i < len(run); i++ {
+				draw(&run[i])
+			}
+		})
 	})
 }
 

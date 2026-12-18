@@ -18,7 +18,7 @@
 //      touched. macOS still finds a marked ~/ducter, so an existing folder keeps working (APFS is
 //      usually case-insensitive: ~/ducter and ~/Ducter are then the same folder).
 // Resolving reads only; `ensureDucterFolder` makes it and writes the marker on first use.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, rmSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { expandTilde, type OsPlatform } from "./os-env.ts";
@@ -35,7 +35,7 @@ export const MAC_FALLBACK_NAME = "Ducter-work";
 export const FOLDER_CHOICE_FILE = "folder.json";
 
 /** What may be in a folder Ducter takes as its own without a marker. */
-const SHAPE = new Set(["projects", "worktrees", FOLDER_MARKER, ".DS_Store"]);
+const SHAPE = new Set(["projects", "worktrees", ".worktrees.noindex", FOLDER_MARKER, ".DS_Store"]);
 
 export interface DucterFolderOpts {
   home?: string;
@@ -144,12 +144,91 @@ export function ducterFolder(o: DucterFolderOpts = {}): DucterFolder {
 
 /** D204: where Ducter's clones go on this computer. */
 export const projectsDir = (o: DucterFolderOpts = {}) => join(ducterFolder(o).path, "projects");
-/** D204: where new tasks' working copies go on this computer. */
-export const worktreesDir = (o: DucterFolderOpts = {}) => join(ducterFolder(o).path, "worktrees");
+/**
+ * D1002: on macOS the working copies live in `.worktrees.noindex`: Spotlight skips a folder named
+ * `*.noindex` (VERIFIED with probe folders; a `.metadata_never_index` file is not honored), and the
+ * dot hides it in Finder. `worktrees` beside it is a link to it, the name a person sees and opens.
+ * Elsewhere it is `worktrees` itself.
+ */
+export const WORKTREES_HIDDEN = ".worktrees.noindex";
+export const worktreesName = (platform: string = process.platform) => (platform === "darwin" ? WORKTREES_HIDDEN : "worktrees");
+/** D204: where new tasks' working copies go on this computer (D1002: the real folder, not the link). */
+export const worktreesDir = (o: DucterFolderOpts = {}) => join(ducterFolder(o).path, worktreesName(o.platform ?? process.platform));
+
+/** Nothing in `dir` but empty folders and Finder's `.DS_Store`. */
+function holdsNothing(dir: string): boolean {
+  try {
+    return readdirSync(dir).every((n) => {
+      if (n === ".DS_Store") return true;
+      const p = join(dir, n);
+      const s = lstatSync(p);
+      return s.isDirectory() && holdsNothing(p);
+    });
+  } catch {
+    return false;
+  }
+}
+function removeEmpty(dir: string) {
+  for (const n of readdirSync(dir)) {
+    const p = join(dir, n);
+    if (n === ".DS_Store") rmSync(p, { force: true });
+    else removeEmpty(p);
+  }
+  rmdirSync(dir);
+}
+
+/**
+ * D1002 (macOS): `<folder>/worktrees` made a link to `.worktrees.noindex`. A real `worktrees`
+ * folder from before keeps its tasks where they are (a session is found by its folder) until it
+ * holds nothing, then it becomes the link. Never throws.
+ */
+export function linkWorktrees(folder: string, platform: string = process.platform): void {
+  if (platform !== "darwin") return;
+  const shown = join(folder, "worktrees");
+  try {
+    mkdirSync(join(folder, WORKTREES_HIDDEN), { recursive: true });
+    let s;
+    try {
+      s = lstatSync(shown);
+    } catch {}
+    if (s?.isSymbolicLink()) {
+      if (readlinkSync(shown) === WORKTREES_HIDDEN) return;
+      return; // someone's own link: theirs
+    }
+    if (s?.isDirectory()) {
+      if (!holdsNothing(shown)) return;
+      removeEmpty(shown);
+    } else if (s) return;
+    symlinkSync(WORKTREES_HIDDEN, shown);
+  } catch {}
+}
+
+/** D1002: `path` as a person sees it: under the `worktrees` link rather than `.worktrees.noindex`. */
+export function shownPath(path: string): string {
+  const at = path.indexOf(`${sep}${WORKTREES_HIDDEN}${sep}`);
+  if (at < 0) return path;
+  const folder = path.slice(0, at);
+  try {
+    if (readlinkSync(join(folder, "worktrees")) === WORKTREES_HIDDEN) return join(folder, "worktrees", path.slice(at + WORKTREES_HIDDEN.length + 2));
+  } catch {}
+  return path;
+}
+
+/** D1002: the real folders of working copies in a Ducter folder (the link is not one). */
+export function worktreesRoots(folder: string): string[] {
+  return ["worktrees", WORKTREES_HIDDEN].map((n) => join(folder, n)).filter((p) => {
+    try {
+      return lstatSync(p).isDirectory();
+    } catch {
+      return false;
+    }
+  });
+}
 
 const MARKER_TEXT =
   "This folder is Ducter's: projects/ holds the projects it cloned for you (yours to keep),\n" +
-  "worktrees/ the working copies of its tasks (removed when a task is archived).\n";
+  "worktrees/ the working copies of its tasks (removed when a task is archived).\n" +
+  "On a Mac they live in .worktrees.noindex/ (so Spotlight skips them); worktrees/ is a link to it.\n";
 
 /** D204: the Ducter folder, made (with its marker) if it isn't there yet; its path. */
 export function ensureDucterFolder(o: DucterFolderOpts = {}): string {
@@ -176,7 +255,7 @@ export function worktreesRootOf(worktree: string, dataDir: string, exists: (p: s
   const old = resolve(dataDir, "worktrees");
   if (inside(old, wt)) return old;
   for (let d = dirname(wt); d !== dirname(d); d = dirname(d))
-    if (basename(d) === "worktrees" && inside(d, wt) && exists(join(dirname(d), FOLDER_MARKER))) return d;
+    if ((basename(d) === "worktrees" || basename(d) === WORKTREES_HIDDEN) && inside(d, wt) && exists(join(dirname(d), FOLDER_MARKER))) return d;
   return undefined;
 }
 

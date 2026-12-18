@@ -11,6 +11,7 @@ import type { Bodies } from "@ducter/protocol";
 import type { WorkerLink, WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import { DEVICE_BACK, createOarHarnessPort, createRunner, createWorkerHost, registerTaskTools, rewriteMcp, unreachableReason } from "../src/index.ts";
 import { asleepReason } from "../src/runner.ts";
+import { remoteStartMs, slowOpen, startDeadlineMs } from "../src/open-wait.ts";
 import { createFakeCore, waitFor, type FakeCore } from "./fake-core.ts";
 
 let dir: string;
@@ -740,4 +741,84 @@ test("#363: the person's Go reaches a parked task whose worker is away: it waits
   expect(inputs.at(-1)).not.toContain(DEVICE_BACK);
   expect(core.events.some((e) => e.kind === "task_event" && ((e.body as Bodies["task_event"]).raw as any)?.carried?.includes(go.seq))).toBe(true);
   await runner.dispose();
+});
+
+// research/316: the home closes a session it holds no listener for (D778's orphan close) with a
+// string id; the worker dropped every request whose id wasn't a number, so that session ran on.
+test("the worker closes an orphan session the home names with a string id, and answers it", async () => {
+  const sent: any[] = [];
+  let closed = 0;
+  const session = { id: "thr-1", canSteer: false, busy: () => false, send: async () => {}, interrupt: async () => {}, close: async () => void closed++, events: async function* () { await new Promise(() => {}); } };
+  const harness = { start: async () => session as any, available: async () => [] };
+  const host = createWorkerHost({ dataDir: join(dir, "w3"), harness, mainBase: "http://main", deviceToken: "dvc", send: (f) => sent.push(f) });
+  await host.handle({ t: "req", id: 1, op: "start", args: { key: "k1", spec: { harness: "codex", cwd: dir, mcp: [] } } });
+  expect(host.held()).toEqual(["k1"]);
+  await host.handle({ t: "req", id: "orphan:k1", op: "close", args: { key: "k1" } });
+  expect(closed).toBe(1);
+  expect(host.held()).toEqual([]);
+  expect(sent.find((f) => f.id === "orphan:k1")).toEqual({ t: "res", id: "orphan:k1", ok: true, result: {} });
+});
+
+// D994: a start says its own steps, in this computer's log and back to the home.
+test("a start on the worker logs its steps and durations and sends them back with its answer", async () => {
+  const sent: any[] = [];
+  const lines: string[] = [];
+  let at = 0;
+  const steps = [{ step: "runtime", ms: 12 }, { step: "open (resume)", ms: 521_000 }];
+  const session = { id: "thr-2", canSteer: true, busy: () => false, send: async () => {}, interrupt: async () => {}, close: async () => {}, events: async function* () { await new Promise(() => {}); }, openSteps: steps };
+  const harness = { start: async () => ((at += 521_400), session as any), available: async () => [] };
+  const host = createWorkerHost({ dataDir: join(dir, "w4"), harness, mainBase: "http://main", deviceToken: "dvc", send: (f) => sent.push(f), log: (l) => lines.push(l), now: () => at });
+  await host.handle({ t: "req", id: 7, op: "start", args: { key: "k2", spec: { harness: "codex", cwd: "/w/mem", mcp: [], resumeSessionId: "thr-2" } } });
+  expect(sent.find((f) => f.id === 7).result).toEqual({ sessionId: "thr-2", canSteer: true, steps });
+  expect(lines).toEqual(["session start (codex resume) in /w/mem", "session start (codex resume) took 8 m 41 s: runtime 12 ms, open (resume) 8 m 41 s"]);
+  const failing = createWorkerHost({ dataDir: join(dir, "w5"), harness: { start: async () => ((at += 30_000), Promise.reject(new Error("codex did not answer"))), available: async () => [] }, mainBase: "http://main", deviceToken: "dvc", send: (f) => sent.push(f), log: (l) => lines.push(l), now: () => at });
+  await failing.handle({ t: "req", id: 8, op: "start", args: { key: "k3", spec: { harness: "codex", cwd: "/w/mem", mcp: [] } } });
+  expect(lines.at(-1)).toBe("session start (codex) failed after 30 s: codex did not answer");
+});
+
+// D994: the next slow start explains itself in the task's Log: the home's steps and the
+// worker's own (its runtime, its agent's install, the open), as one raw line no transcript shows.
+test("a session start on a worker leaves one Log line with the home's steps and the worker's", async () => {
+  const seen = { options: [] as any[] };
+  const w = fakeWorker(async (t) => {
+    await t.tool("mcp__ducter__report_to_main", "{}", () => core.call("report_to_main", { state: "done", summary: "ok" }, "tsk00071"));
+  }, seen);
+  core.workers = { link: (d) => (d === "vps-2" || d === "w1" ? w.link : undefined), list: () => [] };
+  const runner = createRunner(core, { newId: () => "tsk00071" });
+  const card = await runner.openTask({ persona: "p1", title: "Check the build", brief: "check it", place: { kind: "none", device: "vps-2" } });
+  await runner.whenStarted(card.taskId);
+  const open = core.log.read({ stream: `task:${card.taskId}` }).map((e) => (e.body as any).raw?.open).find(Boolean);
+  expect(open.resume).toBe(false);
+  expect(open.device).toBe("w1");
+  expect(open.steps.map((s: any) => s.step)).toEqual(["prepare", "start on vps-2"]);
+  expect(open.inside.map((s: any) => s.step)).toEqual(["runtime", "installation", "prepare", "open"]);
+  expect(open.inside.every((s: any) => typeof s.ms === "number" && s.ms >= 0)).toBe(true);
+});
+
+// D1005 (research/317 P3): a start past its deadline is given up here, before the home's own wait, with
+// words the runner's ladder reads as a slow open (D804: a new session carries on); a session that
+// opens after all is closed, never left running with no one listening.
+test("a start past its deadline is given up on the worker and the late session closed", async () => {
+  const sent: any[] = [];
+  const lines: string[] = [];
+  let closed = 0;
+  let open!: (s: unknown) => void;
+  const session = { id: "thr-9", canSteer: true, busy: () => false, send: async () => {}, interrupt: async () => {}, close: async () => void closed++, events: async function* () { await new Promise(() => {}); } };
+  const harness = { start: () => new Promise((r) => (open = r)) as any, available: async () => [] };
+  const host = createWorkerHost({ dataDir: join(dir, "w9"), harness, mainBase: "http://main", deviceToken: "dvc", send: (f) => sent.push(f), log: (l) => lines.push(l), startDeadlineMs: () => 20 });
+  await host.handle({ t: "req", id: 9, op: "start", args: { key: "k9", spec: { harness: "codex", cwd: "/w/mem", mcp: [], resumeSessionId: "thr-9" } } });
+  const res = sent.find((f) => f.id === 9);
+  expect(res.ok).toBe(false);
+  expect(slowOpen(res.error)).toBe(true);
+  open(session);
+  await waitFor(() => closed === 1);
+  expect(lines.at(-1)).toMatch(/^session start \(codex resume\) opened after .*, after this computer gave it up: closed$/);
+  expect(host.held()).toEqual([]);
+});
+
+test("the worker gives a start up before the home does", () => {
+  for (const w of [undefined, 180_000]) expect(startDeadlineMs({ openWaitMs: w })).toBeLessThan(remoteStartMs(w));
+  // An older worker's start the home stopped waiting for reads as slow too.
+  expect(slowOpen("Macbook Pro M3 didn't answer start in 300 s")).toBe(true);
+  expect(slowOpen("Macbook Pro M3 didn't answer merge in 300 s")).toBe(false);
 });

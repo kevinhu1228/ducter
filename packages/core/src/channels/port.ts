@@ -48,6 +48,9 @@ export interface OutPart {
   silent?: boolean;
   /** D531: the partner this part is from, its name and its face's public address (caps.as). */
   as?: { name: string; icon: string };
+  /** D979: chat-app user ids whose `<@id>` in `text` is sent as a real mention
+   *  (Slack); every other `<` is escaped as before. */
+  mentions?: string[];
 }
 
 export interface InFile {
@@ -191,6 +194,13 @@ export interface Channel {
   send(chat: string, part: OutPart): Promise<string>;
   edit(chat: string, id: string, part: OutPart): Promise<void>;
   typing(chat: string): Promise<void>;
+  /**
+   * The quiet sign on the person's own message that it was heard, where the app has one and no
+   * typing (Slack: a reaction by the app). on=false takes it away once the answer is there.
+   */
+  heard?(chat: string, id: string, on: boolean): Promise<void>;
+  /** A link that opens one message (in its thread) in the app, where the app has one. */
+  linkOf?(chat: string, id: string, thread?: string): string | undefined;
   /** Telegram's small toast for a tap; Slack has none. */
   answerTap(t: InTap, text?: string): Promise<void>;
   sendFile(chat: string, f: { path: string; name: string; type: string; caption?: string }): Promise<string>;

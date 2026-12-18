@@ -19,6 +19,8 @@ type AppMeta struct {
 	Persona string `json:"persona"`
 	Made    string `json:"made"`
 	Updated string `json:"updated"`
+	// Fed (D1014): when a task's or Keep's round last wrote its data.
+	Fed     string `json:"fed,omitempty"`
 	Version int    `json:"version"`
 	Size    int    `json:"size"`
 	Opened  string `json:"opened,omitempty"`
@@ -222,6 +224,8 @@ type AppSummaryReq struct {
 type AppTask struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// Own (D1013): the Keep was made with the app, for it: its states name no Keep.
+	Own bool `json:"own,omitempty"`
 }
 
 // OngoingApp is the app an Ongoing card opens (D407).
@@ -324,6 +328,18 @@ type AppsFrame struct {
 	By    string          `json:"by,omitempty"`
 	Ref   string          `json:"ref,omitempty"`
 	Why   string          `json:"why,omitempty"`
+	// D1044: app_read_result: whether the read went, and its message when it didn't.
+	OK      bool   `json:"ok,omitempty"`
+	Message string `json:"message,omitempty"`
+	At      string `json:"at,omitempty"`
+}
+
+// AppReadReq (D1044) is ducter.read(name): one of the app's declared reads, run by the home.
+type AppReadReq struct {
+	T    string `json:"t"` // app_read
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Ref  string `json:"ref"`
 }
 
 // decodeApps reads the apps frames on their own.

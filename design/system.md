@@ -26,6 +26,13 @@
   thread), and config isolation.
 - **The Ducter tool server** goes into every harness. It is small (well under 20 tools) and
   fixed at session start.
+  **A task's session never runs without it (D985).** A task asks for it as required
+  (`SessionSpec.requireOwnTools`). On Codex, Ducter's server is `required = true` with a 30 s
+  start, so a server that didn't come up fails `thread/start` instead of leaving a session blind
+  (Codex otherwise starts the thread and only reports the server's startup "failed"; VERIFIED on
+  0.175). The runner starts it once more after 5 s; a second refusal is the start's failure
+  (`cant.tools`, self-repair.md), never a turn sent to a session without its tools. Agents with no
+  way to require a server at their start are listed in `todo.md`.
 - **Practices to adopt from Raft:**
   - pure-function recycle decisions;
   - an outbox with sequence numbers for lifecycle frames;
@@ -263,6 +270,25 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
   Codex task outside a browser place gets the Computer Use rules in its brief
   (`codexComputerBrief`) and the tripwire below, armed once it reaches for Chrome.
 
+## The decision port (D969, research/299)
+
+A read where a cheap answer replaces a whole turn goes through one port (`packages/core/src/decide.ts`):
+one typed question, its options, and the option that is today's behaviour. The backend answers a pick
+and, when it can, a confidence. The port gives today's behaviour back on a timeout (30 s for a model,
+3 s for Jev), an error, a pick outside the options, a confidence under the floor (0.7 by default) or a
+spent daily budget, and never throws. Every read is a `decide_read` in the Log (`looks` stream) without
+the message's words.
+
+- **Backends.** The person's cheapest model through the harness (`judgeModel`, `createHarnessAsk`) by
+  default. Jev (TypeSafe's `systemone`, `packages/core/src/jev.ts`) is opt-in with the person's own key,
+  kept at `<home>/decide/jev.key` (0600); a preview until E3 passes. Set in 伙伴 › 更多 › 小判断 /
+  Partner › More › Quick calls (D1022).
+- **What it may decide.** What a message asks or is about: work or not, which Auto, nothing, or (D1022)
+  which partner a DM's new conversation is for. Never who wrote it, who was addressed by a name or a
+  reply, whose thread or whose yes: those stay rules (§Safety).
+- **Users today:** the Auto's door read, a teammate's @ in a group (`channels.md` §20), D1018's thread
+  answer, and whom a DM's new conversation is for (`route-read.ts`, `channels.md` §10).
+
 ## Waits (principle 16)
 
 Waiters live in a table, multiplexed onto one alarm per Durable Object. Handlers are
@@ -426,6 +452,27 @@ the containment is that the way out needs the person.
 - **On the person's own Go Ducter takes the step**: `pushBranch` (its own branch, never the base,
   never `--force`) or `openPr` as a draft, through Ducter's own git, never the task's gated
   environment; the task hears that it is under way and then what came of it.
+- **A `pr_open` Go opens the PR, and says so only from GitHub (D968).** A task with its
+  own branch gets `openPr` even when its question also named a clone; only a task with no branch of
+  Ducter's goes through its clone. The PR is a draft: the card's Go says **开草稿 PR / Open draft
+  PR** whatever the task wrote, and marking it ready stays the person's. One already open for the
+  head is the answer. It is logged opened, and the task told so, only with the PR's link read back
+  from gh; a push with no link is told as "pushed, but the PR didn't open", with gh's words.
+- **Mended before anyone is asked again (D973, research/312).** A Go'd push or PR
+  that didn't go out (no PR link, the remote not at the task's commit) is tried once more the same
+  way, then the other way (the task's own branch ↔ the clone its question named). Only then does
+  the task hear it is Ducter's to mend and what was tried, and the partner sees one `job_status`
+  failed line. The person's Go stands for that step and target for 24 h: the task asking again
+  (after a commit, say) is taken on it with no new card, once; a second failure is reported
+  blocked, never asked again. In memory only: a restart asks again (the floor).
+- **One Go for a branch's later pushes (D1004).** When the person's own words already handed a
+  branch's fixes to the task, its `branch_push` question may carry `later_pushes`. The task judges
+  from its repo how it merges (a merge bot that merges once approval is on the PR, a queue), asks
+  only where a push merges nothing by itself, and says what a push sets off. Code holds the scope:
+  the card adds Ducter's own line (this Go covers this task's later plain pushes to `<branch>`;
+  a PR, a comment, `/lgtm` or `/approve`, a merge still ask one at a time), and on the person's
+  own Go a later `branch_push` from the same task to the same branch and clone is taken on it with
+  no new card. Another branch, another task, `pr_open` and anything after a restart ask again.
 - **From the task's own clone** (D939, research/304 row 6). A task with no branch of Ducter's (a
   fresh clone in its scratch folder, as an Auto's repository work always is) names the clone with
   its push question (`repo_dir`, `branch`); on the Go `clone-push.ts` checks the folder, the
@@ -946,10 +993,27 @@ the worker only holds the place (disk, checkouts, worktrees) and runs the harnes
     `/mcp` (beside the task's HMAC role token) and `/worker`.
   - The worker's cwd is recorded in the task's `session started` event, so a restarted main
     resumes the right session on the right disk.
-- **Liveness (D293).** Every socket on the home is pinged every 15 s and cut after 45 s of
-  silence; a worker pings every 15 s, redials after 45 s without an answer and at once after its
-  computer slept (a ping timer far too late). The Mac app says `{t:"sleep"}` before system sleep
-  and dials again on wake; the home marks the worker on that computer asleep with it.
+- **Liveness (D293, D994).** Every socket on the home is pinged every 15 s and cut after
+  45 s of silence; a worker pings every 15 s and redials after 45 s without an answer. A ping timer
+  late by the home's 45 s or more (the computer slept) redials at once; one late by less (a short
+  nap, or the worker too busy to run timers) is not a verdict: it pings, looks again 5 s later and
+  says the stall in its log. The Mac app says `{t:"sleep"}` before system sleep and dials again on
+  wake; the home marks the worker on that computer asleep with it. Redials wait 1 s doubling to
+  30 s, each wait jittered between half and all of it, so a restarted home's workers don't dial in
+  one second. A frame may be up to 64 MB (`WS_MAX_FRAME`; Bun's 16 MB default closed the link
+  on a worker's largest answers).
+- **The worker's own log (D994).** Under a service, every line starts with its ISO time.
+  An outage is two lines: when the link went (its close code and reason, or the pinger's verdict,
+  and how long it had been up) and when it is back (how long, how many dials). A session start
+  logs its steps with their durations (the runtime, the agent's install, the open), sends them
+  back with its answer, and the home writes one raw `open` line in the task's Log with its own
+  steps and the worker's (also in the home's journal when it took 30 s or more, or failed).
+- **A start is given up on the worker first (D1005).** A start there may take the home's own wait
+  less 20 s (`startDeadlineMs`); past it the worker answers a slow open (D804's new session carries
+  on) and closes the session if it opens later, so no session runs there with no one listening.
+- **An orphan close reaches the worker (D994).** The home's close of a session nobody
+  listens for (D778, id `orphan:<key>`) is answered; a worker before it dropped any request whose
+  id wasn't a number, so that session ran on.
 - **A blip keeps the session (D293).** A worker holds its sessions for 2 minutes after its socket
   drops, keeping what they say; its next hello names the sessions it still has (`held`), the home
   (which held them 2 min 15 s, `away` frames to the runner) reattaches those and ends the rest,
@@ -1107,7 +1171,9 @@ worker looks for it for 10 min after it reached its main and sends it up. Agains
 (`judgeResult`): on the target → 回来了; still on the version it started from and not ok →
 没更新成; moved on since (an older attempt's file, the update before this one, the installer run
 again) → nothing, marked `reported`. The home's card also drops a failure whose device no
-longer runs its `from`, and so do both clients (a home older than this rule). The card shows
+longer runs its `from`, and so do both clients (a home older than this rule). A worker that says
+hello on its target ends an update the home still shows under way, outcome said or not
+(`Updates.reconnected`), so nothing waits on a Ducter update that is over. The card shows
 回来了 30 min, a failure 24 h; 没更新成 opens its why, what was seen, and 再试一次 on a tap.
 On a server the file is `<dataDir>/updates/result.json` (`~/.ducter` unless the unit sets
 `DUCTER_DATA_DIR`).
@@ -1744,6 +1810,30 @@ the *secret*. The model never sees passwords, card numbers or one-time codes.
   was used** (D191); every write goes through its Go card.
 - **Open:** whether the encrypted volume survives a gVisor sandbox restart; filling through
   cua-driver (only Ducter's own browser fills today).
+
+### Files brought between computers (D1021)
+
+A task on one of the person's computers that needs files on another (a skill folder, a hand-over
+note, a git bundle) gets a copy on their one Go: **拿文件 / Bring files**. Built 2026-12-14
+(`packages/protocol/src/bring-files.ts`, `packages/runner/src/bring-files.ts`,
+`packages/core/src/bring-files.ts`).
+
+- **Who judges (principle 21).** The model says which files and where (`bring_files {from,
+  paths[], why}`); code checks that `from` is the home or a paired worker other than the task's own,
+  that it is connected and new enough, that each path is there and within the limits (50 MB a file
+  or packed folder, 5,000 files a folder, 100 MB and 10 paths an ask), and that none is on the
+  never-list (`BRING_NEVER`, `BRING_NEVER_NAMES`: keys, sign-ins, the agents' and Ducter's own
+  folders, a whole home or disk). Inside a folder those files are left out and links not followed.
+- **The card** is made only by code: no default, no countdown, no stand-in (`plainShape` false),
+  never answered by words or a thread reply (`threadFloor`), and `decide(go)` refuses it from any
+  path but `bring.answer`. A chat app may show its buttons (a copy changes nothing).
+- **How it moves.** Every computer answers `files_look` (what each path is) and `files_pack` (one
+  item's bytes: the file, or the system's tar of the folder); the home calls its own. On Go the home
+  keeps each in the media store as a sent file (D259) and sends the task one message with them,
+  which writes them on the task's computer under `media-in/files/<id12>/` and names their paths.
+  Nothing on either computer is changed. Not now tells the task to go on without them.
+- **The brief** says files on another computer come only this way: never ssh, never a network copy
+  of the task's own, never a path, shared folder or host key asked of the person.
 
 ### Keys copied between computers (D539, `autofill.md` §9)
 

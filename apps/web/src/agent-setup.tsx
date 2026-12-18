@@ -132,12 +132,12 @@ export function loginSteps(harness: string): { open: string; code: string } {
 
 /** D600: the line a terminal-only sign-in says on that computer (pi, Devin, OpenCode, Cursor). */
 export function terminalKey(harness: string): string {
-  return harness === "devin" ? "ag.login.devin" : harness === "opencode" ? "ag.login.opencode" : harness === "dim" ? "ag.login.dim" : "ag.login.pi";
+  return harness === "devin" ? "ag.login.devin" : harness === "opencode" ? "ag.login.opencode" : harness === "dim" ? "ag.login.dim" : harness === "bub" ? "ag.login.bub" : "ag.login.pi";
 }
 
 /** D600: what the card says where an agent isn't there yet and Ducter can't install it (its own installer). */
 export function manualWhereKey(harness: string): string | undefined {
-  return harness === "cursor" ? "ag.cursor.where" : harness === "devin" ? "ag.devin.where" : harness === "kimi" ? "ag.kimi.where" : harness === "dim" ? "ag.dim.where" : undefined;
+  return harness === "cursor" ? "ag.cursor.where" : harness === "devin" ? "ag.devin.where" : harness === "kimi" ? "ag.kimi.where" : harness === "dim" ? "ag.dim.where" : harness === "bub" ? "ag.bub.where" : undefined;
 }
 
 /** D600: the terms line said before the person signs in with their own account or key. */

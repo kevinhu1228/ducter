@@ -61,6 +61,17 @@ export const KEYMAP: [string, [string, string][]][] = [
     ],
   ],
   [
+    "sidebar.keys",
+    [
+      ["keys.sb.next", "⌘J"],
+      ["keys.sb.pin", "⇧P"],
+      ["keys.sb.group", "⇧G"],
+      ["keys.sb.todo", "⇧T"],
+      ["keys.sb.move", "⌥up ⌥down"],
+      ["keys.sb.toggle", "⌃⌘S"],
+    ],
+  ],
+  [
     "keys.g.find",
     [
       ["keys.rows", "⌃N ⌃P"],

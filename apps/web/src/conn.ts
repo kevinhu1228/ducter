@@ -151,6 +151,8 @@ export type ConnStatus = "connecting" | "connected" | "offline";
 
 const KEEP = new Set(["task_action"]);
 const MSG = new Set(["send", "task_send", "decide", "pile_hand"]);
+/** D1068: what else the person waits on (a task opened, a file, the workbench) makes the socket prove itself too. */
+const ASKS = new Set([...MSG, "task_history", "task_index", "file_open", "wb"]);
 /** D532 (the Mac's D520): quick at first, at most 5 s apart, 15 s once down for a minute; ±20%
  *  jitter, so devices behind one proxy don't all knock at once when their home comes back. */
 const BACKOFF = [500, 1000, 2000, 4000, 5000];
@@ -160,6 +162,8 @@ export const backoff = (attempt: number, downFor: number, rand = Math.random) =>
   const base = downFor >= LONG_DOWN ? BACKOFF_LONG : BACKOFF[Math.min(attempt, BACKOFF.length - 1)]!;
   return Math.round(base * (0.8 + 0.4 * rand()));
 };
+/** D1057: how long a home that said it is restarting is dialled every second. */
+export const BACK_SOON_MS = 3 * 60_000;
 const LIVE_EVERY = 15_000;
 const LIVE_DEAD = 45_000;
 /** D543: a socket asked to prove it is alive (coming back, the network back, a message written)
@@ -182,6 +186,8 @@ export const gunzip = (buf: ArrayBuffer): Promise<string> => new Response(new Bl
 
 export class Connection {
   status: ConnStatus = "connecting";
+  /** D1057: until then the home said it is restarting. */
+  backSoon = 0;
   private ws?: WebSocket;
   private outbox: ClientFrame[] = [];
   private welcomed = false;
@@ -339,6 +345,10 @@ export class Connection {
     }, patience(this.waits.welcome, this.slowest, this.missed));
     ws.onmessage = (m) => {
       this.heardAt = Date.now();
+      // D1068: a probe is over once anything is heard: the socket proved itself, and the next ask
+      // gets its own probe (one left pending would swallow it, and a link that dies just after
+      // goes unnoticed until the steady ping).
+      if (this.probing) clearTimeout(this.probing), (this.probing = undefined);
       const data = m.data as string | ArrayBuffer;
       if (typeof data === "string" && !this.unzipping) return this.take(data);
       // In order: a frame behind a gzipped one waits for it.
@@ -383,7 +393,8 @@ export class Connection {
     if (this.stopped) return;
     if (!this.downSince) this.downSince = Date.now();
     this.setStatus(this.attempt === 0 && this.status === "connecting" ? "connecting" : "offline");
-    const wait = backoff(this.attempt++, Date.now() - this.downSince);
+    // D1057: a home that said it is restarting is dialled every second for a few minutes.
+    const wait = Date.now() < this.backSoon ? Math.round(1000 * (0.8 + 0.4 * Math.random())) : backoff(this.attempt++, Date.now() - this.downSince);
     this.nextAt = Date.now() + wait;
     this.timer = setTimeout(() => ((this.nextAt = 0), this.open()), wait);
     if (refused) this.onRefused?.();
@@ -408,10 +419,13 @@ export class Connection {
       this.attempt = 0;
       this.downSince = 0;
       this.nextAt = 0;
+      // D1057: back after a restart: a later drop is a plain one again.
+      this.backSoon = 0;
       this.setStatus("connected");
       this.pings = !!f.ping;
       if (f.ping) this.keepAlive();
     }
+    if (f.t === "going_away") this.backSoon = Date.now() + BACK_SOON_MS;
     if (f.t === "pong") {
       if (this.pingAt) this.answered(Date.now() - this.pingAt), (this.pingAt = 0);
       return;
@@ -456,7 +470,7 @@ export class Connection {
       this.ws.send(JSON.stringify(f));
       if (this.welcomed) this.onWritten?.(f);
       // D543: something the person waits on went out: within PROBE_MS the socket shows it is alive.
-      if (MSG.has(f.t)) this.probe();
+      if (ASKS.has(f.t)) this.probe();
     } else if (KEEP.has(f.t)) this.outbox.push(f);
   }
 

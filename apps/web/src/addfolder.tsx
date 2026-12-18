@@ -9,7 +9,7 @@
 import { useEffect } from "preact/hooks";
 import type { DeviceView } from "@ducter/protocol";
 import { A } from "./app.ts";
-import { Seg } from "./controls.tsx";
+import { Btn, Seg } from "./controls.tsx";
 import { CloneField, FolderBrowser, NewFolderField } from "./newtask.tsx";
 import { SheetFrame } from "./sheet-frame.tsx";
 import { useSheetMotion } from "./sheetmotion.ts";
@@ -83,6 +83,8 @@ export function AddFolderSheet() {
         {nt.list === "gh" && nt.ghPanel ? <GhSignIn which="nt" /> : nt.list === "newfolder" && nt.newFolder ? <NewFolderField /> : nt.list === "clone" && nt.clone ? <CloneField /> : nt.browse ? <FolderBrowser /> : null}
         {nt.err && <div class="nt-err" role="status">{nt.err}</div>}
       </div>
+      {/* D1016: every sheet has a way out a finger can see (an iPad has no Escape, its scrim is a margin). */}
+      <Btn kind="secondary" class="sheet-close" label={t("sheet.close")} onClick={close} />
     </SheetFrame>
   );
 }

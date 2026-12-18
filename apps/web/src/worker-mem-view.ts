@@ -27,6 +27,12 @@ export const memKeepsPaste = (reason: DeviceMemReason | undefined) =>
 
 export type MemRowLook = "installing" | "connecting" | "failed" | "ready" | "sign_in" | "absent";
 
+/**
+ * D366: the sign-in went through and only an AI tool's plugin didn't. The row says it in the words
+ * for `tools`, and its own button runs that step again (接上, no link: it wires the tools).
+ */
+export const memToolsLeft = (m: DeviceMemView): boolean => m.state === "ready" && m.step?.phase === "failed" && m.step.reason === "tools";
+
 export function memRowLook(m: DeviceMemView): MemRowLook {
   if (m.step?.phase === "installing") return "installing";
   if (m.step?.phase === "connecting") return "connecting";

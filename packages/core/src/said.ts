@@ -61,6 +61,9 @@ const ALWAYS_BEFORE = /(以后|今后|往后|从今往后|从现在起|每次|�
 const ALWAYS_AFTER = /^[^.!?\n]{0,40}\b(always|from now on|going forward|by default)\b/i;
 /** A one-off, a question, or someone else's words: never a standing preference. */
 const ONE_OFF = /这次|这一次|这回|这个任务|这件事|this time|this one|for this task|just once/i;
+// D1073 (#782): a sentence about one of their rules being dropped ("那条…规则不要了", "drop the
+// rule about never using Claude Code") is not a new saying: the partner's rule_remove takes it.
+const DROPS_A_RULE = /(规则|那条).{0,40}(不要了|删|去掉|取消|撤掉|作废)|(不要|删掉|去掉|取消)(那条|这条).{0,20}规则|\b(drop|remove|delete|get rid of|forget|scrap|undo)\b.{0,40}\brules?\b|\brules?\b.{0,60}\b(drop|remove|delete|get rid of|forget|scrap)\b/i;
 const QUESTION = /[?？]\s*$|吗[。！!]?\s*$|要不要|是不是|该不该|\b(should (i|we)|shall (i|we)|do you think|would you)\b/i;
 const PARTICLES = /[\s哈啊呀吧哦喔啦了嘛呢~～!！。.,，;；:：]+$/;
 
@@ -89,7 +92,7 @@ const QUOTE_MAX = 90;
 export function readSaid(text: string): Omit<SaidPref, "key" | "at">[] {
   const out: Omit<SaidPref, "key" | "at">[] = [];
   for (const s of sentences(text)) {
-    if (QUESTION.test(s) || ONE_OFF.test(s)) continue;
+    if (QUESTION.test(s) || ONE_OFF.test(s) || DROPS_A_RULE.test(s)) continue;
     // The agents' own names said nothing about the work ("Claude Code" is not code).
     const bare = AGENTS.reduce((t, [, pat]) => t.replace(new RegExp(pat, "gi"), (m) => " ".repeat(m.length)), s);
     const kinds = KIND_WORDS.filter(([, re]) => re.test(bare)).map(([k]) => k);

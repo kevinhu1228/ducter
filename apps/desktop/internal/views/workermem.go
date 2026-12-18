@@ -225,6 +225,10 @@ func (a *App) memOnDevice(c *ui.Context, dv *protocol.DeviceView) {
 			reason = m.Step.Reason
 		}
 		word, ink = a.memFailedWords(reason, name), t.Failed.Ink
+		if reason == "tools" && m.State == "ready" {
+			// D983: signed in, an AI not wired yet is not a failure: the row's own soft ink.
+			word, ink = a.memToolsWords(name, memUnconnected(dv)), t.InkMuted
+		}
 	}
 	if carried {
 		word, ink = a.L.T("wmem.carried", home), t.Done.Ink
@@ -265,6 +269,11 @@ func (a *App) memOnDevice(c *ui.Context, dv *protocol.DeviceView) {
 				if awake && a.buttonFor(c, a.L.T("wmem.retry"), "Nowledge Mem", btnSecondary, t.ControlSM, t.Surface) {
 					a.memSetupReq(dv, "install", "")
 				}
+			case look == "failed" && m.Step.Reason == "tools" && m.State == "ready":
+				// D366: the sign-in went through and a tool's plugin didn't: Mem's own 接上 runs that step again.
+				if awake && a.buttonFor(c, a.L.T("wmem.connect"), "Nowledge Mem", btnSecondary, t.ControlSM, t.Surface) {
+					a.memSetupReq(dv, "connect", "")
+				}
 			case look == "failed" && m.State == "absent":
 				if awake && a.buttonFor(c, a.L.T("wmem.retry"), "Nowledge Mem", btnSecondary, t.ControlSM, t.Surface) {
 					a.memSetupReq(dv, "install", "")
@@ -283,7 +292,9 @@ func (a *App) memOnDevice(c *ui.Context, dv *protocol.DeviceView) {
 				}
 			}
 		})
-		if look == "failed" && m.Step.Detail != "" {
+		// D983: signed in with a tool left says which in words; Mem's own line (English,
+		// a tool's id) is not shown there.
+		if look == "failed" && m.Step.Detail != "" && !(m.Step.Reason == "tools" && m.State == "ready") {
 			uiText(c, m.Step.Detail).FontSize(t.XS).TextColor(t.InkSoft).LineHeight(1.4)
 		}
 		if carried {
@@ -351,6 +362,25 @@ func (a *App) memOnDevice(c *ui.Context, dv *protocol.DeviceView) {
 // memFailedWords is why the last step didn't work. Only the lines about the
 // computer name it (D370: the others took no argument, and Go printed
 // "%!(EXTRA string=haswell)" after them).
+// memToolsWords (D983): Mem signed in there and an agent's plugin didn't go in: the
+// agents left by name, else the AIs on that computer.
+func (a *App) memToolsWords(name string, left []string) string {
+	// keepClauses (D827): never 「还没接 / 上。」 in a narrow row.
+	if len(left) > 0 {
+		// An agent's name stays on one line (never "Claude / Code").
+		names := make([]string, len(left))
+		for i, h := range left {
+			names[i] = strings.ReplaceAll(harnessName(h), " ", "\u00a0")
+		}
+		words := names[0]
+		if len(names) > 1 {
+			words = a.L.T("wmem.and", strings.Join(names[:len(names)-1], a.L.T("wmem.comma")), names[len(names)-1])
+		}
+		return keepClauses(a.L.T("wmem.failed.tools", words))
+	}
+	return keepClauses(a.L.T("wmem.failed.tools.any", name))
+}
+
 func (a *App) memFailedWords(reason, name string) string {
 	return a.L.TFamily("wmem.failed."+reason, name)
 }

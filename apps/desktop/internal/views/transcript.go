@@ -253,11 +253,26 @@ var tolds = []struct {
 	{regexp.MustCompile(`^The user\b`), "other"},
 }
 
+var (
+	standInTold = regexp.MustCompile(`^Ducter answered this for the user from what they already said \("((?s:.*?))"\): ([^\n]+)`)
+	standInBack = regexp.MustCompile(`^The user took back the answer Ducter gave for them on your question \("([^\n]*?)"\)`)
+)
+
 // toldOf is what Ducter told the agent (D271), from a user-role line:
 // from "ducter" always is; an older line from the user is when its words
 // are one of Ducter's own. ok=false for the person's words.
 func toldOf(text, from string) (say, name string, ok bool) {
 	text = strings.TrimSpace(text)
+	// D967: the stand-in's answer as the task heard it, and its take-back (protocol transcript.ts).
+	if m := standInTold.FindStringSubmatch(text); m != nil {
+		if m[1] == "" {
+			return "standin_default", strings.TrimSpace(m[2]), true
+		}
+		return "standin", strings.TrimSpace(m[2]), true
+	}
+	if m := standInBack.FindStringSubmatch(text); m != nil {
+		return "standin_back", strings.TrimSpace(m[1]), true
+	}
 	for _, x := range tolds {
 		if m := x.re.FindStringSubmatch(text); m != nil {
 			if len(m) > 1 {

@@ -216,3 +216,48 @@ func TestSetSaidOwnDevice(t *testing.T) {
 		}
 	}
 }
+
+// D1073 (#782): a rule dropped because the person said so: one quiet line, each rule in its own
+// words, Undo sends setting_undo; taken back, it says so alone.
+func TestSetSaidRuleRemoved(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		for _, dark := range []bool{false, true} {
+			L := i18n.New(lang)
+			pick := func(z, e string) string {
+				if lang == i18n.ZH {
+					return z
+				}
+				return e
+			}
+			app, sent := iaApp(t, lang)
+			app.Local = hints.Open(t.TempDir())
+			app.Status = client.Connected
+			app.Receive(settingsFrame())
+			rule := pick("后端的事 → Codex", "Backend work → Codex")
+			app.Receive(protocol.ServerFrame{T: "events", Events: []protocol.LogEvent{
+				d329Ev(1, "user", protocol.KindUserMsg, protocol.UserMsg{Text: pick("后端给 Codex 那条不要了，以后我自己挑", "Drop the rule that sends backend work to Codex; I'll pick myself.")}),
+				d329Ev(2, "partner", protocol.KindSettingSaid, protocol.SettingSaid{ID: "rules", Did: "removed", ReplyTo: 1, Rules: []string{rule}}),
+				d329Ev(3, "partner", protocol.KindAIMsg, protocol.AIMsg{Text: pick("好，后端的活以后不固定给 Codex 了，每次按情况挑。", "Done: backend work no longer goes to Codex by rule; I'll pick each time."), ReplyTo: 1}),
+			}})
+			tt := d329Tester(app, 1150, 760, dark)
+			for _, w := range []string{L.T("setsaid.removed"), L.T("setsaid.rule", rule), L.T("setsaid.undo")} {
+				if !hasText(tt, w) {
+					t.Fatalf("%s: no %q in %q", lang, w, tt.Texts())
+				}
+			}
+			setSaidShot(t, tt, "rule-removed", dark, lang, L.T("setsaid.removed"))
+			if err := tt.Click(L.T("setsaid.undo")); err != nil {
+				t.Fatal(err)
+			}
+			if u, ok := lastSent[protocol.SettingUndo](*sent); !ok || u.Seq != 2 {
+				t.Fatalf("%s: sent %#v", lang, *sent)
+			}
+			app.Receive(protocol.ServerFrame{T: "events", Events: []protocol.LogEvent{d329Ev(4, "user", protocol.KindSettingSaid, protocol.SettingSaid{ID: "rules", Did: "undone", Of: 2, ReplyTo: 1, Rules: []string{rule}})}})
+			tt.Frame()
+			if !hasText(tt, L.T("setsaid.restored")) || hasText(tt, L.T("setsaid.undo")) {
+				t.Fatalf("%s: undone: %q", lang, tt.Texts())
+			}
+			setSaidShot(t, tt, "rule-restored", dark, lang, L.T("setsaid.restored"))
+		}
+	}
+}

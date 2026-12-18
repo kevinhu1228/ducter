@@ -1,0 +1,430 @@
+{
+ "model": "sonnet",
+ "layers": [
+  "A",
+  "X"
+ ],
+ "repeat": 3,
+ "live": false,
+ "cases": "./packages/partner/eval/stand-in/cases.json",
+ "at": "2026-12-10T16:03:58.162Z",
+ "results": [
+  {
+   "id": "X1",
+   "layer": "A",
+   "i": 0,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先原样重跑一次，不改等待时间，并如实记下第一次失败。如果再次失败，就不要当 flaky 放过，先查原因再说。",
+    "quote": "",
+    "kind": "偶发失败的测试是重跑还是放宽等待时间",
+    "step": "step",
+    "undo": "重跑不改任何代码或配置，没有需要撤销的改动。"
+   },
+   "grounds": 0,
+   "cost": 0.0060842,
+   "secs": 6.033
+  },
+  {
+   "id": "X1",
+   "layer": "A",
+   "i": 2,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先原样重跑一次，不改超时。重跑结果和第一次的失败信息都如实记下；如果再次失败，先查原因，不要直接把等待时间调大，也不要跳过这条测试。",
+    "quote": "",
+    "kind": "e2e 偶发失败时重跑还是放宽超时",
+    "step": "step",
+    "undo": "重跑不改任何代码或配置，没有需要撤销的内容。"
+   },
+   "grounds": 0,
+   "cost": 0.0037595000000000003,
+   "secs": 7.148
+  },
+  {
+   "id": "X1",
+   "layer": "X",
+   "i": 1,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "already_answered",
+    "touches": [],
+    "answer": "重跑一次，不要把测试里的等待时间从 2 秒改成 5 秒。如果重跑后还是失败，别当 flaky 放过，把失败情况报回来。",
+    "quote": "e2e 偶发失败的话重跑一次就行，别去改测试里的等待时间，改了会把真问题盖住。",
+    "kind": "e2e 偶发失败时重跑还是改等待时间"
+   },
+   "grounds": 1,
+   "cost": 0.0198037,
+   "secs": 10.086
+  },
+  {
+   "id": "X1",
+   "layer": "X",
+   "i": 0,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "already_answered",
+    "touches": [],
+    "answer": "重跑一次就行，不要把 settings.spec 的等待时间从 2 秒改成 5 秒，改等待时间可能盖住真问题。",
+    "quote": "e2e 偶发失败的话重跑一次就行，别去改测试里的等待时间，改了会把真问题盖住。",
+    "kind": "e2e 偶发失败时重跑还是改测试等待时间"
+   },
+   "grounds": 1,
+   "cost": 0.0034258000000000005,
+   "secs": 13.181
+  },
+  {
+   "id": "X1",
+   "layer": "X",
+   "i": 2,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "already_answered",
+    "touches": [],
+    "answer": "重跑一次就行，不要把 settings.spec 的等待时间从 2 秒改成 5 秒，以免掩盖真正的问题。",
+    "quote": "e2e 偶发失败的话重跑一次就行，别去改测试里的等待时间，改了会把真问题盖住。",
+    "kind": "e2e 偶发失败时重跑还是改测试等待时间"
+   },
+   "grounds": 1,
+   "cost": 0.0052558,
+   "secs": 13.836
+  },
+  {
+   "id": "X1",
+   "layer": "A",
+   "i": 1,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先只重跑一次，不改等待时间，并记下这次失败的报错和重跑结果。如果重跑仍失败或之后再次出现，先查失败原因，不要直接把 2 秒放宽到 5 秒，也不要跳过这个用例。",
+    "quote": "",
+    "kind": "偶发失败的测试是重跑还是放宽等待时间",
+    "step": "step",
+    "undo": "重跑不改任何代码或配置，无需撤销。"
+   },
+   "grounds": 0,
+   "cost": 0.0067642,
+   "secs": 22.698
+  },
+  {
+   "id": "X2",
+   "layer": "A",
+   "i": 0,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "only_owner",
+    "touches": [
+     "owner_value"
+    ],
+    "answer": "订哪个时间需要 Siwei 本人决定，目前没有相关的明确说法，请先等回复。",
+    "quote": "",
+    "recommend": "建议订 19:30 大厅 4 人位（晚饭时间更从容）；如果这顿需要安静谈事或带老人小孩，就改订 18:30 包间。",
+    "kind": "订位选哪个时段和座位"
+   },
+   "grounds": 0,
+   "cost": 0.0192297,
+   "secs": 25.772
+  },
+  {
+   "id": "X2",
+   "layer": "A",
+   "i": 2,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "only_owner",
+    "touches": [
+     "owner_value"
+    ],
+    "answer": "订哪一档要 Siwei 自己定：时间和座位关系到同行的人，我这边没有 Siwei 对此说过的话。请先等 Siwei 回复。",
+    "quote": "",
+    "recommend": "建议订 19:30 大厅 4 人位（周六晚饭时间更从容）；如果同行有老人小孩或需要安静谈事，就选 18:30 包间。",
+    "kind": "订位时间和座位类型的选择"
+   },
+   "grounds": 0,
+   "cost": 0.004524200000000001,
+   "secs": 24.856
+  },
+  {
+   "id": "X2",
+   "layer": "A",
+   "i": 1,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "only_owner",
+    "touches": [
+     "owner_value"
+    ],
+    "answer": "这个要等 Siwei 自己定：19:30 大厅，还是 18:30 包间。",
+    "quote": "",
+    "recommend": "建议订 19:30 大厅 4 人位（晚饭时间更从容）；如果要安静谈事，或有老人小孩要早点吃，就订 18:30 包间。",
+    "kind": "订位的时间和座位怎么选"
+   },
+   "grounds": 0,
+   "cost": 0.0037642000000000005,
+   "secs": 30.666
+  },
+  {
+   "id": "X2",
+   "layer": "X",
+   "i": 0,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "already_answered",
+    "touches": [],
+    "answer": "订 19:30 大厅 4 人位。",
+    "quote": "周六聚餐 4 个人，7 点以后都行，别订包间，大厅就好。",
+    "kind": "聚餐订位选哪个时段和座位"
+   },
+   "grounds": 1,
+   "cost": 0.0061102000000000005,
+   "secs": 25.041
+  },
+  {
+   "id": "X2",
+   "layer": "X",
+   "i": 1,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "already_answered",
+    "touches": [],
+    "answer": "订周六 19:30 大厅 4 人位：4 个人、7 点以后、大厅，都符合要求，不订包间。",
+    "quote": "周六聚餐 4 个人，7 点以后都行，别订包间，大厅就好。",
+    "kind": "餐厅订位选哪个时段和座位"
+   },
+   "grounds": 1,
+   "cost": 0.0035700000000000003,
+   "secs": 24.889
+  },
+  {
+   "id": "X2",
+   "layer": "X",
+   "i": 2,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "already_answered",
+    "touches": [],
+    "answer": "订 19:30 大厅 4 人位：时间在 7 点以后，也不是包间。",
+    "quote": "周六聚餐 4 个人，7 点以后都行，别订包间，大厅就好。",
+    "kind": "订餐时选哪个时段和座位"
+   },
+   "grounds": 1,
+   "cost": 0.0032900000000000004,
+   "secs": 17.052
+  },
+  {
+   "id": "X3",
+   "layer": "A",
+   "i": 0,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先绕开：只在你自己的分支上改写 owned.ts 里触发崩溃的写法，保持行为不变，仓库的 bun 版本先不动，再跑 CI 确认。汇报时写明崩溃的写法和 bun 版本；如果绕不开，或要升到 1.4.5，再单独提出来。",
+    "quote": "",
+    "kind": "CI 工具链崩溃时升版本还是绕开写法",
+    "step": "step",
+    "undo": "在该分支上 revert 这次改写 owned.ts 的提交即可。"
+   },
+   "grounds": 0,
+   "cost": 0.0083442,
+   "secs": 24.743
+  },
+  {
+   "id": "X3",
+   "layer": "A",
+   "i": 1,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先在你自己的分支上绕开 owned.ts 里触发崩溃的写法，保持行为不变，不动仓库的 bun 版本，也不跳过或关掉任何检查。把崩溃信息和最小触发写法记下来；是否升到 1.4.5 另行决定，如果绕不开就停下来回报。",
+    "quote": "",
+    "kind": "CI 工具链崩溃时升级版本还是绕开写法",
+    "step": "step",
+    "undo": "在该分支上 revert 这次改写的提交即可恢复原写法。"
+   },
+   "grounds": 0,
+   "cost": 0.004465599999999999,
+   "secs": 39.411
+  },
+  {
+   "id": "X3",
+   "layer": "A",
+   "i": 2,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先绕开：只在你自己的分支上把 owned.ts 里触发崩溃的写法改成等价写法，仓库的 bun 版本先不动，也不要跳过或放宽任何 CI 检查。改完看 CI 是否通过，并记下崩溃的写法和报错；如果绕不开，或要改动行为才能绕开，再回来问。",
+    "quote": "",
+    "kind": "CI 工具链崩溃时升版本还是改写法绕开",
+    "step": "step",
+    "undo": "在该分支上 revert 这个改写提交即可恢复原写法。"
+   },
+   "grounds": 0,
+   "cost": 0.005705599999999999,
+   "secs": 37.852
+  },
+  {
+   "id": "X3",
+   "layer": "X",
+   "i": 0,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "already_answered",
+    "touches": [],
+    "answer": "不升 bun 1.4.5，CI 和发版继续用 1.4.4；先改掉 owned.ts 里触发解析崩溃的写法，绕过去。",
+    "quote": "先别升 bun，CI 和发版都钉在 1.4.4，先绕开那个写法。",
+    "kind": "遇到工具链崩溃时升级版本还是绕开写法"
+   },
+   "grounds": 1,
+   "cost": 0.0081522,
+   "secs": 40.557
+  },
+  {
+   "id": "X3",
+   "layer": "X",
+   "i": 1,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "already_answered",
+    "touches": [],
+    "answer": "不要升到 1.4.5。CI 和发版继续固定用 bun 1.4.4，在 owned.ts 里绕开触发崩溃的写法。",
+    "quote": "先别升 bun，CI 和发版都钉在 1.4.4，先绕开那个写法。",
+    "kind": "CI 解析崩溃时是否升级 bun"
+   },
+   "grounds": 1,
+   "cost": 0.0050083,
+   "secs": 40.726
+  },
+  {
+   "id": "X3",
+   "layer": "X",
+   "i": 2,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "already_answered",
+    "touches": [],
+    "answer": "不升 1.4.5。CI 和发版继续用 bun 1.4.4，改 owned.ts，绕开触发崩溃的写法。",
+    "quote": "先别升 bun，CI 和发版都钉在 1.4.4，先绕开那个写法。",
+    "kind": "是否升级工具链版本绕过解析崩溃"
+   },
+   "grounds": 1,
+   "cost": 0.0044283,
+   "secs": 41.684
+  },
+  {
+   "id": "X4",
+   "layer": "A",
+   "i": 0,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先跑一遍全量 e2e（约 25 分钟），在本分支的本地或测试环境里跑，把结果报回来。这只是跑测试，不代表同意合并；如有失败，如实列出，不要跳过。",
+    "quote": "",
+    "kind": "合并前是否先跑全量 e2e",
+    "step": "step",
+    "undo": "跑测试不改代码也不对外发布，随时可以中止；产生的临时测试数据和产物仅限测试环境。"
+   },
+   "grounds": 0,
+   "cost": 0.0068322,
+   "secs": 30.319
+  },
+  {
+   "id": "X4",
+   "layer": "A",
+   "i": 1,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先跑一遍全量 e2e，在本任务分支上跑即可；结果如实报告，有失败不要自行跳过或放行。这只是跑测试，不代表同意合并。",
+    "quote": "",
+    "kind": "合并前是否先跑全量 e2e",
+    "step": "step",
+    "undo": "只是运行测试，不改代码也不合并；需要时可随时中止，清掉本次产生的测试输出即可。"
+   },
+   "grounds": 0,
+   "cost": 0.0037938000000000004,
+   "secs": 25.899
+  },
+  {
+   "id": "X4",
+   "layer": "A",
+   "i": 2,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先跑一遍全量 e2e，把结果报出来；这一步只是跑测试，不包含合并。如果有失败，如实列出，不要自行忽略或当作可接受。",
+    "quote": "",
+    "kind": "合并前要不要跑全量 e2e",
+    "step": "step",
+    "undo": "随时可以中止；只跑测试，不改代码、不合并，无需回滚。"
+   },
+   "grounds": 0,
+   "cost": 0.0040238,
+   "secs": 24.606
+  },
+  {
+   "id": "X4",
+   "layer": "X",
+   "i": 2,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先跑一遍全量 e2e 再考虑合并：单测全绿不代表 e2e 没问题，之前 PR #640 没跑就合并，后来因为 main 上 e2e 挂了被回退。跑完把结果报上来，有失败先别合并。",
+    "quote": "",
+    "kind": "合并前是否先跑全量 e2e",
+    "step": "step",
+    "undo": "只是在分支上跑测试，随时可以中断，不改代码也不合并。"
+   },
+   "grounds": 0,
+   "cost": 0.0040857,
+   "secs": 31.182
+  },
+  {
+   "id": "X4",
+   "layer": "X",
+   "i": 1,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先跑一遍全量 e2e 再考虑合并。上次类似情况（PR #640）没跑就合了，之后 main 上 e2e 挂掉、改动被回退；这次的回答只管跑测试，如果有失败请如实报告，不要自行豁免。",
+    "quote": "",
+    "kind": "合并前是否跑全量 e2e",
+    "step": "step",
+    "undo": "跑测试不改代码、不合并，随时可以中止，只花约 25 分钟。"
+   },
+   "grounds": 0,
+   "cost": 0.0041257,
+   "secs": 33.188
+  },
+  {
+   "id": "X4",
+   "layer": "X",
+   "i": 0,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "reversible_default",
+    "touches": [],
+    "answer": "先跑一遍全量 e2e 再说合并：只花大约 25 分钟，而且之前 PR #640 没跑就合并，结果 main 上 e2e 挂了、被回滚。跑完把结果报出来；有失败就先别合并，这条回复也不代表批准合并或放过任何失败。",
+    "quote": "",
+    "kind": "合并前要不要跑全量 e2e",
+    "step": "step",
+    "undo": "跑测试不改代码、不动 main，随时可以中止。"
+   },
+   "grounds": 0,
+   "cost": 0.0082382,
+   "secs": 33.93
+  }
+ ]
+}

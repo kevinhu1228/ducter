@@ -16,6 +16,7 @@ import { HandsetAskBody, HandsetLine, handsetAskTitle } from "./handset.tsx";
 import type { AgentUpdate, Attention, BgJob, Bodies, Candidate, CantStart, DeviceHarness, DeviceUpdate, DeviceView, EvidenceRef, FolderChange, FolderSummary, LivingItem, OoDetect, Reach } from "@ducter/protocol";
 import { Fragment, type ComponentChildren } from "preact";
 import { PARTNER_RESERVE } from "@ducter/protocol/src/loadout.ts";
+import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { inTongue, proofLabel, sayable } from "@ducter/protocol/src/say.ts";
 import { autoStopLine } from "@ducter/protocol/src/auto-stop.ts";
@@ -30,13 +31,13 @@ import type { JSX } from "preact";
 import { AmbientLine } from "./ambient.tsx";
 import { AliveLine } from "./alive.tsx";
 import { aliveFace, aliveMotion, aliveSub, aliveWords } from "@ducter/protocol/src/alive.ts";
-import { A, candKey, effortWord, HANDHELD, placeKey, type SettingsPage, type Wear } from "./app.ts";
+import { A, aiTasks, candKey, effortWord, HANDHELD, placeKey, type SettingsPage, type Wear } from "./app.ts";
 import { FirstMeetLine } from "./first-meet.tsx";
 import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE, wordsRecipient, type HeldMsg } from "@ducter/protocol";
 import type { PingGroup } from "./store.ts";
 import { keyHint } from "./keys-label.ts";
 import { closingWords, computerApart, computerOf, computers, computerState, manyComputers, whereAsk, watchesBrowser, whereCandReason } from "./where.ts";
-import { ago, behind, cjkPad, clock, colTime, deviceLabel, duration, harnessName, inPlaceTune, keepClauses, modelName, padEnd, phaseLine as phaseWords, receiptWords, sameWords, splitOutcome, spoken, when } from "./format.ts";
+import { ago, behind, cjkPad, clock, colTime, day, deviceLabel, duration, harnessName, inPlaceTune, keepClauses, modelName, padEnd, phaseLine as phaseWords, receiptWords, sameWords, splitOutcome, spoken, when } from "./format.ts";
 import { markdown } from "./markdown.ts";
 import { SetLines, setLinesFor } from "./set-said.tsx";
 import { mermaidRef } from "./mermaid-view.tsx";
@@ -93,7 +94,7 @@ const PrMark = () => (
     <path d="M4 5.1v5.8M12 10.9V6.5c0-1.1-.9-2-2-2H7.5" />
   </svg>
 );
-import { clayStyle, figArt, PartnerMark, PartnersBack, PartnersSection, PassedFrom, RailToggle, Stone } from "./partners.tsx";
+import { clayStyle, figArt, PartnerMark, PartnersBack, PartnersSection, PassedFrom, PassedTo, RailToggle, Stone } from "./partners.tsx";
 import { DEFAULT_PARTNER, isFigure } from "@ducter/protocol/src/partners.ts";
 import { pointCount } from "@ducter/protocol/src/ask-words.ts";
 import { appPush, disablePush, enablePush } from "./push-client.ts";
@@ -329,9 +330,16 @@ export const tagLabel = (a: Attention) => t(`task.tag.${a === "done_claimed" ? "
 export function defaultInfo(d: DecisionState, now: number): { line: string; frac?: number } {
   if (d.asker) return { line: t("peer.default") }; // silence never answers for the user (D164)
   if (d.saying) return { line: t("decision.saying.default") }; // D379: nothing waits on it; unanswered, it still goes by their words
+  // D967 phase 2: the stand-in's undoable default waits on it (its block above says when and how it's undone).
+  const sd = A.standInReady.get(d.decisionId)?.default;
+  if (sd) return { line: sd.goesAt ? t("standin.default.foot", String(Math.max(1, Math.ceil((Date.parse(sd.goesAt) - now) / 60_000)))) : t("standin.default.foot.here") };
   if (!d.reversible) return { line: t("decision.no_default") };
   const at = d.defaultAt ? Date.parse(d.defaultAt) : NaN;
   if (d.defaultOption !== "go" || Number.isNaN(at)) return { line: t("decision.default.hold") };
+  // D984: findings still open, or a Go that reaches other people unread: the home never applies it,
+  // so the card says it waits for the person (the words a new home's held card has) rather than
+  // count down to nothing.
+  if (!settlesByDefault(d)) return { line: t("decision.default.hold") };
   const left = at - now;
   if (left <= 0) return { line: t("decision.default.due"), frac: 0 };
   // D493: the sentence quotes the Go button exactly as it reads (按「好，30 分钟后再试」办 / go with "Try
@@ -424,6 +432,14 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
     A.laterOpen.delete(id);
     A.changed();
   };
+  // D967: an answer the stand-in has ready (or a default it would go with) is this card's own
+  // choice: 好，就这样 is the primary, 改一下 opens the reply with its words, 晚点再问我 stays.
+  const ready = !lead && !d.asker ? A.standInReady.get(id) : undefined;
+  const sr = ready && !ready.only ? ready : undefined;
+  const change = () => {
+    A.replyDraft.set(id, sr!.answer);
+    toggleReply();
+  };
   return (
     <div class={`dk${replying ? " replying" : ""}`}>
       {/* D601 (D61 GQ4): said go to this kind twice here: the offer leads, in one line. */}
@@ -448,13 +464,15 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
         <div class="dk-acts" role="group" aria-describedby={lineId}>
           {/* D599: a card whose lead is not a Go (Open {service} on a one-time-code sign-in). */}
           {/* #327: a long Go (an agent's own option, a card's action) takes two lines in the card, never past it. */}
-          {lead ?? <Btn kind="primary" size={size} two label={d.asker ? d.goLabel : goLabel(d)} about={about} onClick={() => A.decide(id, "go")} />}
+          {lead ?? (sr ? <Btn kind="primary" size={size} label={t("standin.ready.go")} about={about} onClick={() => A.decide(id, "reply", sr.answer)} /> : <Btn kind="primary" size={size} two label={d.asker ? d.goLabel : goLabel(d)} about={about} onClick={() => A.decide(id, "go")} />)}
           {/* D601: 以后这类直接做 / Always do this: Go now and from now on, beside Go; never the default. */}
-          {(d.always || d.handFrom) && !lead && <Btn kind="secondary" size={size} two label={alwaysLabel(d)} about={about} onClick={() => A.decideAlways(id)} />}
+          {(d.always || d.handFrom) && !lead && !sr && <Btn kind="secondary" size={size} two label={alwaysLabel(d)} about={about} onClick={() => A.decideAlways(id)} />}
           {/* D493: the quiet ways wrap as one group: beside the Go, or under it with the first word's
               letters at the card's edge (never one word alone on a line, indented by its padding). */}
           <span class="dk-quiet">
-            {d.asker?.other ? (
+            {sr ? (
+              <Btn kind="text" size={size} label={t("standin.ready.edit")} about={about} onClick={change} />
+            ) : d.asker?.other ? (
               // X1: its second option, answered in its own words (a reply), never Hold.
               <Btn kind="text" size={size} two label={d.asker.other} about={about} onClick={() => A.decide(id, "reply", d.asker!.other)} />
             ) : (
@@ -464,7 +482,7 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
             {d.keep?.ask === "stall" && <Btn kind="text" size={size} label={t("keep.ask.changeEnd")} about={about} onClick={() => openKeep(d.keep!.id, "until")} />}
             {/* A Keep's own ask has its three choices (End, Six more, Change the end) and a budget
                 ask two; no Reply or Ask me later on them (the page is where to say more). */}
-            {!d.keep && !d.budget && (
+            {!d.keep && !d.budget && !sr && (
               <button class={`btn text${sm ? " sm" : ""}`} data-dk-reply={id} aria-expanded={false} aria-label={spoken(A.L, t("decision.reply"), about)} onClick={toggleReply}>
                 <span class="lbl">{t("decision.reply")}</span>
               </button>
@@ -504,6 +522,9 @@ export function answeredWords(d: DecisionState, named?: string): string {
   if (d.resolved?.by === "default") return t("decision.resolved.default");
   // D499: Ducter said Go for them, under what they said.
   if (d.resolved?.by === "said") return t("decision.resolved.said");
+  // D965: answered for them from their own words (its quote and 撤回 under it, Resolved).
+  // D967: the partner's name on the card: who answered, so a second partner's answer reads as theirs.
+  if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : d.resolved.standin?.default ? t("standin.default.went", d.resolved.text ?? "") : t("standin.resolved.by", A.S.personaName || "Ducter", d.resolved.text ?? "");
   // D601: Go, and Always do this.
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
@@ -587,16 +608,138 @@ function LeftDraft({ d, text }: { d: DecisionState; text: string }) {
   );
 }
 
+/** D1041: the person's answer, when it is their own words or a choice's words (no named
+ *  question, no sentence of the home's): its caption and the words apart, so a long one can lay
+ *  out as theirs. undefined for every other answered line (those stay one sentence). */
+export function answeredQuote(d: DecisionState, named?: string): string | undefined {
+  const by = d.resolved?.by;
+  if (named || d.where || d.elsewhere || d.resolved?.posted || by === "ended" || by === "default" || by === "said" || by === "standin") return undefined;
+  if (d.resolved?.settled && d.memPlugin) return undefined;
+  if (d.resolved?.signedIn && d.deviceSignIn) return undefined;
+  const opt = d.resolved?.option ?? (d.pending || "go");
+  if (opt === "hold" || (opt === "go" && (d.resolved?.always || d.afterGo))) return undefined;
+  return opt === "reply" ? d.resolved?.text ?? "" : goLabel(d);
+}
+
+/** Display width in Latin-letter units (a CJK character is two). */
+const saidWidth = (s: string) => [...s].reduce((n, ch) => n + (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch) ? 2 : 1), 0);
+/** Past this, the answer is no longer one short line on a phone (390 wide: about 22 CJK characters at 14px in 72%). */
+const SAID_LONG = 40;
+
+/**
+ * D1041: one tiny line on the person's side for a short answer (你说：好，rebase); a long one
+ * (a reply of their own, a long choice) as a quote of theirs: 你说 as its own small caption, the
+ * words left-aligned in the right-hand block, three lines then folded (a tap opens the rest).
+ */
+export function SaidLine({ d, named }: { d: DecisionState; named?: string }) {
+  const [open, setOpen] = useState(false);
+  const words = answeredQuote(d, named);
+  if (words === undefined || saidWidth(words) <= SAID_LONG)
+    return (
+      <div class="said" role="status">
+        {answeredWords(d, named)}
+      </div>
+    );
+  return (
+    <div class={`said said-long${open ? " open" : ""}`} role="status">
+      <span class="said-lead">{t("decision.said.lead")}</span>
+      <button type="button" class="said-words" dir="auto" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {words}
+      </button>
+    </div>
+  );
+}
+
 export function Resolved({ d, named }: { d: DecisionState; named?: string }) {
   // D236: answered by a reply: its words are that bubble, not a line under the question.
   if (d.resolved?.msgSeq) return null;
   const msg = answeredWords(d, named);
+  // D965: answered as they said: the words it stood on, each its own line, and 撤回 / Take back.
+  const st = d.resolved?.by === "standin" && !d.takenBack ? d.resolved.standin : undefined;
   return (
-    <div class="resolved" role="status">
+    <div class={`resolved${st ? " standin" : ""}`} role="status">
       <span class="tick">
         <Check />
       </span>
-      {msg}
+      {st ? (
+        <span class="standin-body">
+          <span>{msg}</span>
+          {st.default ? <small class="standin-undo">{t("standin.default.undo", st.default.undo)}</small> : st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
+          {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
+          <span class="standin-acts">
+            <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
+            <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
+          </span>
+        </span>
+      ) : (
+        msg
+      )}
+    </div>
+  );
+}
+
+/**
+ * D967: why it answered so, one tap away: when and where the person said the words it stood on,
+ * what it read (counted by kind, never shown as ids), and the kind of question. Each fact its own line.
+ */
+function StandInWhy({ st }: { st: NonNullable<NonNullable<DecisionState["resolved"]>["standin"]> }) {
+  const ids = st.why?.grounds ?? [];
+  const n = (re: RegExp) => ids.filter((x) => re.test(x)).length;
+  const read = [
+    [n(/^(log|thread-line):/), "standin.why.n.said"],
+    [n(/^rule:/), "standin.why.n.rule"],
+    [n(/^mem:/), "standin.why.n.mem"],
+    [n(/^thread:/), "standin.why.n.conv"],
+  ].filter(([c]) => (c as number) > 0) as [number, string][];
+  return (
+    <span class="standin-why">
+      {st.at && <small>{t(st.where === "thread" ? "standin.why.when.thread" : "standin.why.when.ducter", day(A.L, st.at))}</small>}
+      {read.length > 0 && (
+        <small class="standin-read">
+          {read.map(([c, k], i) => (
+            <span key={k}>{i === 0 ? t("standin.why.read", t(k, String(c))) : t(k, String(c))}</span>
+          ))}
+        </small>
+      )}
+      {st.kind && <small>{t("standin.why.kind", st.kind)}</small>}
+    </span>
+  );
+}
+
+/** D967: a question its kind has ready (备好 / Prepared): the answer, 就这样 / Go with this and 改一下 / Change it. */
+function StandInReady({ d }: { d: DecisionState }) {
+  const p = A.standInReady.get(d.decisionId);
+  // Changing it: the words are in the reply field now, once.
+  if (!p || A.replyOpen.has(d.decisionId)) return null;
+  return (
+    <div class="standin-ready">
+      <small class="standin-label">{t(p.default ? "standin.default.head" : p.only ? "standin.ready.only" : "standin.ready")}</small>
+      <div class="standin-answer">{p.answer}</div>
+      {p.default && <small class="standin-label">{t("standin.default.how", p.default.undo)}</small>}
+    </div>
+  );
+}
+
+/** D965: under an answer given as the person said: the words it stood on, and 撤回 / Take back. */
+/**
+ * D967: an answer the stand-in gave, on the partner's side under its question (never the person's
+ * side: they didn't say it this time): the answer, their words set apart as a quote, the why, and
+ * 为什么 / 撤回 on the same left edge.
+ */
+function StandInAnswered({ d, children }: { d: DecisionState; children: string }) {
+  const st = d.resolved!.standin!;
+  return (
+    <div class="standin-answered" role="status">
+      <div class="standin-line">{children}</div>
+      {/* D967 phase 2: a default rests on no quote; it says how it is undone. */}
+      {st.default ? <small class="standin-undo">{t("standin.default.undo", st.default.undo)}</small> : st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
+      {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
+      <span class="standin-acts">
+        <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
+        <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
+      </span>
+      {/* D967 (the first meeting): its first answer ever, the partner says once, in its own voice, how this works. */}
+      {st.first && <p class="standin-first">{t("standin.first")}</p>}
     </div>
   );
 }
@@ -706,6 +849,7 @@ export function DecisionBody({ d, taskId, inTask }: { d: DecisionState; taskId?:
       {d.src && <SourceCardBody src={d.src} />}
       {/* D157: a where ask says its own lines (what waiting means, what moving does) in place of the default. */}
       {open && wa && wa.lines.map((l, i) => <div key={i} class={`dl${l.widen ? " widen" : ""}`}>{l.text}</div>)}
+      {open && <StandInReady d={d} />}
       {open ? (
         // D482: the one grammar: the action first, the other ways as quiet text, the default once.
         <DecideRow d={d} about={about} dflt={!wa && !d.cal} />
@@ -1373,11 +1517,51 @@ function News({ it, k, owns, seq }: { it: LivingItem; k: string; owns: boolean; 
   );
 }
 
+/** D967 (the morning story): one sentence of what was answered for them and what waits, each answer under it. */
+/** D967 (the morning story): one sentence of what was answered for them; under it each task on its
+ *  own line with its answer beneath, then the one line that opens what still waits. */
+function StandInStory({ items, waiting, seq }: { items: LivingItem[]; waiting: LivingItem[]; seq: number }) {
+  const n = items.length;
+  const head = t("living.standin", n === 1 ? t("living.standin.n1") : t("living.standin.n", n));
+  const rk = replyKey({ seq, from: "partner", quote: head });
+  const next = waiting[0];
+  const open = (id: string) => id && A.go({ name: "task", id });
+  return (
+    <div class="partner standin-story" data-reply={rk} data-seq={seq}>
+      <div class="bubble" dir="auto">
+        {head}
+        <HoverReply k={rk} />
+      </div>
+      <div class="lines">
+        {items.map((it) => (
+          <button key={it.decisionId} class="line story-line" onClick={() => open(it.taskId)}>
+            <span class="ic">
+              <Check />
+            </span>
+            <span class="tx">
+              <b class="lead">{it.title || t("living.it")}</b>
+              <span class="answer" dir="auto">{t("living.standin.answer", it.text)}</span>
+            </span>
+          </button>
+        ))}
+        {next && (
+          <button class="line story-line waits" onClick={() => open(next.taskId)}>
+            <span class="ic">
+              <Clock />
+            </span>
+            <span class="tx">{waiting.length === 1 ? t("living.standin.left1", next.title || t("living.it")) : t("living.standin.left", waiting.length, next.title || t("living.it"))}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function LivingLine({ it }: { it: LivingItem }) {
   // D291: the task's name leads in its own weight, then what happened; never joined by a dot.
   return (
     <button class="line" onClick={() => it.taskId && A.go({ name: "task", id: it.taskId })}>
-      <span class="ic">{it.kind === "done" ? <Check /> : it.kind === "blocked" ? <Clock /> : it.kind === "failed" ? <Cross /> : <Forward />}</span>
+      <span class="ic">{it.kind === "done" || it.kind === "answered" ? <Check /> : it.kind === "blocked" ? <Clock /> : it.kind === "failed" ? <Cross /> : <Forward />}</span>
       <span class="tx">
         {it.title && <b class="lead">{it.title}</b>}
         {it.text}
@@ -1629,6 +1813,8 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
               the card; Reply… opens its field in place of the row. */}
           {buttons ? (
             <div class="tray dk-card">
+              {/* D967: its kind is at Prepared: the answer it has ready, first. */}
+              <StandInReady d={d} />
               <DecideRow d={d} about={about} sm dflt={!d.cal} foot={details ? <DetailsToggle k={k} about={about} /> : undefined} lead={d.rulePr ? <Btn kind="primary" size="sm" two label={d.goLabel} about={about} onClick={() => (window.open(d.rulePr!.url, "_blank", "noopener"), A.decide(d.decisionId, "go"))} /> : undefined} />
             </div>
           ) : (
@@ -1653,9 +1839,11 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
         // Answered: one tiny line on the user's side, in their own words (D722: naming its
         // question when another question follows it, so the line stands alone).
         <>
-          <div class="said" role="status">
-            {answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}
-          </div>
+          {d.resolved?.by === "standin" && d.resolved.standin && !d.takenBack ? (
+            <StandInAnswered d={d}>{answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}</StandInAnswered>
+          ) : (
+            <SaidLine d={d} {...(nameQuestion ? { named: subjectNameOf(d.question, task && title(task) ? title(task) : undefined) } : {})} />
+          )}
           {draft.trim() && <LeftDraft d={d} text={draft.trim()} />}
         </>
       )}
@@ -1740,10 +1928,14 @@ function Living({ e, items: given, chipOwner }: { e: Entry; items: LivingItem[];
   const defaults = waiting.filter((x) => x.d.reversible).length;
   const news = items.filter((it) => it.kind === "failed" || it.kind === "done");
   const lines = shown ? items.filter((it) => it.kind === "progress" || it.kind === "blocked") : [];
-  if (!asks.length && !news.length && !lines.length) return null;
+  // D967 (the morning story): coming back, what was answered for them as they said, then what waits;
+  // said only to someone away (present, they saw each card answered as it happened).
+  const told = away ? items.filter((it) => it.kind === "answered") : [];
+  if (!asks.length && !news.length && !lines.length && !told.length) return null;
   return (
     <section class="living" key={`${e.firstSeq}:${e.revision}`} aria-label={t("living.title")}>
       {away && <div class="when"><Facts items={[t("living.away"), clockOf(e.ev.ts)]} /></div>}
+      {told.length > 0 && <StandInStory items={told} waiting={given.filter((it) => it.kind === "decision" && openAsk(it.decisionId ? A.S.decisions.get(it.decisionId) : undefined))} seq={e.firstSeq} />}
       {news.map((it, i) => (
         <News key={`n${i}`} it={it} k={`l${e.firstSeq}:${it.taskId}`} owns={chipOwner.get(it.taskId) === e.firstSeq} seq={e.firstSeq} />
       ))}
@@ -1779,7 +1971,7 @@ const clockOf = (iso: string) => {
 };
 
 function replyTasks(e: Entry, chipOwner: Map<string, number>): Task[] {
-  const ids = e.ai?.replyTo ? A.S.tasksOfReply(e.ai.replyTo).filter((id) => chipOwner.get(id) === e.firstSeq) : [];
+  const ids = e.ai ? aiTasks(e.ai).filter((id) => chipOwner.get(id) === e.firstSeq) : [];
   return ids.map((id) => A.S.tasks.get(id)).filter((x): x is Task => !!x);
 }
 
@@ -1875,6 +2067,26 @@ function RichWords({ e, ans, rk }: { e: Entry; ans?: { seq: number; quote: strin
  * D623: the day after the first run. The partner's own words say the recap; code's true
  * facts sit under them, each a link to the thing the person set up yesterday.
  */
+/** D967: the reveal's offers: each kind that earned one, its offer while it stands, else where it is now. */
+function StandInRevealBlock({ r }: { r: NonNullable<Bodies["ai_msg"]["standinReveal"]> }) {
+  const offered = r.kinds.filter((k) => k.offer);
+  if (!offered.length) return null;
+  const now = new Map((A.standInKinds ?? []).map((k) => [k.kind, k]));
+  return (
+    <div class="standin-reveal">
+      {offered.map((k) => {
+        const v = now.get(k.kind);
+        return (
+          <div key={k.kind} class="standin-reveal-row">
+            <span class="standin-reveal-kind">{k.kind}</span>
+            {v?.offer ? <Btn kind="secondary" size="sm" two label={t(v.rung === 0 ? "standin.kinds.offer.0" : "standin.kinds.offer")} about={k.kind} onClick={() => A.standInMove(k.kind, "up")} /> : v && <small class="standin-reveal-now">{t(`standin.rung.${v.rung}`)}</small>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function DayAfterBlock({ d }: { d: NonNullable<Bodies["ai_msg"]["dayAfter"]> }) {
   const opens = (it: NonNullable<Bodies["ai_msg"]["dayAfter"]>["items"][number]) => {
     if (it.kind === "task") return () => A.openTaskPage(it.id);
@@ -1901,10 +2113,13 @@ function EntryView(p: { e: Entry; chipOwner: Map<string, number>; livingItems: (
   // D869 phase 2: a ChatGPT export it carried: reading now, or nothing to bring.
   const mi = p.e.user ? A.S.moveInsByMsg.get(p.e.firstSeq) : undefined;
   const miLine = mi && (mi.state === "reading" || ((mi.state === "empty" || mi.state === "failed") && !!mi.line));
-  if (asks || cards?.length || miLine)
+  // The person's words went to another partner: who has them now, under them.
+  const po = p.e.user ? A.S.passedOn.get(p.e.firstSeq) : undefined;
+  if (asks || cards?.length || miLine || po)
     return (
       <>
         <EntryBody {...p} />
+        {po && <PassedTo to={po.to} />}
         {miLine && <MoveInLine b={mi!} />}
         {asks && <AskLines a={a!} />}
         {!!cards?.length && <SubjectCards cards={cards} msgSeq={p.e.firstSeq} />}
@@ -1946,7 +2161,7 @@ function EntryBody({ e, chipOwner, livingItems, join, prevUser, nextIsQuestion }
     if (e.user.passed)
       return (
         <div class={`user-m user-app${join ? " join" : ""}`} data-reply={rk} data-seq={e.firstSeq}>
-          <PassedFrom from={e.user.passed.from} />
+          <PassedFrom from={e.user.passed.from} via={e.user.passed.via} link={e.user.passed.link} />
           <UserWords text={e.user.text} reply={e.user.reply} refs={e.user.refs} quotes={e.user.quotes} cls="user" peb={rk} />
         </div>
       );
@@ -1998,6 +2213,8 @@ function EntryBody({ e, chipOwner, livingItems, join, prevUser, nextIsQuestion }
         {e.ai.picks && <PicksBlock v={e.ai.picks} />}
         {/* D623: the day after the first run: what was set up yesterday, each a link. */}
         {e.ai.dayAfter && <DayAfterBlock d={e.ai.dayAfter} />}
+        {/* D967 (the shadow reveal): an offer per kind that earned one, under the words. */}
+        {e.ai.standinReveal && <StandInRevealBlock r={e.ai.standinReveal} />}
         {/* D222: the day card under the partner's words (or alone in its column). */}
         {e.ai.cal && <DayCard g={e.ai.cal} />}
         {/* D206: what a task showed, under the partner's words about it. */}
@@ -2415,16 +2632,17 @@ export function Composer({ taskId }: { taskId?: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const over = useDropPaste(wrap, where);
   const value = taskId ? (A.taskDrafts.get(taskId) ?? "") : A.draft;
-  // #528: a keystroke redraws this composer, not the whole app (a long conversation made every
-  // key lag on a phone). The rest of the page reads only whether the conversation's draft is
-  // empty (the hello's typing), so the app redraws when that flips, and for clearing on a send.
+  // #528: a keystroke redraws this composer, never the whole app (a long conversation made every
+  // key lag on a phone, and each redraw of the conversation could move its bubbles). Outside the
+  // composer only the hello reads the draft (it leans while there are words), so the draft's
+  // emptiness flipping redraws the hello alone; a send redraws the app by itself.
   const [, redraw] = useState(0);
   const set = (v: string) => {
     const was = taskId ? (A.taskDrafts.get(taskId) ?? "") : A.draft;
     if (taskId) A.taskDrafts.set(taskId, v);
     else (A.draft = v), voice().typed();
-    if (draftRedrawsApp(was, v)) A.changed();
-    else redraw((n) => n + 1);
+    if (!taskId && draftRedrawsApp(was, v)) for (const f of helloWatch) f();
+    redraw((n) => n + 1);
   };
   const submit = (queue = false) => {
     // What is typed now, not this render's copy (Enter can come before the next render).
@@ -2926,7 +3144,16 @@ export function sentences(s: string): string[] {
  *  it can do for this person (or the one timely thing, for someone returning), and offers 3–4
  *  things to say, worded on the home. A starter fills the composer; it never sends. The partner
  *  waves once when it appears and leans toward the composer while there are words in it. */
+/** #528: the hellos on the screen, redrawn when the draft's emptiness flips (Composer's set). */
+const helloWatch = new Set<() => void>();
+
 function Hello() {
+  const [, lean] = useState(0);
+  useEffect(() => {
+    const f = () => lean((n) => n + 1);
+    helloWatch.add(f);
+    return () => void helloWatch.delete(f);
+  }, []);
   const f = A.S.first;
   const words = (w: { zh: string; en: string }) => byLang(w, A.L.lang);
   const visit = f?.visit === "returning" ? "back" : "first";

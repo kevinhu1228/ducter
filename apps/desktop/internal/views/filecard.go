@@ -27,7 +27,13 @@ type glimpse struct {
 	pages         int
 	title         string     // D567: a report's title, its lines its words
 	rows          [][]string // a table's first rows
+	// head is the file's first bytes as the card fetched them: opening it shows them at once
+	// (the whole of a small file), never a second wait for what is already here.
+	head []byte
 }
+
+// glimpseBytes is what a card fetches of a text: a small file whole, so Open is instant.
+const glimpseBytes = 16 * 1024
 
 // glimpseLines is how many first lines a code card shows.
 const glimpseLines = 7
@@ -79,13 +85,15 @@ func (a *App) glimpseOf(ref protocol.MediaRef) *glimpse {
 	var title string
 	var rows [][]string
 	pages := 0
+	var head []byte
 	a.later(func() {
 		switch kind {
 		case "doc", "table":
-			data, err := home.FetchHead(context.Background(), ref.Path(), 4096)
+			data, err := home.FetchHead(context.Background(), ref.Path(), glimpseBytes)
 			if err != nil {
 				return
 			}
+			head = data
 			text, _ := protocol.ViewText(data, ref.Bytes)
 			if kind == "doc" {
 				title, lines = protocol.DocGlimpse(text, 3)
@@ -96,10 +104,11 @@ func (a *App) glimpseOf(ref protocol.MediaRef) *glimpse {
 				rows[i] = r[:min(len(r), 4)]
 			}
 		case "code":
-			data, err := home.FetchHead(context.Background(), ref.Path(), 4096)
+			data, err := home.FetchHead(context.Background(), ref.Path(), glimpseBytes)
 			if err != nil {
 				return
 			}
+			head = data
 			text, _ := protocol.ViewText(data, ref.Bytes)
 			for i, l := range strings.Split(text, "\n") {
 				if i >= glimpseLines {
@@ -128,7 +137,7 @@ func (a *App) glimpseOf(ref protocol.MediaRef) *glimpse {
 		}
 	}, func() {
 		g.loading, g.done = false, true
-		g.lines, g.page, g.pages, g.title, g.rows = lines, page, pages, title, rows
+		g.lines, g.page, g.pages, g.title, g.rows, g.head = lines, page, pages, title, rows, head
 	})
 	return g
 }

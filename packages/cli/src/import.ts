@@ -12,7 +12,8 @@ import { openLog } from "@ducter/core/src/log.ts";
 import { createRegistry } from "@ducter/core/src/registry.ts";
 import { importInto } from "@ducter/core/src/imports/service.ts";
 import { parseImport } from "@ducter/core/src/imports/format.ts";
-import { moveInProposal, readChatGptExport } from "@ducter/core/src/imports/move-in.ts";
+import { moveInProposal } from "@ducter/core/src/imports/move-in.ts";
+import { readMoveInExport } from "@ducter/core/src/imports/move-in-claude.ts";
 import { describeTrigger } from "@ducter/core/src/schedule.ts";
 import { connect } from "./client.ts";
 import type { T } from "./i18n.ts";
@@ -35,7 +36,7 @@ export interface ImportCmdCtx {
   tz?: string;
 }
 
-/** A ChatGPT export is a zip or a folder; a reader's stream is a file of JSON lines. */
+/** A ChatGPT or Claude.ai export is a zip or a folder; a reader's stream is a file of JSON lines. */
 export function isExportPath(path: string | undefined): path is string {
   if (!path || path === "-" || !existsSync(path)) return !!path && /\.zip$/i.test(path);
   return /\.zip$/i.test(path) || statSync(path).isDirectory();
@@ -48,7 +49,7 @@ export function isExportPath(path: string | undefined): path is string {
 export function cmdMoveInPlan(c: ImportCmdCtx & { path: string }): number {
   const print = c.print ?? ((s: string) => console.log(s));
   const lang = c.lang ?? "en";
-  const r = readChatGptExport(c.path, { tz: c.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const r = readMoveInExport(c.path, { tz: c.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone });
   if (!r.ok) {
     if (c.json) print(JSON.stringify(r, null, 2));
     else
@@ -62,7 +63,7 @@ export function cmdMoveInPlan(c: ImportCmdCtx & { path: string }): number {
   }
   const p = moveInProposal(r, lang, (t) => describeTrigger(t, lang));
   if (c.json) {
-    print(JSON.stringify({ ok: true, from: r.from, conversations: r.conversations, memories: r.memories.length, instructions: !!r.instructions, tasks: r.tasks.length, skipped: r.skipped, files: r.files, proposal: p }, null, 2));
+    print(JSON.stringify({ ok: true, from: r.from, conversations: r.conversations, memories: r.memories.length, instructions: !!r.instructions, tasks: r.tasks.length, projects: r.projects?.length ?? 0, skipped: r.skipped, files: r.files, proposal: p }, null, 2));
     return 0;
   }
   if (p.empty) print(p.empty);

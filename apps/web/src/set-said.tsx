@@ -77,6 +77,30 @@ const undoneOf = (seq: number) => A.S.setLines.some((n) => n.did === "undone" &&
 export function SetLine({ n }: { n: Line }) {
   const e = SET_INDEX.find((x) => x.id === n.id)!;
   const title = entryTitle(e);
+  // D1073 (#782): rules dropped because the person said so: each rule in its own words, Undo puts them back.
+  if (n.did === "removed") {
+    const words = (n.rules ?? []).map((r) => (
+      <span class="nq" key={r}>
+        {t("setsaid.rule", r)}
+      </span>
+    ));
+    if (undoneOf(n.seq))
+      return (
+        <div class="proof noted-line undone set-said">
+          <span class="mk">{t("setsaid.restored")}</span>
+          {words}
+        </div>
+      );
+    return (
+      <div class="proof noted-line set-said">
+        <span class="mk">{t("setsaid.removed")}</span>
+        {words}
+        <button class="qlink" aria-label={spoken(A.L, t("setsaid.undo"), t("setsaid.removed"))} onClick={() => A.send({ t: "setting_undo", seq: n.seq })}>
+          {t("setsaid.undo")}
+        </button>
+      </div>
+    );
+  }
   if (n.did === "set") {
     if (undoneOf(n.seq))
       return (

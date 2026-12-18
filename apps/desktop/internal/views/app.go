@@ -65,6 +65,10 @@ type pendingMsg struct {
 
 // App is the window's state.
 type App struct {
+	// aheadOwed (D1068): the likely tasks' newest windows are to be fetched ahead.
+	aheadOwed, aheadInTests bool
+	standInAsked            bool            // D967: the standin frame asked for since the last welcome
+	standInWhyOpen          map[string]bool // D967: 为什么 opened under an answer given for them, by decision
 	// saidHere (D866, setsaid.go): the messages this Mac sent and the device
 	// lines it changed by itself, for a device's own setting said in the chat.
 	saidHere saidHere
@@ -81,6 +85,9 @@ type App struct {
 	// ctlAvail is the width a row's control may take while it is built
 	// (wordsThenControl, last frame's); 0 outside a row (D468).
 	ctlAvail float32
+	// ctlKeep: the next choices stand on one line and never shrink (D1056: a toolbar's
+	// segmented switch; the row around it gives way instead).
+	ctlKeep bool
 	// ctlRow is that control's own row while it is built: a choice that
 	// stacks takes the row's whole width under the words (D468).
 	ctlRow *ui.Element
@@ -241,7 +248,9 @@ type App struct {
 	// link was lost (zero while up); linkTry when the last try began.
 	goneWhy         string
 	downAt, linkTry time.Time
-	conn            connectState
+	// restartAt: when the home last said it is restarting (D1057); a welcome clears it.
+	restartAt time.Time
+	conn      connectState
 	// UseLocal forgets the connection to another computer and starts the
 	// app again on this Mac's own Ducter (set by main).
 	UseLocal func()
@@ -418,6 +427,15 @@ type App struct {
 	// taskPoints (D706, #294 Phase 3): the pins pointed at in a task's pages
 	// (the Browser page's live view), waiting in its composer.
 	taskPoints map[string][]protocol.AppPoint
+	// An Auto's page asked ahead while the pointer rested on its row, and when (prefetchKeep).
+	keepAhead map[string]time.Time
+	// D1036: the sidebar and group changes shown ahead of the home (ahead.go), and the home's
+	// own sidebar and groups from the On hand they are laid over.
+	ahead       []aheadOp
+	aheadSeq    int
+	aheadBase   *protocol.OnHand
+	homeSidebar *protocol.SidebarView
+	homeGroups  []protocol.TaskGroup
 	// doneAt is when a task last came back done (the done glow).
 	doneAt time.Time
 	// historyAsked marks the tasks whose stream was asked for.
@@ -615,7 +633,7 @@ func (a *App) send(frame any) {
 	switch frame.(type) {
 	case protocol.Send, protocol.TaskSend:
 		msg = true
-	case protocol.Decide, protocol.TaskAction, protocol.PileHandReq:
+	case protocol.Decide, protocol.TaskAction, protocol.PileHandReq, protocol.SidebarFrame, protocol.TaskGroupFrame:
 		// D638: a Go belongs to the person's tap too: a dropped link sends it after welcome
 		// (core answers one clientId once).
 		keep = true
@@ -868,6 +886,9 @@ func (a *App) shortcuts(c *ui.Context) {
 	case a.Route == RouteConversation && c.Shortcut(ui.Cmd, ui.KeyDown):
 		a.ToLatest() // D254: to the newest message
 	case c.Shortcut(0, ui.KeyEscape):
+		if a.sbEsc() {
+			break // D1023: a sidebar field written in place closes, as it was
+		}
 		if a.closePops() {
 			break // D534: Esc closes a composer's @ or / list first, and nothing else
 		}
@@ -1180,10 +1201,12 @@ func (a *App) showTask(id string) {
 	// D284: what the store holds shows at once; the newest window is asked
 	// only when it was never loaded or a reconnect may have left a gap.
 	// D320: and its session index, which lays out the whole session.
-	a.askIndex(id)
+	// D1068: the newest window first, the index after: a task opened for the first time has
+	// its index made on the home, and the screen the person waits on never waits behind it.
 	if t := a.S.Task(id); t == nil || !t.HistoryLoaded || t.HistStale {
 		a.askHistory(id, 0)
 	}
+	a.askIndex(id)
 	a.refreshDiff(id)
 }
 
@@ -1356,8 +1379,12 @@ func (a *App) Welcomed() {
 	a.resendUnechoed()
 	a.flushOutbox()
 	if a.Route == RouteTask && a.TaskID != "" {
-		a.askIndex(a.TaskID)
 		a.askHistory(a.TaskID, 0)
+		a.askIndex(a.TaskID)
+	}
+	// D1068: a linked file the old socket never answered is asked again on the new one.
+	if fv := a.fileView; fv != nil && fv.link != "" && fv.loading {
+		a.askFileLink(fv)
 	}
 	// Devices are pushed only to sockets that asked: ask again on a new one.
 	inSettings := a.Route == RoutePartner || a.Route == RouteSettings
@@ -1424,12 +1451,29 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	if f.T == "action_result" {
 		a.actResolve(f) // D715 (tapnow): the tap whose id it echoes is released
 	}
+	if f.T == "keep_result" {
+		a.keepAnswered(f.ID)
+	}
+	if f.T == "welcome" {
+		a.oh.keep.pending = false // a new socket: the open page is asked again at once
+		a.keepAhead = nil
+	}
+	if f.T == "sidebar_result" || f.T == "task_group_result" {
+		a.aheadAnswered(f.ClientID, f.OK) // D1036: settles the change it names
+		a.aheadShow()
+		return
+	}
 	a.S.Apply(f)
+	if f.T == "on_hand" || f.T == "welcome" {
+		a.aheadSettled() // what the home said yes to, it now holds itself
+		a.aheadShow()
+	}
 	if f.T == "events" {
 		a.applyOwnLines(f.Events) // D866: a device's own setting said from this Mac
 	}
 	if f.T == "welcome" {
 		a.dropGoneDrafts(f.HeadSeq) // #378: a kept quote or reply past the Log's head names nothing
+		a.standInAsked = false      // D967: asked again by the next view that reads it
 	}
 	if f.T == "agents" {
 		noteAcpAgents(f.Agents) // D760: installed ACP agents wear ACP's coin
@@ -1457,7 +1501,10 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	a.followUserLanguage()
 	a.Local.SetPersonaName(a.S.PersonaName) // D262: the next launch starts with it
 	switch f.T {
+	case "going_away":
+		a.restartAt = a.Now()
 	case "welcome":
+		a.restartAt = time.Time{}
 		if switched {
 			a.switchWelcomed()
 		} else {
@@ -1467,6 +1514,7 @@ func (a *App) Receive(f protocol.ServerFrame) {
 		}
 		a.peekOthers()
 	case "partners":
+		a.partnersCame(f) // D975: an order sent stays drawn until answered
 		a.peekOthers()
 		a.syncFigures()  // #374: a partner's own figure's frames
 		a.drawnArrived() // D808: a partner added from its card here walks in
@@ -1503,6 +1551,7 @@ func (a *App) Receive(f protocol.ServerFrame) {
 			a.updAllMine, a.updAllAsked = f.ID, false
 		}
 	case "on_hand":
+		a.aheadSoon() // D1068
 		// on_hand closes the replay that follows a welcome.
 		if a.inDoubt != nil {
 			a.settleInDoubt()
@@ -1525,6 +1574,10 @@ func (a *App) Receive(f protocol.ServerFrame) {
 		// A decide the home refused answers nothing: put its card back.
 		if strings.HasPrefix(f.Message, "decide:") {
 			a.decideRefused()
+		}
+		// D961: Mem didn't take an Undo on two memories the partner settled.
+		if strings.HasPrefix(f.Message, "mem_undo:") {
+			a.toast(a.L.T("did.mem.refused"))
 		}
 	}
 	a.Applied(f)
@@ -1696,6 +1749,8 @@ func harnessName(h string) string {
 		return "OpenCode"
 	case "dim":
 		return "Dim"
+	case "bub":
+		return "Bub"
 	}
 	if n := acpAgentNames[h]; n != "" {
 		return n
@@ -1723,6 +1778,8 @@ func harnessBadge(h string) string {
 		return "oc"
 	case "dim":
 		return "dm"
+	case "bub":
+		return "bb"
 	}
 	if len(h) >= 2 {
 		return h[:2]

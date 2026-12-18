@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
+	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
 )
 
 // D830: Settings › Plugins › 网站 / Sites, the public places Ducter itself reads for the
@@ -13,24 +14,19 @@ import (
 // mark, its name, the one line of what it may do (read public pages, never sign in or post), and
 // 安装 (no sheet: that line is the whole consent), or 已装 with 删掉 behind its ⋯.
 
-// siteMarks are the sites' own colours and letter, by id; any other site its first letter on the
-// clay tile (brandTile's fallback).
-var siteMarks = map[string]struct{ bg, ink, letter string }{
-	"hackernews": {"#FF6600", "#FFFFFF", "Y"},
+// siteCoins are the sites with a clay coin (D1070: the site's own mark sculpted in Ducter's
+// clay, design/art/LOGOS.md; X's has a bone cast for the dark theme, which theme.Clay picks);
+// any other site is its first letter on the clay tile (brandTile's fallback).
+var siteCoins = map[string]string{
+	"hackernews": "coin_hackernews",
+	"x-public":   "coin_x",
 }
 
 func (a *App) siteTile(c *ui.Context, id, name string) func() {
-	t := a.T
-	m, ok := siteMarks[id]
-	if !ok {
-		return a.brandTile(c, name, false)
+	if art, ok := siteCoins[id]; ok && theme.Clay(art) != nil {
+		return a.clayTile(c, art, false)
 	}
-	return func() {
-		ui.Row(c.Key("sitetile:"+id)).Size(40, 40).Radius(t.RadiusSM).Background(ui.Hex(m.bg)).
-			Shadow(0, 2, 0, 0, t.Line).Justify(ui.Center).AlignItems(ui.Center).AccessHidden(true).Children(func() {
-			uiText(c, m.letter).Font(t.Display).FontSize(t.LG).FontWeight(800).TextColor(ui.Hex(m.ink)).LineHeight(1)
-		})
-	}
+	return a.brandTile(c, name, false)
 }
 
 // sitesInit reads the answers the home sent since the last frame (and drops them).

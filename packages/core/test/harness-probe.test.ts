@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { compareVersions, dimRuntimeAvailable, probeHarnesses } from "../src/harness-probe.ts";
+import { bubRuntimeAvailable, compareVersions, detectAgent, dimRuntimeAvailable, probeHarnesses } from "../src/harness-probe.ts";
 
 const files = (m: Record<string, string>) => (p: string) => m[p];
 
@@ -39,6 +39,8 @@ test("a machine with all four: logins read from their own commands and files", a
     // D625/OAR 0.138.1: this build runs Dim, and no `dima` is on this machine, so the row is
     // simply not installed (the card gives its own npm install line; Ducter never runs it).
     { harness: "dim", installed: false, noWebTasks: true, loggedIn: false, canBePartner: false },
+    // D996/OAR 0.148.0: Bub the same way (its own installer script; Ducter never runs it).
+    { harness: "bub", installed: false, noWebTasks: true, loggedIn: false, canBePartner: false },
   ]);
 });
 
@@ -101,6 +103,19 @@ test("D783: the dsh Ducter installed is asked through its launcher (Ducter's Nod
   asked.length = 0;
   await probeHarnesses({ ...base, env: { OAR_DSH_BIN: "/opt/dsh" }, which: (c) => (c === "dsh" ? own : null), exists: (p) => p === launcher, exec });
   expect(new Set(asked)).toEqual(new Set(["/opt/dsh"]));
+});
+
+test("D1015: the pi Ducter installed is asked under Ducter's Node; the person's own copy as it is", async () => {
+  const own = "/d/tools/node/bin/pi";
+  const node = "/d/tools/node/bin/node";
+  const asked: string[][] = [];
+  const exec = async (argv: string[]) => (asked.push(argv), argv[0] === node ? { code: 0, out: "1.9.0\n" } : { code: 1, out: "SyntaxError" });
+  const base = { env: {}, dataDir: "/d", exists: (p: string) => p === node, realpath: (p: string) => (p === own ? "/d/tools/node/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" : p), exec };
+  expect(await detectAgent("pi", { ...base, which: (c) => (c === "pi" ? own : null) })).toMatchObject({ version: "1.9.0", how: "npm", path: own });
+  expect(asked).toEqual([[node, own, "--version"]]);
+  asked.length = 0;
+  await detectAgent("pi", { ...base, which: (c) => (c === "pi" ? "/usr/local/bin/pi" : null) });
+  expect(asked).toEqual([["/usr/local/bin/pi", "--version"]]);
 });
 
 test("D371: DeepSeek Harness.app's own dsh, signed in with the DeepSeek account (no key): installed with the app, signed in", async () => {
@@ -228,4 +243,21 @@ test("D549: as root, Claude Code is there and signed in but can't take a task (t
 test("D363: node alone is not pi (the single binary runs only a pi command)", async () => {
   const r = await probeHarnesses({ which: (c) => (c === "node" ? "/usr/bin/node" : null), exec: async () => ({ code: 1, out: "" }), env: {}, home: "/h", dataDir: "/d", read: () => undefined, only: ["pi"] });
   expect(r[0]).toMatchObject({ harness: "pi", installed: false });
+});
+
+test("D996: OAR 0.148.0 exports Bub; the row is ready when `bub` answers and has its ACP server, off PATH too", async () => {
+  expect(await bubRuntimeAvailable()).toBe(true);
+  const exec = (acp: string) => async (argv: string[]) => (argv[1] === "acp" ? { code: acp ? 0 : 2, out: acp } : { code: 0, out: "bub 0.6.3.dev1+gb2e54493a\n" });
+  const help = "Usage: bub acp [OPTIONS]\n\n  Run Bub as an ACP agent over stdio.\n";
+  const base = { which: (c: string) => (c === "bub" ? "/bin/bub" : null), exec: exec(help), env: {}, home: "/h", dataDir: "/d", read: () => undefined, exists: () => false, only: ["bub"] as const };
+  const here = await probeHarnesses(base);
+  expect(here[0]).toMatchObject({ harness: "bub", installed: true, loggedIn: true, canBePartner: false, version: "0.6.3" });
+  // The installer's link, for a service whose PATH lacks ~/.local/bin.
+  const linked = await probeHarnesses({ ...base, which: () => null, exists: (p: string) => p === "/h/.local/bin/bub" });
+  expect(linked[0]).toMatchObject({ harness: "bub", installed: true });
+  // Without the bub-acp-server plugin Bub can't be driven: not offered.
+  const noAcp = await probeHarnesses({ ...base, exec: exec("") });
+  expect(noAcp).toEqual([{ harness: "bub", installed: false, noWebTasks: true, loggedIn: false, canBePartner: false }]);
+  const coming = await probeHarnesses({ ...base, bubRuntime: async () => false });
+  expect(coming).toEqual([{ harness: "bub", installed: false, noWebTasks: true, loggedIn: false, canBePartner: false, trouble: { kind: "coming" } }]);
 });

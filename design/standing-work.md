@@ -200,7 +200,11 @@
   One path: the page's `keep_change` frame and the partner's `keep_change` tool are `keeps.change(id, c, { by })`,
   checked in code (ranges, lengths, a field the Keep has; nothing in a change can touch D61). Once changed, every
   run of a routine is told its rules as they are now (`rulesFor`); a loop's round hears the whole Keep every
-  time (above). A change is said as what changed (D593 `cutEdit`: the part that differs, with a few characters
+  time (above). D989 (issue #579): the routine's brief follows the Keep's words too —
+  `Routines.rebrief` writes it (a file's words whole, by code; the person's or the partner's rewritten by the
+  cheap model, else the new words themselves, never the stale brief), so `rulesFor` stops repeating the words as
+  a 600-character clip once the brief carries them (`KeepBody.briefAt`; Keeps edited before keep the line), and a
+  paused Keep's Look now hears its rules too. A change is said as what changed (D593 `cutEdit`: the part that differs, with a few characters
   around it, never both full texts: **你把…看板规则；不巡查100gle分派、部署或生产。改成了…看板规则；不部署或生产。**),
   and words added from now on as **你加了一句：…**.
 - **D535, the way in and out.** The page lives only while On hand is shown (leaving On hand closes it; a deep
@@ -219,8 +223,16 @@
   `.shots/tapnow/`; the record is D715 in `design/decisions.md`.
 - **`keep_make`** makes one at once for times on the clock (a routine, `run: fresh`) or an address
   (a helper, `run: perItem`); a first look now is the model's call (a fare has a value today, a weekly
-  report doesn't). Rounds that would act outward unasked still go through `routine_propose`'s Go.
-  A Keep in rounds on one task (`run: same`) is still made by a task that rests on its own wait.
+  report doesn't). D1043: the clock takes a rhythm as well as a time (`every: minutes` with `minutes`,
+  and an optional `window {from, to}`: "every 30 minutes, 09:00–19:00"), and `computer` names where its
+  rounds run (an unknown name is refused in words). The wake is how often it works; a report time is
+  `speaks`, never the wake. Its answer carries the next round and where, and the partner's line says
+  them back in one sentence (when the next round runs, how often after that, where it reports), so a
+  wrong reading shows at once and is fixed with `keep_change` before it runs. Rounds that would act outward unasked still go through `routine_propose`'s Go.
+  A Keep in rounds on one task (`run: same`) is still made by a task in rounds (D427): its brief says it
+  repeats, its hand-over said it keeps going, or it re-armed its own timer after a wake. A task that
+  re-arms a wait for something outside (its PR to merge) is a task waiting, 等结果, and never an Auto
+  (D970, research/311); one made that way before is unmade on start, without a word.
   Its owner is the partner whose conversation made it (D631, #243): its receipt card, `[keeps]`
   line and `keep_list` are that partner's, and `keep_change` refuses another's in words. A start
   repairs an old Keep whose routine carries another partner, once, as `keep_owner_repaired`.
@@ -409,6 +421,13 @@ name. "每 {n} 一轮 / A round every {n}" stays.
 **Its own place, not Settings, not Bridge.** A Keep's home is its page; On hand shows it; Settings and Bridge
 only link to it.
 
+**The page is asked once and waited for.** A client asks the home for a page when it opens and again when
+the sheet's own facts change (its items, asks, life, latest line, lines, next round), one ask at a time: an
+ask is asked again only after its answer, a new socket, or 8 s without one. The pointer resting on an Auto's
+row in the sidebar asks its page ahead (once a minute at most), so the click usually finds it there. Before
+(2026-12-14), a missing page was asked every 1.5 s and the web asked on every change of the sheet; to a far
+home (a second or more each way) the asks piled up and a first open waited for all of them.
+
 ### On hand, at a glance
 
 Sections by attention, as D467: **待你处理, 在做, 在等, 看守中, 今天做完**. Each Keep is one clay sheet in **看守中**:
@@ -421,7 +440,14 @@ Sections by attention, as D467: **待你处理, 在做, 在等, 看守中, 今�
   ¥120**); health when it isn't on time (D427's words) takes the line's place;
 - at the right, **when it wakes next**: **随叫随到**, **下一轮 10:52**, **明早 8:00**, or **暂停了**;
 - items that are tasks at work nest under it, set in by the mark's width (D507's shape): up to three, then
-  **还有 {n} 个 ›**.
+  **还有 {n} 个 ›**. A held item whose round is at work says what it is doing now (D988): its mark is
+  the pebble at work (D498: a beat when a step lands, dim after 10 quiet minutes), the waiting dot while it
+  rests on its own wait, or a quiet dot while its computer doesn't answer; under its title the newest of
+  its checkpoint, report and wait reason, with the time; at the right **正在做 / 在等 / {computer} 没响应**
+  (**Working / Waiting / {computer} isn't answering**; a narrow card says **没响应 / Not answering**). A
+  report older than its latest checkpoint is never shown as now. While a held round moves or rests, the
+  wake words say **这一轮正在做**; while it is away they say **这一轮在 {computer} 上，它没响应** (**这一轮没响应** on a
+  narrow card), never **随叫随到** beside a row that says it isn't answering.
 
 **What waits for the person is in 待你处理, once.** A Keep's ask is a row in 待你处理 with the Keep's name among its
 where-facts; the Keep's sheet stays in its own section and says **1 个在等你**. It never jumps between sections
@@ -511,6 +537,9 @@ asking (a standing go, D413) still asks once, with the act named.
 A task that rests on its own wait after a wake (D427's rule) **is** a Keep from that moment: no offer, no
 question. The first time, the conversation's one line says where it went. Its task stays its round's body
 (`run: same`).
+Its timer rounds stay quiet while the task waits on a person (a card open, an Auto run's unanswered ask
+in its thread): the answer wakes it, and a safety round comes after 30, 60, then every 120 min
+(D982, `past.md`). Rounds that wait on a machine keep their rhythm.
 
 ### Made from a helper (H)
 
@@ -533,6 +562,15 @@ detail of the Keep; the partner's ready line (D507) becomes the card's **Nowledg
   the same routine already picked, ranks them (fit, then freshness, then heat) and keeps five unless the brief
   asked for more; the partner's line is about the report and the picks stand under it (`connectors.md` §18.8,
   "Picks"). Never what was read; a draft is copy only.
+
+### A gap after each round, and a rest after a report (D1054)
+
+- **"一轮做完隔 30 分钟开下一轮"** is a wake of its own: counted from the end of the last round, never while
+  one runs, however long it takes or waits on the person. Its words are 每轮结束隔 30 分钟 / 30 min after each
+  round ends. A report time said beside it ("每天 8 点报告") is when it speaks, never its wake.
+- **"报告后等我回「继续」"** is the Auto's own rest: the round that wrote the report rests it (`keep_rest`), Tasks
+  shows it waiting for the person (报告发了，等你说继续 / It reported; waiting for you to say go on), and no
+  round opens meanwhile. Their go-ahead resumes it and its next round starts at once.
 
 ### How it ends
 

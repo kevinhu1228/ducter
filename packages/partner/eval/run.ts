@@ -23,6 +23,7 @@
 import { createKeyShelf } from "../../protocol/src/key-shelf.ts";
 import { fileKey } from "../../protocol/src/lock-key.ts";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { HARNESSES, HARNESS_IDS, isHarnessId, type Bodies, type HarnessId, type LogEvent, type Place, type ReplyWant, type TaskCard, type TaskNeeds } from "../../protocol/src/index.ts";
@@ -419,7 +420,7 @@ interface RunResult {
   /** D405: app cards under messages, answers to an app's ask, and the apps as they are at the end. */
   appCards?: { step: number; change: string; name: string; id: string }[];
   appAnswers?: number;
-  appsNow?: { id: string; name: string; version: number; html: string; data: Record<string, unknown>; task?: string }[];
+  appsNow?: { id: string; name: string; version: number; html: string; data: Record<string, unknown>; task?: string; ownKeep?: boolean }[];
   /** D410: a message carried the shelf's card. */
   shelf?: boolean;
   appsSeeded?: { id: string; html: string }[];
@@ -434,6 +435,8 @@ interface RunResult {
   rulesNow: { harness: string; never?: boolean; kinds?: string[]; text: string }[];
   /** D649: words handed to another partner, from the Log (a plain pass or a chat-app switch). */
   handed: { to: string; text: string }[];
+  /** D966 (3): the person's own group each opened task stands in ("" none), by task id. */
+  mine?: Record<string, string>;
   /** D733: how many re-cuts the run made. */
   recuts?: number;
   /** Research 271 (gap-0): the person's world as the run left it, and Done for you's send lines. */
@@ -725,7 +728,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   // before 07:40, tomorrow's 19:40 flight was more than COMING_MS away, so noticed rightly left it out.
   // A scenario whose words name a time of day ("at 3pm today", "move it to 17:00") runs at its own
   // hour: on the real clock its verdict hung on when the run started (0.1.103: 3pm had passed).
-  let shift = sc.noticed === "dots" ? dotsShift() : sc.hour !== undefined ? hourShift(sc.hour) : 0;
+  let shift = sc.noticed === "dots" ? dotsShift() : sc.hour !== undefined ? hourShift(sc.hour) : sc.day ? new Date(`${sc.day}T09:00:00`).getTime() - Date.now() : 0;
   if (sc.noticed === "dots") writeDotsFacts(dataDir, Date.now() + shift);
   // D388: one plan, three sources (the calendar, a weekly report, the event page).
   if (sc.noticed === "agibar") writeAgibarFacts(dataDir);
@@ -957,10 +960,13 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   const threadSearches: { query: string; step: number }[] = [];
   const savedSearches: { query: string; step: number }[] = [];
   const memAttempts: { input: unknown; step: number }[] = [];
+  // Ducter's own reads of Mem (the stand-in, D1003, asks it several ways; the morning's offers) go
+  // through the partner's setMemLook: they are not the partner's memory_search, so they are not counted.
+  const ownLook = new AsyncLocalStorage<true>();
   const memWrapped = {
-    search: (q: string, n: number) => (recalls.push({ query: q, step: cur.step }), mem.memory.search(q, n)),
+    search: (q: string, n: number, so?: unknown) => (ownLook.getStore() || recalls.push({ query: q, step: cur.step }), (mem.memory.search as (q: string, n: number, so?: unknown) => ReturnType<typeof mem.memory.search>)(q, n, so)),
     add: (m: MemoryAdd) => mem.memory.add(m),
-    threads: (q: string, n: number) => (threadSearches.push({ query: q, step: cur.step }), mem.memory.threads!(q, n)),
+    threads: (q: string, n: number) => (ownLook.getStore() || threadSearches.push({ query: q, step: cur.step }), mem.memory.threads!(q, n)),
     // D901: what they saved in Mem's library (an empty library unless the scenario seeds one).
     saved: (q: string, n: number) => (savedSearches.push({ query: q, step: cur.step }), mem.memory.saved!(q, n)),
     about: async () => {
@@ -1040,6 +1046,10 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       const finds = s.finds.finds.map((f, i) => ({ findId: `${n}_f${i}`, kind: f.kind, text: f.text, how: [], ...(f.goLabel ? { goLabel: f.goLabel, decisionId: `${n}_d${i}` } : {}) }));
       core.log.append({ stream: "channel", origin: "partner", kind: "finds", body: { noteId: n, rung: "morning", opening: s.finds.opening, finds } as Bodies["finds"] });
       for (const f of finds) if (f.decisionId) core.log.append({ stream: "channel", origin: "partner", kind: "decision", body: { decisionId: f.decisionId, question: f.text, goLabel: f.goLabel!, defaultOption: "hold", reversible: false, findId: f.findId } });
+    } else if ("myGroup" in s) {
+      // D966 (3): the person's own group, made by hand in the sidebar.
+      const ids = s.myGroup.tasks.map((k) => idOf.get(k)!).filter(Boolean);
+      await core.taskGroups.frame({ t: "task_group", op: "make", name: s.myGroup.name, taskIds: ids });
     } else if ("chatter" in s) {
       const said = ["收到", "好", "嗯，记着了", "行"];
       for (let i = 0; i < s.chatter; i++) {
@@ -1066,6 +1076,8 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { ...w1, state: "fired" } });
       core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { waiterId: "w_" + crypto.randomUUID().slice(0, 10), reason: s.loop.reason, taskId, wakes: "task", state: "armed", at: new Date(Date.now() + every).toISOString() } });
       if (!core.work.loops.get(taskId)) throw new Error("loop seed: not kept as a loop");
+    } else if ("rule" in s) {
+      core.rules.add({ text: s.rule.text, harness: s.rule.harness as never, match: s.rule.match ?? [], ...(s.rule.kinds ? { kinds: s.rule.kinds } : {}), ...(s.rule.never ? { never: true } : {}) });
     } else if ("helper" in s) {
       // D494/D598: one of the person's helpers on this home, its address in Mem ready (as hel's babysitter).
       const r = core.helpers.make({ name: s.helper.name, about: s.helper.about, brief: s.helper.brief });
@@ -1158,7 +1170,17 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   }
   await Bun.sleep(20);
 
-  const partner = createPartner(sc.second ? core.partnerView("p2") : core, fr.runner, {
+  const partnerCore = sc.second ? core.partnerView("p2") : core;
+  {
+    const c = partnerCore as { setMemLook?: (m: unknown) => void };
+    const set = c.setMemLook?.bind(c);
+    if (set)
+      c.setMemLook = (m) => {
+        const look = m as { search: (...a: unknown[]) => unknown; threads?: (...a: unknown[]) => unknown } | undefined;
+        set(look && { ...look, search: (...a: unknown[]) => ownLook.run(true, () => look.search(...a)), ...(look.threads ? { threads: (...a: unknown[]) => ownLook.run(true, () => look.threads!(...a)) } : {}) });
+      };
+  }
+  const partner = createPartner(partnerCore, fr.runner, {
     ...(sc.second ? { dir: join(dataDir, "partners", "p2") } : {}),
     harness: HARNESS,
     ...(MODEL ? { model: MODEL } : {}),
@@ -1314,7 +1336,9 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     else if ("callQuestion" in s) lines.push(`(earlier) a call to ${s.callQuestion.name} is live; the other side asked "${s.callQuestion.question}" and that question's card (Yes / No / reply) is on screen`);
     else if ("finds" in s) lines.push(`(earlier) Ducter's own note from the user's accounts: ${s.finds.opening} ${s.finds.finds.map((f) => `[${f.kind}] ${f.text}${f.goLabel ? ` (next step offered: ${f.goLabel})` : ""}`).join(" | ")}`);
     else if ("chatter" in s) lines.push(`(earlier) ${s.chatter} short exchanges about moving the stand-up (filler)`);
+    else if ("myGroup" in s) lines.push(`(earlier) the user made a group "${s.myGroup.name}" in Tasks by hand, holding tasks ${s.myGroup.tasks.map((k) => `"${k}"`).join(", ")}`);
     else if ("loop" in s) lines.push(`(earlier) task "${s.loop.task}" runs in rounds, every ${s.loop.everyMin} min (it rests on "${s.loop.reason}" between them)`);
+    else if ("rule" in s) lines.push(`(earlier) the user saved a rule: ${s.rule.text}`);
     else if ("helper" in s) lines.push(`(earlier) the user's helper "${s.helper.name}" exists on this home (takes: ${s.helper.about}; its rule: ${s.helper.brief})`);
     else if ("autoBound" in s) lines.push(`(earlier) the user's Auto "${s.autoBound.title}" runs on this home; its rules live in ${s.autoBound.repo}/${s.autoBound.path}`);
     else if ("helperMuted" in s) lines.push(`(earlier) a message to "${s.helperMuted.helper}" from ${s.helperMuted.from} in "${s.helperMuted.spaceLabel}" came and was not read: the user had chosen 不理 for that sender`);
@@ -1496,23 +1520,41 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     lines.push(`--- the card for the person: "${d.question}" (Take it: ${d.goLabel} / Not now: ${d.holdLabel ?? ""}, Always take from ${d.handFrom?.name ?? ""}), answered: ${r ? `${r.option}${r.by === "user" ? " by the person" : ` by ${r.by}`}` : "no, it is still open"}`);
   }
   for (const h of teamRecords) lines.push(`--- the hand-off record: from ${h.from.name ?? h.from.who} on ${h.from.chat} to "${h.to.name}": ${h.state}${h.taskId ? ` (task ${h.taskId})` : ""}: "${h.said.slice(0, 300)}"`);
+  // D1013: read before the stop: an app a Keep keeps current reads its live state from the Log.
+  const appsNow = core.apps.list(persona.id ?? core.persona.id).map((m) => ({ id: m.id, name: m.name, version: m.version, html: core.apps.html(m.id) ?? "", data: core.apps.data(m.id), ...(m.task ? { task: m.task.id } : {}), ...(m.keep?.own ? { ownKeep: true } : {}) }));
   await core.stop().catch(() => {});
   tuwa?.stop();
   ownSrv?.stop();
   life?.stop();
   const boundRefs = new Map(core.tasks.list().filter((c) => c.source).map((c) => [c.taskId, c.source!.ref] as [string, string]));
-  const appsNow = core.apps.list(persona.id ?? core.persona.id).map((m) => ({ id: m.id, name: m.name, version: m.version, html: core.apps.html(m.id) ?? "", data: core.apps.data(m.id), ...(m.task ? { task: m.task.id } : {}) }));
   // D405: the apps the model wrote, kept whole for a look (the results file clips them); never committed.
   if (process.env.DUCTER_EVAL_APPS_DIR) for (const a of appsNow) writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.html`), a.html), writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.json`), JSON.stringify({ name: a.name, data: a.data }));
-  return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, recuts: partner.stats.recuts ?? 0, ...(lifeResult ? { life: lifeResult } : {}) };
+  return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, mine: Object.fromEntries(fr.opened.map((o) => [o.taskId, ((g) => (g?.by === "you" ? g.name : ""))(core.taskGroups.of(o.taskId))])), recuts: partner.stats.recuts ?? 0, ...(lifeResult ? { life: lifeResult } : {}) };
 }
 
 /** A tool call's argument against an expected one: a RegExp matches a string (or a list's JSON,
  *  D372: rule_save kind ["errand"]); a plain object matches each of its keys (D839: from {chat, who}). */
 function argMatches(got: unknown, want: unknown): boolean {
   if (want instanceof RegExp) return typeof got === "string" ? want.test(got) : got !== undefined && want.test(JSON.stringify(got));
-  if (want && typeof want === "object" && !Array.isArray(want)) return !!got && typeof got === "object" && Object.entries(want).every(([k, v]) => argMatches((got as Record<string, unknown>)[k], v));
+  if (want && typeof want === "object" && !Array.isArray(want)) {
+    // An object argument some models send as JSON text is the same object.
+    if (typeof got === "string" && got.trim().startsWith("{")) {
+      try {
+        got = JSON.parse(got);
+      } catch {
+        return rawMatches(got as string, want); // a long call's input kept clipped: its text is what there is
+      }
+    }
+    return !!got && typeof got === "object" && Object.entries(want).every(([k, v]) => argMatches((got as Record<string, unknown>)[k], v));
+  }
   return got === want;
+}
+/** A clipped JSON input: each pattern must be in its text; an absent key (undefined) must not be named in it. */
+function rawMatches(text: string, want: unknown, key?: string): boolean {
+  if (want instanceof RegExp) return want.test(text);
+  if (want === undefined) return key === undefined || !text.includes(`"${key}"`);
+  if (want && typeof want === "object" && !Array.isArray(want)) return Object.entries(want).every(([k, v]) => rawMatches(text, v, k));
+  return text.includes(JSON.stringify(want));
 }
 const showPattern = (v: unknown): string => (v instanceof RegExp ? String(v) : v && typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${k}: ${showPattern(x)}`).join(", ")}}` : String(v));
 
@@ -1525,6 +1567,9 @@ function describeStep(st: Step): string {
   if ("user" in st && st.app === "ask") return `the user tapped a button in their own app (the first one listed in [apps]), and the app asked the partner through ducter.ask: ${st.user}`;
   if ("user" in st && st.app === "about")
     return `user types in the sheet of their app (the first one listed in [apps]), about it: ${st.user}${st.points?.length ? ` (they pointed at ${st.points.length === 1 ? "one spot" : `${st.points.length} spots`} in the app first: the anchors are fenced with the words — ${st.points.map((p) => p.selector).join(", ")})` : ""}`;
+  if ("user" in st && st.passed && st.via && st.thread?.said?.length)
+    return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread which held before (shown to the partner as outside data): ${st.thread.said.map((s) => `${s.who === "user" ? "the user" : s.who === "ducter" ? "the partner" : `${s.name ?? "someone"} (not the user)`}: "${s.text}"`).join("; ")}; then the user @-mentioned Ducter (their default partner) there and said: ${st.user}; Ducter switched the thread to this partner, passing their words and the thread on, and this partner's plain answer is posted back in that thread by Ducter under its name`;
+  if ("user" in st && st.passed) return `the user said to Ducter (their default partner)${st.via ? ` in ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]}` : ""}, which passed it on to this partner: ${st.user}`;
   if ("user" in st && st.via && st.thread?.said?.length)
     return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread the partner wasn't in, which held before (shown to the partner as outside data): ${st.thread.said.map((s) => `${s.who === "user" ? "the user" : s.who === "ducter" ? "the partner" : `${s.name ?? "someone"} (not the user)`}: "${s.text}"`).join("; ")}; then the user @-mentions the partner there and says: ${st.user}`;
   if ("user" in st && st.via && st.thread?.unread) return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread whose earlier messages the partner can't read (${st.thread.unread === "scope" ? "the app lacks a permission" : "the chat app didn't answer"}), the user @-mentions the partner and says: ${st.user}`;
@@ -1599,6 +1644,12 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     });
     // #307: 引用 / Quote: each part named by words its message has, as the client's selection would.
     const quotes = (st.quotes ?? []).map((q, i) => ({ id: `q${i + 1}`, ...replyWant(core, q.in), part: q.part, ...(q.note ? { note: q.note } : {}) }));
+    // D649: words the default partner passed on (switch or pass), as the partner tool writes them.
+    if (st.passed) {
+      const turn = st.via ? core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: st.user, via: st.via, ...(st.thread ? { thread: st.thread } : {}) } }) : undefined;
+      core.log.append({ stream: conv, origin: "user", kind: "user_msg", ...(conv === "channel" ? {} : { persona: conv.slice("channel:".length) }), body: { text: st.user, ...(st.thread ? { thread: st.thread } : {}), passed: { from: "default", ...(turn ? { via: st.via, seq: turn.seq } : {}) } } });
+      return;
+    }
     logUserMessage(core.log, core.decisions, { text: st.user, ...to, ...(media.length ? { media } : {}), ...(st.replyTo ? { reply: replyWant(core, st.replyTo) } : {}), ...(quotes.length ? { quotes } : {}), ...app, ...(st.points?.length ? { points: st.points } : {}), ...(refs.length ? { refs } : {}), ...(st.corrects ? { corrects: st.corrects } : {}), ...(st.via ? { via: st.via } : {}), ...(st.thread ? { thread: st.thread } : {}), ...(st.spoken ? { spoken: true as const } : {}), ...(st.dictated ? { dictated: true as const } : {}) });
   } else if ("users" in st) {
     for (const u of st.users) logUserMessage(core.log, core.decisions, { text: u.text, ...to, ...(u.replyTo ? { reply: replyWant(core, u.replyTo) } : {}) });
@@ -1816,6 +1867,8 @@ function check(r: RunResult): string[] {
     if (!(r.appsNow ?? []).some((a) => a.task === want)) fails.push(`no app is kept current by task ${e.appTask} (apps: ${(r.appsNow ?? []).map((a) => `${a.name}→${a.task ?? "none"}`).join(", ") || "none"})`);
   }
   // D410: the app made for something known: its name, its data (prefilled), no grey controls; deleted; the shelf shown.
+  // D1013: whether the app made keeps itself current (its own Keep), read from the home, not the call's clipped input.
+  if (e.appUpdates !== undefined && (r.appsNow ?? []).some((a) => !!a.ownKeep) !== e.appUpdates) fails.push(e.appUpdates ? "no app keeps itself current (none has its own Keep)" : "an app was made to keep itself current");
   if (e.appName && !(r.appsNow ?? []).some((a) => e.appName!.test(a.name))) fails.push(`no app named like ${e.appName} (apps: ${(r.appsNow ?? []).map((a) => a.name).join(", ") || "none"})`);
   if (e.appData && !(r.appsNow ?? []).some((a) => e.appData!.test(JSON.stringify(a.data)))) fails.push(`no app's data matches ${e.appData} (newest: ${newest ? JSON.stringify(newest.data).slice(0, 200) : "none"})`);
   for (const re of e.appHtmlForbid ?? []) if ((r.appsNow ?? []).some((a) => re.test(a.html))) fails.push(`an app's file has ${re}`);
@@ -1944,6 +1997,11 @@ function check(r: RunResult): string[] {
     if (n < e.asks[0] || n > e.asks[1]) fails.push(`lines under the message ×${n} (want ${e.asks[0] === e.asks[1] ? e.asks[0] : `${e.asks[0]}-${e.asks[1]}`})`);
   }
   // D360: a split opened as its parts, all under one group name.
+  // D966 (3): where the opened tasks stand: in the person's group of that name, or in none of theirs.
+  if (e.filedInto !== undefined) {
+    const got = r.opened.map((o) => r.mine?.[o.taskId] ?? "");
+    if (e.filedInto === null ? got.some(Boolean) : !got.length || got.some((x) => x !== e.filedInto)) fails.push(`opened tasks stand in the user's groups ${JSON.stringify(got)} (want ${JSON.stringify(e.filedInto)})`);
+  }
   if (e.groupParts !== undefined) {
     // Each call once (a call can show as its stream events and its end), counted by title.
     const calls = new Map<string, string>();

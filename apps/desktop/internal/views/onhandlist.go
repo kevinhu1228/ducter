@@ -96,6 +96,8 @@ type onHandState struct {
 	projFrom, projOver string
 	// D662: 列表 / List (onhandtable.go).
 	tbl tableState
+	// D966: the sidebar (sidebar.go).
+	sb sidebarState
 }
 
 // latestStep is the task's latest step or words: the newest one this Mac
@@ -447,6 +449,18 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 			hidden[id] = true
 		}
 	}
+	// D966 (a): beside an opened task an Auto is one row too, never its rounds: its
+	// tasks leave the rail's sections (one that waits for the person stays, naming it)
+	// and each Auto stands once under Auto, opening its page (D542).
+	var railKeeps []protocol.KeepSheet
+	if keepsOn && rail && q == "" {
+		railKeeps = a.S.OnHand.Keeps
+		for id := range a.keepHidden() {
+			if id != a.TaskID { // the round opened from its Auto's page stays while open
+				hidden[id] = true
+			}
+		}
+	}
 	if !keepsOn && !rail && !filtered && q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) && a.S.OnHand != nil {
 		for _, h := range a.S.OnHand.Helpers {
 			for _, x := range h.Items {
@@ -533,6 +547,15 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 			}
 			if len(s.ts) > 0 {
 				a.listSection(c, s.key, a.L.T(s.name), len(s.ts), func() { a.taskRows(c, s.ts, false) })
+			}
+			if s.key == "waiting" && len(railKeeps) > 0 {
+				a.listSection(c, "keeps", a.L.T("keep.section"), len(railKeeps), func() {
+					ui.Column(c.Key("rows:keeps")).Gap(t.S1 - 2).Children(func() { // the rail's rows' rhythm, as taskRows
+						for i := range railKeeps {
+							a.keepRow(c, &railKeeps[i], false)
+						}
+					})
+				})
 			}
 		}
 		return

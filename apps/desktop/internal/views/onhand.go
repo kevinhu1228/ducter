@@ -52,16 +52,27 @@ func (a *App) onHand(c *ui.Context) {
 	if keepOpen {
 		empty = false
 	}
-	column := !empty && !keepOpen && lensOn(groups) && w >= railFrom
+	// D966: the one sidebar the person owns, in the project column's place; a
+	// group's or a project's head narrows the board, as the lens did.
+	// D1026: an opened Auto's page keeps the same sidebar (its row raised): the person's one
+	// sidebar never trades places with another list.
+	column := sidebarOn(w) && !a.oh.sb.hidden
+	sideW := a.sideW(w)
+	// D1026: too narrow for it beside the board, the sidebar the person showed is a sheet over it.
+	a.sidebarSheet(c, w, !sidebarOn(w) && a.oh.sb.shown)
 	ui.Row(c.Key("onhand-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 		if column {
-			a.projectColumn(c, b, groups, lens)
-		}
-		if keepOpen && w >= railFrom {
-			a.keepRail(c)
+			a.sidebar(c, sideW, false)
 		}
 		// D662: a selection's bar stands under the board, so the rows scroll above it.
 		full := lensBoard(b, lens)
+		if g := a.oh.sb.groupLens; g != "" {
+			if a.handGroup(g) == nil {
+				a.oh.sb.groupLens = "" // the group is gone: the whole board again
+			} else {
+				full = a.groupBoard(b, g)
+			}
+		}
 		lbAll := sourceBoard(full, a.oh.source)
 		barOn := !empty && !keepOpen && a.listOn(full) && len(a.oh.tbl.sel) > 0
 		ui.Column(c.Key("board-pane")).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
@@ -77,8 +88,8 @@ func (a *App) onHand(c *ui.Context) {
 					}
 					if keepOpen {
 						avail := w - 2*t.S6
-						if w >= railFrom {
-							avail -= keepRailW
+						if column {
+							avail -= sideW
 						}
 						ui.Row(c.Key("keep-row")).Justify(ui.Center).Children(func() { a.keepPage(c, min(avail, 1060)) })
 						return
@@ -88,12 +99,12 @@ func (a *App) onHand(c *ui.Context) {
 					// column says. The list's width is the cards' room.
 					avail := w - 2*t.S6
 					if column {
-						avail -= lensColW
+						avail -= sideW
 					}
 					// D662: 列表 takes the board's width (up to listMax) and has no peek: the row is the peek.
 					listOn := a.listOn(full)
 					// D467: from peekFrom the peek sits in on the focused task.
-					peekOn := w >= peekFrom && !listOn
+					peekOn := w >= peekFrom && !listOn && (!column || w >= threeFrom) // D966: from 1560 while the sidebar shows
 					if peekOn {
 						avail -= peekW + t.S6
 					}
@@ -374,7 +385,7 @@ func (a *App) forecastBand(c *ui.Context, b store.Board) {
 			continue
 		}
 		at := store.ParseTime(d.DefaultAt)
-		if at.IsZero() || !d.Reversible || d.DefaultOption != "go" {
+		if at.IsZero() || !d.Reversible || d.DefaultOption != "go" || !store.SettlesByDefault(d) {
 			continue
 		}
 		items = append(items, coming{a.when(at), shortTitle(task.Title())})

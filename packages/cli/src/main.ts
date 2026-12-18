@@ -20,6 +20,7 @@ import { fetchSnapshot, formatSnapshot, pickTask, taskAction, toMerge } from "./
 import { cmdAbility, cmdBrowser } from "./browser-cmd.ts";
 import { cmdProactive } from "./proactive-cmd.ts";
 import { cmdRepairs } from "./repairs-cmd.ts";
+import { cmdProfile } from "./profile-cmd.ts";
 import { cmdUsage } from "./usage-cmd.ts";
 import { cmdWorktrees } from "./worktrees-cmd.ts";
 import { cmdKeep } from "./keep-cmd.ts";
@@ -87,6 +88,7 @@ export function helpText(t: T): string {
     cmd("browser", t("help.browser")),
     cmd("proactive", t("help.proactive")),
     cmd("repairs", t("help.repairs")),
+    cmd("profile", t("help.profile")),
     cmd("usage", t("help.usageCmd")),
     cmd("worktrees", t("help.worktrees")),
     cmd("auto", t("help.auto")),
@@ -800,7 +802,7 @@ export async function run(argv: string[]): Promise<number | "running"> {
   if (args.command === "import")
     return cmdImport({ t, target: ctx.target, dataDir, json: args.json, check: false, lang: detectLocale(), ...(args.rest?.[0] ? { path: args.rest[0] } : {}) });
   // D668 (private research, 2026-11-28 §3.6): `ducter plugin` installs a reader or a look; only `check --stream` runs one.
-  if (args.command === "plugin") return cmdPlugin({ t, dataDir, json: args.json, rest: args.rest ?? [], ...(args.stream ? { stream: args.stream } : {}), port, ...(args.stop ? { stop: true } : {}) });
+  if (args.command === "plugin") return cmdPlugin({ t, dataDir, json: args.json, rest: args.rest ?? [], ...(args.stream ? { stream: args.stream } : {}), port, ...(args.stop ? { stop: true } : {}), ...(args.withToken ? { withToken: true } : {}) });
   // #374: `ducter partner` prints the Partner Creation Kit, validates blueprints/figures, and registers custom partners.
   if (args.command === "partner") return cmdPartner({ t, dataDir, json: args.json, rest: args.rest ?? [] });
   // D809: 交给 Ducter / Hand it to Ducter, run inside the conversation itself; kept on this computer.
@@ -935,6 +937,9 @@ export async function run(argv: string[]): Promise<number | "running"> {
     case "repairs":
       // D473: how self-repair did, week by week, counted from the home's Log.
       return cmdRepairs({ t, target: ctx.target, json: args.json, ...(args.weeks ? { weeks: args.weeks } : {}) });
+    case "profile":
+      // D1053: where the home's CPU goes, sampled on the home for a few seconds.
+      return cmdProfile({ t, target: ctx.target, json: args.json, rest: args.rest ?? [] });
     case "usage":
       // D588: what tasks used, counted from the home's Log.
       return cmdUsage({ t, target: ctx.target, json: args.json, ...(args.days ? { days: args.days } : {}) });

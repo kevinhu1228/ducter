@@ -71,6 +71,8 @@ type state struct {
 	Folded []string `json:"folded,omitempty"`
 	// BenchWidth is the workbench's width, dragged (D244); 0: 520.
 	BenchWidth float32 `json:"benchWidth,omitempty"`
+	// SidebarWidth is the Tasks sidebar's width, dragged (D1026); 0: by the window's width.
+	SidebarWidth float32 `json:"sidebarWidth,omitempty"`
 	// Beside are the opened tasks standing side by side (D685, D677 (2)), in their kept order;
 	// the focused one is the window's TaskID. Empty: one opened task, as before.
 	Beside []string `json:"beside,omitempty"`

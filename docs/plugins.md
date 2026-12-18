@@ -8,7 +8,7 @@ order: 2.75
 
 A plugin adds something to Ducter: a **look** (colours and feel), an **importer** that brings
 your past conversations in from another app, or a public **site** your partner can read for you.
-Pages and connectors come later. An agent on your computer that speaks ACP is added where your other agents are, on that
+An account someone packaged as a plugin is added from the command line for now and then shows in **Settings › 账号 / Accounts** (see [Make a plugin](plugin-authors.md#a-connector)); pages come later. An agent on your computer that speaks ACP is added where your other agents are, on that
 computer's card: see [ACP agents](devices.md#acp-agents).
 
 Open **Settings › 插件 / Plugins**. At the top Ducter says which look you're using and how many looks,
@@ -33,20 +33,21 @@ offers no install.
 
 ## Sites
 
-**网站 / Sites** are public places your partner and your routines can read for you, with no account
-and no key. Hacker News is the first. Its row says what it may do, **只读公开的 Hacker News，不登录，
-不发东西。 / Reads public Hacker News only; never signs in or posts.**, and **安装 / Install** puts it
+**网站 / Sites** are public places your partner and your Autos can read for you, with no account
+and no key: **Hacker News** and **X**. Each row says what it may do, for example **只读公开的
+Hacker News，不登录，不发东西。 / Reads public Hacker News only; never signs in or posts.**, and **安装 / Install** puts it
 to work at once; there is nothing else to agree to. After that, ask your partner to look there, or
-give a routine the job (see [Places worth your reply](waiting-and-routines.md#places-worth-your-reply)).
+give an Auto the job (see [Places worth your reply](waiting-and-routines.md#places-worth-your-reply)).
 
 What a site plugin can and can't do:
 
 - it reads only that one site's public pages, the way its own search does, and Ducter makes every
-  request itself; it never signs in, posts, votes or sends a message;
+  request itself; it never signs in, posts, votes or sends a message (X reads X's public
+  posts through FxEmbed's public service, api.fxtwitter.com, so that is the site it asks);
 - the words your partner searches for go to that site, like a search you'd type there yourself;
 - what it reads is kept small, and Ducter keeps its own limit on how often it asks.
 
-To stop, open the row's **⋯** and choose **删掉 / Remove**. X and Reddit are read another way: see
+To stop, open the row's **⋯** and choose **删掉 / Remove**. Searching X and reading Reddit work another way: see
 [Reading X, Reddit and Hacker News](accounts.md#reading-x-reddit-and-hacker-news). More sites are
 coming soon.
 

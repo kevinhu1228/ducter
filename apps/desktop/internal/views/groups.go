@@ -307,8 +307,8 @@ func (a *App) groupCard(c *ui.Context, bg boardGroup) {
 		ledge = t.NeedsYou.Ledge
 	}
 	send := func(f protocol.TaskGroupFrame) {
-		f.T, f.GroupID = "task_group", g.ID
-		a.send(f)
+		f.GroupID = g.ID
+		a.groupSend(f) // D1036: shown at once
 	}
 	// D467: the board's one card shape: radius 16, the clay ledge, its state mark at the head.
 	card := ui.Column(c.Key("group:"+g.ID)).Gap(t.S2).Padding(12, 16, 12, 14).Radius(16).Background(t.Surface).

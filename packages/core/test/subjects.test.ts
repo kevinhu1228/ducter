@@ -436,3 +436,60 @@ test("a report that shows a new file wakes the partner: a progress draft, a seco
   expect(subjectsWoke(woke, later)).toBe(true);
 });
 const subjectsWoke = (woke: LogEvent[], e: LogEvent): boolean => woke.some((w) => w.seq === e.seq);
+
+// D1021 (5), hel 2026-12-14: the person's question was continued onto an Auto's finished run that
+// still watched its PR; the run's answer came as a done report and woke nobody, so the partner's
+// "查清楚告诉你" was never kept until they asked again.
+test("a finished task taken up again for the person: its done is their answer and wakes", () => {
+  const { log, woke, msg } = setup();
+  openTask(log, "run", "独立复审 Mem #13485");
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j1", text: "复审", state: "running", taskId: "run" } });
+  report(log, "run", { state: "done", summary: "#13485 已合并，复审通过。" });
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j1", text: "复审", state: "done", taskId: "run" } });
+  const first = woke.length;
+  // It still watches the world (an armed wait), as the Auto's run did.
+  log.append({ stream: "task:run", origin: "task", kind: "waiter", body: { waiterId: "w9", taskId: "run", state: "armed", reason: "看板", at: AT } });
+  // The person's new question goes to the same task.
+  const ack = log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId: "j2", text: "我去查，查清楚告诉你。", replyTo: msg.seq } });
+  expect(ack.seq).toBeGreaterThan(0);
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j2", text: "复审", state: "running", taskId: "run" } });
+  report(log, "run", { state: "done", summary: "有人报过相同报错，但没有同因工单。" });
+  expect(woke.length).toBe(first + 1);
+  // Its job closed: a later repeat of the same done is quiet again.
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j2", text: "复审", state: "done", taskId: "run" } });
+  report(log, "run", { state: "done", summary: "有人报过相同报错，但没有同因工单。" });
+  expect(woke.length).toBe(first + 1);
+});
+
+// D1055 (hel, 2026-12-16): the person asked for one round of an Auto ("现在就开下一轮"); the next
+// round its clock opened, and another Auto's round, hung under that same message as if it had
+// started them. A clock's round has no message of the person's; the one they asked for keeps it.
+test("an Auto's round opened by its own clock never hangs under the person's latest message", () => {
+  const t = tempDir();
+  const clock = new FakeClock(Date.parse(AT));
+  const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
+  const tasks = createRegistry(log, clock);
+  const rounds = new Set(["asked", "clock1", "clock2"]);
+  const subjects = createSubjects({ log, tasks, autoRound: (id) => rounds.has(id) });
+  log.subscribe((e) => subjects.onEvent(e));
+  cleanups.push(() => {
+    log.close?.();
+    t.cleanup();
+  });
+  const msg = log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "「Mem Vault/App 本周维护」现在就开下一轮。" } });
+  // The round they asked for: the partner's job opens it.
+  openTask(log, "asked", "12月16日 13:10的Mem Vault/App 本周维护");
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j1", text: "13:10 的本周维护", state: "running", taskId: "asked" } });
+  report(log, "asked", { state: "progress", summary: "在查 #14319" });
+  expect(subjects.cardOf("asked")?.msgSeq).toBe(msg.seq);
+  // Two rounds the clocks opened later, with no word from the person between.
+  for (const id of ["clock1", "clock2"]) {
+    openTask(log, id, `${id} round`);
+    report(log, id, { state: "progress", summary: "working" });
+    expect(subjects.cardOf(id)?.msgSeq ?? 0).not.toBe(msg.seq);
+  }
+  // An ordinary task the partner opened still goes under the message that started it.
+  openTask(log, "plain", "修下载按钮");
+  report(log, "plain", { state: "progress", summary: "在看" });
+  expect(subjects.cardOf("plain")?.msgSeq).toBe(msg.seq);
+});

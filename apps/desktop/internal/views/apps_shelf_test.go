@@ -316,7 +316,7 @@ func TestShelfCardRemovedCardAndPins(t *testing.T) {
 		protocol.NewEvent(10, ts, "default", "channel", protocol.OriginPartner, protocol.KindAIMsg, protocol.AIMsg{Text: "Deleted the lunch splitter and its two rows.", ReplyTo: 9, App: &protocol.AppCard{ID: "a7a7a7", Name: "Team lunch splitter", Version: 2, Change: "removed"}}),
 	}})
 	tt := shelfTester(app, 1280)
-	for _, want := range []string{"3 apps", "Open Your apps", unjoin(keepClauses(autospace("Deleted, with what it kept."))), "Reading streak"} {
+	for _, want := range []string{"3 mini apps", "Open Your mini apps", unjoin(keepClauses(autospace("Deleted, with what it kept."))), "Reading streak"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -340,7 +340,7 @@ func TestShelfCardRemovedCardAndPins(t *testing.T) {
 	if len(opened) != 1 || opened[0] != "a4f5e6" {
 		t.Errorf("pinned chip opened %v", opened)
 	}
-	if err := tt.Click("Open Your apps"); err != nil {
+	if err := tt.Click("Open Your mini apps"); err != nil {
 		t.Fatal(err)
 	}
 	if app.Route != RouteApps {

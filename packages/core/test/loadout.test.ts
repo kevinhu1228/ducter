@@ -343,6 +343,39 @@ test("choose: an explicit model outside the agent's own list is one line, not a 
   expect(await core.loadout.choose({ title: "Fix the login", place, harness: "claude-code", model: "sonnet", by: "you" })).toMatchObject({ harness: "claude-code", model: "sonnet" });
 });
 
+// D1063 (#771): New tasks start's effort is every new task's, fitted to the model it runs on; the
+// task's own effort comes first, and a model without the level runs at its own default.
+test("choose: New tasks start's effort, fitted to the model; the task's own effort first", async () => {
+  const t = tempDir();
+  const cat = createModelCatalog({
+    read: async (_d, h) =>
+      h === "claude-code"
+        ? [{ id: "opus", label: "Opus 5.5", efforts: ["low", "medium", "high"] }, { id: "sonnet", label: "Sonnet 5.5", efforts: ["low", "medium"] }, { id: "haiku", label: "Haiku 5.5", efforts: [] }]
+        : undefined,
+  });
+  const core = startCore({
+    dataDir: t.dir, port: 0, batchMs: 5, models: cat,
+    deviceProbes: { cua: async () => ({ missing: "test" }), native: async () => "codex", harnesses: async () => [cc(), cx()], kind: async () => "laptop" },
+  });
+  stops.push(t.cleanup, () => core.stop());
+  const place = { kind: "none" as const };
+  const w = { title: "Fix the login", place, harness: "claude-code" as const, by: "you" as const };
+  // Nothing set: no effort (the agent's own default).
+  expect((await core.loadout.choose({ ...w, model: "opus" })) as object).not.toHaveProperty("effort");
+  core.settings.set({ newTasks: { effort: "high" } });
+  expect(core.settings.get().newTasks).toEqual({ effort: "high" });
+  expect(await core.loadout.choose({ ...w, model: "opus" })).toMatchObject({ model: "opus", effort: "high" });
+  // A model without high: the nearest it has.
+  expect(await core.loadout.choose({ ...w, model: "sonnet" })).toMatchObject({ model: "sonnet", effort: "medium" });
+  // A model with no levels: none sent.
+  expect((await core.loadout.choose({ ...w, model: "haiku" })) as object).not.toHaveProperty("effort");
+  // The task's own pick wins.
+  expect(await core.loadout.choose({ ...w, model: "opus", effort: "low" })).toMatchObject({ effort: "low" });
+  // An unknown level is never kept.
+  core.settings.set({ newTasks: { effort: "turbo" } });
+  expect(core.settings.get().newTasks).toBeUndefined();
+});
+
 test("candidates (D206): a picture to make goes only to an agent that makes pictures; none: nobody, with why", () => {
   const agy: DeviceHarness = { harness: "antigravity", installed: true, loggedIn: true, canBePartner: false, billing: "plan" };
   const draw = fwCandidates({ work: { title: "画一只猫" }, harnesses: [cc(), cx(), agy], settings: settings(), rules: [], needs: { draw: true } });

@@ -5,7 +5,7 @@
 // goes into the conversation and its answer comes back), and a line under the app asks the
 // partner to change it. Facts are separate elements (D291), never joined.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { APP_GLYPH_STROKE, APP_GLYPHS, APP_POINTS_MAX, APP_SANDBOX, appIcon, appShowRef, appState, appTint, type AppCard, type AppIcon, type AppIdea, type AppMeta, type AppOpen, type AppPoint, type Bodies, type LogEvent, type ServerFrame } from "@ducter/protocol";
+import { APP_GLYPH_STROKE, APP_GLYPHS, APP_POINTS_MAX, APP_SANDBOX, appIcon, appShow, appShowPace, appState, appSummary, appTint, type AppCard, type AppIcon, type AppIdea, type AppMeta, type AppOpen, type AppPoint, type Bodies, type LogEvent, type ServerFrame } from "@ducter/protocol";
 import { PointChips } from "./point-chips.tsx";
 import { A } from "./app.ts";
 import { ComposerBox } from "./composer.tsx";
@@ -178,6 +178,12 @@ export function onAppsFrame(f: ServerFrame): boolean {
     post({ t: "data", key: f.key, value: f.value, by: f.by });
     return true;
   }
+  if (f.t === "app_read_result") {
+    // D1044: a read's answer, to the open app that asked for it.
+    const o = AP.open;
+    if (o?.id === f.id) post({ t: "readResult", ref: f.ref, ok: f.ok, value: f.value, why: f.why, message: f.message, at: f.at });
+    return true;
+  }
   if (f.t === "app_ask_refused") {
     const o = AP.open;
     if (o?.id === f.id && o.asks.delete(f.ref)) post({ t: "refused", ref: f.ref, why: f.why });
@@ -210,6 +216,9 @@ function onMessage(e: MessageEvent) {
   } else if (m.t === "ask" && typeof m.ref === "string") {
     o.asks.add(m.ref);
     A.send({ t: "app_ask", id: o.id, text: String(m.text ?? ""), ref: m.ref });
+  } else if (m.t === "read" && typeof m.ref === "string") {
+    // D1044: ducter.read(name): the home runs one of its declared reads, on the person's Go.
+    A.send({ t: "app_read", id: o.id, name: String((m as { name?: unknown }).name ?? "").slice(0, 40), ref: m.ref.slice(0, 40) });
   } else if (m.t === "compose") {
     // D603: / or ⌘L inside the app (not in one of its fields): the composer comes up.
     composeApp();
@@ -244,19 +253,31 @@ function onMessage(e: MessageEvent) {
       A.changed();
     }
   } else if (m.t === "show") {
-    // D407: ducter.open({ draft }): that PR's draft sheet over the app; closing it comes back here.
-    const ref = appShowRef(m);
-    const now = Date.now();
-    if (!ref || now - lastShow < 800) return;
-    lastShow = now;
+    // D407, D1012: ducter.open: read again here (the page's own check is never trusted), paced per
+    // app, and never over a New task sheet the app already opened. Nothing here starts anything.
+    const show = appShow(m);
+    if (!show || A.sheet?.kind === "newtask") return;
+    const times = shown.get(o.id) ?? [];
+    shown.set(o.id, times);
+    if (!appShowPace(times, Date.now())) return;
     const back = o.id;
-    appHooks.showDraft?.(ref, () => openApp(back));
+    // D1044: a link in the app opens in the person's own browser, never in the app's frame.
+    if ("url" in show) return void window.open(show.url, "_blank", "noopener,noreferrer");
+    if ("draft" in show) return appHooks.showDraft?.(show.draft, () => openApp(back));
+    // D1012: a task's page, only if there is such a task; read-only, the app hears nothing back.
+    if ("taskId" in show) return void (A.S.tasks.get(show.taskId) && ((A.sheet = null), A.go({ name: "task", id: show.taskId })));
+    // D1012: Ducter's own New task sheet with the text in it; closing it comes back to the app.
+    A.openNewTask();
+    A.nt.words = show.newTask.text;
+    A.ntBack = () => openApp(back);
+    A.changed();
   } else if (m.t === "error" && o.app) {
     // D422: its page threw: the home keeps it on this version, and the tile and the window say so with a fix.
     A.send({ t: "app_error", id: o.id, version: o.app.version, text: String(m.text ?? "").slice(0, 300) });
   }
 }
-let lastShow = 0;
+/** D1012: when each app last opened something (appShowPace). */
+const shown = new Map<string, number[]>();
 
 /** D422: words about one app, said as the person's own (its fix, its new look): the partner answers in the conversation. */
 function sayAbout(m: AppMeta, text: string) {
@@ -297,8 +318,17 @@ export function StateLine({ m }: { m: AppMeta }) {
   const partner = A.defaultName() || "Ducter";
   const k = m.live?.kept;
   const s = appState(m);
+  // D1013: its own Keep (made with it) is the app updating itself: no Keep named, and when it last did.
+  const own = !!m.keep?.own && !!k;
+  // D1014: an app rounds keep says it updated when a round last wrote it (fed), never when one only
+  // ran; its own Keep's app with nothing written yet says no time at all.
+  const last = m.fed ?? (own ? undefined : (k?.last ?? m.updated));
   const words =
-    s === "changing" ? t("app.live.changing", partner)
+    own && s === "kept_failed" ? t("app.own.failed")
+    : own && s === "kept_paused" ? t("app.own.paused")
+    : own && s === "kept_running" ? t("app.own.running")
+    : own && s === "kept_next" ? (k!.next ? t("app.own.next", when(A.L, k!.next)) : t("app.own"))
+    : s === "changing" ? t("app.live.changing", partner)
     : s === "broke" ? t("app.live.broke")
     : s === "kept_failed" ? t("app.kept.failed", k!.title)
     : s === "kept_paused" ? t("app.kept.paused", k!.title)
@@ -311,19 +341,19 @@ export function StateLine({ m }: { m: AppMeta }) {
     <span class={`app-state s-${s}`}>
       {s === "changing" && <span class="app-state-track" aria-hidden="true" />}
       {words && <span class="app-state-words">{words}</span>}
-      {s === "kept_ended" && <span class="app-state-when">{t("app.kept.asof", stamp(A.L, k?.last ?? m.updated))}</span>}
+      {s === "kept_ended" && <span class="app-state-when">{t("app.kept.asof", stamp(A.L, m.fed ?? k?.last ?? m.updated))}</span>}
       {m.live?.snapshot && (
         <>
           <span class="app-state-words">{t("app.snapshot")}</span>
           <span class="app-state-when">{t("app.snapshot.asof", stamp(A.L, m.live.snapshot.at))}</span>
         </>
       )}
-      {!m.live?.snapshot && (s === "plain" || s === "kept_next" || s === "old") && <span class="app-state-when">{t("app.updated", stamp(A.L, k?.last ?? m.updated))}</span>}
+      {!m.live?.snapshot && (s === "plain" || s === "kept_next" || s === "old") && last && <span class="app-state-when">{t("app.updated", stamp(A.L, last))}</span>}
     </span>
   );
 }
 
-/** The card under the partner's words: the app's mark, its name, what happened, 打开 / Open. */
+/** The card under the partner's words: the app's mark, its name, its own line (D990), what happened, 打开 / Open. */
 export function AppCardView({ c }: { c: AppCard }) {
   const now = AP.list.find((a) => a.id === c.id);
   // D410: deleted on the person's word: the card says so, with 撤销 / Undo while it can come back.
@@ -349,12 +379,19 @@ export function AppCardView({ c }: { c: AppCard }) {
     );
   }
   const gone = AP.seen && !now ? true : false;
+  const line = !gone && now?.summary ? appSummary(now.summary) : "";
+  // D990: the card is the app's glance: name, its own line, 打开. The sentence that says where apps
+  // live stands on the person's first app only (and on a card with no line yet), never on every card.
+  const first = AP.list.length > 0 && [...AP.list].sort((x, y) => x.made.localeCompare(y.made))[0]!.id === c.id;
+  const what = gone || !line || (c.change === "made" && first);
   return (
     <div class={`app-card${gone ? " gone" : ""}`} role="group" aria-label={c.name}>
       <AppFace m={now ?? { id: c.id }} gone={gone} />
       <span class="app-body">
         <span class="app-name">{now?.name ?? c.name}</span>
-        <span class="app-what">{gone ? t("app.gone") : c.change === "made" ? t("app.made", A.defaultName() || "Ducter") : c.change === "data" ? t("app.filled") : t("app.changed")}</span>
+        {/* D990: the app's own line, live (what its shelf tile says): a glance where the person already is. */}
+        {line && <span class="app-card-line">{line}</span>}
+        {what && <span class="app-what">{gone ? t("app.gone") : c.change === "made" ? t("app.made", A.defaultName() || "Ducter") : c.change === "data" ? t("app.filled") : t("app.changed")}</span>}
       </span>
       {!gone && (
         <button type="button" class="btn sm app-open" onClick={() => openApp(c.id)}>

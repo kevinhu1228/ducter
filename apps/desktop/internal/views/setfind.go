@@ -67,9 +67,25 @@ var setIndex = []setEntry{
 	{id: "effort", tab: TabPartner, key: "newtask.effort", near: "loadout.brain.title"},
 	{id: "tasks", tab: TabPartner, key: "loadout.tasks.title"},
 	{id: "newtasks", tab: TabPartner, key: "newtasks.title"},
+	// D1063 (#771): how hard new tasks think, inside 新任务默认.
+	{id: "newtasks-effort", tab: TabPartner, key: "newtasks.effort", near: "newtasks.title", value: sfSet(func(a *App) string {
+		if nt := a.S.Settings.NewTasks; nt != nil && nt.Effort != "" {
+			return a.L.T("effort." + nt.Effort)
+		}
+		return a.L.T("newtasks.effort.default")
+	})},
 	{id: "add", tab: TabPartner, key: "loadout.add.title", alt: []string{"loadout.add.title.first"}},
 	{id: "key", tab: TabPartner, key: "key.settings.row", near: "loadout.add.title"},
 	{id: "handoff", tab: TabPartner, key: "handoff.row", near: "handoff.title", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.LimitHandoff) })},
+	// D1022: 小判断交给 / Quick calls go to, in 更多 wherever quick calls are made.
+	{id: "decide", tab: TabPartner, key: "decide.row", near: "partner.more", value: sfSet(func(a *App) string {
+		if a.S.Settings.Decide != nil && a.S.Settings.Decide.Jev {
+			return a.L.T("decide.pick.jev")
+		}
+		return a.L.T("decide.pick.model")
+	}), shown: func(a *App) bool {
+		return a.S.Settings != nil && a.S.Settings.Decide != nil && a.S.Settings.Decide.Offered
+	}},
 	{id: "talk", tab: TabPartner, key: "settings.talk.row", near: "partner.talk.title"},
 	{id: "records", tab: TabPartner, key: "records.look", near: "records.title"},
 	{id: "trust", tab: TabPartner, key: "partner.trust.title"},

@@ -23,6 +23,7 @@ import { importWords } from "./i18n-imports.ts";
 import { pluginWords } from "./i18n-plugins.ts";
 import { setFindWords } from "./i18n-setfind.ts";
 import { groupWords } from "./i18n-groups.ts";
+import { sidebarWords } from "./i18n-sidebar.ts";
 import { asksWords } from "./i18n-asks.ts";
 import { subjectWords } from "./i18n-subjects.ts";
 import { firstMeetWords } from "./i18n-first-meet.ts";
@@ -33,6 +34,7 @@ import { handset } from "./i18n-handset.ts";
 import { fileWords } from "./i18n-fileview.ts";
 import { memFilesWords } from "./i18n-memfiles.ts";
 import { memTalkWords } from "./i18n-memtalk.ts";
+import { standInWords } from "./i18n-standin.ts";
 import { calendarWords } from "./i18n-calendar.ts";
 import { updateAllWords } from "./i18n-updateall.ts";
 import { convWords } from "./i18n-conv.ts";
@@ -106,7 +108,7 @@ const zh: Record<string, string> = {
   "standing.ci_rerun": "重跑 PR 的检查不用先问",
   "standing.pr_comment": "在它的 PR 下留言不用先问",
   "standing.branch_push": "推送它自己的分支不用先问",
-  "standing.pr_open": "开发做完、验证好，直接开 PR 交给帮手",
+  "standing.pr_open": "开发做完、验证好，直接开 PR 交给 Auto",
   "standing.where.orgs": "%s 里请你评审的 PR",
   "standing.where.owners": "在 %s",
   "standing.where.task": "只在「%s」里",
@@ -414,6 +416,7 @@ const zh: Record<string, string> = {
   "decision.resolved.hold": "你说：先不用",
   "decision.resolved.named": "你对「%s」说：%s",
   "decision.resolved.reply": "你说：%s",
+  "decision.said.lead": "你说",
   "decision.resolved.default": "你没回，我照原计划做了",
   "decision.resolved.said": "按你说过的，没再问你",
   "decision.resolved.ended": "不用回了，这事已经过去了",
@@ -584,12 +587,13 @@ const zh: Record<string, string> = {
   "until.stops": "会停下",
   "until.stops.v": "做到了、试满 %d 次、连着 3 次没进展，或者在来回打转",
   "until.stop": "停止",
-  "lane.routines": "例行",
+  "lane.routines": "Auto",
   "routine.paused.asked": "已暂停",
   "routine.paused.by_you": "已暂停：你停下的",
   "routine.paused.by_partner": "已暂停：%s 停下的",
   "routine.paused.failures": "已暂停：连着 3 次没成",
   "routine.paused.unread": "已暂停：连着 3 次你没看",
+  "routine.paused.rest": "报告发了，等你说继续",
   "routine.paused.budget": "已暂停：这个月的额度用完了",
   "routine.paused.review": "已暂停：到期了，等你说还要不要",
   "routine.running": "这次在做 →",
@@ -606,7 +610,7 @@ const zh: Record<string, string> = {
   "routine.cost.when": "只在条件满足时用你的 AI 额度；平时看一眼不花",
   "routine.resume": "继续",
   "routine.pause": "暂停",
-  "routine.from": "来自例行：%s",
+  "routine.from": "来自 Auto：%s",
   "routine.when": "什么时候",
   "routine.does": "做什么",
   "routine.reports": "怎么告诉你",
@@ -1132,12 +1136,35 @@ const zh: Record<string, string> = {
   "said.newtasks.who": "新任务默认交给 %s",
   "said.newtasks.who.auto": "新任务谁来做，又由 %s 来挑",
   "said.newtasks.who.dropped": "%s 不在 %s 上，谁来做换成了自动。",
+  // D1063 (#771): how hard new tasks think.
+  "newtasks.effort": "思考深度",
+  "newtasks.effort.default": "默认",
+  "newtasks.effort.line.default": "每个 AI 按它自己默认的深度想。",
+  "newtasks.effort.line.on": "新任务都按「%s」想，任务上另选的除外。",
+  "newtasks.effort.state": "思考：%s",
+  "said.newtasks.effort": "新任务的思考深度改成了「%s」",
+  "said.newtasks.effort.default": "新任务回到各个 AI 自己默认的思考深度",
   "said.tasks.on": "好，挑谁做事的时候我会算上 %s。",
   "said.tasks.off": "好，%s 先不接新的事了。",
   "said.tasks.off.noweb": "好，%s 先不接新的事了。这样网页上的事就没有 AI agent 能做了，需要的话再打开 %s。",
   "said.tasks.web.sep": "、",
   "said.tasks.web.or": " 或 ",
   "loadout.rule.line": "你定的规则",
+  "rule.covers": "管%s",
+  "rule.covers.never": "不交给它：%s",
+  "rule.covers.all": "所有任务",
+  "rule.covers.kinds": "%s这类",
+  "rule.covers.words": "提到%s的任务",
+  "rule.covers.word": "「%s」",
+  "rule.covers.and": "，和",
+  "rule.covers.sep": "、",
+  "rule.covers.wsep": "",
+  "rule.covers.on": "，在 %s 上",
+  "rule.kind.code": "写代码",
+  "rule.kind.errand": "跑腿",
+  "rule.kind.writing": "写作",
+  "rule.kind.research": "调研",
+  "rule.kind.other": "其他",
   // D372: a rule that rules an agent out, and the built-in default per kind of work.
   "loadout.rule.line.never": "你定的规则：这类不用它",
   "loadout.default.errand": "跑腿的事交给 %s",
@@ -1373,7 +1400,7 @@ const en: Record<string, string> = {
   "standing.ci_rerun": "Rerun a PR's checks without asking",
   "standing.pr_comment": "Comment on its PR without asking",
   "standing.branch_push": "Push its own branch without asking",
-  "standing.pr_open": "Verified work goes straight to a PR and your helper",
+  "standing.pr_open": "Verified work goes straight to a PR and your Auto",
   "standing.where.orgs": "PRs on %s that ask for your review",
   "standing.where.owners": "On %s",
   "standing.where.task": "Only in “%s”",
@@ -1676,6 +1703,7 @@ const en: Record<string, string> = {
   "decision.resolved.hold": "You said: Not now",
   "decision.resolved.named": "You said about “%s”: %s",
   "decision.resolved.reply": "You said: %s",
+  "decision.said.lead": "You said",
   "decision.resolved.default": "No answer, so I went ahead",
   "decision.resolved.said": "Went ahead, as you said",
   "decision.resolved.ended": "No answer needed now; that has passed",
@@ -1844,12 +1872,13 @@ const en: Record<string, string> = {
   "until.stops": "Stops when",
   "until.stops.v": "When it holds, after %d tries, after 3 tries with no progress, or when it goes in circles",
   "until.stop": "Stop",
-  "lane.routines": "Routines",
+  "lane.routines": "Autos",
   "routine.paused.asked": "Paused",
   "routine.paused.by_you": "Paused: you paused it",
   "routine.paused.by_partner": "Paused: %s paused it",
   "routine.paused.failures": "Paused: 3 runs in a row didn't work",
   "routine.paused.unread": "Paused: 3 reports unread",
+  "routine.paused.rest": "It reported; waiting for you to say go on",
   "routine.paused.budget": "Paused: this month's budget is used",
   "routine.paused.review": "Paused: up for review",
   "routine.running": "This one is under way →",
@@ -1866,7 +1895,7 @@ const en: Record<string, string> = {
   "routine.cost.when": "Uses your AI allowance only when it holds; looking costs nothing",
   "routine.resume": "Resume",
   "routine.pause": "Pause",
-  "routine.from": "From the routine: %s",
+  "routine.from": "From the Auto: %s",
   "routine.when": "When",
   "routine.does": "Does",
   "routine.reports": "Reports",
@@ -2384,12 +2413,34 @@ const en: Record<string, string> = {
   "said.newtasks.who": "New tasks now go to %s",
   "said.newtasks.who.auto": "%s picks who does new tasks again",
   "said.newtasks.who.dropped": "%s isn't on %s, so Who goes back to automatic.",
+  "newtasks.effort": "Effort",
+  "newtasks.effort.default": "Default",
+  "newtasks.effort.line.default": "Each AI thinks at its own default effort.",
+  "newtasks.effort.line.on": "New tasks think at %s effort, unless a task picks its own.",
+  "newtasks.effort.state": "Effort: %s",
+  "said.newtasks.effort": "New tasks now think at %s effort",
+  "said.newtasks.effort.default": "New tasks are back to each AI's own default effort",
   "said.tasks.on": "Got it: I'll count %s in when I pick who does a task.",
   "said.tasks.off": "Got it: %s won't get new tasks for now.",
   "said.tasks.off.noweb": "Got it: %s won't get new tasks for now. That leaves no AI agent for work on web pages; turn %s back on if you need it.",
   "said.tasks.web.sep": ", ",
   "said.tasks.web.or": " or ",
   "loadout.rule.line": "A rule you set",
+  "rule.covers": "Covers %s",
+  "rule.covers.never": "Not for %s",
+  "rule.covers.all": "every task",
+  "rule.covers.kinds": "%s",
+  "rule.covers.words": "tasks that mention %s",
+  "rule.covers.word": "“%s”",
+  "rule.covers.and": ", and ",
+  "rule.covers.sep": ", ",
+  "rule.covers.wsep": ", ",
+  "rule.covers.on": ", on %s",
+  "rule.kind.code": "coding",
+  "rule.kind.errand": "errands",
+  "rule.kind.writing": "writing",
+  "rule.kind.research": "research",
+  "rule.kind.other": "other work",
   "loadout.rule.line.never": "A rule you set: not for this kind",
   "loadout.default.errand": "Errands go to %s",
   "loadout.rule.arrow": ": ",
@@ -4247,7 +4298,7 @@ const accounts: Record<Lang, Record<string, string>> = {
 import { autofill } from "./i18n-autofill.ts";
 import { errandWords } from "./i18n-errand.ts";
 import { signinCodeWords } from "./i18n-signin-code.ts";
-export const TABLES: Record<TableLang, Record<string, string>> = { zh: { ...zh, ...folder.zh, ...devup.zh, ...signin.zh, ...where.zh, ...devcard.zh, ...accounts.zh, ...starts.zh, ...autofill.zh, ...errandWords.zh, ...phone.zh, ...workbench.zh, ...onhandWords.zh, ...phoneuse.zh, ...computeruse.zh, ...handset.zh, ...fileWords.zh, ...memFilesWords.zh, ...memTalkWords.zh, ...calendarWords.zh, ...updateAllWords.zh, ...convWords.zh, ...memoryWords.zh, ...transcriptWords.zh, ...stepviewWords.zh, ...pastWords.zh, ...sessionWords.zh, ...didWords.zh, ...richWords.zh, ...appWords.zh, ...voiceWords.zh, ...contextWords.zh, ...firstWords.zh, ...limitWords.zh, ...settingsMore.zh, ...settingsHome.zh, ...partnersWords.zh, ...lendWords.zh, ...agentSetupWords.zh, ...workerMemWords.zh, ...workerRecordsWords.zh, ...delightWords.zh, ...d475Words.zh, ...d484Words.zh, ...keepWords.zh, ...bgWords.zh, ...outwardWords.zh, ...mentionWords.zh, ...usageWords.zh, ...signinCodeWords.zh, ...shadowWords.zh, ...quoteWords.zh }, en: { ...en, ...folder.en, ...devup.en, ...signin.en, ...where.en, ...devcard.en, ...accounts.en, ...starts.en, ...autofill.en, ...errandWords.en, ...phone.en, ...workbench.en, ...onhandWords.en, ...phoneuse.en, ...computeruse.en, ...handset.en, ...fileWords.en, ...memFilesWords.en, ...memTalkWords.en, ...calendarWords.en, ...updateAllWords.en, ...convWords.en, ...memoryWords.en, ...transcriptWords.en, ...stepviewWords.en, ...pastWords.en, ...sessionWords.en, ...didWords.en, ...richWords.en, ...appWords.en, ...voiceWords.en, ...contextWords.en, ...firstWords.en, ...limitWords.en, ...settingsMore.en, ...settingsHome.en, ...partnersWords.en, ...lendWords.en, ...agentSetupWords.en, ...workerMemWords.en, ...workerRecordsWords.en, ...delightWords.en, ...d475Words.en, ...d484Words.en, ...keepWords.en, ...bgWords.en, ...outwardWords.en, ...mentionWords.en, ...usageWords.en, ...signinCodeWords.en, ...shadowWords.en, ...quoteWords.en } };
+export const TABLES: Record<TableLang, Record<string, string>> = { zh: { ...zh, ...folder.zh, ...devup.zh, ...signin.zh, ...where.zh, ...devcard.zh, ...accounts.zh, ...starts.zh, ...autofill.zh, ...errandWords.zh, ...phone.zh, ...workbench.zh, ...onhandWords.zh, ...phoneuse.zh, ...computeruse.zh, ...handset.zh, ...fileWords.zh, ...memFilesWords.zh, ...memTalkWords.zh, ...calendarWords.zh, ...updateAllWords.zh, ...convWords.zh, ...memoryWords.zh, ...transcriptWords.zh, ...stepviewWords.zh, ...pastWords.zh, ...sessionWords.zh, ...didWords.zh, ...richWords.zh, ...appWords.zh, ...voiceWords.zh, ...contextWords.zh, ...firstWords.zh, ...limitWords.zh, ...settingsMore.zh, ...settingsHome.zh, ...partnersWords.zh, ...lendWords.zh, ...agentSetupWords.zh, ...workerMemWords.zh, ...workerRecordsWords.zh, ...delightWords.zh, ...d475Words.zh, ...d484Words.zh, ...keepWords.zh, ...bgWords.zh, ...outwardWords.zh, ...mentionWords.zh, ...usageWords.zh, ...signinCodeWords.zh, ...shadowWords.zh, ...quoteWords.zh, ...standInWords.zh }, en: { ...en, ...folder.en, ...devup.en, ...signin.en, ...where.en, ...devcard.en, ...accounts.en, ...starts.en, ...autofill.en, ...errandWords.en, ...phone.en, ...workbench.en, ...onhandWords.en, ...phoneuse.en, ...computeruse.en, ...handset.en, ...fileWords.en, ...memFilesWords.en, ...memTalkWords.en, ...calendarWords.en, ...updateAllWords.en, ...convWords.en, ...memoryWords.en, ...transcriptWords.en, ...stepviewWords.en, ...pastWords.en, ...sessionWords.en, ...didWords.en, ...richWords.en, ...appWords.en, ...voiceWords.en, ...contextWords.en, ...firstWords.en, ...limitWords.en, ...settingsMore.en, ...settingsHome.en, ...partnersWords.en, ...lendWords.en, ...agentSetupWords.en, ...workerMemWords.en, ...workerRecordsWords.en, ...delightWords.en, ...d475Words.en, ...d484Words.en, ...keepWords.en, ...bgWords.en, ...outwardWords.en, ...mentionWords.en, ...usageWords.en, ...signinCodeWords.en, ...shadowWords.en, ...quoteWords.en, ...standInWords.en } };
 // D276: 聊天软件 / Chat apps (i18n-channels.ts).
 Object.assign(TABLES.zh, channelWords.zh);
 Object.assign(TABLES.en, channelWords.en);
@@ -4266,6 +4317,9 @@ Object.assign(TABLES.en, setFindWords.en);
 // D360: 分组 / Groups on On hand (i18n-groups.ts).
 Object.assign(TABLES.zh, groupWords.zh);
 Object.assign(TABLES.en, groupWords.en);
+// D966: 任务栏 / Sidebar (i18n-sidebar.ts).
+Object.assign(TABLES.zh, sidebarWords.zh);
+Object.assign(TABLES.en, sidebarWords.en);
 // D426: several things in one message, under it (i18n-asks.ts).
 Object.assign(TABLES.zh, asksWords.zh);
 Object.assign(TABLES.en, asksWords.en);

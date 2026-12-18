@@ -663,6 +663,24 @@ only when asked, **…它只在你发话时干活，定时和重复的事我交�
 一样了。** Shots: `.shots/partner-task-default/` (web 390 and 1280, Mac 1000/1150/1400, zh and en, light
 and dark, the pop-up, 2x crops of the new pick and of the resting rows).
 
+## 小判断 / Quick calls (D1022)
+
+**Who:** H with chat apps linked or several partners, who asked where the decision model is set and why
+it was named after one backend; C with a partner per family member; F never sees it (one partner, no
+chat app). **Where:** one row of 伙伴 › 更多 / Partner › More, after 额度用完的时候 / When a limit runs
+out, the last of the rows about which AI does what. Not Chat apps: the calls are about partners and
+Autos too. Not Your devices: Jev is a service reached with a key, nothing on a computer (if it ever runs
+on one, its card on that computer carries it, D43). Not onboarding: the default needs no choice.
+**Closed:** **小判断 / Quick calls** with **你最便宜的模型 / Your cheapest model** or **Jev（预览）/ Jev
+(preview)**. **Opened:** **交给谁 / Made by**, its line naming the calls (which partner a DM is for, a
+group @ for an Auto, a thread reply's yes), the two-way choice (web `Seg`, Mac `fewOrPill`) once a
+TypeSafe key is kept; before that the same line saying the cheapest model makes them now and the key
+field with **存好 / Save**; then the key's foot with **移除密钥 / Remove key**, asking in place. 更多's rows
+carry no tile column, so the foot and the ask start on the text edge (Mac `bareCol`). Settings search
+finds it by 判断, Jev, TypeSafe, 私信给谁. The word after a change is said under it (D296). Shots:
+`.shots/d1022/` (Mac 1000, 1150, 1400, zh and en, light and dark, closed, no key, key, Jev, the ask;
+`web/` 320, 390 and 1180).
+
 ## Not done
 
 - D459's leftovers: the phone's sign-in still answers with a boxed notice at the top (`partnerToast`), not
@@ -1396,6 +1414,25 @@ top and the back rows close; from 700 to 999 the wide form sheet stays (D754, Ba
 (top 0 ≤ safe + 16 at 390, full height at 390 and 320, 1180 the whole-window page with no scrim)
 and shots `.shots/settings-polish/fullheight/` (every pane's first screen at 390 × 844 and 320 ×
 640, before and after, wide samples and 2× top crops).
+
+### One way back at every width (D1016)
+
+The author, on an iPad: 「进入设置完全没法退出」. Two faults, one cause. From 700 to 999 Settings was
+the 640 form sheet with **‹ 对话** shown only under 700 and 关闭 removed (D801), so an iPad upright
+had no exit but a 24-point strip of scrim. From 1000 the rail's **‹ 对话** was hidden by the list's
+own `.set-back.list-back { display: none }`, a rule of equal weight later in `app.css`, so an iPad
+laid flat had none either; on a Mac or a desktop browser Escape hid it. Each decision removed a
+"second" exit at one width and nobody walked every width.
+
+- **Below 1000 Settings is the whole screen** (a phone, a split pane, an iPad upright): the frame
+  as under 700 before, the list's **‹ 对话**, each pane's **‹ 设置**; from 700 the list and its
+  panes keep a 720 measure, centred. The form sheet and Plugins' 780 cap are gone.
+- **From 1000 the rail's ‹ 对话 shows** (`.settings-rail .set-back.sr-back`, three classes) and the
+  rail and pane stand below `--safe-top`.
+- **The rule:** a place has exactly one way back that a finger can see and reach at every width,
+  below the status bar, at least 36 tall. `apps/web/shot-settings-exit.ts` walks it at 390, 744,
+  820, 1024, 1180 and 1366 with a 24-point status bar (tap it, the conversation is back; a pane's
+  way back too); `settings-exit-d1016.test.ts` holds the cascade. Shots `.shots/settings-exit/`.
 
 ## 导入 / Import (D655, D668, D670; private research, 2026-11-28 §3.10, §3.11, §4)
 

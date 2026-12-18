@@ -64,6 +64,8 @@ export interface SubjectsDeps {
   tasks: TaskRegistry;
   /** D609's records, read lazily (the store is made after this one at core start). */
   handoffs?: () => { all(): HandoffBody[] } | undefined;
+  /** D1055: whether this task is a round of an Auto (read lazily, as handoffs). */
+  autoRound?: (taskId: string) => boolean;
 }
 
 export function createSubjects(d: SubjectsDeps): Subjects {
@@ -72,6 +74,26 @@ export function createSubjects(d: SubjectsDeps): Subjects {
   const starts = new Map<string, { key: string; msgSeq: number; title: string; taskId: string }>();
   const pendingWake = new Map<number, boolean>();
   const decisionTask = new Map<string, string>();
+  // D1021 (5): a finished task taken up again for a new question from the person (a second job on
+  // it). That job's done is their answer, so it wakes even though the subject was done before or the
+  // task still watches its earlier PR or wait (2026-12-14: a question continued onto an Auto's
+  // finished run was answered in its report and never said). A task's first job keeps D653's rule.
+  const jobbed = new Set<string>();
+  /** D1055: tasks a partner's job started or took up (said in a turn, never by a clock). */
+  const partnerOpened = new Set<string>();
+  const awaited = new Set<string>();
+  const onJob = (e: LogEvent): void => {
+    const b = e.body as Bodies["job_status"];
+    if (e.origin !== "partner" || !b.taskId) return;
+    partnerOpened.add(b.taskId);
+    if (b.state === "running") {
+      if (jobbed.has(b.taskId)) awaited.add(b.taskId);
+    } else {
+      awaited.delete(b.taskId);
+      jobbed.add(b.taskId);
+    }
+  };
+  for (const e of log.read({ fromSeq: Math.max(0, log.head() - 20_000), limit: Number.MAX_SAFE_INTEGER, kinds: ["job_status"] })) onJob(e);
 
   // Rebuilt from the Log so a restart keeps every card and the one already-done subject stays quiet.
   // A card whose key changed (a task joined its hand-off's PR) replaces the old one: one per subject.
@@ -126,14 +148,20 @@ export function createSubjects(d: SubjectsDeps): Subjects {
 
   function startOf(taskId: string, at: string): { key: string; msgSeq: number; title: string; taskId: string } {
     const was = starts.get(taskId);
-    if (was && (was.msgSeq || !openOf(taskId))) return was;
+    // D1055: a round its own clock opened keeps no message until a job of the partner's takes it up.
+    if (was && (was.msgSeq || (!partnerOpened.has(taskId) && d.autoRound?.(taskId)) || !openOf(taskId))) return was;
     const c = tasks.get(taskId);
     const open = openOf(taskId);
     const h = handoffOf(taskId);
     const ref = h ? githubRef(h.item.ref) ?? (h.item.kind === "pr" || h.item.kind === "issue" ? h.item.ref : undefined) : prOf(c);
     const key = subjectKey({ taskId, ...(h ? { handoffKey: h.key } : {}), ...(ref ? { ref } : {}) });
     const title = h?.item.title?.trim() || c?.title || open?.body.title || taskId;
-    const start = { key, msgSeq: open ? startMsg(open.seq, c?.persona) : 0, title, taskId };
+    // D1055 (hel, 2026-12-16): a round an Auto's own clock opened was started by no one's message:
+    // it never hangs under the person's latest one (a later round and another Auto's round sat
+    // under a message about the first). The partner's own line about it carries it. A round the
+    // person asked for (the partner's job) stays under their message; msgSeq 0 is looked at again.
+    const ownClock = !!d.autoRound?.(taskId) && !partnerOpened.has(taskId);
+    const start = { key, msgSeq: open && !ownClock ? startMsg(open.seq, c?.persona) : 0, title, taskId };
     starts.set(taskId, start);
     return start;
   }
@@ -299,7 +327,7 @@ export function createSubjects(d: SubjectsDeps): Subjects {
     return {
       key: s.key,
       // One subject, one place: a helper's card joins the giver's, never moving it to another message.
-      msgSeq: prevCard?.msgSeq ?? s.msgSeq,
+      msgSeq: prevCard?.msgSeq || s.msgSeq, // D1055: a card with no message yet takes the one found later
       title: s.title,
       state,
       line: line || "",
@@ -362,6 +390,7 @@ export function createSubjects(d: SubjectsDeps): Subjects {
       case "failed":
         return prev?.state !== "failed";
       case "done":
+        if (awaited.has(r.taskId)) return true;
         if (watching(r.taskId)) return false;
         return prev?.state !== "done";
       default:
@@ -419,6 +448,9 @@ export function createSubjects(d: SubjectsDeps): Subjects {
         put(cardFor(id, e.ts));
         break;
       }
+      case "job_status":
+        onJob(e);
+        break;
       case "subject_info": {
         const b = e.body as Bodies["subject_info"];
         info(b.taskId, b.text, e.ts);

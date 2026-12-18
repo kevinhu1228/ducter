@@ -80,16 +80,28 @@ type Options struct {
 	// OffMachine applies the rules for a home on another computer whatever
 	// the address (tests' fake homes listen on loopback).
 	OffMachine bool
+	// DialTimeout overrides the package's DialTimeout for this client (tests).
+	DialTimeout time.Duration
 }
 
 // Waits between tries (D520): 250 ms doubling to RetryCap; after an outage
 // of LongAfter, to LongCap. A home that said this device is gone is asked
 // again only every GoneWait (a pairing or a kick asks at once).
 var (
-	RetryCap  = 5 * time.Second
-	LongAfter = time.Minute
+	RetryCap = 5 * time.Second
+	// D1057: a home's restart or update is a minute or two; only an outage
+	// longer than that slows the tries (it was one minute, so an update on
+	// hel left the app waiting 15 s between tries just as the home came back).
+	LongAfter = 5 * time.Minute
 	LongCap   = 15 * time.Second
-	GoneWait  = time.Minute
+	// DialTimeout bounds one dial (D1057): a dial that hangs (a VPN that drops
+	// packets, a proxy that never answers) is given up and tried again,
+	// never waited on with no end while the app says it is connecting.
+	DialTimeout = 20 * time.Second
+	// BackSoonFor is how long a home that said it is restarting is dialled
+	// every second (D1057); then the usual waits.
+	BackSoonFor = 3 * time.Minute
+	GoneWait    = time.Minute
 )
 
 // Client is a connection that keeps itself up.
@@ -100,6 +112,8 @@ type Client struct {
 	conn *websocket.Conn
 	// kick cuts a reconnect's wait short.
 	kick chan struct{}
+	// backSoon: until then the home said it is restarting (D1057): tries every second.
+	backSoon time.Time
 	// next is when the next attempt starts, while waiting.
 	next time.Time
 	// url and token are what the next attempt dials (Retarget changes them).
@@ -109,6 +123,16 @@ type Client struct {
 	// down is when the connection was last lost (zero while connected, and
 	// before the first connection).
 	down time.Time
+	// D1068 (D543 on the Mac): heard is when the open socket last said
+	// anything; probing, a probe is out; pings, the home answers pings;
+	// pingAt, the last ping sent; slowest, the slowest pong lately; probeN
+	// numbers the probes, so an old one's timer never ends a newer one.
+	heard   time.Time
+	probing bool
+	probeN  int
+	pings   bool
+	pingAt  time.Time
+	slowest time.Duration
 }
 
 // Liveness (D293): with a home that answers pings, one every PingEvery, and
@@ -117,7 +141,26 @@ type Client struct {
 var (
 	PingEvery = 15 * time.Second
 	DeadAfter = 45 * time.Second
+	// D1068 (D543 on the Mac): when the person asks for something (opens a
+	// task, a file, sends, decides), the open socket gets a ping and
+	// ProbeWait to say anything; silent, it is let go at once and dialled
+	// again, and the app asks again on the new one. A dial gets WelcomeWait
+	// for its welcome. Both are at least twice the slowest pong lately (a
+	// slow home is kept, D951), capped at DeadAfter.
+	ProbeWait   = 4 * time.Second
+	WelcomeWait = 8 * time.Second
 )
+
+// asks are the frames the person waits on: each one makes the socket prove it is alive.
+var asks = map[string]bool{
+	"send": true, "task_send": true, "decide": true, "pile_hand": true,
+	"task_history": true, "task_index": true, "file_open": true, "wb": true,
+}
+
+// patience is a wait at least twice the slowest answer lately, capped at DeadAfter.
+func patience(base, slowest time.Duration) time.Duration {
+	return min(max(base, 2*slowest), DeadAfter)
+}
 
 // Sleep tells the home this Mac is going to sleep and closes the socket, so
 // its tasks say 睡着了 / Asleep at once instead of 连不上 / Can't reach later;
@@ -215,6 +258,9 @@ type GoneError struct{ Reason string }
 func (e *GoneError) Error() string        { return ErrUnauthorized.Error() }
 func (e *GoneError) Is(target error) bool { return target == ErrUnauthorized }
 
+// errKicked: a dial cut short by Retry (D1057), dialled again at once.
+var errKicked = errors.New("ducter: dial cut short to try again now")
+
 // ErrRefused means the socket was refused off this machine without the
 // home saying this device is gone: a proxy in front of a home that is
 // restarting (502), or a home that can't be asked. The pairing stays.
@@ -255,6 +301,10 @@ func (c *Client) Run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		if errors.Is(err, errKicked) {
+			backoff = first // Retry pressed while a dial hung: a fresh dial now
+			continue
+		}
 		if time.Since(start) > 10*time.Second {
 			backoff = first // it was up a while: retry soon
 		}
@@ -266,6 +316,9 @@ func (c *Client) Run(ctx context.Context) {
 		ceiling := RetryCap
 		if now.Sub(c.down) > LongAfter {
 			ceiling = LongCap // a long outage: still trying, a little less often
+		}
+		if now.Before(c.backSoon) {
+			ceiling = time.Second // D1057: it said it is restarting: back any second
 		}
 		backoff = min(backoff, ceiling)
 		wait := c.jitter(backoff)
@@ -332,7 +385,35 @@ func (c *Client) session(ctx context.Context) error {
 	if token != "" {
 		cfg.Header.Set("Authorization", "Bearer "+token)
 	}
-	conn, err := cfg.DialContext(ctx)
+	// D1057: the dial has its own limit, and Retry cuts it short (before, a kick was read
+	// only between tries, so pressing Retry during a hung dial did nothing).
+	limit := DialTimeout
+	if c.opt.DialTimeout > 0 {
+		limit = c.opt.DialTimeout
+	}
+	dctx, cancel := context.WithTimeout(ctx, limit)
+	done := make(chan struct{})
+	var kicked bool
+	var kmu sync.Mutex
+	go func() {
+		select {
+		case <-c.kick:
+			kmu.Lock()
+			kicked = true
+			kmu.Unlock()
+			cancel()
+		case <-done:
+		}
+	}()
+	conn, err := cfg.DialContext(dctx)
+	close(done)
+	cancel() // the dial's context ends with the dial; the socket outlives it (x/net/websocket)
+	kmu.Lock()
+	wasKicked := kicked
+	kmu.Unlock()
+	if err != nil && wasKicked {
+		return errKicked
+	}
 	if err != nil {
 		// Off this machine, a refused upgrade may be Ducter's gate saying no,
 		// or a proxy saying the home is away (502 while it restarts): only
@@ -371,6 +452,8 @@ func (c *Client) session(ctx context.Context) error {
 	c.mu.Lock()
 	c.conn = conn
 	c.down = time.Time{}
+	c.heard, c.probing, c.pings = time.Now(), false, false
+	welcomeWait, deadAfter := patience(WelcomeWait, c.slowest), DeadAfter
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
@@ -381,16 +464,32 @@ func (c *Client) session(ctx context.Context) error {
 
 	// D293: pings once the home said it answers them (welcome.ping).
 	pinging := false
+	welcomed := false
 	stopPing := make(chan struct{})
 	defer close(stopPing)
 	for {
 		if pinging {
-			_ = conn.SetReadDeadline(time.Now().Add(DeadAfter))
+			_ = conn.SetReadDeadline(time.Now().Add(deadAfter))
+		} else if !welcomed {
+			// D1068: a dial whose welcome never comes (a proxy that took the upgrade and went
+			// quiet) is let go, never waited on with no end.
+			_ = conn.SetReadDeadline(time.Now().Add(welcomeWait))
+		} else {
+			_ = conn.SetReadDeadline(time.Time{})
 		}
 		var msg []byte
 		if err := websocket.Message.Receive(conn, &msg); err != nil {
 			return err
 		}
+		c.mu.Lock()
+		if c.conn == conn {
+			c.heard = time.Now()
+			// A probe is over once anything is heard: the next ask gets its own
+			// (one left out would swallow it, and a link that dies just after
+			// would wait for the steady ping).
+			c.probing = false
+		}
+		c.mu.Unlock()
 		data, err := Unzip(msg)
 		if err != nil {
 			log.Printf("ducter: bad frame: %v", err)
@@ -402,12 +501,27 @@ func (c *Client) session(ctx context.Context) error {
 			continue
 		}
 		if f.T == "pong" {
+			c.mu.Lock()
+			if !c.pingAt.IsZero() {
+				// the slowest lately: a new slowest at once, a faster one eases it down
+				rtt := time.Since(c.pingAt)
+				c.slowest = max(rtt, c.slowest*3/4)
+				c.pingAt = time.Time{}
+			}
+			c.mu.Unlock()
 			continue
+		}
+		if f.T == "welcome" {
+			welcomed = true
 		}
 		if f.T == "welcome" && f.Ping && !pinging {
 			pinging = true
+			c.mu.Lock()
+			c.pings = true
+			c.mu.Unlock()
+			every := PingEvery
 			go func() {
-				t := time.NewTicker(PingEvery)
+				t := time.NewTicker(every)
 				defer t.Stop()
 				for {
 					select {
@@ -424,6 +538,12 @@ func (c *Client) session(ctx context.Context) error {
 					}
 				}
 			}()
+		}
+		if f.T == "going_away" {
+			// D1057: the home stops on purpose; dial again every second while it comes back.
+			c.mu.Lock()
+			c.backSoon = time.Now().Add(BackSoonFor)
+			c.mu.Unlock()
 		}
 		if c.opt.OnFrame != nil {
 			c.opt.OnFrame(f)
@@ -462,13 +582,64 @@ func (c *Client) Send(frame any) error {
 	if err != nil {
 		return err
 	}
+	var head struct {
+		T string `json:"t"`
+	}
+	_ = json.Unmarshal(data, &head)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.conn == nil {
 		return ErrOffline
 	}
+	if head.T == "ping" {
+		c.pingAt = time.Now()
+	}
 	if err := websocket.Message.Send(c.conn, string(data)); err != nil {
 		return fmt.Errorf("ducter: send: %w", err)
 	}
+	if asks[head.T] {
+		c.probeLocked()
+	}
 	return nil
+}
+
+// Probe asks the open socket to prove it is alive (D1068, D543 on the Mac):
+// a ping (to a home that answers them) and ProbeWait to hear anything at
+// all. Nothing heard: the socket is closed at once and dialled again; the
+// app asks again on the new one (Welcomed). One probe at a time.
+func (c *Client) Probe() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.probeLocked()
+}
+
+func (c *Client) probeLocked() {
+	conn := c.conn
+	// A home that answers no pings may be silent for a while with nothing wrong: only its steady limit.
+	if conn == nil || c.probing || !c.pings {
+		return
+	}
+	from := time.Now()
+	c.probing = true
+	c.probeN++
+	n := c.probeN
+	if c.pings {
+		if c.pingAt.IsZero() {
+			c.pingAt = from
+		}
+		_ = websocket.Message.Send(conn, `{"t":"ping"}`)
+	}
+	wait := patience(ProbeWait, c.slowest)
+	time.AfterFunc(wait, func() {
+		c.mu.Lock()
+		dead := c.conn == conn && c.probeN == n && c.heard.Before(from)
+		if c.conn == conn && c.probeN == n {
+			c.probing = false
+		}
+		c.mu.Unlock()
+		if dead {
+			log.Printf("ducter: the socket said nothing in %v after an ask; dialling again", wait.Round(time.Millisecond))
+			conn.Close()
+		}
+	})
 }

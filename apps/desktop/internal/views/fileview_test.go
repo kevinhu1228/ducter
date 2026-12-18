@@ -344,3 +344,35 @@ func TestFileViewerShots(t *testing.T) {
 		tt.Frame()
 	}
 }
+
+// A text the card already fetched opens without a second wait: a small one is shown whole from
+// what the card holds, with no new fetch.
+func TestFileOpensFromTheCard(t *testing.T) {
+	app, h, refs := fileApp(t, i18n.ZH)
+	tt := mediaTester(app, 1100, 900)
+	for i := 0; i < 20; i++ {
+		tt.Frame()
+		tt.Advance(50 * time.Millisecond)
+		if g := app.med().glimpses[refs[0].ID]; g != nil && g.done {
+			break
+		}
+	}
+	g := app.med().glimpses[refs[0].ID]
+	if g == nil || int64(len(g.head)) < refs[0].Bytes {
+		t.Fatalf("the card didn't keep the small file whole: %v of %d", g, refs[0].Bytes)
+	}
+	h.mu.Lock()
+	before := h.gets[refs[0].ID]
+	h.mu.Unlock()
+	app.OpenFile(refs[0], ui.Rect{})
+	tt.Frame()
+	if app.fileView == nil || app.fileView.loading || app.fileView.text == "" {
+		t.Fatalf("it didn't open at once: %+v", app.fileView)
+	}
+	h.mu.Lock()
+	after := h.gets[refs[0].ID]
+	h.mu.Unlock()
+	if after != before {
+		t.Errorf("opening fetched it again: %d → %d", before, after)
+	}
+}

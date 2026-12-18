@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { Database } from "bun:sqlite";
 import { openLog } from "../src/log.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -98,4 +99,60 @@ test("an existing loose data dir from an older install is tightened", async () =
   const core = startCore({ dataDir: dir, port: 0 });
   await core.stop();
   expect(statSync(dir).mode & 0o777).toBe(0o700);
+});
+
+// D1055 (hel: 70 s of a 126 s start parsed every task_event to find a few session ids): `has` keeps
+// only the events whose body names a key, matched by the store, in seq order across streams.
+test("read with has: only events naming one of the keys, across streams, in order", () => {
+  const { log } = fresh();
+  for (let i = 0; i < 50; i++) log.append({ stream: `task:t${i % 3}`, origin: "task", kind: "task_event", body: { taskId: `t${i % 3}`, raw: { kind: "tool_use", text: `step ${i} sessionIdish` } } as never });
+  const a = log.append({ stream: "task:t1", origin: "task", kind: "task_event", body: { taskId: "t1", raw: { sessionId: "s1" } } as never });
+  const b = log.append({ stream: "task:t2", origin: "task", kind: "task_event", body: { taskId: "t2", raw: { kind: "compaction_ended", compactions: 2 } } as never });
+  log.append({ stream: "task:t2", origin: "task", kind: "report", body: { taskId: "t2", state: "done", summary: "sessionId in a report", questions: [], evidence: [] } as never });
+  const got = log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"], has: ["sessionId", "compaction_ended"] });
+  expect(got.map((e) => e.seq)).toEqual([a.seq, b.seq]);
+});
+
+// D1058: `text` keeps only events whose body holds the plain text anywhere: a tool's name with its
+// server's prefix (mcp__ducter__review_report), which a quoted key would miss.
+test("read with text: a plain substring of the body, the latest limit of them", () => {
+  const { log } = fresh();
+  for (let i = 0; i < 30; i++) log.append({ stream: "task:t1", origin: "task", kind: "task_event", body: { taskId: "t1", tool: { name: "Bash", input: { cmd: `ls ${i}` } } } as never });
+  const a = log.append({ stream: "task:t1", origin: "task", kind: "task_event", body: { taskId: "t1", tool: { name: "mcp__ducter__review_report", input: { prs: [] } } } as never });
+  log.append({ stream: "task:t2", origin: "task", kind: "task_event", body: { taskId: "t2", tool: { name: "review_report", input: {} } } as never });
+  const b = log.append({ stream: "task:t1", origin: "task", kind: "task_event", body: { taskId: "t1", tool: { name: "review_report", input: {} } } as never });
+  expect(log.read({ stream: "task:t1", kinds: ["task_event"], text: "review_report" }).map((e) => e.seq)).toEqual([a.seq, b.seq]);
+  expect(log.read({ stream: "task:t1", kinds: ["task_event"], text: "review_report", limit: 1 }).map((e) => e.seq)).toEqual([b.seq]);
+});
+
+test("a read within one stream searches that stream's index, never every event of its kind", () => {
+  // hel, 2026-12-16: with a stream and kinds SQLite chose events_kind and walked all 132k task events
+  // for each of 567 tasks at start (0.1 s each); within one stream the kind must never pick the index.
+  const { path, log } = fresh();
+  for (let i = 0; i < 50; i++) log.append({ stream: `task:t${i % 5}`, origin: "task", kind: "task_event", body: { taskId: `t${i % 5}`, n: i } as never });
+  const seen: string[] = [];
+  const query = Database.prototype.query;
+  Database.prototype.query = function (this: Database, sql: string) {
+    if (sql.includes("FROM events")) seen.push(sql);
+    return query.call(this, sql);
+  } as typeof query;
+  try {
+    log.read({ stream: "task:t1", kinds: ["task_event"], fromSeq: 0, has: ["n"] });
+    log.read({ stream: "task:t1", kinds: ["task_event", "report"], limit: 5 });
+  } finally {
+    Database.prototype.query = query;
+  }
+  expect(seen).toHaveLength(2);
+  const db = new Database(path, { readonly: true });
+  try {
+    for (const sql of seen) {
+      const n = (sql.match(/\?/g) ?? []).length;
+      const args = ["task:t1", ...Array(n - 1).fill(0)];
+      const plan = (db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as { detail: string }[]).map((r) => r.detail).join(" | ");
+      expect(plan).toContain("events_stream");
+      expect(plan).not.toContain("events_kind");
+    }
+  } finally {
+    db.close();
+  }
 });

@@ -1,0 +1,4 @@
+{
+  "_note": "Shaped from the documented validation error: HTTP 422 with a detail array.",
+  "detail": [{ "loc": ["body", "questions", "pick", "criteria"], "msg": "a choice needs 1 to 255 options", "type": "value_error" }]
+}

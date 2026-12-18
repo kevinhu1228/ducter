@@ -23,7 +23,7 @@ import { CURSOR_SDK_VERSION } from "@ducter/protocol/src/cursor.ts";
 import { readEnvFile, readKeys } from "@ducter/protocol/src/keys.ts";
 import { accountEnv } from "@ducter/protocol/src/accounts.ts";
 import { CLAUDE_SWITCHES, DSH_PROFILE, HARNESS_FACTS, PI_READ_ONLY_TOOLS, liveModels, modelForWindow, parseCodexCatalog, windowKnobs } from "@ducter/protocol/src/harness-facts.ts";
-import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, NativeEntry, SessionSpec } from "@ducter/protocol/src/internal.ts";
+import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, NativeEntry, OpenStep, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { Runtime, Session, SessionOptions, McpServer } from "@botiverse/oar/browser";
 import { Normalizer } from "./normalize.ts";
 import { nativeUsage } from "./native-usage.ts";
@@ -40,6 +40,7 @@ import { UNTRUSTED_ENV } from "@ducter/protocol/src/untrusted.ts";
 import { CODEX_NATIVE_MCP, CODEX_NATIVE_PLUGINS } from "@ducter/protocol/src/native-browser.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
 import { envGet } from "@ducter/protocol/src/os-env.ts";
+import { piOwnCommand } from "@ducter/protocol/src/pi.ts";
 import { dshCredentialKey as ownDshKey, dshCredentialsFile, dshModel, dshOwnBin, dshOwnSignIns } from "@ducter/protocol/src/dsh.ts";
 import { killTree } from "@ducter/protocol/src/which.ts";
 
@@ -274,7 +275,7 @@ export function codexLeftoverServers(command: string, args: string[], overlay: R
  * entries land inside it. A header's value rides in the session's env (`env_http_headers`), a
  * stdio server's env through `env_vars`: no secret in the process's arguments.
  */
-export function codexOwnServers(servers: McpServer[]): { args: string[]; env: Record<string, string> } {
+export function codexOwnServers(servers: McpServer[], required: readonly string[] = []): { args: string[]; env: Record<string, string> } {
   const env: Record<string, string> = {};
   const key = (k: string) => (/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k));
   const str = (v: string) => JSON.stringify(v); // a JSON string is a TOML basic string
@@ -300,9 +301,27 @@ export function codexOwnServers(servers: McpServer[]): { args: string[]; env: Re
       }
     }
     fields.push("enabled = true");
+    // D985: as OAR requires a host's own server (`required`, a 30 s start).
+    if (required.includes(m.name)) fields.push("required = true", `startup_timeout_sec = ${CODEX_OWN_STARTUP_S}`);
     return `${key(m.name)} = { ${fields.join(", ")} }`;
   });
   return { args: tables.length ? ["-c", `mcp_servers={ ${tables.join(", ")} }`] : [], env };
+}
+
+/**
+ * D985: Ducter's own MCP server (core/src/mcp.ts configFor), by the name every session gets it under. A task
+ * whose session came up without it can't report, ask or answer its thread (hel 2026-12-10, task
+ * ig2cumi2: the first Codex session after its Mac's worker updated itself ran blind and ended
+ * silently). Codex starts a thread even when a server fails (`mcpServer/startupStatus/updated`
+ * "failed"), unless the server is `required`: then thread/start fails, "required MCP servers failed
+ * to initialize: ducter: …" (VERIFIED, codex-cli 0.175.0, scratch CODEX_HOME, a dead URL: about 2 s).
+ */
+export const DUCTER_MCP_NAME = "ducter";
+/** How long Codex gives a required server of Ducter's to start (OAR's own for a host's server). */
+export const CODEX_OWN_STARTUP_S = 30;
+/** Codex's own refusal of a start whose required server didn't come up (its words, 0.175). */
+export function toolsDown(message: string): boolean {
+  return /required MCP servers? failed to initiali[sz]e/i.test(message);
 }
 
 /**
@@ -577,8 +596,19 @@ export function unwrapManagedPi(
   return node ? { command: node, args: [cliPath] } : fallback;
 }
 
-/** pi's RPC process: OAR's bundled pi under node, else the user's `pi`. Bun cannot host it (research/34). */
-function piCommand(): { command: string; args: string[] } | undefined {
+/** The first `pi` on PATH, as the command to start it with. */
+export function piOnPath(dataDir: string | undefined, which: (cmd: string) => string | null = whichNow): { command: string; args: string[] } | undefined {
+  const own = dataDir ? piOwnCommand({ dataDir, which }) : undefined;
+  if (own) return { command: own[0], args: [own[1]] };
+  const pi = which("pi");
+  return pi ? unwrapManagedPi(pi) : undefined;
+}
+
+/**
+ * pi's RPC process: OAR's bundled pi under node, else the first `pi` on PATH (D1015: the copy
+ * Ducter installed, under Ducter's own Node). Bun cannot host it (research/34).
+ */
+function piCommand(dataDir: string | undefined): { command: string; args: string[] } | undefined {
   try {
     const here = fileURLToPath(import.meta.resolve("@botiverse/oar/runtimes/pi"));
     const entry = Bun.resolveSync("@earendil-works/pi-coding-agent/rpc-entry", dirname(here));
@@ -586,14 +616,13 @@ function piCommand(): { command: string; args: string[] } | undefined {
   } catch {
     /* a single binary: no node_modules on disk */
   }
-  const pi = whichNow("pi");
-  return pi ? unwrapManagedPi(pi) : undefined;
+  return piOnPath(dataDir);
 }
 
 export type RuntimeLoader = (harness: HarnessId, variant?: PiVariant) => Promise<Runtime | undefined>;
 
 /** D625: the community entry, loaded dynamically; OAR 0.138.0 exports `createDimRuntime`. */
-type CommunityModule = { createDimRuntime?: () => Runtime };
+type CommunityModule = { createDimRuntime?: () => Runtime; createBubRuntime?: () => Runtime };
 
 /**
  * D625: Dim's runtime out of the community entry, feature-detected. Undefined means this
@@ -606,15 +635,23 @@ export function dimRuntimeFrom(community: unknown): Runtime | undefined {
   return typeof make === "function" ? make() : undefined;
 }
 
+/** D996: Bub's runtime out of the community entry (OAR 0.148.0 exports `createBubRuntime`), feature-detected like Dim's. */
+export function bubRuntimeFrom(community: unknown): Runtime | undefined {
+  const make = (community as CommunityModule | undefined)?.createBubRuntime;
+  return typeof make === "function" ? make() : undefined;
+}
+
 /** D625: the one line a build without Dim's runtime says, in the runner and on its setup row. */
 export const DIM_COMING = "Dim needs an @botiverse/oar build that exports createDimRuntime; this Ducter build's runtime does not";
+/** D996: Bub's line, the same way. */
+export const BUB_COMING = "Bub needs an @botiverse/oar build that exports createBubRuntime; this Ducter build's runtime does not";
 
 /** Lazy per-runtime import. A failed load is retried next time, never cached. */
 const defaultLoader = async (
   harness: HarnessId,
   variant?: PiVariant,
   community?: () => Promise<unknown>,
-  cursor?: { dataDir: string; compiled?: boolean; execPath?: string },
+  ducter?: { dataDir: string; compiled?: boolean; execPath?: string },
 ): Promise<Runtime | undefined> => {
   const key = `${harness}:${piFlags(variant).join(" ")}`;
   const cache = loaded.get(key);
@@ -629,7 +666,7 @@ const defaultLoader = async (
       break;
     case "pi": {
       const m: any = await import("@botiverse/oar/runtimes/pi");
-      const cmd = piCommand();
+      const cmd = piCommand(ducter?.dataDir);
       if (variant?.clean && !cmd) throw new Error("pi needs node or the pi command on PATH to run with Ducter's clean setup");
       // Memory off must hold (D168): without a pi command to pass the flag to, the task doesn't start.
       if (variant?.extensionsOff && !cmd) throw new Error("pi needs node or the pi command on PATH to run with memory off");
@@ -651,8 +688,8 @@ const defaultLoader = async (
     // v0.137.0). In-process would refuse the D102 env overlay; a compiled binary re-enters itself
     // as the child (`__cursor-child`) because it cannot run `node -e`.
     case "cursor": {
-      if (!cursor) throw new Error("Cursor needs its SDK installed in Ducter's tools folder");
-      const plan = cursorRuntimePlan(cursor);
+      if (!ducter) throw new Error("Cursor needs its SDK installed in Ducter's tools folder");
+      const plan = cursorRuntimePlan(ducter);
       if (!plan) throw new Error(`Cursor needs ${CURSOR_SDK_VERSION} in Ducter's tools folder; add Cursor from its device card private research, 2026-11-26`);
       rt = (await import("@botiverse/oar/runtimes/cursor")).createCursorRuntime(plan) as unknown as Runtime;
       break;
@@ -671,6 +708,11 @@ const defaultLoader = async (
     // is feature-detected, never fatal; the port's start() says the line.
     case "dim": {
       rt = dimRuntimeFrom(await (community ?? (() => import("@botiverse/oar/community")))().catch(() => undefined));
+      break;
+    }
+    // D996: Bub, the same community entry (0.148.0 exports `createBubRuntime`).
+    case "bub": {
+      rt = bubRuntimeFrom(await (community ?? (() => import("@botiverse/oar/community")))().catch(() => undefined));
       break;
     }
   }
@@ -1006,6 +1048,14 @@ export function adaptSpec(spec: SessionSpec, ctx0: { env?: Record<string, string
       if ((launchArgs ?? []).some((a) => a === "--model-config" || a.startsWith("--model-config="))) modelAllowed = false;
       break;
     }
+    case "bub":
+      // D996: Bub's ACP server refuses tool denial, both prompt channels (the refused map moves the
+      // prompt to the first message), launchArgs (its settings are BUB_* variables) and MCP entries
+      // carrying env or headers: Ducter's endpoint goes through the stdio bridge, as for Dim.
+      disallowed = [];
+      launchArgs = undefined;
+      mcpServers = bridged(mcpServers, ctx.dataDir).filter((m) => !("env" in m && m.env && Object.keys(m.env).length));
+      break;
   }
 
   if (spec.readOnly) {
@@ -1034,11 +1084,16 @@ export function adaptSpec(spec: SessionSpec, ctx0: { env?: Record<string, string
   // D512: a clean Codex session takes Ducter's own servers as one launch override placed before
   // the person's servers are turned off, never as OAR's thread config (codexOwnServers).
   if (h === "codex" && launchArgs && (clean || spec.userConfiguration === "exclude") && mcpServers.length) {
-    const own = codexOwnServers(mcpServers);
+    const own = codexOwnServers(mcpServers, spec.requireOwnTools ? [DUCTER_MCP_NAME] : []);
     launchArgs = [...own.args, ...launchArgs];
     env = { ...env, ...own.env };
     mcpServers = [];
   }
+
+  // D985: through OAR's thread config, Ducter's own server is the host's: OAR marks it
+  // `required` for Codex (its `origin: "serveMcpTools"`, codex/open.js), so it is up or the start fails.
+  if (h === "codex" && spec.requireOwnTools)
+    mcpServers = mcpServers.map((m) => (m.name === DUCTER_MCP_NAME && "url" in m && m.url ? { ...m, origin: "serveMcpTools" as const } : m));
 
   // What the runtime says it cannot honor is never sent (OAR refuses by presence).
   if (refused.systemPrompt && systemPrompt) (preamble = [systemPrompt, preamble].filter(Boolean).join("\n\n")), (systemPrompt = undefined);
@@ -1115,9 +1170,19 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
       // as root at all: its own words, at once, instead of a process that exits under a first turn.
       const refusal = rootRefusal(spec.harness, (opts.uid ?? (() => process.getuid?.()))());
       if (refusal) throw new Error(refusal);
+      // D994: each step timed, so a slow start says where its time went (research/316).
+      const steps: OpenStep[] = [];
+      let at = performance.now();
+      const step = (name: string) => {
+        const t = performance.now();
+        steps.push({ step: name, ms: Math.round(t - at) });
+        at = t;
+      };
       const rt = await load(spec.harness, piVariant(spec));
-      if (!rt) throw new Error(spec.harness === "dim" ? DIM_COMING : `harness ${spec.harness} is not supported`);
+      step("runtime");
+      if (!rt) throw new Error(spec.harness === "dim" ? DIM_COMING : spec.harness === "bub" ? BUB_COMING : `harness ${spec.harness} is not supported`);
       const inst = await rt.installation?.({ env: harnessEnv(spec.harness, { env: opts.env, dataDir }) });
+      step("installation");
       // D416: a copy OAR refuses (agy below its floor) says why, not "not installed".
       if (inst?.kind === "unsupported") throw new Error(`harness ${spec.harness} can't run here: ${(inst as { reason?: string }).reason ?? "unsupported"}`);
       if (!inst || inst.kind !== "available") throw new Error(`harness ${spec.harness} is not installed`);
@@ -1129,22 +1194,29 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
       if ((rt as { refusedSessionOptions?: Record<string, string> }).refusedSessionOptions?.env && a.options.env && Object.keys(a.options.env).length) {
         throw new Error(`${harnessName(spec.harness)} can't run here: its runtime refuses the environment Ducter must pass, and inheriting Ducter's own would break its key rules private research, 2026-11-26`);
       }
+      step("prepare");
       // D333: a clean Codex session has no server of the person's that Codex itself still lists.
       let launchArgs = a.options.launchArgs;
       if (spec.harness === "codex" && a.clean && launchArgs) {
         const command = (inst as { command?: unknown }).command;
         const off = typeof command === "string" ? codexLeftoverServers(command, [...launchArgs], a.options.env ?? {}, spec.mcp.map((m) => m.name), opts.codexMcpList) : [];
         if (off.length) launchArgs = [...launchArgs, ...codexServersOff(off)];
+        step("their servers");
       }
       // D417: Mem's two steps around an agent that can't load Mem's plugin for one session; the
       // bundle is read while the session opens, so a slow Mem delays it at most CONTEXT_MS.
-      const steps = memStepsFor(spec, a.options.env ?? {}, opts.memSteps);
+      const mem = memStepsFor(spec, a.options.env ?? {}, opts.memSteps);
+      // The open: the agent's process up, then its own start (Codex: initialize, thread/start or
+      // thread/resume, its MCP servers, the effort readback), all inside the runtime's session().
+      const opened = performance.now();
       const [session, bundle] = await Promise.all([
-        rt.session(inst, { ...a.options, ...(launchArgs ? { launchArgs } : {}), retainedBytes: opts.retainedBytes ?? 8 * 1024 * 1024 }),
-        steps && !spec.resumeSessionId ? readContext(steps.exec, steps.nmem, steps.fact.contextApp, steps.env) : Promise.resolve(undefined),
+        rt.session(inst, { ...a.options, ...(launchArgs ? { launchArgs } : {}), retainedBytes: opts.retainedBytes ?? 8 * 1024 * 1024 }).then((s) => (steps.push({ step: spec.resumeSessionId ? "open (resume)" : "open", ms: Math.round(performance.now() - opened) }), s)),
+        mem && !spec.resumeSessionId ? readContext(mem.exec, mem.nmem, mem.fact.contextApp, mem.env).then((b) => (steps.push({ step: "Mem context", ms: Math.round(performance.now() - opened) }), b)) : Promise.resolve(undefined),
       ]);
-      const saver = steps ? threadSaver(() => saveThread(steps.exec, steps.nmem, steps.fact.threadFrom, session.id, spec.cwd, steps.env), opts.memSteps) : undefined;
-      return wrapSession(session, spec.resumeSessionId ? undefined : a.preamble, spec.harness, { ...(bundle ? { lead: bundle } : {}), ...(saver ? { turnEnded: () => saver.turnEnded() } : {}) });
+      const saver = mem ? threadSaver(() => saveThread(mem.exec, mem.nmem, mem.fact.threadFrom, session.id, spec.cwd, mem.env), opts.memSteps) : undefined;
+      const wrapped = wrapSession(session, spec.resumeSessionId ? undefined : a.preamble, spec.harness, { ...(bundle ? { lead: bundle } : {}), ...(saver ? { turnEnded: () => saver.turnEnded() } : {}), servers: spec.mcp.map((m) => m.name) });
+      wrapped.openSteps = steps;
+      return wrapped;
     },
 
     async available() {
@@ -1180,7 +1252,7 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
           // `configured` when one is set; that key is a real sign-in, so it counts (private research, 2026-11-26).
           const loggedIn = auth
             ? auth.kind === "logged_in" || (harness === "cursor" && auth.kind === "unknown" && !!harnessKey(dataDir, "CURSOR_API_KEY", opts.env ?? {}))
-            : harness === "deepseek-harness" ? !!dshSignIn(dataDir, opts.env ?? {}) : harness === "dim" ? true : (models?.length ?? 0) > 0;
+            : harness === "deepseek-harness" ? !!dshSignIn(dataDir, opts.env ?? {}) : harness === "dim" || harness === "bub" ? true : (models?.length ?? 0) > 0;
           out.push({ harness, installed: true, loggedIn, models });
         } catch {
           out.push({ harness, installed: false, loggedIn: false });
@@ -1426,7 +1498,18 @@ export function announcedCommands(native: unknown): NativeEntry[] | undefined {
   return [...new Set(names)].map((name) => ({ name }));
 }
 
-function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { lead?: string; turnEnded?: () => void } = {}): HarnessSessionExt {
+/**
+ * D1024: how long a turn waits for Ducter's own tools to connect. Codex starts a new thread's
+ * MCP servers in the background and leaves one still starting out of that turn ("startup still
+ * pending; omitted from this turn", Codex 0.177): the partner then saw none of its tools and
+ * told the person it couldn't do what it can. `first` bounds the wait for a report to arrive at
+ * all, on a runtime that reports startup; `ready` bounds the wait once a server said it is starting.
+ */
+export const TOOLS_WAIT = { first: 3_000, ready: 20_000 };
+/** The runtimes whose OAR adapter reports each MCP server's startup (OAR `mcp_server_startup`). */
+const REPORTS_MCP_STARTUP = new Set<string>(["codex", "grok"]);
+
+function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { lead?: string; turnEnded?: () => void; servers?: string[] } = {}): HarnessSessionExt {
   // At turn_ended OAR has already folded the turn's usage (live, claude 2.1.319: contextUsage()
   // read in the turn_ended callback equals the usage record that follows it).
   const normalizer = new Normalizer(() => {
@@ -1470,7 +1553,26 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
     }
     return undefined;
   };
+  // D1024: Ducter's own MCP servers, as the session reports their startup.
+  const own = new Set(mem.servers ?? []);
+  const startup = new Map<string, string>();
+  let startupWake: (() => void) | undefined;
+  let toolsChecked = !own.size;
+  const toolsReady = async () => {
+    if (toolsChecked) return;
+    toolsChecked = true;
+    const t0 = Date.now();
+    const sleep = (ms: number) => new Promise<void>((r) => ((startupWake = r), setTimeout(r, ms)));
+    const unknown = () => [...own].some((n) => !startup.has(n));
+    const pending = () => [...own].some((n) => startup.get(n) === "pending");
+    if (harness && REPORTS_MCP_STARTUP.has(harness)) while (!ended && unknown() && Date.now() - t0 < TOOLS_WAIT.first) await sleep(Math.min(250, TOOLS_WAIT.first));
+    while (!ended && pending() && Date.now() - t0 < TOOLS_WAIT.ready) await sleep(250);
+  };
   const unsubscribe = s.events((ev) => {
+    if (ev.kind === "mcp_server_startup" && !ev.agentPath.length) {
+      startup.set(String((ev as { server?: unknown }).server), String((ev as { status?: unknown }).status));
+      startupWake?.();
+    }
     if (ev.kind === "compaction_ended" && !ev.agentPath.length) normalizer.native({ compact: nativeOf(ev.seq)?.compact });
     if (ev.kind === "turn_ended" && !ev.agentPath.length) mem.turnEnded?.();
     push(normalizer.push(ev as any));
@@ -1511,6 +1613,8 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       // runner already told an agent that can't see them, so this is the last guard).
       const images = pics?.length && s.capabilities?.images !== false ? pics.map((p) => ({ path: p.path, mediaType: p.mediaType })) : undefined;
       const o = { origin: { kind: "user" as const, source: "ducter" }, ...(images ? { images } : {}), ...(inputId ? { inputId } : {}) };
+      // D1024: the first turn goes once Ducter's own tools are there (bounded, TOOLS_WAIT).
+      await toolsReady();
       if (mode === "turn") {
         reject("prompt", await s.prompt(input, o));
       } else if (mode === "steer") {

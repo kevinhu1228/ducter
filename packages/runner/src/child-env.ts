@@ -62,6 +62,9 @@ const HARNESS_CONFIG: Record<HarnessId, RegExp> = {
   // D625: Dim's own bin override and non-secret switches; its home is chosen by --home in
   // launchArgs, and provider keys for a --model-config file ride in the session's env by name.
   dim: /^(?:OAR_DIM_BIN$|DIM_|DIMCODE_)/,
+  // D996: Bub's bin override and its own settings (BUB_HOME, BUB_MODEL, BUB_*_API_BASE, the ACP
+  // server's switches); its keys are secret-shaped and granted by name (HARNESS_KEYS.bub).
+  bub: /^(?:OAR_BUB_BIN$|BUB_)/,
 };
 
 /** Whether a name a harness inherited may stay in its process (keys excepted: see grants). */

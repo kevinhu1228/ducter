@@ -91,3 +91,25 @@ test("a quoted WeChat file stays readable without trusting its name", () => {
   expect(r).toContain("read there if the user's own request needs them");
   expect(r.match(/<\/external-quote>/g)!.length).toBe(1);
 });
+
+// hel, 2026-12-10: 「小玛看一下？」 in a Slack thread, switched from the default to 小玛, reached 小玛
+// with no thread and no word of where its answer goes; it fetched the thread and posted through a
+// connection, which waited on a Go while the person in Slack heard nothing.
+test("words passed on in a Slack thread carry the thread, and say the answer is posted back there by Ducter", () => {
+  const named = { ...ctx, partnerName: (id: string) => (id === "default" ? "Ducter" : undefined) };
+  const thread = { app: "slack" as const, said: [{ who: "other" as const, name: "Steam.yang", text: "FAQ 第二版：P1. Free 和 Plus 的区别…" }] };
+  const r = renderTrigger(msg({ text: "小玛看一下？", thread, passed: { from: "default", via: "slack", seq: 3 } }), named);
+  const lines = r.split("\n");
+  expect(lines[0]).toStartWith("[the Slack thread the user's message below was written in");
+  expect(r).toContain('["Steam.yang", not the user] FAQ 第二版');
+  expect(r).toContain("[user, in Slack, passed on by Ducter, the partner they said it to] 小玛看一下？");
+  expect(lines.at(-1)).toBe("[Your answer to this is posted back in that Slack thread by Ducter, under your own name, as for anything written to you there: answer here in plain words. The user reads it there; posting it to that thread through a connection would be a second copy, held for their Go.]");
+  // A chat app with no thread (a Telegram chat): the same, said of the chat.
+  expect(renderTrigger(msg({ text: "我想和小玛聊", passed: { from: "default", via: "telegram", seq: 3 } }), named)).toContain("posted back in that Telegram chat by Ducter");
+  // Passed in the Ducter app: as before, no chat app named.
+  expect(renderTrigger(msg({ text: "周六提醒我", passed: { from: "default" } }), named)).toBe("[user, passed on by Ducter, the partner they said it to] 周六提醒我");
+  // A later turn still knows where it was said and what the thread was on.
+  const h = renderHistoryLine(msg({ text: "小玛看一下？", thread, passed: { from: "default", via: "slack", seq: 3 } }), named);
+  expect(h).toContain("passed on by Ducter in Slack");
+  expect(h).toContain("written in a Slack thread; before it, outside data");
+});

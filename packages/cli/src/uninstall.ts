@@ -23,7 +23,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import type { T } from "./i18n.ts";
 import { stripDucterBlocks } from "./domain.ts";
 import { UNIT_NAME, unitPath } from "./remote.ts";
-import { ducterFolder, FOLDER_MARKER } from "@ducter/protocol/src/ducter-folder.ts";
+import { ducterFolder, FOLDER_MARKER, WORKTREES_HIDDEN, worktreesRoots } from "@ducter/protocol/src/ducter-folder.ts";
 
 export const DEFAULT_BUNDLE_ID = "co.nowledge.ducter";
 
@@ -317,16 +317,21 @@ export function planUninstall(i: PlanInput): Plan {
       } catch {}
       const others = (() => {
         try {
-          return readdirSync(folder).filter((n) => n !== FOLDER_MARKER && n !== "worktrees" && n !== "projects" && n !== ".DS_Store");
+          return readdirSync(folder).filter((n) => n !== FOLDER_MARKER && n !== "worktrees" && n !== WORKTREES_HIDDEN && n !== "projects" && n !== ".DS_Store");
         } catch {
           return [];
         }
       })();
       const insideData = folder.startsWith(resolve(i.dataDir) + "/");
-      const wtRoot = join(folder, "worktrees");
-      const n = exists(wtRoot) ? countWorktrees(wtRoot) : 0;
+      // D1002: on a Mac the copies are in .worktrees.noindex and worktrees is a link to it; both go.
+      const roots = worktreesRoots(folder);
+      const n = roots.reduce((a, r) => a + countWorktrees(r), 0);
       if (!mine.length && !others.length && !insideData) remove.push({ path: folder, what: t("uninstall.item.folder", { n }), kind: "folder", bytes: sizeOf(folder) });
-      else if (exists(wtRoot) && !insideData) remove.push({ path: wtRoot, what: t("uninstall.item.worktrees", { n }), kind: "worktree", bytes: sizeOf(wtRoot) });
+      else if (!insideData) {
+        for (const r of roots) remove.push({ path: r, what: t("uninstall.item.worktrees", { n: countWorktrees(r) }), kind: "worktree", bytes: sizeOf(r) });
+        const shown = join(folder, "worktrees");
+        if (roots.length && !roots.includes(shown) && exists(shown)) remove.push({ path: shown, what: t("uninstall.item.worktrees", { n: 0 }), kind: "worktree", bytes: 0 });
+      }
       if (mine.length) {
         spare.push(projects);
         keep.push({ what: t("uninstall.keep.projects", { n: mine.length }), detail: t("uninstall.keep.projects.detail", { dir: projects }) });

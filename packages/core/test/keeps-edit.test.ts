@@ -191,3 +191,29 @@ describe("D533: the person's words, read into the rules they change", () => {
     expect(bad.ok).toBe(false);
   });
 });
+
+describe("D1054: a routine on the clock takes a rhythm after each round", () => {
+  test("every with afterRound retimes its routine, and its wake says so", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedOld(t.dir);
+    const core = boot(t.dir);
+    stops.push(() => core.stop());
+    const keeps = core.keeps!;
+    const r = await keeps.make({ title: "本周维护", said: "一轮做完隔 30 分钟开下一轮，每天 8 点报告", brief: "Next assigned issue.", wake: { at: { kind: "time", every: "day", time: "08:00", zone: "world", tz: "Asia/Singapore" } } });
+    expect(r.ok).toBe(true);
+    if (!r.ok || r.keep.from.kind !== "routine") return;
+    const routineId = r.keep.from.routineId;
+    // Before D1054 this was refused ("It wakes on a clock or on arrivals, not on a rhythm") and the
+    // partner said the rhythm had changed anyway.
+    const c = await keeps.change(r.keep.keepId, { everyMinutes: 30, afterRound: true }, { by: "partner" });
+    expect(c.ok).toBe(true);
+    const tr = core.work.routines.get(routineId)!.trigger;
+    expect(tr).toMatchObject({ kind: "time", every: "minutes", minutes: 30, after: true });
+    expect(keeps.get(r.keep.keepId)!.wakes).toEqual([expect.objectContaining({ kind: "at", words: expect.stringContaining("30") })]);
+    // Without after: a plain rhythm on its clock (60 minutes reads as every hour).
+    expect((await keeps.change(r.keep.keepId, { everyMinutes: 60 }, { by: "partner" })).ok).toBe(true);
+    expect(core.work.routines.get(routineId)!.trigger).toMatchObject({ every: "hours", hours: 1 });
+    expect((core.work.routines.get(routineId)!.trigger as { after?: boolean }).after).toBeUndefined();
+  });
+});

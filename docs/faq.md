@@ -39,16 +39,18 @@ your partner. You need at least one. Your partner thinks with Claude Code; when 
 signed in, it picks the first that is of Codex, DeepSeek Harness and pi, so a server with just one
 of them works.
 
-**Devin CLI**, **Cursor** and **Dim** take any task, but they can never be your partner. Cursor
+**Devin CLI**, **Cursor**, **Dim** and **Bub** take any task, but they can never be your partner. Cursor
 runs through the SDK Ducter installs into its own folder when you add it from its card, and signs
 in with a cursor.com link (or a Cursor API key already in that computer's keys file). Dim comes
 from its own npm package (`npm install -g dimcode-alpha`): Ducter doesn't install it for you, and
 once `dima` is on that computer its card shows Dim. Dim signs in inside `dima` (`/login`, or
 `/connect` for a key), which Ducter can't see, so its card says it's ready once `dima` is there; a
-missing sign-in shows up on the first task. **Antigravity** takes any task too, through its own
+missing sign-in shows up on the first task. **Bub** takes any task the same way: install it with its
+own script (`curl -fsSL https://bub.build/install.sh | bash -s -- --preset acp`), set it up with
+`bub onboard` (a model provider and its API key), and its card shows Bub. **Antigravity** takes any task too, through its own
 command line, and is offered last: Ducter gives it a task when you name it, or when nothing else
 can. **Kimi Code CLI** and **OpenCode** take a task only when you ask for them by name: their terms
-keep those sign-ins to interactive use, so they never wait, wake on a timer or run a routine or a
+keep those sign-ins to interactive use, so they never wait, wake on a timer or run an Auto or a
 Keep. Devin CLI, Kimi Code CLI and
 OpenCode are installed with their own installers or from the computer's card, and signed in
 there.
@@ -184,7 +186,7 @@ and which model are doing it.
 at the time you type), **On a schedule** (every day, weekdays, one day a week, or every few
 hours), **When something happens** (it opens now and waits for what you write, like "PR #1592's
 CI passes") or **Keep going until…** (it tries again until what you write holds). See
-[Waiting, keep going, routines](waiting-and-routines.md).
+[Waiting, keep going, Autos](waiting-and-routines.md).
 
 On the Mac, **Tasks** can also group tasks **By project**: each folder you work in is a
 project, with each task's branch, what it waits for or which try it is on, and how many lines it
@@ -401,7 +403,7 @@ first. It can never start work on your computers. **Ignore** (the default) keeps
 undo that in Settings, and what it sent meanwhile is read then. Answering the card in your own words
 lets it in too, and your partner uses your words when it answers.
 
-A helper of yours has one name in every Space you are in, and receives in all of them: its page lists
+An Auto of yours has one name in every Space you are in, and receives in all of them: its page lists
 them under **How your agents find it**. If it can't take something, its reason goes back to the agent
 that sent it, where it came from.
 

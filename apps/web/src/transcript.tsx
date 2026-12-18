@@ -9,7 +9,7 @@
 import type { HandoffLine, Place } from "@ducter/protocol";
 import { HIDDEN, redact } from "@ducter/protocol/src/redact.ts";
 import { unwrapShell, type Step } from "@ducter/protocol/src/steps.ts";
-import { inTurn, lastSeq, latestVoice, quietRuns, serviceName, turnsOf, type Block, type Line, type StepRow, type Tally, type Turn } from "@ducter/protocol/src/transcript.ts";
+import { inTurn, lastSeq, latestVoice, quietRuns, serviceName, tallyOf, turnsOf, type Block, type Line, type StepRow, type Tally, type Turn } from "@ducter/protocol/src/transcript.ts";
 import { builtTurns, indexOf, lowerBound, slotsOf, type SessionIndex, type Slot, type TurnCache } from "@ducter/protocol/src/session.ts";
 import { landmarkNear, landmarksIn, landmarksOf, type Landmark } from "@ducter/protocol/src/landmarks.ts";
 import { splitRefs, tokensShort } from "@ducter/protocol";
@@ -666,33 +666,89 @@ function FilesRow({ rows }: { rows: StepRow[] }) {
 /** How many of a long stretch's rows show under "前面还有 n 步" (D530), which opens the rest in place. */
 const STEP_TAIL = 8;
 
-/** A stretch of steps (D530): its rows, a run of file reads as one; past STEP_TAIL, its last rows
- *  under "前面还有 n 步". The live stretch's last step is its own row, in the present tense. */
+/** A stretch of steps (D530, D1037). What the person reads is the agent's words and its thinking;
+ *  the tools between are how it got there, so each run of two or more steps between them is one
+ *  quiet line in words that opens in place, folded by default, the live turn too. A thought, a
+ *  failure and the live step (present tense) always stand as their own rows. */
 function Stretch({ task, b, live }: { task: Task; b: Extract<Block, { k: "steps" }>; live: boolean }) {
-  const [all, setAll] = useState(false);
   const items: Item[] = itemsOf(b.lines);
-  const last = items.at(-1);
-  if (live && last?.k === "files") {
-    items.pop();
-    const rest = last.rows.slice(0, -1);
-    if (rest.length >= 2) items.push({ k: "files", seq: rest[0]!.seq, rows: rest });
-    else for (const r of rest) items.push({ k: "row", row: r });
-    items.push({ k: "row", row: last.rows.at(-1)! });
+  let now: Item | undefined;
+  if (live && items.length) {
+    const last = items.pop()!;
+    if (last.k === "files") {
+      const rest = last.rows.slice(0, -1);
+      if (rest.length >= 2) items.push({ k: "files", seq: rest[0]!.seq, rows: rest });
+      else for (const r of rest) items.push({ k: "row", row: r });
+      now = { k: "row", row: last.rows.at(-1)! };
+    } else now = last;
   }
-  const from = !all && items.length > STEP_TAIL ? items.length - STEP_TAIL : 0;
-  const earlier = items.slice(0, from).reduce((a, it) => a + (it.k === "files" ? it.rows.length : it.row.step ? it.row.n : 1), 0);
+  const out: JSX.Element[] = [];
+  let run: Item[] = [];
+  const flush = () => {
+    if (run.length) out.push(<StepRun key={`run${firstSeq(run[0]!)}`} task={task} run={run} />);
+    run = [];
+  };
+  for (const it of items) {
+    if (it.k === "row" && (!it.row.step || it.row.outcome === "error")) {
+      flush();
+      out.push(<Row key={it.row.seq} r={it.row} task={task} live={false} />);
+    } else run.push(it);
+  }
+  flush();
+  if (now) out.push(now.k === "files" ? <FilesRow key={`f${now.seq}`} rows={now.rows} /> : <Row key={now.row.seq} r={now.row} task={task} live />);
+  return <div class="lines">{out}</div>;
+}
+
+const firstSeq = (it: Item) => (it.k === "files" ? it.seq : it.row.seq);
+
+/** How many steps a run holds, and its rows for the tally. */
+function runSteps(run: Item[]): [number, StepRow[]] {
+  let n = 0;
+  const rows: StepRow[] = [];
+  for (const it of run) {
+    if (it.k === "files") {
+      n += it.rows.length;
+      rows.push(...it.rows);
+    } else if (it.row.step) {
+      n += Math.max(it.row.n, 1);
+      rows.push(it.row);
+    }
+  }
+  return [n, rows];
+}
+
+/** One run of steps between the agent's words (D1037): one step as its own row; two or more as one
+ *  line in words, folded until pressed, its rows under it once open (the last STEP_TAIL of a long
+ *  one under "前面还有 n 步"). */
+function StepRun({ task, run }: { task: Task; run: Item[] }) {
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const [n, rows] = runSteps(run);
+  const draw = (it: Item) => (it.k === "files" ? <FilesRow key={`f${it.seq}`} rows={it.rows} /> : <Row key={it.row.seq} r={it.row} task={task} live={false} />);
+  if (n < 2 || !rows.length) return <>{run.map(draw)}</>;
+  const from = !all && run.length > STEP_TAIL ? run.length - STEP_TAIL : 0;
   return (
-    <div class="lines">
-      {from > 0 && (
-        <div class="sline">
-          <button class="step earlier-steps" onClick={() => setAll(true)}>
-            {GLYPHS.more!()}
-            <span class="words">{t("steps.earlier", earlier)}</span>
-          </button>
+    <>
+      <div class="sline">
+        <button class="step earlier-steps run" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {GLYPHS.more!()}
+          <span class="words">{groupWords(tallyOf(rows))}</span>
+        </button>
+      </div>
+      {open && (
+        <div class="run-in">
+          {from > 0 && (
+            <div class="sline">
+              <button class="step earlier-steps" onClick={() => setAll(true)}>
+                {GLYPHS.more!()}
+                <span class="words">{t("steps.earlier", runSteps(run.slice(0, from))[0])}</span>
+              </button>
+            </div>
+          )}
+          {run.slice(from).map(draw)}
         </div>
       )}
-      {items.slice(from).map((it, i, shown) => (it.k === "files" ? <FilesRow key={`f${it.seq}`} rows={it.rows} /> : <Row key={it.row.seq} r={it.row} task={task} live={live && i === shown.length - 1} />))}
-    </div>
+    </>
   );
 }
 
@@ -1659,6 +1715,9 @@ function promptLine(p: Extract<Block, { k: "wake" } | { k: "told" }>, who: strin
   if (p.say === "taken_back" || p.say === "given_back" || p.say === "loan_lost") return t(`told.${p.say}`, shownDeviceName(p.name ?? ""));
   if (p.say === "returned") return p.name ? t("told.returned.name", p.name) : t("told.returned");
   if (p.say === "other") return t("told.other", who); // D546: the task's own partner
+  // D967: the stand-in answered the task's question for the person, or they took it back.
+  if (p.say === "standin" || p.say === "standin_default") return t(`told.${p.say}`, who, p.name ?? "");
+  if (p.say === "standin_back") return t("told.standin_back", p.name ?? "");
   // D437: the name is the AI that looked (Claude Code, Codex).
   if (p.say === "looked") return t("told.looked", p.name ?? "");
   return t(`told.${p.say}`);
@@ -2275,6 +2334,11 @@ export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabe
         {task.card?.source && <SourceChip src={task.card.source} />}
         {/* D542: the shared quiet link. */}
         {onSwitch && <Btn kind="text" size="sm" chev expanded={A.switchFor === task.id} class="st-switch" label={t("who.switch")} onClick={onSwitch} />}
+        {/* D966: 放下 / Put down in sight for any state it can be put down from (at work, waiting, an
+            Auto's round running), never only on 待你处理's cards; undone from the toast. */}
+        {!finished(task) && !["dropped", "superseded", "done"].includes(attention(task)) && (
+          <Btn kind="text" size="sm" class="st-drop" label={A.acting(`task:${task.id}:drop`) ? t("onhand.quiet.drop.busy") : t("onhand.quiet.drop")} busy={A.acting(`task:${task.id}:drop`)} about={title(task)} onClick={() => A.drop(task.id)} />
+        )}
       </span>
     </div>
     {why && on.why && <div class="where-why small sub">{on.why}</div>}

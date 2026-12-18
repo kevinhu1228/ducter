@@ -238,7 +238,7 @@ export function agentSignature(o: { dataDir: string; home?: string; env?: Record
       }
     });
   // D600: the four new commands too (agent is Cursor's CLI, not what Ducter runs; its SDK is its own).
-  const cmds = ["claude", "codex", "pi", "dsh", "agy", "agent", "devin", "kimi", "kimi-code", "opencode", "dima", "dim-nightly", "dimn", "node"].map((c) => {
+  const cmds = ["claude", "codex", "pi", "dsh", "agy", "agent", "devin", "kimi", "kimi-code", "opencode", "dima", "dim-nightly", "dimn", "bub", "node"].map((c) => {
     const p = o.which(c);
     return `${c}=${p ?? ""}@${p ? (mtime(p) ?? "") : ""}`;
   });

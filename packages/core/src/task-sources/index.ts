@@ -426,10 +426,10 @@ export function createTaskSources(d: TaskSourcesDeps): TaskSources {
   };
 
   // ---------- bindings (from the task registry, which projects task_bound) ----------
-  const bound = () => d.tasks.list().filter((c) => c.source);
+  const bound = () => d.tasks.sourced?.() ?? d.tasks.list().filter((c) => c.source);
   const taskOfId = (taskId: string) => d.tasks.get(taskId)?.source;
   const taskOf = (ref: string) => {
-    const all = bound().filter((c) => c.source!.ref === ref);
+    const all = d.tasks.sourced?.(ref) ?? bound().filter((c) => c.source!.ref === ref);
     return all.find((c) => isActiveAttention(c.attention)) ?? all.at(-1);
   };
 

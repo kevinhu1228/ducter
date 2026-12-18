@@ -193,6 +193,10 @@ func (a *App) memCheck(c *ui.Context) {
 					}
 				} else {
 					uiText(c, a.L.T("mem.check.contra")).FontSize(t.MD).FontWeight(600).TextColor(t.Ink).LineHeight(a.leading(1.4))
+					// D961 (#631): the partner read both first; what differs, under the heading.
+					if it.Differs != "" {
+						uiText(c, autospace(it.Differs)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(a.leading(1.5))
+					}
 					for i, p := range it.Pair {
 						when := "mem.check.earlier"
 						if i > 0 {

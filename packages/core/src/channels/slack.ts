@@ -142,8 +142,14 @@ export function createSlack(o: SlackOpts): Channel {
   let running = false;
   let sock: WebSocket | undefined;
   let me: BotInfo | undefined;
+  /** The workspace's own address (auth.test's url), for links that open a message. */
+  let teamUrl: string | undefined;
+  /** reactions:write was refused once: the heard mark stays off until a restart after a reinstall. */
+  let noReactions = false;
   let myBot: string | undefined;
   const names = new Map<string, string>();
+  /** D1019: who is a person (users.info's is_bot false), learned with their name. */
+  const people = new Set<string>();
   let scopes: string | null = null;
   /** D933: scopes a call was refused for (Slack's `needed`), until a listed scope set has them. */
   const learned = new Set<string>();
@@ -197,8 +203,9 @@ export function createSlack(o: SlackOpts): Channel {
   const nameOf = async (user: string): Promise<string> => {
     if (names.has(user)) return names.get(user)!;
     try {
-      const r = await call<{ user?: { real_name?: string; name?: string; profile?: { display_name?: string } } }>("users.info", { user });
+      const r = await call<{ user?: { real_name?: string; name?: string; is_bot?: boolean; profile?: { display_name?: string } } }>("users.info", { user });
       const n = r.user?.profile?.display_name || r.user?.real_name || r.user?.name || user;
+      if (r.user && !r.user.is_bot && user !== "USLACKBOT") people.add(user);
       names.set(user, n);
       return n;
     } catch {
@@ -253,6 +260,13 @@ export function createSlack(o: SlackOpts): Channel {
       .replace(/&gt;/g, ">")
       .replace(/&amp;/g, "&");
 
+  /**
+   * D1019: a message from a bot is dropped, but one Slack attributes to a person is theirs even
+   * when another app posted it for them (a user token: `user` is the person, `bot_id` the app).
+   * Ducter's own bot, a bot user, or someone not yet known to be a person stays dropped.
+   */
+  const fromBot = (ev: { bot_id?: string; user?: string }) => !!ev.bot_id && (ev.bot_id === myBot || !ev.user || !people.has(ev.user));
+
   /** D531: what came in and why it was dropped, at info level, so a silent bot can be diagnosed (never the words). */
   const note = (what: string) => console.info(`[slack] ${what}`);
   /**
@@ -271,7 +285,7 @@ export function createSlack(o: SlackOpts): Channel {
     }
     const mention = ev.type === "app_mention" && /^[CG]/.test(ev.channel ?? "");
     if (!mention && (ev.type !== "message" || (ev.channel_type !== "channel" && ev.channel_type !== "group"))) return undefined;
-    if (ev.bot_id || !ev.user || ev.user === me.id || !ev.channel || !ev.ts) return undefined;
+    if (fromBot(ev) || !ev.user || ev.user === me.id || !ev.channel || !ev.ts) return undefined;
     if (ev.subtype && ev.subtype !== "file_share" && ev.subtype !== "thread_broadcast") return undefined;
     const raw = ev.text ?? "";
     const toMe = mention || raw.includes(`<@${me.id}`);
@@ -306,11 +320,14 @@ export function createSlack(o: SlackOpts): Channel {
     }
     return all;
   };
-  const asBound = (chat: string, ms: SlackEvent[]) =>
-    ms
+  const asBound = async (chat: string, ms: SlackEvent[]) => {
+    // D1019: whether a message another app posted is a person's needs users.info first.
+    await Promise.all([...new Set(ms.filter((m) => m.bot_id && m.user && !names.has(m.user)).map((m) => m.user!))].slice(0, 30).map(nameOf));
+    return ms
       .map((m) => boundOf({ ...m, type: "message", channel: chat, channel_type: chat.startsWith("G") ? "group" : "channel" }))
       .filter((e): e is BoundEvent => !!e)
       .sort((a, b) => cmpTs(a.ts, b.ts));
+  };
   const missed: MissedSource = {
     async history(chat, oldest) {
       return asBound(chat, (await paged("conversations.history", { channel: chat, oldest, inclusive: "false" })).filter((m) => !m.thread_ts || m.thread_ts === m.ts));
@@ -338,7 +355,7 @@ export function createSlack(o: SlackOpts): Channel {
     const shared = !mention && (ev.channel_type === "channel" || ev.channel_type === "group");
     const threaded = !!ev.thread_ts && ev.thread_ts !== ev.ts;
     if (shared && !threaded) return;
-    if (ev.bot_id) return note(`ignored: ${where} from a bot`);
+    if (fromBot(ev)) return note(`ignored: ${where} from a bot`);
     if (ev.subtype && ev.subtype !== "file_share" && ev.subtype !== "thread_broadcast") return note(`ignored: ${where} of subtype ${ev.subtype}`);
     if (!ev.user || !ev.channel || !ev.ts || ev.user === me?.id) return note(`ignored: ${where} with no sender, or its own`);
     // A mention in the DM also comes as message.im: the DM's own copy is the one taken.
@@ -433,14 +450,15 @@ export function createSlack(o: SlackOpts): Channel {
       },
     ];
   };
-  const textOf = (p: OutPart) => toSlack(splitParsed(parseMarkdown(p.text), SLACK_MAX_TEXT)[0]!) || "…";
+  const textOf = (p: OutPart) => toSlack(splitParsed(parseMarkdown(p.text), SLACK_MAX_TEXT)[0]!, p.mentions?.length ? new Set(p.mentions) : undefined) || "…";
 
   return {
     kind: "slack",
     caps: { buttons: true, edit: true, links: true, typing: false, files: true, as: true, maxText: SLACK_MAX_TEXT, maxDownload: 50 * 1024 * 1024, maxUpload: 50 * 1024 * 1024, silent: false },
     async start(on) {
       events = on;
-      const r = await call<{ user_id: string; user?: string; team?: string; team_id?: string; bot_id?: string }>("auth.test", {});
+      const r = await call<{ user_id: string; user?: string; team?: string; team_id?: string; bot_id?: string; url?: string }>("auth.test", {});
+      teamUrl = typeof r.url === "string" && /^https:\/\/[^/]+\/?$/.test(r.url) ? r.url.replace(/\/?$/, "/") : undefined;
       // The app token is checked by opening the socket once (a refusal throws here, in words).
       await call("apps.connections.open", {}, app).catch((err) => {
         if (err instanceof ChannelError && err.trouble === "token") throw new ChannelError("token", "Slack refused the app-level token");
@@ -480,6 +498,22 @@ export function createSlack(o: SlackOpts): Channel {
       await call("chat.update", { channel: chat, ts: id, text, blocks: blocks(p, text) ?? [] });
     },
     async typing() {},
+    // Slack shows no typing to a bot: an 👀 from the app on the person's message says it was heard,
+    // taken off once the answer is in the thread (reactions:write, in the manifest since D933).
+    async heard(chat, id, on) {
+      // An app installed before reactions:write: no mark (Settings already names the scope, D933), asked once.
+      if (noReactions) return;
+      await call(on ? "reactions.add" : "reactions.remove", { channel: chat, timestamp: id, name: "eyes" }).catch((err) => {
+        const why = String((err as Error).message);
+        if (/missing_scope/.test(why)) return void (noReactions = true);
+        if (/already_reacted|no_reaction|message_not_found/.test(why)) return;
+        throw err;
+      });
+    },
+    linkOf(chat, id, thread) {
+      if (!teamUrl) return undefined;
+      return `${teamUrl}archives/${encodeURIComponent(chat)}/p${id.replace(".", "")}${thread && thread !== id ? `?thread_ts=${encodeURIComponent(thread)}&cid=${encodeURIComponent(chat)}` : ""}`;
+    },
     async answerTap() {},
     async sendFile(chat, file) {
       const bytes = readFileSync(file.path);
@@ -551,13 +585,13 @@ export function createSlack(o: SlackOpts): Channel {
       // Who wrote each, and everyone @-mentioned in them, by name (users:read; cached, bounded).
       const ids = new Set<string>();
       for (const m of shown) {
-        if (m.user && !m.bot_id) ids.add(m.user);
+        if (m.user && (!m.bot_id || m.bot_id !== myBot)) ids.add(m.user);
         for (const x of (m.text ?? "").matchAll(/<@([UW][A-Z0-9]+)(\|[^>]*)?>/g)) ids.add(x[1]!);
       }
       await Promise.all([...ids].slice(0, 30).map((id) => (id === me?.id ? Promise.resolve() : nameOf(id))));
       const said: ThreadSaid[] = shown.map((m) => {
         const mine = (!!myBot && m.bot_id === myBot) || (!!me && m.user === me.id);
-        const bot = !mine && !!m.bot_id;
+        const bot = !mine && fromBot(m);
         const name = mine ? (m.username ?? me?.name ?? "Ducter") : bot ? (m.username ?? m.bot_profile?.name ?? "an app") : (names.get(m.user ?? "") ?? m.user ?? "someone");
         const text = [
           plain((m.text ?? "").replace(/<@([UW][A-Z0-9]+)(\|[^>]*)?>/g, (_, id: string) => `@${id === me?.id ? me.name : (names.get(id) ?? id)}`).replace(/<#C\w+\|([^>]+)>/g, "#$1").replace(/<!(here|channel|everyone)>/g, "@$1")),

@@ -390,7 +390,8 @@ describe("D568: a second partner's own face on every surface", () => {
     expect(head, "the 任务 overview's own face").toBeDefined();
     own(head!);
     for (const [id, name, look, figure] of [["t1", "Ducter", "sand", "pebble"], ["t2", xin.name, xin.look, xin.figure]] as const) {
-      const row = root.all().find((e) => e.attrs["data-row"] === id);
+      // D966: on a phone the working tasks stand in the sidebar's tree (data-sb), each with its owner's mark.
+      const row = root.all().find((e) => e.attrs["data-row"] === id || e.attrs["data-sb"] === `task:${id}`);
       expect(row, `the ${id} row`).toBeDefined();
       const mark = row!.all().find((e) => has(e, "partner-mark"))?.all().find((e) => has(e, "stone"));
       expect(mark, `the ${id} task's mark`).toBeDefined();

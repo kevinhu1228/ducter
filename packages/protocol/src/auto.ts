@@ -145,12 +145,13 @@ export interface AutoSkillFile {
  * (`widens`); held: it does no more than the last version imported but more than what runs (an
  * earlier Not now), so what runs stays and nothing is asked (D919); waits: this version is already
  * asked about; plain: a skill that isn't an Auto, left alone; elsewhere: an Auto of that name runs
- * from another folder; unreadable: the file doesn't read.
+ * from another folder; theirs: its owner is someone else, so it runs on their own runtime, never here
+ * (D1011); unreadable: the file doesn't read.
  */
 export interface AutoImportRow {
   path: string;
   name?: string;
-  act: "new" | "same" | "quiet" | "asks" | "held" | "waits" | "plain" | "elsewhere" | "unreadable";
+  act: "new" | "same" | "quiet" | "asks" | "held" | "waits" | "plain" | "elsewhere" | "theirs" | "unreadable";
   owner?: string;
   /** What lets it do more, in the person's words (asks). */
   widens?: string[];

@@ -20,7 +20,7 @@ import { BrandTile } from "./brand.tsx";
 import { Btn, DangerButton, How, LinkBtn, Seg } from "./controls.tsx";
 import { keepClauses } from "./format.ts";
 import { Qr } from "./phone.tsx";
-import { GConfirm, GRow, Group, Said, say, SecHead, Waiting } from "./set-grid.tsx";
+import { GConfirm, GField, GRow, Group, Said, say, SecHead, Waiting } from "./set-grid.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -338,14 +338,6 @@ function ChannelCard({ v, manifest }: { v: ChannelView; manifest: string }) {
   );
 }
 
-function Field(p: { id: string; label: string; value: string; placeholder: string; onInput: (v: string) => void; wrong?: boolean; secret?: boolean }) {
-  return (
-    <label class="acct-field chat-field" for={p.id}>
-      <span>{p.label}</span>
-      <input id={p.id} class={p.wrong ? "wrong" : undefined} type={p.secret === false ? "text" : "password"} autocomplete="off" spellcheck={false} placeholder={p.placeholder} value={p.value} onInput={(e) => p.onInput((e.target as HTMLInputElement).value)} />
-    </label>
-  );
-}
 
 /**
  * D687 (research/252): the "two pastes" apps, DingTalk and WeCom, from one table: their steps
@@ -401,8 +393,8 @@ function TwoPasteSetup(p: { kind: ChannelKind; appId: string; setAppId: (s: stri
           {i === 0 && <small class="chat-have chat-trust">{p.who}</small>}
           {s.fields && (
             <>
-              <Field id={`ch-${p.kind}-id`} label={t(spec.id.key)} placeholder={spec.id.placeholder} value={p.appId} onInput={p.setAppId} wrong={p.bad === "token"} secret={false} />
-              <Field id={`ch-${p.kind}-secret`} label={t(spec.secret.key)} placeholder={spec.secret.placeholder} value={p.secret} onInput={p.setSecret} wrong={p.bad === "token"} />
+              <GField id={`ch-${p.kind}-id`} label={t(spec.id.key)} placeholder={spec.id.placeholder} value={p.appId} onInput={p.setAppId} wrong={p.bad === "token"} secret={false} />
+              <GField id={`ch-${p.kind}-secret`} label={t(spec.secret.key)} placeholder={spec.secret.placeholder} value={p.secret} onInput={p.setSecret} wrong={p.bad === "token"} />
             </>
           )}
         </Step>
@@ -471,8 +463,8 @@ function FeishuSetup({ domain, setDomain, appId, setAppId, secret, setSecret, ba
       </Step>
       <Step n={4} text={t("chats.fs.step4")} />
       <Step n={5} text={t("chats.fs.step5")}>
-        <Field id="ch-feishu-id" label={t("chats.fs.app")} placeholder="cli_…" value={appId} onInput={setAppId} wrong={bad === "token"} secret={false} />
-        <Field id="ch-feishu-secret" label={t("chats.fs.secret")} placeholder="…" value={secret} onInput={setSecret} wrong={bad === "token"} />
+        <GField id="ch-feishu-id" label={t("chats.fs.app")} placeholder="cli_…" value={appId} onInput={setAppId} wrong={bad === "token"} secret={false} />
+        <GField id="ch-feishu-secret" label={t("chats.fs.secret")} placeholder="…" value={secret} onInput={setSecret} wrong={bad === "token"} />
       </Step>
     </>
   );
@@ -519,7 +511,7 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
               </span>
             </Step>
             <Step n={2} text={t("chats.tg.step3")}>
-              <Field id="ch-telegram-a" label={t("chats.tg.key")} placeholder="123456789:AA…" value={token} onInput={setToken} wrong={bad === "token"} />
+              <GField id="ch-telegram-a" label={t("chats.tg.key")} placeholder="123456789:AA…" value={token} onInput={setToken} wrong={bad === "token"} />
             </Step>
           </>
         ) : kind === "telegram" ? (
@@ -534,7 +526,7 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
             </Step>
             <Step n={2} text={t("chats.tg.step2", A.S.personaName)} />
             <Step n={3} text={t("chats.tg.step3")}>
-              <Field id="ch-telegram-a" label={t("chats.tg.key")} placeholder="123456789:AA…" value={token} onInput={setToken} wrong={bad === "token"} />
+              <GField id="ch-telegram-a" label={t("chats.tg.key")} placeholder="123456789:AA…" value={token} onInput={setToken} wrong={bad === "token"} />
             </Step>
           </>
         ) : kind === "feishu" ? (
@@ -559,11 +551,11 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
               <small class="chat-have">{t("chats.sl.step2.face")}</small>
             </Step>
             <Step n={3} text={t("chats.sl.step3")}>
-              <Field id="ch-slack-a" label={t("chats.sl.bot")} placeholder="xoxb-…" value={token} onInput={setToken} wrong={bad === "token"} />
+              <GField id="ch-slack-a" label={t("chats.sl.bot")} placeholder="xoxb-…" value={token} onInput={setToken} wrong={bad === "token"} />
               <small class="chat-have">{t("chats.sl.step3.skip")}</small>
             </Step>
             <Step n={4} text={t("chats.sl.step4")}>
-              <Field id="ch-slack-b" label={t("chats.sl.app")} placeholder="xapp-…" value={app} onInput={setApp} wrong={bad === "token"} />
+              <GField id="ch-slack-b" label={t("chats.sl.app")} placeholder="xapp-…" value={app} onInput={setApp} wrong={bad === "token"} />
             </Step>
           </>
         )}

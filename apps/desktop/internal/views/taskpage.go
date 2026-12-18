@@ -595,6 +595,10 @@ func (a *App) promptLine(task *store.Task, p *Block) string {
 		return a.L.T("told."+p.Say, phoneShort(p.Name))
 	case "looked": // D437: another AI looked the result over first; the name is that AI
 		return a.L.T("told.looked", p.Name)
+	case "standin", "standin_default": // D967: the stand-in answered for the person
+		return a.L.T("told."+p.Say, a.taskName(task), p.Name)
+	case "standin_back":
+		return a.L.T("told.standin_back", p.Name)
 	}
 	return a.L.T("told.other", a.taskName(task))
 }

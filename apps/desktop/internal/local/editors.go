@@ -200,7 +200,7 @@ func bundleOf(app string) string {
 // "finder" shows it selected in Finder, "terminal" opens a Terminal window
 // there, anything else is the .app of an editor or terminal to open it in.
 func OpenFolder(with, path string) error {
-	args := openArgs(with, path, bundleOf)
+	args := openArgs(with, ShownPath(path), bundleOf)
 	return exec.Command(args[0], args[1:]...).Run()
 }
 
@@ -225,4 +225,22 @@ func openArgs(with, path string, bundle func(string) string) []string {
 func WarpURL(path string) string {
 	q := strings.ReplaceAll(strings.ReplaceAll(url.QueryEscape(path), "+", "%20"), "%2F", "/")
 	return "warp://action/new_window?path=" + q
+}
+
+// ShownPath is path as a person sees it (D1002): a task's working copy lives
+// under <Ducter folder>/.worktrees.noindex (Spotlight skips it), and
+// <Ducter folder>/worktrees links to it; editors and Finder get the link's
+// path, so their recent lists say worktrees/<repo>/<task>.
+func ShownPath(path string) string {
+	const hidden = ".worktrees.noindex"
+	sep := string(filepath.Separator)
+	at := strings.Index(path, sep+hidden+sep)
+	if at < 0 {
+		return path
+	}
+	folder := path[:at]
+	if to, err := os.Readlink(filepath.Join(folder, "worktrees")); err != nil || to != hidden {
+		return path
+	}
+	return filepath.Join(folder, "worktrees", path[at+len(hidden)+2:])
 }

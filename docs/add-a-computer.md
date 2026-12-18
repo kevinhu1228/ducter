@@ -81,7 +81,7 @@ alone doesn't count: it carries no command line, and the card says so with an **
 in, tap **Sign in**, open the Google link on any device, and paste back the code that page gives
 you (or the address it ends on); on a server nothing opens there. Google's terms allow other apps
 to run the unmodified Antigravity through its own command line, which is how Ducter uses it, so it
-works like the others: it can wait for something and carry on, run a routine or keep looking after
+works like the others: it can wait for something and carry on, run an Auto or keep looking after
 something, and Ducter shows how much of its limit is left, read with Antigravity's own usage
 command. Ducter never looks where it keeps its sign-in. **Sign out** on its card signs it out again
 with its own sign-out. Ducter only gives it a task when you name it ("让 Antigravity 来做"), or when
@@ -101,7 +101,9 @@ the first time; then **登录** gives you a cursor.com link, and the key stays w
 from its own npm package (`npm install -g dimcode-alpha`), so Ducter doesn't install it for you:
 once `dima` is on that computer, its card shows Dim. Dim signs in inside `dima` (`/login`, or
 `/connect` for a key), which Ducter can't see, so the card says it's ready on presence; a missing
-sign-in shows up on the first task.
+sign-in shows up on the first task. **Bub** comes from its own install script
+(`curl -fsSL https://bub.build/install.sh | bash -s -- --preset acp`); run `bub onboard` on that
+computer to pick a model provider and enter its key, and its card shows Bub.
 
 **Your memory there too.** If you use [Nowledge Mem](https://mem.nowledge.co) with Ducter, tasks
 on every computer you add remember you with nothing to set up there: they use the one Nowledge Mem

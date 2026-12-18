@@ -99,7 +99,8 @@ branch, in the Ducter folder: on a Mac such as `~/Ducter/worktrees/hawdb/fix-fla
 such as `~/ducter/worktrees/hawdb/fix-flaky-test`; an opened task shows its path over its changes.
 
 Each computer has one **Ducter folder**, that holds what Ducter makes there for you: `projects`
-(folders it made and repositories it cloned for you) and `worktrees` (tasks' copies). On a Mac its
+(folders it made and repositories it cloned for you) and `worktrees` (tasks' copies; on a Mac Spotlight
+leaves them out of its index, so a busy day of tasks doesn't slow your Mac's search). On a Mac its
 suggested name is `~/Ducter`, like your other folders there; on Linux it is `~/ducter`. If that name
 is already someone else's, Ducter leaves it alone and uses `~/Ducter-work` (`~/ducter-work` on
 Linux). To move it, open **Settings › Where it runs**, tap **Ducter folder**, and choose a new place
@@ -164,7 +165,7 @@ one small card under the message that started it: what it is working on, where i
 progress, waiting on you, done, or didn't work out), and the newest thing that came of it — while
 it works, the latest progress; once your partner has said the result, the concrete fact instead (the
 merged PR, or what the task left to show for it), with how long it took on its own line. One extra
-fact can sit on it as its own quiet line — a merge that closed the work, a routine's first run's real
+fact can sit on it as its own quiet line — a merge that closed the work, an Auto's first run's real
 cost, a loop that came back — and only the newest one shows. The card changes in place as the work
 moves; a progress note never becomes a new message. You hear from your partner only when something
 needs you, fails, or is finally done — once. A card that is only information and not answered by
@@ -218,7 +219,10 @@ In our own runs, a small "fix the failing tests" task came back done in under a 
   pick a time (tonight, tomorrow morning, Monday, or your own): the question goes away, nothing
   happens meanwhile, and it comes back once at that time. When several things are waiting, it
   asks one at a time; *"1 more waiting on you"* shows the rest, and **Go on all defaults** takes
-  every suggested answer at once.
+  every suggested answer at once. A question whose Go sends something to other people (pushing a
+  branch, opening a PR, posting, commenting, replying, merging, an e-mail) keeps its default only
+  when another AI has read what goes out and found nothing to fix. Otherwise it waits for your own
+  **Go**, however long that takes.
 - **Reply to one message.** When several things came back, answer the one you mean: on the phone,
   swipe its bubble to the left or right (or press and hold it, then **Reply**); on a computer, point
   at it and press the reply button beside it, or right-click it. The work shown under your message

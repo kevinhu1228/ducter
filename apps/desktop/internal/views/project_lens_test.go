@@ -177,6 +177,7 @@ func TestProjectLensFixedWordsWhole(t *testing.T) {
 			Counts: protocol.Counts{DoneToday: 1},
 		}})
 		app.Route = RouteOnHand
+		app.oh.sb.hidden = true // D966: the lens's row of names, where the sidebar is folded
 		for _, w := range []int{1000, 1400} {
 			tt := ui.NewTesterWith(app.View, w, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 			tt.Frame()

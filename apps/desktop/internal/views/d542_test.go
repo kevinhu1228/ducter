@@ -56,8 +56,8 @@ func TestBenchIsTheTasksOwn(t *testing.T) {
 	}
 }
 
-// D542: in the rail a Keep in rounds is its page: its round's task row opens
-// the Keep, never the round's task (and never that task's workbench).
+// D542, D966 (a): in the rail a Keep in rounds is one row, its own (never its
+// round's task), and it opens the Keep's page (never that task's workbench).
 func TestRailKeepRowOpensTheKeep(t *testing.T) {
 	app := railApp(t, i18n.EN)
 	now := time.Now().UTC().Format(time.RFC3339Nano)
@@ -72,8 +72,11 @@ func TestRailKeepRowOpensTheKeep(t *testing.T) {
 	tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 	tt.Frame()
 	tt.Frame()
-	if err := tt.Click("Compaction stall on hel"); err != nil {
-		t.Fatalf("no rail row for the Keep's task: %v", err)
+	if hasText(tt, "Compaction stall on hel") {
+		t.Fatalf("the Keep's round is a rail row of its own: %q", tt.Texts())
+	}
+	if err := tt.Click("Watch compaction on hel"); err != nil {
+		t.Fatalf("no rail row for the Keep: %v", err)
 	}
 	tt.Frame()
 	if app.Route != RouteOnHand || app.oh.keep.open != "kp_compact" {

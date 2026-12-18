@@ -28,7 +28,7 @@ import { landOn } from "./set-land.ts";
 import { failedWhy, MemSetup, memSetupNow } from "./mem-setup.tsx";
 import { keepWhy } from "./mem-keep.tsx";
 import { chooseFilesPlace, filesPlaceLook, filesPlaceSaid, sharedSentence } from "./mem-place.ts";
-import { openKeep } from "./keep.tsx";
+import { KeepMark, keepBeatWords, openKeep } from "./keep.tsx";
 import { Avatar, Check } from "./views.tsx";
 import { title } from "./store.ts";
 
@@ -405,12 +405,14 @@ function CheckAnswers({ it }: { it: MemCheckItem }) {
   );
 }
 
-/** D465: two memories Mem found may disagree: both titles, earlier first. */
+/** D465: two memories that disagree: both titles, earlier first. D961 (#631): the partner
+ *  read both first, so the card says what differs, under its heading. */
 function CheckContra({ it }: { it: MemCheckItem }) {
   const pair = it.pair ?? [];
   return (
     <GBlock>
       <b class="mem-check-q">{t("mem.check.contra")}</b>
+      {it.differs && <small class="mem-check-body" dir="auto">{it.differs}</small>}
       <ol class="mem-pair">
         {pair.map((p, i) => (
           <li key={i}>
@@ -1142,14 +1144,16 @@ export function PeersHelpers() {
     <section class="set mem-sec">
       <h3>{t("peers.helpers.title")}</h3>
       <Group class="mem-g peers-helpers" label={t("peers.helpers.title")}>
-        {hs.map((h) => (
+        {hs.map((h) => {
+          // D1069: it is an Auto: the Auto's own mark and its card's line, never its brief.
+          const k = (A.S.onHand?.keeps ?? []).find((x) => x.address?.name === h.name);
+          const beat = k ? keepBeatWords(k) : "";
+          return (
           <div key={h.id} class="chat-row tiled helper-row">
-            <Tile>
-              <span class="mem-tool-letter">{[...h.name][0]?.toUpperCase()}</span>
-            </Tile>
+            <Tile>{k ? <KeepMark life={k.life} size={40} /> : <span class="mem-tool-letter">{[...h.name][0]?.toUpperCase()}</span>}</Tile>
             <span class="grow">
               <b>{h.name}</b>
-              {h.about && <small class="helper-about">{t("peers.helper.takes", h.about)}</small>}
+              {beat && <small class="helper-about">{beat}</small>}
               <small class={`helper-state ${state(h)}`} title={h.detail}>
                 {t(`peers.helper.${state(h)}`)}
               </small>
@@ -1161,14 +1165,14 @@ export function PeersHelpers() {
               )}
             </span>
             {/* D511: a helper is a Keep with an address: its home is the Keep's page; this row only links to it. */}
-            {((k) =>
-              k ? (
-                <Btn kind="text" size="sm" label={t("keep.card.open")} about={h.name} onClick={() => ((A.sheet = null), openKeep(k.id))} />
-              ) : (
-                <Btn kind="text" size="sm" label={t(h.state === "stopped" ? "peers.helper.resume" : "peers.helper.stop")} about={h.name} onClick={() => A.stopHelper(h.id, h.state === "stopped")} />
-              ))((A.S.onHand?.keeps ?? []).find((k) => k.address?.name === h.name))}
+            {k ? (
+              <Btn kind="text" size="sm" label={t("keep.card.open")} about={h.name} onClick={() => ((A.sheet = null), openKeep(k.id))} />
+            ) : (
+              <Btn kind="text" size="sm" label={t(h.state === "stopped" ? "peers.helper.resume" : "peers.helper.stop")} about={h.name} onClick={() => A.stopHelper(h.id, h.state === "stopped")} />
+            )}
           </div>
-        ))}
+          );
+        })}
         <GFoot note={t("peers.helpers.foot")} />
       </Group>
     </section>

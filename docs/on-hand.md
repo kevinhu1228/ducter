@@ -97,7 +97,7 @@ Below that, the rest:
   wake up. A question you put off with **Ask me later** waits here too, saying when it
   will ask you again; **Decide now** brings it back at once.
 - **Auto**: what Ducter keeps on for you, such as a review every 45 minutes, a fare it
-  checks every morning, or a helper your agents hand pull requests to. Each is one card with a
+  checks every morning, or an Auto your agents hand pull requests to. Each is one card with a
   lantern: what it holds, how many wait for you, how often it wakes, its last change, and when it
   wakes next. Whatever needs you from it is under **Needs you**, once, with its name.
 - **Done today**: tasks that finished today. A task whose result is a pull request is done only
@@ -160,7 +160,7 @@ already merged), end the task. Tell it in its own box, "can this be closed?", an
 saying what becomes of each open pull request. Or open the task, choose **⋯** › **End task**, and
 confirm on the line that appears. Ducter stops following that pull request, and the task leaves
 **Waiting**. The pull request stays open on GitHub and reads **Duplicate draft, can be closed** or
-**No longer followed, can be closed**. Nothing is closed on GitHub unless you ask for that. A finished task's **⋯** on **Tasks** offers **End task** too, and a pull request a helper you set up is following has **Stop following** under **⋯** and on its page.
+**No longer followed, can be closed**. Nothing is closed on GitHub unless you ask for that. A finished task's **⋯** on **Tasks** offers **End task** too, and a pull request an Auto of yours is following has **Stop following** under **⋯** and on its page.
 
 On a wide window, a task shows on the right as it works: the one you moved to with the arrow keys,
 or else the one at work. You see what it's doing now, its last few steps in plain sentences (several quick ones as one line,
@@ -181,6 +181,9 @@ language, like **Ducter told it #11230 merged**; tap
 it to read exactly what the task was told. When the task only says the same result again, that folds
 under **Checked again, nothing changed**, which opens if you want to see it. Each run of steps
 reads as one line with what it did: how many steps, files edited, commands run and how long.
+Inside, the commands and file reads between what the task says stay folded too, as one line such as
+**Ran 3 commands**, so you read its words and its thinking; tap the line to see every step. A step
+that failed, and the one it's doing now, always show.
 
 ### Calm when there is a lot
 
@@ -447,7 +450,7 @@ the app, swipe in from the left edge. A sheet (Settings, a new task) closes when
 
 Ask once, in a sentence, and Ducter keeps at it: "keep an eye on the Dec 20 Tokyo fare every morning,
 tell me under ¥2,000, stop once I book", "every Monday at 9, draft my weekly report", or "make a
-helper my agents hand PRs to, and watch them until they can merge". Your partner says it in one line
+Auto my agents hand PRs to, and watch them until they can merge". Your partner says it in one line
 and puts a card under it: when it runs, when it tells you, until when, and **Open**, **Edit**, **Undo**.
 
 Each one is a card under **Auto**. Its lantern is lit while it is on and dim while paused.
@@ -469,7 +472,7 @@ you leave Tasks and come back, it opens on the whole list again. Type what to ch
 under ¥1,800"), or use **Pause** (an hour, until tomorrow morning, a week, or until you resume),
 **Run now**, and, last, **End**, which asks once and ends it for good. To change one rule yourself, tap it under **How it runs**. A round never ends it by itself: it ends when the end you gave it can be read and holds, or when you end it. "Stop looking" ends it; **Pause** is only for a while.
 
-To give a helper one more piece of work, say so: "hand mem#11393 to the PR Babysitter: review it, /lgtm if it's fine". Your tasks can hand it work too, once their pull request is ready. When a task handed it over, that task keeps one quiet line under its last report: 交给 {helper}，等它接手, then {helper} 接手了, then what came of it. The helper's page groups what it holds in one card: 等接手 first, then 在做, then 退回了 or 没接. A 等接手 row has 让它现在接 and 不用跟了; after 不用跟了, the sending task's line says 不用 {helper} 跟了. It shows up there as soon as one of its tasks takes it, and only then does your partner say the helper is on it; until then it says the work is handed over and waiting to be taken. If nothing takes it within ten minutes, your partner says so once and offers to do it directly. Handing the same item over again adds what is new to that one piece of work; it never becomes two. If the helper can't take it, the reason goes back to whoever handed it over, where it came from. Something you add from now on ("the Babysitter owns each PR to the end") reaches the work the helper already holds, at once.
+To give an Auto one more piece of work, say so: "hand mem#11393 to the PR Babysitter: review it, /lgtm if it's fine". Your tasks can hand it work too, once their pull request is ready. When a task handed it over, that task keeps one quiet line under its last report: 交给 {helper}，等它接手, then {helper} 接手了, then what came of it. The helper's page groups what it holds in one card: 等接手 first, then 在做, then 退回了 or 没接. A 等接手 row has 让它现在接 and 不用跟了; after 不用跟了, the sending task's line says 不用 {helper} 跟了. It shows up there as soon as one of its tasks takes it, and only then does your partner say the helper is on it; until then it says the work is handed over and waiting to be taken. If nothing takes it within ten minutes, your partner says so once and offers to do it directly. Handing the same item over again adds what is new to that one piece of work; it never becomes two. If the helper can't take it, the reason goes back to whoever handed it over, where it came from. Something you add from now on ("the Babysitter owns each PR to the end") reaches the work the helper already holds, at once.
 
 ### Ready check
 
@@ -490,7 +493,7 @@ under your devices says which Auto on it isn't ready yet.
 
 ### Its rules in a file your team reviews
 
-A helper or a routine your team relies on can keep its rules in a file in one of your repositories, so
+An Auto your team relies on can keep its rules in a file in one of your repositories, so
 teammates read them and change them by pull request. From a terminal on the computer Ducter runs on:
 
 ```sh
@@ -536,5 +539,16 @@ a folder run side by side.
   do part 3**, or **Drop the rest**.
 - To put tasks together yourself, tell your partner ("put these together"), or select them and
   choose **Put in a group**.
-- From the card's menu you can **Rename** it, choose **Run side by side**, or **Ungroup** it. The
-  tasks always stay; anything still in line starts on its own.
+- From the card's menu you can **Rename** it, choose **Run side by side**, or **Delete group**. The
+  tasks always stay; anything still in line starts on its own, and **Undo** brings the group back.
+- In the list on the left, every row and every group heading shows **⋯** when you point at it. It
+  holds everything that row can do: pin it, put it in a group, **Rename** a task or **Cancel task**,
+  add a to-do to a group, rename or delete the group. Right-click works too.
+- **New task** at the top is where anything new starts. Write what you want, then **Start**; or, if
+  it's an idea for later, **Keep for later** puts it in the list as a to-do without starting it.
+  Click a to-do when you're ready: it opens as a new task with its words, one **Start** away.
+- Pinning, grouping, folding, moving and to-dos change in the list the moment you click. If your
+  computer running Ducter says no, or doesn't answer within a few seconds, the list goes back and
+  says so once.
+- A name or a to-do you're typing in the list closes the way you'd expect: Return keeps it, Esc or
+  its **×** leaves things as they were, and clicking elsewhere keeps what you typed.

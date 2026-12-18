@@ -607,7 +607,14 @@ func (a *App) livingQuiet(c *ui.Context, e *store.Entry, away bool) {
 		d  *store.DecisionState
 	}
 	var answered, waiting []askItem
-	var news, lines []protocol.LivingItem
+	var news, lines, told []protocol.LivingItem
+	// D967: the morning story counts every question still open, one still being put into words too.
+	var open []protocol.LivingItem
+	for _, it := range items {
+		if d := a.S.Decisions[it.DecisionID]; it.Kind == "decision" && d != nil && openAsk(d) {
+			open = append(open, it)
+		}
+	}
 	for _, it := range items {
 		// D587: what the partner is still putting into words is not drawn here; the one waiting
 		// line at the conversation's end stands for all of it (rows).
@@ -627,6 +634,11 @@ func (a *App) livingQuiet(c *ui.Context, e *store.Entry, away bool) {
 			}
 		case "failed", "done":
 			news = append(news, it)
+		case "answered":
+			// D967 (the morning story): told only to someone away; present, they saw each answered.
+			if away {
+				told = append(told, it)
+			}
 		default:
 			if shown {
 				lines = append(lines, it)
@@ -636,7 +648,7 @@ func (a *App) livingQuiet(c *ui.Context, e *store.Entry, away bool) {
 	// Nothing to show (only hidden progress or blocked lines, or lines already
 	// said in a newer message): no message at all, never a bare "你不在的时候"
 	// divider (seen twice in a row by the author). The web does the same.
-	if len(answered)+len(waiting)+len(news)+len(lines) == 0 {
+	if len(answered)+len(waiting)+len(news)+len(lines)+len(told) == 0 {
 		return
 	}
 	sort.SliceStable(waiting, func(i, j int) bool { return dueAt(waiting[i].d).Before(dueAt(waiting[j].d)) })
@@ -655,6 +667,9 @@ func (a *App) livingQuiet(c *ui.Context, e *store.Entry, away bool) {
 	ui.Column(c.Key("living")).Gap(t.S4).Label(a.L.T("living.title")).Children(func() {
 		if away {
 			a.timeLine(c, a.L.T("living.away"), clockOf(e.Event.TS))
+		}
+		if len(told) > 0 {
+			a.standInStory(c, e.FirstSeq, told, open)
 		}
 		for i, it := range news {
 			// #329, #364: the living message's sentence is a reply target like any of the partner's.

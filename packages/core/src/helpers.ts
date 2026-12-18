@@ -103,12 +103,15 @@ export interface Helpers {
   list(): Helper[];
   get(id: string): Helper | undefined;
   byName(name: string): Helper | undefined;
+  /** D1017: the helper a Bridge inbox names: by its name, else by its address (an imported Auto's
+   *  name is its title, "Access requests", while its address stays access-requests). */
+  byInbox(inbox: string): Helper | undefined;
   /** The person asked for one: kept at once; its address is made in the background. */
   /** `inbox`: the name the person gave its address (a slug); it is then its name in Bridge, the one other
    *  agents and a bound channel hand work to, while the Keep keeps their title. `channel`: a chat channel
    *  they said will feed it, in their words; `every`: its wake reads every new post there. */
   make(a: { name: string; about: string; brief: string; persona?: string; inbox?: string; channel?: string; every?: boolean }):{ ok: true; helper: Helper } | { ok: false; error: "empty" | "taken" | "full" | "inbox" };
-  set(id: string, a: { about?: string; brief?: string; daily?: number }): Helper | undefined;
+  set(id: string, a: { about?: string; brief?: string; daily?: number; channel?: string; every?: boolean }): Helper | undefined;
   /** D533: a new name other agents find it by: its Mem identity stays, its address is brought up to date. */
   rename(id: string, name: string): { ok: true; helper: Helper } | { ok: false; error: "empty" | "taken" | "gone" };
   /** Stopped: its connection ended (senders hear its mailbox is closed); its work on hand keeps going. */
@@ -205,6 +208,7 @@ export function createHelpers(o: {
       const n = cleanHelperName(name);
       return read().find((h) => same(h.name, n));
     },
+    byInbox: (inbox) => api.byName(inbox) ?? read().find((h) => same(h.agentId, `ducter-helper-${inbox.trim()}`)),
     make(a) {
       // D887: the address the person said is its name in Bridge, never dropped.
       const inbox = a.inbox?.trim() ? helperInbox(a.inbox) : "";
@@ -236,7 +240,20 @@ export function createHelpers(o: {
       return { ok: true, helper };
     },
     set(id, a) {
-      return update(id, (h) => ({ ...h, ...(a.about !== undefined ? { about: cleanLine(a.about, HELPER_ABOUT_MAX) } : {}), ...(a.brief !== undefined ? { brief: cleanBrief(a.brief) } : {}), ...(a.daily !== undefined ? { daily: a.daily } : {}) }));
+      return update(id, (h) => {
+        const n = { ...h, ...(a.about !== undefined ? { about: cleanLine(a.about, HELPER_ABOUT_MAX) } : {}), ...(a.brief !== undefined ? { brief: cleanBrief(a.brief) } : {}), ...(a.daily !== undefined ? { daily: a.daily } : {}) };
+        // D1025: an Auto taking over this mailbox brings its own channel and wake.
+        if (a.channel !== undefined) {
+          const c = cleanLine(a.channel, 80);
+          if (c) n.channel = c;
+          else delete n.channel;
+        }
+        if (a.every !== undefined) {
+          if (a.every) n.every = true;
+          else delete n.every;
+        }
+        return n;
+      });
     },
     rename(id, name0) {
       const name = cleanHelperName(name0);

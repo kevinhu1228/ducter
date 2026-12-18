@@ -3,7 +3,7 @@
 // it; only the runner turns it into OAR options (packages/runner/src/oar.ts).
 // Evidence: research/34-harness-adapters.md.
 
-export const HARNESS_IDS = ["claude-code", "codex", "pi", "deepseek-harness", "antigravity", "cursor", "devin", "kimi", "opencode", "dim"] as const;
+export const HARNESS_IDS = ["claude-code", "codex", "pi", "deepseek-harness", "antigravity", "cursor", "devin", "kimi", "opencode", "dim", "bub"] as const;
 export type HarnessId = (typeof HARNESS_IDS)[number];
 /** An agent that can take tasks: a built-in harness or a custom ACP agent plugin id. */
 export type TaskAgentId = HarnessId | (string & { readonly __acpAgent?: never });
@@ -348,8 +348,8 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
     signOut: true,
     directOnly: true,
     directOnlyWhy: {
-      zh: "{agent} 只在你发话时干活：Kimi Code 的订阅只限个人交互使用，Ducter 不会让它自己等、定时醒来，也不会把它排进例行任务或 Auto。这件事交给别的 AI，或者到时候你再叫它。",
-      en: "{agent} works only when you ask: Kimi Code subscriptions are for personal interactive use, so Ducter never lets it wait, wake on a timer or run in routines or Keeps. Give this to another AI, or ask it again when the time comes.",
+      zh: "{agent} 只在你发话时干活：Kimi Code 的订阅只限个人交互使用，Ducter 不会让它自己等、定时醒来，也不会把它排进 Auto。这件事交给别的 AI，或者到时候你再叫它。",
+      en: "{agent} works only when you ask: Kimi Code subscriptions are for personal interactive use, so Ducter never lets it wait, wake on a timer or run in an Auto. Give this to another AI, or ask it again when the time comes.",
       source: "https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html",
     },
     noWebTasks: true,
@@ -412,6 +412,33 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
     modelForm: "a model id from the home's provider catalog, or none with a --model-config file",
     install: "npm install -g dimcode-alpha",
     signIn: "dima itself: /login, or /connect in its TUI for an API key",
+    noWebTasks: true,
+  },
+  // D996: Bub over its ACP server (`bub acp`, the bub-acp-server plugin), OAR's community runtime
+  // (createBubRuntime from @botiverse/oar/community since 0.148.0; docs/runtimes/bub.md). Tasks
+  // only, the same shape as Dim: the server refuses tool denial, a replaced or appended prompt and
+  // leaving the person's setup out, so it is never the partner, a one-shot or a quick web look.
+  // Pictures, stdio and HTTP MCP; no steer, no task stop, opaque attribution, a non-durable queue.
+  // A model is `provider:model` from Bub's own settings (BUB_MODEL); keys are BUB_* variables or
+  // Bub's own config, and OAR has no login, model listing or usage reader for it.
+  bub: {
+    id: "bub",
+    name: "Bub",
+    badge: "bb",
+    command: "bub",
+    partner: false,
+    task: true,
+    images: true,
+    steer: false,
+    isolation: "none",
+    systemPrompt: "none",
+    taskInstructions: "first-turn",
+    mcp: "stdio-bridge",
+    login: "provider-keys",
+    billing: "usage",
+    modelForm: "provider:model, from Bub's own settings (BUB_MODEL) or the session's model list",
+    install: "curl -fsSL https://bub.build/install.sh | bash -s -- --preset acp",
+    signIn: "bub onboard, or a BUB_<PROVIDER>_API_KEY in Ducter's keys",
     noWebTasks: true,
   },
 };
@@ -490,6 +517,9 @@ export const HARNESS_KEYS: Readonly<Record<HarnessId, readonly string[]>> = {
   // file can name any apiKeyEnv, which Ducter cannot grant by name without knowing the file. Nothing
   // static is granted here.
   dim: [],
+  // D996: Bub reads BUB_<PROVIDER>_API_KEY or BUB_API_KEY (docs/runtimes/bub.md); its own config
+  // file and a workspace .env are Bub's and need nothing from Ducter.
+  bub: ["BUB_API_KEY", "BUB_ANTHROPIC_API_KEY", "BUB_DEEPSEEK_API_KEY", "BUB_GEMINI_API_KEY", "BUB_OPENAI_API_KEY", "BUB_OPENROUTER_API_KEY"],
 };
 
 /**

@@ -289,6 +289,17 @@ func (a *App) loadFile(fv *fileViewState) {
 		}
 	}
 	kept := a.rememberedPage(fv.ref.ID)
+	// The card already holds its first bytes: a small file is here whole, so it opens at once; a
+	// larger one shows its start at once while the rest comes.
+	if kept == nil && !page {
+		if g := a.med().glimpses[fv.ref.ID]; g != nil && len(g.head) > 0 {
+			if fv.ref.Bytes > 0 && int64(len(g.head)) >= fv.ref.Bytes {
+				kept = g.head
+			} else if fv.text == "" && fileKind(fv.ref) != protocol.FileTable {
+				fv.text, fv.cut = protocol.ViewText(g.head, fv.ref.Bytes)
+			}
+		}
+	}
 	work := func() {
 		if kept != nil {
 			data = kept
@@ -727,7 +738,7 @@ func (a *App) fileBody(c *ui.Context, fv *fileViewState, kind string) {
 			}
 		})
 		return
-	case fv.loading && !fv.pageShown(): // a page's paper shows at once, its web view starting
+	case fv.loading && !fv.pageShown() && fv.text == "": // a page's paper shows at once, its web view starting; a text's start the card fetched, at once
 		ui.Column(c.Key("fv-loading")).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 			uiText(c, a.L.T("file.loading")).FontSize(t.SM).TextColor(t.InkMuted)
 		})

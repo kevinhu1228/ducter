@@ -23,6 +23,7 @@ import { createLoops, type Loops } from "./loops.ts";
 import { createOwned, type Owned } from "./owned.ts";
 import { endTaskByPerson } from "./end-task.ts";
 import { restAttention } from "./attention.ts";
+import { createQuietWait } from "./quiet-wait.ts";
 import { createWaiters, kindOf, type Judge, type WaiterDeps, type Waiters } from "./waiters.ts";
 import type { WorkFrames } from "./ws.ts";
 
@@ -44,6 +45,8 @@ export interface Work {
   setJudge(j: Judge | undefined): void;
   /** D533: a Keep's rules as they are now, told to each round of a task in rounds (or a routine's run) once the person changed them. */
   setKeepRules(f: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined): void;
+  /** D1067: the goal a routine's Keep works toward; its rounds then go on with the work in one task. */
+  setKeepGoal(f: ((routineId: string) => string | undefined) | undefined): void;
   /** D533: a Keep's rules as they are now, told to each round of a task in rounds (or a routine's run) once the person changed them. */
   setKeepRules(f: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined): void;
   /** D612: the small app a round of this task should fill (its own or its Keep's), or "". */
@@ -86,6 +89,8 @@ export interface WorkOptions {
   /** D593: the Keep a task in rounds is, as it stands now (the person's words verbatim, its end, the round's own ask): the first thing every round hears. */
   standing?: (taskId: string, lang: import("@ducter/protocol").LangTag) => { title: string; text: string } | undefined;
   /** D854: a task in rounds' Auto's `when.check`, run by code before its timed round (no model). */
+  /** D982: whether a task waits on a person now (its own plain timers are held, quiet-wait.ts). */
+  waitsOnPerson?: (taskId: string) => boolean;
   checkGate?: (taskId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
   /** D854: the same for an each-wake Auto's run (its routine). */
   routineGate?: (routineId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
@@ -166,7 +171,9 @@ const W = {
     deadline: "等到最后也没等到：{reason}",
     wont: "没等到：「{reason}」，{unmet}。看看接下来怎么做。",
     // D483: a wait that ran out, or whose look can't be read, is handed back with what it saw.
-    ranOut: "没等到：「{reason}」到 {until} 还没成立，现在什么都没在等。{facts}\n接下来由你判断：还值得等就用 wait_for 重新设一个（给 untilISO；查看只读你需要的那部分，比如 gh api … --jq），不用等了就接着做；只有用户能决定时，用 report_to_main 报 needs_input。",
+    ranOut: "没等到：「{reason}」到 {until} 还没成立，现在什么都没在等。{facts}\n接下来由你判断。先想清楚谁能让它成立：要是你自己能做，现在就做；要是只有用户能做或能定，现在就用 report_to_main 报 needs_input 问他，别再等。只有别人（评审、CI、对方回复）会让它成立、而且还值得等，才用 wait_for 重新设一个（给 untilISO；查看只读你需要的那部分，比如 gh api … --jq）；不用等了就接着做。",
+    // D1065: the second wait in a row that ran out with nothing coming true: the person is asked.
+    ranOutAsk: "又没等到：「{reason}」到 {until} 还没成立，这已经是连着第 {n} 次等不到了，现在什么都没在等。{facts}\n别再设等待了：现在用 report_to_main 报 needs_input，问用户一个 blocking 的问题，说清你在等什么、为什么还没成立、谁能让它成立，让他选：接着等、换个做法，还是不等了。他回答之前，wait_for 不会再为这件事设等待。",
     cantTell: "没等到：「{reason}」，这次查看判断不了：{why}。现在什么都没在等。{facts}\n接下来由你判断：自己看一眼现在的情况，需要的话用 wait_for 换一个读得出来的查看（只读你需要的那部分，比如 gh api … --jq），或者接着做。",
     facts: "查看：{check}。最近几次看到：{looks}。",
     // D429: a task in rounds: a round's end is progress, never done (Ducter brings the next one).
@@ -189,7 +196,8 @@ const W = {
     overSeen: 'The wait is over: "{reason}" ({seen}). Carry on.',
     deadline: "Waited until the deadline: {reason}",
     wont: 'This won\'t happen: "{reason}": {unmet}. Decide what to do next.',
-    ranOut: 'The wait ran out: "{reason}" still didn\'t hold at {until}, and nothing is waiting now. {facts}\nDecide what is next: if it is still worth waiting for, call wait_for again (with untilISO, and a look that reads only what you need, e.g. gh api … --jq); if not, carry on; report needs_input only when the user alone can decide.',
+    ranOut: 'The wait ran out: "{reason}" still didn\'t hold at {until}, and nothing is waiting now. {facts}\nDecide what is next. First ask who can make it true: if you can, do it now; if only the user can do or decide it, ask them now with report_to_main needs_input instead of waiting. Only when someone else (a reviewer, CI, a reply) makes it true and it is still worth waiting for, call wait_for again (with untilISO, and a look that reads only what you need, e.g. gh api … --jq); if not, carry on.',
+    ranOutAsk: 'The wait ran out again: "{reason}" still didn\'t hold at {until}, the {n}th wait in a row that came to nothing, and nothing is waiting now. {facts}\nDon\'t wait again: ask the user now with report_to_main needs_input, one blocking question that says what you wait for, why it hasn\'t happened and who can make it happen, with their choices: keep waiting, another way, or stop. Until they answer, wait_for won\'t set another wait for it.',
     cantTell: 'The wait ended: "{reason}": its look can\'t tell: {why}. Nothing is waiting now. {facts}\nDecide what is next: look at it yourself now, and if you still need to wait, call wait_for with a look that can be read (only what you need, e.g. gh api … --jq), or carry on.',
     facts: "Its look: {check}. Its latest looks saw: {looks}.",
     round: "This is one round of your rounds: when it is done, report_to_main with state progress. If the whole thing is really over, report done and say in your first line what shows it. Ducter wakes you for the next one.",
@@ -206,6 +214,17 @@ const wordsOf = (reason: string) => words(W, langOfText(reason));
 
 /** D628: after this many same-reason timer re-arms with nothing new, the wait backs off. */
 export const WAIT_REPEAT_N = 6;
+/**
+ * D1065: waits of one task that ran out in a row before the person is asked (hel 2026-12-15..17:
+ * taihxcyi re-armed "等 #13993 转为正式评审" for two days, a change only it or the person could make;
+ * ev5jd5n5's waits ran out 36 times in three days). The task asks; wait_for refuses until it has.
+ */
+export const RAN_OUT_ASK = 2;
+/** A timer this short, armed again and again with no look between, is polling. */
+export const SHORT_TIMER_MS = 10 * 60_000;
+export const SHORT_TIMER_NUDGE = 4;
+const POLLING_NOTE =
+  "This is your {n}th short timer in a row with no look between. When what you wait on has an end of its own (a workflow run, a deploy, CI, a PR's merge), wait_for with a check on it instead (for a run: `gh run view <id> --json status --jq .status`, met when it says completed): it wakes you the moment it ends and spends no rounds before. Waiting on several things, wait on the one that ends first.";
 const WAIT_MAX_BACKOFF_MS = 8 * 60 * 60_000;
 const normReason = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -394,12 +413,24 @@ export function createWork(o: WorkOptions): Work {
     return r.ok ? { ok: true, data: r.result } : { ok: false, error: r.error };
   };
 
-  const waiters = createWaiters({ log, clock: o.clock, check, readEvent, fetchWatch, minEveryMs: o.minEveryMs, judgeMinMs: o.judgeMinMs, restartLookMs: o.restartLookMs });
+  // D982: a task's own timer is held while the task waits on a person (never a round someone asked for).
+  const quiet = o.waitsOnPerson ? createQuietWait({ waitsOnPerson: o.waitsOnPerson, forced: (id) => loops.isForced(id) }) : undefined;
+  const waiters = createWaiters({ log, clock: o.clock, check, readEvent, fetchWatch, minEveryMs: o.minEveryMs, judgeMinMs: o.judgeMinMs, restartLookMs: o.restartLookMs, ...(quiet ? { hold: (w: Bodies["waiter"]) => quiet.hold(w) } : {}) });
   const untils = createUntils({ log, tasks, runner: o.runner, check });
   let keepRules: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined;
+  let keepGoal: ((routineId: string) => string | undefined) | undefined;
   let appNote: ((taskId: string) => string | undefined) | undefined;
   let settledNote: ((taskId: string, lang: import("@ducter/protocol").LangTag) => string | undefined) | undefined;
-  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}), ...(o.routineGoes ? { goes: o.routineGoes } : {}) });
+  /** D963: share again with a routine's new round each connection the round before it was let read. */
+  const carryReads = (from: string, to: string) => {
+    const ids = new Set<string>();
+    for (const e of log.read({ stream: `task:${from}`, kinds: ["connection_call"], limit: 5000 })) {
+      const b = e.body as Bodies["connection_call"];
+      if (b.action === "grant" && b.state === "done" && b.taskId === from) ids.add(b.connectionId);
+    }
+    for (const id of ids) o.connections?.grant(to, id);
+  };
+  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), goal: (routineId) => keepGoal?.(routineId), ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}), ...(o.routineGoes ? { goes: o.routineGoes } : {}), ...(o.connections ? { carryReads: (from, to) => carryReads(from, to) } : {}) });
   const owned = createOwned({ log, tasks, runner: o.runner, check, clock: o.clock, ...(o.ownedEveryMs ? { everyMs: o.ownedEveryMs } : {}) });
   // D528: a time as the person reads it, in their zone ("15:13"; another day: "2026-11-25 15:13", with the zone named).
   const localTime = (ms: number, from?: number): string => {
@@ -522,7 +553,8 @@ export function createWork(o: WorkOptions): Work {
       // asked only when the task (or the partner) judges so. If it can't be told, its card says it.
       const c = wordsOf(w.reason);
       const facts = fill(c.facts, { check: w.check ? `${describeCheck(w.check)} (met when ${describePredicate(w.check.succeedWhen)})` : w.event ? `${w.event.service} ${w.event.trigger}` : "-", looks: looksOf(w) });
-      const text = withPRs(w.taskId, w.cantTell ? fill(c.cantTell, { reason: w.reason, why: w.cantTell, facts }) : fill(c.ranOut, { reason: w.reason, until: w.until ?? "", facts }));
+      const n = ranOutStreak(w.taskId);
+      const text = withPRs(w.taskId, n >= RAN_OUT_ASK ? fill(c.ranOutAsk, { reason: w.reason, until: w.until ?? "", facts, n: String(n) }) : w.cantTell ? fill(c.cantTell, { reason: w.reason, why: w.cantTell, facts }) : fill(c.ranOut, { reason: w.reason, until: w.until ?? "", facts }));
       const deadline = () => tasks.setState(w.taskId!, "needs_you", card.residency, fill(c.deadline, { reason: w.reason }));
       if (card.attention === "blocked") tasks.setState(w.taskId, "working", card.residency);
       const r = o.runner();
@@ -605,6 +637,43 @@ export function createWork(o: WorkOptions): Work {
     return n;
   };
 
+  /**
+   * D1065: this task's waits that ran out in a row: counted back to the last wait that came true or
+   * the last card it raised (asking the person resets it; their answer decides what comes next).
+   */
+  const ranOutStreak = (taskId: string): number => {
+    // The person's own words to the task (or the partner's, carrying them in the conversation) also answer it.
+    const said = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: 500 }).reverse().find((e) => {
+      const b = e.body as Bodies["task_event"];
+      return b.role === "user" && (b.from === "user" || b.conversation === true);
+    })?.seq ?? 0;
+    let n = 0;
+    for (const e of log.read({ stream: "channel", kinds: ["waiter", "decision"], limit: 4000 }).reverse()) {
+      if (e.seq <= said) break;
+      const b = e.body as { taskId?: string; state?: string; cantTell?: string };
+      if (b.taskId !== taskId) continue;
+      if (e.kind === "decision") break;
+      if (b.state === "fired") break;
+      if (b.state === "expired" || (b.state === "cancelled" && b.cantTell)) n++;
+    }
+    return n;
+  };
+  const askOwed = (taskId: string) => ranOutStreak(taskId) >= RAN_OUT_ASK;
+  const ASK_FIRST = "Nothing was armed: your waits for this ran out {n} times in a row. Ask the user first with report_to_main needs_input (one blocking question: keep waiting, another way, or stop); once they answer, you may wait again.";
+
+  /** How many short timers (10 min or less) this task armed in a row, with no look between: polling. */
+  const shortStreak = (taskId: string): number => {
+    let n = 0;
+    for (const e of log.read({ stream: "channel", kinds: ["waiter"], limit: 2000 }).reverse()) {
+      const w = e.body as Bodies["waiter"];
+      if (w.taskId !== taskId || w.state !== "armed") continue;
+      if (w.check || w.event || w.watch || w.judge || !w.at) break;
+      if (Date.parse(w.at) - Date.parse(e.ts) > SHORT_TIMER_MS) break;
+      n++;
+    }
+    return n;
+  };
+
   const timerFor = (taskId: string, reason: string, a: { afterMinutes?: number; atISO?: string }) => {
     const notes = shorthand(reason);
     if (notes) return { ok: false, error: `reason is shown to the person as written, after 等 / Waiting until: write it as plain words in their language (再看一轮评审 / look at the reviews again), not notes like "${notes}".` };
@@ -628,6 +697,9 @@ export function createWork(o: WorkOptions): Work {
       at = Math.min(now + WAIT_MAX_BACKOFF_MS, now + (at - now) * factor);
     }
     const backedOff = !a.atISO && !rhythm && streak > WAIT_REPEAT_N;
+    // Seen live (the 0.10.138 release, 2026-12-14): ~100 rounds of "look again in 3 minutes" while a
+    // run, a deploy and a PR each had an end it could have waited on. Code counts; the task judges.
+    const polling = !rhythm && at - now <= SHORT_TIMER_MS ? shortStreak(taskId) + 1 : 0;
     const every = backedOff ? `${Math.max(1, Math.round((at - now) / 60_000))} min` : "";
     if (backedOff && streak === WAIT_REPEAT_N + 1) {
       // D667 (research/247 Brief A): the backed-off fact rides the task's card, not a line of
@@ -655,7 +727,8 @@ export function createWork(o: WorkOptions): Work {
           (loops.get(taskId)?.state === "on"
             ? "Armed; it replaces any timer you had. If you tell the person when, say atLocal (their time) or \"in N minutes\", never UTC. End your turn now; you will be woken then, and nobody needs a report from a round that found nothing new. Ducter keeps this task going in rounds until the person says stop: a round's report never ends it."
             : "Armed; it replaces any timer you had. If you tell the person when, say atLocal (their time) or \"in N minutes\", never UTC. End your turn now; you will be woken then, and nobody needs a report from a round that found nothing new. To repeat, call wait_for again when you wake.") +
-          (backedOff ? ` ${fill(wordsOf(reason).slowNote, { n: String(streak), every })}` : ""),
+          (backedOff ? ` ${fill(wordsOf(reason).slowNote, { n: String(streak), every })}` : "") +
+          (polling >= SHORT_TIMER_NUDGE ? ` ${fill(POLLING_NOTE, { n: String(polling) })}` : ""),
       };
     } catch (err) {
       return { ok: false, error: (err as Error).message };
@@ -680,6 +753,8 @@ export function createWork(o: WorkOptions): Work {
     if (!reason) return { ok: false, error: "wait_for needs reason: the condition in the user's words (在等 PR #1592 通过 / PR #1592 passes)." };
     // D267: a task's own timer ("look again in 45 minutes"): the task rests on Waiting and this
     // wakes it, durable across restarts; it is what a harness's own /loop or wakeup would do.
+    // D1065: waits that kept running out: the person is asked before another is set (code guards).
+    if (ctx.role === "task" && taskId && askOwed(taskId)) return { ok: false, error: fill(ASK_FIRST, { n: String(ranOutStreak(taskId)) }) };
     if (!a.check && !a.event && ctx.role === "task" && taskId && (a.afterMinutes || a.atISO)) return timerFor(taskId, reason, a);
     if (!a.check && !a.event)
       return { ok: false, error: ctx.role === "task" ? "wait_for needs a check (a command), an event (a connection's trigger), or a time (afterMinutes / atISO)." : "wait_for needs a check (a command) or an event (a connection's trigger). For a time, use wait_until." };
@@ -890,6 +965,7 @@ export function createWork(o: WorkOptions): Work {
     owned,
     look: (spec, taskId, outputMax) => check(spec, { taskId }, outputMax),
     setKeepRules: (f) => void (keepRules = f),
+    setKeepGoal: (f) => void (keepGoal = f),
     setAppNote: (f) => void (appNote = f),
     setSettledNote: (f) => void (settledNote = f),
     endTask: (taskId, reason) => endTaskByPerson({ log, tasks, waiters, loops, ...(o.runner() ? { drop: async (id: string) => { await o.runner()?.drop(id); } } : {}) }, taskId, reason),

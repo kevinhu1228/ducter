@@ -181,6 +181,27 @@ describe("a message sent through a drop reaches the home once (D543)", () => {
     }
   }, 20_000);
 
+  test("an ask answered on a live socket doesn't swallow the next ask's probe when the link dies just after (D1068)", async () => {
+    home = fakeHome();
+    const link = deadLink(home.port);
+    try {
+      page(link.port());
+      await until(() => A.linkUp());
+      // An ask while the link is fine: its probe is answered at once.
+      A.conn?.send({ t: "task_index", taskId: "t_any" } as never);
+      await Bun.sleep(200);
+      const t0 = Date.now();
+      link.kill();
+      A.sendMessage("刚问完就断了");
+      await until(() => home!.dials >= 2 && A.linkUp(), PROBE_MS + 6000);
+      expect(Date.now() - t0).toBeLessThan(PROBE_MS + 4000);
+      await until(() => inLog(home!, "刚问完就断了") === 1);
+    } finally {
+      A.conn?.stop();
+      link.stop();
+    }
+  }, 20_000);
+
   test("coming back to the front on a half-open socket redials at once (ducterresume, visibilitychange, focus)", async () => {
     home = fakeHome();
     const link = deadLink(home.port);
@@ -383,6 +404,20 @@ describe("a short drop never blocks the screen (D543)", () => {
     for (const dt of [LINK_QUIET_MS, 5000, 9999]) expect(linkState("offline", t0, t0 + dt)).toBe("back");
     expect(LONG_OUTAGE_MS).toBeGreaterThanOrEqual(10_000);
     expect(linkState("offline", t0, t0 + LONG_OUTAGE_MS)).toBe("lost");
+  });
+
+  test("D1057: a home that said it is restarting is said as restarting, never lost, until its wait is up", () => {
+    const t0 = 1_000_000;
+    const soon = t0 + 3 * 60_000;
+    expect(linkState("offline", t0, t0 + LINK_QUIET_MS - 1, soon)).toBe("up");
+    expect(linkState("offline", t0, t0 + LINK_QUIET_MS, soon)).toBe("restarting");
+    expect(linkState("offline", t0, t0 + LONG_OUTAGE_MS + 60_000, soon)).toBe("restarting");
+    expect(linkState("offline", t0, soon, soon)).toBe("lost");
+    expect(linkState("connected", t0, t0 + 5000, soon)).toBe("up");
+    for (const lang of ["zh", "en"] as const) {
+      expect(strings(lang).t("conn.restarting", "hel")).toContain("hel");
+      expect(strings(lang).t("conn.restarting.local")).not.toBe("conn.restarting.local");
+    }
   });
 
   test("a real drop of a few seconds: the page stays the app (no boot ground, no pair screen), the partner doesn't nap, and it comes back by itself", async () => {

@@ -519,10 +519,11 @@ test("D483: a look that ran out goes to the task with its facts; the keeper neve
   const pending = JSON.stringify({ total_count: 3, check_runs: [{ name: "ci/mem-bazel", status: "in_progress" }] });
   const b = boot({ core: { work: { exec: async () => ({ exitCode: 0, stdout: pending }), minEveryMs: 1000, restartLookMs: 10 } } });
   const id = "pr10932";
-  open(b, id, "在 hel 上审改 mem 长文案并开 PR，CI 过了再告诉我");
+  // D970: a look re-armed after a wake is rounds only when the person said it repeats.
+  open(b, id, "在 hel 上审改 mem 长文案并开 PR，一直盯着 CI，过了再告诉我");
   const look = { argv: ["gh", "api", "repos/o/r/commits/e2b8b625ff/check-runs"], succeedWhen: { path: "check_runs[].status", equals: "completed" } };
   const call = (until?: string) => b.core.mcp.call({ role: "task", taskId: id } as never, "wait_for", { reason: "PR #10932 最新提交的三项 CI 检查全部完成", check: look, everyMinutes: 3, ...(until ? { untilISO: until } : {}) }) as Promise<{ ok: boolean }>;
-  // Rounds: it rests on its look, is woken once, and arms it again (a loop from its rounds).
+  // Rounds: it rests on its look, is woken once, and arms it again (a loop: its brief repeats).
   expect((await call()).ok).toBe(true);
   turnEnd(b, id);
   await flush();
@@ -570,4 +571,34 @@ test("D528: wait_for gives the next round in the person's time and a round's wak
   b.clock.advance(45 * MIN);
   await flush();
   expect(b.woke[0]!.text).toContain(`对方那里现在是 ${local(b.clock.now())}。`);
+});
+
+// D999 (hel, 2026-12-11 02:26): a round late for no known reason, its computer awake, was a card with
+// Run now (default hold) on the owner while a colleague waited in the release thread. Ducter now
+// starts it once by itself; only a round still late after that is said with the card.
+test("D999: a round that didn't start for no known reason is started once by Ducter, and said only if still late", async () => {
+  let fail: string | undefined;
+  const b = boot({ sendFails: () => fail });
+  open(b);
+  await waitFor(b, "swj3zc4w");
+  fail = "the session didn't answer";
+  b.clock.advance(45 * MIN);
+  await flush();
+  fail = undefined; // the next try can start
+  b.clock.advance(25 * MIN);
+  await flush();
+  b.clock.advance(SWEEP_MS);
+  await flush();
+  expect(cards(b)).toHaveLength(0);
+  expect(b.woke.length).toBeGreaterThanOrEqual(1);
+  // A round that still can't start after Ducter's own try is said, with Run now.
+  const c = boot({ sendFails: () => "the session didn't answer" });
+  open(c);
+  await waitFor(c, "swj3zc4w");
+  for (let i = 0; i < 8; i++) {
+    c.clock.advance(15 * MIN);
+    await flush();
+  }
+  expect(cards(c)).toHaveLength(1);
+  expect(cards(c)[0]!.question).toContain("晚了");
 });

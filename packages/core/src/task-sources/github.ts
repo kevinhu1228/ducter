@@ -4,7 +4,7 @@
 // (research/126 §1). Writes are one comment or one close, each with the gate's say (index.ts).
 import type { SourceItem, SourceOp } from "@ducter/protocol";
 import { ghRunEnv, realGhRun, type GhRun } from "@ducter/protocol/src/git-login.ts";
-import { BROWSE_PAGE } from "@ducter/protocol";
+import { BROWSE_PAGE, readBack } from "@ducter/protocol";
 import { RateLimited, SIGNATURE, type AdapterStatus, type BrowseOpts, type SourceAdapter, type Totals, type WriteResult } from "./adapter.ts";
 
 export interface GitHubOpts {
@@ -286,20 +286,22 @@ export function createGitHub(o: GitHubOpts): SourceAdapter & { login(): string |
         if (!text?.trim()) return { ok: false, error: "an empty comment" };
         const r = await gh(["api", "-X", "POST", `/repos/${m[1]}/issues/${m[2]}/comments`, "--input", "-"], JSON.stringify({ body }));
         if (r.code !== 0) return { ok: false, error: (r.err || r.out).trim().slice(0, 200) || `gh exited ${r.code}` };
-        try {
-          return { ok: true, link: (JSON.parse(r.out) as { html_url?: string }).html_url };
-        } catch {
-          return { ok: true };
-        }
+        return posted(r.out);
       }
       if (op === "close") {
         // D359: a to-do closed from the pile's batch isn't "completed": it closes as not planned.
         const reason = text === "not_planned" ? "not_planned" : "completed";
         const r = await gh(["api", "-X", "PATCH", `/repos/${m[1]}/issues/${m[2]}`, "--input", "-"], JSON.stringify({ state: "closed", state_reason: reason }));
         if (r.code !== 0) return { ok: false, error: (r.err || r.out).trim().slice(0, 200) || `gh exited ${r.code}` };
+        // Closed only when GitHub's own answer says so (D973).
+        let got: { state?: string; html_url?: string } = {};
+        try {
+          got = JSON.parse(r.out) as typeof got;
+        } catch {}
+        if (got.state !== "closed") return { ok: false, error: "GitHub's answer didn't show the issue closed" };
         cache = undefined; // the next look sees it gone from the open list
         counted = undefined; // and counts again
-        return { ok: true };
+        return { ok: true, ...(readBack(got.html_url) ? { link: got.html_url } : {}) };
       }
       if (op === "review") {
         // D359: a pre-read's kept comments, as one review that only comments (never approves or
@@ -320,11 +322,7 @@ export function createGitHub(o: GitHubOpts): SourceAdapter & { login(): string |
         let r = await send({ event: "COMMENT", body: bodyOf(loose), comments: placed.map((n) => ({ path: n.path, line: n.line, side: "RIGHT", body: n.text.trim() })) });
         if (r.code !== 0 && placed.length && /422|Unprocessable|line/i.test(r.err + r.out)) r = await send({ event: "COMMENT", body: bodyOf(notes) });
         if (r.code !== 0) return { ok: false, error: (r.err || r.out).trim().slice(0, 200) || `gh exited ${r.code}` };
-        try {
-          return { ok: true, link: (JSON.parse(r.out) as { html_url?: string }).html_url };
-        } catch {
-          return { ok: true };
-        }
+        return posted(r.out);
       }
       return { ok: false, error: `GitHub can't ${op}` };
     },
@@ -404,4 +402,13 @@ export function createGitHub(o: GitHubOpts): SourceAdapter & { login(): string |
       return { state: "passed" as const };
     },
   };
+}
+
+/** A comment or review is posted only when GitHub's answer gives its link back (D973). */
+function posted(out: string): WriteResult {
+  let url: string | undefined;
+  try {
+    url = readBack((JSON.parse(out) as { html_url?: string }).html_url);
+  } catch {}
+  return url ? { ok: true, link: url } : { ok: false, error: "GitHub's answer didn't give the posted link back, so Ducter can't say it went" };
 }

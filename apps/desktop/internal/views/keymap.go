@@ -31,6 +31,10 @@ var keymap = []struct {
 		{"keys.list.find", "/"}, {"keys.list.project", "g p"}, {"keys.list.state", "g s"}, {"keys.list.end", "e"}, {"keys.list.pause", "p"},
 		{"keys.list.move", "m"}, {"keys.list.agent", "a"}, {"keys.list.drop", "⌘delete"}, {"keys.list.help", "?"},
 	}},
+	// D966: 在任务栏里 / In the sidebar.
+	{"sidebar.keys", []keymapRow{
+		{"keys.sb.next", "⌘J"}, {"keys.sb.pin", "⇧P"}, {"keys.sb.group", "⇧G"}, {"keys.sb.todo", "⇧T"}, {"keys.sb.move", "⌥\x1e ⌥\x1f"}, {"keys.sb.toggle", "⌃⌘S"},
+	}},
 	{"keys.g.find", []keymapRow{
 		{"keys.rows", "⌃N ⌃P"}, {"keys.open", "\r"}, {"keys.continue", "⌘\r"}, {"keys.redo", "⌥\r"}, {"keys.seed", "⇧⌘\r"},
 	}},

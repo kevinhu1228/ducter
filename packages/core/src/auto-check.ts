@@ -12,6 +12,7 @@
 // The script reads the stdout of the last check that started a round in AUTO_CHECK_LAST, so it can
 // say only what changed. Secrets are never in the file: the keys its `accounts` names (key:NAME)
 // come from this home's keys, and nothing else secret-shaped enters its environment.
+import { runtimeOf } from "../../protocol/src/keeps.ts";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { KeepBody, LangTag } from "@ducter/protocol";
@@ -79,7 +80,7 @@ export function createAutoChecks(o: {
   function envOf(k: KeepBody, last: string): Record<string, string> {
     const env = { ...(o.env?.() ?? checkEnv(process.env)) };
     const keys = o.keys?.() ?? {};
-    for (const n of k.spec?.needs ?? []) {
+    for (const n of runtimeOf(k).needs ?? []) {
       const name = n.startsWith("key:") ? n.slice(4) : undefined;
       if (name && keys[name] !== undefined) env[name] = keys[name]!;
     }

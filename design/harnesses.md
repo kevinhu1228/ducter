@@ -20,6 +20,7 @@
 | Kimi Code CLI | 2.3.3–2.6.3 (D600; not run by Ducter) | none: the model's own (`usage_update.size`) | none: Kimi's own | n/a |
 | OpenCode | 2.2.7–2.3.0 (D600; not run by Ducter) | none: `usage_update.used` / `.size` | none per session: its config `compaction.buffer`; about 85% of the window by default | n/a |
 | Dim | `dimcode 0.1.0-alpha.29` (D625; OAR's community runtime since 0.138.0, not run live) | none: `usage_update.size` | none: Dim's own | n/a |
+| Bub | `bub 0.6.3` with bub-acp-server 0.1.0 (D996; OAR's community runtime since 0.148.0, not run by Ducter) | none: the provider's, else `BUB_ACP_SERVER_CONTEXT_WINDOW_SIZE` (128000) | none: Bub keeps its tapes | n/a |
 
 ## Cache TTL (D733)
 
@@ -115,6 +116,7 @@ unless the agent's own turn comes first.
 | Kimi Code | main turn only (ACP) | unknown | INFERRED, OAR 0.124 source |
 | OpenCode | v2 subagents as OAR tasks | unknown | DOCUMENTED, OAR 0.124 source |
 | Dim | none: the gateway serves the root session only (`attribution: "opaque"`) | unknown | DOCUMENTED, OAR commit c8792876 |
+| Bub | none read: subagent events are Lody extensions OAR does not read (`attribution: "opaque"`) | unknown | DOCUMENTED, OAR 0.148.0 docs/runtimes/bub.md |
 
 A Codex folder task runs under `workspace-write` (D142), where Codex 0.172 refuses every MCP call
 not marked read-only ("approval policy is never"); the person's servers in `config.toml` get
@@ -265,6 +267,44 @@ run and no home was read: the facts below are OAR's adapter and docs, read-only.
 
 Dim's entry and every fact live in `packages/protocol/src/{harnesses,harness-facts}.ts`; the
 runner's loader and `adaptSpec` are in `packages/runner/src/oar.ts`.
+
+## Bub (D996, OAR's community runtime): `docs/runtimes/bub.md`
+
+Bub is a small Python agent runtime built from plugins, with an ACP server from its
+`bub-acp-server` plugin (`bub acp`). OAR 0.148.0 exports `createBubRuntime` from
+`@botiverse/oar/community`; Ducter loads and feature-detects it the same way as Dim's, so this
+build runs Bub as a task agent and a build without the export says **即将支持 / Coming soon**.
+OAR verified the adapter against the real `bub acp` with a scripted provider and DeepSeek's API
+(2026-11-27); Ducter has not run it live. The facts below are OAR's adapter and docs.
+
+- **Settings are Bub's.** `BUB_HOME` (default `~/.bub`) holds Bub's config, its plugin
+  environment and its **tapes** (the append-only histories each session reads and writes). The
+  model is `provider:model` (`BUB_MODEL`); keys are `BUB_<PROVIDER>_API_KEY` or `BUB_API_KEY`,
+  from the environment, a `.env` in or above the cwd, or Bub's config. Ducter passes the `BUB_*`
+  settings it inherited and grants only the named `BUB_*_API_KEY`s from its keys file
+  (`HARNESS_KEYS.bub`); it never writes anything into `BUB_HOME`. `launchArgs` are refused.
+- **The session** is `bub acp` over stdio, one ACP prompt per turn. Resume is ACP
+  `session/resume`, confirmed first against `session/list`: an unlisted id or another cwd is
+  refused, because Bub would otherwise open an empty tape. `dispose()` detaches, so the session
+  stays listed. **Known gap:** two `bub acp` processes on one `BUB_HOME` each rewrite the session
+  index, so a session opened by one can drop from it and its resume is then refused (the tape is
+  intact). Ducter runs parallel tasks on one home today; a refused resume starts a new session
+  from the task's brief and checkpoints, as for any agent.
+- **Capabilities.** Pictures as the server advertises; **no steer**, **no task stop**, a
+  **non-durable queue** (OAR holds input for the next turn) and **opaque** attribution. Abort is
+  ACP `session/cancel`. Usage is the turn's tokens and `usage_update`'s context.
+- **Never the partner.** Tool denial, both prompt channels and leaving the person's setup out are
+  refused, and Bub's tools run without permission prompts: a task agent only, its brief in the
+  first message, never a one-shot or a quick web look.
+- **MCP.** Credential-free stdio and HTTP entries; one with `env` or `headers` is refused, so
+  Ducter's endpoint goes through its stdio bridge. Bub names a tool `mcp_<server>_<tool>` behind
+  its deferred tool loading.
+- **Sign-in.** OAR has no login, usage or model listing for Bub. `bub onboard` sets it up; a
+  provider's 401 ends the turn as `auth`. The probe sees that `bub` answers and has its ACP server
+  (`bub acp --help`), not whether a key is set, so the row is ready on presence.
+- **Install.** Bub's own script, `curl -fsSL https://bub.build/install.sh | bash -s -- --preset acp`
+  (uv, `~/.bub/.venv`, a link at `~/.local/bin/bub`, which the probe also looks at). Ducter does not
+  run it; the card gives the line. No update check.
 
 ## Tool schemas, per model family (D479, research/207)
 

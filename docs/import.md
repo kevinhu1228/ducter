@@ -48,6 +48,30 @@ turn memory on. A file can be up to 50 MB; for a larger export, unzip it and sen
 On a computer with the zip, `ducter import ~/Downloads/chatgpt-export.zip` shows the same list in a
 terminal and writes nothing.
 
+## From Claude.ai
+
+Leaving Claude.ai? Ask it for your data first: on the Claude.ai website or desktop app, **Settings ›
+Privacy › Export data**. The email can take a while, and its link lasts 24 hours.
+
+Then send the zip to Ducter in the conversation, as you would any file. Ducter reads it on your own
+computer and shows one card, **从 Claude.ai 带进来 / From Claude.ai**, with what it would bring and a
+few examples of each:
+
+- what Claude remembered about you, part by part as it wrote it, which goes to your memory;
+- your projects: what you asked Claude to do in each and what it remembered there, one note per
+  project in your memory. A project's files stay on your computer;
+- how many conversations there are. They stay on your computer.
+
+As with ChatGPT, nothing goes anywhere until you tap **带进来 / Bring them in**, only to your own
+memory, and the same export twice brings nothing in twice. Your account details in the export are
+never read.
+
+Claude.ai's export doesn't include your personal preferences or styles. Ducter says so and gives you
+one sentence to ask Claude for them; paste its answer into the conversation and Ducter remembers it.
+
+A file can be up to 50 MB. If the zip is larger, unzip it and send `memories.json` and
+`projects.json` together in one message. `ducter import` takes a Claude.ai zip or folder too.
+
 ## The official plugins
 
 Open **Settings › 导入 / Import** (the same rows are on **插件 / Plugins**' **带进来 / Importers**

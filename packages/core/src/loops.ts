@@ -8,7 +8,10 @@
 //   - It is its own record: `task_loop` on the task's stream (the rhythm or the wait it re-arms,
 //     its state, who ended it), rebuilt on every start; the one source of truth for "it repeats".
 //   - Known from the person's words in the brief (每 45 分钟, every morning, 一直, keep checking)
-//     when the task first rests on its own wait, or from its rounds (it re-armed after a wake).
+//     when the task first rests on its own wait, or from its rounds (it re-armed its timer after
+//     one woke it). D970: a wait for something outside (a check, an event, a judge:
+//     "#13279 合并或关闭") re-armed after a wake is still the task's wait, never rounds: the person
+//     started a task, and waiting for its PR is 等结果 inside it, never an Auto.
 //   - A round's done or failed report is that round's end, never the loop's (decisions.ts asks
 //     keeps()). The task's attention stays with the rounds; its wait is never cancelled for it.
 //   - Anything else that would end it (the harness crashed, a finished card, a lost wait, a turn
@@ -143,6 +146,8 @@ export interface Loops {
   skipped(taskId: string): void;
   /** D854: a wake someone asked for (a round now, a retry of one that couldn't start): no check before it. */
   forced(waiterId: string): boolean;
+  /** D982: the same, without using it up (a wake someone asked for is never held). */
+  isForced(waiterId: string): boolean;
   /** Tests: one pass of the keeper and the watchdog now. */
   sweep(): void;
   stop(): void;
@@ -164,6 +169,7 @@ interface State {
   failWhy?: string;
   wakeFail?: { at: number; error: string; asleep: boolean; dev?: string };
   told?: number; // when the watchdog last said something about it
+  selfRan?: number; // D999: when the watchdog last started a late round by itself, instead of asking
   looked?: { round: number; at: number }; // D481: the round last handed to the partner to look at, and when
   endedAt?: number;
   settle?: unknown; // the timer after a turn's end
@@ -237,6 +243,14 @@ export function createLoops(o: {
     return (e?.body as Bodies["task_open"] | undefined)?.outside?.ongoing === true;
   };
   const titleOf = (taskId: string) => tasks.get(taskId)?.title ?? taskId;
+  /**
+   * D1059: a loop read from rounds whose wait is now a look (the task moved from its timer to a wait
+   * for something outside) is that task's wait, never rounds (D970), whatever rhythm it kept from
+   * before. hel, 2026-12-16, qhdumntk: rounds every 15 min, then "预检修复 PR #13685 的 Tide 检查结束";
+   * the PR merged, each done re-armed the look, which held at once: woken every 5 min for 6 hours.
+   */
+  const onlyAWait = (b: TaskLoopBody): boolean =>
+    b.state !== "ended" && b.by === "rounds" && !b.at && !!b.look && b.rhythmBy !== "user" && !repeatsIn(briefOf(b.taskId)) && !keepsGoing(b.taskId);
   const lang = (): LangTag => o.lang?.() ?? "en";
   // D805, as routines read it: a 「跟着你的时区」 schedule is never read in the server's zone; it
   // waits for the person's zone (a client's or Settings'), and a home with no zone source keeps defaultZone.
@@ -368,13 +382,18 @@ export function createLoops(o: {
       }
       let s = loops.get(taskId);
       if (s && kindOf(w) !== "timer") s.spent = false; // the task armed a look of its own again
-      if (!s || s.b.state === "ended") {
+      // D970: a loop that was only a task's wait (ended `wait`) is no loop at all.
+      const was = s?.b.endedBy === "wait" ? undefined : s;
+      if (!was || was.b.state === "ended") {
         // Ended: it starts again only when someone asked the task to go on since (接着跑).
-        if (s?.b.state === "ended" && !(s.endedAt !== undefined && askedSince(taskId, s.endedAt))) return;
-        // A task that rests on its own wait again after one woke it, or whose brief says it repeats.
-        if (!s && !firedSeen.has(taskId) && !repeatsIn(briefOf(taskId)) && !keepsGoing(taskId)) return;
-        s = start(taskId, w, at, s ? s.b.by : firedSeen.has(taskId) ? "rounds" : "brief");
-      } else if (s.b.state === "on") {
+        if (was?.b.state === "ended" && !(was.endedAt !== undefined && askedSince(taskId, was.endedAt))) return;
+        // A task that rests on its own timer again after one woke it, or whose brief says it repeats.
+        // D970: a re-armed wait for something outside is the task's wait, never rounds.
+        const rounds = firedSeen.has(taskId) && kindOf(w) === "timer";
+        if (!was && !rounds && !repeatsIn(briefOf(taskId)) && !keepsGoing(taskId)) return;
+        s = start(taskId, w, at, was ? was.b.by : rounds ? "rounds" : "brief");
+      } else if (was.b.state === "on") {
+        s = was;
         // D831 brief f: a file-driven schedule loop's `when` is the promise; the task's own waits
         // never re-pace it (an extra wake of its own is its doing, never a new rhythm).
         if (!s.b.at) {
@@ -386,7 +405,7 @@ export function createLoops(o: {
         }
       }
       // It rests on its next round: a card that a round's report ended comes back to it (hel, 06:01).
-      if (s.b.state === "on") queueMicrotask(() => rest(taskId, w.reason));
+      if (s?.b.state === "on") queueMicrotask(() => rest(taskId, w.reason));
       return;
     }
     if (e.kind === "task_state") {
@@ -399,6 +418,8 @@ export function createLoops(o: {
       if (GONE.has(b.attention)) return void end(b.taskId, "user");
       if (s.b.state !== "on") return;
       if (FINISHED.has(b.attention)) {
+        // D1059: a task done while its loop was only its wait is done; the look is never re-armed.
+        if (b.attention !== "failed" && onlyAWait(s.b)) return void end(b.taskId, "wait");
         // Ended by something other than the person (a crashed harness, a confirmed done): the
         // waiters cancel its waits on this same event; the next round comes back right after.
         const failed = b.attention === "failed";
@@ -476,6 +497,19 @@ export function createLoops(o: {
     if (s.told && now - s.told < 12 * HOUR) return;
     if (tasks.pendingDecisions(s.b.taskId).length) return; // it already asks (the runner's "asleep" card)
     if ([...told.values()].includes(s.b.taskId)) return;
+    // D999 (hel, 2026-12-11 02:26: "该 10:10 跑一轮…还没开始" with Run now, default hold, on the
+    // release run's owner while a colleague waited in its thread): a round that is late for no known
+    // reason on a computer that is awake is started once by Ducter itself, as the person's Run now
+    // would; only a round still late after that is said with the card. Asleep (Run now can't help,
+    // or a move is the person's) and failing rounds are said as before.
+    if (h.state === "late" && h.why === "lost" && h.fix === "run_now" && (!s.selfRan || now - s.selfRan >= 12 * HOUR)) {
+      s.selfRan = now;
+      // A journal line only: a mend of class round hands a long round to the partner (lookLong), not this.
+      console.warn(`[loops] ${s.b.taskId}: a round due at ${hm(s.lastFire ?? now)} hadn't started; started it now`);
+      runNow(s.b.taskId);
+      return;
+    }
+    if (s.selfRan && now - s.selfRan < graceOf(s.b.everyMs)) return; // D999: its own try gets the grace to start
     const w = words(W, lang());
     const title = titleOf(s.b.taskId);
     let question: string;
@@ -627,6 +661,8 @@ export function createLoops(o: {
     if (!a || GONE.has(a)) continue;
     // Its rhythm from its last own wait as it was armed (at minus when).
     const arm = lastArmed.get(taskId) ?? { ts: last.ts, w: last.w };
+    // D970: waits for something outside, woken more than once, are a task waiting.
+    if (kindOf(arm.w) !== "timer" && !repeatsIn(briefOf(taskId)) && !keepsGoing(taskId)) continue;
     const s = start(taskId, arm.w, Date.parse(arm.ts), "rounds");
     s.lastFire = firedAt.get(taskId);
     s.lastHot = hotAt.get(taskId);
@@ -634,6 +670,16 @@ export function createLoops(o: {
     // Stopped by the task's card ending (its wait cancelled with no one's word), not by the person.
     const byFinish = last.state === "cancelled" && !last.w.replacedBy && last.origin === "waiter" && !last.w.unmet;
     if (FINISHED.has(a) && byFinish && clock.now() - Date.parse(last.ts) <= REVIVE_WITHIN_MS) revived.push({ s, stoppedAt: last.ts });
+  }
+  // D970: a loop read from rounds that were only a task's wait for something outside
+  // (hel, 2026-12-10, e3hcw6by: "#13279 的 Tide 自动合并或 PR 关闭", by "rounds", a look and no rhythm,
+  // a brief that never said it repeats) was never the person's promise. It ends as `wait`, quietly:
+  // the task's own wait stays armed and wakes it as any wait does; its Keep goes (keeps.ts).
+  for (const [taskId, s] of loops) {
+    const b = s.b;
+    if (!onlyAWait(b)) continue;
+    write(s, { state: "ended", endedBy: "wait" });
+    s.endedAt = clock.now();
   }
   const unsubscribe = log.subscribe(onEvent);
 
@@ -659,6 +705,11 @@ export function createLoops(o: {
       const s = loops.get(taskId);
       if (!s || s.b.state !== "on") return false;
       if (s.b.until) return false; // its done means the end condition the person gave holds
+      // D1059: only the task's wait: its done is the task's, and the loop ends quietly (D970 (2)).
+      if (onlyAWait(s.b)) {
+        end(taskId, "wait");
+        return false;
+      }
       if (stopSaid(taskId)) {
         end(taskId, "user");
         return false;
@@ -794,6 +845,7 @@ export function createLoops(o: {
       if (!ownWaits(taskId).length) armNext(s);
     },
     forced: (waiterId) => forcedWakes.delete(waiterId),
+    isForced: (waiterId) => forcedWakes.has(waiterId),
     sweep,
     stop() {
       stopped = true;

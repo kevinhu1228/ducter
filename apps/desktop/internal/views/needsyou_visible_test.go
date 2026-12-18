@@ -121,6 +121,7 @@ func needsSection(t *testing.T, app *App, w int) (string, string) {
 func TestNeedsYouCountIsWhatIsDrawn(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		app := needsFixture(t, lang)
+		app.oh.sb.hidden = true // D966: the board alone (the sidebar names each task again)
 		items := app.needsYou()
 		n := app.stateCounts(app.S.Board(), "")
 		if len(items) != 3 || n[0] != 3 {

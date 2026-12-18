@@ -2,6 +2,8 @@ package views
 
 import (
 	"encoding/json"
+	"net"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -46,6 +48,23 @@ func (a *App) appCard(c *ui.Context, key string, card *protocol.AppCard) {
 	case card.Change == "data":
 		what = a.L.T("app.filled")
 	}
+	// D990: the card is the app's glance: name, its own line, 打开. The sentence that says where
+	// apps live stands on the person's first app only (and on a card with no line yet).
+	line := ""
+	if !gone && now != nil {
+		line = appLine(now.Summary)
+	}
+	first := false
+	if len(a.S.Apps) > 0 {
+		f := a.S.Apps[0]
+		for _, m := range a.S.Apps[1:] {
+			if m.Made < f.Made {
+				f = m
+			}
+		}
+		first = f.ID == card.ID
+	}
+	showWhat := gone || line == "" || card.Change == "removed" || (card.Change == "made" && first)
 	ui.Row(c.Key("appcard:"+key)).MaxWidth(420).MaxWidthPercent(84).Padding(t.S3).Gap(t.S3).AlignItems(ui.Center).Radius(t.RadiusMD).
 		Background(t.Surface).Shadow(0, t.Raised.Y, 0, 0, t.Raised.Color).Role(ui.RoleGroup).Label(name).Children(func() {
 		a.appClay(c, "face", 48, now, gone || (card.Change == "removed" && now == nil))
@@ -56,7 +75,13 @@ func (a *App) appCard(c *ui.Context, key string, card *protocol.AppCard) {
 			}
 			// D562: the name takes two lines before it is cut; the line under it keeps its clauses whole.
 			uiText(c, keepWords(autospace(name))).FontSize(t.MD).FontWeight(800).TextColor(ink).MaxLines(2).Shrink(1).MinWidth(0).Tooltip(name)
-			uiText(c, keepClauses(autospace(what))).FontSize(t.SM).TextColor(t.InkMuted).MinWidth(0)
+			// D990: the app's own line, live (what its tile says): the glance where the person already is.
+			if line != "" {
+				uiText(c, keepClauses(autospace(line))).FontSize(t.MD).FontWeight(700).TextColor(t.InkSoft).MaxLines(2).Shrink(1).MinWidth(0)
+			}
+			if showWhat {
+				uiText(c, keepClauses(autospace(what))).FontSize(t.SM).TextColor(t.InkMuted).MinWidth(0)
+			}
 		})
 		switch {
 		case card.Change == "removed" && now == nil:
@@ -166,6 +191,8 @@ type AppBridge struct {
 	q     map[string]*appQueue
 	// look is the last appearance told to the pages: 0 none yet, 1 light, 2 dark.
 	look int8
+	// shown is when each app last opened something (D1012: at most one a second, five a minute).
+	shown map[string][]time.Time
 }
 
 type appQueue struct {
@@ -211,15 +238,23 @@ func (b *AppBridge) Open(id string, dark bool) (*protocol.AppOpen, bool) {
 // Post is what the app posted to /bridge: a key written, or an ask.
 func (b *AppBridge) Post(id string, body []byte) {
 	var m struct {
-		T     string             `json:"t"`
-		Key   string             `json:"key"`
-		Value json.RawMessage    `json:"value"`
-		Text  string             `json:"text"`
-		Ref   string             `json:"ref"`
-		ID    string             `json:"id"`
-		Draft string             `json:"draft"`
+		T     string          `json:"t"`
+		Key   string          `json:"key"`
+		Value json.RawMessage `json:"value"`
+		Text  string          `json:"text"`
+		Ref   string          `json:"ref"`
+		ID    string          `json:"id"`
+		Draft string          `json:"draft"`
+		// D1012: ducter.open({ taskId }) and ({ newTask: { text } }).
+		TaskID  string `json:"taskId"`
+		NewTask *struct {
+			Text string `json:"text"`
+		} `json:"newTask"`
 		On    bool               `json:"on"`
 		Point *protocol.AppPoint `json:"point"`
+		// D1044: ducter.read(name) and a link's address (ducter.open({ url }), an <a href>).
+		Name string `json:"name"`
+		URL  string `json:"url"`
 	}
 	if json.Unmarshal(body, &m) != nil {
 		return
@@ -232,6 +267,13 @@ func (b *AppBridge) Post(id string, body []byte) {
 		b.do(func() { b.a.send(protocol.AppPutReq{T: "app_put", ID: id, Key: m.Key, Value: m.Value}) })
 	case "ask":
 		b.do(func() { b.a.send(protocol.AppAskReq{T: "app_ask", ID: id, Text: m.Text, Ref: m.Ref}) })
+	case "read":
+		// D1044: the home runs one of the app's declared reads, on the person's Go.
+		name, ref := m.Name, m.Ref
+		if len(name) > 40 || len(ref) > 40 {
+			return
+		}
+		b.do(func() { b.a.send(protocol.AppReadReq{T: "app_read", ID: id, Name: name, Ref: ref}) })
 	case "compose":
 		// D603: / or ⌘L inside the app's page (not in one of its fields): the composer comes up.
 		b.do(func() { b.a.ComposeApp(id) })
@@ -273,13 +315,47 @@ func (b *AppBridge) Post(id string, body []byte) {
 			}
 		})
 	case "show":
-		// D407: ducter.open({ draft }): that PR's draft sheet, in the main
-		// window (brought forward); nothing is sent.
-		if !draftRefRe.MatchString(m.Draft) {
+		// D407, D1012: ducter.open, read again here (the page's own check is
+		// never trusted), paced per app, never over a New task already open.
+		// Nothing here starts anything; the app hears nothing back.
+		// D1044: a link in the app opens in the person's own browser (http or https, a public host).
+		if u := appLinkURL(m.URL); u != "" {
+			b.do(func() {
+				if b.paced(id, time.Now()) {
+					b.a.openLink(u)
+				}
+			})
+			return
+		}
+		draft, task, text := "", "", ""
+		switch {
+		case draftRefRe.MatchString(m.Draft):
+			draft = m.Draft
+		case appTaskIDRe.MatchString(m.TaskID):
+			task = m.TaskID
+		case m.NewTask != nil:
+			text = appNewTaskText(m.NewTask.Text)
+		}
+		if draft == "" && task == "" && text == "" {
 			return
 		}
 		b.do(func() {
-			b.a.openPreRead(m.Draft)
+			if b.a.nt.open || !b.paced(id, time.Now()) {
+				return
+			}
+			switch {
+			case draft != "":
+				b.a.openPreRead(draft)
+			case task != "":
+				if b.a.S.Task(task) == nil {
+					return
+				}
+				b.a.OpenTask(task)
+			default:
+				b.a.OpenNewTask(nil)
+				b.a.nt.words = text
+				b.a.nt.seq++ // the field shows the new words
+			}
 			if b.a.ShowMain != nil {
 				b.a.ShowMain()
 			}
@@ -287,8 +363,69 @@ func (b *AppBridge) Post(id string, body []byte) {
 	}
 }
 
+// appLinkURL (D1044) is a link an app may open in the person's browser: http or https, never this
+// computer's or a private network's (protocol appPublicHost); "" for anything else.
+func appLinkURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	h := strings.ToLower(u.Hostname())
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".internal") || !strings.Contains(h, ".") && !strings.Contains(h, ":") {
+		return ""
+	}
+	if ip := net.ParseIP(h); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()) {
+		return ""
+	}
+	return u.String()
+}
+
 // draftRefRe is what ducter.open may show: one pull request (owner/repo#n).
 var draftRefRe = regexp.MustCompile(`^[\w.-]+/[\w.-]+#\d+$`)
+
+// appTaskIDRe is a task id as an app may name one (D1012, protocol APP_TASK_ID).
+var appTaskIDRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{3,31}$`)
+
+// appNewTaskMax is the most text an app may put in New task's field (D1012).
+const appNewTaskMax = 4000
+
+// appNewTaskText cleans an app's New task text as the web does (protocol
+// appShow): newlines kept, other control characters dropped, trimmed, capped.
+func appNewTaskText(s string) string {
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	var out []rune
+	for _, r := range s {
+		if r < 0x20 && r != '\n' && r != '\t' || r == 0x7f || (r >= 0x80 && r < 0xa0) {
+			continue
+		}
+		out = append(out, r)
+	}
+	t := []rune(strings.TrimSpace(string(out)))
+	if len(t) > appNewTaskMax {
+		t = t[:appNewTaskMax]
+	}
+	return strings.TrimSpace(string(t))
+}
+
+// paced says whether app id may open something now: at most one a second and
+// five a minute (D1012, protocol appShowPace). Called on the UI thread.
+func (b *AppBridge) paced(id string, now time.Time) bool {
+	if b.shown == nil {
+		b.shown = map[string][]time.Time{}
+	}
+	var recent []time.Time
+	for _, t := range b.shown[id] {
+		if now.Sub(t) < time.Minute {
+			recent = append(recent, t)
+		}
+	}
+	if len(recent) >= 5 || (len(recent) > 0 && now.Sub(recent[len(recent)-1]) < time.Second) {
+		b.shown[id] = recent
+		return false
+	}
+	b.shown[id] = append(recent, now)
+	return true
+}
 
 // Events returns what happened to the app after event number after (data
 // written elsewhere, an answer, a refusal), waiting up to wait for one.
@@ -402,6 +539,22 @@ func (b *AppBridge) receive(f protocol.ServerFrame) {
 			b.push(af.ID, map[string]any{"ducterApp": af.ID, "t": "data", "key": af.Key, "value": af.Value, "by": af.By})
 		case "app_ask_refused":
 			b.push(af.ID, map[string]any{"ducterApp": af.ID, "t": "refused", "ref": af.Ref, "why": af.Why})
+		case "app_read_result":
+			// D1044: a read's answer, to the app that asked for it.
+			msg := map[string]any{"ducterApp": af.ID, "t": "readResult", "ref": af.Ref, "ok": af.OK}
+			if len(af.Value) > 0 {
+				msg["value"] = af.Value
+			}
+			if af.Why != "" {
+				msg["why"] = af.Why
+			}
+			if af.Message != "" {
+				msg["message"] = af.Message
+			}
+			if af.At != "" {
+				msg["at"] = af.At
+			}
+			b.push(af.ID, msg)
 		}
 		return
 	}
@@ -438,4 +591,19 @@ func (a *App) appRefMark(c *ui.Context, m *protocol.AppMeta, ink ui.Color) {
 		draw = drawAppIcon(m.IconOf(), ink, ui.Transparent, ui.Transparent)
 	}
 	ui.Box(c.Key("g")).Size(14, 14).Shrink(0).AccessHidden(true).Draw(draw)
+}
+
+// appLine is an app's own line as the card shows it (D990, protocol appSummary): never facts
+// joined with a dot; a Chinese line gets its full-width comma. The home already says it this
+// way; this keeps a line from an older home the same.
+var appLineDot = regexp.MustCompile(`\s*[\x{00b7}\x{2022}]\s*`)
+var appLineDotSpaced = regexp.MustCompile(`\s+[\x{00b7}\x{2022}]\s+`)
+var appLineHan = regexp.MustCompile(`\p{Han}`)
+
+func appLine(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if appLineHan.MatchString(s) {
+		return appLineDot.ReplaceAllString(s, "，")
+	}
+	return appLineDotSpaced.ReplaceAllString(s, ", ")
 }

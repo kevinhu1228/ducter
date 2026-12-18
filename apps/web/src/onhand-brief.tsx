@@ -229,7 +229,7 @@ export function stuckClause(n: BriefNeed): string {
 export function StuckActs({ n, onRetry }: { n: BriefNeed; onRetry?: () => void }) {
   const x = n.task;
   const go = (words: string) => A.continueTask(`past:${x.id}:continue`, x.id, words);
-  const drop = <Btn kind="text" size="sm" label={t("onhand.quiet.drop")} about={title(x)} onClick={() => A.drop(x.id)} />;
+  const drop = <Btn kind="text" size="sm" label={A.acting(`task:${x.id}:drop`) ? t("onhand.quiet.drop.busy") : t("onhand.quiet.drop")} busy={A.acting(`task:${x.id}:drop`)} about={title(x)} onClick={() => A.drop(x.id)} />;
   switch (n.kind) {
     case "cant": {
       // D472: the page's own fixes, the real one first (cant.tsx), 看看为什么 stays on the page.
@@ -286,7 +286,7 @@ export function StuckActs({ n, onRetry }: { n: BriefNeed; onRetry?: () => void }
     default:
       return (
         <>
-          <Btn kind="secondary" size="sm" label={t("onhand.quiet.go")} about={title(x)} onClick={() => go(n.pr && n.ci ? t("onhand.stuck.pr_ci.words", n.pr) : t("onhand.quiet.go"))} />
+          <Btn kind="secondary" size="sm" label={A.acting(`past:${x.id}:continue`) ? t("onhand.quiet.go.busy") : t("onhand.quiet.go")} busy={A.acting(`past:${x.id}:continue`)} about={title(x)} onClick={() => go(n.pr && n.ci ? t("onhand.stuck.pr_ci.words", n.pr) : t("onhand.quiet.go"))} />
           {drop}
         </>
       );

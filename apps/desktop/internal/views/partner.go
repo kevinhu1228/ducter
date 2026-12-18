@@ -286,7 +286,9 @@ func (a *App) choices(c *ui.Context, key, name string, labels []string, sel int)
 		}
 		track.Gap(t.S1).Padding(t.S1).Radius(t.RadiusMD).Background(t.SurfaceSunken).
 			Role(ui.RoleRadioGroup).Label(name).Shrink(1).MinWidth(0)
-		if !stack {
+		if !stack && a.ctlKeep {
+			track.Shrink(0)
+		} else if !stack {
 			track.Wrap()
 			if fixed {
 				// The shared column is the track's width, not a preference to shrink: two
@@ -712,6 +714,8 @@ func (a *App) trustRows(c *ui.Context) {
 		list(a.L.T("partner.trust.asks"), "partner.trust.asks.", drawAsk)
 	})
 	a.standingList(c)
+	a.standInSwitch(c) // D965: 按你说过的答 / Answered as you said, the person's own switch
+	a.standInKinds(c)  // D967: 你交给它的 / What you've handed it
 	a.saidLine(c, "trust")
 }
 
@@ -800,6 +804,15 @@ func (a *App) moreGroup(c *ui.Context, st *protocol.Settings) {
 		}
 		if openOf("handoff") {
 			a.handoffRows(c, st)
+		}
+		// D1022: 小判断交给 / Quick calls go to (the web's MoreTier row), wherever quick calls are made.
+		if a.decideShown(st) {
+			if a.openRowEnd(c, "more-decide", nil, true, a.L.T("decide.row"), a.decideState(st), openOf("decide"), false) {
+				toggle("decide")
+			}
+			if openOf("decide") {
+				a.decideRows(c, st)
+			}
 		}
 		if f := a.S.First; f != nil {
 			if a.openRowEnd(c, "more-records", nil, true, a.L.T("records.title"), recordsNote, openOf("records"), false) {

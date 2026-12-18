@@ -27,7 +27,7 @@ import { resolve } from "node:path";
 import { ghEnv } from "@ducter/protocol/src/tool-env.ts";
 import { isInside } from "@ducter/protocol/src/os-env.ts";
 import { git } from "./places.ts";
-import type { ActionResult } from "./integrate.ts";
+import { remoteSha, type ActionResult } from "./integrate.ts";
 
 /** Where a task's own clone is, as its question named it. */
 export interface CloneAt {
@@ -119,14 +119,22 @@ export async function pushFromClone(at: CloneAt, o: { scratch: string; pr?: { ti
     if (!pushed.ok) return { ok: false, message: `Pushing ${branch} to ${gh0.repo} failed: ${pushed.err.split("\n").find((l) => l.trim()) ?? "git push failed"}` };
   }
   const on = already ? `${branch} is already on ${gh0.repo} at the task's commit` : `${branch} is pushed to ${gh0.repo}`;
-  if (!o.pr) return { ok: true, message: already ? `${on}; there was nothing more to push.` : `Pushed ${branch} to ${gh0.repo} on GitHub.`, ref: branch };
+  if (!o.pr) {
+    // Pushed means GitHub holds the clone's commit now, read back from it (D973).
+    const now = already ? sha : await remoteSha(topReal, gh0.address, branch);
+    if (now !== sha) return { ok: false, message: `${branch} went to ${gh0.repo}, but GitHub doesn't show it at the task's commit${now ? ` (it has ${now.slice(0, 7)})` : ""}.` };
+    return { ok: true, message: already ? `${on}; there was nothing more to push.` : `Pushed ${branch} to ${gh0.repo} on GitHub.`, ref: branch, sha };
+  }
   const title = o.pr.title?.trim().slice(0, 200);
   const args = ["pr", "create", "--repo", gh0.repo, "--draft", "--head", branch, ...(title ? ["--title", title, "--body", o.pr.body?.trim().slice(0, 8000) || title] : ["--fill"])];
   const pr = await gh(args, topReal, o.gh ?? "gh");
   const prUrl = (t: string) => t.split("\n").map((l) => l.trim()).find((l) => /^https?:\/\/\S+\/pull\/\d+$/.test(l));
   // A PR for this branch that is open already (the task opened it itself) is the answer, not a failure.
-  const open = !pr.ok && /already exists/i.test(pr.err) ? prUrl(pr.err) : undefined;
+  const open = !pr.ok && /already exists/i.test(pr.err) ? (prUrl(pr.err) ?? prUrl((await gh(["pr", "view", branch, "--repo", gh0.repo, "--json", "url", "--jq", ".url"], topReal, o.gh ?? "gh")).out)) : undefined;
   if (open) return { ok: true, message: `${on}, and its PR is open already.`, ref: open };
-  if (!pr.ok) return { ok: false, message: `${on}, but gh couldn't open the PR: ${pr.err.split("\n")[0]}` };
-  return { ok: true, message: `Opened a draft PR for ${branch} on ${gh0.repo}${already ? " (the branch was already there)" : ""}.`, ref: prUrl(pr.out) ?? pr.out.split("\n").find((l) => /^https?:\/\//.test(l.trim()))?.trim() ?? pr.out };
+  if (!pr.ok) return { ok: false, message: `${on}, but the PR didn't open: gh said ${pr.err.split("\n")[0] || "nothing"}` };
+  // Only a PR link read back from GitHub says a PR is there: never the branch, never gh's other words.
+  const url = prUrl(pr.out);
+  if (!url) return { ok: false, message: `${on}, but the PR didn't open: gh gave back no PR link.` };
+  return { ok: true, message: `Opened a draft PR for ${branch} on ${gh0.repo}${already ? " (the branch was already there)" : ""}.`, ref: url };
 }

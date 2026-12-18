@@ -51,8 +51,12 @@ test("app_data: a task given an app writes its data, nothing else; capped and ra
   expect(told.find((t) => t.taskId === "tfare")?.text).toMatch(new RegExp(`app_data.*app ${id}.*fares`, "s"));
   expect(core.mcp.listed({ role: "task", taskId: "tfare" } as never)).toContain("app_data");
   expect(core.mcp.listed({ role: "task", taskId: "tother" } as never)).not.toContain("app_data");
-  expect(await call("tfare", "app_data", { app: id, set: { fares: [{ train: "G1", price: 553 }], at: "07:00" } })).toMatch(/^Kept: fares, at/);
+  // D1014: "at" is kept, but the app reads only "fares": the writer hears it, with the keys it reads.
+  expect(await call("tfare", "app_data", { app: id, set: { fares: [{ train: "G1", price: 553 }], at: "07:00" } })).toMatch(/^Kept: fares, at\. But the app shows only the keys fares, so at is seen nowhere/);
+  expect(await call("tfare", "app_data", { app: id, set: { fares: [{ train: "G1", price: 553 }] } })).toMatch(/^Kept: fares\. Every device/);
   expect(core.apps.data(id)).toEqual({ fares: [{ train: "G1", price: 553 }], at: "07:00" });
+  // D1014: the round's write is the time the tile says it updated.
+  expect(core.apps.get(id)?.fed).toBe(core.apps.get(id)?.updated);
   expect(core.apps.html(id)).toBe(html);
   expect(await call("tfare", "app_data", { app: id, set: { at: null } })).toMatch(/^Kept/);
   expect(core.apps.data(id)).toEqual({ fares: [{ train: "G1", price: 553 }] });

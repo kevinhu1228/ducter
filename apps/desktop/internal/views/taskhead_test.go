@@ -64,7 +64,9 @@ func TestTaskHeaderIsItsPR(t *testing.T) {
 			t.Fatalf("%s: no ⋯: %v", lang, err)
 		}
 		menu := strings.Join(tt.Menu(), "|")
-		if !strings.Contains(menu, strings.TrimSuffix(L.T("tv.next.to", "X"), "X")) || !strings.Contains(menu, "Thread search") {
+		// D966: the walk is the sidebar's order; ⋯ names whichever task comes next in it.
+		_, nextID, _, _ := app.neighbours(app.TaskID)
+		if !strings.Contains(menu, strings.TrimSuffix(L.T("tv.next.to", "X"), "X")) || nextID == "" || !strings.Contains(menu, app.neighbourTitle(nextID)) {
 			t.Errorf("%s: ⋯ does not name the next task: %q", lang, menu)
 		}
 		tt.CloseMenu()

@@ -1,5 +1,571 @@
 # Changelog
 
+## 0.1.239 - 2026-12-18
+
+<!-- whats-new
+zh: 说一句就能删掉一条规则，还能撤销
+en: Drop a rule just by saying so, with Undo
+-->
+
+**Your rules**
+- Tell your partner a rule can go ("drop the rule that sends backend work to Codex") and it's gone at once; a line under the reply says so, and Undo puts it back as it was. To change a rule, say the new one and that the old one can go.
+- Dropping a "never" rule asks first, on a card, since it lets that AI agent take that work again.
+- Asking to drop a "never" rule is no longer mistaken for a new "never" rule.
+
+## 0.1.238 - 2026-12-17
+
+<!-- whats-new
+zh: 点开任务和文件更快了；Auto 只有一个名字，也会说它刚看过
+en: Tasks and files open faster; an Auto has one name and says when it last looked
+-->
+
+**Opening things**
+- A task you open shows its newest messages first, then its steps, so a task opened for the first time no longer waits on its whole index. The tasks you are most likely to open next are fetched a moment after the screen settles, on the Mac, the web and the phone.
+- Opening a task or a file on a connection that quietly died now notices within a few seconds and connects again, instead of waiting up to 45 seconds. A file asked for on the old connection is asked again on the new one.
+
+**Autos**
+- Everything Ducter keeps doing for you is called an Auto, everywhere: Settings, Tasks, the partner's replies and the docs. Settings › Agent messaging lists "Autos your agents hand work to", each with its own mark and how it is doing.
+- An Auto that looked and found nothing new says so: "Looked at 17:40, nothing new".
+- An Auto run by hand stays on the computer and agent its last good round used, instead of following the current default.
+
+**Your rules**
+- Each rule in Task rules says what it really covers, for example "Covers coding, and tasks that mention “backend”, on Hetzner Server", or "Not for errands".
+
+**Sites**
+- X and Hacker News wear clay coins like the rest of Ducter's sites, in light and dark.
+
+**Your home**
+- The home's log says when a phone, Mac or page connects and disconnects, and when a sign-in is refused, so a device that can't connect can be traced.
+
+## 0.1.237 - 2026-12-17
+
+<!-- whats-new
+zh: 有目标的 Auto 会一直往下干，不再每半小时看一眼就停
+en: An Auto with a goal keeps working through it, not a look every half hour
+-->
+
+**Autos**
+- An Auto with a goal now carries on in the same task from round to round, starting with the next item it can move. A blocked item is noted with what it waits for, and the round goes on to the next. Each round reports what moved and to what, never "No change".
+- An Auto with a goal that changes files no longer gets the guidance on reading X, Reddit and Hacker News, unless its own words name one of them. Its rules line no longer ends with a doubled full stop.
+
+## 0.1.236 - 2026-12-17
+
+<!-- whats-new
+zh: 一直等不到的事，会来问你
+zh: 你点了 Go 的标记 Ready，现在真的会做
+en: Something that keeps not happening now asks you
+en: Your Go to mark a PR ready now really marks it
+-->
+
+**Tasks**
+- When a task's wait runs out a second time in a row, the task asks you: keep waiting, try another way, or stop. It no longer sets the same wait again and again without telling you.
+- A task that came from someone else's content can ask to mark its pull request ready for review; on your Go, Ducter marks it and says once GitHub shows it.
+- Recent no longer lists an old task as finished today when it is only put away.
+
+**Autos**
+- A round that stops for your word now asks you on a card in Needs you, and the next rounds wait for your answer instead of starting only to say it is paused.
+
+## 0.1.235 - 2026-12-17
+
+<!-- whats-new
+zh: 新任务可以设一个默认的思考深度
+zh: 网页和手机上也会说 Ducter 正在重启
+en: New tasks can start at an effort you pick
+en: The web and phone say when Ducter is restarting
+-->
+
+**Tasks**
+- Settings › Partner › New tasks start has Effort: Default, Low, Medium or High. An effort picked on a task still comes first; a model without that level uses the nearest one. Thanks @kikko-me (#771).
+- A computer named in a rule or in New tasks start is kept for background work that names no place. Thanks @HamsteRider-m (#787, #788).
+
+**Your rules**
+- Saying the same rule again in another order no longer adds a copy; when a new rule replaces an older one, the partner says which and asks whether to keep the rest of what it covered.
+- Rules about which computer to use rank the most specific first, newest within each; changing one from About this computer keeps the words it was narrowed to.
+- At 50 rules a new one is refused with a word to remove an old one, instead of silently dropping the oldest. Thanks @HamsteRider-m (#781).
+
+**Web and phone**
+- While Ducter restarts, the header says it is restarting and will be back in a moment, instead of showing a lost connection.
+
+## 0.1.234 - 2026-12-16
+
+<!-- whats-new
+zh: 服务器启动快了许多
+zh: 做完的任务不会再被反复叫醒
+en: Ducter on a server starts much faster
+en: A finished task is no longer woken again and again
+-->
+
+**Servers**
+- Ducter starts much faster on a computer with a long history: reading one task's events no longer walks every task's.
+
+**Tasks**
+- A task that went from checking on a timer to waiting for a pull request now finishes when it says it is done, instead of being woken every few minutes by a check that has already passed.
+
+## 0.1.233 - 2026-12-16
+
+<!-- whats-new
+zh: 服务器启动又快了一大截
+en: Ducter on a server starts much faster again
+-->
+
+**Servers**
+- Ducter starts faster again on a computer with a long history: it reads only the few events it needs for your Autos and background work instead of whole logs.
+
+## 0.1.232 - 2026-12-16
+
+<!-- whats-new
+zh: 服务器重启时说正在重启，马上回来
+zh: Auto 可以每轮结束隔一会儿再跑
+en: A restarting server now says it will be back in a moment
+en: An Auto can run again a set time after each round ends
+-->
+
+**Connection**
+- When the computer your Ducter runs on restarts (an update, say), the app says it is restarting and back in a moment instead of saying it can't reach it, and tries again every second until it's back.
+- A connection attempt that hangs (a VPN that swallows it, say) is given up after 20 seconds, and **Connect it again** now really starts a fresh one at once.
+
+**Autos**
+- An Auto can run again a set time after each round ends (say, 30 minutes after), instead of only at fixed times, and it can rest after sending its report until you say go on.
+- An Auto's round card now sits by itself in the conversation, not under your last message.
+
+**Servers**
+- Ducter starts much faster on a computer with a long history, and uses far less CPU while idle.
+
+**Tasks**
+- The Overview and List switch stays on one line at every window width and zoom.
+
+**Memory**
+- Saving your conversation to Nowledge Mem works again with Mem 0.10.135 and later; what waited is sent on its own. Thanks @HamsteRider-m for the exact report.
+
+**Agents**
+- An agent you installed with Homebrew's npm (Codex, say) is updated with npm instead of failing as a Homebrew cask. Thanks @teeps-heisenberg.
+
+## 0.1.231 - 2026-12-16
+
+<!-- whats-new
+zh: 你自己的 agent 交给 Auto 的活，它当成你的事来做
+en: Work your own agent hands to your Auto runs as your own
+-->
+
+**Autos**
+- Work one of your own agents hands to one of your Autos now counts as your own, even when something else woke the same moment, so it can push and open pull requests as you set it up to instead of waiting on a draft forever.
+
+**Servers**
+- `ducter profile` shows where Ducter's time goes on a computer, sampled for a few seconds, without a restart; a slow start now says in its log where its time went.
+
+## 0.1.230 - 2026-12-16
+
+<!-- whats-new
+zh: 换谁来做一打开就有，不再等着看谁能做
+en: Switch who does it opens at once, no more waiting to see who can
+-->
+
+**Tasks**
+- **Switch who does it** opens at once. Ducter checks your computers' agents again behind it and updates the list if anything changed; right after you sign in or install one, it still waits for a fresh look.
+
+**Computers**
+- After Ducter updates itself on another computer, its card no longer stays on restarting when that computer is already back on the new version, and agent updates there no longer wait on it. Thanks @kikko-me.
+
+**Autos**
+- A word you or your partner send to a task no longer closes its push or pull request card by accident; only your own Go takes that step.
+
+**Agents**
+- Ducter now runs on OAR 0.155.1: faster status checks in long sessions, clearer reasons when a Codex update fails, and Antigravity no longer leaves an empty conversation behind when Ducter lists its models.
+
+## 0.1.229 - 2026-12-15
+
+<!-- whats-new
+zh: 你在 Auto 的频道里亲自交代的事，它像你自己开的任务一样直接做完
+en: What you ask your own Auto in its channel now runs as your own task
+-->
+
+**Autos**
+- When you ask your own Auto in its chat channel, the work runs as your own task: it pushes and opens pull requests its flow calls for itself, instead of waiting for a confirmation you couldn't see. Requests from other people work as before.
+- A run doesn't wait for something it is meant to make itself (a tag, a pull request); it makes it.
+- When a run has gone quiet for over 20 minutes, its thread says how long, instead of "still on it".
+
+## 0.1.228 - 2026-12-15
+
+<!-- whats-new
+zh: 小应用可以读你的 GitHub、网页和 Mem，问过你才读
+en: Mini apps can show live GitHub, web and Mem data, once you let them
+zh: Auto 可以每隔几分钟跑一次，在你选的电脑上
+en: An Auto can run every few minutes, on the computer you choose
+-->
+
+**Mini apps**
+- "Apps" are now **Mini apps** in English. A mini app can show what's out there, live: pull requests and issues on GitHub, a public web page, a search of your Mem, or your own tasks and Autos in Ducter. It asks once on a card (**Let it read**), then reads only what it named. Links in it open in your browser.
+- Boards look better: counts at the top, rows grouped by state, and a short mark that says what each group doesn't.
+
+**Autos**
+- Ask for an Auto that runs every 30 minutes, only in working hours, or on a certain computer, and it is set up that way. The partner says back when it runs next.
+- An Auto's task that you answered, or one that is waiting to check again later, can still push what its Auto allows. Before, such a task could be told it may not push, and then wait for a tag it was allowed to make itself.
+
+## 0.1.227 - 2026-12-15
+
+<!-- whats-new
+zh: 线程里没送到的话，会自己补送给正在做的任务
+en: Thread replies that waited now reach the task on their own
+-->
+
+**Autos**
+- Replies in an Auto's chat thread that had waited for its task now go in on their own within a minute, and after a restart, instead of waiting for something else to happen first.
+
+## 0.1.226 - 2026-12-15
+
+<!-- whats-new
+zh: 在聊天软件线程里回的话，一定送到正在做的任务
+en: Replies in a chat thread always reach the task that's at work
+zh: 手机上长的回答读起来像你自己的话
+en: On the phone, a long answer reads as your own words
+-->
+
+**Autos**
+- A reply in an Auto's chat thread now always reaches its task while the task is still at work. Before, if the task had reported early and carried on, replies there could wait behind its Ready check and never arrive; any that waited now go in together, oldest first.
+
+**Conversation**
+- On the phone, a long answer under a card (your own reply, or a long choice) reads as yours: **You said** on its own line, your words below it, folded after three lines. Short answers stay one line.
+
+## 0.1.225 - 2026-12-15
+
+<!-- whats-new
+zh: 你接手过的 Auto 任务照样能记台账
+en: An Auto's task you stepped into still keeps its records
+zh: 电脑重启后，正在跑的任务自己接回工具
+en: Tasks at work get their tools back after your computer restarts
+-->
+
+**Autos**
+- A piece of an Auto's work that you answered yourself in Ducter keeps reading and writing that Auto's records. Before, once it also waited in rounds, every records call was refused and the work stalled.
+
+**Tasks**
+- When the computer running Ducter restarts under a task that's at work on another computer, the task picks its tools back up: it carries on in a fresh session with nothing lost, instead of failing every report and being asked again and again.
+- **Continue** and **Put down** on a stopped task show they're working the moment you tap them, until it's done.
+
+## 0.1.224 - 2026-12-15
+
+<!-- whats-new
+zh: 任务栏点了就变；新任务可以先记着
+en: The sidebar changes the moment you click; New task can keep an idea for later
+zh: 任务里的命令和读文件收成一行，只看它说的话
+en: In a task, commands and file reads fold to one line, so you read what it says
+-->
+
+**Tasks**
+- Pinning, grouping, folding, dragging and to-dos in the sidebar now change the moment you click, instead of a second or more later. If your computer running Ducter says no, or doesn't answer within a few seconds, the sidebar goes back and says so once. A change made while the connection is down is no longer lost; it goes out when you're back.
+- **New task** is the one way to start something. Its card has **Keep for later**, which puts your words in the sidebar as a to-do without starting anything. Click a to-do and it opens as a new task with its words filled in.
+- In an opened task, the commands and file reads between what the task says fold into one line each, such as **Ran 3 commands**, in a running task too. Tap one to see every step. Its thinking, a step that failed and the step it's on now always show.
+
+## 0.1.223 - 2026-12-14
+
+<!-- whats-new
+zh: 你说了要建的 issue 和 PR，不再回头问你
+en: An issue or PR you asked for is filed without asking again
+-->
+
+**Conversation**
+- When you ask your partner for an issue, a comment or a pull request in a repository you name, it now just does it and tells you in one line what it is filing where. It used to ask you to confirm what you had just said.
+- A push to main, a merge, a release, a public post or a delete is still asked first, however you put it.
+
+**Autos**
+- Importing Autos from a shared repository brings in only your own. A colleague's Auto is no longer copied onto your computer, and if Ducter can't tell which Autos are yours (signed out of GitHub), it imports none and says to sign in first.
+
+## 0.1.222 - 2026-12-14
+
+<!-- whats-new
+zh: 正在做的排在最前；Auto 等一会儿没人反对就照做
+en: In progress comes first; an Auto goes ahead if nobody objects in time
+zh: 在 Slack 里交代的事，要你确认时就在同一个线程里问
+en: When a Slack ask needs your yes, it asks in that same thread
+-->
+
+**Tasks**
+- 任务 / Tasks now shows what is in progress first. A task you spoke into yourself is yours, even if a helper started it, so it no longer folds away under that helper.
+- Every action on a sidebar row is in sight: rename, delete a group (its tasks stay), and a field you opened can always be left with Cancel or Escape.
+- On the Mac the sidebar stays where you put it: drag it to the width you like, and it stays there in a narrow window too.
+
+**Autos**
+- 例行 is now called an Auto everywhere: one word for work Ducter keeps doing by itself.
+- An Auto can ask with a time on it: if nobody says wait within that many minutes, it goes ahead with the default it named. It does this only where its own file says silence is enough.
+- What an Auto may change is part of its settings, and changing it waits for your Go.
+- When an Auto finishes a round, the notification opens the conversation where your partner said it.
+- An Auto moved into a skill folder keeps the computer and agent it ran with.
+- A file a task made opens straight from its card, without loading it twice.
+
+**Chat apps and partners**
+- When you ask your partner for something in Slack and it needs your yes, the question now comes in that same thread, not in your direct messages. Tap Go or Hold there, or just reply 好. Only your own tap counts, even in a shared channel. Something that can't be undone, like filing an issue for you, is answered there too, unless it carries a draft or file you should see in Ducter first.
+- A new conversation in a direct message is read for which partner it is meant for. The quick model calls this uses have one place in Settings, under your partners.
+- A second partner's own tools, such as making a small app, now work when you ask it. Thanks to kikko-me.
+- A fresh task session starts with its tools ready and sends its message in one piece.
+
+## 0.1.221 - 2026-12-14
+
+<!-- whats-new
+zh: 答应告诉你的结果一定会说；任务能从别的电脑取文件
+en: A promised answer is always said; tasks bring files from your other computers
+-->
+
+**Conversation**
+- When you asked your partner about something an Auto had already finished, it took the work up again and said it would tell you, but when the answer came it stayed silent until you asked a second time. An answer promised to you is now always said when it arrives.
+- A partner's line about one task now has 详情 / Details under it, so you can open that task straight from the conversation.
+
+**Your computers**
+- A task can bring the files it needs from another of your computers by itself, without ssh or anything to set up: it asks that computer's Ducter for them and says what it brought.
+- An Auto's run now knows its own method and who it works for, so it no longer asks you what it should already know.
+
+## 0.1.220 - 2026-12-14
+
+<!-- whats-new
+zh: 任务栏的分组一点就收起，Auto 打开更快
+en: Sidebar groups fold at once; an Auto opens faster
+-->
+
+**Tasks**
+- Folding a group in the Tasks sidebar waited for your Ducter to answer, which can take a second or more when it runs on a server far away, so a click seemed to do nothing and a second click undid it. A group now folds the moment you click. If Ducter can't keep the change, the group goes back and you're told once.
+- Opening an Auto's page for the first time asked your Ducter for it again every second and a half until it came, so on a slow connection the requests piled up. It now asks once and waits, and resting the pointer on an Auto in the sidebar fetches its page ahead, so it is usually there when you click.
+
+## 0.1.219 - 2026-12-13
+
+<!-- whats-new
+zh: 你借别的应用在 Slack 里发的话，Ducter 也认得是你说的
+en: What you post in Slack through another app now counts as yours
+-->
+
+**Chat apps**
+- A Slack message another app posted under your own name (a connector, an assistant posting for you) was dropped as a bot's. Now it counts as yours, the same as if you typed it. Ducter's own bot and other bots are still never heard.
+
+**Autos**
+- When only a policy document an Auto names changed, a new run still read the Auto's old commit and stopped at its start check, asking you to approve rules that were no longer in force. It now reads the rules as they stand. Fixed.
+
+## 0.1.218 - 2026-12-13
+
+<!-- whats-new
+zh: 重启之后，你已经放行过的例行工作不会再来问一遍
+en: After a restart, a routine you already let go ahead doesn't ask again
+-->
+
+**Looking after**
+- A Go you gave to one round of a routine is kept for the routine itself. A start-order error stopped that from happening each time Ducter started, so the next rounds could ask you again. Fixed.
+
+## 0.1.217 - 2026-12-13
+
+<!-- whats-new
+zh: Auto 在聊天频道里等你确认时，在帖子里回一句就行
+en: When an Auto waits on you in a chat thread, a reply there is enough
+-->
+
+**Autos**
+- When an Auto you started from a chat channel waits for your OK to push or open a pull request, you can reply in its thread (or react) from your own account instead of opening Ducter. A yes goes ahead, a no holds, and anything else reaches the Auto as your words. Payments, keys, sign-ins and deleting still ask in Ducter.
+
+## 0.1.216 - 2026-12-12
+
+<!-- whats-new
+zh: 绑定到 Auto 的频道里的请求，现在一定能送到它手上
+en: A request in a channel bound to an Auto now always reaches it
+-->
+
+**Autos**
+- A post in a channel bound to an Auto brought in from your team's repository now reaches that Auto. Before, when its name and its address differed, the post could wait unseen; one already waiting goes to it after the update.
+
+## 0.1.215 - 2026-12-12
+
+<!-- whats-new
+zh: iPad 上的设置随时都能退回对话
+en: On an iPad, Settings always has a way back to the conversation
+-->
+
+**Settings**
+- On an iPad, upright or laid flat, Settings now shows its way back to the conversation, below the status bar. Before, it could only be closed with a keyboard.
+- On an iPad held upright, Settings fills the screen like on a phone, with the page kept at a comfortable reading width.
+
+**Tasks**
+- Add a folder and Share now have a Close button.
+
+## 0.1.214 - 2026-12-12
+
+<!-- whats-new
+zh: 一句话做的小应用能自己更新，比如每天早上看新房源
+en: Small apps made in one sentence can keep themselves up to date
+-->
+
+**Apps**
+- Ask for an app about something that changes out there, such as new flats for rent or a band's shows, and it keeps itself up to date: its first look starts right away, then it checks again when you said, quietly.
+- The app says how it stands: updating now, when it updates next, or that it couldn't update last time with a button to try again. Deleting it pauses its updates; Undo brings them back.
+- The time an app says it updated is when new results actually went in.
+- An app can open a task, or Ducter's New task sheet already filled in.
+
+**Tasks**
+- A long answer from a task can fold, and a question it asks can be a small form you fill in.
+
+**Autos**
+- An Auto that someone else owns runs on their computer and is never copied into yours.
+
+**Proactive help**
+- How much it reads is paced through the day, and each account keeps its own share.
+
+**Agents**
+- pi installed by Ducter now starts on computers whose own Node is older. Thanks to kikko-me.
+
+## 0.1.213 - 2026-12-12
+
+<!-- whats-new
+zh: 团队仓库里的长 Auto 同步时保持完整
+en: A long Auto kept in a team's repository syncs back whole
+-->
+
+**Autos**
+- An Auto kept as a long skill file is exported as the whole file, never cut at 2,000 characters, so a team's sync never offers its repository a shortened copy. (Listed under 0.1.212 by mistake; it ships here.)
+
+## 0.1.212 - 2026-12-12
+
+<!-- whats-new
+zh: 团队仓库里的长 Auto 同步时保持完整
+en: A long Auto kept in a team's repository syncs back whole
+-->
+
+**Autos**
+- A team's sync Auto wakes on its repository's new commits through a plain GitHub check.
+
+## 0.1.211 - 2026-12-12
+
+<!-- whats-new
+zh: 任务在另一台电脑上卡住时会自己接着做
+zh: 伙伴问你的事，你说过的就替你答
+en: A task stuck starting on another computer carries on by itself
+en: Your partner's questions you already answered are answered for you
+-->
+
+**Tasks**
+- A task that takes too long to pick up its last session on another computer carries on in a new session from its saved progress, instead of failing and starting the same slow pickup again.
+
+**Answered as you said**
+- Your partner's own plain questions, not only a task's, are answered from what you already said, quoting your words; you can take an answer back, and your partner goes by your own answer then.
+
+**Autos**
+- A team's sync Auto wakes only when something is new, and syncs only the Autos already kept in its repository.
+
+**Site**
+- The agents on the home page keep each one's own shape and read the same size.
+
+## 0.1.210 - 2026-12-11
+
+<!-- whats-new
+zh: 你不在时，替你答得更多更准
+zh: 修好了 Mac 上连着点开任务时的崩溃
+en: More answered for you while you're away, and more often right
+en: Fixed a Mac crash when opening tasks one after another
+-->
+
+**Answered as you said**
+- What you said just before stepping away is read first, and newer words on a subject replace older ones.
+- When a question itself offers choices, picking one that can be undone is answered for you instead of waiting.
+- Your memory is searched several ways (the question, the task, the PR or version it names, your decisions and preferences), so answers follow how you decide.
+- Nothing others would see goes out as an answer for you: no PR, issue, comment or message.
+- Answers also read what you typed in tasks and in your other partners' conversations.
+
+**Tasks**
+- A task that started from someone else's words can ask that your Go also covers its later plain pushes to the same branch; the card says exactly that, and a PR, a comment or a merge still asks.
+- A late round of an Auto with nothing known wrong starts once by itself instead of asking you.
+- Bub can take tasks. OAR 0.148.0.
+- Once a task is put away, its scratch folder sheds rebuildable build folders (node_modules, Rust target).
+- On a Mac, tasks' working copies stay out of Spotlight; they still open at ~/Ducter/worktrees.
+
+**Autos**
+- A word you send to a running Auto is answered within minutes, and its card says what the round is doing now.
+- Changing an Auto's words changes what its next rounds are told.
+- While a computer is asleep, the thread doesn't repeat the same report to each word you send; while a session is being brought back, it says so.
+- A helper's inbox that can't be read is said in Settings.
+
+**Apps**
+- An app is checked before your partner calls it ready: it opens on a phone and a wide screen, its data shows, and its line reads right.
+
+**Mac**
+- Fixed a crash when opening tasks one after another.
+- The link to your other computers says why it dropped and stops cutting itself.
+
+**Phone and web**
+- Typing never moves the messages above the composer, with Pinyin and voice input too. Thanks to HamsteRider-m.
+- An opening line is said once, not repeated when the partner retries starting a task. Thanks to HamsteRider-m.
+
+## 0.1.209 - 2026-12-11
+
+<!-- whats-new
+zh: 网页和手机上也有新的任务侧栏，任何时候都能放下一个任务
+zh: 会发给别人的事，你本人点过才去做
+en: The new task sidebar on the web and phone; drop any task at any time
+en: Anything that would reach other people waits for your own tap
+-->
+
+**Tasks**
+- The web and the phone get the new task sidebar: find anything, to-dos, pinned, recent, your groups and projects, one row per Auto with its rounds tucked away.
+- When you tell your partner about something that belongs in one of your groups, it files the new task there and says so, with Undo.
+- Drop a task at any time, running or not: from the opened task's header or its row's menu.
+
+**Answered as you said**
+- When you come back, the first line tells you what was answered for you while you were away, one task per line, and which question still waits.
+- An opened task shows each answer given for you as your partner's line, never as yours, with Take back.
+- On the Mac, the switch for answering for you and Take back on each answer; and a partner can be marked as one someone else talks to, so their words are never used to answer for you.
+
+**Trust**
+- A Go that would push, open a PR, post, reply, merge or send mail no longer goes by itself after a wait unless another AI has read what goes out and found nothing to fix. Otherwise it waits for your own tap, in the app, in chat apps and in notifications. Thanks to HamsteRider-m.
+
+**Autos**
+- A task never runs without Ducter's tools: if they don't connect at the start, it tries once more, then says so in the thread instead of working silently.
+- Ready check looks for every command an Auto's file says to use on the computer it will run on, and tells you before the run if one is missing.
+
+## 0.1.208 - 2026-12-10
+
+<!-- whats-new
+zh: 你说过的问题，伙伴照你的原话替你答，能撤回
+zh: 任务侧栏重做：置顶、分组、待办都在一处
+en: Questions you answered before are answered in your own words, undoable
+en: A new task sidebar: pinned, grouped and to-dos in one place
+-->
+
+**Answered as you said**
+- When a task asks something you already answered, your partner answers with your own words, quoted, and says so on the card. Take it back with one tap while the task is open; each one is listed in Done for you.
+- It never answers about money, secrets, deleting, or a named OK. Settings › Partner has the switch, and What you've handed it shows each kind of question and how far it goes.
+- When you come back, the first line tells you what was answered while you were away and what still waits for you.
+
+**Tasks**
+- The Mac's sidebar is new: find anything at the top, pinned tasks, recent ones, your projects, and Past tasks and Done for you at the foot.
+- A task waiting for its pull request stays a task: opening it no longer lands on an Auto's page, and it isn't asked to end before the PR merges.
+- Drag your partners into the order you want; every device keeps it. Thanks to HamsteRider-m.
+
+**Chat apps and Autos**
+- In a Slack thread, a message is acknowledged at once, says whose Ducter is answering, and a word passed to another partner is answered in the same thread.
+- An Auto's run keeps one status message in its thread and edits it as it goes; new messages are only for a question, an answer, a milestone or the end.
+- A question asked while the run's computer is asleep is kept and answered when it wakes, and the thread is told so.
+- An Auto can @ the people its people table gives a role, once each.
+- A task waiting on a person is no longer woken every few minutes by its own timer.
+
+**Fixes**
+- Opening a pull request, pushing, commenting or closing an issue counts as done only once GitHub shows it.
+- On Windows, connecting Nowledge Mem wires up the AI tools itself, and the row says which one is left instead of a stray character. Thanks to HamsteRider-m.
+
+## 0.1.207 - 2026-12-10
+
+<!-- whats-new
+zh: 打开交给同一个助手两次的任务，Mac 应用不再崩溃
+zh: 从 Claude.ai 也能把记得的东西带进来
+en: Opening a task handed off twice no longer crashes the Mac app
+en: Bring what Claude.ai remembers into your memory
+-->
+
+**Fixes**
+- On the Mac, opening a task that was handed to the same helper twice no longer quits the app.
+
+**Memory**
+- A Claude.ai export comes in the same way a ChatGPT one does: what it remembered about you, and each project's notes, go to your memory.
+- When Nowledge Mem flags two memories, your partner reads them first. One that plainly replaces the other is settled for you, in Done for you with Undo; only two that truly disagree reach you, saying what differs.
+- Each partner's digests of the conversation are its own.
+
+**Asking you**
+- A question whose default would come before the next batched notification is sent to you at once.
+
+**Plugins**
+- A plugin can add an account Ducter connects to, from a server address or a server it ships; one it ships runs sandboxed, with only its own folder and the hosts it names.
+
 ## 0.1.206 - 2026-12-10
 
 <!-- whats-new

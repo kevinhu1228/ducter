@@ -5,7 +5,7 @@
 // a warm empty shelf with what the person could say, drawn from what the home knows. A phone gets
 // the whole screen. Facts are separate elements (D291), never joined.
 import { useState } from "preact/hooks";
-import type { AppMeta } from "@ducter/protocol";
+import { appSummary, type AppMeta } from "@ducter/protocol";
 import { A } from "./app.ts";
 import { spoken, stamp } from "./format.ts";
 import { AP, AppFace, AppMenu, StateLine, openApp, shelfOrder, stateAction } from "./apps.tsx";
@@ -52,7 +52,7 @@ function Tile({ m }: { m: AppMeta }) {
           <AppFace m={m} size={56} />
           <span class="shelf-words">
             <span class="shelf-name">{m.name}</span>
-            {m.summary ? <span class="shelf-head">{m.summary}</span> : !m.opened && <span class="shelf-line">{t("apps.never")}</span>}
+            {m.summary ? <span class="shelf-head">{appSummary(m.summary)}</span> : !m.opened && <span class="shelf-line">{t("apps.never")}</span>}
             <span class="shelf-meta">
               {m.pinned && <span class="shelf-pin">{t("apps.pinned")}</span>}
               <StateLine m={m} />
@@ -185,7 +185,7 @@ export function PinnedApps() {
         <button type="button" role="listitem" key={m.id} class="pin-app" aria-label={t("board.open", m.name)} onClick={() => openApp(m.id)}>
           <AppFace m={m} size={22} />
           <span class="pin-app-name">{m.name}</span>
-          {m.summary && <span class="pin-app-line">{m.summary}</span>}
+          {m.summary && <span class="pin-app-line">{appSummary(m.summary)}</span>}
         </button>
       ))}
     </div>

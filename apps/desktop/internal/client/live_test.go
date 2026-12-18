@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"net"
 	"net/http/httptest"
 	"strings"
 	"sync"
@@ -114,4 +115,64 @@ func TestSleepThenWake(t *testing.T) {
 	}
 	c.Wake()
 	waitFor(Connected)
+}
+
+// D1057: a home whose address takes the connection and then never answers the
+// upgrade (a VPN or proxy that swallows it): the dial gives up after
+// DialTimeout and dials again, and Retry cuts a hung dial short at once.
+func TestHungDialIsGivenUpAndRetryCutsIt(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var mu sync.Mutex
+	accepts := 0
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			accepts++
+			mu.Unlock()
+			defer c.Close() // held open, never answered
+		}
+	}()
+	count := func() int { mu.Lock(); defer mu.Unlock(); return accepts }
+	wait := func(n int, within time.Duration) bool {
+		end := time.Now().Add(within)
+		for time.Now().Before(end) {
+			if count() >= n {
+				return true
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		return false
+	}
+
+	// The limit: with no Retry, a hung dial is given up and dialled again.
+	ctx, cancel := context.WithCancel(context.Background())
+	c := New(Options{URL: "ws://" + ln.Addr().String() + "/ws", DialTimeout: 150 * time.Millisecond, Jitter: func(time.Duration) time.Duration { return 10 * time.Millisecond }})
+	go c.Run(ctx)
+	if !wait(2, 2*time.Second) {
+		cancel()
+		t.Fatalf("a hung dial was never given up: %d dials", count())
+	}
+	cancel()
+
+	// Retry: with a long limit, pressing Retry mid-dial dials again at once.
+	before := count()
+	ctx, cancel = context.WithCancel(context.Background())
+	defer cancel()
+	c = New(Options{URL: "ws://" + ln.Addr().String() + "/ws", DialTimeout: time.Hour})
+	go c.Run(ctx)
+	if !wait(before+1, 2*time.Second) {
+		t.Fatal("no first dial")
+	}
+	c.RetryNow()
+	if !wait(before+2, 2*time.Second) {
+		t.Fatalf("Retry during a hung dial did nothing: %d dials", count()-before)
+	}
 }

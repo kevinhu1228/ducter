@@ -13,10 +13,12 @@ import { shortTitle } from "./transcript.tsx";
 import { Avatar, Places } from "./views.tsx";
 import { useCanFill, useFill } from "./wide.ts";
 import { RoutineShelf } from "./work.tsx";
-import { currentLens, lensGroups, lensName, lensOn, LensColumn, OnHandList, Peek, stateCounts } from "./onhand.tsx";
+import { OnHandList, Peek } from "./onhand.tsx";
+import { SB, Sidebar } from "./sidebar.tsx";
 import type { Task } from "./store.ts";
-import { closeKeep, K, KeepRail } from "./keep.tsx";
+import { closeKeep, K } from "./keep.tsx";
 import { cutAtWord } from "@ducter/protocol";
+import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { keyHint } from "./keys-label.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -112,7 +114,7 @@ export function forecast(now = Date.now()): Coming[] {
   };
   for (const task of b.lanes[LANE.needs]!) {
     const d = A.S.pendingDecision(task.id);
-    if (d && d.reversible && d.defaultOption === "go") add(d.defaultAt, shortTitle(title(task)));
+    if (d && d.reversible && d.defaultOption === "go" && settlesByDefault(d)) add(d.defaultAt, shortTitle(title(task)));
   }
   for (const task of b.lanes[LANE.waiting]!) {
     const w = A.S.waiterFor(task.id);
@@ -156,53 +158,48 @@ export function Board() {
         {/* 新建 / New task: a quiet text button, never a floating one (D128). */}
         <NavBtn label={t("newtask.button")} about={`${t("newtask.button")} (${keyHint("⌘N")})`} glyph={<PlusMark />} onClick={() => A.openNewTask()} />
       </FullTop>
-      <main class="scroll board">
-        {nothing ? (
-          <div class="board-empty">
-            <Avatar size={120} state="idle" />
-            <p>{t("onhand.empty", A.S.personaName)}</p>
-          </div>
-        ) : (
-          <div class="board-wrap">
-          {K.open ? <KeepRail /> : <LensColumn />}
-          <div class={`board-col${K.open ? " keep" : ""}`}>
-            {/* D467 round 4: no 接下来 line over the board: the brief's 接下来 says what comes back next. */}
-            <OnHandList room="full" />
-            {!K.open && !A.S.onHand?.keeps && <RoutineShelf />}
-          </div>
-          {/* D467: the peek, the conductor's "sit in": the focused task live, from 1280. */}
-          {!K.open && (
-            <div class="peek-col">
-              <Peek />
+      {/* D966 (d): the sidebar the person owns, then the board with its ledger (D467, D471). */}
+      <div class={`sb-board${SB.hidden ? " folded" : ""}`}>
+        {!SB.hidden && <Sidebar />}
+        <main class="scroll board">
+          {nothing ? (
+            <div class="board-empty">
+              <Avatar size={120} state="idle" />
+              <p>{t("onhand.empty", A.S.personaName)}</p>
+            </div>
+          ) : (
+            <div class="board-wrap">
+              <div class={`board-col${K.open ? " keep" : ""}`}>
+                {/* D467 round 4: no 接下来 line over the board: the brief's 接下来 says what comes back next. */}
+                <OnHandList room="full" />
+                {!K.open && !A.S.onHand?.keeps && <RoutineShelf />}
+              </div>
+              {/* D467: the peek, the conductor's "sit in": the focused task live (D966: from 1560 beside the sidebar). */}
+              {!K.open && (
+                <div class="peek-col">
+                  <Peek />
+                </div>
+              )}
             </div>
           )}
-          </div>
-        )}
-      </main>
+        </main>
+      </div>
     </>
   );
 }
 
-/** Beside a task opened at the whole screen, the list as a rail (D216): the same rows, narrower;
- *  j/k open the next and the one before. */
+/** Beside a task opened at the whole screen (D216, D966): the same sidebar as the board's, under a
+ *  band the height of the task's bar that holds the way back to the board. */
 export function Rail() {
-  // D261: the rail is the board narrowed by the same lens; its head says which.
-  const groups = lensGroups();
-  const lens = currentLens(groups);
-  // A home with one project has no lens to name, but the rail still needs a bar: without one the
-  // sidebar had no rule beside the task's and no way back to the board (the author's iPad).
-  const up = lens ? lensName(lens) : lensOn(groups) ? t("onhand.lens.all") : t("onhand.title");
   return (
-    <aside class="rail" aria-label={t("nav.onhand")}>
+    <aside class="rail sb-rail" aria-label={t("nav.onhand")}>
       <div class="rail-head">
         <button class="crumb" onClick={() => A.go({ name: "onhand", full: true })}>
           <BackGlyph />
-          {up}
+          {t("onhand.title")}
         </button>
       </div>
-      <div class="scroll rail-list">
-        <OnHandList room="rail" />
-      </div>
+      <Sidebar beside />
     </aside>
   );
 }

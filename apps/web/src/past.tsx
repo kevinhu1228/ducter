@@ -408,7 +408,7 @@ function Card({ it, wide }: { it: PastItem; wide: boolean }) {
 
 function More({ it }: { it: PastItem }) {
   const [others, setOthers] = useState(false);
-  const harnesses = ["claude-code", "codex", "pi", "deepseek-harness", "antigravity", "cursor", "devin", "kimi", "opencode", "dim"].filter((h) => h !== it.harness);
+  const harnesses = ["claude-code", "codex", "pi", "deepseek-harness", "antigravity", "cursor", "devin", "kimi", "opencode", "dim", "bub"].filter((h) => h !== it.harness);
   const shut = () => ((P.moreFor = ""), A.changed());
   return (
     <Menu class="pmenu" onClose={shut}>
@@ -818,7 +818,7 @@ function OutsideCard({ it }: { it: OutsideItem }) {
   const open = P.stillOpen.has(`${it.agent}:${it.id}`);
   const waiting = P.waiting.has(`${it.agent}:${it.id}`);
   const hitLabel = it.hit ? t(`past.hit.${it.hit.field}`) : "";
-  const others = ["claude-code", "codex", "pi", "deepseek-harness", "antigravity", "cursor", "devin", "kimi", "opencode", "dim"].filter((h) => h !== it.agent);
+  const others = ["claude-code", "codex", "pi", "deepseek-harness", "antigravity", "cursor", "devin", "kimi", "opencode", "dim", "bub"].filter((h) => h !== it.agent);
   return (
     <div class={`pcard out${on ? " on" : ""}${more ? " open" : ""}${it.gone ? " gone" : ""}${open || waiting ? " stillopen" : ""}`} data-id={key} onMouseEnter={() => P.focus !== key && ((P.focus = key), A.changed())}>
       <button class="pmain" onClick={() => carryOut(it)} aria-label={it.title} disabled={busy}>
@@ -987,7 +987,8 @@ function stateLine(it: OngoingItem): string[] {
   if (it.state === "needs_you") return [t("og.s.needs_you")];
   if (it.state === "proposed") return [t("og.s.proposed")];
   const how = it.kind === "routine" ? (it.cadence ?? "") : it.everyMs ? t(it.loop ? "og.round.every" : "og.every", rhythm(it.everyMs)) : "";
-  return [how, it.nextAt ? t("og.next", soon(it.nextAt)) : ""].filter(Boolean);
+  // D1069: one that wakes on a change says it looked, so resting never reads as stopped.
+  return [how, it.lookedAt ? t("keep.beat.looked", soon(it.lookedAt)) : it.nextAt ? t("og.next", soon(it.nextAt)) : ""].filter(Boolean);
 }
 
 /** D427: when it isn't keeping its time: how late or how many failed, and why, each its own fact. On time says nothing. */

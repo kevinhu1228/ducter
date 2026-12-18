@@ -6,6 +6,7 @@
 // the conversation as the person's message from that app, rate-limited here.
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { appCheck, appCheckChrome } from "./app-check.ts";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   APP_ASKS_PER_HOUR,
@@ -24,6 +25,7 @@ import {
   appSummary,
   appTint,
   type AppIcon,
+  type AppRead,
   type AppTint,
   appKeyOk,
   appName,
@@ -45,7 +47,7 @@ export interface AppsStore {
   open(id: string, o: { transport: "message" | "fetch"; dark?: boolean; lang?: string }): AppOpen | undefined;
   make(persona: string, a: { name: string; html: string; ask?: string; note?: string; task?: AppTask; keep?: AppTask; kind?: AppMeta["kind"]; snapshot?: true; data?: Record<string, unknown>; summary?: string; icon?: AppIcon; tint?: AppTint }): { ok: true; app: AppMeta; lifted?: string[] } | { ok: false; error: string };
   /** D410: the shelf's 「⋯」: a new name, pinned or not, no task keeping it current any more. */
-  set(id: string, c: { name?: string; pinned?: boolean; untask?: boolean; icon?: AppIcon }): { ok: true; app: AppMeta } | { ok: false; error: string };
+  set(id: string, c: { name?: string; pinned?: boolean; untask?: boolean; icon?: AppIcon; /** D1044: what it reads (validated by appReads first); [] clears. */ reads?: AppRead[]; /** D1044: the reads' signature the person said Go to; null clears. */ readsOk?: string | null }): { ok: true; app: AppMeta } | { ok: false; error: string };
   /** D410: the app's own line for its tile (ducter.summary, or the partner's). */
   summarize(id: string, text: string): boolean;
   /** D410: a deleted app comes back (within APP_REMOVED_DAYS), its data with it. */
@@ -75,6 +77,13 @@ export interface AppsStore {
   /** 改回去: the version before comes back as a new one. */
   back(id: string): { ok: true; app: AppMeta } | { ok: false; error: string };
   remove(id: string): boolean;
+  /**
+   * D990: the bar a made or changed app clears before the partner calls it ready (app-check.ts): its
+   * scripts parse, and where this computer has a Chrome, it opens at 390 and 1400 with no error,
+   * nothing past a phone's edge, what it was filled with showing, its shelf line in words. Findings
+   * go back to the partner as `fix`; nothing found, nothing said. Never throws.
+   */
+  check(id: string, o?: { lang?: string }): Promise<string[]>;
   /** A key written (null deletes); by the app on a device, or by the partner. */
   put(id: string, key: string, value: unknown, by: "app" | "partner" | "task"): { ok: true } | { ok: false; error: string };
   /**
@@ -120,7 +129,7 @@ const write = (path: string, text: string) => {
   renameSync(tmp, path);
 };
 
-export function openApps(o: { dataDir: string; now?: () => Date }): AppsStore {
+export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the Chrome the check opens apps in; "" for none (the parse check only). */ checkChrome?: string }): AppsStore {
   const now = o.now ?? (() => new Date());
   const root = join(o.dataDir, "apps");
   const metas = new Map<string, AppMeta>();
@@ -133,7 +142,12 @@ export function openApps(o: { dataDir: string; now?: () => Date }): AppsStore {
       if (id.startsWith(".")) continue;
       try {
         const m = JSON.parse(readFileSync(join(root, id, "meta.json"), "utf8")) as AppMeta;
-        if (m && m.id === id && typeof m.name === "string" && existsSync(join(root, id, "index.html"))) metas.set(id, m);
+        if (m && m.id === id && typeof m.name === "string" && existsSync(join(root, id, "index.html"))) {
+          // D990: a line an app said before the bar ("4 waiting · 0 landed") reads as words from the first load on.
+          if (typeof m.summary === "string") m.summary = appSummary(m.summary) || undefined;
+          if (!m.summary) delete m.summary;
+          metas.set(id, m);
+        }
       } catch (err) {
         console.warn(`[apps] ${id} is unreadable; left out:`, (err as Error).message);
       }
@@ -276,6 +290,16 @@ export function openApps(o: { dataDir: string; now?: () => Date }): AppsStore {
     },
     get: (id) => metas.get(id),
     html,
+    async check(id, c) {
+      const m = metas.get(id);
+      const h = html(id);
+      if (!m || h === undefined) return [];
+      try {
+        return await appCheck({ id, name: m.name, html: h, data: data(id) }, { chrome: o.checkChrome === undefined ? appCheckChrome(o.dataDir) : o.checkChrome || undefined, ...(c?.lang ? { lang: c.lang } : {}) });
+      } catch {
+        return [];
+      }
+    },
     data: (id) => (metas.has(id) ? data(id) : {}),
     open(id, t) {
       const m = metas.get(id);
@@ -348,7 +372,7 @@ export function openApps(o: { dataDir: string; now?: () => Date }): AppsStore {
     giveKeep(id, keep) {
       const m = metas.get(id);
       if (!m) return false;
-      if (keep) m.keep = { id: keep.id, title: appName(keep.title) || keep.id };
+      if (keep) m.keep = { id: keep.id, title: appName(keep.title) || keep.id, ...(keep.own ? { own: true as const } : {}) };
       else delete m.keep;
       saveMeta(m);
       emit({ kind: "list" });
@@ -390,6 +414,12 @@ export function openApps(o: { dataDir: string; now?: () => Date }): AppsStore {
       for (const k of Object.keys(d)) delete d[k];
       Object.assign(d, next);
       write(join(dir(id), "data.json"), JSON.stringify(d));
+      // D1014: the tile's "updated" is when a round last wrote, never when a round only ran.
+      const at = new Date(t).toISOString();
+      m.updated = at;
+      m.filled ??= at;
+      m.fed = at;
+      saveMeta(m);
       for (const [k] of entries) emit({ kind: "data", id, key: k, value: d[k] ?? null, by: "task" });
       return { ok: true, keys: entries.map(([k]) => k) };
     },
@@ -494,6 +524,12 @@ export function openApps(o: { dataDir: string; now?: () => Date }): AppsStore {
         m.name = name;
       }
       if (c.icon) m.icon = c.icon;
+      if (c.reads) {
+        if (c.reads.length) m.reads = c.reads;
+        else delete m.reads;
+      }
+      if (c.readsOk === null) delete m.readsOk;
+      else if (typeof c.readsOk === "string") m.readsOk = c.readsOk;
       if (c.pinned === true) m.pinned = true;
       else if (c.pinned === false) delete m.pinned;
       const untask = c.untask && m.task;

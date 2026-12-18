@@ -1,0 +1,5 @@
+{
+  "_note": "A malformed answer: the choice names an option that was never asked. The client refuses it.",
+  "model": "jev-1.14.0",
+  "answers": { "pick": { "type": "choice", "choice": "approve", "probabilities": { "approve": 1 }, "confidence": 1 } }
+}

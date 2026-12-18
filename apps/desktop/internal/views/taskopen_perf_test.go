@@ -134,13 +134,14 @@ func TestTaskOpensFast(t *testing.T) {
 		}
 		return 0, 0, false
 	}
-	ixTook, ixKB, _ := answer()
-	took, winKB, ok := answer()
+	// D1068: the newest window first, then the index (made on the home for a task opened the first time).
+	took, winKB, _ := answer()
+	ixTook, ixKB, ok := answer()
 	if !ok || len(asked) != 2 {
-		t.Fatalf("an opened task asks for its index and its newest window: %+v", asked)
+		t.Fatalf("an opened task asks for its newest window and its index: %+v", asked)
 	}
-	if r, ok := asked[1].(protocol.TaskHistoryReq); !ok || r.BeforeSeq != 0 || r.Limit != historyFirst {
-		t.Fatalf("an opened task asks for its newest window: %+v", asked)
+	if r, ok := asked[0].(protocol.TaskHistoryReq); !ok || r.BeforeSeq != 0 || r.Limit != historyFirst {
+		t.Fatalf("an opened task asks for its newest window first: %+v", asked)
 	}
 	t.Logf("index %d KB, painted %v; newest window %d KB, first paint %v after it arrived", ixKB/1024, ixTook.Round(time.Millisecond), winKB/1024, took.Round(time.Millisecond))
 	if overBudget(t, took, budget) || overBudget(t, ixTook, budget) {

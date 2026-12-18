@@ -310,6 +310,49 @@ test("through the home: the task of an Auto whose file names its records reaches
   expect((await ls("plain")).status).toBe(403);
 });
 
+// D1039 (hel, 2026-12-15): the author answered a mem-release piece in Ducter, so it became theirs
+// (D1028) and left the Auto's items; waiting in rounds then gave it a loop Keep of its own, and
+// every ledger call of the release answered 403 "not for tasks". It still runs by the Auto's file:
+// the folder is the Auto's it came in by.
+test("an Auto's piece the person took, waiting in rounds, still reaches the Auto's records folder", async () => {
+  const home = join(dir, "home-loop");
+  mkdirSync(home, { recursive: true });
+  seedOld(home);
+  const core = startCore({
+    dataDir: home,
+    port: 0,
+    batchMs: 5,
+    platform: "linux",
+    keeps: { endAsk: async () => ({}) },
+    deviceProbes: { cua: async () => undefined, native: async () => undefined, harnesses: async () => [], kind: async () => "server" },
+    memPlugins: { inspectLocal: async () => undefined, everyMs: 0, connected: () => true },
+    memRelay: {
+      credential: () => ({ url: "https://mem.example.test", key: "home-key-for-tests" }),
+      fetch: (async () => Response.json({ folders: [{ folder_id: RECORDS, name: "release" }, { folder_id: OTHER, name: "salaries" }] })) as typeof fetch,
+    },
+  });
+  stops.push(() => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  // As on hel: the Auto's Keep first (it names the folder), then a piece of it (the helper's
+  // message out names the task), then that piece starts waiting in rounds: its own loop Keep.
+  const auto = await core.keeps!.make({ title: "Mem release", said: "Cut releases asked for in #release.", brief: "Cut releases asked for in #release.", wake: { address: true }, inbox: "mem-release" });
+  if (!auto.ok) throw new Error(auto.error);
+  core.keeps!.bind(auto.keep.keepId, { repo: "nowledge-co/flow", path: "auto/mem-release.md", sha: "b1", at: new Date().toISOString(), neo: { owner: "wey-gu", records: `mem:${RECORDS}` } });
+  const helperId = (auto.keep.from as { helperId: string }).helperId;
+  core.log.append({ stream: "task:t_piece", origin: "partner", kind: "task_open", body: { taskId: "t_piece", title: "rc .139 then GA", project: "", place: { kind: "none" }, harness: "codex", brief: "x" } } as never);
+  core.log.append({ stream: "channel", origin: "task", kind: "bridge_msg", body: { direction: "out", messageId: "m-piece", helper: helperId, taskId: "t_piece", text: "Taken", state: "sent" } } as never);
+  const since = new Date().toISOString();
+  core.log.append({ stream: "task:t_piece", origin: "user", kind: "task_owner", body: { taskId: "t_piece", owner: "person" } } as never);
+  core.log.append({ stream: "task:t_piece", origin: "task", kind: "task_loop", body: { taskId: "t_piece", state: "on", reason: "wait for the builds", since, by: "rounds", rhythmBy: "task", everyMs: 600_000 } } as never);
+  // What hel did: the task is no longer the Auto's by ofTask.
+  await Bun.sleep(50);
+  expect(core.keeps!.ofTask("t_piece")?.id).not.toBe(auto.keep.keepId);
+  const env = core.memCarry!.envFor("t_piece", `http://127.0.0.1:${core.port}`)!;
+  const r = await fetch(`${env.NMEM_API_URL}/library/folders?limit=1000`, { headers: { authorization: `Bearer ${env.NMEM_API_KEY}` } });
+  expect(r.status).toBe(200);
+  expect(((await r.json()) as { folders: { folder_id: string }[] }).folders.map((f) => f.folder_id)).toEqual([RECORDS]);
+});
+
 test("which folder is an Auto's own: the file's records, else the one folder its words name with --folder", () => {
   expect(recordsFolderOf({ records: `mem:${RECORDS}` })).toBe(RECORDS);
   expect(recordsFolderOf({ records: RECORDS.toUpperCase() })).toBe(RECORDS);

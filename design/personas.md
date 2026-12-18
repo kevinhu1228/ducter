@@ -40,7 +40,7 @@ one's conversation.
 | Accounts (connections), keys, subscriptions | yes: they are the person's; read once per home for proactive help, one budget (D958) | **它能用的账号 / Accounts it can use**: all by default; a partner others can talk to starts with none (D958 phase 3, owed) |
 | 不用问我的 / Without asking (kept goes, D413, D774) | yes: one list, the person's; any partner keeps one from the person's own words to it, and a kept go covers a write whichever partner stages it (D792, #384) | answering a task's ask under a kept go (D499) and the goes listed for a task: its own tasks only |
 | Settings | notifications, quiet hours, look and sound, devices; **默认用什么想事情 / What partners think with by default** (D536) | its name, look, what it looks after (D486); what it thinks with when the person gives it its own (D536); later its own talk and memory switches |
-| Chat apps (Telegram, Slack, WeChat, Feishu / Lark, iMessage) | one thread per chat app, the default's contact (D516) | who the person's words are for (a reply, its name first, the one the thread is with — kept until they change it — or a switch by asking); with several, every partner's words lead with its name |
+| Chat apps (Telegram, Slack, WeChat, Feishu / Lark, iMessage) | one thread per chat app, the default's contact (D516) | who the person's words are for (a reply, its name first, the one the thread is with within a conversation — D1022: a new conversation's first words are read for whom they are — or a switch by asking); with several, every partner's words lead with its name |
 | Notifications | one stream, one quiet hours | each says whose it is |
 
 **A Keep is its conversation's.** A Keep made from a partner's words records that partner as its
@@ -150,8 +150,15 @@ A family that needs privacy from each other needs separate homes.
 - **The bar speaks for the shown partner only**: its figure leads (on a phone, the others tuck
   behind it as the way to them), its name and counts line; no other partner's face stands beside
   its name.
-- **Keys and words.** ⌥⌘1–⌥⌘8 show the first to eighth partner in Settings' order (the default
-  first), on the Mac and the web; 键盘 / Keyboard lists them (**第 1 到第 4 个伙伴 / The first to
+- **The person's order (D975).** The list is in the order the person gives it,
+  the default anywhere in it: in Settings › Partner › 伙伴们 / Your partners each row has a grip at
+  its end (↑ ↓ on it move the row); in the list beside the conversation and on a phone the row
+  itself is dragged (a finger holds it first, so a swipe still scrolls; ⌥↑ ⌥↓ on a row). The row
+  held lifts, the others part, the chosen pebble glides to where it will land. The order is the
+  home's (`partners.json`), so every device follows it; one partner has nothing to order and shows
+  no grip.
+- **Keys and words.** ⌥⌘1–⌥⌘8 show the first to eighth partner in the person's order (the order
+  they were made in until they change it), on the Mac and the web; 键盘 / Keyboard lists them (**第 1 到第 4 个伙伴 / The first to
   fourth partner**). ⌘K 找什么都行 / Find anything lists each other partner as a place to go,
   **换到{name} / Switch to {name}**, found by its name.
 - **Mostly you still never switch.** Words meant for another partner are passed on (D486); On hand lists
@@ -434,7 +441,9 @@ Built:
 - **Its own session.** The same partner code on its own view of core (`core/src/partner-view.ts`):
   `channel` and `partner` are its `channel:<id>` and `partner:<id>`; it sees only its own tasks,
   conversation, waits and routines; its session state is in `<dataDir>/partners/<id>`; its digests
-  are in the one spine table under ids of its own; its activity shows only where it is shown. It
+  are in the one spine table under ids of its own (`<id>/S0001`), while the default's are the
+  unprefixed ids and it reads only those. Each wraps the raw table, never the default's filtered
+  view (D948, #541); its activity shows only where it is shown. It
   starts on its first message (at boot when it ran before) and parks itself when idle.
 - **Its own words.** Its L1 identity says its name and that the person has other partners whose
   conversations it never sees (`otherIdentity`, core/src/persona.ts).
@@ -473,9 +482,11 @@ every partner's words there lead with its name, **小家：… / Home: …**, th
 words go to the partner whose message they reply to, else the one named at their start (**小家，…**),
 else the one the thread is with, else the default. **Asking for someone is switching** — 「我想和小玛
 聊」「切到小玛」「小玛呢」, or the name alone: the model judges it and the partner tool
-(`do=switch`) hands the thread over, so that partner answers there first under its name. **The thread
-stays with the person's choice until they change it**; there is no quiet 15-minute fall-back, and
-back to the default is the same way (「回到 Ducter」). Switching in the Mac or web app never moves a
+(`do=switch`) hands the thread over with the person's words and what the thread held, so that
+partner answers there first under its name, in plain words that Ducter posts there. **The thread
+stays with the person's choice within a conversation** (D1022: after 30 quiet minutes, the first words
+with no name and no reply are read for whom they are, the partner it was with the fallback, and the one
+that answers carries its name), and back to the default is the same way (「回到 Ducter」). Switching in the Mac or web app never moves a
 chat-app thread. The first time the person writes with several partners, one line lists them and
 says how to switch, once per chat app. Every partner's asks and results reach the person's one
 place, with whose they are; the needs-you count stays the person's. iMessage, for now, speaks for the
@@ -626,3 +637,7 @@ clay owl".
 7. **Human raters** for D497's recoloured figure and D565's six figures (the LLM proxies are done,
    research/215, research/230), and a person's copyright check of the cast.
 8. **A live run** with two real partner sessions on one home.
+9. **What only the default has yet:** Your apps (`app`), Made for you (`made_find`), past tasks
+   (`task_find`, `task_fork`), the person's own agent sessions (`own_session_find`,
+   `own_session_continue`) and settings by saying it (`setting_change`). Another partner isn't listed
+   these tools, and a call that comes anyway is refused, never run in the default's session.

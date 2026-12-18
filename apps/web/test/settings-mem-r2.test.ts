@@ -100,8 +100,8 @@ describe("a colleague's agents are clay, as their neighbours (settings-mem-r2)",
 });
 
 describe("the phone's status bar stays on the paper (settings-mem-r2)", () => {
-  test("below 700 the safe area is the frame's, not the scroller's, so nothing scrolls under the clock", () => {
-    const at = css.indexOf("@media (max-width: 699px) {\n  .sheet-frame.settings-sheet {");
+  test("below 1000 (D1016; was 700) the safe area is the frame's, not the scroller's, so nothing scrolls under the clock", () => {
+    const at = css.indexOf("@media (max-width: 999px) {\n  .sheet-frame.settings-sheet {");
     expect(at).toBeGreaterThan(0);
     const block = css.slice(at, css.indexOf("\n}\n", at));
     expect(block).toMatch(/\.sheet-frame\.settings-sheet \{[^}]*padding-top: var\(--safe-top\);/);

@@ -212,6 +212,7 @@ export const WATCH_TRIES = 5; // D400: quick ends of an `inbox --watch` child in
 export const WATCH_BACKOFF_MS = 1_000; // D400: the first wait before a watch child is started again, doubling
 export const WATCH_BACKOFF_MAX_MS = 5 * 60_000; // D400: and never longer than this
 export const WAITING_EVERY_MS = 5 * 60_000; // while it long-polls, the check that keeps recovery and follow-through going
+export const READ_FAILING_MS = 10 * 60_000; // D997 (mem#13434): an inbox no read has worked on for this long is said (Settings, the journal)
 export const STUCK_EVERY_MS = 30 * 60_000; // D369: a mailbox Mem must sort out on its side: looked at again every 30 min (and on 查看来信)
 export const WAIT_RETRY_MS = 10 * 60_000; // after a long-poll failed, the timer runs this long before it tries again
 export const DAY_MS = 24 * 60 * 60_000;

@@ -4,10 +4,11 @@
 // AI agent, how Ducter picks, the override in a task), and one place to add another AI (an agent to
 // sign in, or a pasted key) with what it would give. Coins at the tile size; the tray is on Devices.
 import { accountKey, FREE_TIERS, HARNESSES, isHarnessId, moreAccounts, type DeviceHarness, type DeviceView, type FreeBudget, type OutsideAgent, type PeersSettings, type StandingView } from "@ducter/protocol";
-import { PARTNER_RESERVE } from "@ducter/protocol/src/loadout.ts";
+import { PARTNER_RESERVE, type RuleView } from "@ducter/protocol/src/loadout.ts";
 import { useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { Coin } from "./coin.tsx";
+import { DecideRows, decideState } from "./quick-calls.tsx";
 import { AddRow, Btn, DangerButton, OpenRow, Seg, Switch, Toggle } from "./controls.tsx";
 import { Select } from "./menu.tsx";
 import { KeyCard } from "./first-words.tsx";
@@ -369,7 +370,7 @@ function RulesRows() {
             }}
           />
         ) : (
-          <GRow key={r.id} cls="one-line" tile={r.harness ? <AgentTile harness={r.harness} off={!!r.never} /> : undefined} title={ruleWords(r.text)} line={t(r.never ? "loadout.rule.line.never" : "loadout.rule.line")}>
+          <GRow key={r.id} cls="one-line" tile={r.harness ? <AgentTile harness={r.harness} off={!!r.never} /> : undefined} title={ruleWords(r.text)} line={ruleCovers(r) || t(r.never ? "loadout.rule.line.never" : "loadout.rule.line")}>
             <DangerButton quiet label={t("loadout.rule.remove")} about={ruleWords(r.text)} onClick={() => setRemoving(r.id)} />
           </GRow>
         ),
@@ -409,6 +410,9 @@ export function agentsOn(dv: DeviceView | undefined): string[] {
 }
 
 /** D690 (#276): the computer New tasks start names ("local" is the home), when it names one. */
+/** D1063 (#771): the levels Settings offers for new tasks (each agent's model takes the nearest it has). */
+export const NEW_TASK_EFFORTS = ["low", "medium", "high"] as const;
+
 export function newTasksComputer(where: string | undefined): DeviceView | undefined {
   if (!where) return undefined;
   return taskComputers().find((d) => (d.home ? "local" : d.id) === where);
@@ -437,15 +441,15 @@ export function NewTasksSection() {
   const agents = agentsOn(whereOn);
   const showWhere = comps.length > 1 || !!whereOn;
   const showWho = agents.length > 1 || (!!nt.agent && agents.includes(nt.agent));
-  if (!showWhere && !showWho) return null;
-  const set = (next: { where?: string; agent?: string }) => A.setSettings({ newTasks: { ...(next.where ? { where: next.where } : {}), ...(next.agent ? { agent: next.agent as never } : {}) } });
+  // D1063 (#771): the effort row is always there (one computer and one AI still think at some depth).
+  const set = (next: { where?: string; agent?: string; effort?: string }) => A.setSettings({ newTasks: { ...(next.where ? { where: next.where } : {}), ...(next.agent ? { agent: next.agent as never } : {}), ...(next.effort ? { effort: next.effort } : {}) } });
   const pickWhere = (v: string) => {
     if (v === (nt.where ?? "")) return;
     const c = comps.find((d) => idOf(d) === v);
     // Moving the default to a computer that doesn't have the chosen AI clears it (D690, #276):
     // a pin that can't run there would only fall back at the task.
     const kept = !!nt.agent && agentsOn(c).includes(nt.agent);
-    set({ ...nt, where: v || undefined, ...(kept ? { agent: nt.agent } : {}) });
+    set({ ...nt, where: v || undefined, agent: kept ? nt.agent : undefined });
     const said = c ? t("said.newtasks.where", c.name) : t("said.newtasks.where.auto", name);
     say("newtasks", nt.agent && !kept ? `${said} ${t("said.newtasks.who.dropped", harnessName(nt.agent), c?.name ?? "")}` : said);
   };
@@ -455,6 +459,12 @@ export function NewTasksSection() {
     whoPicked = v;
     say("newtasks", v ? t("said.newtasks.who", harnessName(v)) : t("said.newtasks.who.auto", name));
   };
+  const pickEffort = (v: string) => {
+    if (v === (nt.effort ?? "")) return;
+    set({ ...nt, effort: v || undefined });
+    say("newtasks", v ? t("said.newtasks.effort", t(`effort.${v}`)) : t("said.newtasks.effort.default"));
+  };
+  const effortOpts = [{ v: "", label: t("newtasks.effort.default") }, ...NEW_TASK_EFFORTS.map((e) => ({ v: e, label: t(`effort.${e}`) }))];
   const whereOpts = [{ v: "", label: t("newtasks.auto") }, ...comps.map((d) => ({ v: idOf(d), label: d.name }))];
   const whoOpts = [{ v: "", label: t("newtasks.auto") }, ...agents.map((h) => ({ v: h, label: harnessName(h) }))];
   const control = (label: string, value: string, options: { v: string; label: string }[], onPick: (v: string) => void) =>
@@ -477,6 +487,9 @@ export function NewTasksSection() {
           {control(t("newtasks.who"), nt.agent ?? "", whoOpts, pickWho)}
         </GRow>
       )}
+      <GRow title={t("newtasks.effort")} line={nt.effort ? t("newtasks.effort.line.on", t(`effort.${nt.effort}`)) : t("newtasks.effort.line.default")}>
+        {control(t("newtasks.effort"), nt.effort ?? "", effortOpts, pickEffort)}
+      </GRow>
       <GFoot note={t("newtasks.foot")} />
       <Said k="newtasks" />
     </>
@@ -495,6 +508,7 @@ export function newTasksState(): string {
     if (c) parts.push(c.name);
   }
   if (nt.agent) parts.push(harnessName(nt.agent));
+  if (nt.effort) parts.push(t("newtasks.effort.state", t(`effort.${nt.effort}`)));
   // Settings sweep 2 (D291): where and who are two facts, one per line, never joined with 、.
   return parts.length ? parts.join("\n") : t("newtasks.state.auto");
 }
@@ -659,6 +673,57 @@ function RecordsRows() {
   );
 }
 
+/** D965: 按你说过的答 / Answered as you said: the person's own switch, on by default. */
+function StandInRow() {
+  const s = A.settings;
+  if (!s) return null;
+  return (
+    <GRow cls="standin-row" title={t("standin.row")} line={t("standin.row.line")}>
+      <Switch label={t("standin.row")} on={!s.standIn?.off} onChange={(v) => (A.setSettings({ standIn: v ? {} : { off: true } }), say("trust", t(v ? "said.standin.on" : "said.standin.off")))} />
+    </GRow>
+  );
+}
+
+/**
+ * D967: 你交给它的 / What you've handed it: each kind of question the stand-in has met, its rung in
+ * plain words, its record, and the person's two taps: 以后这类我直接答 (only once its record earned
+ * the offer) and 降一级.
+ */
+function StandInKinds() {
+  const s = A.settings;
+  if (!s || s.standIn?.off) return null;
+  const ks = A.standInKinds;
+  return (
+    <div class="trust own standin-kinds" id="standin-kinds">
+      <b>{t("standin.kinds.title")}</b>
+      {!ks.length ? (
+        <small>{t("standin.kinds.empty")}</small>
+      ) : (
+        <ul>
+          {ks.map((k) => (
+            <li key={k.kind}>
+              <span class="grow">
+                <span>{k.kind}</span>
+                <small>{t(`standin.rung.${k.rung}`)}</small>
+                {k.answered > 0 && <small>{t("standin.kinds.answered", String(k.answered), String(k.takenBack))}</small>}
+                {k.matched + k.differed > 0 && <small>{t("standin.kinds.matched", String(k.matched + k.differed), String(k.matched))}</small>}
+                {k.capped && <small>{t("standin.kinds.capped")}</small>}
+                {k.offer && k.examples[0] && <small>{t("standin.kinds.example", k.examples[0].would, k.examples[0].said)}</small>}
+                {((k.offer && !k.capped) || k.rung > 0) && (
+                  <span class="kind-acts">
+                    {k.offer && !k.capped && <Btn kind="secondary" size="sm" label={t(k.rung === 0 ? "standin.kinds.offer.0" : "standin.kinds.offer")} about={k.kind} onClick={() => A.standInMove(k.kind, "up")} />}
+                    {k.rung > 0 && <Btn kind="text" size="sm" flush label={t("standin.kinds.down")} about={k.kind} onClick={() => A.standInMove(k.kind, "down")} />}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** D413: 不用问我的 / Without asking, inside 要不要先问: what the person said may go without asking, each with 收回. */
 function StandingList() {
   const xs = A.standing;
@@ -790,6 +855,8 @@ function TrustRows() {
         {list("partner.trust.asks", "partner.trust.asks", "asks")}
         <StandingList />
       </div>
+      <StandInRow />
+      <StandInKinds />
       <Said k="trust" />
     </>
   );
@@ -854,6 +921,18 @@ export function MoreTier(p: { peers?: boolean }) {
             <HandoffRows />
           </div>
         )}
+        {/* D1022: 小判断交给 / Quick calls go to: which model reads the small calls (whom a DM is for, an @ for
+            an Auto, a thread's yes), wherever they are made (a chat app linked, or several partners). */}
+        {A.settings?.decide?.offered && (
+          <>
+            <OpenRow tile={undefined} end title={t("decide.row")} line={decideState()} open={isOpen("decide")} onClick={() => toggle("decide")} />
+            {isOpen("decide") && (
+              <div class="g-block">
+                <DecideRows />
+              </div>
+            )}
+          </>
+        )}
         <OpenRow tile={undefined} end title={t("records.title")} line={recordsLine} open={isOpen("records")} onClick={() => toggle("records")} />
         {isOpen("records") && (
           <div class="g-block">
@@ -880,4 +959,15 @@ export function MoreTier(p: { peers?: boolean }) {
       </Group>
     </section>
   );
+}
+
+/** D1071 (#781): what a routing or placement rule really covers: its kinds of work, the words a task
+ *  must mention and the computer it names, in one plain sentence. A notice rule has none (""). */
+export function ruleCovers(r: RuleView): string {
+  if (!r.harness && !r.where) return "";
+  const parts: string[] = [];
+  if (r.kinds?.length) parts.push(t("rule.covers.kinds", r.kinds.map((k) => t(`rule.kind.${k}`)).join(t("rule.covers.sep"))));
+  if (r.match.length) parts.push(t("rule.covers.words", r.match.map((w) => t("rule.covers.word", w)).join(t("rule.covers.wsep"))));
+  const line = t(r.never ? "rule.covers.never" : "rule.covers", parts.join(t("rule.covers.and")) || t("rule.covers.all"));
+  return r.device ? line + t("rule.covers.on", r.device) : line;
 }

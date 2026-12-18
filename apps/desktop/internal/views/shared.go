@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 
 	"github.com/egoist/mygo/ui"
@@ -777,4 +778,118 @@ func (a *App) othersStack(c *ui.Context) {
 	if b.Clicked() {
 		a.setRail("")
 	}
+}
+
+// reorderState is one list's drag (D975): the row held, how far it has moved, the
+// slot it would land in, and an epoch that starts the rows' parting afresh after each drop.
+type reorderState struct {
+	id       string
+	dy       float32
+	lifted   bool
+	from     int
+	over     int
+	epoch    int
+	dropTo   int
+	dropping bool
+}
+
+// reorderDrag (D975, D161) is a row of a list the person orders by dragging it:
+// the web's twin is controls.tsx DragGrip with partner-drag.ts useReorder. A press that moves 6
+// points lifts the row onto the floating clay under the pointer; the rows it passes part on
+// Snappy; the drop is kept in st until the list is drawn (reorderDone), so one frame never shows
+// half the rows moved. ⌥↑ and ⌥↓ on the focused row move it one place (move). It returns whether
+// this press was a drag, so the row's click is not also a switch.
+func (a *App) reorderDrag(c *ui.Context, row ui.Element, st *reorderState, id string, i, n int, step float32, move func(to int)) (dragged bool) {
+	t := a.T
+	switch {
+	case row.Shortcut(ui.Alt, ui.KeyUp) && i > 0:
+		move(i - 1)
+	case row.Shortcut(ui.Alt, ui.KeyDown) && i < n-1:
+		move(i + 1)
+	}
+	_, dy, held := row.Dragged()
+	if held && st.id == "" && !st.dropping && n > 1 {
+		st.id, st.dy, st.lifted, st.from, st.over = id, 0, false, i, i
+	}
+	if st.id == id {
+		if held {
+			st.dy += dy
+			if !st.lifted && (st.dy >= 6 || st.dy <= -6) {
+				st.lifted = true
+			}
+			lo, hi := -float32(i)*step-12, float32(n-1-i)*step+12
+			st.dy = max(lo, min(hi, st.dy))
+			st.over = max(0, min(n-1, i+int(math.Round(float64(st.dy/step)))))
+		} else if !st.dropping {
+			st.dropping, st.dropTo = true, st.over
+		}
+		if st.lifted {
+			row.Translate(0, st.dy).ZIndex(5).Cursor(ui.CursorGrabbing).Background(t.Surface).
+				Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color)
+		}
+		return st.lifted
+	}
+	target := float32(0)
+	if st.id != "" && st.lifted {
+		switch {
+		case st.from < st.over && i > st.from && i <= st.over:
+			target = -step
+		case st.from > st.over && i >= st.over && i < st.from:
+			target = step
+		}
+	}
+	key := fmt.Sprintf("part%d", st.epoch)
+	var off float32
+	if c.Preferences().ReduceMotion {
+		off = row.Jump(key, target)
+	} else {
+		off = row.AnimateTo(key, target, t.Snappy)
+	}
+	if off != 0 {
+		row.Translate(0, off)
+	}
+	return false
+}
+
+// reorderDone ends a drop once the whole list was drawn with it (reorderDrag): the row lands where
+// it was let go, and the rows' parting starts over for the next drag.
+func reorderDone(st *reorderState, move func(id string, to int)) {
+	if !st.dropping {
+		return
+	}
+	id, lifted, from, to := st.id, st.lifted, st.from, st.dropTo
+	*st = reorderState{epoch: st.epoch + 1}
+	if lifted && to != from {
+		move(id, to)
+	}
+}
+
+// previewOrder is where each row stands while one is dragged: the list as it would be dropped now.
+func (st *reorderState) previewOrder(ids []string) []string {
+	if st.id == "" || !st.lifted || st.from == st.over {
+		return ids
+	}
+	return protocol.MovePartnerID(ids, st.id, st.over)
+}
+
+// partnerChip (shared) is a small sunken chip with a partner's stone and a
+// few words, on the right under or over the person's words: who passed them on
+// (D486) or who has them now. With a look it is one action (show that
+// partner) and says whether it was pressed; with none it is only words.
+func (a *App) partnerChip(c *ui.Context, key, look, words string) bool {
+	t := a.T
+	b := ui.Row(c.Key(key)).Gap(6).AlignItems(ui.Center).Padding(2, t.S2).Radius(999).Background(t.Sunken).Label(words)
+	if look != "" {
+		b.Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable()
+		if b.Hovered() {
+			b.Background(t.SurfaceRaised)
+		}
+	}
+	b.Children(func() {
+		if look != "" {
+			a.stone(c, "st", look, 14)
+		}
+		uiText(c, keepWords(autospace(words))).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).SingleLine()
+	})
+	return look != "" && b.Clicked()
 }

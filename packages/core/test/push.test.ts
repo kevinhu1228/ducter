@@ -168,6 +168,11 @@ describe("push copy", () => {
     expect(defaultLine(d, "zh", now)).toBe("30 分钟后你没回，我就按「rebase」办，之后还能改回来。");
     expect(defaultLine(d, "en", now)).toBe("If you don't answer, in 30 min I'll go with “rebase”. It can be undone.");
     expect(defaultLine({ ...d, reversible: false }, "zh", now)).toBe("你说好，我再做。");
+    // D984: an older home's outward Go no look read, or one with findings open, never counts down.
+    const pr = { ...d, question: "现在把分支推上去并开 PR 吗？", goLabel: "推上去并开 PR" };
+    expect(defaultLine(pr, "zh", now)).toBe(defaultLine({ ...d, defaultOption: "hold" }, "zh", now));
+    expect(defaultLine({ ...d, look: { by: "codex", left: ["还漏了一处"] } }, "en", now)).toBe(defaultLine({ ...d, defaultOption: "hold" }, "en", now));
+    expect(defaultLine({ ...pr, look: { by: "codex", left: [] } }, "zh", now)).toBe("30 分钟后你没回，我就按「推上去并开 PR」办，之后还能改回来。");
     const m = decisionMessage(d, { persona: "Ducter", task: "修 fix-ci", locale: "zh", platform: "android", now });
     expect(m.title).toBe("修 fix-ci");
     // D493: the default quotes the Go button as the push shows it (iOS shows none: the option itself).
@@ -212,7 +217,7 @@ describe("quiet hours", () => {
 });
 
 describe("the pusher", () => {
-  async function setup(o: { start?: string; channelUp?: (via: string) => boolean; conversationOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined; partnerOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined } = {}) {
+  async function setup(o: { start?: string; channelUp?: (via: string) => boolean; conversationOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined; partnerOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined; roundOf?: (taskId: string) => boolean } = {}) {
     const t = tempDir();
     const clock = new FakeClock(Date.parse(o.start ?? "2026-11-09T04:00:00Z")); // 12:00 Shanghai
     const log = openLog({ path: `${t.dir}/d.db`, persona: "default", clock });
@@ -233,6 +238,7 @@ describe("the pusher", () => {
         ...(o.channelUp ? { channelUp: o.channelUp } : {}),
         ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}),
         ...(o.partnerOf ? { partnerOf: o.partnerOf } : {}),
+        ...(o.roundOf ? { roundOf: o.roundOf } : {}),
       });
     const pusher = make();
     const restart = () => {
@@ -292,6 +298,34 @@ describe("the pusher", () => {
     expect(s.sent.length).toBe(1);
   });
 
+  test("D59: coalescing never holds a question past its own default; one that waits for the person still waits", async () => {
+    const s = await setup();
+    s.store.subscribe(s.sub);
+    decision(s.log, "d1");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    // Inside the 15-minute window: a question with no default of its own waits for the window.
+    decision(s.log, "d2");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    // One whose default goes in 5 minutes goes now, and d2 rides with it (a Go that stays at home:
+    // an outward one no look read never goes by itself, D984).
+    const at = new Date(s.clock.now() + 5 * 60_000).toISOString();
+    s.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d3", taskId: "t1", question: "要再跑一轮测试吗？", goLabel: "再跑一轮", defaultOption: "go", defaultAt: at, reversible: true } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
+    expect(JSON.parse(await decrypt(s.sent[1]!.body, s.r)).body).toContain("2");
+    // A default past the window's end changes nothing: it waits like any other.
+    const later = new Date(s.clock.now() + 60 * 60_000).toISOString();
+    s.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d4", taskId: "t1", question: "要发布吗？", goLabel: "发布", defaultOption: "go", defaultAt: later, reversible: true } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
+  });
+
   test("#407: reading one partner's conversation never marks another's unseen question seen", async () => {
     const s = await setup();
     s.store.subscribe(s.sub);
@@ -320,6 +354,32 @@ describe("the pusher", () => {
     s.clock.advance(31_000);
     await s.pusher.idle();
     expect(s.sent.length).toBe(1);
+  });
+
+  test("D1031 (#736): an Auto's round opens the conversation where the partner said it, with its line", async () => {
+    const s = await setup({
+      conversationOf: (e) => (e.stream === "task:r2" ? "channel:p2" : undefined),
+      partnerOf: (e) => (e.stream === "task:r2" ? "小家" : "Ducter"),
+      roundOf: (id) => id.startsWith("r"),
+    });
+    s.store.subscribe(s.sub);
+    s.store.setSettings({ done: true });
+    s.log.append({ stream: "task:r2", origin: "system", kind: "task_state", body: { taskId: "r2", attention: "done", residency: "warm" } });
+    s.log.append({ stream: "channel:p2", origin: "partner", kind: "ai_msg", body: { text: "今天的账单都对上了，有一笔 ¥38 的重复扣款，我记下了。", aboutTask: "r2" } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(JSON.parse(await decrypt(s.sent[0]!.body, s.r))).toMatchObject({ body: "今天的账单都对上了，有一笔 ¥38 的重复扣款，我记下了。", url: "app#p=p2/" });
+    // A task handed over keeps its own page.
+    s.log.append({ stream: "task:t1", origin: "system", kind: "task_state", body: { taskId: "t1", attention: "done", residency: "warm" } });
+    s.clock.advance(61 * 60_000);
+    await s.pusher.idle();
+    expect(JSON.parse(await decrypt(s.sent[1]!.body, s.r))).toMatchObject({ url: "app#task=t1" });
+  });
+
+  test("D1031 (#736): a batch of one partner's rounds opens its conversation; a mixed batch, Tasks", () => {
+    expect(doneBatchMessage(["早报", "账单"], { persona: "Ducter", locale: "zh", rounds: {} }).url).toBe("app");
+    expect(doneBatchMessage(["早报", "账单"], { persona: "小家", locale: "zh", rounds: { pid: "p2" } }).url).toBe("app#p=p2/");
+    expect(doneBatchMessage(["早报", "修 CI"], { persona: "Ducter", locale: "zh" }).url).toBe("app#onhand");
   });
 
   test("D497: another partner's task, done, links to that partner first; the default's task links as before", async () => {

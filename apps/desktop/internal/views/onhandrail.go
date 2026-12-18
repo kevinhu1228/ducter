@@ -10,7 +10,6 @@ package views
 
 import (
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -29,9 +28,48 @@ const (
 	handover  = 560 * time.Millisecond
 )
 
-// railWidth is the rail at a window w wide: 22% of it, 300 to 340.
-func railWidth(w float32) float32 {
-	return float32(math.Round(float64(min(max(w*0.22, 300), 340))))
+// railWidth is the sidebar beside a task (D966: the same column as on the overview).
+func railWidth(w float32) float32 { return sidebarWidth(w) }
+
+// sidebarSheet is the sidebar where the window is too narrow for it beside the page (D1026): the
+// same column, as a sheet from the left edge under the title bar. Escape, a click beside it or
+// opening what it lists puts it away; ⌃⌘S and the bar's 任务栏 bring it.
+func (a *App) sidebarSheet(c *ui.Context, w float32, on bool) {
+	sb := &a.oh.sb
+	if !on {
+		sb.overAt = ""
+		return
+	}
+	here := fmt.Sprintf("%d:%s", a.Route, a.TaskID)
+	if sb.overAt != "" && sb.overAt != here {
+		sb.shown, sb.overAt = false, "" // a row opened something: the sheet has done its work
+		return
+	}
+	sb.overAt = here
+	t := a.T
+	_, h := c.Size()
+	sw := min(a.sideW(w), w-t.S7)
+	a.dialogBase(c, &sb.shown, func(back, panel ui.Element) {
+		back.Background(t.Scrim).AlignItems(ui.Start).Justify(ui.Start).Padding(sheetTop(c), 0, 0, 0)
+		panel.Width(sw).Height(max(240, h-sheetTop(c))).Background(t.BgDeep).Radius(0, t.RadiusXL, 0, 0).BorderWidth(0, 1, 0, 0).BorderColor(t.Line2).
+			Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color).Label(a.L.T("sidebar"))
+		sb.over = true
+		a.sidebar(c, sw-1, true)
+		sb.over = false
+	})
+}
+
+// sidePanes is panes with the person's ⌃⌘S: the sidebar folded where it would
+// show, or shown where the width folds it.
+func (a *App) sidePanes(w float32, bench bool) (rail, benchOn bool) {
+	rail, benchOn = panes(w, bench)
+	switch {
+	case rail && a.oh.sb.hidden:
+		rail = false
+	case !rail && a.oh.sb.shown && w >= 900 && !benchOn:
+		rail = true
+	}
+	return
 }
 
 // panes says which of the rail and the workbench stand beside the task at
@@ -204,15 +242,7 @@ func backOut(x float32) float32 {
 // railOrder is the tasks in the rail's order (what ⌘⇧] walks), whether
 // the rail is drawn or not.
 func (a *App) railOrder() []string {
-	b := a.S.Board()
-	b = lensBoard(b, a.currentLens(a.lensGroups(b))) // D261: the lens holds beside a task
-	var out []string
-	for _, l := range []store.Lane{store.LaneNeedsYou, store.LaneWorking, store.LaneWaiting, store.LaneDone} {
-		for _, x := range b.Lanes[l] {
-			out = append(out, x.ID)
-		}
-	}
-	return out
+	return a.sidebarOrder() // D966: ⌘⇧] ⌘⇧[ and ⌃1–⌃9 in the sidebar's order
 }
 
 // WalkTask opens the next (by 1) or the previous (by -1) task in the
@@ -288,43 +318,7 @@ func (a *App) benchOpenable(task *store.Task) bool {
 // on the deeper ground; what needs you is a row here (its answer is in
 // the task beside it).
 func (a *App) onHandRail(c *ui.Context, w float32) {
-	t := a.T
-	b := a.S.Board()
-	// D261: the rail is the board narrowed by the same lens; its head says
-	// which, and goes back to the board.
-	groups := a.lensGroups(b)
-	lens := a.currentLens(groups)
-	b = lensBoard(b, lens)
-	ui.Column(c.Key("rail-in")).Width(w).Grow(1).MinHeight(0).Background(t.BgDeep).Label(a.L.T("nav.onhand")).Children(func() {
-		if lensOn(groups) {
-			name := a.L.T("onhand.lens.all")
-			if lens != "" {
-				name = a.lensName(lens)
-			}
-			ui.Row(c.Key("rail-lens")).Padding(t.S4, t.S4, 0, t.S4).Gap(t.S2).AlignItems(ui.Center).Children(func() {
-				h := ui.Row(c.Key("lens-back")).Gap(t.S1).AlignItems(ui.Center).Cursor(ui.CursorPointer).Role(ui.RoleButton).
-					Label(spoken(a.L, a.L.T("onhand.lens"), name)).Focusable().MinWidth(0).Shrink(1)
-				ink := t.InkSoft
-				if h.Hovered() {
-					ink = t.Ink
-				}
-				h.Children(func() {
-					uiText(c, name).FontSize(t.MD).FontWeight(800).TextColor(ink).SingleLine().MinWidth(0).AccessHidden(true)
-				})
-				if h.Clicked() {
-					a.Route = RouteOnHand
-				}
-			})
-		}
-		ui.Scroll(c.Key("rail-scroll")).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Gap(t.S3).Padding(t.S3, t.S2, t.S6, t.S2).Children(func() {
-				prev := a.oh.room
-				a.oh.room = "rail"
-				a.onHandList(c, b)
-				a.oh.room = prev
-			})
-		})
-	})
+	a.sidebar(c, w, true) // D966: the one sidebar, the same as beside the board
 }
 
 // foldMark is a folded group's one mark: the face of its most urgent
@@ -362,6 +356,27 @@ func (a *App) foldMark(tasks []*store.Task) (st rowMark, of *store.Task, words s
 	return st, of, spoken(a.L, parts...)
 }
 
+// ToggleSidebar shows or folds the sidebar (⌃⌘S, the bar's 任务栏), on this Mac.
+func (a *App) ToggleSidebar() {
+	w := a.winW
+	if w <= 0 {
+		w = 1280
+	}
+	if a.oh.sb.shown && a.oh.sb.overAt != "" {
+		a.oh.sb.shown = false // D1026: the sheet over a narrow window goes as it came
+		return
+	}
+	shown := sidebarOn(w)
+	if a.Route == RouteTask {
+		if task := a.S.Task(a.TaskID); task != nil {
+			shown, _ = a.sidePanes(w, a.benchShown(task))
+		}
+	} else if a.oh.sb.hidden {
+		shown = false
+	}
+	a.oh.sb.hidden, a.oh.sb.shown = shown, !shown
+}
+
 // railKeys: ⌘⇧] and ⌘⇧[ walk the tasks from anywhere, the composer
 // included; j and k too when no field has the keys.
 func (a *App) railKeys(c *ui.Context) {
@@ -369,6 +384,8 @@ func (a *App) railKeys(c *ui.Context) {
 		return
 	}
 	switch {
+	case c.Shortcut(ui.Ctrl|ui.Cmd, ui.KeyS):
+		a.ToggleSidebar() // D966
 	case c.Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketRight):
 		a.WalkTask(1)
 	case c.Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketLeft):

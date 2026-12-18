@@ -10,6 +10,16 @@
 import { createWriteStream, renameSync, rmSync } from "node:fs";
 import type { DownloadOpts, DownloadResult } from "./update.ts";
 
+/** A write stream's next drain (or its error), its two listeners removed again whichever comes. */
+export function drained(out: { once(e: string, f: (...a: any[]) => void): unknown; off(e: string, f: (...a: any[]) => void): unknown }): Promise<void> {
+  return new Promise<void>((res, rej) => {
+    const ok = () => (out.off("error", bad), res());
+    const bad = (err: Error) => (out.off("drain", ok), rej(err));
+    out.once("drain", ok);
+    out.once("error", bad);
+  });
+}
+
 const DEFAULT_WHOLE_MS = 30 * 60_000;
 const DEFAULT_STALL_MS = 120_000;
 
@@ -156,7 +166,9 @@ export async function downloadFile(url: string, file: string, o: DownloadOpts = 
           if (done) break;
           arm();
           got += value.byteLength;
-          if (!out.write(value)) await Promise.race([new Promise<void>((res, rej) => (out.once("drain", res), out.once("error", rej))), aborted]);
+          // research/316: each wait takes its listeners back, whichever way it ends (a once("error")
+          // left behind per wait was the worker log's "11 error listeners added to [WriteStream]").
+          if (!out.write(value)) await Promise.race([drained(out), aborted]);
           o.onBytes?.(got, total);
           // D699: tests drive this with a fake clock; production has the timer above too.
           if (wholeMs > 0 && now() - started >= wholeMs) {

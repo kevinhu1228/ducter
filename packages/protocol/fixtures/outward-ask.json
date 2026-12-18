@@ -1,0 +1,60 @@
+{
+  "about": "D984: the words of a card whose Go would reach other people. Read by packages/protocol/test/outward-ask.test.ts and apps/desktop/internal/store/outward_ask_test.go, so the TypeScript predicate and its Go port can never disagree.",
+  "cases": [
+    {
+      "question": "现在把分支推上去并开 PR 吗？",
+      "goLabel": "推上去并开 PR",
+      "outward": true
+    },
+    {
+      "question": "现在把分支推上去吗？",
+      "goLabel": "推上去",
+      "outward": true
+    },
+    {
+      "question": "要我把评审意见贴到 PR 上吗？",
+      "goLabel": "发出去",
+      "outward": true
+    },
+    {
+      "question": "要把它合进 main 吗？",
+      "goLabel": "合进去",
+      "outward": true
+    },
+    {
+      "question": "要回复这条 Issue 吗？",
+      "goLabel": "回复",
+      "outward": true
+    },
+    {
+      "question": "Post the reply to the issue?",
+      "goLabel": "Send it",
+      "outward": true
+    },
+    {
+      "question": "Open a draft PR for this?",
+      "goLabel": "Open it",
+      "outward": true
+    },
+    {
+      "question": "要现在再跑一轮吗？",
+      "goLabel": "现在跑",
+      "outward": false
+    },
+    {
+      "question": "要现在再跑一轮吗？",
+      "goLabel": "继续",
+      "outward": false
+    },
+    {
+      "question": "把这条旧分支关掉？",
+      "goLabel": "关掉",
+      "outward": false
+    },
+    {
+      "question": "要改用另一个模型吗？",
+      "goLabel": "换",
+      "outward": false
+    }
+  ]
+}

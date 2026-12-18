@@ -66,6 +66,8 @@ func agentAppName(harness string) string {
 		return "OpenCode"
 	case "dim":
 		return "Dim"
+	case "bub":
+		return "Bub"
 	}
 	return "Codex"
 }

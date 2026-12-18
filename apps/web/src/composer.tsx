@@ -16,7 +16,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { mentionAt, placeToken, refPieces, refSpans, slashAt, tokenOf, type MentionItem, type Ref, type RefKind, type SlashEntry } from "@ducter/protocol";
 import { A } from "./app.ts";
-import { autoTextHeight } from "./composer-height.ts";
+import { autoTextHeight, mayShrink, wordsHeight } from "./composer-height.ts";
 import { canMeasure, dropsAt, measureFit } from "./composer-fit.ts";
 import { KeyCaps, KeyHint } from "./controls.tsx";
 import { harnessName } from "./format.ts";
@@ -68,44 +68,67 @@ export function AutoText(p: { value: string; onInput: (v: string) => void; place
   const choices = typeof p.placeholder === "string" ? [p.placeholder] : p.placeholder;
   const [ph, setPh] = useState(choices[0] ?? "");
   const phKey = choices.join("\n");
+  // #528: the box grows with the words and shrinks only when they got shorter (mayShrink): an
+  // IME's tentative text (Pinyin, a voice draft) is wider than what it commits, and every
+  // grow-then-shrink bounced the conversation standing on the composer. `base` is the words before
+  // the IME began (kept across an IME's isComposing:false inputs until its compositionend);
+  // `typed` the words the box last reported, so words set from outside (sent, a draft) just fit.
   const composing = useRef(false);
+  const inSession = useRef(false);
+  const base = useRef<string | undefined>(undefined);
+  const typed = useRef(p.value);
+  const shrink = useRef(true);
   const heldHeight = useRef(0);
-  const fitHeight = useRef(0);
-  const resize = () => {
+  const resize = (v = p.value) => {
     const el = ref.current;
     if (!el) return;
-    if (!p.value) {
+    if (!v) {
       composing.current = false;
+      inSession.current = false;
+      base.current = undefined;
       heldHeight.current = 0;
     }
+    const outside = v !== typed.current;
+    if (outside) typed.current = v;
     const cs = getComputedStyle(el);
     const lh = parseFloat(cs.lineHeight) || scaledRow(23);
     const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     const cap = Math.round(lh * (p.lines ?? WORDS_LINES) + pad);
-    el.style.height = "auto";
-    const want = el.scrollHeight;
-    fitHeight.current = Math.min(want, cap);
-    const height = autoTextHeight(want, cap, heldHeight.current, composing.current);
-    heldHeight.current = composing.current ? height : 0;
-    el.style.height = `${height}px`;
+    const want = wordsHeight(el, cs);
+    const hold = composing.current || (!outside && !shrink.current);
+    const height = autoTextHeight(want, cap, heldHeight.current, hold);
+    heldHeight.current = height;
+    if (el.style.height !== `${height}px`) el.style.height = `${height}px`;
     // It scrolls inside only at its cap: no scrollbar flashing in while it grows.
     el.style.overflowY = want > cap + 1 ? "auto" : "hidden";
   };
-  useLayoutEffect(resize, [p.value]);
-  const settleComposition = () => {
+  useLayoutEffect(() => resize(), [p.value]);
+  // The listeners below are added once: they reach this render's measure through a ref.
+  const live = useRef(resize);
+  live.current = resize;
+  const begin = (before: string) => {
+    composing.current = true;
+    base.current ??= before;
+  };
+  // The IME is done: the box shrinks only if the words are now shorter than before it began. On
+  // leaving the box (the keyboard going down moves everything anyway) it fits its words again.
+  const settleComposition = (leaving?: unknown) => {
+    const el = ref.current;
+    const was = base.current;
     composing.current = false;
-    heldHeight.current = 0;
-    // The last input already measured the words. Do not clamp an ancestor by briefly resetting
-    // the textarea to auto when no further input event follows.
-    if (ref.current && fitHeight.current) ref.current.style.height = `${fitHeight.current}px`;
+    inSession.current = false;
+    base.current = undefined;
+    if (!el) return;
+    shrink.current = leaving === true || mayShrink(was ?? el.value, el.value);
+    live.current(el.value);
   };
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     // Preact registers onCompositionStart as a non-existent "CompositionStart" DOM event.
     const start = () => {
-      composing.current = true;
-      heldHeight.current = parseFloat(el.style.height) || 0;
+      inSession.current = true;
+      begin(el.value);
     };
     el.addEventListener("compositionstart", start);
     el.addEventListener("compositionend", settleComposition);
@@ -139,20 +162,23 @@ export function AutoText(p: { value: string; onInput: (v: string) => void; place
       {...p.aria}
       onInput={(e) => {
         const isComposing = (e as unknown as InputEvent).isComposing;
-        if (isComposing && !composing.current) {
-          composing.current = true;
-          heldHeight.current = parseFloat(ref.current?.style.height ?? "") || 0;
-        } else if (!isComposing) {
+        const v = (e.target as HTMLTextAreaElement).value;
+        if (isComposing) begin(typed.current);
+        else {
+          // Some Android IMEs send isComposing:false between the segments of one composition:
+          // measured against the words before it began, so a commit never shrinks the box.
           composing.current = false;
-          heldHeight.current = 0;
+          shrink.current = mayShrink(base.current ?? typed.current, v);
+          if (!inSession.current) base.current = undefined;
         }
-        p.onInput((e.target as HTMLTextAreaElement).value);
+        typed.current = v;
+        p.onInput(v);
         p.onCaret?.();
       }}
       onSelect={() => p.onCaret?.()}
       onClick={() => p.onCaret?.()}
       onBlur={() => {
-        settleComposition();
+        settleComposition(true);
         p.onCaret?.();
       }}
       onKeyDown={(e) => {

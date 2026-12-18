@@ -641,6 +641,9 @@ export function importText(t: T, r: AutoImportRow, plan: boolean): string {
       return t("auto.import.plain");
     case "elsewhere":
       return t("auto.import.elsewhere", { where: r.error ?? "" });
+    case "theirs":
+      // D1035: taken by no one while this Ducter can't tell who it runs for.
+      return r.error ? t("auto.import.whoUnknown") : t("auto.import.theirs", { owner: r.owner ?? "" });
     case "unreadable":
       return t("auto.import.unreadable", { error: r.error ?? "" });
   }

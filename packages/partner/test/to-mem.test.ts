@@ -308,7 +308,9 @@ describe("a fake-Mem round trip", () => {
     // Again: Mem keeps one thread under that id.
     await client.saveThread!(th);
     const args = (await Bun.file(argvLog).text()).trim().split("\n").map((l) => JSON.parse(l) as string[]);
-    expect(args[0]).toEqual(expect.arrayContaining(["t", "import", "-s", "ducter", `--id=${th.id}`, `--idempotency-key=${th.id}`, "--agent-id", "pebble-ducter"]));
+    expect(args[0]).toEqual(expect.arrayContaining(["t", "import", "-s", "ducter", `--id=${th.id}`, "--agent-id", "pebble-ducter"]));
+    // #766: nmem >= 0.10.135 refuses --idempotency-key without --expected-message-count.
+    expect(args[0].some((a: string) => a.startsWith("--idempotency-key"))).toBe(false);
     // Another tool searching (Claude Code's own `nmem t search`): it is there, said by its source.
     const p = Bun.spawnSync([bin, "--json", "t", "search", "-n", "5", "--", "0.1.164 周五"], { env });
     const found = JSON.parse(p.stdout.toString()).threads;

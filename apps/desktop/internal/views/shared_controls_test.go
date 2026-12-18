@@ -20,7 +20,8 @@ var sharedControls = map[string]bool{
 	// switches, choices and rows (shared.go, partner.go, settings.go)
 	"switchControl": true, "switchControlDisabled": true, "choices": true, "selectRow": true, "disclosureRow": true, "linkRow": true,
 	"dangerText": true, "moreButton": true, "candRow": true, "railTab": true, "sideLink": true,
-	"factPill": true, // D544: a task in rounds' line under the bar (shared.go)
+	"factPill":    true, // D544: a task in rounds' line under the bar (shared.go)
+	"partnerChip": true, // D486, D972: who passed the person's words on, who has them now (shared.go)
 	// the D161 pieces: the renamable name, coins, chips, the list's rows
 	"cardName": true, "coinTile": true, "socketTile": true, "abilityChip": true, "listRow": true, "trayToken": true,
 	// D166: an app a source can read, on the accounts card
@@ -45,6 +46,10 @@ var sharedControls = map[string]bool{
 	"sheetFold": true, "extraStep": true,
 	// D518: a step's number in a short numbered sequence
 	"stepNumber": true,
+	// D966: the sidebar's part head (its fold and its name) and its one-line row (sidebar.go)
+	"sidebarHead": true, "sidebarRow": true,
+	// D966: a find field's look that opens a find elsewhere (components.go)
+	"findOpener": true,
 	// D530: the opened task's steps: the work's head, a step's row, its object chip and its file chip
 	"workHead": true, "stepLine": true, "stepLineEnd": true, "stepChip": true, "fileChip": true,
 	// D677: the work's head with its counts; what Ducter told a task as one line; a restatement folded (taskresult.go)

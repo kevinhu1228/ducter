@@ -1,9 +1,10 @@
 #!/usr/bin/env bun
 // A FAKE `nmem` for D822 (the conversation's summaries in Nowledge Mem): threads in one JSON
 // file, so tests never write to the person's Mem. It implements only what the partner runs:
-//   t import --title= --id= -s <source> --idempotency-key= --messages=<json> [--agent-id <id>] [--space <s>]
+//   t import --title= --id= -s <source> --messages=<json> [--agent-id <id>] [--space <s>]
 //   t search -n <n> [--space <s>] -- <query>
-// The flags of `t import` are nmem 0.10.128's own (`nmem t import --help`, VERIFIED). Its answer
+// The flags of `t import` are nmem's own (`nmem t import --help`, VERIFIED on 0.10.139): like
+// nmem >= 0.10.135, --idempotency-key without --expected-message-count is refused (exit 2, #766). Its answer
 // shape is a GUESS ({ thread_id, created }); `t search` answers in the shape compactThreads reads
 // (threads[] with thread_id, title, source, last_activity, matched_messages[{ role, snippet }]),
 // which research/200 saw live. A second import with an id already there keeps one thread (Mem's
@@ -28,6 +29,10 @@ if (process.env.NMEM_FAKE_ARGV_LOG) appendFileSync(process.env.NMEM_FAKE_ARGV_LO
 const file = process.env.NMEM_FAKE_THREADS;
 if (!file) {
   console.error("NMEM_FAKE_THREADS is not set");
+  process.exit(2);
+}
+if (argv.some((a) => a.startsWith("--idempotency-key")) && !argv.some((a) => a.startsWith("--expected-message-count"))) {
+  console.log(JSON.stringify({ error: "bad_arguments", invalid_arg: "--expected-message-count <EXPECTED_MESSAGE_COUNT>" }));
   process.exit(2);
 }
 const load = (): Thread[] => (existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Thread[]) : []);

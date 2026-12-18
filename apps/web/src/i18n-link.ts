@@ -6,6 +6,9 @@
 export const linkWords: { zh: Record<string, string>; en: Record<string, string> } = {
   zh: {
     "conn.reconnecting": "正在重新连上 %s…",
+    // D1057: the home said it is restarting (the Mac's words).
+    "conn.restarting": "%s 上的 Ducter 正在重启，马上回来",
+    "conn.restarting.local": "Ducter 正在重启，马上回来",
     "conn.offline": "连不上 %s，正在重试",
     "conn.lost.title": "连不上 %s 上的 Ducter",
     "conn.lost.body": "%s 开着吗？网络通吗？这里会一直自己重试，一连上就接着来，什么都不会丢。",
@@ -25,6 +28,8 @@ export const linkWords: { zh: Record<string, string>; en: Record<string, string>
   },
   en: {
     "conn.reconnecting": "Reconnecting to %s…",
+    "conn.restarting": "Ducter on %s is restarting, back in a moment",
+    "conn.restarting.local": "Ducter is restarting, back in a moment",
     "conn.offline": "Can't reach %s, retrying",
     "conn.lost.title": "Can't reach your Ducter on %s",
     "conn.lost.body": "Is %s on, and is the network up? This keeps trying by itself and carries on the moment it's back. Nothing is lost.",
