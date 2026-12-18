@@ -5392,7 +5392,6 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
 - **D1028 phase 3: a new ask opens a new task.** The partner opens a new task for an unrelated new ask instead of continuing an Auto's item task (persona; D175 eval). Trigger: phase 2 merged.
 - **D1029 next: every setting on the Auto.** What it may touch (D1027), where it runs (D1025) and pushing live on the Auto, never on its wake. Trigger: the next Auto settings change.
 - **A task blocked with nothing awaited and nobody asked.** The author's board on 2026-12-14 showed Babysitter items "停了 5 小时，没说在等什么". Before building a guard (needs_you with its question), find on hel's Log which turn ended blocked with no waiter and no ask, and why D473's ladder didn't climb. Trigger: the next such row.
-- **D1032: every partner makes its own small apps; one Your apps.** `partnerView.apps` scoped to the partner, `ws.ts`'s list/open/rename/ask by the app's maker, `ducter.ask` to the maker's conversation, being-changed and kept-current by the maker (issue #739). Trigger: #736 shipped.
 - **D1043 next: a loop asks its real question, never "end it?".** A loop with no progress for many rounds says what it waits for (a maintainer's answer on the PR, a conflict) and asks that, with "stop" as one option. Trigger: the next standing-work change.
 - **D1044 next: mini apps.** A read's result shown with its age on the app's own line; an app's reads listed in its 「⋯」 with a way to take the Go back; a `mem` read across the person's Spaces. Trigger: the first person who makes a board.
 

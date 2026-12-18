@@ -40,7 +40,7 @@ func (a *App) appStateWords(m *protocol.AppMeta) (string, bool) {
 	}
 	switch m.StateOf() {
 	case "changing":
-		return a.L.T("app.live.changing", a.appsPartner()), false
+		return a.L.T("app.live.changing", a.ownerName(m.Persona)), false
 	case "broke":
 		return a.L.T("app.live.broke"), true
 	case "kept_failed":
@@ -87,7 +87,7 @@ func (a *App) appStateAction(m *protocol.AppMeta) (string, func()) {
 	}
 	switch m.StateOf() {
 	case "broke":
-		return a.L.T("app.live.fix", a.appsPartner()), say(a.L.T("app.live.fix.say", m.Name, m.Live.Broke.Text))
+		return a.L.T("app.live.fix", a.ownerName(m.Persona)), say(a.L.T("app.live.fix.say", m.Name, m.Live.Broke.Text))
 	case "old":
 		return a.L.T("app.live.renew"), say(a.L.T("app.live.renew.say", m.Name))
 	case "kept_failed":

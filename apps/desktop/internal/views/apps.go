@@ -42,9 +42,9 @@ func (a *App) appCard(c *ui.Context, key string, card *protocol.AppCard) {
 	case gone:
 		what = a.L.T("app.gone")
 	case card.Change == "removed": // brought back: on the shelf again
-		what = a.L.T("app.made", firstNonEmpty(a.S.PersonaName, "Ducter"))
+		what = a.L.T("app.made", a.ownerName(now.Persona))
 	case card.Change == "made":
-		what = a.L.T("app.made", firstNonEmpty(a.S.PersonaName, "Ducter"))
+		what = a.L.T("app.made", a.appCardMaker(now))
 	case card.Change == "data":
 		what = a.L.T("app.filled")
 	}
@@ -568,7 +568,7 @@ func (b *AppBridge) receive(f protocol.ServerFrame) {
 				ForApp *protocol.AppAnswer `json:"forApp"`
 			}
 			if json.Unmarshal(ev.Body, &d) == nil && d.ForApp != nil {
-				b.push(d.ForApp.ID, map[string]any{"ducterApp": d.ForApp.ID, "t": "answer", "ref": d.ForApp.Ask, "text": b.a.L.T("app.ask.go", firstNonEmpty(b.a.S.PersonaName, "Ducter"))})
+				b.push(d.ForApp.ID, map[string]any{"ducterApp": d.ForApp.ID, "t": "answer", "ref": d.ForApp.Ask, "text": b.a.L.T("app.ask.go", b.a.appCardMaker(b.a.appByID(d.ForApp.ID)))})
 			}
 			continue
 		}
@@ -606,4 +606,13 @@ func appLine(s string) string {
 		return appLineDot.ReplaceAllString(s, "，")
 	}
 	return appLineDotSpaced.ReplaceAllString(s, ", ")
+}
+
+// appCardMaker names the partner that made an app (D1032, #739): its asks and
+// changes go there; the default's when the app isn't on the shelf yet.
+func (a *App) appCardMaker(m *protocol.AppMeta) string {
+	if m == nil {
+		return firstNonEmpty(a.defaultName(), "Ducter")
+	}
+	return a.ownerName(m.Persona)
 }

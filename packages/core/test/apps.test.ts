@@ -147,3 +147,39 @@ test("the socket: the list after the welcome, open, a key reaching the other dev
   core.apps.remove(r.app.id);
   expect(core.made.query(core.persona.id, {}).items).toEqual([]);
 });
+
+test("D1032 (#739): one Your apps for the home; another partner's app, its ask and words typed in it go to that partner", async () => {
+  const t = tempDir();
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, partners: true });
+  stops.push(t.cleanup, () => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  const home = core.partners.add({ name: "小家" });
+  if (!home.ok) throw new Error(home.error);
+  const pid = home.partner.id;
+  const mine = core.apps.make(core.persona.id, { name: "北京出差花销", html: TRIP });
+  const theirs = core.apps.make(pid, { name: "家里的账单", html: "<h1>家里的账单</h1>" });
+  if (!mine.ok || !theirs.ok) throw new Error("make");
+  const a = await client(core);
+  const list = (await a.next((f) => f.t === "apps" && (f as { apps: unknown[] }).apps.length === 2)) as Extract<ServerFrame, { t: "apps" }>;
+  expect(list.apps.map((x) => x.persona).sort()).toEqual([core.persona.id, pid].sort());
+  a.send({ t: "app_open", id: theirs.app.id });
+  expect(((await a.next((f) => f.t === "app_open")) as { app: AppOpen }).app.doc).toContain("<h1>家里的账单</h1>");
+
+  const conv = `channel:${pid}`;
+  const last = (s: string) => core.log.read({ stream: s, kinds: ["user_msg"], limit: 5 }).at(-1)?.body as Bodies["user_msg"] | undefined;
+  a.send({ t: "app_ask", id: theirs.app.id, text: "这个月电费多少？", ref: "q1" });
+  for (let i = 0; i < 100 && !last(conv); i++) await Bun.sleep(10);
+  expect(last(conv)).toMatchObject({ text: "这个月电费多少？", app: { id: theirs.app.id, ask: "q1" } });
+  a.send({ t: "send", text: "加一列水费", clientId: "c1", app: theirs.app.id });
+  for (let i = 0; i < 100 && last(conv)?.text !== "加一列水费"; i++) await Bun.sleep(10);
+  expect(last(conv)).toMatchObject({ text: "加一列水费", app: { id: theirs.app.id, name: "家里的账单" } });
+  expect(last("channel")).toBeUndefined();
+
+  // Its partner removed: its apps stay on the shelf, the default's now (as its tasks are).
+  expect(core.removePartner(pid).ok).toBe(true);
+  expect(core.apps.get(theirs.app.id)?.persona).toBe(core.persona.id);
+  core.apps.answered(theirs.app.id, "q1");
+  a.send({ t: "app_ask", id: theirs.app.id, text: "还在吗", ref: "q9" });
+  for (let i = 0; i < 100 && last("channel")?.text !== "还在吗"; i++) await Bun.sleep(10);
+  expect(last("channel")).toMatchObject({ text: "还在吗", app: { id: theirs.app.id } });
+});

@@ -28,8 +28,10 @@ folds back into its button.
 
 ## Your mini apps
 
-Every mini app your partner made for you lives in **Your mini apps**: the **Mini apps** mark at the top of the
-screen (four little tiles), or ⌘K. Each tile shows a little picture of what the app is about (a
+Every mini app your partners made for you lives in **Your mini apps**: the **Mini apps** mark at the top of the
+screen (four little tiles), or ⌘K. With more than one partner, each one can make apps too, and they all
+share this one place; an app another partner made says so on its tile ("Made by Hearth"), and what you
+ask or say in it goes to the partner that made it. Each tile shows a little picture of what the app is about (a
 suitcase for a trip, a bottle for a baby's feeds), what's in the app right now, big ("2 costs, ¥1,698
 in all"), and one line about what it's doing:
 

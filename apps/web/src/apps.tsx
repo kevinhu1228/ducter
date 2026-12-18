@@ -195,7 +195,7 @@ export function onAppsFrame(f: ServerFrame): boolean {
     for (const e of f.events as LogEvent[]) {
       // An outward ask put on a Go card: the app is told it waits for the person's Go.
       const fa = e.kind === "decision" ? (e.body as Bodies["decision"]).forApp : undefined;
-      if (fa && AP.open?.id === fa.id && AP.open.asks.delete(fa.ask)) post({ t: "answer", ref: fa.ask, text: t("app.ask.go", A.defaultName() || "Ducter") });
+      if (fa && AP.open?.id === fa.id && AP.open.asks.delete(fa.ask)) post({ t: "answer", ref: fa.ask, text: t("app.ask.go", makerName(AP.list.find((a) => a.id === fa.id)?.persona)) });
       if (e.kind !== "ai_msg") continue;
       const b = e.body as Bodies["ai_msg"];
       const o = AP.open;
@@ -284,9 +284,12 @@ function sayAbout(m: AppMeta, text: string) {
   A.send({ t: "send", text, clientId: `p${Date.now().toString(36)}app`, app: m.id });
 }
 
+/** D1032 (#739): the partner that made an app (its asks and changes go there); the default's when unknown. */
+export const makerName = (persona: string | undefined): string => (persona ? A.partners?.find((p) => p.id === persona)?.name : undefined) || A.defaultName() || "Ducter";
+
 /** D422: the one thing to do about an app's state, when there is one. */
 export function stateAction(m: AppMeta): { label: string; run: () => void } | undefined {
-  const partner = A.defaultName() || "Ducter";
+  const partner = makerName(m.persona);
   const k = m.live?.kept;
   const ongoing = (action: "run_now" | "resume") => {
     if (k?.of.kind === "keep") {
@@ -315,7 +318,7 @@ export function stateAction(m: AppMeta): { label: string; run: () => void } | un
  * when it last changed. The tile and the window say the same.
  */
 export function StateLine({ m }: { m: AppMeta }) {
-  const partner = A.defaultName() || "Ducter";
+  const partner = makerName(m.persona);
   const k = m.live?.kept;
   const s = appState(m);
   // D1013: its own Keep (made with it) is the app updating itself: no Keep named, and when it last did.
@@ -364,7 +367,7 @@ export function AppCardView({ c }: { c: AppCard }) {
         <AppFace m={now ?? { id: c.id }} gone={!back} />
         <span class="app-body">
           <span class="app-name">{now?.name ?? c.name}</span>
-          <span class="app-what">{back ? t("app.made", A.defaultName() || "Ducter") : t("app.removed")}</span>
+          <span class="app-what">{back ? t("app.made", makerName(now?.persona)) : t("app.removed")}</span>
         </span>
         {back ? (
           <button type="button" class="btn sm app-open" onClick={() => openApp(c.id)}>
@@ -391,7 +394,7 @@ export function AppCardView({ c }: { c: AppCard }) {
         <span class="app-name">{now?.name ?? c.name}</span>
         {/* D990: the app's own line, live (what its shelf tile says): a glance where the person already is. */}
         {line && <span class="app-card-line">{line}</span>}
-        {what && <span class="app-what">{gone ? t("app.gone") : c.change === "made" ? t("app.made", A.defaultName() || "Ducter") : c.change === "data" ? t("app.filled") : t("app.changed")}</span>}
+        {what && <span class="app-what">{gone ? t("app.gone") : c.change === "made" ? t("app.made", makerName(now?.persona)) : c.change === "data" ? t("app.filled") : t("app.changed")}</span>}
       </span>
       {!gone && (
         <button type="button" class="btn sm app-open" onClick={() => openApp(c.id)}>
@@ -440,7 +443,7 @@ export function openShelf() {
  * 置顶, 不再让「task」更新它, 删掉 (asked first; its data goes, 撤销 for a while after).
  */
 export function AppMenu({ m, rename, close, inSheet }: { m: AppMeta; rename: () => void; close: () => void; inSheet?: boolean }) {
-  const partner = A.defaultName() || "Ducter";
+  const partner = makerName(m.persona);
   const [asking, setAsking] = useState(false);
   const shut = (fn: () => void) => () => (close(), fn());
   if (asking)
@@ -641,7 +644,7 @@ export function AppSheet({ id }: { id: string }) {
     A.changed();
   };
   const name = meta?.name ?? o?.app?.name ?? "";
-  const partner = A.defaultName() || "Ducter";
+  const partner = makerName(meta?.persona);
   // A change under way is said under the app where it was asked; asked elsewhere, over it.
   const strip = meta && (stateAction(meta) || (busy && !asked));
   return (
@@ -854,7 +857,7 @@ function homeLinks(m: AppMeta): () => void {
  * name under it, and the one step this browser takes (Safari's Share; Chrome's own Add; else its menu).
  */
 function AppHomeSheet({ m, close }: { m: AppMeta; close: () => void }) {
-  const partner = A.defaultName() || "Ducter";
+  const partner = makerName(m.persona);
   const prompt = isIOS() ? undefined : installPrompt;
   const how = isIOS() ? t("app.home.ios") : prompt ? t("app.home.prompt") : t("app.home.other");
   return (

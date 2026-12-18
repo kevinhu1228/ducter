@@ -443,13 +443,18 @@ func (a *App) appWhen(m *protocol.AppMeta) string {
 // itself): 「{name}先填好了」 and its words.
 func (a *App) appWinFirst(c *ui.Context, w *AppWin) {
 	t := a.T
+	maker := a.appCardMaker(a.appByID(w.ID))
+	persona := protocol.DefaultPartner
+	if m := a.appByID(w.ID); m != nil {
+		persona = m.Persona
+	}
 	row := ui.Row(c.Key("first")).Margin(0, t.S4, t.S2, t.S4).Padding(t.S1, t.S1, t.S1, t.S2).Gap(t.S2).Radius(t.RadiusMD).
 		Background(t.Surface).Shadow(0, 2, 0, 0, t.Line).AlignItems(ui.Center).Role(ui.RoleStatus)
 	row.Transition(a.appLineMotion(c))
 	row.Children(func() {
-		ui.Box(c.Key("face")).Shrink(0).AccessHidden(true).Children(func() { a.partnerFace(c, "appwin", a.presence(c), 22) })
+		ui.Box(c.Key("face")).Shrink(0).AccessHidden(true).Children(func() { a.ownerFace(c, "appwin", persona, a.presence(c), 22) })
 		ui.Row(c).Gap(t.S2).AlignItems(ui.Baseline).Grow(1).Shrink(1).MinWidth(0).Wrap().Children(func() {
-			uiText(c, keepWords(autospace(a.L.T("app.first", a.appsPartner())))).FontSize(t.SM).FontWeight(800).TextColor(t.Ink).Shrink(0)
+			uiText(c, keepWords(autospace(a.L.T("app.first", maker)))).FontSize(t.SM).FontWeight(800).TextColor(t.Ink).Shrink(0)
 			uiText(c, autospace(w.first)).FontSize(t.SM).TextColor(t.InkSoft).Shrink(1).MinWidth(0).MaxLines(2)
 		})
 		if a.iconButton(c, a.L.T("app.first.shut"), t.ChipLG, btnText, drawCrossSmall) {
@@ -474,7 +479,7 @@ func (a *App) appLineMotion(c *ui.Context) ui.ElementTransition {
 // 改回去, or that the partner answered in the conversation, until they go.
 func (a *App) appWinFoot(c *ui.Context, w *AppWin, m *protocol.AppMeta, name string, now time.Time) {
 	t := a.T
-	partner := a.appsPartner()
+	partner := a.appCardMaker(m)
 	switch {
 	case w.compose:
 		// D519, D562: asking from inside the app is the conversation's composer (ui.md "The composer").

@@ -11,7 +11,7 @@ import { logUserMessage } from "../../core/src/reply.ts";
 import { createPartner } from "../src/partner.ts";
 import { fakeRunner, type Script } from "./fakes.ts";
 
-const DEFAULTS_OWN = ["app", "made_find", "own_session_continue", "own_session_find", "rule_remove", "setting_change", "task_find", "task_fork"];
+const DEFAULTS_OWN = ["made_find", "own_session_continue", "own_session_find", "rule_remove", "setting_change", "task_find", "task_fork"];
 const APP = { name: "Reading list", html: "<h1>Reading list</h1>" };
 
 let stops: (() => Promise<void> | void)[] = [];
@@ -45,7 +45,7 @@ test("another partner isn't listed the default's own tools; the default still is
 
 test("a call that comes anyway is refused for what it is, never as the user not having asked", async () => {
   const { asOther } = home(async (_i, s) => s.end());
-  for (const [tool, args] of [["app", APP], ["made_find", { words: "pdf" }], ["task_find", { words: "pdf" }]] as const) {
+  for (const [tool, args] of [["made_find", { words: "pdf" }], ["task_find", { words: "pdf" }]] as const) {
     const r = await asOther(tool, args);
     expect(r.ok).toBe(false);
     expect(r.error).toContain("another partner's tool");
@@ -56,7 +56,7 @@ test("a call that comes anyway is refused for what it is, never as the user not 
 test("while the default is answering, another partner's call never runs as the default's", async () => {
   let r: { ok: boolean; error?: string } | undefined;
   const h = home(async (_i, s) => {
-    r = await h.asOther("app", APP);
+    r = await h.asOther("made_find", { words: "pdf" });
     s.say("on it.");
     s.end();
   });
@@ -65,6 +65,14 @@ test("while the default is answering, another partner's call never runs as the d
   await h.main.idle();
   expect(r).toBeDefined();
   expect(r!.ok).toBe(false);
-  // Nothing made on the default's shelf, no app card in its conversation.
-  expect((h.core as unknown as { apps: { list(p: string): unknown[] } }).apps.list("default")).toEqual([]);
+});
+
+test("D1032 (#739): another partner is listed the app tool, and its apps are its own on the home's one shelf", () => {
+  const { core } = home(async (_i, s) => s.end());
+  expect(core.mcp.listed({ role: "partner", persona: "p2" })).toContain("app");
+  const apps = (core as unknown as { apps: { make(p: string, a: object): { ok: boolean }; list(p: string): { name: string }[]; all(): { persona: string }[] } }).apps;
+  expect(apps.make("p2", APP).ok).toBe(true);
+  expect(apps.list("p2").map((m) => m.name)).toEqual(["Reading list"]);
+  expect(apps.list("default")).toEqual([]);
+  expect(apps.all().map((m) => m.persona)).toEqual(["p2"]);
 });

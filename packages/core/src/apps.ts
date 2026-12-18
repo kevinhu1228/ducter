@@ -40,6 +40,10 @@ export type AppChange = { kind: "list" } | { kind: "data"; id: string; key: stri
 export interface AppsStore {
   /** Newest change first, one partner's. */
   list(persona: string): AppMeta[];
+  /** D1032: newest change first, every partner's (the home's one Your apps). */
+  all(): AppMeta[];
+  /** D1032: a removed partner's apps are the default's now (as its tasks are, D486). */
+  reown(from: string, to: string): number;
   get(id: string): AppMeta | undefined;
   html(id: string): string | undefined;
   data(id: string): Record<string, unknown>;
@@ -272,9 +276,9 @@ export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the C
   };
   const keyOf = (id: string) => createHmac("sha256", secret()).update(`app-icon:${id}`).digest("base64url").slice(0, 22);
   const store: AppsStore = {
-    list: (persona) =>
+    list: (persona) => store.all().filter((m) => m.persona === persona),
+    all: () =>
       [...metas.values()]
-        .filter((m) => m.persona === persona)
         .sort((a, b) => b.updated.localeCompare(a.updated))
         .map((m) => {
           const live = liveOf(m);
@@ -538,6 +542,12 @@ export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the C
       emit({ kind: "list" });
       if (untask) emit({ kind: "give", id });
       return { ok: true, app: m };
+    },
+    reown(from, to) {
+      let n = 0;
+      for (const m of metas.values()) if (m.persona === from) (m.persona = to), saveMeta(m), n++;
+      if (n) emit({ kind: "list" });
+      return n;
     },
     summarize(id, text) {
       const m = metas.get(id);
