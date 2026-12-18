@@ -516,6 +516,33 @@ test("D1033: a card asked in an @-mention's turn is in that thread, with buttons
   await waitFor(() => !decisions.isPending(two));
 });
 
+// D1076: live on hel (2026-12-18), the person @-mentioned the partner in a team channel to fix one
+// bug; while that thread was the latest, an Auto's release run asked to clear a build machine's disk
+// and a teammate's hand-off asked to be taken, and both cards landed in that shared thread.
+test("D1076: only the task asked for in a thread asks there; another task's or an Auto's question goes to the person's own place", async () => {
+  rig = channelRig({ slackScopes: SCOPES });
+  const { sl, log, clock } = rig;
+  await rig.linked("slack");
+  const t = sl.mentions("UWEY", "C0FEED", "帮忙看看这个问题有没有 issue？");
+  const asked = await waitFor(() => rig!.userMsgs().at(-1));
+  log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId: "job_fix", text: "我先查有没有对应的 issue。", replyTo: asked.seq } });
+  log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: "job_fix", text: "查 0.10.140 的问题", state: "running", taskId: "t_fix" } });
+  await rig.hub.idle();
+  // The Auto's release run asks, a minute later, while the channel thread is still the latest.
+  clock.advance(60_000);
+  rig.ask({ taskId: "t_release", question: "清理 haswell 闲置的编译产物吗？", goLabel: "清理", reversible: false });
+  clock.advance(25_000); // past the wait for the partner's own words
+  const release = await waitFor(() => sl.sent("chat.postMessage").find((m) => String(m.text).includes("清理 haswell")));
+  expect(release.channel).not.toBe("C0FEED");
+  expect(release.thread_ts).toBeUndefined();
+  // The task asked for there asks there, even well after the turn.
+  clock.advance(20 * 60_000);
+  rig.ask({ taskId: "t_fix", question: "把复现结果发到 #14559 吗？", goLabel: "发", reversible: false });
+  clock.advance(25_000);
+  const fix = await waitFor(() => sl.sent("chat.postMessage").find((m) => String(m.text).includes("#14559")));
+  expect(fix).toMatchObject({ channel: "C0FEED", thread_ts: t });
+});
+
 test("D1033: an undoable-only card gets buttons only in the person's own turn; the special kinds stay in Ducter", async () => {
   const { cardPolicy } = await import("../src/channels/hub.ts");
   const d = { decisionId: "d1", question: "q", goLabel: "go", defaultOption: "hold", reversible: false } as const;

@@ -84,9 +84,14 @@ The model never chooses a channel.
 | Not reversible on its own (no turn of the person's), or carrying a draft, a file, a rule's change, a setting, a hand-over; a phone, the computer, the person's own phone, a call, a calendar change, a tunnel, an install, another agent's ask, a trust rule, a find's step | the question in one sentence plus **在 Ducter 里看看 / Open in Ducter** (a link button when the home has an https address, D228; else the words) |
 | Money, a sign-in, a key, a saved thing's first use | never its content: **有个决定要你在 Ducter 里确认。/ Something needs you in Ducter.** plus Open in Ducter |
 
-**Where a card goes (D1033).** A card asked during a turn the person started in a chat app goes where
-that turn's words go: the chat, and for a Slack @-mention its thread, never the DM beside it; it is
-settled in that same message. A card raised on its own goes to the person's place (the DM).
+**Where a card goes (D1033, D1076).** A task's card goes where the person asked for that task: the
+chat, and for a Slack @-mention its thread, never the DM beside it, however much later it asks; it is
+settled in that same message. Which task a turn started is read from its job (the ack names the
+person's message, the job's status names the task), never from which chat was spoken in last: a task
+or an Auto the person didn't ask for in that chat asks in their place (the DM), never in a thread that
+is merely the latest, which may be a channel shared with teammates. The partner's own card (no task)
+goes to the turn still under way only when it is the same partner's turn. A card raised on its own
+goes to the person's place. Ducter restarted since the task began: its card goes to the person's place.
 
 A task's question waits up to 20 s (`WORDS_MS`) for the partner's own words about it (D129),
 then uses its own. **Answered anywhere, settled everywhere:** when a card resolves (the app, the
