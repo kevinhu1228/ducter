@@ -104,7 +104,7 @@ export const reportToMainSchema = {
     },
     picks_asked: { type: "number", description: "Only if the brief asks for other than five picks" },
     // D1010 (#675): when to use it is in the brief (the task tools' budget is tight).
-    sections: { type: "array", maxItems: 6, description: "Folds: label, badge, line, body", items: { type: "object" } },
+    sections: { type: "array", maxItems: 6, items: { type: "object", properties: { label: { type: "string" }, badge: { type: "string" }, line: { type: "string" }, body: { type: "string" } }, required: ["label", "body"] } },
     // D946: only in an Auto's run (its brief says when); Ducter builds the link, checks the path.
     rule: {
       type: "object",
