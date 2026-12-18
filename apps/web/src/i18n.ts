@@ -266,6 +266,12 @@ const zh: Record<string, string> = {
   "decision.reply": "回复…",
   // D482: the reply field's own two: its send stands where Go stood; Cancel (Esc) goes back to the buttons.
   "decision.reply.send": "发送",
+  "form.sent": "已提交",
+  "form.on": "开",
+  "form.off": "关",
+  "form.none": "都不要",
+  "form.blank": "没写",
+  "form.sep": "、",
   "decision.reply.cancel": "取消",
   // D382: 晚点再问我 / Ask me later.
   "later.ask": "晚点再问我",
@@ -1554,6 +1560,12 @@ const en: Record<string, string> = {
   "decision.hold": "Not now",
   "decision.reply": "Reply…",
   "decision.reply.send": "Send",
+  "form.sent": "Sent",
+  "form.on": "On",
+  "form.off": "Off",
+  "form.none": "None",
+  "form.blank": "Left blank",
+  "form.sep": ", ",
   "decision.reply.cancel": "Cancel",
   // D382: Ask me later.
   "later.ask": "Ask me later",

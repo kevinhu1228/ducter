@@ -29,6 +29,7 @@
 import { CHANNEL_KINDS } from "@ducter/protocol";
 import type { Bodies, ChannelKind, ChannelView, ChatThread, LangTag, LogEvent, ReplyWant, ServerFrame } from "@ducter/protocol";
 import { fill, THREAD_CHARS, THREAD_MESSAGES, words as wordsIn } from "@ducter/protocol";
+import { formPlain } from "@ducter/protocol/src/form.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { redact } from "@ducter/protocol/src/redact.ts";
 import { memoryLineLink, notedLine, recallLineWords } from "@ducter/protocol/src/memory-line.ts";
@@ -250,6 +251,7 @@ export function cardPolicy(d: Bodies["decision"], o: { turn?: boolean } = {}): P
   // D837: a teammate's ask to hand work to an Auto: Take it / Not now (and Always take from
   // {name}) are safe here — the record is one like any hand-off, bound by the Auto's own file.
   if (d.handFrom) return "buttons";
+  if (d.form) return "open"; // D1077: sent from Ducter's form or answered in words, never by a bare Go
   if (d.pay || d.key || d.copyKey || d.fill || d.signIn || d.checkout) return "never"; // D436: paying is in the live view
   // D505 (rev.): where a sign-in happens widens access to their Chrome: answered in Ducter itself (and 我在这里登录 opens a live view).
   if (d.signInWhere || d.phone || d.computer || d.handset || d.call || d.cal || d.anywhere || d.memPlugin || d.asker || d.trust || d.findId) return "open";
@@ -1061,7 +1063,14 @@ export function createChannels(deps: ChannelDeps): Channels {
     let text: string;
     let buttons: OutButton[];
     // D516: another partner's question leads with its name (its content never, for the never kind).
-    if (policy === "never") {
+    if (d.form && policy !== "never") {
+      // D1077: a form is drawn only in Ducter; here its fields are numbered and answered in words
+      // (the person's words go to the partner, who answers the card with them). No Go: Go alone
+      // sends no values, and a typed 好 answers no form (its policy is "open").
+      card.words = labelled(kind, who, `${said}\n\n${formPlain(d.form, deps.lang())}`);
+      text = card.words + openLine(kind, d.decisionId);
+      buttons = [...openButton(d.decisionId), { label: W.hold(), data: tapData("hold", d.decisionId) }];
+    } else if (policy === "never") {
       card.words = labelled(kind, who, W.never());
       text = card.words + openLine(kind, d.decisionId);
       buttons = openButton(d.decisionId);

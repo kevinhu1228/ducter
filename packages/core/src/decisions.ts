@@ -3,6 +3,7 @@
 import type { AlwaysAsk, Attention, Bodies, EvidenceRef, LogEvent, Question, StandingAction, StandingView } from "@ducter/protocol";
 import { STEP_WORDS, TASK_STEP_ACTIONS } from "@ducter/protocol/src/standing.ts";
 import { hideMemSecrets } from "@ducter/protocol/src/mem-plugins.ts";
+import { checkValues, formAnswer, type FormValues } from "@ducter/protocol/src/form.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import type { CoreRegistry } from "./registry.ts";
@@ -20,6 +21,8 @@ import { GATED_STEPS, type GatedStep } from "@ducter/protocol/src/untrusted.ts";
 
 /** The Go of a task's question that names none, in the task's language (the card reads "好，继续", never "好，Continue"). */
 const GO_PLAIN = { en: "Continue", zh: "继续", "zh-Hant": "繼續", ja: "続ける", ko: "계속" } as const;
+/** D1077: a form's button when the task named none. */
+const FORM_SEND = { en: "Send", zh: "提交", "zh-Hant": "提交", ja: "送信", ko: "보내기" } as const;
 /** D780: a marked task's pr_open Go opens a draft PR, so its card says that (glossary: 开草稿 PR / Open draft PR), never the task's own "Ready". */
 const GO_DRAFT_PR = { en: "Open draft PR", zh: "开草稿 PR", "zh-Hant": "開草稿 PR" } as const;
 /** D1004: what a push's Go covers when the task asked it to cover later pushes, in Ducter's words (code's, not the task's). */
@@ -33,7 +36,7 @@ export type DecisionHook = (taskId: string, text: string, resolved: Bodies["deci
 
 export interface Decisions {
   /** extra.delivered (D233): the task already has the answer; it is not forwarded. extra.msgSeq (D236): the reply message that answered it, when the answer was a reply in the conversation. */
-  decide(decisionId: string, option: "go" | "hold" | "reply", text?: string, extra?: { delivered?: boolean; msgSeq?: number; copied?: true; /** D1021: a bring card whose files went. */ brought?: true; /** D601: Go with Always do this, and the permission it kept. */ always?: true; standing?: string; /** D943: through the CLI: never the person's own words for a standing go. */ relayed?: "cli"; /** D1018: the owner's word in their Auto run's thread. */ thread?: { said: string; messageId: string } }): LogEvent<"decision_resolved">;
+  decide(decisionId: string, option: "go" | "hold" | "reply", text?: string, extra?: { delivered?: boolean; msgSeq?: number; copied?: true; /** D1021: a bring card whose files went. */ brought?: true; /** D601: Go with Always do this, and the permission it kept. */ always?: true; standing?: string; /** D943: through the CLI: never the person's own words for a standing go. */ relayed?: "cli"; /** D1018: the owner's word in their Auto run's thread. */ thread?: { said: string; messageId: string }; /** D1077: a form's values (option reply): Ducter writes the reply from them. */ form?: FormValues }): LogEvent<"decision_resolved">;
   get(decisionId: string): Bodies["decision"] | undefined;
   isPending(decisionId: string): boolean;
   /** D443: a task's questions still open (oldest first), for a reply to its line under a message. */
@@ -411,6 +414,8 @@ export function createDecisions(opts: {
           defaultOption: hasDefault ? "go" : "hold",
           reversible: q.reversible,
           ...(q.signIn ? { signIn: q.signIn } : {}),
+          // D1077: a form is answered by its own Send, never by a default or a bare Go.
+          ...(q.form ? { form: q.form, goLabel: q.form.submit ?? words(FORM_SEND, langOf(r.taskId, q.text)), defaultOption: "hold" as const } : {}),
           ...(q.pay ? { pay: q.pay, goLabel: "Pay", defaultOption: "hold" as const } : {}),
           // D436: the checkout stop: Go is the person's 付好了 / I've paid; no default, ever.
           ...(q.checkout ? { checkout: q.checkout, goLabel: "I've paid", defaultOption: "hold" as const, reversible: false } : {}),
@@ -458,7 +463,7 @@ export function createDecisions(opts: {
             body.question = `${q.text}\n\n${words(LATER_PUSHES, langOf(r.taskId, q.text)).replace("{b}", branch)}`;
           }
         }
-        if (q.reversible && hasDefault && !q.deviceSignIn && !body.untrusted) body.defaultAt = new Date(clock.now() + delay()).toISOString();
+        if (q.reversible && hasDefault && !q.deviceSignIn && !q.form && !body.untrusted) body.defaultAt = new Date(clock.now() + delay()).toISOString();
         // D601: a step a tap may keep: its second choice; one the person already let go: Go for them.
         const dressed = opts.dress?.(body, q.step);
         if (dressed?.always) body.always = dressed.always;
@@ -851,6 +856,17 @@ export function createDecisions(opts: {
     decide(decisionId, option, text, extra) {
       if (!all.has(decisionId)) throw new Error(`unknown decision ${decisionId}`);
       if (resolved.has(decisionId)) throw new Error(`decision ${decisionId} is already resolved`);
+      // D1077: a form's Send: its values checked against its fields, and the reply written from them
+      // (never the client's own words, so every door reads the same answer).
+      const form = all.get(decisionId)!.form;
+      let values: FormValues | undefined;
+      if (extra?.form !== undefined) {
+        if (!form || option !== "reply") throw new Error("only a form's Send carries values");
+        values = checkValues(form, extra.form);
+        const d = all.get(decisionId)!;
+        text = formAnswer(form, values, (d.taskId ? langOf(d.taskId, d.question) : detect(d.question)?.lang) ?? "en");
+      }
+      if (option === "go" && form) throw new Error("a form is answered with its own Send, or in words");
       if (option === "reply" && !text?.trim()) throw new Error("reply needs text");
       if (dropped(all.get(decisionId)!.taskId)) throw new Error("That task was dropped. Undo the drop first, then answer.");
       // D539: a copy card's Go is the person's tap on that card, after the copy ran (key-copy.ts): never another path.
@@ -860,6 +876,7 @@ export function createDecisions(opts: {
       const body: Bodies["decision_resolved"] = { decisionId, option, by: "user", ...(all.get(decisionId)!.write ? { write: all.get(decisionId)!.write } : {}) };
       // D597: a Mem connect link or key typed into a reply never reaches the task or the Log.
       if (text) body.text = hideMemSecrets(text).text;
+      if (values) body.form = values;
       if (extra?.delivered) body.delivered = true;
       if (extra?.msgSeq) body.msgSeq = extra.msgSeq;
       if (extra?.relayed) body.relayed = extra.relayed;
