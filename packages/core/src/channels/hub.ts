@@ -394,7 +394,10 @@ export function createChannels(deps: ChannelDeps): Channels {
   const typing = new Map<ChannelKind, { until: number; timer?: unknown }>();
   const held: { decisionId?: string; run: () => void }[] = [];
   let releaseTimer: unknown;
-  let lastUser: { seq: number; via?: ChannelKind; at: number } | undefined;
+  let lastUser: { seq: number; via?: ChannelKind; at: number; who?: string } | undefined;
+  /** D1076: the chat (and thread) of the person's message that started a task, from its job;
+   *  only that task's questions go there, never another task's or an Auto's that asks meanwhile. */
+  const taskTurn = new Map<string, Route>();
   let fromChat = 0; // >0 while the hub itself logs a message or a decision (synchronous appends)
   let paused = false;
   let binding: ChannelBinding | undefined; // D856
@@ -1110,9 +1113,15 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (d.findId) return; // a find's step rides in its note (D165)
     let route: Route | undefined;
     const place = placeNow();
-    // Asked during a turn that is still now: where it started (an app's turn: not mirrored).
-    // D1033: in the thread of the @-mention that started it, as the turn's words are.
-    if (lastUser && clock.now() - lastUser.at < TURN_MS) {
+    // D1076: a task's question goes where the person asked for that task (D1033), and only there:
+    // a task (or an Auto) the person didn't ask for in this chat asks in their own place, never
+    // in a thread that happens to be the latest, which may be a channel shared with others.
+    const asked = d.taskId ? taskTurn.get(d.taskId) : undefined;
+    if (asked) route = reach(asked.kind) ? asked : undefined;
+    else if (d.taskId) route = place ? { kind: place, mode: "own" } : undefined;
+    // The partner's own question during a turn that is still now, the same partner's: where it
+    // started (an app's turn: not mirrored). D1033: in the thread of the @-mention that started it.
+    else if (lastUser && clock.now() - lastUser.at < TURN_MS && lastUser.who === whoseOf(e.stream)) {
       const at = mentionOf.get(lastUser.seq);
       route = lastUser.via && reach(lastUser.via) ? { kind: lastUser.via, mode: "turn", ...(at ? { chat: at.chat, thread: at.thread } : {}) } : undefined;
     }
@@ -1168,6 +1177,10 @@ export function createChannels(deps: ChannelDeps): Channels {
   const onJob = (b: Bodies["job_status"]) => {
     const job = jobs.get(b.jobId);
     if (!job) return;
+    if (b.taskId && !taskTurn.has(b.taskId)) {
+      taskTurn.set(b.taskId, { kind: job.kind, mode: "turn", chat: job.chat, ...(job.thread ? { thread: job.thread } : {}) });
+      if (taskTurn.size > 500) taskTurn.delete(taskTurn.keys().next().value!);
+    }
     if (b.text) job.title = b.text;
     if (b.state === "running") {
       job.started = true;
@@ -1213,7 +1226,7 @@ export function createChannels(deps: ChannelDeps): Channels {
             return;
           }
           const via = hubVia(b.via);
-          lastUser = { seq: e.seq, ...(via ? { via } : {}), at: clock.now() };
+          lastUser = { seq: e.seq, ...(via ? { via } : {}), at: clock.now(), who: whoseOf(e.stream) };
           users.set(e.seq, lastUser);
           if (users.size > 500) users.delete(users.keys().next().value!);
           store.setLastRoute(via ?? "app");
