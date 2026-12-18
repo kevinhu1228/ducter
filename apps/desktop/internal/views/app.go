@@ -327,7 +327,10 @@ type App struct {
 	laterOpen  map[string]bool
 	laterPick  map[string]*laterPick
 	replyDraft map[string]string
-	diffs      map[string]*diffPane
+	// D1077: a form's values while it is filled, and what this window sent until the home answers.
+	formDraft map[string]map[string]any
+	formSent  map[string]map[string]any
+	diffs     map[string]*diffPane
 	// D214: the opened task's workbench (workbench.go).
 	bench benchState
 	// D142: a folder task's list was asked for (throttle), and an undo
