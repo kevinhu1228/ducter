@@ -314,8 +314,13 @@ choice is one tap; nothing extra when a sentence will do.
 - **Choices:** a tap sends the option's words as the person's message (no pictures, no reply-to),
   exactly as if typed. They work while nothing from the person came after the message; then they
   stay as a record, the one they said in the accent, the rest faded and not tappable.
-- **From a task, two more (D1010, not built):** `sections`, a short verdict over at most 6 folds
-  that open on the device only; and `form`, at most 5 fields (one choice, several, a switch, one
+- **From a task, two more (D1010):** `sections` (built, D1075), a short verdict over at most 6
+  folds that open on the device only: the task's `report_to_main` gives `sections` (label, badge,
+  line, body ≤ 600) with its `summary` as the verdict (≤ 200), checked as a block (wrong ones go
+  back once with why, then are left out); the block rides `turn.madeUi` under the partner's words
+  about the report, its folds in the field `sections` (never `items`, a checklist's text, which an
+  older Mac would fail to read); the partner's own reply can't draw one. Drawn with the shared fold
+  (`Fold` `stack` / `stackFold`). And `form` (not built), at most 5 fields (one choice, several, a switch, one
   short line) on a task's question card, answered once, keyed by the message and block, locked on
   every client from the Log, and not lapsing at the next message (it closes when submitted or when
   its question is settled another way).

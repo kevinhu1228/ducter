@@ -122,7 +122,43 @@ func (a *App) richBlock(c *ui.Context, b *protocol.RichUI, at richAt) {
 		a.richChoices(c, m, at)
 	case "lend":
 		a.lendCard(c, at) // D347
+	case "sections":
+		a.richSections(c, m, at) // D1010
 	}
+}
+
+// richSections (D1010, #675) is a task's verdict over its folds: the verdict
+// reads first; each fold's label (with its tag) and its line are read closed,
+// on the card's hairline, and a press opens what it holds in place, as the
+// card foot's fold does (sheetFold). Opening stays on this device.
+func (a *App) richSections(c *ui.Context, m protocol.RichModel, at richAt) {
+	t := a.T
+	if a.richOpen == nil {
+		a.richOpen = map[string]bool{}
+	}
+	a.richCard(c, at.key, m.Summary).Gap(0).Children(func() {
+		uiText(c, m.Summary).FontSize(t.MD).FontWeight(700).TextColor(t.Ink).LineHeight(a.leading(1.5)).Margin(0, 0, t.S3, 0)
+		for i, s := range m.Sections {
+			key := fmt.Sprintf("%d.%d.%s", at.seq, at.index, s.Label)
+			open := a.richOpen[key]
+			ui.Box(c.Key(fmt.Sprint("secline", i))).Height(1).Background(t.LineSoft)
+			if a.stackFold(c, fmt.Sprint("sec", i), s.Label, s.Badge, s.Line, open) {
+				a.richOpen[key] = !open
+				c.Invalidate()
+			}
+			if open {
+				box := ui.Column(c.Key(fmt.Sprint("secbody", i))).Gap(6).Padding(2, 0, t.S3, 0)
+				a.enter(c, box)
+				box.Children(func() {
+					for _, l := range strings.Split(s.Body, "\n") {
+						if strings.TrimSpace(l) != "" {
+							uiText(c, l).FontSize(t.MD).TextColor(t.InkSoft).LineHeight(a.leading(1.55))
+						}
+					}
+				})
+			}
+		}
+	})
 }
 
 func (a *App) richTable(c *ui.Context, m protocol.RichModel, at richAt) {

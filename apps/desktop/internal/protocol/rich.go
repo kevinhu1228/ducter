@@ -22,6 +22,15 @@ type RichPoint struct {
 	Value float64 `json:"value"`
 }
 
+// RichSection is one of a sections block's folds (D1010): what it is, an
+// optional short tag, the line seen closed, and what opens.
+type RichSection struct {
+	Label string `json:"label"`
+	Badge string `json:"badge,omitempty"`
+	Line  string `json:"line,omitempty"`
+	Body  string `json:"body"`
+}
+
 // RichUI is one block: a table, a chart, a checklist or choices, with the
 // plain text it stands in for.
 type RichUI struct {
@@ -36,7 +45,9 @@ type RichUI struct {
 	Items   []string    `json:"items,omitempty"`
 	Tell    bool        `json:"tell,omitempty"`
 	Options []string    `json:"options,omitempty"`
-	Plain   string      `json:"plain"`
+	// Sections (D1010, from a task only): the folds under Summary, the verdict.
+	Sections []RichSection `json:"sections,omitempty"`
+	Plain    string        `json:"plain"`
 	// Pin (D381): this block is that pinned one, as of this message.
 	Pin string `json:"pin,omitempty"`
 }
@@ -59,6 +70,12 @@ const (
 	richOptionsMin = 2
 	richOptionsMax = 5
 	richOption     = 40
+	// D1010: a task's verdict over folds.
+	richSectionsMax = 6
+	richSecLabel    = 40
+	richSecBadge    = 16
+	richSecLine     = 120
+	richSecBody     = 600
 )
 
 func fits(s string, max int, need bool) bool {
@@ -130,6 +147,19 @@ func (b *RichUI) Known() bool {
 		return true
 	case "lend":
 		// D347: the Add a computer for tasks card: one button that opens the guided sheet.
+		return true
+	case "sections":
+		// D1010: a verdict over 1–6 folds, each label its own.
+		if !fits(b.Summary, richSummary, true) || len(b.Sections) < 1 || len(b.Sections) > richSectionsMax {
+			return false
+		}
+		seen := map[string]bool{}
+		for _, s := range b.Sections {
+			if !fits(s.Label, richSecLabel, true) || !fits(s.Badge, richSecBadge, false) || !fits(s.Line, richSecLine, false) || !fits(s.Body, richSecBody, true) || seen[s.Label] {
+				return false
+			}
+			seen[s.Label] = true
+		}
 		return true
 	}
 	return false
@@ -286,6 +316,8 @@ type RichModel struct {
 	Items   []string    `json:"items,omitempty"`
 	Tell    bool        `json:"tell,omitempty"`
 	Options []string    `json:"options,omitempty"`
+	// Sections (D1010): the folds, under Summary.
+	Sections []RichSection `json:"sections,omitempty"`
 }
 
 // ModelOf is the block's drawing model.
@@ -331,6 +363,8 @@ func ModelOf(b *RichUI) RichModel {
 		m.Items, m.Tell = b.Items, b.Tell
 	case "choices":
 		m.Options = b.Options
+	case "sections":
+		m.Summary, m.Sections = b.Summary, b.Sections
 	}
 	return m
 }

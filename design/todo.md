@@ -4162,10 +4162,12 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## Rich answers (D303)
 
-- **Build `sections` and `form` from a task (D1010, issue #675):** protocol and Go limits and
-  `plainOf`, `report_to_main`'s optional block (refused once with a reason, then dropped so a task
-  never loops), the question card's form on the web, phone and Mac, the once-only answer keyed by
-  message and block, fixtures both clients pass, shots at 320–1400 in both themes.
+- **Build `form` from a task (D1010, issue #675; `sections` built, D1075):** protocol and Go limits
+  and `plainOf`, `report_to_main`'s field (refused once with a reason, then dropped so a task never
+  loops), the question card's form on the web, phone and Mac, the once-only answer keyed by message
+  and block, locked from the Log on every client, fixtures both clients pass, shots at 320–1400 in
+  both themes. Trigger: now (next after D1075). A question that becomes a card carries its
+  sections on that card then too (today they stand under the partner's words after it).
 - **More kinds:** a chart with two series, a pie or a progress ring; the partner's own `sections`
   and `form` (D1010 keeps them to tasks). Trigger: three real asks the six kinds can't answer.
 - **A task's HTML page sends picks back (#675 phase 2):** only a task's own page, the sandbox and

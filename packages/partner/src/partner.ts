@@ -2962,6 +2962,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       }
     }
     if (shows.length) turn.shows = shows;
+    // D1010 (#675): a report's result as a block (a verdict over folds) goes under the partner's words
+    // about it, once, as what made_find shows does (its plain form after the words for every other reader).
+    const taskUi = batch.flatMap((e) => (e.kind === "report" ? ((e.body as Bodies["report"]).ui ?? []) : [])).slice(0, RICH_LIMITS.blocks);
+    if (taskUi.length) turn.madeUi = [...(turn.madeUi ?? []), ...taskUi].slice(0, RICH_LIMITS.blocks);
     if (redo) turn.carried = redo;
     // D462: the correction after a line that promised work: that line is this turn's, still unsaid.
     const held = promisedAsk && batch.some((e) => e.seq === promisedAsk!.seq) ? promisedAsk : undefined;

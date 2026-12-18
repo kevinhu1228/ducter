@@ -491,13 +491,26 @@ export function Chip(p: { label: string; art?: string; look: "on" | "off" | "add
  * D398: a card's foot: a hairline, then one quiet row (its title, a muted summary, a chevron) that
  * opens in place, pushing what is under it down, never over anything. The Mac's sheetFold.
  */
-export function Fold({ title, summary, children }: { title: string; summary?: string; children: ComponentChildren }) {
+export function Fold({ title, summary, tag, stack, children }: { title: string; summary?: string; /** D1010: a short tag after the title (推荐 / Recommended), the shared Tag. */ tag?: string; /** D1010: the summary under the title, wrapping (a task's fold: its line is read before it opens). */ stack?: boolean; children: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   return (
-    <div class="dc-fold">
+    <div class={`dc-fold${stack ? " stack" : ""}`}>
       <button class="dc-fold-row" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <b>{title}</b>
-        {summary && <small>{summary}</small>}
+        {stack ? (
+          <span class="grow">
+            <span class="dc-fold-head">
+              <b>{title}</b>
+              {tag && <Tag text={tag} tone="on" />}
+            </span>
+            {summary && <small>{summary}</small>}
+          </span>
+        ) : (
+          <>
+            <b>{title}</b>
+            {tag && <Tag text={tag} tone="on" />}
+            {summary && <small>{summary}</small>}
+          </>
+        )}
         <Chev open={open} />
       </button>
       {open && <div class="dc-fold-body">{children}</div>}

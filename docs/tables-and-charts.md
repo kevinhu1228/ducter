@@ -26,6 +26,12 @@ asked for something that needs it, never just to decorate an answer.
   the answers stay under the question with yours marked, and can't be tapped again. You can always
   type something else instead.
 
+- **A short answer with the details folded** when a task you handed over comes back with a few
+  options or parts (research with trade-offs, a comparison, a plan). Its answer comes first, in a
+  sentence or two; under it, each option is one line you can read without opening it, with
+  **Recommended** or a similar tag where it fits. Tap one to open its details, tap again to close
+  it. Opening sends nothing.
+
 For a choice about doing something (pushing, sending, paying), your partner still asks with its
 usual buttons, never with answers to tap.
 
@@ -51,7 +57,8 @@ The same reply reads fine wherever it goes:
 
 - **In your chat apps** (Telegram, Slack, Feishu / Lark, WeChat, iMessage) and in
   **notifications**, a table is one line per row, a chart is its sentence and its numbers, and a
-  list or the answers are lines starting with "-". Type your answer there as you would anyway.
+  list or the answers are lines starting with "-", and folded details are the answer, then each
+  option with its details under it. Type your answer there as you would anyway.
 - **Copy** copies those plain lines too, ready to paste anywhere.
 - **An older version of the app** shows the plain lines instead of the table or chart. Update to
   see them drawn.

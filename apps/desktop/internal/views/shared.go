@@ -893,3 +893,32 @@ func (a *App) partnerChip(c *ui.Context, key, look, words string) bool {
 	})
 	return look != "" && b.Clicked()
 }
+
+// stackFold is a fold whose line sits under its title and wraps (D1010, a
+// task's sections; the web's Fold with stack): its title (with a short tag in
+// the done tint), its muted line, a chevron at the top right; the row
+// sinks on hover. It returns whether it was pressed; what opens under it is
+// the caller's. Callers put the hairline above it.
+func (a *App) stackFold(c *ui.Context, key, title, tag, line string, open bool) bool {
+	t := a.T
+	row := ui.Row(c.Key(key)).Gap(t.S2).AlignItems(ui.Start).Padding(t.S2+2, t.S2).Margin(0, -t.S2).Radius(t.RadiusSM).
+		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(spoken(a.L, title, tag, line)).Expanded(open).Focusable()
+	if row.Hovered() {
+		row.Background(t.Sunken)
+	}
+	row.Children(func() {
+		ui.Column(c).Gap(3).Grow(1).MinWidth(0).AccessHidden(true).Children(func() {
+			ui.Row(c).Gap(t.S2).AlignItems(ui.Center).MinWidth(0).Children(func() {
+				uiText(c, title).FontSize(t.MD).FontWeight(700).TextColor(t.Ink).SingleLine().Shrink(1).MinWidth(0)
+				if tag != "" {
+					a.tag(c, key+":tag", tag, tagOn)
+				}
+			})
+			if line != "" {
+				uiText(c, line).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.45))
+			}
+		})
+		ui.Box(c).Margin(4, 0, 0, 0).Children(func() { a.glyph(c, 12, drawChevron(t.InkMuted, open)) })
+	})
+	return row.Clicked()
+}

@@ -3,7 +3,7 @@
 // model (review the diff: it is the expected output both ports must match). The web demo and the
 // Mac's shots seed the same messages.
 import { writeFileSync } from "node:fs";
-import { fmtNum, parseRich, richModel, splitRich, type RichUi } from "../src/rich.ts";
+import { fmtNum, parseRich, plainOf, richModel, splitRich, validateRich, type RichUi } from "../src/rich.ts";
 
 const fence = (o: unknown) => "```ducter-ui\n" + JSON.stringify(o) + "\n```";
 
@@ -83,13 +83,53 @@ const SPLITS: { name: string; text: string; ui: RichUi[] }[] = [
   { name: "two blocks", text: "One.\n\n- a\n- b\n\nTwo.\n\n- c\n\nEnd.", ui: [{ type: "checklist", items: ["a", "b"], plain: "- a\n- b" }, { type: "checklist", items: ["c"], plain: "- c" }] },
 ];
 
+/**
+ * D1010 (#675): blocks only a task writes (its report's sections), each under the partner's words
+ * about the report: as the partner's message carries it (its plain form after the words).
+ */
+export const TASK_UI: { name: string; lang: "zh" | "en"; words: string; block: unknown }[] = [
+  {
+    name: "home-zh",
+    lang: "zh",
+    words: "比完了：放家里选 Mac mini，便宜，也不用管电池。两台的细节在下面。",
+    block: {
+      type: "sections",
+      summary: "放家里选 Mac mini：便宜，插着电一直开，不用管电池。",
+      sections: [
+        { label: "Mac mini M4", badge: "推荐", line: "¥4,499，插着电一直开", body: "16 GB 内存够跑 Ducter 和两个任务。\n不用管电池，放书架上就行。" },
+        { label: "MacBook Air M4", line: "¥7,999，能带出门", body: "合上盖子会睡，要在设置里改成一直开。\n电池一直插电会老得快一些。" },
+        { label: "旧的 Intel Mac", line: "不花钱，但慢", body: "能用，开两个任务就卡。" },
+      ],
+    },
+  },
+  {
+    name: "plan-en",
+    lang: "en",
+    words: "The research is in: go with the staged rollout. Both options are below.",
+    block: {
+      type: "sections",
+      summary: "Roll it out in stages: the safest, and only a day slower.",
+      sections: [
+        { label: "Staged rollout", badge: "Recommended", line: "10%, then 50%, then everyone over 3 days", body: "Each step waits for a clean day of errors. If anything breaks, only a tenth of people see it." },
+        { label: "All at once", line: "Fastest, and the riskiest", body: "Everyone gets it on Monday. A bad bug reaches every person before anyone notices." },
+      ],
+    },
+  },
+];
+
 export function build() {
   const parse = [...RICH_REPLIES, ...EDGES].map((r) => ({ name: r.name, lang: r.lang, ...("user" in r ? { user: r.user } : {}), src: r.src, ...parseRich(r.src, r.lang) }));
   const split = [
     ...parse.filter((p) => p.ui.length).map((p) => ({ name: p.name, text: p.text, ui: p.ui, parts: splitRich(p.text, p.ui).map((x) => ("words" in x ? { words: x.words } : { block: x.index })) })),
     ...SPLITS.map((s) => ({ ...s, parts: splitRich(s.text, s.ui).map((x) => ("words" in x ? { words: x.words } : { block: x.index })) })),
   ];
-  const model = parse.flatMap((p) => p.ui.map((b, i) => ({ name: `${p.name}#${i}`, block: b, model: richModel(b) })));
+  const task = TASK_UI.map((x) => {
+    const b = validateRich(x.block);
+    const ui: RichUi[] = [{ ...b, plain: plainOf(b, x.lang) }];
+    return { name: `task-${x.name}`, text: `${x.words}\n\n${ui[0]!.plain}`, ui };
+  });
+  split.push(...task.map((s) => ({ ...s, parts: splitRich(s.text, s.ui).map((x) => ("words" in x ? { words: x.words } : { block: x.index })) })));
+  const model = [...parse.flatMap((p) => p.ui.map((b, i) => ({ name: `${p.name}#${i}`, block: b, model: richModel(b) }))), ...task.map((s) => ({ name: `${s.name}#0`, block: s.ui[0]!, model: richModel(s.ui[0]!) }))];
   const nums = [0, 1, -1, 0.5, 1.005, 2.999, 12.3456, 1000, 1234567.891, -2500.5, 0.004, -0.004].map((v) => [v, fmtNum(v)]);
   return { parse, split, model, nums };
 }
