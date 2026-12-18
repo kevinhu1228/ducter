@@ -320,10 +320,16 @@ choice is one tap; nothing extra when a sentence will do.
   back once with why, then are left out); the block rides `turn.madeUi` under the partner's words
   about the report, its folds in the field `sections` (never `items`, a checklist's text, which an
   older Mac would fail to read); the partner's own reply can't draw one. Drawn with the shared fold
-  (`Fold` `stack` / `stackFold`). And `form` (not built), at most 5 fields (one choice, several, a switch, one
-  short line) on a task's question card, answered once, keyed by the message and block, locked on
-  every client from the Log, and not lapsing at the next message (it closes when submitted or when
-  its question is settled another way).
+  (`Fold` `stack` / `stackFold`). And `form` (built, D1077): a task's question gives `form`, at
+  most 5 fields (`one` of 2–6 options, `many`, `switch`, `text` ≤ 140; label ≤ 60, option ≤ 40),
+  checked as the question is (wrong ones refused once with why, then sent without it). The card
+  draws the fields from the shared set and leads with its Send (`submit`, else 提交 / Send), which
+  waits until every pick-one field is picked; there is no default and no countdown, and a bare Go
+  is refused. Send carries the values once (the decision's own already-answered check); the home
+  checks them against the form and writes the answer's words itself, a line per field, so the task
+  reads them as a reply. `decision_resolved.form` locks the sent values on every client; a form
+  answered another way (in words, Not now, the task ended) shows only how. In a chat app the card
+  is its question and the fields numbered, answered in words.
 - **Ticks** stay on the device (web `localStorage`, the Mac's `desktop.json`), keyed by the
   message and the block; a pinned list's live on the home (D381, below). Only `tell: true` adds **报一下进度 / Send progress**, which sends what is
   ticked and what is left as the person's reply, at any time.
