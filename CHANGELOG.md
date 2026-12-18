@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.241 - 2026-12-18
+
+<!-- whats-new
+zh: 任务做完先说结论，细节收在下面，点开才看
+en: A finished task leads with its answer; the details fold underneath
+-->
+
+**Tasks**
+- When a task comes back with a few options or parts (research, a comparison, a plan), you get its answer in a sentence or two, and each option underneath as one line with its details folded. Tap one to open it. In chat apps and when you copy it, it reads as plain lines.
+
+**Chat apps**
+- A task you asked for in a Slack channel asks its questions in that thread. Questions from other work (an Auto, a hand-off, another partner) go to your own messages with Ducter, never into a channel you just spoke in.
+
 ## 0.1.240 - 2026-12-18
 
 <!-- whats-new
