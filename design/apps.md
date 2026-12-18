@@ -57,7 +57,7 @@ words as data.
 | | |
 |---|---|
 | **Is** | one HTML file the partner wrote (markup, `<style>`, `<script>`), at most 200,000 characters |
-| **Belongs to** | one partner (persona); another partner has none yet, and isn't listed the `app` tool (`personas.md`, What's left 9) |
+| **Belongs to** | the partner that made it (persona; D1032, D1074): every partner has the `app` tool and changes only its own. The home has one **你的小应用 / Your apps**; an app made by a partner other than the one shown says **{name}做的 / Made by {name}** on its tile, and its `ducter.ask`, words typed in it, being-changed and the partner's line in its window go to and from its maker. A removed partner's apps are the default's (as its tasks are, D486). Pinned apps at the top of a conversation are that partner's own. |
 | **Lives** | on the home: `apps/<id>/` in the data folder: `meta.json`, `index.html`, `data.json`, the last ten versions `v<n>.html` |
 | **Found** | **你的小应用 / Your apps** (the bar's 小应用 mark, ⌘K, the Mac's menu, `#apps`, the partner's card); its card under the partner's words; pinned, at the top of the conversation; Made for you (**小应用 / Apps** chip); the partner's `[apps]` line |
 | **Looks** | its mark, drawn for what it is about (D422: 28 in `app-glyphs.ts`, shared with the Mac; the partner's pick, else the one its name or sentence points to, so 出差花销 is a suitcase; never an emoji), pressed into one of the person's six muted clays (from its id); the one line it says of itself (`ducter.summary`), big |

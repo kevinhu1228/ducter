@@ -319,6 +319,9 @@ export function partnerView(o: PartnerViewOptions): CoreApi {
     dataDir: core.dataDir,
     ...(core.workers ? { workers: core.workers } : {}),
     ...(settings ? { settings } : {}),
+    // D1032 (#739): it makes and changes its own small apps (the store is the home's; the app tool
+    // lists and changes only the apps whose persona is this partner's id).
+    ...(core.apps ? { apps: core.apps } : {}),
     // D536: with its own brain no D150 fallback applies (it was chosen); only its own agent's hold.
     ...(core.partnerFallback || core.brainHold
       ? {

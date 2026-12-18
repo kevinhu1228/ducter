@@ -19,6 +19,10 @@ function close() {
 }
 
 /** One app on the shelf: tap to open; its 「⋯」 beside it. */
+/** D1032 (#739): made by a partner other than the one shown, the name of the one that made it (its asks and
+ *  changes go there); the shown partner's own apps need no line. */
+const makerOf = (m: AppMeta): string | undefined => (A.manyPartners() && m.persona !== (A.S.persona || A.partnerShown) ? A.partners?.find((p) => p.id === m.persona)?.name : undefined);
+
 function Tile({ m }: { m: AppMeta }) {
   const [menu, setMenu] = useState(false);
   const [name, setName] = useState<string | undefined>(undefined);
@@ -55,6 +59,7 @@ function Tile({ m }: { m: AppMeta }) {
             {m.summary ? <span class="shelf-head">{appSummary(m.summary)}</span> : !m.opened && <span class="shelf-line">{t("apps.never")}</span>}
             <span class="shelf-meta">
               {m.pinned && <span class="shelf-pin">{t("apps.pinned")}</span>}
+              {makerOf(m) && <span class="shelf-by">{t("apps.by", makerOf(m)!)}</span>}
               <StateLine m={m} />
             </span>
           </span>
@@ -156,7 +161,7 @@ export function AppsShelf() {
             ×
           </button>
         </div>
-        {list.length > 0 && <p class="shelf-sub">{t("apps.sub", partner)}</p>}
+        {list.length > 0 && <p class="shelf-sub">{A.manyPartners() ? t("apps.sub.many") : t("apps.sub", partner)}</p>}
         <div class="shelf-body">
           {list.length ? (
             <ul class="shelf-grid">
@@ -177,7 +182,9 @@ export function AppsShelf() {
 
 /** D410: pinned apps, at the top of the conversation beside D381's pins: one tap opens each. */
 export function PinnedApps() {
-  const pins = A.showsDefault() ? shelfOrder(AP.list).filter((m) => m.pinned) : [];
+  // D1032: each conversation's pinned apps are the ones its partner made.
+  const shown = A.S.persona || A.partnerShown;
+  const pins = shelfOrder(AP.list).filter((m) => m.pinned && m.persona === shown);
   if (!pins.length) return null;
   return (
     <div class="pin-apps" role="list">

@@ -637,7 +637,8 @@ clay owl".
 7. **Human raters** for D497's recoloured figure and D565's six figures (the LLM proxies are done,
    research/215, research/230), and a person's copyright check of the cast.
 8. **A live run** with two real partner sessions on one home.
-9. **What only the default has yet:** Your apps (`app`), Made for you (`made_find`), past tasks
+9. **What only the default has yet:** Made for you (`made_find`), past tasks
    (`task_find`, `task_fork`), the person's own agent sessions (`own_session_find`,
-   `own_session_continue`) and settings by saying it (`setting_change`). Another partner isn't listed
+   `own_session_continue`), settings and rules by saying it (`setting_change`, `rule_remove`). Small
+   apps are every partner's own (D1074): one Your apps, each app's asks and changes with its maker. Another partner isn't listed
    these tools, and a call that comes anyway is refused, never run in the default's session.

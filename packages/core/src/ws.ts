@@ -547,9 +547,13 @@ export function createWsHandler(deps: WsDeps) {
   // D405: the apps list goes with the pins (default conversation), and a key an app or the partner
   // wrote reaches every device that may have it open.
   const appsPersona = () => deps.past?.persona() ?? "";
+  // D1032 (#739): one Your apps for the home. An app is the home's when the default made it or a
+  // partner that is still here did; its ask and its changes go to and from that partner.
+  const homeApp = (m: { persona: string } | undefined): boolean => !!m && (m.persona === appsPersona() || (m.persona !== DEFAULT_PARTNER && !!deps.partners?.get(m.persona)));
+  const makerStream = (m: { persona: string }): string | undefined => (m.persona === appsPersona() ? undefined : channelOf(m.persona));
   // D410: an empty shelf comes with up to three first ideas from what the home noted (a trip coming up).
   const appsFrame = (): ServerFrame => {
-    const apps = deps.apps!.list(appsPersona());
+    const apps = deps.apps!.all().filter(homeApp);
     if (apps.length) return { t: "apps", apps };
     const p = deps.proactive?.();
     return { t: "apps", apps, ideas: appIdeas(p?.ledger.all() ?? [], Date.now(), p?.clientZone()) };
@@ -1137,13 +1141,15 @@ export function createWsHandler(deps: WsDeps) {
         }
         // D405: typed in an app's sheet: about that app.
         const about = typeof f.app === "string" ? deps.apps?.get(f.app) : undefined;
-        const app = about && about.persona === appsPersona() ? { app: { id: about.id, name: about.name } } : {};
+        const app = about && homeApp(about) ? { app: { id: about.id, name: about.name } } : {};
         // D511: typed on a Keep's page: about that Keep (the partner changes it with keep_change).
         // D946: 改这条规则 / Change this rule on an Auto's stop card: about that Auto, with the rule that stopped it.
         const ruleStop = typeof f.ruleOf === "string" ? (log.read({ stream: "channel", kinds: ["decision"], limit: 5000 }).find((e) => (e.body as Bodies["decision"]).decisionId === f.ruleOf)?.body as Bodies["decision"] | undefined)?.stop : undefined;
         const kp = typeof f.keep === "string" ? deps.past?.keeps?.get(f.keep) : ruleStop ? deps.past?.keeps?.get(ruleStop.keepId) : undefined;
         const keep = kp ? { keep: { id: kp.keepId, title: kp.title, ...(ruleStop && ruleStop.keepId === kp.keepId ? { rule: ruleStop } : {}) } } : {};
-        logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...app, ...keep, ...points, ...quotes, ...refs, ...corrects, ...spoken, ...relayed });
+        // D1032: typed in another partner's app: to that partner, in its own conversation.
+        const toMaker = about && homeApp(about) ? makerStream(about) : undefined;
+        logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...app, ...keep, ...points, ...quotes, ...refs, ...corrects, ...spoken, ...relayed, ...(toMaker ? { stream: toMaker } : {}) });
         return; // the partner is triggered by core's user_msg subscription
       }
       case "partners": {
@@ -1899,7 +1905,7 @@ export function createWsHandler(deps: WsDeps) {
         if (!deps.apps) throw new Error("apps are not available");
         const id = String(f.id ?? "");
         const m = deps.apps.get(id);
-        if (!m || m.persona !== appsPersona()) return send(ws, { t: "app_open", id, gone: true });
+        if (!homeApp(m)) return send(ws, { t: "app_open", id, gone: true });
         const app = deps.apps.open(id, { transport: f.transport === "fetch" ? "fetch" : "message", dark: f.dark === true, lang: typeof f.lang === "string" ? f.lang.slice(0, 16) : "en" });
         deps.apps.touch(id);
         // The web frames it from this home by a one-app token (its page forbids inline scripts in srcdoc).
@@ -1920,10 +1926,11 @@ export function createWsHandler(deps: WsDeps) {
         const ref = String(f.ref ?? "").slice(0, 40);
         const text = String(f.text ?? "").replace(/[\p{Cc}]/gu, (c) => (c === "\n" ? c : " ")).trim().slice(0, APP_ASK_MAX);
         const m = deps.apps.get(id);
-        const may = !m || m.persona !== appsPersona() ? "gone" : !text ? "empty" : deps.apps.mayAsk(id);
+        const may = !homeApp(m) ? "gone" : !text ? "empty" : deps.apps.mayAsk(id);
         if (may !== "ok") return send(ws, { t: "app_ask_refused", id, ref, why: may });
         deps.apps.asked(id, ref);
-        logUserMessage(log, decisions, { text, app: { id, name: m!.name, ask: ref } });
+        const toMaker = makerStream(m!);
+        logUserMessage(log, decisions, { text, app: { id, name: m!.name, ask: ref }, ...(toMaker ? { stream: toMaker } : {}) });
         return;
       }
       case "app_read": {
@@ -1932,7 +1939,7 @@ export function createWsHandler(deps: WsDeps) {
         const id = String(f.id ?? "");
         const ref = String(f.ref ?? "").slice(0, 40);
         const m = deps.apps.get(id);
-        if (!m || m.persona !== appsPersona() || !deps.appReads) return send(ws, { t: "app_read_result", id, ref, ok: false, why: "gone" });
+        if (!homeApp(m) || !deps.appReads) return send(ws, { t: "app_read_result", id, ref, ok: false, why: "gone" });
         const r = await deps.appReads.read(id, String(f.name ?? "").slice(0, 40));
         return send(ws, r.ok ? { t: "app_read_result", id, ref, ok: true, value: r.value, at: r.at } : { t: "app_read_result", id, ref, ok: false, why: r.why, ...(r.message ? { message: r.message } : {}) });
       }
@@ -1984,7 +1991,7 @@ export function createWsHandler(deps: WsDeps) {
         if (!deps.apps) throw new Error("apps are not available");
         const id = String(f.id ?? "");
         const m = deps.apps.get(id);
-        if (!m || m.persona !== appsPersona()) throw new Error("gone");
+        if (!homeApp(m)) throw new Error("gone");
         const r = deps.apps.set(id, { ...(typeof f.name === "string" ? { name: f.name } : {}), ...(typeof f.pinned === "boolean" ? { pinned: f.pinned } : {}), ...(f.untask === true ? { untask: true } : {}) });
         if (!r.ok) throw new Error(r.error);
         return;
@@ -1994,7 +2001,7 @@ export function createWsHandler(deps: WsDeps) {
         if (!deps.apps) return;
         const id = String(f.id ?? "");
         const m = deps.apps.get(id);
-        if (m && m.persona === appsPersona()) deps.apps.summarize(id, String(f.text ?? ""));
+        if (homeApp(m)) deps.apps.summarize(id, String(f.text ?? ""));
         return;
       }
       case "app_error": {
@@ -2002,7 +2009,7 @@ export function createWsHandler(deps: WsDeps) {
         if (!deps.apps) return;
         const id = String(f.id ?? "");
         const m = deps.apps.get(id);
-        if (m && m.persona === appsPersona() && typeof f.version === "number") deps.apps.broke(id, f.version, String(f.text ?? ""));
+        if (homeApp(m) && typeof f.version === "number") deps.apps.broke(id, f.version, String(f.text ?? ""));
         return;
       }
       case "pin_tick": {

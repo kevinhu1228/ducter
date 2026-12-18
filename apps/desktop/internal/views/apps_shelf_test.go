@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,6 +29,46 @@ func shelfFixture(lang i18n.Lang) []protocol.AppMeta {
 			Summary: w("9 个 PR 在等你，3 份草稿没发", "9 PRs waiting, 3 drafts not sent"), Task: &protocol.AppTask{ID: "t1", Title: w("看 nowledge-co 里请我 review 的 PR", "Review my requests in nowledge-co")}},
 		{ID: "a4f5e6", Name: w("读书打卡", "Reading streak"), Persona: "default", Made: at(200 * time.Hour), Updated: at(26 * time.Hour), Version: 3, Icon: "check", Pinned: true, Opened: at(5 * time.Hour),
 			Summary: w("连续 6 天，这周 4 小时", "6 days in a row, 4 hours this week")},
+	}
+}
+
+// shelfPartners is a home with two partners (D1032): the default and one for home.
+func shelfPartners(lang i18n.Lang) []protocol.PartnerInfo {
+	return []protocol.PartnerInfo{{ID: "default", Name: "Ducter", Look: "sand"}, {ID: "home", Name: appWords(lang, "小家", "Hearth"), Look: "moss"}}
+}
+
+// shelfTwoPartners is the shelf with an app the home partner made beside the default's.
+func shelfTwoPartners(lang i18n.Lang) []protocol.AppMeta {
+	apps := shelfFixture(lang)
+	now := time.Now().UTC()
+	apps = append(apps, protocol.AppMeta{ID: "h1o2m3", Name: appWords(lang, "家里的账单", "Bills at home"), Persona: "home", Made: now.Add(-30 * time.Hour).Format(time.RFC3339), Updated: now.Add(-3 * time.Hour).Format(time.RFC3339), Version: 1, Icon: "list",
+		Summary: appWords(lang, "这个月还有 2 笔没交", "2 still to pay this month")})
+	return apps
+}
+
+func TestShelfSaysWhoMadeEach(t *testing.T) {
+	app, _ := shelfApp(t, i18n.ZH, shelfTwoPartners(i18n.ZH), nil)
+	app.Receive(protocol.ServerFrame{T: "partners", Shown: "default", Partners: shelfPartners(i18n.ZH)})
+	app.OpenApps()
+	all := strings.Join(shelfTester(app, 1280).Texts(), "\n")
+	for _, want := range []string{"小家做的", "伙伴们给你做的都在这里"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("the shelf lacks %q", want)
+		}
+	}
+	if strings.Contains(all, "Ducter 做的") {
+		t.Error("the shown partner's own apps need no maker line")
+	}
+	if got := app.appCardMaker(app.appByID("h1o2m3")); got != "小家" {
+		t.Errorf("an app's maker = %q, want 小家", got)
+	}
+	// One partner: no maker on the tiles, the shelf's line names it.
+	one, _ := shelfApp(t, i18n.ZH, shelfFixture(i18n.ZH), nil)
+	one.OpenApps()
+	for _, line := range shelfTester(one, 1280).Texts() {
+		if strings.HasSuffix(line, "做的") {
+			t.Errorf("one partner: no maker line, got %q", line)
+		}
 	}
 }
 
@@ -591,6 +632,13 @@ func TestShelfShots(t *testing.T) {
 				app, _ := shelfApp(t, lang, shelfFixture(lang), nil)
 				app.OpenApps()
 				shot(app, app.View, width, 860, fmt.Sprintf("shelf-%d", width))
+			}
+			// D1032 (#739): two partners, one shelf: each tile says who made it.
+			for _, width := range []int{1000, 1400} {
+				app, _ := shelfApp(t, lang, shelfTwoPartners(lang), nil)
+				app.Receive(protocol.ServerFrame{T: "partners", Shown: "default", Partners: shelfPartners(lang)})
+				app.OpenApps()
+				shot(app, app.View, width, 860, fmt.Sprintf("shelf-partners-%d", width))
 			}
 			app, _ := shelfApp(t, lang, nil, shelfIdeas())
 			app.OpenApps()

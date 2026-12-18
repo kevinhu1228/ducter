@@ -1796,6 +1796,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     sessions.delete(id);
     views.delete(id);
     bundleOf.delete(id);
+    apps.reown(id, persona.id); // D1032: its apps stay the person's, the default's now
     void Promise.resolve(p?.close?.()).catch((err) => console.warn(`[core] closing partner ${id}:`, (err as Error).message));
     return { ok: true };
   };

@@ -101,6 +101,14 @@ func (a *App) shelfApps() []protocol.AppMeta {
 
 func (a *App) appsPartner() string { return firstNonEmpty(a.S.PersonaName, "Ducter") }
 
+// appsSub is the shelf's line: one partner's name, or every partner's (D1032).
+func (a *App) appsSub() string {
+	if a.manyPartners() {
+		return a.L.T("apps.sub.many")
+	}
+	return a.L.T("apps.sub", a.appsPartner())
+}
+
 func (a *App) appsView(c *ui.Context) {
 	t := a.T
 	sh := &a.shelf
@@ -122,7 +130,7 @@ func (a *App) appsView(c *ui.Context) {
 				ui.Column(c.Key("apps-head")).Gap(t.S1).Padding(0, t.S1).Children(func() {
 					uiText(c.Key("apps-h"), autospace(a.L.T("apps.title"))).Font(t.Display).FontSize(t.XL).FontWeight(800).TextColor(t.Ink).Role(ui.RoleHeading)
 					if len(apps) > 0 {
-						uiText(c.Key("apps-sub"), keepWords(autospace(a.L.T("apps.sub", a.appsPartner())))).FontSize(t.MD).TextColor(t.InkMuted)
+						uiText(c.Key("apps-sub"), keepWords(autospace(a.appsSub()))).FontSize(t.MD).TextColor(t.InkMuted)
 					}
 				})
 				if d := sh.deleted; d != nil {
@@ -315,6 +323,11 @@ func (a *App) shelfTile(c *ui.Context, m *protocol.AppMeta, width float32) {
 		} else if m.Opened == "" {
 			uiText(c.Key("never"), a.L.T("apps.never")).FontSize(t.XS).TextColor(t.InkMuted)
 		}
+		// D1032 (#739): made by a partner other than the one shown, it says who (its asks and
+		// changes go there); the shown partner's own apps need no line.
+		if a.manyPartners() && m.Persona != a.shownPartnerID() {
+			uiText(c.Key("by"), autospace(a.L.T("apps.by", a.ownerName(m.Persona)))).FontSize(t.XS).TextColor(t.InkSoft).SingleLine()
+		}
 		ui.Spacer(c)
 		// D422: one state line (who keeps it current and when next, being
 		// changed, broken, the old look; else when it changed), and when the
@@ -414,7 +427,7 @@ func (a *App) appMore(c *ui.Context, m *protocol.AppMeta, inWindow bool) {
 			}
 			a.shelf.renaming, a.shelf.name = id, name
 		}
-		change := mn.Item(a.L.T("apps.m.change", a.appsPartner()))
+		change := mn.Item(a.L.T("apps.m.change", a.ownerName(m.Persona)))
 		if inWindow {
 			change.Shortcut(ui.Cmd, ui.KeyL) // D603: the key that brings the composer up
 		}
