@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.240 - 2026-12-18
+
+<!-- whats-new
+zh: 每个伙伴都能做小应用了，都放在一个地方
+en: Every partner can make mini apps now, all in one place
+-->
+
+**Your mini apps**
+- Every partner can make and change mini apps now, not only your first one. They all live in one **Your mini apps**, and an app another partner made says so on its tile ("Made by Hearth").
+- What you ask or type inside an app goes to the partner that made it.
+- Removing a partner keeps its apps: they become your first partner's, as its tasks do.
+
+**Your partners**
+- On a partner's page, **Looks out for** shows what it keeps an eye on for you, with **Take back** to hand a kind of thing back to your first partner.
+
 ## 0.1.239 - 2026-12-18
 
 <!-- whats-new
