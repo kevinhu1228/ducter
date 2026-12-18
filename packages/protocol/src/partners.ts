@@ -259,6 +259,11 @@ export interface PartnerInfo {
    */
   taskAgent?: import("./harnesses.ts").TaskAgentId;
   /**
+   * D958: 它替你留意 / Looks out for: the kinds of things from the person's accounts they gave this
+   * partner to tell them about (another partner only; the rest stays the first partner's).
+   */
+  looksOut?: string[];
+  /**
    * D967: 谁在跟它说话 / Who talks to it: "other" when someone else uses this partner (a family
    * member's); what is said there is that person's, never quoted to answer for the owner. Absent: the
    * person themself (我自己 / Me). Never the default partner's.

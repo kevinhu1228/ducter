@@ -36,6 +36,19 @@ interface Kept {
   taskAgent?: TaskAgentId;
   /** D967: someone else talks to it (absent: the person themself). */
   talks?: "other";
+  /** D958: the kinds of things from the accounts the person gave it to tell them about. */
+  looksOut?: string[];
+}
+
+/** D958: a few short kinds in the person's words ("出行"), each once; anything else is dropped. */
+export function cleanLooksOut(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: string[] = [];
+  for (const x of v) {
+    const k = typeof x === "string" ? x.trim().slice(0, 24) : "";
+    if (k && !out.some((o) => o.toLowerCase() === k.toLowerCase())) out.push(k);
+  }
+  return out.length ? out.slice(0, 12) : undefined;
 }
 
 /** D770: an agent another partner's tasks may go to: a built-in task harness, or a consented custom ACP agent when allowed. */
@@ -88,7 +101,7 @@ export interface Partners {
   has(id: string): boolean;
   add(input: { name: string; look?: unknown; /** D565 / #374 */ figure?: unknown; about?: unknown; /** #374 */ profile?: unknown; /** D536 */ brain?: unknown; /** D967 */ talks?: unknown }): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
   /** A rename, a new look, what it looks after, or custom persona profile. The default's rename goes through settings (persona.json), not here. */
-  set(id: string, patch: { name?: string; look?: unknown; /** D565 / #374 */ figure?: unknown; about?: unknown; /** #374: null clears it. */ profile?: unknown; /** D536: null: the default's again. */ brain?: unknown; /** D770: null: New tasks start again. */ taskAgent?: unknown; /** D967: "me" | "other" */ talks?: unknown }): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
+  set(id: string, patch: { name?: string; look?: unknown; /** D565 / #374 */ figure?: unknown; about?: unknown; /** #374: null clears it. */ profile?: unknown; /** D536: null: the default's again. */ brain?: unknown; /** D770: null: New tasks start again. */ taskAgent?: unknown; /** D967: "me" | "other" */ talks?: unknown; /** D958: the kinds it looks out for ([] clears). */ looksOut?: unknown }): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
   /** D486: removes another partner (never the default). Its conversation stays in the Log; its tasks become the default's. */
   remove(id: string): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
   /** Reorders partners for display and shortcuts (default included); persists in partners.json. */
@@ -156,6 +169,7 @@ export function openPartners(opts: {
             ...(profile ? { profile } : {}),
             ...(cleanBrain(p.brain) ? { brain: cleanBrain(p.brain) } : {}),
             ...(cleanTaskAgent(p.taskAgent, agentIdOk) ? { taskAgent: cleanTaskAgent(p.taskAgent, agentIdOk) } : {}),
+            ...(cleanLooksOut(p.looksOut) ? { looksOut: cleanLooksOut(p.looksOut) } : {}),
             ...(p.talks === "other" ? { talks: "other" as const } : {}),
           };
         });
@@ -252,7 +266,7 @@ export function openPartners(opts: {
   const asks = (id: string): number => questions(id).length;
 
   const defaultInfo = (): PartnerInfo => ({ id: DEFAULT_PARTNER, name: opts.persona.name, look: file.defaultLook ?? "sand", ...(file.defaultFigure ? { figure: file.defaultFigure } : {}), asks: asks(DEFAULT_PARTNER), ...(file.defaultAbout ? { about: file.defaultAbout } : {}) });
-  const info = (p: Kept): PartnerInfo => ({ id: p.id, name: p.name, look: p.look, ...(p.figure ? { figure: p.figure } : {}), asks: asks(p.id), ...(p.about ? { about: p.about } : {}), ...(p.profile ? { profile: p.profile } : {}), ...(p.brain ? { brain: p.brain } : {}), ...(p.taskAgent ? { taskAgent: p.taskAgent } : {}), ...(p.talks ? { talks: p.talks } : {}) });
+  const info = (p: Kept): PartnerInfo => ({ id: p.id, name: p.name, look: p.look, ...(p.figure ? { figure: p.figure } : {}), asks: asks(p.id), ...(p.about ? { about: p.about } : {}), ...(p.profile ? { profile: p.profile } : {}), ...(p.brain ? { brain: p.brain } : {}), ...(p.taskAgent ? { taskAgent: p.taskAgent } : {}), ...(p.talks ? { talks: p.talks } : {}), ...(p.looksOut?.length ? { looksOut: p.looksOut } : {}) });
   const naturalIds = (others = file.others): string[] => [DEFAULT_PARTNER, ...(on ? others.map((p) => p.id) : [])];
   const orderedIds = (): string[] => (on && file.others.length ? normalizePartnerOrder(file.order, naturalIds()) : [DEFAULT_PARTNER]);
   const listOrdered = (): PartnerInfo[] => {
@@ -326,6 +340,7 @@ export function openPartners(opts: {
         if (patch.name !== undefined) return { ok: false, error: "unknown" }; // settings_set renames the default
         if (patch.brain !== undefined) return { ok: false, error: "unknown" }; // D536: the default's is Settings.brain
         if (patch.taskAgent !== undefined) return { ok: false, error: "unknown" }; // D770: the default's is New tasks start
+        if (patch.looksOut !== undefined) return { ok: false, error: "unknown" }; // D958: the default's is everything not given
         if (patch.talks !== undefined) return { ok: false, error: "unknown" }; // D967: the default partner is the person's own
         // D791 (f): the default's character is its Mem identity and Settings, never a profile.
         if (patch.profile !== undefined) return { ok: false, error: "unknown" };
@@ -386,6 +401,11 @@ export function openPartners(opts: {
         if (patch.taskAgent !== null && !taskAgent) return { ok: false, error: "unknown" };
         const { taskAgent: _was, ...rest } = next;
         next = taskAgent ? { ...rest, taskAgent } : rest;
+      }
+      if (patch.looksOut !== undefined) {
+        const looksOut = cleanLooksOut(patch.looksOut);
+        const { looksOut: _was, ...rest } = next;
+        next = looksOut ? { ...rest, looksOut } : rest;
       }
       if (patch.talks !== undefined) {
         // D967: 谁在跟它说话: someone else's words are never quoted for the owner.

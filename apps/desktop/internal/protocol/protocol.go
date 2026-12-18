@@ -2370,6 +2370,9 @@ type PartnerInfo struct {
 	// TaskAgent is the agent its tasks go to when the person gave it its own
 	// (D770, #361); "": the same as New tasks start.
 	TaskAgent string `json:"taskAgent,omitempty"`
+	// LooksOut is D958's 它替你留意: the kinds of things from the accounts
+	// the person gave this partner to tell them about.
+	LooksOut []string `json:"looksOut,omitempty"`
 }
 
 // PartnerLast is one line of a partner's conversation for the list (D513).
@@ -2490,7 +2493,10 @@ type PartnerSet struct {
 	// null) for New tasks start again; nil leaves it.
 	TaskAgent any    `json:"taskAgent,omitempty"`
 	Talks     string `json:"talks,omitempty"` // D967: "me" or "other"; "" unchanged
-	ClientID  string `json:"clientId,omitempty"`
+	// LooksOut is D958's 它替你留意, the whole list (a pointer, so an empty
+	// one is sent as [] and clears it); nil leaves it.
+	LooksOut *[]string `json:"looksOut,omitempty"`
+	ClientID string    `json:"clientId,omitempty"`
 }
 
 // SameBrain marshals as null: a partner thinks with the default partner's

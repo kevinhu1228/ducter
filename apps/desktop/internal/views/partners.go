@@ -618,6 +618,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 							})
 							a.thinksPick(c, p)
 							a.tasksPick(c, p)
+							a.looksOut(c, p)
 							a.talksPick(c, p)
 							// A quiet 改一下 / Change that starts the line starts its words, not its tap
 							// padding, on the text edge under the name (the web's --end-pad pull).
@@ -641,6 +642,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 							ui.Column(c).Padding(0, 0, 0, 52).Children(func() {
 								a.saidLineAt(c, "fig:"+id, 0)
 								a.saidLineAt(c, "tasks:"+id, 0)
+								a.saidLineAt(c, "looks:"+id, 0)
 							})
 						})
 						return

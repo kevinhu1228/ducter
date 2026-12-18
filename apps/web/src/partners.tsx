@@ -16,7 +16,7 @@ import { A, type Wear } from "./app.ts";
 import { FIGURE_OPTICAL } from "@ducter/protocol/src/figures-gen.ts";
 import { say, Said } from "./set-grid.tsx";
 import { Coin } from "./coin.tsx";
-import { AddRow, Btn, Chev, CountPebble, DangerButton, DragGrip, NewDot, Facts, Field, IconBtn, RowAct, Tag, TextLink } from "./controls.tsx";
+import { AddRow, Btn, ChipButton, Chev, CountPebble, DangerButton, DragGrip, NewDot, Facts, Field, IconBtn, RowAct, Tag, TextLink } from "./controls.tsx";
 import { phoneNow } from "./wide.ts";
 import { currentSplit } from "./fold.ts";
 import { harnessName, modelName, spoken } from "./format.ts";
@@ -175,6 +175,34 @@ function TalksPick({ p }: { p: PartnerInfo }) {
       <span class="pick">
         <span class="small">{t("partners.talks.title")}</span>
         <Select label={t("partners.talks.title")} value={now} options={[{ v: "me", label: t("partners.talks.me") }, { v: "other", label: t("partners.talks.other") }]} onPick={pick} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * D958: 它替你留意 / Looks out for: the kinds of things from the accounts the person gave this
+ * partner, each a chip whose press takes it back (the first partner tells them again). Shown only
+ * once something was given: the question in the conversation is how a kind gets here, never a field.
+ */
+function LooksOut({ p }: { p: PartnerInfo }) {
+  const kinds = p.looksOut ?? [];
+  if (p.id === DEFAULT_PARTNER || !kinds.length) return null;
+  const first = A.partners?.find((x) => x.id === DEFAULT_PARTNER)?.name ?? "";
+  const back = (k: string) => {
+    const rest = kinds.filter((x) => x !== k);
+    A.setPartner(p.id, { looksOut: rest });
+    A.sayAfter(`looks:${p.id}`, t("said.partner.looksOut.back", k, first), () => !(A.partners?.find((x) => x.id === p.id)?.looksOut ?? []).includes(k));
+  };
+  return (
+    <span class="partner-thinks-pick">
+      <span class="pick">
+        <span class="small">{t("partners.looksOut")}</span>
+        <span class="partner-looks-out">
+          {kinds.map((k) => (
+            <ChipButton key={k} label={k} about={t("partners.looksOut.back")} close onClick={() => back(k)} />
+          ))}
+        </span>
       </span>
     </span>
   );
@@ -735,6 +763,7 @@ function PartnerRow({ p, index, order }: { p: PartnerInfo; index: number; order?
       )}
       {editing && <ThinksPick p={p} />}
       {editing && <TasksPick p={p} />}
+      {editing && <LooksOut p={p} />}
       {editing && <TalksPick p={p} />}
       {/* D583: 移除 rests with the rest of 改一下, the shared quiet destructive action (D289) at
           the far end, asking in place; a resting row has no actions line of its own (Batch B). */}
@@ -752,6 +781,7 @@ function PartnerRow({ p, index, order }: { p: PartnerInfo; index: number; order?
       )}
       <Said k={`fig:${p.id}`} />
       <Said k={`tasks:${p.id}`} />
+      <Said k={`looks:${p.id}`} />
     </div>
   );
 }
