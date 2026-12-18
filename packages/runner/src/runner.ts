@@ -35,6 +35,9 @@ import { directTurn, withDirectNote } from "./direct.ts";
 import { slashKeepsFirst } from "./slash-first.ts";
 import { questionFor, turnEndAttention } from "@ducter/protocol/src/turn-end.ts";
 
+/** D1078: how long a finished task sits idle before its scratch sheds what a build makes again. */
+const SCRATCH_IDLE_MS = Number(process.env.DUCTER_SCRATCH_IDLE_MS || 6 * 3600_000);
+
 /** D890: the tools a Ready check may not use (its shell stays, to try each need without changing anything). */
 export const READY_CHECK_DENY: Record<"claude-code" | "pi", readonly string[]> = { "claude-code": ["Edit", "MultiEdit", "Write", "NotebookEdit"], pi: ["edit", "write"] };
 
@@ -604,7 +607,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     changes: (place) => branchChanges(place),
     archive: (place, o) => archiveWorktree(place, core.dataDir, o),
     copyFacts: (place) => copyFacts(place, core.dataDir),
-    scratchTidy: async (taskId) => tidyScratch(core.dataDir, taskId),
+    scratchTidy: async (taskId, since) => tidyScratch(core.dataDir, taskId, since),
     branchRules: async (place) => (place.kind === "repo" ? branchRules(expandHome(place.repoPath)) : undefined),
     folder: localFolderOps(folders),
     shown: async (a) => readShown(a, { dataDir: core.dataDir }),
@@ -2005,6 +2008,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     await sweepArchivedScratch().catch(() => {});
     const archived: string[] = [];
     const ms = now().getTime();
+    await sweepIdleScratch(ms).catch(() => {});
     const keptPaths = keptCopyPaths(ms);
     for (const t of tasks.values()) {
       const card = core.tasks.get(t.id);
@@ -2065,9 +2069,29 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /** D1000: past its horizon, the rebuildable folders in the task's scratch go, on its computer (an older worker: nothing). */
-  async function scratchTidied(t: TaskRt) {
-    const r = await t.ops.scratchTidy?.(t.id).catch(() => undefined);
+  async function scratchTidied(t: TaskRt, since?: string) {
+    const r = await t.ops.scratchTidy?.(t.id, since).catch(() => undefined);
     if (r?.removed.length) console.warn(`[tidy] ${t.id}: ${r.removed.length} build folders in its scratch went (${Math.round(r.bytes / 1048576)} MB)`);
+  }
+  /**
+   * D1078: a finished task's build output goes once it has sat idle SCRATCH_IDLE_MS, whatever holds
+   * the task itself (an Auto's round, a star, an open PR, a copy with uncommitted work): a build
+   * makes it again, and an Auto's rounds left tens of GB each on haswell. Its sources, git data and
+   * anything uncommitted stay. A task that builds again after is looked at again (`since`).
+   */
+  const scratchIdleAt = new Map<string, string>();
+  async function sweepIdleScratch(ms: number) {
+    for (const t of tasks.values()) {
+      const card = core.tasks.get(t.id);
+      if (!card || scratchIdleAt.get(t.id) === card.updatedAt) continue;
+      if (isBusy(t) || bgLive(t) > 0 || card.residency === "hot" || card.residency === "provisioning") continue;
+      if (!["done", "done_claimed", "failed", "superseded", "dropped"].includes(card.attention)) continue;
+      const since = Date.parse(card.updatedAt);
+      if (!Number.isFinite(since) || ms - since < SCRATCH_IDLE_MS) continue;
+      if (t.ops.device && !t.ops.device.online()) continue;
+      scratchIdleAt.set(t.id, card.updatedAt);
+      await scratchTidied(t, card.updatedAt);
+    }
   }
   /** D1000: tasks archived before scratch was tidied: once each, on the next sweeps (the marker skips a tidied one). */
   const scratchSeen = new Set<string>();

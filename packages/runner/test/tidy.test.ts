@@ -2,7 +2,7 @@
 // worker link: a finished task's clean, pushed copy goes after its window (logged, said in Past
 // tasks, added back on Continue); every copy that matters stays, each for its reason.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bodies, Place } from "@ducter/protocol";
@@ -232,9 +232,16 @@ test("held by the home: a wait of its own, an open PR, a star, Keep the working 
   expect(core.tidyHold?.("p1")).toBe("pr_open");
   expect(core.tidyHold?.("s1")).toBe("pinned");
   expect(core.tidyHold?.("c1")).toBe("pinned");
+  // D1078: what a build made in its scratch (an Auto round's Rust target) goes all the same; its notes stay.
+  const scratch = join(dir, "data", "scratch", "k1");
+  mkdirSync(join(scratch, "rs", "target", "debug"), { recursive: true });
+  writeFileSync(join(scratch, "rs", "target", "CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55");
+  writeFileSync(join(scratch, "notes.md"), "kept\n");
   clock += 60 * DAY;
   expect(await runner.sweepArchive()).not.toContain("k1");
   for (const n of ["k1", "p1", "s1", "c1"]) expect(existsSync(t[n]!.place.worktree!)).toBe(true);
+  expect(existsSync(join(scratch, "rs", "target"))).toBe(false);
+  expect(existsSync(join(scratch, "notes.md"))).toBe(true);
   const plan = Object.fromEntries((await runner.tidyPlan()).rows.map((r) => [r.taskId, r.verdict]));
   expect(plan.k1).toEqual({ tidy: false, keep: "looking_after" });
   expect(plan.p1).toEqual({ tidy: false, keep: "pr_open" });
