@@ -1,6 +1,6 @@
 // D1000: past a task's horizon, only what a build or install makes again leaves its scratch.
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tidyScratch } from "../src/scratch-tidy.ts";
@@ -29,5 +29,25 @@ test("Cargo's target and node_modules go; sources, an untagged target, git data 
   mk("mem/nowledge-graph/node_modules/again");
   expect(tidyScratch(data, "dvi3a8f4").removed).toEqual([]); // tidied once: the marker
   expect(tidyScratch(data, "../etc").removed).toEqual([]);
+  rmSync(data, { recursive: true, force: true });
+});
+
+test("D1078: Bazel's output base and disk cache go, read-only trees too; a task that built again is looked at again", () => {
+  const data = mkdtempSync(join(tmpdir(), "ducter-scratch-"));
+  const t = join(data, "scratch", "p6cx87um");
+  const mk = (p: string, file = "x") => (mkdirSync(join(t, p), { recursive: true }), writeFileSync(join(t, p, file), "1234"));
+  mk("bazel-work/execroot/_main");
+  writeFileSync(join(t, "bazel-work/DO_NOT_BUILD_HERE"), "/src");
+  mk("mem/.cache/bazel-disk/cas/ab");
+  mk("mem/.cache/bazel-disk/ac/cd");
+  mk("mem/bazel-notes"); // a folder the task named bazel-*: no output base, stays
+  chmodSync(join(t, "bazel-work/execroot/_main"), 0o555);
+  const r = tidyScratch(data, "p6cx87um", "2026-12-18T00:00:00.000Z");
+  expect(r.removed.sort()).toEqual(["bazel-work", "mem/.cache/bazel-disk"]);
+  expect(existsSync(join(t, "mem/bazel-notes/x"))).toBe(true);
+  mk("rs/target/debug");
+  writeFileSync(join(t, "rs/target/CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55");
+  expect(tidyScratch(data, "p6cx87um", "2026-12-18T00:00:00.000Z").removed).toEqual([]); // nothing new since
+  expect(tidyScratch(data, "p6cx87um", "2999-01-01T00:00:00.000Z").removed).toEqual(["rs/target"]); // it changed after: again
   rmSync(data, { recursive: true, force: true });
 });

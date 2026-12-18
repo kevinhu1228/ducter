@@ -134,3 +134,14 @@ Scratch folders beyond their build outputs (D1000 removes Cargo's `target` and `
 horizon; the rest stays), a toggle for keep on the Past card, a disk budget per computer, and ignored files a
 fresh copy needs back (an `.env` the agent made goes with the copy): `todo.md`. The size said is
 `du -sk`, so dependencies hardlinked to a package store count though removing them frees little.
+
+## A task's scratch (D1000, D1078)
+
+Besides its working copy, a task has a scratch folder (`~/.ducter/scratch/<task>`) on the computer
+it runs on: its downloads, and for a task with no repository place (an Auto's round, a release
+run) its clones and their builds. Past 6 idle hours, a finished or dropped task's scratch sheds
+what a build makes again: Cargo's tagged `target`, `node_modules`, a Bazel output base and a Bazel
+disk cache. That holds whatever keeps the task itself (an Auto, a star, an open PR, uncommitted
+work): sources, git data and anything else stay. A task that builds again is looked at again. The
+folder itself goes only with the task's archive, under the rules above.
+
