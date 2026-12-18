@@ -101,3 +101,23 @@ test("the folds stand under the partner's words about the report, once; the part
   await p.close();
   rmSync(fdir, { recursive: true, force: true });
 });
+
+// D1077 (D1010 part 2): a question's form goes through report_to_main checked; a wrong one goes
+// back once with why, then the question goes as plain words (the person answers in words).
+test("a question's form is checked: kept when right; wrong once goes back, twice the question goes without it", async () => {
+  open("f1");
+  const form = { fields: [{ id: "scope", kind: "one", label: "查哪些仓库", options: ["只查 mem", "mem 和 ducter"] }, { id: "close", kind: "switch", label: "重复的直接关掉" }], submit: "开始查" };
+  const q = { id: "how", text: "这次 issue 清理怎么做？", blocking: true, reversible: true };
+  expect(await call("f1", { state: "needs_input", summary: "开始前定两件事。", questions: [{ ...q, form }] })).toStartWith("Reported.");
+  expect(reports("f1").at(-1)!.questions[0]!.form).toEqual({ ...form, fields: [form.fields[0]!, { ...form.fields[1]!, value: false }] });
+  open("f2");
+  const bad = { fields: [{ id: "scope", kind: "one", label: "查哪些仓库", options: ["只查 mem"] }] };
+  const back = await call("f2", { state: "needs_input", summary: "开始前定一件事。", questions: [{ ...q, form: bad }] });
+  expect(back).toStartWith("Not sent yet:");
+  expect(back).toContain("2–6 options");
+  expect(reports("f2")).toHaveLength(0);
+  expect(await call("f2", { state: "needs_input", summary: "开始前定一件事。", questions: [{ ...q, form: bad }] })).toStartWith("Reported.");
+  const sent = reports("f2").at(-1)!.questions[0]!;
+  expect(sent.form).toBeUndefined();
+  expect(sent.text).toBe(q.text);
+});

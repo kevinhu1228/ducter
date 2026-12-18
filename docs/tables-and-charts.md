@@ -31,6 +31,11 @@ asked for something that needs it, never just to decorate an answer.
   sentence or two; under it, each option is one line you can read without opening it, with
   **Recommended** or a similar tag where it fits. Tap one to open its details, tap again to close
   it. Opening sends nothing.
+- **A few settings at once** when a task needs several answers from you before it goes on (which
+  ones, which kinds, on or off, a note). Its question card shows them as choices, a switch and a
+  line to write in; pick and press the card's button. Once sent, the card shows what you chose on
+  every device, and it can't be sent twice. **Not now** and **Reply…** still work as on any
+  question.
 
 For a choice about doing something (pushing, sending, paying), your partner still asks with its
 usual buttons, never with answers to tap.
@@ -58,7 +63,8 @@ The same reply reads fine wherever it goes:
 - **In your chat apps** (Telegram, Slack, Feishu / Lark, WeChat, iMessage) and in
   **notifications**, a table is one line per row, a chart is its sentence and its numbers, and a
   list or the answers are lines starting with "-", and folded details are the answer, then each
-  option with its details under it. Type your answer there as you would anyway.
+  option with its details under it. A task's few settings come as numbered lines; answer them in
+  your own words. Type your answer there as you would anyway.
 - **Copy** copies those plain lines too, ready to paste anywhere.
 - **An older version of the app** shows the plain lines instead of the table or chart. Update to
   see them drawn.

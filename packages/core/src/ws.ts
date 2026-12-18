@@ -1246,7 +1246,7 @@ export function createWsHandler(deps: WsDeps) {
           if (!r.ok) throw new Error(r.error);
           return;
         }
-        decisions.decide(f.decisionId, f.option, f.text, ws.data.client === "cli" ? { relayed: "cli" } : undefined);
+        decisions.decide(f.decisionId, f.option, f.text, { ...(ws.data.client === "cli" ? { relayed: "cli" as const } : {}), ...(f.form !== undefined ? { form: f.form } : {}) });
         return;
       }
       case "later": {

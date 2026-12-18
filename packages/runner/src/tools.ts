@@ -2,6 +2,7 @@
 // registers the handlers. Call once at wiring time (main.ts) unless core registers its own.
 import { ASK_NOTE_MAX, ASKS_MAX, MEDIA_LIMITS, TASK_STEP_ACTIONS, type AskReport, type Attention, type Bodies, type BranchChanges, type EvidenceRef, type FolderSummary, type MediaRef, type Question, type RememberNote } from "@ducter/protocol";
 import type { CoreApi } from "@ducter/protocol/src/internal.ts";
+import { validateForm } from "@ducter/protocol/src/form.ts";
 import { plainOf, validateRich, type RichUi } from "@ducter/protocol/src/rich.ts";
 import type { LangTag } from "@ducter/protocol/src/lang.ts";
 import { letGoPr, prIdentity } from "@ducter/protocol/src/owned.ts";
@@ -60,6 +61,13 @@ export const reportToMainSchema = {
           repo_dir: { type: "string" },
           branch: { type: "string" },
           later_pushes: { type: "boolean" },
+          form: {
+            type: "object",
+            properties: {
+              fields: { type: "array", maxItems: 5, items: { type: "object", properties: { id: { type: "string" }, kind: { type: "string", enum: ["one", "many", "switch", "text"] }, label: { type: "string" }, options: { type: "array", items: { type: "string" } } }, required: ["id", "kind", "label"] } },
+              submit: { type: "string" },
+            },
+          },
         },
         required: ["id", "text", "blocking", "reversible"],
       },
@@ -440,6 +448,8 @@ export function registerTaskTools(core: CoreApi, opts: TaskToolOptions = {}): vo
   const askedPlain = new Set<string>();
   // D1010: tasks already told once what was wrong with their sections; the next bad ones are dropped.
   const askedSections = new Set<string>();
+  // D1077: the same, once, for a question's form; after that the question goes without it.
+  const askedForm = new Set<string>();
   core.mcp.register(
     "task",
     "report_to_main",
@@ -472,6 +482,20 @@ export function registerTaskTools(core: CoreApi, opts: TaskToolOptions = {}): vo
         else if (!askedSections.has(ctx.taskId)) {
           askedSections.add(ctx.taskId);
           return `Not sent yet: ${made.error}. Call report_to_main again with the same state: summary the verdict in one or two sentences (at most 200 characters), and each section a label, an optional badge, a line and a body (at most 600 characters, plain words).`;
+        }
+      }
+      // D1077 (#675): a question's form, checked; a wrong one goes back once with why, then the
+      // question goes as plain words (the person answers it in words, as before).
+      const raw = Array.isArray(args?.questions) ? (args.questions as any[]) : [];
+      for (const [i, q] of body.questions.entries()) {
+        if (raw[i]?.form === undefined) continue;
+        try {
+          q.form = validateForm(raw[i].form);
+        } catch (err) {
+          if (!askedForm.has(ctx.taskId)) {
+            askedForm.add(ctx.taskId);
+            return `Not sent yet: the form on question "${q.id}" is wrong: ${(err as Error).message}. Call report_to_main again with the same state: at most 5 fields, each an id (lowercase), a kind (one, many, switch or text), a label, and for one or many 2 to 6 options.`;
+          }
         }
       }
       // D946: an Auto's run that stops or asks: which gate or rule, named by code (its link built

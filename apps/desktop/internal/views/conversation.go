@@ -1112,8 +1112,8 @@ func (a *App) decisionBody(c *ui.Context, d *store.DecisionState, taskID string)
 		if genericAsk(d) {
 			st.under = a.defaultBelow(c, d) // D482: the default once, under the row
 			a.whereLines(c, d)
-		} else {
-			uiText(c, a.defaultLine(c, d)).FontSize(t.SM).TextColor(t.NeedsYou.Ink)
+		} else if line := a.defaultLine(c, d); line != "" {
+			uiText(c, line).FontSize(t.SM).TextColor(t.NeedsYou.Ink)
 		}
 	}
 	if id := firstNonEmpty(taskID, d.TaskID); id != "" && !(a.Route == RouteTask && a.TaskID == id) {

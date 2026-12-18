@@ -40,7 +40,7 @@ import { kindOf, navMove } from "./nav.ts";
 import { forgetGlance, keepEvents, loadGlance, saveGlance, type Glance } from "./glance.ts";
 import { gotKeys } from "./media-fresh.ts";
 import { forgetCompose, keepCompose, keepDraft, keepTaskDrafts, readCompose, readDraft, readTaskDrafts, withoutGone } from "./follow.ts";
-import type { AccountUsage, LogEvent, PartnerAsk, ReplyWant } from "@ducter/protocol";
+import type { AccountUsage, FormValues, LogEvent, PartnerAsk, ReplyWant } from "@ducter/protocol";
 import { switchPlace } from "./conv-place.ts";
 import { customFigureRules } from "./custom-figures.ts";
 import { DEFAULT_PARTNER, normalizePartnerOrder, type CustomFigureInfo, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
@@ -709,6 +709,10 @@ class AppState {
   laterOpen = new Set<string>();
   laterPick = new Map<string, { day: number; clock: string }>();
   replyDraft = new Map<string, string>();
+  /** D1077: a form's values while the person fills it, by decision (sent once with its Send). */
+  formDraft = new Map<string, FormValues>();
+  /** D1077: what this device sent, shown locked until the home's answer comes back. */
+  formSent = new Map<string, FormValues>();
   held?: { taskId?: string; text: string };
   /** Esc asked to pause this opened task (D210); a second Esc within 3 s pauses it. */
   escAt?: { id: string; at: number };
@@ -5057,7 +5061,7 @@ class AppState {
     this.send({ t: "saved_ask_keys", on });
     this.changed();
   }
-  decide(id: string, option: "go" | "hold" | "reply", text?: string) {
+  decide(id: string, option: "go" | "hold" | "reply", text?: string, form?: FormValues) {
     const d = this.S.decisions.get(id);
     // D543: with the link down, an answer that is safe late waits in the outbox (its card shows it
     // given); one that isn't (a Go that deletes something) asks again once the link is back.
@@ -5066,12 +5070,12 @@ class AppState {
       d.pending = option;
       d.answeredAt = Date.now();
     }
-    this.outbox.put({ kind: "decide", device: this.glanceDevice || "local", decisionId: id, option, ...(text ? { text } : {}), at: Date.now() });
+    this.outbox.put({ kind: "decide", device: this.glanceDevice || "local", decisionId: id, option, ...(text ? { text } : {}), ...(form ? { form } : {}), at: Date.now() });
     this.replyOpen.delete(id);
     if (navigator.vibrate) navigator.vibrate(8);
     haptic(option === "go" ? "success" : "light");
     this.markRead();
-    this.send({ t: "decide", decisionId: id, option, ...(text ? { text } : {}) });
+    this.send({ t: "decide", decisionId: id, option, ...(text ? { text } : {}), ...(form ? { form } : {}) });
     this.changed();
   }
 

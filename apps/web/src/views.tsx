@@ -33,6 +33,7 @@ import { AliveLine } from "./alive.tsx";
 import { aliveFace, aliveMotion, aliveSub, aliveWords } from "@ducter/protocol/src/alive.ts";
 import { A, aiTasks, candKey, effortWord, HANDHELD, placeKey, type SettingsPage, type Wear } from "./app.ts";
 import { FirstMeetLine } from "./first-meet.tsx";
+import { formCanSend, sendForm, TaskFormFields } from "./task-form.tsx";
 import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE, wordsRecipient, type HeldMsg } from "@ducter/protocol";
 import type { PingGroup } from "./store.ts";
 import { keyHint } from "./keys-label.ts";
@@ -525,6 +526,9 @@ export function answeredWords(d: DecisionState, named?: string): string {
   // D965: answered for them from their own words (its quote and 撤回 under it, Resolved).
   // D967: the partner's name on the card: who answered, so a second partner's answer reads as theirs.
   if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : d.resolved.standin?.default ? t("standin.default.went", d.resolved.text ?? "") : t("standin.resolved.by", A.S.personaName || "Ducter", d.resolved.text ?? "");
+  // D1077: a form sent: its values stand above as fields; the line says only that.
+  if (opt === "reply" && d.resolved?.form) return t("form.sent");
+  if (opt === "reply" && d.pending && A.formSent.has(d.decisionId)) return t("form.sent");
   // D601: Go, and Always do this.
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
@@ -634,7 +638,8 @@ const SAID_LONG = 40;
 export function SaidLine({ d, named }: { d: DecisionState; named?: string }) {
   const [open, setOpen] = useState(false);
   const words = answeredQuote(d, named);
-  if (words === undefined || saidWidth(words) <= SAID_LONG)
+  // D1077: a sent form's values stand above it as fields; the line only says it was sent.
+  if (d.resolved?.form || words === undefined || saidWidth(words) <= SAID_LONG)
     return (
       <div class="said" role="status">
         {answeredWords(d, named)}
@@ -849,8 +854,12 @@ export function DecisionBody({ d, taskId, inTask }: { d: DecisionState; taskId?:
       {d.src && <SourceCardBody src={d.src} />}
       {/* D157: a where ask says its own lines (what waiting means, what moving does) in place of the default. */}
       {open && wa && wa.lines.map((l, i) => <div key={i} class={`dl${l.widen ? " widen" : ""}`}>{l.text}</div>)}
-      {open && <StandInReady d={d} />}
-      {open ? (
+      {open && !d.form && <StandInReady d={d} />}
+      {/* D1077: a task's few settings at once: the fields, then its Send as the card's lead. */}
+      {d.form && <TaskFormFields d={d} locked={!open} />}
+      {open && d.form ? (
+        <DecideRow d={d} about={about} dflt={false} lead={<Btn kind="primary" two label={d.goLabel} about={about} disabled={!formCanSend(d)} onClick={() => sendForm(d)} />} />
+      ) : open ? (
         // D482: the one grammar: the action first, the other ways as quiet text, the default once.
         <DecideRow d={d} about={about} dflt={!wa && !d.cal} />
       ) : d.cal ? (
@@ -1811,7 +1820,13 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
           {/* One compact card under the words (D129; D482: one grammar): the action first, named by
               what it does; 先不用 · 回复… · 晚点再问我 as quiet text after it; the default once, inside
               the card; Reply… opens its field in place of the row. */}
-          {buttons ? (
+          {d.form ? (
+            // D1077: a task's few settings: the fields, then its Send as the card's lead; no default.
+            <div class="tray dk-card">
+              <TaskFormFields d={d} />
+              <DecideRow d={d} about={about} sm dflt={false} lead={<Btn kind="primary" size="sm" two label={d.goLabel} about={about} disabled={!formCanSend(d)} onClick={() => sendForm(d)} />} />
+            </div>
+          ) : buttons ? (
             <div class="tray dk-card">
               {/* D967: its kind is at Prepared: the answer it has ready, first. */}
               <StandInReady d={d} />
@@ -1839,6 +1854,12 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
         // Answered: one tiny line on the user's side, in their own words (D722: naming its
         // question when another question follows it, so the line stands alone).
         <>
+          {/* D1077: a sent form: the values given, each under its field's name. */}
+          {d.form && d.resolved?.form && (
+            <div class="tray dk-card">
+              <TaskFormFields d={d} locked />
+            </div>
+          )}
           {d.resolved?.by === "standin" && d.resolved.standin && !d.takenBack ? (
             <StandInAnswered d={d}>{answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}</StandInAnswered>
           ) : (

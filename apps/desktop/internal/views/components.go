@@ -973,6 +973,10 @@ func (a *App) decisionButtons(c *ui.Context, d *store.DecisionState, st decision
 		a.handsetRecordButtons(c, d, st) // D280: the person's turn on the phone, to allow a recording
 		return
 	}
+	if d.Form != nil {
+		a.formButtons(c, d, st) // D1077: the fields and their Send; sent, the values given
+		return
+	}
 	if d.Resolved != nil || d.Pending != "" {
 		msg := a.answeredWords(d)
 		ui.Row(c).Gap(t.S2).AlignItems(ui.Center).Children(func() {
@@ -1318,8 +1322,8 @@ func (a *App) goLabel(d *store.DecisionState) string {
 
 // defaultLine says what happens if the user doesn't answer.
 func (a *App) defaultLine(c *ui.Context, d *store.DecisionState) string {
-	if d.Call != nil || d.Cal != nil || d.Draft != nil {
-		return "" // D189 (4), D222: it waits for the owner; no default, no countdown (D403: a drafted reply waits in its card)
+	if d.Call != nil || d.Cal != nil || d.Draft != nil || d.Form != nil {
+		return "" // D1077: a form waits for its Send; D189 (4), D222: it waits for the owner; no default, no countdown (D403: a drafted reply waits in its card)
 	}
 	if d.Handset != nil && d.Handset.Kind == "record" {
 		return a.handsetRecordLeft(c, d) // D280: how long Android's prompt on the phone still waits
@@ -2187,11 +2191,16 @@ func (a *App) chipButtonClose(c *ui.Context, key, label, about string, on, close
 	if b.Hovered() {
 		b.Background(t.Surface)
 	}
+	// On, the words take the full ink, as the web's .chip-btn.on (D1077: a pick-any's picks read at a glance in dark).
+	ink := t.InkMuted
+	if on {
+		ink = t.Ink
+	}
 	b.Children(func() {
 		// D715 (tapnow): a chip's words are one line, clipped by construction.
 		if !close {
 			ui.Row(c).Height(30).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
-				uiText(c, label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().Shrink(1).MinWidth(0).MaxWidth(tagMaxW)
+				uiText(c, label).FontSize(t.XS).FontWeight(700).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).MaxWidth(tagMaxW)
 			})
 			return
 		}

@@ -328,6 +328,9 @@ type Decision struct {
 	SignIn *SignInAsk `json:"signIn,omitempty"`
 	// Pay (D191): 付款 / Pay: merchant, amount, card; Go carries the code.
 	Pay *PayAsk `json:"pay,omitempty"`
+	// Form (D1077): a task's few settings at once; its Send carries the values
+	// (Decide.Form), GoLabel is that Send, and there is no default.
+	Form *TaskForm `json:"form,omitempty"`
 	// Checkout (D436): 去付款 / Go to checkout: the errand stopped at the
 	// checkout; Go is 付好了 / I've paid (the person paid in the live view).
 	Checkout *CheckoutAsk `json:"checkout,omitempty"`
@@ -598,6 +601,8 @@ type DecisionResolved struct {
 	// Standin (D965, By "standin"): answered for the person
 	// from their own earlier words; Quote is those words.
 	Standin *StandInAnswer `json:"standin,omitempty"`
+	// Form (D1077): the values a form was sent with, by field id.
+	Form map[string]any `json:"form,omitempty"`
 }
 
 // StandInAnswer (D965, packages/protocol/src/stand-in.ts): the
@@ -1970,6 +1975,9 @@ type Decide struct {
 	Always bool `json:"always,omitempty"`
 	// ClientID (D715, tapnow): the tap's own id, so its outcome is matched to it.
 	ClientID string `json:"clientId,omitempty"`
+	// Form (D1077): a form's values, by field id (string, []string or bool); a
+	// pointer, so the frame stays comparable.
+	Form *map[string]any `json:"form,omitempty"`
 }
 
 // Later (D382) puts a question off to Until (RFC 3339); a nil Until brings
@@ -5140,4 +5148,21 @@ type KeepAskRound struct {
 // question asks about, and Go raises it.
 type BudgetAsk struct {
 	MonthTokens int64 `json:"monthTokens"`
+}
+
+// TaskForm (D1077, packages/protocol/src/form.ts) is a task's few settings on
+// its question card: up to five fields, answered once with its Send.
+type TaskForm struct {
+	Fields []FormField `json:"fields"`
+	Submit string      `json:"submit,omitempty"`
+}
+
+// FormField is one setting: Kind one (pick one of Options), many (pick any),
+// switch (on or off) or text (a line of at most 140); Value is where it starts.
+type FormField struct {
+	ID      string   `json:"id"`
+	Kind    string   `json:"kind"`
+	Label   string   `json:"label"`
+	Options []string `json:"options,omitempty"`
+	Value   any      `json:"value,omitempty"`
 }

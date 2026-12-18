@@ -177,6 +177,9 @@ func (a *App) answeredWordsAbout(d *store.DecisionState, named string) string {
 	if d.Resolved != nil && d.Resolved.By == "ended" {
 		return a.L.T("decision.resolved.ended") // D481: closed by what happened
 	}
+	if d.Form != nil && ((d.Resolved != nil && d.Resolved.Form != nil) || (d.Resolved == nil && d.Pending == "reply" && a.formSent[d.DecisionID] != nil)) {
+		return a.L.T("form.sent") // D1077: its values stand above as fields
+	}
 	opt, text, by := d.Pending, "", ""
 	if d.Resolved != nil {
 		opt, text, by = d.Resolved.Option, d.Resolved.Text, d.Resolved.By

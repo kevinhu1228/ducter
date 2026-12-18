@@ -70,6 +70,7 @@ export * from "./done-today.ts";
 export * from "./turn-end.ts";
 export * from "./tidy.ts";
 export * from "./rich.ts";
+export * from "./form.ts";
 export * from "./pins.ts";
 export * from "./made.ts";
 export * from "./apps.ts";
@@ -286,6 +287,9 @@ export interface Question {
   blocking: boolean;
   default?: string; // the action taken if the user doesn't answer
   reversible: boolean; // a default applies on its own only if reversible
+  /** D1077 (#675): a few settings asked at once, drawn as a form on the card (report_to_main's
+   *  `form`, checked by Ducter); the submitted values are the reply. */
+  form?: import("./form.ts").TaskForm;
   /** D151: the task needs the user to sign in to a site in Ducter's browser (set by Ducter's
    *  browser_ask_sign_in tool, never by report_to_main). */
   signIn?: SignInAsk;
@@ -569,6 +573,8 @@ export interface Bodies {
     decisionId: string;
     taskId?: string; // absent = a partner-level decision (the partner's own ask, before any task)
     question: string;
+    /** D1077 (#675): the task asked a few settings at once: the card draws the form, sent once as the reply. */
+    form?: import("./form.ts").TaskForm;
     // research/244 rule 7: the decision is already answered and this is what was done, word for
     // word (a group review's comments): clients draw it as a record, never as a question with
     // buttons. `question` stays for the Log and for older clients.
@@ -733,7 +739,7 @@ export interface Bodies {
   // D539: a key copied between the person's computers on their Go (names only, never a value), or
   // one removed from a computer in Settings (removed: that computer's name, by "user").
   key_copy: { decisionId?: string; env: string; name: string; from: string; to: string[]; failed?: { name: string; why: string }[]; removed?: string; by: "go" | "user" };
-  decision_resolved: { decisionId: string; option: "go" | "hold" | "reply"; text?: string; by: "user" | "default" | "ended" | "said" | "standin"; now?: boolean; delivered?: boolean; msgSeq?: number; settled?: true; /** D599: a one-time-code sign-in seen through (its CLI's own check, or the task's word): settled, by "ended", and its task goes on. */ signedIn?: true; posted?: true; said?: string; action?: StandingAction; standing?: string; /** D601: Go given with 以后这类直接做 / Always do this: `standing` is the permission the tap kept. */ always?: true; /** D585: answered by the person's own words typed in the task itself: closes the card, wakes nobody (the task heard them). */ inTask?: true; /** D659 (#257): a staged connection write; its outcome (not this line) wakes the partner. */ write?: { connection: string; action: string }; /** D943: answered through the CLI (`ducter answer`): its reply is never the person's own words for a standing go. */ relayed?: "cli"; /** D965: by "standin": 代你答 answered it for the person from their own earlier words (option reply, `text` the answer); the words it stood on. */ standin?: import("./stand-in.ts").StandInAnswer; /** D1018: answered by the owner's own word in their Auto run's thread (their linked account): the words and the message. */ thread?: { said: string; messageId: string } };
+  decision_resolved: { decisionId: string; option: "go" | "hold" | "reply"; text?: string; /** D1077: a form's values, the reply `text` written from them. */ form?: import("./form.ts").FormValues; by: "user" | "default" | "ended" | "said" | "standin"; now?: boolean; delivered?: boolean; msgSeq?: number; settled?: true; /** D599: a one-time-code sign-in seen through (its CLI's own check, or the task's word): settled, by "ended", and its task goes on. */ signedIn?: true; posted?: true; said?: string; action?: StandingAction; standing?: string; /** D601: Go given with 以后这类直接做 / Always do this: `standing` is the permission the tap kept. */ always?: true; /** D585: answered by the person's own words typed in the task itself: closes the card, wakes nobody (the task heard them). */ inTask?: true; /** D659 (#257): a staged connection write; its outcome (not this line) wakes the partner. */ write?: { connection: string; action: string }; /** D943: answered through the CLI (`ducter answer`): its reply is never the person's own words for a standing go. */ relayed?: "cli"; /** D965: by "standin": 代你答 answered it for the person from their own earlier words (option reply, `text` the answer); the words it stood on. */ standin?: import("./stand-in.ts").StandInAnswer; /** D1018: answered by the owner's own word in their Auto run's thread (their linked account): the words and the message. */ thread?: { said: string; messageId: string } };
   // D382: 晚点再问我 / Ask me later: the person put a waiting question off to `until`. It stays
   // open (answering it still works) but out of Needs you; its countdown stops.
   decision_later: { decisionId: string; until: string; by: "user" };
@@ -2153,7 +2159,7 @@ export type ClientFrame =
   // payment's fill, never logged.
   // key, once (D233): a key card's Go carries the key the person pasted (kept in Autofill unless
   // once; never logged, never sent back) and whether it is for this task only.
-  | { t: "decide"; decisionId: string; option: "go" | "hold" | "reply"; text?: string; cvc?: string; key?: string; once?: boolean; /** D601: Go and 以后这类直接做 / Always do this (option go, on a card with `always` only). */ always?: true }
+  | { t: "decide"; decisionId: string; option: "go" | "hold" | "reply"; text?: string; /** D1077: a form's values (option reply); Ducter writes the words. */ form?: import("./form.ts").FormValues; cvc?: string; key?: string; once?: boolean; /** D601: Go and 以后这类直接做 / Always do this (option go, on a card with `always` only). */ always?: true }
   // D382: 晚点再问我 / Ask me later: put the question off to `until` (ISO); null brings it back now
   // (现在就定 / Decide now).
   | { t: "later"; decisionId: string; until: string | null }
