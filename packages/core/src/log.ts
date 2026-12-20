@@ -81,6 +81,7 @@ export function openLog(opts: { path: string; persona: string; clock?: Clock }):
     );
     CREATE INDEX IF NOT EXISTS events_stream ON events(stream, seq);
     CREATE INDEX IF NOT EXISTS events_kind ON events(kind, seq);
+    CREATE INDEX IF NOT EXISTS events_stream_kind ON events(stream, kind, seq);
     CREATE VIRTUAL TABLE IF NOT EXISTS events_fts USING fts5(text, tokenize = 'trigram');
   `);
   const version = (db.query("PRAGMA user_version").get() as { user_version: number }).user_version;
@@ -193,10 +194,10 @@ export function openLog(opts: { path: string; persona: string; clock?: Clock }):
       if (stream) (where.push("stream = ?"), args.push(stream));
       if (fromSeq != null) (where.push("seq >= ?"), args.push(fromSeq));
       if (beforeSeq != null) (where.push("seq < ?"), args.push(beforeSeq));
-      // D1059b: within one stream, the kind never picks the index. Left to itself SQLite searched
-      // events_kind and walked every task's events for each task (hel: 132k rows, 0.1 s a task, 567
-      // tasks at start); `+kind` keeps it on events_stream (all 567 in 0.47 s).
-      if (kinds?.length) (where.push(`${stream ? "+kind" : "kind"} IN (${kinds.map(() => "?").join(",")})`), args.push(...kinds));
+      // D1079 (after D1060): a stream with kinds seeks events_stream_kind, so neither every event of
+      // the kind (hel: 132k task events walked per task) nor every event of a huge stream (hel: 71k in
+      // "channel" for its 587 questions, 64-88 ms a read) is walked.
+      if (kinds?.length) (where.push(`kind IN (${kinds.map(() => "?").join(",")})`), args.push(...kinds));
       // D1055: a key the caller needs, matched in SQLite so the rows without it are never parsed.
       if (has?.length) (where.push(`(${has.map(() => "instr(body, ?) > 0").join(" OR ")})`), args.push(...has.map((k) => JSON.stringify(k))));
       if (text) (where.push("instr(body, ?) > 0"), args.push(text));

@@ -149,9 +149,36 @@ test("a read within one stream searches that stream's index, never every event o
       const n = (sql.match(/\?/g) ?? []).length;
       const args = ["task:t1", ...Array(n - 1).fill(0)];
       const plan = (db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as { detail: string }[]).map((r) => r.detail).join(" | ");
-      expect(plan).toContain("events_stream");
-      expect(plan).not.toContain("events_kind");
+      expect(plan).toContain("INDEX events_stream");
+      expect(plan).not.toMatch(/INDEX events_kind\b/);
     }
+  } finally {
+    db.close();
+  }
+});
+
+test("a rare kind in a huge stream is sought, not walked (D1079, #810)", () => {
+  // hel, 2026-12-19: "channel" held 71k events and each partner's questions read its 587 decisions
+  // and their resolutions; on events_stream every read walked all 71k (64-88 ms, ~8 a listing).
+  const { path, log } = fresh();
+  for (let i = 0; i < 400; i++) log.append({ stream: "channel", origin: "partner", kind: i % 100 ? "partner_msg" : "decision", body: { n: i } as never });
+  const seen: string[] = [];
+  const query = Database.prototype.query;
+  Database.prototype.query = function (this: Database, sql: string) {
+    if (sql.includes("FROM events")) seen.push(sql);
+    return query.call(this, sql);
+  } as typeof query;
+  let got: number;
+  try {
+    got = log.read({ stream: "channel", kinds: ["decision"], limit: 2000 }).length;
+  } finally {
+    Database.prototype.query = query;
+  }
+  expect(got).toBe(4);
+  const db = new Database(path, { readonly: true });
+  try {
+    const plan = (db.query(`EXPLAIN QUERY PLAN ${seen[0]}`).all("channel", "decision", 2000) as { detail: string }[]).map((r) => r.detail).join(" | ");
+    expect(plan).toContain("events_stream_kind (stream=? AND kind=?)");
   } finally {
     db.close();
   }
