@@ -1073,9 +1073,12 @@ func (a *App) decisionCardBox(c *ui.Context, d *store.DecisionState, taskID stri
 	card := ui.Column(c).Radius(t.RadiusLG).Background(t.NeedsYou.Surface).
 		Shadow(0, t.Raised.Y, 0, 0, t.NeedsYou.Ledge)
 	if maxH > 0 {
-		card.Children(func() {
-			ui.Scroll(c.Key("ask-scroll:" + id + ":" + d.DecisionID)).MaxHeight(maxH).Radius(t.RadiusLG).Children(func() {
-				ui.Column(c).Padding(t.S5).Gap(t.S2 + 2).MinWidth(0).Children(content)
+		// The card keeps an inset of its own above and below the scroller, so words scrolled past are
+		// cut at a line inside the card, never at its rounded edge (#820 follow-up); at rest the
+		// insets add up to the card's usual S5.
+		card.Padding(t.S3, 0, t.S3, 0).Children(func() {
+			ui.Scroll(c.Key("ask-scroll:" + id + ":" + d.DecisionID)).MaxHeight(maxH - 2*t.S3).Children(func() {
+				ui.Column(c).Padding(t.S5-t.S3, t.S5, t.S5-t.S3, t.S5).Gap(t.S2 + 2).MinWidth(0).Children(content)
 			})
 		})
 		return
