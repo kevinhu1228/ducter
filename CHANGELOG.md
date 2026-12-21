@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.245 - 2026-12-21
+
+<!-- whats-new
+zh: 每个伙伴、每条规则都能定任务想多深，规则也会提醒你该整理了
+en: Set how hard each partner's tasks think, and see which rules to tidy
+-->
+
+**How hard tasks think**
+- Another partner can have its own effort for its tasks, under Tasks go to.
+- A rule can say it too: "backend work goes to Codex at low effort".
+- Or just say it: "think harder on new tasks", "Ma's tasks think harder". A level you pick on one task still comes first.
+
+**Your rules**
+- A rule for a computer you no longer have, or one a later rule says again word for word, says so on its own row in Task rules, so you can remove it there. Asking your partner to tidy your rules works too.
+
 ## 0.1.244 - 2026-12-21
 
 <!-- whats-new
