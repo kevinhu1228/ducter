@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.246 - 2026-12-22
+
+<!-- whats-new
+zh: 规则快存满时会提醒你，删掉的「不用」规则也能撤销
+en: A heads-up near the rule limit, and Undo for a removed "never" rule
+-->
+
+**Your rules**
+- Ask your partner to look your rules over: it names any that point at a computer you no longer have and offers to remove them. Say yes and they're gone, with Undo.
+- A "never" rule you remove from its card now says so under the card, with Undo.
+- Up to 50 rules are kept. Within five of that, Tell me a rule… says how many you have.
+
 ## 0.1.245 - 2026-12-21
 
 <!-- whats-new
