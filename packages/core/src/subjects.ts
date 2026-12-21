@@ -410,6 +410,16 @@ export function createSubjects(d: SubjectsDeps): Subjects {
     log.append({ stream: channelOf(persona), origin: "system", kind: "subject_card", body: { card: c, removed: true }, ...(persona ? { persona } : {}) } as never);
   };
 
+  // D1082: a round of an Auto drawn under the person's message by the race above (an older Log) leaves
+  // it, once; only rounds whose open is recent enough to know no job of the partner's took them up.
+  const recent = Math.max(0, log.head() - 20_000);
+  for (const c of [...byKey.values()]) {
+    if (!c.msgSeq || !c.taskId || partnerOpened.has(c.taskId) || !d.autoRound?.(c.taskId)) continue;
+    const open = openOf(c.taskId);
+    if (!open || open.seq < recent) continue;
+    starts.set(c.taskId, { key: c.key, msgSeq: 0, title: c.title, taskId: c.taskId });
+    put({ ...c, msgSeq: 0 });
+  }
   const onEvent = (e: LogEvent): void => {
     switch (e.kind) {
       case "task_open": {
@@ -467,6 +477,19 @@ export function createSubjects(d: SubjectsDeps): Subjects {
         }
         // The card follows the task's own state (paused, waiting, done) even without a new report.
         put(cardFor(b.taskId, e.ts, undefined, true));
+        break;
+      }
+      case "routine_run": {
+        // D1082: a round's task is opened before its run is recorded, so its first card took the
+        // person's latest message (hel 2026-12-20: hourly review rounds stacked under a reply about
+        // another task). Once the run names the task, a round no job of the partner's took up leaves
+        // the message (D1055).
+        const r = e.body as { state?: string; taskId?: string };
+        if (r.state !== "started" || !r.taskId || partnerOpened.has(r.taskId)) break;
+        const s = starts.get(r.taskId);
+        if (!s?.msgSeq || !tasks.get(r.taskId)) break;
+        s.msgSeq = 0;
+        put({ ...cardFor(r.taskId, e.ts), msgSeq: 0 });
         break;
       }
       case "handoff": {
