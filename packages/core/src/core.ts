@@ -2031,6 +2031,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       const p = persona && partners.on() ? partners.get(persona) : undefined;
       return p?.taskAgent ? { name: p.name, agent: p.taskAgent } : undefined;
     },
+    partnerEffort: (persona) => (persona && partners.on() ? partners.get(persona)?.taskEffort : undefined),
     // D503: the partner's own account, as last read, is kept for the partner when another way to the same model exists.
     // D536: and every agent another partner thinks with of its own.
     reserve: () => {

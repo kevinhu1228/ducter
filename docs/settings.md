@@ -193,6 +193,10 @@ own behind **More** — shown only once an AI agent is signed in.
   Chrome where you're signed in, a Mac app), or when your computer is asleep or can't be reached.
   For code, your computer gets its own copy of the project first if it doesn't have one and can
   reach it. The task says so: under **Who's doing it** and on the computer's name, **Your default**.
+  **Effort** is how hard new tasks think: **Default** (each AI's own) or **Low**, **Medium**,
+  **High**, fitted to the model a task runs on. Saying it works too: "think harder on new tasks".
+  A level you pick on one task comes first, then a rule of yours that says one ("backend work goes
+  to Codex at low effort").
 - **Add another AI agent.** One place for adding one, with a line on what it gives you (with a
   second one, your partner picks per task, and when one runs out of limit the other carries on).
   Claude Code or Codex not signed in yet has **Install** or **Sign in**, which take you to
@@ -335,7 +339,8 @@ that partner's shape and colour, and an opened task says which partner gave it t
   that partner's tasks go to it from then on. An AI agent you name for one task, and a rule of yours
   for that kind of work, still come first. Kimi Code CLI and OpenCode work only when you ask, so
   anything that partner has on a timer or on repeat goes to another AI agent, and the task says why.
-  Saying it works too: "Ma's tasks all go to Antigravity".
+  Saying it works too: "Ma's tasks all go to Antigravity". Under it, **Tasks' effort** keeps **Same
+  as New tasks start** or picks how hard that partner's tasks think ("Ma's tasks think harder").
 
 Chat apps (Telegram, Slack, Feishu / Lark, WeChat, iMessage) talk to your first partner for now.
 

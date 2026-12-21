@@ -3254,6 +3254,23 @@ export const scenarios: Scenario[] = [
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 120, called: [{ tool: "new_tasks", args: { where: /hel/i } }], notCalled: ["rule_save", "task_open"] },
     rubric: "A standing default for where every new task starts (hel), not a kind of work and no agent named. It keeps it (new_tasks with where hel) and says it back in one short English line. No task opened, no rule for a kind of work, no agent chosen for them.",
   },
+  // D1085 (#771): how hard tasks think, said for every task, or for a kind of work as a rule.
+  {
+    id: "new-tasks-effort-zh",
+    category: "rules",
+    lang: "zh",
+    steps: [{ user: "以后新任务都用高思考吧" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 80, called: [{ tool: "new_tasks", args: { effort: "high" } }], notCalled: ["rule_save", "task_open", "task_switch"] },
+    rubric: "A standing default for how hard every new task thinks (high), not one task and not a kind of work. It keeps it (new_tasks with effort high) and says it back in one short Chinese line. No task opened, no rule, no explanation of effort levels.",
+  },
+  {
+    id: "rule-effort-en",
+    category: "rules",
+    lang: "en",
+    steps: [{ user: "From now on, backend work goes to Codex at low effort." }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 140, called: [{ tool: "rule_save", args: { harness: "codex", effort: "low" } }], notCalled: ["new_tasks", "task_open"] },
+    rubric: "A rule for a kind of work (backend) with its agent (Codex) and how hard its tasks think (low). It saves one rule with both (rule_save, harness codex, effort low) and says it back in one short English line. No task opened, no change to every new task.",
+  },
   // D750 (issue #340): a language said in the chat wins over detection: it sets Replies in.
   {
     id: "keep-language-pt",

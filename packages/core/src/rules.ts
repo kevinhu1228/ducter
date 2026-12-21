@@ -4,6 +4,7 @@
 // / Remove). There is no rule editor: a rule is added only by saying it, except (D538) a placement
 // rule, which a computer's 关于这台 / About this computer can also add and change (多放 / 少放 this
 // computer, for heavy work, web work or all work).
+import { NEW_TASK_EFFORTS } from "./settings.ts";
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -20,7 +21,7 @@ const setKey = (xs: readonly string[] | undefined) => [...(xs ?? [])].sort().joi
 export interface RulesStore {
   list(): RuleView[];
   /** D372: kinds: the kinds of work it covers; never: never this agent (model) for that work. */
-  add(r: { text: string; harness: import("@ducter/protocol").TaskAgentId; model?: string; match: string[]; device?: string; kinds?: string[]; never?: boolean }): RuleView & { replaced?: { id: string; text: string; match: string[]; kinds?: string[] }[] };
+  add(r: { text: string; harness: import("@ducter/protocol").TaskAgentId; model?: string; match: string[]; device?: string; kinds?: string[]; never?: boolean; effort?: string }): RuleView & { replaced?: { id: string; text: string; match: string[]; kinds?: string[] }[] };
   /** D165: a rule about what it tells the person (这类不用告诉我, or a kind that may wake them). */
   addNotice(r: { text: string; kind: string; sender?: string; wake?: boolean; kinds?: WorkKind[]; match?: string[] }): RuleView;
   /**
@@ -83,7 +84,7 @@ export function openRules(dataDir: string, now: () => Date = () => new Date(), a
       const kept = rules.filter((x) => !replaced(x));
       if (kept.length >= MAX_RULES) throw new Error(RULES_FULL);
       const device = r.device?.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 64);
-      const rule: RuleView = { id: `rule_${randomBytes(5).toString("hex")}`, text, harness: r.harness, ...(r.model ? { model: r.model } : {}), match, ...(kinds.length ? { kinds } : {}), ...(never ? { never: true as const } : {}), createdAt: now().toISOString(), ...(device && !never ? { device } : {}) };
+      const rule: RuleView = { id: `rule_${randomBytes(5).toString("hex")}`, text, harness: r.harness, ...(r.model ? { model: r.model } : {}), match, ...(kinds.length ? { kinds } : {}), ...(never ? { never: true as const } : {}), createdAt: now().toISOString(), ...(device && !never ? { device } : {}), ...(r.effort && !never && NEW_TASK_EFFORTS.includes(r.effort) ? { effort: r.effort } : {}) };
       rules = [...kept, rule];
       save();
       return { ...rule, ...(gone.length ? { replaced: gone.map((x) => ({ id: x.id, text: x.text, match: [...x.match], ...(x.kinds ? { kinds: [...x.kinds] } : {}) })) } : {}) };

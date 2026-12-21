@@ -3143,7 +3143,7 @@ class AppState {
   }
 
   /** D309: a partner's new name or look (the default's name is setSettings'). */
-  setPartner(id: string, patch: { name?: string; look?: PartnerLook; /** D565 / #374 */ figure?: PartnerFigureId; about?: string; /** D536: null: the same as the default partner's. */ brain?: Brain | null; /** D770: null: the same as New tasks start. */ taskAgent?: HarnessId | null; /** D967: 谁在跟它说话 */ talks?: "me" | "other"; /** D958 */ looksOut?: string[] }) {
+  setPartner(id: string, patch: { name?: string; look?: PartnerLook; /** D565 / #374 */ figure?: PartnerFigureId; about?: string; /** D536: null: the same as the default partner's. */ brain?: Brain | null; /** D770: null: the same as New tasks start. */ taskAgent?: HarnessId | null; /** D1085: null: New tasks start's effort. */ taskEffort?: string | null; /** D967: 谁在跟它说话 */ talks?: "me" | "other"; /** D958 */ looksOut?: string[] }) {
     if (id === DEFAULT_PARTNER && patch.name) {
       this.setSettings({ name: patch.name });
       const { name: _n, ...rest } = patch;
@@ -3152,7 +3152,7 @@ class AppState {
     }
     const cid = `ps-${Date.now().toString(36)}`;
     this.partnerAsk = { cid, kind: "set" };
-    const { brain, taskAgent, talks, ...words } = patch;
+    const { brain, taskAgent, taskEffort, talks, ...words } = patch;
     if (this.partners)
       this.partners = this.partners.map((p) => {
         if (p.id !== id) return p;
@@ -3163,6 +3163,8 @@ class AppState {
         else if (brain) next.brain = brain;
         if (taskAgent === null) delete next.taskAgent;
         else if (taskAgent) next.taskAgent = taskAgent;
+        if (taskEffort === null) delete next.taskEffort;
+        else if (taskEffort) next.taskEffort = taskEffort;
         return next;
       });
     this.send({ t: "partner_set", id, ...patch, clientId: cid });

@@ -232,6 +232,8 @@ func (a *App) tasksPick(c *ui.Context, p protocol.PartnerInfo) {
 	if p.ID == protocol.DefaultPartner {
 		return
 	}
+	// D1085: its tasks' effort sits right under, whether or not there is an agent to choose.
+	defer a.effortPick(c, p)
 	agents := a.taskAgents()
 	own := p.TaskAgent
 	if own != "" && !slices.Contains(agents, own) {
@@ -269,6 +271,39 @@ func (a *App) tasksPick(c *ui.Context, p protocol.PartnerInfo) {
 				key = "said.partner.tasks.direct"
 			}
 			a.say("tasks:"+p.ID, a.L.T(key, p.Name, harnessName(h)))
+		})
+	})
+}
+
+// effortPick is 改一下's 任务思考深度 / Tasks' effort for another partner
+// (D1085, #771), the same as the web's EffortPick: New tasks start's, or a
+// level. The task's own pick and a rule's still come first; each is fitted to
+// the model the task runs on.
+func (a *App) effortPick(c *ui.Context, p protocol.PartnerInfo) {
+	t := a.T
+	labels := []string{a.L.T("partners.tasks.same.pick")}
+	sel := 0
+	for i, e := range newTaskEfforts {
+		labels = append(labels, a.L.T("effort."+e))
+		if p.TaskEffort == e {
+			sel = i + 1
+		}
+	}
+	title := a.L.T("partners.effort.title")
+	ui.Row(c.Key("effort-picks:"+p.ID)).Gap(t.S4).Wrap().AlignItems(ui.Start).Padding(0, 0, 0, 52).Children(func() {
+		ui.Column(c.Key("effort-pick:" + p.ID)).Gap(t.S1).MinWidth(0).Children(func() {
+			uiText(c, title).FontSize(t.SM).TextColor(t.InkMuted)
+			i := a.pickPill(c, "tasks-effort:"+p.ID, title, labels, sel, true)
+			if i < 0 || i == sel {
+				return
+			}
+			if i == 0 {
+				a.send(protocol.PartnerSet{T: "partner_set", ID: p.ID, TaskEffort: protocol.SameBrain{}})
+				a.say("effort:"+p.ID, a.L.T("said.partner.effort.same", p.Name))
+				return
+			}
+			a.send(protocol.PartnerSet{T: "partner_set", ID: p.ID, TaskEffort: newTaskEfforts[i-1]})
+			a.say("effort:"+p.ID, a.L.T("said.partner.effort", p.Name, labels[i]))
 		})
 	})
 }

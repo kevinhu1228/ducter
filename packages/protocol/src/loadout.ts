@@ -38,6 +38,8 @@ export interface RuleView {
   kinds?: WorkKind[];
   /** D372: "别用 Claude Code 订酒店": never this agent (and model, when named) for this kind of work. */
   never?: true;
+  /** D1085 (#771): the effort its tasks think at ("后端的事用 Codex 高思考"); the nearest level the model has. */
+  effort?: string;
   createdAt: string; // ISO
   /** D157: the computer this kind of work runs on ("要登录的网页都在 MacBook 上做"), by name. */
   device?: string;

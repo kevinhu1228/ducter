@@ -21,7 +21,7 @@ import { phoneNow } from "./wide.ts";
 import { currentSplit } from "./fold.ts";
 import { harnessName, modelName, spoken } from "./format.ts";
 import { Select } from "./menu.tsx";
-import { noBrain, taskAgents } from "./partner-story.tsx";
+import { NEW_TASK_EFFORTS, noBrain, taskAgents } from "./partner-story.tsx";
 import { IS_APPLE } from "./keys-label.ts";
 import { useReorder } from "./partner-drag.ts";
 
@@ -152,6 +152,29 @@ function TasksPick({ p }: { p: PartnerInfo }) {
       <span class="pick">
         <span class="small">{t("partners.tasks.title")}</span>
         <Select label={t("partners.tasks.title")} value={own ?? SAME} options={opts} onPick={pick} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * D1085 (#771): 任务思考深度 / Tasks' effort for another partner: New tasks start's, or a level. The
+ * task's own pick and a rule's still come first; each is fitted to the model the task runs on.
+ */
+function EffortPick({ p }: { p: PartnerInfo }) {
+  if (p.id === DEFAULT_PARTNER) return null;
+  const own = p.taskEffort ?? "";
+  const opts = [{ v: "", label: t("partners.tasks.same.pick") }, ...NEW_TASK_EFFORTS.map((e) => ({ v: e as string, label: t(`effort.${e}`) }))];
+  const pick = (v: string) => {
+    if (v === own) return;
+    A.setPartner(p.id, { taskEffort: v || null });
+    A.sayAfter(`effort:${p.id}`, v ? t("said.partner.effort", p.name, t(`effort.${v}`)) : t("said.partner.effort.same", p.name), () => (A.partners?.find((x) => x.id === p.id)?.taskEffort ?? "") === v);
+  };
+  return (
+    <span class="partner-thinks-pick">
+      <span class="pick">
+        <span class="small">{t("partners.effort.title")}</span>
+        <Select label={t("partners.effort.title")} value={own} options={opts} onPick={pick} />
       </span>
     </span>
   );
@@ -763,6 +786,7 @@ function PartnerRow({ p, index, order }: { p: PartnerInfo; index: number; order?
       )}
       {editing && <ThinksPick p={p} />}
       {editing && <TasksPick p={p} />}
+      {editing && <EffortPick p={p} />}
       {editing && <LooksOut p={p} />}
       {editing && <TalksPick p={p} />}
       {/* D583: 移除 rests with the rest of 改一下, the shared quiet destructive action (D289) at
