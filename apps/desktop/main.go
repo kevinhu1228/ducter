@@ -41,6 +41,10 @@ import (
 var version, commit string
 
 func main() {
+	// D1080: answering an update asked from elsewhere, without a window.
+	if len(os.Args) > 1 && os.Args[1] == updateAsksArg {
+		os.Exit(runUpdateAsks())
+	}
 	// Ducter.app: the developer override first (a scratch data folder and
 	// port), so everything below sees it.
 	exe, _ := os.Executable()

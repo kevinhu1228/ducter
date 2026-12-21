@@ -11,9 +11,12 @@
 // everything keeps working; then this side waits for the safe point (no merge or undo mid-way,
 // a turn in flight gets its grace) and only then asks the app to restart, with "Putting the new
 // version in" on the Mac's own screen (D160). The swap restarts this Ducter on the new helper,
-// and the restarted one says how it went (result.json, judged by D167's rule). An app that is
-// closed, or a Mac asleep, is said plainly and nothing is started.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+// and the restarted one says how it went (result.json, judged by D167's rule). D1080: an app whose
+// window is closed is started without it (`Ducter --update-asks`: no window, the same updater and
+// asks), so a Mac whose Ducter runs as a LaunchAgent updates with nobody at it; an app that still
+// doesn't answer (none on this Mac, or the Mac asleep) is said plainly and nothing is started.
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { UpdatePhase, UpdateReason } from "@ducter/protocol";
 import { compareVersions, isVersion } from "@ducter/protocol/src/version.ts";
@@ -56,6 +59,34 @@ export const APP_FRESH_MS = 45_000;
 export const GET_WAIT_MS = 20 * 60_000;
 /** After the restart is asked, how long a swap that didn't happen is watched for. */
 export const AFTER_WAIT_MS = 3 * 60_000;
+/** D1080: how long the app started without its window may take to answer. */
+export const WAKE_WAIT_MS = 20_000;
+
+/** The app binary of the Ducter.app this helper is in (…/Contents/Helpers/ducter → …/Contents/MacOS/Ducter). */
+export function appBinaryOf(execPath: string): string | undefined {
+  const app = /^(.*\.app)\/Contents\/Helpers\/[^/]+$/.exec(execPath)?.[1];
+  if (!app) return undefined;
+  const macos = join(app, "Contents", "MacOS");
+  try {
+    const names = readdirSync(macos).filter((n) => !n.startsWith("."));
+    const name = names.length === 1 ? names[0] : names.find((n) => n === "Ducter");
+    return name ? join(macos, name) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** D1080: starts this Mac's Ducter.app without its window to answer the asks; false when there is none. */
+export function wakeApp(dataDir: string, execPath = process.execPath): boolean {
+  const bin = appBinaryOf(execPath);
+  if (!bin) return false;
+  try {
+    spawn(bin, ["--update-asks"], { detached: true, stdio: "ignore", env: { ...process.env, DUCTER_DATA_DIR: dataDir } }).unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function readApp(dataDir: string): AppSide | undefined {
   try {
@@ -119,6 +150,9 @@ export interface AskAppInput {
   onAfter?: (f: Fail) => void;
   getWaitMs?: number;
   afterWaitMs?: number;
+  /** D1080: start the app without its window when it isn't open (default wakeApp); true if started. */
+  wake?: () => boolean;
+  wakeWaitMs?: number;
   pollMs?: number;
 }
 
@@ -130,7 +164,15 @@ export async function askApp(i: AskAppInput): Promise<{ ok: true; restarting: tr
   const poll = i.pollMs ?? 1000;
   const id = `${i.sys.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const at = () => new Date(i.sys.now()).toISOString();
-  const first = appAwake(i.dataDir, i.sys.now());
+  let first = appAwake(i.dataDir, i.sys.now());
+  // D1080: the window is closed: the app answers without it.
+  if (!first && (i.wake ?? (() => wakeApp(i.dataDir)))()) {
+    const until = i.sys.now() + (i.wakeWaitMs ?? WAKE_WAIT_MS);
+    while (!first && i.sys.now() < until) {
+      await i.sys.sleep(poll);
+      first = appAwake(i.dataDir, i.sys.now());
+    }
+  }
   if (!first) return { ok: false, reason: "app_closed" };
   // The app is there already and this Ducter still runs its old helper (D167): only the restart.
   const there = isVersion(first.current) && compareVersions(first.current, i.to) >= 0;
