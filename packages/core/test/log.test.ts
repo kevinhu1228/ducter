@@ -183,3 +183,18 @@ test("a rare kind in a huge stream is sought, not walked (D1079, #810)", () => {
     db.close();
   }
 });
+
+test("the conversation's language is worked out again only after a new event (D1081)", async () => {
+  const { talkLang } = await import("../src/lang.ts");
+  const { log } = fresh();
+  const read = log.read.bind(log);
+  let reads = 0;
+  log.read = ((o?: Parameters<typeof read>[0]) => (reads++, read(o))) as typeof log.read;
+  log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "今天先把发布做完，然后看一下新的 issue" } as never });
+  expect(talkLang(undefined, log)).toBe("zh");
+  expect(talkLang(undefined, log)).toBe("zh");
+  expect(reads).toBe(1);
+  for (let i = 0; i < 3; i++) log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "Let's ship the release first and then look at the new issues today" } as never });
+  expect(talkLang(undefined, log)).toBe("en");
+  expect(reads).toBe(2);
+});
