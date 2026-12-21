@@ -29,7 +29,7 @@ const clientLine = (line: string) => {
 };
 const deviceName = (ws: ServerWebSocket<WsData>) => ws.data.device?.name || ws.data.device?.id || "a device";
 import type { SettingsStore } from "./settings.ts";
-import { tidyRules, placeRuleText, type RulesStore } from "./rules.ts";
+import { MAX_RULES, tidyRules, placeRuleText, type RulesStore } from "./rules.ts";
 import type { Loadout } from "./loadout.ts";
 import type { ConnectionsStore } from "./connections.ts";
 import { firstScreen, partnerScreen, starters, type FirstScreenInput } from "./first-screen.ts";
@@ -532,7 +532,7 @@ export function createWsHandler(deps: WsDeps) {
     const defaults = (await deps.loadout?.defaults().catch(() => undefined)) ?? [];
     const standing = deps.standing?.list() ?? [];
     const nevers = deps.connections?.nevers() ?? [];
-    return { t: "rules", rules: tidyRules(deps.rules!.list(), deps.ruleComputers?.()), ...(defaults.length ? { defaults } : {}), ...(standing.length ? { standing } : {}), ...(nevers.length ? { nevers } : {}) };
+    return { t: "rules", rules: tidyRules(deps.rules!.list(), deps.ruleComputers?.()), max: MAX_RULES, ...(defaults.length ? { defaults } : {}), ...(standing.length ? { standing } : {}), ...(nevers.length ? { nevers } : {}) };
   };
   // D381: the pinned blocks go to every socket on the default conversation, after the welcome and on
   // each change (a tap on any device, the partner changing one, a tick).

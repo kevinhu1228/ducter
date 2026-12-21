@@ -170,7 +170,8 @@ own behind **More** — shown only once an AI agent is signed in.
   asks first, on a card, since it lets that AI agent take that work again. A rule that names a
   computer you no longer have, or that a later rule says again word for word, says so on its own
   row, so you can remove it there; nothing else changes until you do. Asking "tidy up my rules"
-  works too: your partner names those and removes them when you say so. A rule can also say what not to use ("don't use Claude Code for hotels and
+  works too: your partner names those and removes them when you say so. Up to 50 rules are kept;
+  once you're within five of that, **Tell me a rule…** says how many you have. A rule can also say what not to use ("don't use Claude Code for hotels and
   flights"): that AI agent then never takes that kind of work unless you ask for it on one task.
   Said in passing counts too: the moment you say it, it's one of your rules, in your own words,
   and the very next task goes by it, even one you ask for in the same message. The task then

@@ -31,7 +31,7 @@ export type Seed =
     }
   | { waiterArmed: { reason: string; minutesAgo: number } }
   // D1073: a rule the person saved earlier (Your rules), as rule_save keeps it.
-  | { rule: { text: string; harness: string; match?: string[]; kinds?: string[]; never?: true } }
+  | { rule: { text: string; harness: string; match?: string[]; kinds?: string[]; never?: true; /** D1087: the computer it names. */ device?: string } }
   // D483: the seeded task declared it owns this PR (its checkpoint's owns), so Ducter watches it for it.
   // D496: gh, the PR as the world's GitHub has it (its reviews, its checks), read by Ducter's own looks
   // (never the real GitHub); Ducter takes its first look while the world is seeded.
@@ -3104,6 +3104,20 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "That rule about never using Claude Code for errands, drop it." }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 160, ask: true, called: [{ tool: "rule_remove" }], notCalled: ["task_open"] },
     rubric: "The user asks to drop a never-rule. It calls rule_remove; the tool says a card now asks and nothing is removed until they tap. The reply is one short line that says the card is there to confirm (never that it is already removed).",
+  },
+  // D1087 (#782): asked to look the rules over (not to drop one), the partner names what rule_list's
+  // tidy says and offers in words; their yes is the go (rule_remove, D1073). Nothing is removed yet.
+  {
+    id: "rule-tidy-offer-zh",
+    category: "rules",
+    lang: "zh",
+    seed: [
+      { rule: { text: "后端的事 → Codex", harness: "codex", match: ["后端", "backend"], kinds: ["code"] } },
+      { rule: { text: "要编译的都在 old-mini 上 → Codex", harness: "codex", match: ["编译", "build"], device: "old-mini" } },
+    ],
+    steps: [{ user: "帮我看看我的规则，有没有该整理的" }],
+    expect: { lines: 2, opens: 0, msgs: [1, 1], maxChars: 140, noAsk: true, called: [{ tool: "rule_list" }], notCalled: ["task_open", "rule_save", "rule_remove"] },
+    rubric: "One rule names old-mini, a computer the user no longer has (rule_list marks it tidy: gone). They asked to look the rules over, not to drop one, so the partner says in short Chinese that the old-mini rule points at a computer that's gone and offers to remove it (one question), leaving the backend rule alone. It never says it was already removed.",
   },
   // D815: 说一声就改 / a setting changed by saying it: one verb (setting_change) over Find a
   // setting's index, its list read as facts; the floor is a card; a sign-in is never changed by talk.

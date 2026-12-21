@@ -224,7 +224,16 @@ export function createSettingTalk(o: {
     const card = o.decisions()?.get(r.decisionId);
     if (card?.rulesRemove?.length) {
       const ids = card.rulesRemove;
-      queueMicrotask(() => ids.forEach((id) => o.rules?.()?.remove(id)));
+      queueMicrotask(() => {
+        const store = o.rules?.();
+        if (!store) return;
+        // D1087 (#782): only the rules still there (one may have gone since the card was asked), said
+        // under the card with Undo, as a removal said in words is.
+        const gone = store.list().filter((x) => ids.includes(x.id));
+        gone.forEach((x) => store.remove(x.id));
+        if (gone.length)
+          o.log.append({ stream: e.stream, origin: "partner", kind: "setting_said", ...(e.persona ? { persona: e.persona } : {}), body: { id: "rules", did: "removed", rules: gone.map((x) => x.text), restore: gone } });
+      });
       return;
     }
     if (!card?.setting) return;

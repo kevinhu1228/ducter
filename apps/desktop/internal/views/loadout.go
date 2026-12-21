@@ -1004,7 +1004,12 @@ func (a *App) rulesRows(c *ui.Context) {
 			a.tileRow(c, "default:rest", a.agentTile(c, d.Harness, false), a.L.T("loadout.default.rest", a.whoName(d.Harness, d.Model)), a.L.T("loadout.default.rest.line"), nil)
 		}
 	}
-	if a.addRow(c, "rule", a.L.T("loadout.rule.add"), a.L.T("loadout.rule.add.line")) {
+	// D1087 (#782): near the cap, where a new rule is added, said quietly in place of the example.
+	addLine := a.L.T("loadout.rule.add.line")
+	if n, m := len(a.S.Rules), a.S.RulesMax; m > 0 && n >= m-5 {
+		addLine = a.L.T("loadout.rules.near", n, m)
+	}
+	if a.addRow(c, "rule", a.L.T("loadout.rule.add"), addLine) {
 		a.Route = RouteConversation
 		a.draft = a.L.T("loadout.rule.prefill")
 		a.focusComposer = true

@@ -827,6 +827,8 @@ type Store struct {
 	Rules []protocol.RuleView
 	// RuleDefaults: the built-in default per kind of work (D372).
 	RuleDefaults []protocol.KindDefault
+	// RulesMax (D1087): how many rules the home keeps at most; 0 unknown.
+	RulesMax int
 	// Standing (D413): 不用问我的 / Without asking.
 	Standing []protocol.StandingView
 	// Nevers (D774, #353): connection writes set to Never.
@@ -1180,7 +1182,7 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 			t.Folder = f.FolderChanges
 		}
 	case "rules":
-		s.Rules, s.RuleDefaults, s.RulesAt = f.Rules, f.Defaults, time.Now()
+		s.Rules, s.RuleDefaults, s.RulesMax, s.RulesAt = f.Rules, f.Defaults, f.RulesMax, time.Now()
 		s.Standing = f.StandingList
 		s.Nevers = f.Nevers
 	case "pins":
