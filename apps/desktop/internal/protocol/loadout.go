@@ -64,6 +64,9 @@ type RuleView struct {
 	// Where: a computer rule (D538, Harness ""): more (or, Avoid, less) of
 	// heavy work, web work or all work on Device.
 	Where *PlaceRule `json:"where,omitempty"`
+	// Tidy is D1086's (#782) note: "gone" (its computer is no longer one of
+	// the person's) or "same" (a newer rule says exactly this); "" none.
+	Tidy string `json:"tidy,omitempty"`
 }
 
 // PlaceRule is what a computer rule says (D538): Avoid (少放) or not (多放),
