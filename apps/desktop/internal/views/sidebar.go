@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	sbDoneMax     = 5   // a part shows today's finished up to five, then 还有 n 个今天做完的
+	sbDoneMax     = 5   // a part shows the finished (today and yesterday) up to five, then 还有 n 个做完的
 	sbFrom        = 960 // the sidebar beside the board from here; narrower, the lens's row of names
 	sbFirstPinFor = 4 * time.Second
 	sbUndoFor     = 8 * time.Second
@@ -260,8 +260,10 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		}
 		done := finished(x)
 		at := taskAt(x)
-		if done && at.Before(today) {
-			continue // before today it is in 做过的事, found by ⌘K
+		// D1082: yesterday's finished stay too (a task left unfinished last night was nowhere to be
+		// seen in the morning); before that it is in 做过的事, found by ⌘K.
+		if done && at.Before(today.AddDate(0, 0, -1)) {
+			continue
 		}
 		part := "recent"
 		if g := memberOf[x.ID]; g != "" && parts["group:"+g] != nil {

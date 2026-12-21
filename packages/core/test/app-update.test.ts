@@ -7,7 +7,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DeviceView, ServerFrame } from "@ducter/protocol";
-import { appFile, askApp, askFile, type AppAsk, type AppSide } from "../src/app-update.ts";
+import { appBinaryOf, appFile, askApp, askFile, type AppAsk, type AppSide } from "../src/app-update.ts";
 import { startCore, type Core } from "../src/core.ts";
 import type { DeviceProbes } from "../src/devices.ts";
 import { readResult, realSys } from "../src/update.ts";
@@ -80,6 +80,39 @@ test("asks the app: its steps, then the safe point, then the restart; the outcom
   for (let i = 0; i < 100 && !app.restarts.length; i++) await Bun.sleep(20);
   expect(app.restarts.map((a) => a.to)).toEqual(["0.0.13"]);
   expect(readResult(dir.dir)).toMatchObject({ from: "0.0.12", to: "0.0.13", ok: true });
+});
+
+test("D1080: the window closed: the app is started without it and answers; the update goes on", async () => {
+  const dir = tempDir();
+  stops.push(dir.cleanup);
+  let woke = 0;
+  let app: ReturnType<typeof fakeApp> | undefined;
+  const r = await askApp({ dataDir: dir.dir, current: "0.0.12", to: "0.0.13", sys, pollMs: 5, wake: () => ((woke++, (app = fakeApp(dir.dir))), true) });
+  expect(r).toEqual({ ok: true, restarting: true });
+  expect(woke).toBe(1);
+  for (let i = 0; i < 100 && !app!.restarts.length; i++) await Bun.sleep(5);
+  expect(app!.restarts.map((a) => a.to)).toEqual(["0.0.13"]);
+});
+
+test("D1080: an app started without its window that never answers: said, nothing asked", async () => {
+  const dir = tempDir();
+  stops.push(dir.cleanup);
+  const r = await askApp({ dataDir: dir.dir, current: "0.0.12", to: "0.0.13", sys, pollMs: 5, wakeWaitMs: 50, wake: () => true });
+  expect(r).toMatchObject({ ok: false, reason: "app_closed" });
+  expect(existsSync(askFile(dir.dir))).toBe(false);
+});
+
+test("D1080: the app binary is the one beside this helper, and only inside an app", () => {
+  const dir = tempDir();
+  stops.push(dir.cleanup);
+  const app = join(dir.dir, "Ducter.app", "Contents");
+  mkdirSync(join(app, "Helpers"), { recursive: true });
+  mkdirSync(join(app, "MacOS"), { recursive: true });
+  writeFileSync(join(app, "Helpers", "ducter"), "");
+  writeFileSync(join(app, "MacOS", "Ducter"), "");
+  expect(appBinaryOf(join(app, "Helpers", "ducter"))).toBe(join(app, "MacOS", "Ducter"));
+  expect(appBinaryOf("/usr/local/bin/ducter")).toBeUndefined();
+  expect(appBinaryOf(join(dir.dir, "Other.app", "Contents", "Helpers", "ducter"))).toBeUndefined();
 });
 
 test("the app closed, or the Mac asleep: said at once, nothing asked", async () => {

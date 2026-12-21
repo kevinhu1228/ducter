@@ -130,6 +130,26 @@ func (a *Asks) Run(ctx context.Context) {
 	}
 }
 
+// appFresh: app.json rewritten this recently is an app that is open
+// (packages/core/src/app-update.ts APP_FRESH_MS).
+const appFresh = 45 * time.Second
+
+// AppOpen says whether another Ducter.app (not the process self) answers in
+// dir now: its app.json is fresh and its process alive (D1080: the
+// windowless app leaves the asks to an open window).
+func AppOpen(dir string, self int, now time.Time) bool {
+	b, err := os.ReadFile(filepath.Join(dir, "app.json"))
+	if err != nil {
+		return false
+	}
+	var s AppSide
+	if json.Unmarshal(b, &s) != nil || s.Pid <= 0 || s.Pid == self || !pidAlive(s.Pid) {
+		return false
+	}
+	at, err := time.Parse(time.RFC3339Nano, s.At)
+	return err == nil && now.Sub(at) < appFresh
+}
+
 // Gone removes app.json as the app quits.
 func (a *Asks) Gone() { os.Remove(filepath.Join(a.Dir, "app.json")) }
 

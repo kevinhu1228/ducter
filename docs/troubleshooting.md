@@ -235,8 +235,9 @@ The device's card says **Didn't update** and why. Nothing is lost:
   server, usually in `~/.local/bin`). What happened is in `~/.ducter/updates/result.json` (in
   the data folder). `ducter report` includes the log lines; please attach them to an issue.
 - **"A merge or an undo is still running":** try again once it's done.
-- **"Ducter isn't open on that Mac, or the Mac is asleep":** a Mac updates through its app; open
-  Ducter there and tap **Update** again. Nothing was changed.
+- **"Ducter on that Mac didn't answer":** a Mac updates through its app, which starts by itself
+  when it isn't open; the Mac is probably asleep. Tap **Update** again once it's awake. Nothing was
+  changed.
 - **"…installed by an administrator":** go to that Mac once and choose **Restart Now** under
   **Settings › Updates and about**; it asks for the Mac's password, and from then on it updates
   from anywhere.

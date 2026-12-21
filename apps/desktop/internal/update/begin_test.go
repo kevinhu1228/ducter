@@ -59,3 +59,30 @@ func TestBeginRefusesATamperedCopy(t *testing.T) {
 		t.Fatalf("status %+v", st)
 	}
 }
+
+// D1080: a restart asked from elsewhere while no window is open swaps even
+// when the person turned install-on-quit off (the restart was asked), keeps
+// that choice as it was, and never opens the app after the swap.
+func TestBeginUnattendedSwapsWithoutTheWindow(t *testing.T) {
+	w := setup(t, "0.2.0", "TEAM", nil)
+	w.u.SetInstallOnQuit(false)
+	if st := w.u.CheckNow(context.Background()); st.State != Ready {
+		t.Fatalf("status %+v", st)
+	}
+	app := exec.Command("sleep", "0.4")
+	app.Start()
+	w.u.cfg.Pid = app.Process.Pid
+	if started, err := w.u.Begin(false); started || err != nil {
+		t.Fatalf("a quit with install-on-quit off swaps nothing: %v %v", started, err)
+	}
+	if started, err := w.u.BeginUnattended(); !started || err != nil {
+		t.Fatalf("begin unattended: %v %v", started, err)
+	}
+	app.Wait()
+	if r := waitFor(t, filepath.Join(w.support, "last-result.txt")); r != "update: installed 0.2.0" {
+		t.Fatalf("result %q", r)
+	}
+	if w.u.InstallOnQuit() {
+		t.Fatal("the person's install-on-quit choice is kept")
+	}
+}

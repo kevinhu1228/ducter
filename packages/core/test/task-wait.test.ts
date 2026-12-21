@@ -260,3 +260,35 @@ test("hel's Log: a rounds loop that kept its old rhythm beside a look ends as th
   expect(sheets(b)).toHaveLength(0);
   expect(armed(b).map((w) => w.waiterId)).toEqual(["w_checks"]);
 });
+
+// D1082 (hel, 2026-12-18..21): 35f7xsa4 waited 1,176 times on a workflow run that had completed long
+// before; each wait came true a minute later, woke it, and it waited on the same check again.
+test("a check that already came true for the task can't be waited on again; another check can (D1082)", async () => {
+  const b = boot();
+  open(b);
+  expect((await waitFor(b, "#13279 的 Bazel 检查完成", "bazel")).ok).toBe(true);
+  turnEnd(b);
+  await flush();
+  const first = armed(b)[0]!;
+  b.core.work.waiters.cancel(first.waiterId, { by: "system" });
+  b.core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { ...first, state: "fired", observed: "COMPLETED" } as never });
+  await flush();
+  // Once may be a condition that comes and goes: waiting on it again is allowed. Twice is a loop.
+  expect((await waitFor(b, "#13279 的 Bazel 检查完成", "bazel")).ok).toBe(true);
+  turnEnd(b);
+  await flush();
+  const second = armed(b)[0]!;
+  b.core.work.waiters.cancel(second.waiterId, { by: "system" });
+  b.core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { ...second, state: "fired", observed: "COMPLETED" } as never });
+  await flush();
+  const again = (await waitFor(b, "#13279 的 Bazel 检查完成", "bazel")) as { ok: boolean; error?: string };
+  expect(again.ok).toBe(false);
+  expect(again.error).toContain("came true again and again");
+  expect(again.error).toContain("COMPLETED");
+  expect(armed(b)).toHaveLength(0);
+  expect((await waitFor(b, "#13279 合并或关闭", "merge")).ok).toBe(true);
+  // A day later the same check may be waited on again (a new run of the same command).
+  b.core.work.waiters.cancel(armed(b)[0]!.waiterId, { by: "system" });
+  b.clock.advance(25 * 60 * MIN);
+  expect((await waitFor(b, "#13279 的 Bazel 检查完成", "bazel")).ok).toBe(true);
+});

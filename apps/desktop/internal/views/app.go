@@ -1367,6 +1367,10 @@ func (a *App) Welcomed() {
 	// D652: the socket that was waiting for Mem is gone; the row stops waiting (a fresh page asks again).
 	a.memPage.busy, a.memPage.busyOp, a.memPage.busyTitle = "", "", ""
 	a.Status = client.Connected // a welcome means the socket is up
+	// D1082: a list asked while the socket was down was never sent (a.send drops it), and its
+	// asked mark kept it from asking again: Past tasks stayed blank until the words changed. A
+	// welcome makes the open lists ask again.
+	a.past.asked, a.past.made.asked, a.did.asked = false, false, false
 	// D204: a clone in flight asks again on the new socket (the same clone, by its id).
 	a.resendClone()
 	a.resendGitLogin()
