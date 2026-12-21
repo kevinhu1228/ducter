@@ -62,9 +62,10 @@ test("a pinned group stands for its tasks; a group the person made stays with no
   expect(sidebarParts(i).some((p) => p.key === "group:g2")).toBe(true);
 });
 
-test("yesterday's finished tasks leave for Past tasks; a part shows five finished, then folds", () => {
+test("yesterday's finished tasks stay (D1082), older ones leave for Past tasks; a part shows five finished, then folds", () => {
   const i = input();
-  i.tasks.push(task("old", "done", 24 * 60));
+  i.tasks.push(task("yday", "done", 24 * 60), task("old", "done", 3 * 24 * 60));
+  expect(sidebarParts(i).some((p) => p.rows.some((r) => r.id === "yday"))).toBe(true);
   expect(sidebarParts(i).some((p) => p.rows.some((r) => r.id === "old"))).toBe(false);
   const many = input();
   for (let n = 0; n < 8; n++) many.tasks.push(task(`d${n}`, "done", 30 + n));
