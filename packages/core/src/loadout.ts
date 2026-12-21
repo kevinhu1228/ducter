@@ -1,6 +1,7 @@
 // Who does the tasks (D89): picks who does a new task (fw_candidates v0), lists who else could
 // (换谁来做 / Switch who does it), moves a task when the person switches it, keeps 你的规则 / Your
 // rules, and after two switches the same way asks the partner to offer a rule once.
+import { NEW_TASK_EFFORTS } from "./settings.ts";
 import type { Bodies, BodyWhy, Candidate, DeviceHarness, RuleView, KindDefault, LogEvent, MoveRefused, NewTasks, Place, TaskBound, TaskNeeds, WorkKind } from "@ducter/protocol";
 import { allowedBy } from "./bound.ts";
 import { HARNESSES, HARNESS_IDS, PARTNER_NAMED_HARNESS_IDS, harnessName, isHarnessId, isWorkKind, NO_LOOK_KIND, whichPhone, WORK_KINDS, taskAgentError, type HarnessId, type TaskAgentCheck, type TaskAgentId } from "@ducter/protocol";
@@ -113,6 +114,8 @@ export function createLoadout(o: {
   limitsNow?: () => AgentLimit[];
   /** D770 (#361): a partner's own task default (PartnerInfo.taskAgent) and its name; undefined: New tasks start. */
   partnerTasks?: (persona: string | undefined) => { name: string; agent: string } | undefined;
+  /** D1085 (#771): a partner's own task effort; undefined: New tasks start's. */
+  partnerEffort?: (persona: string | undefined) => string | undefined;
 }): Loadout {
   /** Set at stop: a devices read still in flight (or begun after) is dropped quietly, not warned. */
   let stopped = false;
@@ -361,8 +364,10 @@ export function createLoadout(o: {
           if (check !== "ok") return { none: check };
         }
         const picked = work.by === "you" || pinDevice || work.place?.kind === "folder" ? picked0 : await keepForPartner(picked0, work, comps);
-        // D1063 (#771): the task's own effort, else New tasks start's (the nearest level the model has).
-        const effort = work.effort ?? o.settings.get().newTasks?.effort;
+        // D1063, D1085 (#771): the task's own effort, else the rule that picked it, else its partner's
+        // own, else New tasks start's (each the nearest level the model has).
+        const ruled = picked.why.ruleId ? saved.find((r) => r.id === picked.why.ruleId)?.effort : undefined;
+        const effort = work.effort ?? ruled ?? o.partnerEffort?.(work.persona) ?? o.settings.get().newTasks?.effort;
         return effort ? withEffort(picked, effort) : picked;
       }
       // D777 (#365): with its facts, so the person's line is said in their language.
@@ -568,6 +573,7 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
         text: { type: "string", description: 'The rule in one line, in the user\'s language, as "<kind of work> → <AI agent>", e.g. "后端的事 → Codex" or "跑腿的事 → 不用 Claude Code"' },
         harness: { type: "string", description: "A built-in agent, or an installed & consented custom ACP agent's id as [devices] lists it" },
         model: { type: "string", description: "Only when the user named a model" },
+        effort: { type: "string", description: "Only when said" },
         device: { type: "string", description: "D157: only when the rule names a computer (\"要登录的网页都在 MacBook 上做\"): its name from the [devices] line" },
         match: { type: "array", items: { type: "string" }, description: "3–10 words that mark this kind of work in a task title or brief, in both Chinese and English (e.g. [\"后端\", \"backend\", \"api\", \"server\"])" },
         kind: { type: "array", items: { type: "string", enum: [...WORK_KINDS] }, description: "The task_open kinds it covers (订酒店、看机票这类: errand)" },
@@ -578,7 +584,7 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
       },
       required: ["text"],
     },
-    async (a: { text?: unknown; harness?: unknown; model?: unknown; match?: unknown; device?: unknown; kind?: unknown; never?: unknown; no_second_look?: unknown; place?: unknown; for?: unknown }) => {
+    async (a: { text?: unknown; harness?: unknown; model?: unknown; effort?: unknown; match?: unknown; device?: unknown; kind?: unknown; never?: unknown; no_second_look?: unknown; place?: unknown; for?: unknown }) => {
       try {
         // D538: which computer gets which work: a placement rule, the person's own, shared by every partner.
         if (a.place === "prefer" || a.place === "avoid") {
@@ -597,6 +603,8 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
           const r = rules.addNotice({ text: String(a.text ?? ""), kind: NO_LOOK_KIND, ...(kinds.length ? { kinds } : {}) });
           return { ok: true, rule: r, note: "Saved: another AI no longer looks these over first. Say it back in one short line." };
         }
+        // D1085: a word that is no level is said back, never dropped in silence.
+        if (typeof a.effort === "string" && a.effort.trim() && !NEW_TASK_EFFORTS.includes(a.effort.trim().toLowerCase())) return { ok: false, error: `"${a.effort}" is not an effort: ${NEW_TASK_EFFORTS.join(", ")}.` };
         const namedHarness = typeof a.harness === "string" ? a.harness.trim() : "";
         if (namedHarness) {
           const bad = taskAgentError(namedHarness, o ?? {});
@@ -611,6 +619,7 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
           // A kind said as one word, or as a list.
           ...(Array.isArray(a.kind) ? { kinds: a.kind.map(String) } : typeof a.kind === "string" ? { kinds: [a.kind] } : {}),
           ...(a.never === true ? { never: true } : {}),
+          ...(typeof a.effort === "string" && a.effort.trim() ? { effort: a.effort.trim().toLowerCase() } : {}),
         });
         // #781: an older rule it replaced is said, never dropped in silence; one that also covered other
         // work is the person's to keep: offer to save that part again.
@@ -821,16 +830,19 @@ export function registerNewTasksTool(mcp: CoreMcpHub, o: { settings: SettingsSto
   mcp.register(
     "partner",
     "new_tasks",
-    'The user\'s default for new tasks, said for all work, not a kind ("以后默认在 hel 上跑，用 Codex", "恢复自动"). where: a [devices] name or "auto"; agent: an AI agent or "auto". partner: a name, for only that partner\'s tasks ("小玛的活都用 Codex"; agent only). Only what was said changes. A kind of work: rule_save. Then one short line.',
+    'The user\'s default for new tasks, said for all work, not a kind ("以后默认在 hel 上跑，用 Codex", "恢复自动"). where: a [devices] name or "auto"; agent: an AI agent or "auto"; effort ("高思考": high). partner: a name, for only that partner\'s tasks ("小玛的活都用 Codex"; agent, effort). Only what was said changes. A kind of work: rule_save. Then one short line.',
     {
       type: "object",
       properties: {
         where: { type: "string" },
         agent: { type: "string", description: `An AI agent or "auto": ${agentWords}` },
+        effort: { type: "string" },
         partner: { type: "string" },
       },
     },
-    async (a: { where?: unknown; agent?: unknown; partner?: unknown }) => {
+    async (a: { where?: unknown; agent?: unknown; effort?: unknown; partner?: unknown }) => {
+      const effortSaid = typeof a.effort === "string" && a.effort.trim() ? a.effort.trim().toLowerCase() : undefined;
+      if (effortSaid && effortSaid !== "auto" && !NEW_TASK_EFFORTS.includes(effortSaid)) return { ok: false, error: `"${a.effort}" is not an effort: ${NEW_TASK_EFFORTS.join(", ")} or auto.` };
       // D770 (#361): one partner's own task default. Only another partner has one (the first
       // partner's tasks are New tasks start's), and only its agent: where stays the home's setting.
       const named = typeof a.partner === "string" ? a.partner.trim() : "";
@@ -840,14 +852,16 @@ export function registerNewTasksTool(mcp: CoreMcpHub, o: { settings: SettingsSto
         if (!who) return { ok: false, error: `No partner called "${named}". The user's partners: ${(ps?.list() ?? []).map((p) => p.name).join(", ") || "only you"}.` };
         if (who.id === DEFAULT_PARTNER) return { ok: false, error: `${who.name}'s tasks follow New tasks start: leave partner out to change that.` };
         if (typeof a.where === "string" && a.where.trim() && a.where.trim().toLowerCase() !== "auto") return { ok: false, error: "A partner's own default is only which AI agent; where every task starts is New tasks start (leave partner out)." };
-        if (typeof a.agent !== "string" || !a.agent) return { ok: false, error: "Say which AI agent, or auto." };
-        if (a.agent !== "auto") {
-          const bad = taskAgentError(a.agent, o);
+        const agentSaid = typeof a.agent === "string" && a.agent ? a.agent : undefined;
+        if (!agentSaid && !effortSaid) return { ok: false, error: "Say which AI agent or effort, or auto." };
+        if (agentSaid && agentSaid !== "auto") {
+          const bad = taskAgentError(agentSaid, o);
           if (bad) return { ok: false, error: bad };
         }
-        const r = ps!.set(who.id, { taskAgent: a.agent === "auto" ? null : a.agent });
+        const r = ps!.set(who.id, { ...(agentSaid ? { taskAgent: agentSaid === "auto" ? null : agentSaid } : {}), ...(effortSaid ? { taskEffort: effortSaid === "auto" ? null : effortSaid } : {}) });
         if (!r.ok) return { ok: false, error: `Couldn't change ${who.name}'s tasks (${r.error}).` };
-        const agent = a.agent === "auto" ? undefined : a.agent;
+        if (!agentSaid) return { ok: true, partner: who.name, effort: r.partner.taskEffort ?? "same as New tasks start", note: `Saved; Settings shows it on ${who.name}'s row. An effort the user names for one task, and a rule's, still come first. Say it back in one short line in their words, nothing more.` };
+        const agent = agentSaid === "auto" ? undefined : agentSaid;
         // D594: an agent that works only when asked: work that waits, wakes on a timer or repeats goes to another.
         const direct = agent && isHarnessId(agent) && HARNESSES[agent].directOnly ? ` ${harnessName(agent)} works only when the user asks, so a routine's or a Keep's runs of ${who.name}'s go to another AI; say that too.` : "";
         return { ok: true, partner: who.name, agent: agent ?? "same as New tasks start", note: `Saved; Settings shows it on ${who.name}'s row. An agent the user names for one task, and their rules for a kind of work, still come first.${direct} Say it back in one short line in their words, nothing more.` };
@@ -873,9 +887,13 @@ export function registerNewTasksTool(mcp: CoreMcpHub, o: { settings: SettingsSto
         }
 
       }
+      if (effortSaid) {
+        if (effortSaid === "auto") delete next.effort;
+        else next.effort = effortSaid;
+      }
       o.settings.set({ newTasks: next });
       const where = next.where ? comps.find((x) => (x.home ? "local" : x.id) === next.where)?.name : undefined;
-      return { ok: true, newTasks: { where: where ?? "auto", agent: next.agent ?? "auto" }, note: "Saved; Settings shows it. Say it back in one short line in their words, nothing more." };
+      return { ok: true, newTasks: { where: where ?? "auto", agent: next.agent ?? "auto", effort: next.effort ?? "auto" }, note: "Saved; Settings shows it. Say it back in one short line in their words, nothing more." };
     },
   );
 }

@@ -8668,7 +8668,7 @@ const PARTNER_ABOUT_SHOWN = 80;
  * how many of their own questions wait on the user. Nothing of their conversations, tasks or memory.
  */
 export function renderPartners(
-  now: { me: string; list: readonly { id: string; name: string; about?: string; asks: number; brain?: { harness: string; model?: string; effort?: string }; /** D770 */ taskAgent?: string }[] } | undefined,
+  now: { me: string; list: readonly { id: string; name: string; about?: string; asks: number; brain?: { harness: string; model?: string; effort?: string }; /** D770 */ taskAgent?: string; /** D1085 */ taskEffort?: string }[] } | undefined,
   /** D536: what this partner runs on now. */
   run?: { harness: string; model?: string; effort?: string },
   /** D571: the chat app the user's message came from, when it did. */
@@ -8684,9 +8684,10 @@ export function renderPartners(
   const first = now.list[0]!;
   const agentWords = (h: string) => (isHarnessId(h) ? HARNESSES[h].name : h);
   // D770 (#361): a partner's own task default, said where one is set.
-  const one = (p: (typeof others)[number]) => `${p.name}${p.about ? ` (looks after: "${clipAbout(p.about)}")` : ""}${p.brain ? `, thinks with ${brainWords(p.brain)}` : ""}${p.taskAgent ? `, its tasks go to ${agentWords(p.taskAgent)}` : ""}${p.asks ? `, ${p.asks === 1 ? "1 question of its own waits" : `${p.asks} questions of its own wait`} for the user` : ""}`;
+  const one = (p: (typeof others)[number]) => `${p.name}${p.about ? ` (looks after: "${clipAbout(p.about)}")` : ""}${p.brain ? `, thinks with ${brainWords(p.brain)}` : ""}${p.taskAgent ? `, its tasks go to ${agentWords(p.taskAgent)}` : ""}${p.taskEffort ? `, its tasks think at ${p.taskEffort} effort` : ""}${p.asks ? `, ${p.asks === 1 ? "1 question of its own waits" : `${p.asks} questions of its own wait`} for the user` : ""}`;
   const mine0 = run ? ` You think with ${brainWords(run)}${me.brain ? " (your own setting)" : me.id === first.id ? " (the default the others without their own follow)" : ` (the same as ${first.name}'s)`}.` : "";
-  const mine = me.taskAgent ? `${mine0} Your tasks go to ${agentWords(me.taskAgent)} by the user's setting for you, unless they name another or a rule for that kind of work says otherwise.` : mine0;
+  const mine1 = me.taskAgent ? `${mine0} Your tasks go to ${agentWords(me.taskAgent)} by the user's setting for you, unless they name another or a rule for that kind of work says otherwise.` : mine0;
+  const mine = me.taskEffort ? `${mine1} Your tasks think at ${me.taskEffort} effort by the user's setting for you, unless the task or a rule says another.` : mine1;
   // D571: how the user talks to one, the true way where they are (a chat app: its name first, D516).
   const ex = others[0]!.name;
   const app = chat ? { telegram: "Telegram", slack: "Slack", wechat: "WeChat", feishu: "Feishu / Lark", dingtalk: "DingTalk", wecom: "WeCom" }[chat] : undefined;

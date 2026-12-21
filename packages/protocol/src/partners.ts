@@ -258,6 +258,8 @@ export interface PartnerInfo {
    * task and the person's rules for a kind of work; before New tasks start.
    */
   taskAgent?: import("./harnesses.ts").TaskAgentId;
+  /** D1085 (#771): the effort this partner's tasks think at, unless the task or a rule says another. */
+  taskEffort?: string;
   /**
    * D958: 它替你留意 / Looks out for: the kinds of things from the person's accounts they gave this
    * partner to tell them about (another partner only; the rest stays the first partner's).

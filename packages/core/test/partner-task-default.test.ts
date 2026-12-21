@@ -10,6 +10,7 @@ import type { DeviceHarness, RuleView } from "@ducter/protocol";
 import { chooseBody, NEW_TASKS, PARTNER_TASKS, type BodyPick, type Computer } from "../src/candidates.ts";
 import { cleanTaskAgent, openPartners } from "../src/partners.ts";
 import { startCore, type Core } from "../src/core.ts";
+import { createModelCatalog } from "../src/models.ts";
 import { renderPartners } from "../../partner/src/partner.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -146,7 +147,9 @@ describe("through core", () => {
   });
   const boot = async (): Promise<Core> => {
     const t = tempDir();
-    const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, partners: true, push: false, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [h("claude-code"), h("antigravity")], kind: async () => "laptop" } });
+    // D1085: models that offer efforts, so a level is kept (else it is left out, said).
+    const models = createModelCatalog({ read: async (_d, hh) => (hh === "claude-code" ? [{ id: "opus", label: "Opus 5.5", efforts: ["low", "medium", "high"] }, { id: "sonnet", label: "Sonnet 5.5", efforts: ["low", "medium", "high"] }] : undefined) });
+    const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, partners: true, push: false, models, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [h("claude-code"), h("antigravity")], kind: async () => "laptop" } });
     stops.push(t.cleanup, () => core.stop());
     core.setPartner({ onTrigger: () => {} });
     core.setPartnerFactory(() => ({ onTrigger: () => {} }));
@@ -184,6 +187,33 @@ describe("through core", () => {
     expect(core.partners.get(id)?.taskAgent).toBe("antigravity");
     expect((await call({ partner: "小玛", agent: "auto" })).ok).toBe(true);
     expect(core.partners.get(id)?.taskAgent).toBeUndefined();
+  });
+
+  // D1085 (#771): an effort per partner and per rule; the task's own first, then the rule that
+  // picked it, then the partner's own, then New tasks start's.
+  test("effort: the task's own, then its rule's, then its partner's, then New tasks start's; set by talk", async () => {
+    const core = await boot();
+    const r = core.partners.add({ name: "小玛" });
+    const id = r.ok ? r.partner.id : "";
+    const call = (tool: string, args: object) => core.mcp.call({ role: "partner" }, tool, args) as Promise<any>;
+    // 「新任务都用中等思考」 and 「小玛的活都用高思考」.
+    expect(await call("new_tasks", { effort: "medium" })).toMatchObject({ ok: true, newTasks: { effort: "medium" } });
+    expect(await call("new_tasks", { partner: "小玛", effort: "high" })).toMatchObject({ ok: true, partner: "小玛", effort: "high" });
+    expect(core.partners.get(id)?.taskEffort).toBe("high");
+    expect(core.partners.get(id)?.taskAgent).toBeUndefined();
+    const plain = (persona: string) => core.loadout.choose({ title: "写一篇推文草稿", persona }) as Promise<any>;
+    expect((await plain(id)).effort).toBe("high");
+    expect((await plain("default")).effort).toBe("medium");
+    // 「写代码的事用 Claude Code，低思考」: the rule that picks the task sets its effort.
+    expect(await call("rule_save", { text: "写代码的事 → Claude Code，低思考", harness: "claude-code", kind: ["code"], match: ["代码", "code"], effort: "low" })).toMatchObject({ ok: true, rule: { effort: "low" } });
+    expect(((await core.loadout.choose({ title: "修登录页的 code bug", persona: id, workKind: "code" })) as any).effort).toBe("low");
+    // The task's own effort comes first.
+    expect(((await core.loadout.choose({ title: "修登录页的 code bug", persona: id, workKind: "code", effort: "medium" })) as any).effort).toBe("medium");
+    // Words that are no level are refused; auto clears.
+    expect((await call("new_tasks", { effort: "turbo" })).error).toContain("not an effort");
+    expect((await call("new_tasks", { partner: "小玛", effort: "auto" })).ok).toBe(true);
+    expect(core.partners.get(id)?.taskEffort).toBeUndefined();
+    expect((await plain(id)).effort).toBe("medium");
   });
 });
 
