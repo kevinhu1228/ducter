@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
-	"github.com/egoist/mygo/ui"
 )
 
 // #819 review shots: the task page with a tall question docked above its composer.
