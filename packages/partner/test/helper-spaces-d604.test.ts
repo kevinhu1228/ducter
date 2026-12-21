@@ -180,6 +180,30 @@ describe("D604: where a helper receives, and a teammate's hand-off to it", () =>
   }, 20_000);
 });
 
+describe("D1081: the repair looks at each answered card once", () => {
+  test("replies to cards that aren't a teammate's are read once, not on every Bridge check", async () => {
+    const t = setup(async (_i, s) => s.end());
+    const log = t.fc.core.log;
+    for (let i = 0; i < 200; i++) {
+      log.append({ stream: "channel", origin: "partner", kind: "decision", body: { decisionId: `d${i}`, question: "q", goLabel: "Go", holdLabel: "Hold", defaultOption: "hold", reversible: true } });
+      log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: `d${i}`, option: "reply", by: "user", text: "ok" } });
+    }
+    const read = log.read.bind(log);
+    let decisionReads = 0;
+    log.read = ((o?: Parameters<typeof read>[0]) => {
+      if (o?.kinds?.includes("decision")) decisionReads++;
+      return read(o);
+    }) as typeof log.read;
+    await t.partner.checkBridge();
+    await t.partner.idle();
+    expect(decisionReads).toBeLessThan(5); // not one a reply (200)
+    decisionReads = 0;
+    await t.partner.checkBridge();
+    await t.partner.idle();
+    expect(decisionReads).toBeLessThanOrEqual(1); // the repair reads none; one other check's read
+  }, 20_000);
+});
+
 describe("D604: the nmem client says which Spaces a mailbox was read in", () => {
   test("the identity inbox's observed Spaces, labelled from passive `bridge setup`; an unavailable one is left out", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ducter-d604-nmem-"));

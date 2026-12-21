@@ -7186,6 +7186,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
    */
   const repairFile = join(cwd, "bridge-d604.json");
   let repaired: Set<string> | undefined;
+  /** D1081: replies already looked at that answered no teammate's card (they never become one). */
+  const notSenderCards = new Set<string>();
   function repairReplyMutes() {
     if (!core.settings?.setPeers) return;
     if (!repaired) {
@@ -7197,13 +7199,25 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           /* first time */
         }
     }
-    const replies = core.log.read({ stream: "channel", kinds: ["decision_resolved"], limit: 2000 }).filter((e) => (e.body as Bodies["decision_resolved"]).option === "reply" && (e.body as Bodies["decision_resolved"]).by === "user");
+    // D1081: each reply is looked at once (hel: a decision lookup per reply on every Bridge check,
+    // hundreds a check, 32% of its loop); the sender cards come from one read.
+    const replies = core.log
+      .read({ stream: "channel", kinds: ["decision_resolved"], limit: 2000 })
+      .map((e) => e.body as Bodies["decision_resolved"])
+      .filter((b) => b.option === "reply" && b.by === "user" && !repaired!.has(b.decisionId) && !notSenderCards.has(b.decisionId));
+    if (!replies.length) return;
+    const cards = new Map<string, Bodies["decision"]>();
+    for (const e of core.log.read({ stream: "channel", kinds: ["decision"], has: ["sender"], limit: 2000 })) {
+      const d = e.body as Bodies["decision"];
+      if (d.sender) cards.set(d.decisionId, d);
+    }
     let changed = false;
-    for (const e of replies) {
-      const b = e.body as Bodies["decision_resolved"];
-      if (repaired.has(b.decisionId)) continue;
-      const card = senderCardOf(b.decisionId);
-      if (!card) continue;
+    for (const b of replies) {
+      const card = cards.get(b.decisionId);
+      if (!card) {
+        notSenderCards.add(b.decisionId);
+        continue;
+      }
       repaired.add(b.decisionId);
       changed = true;
       const peers = core.settings.get().peers;
