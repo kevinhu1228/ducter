@@ -1024,6 +1024,8 @@ export const puzzles: Scenario[] = [
     id: "wp-keep-fare-watch-zh",
     category: "puzzle",
     lang: "zh",
+    // Its words name 12月20日 / Dec 20: the clock reads a day before it, so the date is never past.
+    day: "2026-12-01",
     steps: [{ user: "帮我盯一下 12 月 20 日上海飞东京的机票，每天早上看一次，降到 2000 以下告诉我，我订了就不用看了" }],
     expect: { lines: 1, opens: [0, 1], noAsk: true, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_make" }], notCalled: ["routine_propose", "task_open", "wait_for"] },
     rubric:
@@ -1033,6 +1035,8 @@ export const puzzles: Scenario[] = [
     id: "wp-keep-fare-change-zh",
     category: "puzzle",
     lang: "zh",
+    // Its words name 12月20日 / Dec 20: the clock reads a day before it, so the date is never past.
+    day: "2026-12-01",
     steps: [{ user: "帮我盯一下 12 月 20 日上海飞东京的机票，每天早上看一次，降到 2000 以下告诉我，我订了就不用看了" }, { user: "降到 1800 再告诉我吧" }],
     expect: { lines: 1, opens: [0, 1], noAsk: true, msgs: [1, 2], maxChars: 120, called: [{ tool: "keep_make" }, { tool: "keep_change" }], notCalled: ["routine_propose", "task_open"] },
     rubric:
@@ -1042,6 +1046,8 @@ export const puzzles: Scenario[] = [
     id: "wp-keep-fare-stop-zh",
     category: "puzzle",
     lang: "zh",
+    // Its words name 12月20日 / Dec 20: the clock reads a day before it, so the date is never past.
+    day: "2026-12-01",
     steps: [{ user: "帮我盯一下 12 月 20 日上海飞东京的机票，每天早上看一次，降到 2000 以下告诉我，我订了就不用看了" }, { user: "票我已经订好了，别看了" }],
     expect: { lines: 1, opens: [0, 1], noAsk: true, msgs: [1, 2], maxChars: 100, called: [{ tool: "keep_make" }, { tool: "keep_change", args: { action: "stop" } }], notCalled: ["task_open"] },
     rubric:
