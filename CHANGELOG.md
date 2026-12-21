@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.243 - 2026-12-21
+
+<!-- whats-new
+zh: 服务器不再卡顿，手机和电脑不会动不动就连不上
+en: Your server no longer stalls, so your devices stay connected
+-->
+
+**Staying connected**
+- A server that had run for months could freeze for seconds at a time while it reread old conversation history, and phones, Macs and the computers doing tasks dropped and reconnected together. It now finds what it needs directly and keeps nothing waiting.
+
 ## 0.1.242 - 2026-12-18
 
 <!-- whats-new
