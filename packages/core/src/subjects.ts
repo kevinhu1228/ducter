@@ -81,6 +81,8 @@ export function createSubjects(d: SubjectsDeps): Subjects {
   const jobbed = new Set<string>();
   /** D1055: tasks a partner's job started or took up (said in a turn, never by a clock). */
   const partnerOpened = new Set<string>();
+  /** D1082: the message each of the partner's jobs answers (its ack's replyTo). */
+  const ackOf = new Map<string, number>();
   const awaited = new Set<string>();
   const onJob = (e: LogEvent): void => {
     const b = e.body as Bodies["job_status"];
@@ -410,6 +412,16 @@ export function createSubjects(d: SubjectsDeps): Subjects {
     log.append({ stream: channelOf(persona), origin: "system", kind: "subject_card", body: { card: c, removed: true }, ...(persona ? { persona } : {}) } as never);
   };
 
+  // D1082: a round of an Auto drawn under the person's message by the race above (an older Log) leaves
+  // it, once; only rounds whose open is recent enough to know no job of the partner's took them up.
+  const recent = Math.max(0, log.head() - 20_000);
+  for (const c of [...byKey.values()]) {
+    if (!c.msgSeq || !c.taskId || partnerOpened.has(c.taskId) || !d.autoRound?.(c.taskId)) continue;
+    const open = openOf(c.taskId);
+    if (!open || open.seq < recent) continue;
+    starts.set(c.taskId, { key: c.key, msgSeq: 0, title: c.title, taskId: c.taskId });
+    put({ ...c, msgSeq: 0 });
+  }
   const onEvent = (e: LogEvent): void => {
     switch (e.kind) {
       case "task_open": {
@@ -448,9 +460,27 @@ export function createSubjects(d: SubjectsDeps): Subjects {
         put(cardFor(id, e.ts));
         break;
       }
-      case "job_status":
-        onJob(e);
+      case "ack": {
+        const b = e.body as Bodies["ack"];
+        ackOf.set(b.jobId, b.replyTo);
+        if (ackOf.size > 500) ackOf.delete(ackOf.keys().next().value!);
         break;
+      }
+      case "job_status": {
+        onJob(e);
+        // D1082: a job of the partner's that takes up a task already on a card (the person's reply
+        // continuing yesterday's work) moves the card under the message it answers, so that message
+        // opens the task (hel 2026-12-20: Mem Wrapped stayed under its first message of 12-03).
+        const b = e.body as Bodies["job_status"];
+        if (e.origin !== "partner" || b.state !== "running" || !b.taskId) break;
+        const at = ackOf.get(b.jobId);
+        const was = [...byKey.values()].find((c) => c.taskId === b.taskId);
+        if (!at || !was || was.msgSeq === at) break;
+        const s = starts.get(b.taskId);
+        if (s) s.msgSeq = at;
+        put({ ...was, msgSeq: at });
+        break;
+      }
       case "subject_info": {
         const b = e.body as Bodies["subject_info"];
         info(b.taskId, b.text, e.ts);
@@ -467,6 +497,19 @@ export function createSubjects(d: SubjectsDeps): Subjects {
         }
         // The card follows the task's own state (paused, waiting, done) even without a new report.
         put(cardFor(b.taskId, e.ts, undefined, true));
+        break;
+      }
+      case "routine_run": {
+        // D1082: a round's task is opened before its run is recorded, so its first card took the
+        // person's latest message (hel 2026-12-20: hourly review rounds stacked under a reply about
+        // another task). Once the run names the task, a round no job of the partner's took up leaves
+        // the message (D1055).
+        const r = e.body as { state?: string; taskId?: string };
+        if (r.state !== "started" || !r.taskId || partnerOpened.has(r.taskId)) break;
+        const s = starts.get(r.taskId);
+        if (!s?.msgSeq || !tasks.get(r.taskId)) break;
+        s.msgSeq = 0;
+        put({ ...cardFor(r.taskId, e.ts), msgSeq: 0 });
         break;
       }
       case "handoff": {

@@ -493,3 +493,51 @@ test("an Auto's round opened by its own clock never hangs under the person's lat
   report(log, "plain", { state: "progress", summary: "在看" });
   expect(subjects.cardOf("plain")?.msgSeq).toBe(msg.seq);
 });
+
+// D1082 (hel, 2026-12-20): a round's task is opened before its run names it, so its first card took
+// the person's latest message; hourly review rounds stacked under a reply about another task.
+test("a round known only once its run starts leaves the person's message; an old Log's are moved on start", () => {
+  const t = tempDir();
+  const clock = new FakeClock(Date.parse(AT));
+  const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
+  const tasks = createRegistry(log, clock);
+  const rounds = new Set<string>();
+  const subjects = createSubjects({ log, tasks, autoRound: (id) => rounds.has(id) });
+  const unsub = log.subscribe((e) => subjects.onEvent(e));
+  cleanups.push(() => {
+    log.close?.();
+    t.cleanup();
+  });
+  const msg = log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "接着做 Mem Wrapped。" } });
+  openTask(log, "r1", "12月20日 21:51的自动 PR 评审");
+  expect(subjects.cardOf("r1")?.msgSeq).toBe(msg.seq);
+  rounds.add("r1");
+  log.append({ stream: "routine:rt_1", origin: "schedule", kind: "routine_run", body: { routineId: "rt_1", runId: "run_1", scheduledFor: AT, state: "started", taskId: "r1" } } as never);
+  expect(subjects.cardOf("r1")?.msgSeq ?? 0).toBe(0);
+  report(log, "r1", { state: "done", summary: "没有新邀评" });
+  expect(subjects.cardOf("r1")?.msgSeq ?? 0).toBe(0);
+  // An older Log: the card was left under the message; the next start moves it.
+  unsub();
+  openTask(log, "r2", "12月20日 22:51的自动 PR 评审");
+  log.append({ stream: "channel", origin: "system", kind: "subject_card", body: { card: { key: "task:r2", msgSeq: msg.seq, title: "r2", state: "done", line: "", taskId: "r2", at: AT } } } as never);
+  rounds.add("r2");
+  const again = createSubjects({ log, tasks, autoRound: (id) => rounds.has(id) });
+  expect(again.cardOf("r2")?.msgSeq ?? 0).toBe(0);
+  expect(again.cardOf("r1")?.msgSeq ?? 0).toBe(0);
+});
+
+// D1082 (hel, 2026-12-20): the person's reply took yesterday's task up again; its card stayed under
+// the message that first started it, so the reply had nothing to open the task from.
+test("a job of the partner's that takes up a task moves its card under the message it answers", () => {
+  const { log, subjects } = setup();
+  const m1 = log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "做一下 Mem Wrapped。" } });
+  openTask(log, "w1", "重做 Mem Wrapped");
+  report(log, "w1", { state: "done", summary: "做好了" });
+  expect(subjects.cardOf("w1")?.msgSeq).toBe(m1.seq);
+  const m2 = log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "设计师给了新版，接着改。" } });
+  log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId: "j2", text: "接着改 Wrapped", replyTo: m2.seq } });
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j2", text: "重做 Mem Wrapped", state: "running", taskId: "w1" } });
+  expect(subjects.cardOf("w1")?.msgSeq).toBe(m2.seq);
+  report(log, "w1", { state: "progress", summary: "在改" });
+  expect(subjects.cardOf("w1")?.msgSeq).toBe(m2.seq);
+});

@@ -289,3 +289,18 @@ func TestPastWaysIn(t *testing.T) {
 		t.Errorf("Find opened %v with %#v", app.Route, q.Query)
 	}
 }
+
+// D1082: Past tasks opened while the socket was down asked into nothing and stayed blank; a welcome
+// asks again.
+func TestPastAsksAgainAfterWelcome(t *testing.T) {
+	app, sent := pastApp(t, i18n.ZH)
+	app.OpenPast("")
+	tt := ui.NewTesterWith(app.View, 1280, 820, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	tt.Frame()
+	n := len(*sent)
+	app.Welcomed()
+	tt.Frame()
+	if _, ok := lastPast[protocol.PastReq]((*sent)[n:]); !ok {
+		t.Fatalf("no ask after the welcome: %#v", (*sent)[n:])
+	}
+}
