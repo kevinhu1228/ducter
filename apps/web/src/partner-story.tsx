@@ -370,7 +370,7 @@ function RulesRows() {
             }}
           />
         ) : (
-          <GRow key={r.id} cls="one-line" tile={r.harness ? <AgentTile harness={r.harness} off={!!r.never} /> : undefined} title={ruleWords(r.text)} line={ruleCovers(r) || t(r.never ? "loadout.rule.line.never" : "loadout.rule.line")}>
+          <GRow key={r.id} cls="one-line" tile={r.harness ? <AgentTile harness={r.harness} off={!!r.never} /> : undefined} title={ruleWords(r.text)} line={ruleTidy(r) || ruleCovers(r) || t(r.never ? "loadout.rule.line.never" : "loadout.rule.line")}>
             <DangerButton quiet label={t("loadout.rule.remove")} about={ruleWords(r.text)} onClick={() => setRemoving(r.id)} />
           </GRow>
         ),
@@ -959,6 +959,11 @@ export function MoreTier(p: { peers?: boolean }) {
       </Group>
     </section>
   );
+}
+
+/** D1086 (#782): what Ducter noticed about a rule, quietly on its own row ("" none); removing it is the person's tap. */
+export function ruleTidy(r: RuleView): string {
+  return r.tidy === "gone" ? t("rule.tidy.gone", r.device ?? "") : r.tidy === "same" ? t("rule.tidy.same") : "";
 }
 
 /** D1071 (#781): what a routing or placement rule really covers: its kinds of work, the words a task

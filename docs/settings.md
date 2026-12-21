@@ -167,7 +167,10 @@ own behind **More** — shown only once an AI agent is signed in.
   **Remove** asks once, then drops one, and your partner says what will now happen: it won't go by
   that rule any more. You can also just say it ("drop the rule that sends backend work to Codex"):
   it's gone at once, and a line under the reply says so with **Undo**. Dropping a "never" rule
-  asks first, on a card, since it lets that AI agent take that work again. A rule can also say what not to use ("don't use Claude Code for hotels and
+  asks first, on a card, since it lets that AI agent take that work again. A rule that names a
+  computer you no longer have, or that a later rule says again word for word, says so on its own
+  row, so you can remove it there; nothing else changes until you do. Asking "tidy up my rules"
+  works too: your partner names those and removes them when you say so. A rule can also say what not to use ("don't use Claude Code for hotels and
   flights"): that AI agent then never takes that kind of work unless you ask for it on one task.
   Said in passing counts too: the moment you say it, it's one of your rules, in your own words,
   and the very next task goes by it, even one you ask for in the same message. The task then

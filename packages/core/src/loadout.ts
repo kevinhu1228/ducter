@@ -19,7 +19,7 @@ const EFFORT_CHECK_MS = 10_000;
 import type { DevicesView } from "./devices.ts";
 import type { CoreMcpHub } from "./mcp.ts";
 import { taskStream, type CoreRegistry } from "./registry.ts";
-import { neverFor, rulesOut, type RuleWork, type RulesStore } from "./rules.ts";
+import { tidyRules, neverFor, rulesOut, type RuleWork, type RulesStore } from "./rules.ts";
 import type { SaidStore } from "./said.ts";
 import type { SettingsStore } from "./settings.ts";
 import type { Partners } from "./partners.ts";
@@ -632,7 +632,9 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
       }
     },
   );
-  mcp.register("partner", "rule_list", "The user's rules for who does which kind of work, oldest first.", { type: "object", properties: {} }, async () => rules.list());
+  // D1086 (#782): with what Ducter noticed (tidy: a computer that is gone, the same as a newer rule),
+  // so "整理一下我的规则" has the facts; the partner offers, the person's word removes.
+  mcp.register("partner", "rule_list", "The user's rules for who does which kind of work, oldest first.", { type: "object", properties: {} }, async () => tidyRules(rules.list(), o?.computers?.()));
 }
 
 /** How long task_switch waits for an agent's model list it doesn't have yet. */

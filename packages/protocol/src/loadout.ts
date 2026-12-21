@@ -56,6 +56,12 @@ export interface RuleView {
    * night ("航班改了，夜里也叫我"), said by the person, never proposed.
    */
   notice?: { kind: string; sender?: string; wake?: boolean };
+  /**
+   * D1086 (#782): what Ducter noticed about it, said quietly on its row and to the partner, never as
+   * an interruption. gone: the computer it names is no longer one of the person's; same: another,
+   * newer rule says exactly the same.
+   */
+  tidy?: "gone" | "same";
 }
 
 /** D538: what a placement rule says: prefer (多放) or avoid (少放) its computer, and for which work. */

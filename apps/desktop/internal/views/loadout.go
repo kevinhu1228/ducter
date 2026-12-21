@@ -951,6 +951,13 @@ func (a *App) rulesRows(c *ui.Context) {
 		if c := a.ruleCovers(r); c != "" {
 			line = c // D1071 (#781): what it really covers, not that it is a rule
 		}
+		// D1086 (#782): what Ducter noticed, quietly on its own row; removing it is the person's tap.
+		switch r.Tidy {
+		case "gone":
+			line = a.L.T("rule.tidy.gone", r.Device)
+		case "same":
+			line = a.L.T("rule.tidy.same")
+		}
 		// D372: the rule's agent on the coin column (dimmed for a never-rule), one compact row.
 		var tile func()
 		if r.Harness != "" {

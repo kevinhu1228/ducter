@@ -250,6 +250,27 @@ export function placeRulesFor(rules: RuleView[], work: RuleWork, needs: TaskNeed
 }
 
 /** D372: whether a never rule rules out this agent and model. */
+/**
+ * D1086 (#782): the rules worth tidying, by code facts only: a rule that names a computer no longer
+ * among the person's (by name, id or an old name), and a rule that says exactly what a newer one says
+ * (the newer is kept). With no computers known yet, nothing is called gone.
+ */
+export function tidyRules(rules: RuleView[], computers: readonly { id: string; name: string; home?: boolean; aliases?: readonly string[] }[] | undefined): RuleView[] {
+  const known = (d: string) => {
+    const w = d.trim().toLowerCase();
+    return !!computers?.some((c) => c.id.toLowerCase() === w || c.name.toLowerCase() === w || (c.home && w === "local") || (c.aliases ?? []).some((a) => a.toLowerCase() === w));
+  };
+  const key = (r: RuleView) => JSON.stringify([r.harness, r.model ?? "", !!r.never, r.device?.toLowerCase() ?? "", [...r.match].sort(), [...(r.kinds ?? [])].sort(), r.where ?? null, r.notice ?? null, (r as { effort?: string }).effort ?? ""]);
+  const newest = new Map<string, string>();
+  for (const r of rules) newest.set(key(r), r.id);
+  return rules.map((r) => {
+    const { tidy: _t, ...plain } = r;
+    if (r.device && computers?.length && !known(r.device)) return { ...plain, tidy: "gone" as const };
+    if (newest.get(key(r)) !== r.id) return { ...plain, tidy: "same" as const };
+    return plain;
+  });
+}
+
 export const rulesOut = (r: RuleView, t: { harness: string; model?: string }) => r.harness === t.harness && (!r.model || r.model === t.model);
 
 /** A Latin word matches whole words only ("ui" is not in "build"); other scripts match as written. */

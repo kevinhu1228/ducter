@@ -29,7 +29,7 @@ const clientLine = (line: string) => {
 };
 const deviceName = (ws: ServerWebSocket<WsData>) => ws.data.device?.name || ws.data.device?.id || "a device";
 import type { SettingsStore } from "./settings.ts";
-import { placeRuleText, type RulesStore } from "./rules.ts";
+import { tidyRules, placeRuleText, type RulesStore } from "./rules.ts";
 import type { Loadout } from "./loadout.ts";
 import type { ConnectionsStore } from "./connections.ts";
 import { firstScreen, partnerScreen, starters, type FirstScreenInput } from "./first-screen.ts";
@@ -170,6 +170,8 @@ export interface WsDeps {
   settings?: SettingsStore;
   /** Your rules and who does the tasks (D89); absent in tests that don't need them. */
   rules?: RulesStore;
+  /** D1086 (#782): the person's computers, so a rule for one that is gone says so on its row. */
+  ruleComputers?: () => { id: string; name: string; home: boolean; aliases?: string[] }[];
   /** D413: 不用问我的 / Without asking, listed with the rules; absent in tests that don't need it. */
   standing?: import("./standing.ts").StandingStore;
   /** D965: take back an answer the stand-in gave. */
@@ -530,7 +532,7 @@ export function createWsHandler(deps: WsDeps) {
     const defaults = (await deps.loadout?.defaults().catch(() => undefined)) ?? [];
     const standing = deps.standing?.list() ?? [];
     const nevers = deps.connections?.nevers() ?? [];
-    return { t: "rules", rules: deps.rules!.list(), ...(defaults.length ? { defaults } : {}), ...(standing.length ? { standing } : {}), ...(nevers.length ? { nevers } : {}) };
+    return { t: "rules", rules: tidyRules(deps.rules!.list(), deps.ruleComputers?.()), ...(defaults.length ? { defaults } : {}), ...(standing.length ? { standing } : {}), ...(nevers.length ? { nevers } : {}) };
   };
   // D381: the pinned blocks go to every socket on the default conversation, after the welcome and on
   // each change (a tap on any device, the partner changing one, a tick).
