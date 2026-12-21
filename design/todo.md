@@ -9,6 +9,15 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Mac updates with the window closed, after D1080
+
+- **A LaunchAgent of the person's own label** (not Ducter's home or worker agent) running the bundled
+  helper isn't restarted by the swap: it runs the old helper until it restarts. Trigger: a second
+  report like #818's custom-label home. Default: the helper restarts itself through its supervisor
+  once the bundle on disk is newer than what it runs.
+- **Live check owed:** `Ducter --update-asks` on a real Mac with the window closed (no window or Dock
+  icon, the swap, both agents back on the new version).
+
 ## Opening fast, after D1068
 
 - **Prefetch wider (D1068 phase 2).** D1068 fetches four likely tasks ahead; the Mac keeps them only in memory. Keep the Mac's on disk too, and widen to the rows on screen in Tasks. Trigger: the Mac's "newest window took" log still shows opens over a second once D1068 is live.

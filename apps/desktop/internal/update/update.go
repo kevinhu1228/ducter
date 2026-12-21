@@ -845,7 +845,15 @@ func (u *Updater) Quit(relaunch bool) (bool, error) {
 // it has started (a copy that fails its check leaves the app open, with the
 // reason in Settings); the quit after it then has nothing left to do, so
 // nothing slow runs while the app's windows go away.
-func (u *Updater) Begin(relaunch bool) (bool, error) {
+func (u *Updater) Begin(relaunch bool) (bool, error) { return u.begin(relaunch, relaunch) }
+
+// BeginUnattended starts the swap of a ready update asked for from elsewhere
+// while no window is open (D1080): the restart was asked, so the person's
+// install-on-quit choice isn't needed and isn't changed, and the app doesn't
+// open after it (nobody is at the Mac). The swap restarts this Mac's Ducter.
+func (u *Updater) BeginUnattended() (bool, error) { return u.begin(false, true) }
+
+func (u *Updater) begin(relaunch, asked bool) (bool, error) {
 	u.mu.Lock()
 	p := u.pending
 	st := u.st
@@ -854,7 +862,7 @@ func (u *Updater) Begin(relaunch bool) (bool, error) {
 	if begun {
 		return true, nil
 	}
-	if p == nil || st.State != Ready || !(relaunch || st.InstallOnQuit || strings.HasPrefix(p.note, "rollback")) {
+	if p == nil || st.State != Ready || !(asked || st.InstallOnQuit || strings.HasPrefix(p.note, "rollback")) {
 		return false, nil
 	}
 	if u.where != Installed {
