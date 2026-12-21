@@ -222,8 +222,10 @@ export const WAIT_REPEAT_N = 6;
 export const RAN_OUT_ASK = 2;
 /** D1082: how far back a check that already came true for a task refuses the same wait. */
 export const HELD_CHECK_MS = 24 * 60 * 60_000;
+/** D1082: how many times the same check came true in that window before it is refused. */
+export const HELD_CHECK_TIMES = 2;
 const HELD_BEFORE =
-  "Nothing was armed: this exact check already came true at {at} (it saw: {observed}) and woke you. Waiting on it again would wake you at once, again and again. If you are waiting for something that hasn't happened yet, wait on that instead; if nothing is left to wait for, end this turn with your report.";
+  "Nothing was armed: this exact check came true again and again today, last at {at} (it saw: {observed}), and woke you each time. Waiting on it again would wake you at once, again and again. If you are waiting for something that hasn't happened yet, wait on that instead; if nothing is left to wait for, end this turn with your report.";
 /** A timer this short, armed again and again with no look between, is polling. */
 export const SHORT_TIMER_MS = 10 * 60_000;
 export const SHORT_TIMER_NUDGE = 4;
@@ -671,11 +673,16 @@ export function createWork(o: WorkOptions): Work {
   const heldBefore = (taskId: string, check: CheckSpec): { at: string; observed?: string } | undefined => {
     const want = JSON.stringify({ argv: check.argv, succeedWhen: check.succeedWhen });
     const since = (o.clock ?? realClock).now() - HELD_CHECK_MS;
+    let latest: { at: string; observed?: string } | undefined;
+    let n = 0;
     for (const e of log.read({ stream: "channel", kinds: ["waiter"], text: taskId, limit: 500 }).reverse()) {
       if (Date.parse(e.ts) < since) break;
       const b = e.body as Bodies["waiter"] & { observed?: string };
       if (b.taskId !== taskId || b.state !== "fired" || !b.check) continue;
-      if (JSON.stringify({ argv: b.check.argv, succeedWhen: b.check.succeedWhen }) === want) return { at: e.ts, ...(b.observed ? { observed: b.observed } : {}) };
+      if (JSON.stringify({ argv: b.check.argv, succeedWhen: b.check.succeedWhen }) !== want) continue;
+      latest ??= { at: e.ts, ...(b.observed ? { observed: b.observed } : {}) };
+      // Once is a condition that may come and go (CI after a new push); twice in a day is a loop.
+      if (++n >= HELD_CHECK_TIMES) return latest;
     }
     return undefined;
   };
