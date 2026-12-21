@@ -57,8 +57,8 @@ A row is one line: the state mark (flag, pebble, ring, tick, cross; a dashed rin
 Auto's lantern), drawn on the ground with no tile behind it, the title (the partner's short subject, cut at a word's end) and the right-hand words
 (**42 分钟**, **等 Tide**, **19:27**, **下一轮 12:51**). A second line only for what asks (in the
 needs-you ink) or why it stopped; never **它说：**. A state change never moves a row to another part. A
-part shows its open rows, then today's finished receding, and folds past five into **还有 n 个今天做完的
-/ n more done today**; what finished before today is in 做过的事, found by ⌘K. Each head folds, kept on
+part shows its open rows, then today's finished receding, and folds past five into **还有 n 个做完的
+/ n more done**; yesterday's finished stay too (D1082), what finished before that is in 做过的事, found by ⌘K. Each head folds, kept on
 the home. **Every change the person makes to the sidebar shows in the frame it is made (D1036):** a
 fold, a pin, a drag, a group made or renamed or taken apart, a to-do written, checked, moved or
 removed is laid over the home's sidebar at once, and the home's answer (which echoes the change's
