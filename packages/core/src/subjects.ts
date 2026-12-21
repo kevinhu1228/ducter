@@ -81,6 +81,8 @@ export function createSubjects(d: SubjectsDeps): Subjects {
   const jobbed = new Set<string>();
   /** D1055: tasks a partner's job started or took up (said in a turn, never by a clock). */
   const partnerOpened = new Set<string>();
+  /** D1082: the message each of the partner's jobs answers (its ack's replyTo). */
+  const ackOf = new Map<string, number>();
   const awaited = new Set<string>();
   const onJob = (e: LogEvent): void => {
     const b = e.body as Bodies["job_status"];
@@ -458,9 +460,27 @@ export function createSubjects(d: SubjectsDeps): Subjects {
         put(cardFor(id, e.ts));
         break;
       }
-      case "job_status":
-        onJob(e);
+      case "ack": {
+        const b = e.body as Bodies["ack"];
+        ackOf.set(b.jobId, b.replyTo);
+        if (ackOf.size > 500) ackOf.delete(ackOf.keys().next().value!);
         break;
+      }
+      case "job_status": {
+        onJob(e);
+        // D1082: a job of the partner's that takes up a task already on a card (the person's reply
+        // continuing yesterday's work) moves the card under the message it answers, so that message
+        // opens the task (hel 2026-12-20: Mem Wrapped stayed under its first message of 12-03).
+        const b = e.body as Bodies["job_status"];
+        if (e.origin !== "partner" || b.state !== "running" || !b.taskId) break;
+        const at = ackOf.get(b.jobId);
+        const was = [...byKey.values()].find((c) => c.taskId === b.taskId);
+        if (!at || !was || was.msgSeq === at) break;
+        const s = starts.get(b.taskId);
+        if (s) s.msgSeq = at;
+        put({ ...was, msgSeq: at });
+        break;
+      }
       case "subject_info": {
         const b = e.body as Bodies["subject_info"];
         info(b.taskId, b.text, e.ts);

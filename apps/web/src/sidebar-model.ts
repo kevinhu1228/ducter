@@ -6,7 +6,7 @@
 import type { KeepSheet, SidebarRef, SidebarTodo, SidebarView, TaskGroupView } from "@ducter/protocol";
 import type { Task } from "./store.ts";
 
-/** A part shows today's finished up to five, then 还有 n 个今天做完的. */
+/** A part shows the finished (today and yesterday) up to five, then 还有 n 个做完的. */
 export const SB_DONE_MAX = 5;
 /** The sidebar stands beside the board from here; narrower, the board's row of names. */
 export const SB_FROM = 960;
@@ -119,7 +119,8 @@ export function sidebarParts(i: SbInput): SbPart[] {
     if (used.has(`task:${x.id}`)) continue;
     const done = i.finished(x);
     const at = i.at(x);
-    if (done && at < i.today) continue; // before today it is in 做过的事, found by ⌘K
+    // D1082: yesterday's finished stay too; before that it is in 做过的事, found by ⌘K.
+    if (done && at < i.today - 24 * 3_600_000) continue;
     let part = "recent";
     const g = memberOf.get(x.id);
     const pk = i.projectOf(x);
