@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.244 - 2026-12-21
+
+<!-- whats-new
+zh: 昨天没做完的任务找得到了，本机文件预览快了很多
+en: Yesterday's unfinished tasks are easy to find, and files on this Mac open fast
+-->
+
+**Finding your tasks**
+- Your reply about a task now shows that task under it, even when the work started days ago.
+- The Tasks sidebar keeps yesterday's finished tasks, after today's.
+- Past tasks fills in again after the app reconnects.
+- Hourly routine rounds no longer stack up under your latest message.
+
+**Faster**
+- Files of a task whose folder is on this Mac open and preview right here, instead of going through your server.
+- A task no longer waits again and again on something that already happened.
+- Your server does less work each time the Tasks view refreshes.
+
+**Your computers**
+- A Mac whose Ducter runs in the background with the window closed now updates from your phone like any other computer: tap Update and it downloads, checks and restarts on its own.
+
+**Asking you**
+- A long question with many choices scrolls inside its card, so its buttons stay in reach.
+
 ## 0.1.243 - 2026-12-21
 
 <!-- whats-new
