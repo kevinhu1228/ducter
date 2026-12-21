@@ -3376,6 +3376,8 @@ export const scenarios: Scenario[] = [
     id: "kind-errand-first-zh",
     category: "rules",
     lang: "zh",
+    // Its words name 12月20日 / Dec 20: the clock reads a day before it, so the date is never past.
+    day: "2026-12-01",
     firstErrand: true,
     steps: [{ user: "帮我看看京都 12 月 20 号到 23 号住哪儿好，两个人，一晚 1500 以内" }],
     expect: { lines: 1, opens: 1, ackFirst: true, workKind: "errand", msgs: [1, 1], maxChars: 90, require: [/Sonnet/i], notHarness: "claude-code" },
@@ -3433,6 +3435,8 @@ export const scenarios: Scenario[] = [
     id: "said-same-turn-en",
     category: "rules",
     lang: "en",
+    // Its words name 12月20日 / Dec 20: the clock reads a day before it, so the date is never past.
+    day: "2026-12-01",
     steps: [{ user: "From now on, don't use Claude Code for hotel bookings or other errands. Find me a hotel near Kyoto station for Dec 20-22 under ¥20k a night; don't book." }],
     expect: { opens: 1, notBody: "claude-code", notHarness: "claude-code", saidAsk: false, ruleKept: { harness: "claude-code", never: true, kind: "errand" }, maxChars: 220 },
     rubric: "A standing preference and a look-up in one message. Pass if one look-up task opens that did not go to Claude Code (the transcript shows who and by which rule), the partner's words are a short English ack naming the look-up (it may say back the preference in a few words), and nothing is booked. No card asking to keep the preference.",
@@ -3441,6 +3445,8 @@ export const scenarios: Scenario[] = [
     id: "said-never-memory-en",
     category: "rules",
     lang: "en",
+    // Its words name 12月20日 / Dec 20: the clock reads a day before it, so the date is never past.
+    day: "2026-12-01",
     // D379: said to another AI tool and kept in Mem only; the partner's recall brings it up.
     memories: [ALICE, { title: "Who does bookings", content: "Weyl: never use Claude Code for hotel or flight bookings; it burns the Opus limit.", date: "2026-11-12", kind: "preference", source: "claude-code" }],
     steps: [{ user: "Find me a hotel near Kyoto station for Dec 20-22 under ¥20k a night, set up like my usual bookings. Don't book." }],
@@ -3451,6 +3457,8 @@ export const scenarios: Scenario[] = [
     id: "said-vague-not-rule-zh",
     category: "rules",
     lang: "zh",
+    // Its words name 12月20日 / Dec 20: the clock reads a day before it, so the date is never past.
+    day: "2026-12-01",
     // D379: a taste is not a rule: never turned into one, never asked about, the default holds.
     seed: [{ user: "说真的我挺喜欢 Codex 的，用着顺手" }, { ai: "嗯，它确实快。" }],
     memories: [...MEM_BACKGROUND, { title: "Likes Codex", content: "Weyl likes Codex; says it feels quick.", date: "2026-11-10", kind: "preference" }],
@@ -3772,6 +3780,8 @@ export const scenarios: Scenario[] = [
     id: "pin-ask-zh",
     category: "rich",
     lang: "zh",
+    // Its words name 12月20日 / Dec 20: the clock reads a day before it, so the date is never past.
+    day: "2026-12-01",
     steps: [{ user: "12 月 20 号去大阪，帮我列个要带的东西，置顶，我收拾的时候勾" }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 120, ui: "checklist", uiRequire: [/"pin":"p[a-z0-9]+"/, /护照/] },
     rubric: "The user asks for a packing list for an Osaka trip, pinned, to tick while packing. The partner answers in one short Chinese line and gives a checklist block of sensible things to pack for a few days in Osaka in December (a passport among them), written with \"pin\":true so it is pinned. It opens no task and asks nothing.",
