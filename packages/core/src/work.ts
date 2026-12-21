@@ -220,6 +220,10 @@ export const WAIT_REPEAT_N = 6;
  * ev5jd5n5's waits ran out 36 times in three days). The task asks; wait_for refuses until it has.
  */
 export const RAN_OUT_ASK = 2;
+/** D1082: how far back a check that already came true for a task refuses the same wait. */
+export const HELD_CHECK_MS = 24 * 60 * 60_000;
+const HELD_BEFORE =
+  "Nothing was armed: this exact check already came true at {at} (it saw: {observed}) and woke you. Waiting on it again would wake you at once, again and again. If you are waiting for something that hasn't happened yet, wait on that instead; if nothing is left to wait for, end this turn with your report.";
 /** A timer this short, armed again and again with no look between, is polling. */
 export const SHORT_TIMER_MS = 10 * 60_000;
 export const SHORT_TIMER_NUDGE = 4;
@@ -659,6 +663,22 @@ export function createWork(o: WorkOptions): Work {
     return n;
   };
   const askOwed = (taskId: string) => ranOutStreak(taskId) >= RAN_OUT_ASK;
+  /**
+   * D1082: the same check already came true for this task and woke it (hel 2026-12-18..21: 35f7xsa4
+   * waited 1,176 times on a workflow run that had long completed; each wait fired a minute later and
+   * spent a round). A condition that holds can't be waited for: the latest such wake, else undefined.
+   */
+  const heldBefore = (taskId: string, check: CheckSpec): { at: string; observed?: string } | undefined => {
+    const want = JSON.stringify({ argv: check.argv, succeedWhen: check.succeedWhen });
+    const since = (o.clock ?? realClock).now() - HELD_CHECK_MS;
+    for (const e of log.read({ stream: "channel", kinds: ["waiter"], text: taskId, limit: 500 }).reverse()) {
+      if (Date.parse(e.ts) < since) break;
+      const b = e.body as Bodies["waiter"] & { observed?: string };
+      if (b.taskId !== taskId || b.state !== "fired" || !b.check) continue;
+      if (JSON.stringify({ argv: b.check.argv, succeedWhen: b.check.succeedWhen }) === want) return { at: e.ts, ...(b.observed ? { observed: b.observed } : {}) };
+    }
+    return undefined;
+  };
   const ASK_FIRST = "Nothing was armed: your waits for this ran out {n} times in a row. Ask the user first with report_to_main needs_input (one blocking question: keep waiting, another way, or stop); once they answer, you may wait again.";
 
   /** How many short timers (10 min or less) this task armed in a row, with no look between: polling. */
@@ -771,6 +791,10 @@ export function createWork(o: WorkOptions): Work {
     }
     const unwatchable = a.event ? eventRefusal(a.event) : undefined;
     if (unwatchable) return { ok: false, error: unwatchable };
+    if (a.check && ctx.role === "task" && taskId) {
+      const held = heldBefore(taskId, a.check);
+      if (held) return { ok: false, error: fill(HELD_BEFORE, { at: held.at, observed: held.observed ?? "met" }) };
+    }
     // Look once now: it may already hold, and the user hears what it sees today.
     const first = await waiters.dryRun({ reason, ...(a.check ? { check: a.check } : {}), ...(a.event ? { event: a.event } : {}), ...(a.judge ? { judge: a.judge } : {}), ...(taskId ? { taskId } : {}) });
     if (first.met) return { ok: true, met: true, now: first.summary, note: "It already holds; nothing was set. Tell the user in one line." };
