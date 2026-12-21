@@ -12,7 +12,7 @@ import { isHarnessId, isWorkKind, type Place, type PlaceRule, type RuleView, typ
 import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 
 export const RULES_FILE = "rules.json";
-const MAX_RULES = 50;
+export const MAX_RULES = 50;
 /** #781: a full list refuses the new rule with this, never drops the person's oldest one in silence. */
 export const RULES_FULL = `${MAX_RULES} rules are kept already: the person removes an old one on the Partner page (Your rules) first.`;
 /** A set of words or kinds, as a key that ignores their order. */

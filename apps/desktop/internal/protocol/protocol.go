@@ -4210,6 +4210,8 @@ type ServerFrame struct {
 	Refused string    `json:"refused,omitempty"`
 	// Defaults: the built-in default per kind of work (rules frame, D372).
 	Defaults []KindDefault `json:"defaults,omitempty"`
+	// RulesMax (D1087, #782): how many rules the home keeps at most (rules frame).
+	RulesMax int `json:"max,omitempty"`
 	// StandingList (D413): 不用问我的 / Without asking (rules frame).
 	StandingList []StandingView `json:"standing,omitempty"`
 	// Nevers (D774, #353): connection writes set to Never (rules frame).

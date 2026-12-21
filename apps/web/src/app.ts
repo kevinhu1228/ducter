@@ -498,6 +498,8 @@ class AppState {
   pins: PinView[] = [];
   /** D372: the built-in default per kind of work, from the rules frame. */
   ruleDefaults: KindDefault[] = [];
+  /** D1087 (#782): how many rules the home keeps at most (the rules frame's max). */
+  rulesMax = 0;
   agents?: DeviceHarness[];
   /** D148: every device and every phone or window that reaches Ducter (Settings › Your devices), and
    *  why the last update or rename from here was refused. */
@@ -1259,6 +1261,7 @@ class AppState {
     if (f.t === "rules") {
       this.rules = f.rules;
       this.ruleDefaults = f.defaults ?? [];
+      this.rulesMax = f.max ?? 0;
       this.standing = f.standing ?? [];
       this.nevers = f.nevers ?? [];
       this.flushSaidAfter(); // D296: a rule's removal is said once the home's rules no longer have it

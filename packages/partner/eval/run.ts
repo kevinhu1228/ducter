@@ -1077,7 +1077,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { waiterId: "w_" + crypto.randomUUID().slice(0, 10), reason: s.loop.reason, taskId, wakes: "task", state: "armed", at: new Date(Date.now() + every).toISOString() } });
       if (!core.work.loops.get(taskId)) throw new Error("loop seed: not kept as a loop");
     } else if ("rule" in s) {
-      core.rules.add({ text: s.rule.text, harness: s.rule.harness as never, match: s.rule.match ?? [], ...(s.rule.kinds ? { kinds: s.rule.kinds } : {}), ...(s.rule.never ? { never: true } : {}) });
+      core.rules.add({ text: s.rule.text, harness: s.rule.harness as never, match: s.rule.match ?? [], ...(s.rule.kinds ? { kinds: s.rule.kinds } : {}), ...(s.rule.never ? { never: true } : {}), ...(s.rule.device ? { device: s.rule.device } : {}) });
     } else if ("helper" in s) {
       // D494/D598: one of the person's helpers on this home, its address in Mem ready (as hel's babysitter).
       const r = core.helpers.make({ name: s.helper.name, about: s.helper.about, brief: s.helper.brief });

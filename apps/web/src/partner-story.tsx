@@ -383,7 +383,7 @@ function RulesRows() {
           <GRow key="default:rest" tile={<AgentTile harness={d.harness} />} title={t("loadout.default.rest", nameOf(d))} line={t("loadout.default.rest.line")} />
         ),
       )}
-      <AddRow label={t("loadout.rule.add")} help={t("loadout.rule.add.line")} onClick={() => A.tellRule()} />
+      <AddRow label={t("loadout.rule.add")} help={rulesNear(A.rules?.length ?? 0, A.rulesMax) || t("loadout.rule.add.line")} onClick={() => A.tellRule()} />
     </>
   );
 }
@@ -959,6 +959,11 @@ export function MoreTier(p: { peers?: boolean }) {
       </Group>
     </section>
   );
+}
+
+/** D1087 (#782): near the cap (5 or fewer left), where a new rule is added, said quietly; "" otherwise. */
+export function rulesNear(n: number, max: number): string {
+  return max > 0 && n >= max - 5 ? t("loadout.rules.near", n, max) : "";
 }
 
 /** D1086 (#782): what Ducter noticed about a rule, quietly on its own row ("" none); removing it is the person's tap. */
