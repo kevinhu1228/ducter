@@ -103,15 +103,19 @@ export function createOngoing(o: {
   const firstLine = (s?: string) => (s ?? "").split("\n").find((l) => l.trim())?.trim().slice(0, 140);
 
   function routineRuns(routineId: string): OngoingRun[] {
-    const byRun = new Map<string, OngoingRun>();
+    // The last event of each run, then only the runs shown look their task card up: a card is a deep
+    // copy, and a daily routine has hundreds of past runs (D1084).
+    const byRun = new Map<string, { at: string; b: Bodies["routine_run"] }>();
     for (const e of o.log.read({ stream: `routine:${routineId}`, kinds: ["routine_run"], limit: 400 })) {
       const b = e.body as Bodies["routine_run"];
+      byRun.set(b.runId, { at: byRun.get(b.runId)?.at ?? e.ts, b });
+    }
+    return [...byRun.values()].slice(-RUNS).map(({ at, b }) => {
       const card = b.taskId ? o.tasks.get(b.taskId) : undefined;
       const state: OngoingRun["state"] = b.state === "started" ? (card && card.attention !== "queued" && card.attention !== "working" ? (card.attention === "failed" ? "failed" : "done") : "running") : b.state;
       const line = b.state === "skipped" ? b.reason : firstLine(card?.lastReport?.summary) ?? b.reason;
-      byRun.set(b.runId, { at: byRun.get(b.runId)?.at ?? e.ts, state, ...(b.taskId ? { taskId: b.taskId } : {}), ...(line ? { line } : {}) });
-    }
-    return [...byRun.values()].slice(-RUNS);
+      return { at, state, ...(b.taskId ? { taskId: b.taskId } : {}), ...(line ? { line } : {}) };
+    });
   }
 
   function taskRuns(taskId: string): OngoingRun[] {

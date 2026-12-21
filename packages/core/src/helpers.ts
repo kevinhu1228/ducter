@@ -7,7 +7,7 @@
 // Code guards the invariants only: at most HELPERS_MAX, a unique name, one connection per helper, a
 // stopped helper's connection ended (so Mem tells senders its mailbox is closed). Which work joins
 // which task, and what a task may do, is the partner's judgment from the person's words (principle 21).
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fill, words, type LangTag } from "@ducter/protocol/src/lang.ts";
 import { paneName } from "@ducter/protocol/src/settings-panes.ts";
@@ -143,11 +143,19 @@ export function createHelpers(o: {
   const tried = new Map<string, number>();
   let running: Promise<void> | undefined;
   let again = false;
+  // D1084: every Auto's card asks by inbox, many times a second; the file is read again only when
+  // it changed on disk (its time and size), and each caller gets its own copy to change.
+  let cache: { at: number; size: number; hs: Helper[] } | undefined;
   const read = (): Helper[] => {
     try {
-      if (!existsSync(path)) return [];
-      const j = JSON.parse(readFileSync(path, "utf8"));
-      return Array.isArray(j?.helpers) ? (j.helpers as Helper[]).filter((h) => h && typeof h.id === "string" && typeof h.name === "string" && typeof h.agentId === "string") : [];
+      const st = statSync(path, { throwIfNoEntry: false });
+      if (!st) return (cache = undefined), [];
+      if (!cache || cache.at !== st.mtimeMs || cache.size !== st.size) {
+        const j = JSON.parse(readFileSync(path, "utf8"));
+        const hs = Array.isArray(j?.helpers) ? (j.helpers as Helper[]).filter((h) => h && typeof h.id === "string" && typeof h.name === "string" && typeof h.agentId === "string") : [];
+        cache = { at: st.mtimeMs, size: st.size, hs };
+      }
+      return structuredClone(cache.hs);
     } catch {
       return [];
     }
@@ -156,6 +164,7 @@ export function createHelpers(o: {
     const tmp = `${path}.tmp`;
     writeFileSync(tmp, JSON.stringify({ helpers: hs }, null, 2) + "\n", { mode: 0o600 });
     renameSync(tmp, path);
+    cache = undefined;
     changed();
   };
   const update = (id: string, f: (h: Helper) => Helper): Helper | undefined => {

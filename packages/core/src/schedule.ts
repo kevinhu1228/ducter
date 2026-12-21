@@ -6,9 +6,12 @@ import { fill, words } from "@ducter/protocol";
 type TimeTrigger = Extract<RoutineTrigger, { kind: "time" }>;
 const DAY = 86_400_000;
 
+const WALL_FMT = new Map<string, Intl.DateTimeFormat>();
 /** The wall clock of an instant in a zone. */
 function wall(ms: number, tz: string) {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" }).formatToParts(new Date(ms));
+  let f = WALL_FMT.get(tz);
+  if (!f) WALL_FMT.set(tz, (f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" })));
+  const parts = f.formatToParts(new Date(ms));
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "0";
   const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
   return { y: Number(get("year")), m: Number(get("month")), d: Number(get("day")), hh: Number(get("hour")), mm: Number(get("minute")), wd };
