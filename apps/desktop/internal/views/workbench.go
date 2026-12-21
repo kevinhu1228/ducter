@@ -99,6 +99,30 @@ func (a *App) benchOf(id string) *benchTask {
 // wbAsk sends one op; done hears its answer (nil and the refusal on a no).
 func (a *App) wbAsk(taskID string, req protocol.WbRequest, done func(ans *protocol.WbAnswer, code, refusal string)) {
 	a.benchOf(taskID)
+	// D1083: a working copy on this Mac is listed and read here.
+	if ans, code, ok := a.wbLocal(taskID, req); ok {
+		if ans != nil {
+			done(ans, "", "")
+		} else {
+			done(nil, code, a.wbRefusal(code, ""))
+		}
+		return
+	}
+	a.bench.seq++
+	id := "wbm" + strconv.Itoa(a.bench.seq)
+	a.bench.wait[id] = func(f protocol.ServerFrame) {
+		if f.OK && f.Answer != nil {
+			done(f.Answer, "", "")
+			return
+		}
+		done(nil, f.WbError, a.wbRefusal(f.WbError, f.Message))
+	}
+	a.send(protocol.WbReq{T: "wb", ID: id, TaskID: taskID, Req: req})
+}
+
+// wbAskHome asks the home itself, even for a working copy on this Mac.
+func (a *App) wbAskHome(taskID string, req protocol.WbRequest, done func(ans *protocol.WbAnswer, code, refusal string)) {
+	a.benchOf(taskID)
 	a.bench.seq++
 	id := "wbm" + strconv.Itoa(a.bench.seq)
 	a.bench.wait[id] = func(f protocol.ServerFrame) {
@@ -289,14 +313,21 @@ func (a *App) benchSave(id string, f *benchFile, force bool) {
 			a.benchLoad(a.S.Task(id))
 		})
 	}
-	if !force {
+	if !force && !strings.HasPrefix(f.answer.Version, wbHereVersion) {
 		write(f.answer.Version)
 		return
 	}
-	a.wbAsk(id, protocol.WbRequest{Op: "read", Path: f.path}, func(ans *protocol.WbAnswer, code, refusal string) {
+	// Keep mine, or a file read on this Mac (D1083): the home's version of it now. A file read here
+	// is written only if the home still has the bytes that were opened.
+	opened := f.answer.Version
+	a.wbAskHome(id, protocol.WbRequest{Op: "read", Path: f.path}, func(ans *protocol.WbAnswer, code, refusal string) {
 		if ans == nil {
 			f.saving = false
 			f.err = refusal
+			return
+		}
+		if !force && (ans.Text == nil || wbHereOf([]byte(*ans.Text)) != opened) {
+			f.saving, f.conflict = false, true
 			return
 		}
 		write(ans.Version)

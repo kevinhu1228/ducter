@@ -147,13 +147,24 @@ var fileLinkWait = 60 * time.Second
 // the task's own folders and keeps a copy, and the viewer opens on that,
 // saying Opening… until then and, when it can't, the one line why.
 func (a *App) OpenFileLink(path, taskID string) {
-	if a.onThisMachine() && a.localFile(path) {
+	if (a.onThisMachine() || a.inTaskFolderHere(path, taskID)) && a.localFile(path) {
 		a.openLink("file://" + (&url.URL{Path: path}).EscapedPath())
 		return
 	}
 	fv := &fileViewState{open: true, link: path, linkTask: taskID}
 	a.fileView = fv
 	a.askFileLink(fv)
+}
+
+// inTaskFolderHere (D1083): path is inside the task's working copy and that copy is on this Mac
+// (its worker here, the home elsewhere), so it is this Mac's file: it opens here, never through the home.
+func (a *App) inTaskFolderHere(path, taskID string) bool {
+	root := a.wbLocalRoot(taskID)
+	if root == "" || !filepath.IsAbs(path) {
+		return false
+	}
+	r, err := filepath.EvalSymlinks(path)
+	return err == nil && strings.HasPrefix(r, root+string(filepath.Separator))
 }
 
 // localFile: path names a file on this Mac (~ is this Mac's home).
