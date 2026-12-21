@@ -220,6 +220,9 @@ test("Telegram: the card has 以后这类直接做 beside its Go; the tap keeps 
   });
   stops.push(() => core.stop());
   core.settings.set({ language: "zh" });
+  // The default quiet hours (23:00–08:00 in this machine's zone) would hold the card when the suite
+  // runs at night (CI, 2026-12-21 03:23 UTC); this test is about the card, not the hours.
+  core.push.setSettings({ quiet: null, quietOff: true });
   core.setRunner({
     harness: { start: async () => Promise.reject(new Error("no model")), available: async () => [] },
     openTask: async (): Promise<TaskCard> => Promise.reject(new Error("no")),

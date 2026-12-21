@@ -26,7 +26,17 @@ export function talkLang(settings: SettingsApi | undefined, log: LogStore | unde
   const l = settings?.get().language;
   if (l && l !== "auto") return l;
   if (!log) return undefined;
+  // D1081: asked for every Auto's sheet on every push (hel: a quarter of its loop); the answer
+  // only changes with a new event or the person's languages.
+  const langs = JSON.stringify(settings?.get().languages ?? null);
+  const head = typeof log.head === "function" ? log.head() : -1;
+  const kept = talked.get(log);
+  if (kept && head >= 0 && kept.head === head && kept.langs === langs) return kept.lang;
   const texts = log.read({ stream: "channel", kinds: ["user_msg"], limit: RECENT }).map((e) => (e.body as Bodies["user_msg"]).text ?? "");
   // D750 (issue #340): within the person's languages where the script is shared.
-  return languageOfTexts(texts, undefined, yourLanguagesFor(settings?.get().languages));
+  const lang = languageOfTexts(texts, undefined, yourLanguagesFor(settings?.get().languages));
+  if (head >= 0) talked.set(log, { head, langs, lang });
+  return lang;
 }
+
+const talked = new WeakMap<LogStore, { head: number; langs: string; lang: LangTag | undefined }>();
