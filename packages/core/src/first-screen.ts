@@ -70,10 +70,14 @@ export function short(title: string, max = 18): string {
   return out.replace(/[\s,，:：、\-—]+$/u, "") + "…";
 }
 
+const DAY_FMT = new Map<string, Intl.DateTimeFormat>();
 /** The person's day number in their zone: the rotation's seed. */
 export function dayOf(now: Date, tz?: string): number {
   try {
-    const p = new Intl.DateTimeFormat("en-CA", { timeZone: tz || undefined, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+    const k = tz || "";
+    let f = DAY_FMT.get(k);
+    if (!f) DAY_FMT.set(k, (f = new Intl.DateTimeFormat("en-CA", { timeZone: tz || undefined, year: "numeric", month: "2-digit", day: "2-digit" })));
+    const p = f.format(now);
     return Math.floor(Date.parse(`${p}T00:00:00Z`) / DAY);
   } catch {
     return Math.floor(now.getTime() / DAY);

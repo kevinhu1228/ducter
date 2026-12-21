@@ -6,8 +6,12 @@
 export function dayOf(ms: number, zone?: string): string {
   const d = new Date(ms);
   if (!zone) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  let f = DAY_FMT.get(zone);
+  if (!f) DAY_FMT.set(zone, (f = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" })));
+  return f.format(d);
 }
+// Building a formatter costs far more than formatting with one (D1084: a fifth of hel's busy time).
+const DAY_FMT = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * Whether a task counts as done today: it finished ("done", or D467 "done_claimed": a done whose
