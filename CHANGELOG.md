@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.247 - 2026-12-22
+
+<!-- whats-new
+zh: 给另一台电脑上的任务点技能，整个技能文件夹都会一起带过去
+en: A skill you pick for a task on another computer now goes along whole
+-->
+
+**Skills on your other computers**
+- A skill you pick with / for a task that runs on another of your computers now goes along whole: its instructions plus the scripts and files beside them, as they are on this computer.
+- If the other computer has an older copy of the same skill, the task uses yours from this computer instead.
+- Nothing is added to the other computer's own skill folders. A skill over 8 MB still sends only its instructions.
+
 ## 0.1.246 - 2026-12-22
 
 <!-- whats-new
