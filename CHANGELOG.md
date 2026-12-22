@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.248 - 2026-12-22
+
+<!-- whats-new
+zh: 更新 Nowledge Mem 插件只要点一下
+en: Updating the Nowledge Mem plugin takes one tap
+-->
+
+**Nowledge Mem in your AI agents**
+- Update, Install and Keep one now start on one tap, on the Mac and the phone. There's no second Update to press, and on a phone nothing is hidden off the edge any more.
+- In Settings, the note says the version it updates to: "Nowledge Mem 0.7.37 is out for Claude Code."
+
 ## 0.1.247 - 2026-12-22
 
 <!-- whats-new
