@@ -9,7 +9,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useRef } from "preact/hooks";
 import { cutAtWord, type SidebarFrame, type SidebarRef, type SidebarView, type TaskGroupView } from "@ducter/protocol";
 import { A, routeHash } from "./app.ts";
-import { Btn, CrossMark, Field, FindOpener, IconBtn, MoreButton, OnHandMark, PlusMark, SidebarHead, SidebarRow } from "./controls.tsx";
+import { Btn, Chev, CrossMark, Field, FindOpener, IconBtn, MoreButton, OnHandMark, PlusMark, SidebarHead, SidebarRow } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { ago, clock } from "./format.ts";
 import { attention, finished, title, type Task } from "./store.ts";
@@ -21,6 +21,7 @@ import { statusOf } from "./seen.ts";
 import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
 import { PartnerMark } from "./partners.tsx";
+import { deskNow, desks, FocusTip, openDesk } from "./focus.tsx";
 import { keyHint } from "./keys-label.ts";
 import { SB_FROM, sbHeads, sbKey, sbShown, sidebarParts, type SbItem, type SbPart } from "./sidebar-model.ts";
 
@@ -104,6 +105,24 @@ export function currentParts(): SbPart[] {
     today: todayStart(),
     names: { pinned: t("sidebar.pinned"), recent: t("sidebar.recent") },
   });
+}
+
+/** D1092: 置顶 / Pinned alone, as 专注 / Focus's sidebar: the desk in front is open to its tasks, in the
+ *  order they stand on it, so the row and the tab are found the same way. */
+export function focusParts(): SbPart[] {
+  const p = currentParts().find((x) => x.key === "pinned");
+  if (!p) return [];
+  const now = deskNow()?.key;
+  const all = desks();
+  const rows = p.rows.flatMap((it): SbItem[] => {
+    const d = it.group && all.find((x) => x.key === `group:${it.group!.id}`);
+    if (!d) return [it];
+    const open = d.key === now;
+    if (!open) return [{ ...it, open }];
+    const subs = d.cols.flat().flatMap((id) => ((x) => (x ? [{ kind: "task" as const, id, task: x, part: "pinned", done: false, at: atOf(x), sub: true }] : []))(A.S.tasks.get(id)));
+    return [{ ...it, open }, ...subs];
+  });
+  return [{ ...p, rows }];
 }
 
 /** The tasks in the sidebar's order, for ⌘⇧] ⌘⇧[ beside an opened task. */
@@ -208,6 +227,13 @@ const RepoMark = () => (
 );
 
 function RowMark({ it }: { it: SbItem }) {
+  // D1092: in 专注 / Focus a pinned group opens as its desk, its tasks under it: a chevron says which.
+  if (it.group && it.open !== undefined)
+    return (
+      <span class="sb-glyph sb-desk">
+        <Chev open={it.open} />
+      </span>
+    );
   if (it.keep) return <KeepMark life={it.keep.life} size={20} />;
   if (it.todo) return <TodoRing done={it.done} />;
   if (it.group)
@@ -217,7 +243,11 @@ function RowMark({ it }: { it: SbItem }) {
       </span>
     );
   if (it.proj) return <RepoMark />;
-  const x = it.task!;
+  return <TaskMark x={it.task!} />;
+}
+
+/** A task's state, drawn on the ground: a row's mark here and a tab's in 专注 / Focus. */
+export function TaskMark({ x }: { x: Task }) {
   const a = attention(x);
   if (mendingOf(x)) return <span class="sb-peb" />;
   if (a === "failed") return <Glyph fill="var(--failed-dot)" d={CROSS} />;
@@ -245,7 +275,8 @@ export function pin(ref: SidebarRef, on: boolean) {
     if (localStorage.getItem(TIP)) return;
     localStorage.setItem(TIP, "1");
   } catch {}
-  A.toast(t("sidebar.pin.first"), undefined, 4000);
+  // D1092: a task or a group says it under itself in 置顶, with the view it opens (FocusTip).
+  if (ref.kind !== "task" && ref.kind !== "group") A.toast(t("sidebar.pin.first"), undefined, 4000);
 }
 
 /** The group a task is in ("" none). */
@@ -292,6 +323,8 @@ function openItem(it: SbItem) {
     return void openKeep(it.keep.id);
   }
   if (it.todo) return void ((SB.todoEdit = it.todo.id), (SB.editDraft = it.todo.text), A.changed());
+  // D1092: a pinned group is a desk: it opens laid out as it was left (an unpinned one's head narrows).
+  if (it.group && it.part === "pinned" && desks().some((d) => d.key === `group:${it.group!.id}`)) return openDesk(`group:${it.group.id}`);
   if (it.group || it.proj) narrow(it);
 }
 
@@ -409,7 +442,7 @@ export function sidebarKey(e: KeyboardEvent) {
 
 /** ⌃⌘S: beside an opened task, hide or show the sidebar on this device. */
 export function toggleSidebar() {
-  if (A.route.name === "task") {
+  if (A.route.name === "task" && !A.inFocus?.()) {
     if (sidebarBesideTask(innerWidth >= 1120)) (SB.hidden = true), (SB.shown = false);
     else (SB.hidden = false), (SB.shown = true);
   } else SB.hidden = !SB.hidden;
@@ -490,10 +523,12 @@ function endDrag(drop: boolean) {
 function dropAt(d: Drag, s: Slot) {
   const it = d.it;
   const ref = { kind: it.kind as SidebarRef["kind"], id: it.id };
-  if (s.part === "pinned" && (s.head || it.part !== "pinned")) {
+  if (s.part === "pinned" && (s.head || it.part !== "pinned") && !(it.task && s.it?.group && onto(d, s))) {
     if (!it.todo) pin(ref, true);
     return;
   }
+  // D1092: onto a pinned group's row: it joins that group.
+  if (it.task && s.it?.group && onto(d, s)) return void A.send({ t: "task_group", op: "add", groupId: s.it.group.id, taskIds: [it.task.id] });
   if (s.head && s.part.startsWith("group:") && it.task) return void A.send({ t: "task_group", op: "add", groupId: s.part.slice(6), taskIds: [it.task.id] });
   if (s.head && it.todo) return void todoMove(it.todo.id, s.part);
   if (s.head) return; // a part that takes no row by a drag (a project, Auto): it springs back
@@ -728,13 +763,13 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
   }
   const d = SB.drag;
   const s = d?.on ? target(d) : undefined;
-  const drop = d?.on && s && !s.head && s.key === key && d.key !== key ? (s.it?.keep || d.it.keep ? "no" : onto(d, s) && it.task && d.it.task ? "ring" : "") : "";
+  const drop = d?.on && s && !s.head && s.key === key && d.key !== key ? (s.it?.keep || d.it.keep ? "no" : onto(d, s) && (it.task || it.group) && d.it.task ? "ring" : "") : "";
   const faded = it.done || (!!it.keep && it.keep.life !== "on");
   const href = it.task ? routeHash({ name: "task", id: it.task.id, full: true }) : it.keep ? `#keep=${encodeURIComponent(it.keep.id)}` : undefined;
   const label = [w.title, w.right, w.second].filter(Boolean).join(t("sidebar.join"));
   const style = d?.on && d.key === key ? { transform: `translateY(${d.dy}px)` } : undefined;
   return (
-    <div class="sb-slot" style={style} onPointerEnter={it.keep ? () => prefetchKeep(it.keep!.id) : undefined}>
+    <div class={`sb-slot${it.sub ? " sub" : ""}`} style={style} onPointerEnter={it.keep ? () => prefetchKeep(it.keep!.id) : undefined}>
       <SidebarRow
         id={key}
         href={href}
@@ -847,8 +882,9 @@ function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set
         <>
           {p.group && <Filed g={p.group} />}
           {rows.map((it) => (
-            <Row key={sbKey(it)} it={it} on={onIds.has(sbKey(it))} />
+            <Row key={`${it.sub ? "sub:" : ""}${sbKey(it)}`} it={it} on={onIds.has(sbKey(it))} />
           ))}
+          {p.key === "pinned" && <FocusTip />}
           {shown.folded > 0 && <Btn kind="text" size="sm" class="sb-more-done" label={t("sidebar.more", shown.folded)} onClick={() => (SB.more.add(p.key), A.changed())} />}
           {SB.todoAdd === p.key && <TodoField part={p.key} />}
         </>
@@ -883,8 +919,8 @@ export function SidebarTree({ parts, skip }: { parts: SbPart[]; skip?: Set<strin
 
 /** The column itself: Find and + 待办, the needs line, the parts, the foot. beside: next to an
  *  opened task (its band holds the way back to the board). */
-export function Sidebar({ beside }: { beside?: boolean }) {
-  const parts = currentParts();
+export function Sidebar({ beside, focus }: { beside?: boolean; /** D1092: in 专注 / Focus: only 置顶, the desk in front opened to its tasks. */ focus?: boolean }) {
+  const parts = focus ? focusParts() : currentParts();
   if (beside) L.order = sidebarOrder(parts); // ⌘⇧] ⌘⇧[ walk the sidebar's order
   const needs = doorItems().length;
   const list = useRef<HTMLDivElement>(null);
@@ -904,7 +940,7 @@ export function Sidebar({ beside }: { beside?: boolean }) {
       <div class="sb-top">
         <div class="sb-find">
           <FindOpener label={t("palette.label")} keys={keyHint("⌘K")} onClick={() => A.command("switch")} />
-          <Btn kind="text" size="sm" class="sb-todo" label={t("sidebar.todo.add")} about={`${t("sidebar.todo")} (⇧T)`} onClick={() => ((SB.todoAdd = "recent"), (SB.todoDraft = ""), A.changed())} />
+          {!focus && <Btn kind="text" size="sm" class="sb-todo" label={t("sidebar.todo.add")} about={`${t("sidebar.todo")} (⇧T)`} onClick={() => ((SB.todoAdd = "recent"), (SB.todoDraft = ""), A.changed())} />}
         </div>
         {needs > 0 && (
           <div class="sb-needs">
@@ -917,7 +953,7 @@ export function Sidebar({ beside }: { beside?: boolean }) {
         <div class="sb-in">
           {nothing ? <p class="sb-empty">{t("sidebar.empty", A.S.personaName)}</p> : <SidebarTree parts={parts} />}
           {/* D455: a folder on any computer of the home, at the end of the parts (the overview only). */}
-          {!beside && A.ntBrowsable().length > 0 && <Btn kind="text" size="sm" class="sb-add-folder" label={`＋ ${t("onhand.addfolder")}`} about={t("addfolder.about")} onClick={() => A.openAddFolder()} />}
+          {!beside && !focus && A.ntBrowsable().length > 0 && <Btn kind="text" size="sm" class="sb-add-folder" label={`＋ ${t("onhand.addfolder")}`} about={t("addfolder.about")} onClick={() => A.openAddFolder()} />}
         </div>
         <span class="sb-fade" aria-hidden="true" />
       </div>

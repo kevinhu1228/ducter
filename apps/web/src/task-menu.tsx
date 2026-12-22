@@ -5,7 +5,7 @@
 // verb and the workbench's toggle stand in the bar (task-head.tsx). The phone's one-column header keeps its Share + 这个任务 sheet (D484); a split/fold
 // pane and every width from 700 up use this menu.
 import { createPortal } from "preact/compat";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { Task } from "./store.ts";
 import { attention, endable, finished } from "./store.ts";
 import { A } from "./app.ts";
@@ -19,8 +19,10 @@ import { ShareSheet, startShare } from "./task-sheet.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
-export function TaskMenu({ task, state, column }: { task: Task; state: string; /** D685: one column of several: it can open its neighbour beside it, and close itself. */ column?: boolean }) {
+export function TaskMenu({ task, state, column, out }: { task: Task; state: string; /** D685: one column of several: it can open its neighbour beside it, and close itself. */ column?: boolean; /** D1092: a tab in 专注 / Focus: the way out of its group (or its pin) stands where a column's close does. */ out?: { label: string; run: () => void } }) {
   const [open, setOpen] = useState(false);
+  // D1092: in a row of tabs that scrolls, the menu floats from its ⋯ rather than being cut by the row.
+  const at = useRef<HTMLSpanElement>(null);
   const [info, setInfo] = useState(false);
   const [share, setShare] = useState(false);
   const o = walkOrder(task.id);
@@ -35,10 +37,10 @@ export function TaskMenu({ task, state, column }: { task: Task; state: string; /
   const on = benchShown.taskId === task.id;
   const close = () => setOpen(false);
   return (
-    <span class="more-menu task-more">
+    <span class="more-menu task-more" ref={at}>
       <MoreButton label={t("task.more")} open={open} onClick={() => setOpen(!open)} />
       {open && (
-        <Menu class="menu task-menu" label={t("task.more")} onClose={close}>
+        <Menu class="menu task-menu" anchor={out ? at : undefined} label={t("task.more")} onClose={close}>
           {walkable && (
             <>
               <MenuHead>{t("tv.pos", i + 1, o.length)}</MenuHead>
@@ -62,9 +64,10 @@ export function TaskMenu({ task, state, column }: { task: Task; state: string; /
           <MenuItem onClick={() => (close(), void startShare(task, state, () => setShare(true)))}>{t("share.button")}</MenuItem>
           {/* D685 (D677 (2)): one more task stands beside this one, and (in a column) this
               column goes without touching its task. */}
-          {A.route.name === "task" && next && (
+          {A.route.name === "task" && next && !out && (
             <MenuItem onClick={() => (close(), A.openBeside(next))}>{t("cols.open")}</MenuItem>
           )}
+          {out && <MenuItem onClick={() => (close(), out.run())}>{out.label}</MenuItem>}
           {column && <MenuItem onClick={() => (close(), A.closeColumn(task.id))}>{t("cols.close")}</MenuItem>}
           {(droppable || ends) && <MenuSep />}
           {droppable ? (

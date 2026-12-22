@@ -31810,3 +31810,134 @@ button.sb-name:hover {
   .task-form.locked { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
   .task-form .tf-row.sent .tf-value { margin-bottom: var(--s2); }
 }
+
+/* ---------- D1092: 专注 / Focus: the pinned work laid out as the person left it (focus.tsx) ---------- */
+/* Each column: a row of tabs on the page's own ground, a hairline, then the task. The chosen tab
+   stands on the raised ledge (D296's knob); the rest lie flat. */
+.focus-full { min-height: 0; }
+.fcol-row { position: relative; }
+.ftabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ftabs-in {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ftabs-in::-webkit-scrollbar { display: none; }
+.ftab {
+  position: relative;
+  /* A narrow column: the tabs shorten to a word before the row scrolls; the chosen one keeps its name. */
+  flex: 0 1 auto;
+  min-width: 92px;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  max-width: 260px;
+  border-radius: var(--r-md);
+  color: var(--ink-muted);
+  touch-action: pan-x;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.ftab-b {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ftab-m { flex: none; width: 18px; height: 18px; display: grid; place-items: center; }
+.ftab-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftab.needs { color: var(--needs-ink); }
+.ftab.on { flex-shrink: 0; background: var(--surface); color: var(--ink); box-shadow: var(--knob); }
+.ftab.on .ftab-b { padding-right: 4px; }
+.ftab .more-menu { flex: none; margin-right: 4px; }
+.ftab .more-btn { width: 28px; height: 28px; }
+.ftab-b:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+@media (hover: hover), (any-hover: hover) {
+  .ftab:not(.on):hover { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
+}
+.ftabs .icon-btn.ftab-plus { flex: none; width: 32px; height: 32px; }
+/* A tab carried: it follows the hand over the others; a bar says where it lands. */
+.fcol-row.dragging { user-select: none; cursor: grabbing; }
+.fcol-row.dragging .ftabs-in { overflow: visible; }
+.ftab.dragging { z-index: 20; opacity: 0.88; pointer-events: none; background: var(--surface); color: var(--ink); box-shadow: var(--knob); transition: none; }
+.ftab.drop-before::before,
+.ftab.drop-after::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  z-index: 21;
+}
+.ftab.drop-before::before { left: -4px; }
+.ftab.drop-after::after { right: -4px; }
+.fcol-new {
+  position: absolute;
+  inset: 8px 8px 8px auto;
+  width: 88px;
+  border-radius: var(--r-md);
+  border: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  pointer-events: none;
+}
+.fcol { animation: none; }
+.fcol-acts { flex: none; margin: 0; padding: 10px 16px 0; }
+.fcol-acts:empty { display: none; }
+/* One column keeps the opened task's 720 measure, as the whole screen does. */
+.fcol-row[data-cols="1"] > .task-col > .task-page,
+.fcol-row[data-cols="1"] > .task-col > .fcol-acts,
+.fcol-row[data-cols="1"] > .task-col > .ask-dock,
+.fcol-row[data-cols="1"] > .task-col > .composer-wrap,
+.fcol-row[data-cols="1"] > .task-col > .task-foot {
+  padding-left: max(16px, calc((100% - 720px) / 2));
+  padding-right: max(16px, calc((100% - 720px) / 2));
+}
+/* 置顶's own tasks under their group's row, one step in; the first pin's one line. */
+.sb-slot.sub .sb-main { padding-left: 24px; }
+.sb-desk { color: var(--ink-muted); }
+.sb-focus-tip { margin: 4px 12px 0 10px; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
+:lang(zh) .sb-focus-tip { line-break: strict; }
+/* A dropped task: where the words would go, that it was put down, and the way back. */
+.dropped-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--r-md);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  font-size: var(--sm);
+}
+/* A phone: the tabs as one row, each a full touch tall. */
+@media (max-width: 999px) {
+  .ftab { flex: none; height: 44px; }
+  .ftab .more-btn, .ftabs .icon-btn.ftab-plus { width: 44px; height: 44px; }
+  .ftab .more-menu { margin-right: 0; }
+}

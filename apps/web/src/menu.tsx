@@ -135,8 +135,9 @@ export function Menu(p: MenuProps) {
       if (from && (from.contains(t) && (p.anchor ? true : !!el.parentElement?.contains(from)))) return;
       close();
     };
-    // A list pinned to its control goes as the page under it scrolls or the window changes size.
-    const moved = (e: Event) => p.anchor && !(e.target instanceof Node && ref.current?.contains(e.target)) && close();
+    // A list pinned to its control goes as the page under it scrolls or the window changes size; a scroll
+    // elsewhere (D1092: a transcript following its task under a tab's menu) never moved the control.
+    const moved = (e: Event) => p.anchor && !(e.target instanceof Element && p.anchor.current && !e.target.contains(p.anchor.current)) && close();
     document.addEventListener("pointerdown", out, true);
     window.addEventListener("scroll", moved, true);
     window.addEventListener("resize", moved);

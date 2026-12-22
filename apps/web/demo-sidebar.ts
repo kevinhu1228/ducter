@@ -3,7 +3,7 @@
 // mem PRs, one task that needs the person, a group of their own 「Mem 发版」 with one task Ducter
 // filed into it, pins, and a to-do. Never this machine's gh, oo or Mem (the waits look for a file that never comes).
 //   DUCTER_PORT=7966 DUCTER_DATA_DIR=$(mktemp -d) DEMO_LANG=zh [DEMO_PAIR=1] bun apps/web/demo-sidebar.ts
-// DEMO_STATE: full (default) | empty (no task yet: the sidebar's first words) | before (no sidebar.json,
+// DEMO_STATE: full (default) | focus (D1092: pinned groups with columns) | empty (no task yet: the sidebar's first words) | before (no sidebar.json,
 // no group: the parts as they come)
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -103,6 +103,36 @@ if (state !== "empty") {
   }
 }
 
+// D1092: DEMO_STATE=focus: the author's December talk as a pinned group of four, a post, and one task alone.
+if (state === "focus") {
+  const talk: Place = { kind: "folder", device: "local", path: "/Users/weyl/projects/talk" };
+  const ev = (id: string, b: Omit<Bodies["task_event"], "taskId">) => log.append({ stream: `task:${id}`, origin: "task", kind: "task_event", body: { taskId: id, ...b } });
+  const turn = async (id: string, said: string, files: string[], back: string) => {
+    log.append({ stream: `task:${id}`, origin: "user", kind: "user_msg", body: { text: said, taskId: id } as Bodies["user_msg"] });
+    for (const f of files) ev(id, { role: "tool", tool: { name: "Edit", input: { file_path: `/Users/weyl/projects/talk/${f}` }, output: "ok", ok: true } });
+    ev(id, { role: "assistant", text: back });
+    await tick();
+  };
+  await done("t3", w("准备问答环节", "Prepare the Q&A"), "talk", talk, 26 * HOUR, w("整理了 9 个可能被问到的问题，每个配一段一分钟以内的回答。", "Nine likely questions, each with an answer under a minute."));
+  await done("t4", w("画封面图", "Draw the cover"), "talk", talk, 27 * HOUR, w("封面定稿了，用的是黏土人物那一版。", "The cover is final: the clay character version."));
+  await done("p1", w("介绍文章的中文初稿", "The post's Chinese draft"), "", { kind: "none" }, 40 * HOUR, w("中文初稿写完了，2400 字。", "The Chinese draft is done, 2,400 characters."));
+  await done("p2", w("介绍文章的英文版", "The post in English"), "", { kind: "none" }, 30 * HOUR, w("英文版写完了。", "The English version is done."));
+  await open("t1", w("写大会分享的讲稿和幻灯片", "Write the talk's script and slides"), "talk", talk, 12 * MIN);
+  await turn("t1", w("先列个提纲，20 分钟以内，听众是写代码的人。", "Outline first: under 20 minutes, for people who write code."), ["outline.md"], w("提纲列好了，一共五段：早上的十个会话、注意力花在了哪里、交出去要放心得下、现场演示、问答。每段 4 分钟左右。", "The outline has five parts: ten sessions in the morning, where attention goes, handing work over with trust, the live demo, questions. About 4 minutes each."));
+  await turn("t1", w("第三页太像产品介绍了，先讲听众的处境：开着十个会话，不知道该看哪个。", "Page three reads like a product pitch. Start from the audience: ten sessions open, no idea which to look at."), ["slides/03.md", "slides/05.md"], w("第三页改好了。开头是一个人早上打开电脑，十个会话都停着，得一个个点进去，才知道哪个在等人。产品名挪到了第五页才出现。\n\n接着在对第四页的时间，现在整场念下来大约 23 分钟，超了 3 分钟。", "Page three is redone: someone opens their laptop in the morning, ten sessions stopped, and has to open each to learn which one is waiting. The product's name now first appears on page five.\n\nTiming page four next: a full read is about 23 minutes, 3 over."));
+  await open("t2", w("准备现场演示", "Prepare the live demo"), "talk", talk, 5 * MIN);
+  await turn("t2", w("演示要在别人的网络上跑，先试试会不会卡。", "The demo runs on someone else's network. See whether it stalls."), ["demo/script.md"], w("演示脚本能从头跑到尾，三遍分别用了 4 分 10 秒、4 分 32 秒和 6 分 05 秒。第三遍慢在会场那种网速下，第一次连接就等了 40 多秒。\n\n我建议主讲用录屏，现场只跑最后一步，这样网络不好也不会冷场。", "The script runs end to end: 4:10, 4:32 and 6:05. The third was at the venue's network speed, where the first connection alone took over 40 seconds.\n\nI suggest a recording for the main part and only the last step live."));
+  report("t2", { state: "needs_input", evidence: [], summary: w("演示脚本能从头跑到尾，第三遍慢在会场那种网速下。", "The demo script runs end to end; the third run was slow at the venue's network speed."), questions: [{ id: "q1", text: w("演示用录屏，还是全程现场跑？", "Show a recording, or run it all live?"), blocking: true, default: w("用录屏，最后一步现场做。", "A recording, with the last step live."), reversible: true }] });
+  seed.tasks.setState("t2", "needs_you", "hot");
+  await open("f1", w("专注视图", "The Focus view"), "ducter", { ...mem, repoPath: "/Users/weyl/dev/ducter", branch: "ducter/focus-view" }, 6 * MIN);
+  await open("x1", w("旧的开场白", "The old opening"), "talk", talk, 50 * HOUR);
+  seed.tasks.setState("x1", "dropped", "parked");
+  shift = 0;
+  await seed.taskGroups.frame({ t: "task_group", op: "make", name: w("12 月大会分享", "December talk"), taskIds: ["t1", "t2", "t3", "t4"] });
+  await seed.taskGroups.frame({ t: "task_group", op: "make", name: w("介绍文章", "The post"), taskIds: ["p1", "p2"] });
+}
+const focusGroups = state === "focus" ? seed.taskGroups.list().map((g) => ({ id: g.id, name: g.name })) : [];
+
 await Bun.sleep(150);
 await seed.stop();
 
@@ -124,6 +154,11 @@ if (state === "full")
       todos: [{ id: "td1", text: w("回 Dylan 关于 Bridge 命名的邮件", "Answer Dylan's mail about Bridge's name"), at: iso(-HOUR) }],
     }),
   );
+
+if (state === "focus") {
+  const [g1, g2] = [w("12 月大会分享", "December talk"), w("介绍文章", "The post")].map((n) => focusGroups.find((g) => g.name === n)!.id);
+  writeFileSync(join(dataDir, "sidebar.json"), JSON.stringify({ pins: [{ kind: "group", id: g1 }, { kind: "group", id: g2 }, { kind: "task", id: "f1" }], order: {}, folded: [], todos: [], layouts: { [g1!]: [["t1", "t4"], ["t2"], ["t3"]] } }));
+}
 
 const core = startCore({ dataDir, persona, push: false, ooSource: noOo, hostname: process.env.DUCTER_HOST || "127.0.0.1" });
 core.setRunner(stubRunner(core));

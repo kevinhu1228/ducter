@@ -50,7 +50,9 @@ describe("taking the whole screen", () => {
 
   test("⌘2 toggles: On hand at the whole screen, and again back to the two panes", () => {
     const app = src("app.ts");
-    expect(app).toContain('return this.go(r.name === "onhand" && r.full ? { name: "conv" } : { name: "onhand", full: true });');
+    expect(app).toContain('return r.name === "onhand" && r.full ? this.go({ name: "conv" }) : this.goTasks();');
+    // D1092: Tasks opens the way this device looks at it; without a pinned desk, the board as before.
+    expect(app).toContain('this.go({ name: "onhand", ...(canFillNow("onhand") ? { full: true } : {}) });');
     // A task opened from the whole-screen On hand opens at the whole screen too.
     expect(app).toContain('if (r.name === "task" && r.full === undefined && this.route.name !== "conv" && this.route.full) r = { ...r, full: true };');
   });

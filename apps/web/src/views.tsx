@@ -1,6 +1,7 @@
 // The phone's screens: the conversation (default), 任务 / On hand, an opened task, and the
 // sheets (a decision opened from a notification; this phone's settings). Behavior follows the
 // desktop client (apps/desktop/internal/views); copy comes only from i18n.ts.
+import { deskNow, PhoneTabs, useTabSwipe } from "./focus.tsx";
 import { PicksBlock } from "./picks.tsx";
 import { openPhone, PhoneAskBody } from "./phone-use.tsx";
 import { seeDraft } from "./finds.tsx";
@@ -2452,7 +2453,7 @@ export function Places({ here, onHand = true }: { here?: "devices" | "onhand" | 
         dot={update.length > 0}
         segs={[
           ...update,
-          ...(onHand || here === "onhand" ? [{ key: "onhand", label: t("nav.onhand"), glyph: <OnHandMark />, on: here === "onhand", go: () => A.go({ name: "onhand" }) }] : []),
+          ...(onHand || here === "onhand" ? [{ key: "onhand", label: t("nav.onhand"), glyph: <OnHandMark />, on: here === "onhand", go: () => A.goTasks() }] : []),
           { key: "apps", label: t("apps.place"), glyph: <AppsMark />, on: here === "apps", go: () => openShelf() },
           { key: "devices", label: t("nav.devices"), glyph: <DevicesMark />, on: here === "devices", go: () => A.openSettings("devices") },
           { key: "settings", label: t("nav.settings"), glyph: <Gear />, on: here === "settings", go: () => A.openSettings() },
@@ -2475,7 +2476,7 @@ export function Places({ here, onHand = true }: { here?: "devices" | "onhand" | 
       <PlaceSeg
         segs={[
           { key: "devices", label: t("nav.devices"), about: t("nav.devices.label"), glyph: <DevicesMark />, on: here === "devices", go: () => A.openSettings("devices") },
-          ...(onHand ? [{ key: "onhand", label: t("nav.onhand"), about: t("nav.onhand"), glyph: <OnHandMark />, on: here === "onhand", go: () => A.go({ name: "onhand" }) }] : []),
+          ...(onHand ? [{ key: "onhand", label: t("nav.onhand"), about: t("nav.onhand"), glyph: <OnHandMark />, on: here === "onhand", go: () => A.goTasks() }] : []),
           // D410: 你的小应用 / Your apps, one tap from every bar.
           { key: "apps", label: t("apps.place"), about: t("apps.place.about"), glyph: <AppsMark />, on: here === "apps", go: () => openShelf() },
           { key: "settings", label: t("nav.settings"), about: t("nav.settings"), glyph: <Gear />, on: here === "settings", go: () => A.openSettings() },
@@ -2683,6 +2684,7 @@ export function Composer({ taskId }: { taskId?: string }) {
   // family of clay buttons. Held words are chips over the composer.
   const task = taskId ? A.S.tasks.get(taskId) : undefined;
   const busy = !!task && attention(task) === "working";
+  const gone = !!task && attention(task) === "dropped";
   // D706 (#294, Phase 2): the pins pointed at in the task's preview are chips in its composer and
   // ride with the send (the notes carry the ask; a send with only pins is allowed, as D704's).
   const points = taskId ? (A.previewPoints.get(taskId) ?? []) : [];
@@ -2707,8 +2709,15 @@ export function Composer({ taskId }: { taskId?: string }) {
       {!taskId && (talkIfAny()?.ui ?? "idle") === "idle" && !talkIfAny()?.note && <VoiceStrip />}
       {/* D442: 放手说 / Talk hands-free, over the composer (a sheet on a phone). */}
       {!taskId && <TalkPanel />}
-      {task && <HeldChips task={task} busy={busy} steers={steers} agent={agent} />}
-      <ComposerBox
+      {/* D1092 (4): put down, it says so where the words would go, with the way back. */}
+      {gone && (
+        <div class="dropped-bar">
+          <span>{t("composer.dropped")}</span>
+          <Btn kind="secondary" size="sm" label={t("composer.undrop")} onClick={() => A.taskAction(taskId!, "reopen")} />
+        </div>
+      )}
+      {task && !gone && <HeldChips task={task} busy={busy} steers={steers} agent={agent} />}
+      {!gone && <ComposerBox
         id={taskId ? (focused ? "composer-task" : `composer-task-${taskId}`) : "composer"}
         // #295: the / list reads on the task's agent and computer; a /switch changes the key at once.
         mentions={{ where, task: !!taskId, ...(task ? { harness: agent, device: keyDeviceOf(task.card?.place) } : {}) }}
@@ -2751,7 +2760,7 @@ export function Composer({ taskId }: { taskId?: string }) {
             {!taskId && <MicButton />}
           </>
         }
-      />
+      />}
       {/* D542: no row under the box, at rest or on focus (one that came with the focus moved the
           box under the finger): Return's two ways are in the words' place and the send's own menu. */}
     </div>
@@ -3794,6 +3803,9 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
   // D142: a folder task's list, again whenever its count or an undo / keep moved on.
   const isFolder = !!task && placeOf(task).kind === "folder";
   useEffect(() => void (isFolder && A.folderChanges(id)), [id, A.S.welcomed, isFolder, task?.card?.folder?.at, task?.acted]);
+  // D1092: on a phone (and up to two panes) 专注 / Focus is this one column, its tabs under the bar.
+  const desk = !column && !full && !wideNow ? deskNow() : undefined;
+  useTabSwipe(desk, scroller);
   if (!task)
     return (
       <>
@@ -3875,6 +3887,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
           }
         />
       )}
+      {desk && <PhoneTabs desk={desk} />}
       {/* D544: a task in rounds keeps who it is while its transcript is read. */}
       <LoopLine task={task} scroller={scroller} />
       <main class="scroll task-page" data-look={A.lookOf(task.card?.persona)} ref={scroller} onScroll={(e) => {

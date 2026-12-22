@@ -423,8 +423,15 @@ on hand (the empty state doesn't show over it). Sheets and their Go: `task-sourc
 
 Decided by the author on 2026-12-22. Built on the home: a group's columns (`SidebarView.layouts`, the
 `layout` change, `focusCols` and `foldCols` in `protocol/src/sidebar.ts`) and a pinned group's working
-copies kept. Not built: the view itself, on the Mac, the web and the phone. The canvas: see `ui.md`
-"Prototype canvases".
+copies kept. Built on the web and the phone (`apps/web/src/focus.tsx`, its pure part `focus-model.ts`).
+Not built: the Mac's view. The canvas: see `ui.md` "Prototype canvases".
+
+*What the web's build settled:* a pinned group's row opens its desk from the overview too (an unpinned
+group's head still narrows the board). In Focus the sidebar has no **+ 待办** (a to-do has no row there), and
+only the desk in front lists its tasks under its row. The opened task stays the route, so a tab is a link,
+and Back leaves the desk rather than walking its tabs. Esc and ⌘2 past Focus go to the conversation. With
+the sidebar's room, Focus keeps it from 1000. A phone's Tasks opens on the board; 专注 or a pinned row
+opens the desk. A finger scrolls the tabs; moving one takes a mouse or a pen for now.
 
 **Who, what they feel, how it starts.** The heavy developer keeps a few long-lived pieces of work (a
 talk's slides, a post's draft, the team's maintenance), each a few agent sessions he returns to for

@@ -24,6 +24,10 @@ export interface SbItem {
   proj?: SbProject;
   /** The part it stands in. */
   part: string;
+  /** D1092: a pinned group's own task under its row in 专注 / Focus, … */
+  sub?: boolean;
+  /** … and whether that group's desk is the one in front (its tasks listed). */
+  open?: boolean;
   /** Finished: it recedes after the open rows (a pinned one stays where it is). */
   done: boolean;
   /** When it last came back to the person (ms). */

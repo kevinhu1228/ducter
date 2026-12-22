@@ -249,6 +249,8 @@ export interface NewTaskDraft {
   again?: boolean;
   started?: string;
   startedTask?: string;
+  /** D1092: opened from a column's ＋ in 专注 / Focus: the desk it joins and the tab it stands after. */
+  focus?: { desk: string; after: string };
   // D202: the model and effort picked for the chosen agent ("" = the remembered one, else the
   // suggestion and the model's own default); pending: an agent on another computer waiting for a
   // folder there (the place list then shows only that computer's, placeOnly its device id).
@@ -1274,7 +1276,7 @@ class AppState {
     }
     if (f.t === "sidebar_result") {
       // D966: the home's no to a sidebar change: the folds asked for go back to how the home has them.
-      if (!f.ok) this.sbFold.clear(), this.toast(this.L.t("sidebar.refused"));
+      if (!f.ok) this.sbFold.clear(), this.focusRefused?.(), this.toast(this.L.t("sidebar.refused"));
       return void this.changed();
     }
     if (f.t === "pins") {
@@ -1729,6 +1731,15 @@ class AppState {
   openPast?: (q?: string, tab?: "past" | "made" | "ongoing") => void;
   /** D535: set by keep.tsx: On hand was left, its Keep's page closes. */
   leftOnHand?: () => void;
+  /** D1092: 专注 / Focus (focus.tsx): the task its desk opens on while this device looks at Tasks that way;
+   *  whether the opened task is drawn there; one more task beside it, one just opened there, a step
+   *  from column to column, and the home's no to a layout. */
+  focusHome?: () => string | undefined;
+  inFocus?: () => boolean;
+  focusBeside?: (id: string) => boolean;
+  focusJoin?: (id: string, desk: string, after?: string) => void;
+  focusStep?: (by: 1 | -1) => void;
+  focusRefused?: () => void;
   /** D535: set by keep.tsx: Esc inside On hand closes its Keep's page first (true when it did). */
   upInPlace?: () => boolean;
   /** Set by workbench.tsx while a phone/fold Workbench sheet is mounted: Back closes it first. */
@@ -1773,7 +1784,7 @@ class AppState {
       // D184: wide, ⌘2 is the Mac's On hand: the whole screen, and pressed again, back to the two
       // panes. Where it can't take the whole screen (a phone, a tabletop fold), On hand as there.
       if (!canFillNow("onhand")) return this.go({ name: "onhand" });
-      return this.go(r.name === "onhand" && r.full ? { name: "conv" } : { name: "onhand", full: true });
+      return r.name === "onhand" && r.full ? this.go({ name: "conv" }) : this.goTasks();
     }    if (c === "devices" || c === "partner") return this.openSettings(c);
     if (c === "settings") return this.openSettings();
     if (c === "composer") {
@@ -2683,12 +2694,14 @@ class AppState {
       const nt = this.nt;
       if (nt.again) {
         // ⇧⌘⏎ (D185): the sheet stays, empty, with the same place, who and when, saying what started.
+        if (nt.focus && f.taskId) this.focusJoin?.(f.taskId, nt.focus.desk, nt.focus.after);
         nt.words = nt.condition = nt.err = "";
         this.picks.delete("new");
         if (f.routine) nt.started = this.L.t("newtask.scheduled", f.routine.triggerWords, f.routine.name);
         else (nt.started = this.L.t("newtask.opened", f.card?.title ?? "")), (nt.startedTask = f.taskId ?? "");
         return this.changed();
       }
+      if (nt.focus && f.taskId) this.focusJoin?.(f.taskId, nt.focus.desk, nt.focus.after);
       this.nt = freshDraft();
       this.picks.delete("new");
       this.sheet = null;
@@ -3926,6 +3939,7 @@ class AppState {
   }
   /** ⌘-click, 旁边打开 / Open beside, or ⌘\: one more task stands beside the focused one. */
   openBeside(id: string): void {
+    if (this.inFocus?.()) return void this.focusBeside?.(id);
     if (id === (this.route.name === "task" ? this.route.id : "")) return void this.focusColumn(id);
     if (!this.keepable(id)) return;
     let ids = this.beside.length ? [...this.beside] : [];
@@ -3959,9 +3973,31 @@ class AppState {
     this.besideTabs = false;
     this.changed();
   }
+  /** D1092: a tab in 专注 / Focus takes the front of its column and the keyboard: nothing travels, and
+   *  Back leaves the desk rather than walking its tabs. */
+  showTab(id: string): void {
+    if (this.route.name === "task" && this.route.id === id) return;
+    const full = this.route.name === "task" ? this.route.full : canFillNow("task");
+    const r: Route = { name: "task", id, ...(full ? { full: true } : {}) };
+    const hash = routeHash(r);
+    if (location.hash !== hash) history.replaceState(history.state, "", hash);
+    if (this.agentView && this.agentView.taskId !== id) this.agentView = undefined;
+    this.route = r;
+    this.markRead();
+    this.history(id);
+    this.changed();
+  }
+  /** 任务 / Tasks, the way this device looks at it: 专注 / Focus opens its desk (D1092), else the board. */
+  goTasks(): void {
+    const id = this.inFocus?.() ? undefined : this.focusHome?.();
+    if (id) return this.go({ name: "task", id, full: true });
+    if (this.inFocus?.()) return this.go({ name: "conv" });
+    this.go({ name: "onhand", ...(canFillNow("onhand") ? { full: true } : {}) });
+  }
   /** ⌃Tab / ⌃⇧Tab, and the columns' own keys: the neighbour in the shown order. */
   stepFocus(by: 1 | -1): void {
     if (this.route.name !== "task") return;
+    if (this.inFocus?.()) return void this.focusStep?.(by);
     const { shown } = visibleColumns(this.beside, this.route.id, typeof innerWidth === "number" ? innerWidth : 1400);
     const next = stepColumn(shown, this.route.id, by);
     if (next) this.focusColumn(next);

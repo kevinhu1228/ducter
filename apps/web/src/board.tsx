@@ -55,13 +55,14 @@ export function FillButton({ level }: { level: "onhand" | "task" }) {
 // ---------- the header at the whole screen: the Mac's crumbs ----------
 
 /** 对话 / 任务 [/ the task]: each crumb but the last goes there; the last is the title. */
-export function FullTop({ task, children }: { task?: Task; children?: ComponentChildren }) {
+export function FullTop({ task, desk, children }: { task?: Task; /** D1092: 专注 / Focus: the pinned thing in front, and the way back to the board. */ desk?: { name: string; up: () => void }; children?: ComponentChildren }) {
   // D535: on a Keep's page the breadcrumb is the way back: 对话 / 任务 / the Keep.
   const keep = !task && K.open ? (K.pages.get(K.open)?.title ?? A.S.onHand?.keeps?.find((k) => k.id === K.open)?.title ?? t("keep.section")) : "";
-  const name = task ? shortTitle(title(task)) || t("task.unknown") : keep ? cutAtWord(keep, 40) : t("onhand.title");
+  const toBoard = () => (desk ? desk.up() : keep ? closeKeep() : A.go({ name: "onhand", full: true }));
+  const name = desk ? desk.name : task ? shortTitle(title(task)) || t("task.unknown") : keep ? cutAtWord(keep, 40) : t("onhand.title");
   // D544: a bar too narrow for the trail (a book fold's half, a pane) says only the way up, as a
   // phone's does (D535: ‹ 任务); the place's name is its page's own head. CSS picks one.
-  const up = task || keep ? { label: t("onhand.title"), go: () => (keep ? closeKeep() : A.go({ name: "onhand", full: true })) } : { label: t("nav.conversation"), go: () => A.go({ name: "conv" }) };
+  const up = task || keep || desk ? { label: t("onhand.title"), go: toBoard } : { label: t("nav.conversation"), go: () => A.go({ name: "conv" }) };
   return (
     <header class="top crumbs">
       <button class="back crumb-up" aria-label={up.label} onClick={up.go}>
@@ -73,9 +74,9 @@ export function FullTop({ task, children }: { task?: Task; children?: ComponentC
           {t("nav.conversation")}
         </button>
         <span class="slash" aria-hidden="true">/</span>
-        {(task || keep) && (
+        {(task || keep || desk) && (
           <>
-            <button class="crumb" onClick={() => (keep ? closeKeep() : A.go({ name: "onhand", full: true }))}>
+            <button class="crumb" onClick={toBoard}>
               {t("onhand.title")}
             </button>
             <span class="slash" aria-hidden="true">/</span>
@@ -83,14 +84,14 @@ export function FullTop({ task, children }: { task?: Task; children?: ComponentC
         )}
         {/* D270: the current crumb at the bar's one size, in full ink, not a button; no line under
             it (who does a task, where it stands and where are said once, in the task's head). */}
-        <h1 class="here" title={task ? title(task) : keep || undefined}>
+        <h1 class="here" title={task ? title(task) : desk?.name || keep || undefined}>
           {name}
         </h1>
       </nav>
       {/* D262: the bar's one anatomy: this place's own actions, then the way to the other places. */}
       <span class="acts">
         {children}
-        <FillButton level={task ? "task" : "onhand"} />
+        {!desk && <FillButton level={task ? "task" : "onhand"} />}
         {/* D290: Devices and Settings open over the board; the knob goes there and comes back. */}
         <Places here={A.sheet?.kind === "settings" ? (A.sheet.page === "devices" ? "devices" : "settings") : task ? undefined : "onhand"} />
       </span>

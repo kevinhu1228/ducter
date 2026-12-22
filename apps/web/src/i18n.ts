@@ -24,6 +24,7 @@ import { pluginWords } from "./i18n-plugins.ts";
 import { setFindWords } from "./i18n-setfind.ts";
 import { groupWords } from "./i18n-groups.ts";
 import { sidebarWords } from "./i18n-sidebar.ts";
+import { focusWords } from "./i18n-focus.ts";
 import { asksWords } from "./i18n-asks.ts";
 import { subjectWords } from "./i18n-subjects.ts";
 import { firstMeetWords } from "./i18n-first-meet.ts";
@@ -4338,6 +4339,8 @@ Object.assign(TABLES.en, groupWords.en);
 // D966: 任务栏 / Sidebar (i18n-sidebar.ts).
 Object.assign(TABLES.zh, sidebarWords.zh);
 Object.assign(TABLES.en, sidebarWords.en);
+Object.assign(TABLES.zh, focusWords.zh);
+Object.assign(TABLES.en, focusWords.en);
 // D426: several things in one message, under it (i18n-asks.ts).
 Object.assign(TABLES.zh, asksWords.zh);
 Object.assign(TABLES.en, asksWords.en);

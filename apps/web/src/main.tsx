@@ -17,6 +17,7 @@ import { Avatar, Conversation, OnHand, Places, Sheets, TaskView, Toasts } from "
 import { LiveView } from "./live.tsx";
 import { Board, Rail } from "./board.tsx";
 import { sidebarBesideTask, sidebarKey } from "./sidebar.tsx";
+import { deskNow, FocusView } from "./focus.tsx";
 import { openKey, ROOMY, ROOMY_BENCH, useRoomy } from "./wide.ts";
 import { PartnerList, clayFilter, partnerKey } from "./partners.tsx";
 import { backOne, escUp, layerUp, phoneNow, syncBack, syncBackSoon, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
@@ -135,9 +136,14 @@ function App() {
   // D262: a first open settles on the calm ground (at most 1.5 s) instead of flashing the system's
   // language before the person's. After every hook, so their order never changes.
   if (A.settling()) return <main class="boot" aria-busy="true" />;
+  // D1092: 专注 / Focus: the opened task stands on the person's pinned desk: at the whole screen its columns
+  // of tabs; on a phone its tabs as one row (TaskView draws them); beside the conversation, never.
+  const desk = r.name === "task" && fill && plainWide ? deskNow() : undefined;
   return (
     <>
-      {multi ? (
+      {desk ? (
+        <FocusView desk={desk} width={winW} bench={benched} />
+      ) : multi ? (
         <TaskColumns ids={cols.shown} hidden={cols.hidden} focused={r.id} rail={railCols} bench={benched} />
       ) : fill ? (
         <div class={`${book ? `full ${split!.kind}` : "full"}${benched && !bookFold ? " benched" : ""}`}>

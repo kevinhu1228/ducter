@@ -20,6 +20,7 @@ import { computerName, computers } from "./where.ts";
 import { firstSentence } from "./onhand-brief.tsx";
 import { shortTitle } from "./transcript.tsx";
 import { holderFacts, L, sourceGroups } from "./onhand.tsx";
+import type { BoardLook } from "./focus-model.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -29,17 +30,18 @@ const MODE_KEY = "ducter.onhand.mode";
 const LONG_MS = 6 * 3600_000;
 
 /** 概览 / Overview unless this device chose 列表 / List. Never the default by itself. */
-export function readMode(): BoardMode {
+export function readMode(): BoardLook {
   try {
-    return localStorage.getItem(MODE_KEY) === "list" ? "list" : "overview";
+    const m = localStorage.getItem(MODE_KEY);
+    return m === "list" || m === "focus" ? m : "overview"; // D1092: 专注 / Focus is kept per device too
   } catch {
     return "overview";
   }
 }
 
-export function writeMode(m: BoardMode) {
+export function writeMode(m: BoardLook) {
   try {
-    if (m === "list") localStorage.setItem(MODE_KEY, "list");
+    if (m !== "overview") localStorage.setItem(MODE_KEY, m);
     else localStorage.removeItem(MODE_KEY);
   } catch {
     /* a private window keeps it for this page only */
