@@ -435,3 +435,32 @@ test("the folder check before a new version carries the caller's nmem headers an
   expect(asked[0]!.get("authorization")).toBe("Bearer home-key-for-tests");
   expect(asked[0]!.get("x-nmem-api-key")).toBeNull();
 });
+
+// D1097 (reported privately, 2026-12-22): the rules read the path as sent, so
+// an escaped letter, a doubled slash or an escaped `../` passed them and went on with the home's key.
+test("a path written another way is judged as what it says: over a raw socket, nothing refused gets through", async () => {
+  const { connect } = await import("node:net");
+  const seen: string[] = [];
+  const r = createMemRelay({ secret: "s", credential: () => ({ url: "https://mem.example.test", key: "home-key-for-tests" }), on: () => true, taskLive: () => true, recordsFolder: () => "11111111-2222-3333-4444-555555555555", fetch: (async (u: string) => (seen.push(String(u)), Response.json({}))) as typeof fetch });
+  const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: async (q) => (await r.handle(q)) ?? new Response("", { status: 404 }) });
+  stops.push(() => srv.stop(true));
+  const key = r.keyFor("t");
+  const raw = (m: string, p: string) =>
+    new Promise<number>((done, no) => {
+      let b = "";
+      const s = connect(srv.port!, "127.0.0.1", () => s.write(`${m} /mem${p} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${key}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`));
+      s.on("data", (d) => (b += d));
+      s.on("error", no);
+      s.on("close", () => done(Number(b.split(" ")[1])));
+    });
+  for (const [m, p] of [
+    ["POST", "/agent/%74rigger/kg-extraction"], ["POST", "/agent//trigger/kg-extraction"], ["POST", "/agent/Trigger/kg-extraction"], ["POST", "/agent/x%2f%2e%2e%2ftrigger/kg"], ["POST", "/agent/%2ftrigger/kg"], ["POST", "/agent%2ftrigger/kg"],
+    ["GET", "/memories/%2e%2e/settings"], ["GET", "/memories/%2e%2e%2fsettings"], ["GET", "/memories/x%2f..%2f..%2fsettings"], ["GET", "/memories/%252e%252e%252fsettings"], ["GET", "/memories/%5c..%5csettings"], ["GET", "/memories/%zz"], ["GET", "/memories/a%00b"],
+    ["POST", "/memories/%2e%2e/sources/ingest/file"], ["POST", "/sources/%69ngest/file"], ["POST", "/sources/doc1/%72evisions"], ["GET", "/library/%66olders"], ["GET", "/members/%6de"],
+  ] as const) expect([p, await raw(m, p)]).toEqual([p, 403]);
+  expect(seen).toEqual([]);
+  // Ordinary names still pass, sent on exactly as they came.
+  const ok = ["/threads/my%20thread", "/memories/%E8%AE%B0%E5%BF%86", "/resources/nowledgemem%3A%2F%2Fmemory%2Fabc", "/memories/search?q=a%2F..%2Fb//c"];
+  for (const p of ok) expect([p, await raw("GET", p)]).toEqual([p, 200]);
+  expect(seen).toEqual(ok.map((p) => `https://mem.example.test${p}`));
+});
