@@ -11,7 +11,7 @@
 //   - waiting        a wait of the task's own is armed
 //   - looking_after  a Keep (D511) holds the task, on or paused
 //   - pr_open        a PR the task owns (D483, D508) is still open
-//   - pinned         the person starred the task (D285) or said to keep its working copy
+//   - pinned         the person pinned the task or a group it is in (D966, D1092), or said to keep its working copy
 //   - shared         another task that is kept works in the same folder
 //   - mid_operation  git is busy in it: a rebase, merge, cherry-pick or bisect halfway, or its index locked
 //   - other_branch   it is on another branch than the task's now
@@ -138,7 +138,7 @@ const W = {
       waiting: "任务在等",
       looking_after: "Auto",
       pr_open: "PR 还开着",
-      pinned: "你标了星或说过留着",
+      pinned: "你置顶了它，或说过留着",
       shared: "另一个任务也在用",
       mid_operation: "有做到一半的 git 操作",
       other_branch: "它换到了别的分支",
@@ -163,7 +163,7 @@ const W = {
       waiting: "The task is waiting",
       looking_after: "An Auto uses it",
       pr_open: "Its PR is still open",
-      pinned: "You starred it or asked to keep it",
+      pinned: "You pinned it or asked to keep it",
       shared: "Another task uses it",
       mid_operation: "A git operation is halfway there",
       other_branch: "It's on another branch now",

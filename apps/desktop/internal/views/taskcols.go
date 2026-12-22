@@ -138,6 +138,9 @@ func (a *App) touchBeside(id string) {
 
 // OpenBeside puts one more task beside the focused one (⌘-click, 旁边打开 / Open beside, ⌘\).
 func (a *App) OpenBeside(id string) {
+	if id != "" && a.focusBeside(id) {
+		return
+	}
 	if id == "" || (a.Route == RouteTask && id == a.TaskID) {
 		a.FocusColumn(id)
 		return
@@ -168,6 +171,10 @@ func (a *App) OpenBeside(id string) {
 
 // FocusColumn gives the keyboard to a column that already stands: no travel, no re-ordering.
 func (a *App) FocusColumn(id string) {
+	if d := a.deskNow(); d != nil && d.has(id) {
+		a.focusTab(id)
+		return
+	}
 	if !contains(a.beside, id) {
 		a.OpenBeside(id)
 		return
@@ -182,6 +189,10 @@ func (a *App) FocusColumn(id string) {
 
 // StepColumn moves the keyboard to the neighbour in the shown order (⌃Tab / ⌃⇧Tab).
 func (a *App) StepColumn(by int) {
+	if d := a.deskNow(); d != nil {
+		a.focusStep(d, by)
+		return
+	}
 	if a.Route != RouteTask || len(a.beside) < 2 {
 		return
 	}

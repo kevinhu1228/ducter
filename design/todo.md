@@ -9,6 +9,13 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## 专注 / Focus phase 2, after D1092
+
+- Pin one of the person's own outside sessions (D299) from Past tasks' 也在这台电脑上: it becomes a task
+  continuing that session and stands in Focus. Trigger: phase 1 in use on the author's Mac for a week.
+- The partner lays out Focus by words ("把 Team 那几个放到专注里"): a partner-tool change with D175's
+  eval. Trigger: the same.
+
 ## Mac updates with the window closed, after D1080
 
 - **A LaunchAgent of the person's own label** (not Ducter's home or worker agent) running the bundled

@@ -5,7 +5,7 @@
 // fact kept in both places by core (pin sets the star; a star set in Past shows as a pin).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { SIDEBAR_ORDER_MAX, SIDEBAR_PINS_MAX, SIDEBAR_TODO_LEN, SIDEBAR_TODOS_MAX, sameRef, type SidebarFrame, type SidebarRef, type SidebarTodo, type SidebarView } from "@ducter/protocol";
+import { SIDEBAR_ORDER_MAX, SIDEBAR_PINS_MAX, SIDEBAR_TODO_LEN, SIDEBAR_TODOS_MAX, cleanCols, sameRef, type SidebarFrame, type SidebarRef, type SidebarTodo, type SidebarView } from "@ducter/protocol";
 
 export const SIDEBAR_FILE = "sidebar.json";
 const KINDS = new Set(["task", "group", "keep", "project"]);
@@ -38,6 +38,8 @@ interface Saved {
   order: Record<string, string[]>;
   folded: string[];
   todos: SidebarTodo[];
+  /** D1092: each group's columns in Focus, by group id. */
+  layouts?: Record<string, string[][]>;
 }
 
 const cleanText = (s: unknown) => [...String(s ?? "").replace(/\s+/g, " ").trim()].slice(0, SIDEBAR_TODO_LEN).join("");
@@ -58,6 +60,10 @@ export function createSidebar(d: SidebarDeps): Sidebar {
         folded: Array.isArray(j.folded) ? j.folded.filter(isSection) : [],
         todos: Array.isArray(j.todos) ? j.todos.filter((t): t is SidebarTodo => !!t && typeof t.id === "string" && typeof t.text === "string" && typeof t.at === "string") : [],
       };
+      if (j.layouts && typeof j.layouts === "object") {
+        const kept = Object.entries(j.layouts).map(([k, v]) => [k, cleanCols(v)] as const).filter(([, v]) => v.length);
+        if (kept.length) s.layouts = Object.fromEntries(kept);
+      }
     } catch (err) {
       console.warn(`[sidebar] ${file} is unreadable; starting empty:`, (err as Error).message);
     }
@@ -103,6 +109,7 @@ export function createSidebar(d: SidebarDeps): Sidebar {
       if (ref.kind === "group" || ref.kind === "project") {
         const k = `${ref.kind}:${ref.id}`;
         delete s.order[k];
+        if (ref.kind === "group" && s.layouts) delete s.layouts[ref.id];
         s.folded = s.folded.filter((x) => x !== k);
         // A to-do in a part that is gone goes back to 最近, never away.
         for (const t of s.todos) if ((ref.kind === "group" && t.groupId === ref.id) || (ref.kind === "project" && t.projectKey === ref.id)) delete t.groupId, delete t.projectKey;
@@ -141,6 +148,13 @@ export function createSidebar(d: SidebarDeps): Sidebar {
         case "order": {
           if (!isSection(f.section)) return { ok: false, error: "That part isn't in the sidebar." };
           s.order[f.section] = [...new Set((f.ids ?? []).filter((x): x is string => typeof x === "string" && !!x))].slice(0, SIDEBAR_ORDER_MAX);
+          save();
+          return { ok: true };
+        }
+        case "layout": {
+          const cols = cleanCols(f.cols);
+          if (!f.groupId || !cols.length) return { ok: false, error: "Nothing to lay out." };
+          s.layouts = { ...s.layouts, [f.groupId]: cols };
           save();
           return { ok: true };
         }

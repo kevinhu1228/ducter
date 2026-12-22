@@ -13,6 +13,7 @@ package views
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -117,6 +118,8 @@ func sbApplyAhead(home *protocol.SidebarView, ops []aheadOp, now time.Time) *pro
 		Folded: slices.Clone(home.Folded),
 		Todos:  slices.Clone(home.Todos),
 		Order:  map[string][]string{},
+
+		Layouts: maps.Clone(home.Layouts),
 	}
 	for k, o := range home.Order {
 		v.Order[k] = slices.Clone(o)
@@ -164,6 +167,11 @@ func sbApplyAhead(home *protocol.SidebarView, ops []aheadOp, now time.Time) *pro
 			v.Pins = append(kept, rest...)
 		case "order":
 			v.Order[f.Section] = slices.Clone(f.IDs)
+		case "layout":
+			if v.Layouts == nil {
+				v.Layouts = map[string][][]string{}
+			}
+			v.Layouts[f.GroupID] = f.Cols
 		case "fold", "unfold":
 			v.Folded = slices.DeleteFunc(v.Folded, func(x string) bool { return x == f.Section })
 			if f.Op == "fold" {

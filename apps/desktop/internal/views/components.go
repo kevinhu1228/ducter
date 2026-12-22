@@ -2249,6 +2249,76 @@ func (a *App) columnTab(c *ui.Context, key, label, about string, on bool) bool {
 	return b.Clicked() && !on
 }
 
+// workTabProps is one tab over a column in 专注 / Focus (D1092).
+type workTabProps struct {
+	key, label, about string
+	on                bool // in front of its column: raised on the knob, with its ⋯
+	needs             bool // it asks: the needs-you ink
+	held              bool // carried by the pointer
+	before, after     bool // the carried tab lands at this edge
+	mark              func()
+	menu              func(m *ui.Menu)
+}
+
+// workTab is a task as a tab: its state mark and short name, 36 tall; the chosen one stands on the
+// knob, the rest lie flat and shorten before their row scrolls.
+func (a *App) workTab(c *ui.Context, p workTabProps) ui.Element {
+	t := a.T
+	b := ui.Row(c.Key("worktab:"+p.key)).Height(36).MinWidth(focusTabMin).MaxWidth(focusTabMax).Gap(t.S2).Padding(0, t.S3, 0, t.S2+2).Radius(t.RadiusMD).
+		AlignItems(ui.Center).Role(ui.RoleTab).Label(p.label).Tooltip(p.about).Focusable().Cursor(ui.CursorPointer)
+	ink := t.InkMuted
+	if p.needs {
+		ink = t.NeedsYou.Ink
+	}
+	switch {
+	case p.on || p.held:
+		a.knob(b)
+		ink = t.Ink
+		b.Shrink(0)
+	case b.Hovered():
+		b.Background(t.Ink.Alpha(0.05)).Shrink(1)
+		ink = t.Ink
+	default:
+		b.Shrink(1)
+	}
+	if p.on {
+		b.AccessSelected(true).Padding(0, t.S1, 0, t.S2+2)
+	}
+	if p.held {
+		b.Opacity(0.88)
+	}
+	b.Children(func() {
+		ui.Box(c.Key("mk")).Size(18, 18).Shrink(0).Children(p.mark)
+		uiText(c.Key("t"), p.label).FontSize(t.SM).FontWeight(600).TextColor(ink).SingleLine().Shrink(1).MinWidth(0)
+		if p.on {
+			a.menuMark(c, "worktab:"+p.key, a.tp("sidebar.more.of", p.label), 28, p.menu)
+		}
+		if p.before || p.after {
+			bar := ui.Box(c.Key("lands")).Absolute().Top(6).Bottom(6).Width(3).Radius(1.5).Background(t.Accent).AccessHidden(true).ZIndex(6)
+			if p.before {
+				bar.Left(-4)
+			} else {
+				bar.Right(-4)
+			}
+		}
+	})
+	return b
+}
+
+// droppedBar stands where a dropped task's words would go: that it was put down, and the way back.
+func (a *App) droppedBar(c *ui.Context, task *store.Task) {
+	t := a.T
+	ui.Row(c.Key("dropped")).Justify(ui.Center).Padding(0, t.S4, t.S4, t.S4).Shrink(0).Children(func() {
+		ui.Row(c.Key("bar")).Grow(1).MaxWidth(readMeasure).MinHeight(52).Gap(t.S3).Padding(t.S2, t.S2, t.S2, t.S4).Radius(t.RadiusMD).
+			Background(t.SurfaceSunken).AlignItems(ui.Center).Children(func() {
+			uiText(c, a.L.T("composer.dropped")).FontSize(t.SM).TextColor(t.InkMuted).Grow(1).MinWidth(0).SingleLine()
+			if a.button(c, a.L.T("composer.undrop"), btnSecondary, t.ControlSM, t.SurfaceSunken) {
+				a.actTask("task:"+task.ID+":reopen", task.ID, "reopen", nil)
+			}
+		})
+	})
+}
+
 // D722 — 前因后果 / How we got here: the backstory line above a needs-you card's question
 // (the web's BackstoryLine). One quiet line — the person's own words that started the subject,
 // with when, and how many steps since — and the whole line is one press that opens the timeline

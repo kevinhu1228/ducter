@@ -76,8 +76,13 @@ type state struct {
 	// Beside are the opened tasks standing side by side (D685, D677 (2)), in their kept order;
 	// the focused one is the window's TaskID. Empty: one opened task, as before.
 	Beside []string `json:"beside,omitempty"`
-	// BoardMode is Tasks' way of looking on this Mac (D662): "" Overview, "list" List.
-	BoardMode string `json:"boardMode,omitempty"`
+	// BoardMode is Tasks' way of looking on this Mac (D662, D1092): "" Overview, "list" List,
+	// "focus" Focus; FocusLast and FocusRecent are the desk and the tabs in front there, FocusTold
+	// that the first pin's line was shown.
+	BoardMode   string   `json:"boardMode,omitempty"`
+	FocusLast   string   `json:"focusLast,omitempty"`
+	FocusRecent []string `json:"focusRecent,omitempty"`
+	FocusTold   bool     `json:"focusTold,omitempty"`
 	// BgTray is "shut" when the opened task's background tray is folded on
 	// this Mac (D521); open by default.
 	BgTray string `json:"bgTray,omitempty"`

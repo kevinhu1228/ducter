@@ -7,7 +7,7 @@ order: 2.5
 # Tasks
 
 **Tasks** (任务) lists everything your partner is doing for you. Open it from the button
-in the conversation's header, or press ⌘2. It always opens on the whole list.
+in the conversation's header, or press ⌘2.
 
 ## Getting to what needs you
 
@@ -194,6 +194,24 @@ that failed, and the one it's doing now, always show.
   until you open it.
 - What needs you never folds.
 
+### Focus: the work you keep coming back to
+
+Pin a task or a group and **Focus** appears beside **Overview**. Overview shows what is going on;
+Focus holds only what you pinned, in your order, and nothing in it moves by itself. Pinned tasks
+stay there after they finish.
+
+- **A pinned group opens side by side.** Up to three columns on a wide window, two on a laptop, one
+  on a phone. Each column has tabs along its top, one per task.
+- **Just type.** Every tab has its own message box, whatever state the task is in. A task that
+  finished days ago picks up its own conversation from where it stopped.
+- **Lay it out your way.** With a mouse, drag a tab along its row, to another column, or to the
+  right edge for a new one. The layout is the group's, so your Mac, browser and phone open the same one.
+- **+** beside the tabs starts a new task in that group. Beside a task pinned alone, it makes a
+  group of the two.
+- A tab's **⋯** has everything the task's own menu has, and **Remove from group**, with **Undo**.
+
+On a Mac, **⌘2** steps on to the next view, **⌘1** steps back, and **Control-Tab** goes to the next tab.
+
 ### List: every task as one row
 
 Once you have eight tasks or more, the top of Tasks offers **Overview** and **List**. Overview is
@@ -252,7 +270,7 @@ The keys are in one place, behind **?**: **j** / **k** move, **Enter** opens, **
 pauses, **m** moves, **a** reassigns and **⌘ Delete** puts down. Once you have used the keyboard
 here, one quiet line at the foot says **Press ? for shortcuts**. A row's own menu (right-click, or
 Control-click) offers the same actions with their keys beside them. On a Mac, **⌘2** on Tasks goes
-to the list and **⌘1** comes back to the overview. On a phone each task is a two-line row.
+on to the next view (List, then Focus) and **⌘1** comes back. On a phone each task is a two-line row.
 
 ### Projects
 

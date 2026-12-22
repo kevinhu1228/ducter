@@ -1347,19 +1347,25 @@ func (a *App) shiftMove(by int) {
 	a.tableExtend(a.oh.focus)
 }
 
-// boardStep: ⌘2 on the board (already 任务 / Tasks) goes on to 列表, ⌘1 in
-// the list comes back to 概览; ⌘1 on Overview stays the app's (the
-// conversation). So each key is one step, and ⌘1 / ⌘2 keep their meaning.
-// It says whether it took the key.
-func (a *App) boardStep(toList bool) bool {
-	if a.Route != RouteOnHand || a.oh.keep.open != "" {
-		return false
+// boardStep: ⌘2 in 任务 / Tasks goes on to the next way of looking (概览, 列表, 专注) and ⌘1 comes
+// back one; past an end the key is the app's own. It says whether it took the key.
+func (a *App) boardStep(by int) bool {
+	cur, list := lookFocus, a.boardListOffered()
+	if a.deskNow() == nil {
+		if a.Route != RouteOnHand || a.oh.keep.open != "" {
+			return false
+		}
+		groups := a.lensGroups(a.S.Board())
+		list = a.listOffered(lensBoard(a.S.Board(), a.currentLens(groups)))
+		cur = lookOverview
+		if list && a.Local.BoardList() {
+			cur = lookList
+		}
 	}
-	groups := a.lensGroups(a.S.Board())
-	b := lensBoard(a.S.Board(), a.currentLens(groups))
-	if !a.listOffered(b) || a.Local.BoardList() == toList {
-		return false
+	to := stepLook(looksOf(list, a.focusOffered()), cur, by)
+	if to == "" {
+		return cur == lookFocus && by > 0 // the last one: ⌘2 rests there
 	}
-	a.setBoardList(toList)
+	a.setLook(to)
 	return true
 }

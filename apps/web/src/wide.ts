@@ -88,6 +88,8 @@ export function useCanFill(level: "onhand" | "task"): boolean {
 /** Where Esc goes from a route: up one level (an opened task → On hand → the conversation), as on
  *  the Mac. A whole-screen task goes up to the whole-screen On hand; from there, the two panes. */
 export function upFrom(r: Route): Route | undefined {
+  // D1092: 专注 / Focus is a way of looking at Tasks: up from it is the conversation, as from the board.
+  if (r.name === "task" && r.full && A.inFocus?.()) return { name: "conv" };
   if (r.name === "task") return r.full ? { name: "onhand", full: true } : { name: "onhand" };
   if (r.name === "onhand") return { name: "conv" };
   return;

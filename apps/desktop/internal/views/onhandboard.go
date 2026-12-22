@@ -847,7 +847,7 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 		total := n[0] + n[1] + n[2] + n[3]
 		// D662: 概览 / 列表 from eight tasks on; never for the consumer's few.
 		offered := a.listOffered(full)
-		if !here && total < findFrom && !offered && len(a.sourceLensGroups(full)) == 0 && a.filterCount(false) == 0 && len(a.S.Views) == 0 {
+		if !here && total < findFrom && !offered && !a.focusOffered() && len(a.sourceLensGroups(full)) == 0 && a.filterCount(false) == 0 && len(a.S.Views) == 0 {
 			return
 		}
 		// D702: one toolbar line. 筛选 is one control with a count when anything is on;
@@ -875,19 +875,11 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 			if listOn {
 				a.sortChip(c)
 			}
-			if offered {
-				sel := 0
-				if a.Local.BoardList() {
-					sel = 1
-				}
-				// D1056: one line at every width and zoom (List wrapped under Overview at 1.5×).
-				a.ctlKeep = true
-				pick := a.choices(c, "board-mode", a.L.T("onhand.view.label"), []string{a.L.T("onhand.overview"), a.L.T("onhand.list")}, sel)
-				a.ctlKeep = false
-				if pick >= 0 && pick != sel {
-					a.setBoardList(pick == 1)
-				}
+			look := lookOverview
+			if offered && a.Local.BoardList() {
+				look = lookList
 			}
+			a.lookChoice(c, look, offered)
 			if total >= findFrom {
 				ui.Row(c.Key("findbox")).Width(260).Shrink(1).MinWidth(160).Children(func() { find = a.findField(c) })
 			}

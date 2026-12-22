@@ -38,12 +38,19 @@ export interface SidebarView {
   folded: string[];
   /** The to-dos, open and checked today. */
   todos: SidebarTodo[];
+  /**
+   * D1092: how each group stands in 专注 / Focus: its columns, each a row of tabs (task ids), by
+   * group id. Kept whole whatever the window's width; absent: never arranged (focusCols lays it out).
+   */
+  layouts?: Record<string, string[][]>;
 }
 
 export const SIDEBAR_PINS_MAX = 60;
 export const SIDEBAR_TODOS_MAX = 300;
 export const SIDEBAR_TODO_LEN = 400;
 export const SIDEBAR_ORDER_MAX = 500;
+/** D1092: the most columns a group has in Focus. */
+export const FOCUS_COLS = 3;
 
 /** Client → home: one change to the sidebar; the home answers with the next on_hand. */
 export type SidebarFrame = {
@@ -55,6 +62,7 @@ export type SidebarFrame = {
     | "order" // section + ids: a part's new drag order
     | "fold" // section
     | "unfold" // section
+    | "layout" // groupId + cols: the group's columns in 专注 / Focus (D1092)
     | "todo_add" // text (+ groupId | projectKey)
     | "todo_edit" // todoId + text
     | "todo_move" // todoId + groupId | projectKey | neither (to 最近)
@@ -67,6 +75,7 @@ export type SidebarFrame = {
   before?: SidebarRef;
   section?: string;
   ids?: string[];
+  cols?: string[][];
   todoId?: string;
   text?: string;
   groupId?: string;
@@ -82,3 +91,42 @@ export const sameRef = (a: SidebarRef, b: SidebarRef) => a.kind === b.kind && a.
 /** A section key as the clients and the home write it. */
 export const sectionOfGroup = (id: string): SidebarSection => `group:${id}`;
 export const sectionOfProject = (key: string): SidebarSection => `project:${key}`;
+
+/** Columns made whole: at most FOCUS_COLS, a task once (its first place), no empty column. */
+export function cleanCols(cols: unknown): string[][] {
+  const seen = new Set<string>();
+  const out: string[][] = [];
+  for (const c of Array.isArray(cols) ? cols : []) {
+    const ids = (Array.isArray(c) ? c : []).filter((x): x is string => typeof x === "string" && !!x && !seen.has(x) && !!seen.add(x));
+    if (!ids.length) continue;
+    if (out.length < FOCUS_COLS) out.push(ids);
+    else out[FOCUS_COLS - 1]!.push(...ids);
+  }
+  return out;
+}
+
+/**
+ * D1092: a group's columns in Focus, from what was kept and who is in the group now. Never arranged:
+ * a column a task, the rest as tabs in the last. Arranged: a task that left is gone from it, and one
+ * that joined is a tab at the end of the last column.
+ */
+export function focusCols(kept: string[][] | undefined, members: string[]): string[][] {
+  if (!kept) return cleanCols(members.map((id) => [id]));
+  const cols = cleanCols(kept.map((c) => c.filter((id) => members.includes(id))));
+  const placed = new Set(cols.flat());
+  const joined = members.filter((id) => !placed.has(id));
+  if (!cols.length) return cleanCols(members.map((id) => [id]));
+  cols[cols.length - 1]!.push(...joined);
+  return cols;
+}
+
+/** The columns a window with room for `room` shows: the ones past it fold into the last one's tabs, in order. */
+export function foldCols(cols: string[][], room: number): string[][] {
+  const n = Math.max(1, room);
+  return cols.length <= n ? cols : [...cols.slice(0, n - 1), cols.slice(n - 1).flat()];
+}
+
+/** Every task a pin holds: the pinned ones, and all of a pinned group (D1092). */
+export function pinHolds(pins: SidebarRef[], taskId: string, groupId: string | undefined): boolean {
+  return pins.some((p) => (p.kind === "task" && p.id === taskId) || (p.kind === "group" && !!groupId && p.id === groupId));
+}

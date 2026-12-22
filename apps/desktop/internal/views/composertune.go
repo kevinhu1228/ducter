@@ -86,6 +86,9 @@ func (a *App) composerTune(c *ui.Context, task *store.Task) {
 		askKey := task.ID
 		if a.columnsOn {
 			askKey = "cols:" + strings.Join(a.beside, ",")
+			if d := a.deskNow(); d != nil {
+				askKey = "desk:" + d.key
+			}
 		}
 		if ct.askedFor != askKey {
 			// The agent's own list, read again for each task (or column set) opened
