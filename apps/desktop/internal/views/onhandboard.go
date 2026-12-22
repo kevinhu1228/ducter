@@ -876,11 +876,15 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 				a.sortChip(c)
 			}
 			look := lookOverview
+			if a.focusEmptyOn() {
+				look = lookFocus
+			}
 			if offered && a.Local.BoardList() {
 				look = lookList
 			}
 			a.lookChoice(c, look, offered)
-			if total >= findFrom {
+			// D1099: Find looks through every task, so it is here whatever the lens holds.
+			if total >= findFrom || len(tableTasks(a.S.Board())) >= findFrom || a.finding() {
 				ui.Row(c.Key("findbox")).Width(260).Shrink(1).MinWidth(160).Children(func() { find = a.findField(c) })
 			}
 		})

@@ -111,7 +111,7 @@ func truthState(task *store.Task) string {
 // never a need. The board's line and the filtered line count the same thing.
 func needsYou(task *store.Task) bool { return truthState(task) == "needs_you" }
 
-var stateRank = map[string]int{"needs_you": 0, "stopped": 1, "working": 2, "waiting": 3, "done": 4}
+var stateRank = map[string]int{"needs_you": 0, "stopped": 1, "working": 2, "going": 3, "waiting": 4, "done": 5}
 
 // stateSince is when the task came into the state it is in.
 func stateSince(task *store.Task) time.Time {
@@ -191,7 +191,7 @@ func listMatches(task *store.Task, f protocol.TaskFilter, source string, now tim
 
 func tableMatches(task *store.Task, f protocol.TaskFilter, now time.Time) bool {
 	switch {
-	case f.State != "" && truthState(task) != f.State:
+	case f.State != "" && listState(task) != f.State:
 		return false
 	case f.Project != "" && lensKey(task) != f.Project:
 		return false
@@ -226,7 +226,7 @@ func (a *App) tableRows(tasks []*store.Task, f protocol.TaskFilter, by, q, sourc
 		case "changed":
 			return lastChange(x).After(lastChange(y))
 		}
-		if d := stateRank[truthState(x)] - stateRank[truthState(y)]; d != 0 {
+		if d := stateRank[listState(x)] - stateRank[listState(y)]; d != 0 {
 			return d < 0
 		}
 		return stateSince(x).Before(stateSince(y))
@@ -426,6 +426,8 @@ func (a *App) tableGlyph(c *ui.Context, s string) {
 		box.Draw(drawStoppedMark(t.NeedsYou.Ink))
 	case "working":
 		box.Draw(drawPebble(t.Working.Dot, time.Time{}, true))
+	case "failed":
+		box.Draw(drawGroupMark("failed", t.Failed.Dot, t.Surface))
 	case "waiting":
 		box.Draw(drawRing(t.Waiting.Ink.Alpha(0.5), t.Waiting.Ink, 0))
 	default:
@@ -531,7 +533,7 @@ func (a *App) tableHead(c *ui.Context, sh tableShape) {
 
 // tableRowMenu is a row's own menu (D421): the actions that fit it, each with its key as the
 // row's hint, so the keyboard legend no longer has to stand under the table.
-func (a *App) tableRowMenu(task *store.Task) func(m *ui.Menu) {
+func (a *App) tableRowMenu(c *ui.Context, task *store.Task) func(m *ui.Menu) {
 	return func(m *ui.Menu) {
 		if m.Item(a.L.T("onhand.keys.open")).Shortcut(0, ui.KeyEnter).Chosen() {
 			a.oh.focus, a.oh.walked = task.ID, task.ID
@@ -540,6 +542,8 @@ func (a *App) tableRowMenu(task *store.Task) func(m *ui.Menu) {
 		if m.Item(a.L.T("onhand.keys.pick")).Shortcut(0, ui.KeyX).Chosen() {
 			a.tablePick(task.ID)
 		}
+		m.Separator()
+		a.standItems(c, m, task, true)
 		m.Separator()
 		act := func(word string, mods ui.Modifiers, key ui.Key, op string) {
 			if m.Item(word).Shortcut(mods, key).Chosen() {
@@ -557,14 +561,14 @@ func (a *App) tableRowMenu(task *store.Task) func(m *ui.Menu) {
 	}
 }
 
-func (a *App) tableLine(c *ui.Context, task *store.Task, sh tableShape) {
+func (a *App) tableLine(c *ui.Context, task *store.Task, sh tableShape, at rowAt) {
 	t := a.T
 	s := truthState(task)
 	st := a.storyOf(task)
 	num, pword, pink := a.prCell(task)
 	title := task.Title()
 	label := a.tableLabel(task)
-	clicked, mods := a.tableRow(c, task.ID, label, a.oh.focus == task.ID, a.oh.tbl.sel[task.ID], func() {
+	clicked, mods := a.tableRow(c, task.ID, label, at, a.oh.tbl.sel[task.ID], func() {
 		a.tableGlyph(c, s)
 		ink, wt := t.Ink, 600
 		if s == "needs_you" {
@@ -620,7 +624,7 @@ func (a *App) tableLine(c *ui.Context, task *store.Task, sh tableShape) {
 				uiText(c.Key("w"), pword).FontSize(t.XS).TextColor(pink).SingleLine().MinWidth(0)
 			})
 		}
-	}, a.tableRowMenu(task))
+	}, a.tableRowMenu(c, task))
 	if !clicked {
 		return
 	}
@@ -637,7 +641,7 @@ func (a *App) tableLine(c *ui.Context, task *store.Task, sh tableShape) {
 
 // tableLabel is a row's spoken name: its state, its title, then the PR's other holders.
 func (a *App) tableLabel(task *store.Task) string {
-	label := spoken(a.L, a.L.T("onhand.state."+truthState(task)), task.Title())
+	label := spoken(a.L, a.stateWords(task), task.Title())
 	for _, h := range task.Card.Holders {
 		if f := a.holderFact(h); f != "" {
 			label = spoken(a.L, label, f)
@@ -666,7 +670,11 @@ func (a *App) onHandTable(c *ui.Context, full store.Board, w float32) {
 		}
 	}
 	src := strings.TrimPrefix(a.oh.source, srcLensPrefix)
-	rows := a.tableRows(all, tb.filter, tb.sort, strings.TrimSpace(a.oh.find), src)
+	filter := tb.filter
+	if a.finding() {
+		filter, src = protocol.TaskFilter{}, "" // D1099: Find looks through every task
+	}
+	rows := a.tableRows(all, filter, tb.sort, strings.TrimSpace(a.oh.find), src)
 	a.oh.order = a.oh.order[:0]
 	for _, x := range rows {
 		a.oh.order = append(a.oh.order, x.ID)
@@ -674,16 +682,23 @@ func (a *App) onHandTable(c *ui.Context, full store.Board, w float32) {
 	sh := a.tableShape(rows, w)
 	a.sayBulk(c)
 	a.filterLine(c, all, rows, true)
-	ui.Column(c.Key("otable")).Radius(t.RadiusMD).Background(t.Surface).Border(1, t.LineSoft).Clip().Label(a.L.T("onhand.list")).Children(func() {
-		a.tableHead(c, sh)
-		for i, x := range rows {
-			if i > 0 {
-				ui.Box(c.Key("rule:" + x.ID)).Height(1).Background(t.LineSoft).Shrink(0)
+	if len(rows) > 0 {
+		a.tableSheet(c, "otable", a.L.T("onhand.list"), func() {
+			a.tableHead(c, sh)
+			for i, x := range rows {
+				if i > 0 {
+					a.tableRule(c, x.ID)
+				}
+				a.tableLine(c.Key("row"), x, sh, rowAt{on: a.oh.focus == x.ID, first: i == 0 && !sh.header, last: i == len(rows)-1})
 			}
-			a.tableLine(c.Key("row"), x, sh)
+		})
+	}
+	if q := strings.TrimSpace(a.oh.find); a.finding() {
+		if len(rows) == 0 && len(a.foundPast(q)) == 0 {
+			uiText(c.Key("none"), a.L.T("onhand.find.none")).FontSize(t.MD).TextColor(t.InkMuted)
 		}
-	})
-	if len(rows) == 0 {
+		a.foundPastSection(c, q)
+	} else if len(rows) == 0 {
 		uiText(c.Key("none"), a.L.T("onhand.list.none")).FontSize(t.SM).TextColor(t.InkMuted)
 	}
 	// The keys are in the 键盘 sheet behind ?; after the keyboard has been used here, one quiet
@@ -701,6 +716,9 @@ func (a *App) onHandTable(c *ui.Context, full store.Board, w float32) {
 // looking. The count is what the toolbar's one control says.
 func (a *App) filterCount(listOn bool) int {
 	n := 0
+	if a.finding() {
+		return 0 // D1099: Find looks past the filter
+	}
 	if listOn {
 		f := a.oh.tbl.filter
 		if f.State != "" {
@@ -732,9 +750,12 @@ func (a *App) filterCount(listOn bool) int {
 func (a *App) filterFacts(all []*store.Task, listOn bool) []string {
 	f := a.oh.tbl.filter
 	var out []string
+	if a.finding() {
+		return nil // D1099
+	}
 	if listOn {
 		if f.State != "" {
-			out = append(out, a.L.T("onhand.state."+f.State))
+			out = append(out, a.boardStateWord(f.State))
 		}
 		if f.Project != "" {
 			out = append(out, a.filterProjectName(all, f.Project))
@@ -904,7 +925,7 @@ func (a *App) filterMenu(m *ui.Menu, all []*store.Task, listOn bool) {
 				agents = append(agents, filterOpt{h, harnessName(h)})
 			}
 		}
-		states := []filterOpt{{"needs_you", a.L.T("onhand.state.needs_you")}, {"stopped", a.L.T("onhand.state.stopped")}, {"working", a.L.T("onhand.state.working")}, {"waiting", a.L.T("onhand.state.waiting")}, {"done", a.L.T("onhand.state.done")}}
+		states := []filterOpt{{"needs_you", a.L.T("onhand.state.needs_you")}, {"stopped", a.L.T("onhand.state.stopped")}, {"working", a.L.T("onhand.state.working")}, {"going", a.L.T("going.state")}, {"waiting", a.L.T("onhand.state.waiting")}, {"done", a.L.T("onhand.state.done")}}
 		section(a.L.T("onhand.filter.state"), states, &tb.filter.State)
 		section(a.L.T("onhand.filter.project"), projects, &tb.filter.Project)
 		section(a.L.T("onhand.filter.computer"), computers, &tb.filter.Computer)
@@ -1291,7 +1312,7 @@ func (a *App) tableKeys(c *ui.Context) bool {
 			if c.Shortcut(0, ui.KeyP) {
 				tb.filter.Project = lensKey(task)
 			} else {
-				tb.filter.State = truthState(task)
+				tb.filter.State = listState(task)
 			}
 		}
 	case c.Shortcut(0, ui.KeyG):
@@ -1360,6 +1381,8 @@ func (a *App) boardStep(by int) bool {
 		cur = lookOverview
 		if list && a.Local.BoardList() {
 			cur = lookList
+		} else if a.focusEmptyOn() {
+			cur = lookFocus
 		}
 	}
 	to := stepLook(looksOf(list, a.focusOffered()), cur, by)

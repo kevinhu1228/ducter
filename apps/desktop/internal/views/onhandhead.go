@@ -317,7 +317,7 @@ func (a *App) taskCard(c *ui.Context, task *store.Task, w float32) {
 	quiet := att == protocol.Blocked && !stopped && a.quietWait(task)
 	// D508: a finished task whose PR is open is not done: its row says where the PR is.
 	pr, prSaid, prStands := prRow(task)
-	seen := (att == protocol.Done || att == protocol.DoneClaimed) && !fresh && pr == nil
+	seen := (att == protocol.Done || att == protocol.DoneClaimed) && !fresh && pr == nil && !stillGoing(task) // D1099: never receded
 	// D498 (D427): a task in rounds says its rhythm (the round under way, else
 	// the last round and the next), never "at work for 182 hours".
 	var rounds *protocol.TaskRounds
@@ -647,6 +647,8 @@ func (a *App) taskCard(c *ui.Context, task *store.Task, w float32) {
 	// D454: a right click on a finished card says the same as its ⋯.
 	if f := finishedOf(task); f != nil {
 		a.contextMenu(c, card, func(m *ui.Menu) { a.finishedItems(c, m, *f, true) })
+	} else {
+		a.contextMenu(c, card, func(m *ui.Menu) { a.standItems(c, m, task, true) }) // D1099
 	}
 	clicked := card.Clicked() && !acted
 	a.heroRow(card, task.ID, clicked || focus)
@@ -827,6 +829,10 @@ func (a *App) beat(c *ui.Context, task *store.Task, att protocol.Attention, sign
 				ink = t.NeedsYou.Ink
 			}
 			uiText(c.Key("beat"), a.prWords(task, said)).FontSize(t.XS).FontWeight(600).TextColor(ink).SingleLine()
+			return
+		}
+		if stillGoing(task) {
+			uiText(c.Key("beat"), a.L.T("going.state")).FontSize(t.XS).FontWeight(600).TextColor(t.Done.Ink).SingleLine() // D1099
 			return
 		}
 		if at := store.ParseTime(task.Card.UpdatedAt); !at.IsZero() {

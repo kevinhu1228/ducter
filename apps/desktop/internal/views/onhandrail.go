@@ -160,6 +160,9 @@ func (a *App) statusLabel(task *store.Task, st rowMark) string {
 	if st == stNew {
 		return a.L.T("onhand.new")
 	}
+	if stillGoing(task) {
+		return a.L.T("going.state") // D1099
+	}
 	return a.stateLabel(task.Attention())
 }
 

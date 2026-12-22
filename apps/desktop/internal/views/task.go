@@ -368,6 +368,14 @@ func (a *App) taskMenuItems(c *ui.Context, m *ui.Menu, task *store.Task, tab fun
 		}
 		sep = a.openItems(m, task) || sep
 	}
+	// D1099: pin it, and whether it is still going (a tab in 专注 has its own way out).
+	if tab == nil || !store.Ended(task.Attention()) {
+		if sep {
+			m.Separator()
+		}
+		a.standItems(c, m, task, tab == nil)
+		sep = true
+	}
 	// D685 (D677 (2)): the rail's next task stands beside this one (⌘\), and a column
 	// goes without touching its task.
 	if tab != nil {
@@ -481,6 +489,8 @@ func (a *App) taskStanding(c *ui.Context, task *store.Task) {
 	state := a.tagLabel(att) // D542: D525's native register (进行中, 等待中, 已完成, 没完成)
 	if a.yourTurn(task) {
 		state = a.L.T("task.your.turn")
+	} else if stillGoing(task) {
+		state = a.L.T("going.state") // D1099
 	} else if att == protocol.Blocked {
 		// D279: a wait of its own says when it comes back.
 		if back := a.backWords(a.S.WaiterFor(task.ID)); back != "" {

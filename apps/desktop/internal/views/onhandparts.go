@@ -80,6 +80,8 @@ type boardSplit struct {
 	// the person's. A finished task whose PR waits on CI or a reviewer is in
 	// waiting; only a merged or closed one is done.
 	needs, stopped, ready, failed, working, waiting, today, earlier []*store.Task
+	// going (D1099): its round is done and the person is still in it.
+	going []*store.Task
 }
 
 func (a *App) splitOf(b store.Board) boardSplit {
@@ -145,6 +147,8 @@ func (a *App) splitOf(b store.Board) boardSplit {
 			s.ready = append(s.ready, x)
 		case prStandsAt(x) == "waiting":
 			s.waiting = append(s.waiting, x)
+		case stillGoing(x):
+			s.going = append(s.going, x)
 		case a.finishedToday(x):
 			s.today = append(s.today, x)
 		default:
@@ -261,7 +265,7 @@ func (a *App) stateMark(c *ui.Context, task *store.Task, stopped bool) {
 		box.Background(t.SurfaceSunken).Children(func() {
 			ui.Box(c.Key("ring")).Size(16, 16).Draw(drawRing(t.Waiting.Ink.Alpha(0.5), t.Waiting.Ink, frac))
 		})
-	case a.rowMarkOf(task) == stNew:
+	case a.rowMarkOf(task) == stNew || stillGoing(task):
 		box.Background(t.Done.Surface).Draw(drawGroupMark("done", t.Done.Dot, t.Surface))
 	default:
 		box.Background(t.SurfaceSunken).Draw(drawGroupMark("done", t.InkMuted.Alpha(0.45), t.Surface))

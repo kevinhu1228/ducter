@@ -774,7 +774,8 @@ func (a *App) View(c *ui.Context) {
 	a.drainActionResults(c)
 	a.watchStopAfter() // D161: 做完再停 lands wherever the window is
 	a.shortcuts(c)
-	a.settleNav() // D535: a Keep's page lives only while On hand is shown
+	a.focusFilled() // D1099: the first pin opens in 专注
+	a.settleNav()   // D535: a Keep's page lives only while On hand is shown
 	a.titleTick(c)
 	a.sayInstalled(c)
 	a.toastAt = toastPlace{} // the place says again where its toasts go

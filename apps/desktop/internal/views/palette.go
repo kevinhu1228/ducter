@@ -573,6 +573,9 @@ func (a *App) palRowView(c *ui.Context, r palRow, q string, on bool, pick func()
 			line = palLine(rep.Summary)
 		}
 		stateWord = a.stateLabel(att)
+		if stillGoing(x) {
+			stateWord = a.L.T("going.state") // D1099
+		}
 	case palPast:
 		it := r.item
 		title, att = it.Title, it.Attention
