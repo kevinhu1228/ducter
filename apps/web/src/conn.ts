@@ -4,7 +4,7 @@
 // app keeps them in its own outbox (outbox.ts, D543), durable on this device, until the home has
 // them, and sends them again after every welcome (core dedupes by clientId; a closed card says how).
 import type { BrowserScreenHints, ClientFrame, ClientShape, ServerFrame } from "@ducter/protocol";
-import { shapeFromBrowser } from "@ducter/protocol";
+import { onHandParts, onHandWith, shapeFromBrowser, type OnHandParts } from "@ducter/protocol";
 
 export interface DeviceRecord {
   token: string;
@@ -328,13 +328,14 @@ export class Connection {
     const ws = tok ? new WebSocket(this.url, ["ducter", tok]) : new WebSocket(this.url);
     this.ws = ws;
     this.welcomed = false;
+    this.board = undefined;
     this.helloOwed = 0;
     this.dialAt = Date.now();
     this.pingAt = 0;
     // D284: a large frame (a task's history) comes gzipped where the page can unzip it.
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
-      ws.send(JSON.stringify({ ...this.hello(), ...(CAN_GUNZIP ? { gzip: true } : {}) }));
+      ws.send(JSON.stringify({ ...this.hello(), ...(CAN_GUNZIP ? { gzip: true } : {}), changes: true })); // D1095
       if (this.ws === ws) this.helloOwed++;
     };
     clearTimeout(this.helloWait);
@@ -403,12 +404,21 @@ export class Connection {
   private unzipping = 0;
   private inOrder: Promise<void> = Promise.resolve();
 
+  private board?: OnHandParts;
+
   private take(text: string) {
     let f: ServerFrame;
     try {
       f = JSON.parse(text);
     } catch {
       return;
+    }
+    // D1095: On hand comes whole once per hello, then as changes: made whole again here, so
+    // everything after sees on_hand as ever.
+    if (f.t === "on_hand") this.board = onHandParts(f.onHand);
+    if (f.t === "on_hand_change") {
+      if (!this.board) return;
+      f = { t: "on_hand", onHand: onHandWith(this.board, f) };
     }
     if (f.t === "welcome") {
       if (!this.welcomed && this.dialAt) this.answered(Date.now() - this.dialAt);
@@ -457,7 +467,7 @@ export class Connection {
   /** Re-says hello on the open socket (a Log that started over). */
   rehello() {
     if (this.ws?.readyState !== WebSocket.OPEN) return; // the next socket's own hello asks for what is shown then
-    this.ws.send(JSON.stringify(this.hello()));
+    this.ws.send(JSON.stringify({ ...this.hello(), changes: true }));
     this.helloOwed++;
   }
 

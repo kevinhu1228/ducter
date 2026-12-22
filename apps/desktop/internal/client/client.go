@@ -440,7 +440,7 @@ func (c *Client) session(ctx context.Context) error {
 	if c.opt.PersonaOf != nil {
 		persona = c.opt.PersonaOf()
 	}
-	hello := protocol.Hello{T: "hello", Persona: persona, Locale: c.opt.Locale, Client: "desktop", Version: c.opt.Version, Gzip: true}
+	hello := protocol.Hello{T: "hello", Persona: persona, Locale: c.opt.Locale, Client: "desktop", Version: c.opt.Version, Gzip: true, Changes: true}
 	if c.opt.Cursor != nil {
 		if cur := c.opt.Cursor(); cur > 0 {
 			hello.Cursor = &cur
@@ -464,6 +464,7 @@ func (c *Client) session(ctx context.Context) error {
 
 	// D293: pings once the home said it answers them (welcome.ping).
 	pinging := false
+	var board protocol.OnHandBase // D1095: On hand as this connection last heard it
 	welcomed := false
 	stopPing := make(chan struct{})
 	defer close(stopPing)
@@ -492,6 +493,10 @@ func (c *Client) session(ctx context.Context) error {
 		c.mu.Unlock()
 		data, err := Unzip(msg)
 		if err != nil {
+			log.Printf("ducter: bad frame: %v", err)
+			continue
+		}
+		if data, err = board.Whole(data); err != nil {
 			log.Printf("ducter: bad frame: %v", err)
 			continue
 		}
