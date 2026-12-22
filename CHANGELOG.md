@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.255 - 2026-12-22
+
+<!-- whats-new
+zh: 任务访问 Nowledge Mem 的边界更严了
+en: Tighter limits on what a task can reach in Nowledge Mem
+-->
+
+**Security**
+- A task's key for Nowledge Mem can no longer pass Ducter's limits by writing a path in an unusual way. Thanks to the person who reported it privately.
+
 ## 0.1.254 - 2026-12-22
 
 <!-- whats-new
