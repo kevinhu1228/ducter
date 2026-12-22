@@ -31,6 +31,7 @@ import { newProjectFolder } from "@ducter/protocol/src/new-folder.ts";
 import { createGitLogin, type GhRun } from "@ducter/protocol/src/git-login.ts";
 import { writeGatePin } from "@ducter/protocol/src/gate-pin.ts";
 import { bringOps } from "./bring-files.ts";
+import { unpackSkills } from "./skill-ship.ts";
 
 export interface WorkerHostOptions {
   dataDir: string; // the worker's own ~/.ducter (worktrees, scratch)
@@ -274,6 +275,8 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     // the person's Go (read only; keys and the agents' own folders never go).
     files_look: async (a) => bringOps.files_look(a),
     files_pack: async (a) => bringOps.files_pack(a),
+    // D1088: skill folders the home brought for a task here, written once by their hash; their paths here.
+    skills_put: async (a) => ({ paths: unpackSkills(o.dataDir, a.items) }),
     // D206: a file a task here shows the user (only from its own folders, shown.ts).
     shown: async (a: { path?: unknown; cwd?: unknown; taskId?: unknown }) => {
       const f = readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? "") }, { dataDir: o.dataDir });

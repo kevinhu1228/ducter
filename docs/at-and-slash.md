@@ -60,9 +60,10 @@ Only what really reaches the agent is listed, and what is listed is read on the 
 runs on: a task on a computer you added lists that computer's commands and skills. Switching who
 does it, or where, refreshes the list right away.
 
-A skill you pick from this computer for a task that runs on another one goes along in the task's
-words, so it can follow the skill there. Only the skill's written instructions go; any scripts in
-it stay on this computer.
+A skill you pick from this computer for a task that runs on another one goes along with the task,
+whole: its instructions and the scripts and files beside them, as they are on this computer, even
+if the other computer has an older copy by the same name. Nothing is added to that computer's own
+skill folders. A very large skill (over 8 MB) sends only its written instructions.
 
 A command you type stays the first word of your message: anything Ducter adds (like a note about
 files you changed, or the brief again after a long conversation) goes after it, never before.

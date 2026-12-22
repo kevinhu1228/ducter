@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { carrySkills, cleanRefs, labelOf, liveRefs, matchScore, mentionAt, placeToken, refPieces, refSpans, slashAt, splitRefs, tokenOf, withRefs, type Ref } from "../src/mentions.ts";
+import { carrySkills, cleanRefs, labelOf, liveRefs, matchScore, mentionAt, placeToken, refPieces, refSpans, shippedSkills, slashAt, splitRefs, tokenOf, unshipSkills, withRefs, type Ref } from "../src/mentions.ts";
 
 const fx = JSON.parse(readFileSync(join(import.meta.dir, "..", "fixtures", "mentions.json"), "utf8"));
 
@@ -110,4 +110,17 @@ test("carrySkills: a folder's other files are said to stay behind, like its scri
   expect(both).toContain("Its folder on Mac mini also holds other files (such as references or templates); they stay there and were not brought");
   const bare = carrySkills(sent, () => ({ md: "Just do it.", from: "Mac mini" }));
   expect(bare).not.toContain("also holds");
+});
+
+test("D1088: a brought folder's lines are found again, and said as text when it couldn't go", () => {
+  const words = withRefs("use review-pr", [{ kind: "skill", id: "review-pr", label: "review-pr", path: "/Users/me/.claude/skills/review-pr/SKILL.md" } as never]);
+  const shipped = carrySkills(words, () => ({ ship: "/Users/me/.claude/skills/review-pr/SKILL.md", from: "Mac mini" }));
+  expect(shippedSkills(shipped)).toEqual([{ path: "/Users/me/.claude/skills/review-pr/SKILL.md", from: "Mac mini" }]);
+  expect(shipped).toContain("  It was written on Mac mini:");
+  const back = unshipSkills(shipped, (_p, from) => ({ away: from }));
+  expect(back).not.toContain("/Users/me/");
+  expect(back).not.toContain("It was written on");
+  expect(back).toContain("Its SKILL.md is on Mac mini, not on the computer where this task runs, and was not brought");
+  expect(splitRefs(back).refs).toEqual([{ kind: "skill", id: "review-pr", label: "review-pr" }]);
+  expect(shippedSkills("no refs here")).toEqual([]);
 });
