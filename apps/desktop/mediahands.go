@@ -19,11 +19,22 @@ import (
 type mediaHands struct {
 	win *mygo.Window
 	c   *client.Client
+	// shelf keeps the files and pictures fetched, on this Mac (D1094).
+	shelf *media.Shelf
+}
+
+// mediaShelf is the app's cache folder for them, half a gigabyte at most.
+func mediaShelf() *media.Shelf {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return nil
+	}
+	return media.NewShelf(filepath.Join(dir, ownBundleID(), "media"), 512<<20)
 }
 
 func (h mediaHands) Home() media.Home {
 	url, token := h.c.Target()
-	return media.Home{Base: media.HTTPBase(url), Token: token}
+	return media.Home{Base: media.HTTPBase(url), Token: token, Shelf: h.shelf}
 }
 
 // PickFiles (D259): the panel offers every file, pictures among them; a

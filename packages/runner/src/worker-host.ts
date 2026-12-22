@@ -21,7 +21,7 @@ import { basename, join } from "node:path";
 import { expandTilde } from "@ducter/protocol/src/os-env.ts";
 import { homedir } from "node:os";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { readShown } from "./shown.ts";
+import { readShown, shownAnswer } from "./shown.ts";
 import { BROWSE_MAX, folderRoots, insideRoots, listFolders, projectRepos, realFs, type FsLike } from "@ducter/protocol/src/repos.ts";
 import { ducterFolder, writeChosenFolder } from "@ducter/protocol/src/ducter-folder.ts";
 import { moveDucterFolder } from "@ducter/protocol/src/folder-move.ts";
@@ -278,10 +278,12 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     // D1088: skill folders the home brought for a task here, written once by their hash; their paths here.
     skills_put: async (a) => ({ paths: unpackSkills(o.dataDir, a.items) }),
     // D206: a file a task here shows the user (only from its own folders, shown.ts).
-    shown: async (a: { path?: unknown; cwd?: unknown; taskId?: unknown }) => {
-      const f = readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? "") }, { dataDir: o.dataDir });
-      return { name: f.name, data: Buffer.from(f.bytes).toString("base64") };
-    },
+    shown: async (a: { path?: unknown; cwd?: unknown; taskId?: unknown; have?: unknown; gz?: unknown }) =>
+      shownAnswer(readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? "") }, { dataDir: o.dataDir }), a),
+    // D1094: the same, before anybody asked: small files only. Its own op, so an older worker says no
+    // instead of sending a file of any size.
+    shownAhead: async (a: { path?: unknown; cwd?: unknown; taskId?: unknown; have?: unknown; gz?: unknown; max?: unknown }) =>
+      shownAnswer(readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? ""), max: Number(a.max) || 0 }, { dataDir: o.dataDir }), a),
     async interrupt(a) {
       await need(a.key).interrupt();
       return {};

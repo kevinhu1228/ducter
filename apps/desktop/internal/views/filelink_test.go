@@ -1,6 +1,7 @@
 package views
 
 import (
+	"context"
 	"encoding/base64"
 	"image/png"
 	"os"
@@ -131,23 +132,150 @@ func TestFileLink(t *testing.T) {
 	}
 }
 
-// On this Mac with the Ducter here, a link to a file here opens as a file
-// link always has, never through the home.
+// openedHere clicks a link and waits for the file to be read off the disk.
+func openedHere(t *testing.T, app *App, tt *ui.Tester, path, task string) {
+	t.Helper()
+	app.OpenFileLink(path, task)
+	tt.Frame()
+	tt.Frame()
+}
+
+// D1094: a file on this Mac opens from this Mac, in the viewer, nothing asked
+// of the home: with the Ducter here, any; with the home elsewhere, what a task
+// that works here may show. Everything else asks the home.
 func TestFileLinkHere(t *testing.T) {
-	app, sent, _ := mediaApp(t, i18n.EN)
+	data := t.TempDir()
+	t.Setenv("DUCTER_DATA_DIR", data)
+	app, sent, h := mediaApp(t, i18n.EN)
 	app.URL = ""
+	tt := mediaTester(app, 1100, 860)
 	f := filepath.Join(t.TempDir(), "notes.md")
 	os.WriteFile(f, []byte("# here"), 0o600)
-	var opened []string
-	app.OpenExternal = func(u string) error { opened = append(opened, u); return nil }
-	app.mdLink(func() string { return "" })(f)
-	if len(fileAsks(sent)) != 0 || app.fileView != nil || len(opened) != 1 || opened[0] != "file://"+f {
-		t.Errorf("a local file: asks %d, viewer %v, opened %q", len(fileAsks(sent)), app.fileView != nil, opened)
+	openedHere(t, app, tt, f, "")
+	if fv := app.fileView; len(fileAsks(sent)) != 0 || fv == nil || fv.link != "" || fv.text != "# here" || fv.ref.Type != "text/markdown" {
+		t.Fatalf("a local file: asks %d, viewer %+v", len(fileAsks(sent)), fv)
 	}
-	// Not here (gone, or the home's path): the viewer asks the home.
-	app.mdLink(func() string { return "t1" })("/srv/ducter/scratch/t1/out.md")
-	if a := fileAsks(sent); len(a) != 1 || a[0].TaskID != "t1" {
-		t.Errorf("a path not on this Mac: %+v", a)
+
+	// The home is another computer; a task worked here (its evidence is in this Mac's Ducter folder).
+	app.URL = "ws://hel.example:7777/ws"
+	dir := filepath.Join(data, "evidence", "i36gdb3a", "letter31")
+	os.MkdirAll(dir, 0o700)
+	page := filepath.Join(dir, "Mem-Product.md")
+	os.WriteFile(page, []byte("# letter"), 0o600)
+	openedHere(t, app, tt, page, "")
+	if fv := app.fileView; len(fileAsks(sent)) != 0 || fv == nil || fv.text != "# letter" {
+		t.Fatalf("a worker's file here: asks %+v, viewer %+v", fileAsks(sent), fv)
+	}
+	// A folder shows in Finder.
+	openedHere(t, app, tt, dir, "i36gdb3a")
+	if real, _ := filepath.EvalSymlinks(dir); len(h.revealed) != 1 || h.revealed[0] != real || len(fileAsks(sent)) != 0 {
+		t.Errorf("a folder: revealed %q, asks %+v", h.revealed, fileAsks(sent))
+	}
+
+	// Asked of the home: Ducter's own data here, a file here that no task may show, a link out of
+	// a task's folder, and a path that isn't here.
+	os.WriteFile(filepath.Join(data, "worker.json"), []byte("{}"), 0o600)
+	link := filepath.Join(dir, "out.md")
+	os.Symlink(f, link)
+	for i, p := range []string{filepath.Join(data, "worker.json"), f, link, "/srv/ducter/scratch/t1/out.md"} {
+		app.fileView = nil
+		openedHere(t, app, tt, p, "t1")
+		if a := fileAsks(sent); len(a) != i+1 || a[i].Path != p || a[i].TaskID != "t1" {
+			t.Errorf("%s: %+v", p, a)
+		}
+	}
+}
+
+// D1094: Save to Nowledge Mem of a file opened from here: the home reads it
+// first (it never had the bytes), then keeps it.
+func TestFileHereKeptInMem(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("DUCTER_DATA_DIR", data)
+	app, sent, _ := mediaApp(t, i18n.EN)
+	app.URL = "ws://hel.example:7777/ws"
+	tt := mediaTester(app, 1100, 860)
+	dir := filepath.Join(data, "scratch", "i36gdb3a")
+	os.MkdirAll(dir, 0o700)
+	p := filepath.Join(dir, "a.md")
+	os.WriteFile(p, []byte("# a"), 0o600)
+	openedHere(t, app, tt, p, "")
+	ref := app.fileView.ref
+	app.keepInMem(ref)
+	saves := func() (n int) {
+		for _, f := range *sent {
+			if r, ok := f.(protocol.MemFileSaveReq); ok && r.Media == ref.ID {
+				n++
+			}
+		}
+		return
+	}
+	asks := fileAsks(sent)
+	if len(asks) != 1 || asks[0].Path != p || saves() != 0 {
+		t.Fatalf("asks %+v, saves %d", asks, saves())
+	}
+	app.Receive(protocol.ServerFrame{T: "file_open", ID: asks[0].ID, OK: true, File: &ref})
+	if saves() != 1 {
+		t.Errorf("saves %d", saves())
+	}
+}
+
+// D1094: a card's file, made by a task that worked here, is read from that
+// task's folder, and only when it is the very same bytes.
+func TestCardFileFoundHere(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("DUCTER_DATA_DIR", data)
+	app, _, h := mediaApp(t, i18n.ZH)
+	app.URL = "ws://hel.example:7777/ws"
+	tt := mediaTester(app, 1100, 860)
+	body := []byte("# 信\n")
+	ref := h.fileRef(body, "text/markdown", "letter.md")
+	ref.From = &protocol.MediaFrom{TaskID: "i36gdb3a"}
+	dir := filepath.Join(data, "evidence", "i36gdb3a", "deep")
+	os.MkdirAll(dir, 0o700)
+	at := filepath.Join(dir, "letter.md")
+	read := func() string {
+		b, err := app.fetchRef(ref, nil)(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	os.WriteFile(at, []byte("# 别\n"), 0o600) // the same name and size, other words
+	if read() != string(body) || h.gets[ref.ID] != 1 {
+		t.Fatalf("another file of that name was taken for it (%d gets)", h.gets[ref.ID])
+	}
+	os.WriteFile(at, body, 0o600)
+	if read() != string(body) || h.gets[ref.ID] != 1 {
+		t.Errorf("not found here (%d gets)", h.gets[ref.ID])
+	}
+
+	// A big one says how much has come.
+	ref.Bytes = 10449606
+	app.fileView = &fileViewState{open: true, ref: ref, loading: true, got: 3 << 20}
+	tt.Frame()
+	if got := texts(tt); !strings.Contains(got, "正在打开… 3.0 MB / 10.0 MB") {
+		t.Errorf("the wait: %s", got)
+	}
+	if out := os.Getenv("DUCTER_FILELINK_SHOTS"); out != "" {
+		f, _ := os.Create(filepath.Join(out, "mac-zh-coming.png"))
+		png.Encode(f, tt.Image())
+		f.Close()
+	}
+}
+
+// D1094: a picture's link opens that picture, never the conversation's first.
+func TestPictureLinkOpensThatOne(t *testing.T) {
+	app, sent, h := linkApp(t, i18n.EN)
+	other, mine := h.ref(t, phoneShot(), ""), h.ref(t, generated(), "")
+	app.Receive(protocol.ServerFrame{T: "events", Events: []protocol.LogEvent{
+		mev(3, time.Minute, "channel", protocol.OriginPartner, protocol.KindAIMsg, protocol.AIMsg{Text: "x", Media: []protocol.MediaRef{other}}),
+	}})
+	tt := mediaTester(app, 1100, 860)
+	openedHere(t, app, tt, "/root/.ducter/scratch/swj3zc4w/cat.png", "")
+	a := fileAsks(sent)
+	app.Receive(protocol.ServerFrame{T: "file_open", ID: a[0].ID, OK: true, File: &mine})
+	if v := app.med().viewer; v == nil || !v.open || len(v.items) != 1 || v.items[0].ID != mine.ID {
+		t.Errorf("viewer %+v", v)
 	}
 }
 

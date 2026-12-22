@@ -35,6 +35,10 @@ import { directTurn, withDirectNote } from "./direct.ts";
 import { slashKeepsFirst } from "./slash-first.ts";
 import { questionFor, turnEndAttention } from "@ducter/protocol/src/turn-end.ts";
 
+/** D1094: how many files one message's words bring ahead, and how big each may be: the link to a worker carries its work too. */
+const AHEAD_FILES = 4;
+const AHEAD_MAX = 4 * 1024 * 1024;
+
 /** D1078: how long a finished task sits idle before its scratch sheds what a build makes again. */
 const SCRATCH_IDLE_MS = Number(process.env.DUCTER_SCRATCH_IDLE_MS || 6 * 3600_000);
 
@@ -638,6 +642,70 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const link = device ? core.workers?.link(device) : undefined;
     return link ? remoteOps(link, { ...(browserOpts.ducter ? { ducter: browserOpts.ducter } : {}) }) : localOps;
   }
+
+  /** D1094: by computer, task and path, the media id each linked file last came as. */
+  const brought = new Map<string, string>();
+  /** The file a link names, kept in the home's media (fileOpen); `ahead`: read before a tap, only from another computer and at most this big. */
+  const openFile = (async (path: string, hint?: string, ahead?: number) => {
+    const fail = (code: FileOpenError, message?: string) => Object.assign(new Error(message ?? code), { code });
+    if (!core.media) throw fail("unsupported");
+    const raw = typeof path === "string" ? path.trim() : "";
+    if (!raw || raw.length > 4096 || raw.includes("\0")) throw fail("missing");
+    const known = (id: string | undefined) => !!id && (tasks.has(id) || !!core.tasks.get(id));
+    const order: string[] = [];
+    const add = (id: string | undefined) => void (id && known(id) && !order.includes(id) && order.push(id));
+    add(hint);
+    add(/[\\/](?:scratch|evidence)[\\/]([A-Za-z0-9_-]{1,64})(?:[\\/]|$)/.exec(raw)?.[1]);
+    // D1093: ids and places only; never every card copied on each open.
+    for (const card of core.tasks.places?.() ?? core.tasks.list()) {
+      const p = card.place;
+      const cwd = p?.kind === "repo" ? (p.worktree ?? p.repoPath) : p?.kind === "folder" ? p.path : "";
+      // A Windows link may use the URL's forward slashes while the folder is recorded with
+      // backslashes, so compare the paths rather than the raw strings (#283).
+      if (cwd && pathUnder(raw, cwd)) add(card.taskId);
+    }
+    if (!order.length) throw fail("outside");
+    // When none reads it, the most telling no: gone beats unreachable beats outside.
+    const rank: FileOpenError[] = ["outside", "unsupported", "failed", "offline", "missing"];
+    let last: (Error & { code: FileOpenError }) | undefined;
+    const keep = (e: Error & { code: FileOpenError }) => void ((!last || rank.indexOf(e.code) > rank.indexOf(last.code)) && (last = e));
+    for (const taskId of order.slice(0, 6)) {
+      const t = tasks.get(taskId);
+      const place = core.tasks.get(taskId)?.place ?? t?.card.place ?? { kind: "none" as const };
+      const ops = t?.ops ?? opsFor(place);
+      const cwd = t?.spec.cwd ?? (ops.device ? remoteCwd(place) : cwdOf(place, taskId, core.dataDir));
+      if (ahead !== undefined && !ops.device) return undefined; // the home reads its own files at once
+      if (ops.device && !ops.device.online()) {
+        keep(fail("offline"));
+        continue;
+      }
+      try {
+        // D1094: what this link opened last: a worker whose file is still that one sends nothing again.
+        const at = `${ops.device?.id ?? ""}\n${taskId}\n${raw}`;
+        const had = ops.device ? brought.get(at) : undefined;
+        const have = had && core.media.path(had) ? had : undefined;
+        const f = await ops.shown({ path: raw, cwd, taskId, ...(have ? { have } : {}), ...(ahead !== undefined ? { max: ahead } : {}) });
+        const ref = f.same && have ? core.media.get(have) : undefined;
+        if (ref) return { ...ref, name: f.name, from: { taskId } };
+        // Any kind of file: the person asked for this one (a kind Ducter can't show is kept inert, D259).
+        const put = core.media.put(f.bytes, { name: f.name, from: { taskId }, sent: true });
+        if (ops.device) {
+          brought.delete(at);
+          brought.set(at, put.id);
+          if (brought.size > 500) brought.delete(brought.keys().next().value!);
+        }
+        return put;
+      } catch (err) {
+        const e = err as { code?: unknown; message?: unknown; status?: unknown };
+        const code: FileOpenError = e?.status === 413 ? "too_big" : typeof e?.code === "string" && e.code !== "failed" ? (e.code as FileOpenError) : shownCode(String(e?.message ?? ""));
+        const no = fail(code, code === "failed" ? String(e?.message ?? "").slice(0, 200) : undefined);
+        // A file too big is the answer; another task (another computer) may hold any other.
+        if (code === "too_big") throw no;
+        keep(no);
+      }
+    }
+    throw last ?? fail("outside");
+  }) as { (path: string, hint?: string): Promise<MediaRef>; (path: string, hint: string | undefined, ahead: number): Promise<MediaRef | undefined> };
 
   const unsubscribe = core.log.subscribe((e: LogEvent) => {
     if (e.kind === "bridge_msg") {
@@ -4015,52 +4083,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // reads it where it works (its working copy, its own scratch or evidence, D206's rules), and
     // the home keeps the bytes for the viewer. Which task: the one the link was shown in, the
     // one its scratch or evidence folder names, then any whose working copy holds the path.
-    async fileOpen(path, hint) {
-      const fail = (code: FileOpenError, message?: string) => Object.assign(new Error(message ?? code), { code });
-      if (!core.media) throw fail("unsupported");
-      const raw = typeof path === "string" ? path.trim() : "";
-      if (!raw || raw.length > 4096 || raw.includes("\0")) throw fail("missing");
-      const known = (id: string | undefined) => !!id && (tasks.has(id) || !!core.tasks.get(id));
-      const order: string[] = [];
-      const add = (id: string | undefined) => void (id && known(id) && !order.includes(id) && order.push(id));
-      add(hint);
-      add(/[\\/](?:scratch|evidence)[\\/]([A-Za-z0-9_-]{1,64})(?:[\\/]|$)/.exec(raw)?.[1]);
-      // D1093: ids and places only; never every card copied on each open.
-      for (const card of core.tasks.places?.() ?? core.tasks.list()) {
-        const p = card.place;
-        const cwd = p?.kind === "repo" ? (p.worktree ?? p.repoPath) : p?.kind === "folder" ? p.path : "";
-        // A Windows link may use the URL's forward slashes while the folder is recorded with
-        // backslashes, so compare the paths rather than the raw strings (#283).
-        if (cwd && pathUnder(raw, cwd)) add(card.taskId);
+    fileOpen: (path, hint) => openFile(path, hint),
+
+    async filesAhead(paths, hint) {
+      for (const p of paths.slice(0, AHEAD_FILES)) {
+        if (disposed) return;
+        await openFile(p, hint, AHEAD_MAX).catch(() => {}); // a tap says why
       }
-      if (!order.length) throw fail("outside");
-      // When none reads it, the most telling no: gone beats unreachable beats outside.
-      const rank: FileOpenError[] = ["outside", "unsupported", "failed", "offline", "missing"];
-      let last: (Error & { code: FileOpenError }) | undefined;
-      const keep = (e: Error & { code: FileOpenError }) => void ((!last || rank.indexOf(e.code) > rank.indexOf(last.code)) && (last = e));
-      for (const taskId of order.slice(0, 6)) {
-        const t = tasks.get(taskId);
-        const place = core.tasks.get(taskId)?.place ?? t?.card.place ?? { kind: "none" as const };
-        const ops = t?.ops ?? opsFor(place);
-        const cwd = t?.spec.cwd ?? (ops.device ? remoteCwd(place) : cwdOf(place, taskId, core.dataDir));
-        if (ops.device && !ops.device.online()) {
-          keep(fail("offline"));
-          continue;
-        }
-        try {
-          const f = await ops.shown({ path: raw, cwd, taskId });
-          // Any kind of file: the person asked for this one (a kind Ducter can't show is kept inert, D259).
-          return core.media.put(f.bytes, { name: f.name, from: { taskId }, sent: true });
-        } catch (err) {
-          const e = err as { code?: unknown; message?: unknown; status?: unknown };
-          const code: FileOpenError = e?.status === 413 ? "too_big" : typeof e?.code === "string" && e.code !== "failed" ? (e.code as FileOpenError) : shownCode(String(e?.message ?? ""));
-          const no = fail(code, code === "failed" ? String(e?.message ?? "").slice(0, 200) : undefined);
-          // A file too big is the answer; another task (another computer) may hold any other.
-          if (code === "too_big") throw no;
-          keep(no);
-        }
-      }
-      throw last ?? fail("outside");
     },
 
     async folderReport(taskId) {

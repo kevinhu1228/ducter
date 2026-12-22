@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
 import { basename } from "node:path";
 import { shipSkills, shipSpec } from "./skill-ship.ts";
-import type { ShownAsk, ShownFile } from "./shown.ts";
+import { shownOf, type ShownAsk, type ShownFile } from "./shown.ts";
 import type { BranchChanges, CopyFacts, FolderChanges, Place } from "@ducter/protocol";
 import type { FolderStore } from "./folder.ts";
 import type { HarnessEvent, HarnessPort, HarnessSession, NativeEntry, OpenStep, SessionSpec, WorkerLink, WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
@@ -277,7 +277,7 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     archive: (place, o) => link.call<ActionResult & { removed: boolean; bytes?: number; gone?: boolean }>("archive", { place, ...(o?.unstarted ? { unstarted: true } : {}) }, 60_000).catch((err) => ({ ok: false, removed: false, message: `Kept the worktree on ${link.name}: ${err instanceof Error ? err.message : String(err)}` })),
     // D206: an older worker doesn't know "shown": the report goes on without that file.
     shown: (a) =>
-      guard(link.call<{ name: string; data: string }>("shown", a, 60_000)).then((r) => ({ name: String(r?.name ?? ""), bytes: new Uint8Array(Buffer.from(String(r?.data ?? ""), "base64")) })),
+      guard(link.call<{ name: string; data: string }>(a.max === undefined ? "shown" : "shownAhead", { ...a, gz: true }, 60_000)).then(shownOf),
     // D214: an older worker doesn't know "wb": the workbench says it can't be read there.
     wb: async (a) => {
       const r = await guard(link.call<{ ok: true; answer: WbAnswer } | { ok: false; error: WbError; message?: string }>("wb", a, 30_000)).catch((err) => {

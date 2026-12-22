@@ -42,6 +42,8 @@ type Home struct {
 	Base  string
 	Token string
 	HTTP  *http.Client
+	// Shelf keeps what is fetched on this Mac (D1094); nil keeps nothing.
+	Shelf *Shelf
 }
 
 func (h Home) client() *http.Client {
@@ -145,12 +147,38 @@ func (h Home) post(ctx context.Context, body *bytes.Buffer, mw *multipart.Writer
 
 // Fetch gets a ref's bytes (GET media/<id>?k=, no header needed).
 func (h Home) Fetch(ctx context.Context, path string) ([]byte, error) {
-	return h.FetchHead(ctx, path, protocol.MediaBytesMax+1)
+	return h.FetchSaying(ctx, path, nil)
+}
+
+// FetchSaying is Fetch, got hearing the bytes in so far (D1094): a copy
+// kept on this Mac answers at once.
+func (h Home) FetchSaying(ctx context.Context, path string, got func(int64)) ([]byte, error) {
+	id := protocol.MediaID(path)
+	if b := h.Shelf.Get(id); b != nil {
+		return b, nil
+	}
+	b, err := h.fetch(ctx, path, protocol.MediaBytesMax+1, got)
+	if err == nil {
+		h.Shelf.Put(id, b)
+	}
+	return b, err
 }
 
 // FetchHead gets at most limit bytes of a ref and stops reading there (D239:
 // the file viewer reads the first part of a long text, never all of it).
 func (h Home) FetchHead(ctx context.Context, path string, limit int64) ([]byte, error) {
+	id := protocol.MediaID(path)
+	if b := h.Shelf.Get(id); b != nil {
+		return b[:min(int64(len(b)), limit)], nil
+	}
+	b, err := h.fetch(ctx, path, limit, nil)
+	if err == nil && int64(len(b)) < limit { // all of it
+		h.Shelf.Put(id, b)
+	}
+	return b, err
+}
+
+func (h Home) fetch(ctx context.Context, path string, limit int64, got func(int64)) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, h.URL(path), nil)
 	if err != nil {
 		return nil, err
@@ -163,7 +191,26 @@ func (h Home) FetchHead(ctx context.Context, path string, limit int64) ([]byte, 
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("media: %s", res.Status)
 	}
-	return io.ReadAll(io.LimitReader(res.Body, limit))
+	var r io.Reader = io.LimitReader(res.Body, limit)
+	if got != nil {
+		r = &sayReader{r: r, got: got}
+	}
+	return io.ReadAll(r)
+}
+
+type sayReader struct {
+	r   io.Reader
+	n   int64
+	got func(int64)
+}
+
+func (s *sayReader) Read(b []byte) (int, error) {
+	k, err := s.r.Read(b)
+	if k > 0 {
+		s.n += int64(k)
+		s.got(s.n)
+	}
+	return k, err
 }
 
 type countReader struct {

@@ -491,8 +491,9 @@ func main() {
 			},
 		})
 		app.Send = c.Send
-		app.Media = mediaHands{win: win, c: c} // D206: pictures
-		im = startIMessage(app, win, c)        // D277: iMessage, through this Mac
+		shelf := mediaShelf()
+		app.Media = mediaHands{win: win, c: c, shelf: shelf} // D206: pictures
+		im = startIMessage(app, win, c)                      // D277: iMessage, through this Mac
 		app.URL = c.URL()
 		app.RetryNow = c.RetryNow
 		app.NextAttempt = c.NextAttempt
@@ -519,6 +520,7 @@ func main() {
 					log.Printf("ducter: could not forget the connection: %v", err)
 				}
 			}
+			shelf.Clear() // D1094: that home's files leave with it
 			// The command line follows back to this Mac (D147).
 			if err := remote.ClearHome(hints.DataDir()); err != nil {
 				log.Printf("ducter: could not point the command line back here: %v", err)

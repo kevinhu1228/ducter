@@ -108,11 +108,11 @@ func (a *App) prepareDrag(ref protocol.MediaRef) {
 	}
 	cp := &fileCopy{loading: true}
 	m.copies[ref.ID] = cp
-	home := a.Media.Home()
+	read := a.fetchRef(ref, nil)
 	name := filepath.Base(fileSaveName(ref))
 	var path string
 	a.later(func() {
-		data, err := home.Fetch(context.Background(), ref.Path())
+		data, err := read(context.Background())
 		if err != nil {
 			return
 		}

@@ -13,14 +13,24 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { homedir } from "node:os";
+import { createHash } from "node:crypto";
+import { promisify } from "node:util";
+import { gunzip, gzip } from "node:zlib";
 import { MEDIA_LIMITS, pathUnder, type FileOpenError } from "@ducter/protocol";
 import { isDucterData } from "@ducter/protocol/src/ducter-folder.ts";
+
+const gz = promisify(gzip);
+const ungz = promisify(gunzip) as (b: Uint8Array, o: { maxOutputLength: number }) => Promise<Buffer>;
 
 export interface ShownAsk {
   path: string;
   /** The task's working folder on that computer ("" for a place-less task). */
   cwd: string;
   taskId: string;
+  /** D1094: the id (sha256) of the copy the home has: unchanged bytes are answered with `same`, not sent again. */
+  have?: string;
+  /** D1094: read ahead of any tap, so only up to this many bytes. */
+  max?: number;
 }
 
 export interface ShownOptions {
@@ -38,6 +48,26 @@ export type ShownPath = typeof path;
 export interface ShownFile {
   name: string;
   bytes: Uint8Array;
+  /** The file is still the one asked about (ShownAsk.have); `bytes` is empty. */
+  same?: true;
+}
+
+/** D1094: a file as a worker's answer: the same one, or its bytes, gzipped when the home reads that and it helps. */
+export async function shownAnswer(f: ShownFile, a: { have?: unknown; gz?: unknown }): Promise<{ name: string; data: string; gz?: true; same?: true }> {
+  if (typeof a.have === "string" && a.have && createHash("sha256").update(f.bytes).digest("hex") === a.have) return { name: f.name, data: "", same: true };
+  if (a.gz === true && f.bytes.length > 4096) {
+    const z = await gz(f.bytes);
+    if (z.length < f.bytes.length * 0.9) return { name: f.name, data: z.toString("base64"), gz: true };
+  }
+  return { name: f.name, data: Buffer.from(f.bytes).toString("base64") };
+}
+
+/** What shownAnswer sent, read back; an older worker's answer (no gz, no same) too. */
+export async function shownOf(r: { name?: unknown; data?: unknown; gz?: unknown; same?: unknown } | undefined): Promise<ShownFile> {
+  const name = String(r?.name ?? "");
+  if (r?.same === true) return { name, bytes: new Uint8Array(), same: true };
+  const data = Buffer.from(String(r?.data ?? ""), "base64");
+  return { name, bytes: new Uint8Array(r?.gz === true ? await ungz(data, { maxOutputLength: MEDIA_LIMITS.bytes }) : data) };
 }
 
 /** A refusal with its reason (D356); its message is a sentence the task can act on. */
@@ -115,6 +145,7 @@ export function readShown(a: ShownAsk, o: ShownOptions): ShownFile {
   if (isDucterData(file, o.dataDir) && !ownData(a.taskId, o.dataDir, p).map(real).some((r) => !!r && within(r, file, p))) throw new ShownFail("outside", outside);
   const st = statSync(file);
   if (!st.isFile()) throw new ShownFail("missing", `${raw}: not a file`);
+  if (a.max !== undefined && st.size > a.max) throw new ShownFail("too_big", `${raw}: too big to read ahead`);
   if (st.size > MEDIA_LIMITS.bytes) throw new ShownFail("too_big", `${raw}: too big to show (over ${Math.round(MEDIA_LIMITS.bytes / 1024 / 1024)} MB)`);
   return { name: p.basename(file), bytes: new Uint8Array(readFileSync(file)) };
 }

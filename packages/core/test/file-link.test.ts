@@ -144,3 +144,22 @@ test("a linked file over the inline limit comes as its ref alone (D1093)", async
   expect(a.ok).toBe(true);
   expect((a as { inline?: string }).inline).toBeUndefined();
 });
+
+test("D1094: a page's bytes go gzipped to a client that reads gzip, the same bytes; a part of it never", async () => {
+  const { core } = boot();
+  const page = "<p>a letter</p>\n".repeat(20_000);
+  const ref = core.media!.put(new TextEncoder().encode(page), { name: "letter.html", sent: true });
+  const url = `http://127.0.0.1:${core.port}/media/${ref.id}?k=${ref.k}`;
+  for (const u of [url, `${url}&page=1`]) {
+    const raw = await fetch(u, { headers: { "accept-encoding": "gzip" }, decompress: false } as RequestInit);
+    expect(raw.headers.get("content-encoding")).toBe("gzip");
+    expect((await raw.arrayBuffer()).byteLength).toBeLessThan(page.length / 20);
+    const plain = await fetch(u, { headers: { "accept-encoding": "identity" }, decompress: false } as RequestInit);
+    expect(plain.headers.get("content-encoding")).toBeNull();
+    const all = await plain.text();
+    expect(all).toContain(page);
+    expect(await (await fetch(u, { headers: { "accept-encoding": "gzip" } })).text()).toBe(all);
+  }
+  const part = await fetch(url, { headers: { "accept-encoding": "gzip", range: "bytes=0-9" }, decompress: false } as RequestInit);
+  expect(part.headers.get("content-encoding")).toBeNull();
+});
