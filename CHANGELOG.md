@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.254 - 2026-12-22
+
+<!-- whats-new
+zh: 做完的事不会再因为一个旧的等待回来问你
+en: Finished work no longer comes back to ask you about an old wait
+-->
+
+**Fixes**
+- A task whose work is already over ends a leftover wait by itself instead of asking you about it.
+- A card for work asked for in a Slack thread no longer quotes an unrelated message of yours.
+
+**Speed**
+- When a task changes, the apps are sent only what changed, so a slow connection keeps up better.
+
 ## 0.1.253 - 2026-12-22
 
 <!-- whats-new
