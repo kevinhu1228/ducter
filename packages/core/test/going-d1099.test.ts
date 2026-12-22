@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { LogEvent } from "@ducter/protocol";
 import { startCore } from "../src/core.ts";
 import { createGoing, GOING_MS } from "../src/going.ts";
+import { realClock } from "../src/clock.ts";
 import { tempDir } from "./helpers.ts";
 
 let stops: (() => Promise<void> | void)[] = [];
@@ -103,4 +104,27 @@ test("the board: a going task keeps its place past the day its round ended, and 
   ws.send(JSON.stringify({ t: "past_mark", taskId: "t1", patch: { going: false } }));
   for (let i = 0; i < 100 && card()?.going; i++) await Bun.sleep(10);
   expect(card()?.going).toBeUndefined();
+});
+
+test("a pinned task is told to the clients however long ago it finished", async () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  let skew = -3 * 86_400_000;
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, clock: { ...realClock, now: () => Date.now() + skew }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [], kind: async () => "laptop" as const } });
+  stops.push(() => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  for (const id of ["t1", "t2"]) {
+    core.log.append({ stream: `task:${id}`, origin: "partner", kind: "task_open", body: { taskId: id, title: id, project: "", place: { kind: "none" }, harness: "claude-code", brief: id } } as never);
+    core.tasks.setState(id, "done", "parked");
+  }
+  skew = 0;
+  const ws = new WebSocket(`ws://127.0.0.1:${core.port}/ws`);
+  stops.push(() => ws.close());
+  await new Promise((r) => (ws.onopen = r));
+  ws.send(JSON.stringify({ t: "hello", client: "web" }));
+  ws.send(JSON.stringify({ t: "sidebar", op: "pin", ref: { kind: "task", id: "t1" } }));
+  const ids = () => core.tasks.onHand().tasks.map((c) => c.taskId);
+  for (let i = 0; i < 100 && !ids().length; i++) await Bun.sleep(10);
+  expect(ids()).toEqual(["t1"]);
+  expect(core.tasks.onHand().tasks[0]!.aside).toBe(true); // for its pinned row, never the board
 });

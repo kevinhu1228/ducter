@@ -81,6 +81,7 @@ import { memBadge, memUpdate, peerCalled, peerInConversation } from "./mem-view.
 import { benchable, openBenchAt, syncPreviewPoint } from "./workbench.tsx";
 import { PointChips } from "./point-chips.tsx";
 import { PhoneMore, ShareButton, taskPr } from "./task-sheet.tsx";
+import { isGoing } from "./going.tsx";
 import { TaskMenu } from "./task-menu.tsx";
 import { barKey, headPrs, headVerb, PrChip, TaskHeadActs, TaskVerb, useBarTight } from "./task-head.tsx";
 import { prSaid } from "@ducter/protocol/src/pr-state.ts";
@@ -3842,7 +3843,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
   // wait ran out): say so, never a mystery (D152).
   const yourTurn = a === "needs_you" && !d;
   const canSwitch = !!harnessOf(task) && !["dropped", "superseded"].includes(a);
-  const stateWord = yourTurn ? t("task.your.turn") : (a === "blocked" && backWords(A.S.waiterFor(id))) || tagLabel(a);
+  const stateWord = yourTurn ? t("task.your.turn") : (a === "blocked" && backWords(A.S.waiterFor(id))) || (isGoing(task) ? t("going.state") : tagLabel(a));
   // D484: where it stands in one sentence, as Share sends it: what it waits for, else its state.
   const stateSentence = a === "blocked" ? storyOf(task).words || stateWord : stateWord;
   // D484: its pull request, one tap from the head while it is not finished (a finished one's

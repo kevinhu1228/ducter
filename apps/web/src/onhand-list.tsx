@@ -12,6 +12,7 @@ import { BUILTIN_VIEWS, VIEW_NAME_MAX, VIEWS_MAX } from "@ducter/protocol/src/vi
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { sayable } from "@ducter/protocol/src/say.ts";
 import { A } from "./app.ts";
+import { isGoing, StandItems } from "./going.tsx";
 import { Btn, Field, SelectionBar, TableRow } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { ago, harnessName } from "./format.ts";
@@ -19,7 +20,7 @@ import { attention, harnessOf, placeOf, reportOf, title, type Task } from "./sto
 import { computerName, computers } from "./where.ts";
 import { firstSentence } from "./onhand-brief.tsx";
 import { shortTitle } from "./transcript.tsx";
-import { holderFacts, L, sourceGroups } from "./onhand.tsx";
+import { holderFacts, L, matches, sourceGroups } from "./onhand.tsx";
 import type { BoardLook } from "./focus-model.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -122,13 +123,19 @@ export function taskMatches(task: Task, f: TaskFilter, now = Date.now()): boolea
 
 const RANK: Record<string, number> = { needs_you: 0, stopped: 1, working: 2, waiting: 3, done: 4 };
 
+/** D1099: still going stands between what works and what waits. */
+const rankOf = (x: Task) => (isGoing(x) && truthState(x) === "done" ? 2.5 : (RANK[truthState(x)] ?? 9));
+
+/** A row's state in words; one still going says its round is done, never the whole. */
+const stateWords = (x: Task) => (isGoing(x) && truthState(x) === "done" ? t("going.state") : t(`onhand.state.${truthState(x)}`));
+
 /** The rows the list draws: the filter, Find's words, then the order chosen. */
 export function listRows(tasks: Task[], f: TaskFilter, sort: TaskSort, q = "", now = Date.now()): Task[] {
   const low = q.trim().toLowerCase();
-  const rows = tasks.filter((x) => taskMatches(x, f, now) && (!low || `${title(x)} ${x.card?.projectName ?? ""} ${harnessName(harnessOf(x))}`.toLowerCase().includes(low)));
+  const rows = tasks.filter((x) => taskMatches(x, f, now) && (!low || matches(x, low)));
   return [...rows].sort((a, b) => {
     if (sort === "urgency") {
-      const d = (RANK[truthState(a)] ?? 9) - (RANK[truthState(b)] ?? 9);
+      const d = rankOf(a) - rankOf(b);
       if (d) return d;
       return Date.parse(stateSince(a)) - Date.parse(stateSince(b));
     }
@@ -641,7 +648,7 @@ function ListRow(p: {
   const pl = placeOf(task);
   const dev = pl.kind === "none" ? "" : ((pl as { device?: string }).device ?? "local");
   const holders = holderFacts(task).filter(Boolean);
-  const label = [t(`onhand.state.${s}`), title(task), ...holders].join(" ");
+  const label = [stateWords(task), title(task), ...holders].join(" ");
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const act = (op: "open" | "pick" | "end" | "pause" | "move" | "reassign" | "drop") => {
     setMenu(null);
@@ -659,7 +666,7 @@ function ListRow(p: {
         onPick={p.onPick}
         onMenu={(x, y) => (p.onFocus(), setMenu({ x, y }))}
       >
-        <span class="c-state" title={t(`onhand.state.${s}`)}>
+        <span class="c-state" title={stateWords(task)}>
           <RowMark s={s} />
         </span>
         <span class="c-title" title={[title(task), ...holders].join("\n")}>
@@ -692,6 +699,7 @@ function ListRow(p: {
             <MenuItem keys="x" onClick={() => act("pick")}>
               {t("onhand.keys.pick")}
             </MenuItem>
+            <StandItems task={task} close={() => setMenu(null)} />
             <MenuSep />
             <MenuItem keys="e" onClick={() => act("end")}>
               {t("onhand.keys.end")}

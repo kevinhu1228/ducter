@@ -31,7 +31,7 @@ copy, and is what `ducter worktrees` says:
 | **waiting** | a wait of the task's own is armed | core's waiters |
 | **looking_after** | a Keep (D511) holds the task, on or paused | core's Keeps |
 | **pr_open** | a PR the task owns (D483, D508) is still open | core's owned PRs |
-| **pinned** | the person pinned the task or a group it is in (D966, D1092), or said to keep its copy (`ducter worktrees keep`) | the marks, the sidebar's pins |
+| **pinned** | the person pinned the task or a group it is in (D966, D1092), is still going with it (D1099), or said to keep its copy (`ducter worktrees keep`) | the marks, the sidebar's pins |
 | **shared** | another task that stays works in the same folder | the runner |
 | **not_ours** | the path is not under a worktrees folder Ducter made (`worktreesRootOf`): the person's own folders, anyone else's | the computer |
 | **mid_operation** | git is busy in it: a rebase, merge, cherry-pick, revert or bisect halfway (its progress and any autostash live only there), or its index locked | `git rev-parse --git-path …` there |

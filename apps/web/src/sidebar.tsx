@@ -9,6 +9,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useRef } from "preact/hooks";
 import { cutAtWord, type SidebarFrame, type SidebarRef, type SidebarView, type TaskGroupView } from "@ducter/protocol";
 import { A, routeHash } from "./app.ts";
+import { isGoing, StandItems } from "./going.tsx";
 import { Btn, Chev, CrossMark, Field, FindOpener, IconBtn, MoreButton, OnHandMark, PlusMark, SidebarHead, SidebarRow } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { ago, clock } from "./format.ts";
@@ -100,7 +101,7 @@ export function currentParts(): SbPart[] {
     keeps,
     sv: sidebarView(),
     hidden,
-    finished: (x) => finished(x) && !waitsForYou(x),
+    finished: (x) => finished(x) && !waitsForYou(x) && !isGoing(x), // D1099
     at: atOf,
     today: todayStart(),
     names: { pinned: t("sidebar.pinned"), recent: t("sidebar.recent") },
@@ -178,7 +179,7 @@ export function rowWords(it: SbItem): { title: string; full: string; right: stri
   }
   if (it.todo) return { title: it.todo.text, full: it.todo.text, right: "", second: "" };
   if (it.group) {
-    const n = it.group.members.filter((m) => "taskId" in m && A.S.tasks.has(m.taskId) && !finished(A.S.tasks.get(m.taskId)!)).length;
+    const n = it.group.members.filter((m) => "taskId" in m && A.S.tasks.has(m.taskId) && (!finished(A.S.tasks.get(m.taskId)!) || isGoing(A.S.tasks.get(m.taskId)!))).length;
     return { title: it.group.name, full: it.group.name, right: n ? String(n) : "", second: "" };
   }
   if (it.proj) return { title: it.proj.name, full: it.proj.name, right: it.proj.tasks.length ? String(it.proj.tasks.length) : "", second: "" };
@@ -580,6 +581,7 @@ function RowMenu({ it, close }: { it: SbItem; close: () => void }) {
       )}
       {it.task && (
         <>
+          <StandItems task={it.task} close={close} pin={false} />
           <MenuSep />
           <MenuHead>{t("sidebar.group.put")}</MenuHead>
           <MenuItem keys="⇧G" onClick={go(() => newGroup([it.task!.id], shortTitle(title(it.task!))))}>

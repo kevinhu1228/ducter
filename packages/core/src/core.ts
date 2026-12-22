@@ -2935,6 +2935,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   marksRef = marks;
   tasks.setMarks((p, id) => marks.get(p, id));
   tasks.setGoing((id) => going.is(id));
+  tasks.setPinned((id) => pinHolds(sidebar.view().pins, id, taskGroups.of(id)?.id));
   const past = createPast({ log, tasks, marks, computerName: (dev) => computers.nameOf(dev), round: (id) => !!keepsRef?.isRound(id) });
   // D383: 给你做的 / Made for you: the files, pictures, tables and links Ducter made, from the Log.
   const made = createMade({ log, tasks, pins: () => pins.list(), app: (id) => apps.get(id), now: () => clock.now() });

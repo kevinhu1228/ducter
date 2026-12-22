@@ -1601,6 +1601,8 @@ export interface TaskCard {
   /** D1099: the person is still in it: they keep answering its done, or said so. A done is then one
    *  round's, and it stays in front with the open work. */
   going?: true;
+  /** D1099: sent only because it (or its group) is pinned: its row and desk need it; the board doesn't list it. */
+  aside?: true;
   original?: string;
   /** D285: seeded from that task (New task from this); D391 step: it redoes that task from its step n. */
   from?: { taskId: string; title: string; step?: number };

@@ -63,6 +63,9 @@ export interface CoreRegistry extends TaskRegistry {
   setMarks(fn: (persona: string, taskId: string) => PastMark | undefined): void;
   /** D1099: which tasks the person is still in (going.ts). */
   setGoing(fn: (taskId: string) => boolean): void;
+  /** D1099: a pinned task (or one in a pinned group) is always told to the clients: its row and its
+   *  desk need its name and state however long ago it finished. */
+  setPinned(fn: (taskId: string) => boolean): void;
 }
 
 /** `zone` is the person's time zone for what "today" means (D310); the core's own when none. */
@@ -89,6 +92,7 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
   const lookedUp = new Set<string>();
   let decorate: (o: OnHand) => OnHand = (o) => o;
   let goingOf: (taskId: string) => boolean = () => false;
+  let pinnedOf: (taskId: string) => boolean = () => false;
   let markOf: (persona: string, taskId: string) => PastMark | undefined = () => undefined;
   // D204: the Ducter folder the person moved, per computer. A place opened before it still resolves
   // through the old path (the Log is append-only; folder_moved is the mapping, not a rewrite).
@@ -547,8 +551,10 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
         if (isDoneToday(c.attention, c.updatedAt, now, day, !!pr)) counts.done_today++; // D310: one meaning, every surface
         // D1099: still going, it stays on the board however long ago its last round ended.
         const going = goingOf(c.taskId) && c.attention !== "dropped" && c.attention !== "superseded";
-        if (isActive(c.attention) || age < DAY_MS || pr || going) {
+        const here = isActive(c.attention) || age < DAY_MS || !!pr || going;
+        if (here || pinnedOf(c.taskId)) {
           const card = copy(c);
+          if (!here) card.aside = true;
           if (going) card.going = true;
           const l = latestOf(c.taskId);
           if (l) card.latest = structuredClone(l);
@@ -568,6 +574,9 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
     },
     setGoing(fn) {
       goingOf = fn;
+    },
+    setPinned(fn) {
+      pinnedOf = fn;
     },
     setState(taskId: string, attention: Attention, residency: Residency, reason?: string, cant?: import("@ducter/protocol").CantStart, waitsFor?: string) {
       if (!cards.has(taskId)) throw new Error(`unknown task ${taskId}`);
