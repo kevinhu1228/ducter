@@ -1598,6 +1598,9 @@ export interface TaskCard {
   handset?: { device: string; app?: string; quiet?: boolean; paused?: "locked" | "asking"; wait?: import("./handset.ts").HandsetWait; away?: import("./handset.ts").HandsetAway };
   /** D285: the person's marks (their name for it is already its title; original keeps the task's own). */
   mark?: PastMark;
+  /** D1099: the person is still in it: they keep answering its done, or said so. A done is then one
+   *  round's, and it stays in front with the open work. */
+  going?: true;
   original?: string;
   /** D285: seeded from that task (New task from this); D391 step: it redoes that task from its step n. */
   from?: { taskId: string; title: string; step?: number };
