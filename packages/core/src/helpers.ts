@@ -146,7 +146,8 @@ export function createHelpers(o: {
   // D1084: every Auto's card asks by inbox, many times a second; the file is read again only when
   // it changed on disk (its time and size), and each caller gets its own copy to change.
   let cache: { at: number; size: number; hs: Helper[] } | undefined;
-  const read = (): Helper[] => {
+  /** The cached list itself (never handed out: callers get a copy of what they asked for). */
+  const peek = (): Helper[] => {
     try {
       const st = statSync(path, { throwIfNoEntry: false });
       if (!st) return (cache = undefined), [];
@@ -155,10 +156,16 @@ export function createHelpers(o: {
         const hs = Array.isArray(j?.helpers) ? (j.helpers as Helper[]).filter((h) => h && typeof h.id === "string" && typeof h.name === "string" && typeof h.agentId === "string") : [];
         cache = { at: st.mtimeMs, size: st.size, hs };
       }
-      return structuredClone(cache.hs);
+      return cache.hs;
     } catch {
       return [];
     }
+  };
+  const read = (): Helper[] => structuredClone(peek());
+  /** One helper found in the cache, copied alone (hel 2026-12-22: every Auto card's lookups copied all of them). */
+  const one = (f: (h: Helper) => boolean): Helper | undefined => {
+    const h = peek().find(f);
+    return h ? structuredClone(h) : undefined;
   };
   const write = (hs: Helper[]) => {
     const tmp = `${path}.tmp`;
@@ -212,12 +219,12 @@ export function createHelpers(o: {
 
   const api: Helpers = {
     list: read,
-    get: (id) => read().find((h) => h.id === id),
+    get: (id) => one((h) => h.id === id),
     byName: (name) => {
       const n = cleanHelperName(name);
-      return read().find((h) => same(h.name, n));
+      return one((h) => same(h.name, n));
     },
-    byInbox: (inbox) => api.byName(inbox) ?? read().find((h) => same(h.agentId, `ducter-helper-${inbox.trim()}`)),
+    byInbox: (inbox) => api.byName(inbox) ?? one((h) => same(h.agentId, `ducter-helper-${inbox.trim()}`)),
     make(a) {
       // D887: the address the person said is its name in Bridge, never dropped.
       const inbox = a.inbox?.trim() ? helperInbox(a.inbox) : "";
