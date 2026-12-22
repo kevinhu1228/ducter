@@ -76,16 +76,13 @@ func TestMemPluginLines(t *testing.T) {
 			}
 			shot("coin-review")
 
-			// 装上 asks in place first: what changes, and where.
+			// D1089: 装上 starts at once (one tap).
 			coin("local", "pi")
 			if !hasText(h.tt, L.T("memp.absent")) {
 				t.Fatalf("pi coin: %q", h.tt.Texts())
 			}
 			shot("coin-absent")
 			h.click(spoken(L, L.T("memp.btn.install"), spoken(L, "pi", "Nowledge Mem")))
-			h.until("ask", func() bool { return hasText(h.tt, L.T("memp.means", "pi", "hel")) })
-			shot("coin-ask")
-			h.click(spoken(L, L.T("memp.ok"), spoken(L, "pi", "Nowledge Mem")))
 			h.until("installed", func() bool {
 				return hasText(h.tt, L.T("memp.installed", "0.7.34")) && !hasText(h.tt, L.T("memp.absent"))
 			})

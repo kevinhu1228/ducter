@@ -121,7 +121,7 @@ func TestOverviewNeedsCarryTheirFixD469(t *testing.T) {
 		if s := "[" + strings.Join(got, " ") + "]"; s != want {
 			t.Fatalf("%s: needs %s, want %s", lang, s, want)
 		}
-		for _, s := range []string{L.T("home.lead.many", 2), L.T("need.source", "OOMOL"), L.T("need.memplug", "Codex")} {
+		for _, s := range []string{L.T("home.lead.many", 2), L.T("need.source", "OOMOL"), L.T("need.memplug.to", "Codex", "0.1.53")} {
 			if _, ok := tt.Find(s); !ok {
 				t.Fatalf("%s: no %q in %q", lang, s, tt.Texts())
 			}
@@ -137,25 +137,17 @@ func TestOverviewNeedsCarryTheirFixD469(t *testing.T) {
 				tt.Frame()
 			}
 		}
-		if err := tt.Click(spoken(L, L.T("memp.btn.update"), L.T("need.memplug", "Codex"))); err != nil {
+		if err := tt.Click(spoken(L, L.T("memp.btn.update"), L.T("need.memplug.to", "Codex", "0.1.53"))); err != nil {
 			t.Fatalf("%s: %v in %q", lang, err, tt.Texts())
 		}
 		frames()
 		if app.settings.tab != TabHome {
 			t.Fatalf("%s: 更新 left Overview for %q", lang, app.settings.tab)
 		}
-		if !hasText(tt, L.T("memp.ask.update", "Codex", "hel", "0.1.53")) {
-			t.Fatalf("%s: no ask in place: %q", lang, tt.Texts())
+		// D1089: one tap starts it; no second 更新 under the sentence.
+		if hasText(tt, L.T("memp.ask.update", "Codex", "hel", "0.1.53")) {
+			t.Fatalf("%s: a second ask: %q", lang, tt.Texts())
 		}
-		for _, f := range sent {
-			if _, ok := f.(protocol.MemPluginInstall); ok {
-				t.Fatalf("%s: updated before the ask", lang)
-			}
-		}
-		if err := tt.Click(spoken(L, L.T("memp.ok.update"), spoken(L, "Codex", "Nowledge Mem"))); err != nil {
-			t.Fatalf("%s: %v in %q", lang, err, tt.Texts())
-		}
-		frames()
 		n := 0
 		for _, f := range sent {
 			if m, ok := f.(protocol.MemPluginInstall); ok && m.Device == "local" && m.Harness == "codex" {
@@ -177,7 +169,7 @@ func TestOverviewNeedsCarryTheirFixD469(t *testing.T) {
 		if !hasText(tt, L.T("memp.updated", "0.1.53", "Codex")) {
 			t.Fatalf("%s: no word after the update: %q", lang, tt.Texts())
 		}
-		if hasText(tt, L.T("need.memplug", "Codex")) {
+		if hasText(tt, L.T("need.memplug.to", "Codex", "0.1.53")) {
 			t.Fatalf("%s: the need stayed after it took", lang)
 		}
 	}
@@ -226,7 +218,7 @@ func TestMemoryPluginRowLeadsWhilePending(t *testing.T) {
 			tt.Advance(150 * time.Millisecond)
 			tt.Frame()
 		}
-		head, ok := tt.Find(L.T("need.memplug", "Codex"))
+		head, ok := tt.Find(L.T("need.memplug.to", "Codex", "0.1.53"))
 		if !ok {
 			t.Fatalf("%s: no need in the head: %q", lang, tt.Texts())
 		}
@@ -237,7 +229,7 @@ func TestMemoryPluginRowLeadsWhilePending(t *testing.T) {
 		if row.Y < head.Y || row.Y > 700 {
 			t.Fatalf("%s: head at %v, the row's 更新 at %v (out of the first screen)", lang, head.Y, row.Y)
 		}
-		if _, ok := tt.Find(spoken(L, L.T("memp.btn.update"), L.T("need.memplug", "Codex"))); ok {
+		if _, ok := tt.Find(spoken(L, L.T("memp.btn.update"), L.T("need.memplug.to", "Codex", "0.1.53"))); ok {
 			t.Fatalf("%s: two 更新 on Memory", lang)
 		}
 	}

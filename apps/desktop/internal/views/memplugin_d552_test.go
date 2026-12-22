@@ -110,23 +110,18 @@ func TestMemPluginD552(t *testing.T) {
 			frames()
 			// The Overview: two notices, each saying which computer.
 			hel, mini := app.deviceNameIn(app.S.Device("local")), app.deviceNameIn(app.S.Device("w1"))
-			for _, s := range []string{L.T("need.memplug.on", "Claude Code", hel), L.T("need.memplug.on", "Claude Code", mini)} {
+			for _, s := range []string{L.T("need.memplug.on.to", "Claude Code", hel, "0.7.38"), L.T("need.memplug.on.to", "Claude Code", mini, "0.7.38")} {
 				if !hasText(tt, s) {
 					t.Fatalf("%s: no %q in %q", lang, s, tt.Texts())
 				}
 			}
 			shot("overview")
-			crop2x("overview", L.T("need.memplug.on", "Claude Code", hel), 24, 60)
+			crop2x("overview", L.T("need.memplug.on.to", "Claude Code", hel, "0.7.38"), 24, 60)
 			app.openTab(TabMemory)
 			frames()
 			shot("rows")
-			about := spoken(L, "Claude Code", "Nowledge Mem")
 			if err := tt.Click(spoken(L, L.T("memp.btn.update"), spoken(L, "Claude Code", hel, "Nowledge Mem"))); err != nil {
 				t.Fatalf("%s: %v in %q", lang, err, tt.Texts())
-			}
-			frames()
-			if err := tt.Click(spoken(L, L.T("memp.ok.update"), about)); err != nil {
-				t.Fatalf("%s: %v", lang, err)
 			}
 			frames()
 			// The tap's own busy: 更新中… on hel's row at once, no Update to press again there.
@@ -156,12 +151,12 @@ func TestMemPluginD552(t *testing.T) {
 				t.Fatalf("%s: Overview without busy: %q", lang, tt.Texts())
 			}
 			shot("overview-running")
-			crop2x("overview-running", L.T("need.memplug.on", "Claude Code", hel), 24, 60)
+			crop2x("overview-running", L.T("need.memplug.on.to", "Claude Code", hel, "0.7.38"), 24, 60)
 			// Updated: hel's notice goes (the other stays, the only one now, and still says its computer:
 			// D569, it isn't the home); the row says the version it reached.
 			app.Receive(d552Devices(`{"state":"installed","version":"0.7.38","updated":true}`, d552Behind))
 			frames()
-			if hasText(tt, L.T("need.memplug.on", "Claude Code", hel)) || !hasText(tt, L.T("need.memplug.on", "Claude Code", "Mac mini")) {
+			if hasText(tt, L.T("need.memplug.on.to", "Claude Code", hel, "0.7.38")) || !hasText(tt, L.T("need.memplug.on.to", "Claude Code", "Mac mini", "0.7.38")) {
 				t.Fatalf("%s: notices after the update: %q", lang, tt.Texts())
 			}
 			shot("overview-updated")

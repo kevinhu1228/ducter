@@ -727,8 +727,8 @@ with its fix. Candidates, rubric and diagnosis are D469's; what it leaves, on bo
 
 ### Round 2 (D469 rev.)
 
-- **A fix here when it is safe:** a Mem plugin behind says **更新** and opens Memory's own in-place ask under
-  its line (sent only on OK); updates waiting are Devices' one tap **全部更新**. Mem's questions, a source down
+- **A fix here when it is safe:** a Mem plugin behind says **更新** and starts it on that one tap (D1089: the
+  sentence names the version, **Claude Code 里的 Nowledge Mem 可以更新到 0.7.37 了。**); updates waiting are Devices' one tap **全部更新**. Mem's questions, a source down
   and no agent go to their pane.
 - **你的电脑和手机:** computers, then phones and tablets (a window on a known computer is that computer's),
   one card width, the clay at 64, what each is to the partner and what it does now, only when true (tasks under
@@ -1171,8 +1171,8 @@ landed at Memory's top, and at the bottom haswell's row 「Nowledge Mem 0.7.37�
   way to a row with nothing to press.
 - **Now (`memCant`, Mac and web, one rule as core's):** the computer awake and any AI signed in there. Then every
   outdated row on any computer carries **更新 / Update**; the need is the update itself, on the Overview and in
-  Memory's head where it is said (asked in place, busy, done), never 去更新. A computer that is not the home is
-  always named (**haswell 上 Claude Code 里的 Nowledge Mem 有新版本。**). Can't run from here: no need at all,
+  Memory's head where it is said (one tap, busy, done), never 去更新. A computer that is not the home is
+  always named (**haswell 上 Claude Code 里的 Nowledge Mem 可以更新到 0.7.38 了。**). Can't run from here: no need at all,
   and the row says why in one line (**haswell 这会儿不在线，等它回来就能更新。** / **haswell 上没有登录着的 AI 能替你
   更新，在那儿登录一个就行。**).
 - **Mem's asks:** never a need; one quiet row with 看看; open, the partner's suggestions and 按建议都处理

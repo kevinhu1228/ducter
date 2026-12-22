@@ -401,18 +401,6 @@ export function memWords(L: Strings, m: MemPluginView, agent = "", harness = "")
   }
 }
 
-/**
- * D466: the in-place ask before the tap does anything: its question, what changes and where, and
- * its button, by what the line says (install, update from to, keep one, sort out). direct: Mem's own
- * command puts it in (D375: Claude Code and Codex, absent).
- */
-export function memAsk(L: Strings, m: MemPluginView, agent: string, device: string, direct: boolean): { ask: string; means: string; ok: string } {
-  if (m.state === "update") return { ask: m.available ? L.t("memp.ask.update", agent, device, m.available) : L.t("memp.ask.update.bare", agent, device), means: L.t("memp.means.update", agent, device), ok: L.t("memp.ok.update") };
-  if (m.state === "review" && m.why === "multiple") return { ask: L.t("memp.ask.tidy", agent, device), means: L.t("memp.means.tidy", agent, device), ok: L.t("memp.ok.tidy") };
-  if (m.state === "review") return { ask: L.t("memp.ask.review", agent, device), means: L.t("memp.means.review", agent, device), ok: L.t("memp.ok.review") };
-  return { ask: L.t("memp.ask", agent, device), means: L.t(direct ? "memp.means.direct" : "memp.means", agent, device), ok: L.t("memp.ok") };
-}
-
 /** An accessible name made of several facts, said the way a person reads a list aloud (D291):
  *  "，" in Chinese, ", " in English. Only for aria-label and title; on screen each fact is its own
  *  element (Facts in controls.tsx), never one string joined by a separator. */

@@ -31,8 +31,8 @@ describe("Settings, one pass (0.1.111)", () => {
   test("a Mem plugin's update is one act on each page: in place on Overview, the row on Memory (D773 over D697)", () => {
     const s = src("settings-home.tsx");
     expect(s).toContain("row: true");
-    // Overview: the Memory row's own ask, in place; never a 查看 that jumps to the foot of Memory.
-    expect(s).toContain("<MemAsk dv={dv} h={h}");
+    // Overview: the Memory row's own act, one tap (D1089); never a 查看 that jumps to the foot of Memory.
+    expect(s).toContain("onClick={() => startMem(dv, h)}");
     expect(s).not.toContain('n.row && !n.busy ? t("need.go.look")');
     // Memory's head stays the sentence alone; the row leads its group while it is pending.
     expect(s).toContain('<p key={n.key} class="ps-need">');

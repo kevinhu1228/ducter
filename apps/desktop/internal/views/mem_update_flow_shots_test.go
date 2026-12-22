@@ -72,7 +72,7 @@ func TestMemUpdateFlowShots(t *testing.T) {
 			settle(tt)
 			save(tt.Image(), name("1-overview-before"))
 			// 2. Tapped: the Memory row's own ask, in place under the sentence.
-			if err := tt.Click(spoken(L, L.T("memp.btn.update"), L.T("need.memplug", "Claude Code"))); err != nil {
+			if err := tt.Click(spoken(L, L.T("memp.btn.update"), L.T("need.memplug.to", "Claude Code", "0.7.38"))); err != nil {
 				t.Fatalf("%s: %v", lang, err)
 			}
 			settle(tt)

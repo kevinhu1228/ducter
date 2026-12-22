@@ -180,60 +180,6 @@ func (a *App) installMem(device, harness string) {
 	a.send(protocol.MemPluginInstall{T: "mem_plugin_install", Device: device, Harness: harness})
 }
 
-// memAskWords is the in-place ask before a tap does anything (D466): its
-// question, what changes and where, and its button, by what the line says.
-// direct: Mem's own command puts it in (D375: Claude Code and Codex, absent).
-func (a *App) memAskWords(m *protocol.MemPluginView, agent, device string, direct bool) (ask, means, ok string) {
-	switch {
-	case m.State == "update":
-		ask = a.L.T("memp.ask.update.bare", agent, device)
-		if m.Available != "" {
-			ask = a.L.T("memp.ask.update", agent, device, m.Available)
-		}
-		return ask, a.L.T("memp.means.update", agent, device), a.L.T("memp.ok.update")
-	case m.State == "review" && m.Why == "multiple":
-		return a.L.T("memp.ask.tidy", agent, device), a.L.T("memp.means.tidy", agent, device), a.L.T("memp.ok.tidy")
-	case m.State == "review":
-		return a.L.T("memp.ask.review", agent, device), a.L.T("memp.means.review", agent, device), a.L.T("memp.ok.review")
-	}
-	means = a.L.T("memp.means", agent, device)
-	if direct {
-		means = a.L.T("memp.means.direct", agent, device)
-	}
-	return a.L.T("memp.ask", agent, device), means, a.L.T("memp.ok")
-}
-
-// memAskBlock is the in-place ask (design/ui.md): one bold question, what
-// changes and where, then its button and Cancel.
-func (a *App) memAskBlock(c *ui.Context, dv *protocol.DeviceView, h protocol.DeviceHarness) {
-	a.memAskBlockOn(c, dv, h, a.T.Bg)
-}
-
-// memAskBlockOn is memAskBlock on a given ground: the paper's Bg inside a card, the card's Surface
-// on the paper (Overview, D773), so the ask always reads as its own block.
-func (a *App) memAskBlockOn(c *ui.Context, dv *protocol.DeviceView, h protocol.DeviceHarness, ground ui.Color) {
-	t := a.T
-	d := a.devState()
-	key := dv.ID + ":" + h.Harness
-	agent := harnessName(h.Harness)
-	about := spoken(a.L, agent, "Nowledge Mem")
-	// D375: Mem's own command first where it has one for this agent and the plugin isn't there.
-	ask, means, ok := a.memAskWords(h.Mem, agent, a.deviceNameIn(dv), memConnectTools[h.Harness] && h.Mem.State == "absent")
-	ui.Column(c.Key("mempask:" + key)).Gap(t.S2).Padding(t.S3).Radius(t.RadiusMD).Background(ground).Children(func() {
-		uiText(c, ask).FontSize(t.SM).FontWeight(800).LineHeight(1.4)
-		a.note(c, means)
-		ui.Row(c).Gap(t.S2).Children(func() {
-			if a.buttonFor(c, ok, about, btnSecondary, t.ControlSM, ground) {
-				a.installMem(dv.ID, h.Harness)
-				d.card.memAsk = ""
-			}
-			if a.buttonFor(c, a.L.T("memp.cancel"), about, btnText, t.ControlSM, ground) {
-				d.card.memAsk = ""
-			}
-		})
-	})
-}
-
 // memPluginRowsFor is the agents whose Mem is worth a tap in Settings ›
 // 记忆 (D466): a newer version out, or several copies; the home first.
 func memPluginRowsFor(devices []protocol.DeviceView) []memPluginRow {
@@ -265,7 +211,7 @@ type memPluginRow struct {
 }
 
 // memPluginRows draws those rows inside Nowledge Mem's group: the agent's
-// coin, who and where, the line, and its one action asked in place.
+// coin, who and where, the line, and its one action (D1089: one tap).
 func (a *App) memPluginRows(c *ui.Context) {
 	t := a.T
 	d := a.devState()
@@ -280,14 +226,13 @@ func (a *App) memPluginRows(c *ui.Context) {
 			cant = memCant(dv)
 		}
 		can := action != "" && cant == ""
-		asking := can && d.card.memAsk == key
 		open := memLastFits(mem)
 		var control func()
 		if busy != "" {
 			control = func() {
 				a.busyButton(c, busy, spoken(a.L, agent, a.deviceNameIn(dv), "Nowledge Mem"), t.ControlSM, t.Surface)
 			}
-		} else if open || (can && !asking) {
+		} else if open || can {
 			control = func() {
 				ui.Row(c.Key("mempacts:" + key)).Gap(t.S2).Children(func() {
 					if open {
@@ -295,9 +240,11 @@ func (a *App) memPluginRows(c *ui.Context) {
 							a.OpenTask(mem.LastTry.TaskID)
 						}
 					}
-					if can && !asking {
+					if can {
+						// D1089: one tap starts it; the row already says who, where and to which version.
 						if a.buttonFor(c, action, spoken(a.L, agent, a.deviceNameIn(dv), "Nowledge Mem"), btnSecondary, t.ControlSM, t.Surface) {
-							d.card.memAsk, d.card.mem = key, nil
+							d.card.mem = nil
+							a.installMem(dv.ID, h.Harness)
 						}
 					}
 				})
@@ -308,9 +255,6 @@ func (a *App) memPluginRows(c *ui.Context) {
 			// D569: why it can't be done from here, in one line; nothing claims 去更新.
 			a.textBlock(c, "mempcant:"+key, func() { a.note(c, a.L.T("memp.cant."+cant, a.deviceNameIn(dv))) })
 		}
-		if asking {
-			a.textBlock(c, "mempask:"+key, func() { a.memAskBlock(c, dv, h) })
-		}
 		if ans := d.card.mem; ans != nil && ans.Device == dv.ID && ans.Harness == h.Harness {
 			a.textBlock(c, "mempwhy:"+key, func() { a.reasonLine(c, a.memWhy(ans.Reason)) })
 		}
@@ -318,7 +262,7 @@ func (a *App) memPluginRows(c *ui.Context) {
 }
 
 // memPluginAction is the line's action in the coin detail: the button, or
-// the in-place ask once tapped, and why it didn't start. A computer that is
+// started by one tap (D1089), and why it didn't start. A computer that is
 // away shows the line alone.
 func (a *App) memPluginAction(c *ui.Context, dv *protocol.DeviceView, h protocol.DeviceHarness) {
 	if h.Mem == nil || !h.Installed {
@@ -340,22 +284,19 @@ func (a *App) memPluginAction(c *ui.Context, dv *protocol.DeviceView, h protocol
 	if !open && !can {
 		return
 	}
-	if can && d.card.memAsk == key {
-		a.memAskBlock(c, dv, h)
-	} else {
-		ui.Row(c.Key("memp:" + key)).Gap(t.S2).Children(func() {
-			if open {
-				if a.buttonFor(c, a.L.T("memp.last.open"), about, btnText, t.ControlSM, t.Surface) {
-					a.OpenTask(mem.LastTry.TaskID)
-				}
+	ui.Row(c.Key("memp:" + key)).Gap(t.S2).Children(func() {
+		if open {
+			if a.buttonFor(c, a.L.T("memp.last.open"), about, btnText, t.ControlSM, t.Surface) {
+				a.OpenTask(mem.LastTry.TaskID)
 			}
-			if can {
-				if a.buttonFor(c, action, about, btnSecondary, t.ControlSM, t.Surface) {
-					d.card.memAsk, d.card.mem = key, nil
-				}
+		}
+		if can {
+			if a.buttonFor(c, action, about, btnSecondary, t.ControlSM, t.Surface) {
+				d.card.mem = nil
+				a.installMem(dv.ID, h.Harness)
 			}
-		})
-	}
+		}
+	})
 	if ans := d.card.mem; ans != nil && ans.Device == dv.ID && ans.Harness == h.Harness {
 		a.reasonLine(c, a.memWhy(ans.Reason))
 	}

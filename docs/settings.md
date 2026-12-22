@@ -472,8 +472,8 @@ computer.
   says so. If Nowledge Mem can't be reached, the row says that, with **Try again**.
 - The same group also names any of your AI agents, on any of your computers, whose Nowledge Mem
   is worth a tap: **Claude Code on Mac mini**, "Nowledge Mem 0.7.34; 0.7.37 is out", with **Update**;
-  or "Nowledge Mem is in twice: 0.1.10 and 0.1.53", with **Keep one**. Each asks first what it will
-  do and where. **Update** then runs that agent's own plugin update commands on that computer and
+  or "Nowledge Mem is in twice: 0.1.10 and 0.1.53", with **Keep one**. One tap starts it: the row
+  already says which agent, on which computer, and to which version. **Update** runs that agent's own plugin update commands on that computer and
   checks the version it reached, usually in seconds; **Keep one** (and an update those commands
   couldn't finish) is a task on that computer, changing only that agent's own settings. From the
   tap until it is done the button reads **Updating…** and the line **Updating to 0.7.39…**, so a

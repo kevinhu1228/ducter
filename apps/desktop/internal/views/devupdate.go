@@ -28,7 +28,6 @@ type cardState struct {
 	answer      *protocol.ServerFrame // the last update_result that said no
 	asked       string                // the device an update was asked for
 	agent       *protocol.ServerFrame // the last agent_update_result that said no (D156)
-	memAsk      string                // "device:harness" whose 装上 / Install is being confirmed (D169)
 	mem         *protocol.ServerFrame // the last mem_plugin_result that said no (D169)
 	checking    bool                  // 现在检查 / Check now asked, no answer yet
 	restarted   string                // this Mac's worker whose 重启它 was tapped (D172)
@@ -94,7 +93,6 @@ func (a *App) drainDeviceResults() {
 			}
 		}
 	case "mem_plugin_result":
-		d.card.memAsk = ""
 		// D552: a no ends this window's busy at once; a yes keeps it until the devices frame carries the task.
 		if !res.OK {
 			delete(a.memSent, res.Device+":"+res.Harness)

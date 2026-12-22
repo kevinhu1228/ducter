@@ -93,7 +93,7 @@ func TestD569UpdateFromAnyComputer(t *testing.T) {
 			tt.Advance(150 * time.Millisecond)
 			tt.Frame()
 		}
-		need := L.T("need.memplug.on", "Claude Code", "haswell")
+		need := L.T("need.memplug.on.to", "Claude Code", "haswell", "0.7.38")
 		// D697: the head is the sentence alone; the row below carries the one 更新.
 		head, ok := tt.Find(need)
 		if !ok {
