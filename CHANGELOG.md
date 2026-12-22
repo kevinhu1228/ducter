@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.252 - 2026-12-22
+
+<!-- whats-new
+zh: 新视图「专注」：你置顶的任务并排摆开，随时接着聊
+en: New view, Focus: your pinned tasks side by side, ready to pick up
+-->
+
+**Tasks**
+- Focus is a third way to look at Tasks, beside Overview and List. It holds only what you pinned, in your order, and appears with your first pin.
+- A pinned group opens as up to three columns with tabs. Drag a tab to lay it out your way; your Mac, browser and phone open the same layout.
+- Every tab has its own message box, finished tasks too: type and the task carries on its own conversation.
+- + beside the tabs starts a new task in that group. Beside a task pinned alone, it makes a group of the two.
+- On the Mac, ⌘2 steps on through Overview, List and Focus, and ⌘1 steps back.
+
 ## 0.1.251 - 2026-12-22
 
 <!-- whats-new
