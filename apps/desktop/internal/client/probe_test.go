@@ -147,3 +147,56 @@ func TestAskJustAfterAnAnsweredOneStillProbes(t *testing.T) {
 		t.Fatalf("the second ask's probe was swallowed by the first (dials %d)", dials())
 	}
 }
+
+// D1098: a ping the old socket never answered says nothing about the new one. Its age was
+// taken for the home's slowest answer, so just after a reconnect a silent socket was waited
+// on for up to 45 s instead of ProbeWait.
+func TestAPingLostWithTheOldSocketDoesNotSlowTheNewOne(t *testing.T) {
+	slowSteady(t)
+	url, dials := probeHome(t, true, func(dial int, m string) bool { return dial == 1 && strings.Contains(m, "task_history") })
+	c := New(Options{URL: url, OnFrame: func(protocol.ServerFrame) {}})
+	run(t, c)
+	up := func(n int) bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return dials() == n && c.conn != nil && c.pings
+	}
+	if !waitFor(t, 3*time.Second, func() bool { return up(1) }) {
+		t.Fatal("never connected")
+	}
+	ask := map[string]any{"t": "task_history", "taskId": "x"}
+	if err := c.Send(ask); err != nil {
+		t.Fatal(err)
+	}
+	if !waitFor(t, 3*time.Second, func() bool { return up(2) }) {
+		t.Fatal("the silent socket was not dialled again")
+	}
+	if err := c.Send(ask); err != nil {
+		t.Fatal(err)
+	}
+	if !waitFor(t, time.Second, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.slowest > 0 && c.pingAt.IsZero() }) {
+		t.Fatal("no pong on the new socket")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.slowest > 100*time.Millisecond {
+		t.Fatalf("the home answers at once, yet its slowest answer is %v: the old socket's ping was counted", c.slowest)
+	}
+}
+
+// D1098: a slow window's line tells a silent link from frames that went first.
+func TestASlowWindowSaysWhy(t *testing.T) {
+	at := time.Now()
+	c := &Client{up: at.Add(-2 * time.Second), waits: map[string]*windowWait{"a": {at: at, last: at}, "b": {at: at, last: at}}}
+	c.tookLocked(100<<10, at.Add(time.Second))
+	c.tookLocked(20<<10, at.Add(9*time.Second))
+	if got, want := c.windowCame("a", 20<<10, at.Add(9*time.Second)), "task a: 9s on the socket (up 2s when asked): 100 KB came before its own 20 KB; longest silence 8s; slowest answer lately 0s"; got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	if got := c.windowCame("a", 1, at.Add(10*time.Second)); got != "" {
+		t.Fatalf("said twice: %s", got)
+	}
+	if got := c.windowCame("b", 1, at.Add(time.Second)); got != "" {
+		t.Fatalf("a quick window is not logged: %s", got)
+	}
+}
