@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.249 - 2026-12-22
+
+<!-- whats-new
+zh: 任务和 Auto 很多时，Ducter 更跟手
+en: Ducter stays snappier with many tasks and Autos running
+-->
+
+**Speed**
+- With many tasks and Autos running at once, Ducter no longer reads the same things over and over while it redraws, so it answers faster.
+
 ## 0.1.248 - 2026-12-22
 
 <!-- whats-new
