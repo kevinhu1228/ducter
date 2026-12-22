@@ -171,9 +171,9 @@ const W = {
     deadline: "等到最后也没等到：{reason}",
     wont: "没等到：「{reason}」，{unmet}。看看接下来怎么做。",
     // D483: a wait that ran out, or whose look can't be read, is handed back with what it saw.
-    ranOut: "没等到：「{reason}」到 {until} 还没成立，现在什么都没在等。{facts}\n接下来由你判断。先想清楚谁能让它成立：要是你自己能做，现在就做；要是只有用户能做或能定，现在就用 report_to_main 报 needs_input 问他，别再等。只有别人（评审、CI、对方回复）会让它成立、而且还值得等，才用 wait_for 重新设一个（给 untilISO；查看只读你需要的那部分，比如 gh api … --jq）；不用等了就接着做。",
+    ranOut: "没等到：「{reason}」到 {until} 还没成立，现在什么都没在等。{facts}\n接下来由你判断。先看这件事是不是已经结束，或者已经用别的办法办成了：是的话用 report_to_main 报 done，写明凭什么，别问用户。还没结束，再想清楚谁能让它成立：要是你自己能做，现在就做；要是只有用户能做或能定，现在就用 report_to_main 报 needs_input 问他，别再等。只有别人（评审、CI、对方回复）会让它成立、而且还值得等，才用 wait_for 重新设一个（给 untilISO；查看只读你需要的那部分，比如 gh api … --jq）；不用等了就接着做。",
     // D1065: the second wait in a row that ran out with nothing coming true: the person is asked.
-    ranOutAsk: "又没等到：「{reason}」到 {until} 还没成立，这已经是连着第 {n} 次等不到了，现在什么都没在等。{facts}\n别再设等待了：现在用 report_to_main 报 needs_input，问用户一个 blocking 的问题，说清你在等什么、为什么还没成立、谁能让它成立，让他选：接着等、换个做法，还是不等了。他回答之前，wait_for 不会再为这件事设等待。",
+    ranOutAsk: "又没等到：「{reason}」到 {until} 还没成立，这已经是连着第 {n} 次等不到了，现在什么都没在等。{facts}\n别再设等待了。先看一眼现在的情况：这件事要是已经结束，或者已经用别的办法办成了，用 report_to_main 报 done，写明凭什么，别问用户。还没结束，就用 report_to_main 报 needs_input，问用户一个 blocking 的问题，说清你在等什么、为什么还没成立、谁能让它成立，让他选：接着等、换个做法，还是不等了。他回答之前，wait_for 不会再为这件事设等待。",
     cantTell: "没等到：「{reason}」，这次查看判断不了：{why}。现在什么都没在等。{facts}\n接下来由你判断：自己看一眼现在的情况，需要的话用 wait_for 换一个读得出来的查看（只读你需要的那部分，比如 gh api … --jq），或者接着做。",
     facts: "查看：{check}。最近几次看到：{looks}。",
     // D429: a task in rounds: a round's end is progress, never done (Ducter brings the next one).
@@ -196,8 +196,8 @@ const W = {
     overSeen: 'The wait is over: "{reason}" ({seen}). Carry on.',
     deadline: "Waited until the deadline: {reason}",
     wont: 'This won\'t happen: "{reason}": {unmet}. Decide what to do next.',
-    ranOut: 'The wait ran out: "{reason}" still didn\'t hold at {until}, and nothing is waiting now. {facts}\nDecide what is next. First ask who can make it true: if you can, do it now; if only the user can do or decide it, ask them now with report_to_main needs_input instead of waiting. Only when someone else (a reviewer, CI, a reply) makes it true and it is still worth waiting for, call wait_for again (with untilISO, and a look that reads only what you need, e.g. gh api … --jq); if not, carry on.',
-    ranOutAsk: 'The wait ran out again: "{reason}" still didn\'t hold at {until}, the {n}th wait in a row that came to nothing, and nothing is waiting now. {facts}\nDon\'t wait again: ask the user now with report_to_main needs_input, one blocking question that says what you wait for, why it hasn\'t happened and who can make it happen, with their choices: keep waiting, another way, or stop. Until they answer, wait_for won\'t set another wait for it.',
+    ranOut: 'The wait ran out: "{reason}" still didn\'t hold at {until}, and nothing is waiting now. {facts}\nDecide what is next. First look at how things stand: if the work is already over or came about another way, report_to_main done, saying what shows it, and don\'t ask the user. If it isn\'t, ask who can make it true: if you can, do it now; if only the user can do or decide it, ask them now with report_to_main needs_input instead of waiting. Only when someone else (a reviewer, CI, a reply) makes it true and it is still worth waiting for, call wait_for again (with untilISO, and a look that reads only what you need, e.g. gh api … --jq); if not, carry on.',
+    ranOutAsk: 'The wait ran out again: "{reason}" still didn\'t hold at {until}, the {n}th wait in a row that came to nothing, and nothing is waiting now. {facts}\nDon\'t wait again. Look at how things stand first: if the work is already over or came about another way, report_to_main done, saying what shows it, and don\'t ask the user. If it isn\'t, ask the user now with report_to_main needs_input, one blocking question that says what you wait for, why it hasn\'t happened and who can make it happen, with their choices: keep waiting, another way, or stop. Until they answer, wait_for won\'t set another wait for it.',
     cantTell: 'The wait ended: "{reason}": its look can\'t tell: {why}. Nothing is waiting now. {facts}\nDecide what is next: look at it yourself now, and if you still need to wait, call wait_for with a look that can be read (only what you need, e.g. gh api … --jq), or carry on.',
     facts: "Its look: {check}. Its latest looks saw: {looks}.",
     round: "This is one round of your rounds: when it is done, report_to_main with state progress. If the whole thing is really over, report done and say in your first line what shows it. Ducter wakes you for the next one.",
@@ -645,7 +645,7 @@ export function createWork(o: WorkOptions): Work {
 
   /**
    * D1065: this task's waits that ran out in a row: counted back to the last wait that came true or
-   * the last card it raised (asking the person resets it; their answer decides what comes next).
+   * the last card it raised (asking the person resets it; their answer decides what comes next), or its last done report.
    */
   const ranOutStreak = (taskId: string): number => {
     // The person's own words to the task (or the partner's, carrying them in the conversation) also answer it.
@@ -653,9 +653,11 @@ export function createWork(o: WorkOptions): Work {
       const b = e.body as Bodies["task_event"];
       return b.role === "user" && (b.from === "user" || b.conversation === true);
     })?.seq ?? 0;
+    // D1096: a done report settles the work: a wait left over from before it is no stuck wait.
+    const finished = log.read({ stream: `task:${taskId}`, kinds: ["report"], limit: 200 }).reverse().find((e) => (e.body as Bodies["report"]).state === "done")?.seq ?? 0;
     let n = 0;
     for (const e of log.read({ stream: "channel", kinds: ["waiter", "decision"], limit: 4000 }).reverse()) {
-      if (e.seq <= said) break;
+      if (e.seq <= Math.max(said, finished)) break;
       const b = e.body as { taskId?: string; state?: string; cantTell?: string };
       if (b.taskId !== taskId) continue;
       if (e.kind === "decision") break;

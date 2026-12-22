@@ -541,3 +541,28 @@ test("a job of the partner's that takes up a task moves its card under the messa
   report(log, "w1", { state: "progress", summary: "在改" });
   expect(subjects.cardOf("w1")?.msgSeq).toBe(m2.seq);
 });
+
+// D1096 (hel, 2026-12-20): a release asked for in a Slack thread opened under the person's latest
+// message, which was about a letter; two days later its card said "You said: ..." with those words.
+test("a task a Slack thread handed in never hangs under the person's latest message; one the partner took up does", () => {
+  const { log, handoffs, subjects, msg } = setup();
+  const give = (id: string, thread: string) => {
+    openTask(log, id, "Siwei 在 #release：发 0.10.143");
+    expect(subjects.cardOf(id)?.msgSeq).toBe(msg.seq); // the hand-off isn't known yet
+    const h: HandoffBody = { handoffId: `h_${id}`, key: `bound:${thread}|helper:rel`, from: { agent: "Slack #release", name: "Siwei", binding: thread }, to: { helper: "rel", name: "rel" }, item: { kind: "text", ref: thread, title: "发 0.10.143" }, said: "发 0.10.143", state: "taken", taskId: id, givenAt: AT, at: AT };
+    handoffs.push(h);
+    log.append({ stream: "channel", origin: "system", kind: "handoff", body: h });
+    return h;
+  };
+  const h = give("rel1", "slack:C1/1.1");
+  expect(subjects.cardOf("rel1")?.msgSeq).toBe(0);
+  report(log, "rel1", { state: "progress", summary: "RC1 在构建" });
+  expect(subjects.cardOf("rel1")?.msgSeq).toBe(0);
+  // The person asks about it in the conversation and the partner takes it up: it is under that message.
+  const m2 = log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "0.10.143 发得怎么样了？接着推。" } });
+  log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId: "j9", text: "接着推", replyTo: m2.seq } });
+  log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId: "j9", text: "发 0.10.143", state: "running", taskId: "rel1" } });
+  expect(subjects.cardOf("rel1")?.msgSeq).toBe(m2.seq);
+  log.append({ stream: "channel", origin: "system", kind: "handoff", body: { ...h, state: "done" } });
+  expect(subjects.cardOf("rel1")?.msgSeq).toBe(m2.seq);
+});
