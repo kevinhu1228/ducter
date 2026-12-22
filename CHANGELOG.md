@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.253 - 2026-12-22
+
+<!-- whats-new
+zh: 打开文件快多了：在这台 Mac 上的文件点开就到
+en: Files open much faster: one that is on this Mac opens at once
+-->
+
+**Files**
+- On the Mac, a file a task made on this Mac opens straight from its disk, even when your Ducter lives on another computer. A folder opens in Finder.
+- A file you opened before opens from this Mac's own copy, after a restart too.
+- A file on another computer is sent once, and smaller. Small files a message links to are fetched before you tap them.
+- Opening a big file on the Mac shows how much has arrived.
+- Fixed: a link to a picture could open a different picture.
+
 ## 0.1.252 - 2026-12-22
 
 <!-- whats-new
