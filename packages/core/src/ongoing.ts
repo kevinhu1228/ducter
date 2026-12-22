@@ -118,7 +118,20 @@ export function createOngoing(o: {
     });
   }
 
+  /** One render pass asks for the same task's runs many times at one Log head: read once per head
+   *  (hel 2026-12-22: 12% of the home's CPU was this read, repeated per sheet). */
+  let runsAt = -1;
+  const runsMemo = new Map<string, OngoingRun[]>();
   function taskRuns(taskId: string): OngoingRun[] {
+    const head = o.log.head();
+    if (head !== runsAt) (runsAt = head), runsMemo.clear();
+    const hit = runsMemo.get(taskId);
+    if (hit) return hit.map((r) => ({ ...r }));
+    const runs = readRuns(taskId);
+    runsMemo.set(taskId, runs);
+    return runs.map((r) => ({ ...r }));
+  }
+  function readRuns(taskId: string): OngoingRun[] {
     const out: OngoingRun[] = [];
     for (const e of o.log.read({ stream: `task:${taskId}`, kinds: ["waiter_look", "report"], limit: 400 })) {
       if (e.kind === "waiter_look") {

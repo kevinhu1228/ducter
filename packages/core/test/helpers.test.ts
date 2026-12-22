@@ -200,3 +200,18 @@ test("D1017: a helper is found by the inbox a channel feeds: its name, else its 
   expect(h.helpers.byInbox("Access requests")?.name).toBe("Access requests");
   expect(h.helpers.byInbox("expenses")).toBeUndefined();
 });
+
+describe("hel 2026-12-22: lookups copy only what they find", () => {
+  test("byName, byInbox and get hand out a copy: changing it never changes the kept list", () => {
+    const h = home();
+    const made = h.helpers.make({ name: "PR babysitter", about: "PRs", brief: "never merge" });
+    expect(made.ok).toBe(true);
+    const a = h.helpers.byName("PR babysitter")!;
+    a.name = "changed";
+    expect(h.helpers.byName("PR babysitter")?.name).toBe("PR babysitter");
+    const b = h.helpers.get(a.id)!;
+    b.about = "changed";
+    expect(h.helpers.get(a.id)?.about).toBe("PRs");
+    expect(h.helpers.list()[0]!.about).toBe("PRs");
+  });
+});
