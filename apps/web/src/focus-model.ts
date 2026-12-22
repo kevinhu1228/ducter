@@ -20,11 +20,14 @@ export interface Joining {
 
 export const groupTasks = (g: TaskGroupView): string[] => g.members.flatMap((m) => ("taskId" in m ? [m.taskId] : []));
 
+/** Two tasks on their way to a group of their own (a new one beside a task pinned alone); group: it has come. */
+export type Pair = { ids: [string, string]; group?: string };
+
 /** The pinned tasks and groups as desks, in the person's order; an empty group is none yet. */
-export function desksOf(sv: Pick<SidebarView, "pins" | "layouts">, groups: TaskGroupView[], joining?: Joining): Desk[] {
+export function desksOf(sv: Pick<SidebarView, "pins" | "layouts">, groups: TaskGroupView[], joining?: Joining, pair?: Pair): Desk[] {
   const out: Desk[] = [];
   for (const p of sv.pins) {
-    if (p.kind === "task") out.push({ key: `task:${p.id}`, cols: [[p.id]] });
+    if (p.kind === "task") out.push({ key: `task:${p.id}`, cols: pair?.ids[0] === p.id ? [[p.id], [pair.ids[1]]] : [[p.id]] });
     if (p.kind !== "group") continue;
     const g = groups.find((x) => x.id === p.id);
     if (!g) continue;

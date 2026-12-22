@@ -11,7 +11,7 @@ import { A } from "./app.ts";
 import { FullTop } from "./board.tsx";
 import { columnsAt } from "./beside.ts";
 import { IconBtn, MoreButton, NavBtn, PlusMark, Seg } from "./controls.tsx";
-import { deskOf, desksOf, looksOf, moveTab, neighbour, shownCols, type BoardLook, type Desk, type Joining, type TabTo } from "./focus-model.ts";
+import { deskOf, desksOf, looksOf, moveTab, neighbour, shownCols, type BoardLook, type Desk, type Joining, type Pair, type TabTo } from "./focus-model.ts";
 import { keyHint } from "./keys-label.ts";
 import { Menu, MenuItem } from "./menu.tsx";
 import { L, projectStart } from "./onhand.tsx";
@@ -33,7 +33,7 @@ const KEY = "ducter.focus.v1";
 const TIP = "ducter.focus.tip";
 const RECENT = 60;
 /** last: the desk in front. recent: the tasks looked at in Focus, newest last (each column's front tab). */
-const F: { last: string; recent: string[]; joining?: Joining; pair?: { ids: [string, string]; name: string } } = { last: "", recent: [] };
+const F: { last: string; recent: string[]; joining?: Joining; pair?: Pair } = { last: "", recent: [] };
 try {
   const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as { last?: unknown; recent?: unknown };
   if (typeof v.last === "string") F.last = v.last;
@@ -50,7 +50,8 @@ export function desks(): Desk[] {
   for (const [g, cols] of asked) if (JSON.stringify(sv.layouts?.[g]) === JSON.stringify(cols)) asked.delete(g);
   const groups = A.S.onHand?.groups ?? [];
   if (F.joining && groups.find((g) => g.id === F.joining!.groupId)?.members.some((m) => "taskId" in m && m.taskId === F.joining!.id)) F.joining = undefined;
-  return desksOf(asked.size ? { ...sv, layouts: { ...sv.layouts, ...Object.fromEntries(asked) } } : sv, groups, F.joining);
+  if (F.pair?.group && sv.pins.some((p) => p.kind === "group" && p.id === F.pair!.group)) F.pair = undefined;
+  return desksOf(asked.size ? { ...sv, layouts: { ...sv.layouts, ...Object.fromEntries(asked) } } : sv, groups, F.joining, F.pair);
 }
 /** 专注 is offered from the first pinned task or group, before eight tasks too. */
 export const focusOffered = () => desks().length > 0;
@@ -143,7 +144,7 @@ function layout(groupId: string, cols: string[][]) {
   A.changed();
 }
 /** The home said no to a sidebar change: the desk goes back to how the home has it. */
-A.focusRefused = () => asked.clear();
+A.focusRefused = () => (asked.clear(), (F.pair = undefined));
 
 function place(desk: Desk, id: string, to: TabTo) {
   if (!desk.group) return;
@@ -178,7 +179,9 @@ A.focusJoin = (id, key, after) => {
   const first = d.cols[0]![0]!;
   const x = A.S.tasks.get(first);
   const name = cutAtWord(shortTitle(x ? title(x) : ""), 40) || t("onhand.focus");
-  F.pair = { ids: [first, id], name };
+  const pair: Pair = (F.pair = { ids: [first, id] });
+  // The two stand side by side at once; if no group comes of it, the pinned one stands alone again.
+  setTimeout(() => F.pair === pair && !pair.group && ((F.pair = undefined), A.changed()), 15_000);
   A.send({ t: "task_group", op: "make", taskIds: [first, id], name });
 };
 
@@ -197,10 +200,10 @@ A.focusBeside = (id) => {
 /** The group two tasks just made has arrived: it takes the pinned task's place, each a column. */
 function settlePair() {
   const p = F.pair;
-  if (!p) return;
+  if (!p || p.group) return;
   const g = (A.S.onHand?.groups ?? []).find((x) => p.ids.every((id) => x.members.some((m) => "taskId" in m && m.taskId === id)));
   if (!g) return;
-  F.pair = undefined;
+  p.group = g.id; // drawn as the two until the home has pinned the group
   const [first, second] = p.ids;
   const at = { kind: "task" as const, id: first };
   sidebar({ op: "pin", ref: { kind: "group", id: g.id }, before: at });

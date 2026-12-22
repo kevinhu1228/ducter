@@ -22,6 +22,11 @@ test("a task just opened in a group stands there before the home says so", () =>
   expect(ds[0]!.cols).toEqual([["a"], ["new"]]);
 });
 
+test("a new task beside one pinned alone stands beside it at once, before a group of the two has come", () => {
+  const ds = desksOf({ pins: [...pins] }, [g("talk", ["a"])], undefined, { ids: ["solo", "new"] });
+  expect(deskOf(ds, "new")).toEqual({ key: "task:solo", cols: [["solo"], ["new"]] });
+});
+
 test("a task pinned alone and in a pinned group stays on the desk in front", () => {
   const ds = desksOf({ pins: [{ kind: "task", id: "a" }, { kind: "group", id: "talk" }] }, [g("talk", ["a", "b"])]);
   expect(deskOf(ds, "a")?.key).toBe("group:talk");
