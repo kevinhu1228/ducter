@@ -63,7 +63,27 @@ export function readMemCredential(env: Record<string, string | undefined> = proc
  * the agent routes that start Mem's own jobs, and every DELETE. A leading /api is the same path.
  */
 const DATA = new Set(["health", "capabilities", "memories", "threads", "context", "agent", "agents", "agent-profiles", "agent-sessions", "agent_context", "spaces", "rules", "feed", "fs", "resources", "search", "search-index", "artifacts", "sources", "skills", "entities", "labels", "communities", "graph", "wiki", "ask", "mailbox", "bridge", "collaboration", "working-memory"]);
-const AGENT_JOBS = /^\/agent\/(trigger|tools|skill-builder|ontology-builder|ai-now)(\/|$)/;
+const AGENT_JOBS = /^\/agent\/(trigger|tools|skill-builder|ontology-builder|ai-now)(\/|$)/i;
+/**
+ * D1097: the path the rules read, with its escapes decoded once, so `/agent/%74rigger` is judged as
+ * the `/agent/trigger` a server or a proxy before it may take it for. undefined (refused) when it
+ * could mean one route here and another there: an empty segment (`//`), a backslash, a control
+ * character, a malformed or doubled escape, or a `.` or `..` segment once decoded (`%2e%2e%2f`; a
+ * plain `%2e%2e/` is already resolved by URL). An escaped slash is read as a slash, and a run of them
+ * as one, so an id that holds a URI still passes under a data route and never opens another.
+ */
+export function plainPath(rest: string): string | undefined {
+  if (!rest.startsWith("/") || rest.includes("//")) return undefined;
+  let p: string;
+  try {
+    p = decodeURIComponent(rest);
+  } catch {
+    return undefined;
+  }
+  if (/[\\\u0000-\u001f\u007f]|%[0-9a-f]{2}/i.test(p)) return undefined;
+  p = p.replace(/\/{2,}/g, "/");
+  return p.split("/").some((x) => x === "." || x === "..") ? undefined : p;
+}
 /**
  * D918: Mem's library (/sources) is read-only for a task: it finds and reads what the
  * person's agents made, and never writes there (Ducter keeps what a task shows, mem-files.ts). Reads
@@ -73,8 +93,8 @@ const AGENT_JOBS = /^\/agent\/(trigger|tools|skill-builder|ontology-builder|ai-n
 // POST /sources/download/plan, then POST /sources/download with the same source_ids for the file.
 const LIBRARY_READS = /^\/sources\/(search|discover|download\/plan|download)\/?$/;
 export function dataPath(rest: string, method = "GET"): boolean {
-  const p = rest.replace(/^\/api(?=\/)/, "");
-  if (p.includes("..") || AGENT_JOBS.test(p)) return false;
+  const p = plainPath(rest)?.replace(/^\/api(?=\/)/, "");
+  if (p === undefined || p.includes("..") || AGENT_JOBS.test(p)) return false;
   const first = p.split("/")[1] ?? "";
   if (first === "sources" && method !== "GET" && method !== "HEAD" && !(method === "POST" && LIBRARY_READS.test(p))) return false;
   return DATA.has(first);
@@ -286,7 +306,8 @@ export function createMemRelay(o: MemRelayOptions): MemRelay {
       const taskId = key ? verify(key) : undefined;
       if (!taskId) return deny(401, "unauthorized");
       const rest = url.pathname.slice(4) || "/";
-      // D932: an Auto's task reaches its own records folder, and only it.
+      // D932: an Auto's task reaches its own records folder, and only it. These calls and whoami match
+      // the path as sent; written any other way they fall to dataPath, which refuses them (D1097).
       const rec = req.method === "DELETE" ? undefined : recordsCall(req.method, rest);
       const own = rec && (rec.kind === "folders" || !o.recordsListOnly?.(taskId)) ? o.recordsFolder?.(taskId)?.toLowerCase() : undefined;
       if (rec ? !own : req.method === "DELETE" || !(dataPath(rest, req.method) || whoamiCall(req.method, rest))) return deny(403, "not for tasks");

@@ -1047,6 +1047,9 @@ the consumer whose sign-in expired. The fresh user never meets it (no Mem, nothi
   (再看一次, no paste box), an expired sign-in (the box), or too old (更新 by `uv tool upgrade
   nmem-cli` when ours, else how).
 
+**The path is read as what it says (D1097):** the relay's rules judge a path decoded once, and refuse one
+that could mean two routes (`//`, an escaped `../`, a doubled escape); what passes goes on as it came.
+
 ## Mem on a computer for tasks (D366, built 2026-11-18; re-scoped by D393)
 
 **D393:** while the home carries Mem, tasks there need none of this. The row then says, as its title and one line
