@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.250 - 2026-12-22
+
+<!-- whats-new
+zh: 设置页打开更快，Ducter 也更跟手
+en: Settings opens faster and Ducter stays snappier
+-->
+
+**Speed**
+- When Nowledge Mem is installed as a large program, Ducter no longer reads the whole of it each time Settings looks at Memory, so the home answers faster.
+
 ## 0.1.249 - 2026-12-22
 
 <!-- whats-new
