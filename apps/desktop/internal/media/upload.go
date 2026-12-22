@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"strings"
 	"sync/atomic"
-	"time"
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
@@ -49,8 +48,7 @@ func (h Home) client() *http.Client {
 	if h.HTTP != nil {
 		return h.HTTP
 	}
-	// A 50 MB file over a slow link takes its time (D259).
-	return &http.Client{Timeout: 10 * time.Minute}
+	return shared // D1093: one pool, kept open long (warm.go)
 }
 
 // URL is a ref's path on this home.

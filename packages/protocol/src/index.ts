@@ -2860,7 +2860,7 @@ export type ServerFrame =
   | { t: "task_bulk_undone"; batchId: string; ok: boolean; undone: number; message?: string }
   | { t: "folder_changes"; taskId: string; changes: FolderChanges | null }
   | ({ t: "wb"; id: string; taskId: string } & ({ ok: true; answer: import("./workbench.ts").WbAnswer } | { ok: false; error: import("./workbench.ts").WbError; message?: string }))
-  | ({ t: "file_open"; id: string } & ({ ok: true; file: MediaRef } | { ok: false; error: import("./media.ts").FileOpenError; message?: string }))
+  | ({ t: "file_open"; id: string } & ({ ok: true; file: MediaRef; /** D1093: the whole file, base64, when it is at most FILE_INLINE_MAX: the viewer opens without a second fetch. */ inline?: string } | { ok: false; error: import("./media.ts").FileOpenError; message?: string }))
   // D566: the answer to mem_file_save (same id): kept (the settings frame's mem.files says so from
   // then on), or why not, in Mem's own words.
   | ({ t: "mem_file_save"; id: string; media: string } & ({ ok: true; saved: MemFileSaved } | { ok: false; why: MemFileWhy; message?: string; shared?: MemFileShared }))

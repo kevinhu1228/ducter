@@ -1,6 +1,7 @@
 package views
 
 import (
+	"encoding/base64"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -194,5 +195,49 @@ func TestFileLinkShots(t *testing.T) {
 			app.fileView.open = false
 			tt.Frame()
 		}
+	}
+}
+
+// D1093: a small file comes whole with its answer and is read with no fetch; the same link opens
+// its last copy at once, a changed file replaces it, a computer away leaves it, a gone file says so.
+func TestLinkedFileInlineAndAgain(t *testing.T) {
+	app, sent, h := linkApp(t, i18n.ZH)
+	inline := func(words string) (*protocol.MediaRef, string) {
+		ref := h.fileRef([]byte(words), "text/markdown", "review.md")
+		return &ref, base64.StdEncoding.EncodeToString([]byte(words))
+	}
+	last := func() string { a := fileAsks(sent); return a[len(a)-1].ID }
+	one, b1 := inline("# One")
+	two, b2 := inline("# Two")
+	h.srv.Close() // nothing can be fetched: only what came along
+
+	app.OpenFileLink(linkPath, "t1")
+	app.Receive(protocol.ServerFrame{T: "file_open", ID: last(), OK: true, File: one, Inline: b1})
+	if fv := app.fileView; fv.loading || fv.failed || fv.text != "# One" {
+		t.Fatalf("the inline file: loading %v failed %v %q", fv.loading, fv.failed, fv.text)
+	}
+
+	app.fileView = nil
+	app.OpenFileLink(linkPath, "t1")
+	if fv := app.fileView; fv == nil || fv.link != "" || fv.loading || fv.text != "# One" {
+		t.Fatalf("the second open waited: %+v", fv)
+	}
+	app.Receive(protocol.ServerFrame{T: "file_open", ID: last(), OK: true, File: two, Inline: b2})
+	if app.fileView.text != "# Two" {
+		t.Fatalf("the newer copy: %q", app.fileView.text)
+	}
+
+	app.fileView = nil
+	app.OpenFileLink(linkPath, "t1")
+	app.Receive(protocol.ServerFrame{T: "file_open", ID: last(), WbError: "offline"})
+	if fv := app.fileView; fv.text != "# Two" || fv.linkErr != "" {
+		t.Fatalf("a computer away hid the copy: %+v", fv)
+	}
+
+	app.fileView = nil
+	app.OpenFileLink(linkPath, "t1")
+	app.Receive(protocol.ServerFrame{T: "file_open", ID: last(), WbError: "missing"})
+	if fv := app.fileView; fv.link != linkPath || fv.linkErr != "missing" {
+		t.Fatalf("a gone file: %+v", fv)
 	}
 }

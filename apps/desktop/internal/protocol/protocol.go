@@ -4137,6 +4137,8 @@ type ServerFrame struct {
 	// or why it couldn't (WbError: missing | outside | too_big | offline |
 	// unsupported | failed, and Message).
 	File *MediaRef `json:"file,omitempty"`
+	// D1093: the whole linked file, base64, when it is small (the viewer opens without a second fetch).
+	Inline string `json:"inline,omitempty"`
 	// devices: Your devices and abilities.
 	Devices []DeviceView `json:"devices,omitempty"`
 	Reach   *Reach       `json:"reach,omitempty"`

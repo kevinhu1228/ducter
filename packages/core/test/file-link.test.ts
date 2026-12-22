@@ -6,7 +6,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HarnessPort, HarnessSession } from "@ducter/protocol/src/internal.ts";
-import type { MediaRef, ServerFrame } from "@ducter/protocol";
+import { FILE_INLINE_MAX, type MediaRef, type ServerFrame } from "@ducter/protocol";
 import { createRunner } from "../../runner/src/index.ts";
 import { startCore, type Core } from "../src/core.ts";
 import { openTask, tempDir } from "./helpers.ts";
@@ -71,6 +71,8 @@ test("a link to a file in a task's scratch folder opens: the home keeps a copy a
   expect(a.ok).toBe(true);
   const file = (a as { file: MediaRef }).file;
   expect(file).toMatchObject({ name: "review-10419-restart-round59.md", type: "text/markdown", bytes: report.length, from: { taskId: "swj3zc4w" } });
+  // D1093: a small file rides whole in the answer: the viewer needs no second fetch.
+  expect(Buffer.from((a as { inline?: string }).inline ?? "", "base64").toString()).toBe(report);
   // The bytes come through the keyed media path the viewer already fetches from.
   const res = await fetch(`http://127.0.0.1:${core.port}/media/${file.id}?k=${file.k}`);
   expect(res.status).toBe(200);
@@ -129,4 +131,16 @@ test("a folder task's own files open; Ducter's data folder inside its folder nev
   const ok = await ask(join(folder, "notes.txt"));
   expect(ok.ok && (ok as { file: MediaRef }).file).toMatchObject({ name: "notes.txt", type: "text/plain", from: { taskId: "f1" } });
   expect(await ask(join(data, "keys.json"))).toMatchObject({ ok: false, error: "outside" });
+});
+
+test("a linked file over the inline limit comes as its ref alone (D1093)", async () => {
+  const { core, dir } = boot();
+  openTask(core.log, "swj3zc4w", "Review PR 10419");
+  const scratch = join(dir, "scratch", "swj3zc4w");
+  mkdirSync(scratch, { recursive: true });
+  writeFileSync(join(scratch, "big.txt"), "x".repeat(FILE_INLINE_MAX + 1));
+  const { ask } = await client(core);
+  const a = await ask(join(scratch, "big.txt"), "swj3zc4w");
+  expect(a.ok).toBe(true);
+  expect((a as { inline?: string }).inline).toBeUndefined();
 });

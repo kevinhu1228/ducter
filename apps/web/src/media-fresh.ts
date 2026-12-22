@@ -5,6 +5,7 @@
 // Nothing here ever puts a key anywhere but a fetch or an <img> of this page.
 import { keyStale, MEDIA_KEY, mediaPath } from "@ducter/protocol";
 import { A } from "./app.ts";
+import { heldFile } from "./filelink-ask.ts";
 
 const fresh = new Map<string, string>();
 const asked = new Map<string, number>();
@@ -49,6 +50,9 @@ export function gotKeys(keys: Record<string, string>) {
 
 /** fetch() for a ref: when the home says no (a key out of time), once more with a fresh key. */
 export async function mediaFetch(r: { id: string; k: string }, init?: RequestInit): Promise<Response> {
+  // D1093: a linked file that came whole with its answer is read from here, never fetched again.
+  const here = heldFile(r.id);
+  if (here) return new Response(here.slice(), { status: 200 });
   const res = await fetch(mediaUrl(r), init);
   if (res.status !== 404 && res.status !== 403) return res;
   await refreshKeys([r.id]);

@@ -99,6 +99,9 @@ type mediaState struct {
 	tileAt map[string]ui.Rect
 	// glimpses are the file cards' glimpses, per id (D286).
 	glimpses map[string]*glimpse
+	// linked is the file each link opened last (D1093), by task and path: a second open shows it at once
+	// while the home is asked again.
+	linked map[string]protocol.MediaRef
 	// filled stands in for this Mac's local prefs (D567: the kinds read
 	// filling the window) when there are none (tests).
 	filled map[string]bool
@@ -471,8 +474,13 @@ func (a *App) picture(path string) *pic {
 	var data []byte
 	var bmp *ui.Bitmap
 	var err error
+	held := a.rememberedPage(id) // D1093: a linked picture that came whole with its answer
 	a.later(func() {
-		data, err = home.Fetch(context.Background(), path)
+		if held != nil {
+			data = held
+		} else {
+			data, err = home.Fetch(context.Background(), path)
+		}
 		if err == nil {
 			img, derr := media.Decode(data)
 			if derr != nil {
