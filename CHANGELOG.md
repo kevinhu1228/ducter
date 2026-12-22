@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.256 - 2026-12-22
+
+<!-- whats-new
+zh: 一直在来回聊的任务会留在前面，随处都能置顶
+en: Work you keep going back to stays in front, and you can pin a task from anywhere
+-->
+
+**Tasks**
+- A task you keep answering stays under Still going between rounds, instead of leaving with the finished ones. Mark as finished ends it; Keep it going puts any task there.
+- Pin is in every task's menu, on the phone too. A pinned task keeps its place however long ago it finished.
+- Focus is always there beside Overview and List, and offers your recent tasks to pin while it is empty.
+- Find looks through every task, whatever project or filter is on, and shows matching past tasks right there.
+- Fixed: the outline of the row you are on was cut at its corners.
+
+**Connection**
+- Right after a Mac wakes or changes network, a connection that has gone quiet is replaced sooner.
+
 ## 0.1.255 - 2026-12-22
 
 <!-- whats-new
