@@ -109,6 +109,8 @@ export interface TaskRegistry {
   list(): TaskCard[];
   /** D1055: the tasks bound to a to-do (all bound ones without a ref), copied alone: never every card copied to find a few. */
   sourced?(ref?: string): TaskCard[];
+  /** D1093: every listed task's id and place, nothing else copied (a file link's owner looked up on each open). */
+  places?(): { taskId: string; place?: TaskCard["place"] }[];
   onHand(): OnHand;
   setState(taskId: string, attention: Attention, residency: Residency, reason?: string, cant?: import("./index.ts").CantStart, waitsFor?: string): void; // appends task_state
 }

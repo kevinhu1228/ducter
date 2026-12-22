@@ -26,6 +26,7 @@ func (a *App) askHistory(id string, before int64) {
 		limit = historyPage
 	}
 	a.S.HistoryAsked(id, limit)
+	a.warmMedia() // D1093: its files open on a connection already up
 	a.send(protocol.TaskHistoryReq{T: "task_history", TaskID: id, BeforeSeq: before, Limit: limit})
 }
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.251 - 2026-12-22
+
+<!-- whats-new
+zh: 点开文件更快，再点同一个文件马上就有
+en: Files open faster, and at once the second time
+-->
+
+**Speed**
+- A small file (a page, a picture, a note) now arrives with the first answer when you tap its link, instead of being fetched after it.
+- Tap a link you opened before and its last copy shows at once, while Ducter checks for a newer one.
+- On the Mac, the connection for files stays open longer, so opening one after a pause no longer waits for a new connection.
+
 ## 0.1.250 - 2026-12-22
 
 <!-- whats-new

@@ -103,6 +103,49 @@ describe("a tap opens the viewer through the home", () => {
     expect(A.fileView?.ref.id).toBe(REF.id);
   });
 
+  test("D1093: a small file's bytes come with the answer, and a second tap shows the last copy at once", async () => {
+    const { fv, app } = await boot();
+    const fresh = await import("../src/media-fresh.ts");
+    const path = "/root/.ducter/scratch/swj3zc4w/notes-d1093.md";
+    const words = "# Notes\n\nRound 60: passed.\n";
+    const ref: MediaRef = { ...REF, id: "b".repeat(64), bytes: words.length, name: "notes-d1093.md" };
+    A.route = { name: "task", id: "swj3zc4w" };
+    fv.openFileLink(path, "swj3zc4w");
+    const ask = sent.at(-1) as Extract<ClientFrame, { t: "file_open" }>;
+    app.onFileOpenFrame({ id: ask.id, ok: true, file: ref, inline: Buffer.from(words).toString("base64") });
+    await Bun.sleep(0);
+    expect(A.fileView?.ref.id).toBe(ref.id);
+    // The viewer reads the bytes that came along, never the network.
+    expect(await (await fresh.mediaFetch(ref)).text()).toBe(words);
+
+    // Closed and tapped again: the last copy shows at once, and the home is asked again behind it.
+    A.fileView = undefined;
+    const before = sent.length;
+    fv.openFileLink(path, "swj3zc4w");
+    expect(A.fileLink).toBeUndefined();
+    expect(A.fileView?.ref.id).toBe(ref.id);
+    const again = sent.at(-1) as Extract<ClientFrame, { t: "file_open" }>;
+    expect(sent.length).toBe(before + 1);
+    // The file changed on its computer: the newer copy replaces the shown one.
+    const newer: MediaRef = { ...ref, id: "c".repeat(64) };
+    app.onFileOpenFrame({ id: again.id, ok: true, file: newer });
+    await Bun.sleep(0);
+    expect(A.fileView?.ref.id).toBe(newer.id);
+    // A failed ask behind a shown copy leaves it shown.
+    fv.openFileLink(path, "swj3zc4w");
+    const third = sent.at(-1) as Extract<ClientFrame, { t: "file_open" }>;
+    app.onFileOpenFrame({ id: third.id, ok: false, error: "offline" });
+    await Bun.sleep(0);
+    expect(A.fileView?.ref.id).toBe(newer.id);
+    expect(A.fileLink).toBeUndefined();
+    // Gone from its computer: said, never the old copy as if it were still there.
+    fv.openFileLink(path, "swj3zc4w");
+    app.onFileOpenFrame({ id: (sent.at(-1) as Extract<ClientFrame, { t: "file_open" }>).id, ok: false, error: "missing" });
+    await Bun.sleep(0);
+    expect(A.fileView).toBeUndefined();
+    expect(A.fileLink).toMatchObject({ path, error: "missing" });
+  });
+
   test("every reason has its line in both languages, the same as the Mac's", () => {
     const mac = readFileSync(join(import.meta.dir, "../../desktop/internal/i18n/fileview.go"), "utf8");
     for (const why of ["missing", "outside", "too_big", "offline", "unsupported"]) {

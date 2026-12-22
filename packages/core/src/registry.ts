@@ -517,6 +517,11 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
       for (const c of cards.values()) if (c.source && (ref === undefined || c.source.ref === ref) && !hidden.has(c.taskId)) out.push(copy(c));
       return out;
     },
+    places: () => {
+      const out: { taskId: string; place?: TaskCard["place"] }[] = [];
+      for (const c of cards.values()) if (!hidden.has(c.taskId)) out.push({ taskId: c.taskId, ...(c.place ? { place: structuredClone(c.place) } : {}) });
+      return out;
+    },
     pendingDecisions: (id) => [...(pending.get(id) ?? [])],
     waiters: () => [...waiters.values()].map((w) => ({ ...w })),
     onHand(): OnHand {

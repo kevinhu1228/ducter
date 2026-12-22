@@ -40,6 +40,8 @@ export function openFile(m: MediaRef, el?: HTMLElement) {
 
 fileLinkSender((f) => A.send(f));
 let linkSeq = 0;
+/** D1093: the file each link opened last, by the task it was tapped in and its path. */
+const linkedLast = new Map<string, MediaRef>();
 
 /**
  * Opens the file a link names: the home reads it from the task's own folders on the computer it
@@ -49,11 +51,40 @@ let linkSeq = 0;
  */
 export function openFileLink(path: string, taskId?: string) {
   const n = ++linkSeq;
+  const key = `${taskId ?? ""}\u0000${path}`;
+  const last = linkedLast.get(key);
+  if (last) {
+    // D1093: the copy this link opened last shows at once; the home is asked again behind it, and
+    // a newer copy replaces it (a file's id is its contents). A computer away leaves the copy shown;
+    // a file gone or no longer Ducter's to open says so.
+    A.fileLink = undefined;
+    A.fileView = { ref: last };
+    A.changed();
+    askFile(path, taskId).then(
+      (ref) => {
+        linkedLast.set(key, ref);
+        if (linkSeq === n && ref.id !== last.id && A.fileView?.ref.id === last.id) {
+          A.fileView = { ref };
+          A.changed();
+        }
+      },
+      (e: { error?: FileOpenError; message?: string }) => {
+        if (e?.error !== "missing" && e?.error !== "outside" && e?.error !== "too_big") return;
+        linkedLast.delete(key);
+        if (linkSeq !== n || A.fileView?.ref.id !== last.id) return;
+        A.fileView = undefined;
+        A.fileLink = { path, n, ...(taskId ? { taskId } : {}), error: e.error };
+        A.changed();
+      },
+    );
+    return;
+  }
   A.fileView = undefined;
   A.fileLink = { path, n, ...(taskId ? { taskId } : {}) };
   A.changed();
   askFile(path, taskId).then(
     (ref) => {
+      linkedLast.set(key, ref);
       if (A.fileLink?.n !== n) return;
       A.fileLink = undefined;
       A.fileView = { ref };
