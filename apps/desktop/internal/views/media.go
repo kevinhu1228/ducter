@@ -117,6 +117,10 @@ type mediaState struct {
 	// kept are the pages (HTML files) read lately, newest first
 	// (D920, fileview.go rememberPage).
 	kept []keptPage
+	// here are the files opened from this Mac by id (D1094), and afterOpen what waits for the home
+	// to have one of them.
+	here      map[string]hereFile
+	afterOpen map[string]func(protocol.ServerFrame)
 }
 
 type keptPage struct {

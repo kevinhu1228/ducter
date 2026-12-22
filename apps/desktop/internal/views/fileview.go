@@ -26,8 +26,6 @@ import (
 	"fmt"
 	"log"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -104,6 +102,39 @@ type fileViewState struct {
 	// copy), and when the ask went (askedAt) and the file was asked for (fetchAt), for the slow log.
 	recheck          string
 	askedAt, fetchAt time.Time
+	// got is how much of a big file has come (D1094), said while it comes.
+	got int64
+}
+
+// sayGot hears how much of the file has come, for its Opening line: from
+// half a second on, five times a second at most.
+func (a *App) sayGot(fv *fileViewState, n int) func(int64) {
+	fv.got = 0
+	if a.Win == nil || fv.ref.Bytes < fileSayFrom {
+		return nil
+	}
+	next := time.Now().Add(500 * time.Millisecond)
+	return func(got int64) {
+		if now := time.Now(); now.After(next) {
+			next = now.Add(200 * time.Millisecond)
+			a.Win.Update(func() {
+				if fv.n == n && fv.loading {
+					fv.got = got
+				}
+			})
+		}
+	}
+}
+
+// fileSayFrom is the size from which Opening says how much has come.
+const fileSayFrom = 1 << 20
+
+// openingWords is Opening…, and for a big file how much of it is here.
+func (a *App) openingWords(fv *fileViewState) string {
+	if fv.got > 0 && fv.ref.Bytes > 0 {
+		return a.L.T("file.loading.of", protocol.SizeWords(min(fv.got, fv.ref.Bytes)), protocol.SizeWords(fv.ref.Bytes))
+	}
+	return a.L.T("file.loading")
 }
 
 // fileKind is the view a file opens in on the Mac: an SVG is its source
@@ -147,14 +178,12 @@ var fileLinkSeq int
 // didn't open (a home too old to know file_open never answers).
 var fileLinkWait = 60 * time.Second
 
-// OpenFileLink opens the file a link names (D356). On this Mac, with the
-// Ducter here, the path is a file here: it opens as a file link always has.
-// Otherwise it is the home's (or a worker's) path: the home reads it from
+// OpenFileLink opens the file a link names (D356). A file on this Mac opens
+// from this Mac (D1094, filehere.go). Otherwise it is the home's (or a worker's) path: the home reads it from
 // the task's own folders and keeps a copy, and the viewer opens on that,
 // saying Opening… until then and, when it can't, the one line why.
 func (a *App) OpenFileLink(path, taskID string) {
-	if (a.onThisMachine() || a.inTaskFolderHere(path, taskID)) && a.localFile(path) {
-		a.openLink("file://" + (&url.URL{Path: path}).EscapedPath())
+	if real := a.fileHere(path, taskID); real != "" && a.openHere(real, path, taskID) {
 		return
 	}
 	if ref, ok := a.med().linked[linkKey(taskID, path)]; ok && a.rememberedPage(ref.ID) != nil && !ref.IsImage() {
@@ -181,29 +210,7 @@ func (a *App) warmMedia() {
 	}
 }
 
-// inTaskFolderHere (D1083): path is inside the task's working copy and that copy is on this Mac
-// (its worker here, the home elsewhere), so it is this Mac's file: it opens here, never through the home.
-func (a *App) inTaskFolderHere(path, taskID string) bool {
-	root := a.wbLocalRoot(taskID)
-	if root == "" || !filepath.IsAbs(path) {
-		return false
-	}
-	r, err := filepath.EvalSymlinks(path)
-	return err == nil && strings.HasPrefix(r, root+string(filepath.Separator))
-}
-
-// localFile: path names a file on this Mac (~ is this Mac's home).
-func (a *App) localFile(path string) bool {
-	if strings.HasPrefix(path, "~/") {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return false
-		}
-		path = filepath.Join(home, path[2:])
-	}
-	st, err := os.Stat(path)
-	return err == nil && !st.IsDir()
-}
+func escapedPath(p string) string { return (&url.URL{Path: p}).EscapedPath() }
 
 // askFileLink sends (or sends again) the ask for the linked file.
 func (a *App) askFileLink(fv *fileViewState) {
@@ -229,6 +236,11 @@ func (a *App) askFileLink(fv *fileViewState) {
 
 // fileOpenFrame is the home's answer to a file_open ask (Applied hands it here).
 func (a *App) fileOpenFrame(f protocol.ServerFrame) {
+	if fn := a.med().afterOpen[f.ID]; fn != nil {
+		delete(a.med().afterOpen, f.ID)
+		fn(f)
+		return
+	}
 	fv := a.fileView
 	if fv == nil || (fv.link == "" && fv.recheck == "") || fv.linkID != f.ID {
 		return
@@ -263,13 +275,7 @@ func (a *App) fileOpenFrame(f protocol.ServerFrame) {
 			}
 			return
 		}
-		fv.ref, fv.link, fv.loading = *f.File, "", false
-		if fv.ref.IsImage() {
-			a.fileView = nil
-			a.OpenViewer("conv", fv.ref.ID)
-			return
-		}
-		a.loadFile(fv)
+		a.showLinked(fv, *f.File)
 		return
 	}
 	if path := fv.recheck; path != "" {
@@ -385,13 +391,19 @@ func (a *App) loadFile(fv *fileViewState) {
 		}
 	}
 	fv.fetchAt = time.Now()
+	read := a.fetchRef(fv.ref, a.sayGot(fv, n))
+	known, made := a.fileOnMac(fv.ref), fv.ref
 	work := func() {
 		if kept != nil {
 			data = kept
 			return
 		}
 		if page { // #395: the page needs all of it; its source shows the first part
-			data, err = home.Fetch(context.Background(), fv.ref.Path())
+			data, err = read(context.Background())
+			return
+		}
+		if data = readAs(known, made); data != nil {
+			data = data[:min(len(data), protocol.FileViewBytes)]
 			return
 		}
 		data, err = home.FetchHead(context.Background(), fv.ref.Path(), protocol.FileViewBytes)
@@ -544,12 +556,13 @@ func (a *App) loadPDF(fv *fileViewState) {
 	fv.n++
 	n := fv.n
 	fv.loading, fv.failed, fv.pdfFailed = true, false, false
-	home := a.Media.Home()
+	fv.fetchAt = time.Now()
+	read := a.fetchRef(fv.ref, a.sayGot(fv, n))
 	var doc *media.PDF
 	var err error
 	a.later(func() {
 		var data []byte
-		if data, err = home.Fetch(context.Background(), fv.ref.Path()); err == nil {
+		if data, err = read(context.Background()); err == nil {
 			doc, err = media.OpenPDF(data)
 		}
 	}, func() {
@@ -596,10 +609,10 @@ func (a *App) fileBytes(ref protocol.MediaRef, done func([]byte)) {
 	if a.Media == nil {
 		return
 	}
-	home := a.Media.Home()
+	read := a.fetchRef(ref, nil)
 	var data []byte
 	var err error
-	a.later(func() { data, err = home.Fetch(context.Background(), ref.Path()) }, func() {
+	a.later(func() { data, err = read(context.Background()) }, func() {
 		if err != nil {
 			a.toast(a.L.T("file.failed"))
 			return
@@ -831,9 +844,9 @@ func (a *App) fileBody(c *ui.Context, fv *fileViewState, kind string) {
 			}
 		})
 		return
-	case fv.loading && !fv.pageShown() && fv.text == "": // a page's paper shows at once, its web view starting; a text's start the card fetched, at once
+	case fv.loading && (!fv.pageShown() || fv.got > 0) && fv.text == "": // a page's paper shows at once, its web view starting; a text's start the card fetched, at once
 		ui.Column(c.Key("fv-loading")).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			uiText(c, a.L.T("file.loading")).FontSize(t.SM).TextColor(t.InkMuted)
+			uiText(c, a.openingWords(fv)).FontSize(t.SM).TextColor(t.InkMuted)
 		})
 		return
 	}

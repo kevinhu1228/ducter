@@ -21,6 +21,8 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { ANY_FILE, EXT_OF, FILE_TYPES, MEDIA_KEY, MEDIA_LIMITS, PAGE_LINK_JS, TEXT_EXTS, isImageType, pageDoc, pageHeaders, type MediaRef } from "@ducter/protocol";
 
 export interface Sniffed {
@@ -206,6 +208,18 @@ export interface MediaStoreOptions {
 }
 
 const HOUR = 3600_000;
+
+const gz = promisify(gzip);
+/** D1094: text this long goes gzipped to a client that reads it (a 10 MB page with pictures in it is 45% less, over a slow link half the wait). */
+const SQUEEZE_MIN = 16 * 1024;
+const takesGzip = (req: Request) => req.method === "GET" && !req.headers.has("range") && /\bgzip\b/.test(req.headers.get("accept-encoding") ?? "");
+const squeezes = (req: Request, m: Meta) => m.bytes >= SQUEEZE_MIN && takesGzip(req) && (/^text\/|^application\/json$/.test(m.type) || m.type === "image/svg+xml");
+/** Off the loop (zlib's own threads): nothing else on the home waits for it. */
+async function squeezed(req: Request, body: Uint8Array | string | null, headers: Record<string, string>): Promise<Response> {
+  if (body === null || body.length < SQUEEZE_MIN || !takesGzip(req)) return new Response(typeof body === "string" || body === null ? body : new Uint8Array(body), { headers });
+  const z = await gz(body);
+  return new Response(new Uint8Array(z), { headers: { ...headers, "content-encoding": "gzip", vary: "accept-encoding" } });
+}
 
 export function createMediaStore(dataDir: string, opts: MediaStoreOptions = {}): MediaStore {
   const now = opts.now ?? Date.now;
@@ -432,7 +446,7 @@ export function createMediaStore(dataDir: string, opts: MediaStoreOptions = {}):
         const etag = `"${id.slice(0, 32)}-page-${PAGE_TAG}"`;
         const ph = { ...pageHeaders(), etag };
         if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: ph });
-        return new Response(req.method === "HEAD" ? null : pageDoc(new Uint8Array(readFileSync(f))), { headers: ph });
+        return squeezed(req, req.method === "HEAD" ? null : pageDoc(new Uint8Array(readFileSync(f))), ph);
       }
       const headers: Record<string, string> = {
         "content-type": meta.type,
@@ -448,6 +462,7 @@ export function createMediaStore(dataDir: string, opts: MediaStoreOptions = {}):
       const dl = url.searchParams.get("dl") === "1";
       if (dl || !isImageType(meta.type)) headers["content-disposition"] = `${dl ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(meta.name ?? `${id.slice(0, 12)}.${EXT_OF[meta.type] ?? "bin"}`)}`;
       if (req.headers.get("if-none-match") === headers.etag) return new Response(null, { status: 304, headers });
+      if (squeezes(req, meta)) return squeezed(req, new Uint8Array(await Bun.file(f).arrayBuffer()), headers);
       return new Response(Bun.file(f), { headers });
     },
     async upload(req) {

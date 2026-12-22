@@ -1369,6 +1369,8 @@ export interface Runner {
   // media for the viewer. taskId: the task the link was shown in (a hint; the path decides).
   // Throws an Error whose `code` is a FileOpenError.
   fileOpen?(path: string, taskId?: string): Promise<import("./media.ts").MediaRef>;
+  /** D1094: files the words name, brought to the home before anybody taps them: only those on another computer, small ones, one after the other. */
+  filesAhead?(paths: string[], taskId?: string): Promise<void>;
 }
 
 export function createRunnerSignature(_core: CoreApi): Runner {

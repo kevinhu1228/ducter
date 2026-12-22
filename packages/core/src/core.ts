@@ -53,7 +53,7 @@ import { createPlacementMem, HINTS_EVERY_MS, type PlacementMemClient } from "./p
 import { createRedo } from "./redo.ts";
 import { createOutside } from "./outside.ts";
 import { createHandovers } from "./handovers.ts";
-import { createMade, type Made } from "./made.ts";
+import { createMade, linkedPaths, madePath, type Made } from "./made.ts";
 import { createMemFiles, type MemFiles, type MemFilesDeps } from "./mem-files.ts";
 import { createLocalAgents, type LocalAgents } from "./local-agents/index.ts";
 import { bridgeOnWords, connectsByItself, createBridgeAuto } from "./bridge-auto.ts";
@@ -2934,6 +2934,13 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D383: 给你做的 / Made for you: the files, pictures, tables and links Ducter made, from the Log.
   const made = createMade({ log, tasks, pins: () => pins.list(), app: (id) => apps.get(id), now: () => clock.now() });
   (api as { made?: Made }).made = made;
+  // D1094: files new words link to that are on another computer come to the home now, so a tap finds them here.
+  log.subscribe((e) => {
+    if (e.kind !== "ai_msg" && e.kind !== "report") return;
+    const b = e.body as { text?: string; summary?: string; taskId?: string };
+    const paths = linkedPaths((e.kind === "report" ? b.summary : b.text) ?? "").filter(madePath);
+    if (paths.length) void runner?.filesAhead?.(paths, b.taskId).catch(() => {});
+  });
   // D566: files kept in the person's Nowledge Mem (mem-files.ts): on a tap, when asked, or by the Settings default.
   const memFiles = createMemFiles({
     dataDir,

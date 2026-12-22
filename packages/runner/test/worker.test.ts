@@ -822,3 +822,57 @@ test("the worker gives a start up before the home does", () => {
   expect(slowOpen("Macbook Pro M3 didn't answer start in 300 s")).toBe(true);
   expect(slowOpen("Macbook Pro M3 didn't answer merge in 300 s")).toBe(false);
 });
+
+// D1094: a linked file on a worker: gzipped on its way, never sent again while it is the same file,
+// and brought ahead only when small. An older worker (whole files, no shownAhead) still answers.
+test("D1094: a linked file on a worker is sent once, gzipped, and small ones come ahead", async () => {
+  const w = fakeWorker(async () => {}, { options: [] });
+  core.workers = { link: (d) => (d === "vps-2" ? w.link : undefined), list: () => [] };
+  (core as any).media = createMediaStore(core.dataDir);
+  const calls: { op: string; args: any; r: any }[] = [];
+  const call = w.link.call.bind(w.link);
+  let old = false;
+  w.link.call = (async (op: string, args: any, ms?: number) => {
+    if (old && op === "shownAhead") throw new Error("unknown op shownAhead");
+    const r: any = await call(op, old && op === "shown" ? { path: args.path, cwd: args.cwd, taskId: args.taskId } : args, ms);
+    if (op.startsWith("shown")) calls.push({ op, args, r });
+    return r;
+  }) as typeof w.link.call;
+  const runner = createRunner(core, { newId: () => "tsk01094" });
+  const card = await runner.openTask({ persona: "p1", title: "Write", brief: "b", place: { kind: "none", device: "vps-2" } });
+  await runner.whenStarted(card.taskId);
+  const at = join(dir, "worker", "evidence", "tsk01094");
+  mkdirSync(at, { recursive: true });
+  const page = "<h1>Letter</h1>\n".repeat(20_000);
+  await Bun.write(join(at, "letter.html"), page);
+
+  await runner.filesAhead!([join(at, "letter.html"), join(at, "gone.md")], card.taskId);
+  expect(calls.map((c) => c.op)).toEqual(["shownAhead"]);
+  expect(calls[0]!.r.gz).toBe(true);
+  expect(calls[0]!.r.data.length).toBeLessThan(page.length / 20);
+
+  const ref = await runner.fileOpen!(join(at, "letter.html"));
+  expect(ref).toMatchObject({ name: "letter.html", type: "text/html", bytes: page.length, from: { taskId: card.taskId } });
+  expect(readFileSync((core as any).media.path(ref.id), "utf8")).toBe(page);
+  expect(calls[1]!.r).toEqual({ name: "letter.html", data: "", same: true });
+
+  // Changed since: the new bytes, never the kept ones.
+  await Bun.write(join(at, "letter.html"), `${page}more`);
+  const again = await runner.fileOpen!(join(at, "letter.html"));
+  expect(again.id).not.toBe(ref.id);
+  expect(readFileSync((core as any).media.path(again.id), "utf8")).toBe(`${page}more`);
+
+  // A big one never comes ahead; a tap still brings it.
+  await Bun.write(join(at, "big.html"), "x".repeat(5 * 1024 * 1024));
+  const n = calls.length;
+  await runner.filesAhead!([join(at, "big.html")], card.taskId);
+  expect(calls.length).toBe(n);
+  expect((await runner.fileOpen!(join(at, "big.html"))).bytes).toBe(5 * 1024 * 1024);
+
+  old = true;
+  await Bun.write(join(at, "note.md"), "# note");
+  await runner.filesAhead!([join(at, "note.md")], card.taskId);
+  expect(calls.length).toBe(n + 1);
+  expect((await runner.fileOpen!(join(at, "note.md"))).bytes).toBe(6);
+  await runner.dispose();
+});

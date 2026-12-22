@@ -96,7 +96,26 @@ func (a *App) keepInMemAt(ref protocol.MediaRef, space string) {
 	n := &memKeepNow{saving: true}
 	a.memKeep[ref.ID] = n
 	memKeepSeq++
-	a.send(protocol.MemFileSaveReq{T: "mem_file_save", ID: "mk" + strconv.Itoa(memKeepSeq), Media: ref.ID, Space: space})
+	save := func() {
+		a.send(protocol.MemFileSaveReq{T: "mem_file_save", ID: "mk" + strconv.Itoa(memKeepSeq), Media: ref.ID, Space: space})
+	}
+	if h, ok := a.med().here[ref.ID]; ok && ref.K == "" {
+		// D1094: opened from this Mac, so the home has no copy yet: it reads it first.
+		id := "mo" + strconv.Itoa(memKeepSeq)
+		if a.med().afterOpen == nil {
+			a.med().afterOpen = map[string]func(protocol.ServerFrame){}
+		}
+		a.med().afterOpen[id] = func(f protocol.ServerFrame) {
+			if f.OK && f.File != nil && f.File.ID == ref.ID {
+				save()
+			} else {
+				n.saving, n.why = false, "missing"
+			}
+		}
+		a.send(protocol.FileOpenReq{T: "file_open", ID: id, Path: h.path, TaskID: h.taskID})
+	} else {
+		save()
+	}
 	if a.Win == nil {
 		return // tests answer by hand
 	}

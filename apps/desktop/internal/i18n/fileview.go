@@ -5,20 +5,21 @@ package i18n
 // Mac adds 在 Mac 上打开 / Open on this Mac for a kind it can't show.
 
 var zhFile = Table{
-	"media.file":     "文件",
-	"file.save":      "存一份",
-	"file.savePdf":   "存 PDF", // D439
-	"doc.lead":       "看过每一页",
-	"file.source":    "看原文",
-	"file.formatted": "看排版",
-	"file.lines":     "%d 行",
-	"file.cut":       "这里只显示了前 %s。存一份就能看到全部。",
-	"file.rowsCut":   "这里只显示了前 %d 行。存一份就能看到全部。",
-	"file.none.mac":  "这种文件在 Ducter 里还打不开。可以用这台 Mac 上的应用看，或者存一份。",
-	"file.none.kept": "这种文件在 Ducter 里不会打开，只原样存着。存一份，用你自己的应用看。",
-	"file.openMac":   "在 Mac 上打开",
-	"file.loading":   "正在打开…",
-	"file.failed":    "没能打开这个文件。",
+	"media.file":      "文件",
+	"file.save":       "存一份",
+	"file.savePdf":    "存 PDF", // D439
+	"doc.lead":        "看过每一页",
+	"file.source":     "看原文",
+	"file.formatted":  "看排版",
+	"file.lines":      "%d 行",
+	"file.cut":        "这里只显示了前 %s。存一份就能看到全部。",
+	"file.rowsCut":    "这里只显示了前 %d 行。存一份就能看到全部。",
+	"file.none.mac":   "这种文件在 Ducter 里还打不开。可以用这台 Mac 上的应用看，或者存一份。",
+	"file.none.kept":  "这种文件在 Ducter 里不会打开，只原样存着。存一份，用你自己的应用看。",
+	"file.openMac":    "在 Mac 上打开",
+	"file.loading":    "正在打开…",
+	"file.loading.of": "正在打开… %s / %s",
+	"file.failed":     "没能打开这个文件。",
 	// D356: a link to a file on the home or a worker, and why it didn't open.
 	"file.link.missing":     "这个文件已经不在了。",
 	"file.link.outside":     "这个文件不在任何一个任务自己的文件夹里，Ducter 不会打开它。",
@@ -60,6 +61,7 @@ var enFile = Table{
 	"file.none.kept":        "Ducter never opens this kind of file; it keeps it as it is. Save a copy and open it in your own app.",
 	"file.openMac":          "Open on this Mac",
 	"file.loading":          "Opening…",
+	"file.loading.of":       "Opening… %s of %s",
 	"file.failed":           "Couldn't open this file.",
 	"file.link.missing":     "This file isn't there any more.",
 	"file.link.outside":     "This file isn't in any task's own folders, so Ducter won't open it.",

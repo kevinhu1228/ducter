@@ -211,8 +211,11 @@ again.
   (`sent` kinds: any file, inert when unknown) and answers with the ref. Until then the sheet
   shows the name, the path in mono and
   **正在打开… / Opening…**; a refusal is one line (`file.link.{missing,outside,too_big,offline,
-  unsupported}`), Retry for offline and failed; Esc or × goes back. The Mac with the Ducter on
-  this Mac opens a link to a file here as before (`file://`, `onThisMachine`).
+  unsupported}`), Retry for offline and failed; Esc or × goes back.
+- **A file opens from where it is (D1094).** On the Mac, a file that is on this Mac and that a task
+  may show is read from the disk, never through the home; what is fetched is kept by id
+  (`internal/media/shelf.go`). A worker answers `same` for a file the home already holds, text goes
+  gzipped, and small files new words link to are brought to the home before a tap (`shownAhead`).
 - **The viewer (D206, D286, D842):** a tap grows the picture out of its tile, clipped to the
   tile's own crop and round corners so it is one continuous picture (the tile stays empty while it
   flies; a fade under reduced motion), onto the theme's paper; the tile's rendition shows under the
