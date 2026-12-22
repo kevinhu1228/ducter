@@ -4025,7 +4025,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       const add = (id: string | undefined) => void (id && known(id) && !order.includes(id) && order.push(id));
       add(hint);
       add(/[\\/](?:scratch|evidence)[\\/]([A-Za-z0-9_-]{1,64})(?:[\\/]|$)/.exec(raw)?.[1]);
-      for (const card of core.tasks.list()) {
+      // D1093: ids and places only; never every card copied on each open.
+      for (const card of core.tasks.places?.() ?? core.tasks.list()) {
         const p = card.place;
         const cwd = p?.kind === "repo" ? (p.worktree ?? p.repoPath) : p?.kind === "folder" ? p.path : "";
         // A Windows link may use the URL's forward slashes while the folder is recorded with

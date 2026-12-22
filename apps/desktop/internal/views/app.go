@@ -1391,6 +1391,7 @@ func (a *App) Welcomed() {
 		a.askHistory(a.TaskID, 0)
 		a.askIndex(a.TaskID)
 	}
+	a.warmMedia() // D1093: the files' connection up again with the socket
 	// D1068: a linked file the old socket never answered is asked again on the new one.
 	if fv := a.fileView; fv != nil && fv.link != "" && fv.loading {
 		a.askFileLink(fv)

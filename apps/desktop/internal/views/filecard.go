@@ -35,6 +35,17 @@ type glimpse struct {
 // glimpseBytes is what a card fetches of a text: a small file whole, so Open is instant.
 const glimpseBytes = 16 * 1024
 
+// glimpseWhole is the most a card fetches whole (D1093, the home's FILE_INLINE_MAX): an HTML page
+// or a report this small opens from what its card already holds.
+const glimpseWhole = 384 * 1024
+
+func glimpseLimit(ref protocol.MediaRef) int64 {
+	if ref.Bytes > 0 && ref.Bytes <= glimpseWhole {
+		return ref.Bytes
+	}
+	return glimpseBytes
+}
+
 // glimpseLines is how many first lines a code card shows.
 const glimpseLines = 7
 
@@ -89,7 +100,7 @@ func (a *App) glimpseOf(ref protocol.MediaRef) *glimpse {
 	a.later(func() {
 		switch kind {
 		case "doc", "table":
-			data, err := home.FetchHead(context.Background(), ref.Path(), glimpseBytes)
+			data, err := home.FetchHead(context.Background(), ref.Path(), glimpseLimit(ref))
 			if err != nil {
 				return
 			}
@@ -104,7 +115,7 @@ func (a *App) glimpseOf(ref protocol.MediaRef) *glimpse {
 				rows[i] = r[:min(len(r), 4)]
 			}
 		case "code":
-			data, err := home.FetchHead(context.Background(), ref.Path(), glimpseBytes)
+			data, err := home.FetchHead(context.Background(), ref.Path(), glimpseLimit(ref))
 			if err != nil {
 				return
 			}

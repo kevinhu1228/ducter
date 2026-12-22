@@ -22,7 +22,9 @@ package views
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -98,6 +100,10 @@ type fileViewState struct {
 	// empty), or why it couldn't (linkErr, a FileOpenError, and linkMsg).
 	link, linkTask, linkID string
 	linkErr, linkMsg       string
+	// D1093: the link asked again while the copy it opened last is shown (recheck set, ref the
+	// copy), and when the ask went (askedAt) and the file was asked for (fetchAt), for the slow log.
+	recheck          string
+	askedAt, fetchAt time.Time
 }
 
 // fileKind is the view a file opens in on the Mac: an SVG is its source
@@ -151,9 +157,28 @@ func (a *App) OpenFileLink(path, taskID string) {
 		a.openLink("file://" + (&url.URL{Path: path}).EscapedPath())
 		return
 	}
+	if ref, ok := a.med().linked[linkKey(taskID, path)]; ok && a.rememberedPage(ref.ID) != nil && !ref.IsImage() {
+		// D1093: the copy this link opened last shows at once; the home is asked again behind it.
+		a.OpenFile(ref, ui.Rect{})
+		if fv := a.fileView; fv != nil {
+			fv.recheck, fv.linkTask = path, taskID
+			a.askFileLink(fv)
+		}
+		return
+	}
 	fv := &fileViewState{open: true, link: path, linkTask: taskID}
 	a.fileView = fv
 	a.askFileLink(fv)
+}
+
+// linkKey names a link for the copies it opened (D1093).
+func linkKey(taskID, path string) string { return taskID + "\x00" + path }
+
+// warmMedia opens a connection to the home's files before one is asked for (D1093).
+func (a *App) warmMedia() {
+	if a.Media != nil && a.Win != nil {
+		a.Media.Home().Warm()
+	}
 }
 
 // inTaskFolderHere (D1083): path is inside the task's working copy and that copy is on this Mac
@@ -184,8 +209,14 @@ func (a *App) localFile(path string) bool {
 func (a *App) askFileLink(fv *fileViewState) {
 	fileLinkSeq++
 	id := "fo" + strconv.Itoa(fileLinkSeq)
-	fv.linkID, fv.loading, fv.linkErr, fv.linkMsg = id, true, "", ""
-	a.send(protocol.FileOpenReq{T: "file_open", ID: id, Path: fv.link, TaskID: fv.linkTask})
+	path := fv.link
+	if path == "" {
+		path = fv.recheck
+	} else {
+		fv.loading = true
+	}
+	fv.linkID, fv.linkErr, fv.linkMsg, fv.askedAt = id, "", "", time.Now()
+	a.send(protocol.FileOpenReq{T: "file_open", ID: id, Path: path, TaskID: fv.linkTask})
 	if a.Win == nil {
 		return // tests answer by hand
 	}
@@ -199,10 +230,39 @@ func (a *App) askFileLink(fv *fileViewState) {
 // fileOpenFrame is the home's answer to a file_open ask (Applied hands it here).
 func (a *App) fileOpenFrame(f protocol.ServerFrame) {
 	fv := a.fileView
-	if fv == nil || fv.link == "" || fv.linkID != f.ID {
+	if fv == nil || (fv.link == "" && fv.recheck == "") || fv.linkID != f.ID {
 		return
 	}
+	if took := time.Since(fv.askedAt); !fv.askedAt.IsZero() && took > 500*time.Millisecond {
+		log.Printf("ducter: a linked file's answer took %v (%d bytes, inline %v)", took.Round(time.Millisecond), refBytes(f.File), f.Inline != "")
+	}
 	if f.OK && f.File != nil {
+		path := fv.link
+		if path == "" {
+			path = fv.recheck
+		}
+		m := a.med()
+		if m.linked == nil {
+			m.linked = map[string]protocol.MediaRef{}
+		}
+		m.linked[linkKey(fv.linkTask, path)] = *f.File
+		if f.Inline != "" {
+			if b, err := base64.StdEncoding.DecodeString(f.Inline); err == nil && int64(len(b)) == f.File.Bytes {
+				a.rememberPage(f.File.ID, b)
+			}
+		}
+		if fv.recheck != "" {
+			// The copy shown is the file as it is now: nothing to do. Else the newer one replaces it.
+			fv.recheck = ""
+			shown := fv.ref.ID
+			if fv.office != nil {
+				shown = fv.office.ID
+			}
+			if f.File.ID != shown {
+				a.OpenFile(*f.File, fv.from) // whole again: its page or PDF is made anew
+			}
+			return
+		}
 		fv.ref, fv.link, fv.loading = *f.File, "", false
 		if fv.ref.IsImage() {
 			a.fileView = nil
@@ -211,6 +271,19 @@ func (a *App) fileOpenFrame(f protocol.ServerFrame) {
 		}
 		a.loadFile(fv)
 		return
+	}
+	if path := fv.recheck; path != "" {
+		fv.recheck = ""
+		switch f.WbError {
+		case "missing", "outside", "too_big":
+			// The file is gone or no longer Ducter's to open: say so, and forget the copy.
+			delete(a.med().linked, linkKey(fv.linkTask, path))
+			fv.closeFile()
+			fv = &fileViewState{open: true, link: path, linkTask: fv.linkTask, linkID: f.ID}
+			a.fileView = fv
+		default:
+			return // its computer is away just now: the copy shown stays
+		}
 	}
 	fv.loading = false
 	fv.linkErr, fv.linkMsg = f.WbError, f.Message
@@ -302,15 +375,16 @@ func (a *App) loadFile(fv *fileViewState) {
 	kept := a.rememberedPage(fv.ref.ID)
 	// The card already holds its first bytes: a small file is here whole, so it opens at once; a
 	// larger one shows its start at once while the rest comes.
-	if kept == nil && !page {
+	if kept == nil {
 		if g := a.med().glimpses[fv.ref.ID]; g != nil && len(g.head) > 0 {
 			if fv.ref.Bytes > 0 && int64(len(g.head)) >= fv.ref.Bytes {
 				kept = g.head
-			} else if fv.text == "" && fileKind(fv.ref) != protocol.FileTable {
+			} else if !page && fv.text == "" && fileKind(fv.ref) != protocol.FileTable {
 				fv.text, fv.cut = protocol.ViewText(g.head, fv.ref.Bytes)
 			}
 		}
 	}
+	fv.fetchAt = time.Now()
 	work := func() {
 		if kept != nil {
 			data = kept
@@ -339,8 +413,16 @@ func (a *App) loadFile(fv *fileViewState) {
 			a.keyMaybeOld(err, fv.ref.ID)
 			return
 		}
-		if page {
+		if kept == nil {
+			if took := time.Since(fv.fetchAt); took > 500*time.Millisecond {
+				log.Printf("ducter: a file took %v to fetch (%d bytes)", took.Round(time.Millisecond), len(data))
+			}
+		}
+		// D1093: every file read is kept, not only pages: opening it again shows it at once.
+		if page || int64(len(data)) >= fv.ref.Bytes {
 			a.rememberPage(fv.ref.ID, data)
+		}
+		if page {
 			data = data[:min(len(data), protocol.FileViewBytes)]
 		}
 		fv.text, fv.cut = protocol.ViewText(data, fv.ref.Bytes)
@@ -362,8 +444,8 @@ func (a *App) loadFile(fv *fileViewState) {
 // bytes together: opening one again shows it without a second fetch (a
 // file's id is its contents, so a kept copy is never out of date).
 const (
-	keptPages     = 4
-	keptPageBytes = 24 << 20
+	keptPages     = 32
+	keptPageBytes = 64 << 20
 )
 
 // rememberedPage is a page's bytes read lately, or nil.
@@ -1184,4 +1266,12 @@ func (a *App) codeBlockR(c *ui.Context, b *markdown.CodeBlockView, radius float3
 		})
 		b.Body(c)
 	})
+}
+
+// refBytes is a ref's size for the slow log (0 without one).
+func refBytes(r *protocol.MediaRef) int64 {
+	if r == nil {
+		return 0
+	}
+	return r.Bytes
 }

@@ -2,8 +2,9 @@
 import { importerInstalledLine, lookInstalledLine } from "./plugins/said.ts";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { brainNow, brainOptions } from "./brain.ts";
-import { CLIENT_SHAPES, HARNESSES, harnessName, isHarnessId, isProactiveYesNo, PILE_GROUPS, prLink, readBack, shapeOfModel, TRY_LIVE, WATCH_LIVE } from "@ducter/protocol";
+import { CLIENT_SHAPES, FILE_INLINE_MAX, HARNESSES, harnessName, isHarnessId, isProactiveYesNo, PILE_GROUPS, prLink, readBack, shapeOfModel, TRY_LIVE, WATCH_LIVE } from "@ducter/protocol";
 import type { ServerWebSocket } from "bun";
+import { readFileSync } from "node:fs";
 import type { Bodies, ClientFrame, KeepChange, ClientKind, Delivery, FileOpenError, LogEvent, MediaRef, MemCheckAnswer, MemItem, MoveRefused, OoApp, PartnerActivity, Place, ServerFrame, UndoConfirm } from "@ducter/protocol";
 import type { NewTaskInput, NewTaskResult } from "./newtask.ts";
 import type { CoreApi, LogStore, Runner } from "@ducter/protocol/src/internal.ts";
@@ -3582,8 +3583,17 @@ export function createWsHandler(deps: WsDeps) {
         const r = deps.runner();
         if (!r?.fileOpen || ws.data.client === "cli") return send(ws, { t: "file_open", id, ok: false, error: "unsupported" });
         try {
+          const from = performance.now();
           const file = await r.fileOpen(String(f.path ?? ""), typeof f.taskId === "string" && f.taskId ? f.taskId : undefined);
-          send(ws, { t: "file_open", id, ok: true, file });
+          // D1093: a small file rides whole in the answer: the client shows it without asking again.
+          const at = file.bytes <= FILE_INLINE_MAX ? deps.core.media?.path(file.id) : undefined;
+          let inline: string | undefined;
+          try {
+            if (at) inline = Buffer.from(readFileSync(at)).toString("base64");
+          } catch {}
+          const ms = performance.now() - from;
+          if (ms > 1000) console.log(`[files] a linked file took ${(ms / 1000).toFixed(2)}s to read (${file.bytes} bytes)`);
+          send(ws, { t: "file_open", id, ok: true, file, ...(inline ? { inline } : {}) });
         } catch (e) {
           const code = (e as { code?: unknown })?.code;
           const known: FileOpenError[] = ["missing", "outside", "too_big", "offline", "unsupported", "failed"];

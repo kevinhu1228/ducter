@@ -69,6 +69,9 @@ export const MEDIA_LIMITS = {
 } as const;
 
 /** One picture or file, as a message, a report or a task's line carries it. */
+/** D1093: a linked file this small rides whole in the file_open answer (base64 in the frame): one round trip, never two. */
+export const FILE_INLINE_MAX = 384 * 1024;
+
 export interface MediaRef {
   /** sha256 of the bytes, hex. */
   id: string;
