@@ -252,7 +252,10 @@ export type SkillCarry =
    *  holds other files (references, templates), which stay behind too. */
   | { md: string; from: string; total?: number; scripts?: boolean; files?: boolean }
   /** It is on another computer only and couldn't be read from here: said, never a path that can't be read. */
-  | { away: string };
+  | { away: string }
+  /** D1088: the home's whole skill folder goes with the words to the task's computer (its SKILL.md
+   *  at `ship` on the home; the worker writes the folder and names its own path in place of it). */
+  | { ship: string; from: string };
 
 /** A fence for carried text that nothing inside it can close: one backtick more than its longest run. */
 function fenceFor(text: string): string {
@@ -260,8 +263,49 @@ function fenceFor(text: string): string {
   return "`".repeat(longest + 1);
 }
 
+const SHIP_HEAD = "  Ducter brought its folder from ";
+const SHIP_MID = " with this task; its SKILL.md is at ";
+const SHIP_TAIL = " on the computer where this task runs: read it there and follow it as this skill's instructions. The files beside it (scripts, references) came with it.";
+const WRITTEN_HEAD = "  It was written on ";
+const shipLines = (path: string, from: string) =>
+  `${SHIP_HEAD}${from}${SHIP_MID}${path}${SHIP_TAIL}\n${WRITTEN_HEAD}${from}: where it names that computer's own paths or commands, use this computer's.`;
+
+/** D1088: the skill folders the words say were brought (each SKILL.md's path as the home wrote it,
+ *  and the computer it came from), so the one send to a worker carries those folders' files. */
+export function shippedSkills(text: string): { path: string; from: string }[] {
+  if (!text.includes(SHIP_HEAD)) return [];
+  const out: { path: string; from: string }[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.startsWith(SHIP_HEAD) || !line.endsWith(SHIP_TAIL)) continue;
+    const rest = line.slice(SHIP_HEAD.length, -SHIP_TAIL.length);
+    const at = rest.indexOf(SHIP_MID);
+    if (at > 0) out.push({ from: rest.slice(0, at), path: rest.slice(at + SHIP_MID.length) });
+  }
+  return out;
+}
+
+/** D1088: a brought folder that could not go after all (an older worker, a failed pack): its lines
+ *  said again as `decide` answers (the text carried, or said to be away). */
+export function unshipSkills(text: string, decide: (path: string, from: string) => SkillCarry): string {
+  if (!text.includes(SHIP_HEAD)) return text;
+  const lines = text.split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const hit = line.startsWith(SHIP_HEAD) && line.endsWith(SHIP_TAIL) ? shippedSkills(line)[0] : undefined;
+    if (!hit) {
+      out.push(line);
+      continue;
+    }
+    out.push(carriedLines(decide(hit.path, hit.from)));
+    if (lines[i + 1]?.startsWith(WRITTEN_HEAD)) i++;
+  }
+  return out.join("\n");
+}
+
 function carriedLines(c: SkillCarry): string {
   if ("path" in c) return skillAtLine(c.path);
+  if ("ship" in c) return shipLines(c.ship, c.from);
   if ("away" in c) return `  Its SKILL.md is on ${c.away}, not on the computer where this task runs, and was not brought: work from its description above.`;
   // Indented like every line of a reference, so nothing in it reads as another reference or ends the block.
   const body = c.md.replace(/\r\n?/g, "\n").replace(/\n+$/, "").replaceAll(REFS_CLOSE, "</ducter-refs​>");

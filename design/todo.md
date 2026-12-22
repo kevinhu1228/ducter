@@ -5043,11 +5043,14 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   never a credential on the worker). Ducter stays whole without Mem. *Trigger:* bare workers
   exist, or a measured task that missed a skill the person has for exactly that work; and for
   the Mem half, `skills match` answering on every backend (with the Memory page's own item).
-- [ ] **A skill that carries scripts, behind a Go.** Its bundle goes to the task's computer only
-  after the person's Go on that exact bundle (pinned by its hash, the way `nmem skills
-  allow-scripts --bundle-hash` pins one per device and version); until then only its SKILL.md
-  text crosses and the words say the scripts stayed. *Trigger:* a task that stopped or worked
-  around a script it was told stayed on the home, or a person asking for one.
+- [x] ~~A skill that carries scripts, behind a Go.~~ Superseded by D1088: a picked home skill goes
+  whole (scripts and references) with no Go of its own; picking it was the say-so.
+- [ ] **The home's whole skill set on a worker, not only the picked ones** (D1088's next stage). A
+  task on a worker sees the home's skills at the home's version as the agent's own, so the agent
+  can choose one nobody picked. Needs each agent's own way to load an extra skill folder for one
+  session (Claude Code's `--add-dir` reading `.claude/skills` under it; Codex and pi to be read),
+  synced by hash into the worker's `skills-in` as D1088 does. *Trigger:* a task on a worker that
+  missed a home skill nobody picked, or the person asking for it.
 - [ ] **What a task learned about a skill, to Mem.** A routed skill's outcome in a task's report
   (worked, worked with changes, failed, abandoned, what was missing) mapped to `nmem skills
   outcome --version …`; Mem's own refine/activate keeps the person's review, and Ducter never

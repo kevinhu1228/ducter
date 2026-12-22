@@ -6,6 +6,7 @@
 import { randomBytes } from "node:crypto";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
 import { basename } from "node:path";
+import { shipSkills, shipSpec } from "./skill-ship.ts";
 import type { ShownAsk, ShownFile } from "./shown.ts";
 import type { BranchChanges, CopyFacts, FolderChanges, Place } from "@ducter/protocol";
 import type { FolderStore } from "./folder.ts";
@@ -158,6 +159,8 @@ function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string
     },
     async send(text, mode, images, files, inputId) {
       busy = busy || mode === "turn" || mode === undefined;
+      // D1088: a skill folder the words say was brought goes first; the words then name its path there.
+      text = await shipSkills(link, text);
       // D206: the pictures are files on the home; their bytes go down with the words.
       const pics = images?.length ? await Promise.all(images.map(async (i) => ({ mediaType: i.mediaType, name: basename(i.path), data: Buffer.from(await Bun.file(i.path).arrayBuffer()).toString("base64") }))) : undefined;
       // D259: so do the files the user sent; the worker keeps them and names its own path in the text.
@@ -237,6 +240,8 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     harness: {
       async start(spec: SessionSpec) {
         const key = randomBytes(8).toString("hex");
+        // D1088: the brief rides in the spec; a skill folder it says was brought goes first.
+        spec = await shipSpec(link, spec);
         // The worker answers start before it sends the session's first frame, on one ordered
         // socket; the answer resolves in a microtask, so the listener is in place in time.
         const r = await guard(link.call<{ sessionId?: string; canSteer: boolean; canStop?: boolean; asks?: boolean; steps?: unknown }>("start", { key, spec }, remoteStartMs(spec.openWaitMs)));

@@ -5,13 +5,14 @@
 // copy. Nothing is written into the worker's skill folders (D17). The worker is the real worker
 // host behind a fake link; the home's catalog is core's own mentions with a fake skill list.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scriptedRuntime, type ScriptedTurn } from "@botiverse/oar/testing";
 import type { NativeEntry, WorkerLink, WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import { SKILL_CARRY_MAX, splitRefs, withRefs } from "@ducter/protocol/src/mentions.ts";
 import { createMentions } from "../../core/src/mentions.ts";
+import { shipSkills } from "../src/skill-ship.ts";
 import { createOarHarnessPort, createRunner, createWorkerHost, registerTaskTools } from "../src/index.ts";
 import { createFakeCore, waitFor, type FakeCore } from "./fake-core.ts";
 
@@ -35,8 +36,9 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function home(o: { workerSkills?: NativeEntry[] } = {}) {
+function home(o: { workerSkills?: NativeEntry[]; shippable?: boolean } = {}) {
   return createMentions({
+    ...(o.shippable === false ? { shippable: () => false } : {}),
     persona: () => "p1",
     tasks: () => [],
     task: () => undefined,
@@ -118,8 +120,8 @@ function filesNamed(root: string, name: string): string[] {
   return out;
 }
 
-test("#386: a home skill for a task on a worker carries its SKILL.md text, never the home's path, and never its scripts", async () => {
-  const m = home();
+test("#386: a home skill whose folder can't go whole carries its SKILL.md text, never the home's path, and never its scripts", async () => {
+  const m = home({ shippable: false });
   const brief = await briefFor(m);
   expect(brief).toContain(`Its SKILL.md is at ${homeSkill}`); // what the home writes before it knows where the task runs
   core.skillCarry = (text, device) => m.carry(text, device);
@@ -151,22 +153,82 @@ test("#386: a home skill for a task on a worker carries its SKILL.md text, never
   await runner.dispose();
 });
 
-test("#386: on the home the path stays as today; a worker that lists the skill itself reads its own copy", async () => {
-  const m = home({ workerSkills: [{ name: "review-pr", description: "Review a pull request", source: "user", scope: "user", path: "C:\\Users\\me\\.claude\\skills\\review-pr\\SKILL.md" }] });
+test("#386: on the home the path stays as today; a worker's own older copy never shadows the home's (D1088)", async () => {
+  const workerCopy = "C:\\Users\\me\\.claude\\skills\\review-pr\\SKILL.md";
+  const m = home({ workerSkills: [{ name: "review-pr", description: "Review a pull request", source: "user", scope: "user", path: workerCopy }] });
   const brief = await briefFor(m);
   expect(m.carry(brief)).toBe(brief);
-  // The New task's / read the worker's own catalog (its Where): that copy is the one it reads.
   await m.slashFor({ harness: "claude-code", device: "w1" });
+  // The person picked the home's skill: its folder goes, though the worker has one by that name.
   const there = m.carry(brief, { id: "w1", name: "vps-2" });
-  expect(there).toContain("Its SKILL.md is at C:\\Users\\me\\.claude\\skills\\review-pr\\SKILL.md on the computer where this task runs");
-  expect(there).not.toContain(homeSkill);
-  expect(there).not.toContain("Read the diff");
+  expect(there).toContain(`  Ducter brought its folder from Mac mini with this task; its SKILL.md is at ${homeSkill} on the computer where this task runs`);
+  expect(there).toContain("  It was written on Mac mini: where it names that computer's own paths or commands, use this computer's.");
+  expect(there).not.toContain(workerCopy);
+  // Words that already name the worker's own copy (a / read on the worker) keep it.
+  const own = withRefs("use review-pr", [{ kind: "skill", id: "review-pr", label: "review-pr", path: workerCopy } as never]);
+  expect(m.carry(own, { id: "w1", name: "vps-2" })).toBe(own);
+  // Too big to go whole: still the home's (its text), never the worker's older copy.
+  const small = home({ workerSkills: [{ name: "review-pr", description: "Review a pull request", source: "user", scope: "user", path: workerCopy }], shippable: false });
+  const b2 = await briefFor(small);
+  await small.slashFor({ harness: "claude-code", device: "w1" });
+  const text = small.carry(b2, { id: "w1", name: "vps-2" });
+  expect(text).toContain("Its SKILL.md is on Mac mini, not on the computer where this task runs, so Ducter brought its text");
+  expect(text).not.toContain(workerCopy);
+});
+
+test("D1088: a home skill goes whole to the worker: SKILL.md, its scripts and references, under the worker's own data folder", async () => {
+  writeFileSync(join(dir, "home", ".claude", "skills", "review-pr", "notes.md"), "reference notes");
+  const m = home();
+  const brief = await briefFor(m);
+  core.skillCarry = (text, device) => m.carry(text, device);
+  const inputs: string[] = [];
+  const link = fakeWorker(async (t) => {
+    inputs.push(`${String((t.options as any).systemPrompt ?? "")}\n${String((t.options as any).appendSystemPrompt ?? "")}\n${t.input}`);
+    await t.tool("mcp__ducter__report_to_main", "{}", () => core.call("report_to_main", { state: "done", summary: "Reviewed" }, "tskship01"));
+  });
+  const calls: string[] = [];
+  const counted: WorkerLink = { ...link, call: (op, args, ms) => (calls.push(op), link.call(op, args, ms)) };
+  core.workers = { link: (d) => (d === "vps-2" || d === "w1" ? counted : undefined), list: () => [] };
+  const runner = createRunner(core, { newId: () => "tskship01" });
+  const card = await runner.openTask({ persona: "p1", title: "Review #12", brief, place: { kind: "none", device: "vps-2" }, harness: "claude-code" });
+  await runner.whenStarted(card.taskId);
+  await waitFor(() => inputs.length > 0, "the worker's first turn");
+  const got = inputs[0]!;
+  expect(got).not.toContain(homeSkill);
+  const at = /its SKILL\.md is at (.+?) on the computer where this task runs/.exec(got)?.[1];
+  expect(at).toBeTruthy();
+  expect(at!.startsWith(join(dir, "worker", "skills-in"))).toBe(true);
+  // The folder is there whole: its SKILL.md, its script (still executable) and its reference.
+  expect(readFileSync(at!, "utf8")).toBe(BODY);
+  const there = join(at!, "..");
+  expect(readFileSync(join(there, "scripts", "check.sh"), "utf8")).toBe(SCRIPT);
+  expect(statSync(join(there, "scripts", "check.sh")).mode & 0o100).toBeTruthy();
+  expect(readFileSync(join(there, "notes.md"), "utf8")).toBe("reference notes");
+  expect(got).not.toContain("were not brought");
+  expect(calls.filter((c) => c === "skills_put")).toHaveLength(1);
+  // D17: nothing written into the worker's skill folders; only its own data folder holds the copy.
+  expect(filesNamed(join(dir, "worker"), "SKILL.md")).toEqual([at!]);
+  await runner.dispose();
+});
+
+test("D1088: a worker too old to take a folder gets the carried text, never a path it can't read", async () => {
+  const m = home();
+  const brief = await briefFor(m);
+  const shipped = m.carry(brief, { id: "w1", name: "vps-2" });
+  const old = { call: async (op: string) => { throw new Error(`unknown op ${op}`); } } as unknown as WorkerLink;
+  const out = await shipSkills(old, shipped);
+  expect(out).not.toContain(homeSkill);
+  expect(out).not.toContain("Ducter brought its folder");
+  expect(out).not.toContain("It was written on");
+  expect(out).toContain("Its SKILL.md is on Mac mini, not on the computer where this task runs, so Ducter brought its text");
+  expect(out).toContain("Its folder on Mac mini also holds scripts; they stay there and were not brought.");
+  expect(splitRefs(out).refs).toEqual([{ kind: "skill", id: "review-pr", label: "review-pr" }]);
 });
 
 test("#386: a long SKILL.md carries its head and says so; one read only on another worker is said, never its path", async () => {
   writeFileSync(homeSkill, "x".repeat(SKILL_CARRY_MAX + 500));
   rmSync(join(dir, "home", ".claude", "skills", "review-pr", "scripts"), { recursive: true });
-  const m = home();
+  const m = home({ shippable: false });
   const brief = await briefFor(m);
   const out = m.carry(brief, { id: "w2", name: "win-pc" });
   expect(out).toContain(`That is its first ${SKILL_CARRY_MAX} of ${SKILL_CARRY_MAX + 500} characters (Ducter brings at most ${SKILL_CARRY_MAX}); the rest stays on Mac mini.`);

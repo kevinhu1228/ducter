@@ -88,7 +88,12 @@ if the skill's folder holds scripts, one line says they stay on the home and wer
 if it holds other files (references, templates), another line says those stayed too (D894).
 A skill read on another worker only is said to be there, never given as a path the task can't
 read. Nothing is written into that computer's skill folders (D17), and nothing here needs Nowledge
-Mem. Routing skills per task, bare workers and script-bearing skills wait in `todo.md`.
+Mem. **Since D1088 the home's skill goes whole:** a skill the home resolved to its own SKILL.md goes
+to the task's computer as its folder (SKILL.md, scripts, references; D1021's never-list holds),
+written once under that computer's `skills-in/<hash>/` by its `skills_put`, and the line names that
+path, with a second line that it was written on the home. The home's copy wins over a worker's
+copy of the same name. Over 8 MB or 500 files, or for a worker too old for `skills_put`, the text
+above is what goes. Routing skills per task, bare workers and the whole skill set wait in `todo.md`.
 
 Which agent offers what is the registry's `nativeCommands` (harness-facts.ts), read at runtime
 through OAR's inventories (a worker's through its own `inventory` op, D703 #295), keyed per task,

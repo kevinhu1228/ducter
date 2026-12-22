@@ -9,12 +9,13 @@
 //     report, a task's changes), for the partner's turn or the task's words. What to do with them
 //     is the model's judgment.
 import type { PartnerInfo, PastItem, TaskCard } from "@ducter/protocol";
-import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, extname, join } from "node:path";
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
 import { HARNESS_FACTS } from "@ducter/protocol/src/harness-facts.ts";
 import type { HarnessId } from "@ducter/protocol/src/harnesses.ts";
 import type { NativeEntry } from "@ducter/protocol/src/internal.ts";
-import { carrySkills, labelOf, MENTION_ROWS, rank, SKILL_CARRY_MAX, type HeldRef, type MentionItem, type Ref, type SkillCarry, type SlashEntry } from "@ducter/protocol/src/mentions.ts";
+import { folderHolds, readSkillHere, skillShippable } from "@ducter/runner/src/skill-ship.ts";
+import { carrySkills, labelOf, MENTION_ROWS, rank, type HeldRef, type MentionItem, type Ref, type SkillCarry, type SlashEntry } from "@ducter/protocol/src/mentions.ts";
 
 /** What the @ list and the resolver read. Every source optional: a home without one just lists less. */
 export interface MentionSources {
@@ -59,63 +60,15 @@ export interface MentionSources {
   deviceName?: (device: string) => string | undefined;
   /** #386: a SKILL.md on the home, read to be carried (default: the home's own disk). */
   readSkill?: (path: string) => { md: string; total: number; scripts: boolean; files?: boolean } | undefined;
+  /** D1088: whether a home skill's whole folder can go with a task's words (default: skillShippable). */
+  shippable?: (path: string) => boolean;
 }
 
-/** Files that run: never carried with a skill's text (#386). */
-const SCRIPT_EXT = new Set([".sh", ".bash", ".zsh", ".fish", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".php", ".ps1", ".psm1", ".bat", ".cmd", ".exe", ".lua", ".go", ".jar"]);
-
-/** What a skill's folder holds besides its SKILL.md (#386): anything that runs (a scripts/ or bin/
- *  folder, a script by its extension, an executable file), and any other file (a reference, a
- *  template). Neither is ever carried; the task is told each stayed behind. A bounded walk (three
- *  levels, 400 entries); hidden names (.DS_Store, .git) are not counted. */
-export function folderHolds(dir: string): { scripts: boolean; files: boolean } {
-  let seen = 0;
-  let scripts = false;
-  let files = false;
-  const walk = (d: string, depth: number): void => {
-    let names: string[];
-    try {
-      names = readdirSync(d);
-    } catch {
-      return;
-    }
-    for (const n of names) {
-      if ((scripts && files) || ++seen > 400) return;
-      if (n === "node_modules" || n.startsWith(".")) continue;
-      if (depth === 1 && n === "SKILL.md") continue;
-      const p = join(d, n);
-      let st;
-      try {
-        st = statSync(p);
-      } catch {
-        continue;
-      }
-      if (st.isDirectory()) {
-        if (n === "scripts" || n === "bin") scripts = true;
-        else if (depth < 3) walk(p, depth + 1);
-      } else if (SCRIPT_EXT.has(extname(n).toLowerCase()) || (st.mode & 0o111) !== 0) scripts = true;
-      else files = true;
-    }
-  };
-  walk(dir, 1);
-  return { scripts, files };
-}
+export { folderHolds, readSkillHere } from "@ducter/runner/src/skill-ship.ts";
 
 /** Whether a skill's folder holds anything that runs (folderHolds). */
 export function holdsScripts(dir: string): boolean {
   return folderHolds(dir).scripts;
-}
-
-/** A SKILL.md on this computer, as a task elsewhere gets it: its head (SKILL_CARRY_MAX) and
- *  whether its folder holds scripts or other files (never carried). */
-export function readSkillHere(path: string): { md: string; total: number; scripts: boolean; files?: boolean } | undefined {
-  try {
-    const all = readFileSync(path, "utf8");
-    const held = folderHolds(dirname(path));
-    return { md: all.slice(0, SKILL_CARRY_MAX), total: all.length, scripts: held.scripts, ...(held.files ? { files: true } : {}) };
-  } catch {
-    return undefined;
-  }
 }
 
 /** One / answer. `pending`: the agent's own catalog is still being read; the full answer follows
@@ -625,14 +578,17 @@ export function createMentions(src: MentionSources): Mentions {
       for (const [k, x] of nativeCache) for (const e of [...(x.v.skills ?? []), ...(x.v.commands ?? [])]) listed.push({ d: k.split("\u0000")[2] ?? "", e });
       const nameOf = (d: string) => (d ? (src.deviceName?.(d) ?? d) : (src.homeName?.() ?? "the home computer"));
       return carrySkills(text, (name, path): SkillCarry | undefined => {
-        // The task's own computer lists it: its path there (the same, or its own copy's).
+        // The task's own computer lists this very path: read there as it is.
         if (listed.some((x) => on(x.d) && x.e.path === path)) return undefined;
-        const own = listed.find((x) => on(x.d) && x.e.name === name && x.e.path);
-        if (own) return { path: own.e.path! };
         const from = listed.find((x) => x.e.path === path);
+        // D1088: the home's own skill, for a task elsewhere: the home's copy is the one the person
+        // picked, so its whole folder goes with the words (never a worker's older copy of the same name).
+        if (from && !from.d && device && (src.shippable ?? skillShippable)(path)) return { ship: path, from: nameOf("") };
+        const own = listed.find((x) => on(x.d) && x.e.name === name && x.e.path);
+        if (own && (!from || from.d)) return { path: own.e.path! };
         // Read nowhere this home knows: left as it was written.
         if (!from) return undefined;
-        // Read on the home, the task elsewhere: the home's text comes with the words, never its path.
+        // Read on the home, the task elsewhere, its folder too big to go: its text comes with the words.
         if (!from.d) {
           const s = (src.readSkill ?? readSkillHere)(path);
           return s ? { md: s.md, from: nameOf(""), ...(s.total > s.md.length ? { total: s.total } : {}), ...(s.scripts ? { scripts: true } : {}), ...(s.files ? { files: true } : {}) } : { away: nameOf("") };
