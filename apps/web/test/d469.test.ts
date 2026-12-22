@@ -191,7 +191,8 @@ describe("Settings' Overview, round 2 (D469)", () => {
     expect(needs.find((n) => n.key === "update")).toBeUndefined();
     expect(src("updateall.tsx")).toContain("offerLine(");
     const s = src("settings-home.tsx");
-    expect(s).toContain("<MemAsk dv={dv} h={h}");
+    expect(s).toContain("onClick={() => startMem(dv, h)}");
+    expect(s).not.toContain("MemAsk");
     expect(s).toContain("landOn(n.page, [n.land])");
     expect(sent).toEqual([]);
     // D569: a computer that is asleep, or one with no AI signed in, is no need (nothing claims 去更新);
@@ -226,7 +227,7 @@ describe("Settings' Overview, round 2 (D469)", () => {
     const sent: any[] = [];
     A.send = (f: any) => void sent.push(f);
     const texts = h.setNeeds().filter((n) => n.key.startsWith("memp:")).map((n) => n.text);
-    expect(texts).toEqual(["Hetzner Server 上 Claude Code 里的 Nowledge Mem 有新版本。", "haswell 上 Claude Code 里的 Nowledge Mem 有新版本。"]);
+    expect(texts).toEqual(["Hetzner Server 上 Claude Code 里的 Nowledge Mem 可以更新到 0.7.38 了。", "haswell 上 Claude Code 里的 Nowledge Mem 可以更新到 0.7.38 了。"]);
     // Four taps in a row: one frame, and the fix is the busy button from the first.
     for (let i = 0; i < 4; i++) A.installMem("w1", "claude-code");
     expect(sent.filter((f) => f.t === "mem_plugin_install")).toHaveLength(1);

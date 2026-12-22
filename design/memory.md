@@ -872,8 +872,8 @@ on every computer, without owning it (D17):
   (**Nowledge Mem 装了两份：0.1.10 和 0.1.53**, **理成一份**).
 - **In Settings › 记忆 (D466):** the Nowledge Mem group carries one row per agent per computer
   worth a tap (an update, several copies), the home first: the agent's coin, **{device} 上的
-  {agent}**, the line, the same button and ask in place. None when nothing is; never a card.
-- **安装 / Install** asks in place what it changes. For Claude Code and Codex with the plugin
+  {agent}**, the line, the same button (one tap, D1089). None when nothing is; never a card.
+- **安装 / Install** starts at once (D1089; the line already says what and where). For Claude Code and Codex with the plugin
   absent, Mem's own `nmem --json connect --tool <id> --on-conflict abort` runs first (D375: on the
   home with its nmem, on a worker through its `mem_connect` op, one at a time per computer; no
   agent signed in needed, no tokens); the line says **正在用 Nowledge Mem 自己的命令安装…**, and when
@@ -887,7 +887,7 @@ on every computer, without owning it (D17):
   signing Mem in on that computer is truly needed it stops, failed, and says Settings › Memory does
   it. Of Mem's doctor it reads only the three shared lines and its own agent's row: another agent's
   row is named in one line at the end, never fixed or waited on, and the relay's address (D393) is
-  the same Mem, not a mismatch. **理成一份 / Keep one** (D466) asks in place and opens that task.
+  the same Mem, not a mismatch. **理成一份 / Keep one** (D466) opens that task on one tap (D1089).
   The brief (D683) now says how to find each copy's selector before touching it: read the
   agent's own plugin registry — Codex's `[plugins."<name>@<marketplace>"]` tables in `config.toml`
   and its plugin cache folders named by marketplace (only those plugin sections; never auth,

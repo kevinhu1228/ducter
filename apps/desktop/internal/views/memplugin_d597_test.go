@@ -101,13 +101,8 @@ func TestMemPluginD597(t *testing.T) {
 				t.Fatalf("%s: no %q in %q", lang, row, tt.Texts())
 			}
 			shot("ready", row)
-			about := spoken(L, "Claude Code", "Nowledge Mem")
 			if err := tt.Click(spoken(L, L.T("memp.btn.update"), spoken(L, "Claude Code", "haswell", "Nowledge Mem"))); err != nil {
 				t.Fatalf("%s: %v in %q", lang, err, tt.Texts())
-			}
-			frames()
-			if err := tt.Click(spoken(L, L.T("memp.ok.update"), about)); err != nil {
-				t.Fatalf("%s: %v", lang, err)
 			}
 			frames()
 			n := 0

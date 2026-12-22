@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 // D169 on the phone: an agent's Nowledge Mem line in its device card, in the same words as the
 // Mac; 装上 goes to the server; a refusal is kept for the card; Ducter's one card reads in words.
 import { expect, test } from "bun:test";
@@ -69,20 +71,12 @@ test("D683: a tidy that ended with two copies still there is remembered on the r
   expect(memWords(zh, { state: "installed", version: "0.1.59", lastTry })).toEqual({ line: "装着 Nowledge Mem 0.1.59" });
 });
 
-test("D466: the ask in place says what the tap does, by the line", async () => {
-  const { memAsk } = await import("../src/format.ts");
-  const zh = strings("zh");
-  expect(memAsk(zh, { state: "update", version: "0.7.34", available: "0.7.37" }, "Claude Code", "hel", false)).toEqual({
-    ask: "要把 hel 上 Claude Code 的 Nowledge Mem 更新到 0.7.37 吗？",
-    means: "会在 hel 上新建一个任务，照 Nowledge Mem 的官方说明来更新：只改 Claude Code 自己的设置，不动 Ducter。更新以后，重开 Claude Code 才用得上。",
-    ok: "更新",
-  });
-  expect(memAsk(zh, { state: "review", why: "multiple" }, "Codex", "hel", false).ok).toBe("理成一份");
-  expect(memAsk(zh, { state: "review", why: "unclear" }, "Codex", "hel", false).ok).toBe("检查");
-  expect(memAsk(zh, { state: "absent" }, "Codex", "hel", true).means).toContain("Nowledge Mem 自己的命令");
-  const en = strings("en");
-  expect(memAsk(en, { state: "update" }, "Claude Code", "hel", false).ask).toBe("Update Nowledge Mem for Claude Code on hel?");
-  expect(memAsk(en, { state: "review", why: "multiple" }, "Codex", "hel", false).ask).toBe("Keep one Nowledge Mem in Codex on hel?");
+test("D1089: one tap starts it: no second ask anywhere the action is", () => {
+  const src = (f: string) => readFileSync(join(import.meta.dir, "..", "src", f), "utf8");
+  for (const f of ["mem-plugin.tsx", "settings-home.tsx"]) {
+    expect(src(f)).not.toContain("MemAsk");
+    expect(src(f)).toContain("startMem(dv, h)");
+  }
 });
 
 test("D466: Settings › Memory's rows: an update or several copies, per agent per computer, the home first; nothing else", async () => {

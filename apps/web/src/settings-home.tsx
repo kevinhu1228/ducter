@@ -12,7 +12,7 @@ import { linkedChats } from "./channels.tsx";
 import { useEffect, useState } from "preact/hooks";
 import { Btn } from "./controls.tsx";
 import { harnessName, keepClauses, memWords, modelName, shownDeviceName } from "./format.ts";
-import { MemAsk, memCant, memLine, memPluginRows } from "./mem-plugin.tsx";
+import { memCant, memLine, memPluginRows, startMem } from "./mem-plugin.tsx";
 import { landOn } from "./set-land.ts";
 import { Said, say } from "./set-grid.tsx";
 import { groupNoted, memNeeds, memPhase, memStateView, peersSwitchOn } from "./mem-view.ts";
@@ -87,7 +87,12 @@ export function setNeeds(): SetNeed[] {
     const w = memWords(A.L, memLine(dv, h), harnessName(h.harness), h.harness);
     if (!w.action && !w.busy) continue;
     // D569: a computer not the home is always named (haswell, not hel).
-    const text = several || !dv.home ? t("need.memplug.on", harnessName(h.harness), shownDeviceName(dv.name)) : t("need.memplug", harnessName(h.harness));
+    // D1089: one tap starts it, so the sentence names the version it goes to when it is known.
+    const to = h.mem?.state === "update" && h.mem.available ? h.mem.available : "";
+    const named = several || !dv.home;
+    const text = named
+      ? to ? t("need.memplug.on.to", harnessName(h.harness), shownDeviceName(dv.name), to) : t("need.memplug.on", harnessName(h.harness), shownDeviceName(dv.name))
+      : to ? t("need.memplug.to", harnessName(h.harness), to) : t("need.memplug", harnessName(h.harness));
     // D773 (over D697): on Overview this is the update itself, in place (the pane's own ask and
     // busy button); on Memory the row carries it and the head says the sentence alone (row).
     out.push({ key: `memp:${dv.id}:${h.harness}`, text, go: w.busy ?? w.action!, page: "memory", ...(w.busy ? { busy: true } : {}), row: true, dv, h, land: t("memp.row", harnessName(h.harness), shownDeviceName(dv.name)) });
@@ -447,31 +452,24 @@ function PhoneBrief({ needs, pose, go }: { needs: SetNeed[]; pose: "needsyou" | 
 
 /**
  * One thing that needs you, and its fix. D773 (over D697): a Mem plugin's update is the Memory
- * row's own act, here: 更新, the same ask in place, the busy button, the partner's word when it took.
+ * row's own act, here: 更新 starts it at once (D1089), the busy button, the partner's word when it took.
  * Any other need's way lands on the row that holds its fix (landOn), never at its pane's top.
  */
 function NeedLine({ n, go, phone }: { n: SetNeed; go: (p: SettingsPage) => void; phone?: boolean }) {
-  const [asking, setAsking] = useState(false);
   if (n.dv && n.h) {
     const { dv, h } = n;
     const m = memLine(dv, h);
     const w = memWords(A.L, m, harnessName(h.harness), h.harness);
     if (w.busy) homeMempSeen.add(`${dv.id}:${h.harness}`);
-    const open = asking && !w.busy && !!w.action;
     const answer = A.memAnswer?.device === dv.id && A.memAnswer.harness === h.harness ? A.memAnswer.reason : undefined;
     const why = w.busy ? "" : answer ? t(`memp.why.${answer}`) : m.stuck && m.state === "update" ? t("memp.stuck") : "";
     return (
-      <span class={`sb-need${open ? " asking" : ""}`}>
+      <span class="sb-need">
         <span class="sb-words">{n.text}</span>
         {w.busy ? (
           <Btn kind="secondary" {...(phone ? {} : { size: "sm" as const })} label={w.busy} about={n.text} busy onClick={() => {}} />
         ) : (
-          !open && w.action && <Btn kind="secondary" {...(phone ? {} : { size: "sm" as const })} label={w.action} about={n.text} onClick={() => ((A.memAnswer = undefined), setAsking(true))} />
-        )}
-        {open && (
-          <span class="sb-ask">
-            <MemAsk dv={dv} h={h} onDone={() => setAsking(false)} />
-          </span>
+          w.action && <Btn kind="secondary" {...(phone ? {} : { size: "sm" as const })} label={w.action} about={n.text} onClick={() => startMem(dv, h)} />
         )}
         {why && <small class="sb-why">{why}</small>}
       </span>

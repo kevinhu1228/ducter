@@ -23592,33 +23592,6 @@ html[data-text-size="large"] .brand-mark > svg {
 .set-foot .avatar {
   flex: none;
 }
-.set-brief .sb-need.asking {
-  flex-direction: column;
-  align-items: stretch;
-}
-.set-brief .sb-ask {
-  display: block;
-  margin-top: 6px;
-  padding: 12px 14px;
-  border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: var(--base);
-}
-/* D773: the Memory row's own ask, in place on Overview: the card is the ask's ground. */
-.set-brief .sb-ask {
-  color: var(--ink);
-  font-weight: 400;
-}
-/* A column while asking: the words keep their own height (the phone's 10em basis is a width). */
-.set-brief .sb-need.asking > .sb-words,
-.set-brief.phone .sb-need.asking .sb-words {
-  flex: none;
-}
-.set-brief .sb-ask .dev-cut {
-  margin: 0;
-  padding: 0;
-  background: none;
-}
 .set-brief .sb-why {
   flex-basis: 100%;
   font-size: var(--sm);
@@ -28095,8 +28068,6 @@ img[src*="art/fig/sprout"] { filter: none !important; }
 /* D569: a plugin's update on the Memory pane's head, where its need is said: the sentence, then its
    Update, as the Overview's need line; asked in place under it. */
 .pane-says .ps-fix .sb-need { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.pane-says .ps-fix .sb-need.asking { flex-direction: column; align-items: stretch; }
-.pane-says .ps-fix .sb-ask { display: block; margin-top: 6px; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--base); font-weight: 400; color: var(--ink); }
 /* D572: why it wasn't kept, as one line in the needs-you ink (never the failed red): the words, the
    one fix, and Mem's own sentence only behind 原话 / Its words. Under a card on the card's edge; in
    the viewer its own full-width line above the foot bar, on the bar's text edge. */

@@ -1,7 +1,7 @@
 // D773: a Nowledge Mem plugin's update from Settings' Overview, done in place (no jump to the
 // foot of Memory), and a need's way to another pane landing on its row. Web at 390 and 1280, zh and
 // en, light and dark: the Overview with the update pending, Memory with it pending (its row leads),
-// the ask in place after 更新, 更新中…, the word after it took, and Accounts landed on from Overview.
+// 更新中… at once after one tap (D1089), the word after it took, and Accounts landed on from Overview.
 // Drives the real client over demo-settings-real.ts DEMO_NEEDS=1 (fakes only: a faked direct update,
 // never the agents' own commands, never the network).
 //   bun apps/web/shot-mem-update-flow.ts
@@ -102,14 +102,10 @@ try {
           else await evalIn(conn, `[...document.querySelectorAll('.sr-tabs button')].find(x=>(x.textContent||'').trim()===${JSON.stringify(zh ? "概览" : "Overview")})?.click()`, sid);
           await waitFor(conn, sid, mempBtn(update));
           await sleep(500);
-          // 2. 更新 tapped: the Memory row's own ask, in place.
+          // 2. D1089: 更新 tapped once: under way at once, the busy button where 更新 was (no second ask).
           await evalIn(conn, `(${mempBtn(update)})?.click()`, sid);
-          await waitFor(conn, sid, `document.querySelector('.sb-ask')`);
-          await sleep(400);
-          await shoot(conn, sid, name("2-overview-ask"));
-          // 3. The ask's 更新: under way, the busy button where 更新 was.
-          await evalIn(conn, `[...document.querySelectorAll('.sb-ask button')].find(b=>(b.textContent||'').trim()===${JSON.stringify(update)})?.click()`, sid);
           await sleep(700);
+          if (await evalIn(conn, `!!document.querySelector('.sb-ask')`, sid)) throw new Error(`${lang} ${w}: a second ask`);
           await shoot(conn, sid, name("3-overview-updating"));
           // 4. Done: the need goes, the partner says so where it was asked.
           if (!(await waitFor(conn, sid, `[...document.querySelectorAll('.said-line')].some(x=>(x.textContent||'').includes('0.7.37'))`, 20000))) throw new Error(`${lang} ${w}: no word after the update`);

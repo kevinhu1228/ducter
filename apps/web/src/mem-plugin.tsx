@@ -1,14 +1,12 @@
 // D169, D466: Nowledge Mem in the person's own AI agents. The action on an agent's Mem line (in its
-// coin detail, and in Settings › 记忆 for the ones worth a tap) asks in place first: what the tap
-// does (install, update from one version to the next, keep one of several copies, sort it out),
-// what it changes and where; only then one task on that computer follows Mem's own guide.
+// coin detail, and in Settings › 记忆 for the ones worth a tap) starts at once (D1089: the row
+// already says which agent on which computer, and from which version to which; the button turns
+// busy and the task opens): one task on that computer follows Mem's own guide.
 import type { DeviceHarness, DeviceView } from "@ducter/protocol";
-import { MEM_CONNECT_TOOLS } from "@ducter/protocol";
-import { useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { Coin } from "./coin.tsx";
 import { Btn } from "./controls.tsx";
-import { harnessName, keepTokens, memAsk, memWords, shownDeviceName, spoken } from "./format.ts";
+import { harnessName, keepTokens, memWords, shownDeviceName, spoken } from "./format.ts";
 import { GBlock, GRow, Tile } from "./set-grid.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -27,23 +25,11 @@ export function memLine(dv: DeviceView, h: DeviceHarness) {
   return A.memSending(dv.id, h.harness) ? { ...m, busy: true as const } : m;
 }
 
-/** The ask in place: one bold question, what changes and where, then its button and Cancel. */
-export function MemAsk({ dv, h, onDone }: { dv: DeviceView; h: DeviceHarness; onDone: () => void }) {
-  const agent = harnessName(h.harness);
-  const about = spoken(A.L, agent, "Nowledge Mem");
-  // D375: Mem's own command first where it has one for this agent and the plugin isn't there.
-  const w = memAsk(A.L, h.mem!, agent, dv.name, !!MEM_CONNECT_TOOLS[h.harness] && h.mem!.state === "absent");
-  return (
-    <div class="dev-cut">
-      <div class="dev-cut-q">{w.ask}</div>
-      <div class="small sub">{w.means}</div>
-      <div class="btns">
-        <Btn kind="secondary" size="sm" label={w.ok} about={about} onClick={() => (A.installMem(dv.id, h.harness), onDone())} />
-        <Btn kind="text" size="sm" label={t("memp.cancel")} about={about} onClick={onDone} />
-      </div>
-    </div>
-  );
-}
+/** D1089: the one tap: the home is asked once (a second tap while it is in flight does nothing, D552). */
+export const startMem = (dv: DeviceView, h: DeviceHarness) => {
+  A.memAnswer = undefined;
+  A.installMem(dv.id, h.harness);
+};
 
 /**
  * D569: whether an update (or any setup) can run on that computer from here, as the home runs it
@@ -63,7 +49,6 @@ const answerFor = (dv: DeviceView, h: DeviceHarness) => (A.memAnswer?.device ===
  * or an agent not signed in there, shows the line alone.
  */
 export function MemAction({ dv, h }: { dv: DeviceView; h: DeviceHarness }) {
-  const [asking, setAsking] = useState(false);
   if (!h.mem || !h.installed) return null;
   const w = memWords(A.L, memLine(dv, h), harnessName(h.harness), h.harness);
   const about = spoken(A.L, harnessName(h.harness), "Nowledge Mem");
@@ -80,9 +65,8 @@ export function MemAction({ dv, h }: { dv: DeviceView; h: DeviceHarness }) {
     <>
       <div class="btns">
         {w.open && w.task && <Btn kind="text" size="sm" label={w.open} about={about} onClick={() => A.openTaskPage(w.task!)} />}
-        {!asking && w.action && !cant && <Btn kind="secondary" size="sm" label={w.action} about={about} onClick={() => setAsking(true)} />}
+        {w.action && !cant && <Btn kind="secondary" size="sm" label={w.action} about={about} onClick={() => startMem(dv, h)} />}
       </div>
-      {asking && <MemAsk dv={dv} h={h} onDone={() => setAsking(false)} />}
       {answer && <div class="ln warn">{t(`memp.why.${answer}`)}</div>}
     </>
   );
@@ -102,9 +86,8 @@ export function memPluginRows(devices: DeviceView[] | undefined): { dv: DeviceVi
   return out;
 }
 
-/** One agent on one computer: its coin, who and where, the line, its one action asked in place. */
+/** One agent on one computer: its coin, who and where, the line, its one action. */
 function MemPluginRow({ dv, h }: { dv: DeviceView; h: DeviceHarness }) {
-  const [asking, setAsking] = useState(false);
   const agent = harnessName(h.harness);
   const w = memWords(A.L, memLine(dv, h), agent, h.harness);
   const cant = w.action ? memCant(dv) : "";
@@ -118,18 +101,13 @@ function MemPluginRow({ dv, h }: { dv: DeviceView; h: DeviceHarness }) {
         ) : (
           <span class="g-acts">
             {w.open && w.task && <Btn kind="text" size="sm" label={w.open} about={spoken(A.L, agent, "Nowledge Mem")} onClick={() => A.openTaskPage(w.task!)} />}
-            {can && !asking && <Btn kind="secondary" size="sm" label={w.action!} about={spoken(A.L, agent, "Nowledge Mem")} onClick={() => setAsking(true)} />}
+            {can && <Btn kind="secondary" size="sm" label={w.action!} about={spoken(A.L, agent, "Nowledge Mem")} onClick={() => startMem(dv, h)} />}
           </span>
         )}
       </GRow>
       {cant && (
         <GBlock>
           <small class="mem-why">{t(`memp.cant.${cant}`, shownDeviceName(dv.name))}</small>
-        </GBlock>
-      )}
-      {can && asking && (
-        <GBlock>
-          <MemAsk dv={dv} h={h} onDone={() => setAsking(false)} />
         </GBlock>
       )}
       {answer && (

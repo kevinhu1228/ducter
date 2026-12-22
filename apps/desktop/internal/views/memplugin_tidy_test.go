@@ -114,13 +114,6 @@ func TestMemPluginTidyRememberedRow(t *testing.T) {
 			t.Fatalf("%s 再试一次: %v", lang, err)
 		}
 		tidyFrames(tt2)
-		if _, ok := tt2.Find(L.T("memp.ask.tidy", "Codex", where)); !ok {
-			t.Fatalf("%s: no tidy ask in %q", lang, tt2.Texts())
-		}
-		if err := tt2.Click(spoken(L, L.T("memp.ok.tidy"), spoken(L, "Codex", "Nowledge Mem"))); err != nil {
-			t.Fatalf("%s ok: %v", lang, err)
-		}
-		tidyFrames(tt2)
 		found := false
 		for _, f := range *sent2 {
 			if m, ok := f.(protocol.MemPluginInstall); ok && m.Device == "local" && m.Harness == "codex" {
