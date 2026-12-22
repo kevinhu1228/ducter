@@ -699,7 +699,9 @@ partner hears a subject only at a needs-you, a first failure and the final verif
 a progress report never wakes it, a done report from a task still watching (an open PR, an armed
 wait, a loop) only revises the card, and a later done on the same subject wakes nobody. A report
 that shows a file the task has not shown before is the exception: it wakes the partner, since
-shown files reach the conversation only with a turn, and they show once (D746). Code
+shown files reach the conversation only with a turn, and they show once (D746). A subject someone else
+handed in (a Slack thread, another agent) hangs under no message of the person's, and its card quotes
+none, until the partner takes it up (D1096). Code
 decides which report states wake (`packages/core/src/subjects.ts`, with the per-subject key); the
 model still judges what to say when woken ("model judges, code guards"). Information is lighter
 than needs-you: it rides in the card or as a quiet line; a pure-information line not answered by

@@ -66,7 +66,7 @@ test("the first wait that runs out asks who can make it true; the second in a ro
   const b = boot();
   expect((await waitFor(b)).ok).toBe(true);
   await runOut(b);
-  expect(b.woke.at(-1)).toContain("先想清楚谁能让它成立");
+  expect(b.woke.at(-1)).toContain("想清楚谁能让它成立");
   expect(b.woke.at(-1)).not.toContain("又没等到");
 
   expect((await waitFor(b)).ok).toBe(true);
@@ -115,4 +115,25 @@ test("a wait that came true starts the count again", async () => {
   expect((await waitFor(b)).ok).toBe(true);
   await runOut(b);
   expect(b.woke.at(-1)).not.toContain("又没等到");
+});
+
+// D1096 (hel, 2026-12-22): a release was public and its task had said done, but two waits on its old
+// RC1 draft were still armed. The second to run out ordered it to ask the person, in a blocking card.
+test("a wait left over from before a done report is not counted, and both wordings let finished work close itself", async () => {
+  const b = boot();
+  await waitFor(b);
+  await runOut(b);
+  expect(b.woke.at(-1)).toContain("别问用户");
+  await waitFor(b);
+  b.core.log.append({ stream: `task:${ID}`, origin: "task", kind: "report", body: { taskId: ID, state: "done", summary: "正式版已发布，不再等了。", evidence: [], questions: [] } as Bodies["report"] });
+  await flush();
+  const before = b.woke.length;
+  await runOut(b);
+  for (const t of b.woke.slice(before)) expect(t).not.toContain("又没等到");
+  // Waits after the done report count as ever.
+  b.core.tasks.setState(ID, "working", "hot");
+  expect((await waitFor(b)).ok).toBe(true);
+  await runOut(b);
+  expect(b.woke.at(-1)).toContain("又没等到");
+  expect(b.woke.at(-1)).toContain("report_to_main 报 done");
 });

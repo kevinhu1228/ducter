@@ -166,3 +166,14 @@ test("the partner's relay of this very card is not history; an earlier relay is"
   // the previous card's answer by a tap is one step in the person's words
   expect(b.steps.some((s) => s.kind === "answer" && s.text === "好，好")).toBe(true);
 });
+
+// D1096: a card that hangs under no message (an Auto's round, a Slack ask) quotes nobody.
+test("a task no message of the person's started quotes none of their words", async () => {
+  const { core, clock } = await home();
+  const log = core.log;
+  log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "这封信在原稿上扩充。" } });
+  log.append({ stream: "task:rel1", origin: "partner", kind: "task_open", body: { taskId: "rel1", title: "发 0.10.143", project: "", place: { kind: "none" }, harness: "codex", brief: "…", language: "zh" } });
+  log.append({ stream: "channel", origin: "system", kind: "subject_card", body: { card: { key: "task:rel1", msgSeq: 0, title: "发 0.10.143", state: "working", line: "", taskId: "rel1", at: new Date(clock.now()).toISOString() } } });
+  const { computeBackstory } = await import("../src/backstory.ts");
+  expect(computeBackstory(log, "rel1")).toBeUndefined();
+});

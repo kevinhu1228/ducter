@@ -57,18 +57,22 @@ export function computeBackstory(log: LogStore, taskId: string, decisionId?: str
   // The subject: the latest card for the task (its key and the person's message it hangs from).
   let key = `task:${taskId}`;
   let originSeq = 0;
+  let carded = false;
   const cards = log.read({ stream: "channel", limit: CHANNEL_READ, kinds: ["subject_card"] });
   for (let i = cards.length - 1; i >= 0; i--) {
     const c = (cards[i]!.body as Bodies["subject_card"]).card;
     if (c?.taskId === taskId) {
       key = c.key || key;
       originSeq = c.msgSeq || 0;
+      carded = true;
       break;
     }
   }
   // No card yet (a card asked before its task's first subject card): the person's latest message
   // before the task opened, exactly as the subject card would have chosen it.
-  if (!originSeq) {
+  // D1096: a card that says no message of theirs started it (a round of an Auto's clock, an ask from
+  // a Slack thread) is believed: quoting their latest words would put an unrelated line on the card.
+  if (!originSeq && !carded) {
     const msgs = log.read({ stream: "channel", beforeSeq: open.seq, limit: 200, kinds: ["user_msg", "ai_msg", "ack"] });
     for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i]!.kind === "user_msg") { originSeq = msgs[i]!.seq; break; }
   }

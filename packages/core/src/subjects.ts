@@ -143,6 +143,10 @@ export function createSubjects(d: SubjectsDeps): Subjects {
     return mine.sort((a, b) => b.at.localeCompare(a.at))[0];
   };
 
+  /** D1096: someone else handed it in (a Slack thread, another agent), and no job of the partner's took it up. */
+  const fromOutside = (taskId: string): boolean =>
+    !partnerOpened.has(taskId) && (d.handoffs?.()?.all() ?? []).some((h) => h.taskId === taskId && !h.from.task && !!(h.from.binding || h.from.chat || h.from.agent));
+
   const prOf = (c: TaskCard | undefined): string | undefined => {
     const prs = (c?.prs ?? []).filter((p) => p.state === "open" && !p.letGo).sort((a, b) => a.at.localeCompare(b.at));
     return prs[0]?.pr?.toLowerCase() ?? refsInReport(c?.lastReport)[0];
@@ -151,7 +155,7 @@ export function createSubjects(d: SubjectsDeps): Subjects {
   function startOf(taskId: string, at: string): { key: string; msgSeq: number; title: string; taskId: string } {
     const was = starts.get(taskId);
     // D1055: a round its own clock opened keeps no message until a job of the partner's takes it up.
-    if (was && (was.msgSeq || (!partnerOpened.has(taskId) && d.autoRound?.(taskId)) || !openOf(taskId))) return was;
+    if (was && (was.msgSeq || (!partnerOpened.has(taskId) && d.autoRound?.(taskId)) || fromOutside(taskId) || !openOf(taskId))) return was;
     const c = tasks.get(taskId);
     const open = openOf(taskId);
     const h = handoffOf(taskId);
@@ -162,7 +166,7 @@ export function createSubjects(d: SubjectsDeps): Subjects {
     // it never hangs under the person's latest one (a later round and another Auto's round sat
     // under a message about the first). The partner's own line about it carries it. A round the
     // person asked for (the partner's job) stays under their message; msgSeq 0 is looked at again.
-    const ownClock = !!d.autoRound?.(taskId) && !partnerOpened.has(taskId);
+    const ownClock = (!!d.autoRound?.(taskId) && !partnerOpened.has(taskId)) || fromOutside(taskId);
     const start = { key, msgSeq: open && !ownClock ? startMsg(open.seq, c?.persona) : 0, title, taskId };
     starts.set(taskId, start);
     return start;
@@ -528,7 +532,12 @@ export function createSubjects(d: SubjectsDeps): Subjects {
             if (old && old.taskId === id) byKey.delete(s.key);
             s.key = key;
           }
-          put(cardFor(id, e.ts));
+          // D1096: the task opens before its hand-off names it, so its first card took the person's
+          // latest message (hel 2026-12-20: a release asked for in Slack sat under words about a letter).
+          if (id === h.taskId && s.msgSeq && fromOutside(id)) {
+            s.msgSeq = 0;
+            put({ ...cardFor(id, e.ts), msgSeq: 0 });
+          } else put(cardFor(id, e.ts));
         }
         break;
       }
