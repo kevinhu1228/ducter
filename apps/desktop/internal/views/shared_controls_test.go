@@ -74,6 +74,8 @@ var sharedControls = map[string]bool{
 	"backstoryLine": true, "backstoryStep": true, "chipButtonClose": true,
 	// D704, D706, D737: the numbered chips in a composer (a pin, a quote) and their number bead
 	"pointChips": true,
+	// D1092: a task as a tab over a column in Focus
+	"workTab": true,
 	// D867: a figure card's pose as a button that opens it large
 	"poseTile": true,
 }

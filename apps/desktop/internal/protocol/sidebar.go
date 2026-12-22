@@ -27,10 +27,12 @@ type SidebarView struct {
 	Order  map[string][]string `json:"order"`
 	Folded []string            `json:"folded"`
 	Todos  []SidebarTodo       `json:"todos"`
+	// Layouts are a group's columns of tabs in 专注 / Focus, by group id (D1092).
+	Layouts map[string][][]string `json:"layouts,omitempty"`
 }
 
 // SidebarFrame is one change to the sidebar (op: pin, unpin, pins, order,
-// fold, unfold, todo_add, todo_edit, todo_move, todo_check, todo_uncheck,
+// fold, unfold, layout, todo_add, todo_edit, todo_move, todo_check, todo_uncheck,
 // todo_remove, todo_hand).
 type SidebarFrame struct {
 	T          string       `json:"t"` // "sidebar"
@@ -43,6 +45,7 @@ type SidebarFrame struct {
 	TodoID     string       `json:"todoId,omitempty"`
 	Text       string       `json:"text,omitempty"`
 	GroupID    string       `json:"groupId,omitempty"`
+	Cols       [][]string   `json:"cols,omitempty"`
 	ProjectKey string       `json:"projectKey,omitempty"`
 	ClientID   string       `json:"clientId,omitempty"`
 }

@@ -184,3 +184,77 @@ func (l *Local) SetScreensBoth(on bool) {
 	}
 	l.save()
 }
+
+// BoardMode is Tasks' way of looking on this Mac (D662, D1092): "overview", "list" or "focus".
+func (l *Local) BoardMode() string {
+	if l == nil || l.st.BoardMode == "" {
+		return "overview"
+	}
+	return l.st.BoardMode
+}
+
+// SetBoardMode keeps the way of looking on this Mac.
+func (l *Local) SetBoardMode(m string) {
+	if m == "overview" {
+		m = ""
+	}
+	if l == nil || l.st.BoardMode == m {
+		return
+	}
+	l.st.BoardMode = m
+	l.save()
+}
+
+// FocusLast is the pinned thing last in front in 专注 / Focus ("task:<id>", "group:<id>").
+func (l *Local) FocusLast() string {
+	if l == nil {
+		return ""
+	}
+	return l.st.FocusLast
+}
+
+// FocusRecent are the tasks looked at in Focus on this Mac, newest last (each column's front tab).
+func (l *Local) FocusRecent() []string {
+	if l == nil {
+		return nil
+	}
+	return l.st.FocusRecent
+}
+
+// focusRecentMax is how many tasks FocusRecent keeps.
+const focusRecentMax = 60
+
+// SetFocusFront keeps the desk and the tab in front.
+func (l *Local) SetFocusFront(desk, task string) {
+	if l == nil {
+		return
+	}
+	n := len(l.st.FocusRecent)
+	if l.st.FocusLast == desk && n > 0 && l.st.FocusRecent[n-1] == task {
+		return
+	}
+	kept := make([]string, 0, n+1)
+	for _, id := range l.st.FocusRecent {
+		if id != task {
+			kept = append(kept, id)
+		}
+	}
+	kept = append(kept, task)
+	if len(kept) > focusRecentMax {
+		kept = kept[len(kept)-focusRecentMax:]
+	}
+	l.st.FocusLast, l.st.FocusRecent = desk, kept
+	l.save()
+}
+
+// FocusTold says whether the first pin's one line about 专注 was shown on this Mac.
+func (l *Local) FocusTold() bool { return l == nil || l.st.FocusTold }
+
+// SetFocusTold keeps that it was.
+func (l *Local) SetFocusTold() {
+	if l == nil || l.st.FocusTold {
+		return
+	}
+	l.st.FocusTold = true
+	l.save()
+}

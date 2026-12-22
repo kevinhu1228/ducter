@@ -27,6 +27,10 @@ import (
 // none by default); then a quiet Details disclosure. The composer to talk
 // to the task stays at the bottom, as in the conversation.
 func (a *App) task(c *ui.Context) {
+	if d := a.deskNow(); d != nil {
+		a.focusView(c, d) // D1092
+		return
+	}
 	a.syncBeside()
 	task := a.S.Task(a.TaskID)
 	if task == nil {
@@ -351,45 +355,53 @@ func (a *App) moreMenu(c *ui.Context, task *store.Task) {
 		Tooltip(a.L.T("task.more")).Role(ui.RoleButton).Cursor(ui.CursorPointer).Focusable().Shrink(0)
 	fg := a.buttonLook(c, b, btnText, t.ControlSM, t.Chrome)
 	b.Draw(drawMore(fg))
-	a.menuButton(c, b, func(m *ui.Menu) {
-		// D679: the steps to the task before and after, each naming it;
-		// 打开 / Open's places (D198); then cancel or end.
-		sep := a.walkItems(m, task)
-		if a.openableFolder(task) != "" {
-			if sep {
-				m.Separator()
-			}
-			sep = a.openItems(m, task) || sep
+	a.menuButton(c, b, func(m *ui.Menu) { a.taskMenuItems(c, m, task, nil) })
+}
+
+// taskMenuItems are the ⋯'s own: the steps to the task before and after, each naming it (D679);
+// 打开 / Open's places (D198); beside, or a tab's own items in 专注 (D1092); then cancel or end.
+func (a *App) taskMenuItems(c *ui.Context, m *ui.Menu, task *store.Task, tab func(m *ui.Menu)) {
+	sep := a.walkItems(m, task)
+	if a.openableFolder(task) != "" {
+		if sep {
+			m.Separator()
 		}
-		// D685 (D677 (2)): the rail's next task stands beside this one (⌘\), and a column
-		// goes without touching its task.
-		if _, next, _, _ := a.neighbours(task.ID); next != "" {
-			if sep {
-				m.Separator()
-			}
-			if m.Item(a.L.T("cols.open")).Chosen() {
-				a.OpenBeside(next)
-			}
-			sep = true
+		sep = a.openItems(m, task) || sep
+	}
+	// D685 (D677 (2)): the rail's next task stands beside this one (⌘\), and a column
+	// goes without touching its task.
+	if tab != nil {
+		if sep {
+			m.Separator()
 		}
-		if a.columnsLayout() && len(a.beside) > 1 {
-			if sep {
-				m.Separator()
-			}
-			if m.Item(a.L.T("cols.close")).Chosen() {
-				a.CloseColumn(task.ID)
-			}
-			sep = true
+		tab(m)
+		sep = true
+	} else if _, next, _, _ := a.neighbours(task.ID); next != "" {
+		if sep {
+			m.Separator()
 		}
-		if !dropless(task) {
-			if sep {
-				m.Separator()
-			}
-			a.dropItem(c, m, task)
-		} else if !sep {
-			a.dropItem(c, m, task) // its one quiet, disabled line
+		if m.Item(a.L.T("cols.open")).Chosen() {
+			a.OpenBeside(next)
 		}
-	})
+		sep = true
+	}
+	if a.columnsLayout() && len(a.beside) > 1 {
+		if sep {
+			m.Separator()
+		}
+		if m.Item(a.L.T("cols.close")).Chosen() {
+			a.CloseColumn(task.ID)
+		}
+		sep = true
+	}
+	if !dropless(task) {
+		if sep {
+			m.Separator()
+		}
+		a.dropItem(c, m, task)
+	} else if !sep {
+		a.dropItem(c, m, task) // its one quiet, disabled line
+	}
 }
 
 // dropless: a finished task with nothing to end: ⋯ has no cancel or end.
@@ -843,6 +855,10 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 			extra = 120
 		}
 		a.aboveComposerAt(c, readMeasure, func() { a.decisionCardBox(c, d, task.ID, a.dockedAskMaxH(extra)) })
+	}
+	if task.Attention() == protocol.Dropped {
+		a.droppedBar(c, task) // D1092 (4)
+		return
 	}
 	draft := a.taskDrafts[task.ID]
 	tray := "task:" + task.ID

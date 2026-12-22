@@ -242,6 +242,9 @@ func backOut(x float32) float32 {
 // railOrder is the tasks in the rail's order (what ⌘⇧] walks), whether
 // the rail is drawn or not.
 func (a *App) railOrder() []string {
+	if d := a.deskNow(); d != nil {
+		return d.all() // D1092: the desk's tabs, column by column
+	}
 	return a.sidebarOrder() // D966: ⌘⇧] ⌘⇧[ and ⌃1–⌃9 in the sidebar's order
 }
 

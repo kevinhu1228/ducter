@@ -290,8 +290,10 @@ type App struct {
 	// D685 (D677 (2)): the opened tasks standing side by side, in their kept order, the
 	// focused one among them (TaskID). Loaded from this Mac's state; at most three.
 	beside    []string
-	colTabs   bool // the folded columns opened as a row of tabs under the focused head
-	columnsOn bool // the several-column layout is drawn this frame
+	colTabs   bool       // the folded columns opened as a row of tabs under the focused head
+	columnsOn bool       // the several-column layout is drawn this frame
+	ctlBar    bool       // D1092: a segmented choice standing in the window's bar
+	fc        focusState // D1092: 专注 / Focus
 
 	// nav is the last move between pages, for its motion (D290).
 	nav navState
@@ -867,12 +869,12 @@ func (a *App) shortcuts(c *ui.Context) {
 	case c.Shortcut(ui.Cmd|ui.Shift, ui.KeyY):
 		a.OpenDid() // D300
 	case c.Shortcut(ui.Cmd, ui.Key1):
-		if !a.boardStep(false) { // D662: in 列表, ⌘1 is one step back to 概览
+		if !a.boardStep(-1) { // D662, D1092: one way of looking back, before the conversation
 			a.Route = RouteConversation
 		}
 	case c.Shortcut(ui.Cmd, ui.Key2):
-		if !a.boardStep(true) { // D662: on the board already, ⌘2 goes on to 列表
-			a.Route = RouteOnHand
+		if !a.boardStep(1) { // D662, D1092: in Tasks already, ⌘2 goes on to the next way of looking
+			a.goTasks()
 		}
 	case c.Shortcut(ui.Cmd, ui.Key3):
 		a.OpenDevices()
@@ -928,6 +930,9 @@ func (a *App) shortcuts(c *ui.Context) {
 		if a.Route == RouteConversation && a.recallEsc() {
 			break // D304: the 想起了 card or 这周记下的 closes, one step at a time
 		}
+		if a.tabEsc() {
+			break // D1092: a tab being carried goes back
+		}
 		if a.locatorEsc() {
 			break // D325: the locator's card closes first
 		}
@@ -952,6 +957,11 @@ func (a *App) shortcuts(c *ui.Context) {
 func (a *App) Up() {
 	switch a.Route {
 	case RouteTask:
+		if a.deskNow() != nil {
+			a.back = nil
+			a.Route = RouteConversation // D1092: Focus is a way of looking at Tasks: up is the conversation
+			return
+		}
 		// A task the user just opened (New task, `ducter open`): back to
 		// where they were.
 		if b := a.back; b != nil && b.task == a.TaskID {

@@ -11,8 +11,8 @@ export const focusWords: { zh: Record<string, string>; en: Record<string, string
     "focus.tabs": "这一栏的任务",
     "focus.column": "放到新的一栏",
     "focus.grouped": "新建了分组「%s」，两个任务都在里面",
-    "composer.dropped": "这个任务已放下",
-    "composer.undrop": "撤销放下",
+    "composer.dropped": "这个任务已取消",
+    "composer.undrop": "撤销取消",
   },
   en: {
     "onhand.focus": "Focus",
@@ -24,7 +24,7 @@ export const focusWords: { zh: Record<string, string>; en: Record<string, string
     "focus.tabs": "Tasks in this column",
     "focus.column": "Put in a new column",
     "focus.grouped": "Made the group “%s” with both tasks in it",
-    "composer.dropped": "This task was dropped",
-    "composer.undrop": "Undo drop",
+    "composer.dropped": "This task was cancelled",
+    "composer.undrop": "Undo cancel",
   },
 };

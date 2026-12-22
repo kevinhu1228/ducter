@@ -299,7 +299,11 @@ func (a *App) choices(c *ui.Context, key, name string, labels []string, sel int)
 		track.Children(func() {
 			for i, l := range labels {
 				on := i == sel
-				b := ui.Row(c.Key("choice:"+l)).Height(t.ControlSM).Padding(0, t.S4).Radius(t.RadiusSM).AlignItems(ui.Center).
+				h, size := t.ControlSM, t.MD
+				if a.ctlBar {
+					h, size = t.ControlSM-2*t.S1, t.SM // D1092: in the window's bar, as tall as its buttons
+				}
+				b := ui.Row(c.Key("choice:"+l)).Height(h).Padding(0, t.S4).Radius(t.RadiusSM).AlignItems(ui.Center).
 					Justify(ui.Center).Cursor(ui.CursorPointer).Role(ui.RoleRadio).Label(l).AccessSelected(on).Focusable().Shrink(0)
 				if stack {
 					b.Justify(ui.Start)
@@ -322,7 +326,7 @@ func (a *App) choices(c *ui.Context, key, name string, labels []string, sel int)
 					fg = t.InkSoft
 				}
 				b.Children(func() {
-					uiText(c, l).FontSize(t.MD).FontWeight(weight).TextColor(fg).SingleLine().AccessHidden(true)
+					uiText(c, l).FontSize(size).FontWeight(weight).TextColor(fg).SingleLine().AccessHidden(true)
 				})
 				if on {
 					a.sfTakeFocus(b) // D663: a found setting's choice takes the keyboard
