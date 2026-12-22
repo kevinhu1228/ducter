@@ -263,6 +263,7 @@ export const ended = (t: Task) => ["dropped", "superseded"].includes(attention(t
 /** D454: a finished or ended card older than a day is no longer kept from the stream: the home has
  *  already left it out of its snapshot (issue #293: an ended card ages out like a finished one). */
 export function agedOut(t: Task, now = Date.now()): boolean {
+  if (t.card?.going && finished(t)) return false; // D1099: the home keeps it on the board too
   return (finished(t) || ended(t)) && now - Date.parse(t.card?.updatedAt ?? t.events.at(-1)?.ts ?? "") > 24 * 3600_000;
 }
 
@@ -1384,6 +1385,7 @@ export class Store {
       if (away.has(t.id)) continue;
       // D661 (private research, 2026-11-27 §3.3): a PR shown under its holder's row appears once, never twice.
       if (t.card?.heldUnder) continue;
+      if (t.card?.aside) continue; // D1099: here for its pinned row and desk only
       const l = laneOf(attention(t));
       if (l !== LANE.hidden) lanes[l]!.push(t);
     }

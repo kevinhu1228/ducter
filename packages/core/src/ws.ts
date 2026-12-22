@@ -273,6 +273,8 @@ export interface WsDeps {
   taskGroups?: () => import("./task-groups.ts").TaskGroups | undefined;
   /** D966: the person's sidebar of Tasks. */
   sidebar?: import("./sidebar.ts").Sidebar;
+  /** D1099: the person said a task is still going, or finished. */
+  going?: (taskId: string, on: boolean) => void;
   /** D454: 移走 / Remove, finished cards taken off On hand. */
   onHandAway?: import("./onhand-away.ts").OnHandAway;
   /** D285: 做过的事 / Past tasks (past.ts); absent in tests that don't need it. */
@@ -3246,6 +3248,7 @@ export function createWsHandler(deps: WsDeps) {
         const routine = !card && deps.past.ongoing?.list(deps.past.persona()).some((i) => i.kind === "routine" && i.id === f.taskId);
         if (!card && !routine) throw new Error("I can't find that task.");
         const mark = deps.past.marks.set(card?.persona ?? deps.past.persona(), f.taskId, f.patch && typeof f.patch === "object" ? f.patch : {});
+        if (card && f.patch && typeof f.patch.going === "boolean") deps.going?.(f.taskId, f.patch.going); // D1099
         // D966: the star is the sidebar's pin (one fact): starring pins it, unstarring unpins it.
         if (card && f.patch && typeof f.patch.starred === "boolean") deps.sidebar?.change({ t: "sidebar", op: f.patch.starred ? "pin" : "unpin", ref: { kind: "task", id: f.taskId } });
         // Every window: the card here, the same task's title in On hand and the task's head.

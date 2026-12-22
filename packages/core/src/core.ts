@@ -197,6 +197,7 @@ import { createProjectIdentities } from "./project-identity.ts";
 import { createTaskGroups, type TaskGroups } from "./task-groups.ts";
 import { createOnHandAway } from "./onhand-away.ts";
 import { createSidebar } from "./sidebar.ts";
+import { createGoing } from "./going.ts";
 import { createAsks, type Asks } from "./asks.ts";
 import { createSubjects, type Subjects } from "./subjects.ts";
 import { createGists, taskGistAsk, type Gists } from "./gists.ts";
@@ -1417,6 +1418,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D966: the person's sidebar (pins, drag orders, folds, to-dos), kept on the home for every device.
   // A pinned task is also Past's star: pinning writes the star (marks are made later, read lazily).
   let marksRef: import("./past.ts").Marks | undefined;
+  // D1099: the tasks the person is still in stay in front between rounds.
+  const going = createGoing({ dataDir, now: () => clock.now(), log, changed: () => onHandChanged() });
+  log.subscribe((e) => going.event(e));
   const sidebar = createSidebar({ dataDir, now: () => clock.now(), changed: () => onHandChanged(), starred: (taskId, on) => marksRef?.set(tasks.get(taskId)?.persona ?? persona.id, taskId, { starred: on }) });
   log.subscribe((e) => onHandAway.onEvent(e));
   // D473, D471: a failure or a stop Ducter is mending right now is said so on its card (On hand
@@ -2930,6 +2934,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   const marks = createMarks({ dataDir });
   marksRef = marks;
   tasks.setMarks((p, id) => marks.get(p, id));
+  tasks.setGoing((id) => going.is(id));
+  tasks.setPinned((id) => pinHolds(sidebar.view().pins, id, taskGroups.of(id)?.id));
   const past = createPast({ log, tasks, marks, computerName: (dev) => computers.nameOf(dev), round: (id) => !!keepsRef?.isRound(id) });
   // D383: 给你做的 / Made for you: the files, pictures, tables and links Ducter made, from the Log.
   const made = createMade({ log, tasks, pins: () => pins.list(), app: (id) => apps.get(id), now: () => clock.now() });
@@ -3518,7 +3524,8 @@ export function startCore(opts: CoreOptions = {}): Core {
       keepLife: (id) => ((k) => (k ? keeps.get(k.id)?.life : undefined))(keeps.ofTask(id)),
       openPrs: (id) => work.owned.of(id),
       // D1092: a task in a pinned group is held as a pinned task is.
-      mark: (id) => (pinHolds(sidebar.view().pins, id, taskGroups.of(id)?.id) ? { starred: true } : ((c) => (c ? marks.get(c.persona, id) : undefined))(tasks.get(id))),
+      // D1099: and so is one the person is still in.
+      mark: (id) => (going.is(id) || pinHolds(sidebar.view().pins, id, taskGroups.of(id)?.id) ? { starred: true } : ((c) => (c ? marks.get(c.persona, id) : undefined))(tasks.get(id))),
     });
   if (opts.gists?.ask) gists.setAsk(opts.gists.ask);
   if (opts.keeps?.endAsk) keeps.setEndAsk(opts.keeps.endAsk);
@@ -3784,7 +3791,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     partners,
     customFigures,
     removePartner: (id: string) => removeOther(id),
-    core: api, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, ruleComputers: whereComputers, standing, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, skillAutos: () => skillAutosRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, sidebar, batchMs: opts.batchMs, autofill, keyCopy, bringFiles, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, connectors, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
+    core: api, going: (id: string, on: boolean) => going.set(id, on), move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, ruleComputers: whereComputers, standing, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, skillAutos: () => skillAutosRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, sidebar, batchMs: opts.batchMs, autofill, keyCopy, bringFiles, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, connectors, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
   handsets.onChange(() => (devicesView?.changed(), ws.onHandChanged()));
   onHandChanged = ws.onHandChanged;
   wsUp = true;
@@ -5021,6 +5028,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   const port = server.port!;
   listening = port;
+  // D1099: a home that never counted reads it once from the Log, after the start's own work.
+  const goingFirst = setTimeout(() => void going.backfill(tasks.onHand().tasks).catch((err) => console.warn("[going] couldn't read the Log:", err)), 30_000);
+  goingFirst.unref?.();
   void anywhere.resume().catch((e) => console.warn("[anywhere]", e));
   // D276: the chat apps connected before (their sockets and long polls) start once the home listens.
   // D627: a home frozen for a move stays frozen across a restart; --unfreeze is still the way back.
@@ -5217,6 +5227,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       ws.broadcast({ t: "going_away", why: "restart" });
     },
     async stop() {
+      clearTimeout(goingFirst);
       handovers.stop(); // D809: the look at handed-over conversations here
       await connectors.stop().catch(() => {}); // D991: plugin servers that stay
       wmSection.stop(); // D905: its morning look and debounce

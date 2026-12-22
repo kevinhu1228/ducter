@@ -1464,6 +1464,12 @@ type TaskCard struct {
 	Mark     *PastMark `json:"mark,omitempty"`
 	Original string    `json:"original,omitempty"`
 	From     *PastFrom `json:"from,omitempty"`
+	// Going (D1099): the person is still in it, whatever its last round said. Read it only of a
+	// finished task (views' stillGoing).
+	Going bool `json:"going,omitempty"`
+	// Aside (D1099): finished long ago and sent only because it is pinned, or in a pinned group: for
+	// that row and its desk in Focus. The board and the counts leave it out.
+	Aside bool `json:"aside,omitempty"`
 	// Held (D325) is what the person held for after this turn, in order.
 	Held []HeldMsg `json:"held,omitempty"`
 	// Source (D341): the outside to-do it is bound to, how it stands there

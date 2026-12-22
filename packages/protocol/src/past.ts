@@ -35,6 +35,8 @@ export interface PastMarkPatch {
   name?: string | null;
   starred?: boolean;
   keepCopy?: boolean;
+  /** D1099: 还没完，留在前面 / Keep it going (true), 这件做完了 / Mark as finished (false). Kept apart from the marks (the card's `going`). */
+  going?: boolean;
   tags?: string[];
   glyph?: PastGlyph | null;
   tint?: PastTint | null;

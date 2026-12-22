@@ -1,6 +1,10 @@
 package store
 
-import "github.com/wey-gu/ducter/apps/desktop/internal/protocol"
+import (
+	"strings"
+
+	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
+)
 
 // PastState is what 做过的事 / Past tasks last heard (D285): the newest
 // answer to the window's query, with every mark changed since applied.
@@ -23,6 +27,8 @@ type PastState struct {
 	PaletteMade *protocol.MadeFrame
 	// D838: the conversation find's answer to the palette's words, kept with them.
 	PaletteConv *protocol.ConvFindFrame
+	// Find is the answer to the board's Find (ids starting with FindID, D1099).
+	Find *protocol.PastFrame
 	// Steps is each task's last past_steps_result, by task id.
 	Steps map[string]*protocol.PastStepsFrame
 	// Forked is the last past_forked.
@@ -31,6 +37,9 @@ type PastState struct {
 
 // PaletteID begins the id of every query the palette sends.
 const PaletteID = "pal"
+
+// FindID begins the id of every query the board's Find sends.
+const FindID = "find"
 
 func paletteID(id string) bool { return len(id) >= len(PaletteID) && id[:len(PaletteID)] == PaletteID }
 
@@ -75,6 +84,10 @@ func (s *Store) applyPast(f protocol.ServerFrame) {
 	case "past_result":
 		if paletteID(p.ID) {
 			s.Past.Palette = p
+			return
+		}
+		if strings.HasPrefix(p.ID, FindID) {
+			s.Past.Find = p
 			return
 		}
 		s.Past.Result, s.Past.ResultID = p, p.ID

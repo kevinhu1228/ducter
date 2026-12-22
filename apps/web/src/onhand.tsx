@@ -17,6 +17,8 @@ import { bgRunning, callEnded, helperGlance, looseMatch, type Bodies, type Helpe
 import { blocksOf, type Block } from "@ducter/protocol/src/transcript.ts";
 import { sayable, proofLabel } from "@ducter/protocol/src/say.ts";
 import { A, type Wear } from "./app.ts";
+import { isGoing } from "./going.tsx";
+import { FoundPast, foundPast } from "./find-past.tsx";
 import type { TableLang } from "./i18n.ts";
 import { Btn, Chev, Facts, Field, IconBtn, MoreButton, PlusMark, Seg, TaskLink } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
@@ -46,7 +48,7 @@ import { echoes, ensureSteps, firstSentence, lastStepAt, Outcome, outcomeOf, Pee
 import { healthLine, rhythm, RepeatGlyph, reviewLine } from "./past.tsx";
 import { hasPR, PrLine, prFacts, prPhaseWords, prRowOf, prWords } from "./onhand-pr.tsx";
 import { prOf } from "@ducter/protocol/src/pr-state.ts";
-import { focusOffered, LookSeg, setLook } from "./focus.tsx";
+import { FocusEmpty, focusOffered, LookSeg, setLook } from "./focus.tsx";
 import { looksOf, stepLook, type BoardLook } from "./focus-model.ts";
 import { ListBoard, BoardViews, FilterControl, FilterLine, LIST_FROM, SortControl, ViewsControl, filterCount, listRows, listTasks, needsYou, readMode, taskMatches, truthState, writeMode, type BulkAsk } from "./onhand-list.tsx";
 import { cutAtWord } from "@ducter/protocol";
@@ -1277,7 +1279,7 @@ function BoardTop({ lens, groups, findable, room, mode, onMode, showMode, full, 
   L.filter = 0; // D467: no strip, so no filter; Find and the lens narrow
   const g = groups.find((x) => x.key === lens && x.key !== OTHER && x.key !== COMPUTERS);
   // D702: while a filter is on, the line (and the face) speak of the filtered set.
-  const filtered = filterCount(L.tfilter, L.source, listOn) > 0;
+  const filtered = !L.find.trim() && filterCount(L.tfilter, L.source, listOn) > 0;
   const ss = shown.map(truthState);
   const sn = [ss.filter((x) => x === "needs_you" || x === "stopped").length, ss.filter((x) => x === "working").length, ss.filter((x) => x === "waiting").length, ss.filter((x) => x === "done").length];
   const mood = moodOf(filtered ? sn : n);
@@ -1878,7 +1880,7 @@ const TaskCard = memo(function TaskCard({ task, room, focus, sel }: RowProps) {
         : failed
           ? timeOf(task)
           : at && finished(task)
-            ? t("onhand.card.done", soon(at))
+            ? isGoing(task) ? t("going.state") : t("onhand.card.done", soon(at))
             : timeOf(task);
   // D508: the title whole in its two lines, else cut at a word's end; the tooltip says only what the
   // row doesn't (the whole title, when it was cut), never the title, agent and computer again.
@@ -2286,17 +2288,22 @@ export function OnHandList({ room }: { room: Room }) {
   // D511: a Keep's page takes the board's place (the rail beside an opened task keeps the list).
   if (K.open && room !== "rail") return <KeepPageView room={room} />;
   const groups = lensGroups();
-  const lens = currentLens(groups);
-  L.showProj = lensOn(groups) && !lens;
-  const full = lensLanesAll(lens).flat();
-  const lanes = lensLanes(lens);
-  const all = lanes.flat();
-  L.usual = usualComputer(all);
   const q = L.find.trim();
+  const finding = !!q && room !== "rail";
+  // D1099: Find looks through every task, whatever project, group or filter the board is narrowed to
+  // (it looked only inside them and said nothing matched). The narrowing is back when Find is empty.
+  const lens = finding ? "" : currentLens(groups);
+  L.showProj = lensOn(groups) && !lens;
+  const every = A.S.board().lanes.slice(0, 4);
+  const full = finding ? every.flat() : lensLanesAll(lens).flat();
+  const lanes = finding ? every : lensLanes(lens);
+  const all = lanes.flat();
+  const findable = every.flat().length >= FIND_FROM;
+  L.usual = usualComputer(all);
   const rail = room === "rail";
   // D702: with a filter on, only what the filter shows stands: a Keep, a helper, a task-less
   // wait or a call is not from a to-do source and would contradict the 1 / 9 at the head.
-  const filtered = filterCount(L.tfilter, L.source, false) > 0;
+  const filtered = !finding && filterCount(L.tfilter, L.source, false) > 0;
 
   // D662 (private research, 2026-11-27 §3.5): 概览 / Overview or 列表 / List. List is offered from eight tasks
   // on, kept per device, and never becomes the default by itself. A rail stays rows.
@@ -2315,15 +2322,15 @@ export function OnHandList({ room }: { room: Room }) {
     A.changed();
   };
   if (listOn) {
-    const rows = listRows(all, L.tfilter, L.sort, q);
+    const rows = listRows(all, finding ? {} : L.tfilter, L.sort, q);
     L.order = rows.map((x) => x.id);
     for (const id of [...L.sel]) if (!all.some((x) => x.id === id)) L.sel.delete(id);
     const setMode = (m: BoardLook) => ((L.picking = false), setLook(m));
     return (
       <div class={`onhand-list room-${room} list-mode${entering ? " entering" : ""}`}>
         {/* D966: on the board the sidebar narrows; the phone's tree follows its cards. */}
-        <BoardTop lens={lens} groups={groups} findable={all.length >= FIND_FROM} room={room} mode="list" onMode={setMode} showMode={full.length >= LIST_FROM} full={full} listOn={listOn} shown={rows} />
-        <FilterLine all={full} shown={rows.length} filter={L.tfilter} source={L.source} listMode={listOn} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={(name) => A.viewSave({ id: `v_${Date.now().toString(36)}`, name, filter: { ...L.tfilter, ...(L.source ? { source: L.source.replace(/^src:/, "") } : {}) }, sort: L.sort, mode: "list" })} />
+        <BoardTop lens={lens} groups={groups} findable={findable} room={room} mode="list" onMode={setMode} showMode={full.length >= LIST_FROM} full={full} listOn={listOn} shown={rows} />
+        {!finding && <FilterLine all={full} shown={rows.length} filter={L.tfilter} source={L.source} listMode={listOn} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={(name) => A.viewSave({ id: `v_${Date.now().toString(36)}`, name, filter: { ...L.tfilter, ...(L.source ? { source: L.source.replace(/^src:/, "") } : {}) }, sort: L.sort, mode: "list" })} />}
         <ListBoard
           room={room === "phone" ? "phone" : room === "side" ? "side" : "full"}
           tasks={all}
@@ -2378,6 +2385,13 @@ export function OnHandList({ room }: { room: Room }) {
       </div>
     );
   }
+  if (!rail && !finding && L.mode === "focus" && focusOffered())
+    return (
+      <div class={`onhand-list room-${room} focus-mode`}>
+        <BoardTop lens={lens} groups={groups} findable={findable} room={room} mode="focus" showMode full={full} listOn={false} shown={all} onMode={setLook} />
+        <FocusEmpty />
+      </div>
+    );
   const f = rail ? 0 : L.filter;
   const show = (i: number) => !f || f === i;
   const keep = (ts: Task[]) => (q ? ts.filter((x) => matches(x, q)) : ts);
@@ -2426,8 +2440,10 @@ export function OnHandList({ room }: { room: Room }) {
   // D471: every task is one row in its section, said once; the head names none of them.
   const waiting = rail ? ungrouped(keep(lanes[LANE.waiting]!)) : parts.waiting.filter((x) => !inRounds(x));
   const ongoing = [...workingAll.filter(inRounds), ...parts.waiting.filter(inRounds)];
-  const done = rail ? ungrouped(keep(lanes[LANE.done]!)) : parts.today;
-  const earlier = rail ? [] : parts.earlier;
+  const done = rail ? ungrouped(keep(lanes[LANE.done]!)) : parts.today.filter((x) => !isGoing(x));
+  // D1099: a round is done and the person is still in it: with the open work, never under 今天做完.
+  const goingTs = rail ? [] : [...parts.today, ...parts.earlier].filter(isGoing);
+  const earlier = rail ? [] : parts.earlier.filter((x) => !isGoing(x));
   const earlierOpen = earlierShown || f === 4 || !!q;
   const loose = !q && looseIn(lens);
   // D312: another partner's own questions are listed here too (answered in its conversation).
@@ -2453,7 +2469,7 @@ export function OnHandList({ room }: { room: Room }) {
   const doneOpen = !seenFolds || doneOpenKept() || f === 4 || !!q;
   // The order the keys walk, as drawn.
   const gIds = (lane: number) => groupsIn(lane).flatMap((b) => b.rows.flatMap((r) => (r.kind === "task" && b.ids.has(r.taskId) ? [r.taskId] : [])));
-  L.order = [...hIds(hsYou), ...gIds(0), ...needs.map((x) => x.id), ...stoppedTs.map((x) => x.id), ...readyTs.map((x) => x.id), ...failedTs.map((x) => x.id), ...gIds(1), ...working.map((x) => x.id), ...gIds(2), ...fresh.map((x) => x.id), ...(quietOpen ? quiet : []).map((x) => x.id), ...hIds(hsRest), ...ongoing.map((x) => x.id), ...gIds(3), ...newer.map((x) => x.id), ...(doneOpen ? seen : []).map((x) => x.id), ...(earlierOpen ? earlier : []).map((x) => x.id)].filter((id) => {
+  L.order = [...hIds(hsYou), ...gIds(0), ...needs.map((x) => x.id), ...stoppedTs.map((x) => x.id), ...readyTs.map((x) => x.id), ...failedTs.map((x) => x.id), ...gIds(1), ...working.map((x) => x.id), ...goingTs.map((x) => x.id), ...gIds(2), ...fresh.map((x) => x.id), ...(quietOpen ? quiet : []).map((x) => x.id), ...hIds(hsRest), ...ongoing.map((x) => x.id), ...gIds(3), ...newer.map((x) => x.id), ...(doneOpen ? seen : []).map((x) => x.id), ...(earlierOpen ? earlier : []).map((x) => x.id)].filter((id) => {
     const lane = stoppedTs.some((x) => x.id === id) || readyTs.some((x) => x.id === id) || failedTs.some((x) => x.id === id) ? 0 : parts.waiting.some((x) => x.id === id) ? LANE.waiting : laneOf(id);
     return show(lane + 1) || inGroup.has(id) || kept.has(id);
   });
@@ -2462,18 +2478,16 @@ export function OnHandList({ room }: { room: Room }) {
   // D966 (8): on a phone (and in the pane beside the conversation) 待你处理's cards, then the sidebar's
   // tree, each needs-you item said once; Find and a filter keep the state sections.
   const tree = (room === "phone" || room === "side") && !q && !filtered && !f;
-  const shown = needs.length + stoppedTs.length + readyTs.length + failedTs.length + working.length + waiting.length + ongoing.length + done.length + earlier.length + inGroup.size + kept.size;
+  const shown = needs.length + stoppedTs.length + readyTs.length + failedTs.length + working.length + goingTs.length + waiting.length + ongoing.length + done.length + earlier.length + inGroup.size + kept.size;
   return (
     <div class={`onhand-list room-${room}${entering && room !== "rail" ? " entering" : ""}`}>
       {!rail && (
         <>
-          <BoardTop lens={lens} groups={groups} findable={all.length >= FIND_FROM} room={room} mode="overview" showMode={full.length >= LIST_FROM || focusOffered()} full={full} listOn={false} shown={all} onMode={setLook} />
-          <FilterLine all={full} shown={all.length} filter={L.tfilter} source={L.source} listMode={false} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={() => {}} />
+          <BoardTop lens={lens} groups={groups} findable={findable} room={room} mode="overview" showMode={full.length >= LIST_FROM || focusOffered()} full={full} listOn={false} shown={all} onMode={setLook} />
+          {!finding && <FilterLine all={full} shown={all.length} filter={L.tfilter} source={L.source} listMode={false} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={() => {}} />}
         </>
       )}
-      {q && !shown && <p class="none">{t("onhand.find.none")}</p>}
-      {/* D285: a Find that matches nothing here leads to every earlier task. */}
-      {q && !rail && <PastLink words={t("past.find.in", q)} q={q} />}
+      {q && !shown && !(finding && foundPast(q).length) && <p class="none">{t("onhand.find.none")}</p>}
       {needs.length + partnerDs.length + otherAs.length + looseNeeds.length + groupsIn(0).length + stoppedTs.length + readyTs.length + failedTs.length + hsYou.length > 0 && show(1) && (
         <Section name={t("lane.needs_you")} n={A.S.onHand?.truth && !q && !filtered ? needsYouItems(lens).length : (bgs.length ? nIn(LANE.needs) : needs.length) + partnerDs.length + otherAs.length + stoppedTs.length + readyTs.length + failedTs.length} end={openN >= 2 && !rail ? <Btn kind="text" size="sm" label={t("decision.goall", openN)} onClick={() => A.goOnAllDefaults()} /> : undefined}>
           {/* What needs you is answered in place: its card, not a row (beside a task, a row). */}
@@ -2521,6 +2535,11 @@ export function OnHandList({ room }: { room: Room }) {
           ))}
           {!rail && liveCalls.map((c) => <CallRow key={c.callId} c={c} />)}
           <Rows tasks={working} room={room} cards />
+        </Section>
+      )}
+      {goingTs.length > 0 && show(2) && (
+        <Section name={t("going.section")} n={goingTs.length}>
+          <Rows tasks={goingTs} room={room} cards />
         </Section>
       )}
       {waiting.length + looseWs.length + groupsIn(2).length > 0 && show(3) && (
@@ -2617,6 +2636,8 @@ export function OnHandList({ room }: { room: Room }) {
       )}
         </>
       )}
+      {/* D285, D1099: what matches among earlier tasks is listed here, then the way to all of them. */}
+      {finding && <FoundPast q={q} />}
       {/* D357: the person's to-dos in their own apps: a few, the rest folded. */}
       {!rail && !q && !f && !filtered && <TodoGroup lens={lens} />}
       {/* D285: 做过的事 / Past tasks: what you have seen, and everything before it.

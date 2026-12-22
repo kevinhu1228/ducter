@@ -10,6 +10,7 @@
 import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
+import { pinTask, setGoing, taskPinned } from "./going.tsx";
 import { Btn, Chev } from "./controls.tsx";
 import { useSheetMotion } from "./sheetmotion.ts";
 import { SheetFrame } from "./sheet-frame.tsx";
@@ -184,6 +185,15 @@ function TaskSheet({ task, canSwitch, onClose }: { task: Task; canSwitch: boolea
           <button class="ts-row" onClick={then(() => A.openSwitch(task.id))}>
             <span>{t("who.switch")}</span>
             <Chev />
+          </button>
+        )}
+        {/* D1099: the same two as every task menu's. */}
+        <button class="ts-row" onClick={then(() => pinTask(task.id, !taskPinned(task.id)))}>
+          <span>{t(taskPinned(task.id) ? "sidebar.unpin" : "sidebar.pin")}</span>
+        </button>
+        {a !== "dropped" && a !== "superseded" && (
+          <button class="ts-row" onClick={then(() => setGoing(task, !task.card?.going))}>
+            <span>{t(task.card?.going ? "going.off" : "going.on")}</span>
           </button>
         )}
         {droppable && (

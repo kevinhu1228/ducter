@@ -9,6 +9,7 @@ import { useRef, useState } from "preact/hooks";
 import type { Task } from "./store.ts";
 import { attention, endable, finished } from "./store.ts";
 import { A } from "./app.ts";
+import { StandItems } from "./going.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { MoreButton } from "./controls.tsx";
 import { hasCopy, TaskInfo } from "./task-info.tsx";
@@ -54,6 +55,8 @@ export function TaskMenu({ task, state, column, out }: { task: Task; state: stri
               <MenuSep />
             </>
           )}
+          <StandItems task={task} close={close} pin={!out} />
+          <MenuSep />
           {hasCopy(task) && <MenuItem onClick={() => (close(), setInfo(true))}>{t("info.about")}</MenuItem>}
           {/* The bar's panel mark too; a pane's narrow bar keeps it only here. */}
           {bench && (

@@ -3,6 +3,13 @@
 export const focusWords: { zh: Record<string, string>; en: Record<string, string> } = {
   zh: {
     "onhand.focus": "专注",
+    "going.section": "还没完的",
+    "going.state": "这轮做完了",
+    "going.on": "还没完，留在前面",
+    "going.off": "这个任务做完了",
+    "focus.empty": "把常用的任务放在这里",
+    "focus.empty.how": "置顶一个，它就一直在，按你摆的样子留着。",
+    "onhand.find.past": "以前的任务",
     "focus.first": "你置顶的都在这里，按你摆的样子留着。",
     "focus.new": "在这组里开一个新任务",
     "focus.new.beside": "在旁边开一个新任务",
@@ -16,6 +23,13 @@ export const focusWords: { zh: Record<string, string>; en: Record<string, string
   },
   en: {
     "onhand.focus": "Focus",
+    "going.section": "Still going",
+    "going.state": "Round done",
+    "going.on": "Keep it going",
+    "going.off": "Mark as finished",
+    "focus.empty": "Keep the tasks you return to here",
+    "focus.empty.how": "Pin one and it stays, laid out the way you leave it.",
+    "onhand.find.past": "Past tasks",
     "focus.first": "What you pin stays here, laid out the way you leave it.",
     "focus.new": "New task in this group",
     "focus.new.beside": "New task beside this one",

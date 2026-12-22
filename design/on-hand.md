@@ -141,6 +141,23 @@ item or round, whatever address it writes from (a helper's hand-off the person t
 to stays in their sidebar). Built: ownership (phase 1); the sidebar and overview follow the canvas board
 `InFlight` (phase 2).
 
+### Still going: a finished round is not finished work (D1099)
+
+A person often works inside one task for days, and each round ends in the agent's "done". Such a task
+stays with the open work between rounds: in the sidebar as an open row, never faded or folded; on the
+overview under **还没完的 / Still going**, after 在做; in List between working and waiting. It says
+**这轮做完了 / Round done**.
+
+- *It starts* by itself once the person has answered two of its done reports in the task itself, or when
+  they say **还没完，留在前面 / Keep it going** in the task's menu.
+- *It ends* when they say **这个任务做完了 / Mark as finished**, or by itself three days after their last
+  words. One they marked themselves never ends by itself.
+- What needs the person still wins: a question or a PR ready to merge stands where it always does.
+- The home keeps it (`core/src/going.ts`), so every device shows the same; its working copy stays.
+
+**Find looks everywhere (D1099).** With words in it, the project, source and filter are set aside until it
+is empty again, and past tasks that match are listed under **以前的任务 / Past tasks** below the board's.
+
 ## The two axes
 
 | Axis | What it answers | How it is shown | Kept |
@@ -443,13 +460,14 @@ talk's slides, a post's draft, the team's maintenance), each a few agent session
 days. Before, 「找不着那些最重要的 session」: Pinned stood under 待你处理 and 进行中, the columns he
 set beside a task were gone on another device, and a finished task receded. After, 专注 is his desk:
 the pieces he pinned, laid out as he left them, each tab ready to type into. The consumer pins her trip
-and talks to it there. The fresh user sees nothing until the first pin; then one line, **你置顶的都在
-这里，按你摆的样子留着。/ What you pin stays here, laid out the way you leave it.**
+and talks to it there. The fresh user who opens it before a first pin reads **把常用的任务放在这里 / Keep the tasks
+you return to here** over up to five tasks at hand, each with **置顶 / Pin** (D1099); the first pin says
+once **你置顶的都在这里，按你摆的样子留着。/ What you pin stays here, laid out the way you leave it.**
 
 **Two views, two jobs.** 概览 / Overview is Ducter's order by state: what is going on. 专注 / Focus is
 the person's: only what they pinned, in their order; nothing in it moves by itself. 列表 / List stays
-between them (D662). The segmented choice beside Find shows 专注 from the first pin (before eight tasks,
-as 概览 / 专注); ⌘2 goes on to the next view and ⌘1 comes back; the choice is kept per device.
+between them (D662). The segmented choice beside Find shows 专注 wherever 列表 is offered, and from the
+first pin before eight tasks (D1099); ⌘2 goes on to the next view and ⌘1 comes back; the choice is kept per device.
 
 **The sidebar in Focus** shows only 置顶 / Pinned, in the person's drag order, under the counts door
 (**{n} 个待你处理**, ⌘J). A pinned group opens as its layout; a pinned task, as one column.

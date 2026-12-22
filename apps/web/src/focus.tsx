@@ -10,7 +10,8 @@ import { cutAtWord, FOCUS_COLS, type SidebarFrame, type SidebarView } from "@duc
 import { A } from "./app.ts";
 import { FullTop } from "./board.tsx";
 import { columnsAt } from "./beside.ts";
-import { IconBtn, MoreButton, NavBtn, PlusMark, Seg } from "./controls.tsx";
+import { Btn, IconBtn, MoreButton, NavBtn, PlusMark, Seg, TaskLink } from "./controls.tsx";
+import { isGoing, pinTask } from "./going.tsx";
 import { deskOf, desksOf, looksOf, moveTab, neighbour, shownCols, type BoardLook, type Desk, type Joining, type Pair, type TabTo } from "./focus-model.ts";
 import { keyHint } from "./keys-label.ts";
 import { Menu, MenuItem } from "./menu.tsx";
@@ -53,8 +54,9 @@ export function desks(): Desk[] {
   if (F.pair?.group && sv.pins.some((p) => p.kind === "group" && p.id === F.pair!.group)) F.pair = undefined;
   return desksOf(asked.size ? { ...sv, layouts: { ...sv.layouts, ...Object.fromEntries(asked) } } : sv, groups, F.joining, F.pair);
 }
-/** 专注 is offered from the first pinned task or group, before eight tasks too. */
-export const focusOffered = () => desks().length > 0;
+/** 专注 is offered wherever 列表 is, and from the first pinned task or group before that (D1099: it
+ *  waited for a pin, so someone who had never found Pin never saw it). */
+export const focusOffered = () => desks().length > 0 || listOffered();
 
 /** The desk drawn now: the opened task's, while this device looks at Tasks in 专注: at the whole screen,
  *  or on a phone; never in the pane beside the conversation, nor across a standing fold. */
@@ -114,7 +116,9 @@ A.focusHome = () => {
 };
 A.inFocus = () => !!deskNow();
 
-const listOffered = () => A.S.board().lanes.slice(0, 4).flat().length >= LIST_FROM;
+function listOffered() {
+  return A.S.board().lanes.slice(0, 4).flat().length >= LIST_FROM;
+}
 
 /** The segmented choice, on the board and in 专注 (D662, D1092). */
 export function LookSeg({ value, list, onPick }: { value: BoardLook; list: boolean; onPick: (m: BoardLook) => void }) {
@@ -126,7 +130,7 @@ let tipNow = false;
 export function FocusTip() {
   if (!tipNow) {
     try {
-      if (localStorage.getItem(TIP) || !focusOffered()) return null;
+      if (localStorage.getItem(TIP) || !desks().length) return null;
       localStorage.setItem(TIP, "1");
     } catch {
       return null;
@@ -134,6 +138,39 @@ export function FocusTip() {
     tipNow = true;
   }
   return <p class="sb-focus-tip">{t("focus.first")}</p>;
+}
+
+/** 专注 with nothing pinned yet (D1099): what it is for, and the tasks at hand, each one press from it. */
+export function FocusEmpty() {
+  // The first pin opens it here at once: that is what the press was for.
+  useEffect(() => {
+    if (L.mode === "focus" && desks().length) setLook("focus");
+  });
+  const tasks = A.S.board().lanes.slice(0, 4).flat();
+  const at = (x: Task) => Date.parse(x.card?.updatedAt ?? "") || 0;
+  const rank = (x: Task) => (isGoing(x) ? 0 : attention(x) === "working" ? 1 : 2);
+  const near = [...new Set(tasks)].sort((a, b) => rank(a) - rank(b) || at(b) - at(a)).slice(0, 5);
+  return (
+    <div class="focus-empty">
+      <h2>{t("focus.empty")}</h2>
+      <p>{t("focus.empty.how")}</p>
+      <div class="ocards">
+        {near.map((x) => (
+          <div key={x.id} class="ocard hitem">
+            <TaskLink class="omain" id={x.id} full={canFillNow("task")} title={title(x)} onOpen={() => A.go({ name: "task", id: x.id, ...(canFillNow("task") ? { full: true } : {}) })}>
+              <TaskMark x={x} />
+              <span class="otx">
+                <span class="o1">
+                  <span class="t">{shortTitle(title(x)) || t("task.unknown")}</span>
+                </span>
+              </span>
+            </TaskLink>
+            <Btn kind="secondary" size="sm" label={t("sidebar.pin")} about={title(x)} onClick={() => pinTask(x.id, true)} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 // ---------- changing a desk ----------

@@ -1357,6 +1357,7 @@ class AppState {
     // D591: the week's count for Overview and the limit card (usage-week.tsx).
     if (f.t === "usage_days_result") return onUsageFrame(f);
     // D391: the find-anything field asks with its own ids (k…): its answers are its own.
+    if (f.t === "past_result" && f.id?.startsWith("find")) return void this.foundPast?.(f); // D1099: the board's Find
     if ((f.t === "made_result" || f.t === "past_result") && f.id?.startsWith("k")) return void this.palette?.frame(f);
     if (f.t === "conv_find_result" && f.id?.startsWith("k")) return void this.palette?.frame(f);
     if (f.t === "conv_find_result" && f.id?.startsWith("cf")) return void this.convFind?.frame(f);
@@ -1722,6 +1723,8 @@ class AppState {
   /** D244: opens the next (1) or the previous (-1) task in On hand's order (onhand.tsx sets it). */
   walk?: (by: number) => void;
   /** D391: the find-anything field's own answers and its reset (palette.tsx sets them; no import cycle). */
+  /** D1099: past tasks for the board's Find (find-past.tsx sets it, so nothing here loads the board first). */
+  foundPast?: (f: Extract<ServerFrame, { t: "past_result" }>) => void;
   palette?: { frame: (f: Extract<ServerFrame, { t: "past_result" } | { t: "made_result" } | { t: "conv_find_result" }>) => void; reset: () => void };
   /** D838: the conversation find's own answers (conv-find.tsx sets it; no import cycle). */
   convFind?: { frame: (f: Extract<ServerFrame, { t: "conv_find_result" }>) => void; reset: () => void };

@@ -174,7 +174,7 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 			tasks = append(tasks, x)
 		}
 	}
-	finished := func(x *store.Task) bool { return finishedAtt(x.Attention()) && !a.waitsForYou(x) }
+	finished := func(x *store.Task) bool { return finishedAtt(x.Attention()) && !a.waitsForYou(x) && !stillGoing(x) } // D1099
 	// Groups, as the home has them (the partner's in their order, then the person's).
 	var groups []*protocol.TaskGroup
 	memberOf := map[string]string{}
@@ -842,7 +842,7 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 		title = it.group.Name
 		n := 0
 		for _, mb := range it.group.Members {
-			if x := a.S.Task(mb.TaskID); x != nil && !finishedAtt(x.Attention()) {
+			if x := a.S.Task(mb.TaskID); x != nil && (!finishedAtt(x.Attention()) || stillGoing(x)) {
 				n++
 			}
 		}
@@ -1043,6 +1043,7 @@ func (a *App) rowMenu(c *ui.Context, m *ui.Menu, it sbItem) {
 		a.pinItem(c, m, it.ref, sv)
 	}
 	if x := it.task; x != nil {
+		a.standItems(c, m, x, false)
 		in := a.groupOfTask(x.ID)
 		m.Submenu(a.L.T("sidebar.group.put"), func(sm *ui.Menu) {
 			if sm.Item(a.L.T("sidebar.group.new")).Shortcut(ui.Shift, ui.KeyG).Chosen() {
@@ -1218,7 +1219,7 @@ func (a *App) sbMark(c *ui.Context, it sbItem) {
 		box.Draw(drawRing(t.Waiting.Ink.Alpha(0.5), t.Waiting.Ink, frac))
 	case att == protocol.Done || att == protocol.DoneClaimed:
 		col := t.Done.Dot
-		if !a.newResult(x) {
+		if !a.newResult(x) && !stillGoing(x) {
 			col = t.InkMuted.Alpha(0.7)
 		}
 		box.Draw(drawGroupMark("done", col, t.Surface))

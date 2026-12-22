@@ -194,11 +194,21 @@ that failed, and the one it's doing now, always show.
   until you open it.
 - What needs you never folds.
 
+### Still going: work you do in rounds
+
+Some work goes back and forth for days: the agent says it is done, you look, you ask for more. Once
+you've answered a task's result twice, it stays under **Still going** between rounds, and in the
+sidebar with your open work, instead of leaving with the finished ones.
+
+- Say so yourself with **Keep it going** in any task's **⋯** menu.
+- **Mark as finished** ends it. If you don't write to it for three days, it ends by itself.
+
 ### Focus: the work you keep coming back to
 
-Pin a task or a group and **Focus** appears beside **Overview**. Overview shows what is going on;
-Focus holds only what you pinned, in your order, and nothing in it moves by itself. Pinned tasks
-stay there after they finish.
+**Focus** stands beside **Overview** and **List**. Overview shows what is going on; Focus holds only
+what you pinned, in your order, and nothing in it moves by itself. **Pin** is in every task's **⋯**
+menu, and Focus offers your recent tasks to pin while it is empty. Pinned tasks stay there after they
+finish.
 
 - **A pinned group opens side by side.** Up to three columns on a wide window, two on a laptop, one
   on a phone. Each column has tabs along its top, one per task.
