@@ -419,6 +419,59 @@ several sources) the few cards and the fold stand without the summary. Nothing s
 no source, under a project's lens, with a filter on, or while finding. The source counts as something
 on hand (the empty state doesn't show over it). Sheets and their Go: `task-sources.md` §9.
 
+## 专注 / Focus (D1092)
+
+Decided by the author on 2026-12-22; not built. The canvas: see `ui.md` "Prototype canvases".
+
+**Who, what they feel, how it starts.** The heavy developer keeps a few long-lived pieces of work (a
+talk's slides, a post's draft, the team's maintenance), each a few agent sessions he returns to for
+days. Before, 「找不着那些最重要的 session」: Pinned stood under 待你处理 and 进行中, the columns he
+set beside a task were gone on another device, and a finished task receded. After, 专注 is his desk:
+the pieces he pinned, laid out as he left them, each tab ready to type into. The consumer pins her trip
+and talks to it there. The fresh user sees nothing until the first pin; then one line, **你置顶的都在
+这里，按你摆的样子留着。/ What you pin stays here, laid out the way you leave it.**
+
+**Two views, two jobs.** 概览 / Overview is Ducter's order by state: what is going on. 专注 / Focus is
+the person's: only what they pinned, in their order; nothing in it moves by itself. 列表 / List stays
+between them (D662). The segmented choice beside Find shows 专注 from the first pin (before eight tasks,
+as 概览 / 专注); ⌘2 goes on to the next view and ⌘1 comes back; the choice is kept per device.
+
+**The sidebar in Focus** shows only 置顶 / Pinned, in the person's drag order, under the counts door
+(**{n} 个待你处理**, ⌘J). A pinned group opens as its layout; a pinned task, as one column.
+
+**A pinned group is a layout.** Up to three columns at D685's widths (three from 1500, two from 1040,
+one below); each column is a row of tabs over one task's head, transcript and composer. The layout is
+the group's and is kept on the home, so the Mac, the web and the phone open the same one. A group's
+first open lays out one column per task the width allows and the rest as tabs in the last column, in
+the group's order. When the window narrows, columns fold into the last one's tabs in order and come back
+when it widens.
+
+**Tabs.** A tab is the task's short subject (cut at a word's end) and its state mark: the pebble while
+it works, the needs-you dot (and ink) when it asks, a tick when done; the chosen tab carries the raised
+ledge (D296's knob). A drag moves a tab within a column, to another, or to a column's edge for a new
+column. **＋** after a column's tabs opens a new task in the group as a tab there, with the group's last
+place, branch and agent (D679), composer first. A tab is never closed away from its group:
+**移出分组 / Remove from group** in the tab's ⋯ takes the task out (Undo in the toast). A task added
+to a layout from anywhere (⌘-click in the sidebar, a drag) joins the group; a second task added beside a
+pinned single task makes a group of the two, named from the first, with D966's Undo line.
+
+**Typing continues the same session.** Each tab's composer is there whatever the task's state: finished,
+stopped, weeks old. The words resume its agent session (the runner resumes by the native session id,
+else a new session from the brief and saved progress), with no Continue press first; a dropped task's
+composer says so and offers 撤销放下 / Undo drop. A pending ask docks over that tab's composer (D152).
+
+**The words in full.** A column opens at its end: the agent's last replies in full in D949's rows, the
+steps folded; D966's 现在 / 经过 stays one press up.
+
+**Nothing pinned is taken away.** A pinned task, and every task in a pinned group, never recedes or
+folds in Focus and keeps its working copy (`tidy.md` keep **pinned**).
+
+**The phone** has one column: the group's tabs as one scrolling row under the head, a swipe on the
+transcript stepping to the next tab.
+
+**Phase 2.** Pinning one of the person's own outside sessions (D299: it becomes a task continuing that
+session, then stands in Focus); the partner laying out Focus by words (a partner-tool change, D175).
+
 ## Groups (D360)
 
 D471: a group draws only the parts whose tasks are on the board (one removed or gone is no row: on

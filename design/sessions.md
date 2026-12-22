@@ -174,7 +174,8 @@ transcript, and its own composer with its own draft. On hand's rail stays at the
   drops out quietly; a done task stays readable until the person closes it.
 - **Look and motion.** A column slides in from the right (D290 Across; instant under Reduce
   Motion); the columns are parted by one soft clay seam (the existing ChromeLine / `--line`),
-  never by browser-style tabs. zh and en, light and dark.
+  never by browser-style tabs. zh and en, light and dark. A pinned group's layout in 专注 / Focus is
+  kept on the home and has a row of tabs per column (D1092, `on-hand.md` "专注 / Focus").
 
 ## Sharing a task (D484)
 
