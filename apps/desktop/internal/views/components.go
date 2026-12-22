@@ -1801,22 +1801,52 @@ func (a *App) dateLeaf(c *ui.Context, month, day, weekday string, color ui.Color
 // a title and its last step beside each other, still dense enough for forty tasks).
 const tableRowH = 40
 
+// rowAt is where a table row stands: the keys on it, and whether it is at the sheet's rounded top
+// or foot. holds: a button of its own stands in it, so the row is a link to assistive tech (what
+// is inside a button is hidden from it).
+type rowAt struct{ on, first, last, holds bool }
+
+// tableSheet is the rounded sheet a table's rows lie on (D662).
+func (a *App) tableSheet(c *ui.Context, key, label string, rows func()) {
+	t := a.T
+	ui.Column(c.Key(key)).Radius(t.RadiusMD).Background(t.Surface).Border(1, t.LineSoft).Clip().Label(label).Children(rows)
+}
+
+// tableRule is the hairline above a table row.
+func (a *App) tableRule(c *ui.Context, key string) {
+	ui.Box(c.Key("rule:" + key)).Height(1).Background(a.T.LineSoft).Shrink(0)
+}
+
 // tableRow is one row of the dense table (D662, private research, 2026-11-27 §3.5; D702: 40
 // tall, the cells side by side, the keys' row outlined in the accent, a
 // picked row in its own tint, the one row hover (D529) otherwise. The
 // whole row is one press; it reports the press and the modifiers held, so
 // ⌘-click and ⇧-click can pick (the caller decides). It holds cells, not a
 // meaning: the columns belong to the list. The web's TableRow.
-func (a *App) tableRow(c *ui.Context, key, label string, at, sel bool, cells func(), menus ...func(m *ui.Menu)) (bool, ui.Modifiers) {
+func (a *App) tableRow(c *ui.Context, key, label string, at rowAt, sel bool, cells func(), menus ...func(m *ui.Menu)) (bool, ui.Modifiers) {
 	t := a.T
+	role := ui.RoleButton
+	if at.holds {
+		role = ui.RoleLink
+	}
 	row := ui.Row(c.Key("tr:"+key)).Height(tableRowH).Shrink(0).Gap(t.S2).Padding(0, t.S3).AlignItems(ui.Center).MinWidth(0).
-		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(label).AccessSelected(sel).Focusable()
+		Cursor(ui.CursorPointer).Role(role).Label(label).AccessSelected(sel).Focusable()
 	if sel {
 		row.Background(t.Accent.Alpha(0.12))
 	} else {
 		a.rowHover(c, row, groundNeutral(), false)
 	}
-	if at {
+	// D1099: at the sheet's end the row takes the sheet's own corners, so the outline runs whole
+	// round them; square, the sheet cut its corners off.
+	top, foot := float32(0), float32(0)
+	if at.first {
+		top = t.RadiusMD - 1 // inside the sheet's 1 pt line
+	}
+	if at.last {
+		foot = t.RadiusMD - 1
+	}
+	row.Radius(top, top, foot, foot)
+	if at.on {
 		row.InsetShadow(0, 0, 0, 2, t.Accent) // outlined inside: nothing in the row moves
 	}
 	if len(menus) > 0 && menus[0] != nil {

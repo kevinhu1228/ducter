@@ -27,12 +27,13 @@ const (
 
 // focusState is what this Mac holds for Focus while the app runs.
 type focusState struct {
-	pair *focusPair // two tasks on their way to a group of their own
-	drag tabDrag
-	tabs []tabSlot // the tabs as this frame lays them
-	last []tabSlot // and the last frame's, for a drop
-	row  ui.Rect   // the columns' room
-	tip  bool      // the first pin's line, said now (until the app is left)
+	pair  *focusPair // two tasks on their way to a group of their own
+	drag  tabDrag
+	tabs  []tabSlot // the tabs as this frame lays them
+	last  []tabSlot // and the last frame's, for a drop
+	row   ui.Rect   // the columns' room
+	empty bool      // the last frame showed 专注 with nothing pinned (D1099)
+	tip   bool      // the first pin's line, said now (until the app is left)
 }
 
 // focusPair: a new task opened beside a pinned one makes a group of the two.
@@ -73,8 +74,9 @@ func (a *App) desks() []desk {
 	return ds
 }
 
-// focusOffered: 专注 is offered from the first pinned task or group, before eight tasks too.
-func (a *App) focusOffered() bool { return len(a.desks()) > 0 }
+// focusOffered: 专注 is offered wherever 列表 is, and from the first pinned task or group before
+// that (D1099: it waited for a pin, so someone who had never found Pin never saw it).
+func (a *App) focusOffered() bool { return len(a.desks()) > 0 || a.boardListOffered() }
 
 // deskNow is the desk drawn now: the opened task's, while this Mac looks at Tasks in 专注.
 func (a *App) deskNow() *desk {
@@ -143,15 +145,16 @@ func (a *App) focusTab(id string) {
 // boardListOffered: 列表 is offered for this many tasks (D662), from Focus too.
 func (a *App) boardListOffered() bool { return len(tableTasks(a.S.Board())) >= listFrom }
 
-// setLook is 概览, 列表 or 专注, kept on this Mac. 专注 opens the desk last in front.
+// setLook is 概览, 列表 or 专注, kept on this Mac. 专注 opens the desk last in front; with nothing
+// pinned it stays on the board and says what it is for (focusEmpty).
 func (a *App) setLook(m string) {
 	a.Local.SetBoardMode(m)
 	a.oh.tbl.ask = ""
 	if m == lookFocus {
 		if d := a.deskHome(); d != nil {
 			a.openDesk(d.key)
+			return
 		}
-		return
 	}
 	a.Route = RouteOnHand
 }
@@ -636,7 +639,7 @@ func (a *App) focusParts(parts []sbPart, d *desk) []sbPart {
 // focusTip is the first pin's one line under 置顶, once on this Mac.
 func (a *App) focusTip(c *ui.Context) {
 	if !a.fc.tip {
-		if a.Local.FocusTold() || !a.focusOffered() {
+		if a.Local.FocusTold() || len(a.desks()) == 0 {
 			return
 		}
 		a.Local.SetFocusTold()

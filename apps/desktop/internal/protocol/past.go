@@ -292,6 +292,8 @@ type PastMarkPatch struct {
 	SetTags bool     `json:"-"`
 	Glyph   *string  `json:"-"`
 	Tint    *string  `json:"-"`
+	// Going (D1099): still going (true), or this one is finished (false).
+	Going *bool `json:"-"`
 }
 
 // MarshalJSON writes "" as null for name, glyph and tint (they clear).
@@ -308,6 +310,9 @@ func (p PastMarkPatch) MarshalJSON() ([]byte, error) {
 	}
 	if p.Starred != nil {
 		m["starred"] = *p.Starred
+	}
+	if p.Going != nil {
+		m["going"] = *p.Going
 	}
 	if p.SetTags {
 		tags := p.Tags

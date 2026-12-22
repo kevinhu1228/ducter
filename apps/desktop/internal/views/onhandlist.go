@@ -31,10 +31,11 @@ const (
 )
 
 type onHandState struct {
-	keep  keepState // D511: the Keep whose page is open (keeps.go)
-	focus string    // the row the keys are on
-	find  string    // Find's words
-	order []string  // the rows as drawn, for the keys
+	keep  keepState     // D511: the Keep whose page is open (keeps.go)
+	focus string        // the row the keys are on
+	find  string        // Find's words
+	past  findPastState // what Find asked about past tasks (D1099)
+	order []string      // the rows as drawn, for the keys
 	// The switcher (⌘O).
 	sw      bool
 	swQuery string
@@ -295,7 +296,9 @@ func (a *App) storyOf(task *store.Task) rowStory {
 			s.said = true
 		}
 	}
-	if s.words == "" {
+	if s.words == "" && stillGoing(task) {
+		s.words = a.L.T("going.state") // D1099
+	} else if s.words == "" {
 		s.words = a.stateLabel(att)
 	}
 	if att == protocol.Failed {
@@ -498,6 +501,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	failed := withoutGroups(keep(sp.failed), hidden)
 	working := withoutGroups(keep(sp.working), hidden)
 	waiting := withoutGroups(keep(sp.waiting), hidden)
+	going := withoutGroups(keep(sp.going), hidden)
 	today := withoutGroups(keep(sp.today), hidden)
 	earlier := withoutGroups(keep(sp.earlier), hidden)
 	// D498 (D427): a task in rounds, at work on a round or resting till the
@@ -524,14 +528,20 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	}
 	a.nav.rows = 0
 	f := a.oh.filter
-	if rail {
+	if rail || a.finding() {
 		f = 0
 	}
 	show := func(i int) bool { return f == 0 || f == i }
-	if q != "" && len(needs)+len(stopped)+len(ready)+len(failed)+len(working)+len(waiting)+len(ongoing)+len(today)+len(earlier)+len(inGroup) == 0 {
+	if q != "" && len(needs)+len(stopped)+len(ready)+len(failed)+len(working)+len(going)+len(waiting)+len(ongoing)+len(today)+len(earlier)+len(inGroup) == 0 {
 		a.oh.order = a.oh.order[:0]
-		uiText(c.Key("none"), a.L.T("onhand.find.none")).FontSize(t.MD).TextColor(t.InkMuted)
-		a.pastFindLink(c, q) // D285
+		if rail || len(a.foundPast(q)) == 0 {
+			uiText(c.Key("none"), a.L.T("onhand.find.none")).FontSize(t.MD).TextColor(t.InkMuted)
+		}
+		if rail {
+			a.pastFindLink(c, q) // D285
+		} else {
+			a.foundPastSection(c, q)
+		}
 		return
 	}
 	if rail {
@@ -541,7 +551,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 		for _, s := range []struct {
 			key, name string
 			ts        []*store.Task
-		}{{"needs", "lane.needs_you", concat(needs, stopped, ready, failed)}, {"working", "lane.working", working}, {"waiting", "lane.waiting", waiting}, {"done", "lane.done", concat(today, earlier)}} {
+		}{{"needs", "lane.needs_you", concat(needs, stopped, ready, failed)}, {"working", "lane.working", working}, {"going", "going.section", going}, {"waiting", "lane.waiting", waiting}, {"done", "lane.done", concat(today, earlier)}} {
 			for _, x := range s.ts {
 				a.oh.order = append(a.oh.order, x.ID)
 			}
@@ -619,7 +629,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 		}
 	}
 	add(show(1), helperIDs(hsYou), needs, stopped, ready, failed)
-	add(show(2), working)
+	add(show(2), working, going)
 	add(show(3), fresh, inGroups)
 	add(show(3) && quietOpen, quiet)
 	add(show(2), helperIDs(hsRest), ongoing)
@@ -674,6 +684,12 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 		a.listSection(c, "working", a.L.T("lane.working"), count(sp.working, working), func() {
 			groupsIn(1)
 			a.taskCards(c, working)
+		})
+	}
+	// D1099: a round is done and the person is still in it: with the open work.
+	if len(going) > 0 && show(2) {
+		a.listSection(c, "going", a.L.T("going.section"), len(going), func() {
+			a.taskCards(c.Key("going"), going)
 		})
 	}
 	if len(waiting)+len(loose)+nGroups(2) > 0 && show(3) {
@@ -758,6 +774,9 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	// D357: the person's to-dos in their own apps: one calm summary (D467).
 	if q == "" && f == 0 && !filtered {
 		a.todoGroup(c, a.oh.lens)
+	}
+	if a.finding() {
+		a.foundPastSection(c, q) // D1099
 	}
 }
 

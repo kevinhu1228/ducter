@@ -2656,6 +2656,10 @@ func (s *Store) Board() Board {
 		if t.HeldUnder() != nil {
 			continue
 		}
+		// D1099: sent only for its pinned row and its desk in 专注.
+		if t.Card != nil && t.Card.Aside {
+			continue
+		}
 		if l := LaneOf(t.Attention()); l != LaneHidden {
 			b.Lanes[l] = append(b.Lanes[l], t)
 		}

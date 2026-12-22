@@ -41,6 +41,10 @@ func (a *App) onHand(c *ui.Context) {
 	// the board by state under its strip of counts.
 	groups := a.lensGroups(b)
 	lens := a.currentLens(groups)
+	finding := a.finding()
+	if finding {
+		lens = "" // D1099: Find looks through every task; the lens is back when Find is empty
+	}
 	a.oh.lens, a.oh.showProj = lens, lensOn(groups) && lens == ""
 	a.oh.usual = usualComputer(b)
 	w := a.winW
@@ -66,14 +70,18 @@ func (a *App) onHand(c *ui.Context) {
 		}
 		// D662: a selection's bar stands under the board, so the rows scroll above it.
 		full := lensBoard(b, lens)
-		if g := a.oh.sb.groupLens; g != "" {
+		if g := a.oh.sb.groupLens; g != "" && !finding {
 			if a.handGroup(g) == nil {
 				a.oh.sb.groupLens = "" // the group is gone: the whole board again
 			} else {
 				full = a.groupBoard(b, g)
 			}
 		}
-		lbAll := sourceBoard(full, a.oh.source)
+		source := a.oh.source
+		if finding {
+			source = ""
+		}
+		lbAll := sourceBoard(full, source)
 		barOn := !empty && !keepOpen && a.listOn(full) && len(a.oh.tbl.sel) > 0
 		ui.Column(c.Key("board-pane")).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
 			a.toastsOver(ui.Scroll(c.Key("board")).Grow(1).MinWidth(0).MinHeight(0)).Children(func() {
@@ -94,7 +102,7 @@ func (a *App) onHand(c *ui.Context) {
 						ui.Row(c.Key("keep-row")).Justify(ui.Center).Children(func() { a.keepPage(c, min(avail, 1060)) })
 						return
 					}
-					lb := sourceBoard(full, a.oh.source)
+					lb := lbAll
 					// D467: no day beside the board: it said again what the
 					// column says. The list's width is the cards' room.
 					avail := w - 2*t.S6
@@ -125,6 +133,13 @@ func (a *App) onHand(c *ui.Context) {
 								a.filterLine(c, tableTasks(full), tableTasks(lb), false)
 							}
 							// D467 round 4: no forecast band: the brief's 接下来 says what comes next.
+							if !finding && a.focusEmptyOn() {
+								a.focusEmpty(c)
+								if !column {
+									a.pastEndLine(c)
+								}
+								return
+							}
 							if loose(lens) && a.oh.source == "" && (a.oh.filter == 0 || a.oh.filter == 2) {
 								a.callRows(c) // D193: the calls, live and today's
 							}
