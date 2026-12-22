@@ -2133,6 +2133,7 @@ export type ClientFrame =
   // version: the Ducter version the client runs (the Mac app's); newer than the home's latest
   // release makes the home read GitHub again (its answer is stale).
   // shape (D263): what the device a page runs on is shaped like (shapeFromBrowser), for its clay.
+  // changes (D1095): after the first On hand, the client reads only what changed (on_hand_change).
   // gzip (D284): the client reads a frame over 16 KB sent as one binary message, its JSON gzipped
   // (the Mac app; a browser has the socket's own deflate).
   // D298: a pasted API key (never logged, never sent back): recognised, checked, kept, thought with.
@@ -2144,7 +2145,7 @@ export type ClientFrame =
   // D327: the person tapped the first words' look start: the home reads their agents' records and
   // answers with the partner's offers (an ai_msg with first.look). Nothing happens with looking off.
   | { t: "local_agents_look"; tz?: string }
-  | { t: "hello"; persona?: string; cursor?: number; locale?: LangTag; tz?: string; client?: ClientKind; version?: string; shape?: ClientShape; gzip?: boolean }
+  | { t: "hello"; persona?: string; cursor?: number; locale?: LangTag; tz?: string; client?: ClientKind; version?: string; shape?: ClientShape; gzip?: boolean; changes?: boolean }
   // media (D206): ids from POST /api/media; the home turns them into refs. text may be empty then.
   // reply (D236): the one message this answers (core fills in its quote from the Log).
   // via (D277): the Mac app's iMessage bridge relays words the person wrote in iMessage.
@@ -2825,6 +2826,8 @@ export type ServerFrame =
   | { t: "welcome"; persona: string; personaName: string; headSeq: number; machine?: string; /** The home's Ducter version: a page built for another reloads (it would draw an older card). */ version?: string; /** D293: the home answers {t:"ping"} with {t:"pong"}, so a client may close a socket silent for 45 s. */ ping?: true; /** D293: the home's key fingerprint. */ fp?: string }
   | { t: "events"; events: LogEvent[] }
   | { t: "on_hand"; onHand: OnHand }
+  // D1095: to a client that said hello.changes: what changed since the last On hand it was sent.
+  | import("./on-hand-change.ts").OnHandChange
   // D284: a page of a task's stream, oldest first: the newest `limit` events, or those before
   // beforeSeq (echoed). more: older events remain (absent from a home before D284).
   // D320: with afterSeq (echoed), the page after it, and more: newer events remain.
@@ -4816,6 +4819,7 @@ export * from "./names.ts";
 export * from "./pr-state.ts";
 export * from "./truth.ts";
 export * from "./backstory.ts";
+export * from "./on-hand-change.ts";
 
 /** D1053: where a home's CPU went over a window: shares of samples by function, the heaviest stacks. */
 export interface ProfileReport {

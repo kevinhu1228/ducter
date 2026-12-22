@@ -49,6 +49,7 @@ import { actAs } from "./acting.ts";
 import { cleanRefs, liveRefs, refsFence, withRefs } from "@ducter/protocol/src/mentions.ts";
 import { cleanPoints, pagePointFence } from "@ducter/protocol/src/app-point.ts";
 import { cleanQuotes } from "@ducter/protocol/src/quote.ts";
+import { onHandChange, onHandParts, type OnHandParts } from "@ducter/protocol/src/on-hand-change.ts";
 import { appIdeas } from "./app-ideas.ts";
 
 export interface WsData {
@@ -87,6 +88,9 @@ export interface WsData {
   client?: ClientKind;
   /** D284: the client reads a large frame as one binary message, its JSON gzipped (hello.gzip). */
   gzip?: boolean;
+  /** D1095: the client reads On hand as changes (hello.changes), and On hand as it was last sent it. */
+  changes?: boolean;
+  onHandWas?: OnHandParts;
   /** D298: the language and zone the client said in its hello (the first words, a key's result). */
   locale?: import("@ducter/protocol").LangTag;
   tz?: string;
@@ -116,7 +120,7 @@ export interface WsData {
 const ON_HAND_KINDS = new Set<string>([...PROJECTED_KINDS, "phone_call", "checkpoint"]);
 /** D284: frames longer than this go gzipped to a client that asked (hello.gzip). */
 const GZIP_MIN = 16 * 1024;
-const REDACTED = new Set<string>(["events", "channel_history", "task_history", "task_index", "on_hand", "task_new_result", "action_result"]);
+const REDACTED = new Set<string>(["events", "channel_history", "task_history", "task_index", "on_hand", "on_hand_change", "task_new_result", "action_result"]);
 /** D390: how long a Settings frame waits on the partner's agent to list its models before giving up on pushing them. */
 const BRAIN_MODELS_WAIT_MS = 30_000;
 const REPLAY_FRESH = 200; // channel events replayed when hello has no cursor
@@ -397,7 +401,19 @@ export function createWsHandler(deps: WsDeps) {
   // D242: and with every media ref signed afresh: a client gets keys that open for about a day,
   // whatever key the Log kept.
   const fresh = <T>(v: T): T => (core.media?.fresh ? core.media.fresh(v) : v);
+  /** D1095: one On hand's parts, made once for every window it goes to. */
+  const parts = new WeakMap<OnHand, OnHandParts>();
+  const partsOf = (o: OnHand) => {
+    let p = parts.get(o);
+    if (!p) parts.set(o, (p = onHandParts(o)));
+    return p;
+  };
   const send = (ws: ServerWebSocket<WsData>, f: ServerFrame) => {
+    if (f.t === "on_hand" && ws.data.changes) {
+      const was = ws.data.onHandWas;
+      const now = (ws.data.onHandWas = partsOf(f.onHand));
+      if (was) f = onHandChange(f.onHand, was, now);
+    }
     const s = JSON.stringify(fresh(REDACTED.has(f.t) ? redactDeep(f) : f));
     // D284: a task's history over a slow link (a VPS behind a tunnel) is mostly tool output that
     // gzips several times over; a client that asked for it gets a large frame gzipped.
@@ -996,6 +1012,8 @@ export function createWsHandler(deps: WsDeps) {
     switch (f.t) {
       case "hello": {
         if (f.gzip === true) ws.data.gzip = true;
+        ws.data.changes = f.changes === true;
+        ws.data.onHandWas = undefined; // each hello starts from the whole
         if (f.client === "handset") {
           if (!ws.data.device) throw new Error("a paired phone only");
           ws.data.client = "handset";

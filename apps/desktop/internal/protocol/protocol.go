@@ -1917,6 +1917,9 @@ type Hello struct {
 	// Gzip (D284): this client reads a frame over 16 KB sent as one binary
 	// message, its JSON gzipped (a task's history over a slow link).
 	Gzip bool `json:"gzip,omitempty"`
+	// Changes (D1095): after the first On hand, only what changed comes
+	// (on_hand_change, OnHandBase).
+	Changes bool `json:"changes,omitempty"`
 }
 
 type Send struct {
