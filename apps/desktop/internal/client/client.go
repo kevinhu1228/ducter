@@ -133,6 +133,46 @@ type Client struct {
 	pings   bool
 	pingAt  time.Time
 	slowest time.Duration
+	// D1098: waits are the tasks' newest windows asked on this socket; up, when it connected.
+	waits map[string]*windowWait
+	up    time.Time
+}
+
+// windowWait is what came in while a task's newest window was waited on (D1098), so a slow
+// open says whether the link fell silent or other frames went first.
+type windowWait struct {
+	at, last time.Time
+	silent   time.Duration
+	bytes    int
+}
+
+// slowWindow is how long a newest window may take before the log says why.
+const slowWindow = 3 * time.Second
+
+// tookLocked counts a frame of n bytes against every window waited on.
+func (c *Client) tookLocked(n int, now time.Time) {
+	for _, w := range c.waits {
+		w.silent = max(w.silent, now.Sub(w.last))
+		w.last, w.bytes = now, w.bytes+n
+	}
+}
+
+// windowCame ends a task's wait; slow, it returns the line that says what the time went on.
+func (c *Client) windowCame(task string, n int, now time.Time) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := c.waits[task]
+	if w == nil {
+		return ""
+	}
+	delete(c.waits, task)
+	took := now.Sub(w.at)
+	if took < slowWindow {
+		return ""
+	}
+	ms := func(d time.Duration) time.Duration { return d.Round(10 * time.Millisecond) }
+	return fmt.Sprintf("task %s: %v on the socket (up %v when asked): %d KB came before its own %d KB; longest silence %v; slowest answer lately %v",
+		task, ms(took), ms(w.at.Sub(c.up)), (w.bytes-n)/1024, n/1024, ms(w.silent), ms(c.slowest))
 }
 
 // Liveness (D293): with a home that answers pings, one every PingEvery, and
@@ -453,6 +493,10 @@ func (c *Client) session(ctx context.Context) error {
 	c.conn = conn
 	c.down = time.Time{}
 	c.heard, c.probing, c.pings = time.Now(), false, false
+	// D1098: a ping the last socket never answered is not this one's: its age counted as the
+	// home's slowest answer, and a silent socket was then waited on for up to DeadAfter.
+	c.pingAt = time.Time{}
+	c.waits, c.up = map[string]*windowWait{}, c.heard
 	welcomeWait, deadAfter := patience(WelcomeWait, c.slowest), DeadAfter
 	c.mu.Unlock()
 	defer func() {
@@ -485,6 +529,7 @@ func (c *Client) session(ctx context.Context) error {
 		c.mu.Lock()
 		if c.conn == conn {
 			c.heard = time.Now()
+			c.tookLocked(len(msg), c.heard)
 			// A probe is over once anything is heard: the next ask gets its own
 			// (one left out would swallow it, and a link that dies just after
 			// would wait for the steady ping).
@@ -544,6 +589,11 @@ func (c *Client) session(ctx context.Context) error {
 				}
 			}()
 		}
+		if f.T == "task_history" && f.AfterSeq == nil && f.BeforeSeq == 0 {
+			if line := c.windowCame(f.TaskID, len(msg), time.Now()); line != "" {
+				log.Printf("ducter: %s", line)
+			}
+		}
 		if f.T == "going_away" {
 			// D1057: the home stops on purpose; dial again every second while it comes back.
 			c.mu.Lock()
@@ -588,7 +638,10 @@ func (c *Client) Send(frame any) error {
 		return err
 	}
 	var head struct {
-		T string `json:"t"`
+		T         string `json:"t"`
+		TaskID    string `json:"taskId"`
+		BeforeSeq int64  `json:"beforeSeq"`
+		AfterSeq  *int64 `json:"afterSeq"`
 	}
 	_ = json.Unmarshal(data, &head)
 	c.mu.Lock()
@@ -601,6 +654,10 @@ func (c *Client) Send(frame any) error {
 	}
 	if err := websocket.Message.Send(c.conn, string(data)); err != nil {
 		return fmt.Errorf("ducter: send: %w", err)
+	}
+	if head.T == "task_history" && head.AfterSeq == nil && head.BeforeSeq == 0 && c.waits[head.TaskID] == nil {
+		now := time.Now()
+		c.waits[head.TaskID] = &windowWait{at: now, last: now}
 	}
 	if asks[head.T] {
 		c.probeLocked()
