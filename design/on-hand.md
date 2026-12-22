@@ -421,7 +421,10 @@ on hand (the empty state doesn't show over it). Sheets and their Go: `task-sourc
 
 ## 专注 / Focus (D1092)
 
-Decided by the author on 2026-12-22; not built. The canvas: see `ui.md` "Prototype canvases".
+Decided by the author on 2026-12-22. Built on the home: a group's columns (`SidebarView.layouts`, the
+`layout` change, `focusCols` and `foldCols` in `protocol/src/sidebar.ts`) and a pinned group's working
+copies kept. Not built: the view itself, on the Mac, the web and the phone. The canvas: see `ui.md`
+"Prototype canvases".
 
 **Who, what they feel, how it starts.** The heavy developer keeps a few long-lived pieces of work (a
 talk's slides, a post's draft, the team's maintenance), each a few agent sessions he returns to for
@@ -443,7 +446,7 @@ as 概览 / 专注); ⌘2 goes on to the next view and ⌘1 comes back; the choi
 one below); each column is a row of tabs over one task's head, transcript and composer. The layout is
 the group's and is kept on the home, so the Mac, the web and the phone open the same one. A group's
 first open lays out one column per task the width allows and the rest as tabs in the last column, in
-the group's order. When the window narrows, columns fold into the last one's tabs in order and come back
+the group's order. Which tab is in front is each device's own. When the window narrows, columns fold into the last one's tabs in order and come back
 when it widens.
 
 **Tabs.** A tab is the task's short subject (cut at a word's end) and its state mark: the pebble while

@@ -2,7 +2,7 @@
 // restart, a pinned task is Past's star and a star in Past shows as a pin, drag orders and folds are
 // kept, and a to-do is jotted, checked off, or handed over (交给{name}去做) as a task in its place.
 import { afterEach, expect, test } from "bun:test";
-import type { ServerFrame, TaskCard } from "@ducter/protocol";
+import { focusCols, foldCols, pinHolds, type ServerFrame, type TaskCard } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore, type Core } from "../src/core.ts";
 import { createSidebar } from "../src/sidebar.ts";
@@ -159,4 +159,56 @@ test("the store: check off, a gone group's to-dos go back to 最近, unreadable 
   now += 25 * 3600_000; // checked yesterday: gone today
   expect(s.view().todos).toEqual([]);
   expect(s.change({ t: "sidebar", op: "order", section: "nowhere", ids: [] }).ok).toBe(false);
+});
+
+test("D1092: a group's columns in Focus are kept on the home, whole, and go with the group", () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const s = createSidebar({ dataDir: t.dir });
+  expect(s.change({ t: "sidebar", op: "layout", groupId: "talk", cols: [["a", "b"], [], ["b", "c"], ["d"], ["e"]] })).toEqual({ ok: true });
+  // A task stands once, no empty column, three at most.
+  expect(s.view().layouts).toEqual({ talk: [["a", "b"], ["c"], ["d", "e"]] });
+  expect(createSidebar({ dataDir: t.dir }).view().layouts).toEqual({ talk: [["a", "b"], ["c"], ["d", "e"]] });
+  expect(s.change({ t: "sidebar", op: "layout", groupId: "talk", cols: [] }).ok).toBe(false);
+  s.forget({ kind: "group", id: "talk" });
+  expect(s.view().layouts).toEqual({});
+});
+
+test("D1092: a group's first layout, who joined and left, and a narrow window's fold", () => {
+  expect(focusCols(undefined, ["a", "b", "c", "d"])).toEqual([["a"], ["b"], ["c", "d"]]);
+  expect(focusCols([["a", "x"], ["b"]], ["a", "b", "new"])).toEqual([["a"], ["b", "new"]]);
+  expect(focusCols([["x"]], ["a"])).toEqual([["a"]]);
+  expect(focusCols(undefined, [])).toEqual([]);
+  const cols = [["a"], ["b"], ["c", "d"]];
+  expect(foldCols(cols, 3)).toEqual(cols);
+  expect(foldCols(cols, 2)).toEqual([["a"], ["b", "c", "d"]]);
+  expect(foldCols(cols, 1)).toEqual([["a", "b", "c", "d"]]);
+});
+
+test("D1092: a pinned group holds each of its tasks, as a pinned task holds itself", () => {
+  const pins = [{ kind: "group" as const, id: "talk" }, { kind: "task" as const, id: "solo" }];
+  expect(pinHolds(pins, "slides", "talk")).toBe(true);
+  expect(pinHolds(pins, "solo", undefined)).toBe(true);
+  expect(pinHolds(pins, "other", "post")).toBe(false);
+  expect(pinHolds(pins, "talk", undefined)).toBe(false);
+});
+
+test("D1092: pinning a group keeps its tasks' working copies until it is unpinned", async () => {
+  const { core } = boot();
+  await opened(core, "slides", "讲稿和幻灯片");
+  await opened(core, "demo", "现场演示");
+  const a = await client(core);
+  a.send({ t: "task_group", op: "make", taskIds: ["slides", "demo"], name: "12 月大会分享", clientId: "g-f1" });
+  const made = await a.until<Extract<ServerFrame, { t: "task_group_result" }>>((f) => f.t === "task_group_result" && f.clientId === "g-f1");
+  const id = made.groupId!;
+  expect(core.tidyHold?.("slides")).toBeUndefined();
+  a.send({ t: "sidebar", op: "pin", ref: { kind: "group", id }, clientId: "p1" });
+  await a.until((f) => f.t === "sidebar_result" && f.clientId === "p1");
+  expect([core.tidyHold?.("slides"), core.tidyHold?.("demo")]).toEqual(["pinned", "pinned"]);
+  a.send({ t: "sidebar", op: "layout", groupId: id, cols: [["slides"], ["demo"]], clientId: "l1" });
+  await a.until((f) => f.t === "sidebar_result" && f.clientId === "l1" && f.ok);
+  await a.until((f) => f.t === "on_hand" && !!side(f).layouts?.[id]);
+  a.send({ t: "sidebar", op: "unpin", ref: { kind: "group", id }, clientId: "p2" });
+  await a.until((f) => f.t === "sidebar_result" && f.clientId === "p2");
+  expect(core.tidyHold?.("slides")).toBeUndefined();
 });
