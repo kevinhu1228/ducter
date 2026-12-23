@@ -7696,6 +7696,12 @@ on macOS 27.2.1 with copies of the signed app (VERIFIED unless said):
 **Not done:** a helper app with an identity of its own, which macOS would know wherever it runs. Every
 person would be asked for each permission once more, for a name they have never seen.
 
+## 2026-12-23: a disk that builds fill is cleared before it is full (D1111)
+
+| # | Decision | Why | Where |
+|---|---|---|---|
+| D1111 | **(1) A build folder goes by its own age, not its task's.** *Measured on haswell, 2026-12-23:* 7.8 GB of 937 free, eleven hours after D1107. One task woke every 45 minutes to look at its PRs, so it was never idle for an hour, and 69 GB of builds nobody had touched for 8 to 20 hours stayed. **(2) A sweep that got no answer is asked again.** The worker was updated in the middle of one, and every task after it was marked as tidied; one dropped six days earlier kept 11 GB. **(3) "Nearly full" is under a tenth of the disk** (at most 100 GB, at least 10), not a twentieth: 25 GB went in an hour. **(4) A task's temporary files and throwaway builds live in its scratch** (`TMPDIR`, and a line in its brief): 110 GB of its Bazel output stood in `/tmp` and 180 GB in a release folder beside the person's own clone, where Ducter clears nothing. **(5) No start on a disk with under 2 GB:** the hour-old builds go first, and if that isn't enough the card says "the disk is full" (`cant.why` "full"), not "Codex hit an error". **(6) News for a task that couldn't be brought back rests 15 minutes.** On 2026-12-18 one PR's news made 48 failed starts in an hour. *Not taken:* clearing `/tmp` or the person's folders by itself (they hold uncommitted work, and they aren't Ducter's); one compiler cache for all tasks (a program to install and a setting to explain; one build folder per task comes first) | A full disk stops every task on that computer, and the person learns it from an unclear error | `packages/runner/src/{scratch-tidy,runner,oar,places,brief}.ts`, `packages/core/src/owned.ts`; `tidy.md` |
+
 ## Superseded
 - **D1092's "专注 is offered from the first pin" and "the fresh user sees nothing until the first pin".** Superseded by D1099 (4): it is offered wherever List is, with an empty state that shows how to pin.
 - **D285's "a Find that matches nothing here leads to every earlier task" as a link alone, and Find narrowed by the project and filter.** Superseded by D1099 (5): it looks everywhere and lists past matches in place.

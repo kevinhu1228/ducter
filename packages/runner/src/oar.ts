@@ -471,6 +471,19 @@ export function harnessEnv(h: HarnessId, ctx: { env?: Record<string, string | nu
   return childEnvOverlay(h, { inherited, ...(login ? { login, pathFirst } : {}), overlay: ctx.env, keys: readKeys(ctx.dataDir), grants, explicit: { ...git, OO_CONFIG_DIR: ooSignedOut(ctx.dataDir), ...explicit, ...gate } });
 }
 
+/** D1111: a task's temporary files go in its own scratch, where the tidy reaches them (110 GB of its builds stood in
+ *  /tmp on haswell). Windows keeps its own: its paths are short on room already. */
+export function taskTmp(dataDir: string, taskId: string | undefined, platform: string = process.platform): Record<string, string> {
+  if (!taskId || !/^[A-Za-z0-9_-]+$/.test(taskId) || platform === "win32") return {};
+  const dir = join(dataDir, "scratch", taskId, "tmp");
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    return { TMPDIR: dir };
+  } catch {
+    return {}; // no room, or no right to: the computer's own
+  }
+}
+
 /**
  * D122: an `oo` a harness runs (a user skill like oo-gmail, or a plain Bash line) finds an empty
  * config folder and is signed out, so no session reaches the user's accounts around the broker's
@@ -1118,7 +1131,7 @@ export function adaptSpec(spec: SessionSpec, ctx0: { env?: Record<string, string
     effort: modelAllowed && spec.effort && !refused.effort && HARNESS_FACTS[h]?.effort ? spec.effort : undefined,
     // D820: an extra account runs on its own sign-in: no key of the agent's rides along (a key
     // would sign the session in instead of the folder's account; research/219 §3).
-    env: harnessEnv(h, ctx, Object.keys(acct).length ? { ...env, ...Object.fromEntries(HARNESS_KEYS[h].map((k) => [k, null])) } : env),
+    env: harnessEnv(h, ctx, { ...taskTmp(ctx.dataDir, spec.tmpFor), ...env, ...(Object.keys(acct).length ? Object.fromEntries(HARNESS_KEYS[h].map((k) => [k, null])) : {}) }),
     // claude: --setting-sources project,local --strict-mcp-config + claudeMdExcludes. Cursor's SDK
     // takes the same "exclude" (settingSources []); the other runtimes refuse it. A browser sidecar
     // may ask for it too (spec.userConfiguration, claude only).

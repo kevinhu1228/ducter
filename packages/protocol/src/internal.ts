@@ -1064,6 +1064,8 @@ export interface SessionSpec {
   // hooks, user MCP servers). The partner always isolates; tasks keep it by default (system.md).
   isolateUserConfig?: boolean;
   env?: Record<string, string>; // extra env for the harness process (never logged)
+  /** D1111: the task whose scratch holds this session's temporary files (its TMPDIR), on the computer it runs on. */
+  tmpFor?: string;
   /** D539: keys Ducter keeps on the computer this runs on, by variable: that computer puts their values in env at start (never carried in the spec). */
   keyRefs?: string[];
   resumeSessionId?: string;

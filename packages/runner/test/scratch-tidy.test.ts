@@ -1,8 +1,10 @@
 // D1000: past a task's horizon, only what a build or install makes again leaves its scratch.
 import { expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { taskTmp } from "../src/oar.ts";
+import { startProblem } from "../src/places.ts";
 import { tidyScratch } from "../src/scratch-tidy.ts";
 
 /** The fixtures were just written: a build is over an hour later (D1107). */
@@ -79,5 +81,29 @@ test("D1107: a build still being written stays and is looked at again; Next.js's
   expect(tidyScratch(data, "rszirbi5")).toEqual({ removed: [], bytes: 0, live: 2 });
   expect(tidyScratch(data, "rszirbi5", undefined, LATER()).removed.sort()).toEqual(["rs/target", "site/.next"]);
   expect(existsSync(join(t, "notes/.next/steps.md"))).toBe(true);
+  rmSync(data, { recursive: true, force: true });
+});
+
+test("D1111: a build folder's own age decides, down where Cargo writes; Bazel's downloads go; a task's temporary files are in its scratch", () => {
+  const data = mkdtempSync(join(tmpdir(), "ducter-scratch-"));
+  const t = join(data, "scratch", "rszirbi5");
+  const out = join(t, "rs/target/debug/build/nmem/ab12/out");
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(t, "rs/target/CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55");
+  mkdirSync(join(t, "repos/content_addressable/sha256/ff"), { recursive: true });
+  const old = new Date(Date.now() - 30 * 3600_000);
+  const age = (p: string) => utimesSync(p, old, old);
+  for (const p of [out, "rs/target/debug/build/nmem/ab12", "rs/target/debug/build/nmem", "rs/target/debug/build", "rs/target/debug", "rs/target", "repos/content_addressable/sha256/ff", "repos/content_addressable/sha256", "repos/content_addressable", "repos"].map((p) => (p === out ? p : join(t, p)))) age(p);
+  utimesSync(out, new Date(), new Date()); // one crate built again just now, five folders down
+  expect(tidyScratch(data, "rszirbi5", undefined, undefined, 24 * 3600_000)).toMatchObject({ removed: ["repos"], live: 1 });
+  age(out);
+  expect(tidyScratch(data, "rszirbi5", undefined, undefined, 48 * 3600_000)).toMatchObject({ removed: [], live: 1 });
+  expect(tidyScratch(data, "rszirbi5", undefined, undefined, 24 * 3600_000).removed).toEqual(["rs/target"]);
+  expect(taskTmp(data, "rszirbi5", "linux")).toEqual({ TMPDIR: join(t, "tmp") });
+  expect(existsSync(join(t, "tmp"))).toBe(true);
+  expect(taskTmp(data, "../x", "linux")).toEqual({});
+  expect(taskTmp(data, "rszirbi5", "win32")).toEqual({});
+  expect(startProblem("app-server exited: exit code 1; signal none\nstderr (tail):\nWARNING: No space left on device (os error 28)").why).toBe("full");
+  expect(startProblem("the disk is full on haswell: 0.4 GB free").why).toBe("full");
   rmSync(data, { recursive: true, force: true });
 });

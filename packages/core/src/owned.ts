@@ -29,6 +29,8 @@ import { prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { questionFor } from "@ducter/protocol/src/turn-end.ts";
 
 /** How often a task's owned PRs are looked at. */
+/** D1111: how long news rests after its task couldn't be brought back for it. */
+const COULDNT_REST_MS = 15 * 60_000;
 export const OWNED_EVERY_MS = 5 * 60_000;
 /** D496: the first look at a PR just declared. */
 const FIRST_LOOK_MS = 30_000;
@@ -475,7 +477,7 @@ export function createOwned(o: { log: LogStore; tasks: CoreRegistry; runner: () 
           // move the task under them. Where the PR stands is known now (the task's wake and the
           // partner's [live] line). Only an active turn triggers the shorter HELD_LOOK_MS retry, so
           // an unanswered card does not poll GitHub every minute.
-          if (busy || awaitingDecision(taskId)) {
+          if (busy || awaitingDecision(taskId) || couldnt(taskId)) {
             if (busy) held = true;
             if (got.next.standing) {
               m.set(pr, { ...seen, standing: got.next.standing });
@@ -549,6 +551,12 @@ export function createOwned(o: { log: LogStore; tasks: CoreRegistry; runner: () 
       }
     }
   };
+  /** D1111: it couldn't be brought back a moment ago (a full disk, its agent's sign-in): the same news a minute later
+   *  only fails again (2026-12-18: one PR's news, 48 failed starts in an hour). It is offered again after a while. */
+  function couldnt(taskId: string): boolean {
+    const c = tasks.get(taskId);
+    return c?.attention === "failed" && !!c.cant?.resume && clock.now() - Date.parse(c.updatedAt) < COULDNT_REST_MS;
+  }
   const unsubscribe = log.subscribe(onEvent);
   let timer: unknown;
   const tick = () => {

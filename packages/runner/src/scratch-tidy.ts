@@ -17,7 +17,7 @@ import { join } from "node:path";
 
 const MARK = ".ducter-tidied";
 /** The rules a marker was written under: one from before is looked at again. */
-const RULES = "3";
+const RULES = "4";
 /** bford.info/cachedir: a tag counts only when it begins with this. */
 const TAG = "Signature: 8a477f597d28d172789f06886806bc55";
 const tagged = (p: string) => {
@@ -58,17 +58,20 @@ function rebuildable(p: string, name: string): boolean {
   if (name === "node_modules") return true;
   if (tagged(p)) return true;
   if (name === ".next" && (existsSync(join(p, "build-manifest.json")) || existsSync(join(p, "cache")))) return true; // Next.js (D1107)
+  // Bazel's download cache (D1111): every file in it is named by its own hash and fetched again.
+  if (name !== ".git" && existsSync(join(p, "content_addressable", "sha256"))) return true;
   if (existsSync(join(p, "DO_NOT_BUILD_HERE")) || existsSync(join(p, "execroot"))) return true;
   return existsSync(join(p, "cas")) && existsSync(join(p, "ac"));
 }
 
 const LIVE_MS = 3600_000;
-/** D1107: written to lately: a folder in its first three levels changed. Only folders are read, so it is quick on a big one. */
-function live(p: string, now: number, depth = 0): boolean {
+/** D1107: written to within `idleMs`: a folder in its first levels changed (Cargo's build/<crate>/<hash>/out is five down).
+ *  Only folders are read, and it stops at the first new one, so it is quick on a big one. */
+function live(p: string, now: number, idleMs: number, depth = 0): boolean {
   try {
-    if (now - statSync(p).mtimeMs < LIVE_MS) return true;
-    if (depth >= 3) return false;
-    return readdirSync(p, { withFileTypes: true }).some((e) => e.isDirectory() && live(join(p, e.name), now, depth + 1));
+    if (now - statSync(p).mtimeMs < idleMs) return true;
+    if (depth >= 5) return false;
+    return readdirSync(p, { withFileTypes: true }).some((e) => e.isDirectory() && live(join(p, e.name), now, idleMs, depth + 1));
   } catch {
     return false;
   }
@@ -94,8 +97,9 @@ function remove(p: string) {
 }
 
 /** Removes the rebuildable folders in one task's scratch; what went and its size. Never follows a link.
- *  `since` (D1078): the task's last change; a scratch tidied before it (the task built again) is looked at again. */
-export function tidyScratch(dataDir: string, taskId: string, since?: string, now = Date.now()): { removed: string[]; bytes: number; live?: number } {
+ *  `since` (D1078): the task's last change; a scratch tidied before it (the task built again) is looked at again.
+ *  `idleMs` (D1111): a build folder goes once nothing was written in it for this long, never less than an hour. */
+export function tidyScratch(dataDir: string, taskId: string, since?: string, now = Date.now(), idleMs = LIVE_MS): { removed: string[]; bytes: number; live?: number } {
   if (!/^[A-Za-z0-9_-]+$/.test(taskId)) return { removed: [], bytes: 0 };
   const root = join(dataDir, "scratch", taskId);
   try {
@@ -127,7 +131,7 @@ export function tidyScratch(dataDir: string, taskId: string, since?: string, now
       }
       if (!s.isDirectory() || name === ".git") continue;
       if (rebuildable(p, name)) {
-        if (live(p, now)) {
+        if (live(p, now, Math.max(idleMs, LIVE_MS))) {
           busy++;
           continue;
         }

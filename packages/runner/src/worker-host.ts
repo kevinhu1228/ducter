@@ -129,7 +129,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     // D514: read-only facts about a copy here, for the home's tidy (the removal itself is archive, checked again here).
     copyFacts: (a) => copyFacts(a.place, o.dataDir),
     // D1000: the rebuildable folders in one task's scratch here (Cargo's target, node_modules); the home decided it is past its horizon.
-    scratchTidy: async (a) => tidyScratch(o.dataDir, String(a.taskId ?? ""), typeof a.since === "string" ? a.since : undefined),
+    scratchTidy: async (a) => tidyScratch(o.dataDir, String(a.taskId ?? ""), typeof a.since === "string" ? a.since : undefined, undefined, Number(a.idleMs) || undefined),
     // D522: what a repository here says about naming branches, for the home's slug writer (read only).
     branchRules: async (a) => (a.place?.kind === "repo" && typeof a.place.repoPath === "string" ? (branchRules(expandHome(a.place.repoPath)) ?? null) : null),
     folderPrepare: (a) => folders.prepare(String(a.taskId), String(a.folder)),

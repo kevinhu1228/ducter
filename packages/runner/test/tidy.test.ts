@@ -255,30 +255,54 @@ test("held by the home: a wait of its own, an open PR, a star, Keep the working 
   expect(await runner.sweepArchive()).toContain("c1");
 });
 
-test("D1107: a task that stopped without ending sheds its build after a day; with the disk nearly full, after an hour", async () => {
+test("D1107, D1111: a waiting task's build goes a day after it was last written, however often the task itself wakes; an hour on a nearly full disk; a lost answer is asked again", async () => {
   const repo = repoWithOrigin();
-  let clock = Date.now();
-  const { core, runner, open, finish } = await boot({ now: () => new Date(clock), ids: ["b1"] });
+  const { core, runner, open, finish } = await boot({ now: () => new Date(), ids: ["b1"] });
   const b = await open("b1", repo);
   await finish(b.taskId, b.place);
-  core.tasks.setState("b1", "blocked", "parked", "waits on a review");
   const target = join(dir, "data", "scratch", "b1", "rs", "target");
-  const build = () => {
+  const build = (hoursAgo: number) => {
     mkdirSync(target, { recursive: true });
     writeFileSync(join(target, "CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55");
-    utimesSync(target, new Date(Date.now() - DAY), new Date(Date.now() - DAY));
+    const at = new Date(Date.now() - hoursAgo * 3600_000);
+    utimesSync(target, at, at);
   };
+  const wake = () => core.tasks.setState("b1", "blocked", "parked", "looked at its PR just now");
   const GB = 1024 ** 3;
   let free = 300 * GB;
   (core as { deviceLook?: (id: string) => unknown }).deviceLook = () => ({ diskFree: free, diskTotal: 937 * GB });
-  build();
-  clock += 2 * 3600_000;
+  build(20);
+  wake();
   await runner.sweepArchive();
-  expect(existsSync(target)).toBe(true); // two hours, room enough: carrying on stays quick
-  free = 13 * GB;
+  expect(existsSync(target)).toBe(true); // under a day, room enough: carrying on stays quick
+  build(30);
+  await runner.sweepArchive();
+  expect(existsSync(target)).toBe(false); // the task woke seconds ago; its build is a day old
+  await Bun.sleep(5); // a change after the tidy, never in its same millisecond
+  build(2);
+  wake();
+  await runner.sweepArchive();
+  expect(existsSync(target)).toBe(true);
+  free = 60 * GB;
   await runner.sweepArchive();
   expect(existsSync(target)).toBe(false);
   expect(existsSync(b.place.worktree!)).toBe(true);
+});
+
+test("D1111: no start on a full disk: old builds there go first; still no room, and the task says the disk is full", async () => {
+  const repo = repoWithOrigin();
+  const { core, runner, open, finish } = await boot({ now: () => new Date(), ids: ["b1", "n1"] });
+  const b = await open("b1", repo);
+  await finish(b.taskId, b.place);
+  const target = join(dir, "data", "scratch", "b1", "rs", "target");
+  mkdirSync(target, { recursive: true });
+  writeFileSync(join(target, "CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55");
+  const at = new Date(Date.now() - 2 * 3600_000);
+  utimesSync(target, at, at);
+  (core as { deviceLook?: (id: string) => unknown }).deviceLook = () => ({ diskFree: 0.4 * 1024 ** 3, diskTotal: 937 * 1024 ** 3 });
+  await open("n1", repo);
+  expect(existsSync(target)).toBe(false);
+  expect(core.tasks.get("n1")).toMatchObject({ attention: "failed", cant: { why: "full" } });
 });
 
 test("a live task keeps its copy whatever its age; another task in the same folder keeps it too", async () => {

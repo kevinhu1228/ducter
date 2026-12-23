@@ -299,7 +299,7 @@ ${b.brief === null ? `It is your first message, between <brief> tags: ${b.partne
 
 You work in ${placeLine(b.place, b.cwd, b.noReportTool)}${b.project ? ` Project: ${b.project}.` : ""}${b.folders ? `
 
-Your own folders on this computer: scratch ${b.folders.scratch}; evidence ${b.folders.evidence}. A file you want the user to see can live in your working folder or in either of these; copy it there before you report.` : ""}
+Your own folders on this computer: scratch ${b.folders.scratch}; evidence ${b.folders.evidence}. Files to show the user go there or in your working folder. Clone and build in scratch, never /tmp: old builds get cleared. Clones share one CARGO_TARGET_DIR.` : ""}
 
 ## Done-criteria
 
@@ -307,7 +307,7 @@ Your own folders on this computer: scratch ${b.folders.scratch}; evidence ${b.fo
 - Otherwise: the ask is fully done and you can point to evidence (test output, a diff or commit, a file path, a URL).
 - Attach that evidence to your final report.
 - In a repo: your work is committed on your own branch, in small meaningful commits. That branch lives only in your worktree, so a commit there is private and reversible: always commit, even if the brief says "no commits" (read that as "don't merge or push"). Never leave finished work uncommitted.
-- Your done report carries each commit as ${b.noReportTool ? "its sha" : `{kind:"diff", label:"commit", ref:"<sha>"}`}, so the user can merge it with one tap. Ducter already knows your branch; the summary doesn't need it.
+- Your done report carries each commit as ${b.noReportTool ? "its sha" : `{kind:"diff", label:"commit", ref:"<sha>"}`}, so the user can merge it with one tap. Leave your branch out of the summary.
 
 ## Out of scope
 
