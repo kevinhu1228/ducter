@@ -6,7 +6,10 @@ import { dirname, join, relative, resolve } from "node:path";
 import { Glob } from "bun";
 
 const root = resolve(import.meta.dir, "..");
-const unread = readFileSync(join(root, "scripts/ci/desktop-unread.txt"), "utf8").trim().split("\n").map((l) => new RegExp(l));
+const unread = readFileSync(join(root, "scripts/ci/desktop-unread.txt"), "utf8").trim().split("\n");
+const re = (l: string[]) => l.map((x) => new RegExp(x));
+const [off, back] = [re(unread.filter((l) => !l.startsWith("!"))), re(unread.filter((l) => l.startsWith("!")).map((l) => l.slice(1)))];
+const isUnread = (p: string) => off.some((r) => r.test(p)) && !back.some((r) => r.test(p));
 
 test("nothing the desktop app's Go code reads outside its folder is called unread", () => {
   const read = new Set<string>();
@@ -22,6 +25,21 @@ test("nothing the desktop app's Go code reads outside its folder is called unrea
   }
   expect(read.size).toBeGreaterThan(20); // the scan still finds what it reads
   // A folder is read for what is in it.
-  const bad = [...read].filter((p) => unread.some((r) => r.test(statSync(join(root, p)).isDirectory() ? `${p}/x` : p)));
-  expect(bad).toEqual([]);
+  expect([...read].filter((p) => isUnread(statSync(join(root, p)).isDirectory() ? `${p}/x` : p))).toEqual([]);
+});
+
+test("what runs: a job is left out only when every changed file says so", () => {
+  const runs = (...files: string[]) => {
+    const r = Bun.spawnSync(["bash", join(root, "scripts/ci/what-runs.sh")], { stdin: Buffer.from(files.join("\n")) });
+    return Object.fromEntries(r.stdout.toString().trim().split("\n").map((l) => l.split("="))) as Record<string, string>;
+  };
+  expect(runs("packages/core/src/keeps.ts", "design/decisions.md", "packages/cli/package.json")).toEqual({ desktop: "false", android: "false", link: "true" });
+  expect(runs("packages/core/src/keeps.ts")).toEqual({ desktop: "false", android: "false", link: "false" });
+  expect(runs("packages/core/src/keeps.ts", "apps/desktop/go.mod").desktop).toBe("true");
+  expect(runs("packages/core/src/machine.ts").desktop).toBe("true"); // a Go test reads it
+  expect(runs("packages/protocol/src/index.ts").desktop).toBe("true");
+  expect(runs("a/new/folder.txt").desktop).toBe("true");
+  expect(runs("apps/android/app/build.gradle.kts")).toMatchObject({ desktop: "false", android: "true" });
+  expect(runs("packages/runner/src/session-link.ts").link).toBe("true");
+  expect(runs()).toEqual({ desktop: "true", android: "true", link: "true" }); // the list couldn't be read
 });

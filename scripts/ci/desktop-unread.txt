@@ -1,5 +1,6 @@
 ^packages/(cli|runner|partner|soak)/
-^packages/core/src/(?!machine\.ts$)
+^packages/core/src/
+!^packages/core/src/machine\.ts$
 ^packages/core/eval/
 ^packages/core/test/[^/]+$
 ^(research|docs|plugins|apps/site|apps/android|apps/ios)/

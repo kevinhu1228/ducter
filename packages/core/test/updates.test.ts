@@ -359,7 +359,7 @@ test("断开 / Disconnect from the card revokes the device; the home can't be", 
   const n = c.frames.length;
   c.send({ t: "disconnect_device", device: phone.device.id });
   expect(await c.until((x) => x.t === "disconnect_result", n)).toMatchObject({ ok: true });
-  const after = await c.until<Devices>((x) => x.t === "devices", n);
+  const after = await c.until<Devices>((x) => x.t === "devices" && !(x as Devices).reach.clients.length, n);
   expect(after.reach.clients).toEqual([]);
   c.send({ t: "disconnect_device", device: "local" });
   expect(await c.until((x) => x.t === "disconnect_result" && (x as any).device === "local")).toMatchObject({ ok: false, reason: "home" });

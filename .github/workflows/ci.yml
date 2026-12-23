@@ -62,10 +62,7 @@ jobs:
           fi
           # A renamed file counts under both its names.
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)') || files=
-          has() { [ -z "$files" ] || grep -qE "$1" <<<"$files"; }
-          if [ -z "$files" ] || grep -qvPf scripts/ci/desktop-unread.txt <<<"$files"; then say desktop=true; fi
-          if has '^apps/android/|^\.github/workflows/ci\.yml$'; then say android=true; fi
-          if has '^packages/cli/(package\.json|src/worker\.ts|test/link-faults)|^packages/(core/src/(workers|log|mcp)|runner/src/(runner|remote|session-|tools-door|worker-host)|protocol/src/(link-store|internal))'; then say link=true; fi
+          bash scripts/ci/what-runs.sh <<<"$files" | tee -a "$GITHUB_OUTPUT"
 
   ts:
     name: bun test + tsc + web bundle
@@ -144,7 +141,7 @@ jobs:
   go:
     name: desktop (Go)
     needs: what
-    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && (needs.what.outputs.desktop == 'true' || needs.what.result != 'success') }}
+    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && needs.what.outputs.desktop != 'false' }}
     runs-on: macos-15
     timeout-minutes: 15
     defaults:
@@ -202,7 +199,7 @@ jobs:
   go-views:
     name: desktop (Go views, the rest)
     needs: what
-    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && (needs.what.outputs.desktop == 'true' || needs.what.result != 'success') }}
+    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && needs.what.outputs.desktop != 'false' }}
     runs-on: macos-15
     timeout-minutes: 15
     defaults:
@@ -231,7 +228,7 @@ jobs:
   android:
     name: Android app (unit tests, debug APK)
     needs: what
-    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && (needs.what.outputs.android == 'true' || needs.what.result != 'success') }}
+    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && needs.what.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

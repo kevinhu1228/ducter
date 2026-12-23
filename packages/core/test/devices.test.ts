@@ -121,7 +121,7 @@ test("an AI agent's own browser is ready (D130): 上网 works in the user's Chro
   const n = c.frames.length;
   c.send({ t: "ability", device: "local", ability: "web", on: false });
   expect(await c.until((x) => x.t === "ability_result", n)).toMatchObject({ ok: true, on: false });
-  const off = await c.until<Devices>((x) => x.t === "devices", n);
+  const off = await c.until<Devices>((x) => x.t === "devices" && ability(x.devices[0]!, "web").state === "off", n);
   expect(ability(off.devices[0]!, "web")).toMatchObject({ state: "off", where: "chrome" });
 });
 
