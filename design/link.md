@@ -119,6 +119,10 @@ off and the person signs out; and the same on Windows.
 
 ## What is tested
 
+Run by hand on 2026-12-23 (one Mac, real processes, the scripted model): the link cut for 10 minutes in the
+middle of a turn. The same session went on, each step is in the Log once, and the report was there about 13
+seconds after the link came back. CI runs the same test with a 4-second cut.
+
 With real processes and a proxy that cuts and stalls (`packages/cli/test/link-faults.test.ts`), or the
 real socket: the home restarts in the middle of a turn; the link is
 cut for 10 minutes; the socket is half open and frames are written into it; a request's answer is lost; a
