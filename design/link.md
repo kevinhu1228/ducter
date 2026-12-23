@@ -120,6 +120,9 @@ how it is begun.
 
 Tried on 2026-12-23 with throwaway units (VERIFIED):
 
+- The built program as a home under systemd (haswell): its file replaced and the service restarted in the middle
+  of a task's turn. The holder was in its own scope with the memory limit, the same session went on, and each of
+  150 steps is in the Log once.
 - Linux (haswell, `systemd-run --user --scope` from inside a user service): the scope stayed active after
   the service was stopped.
 - macOS 27.2 (a LaunchAgent that starts two children): `launchctl kickstart -k` and `bootout` ended the
