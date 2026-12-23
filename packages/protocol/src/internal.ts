@@ -489,6 +489,8 @@ export interface CoreApi {
    * tests and stubs (then only the task's state, the copy's git and the windows decide).
    */
   tidyHold?(taskId: string): import("./tidy.ts").TidyHold | undefined;
+  /** D1107: what a computer has and has free, as it last said ("local": the home); undefined when it is away or never said. */
+  deviceLook?(device: string): import("./index.ts").DeviceResources | undefined;
   /** D206: pictures and files on the home (core/src/media.ts); absent in tests and stubs. */
   media?: MediaApi;
   /** D288: account limits a running session said, kept with the agent's last read (core/src/account-usage.ts); absent in tests and stubs. */
