@@ -3,8 +3,8 @@
 ## 0.1.262 - 2026-12-23
 
 <!-- whats-new
-zh: 小应用会画表格、日历、时间线和图表了，置顶的就在任务左边栏里
-en: Mini apps can show tables, calendars, timelines and charts, and pinned ones stand beside your tasks
+zh: 小应用有了表格、日历、时间线和图表，还能放在任务左边栏
+en: Mini apps get tables, calendars and charts, and a place beside your tasks
 -->
 
 **Mini apps**
