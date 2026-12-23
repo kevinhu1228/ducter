@@ -7635,6 +7635,12 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 |---|---|---|---|
 | D1104 | **In a finished task's scratch, a folder that carries a CACHEDIR.TAG goes, whatever it is called** (D1000, D1078). *Measured:* haswell was full again (272 GB in scratch, 3 GB free); about 40 GB of it was Cargo output under other names (`rc3target`, `fixture-build`, `night-target`), which the rule for a folder named `target` left. The tag is the tool's own word that it can make the folder again; its signature is checked. A scratch marked as tidied under the older rule is looked at once more. | haswell's disk, 2026-12-23 | `packages/runner/src/scratch-tidy.ts` |
 
+## 2026-12-23: the ways of looking stand where the person already is (D1106; after D1092, D1099)
+
+| # | Decision | Why | Where |
+|---|---|---|---|
+| D1106 | **概览 / 列表 / 专注 stands in the sidebar, under 找什么都行, beside an opened task too.** One place on the board, in a task and in Focus, so it never moves; the board's own copy goes while the sidebar stands, and comes back beside Find when it is folded or has no room. Beside a task or an Auto's page nothing in it is chosen (neither is one of the three ways) and each goes there. The task just open is the first one an empty 专注 offers to pin. *Found:* D1099 offered Focus always, but only on the board, and whoever works inside a task never sees the board. *Alternative not taken:* a Focus row of its own in the sidebar: a second way to say the same choice. | The author, 2026-12-23: 「昨天不是做了 focus view 么？在 task 里，我好像看不到？」, the second time | `apps/desktop/internal/views/{focus,sidebar,partner}.go`, `apps/web/src/{focus,sidebar,onhand}.tsx`; `on-hand.md` §Focus |
+
 ## Superseded
 - **D1092's "专注 is offered from the first pin" and "the fresh user sees nothing until the first pin".** Superseded by D1099 (4): it is offered wherever List is, with an empty state that shows how to pin.
 - **D285's "a Find that matches nothing here leads to every earlier task" as a link alone, and Find narrowed by the project and filter.** Superseded by D1099 (5): it looks everywhere and lists past matches in place.
@@ -7650,3 +7656,4 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 - `tidy.md`'s keep **pinned** "the person starred the task (D285)": superseded by D1092 (6) (pinned, or in a pinned group; D966 had folded the star into the pin).
 - D356's and D1083's "a file on this Mac opens in its default app": superseded by D1094 (1): it opens in Ducter's viewer, read from the disk.
 - **D293 (2)'s 2-minute grace, its 5000 kept frames, and a restarted home closing every session it doesn't know at once (D778).** Superseded by D1100 between a home and a worker that both say `link: 2`; unchanged with an older one.
+- D1099 (4)'s "Focus is always offered where List is", on the board only: superseded by D1106: in the sidebar, beside an opened task too.

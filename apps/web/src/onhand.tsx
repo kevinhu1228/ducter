@@ -1318,7 +1318,8 @@ function BoardTop({ lens, groups, findable, room, mode, onMode, showMode, full, 
           {listOn && <SortControl sort={L.sort} onSort={(x) => ((L.sort = x), A.changed())} />}
           {/* D662 (private research, 2026-11-27 §3.5): one board, two ways to look: offered from eight tasks on,
               kept per device, never the default by itself. */}
-          {showMode && mode && onMode && <LookSeg value={mode} list={full.length >= LIST_FROM} onPick={onMode} />}
+          {/* D1106: beside the sidebar the choice stands there, in one place. */}
+          {showMode && mode && onMode && !(room === "full" && !SB.hidden) && <LookSeg value={mode} list={full.length >= LIST_FROM} onPick={onMode} />}
           {findable && <Find />}
         </div>
       )}

@@ -461,12 +461,14 @@ days. Before, 「找不着那些最重要的 session」: Pinned stood under 待�
 set beside a task were gone on another device, and a finished task receded. After, 专注 is his desk:
 the pieces he pinned, laid out as he left them, each tab ready to type into. The consumer pins her trip
 and talks to it there. The fresh user who opens it before a first pin reads **把常用的任务放在这里 / Keep the tasks
-you return to here** over up to five tasks at hand, each with **置顶 / Pin** (D1099); the first pin says
+you return to here** over up to five tasks at hand, the one just open first (D1106), each with **置顶 / Pin** (D1099); the first pin says
 once **你置顶的都在这里，按你摆的样子留着。/ What you pin stays here, laid out the way you leave it.**
 
 **Two views, two jobs.** 概览 / Overview is Ducter's order by state: what is going on. 专注 / Focus is
 the person's: only what they pinned, in their order; nothing in it moves by itself. 列表 / List stays
-between them (D662). The segmented choice beside Find shows 专注 wherever 列表 is offered, and from the
+between them (D662). The segmented choice stands in the sidebar under 找什么都行, in one place beside the board,
+an opened task and 专注 (D1106); beside a task or an Auto's page nothing in it is chosen, and each goes there. Only with
+the sidebar folded or no room for it does it stand beside Find, or in the desk's bar. It shows 专注 wherever 列表 is offered, and from the
 first pin before eight tasks (D1099); ⌘2 goes on to the next view and ⌘1 comes back; the choice is kept per device.
 
 **The sidebar in Focus** shows only 置顶 / Pinned, in the person's drag order, under the counts door

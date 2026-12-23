@@ -156,6 +156,7 @@ func (a *App) setLook(m string) {
 			return
 		}
 	}
+	a.closeKeep() // D1106: the sidebar's choice stands beside an Auto's page too
 	a.Route = RouteOnHand
 }
 
@@ -180,7 +181,7 @@ func (a *App) lookChoice(c *ui.Context, cur string, list bool) {
 	for _, l := range looks {
 		words = append(words, a.L.T("onhand."+l))
 	}
-	sel := max(0, slices.Index(looks, cur))
+	sel := slices.Index(looks, cur) // -1: a task or an Auto's page is none of them
 	// D1056: one line at every width and zoom.
 	a.ctlKeep = true
 	pick := a.choices(c, "board-mode", a.L.T("onhand.view.label"), words, sel)
@@ -188,6 +189,26 @@ func (a *App) lookChoice(c *ui.Context, cur string, list bool) {
 	if pick >= 0 && pick != sel {
 		a.setLook(looks[pick])
 	}
+}
+
+// sidebarLooks is the same choice in the sidebar (D1106), so it stands in one place beside the board,
+// an opened task and 专注. A task or an Auto's page is none of the three ways: nothing is chosen
+// there, and each goes there.
+func (a *App) sidebarLooks(c *ui.Context) {
+	list := a.boardListOffered()
+	cur := ""
+	switch {
+	case a.deskNow() != nil || a.focusEmptyOn():
+		cur = lookFocus
+	case a.Route == RouteOnHand && a.oh.keep.open == "":
+		cur = lookOverview
+		if a.Local.BoardList() && a.listOffered(lensBoard(a.S.Board(), a.currentLens(a.lensGroups(a.S.Board())))) {
+			cur = lookList
+		}
+	}
+	a.ctlFill = true
+	a.lookChoice(c, cur, list)
+	a.ctlFill = false
 }
 
 // ---------- changing a desk ----------
@@ -361,9 +382,11 @@ func (a *App) focusView(c *ui.Context, d *desk) {
 		a.crumbDo(c, a.L.T("nav.onhand"), func() { a.setLook(lookOverview) })
 		a.chromeTitle(c, name)
 	}, func() {
-		a.ctlBar = true
-		a.lookChoice(c, lookFocus, a.boardListOffered())
-		a.ctlBar = false
+		if !rail { // D1106: the sidebar has it
+			a.ctlBar = true
+			a.lookChoice(c, lookFocus, a.boardListOffered())
+			a.ctlBar = false
+		}
 		if a.newTaskButton(c) {
 			a.NewTaskShortcut()
 		}

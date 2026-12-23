@@ -107,11 +107,13 @@ func (a *App) focusFilled() {
 	}
 }
 
-// focusTasks are the tasks at hand to pin first: still going, then at work, then the newest.
+// focusTasks are the tasks at hand to pin first: the one just open (D1106), still going, then at work, then the newest.
 func (a *App) focusTasks() []*store.Task {
 	near := tableTasks(a.S.Board())
 	rank := func(x *store.Task) int {
 		switch {
+		case x.ID == a.TaskID:
+			return -1
 		case stillGoing(x):
 			return 0
 		case truthState(x) == "working":
