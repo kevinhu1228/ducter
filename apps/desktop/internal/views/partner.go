@@ -274,7 +274,7 @@ func (a *App) choices(c *ui.Context, key, name string, labels []string, sel int)
 		a.ctlRow.Width(a.settings.choiceCol).Shrink(0)
 	}
 	wrap := ui.Row(c).MaxWidthPercent(100)
-	if stack {
+	if stack || a.ctlFill {
 		wrap.WidthPercent(100)
 	}
 	wrap.Children(func() {
@@ -286,7 +286,9 @@ func (a *App) choices(c *ui.Context, key, name string, labels []string, sel int)
 		}
 		track.Gap(t.S1).Padding(t.S1).Radius(t.RadiusMD).Background(t.SurfaceSunken).
 			Role(ui.RoleRadioGroup).Label(name).Shrink(1).MinWidth(0)
-		if !stack && a.ctlKeep {
+		if a.ctlFill {
+			track.Grow(1)
+		} else if !stack && a.ctlKeep {
 			track.Shrink(0)
 		} else if !stack {
 			track.Wrap()
@@ -303,16 +305,20 @@ func (a *App) choices(c *ui.Context, key, name string, labels []string, sel int)
 				if a.ctlBar {
 					h, size = t.ControlSM-2*t.S1, t.SM // D1092: in the window's bar, as tall as its buttons
 				}
-				b := ui.Row(c.Key("choice:"+l)).Height(h).Padding(0, t.S4).Radius(t.RadiusSM).AlignItems(ui.Center).
+				pad := t.S4
+				if a.ctlFill {
+					size, pad = t.SM, t.S2
+				}
+				b := ui.Row(c.Key("choice:"+l)).Height(h).Padding(0, pad).Radius(t.RadiusSM).AlignItems(ui.Center).
 					Justify(ui.Center).Cursor(ui.CursorPointer).Role(ui.RoleRadio).Label(l).AccessSelected(on).Focusable().Shrink(0)
 				if stack {
 					b.Justify(ui.Start)
-				} else if fixed {
+				} else if fixed || a.ctlFill {
 					// The shared track's extra width is shared by its options (each starts at
 					// its own words' width, never at 0), so no label is clipped and the
 					// chosen one never leaves a gap at the track's end.
-					w, _ := c.MeasureText(0, ui.Span{Text: l, Size: t.MD, Weight: 700})
-					b.Basis(w + 2*t.S4).Grow(1)
+					w, _ := c.MeasureText(0, ui.Span{Text: l, Size: size, Weight: 700})
+					b.Basis(w + 2*pad).Grow(1)
 				}
 				fg, weight := t.InkMuted, 500
 				switch {

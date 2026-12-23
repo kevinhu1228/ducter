@@ -882,7 +882,9 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 			if offered && a.Local.BoardList() {
 				look = lookList
 			}
-			a.lookChoice(c, look, offered)
+			if w := a.barW(); !sidebarOn(w) || a.oh.sb.hidden { // D1106: beside the sidebar it stands there
+				a.lookChoice(c, look, offered)
+			}
 			// D1099: Find looks through every task, so it is here whatever the lens holds.
 			if total >= findFrom || len(tableTasks(a.S.Board())) >= findFrom || a.finding() {
 				ui.Row(c.Key("findbox")).Width(260).Shrink(1).MinWidth(160).Children(func() { find = a.findField(c) })

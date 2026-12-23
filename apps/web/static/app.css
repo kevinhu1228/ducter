@@ -31360,6 +31360,10 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
   flex: none;
   color: var(--ink-soft);
 }
+/* D1106: 概览 / 列表 / 专注, under Find, the same place beside the board, a task and 专注. */
+.sb-looks .seg button {
+  min-height: 34px;
+}
 .sb-needs {
   display: flex;
   align-items: center;
