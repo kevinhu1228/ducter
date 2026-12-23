@@ -1245,10 +1245,11 @@ export function createKeeps(o: {
       if (k.moving?.held && clock.now() - Date.parse(k.moving.at) < MOVING_AGAIN_MS) continue;
       const rounds = roundsRaw(k).filter((r) => r.state !== "running" && r.state !== "skipped" && r.woke !== "edit" && r.woke !== "ring" && r.report);
       // Rounds under older words say nothing about the rules now.
-      const since = [k.moving?.round, k.editedAt].filter(Boolean).sort().at(-1);
-      const fresh = since ? rounds.filter((r) => r.at > since) : rounds;
+      // Which round was read last is known by the round itself: two can share a time.
+      const seen = k.moving ? rounds.findIndex((r) => (r.key ?? r.at) === k.moving!.round) : -1;
+      const fresh = (seen >= 0 ? rounds.slice(0, seen) : rounds).filter((r) => !k.editedAt || r.at > k.editedAt);
       if (fresh.length < MOVING_N) continue;
-      const newest = rounds[0]!.at;
+      const newest = rounds[0]!.key ?? rounds[0]!.at;
       const n = Math.min(fresh.length, 12);
       movingAsking.add(k.keepId);
       void ask({ title: k.title, said: k.said, work, rounds: fresh.slice(0, 12).reverse().map((r) => ({ at: r.at, text: r.report! })), lang: lang() })

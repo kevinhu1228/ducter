@@ -39,9 +39,11 @@ async function boot(work: string | null, answer: () => Promise<KeepMovingAnswer>
   seedEnds(t.dir);
   const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default" });
   for (let n = 1; n <= 6; n++) round(log as never, n, `第 ${n} 个修好了，等 nightly。`);
+  const last = log.read({ fromSeq: 0, limit: 100_000, kinds: ["routine_run"] }).filter((e) => (e.body as Bodies["routine_run"]).state === "started").at(-1)!.ts;
   log.close?.();
   const asked: { text: string }[][] = [];
-  const clock = new FakeClock(Date.now());
+  // The new rounds start in the very millisecond the last seeded one did, as they do on a fast disk.
+  const clock = new FakeClock(Date.parse(last));
   const core: Core = startCore({
     dataDir: t.dir,
     port: 0,
@@ -99,14 +101,8 @@ test("Not now changes nothing and isn't asked again that day", async () => {
   expect(h.keep().said).toBe(said);
   expect(h.cards()).toHaveLength(1);
   h.clock.advance(25 * HOUR);
-  // The day also brought the seeded Auto's own morning run, and what that asks or pauses comes first.
-  for (let i = 0; i < 40 && h.cards().length < 2; i++) {
-    for (const id of h.core.tasks.onHand().openAsks!.ids) if (!h.cards().some((c) => c.decisionId === id)) h.core.decisions.decide(id, "go");
-    if (h.keep().life === "paused") await h.core.keeps.act(h.keep().keepId, { action: "resume" });
-    h.core.keeps.sync();
-    await flush();
-    await Bun.sleep(5);
-  }
+  h.core.keeps.sync();
+  await flush();
   expect(h.cards()).toHaveLength(2);
 });
 

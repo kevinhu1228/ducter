@@ -134,7 +134,7 @@ export interface KeepBody {
   /** D650: it has stalled and asked the person once (the ask is in 待你处理). `round`: the newest
    *  round at the ask; after Six more rounds the same question is asked again. */
   stall?: { at: string; round: string; n: number };
-  /** D1114: its work was read for whether it gets finished: when, up to which round, and the ask it made. */
+  /** D1114: its work was read for whether it gets finished: when, up to which round (its key), and what held it. */
   moving?: { at: string; round: string; held?: string };
   /** Carried over on start from `made`'s older record (D511's migration), never changing that record. */
   migratedAt?: string;
