@@ -18,7 +18,7 @@ const LINK = 2;
 /** D1100: a request with an effect waits this long for its computer to come back with the answer. */
 const EFFECT_WAIT_MS = 15 * 60_000;
 /** D1100: a home just started knows its tasks' sessions only once its runner is up: an unknown one is closed after this. */
-const ORPHAN_WAIT_MS = 60_000;
+const ORPHAN_WAIT_MS = 5 * 60_000;
 const ACK_MS = 200;
 
 /** A request to a worker that is (or went) offline. The runner turns it into 连不上 / Can't reach. */

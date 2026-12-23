@@ -779,7 +779,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   function logEvent(t: TaskRt, ev: Omit<Bodies["task_event"], "taskId">) {
     if (ev.role === "tool" && ducterLinkLost(ev.tool)) t.toolsLost = true;
     // D778 (fencing): a move to another agent or computer starts a new session generation.
-    if ((ev.raw as { switched?: unknown } | undefined)?.switched) t.gen = (t.gen ?? 0) + 1;
+    if ((ev.raw as { switched?: unknown } | undefined)?.switched) {
+      t.gen = (t.gen ?? 0) + 1;
+      // D1100: and the session it leaves is never taken up again.
+      const left = links?.get(t.id);
+      if (left) links!.drop(t.id, left.key);
+    }
     return core.log.append({ persona: t.persona, stream: stream(t.id), origin: "task", kind: "task_event", body: { taskId: t.id, ...ev } });
   }
 
@@ -2702,7 +2707,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         try {
           if (t.ops.device!.online() && (await attach(t))) return;
         } catch (err) {
-          if (!isOffline(err)) return void logEvent(t, { role: "system", from: "runner", text: `couldn't take the session up again: ${preview(String(err), 300)}` });
+          if (!isOffline(err)) logEvent(t, { role: "system", from: "runner", text: `couldn't take the session up again: ${preview(String(err), 300)}` });
         }
         deviceLost(t, was === "working" || was === "queued" || t.residency === "hot", true, true);
       });

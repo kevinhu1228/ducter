@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.257 - 2026-12-23
+
+<!-- whats-new
+zh: 在别的电脑上跑的任务，断网或更新家里的 Ducter 都不会再被打断
+en: A task on another computer now runs through a lost connection or a restart of Ducter at home
+-->
+
+**Tasks on your other computers**
+- A lost connection no longer interrupts a task that is working, however long it lasts. When the computer is back, everything the task did in between is there, once and in order.
+- Updating or restarting Ducter at home no longer starts the task's agent again: it carries on in the same session.
+- A merge or another change cut off by the connection is asked about again when the computer is back, and never done twice.
+- A task's agent keeps Ducter's tools through a restart.
+- A computer that restarts or updates its Ducter is back in about a second, not 20.
+- Updating Ducter on the computer a task runs on still starts its agent again. That is next.
+
+Both your home and the other computer need this version.
+
 ## 0.1.256 - 2026-12-22
 
 <!-- whats-new

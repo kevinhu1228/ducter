@@ -55,7 +55,7 @@ to, and the little the runner must remember of the turn (who opened it, whether 
 restart it attaches to the session and carries on from that number. Resuming by the agent's own session
 id, with a new turn, is the way back only when the session is really gone.
 
-A home that has just started waits a minute before it closes a session it doesn't know.
+A home that has just started waits five minutes before it closes a session it doesn't know.
 
 ## How long a session waits for its home
 

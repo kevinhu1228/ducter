@@ -263,7 +263,15 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
       // D1100: the session is still there: from the number the Log got to, with no new process and no new turn.
       async attach(key, n) {
         if (!link.numbered?.()) return undefined;
-        const r = await guard(link.call<(RemoteInit & { last: number }) | null>("attach", { key }, 20_000));
+        let r: (RemoteInit & { last: number }) | null;
+        try {
+          r = await guard(link.call<(RemoteInit & { last: number }) | null>("attach", { key }, 20_000));
+        } catch (err) {
+          if (isOffline(err)) throw err;
+          // It can't be taken up: closed there before the task resumes by id, never two of one session.
+          await link.call("close", { key }, 20_000).catch(() => {});
+          return undefined;
+        }
         return r ? { session: remoteSession(link, key, r, n), more: r.last > n } : undefined;
       },
       // #295: a worker's own agent catalogs, read there: a task's / and the New task card's
