@@ -263,6 +263,8 @@ section side by side.
   one can't, shown by putting that bug in; a test never waits real time a fake clock could give it.
   Tests with real processes run where their code changes and for a release, not in every run. The
   `bun test` job's 15 minutes are a budget: over it, make tests cheaper, not the limit longer.
+  CI runs four test files at a time (D1102), so a test that sleeps a fixed time and then checks fails now
+  and then: wait for the thing itself (`waitFor`, `until`, `tick`), and use the test's own clock.
 - **A persona or partner-tool change carries a fresh eval result (D175).** Changing
   `packages/partner/src/persona.ts` or any partner tool's name or description means running
   `bun run eval:partner --model haiku --against latest` (about $1; D574: code counts lines and

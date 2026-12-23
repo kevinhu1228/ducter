@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 )
 
@@ -15,6 +16,9 @@ import (
 // sentence drawn with an empty name in it ("这是  上的浏览器看到的网页")
 // fails the run, whichever test drew it.
 func TestMain(m *testing.M) {
+	// Pixels are drawn when a test asks for its image, not every frame: that was two thirds of these
+	// tests' time (D1101). The same pixels, compared in every test that takes an image.
+	ui.PaintOnImage = true
 	var mu sync.Mutex
 	empty := map[string]bool{}
 	i18n.OnEmptyArg = func(key string, arg int) {

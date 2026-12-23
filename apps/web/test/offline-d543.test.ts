@@ -28,7 +28,19 @@ const until = async (ok: () => boolean, ms = 12_000) => {
 };
 
 /** A home: its channel Log, sends deduped by clientId, decisions answered once. */
-function fakeHome(port = 0) {
+/** A port to give up and take again: from below the range systems hand out on their own (32768 up on
+ *  Linux, 49152 up on a Mac), or another test's server could have it in between. */
+function ownPort(): number {
+  for (;;) {
+    const port = 20_000 + Math.floor(Math.random() * 12_000);
+    try {
+      Bun.serve({ port, fetch: () => new Response() }).stop(true);
+      return port;
+    } catch {}
+  }
+}
+
+function fakeHome(port = ownPort()) {
   const log: LogEvent[] = [];
   const answered = new Map<string, string>();
   let seq = 0;

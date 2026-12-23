@@ -239,6 +239,7 @@ test("WeChat quotes resolve their partner after restarts, with msg_id fallback a
   const id = wx.idOf("多比：dobby answer")!;
   expect(id).toBeDefined();
 
+  await rig.hub.idle(); // the ids of what it sent are kept
   rig.hub.stop();
   await new Promise((r) => setTimeout(r, 350));
   rig.hub = rig.make(rig.dir);
@@ -248,6 +249,7 @@ test("WeChat quotes resolve their partner after restarts, with msg_id fallback a
   expect(bySvr.reply?.seq).toBe(answer.seq);
   expect((bySvr as any).externalQuote).toBeUndefined();
 
+  await rig.hub.idle(); // the ids of what it sent are kept
   rig.hub.stop();
   await new Promise((r) => setTimeout(r, 350));
   rig.hub = rig.make(rig.dir);

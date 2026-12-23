@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { testTempDir } from "../../../scripts/test/tmp.ts";
 
@@ -25,4 +26,9 @@ export function report(log: LogStore, taskId: string, r: Partial<import("@ducter
   });
 }
 
-export const tick = () => new Promise((r) => setTimeout(r, 0));
+/** One turn of the loop, and one trip to the disk behind whatever is already there: what the code under
+ *  test started is waited for by its own queue, not by a guess at how long a busy machine takes. */
+export const tick = async () => {
+  await new Promise((r) => setTimeout(r, 0));
+  await stat(import.meta.path);
+};

@@ -50,7 +50,7 @@ describe("web_look (D380)", () => {
       async () => (await gate, FOUND),
     );
     user("明天上海会下雨吗？");
-    await Bun.sleep(30);
+    for (let i = 0; i < 400 && seen.at(-1)?.step !== "web"; i++) await Bun.sleep(5);
     // The asking turn ended with no words, and the waiting line says it is looking on the web.
     expect(fc.events.filter((e) => e.kind === "ai_msg")).toHaveLength(0);
     expect(seen.at(-1)?.step).toBe("web");

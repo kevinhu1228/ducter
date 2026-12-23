@@ -58,7 +58,8 @@ test("回她：好的，周五见, answering Lina's mail: no card, sent once aft
   expect(srv.executed).toHaveLength(0); // still inside the window
   const sending = core.log.read({ kinds: ["connection_call"], limit: 50 }).map((e) => e.body as Bodies["connection_call"]).at(-1)!;
   expect(sending).toMatchObject({ state: "sending", words: { quote: "回她：好的，周五见", text: "好的，周五见" } });
-  await wait(UNDO_MS * 3);
+  for (let i = 0; i < 400 && !srv.executed.length; i++) await wait(10);
+  await wait(UNDO_MS); // and only once
   expect(srv.executed.map((x) => x.name)).toEqual(["send_email"]);
   expect(decisions(core)).toHaveLength(0);
   const it = didOf(core).query({}).items.find((x) => x.kind === "sent")!;

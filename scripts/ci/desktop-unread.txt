@@ -1,0 +1,11 @@
+^packages/(cli|runner|partner|soak)/
+^packages/core/src/
+!^packages/core/src/machine\.ts$
+^packages/core/eval/
+^packages/core/test/[^/]+$
+^(research|docs|plugins|apps/site|apps/android|apps/ios)/
+^design/.+\.html$
+^design/(flows|release|decisions|scenarios|todo|roadmap|link|system|where)[^ ]*$
+^apps/web/test/[^/]+$
+^apps/web/static/(app|mermaid)\.js$
+^(scripts/|[A-Z]+\.md$|package\.json$|bun\.lock$|patches/)

@@ -121,7 +121,7 @@ test("an AI agent's own browser is ready (D130): 上网 works in the user's Chro
   const n = c.frames.length;
   c.send({ t: "ability", device: "local", ability: "web", on: false });
   expect(await c.until((x) => x.t === "ability_result", n)).toMatchObject({ ok: true, on: false });
-  const off = await c.until<Devices>((x) => x.t === "devices", n);
+  const off = await c.until<Devices>((x) => x.t === "devices" && ability(x.devices[0]!, "web").state === "off", n);
   expect(ability(off.devices[0]!, "web")).toMatchObject({ state: "off", where: "chrome" });
 });
 
@@ -155,7 +155,8 @@ test("cua-driver installed a moment ago (the app's setup): adding 上网 looks a
   const n = c.frames.length;
   c.send({ t: "ability", device: "local", ability: "web", on: true });
   expect(await c.until((x) => x.t === "ability_result", n)).toMatchObject({ ok: true, on: true });
-  const on = await c.until<Devices>((x) => x.t === "devices", n);
+  // The frame after the change: one sent while it was being set up can come first.
+  const on = await c.until<Devices>((x) => x.t === "devices" && ability(x.devices[0]!, "web").state === "on", n);
   expect(ability(on.devices[0]!, "web").state).toBe("on");
 });
 
