@@ -35,6 +35,7 @@ import { standInSame, standInSamePrompt } from "@ducter/protocol";
 import { createLiving, type Living } from "./living.ts";
 import { openLog, type SqliteLog } from "./log.ts";
 import { createMcpHub, type CoreMcpHub } from "./mcp.ts";
+import { openLinkStore } from "@ducter/protocol/src/link-store.ts";
 import { DEFAULT_IDENTITY, otherIdentity, type Persona } from "./persona.ts";
 import { createRegistry, isActive, type CoreRegistry } from "./registry.ts";
 import { createMarks, createPast } from "./past.ts";
@@ -986,7 +987,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   const settingTalk = createSettingTalk({ settings, log, decisions: () => decisions, lang: langNow, rules: () => rules });
   const living = createLiving({ log, tasks, decisions, clock, partnerHears: () => !!partner, ...(partners.on() ? { streamOf: (c: TaskCard) => channelOf(whose.ofTask(c.taskId)) } : {}) });
   const mcpSecret = loadSecret(dataDir);
-  const mcp = createMcpHub({ secret: mcpSecret });
+  // D1100: tool calls from other computers' agents, by their id (design/link.md).
+  const callStore = openLinkStore(join(dataDir, "calls.db"), { keepMs: 10 * 60_000 });
+  const mcp = createMcpHub({ secret: mcpSecret, calls: callStore.ledger });
   registerCoreTools(mcp, log, tasks, partners.on() ? whose : undefined);
   // D486: make, pass to and rename partners from the conversation; D649: switch in a chat app.
   // D808 (#374): a partner makes a partner: one task draws it, one card offers it, the person's Go adds it.
@@ -5292,6 +5295,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       gists.stop();
       release.stop();
       void server.stop(true); // awaiting hangs in Bun 1.3 when a WebSocket was open
+      callStore.close();
       log.close();
       devices.close();
     },

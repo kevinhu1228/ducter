@@ -275,6 +275,10 @@ interface TaskRt {
   awaySince?: number;
   /** D293: the reconnecting note was said for this drop (so "back" is said too). */
   awaySaid?: boolean;
+  /** D1100: where it stood before its card said it waits for that computer. */
+  awayWas?: Attention;
+  /** D1100: taking up a session that outlived this home's restart. */
+  attaching?: Promise<boolean>;
   awayFrom?: Residency;
   /**
    * D266: the harness's own background work in this session (its background shells, Monitor,
@@ -548,6 +552,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     return "This session no longer does this task: it was moved to another agent or computer, which carries on with it. Nothing you send here reaches the user. Stop now and don't call Ducter's tools again.";
   });
   let disposed = false;
+  const links = core.log.sessionLinks;
   const graceMs = opts.offlineGraceMs ?? Number(process.env.DUCTER_OFFLINE_GRACE_MS || 120_000);
   const toolsRetryMs = opts.toolsRetryMs ?? TOOLS_RETRY_MS;
   const freshRounds = opts.freshRounds ?? process.env.DUCTER_FRESH_ROUNDS !== "0";
@@ -993,6 +998,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // Every non-user resume/reopen seed uses the channel this session has, never a tool it lacks.
     if (t.noReportTool && from !== "user") text = text.replaceAll("Report via report_to_main when done, blocked, or needing a decision.", "End your turn with the result in your plain-text reply.");
     t.running = true;
+    // D1100: a home that restarts before the first word of this turn knows it was asked for.
+    const row = t.session?.linkKey ? links?.get(t.id) : undefined;
+    if (row) links!.advance(t.id, row.key, row.n, () => turnOf(t));
     setState(t, t.compactTurn ? currentAttention(t) : "working", "hot");
     await deliver(t, text, "turn", from, logged, media, undefined, conversation);
     return true;
@@ -1223,6 +1231,80 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       session = await go();
     }
     openSlow(t, { resume: !!spec.resumeSessionId, prepare: prepared - t0, wait: asked - prepared, start: performance.now() - asked, steps: session.openSteps });
+    if (!spec.resumeSessionId) (t.context = undefined), (t.saveAsked = false); // a fresh context
+    t.bg?.clear(); // D266: a new process runs none of the old one's background work
+    if (session.linkKey && t.ops.device) links?.put({ taskId: t.id, device: t.ops.device.id, key: session.linkKey, n: 0, state: turnOf(t) });
+    hold(t, session);
+    void pump(t, session);
+  }
+
+  // ---------- D1100: a session on another computer outlives this home (design/link.md, part 4) ----------
+  /** The little of a turn the Log doesn't say, kept beside the session's number. */
+  interface TurnKept {
+    running?: true;
+    person?: Attention;
+    reported?: true;
+    nudged?: true;
+    stalled?: true;
+    bg?: [string, { what?: string; seen: number }][];
+    bgOwed?: true;
+    /** A turn's end that is in the Log, with what follows from it not done yet. */
+    ended?: HarnessEvent;
+  }
+  const turnOf = (t: TaskRt, ended?: HarnessEvent): TurnKept => ({
+    ...(t.running ? { running: true } : {}),
+    ...(t.personTurn ? { person: t.personTurn.before } : {}),
+    ...(t.reportedThisTurn ? { reported: true } : {}),
+    ...(t.nudged ? { nudged: true } : {}),
+    ...(t.stallNoted ? { stalled: true } : {}),
+    ...(t.bg?.size ? { bg: [...t.bg] } : {}),
+    ...(t.bgOwed ? { bgOwed: true } : {}),
+    ...(ended ? { ended: { role: ended.role, turnEnd: true, raw: ended.raw } } : {}),
+  });
+
+  /**
+   * After this home restarted: the session is still running on its computer, so the task takes it up
+   * where the Log stopped: no new process, no new turn. False: it is gone (the caller resumes by id).
+   * Throws offline when its computer isn't connected.
+   */
+  function attach(t: TaskRt): Promise<boolean> {
+    return (t.attaching ??= attachNow(t).finally(() => (t.attaching = undefined)));
+  }
+  async function attachNow(t: TaskRt): Promise<boolean> {
+    const d = t.ops.device;
+    const row = links?.get(t.id);
+    if (!row || !d || t.session || t.dropped) return !!t.session;
+    if (row.device !== d.id || !t.ops.harness.attach) return links!.drop(t.id, row.key), false;
+    const got = await t.ops.harness.attach(row.key, row.n);
+    if (!got || t.dropped || disposed) return links!.drop(t.id, row.key), false;
+    const k = (row.state ?? {}) as TurnKept;
+    t.running = got.session.busy();
+    t.personTurn = k.person ? { before: k.person } : undefined;
+    t.reportedThisTurn = !!k.reported;
+    t.nudged = !!k.nudged;
+    t.stallNoted = !!k.stalled;
+    t.bg = k.bg ? new Map(k.bg) : undefined;
+    t.bgOwed = !!k.bgOwed;
+    hold(t, got.session);
+    setState(t, currentAttention(t), t.running || got.more || bgLive(t) ? "hot" : "warm");
+    logEvent(t, { role: "system", from: "runner", text: `Ducter restarted; carrying on in the same session on ${d.name}`, raw: { attached: { key: row.key, n: row.n } } });
+    void (async () => {
+      // The turn had ended and this home stopped before it acted on it.
+      if (k.ended && !got.more && !t.running) await onTurnEnd(t, k.ended).catch((err) => logEvent(t, { role: "system", text: `turn end failed: ${preview(String(err), 300)}` }));
+      // It had been asked for a turn that never reached it.
+      else if (k.running && !got.more && !t.running && currentAttention(t) === "working") await sendTurn(t, resumeAfterRestart(t.noReportTool), "runner").catch(() => {});
+      await pump(t, got.session);
+    })();
+    return true;
+  }
+
+  /** The task's session from now on, new or taken up again. */
+  function hold(t: TaskRt, session: HarnessSession) {
+    const key = session.linkKey;
+    if (key) {
+      const close = session.close.bind(session);
+      session.close = () => (links?.drop(t.id, key), close());
+    }
     t.session = session;
     // The launch grant decides before start; the negotiated transport confirms it now.
     const degraded = ("acp" in session ? (session as import("./acp.ts").AcpSession).acp.degraded : core.tasks.get(t.id)?.acp?.degraded) ?? [];
@@ -1231,12 +1313,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // answered by code. Its negotiated capabilities ride the session's own opening event.
     if ("onPermission" in session) (session as import("./acp.ts").AcpSession).onPermission((p) => askAcpPermission(t, p));
     t.exitedEarly = undefined;
-    t.bg?.clear(); // D266: a new process runs none of the old one's background work
-    if (!spec.resumeSessionId) (t.context = undefined), (t.saveAsked = false); // a fresh context
     noteSessionId(t, session);
     // D293: its worker dropped and holds the session for a while (away), or came back with it (back).
     session.onLink?.((s) => (t.session === session ? (s === "away" ? linkAway(t) : linkBack(t)) : undefined));
-    void pump(t, session);
   }
 
   /**
@@ -1267,6 +1346,15 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     setState(t, was, "offline");
     t.awaySaid = t.running || was === "working" || was === "queued";
     if (t.awaySaid) logEvent(t, { role: "system", from: "runner", text: `${d.name} dropped; reconnecting`, raw: { device: d.id, name: d.name, reconnecting: true } });
+    // D1100: its computer keeps the session for as long as it is away: past the grace the card says
+    // what it waits for, and the session is still the same one when it is back.
+    clearTimeout(t.offlineTimer);
+    if (t.awaySaid && t.session?.linkKey)
+      t.offlineTimer = setTimeout(() => {
+        if (t.awaySince === undefined || t.dropped || d.online()) return;
+        t.awayWas = currentAttention(t);
+        setState(t, "blocked", "offline", unreachableReason(d.name));
+      }, graceMs);
   }
 
   /** D293: back within the grace with the session still running: nothing was lost. */
@@ -1276,7 +1364,25 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     t.awaySince = undefined;
     if (t.awaySaid) logEvent(t, { role: "system", from: "runner", text: `${d.name} is back; carrying on`, raw: { device: d.id, name: d.name, offline: false } });
     t.awaySaid = false;
-    if (!t.dropped) setState(t, currentAttention(t), t.awayFrom ?? "hot");
+    clearTimeout(t.offlineTimer);
+    const was = t.awayWas;
+    t.awayWas = undefined;
+    if (!t.dropped) setState(t, was && currentAttention(t) === "blocked" ? was : currentAttention(t), t.awayFrom ?? "hot");
+    if (t.owed.length && !t.dropped) void sayOwed(t);
+  }
+
+  /** #363: what waited for its computer, said in the session that is there. */
+  async function sayOwed(t: TaskRt) {
+    const owed = [...t.owed];
+    const text = owed.map((o) => o.text).join("\n\n");
+    try {
+      if (isBusy(t)) await deliver(t, text, "queue", "ducter", true);
+      else await sendTurn(t, text, "ducter", true);
+    } catch {
+      return; // still owed: the next session takes it
+    }
+    t.owed = t.owed.filter((o) => !owed.includes(o));
+    logEvent(t, { role: "system", from: "runner", raw: { carried: owed.map((o) => o.seq) } });
   }
 
   /** Every checkpoint the task saved, oldest first: what a new session is seeded with. */
@@ -1515,9 +1621,18 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         const k = (ev.raw as { kind?: string } | undefined)?.kind;
         if (k === "exited") exit = ev.text;
         else if (ev.turnEnd || ev.tool || (ev.role === "assistant" && ev.text)) lived = true;
-        handleEvent(t, ev);
-        if (ev.turnEnd) await onTurnEnd(t, ev);
+        const key = session.linkKey;
+        if (links && key && ev.at !== undefined) {
+          // D1100: the event and its number, both or neither: in the Log exactly once.
+          links.advance(t.id, key, ev.at, () => turnOf(t, ev.turnEnd ? ev : undefined), () => handleEvent(t, ev));
+          session.took?.(ev.at);
+        } else handleEvent(t, ev);
+        if (ev.turnEnd) {
+          await onTurnEnd(t, ev);
+          if (links && key && ev.at !== undefined) links.advance(t.id, key, ev.at, () => turnOf(t));
+        }
       }
+      if (disposed) return;
     } catch (err) {
       if (isOffline(err)) offline = true;
       else logEvent(t, { role: "system", text: `event stream error: ${preview(String(err), 500)}` });
@@ -1532,6 +1647,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       clearTimeout(t.bgSettle);
       t.bgSettle = undefined;
     }
+    if (session.linkKey) links?.drop(t.id, session.linkKey);
     if (t.session === session) {
       const wasRunning = t.running;
       t.steers = []; // D325: what that session never echoed it won't now
@@ -1567,7 +1683,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   // ---------- workers: a task's machine drops and comes back (focus-window-states invariant 1) ----------
-  function deviceLost(t: TaskRt, midTurn: boolean, allowImmediate = true) {
+  function deviceLost(t: TaskRt, midTurn: boolean, allowImmediate = true, quiet = false) {
     const d = t.ops.device;
     if (!d || t.dropped || disposed) return;
     const was = currentAttention(t);
@@ -1579,7 +1695,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     t.awaySince = undefined;
     t.awaySaid = false;
     // Only work in flight is said out loud; an idle task just shows its machine as away.
-    if (t.resumeOnBack) logEvent(t, { role: "system", from: "runner", text: `${d.name} disconnected; the task carries on when it is back`, raw: { device: d.id, name: d.name, offline: true } });
+    if (t.resumeOnBack && !quiet) logEvent(t, { role: "system", from: "runner", text: `${d.name} disconnected; the task carries on when it is back`, raw: { device: d.id, name: d.name, offline: true } });
     clearTimeout(t.offlineTimer);
     t.offlineOff?.();
     t.offlineOff = undefined;
@@ -1609,6 +1725,17 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (disposed || t.dropped || t.session) return;
     const d = t.ops.device!;
     if (!t.resumeOnBack) return setState(t, currentAttention(t), "parked");
+    try {
+      if (await attach(t)) {
+        t.resumeOnBack = false;
+        if (currentAttention(t) === "blocked") setState(t, "working", t.residency);
+        if (t.owed.length) await sayOwed(t);
+        return;
+      }
+    } catch (err) {
+      if (isOffline(err)) return deviceLost(t, true, !fromAlreadyOnline);
+      logEvent(t, { role: "system", from: "runner", text: `couldn't take the session up again: ${preview(String(err), 300)}` });
+    }
     t.resumeOnBack = false;
     logEvent(t, { role: "system", from: "runner", text: `${d.name} is back; resuming the session`, raw: { device: d.id, name: d.name, offline: false } });
     try {
@@ -2566,7 +2693,23 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   recoveryEvents.clear();
   for (const t of recovered) {
     const was = t.attention;
-    if (t.residency === "hot" || t.residency === "warm" || t.residency === "provisioning") setState(t, was, "parked");
+    const kept = links?.get(t.id);
+    const live = t.residency === "hot" || t.residency === "warm" || t.residency === "provisioning" || t.residency === "offline";
+    // D1100: its session runs on another computer and outlived this restart: taken up there, now or
+    // when that computer is connected.
+    if (kept && t.ops.device && live && !t.dropped) {
+      t.started = Bun.sleep(0).then(async () => {
+        try {
+          if (t.ops.device!.online() && (await attach(t))) return;
+        } catch (err) {
+          if (!isOffline(err)) return void logEvent(t, { role: "system", from: "runner", text: `couldn't take the session up again: ${preview(String(err), 300)}` });
+        }
+        deviceLost(t, was === "working" || was === "queued" || t.residency === "hot", true, true);
+      });
+      continue;
+    }
+    if (kept) links!.drop(t.id, kept.key);
+    if (live && t.residency !== "offline") setState(t, was, "parked");
     if (was !== "working" && was !== "queued") continue;
     // Cut off before its brief arrived (D120): it never did anything, so it never starts.
     if (!opens.get(t.id) || !(opens.get(t.id)!.body as Bodies["task_open"]).brief.trim()) {
@@ -3366,6 +3509,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         if (!s.ok) throw new Error(s.message ?? "It couldn't start.");
         return { delivered: "prompted" };
       }
+      // D1100: its session may still run on its computer from before this home restarted.
+      if (!t.session && t.ops.device?.online() && links?.get(t.id)) await attach(t).catch(() => false);
+      // Its computer is away and keeps the session: an answer waits for it, anyone else hears it can't go now.
+      if (t.session?.linkKey && t.ops.device && !t.ops.device.online()) {
+        if (opts?.answer !== true && opts?.keep !== true) throw new DeviceOfflineError(t.ops.device.name);
+        owe(t, text, opts?.logged ?? logInput(t, text, from, "turn", clientId, media, conversation, opts?.answer === true, opts?.keep === true).seq);
+        return { delivered: "queued" };
+      }
       if (!t.session) {
         const answer = opts?.answer === true;
         // D974: words nobody hears a throw for (a word in an Auto's thread) are held
@@ -4125,7 +4276,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         clearTimeout(t.bgSettle);
         t.offlineOff?.();
       }
-      await Promise.all([...tasks.values()].map((t) => t.session?.close().catch(() => {})));
+      // D1100: a session on a computer that keeps it runs on; the next home takes it up.
+      await Promise.all([...tasks.values()].map((t) => (t.session && !t.session.linkKey ? t.session.close().catch(() => {}) : undefined)));
     },
   };
   return runner;

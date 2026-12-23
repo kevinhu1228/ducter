@@ -8,6 +8,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import type { McpHub, ToolHandler } from "@ducter/protocol/src/internal.ts";
 import { CLAUDE_SWITCHES } from "@ducter/protocol/src/harness-facts.ts";
 import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
+import type { Ledger } from "@ducter/protocol/src/link-store.ts";
 import { actAs } from "./acting.ts";
 
 /** D967: "standin", the person's stand-in agent: read-only tools and its verdict, one question per token. */
@@ -132,7 +133,9 @@ const b64 = (s: string) => Buffer.from(s).toString("base64url");
  */
 const ALWAYS_LOAD = { [CLAUDE_SWITCHES.alwaysLoadMeta]: true } as const;
 
-export function createMcpHub(opts: { secret: string; port?: number; version?: string }): CoreMcpHub {
+export function createMcpHub(opts: { secret: string; port?: number; version?: string; /** D1100: calls from other computers by their id. */ calls?: Ledger }): CoreMcpHub {
+  /** D1100: calls running now, by id: the same one asked again waits for the first. */
+  const inFlight = new Map<string, Promise<Kept>>();
   let port = opts.port ?? 7777;
   const registry: Record<Role, Map<string, Tool>> = { partner: new Map(), task: new Map(), standin: new Map() };
   // D312: tools another partner registered itself, by its id: they win over the shared ones for it.
@@ -316,17 +319,63 @@ export function createMcpHub(opts: { secret: string; port?: number; version?: st
       const ctx = auth.startsWith("Bearer ") ? verify(auth.slice(7).trim()) : undefined;
       if (!ctx) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
       if (req.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
-      const server = serverFor(ctx, new URL(req.url).searchParams.get("sandbox") === "read-only");
-      const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-      await server.connect(transport);
-      try {
-        const res = await transport.handleRequest(req);
-        // Materialize the body before closing the per-request server.
-        const body = res.body ? await res.arrayBuffer() : null;
-        return new Response(body, { status: res.status, headers: res.headers });
-      } finally {
-        await server.close().catch(() => {});
+      // D1100 (design/link.md): a call from another computer carries an id. Its link may be cut after
+      // the call ran and before the answer arrived; asked again, it gets that answer, never a second run.
+      const id = req.headers.get("x-ducter-call");
+      const ledger = opts.calls;
+      if (id && ledger) {
+        const body = await req.text();
+        const m = messageOf(body);
+        if (m?.method === "tools/call") {
+          const running = inFlight.get(id);
+          if (running) return answerOf(await running);
+          const was = ledger.begin(id, String((m.params as { name?: unknown } | undefined)?.name ?? ""));
+          if (was.state === "done" && was.answer) return answerOf(was.answer as Kept);
+          if (was.state !== "new")
+            return Response.json({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: "Error: the link to Ducter was cut while this call ran and its answer is lost, so it is not known whether it took effect. Look before you make it again." }], isError: true } });
+          const run = serve(ctx, new Request(req.url, { method: "POST", headers: req.headers, body })).then(async (r) => ({ status: r.status, type: r.headers.get("content-type") ?? "application/json", body: await r.text() }));
+          inFlight.set(id, run);
+          try {
+            const kept = await run;
+            ledger.done(id, kept);
+            return answerOf(kept);
+          } finally {
+            inFlight.delete(id);
+          }
+        }
+        return serve(ctx, new Request(req.url, { method: "POST", headers: req.headers, body }));
       }
+      return serve(ctx, req);
     },
   };
+
+  async function serve(ctx: Ctx, req: Request): Promise<Response> {
+    const server = serverFor(ctx, new URL(req.url).searchParams.get("sandbox") === "read-only");
+    const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    await server.connect(transport);
+    try {
+      const res = await transport.handleRequest(req);
+      // Materialize the body before closing the per-request server.
+      const body = res.body ? await res.arrayBuffer() : null;
+      return new Response(body, { status: res.status, headers: res.headers });
+    } finally {
+      await server.close().catch(() => {});
+    }
+  }
+}
+
+/** D1100: a tool call's answer as the ledger keeps it. */
+interface Kept {
+  status: number;
+  type: string;
+  body: string;
+}
+const answerOf = (k: Kept) => new Response(k.body, { status: k.status, headers: { "Content-Type": k.type } });
+function messageOf(body: string): { id?: unknown; method?: string; params?: unknown } | undefined {
+  try {
+    const m = JSON.parse(body);
+    return m && typeof m === "object" && !Array.isArray(m) ? m : undefined;
+  } catch {
+    return undefined;
+  }
 }

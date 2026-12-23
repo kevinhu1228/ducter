@@ -97,16 +97,26 @@ export const isOffline = (err: unknown): boolean => Boolean((err as { offline?: 
 export const DEVICE_BACK =
   "The machine you run on lost its connection to Ducter for a while and is back. Check where the work stands, then continue the task. Report via report_to_main when done, blocked, or needing a decision.";
 
+/** What a worker says of a session it started, or (D1100) still has. */
+interface RemoteInit {
+  sessionId?: string;
+  canSteer: boolean;
+  canStop?: boolean;
+  asks?: boolean;
+  steps?: unknown;
+  busy?: boolean;
+}
+
 /** A HarnessSession whose process runs on a worker. Events arrive as WorkerSessionFrames. */
-function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string; canSteer: boolean; canStop?: boolean; asks?: boolean; steps?: unknown }): HarnessSession {
+function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0): HarnessSession {
   let id = init.sessionId ?? "";
   // D772: an ACP agent on the worker asking for permission: held here for the person (the
   // runner's own askAcpPermission), answered by the person's next words, sent down as a send.
   let pending: AcpPermission | undefined;
   let onPerm: ((p: AcpPermission) => void) | undefined;
-  let busy = false;
+  let busy = init.busy === true;
   const queue: HarnessEvent[] = [];
-  let done: { error?: string; offline?: boolean } | undefined;
+  let done: { error?: string; offline?: boolean; at?: number } | undefined;
   let wake: (() => void) | undefined;
   const linkFns = new Set<(s: "away" | "back") => void>();
   const off = link.onSession(key, (f: WorkerSessionFrame) => {
@@ -123,11 +133,11 @@ function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string
     if (f.t === "ev") {
       busy = f.busy;
       if (f.sessionId) id = f.sessionId;
-      queue.push(f.ev);
-    } else if (f.t === "end") done = { ...(f.error ? { error: f.error } : {}), ...(f.offline ? { offline: true } : {}) };
+      queue.push(f.n === undefined ? f.ev : { ...f.ev, at: f.n });
+    } else if (f.t === "end") done = { ...(f.error ? { error: f.error } : {}), ...(f.offline ? { offline: true } : {}), ...(f.n === undefined ? {} : { at: f.n }) };
     else return;
     wake?.();
-  });
+  }, from);
   const call = (op: string, args: object) =>
     link.call<{ busy?: boolean }>(op, { key, ...args }).then((r) => {
       if (typeof r?.busy === "boolean") busy = r.busy;
@@ -147,6 +157,8 @@ function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string
     : {};
   return {
     ...asks,
+    // D1100: its computer keeps a numbered journal for it: the home can take it up again by its key.
+    ...(link.numbered?.() ? { linkKey: key, took: (n: number) => link.ack?.(key, n) } : {}),
     // D994: the worker's own steps of this start (a worker before it says none).
     ...(Array.isArray(init.steps) ? { openSteps: init.steps.filter((x): x is OpenStep => !!x && typeof x.step === "string" && typeof x.ms === "number") } : {}),
     get id() {
@@ -179,6 +191,7 @@ function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string
         while (queue.length) yield queue.shift()!;
         if (done) {
           off();
+          if (done.at !== undefined) link.ack?.(key, done.at);
           if (done.offline) throw new DeviceOfflineError(link.name);
           if (done.error) throw new Error(done.error);
           return;
@@ -246,6 +259,12 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
         // socket; the answer resolves in a microtask, so the listener is in place in time.
         const r = await guard(link.call<{ sessionId?: string; canSteer: boolean; canStop?: boolean; asks?: boolean; steps?: unknown }>("start", { key, spec }, remoteStartMs(spec.openWaitMs)));
         return remoteSession(link, key, r);
+      },
+      // D1100: the session is still there: from the number the Log got to, with no new process and no new turn.
+      async attach(key, n) {
+        if (!link.numbered?.()) return undefined;
+        const r = await guard(link.call<(RemoteInit & { last: number }) | null>("attach", { key }, 20_000));
+        return r ? { session: remoteSession(link, key, r, n), more: r.last > n } : undefined;
       },
       // #295: a worker's own agent catalogs, read there: a task's / and the New task card's
       // Where + Who resolve to this computer's installs and folders. An older worker (no op) or

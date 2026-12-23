@@ -6,11 +6,20 @@ import type { ServerWebSocket } from "bun";
 import { spanText, type WorkerInfo, type WorkerLink, type WorkerLinks, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import type { Device } from "./auth.ts";
 import type { DeviceVia, ReachWay } from "@ducter/protocol/src/reach.ts";
+import { READS } from "@ducter/protocol/src/link-store.ts";
 import { parseResources, resourcesMoved } from "@ducter/protocol/src/resources.ts";
 
 /** D293: a worker keeps its sessions this long after its socket drops; the home waits a little longer. */
 export const HOLD_MS = 120_000;
 const HOLD_SLACK_MS = 15_000;
+
+/** D1100: the link both sides must speak before either numbers a session (runner/src/session-link.ts). */
+const LINK = 2;
+/** D1100: a request with an effect waits this long for its computer to come back with the answer. */
+const EFFECT_WAIT_MS = 15 * 60_000;
+/** D1100: a home just started knows its tasks' sessions only once its runner is up: an unknown one is closed after this. */
+const ORPHAN_WAIT_MS = 60_000;
+const ACK_MS = 200;
 
 /** A request to a worker that is (or went) offline. The runner turns it into 连不上 / Can't reach. */
 export class WorkerOfflineError extends Error {
@@ -20,8 +29,16 @@ export class WorkerOfflineError extends Error {
   }
 }
 
+/** D1100: the computer's Ducter restarted in the middle of a request: nobody knows whether it finished. */
+export class WorkerInterruptedError extends Error {
+  readonly offline = true;
+  readonly interrupted = true;
+}
+
 export interface WorkerHello {
   t: "hello";
+  /** D1100: it numbers its sessions' frames and answers a request asked again (2). */
+  link?: number;
   name?: string;
   os?: string;
   arch?: string;
@@ -240,6 +257,8 @@ export function createWorkers(opts: {
   holdMs?: number;
   /** D809: what a worker sees of the conversations handed to Ducter there (its hello, then a `handovers` frame per change). */
   onHandovers?: (deviceId: string, items: unknown) => void;
+  /** D1100: how long a home just started waits before it closes a session it doesn't know. */
+  orphanMs?: number;
   /** D994: a line for the home's own log when a worker's link comes or goes (default console.log). */
   log?: (line: string) => void;
 }): Workers {
@@ -257,11 +276,26 @@ export function createWorkers(opts: {
   };
   const send = (ws: ServerWebSocket<WorkerSocketData>, f: object) => ws.send(JSON.stringify(f));
 
+  interface Pending {
+    resolve(v: unknown): void;
+    reject(e: Error): void;
+    timer: ReturnType<typeof setTimeout>;
+    /** Its deadline while the computer is connected; D1100: what to ask again. */
+    ms: number;
+    op: string;
+    args: unknown;
+  }
   // Per worker: pending requests, session listeners, online listeners. Kept across reconnects.
   interface State {
     device: Device;
-    pending: Map<number, { resolve(v: unknown): void; reject(e: Error): void; timer: ReturnType<typeof setTimeout> }>;
+    pending: Map<number | string, Pending>;
     sessions: Map<string, (f: WorkerSessionFrame) => void>;
+    /** D1100: the last frame of each session that arrived here, and the last the Log holds. */
+    arrived: Map<string, number>;
+    acks: Map<string, number>;
+    ackTimer?: ReturnType<typeof setTimeout>;
+    /** D1100: its last hello spoke the numbered link. */
+    numbered?: boolean;
     onOnline: Set<() => void>;
     link: WorkerLink;
     /** The last hello's boot id and version (D227), kept across reconnects. */
@@ -272,6 +306,13 @@ export function createWorkers(opts: {
   }
   const states = new Map<string, State>();
   let nextId = 0;
+  // D1100: a request's id is never used again, by this home or the next one.
+  const home = crypto.randomUUID();
+  const startedAt = now().getTime();
+  const clock = (p: { timer: ReturnType<typeof setTimeout> }, ms: number, fn: () => void) => {
+    clearTimeout(p.timer);
+    p.timer = setTimeout(fn, ms);
+  };
   // The paired name is the worker's name: a hello can't rename it (or claim another worker's tasks).
   const nameOf = (st: State) => st.device.name;
 
@@ -282,6 +323,8 @@ export function createWorkers(opts: {
       device,
       pending: new Map(),
       sessions: new Map(),
+      arrived: new Map(),
+      acks: new Map(),
       onOnline: new Set(),
       link: undefined as unknown as WorkerLink,
     };
@@ -294,19 +337,31 @@ export function createWorkers(opts: {
       call<T>(op: string, args: unknown, timeoutMs = 120_000): Promise<T> {
         const l = live.get(device.id);
         if (!l?.hello) return Promise.reject(new WorkerOfflineError(nameOf(s)));
-        const id = ++nextId;
+        const id = s.numbered ? `${home}:${++nextId}` : ++nextId;
         return new Promise<T>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            s.pending.delete(id);
-            reject(new Error(`${nameOf(s)} didn't answer ${op} in ${Math.round(timeoutMs / 1000)} s`));
-          }, timeoutMs);
-          s.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
+          const p = { resolve: resolve as (v: unknown) => void, reject, timer: undefined as unknown as ReturnType<typeof setTimeout>, ms: timeoutMs, op, args };
+          s.pending.set(id, p);
+          arm(s, id, p);
           send(l.ws, { t: "req", id, op, args });
         });
       },
-      onSession(key, fn) {
+      onSession(key, fn, from = 0) {
         s.sessions.set(key, fn);
-        return () => s.sessions.get(key) === fn && s.sessions.delete(key);
+        s.arrived.set(key, from);
+        const l = live.get(device.id);
+        if (s.numbered && l?.hello) send(l.ws, { t: "from", key, n: from });
+        return () => {
+          if (s.sessions.get(key) !== fn) return false;
+          s.arrived.delete(key);
+          return s.sessions.delete(key);
+        };
+      },
+      numbered: () => s.numbered === true,
+      ack(key, n) {
+        if (!s.numbered) return;
+        s.acks.set(key, n);
+        s.ackTimer ??= setTimeout(() => flushAcks(s), ACK_MS);
+        (s.ackTimer as any).unref?.();
       },
       onOnline(fn) {
         s.onOnline.add(fn);
@@ -317,9 +372,36 @@ export function createWorkers(opts: {
     return s;
   }
 
-  /** Fail what was in flight: its answer, if any, went with the socket. */
-  function failPending(st: State) {
+  /** The request's own deadline, counted while its computer is connected. */
+  function arm(st: State, id: number | string, p: Pending) {
+    clock(p, p.ms, () => {
+      st.pending.delete(id);
+      p.reject(new Error(`${nameOf(st)} didn't answer ${p.op} in ${Math.round(p.ms / 1000)} s`));
+    });
+  }
+
+  function flushAcks(st: State) {
+    clearTimeout(st.ackTimer);
+    st.ackTimer = undefined;
+    const l = live.get(st.device.id);
+    if (l?.hello) for (const [key, n] of st.acks) send(l.ws, { t: "ack", key, n });
+    // Away: what was read is said again by `from` when it is back.
+    st.acks.clear();
+  }
+
+  /**
+   * Fail what was in flight: its answer, if any, went with the socket. D1100: a request with an
+   * effect may have run, so it waits for its computer and is asked again under the same id.
+   */
+  function failPending(st: State, wait = false) {
     for (const [id, p] of st.pending) {
+      if (wait && typeof id === "string" && !READS.has(p.op)) {
+        clock(p, EFFECT_WAIT_MS, () => {
+          st.pending.delete(id);
+          p.reject(new WorkerOfflineError(nameOf(st)));
+        });
+        continue;
+      }
       clearTimeout(p.timer);
       p.reject(new WorkerOfflineError(nameOf(st)));
       st.pending.delete(id);
@@ -330,10 +412,11 @@ export function createWorkers(opts: {
   function lost(st: State, keep?: Set<string>) {
     clearTimeout(st.hold);
     st.hold = undefined;
-    failPending(st);
+    failPending(st, st.numbered);
     for (const [key, fn] of [...st.sessions]) {
       if (keep?.has(key)) continue;
       st.sessions.delete(key);
+      st.arrived.delete(key);
       fn({ t: "end", key, offline: true, error: `${nameOf(st)} disconnected` });
     }
   }
@@ -343,10 +426,13 @@ export function createWorkers(opts: {
    * running: say so to each session (away), and end them only if it isn't back in time.
    */
   function away(st: State) {
-    failPending(st);
+    failPending(st, st.numbered);
     if (!st.sessions.size) return;
     for (const [key, fn] of st.sessions) fn({ t: "away", key });
     clearTimeout(st.hold);
+    st.hold = undefined;
+    // D1100: its computer keeps them however long it is away; only its hello says one is gone.
+    if (st.numbered) return;
     st.hold = setTimeout(() => lost(st), opts.holdMs ?? HOLD_MS + HOLD_SLACK_MS);
     (st.hold as any).unref?.();
   }
@@ -457,6 +543,7 @@ export function createWorkers(opts: {
           const restarted = typeof f.boot === "string" && st.boot !== undefined ? st.boot !== f.boot : st.version !== undefined && typeof f.version === "string" && st.version !== f.version;
           st.boot = typeof f.boot === "string" ? f.boot : undefined;
           st.version = typeof f.version === "string" ? f.version : undefined;
+          st.numbered = f.link === LINK;
           // D293: back within its grace: the sessions it still holds carry on, the rest end. A
           // worker from before D293 says nothing of them: it closed them all when it dropped.
           if (st.hold || st.sessions.size) {
@@ -467,9 +554,23 @@ export function createWorkers(opts: {
           // D778 (fencing): a session it still holds that no task here listens for (the task
           // moved to another agent or computer while it was away, or the home restarted) is
           // nobody's: it is closed there, so it never runs on or reports late.
-          if (Array.isArray(f.held))
-            for (const key of f.held) if (typeof key === "string" && !st.sessions.has(key)) send(ws, { t: "req", id: `orphan:${key}`, op: "close", args: { key } });
-          send(ws, { t: "welcome", personaName: opts.personaName(), deviceId: ws.data.device.id, at: now().toISOString(), ...(opts.welcome?.() ?? {}) });
+          if (Array.isArray(f.held)) {
+            const held = f.held.filter((k: unknown): k is string => typeof k === "string");
+            const orphans = () => {
+              if (live.get(ws.data.device.id)?.ws !== ws) return;
+              for (const key of held) if (!st.sessions.has(key)) send(ws, { t: "req", id: `orphan:${key}`, op: "close", args: { key } });
+            };
+            // D1100: a home just started may still take them up (its runner reads which are its tasks').
+            const wait = st.numbered ? startedAt + (opts.orphanMs ?? ORPHAN_WAIT_MS) - now().getTime() : 0;
+            if (wait > 0) (setTimeout(orphans, wait) as any).unref?.();
+            else orphans();
+          }
+          send(ws, { t: "welcome", link: LINK, personaName: opts.personaName(), deviceId: ws.data.device.id, at: now().toISOString(), ...(opts.welcome?.() ?? {}) });
+          // D1100: each session from where it stopped arriving, and each request with an effect again.
+          if (st.numbered) {
+            for (const key of st.sessions.keys()) send(ws, { t: "from", key, n: st.arrived.get(key) ?? 0 });
+            for (const [id, p] of st.pending) if (typeof id === "string") arm(st, id, p), send(ws, { t: "req", id, op: p.op, args: p.args });
+          }
           for (const fn of st.onOnline) queueMicrotask(fn);
           changed();
           if (f.update?.t === "update") opts.onUpdate?.(ws.data.device.id, nameOf(st), f.update);
@@ -519,15 +620,22 @@ export function createWorkers(opts: {
           if (entry?.hello && Array.isArray(f.harnesses)) (entry.hello.harnesses = f.harnesses), changed();
         }
         else if (f?.t === "res") {
+          if (typeof f.id === "string") send(ws, { t: "got", id: f.id });
           const p = st.pending.get(f.id);
           if (!p) return;
           st.pending.delete(f.id);
           clearTimeout(p.timer);
           if (f.ok) p.resolve(f.result);
+          else if (f.interrupted) p.reject(new WorkerInterruptedError(`${nameOf(st)}: ${f.error}`));
           else p.reject(new Error(String(f.error ?? "worker error")));
         } else if (f?.t === "ev" || f?.t === "end" || f?.t === "cdp" || f?.t === "perm") {
+          // D1100: one that came twice (asked again after a cut) is taken once.
+          if (typeof f.n === "number") {
+            if (!st.sessions.has(f.key) || f.n <= (st.arrived.get(f.key) ?? 0)) return;
+            st.arrived.set(f.key, f.n);
+          }
           st.sessions.get(f.key)?.(f as WorkerSessionFrame);
-          if (f.t === "end") st.sessions.delete(f.key);
+          if (f.t === "end") st.sessions.delete(f.key), st.arrived.delete(f.key);
           else if (f.t === "cdp" && f.closed) st.sessions.delete(f.key);
         } else send(ws, { t: "error", message: `unknown frame ${f?.t}` });
       },
@@ -535,7 +643,11 @@ export function createWorkers(opts: {
     stop() {
       for (const { ws } of live.values()) ws.close(1001, "shutting down");
       live.clear();
-      for (const st of states.values()) clearTimeout(st.hold);
+      for (const st of states.values()) {
+        clearTimeout(st.hold);
+        clearTimeout(st.ackTimer);
+        for (const p of st.pending.values()) clearTimeout(p.timer);
+      }
     },
   };
 }

@@ -82,6 +82,7 @@ export function openLog(opts: { path: string; persona: string; clock?: Clock }):
     CREATE INDEX IF NOT EXISTS events_stream ON events(stream, seq);
     CREATE INDEX IF NOT EXISTS events_kind ON events(kind, seq);
     CREATE INDEX IF NOT EXISTS events_stream_kind ON events(stream, kind, seq);
+    CREATE TABLE IF NOT EXISTS session_links (task TEXT PRIMARY KEY, device TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL, state TEXT) WITHOUT ROWID;
     CREATE VIRTUAL TABLE IF NOT EXISTS events_fts USING fts5(text, tokenize = 'trigram');
   `);
   const version = (db.query("PRAGMA user_version").get() as { user_version: number }).user_version;
@@ -264,6 +265,24 @@ export function openLog(opts: { path: string; persona: string; clock?: Clock }):
     },
 
     head: () => headSeq,
+
+    // D1100 (design/link.md): beside the events, so a session's number moves with the event it stands for.
+    sessionLinks: {
+      get(taskId) {
+        const r = db.query("SELECT device, key, n, state FROM session_links WHERE task = ?").get(taskId) as { device: string; key: string; n: number; state: string | null } | null;
+        return r ? { taskId, device: r.device, key: r.key, n: r.n, ...(r.state ? { state: JSON.parse(r.state) } : {}) } : undefined;
+      },
+      put: (r) => void db.prepare("INSERT OR REPLACE INTO session_links (task, device, key, n, state) VALUES (?, ?, ?, ?, ?)").run(r.taskId, r.device, r.key, r.n, r.state === undefined ? null : JSON.stringify(r.state)),
+      advance(taskId, key, n, state, fn) {
+        db.transaction(() => {
+          fn?.();
+          const s = state();
+          db.prepare("UPDATE session_links SET n = ?, state = ? WHERE task = ? AND key = ?").run(n, s === undefined ? null : JSON.stringify(s), taskId, key);
+        })();
+        headSeq = (maxSeq.get() as { h: number }).h;
+      },
+      drop: (taskId, key) => void db.prepare("DELETE FROM session_links WHERE task = ? AND key = ?").run(taskId, key),
+    },
 
     forgetIn(seq, body) {
       // D327: the one exception to append-only. The person told Ducter to forget what it read from

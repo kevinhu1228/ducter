@@ -228,3 +228,68 @@ test("a hello says whether the worker restarted since the last one: its boot id,
   hello({ version: "0.0.34", boot: "b3" }); // the first hello with a boot id after one without: its version says
   expect(seen.map((x) => x.restarted)).toEqual([false, false, true, false, true, true]);
 });
+
+test("D1100: the numbered link: a frame that comes twice is taken once, sessions go on past any cut, and a request with an effect is asked again under its id while a read fails at once", async () => {
+  const core = boot();
+  const w = core.devices.redeem(core.devices.createCode({ kind: "worker" }).code, { name: "vps-3" }) as { token: string; device: { id: string } };
+  const connect = async (held: string[]) => {
+    const s = await open(`ws://127.0.0.1:${core.port}/worker`, { ...REMOTE, authorization: `Bearer ${w.token}` });
+    s.ws!.send(JSON.stringify({ t: "hello", name: "vps-3", link: 2, held }));
+    return s;
+  };
+  const link = core.workers.link("vps-3")!;
+  let s = await connect([]);
+  await until(() => link.online());
+  expect(link.numbered!()).toBe(true);
+  const got: any[] = [];
+  link.onSession("k1", (f) => got.push(f), 4);
+  await until(() => s.frames.some((f) => f.t === "from"));
+  expect(s.frames.find((f) => f.t === "from")).toEqual({ t: "from", key: "k1", n: 4 });
+  const say = (n: number) => s.ws!.send(JSON.stringify({ t: "ev", key: "k1", n, ev: { role: "assistant", text: String(n) }, busy: true }));
+  for (const n of [4, 5, 5, 6]) say(n);
+  await until(() => got.length === 2);
+  expect(got.map((f) => f.n)).toEqual([5, 6]);
+  link.ack!("k1", 6);
+  await until(() => s.frames.some((f) => f.t === "ack"));
+  expect(s.frames.find((f) => f.t === "ack")).toEqual({ t: "ack", key: "k1", n: 6 });
+
+  const merge = link.call("merge", {});
+  const read = link.call("shown", {}).catch((e) => e);
+  await until(() => s.frames.filter((f) => f.t === "req").length === 2);
+  const id = s.frames.find((f) => f.op === "merge").id;
+  s.ws!.close();
+  expect(await read).toMatchObject({ offline: true });
+  await until(() => got.length === 3);
+  expect(got[2]).toMatchObject({ t: "away" });
+  s = await connect(["k1", "stranger"]);
+  await until(() => s.frames.filter((f) => f.t === "req").length === 1);
+  expect(s.frames.find((f) => f.t === "req")).toMatchObject({ id, op: "merge" }); // "stranger" waits: this home just started
+  expect(s.frames.find((f) => f.t === "from")).toEqual({ t: "from", key: "k1", n: 6 });
+  s.ws!.send(JSON.stringify({ t: "res", id, ok: true, result: "merged" }));
+  expect(await merge).toBe("merged");
+  await until(() => s.frames.some((f) => f.t === "got"));
+  expect(got.map((f) => f.t)).toEqual(["ev", "ev", "away", "back"]);
+
+  // Its computer restarted in the middle: said as it is, never "not connected" alone.
+  const second = link.call("merge", {}).catch((e) => e);
+  await until(() => s.frames.filter((f) => f.op === "merge").length === 2);
+  s.ws!.send(JSON.stringify({ t: "res", id: s.frames.filter((f) => f.op === "merge")[1].id, ok: false, interrupted: true, error: "unknown" }));
+  expect(await second).toMatchObject({ offline: true, interrupted: true });
+  s.ws!.close();
+});
+
+test("D1100: a tool call from another computer asked again under its id gets the first answer, and runs once", async () => {
+  const core = boot();
+  let runs = 0;
+  core.mcp.register("task", "count_me", "counts", { type: "object", properties: {} }, async () => {
+    await Bun.sleep(50);
+    return { runs: ++runs };
+  });
+  const c = core.mcp.configFor({ taskId: "tsk1" }) as { url: string; headers: Record<string, string> };
+  const call = (id: string) =>
+    fetch(`http://127.0.0.1:${core.port}/mcp`, { method: "POST", headers: { ...c.headers, "X-Ducter-Call": id, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "count_me", arguments: {} } }) }).then((r) => r.json() as any);
+  const both = await Promise.all([call("one"), call("one")]);
+  const later = await call("one");
+  for (const r of [...both, later]) expect(r.result.content[0].text).toBe('{"runs":1}');
+  expect((await call("two")).result.content[0].text).toBe('{"runs":2}');
+});
