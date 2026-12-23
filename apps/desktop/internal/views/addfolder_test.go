@@ -23,7 +23,7 @@ func TestAddFolderSheet(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			app, sent, tt := newTaskApp(t, lang)
 			L := app.L
-			tt.SetSize(1280, 860)
+			tt.SetSize(1280, 920)
 			tt.SetDark(dark)
 			sz := "-" + string(lang)
 			if dark {
