@@ -47,7 +47,7 @@ export function createHolders(o: {
   /** Begins a holder on this folder; it is there once its card is. Throws when it can't. */
   start(dir: string): void | Promise<void>;
   /** The home's address, this computer's token and where its agents are, as they are now. */
-  at?(): { url: string; token: string; path?: string };
+  at?(): { url: string; token: string; path?: string; here?: boolean };
   /** No holder can be had: the session opens in this process instead, as before there were any. */
   fallback?(f: Frame): void;
   /** A holder died: its sessions are over, their last words in reach again. The home must ask anew. */

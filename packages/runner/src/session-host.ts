@@ -15,6 +15,8 @@ export interface SessionHostOptions {
   deviceToken: string;
   /** D1100: the address here where a session's agent reaches Ducter's tools (tools-door.ts); absent, the home's own. */
   toolsBase?: string;
+  /** D1103: the home is this computer: only Ducter's own address is another one here, everything else on it stays as it is. */
+  here?: boolean;
   /** D1100: the last number of a session's journal here, while it is kept (session-link.ts). */
   journalLast?(key: string): number | undefined;
   send(frame: object): void;
@@ -41,6 +43,19 @@ export interface SessionHost {
   held(): string[];
   turning(): number;
   turningOn(harness: string): number;
+}
+
+/** D1103: on the home itself only Ducter's own tools go through the door; the person's Mem and their own servers on this computer are where they were. */
+export function toolsThroughDoor(spec: SessionSpec, mainBase: string, toolsBase: string): SessionSpec {
+  const main = new URL(mainBase).port;
+  return {
+    ...spec,
+    mcp: spec.mcp.map((m) => {
+      if (!("url" in m) || !URL.canParse(m.url)) return m;
+      const u = new URL(m.url);
+      return /^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname) && u.port === main ? { ...m, url: toolsBase + u.pathname + u.search } : m;
+    }),
+  };
 }
 
 /** Main's loopback MCP URL → the main's address as seen from here, plus the device token. */
@@ -165,7 +180,7 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
   const ops: SessionHost["ops"] = {
     async start(a) {
       // D539: the keys this task holds here go into its environment here; the home never sent a value.
-      const spec = rewriteMcp(a.spec, o.mainBase, o.deviceToken, o.toolsBase);
+      const spec = o.here && o.toolsBase ? toolsThroughDoor(a.spec, o.mainBase, o.toolsBase) : rewriteMcp(a.spec, o.mainBase, o.deviceToken, o.toolsBase);
       // D994: what this start did and how long each step took, in this computer's log and
       // back to the home with the answer (research/316: a 9-minute resume said nothing anywhere).
       const t0 = now();

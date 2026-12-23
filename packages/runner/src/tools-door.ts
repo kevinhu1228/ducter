@@ -27,7 +27,7 @@ export function openToolsDoor(o: { home(): string; deviceToken(): string; holdMs
       const body = req.method === "POST" ? await req.text() : undefined;
       const headers = new Headers(req.headers);
       for (const h of ["host", "connection", "content-length", "accept-encoding"]) headers.delete(h);
-      headers.set("X-Ducter-Device", o.deviceToken());
+      if (o.deviceToken()) headers.set("X-Ducter-Device", o.deviceToken()); // none on the home itself
       // One id for this call however often it is sent: the home answers a repeat, never runs it again.
       headers.set("X-Ducter-Call", crypto.randomUUID());
       for (const end = Date.now() + hold; ; ) {

@@ -439,7 +439,7 @@ export async function cmdWorker(o: {
     ? runnerMod.createHolders({
         root: holdersRoot(dataDir),
         version: pkg.version,
-        start: (dir) => beginHolder({ dir, dataDir, log: (line) => console.log(style.dim(line)) }),
+        start: (dir) => beginHolder({ dir, dataDir }),
         at: () => ({ url: s.url, token: s.token, ...(process.env.PATH ? { path: process.env.PATH } : {}) }),
         fallback: (f) => openHere(f),
         lost: () => lostHolder(),

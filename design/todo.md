@@ -20,8 +20,8 @@ line.
 
 ## The link between computers, after D1100 (`link.md`)
 
-- [ ] **The holder for the home's own sessions (D1103).** Built for a worker on Linux; a home's own tasks still end
-  with its restart and are resumed by id. Trigger: next.
+- [ ] **The holder for browser tasks and the partner's own session (D1103).** Both still end with the home and
+  are resumed by id. Trigger: a home restart that visibly costs one of them work.
 - [ ] **The holder on a Mac:** whether a process begun by the app keeps Screen Recording, Accessibility and the
   folders the person allowed after the app is replaced; then on by default. Trigger: one update of the Mac app
   with `DUCTER_HOLDER=on` and a task running.
