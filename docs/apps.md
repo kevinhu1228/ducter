@@ -49,7 +49,8 @@ you:
 - **Rename** it
 - **Ask your partner to change it**
 - **Undo the change** (when there was one)
-- **Pin to the top**: pinned apps come first and sit at the top of your conversation, one tap away
+- **Pin to the top**: pinned apps come first and sit at the top of your conversation, one tap away.
+  On a computer they also stand in the sidebar of **Tasks**, up to four, each with its own line.
 - **Keep in the Dock** (on your Mac) or **Add to Home Screen** (in a browser): see below
 - **Stop** a repeating task from updating it
 - **Delete** it: you're asked first, and what it keeps goes with it. **Undo** brings it back.

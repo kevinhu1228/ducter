@@ -23,6 +23,7 @@ import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
 import { PartnerMark } from "./partners.tsx";
 import { deskNow, desks, FocusTip, openDesk, SidebarLooks } from "./focus.tsx";
+import { SidebarApps } from "./apps-shelf.tsx";
 import { keyHint } from "./keys-label.ts";
 import { SB_FROM, sbHeads, sbKey, sbShown, sidebarParts, type SbItem, type SbPart } from "./sidebar-model.ts";
 
@@ -951,6 +952,7 @@ export function Sidebar({ beside, focus }: { beside?: boolean; /** D1092: in 专
             <Btn kind="text" size="sm" chev label={t("sidebar.next")} about={`${t("sidebar.next")} (${keyHint("⌘J")})`} onClick={nextNeeds} />
           </div>
         )}
+        <SidebarApps />
       </div>
       <div class="sb-list" ref={list}>
         <div class="sb-in">

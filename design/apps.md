@@ -220,6 +220,8 @@ research/169 §4 (空间 / Space read as Nowledge Mem's Spaces by every rater; t
   / Deleted, with what it kept.** with **撤销 / Undo**.
 - **Pinned** apps also sit as small chips at the top of the conversation, beside D381's pins: the tile,
   the name, its line on a wide screen.
+  They are also rows in the Tasks sidebar, at most four: the mark, the name, its line under it, above the
+  tasks and beside an opened one (D1109).
 - **Empty:** three ghost tiles, **这里放{name}给你做的小应用 / Apps {name} makes for you live here**,
   **说一句想记什么、看什么，它就做一个，一直放在这里，每台设备上都一样。**, its own composer
   **说说你想要的小应用 / Describe your own app** (the shared field + send; sending goes to the

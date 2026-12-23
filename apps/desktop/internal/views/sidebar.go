@@ -453,13 +453,53 @@ func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 	})
 	a.sidebarLooks(c)
 	needs := a.needsYouIn(b, true)
-	if len(needs) == 0 {
-		return
+	if len(needs) > 0 {
+		a.sidebarNeeds(c, b, len(needs))
 	}
+	a.sidebarApps(c)
+}
+
+func (a *App) sidebarNeeds(c *ui.Context, b store.Board, n int) {
+	t := a.T
 	ui.Row(c.Key("sb-needs")).Gap(t.S2).AlignItems(ui.Center).Padding(t.S1, t.S2, t.S1, t.S3).Radius(t.RadiusMD).Background(t.NeedsYou.Surface).Children(func() {
-		uiText(c, a.L.T("sidebar.needs", len(needs))).FontSize(t.SM).FontWeight(600).TextColor(t.NeedsYou.Ink).SingleLine().Grow(1).MinWidth(0)
+		uiText(c, a.L.T("sidebar.needs", n)).FontSize(t.SM).FontWeight(600).TextColor(t.NeedsYou.Ink).SingleLine().Grow(1).MinWidth(0)
 		if a.quietButton(c, "sb-next", a.L.T("sidebar.next"), a.L.T("sidebar.next")+" (⌘J)", true, 1) {
 			a.nextNeeds(b)
+		}
+	})
+}
+
+// sidebarApps are the pinned mini apps (D1109), whichever partner made them: a
+// row each with its own line, above the tasks, in one place beside a task too.
+func (a *App) sidebarApps(c *ui.Context) {
+	t := a.T
+	var pins []protocol.AppMeta
+	for _, m := range a.shelfApps() {
+		if m.Pinned && len(pins) < 4 {
+			pins = append(pins, m)
+		}
+	}
+	if len(pins) == 0 {
+		return
+	}
+	ui.Column(c.Key("sb-apps")).Children(func() {
+		for _, m := range pins {
+			line := strings.TrimSpace(m.Summary)
+			row := ui.Row(c.Key("sb-app:"+m.ID)).Gap(t.S2+2).Padding(t.S2-1, t.S3, t.S2-1, t.S2+2).Radius(t.RadiusMD).AlignItems(ui.Start).
+				Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(spoken(a.L, a.L.T("board.open", m.Name), line)).Focusable()
+			a.rowHover(c, row, groundNeutral(), false)
+			row.Children(func() {
+				ui.Box(c.Key("mk")).Size(20, t.SM*1.45).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.appClay(c, "tile", 20, &m, false) })
+				ui.Column(c.Key("tx")).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+					uiText(c.Key("t"), autospace(m.Name)).FontSize(t.SM).FontWeight(500).LineHeight(1.45).TextColor(t.Ink).SingleLine().MinWidth(0).Tooltip(m.Name)
+					if line != "" {
+						uiText(c.Key("l2"), autospace(line)).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().MinWidth(0)
+					}
+				})
+			})
+			if row.Clicked() {
+				a.openApp(m.ID)
+			}
 		}
 	})
 }

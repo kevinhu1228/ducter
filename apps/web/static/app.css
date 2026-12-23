@@ -31364,6 +31364,11 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .sb-looks .seg button {
   min-height: 34px;
 }
+/* D1109: the pinned mini apps, above the tasks. */
+.sb-apps {
+  display: flex;
+  flex-direction: column;
+}
 .sb-needs {
   display: flex;
   align-items: center;

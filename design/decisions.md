@@ -7659,6 +7659,23 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 |---|---|---|---|
 | D1108 | **`ducter.table`, `ducter.calendar`, `ducter.timeline` and `ducter.chart`, each one call,** in Ducter's clay, live like the board, a phone's shape of their own, keyboard and both languages in. The guide now says to use them and not draw one. *Why these four:* things in columns, on dates, over weeks and as numbers over time cover what people asked for that a list or a board doesn't. *Alternative not taken:* bundling a chart library: 200 KB or more in every app, a look to fight, and nothing for a phone. | The author, 2026-12-23: anything should be easy to build and good to look at | `packages/protocol/src/app-views.ts`, `packages/partner/src/app-guide.ts`; `apps.md` §Views |
 
+### D1109: A pinned mini app is a row in the Tasks sidebar
+
+**Why:** a task board kept as a mini app was two places away from the tasks it shows: the shelf, then
+the app. The person who works in Tasks all day never saw it there.
+
+**Decided:**
+- **Pin is the one gesture.** 置顶 / Pin to the top already puts an app first on the shelf and at the
+  top of the conversation; now it also gives it a row in the Tasks sidebar. No second setting.
+- **Where:** under Find, 概览 / 列表 / 专注 and what needs the person, above the tasks; the same place
+  on the board, beside an opened task and in 专注. At most four, whichever partner made them.
+- **A row** is the app's clay mark, its name, and its own line (`ducter.summary`) under the name, as a
+  task's second line is. Beside the name the line was cut in the middle of an amount.
+- **A click** opens the app as everywhere else: its window on the Mac, its sheet on the web. The task
+  open behind it stays open.
+- **Not done:** an app filling the main area in place of the board. A window can stand beside the
+  tasks; a place that replaces them can't.
+
 ## Superseded
 - **D1092's "专注 is offered from the first pin" and "the fresh user sees nothing until the first pin".** Superseded by D1099 (4): it is offered wherever List is, with an empty state that shows how to pin.
 - **D285's "a Find that matches nothing here leads to every earlier task" as a link alone, and Find narrowed by the project and filter.** Superseded by D1099 (5): it looks everywhere and lists past matches in place.

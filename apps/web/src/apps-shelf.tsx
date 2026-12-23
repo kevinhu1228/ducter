@@ -198,3 +198,29 @@ export function PinnedApps() {
     </div>
   );
 }
+
+/** D1109: the same pinned apps in the Tasks sidebar, whichever partner made them: each a row with its own line. */
+export function SidebarApps() {
+  const pins = shelfOrder(AP.list).filter((m) => m.pinned).slice(0, 4);
+  if (!pins.length) return null;
+  return (
+    <div class="sb-apps" role="group" aria-label={t("apps.title")}>
+      {pins.map((m) => {
+        const line = m.summary ? appSummary(m.summary) : "";
+        return (
+          <div class="sb-row" key={m.id}>
+            <button type="button" class="sb-main" aria-label={spoken(A.L, t("board.open", m.name), line)} title={m.name} onClick={() => openApp(m.id)}>
+              <span class="sb-mark"><AppFace m={m} size={20} /></span>
+              <span class="sb-tx">
+                <span class="sb-l1">
+                  <span class="sb-t">{m.name}</span>
+                </span>
+                {line && <span class="sb-l2">{line}</span>}
+              </span>
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

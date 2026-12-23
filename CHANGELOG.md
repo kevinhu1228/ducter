@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.262 - 2026-12-23
+
+<!-- whats-new
+zh: 小应用会画表格、日历、时间线和图表了，置顶的就在任务左边栏里
+en: Mini apps can show tables, calendars, timelines and charts, and pinned ones stand beside your tasks
+-->
+
+**Mini apps**
+- Ask for a table, a calendar, a timeline or a chart and it comes ready-made: sort a table, turn the months, see today on a timeline, point at a bar for its number. They fit a phone and follow light and dark.
+- A pinned mini app has a row in the sidebar of Tasks, with its own line under its name, on the overview and beside an open task.
+
 ## 0.1.261 - 2026-12-23
 
 <!-- whats-new
