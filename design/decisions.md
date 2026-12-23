@@ -7676,6 +7676,26 @@ the app. The person who works in Tasks all day never saw it there.
 - **Not done:** an app filling the main area in place of the board. A window can stand beside the
   tasks; a place that replaces them can't.
 
+### D1110: On a Mac, a session in a folder macOS allows by path stays with the app
+
+**Why:** the holder (D1103) is off on a Mac until it is known what an update costs it. Tried on 2026-12-23
+on macOS 27.2.1 with copies of the signed app (VERIFIED unless said):
+- A program still running after its app was moved aside is valid to macOS, on disk too. Once that copy is
+  deleted (the update after the next) its signature can't be checked any more.
+- macOS's own log names Ducter's program by its path (`/Applications/Ducter.app/Contents/Helpers/ducter`),
+  not by an app's identity. After an update the holder runs from another path, so what was allowed to the
+  first may not hold for it (INFERRED).
+
+**Decided:**
+- A session whose folder is in Desktop, Documents, Downloads, iCloud Drive, a cloud drive or another volume
+  opens in Ducter's own process, as before the holder: an update ends it and it is resumed by id. Every
+  other session may go to the holder.
+- The holder stays off on a Mac until one real update with a task running shows that the session goes on
+  and still reaches the local network (macOS asks for that too).
+
+**Not done:** a helper app with an identity of its own, which macOS would know wherever it runs. Every
+person would be asked for each permission once more, for a name they have never seen.
+
 ## Superseded
 - **D1092's "专注 is offered from the first pin" and "the fresh user sees nothing until the first pin".** Superseded by D1099 (4): it is offered wherever List is, with an empty state that shows how to pin.
 - **D285's "a Find that matches nothing here leads to every earlier task" as a link alone, and Find narrowed by the project and filter.** Superseded by D1099 (5): it looks everywhere and lists past matches in place.

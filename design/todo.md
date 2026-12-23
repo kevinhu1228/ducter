@@ -22,9 +22,8 @@ line.
 
 - [ ] **The holder for browser tasks and the partner's own session (D1103).** Both still end with the home and
   are resumed by id. Trigger: a home restart that visibly costs one of them work.
-- [ ] **The holder on a Mac:** whether a process begun by the app keeps Screen Recording, Accessibility and the
-  folders the person allowed after the app is replaced; then on by default. Trigger: one update of the Mac app
-  with `DUCTER_HOLDER=on` and a task running.
+- [ ] **The holder on a Mac (D1110):** on by default once one update of the Mac app with `DUCTER_HOLDER=on` and
+  a task running shows the session going on and the local network still in reach. Trigger: that update.
 - [ ] **The holder on Windows,** and on Linux where lingering is off and the person signs out.
 - [ ] **One live look at phase 1:** a release while a task runs on a worker; the task's steps show no
   second start and no gap. Trigger: the first release after D1100 (the workers must be on it too).
