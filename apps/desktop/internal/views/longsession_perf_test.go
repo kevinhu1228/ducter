@@ -170,6 +170,11 @@ func TestLongSessionWindowed(t *testing.T) {
 			turns := len(home.ix.Turns)
 			var frames []time.Duration
 			for row := turns; row >= 1; row -= 2 {
+				// The long one is walked at its end, its middle and its head: the small one shows the whole
+				// way, this one that a frame and what is held don't grow with the length.
+				if turns > 900 && row < turns-200 && row > 200 && (row > turns/2+100 || row < turns/2-100) {
+					continue
+				}
 				ls.ScrollTo(row, ui.Start)
 				start := time.Now()
 				tt.Frame()
