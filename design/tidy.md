@@ -145,3 +145,8 @@ disk cache. That holds whatever keeps the task itself (an Auto, a star, an open 
 work): sources, git data and anything else stay. A task that builds again is looked at again. The
 folder itself goes only with the task's archive, under the rules above.
 
+A task that stopped without ending (it waits on a person or a review) sheds the same after a day (D1107): carrying
+on the same afternoon stays quick, and nothing it wrote is lost. When its computer has under 5% or 10 GB free, both
+waits are one hour. A build folder written to within the last hour is somebody's running build and stays; the next
+sweep looks again. Next.js's `.next` counts as a build folder.
+

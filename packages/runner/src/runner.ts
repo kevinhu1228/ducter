@@ -42,6 +42,12 @@ const AHEAD_MAX = 4 * 1024 * 1024;
 
 /** D1078: how long a finished task sits idle before its scratch sheds what a build makes again. */
 const SCRATCH_IDLE_MS = Number(process.env.DUCTER_SCRATCH_IDLE_MS || 6 * 3600_000);
+/** D1107: a task that stopped without ending (it waits on somebody) keeps its build a day, so carrying on is quick. */
+const SCRATCH_WAITING_MS = 24 * 3600_000;
+/** D1107: on a computer whose disk is nearly full, an hour, whichever it is. */
+const SCRATCH_LOW_MS = 3600_000;
+const diskLow = (r?: { diskFree?: number; diskTotal?: number }) =>
+  r?.diskFree !== undefined && (r.diskFree < 10 * 1024 ** 3 || (r.diskTotal !== undefined && r.diskFree < r.diskTotal * 0.05));
 
 /** D890: the tools a Ready check may not use (its shell stays, to try each need without changing anything). */
 export const READY_CHECK_DENY: Record<"claude-code" | "pi", readonly string[]> = { "claude-code": ["Edit", "MultiEdit", "Write", "NotebookEdit"], pi: ["edit", "write"] };
@@ -2292,9 +2298,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     return archived;
   }
 
+  const scratchIdleAt = new Map<string, string>();
   /** D1000: past its horizon, the rebuildable folders in the task's scratch go, on its computer (an older worker: nothing). */
   async function scratchTidied(t: TaskRt, since?: string) {
     const r = await t.ops.scratchTidy?.(t.id, since).catch(() => undefined);
+    if (r?.live) scratchIdleAt.delete(t.id); // something in it is still being written: looked at again
     if (r?.removed.length) console.warn(`[tidy] ${t.id}: ${r.removed.length} build folders in its scratch went (${Math.round(r.bytes / 1048576)} MB)`);
   }
   /**
@@ -2302,16 +2310,18 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * the task itself (an Auto's round, a star, an open PR, a copy with uncommitted work): a build
    * makes it again, and an Auto's rounds left tens of GB each on haswell. Its sources, git data and
    * anything uncommitted stay. A task that builds again after is looked at again (`since`).
+   * D1107: one that stopped without ending sheds it too, after a day; on a nearly full disk, after an hour.
    */
-  const scratchIdleAt = new Map<string, string>();
   async function sweepIdleScratch(ms: number) {
     for (const t of tasks.values()) {
       const card = core.tasks.get(t.id);
       if (!card || scratchIdleAt.get(t.id) === card.updatedAt) continue;
       if (isBusy(t) || bgLive(t) > 0 || card.residency === "hot" || card.residency === "provisioning") continue;
-      if (!["done", "done_claimed", "failed", "superseded", "dropped"].includes(card.attention)) continue;
+      const ended = ["done", "done_claimed", "failed", "superseded", "dropped"].includes(card.attention);
+      if (!ended && card.residency !== "parked") continue;
       const since = Date.parse(card.updatedAt);
-      if (!Number.isFinite(since) || ms - since < SCRATCH_IDLE_MS) continue;
+      const wait = ended ? SCRATCH_IDLE_MS : SCRATCH_WAITING_MS;
+      if (!Number.isFinite(since) || ms - since < (diskLow(core.deviceLook?.(t.ops.device?.id ?? "local")) ? Math.min(wait, SCRATCH_LOW_MS) : wait)) continue;
       if (t.ops.device && !t.ops.device.online()) continue;
       scratchIdleAt.set(t.id, card.updatedAt);
       await scratchTidied(t, card.updatedAt);

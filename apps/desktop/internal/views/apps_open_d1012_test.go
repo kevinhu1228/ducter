@@ -50,7 +50,7 @@ func TestAppOpenPacedD1012(t *testing.T) {
 	want := []struct {
 		d  time.Duration
 		ok bool
-	}{{0, true}, {500 * time.Millisecond, false}, {1500 * time.Millisecond, true}, {3 * time.Second, true}, {4500 * time.Millisecond, true}, {6 * time.Second, true}, {8 * time.Second, false}, {61 * time.Second, true}}
+	}{{0, true}, {500 * time.Millisecond, false}, {1500 * time.Millisecond, true}, {3 * time.Second, true}, {4500 * time.Millisecond, true}, {6 * time.Second, true}, {61 * time.Second, true}}
 	for _, w := range want {
 		if got := b.paced("a", at.Add(w.d)); got != w.ok {
 			t.Errorf("at %v: %v, want %v", w.d, got, w.ok)

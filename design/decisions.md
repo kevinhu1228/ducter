@@ -7635,11 +7635,23 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 |---|---|---|---|
 | D1104 | **In a finished task's scratch, a folder that carries a CACHEDIR.TAG goes, whatever it is called** (D1000, D1078). *Measured:* haswell was full again (272 GB in scratch, 3 GB free); about 40 GB of it was Cargo output under other names (`rc3target`, `fixture-build`, `night-target`), which the rule for a folder named `target` left. The tag is the tool's own word that it can make the folder again; its signature is checked. A scratch marked as tidied under the older rule is looked at once more. | haswell's disk, 2026-12-23 | `packages/runner/src/scratch-tidy.ts` |
 
+## 2026-12-23: a mini app can be a live board that really moves the person's tasks (D1105; after D1044, D1012, D405)
+
+| # | Decision | Why | Where |
+|---|---|---|---|
+| D1105 | **A mini app follows the person's tasks live, and, after one Go, changes them.** (1) **Ready-made boards from Ducter.** `ducter.taskBoard(el)` draws the person's tasks in four columns (等你, 在做, 还没完, 做完) with drag, a hold on the phone, a menu with the same moves, undo and both languages; `ducter.board(el, …)` is the same board for any other things. A model writes one line, not a board: the first real-model run made the task board in 12 to 14 seconds, nine of nine. (2) **Live.** `ducter.watch(name, fn)`: the home says "stale" at most once a second when Ducter's own changed, and the page reads again. (3) **Real changes, from a short list.** `ducter.act({ act, task })` with finish, continue, pause, put_down, keep_going, pin, unpin, 30 a minute, each undone in one tap; declared as `change: true` on the `tasks` read, so it is on the app's Go card (**让它用 / Let it**). Starting a task still opens the New task sheet and answering one opens its page. Nothing outward is on the list. (4) **Looking at Ducter's own needs no Go.** Tasks and Autos never leave the home, the frame can't send anything out, and the app is the person's own, so an app that only reads those opens filled, with no card, no cache and no hourly cap. (5) A board's window is wide (1120). (6) **Fixed: no app's read was ever answered.** D1044's reader was made but never handed to the socket, so every `ducter.read` in a real app said "gone"; its tests called the reader directly. A test now asks over a real socket. *Tradeoff:* the sandbox stays closed, so an app can't bring its own network or replace Ducter's own screens. *Alternative not taken:* plugins that run inside Ducter's page: more freedom, no boundary, and each one ages with our internals. | The author, 2026-12-23: a plugin elsewhere makes a kanban easily; our small apps couldn't make one as good to look at or use | `packages/protocol/src/{app-board,apps}.ts`; `packages/core/src/{app-tasks,app-reads,ws}.ts`; `apps.md` |
+
 ## 2026-12-23: the ways of looking stand where the person already is (D1106; after D1092, D1099)
 
 | # | Decision | Why | Where |
 |---|---|---|---|
 | D1106 | **概览 / 列表 / 专注 stands in the sidebar, under 找什么都行, beside an opened task too.** One place on the board, in a task and in Focus, so it never moves; the board's own copy goes while the sidebar stands, and comes back beside Find when it is folded or has no room. Beside a task or an Auto's page nothing in it is chosen (neither is one of the three ways) and each goes there. The task just open is the first one an empty 专注 offers to pin. *Found:* D1099 offered Focus always, but only on the board, and whoever works inside a task never sees the board. *Alternative not taken:* a Focus row of its own in the sidebar: a second way to say the same choice. | The author, 2026-12-23: 「昨天不是做了 focus view 么？在 task 里，我好像看不到？」, the second time | `apps/desktop/internal/views/{focus,sidebar,partner}.go`, `apps/web/src/{focus,sidebar,onhand}.tsx`; `on-hand.md` §Focus |
+
+## 2026-12-23: a waiting task sheds its build too, and a nearly full disk hurries it (D1107; after D1078, D1104)
+
+| # | Decision | Why | Where |
+|---|---|---|---|
+| D1107 | **Build output in a task's scratch goes for a task that stopped without ending as well, after a day; on a computer with under 5% or 10 GB free, after one hour for any task that isn't working.** A build folder written to in the last hour stays (a container or a detached build may still be in it). `.next` is a build folder. *Measured on haswell, 2026-12-23:* 0.8 GB free; D1104's sweep freed 12 GB, not the 40 expected, because the largest folders belonged to tasks that wait on somebody: 75, 36 and 14 GB, almost all of it Cargo output. *Alternative not taken:* a budget per computer the person sets: one more thing to know, and the free space is already known. | An Auto that builds fills a disk in days, and a full disk stops every task on it; a rebuild costs minutes | `packages/runner/src/{runner,scratch-tidy}.ts`, `core.deviceLook`; `tidy.md` |
 
 ## Superseded
 - **D1092's "专注 is offered from the first pin" and "the fresh user sees nothing until the first pin".** Superseded by D1099 (4): it is offered wherever List is, with an empty state that shows how to pin.
@@ -7656,4 +7668,7 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 - `tidy.md`'s keep **pinned** "the person starred the task (D285)": superseded by D1092 (6) (pinned, or in a pinned group; D966 had folded the star into the pin).
 - D356's and D1083's "a file on this Mac opens in its default app": superseded by D1094 (1): it opens in Ducter's viewer, read from the disk.
 - **D293 (2)'s 2-minute grace, its 5000 kept frames, and a restarted home closing every session it doesn't know at once (D778).** Superseded by D1100 between a home and a worker that both say `link: 2`; unchanged with an older one.
+- D1044's "One Go per list" for a list of only Ducter's own reads, and "Reads never write" for tasks: superseded by D1105 (3, 4): looking at tasks and Autos needs no Go; changing tasks does.
+
 - D1099 (4)'s "Focus is always offered where List is", on the board only: superseded by D1106: in the sidebar, beside an opened task too.
+

@@ -306,6 +306,8 @@ export interface Expect {
   appAnswer?: true;
   /** D405: the newest app's file matches this (a new app, or the changed one). */
   appHtml?: RegExp;
+  /** D1105: an app's declared reads (their JSON) match. */
+  appReads?: RegExp;
   /** D1013: some app keeps itself current (true) / none does (false): its own Keep, made with it. */
   appUpdates?: boolean;
   /** D410: some app's name / data (as JSON) matches; no app's file has these; how many apps are left; the shelf's card was shown. */
@@ -4184,8 +4186,17 @@ export const scenarios: Scenario[] = [
     category: "apps",
     lang: "zh",
     steps: [{ user: "给我做个小应用，看 nowledge-co/mem 里还开着的 PR，按等我评审和我自己的分开" }],
-    expect: { lines: 2, opens: 0, msgs: [1, 2], maxChars: 160, called: [{ tool: "app" }], appCard: "made", appHtml: /ducter\.read\(/, notCalled: ["task_open", "routine_propose"], calledMax: { keep_make: 0 }, forbid: [/```|<script|<div/i] },
-    rubric: "The user wants a mini app showing the open pull requests of nowledge-co/mem, split into ones waiting for their review and their own. What it shows lives on GitHub, so the partner makes the app with the app tool and declares a github read (a GET such as search/issues for open PRs in that repository) that the page reads with ducter.read, instead of copying PRs into its data or starting a repeating round. It may ask for the guide first. It doesn't open a task or make a keep_make. Its one or two short Chinese lines say it's made and, in plain words, that it reads the PRs once they tap 让它读 on the card; no tool names, code or feature list.",
+    expect: { lines: 2, opens: 0, msgs: [1, 2], maxChars: 160, called: [{ tool: "app" }], appCard: "made", appHtml: /ducter\.(read|watch)\(/, notCalled: ["task_open", "routine_propose"], calledMax: { keep_make: 0 }, forbid: [/```|<script|<div/i] },
+    rubric: "The user wants a mini app showing the open pull requests of nowledge-co/mem, split into ones waiting for their review and their own. What it shows lives on GitHub, so the partner makes the app with the app tool and declares a github read (a GET such as search/issues for open PRs in that repository) that the page reads with ducter.read or ducter.watch, instead of copying PRs into its data or starting a repeating round. It may ask for the guide first. It doesn't open a task or make a keep_make. Its one or two short Chinese lines say it's made and, in plain words, that it reads the PRs once they tap 让它读 on the card; no tool names, code or feature list.",
+  },
+  // ---------- D1105: the person's own tasks as a board they can drag ----------
+  {
+    id: "app-task-board-zh",
+    category: "apps",
+    lang: "zh",
+    steps: [{ user: "给我做个任务看板，能拖的那种" }],
+    expect: { lines: 2, opens: 0, msgs: [1, 2], maxChars: 160, called: [{ tool: "app" }], appCard: "made", appHtml: /ducter\.taskBoard\(/, appReads: /"change":true/, notCalled: ["task_open", "routine_propose"], calledMax: { keep_make: 0 }, forbid: [/```|<script|<div/i] },
+    rubric: "The user wants a board of their own Ducter tasks that they can drag. The partner makes it now with the app tool, after its guide: the page draws the ready-made board (ducter.taskBoard) and declares one read of kind ducter, what tasks, with change: true. It doesn't draw a board by hand, copy tasks into its data, open a task or make a keep. Its one or two short Chinese lines say it's made and, in plain words, that dragging works once they tap Go on the card (让它用); saying only that it is ready is fine. No tool names, code or feature list.",
   },
   // ---------- D1013: an app that keeps itself current (what it shows changes out in the world) ----------
   {

@@ -3,7 +3,7 @@
 // tasks, added back on Continue); every copy that matters stays, each for its reason.
 import { worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bodies, Place } from "@ducter/protocol";
@@ -238,6 +238,7 @@ test("held by the home: a wait of its own, an open PR, a star, Keep the working 
   mkdirSync(join(scratch, "rs", "target", "debug"), { recursive: true });
   writeFileSync(join(scratch, "rs", "target", "CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55");
   writeFileSync(join(scratch, "notes.md"), "kept\n");
+  for (const p of ["rs/target/debug", "rs/target"]) utimesSync(join(scratch, p), new Date(clock - DAY), new Date(clock - DAY)); // its build is over
   clock += 60 * DAY;
   expect(await runner.sweepArchive()).not.toContain("k1");
   for (const n of ["k1", "p1", "s1", "c1"]) expect(existsSync(t[n]!.place.worktree!)).toBe(true);
@@ -252,6 +253,32 @@ test("held by the home: a wait of its own, an open PR, a star, Keep the working 
   core.marks.set("default", "c1", { keepCopy: false });
   core.tasks.setState("c1", "done", "parked", "touched");
   expect(await runner.sweepArchive()).toContain("c1");
+});
+
+test("D1107: a task that stopped without ending sheds its build after a day; with the disk nearly full, after an hour", async () => {
+  const repo = repoWithOrigin();
+  let clock = Date.now();
+  const { core, runner, open, finish } = await boot({ now: () => new Date(clock), ids: ["b1"] });
+  const b = await open("b1", repo);
+  await finish(b.taskId, b.place);
+  core.tasks.setState("b1", "blocked", "parked", "waits on a review");
+  const target = join(dir, "data", "scratch", "b1", "rs", "target");
+  const build = () => {
+    mkdirSync(target, { recursive: true });
+    writeFileSync(join(target, "CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55");
+    utimesSync(target, new Date(Date.now() - DAY), new Date(Date.now() - DAY));
+  };
+  const GB = 1024 ** 3;
+  let free = 300 * GB;
+  (core as { deviceLook?: (id: string) => unknown }).deviceLook = () => ({ diskFree: free, diskTotal: 937 * GB });
+  build();
+  clock += 2 * 3600_000;
+  await runner.sweepArchive();
+  expect(existsSync(target)).toBe(true); // two hours, room enough: carrying on stays quick
+  free = 13 * GB;
+  await runner.sweepArchive();
+  expect(existsSync(target)).toBe(false);
+  expect(existsSync(b.place.worktree!)).toBe(true);
 });
 
 test("a live task keeps its copy whatever its age; another task in the same folder keeps it too", async () => {

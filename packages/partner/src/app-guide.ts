@@ -7,14 +7,23 @@ export const APP_GUIDE = `How to build a mini app well (Ducter Mini Apps)
 
 Pick its shape first.
 
-1. A tracker of the person's own things (spending, habits, a trip, a list to tick):
+1. A board of their tasks ("做个任务看板", "a kanban of my tasks"). Their tasks are the ones in Ducter, always,
+   even when there are none right now: never an empty to-do list they fill by hand (that is only when they say
+   the cards are something else: a wedding, groceries). It is ready made, live, and dragging a card really
+   changes the task. This is the whole file; don't draw one:
+     <main class="k-app wide"><div id="board"></div></main><script>ducter.taskBoard("#board")</script>
+   in the same call with reads: [{ "name": "tasks", "kind": "ducter", "what": "tasks", "change": true }].
+   Options: ducter.taskBoard("#board", { filter: t => t.project === "acme/api", finished: 12 }). It shows at
+   once; dragging works after their Go.
+
+2. A tracker of the person's own things (spending, habits, a trip, a list to tick):
    <main class="k-app">; the answer first in a .k-sum (k-sum-label, k-sum-value, k-sum-sub; k-sum-next for the
    next thing); their items in k-card > k-list > k-row (k-row-main with a k-row-sub, k-row-value at its end;
    a tick button.k-check[aria-pressed]); adding last, folded: <details class="k-add"><summary>记一笔</summary>…</details>.
    Nothing kept yet: the k-sum still says what it will show (<span class="k-sum-value k-none">还没记</span>,
    never a 0) and k-empty says once what will list there. Its items live in data (ducter.get/set), never as markup.
 
-2. A board of things out in the world, each standing somewhere (pull requests, issues, releases, tasks,
+3. A board of things out in the world, each standing somewhere (pull requests, issues, releases, tasks,
    Autos): <main class="k-app wide">. First a few numbers that matter (k-stats > div.k-stat[data-state] >
    b + span: 等你 2, 在跑 3, 今天合并 4). Then the things, grouped by where they stand, the group that needs
    the person first, finished ones last and folded:
@@ -30,19 +39,29 @@ Pick its shape first.
    on every row. data-state: needs (waits on the person), working, waiting (on someone else, on CI),
    done, failed. Finished: <details class="k-group"> without open.
 
+4. Any other board of columns (issues by stage, their own cards): ducter.board draws it, drags included (a
+   mouse, a held finger, the ⋯ for a keyboard); columns side by side, one under another on a phone:
+     const b = ducter.board("#board", { columns: [{ id, title, state, fold }], items, // state: as data-state
+       onMove: async (item, to) => { …save it; throw or return false puts the card back }, canMove: (item, to) => true,
+       onOpen: item => ducter.open({ url: item.url }) });
+     b.set(items); // an item: { id, column, title, line, facts: ["wey-gu", ducter.ago(iso)], stateText, state }
+
 Its data, live. When what it shows is out there (GitHub, a page, their Mem, Ducter's own tasks or Autos),
 declare reads in the same call and read them in the page; no round has to copy anything:
   reads: [{ "name": "prs", "kind": "github", "path": "search/issues?q=repo:acme/api+is:pr+is:open&per_page=50" },
           { "name": "mine", "kind": "ducter", "what": "tasks" }]
-  async function load() {
-    try { draw(await ducter.read("prs")); }
-    catch (e) { if (e.why === "waiting") note("等你点头后就能读到"); else note("这次没读到，过会儿再试"); }
-  }
-  load(); setInterval(load, 5 * 60 * 1000);
+  ducter.watch("prs", draw, e => note(e.why === "waiting" ? "等你点头后就能读到" : "这次没读到，过会儿再试"));
+ducter.watch reads now and again by itself: at once when Ducter's own tasks or Autos change, the rest every
+few minutes and when they come back to it (ducter.read(name) reads once). A task row: { id, title, stage
+(needs, working, going: a round is done and they are still in it, done), state, line, project, agent,
+updatedAt, pinned }. To change tasks: "change": true on that read, then on their tap only
+ducter.act({ act, task }) with finish, continue, pause, put_down, keep_going, pin or unpin; it resolves to
+{ undo } (offer it: ducter.act({ undo })) and rejects with why.
 kind github: a GET of GitHub's API (repos/…, search/…, orgs/…, users/…) with their own sign-in on their
 home; web: one public http(s) page or JSON; mem: a search of their Mem (query); ducter: what: tasks or
-autos. The first time (and when the list changes) a card asks their Go; until then a read answers
-why "waiting": draw that state, never an error. Reads never write: anything outward goes through
+autos. The first time (and when the list changes) a card asks their Go, but only looking at Ducter's own
+needs none; until then a read answers
+why "waiting": draw that state, never an error. Reads never write, and acts only touch their tasks: anything outward goes through
 ducter.ask, which puts it on a Go card.
 
 Links: <a href="https://…"> or ducter.open({ url }) opens in their browser.

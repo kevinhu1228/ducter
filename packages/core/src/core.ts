@@ -68,6 +68,7 @@ import { countdownAsk, countdownMinutes } from "./ask-countdown.ts";
 import type { Waiters } from "./waiters.ts";
 import { createWork, type Work } from "./work.ts";
 import { createHarnessAsk, createHarnessJudge, judgeModel, type LookUsed } from "./judge.ts";
+import { appTaskRows } from "./app-tasks.ts";
 import { createAppReads } from "./app-reads.ts";
 import { createSkillAutos } from "./skill-autos.ts";
 import { createWebLook } from "./web-look.ts";
@@ -1034,12 +1035,14 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D405: the apps the partner made (the partner frees an app's ask when it answers it).
   const apps = openApps({ dataDir });
   // D1044: what a mini app reads through the home, on the person's Go once (app-reads.ts).
+  let bulkRef: ReturnType<typeof createBulk> | undefined;
   const appReads = createAppReads({
     dataDir,
     apps,
     log: log as never,
     lang: () => langNow(),
-    tasks: () => tasks.list().filter((c) => c.residency !== "archived").slice(0, 200).map((c) => ({ id: c.taskId, title: c.title, state: c.attention, project: c.project || undefined, updatedAt: c.updatedAt })),
+    // D1105: On hand's own cards (their one truth, still going, pinned), then the ones finished before.
+    tasks: () => appTaskRows(tasks.onHand().tasks, tasks.list(), (id) => bulkRef?.ending(id) ?? false),
     autos: () => (keepsRef?.sheets(persona.id) ?? []).map((k) => ({ id: k.id, title: k.title, life: k.life, nextAt: k.nextAt })),
   });
   // D1013: an app's own Keep (made with it, to keep it current) rests while the app is deleted:
@@ -3434,7 +3437,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   // D662 (private research, 2026-11-27 §3.5): the list's many-at-once. Every op goes through the task's own
   // door; the batch is logged once, and its undo lives ten seconds.
-  const bulk = createBulk({
+  const bulk = (bulkRef = createBulk({
     task: (id) => {
       const c = tasks.get(id);
       if (!c) return undefined;
@@ -3471,7 +3474,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       log.append({ stream: "channel", origin: "user", kind: "task_bulk", body: { op: b.op, taskIds: b.taskIds, done: b.done, skipped: b.skipped, pending: b.pending, ...(b.keeps.length ? { keeps: b.keeps } : {}) } });
     },
     now: () => clock.now(),
-  });
+  }));
   // A queued end lands at the turn's boundary: the task's state leaves working (its turn ended,
   // whatever it ended in), never mid-turn.
   log.subscribe((e) => {
@@ -3521,6 +3524,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     frozen: () => frozen,
   };
   // D514: what holds a task's working copy beyond its own state, for the runner's tidy.
+  api.deviceLook = (id) => (id === "local" ? homeLook : workers.online().find((w) => w.deviceId === id)?.hello?.resources);
   api.tidyHold = (taskId) =>
     holdOf(taskId, {
       waiting: (id) => work.waiters.views().some((w) => w.taskId === id && w.state === "armed"),
@@ -3794,7 +3798,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     partners,
     customFigures,
     removePartner: (id: string) => removeOther(id),
-    core: api, going: (id: string, on: boolean) => going.set(id, on), move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, ruleComputers: whereComputers, standing, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, skillAutos: () => skillAutosRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, sidebar, batchMs: opts.batchMs, autofill, keyCopy, bringFiles, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, connectors, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
+    core: api, going: (id: string, on: boolean) => going.set(id, on), move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, ruleComputers: whereComputers, standing, pins, apps, appReads, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, skillAutos: () => skillAutosRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, sidebar, batchMs: opts.batchMs, autofill, keyCopy, bringFiles, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, connectors, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
   handsets.onChange(() => (devicesView?.changed(), ws.onHandChanged()));
   onHandChanged = ws.onHandChanged;
   wsUp = true;

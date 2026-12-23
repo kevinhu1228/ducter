@@ -5,7 +5,8 @@
 // by the runner), what a build or an install made again from the source goes:
 //   - a folder that carries a CACHEDIR.TAG, whatever its name: the tool that made it (Cargo, uv, pytest …)
 //     says by it that it can make it again (D1104: `rc3target`, `fixture-build` stayed for their names);
-//   - a `node_modules` folder.
+//   - a `node_modules` folder, and Next.js's `.next`.
+// One written to within the last hour is somebody's running build (a container's, a detached one's) and stays (D1107).
 // Sources, files the task wrote, its clones' git data and anything uncommitted stay: Continue on
 // the task builds again. A marker file keeps the next sweep from walking a tidied folder again.
 // Spotlight: the data folder is hidden (~/.ducter), which Spotlight leaves alone (VERIFIED with
@@ -16,7 +17,7 @@ import { join } from "node:path";
 
 const MARK = ".ducter-tidied";
 /** The rules a marker was written under: one from before is looked at again. */
-const RULES = "2";
+const RULES = "3";
 /** bford.info/cachedir: a tag counts only when it begins with this. */
 const TAG = "Signature: 8a477f597d28d172789f06886806bc55";
 const tagged = (p: string) => {
@@ -56,8 +57,21 @@ function sizeOf(dir: string): number {
 function rebuildable(p: string, name: string): boolean {
   if (name === "node_modules") return true;
   if (tagged(p)) return true;
+  if (name === ".next" && (existsSync(join(p, "build-manifest.json")) || existsSync(join(p, "cache")))) return true; // Next.js (D1107)
   if (existsSync(join(p, "DO_NOT_BUILD_HERE")) || existsSync(join(p, "execroot"))) return true;
   return existsSync(join(p, "cas")) && existsSync(join(p, "ac"));
+}
+
+const LIVE_MS = 3600_000;
+/** D1107: written to lately: a folder in its first three levels changed. Only folders are read, so it is quick on a big one. */
+function live(p: string, now: number, depth = 0): boolean {
+  try {
+    if (now - statSync(p).mtimeMs < LIVE_MS) return true;
+    if (depth >= 3) return false;
+    return readdirSync(p, { withFileTypes: true }).some((e) => e.isDirectory() && live(join(p, e.name), now, depth + 1));
+  } catch {
+    return false;
+  }
 }
 
 /** Bazel leaves its trees read-only: a removal that fails is made writable, never following a link, and tried once more. */
@@ -81,7 +95,7 @@ function remove(p: string) {
 
 /** Removes the rebuildable folders in one task's scratch; what went and its size. Never follows a link.
  *  `since` (D1078): the task's last change; a scratch tidied before it (the task built again) is looked at again. */
-export function tidyScratch(dataDir: string, taskId: string, since?: string): { removed: string[]; bytes: number } {
+export function tidyScratch(dataDir: string, taskId: string, since?: string, now = Date.now()): { removed: string[]; bytes: number; live?: number } {
   if (!/^[A-Za-z0-9_-]+$/.test(taskId)) return { removed: [], bytes: 0 };
   const root = join(dataDir, "scratch", taskId);
   try {
@@ -95,6 +109,7 @@ export function tidyScratch(dataDir: string, taskId: string, since?: string): { 
   }
   const removed: string[] = [];
   let bytes = 0;
+  let busy = 0;
   const walk = (d: string, depth: number) => {
     let names: string[];
     try {
@@ -112,6 +127,10 @@ export function tidyScratch(dataDir: string, taskId: string, since?: string): { 
       }
       if (!s.isDirectory() || name === ".git") continue;
       if (rebuildable(p, name)) {
+        if (live(p, now)) {
+          busy++;
+          continue;
+        }
         const b = sizeOf(p);
         try {
           remove(p);
@@ -124,6 +143,7 @@ export function tidyScratch(dataDir: string, taskId: string, since?: string): { 
     }
   };
   walk(root, 1);
+  if (busy) return { removed, bytes, live: busy }; // no marker: the next sweep looks again
   try {
     writeFileSync(join(root, MARK), `${new Date().toISOString()} ${RULES}`);
   } catch {}

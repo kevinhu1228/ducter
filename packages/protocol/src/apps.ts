@@ -5,6 +5,7 @@
 // way out is ducter.ask, which puts the app's words in the conversation for the partner, where
 // anything outward still waits for the person's Go.
 import { APP_GLYPHS, APP_ICON_WORDS } from "./app-glyphs.ts";
+import { APP_BOARD_CSS, APP_BOARD_JS } from "./app-board.ts";
 import { APP_POINT_JS } from "./app-point.ts";
 import { appRowsInMarkup } from "./app-lift.ts";
 import { words, type LangTag } from "./lang.ts";
@@ -94,7 +95,36 @@ export type AppRead =
   | { name: string; kind: "github"; path: string }
   | { name: string; kind: "web"; url: string }
   | { name: string; kind: "mem"; query: string }
-  | { name: string; kind: "ducter"; what: "tasks" | "autos" };
+  | { name: string; kind: "ducter"; what: "tasks" | "autos"; /** D1105: it may also change them (tasks only; ducter.act), after the person's Go. */ change?: true };
+
+/**
+ * D1105: what an app may do to one of the person's tasks (ducter.act), each the person's own gesture
+ * elsewhere and each undone in one tap. Anything that talks to an agent or starts work goes through the
+ * task's page or the New task sheet (ducter.open); anything outward through ducter.ask.
+ */
+export const APP_ACTS = ["finish", "continue", "pause", "put_down", "keep_going", "pin", "unpin"] as const;
+export type AppAct = (typeof APP_ACTS)[number];
+/** D1105: one app's acts a minute (a person dragging cards stays far under). */
+export const APP_ACTS_PER_MINUTE = 30;
+
+/** D1105: one of the person's tasks as an app reads it (kind ducter, what tasks). */
+export interface AppTaskRow {
+  id: string;
+  title: string;
+  /** Where it stands, for a board: it waits for them, it is worked on (or waits for something that
+   *  comes back by itself), a round is done and they are still in it, or it is over. */
+  stage: "needs" | "working" | "going" | "done";
+  /** The registry's own word (working, needs_you, done, failed, dropped …). */
+  state: string;
+  /** One line on it now: what it waits for, else what it last came to. */
+  line?: string;
+  project?: string;
+  agent?: string;
+  updatedAt: string;
+  pinned?: true;
+  /** Asked to finish while it works: it does when this round ends. */
+  ending?: true;
+}
 /** D1044: the most reads one app declares. */
 export const APP_READS_MAX = 8;
 /** D1044: one app's reads an hour (a page that reads on open and every few minutes stays far under). */
@@ -135,11 +165,17 @@ export function appReads(x: unknown): { ok: true; reads: AppRead[] } | { ok: fal
       out.push({ name, kind: "mem", query });
     } else if (o.kind === "ducter") {
       if (o.what !== "tasks" && o.what !== "autos") return { ok: false, error: `${name}: a Ducter read is what: tasks or autos` };
-      out.push({ name, kind: "ducter", what: o.what });
+      if (o.change === true && o.what !== "tasks") return { ok: false, error: `${name}: only tasks can be changed` };
+      out.push({ name, kind: "ducter", what: o.what, ...(o.change === true ? { change: true as const } : {}) });
     } else return { ok: false, error: `${name}: kind is github, web, mem or ducter` };
   }
   return { ok: true, reads: out };
 }
+
+/** D1105: only Ducter's own, only looked at: the app is theirs, on their home, and can send nothing out; no card asks. */
+export const appReadsOwn = (reads: AppRead[] | undefined): boolean => !!reads?.length && reads.every((r) => r.kind === "ducter" && !r.change);
+/** D1105: may this read run now: Ducter's own beside nothing from outside, or the person's Go for exactly this list. */
+export const appReadLet = (m: Pick<AppMeta, "reads" | "readsOk">, r: AppRead): boolean => m.readsOk === appReadsSig(m.reads) || (r.kind === "ducter" && m.reads!.every((x) => x.kind === "ducter"));
 
 /** D1044: a host a web read may reach: never this computer, a private network or a link-local address. */
 export function appPublicHost(h: string): boolean {
@@ -155,8 +191,8 @@ export const appReadsSig = (reads: AppRead[] | undefined): string => JSON.string
 
 /** D1044: what one read reaches, in the person's words, for the card that asks their Go. */
 const READ_WORDS = {
-  en: { github: (p: string) => `GitHub: ${p}`, web: (h: string) => `The web: ${h}`, mem: (q: string) => `Your Mem: a search for "${q}"`, tasks: "Your tasks in Ducter", autos: "Your Autos in Ducter" },
-  zh: { github: (p: string) => `GitHub：${p}`, web: (h: string) => `网页：${h}`, mem: (q: string) => `你的 Mem：搜「${q}」`, tasks: "Ducter 里你的任务", autos: "Ducter 里你的 Auto" },
+  en: { github: (p: string) => `GitHub: ${p}`, web: (h: string) => `The web: ${h}`, mem: (q: string) => `Your Mem: a search for "${q}"`, tasks: "Your tasks in Ducter", change: "Your tasks in Ducter, and change them: finish, continue, pause, put down, keep going, pin", autos: "Your Autos in Ducter" },
+  zh: { github: (p: string) => `GitHub：${p}`, web: (h: string) => `网页：${h}`, mem: (q: string) => `你的 Mem：搜「${q}」`, tasks: "Ducter 里你的任务", change: "Ducter 里你的任务，也能改它们：做完、接着做、暂停、放下、留在前面、置顶", autos: "Ducter 里你的 Auto" },
 };
 export function appReadWords(r: AppRead, lang: string): string {
   const w = words(READ_WORDS, lang as LangTag);
@@ -168,7 +204,7 @@ export function appReadWords(r: AppRead, lang: string): string {
     case "mem":
       return w.mem(r.query);
     case "ducter":
-      return r.what === "tasks" ? w.tasks : w.autos;
+      return r.what === "tasks" ? (r.change ? w.change : w.tasks) : w.autos;
   }
 }
 
@@ -230,6 +266,8 @@ export interface AppMeta {
    * list (never kept): `/app-icon/<id>/<key>/` + `icon-<size>.png` (a Home Screen's and the Dock's), `manifest.webmanifest`.
    */
   home?: string;
+  /** D1105: its page is a board's (k-app wide): a client opens it with room for its columns. Worked out on every list. */
+  wide?: true;
 }
 
 /**
@@ -350,7 +388,9 @@ export type AppsClientFrame =
   // D422: the app's page threw (the bridge's error): kept on that version, shown with a fix.
   | { t: "app_error"; id: string; version: number; text: string }
   // D1044: the app reads one of its declared reads (ducter.read): answered by app_read_result.
-  | { t: "app_read"; id: string; name: string; ref: string };
+  | { t: "app_read"; id: string; name: string; ref: string }
+  // D1105: ducter.act: one of APP_ACTS on one task, or undo of the act that answered this undo id. Answered by app_read_result.
+  | { t: "app_act"; id: string; ref: string; act?: AppAct; task?: string; undo?: string };
 
 export type AppsServerFrame =
   // ideas (D410): while there are none, up to three things to say for a first one, from what the home knows.
@@ -360,7 +400,9 @@ export type AppsServerFrame =
   | { t: "app_data"; id: string; key: string; value: unknown; by: "app" | "partner" | "task" }
   // An ask refused before it reached the partner (busy: one is waiting; limit: too many this hour).
   | { t: "app_ask_refused"; id: string; ref: string; why: "busy" | "limit" | "gone" | "empty" }
-  // D1044: a read's answer: its value (JSON, or a page's text), or why not (waiting: the person hasn't said Go yet).
+  // D1105: what these reads answered has changed: the open app reads them again (ducter.watch). Said once per read.
+  | { t: "app_stale"; id: string; names: string[] }
+  // D1044: a read's answer (and D1105 an act's): its value (JSON, or a page's text), or why not (waiting: the person hasn't said Go yet).
   | { t: "app_read_result"; id: string; ref: string; ok: boolean; value?: unknown; at?: string; why?: "unknown" | "waiting" | "limit" | "failed" | "gone"; message?: string };
 
 /** D407: what ducter.open may show: one pull request's draft (owner/repo#n). */
@@ -399,15 +441,16 @@ export function appShow(x: unknown): AppShow | undefined {
   const nt = o.newTask && typeof o.newTask === "object" ? (o.newTask as { text?: unknown }).text : undefined;
   if (typeof nt !== "string") return undefined;
   const text = [...nt.replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").trim()].slice(0, APP_NEWTASK_MAX).join("").trim();
-  return text ? { newTask: { text } } : undefined;
+  // D1105: no words is a plain New task (a board's 新任务): the sheet, empty.
+  return { newTask: { text } };
 }
 
-/** D1012: a window opens at most one thing a second and five a minute for one app. */
+/** D1012: a window opens at most one thing a second and twenty a minute for one app (D1105: a board's cards are opened one after another). */
 export function appShowPace(times: number[], now: number): boolean {
   const recent = times.filter((t) => now - t < 60_000);
   times.length = 0;
   times.push(...recent);
-  if (recent.length >= 5 || (recent.length && now - recent[recent.length - 1]! < 1000)) return false;
+  if (recent.length >= 20 || (recent.length && now - recent[recent.length - 1]! < 1000)) return false;
   times.push(now);
   return true;
 }
@@ -599,7 +642,7 @@ export const APP_KIT_JS = `(function(){if(!window.matchMedia||!matchMedia("(poin
 function shut(back){if(!open)return;var o=open;open=null;o.m.remove();document.removeEventListener("mousedown",away,true);if(back)o.s.focus();}
 function away(e){if(open&&!open.m.contains(e.target)&&e.target!==open.s)shut(false);}
 function show(s){shut(false);var m=document.createElement("div");m.className="k-menu";m.setAttribute("role","listbox");if(s.getAttribute("aria-label"))m.setAttribute("aria-label",s.getAttribute("aria-label"));
-[].forEach.call(s.options,function(o,i){if(o.hidden)return;var b=document.createElement("button");b.type="button";b.setAttribute("role","option");b.textContent=o.textContent;b.disabled=o.disabled;b.setAttribute("aria-selected",i===s.selectedIndex?"true":"false");
+[].forEach.call(s.options,function(o,i){if(o.hidden)return;var b=document.createElement("button");b.type="button";b.className="k-menu-item";b.setAttribute("role","option");b.textContent=o.textContent;b.disabled=o.disabled;b.setAttribute("aria-selected",i===s.selectedIndex?"true":"false");
 b.onclick=function(){var ch=s.selectedIndex!==i;s.selectedIndex=i;shut(true);if(ch){s.dispatchEvent(new Event("input",{bubbles:true}));s.dispatchEvent(new Event("change",{bubbles:true}));}};m.appendChild(b);});
 document.body.appendChild(m);var r=s.getBoundingClientRect();m.style.minWidth=r.width+"px";var h=m.offsetHeight,w=m.offsetWidth,top=r.bottom+6;if(top+h>innerHeight-8&&r.top-6-h>8)top=r.top-6-h;
 m.style.top=Math.max(8,Math.min(top,innerHeight-8-h))+"px";m.style.left=Math.max(8,Math.min(r.left,innerWidth-8-w))+"px";open={s:s,m:m};document.addEventListener("mousedown",away,true);
@@ -642,6 +685,8 @@ const esc = (s: string) => s.replace(/</g, "\\u003c").split(LS).join("\\u2028").
  * file. The bridge is `window.ducter`:
  *   ducter.get(key) → the value (sync; the data comes with the app) · ducter.set(key, value) ·
  *   ducter.all() · ducter.onChange(fn(key, value, by)) · ducter.ask(text) → Promise<string> ·
+ *   ducter.watch(name, fn, onError) (D1105: a read, and again whenever it changes) · ducter.act({ act, task } | { undo })
+ *   (D1105: one of APP_ACTS on a task) · ducter.board / ducter.taskBoard (D1105, app-board.ts) · ducter.ago(iso) ·
  *   ducter.lang · ducter.dark · ducter.open({ draft: "owner/repo#n" }) (D407: the person's own draft
  *   sheet for that pull request opens over the app; nothing is sent), ducter.open({ taskId }) (D1012:
  *   that task's page) and ducter.open({ newTask: { text } }) (D1012: Ducter's New task sheet with the
@@ -660,14 +705,16 @@ export function appDocument(a: { id: string; name: string; html: string; data: R
     `:root{${vars(APP_TOKENS.light)};--d-radius:14px;--d-font:"Bricolage Grotesque","Ducter Rounded SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;--d-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;color-scheme:light}` +
     `:root[data-theme=dark]{${vars(APP_TOKENS.dark)};color-scheme:dark}` +
     `html,body{margin:0;background:var(--d-bg);color:var(--d-ink);font-family:var(--d-font);-webkit-text-size-adjust:100%}` +
-    APP_KIT_CSS;
+    APP_KIT_CSS +
+    APP_BOARD_CSS;
   const boot = JSON.stringify({ id: a.id, name: a.name, data: a.data, dark: !!o.dark, lang: o.lang ?? "en", transport: o.transport });
-  const bridge = `(function(){var B=${esc(boot)};var data=B.data||{};var subs=[];var asks={};var reads={};var out=0;var n=0;var said=null,st=0;
+  const bridge = `(function(){var B=${esc(boot)};var data=B.data||{};var subs=[];var asks={};var reads={};var watches={};var out=0;var n=0;var said=null,st=0;
 document.documentElement.setAttribute("data-theme",B.dark?"dark":"light");document.documentElement.lang=B.lang;
 function post(m){m.ducterApp=B.id;if(B.transport==="fetch"){fetch("/bridge",{method:"POST",body:JSON.stringify(m)}).catch(function(){});}else{parent.postMessage(m,"*");}}
 function onMsg(m){if(!m||m.ducterApp!==B.id)return;if(m.t==="data"){if(m.value===null||m.value===undefined)delete data[m.key];else data[m.key]=m.value;subs.forEach(function(f){try{f(m.key,m.value,m.by)}catch(e){}});}
 else if(m.t==="answer"||m.t==="refused"){var p=asks[m.ref];if(p){delete asks[m.ref];m.t==="answer"?p[0](m.text):p[1](new Error(m.why||"refused"));}}
 else if(m.t==="readResult"){var q=reads[m.ref];if(q){delete reads[m.ref];if(--out<=0){out=0;document.documentElement.removeAttribute("data-reading");}m.ok?q[0](m.value):q[1](Object.assign(new Error(m.message||m.why||"read failed"),{why:m.why||"failed"}));}}
+else if(m.t==="stale"){(m.names||[]).forEach(function(k){(watches[k]||[]).forEach(function(f){f()});});}
 else if(m.t==="theme"){B.dark=!!m.dark;document.documentElement.setAttribute("data-theme",B.dark?"dark":"light");ducter.dark=B.dark;if(P)pntTheme();}
 else if(m.t==="pointing"){if(m.on)pointOn();else pointOff(false);}
 else if(m.t==="pointRemove"){if(P&&m.id)pointRemoveById(m.id,false);}
@@ -681,8 +728,13 @@ set:function(k,v){if(typeof k!=="string"||!k)throw new Error("ducter.set needs a
 onChange:function(f){subs.push(f);return function(){subs=subs.filter(function(x){return x!==f})};},
 ask:function(text){var ref="a"+(++n)+"-"+Date.now().toString(36);return new Promise(function(res,rej){asks[ref]=[res,rej];post({t:"ask",text:String(text||""),ref:ref});});},
 read:function(name){var ref="r"+(++n)+"-"+Date.now().toString(36);out++;document.documentElement.setAttribute("data-reading","");return new Promise(function(res,rej){reads[ref]=[res,rej];post({t:"read",name:String(name||""),ref:ref});});},
-open:function(w){if(!w||typeof w!=="object")return;if(typeof w.url==="string"&&/^https?:\\/\\//i.test(w.url))return post({t:"show",url:w.url});var d=typeof w.draft==="string"?w.draft:"";if(/^[\\w.-]+\\/[\\w.-]+#\\d+$/.test(d))return post({t:"show",draft:d});if(typeof w.taskId==="string"&&/^[a-z0-9][a-z0-9_-]{3,31}$/i.test(w.taskId))return post({t:"show",taskId:w.taskId});var nt=w.newTask&&typeof w.newTask==="object"&&typeof w.newTask.text==="string"?w.newTask.text.slice(0,${APP_NEWTASK_MAX}):"";if(nt.trim())post({t:"show",newTask:{text:nt}});},
+watch:function(name,fn,bad){name=String(name||"");var on=true,busy=false,again=false;function go(){if(!on)return;if(busy){again=true;return;}busy=true;ducter.read(name).then(function(v){if(on)fn(v);},function(e){if(on&&bad)bad(e);}).then(function(){busy=false;if(again){again=false;go();}},function(e){busy=false;setTimeout(function(){throw e},0);});}
+(watches[name]=watches[name]||[]).push(go);var t=setInterval(go,300000);function seen(){if(!document.hidden)go();}document.addEventListener("visibilitychange",seen);go();return function(){on=false;clearInterval(t);document.removeEventListener("visibilitychange",seen);watches[name]=watches[name].filter(function(x){return x!==go;});};},
+act:function(a){a=a||{};var ref="c"+(++n)+"-"+Date.now().toString(36);return new Promise(function(res,rej){var t=setTimeout(function(){if(reads[ref])reads[ref][1](Object.assign(new Error("no answer"),{why:"failed"})),delete reads[ref],out=Math.max(0,out-1);},20000);out++;reads[ref]=[function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)}];post({t:"act",ref:ref,act:String(a.act||""),task:String(a.task||""),undo:String(a.undo||"")});});},
+board:function(el,o){return kitBoard(el,o)},taskBoard:function(el,o){return kitTaskBoard(el,o)},ago:function(t){return ago(t)},
+open:function(w){if(!w||typeof w!=="object")return;if(typeof w.url==="string"&&/^https?:\\/\\//i.test(w.url))return post({t:"show",url:w.url});var d=typeof w.draft==="string"?w.draft:"";if(/^[\\w.-]+\\/[\\w.-]+#\\d+$/.test(d))return post({t:"show",draft:d});if(typeof w.taskId==="string"&&/^[a-z0-9][a-z0-9_-]{3,31}$/i.test(w.taskId))return post({t:"show",taskId:w.taskId});var nt=w.newTask&&typeof w.newTask==="object"&&typeof w.newTask.text==="string"?w.newTask.text.slice(0,${APP_NEWTASK_MAX}):"";if(nt.trim()||w.newTask)post({t:"show",newTask:{text:nt}});},
 summary:function(t){var s=String(t==null?"":t).slice(0,200);if(s===said)return;said=s;clearTimeout(st);st=setTimeout(function(){post({t:"summary",text:s});},400);}};
+${APP_BOARD_JS}
 Object.freeze(ducter);window.ducter=ducter;
 function kept(v,d){if(typeof v==="number")return v!==0;if(!v||typeof v!=="object"||d>4)return false;if(Array.isArray(v)){if(v.some(function(x){return x&&typeof x==="object"}))return true;return v.some(function(x){return typeof x==="number"||(typeof x==="string"&&x.trim()&&!/^\\d{4}-\\d\\d-\\d\\d/.test(x))});}for(var k in v)if(kept(v[k],d+1))return true;return false;}
 function none(){for(var k in data)if(kept(data[k],0))return false;return true;}

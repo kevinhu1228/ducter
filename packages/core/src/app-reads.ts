@@ -8,7 +8,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { APP_READ_MAX, APP_READS_PER_HOUR, words, type LangTag, appPublicHost, appReadsSig, appReadWords, type AppMeta, type AppRead, type Bodies, type LogEvent } from "@ducter/protocol";
+import { APP_READ_MAX, APP_READS_PER_HOUR, words, type LangTag, appPublicHost, appReadLet, appReadsOwn, appReadsSig, appReadWords, APP_ACTS_PER_MINUTE, type AppMeta, type AppRead, type Bodies, type LogEvent } from "@ducter/protocol";
 
 /** How long one read's answer is kept (a page that opens twice in a minute reads once). */
 export const APP_READ_KEEP_MS = 60_000;
@@ -37,6 +37,11 @@ export interface AppReads {
   /** Whether a card for this app's reads waits for the person now. */
   waiting(appId: string): boolean;
   read(appId: string, name: string): Promise<AppReadAnswer>;
+  /** D1105: what a read of Ducter's own would say now, as one string (a task's clock left out), so a
+   *  socket hears only of a real change; any other read's changes only with the person's Go. */
+  stamp(appId: string, name: string): string;
+  /** D1105: may this app change this task now: it declared it, the person said Go, the task is one it reads, and it isn't racing. */
+  mayAct(appId: string, taskId?: string): "ok" | "gone" | "unknown" | "waiting" | "limit";
   stop(): void;
 }
 
@@ -69,8 +74,8 @@ const defaultRun: Run = (cmd, args, o) =>
   });
 
 const WORDS = {
-  zh: { q: "「{name}」想读这些，好吗？", go: "让它读", hold: "先不" },
-  en: { q: "“{name}” would like to read these. All right?", go: "Let it read", hold: "Not now" },
+  zh: { q: "「{name}」想读这些，好吗？", go: "让它读", hold: "先不", qc: "「{name}」想用这些，好吗？", goc: "让它用" },
+  en: { q: "“{name}” would like to read these. All right?", go: "Let it read", hold: "Not now", qc: "“{name}” would like to use these. All right?", goc: "Let it" },
 };
 
 export function createAppReads(d: AppReadsDeps): AppReads {
@@ -91,6 +96,7 @@ export function createAppReads(d: AppReadsDeps): AppReads {
   };
   const cache = new Map<string, { at: number; answer: AppReadAnswer }>();
   const counts = new Map<string, number[]>();
+  const acts = new Map<string, number[]>();
 
   const off = d.log.subscribe((e) => {
     if (e.kind !== "decision_resolved") return;
@@ -168,14 +174,15 @@ export function createAppReads(d: AppReadsDeps): AppReads {
   return {
     consider(appId) {
       const m = d.apps.get(appId);
-      if (!m?.reads?.length) return;
+      if (!m?.reads?.length || appReadsOwn(m.reads)) return;
       const sig = appReadsSig(m.reads);
       if (m.readsOk === sig || Object.values(asks).some((a) => a.app === appId && a.sig === sig)) return;
       const lang = d.lang();
       const w = words(WORDS, lang as LangTag);
       const decisionId = `d_${Math.random().toString(36).slice(2, 12)}`;
-      const lines = m.reads.map((r) => `- ${appReadWords(r, lang)}`).join("\n");
-      const body = { decisionId, question: `${w.q.replace("{name}", m.name)}\n${lines}`, goLabel: w.go, holdLabel: w.hold, defaultOption: "hold", reversible: true, appReads: { id: m.id, name: m.name } };
+      const lines = m.reads.map((r) => `${m.reads!.length > 1 ? "- " : ""}${appReadWords(r, lang)}`).join("\n");
+      const changes = m.reads.some((r) => r.kind === "ducter" && r.change);
+      const body = { decisionId, question: `${(changes ? w.qc : w.q).replace("{name}", m.name)}\n${lines}`, goLabel: changes ? w.goc : w.go, holdLabel: w.hold, defaultOption: "hold", reversible: true, appReads: { id: m.id, name: m.name } };
       d.log.append({ stream: "channel", origin: "system", kind: "decision", body, ...(m.persona ? { persona: m.persona } : {}) });
       asks[decisionId] = { app: appId, sig };
       save();
@@ -186,7 +193,9 @@ export function createAppReads(d: AppReadsDeps): AppReads {
       if (!m) return { ok: false, why: "gone" };
       const r = m.reads?.find((x) => x.name === name);
       if (!r) return { ok: false, why: "unknown", message: `no read named ${name}` };
-      if (m.readsOk !== appReadsSig(m.reads)) return { ok: false, why: "waiting", message: "waits for the person's Go" };
+      if (!appReadLet(m, r)) return { ok: false, why: "waiting", message: "waits for the person's Go" };
+      // D1105: Ducter's own is read from memory, always as it is now.
+      if (r.kind === "ducter") return perform(r);
       const key = `${appId}\n${name}`;
       const kept = cache.get(key);
       if (kept && now() - kept.at < APP_READ_KEEP_MS) return kept.answer;
@@ -203,6 +212,26 @@ export function createAppReads(d: AppReadsDeps): AppReads {
       }
       cache.set(key, { at: now(), answer });
       return answer;
+    },
+    stamp(appId, name) {
+      const m = d.apps.get(appId);
+      const r = m?.reads?.find((x) => x.name === name);
+      if (!m || !r) return "";
+      if (!appReadLet(m, r)) return "waiting";
+      if (r.kind !== "ducter") return m.readsOk ?? "";
+      return JSON.stringify((r.what === "tasks" ? d.tasks?.() : d.autos?.()) ?? [], (k, v) => (k === "updatedAt" ? undefined : v));
+    },
+    mayAct(appId, taskId) {
+      const m = d.apps.get(appId);
+      if (!m) return "gone";
+      if (!m.reads?.some((r) => r.kind === "ducter" && r.change)) return "unknown";
+      if (m.readsOk !== appReadsSig(m.reads)) return "waiting";
+      if (taskId !== undefined && !((d.tasks?.() ?? []) as { id?: string }[]).some((x) => x.id === taskId)) return "unknown";
+      const t = now();
+      const recent = (acts.get(appId) ?? []).filter((x) => t - x < 60_000);
+      if (recent.length >= APP_ACTS_PER_MINUTE) return "limit";
+      acts.set(appId, [...recent, t]);
+      return "ok";
     },
     stop: () => off(),
   };
