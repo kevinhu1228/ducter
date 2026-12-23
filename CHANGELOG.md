@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.1.261 - 2026-12-23
+
+<!-- whats-new
+zh: 说一句「给我做个任务看板」，拖动卡片就能推进任务
+en: Ask for a board of your tasks, and drag a card to move the work
+-->
+
+**Mini apps**
+- Ask for a board of your tasks and it is there in seconds: what needs you, what is being done, what is still going, what is finished. It follows your tasks while it is open.
+- Once you let it, dragging a card really changes the task: finish it, have it carry on, or keep it open. Undo takes the last move back.
+- Fixed: a mini app that reads something live, such as your pull requests, got no answer.
+
+**Room on your computers**
+- A task that waits on somebody gives back the space of its builds after a day, not only a finished one. When a disk is nearly full, after an hour. Its files and commits stay.
+
+## 0.1.260 - 2026-12-23
+
+<!-- whats-new
+zh: 打开任务时，左边栏里就能切到「专注」
+en: Focus is in the sidebar now, beside an open task too
+-->
+
+**Tasks**
+- Overview, List and Focus are in the sidebar, under Find anything. They stay in the same place with a task open, so Focus is one click away from the work you are in.
+- With nothing pinned yet, Focus offers the task you just had open first.
+
+## 0.1.259 - 2026-12-23
+
+<!-- whats-new
+zh: 任务留下的编译缓存清得更干净，硬盘不再被占满
+en: Finished tasks clean up more of the build caches they left
+-->
+
+**Room on your disk**
+- A finished task's build caches are now cleared whatever their folder is called. Some were left before because of their names, and they could fill a disk.
+- Folders tidied earlier are looked at once more, so what was left behind goes too. Only what the build tool can make again is removed.
+
 ## 0.1.258 - 2026-12-23
 
 <!-- whats-new
