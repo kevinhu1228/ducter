@@ -89,7 +89,7 @@ speaks the same link over a socket on its own computer. There is no second proto
 - **Starting.** A Ducter that has no holder of its version starts one the first time a session is opened.
   Holders of earlier versions keep what they have and are never given a new session.
 - **Outliving the service.** Linux: `systemd-run --user --scope`, so a restart of the service doesn't
-  reach it, with the memory limit the service has (D524). A Mac: a process group of its own. Windows: a
+  reach it, with the memory limit the service has (D524). A Mac: a session of its own (`setsid`). Windows: a
   process that breaks away from the task's job. Where that isn't possible, the holder ends with the
   service and phase 1 is what the person has; `ducter doctor` says so.
 - **Its own copy of the program.** An update replaces the binary under a running holder, and the holder
@@ -102,9 +102,16 @@ speaks the same link over a socket on its own computer. There is no second proto
   close its sessions. An update, a crash or a restart doesn't. With nobody there, the rules above hold: a
   session at work goes on, an idle one closes, and an empty holder leaves.
 
-To find out before building, each by a small experiment: whether launchd leaves a process of another group
-alone when it restarts the job; whether macOS still lets such a process use what the app was allowed; and
-whether the scope survives `systemctl --user restart` on a computer where lingering is off.
+Tried on 2026-12-23 with throwaway units (VERIFIED):
+
+- Linux (haswell, `systemd-run --user --scope` from inside a user service): the scope stayed active after
+  the service was stopped.
+- macOS 27.2 (a LaunchAgent that starts two children): `launchctl kickstart -k` and `bootout` ended the
+  child in the job's own process group and left the one in a session of its own running.
+
+Still to find out: whether macOS lets such a process go on using what the app was allowed (Screen
+Recording, Accessibility, files) after the app is replaced; whether the scope lives on where lingering is
+off and the person signs out; and the same on Windows.
 
 ## Old and new together
 
