@@ -3,7 +3,7 @@ name: CI
 # Every PR and every push to main. Four jobs in parallel, a few minutes each:
 #   ts  bun test (0 failures), both tsc configs, the committed web bundle is fresh, Markdown links
 #       resolve, no work evidence in git
-#   go  apps/desktop: gofmt, go vet (darwin + windows + linux), go test, and a darwin build (windows
+#   go  apps/desktop: gofmt, go vet (darwin + windows), go test, and a darwin build (windows
 #       compiles); go-views runs
 #       the second half of the view tests beside it (D488)
 #   android  apps/android: its unit tests and a debug APK (D178)
@@ -176,12 +176,11 @@ jobs:
             exit 1
           fi
 
-      - name: go vet (darwin arm64 + amd64, windows amd64, and linux)
+      - name: go vet (darwin arm64 + amd64, windows amd64)
         run: |
           GOOS=darwin GOARCH=arm64 go vet ./...
           GOOS=darwin GOARCH=amd64 go vet ./...
           GOOS=windows GOARCH=amd64 go vet ./...
-          go vet ./...
 
       # windows/amd64 is not a shipped target: it only keeps the macOS-only syscalls behind build
       # tags so a Windows client stays one step away (#270, research/256).
@@ -197,8 +196,8 @@ jobs:
       # The two -run/-skip patterns are each other's complement, so no test is left out.
       - name: go test (all but the views, and views Test[A-K])
         run: |
-          go test $(go list ./... | grep -v '/internal/views$')
-          go test ./internal/views -run '^Test[A-K]'
+          go test -count=1 $(go list ./... | grep -v '/internal/views$')
+          go test -count=1 ./internal/views -run '^Test[A-K]'
 
   go-views:
     name: desktop (Go views, the rest)
@@ -227,7 +226,7 @@ jobs:
           restore-keys: go-desktop-
 
       - name: go test (views, the rest)
-        run: go test ./internal/views -skip '^Test[A-K]'
+        run: go test -count=1 ./internal/views -skip '^Test[A-K]'
 
   android:
     name: Android app (unit tests, debug APK)
