@@ -4,8 +4,7 @@ name: CI
 #   ts  bun test (0 failures), both tsc configs, the committed web bundle is fresh, Markdown links
 #       resolve, no work evidence in git
 #   go  apps/desktop: gofmt, go vet (darwin + windows), go test, and a darwin build (windows
-#       compiles); go-views runs
-#       the second half of the view tests beside it (D488)
+#       compiles)
 #   android  apps/android: its unit tests and a debug APK (D178)
 # The Go job runs on macOS, the app's only platform: its view tests measure text with the real
 # font stack and use macOS tools (plutil). On Linux the same layout measured differently and
@@ -187,43 +186,10 @@ jobs:
           GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o /dev/null .
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o /dev/null .
 
-      # The view tests are most of this job (about 4 of its 5 minutes, one package run serially), so
-      # they are split in two (D488): Test[A-K] here with every other package, the rest in go-views
-      # (measured on CI: A-K 2m42 and 3m58; A-M 4m45 and 3m18; A-K plus TestLongSession 4m40 and 3m35).
-      # The two -run/-skip patterns are each other's complement, so no test is left out.
-      - name: go test (all but the views, and views Test[A-K])
-        run: |
-          go test -count=1 $(go list ./... | grep -v '/internal/views$')
-          go test -count=1 ./internal/views -run '^Test[A-K]'
-
-  go-views:
-    name: desktop (Go views, the rest)
-    needs: what
-    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && needs.what.outputs.desktop != 'false' }}
-    runs-on: macos-15
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/desktop
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: apps/desktop/go.mod
-          cache: false
-      # Built by go-cache.yml on main: setup-go's own cache is kept until go.sum changes, so everything
-      # was compiled again each time (vet and the three builds took 220 s).
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/Library/Caches/go-build
-            ~/go/pkg/mod
-          key: go-desktop-${{ hashFiles('apps/desktop/**/*.go', 'apps/desktop/go.sum') }}
-          restore-keys: go-desktop-
-
-      - name: go test (views, the rest)
-        run: go test -count=1 ./internal/views -skip '^Test[A-K]'
+      # One job again (it was two, D488): with the cache and no pictures painted, building it twice cost
+      # more than the split saved (D1102).
+      - name: go test
+        run: go test -count=1 ./...
 
   android:
     name: Android app (unit tests, debug APK)
