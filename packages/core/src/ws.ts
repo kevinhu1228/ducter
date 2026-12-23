@@ -2,7 +2,7 @@
 import { importerInstalledLine, lookInstalledLine } from "./plugins/said.ts";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { brainNow, brainOptions } from "./brain.ts";
-import { CLIENT_SHAPES, FILE_INLINE_MAX, HARNESSES, harnessName, isHarnessId, isProactiveYesNo, PILE_GROUPS, prLink, readBack, shapeOfModel, TRY_LIVE, WATCH_LIVE } from "@ducter/protocol";
+import { CLIENT_SHAPES, FILE_INLINE_MAX, HARNESSES, harnessName, isHarnessId, KEEP_SAID_MAX, isProactiveYesNo, PILE_GROUPS, prLink, readBack, shapeOfModel, TRY_LIVE, WATCH_LIVE } from "@ducter/protocol";
 import type { ServerWebSocket } from "bun";
 import { readFileSync } from "node:fs";
 import type { Bodies, ClientFrame, KeepChange, ClientKind, Delivery, FileOpenError, LogEvent, MediaRef, MemCheckAnswer, MemItem, MoveRefused, OoApp, PartnerActivity, Place, ServerFrame, UndoConfirm } from "@ducter/protocol";
@@ -3377,7 +3377,7 @@ export function createWsHandler(deps: WsDeps) {
         if (!k) throw new Error("Auto is not available");
         const kid = String(f.id ?? "").slice(0, 64);
         const c0 = (f.change ?? {}) as Record<string, unknown>;
-        const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 2400) : undefined);
+        const str = (v: unknown) => (typeof v === "string" ? v.slice(0, KEEP_SAID_MAX + 400) : undefined);
         const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
         // D837: the Auto page's 移除 / Remove on a quiet rule that takes what a teammate hands it.
         const handRuleRemove = typeof c0.handRuleRemove === "string" ? c0.handRuleRemove.slice(0, 64) : undefined;
@@ -3463,7 +3463,7 @@ export function createWsHandler(deps: WsDeps) {
         const k = deps.past?.keeps;
         if (!k) throw new Error("Auto is not available");
         const kid = String(f.id ?? "").slice(0, 64);
-        const proposal = await k.propose(kid, String(f.said ?? "").slice(0, 2400)).catch((err: Error) => ({ ok: false as const, said: String(f.said ?? ""), error: err.message }));
+        const proposal = await k.propose(kid, String(f.said ?? "").slice(0, KEEP_SAID_MAX + 400)).catch((err: Error) => ({ ok: false as const, said: String(f.said ?? ""), error: err.message }));
         send(ws, { t: "keep_proposal", id: kid, proposal });
         return;
       }
