@@ -12,6 +12,8 @@ en: Autos finish what they start, and a rule you change takes effect
 - When your words ask it to open pull requests or comment, it does. Before, each round was also told to send nothing out. It still asks before anything you didn't mention.
 - A rule you change replaces the old one. Before, both could stand side by side.
 - An Auto's rules can be three times as long.
+- When an Auto's work isn't getting finished, Ducter now says what holds it and offers one rule to add. Nothing changes until you say so.
+- An Auto with two questions open at once now shows both.
 
 ## 0.1.264 - 2026-12-23
 

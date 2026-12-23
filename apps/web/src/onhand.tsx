@@ -378,7 +378,9 @@ export function needsYouItems(lens = "", now = Date.now()): NeedItem[] {
     const routineOf = (it: TruthItem) => it.routineId ?? (it.keepId ? A.S.onHand?.keeps?.find((k) => k.id === it.keepId)?.routineId : undefined);
     const askOf = (it: TruthItem) => {
       const r = routineOf(it);
-      return live.find((d) => d.decisionId === (it.decisionId ?? it.askId) || (!!it.keepId && d.keep?.id === it.keepId) || (!!r && d.routineId === r));
+      // Its own question first: an Auto with two open at once has two cards, never the first one twice (D1114).
+      const own = live.find((d) => d.decisionId === (it.decisionId ?? it.askId));
+      return own ?? live.find((d) => (!!it.keepId && d.keep?.id === it.keepId) || (!!r && d.routineId === r));
     };
     const drawn = new Set<string>();
     for (const it of items) {

@@ -160,9 +160,15 @@ func (a *App) needsYouOfTruth(b store.Board, all bool) []needItem {
 			return nil
 		}
 		r := routineOf(it)
+		// Its own question first: an Auto with two open at once has two cards, never the first one
+		// twice (D1114).
 		for _, d := range live {
-			if d.DecisionID == firstNonEmpty(it.DecisionID, it.AskID) ||
-				(it.KeepID != "" && d.Keep != nil && d.Keep.ID == it.KeepID) ||
+			if d.DecisionID == firstNonEmpty(it.DecisionID, it.AskID) {
+				return d
+			}
+		}
+		for _, d := range live {
+			if (it.KeepID != "" && d.Keep != nil && d.Keep.ID == it.KeepID) ||
 				(r != "" && d.RoutineID == r) {
 				return d
 			}
