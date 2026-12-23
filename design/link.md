@@ -74,6 +74,38 @@ A home that has just started waits five minutes before it closes a session it do
 3. **Fewer operations.** The 35 operations a home may ask of a computer become a few general ones
    (files, commands, sessions) under what is left.
 
+## The holder (phase 2, designed, not built)
+
+**The cut is at the harness.** A session is opened, spoken to, stopped and taken up through one
+interface (`HarnessPort`), and the link already carries that interface between computers. The holder
+speaks the same link over a socket on its own computer. There is no second protocol.
+
+| | Has | Leaves when |
+|---|---|---|
+| **Holder** | the agents' processes, each session's numbered journal, the ledger of session requests, the tools' address | its last session has ended and a newer Ducter runs, or nobody has come for it (below) |
+| **Worker** | the socket to the home, places, git, files, browsers, updates | any time; it passes session requests and numbered frames through without keeping them |
+| **Home** | the Log, the tasks, the tools | any time; it reaches its own sessions through its own holder, as it reaches a worker's |
+
+- **Starting.** A Ducter that has no holder of its version starts one the first time a session is opened.
+  Holders of earlier versions keep what they have and are never given a new session.
+- **Outliving the service.** Linux: `systemd-run --user --scope`, so a restart of the service doesn't
+  reach it, with the memory limit the service has (D524). A Mac: a process group of its own. Windows: a
+  process that breaks away from the task's job. Where that isn't possible, the holder ends with the
+  service and phase 1 is what the person has; `ducter doctor` says so.
+- **Its own copy of the program.** An update replaces the binary under a running holder, and the holder
+  starts children from it. On Linux and Windows it runs from a hard link it keeps until it leaves. On a Mac
+  it runs from the app, whose permissions it needs; what it starts again must accept an older caller.
+- **Who may speak to it.** The socket is in a folder only this user can open, and the first frame carries a
+  key from a file only this user can read. A key a task needs is read by the holder itself (D539), never
+  written in the journal.
+- **Stopping means stopping.** Quitting Ducter, `ducter service stop` and uninstalling tell the holder to
+  close its sessions. An update, a crash or a restart doesn't. With nobody there, the rules above hold: a
+  session at work goes on, an idle one closes, and an empty holder leaves.
+
+To find out before building, each by a small experiment: whether launchd leaves a process of another group
+alone when it restarts the job; whether macOS still lets such a process use what the app was allowed; and
+whether the scope survives `systemctl --user restart` on a computer where lingering is off.
+
 ## Old and new together
 
 `hello` and `welcome` carry `link: 2`. When either side doesn't, both do exactly what they did before.
