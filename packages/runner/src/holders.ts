@@ -1,12 +1,29 @@
 // D1100 phase 2 (design/link.md, "The holder"): Ducter's side. The holders on this computer, one per
 // version of Ducter that still has a session, seen as one: a new session goes to this version's
 // holder, anything else to the holder that has it. Numbered frames pass through untouched.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { readHolderCard, type HeldSession, type HolderCard } from "./holder.ts";
 
 /** What a holder does for the home: the harness, by a session's key. Everything else is the worker's. */
 export const SESSION_OPS: ReadonlySet<string> = new Set(["start", "attach", "send", "interrupt", "stopBackground", "close"]);
+
+/**
+ * D1110: macOS allows these folders to a program by its path. A holder keeps running from the app an
+ * update moved aside, a path nobody allowed, so a session at work in one stays in Ducter's own process.
+ */
+export function allowedByPath(cwd: string | undefined, os: string = process.platform, home = homedir()): boolean {
+  if (os !== "darwin" || !cwd) return false;
+  let at = cwd;
+  try {
+    at = realpathSync(cwd);
+  } catch {
+    /* not there yet: as it is written */
+  }
+  const under = (d: string) => at === d || at.startsWith(`${d}/`);
+  return under("/Volumes") || ["Desktop", "Documents", "Downloads", "Library/Mobile Documents", "Library/CloudStorage"].some((d) => under(join(home, d)) || under(join(home, d).replace(/^\/private/, "")));
+}
 
 interface One {
   name: string;
@@ -26,6 +43,8 @@ export interface Holders {
   request(f: Frame): boolean;
   /** from · ack · got. False: no holder has that session. */
   heard(f: Frame): boolean;
+  /** A session at work in this folder isn't given to a holder. */
+  stays(cwd: string | undefined): boolean;
   up(send: (f: object) => void): void;
   down(): void;
   /** Nobody to work for (the home stays away): what does nothing closes. */
@@ -50,6 +69,8 @@ export function createHolders(o: {
   at?(): { url: string; token: string; path?: string; here?: boolean };
   /** No holder can be had: the session opens in this process instead, as before there were any. */
   fallback?(f: Frame): void;
+  /** Folders whose sessions stay in this process (allowedByPath). */
+  stays?(cwd: string | undefined): boolean;
   /** A holder died: its sessions are over, their last words in reach again. The home must ask anew. */
   lost?(): void;
   log?(line: string): void;
@@ -117,6 +138,7 @@ export function createHolders(o: {
     return (opening ??= hold(o.version).finally(() => (opening = undefined)));
   };
 
+  const stays = o.stays ?? allowedByPath;
   const holding = (key: unknown) => [...here.values()].find((x) => x.sessions.some((s) => s.key === key) || x.held.includes(String(key)));
   /** A request sent before its holder said it has the session. */
   const startedIn = new Map<string, string>();
@@ -144,6 +166,7 @@ export function createHolders(o: {
       if (f.op === "attach") return sink?.({ t: "res", id: f.id, ok: true, result: null }), true;
       if (f.op === "close") return sink?.({ t: "res", id: f.id, ok: true, result: {} }), true;
       if (f.op !== "start") return sink?.({ t: "res", id: f.id, ok: false, error: "no such session on this worker (it may have restarted)" }), true;
+      if (o.fallback && stays(f.args?.spec?.cwd)) return o.fallback(f), true;
       void mine().then(
         (one) => (startedIn.set(key, one.name), tellHome(one), one.say(f)),
         (e) => {
@@ -161,6 +184,7 @@ export function createHolders(o: {
       has?.say(f);
       return Boolean(has);
     },
+    stays,
     up(send) {
       sink = send;
       here.forEach((x) => (tellHome(x), x.say({ t: "up" })));

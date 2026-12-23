@@ -82,7 +82,7 @@ export function createHomeSessions(o: { open: OpenHolders; local: HarnessPort; d
   const through = remoteHarness(link);
 
   return {
-    harness: { ...o.local, start: through.start, attach: through.attach! },
+    harness: { ...o.local, start: (spec) => (holders.stays(spec.cwd) ? o.local.start(spec) : through.start(spec)), attach: through.attach! },
     async find(known) {
       await holders.find();
       for (const key of holders.held()) if (!known.has(key)) holders.request({ t: "req", id: `${boot}:nobody:${key}`, op: "close", args: { key } });

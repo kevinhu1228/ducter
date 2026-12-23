@@ -128,9 +128,12 @@ Tried on 2026-12-23 with throwaway units (VERIFIED):
 - macOS 27.2 (a LaunchAgent that starts two children): `launchctl kickstart -k` and `bootout` ended the
   child in the job's own process group and left the one in a session of its own running.
 
-Still to find out: whether macOS lets such a process go on using what the app was allowed (Screen
-Recording, Accessibility, files) after the app is replaced; whether the scope lives on where lingering is
-off and the person signs out; and the same on Windows.
+- macOS 27.2.1, copies of the signed app: a program whose app was moved aside stays valid; macOS knows it by
+  its path. So a session in Desktop, Documents, Downloads, a cloud drive or another volume stays in Ducter's
+  own process (`allowedByPath`, D1110).
+
+Still to find out: whether a holder on a Mac still reaches the local network after the app is replaced;
+whether the scope lives on where lingering is off and the person signs out; and the same on Windows.
 
 ## Old and new together
 

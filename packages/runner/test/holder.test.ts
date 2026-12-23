@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { openLinkStore } from "@ducter/protocol/src/link-store.ts";
 import { readHolderCard, startHolder, type Holder } from "../src/holder.ts";
-import { createHolders, type Holders } from "../src/holders.ts";
+import { allowedByPath, createHolders, type Holders } from "../src/holders.ts";
 import { toolsThroughDoor } from "../src/session-host.ts";
 
 /** An agent the test speaks for. */
@@ -201,4 +201,17 @@ test("on the home itself only Ducter's own address goes through the door: the pe
   const out = toolsThroughDoor(spec, "http://127.0.0.1:7777", "http://127.0.0.1:5001");
   expect(out.mcp.map((m) => (m as { url: string }).url)).toEqual(["http://127.0.0.1:5001/mcp?t=1", "http://localhost:3000/mcp"]);
   expect(out.env).toEqual({ NMEM_API_URL: "http://127.0.0.1:14242" });
+});
+
+test("a session in a folder macOS allows by the app's path stays in Ducter's own process (D1110)", async () => {
+  const home = "/Users/ann";
+  expect(["Documents/tax", "Desktop", "Library/Mobile Documents/x"].map((d) => allowedByPath(`${home}/${d}`, "darwin", home))).toEqual([true, true, true]);
+  expect([`${home}/dev/mem`, `${home}/Documents2`, undefined].map((d) => allowedByPath(d, "darwin", home))).toEqual([false, false, false]);
+  expect([allowedByPath("/Volumes/usb/x", "darwin", home), allowedByPath(`${home}/Documents`, "linux", home)]).toEqual([true, false]);
+  const here: any[] = [];
+  let begun = 0;
+  const holders = createHolders({ root: root(), version: "1", start: () => void begun++, stays: () => true, fallback: (f) => here.push(f) });
+  open.push(holders);
+  expect(holders.request(start("k1", "r1"))).toBe(true);
+  expect([here.map((f) => f.id), begun]).toEqual([["r1"], 0]);
 });
