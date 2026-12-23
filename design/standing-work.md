@@ -138,6 +138,15 @@
   D924: a review never lets go of a PR the task holds (its latest checkpoint `owns`,
   or a hand-off it took), and a later checkpoint that lists a PR in `owns` takes a review's let-go
   back; only the task's own let-go or the person's stays.
+- **D1113, what it works toward.** Apart from its end, the same reading says what its rounds work toward
+  (`end.work`), when they carry work on item after item; it needs no look. Either one makes its rounds work
+  (D1067): they go on in one task, finish what is open before starting more, and never count a draft or a
+  local commit as an end. It is read again when the words change. A round that changes files may send out
+  what those words ask for (its branch, its pull request, a comment), and asks for the rest.
+- **D1114, when that work isn't getting finished.** Every six finished rounds a model reads their reports:
+  did anything reach the end the person asked for? If not, one card says what holds it and offers one rule
+  (加上这条 / Add the rule, 先不改 / Not now). The rule joins the Auto's words only on their tap; after Not
+  now it isn't asked again for a day. One question of an Auto at a time.
 - **D931, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
   round that told or asked the person something counts (it asked, it reports every round, or the
   partner said something after it); it pauses when 3 such reports sit unseen for 72 h. Seen is a read

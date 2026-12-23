@@ -333,9 +333,9 @@ describe("the schedule: one orthogonal model (the fourth and fifth cold reads)",
   });
 
   test("D891: instructions over the most say how long they are", () => {
-    const said = "Check each pull request's CI, and say what failed. ".repeat(48).trim();
+    const said = "Check each pull request's CI, and say what failed. ".repeat(130).trim();
     const r = parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b", said));
-    expect(r).toMatchObject({ ok: false, long: { n: [...said].length, max: 2000 } });
+    expect(r).toMatchObject({ ok: false, long: { n: [...said].length, max: 6000 } });
     expect((r as { error: string }).error).toContain(`(they are ${[...said].length})`);
   });
 
@@ -406,8 +406,8 @@ describe("what a new file changes, ranges and shape", () => {
     expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nmax-per-day: 31"))).toMatchObject({ error: "max-per-day is a whole number from 1 to 30, like 6", line: 7 });
     expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nmax-per-day: 0")).line).toBe(7);
     expect(refused(file(`auto: 1\ntitle: ${"长".repeat(49)}\ntask: each-item\nruns-on: wey-gu\ninbox: b`))).toMatchObject({ error: "title is at most 48 characters", line: 3 });
-    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nnever:\n  - " + "x".repeat(2001))).error).toContain("2000");
-    expect(refused(file("auto: 1\ntitle: B\ntask: one\nruns-on: wey-gu\nwhen:\n  every: 2h", "x".repeat(2001))).error).toContain("2000");
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nnever:\n  - " + "x".repeat(6001))).error).toContain("6000");
+    expect(refused(file("auto: 1\ntitle: B\ntask: one\nruns-on: wey-gu\nwhen:\n  every: 2h", "x".repeat(6001))).error).toContain("6000");
   });
 
   test("a secret is never written in the file, in any runtime's block", () => {

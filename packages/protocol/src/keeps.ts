@@ -77,6 +77,11 @@ export interface KeepEnd {
   sentence?: string;
   /** The read Ducter runs; absent on none/failed, and on an end the person gave that only a round can judge. */
   look?: KeepEndLook;
+  /**
+   * D1113: what its rounds work toward, when they carry work on item after item ("分给我的都修好"),
+   * whether or not code can test that it is over; null: they only look and tell. Absent: not read yet.
+   */
+  work?: string | null;
 }
 
 /** How a Keep came to be: made as one (keep_make), or carried over on start from an older record. */
@@ -129,6 +134,8 @@ export interface KeepBody {
   /** D650: it has stalled and asked the person once (the ask is in 待你处理). `round`: the newest
    *  round at the ask; after Six more rounds the same question is asked again. */
   stall?: { at: string; round: string; n: number };
+  /** D1114: its work was read for whether it gets finished: when, up to which round (its key), and what held it. */
+  moving?: { at: string; round: string; held?: string };
   /** Carried over on start from `made`'s older record (D511's migration), never changing that record. */
   migratedAt?: string;
   /** D970: never an Auto: its loop was only a task's wait for something outside, read
@@ -291,7 +298,8 @@ export const KEEP_CAP_MAX = 30;
  *  item) are the person's own and are bounded like them: Ducter takes them by talking at that length,
  *  so its file reads them back and export never refuses an Auto it runs. */
 export const KEEP_TITLE_MAX = 48;
-export const KEEP_SAID_MAX = 2000;
+// D1113: 2000 until the Mem maintenance Auto stood at 1985 and could take no further rule.
+export const KEEP_SAID_MAX = 6000;
 export const KEEP_RULE_MAX = KEEP_SAID_MAX;
 /** D620: a doorbell's label (the caller's "about" header) is at most this many printable
  *  characters; it is shown to the person, never read into the model. */

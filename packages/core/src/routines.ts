@@ -108,12 +108,14 @@ export const ASK_NOT_PAUSE =
  * row picked #11961. The round line told it to end with a report, "No change" when nothing changed.
  */
 export const WORK_ROUND =
-  "This is one round of work toward the goal the user set (below); Ducter's clock only checks that the work goes on. Keep working item after item: when one is blocked on something you can't change now (a device, a sign-in, someone else's review, a release), note what it waits for and move on to the next item you can advance, in this same round. End the round only when every item you can still advance has moved to its next state or waits on a named condition, or the goal is met. Re-checking is not progress: report done naming, item by item, what moved and to what (a fix, a test, a verification, a pull request) and what each blocked one waits for. Never wait_for or re-arm a timer for a next round yourself.";
+  "This is one round of work toward the goal the user set (below); Ducter's clock only checks that the work goes on. Finish before you start: first what is already open (an open or draft pull request, a local fix), then one new item at a time, carried to its end (merged and closed, or what the user calls done) before the next. A local commit or a draft is never an end: do its next step now, or name what it waits for. When one is blocked on something you can't change now (a device, a sign-in, someone else's review, a release), note what it waits for and move on to the next item you can advance, in this same round. Items that only lack the same end-to-end check (one device, one test build) may be collected and checked together. The user's own words on order or what may wait win over this. End the round only when every item you can still advance has moved to its next state or waits on a named condition, or the goal is met. Re-checking is not progress: report done naming, item by item, what moved and to what (a fix, a test, a verification, a pull request) and what each blocked one waits for. Never wait_for or re-arm a timer for a next round yourself.";
 
 /** D1067: the next round of a goal's work, said to the task that did the last one, in its own session. */
-export const workRoundAgain = (at: string, rules: string | undefined) =>
+export const workRoundAgain = (at: string, rules: string | undefined, brief?: string) =>
   [
-    `Next round (scheduled ${at}): carry on toward the goal from where you stopped. Start with the next item you can advance, not one you just reported waiting unless what it waits for changed, and keep going item after item as before. End the round as before, with a done report of what moved.`,
+    // D1113: the same session goes on, so words changed since it was told are said to it, whole.
+    ...(brief ? ["The user changed what this work is. This replaces the brief you were given before:", "", brief, ""] : []),
+    `Next round (scheduled ${at}): carry on toward the goal from where you stopped. Finish what is open first, then take the next item you can advance, not one you just reported waiting unless what it waits for changed, and keep going item after item as before. End the round as before, with a done report of what moved.`,
     ...(rules ? ["", rules] : []),
   ].join("\n");
 
@@ -396,6 +398,8 @@ export function createRoutines(opts: {
   const clock = opts.clock ?? realClock;
   const states = new Map<string, State>();
   const byTask = new Map<string, string>(); // run task -> routine
+  /** D1113: the brief each routine's going-on task was last told; unknown after a restart: said again, whole. */
+  const briefTold = new Map<string, string>();
   // D805: the person's zone is the one their app said, kept across a restart (opts.zone:
   // Settings, or the last zone a client said, saved). On hel (a server home in UTC) every restart
   // used to read 「跟着你的时区」 routines in UTC until a client connected again.
@@ -710,7 +714,8 @@ export function createRoutines(opts: {
     const last = goal && attempt === 0 && s.lastRun?.taskId ? tasks.get(s.lastRun.taskId) : undefined;
     if (last && (last.attention === "done" || last.attention === "done_claimed" || last.attention === "needs_you" || last.attention === "blocked") && (!r.harness || !last.harness || last.harness === r.harness)) {
       try {
-        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId)), undefined, "ducter");
+        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId), briefTold.get(r.routineId) === r.brief ? undefined : r.brief), undefined, "ducter");
+        briefTold.set(r.routineId, r.brief);
         started(last.taskId);
         return;
       } catch {
@@ -728,7 +733,7 @@ export function createRoutines(opts: {
       ...(retryLine ? [retryLine] : []),
       goes
         ? `What it may touch: ${r.effect === "read_only" ? "read only, change nothing" : r.effect === "drafts" ? "it may write drafts" : "it may change local files in its place"}; nothing goes out except what the user already said may go without asking (below), and only the way it says. Anything beyond that: ask with a question in your report.`
-        : `What it may touch: ${r.effect === "read_only" ? "read only; send nothing out, change nothing" : r.effect === "drafts" ? "it may write drafts; send nothing out" : "it may change local files in its place; send nothing out"}. Anything beyond that: ask with a question in your report.`,
+        : `What it may touch: ${r.effect === "read_only" ? "read only; send nothing out, change nothing" : r.effect === "drafts" ? "it may write drafts; send nothing out" : "it may change files in its place, and send out what the user's words above ask for (push its own branch, open or update its pull request, comment where they said to)"}. Anything beyond that: ask with a question in your report.`,
       ...(goes ? [goes] : []),
       "If you are unsure whether a step is wanted or safe, don't do it: ask in your report instead.",
       ...(sitesFor(r, goal) ? [SITES_BRIEF] : []),
@@ -744,6 +749,7 @@ export function createRoutines(opts: {
       // D533: the agent the person picked on its Keep's page, when they did.
       // D931: a routine whose rounds review PRs opens each as a review task (D612's one flag).
       const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(place ? { place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : harness ? { harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, ...replaces });
+      briefTold.set(r.routineId, r.brief);
       started(card.taskId);
     } catch (err) {
       afterFailure(s, { runId, scheduledFor: at, attempt, acted: false, coalesced, tokens: 0, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) }, (err as Error).message);

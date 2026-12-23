@@ -3,7 +3,7 @@
 // who made it, its Undo, the person's edited words read once by the cheap model into the rules they
 // change (shown, never applied, until the person's Go), and the next round told its rules as they are.
 import { afterEach, describe, expect, test } from "bun:test";
-import type { Bodies, KeepBody, TaskCard } from "@ducter/protocol";
+import { KEEP_SAID_MAX, type Bodies, type KeepBody, type TaskCard } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
 import type { KeepRulesAsk } from "../src/keeps.ts";
@@ -65,7 +65,7 @@ describe("D533: a rule changed in place", () => {
     expect(await keeps.change(k.keepId, { everyMinutes: 2 }, { by: "you" })).toMatchObject({ ok: false, error: expect.stringContaining("5 minutes") });
     expect(await keeps.change(k.keepId, { cap: 5 }, { by: "you" })).toMatchObject({ ok: false });
     expect(await keeps.change(k.keepId, { where: "auto" }, { by: "you" })).toMatchObject({ ok: false });
-    expect(await keeps.change(k.keepId, { speaks: "x".repeat(2001) }, { by: "you" })).toMatchObject({ ok: false });
+    expect(await keeps.change(k.keepId, { speaks: "x".repeat(KEEP_SAID_MAX + 1) }, { by: "you" })).toMatchObject({ ok: false });
     expect(core.log.read({ stream: `keep:${k.keepId}`, kinds: ["keep_edit"], limit: 10 })).toHaveLength(0);
 
     const r = await keeps.change(k.keepId, { everyMinutes: 60 }, { by: "you" });

@@ -228,18 +228,18 @@ test("a wake that reads every new post in a channel says so in the start line, a
 const autoFile = (name: string, body: string, wakes = "every weekday at 9:00") =>
   `---\nname: ${name}\ndescription: ${name} for tests.\nmetadata:\n  auto: "1"\n  auto/owner: lin\n  auto/wakes: ${wakes}\n---\n${body}\n`;
 
-/** A body of exactly 2,600 characters whose one changing word sits after character 2,200. */
+/** A body of exactly 6,600 characters whose one changing word sits after character 6,200. */
 const longBody = (tail: string) => {
-  const at = 2200;
-  const prefix = ("Write the weekly release notes from the merged pull requests. ").repeat(50).slice(0, at);
+  const at = 6200;
+  const prefix = ("Write the weekly release notes from the merged pull requests. ").repeat(120).slice(0, at);
   const marker = `\n\n${tail}\n\n`;
-  const rest = "Report what changed to the owner at the end.".repeat(40).slice(0, 2600 - at - marker.length);
+  const rest = "Report what changed to the owner at the end.".repeat(40).slice(0, 6600 - at - marker.length);
   return prefix + marker + rest;
 };
 
 const storeOf = (dir: string): SkillAutoState[] => (JSON.parse(readFileSync(join(dir, "skill-autos.json"), "utf8")) as { autos?: SkillAutoState[] }).autos ?? [];
 
-test("#579: a 2,600-character body changed after 2,200: the round's brief holds the new text whole, the words clip at 2,000, and the version runs", async () => {
+test("#579: a 6,600-character body changed after 6,200: the round's brief holds the new text whole, the words clip at 6,000, and the version runs", async () => {
   const t = tempDir();
   stops.push(() => t.cleanup());
   mkdirSync(join(t.dir, "long"));
@@ -262,7 +262,7 @@ test("#579: a 2,600-character body changed after 2,200: the round's brief holds 
     return now && now.said !== first.trim() && now.said.length === KEEP_SAID_MAX ? now : undefined;
   });
   const r = core.work.routines.get(routineId)!;
-  // The full text, never clipped: the changed word after 2,200 is in the round's brief.
+  // The full text, never clipped: the changed word after 6,200 is in the round's brief.
   expect(r.brief).toContain("OMEGA-VERSION");
   expect(r.brief).not.toContain("ALPHA-VERSION");
   expect(edited.said).toHaveLength(KEEP_SAID_MAX);

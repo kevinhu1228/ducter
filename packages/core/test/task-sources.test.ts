@@ -518,7 +518,8 @@ test("research/244 rules 5 and 6: new to-dos wait while a subject is live, then 
   // research/244 rule 5: the question says the count, the card names each once by title.
   expect(offer.question).toBe("2 new in your to-dos. Shall I start them?");
   expect(offer.question).not.toContain("Fix the settings card");
-  expect(offer.src!.items!.map((x) => x.item.title)).toEqual(["Fix the settings card's focus ring", "Fix the settings card's scroll"]);
+  // Both were touched within a millisecond or two: which comes first is not what this checks.
+  expect(offer.src!.items!.map((x) => x.item.title).sort()).toEqual(["Fix the settings card's focus ring", "Fix the settings card's scroll"]);
   expect(offer.defaultAt).toBeTruthy(); // D453: an offer fades, it never needs clearing
   const seen = core.log.read({ kinds: ["source_seen"] }).map((e) => e.body as Bodies["source_seen"]).filter((b) => b.change === "new");
   expect(seen).toHaveLength(1);
