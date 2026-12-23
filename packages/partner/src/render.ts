@@ -895,6 +895,8 @@ const MEND_WHY: Record<string, string> = {
   old: "Ducter on that computer is too old for its agent",
   // D549: Claude Code's own check (research/225).
   refuses_root: "its agent refuses to run as root, and Ducter runs as root on that computer",
+  // D1111: Ducter already cleared the build output it may clear there.
+  full: "the disk on that computer is full, after Ducter cleared the build output it may clear there (another computer works now; making room there is the person's)",
   away: "that computer couldn't be reached",
   // D804: the agent didn't answer as it opened (loading a long session); its model and settings are not the cause.
   slow: "its agent took too long to open its session there (nothing points at its model or its settings)",

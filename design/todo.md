@@ -27,6 +27,7 @@ line.
 - [ ] **The holder on Windows,** and on Linux where lingering is off and the person signs out.
 - [ ] **One live look at phase 1:** a release while a task runs on a worker; the task's steps show no
   second start and no gap. Trigger: the first release after D1100 (the workers must be on it too).
+- [ ] **One compiler cache for the tasks on a computer (D1111 left it out):** each clone of a large Rust repository builds 10 GB of its own. Trigger: a disk under a tenth free again with D1111 running.
 - [ ] **Fewer operations (phase 3):** the 35 worker operations under a few general ones. Trigger: phase 2.
 
 ## 专注 / Focus phase 2, after D1092

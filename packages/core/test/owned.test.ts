@@ -329,3 +329,21 @@ test("open PR watcher news is held while a task has an open non-offer decision, 
   expect(sent).toHaveLength(2);
   expect(sent[1]!.text).toContain("merged");
 });
+
+test("D1111: news for a task that couldn't be brought back rests a while, then goes", async () => {
+  const { gh, exec } = fakeGitHub();
+  const { clock, log, tasks, work, sent } = setup(exec);
+  openTask(log, "b7", "Look after the PR");
+  checkpoint(log, "b7", { gitRef: gh.head, owns: ["acme/app#42"] });
+  tasks.setState("b7", "blocked", "parked");
+  await work.owned.sweep();
+  gh.comments.push({ id: 1, by: "hawkingrei", at: "2026-11-22T18:41:00Z", text: "One more thing." });
+  clock.advance(60_000);
+  tasks.setState("b7", "failed", "parked", "the disk is full", { why: "full", computer: "haswell", what: "Codex", device: "d1", resume: true });
+  await work.owned.sweep();
+  expect(sent).toEqual([]);
+  clock.advance(16 * 60_000);
+  await work.owned.sweep();
+  expect(sent.length).toBe(1);
+  expect(sent[0]!.text).toContain("One more thing.");
+});

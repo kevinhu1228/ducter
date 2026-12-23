@@ -46,8 +46,12 @@ const SCRATCH_IDLE_MS = Number(process.env.DUCTER_SCRATCH_IDLE_MS || 6 * 3600_00
 const SCRATCH_WAITING_MS = 24 * 3600_000;
 /** D1107: on a computer whose disk is nearly full, an hour, whichever it is. */
 const SCRATCH_LOW_MS = 3600_000;
+/** Under a tenth of the disk (at most 100 GB), or under 10 GB (D1111: one round of builds took 25 GB in an hour). */
 const diskLow = (r?: { diskFree?: number; diskTotal?: number }) =>
-  r?.diskFree !== undefined && (r.diskFree < 10 * 1024 ** 3 || (r.diskTotal !== undefined && r.diskFree < r.diskTotal * 0.05));
+  r?.diskFree !== undefined && r.diskFree < Math.max(10 * 1024 ** 3, Math.min(100 * 1024 ** 3, (r.diskTotal ?? 0) * 0.1));
+
+/** D1111: under this no agent is started on that disk (Codex and Claude Code write as they open). */
+const ROOM_MIN = 2 * 1024 ** 3;
 
 /** D890: the tools a Ready check may not use (its shell stays, to try each need without changing anything). */
 export const READY_CHECK_DENY: Record<"claude-code" | "pi", readonly string[]> = { "claude-code": ["Edit", "MultiEdit", "Write", "NotebookEdit"], pi: ["edit", "write"] };
@@ -630,7 +634,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     changes: (place) => branchChanges(place),
     archive: (place, o) => archiveWorktree(place, core.dataDir, o),
     copyFacts: (place) => copyFacts(place, core.dataDir),
-    scratchTidy: async (taskId, since) => tidyScratch(core.dataDir, taskId, since),
+    scratchTidy: async (taskId, since, idleMs) => tidyScratch(core.dataDir, taskId, since, undefined, idleMs),
     branchRules: async (place) => (place.kind === "repo" ? branchRules(expandHome(place.repoPath)) : undefined),
     folder: localFolderOps(folders),
     shown: async (a) => readShown(a, { dataDir: core.dataDir }),
@@ -1209,6 +1213,28 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     t.spec = withBrowser(t.base, t.sidecar, partnerNameOf(t.persona));
   }
 
+  /**
+   * D1111: a disk with no room left fails every start on it, in the agent's own unclear words. Before one, what builds
+   * can make again goes there (an hour old, as on any nearly full disk); still no room, and the start says so.
+   */
+  const rooms = new Map<string, Promise<number>>();
+  async function makeRoom(t: TaskRt) {
+    const id = t.ops.device?.id ?? "local";
+    const free = core.deviceLook?.(id)?.diskFree;
+    if (free === undefined || free >= ROOM_MIN) return;
+    let going = rooms.get(id);
+    if (!going) {
+      going = (async () => {
+        let freed = 0;
+        for (const o of tasks.values()) if ((o.ops.device?.id ?? "local") === id && atRest(o)) freed += await scratchTidied(o, core.tasks.get(o.id)?.updatedAt, SCRATCH_LOW_MS);
+        return freed;
+      })().finally(() => rooms.delete(id));
+      rooms.set(id, going);
+    }
+    const now = free + (await going);
+    if (now < ROOM_MIN) throw new Error(`the disk is full on ${t.ops.device?.name ?? "this computer"}: ${(now / 1024 ** 3).toFixed(1)} GB free`);
+  }
+
   /** `waitMs`: how long each of the open's readbacks may take (D804); a resume waits RESUME_OPEN_MS unless told. */
   async function startSession(t: TaskRt, resume: boolean, waitMs?: number) {
     // D994: each step of the start timed here, and the worker's (or this runtime's) own
@@ -1226,6 +1252,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // home here, a worker there: worker-host.ts). Never kept in t.spec, never in the Log.
     const refs = core.keyCopy?.refsFor(t.id) ?? [];
     if (refs.length) spec = { ...spec, keyRefs: refs };
+    spec = { ...spec, tmpFor: t.id };
+    await makeRoom(t);
     // D778 (fencing): after a move, the session's token names its generation, so a session
     // from before the move can be told apart (and refused) when it calls in late.
     if (t.gen) {
@@ -2238,7 +2266,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     await sweepArchivedScratch().catch(() => {});
     const archived: string[] = [];
     const ms = now().getTime();
-    await sweepIdleScratch(ms).catch(() => {});
+    await sweepIdleScratch().catch(() => {});
     const keptPaths = keptCopyPaths(ms);
     for (const t of tasks.values()) {
       const card = core.tasks.get(t.id);
@@ -2300,10 +2328,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
 
   const scratchIdleAt = new Map<string, string>();
   /** D1000: past its horizon, the rebuildable folders in the task's scratch go, on its computer (an older worker: nothing). */
-  async function scratchTidied(t: TaskRt, since?: string) {
-    const r = await t.ops.scratchTidy?.(t.id, since).catch(() => undefined);
-    if (r?.live) scratchIdleAt.delete(t.id); // something in it is still being written: looked at again
+  async function scratchTidied(t: TaskRt, since?: string, idleMs?: number): Promise<number> {
+    const r = await t.ops.scratchTidy?.(t.id, since, idleMs).catch(() => undefined);
+    // Something in it is too new to go, or no answer came (its computer was updating, D1111): looked at again.
+    if (!r || r.live) scratchIdleAt.delete(t.id), scratchSeen.delete(t.id);
     if (r?.removed.length) console.warn(`[tidy] ${t.id}: ${r.removed.length} build folders in its scratch went (${Math.round(r.bytes / 1048576)} MB)`);
+    return r?.bytes ?? 0;
   }
   /**
    * D1078: a finished task's build output goes once it has sat idle SCRATCH_IDLE_MS, whatever holds
@@ -2311,20 +2341,25 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * makes it again, and an Auto's rounds left tens of GB each on haswell. Its sources, git data and
    * anything uncommitted stay. A task that builds again after is looked at again (`since`).
    * D1107: one that stopped without ending sheds it too, after a day; on a nearly full disk, after an hour.
+   * D1111: the hours are the build folder's own, read where it is: a task that looks at a PR every 45
+   * minutes is never idle that long itself, and 69 GB of its builds stayed.
    */
-  async function sweepIdleScratch(ms: number) {
+  /** Nothing of this task's runs, so its builds are nobody's right now. */
+  function atRest(t: TaskRt): boolean {
+    const r = core.tasks.get(t.id)?.residency;
+    return !isBusy(t) && bgLive(t) === 0 && r !== undefined && r !== "hot" && r !== "provisioning";
+  }
+  async function sweepIdleScratch() {
     for (const t of tasks.values()) {
       const card = core.tasks.get(t.id);
       if (!card || scratchIdleAt.get(t.id) === card.updatedAt) continue;
-      if (isBusy(t) || bgLive(t) > 0 || card.residency === "hot" || card.residency === "provisioning") continue;
+      if (!atRest(t)) continue;
       const ended = ["done", "done_claimed", "failed", "superseded", "dropped"].includes(card.attention);
       if (!ended && card.residency !== "parked") continue;
-      const since = Date.parse(card.updatedAt);
       const wait = ended ? SCRATCH_IDLE_MS : SCRATCH_WAITING_MS;
-      if (!Number.isFinite(since) || ms - since < (diskLow(core.deviceLook?.(t.ops.device?.id ?? "local")) ? Math.min(wait, SCRATCH_LOW_MS) : wait)) continue;
       if (t.ops.device && !t.ops.device.online()) continue;
       scratchIdleAt.set(t.id, card.updatedAt);
-      await scratchTidied(t, card.updatedAt);
+      await scratchTidied(t, card.updatedAt, diskLow(core.deviceLook?.(t.ops.device?.id ?? "local")) ? Math.min(wait, SCRATCH_LOW_MS) : wait);
     }
   }
   /** D1000: tasks archived before scratch was tidied: once each, on the next sweeps (the marker skips a tidied one). */

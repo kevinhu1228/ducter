@@ -87,8 +87,9 @@ export interface MendBody {
 /**
  * D549: the start failures whose cause is a fact of that computer, not luck: another try with the
  * same agent there fails the same way (research/225: Claude Code as root exits at once, every time).
+ * D1111: a full disk too, whichever agent.
  */
-export const SAME_CAUSE_WHYS: ReadonlySet<string> = new Set(["refuses_root", "not_installed", "signed_out", "old"]);
+export const SAME_CAUSE_WHYS: ReadonlySet<string> = new Set(["refuses_root", "not_installed", "signed_out", "old", "full"]);
 
 /** D473: one week of self-repair, counted from the Log (`ducter repairs`). */
 export interface RepairWeek {

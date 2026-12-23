@@ -1682,7 +1682,7 @@ export interface CantStart {
    * D804: slow: its agent took too long to open its session (on a resume, to pick up the
    * last one), even after Ducter waited longer and, on a resume, tried a new session of it.
    */
-  why: "no_repo" | "no_folder" | "clone_failed" | "busy" | "agent" | "not_installed" | "signed_out" | "old" | "refuses_root" | "away" | "slow" | "other";
+  why: "no_repo" | "no_folder" | "clone_failed" | "busy" | "agent" | "not_installed" | "signed_out" | "old" | "refuses_root" | "full" | "away" | "slow" | "other";
   /** The computer it was to start on, by name. */
   computer: string;
   /** D472: that computer's device id ("local" for the home), for a fix done there (a folder chosen on it, a sign-in). */

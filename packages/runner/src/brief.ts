@@ -299,7 +299,7 @@ ${b.brief === null ? `It is your first message, between <brief> tags: ${b.partne
 
 You work in ${placeLine(b.place, b.cwd, b.noReportTool)}${b.project ? ` Project: ${b.project}.` : ""}${b.folders ? `
 
-Your own folders on this computer: scratch ${b.folders.scratch}; evidence ${b.folders.evidence}. A file you want the user to see can live in your working folder or in either of these; copy it there before you report.` : ""}
+Your own folders on this computer: scratch ${b.folders.scratch}; evidence ${b.folders.evidence}. A file you want the user to see can live in your working folder or in either of these; copy it there before you report. Clones, build output and other throwaway files of yours go in that scratch folder too, never in /tmp or beside the user's own copy of a repository: Ducter clears old build output there and nowhere else. Several clones of one repository share one build folder (for Cargo, one CARGO_TARGET_DIR): each of their own can take 10 GB or more.` : ""}
 
 ## Done-criteria
 

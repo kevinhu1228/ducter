@@ -43,6 +43,8 @@ func (a *App) cantLine(k *protocol.CantStart) string {
 			return a.L.T("cant.other_bare")
 		}
 		return a.L.T("cant.other", k.Computer, k.What)
+	case "full":
+		return a.L.T("cant.full", k.Computer)
 	case "agent", "not_installed", "signed_out", "old", "refuses_root", "slow":
 		what := k.What
 		if what == "" {
@@ -151,7 +153,7 @@ func (a *App) cantFixes(k *protocol.CantStart) []cantFix {
 			add("update", a.L.T("cant.update", k.Computer), "")
 		}
 		// #363: one that had run carries on with another agent or computer through the same list.
-		if k.Why == "refuses_root" || (k.Resume && k.Why != "away") {
+		if k.Why == "refuses_root" || k.Why == "full" || (k.Resume && k.Why != "away") {
 			add("switch", a.L.T("who.switch"), "")
 		}
 		on()
@@ -184,7 +186,7 @@ func (a *App) cantHint(k *protocol.CantStart) string {
 		return a.L.T("cant.place.hint", k.What, k.Computer)
 	case placeWhy(k.Why) && k.PickHere:
 		return a.L.T("cant.pick.hint", k.Computer)
-	case k.Why == "not_installed" || k.Why == "signed_out" || k.Why == "old" || k.Why == "refuses_root":
+	case k.Why == "not_installed" || k.Why == "signed_out" || k.Why == "old" || k.Why == "refuses_root" || k.Why == "full":
 		return a.L.T("cant." + k.Why + ".hint")
 	case (k.Why == "other" || k.Why == "away") && k.Elsewhere == nil && !k.Resume:
 		return a.L.T("cant.retry.hint")

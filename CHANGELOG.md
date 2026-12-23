@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.263 - 2026-12-23
+
+<!-- whats-new
+zh: 任务留下的编译缓存清得更及时，硬盘不容易被塞满
+en: Old build output goes sooner, so tasks don't fill your disk
+-->
+
+**Room on your computers**
+- Build output goes once nothing has been written to it for a day, even when its task wakes up often to check on something. When less than a tenth of the disk is free, after an hour. Source, commits and files a task wrote stay.
+- A task's temporary files are kept in its own folder, where Ducter can clear its old builds.
+- When a disk is full, Ducter clears old builds there before it starts a task. If that isn't enough, the task says the disk is full, and which computer it is.
+- Fixed: a computer that was updated in the middle of a clean-up kept old builds until Ducter started again.
+
 ## 0.1.262 - 2026-12-23
 
 <!-- whats-new

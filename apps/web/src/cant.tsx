@@ -72,7 +72,7 @@ export function cantFixes(c: CantStart): CantFix[] {
     if (c.why === "old") out.push({ act: "update", label: t("cant.update", c.computer) });
     // D549: another agent, picked in 换谁来做 (the one that refused stays greyed with why).
     // #363: one that had run carries on with another agent or on another computer through the same list.
-    if (c.why === "refuses_root" || (c.resume && c.why !== "away")) out.push({ act: "switch", label: t("who.switch") });
+    if (c.why === "refuses_root" || c.why === "full" || (c.resume && c.why !== "away")) out.push({ act: "switch", label: t("who.switch") });
     if (on) out.push(on);
     if (c.cloneHere) out.push({ act: "clone_here", label: t("cant.clone_to", c.computer) });
   }
@@ -89,7 +89,7 @@ export function cantHint(c: CantStart): string | undefined {
   if (c.why === "busy") return t("cant.busy.hint");
   if (PLACE_WHY.has(c.why) && c.cloneHere && c.pickHere) return t("cant.place.hint", c.what, c.computer);
   if (PLACE_WHY.has(c.why) && c.pickHere) return t("cant.pick.hint", c.computer);
-  if (c.why === "not_installed" || c.why === "signed_out" || c.why === "old" || c.why === "refuses_root") return t(`cant.${c.why}.hint`);
+  if (c.why === "not_installed" || c.why === "signed_out" || c.why === "old" || c.why === "refuses_root" || c.why === "full") return t(`cant.${c.why}.hint`);
   // #363: its 再试一次 picks it up where it was, so "start afresh" isn't said.
   if ((c.why === "other" || c.why === "away") && !c.elsewhere && !c.resume) return t("cant.retry.hint");
   return undefined;

@@ -146,7 +146,15 @@ work): sources, git data and anything else stay. A task that builds again is loo
 folder itself goes only with the task's archive, under the rules above.
 
 A task that stopped without ending (it waits on a person or a review) sheds the same after a day (D1107): carrying
-on the same afternoon stays quick, and nothing it wrote is lost. When its computer has under 5% or 10 GB free, both
-waits are one hour. A build folder written to within the last hour is somebody's running build and stays; the next
+on the same afternoon stays quick, and nothing it wrote is lost. When its computer has under a tenth of its disk
+free (at most 100 GB, at least 10), both waits are one hour. **The hours are the build folder's own** (D1111), read
+where it is: how long nothing was written in it, never how long the task was quiet, since one that looks at its PR
+every 45 minutes is never quiet for long. A sweep its computer didn't answer is asked again.
+
+A task's temporary files (`TMPDIR`) are in its scratch too, and its brief says to keep clones and builds there, since
+the tidy reaches nothing outside it. Before a start on a disk with under 2 GB free, the hour-old builds there go
+first; still no room, and the card says the disk is full.
+
+A build folder written to within the last hour is somebody's running build and stays; the next
 sweep looks again. Next.js's `.next` counts as a build folder.
 
