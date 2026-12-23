@@ -99,8 +99,14 @@ test("Not now changes nothing and isn't asked again that day", async () => {
   expect(h.keep().said).toBe(said);
   expect(h.cards()).toHaveLength(1);
   h.clock.advance(25 * HOUR);
-  h.core.keeps.sync();
-  await flush();
+  // The day also brought the seeded Auto's own morning run, and what that asks or pauses comes first.
+  for (let i = 0; i < 40 && h.cards().length < 2; i++) {
+    for (const id of h.core.tasks.onHand().openAsks!.ids) if (!h.cards().some((c) => c.decisionId === id)) h.core.decisions.decide(id, "go");
+    if (h.keep().life === "paused") await h.core.keeps.act(h.keep().keepId, { action: "resume" });
+    h.core.keeps.sync();
+    await flush();
+    await Bun.sleep(5);
+  }
   expect(h.cards()).toHaveLength(2);
 });
 
