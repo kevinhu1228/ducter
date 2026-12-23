@@ -3,7 +3,13 @@
 // way a changed network does (both ends think the socket is open, and what is written is lost). The
 // task takes numbered steps; the Log must hold each exactly once, from one start of its agent.
 //
-// LINK_CUT_MS=600000 bun test packages/cli/test/link-faults.test.ts -t "cut" : the ten-minute cut.
+// Every CI run has one of these: the home killed in the middle of a turn. Eight bugs put into the link
+// on purpose (2026-12-23) showed why: the unit tests (a few seconds) catch five; the three they miss
+// (never attached after a restart, the number not saved, the worker never wired) are all caught by that
+// one, and no other here catches anything it doesn't. The rest run where the link changes and for a
+// release (.github/workflows/ci.yml, "link faults"), and here with LINK_FAULTS=all.
+//
+// LINK_FAULTS=all LINK_CUT_MS=600000 bun test packages/cli/test/link-faults.test.ts -t "cut" : the ten-minute cut.
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -171,8 +177,9 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 }, 20_000);
 
+const more = test.if(process.env.LINK_FAULTS === "all");
 for (const sig of ["SIGTERM", "SIGKILL"] as const)
-  test(`the home restarts in the middle of a turn (${sig}): the same session, each step once`, async () => {
+  (sig === "SIGKILL" ? test : more)(`the home restarts in the middle of a turn (${sig}): the same session, each step once`, async () => {
     await openTask(60, 100);
     await stop(home, sig);
     await Bun.sleep(1500);
@@ -180,7 +187,7 @@ for (const sig of ["SIGTERM", "SIGKILL"] as const)
     await once(60);
   }, 120_000);
 
-test("the link is cut in the middle of a turn: the same session, each step once", async () => {
+more("the link is cut in the middle of a turn: the same session, each step once", async () => {
   const count = Math.ceil(CUT_MS / 250) + 40;
   await openTask(count, 250);
   proxy.set("cut");
@@ -189,7 +196,7 @@ test("the link is cut in the middle of a turn: the same session, each step once"
   await once(count, 90_000);
 }, 120_000 + CUT_MS * 2);
 
-test("a half-open socket: what was written into it arrives once", async () => {
+more("a half-open socket: what was written into it arrives once", async () => {
   await openTask(80, 100);
   proxy.set("stall");
   await Bun.sleep(2000);
@@ -198,7 +205,7 @@ test("a half-open socket: what was written into it arrives once", async () => {
   await once(80);
 }, 120_000);
 
-test("the turn ends while the link is cut: its report and its end arrive", async () => {
+more("the turn ends while the link is cut: its report and its end arrive", async () => {
   await openTask(20, 50);
   proxy.set("cut");
   await Bun.sleep(4000);
@@ -206,7 +213,7 @@ test("the turn ends while the link is cut: its report and its end arrive", async
   await once(20);
 }, 120_000);
 
-test("the worker is killed in the middle of a turn: what it had said is there, and the task carries on", async () => {
+more("the worker is killed in the middle of a turn: what it had said is there, and the task carries on", async () => {
   await openTask(60, 100);
   proxy.set("stall"); // the last of it only in its journal
   await Bun.sleep(1000);

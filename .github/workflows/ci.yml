@@ -57,7 +57,7 @@ jobs:
     needs: seen
     if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -105,6 +105,32 @@ jobs:
 
       - name: Shell scripts parse
         run: for f in scripts/*.sh scripts/ci/*.sh packages/cli/build.sh apps/site/public/install.sh; do bash -n "$f"; done
+
+  # Real processes and a cut link, about a minute: only where the link between computers changes, and
+  # for a release (the version moves). Every run has one of them in `bun test`.
+  link:
+    name: link faults
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - id: touched
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.number }}/files" --jq '.[].filename') || files=all
+          if grep -qE '^all$|^packages/cli/(package\.json|src/worker\.ts|test/link-faults)|^packages/(core/src/(workers|log|mcp)|runner/src/(runner|remote|session-|tools-door|worker-host)|protocol/src/(link-store|internal))' <<<"$files"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.touched.outputs.run
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - if: steps.touched.outputs.run
+        run: bun install --frozen-lockfile
+      - if: steps.touched.outputs.run
+        env:
+          LINK_FAULTS: all
+        run: bun test packages/cli/test/link-faults.test.ts
 
   go:
     name: desktop (Go)
