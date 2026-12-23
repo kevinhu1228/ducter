@@ -149,6 +149,7 @@ describe("S3 against Mem Cloud: a 410 falls back to the inbox, and no read state
     const w = await partnerWorld();
     w.clock.advance(2.5 * HOUR);
     await w.active();
+    for (let i = 0; i < 500 && !w.said().some((x) => x.includes("还没收到")); i++) await Bun.sleep(10);
     await w.partner.idle();
     const lines = w.said().filter((x) => x.includes("还没收到"));
     expect(lines).toEqual(["你 2 小时前问 Claude 收尾协调的「CI 那个红是不是 flaky？」，还没收到回话。回了我马上告诉你。"]);

@@ -12,4 +12,4 @@ require (
 
 require github.com/go-text/typesetting v0.3.5 // indirect
 
-replace github.com/egoist/mygo => github.com/wey-gu/mygo v0.11.2-0.20261211112626-22dc844b9be6
+replace github.com/egoist/mygo => github.com/wey-gu/mygo v0.11.2-0.20261223040844-39a425597db7

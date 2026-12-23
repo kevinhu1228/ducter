@@ -224,6 +224,7 @@ func TestRowHoverNeverReflowsElsewhere(t *testing.T) {
 		app.Receive(protocol.ServerFrame{T: "devices", Devices: []protocol.DeviceView{entryHome(), haswell()}})
 		app.Route = RouteDevices
 		tt = ui.NewTesterWith(app.View, w, 1000, opts)
+		app.Now = tt.Now // the scene's entrance moves by the app's clock
 		tt.Frame()
 		tt.Frame()
 		hoverButtons(t, tt, fmt.Sprintf("devices %d", w), 180)
@@ -243,6 +244,8 @@ func TestRowHoverNeverReflowsElsewhere(t *testing.T) {
 func hoverButtons(t *testing.T, tt *ui.Tester, where string, min float32) {
 	t.Helper()
 	tt.Move(-50, -50)
+	tt.Frame()
+	tt.Advance(2 * time.Second) // past the place's entrance
 	tt.Frame()
 	rest := frameOf(tt)
 	for _, n := range tt.AccessAll() {

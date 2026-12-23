@@ -65,7 +65,8 @@ class Port implements HarnessPort {
 }
 
 function boot(dir: string, port: Port) {
-  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, platform: "darwin", push: false, defaultDelayMs: 40, deviceProbes: { cua: async () => ({ missing: "test" }), native: async () => undefined, harnesses: async () => [{ harness: "pi", installed: true, loggedIn: true }], kind: async () => "laptop" } });
+  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, platform: "darwin", push: false, defaultDelayMs: 500, // long enough to park first: at 40 ms a busy machine's Go came before the park
+     deviceProbes: { cua: async () => ({ missing: "test" }), native: async () => undefined, harnesses: async () => [{ harness: "pi", installed: true, loggedIn: true }], kind: async () => "laptop" } });
   let n = 0;
   const runner = createRunner(core, { harness: port, newId: () => `g363${String(++n).padStart(4, "0")}`, parkIdleMs: 0 });
   core.setRunner(runner);

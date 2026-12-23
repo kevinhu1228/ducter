@@ -347,7 +347,7 @@ describe("#276 part 2: the empty shelf's own composer", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toEqual({ t: "send", text: "记一下这个月的花销", clientId: expect.stringMatching(/^p[0-9a-z]+idea$/) });
     // The same path as asking in the conversation: no app framing, the sheet closed, the conversation shown.
-    expect(JSON.stringify(sent[0])).not.toContain("app");
+    expect(Object.keys(sent[0]!).sort()).toEqual(["clientId", "t", "text"]); // by its fields: a random clientId once spelled "app"
     expect(A.sheet).toBeNull();
     expect(A.route).toEqual({ name: "conv" });
     expect(went).toEqual([{ name: "conv" }]);

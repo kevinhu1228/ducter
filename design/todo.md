@@ -11,10 +11,10 @@ line.
 
 ## Cheaper tests, after D1101
 
-- [ ] **The 117 tests over 1 s (310 s of the 655 s `bun test` takes in CI).** Each: a fake clock or an
-  injected wait where it only waits; else put its bug in and see whether a faster test catches it; a list of
-  what would go, to the author, before anything is deleted. 14 take 3 s in CI and not on a Mac: one cause
-  or several, not known. Trigger: now.
+- [ ] **The slow tests that only check what a faster one does.** About 70 of the 117 over 1 s cover no line
+  of their own (D1102). For each group (the proactive days, the geometry in Chrome, the reconnects) put its
+  bug in and see whether a faster test catches it; a list of what would go, to the author, before anything
+  is deleted. Trigger: the suite over 5 minutes again.
 - [ ] **The web bundle out of git** (`apps/web/static` is derived; it failed 12 PR runs). Trigger: the next
   time the install from a clone is touched.
 

@@ -120,8 +120,11 @@ test("over the socket: 这个文件夹别看了 is kept, every first screen name
     await new Promise<void>((res, rej) => ((ws.onopen = () => res()), (ws.onerror = rej)));
     ws.send(JSON.stringify({ t: "hello", locale: "en", client: "web" }));
     for (let i = 0; i < 200 && !frames.some((f) => f.t === "first_screen"); i++) await Bun.sleep(10);
+    const screens = () => frames.filter((f) => f.t === "first_screen").length;
+    const had = screens();
     then?.(ws);
-    await Bun.sleep(80);
+    if (then) for (let i = 0; i < 400 && screens() === had; i++) await Bun.sleep(10);
+    else await Bun.sleep(80);
     ws.close();
     return frames.filter((f) => f.t === "first_screen") as Extract<ServerFrame, { t: "first_screen" }>[];
   };
