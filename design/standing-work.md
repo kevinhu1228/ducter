@@ -147,6 +147,10 @@
   did anything reach the end the person asked for? If not, one card says what holds it and offers one rule
   (加上这条 / Add the rule, 先不改 / Not now). The rule joins the Auto's words only on their tap; after Not
   now it isn't asked again for a day. One question of an Auto at a time.
+- **D1115, it goes on until nothing can move.** The clock restarts work that stopped; it never says when to
+  stop. When a round of such work (`end.work`) reports done, a model reads its last reports: can it advance
+  anything now? Then the next round starts at once in the same task. Otherwise the clock starts it, as it does
+  after a question to the person, a round under 2 minutes, or on a rhythm counted from a round's end.
 - **D931, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
   round that told or asked the person something counts (it asked, it reports every round, or the
   partner said something after it); it pauses when 3 such reports sit unseen for 72 h. Seen is a read

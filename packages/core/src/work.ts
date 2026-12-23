@@ -47,6 +47,8 @@ export interface Work {
   setKeepRules(f: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined): void;
   /** D1067: the goal a routine's Keep works toward; its rounds then go on with the work in one task. */
   setKeepGoal(f: ((routineId: string) => string | undefined) | undefined): void;
+  /** D1115: whether a goal's work can still be advanced now, so its next round starts at once. */
+  setKeepGoOn(f: ((routineId: string, reports: string[]) => Promise<boolean>) | undefined): void;
   /** D533: a Keep's rules as they are now, told to each round of a task in rounds (or a routine's run) once the person changed them. */
   setKeepRules(f: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined): void;
   /** D612: the small app a round of this task should fill (its own or its Keep's), or "". */
@@ -425,6 +427,7 @@ export function createWork(o: WorkOptions): Work {
   const untils = createUntils({ log, tasks, runner: o.runner, check });
   let keepRules: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined;
   let keepGoal: ((routineId: string) => string | undefined) | undefined;
+  let keepGoOn: ((routineId: string, reports: string[]) => Promise<boolean>) | undefined;
   let appNote: ((taskId: string) => string | undefined) | undefined;
   let settledNote: ((taskId: string, lang: import("@ducter/protocol").LangTag) => string | undefined) | undefined;
   /** D963: share again with a routine's new round each connection the round before it was let read. */
@@ -436,7 +439,7 @@ export function createWork(o: WorkOptions): Work {
     }
     for (const id of ids) o.connections?.grant(to, id);
   };
-  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), goal: (routineId) => keepGoal?.(routineId), ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}), ...(o.routineGoes ? { goes: o.routineGoes } : {}), ...(o.connections ? { carryReads: (from, to) => carryReads(from, to) } : {}) });
+  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), goal: (routineId) => keepGoal?.(routineId), goOn: async (routineId, reports) => (await keepGoOn?.(routineId, reports)) ?? false, ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}), ...(o.routineGoes ? { goes: o.routineGoes } : {}), ...(o.connections ? { carryReads: (from, to) => carryReads(from, to) } : {}) });
   const owned = createOwned({ log, tasks, runner: o.runner, check, clock: o.clock, ...(o.ownedEveryMs ? { everyMs: o.ownedEveryMs } : {}) });
   // D528: a time as the person reads it, in their zone ("15:13"; another day: "2026-11-25 15:13", with the zone named).
   const localTime = (ms: number, from?: number): string => {
@@ -999,6 +1002,7 @@ export function createWork(o: WorkOptions): Work {
     look: (spec, taskId, outputMax) => check(spec, { taskId }, outputMax),
     setKeepRules: (f) => void (keepRules = f),
     setKeepGoal: (f) => void (keepGoal = f),
+    setKeepGoOn: (f) => void (keepGoOn = f),
     setAppNote: (f) => void (appNote = f),
     setSettledNote: (f) => void (settledNote = f),
     endTask: (taskId, reason) => endTaskByPerson({ log, tasks, waiters, loops, ...(o.runner() ? { drop: async (id: string) => { await o.runner()?.drop(id); } } : {}) }, taskId, reason),

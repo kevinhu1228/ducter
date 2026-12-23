@@ -61,6 +61,10 @@ the minute the pull request merges, with one quiet line), or when you end it: **
 or say "stop the review loop". "Stop looking" is an end, never a pause; **Pause** is only for a
 while. A rule you gave ("only Tide batch-merges") is a rule, not an end.
 
+One that works through a list, such as the bugs assigned to you, goes straight on to the next item
+while there is something it can do. When everything left waits on something else, it stops until its
+next time. If you want less, say how much a round may do ("one a day").
+
 If the end you gave is something only a person can judge, or you gave none, Ducter does not
 pretend: after six rounds with nothing new it asks once under **Needs you**, with **End** (the
 default after a day), **Six more rounds** and **Change the end**. A round that says the whole
