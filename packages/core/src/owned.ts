@@ -552,7 +552,7 @@ export function createOwned(o: { log: LogStore; tasks: CoreRegistry; runner: () 
     }
   };
   /** D1111: it couldn't be brought back a moment ago (a full disk, its agent's sign-in): the same news a minute later
-   *  only fails again (2026-12-18: one PR's news, 40 failed starts in an hour). It is offered again after a while. */
+   *  only fails again (2026-12-18: one PR's news, 48 failed starts in an hour). It is offered again after a while. */
   function couldnt(taskId: string): boolean {
     const c = tasks.get(taskId);
     return c?.attention === "failed" && !!c.cant?.resume && clock.now() - Date.parse(c.updatedAt) < COULDNT_REST_MS;

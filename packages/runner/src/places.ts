@@ -134,7 +134,7 @@ export function startProblem(message: string): { why: StartWhy; path: string } {
   // D549: an agent that won't run as root (Claude Code's own check, or Ducter's pre-flight saying it):
   // nothing a retry, another place or a sign-in changes on that computer.
   if (/cannot be used with root\/sudo privileges|refuses to run as root/i.test(message)) return { why: "refuses_root", path: "" };
-  // D1111: the disk there is full, in Ducter's words or the agent's own stderr (Codex: "app-server exited", research/306's 12-18).
+  // D1111: the disk there is full, in Ducter's words or the agent's own stderr (Codex says only "app-server exited" before it).
   if (/No space left on device|ENOSPC|disk is full/i.test(message)) return { why: "full", path: "" };
   if (/can't be reached|is offline|not connected|went away|disconnected/i.test(message)) return { why: "away", path: "" };
   // D804: the agent didn't answer its opening readbacks in time (OAR: "claude did not answer
