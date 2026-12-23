@@ -5,7 +5,21 @@
 
 export const APP_GUIDE = `How to build a mini app well (Ducter Mini Apps)
 
-Pick its shape first.
+Ducter draws these itself, one call each. Whenever the app shows one, call it; never write your own bars,
+grid, sortable list or lanes (a hand-made one is worse on a phone and in the dark):
+  a chart (numbers by day, week or name):
+    ducter.chart("#g", { kind: "bar", title: "每天花了多少", unit: "¥", labels: ["2026-12-15", "2026-12-16"], values: [662, 168],
+      goal: 500, goalText: "每天上限" }) // kind "line" over time; several: series: [{ name, values }], stack: true for parts of a whole
+  a table or any list they sort:
+    ducter.table("#t", { columns: [{ id: "what", title: "花在哪" }, { id: "day", title: "日期", kind: "date" },
+      { id: "cost", title: "金额", kind: "number", unit: "¥", total: true }], rows, sort: "-day", onOpen: row => {} }) // a cell may be { text, state }
+  a calendar: ducter.calendar("#c", { items: [{ id, date, end, time: "14:00", title, line, state }], onOpen: item => {}, onAdd: date => {} })
+  a timeline, a plan with dates: ducter.timeline("#l", { items: [{ id, title, start, end, group, state }], onOpen: item => {} }) // no end: one day
+  a board of columns: shapes 1 and 4 below.
+Each gives { set(new items) } to draw again (a chart: set({ labels, values })); an empty div is all it needs. Dates are
+"2026-12-23"; state is data-state's word. They sit in the shape you pick, the answer (.k-sum) still first.
+
+Then pick its shape.
 
 1. A board of their tasks ("做个任务看板", "a kanban of my tasks"). Their tasks are the ones in Ducter, always,
    even when there are none right now: never an empty to-do list they fill by hand (that is only when they say
@@ -45,17 +59,6 @@ Pick its shape first.
        onMove: async (item, to) => { …save it; throw or return false puts the card back }, canMove: (item, to) => true,
        onOpen: item => ducter.open({ url: item.url }) });
      b.set(items); // an item: { id, column, title, line, facts: ["wey-gu", ducter.ago(iso)], stateText, state }
-
-5. Things in columns, on dates, over weeks, or as numbers over time: ready made too, one call each. They sort,
-   turn the month, fit a phone and follow the theme; don't draw your own. Several can share a page, the answer
-   (.k-sum) still first. Each returns { set(new items) }; state as data-state; dates are "2026-12-23".
-     ducter.table("#t", { columns: [{ id: "what", title: "花在哪" }, { id: "day", title: "日期", kind: "date" },
-       { id: "cost", title: "金额", kind: "number", unit: "¥", total: true }], rows, sort: "-day", onOpen: row => … });
-       // a cell may be { text, state }
-     ducter.calendar("#c", { items: [{ id, date, end, time: "14:00", title, line, state }], onOpen: item => …, onAdd: date => … });
-     ducter.timeline("#l", { items: [{ id, title, start, end, group, state }], onOpen: item => … }); // no end: a milestone
-     ducter.chart("#g", { kind: "bar", title: "每天花了多少", unit: "¥", labels: ["2026-12-15", …], values: [662, …],
-       goal: 500, goalText: "每天上限" }); // kind "line" over time; several: series: [{ name, values }], stack: true for parts of a whole
 
 Its data, live. When what it shows is out there (GitHub, a page, their Mem, Ducter's own tasks or Autos),
 declare reads in the same call and read them in the page; no round has to copy anything:
