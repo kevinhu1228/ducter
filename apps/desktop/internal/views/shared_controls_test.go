@@ -48,6 +48,8 @@ var sharedControls = map[string]bool{
 	"stepNumber": true,
 	// D966: the sidebar's part head (its fold and its name) and its one-line row (sidebar.go)
 	"sidebarHead": true, "sidebarRow": true,
+	// D1109: a pinned mini app's row above them, the same shape with the app's clay for its mark
+	"sidebarAppRow": true,
 	// D966: a find field's look that opens a find elsewhere (components.go)
 	"findOpener": true,
 	// D530: the opened task's steps: the work's head, a step's row, its object chip and its file chip

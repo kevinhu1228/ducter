@@ -472,7 +472,6 @@ func (a *App) sidebarNeeds(c *ui.Context, b store.Board, n int) {
 // sidebarApps are the pinned mini apps (D1109), whichever partner made them: a
 // row each with its own line, above the tasks, in one place beside a task too.
 func (a *App) sidebarApps(c *ui.Context) {
-	t := a.T
 	var pins []protocol.AppMeta
 	for _, m := range a.shelfApps() {
 		if m.Pinned && len(pins) < 4 {
@@ -483,25 +482,31 @@ func (a *App) sidebarApps(c *ui.Context) {
 		return
 	}
 	ui.Column(c.Key("sb-apps")).Children(func() {
-		for _, m := range pins {
-			line := strings.TrimSpace(m.Summary)
-			row := ui.Row(c.Key("sb-app:"+m.ID)).Gap(t.S2+2).Padding(t.S2-1, t.S3, t.S2-1, t.S2+2).Radius(t.RadiusMD).AlignItems(ui.Start).
-				Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(spoken(a.L, a.L.T("board.open", m.Name), line)).Focusable()
-			a.rowHover(c, row, groundNeutral(), false)
-			row.Children(func() {
-				ui.Box(c.Key("mk")).Size(20, t.SM*1.45).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.appClay(c, "tile", 20, &m, false) })
-				ui.Column(c.Key("tx")).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
-					uiText(c.Key("t"), autospace(m.Name)).FontSize(t.SM).FontWeight(500).LineHeight(1.45).TextColor(t.Ink).SingleLine().MinWidth(0).Tooltip(m.Name)
-					if line != "" {
-						uiText(c.Key("l2"), autospace(line)).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().MinWidth(0)
-					}
-				})
-			})
-			if row.Clicked() {
-				a.openApp(m.ID)
+		for i := range pins {
+			if a.sidebarAppRow(c, &pins[i]) {
+				a.openApp(pins[i].ID)
 			}
 		}
 	})
+}
+
+// sidebarAppRow is a pinned app's row: sidebarRow's shape with the app's clay for its mark.
+func (a *App) sidebarAppRow(c *ui.Context, m *protocol.AppMeta) bool {
+	t := a.T
+	line := strings.TrimSpace(m.Summary)
+	row := ui.Row(c.Key("sb-app:"+m.ID)).Gap(t.S2+2).Padding(t.S2-1, t.S3, t.S2-1, t.S2+2).Radius(t.RadiusMD).AlignItems(ui.Start).
+		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(spoken(a.L, a.L.T("board.open", m.Name), line)).Focusable()
+	a.rowHover(c, row, groundNeutral(), false)
+	row.Children(func() {
+		ui.Box(c.Key("mk")).Size(20, t.SM*1.45).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.appClay(c, "tile", 20, m, false) })
+		ui.Column(c.Key("tx")).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+			uiText(c.Key("t"), autospace(m.Name)).FontSize(t.SM).FontWeight(500).LineHeight(1.45).TextColor(t.Ink).SingleLine().MinWidth(0).Tooltip(m.Name)
+			if line != "" {
+				uiText(c.Key("l2"), autospace(line)).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().MinWidth(0)
+			}
+		})
+	})
+	return row.Clicked()
 }
 
 // nextNeeds opens the next thing that needs the person after the one open (⌘J).
