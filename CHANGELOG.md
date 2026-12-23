@@ -17,6 +17,9 @@ en: Tasks on other computers now run through a lost connection
 
 Both your home and the other computer need this version.
 
+**Moving to another computer**
+- Fixed: a damaged move file could end the command with an internal error instead of saying the file is damaged.
+
 ## 0.1.256 - 2026-12-22
 
 <!-- whats-new
