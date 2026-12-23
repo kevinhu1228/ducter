@@ -89,7 +89,7 @@ export function createHolders(o: {
       ws.onclose = () => {
         if (!known) return reject(new Error("the process that keeps this computer's sessions didn't answer"));
         if (here.get(name) === one) here.delete(name);
-        if (closed || (!one.sessions.length && !one.held.length)) return;
+        if (closed || !existsSync(join(o.root, name, "link.db"))) return;
         // Its sessions ended with it; a new holder on its folder still says their last words.
         o.log?.(`the holder of ${name} ended with ${one.sessions.length} sessions`);
         void hold(name).catch((e) => o.log?.(`the holder of ${name}: ${e instanceof Error ? e.message : e}`)).finally(() => o.lost?.());

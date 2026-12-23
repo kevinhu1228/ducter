@@ -116,11 +116,12 @@ export function startHolder(o: {
     // The card only if it is still this holder's: a newer one may have written its own.
     const mine = readHolderCard(o.dir)?.key === card.key;
     const unread = store.journal.keys().length > 0;
-    void server.stop(true);
-    door.stop();
     store.close();
-    // Unread words stay for the next Ducter (holders.ts, find); with none, nothing here is needed.
+    // Unread words stay for the next Ducter (holders.ts, find); with none, nothing here is needed. Before
+    // the socket goes: a journal still there when it does means this process died.
     if (mine) rmSync(unread ? join(o.dir, "holder.json") : o.dir, { recursive: true, force: true });
+    door.stop();
+    void server.stop(true);
     o.left(why);
   };
   /** Once empty for a while with nobody to open a session here, it leaves. */
@@ -194,7 +195,7 @@ export function startHolder(o: {
         if (f.t === "down") return link.down();
         if (f.t === "idle") return void host.closeIdle();
         if (f.t === "leave") return void stop("told to stop");
-        if (f.t === "req") return void link.request(f as never, run as never);
+        if (f.t === "req") return void link.request(f as never, run as never).then(() => gone || state());
       },
       close(ws) {
         if (ws !== client) return;
