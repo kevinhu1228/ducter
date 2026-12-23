@@ -70,9 +70,10 @@ export function holdCommands(o: { bin: string[]; dir: string; dataDir: string; o
   const run = [...o.bin, "hold", o.dir, "--data-dir", o.dataDir];
   if ((o.os ?? process.platform) !== "linux" || !(o.underSystemd ?? Boolean(process.env.INVOCATION_ID))) return [run];
   const scope = ["systemd-run", "--user", "--scope", "--quiet", "--collect"];
-  // A child the kernel stops for memory takes only itself, as in the service's own unit (D524);
-  // an older systemd doesn't know the setting for a scope.
-  return [[...scope, "--property=OOMPolicy=continue", ...run], [...scope, ...run], run];
+  // As in the service's own unit (D524): memory runs short in here before it does for the whole
+  // computer, and a child the kernel stops takes only itself. An older systemd doesn't know one of these
+  // for a scope.
+  return [[...scope, "--property=OOMPolicy=continue", "--property=MemoryMax=90%", ...run], [...scope, ...run], run];
 }
 
 /** Starts a holder on this folder. Its card says when it is there. */
