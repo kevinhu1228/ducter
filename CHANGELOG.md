@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.259 - 2026-12-23
+
+<!-- whats-new
+zh: 任务留下的编译缓存清得更干净，硬盘不再被占满
+en: Finished tasks clean up more of the build caches they left
+-->
+
+**Room on your disk**
+- A finished task's build caches are now cleared whatever their folder is called. Some were left before because of their names, and they could fill a disk.
+- Folders tidied earlier are looked at once more, so what was left behind goes too. Only what the build tool can make again is removed.
+
 ## 0.1.258 - 2026-12-23
 
 <!-- whats-new
