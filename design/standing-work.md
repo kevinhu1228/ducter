@@ -150,7 +150,9 @@
 - **D1115, it goes on until nothing can move.** The clock restarts work that stopped; it never says when to
   stop. When a round of such work (`end.work`) reports done, a model reads its last reports: can it advance
   anything now? Then the next round starts at once in the same task. Otherwise the clock starts it, as it does
-  after a question to the person, a round under 2 minutes, or on a rhythm counted from a round's end.
+  after a question that holds everything, a round under 2 minutes, or on a rhythm counted from a round's end.
+- **D1117, a question about one item stops only that item.** Such work may ask with `blocking: false`: the card
+  waits for the person, the rounds go on with the rest and are told what still waits. `blocking: true` holds the rounds.
 - **D931, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
   round that told or asked the person something counts (it asked, it reports every round, or the
   partner said something after it); it pauses when 3 such reports sit unseen for 72 h. Seen is a read

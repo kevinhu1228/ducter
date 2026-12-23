@@ -28,7 +28,7 @@ import { reportMayWake } from "@ducter/protocol/src/report-wake.ts";
 import { outwardOf } from "@ducter/protocol/src/outward.ts";
 import { migrateKeys, readKeys, scrubKeysFromEnv } from "@ducter/protocol/src/keys.ts";
 import { HeldClock, realClock, type Clock } from "./clock.ts";
-import { createDecisions, forwardFrom, plainAsk, type Decisions } from "./decisions.ts";
+import { createDecisions, forwardFrom, plainAsk, readyOnGo, type Decisions } from "./decisions.ts";
 import { createStandIn } from "./stand-in.ts";
 import { createStandInAgent } from "./stand-in-agent.ts";
 import { standInSame, standInSamePrompt } from "@ducter/protocol";
@@ -922,16 +922,19 @@ export function startCore(opts: CoreOptions = {}): Core {
     rests: (taskId) => Boolean(workRef?.waiters.views().some((w) => w.taskId === taskId && w.state === "armed" && (w.check || w.event || w.watch || w.judge || w.wakes === "task"))),
     keeps: (taskId) => Boolean(workRef?.loops.keeps(taskId)),
     awaits: (taskId) => workRef?.waiters.views().find((w) => w.taskId === taskId && w.state === "armed" && !w.limit && !w.watch && (w.check || w.event || w.judge))?.reason,
+    rounds: (taskId) => Boolean(workRef?.routines.goalOf(taskId)),
     dress: (d, step) => alwaysRef?.dress(d, step) ?? {},
     // D780: a task that started from untrusted content: on the person's own Go, Ducter pushes its
     // branch (and opens a draft PR) through its own git, never the task's gated environment.
     // D939 (research/304 row 6): from the task's own clone in its scratch folder, when its question named one.
-    takeStep: async (taskId, step, at) => {
-      // D1065: ready for review: each open PR the task owns, by Ducter's gh, read back from GitHub.
+    takeStep: async (taskId, step, at, words) => {
+      // D1065, D1118: ready for review: the open PRs of the task's own that the card named, by Ducter's gh, read back from GitHub.
       if (step === "pr_ready") {
-        const prs = workRef?.owned.of(taskId) ?? [];
+        const owned = workRef?.owned.of(taskId) ?? [];
+        const prs = readyOnGo(owned, words);
         const ready = runner?.markReady?.bind(runner);
         if (!ready) return { ok: false, text: "Ducter couldn't mark the PR ready from here right now: nothing changed. Say so in your report." };
+        if (owned.length && !prs.length) return { ok: false, text: `This task owns ${owned.length} open PRs (${owned.join(", ")}) and the question named none of them, so nothing was marked ready. Ask with step pr_ready again, naming the PR by its number in the question.` };
         if (!prs.length) return { ok: false, text: "Ducter knows of no open PR this task owns, so nothing was marked ready. Declare it in your checkpoint's owns (owner/repo#123), then ask with step pr_ready once more; the user's Go stands for it." };
         const res = await Promise.all(prs.map((pr) => ready(taskId, pr).catch((err: Error) => ({ ok: false, message: err.message, ref: undefined as string | undefined }))));
         const done = res.filter((r) => r.ok && r.ref);

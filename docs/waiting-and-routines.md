@@ -63,7 +63,8 @@ while. A rule you gave ("only Tide batch-merges") is a rule, not an end.
 
 One that works through a list, such as the bugs assigned to you, goes straight on to the next item
 while there is something it can do. When everything left waits on something else, it stops until its
-next time. If you want less, say how much a round may do ("one a day").
+next time. If you want less, say how much a round may do ("one a day"). When it needs your word on
+one item, that question waits under **Needs you** and it goes on with the others.
 
 If the end you gave is something only a person can judge, or you gave none, Ducter does not
 pretend: after six rounds with nothing new it asks once under **Needs you**, with **End** (the

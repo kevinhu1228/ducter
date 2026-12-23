@@ -32,6 +32,19 @@ const LATER_PUSHES = {
   "zh-Hant": "這次 Go 也包括這個任務之後往 {b} 的普通推送。別的照樣一件一件問：開 PR、留言（包括 /lgtm、/approve 這類指令）、合併。",
 } as const;
 
+/** The PR and issue numbers a card's words name (#123, …/pull/123). */
+export const prNumbersIn = (words: string): string[] => [...new Set([...words.matchAll(/(?:#|\/pull\/)(\d+)/g)].map((m) => m[1]!))];
+
+/**
+ * D1118: the PRs a Go on "mark it ready" covers: those of the task's own the card named; with only
+ * one of its own, that one. None named among several: none, and the task asks again by number.
+ */
+export function readyOnGo(owned: string[], words: string): string[] {
+  const named = prNumbersIn(words);
+  const hit = owned.filter((pr) => named.includes(pr.split("#").at(-1)!));
+  return hit.length ? hit : owned.length === 1 ? owned : [];
+}
+
 export type DecisionHook = (taskId: string, text: string, resolved: Bodies["decision_resolved"]) => void | Promise<void>;
 
 export interface Decisions {
@@ -266,6 +279,8 @@ export function createDecisions(opts: {
   /** D970: the reason of the task's own armed wait for something outside (a check,
    *  an event, a judge; never a timer, a limit or Ducter's own watch), if it rests on one. */
   awaits?: (taskId: string) => string | undefined;
+  /** D1117: a task that does the rounds of an Auto with a goal: a done round is not the task's end. */
+  rounds?: (taskId: string) => boolean;
   /**
    * D601: what a task's card carries for Always do this (always.ts dress): its second choice, or
    * the standing permission that covers its step already (then Ducter says Go for them, D499).
@@ -276,7 +291,7 @@ export function createDecisions(opts: {
    * card), and the step Ducter takes on the person's own Go (push its branch, or push and open its
    * PR), answering with what the task hears of it.
    */
-  takeStep?: (taskId: string, step: GatedStep, at?: { dir: string; branch: string }) => Promise<{ ok: boolean; text: string }>;
+  takeStep?: (taskId: string, step: GatedStep, at: { dir: string; branch: string } | undefined, words: string) => Promise<{ ok: boolean; text: string }>;
   /** D939 (H): a task that is an Auto's run (a bound channel's item): its relayed answers carry AUTO_ANSWER_SCOPE. */
   autoRun?: (taskId: string) => boolean;
 }): Decisions {
@@ -390,7 +405,7 @@ export function createDecisions(opts: {
       const made: string[] = [];
       for (const q of qs) {
         // D973: a gated step the person already said Go to, asked again after it didn't go out.
-        if (q.step && tasks.get(r.taskId)?.untrusted && (GATED_STEPS as readonly string[]).includes(q.step) && onEarlierGo(r.taskId, q.step, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined)) continue;
+        if (q.step && tasks.get(r.taskId)?.untrusted && (GATED_STEPS as readonly string[]).includes(q.step) && onEarlierGo(r.taskId, q.step, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined, `${q.text}\n${q.default ?? ""}`)) continue;
         // D1004: a later push to a branch whose earlier Go covered later pushes: taken on that Go, no card.
         if (q.step === "branch_push" && tasks.get(r.taskId)?.untrusted && onCoveredPush(r.taskId, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined)) continue;
         // D340: a task's question whose Go would delete or wipe something has no default: it waits.
@@ -512,6 +527,9 @@ export function createDecisions(opts: {
             const on = opts.awaits?.(r.taskId);
             if (on) return setAttention(r.taskId, "blocked", on.slice(0, 120));
           }
+          // D1117: a round done with an earlier question still open: the question is the person's to
+          // answer yet, so the card waits for them; done would close it unanswered (D481).
+          if (opts.rounds?.(r.taskId) && tasks.pendingDecisions(r.taskId).some((id) => all.has(id) && !resolved.has(id))) return setAttention(r.taskId, "needs_you");
           // C checks evidence mechanically (the runner set each ref's `check` before the report
           // was logged): a ref verified and none missing -> done. Otherwise it stays "Done ·
           // checking" until the partner confirms it in its result (evidenceConfirmable).
@@ -582,11 +600,13 @@ export function createDecisions(opts: {
    */
   const owed = new Map<string, { step: GatedStep; at?: { dir: string; branch: string }; ts: number; r: Bodies["decision_resolved"]; retaken: boolean }>();
   const OWED_MS = 24 * 3600_000;
+  /** What the card the person tapped said: a pr_ready Go covers the PRs it names, never another (D1118). */
+  const cardWords = (r: Bodies["decision_resolved"]) => ((d) => (d ? `${d.question}\n${d.goLabel}` : ""))(all.get(r.decisionId));
   const take = (taskId: string, step: GatedStep, at: { dir: string; branch: string } | undefined, r: Bodies["decision_resolved"], retake: boolean) => {
     const run = opts.takeStep;
     if (!run) return;
     Promise.resolve()
-      .then(() => run(taskId, step, at))
+      .then(() => run(taskId, step, at, cardWords(r)))
       .then((res) => {
         if (res.ok) owed.delete(taskId);
         else owed.set(taskId, { step, ...(at ? { at } : {}), ts: clock.now(), r, retaken: retake });
@@ -595,9 +615,11 @@ export function createDecisions(opts: {
       .catch((err) => console.error(`[decisions] ${step} for ${taskId} failed:`, err));
   };
   /** The task asks a step its person already said Go to and that didn't go: taken on that Go (true), never a second card. */
-  const onEarlierGo = (taskId: string, step: string, at: { dir: string; branch: string } | undefined): boolean => {
+  const onEarlierGo = (taskId: string, step: string, at: { dir: string; branch: string } | undefined, words: string): boolean => {
     const o = owed.get(taskId);
     if (!o || o.step !== step || clock.now() - o.ts > OWED_MS) return false;
+    // D1118: a Go for one PR never stands for another the task asks about next.
+    if (step === "pr_ready" && prNumbersIn(words).some((n) => !prNumbersIn(cardWords(o.r)).includes(n))) return false;
     const p = tasks.get(taskId)?.place;
     const same = (p?.kind === "repo" && !!p.branch) || (o.at?.dir === at?.dir && o.at?.branch === at?.branch);
     if (!same) return false;
