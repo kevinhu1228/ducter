@@ -9,6 +9,14 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## The link between computers, after D1100 (`link.md`)
+
+- [ ] **The holder (phase 2).** Sessions, their journal and the tools' door in a process of their own on
+  every computer, so an update of Ducter ends none. Trigger: phase 1 live on hel and its two workers.
+- [ ] **One live look at phase 1:** a release while a task runs on a worker; the task's steps show no
+  second start and no gap. Trigger: the first release after D1100 (the workers must be on it too).
+- [ ] **Fewer operations (phase 3):** the 35 worker operations under a few general ones. Trigger: phase 2.
+
 ## 专注 / Focus phase 2, after D1092
 
 - Pin one of the person's own outside sessions (D299) from Past tasks' 也在这台电脑上: it becomes a task

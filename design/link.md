@@ -60,12 +60,12 @@ A home that has just started waits a minute before it closes a session it doesn'
 ## How long a session waits for its home
 
 - In the middle of a turn, or with background work: until it is done.
-- Idle: 30 minutes, then it closes. The home resumes it by id when the task has something new.
+- Idle: 30 minutes to an hour, then it closes. The home resumes it by id when the task has something new.
 - The task's card reads as before: reconnecting, then after the short grace waiting on that computer.
 
 ## Phases
 
-1. **The link (parts 1 to 4)** for sessions on another computer. A home restart and a cut of any length
+1. **The link (parts 1 to 4), built** for sessions on another computer. A home restart and a cut of any length
    no longer touch them.
 2. **The holder.** Sessions, their journal and the tools' address move to a process of their own, on
    every computer, the home included. It is started by a version of Ducter and stays with that version:
@@ -80,7 +80,8 @@ A home that has just started waits a minute before it closes a session it doesn'
 
 ## What is tested
 
-Each with the real socket and the real runner: the home restarts in the middle of a turn; the link is
+With real processes and a proxy that cuts and stalls (`packages/cli/test/link-faults.test.ts`), or the
+real socket: the home restarts in the middle of a turn; the link is
 cut for 10 minutes; the socket is half open and frames are written into it; a request's answer is lost; a
-computer restarts in the middle of an operation; a tool call while the home is away. In each, the Log must
+computer restarts in the middle of an operation; a tool call while the home is away. In the cuts, the Log must
 hold every event once, in order, and the agent must have been started once.
