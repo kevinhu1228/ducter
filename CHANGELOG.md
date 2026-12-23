@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.264 - 2026-12-23
+
+<!-- whats-new
+zh: 还没更新的电脑，不会再过早清掉编译缓存
+en: A computer not updated yet no longer clears builds too soon
+-->
+
+**Room on your computers**
+- Fixed: with Ducter updated at home but not yet on another computer, a waiting task's build output there went after an hour instead of a day. Only build output was cleared.
+
 ## 0.1.263 - 2026-12-23
 
 <!-- whats-new

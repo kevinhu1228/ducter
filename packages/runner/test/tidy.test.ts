@@ -428,6 +428,17 @@ test("on a worker: the facts and the removal run there over the worker protocol;
   const gone = await ops.archive(p);
   expect(gone).toMatchObject({ ok: true, removed: true });
   expect(existsSync(wt)).toBe(false);
+  // D1112: a day's wait is kept there; a worker from before 0.1.263 refuses its name and clears nothing.
+  const target = join(workerData, "scratch", "y1", "rs", "target");
+  mkdirSync(target, { recursive: true });
+  writeFileSync(join(target, "CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55");
+  const twoHours = new Date(Date.now() - 2 * 3600_000);
+  utimesSync(target, twoHours, twoHours);
+  const before = remoteOps(link(async (op, args) => (op === "scratchTidyAfter" ? Promise.reject(new Error(`unknown op ${op}`)) : call(op, args))));
+  expect(await before.scratchTidy!("y1", undefined, DAY)).toBeUndefined();
+  expect(await ops.scratchTidy!("y1", undefined, DAY)).toMatchObject({ removed: [], live: 1 });
+  expect(existsSync(target)).toBe(true);
+  expect((await before.scratchTidy!("y1", undefined, 3600_000))!.removed).toEqual(["rs/target"]);
   // A worker from before D514 doesn't know copyFacts: can't tell, so nothing there is tidied.
   const old = remoteOps(link(async (op) => Promise.reject(new Error(`unknown op ${op}`))));
   expect(await old.copyFacts(p)).toBeUndefined();
