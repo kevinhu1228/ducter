@@ -8,7 +8,7 @@
 // by Mem's own `sender_card`; an invalidated Context show doesn't make an own message shared. Cloud is
 // as it was. Fakes only (shapes recorded from the live check): nothing here reaches Mem.
 import { describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createNmemBridge, createPartner, type BridgeClient } from "../src/index.ts";
@@ -58,7 +58,7 @@ function world(env0: Record<string, string>, o: { one?: boolean } = {}) {
     s.messages.push({ op: `op-${m.id}`, created_at: new Date().toISOString(), ...m });
     writeFileSync(state, JSON.stringify(s));
   };
-  const calls = () => readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as string[]);
+  const calls = () => (existsSync(log) ? readFileSync(log, "utf8") : "").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as string[]);
   /** The bridge calls of one verb (help excluded): the Context each went with and the rest of the argv. */
   const verbs = (verb: string) =>
     calls()
@@ -196,7 +196,7 @@ describe("a 0.10.127 CLI on a Local server: each Space keeps its own reader, the
     const b = w.bridge();
     let changes = 0;
     const watch = b.watchInbox!(() => changes++, "ducter");
-    for (let i = 0; i < 400 && !w.calls().some((c) => c.args.includes("--watch")); i++) await Bun.sleep(25);
+    for (let i = 0; i < 400 && !w.calls().some((a) => a.includes("--watch")); i++) await Bun.sleep(25);
     await Bun.sleep(400); // it is up: its first page is out
     expect(changes).toBe(0);
     w.add({ id: "m-new", from: "terminal", to: "ducter", body: "New one." });

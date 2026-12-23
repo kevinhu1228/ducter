@@ -193,7 +193,7 @@ test("D531: no scope list from Slack: it tries the face, and a missing_scope fal
   sl.says("UWEY", c.code);
   await waitFor(() => slackView().reinstall === true);
   // The words still got there, plainly, and the token is not treated as refused.
-  expect(sl.sent("chat.postMessage").some((m) => m.text === "连上了。以后在这儿跟我说就行。" && !m.username)).toBe(true);
+  await waitFor(() => sl.sent("chat.postMessage").some((m) => m.text === "连上了。以后在这儿跟我说就行。" && !m.username));
   expect(slackView().state).toBe("linked");
 });
 
