@@ -3,7 +3,8 @@
 // `node_modules`: 151 GB and about 1.9 million files on one Mac, which Spotlight indexed and
 // fseventsd tracked. Once a task is past its tidy horizon (D514's windows and keep-rules, decided
 // by the runner), what a build or an install made again from the source goes:
-//   - a `target` folder that carries Cargo's CACHEDIR.TAG (Cargo writes it; nothing else does);
+//   - a folder that carries a CACHEDIR.TAG, whatever its name: the tool that made it (Cargo, uv, pytest …)
+//     says by it that it can make it again (D1104: `rc3target`, `fixture-build` stayed for their names);
 //   - a `node_modules` folder.
 // Sources, files the task wrote, its clones' git data and anything uncommitted stay: Continue on
 // the task builds again. A marker file keeps the next sweep from walking a tidied folder again.
@@ -14,6 +15,17 @@ import { chmodSync, existsSync, lstatSync, readFileSync, readdirSync, rmSync, st
 import { join } from "node:path";
 
 const MARK = ".ducter-tidied";
+/** The rules a marker was written under: one from before is looked at again. */
+const RULES = "2";
+/** bford.info/cachedir: a tag counts only when it begins with this. */
+const TAG = "Signature: 8a477f597d28d172789f06886806bc55";
+const tagged = (p: string) => {
+  try {
+    return readFileSync(join(p, "CACHEDIR.TAG"), "utf8").startsWith(TAG);
+  } catch {
+    return false;
+  }
+};
 const DEPTH = 7;
 
 function sizeOf(dir: string): number {
@@ -39,11 +51,11 @@ function sizeOf(dir: string): number {
   return n;
 }
 
-/** D1078: what a build makes again. Cargo's tagged target; node_modules; a Bazel output base (its
+/** D1078: what a build makes again. A tagged cache; node_modules; a Bazel output base (its
  *  DO_NOT_BUILD_HERE or execroot), and a Bazel disk cache (cas and ac side by side). */
 function rebuildable(p: string, name: string): boolean {
   if (name === "node_modules") return true;
-  if (name === "target" && existsSync(join(p, "CACHEDIR.TAG"))) return true;
+  if (tagged(p)) return true;
   if (existsSync(join(p, "DO_NOT_BUILD_HERE")) || existsSync(join(p, "execroot"))) return true;
   return existsSync(join(p, "cas")) && existsSync(join(p, "ac"));
 }
@@ -75,8 +87,8 @@ export function tidyScratch(dataDir: string, taskId: string, since?: string): { 
   try {
     if (!statSync(root).isDirectory()) return { removed: [], bytes: 0 };
     if (existsSync(join(root, MARK))) {
-      const at = readFileSync(join(root, MARK), "utf8").trim();
-      if (!since || at >= since) return { removed: [], bytes: 0 };
+      const [at = "", rules] = readFileSync(join(root, MARK), "utf8").trim().split(" ");
+      if (rules === RULES && (!since || at >= since)) return { removed: [], bytes: 0 };
     }
   } catch {
     return { removed: [], bytes: 0 };
@@ -113,7 +125,7 @@ export function tidyScratch(dataDir: string, taskId: string, since?: string): { 
   };
   walk(root, 1);
   try {
-    writeFileSync(join(root, MARK), new Date().toISOString());
+    writeFileSync(join(root, MARK), `${new Date().toISOString()} ${RULES}`);
   } catch {}
   return { removed, bytes };
 }

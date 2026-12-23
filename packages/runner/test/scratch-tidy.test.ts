@@ -51,3 +51,17 @@ test("D1078: Bazel's output base and disk cache go, read-only trees too; a task 
   expect(tidyScratch(data, "p6cx87um", "2999-01-01T00:00:00.000Z").removed).toEqual(["rs/target"]); // it changed after: again
   rmSync(data, { recursive: true, force: true });
 });
+
+test("D1104: a tagged build folder goes whatever its name; a scratch tidied under the older rules is looked at once more", () => {
+  const data = mkdtempSync(join(tmpdir(), "ducter-scratch-"));
+  const t = join(data, "scratch", "35f7xsa4");
+  const mk = (p: string, tag?: string) => (mkdirSync(join(t, p), { recursive: true }), writeFileSync(join(t, p, "x"), "1234"), tag && writeFileSync(join(t, p, "CACHEDIR.TAG"), tag));
+  mk("rc3target", "Signature: 8a477f597d28d172789f06886806bc55\n# created by cargo");
+  mk("notes", "a file somebody named so");
+  writeFileSync(join(t, ".ducter-tidied"), "2026-12-21T00:00:00.000Z");
+  expect(tidyScratch(data, "35f7xsa4").removed).toEqual(["rc3target"]);
+  expect(existsSync(join(t, "notes/x"))).toBe(true);
+  mk("rc4target", "Signature: 8a477f597d28d172789f06886806bc55");
+  expect(tidyScratch(data, "35f7xsa4").removed).toEqual([]);
+  rmSync(data, { recursive: true, force: true });
+});
