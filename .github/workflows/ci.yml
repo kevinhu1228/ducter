@@ -32,30 +32,45 @@ env:
   BUN_VERSION: "1.4.4"
 
 jobs:
-  # A merge whose files are exactly the ones a PR's CI already passed with is not tested again: only
-  # the clock differs. (151 of 176 runs on main were that, 2026-12-10 to 12-23.) A merge that differs
-  # from its PR, because main had moved, still runs everything.
-  seen:
-    name: already passed in its PR
-    if: github.event_name == 'push'
+  # What has to run (D1101). Main: nothing, when its files are exactly the ones a PR's CI already passed
+  # with; only the clock differs. (151 of 176 runs on main were that, 2026-12-10 to 12-23.) A merge that
+  # differs from its PR, because main had moved, runs everything. A PR: the desktop app's jobs unless every
+  # file it changes is one the app's Go code never reads (scripts/ci/desktop-unread.txt, held true by
+  # scripts/desktop-scope.test.ts), and the Android app's when it changes that app. Not known: run.
+  what:
+    name: what changed
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
       same: ${{ steps.look.outputs.same }}
+      desktop: ${{ steps.look.outputs.desktop }}
+      android: ${{ steps.look.outputs.android }}
+      link: ${{ steps.look.outputs.link }}
     steps:
+      - uses: actions/checkout@v5
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
           TREE: ${{ github.event.head_commit.tree_id }}
         run: |
-          runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=50"
-          same=$(gh api "$runs" --jq "[.workflow_runs[] | select(.head_commit.tree_id == \"$TREE\")] | length > 0") || same=false
-          echo "same=$same" | tee -a "$GITHUB_OUTPUT"
+          say() { echo "$1" | tee -a "$GITHUB_OUTPUT"; }
+          if [ -z "$PR" ]; then
+            runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=50"
+            say "same=$(gh api "$runs" --jq "[.workflow_runs[] | select(.head_commit.tree_id == \"$TREE\")] | length > 0" || echo false)"
+            say desktop=true; say android=true; exit 0
+          fi
+          # A renamed file counts under both its names.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)') || files=
+          has() { [ -z "$files" ] || grep -qE "$1" <<<"$files"; }
+          if [ -z "$files" ] || grep -qvPf scripts/ci/desktop-unread.txt <<<"$files"; then say desktop=true; fi
+          if has '^apps/android/|^\.github/workflows/ci\.yml$'; then say android=true; fi
+          if has '^packages/cli/(package\.json|src/worker\.ts|test/link-faults)|^packages/(core/src/(workers|log|mcp)|runner/src/(runner|remote|session-|tools-door|worker-host)|protocol/src/(link-store|internal))'; then say link=true; fi
 
   ts:
     name: bun test + tsc + web bundle
-    needs: seen
-    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
+    needs: what
+    if: ${{ !cancelled() && needs.what.outputs.same != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -110,32 +125,24 @@ jobs:
   # for a release (the version moves). Every run has one of them in `bun test`.
   link:
     name: link faults
-    if: github.event_name == 'pull_request'
+    needs: what
+    if: ${{ needs.what.outputs.link == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v5
-      - id: touched
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.number }}/files" --jq '.[].filename') || files=all
-          if grep -qE '^all$|^packages/cli/(package\.json|src/worker\.ts|test/link-faults)|^packages/(core/src/(workers|log|mcp)|runner/src/(runner|remote|session-|tools-door|worker-host)|protocol/src/(link-store|internal))' <<<"$files"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.touched.outputs.run
-        uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-      - if: steps.touched.outputs.run
-        run: bun install --frozen-lockfile
-      - if: steps.touched.outputs.run
-        env:
+      - run: bun install --frozen-lockfile
+      - env:
           LINK_FAULTS: all
         run: bun test --timeout 20000 packages/cli/test/link-faults.test.ts
 
   go:
     name: desktop (Go)
-    needs: seen
-    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
+    needs: what
+    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && (needs.what.outputs.desktop == 'true' || needs.what.result != 'success') }}
     runs-on: macos-15
     timeout-minutes: 15
     defaults:
@@ -147,7 +154,16 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/desktop/go.mod
-          cache-dependency-path: apps/desktop/go.sum
+          cache: false
+      # Built by go-cache.yml on main: setup-go's own cache is kept until go.sum changes, so everything
+      # was compiled again each time (vet and the three builds took 220 s).
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/Library/Caches/go-build
+            ~/go/pkg/mod
+          key: go-desktop-${{ hashFiles('apps/desktop/**/*.go', 'apps/desktop/go.sum') }}
+          restore-keys: go-desktop-
 
       - name: gofmt
         run: |
@@ -184,8 +200,8 @@ jobs:
 
   go-views:
     name: desktop (Go views, the rest)
-    needs: seen
-    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
+    needs: what
+    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && (needs.what.outputs.desktop == 'true' || needs.what.result != 'success') }}
     runs-on: macos-15
     timeout-minutes: 15
     defaults:
@@ -197,15 +213,24 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/desktop/go.mod
-          cache-dependency-path: apps/desktop/go.sum
+          cache: false
+      # Built by go-cache.yml on main: setup-go's own cache is kept until go.sum changes, so everything
+      # was compiled again each time (vet and the three builds took 220 s).
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/Library/Caches/go-build
+            ~/go/pkg/mod
+          key: go-desktop-${{ hashFiles('apps/desktop/**/*.go', 'apps/desktop/go.sum') }}
+          restore-keys: go-desktop-
 
       - name: go test (views, the rest)
         run: go test ./internal/views -skip '^Test[A-K]'
 
   android:
     name: Android app (unit tests, debug APK)
-    needs: seen
-    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
+    needs: what
+    if: ${{ !cancelled() && needs.what.outputs.same != 'true' && (needs.what.outputs.android == 'true' || needs.what.result != 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

@@ -1,0 +1,45 @@
+name: Go cache
+
+# What CI's desktop jobs compile, compiled once on main and restored there (a PR can read only main's
+# caches and its own). Nobody waits for this one. D1101.
+on:
+  push:
+    branches: [main]
+    paths: ["apps/desktop/**", ".github/workflows/go-cache.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-cache
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache: false
+      # From nothing each time, so it holds only what is used now.
+      - name: What ci.yml runs, without the tests themselves
+        run: |
+          for t in darwin/arm64 darwin/amd64 windows/amd64; do
+            GOOS=${t%/*} GOARCH=${t#*/} go vet ./...
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -trimpath -o /dev/null .
+          done
+          go vet ./...
+          go test -run '^$' ./...
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Caches/go-build
+            ~/go/pkg/mod
+          key: go-desktop-${{ hashFiles('apps/desktop/**/*.go', 'apps/desktop/go.sum') }}
