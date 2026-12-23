@@ -136,6 +136,18 @@ projects, the names at the top narrow it to one.
 
 You can have the same kind of board for anything else: "a board for the wedding: to do, booked, paid".
 
+## Tables, calendars, timelines and charts
+
+Say what you want to see, and your partner puts it together from views that already look and work right:
+
+- "记账，给我看每天花了多少的图，明细能按金额排"
+- "A calendar of the kids' activities, tap a day to add one"
+- "A timeline of our launch: design, build, beta, launch day"
+
+Tap a table's column to sort by it. In a calendar, tap a day to see what's on it. A timeline opens at
+today; swipe it sideways. Touch a chart to read a point, or tap **Show the numbers** for the same thing as a
+table.
+
 ## An app that shows what's out there, live
 
 Some apps are about things that live somewhere else: your open pull requests, a repository's

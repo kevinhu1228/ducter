@@ -7653,6 +7653,12 @@ The text these replaced in `design/on-hand.md`, kept here as written:
 |---|---|---|---|
 | D1107 | **Build output in a task's scratch goes for a task that stopped without ending as well, after a day; on a computer with under 5% or 10 GB free, after one hour for any task that isn't working.** A build folder written to in the last hour stays (a container or a detached build may still be in it). `.next` is a build folder. *Measured on haswell, 2026-12-23:* 0.8 GB free; D1104's sweep freed 12 GB, not the 40 expected, because the largest folders belonged to tasks that wait on somebody: 75, 36 and 14 GB, almost all of it Cargo output. *Alternative not taken:* a budget per computer the person sets: one more thing to know, and the free space is already known. | An Auto that builds fills a disk in days, and a full disk stops every task on it; a rebuild costs minutes | `packages/runner/src/{runner,scratch-tidy}.ts`, `core.deviceLook`; `tidy.md` |
 
+## 2026-12-23: four more ready-made views for mini apps (D1108; after D1105)
+
+| # | Decision | Why | Where |
+|---|---|---|---|
+| D1108 | **`ducter.table`, `ducter.calendar`, `ducter.timeline` and `ducter.chart`, each one call,** in Ducter's clay, live like the board, a phone's shape of their own, keyboard and both languages in. The guide now says to use them and not draw one. *Why these four:* things in columns, on dates, over weeks and as numbers over time cover what people asked for that a list or a board doesn't. *Alternative not taken:* bundling a chart library: 200 KB or more in every app, a look to fight, and nothing for a phone. | The author, 2026-12-23: anything should be easy to build and good to look at | `packages/protocol/src/app-views.ts`, `packages/partner/src/app-guide.ts`; `apps.md` §Views |
+
 ## Superseded
 - **D1092's "专注 is offered from the first pin" and "the fresh user sees nothing until the first pin".** Superseded by D1099 (4): it is offered wherever List is, with an empty state that shows how to pin.
 - **D285's "a Find that matches nothing here leads to every earlier task" as a link alone, and Find narrowed by the project and filter.** Superseded by D1099 (5): it looks everywhere and lists past matches in place.

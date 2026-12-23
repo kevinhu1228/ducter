@@ -46,6 +46,17 @@ Pick its shape first.
        onOpen: item => ducter.open({ url: item.url }) });
      b.set(items); // an item: { id, column, title, line, facts: ["wey-gu", ducter.ago(iso)], stateText, state }
 
+5. Things in columns, on dates, over weeks, or as numbers over time: ready made too, one call each. They sort,
+   turn the month, fit a phone and follow the theme; don't draw your own. Several can share a page, the answer
+   (.k-sum) still first. Each returns { set(new items) }; state as data-state; dates are "2026-12-23".
+     ducter.table("#t", { columns: [{ id: "what", title: "花在哪" }, { id: "day", title: "日期", kind: "date" },
+       { id: "cost", title: "金额", kind: "number", unit: "¥", total: true }], rows, sort: "-day", onOpen: row => … });
+       // a cell may be { text, state }
+     ducter.calendar("#c", { items: [{ id, date, end, time: "14:00", title, line, state }], onOpen: item => …, onAdd: date => … });
+     ducter.timeline("#l", { items: [{ id, title, start, end, group, state }], onOpen: item => … }); // no end: a milestone
+     ducter.chart("#g", { kind: "bar", title: "每天花了多少", unit: "¥", labels: ["2026-12-15", …], values: [662, …],
+       goal: 500, goalText: "每天上限" }); // kind "line" over time; several: series: [{ name, values }], stack: true for parts of a whole
+
 Its data, live. When what it shows is out there (GitHub, a page, their Mem, Ducter's own tasks or Autos),
 declare reads in the same call and read them in the page; no round has to copy anything:
   reads: [{ "name": "prs", "kind": "github", "path": "search/issues?q=repo:acme/api+is:pr+is:open&per_page=50" },
@@ -67,7 +78,7 @@ ducter.ask, which puts it on a Go card.
 Links: <a href="https://…"> or ducter.open({ url }) opens in their browser.
 
 Its look. The kit draws Ducter's clay and follows the theme; use it first. Draw your own where the app
-needs it (a chart in inline SVG, a calendar grid, a layout of your own), in Ducter's tokens only:
+needs it (a layout or a picture of your own), in Ducter's tokens only:
 var(--d-bg|card|sunken|ink|soft|muted|line|accent|accent-ledge|good|good-bg|bad|bad-bg), var(--d-font),
 var(--d-radius). Never the system's select, number, date or time input (k-chips, select.k-select,
 input.k-num inputmode=decimal, k-field > label + input.k-input, k-btn / k-btn primary). Each fact its
