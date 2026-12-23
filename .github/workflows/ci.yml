@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -31,10 +32,32 @@ env:
   BUN_VERSION: "1.4.4"
 
 jobs:
+  # A merge whose files are exactly the ones a PR's CI already passed with is not tested again: only
+  # the clock differs. (151 of 176 runs on main were that, 2026-12-10 to 12-23.) A merge that differs
+  # from its PR, because main had moved, still runs everything.
+  seen:
+    name: already passed in its PR
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      same: ${{ steps.look.outputs.same }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=50"
+          same=$(gh api "$runs" --jq "[.workflow_runs[] | select(.head_commit.tree_id == \"$TREE\")] | length > 0") || same=false
+          echo "same=$same" | tee -a "$GITHUB_OUTPUT"
+
   ts:
     name: bun test + tsc + web bundle
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -83,8 +106,36 @@ jobs:
       - name: Shell scripts parse
         run: for f in scripts/*.sh scripts/ci/*.sh packages/cli/build.sh apps/site/public/install.sh; do bash -n "$f"; done
 
+  # Real processes and a cut link, about a minute: only where the link between computers changes, and
+  # for a release (the version moves). Every run has one of them in `bun test`.
+  link:
+    name: link faults
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - id: touched
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.number }}/files" --jq '.[].filename') || files=all
+          if grep -qE '^all$|^packages/cli/(package\.json|src/worker\.ts|test/link-faults)|^packages/(core/src/(workers|log|mcp)|runner/src/(runner|remote|session-|tools-door|worker-host)|protocol/src/(link-store|internal))' <<<"$files"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.touched.outputs.run
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - if: steps.touched.outputs.run
+        run: bun install --frozen-lockfile
+      - if: steps.touched.outputs.run
+        env:
+          LINK_FAULTS: all
+        run: bun test --timeout 20000 packages/cli/test/link-faults.test.ts
+
   go:
     name: desktop (Go)
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
     runs-on: macos-15
     timeout-minutes: 15
     defaults:
@@ -133,6 +184,8 @@ jobs:
 
   go-views:
     name: desktop (Go views, the rest)
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
     runs-on: macos-15
     timeout-minutes: 15
     defaults:
@@ -151,6 +204,8 @@ jobs:
 
   android:
     name: Android app (unit tests, debug APK)
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

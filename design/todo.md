@@ -9,6 +9,15 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Cheaper tests, after D1101
+
+- [ ] **The 117 tests over 1 s (310 s of the 655 s `bun test` takes in CI).** Each: a fake clock or an
+  injected wait where it only waits; else put its bug in and see whether a faster test catches it; a list of
+  what would go, to the author, before anything is deleted. 14 take 3 s in CI and not on a Mac: one cause
+  or several, not known. Trigger: now.
+- [ ] **The web bundle out of git** (`apps/web/static` is derived; it failed 12 PR runs). Trigger: the next
+  time the install from a clone is touched.
+
 ## The link between computers, after D1100 (`link.md`)
 
 - [ ] **The holder (phase 2).** Sessions, their journal and the tools' door in a process of their own on
