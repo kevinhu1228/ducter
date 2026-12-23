@@ -1,6 +1,7 @@
 // D514: the working-copy tidy end to end on real git in a scratch folder, a fake agent, and a fake
 // worker link: a finished task's clean, pushed copy goes after its window (logged, said in Past
 // tasks, added back on Continue); every copy that matters stays, each for its reason.
+import { worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -137,7 +138,7 @@ test("D522: a task from before with a CJK branch and folder tidies and continues
   // A new task: no model in tests, so the fallback; ASCII either way.
   const fresh = await open("修复登录页的闪退", repo);
   expect(fresh.place.branch).toBe("ducter/task-t2");
-  expect(fresh.place.worktree).toBe(join(dir, "data", "ducter", "worktrees", "repo", "task-t2"));
+  expect(fresh.place.worktree).toBe(join(dir, "data", "ducter", worktreesName(), "repo", "task-t2"));
   await finish(fresh.taskId, fresh.place);
   clock += 4 * DAY;
   expect((await runner.sweepArchive()).sort()).toEqual([old.taskId, fresh.taskId].sort());
