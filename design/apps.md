@@ -220,6 +220,8 @@ research/169 §4 (空间 / Space read as Nowledge Mem's Spaces by every rater; t
   / Deleted, with what it kept.** with **撤销 / Undo**.
 - **Pinned** apps also sit as small chips at the top of the conversation, beside D381's pins: the tile,
   the name, its line on a wide screen.
+  They are also rows in the Tasks sidebar, at most four: the mark, the name, its line under it, above the
+  tasks and beside an opened one (D1109).
 - **Empty:** three ghost tiles, **这里放{name}给你做的小应用 / Apps {name} makes for you live here**,
   **说一句想记什么、看什么，它就做一个，一直放在这里，每台设备上都一样。**, its own composer
   **说说你想要的小应用 / Describe your own app** (the shared field + send; sending goes to the
@@ -460,6 +462,7 @@ ducter.watch(name, fn, onError)          // D1105: read now, and again each time
 ducter.act({ act, task })  // D1105: → Promise<{ undo? }>: one change to a task, after the Go; ducter.act({ undo }) takes it back
 ducter.taskBoard(el, opts) // D1105: the person's tasks as a live board (see Boards)
 ducter.board(el, opts)     // D1105: the same board for anything else
+ducter.table / .calendar / .timeline / .chart(el, opts) // D1108: the other ready-made views (see Views)
 ducter.ago(iso)            // D1105: "3 分钟前" / "3 min ago"
 ducter.open({ url })       // D1044: a public http(s) page in the person's own browser; an <a href> in the app does the same
 ```
@@ -606,7 +609,25 @@ can put a card where it belongs. **First time:** one sentence; it is live when i
 - It is wide: the Mac's window and the web's sheet open at 1120 (`AppMeta.wide`, worked out from the page), and columns
   stack under 720.
 
-Owed (`todo.md`): a table, a calendar, a timeline and a chart in the same kit; an app as a place in Ducter's own sidebar.
+## Views (D1108)
+
+Beside the board, four more a small model draws in one call. **Who:** whoever asks for "记账，按天看", "婚礼倒计时",
+"发布计划", and wants it to look finished; none of them knows the words table or Gantt. **Felt:** it reads at a glance and
+nothing needs explaining.
+
+| Call | Wide | On a phone | Works by |
+|---|---|---|---|
+| `ducter.table` | rows with hairlines, numbers right, totals last | a list: the name, the total column at its end, the rest under it | a tap on a header sorts; on a phone 按…排 opens the columns |
+| `ducter.calendar` | a month, up to three things a day | a month of dots | the day picked lists its things under it; arrows walk days |
+| `ducter.timeline` | a lane per thing, its dates beside the bar, today's line | the same, swiped sideways, opened at today | the name opens it |
+| `ducter.chart` | bars or lines, one axis | the same, fewer labels | hover, touch or arrows say the numbers; **看数字 / Show the numbers** is its table |
+
+- **Colour says state** (等你 orange, 在做 ink, waiting muted, done green, failed red); a thing with no state is blue, so it
+  never reads as "waits for you". Chart series take four fixed colours, checked for colour blindness on the card in both
+  themes (`APP_SERIES`); a fifth bar series folds into 其他 / Other, and the numbers still list them all.
+- **One axis, always.** Two measures of different size are two charts.
+
+Owed (`todo.md`): an app as a place in Ducter's own sidebar.
 
 ## The sandbox
 

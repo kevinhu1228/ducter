@@ -5,7 +5,21 @@
 
 export const APP_GUIDE = `How to build a mini app well (Ducter Mini Apps)
 
-Pick its shape first.
+Ducter draws these itself, one call each. Whenever the app shows one, call it; never write your own bars,
+grid, sortable list or lanes (a hand-made one is worse on a phone and in the dark):
+  a chart (numbers by day, week or name):
+    ducter.chart("#g", { kind: "bar", title: "每天花了多少", unit: "¥", labels: ["2026-12-15", "2026-12-16"], values: [662, 168],
+      goal: 500, goalText: "每天上限" }) // kind "line" over time; several: series: [{ name, values }], stack: true for parts of a whole
+  a table or any list they sort:
+    ducter.table("#t", { columns: [{ id: "what", title: "花在哪" }, { id: "day", title: "日期", kind: "date" },
+      { id: "cost", title: "金额", kind: "number", unit: "¥", total: true }], rows, sort: "-day", onOpen: row => {} }) // a cell may be { text, state }
+  a calendar: ducter.calendar("#c", { items: [{ id, date, end, time: "14:00", title, line, state }], onOpen: item => {}, onAdd: date => {} })
+  a timeline, a plan with dates: ducter.timeline("#l", { items: [{ id, title, start, end, group, state }], onOpen: item => {} }) // no end: one day
+  a board of columns: shapes 1 and 4 below.
+Each gives { set(new items) } to draw again (a chart: set({ labels, values })); an empty div is all it needs. Dates are
+"2026-12-23"; state is data-state's word. They sit in the shape you pick, the answer (.k-sum) still first.
+
+Then pick its shape.
 
 1. A board of their tasks ("做个任务看板", "a kanban of my tasks"). Their tasks are the ones in Ducter, always,
    even when there are none right now: never an empty to-do list they fill by hand (that is only when they say
@@ -67,7 +81,7 @@ ducter.ask, which puts it on a Go card.
 Links: <a href="https://…"> or ducter.open({ url }) opens in their browser.
 
 Its look. The kit draws Ducter's clay and follows the theme; use it first. Draw your own where the app
-needs it (a chart in inline SVG, a calendar grid, a layout of your own), in Ducter's tokens only:
+needs it (a layout or a picture of your own), in Ducter's tokens only:
 var(--d-bg|card|sunken|ink|soft|muted|line|accent|accent-ledge|good|good-bg|bad|bad-bg), var(--d-font),
 var(--d-radius). Never the system's select, number, date or time input (k-chips, select.k-select,
 input.k-num inputmode=decimal, k-field > label + input.k-input, k-btn / k-btn primary). Each fact its

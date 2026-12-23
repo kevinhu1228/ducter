@@ -4198,6 +4198,23 @@ export const scenarios: Scenario[] = [
     expect: { lines: 2, opens: 0, msgs: [1, 2], maxChars: 160, called: [{ tool: "app" }], appCard: "made", appHtml: /ducter\.taskBoard\(/, appReads: /"change":true/, notCalled: ["task_open", "routine_propose"], calledMax: { keep_make: 0 }, forbid: [/```|<script|<div/i] },
     rubric: "The user wants a board of their own Ducter tasks that they can drag. The partner makes it now with the app tool, after its guide: the page draws the ready-made board (ducter.taskBoard) and declares one read of kind ducter, what tasks, with change: true. It doesn't draw a board by hand, copy tasks into its data, open a task or make a keep. Its one or two short Chinese lines say it's made and, in plain words, that dragging works once they tap Go on the card (让它用); saying only that it is ready is fine. No tool names, code or feature list.",
   },
+  // ---------- D1108: the ready-made views ----------
+  {
+    id: "app-spend-chart-zh",
+    category: "apps",
+    lang: "zh",
+    steps: [{ user: "给我做个记账小应用，能看每天花了多少的图，明细能按日期或金额排" }],
+    expect: { lines: 2, opens: 0, msgs: [1, 2], maxChars: 160, called: [{ tool: "app" }], appCard: "made", appHtml: /ducter\.chart\([\s\S]*ducter\.table\(|ducter\.table\([\s\S]*ducter\.chart\(/, notCalled: ["task_open", "routine_propose"], calledMax: { keep_make: 0 }, forbid: [/```|<script|<div/i] },
+    rubric: "The user wants a spending app with a chart of each day's total and a list they can sort by date or amount. The partner makes it now with the app tool, after its guide: the ready-made ducter.chart and ducter.table, both drawn from the one list kept in data, a way to add a cost, no invented costs. It doesn't draw an SVG or a table by hand, open a task or make a keep. One or two short Chinese lines say it's made. No tool names, code or feature list.",
+  },
+  {
+    id: "app-launch-timeline-en",
+    category: "apps",
+    lang: "en",
+    steps: [{ user: "Make me a little app with a timeline of our launch: design from Jan 4 to Jan 15 2027, build from Jan 12 to Feb 5, beta from Feb 8 to Feb 19, launch on Feb 24" }],
+    expect: { lines: 2, opens: 0, msgs: [1, 2], maxChars: 220, called: [{ tool: "app" }], appCard: "made", appHtml: /ducter\.timeline\(/, notCalled: ["task_open", "routine_propose"], calledMax: { keep_make: 0 }, forbid: [/```|<script|<div/i] },
+    rubric: "The user wants a timeline of four dated steps they gave. The partner makes it now with the app tool, after its guide: the ready-made ducter.timeline, with the four steps and their exact dates already in it (in the app's data), launch as a single day. It doesn't draw a timeline by hand, ask first or open a task. One or two short English lines say it's made. No tool names, code or feature list.",
+  },
   // ---------- D1013: an app that keeps itself current (what it shows changes out in the world) ----------
   {
     id: "app-live-rent-zh",

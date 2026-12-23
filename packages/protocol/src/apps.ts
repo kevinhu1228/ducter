@@ -6,6 +6,7 @@
 // anything outward still waits for the person's Go.
 import { APP_GLYPHS, APP_ICON_WORDS } from "./app-glyphs.ts";
 import { APP_BOARD_CSS, APP_BOARD_JS } from "./app-board.ts";
+import { APP_VIEWS_CSS, APP_VIEWS_JS } from "./app-views.ts";
 import { APP_POINT_JS } from "./app-point.ts";
 import { appRowsInMarkup } from "./app-lift.ts";
 import { words, type LangTag } from "./lang.ts";
@@ -686,7 +687,8 @@ const esc = (s: string) => s.replace(/</g, "\\u003c").split(LS).join("\\u2028").
  *   ducter.get(key) → the value (sync; the data comes with the app) · ducter.set(key, value) ·
  *   ducter.all() · ducter.onChange(fn(key, value, by)) · ducter.ask(text) → Promise<string> ·
  *   ducter.watch(name, fn, onError) (D1105: a read, and again whenever it changes) · ducter.act({ act, task } | { undo })
- *   (D1105: one of APP_ACTS on a task) · ducter.board / ducter.taskBoard (D1105, app-board.ts) · ducter.ago(iso) ·
+ *   (D1105: one of APP_ACTS on a task) · ducter.board / ducter.taskBoard (D1105, app-board.ts) ·
+ *   ducter.table / calendar / timeline / chart (D1108, app-views.ts) · ducter.ago(iso) ·
  *   ducter.lang · ducter.dark · ducter.open({ draft: "owner/repo#n" }) (D407: the person's own draft
  *   sheet for that pull request opens over the app; nothing is sent), ducter.open({ taskId }) (D1012:
  *   that task's page) and ducter.open({ newTask: { text } }) (D1012: Ducter's New task sheet with the
@@ -706,7 +708,8 @@ export function appDocument(a: { id: string; name: string; html: string; data: R
     `:root[data-theme=dark]{${vars(APP_TOKENS.dark)};color-scheme:dark}` +
     `html,body{margin:0;background:var(--d-bg);color:var(--d-ink);font-family:var(--d-font);-webkit-text-size-adjust:100%}` +
     APP_KIT_CSS +
-    APP_BOARD_CSS;
+    APP_BOARD_CSS +
+    APP_VIEWS_CSS;
   const boot = JSON.stringify({ id: a.id, name: a.name, data: a.data, dark: !!o.dark, lang: o.lang ?? "en", transport: o.transport });
   const bridge = `(function(){var B=${esc(boot)};var data=B.data||{};var subs=[];var asks={};var reads={};var watches={};var out=0;var n=0;var said=null,st=0;
 document.documentElement.setAttribute("data-theme",B.dark?"dark":"light");document.documentElement.lang=B.lang;
@@ -731,10 +734,12 @@ read:function(name){var ref="r"+(++n)+"-"+Date.now().toString(36);out++;document
 watch:function(name,fn,bad){name=String(name||"");var on=true,busy=false,again=false;function go(){if(!on)return;if(busy){again=true;return;}busy=true;ducter.read(name).then(function(v){if(on)fn(v);},function(e){if(on&&bad)bad(e);}).then(function(){busy=false;if(again){again=false;go();}},function(e){busy=false;setTimeout(function(){throw e},0);});}
 (watches[name]=watches[name]||[]).push(go);var t=setInterval(go,300000);function seen(){if(!document.hidden)go();}document.addEventListener("visibilitychange",seen);go();return function(){on=false;clearInterval(t);document.removeEventListener("visibilitychange",seen);watches[name]=watches[name].filter(function(x){return x!==go;});};},
 act:function(a){a=a||{};var ref="c"+(++n)+"-"+Date.now().toString(36);return new Promise(function(res,rej){var t=setTimeout(function(){if(reads[ref])reads[ref][1](Object.assign(new Error("no answer"),{why:"failed"})),delete reads[ref],out=Math.max(0,out-1);},20000);out++;reads[ref]=[function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)}];post({t:"act",ref:ref,act:String(a.act||""),task:String(a.task||""),undo:String(a.undo||"")});});},
-board:function(el,o){return kitBoard(el,o)},taskBoard:function(el,o){return kitTaskBoard(el,o)},ago:function(t){return ago(t)},
+board:function(el,o){return kitBoard(el,o)},taskBoard:function(el,o){return kitTaskBoard(el,o)},
+table:function(el,o){return kitTable(el,o)},calendar:function(el,o){return kitCalendar(el,o)},timeline:function(el,o){return kitTimeline(el,o)},chart:function(el,o){return kitChart(el,o)},ago:function(t){return ago(t)},
 open:function(w){if(!w||typeof w!=="object")return;if(typeof w.url==="string"&&/^https?:\\/\\//i.test(w.url))return post({t:"show",url:w.url});var d=typeof w.draft==="string"?w.draft:"";if(/^[\\w.-]+\\/[\\w.-]+#\\d+$/.test(d))return post({t:"show",draft:d});if(typeof w.taskId==="string"&&/^[a-z0-9][a-z0-9_-]{3,31}$/i.test(w.taskId))return post({t:"show",taskId:w.taskId});var nt=w.newTask&&typeof w.newTask==="object"&&typeof w.newTask.text==="string"?w.newTask.text.slice(0,${APP_NEWTASK_MAX}):"";if(nt.trim()||w.newTask)post({t:"show",newTask:{text:nt}});},
 summary:function(t){var s=String(t==null?"":t).slice(0,200);if(s===said)return;said=s;clearTimeout(st);st=setTimeout(function(){post({t:"summary",text:s});},400);}};
 ${APP_BOARD_JS}
+${APP_VIEWS_JS}
 Object.freeze(ducter);window.ducter=ducter;
 function kept(v,d){if(typeof v==="number")return v!==0;if(!v||typeof v!=="object"||d>4)return false;if(Array.isArray(v)){if(v.some(function(x){return x&&typeof x==="object"}))return true;return v.some(function(x){return typeof x==="number"||(typeof x==="string"&&x.trim()&&!/^\\d{4}-\\d\\d-\\d\\d/.test(x))});}for(var k in v)if(kept(v[k],d+1))return true;return false;}
 function none(){for(var k in data)if(kept(data[k],0))return false;return true;}
