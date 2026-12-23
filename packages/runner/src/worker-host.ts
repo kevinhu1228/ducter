@@ -39,6 +39,10 @@ export interface WorkerHostOptions {
   /** The main's http(s) base as this worker reaches it, e.g. https://ducter.example.com */
   mainBase: string;
   deviceToken: string;
+  /** D1100: the address here where a session's agent reaches Ducter's tools (tools-door.ts); absent, the home's own. */
+  toolsBase?: string;
+  /** D1100: the last number of a session's journal here, while it is kept (session-link.ts). */
+  journalLast?(key: string): number | undefined;
   send(frame: object): void;
   gh?: string;
   /** D197 test seam: how folderInfo runs git here. */
@@ -78,6 +82,9 @@ export interface WorkerHost {
   handle(frame: { t: string; id?: number | string; op?: string; args?: any }): Promise<void>;
   /** The socket to the main is gone: close every session (the main resumes them by id later). */
   closeAll(): Promise<void>;
+  /** D1100: the home stayed away: the sessions doing nothing close (their end is said); how many. */
+  closeIdle(): Promise<number>;
+  closeOne(key: string): Promise<void>;
   sessions(): number;
   /** D293: the keys of the sessions it holds (said in the hello after a drop, so the home reattaches them). */
   held(): string[];
@@ -93,7 +100,7 @@ export interface WorkerHost {
 const CRITICAL_OPS = new Set(["merge", "archive", "folderUndo", "folderKeep"]);
 
 /** Main's loopback MCP URL → the main's address as seen from here, plus the device token. */
-export function rewriteMcp(spec: SessionSpec, mainBase: string, deviceToken: string): SessionSpec {
+export function rewriteMcp(spec: SessionSpec, mainBase: string, deviceToken: string, toolsBase?: string): SessionSpec {
   const base = mainBase.replace(/\/+$/, "");
   // D393: Mem carried from the home: its relay and its plugin's copy, on the main's address. They
   // carry their own per-task key (never the device token: a sandbox here must not hold that).
@@ -119,6 +126,7 @@ export function rewriteMcp(spec: SessionSpec, mainBase: string, deviceToken: str
         return m;
       }
       if (!/^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname)) return m;
+      if (toolsBase) return { ...m, url: toolsBase + u.pathname + u.search };
       return { ...m, url: base + u.pathname + u.search, headers: { ...m.headers, "X-Ducter-Device": deviceToken } };
     }),
   };
@@ -229,7 +237,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     provision: (a) => provisionPlace(a.resolved),
     async start(a) {
       // D539: the keys this task holds here go into its environment here; the home never sent a value.
-      const spec = rewriteMcp(a.spec, o.mainBase, o.deviceToken);
+      const spec = rewriteMcp(a.spec, o.mainBase, o.deviceToken, o.toolsBase);
       // D994: what this start did and how long each step took, in this computer's log and
       // back to the home with the answer (research/316: a 9-minute resume said nothing anywhere).
       const t0 = now();
@@ -257,6 +265,16 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       // Answer first, then stream: the main registers its listener when the answer lands.
       setTimeout(() => void pump(a.key, s), 0);
       return { sessionId: idOf(s), canSteer: s.canSteer, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(asks ? { asks: true } : {}), ...(steps.length ? { steps } : {}) };
+    },
+    // D1100: a session the home knows from before it restarted: what it is now, or null when it is gone.
+    // One that ended while nobody listened still has its last words in the journal.
+    async attach(a) {
+      const key = String(a.key ?? "");
+      const s = sessions.get(key);
+      const last = o.journalLast?.(key);
+      if (!s) return last ? { canSteer: false, busy: false, last } : null;
+      const asks = "onPermission" in s;
+      return { sessionId: idOf(s), canSteer: s.canSteer, busy: busyOf(s), last: last ?? 0, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(asks ? { asks: true } : {}) };
     },
     async send(a) {
       const s = need(a.key);
@@ -459,6 +477,14 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       const all = [...sessions.values()];
       sessions.clear();
       await Promise.all(all.map((s) => s.close().catch(() => {})));
+    },
+    async closeIdle() {
+      const idle = [...sessions].filter(([, s]) => !busyOf(s) && !(s as { backgroundLive?(): number }).backgroundLive?.());
+      await Promise.all(idle.map(([, s]) => s.close().catch(() => {})));
+      return idle.length;
+    },
+    async closeOne(key) {
+      await sessions.get(key)?.close().catch(() => {});
     },
     sessions: () => sessions.size,
     held: () => [...sessions.keys()],

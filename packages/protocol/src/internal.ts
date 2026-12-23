@@ -63,6 +63,30 @@ export interface LogStore {
    * forgotten when the person removes that source.
    */
   forgetIn?(seq: number, body: LogEvent["body"]): void;
+  /** D1100: which session each task has on another computer, and how far the Log got in it. */
+  sessionLinks?: SessionLinks;
+}
+
+/** D1100 (design/link.md): one task's session on another computer, as the home knows it. */
+export interface SessionLinkRow {
+  taskId: string;
+  /** The computer's device id. */
+  device: string;
+  /** The session's key on the link. */
+  key: string;
+  /** The last of its frames the Log holds. */
+  n: number;
+  /** What the runner must remember of the turn under way (its own shape). */
+  state?: unknown;
+}
+
+export interface SessionLinks {
+  get(taskId: string): SessionLinkRow | undefined;
+  put(row: SessionLinkRow): void;
+  /** Runs fn (which writes to the Log) and moves the session on, both or neither. */
+  advance(taskId: string, key: string, n: number, state: () => unknown, fn?: () => void): void;
+  /** Only when the task still has this session. */
+  drop(taskId: string, key: string): void;
 }
 
 // ---------- the main AI's spine (design/memory.md) ----------
@@ -937,8 +961,9 @@ export interface SettingsApi {
 
 /** One frame the worker sends up about a remote harness session. */
 export type WorkerSessionFrame =
-  | { t: "ev"; key: string; ev: HarnessEvent; busy: boolean; sessionId?: string }
-  | { t: "end"; key: string; error?: string; offline?: boolean }
+  // D1100: `n` numbers a session's frames (1, 2, 3 …); absent from a computer before it.
+  | { t: "ev"; key: string; ev: HarnessEvent; busy: boolean; sessionId?: string; n?: number }
+  | { t: "end"; key: string; error?: string; offline?: boolean; n?: number }
   // D293: the worker's socket dropped and the worker keeps the session for a grace (away), or it
   // came back within it and still has the session (back). Made by the home; never on the wire.
   | { t: "away"; key: string }
@@ -948,7 +973,7 @@ export type WorkerSessionFrame =
   | { t: "cdp"; key: string; msg?: { method: string; params?: unknown; sessionId?: string }; closed?: boolean }
   // D772: an ACP agent there asked for permission (issue #343): held for the person on the
   // home like any other; the person's words go back down as the session's next `send`.
-  | { t: "perm"; key: string; p: import("./acp.ts").AcpPermission };
+  | { t: "perm"; key: string; p: import("./acp.ts").AcpPermission; n?: number };
 
 export interface WorkerInfo {
   id: string; // device id
@@ -975,7 +1000,11 @@ export interface WorkerLink {
   /** One request; rejects with a WorkerOfflineError when the worker is (or goes) away. */
   call<T = unknown>(op: string, args: unknown, timeoutMs?: number): Promise<T>;
   /** Frames for one remote session; an `end` with offline:true arrives when the socket drops. */
-  onSession(key: string, fn: (f: WorkerSessionFrame) => void): () => void;
+  onSession(key: string, fn: (f: WorkerSessionFrame) => void, from?: number): () => void;
+  /** D1100: it keeps a numbered journal of its sessions (false: one from before). */
+  numbered?(): boolean;
+  /** D1100: the home has written down everything up to `n` of that session. */
+  ack?(key: string, n: number): void;
   /** Runs fn each time the worker (re)connects and says hello. */
   onOnline(fn: () => void): () => void;
 }
@@ -1113,6 +1142,8 @@ export interface HarnessEvent {
   limits?: Pick<AccountUsage, "windows" | "limited" | "plan">;
   turnEnd?: boolean;
   raw?: unknown;
+  /** D1100: its number in its session's journal (a session on another computer). */
+  at?: number;
 }
 
 /** D206: one picture handed to an agent with its input: a file on the home. */
@@ -1155,6 +1186,10 @@ export interface HarnessSession {
   /** D782: the slash commands a session announced itself when it started (Claude Code's
    *  system/init `slash_commands`, names only), undefined until it has. Not ACP's (that is `commands`). */
   announced?(): NativeEntry[] | undefined;
+  /** D1100: its key on the link, when its computer keeps a numbered journal for it. */
+  linkKey?: string;
+  /** D1100: everything up to this number is in the Log. */
+  took?(n: number): void;
   /** D994: how long each step of this session's start took, in order (where it started:
    *  the home's own runtime, or a worker's, said back with its answer). Absent from an older worker. */
   openSteps?: OpenStep[];
@@ -1180,6 +1215,9 @@ export const stepsText = (steps: OpenStep[]): string => steps.map((s) => `${s.st
 
 export interface HarnessPort {
   start(spec: SessionSpec): Promise<HarnessSession>;
+  /** D1100: a session still kept on that computer, taken up after number `n`; undefined when it is gone.
+   *  `more`: it said things after n that are still to come. */
+  attach?(key: string, n: number): Promise<{ session: HarnessSession; more: boolean } | undefined>;
   available(): Promise<{ harness: string; installed: boolean; loggedIn: boolean; models?: string[] }[]>;
   /** D202: the models this account offers here now (the agent's own list, token-free), or
    *  undefined when it can't say (not installed, signed out, no listing). Never throws. */

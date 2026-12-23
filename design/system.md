@@ -989,7 +989,7 @@ the worker only holds the place (disk, checkouts, worktrees) and runs the harnes
     (OAR). Session events stream back up as frames and land in the main's Log like local ones.
   - Steer, send, interrupt, close and merge go back down the same way.
   - The task's MCP config points at the main's loopback `/mcp`; the worker rewrites it to the
-    main's address and adds its device token. The main's gate accepts a worker token only on
+    main's address and adds its device token (D1100: to its own local door, which adds it). The main's gate accepts a worker token only on
     `/mcp` (beside the task's HMAC role token) and `/worker`.
   - The worker's cwd is recorded in the task's `session started` event, so a restarted main
     resumes the right session on the right disk.
@@ -1014,6 +1014,11 @@ the worker only holds the place (disk, checkouts, worktrees) and runs the harnes
 - **An orphan close reaches the worker (D994).** The home's close of a session nobody
   listens for (D778, id `orphan:<key>`) is answered; a worker before it dropped any request whose
   id wasn't a number, so that session ran on.
+- **Sessions outlive a cut and a home's restart (D1100, `link.md`).** What a session says is numbered
+  and kept in the worker's `link.db` until the home's Log has it; a request with an effect is asked
+  again under its id; the agents reach `/mcp` through a door on their own computer; a restarted home
+  attaches from the number in `session_links`. Both sides say `link: 2`; with an older one, what
+  follows here is how it goes.
 - **A blip keeps the session (D293).** A worker holds its sessions for 2 minutes after its socket
   drops, keeping what they say; its next hello names the sessions it still has (`held`), the home
   (which held them 2 min 15 s, `away` frames to the runner) reattaches those and ends the rest,

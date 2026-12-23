@@ -3,7 +3,7 @@
 //
 // User message lines (one command per line, every [user] line of a turn is handled):
 //   #soak chat <tok>                          -> the partner says "ok <tok>"
-//   #soak task <tok> [ask] [block] [fail] [commit] [nodone] [slow=<s>] [dev=<worker>] [/abs/repo]
+//   #soak task <tok> [ask] [block] [fail] [commit] [nodone] [slow=<s>] [count=<n> every=<ms>] [dev=<worker>] [/abs/repo]
 //                                             -> task_open "soak <tok>" (brief = the line)
 //   #soak wait <tok> sec=<n>                  -> wait_until now+n, reason "soak-wait <tok>"
 //   #soak ask <tok> min=<m>                   -> ask "soak ask <tok>?" with a reversible Go default
@@ -26,6 +26,9 @@ export interface SoakTask {
   commit: boolean;
   nodone: boolean;
   slow: number;
+  /** D1100: that many numbered steps, one every `every` ms: what a cut may not lose or repeat. */
+  count: number;
+  every: number;
   dev?: string;
 }
 
@@ -42,6 +45,8 @@ export function parseSoakTask(text: string): SoakTask | undefined {
     commit: has("commit"),
     nodone: has("nodone"),
     slow: Number(rest.match(/slow=(\d+(?:\.\d+)?)/)?.[1] ?? 1),
+    count: Number(rest.match(/count=(\d+)/)?.[1] ?? 0),
+    every: Number(rest.match(/every=(\d+)/)?.[1] ?? 100),
     dev: rest.match(/dev=(\S+)/)?.[1],
   };
 }
@@ -74,6 +79,10 @@ export async function soakTaskTurn(t: ScriptedTurn, mcp: Mcp | undefined, callTo
       const c = await git(cwd, ["commit", "-q", "-m", `soak ${s.tok}`]);
       if (c.ok) sha = (await git(cwd, ["rev-parse", "HEAD"])).out;
     }
+  }
+  for (let i = 1; i <= s.count && !t.signal.aborted; i++) {
+    await t.tool("Bash", JSON.stringify({ command: `echo ${s.tok} step ${i}` }), () => `${s.tok} step ${i}`);
+    await sleep(t, s.every);
   }
   await t.tool("Bash", JSON.stringify({ command: `sleep ${s.slow}` }), () => "slept");
   await sleep(t, s.slow * 1000);

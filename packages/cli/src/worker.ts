@@ -3,6 +3,7 @@
 // alias for the address). It dials OUT (no inbound port here), says which harnesses it has, and stays
 // connected. The main places tasks here over that socket; @ducter/runner's worker host runs
 // them on this disk with this machine's harnesses (design/system.md "Workers").
+import { openLinkStore, type LinkStore } from "@ducter/protocol/src/link-store.ts";
 import { startMemoryWatch } from "@ducter/core/src/memory-watch.ts";
 import { refreshOnStart } from "@ducter/core/src/unit-refresh.ts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -90,7 +91,27 @@ function save(file: string, s: WorkerSaved) {
 }
 
 /** The four first-wave harnesses on this machine (D85), as the main's Your devices shows them. */
-async function probeHarnesses(_t: T, dataDir: string, setup?: AgentSetup) {
+type AgentRow = { id: string; installed: boolean; loggedIn: boolean; version?: string; how?: string; account?: string; [k: string]: unknown };
+
+/** D1100: the last probe's answer, kept beside worker.json. Nothing secret: what the hello says. */
+const agentsSeenFile = (dataDir: string) => join(dataDir, "agents-seen.json");
+export function agentsSeen(dataDir: string): AgentRow[] | undefined {
+  try {
+    const rows = JSON.parse(readFileSync(agentsSeenFile(dataDir), "utf8")).rows;
+    return Array.isArray(rows) && rows.length && rows.every((r) => typeof r?.id === "string") ? rows : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function keepAgentsSeen(dataDir: string, rows: AgentRow[]) {
+  try {
+    writeFileSync(agentsSeenFile(dataDir), JSON.stringify({ rows }), { mode: 0o600 });
+  } catch {
+    /* the next start asks them first, as before */
+  }
+}
+
+async function probeHarnesses(_t: T, dataDir: string, setup?: AgentSetup): Promise<AgentRow[]> {
   const host = realHost();
   // D363: the person's own agent folders and Ducter's tools folder, looked at again each time (an
   // nvm node installed since shows up without a restart).
@@ -107,6 +128,8 @@ async function probeHarnesses(_t: T, dataDir: string, setup?: AgentSetup) {
   // D156: each agent's version and how it was installed ride along; the main reads its latest.
   // D503: whose account it is, as a fingerprint, so the main can tell one limit from two.
   const rows = found.map((h) => ({ id: h.harness, installed: h.installed, loggedIn: h.loggedIn, ...(h.version ? { version: h.version } : {}), ...(h.how ? { how: h.how } : {}), ...(h.account ? { account: h.account } : {}), ...(h.trouble ? { trouble: h.trouble } : {}), ...(h.acp ? { acp: true as const, ...(h.name ? { name: h.name } : {}) } : {}) }));
+  // Before decorate: a sign-in under way is this process's, not the next one's.
+  keepAgentsSeen(dataDir, rows);
   return setup ? setup.decorate(rows) : rows;
 }
 
@@ -339,7 +362,9 @@ export async function cmdWorker(o: {
       const f = ducterFolder({ dataDir: o.dataDir });
       return { path: f.path, why: f.why };
     })(),
-    harnesses: (rows = await probeHarnesses(t, o.dataDir, setup)),
+    // D1100: the agents as this computer last saw them, so a restart (every update is one) dials at
+    // once: asking each agent takes 10 to 25 s, and the welcome asks them all again anyway.
+    harnesses: (rows = agentsSeen(o.dataDir) ?? (await probeHarnesses(t, o.dataDir, setup))),
     // D148: how this computer updates, and how its last update went (once, after its restart).
     how: updateHow({ compiled: isCompiled(), platform: platform(), execPath: process.execPath }),
     // D187: a Mac's worker asks its app to update (the phone's 更新 reaches it).
@@ -388,11 +413,17 @@ export async function cmdWorker(o: {
   refreshOnStart(dataDir);
   // D539: the keys Ducter keeps on this computer for its tasks here (copied with the person's Go).
   const keptKeys = runnerMod.createKeyShelf({ dataDir });
+  // D1100 (design/link.md): what sessions here say, numbered and kept until the home has it, and the
+  // home's requests by their id. The agents here reach Ducter's tools through this computer.
+  const linkStore = openLinkStore(join(dataDir, "link.db"));
+  const door = runnerMod.openToolsDoor({ home: () => s.url, deviceToken: () => s.token });
   const makeHost = (send: (f: object) => void) => {
     sendUp = send;
     // D293: one host for the life of this process; its sessions outlive a dropped socket for the
     // grace. mainBase follows the way in use, for the sessions started after a switch.
-    const host = runnerMod.createWorkerHost({ dataDir, harness, log: (line) => console.log(style.dim(line)), get mainBase() { return s.url; }, deviceToken: s.token, send, keys: keptKeys, browser: { ducter: browse.ducter }, extraOps: { ...browse.ops, ...records.ops, ...handoverOps, mem_plugins: async () => (await inspectMemPlugins(nmemInspectExec(process.env))) ?? null, mem_connect: (a: { harnesses?: unknown }) => mem.connectTools(Array.isArray(a?.harnesses) ? a.harnesses.filter((x): x is string => typeof x === "string") : []), mem_plugin_update: async (a: { harness?: unknown }) => (typeof a?.harness === "string" ? ((await runMemPluginUpdate(a.harness, realMemUpdateSys(dataDir))) ?? null) : null), acp: async (a: { op?: { t?: unknown } }) => (a?.op && ACP_OPS.has(String(a.op.t)) ? acpOp(acpAgents, a.op as AcpOp, { which: (c) => whichNow(c) }) : null) }, abilities: browse });
+    const host = runnerMod.createWorkerHost({ dataDir, harness, log: (line) => console.log(style.dim(line)), get mainBase() { return s.url; }, deviceToken: s.token, toolsBase: door.base, journalLast: (key) => linkStore.journal.last(key) || undefined, send, keys: keptKeys, browser: { ducter: browse.ducter }, extraOps: { ...browse.ops, ...records.ops, ...handoverOps, mem_plugins: async () => (await inspectMemPlugins(nmemInspectExec(process.env))) ?? null, mem_connect: (a: { harnesses?: unknown }) => mem.connectTools(Array.isArray(a?.harnesses) ? a.harnesses.filter((x): x is string => typeof x === "string") : []), mem_plugin_update: async (a: { harness?: unknown }) => (typeof a?.harness === "string" ? ((await runMemPluginUpdate(a.harness, realMemUpdateSys(dataDir))) ?? null) : null), acp: async (a: { op?: { t?: unknown } }) => (a?.op && ACP_OPS.has(String(a.op.t)) ? acpOp(acpAgents, a.op as AcpOp, { which: (c) => whichNow(c) }) : null) }, abilities: browse });
+    const closeIdle = host.closeIdle;
+    host.closeIdle = async () => (await browse.stopAll().catch(() => {}), closeIdle());
     // Nobody to drive Ducter's browser here once the socket is gone: quit it (sign-ins saved).
     const closeAll = host.closeAll;
     host.closeAll = async () => {
@@ -428,7 +459,7 @@ export async function cmdWorker(o: {
     } else return up({ t: "res", id: f.id, ok: false, error: `unknown action ${a.action}` });
     up({ t: "res", id: f.id, ok: true, result: { ok: true } });
   };
-  const code = await stayConnected(s, hello, t, style, makeHost, updater, agentUpdater, file, onSetup, () => {
+  const code = await stayConnected(s, hello, t, style, makeHost, linkStore, updater, agentUpdater, file, onSetup, () => {
     // Reached the main: a restart after an update is healthy now (update.ts waitHealthy).
     writeAlive(dataDir, pkg.version);
     // D690 (#280): if the Windows helper was cut off with the old instance, this process is the
@@ -508,6 +539,7 @@ async function stayConnected(
   t: T,
   style: Style,
   makeHost: (send: (f: object) => void) => runnerMod.WorkerHost,
+  linkStore: LinkStore,
   updater: WorkerUpdater | undefined,
   agentUpdater: ReturnType<typeof createWorkerAgentUpdater> | undefined,
   file: string,
@@ -525,7 +557,13 @@ async function stayConnected(
   let current: WebSocket | undefined;
   const hold = createHold({ clock: realClock, expire: () => host.closeAll() });
   // Nobody to report to past the grace: stop the sessions; the main resumes them by id when we're back.
-  const host = makeHost((f) => hold.send(f));
+  // D1100: a home that numbers sessions gets them from the journal, however long it was away; the
+  // hold above stays for a home from before it, and for Ducter's own browser driven from the home.
+  let numbered = false;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const link = runnerMod.createSessionLink({ store: linkStore, overflow: (key) => void host.closeOne(key), log: (line) => console.log(style.dim(line)) });
+  const ofSession = (f: object) => ["ev", "end", "perm"].includes((f as { t?: string }).t ?? "");
+  const host = makeHost((f) => (numbered && (ofSession(f) || typeof (f as { id?: unknown }).id === "string") ? link.say(f) : hold.send(f)));
   const keeper = createKeeper({ ways: () => s.ways ?? [], current: () => s.url, probe: (u) => (s.fp ? proveHome(s.fp)(u) : Promise.resolve(false)) });
   let keepTimer: ReturnType<typeof setInterval> | undefined;
   const persist = () => {
@@ -571,12 +609,21 @@ async function stayConnected(
       });
       ws.onopen = () => {
         opened();
-        ws.send(JSON.stringify({ ...hello, held: hold.held(host.held()) }));
+        ws.send(JSON.stringify({ ...hello, link: runnerMod.LINK, held: link.held(hold.held(host.held())) }));
         pinger.start();
       };
       ws.onmessage = (m) => {
         pinger.heard();
         const f = JSON.parse(String(m.data));
+        if (link.heard(f)) return;
+        // D1100: any request goes through the ledger, whoever does it, and answers through it.
+        if (f.t === "req" && numbered) return void link.request(f, async (r) => serve(r, (x) => link.say(x)));
+        if (f.t === "req") return serve(f, up);
+        // D293: the home's ways changed (a domain added, the tunnel turned off).
+        if (f.t === "ways" && Array.isArray(f.ways)) return void ((s.ways = f.ways), persist());
+        if (f.t === "welcome") return welcome(f);
+      };
+      const serve = (f: any, up: (x: object) => void): void | Promise<void> => {
         // D148: the update op runs beside the host; it reports over whichever socket is up.
         if (f.t === "req" && f.op === "update" && updater) return void updater.handle(f, up, host);
         // D156: updating one of this machine's AI agents, the same way.
@@ -586,34 +633,36 @@ async function stayConnected(
         // D363: putting an agent here, signing it in, looking again.
         // D366: Nowledge Mem on this computer for tasks (its command line, its sign-in), the same way.
         if (f.t === "req" && (f.op === "agent_setup" || f.op === "mem_setup") && onSetup) return void onSetup(f, up).catch((e) => up({ t: "res", id: f.id, ok: false, error: String(e) }));
-        if (f.t === "req") return void host.handle(f);
-        // D293: the home's ways changed (a domain added, the tunnel turned off).
-        if (f.t === "ways" && Array.isArray(f.ways)) return void ((s.ways = f.ways), persist());
-        if (f.t === "welcome") {
-          backoff = 1000;
-          outage.up();
-          if (Array.isArray(f.ways)) s.ways = f.ways;
-          if (!s.fp && typeof f.fp === "string") s.fp = f.fp;
-          if (Array.isArray(f.ways) || f.fp) persist();
-          hold.up(up);
-          updater?.attach(up);
-          agentUpdater?.attach(up);
-          onWelcome?.();
-          if (!announced) console.log(`  ${style.ok("●")} ${t("worker.connected", { url: s.url, name: s.name })}`);
-          announced = true;
-          clearInterval(keepTimer);
-          keepTimer = setInterval(async () => {
-            const next = await keeper.tick().catch(() => undefined);
-            if (!next || current !== ws || normalizeBase(next) === normalizeBase(s.url)) return;
-            console.log(style.dim(t("worker.moved", { url: next })));
-            s.url = next;
-            persist();
-            switching = true;
-            ours = "moving to another way to the home";
-            ws.close(4000, "another way");
-          }, 30_000);
-          (keepTimer as any).unref?.();
-        }
+        return host.handle(f);
+      };
+      const welcome = (f: any) => {
+        backoff = 1000;
+        outage.up();
+        if (Array.isArray(f.ways)) s.ways = f.ways;
+        if (!s.fp && typeof f.fp === "string") s.fp = f.fp;
+        if (Array.isArray(f.ways) || f.fp) persist();
+        numbered = f.link === runnerMod.LINK;
+        clearTimeout(idleTimer);
+        idleTimer = undefined;
+        if (numbered) link.up(up);
+        hold.up(up);
+        updater?.attach(up);
+        agentUpdater?.attach(up);
+        onWelcome?.();
+        if (!announced) console.log(`  ${style.ok("●")} ${t("worker.connected", { url: s.url, name: s.name })}`);
+        announced = true;
+        clearInterval(keepTimer);
+        keepTimer = setInterval(async () => {
+          const next = await keeper.tick().catch(() => undefined);
+          if (!next || current !== ws || normalizeBase(next) === normalizeBase(s.url)) return;
+          console.log(style.dim(t("worker.moved", { url: next })));
+          s.url = next;
+          persist();
+          switching = true;
+          ours = "moving to another way to the home";
+          ws.close(4000, "another way");
+        }, 30_000);
+        (keepTimer as any).unref?.();
       };
       ws.onclose = async (e: { code?: number; reason?: string }) => {
         pinger.stop();
@@ -621,7 +670,14 @@ async function stayConnected(
         outage.closed(closeCause(e, ours));
         clearInterval(keepTimer);
         // D293: the sessions wait for the grace; past it, they close (the hold's expire).
-        hold.down(host.sessions());
+        link.down();
+        if (!numbered) hold.down(host.sessions());
+        else {
+          hold.down(0);
+          // Work in hand runs on until it is done; what does nothing closes when the home stays away.
+          idleTimer ??= setInterval(() => void host.closeIdle(), runnerMod.IDLE_AWAY_MS);
+          (idleTimer as any).unref?.();
+        }
         if (switching) return resolve("closed");
         // Was it the gate? A GET with the token answers 401 when the token is gone.
         try {
