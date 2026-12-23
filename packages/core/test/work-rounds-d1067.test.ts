@@ -10,7 +10,7 @@ import { FakeClock } from "../src/clock.ts";
 import { openLog } from "../src/log.ts";
 import { createMcpHub } from "../src/mcp.ts";
 import { createRegistry } from "../src/registry.ts";
-import { keepBriefAsk, keepEndAsk } from "../src/keeps.ts";
+import { keepBriefAsk, keepEndAsk, keepGoOnAsk } from "../src/keeps.ts";
 import { readsSites, SITES_BRIEF, WORK_ROUND } from "../src/routines.ts";
 import { createWork } from "../src/work.ts";
 import { openTask, tempDir, tick } from "./helpers.ts";
@@ -26,7 +26,7 @@ const flush = async () => {
 };
 const HOURLY: RoutineTrigger = { kind: "time", every: "hours", hours: 1, time: "10:00", zone: "world", tz: "Asia/Shanghai" };
 
-function setup(goal: string | undefined) {
+function setup(goal: string | undefined, o: { takesMs?: number; goOn?: (reports: string[]) => Promise<boolean>; asks?: boolean } = {}) {
   const t = tempDir();
   const clock = new FakeClock(Date.parse("2026-12-17T00:00:00Z"));
   const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default", clock });
@@ -44,13 +44,15 @@ function setup(goal: string | undefined) {
       briefs.push(input.brief);
       openTask(log, taskId, input.title);
       tasks.setState(taskId, "working", "hot");
-      done(taskId);
+      if (!o.takesMs) done(taskId);
+      else clock.setTimeout(() => done(taskId), o.takesMs);
       return tasks.get(taskId) as TaskCard;
     },
     async send(taskId: string, text: string) {
       sent.push({ taskId, text });
       tasks.setState(taskId, "working", "hot");
-      queueMicrotask(() => done(taskId));
+      if (!o.takesMs) queueMicrotask(() => done(taskId));
+      else clock.setTimeout(() => done(taskId), o.takesMs);
       return { delivered: "prompted" as const };
     },
     async interrupt() {},
@@ -58,6 +60,7 @@ function setup(goal: string | undefined) {
   const work = createWork({ log, tasks, mcp: createMcpHub({ secret: "s" }), runner: () => runner, clock, persona: "default", minEveryMs: 1000, restartLookMs: 10, defaultZone: "Asia/Shanghai" });
   tasks.setDecorator((x) => work.decorate(x));
   work.setKeepGoal(() => goal);
+  if (o.goOn) work.setKeepGoOn((_id, reports) => o.goOn!(reports));
   cleanups.push(() => {
     work.stop();
     log.close();
@@ -148,4 +151,77 @@ test("D1113: work with no testable end is still work; the rewrite sees rules sai
   let asked = "";
   await keepBriefAsk(async (p) => ((asked = p), { text: '{"brief":"x"}' }))({ title: "t", brief: "验证后开 PR", before: "a", said: "a", speaks: { before: "8 点", now: "8 点。先推 PR 再验收" }, lang: "zh" });
   expect(asked).toContain("<rules_now>8 点。先推 PR 再验收</rules_now>");
+});
+
+// D1115: hel, 2026-12-24. 27 drafts, an hourly clock, and each round did one item for 6 to 9 minutes and
+// waited for the next hour with a build running.
+const MIN = 60_000;
+async function minutes(h: { clock: FakeClock }, n: number) {
+  for (let i = 0; i < n; i += 5) {
+    h.clock.advance(5 * MIN);
+    for (let j = 0; j < 6; j++) await tick();
+  }
+}
+const roundsOf = (log: ReturnType<typeof setup>["log"]) => log.read({ kinds: ["routine_run"], limit: 500 }).map((e) => e.body as Bodies["routine_run"]).filter((r) => r.state === "started");
+
+test("D1115: a round that ends with work left goes on at once, in the same task; one that can't waits for the clock", async () => {
+  let left = 4;
+  const read: string[][] = [];
+  const h = setup("every assigned bug fixed and merged", { takesMs: 10 * MIN, goOn: async (reports) => (read.push(reports), --left > 0) });
+  await h.work.routines.make({ name: "维护", trigger: HOURLY, brief: "Fix the assigned bugs.", reports: "on_change", effect: "local" });
+  await flush();
+  for (let i = 0; i < 40 && !h.briefs.length; i++) await minutes(h, 5);
+  // The first round and the three it goes on with: 40 minutes, inside the one hour.
+  await minutes(h, 50);
+  expect(h.briefs).toHaveLength(1);
+  expect(h.sent).toHaveLength(3);
+  expect(new Set(h.sent.map((x) => x.taskId))).toEqual(new Set(["wr_1"]));
+  expect(h.sent[0]!.text).toContain("go on now");
+  expect(h.sent[0]!.text).not.toContain("Next round (scheduled");
+  expect(read).toHaveLength(4);
+  expect(read.at(-1)!.length).toBe(3);
+  // Nothing left it can move: the clock starts the next one.
+  await minutes(h, 15);
+  expect(h.sent).toHaveLength(4);
+  expect(h.sent.at(-1)!.text).toContain("Next round (scheduled");
+});
+
+test("D1115: no answer, a round with nothing done, no goal, or a rhythm the person set from a round's end: the clock alone", async () => {
+  const yes = async () => true;
+  const cases: [string, string | undefined, Parameters<typeof setup>[1], RoutineTrigger][] = [
+    ["no answer", "all fixed", { takesMs: 10 * MIN, goOn: async () => Promise.reject(new Error("no answer")) }, HOURLY],
+    ["too short", "all fixed", { takesMs: MIN, goOn: yes }, HOURLY],
+    ["no goal", undefined, { takesMs: 10 * MIN, goOn: yes }, HOURLY],
+    ["their own gap", "all fixed", { takesMs: 10 * MIN, goOn: yes }, { ...HOURLY, after: true } as RoutineTrigger],
+  ];
+  for (const [name, goal, o, trigger] of cases) {
+    const h = setup(goal, o);
+    await h.work.routines.make({ name: "维护", trigger, brief: "Fix.", reports: "on_change", effect: "local" });
+    await flush();
+    for (let i = 0; i < 40 && !roundsOf(h.log).length; i++) await minutes(h, 5);
+    await minutes(h, 45);
+    expect([name, roundsOf(h.log).length]).toEqual([name, 1]);
+  }
+});
+
+test("D1115: paused while it was being read stays paused", async () => {
+  let answer: (v: boolean) => void = () => {};
+  const h = setup("all fixed", { takesMs: 10 * MIN, goOn: () => new Promise((r) => (answer = r)) });
+  const v = (await h.work.routines.make({ name: "维护", trigger: HOURLY, brief: "Fix.", reports: "on_change", effect: "local" })) as { routineId: string };
+  await flush();
+  for (let i = 0; i < 40 && !roundsOf(h.log).length; i++) await minutes(h, 5);
+  await minutes(h, 12);
+  h.work.routines.pause(v.routineId, "user");
+  answer(true);
+  await minutes(h, 90);
+  expect(roundsOf(h.log)).toHaveLength(1);
+});
+
+test("D1115: the reading answers yes or no, or nothing", async () => {
+  const w = { title: "维护", said: "分给我的都修好", work: "都修好并合并", reports: ["a", "b"] };
+  let asked = "";
+  expect(await keepGoOnAsk(async (p) => ((asked = p), { text: 'ok {"goOn":true}' }))(w)).toBe(true);
+  expect(asked).toContain("<report>b</report>");
+  expect(await keepGoOnAsk(async () => ({ text: '{"goOn":false}' }))(w)).toBe(false);
+  await expect(keepGoOnAsk(async () => ({ text: '{"goOn":"yes"}' }))(w)).rejects.toThrow("no answer");
 });

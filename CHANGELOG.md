@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.266 - 2026-12-24
+
+<!-- whats-new
+zh: Auto 手上还有能做的，就接着做，不再等下一个整点
+en: Autos keep working while something can move, not once an hour
+-->
+
+**Autos**
+- An Auto that works through a list, such as the issues assigned to you, now goes straight on to the next item while there is something it can do. Before, it could do one item, stop with a build still running, and wait for its next scheduled time.
+- When everything left waits on something else, it stops until its next time. It still stops when it has a question for you, and at its monthly limit.
+- Its reports start with how many items are finished and how many are left.
+
 ## 0.1.265 - 2026-12-23
 
 <!-- whats-new

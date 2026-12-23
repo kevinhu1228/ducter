@@ -77,6 +77,8 @@ const NOT_READY_MS = 10_000;
 export const CLOSE_WAIT_MS = 2 * MIN;
 /** D805: how often an active time routine with no timer is found and armed again. */
 export const GUARD_MS = 10 * MIN;
+/** D1115: a round this short did no work to go on with: the next one waits for the clock. */
+export const GO_ON_MIN_MS = 2 * MIN;
 
 /**
  * D245: whether a failure is an account error: an AI agent or an app signed out, a key refused, or
@@ -108,14 +110,19 @@ export const ASK_NOT_PAUSE =
  * row picked #11961. The round line told it to end with a report, "No change" when nothing changed.
  */
 export const WORK_ROUND =
-  "This is one round of work toward the goal the user set (below); Ducter's clock only checks that the work goes on. Finish before you start: first what is already open (an open or draft pull request, a local fix), then one new item at a time, carried to its end (merged and closed, or what the user calls done) before the next. A local commit or a draft is never an end: do its next step now, or name what it waits for. When one is blocked on something you can't change now (a device, a sign-in, someone else's review, a release), note what it waits for and move on to the next item you can advance, in this same round. Items that only lack the same end-to-end check (one device, one test build) may be collected and checked together. The user's own words on order or what may wait win over this. End the round only when every item you can still advance has moved to its next state or waits on a named condition, or the goal is met. Re-checking is not progress: report done naming, item by item, what moved and to what (a fix, a test, a verification, a pull request) and what each blocked one waits for. Never wait_for or re-arm a timer for a next round yourself.";
+  "This is one round of work toward the goal the user set (below); Ducter's clock only checks that the work goes on. Finish before you start: first what is already open (an open or draft pull request, a local fix), then one new item at a time, carried to its end (merged and closed, or what the user calls done) before the next. A local commit or a draft is never an end: do its next step now, or name what it waits for. When one is blocked on something you can't change now (a device, a sign-in, someone else's review, a release), note what it waits for and move on to the next item you can advance, in this same round. Items that only lack the same end-to-end check (one device, one test build) may be collected and checked together. The user's own words on order or what may wait win over this. A build, a test run or a review that is still going is not the end of a round: advance the next item meanwhile. There is no next hour to save work for. End the round only when every item you can still advance has moved to its next state or waits on a named condition, or the goal is met. Re-checking is not progress: report done, first how many are finished, how many are left and what you can still advance now (or that nothing can move until something outside changes), then item by item what moved and to what (a fix, a test, a verification, a pull request) and what each blocked one waits for. Never wait_for or re-arm a timer for a next round yourself.";
 
 /** D1067: the next round of a goal's work, said to the task that did the last one, in its own session. */
-export const workRoundAgain = (at: string, rules: string | undefined, brief?: string) =>
+export const workRoundAgain = (at: string, rules: string | undefined, brief?: string, goOn?: boolean) =>
   [
     // D1113: the same session goes on, so words changed since it was told are said to it, whole.
     ...(brief ? ["The user changed what this work is. This replaces the brief you were given before:", "", brief, ""] : []),
-    `Next round (scheduled ${at}): carry on toward the goal from where you stopped. Finish what is open first, then take the next item you can advance, not one you just reported waiting unless what it waits for changed, and keep going item after item as before. End the round as before, with a done report of what moved.`,
+    ...(goOn
+      ? // D1115: the round before ended with work it could still advance: it goes on now, not at the next hour.
+        ["Your report says there is work you can still advance now, so go on now: the clock only restarts work that stopped, it never sets when to stop."]
+      : [`Next round (scheduled ${at}): carry on toward the goal from where you stopped.`]),
+    "Look over everything open toward the goal, not only the item you were on. Finish what is open first, the one nearest its end, then take the next item you can advance, not one you just reported waiting unless what it waits for changed. While a build, a test run or a review is going, advance the next item instead of ending. The user's own words on order or how much a round does win over this.",
+    "End only when nothing left can be advanced by you now. Report done, first how many are finished, how many are left and what you can still advance now (or that nothing can move until something outside changes), then what moved and what each blocked one waits for.",
     ...(rules ? ["", rules] : []),
   ].join("\n");
 
@@ -242,6 +249,8 @@ interface Pending {
   attempt: number;
   coalesced: number;
   catchUp?: boolean;
+  /** D1115: the work goes on right after the round before it. */
+  goOn?: boolean;
   observed?: string;
   detail?: string;
   /** D747 (#338): a safe retry carries the task of the try it repeats; it opens with `replaces` = it. */
@@ -375,6 +384,8 @@ export function createRoutines(opts: {
   rules?: (routineId: string) => string | undefined;
   /** D1067: the goal its Keep works toward ("keep at it until …"): its rounds are work, carried on in one task. */
   goal?: (routineId: string) => string | undefined;
+  /** D1115: whether a goal's work can still be advanced now, read from its last reports (oldest first). */
+  goOn?: (routineId: string, reports: string[]) => Promise<boolean>;
   /** D654 (private research, 2026-11-27 §3.2): a routine's project identity, from its folder, read once in core. */
   projectOf?: (place: Place) => Promise<{ key: string; name: string } | undefined>;
   /** #407: the conversation a run's report is read in: its task's partner's (absent: the default's). */
@@ -507,7 +518,7 @@ export function createRoutines(opts: {
   };
 
   // ---------- runs ----------
-  type StartExtra = { catchUp?: boolean; coalesced?: number; observed?: string; detail?: string; attempt?: number; replaces?: string; checked?: string };
+  type StartExtra = { catchUp?: boolean; coalesced?: number; observed?: string; detail?: string; attempt?: number; replaces?: string; checked?: string; goOn?: boolean };
   /** D854: a new firing of an Auto with a check runs only when its check says so (a retry doesn't ask again). */
   async function gatedRun(s: State, scheduledFor: number, extra: StartExtra = {}) {
     const gate = !extra.attempt ? opts.gate?.(s.r.routineId) : undefined;
@@ -714,7 +725,7 @@ export function createRoutines(opts: {
     const last = goal && attempt === 0 && s.lastRun?.taskId ? tasks.get(s.lastRun.taskId) : undefined;
     if (last && (last.attention === "done" || last.attention === "done_claimed" || last.attention === "needs_you" || last.attention === "blocked") && (!r.harness || !last.harness || last.harness === r.harness)) {
       try {
-        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId), briefTold.get(r.routineId) === r.brief ? undefined : r.brief), undefined, "ducter");
+        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId), briefTold.get(r.routineId) === r.brief ? undefined : r.brief, extra.goOn), undefined, "ducter");
         briefTold.set(r.routineId, r.brief);
         started(last.taskId);
         return;
@@ -887,6 +898,32 @@ export function createRoutines(opts: {
     }
     if (Object.keys(patch).length) setState(s, patch);
     if (gap) arm(s);
+    else if (reportSeq > 0 && !cur.asked && clock.now() - (cur.startedAt ?? clock.now()) >= GO_ON_MIN_MS) void goOn(s, cur);
+  }
+
+  /**
+   * D1115: an hourly clock is there to restart work that stopped, never to say when to stop. hel
+   * 2026-12-24: a backlog of 27 drafts moved one item for 6 to 9 minutes an hour, then waited for the
+   * next hour with a build running. A goal's round that ended with work it can still advance goes on
+   * at once, in the same task. The model reads whether it can; no answer waits for the clock. Code
+   * guards the rest: never while it asks the person, on a rhythm they set from a round's end, or past
+   * the day's rounds and the month's budget.
+   */
+  async function goOn(s: State, cur: Running) {
+    const r = s.r;
+    const t = r.trigger;
+    if (!opts.goOn || r.by === "you" || t.kind !== "time" || t.every === "once" || t.after || !opts.goal?.(r.routineId)) return;
+    const reports = log
+      .read({ stream: `task:${cur.taskId}`, fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["report"] })
+      .map((e) => (e.body as Bodies["report"]).summary?.trim())
+      .filter((x): x is string => !!x)
+      .slice(-3);
+    if (!reports.length) return;
+    const more = await opts.goOn(r.routineId, reports).catch(() => false);
+    // Whatever happened while it was read (paused, moved, its next round begun) wins.
+    if (!more || stopped || held || s.r.state !== "active" || s.running || s.starting || s.pending || s.lastRun?.runId !== cur.runId) return;
+    s.pending = { scheduledFor: clock.now(), at: clock.now(), attempt: 0, coalesced: 0, goOn: true };
+    arm(s);
   }
 
   // ---------- scheduling ----------
@@ -905,7 +942,7 @@ export function createRoutines(opts: {
         run({ routineId: s.r.routineId, runId: newId("run"), scheduledFor: iso(scheduledFor), state: "skipped", reason: "missed", coalesced: coalesced + 1 });
         return arm(s);
       }
-      void gatedRun(s, scheduledFor, { attempt: p.attempt, coalesced, ...(p.catchUp || folded.length ? { catchUp: true } : {}), ...(p.observed ? { observed: p.observed } : {}), ...(p.detail ? { detail: p.detail } : {}), ...(p.replaces ? { replaces: p.replaces } : {}) }).finally(() => arm(s));
+      void gatedRun(s, scheduledFor, { attempt: p.attempt, coalesced, ...(p.catchUp || (folded.length && !p.goOn) ? { catchUp: true } : {}), ...(p.goOn ? { goOn: true } : {}), ...(p.observed ? { observed: p.observed } : {}), ...(p.detail ? { detail: p.detail } : {}), ...(p.replaces ? { replaces: p.replaces } : {}) }).finally(() => arm(s));
       return;
     }
     if (s.r.trigger.kind !== "time") return arm(s);
