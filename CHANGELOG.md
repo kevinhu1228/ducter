@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.267 - 2026-12-24
+
+<!-- whats-new
+zh: 交给你之前的那次复看，会按你最新的要求来
+en: The check before a result reaches you follows your latest words
+-->
+
+**Tasks**
+- Before a result reaches you, another AI reads it once against what you asked. It now reads what you asked for later too, not only the first request. Before, a card could carry a complaint about something you had already changed your mind on.
+
 ## 0.1.266 - 2026-12-24
 
 <!-- whats-new

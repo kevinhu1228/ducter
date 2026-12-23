@@ -113,6 +113,18 @@ test("the prompt fences the data, names the person's language and the bar; the a
   expect(fixAsk("claude-code", ["a"])).toMatch(/^Before your result goes to the user, another AI \(Claude Code\)/);
 });
 
+test("D1116: later words, the person's or their assistant's, are read in both steps; a step held for their tap is said so", () => {
+  const i = { asked: "复验 #15528，保持草稿", told: ["先别急", { relayed: "用户说：复审通过就转 Ready。" }], summary: "通过了" };
+  for (const p of [lookPrompt(i), checkPrompt({ ...i, found: ["要求保持草稿"] })]) {
+    expect(p).toContain("Later, the person said: 先别急");
+    expect(p).toContain("the person's assistant told the agent, for them: 用户说：复审通过就转 Ready。");
+    expect(p).toContain("the later words are what was asked");
+  }
+  expect(lookPrompt({ asked: "x", summary: "y" })).not.toContain("the later words are what was asked");
+  expect(lookPrompt({ asked: "x", summary: "y" })).not.toContain("asking is right");
+  for (const p of [lookPrompt({ ...i, held: true }), checkPrompt({ ...i, held: true, found: ["a"] })]) expect(p).toContain("asking is right");
+});
+
 test("a clean look: the report goes on with an empty look, nothing for any card; the task heard nothing", async () => {
   const s = setup({ answers: ['{"ok": true}'] });
   expect(s.look.take("t1", done())).toBe(true);
