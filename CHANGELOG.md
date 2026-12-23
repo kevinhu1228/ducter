@@ -3,8 +3,8 @@
 ## 0.1.257 - 2026-12-23
 
 <!-- whats-new
-zh: 在别的电脑上跑的任务，断网或更新家里的 Ducter 都不会再被打断
-en: A task on another computer now runs through a lost connection or a restart of Ducter at home
+zh: 别的电脑上的任务，断网或重启 Ducter 都不再打断
+en: Tasks on other computers now run through a lost connection
 -->
 
 **Tasks on your other computers**
