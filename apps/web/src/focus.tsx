@@ -85,6 +85,9 @@ function opensOn(d: Desk): string {
 
 // ---------- the ways of looking ----------
 
+/** The task this device came to 专注 from (D1106): the first one it offers to pin. */
+let from = "";
+
 /** 概览, 列表 or 专注, kept on this device. 专注 opens the desk last in front. */
 export function setLook(m: BoardLook) {
   L.mode = m;
@@ -94,8 +97,10 @@ export function setLook(m: BoardLook) {
     const d = ds.find((x) => x.key === F.last) ?? ds[0];
     if (d) return openDesk(d.key);
   }
-  if (m !== "focus" && A.route.name === "task") return void A.go({ name: "onhand", ...(canFillNow("onhand") ? { full: true } : {}) });
-  A.changed();
+  // D1106: from an opened task or an Auto's page too (the sidebar's choice stands beside both).
+  if (A.route.name === "task") from = A.route.id;
+  if (A.route.name === "task") return void A.go({ name: "onhand", ...(canFillNow("onhand") ? { full: true } : {}) });
+  if (!A.upInPlace?.()) A.changed();
 }
 
 /** Opens a pinned thing in 专注, on the tab looked at last. */
@@ -121,8 +126,20 @@ function listOffered() {
 }
 
 /** The segmented choice, on the board and in 专注 (D662, D1092). */
-export function LookSeg({ value, list, onPick }: { value: BoardLook; list: boolean; onPick: (m: BoardLook) => void }) {
+export function LookSeg({ value, list, onPick }: { value: BoardLook | undefined; list: boolean; onPick: (m: BoardLook) => void }) {
   return <Seg label={t("onhand.view.label")} value={value} options={looksOf(list, focusOffered()).map((v) => ({ v, label: t(`onhand.${v}`) }))} onPick={onPick} />;
+}
+
+/** The same choice in the sidebar (D1106), so it stands in one place beside the board, an opened task and
+ *  专注. A task or an Auto's page is none of the three ways: nothing is chosen there, and each goes there. */
+export function SidebarLooks({ value }: { value: BoardLook | undefined }) {
+  const list = listOffered();
+  if (looksOf(list, focusOffered()).length < 2) return null;
+  return (
+    <div class="sb-looks">
+      <LookSeg value={value} list={list} onPick={setLook} />
+    </div>
+  );
 }
 
 let tipNow = false;
@@ -148,7 +165,7 @@ export function FocusEmpty() {
   });
   const tasks = A.S.board().lanes.slice(0, 4).flat();
   const at = (x: Task) => Date.parse(x.card?.updatedAt ?? "") || 0;
-  const rank = (x: Task) => (isGoing(x) ? 0 : attention(x) === "working" ? 1 : 2);
+  const rank = (x: Task) => (x.id === from ? -1 : isGoing(x) ? 0 : attention(x) === "working" ? 1 : 2);
   const near = [...new Set(tasks)].sort((a, b) => rank(a) - rank(b) || at(b) - at(a)).slice(0, 5);
   return (
     <div class="focus-empty">
@@ -444,7 +461,8 @@ export function FocusView({ desk, width, bench }: { desk: Desk; width: number; b
   return (
     <div class="full focus-full">
       <FullTop desk={{ name, up: () => setLook("overview") }}>
-        <LookSeg value="focus" list={listOffered()} onPick={(m) => m !== "focus" && setLook(m)} />
+        {/* D1106: the sidebar has it; here only while the sidebar is folded. */}
+        {SB.hidden && <LookSeg value="focus" list={listOffered()} onPick={(m) => m !== "focus" && setLook(m)} />}
         <NavBtn label={t("newtask.button")} about={`${t("newtask.button")} (${keyHint("⌘N")})`} glyph={<PlusMark />} onClick={() => A.openNewTask()} />
       </FullTop>
       <div class={`sb-board${SB.hidden ? " folded" : ""}`}>

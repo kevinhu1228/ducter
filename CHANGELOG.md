@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.260 - 2026-12-23
+
+<!-- whats-new
+zh: 打开任务时，左边栏里就能切到「专注」
+en: Focus is in the sidebar now, beside an open task too
+-->
+
+**Tasks**
+- Overview, List and Focus are in the sidebar, under Find anything. They stay in the same place with a task open, so Focus is one click away from the work you are in.
+- With nothing pinned yet, Focus offers the task you just had open first.
+
 ## 0.1.259 - 2026-12-23
 
 <!-- whats-new
