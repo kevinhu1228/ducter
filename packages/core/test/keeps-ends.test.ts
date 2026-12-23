@@ -37,7 +37,7 @@ const fakeEnd: KeepEndAsk = async (w) => {
   return { sentence: f.expected.sentence, look: f.expected.look as { kind: "pr"; ref: string; what: "merged" } };
 };
 
-function boot(dir: string, extra: { roundAsk?: KeepRoundAsk } = {}) {
+function boot(dir: string, extra: { roundAsk?: KeepRoundAsk; endAsk?: KeepEndAsk } = {}) {
   // The seeded Log is written with the real clock; start from now so a round appended later is newer.
   const clock = new FakeClock(Math.max(NOW, Date.now()));
   const core: Core = startCore({
@@ -46,7 +46,7 @@ function boot(dir: string, extra: { roundAsk?: KeepRoundAsk } = {}) {
     batchMs: 5,
     clock,
     keeps: {
-      endAsk: fakeEnd,
+      endAsk: extra.endAsk ?? fakeEnd,
       endLook: async (ref) => lookState.get(ref) ?? "open",
       ...(extra.roundAsk ? { roundAsk: extra.roundAsk } : {}),
     },
@@ -118,13 +118,14 @@ describe("D650: ends are testable, or none", () => {
 
   test("the prompt and parse: a rule or a one-round ask is none, an untestable sentence is none, a real ref is kept", async () => {
     const ask = (answer: unknown) => keepEndAsk(async () => ({ text: JSON.stringify(answer) }));
-    expect(await ask({ none: true })({ title: "t", said: "仅 Tide 批量合并", brief: "" })).toEqual({ none: true });
-    expect(await ask({ sentence: "每封邮件回完" })({ title: "t", said: "每封邮件回完", brief: "" })).toEqual({ none: true });
+    expect(await ask({ none: true })({ title: "t", said: "仅 Tide 批量合并", brief: "" })).toEqual({ none: true, work: null });
+    expect(await ask({ sentence: "每封邮件回完" })({ title: "t", said: "每封邮件回完", brief: "" })).toEqual({ none: true, work: null });
     expect(await ask({ sentence: "#11230 合并时结束", look: { kind: "pr", ref: "nowledge-co/mem#11230", what: "merged" } })({ title: "t", said: "", brief: "" })).toEqual({
       sentence: "#11230 合并时结束",
       look: { kind: "pr", ref: "nowledge-co/mem#11230", what: "merged" },
+      work: null,
     });
-    expect(await ask({ sentence: "到 12 月 20 日结束", look: { kind: "date", at: "2026-12-20" } })({ title: "t", said: "", brief: "" })).toEqual({ sentence: "到 12 月 20 日结束", look: { kind: "date", at: "2026-12-20T00:00:00.000Z" } });
+    expect(await ask({ sentence: "到 12 月 20 日结束", look: { kind: "date", at: "2026-12-20" } })({ title: "t", said: "", brief: "" })).toEqual({ sentence: "到 12 月 20 日结束", look: { kind: "date", at: "2026-12-20T00:00:00.000Z" } , work: null });
   });
 });
 
@@ -175,6 +176,32 @@ describe("D650: the stall ask, and six more rounds", () => {
     const d = decisions(core).find((x) => x.keep?.ask === "stall" && x.keep.id === id);
     expect(d).toBeTruthy();
     expect(d!.question).toMatch(/6 (rounds|轮)/);
+  });
+
+  test("D1113: rounds that went on in one task each say their own report; work is never offered an end", async () => {
+    for (const work of [undefined, "分给我的都修好并合并"]) {
+      const t = tempDir();
+      stops.push(t.cleanup);
+      seedEnds(t.dir);
+      const log = (await import("../src/log.ts")).openLog({ path: join(t.dir, "ducter.db"), persona: "default" });
+      const id = "t_work";
+      log.append({ stream: `task:${id}`, origin: "partner", kind: "task_open", body: { taskId: id, title: "维护", project: "", place: { kind: "none" }, harness: "codex", brief: "修。", language: "zh" } } as never);
+      for (let n = 1; n <= 7; n++) {
+        const run = { routineId: "rt_digest", runId: `w${n}`, scheduledFor: new Date(Date.now() - (8 - n) * 3_600_000).toISOString(), taskId: id };
+        log.append({ stream: "routine:rt_digest", origin: "schedule", kind: "routine_run", body: { ...run, state: "started" } });
+        log.append({ stream: `task:${id}`, origin: "task", kind: "report", body: { taskId: id, state: "done", summary: work ? "还在等 nightly。" : `第 ${n} 个合并了。`, questions: [], evidence: [] } });
+        log.append({ stream: `task:${id}`, origin: "system", kind: "task_state", body: { taskId: id, attention: "done", residency: "cold" } });
+        log.append({ stream: "routine:rt_digest", origin: "schedule", kind: "routine_run", body: { ...run, state: "done" } });
+      }
+      log.close?.();
+      const { core } = boot(t.dir, { endAsk: async () => ({ none: true, work: work ?? null }) });
+      await flush();
+      const k = keepOf(core, "routine", "rt_digest");
+      const rounds = core.keeps.page(k.keepId)!.rounds.filter((r) => r.taskId === id);
+      expect(rounds).toHaveLength(7);
+      if (!work) expect(rounds.map((r) => r.report)).toEqual([7, 6, 5, 4, 3, 2, 1].map((n) => `第 ${n} 个合并了。`));
+      expect(decisions(core).filter((x) => x.keep?.ask === "stall" && x.keep.id === k.keepId)).toHaveLength(0);
+    }
   });
 
   test("not after five unchanged rounds, and not after six that each changed", async () => {

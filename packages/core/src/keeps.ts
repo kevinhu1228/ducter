@@ -1177,6 +1177,8 @@ export function createKeeps(o: {
       // routine's runs are rounds too (a daily digest that stops finding anything); a helper's
       // arrivals are not (no work is not a stall).
       if (k.life !== "on" || k.from.kind === "helper" || !k.end || openAskOfKeep(k.keepId)) continue;
+      // D1113: work that is waited on is not work to end: no "End it?" whose default stops it.
+      if (k.end.work && !k.end.look) continue;
       const run = trailingSame(roundsRaw(k));
       if (run.length < STALL_N) continue;
       const since = k.stall?.round;
@@ -1524,6 +1526,7 @@ export function createKeeps(o: {
     const r = o.routines.get(routineId);
     const cond = r?.trigger.kind === "condition";
     const byRun = new Map<string, Round>();
+    const begun = new Map<string, number>(); // run -> the seq it started at
     for (const e of log.read({ stream: `routine:${routineId}`, kinds: ["routine_run"], limit: READ_MAX })) {
       const b = e.body as Bodies["routine_run"];
       const c = b.taskId ? tasks.get(b.taskId) : undefined;
@@ -1540,8 +1543,26 @@ export function createKeeps(o: {
         ? { ...(c?.pendingDecision?.decisionId ? { decisionId: c.pendingDecision.decisionId } : {}), question: (c?.pendingDecision?.question ?? c?.reason ?? "").trim().slice(0, 300) || undefined }
         : undefined;
       const prev = byRun.get(b.runId);
+      if (!begun.has(b.runId)) begun.set(b.runId, e.seq);
       const key = b.state !== "skipped" && state !== "running" ? { key: `run:${b.runId}` } : {};
       byRun.set(b.runId, { at: prev?.at ?? e.ts, woke: cond ? "change" : "time", ...(cond && r ? { wokeWhat: r.triggerWords, wokeMet: true as const } : {}), ...(did ? { did } : {}), ...(report ? { report: report.slice(0, REPORT_MAX) } : {}), ...key, ...(waiting ? { waiting } : {}), spoke: asked ? "asked" : told ? "told" : "silent", state, ...(b.taskId ? { taskId: b.taskId } : {}) });
+    }
+    // D1113: rounds that went on in one task (D1067) each say their own report, never the task's
+    // newest: read alike, six of them looked like six rounds without news, and Ducter would have
+    // offered to end the Auto, with End as the default a day later.
+    const inTask = new Map<string, string[]>();
+    for (const [run, x] of byRun) if (x.taskId && x.state !== "skipped") inTask.set(x.taskId, [...(inTask.get(x.taskId) ?? []), run]);
+    for (const [taskId, runs] of inTask) {
+      if (runs.length < 2) continue;
+      const reports = log.read({ stream: `task:${taskId}`, kinds: ["report"], limit: READ_MAX }).map((e) => ({ seq: e.seq, text: (e.body as Bodies["report"]).summary?.trim() }));
+      runs.forEach((run, i) => {
+        const { report: _r, waiting, ...x } = byRun.get(run)!;
+        const next = runs[i + 1];
+        const own = reports.filter((q) => q.text && q.seq >= begun.get(run)! && (!next || q.seq < begun.get(next)!)).at(-1)?.text;
+        // Only the newest round can still be at work or waiting: the next one started when it ended.
+        const over = next && x.state === "running" ? { state: "done" as const, key: `run:${run}` } : {};
+        byRun.set(run, { ...x, ...over, ...(next ? { spoke: r?.reports === "every" ? ("told" as const) : ("silent" as const) } : waiting ? { waiting } : {}), ...(own ? { report: own.slice(0, REPORT_MAX) } : {}) });
+      });
     }
     return [...byRun.values()];
   }

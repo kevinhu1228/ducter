@@ -148,8 +148,9 @@ describe("D511: the migration on start", () => {
     again.keeps!.sync();
     await Bun.sleep(30);
     expect(keepEvents(again).length).toBe(before);
-    // Asked once per Keep, never again (a failed ask included: it says nothing rather than guess).
-    expect(asked.length).toBe(askedFirst);
+    // Asked once per Keep, never again; the one ask that failed is asked once more at the next start
+    // (D1113: a reading that never came would leave its rounds starting over for good).
+    expect(asked.length).toBe(askedFirst + 1);
   });
 
   test("On hand: each Keep on or paused is a sheet under 看守中, and its tasks name it", async () => {
