@@ -420,7 +420,7 @@ interface RunResult {
   /** D405: app cards under messages, answers to an app's ask, and the apps as they are at the end. */
   appCards?: { step: number; change: string; name: string; id: string }[];
   appAnswers?: number;
-  appsNow?: { id: string; name: string; version: number; html: string; data: Record<string, unknown>; task?: string; ownKeep?: boolean }[];
+  appsNow?: { id: string; name: string; version: number; html: string; data: Record<string, unknown>; reads?: unknown[]; task?: string; ownKeep?: boolean }[];
   /** D410: a message carried the shelf's card. */
   shelf?: boolean;
   appsSeeded?: { id: string; html: string }[];
@@ -1404,7 +1404,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     for (const c of appCards.filter((x) => x.step === i)) {
       const a = core.apps.get(c.id);
       const html = core.apps.html(c.id) ?? "";
-      lines.push(`  [an app card under the message: ${c.change} \"${c.name}\", with Open] the app's file now (v${a?.version ?? "?"}, ${html.length} characters): ${html.length > 2500 ? html.slice(0, 1200) + " … " + html.slice(-1200) : html}; its data now (what it opens with): ${(() => { const d = JSON.stringify(core.apps.data(c.id)); return d.length > 1200 ? d.slice(0, 1200) + "…" : d; })()}`);
+      lines.push(`  [an app card under the message: ${c.change} \"${c.name}\", with Open] the app's file now (v${a?.version ?? "?"}, ${html.length} characters): ${html.length > 2500 ? html.slice(0, 1200) + " … " + html.slice(-1200) : html}; its data now (what it opens with): ${(() => { const d = JSON.stringify(core.apps.data(c.id)); return d.length > 1200 ? d.slice(0, 1200) + "…" : d; })()}${a?.reads?.length ? `; it reads live (declared): ${JSON.stringify(a.reads)}${core.appReads.waiting(c.id) ? " (a Go card for this list waits in the conversation)" : ""}` : ""}`);
     }
     for (const b of blocks.filter((x) => x.step === i)) lines.push(`  [the message also shows a ${b.ui.type === "chart" ? `${b.ui.kind} chart` : b.ui.type} block the partner wrote] ${JSON.stringify({ ...b.ui, plain: undefined })}`);
     for (const q of recalls.filter((x) => x.step === i)) lines.push(`  [searched long-term memory (invisible to the user)] ${q.query}`);
@@ -1521,7 +1521,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   }
   for (const h of teamRecords) lines.push(`--- the hand-off record: from ${h.from.name ?? h.from.who} on ${h.from.chat} to "${h.to.name}": ${h.state}${h.taskId ? ` (task ${h.taskId})` : ""}: "${h.said.slice(0, 300)}"`);
   // D1013: read before the stop: an app a Keep keeps current reads its live state from the Log.
-  const appsNow = core.apps.list(persona.id ?? core.persona.id).map((m) => ({ id: m.id, name: m.name, version: m.version, html: core.apps.html(m.id) ?? "", data: core.apps.data(m.id), ...(m.task ? { task: m.task.id } : {}), ...(m.keep?.own ? { ownKeep: true } : {}) }));
+  const appsNow = core.apps.list(persona.id ?? core.persona.id).map((m) => ({ id: m.id, name: m.name, version: m.version, html: core.apps.html(m.id) ?? "", data: core.apps.data(m.id), ...(m.reads?.length ? { reads: m.reads } : {}), ...(m.task ? { task: m.task.id } : {}), ...(m.keep?.own ? { ownKeep: true } : {}) }));
   await core.stop().catch(() => {});
   tuwa?.stop();
   ownSrv?.stop();
@@ -1871,6 +1871,7 @@ function check(r: RunResult): string[] {
   if (e.appUpdates !== undefined && (r.appsNow ?? []).some((a) => !!a.ownKeep) !== e.appUpdates) fails.push(e.appUpdates ? "no app keeps itself current (none has its own Keep)" : "an app was made to keep itself current");
   if (e.appName && !(r.appsNow ?? []).some((a) => e.appName!.test(a.name))) fails.push(`no app named like ${e.appName} (apps: ${(r.appsNow ?? []).map((a) => a.name).join(", ") || "none"})`);
   if (e.appData && !(r.appsNow ?? []).some((a) => e.appData!.test(JSON.stringify(a.data)))) fails.push(`no app's data matches ${e.appData} (newest: ${newest ? JSON.stringify(newest.data).slice(0, 200) : "none"})`);
+  if (e.appReads && !(r.appsNow ?? []).some((a) => e.appReads!.test(JSON.stringify(a.reads ?? [])))) fails.push(`no app declares reads like ${e.appReads} (newest: ${JSON.stringify(newest?.reads ?? [])})`);
   for (const re of e.appHtmlForbid ?? []) if ((r.appsNow ?? []).some((a) => re.test(a.html))) fails.push(`an app's file has ${re}`);
   if (e.appsLeft !== undefined && (r.appsNow ?? []).length !== e.appsLeft) fails.push(`${(r.appsNow ?? []).length} apps left, not ${e.appsLeft}`);
   if (e.shelf && !r.shelf) fails.push("no shelf card under a message");

@@ -19955,6 +19955,8 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 .partner .app-card { margin-top: 6px; }
 
 .app-sheet { width: min(760px, calc(100vw - 32px)); }
+/* D1105: a board opens with room for its columns side by side. */
+.app-sheet.wide { width: min(1120px, calc(100vw - 32px)); }
 .app-head { gap: 10px; }
 .app-head h2 { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
 .app-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -20151,7 +20153,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
   .quote-note { animation: none; }
 }
 @media (max-width: 640px) {
-  .app-sheet { width: 100vw; }
+  .app-sheet, .app-sheet.wide { width: 100vw; }
   .app-line { margin: 4px 16px calc(8px + var(--safe-bottom, 0px)); }
   .app-stage { margin: 8px 0 8px; border-radius: 0; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
   .app-foot { margin: 0 16px calc(4px + var(--safe-bottom, 0px)); }

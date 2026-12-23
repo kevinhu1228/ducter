@@ -10,7 +10,7 @@ test("a draft, a task id or New task's text; anything else is nothing", () => {
   expect(appShow({ taskId: 42 })).toBeUndefined();
   expect(appShow({ newTask: { text: "  Review the Q3 claims  " } })).toEqual({ newTask: { text: "Review the Q3 claims" } });
   expect(appShow({ newTask: { text: "a\u0000b\u0007c\r\nd\te" } })).toEqual({ newTask: { text: "abc\nd\te" } });
-  expect(appShow({ newTask: { text: "   " } })).toBeUndefined();
+  expect(appShow({ newTask: { text: "   " } })).toEqual({ newTask: { text: "" } }); // D1105: a plain New task
   expect(appShow({ newTask: "text" })).toBeUndefined();
   expect(appShow("x")).toBeUndefined();
   expect(appShow(null)).toBeUndefined();
@@ -18,7 +18,7 @@ test("a draft, a task id or New task's text; anything else is nothing", () => {
   expect(long && "newTask" in long ? long.newTask.text.length : 0).toBe(APP_NEWTASK_MAX);
 });
 
-test("at most one a second and five a minute", () => {
+test("at most one a second and twenty a minute", () => {
   const t: number[] = [];
   expect(appShowPace(t, 0)).toBe(true);
   expect(appShowPace(t, 500)).toBe(false);
@@ -26,7 +26,8 @@ test("at most one a second and five a minute", () => {
   expect(appShowPace(t, 3000)).toBe(true);
   expect(appShowPace(t, 4500)).toBe(true);
   expect(appShowPace(t, 6000)).toBe(true);
-  expect(appShowPace(t, 8000)).toBe(false);
+  for (let i = 0; i < 15; i++) expect(appShowPace(t, 7500 + i * 1000)).toBe(true);
+  expect(appShowPace(t, 24_000)).toBe(false);
   expect(appShowPace(t, 61_000)).toBe(true);
 });
 
@@ -43,5 +44,5 @@ test("the page's own bridge posts only the three shapes", () => {
   fn({ newTask: { text: 3 } });
   fn({ draft: "o/r#1" });
   fn(undefined);
-  expect(posted).toEqual([{ t: "show", taskId: "ytrpkahn" }, { t: "show", newTask: { text: "hi" } }, { t: "show", draft: "o/r#1" }]);
+  expect(posted).toEqual([{ t: "show", taskId: "ytrpkahn" }, { t: "show", newTask: { text: "hi" } }, { t: "show", newTask: { text: "" } }, { t: "show", draft: "o/r#1" }]);
 });

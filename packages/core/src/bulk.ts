@@ -267,6 +267,11 @@ export function createBulk(port: BulkPort) {
       return { ok: true, undone };
     },
 
+    /** D1105: asked to end while it works; it does when this round ends. */
+    ending(taskId: string): boolean {
+      return [...batches.values()].some((b) => b.pending.has(taskId));
+    },
+
     /** A test's seam: the batches still in their undo window. */
     open(): string[] {
       return [...batches.values()].filter((b) => b.until >= port.now()).map((b) => b.id);

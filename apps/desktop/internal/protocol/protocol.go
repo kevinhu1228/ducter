@@ -4760,7 +4760,7 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 	}
 	// D405: the apps frames (their "apps" is a list where the shared struct's is a count).
 	switch head.T {
-	case "apps", "app_open", "app_data", "app_ask_refused", "app_read_result":
+	case "apps", "app_open", "app_data", "app_ask_refused", "app_read_result", "app_stale":
 		return decodeApps(data, ServerFrame{T: head.T})
 	case "keep_changed", "keep_proposal":
 		return decodeKeepEdit(data, ServerFrame{T: head.T})

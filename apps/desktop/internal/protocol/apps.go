@@ -44,6 +44,7 @@ type AppMeta struct {
 	Icon    string `json:"icon,omitempty"`
 	Tint    string `json:"tint,omitempty"`
 	Pinned  bool   `json:"pinned,omitempty"`
+	Wide    bool   `json:"wide,omitempty"` // D1105: a board's page: its window opens with room for the columns
 	// D422: its page threw on a version; what it is doing now (the home's).
 	Broke *AppBroke `json:"broke,omitempty"`
 	Live  *AppLive  `json:"live,omitempty"`
@@ -332,6 +333,19 @@ type AppsFrame struct {
 	OK      bool   `json:"ok,omitempty"`
 	Message string `json:"message,omitempty"`
 	At      string `json:"at,omitempty"`
+	// D1105: app_stale: the reads whose answers changed, for the page to read again.
+	Names []string `json:"names,omitempty"`
+}
+
+// AppActReq (D1105) is ducter.act: one of the person's own gestures on a task, or the undo of one.
+// Answered by app_read_result.
+type AppActReq struct {
+	T    string `json:"t"` // app_act
+	ID   string `json:"id"`
+	Ref  string `json:"ref"`
+	Act  string `json:"act,omitempty"`
+	Task string `json:"task,omitempty"`
+	Undo string `json:"undo,omitempty"`
 }
 
 // AppReadReq (D1044) is ducter.read(name): one of the app's declared reads, run by the home.

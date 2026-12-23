@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { appDocument, appPublicHost, appReads, appReadsSig, appShow, type AppMeta, type LogEvent } from "@ducter/protocol";
 import { createAppReads } from "../src/app-reads.ts";
+import { appTaskRows } from "../src/app-tasks.ts";
 
 let dirs: string[] = [];
 afterEach(() => {
@@ -140,4 +141,42 @@ test("the bridge in the page: ducter.read posts read and resolves from readResul
   expect(js).toContain('m.t==="readResult"');
   expect(js).toContain('post({t:"show",url:h})');
   expect(doc).toContain(".k-app.wide{max-width:1040px}");
+});
+
+test("D1105: only looking at Ducter's own asks nothing and is never kept from before; beside something from outside it waits too", async () => {
+  const own = rig({ reads: [{ name: "tasks", kind: "ducter", what: "tasks" }] });
+  own.reads.consider("a1");
+  expect(own.events).toHaveLength(0);
+  expect(await own.reads.read("a1", "tasks")).toMatchObject({ ok: true, value: [{ id: "t1" }] });
+  for (let i = 0; i < 300; i++) expect((await own.reads.read("a1", "tasks")).ok).toBe(true); // no hourly cap on its own memory
+  const mixed = rig();
+  expect(await mixed.reads.read("a1", "mine")).toMatchObject({ ok: false, why: "waiting" });
+});
+
+test("D1105: changing tasks waits for the Go for exactly that, only on tasks it reads, never a race", async () => {
+  expect(appReads([{ name: "x", kind: "ducter", what: "autos", change: true }])).toMatchObject({ ok: false });
+  const r = rig({ reads: [{ name: "tasks", kind: "ducter", what: "tasks", change: true }] });
+  expect(rig({ reads: [{ name: "tasks", kind: "ducter", what: "tasks" }] }).reads.mayAct("a1", "t1")).toBe("unknown");
+  r.reads.consider("a1");
+  const card = r.events.find((e) => e.kind === "decision")!.body as { question: string; goLabel: string };
+  expect(card.question).toContain("「PR 看板」想用这些");
+  expect(card.question).toContain("也能改它们");
+  expect((await r.reads.read("a1", "tasks")).ok).toBe(true); // looking works at once
+  expect(r.reads.mayAct("a1", "t1")).toBe("waiting");
+  r.go("go");
+  expect(r.reads.mayAct("a1", "t1")).toBe("ok");
+  expect(r.reads.mayAct("a1", "someone-elses")).toBe("unknown");
+  let ok = 0;
+  while (r.reads.mayAct("a1", "t1") === "ok") ok++;
+  expect(ok).toBeLessThan(31);
+  r.tick(61_000);
+  expect(r.reads.mayAct("a1", "t1")).toBe("ok");
+});
+
+test("D1105: a task's card falls in one of four places, the newest first, another app's session left out", () => {
+  const c = (taskId: string, o: object) => ({ taskId, title: taskId, attention: "working", residency: "live", harness: "claude-code", project: "", updatedAt: "2026-12-23T10:00:00Z", ...o }) as never;
+  const rows = appTaskRows([c("ask", { truth: { state: "needs_you", waitsFor: "选一个" } }), c("wait", { truth: { state: "waiting" } }), c("round", { going: true, truth: { state: "done" }, attention: "done" }), c("other", { imported: true }), c("ends", { truth: { state: "working" } })], [c("ask", {}), c("old", { attention: "dropped", residency: "cold" }), c("gone", { residency: "archived" })], (id) => id === "ends");
+  expect(rows.map((r) => [r.id, r.stage])).toEqual([["ask", "needs"], ["wait", "working"], ["round", "going"], ["ends", "working"], ["old", "done"]]);
+  expect(rows[0]).toMatchObject({ line: "选一个", agent: "Claude Code" });
+  expect(rows[3]!.ending).toBe(true);
 });

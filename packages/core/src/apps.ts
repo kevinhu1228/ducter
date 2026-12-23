@@ -157,6 +157,15 @@ export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the C
       }
     }
   }
+  // D1105: read once per version; a list is asked for on every change.
+  const wides = new Map<string, { version: number; wide: boolean }>();
+  const isWide = (m: AppMeta) => {
+    const had = wides.get(m.id);
+    if (had?.version === m.version) return had.wide;
+    const wide = /class\s*=\s*["'][^"']*\bk-app\s+wide\b/.test(html(m.id) ?? "");
+    wides.set(m.id, { version: m.version, wide });
+    return wide;
+  };
   const listeners = new Set<(c: AppChange) => void>();
   const emit = (c: AppChange) =>
     listeners.forEach((fn) => {
@@ -282,7 +291,7 @@ export function openApps(o: { dataDir: string; now?: () => Date; /** D990: the C
         .sort((a, b) => b.updated.localeCompare(a.updated))
         .map((m) => {
           const live = liveOf(m);
-          return { ...m, ...(live ? { live } : {}), home: `/app-icon/${m.id}/${keyOf(m.id)}/` };
+          return { ...m, ...(live ? { live } : {}), home: `/app-icon/${m.id}/${keyOf(m.id)}/`, ...(isWide(m) ? { wide: true as const } : {}) };
         }),
     iconKey: (id) => (metas.has(id) ? keyOf(id) : undefined),
     byIconKey(id, key) {

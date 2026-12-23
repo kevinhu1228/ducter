@@ -108,6 +108,12 @@ func (a *App) appByID(id string) *protocol.AppMeta {
 	return nil
 }
 
+// AppWide says whether app id is a board, so its window opens with room for the columns (D1105).
+func (a *App) AppWide(id string) bool {
+	m := a.appByID(id)
+	return m != nil && m.Wide
+}
+
 // drawAppsMark is 你的小应用 / Your apps' mark in the bar (D410): four
 // rounded tiles, the first filled, as the web draws it (controls.tsx AppsMark).
 func drawAppsMark(col ui.Color) func(p *ui.Painter, r ui.Rect) {

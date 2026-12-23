@@ -91,6 +91,8 @@ export interface WsData {
   /** D1095: the client reads On hand as changes (hello.changes), and On hand as it was last sent it. */
   changes?: boolean;
   onHandWas?: OnHandParts;
+  /** D1105: what the small app open here read of Ducter's, and what it said then (app id + name → its stamp). */
+  appWatch?: Map<string, string>;
   /** D298: the language and zone the client said in its hello (the first words, a key's result). */
   locale?: import("@ducter/protocol").LangTag;
   tz?: string;
@@ -187,6 +189,8 @@ export interface WsDeps {
   apps?: import("./apps.ts").AppsStore;
   /** D1044: what a mini app reads through the home (ducter.read). */
   appReads?: import("./app-reads.ts").AppReads;
+  /** D1105: how long changes gather before an open app is told to read again (tests: short). */
+  appStaleMs?: number;
   loadout?: Loadout;
   /** D390: each agent's live models (models.ts, D202): the partner's on the home, for Settings › Partner; absent in tests that don't need it. */
   models?: import("./models.ts").ModelCatalog;
@@ -423,8 +427,46 @@ export function createWsHandler(deps: WsDeps) {
     else ws.send(s);
   };
 
+  /** D285, D966, D1099: a task's marks changed (a window's menu, D1105: an app's act): kept, and every window told. */
+  function markTask(taskId: string, patch: import("@ducter/protocol").PastMarkPatch, card: import("@ducter/protocol").TaskCard | undefined, routine = false) {
+    const past = deps.past!;
+    const mark = past.marks.set(card?.persona ?? past.persona(), taskId, patch);
+    if (card && typeof patch.going === "boolean") deps.going?.(taskId, patch.going); // D1099
+    // D966: the star is the sidebar's pin (one fact): starring pins it, unstarring unpins it.
+    if (card && typeof patch.starred === "boolean") deps.sidebar?.change({ t: "sidebar", op: patch.starred ? "pin" : "unpin", ref: { kind: "task", id: taskId } });
+    // Every window: the card here, the same task's title in On hand and the task's head.
+    for (const s of sockets) if (s.data.live && s.data.client !== "cli") send(s, { t: "past_marked", taskId, mark: mark ?? null });
+    if (routine) return ongoingChanged();
+    for (const s of sockets) if (s.data.live) s.data.onHandDirty = true;
+    if (!flushTimer) flushTimer = setTimeout(flush, batchMs);
+  }
+
+  // D1105: a small app that read something of Ducter's hears once when it is no longer so, and reads
+  // again (which arms it again; an app that closed doesn't, so nothing is kept for it). Looked at at
+  // most once a second, and only while an app that read something is open.
+  let staleTimer: ReturnType<typeof setTimeout> | undefined;
+  const lookStale = () => {
+    if (staleTimer || !deps.appReads || ![...sockets].some((s) => s.data.appWatch?.size)) return;
+    staleTimer = setTimeout(() => {
+      staleTimer = undefined;
+      const now = new Map<string, string>();
+      for (const s of sockets) {
+        const by = new Map<string, string[]>();
+        for (const [key, was] of s.data.appWatch ?? []) {
+          const [id, name] = key.split("\n") as [string, string];
+          if (!now.has(key)) now.set(key, deps.appReads!.stamp(id, name));
+          if (now.get(key) === was) continue;
+          s.data.appWatch!.delete(key);
+          by.set(id, [...(by.get(id) ?? []), name]);
+        }
+        for (const [id, names] of by) send(s, { t: "app_stale", id, names });
+      }
+    }, deps.appStaleMs ?? 1000);
+  };
+
   const flush = () => {
     flushTimer = undefined;
+    lookStale();
     // D952: one On hand per flush for every window that needs it (it is the same for
     // all of them), never one per window.
     let onHand: OnHand | undefined;
@@ -1963,8 +2005,58 @@ export function createWsHandler(deps: WsDeps) {
         const ref = String(f.ref ?? "").slice(0, 40);
         const m = deps.apps.get(id);
         if (!homeApp(m) || !deps.appReads) return send(ws, { t: "app_read_result", id, ref, ok: false, why: "gone" });
-        const r = await deps.appReads.read(id, String(f.name ?? "").slice(0, 40));
+        const name = String(f.name ?? "").slice(0, 40);
+        // D1105: stamped before it is read, so a change in between is told, never missed.
+        const watch = (ws.data.appWatch ??= new Map());
+        if (watch.size < 64) watch.set(`${id}\n${name}`, deps.appReads.stamp(id, name));
+        const r = await deps.appReads.read(id, name);
         return send(ws, r.ok ? { t: "app_read_result", id, ref, ok: true, value: r.value, at: r.at } : { t: "app_read_result", id, ref, ok: false, why: r.why, ...(r.message ? { message: r.message } : {}) });
+      }
+      case "app_act": {
+        // D1105: ducter.act: one of the person's own task gestures, by their hand in the app, once they
+        // said Go to it. Each goes through the same door the Tasks page uses, and comes back in one tap.
+        const id = String(f.id ?? "");
+        const ref = String(f.ref ?? "").slice(0, 40);
+        const no = (why: "unknown" | "waiting" | "limit" | "failed" | "gone", message?: string) => send(ws, { t: "app_read_result", id, ref, ok: false, why, ...(message ? { message } : {}) });
+        if (!deps.apps || !deps.appReads || !homeApp(deps.apps.get(id))) return no("gone");
+        const undo = typeof f.undo === "string" ? f.undo.slice(0, 80) : undefined;
+        const task = typeof f.task === "string" ? f.task.slice(0, 64) : "";
+        const may = deps.appReads.mayAct(id, undo ? undefined : task);
+        if (may !== "ok") return no(may, may === "waiting" ? "waits for the person's Go" : may === "limit" ? "too many at once" : "no such task, or this app may not change tasks");
+        try {
+          if (undo) {
+            const [kind, t] = undo.split(":");
+            const card = t ? tasks.get(t) : undefined;
+            if (kind === "going" || kind === "round" || kind === "pin" || kind === "unpin") {
+              if (!card || !deps.past || deps.appReads.mayAct(id, t) !== "ok") return no("unknown");
+              markTask(t!, kind === "going" || kind === "round" ? { going: kind === "round" } : { starred: kind === "unpin" }, card);
+            } else {
+              const r = core.bulkUndo ? await core.bulkUndo(undo) : { ok: false, undone: 0 };
+              if (!r.ok) return no("failed", "too late to undo");
+            }
+            return send(ws, { t: "app_read_result", id, ref, ok: true, value: {} });
+          }
+          const card = tasks.get(task)!;
+          const act = f.act as import("@ducter/protocol").AppAct | undefined;
+          if (act === "keep_going" || act === "pin" || act === "unpin") {
+            if (!deps.past) return no("failed");
+            markTask(task, act === "keep_going" ? { going: true } : { starred: act === "pin" }, card);
+            return send(ws, { t: "app_read_result", id, ref, ok: true, value: { undo: `${act === "keep_going" ? "going" : act}:${task}` } });
+          }
+          // D1099: its round is done and they were still in it: finishing is their word alone.
+          if (act === "finish" && card.going && deps.past && card.attention !== "working" && card.attention !== "queued") {
+            markTask(task, { going: false }, card);
+            return send(ws, { t: "app_read_result", id, ref, ok: true, value: { undo: `round:${task}` } });
+          }
+          const op = act === "finish" ? "end" : act === "put_down" ? "drop" : act === "continue" || act === "pause" ? act : undefined;
+          if (!op || !core.bulk) return no("unknown", "no such act");
+          const r = await core.bulk({ op, taskIds: [task] });
+          if (!r.done && !r.pending) return no("failed", "nothing to do");
+          // later: it is at work, and finishes when this round ends.
+          return send(ws, { t: "app_read_result", id, ref, ok: true, value: { undo: r.batchId, ...(r.pending ? { later: true } : {}) } });
+        } catch (e) {
+          return no("failed", (e as Error).message.slice(0, 200));
+        }
       }
       case "app_back": {
         if (!deps.apps) throw new Error("apps are not available");
@@ -3247,18 +3339,8 @@ export function createWsHandler(deps: WsDeps) {
         const card = tasks.get(f.taskId);
         const routine = !card && deps.past.ongoing?.list(deps.past.persona()).some((i) => i.kind === "routine" && i.id === f.taskId);
         if (!card && !routine) throw new Error("I can't find that task.");
-        const mark = deps.past.marks.set(card?.persona ?? deps.past.persona(), f.taskId, f.patch && typeof f.patch === "object" ? f.patch : {});
-        if (card && f.patch && typeof f.patch.going === "boolean") deps.going?.(f.taskId, f.patch.going); // D1099
-        // D966: the star is the sidebar's pin (one fact): starring pins it, unstarring unpins it.
-        if (card && f.patch && typeof f.patch.starred === "boolean") deps.sidebar?.change({ t: "sidebar", op: f.patch.starred ? "pin" : "unpin", ref: { kind: "task", id: f.taskId } });
-        // Every window: the card here, the same task's title in On hand and the task's head.
-        for (const s of sockets) if (s.data.live && s.data.client !== "cli") send(s, { t: "past_marked", taskId: f.taskId, mark: mark ?? null });
-        if (!sockets.has(ws)) send(ws, { t: "past_marked", taskId: f.taskId, mark: mark ?? null });
-        if (routine) ongoingChanged();
-        else {
-          for (const s of sockets) if (s.data.live) s.data.onHandDirty = true;
-          if (!flushTimer) flushTimer = setTimeout(flush, batchMs);
-        }
+        markTask(f.taskId, f.patch && typeof f.patch === "object" ? f.patch : {}, card, !!routine);
+        if (!sockets.has(ws)) send(ws, { t: "past_marked", taskId: f.taskId, mark: deps.past.marks.get(card?.persona ?? deps.past.persona(), f.taskId) ?? null });
         return;
       }
       case "ongoing": {

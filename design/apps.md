@@ -456,12 +456,17 @@ ducter.open({ taskId })                  // D1012: that task's page, if there is
 ducter.open({ newTask: { text } })       // D1012: Ducter's New task sheet with the text in it; nothing starts until the person taps Start
 ducter.summary(text)       // D410: its shelf line ("2 笔，合计 ¥1,698"), said on every change, sent once it settles
 ducter.read(name)          // D1044: → Promise: one of its declared reads, answered by the home (see Reads)
+ducter.watch(name, fn, onError)          // D1105: read now, and again each time it changed (Ducter's own); → stop()
+ducter.act({ act, task })  // D1105: → Promise<{ undo? }>: one change to a task, after the Go; ducter.act({ undo }) takes it back
+ducter.taskBoard(el, opts) // D1105: the person's tasks as a live board (see Boards)
+ducter.board(el, opts)     // D1105: the same board for anything else
+ducter.ago(iso)            // D1105: "3 分钟前" / "3 min ago"
 ducter.open({ url })       // D1044: a public http(s) page in the person's own browser; an <a href> in the app does the same
 ```
 
 D1012: the window reads every `open` again (the page's own check is never trusted): a task id as
 `/^[a-z0-9][a-z0-9_-]{3,31}$/i`, New task's text with newlines kept and other control characters
-dropped, at most 4,000 characters; at most one open a second and five a minute per app; none while a New
+dropped, at most 4,000 characters; at most one open a second and twenty a minute per app (D1105: a board is opened from often), and an empty text opens an empty sheet; none while a New
 task sheet is already up. Closing a New task an app opened comes back to the app.
 
 The bridge also tells the window around it two things the app never calls (D603): the person's first
@@ -489,19 +494,28 @@ declares its reads by name when it is made or changed (`reads`, at most 8):
 | `github` `{ path }` | `gh api -X GET <path>` with the home's own sign-in; only `repos/…`, `search/…`, `orgs/…`, `users/…`, never `..` |
 | `web` `{ url }` | one GET of a public http(s) address (this computer, private, link-local and CGNAT ranges and `.local` refused, a redirect there too); JSON comes back parsed, anything else as text |
 | `mem` `{ query }` | a search of the person's Mem (`nmem m search`, 10 results) |
-| `ducter` `{ what: tasks \| autos }` | the person's tasks (not archived) or Autos, as plain rows |
+| `ducter` `{ what: tasks \| autos, change? }` | the person's tasks (On hand's first, then finished ones, at most 200; not the ones brought in from elsewhere) or Autos, as plain rows. `change: true` (tasks only, D1105): the app may also change them |
 
-**One Go per list.** The first time, and whenever the list changes, one card asks in the conversation:
+**Ducter's own needs no Go to look at (D1105).** A list of only `ducter` reads with no `change` opens filled:
+no card, no cache, no hourly cap. Nothing leaves the home and the frame can send nothing out.
+
+**One Go per list.** For every other list, the first time, and whenever the list changes, one card asks in the conversation:
 **「{app}」想读这些，好吗？ / “{app}” would like to read these. All right?**, each read on its own line
 in plain words, **让它读 / Let it read** · **先不 / Not now** (default Not now). The Go lets exactly the list it
 was shown (`readsOk` is that list's signature); a list changed meanwhile asks again. Until then each
 read answers `waiting`, and the page says it in its own words (「等你点头后就能读到」), never as an error.
 
+**Changing tasks (D1105).** With `change: true` the card says so: **「{app}」想用这些，好吗？ / “{app}” would like to
+use these. All right?**, the line lists the changes, **让它用 / Let it**. Tasks show before the Go; a drag
+before it says it waits. The list is short and stays inside Ducter: finish, continue, pause, put_down, keep_going, pin,
+unpin; at most 30 a minute; each answers with an undo. Starting a task opens the New task sheet and answering
+one opens its page (`ducter.open`). The home checks the Go again on every `app_act`.
+
 **The home answers, the app never reaches out.** The frame's CSP keeps `connect-src 'none'`; the page
 posts `read`, the client relays `app_read`, the home checks the app is this partner's, the read is
 declared and let, and the app is under 240 reads an hour; each answer is kept a minute (an app that
 reads on open and every five minutes costs little); an answer over 400,000 characters is refused
-("read a narrower path"). Reads never write: anything outward still goes through `ducter.ask` and its
+("read a narrower path"). Only `change` writes, and only to tasks: anything outward still goes through `ducter.ask` and its
 Go card. A failed read says why (`failed` with a short message, `limit`, `unknown`, `gone`).
 
 **Who and how it starts.** The person asks for "一个看我仓库 PR 的看板"; the partner makes it with a
@@ -575,6 +589,25 @@ migrates or announces it.
 - **Where it shows.** The Ongoing card: **打开「{name}」 / Open “{name}”**. The app's sheet: **「{task}」每一轮都会更新它
   / “{task}” updates it each round**. The partner's `[apps]` line names the task.
 
+## Boards (D1105)
+
+**Who:** the person with twenty tasks open who thinks in columns; the consumer who wants a wedding's to-dos on
+a board; the fresh user, who asks for "一个任务看板" and gets one. **Felt:** it is my work, moving by itself, and I
+can put a card where it belongs. **First time:** one sentence; it is live when it opens, and draggable after one tap.
+
+- **`ducter.taskBoard`** has four columns: **等你 / Needs you**, **在做 / Working**, **还没完 / Still going**, **做完 / Finished**
+  (the last 12, folded on a phone). Chips narrow it to a project once there are two; **新任务 / New task** opens the sheet.
+  Dropping a card does what the column says: 做完 finishes it (a working task finishes with its round), 在做 continues
+  it, 还没完 keeps it going. A column that makes no sense for a card (nobody drags a task into 等你) doesn't take it.
+- **`ducter.board`** takes the app's own `columns` and `items`; `onMove` keeps the change and returning false puts the card back.
+- **One set of moves, three ways in:** drag after 5 px, hold 320 ms on a touch screen (a quick swipe scrolls), or a card's
+  「⋯」, which is also the keyboard's way. A pill says what happened, with **撤销 / Undo**.
+- **A refused change puts the card back** and says why. The home's rows are the truth; the board never keeps its own copy.
+- It is wide: the Mac's window and the web's sheet open at 1120 (`AppMeta.wide`, worked out from the page), and columns
+  stack under 720.
+
+Owed (`todo.md`): a table, a calendar, a timeline and a chart in the same kit; an app as a place in Ducter's own sidebar.
+
 ## The sandbox
 
 | Where | How |
@@ -582,7 +615,7 @@ migrates or announces it.
 | The policy (all clients) | `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'` (the Mac: `'self'`, its own scheme); `form-action`, `base-uri`, `frame-src`, `worker-src`, `object-src` none. In the document before anything else, and as a header. |
 | The web and the phone | the page's own policy forbids inline scripts in a `srcdoc` frame, so the home serves the app at `/app-frame/<token>` (a one-app capability, 30 minutes, minted on each open) with the policy and `sandbox allow-scripts allow-forms`: an opaque origin (no cookies, no storage, no reading the page around it), no popups, no top navigation, no modals. The page frames only its own origin (`frame-src 'self'`). The frame talks by `postMessage`; the page takes only messages from that frame, for that app. |
 | The Mac | its own window, 600 wide (D410: a native head with its tile, its name and 「⋯」 (D603: and 修改), the first-open line, and a foot, empty at rest (D603), where the conversation's composer comes up and the change's line is said; the app between them): a web view whose page is someone else's (MyGo's `Untrusted`: no Go methods, no other origin, no window, no download) on `ducter-app://<id>/`, served from Go: `/` the document, `POST /bridge` what it writes or asks, `GET /events` a long poll for what changed elsewhere. |
-| The home | keys are short and printable, data is capped, asks are rate-limited, a frame token is one app's and expires; an app of another partner is never opened. Reads (D1044) are run by the home only when declared and let, paced and capped; a link opens in the person's browser, never in the frame. |
+| The home | keys are short and printable, data is capped, asks are rate-limited, a frame token is one app's and expires; an app of another partner is never opened. Reads (D1044) are run by the home only when declared and let, paced and capped; changes to tasks (D1105) are a fixed list, checked against the Go each time; a link opens in the person's browser, never in the frame. |
 
 ## Open like the rest of your apps (D562)
 

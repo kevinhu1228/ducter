@@ -125,10 +125,14 @@ func installApps(app *views.App) {
 		// partner's first line, 改好了, and the foot's 让{name}改…; the app
 		// itself in an untrusted web view on its own scheme, as before.
 		aw := app.NewAppWin(id)
+		width := 600
+		if app.AppWide(id) {
+			width = 1120 // D1105: a board's columns side by side
+		}
 		w := mygo.NewWindow(mygo.WindowOptions{
 			Title: name,
 			// D562: room for the kit's whole page (560 at most) inside the stage's margins.
-			Width:                600,
+			Width:                width,
 			Height:               860,
 			MinWidth:             380,
 			MinHeight:            520,

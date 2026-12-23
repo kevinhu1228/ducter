@@ -5,7 +5,7 @@
 // goes into the conversation and its answer comes back), and a line under the app asks the
 // partner to change it. Facts are separate elements (D291), never joined.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { APP_GLYPH_STROKE, APP_GLYPHS, APP_POINTS_MAX, APP_SANDBOX, appIcon, appShow, appShowPace, appState, appSummary, appTint, type AppCard, type AppIcon, type AppIdea, type AppMeta, type AppOpen, type AppPoint, type Bodies, type LogEvent, type ServerFrame } from "@ducter/protocol";
+import { APP_GLYPH_STROKE, APP_GLYPHS, APP_POINTS_MAX, APP_SANDBOX, appIcon, appShow, appShowPace, appState, appSummary, appTint, type AppAct, type AppCard, type AppIcon, type AppIdea, type AppMeta, type AppOpen, type AppPoint, type Bodies, type LogEvent, type ServerFrame } from "@ducter/protocol";
 import { PointChips } from "./point-chips.tsx";
 import { A } from "./app.ts";
 import { ComposerBox } from "./composer.tsx";
@@ -184,6 +184,11 @@ export function onAppsFrame(f: ServerFrame): boolean {
     if (o?.id === f.id) post({ t: "readResult", ref: f.ref, ok: f.ok, value: f.value, why: f.why, message: f.message, at: f.at });
     return true;
   }
+  if (f.t === "app_stale") {
+    // D1105: something it read of Ducter's has changed: it reads again (ducter.watch).
+    if (AP.open?.id === f.id) post({ t: "stale", names: f.names });
+    return true;
+  }
   if (f.t === "app_ask_refused") {
     const o = AP.open;
     if (o?.id === f.id && o.asks.delete(f.ref)) post({ t: "refused", ref: f.ref, why: f.why });
@@ -219,6 +224,11 @@ function onMessage(e: MessageEvent) {
   } else if (m.t === "read" && typeof m.ref === "string") {
     // D1044: ducter.read(name): the home runs one of its declared reads, on the person's Go.
     A.send({ t: "app_read", id: o.id, name: String((m as { name?: unknown }).name ?? "").slice(0, 40), ref: m.ref.slice(0, 40) });
+  } else if (m.t === "act" && typeof m.ref === "string") {
+    // D1105: ducter.act: the person's own gesture on a task; the home checks their Go and does it.
+    const x = m as { act?: unknown; task?: unknown; undo?: unknown };
+    const undo = String(x.undo ?? "").slice(0, 80);
+    A.send({ t: "app_act", id: o.id, ref: m.ref.slice(0, 40), ...(undo ? { undo } : { act: String(x.act ?? "").slice(0, 20) as AppAct, task: String(x.task ?? "").slice(0, 64) }) });
   } else if (m.t === "compose") {
     // D603: / or ⌘L inside the app (not in one of its fields): the composer comes up.
     composeApp();
@@ -650,7 +660,7 @@ export function AppSheet({ id }: { id: string }) {
   return (
     <>
       <div class="scrim" onClick={close} />
-      <div class="past-sheet app-sheet" role="dialog" aria-modal="true" aria-label={name} onKeyDown={keys}>
+      <div class={`past-sheet app-sheet${meta?.wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={name} onKeyDown={keys}>
         <div class="past-head app-head">
           <h2>
             <AppFace m={meta ?? { id }} size={34} />

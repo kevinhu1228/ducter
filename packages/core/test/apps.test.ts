@@ -5,10 +5,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { statSync } from "node:fs";
 import { join } from "node:path";
-import { APP_ASKS_PER_HOUR, APP_VERSIONS_KEPT, appDocument, type AppOpen, type Bodies, type ServerFrame } from "@ducter/protocol";
+import { APP_ASKS_PER_HOUR, APP_VERSIONS_KEPT, appDocument, type AppOpen, type AppTaskRow, type Bodies, type ServerFrame } from "@ducter/protocol";
 import { startCore, type Core } from "../src/core.ts";
 import { openApps } from "../src/apps.ts";
-import { tempDir } from "./helpers.ts";
+import { openTask, tempDir } from "./helpers.ts";
 
 let stops: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -182,4 +182,42 @@ test("D1032 (#739): one Your apps for the home; another partner's app, its ask a
   a.send({ t: "app_ask", id: theirs.app.id, text: "还在吗", ref: "q9" });
   for (let i = 0; i < 100 && last("channel")?.text !== "还在吗"; i++) await Bun.sleep(10);
   expect(last("channel")).toMatchObject({ text: "还在吗", app: { id: theirs.app.id } });
+});
+
+test("D1105: a board on the socket: it shows the tasks at once, hears when one changes, and changes one only after the Go, undone in one tap", async () => {
+  const t = tempDir();
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5 });
+  stops.push(t.cleanup, () => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  const task = { taskId: "t13964" };
+  openTask(core.log, task.taskId, "修 #13964");
+  core.tasks.setState(task.taskId, "working", "hot");
+  const r = core.apps.make(core.persona.id, { name: "任务看板", html: '<main class="k-app wide"><div id="b"></div></main><script>ducter.taskBoard("#b")</script>' });
+  if (!r.ok) throw new Error(r.error);
+  core.apps.set(r.app.id, { reads: [{ name: "tasks", kind: "ducter", what: "tasks", change: true }] });
+  const a = await client(core);
+  expect(((await a.next((f) => f.t === "apps")) as Extract<ServerFrame, { t: "apps" }>).apps[0]!.wide).toBe(true);
+  type Read = Extract<ServerFrame, { t: "app_read_result" }>;
+  const answer = async (ref: string) => (await a.next((f) => f.t === "app_read_result" && f.ref === ref)) as Read;
+  const read = async (ref: string) => (a.send({ t: "app_read", id: r.app.id, name: "tasks", ref }), (await answer(ref)).value as AppTaskRow[]);
+  const act = (ref: string, o: object) => (a.send({ t: "app_act", id: r.app.id, ref, ...o }), answer(ref));
+  expect(await read("r1")).toMatchObject([{ id: task.taskId, title: "修 #13964", stage: "working" }]);
+  expect(await act("a1", { act: "pin", task: task.taskId })).toMatchObject({ ok: false, why: "waiting" });
+  core.appReads.consider(r.app.id);
+  const card = (await a.next((f) => f.t === "events" && f.events.some((e) => e.kind === "decision"))) as Extract<ServerFrame, { t: "events" }>;
+  a.send({ t: "decide", decisionId: (card.events.find((e) => e.kind === "decision")!.body as Bodies["decision"]).decisionId, option: "go" });
+  for (let i = 0; i < 100 && !core.apps.get(r.app.id)!.readsOk; i++) await Bun.sleep(10);
+  const pinned = await act("a2", { act: "pin", task: task.taskId });
+  expect(pinned.ok).toBe(true);
+  await a.next((f) => f.t === "app_stale" && f.names[0] === "tasks"); // it is told, and reads again
+  expect((await read("r2"))[0]!.pinned).toBe(true);
+  const seen = a.frames.length;
+  expect((await act("a3", { undo: (pinned.value as { undo: string }).undo })).ok).toBe(true);
+  await a.next((f) => f.t === "app_stale", seen);
+  expect((await read("r3"))[0]!.pinned).toBeUndefined();
+  expect(await act("a4", { act: "delete", task: task.taskId })).toMatchObject({ ok: false, why: "unknown" });
+  expect(await act("a5", { act: "finish", task: "not-one" })).toMatchObject({ ok: false, why: "unknown" });
+  // Asked to finish while it works: it says later, and shows as ending.
+  expect(await act("a6", { act: "finish", task: task.taskId })).toMatchObject({ ok: true, value: { later: true } });
+  expect((await read("r4"))[0]).toMatchObject({ stage: "working", ending: true });
 });

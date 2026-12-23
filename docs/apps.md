@@ -115,6 +115,27 @@ into the app. Your partner treats what an app asks as a question, not as you say
 that goes out (sending an email, paying, posting) still waits for your own **Go** in the
 conversation, whatever the app says.
 
+## A board of your tasks
+
+Ask for one and it's there in a few seconds:
+
+- "Make me a board of my tasks"
+- "给我做个任务看板"
+
+It shows your tasks in four columns, **Needs you**, **Working**, **Still going** and **Finished**, and follows
+them by itself while it's open. A card in the conversation asks once whether the app may change your tasks;
+tap **Let it** and you can drag:
+
+- into **Finished** to finish a task (one that's working finishes when its round ends)
+- into **Working** to have it carry on
+- into **Still going** to keep it open
+
+On a phone, hold a card for a moment, then drag. Each card's **⋯** has the same moves, and **Undo**
+takes the last one back. Tap a card to open the task, or **New task** to start one. With tasks in several
+projects, the names at the top narrow it to one.
+
+You can have the same kind of board for anything else: "a board for the wedding: to do, booked, paid".
+
 ## An app that shows what's out there, live
 
 Some apps are about things that live somewhere else: your open pull requests, a repository's
@@ -125,11 +146,12 @@ Ducter. Ask for one and it reads them each time you open it, so it is never a st
 - "Make me a board of the issues assigned to me in our main repository"
 
 The first time, a card in the conversation says exactly what the app would like to read, in plain
-words (**GitHub: search/issues?q=…**, **Your tasks in Ducter**), with **Let it read** and **Not now**.
+words (**GitHub: search/issues?q=…**), with **Let it read** and **Not now**.
 Until you tap Let it read, the app shows that it is waiting for you. If you later ask for it to read
-something else, it asks again for the new list.
+something else, it asks again for the new list. An app that only shows your own tasks or Autos
+doesn't ask: nothing leaves your Ducter.
 
-It reads with your own Ducter's sign-ins and never writes: it can't comment, merge or send anything.
+It reads with your own Ducter's sign-ins: it can't comment, merge or send anything.
 Links in it open in your browser.
 
 ## An app that keeps itself up to date
@@ -176,7 +198,7 @@ Only you can see your apps, and each is the same on every device. An app runs cl
 safety:
 
 - It can't reach the internet or load anything from outside itself. What it reads, your Ducter reads
-  for it, only what you let it read, and never writes. Its links open in your browser.
+  for it, only what you let it read. All it can change is your tasks, and only after you say so. Its links open in your browser.
 - It keeps its data only on your own Ducter, never in the browser.
 - It can only talk to your partner, at most one question at a time and 20 an hour.
 

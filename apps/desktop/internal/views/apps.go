@@ -255,6 +255,10 @@ func (b *AppBridge) Post(id string, body []byte) {
 		// D1044: ducter.read(name) and a link's address (ducter.open({ url }), an <a href>).
 		Name string `json:"name"`
 		URL  string `json:"url"`
+		// D1105: ducter.act({ act, task }) or ({ undo }).
+		Act  string `json:"act"`
+		Task string `json:"task"`
+		Undo string `json:"undo"`
 	}
 	if json.Unmarshal(body, &m) != nil {
 		return
@@ -274,6 +278,13 @@ func (b *AppBridge) Post(id string, body []byte) {
 			return
 		}
 		b.do(func() { b.a.send(protocol.AppReadReq{T: "app_read", ID: id, Name: name, Ref: ref}) })
+	case "act":
+		// D1105: ducter.act: the home checks the person's Go and does it.
+		if len(m.Ref) > 40 || len(m.Act) > 20 || len(m.Task) > 64 || len(m.Undo) > 80 {
+			return
+		}
+		req := protocol.AppActReq{T: "app_act", ID: id, Ref: m.Ref, Act: m.Act, Task: m.Task, Undo: m.Undo}
+		b.do(func() { b.a.send(req) })
 	case "compose":
 		// D603: / or ⌘L inside the app's page (not in one of its fields): the composer comes up.
 		b.do(func() { b.a.ComposeApp(id) })
@@ -336,7 +347,8 @@ func (b *AppBridge) Post(id string, body []byte) {
 		case m.NewTask != nil:
 			text = appNewTaskText(m.NewTask.Text)
 		}
-		if draft == "" && task == "" && text == "" {
+		// D1105: a New task with no words is a plain one: the sheet, empty.
+		if draft == "" && task == "" && m.NewTask == nil {
 			return
 		}
 		b.do(func() {
@@ -408,7 +420,7 @@ func appNewTaskText(s string) string {
 }
 
 // paced says whether app id may open something now: at most one a second and
-// five a minute (D1012, protocol appShowPace). Called on the UI thread.
+// twenty a minute (D1012, D1105, protocol appShowPace). Called on the UI thread.
 func (b *AppBridge) paced(id string, now time.Time) bool {
 	if b.shown == nil {
 		b.shown = map[string][]time.Time{}
@@ -419,7 +431,7 @@ func (b *AppBridge) paced(id string, now time.Time) bool {
 			recent = append(recent, t)
 		}
 	}
-	if len(recent) >= 5 || (len(recent) > 0 && now.Sub(recent[len(recent)-1]) < time.Second) {
+	if len(recent) >= 20 || (len(recent) > 0 && now.Sub(recent[len(recent)-1]) < time.Second) {
 		b.shown[id] = recent
 		return false
 	}
@@ -539,6 +551,9 @@ func (b *AppBridge) receive(f protocol.ServerFrame) {
 			b.push(af.ID, map[string]any{"ducterApp": af.ID, "t": "data", "key": af.Key, "value": af.Value, "by": af.By})
 		case "app_ask_refused":
 			b.push(af.ID, map[string]any{"ducterApp": af.ID, "t": "refused", "ref": af.Ref, "why": af.Why})
+		case "app_stale":
+			// D1105: something it read of Ducter's has changed: it reads again.
+			b.push(af.ID, map[string]any{"ducterApp": af.ID, "t": "stale", "names": af.Names})
 		case "app_read_result":
 			// D1044: a read's answer, to the app that asked for it.
 			msg := map[string]any{"ducterApp": af.ID, "t": "readResult", "ref": af.Ref, "ok": af.OK}
