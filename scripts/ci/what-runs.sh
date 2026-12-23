@@ -27,4 +27,4 @@ job() { # <name> <pattern>
   if [ -n "$files" ] && [ "$got" = 1 ]; then echo "$1=false"; else echo "$1=true"; fi
 }
 job android '^apps/android/|^\.github/workflows/ci\.yml$'
-job link '^packages/cli/(package\.json|src/worker\.ts|test/link-faults)|^packages/(core/src/(workers|log|mcp)|runner/src/(runner|remote|session-|tools-door|worker-host)|protocol/src/(link-store|internal))'
+job link '^packages/cli/(package\.json|src/(worker|hold)\.ts|test/link-faults)|^packages/(core/src/(workers|log|mcp)|runner/src/(runner|remote|session-|tools-door|worker-host|holder)|protocol/src/(link-store|internal))'

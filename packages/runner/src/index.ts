@@ -17,4 +17,6 @@ export { unreachableReason } from "./runner.ts";
 export { createKeyShelf, shellVar, keyEnvOk, type KeyShelf, type KeyShelfOptions } from "@ducter/protocol/src/key-shelf.ts";
 
 export { createSessionLink, IDLE_AWAY_MS, LINK, type SessionLink } from "./session-link.ts";
+export { readHolderCard, startHolder, type Holder, type HolderCard } from "./holder.ts";
+export { createHolders, SESSION_OPS, type Holders } from "./holders.ts";
 export { openToolsDoor, TOOLS_HOLD_MS, type ToolsDoor } from "./tools-door.ts";

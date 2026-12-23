@@ -41,5 +41,6 @@ test("what runs: a job is left out only when every changed file says so", () => 
   expect(runs("a/new/folder.txt").desktop).toBe("true");
   expect(runs("apps/android/app/build.gradle.kts")).toMatchObject({ desktop: "false", android: "true" });
   expect(runs("packages/runner/src/session-link.ts").link).toBe("true");
+  expect(runs("packages/cli/src/hold.ts").link).toBe("true");
   expect(runs()).toEqual({ desktop: "true", android: "true", link: "true" }); // the list couldn't be read
 });

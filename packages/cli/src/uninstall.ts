@@ -411,6 +411,8 @@ export interface Runner {
   healthy(port: number): Promise<boolean>;
   /** D228: stops 从外面连's tunnel kept in this data folder (it outlives Ducter by design). */
   stopTunnel?(dataDir: string): Promise<void>;
+  /** D1103: end the agents' sessions, which run in a process of their own. */
+  stopHolders?(dataDir: string): Promise<void>;
   /** The wait between /health checks while launchd lets go (tests pass one that doesn't wait). */
   sleep?(ms: number): Promise<void>;
   uid: number;
@@ -454,6 +456,8 @@ export async function executeUninstall(plan: Plan, o: { runner: Runner; port: nu
   }
   for (const it of rest) {
     if (it.kind === "data") await o.runner.stopTunnel?.(it.path).catch(() => {});
+    // D1103: the agents' sessions run in a process of their own; removing Ducter ends them too.
+    if (it.kind === "data") await o.runner.stopHolders?.(it.path).catch(() => {});
     if (it.kind === "rc") {
       // A shell profile is the user's: only Ducter's lines leave it.
       try {

@@ -67,14 +67,14 @@ A home that has just started waits five minutes before it closes a session it do
 
 1. **The link (parts 1 to 4), built** for sessions on another computer. A home restart and a cut of any length
    no longer touch them.
-2. **The holder.** Sessions, their journal and the tools' address move to a process of their own, on
+2. **The holder, built for a worker on Linux (D1103);** the home's own sessions and the Mac are next. Sessions, their journal and the tools' address move to a process of their own, on
    every computer, the home included. It is started by a version of Ducter and stays with that version:
    a new Ducter starts its own holder for new sessions, and the old one leaves when its last session
    ends. On Linux it runs outside the service's control group; on a Mac outside the LaunchAgent's.
 3. **Fewer operations.** The 35 operations a home may ask of a computer become a few general ones
    (files, commands, sessions) under what is left.
 
-## The holder (phase 2, designed, not built)
+## The holder (phase 2)
 
 **The cut is at the harness.** A session is opened, spoken to, stopped and taken up through one
 interface (`HarnessPort`), and the link already carries that interface between computers. The holder
@@ -98,9 +98,19 @@ speaks the same link over a socket on its own computer. There is no second proto
 - **Who may speak to it.** The socket is in a folder only this user can open, and the first frame carries a
   key from a file only this user can read. A key a task needs is read by the holder itself (D539), never
   written in the journal.
-- **Stopping means stopping.** Quitting Ducter, `ducter service stop` and uninstalling tell the holder to
-  close its sessions. An update, a crash or a restart doesn't. With nobody there, the rules above hold: a
+- **Stopping means stopping.** Ctrl-C in its terminal, `ducter service uninstall` and `ducter uninstall`
+  tell the holder to close its sessions. An update, a crash or a restart of the service doesn't. With nobody there, the rules above hold: a
   session at work goes on, an idle one closes, and an empty holder leaves.
+
+- **When it dies itself.** Its journal stays on disk. Ducter begins a holder on that folder, which says each
+  session's last words and that it ended; the home then resumes them by id. The same happens after the
+  computer restarts.
+- **Where it can't be had,** a session opens in the worker's own process, as before.
+- **Turning it off:** `DUCTER_HOLDER=off`. On a Mac it is off unless `DUCTER_HOLDER=on`, until the question
+  below is answered on a real one.
+
+`packages/runner/src/holder.ts` is the process, `holders.ts` Ducter's side of it, `packages/cli/src/hold.ts`
+how it is begun.
 
 Tried on 2026-12-23 with throwaway units (VERIFIED):
 

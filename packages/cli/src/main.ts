@@ -5,6 +5,7 @@ import { preparePi } from "./key-cmd.ts";
 import { appendFileSync, existsSync, mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { cmdHold, stopHolders } from "./hold.ts";
 import pkg from "../package.json" with { type: "json" };
 import { parseArgs, type Args } from "./args.ts";
 import { launchDesktop, planDesktop, sourceRepoRoot, type Launched } from "./desktop.ts";
@@ -403,6 +404,7 @@ async function cmdUninstall(ctx: Ctx): Promise<number> {
       uid: process.getuid?.() ?? 0,
       run: (cmd) => ctx.host.run(cmd, 15_000),
       stopTunnel: (dir) => stopSavedTunnel(dir), // D228
+      stopHolders,
       removeCaddySite: async (path) => {
         const r = await removeDucterSite(sys, path);
         return r.error ? { ok: false, error: r.error === "root" ? "needs root: sudo ducter domain --remove" : r.error } : { ok: true };
@@ -955,6 +957,8 @@ export async function run(argv: string[]): Promise<number | "running"> {
       // D514: the working copies, what is tidied when and what stays; --plan is the same list (nothing changes either way).
       return cmdWorktrees({ t, target: ctx.target, json: args.json, lang: detectLocale(), rest: args.rest ?? [] });
     case "service":
+      // D1103: a service taken away takes the sessions it left running with it.
+      if (args.rest?.[0] === "uninstall") return cmdService({ t, style, host, dataDir, port, worker: args.worker, rest: args.rest }).finally(() => stopHolders(dataDir));
       return cmdService({
         t,
         style,
@@ -971,6 +975,8 @@ export async function run(argv: string[]): Promise<number | "running"> {
           if (none) await cmdPair({ t, style, dataDir, port, json: false, running: true, wait: Boolean(process.stdout.isTTY), publicIp: fetchPublicIp, tailnet: () => detectTailnet(), self: ducterCommand() });
         },
       });
+    case "hold":
+      return args.rest?.[0] ? cmdHold(args.rest[0], dataDir) : 2;
     case "worker":
       // D347: --service: joined, then `ducter service install --worker` (a system service as root).
       return cmdWorker({ t, style, args, dataDir, installService: () => cmdService({ t, style, host, dataDir, port, worker: true, rest: ["install"] }) });
