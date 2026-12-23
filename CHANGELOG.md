@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.258 - 2026-12-23
+
+<!-- whats-new
+zh: 在 Linux 上更新或重启 Ducter，正在跑的任务不再中断
+en: On Linux, updating or restarting Ducter no longer interrupts a running task
+-->
+
+**Updating Ducter leaves your tasks running (Linux)**
+- A task goes on in the same session while Ducter is updated or restarted under it, at home and on your other Linux computers. What it did meanwhile is there, once and in order.
+- Stopping Ducter yourself, with Ctrl-C or by removing it, still stops its tasks.
+- The update to this version is the last one that starts a running task's agent again.
+- Browser tasks still pick up again after a restart, as before. A Mac comes next.
+
 ## 0.1.257 - 2026-12-23
 
 <!-- whats-new
