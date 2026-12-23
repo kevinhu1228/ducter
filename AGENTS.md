@@ -258,6 +258,11 @@ section side by side.
   published gallery; Markdown cites them by file name. `bun scripts/check-binaries.ts` runs in CI.
 - Stage explicit paths; never `git add -A`. Check the fail count, not only the totals, before
   committing.
+- **CI runs what can catch something nothing cheaper does (D1101).** `bun run ready` before a push (the
+  bundle, gofmt, types, links: seconds). A test over 1 s says in its file what it catches that a faster
+  one can't, shown by putting that bug in; a test never waits real time a fake clock could give it.
+  Tests with real processes run where their code changes and for a release, not in every run. The
+  `bun test` job's 15 minutes are a budget: over it, make tests cheaper, not the limit longer.
 - **A persona or partner-tool change carries a fresh eval result (D175).** Changing
   `packages/partner/src/persona.ts` or any partner tool's name or description means running
   `bun run eval:partner --model haiku --against latest` (about $1; D574: code counts lines and
