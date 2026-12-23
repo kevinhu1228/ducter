@@ -475,29 +475,29 @@ describe("reconcile: the file wins, one way", () => {
 
   test("instructions that are too long say how long and the most, in the person's language (D891)", async () => {
     const { core, k, github, text } = await bound();
-    const long = `${text.trimEnd()}\n\n${"Check each pull request's CI, and say what failed. ".repeat(48)}\n`;
+    const long = `${text.trimEnd()}\n\n${"Check each pull request's CI, and say what failed. ".repeat(130)}\n`;
     const read = parseKeepSpec(long);
-    expect(read).toMatchObject({ ok: false, long: { max: 2000 } });
+    expect(read).toMatchObject({ ok: false, long: { max: 6000 } });
     const n = (read as { long: { n: number } }).long.n;
-    expect(n).toBeGreaterThan(2000);
+    expect(n).toBeGreaterThan(6000);
     core.settings.set({ language: "zh" });
     github.write(long);
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
     const [ask] = asks(core, k.keepId);
-    expect(ask!.question).toContain(`要做的事写了 ${n} 个字，最多 2000 个字`);
+    expect(ask!.question).toContain(`要做的事写了 ${n} 个字，最多 6000 个字`);
     expect(ask!.goLabel).toBe("开个 PR 修好它");
-    expect(core.keeps!.get(k.keepId)!.spec!.broken).toMatchObject({ long: { n, max: 2000 } });
+    expect(core.keeps!.get(k.keepId)!.spec!.broken).toMatchObject({ long: { n, max: 6000 } });
     core.settings.set({ language: "en" });
     github.write(`${long}\n`);
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
-    expect(asks(core, k.keepId).at(-1)!.question).toContain(`its instructions are ${n} characters long, and the most is 2000`);
+    expect(asks(core, k.keepId).at(-1)!.question).toContain(`its instructions are ${n} characters long, and the most is 6000`);
   });
 
   test("plan reads the file it is given: a fixed file plans, and the copy that didn't read is named as context (2026-12-09)", async () => {
     // hel, 2026-12-09: the file was fixed (1977 characters), yet plan printed 2097, the length of
     // the commit Ducter had refused, as if the file being planned were broken.
     const { core, k, github, text, commit: good } = await bound();
-    const long = `${text.trimEnd()}\n\n${"Check each pull request's CI, and say what failed. ".repeat(48)}\n`;
+    const long = `${text.trimEnd()}\n\n${"Check each pull request's CI, and say what failed. ".repeat(130)}\n`;
     const n = (parseKeepSpec(long) as { long: { n: number } }).long.n;
     const bad = github.write(long);
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
@@ -505,7 +505,7 @@ describe("reconcile: the file wins, one way", () => {
     const [row] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: PATH, text: fixed, base: fixed }]);
     expect(row!.error).toBeUndefined();
     expect(row!.act).not.toBe("unreadable");
-    expect(row!.standing).toMatchObject({ kind: "unreadable", commit: bad, running: good, long: { n, max: 2000 } });
+    expect(row!.standing).toMatchObject({ kind: "unreadable", commit: bad, running: good, long: { n, max: 6000 } });
     // The file given is the broken one: its own row says why, with its own length.
     const [own] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: PATH, text: long, base: long }]);
     expect(own).toMatchObject({ act: "unreadable", error: { message: expect.stringContaining(`(they are ${n})`) } });
