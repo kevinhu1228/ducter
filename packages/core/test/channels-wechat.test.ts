@@ -313,6 +313,7 @@ test("a sent picture can be replied to after a restart", async () => {
   await waitFor(() => wx.ids().length > before);
   const id = wx.lastId()!;
   expect(id).toBeDefined();
+  await rig.hub.idle(); // the ids of what it sent are kept
   rig.hub.stop();
   await new Promise((r) => setTimeout(r, 350));
   rig.hub = rig.make(rig.dir);
@@ -338,6 +339,7 @@ test("text and media ids from one answer both survive a restart", async () => {
   const textId = wx.idOf("看图")!;
   const mediaId = wx.ids().find((id) => !before.includes(id) && id !== textId)!;
   expect(mediaId).not.toBe(textId);
+  await rig.hub.idle(); // the ids of what it sent are kept
   rig.hub.stop();
   await new Promise((r) => setTimeout(r, 350));
   rig.hub = rig.make(rig.dir);
@@ -480,6 +482,7 @@ test("a quote still resolves when the id map was lost after the Log write", asyn
   await rig.linked("wechat");
   const id = wx.says(SCANNER, "原消息");
   const original = await waitFor(() => rig!.userMsgs()[0]);
+  await rig.hub.idle(); // the ids of what it sent are kept
   rig.hub.stop();
   await new Promise((r) => setTimeout(r, 350));
   const path = join(rig.dir, "channels.json");

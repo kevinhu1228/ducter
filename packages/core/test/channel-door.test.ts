@@ -245,6 +245,7 @@ test("past the Auto's daily cap, or with no runner yet, the item waits for the o
   await waitFor(() => opened.length === 1);
   // The day's count is the Auto's first words in its threads: wait for the first one's (a race before).
   await waitFor(() => posts().length === 1);
+  await rig.hub.idle(); // and noted by the hub, not only heard by Slack
   rig.sl.inChannel("UKAI00001", "报销：午饭 120 元", {}, CLAIM);
   await waitFor(() => bound().length === 2);
   const second = bound()[1]!;

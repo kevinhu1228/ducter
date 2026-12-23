@@ -108,8 +108,10 @@ jobs:
           bun install --frozen-lockfile
           bun run build
 
+      # Four files at a time, each in a world of its own (D1101): most of the suite's time is waiting,
+      # and one file at a time took 11 minutes. A test that bets on time loses here: wait for the thing.
       - name: bun test
-        run: bun run test
+        run: bun run test --parallel=4
 
       - name: Markdown links resolve
         run: bun scripts/check-links.ts

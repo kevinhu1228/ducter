@@ -196,10 +196,11 @@ describe("a 0.10.127 CLI on a Local server: each Space keeps its own reader, the
     const b = w.bridge();
     let changes = 0;
     const watch = b.watchInbox!(() => changes++, "ducter");
-    await Bun.sleep(1_200);
+    for (let i = 0; i < 400 && !w.calls().some((c) => c.args.includes("--watch")); i++) await Bun.sleep(25);
+    await Bun.sleep(400); // it is up: its first page is out
     expect(changes).toBe(0);
     w.add({ id: "m-new", from: "terminal", to: "ducter", body: "New one." });
-    for (let i = 0; i < 40 && !changes; i++) await Bun.sleep(50);
+    for (let i = 0; i < 200 && !changes; i++) await Bun.sleep(50);
     expect(changes).toBe(1);
     watch.stop();
     expect(await watch.ended).toEqual({ ok: true });

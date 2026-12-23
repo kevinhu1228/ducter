@@ -154,6 +154,7 @@ test("hel 15:45: the owner's word to a run whose session is up is answered in th
   // The person's words are never in Ducter's own word to the run (they reached it fenced as theirs).
   expect(s.nudged[0]!.text).not.toContain("继续吧");
   expect(s.posts().at(-1)).toMatchObject({ thread_ts: root, text: "在跑 RC 预检，子模块还在下载，下好就打 RC tag。" });
+  await settle(); // the door has noted the answer it just posted
   // Answered: no line of the door's own, and its next progress only edits the status post.
   s.rig.clock.advance(5 * ANSWER_SAY_MS);
   s.report("progress", "0.10.136 的四语发布说明已通过格式检查。");

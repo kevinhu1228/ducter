@@ -107,7 +107,7 @@
 //      `cloud_mailbox_send_original_body_unavailable` (the stored send body was removed).
 //   NMEM_FAKE_RECEIPTS=unknown  no receipts anywhere: every outbox op and every `outgoing[]` row says
 //      `receipt_available: false`, `read_state: "unknown"`, with no counts (a missing count is never 0).
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 interface Msg { id: string; op: string; from: string; to: string; body: string; in_reply_to?: string; created_at: string; read_at?: string; pending?: boolean; space?: string; request_id?: string }
 interface Ident { agent: string; display_name?: string; member: string; member_id?: string; description: string; space?: string; native?: string }
@@ -141,8 +141,19 @@ if (!statePath) {
   console.error("NMEM_FAKE_BRIDGE_STATE is not set");
   process.exit(2);
 }
-const load = (): State => JSON.parse(readFileSync(statePath, "utf8"));
-const save = (s: State) => writeFileSync(statePath, JSON.stringify(s, null, 2));
+const load = (tries = 20): State => {
+  try {
+    return JSON.parse(readFileSync(statePath, "utf8"));
+  } catch (e) {
+    if (!tries) throw e;
+    Bun.sleepSync(5); // the test is writing it
+    return load(tries - 1);
+  }
+};
+const save = (s: State) => {
+  writeFileSync(`${statePath}.${process.pid}`, JSON.stringify(s, null, 2));
+  renameSync(`${statePath}.${process.pid}`, statePath); // whole or not at all: a watch reads it meanwhile
+};
 
 const argv = process.argv.slice(2);
 const take = (flag: string): string | undefined => {
