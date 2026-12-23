@@ -97,10 +97,16 @@ export function troubleOf(text: string | undefined): RoutineTrouble | undefined 
  * D1065: a round that stops to wait for the person's word asks it as a question, never a done
  * report that says so in words (hel 2026-12-17: the Mem Vault Auto's 08:00 round reported done
  * with 「维护已暂停，等你回复“继续”」, no card, nothing in Needs you, and a round every 30 minutes
- * said "still paused"). A round waiting on its question holds the next ones (previous_running).
+ * said "still paused"). A round waiting on its question holds the next ones (previous_running), unless it holds one item only (D1117).
  */
 export const ASK_NOT_PAUSE =
   "If you stop and need the user's word before going on (to continue, to choose, to approve), report_to_main needs_input with that one blocking question, its default the word they would say (继续 / Continue); never report done saying you are waiting for them. The next rounds wait for their answer.";
+
+/** D1117: a report that asks, and says of every question that the rest can go on without it. */
+const isAside = (qs: Bodies["report"]["questions"]) => {
+  const asked = qs.filter((q) => q.text.trim());
+  return asked.length > 0 && asked.every((q) => !q.blocking);
+};
 
 /**
  * D1067: a round of an Auto with a goal is work toward it, never a look. hel 2026-12-17: the
@@ -109,11 +115,13 @@ export const ASK_NOT_PAUSE =
  * tokens), worked about five minutes on the same item and reported done, and nine rounds in a
  * row picked #11961. The round line told it to end with a report, "No change" when nothing changed.
  */
+export const ASK_ASIDE =
+  "When only one item waits for the user's word (marking one pull request ready, say), ask it with report_to_main needs_input and blocking false on every question: Ducter keeps the question open and the rounds go on with everything else. blocking true stops all of this work until they answer, so keep it for a question nothing else can go on without. Until they answer, never do the step it asks about.";
 export const WORK_ROUND =
   "This is one round of work toward the goal the user set (below); Ducter's clock only checks that the work goes on. Finish before you start: first what is already open (an open or draft pull request, a local fix), then one new item at a time, carried to its end (merged and closed, or what the user calls done) before the next. A local commit or a draft is never an end: do its next step now, or name what it waits for. When one is blocked on something you can't change now (a device, a sign-in, someone else's review, a release), note what it waits for and move on to the next item you can advance, in this same round. Items that only lack the same end-to-end check (one device, one test build) may be collected and checked together. The user's own words on order or what may wait win over this. A build, a test run or a review that is still going is not the end of a round: advance the next item meanwhile. There is no next hour to save work for. End the round only when every item you can still advance has moved to its next state or waits on a named condition, or the goal is met. Re-checking is not progress: report done, first how many are finished, how many are left and what you can still advance now (or that nothing can move until something outside changes), then item by item what moved and to what (a fix, a test, a verification, a pull request) and what each blocked one waits for. Never wait_for or re-arm a timer for a next round yourself.";
 
 /** D1067: the next round of a goal's work, said to the task that did the last one, in its own session. */
-export const workRoundAgain = (at: string, rules: string | undefined, brief?: string, goOn?: boolean) =>
+export const workRoundAgain = (at: string, rules: string | undefined, brief?: string, goOn?: boolean, waiting: string[] = []) =>
   [
     // D1113: the same session goes on, so words changed since it was told are said to it, whole.
     ...(brief ? ["The user changed what this work is. This replaces the brief you were given before:", "", brief, ""] : []),
@@ -123,6 +131,9 @@ export const workRoundAgain = (at: string, rules: string | undefined, brief?: st
       : [`Next round (scheduled ${at}): carry on toward the goal from where you stopped.`]),
     "Look over everything open toward the goal, not only the item you were on. Finish what is open first, the one nearest its end, then take the next item you can advance, not one you just reported waiting unless what it waits for changed. While a build, a test run or a review is going, advance the next item instead of ending. The user's own words on order or how much a round does win over this.",
     "End only when nothing left can be advanced by you now. Report done, first how many are finished, how many are left and what you can still advance now (or that nothing can move until something outside changes), then what moved and what each blocked one waits for.",
+    ASK_ASIDE,
+    // D1117: the questions still open, so the round neither does them nor asks them again.
+    ...(waiting.length ? ["", "Still waiting for the user's answer (their words will reach you when they come). Don't do these steps and don't ask them again; go on with the rest:", ...waiting.map((q) => `- ${q}`)] : []),
     ...(rules ? ["", rules] : []),
   ].join("\n");
 
@@ -214,6 +225,8 @@ export interface Routines {
   markReviews(routineId: string): boolean;
   /** D931: the routine whose round this task is (a run it opened), if any. */
   ofTask(taskId: string): string | undefined;
+  /** D1117: the goal of the Auto this task does the rounds of, if it has one. */
+  goalOf(taskId: string): string | undefined;
   /** D285: 立即运行 / Run now: one run at once, outside the schedule (active or paused; a paused one stays paused). */
   runNow(routineId: string): boolean;
   /** D285: 改时间 / Change when: a new time trigger for a time routine; its next firing follows it. */
@@ -275,6 +288,8 @@ interface Running {
   reported?: { state: "done" | "failed"; seq: number; reason?: string; timer: unknown };
   /** D931: it asked the person something (a card of its own, a question or a block in a report). */
   asked?: boolean;
+  /** D1117: what it asked holds one item only (every question blocking false): the next rounds go on. */
+  aside?: boolean;
   /**
    * D711: the run armed a bare timer of its own ("the next round") — a second clock beside
    * the Keep's own. It is cancelled; the round ends at its report (progress/blocked) or turn end.
@@ -558,6 +573,11 @@ export function createRoutines(opts: {
     // D711: a run whose round ended with nothing reported (its turn ended, its card settled)
     // closes as a silent done round: a fresh firing starts a fresh round, never a skipped one.
     if (s.running && (!tasks.get(s.running.taskId) || !isActive(tasks.get(s.running.taskId)!.attention))) finishRun(s, "done", 0);
+    // D1117: a round that asked about one item only, its report seen before a restart: over all the same.
+    if (s.running && opts.goal?.(r.routineId)) {
+      const c = tasks.get(s.running.taskId);
+      if (c?.attention === "needs_you" && c.lastReport?.state === "needs_input" && isAside(c.lastReport.questions)) finishRun(s, "done", 0);
+    }
     if (s.running && tasks.get(s.running.taskId) && isActive(tasks.get(s.running.taskId)!.attention)) {
       const cur = s.running;
       const card = tasks.get(cur.taskId)!;
@@ -720,12 +740,13 @@ export function createRoutines(opts: {
     const goes = opts.goes?.(r, lang)?.trim();
     // D1067: a goal's rounds are work, carried on in one task: the task that did the last round
     // goes on in its own session (no fresh start re-reading everything), unless it failed, was
-    // dropped, or the round is a retry. A round still at work holds the next (previous_running).
+    // dropped, or the round is a retry. One at work already is carrying out an answer (D1117): the
+    // round is told to it, never opened as a second task beside it. A round still at work holds the next (previous_running).
     const goal = opts.goal?.(r.routineId);
     const last = goal && attempt === 0 && s.lastRun?.taskId ? tasks.get(s.lastRun.taskId) : undefined;
-    if (last && (last.attention === "done" || last.attention === "done_claimed" || last.attention === "needs_you" || last.attention === "blocked") && (!r.harness || !last.harness || last.harness === r.harness)) {
+    if (last && (last.attention === "done" || last.attention === "done_claimed" || last.attention === "needs_you" || last.attention === "blocked" || (last.attention === "working" && s.lastRun!.state === "done")) && (!r.harness || !last.harness || last.harness === r.harness)) {
       try {
-        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId), briefTold.get(r.routineId) === r.brief ? undefined : r.brief, extra.goOn), undefined, "ducter");
+        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId), briefTold.get(r.routineId) === r.brief ? undefined : r.brief, extra.goOn, tasks.openQuestions(last.taskId)), undefined, "ducter");
         briefTold.set(r.routineId, r.brief);
         started(last.taskId);
         return;
@@ -749,6 +770,7 @@ export function createRoutines(opts: {
       "If you are unsure whether a step is wanted or safe, don't do it: ask in your report instead.",
       ...(sitesFor(r, goal) ? [SITES_BRIEF] : []),
       ASK_NOT_PAUSE,
+      ...(goal ? [ASK_ASIDE] : []),
       ...(goal ? [] : [r.reports === "on_change" ? 'Report done with a summary starting "No change" when nothing changed since the last run.' : r.reports === "needs_you" ? "Report only what needs the user; otherwise a one-line done." : "Report the result every time."]),
       ...(s.lastRun?.taskId ? [`The previous run was task ${s.lastRun.taskId}; read it with log_read if you need what it found.`] : []),
       ...((x) => (x ? ["", x] : []))(opts.rules?.(r.routineId)),
@@ -898,7 +920,7 @@ export function createRoutines(opts: {
     }
     if (Object.keys(patch).length) setState(s, patch);
     if (gap) arm(s);
-    else if (reportSeq > 0 && !cur.asked && clock.now() - (cur.startedAt ?? clock.now()) >= GO_ON_MIN_MS) void goOn(s, cur);
+    else if (reportSeq > 0 && (!cur.asked || cur.aside) && clock.now() - (cur.startedAt ?? clock.now()) >= GO_ON_MIN_MS) void goOn(s, cur);
   }
 
   /**
@@ -1260,7 +1282,15 @@ export function createRoutines(opts: {
       }
       if (r.state === "done") noteReport(s, "done", e.seq);
       else if (r.state === "failed") noteReport(s, "failed", e.seq, r.summary.slice(0, 200));
-      else if (s.running.selfClock && r.state !== "needs_input") {
+      else if (r.state === "needs_input" && opts.goal?.(s.r.routineId) && isAside(r.questions)) {
+        // D1117: hel 2026-12-24, 21:14Z: a round asked, blocking false, whether one of 25 drafts may be
+        // marked ready, and every later round was held until the person came back. The question stays
+        // open on its card; the round is over and the next goes on with the rest.
+        s.running.acted = true;
+        s.running.asked = true;
+        s.running.aside = true;
+        noteReport(s, "done", e.seq);
+      } else if (s.running.selfClock && r.state !== "needs_input") {
         // D711: it reported its round's result after having taken the clock for itself: the
         // round ends here; the next firing starts a fresh one. (needs_input keeps the round open:
         // the person's answer is this round's, and the page says 等你 once.)
@@ -1613,6 +1643,10 @@ export function createRoutines(opts: {
       return true;
     },
     ofTask: (taskId) => byTask.get(taskId),
+    goalOf: (taskId) => {
+      const id = byTask.get(taskId);
+      return id ? opts.goal?.(id) : undefined;
+    },
     resume(id) {
       const s = states.get(id);
       // D805: "resume it" on one that is on: its clock is armed again from now, a firing it

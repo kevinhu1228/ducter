@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.268 - 2026-12-24
+
+<!-- whats-new
+zh: Auto 有一项等你点头时，其他的照样往下做
+en: When an Auto needs your word on one item, it goes on with the rest
+-->
+
+**Autos**
+- When an Auto that works through a list needs your word on one item, the question waits for you under Needs you and the Auto goes on with the other items. Before, one unanswered question could stop everything until you came back.
+
+**Tasks**
+- When a task has several pull requests and you say Go to marking one ready for review, only the one named on the card is marked. Before, all of that task's open pull requests could be marked.
+
 ## 0.1.267 - 2026-12-24
 
 <!-- whats-new

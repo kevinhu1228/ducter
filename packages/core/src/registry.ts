@@ -55,6 +55,8 @@ export const isActive = (a: Attention) => ACTIVE.includes(a);
 export interface CoreRegistry extends TaskRegistry {
   /** Unresolved decisions per task, oldest first. */
   pendingDecisions(taskId: string): string[];
+  /** D1117: the words of the task's questions still open. */
+  openQuestions(taskId: string): string[];
   /** Armed waiters, oldest first. */
   waiters(): Bodies["waiter"][];
   /** Adds what only live parts of core know (waiter looks, routine views) to On hand. */
@@ -530,6 +532,7 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
       return out;
     },
     pendingDecisions: (id) => [...(pending.get(id) ?? [])],
+    openQuestions: (id) => (pending.get(id) ?? []).flatMap((d) => decisionBody.get(d)?.question ?? []),
     waiters: () => [...waiters.values()].map((w) => ({ ...w })),
     onHand(): OnHand {
       const now = clock.now();
