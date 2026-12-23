@@ -67,7 +67,7 @@ A home that has just started waits five minutes before it closes a session it do
 
 1. **The link (parts 1 to 4), built** for sessions on another computer. A home restart and a cut of any length
    no longer touch them.
-2. **The holder, built for a worker on Linux (D1103);** the home's own sessions and the Mac are next. Sessions, their journal and the tools' address move to a process of their own, on
+2. **The holder, built on Linux for a home and a worker (D1103);** the Mac is next. Sessions, their journal and the tools' address move to a process of their own, on
    every computer, the home included. It is started by a version of Ducter and stays with that version:
    a new Ducter starts its own holder for new sessions, and the old one leaves when its last session
    ends. On Linux it runs outside the service's control group; on a Mac outside the LaunchAgent's.
@@ -108,6 +108,12 @@ speaks the same link over a socket on its own computer. There is no second proto
 - **Where it can't be had,** a session opens in the worker's own process, as before.
 - **Turning it off:** `DUCTER_HOLDER=off`. On a Mac it is off unless `DUCTER_HOLDER=on`, until the question
   below is answered on a real one.
+
+The home reaches its own sessions as it reaches a worker's (`home-sessions.ts`): the same frames, numbers
+and requests, with no network between. After a restart it takes them up where the Log stopped. Only Ducter's
+own tools go through the door there; the person's Mem and their own servers on that computer stay where they
+are. A browser task's session stays in the home's process, since the browser beside it ends with the home.
+So does the partner's own session: it is resumed by its id, as before.
 
 `packages/runner/src/holder.ts` is the process, `holders.ts` Ducter's side of it, `packages/cli/src/hold.ts`
 how it is begun.

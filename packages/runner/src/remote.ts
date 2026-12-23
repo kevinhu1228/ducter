@@ -243,6 +243,36 @@ async function remoteBrowser(link: WorkerLink, input: SidecarInput, ducter: Duct
   });
 }
 
+/** Sessions on the other end of a link: opened there, and taken up again by their key. */
+export function remoteHarness(link: WorkerLink): Required<Pick<HarnessPort, "start" | "attach">> {
+  const guard = <T>(p: Promise<T>) => p.catch((err) => Promise.reject(isOffline(err) ? new DeviceOfflineError(link.name) : err));
+  return {
+    async start(spec: SessionSpec) {
+      const key = randomBytes(8).toString("hex");
+      // D1088: the brief rides in the spec; a skill folder it says was brought goes first.
+      spec = await shipSpec(link, spec);
+      // The worker answers start before it sends the session's first frame, on one ordered
+      // socket; the answer resolves in a microtask, so the listener is in place in time.
+      const r = await guard(link.call<{ sessionId?: string; canSteer: boolean; canStop?: boolean; asks?: boolean; steps?: unknown }>("start", { key, spec }, remoteStartMs(spec.openWaitMs)));
+      return remoteSession(link, key, r);
+    },
+    // D1100: the session is still there: from the number the Log got to, with no new process and no new turn.
+    async attach(key, n) {
+      if (!link.numbered?.()) return undefined;
+      let r: (RemoteInit & { last: number }) | null;
+      try {
+        r = await guard(link.call<(RemoteInit & { last: number }) | null>("attach", { key }, 20_000));
+      } catch (err) {
+        if (isOffline(err)) throw err;
+        // It can't be taken up: closed there before the task resumes by id, never two of one session.
+        await link.call("close", { key }, 20_000).catch(() => {});
+        return undefined;
+      }
+      return r ? { session: remoteSession(link, key, r, n), more: r.last > n } : undefined;
+    },
+  };
+}
+
 export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = {}): PlaceOps {
   const guard = <T>(p: Promise<T>) => p.catch((err) => Promise.reject(isOffline(err) ? new DeviceOfflineError(link.name) : err));
   return {
@@ -251,29 +281,7 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     plan: (place, taskId, title, move) => guard(link.call<ResolvedPlace>("plan", { place, taskId, title, ...(move ? { move } : {}) })),
     provision: (r) => guard(link.call<Provisioned | void>("provision", { resolved: r }, 10 * 60_000)),
     harness: {
-      async start(spec: SessionSpec) {
-        const key = randomBytes(8).toString("hex");
-        // D1088: the brief rides in the spec; a skill folder it says was brought goes first.
-        spec = await shipSpec(link, spec);
-        // The worker answers start before it sends the session's first frame, on one ordered
-        // socket; the answer resolves in a microtask, so the listener is in place in time.
-        const r = await guard(link.call<{ sessionId?: string; canSteer: boolean; canStop?: boolean; asks?: boolean; steps?: unknown }>("start", { key, spec }, remoteStartMs(spec.openWaitMs)));
-        return remoteSession(link, key, r);
-      },
-      // D1100: the session is still there: from the number the Log got to, with no new process and no new turn.
-      async attach(key, n) {
-        if (!link.numbered?.()) return undefined;
-        let r: (RemoteInit & { last: number }) | null;
-        try {
-          r = await guard(link.call<(RemoteInit & { last: number }) | null>("attach", { key }, 20_000));
-        } catch (err) {
-          if (isOffline(err)) throw err;
-          // It can't be taken up: closed there before the task resumes by id, never two of one session.
-          await link.call("close", { key }, 20_000).catch(() => {});
-          return undefined;
-        }
-        return r ? { session: remoteSession(link, key, r, n), more: r.last > n } : undefined;
-      },
+      ...remoteHarness(link),
       // #295: a worker's own agent catalogs, read there: a task's / and the New task card's
       // Where + Who resolve to this computer's installs and folders. An older worker (no op) or
       // a read that failed says undefined, like the local port's.

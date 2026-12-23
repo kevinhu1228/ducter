@@ -6,6 +6,7 @@ import { basename, join } from "node:path";
 import { openLinkStore } from "@ducter/protocol/src/link-store.ts";
 import { readHolderCard, startHolder, type Holder } from "../src/holder.ts";
 import { createHolders, type Holders } from "../src/holders.ts";
+import { toolsThroughDoor } from "../src/session-host.ts";
 
 /** An agent the test speaks for. */
 function fakeAgent() {
@@ -185,4 +186,19 @@ test("a session nobody holds: attach says it is gone, a message says so", async 
   expect(await answer(one.got, "h:1")).toMatchObject({ ok: true, result: null });
   expect(await answer(one.got, "h:2")).toMatchObject({ ok: false });
   expect(running.size).toBe(0); // asking starts no process
+});
+
+test("on the home itself only Ducter's own address goes through the door: the person's Mem and their own servers stay", () => {
+  const spec = {
+    harness: "claude-code",
+    cwd: "/x",
+    env: { NMEM_API_URL: "http://127.0.0.1:14242" },
+    mcp: [
+      { name: "ducter", url: "http://127.0.0.1:7777/mcp?t=1" },
+      { name: "theirs", url: "http://localhost:3000/mcp" },
+    ],
+  } as never;
+  const out = toolsThroughDoor(spec, "http://127.0.0.1:7777", "http://127.0.0.1:5001");
+  expect(out.mcp.map((m) => (m as { url: string }).url)).toEqual(["http://127.0.0.1:5001/mcp?t=1", "http://localhost:3000/mcp"]);
+  expect(out.env).toEqual({ NMEM_API_URL: "http://127.0.0.1:14242" });
 });

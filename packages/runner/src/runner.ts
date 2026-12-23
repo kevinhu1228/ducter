@@ -1,3 +1,4 @@
+import { createHomeSessions, HOME, type OpenHolders } from "./home-sessions.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { docAsk, prLink, readBack, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
 import { PUSH_ALLOW_ENV, UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
@@ -69,6 +70,8 @@ export interface RunnerOptions {
   harness?: HarnessPort; // default: OAR beside the person's ACP agent plugins
   /** issue #343: the installed ACP agent plugins (kind `agent`); absent: OAR only. */
   agents?: AcpAgentsPort;
+  /** D1103: this computer's sessions run in a process of their own (home-sessions.ts). */
+  holders?: OpenHolders;
   /** D394: a task's own round runs in a fresh session once the last one compacted (default on). */
   freshRounds?: boolean;
   /** D538: how often a task waiting for room looks again (tests). */
@@ -605,6 +608,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   };
   const folderTimer = setInterval(sweepFolders, 60 * 60_000);
   (folderTimer as { unref?: () => void }).unref?.();
+  const home = opts.holders ? createHomeSessions({ open: opts.holders, local: harness, dataDir: core.dataDir }) : undefined;
+  /** Where this task's sessions are opened. A browser task's stay in the home: the browser beside them ends with it. */
+  const harnessFor = (t: TaskRt): HarnessPort => (home && !t.ops.device && t.card.place?.kind !== "browser" ? home.harness : t.ops.harness);
+  /** The computer whose numbered journal keeps this task's session: a worker, or this one. */
+  const keptOn = (t: TaskRt): string | undefined => t.ops.device?.id ?? (harnessFor(t).attach ? HOME : undefined);
   const localOps: PlaceOps = {
     plan: (place, id, title, move) => (move ? planMove(place!, id, title, core.dataDir, move) : planPlace(place, id, title, core.dataDir)),
     provision: (r) => provisionPlace(r),
@@ -1219,7 +1227,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       const own = core.mcp.configFor({ taskId: t.id, gen: t.gen });
       spec = { ...spec, mcp: spec.mcp.map((m) => (m.name === plain.name && "url" in m && m.url === plain.url ? own : m)) };
     }
-    const go = () => t.ops.harness.start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
+    const go = () => harnessFor(t).start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
     let session: HarnessSession;
     const asked = performance.now();
     try {
@@ -1238,7 +1246,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     openSlow(t, { resume: !!spec.resumeSessionId, prepare: prepared - t0, wait: asked - prepared, start: performance.now() - asked, steps: session.openSteps });
     if (!spec.resumeSessionId) (t.context = undefined), (t.saveAsked = false); // a fresh context
     t.bg?.clear(); // D266: a new process runs none of the old one's background work
-    if (session.linkKey && t.ops.device) links?.put({ taskId: t.id, device: t.ops.device.id, key: session.linkKey, n: 0, state: turnOf(t) });
+    if (session.linkKey && keptOn(t)) links?.put({ taskId: t.id, device: keptOn(t)!, key: session.linkKey, n: 0, state: turnOf(t) });
     hold(t, session);
     void pump(t, session);
   }
@@ -1278,9 +1286,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   async function attachNow(t: TaskRt): Promise<boolean> {
     const d = t.ops.device;
     const row = links?.get(t.id);
-    if (!row || !d || t.session || t.dropped) return !!t.session;
-    if (row.device !== d.id || !t.ops.harness.attach) return links!.drop(t.id, row.key), false;
-    const got = await t.ops.harness.attach(row.key, row.n);
+    if (!row || t.session || t.dropped) return !!t.session;
+    const port = harnessFor(t);
+    if (row.device !== keptOn(t) || !port.attach) return links!.drop(t.id, row.key), false;
+    const got = await port.attach(row.key, row.n);
     if (!got || t.dropped || disposed) return links!.drop(t.id, row.key), false;
     const k = (row.state ?? {}) as TurnKept;
     t.running = got.session.busy();
@@ -1292,7 +1301,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     t.bgOwed = !!k.bgOwed;
     hold(t, got.session);
     setState(t, currentAttention(t), t.running || got.more || bgLive(t) ? "hot" : "warm");
-    logEvent(t, { role: "system", from: "runner", text: `Ducter restarted; carrying on in the same session on ${d.name}`, raw: { attached: { key: row.key, n: row.n } } });
+    logEvent(t, { role: "system", from: "runner", text: `Ducter restarted; carrying on in the same session${d ? ` on ${d.name}` : ""}`, raw: { attached: { key: row.key, n: row.n } } });
     void (async () => {
       // The turn had ended and this home stopped before it acted on it.
       if (k.ended && !got.more && !t.running) await onTurnEnd(t, k.ended).catch((err) => logEvent(t, { role: "system", text: `turn end failed: ${preview(String(err), 300)}` }));
@@ -1658,7 +1667,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.steers = []; // D325: what that session never echoed it won't now
       t.session = undefined;
       t.running = false;
-      if (offline && !t.dropped) deviceLost(t, wasRunning);
+      if (offline && !t.dropped) t.ops.device ? deviceLost(t, wasRunning) : await resumeHere(t, wasRunning);
       // D549: a start that the agent ended at once (its first turn sent, nothing back) is a start that
       // failed, with the agent's words: never a task left 在做 and parked with nothing to show. While
       // the start itself is still under way, its own catch says it (the send reads exitedEarly).
@@ -1685,6 +1694,21 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       .filter(Boolean)
       .at(-1);
     return `${harnessName(h)} exited as it started: ${preview(said ?? exit.replace(/^harness exited\s*/, "").trim(), 300) || "no reason given"}`;
+  }
+
+  /** D1103: a session of this computer ended with the process that kept it: resumed by its id when it was at work. */
+  async function resumeHere(t: TaskRt, midTurn: boolean) {
+    setState(t, currentAttention(t), "parked");
+    if (!midTurn || disposed) return;
+    try {
+      logEvent(t, { role: "system", from: "runner", text: "the session ended with its process; resuming it" });
+      const seed = await resumeOrSeed(t);
+      await sendTurn(t, seed || resumeAfterRestart(t.noReportTool), "runner");
+    } catch (err) {
+      const reason = preview(err instanceof Error ? err.message : String(err), 500);
+      logEvent(t, { role: "system", from: "runner", text: `failed to resume: ${reason}` });
+      setState(t, "failed", "parked", reason);
+    }
   }
 
   // ---------- workers: a task's machine drops and comes back (focus-window-states invariant 1) ----------
@@ -2696,19 +2720,23 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     recovered.push(t);
   }
   recoveryEvents.clear();
+  // D1103: the processes that kept this computer's sessions; a session no task has any more closes.
+  const reachedHome = home?.find(new Set(recovered.flatMap((t) => links?.get(t.id)?.key ?? []))).catch(() => {});
   for (const t of recovered) {
     const was = t.attention;
     const kept = links?.get(t.id);
     const live = t.residency === "hot" || t.residency === "warm" || t.residency === "provisioning" || t.residency === "offline";
     // D1100: its session runs on another computer and outlived this restart: taken up there, now or
     // when that computer is connected.
-    if (kept && t.ops.device && live && !t.dropped) {
+    if (kept && (t.ops.device || kept.device === keptOn(t)) && live && !t.dropped) {
       t.started = Bun.sleep(0).then(async () => {
         try {
-          if (t.ops.device!.online() && (await attach(t))) return;
+          if (!t.ops.device) await reachedHome;
+          if ((t.ops.device?.online() ?? true) && (await attach(t))) return;
         } catch (err) {
           if (!isOffline(err)) logEvent(t, { role: "system", from: "runner", text: `couldn't take the session up again: ${preview(String(err), 300)}` });
         }
+        if (!t.ops.device) return void (await resumeHere(t, was === "working" || was === "queued" || t.residency === "hot"));
         deviceLost(t, was === "working" || was === "queued" || t.residency === "hot", true, true);
       });
       continue;
@@ -3515,7 +3543,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         return { delivered: "prompted" };
       }
       // D1100: its session may still run on its computer from before this home restarted.
-      if (!t.session && t.ops.device?.online() && links?.get(t.id)) await attach(t).catch(() => false);
+      if (!t.session && (t.ops.device?.online() ?? !!home) && links?.get(t.id)) await attach(t).catch(() => false);
       // Its computer is away and keeps the session: an answer waits for it, anyone else hears it can't go now.
       if (t.session?.linkKey && t.ops.device && !t.ops.device.online()) {
         if (opts?.answer !== true && opts?.keep !== true) throw new DeviceOfflineError(t.ops.device.name);
@@ -4283,6 +4311,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       }
       // D1100: a session on a computer that keeps it runs on; the next home takes it up.
       await Promise.all([...tasks.values()].map((t) => (t.session && !t.session.linkKey ? t.session.close().catch(() => {}) : undefined)));
+      home?.close();
     },
   };
   return runner;

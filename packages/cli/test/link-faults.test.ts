@@ -126,11 +126,11 @@ const starts = () => events().filter((e) => e.kind === "task_event" && e.body.te
 const reports = () => events().filter((e) => e.kind === "report" && e.body.state === "done").length;
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
-async function openTask(count: number, every: number) {
+async function openTask(count: number, every: number, where: "far" | "home" = "far") {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
   await new Promise<void>((r) => (ws.onopen = () => r()));
   ws.send(JSON.stringify({ t: "hello" }));
-  ws.send(JSON.stringify({ t: "send", text: `#soak task t1 count=${count} every=${every} slow=0 dev=far`, clientId: crypto.randomUUID() }));
+  ws.send(JSON.stringify({ t: "send", text: `#soak task t1 count=${count} every=${every} slow=0${where === "far" ? " dev=far" : ""}`, clientId: crypto.randomUUID() }));
   await until("the task takes steps", () => steps().length >= 5);
   ws.close();
 }
@@ -175,13 +175,13 @@ afterEach(async () => {
   for (const p of running) p.kill("SIGKILL"), await p.exited;
   running.clear();
   // The sessions' processes outlive the workers on purpose: only this test's own, by their cards.
-  const holders = join(dir, "wdata/holders");
-  for (const v of existsSync(holders) ? readdirSync(holders) : [])
-    try {
-      process.kill((JSON.parse(readFileSync(join(holders, v, "holder.json"), "utf8")) as { pid: number }).pid, "SIGKILL");
-    } catch {
-      /* gone already */
-    }
+  for (const holders of [join(dir, "wdata/holders"), join(dir, "data/holders-home")])
+    for (const v of existsSync(holders) ? readdirSync(holders) : [])
+      try {
+        process.kill((JSON.parse(readFileSync(join(holders, v, "holder.json"), "utf8")) as { pid: number }).pid, "SIGKILL");
+      } catch {
+        /* gone already */
+      }
   proxy.stop();
   rmSync(dir, { recursive: true, force: true });
 }, 20_000);
@@ -223,7 +223,7 @@ more("the turn ends while the link is cut: its report and its end arrive", async
 }, 120_000);
 
 /** The holder of the worker's sessions (hold.ts); it is not this test's child. */
-const holderPid = () => (JSON.parse(readFileSync(join(dir, "wdata/holders", pkg.version, "holder.json"), "utf8")) as { pid: number }).pid;
+const holderPid = (of = "wdata/holders") => (JSON.parse(readFileSync(join(dir, of, pkg.version, "holder.json"), "utf8")) as { pid: number }).pid;
 
 // D1100 phase 2: an update of Ducter on the worker is this: its process ends and another begins.
 for (const sig of ["SIGTERM", "SIGKILL"] as const)
@@ -255,6 +255,26 @@ more("the sessions' own process is killed in the middle of a turn: what it had s
   const all = steps();
   const again = all.indexOf(1, 1); // resumed by id: the script counts from 1 again
   expect(again).toBeGreaterThan(10);
+  expect(all.slice(0, again)).toEqual(upTo(again));
+  expect(all.slice(again)).toEqual(upTo(60));
+}, 120_000);
+
+for (const sig of ["SIGTERM", "SIGKILL"] as const)
+  more(`a task on the home itself, the home restarts in the middle of its turn (${sig}): the same session, each step once`, async () => {
+    await openTask(60, 100, "home");
+    await stop(home, sig);
+    await Bun.sleep(1500);
+    home = await startHome();
+    await once(60);
+  }, 120_000);
+
+more("a task on the home itself, the process that keeps it is killed: what it had said is there, and the task carries on", async () => {
+  await openTask(60, 100, "home");
+  process.kill(holderPid("data/holders-home"), "SIGKILL");
+  await until("the task reports", () => reports() > 0, 60_000);
+  const all = steps();
+  const again = all.indexOf(1, 1);
+  expect(again).toBeGreaterThan(4);
   expect(all.slice(0, again)).toEqual(upTo(again));
   expect(all.slice(again)).toEqual(upTo(60));
 }, 120_000);

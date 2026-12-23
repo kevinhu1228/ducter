@@ -5,13 +5,28 @@ import { startMemoryWatch } from "@ducter/core/src/memory-watch.ts";
 import * as runnerMod from "@ducter/runner";
 import { spawn } from "node:child_process";
 import { closeSync, linkSync, mkdirSync, openSync, rmSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import { isCompiled } from "./doctor.ts";
 import { scriptedHarness } from "./scripted.ts";
 import { stampConsole } from "./uplink.ts";
 
-export const holdersRoot = (dataDir: string) => join(dataDir, "holders");
+/** A home and a worker may share a data folder: each has its own holders. */
+export const holdersRoot = (dataDir: string, role: "home" | "worker" = "worker") => join(dataDir, role === "home" ? "holders-home" : "holders");
+
+/** The home's side of its own sessions' process (home-sessions.ts), or none where there isn't one. */
+export function homeHolders(o: { dataDir: string; port: number }): runnerMod.OpenHolders | undefined {
+  if (!holderOn()) return undefined;
+  return ({ lost }) =>
+    runnerMod.createHolders({
+      root: holdersRoot(o.dataDir, "home"),
+      version: pkg.version,
+      start: (dir) => beginHolder({ dir, dataDir: o.dataDir }),
+      at: () => ({ url: `http://127.0.0.1:${o.port}`, token: "", here: true, ...(process.env.PATH ? { path: process.env.PATH } : {}) }),
+      lost,
+      log: (line) => console.log(`[ducter] ${line}`),
+    });
+}
 
 /**
  * Whether sessions here get a process of their own. Linux: yes. A Mac: only when asked, until a look
@@ -61,7 +76,7 @@ export function holdCommands(o: { bin: string[]; dir: string; dataDir: string; o
 }
 
 /** Starts a holder on this folder. Its card says when it is there. */
-export async function beginHolder(o: { dir: string; dataDir: string; log(line: string): void }): Promise<void> {
+export async function beginHolder(o: { dir: string; dataDir: string }): Promise<void> {
   mkdirSync(o.dir, { recursive: true, mode: 0o700 });
   let bin = [process.execPath, ...(isCompiled() ? [] : [resolve(import.meta.dir, "main.ts")])];
   if (isCompiled() && process.platform === "linux") {
@@ -76,7 +91,8 @@ export async function beginHolder(o: { dir: string; dataDir: string; log(line: s
     }
   }
   const before = runnerMod.readHolderCard(o.dir)?.key;
-  const fd = openSync(join(holdersRoot(o.dataDir), "holder.log"), "a", 0o600);
+  const log = join(dirname(o.dir), "holder.log");
+  const fd = openSync(log, "a", 0o600);
   try {
     for (const cmd of holdCommands({ bin, dir: o.dir, dataDir: o.dataDir })) {
       let ended = false;
@@ -93,14 +109,16 @@ export async function beginHolder(o: { dir: string; dataDir: string; log(line: s
   } finally {
     closeSync(fd);
   }
-  throw new Error(`no holder for ${basename(o.dir)}: sessions stay in Ducter's own process (see ${join(holdersRoot(o.dataDir), "holder.log")})`);
+  throw new Error(`no holder for ${basename(o.dir)}: sessions stay in Ducter's own process (see ${log})`);
 }
 
 /** Stopping Ducter on this computer stops its sessions: every holder here is told to leave. */
 export async function stopHolders(dataDir: string): Promise<void> {
-  const holders = runnerMod.createHolders({ root: holdersRoot(dataDir), version: pkg.version, start: () => Promise.reject(new Error("not now")) });
-  await holders.find();
-  holders.stop();
-  for (const end = Date.now() + 10_000; Date.now() < end && holders.count(); ) await Bun.sleep(50);
-  holders.close();
+  for (const role of ["home", "worker"] as const) {
+    const holders = runnerMod.createHolders({ root: holdersRoot(dataDir, role), version: pkg.version, start: () => Promise.reject(new Error("not now")) });
+    await holders.find();
+    holders.stop();
+    for (const end = Date.now() + 10_000; Date.now() < end && holders.count(); ) await Bun.sleep(50);
+    holders.close();
+  }
 }

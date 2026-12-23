@@ -67,7 +67,7 @@ export function startHolder(o: {
   mkdirSync(o.dir, { recursive: true, mode: 0o700 });
   const store = openLinkStore(join(o.dir, "link.db"));
   // The home as Ducter last reached it: a tool call made while Ducter is away still goes there.
-  const home = { url: "", token: "" };
+  const home = { url: "", token: "", here: false };
   const door = openToolsDoor({ home: () => home.url, deviceToken: () => home.token });
   const link = createSessionLink({ store, overflow: (key) => void host.closeOne(key), log: o.log });
   const harnessOf = new Map<string, string>();
@@ -92,6 +92,9 @@ export function startHolder(o: {
     },
     get deviceToken() {
       return home.token;
+    },
+    get here() {
+      return home.here;
     },
     toolsBase: door.base,
     journalLast: (key) => store.journal.last(key) || undefined,
@@ -187,10 +190,10 @@ export function startHolder(o: {
       },
       message(ws, m) {
         if (ws !== client) return;
-        const f = JSON.parse(String(m)) as { t?: string; id?: number | string; op?: string; args?: any; url?: string; token?: string; path?: string; opens?: boolean };
+        const f = JSON.parse(String(m)) as { t?: string; id?: number | string; op?: string; args?: any; url?: string; token?: string; path?: string; here?: boolean; opens?: boolean };
         if (link.heard(f as never)) return;
         if (f.t === "home" && f.path) o.path?.(f.path);
-        if (f.t === "home") return void ((home.url = String(f.url ?? "")), (home.token = String(f.token ?? "")), (retired = f.opens === false));
+        if (f.t === "home") return void ((home.url = String(f.url ?? "")), (home.token = String(f.token ?? "")), (home.here = f.here === true), (retired = f.opens === false));
         if (f.t === "up") return link.up(tell);
         if (f.t === "down") return link.down();
         if (f.t === "idle") return void host.closeIdle();

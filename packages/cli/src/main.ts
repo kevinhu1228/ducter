@@ -5,7 +5,7 @@ import { preparePi } from "./key-cmd.ts";
 import { appendFileSync, existsSync, mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { cmdHold, stopHolders } from "./hold.ts";
+import { cmdHold, homeHolders, stopHolders } from "./hold.ts";
 import pkg from "../package.json" with { type: "json" };
 import { parseArgs, type Args } from "./args.ts";
 import { launchDesktop, planDesktop, sourceRepoRoot, type Launched } from "./desktop.ts";
@@ -553,7 +553,11 @@ async function cmdUp(ctx: Ctx): Promise<number | "running"> {
     import("@ducter/core/src/main.ts"),
   ]);
   // Demo / e2e mode: canned model words over the real tools (scripted.ts). Says so in every reply.
-  const runner = runnerMod && process.env.DUCTER_SCRIPTED_MODEL === "1" ? scriptedRunnerModule(runnerMod) : runnerMod;
+  const holders = homeHolders({ dataDir: ctx.dataDir, port: ctx.port });
+  const own = runnerMod && holders ? { ...runnerMod, createRunner: ((core, opts) => runnerMod.createRunner(core, { ...opts, holders })) as typeof runnerMod.createRunner } : runnerMod;
+  // Ctrl-C is the person stopping Ducter: its sessions stop with it (D1103). An update or a service restart is a SIGTERM.
+  if (holders) process.on("SIGINT", () => void stopHolders(ctx.dataDir));
+  const runner = own && process.env.DUCTER_SCRIPTED_MODEL === "1" ? scriptedRunnerModule(own) : own;
   const booted = await coreMain.main({ runner, partner: partnerMod });
   const { core } = booted;
 
