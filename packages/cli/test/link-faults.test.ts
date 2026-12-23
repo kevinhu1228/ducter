@@ -145,6 +145,10 @@ beforeEach(async () => {
   for (const d of ["home", "worker", "bin", "wdata"]) mkdirSync(join(dir, d));
   // As any start but a computer's first: it knows its agents and dials at once.
   writeFileSync(join(dir, "wdata/agents-seen.json"), JSON.stringify({ rows: [{ id: "claude-code", installed: true, loggedIn: true }] }));
+  // One agent, signed in, the same on every computer: with none the home answers nothing (D440), and
+  // the ones really here must not count.
+  writeFileSync(join(dir, "bin/claude"), `#!/bin/sh\n[ "$1" = auth ] && echo '{"loggedIn":true}' || echo "2.1.0 (Claude Code)"\n`, { mode: 0o755 });
+  for (const other of ["codex", "pi", "gemini"]) writeFileSync(join(dir, "bin", other), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   writeFileSync(join(dir, "bin/nmem"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   env = { ...(process.env as Record<string, string>), // No real agent on it: each would be asked for its version and sign-in at every start.
     PATH: `${join(dir, "bin")}:${dirname(process.execPath)}:/usr/bin:/bin`, SHELL: "/bin/sh", DUCTER_SCRIPTED_MODEL: "1", DUCTER_MEMORY: "off", DUCTER_PUSH: "off", DUCTER_LOCALE: "en", NO_COLOR: "1", GH_CONFIG_DIR: join(dir, "gh") };

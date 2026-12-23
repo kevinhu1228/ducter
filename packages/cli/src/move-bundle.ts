@@ -696,6 +696,9 @@ export async function readBundle(i: BundleReadInput): Promise<BundleReadResult> 
     decipher.setAuthTag(h.tag);
     const body = createReadStream(file, { start: h.offset, end: h.size - 17 });
     const fed = pipeline(body, decipher);
+    // The last block is where a changed file shows, which can be before anyone waits for it below:
+    // the read says so ("changed or damaged"), and this is never an unhandled error that ends the command.
+    fed.catch(() => {});
     const reader = new Reader(decipher[Symbol.asyncIterator]() as AsyncIterator<Buffer>);
     let manifest: BundleManifest;
     try {
