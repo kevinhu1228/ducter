@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -31,8 +32,30 @@ env:
   BUN_VERSION: "1.4.4"
 
 jobs:
+  # A merge whose files are exactly the ones a PR's CI already passed with is not tested again: only
+  # the clock differs. (151 of 176 runs on main were that, 2026-12-10 to 12-23.) A merge that differs
+  # from its PR, because main had moved, still runs everything.
+  seen:
+    name: already passed in its PR
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      same: ${{ steps.look.outputs.same }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=50"
+          same=$(gh api "$runs" --jq "[.workflow_runs[] | select(.head_commit.tree_id == \"$TREE\")] | length > 0") || same=false
+          echo "same=$same" | tee -a "$GITHUB_OUTPUT"
+
   ts:
     name: bun test + tsc + web bundle
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -85,6 +108,8 @@ jobs:
 
   go:
     name: desktop (Go)
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
     runs-on: macos-15
     timeout-minutes: 15
     defaults:
@@ -133,6 +158,8 @@ jobs:
 
   go-views:
     name: desktop (Go views, the rest)
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
     runs-on: macos-15
     timeout-minutes: 15
     defaults:
@@ -151,6 +178,8 @@ jobs:
 
   android:
     name: Android app (unit tests, debug APK)
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
