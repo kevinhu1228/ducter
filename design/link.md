@@ -67,18 +67,71 @@ A home that has just started waits five minutes before it closes a session it do
 
 1. **The link (parts 1 to 4), built** for sessions on another computer. A home restart and a cut of any length
    no longer touch them.
-2. **The holder.** Sessions, their journal and the tools' address move to a process of their own, on
+2. **The holder, built for a worker on Linux (D1103);** the home's own sessions and the Mac are next. Sessions, their journal and the tools' address move to a process of their own, on
    every computer, the home included. It is started by a version of Ducter and stays with that version:
    a new Ducter starts its own holder for new sessions, and the old one leaves when its last session
    ends. On Linux it runs outside the service's control group; on a Mac outside the LaunchAgent's.
 3. **Fewer operations.** The 35 operations a home may ask of a computer become a few general ones
    (files, commands, sessions) under what is left.
 
+## The holder (phase 2)
+
+**The cut is at the harness.** A session is opened, spoken to, stopped and taken up through one
+interface (`HarnessPort`), and the link already carries that interface between computers. The holder
+speaks the same link over a socket on its own computer. There is no second protocol.
+
+| | Has | Leaves when |
+|---|---|---|
+| **Holder** | the agents' processes, each session's numbered journal, the ledger of session requests, the tools' address | its last session has ended and a newer Ducter runs, or nobody has come for it (below) |
+| **Worker** | the socket to the home, places, git, files, browsers, updates | any time; it passes session requests and numbered frames through without keeping them |
+| **Home** | the Log, the tasks, the tools | any time; it reaches its own sessions through its own holder, as it reaches a worker's |
+
+- **Starting.** A Ducter that has no holder of its version starts one the first time a session is opened.
+  Holders of earlier versions keep what they have and are never given a new session.
+- **Outliving the service.** Linux: `systemd-run --user --scope`, so a restart of the service doesn't
+  reach it, with the memory limit the service has (D524). A Mac: a session of its own (`setsid`). Windows: a
+  process that breaks away from the task's job. Where that isn't possible, the holder ends with the
+  service and phase 1 is what the person has; `ducter doctor` says so.
+- **Its own copy of the program.** An update replaces the binary under a running holder, and the holder
+  starts children from it. On Linux and Windows it runs from a hard link it keeps until it leaves. On a Mac
+  it runs from the app, whose permissions it needs; what it starts again must accept an older caller.
+- **Who may speak to it.** The socket is in a folder only this user can open, and the first frame carries a
+  key from a file only this user can read. A key a task needs is read by the holder itself (D539), never
+  written in the journal.
+- **Stopping means stopping.** Ctrl-C in its terminal, `ducter service uninstall` and `ducter uninstall`
+  tell the holder to close its sessions. An update, a crash or a restart of the service doesn't. With nobody there, the rules above hold: a
+  session at work goes on, an idle one closes, and an empty holder leaves.
+
+- **When it dies itself.** Its journal stays on disk. Ducter begins a holder on that folder, which says each
+  session's last words and that it ended; the home then resumes them by id. The same happens after the
+  computer restarts.
+- **Where it can't be had,** a session opens in the worker's own process, as before.
+- **Turning it off:** `DUCTER_HOLDER=off`. On a Mac it is off unless `DUCTER_HOLDER=on`, until the question
+  below is answered on a real one.
+
+`packages/runner/src/holder.ts` is the process, `holders.ts` Ducter's side of it, `packages/cli/src/hold.ts`
+how it is begun.
+
+Tried on 2026-12-23 with throwaway units (VERIFIED):
+
+- Linux (haswell, `systemd-run --user --scope` from inside a user service): the scope stayed active after
+  the service was stopped.
+- macOS 27.2 (a LaunchAgent that starts two children): `launchctl kickstart -k` and `bootout` ended the
+  child in the job's own process group and left the one in a session of its own running.
+
+Still to find out: whether macOS lets such a process go on using what the app was allowed (Screen
+Recording, Accessibility, files) after the app is replaced; whether the scope lives on where lingering is
+off and the person signs out; and the same on Windows.
+
 ## Old and new together
 
 `hello` and `welcome` carry `link: 2`. When either side doesn't, both do exactly what they did before.
 
 ## What is tested
+
+Run by hand on 2026-12-23 (one Mac, real processes, the scripted model): the link cut for 10 minutes in the
+middle of a turn. The same session went on, each step is in the Log once, and the report was there about 13
+seconds after the link came back. CI runs the same test with a 4-second cut.
 
 With real processes and a proxy that cuts and stalls (`packages/cli/test/link-faults.test.ts`), or the
 real socket: the home restarts in the middle of a turn; the link is

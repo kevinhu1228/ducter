@@ -1,6 +1,7 @@
 // D522: a new task's branch and folder are ASCII: the cheap model's words (a fake here), checked by
 // code for charset and length only, with a fallback, a `-2` on a clash, and the repository's own
 // branch convention passed to the writer. Branches named before keep their names.
+import { worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -153,7 +154,7 @@ test("D522: end to end in the runner: an ASCII branch and folder from a CJK titl
     await runner.whenStarted(a.taskId);
     const pa = core.tasks.get(a.taskId)!.place as { branch: string; worktree: string };
     expect(pa.branch).toBe("ducter/embedding-tab-model-picker");
-    expect(pa.worktree).toBe(join(core.dataDir, "ducter", "worktrees", "repo", "embedding-tab-model-picker"));
+    expect(pa.worktree).toBe(join(core.dataDir, "ducter", worktreesName(), "repo", "embedding-tab-model-picker"));
     expect(ascii(pa.branch) && ascii(pa.worktree)).toBe(true);
     expect((await git(pa.worktree, ["rev-parse", "--abbrev-ref", "HEAD"])).out).toBe(pa.branch);
     // The repository's own words on branches went to the writer.
@@ -164,13 +165,13 @@ test("D522: end to end in the runner: an ASCII branch and folder from a CJK titl
     // The same words for another task: the next free number, for the branch and its folder.
     const b = await runner.openTask({ persona: "p1", title: TITLE, brief: "b", place: { kind: "repo", device: "local", repoPath: repo } });
     await runner.whenStarted(b.taskId);
-    expect(core.tasks.get(b.taskId)!.place).toMatchObject({ branch: "ducter/embedding-tab-model-picker-2", worktree: join(core.dataDir, "ducter", "worktrees", "repo", "embedding-tab-model-picker-2") });
+    expect(core.tasks.get(b.taskId)!.place).toMatchObject({ branch: "ducter/embedding-tab-model-picker-2", worktree: join(core.dataDir, "ducter", worktreesName(), "repo", "embedding-tab-model-picker-2") });
     // A hand-over's to-do number starts the branch; a model that fails leaves the number alone.
     core.branchAsk = async () => Promise.reject(new Error("signed out"));
     const c = await runner.openTask({ persona: "p1", title: TITLE, brief: "b", todo: "11028", place: { kind: "repo", device: "local", repoPath: repo } });
     await runner.whenStarted(c.taskId);
-    expect(core.tasks.get(c.taskId)!.place).toMatchObject({ branch: "ducter/11028", worktree: join(core.dataDir, "ducter", "worktrees", "repo", "11028") });
-    expect(existsSync(join(core.dataDir, "ducter", "worktrees", "repo", "11028", "README.md"))).toBe(true);
+    expect(core.tasks.get(c.taskId)!.place).toMatchObject({ branch: "ducter/11028", worktree: join(core.dataDir, "ducter", worktreesName(), "repo", "11028") });
+    expect(existsSync(join(core.dataDir, "ducter", worktreesName(), "repo", "11028", "README.md"))).toBe(true);
   } finally {
     await runner.dispose();
   }
@@ -189,11 +190,11 @@ test("D522: a place that already has a branch keeps it (a task from before, a CJ
     await runner.whenStarted(card.taskId);
     const p = core.tasks.get(card.taskId)!.place as { branch: string; worktree: string };
     expect(p.branch).toBe(old);
-    expect(p.worktree).toBe(join(core.dataDir, "ducter", "worktrees", "repo", "添加自定义服务商弹窗切到-embedding-标签页时-同"));
+    expect(p.worktree).toBe(join(core.dataDir, "ducter", worktreesName(), "repo", "添加自定义服务商弹窗切到-embedding-标签页时-同"));
     expect(asked).toBe(0);
     // planPlace with no name at all (a path that skipped the writer): the ASCII fallback, never the title's script.
     const r = await planPlace({ kind: "repo", device: "local", repoPath: repo }, "q2w3e4r5", TITLE, join(dir, "data2"));
-    expect(r.place).toMatchObject({ branch: "ducter/task-q2w3e4r5", worktree: join(dir, "data2", "ducter", "worktrees", "repo", "task-q2w3e4r5") });
+    expect(r.place).toMatchObject({ branch: "ducter/task-q2w3e4r5", worktree: join(dir, "data2", "ducter", worktreesName(), "repo", "task-q2w3e4r5") });
   } finally {
     await runner.dispose();
   }

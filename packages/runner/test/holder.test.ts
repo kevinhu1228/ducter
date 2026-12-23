@@ -1,0 +1,188 @@
+// D1100 phase 2 (design/link.md, "The holder"): sessions outlive the Ducter that opened them.
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { cpSync, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { openLinkStore } from "@ducter/protocol/src/link-store.ts";
+import { readHolderCard, startHolder, type Holder } from "../src/holder.ts";
+import { createHolders, type Holders } from "../src/holders.ts";
+
+/** An agent the test speaks for. */
+function fakeAgent() {
+  const queue: any[] = [];
+  let wake: (() => void) | undefined;
+  let over = false;
+  const a = {
+    id: crypto.randomUUID(),
+    canSteer: true,
+    working: true,
+    heard: [] as string[],
+    busy: () => a.working,
+    say: (text: string) => (queue.push({ role: "assistant", text }), wake?.()),
+    send: async (text: string) => void a.heard.push(text),
+    interrupt: async () => {},
+    close: async () => ((over = true), wake?.()),
+    async *events() {
+      for (;;) {
+        while (queue.length) yield queue.shift();
+        if (over) return;
+        await new Promise<void>((r) => (wake = r));
+      }
+    },
+  };
+  return a;
+}
+
+let dir: string;
+let agents: ReturnType<typeof fakeAgent>[];
+let running: Map<string, Holder>;
+let left: string[];
+let open: Holders[];
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "ducter-holder-"));
+  (agents = []), (running = new Map()), (left = []), (open = []);
+});
+afterEach(async () => {
+  for (const h of open) h.close();
+  for (const h of running.values()) await h.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const root = () => join(dir, "holders");
+function begin(at: string, away?: { idleAwayMs?: number; emptyAwayMs?: number }) {
+  const version = basename(at);
+  const h = startHolder({
+    dir: at,
+    dataDir: dir,
+    version,
+    harness: { start: async () => (agents.push(fakeAgent()), agents.at(-1)!) } as never,
+    left: (why) => void (left.push(`${version}: ${why}`), running.delete(version)),
+    ...away,
+  });
+  running.set(version, h);
+}
+/** A Ducter of this version: its holders, and what the home hears from it. */
+async function ducter(version: string, away?: Parameters<typeof begin>[1]) {
+  const got: any[] = [];
+  const holders = createHolders({ root: root(), version, start: (at) => begin(at, away) });
+  open.push(holders);
+  await holders.find();
+  holders.up((f) => got.push(f));
+  return { holders, got };
+}
+async function until<T>(f: () => T | undefined | false): Promise<T> {
+  for (const end = Date.now() + 8000; Date.now() < end; await Bun.sleep(5)) {
+    const x = f();
+    if (x) return x;
+  }
+  throw new Error("it never came");
+}
+const answer = (got: any[], id: string) => until(() => got.find((f) => f.t === "res" && f.id === id));
+const start = (key: string, id: string) => ({ t: "req", id, op: "start", args: { key, spec: { harness: "claude-code", cwd: dir, mcp: [] } } });
+const texts = (got: any[], key: string) => got.filter((f) => f.t === "ev" && f.key === key).map((f) => [f.n, f.ev.text]);
+
+test("a session goes on while Ducter is replaced: same agent, every word once, in order", async () => {
+  const one = await ducter("1.0.0");
+  one.holders.request(start("s", "h:1"));
+  expect(await answer(one.got, "h:1")).toMatchObject({ ok: true });
+  one.holders.heard({ t: "from", key: "s", n: 0 } as never);
+  agents[0]!.say("a");
+  await until(() => texts(one.got, "s").length === 1);
+  one.holders.heard({ t: "ack", key: "s", n: 1 } as never);
+  one.holders.close(); // the update: that Ducter is gone
+  agents[0]!.say("b");
+  agents[0]!.say("c");
+
+  const two = await ducter("2.0.0");
+  expect(two.holders.sessions()).toMatchObject([{ key: "s", harness: "claude-code", busy: true }]);
+  two.holders.request({ t: "req", id: "h:2", op: "attach", args: { key: "s" } });
+  expect((await answer(two.got, "h:2")).result).toMatchObject({ canSteer: true, busy: true });
+  two.holders.heard({ t: "from", key: "s", n: 1 } as never);
+  agents[0]!.say("d");
+  await until(() => texts(two.got, "s").length === 3);
+  expect(texts(two.got, "s")).toEqual([[2, "b"], [3, "c"], [4, "d"]]);
+  two.holders.request({ t: "req", id: "h:3", op: "send", args: { key: "s", text: "and then?" } });
+  await answer(two.got, "h:3");
+  expect(agents[0]!.heard).toEqual(["and then?"]);
+  expect(agents.length).toBe(1);
+});
+
+test("a new version opens its sessions in its own holder; the old holder leaves after its last one", async () => {
+  const one = await ducter("1.0.0", { emptyAwayMs: 30 });
+  one.holders.request(start("old", "h:1"));
+  await answer(one.got, "h:1");
+  one.holders.close();
+  const two = await ducter("2.0.0");
+  two.holders.request(start("new", "h:2"));
+  await answer(two.got, "h:2");
+  await until(() => two.holders.sessions().length === 2);
+  expect([...running.keys()]).toEqual(["1.0.0", "2.0.0"]);
+  two.holders.request({ t: "req", id: "h:3", op: "close", args: { key: "old" } });
+  await until(() => left.length);
+  expect(left).toEqual(["1.0.0: nothing left to hold"]);
+  expect(existsSync(join(root(), "1.0.0", "holder.json"))).toBe(false);
+  expect(two.holders.sessions().map((s) => s.key)).toEqual(["new"]);
+});
+
+test("a holder that died with words nobody had read: the next Ducter still gets them, then the end", async () => {
+  const one = await ducter("1.0.0");
+  one.holders.request(start("s", "h:1"));
+  await answer(one.got, "h:1");
+  one.holders.heard({ t: "from", key: "s", n: 0 } as never);
+  one.holders.down();
+  agents[0]!.say("last words");
+  const db = join(root(), "1.0.0", "link.db");
+  await until(() => {
+    const s = openLinkStore(db);
+    const n = s.journal.last("s");
+    s.close();
+    return n === 1;
+  });
+  one.holders.close();
+  // The process is gone at once, as after a power cut: its folder as it stood then.
+  cpSync(join(root(), "1.0.0"), join(dir, "kept"), { recursive: true });
+  await running.get("1.0.0")!.stop();
+  rmSync(join(root(), "1.0.0"), { recursive: true, force: true });
+  cpSync(join(dir, "kept"), join(root(), "1.0.0"), { recursive: true });
+
+  const two = await ducter("2.0.0", { emptyAwayMs: 30 });
+  expect(two.holders.held()).toEqual(["s"]);
+  two.holders.heard({ t: "from", key: "s", n: 0 } as never);
+  await until(() => two.got.some((f) => f.t === "end"));
+  expect(texts(two.got, "s")).toEqual([[1, "last words"]]);
+  expect(two.got.find((f) => f.t === "end")).toMatchObject({ key: "s", n: 2, offline: true });
+  two.holders.heard({ t: "ack", key: "s", n: 2 } as never);
+  await until(() => !existsSync(join(root(), "1.0.0")));
+});
+
+test("a start asked twice opens one agent, also from the next Ducter", async () => {
+  const one = await ducter("1.0.0");
+  one.holders.request(start("s", "h:1"));
+  await answer(one.got, "h:1");
+  one.holders.close();
+  const two = await ducter("1.0.0");
+  two.holders.request(start("s", "h:1")); // its answer was lost on the way
+  expect(await answer(two.got, "h:1")).toMatchObject({ ok: true });
+  expect(agents.length).toBe(1);
+});
+
+test("stopping Ducter stops the sessions; only this user can read the holder's key, and nothing answers without it", async () => {
+  const one = await ducter("1.0.0");
+  one.holders.request(start("s", "h:1"));
+  await answer(one.got, "h:1");
+  const card = readHolderCard(join(root(), "1.0.0"))!;
+  expect(statSync(join(root(), "1.0.0", "holder.json")).mode & 0o777).toBe(0o600);
+  expect((await fetch(`http://127.0.0.1:${card.port}`)).status).toBe(401);
+  one.holders.stop();
+  await until(() => left.length);
+  expect(left).toEqual(["1.0.0: told to stop"]);
+});
+
+test("a session nobody holds: attach says it is gone, a message says so", async () => {
+  const one = await ducter("1.0.0");
+  one.holders.request({ t: "req", id: "h:1", op: "attach", args: { key: "x" } });
+  one.holders.request({ t: "req", id: "h:2", op: "send", args: { key: "x", text: "hi" } });
+  expect(await answer(one.got, "h:1")).toMatchObject({ ok: true, result: null });
+  expect(await answer(one.got, "h:2")).toMatchObject({ ok: false });
+  expect(running.size).toBe(0); // asking starts no process
+});

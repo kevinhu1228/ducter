@@ -4,12 +4,10 @@
 // events stream back up. The task's MCP tools still live on the main: their URL is rewritten to
 // the main's address and the worker's device token is added (the main's gate accepts a worker
 // token beside the task's role token on /mcp, nowhere else).
-import { spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { runCheck } from "@ducter/protocol/src/checks-run.ts";
-import type { AcpSession } from "./acp.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
 import { tidyScratch } from "./scratch-tidy.ts";
-import { startBefore, startDeadlineMs } from "./open-wait.ts";
+import { createSessionHost, type SessionHostOptions } from "./session-host.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type PrOptions } from "./integrate.ts";
 import { wbErrorOf, wbHost, type WbCall, type WbFetch } from "./workbench.ts";
 import { pushFromClone } from "./clone-push.ts";
@@ -17,10 +15,9 @@ import { expandHome, planMove, planPlace, provisionPlace } from "./places.ts";
 import { branchRules } from "./branch-name.ts";
 import { createFolderStore } from "./folder.ts";
 import { browserSidecar, sidecarWire, type BrowserOptions, type BrowserSidecar, type SidecarInput } from "./browser.ts";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { expandTilde } from "@ducter/protocol/src/os-env.ts";
 import { homedir } from "node:os";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readShown, shownAnswer } from "./shown.ts";
 import { BROWSE_MAX, folderRoots, insideRoots, listFolders, projectRepos, realFs, type FsLike } from "@ducter/protocol/src/repos.ts";
 import { ducterFolder, writeChosenFolder } from "@ducter/protocol/src/ducter-folder.ts";
@@ -33,17 +30,7 @@ import { writeGatePin } from "@ducter/protocol/src/gate-pin.ts";
 import { bringOps } from "./bring-files.ts";
 import { unpackSkills } from "./skill-ship.ts";
 
-export interface WorkerHostOptions {
-  dataDir: string; // the worker's own ~/.ducter (worktrees, scratch)
-  harness: HarnessPort;
-  /** The main's http(s) base as this worker reaches it, e.g. https://ducter.example.com */
-  mainBase: string;
-  deviceToken: string;
-  /** D1100: the address here where a session's agent reaches Ducter's tools (tools-door.ts); absent, the home's own. */
-  toolsBase?: string;
-  /** D1100: the last number of a session's journal here, while it is kept (session-link.ts). */
-  journalLast?(key: string): number | undefined;
-  send(frame: object): void;
+export interface WorkerHostOptions extends SessionHostOptions {
   gh?: string;
   /** D197 test seam: how folderInfo runs git here. */
   git?: GitRun;
@@ -65,17 +52,6 @@ export interface WorkerHostOptions {
   extraOps?: Record<string, (a: any) => Promise<unknown>>;
   /** D157: what this computer can do for tasks now (sent up after 上网 changes here). */
   abilities?: { set(id: "web" | "computer", on: boolean): Promise<{ ok: boolean; reason?: string; detail?: string }> };
-  /** D539: the keys Ducter keeps on this computer (key-shelf.ts): its ops, a session's keyRefs, and what a task's events never carry up. */
-  keys?: import("@ducter/protocol/src/key-shelf.ts").KeyShelf;
-  /** D994: a line for this computer's own log (the worker's stamped stdout); none in tests unless given. */
-  log?(line: string): void;
-  /** Test seam: the clock a start's own steps are measured with (default performance.now). */
-  now?(): number;
-  /**
-   * Test seam: how long a start here may take before this computer gives it up itself, in ms
-   * (default: the home's own wait less a margin, startDeadlineMs in open-wait.ts).
-   */
-  startDeadlineMs?(spec: SessionSpec): number;
 }
 
 export interface WorkerHost {
@@ -99,196 +75,29 @@ export interface WorkerHost {
 /** The ops an update waits for before it restarts this worker (D148 (4)). */
 const CRITICAL_OPS = new Set(["merge", "archive", "folderUndo", "folderKeep"]);
 
-/** Main's loopback MCP URL → the main's address as seen from here, plus the device token. */
-export function rewriteMcp(spec: SessionSpec, mainBase: string, deviceToken: string, toolsBase?: string): SessionSpec {
-  const base = mainBase.replace(/\/+$/, "");
-  // D393: Mem carried from the home: its relay and its plugin's copy, on the main's address. They
-  // carry their own per-task key (never the device token: a sandbox here must not hold that).
-  const home = (raw: string) => {
-    try {
-      const u = new URL(raw);
-      return /^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname) ? base + u.pathname + u.search : raw;
-    } catch {
-      return raw;
-    }
-  };
-  const env = spec.env?.NMEM_API_URL ? { ...spec.env, NMEM_API_URL: home(spec.env.NMEM_API_URL) } : spec.env;
-  return {
-    ...spec,
-    ...(env ? { env } : {}),
-    ...(spec.pluginUrls ? { pluginUrls: spec.pluginUrls.map(home) } : {}),
-    mcp: spec.mcp.map((m) => {
-      if (!("url" in m)) return m;
-      let u: URL;
-      try {
-        u = new URL(m.url);
-      } catch {
-        return m;
-      }
-      if (!/^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname)) return m;
-      if (toolsBase) return { ...m, url: toolsBase + u.pathname + u.search };
-      return { ...m, url: base + u.pathname + u.search, headers: { ...m.headers, "X-Ducter-Device": deviceToken } };
-    }),
-  };
-}
-
-/** HarnessEvent.raw can hold anything; keep what the runner reads, and only if it's JSON-safe. */
-function wireEvent(ev: HarnessEvent): HarnessEvent {
-  if (ev.raw === undefined) return ev;
-  try {
-    JSON.stringify(ev.raw);
-    return ev;
-  } catch {
-    const r = ev.raw as { kind?: unknown; outcome?: unknown };
-    return { ...ev, raw: { kind: r?.kind, outcome: r?.outcome } };
-  }
-}
+export { rewriteMcp } from "./session-host.ts";
 
 export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
-  const now = o.now ?? (() => performance.now());
   // D455: the folders this computer lets the home look through and add (set here, never by the home).
   const roots = folderRoots(o.env ?? process.env, o.home ?? homedir());
   // D204: this computer's Ducter folder, including the path the person chose (folder.json here).
   const thisHome = () => o.home ?? homedir();
   const folderNow = () => ducterFolder({ home: thisHome(), dataDir: o.dataDir, ...(o.platform ? { platform: o.platform } : {}), ...(o.env ? { env: o.env } : {}) });
-  const sessions = new Map<string, HarnessSession>();
+  // The agents' sessions here (session-host.ts).
+  const sessions = createSessionHost(o);
   // D157: each browser place's browser here, by task (the main reads its tool events).
   const browsers = new Map<string, BrowserSidecar>();
-  const harnessOf = new Map<string, string>(); // session key -> its AI agent (D156)
   // D142: the copy of a non-git folder lives here, beside the folder (folder.ts).
   const folders = createFolderStore({ root: join(o.dataDir, "snapshots") });
   folders.sweep();
   // D214: the workbench for the tasks here (their working copies are on this computer).
   const bench = wbHost({ dataDir: o.dataDir, folders });
-  /** D206: a picture the home sent with a message, kept in <dataDir>/media-in under its own name. */
-  const keepPicture = (i: { name?: unknown; mediaType?: unknown; data?: unknown }) => {
-    const name = basename(String(i.name ?? "")).replace(/[^A-Za-z0-9._-]/g, "") || "picture";
-    const dir = join(o.dataDir, "media-in");
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const path = join(dir, name);
-    if (!existsSync(path)) writeFileSync(path, Buffer.from(String(i.data ?? ""), "base64"), { mode: 0o600 });
-    return { path, mediaType: String(i.mediaType ?? "image/png") };
-  };
-  /**
-   * D259: a file the user sent, kept here under its own name (one folder per file on the home), and
-   * the text's mention of the home's path turned into this worker's.
-   */
-  const keepFiles = (text: string, files: unknown): string => {
-    if (!Array.isArray(files)) return text;
-    for (const f of files as { name?: unknown; home?: unknown; data?: unknown }[]) {
-      const home = String(f.home ?? "");
-      const name = basename(String(f.name ?? "").replace(/\\/g, "/")).replace(/[\u0000-\u001f:]/g, "_").replace(/^\.+/, "").slice(0, 120) || "file";
-      const slot = basename(home.slice(0, home.length - basename(home).length - 1)).replace(/[^A-Za-z0-9_-]/g, "") || "f";
-      const dir = join(o.dataDir, "media-in", "files", slot);
-      mkdirSync(dir, { recursive: true, mode: 0o700 });
-      const path = join(dir, name);
-      if (!existsSync(path)) writeFileSync(path, Buffer.from(String(f.data ?? ""), "base64"), { mode: 0o600 });
-      if (home) text = text.split(home).join(path);
-    }
-    return text;
-  };
-  const busyOf = (s: HarnessSession) => {
-    try {
-      return Boolean(s.busy());
-    } catch {
-      return false;
-    }
-  };
-  const idOf = (s: HarnessSession) => {
-    try {
-      return s.id || undefined;
-    } catch {
-      return undefined;
-    }
-  };
-
-  async function pump(key: string, s: HarnessSession) {
-    let error: string | undefined;
-    try {
-      for await (const ev of s.events()) o.send({ t: "ev", key, ev: hideKept(wireEvent(ev)), busy: busyOf(s), sessionId: idOf(s) });
-    } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
-    }
-    if (sessions.get(key) === s) sessions.delete(key);
-    o.send({ t: "end", key, ...(error ? { error } : {}) });
-  }
-
-  /** D539: a key kept here that a task's command printed never leaves this computer in its events. */
-  const hideKept = (ev: HarnessEvent): HarnessEvent => {
-    const vs = (o.keys?.values() ?? []).filter((v) => v.length >= 6).map((v) => JSON.stringify(v).slice(1, -1));
-    if (!vs.length) return ev;
-    const raw = JSON.stringify(ev);
-    if (!vs.some((v) => raw.includes(v))) return ev;
-    let out = raw;
-    for (const v of vs.sort((a, b) => b.length - a.length)) out = out.split(v).join("••••••");
-    return JSON.parse(out) as HarnessEvent;
-  };
-
-  const need = (key: string) => {
-    const s = sessions.get(key);
-    if (!s) throw new Error("no such session on this worker (it may have restarted)");
-    return s;
-  };
-
   // D272: this computer's GitHub sign-in (one in flight at a time; the home asks start, then wait).
   const gitLogin = createGitLogin(o.ghRun ? { run: o.ghRun } : {});
   const ops: Record<string, (a: any) => Promise<unknown>> = {
     plan: (a) => (a.move ? planMove(a.place, a.taskId, a.title, o.dataDir, a.move) : planPlace(a.place, a.taskId, a.title, o.dataDir)),
     provision: (a) => provisionPlace(a.resolved),
-    async start(a) {
-      // D539: the keys this task holds here go into its environment here; the home never sent a value.
-      const spec = rewriteMcp(a.spec, o.mainBase, o.deviceToken, o.toolsBase);
-      // D994: what this start did and how long each step took, in this computer's log and
-      // back to the home with the answer (research/316: a 9-minute resume said nothing anywhere).
-      const t0 = now();
-      const what = `${String(a.spec?.harness ?? "?")}${a.spec?.resumeSessionId ? " resume" : ""}`;
-      o.log?.(`session start (${what}) in ${String(a.spec?.cwd ?? "?")}`);
-      let s: HarnessSession;
-      try {
-        s = await startBefore(o.harness.start(o.keys ? o.keys.withKeys(spec) : spec), (o.startDeadlineMs ?? startDeadlineMs)(spec), String(a.spec?.harness ?? "the agent"), (late) => {
-          // The home was told this start took too long and carries on with a new session: one that
-          // opens after all is closed here, never left running with no one listening (research/317 P3).
-          o.log?.(`session start (${what}) opened after ${spanText(now() - t0)}, after this computer gave it up: closed`);
-          void late.close().catch(() => {});
-        });
-      } catch (err) {
-        o.log?.(`session start (${what}) failed after ${spanText(now() - t0)}: ${String(err instanceof Error ? err.message : err).slice(0, 300)}`);
-        throw err;
-      }
-      const steps = s.openSteps ?? [];
-      o.log?.(`session start (${what}) took ${spanText(now() - t0)}${steps.length ? `: ${stepsText(steps)}` : ""}`);
-      sessions.set(a.key, s);
-      harnessOf.set(a.key, String(a.spec?.harness ?? ""));
-      // D772: an ACP agent here asking for permission: up to the home, where the person decides.
-      const asks = "onPermission" in s;
-      if (asks) (s as AcpSession).onPermission((p) => o.send({ t: "perm", key: a.key, p }));
-      // Answer first, then stream: the main registers its listener when the answer lands.
-      setTimeout(() => void pump(a.key, s), 0);
-      return { sessionId: idOf(s), canSteer: s.canSteer, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(asks ? { asks: true } : {}), ...(steps.length ? { steps } : {}) };
-    },
-    // D1100: a session the home knows from before it restarted: what it is now, or null when it is gone.
-    // One that ended while nobody listened still has its last words in the journal.
-    async attach(a) {
-      const key = String(a.key ?? "");
-      const s = sessions.get(key);
-      const last = o.journalLast?.(key);
-      if (!s) return last ? { canSteer: false, busy: false, last } : null;
-      const asks = "onPermission" in s;
-      return { sessionId: idOf(s), canSteer: s.canSteer, busy: busyOf(s), last: last ?? 0, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(asks ? { asks: true } : {}) };
-    },
-    async send(a) {
-      const s = need(a.key);
-      // D772: an open ACP permission request is what the person's words answer, as on the home.
-      if ("pendingPermission" in s && (s as AcpSession).pendingPermission()) {
-        (s as AcpSession).answerPermission(String(a.text ?? ""));
-        return { busy: busyOf(s) };
-      }
-      // D206: pictures from the home, written here once (by their content-addressed name).
-      const images = Array.isArray(a.images) ? a.images.map((i: { name?: unknown; mediaType?: unknown; data?: unknown }) => keepPicture(i)) : undefined;
-      // D325: the steer's input id, so its echo matches by id there too (a main before it sends none).
-      await s.send(keepFiles(a.text, a.files), a.mode, images?.length ? images : undefined, undefined, typeof a.inputId === "string" ? a.inputId : undefined);
-      return { busy: busyOf(s) };
-    },
+    ...sessions.ops,
     // D1021: 拿文件 / Bring files: what asked paths are here, and one of them read for the home on
     // the person's Go (read only; keys and the agents' own folders never go).
     files_look: async (a) => bringOps.files_look(a),
@@ -302,23 +111,6 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     // instead of sending a file of any size.
     shownAhead: async (a: { path?: unknown; cwd?: unknown; taskId?: unknown; have?: unknown; gz?: unknown; max?: unknown }) =>
       shownAnswer(readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? ""), max: Number(a.max) || 0 }, { dataDir: o.dataDir }), a),
-    async interrupt(a) {
-      await need(a.key).interrupt();
-      return {};
-    },
-    // D521: one background job of a session here, stopped by its agent's own stop.
-    async stopBackground(a) {
-      const s = need(a.key);
-      if (!s.stopBackground) throw new Error("this agent can't stop one job by itself");
-      await s.stopBackground(String(a.id ?? ""));
-      return {};
-    },
-    async close(a) {
-      const s = sessions.get(a.key);
-      sessions.delete(a.key);
-      await s?.close().catch(() => {});
-      return {};
-    },
     merge: (a) => mergeTaskBranch(a.place),
     // D157: a repo task leaving this computer pushes its branch first (E3).
     push: (a) => pushForMove(a.place),
@@ -473,23 +265,13 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
         if (crit) inCritical--;
       }
     },
-    async closeAll() {
-      const all = [...sessions.values()];
-      sessions.clear();
-      await Promise.all(all.map((s) => s.close().catch(() => {})));
-    },
-    async closeIdle() {
-      const idle = [...sessions].filter(([, s]) => !busyOf(s) && !(s as { backgroundLive?(): number }).backgroundLive?.());
-      await Promise.all(idle.map(([, s]) => s.close().catch(() => {})));
-      return idle.length;
-    },
-    async closeOne(key) {
-      await sessions.get(key)?.close().catch(() => {});
-    },
-    sessions: () => sessions.size,
-    held: () => [...sessions.keys()],
+    closeAll: sessions.closeAll,
+    closeIdle: sessions.closeIdle,
+    closeOne: sessions.closeOne,
+    sessions: sessions.count,
+    held: sessions.held,
     critical: () => inCritical,
-    turning: () => [...sessions.values()].filter(busyOf).length,
-    turningOn: (h) => [...sessions.entries()].filter(([k, s]) => harnessOf.get(k) === h && busyOf(s)).length,
+    turning: sessions.turning,
+    turningOn: sessions.turningOn,
   };
 }

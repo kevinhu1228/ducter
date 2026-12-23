@@ -34,6 +34,7 @@ import { probeEnv } from "./doctor.ts";
 import { createWorkerAgentUpdater } from "@ducter/core/src/agents.ts";
 import { migrateKeys, readKeys, scrubKeysFromEnv } from "@ducter/protocol/src/keys.ts";
 import { isCompiled } from "./doctor.ts";
+import { beginHolder, holderOn, holdersRoot } from "./hold.ts";
 import { createWorkerUpdater, lastOutcome, outcomeOnWelcome, selfReportAfterRestart, type WorkerUpdater } from "./update.ts";
 import { EXIT_UPDATE, realSys, updateHow, writeAlive } from "@ducter/core/src/update.ts";
 import { createWorkerBrowse } from "@ducter/core/src/worker-browse.ts";
@@ -431,6 +432,29 @@ export async function cmdWorker(o: {
     };
     return host;
   };
+  // D1100 phase 2: the sessions' own process, which an update or a restart of this one doesn't touch.
+  let lostHolder: () => void = () => {};
+  let openHere: (f: object) => void = () => {};
+  const holders = holderOn()
+    ? runnerMod.createHolders({
+        root: holdersRoot(dataDir),
+        version: pkg.version,
+        start: (dir) => beginHolder({ dir, dataDir, log: (line) => console.log(style.dim(line)) }),
+        at: () => ({ url: s.url, token: s.token, ...(process.env.PATH ? { path: process.env.PATH } : {}) }),
+        fallback: (f) => openHere(f),
+        lost: () => lostHolder(),
+        log: (line) => console.log(style.dim(line)),
+      })
+    : undefined;
+  await holders?.find();
+  // Ctrl-C in a terminal is the person stopping Ducter here: its sessions stop with it. A SIGTERM (an
+  // update, a restart of the service) leaves them running.
+  if (holders)
+    process.on("SIGINT", () => {
+      holders.stop();
+      setTimeout(() => process.exit(130), 200);
+    });
+  const held = holders && { holders, onLost: (fn: () => void) => void (lostHolder = fn), onOpenHere: (fn: (f: object) => void) => void (openHere = fn) };
   let outcomeWatch: ReturnType<typeof setInterval> | undefined;
   let agentsTimer: ReturnType<typeof setInterval> | undefined;
   let agentsFull: ReturnType<typeof setInterval> | undefined;
@@ -459,7 +483,7 @@ export async function cmdWorker(o: {
     } else return up({ t: "res", id: f.id, ok: false, error: `unknown action ${a.action}` });
     up({ t: "res", id: f.id, ok: true, result: { ok: true } });
   };
-  const code = await stayConnected(s, hello, t, style, makeHost, linkStore, updater, agentUpdater, file, onSetup, () => {
+  const code = await stayConnected(s, hello, t, style, makeHost, linkStore, held, updater, agentUpdater, file, onSetup, () => {
     // Reached the main: a restart after an update is healthy now (update.ts waitHealthy).
     writeAlive(dataDir, pkg.version);
     // D690 (#280): if the Windows helper was cut off with the old instance, this process is the
@@ -540,6 +564,7 @@ async function stayConnected(
   style: Style,
   makeHost: (send: (f: object) => void) => runnerMod.WorkerHost,
   linkStore: LinkStore,
+  own: { holders: runnerMod.Holders; onLost(fn: () => void): void; onOpenHere(fn: (f: object) => void): void } | undefined,
   updater: WorkerUpdater | undefined,
   agentUpdater: ReturnType<typeof createWorkerAgentUpdater> | undefined,
   file: string,
@@ -564,6 +589,15 @@ async function stayConnected(
   const link = runnerMod.createSessionLink({ store: linkStore, overflow: (key) => void host.closeOne(key), log: (line) => console.log(style.dim(line)) });
   const ofSession = (f: object) => ["ev", "end", "perm"].includes((f as { t?: string }).t ?? "");
   const host = makeHost((f) => (numbered && (ofSession(f) || typeof (f as { id?: unknown }).id === "string") ? link.say(f) : hold.send(f)));
+  const holders = own?.holders;
+  /** A session this process has itself (opened before there was a holder, or when none could be had). */
+  const mine = (key: unknown) => host.held().includes(String(key)) || linkStore.journal.last(String(key)) > 0;
+  own?.onLost(() => current?.close(4000, "the sessions' process ended"));
+  if (holders) {
+    // An agent is replaced only when no session anywhere here is in a turn on it (D156).
+    const here = host.turningOn;
+    host.turningOn = (h) => here(h) + holders.sessions().filter((x) => x.busy && x.harness === h).length;
+  }
   const keeper = createKeeper({ ways: () => s.ways ?? [], current: () => s.url, probe: (u) => (s.fp ? proveHome(s.fp)(u) : Promise.resolve(false)) });
   let keepTimer: ReturnType<typeof setInterval> | undefined;
   const persist = () => {
@@ -609,13 +643,15 @@ async function stayConnected(
       });
       ws.onopen = () => {
         opened();
-        ws.send(JSON.stringify({ ...hello, link: runnerMod.LINK, held: link.held(hold.held(host.held())) }));
+        ws.send(JSON.stringify({ ...hello, link: runnerMod.LINK, held: [...new Set([...link.held(hold.held(host.held())), ...(holders?.held() ?? [])])] }));
         pinger.start();
       };
       ws.onmessage = (m) => {
         pinger.heard();
         const f = JSON.parse(String(m.data));
-        if (link.heard(f)) return;
+        if (holders?.heard(f) || link.heard(f)) return;
+        // D1100 phase 2: a request about a session goes to the process that has it, under its own ledger.
+        if (f.t === "req" && numbered && holders && !mine(f.args?.key) && holders.request(f)) return;
         // D1100: any request goes through the ledger, whoever does it, and answers through it.
         if (f.t === "req" && numbered) return void link.request(f, async (r) => serve(r, (x) => link.say(x)));
         if (f.t === "req") return serve(f, up);
@@ -644,7 +680,7 @@ async function stayConnected(
         numbered = f.link === runnerMod.LINK;
         clearTimeout(idleTimer);
         idleTimer = undefined;
-        if (numbered) link.up(up);
+        if (numbered) link.up(up), holders?.up(up), own?.onOpenHere((r) => void link.request(r as { t: string }, async (q) => serve(q, (x) => link.say(x))));
         hold.up(up);
         updater?.attach(up);
         agentUpdater?.attach(up);
@@ -671,11 +707,12 @@ async function stayConnected(
         clearInterval(keepTimer);
         // D293: the sessions wait for the grace; past it, they close (the hold's expire).
         link.down();
+        holders?.down();
         if (!numbered) hold.down(host.sessions());
         else {
           hold.down(0);
           // Work in hand runs on until it is done; what does nothing closes when the home stays away.
-          idleTimer ??= setInterval(() => void host.closeIdle(), runnerMod.IDLE_AWAY_MS);
+          idleTimer ??= setInterval(() => (void host.closeIdle(), holders?.idle()), runnerMod.IDLE_AWAY_MS);
           (idleTimer as any).unref?.();
         }
         if (switching) return resolve("closed");
@@ -690,6 +727,7 @@ async function stayConnected(
       };
     });
     if (outcome === "app" || outcome === "refused") {
+      holders?.stop();
       await host.closeAll();
       console.log(t(outcome === "app" ? "worker.asApp" : "worker.refused", { url: s.url }));
       return EXIT_REFUSED;

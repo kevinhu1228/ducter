@@ -12,10 +12,11 @@
 // LINK_FAULTS=all LINK_CUT_MS=600000 bun test packages/cli/test/link-faults.test.ts -t "cut" : the ten-minute cut.
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { Socket } from "bun";
+import pkg from "../package.json" with { type: "json" };
 
 const MAIN = resolve(import.meta.dir, "../src/main.ts");
 const CUT_MS = Number(process.env.LINK_CUT_MS ?? 4000);
@@ -157,7 +158,7 @@ beforeEach(async () => {
   for (const other of ["codex", "pi", "gemini"]) writeFileSync(join(dir, "bin", other), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   writeFileSync(join(dir, "bin/nmem"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   env = { ...(process.env as Record<string, string>), // No real agent on it: each would be asked for its version and sign-in at every start.
-    PATH: `${join(dir, "bin")}:${dirname(process.execPath)}:/usr/bin:/bin`, SHELL: "/bin/sh", DUCTER_SCRIPTED_MODEL: "1", DUCTER_MEMORY: "off", DUCTER_PUSH: "off", DUCTER_LOCALE: "en", NO_COLOR: "1", GH_CONFIG_DIR: join(dir, "gh") };
+    PATH: `${join(dir, "bin")}:${dirname(process.execPath)}:/usr/bin:/bin`, SHELL: "/bin/sh", DUCTER_SCRIPTED_MODEL: "1", DUCTER_HOLDER: "on", DUCTER_MEMORY: "off", DUCTER_PUSH: "off", DUCTER_LOCALE: "en", NO_COLOR: "1", GH_CONFIG_DIR: join(dir, "gh") };
   for (const k of ["DUCTER_PORT", "DUCTER_DATA_DIR", "NODE_ENV"]) delete env[k];
   const free = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
   port = free.port;
@@ -173,6 +174,14 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const p of running) p.kill("SIGKILL"), await p.exited;
   running.clear();
+  // The sessions' processes outlive the workers on purpose: only this test's own, by their cards.
+  const holders = join(dir, "wdata/holders");
+  for (const v of existsSync(holders) ? readdirSync(holders) : [])
+    try {
+      process.kill((JSON.parse(readFileSync(join(holders, v, "holder.json"), "utf8")) as { pid: number }).pid, "SIGKILL");
+    } catch {
+      /* gone already */
+    }
   proxy.stop();
   rmSync(dir, { recursive: true, force: true });
 }, 20_000);
@@ -213,14 +222,35 @@ more("the turn ends while the link is cut: its report and its end arrive", async
   await once(20);
 }, 120_000);
 
-more("the worker is killed in the middle of a turn: what it had said is there, and the task carries on", async () => {
+/** The holder of the worker's sessions (hold.ts); it is not this test's child. */
+const holderPid = () => (JSON.parse(readFileSync(join(dir, "wdata/holders", pkg.version, "holder.json"), "utf8")) as { pid: number }).pid;
+
+// D1100 phase 2: an update of Ducter on the worker is this: its process ends and another begins.
+for (const sig of ["SIGTERM", "SIGKILL"] as const)
+  more(`the worker is replaced in the middle of a turn (${sig}): the same session, each step once`, async () => {
+    await openTask(80, 100);
+    await stop(worker, sig);
+    await Bun.sleep(1500);
+    worker = startWorker();
+    await once(80);
+  }, 120_000);
+
+more("home and worker both restart in the middle of a turn: the same session, each step once", async () => {
+  await openTask(80, 100);
+  await Promise.all([stop(worker, "SIGKILL"), stop(home, "SIGKILL")]);
+  await Bun.sleep(1000);
+  worker = startWorker();
+  home = await startHome();
+  await once(80, 90_000);
+}, 120_000);
+
+more("the sessions' own process is killed in the middle of a turn: what it had said is there, and the task carries on", async () => {
   await openTask(60, 100);
   proxy.set("stall"); // the last of it only in its journal
   await Bun.sleep(1000);
-  await stop(worker, "SIGKILL");
+  process.kill(holderPid(), "SIGKILL");
   proxy.set("cut");
   proxy.set("pass");
-  worker = startWorker();
   await until("the task reports", () => reports() > 0, 60_000);
   const all = steps();
   const again = all.indexOf(1, 1); // resumed by id: the script counts from 1 again
