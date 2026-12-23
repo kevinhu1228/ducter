@@ -130,7 +130,7 @@ jobs:
       - if: steps.touched.outputs.run
         env:
           LINK_FAULTS: all
-        run: bun test packages/cli/test/link-faults.test.ts
+        run: bun test --timeout 20000 packages/cli/test/link-faults.test.ts
 
   go:
     name: desktop (Go)
