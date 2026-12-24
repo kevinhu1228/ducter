@@ -3775,15 +3775,16 @@ textarea,
 /* Jump to latest: a round raised button over the transcript's foot, never a pill. */
 .jump-dock {
   position: relative;
-  /* D722: the dock is a real lane, so a floating control never sits on a text line. */
-  height: 52px;
+  /* D1128: no height of its own: the button floats over the transcript, and nothing moves as it comes and goes. */
+  height: 0;
+  flex: none;
   display: flex;
-  align-items: center;
   justify-content: center;
   z-index: 2;
 }
 .jump {
-  position: static;
+  position: absolute;
+  bottom: 12px;
   display: grid;
   place-items: center;
   width: 40px;
@@ -12051,7 +12052,8 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
 }
 .way-back {
   --fill: var(--surface);
-  position: static;
+  position: absolute;
+  bottom: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

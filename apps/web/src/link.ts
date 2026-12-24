@@ -16,7 +16,7 @@ export const LONG_OUTAGE_MS = 30_000;
  */
 export const OLD_HOME_TRIES = 5;
 export const OLD_HOME_WINDOW_MS = 15 * 60_000;
-/** A refused socket asks at most this often (a tap on Try now, or coming back, asks at once). */
+/** A refused socket asks at most this often (a tap on Retry now, or coming back, asks at once). */
 export const JUDGE_EVERY_MS = 30_000;
 /** A refused socket asks /api/me at most this often (the socket itself retries quicker). */
 export const ME_EVERY_MS = 5_000;
