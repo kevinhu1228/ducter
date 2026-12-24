@@ -1687,7 +1687,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       else logEvent(t, { role: "system", text: `event stream error: ${preview(String(err), 500)}` });
     }
     // D549: it ended with an error before doing anything: its own last words are why it couldn't start.
-    const early = !lived && !offline && t.session === session && exit && /\(code [1-9]\d*\)/.test(exit) ? earlyExitWords(t.spec.harness, exit) : undefined;
+    const failedExit = !offline && t.session === session && exit && /\(code [1-9]\d*\)/.test(exit) ? exit : undefined;
+    const early = !lived && failedExit ? earlyExitWords(t.spec.harness, failedExit) : undefined;
     if (early) t.exitedEarly = early;
     // D266: its background work went with its process.
     if (!t.session || t.session === session) {
@@ -1700,6 +1701,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (t.session === session) {
       const wasRunning = t.running;
       t.steers = []; // D325: what that session never echoed it won't now
+      t.interruptRequested = false;
+      const after = takeStopping(t);
       t.session = undefined;
       t.running = false;
       if (offline && !t.dropped) t.ops.device ? deviceLost(t, wasRunning) : await resumeHere(t, wasRunning);
@@ -1707,7 +1710,15 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // failed, with the agent's words: never a task left 在做 and parked with nothing to show. While
       // the start itself is still under way, its own catch says it (the send reads exitedEarly).
       else if (early && !t.dropped && !t.launching && !turnedBefore(t)) await startFailed(t, new Error(early));
-      else if (!t.dropped) setState(t, currentAttention(t), "parked");
+      else if (!t.dropped) {
+        const att = currentAttention(t);
+        if (!after.length && failedExit && !t.launching && !t.resumeOnBack && (att === "working" || att === "queued")) {
+          setState(t, "failed", "parked", failedExit);
+        } else {
+          setState(t, att, "parked");
+          if (after.length) void sayAfterStop(t, after);
+        }
+      }
     }
   }
 
