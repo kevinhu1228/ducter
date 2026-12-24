@@ -275,6 +275,10 @@ test("D1127: a start that failed where copies are: another copy there, never a c
   const disk: Disk = { ...COPIES, dev_mac: { ...COPIES.dev_mac!, folders: { "/Users/wey/dev/mem": { exists: true, kind: "repo", remote: "github.com/nowledge-co/mem" } } } };
   const q = places(disk, { place: at, cant });
   expect(await q.replan("t1", { action: "reopen" }, "ducter")).toMatchObject({ ok: true, place: { device: "dev_mac", repoPath: "/Users/wey/dev/mem" } });
+  // Its git config reaches the host through a mirror (insteadOf), so the folder answers with another
+  // address: still the copy that computer named as this repository, never back to the one that failed.
+  const mirror: Disk = { ...COPIES, dev_mac: { ...COPIES.dev_mac!, folders: { "/Users/wey/dev/mem": { exists: true, kind: "repo", remote: "mirror.internal/nowledge-co/mem" } } } };
+  for (const by of ["ducter", "person"] as const) expect(await places(mirror, { place: at, cant }).replan("t1", { action: "reopen" }, by)).toMatchObject({ ok: true, place: { device: "dev_mac", repoPath: "/Users/wey/dev/mem" } });
   // A card from before with 拉一份到这里: its own copy, not a second one.
   const r = await q.replan("t1", { action: "clone_here" });
   expect(r).toMatchObject({ ok: true, place: { device: "dev_mac" } });

@@ -607,6 +607,11 @@ export function createPlaces(d: PlacesDeps): PlacesPort {
       d.where.forget();
       // D1127: making the working copy failed there, and that computer has another copy: that one.
       const copy = how.action === "reopen" && c.cant?.copy ? { given: { kind: "repo" as const, device: dev, repoPath: c.cant.copy, ...keep } } : undefined;
+      // It named that copy as this repository itself, so only whether it is still there is asked: its
+      // git may reach the host by another address (insteadOf), and "another repository" would go back
+      // to the copy that failed.
+      const word = b?.only ?? (by === "ducter" ? b?.named : undefined);
+      if (copy && allowedBy(b, dev) && (!word || word === dev) && (await d.where.check(copy.given)) === "ok") return { ok: true, place: copy.given };
       const given = copy ? copy : c.place.kind === "repo" && how.action === "reopen" && !c.place.clone ? { given: { kind: "repo" as const, device: dev, repoPath: c.place.repoPath, ...keep } } : {};
       // D476, D477, D1127: Ducter's own reopen stays on the computer the person named, else where it
       // was; so does the person's own after a broken download (another computer has its own button).
