@@ -756,12 +756,14 @@ func (a *App) savedLine(c *ui.Context, task *store.Task, b *Block) {
 func (a *App) jumpToLatest(c *ui.Context, ls *ui.ListState) {
 	t := a.T
 	label := a.L.T("jump.latest")
-	b := ui.Box(c.Key("jumpbtn")).Absolute().Bottom(t.S3).LeftPercent(50).Margin(0, 0, 0, -t.ControlMD/2).Size(t.ControlMD, t.ControlMD).Radius(t.ControlMD/2).Background(t.Surface).
-		Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color).Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable().Label(label).Tooltip(label)
-	b.Draw(drawDown(t.InkSoft))
-	if b.Clicked() {
-		ls.ScrollToEnd()
-	}
+	atColumnEnd(c, "jump", t.S3, t.S5, func() {
+		b := ui.Box(c.Key("jumpbtn")).Size(t.ControlMD, t.ControlMD).Radius(t.ControlMD/2).Background(t.Surface).
+			Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color).Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable().Label(label).Tooltip(label)
+		b.Draw(drawDown(t.InkSoft))
+		if b.Clicked() {
+			ls.ScrollToEnd()
+		}
+	})
 }
 
 // ---------- the locator (D271, D284) ----------

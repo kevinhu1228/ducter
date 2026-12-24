@@ -267,8 +267,29 @@ func TestWayBackFloats(t *testing.T) {
 		if list.Y+list.H < wb.Y+wb.H {
 			t.Errorf("%d: the list ends at %.1f, above the way back's foot %.1f: it took a lane", width, list.Y+list.H, wb.Y+wb.H)
 		}
-		if mid := wb.X + wb.W/2; mid < 0 || mid > float32(width) {
-			t.Errorf("%d: the way back is off the window: %+v", width, wb)
+		// D1131: at the end of the reading column, clear of the cards that start at the other side.
+		if end := list.X + list.W - max(app.T.S5, (list.W-convWidth)/2); wb.X+wb.W < end-1.5 || wb.X+wb.W > end+1.5 {
+			t.Errorf("%d: the way back ends at %.1f, the column at %.1f", width, wb.X+wb.W, end)
+		}
+		// Only the button takes the pointer: the page beside it still scrolls, all the way down.
+		tt.Wheel(wb.X-120, wb.Y+wb.H/2, 0, 4000)
+		tt.Frame()
+		tt.Frame()
+		if _, ok := tt.Find(app.L.T("jump.latest")); ok {
+			t.Errorf("%d: the wheel beside the way back doesn't reach the page", width)
+		}
+		// And a press on the button itself still goes to the newest.
+		tt.Wheel(float32(width)/2, 300, 0, -900)
+		tt.Frame()
+		tt.Frame()
+		if err := tt.Click(app.L.T("jump.latest")); err != nil {
+			t.Fatalf("%d: %v", width, err)
+		}
+		for i := 0; i < 90; i++ {
+			tt.Frame()
+		}
+		if _, ok := tt.Find(app.L.T("jump.latest")); ok {
+			t.Errorf("%d: a press on the way back didn't go to the newest", width)
 		}
 	}
 }

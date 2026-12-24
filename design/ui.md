@@ -351,7 +351,8 @@ secondary button's clay (`--surface` fill, `--hi-secondary` inset highlight, `--
 the `--ledge` of `--press-quiet`) with `--floating`, a slightly uneven radius (21/20/22/19 over
 20/22/19/21), the arrow drawn in `--accent` (16, stroke 1.9). Round, 40, when the reader is more
 than about a screen up; it floats 12 over the transcript's foot and takes no height, so nothing moves
-as it comes and goes (D1128); with news it widens (12 side padding, gap 6) to "{n} 条新消息" at `--sm` 700
+as it comes and goes (D1128), at the end of the reading column, clear of the cards that start at the
+other side, and only the button takes the pointer (D1131); with news it widens (12 side padding, gap 6) to "{n} 条新消息" at `--sm` 700
 in `--ink`, tabular figures. Mac: Surface, a 3pt Line ledge and the Raised shadow, ControlMD high.
 Motion: it settles in on `--spring` (420 ms: from 14pt below at 0.86 scale, one overshoot); a new
 count eases up 3pt (260 ms); pressed, it sinks 2pt onto its ledge; a new row glides up from below

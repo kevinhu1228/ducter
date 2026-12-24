@@ -153,7 +153,7 @@
   - *They never said:* the card offers one rule (加上这条 / Add the rule, 先不改 / Not now). When it takes an
     older one's place the card shows both, and 换成这条 / Replace it replaces that sentence.
   - *It waits on something outside:* nothing is asked the first time.
-  Twice in a row with nothing asked and nothing finished, the person hears it once (先停下 / Pause it).
+  Twice in a row with nothing asked and nothing finished, the person hears it once (先停下 / Pause it, 接着跑 / Keep it running).
   A rule joins the Auto's words only on their tap. A card is taken back when the rules change, or when a
   newer word of theirs settles it.
 - **D1115, it goes on until nothing can move.** The clock restarts work that stopped; it never says when to

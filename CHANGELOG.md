@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.276 - 2026-12-24
+
+<!-- whats-new
+zh: Auto 卡住时先照你说过的做，不再建议和你的话相反的规则
+en: A stuck Auto goes by what you already said, not a rule against it
+-->
+
+**Autos**
+- When an Auto stops finishing things, Ducter reads what you said lately and the rules it has, with the newest first. If you already said what to do, it is told your words again and you aren't asked. Before, Ducter could offer a rule that said the opposite of what you had just told it.
+- When what an Auto waits for can never come, the card says why. A new rule that replaces an old one shows both, and your Go swaps them.
+- If it still gets nowhere, one card offers to pause it.
+
+**Conversation**
+- The button back to the latest message now stands at the right, in line with the message box, so it no longer covers a card's button on a phone.
+- On the Mac, scrolling and clicking beside that button work again (0.1.275).
+
 ## 0.1.275 - 2026-12-24
 
 <!-- whats-new

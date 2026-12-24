@@ -101,13 +101,14 @@ const W = {
     // D1130: what holds it (or why what it waits for can't come), then the one thing the Go does.
     ruleHeld: "「{title}」最近 {n} 轮没有一个做完，卡在{held}。",
     ruleDead: "「{title}」最近 {n} 轮没有一个做完：{held}。按现在的要求等不到，因为{end}。",
-    ruleTold: "「{title}」又 {n} 轮没有一个做完，还是卡在{held}。你之前说过的话它已经听到了，没有用。",
+    ruleTold: "「{title}」又 {n} 轮没有一个做完，还是卡在{held}。你之前说过的已经转告它了，仍然没推进。",
     ruleAdd: "给它加这条规则？「{rule}」",
-    ruleSwap: "现在的规则是「{old}」，换成这条？「{rule}」",
+    ruleSwap: "现在的规则：「{old}」\n\n换成这条？「{rule}」",
     rulePause: "先让它停下？",
     ruleGo: "加上这条",
     ruleSwapGo: "换成这条",
     rulePauseGo: "先停下",
+    rulePauseHold: "接着跑",
     toldLine: "这件事对方已经说过（{at}），照里面说到这件事的部分做，更早的要求和它不一样时以它为准：「{said}」",
     ruleHold: "先不改",
     stallEnd: "结束",
@@ -156,13 +157,14 @@ const W = {
     stallDone: "“{title}” says it is done this round. End it?",
     ruleHeld: "“{title}” finished nothing in its last {n} rounds. What holds it: {held}.",
     ruleDead: "“{title}” finished nothing in its last {n} rounds: {held}. As its rules stand, that never comes: {end}.",
-    ruleTold: "“{title}” finished nothing in {n} more rounds, and the same thing holds it: {held}. It has heard what you said before, and that didn't free it.",
+    ruleTold: "“{title}” finished nothing in {n} more rounds, and the same thing holds it: {held}. It was told what you said before, and still nothing moved.",
     ruleAdd: "Add this rule? “{rule}”",
-    ruleSwap: "Its rule now is “{old}”. Put this in its place? “{rule}”",
+    ruleSwap: "Its rule now: “{old}”\n\nReplace it with this? “{rule}”",
     rulePause: "Pause it for now?",
     ruleGo: "Add the rule",
     ruleSwapGo: "Replace it",
     rulePauseGo: "Pause it",
+    rulePauseHold: "Keep it running",
     toldLine: "The person already said this ({at}). Go by the part of it that is about this work, and where something older differs, this holds: “{said}”",
     ruleHold: "Not now",
     stallEnd: "End",
@@ -1482,12 +1484,13 @@ export function createKeeps(o: {
     const [rule, old, end] = ["rule" in a ? a.rule : undefined, "old" in a ? a.old : undefined, "end" in a ? a.end : undefined];
     const head = fill(end ? w.ruleDead : heard && !rule ? w.ruleTold : w.ruleHeld, { title: k.title, n: String(n), held: a.held, end: end ?? "" });
     const tail = !rule ? w.rulePause : fill(old ? w.ruleSwap : w.ruleAdd, { rule, old: old ?? "" });
-    const question = `${head}${lang().startsWith("zh") ? "" : " "}${tail}`;
+    // What holds it, then what is asked: a paragraph each, so the rules read apart.
+    const question = `${head}\n\n${tail}`;
     const body: Bodies["decision"] = {
       decisionId: id,
       question,
       goLabel: !rule ? w.rulePauseGo : old ? w.ruleSwapGo : w.ruleGo,
-      holdLabel: w.ruleHold,
+      holdLabel: rule ? w.ruleHold : w.rulePauseHold,
       defaultOption: "hold",
       reversible: true,
       keep: { id: k.keepId, title: k.title, ask: "rule", ...(rule ? { rule, ...(old ? { old } : {}) } : { pause: true as const }), ...(round ? { round } : {}) },
