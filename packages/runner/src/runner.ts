@@ -626,7 +626,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   const keptOn = (t: TaskRt): string | undefined => t.ops.device?.id ?? (harnessFor(t).attach ? HOME : undefined);
   const localOps: PlaceOps = {
     plan: (place, id, title, move) => (move ? planMove(place!, id, title, core.dataDir, move) : planPlace(place, id, title, core.dataDir)),
-    provision: (r) => provisionPlace(r),
+    provision: (r) => provisionPlace({ ...r, dataDir: r.dataDir ?? core.dataDir }),
     harness,
     merge: (place) => mergeTaskBranch(place),
     push: (place) => pushForMove(place),

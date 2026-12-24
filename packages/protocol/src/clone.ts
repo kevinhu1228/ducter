@@ -8,7 +8,8 @@
 // characters. git gets it after `--`, with no other argument from the client, only https and ssh
 // allowed (GIT_ALLOW_PROTOCOL, which also covers redirects), never a prompt
 // (GIT_TERMINAL_PROMPT=0, ssh in batch mode), and a time limit.
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { ducterFolder, ensureDucterFolder, type DucterFolderOpts } from "./ducter-folder.ts";
 import { normalizeRemote } from "./folder-info.ts";
@@ -88,7 +89,51 @@ export function cloneReason(err: string): CloneReason {
   return "failed";
 }
 
-const inflight = new Set<string>();
+/** The clones this process is making now: whose, and the folder each will be. */
+const inflight = new Map<string, { remote: string; done: Promise<CloneResult> }>();
+
+/**
+ * D1126: a clone is made in `.cloning-<pid>-<random>-<repo>` beside its place and renamed when git
+ * finished, so nothing (a scan, a reconnect, another task) ever takes half a clone for the project.
+ */
+const STAGING = /^\.cloning-(\d+)-[a-z0-9]{6}-/;
+const staged = new Set<string>();
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** What a Ducter that ended mid-clone left behind: only this naming, only when its process is gone. */
+async function clearStaged(projects: string): Promise<void> {
+  let names: string[] = [];
+  try {
+    names = readdirSync(projects);
+  } catch {}
+  for (const n of names) {
+    const pid = Number(STAGING.exec(n)?.[1]);
+    const p = join(projects, n);
+    // This process's own number but not one of its clones: from before a restart (a container's pid 1).
+    if (!pid || staged.has(p) || (pid !== process.pid && alive(pid))) continue;
+    await rm(p, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/** Give the finished clone its name; on Windows a scanner may hold a new file for a moment. */
+async function putInPlace(from: string, to: string): Promise<void> {
+  for (let n = 0; ; n++) {
+    try {
+      return renameSync(from, to);
+    } catch (err) {
+      if (n >= 10 || !["EPERM", "EBUSY", "EACCES"].includes((err as NodeJS.ErrnoException).code ?? "")) throw err;
+      await Bun.sleep(100);
+    }
+  }
+}
 
 export interface CloneDeps extends DucterFolderOpts {
   spawn?: GitSpawn;
@@ -98,7 +143,7 @@ export interface CloneDeps extends DucterFolderOpts {
 
 /**
  * D395: where cloneRepo would put `address` on this computer (without making anything): the same
- * origin's folder when it is there already, else the first free `<repo>`, `<repo>-2`, ….
+ * origin's folder when it is there already (or being cloned now), else the first free `<repo>`, `<repo>-2`, ….
  */
 export function cloneTarget(address: unknown, d: DucterFolderOpts & { repoFs?: FsLike } = {}): string | undefined {
   const a = parseGitAddress(address);
@@ -107,6 +152,11 @@ export function cloneTarget(address: unknown, d: DucterFolderOpts & { repoFs?: F
   const projects = join(ducterFolder(d).path, "projects");
   for (let n = 1; n < 100; n++) {
     const p = join(projects, n === 1 ? a.name : `${a.name}-${n}`);
+    const making = inflight.get(p);
+    if (making) {
+      if (making.remote === a.remote) return p;
+      continue;
+    }
     if (!existsSync(p) || originOf(fs.readText?.(join(p, ".git", "config"))) === a.remote) return p;
   }
   return undefined;
@@ -115,7 +165,8 @@ export function cloneTarget(address: unknown, d: DucterFolderOpts & { repoFs?: F
 /**
  * D204: clone `address` into this computer's `<Ducter folder>/projects/<repo>`. The same origin
  * already there is simply that project (`existed`); a folder of that name holding something else
- * makes it `<repo>-2`, `-3`. A failed or stopped clone leaves nothing behind.
+ * makes it `<repo>-2`, `-3`. A failed or stopped clone leaves nothing behind. D1126: asked for a
+ * repository being cloned now, it waits for that clone and answers with it.
  */
 export async function cloneRepo(address: unknown, d: CloneDeps = {}): Promise<CloneResult> {
   const a = parseGitAddress(address);
@@ -126,7 +177,9 @@ export async function cloneRepo(address: unknown, d: CloneDeps = {}): Promise<Cl
   let target = "";
   for (let n = 1; n < 100; n++) {
     const p = join(projects, n === 1 ? a.name : `${a.name}-${n}`);
-    if (inflight.has(p)) continue;
+    const making = inflight.get(p);
+    if (making?.remote === a.remote) return making.done;
+    if (making) continue;
     if (!existsSync(p)) {
       target = p;
       break;
@@ -137,8 +190,17 @@ export async function cloneRepo(address: unknown, d: CloneDeps = {}): Promise<Cl
     }
   }
   if (!target) return { ok: false, reason: "failed", message: `There are too many folders named ${a.name} in ${projects}.` };
-  inflight.add(target);
+  const done = cloneInto(a, target, projects, d).finally(() => inflight.delete(target));
+  inflight.set(target, { remote: a.remote, done });
+  return done;
+}
+
+async function cloneInto(a: GitAddress & { ok: true }, target: string, projects: string, d: CloneDeps): Promise<CloneResult> {
+  const fs = d.repoFs ?? realFs;
+  const at = join(projects, `.cloning-${process.pid}-${Math.random().toString(36).slice(2, 8).padEnd(6, "0")}-${a.name}`);
+  staged.add(at);
   try {
+    await clearStaged(projects);
     const env: Record<string, string> = {
       ...ghEnv(d.env),
       GIT_TERMINAL_PROMPT: "0",
@@ -146,19 +208,24 @@ export async function cloneRepo(address: unknown, d: CloneDeps = {}): Promise<Cl
       // ssh never asks either (a passphrase, an unknown host); the user's own GIT_SSH_COMMAND stays.
       ...((d.env ?? process.env).GIT_SSH_COMMAND ? {} : { GIT_SSH_COMMAND: "ssh -o BatchMode=yes" }),
     };
-    const r = await (d.spawn ?? realGitSpawn)(["clone", "--", a.url, target], { env, timeoutMs: d.timeoutMs ?? CLONE_TIMEOUT_MS });
-    if (r.code !== 0 || r.timedOut) {
-      try {
-        rmSync(target, { recursive: true, force: true }); // only ever the folder this clone made
-      } catch {}
-      if (r.timedOut) return { ok: false, reason: "timeout", message: `Cloning took longer than ${Math.round((d.timeoutMs ?? CLONE_TIMEOUT_MS) / 60_000)} minutes and was stopped.` };
+    const r = await (d.spawn ?? realGitSpawn)(["clone", "--", a.url, at], { env, timeoutMs: d.timeoutMs ?? CLONE_TIMEOUT_MS });
+    if (r.timedOut) return { ok: false, reason: "timeout", message: `Cloning took longer than ${Math.round((d.timeoutMs ?? CLONE_TIMEOUT_MS) / 60_000)} minutes and was stopped.` };
+    if (r.code !== 0) {
       const lines = r.err.split("\n").map((l) => l.trim()).filter(Boolean);
       const line = (lines.find((l) => /^(fatal|error):/i.test(l)) ?? lines.pop() ?? "git clone failed").replace(/^(fatal|error|remote):\s*/i, "");
       return { ok: false, reason: cloneReason(r.err), message: line };
     }
+    try {
+      await putInPlace(at, target);
+    } catch (err) {
+      return { ok: false, reason: "failed", message: `The clone finished but couldn't be put at ${target}: ${(err as Error).message}` };
+    }
     const def = defaultBranchOf(join(target, ".git"), fs);
     return { ok: true, path: target, name: a.name, remote: a.remote, ...(def ? { defaultBranch: def } : {}) };
   } finally {
-    inflight.delete(target);
+    try {
+      rmSync(at, { recursive: true, force: true }); // only ever the folder this clone made
+    } catch {}
+    staged.delete(at);
   }
 }

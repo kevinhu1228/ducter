@@ -96,7 +96,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
   const gitLogin = createGitLogin(o.ghRun ? { run: o.ghRun } : {});
   const ops: Record<string, (a: any) => Promise<unknown>> = {
     plan: (a) => (a.move ? planMove(a.place, a.taskId, a.title, o.dataDir, a.move) : planPlace(a.place, a.taskId, a.title, o.dataDir)),
-    provision: (a) => provisionPlace(a.resolved),
+    provision: (a) => provisionPlace({ ...a.resolved, dataDir: a.resolved.dataDir ?? o.dataDir }),
     ...sessions.ops,
     // D1021: 拿文件 / Bring files: what asked paths are here, and one of them read for the home on
     // the person's Go (read only; keys and the agents' own folders never go).
