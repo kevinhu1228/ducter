@@ -784,7 +784,7 @@ func (a *App) outcome(c *ui.Context, task *store.Task) {
 // what the start said, a few lines, for a reason nobody knows yet.
 func (a *App) cantStart(c *ui.Context, task *store.Task, k *protocol.CantStart) {
 	t := a.T
-	uiText(c.Key("cant-line"), a.cantLine(k)).FontSize(t.MD).LineHeight(1.5).TextColor(t.Ink).MaxWidth(readMeasure)
+	uiText(c.Key("cant-line"), noOrphan(a.cantLine(k))).FontSize(t.MD).LineHeight(1.5).TextColor(t.Ink).MaxWidth(readMeasure)
 	// D415: the agent's own words, then what the fix does, muted under the reason.
 	if d := cantDetail(k); d != "" {
 		uiText(c.Key("cant-detail"), d).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkMuted).MaxWidth(readMeasure)

@@ -193,7 +193,7 @@ export interface NewTaskDeps {
   ghInstaller?: GhInstaller;
 }
 
-/** D204: how long a clone may take on a worker before the home stops waiting (its own limit is 10 minutes). */
+/** D204, D1127: how long the home waits for a clone on a worker without word from it (an older one says nothing and stops by itself at 10 minutes). */
 export const CLONE_WAIT_MS = 11 * 60_000;
 
 /**

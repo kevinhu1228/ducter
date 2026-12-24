@@ -1683,6 +1683,18 @@ export interface CantStart {
    * last one), even after Ducter waited longer and, on a resume, tried a new session of it.
    */
   why: "no_repo" | "no_folder" | "clone_failed" | "busy" | "agent" | "not_installed" | "signed_out" | "old" | "refuses_root" | "full" | "away" | "slow" | "other";
+  /**
+   * D1127, clone_failed: the download of its code broke off (that computer's connection to the Git
+   * host), whether for a new copy or for what an existing one still needed. A field, not a new
+   * `why`: a client from before says "couldn't be cloned onto {computer}", which is still true, where
+   * a `why` it doesn't know shows as a bare key.
+   */
+  download?: boolean;
+  /**
+   * D1127: making its working copy is what failed, and that computer has this other copy of the
+   * repository, not tried by this task yet: where the next start there goes.
+   */
+  copy?: string;
   /** The computer it was to start on, by name. */
   computer: string;
   /** D472: that computer's device id ("local" for the home), for a fix done there (a folder chosen on it, a sign-in). */

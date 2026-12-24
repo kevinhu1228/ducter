@@ -279,6 +279,8 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     device: link,
     browser: (input) => remoteBrowser(link, input, o.ducter, guard),
     plan: (place, taskId, title, move) => guard(link.call<ResolvedPlace>("plan", { place, taskId, title, ...(move ? { move } : {}) })),
+    // D1127: ten minutes without word: a worker says while a download gets somewhere (`going`), and
+    // the wait starts again; one from before says nothing and gets ten minutes in all.
     provision: (r) => guard(link.call<Provisioned | void>("provision", { resolved: r }, 10 * 60_000)),
     harness: {
       ...remoteHarness(link),

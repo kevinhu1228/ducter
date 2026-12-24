@@ -1650,6 +1650,9 @@ type CantStart struct {
 	More     string `json:"more,omitempty"`
 	// #363: it had run and couldn't carry on (没能接着做); 再试一次 resumes it.
 	Resume bool `json:"resume,omitempty"`
+	// D1127: clone_failed: the download of its code broke off (that
+	// computer's connection to the Git host).
+	Download bool `json:"download,omitempty"`
 }
 
 // CantElsewhere is another computer that has the task's repository.

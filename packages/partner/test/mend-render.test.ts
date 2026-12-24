@@ -50,3 +50,10 @@ test("#363: a task that ran couldn't carry on: the answer is held, keep this sam
   const again = renderMend({ ...m, again: true }, "Write the 0.1.137 release notes", { why: "not_installed", computer: "windows-book", what: "pi", harness: "pi", resume: true });
   expect(again).toContain("Tell the user once now");
 });
+
+test("D1127: a download that broke off: the connection is the cause, not the agent, and where a copy is", () => {
+  const s = renderMend({ taskId: "pi8wgj9w", cls: "start", rung: "rethink", attempt: 2, tried: [{ how: "reopen", ok: true, at: "" }], why: "download", state: "ok" }, "Mobile Mem", { why: "clone_failed", download: true, computer: "Macbook Pro M3", what: "mem", elsewhere: { device: "w2", name: "haswell" } });
+  expect(s).toContain("connection to the Git host broke off");
+  expect(s).toContain("Still possible: haswell has a copy");
+  expect(s).not.toContain("something went wrong");
+});

@@ -42,6 +42,13 @@ export interface FsLike {
   exists?(p: string): boolean;
 }
 
+/**
+ * The largest git file read here. D1127: git writes a section per tracked branch, so the config of a
+ * repository tasks work in every day grows: a Mac's copy of mem, 718 working copies, passed the old
+ * 256 KB and was no copy of anything from then on.
+ */
+const READ_MAX = 16 * 1024 * 1024;
+
 export const realFs: FsLike = {
   readdir: (d) => {
     try {
@@ -74,7 +81,7 @@ export const realFs: FsLike = {
   readText: (p) => {
     try {
       const s = statSync(p);
-      return s.isFile() && s.size < 256 * 1024 ? readFileSync(p, "utf8") : undefined;
+      return s.isFile() && s.size < READ_MAX ? readFileSync(p, "utf8") : undefined;
     } catch {
       return undefined;
     }

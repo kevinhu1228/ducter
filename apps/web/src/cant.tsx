@@ -21,6 +21,7 @@ export function cantLine(c: CantStart): string {
   if (c.resume && c.why === "slow") return t("cant.slow_resume", c.computer, c.what || harnessName(c.harness ?? ""));
   if (c.resume) return t("cant.resume", clauseOf(cantLine({ ...c, resume: false })));
   if (c.why === "away") return t("cant.away", c.computer);
+  if (c.download) return t("cant.download", c.computer, c.what);
   if (c.why === "other") return c.computer && c.what ? t("cant.other", c.computer, c.what) : t("cant.other_bare");
   if (c.why === "not_installed" || c.why === "signed_out" || c.why === "old" || c.why === "agent" || c.why === "refuses_root" || c.why === "slow") return t(`cant.${c.why}`, c.computer, c.what || harnessName(c.harness ?? ""));
   return t(`cant.${c.why}`, c.computer, c.what);
@@ -49,7 +50,7 @@ const PLACE_WHY = new Set(["no_repo", "no_folder", "clone_failed"]);
  *  they wait behind 看看为什么 / See why instead of standing under the line. */
 const SAID_ALL = new Set(["not_installed", "signed_out", "old"]);
 /** What 看看为什么 shows: a few lines of an unknown start, or the agent's own line for a cause the line says whole. */
-export const cantMore = (c: CantStart): string | undefined => (c.why === "other" ? c.more : SAID_ALL.has(c.why) ? c.detail : undefined);
+export const cantMore = (c: CantStart): string | undefined => (c.why === "other" || c.download ? c.more : SAID_ALL.has(c.why) ? c.detail : undefined);
 /** The agent's own line under the reason, only where it adds to the line. */
 export const cantDetail = (c: CantStart): string | undefined => (SAID_ALL.has(c.why) ? undefined : c.detail);
 
@@ -78,7 +79,8 @@ export function cantFixes(c: CantStart): CantFix[] {
   }
   // 再试一次: when nothing else is known, or after a fix done elsewhere (an install, a sign-in).
   // D549: never for an agent that refuses root there: the same start fails the same way.
-  if ((!out.length || !place) && c.why !== "refuses_root") out.push({ act: "reopen", label: t("task.action.retry") });
+  // D1127: a download that broke off may go through the next time, in the same place.
+  if ((!out.length || !place || c.download) && c.why !== "refuses_root") out.push({ act: "reopen", label: t("task.action.retry") });
   const fixes: CantFix[] = out.map((f, i) => ({ ...f, kind: i === 0 ? "primary" : "secondary" }));
   if (cantMore(c)) fixes.push({ act: "why", label: t("cant.why"), kind: "text" });
   return fixes;

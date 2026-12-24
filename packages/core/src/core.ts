@@ -2801,6 +2801,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       return b ? { title: b.title, brief: b.brief, ...(b.language ? { language: b.language } : {}) } : undefined;
     },
     lang: () => langNow(),
+    tried: (id) => log.read({ stream: `task:${id}`, kinds: ["task_open"], limit: 50 }).map((e) => (e.body as Bodies["task_open"]).place),
     // #371: the origin a repository task's project was read with, for its move to another computer.
     remoteOf: (p) => projectIdentities.of(p).remote,
     staged: () => taskSourcesRef?.stagedItem(),

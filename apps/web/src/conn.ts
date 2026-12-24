@@ -234,6 +234,7 @@ export class Connection {
 
   private ping(ws: WebSocket) {
     if (!this.pingAt) this.pingAt = Date.now();
+    this.pinged++;
     ws.send(JSON.stringify({ t: "ping" }));
   }
 
@@ -293,20 +294,31 @@ export class Connection {
   private pings = false;
   /**
    * D543: asks the open socket to prove it is alive: a ping (to a home that answers them) and
-   * PROBE_MS to hear anything at all. Nothing heard: it is closed and dialled again, and what waits
-   * in the app's outbox goes on the new one. One probe at a time; a stalled link that would have
-   * recovered costs a redial, never a lost or doubled message.
+   * PROBE_MS of silence at most. Silent: it is closed and dialled again, and what waits in the
+   * app's outbox goes on the new one; a stalled link that would have recovered costs a redial,
+   * never a lost or doubled message. D1129: only the pong of the newest ask's own ping ends it.
+   * Anything else may have been on its way since before the link died, so it only gives the pong
+   * behind it (a long answer on a slow line) that much time again.
    */
   probe(ms = this.waits.probe) {
     const ws = this.ws;
-    if (this.stopped || this.probing || !ws || ws.readyState !== WebSocket.OPEN || !this.welcomed) return;
-    const from = Date.now();
-    if (this.pings) this.ping(ws);
+    if (this.stopped || !ws || ws.readyState !== WebSocket.OPEN || !this.welcomed) return;
+    if (this.pings) this.ping(ws), (this.proof = this.pinged);
+    if (!this.probing) this.listen(ws, ms);
+  }
+
+  private listen(ws: WebSocket, ms: number) {
+    clearTimeout(this.probing);
     this.probing = setTimeout(() => {
       this.probing = undefined;
-      if (this.ws === ws && ws.readyState === WebSocket.OPEN && this.heardAt < from) this.abandon(ws);
+      if (this.ws === ws && ws.readyState === WebSocket.OPEN) this.abandon(ws);
     }, patience(ms, this.slowest));
   }
+
+  /** Pings sent and pongs heard on this socket (they come in order), and the pong that ends the probe. */
+  private pinged = 0;
+  private ponged = 0;
+  private proof = 0;
 
   /** Retry now (the notice's button, coming back): a fresh dial, the backoff from its start. */
   retryNow() {
@@ -331,7 +343,7 @@ export class Connection {
     this.board = undefined;
     this.helloOwed = 0;
     this.dialAt = Date.now();
-    this.pingAt = 0;
+    this.pingAt = this.pinged = this.ponged = this.proof = 0;
     // D284: a large frame (a task's history) comes gzipped where the page can unzip it.
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
@@ -346,11 +358,12 @@ export class Connection {
     }, patience(this.waits.welcome, this.slowest, this.missed));
     ws.onmessage = (m) => {
       this.heardAt = Date.now();
-      // D1068: a probe is over once anything is heard: the socket proved itself, and the next ask
-      // gets its own probe (one left pending would swallow it, and a link that dies just after
-      // goes unnoticed until the steady ping).
-      if (this.probing) clearTimeout(this.probing), (this.probing = undefined);
       const data = m.data as string | ArrayBuffer;
+      if (typeof data === "string" && data.length < 40 && data.includes('"pong"')) this.ponged++;
+      // D1129: its own pong ends the probe; anything else only shows the line was moving. A home
+      // that answers no pings has only that to show.
+      if (this.probing && (!this.pings || this.ponged >= this.proof)) clearTimeout(this.probing), (this.probing = undefined);
+      else if (this.probing) this.listen(ws, this.waits.probe);
       if (typeof data === "string" && !this.unzipping) return this.take(data);
       // In order: a frame behind a gzipped one waits for it.
       this.unzipping++;

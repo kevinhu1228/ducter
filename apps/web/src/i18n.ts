@@ -848,6 +848,7 @@ const zh: Record<string, string> = {
   "cant.no_repo": "没能开始：%s 上没有 %s 的代码",
   "cant.no_folder": "没能开始：%s 上没有 %s 这个文件夹",
   "cant.clone_failed": "没能开始：%[2]s 的代码没能拉到 %[1]s 上",
+  "cant.download": "没能开始：%[2]s 的代码没能下载到 %[1]s 上，它和 Git 服务器的连接断了",
   "cant.on": "在 %s 上做",
   "cant.clone_here": "拉一份到这里",
   // D415: every other start failure says why too, with what fixes it.
@@ -2144,6 +2145,7 @@ const en: Record<string, string> = {
   "cant.no_repo": "Couldn't start: %s has no copy of %s",
   "cant.no_folder": "Couldn't start: %s has no folder %s",
   "cant.clone_failed": "Couldn't start: %[2]s couldn't be cloned onto %[1]s",
+  "cant.download": "Couldn't start: %[2]s's code couldn't be downloaded to %[1]s because its connection to the Git host broke off",
   "cant.on": "Do it on %s",
   "cant.clone_here": "Clone it here",
   "cant.busy": "Couldn't start: another git kept %[2]s's repository busy on %[1]s",

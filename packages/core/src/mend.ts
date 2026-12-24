@@ -36,6 +36,8 @@ const PERSON_MS = 10 * 60_000;
 
 /** The causes a retry or a place repair can mend. */
 const PLACE_WHYS = new Set<string>(["no_repo", "no_folder", "away", "other"]);
+/** D1127: the word a `mend` record keeps for the cause: a download that broke off is its own. */
+const causeOf = (c: Pick<CantStart, "why" | "download">): string => (c.download ? "download" : c.why);
 
 export interface MendStep {
   how: MendHow;
@@ -45,15 +47,19 @@ export interface MendStep {
 }
 
 /**
- * The automatic rungs for a start failure, in order, before what was tried is taken out. A copy on
- * another computer is cheapest (nothing to download), then a clone where it was to work, then the
- * same start again. Nothing for an agent that can't start (its sign-in or program: the partner
+ * The automatic rungs for a start failure, in order, before what was tried is taken out. Another copy
+ * on the same computer first (D1127: nothing to download), then a clone there when it has none, then
+ * the same start again. Nothing for an agent that can't start (its sign-in or program: the partner
  * picks another agent; signing in is the person's), a clone that failed, or a folder that isn't
  * there with no repository known (the partner knows which repository the work is on).
  */
-export function startLadder(c: Pick<CantStart, "why" | "elsewhere" | "cloneHere" | "clearLock" | "device">, bound?: Bound): MendStep[] {
+export function startLadder(c: Pick<CantStart, "why" | "download" | "copy" | "elsewhere" | "cloneHere" | "clearLock" | "device">, bound?: Bound): MendStep[] {
   const out: MendStep[] = [];
   if (c.why === "busy") return [c.clearLock ? { how: "clear_lock", delayMs: 0 } : { how: "reopen", delayMs: 30_000 }];
+  // D1127: that computer has another copy: there, at once. A broken download: once more on that
+  // computer after a moment, never a whole new copy over the same line. Then the partner.
+  if (c.copy) return [{ how: "reopen", delayMs: 0 }];
+  if (c.download) return [{ how: "reopen", delayMs: 30_000 }];
   // Only a place Ducter can fix: an agent that can't start (missing, signed out, too old: D472's
   // words), a clone that failed, or a why this code doesn't know goes to the partner.
   if (!PLACE_WHYS.has(c.why)) return out;
@@ -68,7 +74,7 @@ export function startLadder(c: Pick<CantStart, "why" | "elsewhere" | "cloneHere"
 }
 
 /** What comes next for a start failure, given what this task and this home already tried. */
-export function nextStartRung(c: Pick<CantStart, "why" | "elsewhere" | "cloneHere" | "clearLock" | "device">, tried: MendTry[], homeTriesLastHour: number, bound?: Bound): { step: MendStep } | { rethink: true; budget?: boolean } {
+export function nextStartRung(c: Pick<CantStart, "why" | "download" | "copy" | "elsewhere" | "cloneHere" | "clearLock" | "device">, tried: MendTry[], homeTriesLastHour: number, bound?: Bound): { step: MendStep } | { rethink: true; budget?: boolean } {
   if (tried.length >= MEND_PER_TASK) return { rethink: true };
   const step = startLadder(c, bound).find((s) => !tried.some((t) => t.how === s.how));
   if (!step) return { rethink: true };
@@ -177,12 +183,12 @@ export function createMender(o: {
     if (SAME_CAUSE_WHYS.has(cant.why)) return rethink(taskId, "start", cant.why, triedOn(taskId), { same: true });
     const tried = triedOn(taskId);
     const next = nextStartRung(cant, tried, homeTriesLastHour(), o.places()?.boundOf?.(taskId));
-    if ("rethink" in next) return rethink(taskId, "start", cant.why, tried, next.budget ? { budget: true } : {});
+    if ("rethink" in next) return rethink(taskId, "start", causeOf(cant), tried, next.budget ? { budget: true } : {});
     const s = next.step;
     const attempt = mends(taskId, DAY_MS).length + 1;
     const rung = s.how === "reopen" ? "retry" : "repair";
     const where = s.how === "clone_here" ? cant.computer : s.name;
-    append(taskId, { cls: "start", rung, how: s.how, ...(s.device ? { device: s.device } : {}), ...(where ? { name: where } : {}), attempt, tried, why: cant.why, state: "going" }, { how: s.how, ...(where ? { name: where } : {}) });
+    append(taskId, { cls: "start", rung, how: s.how, ...(s.device ? { device: s.device } : {}), ...(where ? { name: where } : {}), attempt, tried, why: causeOf(cant), state: "going" }, { how: s.how, ...(where ? { name: where } : {}) });
     const h = clock.setTimeout(() => {
       timers.delete(h);
       if (stopped) return;
@@ -213,7 +219,7 @@ export function createMender(o: {
       }
     }
     if (!error) return;
-    append(taskId, { cls: "start", rung: s.how === "reopen" ? "retry" : "repair", how: s.how, attempt, tried, why: cant.why, state: "failed", error: error.slice(0, 300) });
+    append(taskId, { cls: "start", rung: s.how === "reopen" ? "retry" : "repair", how: s.how, attempt, tried, why: causeOf(cant), state: "failed", error: error.slice(0, 300) });
     if (stopped) return;
     const again = o.tasks.get(taskId);
     if (again?.attention === "failed" && again.cant) startFailed(taskId, again.cant);
@@ -235,7 +241,7 @@ export function createMender(o: {
         if (personOn(s.taskId) || partnerSent(s.taskId) || saidAlready(e as LogEvent<"task_state">)) return;
         // #363: no quiet line in its steps: 这样开不起来，我换个办法 would claim a switch that hasn't
         // happened. Its failure line says why; whatever the partner does says itself (a switch, a move).
-        return rethink(s.taskId, "start", s.cant.why, [], { quiet: true, ...(SAME_CAUSE_WHYS.has(s.cant.why) ? { same: true } : {}) });
+        return rethink(s.taskId, "start", causeOf(s.cant), [], { quiet: true, ...(SAME_CAUSE_WHYS.has(s.cant.why) ? { same: true } : {}) });
       }
       if (personOn(s.taskId) || stale(s.taskId)) return;
       return startFailed(s.taskId, s.cant);

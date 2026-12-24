@@ -628,6 +628,11 @@ export function createWorkers(opts: {
           if (f.ok) p.resolve(f.result);
           else if (f.interrupted) p.reject(new WorkerInterruptedError(`${nameOf(st)}: ${f.error}`));
           else p.reject(new Error(String(f.error ?? "worker error")));
+        }
+        // D1127: a request it is still getting somewhere with (a download): the wait starts again from here.
+        else if (f?.t === "going") {
+          const p = st.pending.get(f.id);
+          if (p) arm(st, f.id, p);
         } else if (f?.t === "ev" || f?.t === "end" || f?.t === "cdp" || f?.t === "perm") {
           // D1100: one that came twice (asked again after a cut) is taken once.
           if (typeof f.n === "number") {
