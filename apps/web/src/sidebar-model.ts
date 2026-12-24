@@ -218,12 +218,13 @@ export function sbOrder(rows: SbItem[], kept: string[]): SbItem[] {
 export const sbHeads = (parts: SbPart[]) => !(parts.length === 1 && (parts[0]!.key === "recent" || (parts[0]!.key === "inprogress" && parts[0]!.rows.length === 1)));
 
 /** A part's rows as drawn: the open ones, then today's finished up to five unless opened. */
-export function sbShown(p: SbPart, more: boolean, opened = ""): { rows: SbItem[]; folded: number } {
+export function sbShown(p: SbPart, more: boolean, kept: (r: SbItem) => boolean = () => false): { rows: SbItem[]; folded: number } {
   if (p.key === "pinned") return { rows: p.rows, folded: 0 };
   if (p.key === "inprogress") {
-    // One left over is a row, never a fold of one; the opened task is never folded away.
+    // One left over is a row, never a fold of one; what must be seen (the opened task, a PR in trouble)
+    // is never folded away.
     if (more || p.rows.length <= SB_WAY_MAX + 1) return { rows: p.rows, folded: 0 };
-    const rows = p.rows.filter((r, n) => n < SB_WAY_MAX || r.id === opened);
+    const rows = p.rows.filter((r, n) => n < SB_WAY_MAX || kept(r));
     return { rows, folded: p.rows.length - rows.length };
   }
   const open = p.rows.filter((r) => !r.done);

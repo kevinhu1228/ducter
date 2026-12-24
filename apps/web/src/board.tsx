@@ -15,6 +15,7 @@ import { useCanFill, useFill } from "./wide.ts";
 import { RoutineShelf } from "./work.tsx";
 import { OnHandList, Peek } from "./onhand.tsx";
 import { SB, Sidebar } from "./sidebar.tsx";
+import { Looks, looksShown } from "./focus.tsx";
 import type { Task } from "./store.ts";
 import { closeKeep, K } from "./keep.tsx";
 import { cutAtWord } from "@ducter/protocol";
@@ -62,9 +63,11 @@ export function FullTop({ task, desk, children }: { task?: Task; /** D1092: 专�
   const name = desk ? desk.name : task ? shortTitle(title(task)) || t("task.unknown") : keep ? cutAtWord(keep, 40) : t("onhand.title");
   // D544: a bar too narrow for the trail (a book fold's half, a pane) says only the way up, as a
   // phone's does (D535: ‹ 任务); the place's name is its page's own head. CSS picks one.
+  // D1121: the ways of looking stand where 任务 stood, in every view and beside an opened task.
+  const looks = looksShown();
   const up = task || keep || desk ? { label: t("onhand.title"), go: toBoard } : { label: t("nav.conversation"), go: () => A.go({ name: "conv" }) };
   return (
-    <header class="top crumbs">
+    <header class={`top crumbs${task ? "" : " of-board"}`}>
       <button class="back crumb-up" aria-label={up.label} onClick={up.go}>
         <BackGlyph />
         {up.label}
@@ -74,17 +77,19 @@ export function FullTop({ task, desk, children }: { task?: Task; /** D1092: 专�
           {t("nav.conversation")}
         </button>
         <span class="slash" aria-hidden="true">/</span>
-        {(task || keep || desk) && (
-          <>
+        {looks ? (
+          <Looks />
+        ) : (
+          up.go === toBoard && (
             <button class="crumb" onClick={toBoard}>
               {t("onhand.title")}
             </button>
-            <span class="slash" aria-hidden="true">/</span>
-          </>
+          )
         )}
+        {up.go === toBoard && <span class="slash" aria-hidden="true">/</span>}
         {/* D270: the current crumb at the bar's one size, in full ink, not a button; no line under
             it (who does a task, where it stands and where are said once, in the task's head). */}
-        <h1 class="here" title={task ? title(task) : desk?.name || keep || undefined}>
+        <h1 class={looks && up.go !== toBoard ? "sr" : "here"} title={task ? title(task) : desk?.name || keep || undefined}>
           {name}
         </h1>
       </nav>

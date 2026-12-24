@@ -237,16 +237,38 @@ export async function openDraftPr(place: Place, opts: { gh?: string } & PrOption
  * D1065: a marked task's PR (owner/repo#n) marked ready for review on the person's own Go, by
  * Ducter's gh (the task's gate refuses `gh pr ready`). Done only when GitHub reads back not a draft.
  */
-export async function markPrReady(pr: string, opts: { gh?: string; cwd?: string } = {}): Promise<ActionResult> {
+export async function markPrReady(pr: string, opts: { gh?: string; cwd?: string; head?: string } = {}): Promise<ActionResult> {
   const m = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(pr.trim());
   if (!m) return { ok: false, message: `${pr} isn't a PR Ducter can name (owner/repo#123): nothing was marked.` };
   const gh = opts.gh ?? "gh";
   const cwd = opts.cwd ?? process.cwd();
+  // D1120: marked for the commit that was reviewed, never one pushed since.
+  if (opts.head && (await readPrNow(pr, opts))?.head !== opts.head) return { ok: false, message: `${pr} has a newer commit than the reviewed one: nothing was marked.` };
   const r = await run([gh, "pr", "ready", m[2]!, "-R", m[1]!], cwd);
   const back = await run([gh, "pr", "view", m[2]!, "-R", m[1]!, "--json", "isDraft,url", "--jq", '(.isDraft|tostring) + " " + .url'], cwd);
   const [draft, url] = back.out.split(" ");
   if (back.ok && draft === "false" && url && prUrlOf(url)) return { ok: true, message: `Marked ${pr} ready for review.`, ref: url };
   return { ok: false, message: r.ok ? `gh said ${pr} is ready, but GitHub still reads it as a draft.` : `Marking ${pr} ready didn't go: gh said ${r.err.split("\n")[0] || "nothing"}` };
+}
+
+export interface PrNow {
+  open: boolean;
+  draft: boolean;
+  head: string;
+  labels: string[];
+}
+
+/** D1120: a PR (owner/repo#n) as GitHub has it now; undefined when it can't be read. */
+export async function readPrNow(pr: string, opts: { gh?: string; cwd?: string } = {}): Promise<PrNow | undefined> {
+  const m = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(pr.trim());
+  if (!m) return undefined;
+  const r = await run([opts.gh ?? "gh", "pr", "view", m[2]!, "-R", m[1]!, "--json", "state,isDraft,headRefOid,labels"], opts.cwd ?? process.cwd());
+  try {
+    const j = JSON.parse(r.out) as { state: string; isDraft: boolean; headRefOid: string; labels?: { name: string }[] };
+    return r.ok ? { open: j.state === "OPEN", draft: j.isDraft === true, head: String(j.headRefOid), labels: (j.labels ?? []).map((l) => l.name) } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A GitHub PR's link in gh's words (`https://…/pull/<n>`), else undefined. */

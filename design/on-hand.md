@@ -124,28 +124,42 @@ the sidebar**.
 is a line in the task's 经过, its row's mark unchanged; nothing of its own in the sidebar.
 
 
-### In progress first, and whose a task is (D1028)
+### In progress first, and whose a task is (D1028, D1122)
 
-**进行中 n / In progress n** stands under 待你处理, above Pinned: every task at work, waiting on a named
-thing, or stopped (red, with how long), across projects and Autos, grouped by who carries it: **你交代的 /
-You asked** first, then each Auto by name. Each row says its own state in words on the right (**等 #13993**,
-**15 分钟后**, **停了 5 小时**); past eight the section folds (**还有 n 个**). A row may stand here and again in
-its project or group below. An Auto's row says how much it carries (**3 件在路上 / 3 on the way**), and its
-handed items are rows under it; only its clock rounds stay folded into the row. The overview leads the
-same way: the headline counts what is on its way (**9 件在路上，有 2 个没做成。**), then 待你处理, then
-在路上 grouped as here, then the Autos that wake on a clock with their next time.
+**进行中 n / In progress n** (D1122) is the sidebar's first part, under what needs the person and above
+Pinned: every task at work, queued, waiting, being put right, done with its pull request still open, or
+still going, across projects and Autos. **你交代的 / You asked** first, then each Auto by name (no names
+when one carries it all); in each, the newest started first, and a step landing never moves a row.
+
+- *A task stands once.* While it is here it leaves its project or group, and its second line ends with the
+  project's name where the words leave room (whole, or not at all). Finished, it goes back. A pinned task
+  stays in 置顶, and 专注 keeps its order: both are the person's own.
+- *The second line says where it stands:* a pull request in trouble first, in the failed ink with a cross
+  for a mark (**CI 未通过**, **和 main 有冲突**, **{name} 要求修改**; a task at work keeps its pebble), then
+  **这轮做完了**, the pull request's phase, or its own latest words and what it waits for.
+- *Past eight* it folds to **还有 n 个 / n more**; nine are shown whole, and the opened task and a pull
+  request in trouble are never folded. One task alone has no head. Nothing reorders this part.
+- *An Auto:* the items handed to it are rows under its name; its clock rounds are no rows.
+
+The overview leads the same way: its line counts what is on its way (**11 件在路上，3 个待你处理。**), then
+待你处理, then one 进行中 section in the same order, in place of 在做, 等结果 and 还没完的. On a phone the
+first question is a card and the rest are rows, then the tree, so the first running task is on the first
+screen at 390 by 844. Both clients read one fixture in their tests (`packages/protocol/fixtures/in-progress.json`).
+
+**The tasks between (D1122).** ⌘-click on a sidebar row, or **旁边打开 / Open beside** in its menu, stands it
+beside the opened task; ⌘\ takes the next in the sidebar's order that isn't open yet. On one pane, back from
+a task goes where it was opened: Tasks in the same view at the same scroll, or the conversation.
 
 **A task the person speaks into is theirs.** Their own words in it, typed into its composer or relayed by
 the partner in a turn their message started, log `task_owner` once. From then on it is never an Auto's
 item or round, whatever address it writes from (a helper's hand-off the person then gave five website PRs
-to stays in their sidebar). Built: ownership (phase 1); the sidebar and overview follow the canvas board
-`InFlight` (phase 2).
+to stays in their sidebar).
 
 ### Still going: a finished round is not finished work (D1099)
 
 A person often works inside one task for days, and each round ends in the agent's "done". Such a task
 stays with the open work between rounds: in the sidebar as an open row, never faded or folded; on the
-overview under **还没完的 / Still going**, after 在做; in List between working and waiting. It says
+overview last in **进行中 / In progress** (D1122); in List between working and waiting. It says
 **这轮做完了 / Round done**.
 
 - *It starts* by itself once the person has answered two of its done reports in the task itself, or when
@@ -466,10 +480,14 @@ once **你置顶的都在这里，按你摆的样子留着。/ What you pin stay
 
 **Two views, two jobs.** 概览 / Overview is Ducter's order by state: what is going on. 专注 / Focus is
 the person's: only what they pinned, in their order; nothing in it moves by itself. 列表 / List stays
-between them (D662). The segmented choice stands in the sidebar under 找什么都行, in one place beside the board,
-an opened task and 专注 (D1106); beside a task or an Auto's page nothing in it is chosen, and each goes there. Only with
-the sidebar folded or no room for it does it stand beside Find, or in the desk's bar. It shows 专注 wherever 列表 is offered, and from the
-first pin before eight tasks (D1099); ⌘2 goes on to the next view and ⌘1 comes back; the choice is kept per device.
+between them (D662). **The one choice between them stands in one place in every view (D1121):** at the whole
+screen in the window's bar, in the trail where 任务 stood (对话 / 概览 列表 专注 / the desk or the task), whatever
+the sidebar and the workbench do; on a phone, and in the pane beside the conversation, in a row of its own under
+the bar that never scrolls away. Beside an opened task or an Auto's page nothing in it is chosen, and each goes
+there. 专注 is offered from the first task, 列表 from eight; ⌘2 goes on to the next view and ⌘1 comes back; the
+choice is kept per device, and Tasks opened again in 专注 shows the same control with the same ways out. Going from
+one to another replaces the place in the history, so Back leaves Tasks. Under 960 on the Mac an opened task's bar
+has room for 任务 alone, which goes to where the three stand.
 
 **The sidebar in Focus** shows only 置顶 / Pinned, in the person's drag order, under the counts door
 (**{n} 个待你处理**, ⌘J). A pinned group opens as its layout; a pinned task, as one column.
@@ -729,7 +747,7 @@ and the same PR or project read three ways. After: 好用 — one dense row per 
 ten finished things, and the confirmation says exactly what will and won't happen.
 
 **How it starts.** Nothing to set up. From eight tasks on, the board's head offers **概览 / Overview**
-and **列表 / List** (a segmented choice beside Find); ⌘2 on the board goes on to List, ⌘1 in the
+and **列表 / List** (the segmented choice in the bar, D1121); ⌘2 on the board goes on to List, ⌘1 in the
 List comes back to Overview (on Overview ⌘1 is still the conversation). The choice is kept per
 device and is never made by itself.
 

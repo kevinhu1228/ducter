@@ -2,10 +2,8 @@ package views
 
 import (
 	"encoding/json"
-	"fmt"
 	"image/png"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -231,8 +229,8 @@ func TestGoingMenus(t *testing.T) {
 
 func TestFocusOfferedBeforeAPin(t *testing.T) {
 	few, _, _ := listApp(t, i18n.EN, true)
-	if few.focusOffered() {
-		t.Fatal("four tasks and no pin offer Focus")
+	if !few.focusOffered() {
+		t.Fatal("four tasks and no pin do not offer Focus") // D1121
 	}
 	app, tt, sent := goingApp(t, i18n.EN)
 	if !app.focusOffered() || app.deskHome() != nil {
@@ -414,65 +412,6 @@ func TestPinnedLongFinishedStaysOffTheBoard(t *testing.T) {
 	goingSettle(tt)
 	if !slices.Contains(tt.Texts(), "Round done") {
 		t.Errorf("the opened task does not say Round done: %q", tt.Texts())
-	}
-}
-
-// D1106: Focus was out of sight for whoever works inside a task. The choice stands in the sidebar,
-// in one place beside the board and an opened task.
-func TestLooksStandBesideATask(t *testing.T) {
-	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZH} {
-		app, tt, _ := goingApp(t, lang)
-		focus := app.L.T("onhand.focus")
-		tt.SetSize(1400, 900)
-		sbSettle(tt)
-		on, ok := tt.AccessByRole(ui.RoleRadio, focus)
-		if !ok {
-			t.Fatal("the board lacks Focus")
-		}
-		if on.Bounds.X > sbMaxW {
-			t.Fatalf("the choice stands on the board, not in the sidebar: %v", on.Bounds)
-		}
-		app.oh.sb.hidden = true
-		sbSettle(tt)
-		if b, ok := tt.AccessByRole(ui.RoleRadio, focus); !ok || b.Bounds.X < sbMinW {
-			t.Fatalf("with the sidebar folded the board lost the choice: %v", b.Bounds)
-		}
-		app.oh.sb.hidden = false
-		sbSettle(tt)
-		app.OpenTask("g1")
-		sbSettle(tt)
-		at, ok := tt.AccessByRole(ui.RoleRadio, focus)
-		if !ok || app.Route != RouteTask {
-			t.Fatal("an opened task lacks Focus")
-		}
-		if d := at.Bounds.Y - on.Bounds.Y; d > 1 || d < -1 || at.Bounds.X-on.Bounds.X > 1 {
-			t.Errorf("Focus moved from %v to %v when a task opened", on.Bounds, at.Bounds)
-		}
-		app.Local.SetSidebarWidth(sbMinW)
-		sbSettle(tt)
-		for _, k := range []string{"onhand.overview", "onhand.list", "onhand.focus"} {
-			b, ok := tt.AccessByRole(ui.RoleRadio, app.L.T(k))
-			if !ok || b.Bounds.X+b.Bounds.W > sbMinW-8 {
-				t.Errorf("%s leaves the narrowest sidebar: %v", k, b.Bounds)
-			}
-		}
-		if dir := os.Getenv("DUCTER_FOCUS_SHOTS"); dir != "" {
-			looksShot(t, tt, filepath.Join(dir, "looks-min-"+string(lang)+".png"))
-			app.Local.SetSidebarWidth(0)
-			for _, dark := range []bool{false, true} {
-				tt.SetDark(dark)
-				sbSettle(tt)
-				looksShot(t, tt, filepath.Join(dir, fmt.Sprintf("looks-task-%s-%v.png", lang, dark)))
-			}
-			tt.SetDark(false)
-		}
-		if err := tt.Click(focus); err != nil {
-			t.Fatal(err)
-		}
-		sbSettle(tt)
-		if !app.focusEmptyOn() {
-			t.Fatalf("Focus from a task: route %v mode %s", app.Route, app.Local.BoardMode())
-		}
 	}
 }
 

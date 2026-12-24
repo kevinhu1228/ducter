@@ -5,7 +5,7 @@
 // stays the route, so the composer, the workbench, links and Back work as on any opened task. A phone
 // has the tabs as one scrolling row. design/on-hand.md "专注 / Focus"; the Mac draws the same.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { cutAtWord, FOCUS_COLS, type SidebarFrame, type SidebarView } from "@ducter/protocol";
 import { A } from "./app.ts";
 import { FullTop } from "./board.tsx";
@@ -13,6 +13,7 @@ import { columnsAt } from "./beside.ts";
 import { Btn, IconBtn, MoreButton, NavBtn, PlusMark, Seg, TaskLink } from "./controls.tsx";
 import { isGoing, pinTask } from "./going.tsx";
 import { deskOf, desksOf, looksOf, moveTab, neighbour, shownCols, type BoardLook, type Desk, type Joining, type Pair, type TabTo } from "./focus-model.ts";
+import { K } from "./keep.tsx";
 import { keyHint } from "./keys-label.ts";
 import { Menu, MenuItem } from "./menu.tsx";
 import { L, projectStart } from "./onhand.tsx";
@@ -54,9 +55,10 @@ export function desks(): Desk[] {
   if (F.pair?.group && sv.pins.some((p) => p.kind === "group" && p.id === F.pair!.group)) F.pair = undefined;
   return desksOf(asked.size ? { ...sv, layouts: { ...sv.layouts, ...Object.fromEntries(asked) } } : sv, groups, F.joining, F.pair);
 }
-/** 专注 is offered wherever 列表 is, and from the first pinned task or group before that (D1099: it
- *  waited for a pin, so someone who had never found Pin never saw it). */
-export const focusOffered = () => desks().length > 0 || listOffered();
+const atHand = () => A.S.board().lanes.slice(0, 4).flat().length;
+/** 专注 is offered from the first task (D1121: it waited for a pin, then for eight tasks, so someone with
+ *  a few running tasks never saw it), and while anything is pinned. */
+export const focusOffered = () => desks().length > 0 || atHand() > 0;
 
 /** The desk drawn now: the opened task's, while this device looks at Tasks in 专注: at the whole screen,
  *  or on a phone; never in the pane beside the conversation, nor across a standing fold. */
@@ -90,26 +92,32 @@ let from = "";
 
 /** 概览, 列表 or 专注, kept on this device. 专注 opens the desk last in front. */
 export function setLook(m: BoardLook) {
+  const over = lookToLook();
   L.mode = m;
+  L.picking = false;
   writeMode(m);
   if (m === "focus") {
     const ds = desks();
     const d = ds.find((x) => x.key === F.last) ?? ds[0];
-    if (d) return openDesk(d.key);
+    if (d) return openDesk(d.key, over);
   }
   // D1106: from an opened task or an Auto's page too (the sidebar's choice stands beside both).
   if (A.route.name === "task") from = A.route.id;
-  if (A.route.name === "task") return void A.go({ name: "onhand", ...(canFillNow("onhand") ? { full: true } : {}) });
+  if (A.route.name === "task") return void A.go({ name: "onhand", ...(canFillNow("onhand") ? { full: true } : {}) }, over);
   if (!A.upInPlace?.()) A.changed();
 }
 
+/** One way of looking to another is one place: it takes the place's own entry in the history (D1121).
+ *  Back from 专注 used to land on the board, which this device draws as 专注, so it went nowhere. */
+const lookToLook = () => A.route.name === "onhand" || !!deskNow();
+
 /** Opens a pinned thing in 专注, on the tab looked at last. */
-export function openDesk(key: string) {
+export function openDesk(key: string, over = lookToLook()) {
   const d = desks().find((x) => x.key === key);
   if (!d) return;
   if (L.mode !== "focus") (L.mode = "focus"), writeMode("focus");
   F.last = key;
-  A.go({ name: "task", id: opensOn(d), ...(canFillNow("onhand") ? { full: true } : {}) });
+  A.go({ name: "task", id: opensOn(d), ...(canFillNow("onhand") ? { full: true } : {}) }, over);
 }
 
 // 任务 / Tasks opens the way this device looks at it (⌘2, the bar's places): 专注 goes straight to its desk.
@@ -121,23 +129,39 @@ A.focusHome = () => {
 };
 A.inFocus = () => !!deskNow();
 
-function listOffered() {
-  return A.S.board().lanes.slice(0, 4).flat().length >= LIST_FROM;
+/** 列表 from eight tasks on, whatever project the board is narrowed to. */
+export const listOffered = () => atHand() >= LIST_FROM;
+
+/** The way of looking drawn now; undefined beside a task or an Auto's page, which are none of them. */
+function lookNow(): BoardLook | undefined {
+  if (deskNow()) return "focus";
+  if (A.route.name !== "onhand" || K.open) return undefined;
+  if (L.mode === "list") return listOffered() ? "list" : "overview";
+  return L.mode === "focus" && focusOffered() ? "focus" : "overview";
 }
 
-/** The segmented choice, on the board and in 专注 (D662, D1092). */
-export function LookSeg({ value, list, onPick }: { value: BoardLook | undefined; list: boolean; onPick: (m: BoardLook) => void }) {
-  return <Seg label={t("onhand.view.label")} value={value} options={looksOf(list, focusOffered()).map((v) => ({ v, label: t(`onhand.${v}`) }))} onPick={onPick} />;
+/** Whether there is more than one way to look: from the first task (D1121), or anything pinned. */
+export const looksShown = () => looksOf(listOffered(), focusOffered()).length > 1;
+
+/** 概览 列表 专注 (D662, D1092), the one control for the way of looking. D1121: it stands in one place in
+ *  every view: at the whole screen in the bar's trail, where 任务 was, beside an opened task too; on a
+ *  phone and beside the conversation, in a row of its own under the bar. It stood on the board alone and
+ *  then in the sidebar, so 专注 on a phone had no way back, and a folded sidebar hid all three. */
+export function Looks() {
+  const now = lookNow();
+  // Tasks opened while this device looks at them in 专注 goes to its desk (after the first pin too).
+  useLayoutEffect(() => {
+    if (now === "focus" && A.route.name === "onhand" && !L.find.trim() && desks().length) setLook("focus");
+  });
+  return <Seg label={t("onhand.view.label")} value={now} options={looksOf(listOffered(), focusOffered()).map((v) => ({ v, label: t(`onhand.${v}`) }))} onPick={setLook} />;
 }
 
-/** The same choice in the sidebar (D1106), so it stands in one place beside the board, an opened task and
- *  专注. A task or an Auto's page is none of the three ways: nothing is chosen there, and each goes there. */
-export function SidebarLooks({ value }: { value: BoardLook | undefined }) {
-  const list = listOffered();
-  if (looksOf(list, focusOffered()).length < 2) return null;
+/** The row under the bar, outside what scrolls. */
+export function LooksRow({ inTask }: { inTask?: boolean }) {
+  if (!looksShown()) return null;
   return (
-    <div class="sb-looks">
-      <LookSeg value={value} list={list} onPick={setLook} />
+    <div class={`looks-row${inTask ? " in-task" : ""}`}>
+      <Looks />
     </div>
   );
 }
@@ -159,10 +183,7 @@ export function FocusTip() {
 
 /** 专注 with nothing pinned yet (D1099): what it is for, and the tasks at hand, each one press from it. */
 export function FocusEmpty() {
-  // The first pin opens it here at once: that is what the press was for.
-  useEffect(() => {
-    if (L.mode === "focus" && desks().length) setLook("focus");
-  });
+  if (desks().length) return null; // the first pin: its desk opens now (Looks)
   const tasks = A.S.board().lanes.slice(0, 4).flat();
   const at = (x: Task) => Date.parse(x.card?.updatedAt ?? "") || 0;
   const rank = (x: Task) => (x.id === from ? -1 : isGoing(x) ? 0 : attention(x) === "working" ? 1 : 2);
@@ -461,8 +482,6 @@ export function FocusView({ desk, width, bench }: { desk: Desk; width: number; b
   return (
     <div class="full focus-full">
       <FullTop desk={{ name, up: () => setLook("overview") }}>
-        {/* D1106: the sidebar has it; here only while the sidebar is folded. */}
-        {SB.hidden && <LookSeg value="focus" list={listOffered()} onPick={(m) => m !== "focus" && setLook(m)} />}
         <NavBtn label={t("newtask.button")} about={`${t("newtask.button")} (${keyHint("⌘N")})`} glyph={<PlusMark />} onClick={() => A.openNewTask()} />
       </FullTop>
       <div class={`sb-board${SB.hidden ? " folded" : ""}`}>

@@ -80,7 +80,7 @@ describe("进行中 / In progress, one fixture on both clients", () => {
     expect(sbShown(part(SB_WAY_MAX + 1), false).folded).toBe(0);
     expect(sbShown(part(12), false)).toMatchObject({ folded: 4 });
     expect(sbShown(part(12), true).folded).toBe(0);
-    const s = sbShown(part(12), false, "t11");
+    const s = sbShown(part(12), false, (r) => r.id === "t11");
     expect(s.rows.map((r) => r.id)).toContain("t11");
     expect(s.folded).toBe(3);
     expect(sbHeads([part(1)])).toBe(false);

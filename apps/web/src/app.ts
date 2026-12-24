@@ -4046,7 +4046,8 @@ class AppState {
     this.changed();
   }
 
-  go(r: Route) {
+  /** over: the route takes the shown place's own entry, with nothing travelling (D1121). */
+  go(r: Route, over = false) {
     // D184: a task opened from the whole-screen On hand (or from another whole-screen task) opens
     // at the whole screen too, as on the Mac; one opened from the conversation stands beside it.
     if (r.name === "task" && r.full === undefined && this.route.name !== "conv" && this.route.full) r = { ...r, full: true };
@@ -4058,9 +4059,10 @@ class AppState {
     // D578: a sheet's own entry on top (a task chosen in a sheet) gives its place to the route, so
     // Back from the task goes to the place under the sheet, never to a step with nothing on it.
     if (location.hash !== hash) {
-      if (isLayerEntry(history.state)) history.replaceState(mark, "", hash || location.pathname);
+      if (over || isLayerEntry(history.state)) history.replaceState(mark, "", hash || location.pathname);
       else history.pushState(mark, "", hash || location.pathname);
     }
+    if (over) return this.applyRoute(r);
     const was = this.route;
     // Taking the whole screen, or going back beside the conversation, morphs rather than jumps
     // (a view transition where the browser has one; none under reduced motion).

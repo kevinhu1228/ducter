@@ -462,7 +462,6 @@ func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 			}
 		})
 	})
-	a.sidebarLooks(c)
 	needs := a.needsYouIn(b, true)
 	if len(needs) > 0 {
 		a.sidebarNeeds(c, b, len(needs))
@@ -1067,9 +1066,10 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 					if where := a.wayWhere(it); where != "" && where != second {
 						sw, _ := c.MeasureText(0, ui.Span{Text: second, Size: t.XS})
 						ww, _ := c.MeasureText(0, ui.Span{Text: where, Size: t.XS})
-						if sw+ww+t.S2+2 <= a.sideW(a.barW())-2*t.S2-(t.S2+2+20+t.S2+2)-t.S3 {
+						if sw+ww+t.S2+2 <= a.sideW(a.barW())-2*t.S2-(t.S2+2+20+t.S2+2)-t.S3-(20+t.S2) {
 							l2.Grow(1)
 							uiText(c.Key("p"), where).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).SingleLine().Shrink(0)
+							ui.Box(c.Key("pe")).Size(20+t.S2-(t.S1+2), 1).Shrink(0) // under the time, clear of the ⋯'s room
 						}
 					}
 				})

@@ -39,9 +39,9 @@ to-dos”: Not now" — so it never reads as the answer to the next one.
 
 ## What you see
 
-At the top is your partner, with one short line: whether anything needs you, and if not, what
-comes next: "Nothing needs you. I'm on it." while work is under way, or "Nothing needs you. The
-first is back at 22:40." when everything waits. If a task has stopped and nothing will start it
+At the top is your partner, with one short line: how much is on its way and what needs you ("11 on
+the way, 3 need you."), "4 on the way, nothing needs you." while work is under way, or "4 on the way.
+The first is back at 22:40." when everything waits. If a task has stopped and nothing will start it
 again on its own, the line says so: "One has stopped and needs a look." A task that didn't work
 out is said as it is, "One didn't work out.", and a mix names both.
 
@@ -49,10 +49,10 @@ Its pose tells you the same at a glance: a little flag when something needs you,
 work is under way, resting on its bench while everything waits, smiling when the day's work came
 back done.
 
-A task is under **Working** only while it is really working. When it has asked you something, or
+A task says it is working only while it really is. When it has asked you something, or
 was told to wait for your answer, it is under **Needs you** with the question, until your answer
 reaches the task. One that stopped with nothing still running is a stopped task (below), never
-**Working**.
+a working one.
 
 A row says what the task itself said, in one short line in your language. Until that line is ready,
 the task's own words are shown muted behind **It said:**, so they are never your partner speaking.
@@ -80,11 +80,11 @@ the way to fix it right beside it:
 The number on your partner's face, on the app's icon and at the top of Tasks is the same number:
 everything listed under **Needs you**, and only that. A question leaves it when you answer it. A
 task that stopped, didn't work out or has a pull request ready to merge leaves it once you've opened
-it on that device; it then stands with the rest (a stopped one under **Waiting**, one that didn't
+it on that device; it then stands with the rest (a stopped one under **In progress**, one that didn't
 work out with what finished that day), still with its fix beside it.
 
 If Ducter is already fixing it by itself (starting it again, or cloning the code first), the task
-stands under **Working** saying so; you don't need to do anything. On the task's own page, the same
+stands under **In progress** saying so; you don't need to do anything. On the task's own page, the same
 failed start tried several times is one line: "Tried 3 times and it couldn't start: …".
 
 On a phone, each task reads top to bottom: the task, why, where and when, then its one fix as a
@@ -92,10 +92,12 @@ big button.
 
 Below that, the rest:
 
-- **Working**: tasks under way.
-- **Waiting**: tasks waiting for something, such as a check to pass, an email, or a computer to
-  wake up. A question you put off with **Ask me later** waits here too, saying when it
-  will ask you again; **Decide now** brings it back at once.
+- **In progress**: everything on its way, whatever project it belongs to: tasks at work, tasks
+  waiting for something (a check to pass, an email, a computer to wake up), and finished ones whose
+  pull request is still open. What **you asked** for comes first, then what each Auto carries, the
+  newest first. A row stays where it is while its task works, so you can find it by its place. Past
+  eight, the rest are one tap away (**3 more**). A question you put off with **Ask me later** waits
+  here too, saying when it will ask you again; **Decide now** brings it back at once.
 - **Auto**: what Ducter keeps on for you, such as a review every 45 minutes, a fare it
   checks every morning, or an Auto your agents hand pull requests to. Each is one card with a
   lantern: what it holds, how many wait for you, how often it wakes, its last change, and when it
@@ -139,7 +141,7 @@ A finished task shows what it made, such as its pull request (**#1190**), which 
 
 When a task opens a pull request, its work goes on there: CI runs, someone reviews it, it gets
 merged. Ducter keeps looking at it for you, so the task isn't listed as done while the pull request
-is open. Its row stands under **Waiting** and says, in one quiet line, where the pull request is:
+is open. Its row stands under **In progress** and says, in one quiet line, where the pull request is:
 
 - **Waiting for CI**, with how many checks have passed (**6 of 10 checks passed**);
 - **CI failed**, with which checks;
@@ -159,7 +161,7 @@ When a finished task's pull request isn't needed any more (say it's a duplicate 
 already merged), end the task. Tell it in its own box, "can this be closed?", and it ends itself,
 saying what becomes of each open pull request. Or open the task, choose **⋯** › **End task**, and
 confirm on the line that appears. Ducter stops following that pull request, and the task leaves
-**Waiting**. The pull request stays open on GitHub and reads **Duplicate draft, can be closed** or
+**In progress**. The pull request stays open on GitHub and reads **Duplicate draft, can be closed** or
 **No longer followed, can be closed**. Nothing is closed on GitHub unless you ask for that. A finished task's **⋯** on **Tasks** offers **End task** too, and a pull request an Auto of yours is following has **Stop following** under **⋯** and on its page.
 
 On a wide window, a task shows on the right as it works: the one you moved to with the arrow keys,
@@ -185,6 +187,23 @@ Inside, the commands and file reads between what the task says stay folded too, 
 **Ran 3 commands**, so you read its words and its thinking; tap the line to see every step. A step
 that failed, and the one it's doing now, always show.
 
+An Auto's draft pull requests ask you before they are marked ready for review. If you'd rather not be
+asked each time, say so with the Auto and the repository: *"for the weekly upkeep Auto, PRs in acme/app
+can be marked ready once they pass review."* From then on a draft leaves draft by itself once another
+task than the one that wrote it has reviewed its latest commit and found nothing left to fix. Anything
+else still asks you, and Ducter never approves or merges on these words. **Take back** is in
+Settings › Partner, under **Without asking**.
+
+### In progress, always in sight
+
+On a computer the list on the left starts with **In progress** too, also while you're inside a task.
+Each row says in a few words where its task stands, and its project where there is room. A pull request
+in trouble turns red there (**CI failed**, **Conflicts with main**), so you see it without opening
+anything. A task is listed once: when it finishes, it goes back to its project.
+
+On a phone, **Tasks** shows the same rows under what needs you. Back from a task returns you to the
+same place in the list, or to the conversation if you opened it there.
+
 ### Calm when there is a lot
 
 - Three or more waits that haven't changed for over a day fold under one line, **3 more, quiet
@@ -197,18 +216,21 @@ that failed, and the one it's doing now, always show.
 ### Still going: work you do in rounds
 
 Some work goes back and forth for days: the agent says it is done, you look, you ask for more. Once
-you've answered a task's result twice, it stays under **Still going** between rounds, and in the
-sidebar with your open work, instead of leaving with the finished ones.
+you've answered a task's result twice, it stays last under **In progress** between rounds, saying
+**Round done**, instead of leaving with the finished ones.
 
 - Say so yourself with **Keep it going** in any task's **⋯** menu.
 - **Mark as finished** ends it. If you don't write to it for three days, it ends by itself.
 
 ### Focus: the work you keep coming back to
 
-**Focus** stands beside **Overview** and **List**. Overview shows what is going on; Focus holds only
-what you pinned, in your order, and nothing in it moves by itself. **Pin** is in every task's **⋯**
-menu, and Focus offers your recent tasks to pin while it is empty. Pinned tasks stay there after they
-finish.
+**Overview**, **List** and **Focus** stand together at the top of Tasks, in the same place in every view:
+in the window's bar on a computer, beside an open task too, and in a row under the bar on a phone. Press
+one to go there; press another to come back. Focus is there from your first task, List from eight.
+
+Overview shows what is going on; Focus holds only what you pinned, in your order, and nothing in it
+moves by itself. **Pin** is in every task's **⋯** menu, and Focus offers your recent tasks to pin while
+it is empty. Pinned tasks stay there after they finish.
 
 - **A pinned group opens side by side.** Up to three columns on a wide window, two on a laptop, one
   on a phone. Each column has tabs along its top, one per task.
@@ -393,8 +415,8 @@ in your browser, where pointing is coming soon.
 ## Two or three tasks side by side
 
 You don't have to leave one task to look at another. **⌘-click** (Ctrl-click off a Mac) a task
-in the list, the overview or **List**, choose **Open beside** in a task's **⋯**, or press
-**⌘\\** to open the next task in the list beside the one you're reading. A plain click still
+in the list, the overview or **List**, choose **Open beside** in the **⋯** of a task in the list,
+or press **⌘\\** to open the next task in the list beside the one you're reading. A plain click still
 replaces the task you're on.
 
 Each task gets its own column: its title, pull request and one next step at the top, its

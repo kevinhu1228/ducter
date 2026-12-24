@@ -36,7 +36,7 @@ func TestD535KeepPageNavigation(t *testing.T) {
 			if !hasText(tt, title) {
 				t.Fatalf("%s %d: the breadcrumb doesn't name the Keep: %q", lang, w, tt.Texts())
 			}
-			// Once as the crumb, once as the places' mark: never a back link too.
+			// Once, as the places' mark: D1121, the crumb's place holds the ways of looking.
 			// (Counted as whole texts: the sidebar's own name, 任务栏, stands beside the page too, D1026.)
 			n := 0
 			for _, s := range tt.Texts() {
@@ -44,8 +44,8 @@ func TestD535KeepPageNavigation(t *testing.T) {
 					n++
 				}
 			}
-			if n != 2 {
-				t.Fatalf("%s %d: 手头的事 said %d times on a Keep's page (the crumb and the place, no back link): %q", lang, w, n, tt.Texts())
+			if _, ok := tt.AccessByRole(ui.RoleRadio, app.L.T("onhand.overview")); !ok || n != 1 {
+				t.Fatalf("%s %d: 手头的事 said %d times on a Keep's page (the place, no back link), or the ways of looking are gone: %q", lang, w, n, tt.Texts())
 			}
 			// Leaving On hand closes the page: next time On hand opens on its overview.
 			if err := tt.Click(conv); err != nil {
@@ -60,15 +60,15 @@ func TestD535KeepPageNavigation(t *testing.T) {
 			if app.oh.keep.open != "" || !hasText(tt, app.L.T("lane.needs_you")) {
 				t.Fatalf("%s %d: On hand didn't open on its overview: %q", lang, w, tt.Texts())
 			}
-			// The crumb 手头的事 goes up from the page to the overview, in place.
+			// 概览 in the bar goes up from the page to the overview, in place (D1121).
 			app.openKeep("kp_review")
 			tt.Frame()
-			if err := tt.Click(onhand); err != nil {
+			if err := tt.Click(app.L.T("onhand.overview")); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()
 			if app.Route != RouteOnHand || app.oh.keep.open != "" {
-				t.Fatalf("%s %d: 手头的事 didn't go up to the overview: route %v, open %q", lang, w, app.Route, app.oh.keep.open)
+				t.Fatalf("%s %d: 概览 didn't go up to the overview: route %v, open %q", lang, w, app.Route, app.oh.keep.open)
 			}
 			// Esc: the page, then On hand, then the conversation.
 			app.openKeep("kp_review")

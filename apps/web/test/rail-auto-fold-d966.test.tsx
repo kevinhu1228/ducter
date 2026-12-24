@@ -174,7 +174,7 @@ const doc = {
   hasFocus: () => true,
 };
 const g = globalThis as Record<string, unknown>;
-const had = { document: g.document, matchMedia: g.matchMedia, requestAnimationFrame: g.requestAnimationFrame, addEventListener: g.addEventListener, removeEventListener: g.removeEventListener, location: g.location, history: g.history, localStorage: g.localStorage };
+const had = { innerWidth: g.innerWidth, document: g.document, matchMedia: g.matchMedia, requestAnimationFrame: g.requestAnimationFrame, addEventListener: g.addEventListener, removeEventListener: g.removeEventListener, location: g.location, history: g.history, localStorage: g.localStorage };
 let viewportWidth = 1180;
 const media = (q: string) => {
   const min = /min-width:\s*(\d+)px/.exec(q);
@@ -195,6 +195,7 @@ g.addEventListener ??= () => {};
 g.removeEventListener ??= () => {};
 g.getComputedStyle ??= () => ({ getPropertyValue: () => "", fontSize: "16px", lineHeight: "24px", paddingTop: "0px", paddingBottom: "0px", display: "flex", visibility: "visible" });
 g.scrollTo ??= () => {};
+g.innerWidth = 1400;
 g.location = { hash: "", pathname: "/app", href: "http://127.0.0.1/app", search: "" };
 g.history = { length: 2, state: null, replaceState() {}, pushState() {}, back() {} };
 const mem = new Map<string, string>();

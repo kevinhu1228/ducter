@@ -70,14 +70,13 @@ func tableTasks(b store.Board) []*store.Task {
 	return out
 }
 
-// listOffered: eight tasks or more on the board, and not beside an opened task.
-func (a *App) listOffered(b store.Board) bool {
-	return a.oh.room != "rail" && len(tableTasks(b)) >= listFrom
-}
+// listOffered: eight tasks or more, whatever project the board is narrowed to (D1121: under a small
+// project 列表 did nothing when pressed), and not beside an opened task.
+func (a *App) listOffered() bool { return a.oh.room != "rail" && a.boardListOffered() }
 
 // listOn: this Mac chose 列表 and the board offers it.
-func (a *App) listOn(b store.Board) bool {
-	return a.Local.BoardList() && a.listOffered(b)
+func (a *App) listOn() bool {
+	return a.Local.BoardList() && a.listOffered()
 }
 
 // setBoardList switches the way of looking on this Mac.
@@ -1371,21 +1370,11 @@ func (a *App) shiftMove(by int) {
 // boardStep: ⌘2 in 任务 / Tasks goes on to the next way of looking (概览, 列表, 专注) and ⌘1 comes
 // back one; past an end the key is the app's own. It says whether it took the key.
 func (a *App) boardStep(by int) bool {
-	cur, list := lookFocus, a.boardListOffered()
-	if a.deskNow() == nil {
-		if a.Route != RouteOnHand || a.oh.keep.open != "" {
-			return false
-		}
-		groups := a.lensGroups(a.S.Board())
-		list = a.listOffered(lensBoard(a.S.Board(), a.currentLens(groups)))
-		cur = lookOverview
-		if list && a.Local.BoardList() {
-			cur = lookList
-		} else if a.focusEmptyOn() {
-			cur = lookFocus
-		}
+	cur := a.lookNow()
+	if cur == "" {
+		return false
 	}
-	to := stepLook(looksOf(list, a.focusOffered()), cur, by)
+	to := stepLook(looksOf(a.boardListOffered(), a.focusOffered()), cur, by)
 	if to == "" {
 		return cur == lookFocus && by > 0 // the last one: ⌘2 rests there
 	}

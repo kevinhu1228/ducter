@@ -112,7 +112,9 @@ func (a *App) taskColumnsHeader(c *ui.Context) {
 			a.crumb(c, a.L.T("nav.conversation"), RouteConversation)
 		}
 		// The columns are each named in their own head: the bar ends at 任务, with no dangling /.
-		a.chromeTitle(c, a.L.T("nav.onhand"))
+		if !a.barLooks(c, false) {
+			a.chromeTitle(c, a.L.T("nav.onhand"))
+		}
 	}, nil)
 }
 
@@ -265,7 +267,11 @@ func (a *App) taskHeader(c *ui.Context, task *store.Task) {
 		if !a.compactBar() {
 			a.crumb(c, a.L.T("nav.conversation"), RouteConversation)
 		}
-		a.crumb(c, a.L.T("nav.onhand"), RouteOnHand)
+		// D1121: the ways of looking, 专注 among them, are here too; under sbFrom the bar has room
+		// for the task's name or for them, so 任务 goes to where they stand.
+		if !sidebarOn(a.barW()) || !a.barLooks(c, true) {
+			a.crumb(c, a.L.T("nav.onhand"), RouteOnHand)
+		}
 		a.taskTitle(c, task)
 	}, func() {
 		a.taskActions(c, task)
@@ -302,8 +308,9 @@ func (a *App) taskActions(c *ui.Context, task *store.Task) {
 	t := a.T
 	// D456: the walk between tasks, only while On hand's rail is not
 	// beside (the rail is where it sits); its tooltips name the neighbours.
-	// A narrow bar leaves it to ⋯ and the keys (⌘⇧[ ⌘⇧]).
-	if rail, _ := a.sidePanes(a.barW(), a.benchShown(task)); !rail && !a.compactBar() {
+	// A narrow bar leaves it to ⋯ and the keys (⌘⇧[ ⌘⇧]); D1121: the task's name and the ways of
+	// looking come first.
+	if rail, _ := a.sidePanes(a.barW(), a.benchShown(task)); !rail && a.barW() >= looksNav {
 		a.taskNav(c, task.ID)
 	}
 	// D679: the task's PR (else its branch), opening the working-copy

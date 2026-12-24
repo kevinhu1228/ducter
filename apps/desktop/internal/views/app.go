@@ -293,7 +293,6 @@ type App struct {
 	colTabs   bool       // the folded columns opened as a row of tabs under the focused head
 	columnsOn bool       // the several-column layout is drawn this frame
 	ctlBar    bool       // D1092: a segmented choice standing in the window's bar
-	ctlFill   bool       // D1106: a segmented choice as wide as its column, in the sidebar's type
 	fc        focusState // D1092: 专注 / Focus
 
 	// nav is the last move between pages, for its motion (D290).

@@ -269,8 +269,8 @@ func (a *App) sidebarWay(c *ui.Context, p *sbPart) {
 	}
 	last, shown := -1, 0
 	for i, r := range rows {
-		// The opened task is never folded away.
-		if !open && i >= sbWayMax && !(a.Route == RouteTask && a.TaskID == r.task.ID) {
+		// The opened task and a PR in trouble are never folded away.
+		if !open && i >= sbWayMax && !(a.Route == RouteTask && a.TaskID == r.task.ID) && a.prTrouble(r.task) == "" {
 			continue
 		}
 		at, name := a.carrierOf(r.task.ID)
@@ -286,7 +286,7 @@ func (a *App) sidebarWay(c *ui.Context, p *sbPart) {
 		a.sidebarRow(c, r)
 	}
 	if shown < len(rows) {
-		ui.Row(c.Key("more")).Padding(t.S1, t.S3).Children(func() {
+		ui.Row(c.Key("more")).Padding(t.S1, t.S3, t.S1, 2*(t.S2+2)+20).Children(func() {
 			if a.quietButton(c, "sb-more:"+p.key, a.L.T("sidebar.way.more", len(rows)-shown), "", false, 2) {
 				if a.oh.sb.more == nil {
 					a.oh.sb.more = map[string]bool{}

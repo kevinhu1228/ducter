@@ -648,7 +648,13 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	wayFolds := len(way) > sbWayMax+1 && f == 0 && q == "" && !filtered
 	wayShown := way
 	if wayFolds && !a.oh.wayOn {
-		wayShown = way[:sbWayMax]
+		// A PR in trouble is never folded away, as in the sidebar.
+		wayShown = nil
+		for i, x := range way {
+			if i < sbWayMax || a.prTrouble(x) != "" {
+				wayShown = append(wayShown, x)
+			}
+		}
 	}
 	add(true, wayShown)
 	add(show(3), inGroups)
@@ -735,8 +741,14 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 				}
 				a.taskCards(c.Key(key), g.tasks)
 			}
-			if wayFolds && a.foldLine(c, "way", a.L.T("sidebar.way.more", len(way)-sbWayMax), a.oh.wayOn) {
-				a.oh.wayOn = !a.oh.wayOn
+			if wayFolds && (a.oh.wayOn || len(wayShown) < len(way)) {
+				words := a.L.T("onhand.fold.close")
+				if !a.oh.wayOn {
+					words = a.L.T("sidebar.way.more", len(way)-len(wayShown))
+				}
+				if a.foldLine(c, "way", words, a.oh.wayOn) {
+					a.oh.wayOn = !a.oh.wayOn
+				}
 			}
 			if !show(3) {
 				return

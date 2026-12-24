@@ -15,7 +15,7 @@ import { browserSidecar, codexComputerBrief, computerUseGuard, type BrowserGuard
 import { checkEvidence } from "./evidence.ts";
 import { PREVIEW_MAX, preview } from "./normalize.ts";
 import { tidyScratch } from "./scratch-tidy.ts";
-import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, markPrReady, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type PrOptions } from "./integrate.ts";
+import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, markPrReady, readPrNow, type PrNow, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type PrOptions } from "./integrate.ts";
 import { pushFromClone, type CloneAt } from "./clone-push.ts";
 import { branchRules, nameBranch } from "./branch-name.ts";
 import { DEVICE_BACK, DeviceOfflineError, deviceOf, isOffline, localFolderOps, remoteOps, type PlaceOps } from "./remote.ts";
@@ -150,7 +150,8 @@ export interface RunnerExt extends Runner {
   /** fromClone: the clone even when the task has its own branch (core's other way, D973). */
   pushBranch(taskId: string, clone?: { at: CloneAt; pr?: boolean; fromClone?: boolean }): Promise<ActionResult>;
   /** D1065: mark a PR the task owns ready for review, as Ducter (the task's gate refuses it). */
-  markReady(taskId: string, pr: string): Promise<ActionResult>;
+  markReady(taskId: string, pr: string, head?: string): Promise<ActionResult>;
+  readPr(pr: string): Promise<PrNow | undefined>;
   /** What the task's branch holds that its base doesn't; undefined when not a repo task or unknown. */
   branchChanges(taskId: string): Promise<BranchChanges | undefined>;
   /** A done report's evidence with `check` set where it can be checked here (evidence.ts); a worker's task: unchecked. */
@@ -4172,9 +4173,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       return openPrNow(taskId, pr);
     },
 
-    async markReady(taskId, pr) {
+    async readPr(pr) {
+      return readPrNow(pr, { ...(opts.gh ? { gh: opts.gh } : {}), cwd: core.dataDir });
+    },
+
+    async markReady(taskId, pr, head) {
       // A GitHub step, not a git one: run where Ducter is, with its gh, wherever the task works.
-      return outside(get(taskId), await markPrReady(pr, { ...(opts.gh ? { gh: opts.gh } : {}), cwd: core.dataDir }), "pr");
+      return outside(get(taskId), await markPrReady(pr, { ...(head ? { head } : {}), ...(opts.gh ? { gh: opts.gh } : {}), cwd: core.dataDir }), "pr");
     },
 
     async pushBranch(taskId, clone) {
