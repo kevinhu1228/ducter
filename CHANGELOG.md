@@ -4,7 +4,7 @@
 
 <!-- whats-new
 zh: 概览、列表、专注固定在任务页顶上，进得去也回得来
-en: Overview, List and Focus stay at the top of Tasks, with the way back always there
+en: Overview, List and Focus stay on top of Tasks, always one tap away
 -->
 
 **Tasks**
