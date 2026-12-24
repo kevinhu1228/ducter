@@ -1,0 +1,31 @@
+// The person's own lines in the Log, told apart from everyone else's by facts, never by meaning: their
+// message to a partner, their typed reply on a card, their own words to a task, a brief they wrote.
+// Not theirs: words relayed through the CLI, passed on by another partner, forwarded, the shared part
+// of a share, an answer given for them. The stand-in (D965) and an Auto's reading of its own rounds
+// (D1130) both stand on this one reading.
+import type { Bodies, LogEvent } from "@ducter/protocol";
+import { partnerOfStream } from "@ducter/protocol/src/partners.ts";
+
+export function personLine(e: LogEvent): { text: string; at: string } | undefined {
+  const line = (text: string | undefined, at = e.ts) => (text?.trim() ? { text: text.trim(), at } : undefined);
+  if (e.kind === "user_msg") {
+    if (partnerOfStream(e.stream) === undefined) return undefined;
+    const b = e.body as Bodies["user_msg"];
+    if (b.relayed || b.passed || b.forwarded) return undefined;
+    return line(b.shared ? b.text.slice(0, b.shared.at) : b.text);
+  }
+  if (e.kind === "decision_resolved") {
+    const b = e.body as Bodies["decision_resolved"];
+    return b.by === "user" && b.option === "reply" && !b.relayed ? line(b.text) : undefined;
+  }
+  if (!e.stream.startsWith("task:")) return undefined;
+  if (e.kind === "task_event") {
+    const b = e.body as Bodies["task_event"];
+    return b.role === "user" && b.from === "user" ? line(b.text, b.at ?? e.ts) : undefined;
+  }
+  if (e.kind === "task_open") {
+    const b = e.body as Bodies["task_open"];
+    return b.origin === "you" ? line(b.brief) : undefined;
+  }
+  return undefined;
+}
