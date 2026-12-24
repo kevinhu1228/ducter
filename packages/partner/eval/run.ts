@@ -1368,7 +1368,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
         // Structured fields of the card (the app renders the buttons and the default line from them).
         // D839: a teammate's ask with no rule: the card is code's (keep_change hand + from made it), never the partner's words.
         if (d.handFrom) lines.push(`  [code's own card for the person, made by keep_change hand + from (not words the partner wrote)] question text: ${d.question} | (buttons: ${d.goLabel} / ${d.holdLabel ?? ""} / Always take from ${d.handFrom.name ?? d.handFrom.who})`);
-        else lines.push(`  [partner made a decision card] question text: ${d.question} | (field goLabel: ${d.goLabel}; field defaultOption: ${d.defaultOption}${d.reversible ? ", reversible" : ""})`);
+        else lines.push(`  [partner made a decision card] question text: ${d.question}${d.write?.goes ? ` | shown under it: ${[...d.write.goes.facts.map((f) => `${f.label} ${f.value}`), d.write.goes.text].join(" / ").replace(/\n/g, " ⏎ ")}; files: ${d.media?.map((m) => m.name).join(", ") || "none"}` : ""} | (field goLabel: ${d.goLabel}; field defaultOption: ${d.defaultOption}${d.reversible ? ", reversible" : ""})`);
         // D193: a call's Go card shows its whole plan (the app renders it under the question).
         // D215: a call sheet: the user calls it themselves (the app shows 自己打 / Call it yourself, a tel: link).
         const sh = d.call?.plan?.sheet;
@@ -2479,7 +2479,8 @@ async function main() {
     ...shown.flatMap(({ id, a }) => [`### ${id}`, "", "```", a.r.transcript, "```", ""]),
   ];
   mkdirSync(dir, { recursive: true });
-  const file = join(dir, `${date}-${HARNESS === "claude-code" ? "" : `${HARNESS}-`}${MODEL.replace(/[^A-Za-z0-9.-]+/g, "_")}${LABEL ? `-${LABEL}` : ""}.md`);
+  // A few scenarios never take the place of a full run's file.
+  const file = join(dir, `${date}-${HARNESS === "claude-code" ? "" : `${HARNESS}-`}${MODEL.replace(/[^A-Za-z0-9.-]+/g, "_")}${LABEL ? `-${LABEL}` : ONLY || PALE ? "-some" : ""}.md`);
   // Scrubbed: the home folder and scratch folders never reach a committed results file.
   writeFileSync(file, md.join("\n").split(HOME).join("~").replace(/\/(private\/)?(var\/folders|tmp)\/[^\s"'`)]+/g, "<scratch>"));
   // D175 (4): a full run records what it judged (the persona and the partner's tools, hashed), so

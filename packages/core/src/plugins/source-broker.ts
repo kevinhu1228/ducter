@@ -96,6 +96,9 @@ export function withSources(store: ConnectionsStore, sources: SourcesStore, log:
       if (s) return { ok: false, error: NEVER_WRITES(s.name) };
       return store.runWords!(key, action, input, account, go, stream);
     },
+    recoverTaskWrites() {
+      return store.recoverTaskWrites?.() ?? 0;
+    },
     recoverWords() {
       return store.recoverWords?.() ?? 0;
     },

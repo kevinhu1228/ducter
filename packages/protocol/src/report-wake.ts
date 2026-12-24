@@ -9,5 +9,7 @@ import type { Bodies } from "./index.ts";
  */
 export function reportMayWake(r: Bodies["report"]): boolean {
   if (r.state === "done" && r.direct) return false;
+  // D1134: a task's write asks on its own card, exact words and all: nothing for the partner to reword.
+  if (r.questions?.length && r.questions.every((q) => q.write)) return false;
   return r.state !== "progress" || !!r.media?.length;
 }

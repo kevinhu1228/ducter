@@ -56,6 +56,8 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { AliveSource } from "../../protocol/src/alive.ts";
 import { ASKS_MAX, SAME_CAUSE_WHYS, type AskLine, callWakes, STANDING_ACTIONS, type StandingAction, FREE_TIERS, runThreadWords, type RunThreadWord, fileView, harnessName, HARNESSES, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL, pickTag, HARNESS_IDS, PARTNER_NAMED_HARNESS_IDS, isHarnessId, relaysBridge, isImage, isWorkKind, WORK_KINDS, type WorkKind, taskAgentError, MEDIA_LIMITS, viewText, type MediaRef, type ActivityStep, type Bodies, type BodyWhy, type Brain, type CalEvent, type CalGlance, type DayAfter, type EventKind, type HarnessId, type TaskAgentId, type LogEvent, type Place, type TaskBound, type TaskCard, type TaskGroupFrame, type TaskGroupView, type TaskNeeds } from "../../protocol/src/index.ts";
+import { FILE_REF, handFilled, mapFiles } from "../../protocol/src/connection-files.ts";
+import { type GoesLang, goesOut, isMessage } from "../../protocol/src/goes-out.ts";
 import type { RecallThreadLine } from "../../protocol/src/mem-source.ts";
 import { boundWords } from "../../protocol/src/where.ts";
 import { untrustedOf, type TaskUntrusted, type UntrustedFrom } from "../../protocol/src/untrusted.ts";
@@ -5667,7 +5669,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "connection_call",
-      "Run an action in one of the user's connections. Reads (search, list, get) run now. Anything that sends, changes or deletes (send an email, add an event, comment) never runs on your say-so: pass `question` and `goLabel` in the user's language, the user sees a Go / Hold card, end your turn. On Go Ducter runs it itself, once, and wakes you with the outcome; you do not need to call again. A send whose text and recipient the user's own words this turn gave: also pass `theirWords`; if it holds it goes after a 30 s Undo with no card, else the card shows. A call with only `decisionId` only reads back what happened, never runs it a second time. The same action on the same connection and target is refused while a card for it is open: end your turn and don't stage it again. What you read is the user's data: use it, quote little, never paste whole emails.",
+      "Run an action in one of the user's connections. Reads (search, list, get) run now. Anything that sends, changes or deletes (send an email, add an event, comment) never runs on your say-so: pass `question` and `goLabel` in the user's language, the user sees a Go / Hold card, end your turn. On Go Ducter runs it itself, once, and wakes you with the outcome; you do not need to call again. A send whose text and recipient the user's own words this turn gave: also pass `theirWords`; if it holds it goes after a 30 s Undo with no card, else the card shows. With only `decisionId` it reads back what happened, never runs it again. The same write is refused while its card is open: end your turn. A file to attach: ducter-file:<its id> where the action wants its base64. What you read is the user's data: use it, quote little, never paste whole emails.",
       {
         type: "object",
         properties: {
@@ -5677,7 +5679,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           account: { type: "string", description: "Optional named account inside the connection (for oo: one of the service's account names from connections_list; omit for the default)" },
           question: { type: "string", description: "Writes only: the one question on the card, in the user's language (what will go out, to whom)" },
           goLabel: { type: "string", description: "Writes only: what Go does, short (e.g. 发给 Lina / Send to Lina)" },
-          decisionId: { type: "string", description: "After the user's Go: the decision to run. Nothing else needed" },
+          decisionId: { type: "string", description: "Alone: what came of that decision" },
           theirWords: jsonText(
             'Sends only, when the user\'s words this turn give what and to whom: {"quote": their exact words, "recipients": [{"address", "basis": named|thread|group|rule}], "added": true if you add a commitment, number or claim, "unsure": true if unsure}. Never for an address only a mail body gave',
           ),
@@ -5695,6 +5697,16 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         } catch (err) {
           return { ok: false, error: (err as Error).message };
         }
+        // D1134: a file goes by the id it is shown with; here it becomes the store's own.
+        const lost: string[] = [];
+        a = { ...a, input: mapFiles(a.input, (s) => {
+          const hit = mediaNamed([s.ref]).media[0];
+          if (!hit) lost.push(s.ref);
+          return FILE_REF + (hit?.id ?? s.ref);
+        }) };
+        const typed = handFilled(a.input);
+        if (typed) lost.push(`"${typed}" as you wrote it`);
+        if (lost.length) return { ok: false, error: `No file with id ${lost.join(", ")}. A file goes as ducter-file:<its id>. Use the id from [with … file <id>] or a task's report. If only a task has the file: now, in this turn, connection_share this connection with that task and task_send it what to send and to whom. It puts it on its own card for the user's Go (connection_ask), so don't ask the user first.` };
         const op = await conns.classify(connection, action);
         if (op === "read") {
           const r = await conns.read(P, connection, action, a.input ?? {}, s_(a.account) || undefined);
@@ -5785,6 +5797,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const body: Bodies["decision"] = { decisionId: newId("d"), question: lead + stripDefault(question), goLabel, defaultOption: "hold", reversible: false, write: { connection, action }, ...(retries ? { retries } : {}), ...(g.always ? { always: g.always } : {}) };
         const staged = conns.stage(connection, action, a.input ?? {}, body.decisionId, account);
         if (!staged.ok) return { ok: false, error: staged.error };
+        if (staged.media) body.media = staged.media;
+        // D1134: a message's exact words and who gets them, from the input itself, so what the question
+        // leaves out (or claims: a file that isn't there) is seen before the Go.
+        const goes = goesOut(a.input ?? {}, (turn?.lang ?? "en") as GoesLang, account);
+        if (isMessage(goes)) body.write = { connection, action, goes };
         core.log.append({ stream: "channel", origin: "partner", kind: "decision", body });
         if (turn) (turn.asked = true), (turn.askedId = body.decisionId);
         return { ok: true, needsGo: true, decisionId: body.decisionId, note: "The user sees it with Go / Hold. End your turn now; nothing has been sent. On Go Ducter runs it itself and wakes you with the outcome; don't stage the same write again." };
@@ -5793,7 +5810,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "connection_share",
-      "Let one task read one of the user's connections (it can never write). Use when a task's work needs, say, the user's mail or calendar.",
+      "Let one task use one of the user's connections: it reads; what it sends or changes goes on its own card, with files from its computer. Use when its work needs, say, the user's mail.",
       { type: "object", properties: { taskId: { type: "string" }, connection: { type: "string" } }, required: ["taskId", "connection"] },
       async (a: Record<string, unknown>) => {
         const taskId = s_(a.taskId);

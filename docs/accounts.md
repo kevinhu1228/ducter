@@ -78,6 +78,13 @@ your browser**: press **Open the sign-in page**, say yes on the service's page, 
 back to Ducter with the account connected. Open it on the same device you are using Ducter on, and
 within ten minutes.
 
+## Sending from your accounts
+
+Your partner, or a task you let use your mail, can write a reply for you, with files attached. Nothing
+goes out by itself: a card shows who it goes to, the exact words and the files, and it is sent, once,
+only when you press Go. **Not now** sends nothing. A task can attach a file from the computer it works
+on, up to 18 MB in all; it never attaches keys or sign-in files.
+
 ## Reading X, Reddit and Hacker News
 
 Your partner can look at all three for you, for example every morning for threads worth your

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.278 - 2026-12-25
+
+<!-- whats-new
+zh: 任务能用你的邮箱带附件回信：先给你看清楚，你点了才发
+en: A task can reply from your mail with a file, once you say Go
+-->
+
+**Your accounts**
+- A task you let use your mail can now write the reply itself and attach the file it made. One card shows who gets it, the exact words and the files. It is sent once, only when you press Go. Before, a task could only read, so the letter was handed over and could end up in a browser.
+- When your partner writes the message, its card shows the same: who gets it, the exact words and the files that really go.
+- A task keeps the account you let it use after Ducter restarts or updates.
+- An attachment that would not go through is caught before you are asked.
+
 ## 0.1.277 - 2026-12-24
 
 <!-- whats-new
