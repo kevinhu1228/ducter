@@ -1497,7 +1497,7 @@ export interface PlacesPort {
   /** D120's early open: a place on this computer that is that repository now (read at once, no git). */
   quick(place: Place, remote?: string): boolean;
   /** Why a task couldn't start and the fixes, in the task's language (the runner asks before it marks it failed). */
-  cantStart(taskId: string, p: { why: import("./index.ts").CantStart["why"]; path: string; device: string; /** #363: it had run and couldn't carry on (没能接着做). */ resume?: boolean }): Promise<import("./index.ts").CantStart & { line: string }>;
+  cantStart(taskId: string, p: { why: import("./index.ts").CantStart["why"]; path: string; device: string; /** D1127: its download broke off. */ download?: boolean; /** D1127: git couldn't make its working copy. */ copy?: boolean; /** #363: it had run and couldn't carry on (没能接着做). */ resume?: boolean }): Promise<import("./index.ts").CantStart & { line: string }>;
   /** 再试一次 / 在 X 上做 / 拉一份到这里 on a task that couldn't start: the place it starts in now. */
   replan(taskId: string, how: { action: "reopen" | "start_at" | "clone_here" | "clear_lock"; device?: string }, by?: "ducter" | "person"): Promise<{ ok: true; place: Place } | { ok: false; message: string }>;
   /**
@@ -1506,6 +1506,8 @@ export interface PlacesPort {
    * computer it leaves (a Windows path means nothing on a Mac). undefined: its origin isn't known.
    */
   moveTarget?(taskId: string, device: string): Promise<{ ok: true; place: Place } | { ok: false; message: string } | undefined>;
+  /** D1127: the home's own copy of the repository at this address, the one to use, when it has any. */
+  ownCopy?(address: string): Promise<{ path: string; defaultBranch?: string } | undefined>;
   /** D476: the person's word on where this task's work runs (its own words, and the task it carries on). */
   boundOf?(taskId: string): import("./index.ts").TaskBound | undefined;
   /** D476: a computer's name, for words (its device id; "local" for the home). */

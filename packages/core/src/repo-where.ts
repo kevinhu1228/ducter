@@ -8,7 +8,8 @@
 //   2. a where-rule (a rule with a computer whose words match the work, D89/D372); then (D510)
 //      the computer New tasks start names, when it is awake and has a copy or its git can read it;
 //   3. a computer that has a clone of it: the one that can build first (a Mac, then a worker, then
-//      a bare server home), then the most recently touched copy;
+//      a bare server home), then the most recently touched copy; which of several on one computer is
+//      that computer's own answer (D1127: complete and fresh first);
 //   4. no clone anywhere: clone it, on the best computer whose own git can read it (its gh sign-in
 //      or credentials), into that computer's Ducter folder;
 //   5. no computer can read it: no place: the caller asks the person once, with the choice.
@@ -121,6 +122,8 @@ export interface RepoWhereApi {
   resolve(a: RepoAsk): Promise<RepoWhere>;
   /** A place as given, checked where it is: a repository there (with that origin when remote is said). */
   check(place: RepoPlace, remote?: string): Promise<"ok" | "missing" | "not_repo" | "other_remote" | "offline">;
+  /** D1127: that computer's own copies, the one to use first; undefined when it couldn't say (away, too old). */
+  copies(device: string, remote: string): Promise<RepoHint[] | undefined>;
   /** Forget what a computer said (a clone there just made a copy). */
   forget(device?: string): void;
 }
@@ -144,10 +147,13 @@ export function createRepoWhere(d: RepoWhereDeps): RepoWhereApi {
   };
   const placeAt = (c: WhereComputer, h: RepoHint, given?: Place): RepoPlace => {
     const g = given?.kind === "repo" ? given : undefined;
-    return { kind: "repo", device: c.id, repoPath: h.path, ...(g?.baseBranch ? { baseBranch: g.baseBranch } : {}) };
+    // D1127: a copy Ducter picked: from the project's default branch, never what happens to be checked out there.
+    const base = g?.baseBranch ?? h.defaultBranch;
+    return { kind: "repo", device: c.id, repoPath: h.path, ...(base ? { baseBranch: base } : {}) };
   };
+  // Between computers; on one of them its own first answer stands (D1127: it knows what each copy holds).
   const best = (xs: { c: WhereComputer; h: RepoHint }[]) =>
-    [...xs].sort((a, b) => b.c.build - a.c.build || (b.h.touchedAt ?? "").localeCompare(a.h.touchedAt ?? "") || (a.c.home ? 1 : 0) - (b.c.home ? 1 : 0))[0];
+    xs.filter((x, i) => xs.findIndex((y) => y.c.id === x.c.id) === i).sort((a, b) => b.c.build - a.c.build || (b.h.touchedAt ?? "").localeCompare(a.h.touchedAt ?? "") || (a.c.home ? 1 : 0) - (b.c.home ? 1 : 0))[0];
 
   const api: RepoWhereApi = {
     async check(place, remote) {
@@ -159,6 +165,11 @@ export function createRepoWhere(d: RepoWhereDeps): RepoWhereApi {
       const want = remote ? remoteKey(remote) : "";
       if (want && info.remote && info.remote !== want) return "other_remote";
       return "ok";
+    },
+    async copies(device, remote) {
+      const c = d.computers().find((x) => (device === "local" ? x.home : x.id === device));
+      const a = c ? await ask(c, remoteKey(remote), false) : "offline";
+      return a === "offline" || a === "old" ? undefined : a.clones;
     },
     forget(device) {
       for (const k of [...kept.keys()]) if (!device || k.startsWith(`${device}\u0000`)) kept.delete(k);
@@ -289,6 +300,8 @@ const LINES = {
     no_repo: "没能开始：{computer} 上没有 {what} 的代码",
     no_folder: "没能开始：{computer} 上没有 {what} 这个文件夹",
     clone_failed: "没能开始：{what} 的代码没能拉到 {computer} 上",
+    // D1127: the download broke off: its connection, never the agent.
+    download: "没能开始：{what} 的代码没能下载到 {computer} 上，它和 Git 服务器的连接断了",
     busy: "没能开始：{computer} 上 {what} 的仓库一直被另一个 git 占着",
     agent: "没能开始：{what} 没能在 {computer} 上启动",
     not_installed: "没能开始：{computer} 上还没装 {what}",
@@ -309,6 +322,7 @@ const LINES = {
     no_repo: "Couldn't start: {computer} has no copy of {what}",
     no_folder: "Couldn't start: {computer} has no folder {what}",
     clone_failed: "Couldn't start: {what} couldn't be cloned onto {computer}",
+    download: "Couldn't start: {what}'s code couldn't be downloaded to {computer} because its connection to the Git host broke off",
     busy: "Couldn't start: another git kept {what}'s repository busy on {computer}",
     agent: "Couldn't start: {what} didn't start on {computer}",
     not_installed: "Couldn't start: {what} isn't installed on {computer}",
@@ -349,6 +363,8 @@ export interface PlacesDeps {
   rules?(): RuleView[];
   /** D538: the awake computers without room for heavy work now (ids, "local" the home), with their free memory. */
   noRoom?(): Promise<{ id: string; free?: number }[]>;
+  /** D1127: every place this task was opened in, so a copy it failed on isn't offered to it again. */
+  tried?(taskId: string): Place[];
   /** #371: a place's repository origin as Ducter already knows it (D654's project identity), read without asking its computer. */
   remoteOf?(place: Place): string | undefined;
 }
@@ -506,18 +522,30 @@ export function createPlaces(d: PlacesDeps): PlacesPort {
       // D472: a folder that isn't there may still be a repository Ducter knows by its name (a project's origin).
       // D476: from every project and task place Ducter knows, and the task's own words ("Nowledge Mem").
       const folderName = basename(p.path) || "";
-      const repo = remote;
+      // D1127: the task may name no repository (an existing copy): the origin its project was read with.
+      const making = !!(p.download || p.copy || p.why === "no_repo" || p.why === "no_folder");
+      const repo = remote ?? ((p.download || p.copy) && c ? d.remoteOf?.(c.place) : undefined);
       const what = agentWhy ? harnessName(c?.harness ?? "") : repo ? repoName(repo) : p.why === "busy" ? repoOf || "this" : folderName || p.path || repoOf;
-      const cant: CantStart = { why: p.why, computer, what, device: p.device, ...(c?.harness ? { harness: c.harness } : {}), ...(p.path && p.why !== "busy" ? { path: p.path } : {}) };
+      const cant: CantStart = { why: p.why, ...(p.download ? { download: true } : {}), computer, what, device: p.device, ...(c?.harness ? { harness: c.harness } : {}), ...(p.path && p.why !== "busy" ? { path: p.path } : {}) };
       if (p.why === "busy" && p.path.endsWith(".lock")) cant.clearLock = true;
       const here = d.computers().find((x) => isHere(x, p.device));
       // D476: a computer the person ruled out is never offered, and nothing is cloned onto it.
       const b = boundOf(taskId);
       const offer = (dev: string) => allowedBy(b, dev);
       if (repo && (p.why === "no_repo" || p.why === "no_folder" || p.why === "other" || p.why === "clone_failed")) {
-        const r = await d.where.resolve({ remote: repo, ...(b ? { bound: b } : {}) }).catch(() => undefined);
+        // D1127: this computer may well have a copy: the one named as elsewhere is another's.
+        const from = p.download || p.copy ? { ...b, not: [...(b?.not ?? []), p.device] } : b;
+        const r = await d.where.resolve({ remote: repo, ...(from ? { bound: from } : {}) }).catch(() => undefined);
         if (r?.ok && r.how !== "clone" && !isHere(d.computers().find((x) => x.id === r.place.device) ?? ({ id: r.place.device, home: false } as WhereComputer), p.device) && offer(r.place.device)) cant.elsewhere = { device: r.place.device, name: r.computer };
-        if ((p.why === "no_repo" || p.why === "no_folder" || p.why === "other") && here?.online && offer(p.device)) cant.cloneHere = true;
+        // D1127: where there is a copy nothing is cloned; when making the working copy failed, another
+        // copy there this task hasn't tried is the next one.
+        const there = here?.online && offer(p.device) ? await d.where.copies(p.device, repo).catch(() => undefined) : undefined;
+        if ((p.why === "no_repo" || p.why === "no_folder" || p.why === "other") && here?.online && offer(p.device) && !there?.length) cant.cloneHere = true;
+        if (making && there?.length) {
+          const was = [...(c ? [c.place] : []), ...(d.tried?.(taskId) ?? [])].flatMap((x) => (x.kind === "repo" && isHere(here!, x.device || "local") ? [x.repoPath] : []));
+          const next = there.find((h) => h.path !== p.path && !was.includes(h.path));
+          if (next) cant.copy = next.path;
+        }
       }
       // D472: the task's own words name another computer than the one it went to (an agent picked
       // for that computer's sign-in moved it): 在 {that computer} 上做 is its fix.
@@ -528,12 +556,12 @@ export function createPlaces(d: PlacesDeps): PlacesPort {
       if (cant.elsewhere && !offer(cant.elsewhere.device)) delete cant.elsewhere;
       // D472: or a folder already on that computer, chosen there (D455's sheet), and it starts in it.
       if ((p.why === "no_folder" || p.why === "no_repo") && here?.online) cant.pickHere = true;
-      const lk = p.why === "other" && (!computer || !what) ? "other_bare" : p.why;
+      const lk = p.download ? "download" : p.why === "other" && (!computer || !what) ? "other_bare" : p.why;
       // #363: it had run and couldn't carry on. Its fixes resume it where it is: a copy elsewhere, a
       // clone or a folder picked would start it again from its brief, losing what it did, so none
       // is offered; moving it is task_switch's (its progress and the answer it holds go with it).
       if (p.resume) {
-        for (const k of ["elsewhere", "cloneHere", "pickHere", "clearLock"] as const) delete cant[k];
+        for (const k of ["elsewhere", "copy", "cloneHere", "pickHere", "clearLock"] as const) delete cant[k];
         cant.resume = true;
         const said = line(lang, p.why === "slow" ? "slow_resume" : lk, { computer, what });
         return { ...cant, line: said.startsWith(LEAD[lang].start) ? LEAD[lang].resume + said.slice(LEAD[lang].start.length) : said };
@@ -563,21 +591,34 @@ export function createPlaces(d: PlacesDeps): PlacesPort {
         if (!remote) return { ok: false, message: "Ducter doesn't know which repository this is, so it can't clone it." };
         const here = d.computers().find((x) => isHere(x, dev));
         if (!here) return { ok: false, message: "That computer isn't one of this home's any more." };
+        // D1127: a card from before, or a copy made since: what is there is used, never a second one.
+        d.where.forget(here.id);
+        const own = (await d.where.copies(here.id, remote).catch(() => undefined)) ?? [];
+        const at = own.find((h) => h.path !== (c.place.kind === "repo" ? c.place.repoPath : "")) ?? own[0];
+        if (at) return { ok: true, place: { kind: "repo", device: here.id, repoPath: at.path, ...(at.defaultBranch ? { baseBranch: at.defaultBranch } : {}), ...keep } };
         return { ok: true, place: { ...clonePlace(here, remoteKey(remote)), ...keep } };
       }
       if (!remote) {
         if (c.place.kind !== "repo") return { ok: true, place: c.place };
-        const r = await d.where.resolve({ given: { kind: "repo", device: dev, repoPath: c.place.repoPath }, ...(b ? { bound: b } : {}) });
+        const r = await d.where.resolve({ given: { kind: "repo", device: dev, repoPath: (how.action === "reopen" && c.cant?.copy) || c.place.repoPath }, ...(b ? { bound: b } : {}) });
         return r.ok ? { ok: true, place: { ...r.place, ...keep } } : { ok: false, message: r.message };
       }
       // Asked again, fresh: what the computers said before is what failed.
       d.where.forget();
-      const given = c.place.kind === "repo" && how.action === "reopen" && !c.place.clone ? { given: { kind: "repo" as const, device: dev, repoPath: c.place.repoPath, ...keep } } : {};
-      // D476: Ducter's own reopen stays on the computer the person named.
-      const stay = by === "ducter" && how.action === "reopen" && b && !b.only && b.named ? { named: b.named } : {};
+      // D1127: making the working copy failed there, and that computer has another copy: that one.
+      const copy = how.action === "reopen" && c.cant?.copy ? { given: { kind: "repo" as const, device: dev, repoPath: c.cant.copy, ...keep } } : undefined;
+      const given = copy ? copy : c.place.kind === "repo" && how.action === "reopen" && !c.place.clone ? { given: { kind: "repo" as const, device: dev, repoPath: c.place.repoPath, ...keep } } : {};
+      // D476, D477, D1127: Ducter's own reopen stays on the computer the person named, else where it
+      // was; so does the person's own after a broken download (another computer has its own button).
+      const stays = how.action === "reopen" && (by === "ducter" || !!c.cant?.download || !!copy);
+      const stay = stays && !b?.only ? { named: (by === "ducter" && b?.named) || dev } : {};
       const r = await d.where.resolve({ remote, ...(how.action === "start_at" && how.device ? { named: how.device } : stay), ...given, ...(b ? { bound: b } : {}) });
       if (!r.ok) return { ok: false, message: r.message };
       return { ok: true, place: { ...r.place, ...keep } };
+    },
+    async ownCopy(address) {
+      d.where.forget("local");
+      return (await d.where.copies("local", address))?.[0];
     },
     async moveTarget(taskId, device) {
       const c = d.tasks.get(taskId);

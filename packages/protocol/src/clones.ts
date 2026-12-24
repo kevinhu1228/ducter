@@ -10,11 +10,14 @@
 // the project, and only the copies whose origin IS the asked repository are sent back: the rest of
 // what is on the disk never leaves the computer (D204's privacy, kept for an exact question).
 //
+// Of several copies the best comes first (D1127, copy.ts): the home keeps the order it is given.
+//
 // And, asked with `probe`, whether this computer's git can read that repository at all
 // (`git ls-remote`, its own sign-in, no prompt, 15 s), so Ducter clones it where it can.
 import { join } from "node:path";
 import { normalizeRemote } from "./folder-info.ts";
 import { defaultBranchOf, originOf, realFs, type FsLike, type RepoHint } from "./repos.ts";
+import { orderCopies } from "./copy.ts";
 import { parseGitAddress, realGitSpawn, type GitSpawn } from "./clone.ts";
 import { ghEnv } from "./tool-env.ts";
 
@@ -26,7 +29,7 @@ export const CLONES_SCAN_MAX = 4000;
 export const PROBE_MS = 15_000;
 
 export interface ClonesAnswer {
-  /** The copies of the asked repository here, most recently touched first (absolute paths). */
+  /** The copies of the asked repository here (absolute paths), the one to use first (D1127); an older Ducter: the last touched first. */
   clones: RepoHint[];
   /** With probe: this computer's git can read the repository (undefined: not asked, or couldn't say). */
   canRead?: boolean;
@@ -102,7 +105,7 @@ export async function canReadRemote(remote: string, o: { spawn?: GitSpawn; env?:
 /** D395: the answer a computer gives to "which clones of <remote> do you have" (the home's own, a worker's op). */
 export async function answerClones(a: { remote?: unknown; probe?: unknown }, o: { home: string; ducterProjects?: string; fs?: FsLike; spawn?: GitSpawn }): Promise<ClonesAnswer> {
   const remote = typeof a.remote === "string" ? a.remote.slice(0, 300) : "";
-  const clones = remote ? clonesOf(remote, o.home, o.ducterProjects, o.fs ?? realFs) : [];
+  const clones = remote ? await orderCopies(clonesOf(remote, o.home, o.ducterProjects, o.fs ?? realFs)) : [];
   if (a.probe !== true || clones.length) return { clones };
   const canRead = await canReadRemote(remote, o.spawn ? { spawn: o.spawn } : {});
   return { clones, ...(canRead !== undefined ? { canRead } : {}) };

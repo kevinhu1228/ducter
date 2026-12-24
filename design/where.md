@@ -621,7 +621,8 @@ start, and D385's hand-over of several (the sheet's Where default, and the place
    heavy); a 少放 / avoid rule's computer, and for heavy work a computer without room, is passed over
    in the steps below while another can take it;
 3. with no computer named, a computer that has a clone: the one that builds first (a Mac 2, a
-   worker 1, a server home 0), then the most recently touched copy; for heavy work whose only copies
+   worker 1, a server home 0), then the most recently touched copy (which of several on
+   one computer: §18.1); for heavy work whose only copies
    are where there is no room, a fresh clone where there is (D538); where it went is said back to
    the partner as a fact (the tool result's `where`, D477), so its words match what happened;
 4. no clone anywhere: clone it on the best computer whose own git can read it (`git ls-remote`, its
@@ -646,6 +647,59 @@ kept 10 minutes; 再试一次 asks again.
 or a GitHub address in the words, and checks the place before the task exists. A place it can't fix
 returns an error the model can act on ("give the repository as remote, or ask"), never a task that
 fails at start. D120's early open happens only for a place on the home that is that repository now.
+
+### 18.1 A computer that has the code never downloads it again (D1127)
+
+**Who.** The author, 2026-12-24: a task on `mem` failed on a Mac that has three copies of it. **Felt
+before:** four tries, a 940 MB clone over a slow line each time, each stopped at ten minutes, and "do we
+not have this here already?" **After:** it starts in seconds from what is on the disk; on a bad line it
+still starts.
+
+What went wrong was not one step but one missing idea: nothing in Ducter knew what a copy *holds*. A
+copy made with `--filter=blob:none` is a full project to look at, and may still have to fetch files
+the moment a working copy is made. So the idea is stated once, on the computer that has the copy
+(`protocol/src/copy.ts`), and every step below uses it:
+
+- **Start point:** the newer of the local base and origin's base *as this computer last saw it*
+  (D908's rule for follow-ups, now for new work too): origin's when the local one is behind or
+  absent; the local one when it holds commits origin lacks. A base said as a commit, a tag or
+  `origin/x` is used as said; a branch said by name stays that branch. In a shallow copy, whose cut
+  history cannot say which contains which, the one committed later. **New work fetches nothing
+  first:** a fetch would tie every start to the line, and in a partial copy it makes a complete base
+  incomplete.
+- **Complete:** every file of that start point is on the disk
+  (`git rev-list --objects --missing=print`, which never touches the network; the author's
+  three real copies, the largest 50 GB with 718 working copies, are all looked at in 1.5 s on a busy Mac).
+
+**Seen at all.** A copy is found by its `.git/config`, read up to 16 MB. The author's main copy had
+passed the old 256 KB (git keeps a section per branch, and Ducter makes a branch per task), and from then
+on Ducter did not know it was there.
+
+**Which copy on a computer.** That computer orders its own copies, and the home keeps its order:
+complete ones first, then the later start point, then the one touched last. A complete copy whose
+start point is more than 14 days behind the freshest one there does not count as complete: old code
+is not worth a download saved. All copies are looked at together, within 4 s; one that did not answer
+in time counts after the complete ones. An older worker answers in its own order, last touched first,
+as before. Which *computer* is still §18's order. When Ducter picks the copy and nobody named a base,
+the base is the project's default branch, never whatever happens to be checked out there.
+
+**The computer has the last word.** Asked to clone what it already has (the home's question timed out,
+or an older home), it uses its own copy. Only a Git address added by hand clones as asked.
+
+**Making the working copy.** Files the start point still lacks are fetched first, as one download git
+reports on, then the working copy is made from the disk. So a line that breaks is known as that
+(`cant.download`), and never blamed on the agent.
+
+**A start that failed** (self-repair.md's ladder): where the computer has a copy, a clone is neither a
+rung nor a button. The next try there is another copy of its own that this task has not tried, else
+the same one again; then the partner, with the facts. Ducter's own retry never leaves that computer
+(D477).
+
+**A download ends when nothing arrives, not when it takes long.** Git's own progress is the sign: five
+minutes with none and it is stopped, however long it ran. The worker tells the home it is still
+getting somewhere (a `going` frame for that request, at most every 15 s), and the home's wait starts
+again from there: ten minutes without word, not ten minutes in all. A worker from before says
+nothing and gets the ten minutes it always had.
 
 ## 19. The partner places work from a true world, and records what the person said (D477, proposed)
 

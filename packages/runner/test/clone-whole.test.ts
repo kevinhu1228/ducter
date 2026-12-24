@@ -27,12 +27,12 @@ beforeEach(() => {
     `#!/bin/sh
 if [ "$1" != clone ]; then exec "${real}" "$@"; fi
 echo clone >> "${dir}/clones"
-"${real}" init -q -b main "$4"
-"${real}" -C "$4" remote add origin "$3"
+"${real}" init -q -b main "$5"
+"${real}" -C "$5" remote add origin "$5"
 n=0
 while [ ! -e "${dir}/gate" ] && [ $n -lt 500 ]; do sleep 0.02; n=$((n+1)); done
-GIT_ALLOW_PROTOCOL=file "${real}" -C "$4" fetch -q "${src}" main:refs/remotes/origin/main
-"${real}" -C "$4" reset -q --hard refs/remotes/origin/main
+GIT_ALLOW_PROTOCOL=file "${real}" -C "$5" fetch -q "${src}" main:refs/remotes/origin/main
+"${real}" -C "$5" reset -q --hard refs/remotes/origin/main
 `,
   );
   chmodSync(join(bin, "git"), 0o755);

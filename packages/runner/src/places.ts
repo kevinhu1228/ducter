@@ -12,7 +12,8 @@ import { basename, join, resolve } from "node:path";
 import type { FreshBase, MoveWhy, Place } from "@ducter/protocol";
 import { gitEnv } from "@ducter/protocol/src/tool-env.ts";
 import { ducterDataRefusal, ducterFolder, isDucterData, linkWorktrees, markDucterFolder, worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
-import { cloneRepo, cloneTarget } from "@ducter/protocol/src/clone.ts";
+import { brokeOff, cloneRepo, cloneTarget } from "@ducter/protocol/src/clone.ts";
+import { bringIn, startPoint } from "@ducter/protocol/src/copy.ts";
 import { remoteKey } from "@ducter/protocol/src/clones.ts";
 import { cutAtWordEnd } from "@ducter/protocol/src/names.ts";
 import { fallbackBranch } from "./branch-name.ts";
@@ -101,13 +102,16 @@ export interface Provisioned {
  * D395: a start that failed because of its place, read from its message (a worker's error comes
  * back as its words alone): no repository there, no folder, or a clone that failed.
  */
-export function placeProblem(message: string): { why: PlaceWhy; path: string } | undefined {
+export function placeProblem(message: string): { why: PlaceWhy; path: string; download?: true } | undefined {
   const m = /^(?:Error: )?not a git repository: (.+)$/m.exec(message);
   if (m) return { why: "no_repo", path: m[1]!.trim() };
   const f = /^(?:Error: )?folder does not exist: (.+)$/m.exec(message);
   if (f) return { why: "no_folder", path: f[1]!.trim() };
   const c = /^(?:Error: )?couldn't clone ([^\s:]+)/m.exec(message) ?? /^(?:Error: )?cloned (\S+) into/m.exec(message);
-  if (c) return { why: "clone_failed", path: c[1]!.trim() };
+  if (c) return { why: "clone_failed", path: c[1]!.trim(), ...(brokeOff(message) ? { download: true as const } : {}) };
+  // D1127: git fetching what the place needs (a partial copy's files, a moved branch) lost its
+  // connection. Only after Ducter's own lead: an agent's "unexpected disconnect" is not git's.
+  if (/^(?:Error: )?(?:git worktree add failed: |couldn't download |couldn't fetch \S+ from origin: )/.test(message) && brokeOff(message)) return { why: "clone_failed", path: "", download: true };
   // D415: git said another git holds the repository (a lock file it found there).
   const l = /Unable to create '([^']+\.lock)': File exists/.exec(message) ?? /^(?:Error: )?the repository is busy: (.+)$/m.exec(message);
   if (l) return { why: "busy", path: l[1]!.trim() };
@@ -128,7 +132,7 @@ export type StartWhy = PlaceWhy | "agent" | "not_installed" | "signed_out" | "ol
  * couldn't start (its program, a sign-in, its session), its computer gone away, or something else
  * (said plainly, with 再试一次). The card never shows a bare git or stack message.
  */
-export function startProblem(message: string): { why: StartWhy; path: string } {
+export function startProblem(message: string): { why: StartWhy; path: string; download?: true; copy?: true } {
   const p = placeProblem(message);
   if (p) return p;
   // D549: an agent that won't run as root (Claude Code's own check, or Ducter's pre-flight saying it):
@@ -136,6 +140,8 @@ export function startProblem(message: string): { why: StartWhy; path: string } {
   if (/cannot be used with root\/sudo privileges|refuses to run as root/i.test(message)) return { why: "refuses_root", path: "" };
   // D1111: the disk there is full, in Ducter's words or the agent's own stderr (Codex says only "app-server exited" before it).
   if (/No space left on device|ENOSPC|disk is full/i.test(message)) return { why: "full", path: "" };
+  // D1127: git couldn't make the working copy for any other reason: this copy's trouble, never the agent's.
+  if (/^(?:Error: )?git worktree add failed: /.test(message)) return { why: "other", path: "", copy: true };
   if (/can't be reached|is offline|not connected|went away|disconnected/i.test(message)) return { why: "away", path: "" };
   // D804: the agent didn't answer its opening readbacks in time (OAR: "claude did not answer
   // get_settings within 30000 ms, so effort high cannot be confirmed"): it was slow to open, not
@@ -194,6 +200,20 @@ export class DucterDataError extends Error {
   constructor(readonly path: string) {
     super(ducterDataRefusal(path));
   }
+}
+
+/**
+ * D1127: a place that says "clone it" on a computer that has the repository already (the home's
+ * question timed out, or it is an older one): that computer's own copy, from the project's default
+ * branch when no base was named.
+ */
+export async function withOwnCopy<P extends Place | undefined>(place: P, own: (address: string) => Promise<{ path: string; defaultBranch?: string } | undefined>): Promise<P> {
+  if (place?.kind !== "repo" || !place.clone || existsSync(resolve(expandHome(place.repoPath)))) return place;
+  const c = await own(place.clone).catch(() => undefined);
+  if (!c) return place;
+  const { clone: _c, ...rest } = place;
+  const baseBranch = place.baseBranch ?? c.defaultBranch;
+  return { ...rest, repoPath: c.path, ...(baseBranch ? { baseBranch } : {}) } as P;
 }
 
 /** Decide paths and names without touching the disk (used for task_open). */
@@ -312,7 +332,9 @@ export async function freeBranch(repoPath: string, want: string, base?: string):
   const usable = async (b: string) => {
     if (out.has(b) || plannedBranches.has(`${repoPath}|${b}`)) return false;
     if (!(await git(repoPath, ["rev-parse", "--verify", "--quiet", `refs/heads/${b}`])).ok) return true;
-    const ahead = await git(repoPath, ["rev-list", "--count", `${base ?? "HEAD"}..refs/heads/${b}`]);
+    // D1127: it may have started from origin's base, ahead of the local one.
+    const origins = base && (await git(repoPath, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}`])).ok ? [`refs/remotes/origin/${base}`] : [];
+    const ahead = await git(repoPath, ["rev-list", "--count", `refs/heads/${b}`, "--not", base ?? "HEAD", ...origins]);
     return ahead.ok && ahead.out === "0";
   };
   let name = want;
@@ -404,20 +426,27 @@ export function cwdOf(p: Place, taskId: string, dataDir: string): string {
   }
 }
 
-/** Create the directory / worktree. Throws with git's message on failure. */
-export function provisionPlace(r: ResolvedPlace): Promise<Provisioned | void> {
-  if (r.place.kind !== "repo") return provisionNow(r);
+/**
+ * Create the directory / worktree. Throws with git's message on failure. `going` hears that a
+ * download gets somewhere (D1127), whoever asked for the place first.
+ */
+export function provisionPlace(r: ResolvedPlace, going?: () => void): Promise<Provisioned | void> {
+  if (r.place.kind !== "repo") return provisionNow(r, () => {});
   // D1126: the home asks again after a reconnect while this computer is still making the place (a
   // clone takes minutes): the one being made is the answer, never a second one beside it.
   const now = provisioning.get(r.cwd);
-  if (now) return now;
-  const p = provisionNow(r).finally(() => provisioning.delete(r.cwd));
-  provisioning.set(r.cwd, p);
-  return p;
+  if (now) {
+    if (going) now.hear.add(going);
+    return now.done;
+  }
+  const hear = new Set(going ? [going] : []);
+  const done = provisionNow(r, () => hear.forEach((f) => f())).finally(() => provisioning.delete(r.cwd));
+  provisioning.set(r.cwd, { done, hear });
+  return done;
 }
-const provisioning = new Map<string, Promise<Provisioned | void>>();
+const provisioning = new Map<string, { done: Promise<Provisioned | void>; hear: Set<() => void> }>();
 
-async function provisionNow(r: ResolvedPlace): Promise<Provisioned | void> {
+async function provisionNow(r: ResolvedPlace, going: () => void): Promise<Provisioned | void> {
   const p = r.place;
   if (p.kind === "none" || p.kind === "browser") {
     mkdirSync(r.cwd, { recursive: true });
@@ -439,7 +468,7 @@ async function provisionNow(r: ResolvedPlace): Promise<Provisioned | void> {
     // D1126: a reconnect sends the place alone; the place itself says it is a clone.
     const clone = r.clone ?? (p.clone && r.dataDir ? { address: p.clone, dataDir: r.dataDir } : undefined);
     if (clone && !existsSync(p.repoPath)) {
-      const c = await cloneRepo(clone.address, { dataDir: clone.dataDir });
+      const c = await cloneRepo(clone.address, { dataDir: clone.dataDir, onProgress: going });
       if (!c.ok) throw new PlaceError("clone_failed", p.repoPath, `couldn't clone ${clone.address}: ${c.message}`);
       if (resolve(c.path) !== resolve(p.repoPath)) throw new PlaceError("clone_failed", p.repoPath, `cloned ${clone.address} into ${c.path}, not ${p.repoPath}`);
     }
@@ -455,11 +484,24 @@ async function provisionNow(r: ResolvedPlace): Promise<Provisioned | void> {
     // worktree) is waited out; one a dead git left is cleared when no git is running; only a lock
     // that stays is the card's 仓库正忙 / The repository is busy, with 清掉旧的再试.
     let last = "";
+    let ready = "";
     for (let attempt = 0; attempt < LOCK_TRIES; attempt++) {
       const branchExists = p.branch ? (await git(p.repoPath, ["rev-parse", "--verify", "--quiet", `refs/heads/${p.branch}`])).ok : false;
       // D514: a tidied task's branch, gone here but pushed: its work is on origin, never a fresh branch off the base.
       const pushed = !branchExists && r.again && p.branch ? (await git(p.repoPath, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${p.branch}`])).ok : false;
-      const args = branchExists ? ["worktree", "add", r.cwd, p.branch!] : ["worktree", "add", r.cwd, "-b", p.branch!, pushed ? `origin/${p.branch}` : (p.baseBranch ?? "HEAD")];
+      // D1127: new work starts from the newer of the local base and origin's.
+      const start = branchExists || pushed ? undefined : await startPoint(p.repoPath, p.baseBranch);
+      const args = branchExists
+        ? ["worktree", "add", r.cwd, p.branch!]
+        : ["worktree", "add", r.cwd, "-b", p.branch!, ...(pushed ? [`origin/${p.branch}`] : start && !start.said ? ["--no-track", start.sha] : [p.baseBranch ?? "HEAD"])];
+      const from = branchExists ? `refs/heads/${p.branch}` : pushed ? `origin/${p.branch}` : start?.sha;
+      if (from && from !== ready) {
+        const got = await bringIn(p.repoPath, from, { onProgress: going });
+        // Refused for another reason: git may still get them its own way as it makes the copy.
+        if (!got.ok && brokeOff(got.err)) throw new PlaceError("clone_failed", p.repoPath, `couldn't download what ${p.repoPath} still lacks of ${start?.ref ?? p.branch}: ${got.err}`);
+        ready = from;
+        going();
+      }
       const res = await git(p.repoPath, args);
       // The branch is on disk now (or the add failed for good): git says from here whether it is taken.
       plannedBranches.delete(`${p.repoPath}|${p.branch}`);

@@ -89,14 +89,14 @@ test("D204: clone: git gets only the checked address after --, never a prompt, h
   const calls: { args: string[]; env: Record<string, string> }[] = [];
   const spawn: GitSpawn = async (args, o) => {
     calls.push({ args, env: o.env });
-    repo(args[args.length - 1]!, { origin: args[2]!, head: "main", heads: ["main"], at: 1 });
+    repo(args[args.length - 1]!, { origin: args.at(-2)!, head: "main", heads: ["main"], at: 1 });
     return { code: 0, err: "" };
   };
   const ask = host({ gitSpawn: spawn });
   const r = await ask(1, "clone", { address: "wey-gu/ducter" });
   const target = join(home, "ducter", "projects", "ducter");
   expect(r.result).toEqual({ ok: true, path: target, name: "ducter", remote: "github.com/wey-gu/ducter", defaultBranch: "main" });
-  expect(calls[0]!.args).toEqual(["clone", "--", "https://github.com/wey-gu/ducter.git", expect.stringMatching(/projects\/\.cloning-\d+-[a-z0-9]{6}-ducter$/)]);
+  expect(calls[0]!.args).toEqual(["clone", "--progress", "--", "https://github.com/wey-gu/ducter.git", expect.stringMatching(/projects\/\.cloning-\d+-[a-z0-9]{6}-ducter$/)]);
   expect(calls[0]!.env).toMatchObject({ GIT_TERMINAL_PROMPT: "0", GIT_ALLOW_PROTOCOL: "https:ssh" });
   expect(existsSync(join(home, "ducter", ".ducter-folder"))).toBe(true); // the folder is marked as Ducter's
   // The same origin again (in any spelling): that project, not a second clone.
@@ -123,7 +123,7 @@ test("D204: clone failures are sorted into words the clients say, and leave noth
   const spawn: GitSpawn = async (args) => {
     const target = args[args.length - 1]!;
     mkdirSync(join(target, ".git"), { recursive: true }); // a half-made clone
-    const key = Object.keys(errs).find((k) => args[2]!.includes(k.split("/")[1]!))!;
+    const key = Object.keys(errs).find((k) => args.at(-2)!.includes(k.split("/")[1]!))!;
     return errs[key]!;
   };
   const ask = host({ gitSpawn: spawn });

@@ -35,6 +35,9 @@ func (a *App) cantLine(k *protocol.CantStart) string {
 		base.Resume = false
 		return a.L.T("cant.resume", clauseOf(a.cantLine(&base)))
 	}
+	if k.Download {
+		return a.L.T("cant.download", k.Computer, k.What)
+	}
 	switch k.Why {
 	case "away":
 		return a.L.T("cant.away", k.Computer)
@@ -87,7 +90,7 @@ func saidAll(why string) bool {
 // cantMore is what 看看为什么 shows: a few lines of an unknown start, or the
 // agent's own line for a cause the line says whole.
 func cantMore(k *protocol.CantStart) string {
-	if k.Why == "other" {
+	if k.Why == "other" || k.Download {
 		return k.More
 	}
 	if saidAll(k.Why) {
@@ -162,7 +165,8 @@ func (a *App) cantFixes(k *protocol.CantStart) []cantFix {
 		}
 	}
 	// D549: never for an agent that refuses root there: the same start fails the same way.
-	if (len(out) == 0 || !place) && k.Why != "refuses_root" {
+	// D1127: a download that broke off may go through the next time, in the same place.
+	if (len(out) == 0 || !place || k.Download) && k.Why != "refuses_root" {
 		add("reopen", a.L.T("task.action.retry"), "")
 	}
 	for i := range out {

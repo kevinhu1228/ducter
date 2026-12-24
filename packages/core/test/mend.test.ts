@@ -286,3 +286,28 @@ test("#363: a reply on the card is the person's answer, not the person at work i
   await s.settle();
   expect(s.mends("g363d")).toEqual([]);
 });
+
+// D1127 (pi8wgj9w, 2026-12-24): git lost its connection while fetching what an existing copy still
+// needed; it was called an unknown error, and the ladder cloned 940 MB over the same broken line.
+const broke: CantStart = { why: "clone_failed", download: true, computer: "Macbook Pro M3", what: "mem", device: "w1", harness: "claude-code", elsewhere: { device: "dev_haswell", name: "haswell" } };
+
+test("D1127: a download that broke off: once more on that computer, never a whole clone, then the partner", async () => {
+  expect(startLadder(broke).map((s) => [s.how, s.delayMs])).toEqual([["reopen", 30_000]]);
+  const s = setup({ outcomes: [broke] });
+  s.open("pi8wgj9w", "Look at the mobile app again");
+  s.fail("pi8wgj9w", broke);
+  await s.settle();
+  await s.settle(30_000);
+  expect(s.replans).toEqual([{ taskId: "pi8wgj9w", action: "reopen" }]);
+  expect(s.mends("pi8wgj9w")).toMatchObject([
+    { rung: "retry", how: "reopen", why: "download", state: "going" },
+    { rung: "rethink", why: "download", state: "ok" },
+  ]);
+  expect(s.woke()).toHaveLength(1);
+});
+
+test("D1127: another copy on that computer is tried at once, whatever part of the place failed", () => {
+  const copy = "/Users/w/src/mem";
+  for (const why of ["other", "no_repo", "no_folder"] as const) expect(startLadder({ why, copy })).toEqual([{ how: "reopen", delayMs: 0 }]);
+  expect(startLadder({ ...broke, copy })).toEqual([{ how: "reopen", delayMs: 0 }]);
+});

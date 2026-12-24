@@ -8,7 +8,7 @@ import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@duct
 import { createOarHarnessPort, INVENTORY_MS, toolsDown } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
-import { autoFreshClone, cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, type ResolvedPlace } from "./places.ts";
+import { autoFreshClone, cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, withOwnCopy, type ResolvedPlace } from "./places.ts";
 import { RESUME_OPEN_MS, slowOpen } from "./open-wait.ts";
 import { TIDY_DROPPED_MS, TIDY_FINISHED_MS, copyVerdict, taskVerdict, type CopyFacts, type TaskTidyFacts, type TidyPlan, type TidyRow, type TidyVerdict, type TidyWhy, type TidyWindows } from "@ducter/protocol/src/tidy.ts";
 import { browserSidecar, codexComputerBrief, computerUseGuard, type BrowserGuardHit, type BrowserOptions, type BrowserSidecar, type BrowserTool, type SidecarInput } from "./browser.ts";
@@ -625,7 +625,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   /** The computer whose numbered journal keeps this task's session: a worker, or this one. */
   const keptOn = (t: TaskRt): string | undefined => t.ops.device?.id ?? (harnessFor(t).attach ? HOME : undefined);
   const localOps: PlaceOps = {
-    plan: (place, id, title, move) => (move ? planMove(place!, id, title, core.dataDir, move) : planPlace(place, id, title, core.dataDir)),
+    plan: async (at, id, title, move) => {
+      const place = await withOwnCopy(at, async (address) => core.places?.ownCopy?.(address));
+      return move ? planMove(place!, id, title, core.dataDir, move) : planPlace(place, id, title, core.dataDir);
+    },
     provision: (r) => provisionPlace({ ...r, dataDir: r.dataDir ?? core.dataDir }),
     harness,
     merge: (place) => mergeTaskBranch(place),
@@ -3055,7 +3058,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const raw = preview(err instanceof Error ? err.message : String(err), 500) ?? "";
     const { reason, problem, tools } = startCause(t, raw);
     const device = t.ops.device?.id ?? "local";
-    const fallback = (): CantStart & { line: string } => ({ why: problem.why, computer: t.ops.device?.name ?? "", what: "", ...(problem.path ? { path: problem.path } : {}), line: reason });
+    const fallback = (): CantStart & { line: string } => ({ why: problem.why, ...(problem.download ? { download: true } : {}), computer: t.ops.device?.name ?? "", what: "", ...(problem.path ? { path: problem.path } : {}), line: reason });
     const cant = (await core.places?.cantStart(t.id, { ...problem, device }).catch(() => undefined)) ?? fallback();
     if (tools) cant.tools = true;
     withAgentWords(t, cant, reason, device);
@@ -3091,7 +3094,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const lines = reason.split("\n").map((l) => l.replace(/^(Error: )+/, "").trim()).filter((l) => l && !/^at\s|^\s*at\s/.test(l));
     // D549: the agent's own line alone (its stderr), never Ducter's English lead before it.
     if (["agent", "not_installed", "signed_out", "old", "refuses_root", "other"].includes(cant.why) && !cant.detail && lines[0]) cant.detail = lines[0].replace(/^.{1,40}? (?:exited as it started|refuses to run as root, and Ducter runs as root on this computer): /, "").slice(0, 160);
-    if (cant.why === "other" && !cant.more && lines.length > 1) cant.more = lines.slice(0, 6).join("\n").slice(0, 600);
+    if (((cant.why === "other" && lines.length > 1) || cant.download) && !cant.more) cant.more = lines.slice(0, 6).join("\n").slice(0, 600);
     if (!cant.harness) cant.harness = t.base.harness;
     if (!cant.device) cant.device = device;
   }
@@ -3114,7 +3117,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const { reason, problem, tools } = startCause(t, preview(err instanceof Error ? err.message : String(err), 500) ?? "");
     const device = t.ops.device?.id ?? "local";
     const got = await core.places?.cantStart(t.id, { ...problem, device, resume: true }).catch(() => undefined);
-    const { line, ...cant }: CantStart & { line: string } = got ?? { why: problem.why, computer: t.ops.device?.name ?? "", what: ["agent", "not_installed", "signed_out", "old", "refuses_root", "slow", "other"].includes(problem.why) ? harnessName(t.base.harness) : "", line: reason };
+    const { line, ...cant }: CantStart & { line: string } = got ?? { why: problem.why, ...(problem.download ? { download: true } : {}), computer: t.ops.device?.name ?? "", what: ["agent", "not_installed", "signed_out", "old", "refuses_root", "slow", "other"].includes(problem.why) ? harnessName(t.base.harness) : "", line: reason };
     cant.resume = true;
     if (tools) cant.tools = true;
     withAgentWords(t, cant, reason, device);

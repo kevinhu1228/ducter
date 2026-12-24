@@ -93,7 +93,7 @@ test("a clone that fails leaves nothing, and the next ask starts again", async (
     mkdirSync(join(args.at(-1)!, ".git"), { recursive: true });
     return { code: 128, err: "error: RPC failed; curl 18 transfer closed with outstanding read data remaining\nfatal: early EOF\nfatal: fetch-pack: invalid index-pack output\n" };
   };
-  expect(await cloneRepo("nowledge-co/mem", { dataDir: w.dataDir, spawn: broken })).toMatchObject({ ok: false, reason: "failed" });
+  expect(await cloneRepo("nowledge-co/mem", { dataDir: w.dataDir, spawn: broken })).toMatchObject({ ok: false, reason: "network" });
   expect(readdirSync(w.projects)).toEqual([]);
   const again = cloneRepo("nowledge-co/mem", { dataDir: w.dataDir, spawn: w.spawn });
   while (!w.calls.length) await Bun.sleep(1);
