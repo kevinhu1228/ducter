@@ -84,6 +84,11 @@ export interface ResolvedPlace {
   clone?: { address: string; dataDir: string };
   /** D415: 清掉旧的再试 / Clear it and try again: a lock git left is removed when no git is running. */
   clearLock?: boolean;
+  /**
+   * D1127: the branch was here already, Ducter's own and empty (a start that failed): it begins again
+   * at today's base. Only a new task's plan says so; checked once more as it is made.
+   */
+  renew?: true;
   /** D514: added back after its copy was tidied: a branch deleted here since but still on origin comes from there. */
   again?: boolean;
   /**
@@ -208,12 +213,33 @@ export class DucterDataError extends Error {
  * branch when no base was named.
  */
 export async function withOwnCopy<P extends Place | undefined>(place: P, own: (address: string) => Promise<{ path: string; defaultBranch?: string } | undefined>): Promise<P> {
-  if (place?.kind !== "repo" || !place.clone || existsSync(resolve(expandHome(place.repoPath)))) return place;
+  if (place?.kind !== "repo" || !place.clone || (place.worktree && existsSync(expandHome(place.worktree))) || (await isCopyOf(resolve(expandHome(place.repoPath)), place.clone))) return place;
   const c = await own(place.clone).catch(() => undefined);
   if (!c) return place;
   const { clone: _c, ...rest } = place;
   const baseBranch = place.baseBranch ?? c.defaultBranch;
   return { ...rest, repoPath: c.path, ...(baseBranch ? { baseBranch } : {}) } as P;
+}
+
+/** Whether the folder is a copy of that repository, by the origin written in it. */
+async function isCopyOf(repoPath: string, address: string): Promise<boolean> {
+  if (!existsSync(repoPath)) return false;
+  const url = await git(repoPath, ["config", "--get", "remote.origin.url"]);
+  return url.ok && remoteKey(url.out) === remoteKey(address);
+}
+
+/**
+ * D395, D1127: where the repository of a place that says "clone it" is on this computer: the folder
+ * it names when that is a copy of it, else the one the clone makes (or made). A folder of the same
+ * name holding another repository is never it.
+ */
+async function cloneSpot(p: { repoPath: string; clone?: string; worktree?: string }, dataDir: string): Promise<string> {
+  const at = resolve(expandHome(p.repoPath));
+  // A working copy already made belongs to its repository, whatever that one's origin says by now.
+  if (!p.clone || (existsSync(at) && p.worktree && existsSync(expandHome(p.worktree))) || (await isCopyOf(at, p.clone))) return at;
+  const target = cloneTarget(p.clone, { dataDir });
+  if (!target && existsSync(at)) throw new PlaceError("clone_failed", at, `couldn't clone ${p.clone}: ${at} holds another repository`);
+  return target ?? at;
 }
 
 /** Decide paths and names without touching the disk (used for task_open). */
@@ -229,8 +255,7 @@ export async function planPlace(place: Place | undefined, taskId: string, title:
     }
     case "repo": {
       // D395: cloned here first: the folder the clone makes (or this computer's copy already there).
-      const target = p.clone && !existsSync(resolve(expandHome(p.repoPath))) ? cloneTarget(p.clone, { dataDir }) : undefined;
-      const repoPath = target ?? resolve(expandHome(p.repoPath));
+      const repoPath = await cloneSpot(p, dataDir);
       if (isDucterData(repoPath, dataDir)) throw new DucterDataError(repoPath);
       // Whether Open draft PR can work at all (fresh-user QA: offered on a repo with no origin).
       const hasRemote = existsSync(repoPath) ? { hasRemote: (await git(repoPath, ["remote", "get-url", "origin"])).ok } : {};
@@ -249,10 +274,11 @@ export async function planPlace(place: Place | undefined, taskId: string, title:
       // one that reaches here unnamed gets the ASCII fallback, never the title's own script.
       const want = p.branch ?? fallbackBranch(taskId);
       const branch = existsSync(repoPath) ? await freeBranch(repoPath, want, baseBranch) : want;
+      const renew = existsSync(repoPath) && (await emptyOwn(repoPath, branch, baseBranch));
       void title;
       const folder = ducterFolder({ dataDir }).path;
       const worktree = worktreeFor(dataDir, repoPath, branch, folder);
-      return { place: { ...p, repoPath, worktree, branch, baseBranch, ...hasRemote }, cwd: worktree, dataDir, folder, ...(p.clone && !existsSync(repoPath) ? { clone: { address: p.clone, dataDir } } : {}) };
+      return { place: { ...p, repoPath, worktree, branch, baseBranch, ...hasRemote }, cwd: worktree, dataDir, folder, ...(renew ? { renew } : {}), ...(p.clone && !existsSync(repoPath) ? { clone: { address: p.clone, dataDir } } : {}) };
     }
     case "browser":
       // The browser itself is a sidecar (browser.ts); the task also gets a scratch dir.
@@ -271,11 +297,10 @@ export async function planMove(place: Place, taskId: string, title: string, data
   if (place.kind !== "repo" || !place.branch) return { ...(await planPlace(place, taskId, title, dataDir)), fetch: true };
   const p = place;
   const branch = p.branch!;
-  const target = p.clone && !existsSync(resolve(expandHome(p.repoPath))) ? cloneTarget(p.clone, { dataDir }) : undefined;
-  const repoPath = target ?? resolve(expandHome(p.repoPath));
+  const repoPath = await cloneSpot(p, dataDir);
   if (isDucterData(repoPath, dataDir)) throw new DucterDataError(repoPath);
   const folder = ducterFolder({ dataDir }).path;
-  if (target && !existsSync(repoPath)) {
+  if (p.clone && !existsSync(repoPath)) {
     const worktree = worktreeFor(dataDir, repoPath, branch, folder);
     return { place: { ...p, repoPath, worktree, branch }, cwd: worktree, dataDir, folder, fetch: true, clone: { address: p.clone!, dataDir } };
   }
@@ -321,21 +346,30 @@ async function catchUp(repoPath: string, branch: string, worktree: string | unde
   if (!ff.ok) throw new Error(`couldn't bring ${branch} up to origin's ${theirs.out.slice(0, 7)}: ${ff.err.split("\n")[0]}`);
 }
 
+/** A branch of Ducter's own that was never pushed and has no commit past its base. */
+async function emptyOwn(repoPath: string, branch: string, base?: string): Promise<boolean> {
+  const has = async (ref: string) => (await git(repoPath, ["rev-parse", "--verify", "--quiet", ref])).ok;
+  if (!branch.startsWith("ducter/") || !(await has(`refs/heads/${branch}`)) || (await has(`refs/remotes/origin/${branch}`))) return false;
+  // It may have started from origin's base, ahead of the local one.
+  const origins = base && (await has(`refs/remotes/origin/${base}`)) ? [`refs/remotes/origin/${base}`] : [];
+  const ahead = await git(repoPath, ["rev-list", "--count", `refs/heads/${branch}`, "--not", base ?? "HEAD", ...origins]);
+  return ahead.ok && ahead.out === "0";
+}
+
 /**
- * D415: the branch a new task gets. Free: used as is. Already there but carrying nothing (no commit
- * past its base, checked out nowhere: what a start that failed left behind): used again. Taken
- * (checked out in a worktree, or with work on it): the next free `-2`, `-3`, never someone else's.
+ * D415: the branch a new task gets. Free: used as is. Already there but Ducter's own, never pushed
+ * and carrying nothing (what a start that failed left behind): used again, from today's base
+ * (`renew`, D1127). Any other name already there (checked out, with work on it, the person's own):
+ * the next free `-2`, `-3`, never someone else's; one that is exactly at the start point is used.
  */
 export async function freeBranch(repoPath: string, want: string, base?: string): Promise<string> {
   const list = await git(repoPath, ["worktree", "list", "--porcelain"]);
   const out = new Set(list.ok ? [...list.out.matchAll(/^branch refs\/heads\/(.+)$/gm)].map((m) => m[1]!) : []);
   const usable = async (b: string) => {
     if (out.has(b) || plannedBranches.has(`${repoPath}|${b}`)) return false;
-    if (!(await git(repoPath, ["rev-parse", "--verify", "--quiet", `refs/heads/${b}`])).ok) return true;
-    // D1127: it may have started from origin's base, ahead of the local one.
-    const origins = base && (await git(repoPath, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}`])).ok ? [`refs/remotes/origin/${base}`] : [];
-    const ahead = await git(repoPath, ["rev-list", "--count", `refs/heads/${b}`, "--not", base ?? "HEAD", ...origins]);
-    return ahead.ok && ahead.out === "0";
+    const at = await git(repoPath, ["rev-parse", "--verify", "--quiet", `refs/heads/${b}`]);
+    if (!at.ok || (await emptyOwn(repoPath, b, base))) return true;
+    return at.out === (await startPoint(repoPath, base))?.sha;
   };
   let name = want;
   for (let n = 2; !(await usable(name)) && n < 100; n++) name = `${want}-${n}`;
@@ -467,6 +501,7 @@ async function provisionNow(r: ResolvedPlace, going: () => void): Promise<Provis
     // D395: no computer had it: cloned here first, into the Ducter folder, with this computer's own git.
     // D1126: a reconnect sends the place alone; the place itself says it is a clone.
     const clone = r.clone ?? (p.clone && r.dataDir ? { address: p.clone, dataDir: r.dataDir } : undefined);
+    if (r.clone && existsSync(p.repoPath) && !(await isCopyOf(p.repoPath, r.clone.address))) throw new PlaceError("clone_failed", p.repoPath, `couldn't clone ${r.clone.address}: ${p.repoPath} holds another repository now`);
     if (clone && !existsSync(p.repoPath)) {
       const c = await cloneRepo(clone.address, { dataDir: clone.dataDir, onProgress: going });
       if (!c.ok) throw new PlaceError("clone_failed", p.repoPath, `couldn't clone ${clone.address}: ${c.message}`);
@@ -486,14 +521,17 @@ async function provisionNow(r: ResolvedPlace, going: () => void): Promise<Provis
     let last = "";
     let ready = "";
     for (let attempt = 0; attempt < LOCK_TRIES; attempt++) {
-      const branchExists = p.branch ? (await git(p.repoPath, ["rev-parse", "--verify", "--quiet", `refs/heads/${p.branch}`])).ok : false;
+      // An empty branch a failed start left begins again at the start point (-B, which git refuses for
+      // a branch checked out anywhere). One that got work since the plan is left alone: -b fails on it.
+      const again = !!r.renew && !!p.branch && (await emptyOwn(p.repoPath, p.branch, p.baseBranch));
+      const branchExists = !r.renew && p.branch ? (await git(p.repoPath, ["rev-parse", "--verify", "--quiet", `refs/heads/${p.branch}`])).ok : false;
       // D514: a tidied task's branch, gone here but pushed: its work is on origin, never a fresh branch off the base.
       const pushed = !branchExists && r.again && p.branch ? (await git(p.repoPath, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${p.branch}`])).ok : false;
       // D1127: new work starts from the newer of the local base and origin's.
       const start = branchExists || pushed ? undefined : await startPoint(p.repoPath, p.baseBranch);
       const args = branchExists
         ? ["worktree", "add", r.cwd, p.branch!]
-        : ["worktree", "add", r.cwd, "-b", p.branch!, ...(pushed ? [`origin/${p.branch}`] : start && !start.said ? ["--no-track", start.sha] : [p.baseBranch ?? "HEAD"])];
+        : ["worktree", "add", r.cwd, again ? "-B" : "-b", p.branch!, ...(pushed ? [`origin/${p.branch}`] : start && !start.said ? ["--no-track", start.sha] : [p.baseBranch ?? "HEAD"])];
       const from = branchExists ? `refs/heads/${p.branch}` : pushed ? `origin/${p.branch}` : start?.sha;
       if (from && from !== ready) {
         const got = await bringIn(p.repoPath, from, { onProgress: going });

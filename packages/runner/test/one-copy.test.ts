@@ -162,3 +162,68 @@ test("asked to clone what it has, a computer uses its own copy, from the project
   expect(readFileSync(join(r.result.cwd, "app.txt"), "utf8")).toBe("one");
   expect(existsSync(join(dir, "ducter", "projects", "mem"))).toBe(false);
 });
+
+test("a start again whose branch an earlier failed start left empty at an old commit: from today's base", async () => {
+  const c = copy("c");
+  g(c, "branch", "ducter/look");
+  commit(server, "app.txt", "two");
+  g(c, "fetch", "-q");
+  const r = await make(c, { branch: "ducter/look" });
+  expect((r.place as { branch?: string }).branch).toBe("ducter/look");
+  expect(read(r)).toBe("two");
+});
+
+test("a branch that isn't Ducter's, carries work, was pushed or is checked out stays; the new work takes a free name", async () => {
+  const c = copy("c");
+  const old = g(c, "rev-parse", "HEAD");
+  for (const b of ["theirs", "ducter/pushed", "ducter/open", "ducter/work"]) g(c, "branch", b);
+  g(c, "update-ref", "refs/remotes/origin/ducter/pushed", old);
+  g(c, "worktree", "add", "-q", join(dir, "open"), "ducter/open");
+  g(c, "worktree", "add", "-q", join(dir, "work"), "ducter/work");
+  const mine = commit(join(dir, "work"), "mine.txt", "work");
+  g(c, "worktree", "remove", join(dir, "work"));
+  commit(server, "app.txt", "two");
+  g(c, "fetch", "-q");
+  for (const b of ["theirs", "ducter/pushed", "ducter/open", "ducter/work"]) {
+    const r = await make(c, { branch: b }, b);
+    expect((r.place as { branch?: string }).branch).toBe(`${b}-2`);
+    expect(read(r)).toBe("two");
+    expect(g(c, "rev-parse", b)).toBe(b === "ducter/work" ? mine : old);
+  }
+});
+
+test("work that lands on the branch between the plan and the start is never moved or built on", async () => {
+  const c = copy("c");
+  g(c, "branch", "ducter/look");
+  commit(server, "app.txt", "two");
+  g(c, "fetch", "-q");
+  const r = await planPlace({ kind: "repo", repoPath: c, branch: "ducter/look" }, "t1", "Look", join(dir, "data"));
+  g(c, "worktree", "add", "-q", join(dir, "work"), "ducter/look");
+  const mine = commit(join(dir, "work"), "mine.txt", "work");
+  g(c, "worktree", "remove", join(dir, "work"));
+  const err = await provisionPlace(r).then(() => undefined, (e: Error) => e);
+  expect(startProblem(err?.message ?? "")).toMatchObject({ copy: true });
+  expect(g(c, "rev-parse", "ducter/look")).toBe(mine);
+  expect((await make(c, { branch: "ducter/look" })).place).toMatchObject({ branch: "ducter/look-2" });
+});
+
+test("projects/<name> that holds another repository of the same name is never the clone's", async () => {
+  const other = copy(".ducter/ducter/projects/mem");
+  g(other, "remote", "set-url", "origin", "https://github.com/someone-else/mem.git");
+  const before = g(other, "for-each-ref");
+  const w = worker();
+  const place = { kind: "repo", repoPath: other, clone: "nowledge-co/mem", baseBranch: "main" };
+  const r = await w.ask(1, "plan", { place, taskId: "t1", title: "Look" });
+  expect(r.result.place.repoPath).toBe(`${other}-2`);
+  expect(r.result.clone).toMatchObject({ address: "nowledge-co/mem" });
+  const moved = await w.ask(2, "plan", { place: { ...place, branch: "ducter/look" }, taskId: "t2", title: "Look", move: {} });
+  expect(moved.result.place.repoPath).toBe(`${other}-2`);
+  // The person's own copy elsewhere still comes before any download.
+  const mine = named(copy("dev/mem"));
+  expect((await worker().ask(3, "plan", { place, taskId: "t3", title: "Look" })).result.place.repoPath).toBe(mine);
+  // Taken by the other repository after the plan: said, not used.
+  g(dir, "clone", "-q", other, `${other}-2`);
+  g(`${other}-2`, "remote", "set-url", "origin", "https://github.com/someone-else/mem.git");
+  expect(await w.ask(4, "provision", { resolved: r.result })).toMatchObject({ ok: false });
+  expect(g(other, "for-each-ref")).toBe(before);
+});
