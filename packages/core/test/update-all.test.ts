@@ -4,8 +4,9 @@
 // picked up again by a restarted home, 停止剩下的, and the night. A fake world of devices stands in
 // for the devices frame; fake single-update starters record what was asked and when. No network.
 import { afterEach, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import type { DeviceHarness, DeviceView, UpdateAllItem } from "@ducter/protocol";
-import { createUpdateAll, offerFrom, readPlanFile, type UpdateAll } from "../src/update-all.ts";
+import { AGENT_WAIT_MAX_MS, createUpdateAll, offerFrom, readPlanFile, type UpdateAll } from "../src/update-all.ts";
 import { openLog } from "../src/log.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -100,6 +101,134 @@ function world(devs: DeviceView[], o: { dir?: string; busy?: Record<string, numb
 }
 
 const states = (ua: UpdateAll) => Object.fromEntries(ua.plan()!.items.map((i: UpdateAllItem) => [i.key, i.state]));
+
+async function outdatedBatch() {
+  const home = device("local", { home: true, version: "0.1.242", latest: "0.1.250", how: "app", fromHere: true, harnesses: [agent("pi", "1.5.0", "1.5.1")] });
+  home.name = "home-mac";
+  const worker = device("worker-a", { version: "0.1.244", latest: "0.1.250" });
+  const other = device("worker-b", { version: "0.1.250", latest: "0.1.250", harnesses: [agent("pi", "1.5.0", "1.5.1")] });
+  const worldState = world([home, worker, other], { busy: { "local:pi": 1 } });
+  worldState.answers["agent:worker-b:pi"] = { ok: false, reason: "failed" };
+  const batch = worldState.make();
+  await batch.start();
+  await batch.step();
+  home.update = { ...home.update!, phase: "failed", reason: "app_closed", rolledBack: false };
+  await batch.step();
+  expect(states(batch)).toEqual({ "ducter:local": "failed", "ducter:worker-a": "skipped", "agent:local:pi": "waiting", "agent:worker-b:pi": "failed" });
+  expect(batch.plan()!.items[1]).toMatchObject({ reason: "home", from: "0.1.244", to: "0.1.250" });
+  worldState.clock.t++;
+  home.update.latest = "0.1.264";
+  worker.update!.latest = "0.1.264";
+  worldState.ducterOn("worker-a", "0.1.264");
+  return { ...worldState, batch, worker };
+}
+
+test("#880: a newer release offers a fresh batch without rewriting the old plan on read", async () => {
+  const { batch, devs, dir, worker } = await outdatedBatch();
+  const before = readFileSync(`${dir}/updates/update-all.json`, "utf8");
+  const frame = batch.view(devs);
+  expect(frame.plan?.supersededBy).toBe("0.1.264");
+  expect(frame.plan?.items[0]).toMatchObject({ state: "failed", reason: "app_closed" });
+  expect(frame.plan?.items[1]).toMatchObject({ state: "done", from: "0.1.264", to: "0.1.264" });
+  expect(frame.plan?.items[1]?.reason).toBeUndefined();
+  expect(frame.plan?.items[2]).toMatchObject({ state: "waiting", busy: 1 });
+  expect(frame.offer[0]).toMatchObject({ key: "ducter:local", to: "0.1.264" });
+  delete worker.update;
+  worker.version = "0.1.250";
+  expect(batch.view(devs).plan?.items[1]).toMatchObject({ state: "done", from: "0.1.250", to: "0.1.250" });
+  expect(batch.plan()).toEqual(JSON.parse(before));
+  expect(readFileSync(`${dir}/updates/update-all.json`, "utf8")).toBe(before);
+  await batch.step();
+  const saved = readPlanFile(dir)!;
+  expect(saved.supersededBy).toBeUndefined();
+  expect(saved.items[1]).toMatchObject({ state: "skipped", reason: "home", from: "0.1.244", to: "0.1.250" });
+});
+
+test("#880: dismissing an idle outdated batch works without view() and survives a restart", async () => {
+  const { batch, devs, dir, make, calls } = await outdatedBatch();
+  expect(batch.dismiss()).toBe(true);
+  expect(batch.view(devs).plan).toBeUndefined();
+  expect(readPlanFile(dir)?.finishedAt).toBeDefined();
+  batch.stop_();
+  const reloaded = make();
+  await reloaded.step();
+  expect(reloaded.view(devs).plan).toBeUndefined();
+  expect(reloaded.view(devs).offer[0]?.to).toBe("0.1.264");
+  expect(calls).toEqual(["ducter:local", "agent:worker-b:pi"]);
+});
+
+test("#880: start replaces an idle outdated batch directly and dispatches only the new target", async () => {
+  const { batch, dir, calls } = await outdatedBatch();
+  const prior = batch.plan()!.id;
+  expect(await batch.start()).toMatchObject({ ok: true });
+  await batch.step();
+  expect(readPlanFile(dir)?.id).not.toBe(prior);
+  expect(batch.plan()?.items[0]).toMatchObject({ state: "running", to: "0.1.264" });
+  expect(calls).toEqual(["ducter:local", "agent:worker-b:pi", "ducter:local"]);
+});
+
+test("#880: an old step awaiting devices cannot dispatch work after the plan is replaced", async () => {
+  const { batch, make, devs, dir, busy, calls } = await outdatedBatch();
+  batch.stop_();
+  const pending = Promise.withResolvers<DeviceView[]>();
+  let first = true;
+  const reloaded = make({ devices: async () => {
+    if (!first) return devs;
+    first = false;
+    return pending.promise;
+  } });
+  const stepping = reloaded.step();
+  expect(await reloaded.start()).toMatchObject({ ok: true });
+  busy["local:pi"] = 0;
+  pending.resolve(devs);
+  await stepping;
+  expect(calls).not.toContain("agent:local:pi");
+  expect(readPlanFile(dir)?.items[0]).toMatchObject({ state: "running", to: "0.1.264" });
+});
+
+test("#880: busy agents wait for a full day, then finish as stale without starting; idle agents still update", async () => {
+  const { batch, clock, busy, calls, dir } = await outdatedBatch();
+  const since = Date.parse(batch.plan()!.items[2]!.at);
+  expect(AGENT_WAIT_MAX_MS).toBe(24 * 60 * 60_000);
+  clock.t = since + AGENT_WAIT_MAX_MS - 1;
+  await batch.step();
+  expect(batch.plan()?.items[2]).toMatchObject({ state: "waiting", busy: 1 });
+  clock.t++;
+  await batch.step();
+  const saved = readPlanFile(dir)!;
+  expect(saved.finishedAt).toBeDefined();
+  expect(saved.items[2]).toMatchObject({ state: "skipped", reason: "stale" });
+  expect(saved.items[2]?.busy).toBeUndefined();
+  expect(calls).not.toContain("agent:local:pi");
+
+  const idle = await outdatedBatch();
+  idle.clock.t = Date.parse(idle.batch.plan()!.items[2]!.at) + AGENT_WAIT_MAX_MS + 1;
+  idle.busy["local:pi"] = 0;
+  await idle.batch.step();
+  expect(idle.calls).toContain("agent:local:pi");
+});
+
+test("#880: a newer release cannot replace a download or erase a rollback still below target", async () => {
+  const home = device("local", { home: true, version: "0.0.29", latest: "0.0.31", harnesses: [agent("pi", "1.5.0", "1.5.1")] });
+  const { make, devs, ducterFailed, ducterOn } = world([home], { busy: { "local:pi": 1 } });
+  const batch = make();
+  await batch.start();
+  await batch.step();
+  home.update!.latest = "0.0.32";
+  await batch.step();
+  const frame = batch.view(devs);
+  expect(frame.plan?.supersededBy).toBeUndefined();
+  expect(frame.offer).toEqual([]);
+  expect(batch.dismiss()).toBe(false);
+  expect(await batch.start()).toEqual({ ok: false, reason: "running" });
+  expect(batch.plan()?.items[0]).toMatchObject({ state: "running", phase: "downloading", to: "0.0.31" });
+  ducterFailed("local", "health");
+  await batch.step();
+  expect(batch.view(devs).plan?.items[0]).toMatchObject({ state: "failed", from: "0.0.29", to: "0.0.31", rolledBack: true });
+  ducterOn("local", "0.0.30");
+  expect(batch.view(devs).plan?.items[0]).toMatchObject({ state: "failed", from: "0.0.30", to: "0.0.31" });
+  expect(batch.view(devs).plan?.items[0]?.rolledBack).toBeUndefined();
+});
 
 test("the offer is in the one safe order: the home, the other computers, then each computer's agents; what can't take part says why", () => {
   const devs = [

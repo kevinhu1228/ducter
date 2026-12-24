@@ -3896,12 +3896,13 @@ type UpdateAllNotNow struct {
 
 // UpdateAllPlan is the plan under way, or the last one while it's shown.
 type UpdateAllPlan struct {
-	ID         string          `json:"id"`
-	By         string          `json:"by"`
-	StartedAt  string          `json:"startedAt"`
-	FinishedAt string          `json:"finishedAt,omitempty"`
-	Stopped    bool            `json:"stopped,omitempty"`
-	Items      []UpdateAllItem `json:"items"`
+	ID           string          `json:"id"`
+	By           string          `json:"by"`
+	StartedAt    string          `json:"startedAt"`
+	FinishedAt   string          `json:"finishedAt,omitempty"`
+	SupersededBy string          `json:"supersededBy,omitempty"`
+	Stopped      bool            `json:"stopped,omitempty"`
+	Items        []UpdateAllItem `json:"items"`
 }
 
 // UpdateAllView is the devices frame's Update all (D224).

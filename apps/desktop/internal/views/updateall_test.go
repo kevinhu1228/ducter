@@ -153,6 +153,48 @@ func TestUpdateAllRunningAndFinished(t *testing.T) {
 	}
 }
 
+func TestUpdateAllSuperseded(t *testing.T) {
+	items := uaItems()
+	items[0].State = "failed"
+	items[1].State, items[1].From, items[1].To = "done", "0.1.264", "0.1.264"
+	items[2].State, items[2].Busy = "waiting", 1
+	items[3].State, items[3].Reason = "skipped", "stale"
+	plan := &protocol.UpdateAllPlan{ID: "old", Items: items, SupersededBy: "0.1.264"}
+	offer := uaItems()[:1]
+	offer[0].To = plan.SupersededBy
+	view := &protocol.UpdateAllView{Plan: plan, Offer: offer}
+	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		app, tester, sent := uaApp(t, lang, view, false)
+		title, stale := "这次更新已过期（已有新版本 0.1.264）", "等太久了，未更新"
+		dismiss, latest := "完成", "更新到最新版"
+		if lang == i18n.EN {
+			title, stale = "This update is outdated (0.1.264 is out)", "Waited too long; not updated"
+			dismiss, latest = "Done", "Update to latest"
+		}
+		if !hasText(tester, title) || !hasText(tester, stale) || hasText(tester, app.L.T("upall.stop")) {
+			t.Fatalf("unexpected outdated banner: %q", tester.Texts())
+		}
+		if got := app.updAllVersions(&items[1]); got != "0.1.264" {
+			t.Fatalf("worker version %q", got)
+		}
+		for _, label := range []string{latest, dismiss} {
+			if err := tester.Click(label); err != nil {
+				t.Fatal(err)
+			}
+			last := (*sent)[len(*sent)-1]
+			if req, ok := last.(protocol.UpdateAllReq); !ok || req.T != "update_all" || req.Stop || req.Dismiss != (label == dismiss) {
+				t.Fatalf("%s sent %#v", label, last)
+			}
+		}
+	}
+	items[0].State = "running"
+	plan.SupersededBy = ""
+	_, tester, _ := uaApp(t, i18n.ZH, view, false)
+	if hasText(tester, "更新到最新版") || hasText(tester, "完成") || !hasText(tester, "停止剩下的") {
+		t.Fatalf("a running step must block replacement: %q", tester.Texts())
+	}
+}
+
 func TestUpdateAllHiddenWithNothing(t *testing.T) {
 	_, tt, _ := uaApp(t, i18n.ZH, &protocol.UpdateAllView{}, false)
 	if hasText(tt, "全部更新") || hasText(tt, "正在全部更新") {
@@ -188,6 +230,11 @@ func TestUpdateAllOwnAppStep(t *testing.T) {
 		t.Fatal("restarted while the home's step runs")
 	}
 	items[0].State, items[1].State = "done", "done"
+	app.Receive(protocol.ServerFrame{T: "devices", Devices: uaDevices(), UpdateAll: &protocol.UpdateAllView{Plan: &protocol.UpdateAllPlan{ID: "ua-1", By: "user", Items: items, SupersededBy: "0.0.32"}}})
+	app.restartForPlan()
+	if restarted != 0 {
+		t.Fatal("restarted for an outdated batch")
+	}
 	app.Receive(protocol.ServerFrame{T: "devices", Devices: uaDevices(), UpdateAll: &protocol.UpdateAllView{Plan: &protocol.UpdateAllPlan{ID: "ua-1", By: "user", Items: items}}})
 	app.Receive(protocol.ServerFrame{T: "devices", Devices: uaDevices(), UpdateAll: &protocol.UpdateAllView{Plan: &protocol.UpdateAllPlan{ID: "ua-1", By: "user", Items: items}}})
 	if restarted != 1 {

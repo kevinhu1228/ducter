@@ -3755,7 +3755,7 @@ export interface UpdateAllItem extends AgentProgress {
   wait?: "ducter" | "reconnect";
   /** D227: the step was cut off once (its computer's Ducter restarted) and was started again. */
   retried?: boolean;
-  reason?: string; // an UpdateReason or AgentReason, or home / offline / stopped / no_answer / interrupted
+  reason?: string; // an UpdateReason or AgentReason, or home / offline / stopped / stale / no_answer / interrupted
   detail?: string;
   rolledBack?: boolean;
   at: string; // ISO, when state was entered
@@ -3775,6 +3775,7 @@ export interface UpdateAllPlan {
   by: UpdateAllBy;
   startedAt: string;
   finishedAt?: string;
+  supersededBy?: string;
   stopped?: boolean;
   items: UpdateAllItem[];
 }
