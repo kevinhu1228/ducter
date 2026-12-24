@@ -68,6 +68,10 @@ export interface StandingStore {
   coversWrite(connectionId: string, action: string, account?: string): StandingView | undefined;
   /** D774 (#353): kept by a tap on a connection write's Always do this (by "tap", the label as its text). */
   tapWrite(conn: ConnGo, at: string, label: string): StandingView | undefined;
+  /** D1120: this Auto's reviewed PRs in these repositories (owner/repo) may leave draft without asking. */
+  keepReady(a: { keepId: string; keepTitle: string; repos: string[]; quote: string; at: string; seq?: number }): StandingView | undefined;
+  /** D1120: the kept words for this Auto, and for one repository of it. */
+  readyGoes(keepId: string): StandingView[];
   /** 收回 / Take back, by id. */
   revoke(id: string): boolean;
   /**
@@ -93,6 +97,9 @@ interface File {
   /** D596: one-time notes already given (key → ISO time). */
   told?: Record<string, string>;
 }
+
+/** D1120: a kept pr_ready names one Auto and whole repositories; anything wider is not one. */
+const goodReady = (x: StandingView) => x.action === "pr_ready" && typeof x.keepId === "string" && !!x.keepId && !x.taskId && Array.isArray(x.orgs) && x.orgs.length > 0 && x.orgs.every((r) => /^[\w.-]+\/[\w.-]+$/.test(r));
 
 export function openStanding(o: {
   log?: LogStore;
@@ -120,7 +127,7 @@ export function openStanding(o: {
       const raw = JSON.parse(readFileSync(path, "utf8"));
       st = {
         items: Array.isArray(raw?.items)
-          ? raw.items.filter((x: StandingView) => x && typeof x.id === "string" && STANDING_ACTIONS.includes(x.action) && typeof x.text === "string" && (x.action !== "connection_write" || (typeof x.conn?.connectionId === "string" && typeof x.conn?.action === "string")))
+          ? raw.items.filter((x: StandingView) => x && typeof x.id === "string" && (STANDING_ACTIONS.includes(x.action) || goodReady(x)) && typeof x.text === "string" && (x.action !== "connection_write" || (typeof x.conn?.connectionId === "string" && typeof x.conn?.action === "string")))
           : [],
         heard: raw?.heard && typeof raw.heard === "object" ? raw.heard : {},
         ...(raw?.told && typeof raw.told === "object" ? { told: raw.told } : {}),
@@ -154,16 +161,16 @@ export function openStanding(o: {
     allows(action, ref) {
       const owner = ownerOf(ref);
       const repo = ref.split("#")[0]!.toLowerCase();
-      return st.items.find((s) => s.action === action && !s.taskId && (!s.orgs?.length || s.orgs.includes(owner) || s.orgs.includes(repo)));
+      return st.items.find((s) => s.action === action && !s.taskId && !s.keepId && (!s.orgs?.length || s.orgs.includes(owner) || s.orgs.includes(repo)));
     },
     covers(action, at) {
       const owner = at.owner?.toLowerCase();
       const repo = at.repo?.toLowerCase();
       // D596: a go for opening the PR covers pushing its branch.
-      const fits = (s: StandingView) => s.action === action || !!STANDING_COVERS[s.action]?.includes(action);
+      const fits = (s: StandingView) => !s.keepId && (s.action === action || !!STANDING_COVERS[s.action]?.includes(action));
       const holds = (s: StandingView) => !s.orgs?.length || s.orgs.some((x) => (x.includes("/") ? !!repo && x === repo : !!owner && x === owner));
       const mine = st.items.find((s) => fits(s) && s.taskId === at.taskId && live(s));
-      return mine ?? st.items.find((s) => s.action === action && !s.taskId && holds(s)) ?? st.items.find((s) => fits(s) && !s.taskId && holds(s));
+      return mine ?? st.items.find((s) => s.action === action && !s.taskId && !s.keepId && holds(s)) ?? st.items.find((s) => fits(s) && !s.taskId && holds(s));
     },
     coversWrite(connectionId, action, account) {
       return st.items.find((s) => s.action === "connection_write" && s.conn?.connectionId === connectionId && s.conn.action === action && (!s.conn.account || s.conn.account === account));
@@ -292,6 +299,15 @@ export function openStanding(o: {
       if (n) changed();
       return n;
     },
+    keepReady(a) {
+      const had = st.items.find((x) => x.action === "pr_ready" && x.keepId === a.keepId);
+      const kept: StandingView = { id: had?.id ?? `st_${randomBytes(5).toString("hex")}`, action: "pr_ready", keepId: a.keepId, keepTitle: a.keepTitle.slice(0, 80), orgs: [...new Set([...(had?.orgs ?? []), ...a.repos.map((r) => r.toLowerCase())])], text: a.quote, createdAt: a.at, ...(a.seq !== undefined ? { seq: a.seq } : {}) };
+      if (!goodReady(kept)) return undefined;
+      st.items = [...st.items.filter((x) => x.id !== kept.id), kept];
+      changed();
+      return kept;
+    },
+    readyGoes: (keepId) => st.items.filter((x) => goodReady(x) && x.keepId === keepId),
     revoke(id) {
       const n = st.items.length;
       st.items = st.items.filter((x) => x.id !== id);

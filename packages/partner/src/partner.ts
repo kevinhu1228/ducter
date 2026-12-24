@@ -5473,9 +5473,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         type: "object",
         properties: {
           do: { type: "string", enum: ["keep", "take_back", "answer", "never"] },
-          action: { type: "string", enum: [...STANDING_ACTIONS], description: "pr_review: post PR reviews; issue_comment: comment on issues handed over; ci_rerun: rerun a task's PR checks (/test); pr_comment: comment on its PR; branch_push: push its own branch; pr_open: verified dev work pushed, its PR opened and handed to their helper or a person; connection_write: one connection action (pass connection and write)" },
+          action: { type: "string", enum: [...STANDING_ACTIONS, "pr_ready"], description: "pr_ready: one Auto's reviewed PRs leave draft (pass keep and owner/repo); pr_review: post PR reviews; issue_comment: comment on issues handed over; ci_rerun: rerun a task's PR checks (/test); pr_comment: comment on its PR; branch_push: push its own branch; pr_open: verified dev work pushed, its PR opened and handed to their helper or a person; connection_write: one connection action (pass connection and write)" },
           owners: { type: "array", items: { type: "string" }, description: "GitHub owners or owner/repo, only if named" },
           task: { type: "string", description: "Only this task's id, when said about one task" },
+          keep: { type: "string", description: "pr_ready: the Auto's id" },
           ask: { type: "string", description: "answer: the ask's id (ask d_…)" },
           said: { type: "string", description: "Their own words, copied exactly (answer: when no go is kept yet)" },
           connection: { type: "string", description: "connection_write: the connection" },
@@ -5485,9 +5486,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         },
         required: ["do", "action"],
       },
-      async (args: { do?: unknown; action?: unknown; owners?: unknown; task?: unknown; ask?: unknown; said?: unknown; connection?: unknown; write?: unknown; account?: unknown; undo?: unknown }) => {
+      async (args: { do?: unknown; action?: unknown; owners?: unknown; keep?: unknown; task?: unknown; ask?: unknown; said?: unknown; connection?: unknown; write?: unknown; account?: unknown; undo?: unknown }) => {
         const action = String(args?.action ?? "") as StandingAction;
-        if (!STANDING_ACTIONS.includes(action)) return { ok: false, error: `Only ${STANDING_ACTIONS.join(", ")} can go without asking. Nothing was kept; say plainly what Ducter can't keep yet.` };
+        if (!STANDING_ACTIONS.includes(action) && action !== "pr_ready") return { ok: false, error: `Only ${STANDING_ACTIONS.join(", ")} can go without asking. Nothing was kept; say plainly what Ducter can't keep yet.` };
         const said = typeof args?.said === "string" ? args.said.trim().slice(0, 400) : "";
         const theirs = () => !!said && saidInConversation(said, heardForStanding(turn));
         const notTheirs = { ok: false as const, error: "Those words aren't in what the user said (their messages, card replies, words to a task). Copy their exact words, or don't keep it. Nothing was kept." };
@@ -5500,6 +5501,21 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // whether it can stand (own data, not destructive, not the floor); the model never does.
         if (action === "connection_write") return connectionGo(args, { theirs, notTheirs, quote, at, seq, key });
         if (args?.do === "never") return { ok: false, error: "never is for connection_write only." };
+        // D1120: one Auto's reviewed PRs leave draft: that Auto and whole repositories, nothing wider.
+        if (action === "pr_ready") {
+          if (args?.do === "answer") return { ok: false, error: "Marking a PR ready is the user's own tap, or kept for one Auto (do keep, with keep and owners). Nothing was answered." };
+          if (!theirs()) return notTheirs;
+          const k = core.keeps?.get(String(args?.keep ?? "").trim());
+          if (!k) return { ok: false, error: "Which Auto? Pass keep: its id from keep_list. Nothing was changed." };
+          if (args?.do === "take_back") {
+            const gone = (standingStore.readyGoes?.(k.keepId) ?? []).filter((g) => standingStore.revoke?.(g.id));
+            return { ok: true, note: gone.length ? "Taken back: each PR of this Auto asks before it leaves draft again. Say so in one short line." : "Nothing was standing for that; it already asks each time." };
+          }
+          const repos = Array.isArray(args?.owners) ? args.owners.map((x) => String(x).trim().toLowerCase()) : [];
+          const kept = standingStore.keepReady?.({ keepId: k.keepId, keepTitle: k.title, repos, quote, at, ...(seq !== undefined ? { seq } : {}) });
+          if (!kept) return { ok: false, error: "Name the repositories as owner/repo in owners: it never covers all of an owner. Nothing was kept." };
+          return { ok: true, kept: { action, keep: k.keepId, owners: kept.orgs }, note: `Kept for the Auto "${k.title}" on ${kept.orgs!.join(", ")} (Settings › Partner, Without asking): once another task than the writer has reviewed a PR's present commit and nothing is left to fix, Ducter marks it ready with no card; anything short of that still asks. Merging stays with the repository. Say it back in one short line, no card.` };
+        }
         // D499: a task's ask about a step the person already allowed: Go for them (code checks the rest).
         if (args?.do === "answer") {
           const askId = String(args?.ask ?? "").trim();

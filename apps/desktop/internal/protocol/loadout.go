@@ -210,6 +210,8 @@ type StandingView struct {
 	Orgs      []string `json:"orgs,omitempty"`
 	TaskID    string   `json:"taskId,omitempty"`    // D499: only inside this task
 	TaskTitle string   `json:"taskTitle,omitempty"` // D499: that task's name
+	KeepID    string   `json:"keepId,omitempty"`    // D1120: pr_ready only: the one Auto it covers
+	KeepTitle string   `json:"keepTitle,omitempty"` // D1120: that Auto's name
 	Text      string   `json:"text"`
 	CreatedAt string   `json:"createdAt"`
 	UsedAt    string   `json:"usedAt,omitempty"`

@@ -880,6 +880,8 @@ func (a *App) standingList(c *ui.Context) {
 			x := x
 			where := "" // D424: "PRs that ask for your review" is what the title already means
 			switch {
+			case x.KeepID != "": // D1120: one Auto's reviewed PRs, in these repositories
+				where = a.L.T("standing.where.auto", x.KeepTitle, strings.Join(x.Orgs, sep))
 			case x.TaskID != "": // D499: kept for one task, by its name
 				name := x.TaskTitle
 				if name == "" {

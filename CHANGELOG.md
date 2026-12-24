@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.270 - 2026-12-24
+
+<!-- whats-new
+zh: 说一声，Auto 复审通过的 PR 就直接转为待评审
+en: Say so once, and an Auto's reviewed PRs leave draft without asking
+-->
+
+**Autos**
+- Tell Ducter that one Auto's pull requests in a repository may leave draft once they pass review, and it stops asking you for each one. Another task than the one that wrote the change must have reviewed its latest commit; otherwise it still asks. It never approves or merges. You can take it back in Settings, under Without asking.
+
 ## 0.1.269 - 2026-12-24
 
 <!-- whats-new

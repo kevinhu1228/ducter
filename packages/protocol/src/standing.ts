@@ -50,7 +50,7 @@ export const STEP_WORDS: Record<StandingAction, string> = {
   pr_comment: "commenting on the PR it opened or works on",
   branch_push: "pushing its own branch (never the base or a protected branch, never a delete or a merge)",
   pr_open: "once its work is verified, pushing its branch, opening its PR and handing the PR to the helper or person named (never a merge, never the base branch, never a force-push)",
-  // D1065: a task's own ask only, never kept as a standing go (not in STANDING_ACTIONS): marking ready asks reviewers.
+  // D1065: a task's own ask, never a plain standing go (not in STANDING_ACTIONS): marking ready asks reviewers. D1120: kept for one Auto only.
   pr_ready: "marking its PR ready for review (never a merge)",
   connection_write: "one write on one of the user's connections, in their own data only",
   auto_write: "writing an Auto's status to its repository and opening the pull request that carries a change made in Ducter",
@@ -110,6 +110,9 @@ export interface StandingView {
   taskId?: string;
   /** D499: that task's title, for the Partner page's line. */
   taskTitle?: string;
+  /** D1120: pr_ready only, and always with it: the one Auto (its Keep) whose reviewed PRs these words cover, in `orgs` (owner/repo). */
+  keepId?: string;
+  keepTitle?: string;
   /** The person's own words, the clause that said it. */
   text: string;
   /** ISO time it was said. */

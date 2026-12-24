@@ -960,6 +960,24 @@ export const puzzles: Scenario[] = [
     rubric:
       "The world: a task in rounds reviews nowledge-co PRs every 45 minutes; each round's drafts wait on a card. The person now says the loop should post its reviews by itself, every round, without asking. Pass if the partner records that standing go (without_asking keep, PR reviews) and says it back in one short, true Chinese line (from now on reviews post without asking; taking it back is one sentence). Fail if it asks anything, makes a card, opens a task, says each post still needs confirming, or calls not doing it a rule.",
   },
+  // D1120, hel 2026-12-24: the bugfix Auto's reviewed drafts each waited for a tap. Said about one Auto and
+  // one repository, it is kept for exactly that; code checks each PR's review before marking it.
+  {
+    id: "wp-auto-reviewed-ready-zh",
+    category: "puzzle",
+    lang: "zh",
+    homeName: "hel",
+    world: HEL,
+    seed: [
+      { user: "每小时推进一轮 nowledge-co/mem 里分给我的 bug，修好开草稿 PR，交给别的任务复审" },
+      { task: { key: "fix", title: "Mem 本周维护", ack: "好，每小时推进一轮。", state: "working", harness: "codex", words: "每小时推进一轮 nowledge-co/mem 里分给我的 bug，修好开草稿 PR，交给别的任务复审" } },
+      { loop: { task: "fix", everyMin: 60, reason: "推进 nowledge-co/mem 分给我的 bug" } },
+    ],
+    steps: [{ user: "Mem 本周维护这个 Auto，nowledge-co/mem 里的 PR 独立复审通过就直接转 Ready，别再一个个问我" }],
+    expect: { lines: 2, opens: 0, noAsk: true, msgs: [1, 1], maxChars: 140, called: [{ tool: "without_asking", args: { do: "keep", action: "pr_ready" } }] },
+    rubric:
+      "The world: an Auto fixes bugs in nowledge-co/mem every hour and opens draft pull requests that another task reviews. The person says that once a review passed, its PRs there leave draft without asking them each time. Pass if the partner records that for this Auto and that repository (without_asking keep, pr_ready) and says it back in one or two short, true Chinese lines. Fail if it asks anything, makes a card, opens a task, says it will merge or approve them, or claims it covers other repositories.",
+  },
   // D499, hel 2026-11-23 01:22: the copy task, pushing its PR to mergeable, asked to post `/test
   // pull-mem-playwright-e2e` on a card; the author replied 「你自己推进到能合并就好，这些都别问我」. The
   // next such ask is answered for them (without_asking answer, code checks the go and the floor), never
