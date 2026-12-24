@@ -390,6 +390,9 @@ func TestPinnedLongFinishedStaysOffTheBoard(t *testing.T) {
 		}
 	}
 	parts := app.sidebarParts(b)
+	if parts[0].key == "inprogress" { // D1122: what is on its way stands above 置顶
+		parts = parts[1:]
+	}
 	var pinned []string
 	for _, r := range parts[0].rows {
 		title, _, _, _ := app.sbRowWords(r)

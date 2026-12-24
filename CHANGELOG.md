@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.271 - 2026-12-24
+
+<!-- whats-new
+zh: 概览、列表、专注固定在任务页顶上，进得去也回得来
+en: Overview, List and Focus stay at the top of Tasks, with the way back always there
+-->
+
+**Tasks**
+- Overview, List and Focus now stay in one place at the top of Tasks, on the phone, the web and the Mac, so you can always get into Focus and back out. Focus is there from your first task.
+
 ## 0.1.270 - 2026-12-24
 
 <!-- whats-new

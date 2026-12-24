@@ -141,7 +141,7 @@ when one carries it all); in each, the newest started first, and a step landing 
   request in trouble are never folded. One task alone has no head. Nothing reorders this part.
 - *An Auto:* the items handed to it are rows under its name; its clock rounds are no rows.
 
-The overview leads the same way: its line counts what is on its way (**11 件在路上，3 个待你处理。**), then
+The overview leads the same way: its line counts what is on its way (**11 个在路上，3 个待你处理。**), then
 待你处理, then one 进行中 section in the same order, in place of 在做, 等结果 and 还没完的. On a phone the
 first question is a card and the rest are rows, then the tree, so the first running task is on the first
 screen at 390 by 844. Both clients read one fixture in their tests (`packages/protocol/fixtures/in-progress.json`).
