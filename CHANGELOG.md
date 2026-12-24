@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.275 - 2026-12-24
+
+<!-- whats-new
+zh: 电脑上已有的代码不再重新下载，向下的按钮悬浮着不再顶动对话
+en: Code already on a computer isn't downloaded again
+-->
+
+**Tasks**
+- A computer that already has a repository starts from the copy it has, and downloads only what is missing. Before, a copy that was behind could mean cloning the whole repository again.
+- A slow download is no longer stopped at ten minutes. It stops only when nothing has arrived for five.
+- A repository whose download broke off is never used as if it were whole, and trying again goes to another complete copy on that computer when there is one.
+- When the code can't be downloaded, the task says so and offers another computer that has it.
+
+**Conversation**
+- The button back to the latest message floats over the conversation, on the web, the phone and the Mac. It used to take a strip of its own, so the conversation jumped as it came and went.
+
+**Connection**
+- When the connection drops, the two buttons say what they do: **Retry now** tries the same computer again, and **Connect with a code…** opens the connect page.
+
 ## 0.1.274 - 2026-12-24
 
 <!-- whats-new

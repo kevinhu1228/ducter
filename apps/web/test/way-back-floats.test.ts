@@ -72,12 +72,22 @@ describe.if(!!CHROME)("the way back floats", () => {
           };
           await until((s) => s.room > 150, "nothing to scroll");
           await tab.probe(`(document.querySelector(${JSON.stringify(pane)}).scrollTop = 1e6, 1)`);
-          const end = await until((s) => !s.btn, "the way back at the end");
+          // Measured once the page has stopped changing: the line of what waits comes a moment after
+          // the conversation and takes its own height (CI, 2026-12-24).
+          const steady = async (ok: (s: NonNullable<Seen>) => boolean, what: string) => {
+            let last = await until(ok, what);
+            for (let same = 0, i = 0; same < 12 && i < 200; i++) {
+              await sleep(50);
+              const now = await until(ok, what);
+              same = now.tall === last.tall ? same + 1 : 0;
+              last = now;
+            }
+            return last;
+          };
+          const end = await steady((s) => !s.btn, "the way back at the end");
           await tab.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: phone ? w / 2 : w / 2 + 60, y: 300, deltaX: 0, deltaY: -1500 });
-          const up = await until((s) => !!s.btn, "no way back");
-          await sleep(500); // it has settled in
-          const at = (await read())!;
-          expect({ w, name, tall: up.tall }).toEqual({ w, name, tall: end.tall });
+          const at = await steady((s) => !!s.btn, "no way back"); // it has settled in too
+          expect({ w, name, tall: at.tall }).toEqual({ w, name, tall: end.tall });
           expect(at.btn!.hit).toBe(true);
           expect(Math.abs(at.btn!.mid)).toBeLessThan(2);
           expect(at.btn!.bottom).toBeLessThan(at.bottom);
