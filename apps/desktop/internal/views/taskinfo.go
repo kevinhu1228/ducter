@@ -104,7 +104,11 @@ func (a *App) taskInfo(c *ui.Context, task *store.Task) {
 		if a.compactBar() {
 			cut = 18 // D262: a narrow bar keeps room for the task's name
 		}
-		uiText(c, midCut(label, cut)).Font(t.Mono).FontSize(t.MonoSM).TextColor(fg).SingleLine().AccessHidden(true)
+		// D1121: with the ways of looking in it, a bar under 1280 shows the mark alone (as the web's);
+		// the branch is its tooltip and stands in the panel.
+		if a.columnsOn || a.barW() >= looksRoomy {
+			uiText(c, midCut(label, cut)).Font(t.Mono).FontSize(t.MonoSM).TextColor(fg).SingleLine().AccessHidden(true)
+		}
 		ui.Box(c).Size(10, 10).Shrink(0).Draw(drawCaret(fg)).AccessHidden(true)
 	})
 	if b.Clicked() {

@@ -31360,10 +31360,6 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
   flex: none;
   color: var(--ink-soft);
 }
-/* D1106: 概览 / 列表 / 专注, under Find, the same place beside the board, a task and 专注. */
-.sb-looks .seg button {
-  min-height: 34px;
-}
 /* D1109: the pinned mini apps, above the tasks. */
 .sb-apps {
   display: flex;
@@ -31952,6 +31948,23 @@ button.sb-name:hover {
   .ftab .more-btn, .ftabs .icon-btn.ftab-plus { width: 44px; height: 44px; }
   .ftab .more-menu { margin-right: 0; }
 }
+
+/* ---------- D1121: 概览 列表 专注, one place in every view ---------- */
+/* The whole screen: in the bar's trail, where 任务 stood; its height is the bar's other controls'. */
+.top.crumbs .trail { align-items: center; }
+.top.crumbs .seg button { min-height: 36px; padding: 0 12px; }
+.top.crumbs .here { line-height: 1.4; }
+/* The board's and 专注's own bars are roomy: 对话 stays, so the choice never moves between them. */
+@container bar (max-width: 1220px) {
+  .top.crumbs.of-board .trail > .crumb,
+  .top.crumbs.of-board .trail > .slash,
+  .top.crumbs .trail > .seg + .slash { display: inline-flex; }
+}
+/* A phone, and the pane beside the conversation: a row of its own under the bar, never scrolled away. */
+.looks-row { flex: none; padding: 0 16px 8px; }
+.looks-row .seg button { min-height: 44px; }
+/* While words are typed into a desk's task the row gives them its room; it is back with the keyboard down. */
+html.kb .looks-row.in-task { display: none; }
 
 /* D1099: 专注 / Focus before the first pin; past tasks found under the board's Find. */
 .focus-empty { max-width: 560px; margin: var(--s7) auto 0; padding: 0 var(--s3); }

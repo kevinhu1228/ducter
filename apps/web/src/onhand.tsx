@@ -48,7 +48,7 @@ import { echoes, ensureSteps, firstSentence, lastStepAt, Outcome, outcomeOf, Pee
 import { healthLine, rhythm, RepeatGlyph, reviewLine } from "./past.tsx";
 import { hasPR, PrLine, prFacts, prPhaseWords, prRowOf, prWords } from "./onhand-pr.tsx";
 import { prOf } from "@ducter/protocol/src/pr-state.ts";
-import { FocusEmpty, focusOffered, LookSeg, setLook } from "./focus.tsx";
+import { FocusEmpty, focusOffered, listOffered, setLook } from "./focus.tsx";
 import { looksOf, stepLook, type BoardLook } from "./focus-model.ts";
 import { ListBoard, BoardViews, FilterControl, FilterLine, LIST_FROM, SortControl, ViewsControl, filterCount, listRows, listTasks, needsYou, readMode, taskMatches, truthState, writeMode, type BulkAsk } from "./onhand-list.tsx";
 import { cutAtWord } from "@ducter/protocol";
@@ -1276,7 +1276,7 @@ export function moodOf(n: number[]): "needsyou" | "working" | "waiting" | "done"
 /** The board's head (D287): the partner, its face saying how the whole stands, and its one sentence;
  *  under it the strip of four counts (each one a filter; pressed again, or Esc, lets go), Find from
  *  ten tasks, New task here under a project. */
-function BoardTop({ lens, groups, findable, room, mode, onMode, showMode, full, listOn, shown }: { lens: string; groups: LensGroup[]; findable: boolean; room: Room; mode?: BoardLook; onMode?: (m: BoardLook) => void; showMode?: boolean; full: Task[]; listOn: boolean; shown: Task[] }) {
+function BoardTop({ lens, groups, findable, room, full, listOn, shown }: { lens: string; groups: LensGroup[]; findable: boolean; room: Room; full: Task[]; listOn: boolean; shown: Task[] }) {
   const n = stateCounts(lens);
   L.filter = 0; // D467: no strip, so no filter; Find and the lens narrow
   const g = groups.find((x) => x.key === lens && x.key !== OTHER && x.key !== COMPUTERS);
@@ -1302,7 +1302,7 @@ function BoardTop({ lens, groups, findable, room, mode, onMode, showMode, full, 
           </p>
         </div>
       </div>
-      {(g || findable || listOn || showMode || sourceGroups().length > 0) && (
+      {(g || findable || listOn || full.length >= LIST_FROM || sourceGroups().length > 0) && (
         <div class="strip-row list-toolbar">
           <FilterControl tasks={full} filter={L.tfilter} source={L.source} listMode={listOn} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} />
           <ViewsControl tasks={full} />
@@ -1318,10 +1318,6 @@ function BoardTop({ lens, groups, findable, room, mode, onMode, showMode, full, 
           )}
           <span class="grow" />
           {listOn && <SortControl sort={L.sort} onSort={(x) => ((L.sort = x), A.changed())} />}
-          {/* D662 (private research, 2026-11-27 §3.5): one board, two ways to look: offered from eight tasks on,
-              kept per device, never the default by itself. */}
-          {/* D1106: beside the sidebar the choice stands there, in one place. */}
-          {showMode && mode && onMode && !(room === "full" && !SB.hidden) && <LookSeg value={mode} list={full.length >= LIST_FROM} onPick={onMode} />}
           {findable && <Find />}
         </div>
       )}
@@ -1558,7 +1554,7 @@ function useKeys(room: Room) {
       // ⌘1 in the list comes back to 概览 / Overview; ⌘1 on Overview is the app's own (the
       // conversation). So each key is one step, and the app's ⌘1 / ⌘2 keep their meaning.
       const offered = !!A.listOffered && room === "full";
-      const look = mod && !e.altKey && !e.shiftKey && room === "full" && !rail && (e.code === "Digit1" || e.code === "Digit2") ? stepLook(looksOf(offered, focusOffered()), A.listMode ? "list" : "overview", e.code === "Digit2" ? 1 : -1) : undefined;
+      const look = mod && !e.altKey && !e.shiftKey && room === "full" && !rail && (e.code === "Digit1" || e.code === "Digit2") ? stepLook(looksOf(offered, focusOffered()), A.listMode ? "list" : L.mode === "focus" ? "focus" : "overview", e.code === "Digit2" ? 1 : -1) : undefined;
       if (look) {
         e.preventDefault();
         setLook(look);
@@ -2310,9 +2306,9 @@ export function OnHandList({ room }: { room: Room }) {
 
   // D662 (private research, 2026-11-27 §3.5): 概览 / Overview or 列表 / List. List is offered from eight tasks
   // on, kept per device, and never becomes the default by itself. A rail stays rows.
-  const listOn = !rail && L.mode === "list" && full.length >= LIST_FROM;
+  const listOn = !rail && L.mode === "list" && listOffered();
   A.listMode = listOn;
-  A.listOffered = !rail && full.length >= LIST_FROM;
+  A.listOffered = !rail && listOffered();
   A.applyView = (v) => {
     const f = { ...v.filter };
     // D702: 来自 / From is one dimension of the one filter, not a second filter field.
@@ -2328,11 +2324,10 @@ export function OnHandList({ room }: { room: Room }) {
     const rows = listRows(all, finding ? {} : L.tfilter, L.sort, q);
     L.order = rows.map((x) => x.id);
     for (const id of [...L.sel]) if (!all.some((x) => x.id === id)) L.sel.delete(id);
-    const setMode = (m: BoardLook) => ((L.picking = false), setLook(m));
     return (
       <div class={`onhand-list room-${room} list-mode${entering ? " entering" : ""}`}>
         {/* D966: on the board the sidebar narrows; the phone's tree follows its cards. */}
-        <BoardTop lens={lens} groups={groups} findable={findable} room={room} mode="list" onMode={setMode} showMode={full.length >= LIST_FROM} full={full} listOn={listOn} shown={rows} />
+        <BoardTop lens={lens} groups={groups} findable={findable} room={room} full={full} listOn={listOn} shown={rows} />
         {!finding && <FilterLine all={full} shown={rows.length} filter={L.tfilter} source={L.source} listMode={listOn} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={(name) => A.viewSave({ id: `v_${Date.now().toString(36)}`, name, filter: { ...L.tfilter, ...(L.source ? { source: L.source.replace(/^src:/, "") } : {}) }, sort: L.sort, mode: "list" })} />}
         <ListBoard
           room={room === "phone" ? "phone" : room === "side" ? "side" : "full"}
@@ -2391,7 +2386,7 @@ export function OnHandList({ room }: { room: Room }) {
   if (!rail && !finding && L.mode === "focus" && focusOffered())
     return (
       <div class={`onhand-list room-${room} focus-mode`}>
-        <BoardTop lens={lens} groups={groups} findable={findable} room={room} mode="focus" showMode full={full} listOn={false} shown={all} onMode={setLook} />
+        <BoardTop lens={lens} groups={groups} findable={findable} room={room} full={full} listOn={false} shown={all} />
         <FocusEmpty />
       </div>
     );
@@ -2486,7 +2481,7 @@ export function OnHandList({ room }: { room: Room }) {
     <div class={`onhand-list room-${room}${entering && room !== "rail" ? " entering" : ""}`}>
       {!rail && (
         <>
-          <BoardTop lens={lens} groups={groups} findable={findable} room={room} mode="overview" showMode={full.length >= LIST_FROM || focusOffered()} full={full} listOn={false} shown={all} onMode={setLook} />
+          <BoardTop lens={lens} groups={groups} findable={findable} room={room} full={full} listOn={false} shown={all} />
           {!finding && <FilterLine all={full} shown={all.length} filter={L.tfilter} source={L.source} listMode={false} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={() => {}} />}
         </>
       )}

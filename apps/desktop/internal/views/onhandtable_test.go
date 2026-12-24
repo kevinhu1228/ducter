@@ -30,12 +30,12 @@ func listApp(t *testing.T, lang i18n.Lang, few bool) (*App, *ui.Tester, *[]any) 
 func TestListModeOffered(t *testing.T) {
 	app, tt, _ := listApp(t, i18n.EN, true)
 	all := strings.Join(tt.Texts(), " ")
-	for _, not := range []string{"Overview", "Views", "Needs me today", "Last step"} {
+	for _, not := range []string{"List", "Views", "Needs me today", "Last step"} {
 		if strings.Contains(all, not) {
 			t.Errorf("the consumer's few show %q: %q", not, all)
 		}
 	}
-	if app.listOffered(app.S.Board()) {
+	if app.listOffered() {
 		t.Fatal("four tasks offer the list")
 	}
 

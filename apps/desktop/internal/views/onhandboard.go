@@ -824,7 +824,7 @@ func (a *App) truthInLens(it protocol.TruthItem, lens string) bool {
 func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, lens string) ui.Element {
 	t := a.T
 	n := a.stateCounts(full, lens)
-	listOn := a.listOn(full)
+	listOn := a.listOn()
 	if f := a.oh.filter; f > 0 && n[f-1] == 0 {
 		a.oh.filter = 0 // the last of them went: the filter lets go
 	}
@@ -846,8 +846,8 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 		here := g != nil && g.key != lensOther && g.kind == ""
 		total := n[0] + n[1] + n[2] + n[3]
 		// D662: 概览 / 列表 from eight tasks on; never for the consumer's few.
-		offered := a.listOffered(full)
-		if !here && total < findFrom && !offered && !a.focusOffered() && len(a.sourceLensGroups(full)) == 0 && a.filterCount(false) == 0 && len(a.S.Views) == 0 {
+		offered := a.listOffered()
+		if !here && total < findFrom && !offered && len(a.sourceLensGroups(full)) == 0 && a.filterCount(false) == 0 && len(a.S.Views) == 0 {
 			return
 		}
 		// D702: one toolbar line. 筛选 is one control with a count when anything is on;
@@ -874,16 +874,6 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 			ui.Spacer(c)
 			if listOn {
 				a.sortChip(c)
-			}
-			look := lookOverview
-			if a.focusEmptyOn() {
-				look = lookFocus
-			}
-			if offered && a.Local.BoardList() {
-				look = lookList
-			}
-			if w := a.barW(); !sidebarOn(w) || a.oh.sb.hidden { // D1106: beside the sidebar it stands there
-				a.lookChoice(c, look, offered)
 			}
 			// D1099: Find looks through every task, so it is here whatever the lens holds.
 			if total >= findFrom || len(tableTasks(a.S.Board())) >= findFrom || a.finding() {

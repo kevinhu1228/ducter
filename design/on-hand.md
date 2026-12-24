@@ -466,10 +466,14 @@ once **你置顶的都在这里，按你摆的样子留着。/ What you pin stay
 
 **Two views, two jobs.** 概览 / Overview is Ducter's order by state: what is going on. 专注 / Focus is
 the person's: only what they pinned, in their order; nothing in it moves by itself. 列表 / List stays
-between them (D662). The segmented choice stands in the sidebar under 找什么都行, in one place beside the board,
-an opened task and 专注 (D1106); beside a task or an Auto's page nothing in it is chosen, and each goes there. Only with
-the sidebar folded or no room for it does it stand beside Find, or in the desk's bar. It shows 专注 wherever 列表 is offered, and from the
-first pin before eight tasks (D1099); ⌘2 goes on to the next view and ⌘1 comes back; the choice is kept per device.
+between them (D662). **The one choice between them stands in one place in every view (D1121):** at the whole
+screen in the window's bar, in the trail where 任务 stood (对话 / 概览 列表 专注 / the desk or the task), whatever
+the sidebar and the workbench do; on a phone, and in the pane beside the conversation, in a row of its own under
+the bar that never scrolls away. Beside an opened task or an Auto's page nothing in it is chosen, and each goes
+there. 专注 is offered from the first task, 列表 from eight; ⌘2 goes on to the next view and ⌘1 comes back; the
+choice is kept per device, and Tasks opened again in 专注 shows the same control with the same ways out. Going from
+one to another replaces the place in the history, so Back leaves Tasks. Under 960 on the Mac an opened task's bar
+has room for 任务 alone, which goes to where the three stand.
 
 **The sidebar in Focus** shows only 置顶 / Pinned, in the person's drag order, under the counts door
 (**{n} 个待你处理**, ⌘J). A pinned group opens as its layout; a pinned task, as one column.
@@ -729,7 +733,7 @@ and the same PR or project read three ways. After: 好用 — one dense row per 
 ten finished things, and the confirmation says exactly what will and won't happen.
 
 **How it starts.** Nothing to set up. From eight tasks on, the board's head offers **概览 / Overview**
-and **列表 / List** (a segmented choice beside Find); ⌘2 on the board goes on to List, ⌘1 in the
+and **列表 / List** (the segmented choice in the bar, D1121); ⌘2 on the board goes on to List, ⌘1 in the
 List comes back to Overview (on Overview ⌘1 is still the conversation). The choice is kept per
 device and is never made by itself.
 

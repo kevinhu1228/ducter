@@ -18,15 +18,22 @@ func (a *App) onHand(c *ui.Context) {
 	t := a.T
 	b := a.S.Board()
 	a.placeBar(c, "onhand", RouteOnHand, func() {
+		if w := a.barW(); !sidebarOn(w) || a.oh.sb.hidden {
+			a.sidebarToggle(c) // D1121: as in 专注 and beside a task, so the choice after it stands still
+		}
 		a.crumb(c, a.L.T("nav.conversation"), RouteConversation)
 		// D535: on a Keep's page the breadcrumb is the way back, at every
 		// width: 对话 / 任务 / {the Keep}, 任务 closing the page.
 		if title, ok := a.keepCrumb(); ok {
-			a.crumbDo(c, a.L.T("onhand.title"), a.closeKeep)
+			if !a.barLooks(c, true) {
+				a.crumbDo(c, a.L.T("onhand.title"), a.closeKeep)
+			}
 			a.chromeTitle(c, title)
 			return
 		}
-		a.chromeTitle(c, a.L.T("onhand.title"))
+		if !a.barLooks(c, false) {
+			a.chromeTitle(c, a.L.T("onhand.title"))
+		}
 	}, func() {
 		// 新建 / New task: the place's own action, a clay button in the bar
 		// like every other (D262), never a FAB (D128).
@@ -82,7 +89,7 @@ func (a *App) onHand(c *ui.Context) {
 			source = ""
 		}
 		lbAll := sourceBoard(full, source)
-		barOn := !empty && !keepOpen && a.listOn(full) && len(a.oh.tbl.sel) > 0
+		barOn := !empty && !keepOpen && a.listOn() && len(a.oh.tbl.sel) > 0
 		ui.Column(c.Key("board-pane")).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
 			a.toastsOver(ui.Scroll(c.Key("board")).Grow(1).MinWidth(0).MinHeight(0)).Children(func() {
 				ui.Column(c).Gap(t.S5).Padding(t.S5, t.S6, t.S6, t.S6).Children(func() {
@@ -110,7 +117,7 @@ func (a *App) onHand(c *ui.Context) {
 						avail -= sideW
 					}
 					// D662: 列表 takes the board's width (up to listMax) and has no peek: the row is the peek.
-					listOn := a.listOn(full)
+					listOn := a.listOn()
 					// D467: from peekFrom the peek sits in on the focused task.
 					peekOn := w >= peekFrom && !listOn && (!column || w >= threeFrom) // D966: from 1560 while the sidebar shows
 					if peekOn {
@@ -188,8 +195,8 @@ func (a *App) onHand(c *ui.Context) {
 		})
 	})
 	// D662: the list's own keys before On hand's (⌘1 / ⌘2 are the app's, boardStep).
-	if lb := sourceBoard(lensBoard(b, lens), a.oh.source); !empty && !keepOpen && !a.oh.sw && !a.nt.open && !a.addf.open {
-		if a.listOn(lb) && !(find.Valid() && find.Focused()) && a.tableKeys(c) {
+	if !empty && !keepOpen && !a.oh.sw && !a.nt.open && !a.addf.open {
+		if a.listOn() && !(find.Valid() && find.Focused()) && a.tableKeys(c) {
 			return
 		}
 	}
