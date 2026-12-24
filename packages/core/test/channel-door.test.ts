@@ -208,13 +208,14 @@ test("thanks and chit-chat in the channel make no item: no task, no reply, nobod
 });
 
 test("a thanks after the Auto finished opens nothing; the model judges, no phrase list (the reader's words are what it got)", async () => {
-  const { rig, opened, asked, ended, told } = setup({ every: true, judge: (t) => (t.includes("辛苦") ? "not" : "work") });
+  const { rig, handoffs, opened, asked, ended, told } = setup({ every: true, judge: (t) => (t.includes("辛苦") ? "not" : "work") });
   await rig.linked("slack");
   const root = rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
   await waitFor(() => opened.length === 1);
   ended.add("t_exp1");
   report("t_exp1", "done", "已登记：打车 86 元。");
   await waitFor(() => posts().length === 2);
+  await waitFor(() => handoffs.all()[0]?.state === "done"); // recorded, not only posted: a word before that is for the task still at work
   rig.sl.inChannel("UKAI00001", "辛苦了", { thread_ts: root }, CLAIM);
   await waitFor(() => asked.length === 2);
   await new Promise((r) => setTimeout(r, 50));

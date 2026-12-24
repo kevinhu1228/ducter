@@ -148,6 +148,7 @@ import { createWmSection, wmFacts, type WmSection } from "./wm-section.ts";
 import { identityIdFor, readMemIdentity } from "./mem-identity.ts";
 import { keepSaidAtOnce, keepSaidOnGo, openSaid, type SaidStore } from "./said.ts";
 import { openStanding, prFirstLine, type StandingStore } from "./standing.ts";
+import { createReadyGo, readyJudge, type ReadyJudge } from "./ready-go.ts";
 import { createWriteGoes } from "./write-goes.ts";
 import { createOwnWords, peopleOfLedger } from "./own-words.ts";
 import { takeBackAtOnce } from "./mem-takeback.ts";
@@ -482,6 +483,8 @@ export interface CoreOptions {
   decide?: { backend: () => DecideBackend | undefined };
   /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
   skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number; me?: () => Promise<string | undefined> };
+  /** D1120: reads whether a PR's review passed (a fake in tests). */
+  readyJudge?: ReadyJudge;
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; movingAsk?: import("./keeps.ts").KeepMovingAsk; goOnAsk?: import("./keeps.ts").KeepGoOnAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** D989 (#579): the cheap model that rewrites a routine's brief when the words change. */ briefAsk?: import("./keeps.ts").KeepBriefAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean; /** D950: how the home writes a gate pin line here (a fake in tests; under test without one, nothing is written). */ pinWrite?: (line: string) => { ok: true } | { ok: false; error: string } };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
@@ -2118,6 +2121,23 @@ export function startCore(opts: CoreOptions = {}): Core {
   const helperTimer = setInterval(() => void helpers.tick(), HELPER_RETRY_MS);
   // D609: one record per hand-off item, all doors through it. The partner sets the way back to an
   // agent in its Space; a task gets it by the runner's send.
+  let readyJudgeAsk: ReadyJudge | undefined = opts.readyJudge;
+  // The Auto a task is a round of, however old the round; a task it only looks after is not one.
+  const keepOfClock = (rid: string | undefined) => (rid ? keepsRef?.all().find((k) => k.life === "on" && k.from.kind === "routine" && k.from.routineId === rid)?.keepId : undefined);
+  const autoOf = (id: string) => keepOfClock(workRef?.routines.ofTask(id));
+  const readyGo = createReadyGo({
+    log,
+    goFor: (keepId, repo) => standing.readyGoes(keepId).find((s) => s.orgs!.includes(repo.toLowerCase())),
+    goesOf: (keepId) => standing.readyGoes(keepId),
+    autoOf,
+    handoffs: () => handoffs.all(),
+    owned: (id) => workRef?.owned.of(id) ?? [],
+    from: (id) => tasks.get(id)?.untrusted?.from ?? [],
+    read: async (pr) => runner?.readPr?.(pr),
+    mark: async (id, pr, head) => (await runner?.markReady?.(id, pr, head)) ?? { ok: false, message: "no runner" },
+    judge: () => readyJudgeAsk,
+    used: (id) => void standing.firstUse(id),
+  });
   const handoffs = createHandoffs({
     log,
     helper: (id) => helpersRef?.get(id),
@@ -2563,7 +2583,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     const theirs = auto && auto.keepId !== id ? runtimeOf(keepsRef?.get(auto.keepId)).push : undefined;
     return theirs?.length ? [...theirs] : undefined;
   };
-  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, askedAside: (id: string) => Boolean(workRef?.routines.goalOf(id)) && tasks.asideOnly(id), importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: defaultSpine(log.spine), bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, appReads, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
+  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, askedAside: (id: string) => Boolean(workRef?.routines.goalOf(id)) && tasks.asideOnly(id), readyOnWords: (id: string, body: Bodies["report"]) => readyGo.take(id, body), importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: defaultSpine(log.spine), bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, appReads, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
   api.channelDoor = channelDoor; // D883: a bound item's outcome is the door's to say, never the partner's
   api.taskAgentCheck = taskAgentCheck; // D763 phase 2: partner tools name installed & consented ACP agents
@@ -3547,7 +3567,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   if (opts.keeps?.briefAsk) keeps.setBriefAsk(opts.keeps.briefAsk);
   if (opts.keeps?.exampleJudge) keeps.setExampleJudge(opts.keeps.exampleJudge);
   // D533: a round of a Keep the person changed hears its rules as they are now.
-  work.setKeepRules((of) => keeps.rulesFor(of));
+  // D1120: an Auto whose reviewed PRs may leave draft: its rounds hear it with their rules, edited or not.
+  work.setKeepRules((of) => [keeps.rulesFor(of), "routineId" in of ? ((id) => id && readyGo.line(id))(keepOfClock(of.routineId)) : undefined].filter(Boolean).join("\n") || undefined);
   work.setKeepGoal((routineId) => keeps.goalFor({ routineId }));
   work.setKeepGoOn((routineId, reports) => keeps.goOn({ routineId }, reports));
   // D612: an app a Keep's rounds fill: each round's task may write it with app_data, and hears how once.
@@ -5161,6 +5182,8 @@ export function startCore(opts: CoreOptions = {}): Core {
         // D1115: whether a round that ended left work to go on with now.
         if (!opts.keeps?.goOnAsk && process.env.NODE_ENV !== "test")
           keepsRef?.setGoOnAsk(keepGoOnAsk(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-go-on", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })));
+        // D1120: whether another task's review of a PR passed, before Ducter marks it ready on the person's standing words.
+        readyJudgeAsk ??= readyJudge(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: false, dir: "ready-go", timeoutMs: 90_000, system: "You answer with one JSON object and nothing else. You never use tools." }));
         // D890: whether a failed round failed on its computer (then a Ready check).
         readyJudgeRef = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-ready", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." });
       // D533: the person's edited words read once into the rules they change, shown as a diff before one Go.

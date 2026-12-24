@@ -745,7 +745,7 @@ function StandingList() {
             <span class="grow">
               <span>{t(`standing.${x.action}`)}</span>
               {/* D424: "PRs that ask for your review" is what the title already means; the owners only when bounded. D499: one task's, by its name. */}
-              {x.taskId ? <small>{t("standing.where.task", x.taskTitle ?? x.taskId)}</small> : x.orgs?.length ? <small>{t(x.action === "pr_review" ? "standing.where.orgs" : "standing.where.owners", x.orgs.join(sep))}</small> : null}
+              {x.keepId ? <small>{t("standing.where.auto", x.keepTitle ?? x.keepId, (x.orgs ?? []).join(sep))}</small> : x.taskId ? <small>{t("standing.where.task", x.taskTitle ?? x.taskId)}</small> : x.orgs?.length ? <small>{t(x.action === "pr_review" ? "standing.where.orgs" : "standing.where.owners", x.orgs.join(sep))}</small> : null}
               {/* D601: kept by a tap, said as a tap with its day; never as words they didn't say. */}
               {x.by === "tap" ? (
                 <small class="tapped">

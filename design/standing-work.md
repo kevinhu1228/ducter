@@ -154,6 +154,9 @@
 - **D1117, a question about one item stops only that item.** Such work may ask with `blocking: false`: the card
   waits for the person, the rounds go on with the rest and are told what still waits. `blocking: true` holds the rounds.
   A later round reports done with that question still open (D1119).
+- **D1120, reviewed pull requests leave draft on their words.** Said about one Auto and named repositories, it is
+  kept for exactly that. The task that finished the review asks with step `pr_ready`; code checks the hand-off, the
+  reviewer, the present commit and holds, a model reads whether the review passed, and Ducter marks it with no card.
 - **D931, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
   round that told or asked the person something counts (it asked, it reports every round, or the
   partner said something after it); it pauses when 3 such reports sit unseen for 72 h. Seen is a read
