@@ -48,6 +48,7 @@ import { prsCarried } from "@ducter/protocol/src/pr-state.ts";
 import { providerError, providerErrorKey } from "./task-words.ts";
 import { terminalText } from "@ducter/protocol/src/terminal.ts";
 import { AgainLine, againOpen, AgainReport, againReport, againTick, againTurn, PartnerRelay, RelayLine, ResultCard } from "./task-result.tsx";
+import { handOn, shiftUnder } from "./follow.ts";
 import type { TaskScrollBridge } from "./task-place.ts";
 
 export { goRelay } from "@ducter/protocol/src/transcript.ts";
@@ -1482,8 +1483,11 @@ function VTurns({ task, slots, view, scroll }: { task: Task; slots: Slot[]; view
     for (const n of el.querySelectorAll<HTMLElement>(":scope > .turn[data-seq]")) {
       const b = n.getBoundingClientRect();
       if (b.bottom > vr.top && b.top < vrBottom) {
-        s.anchor = { seq: Number(n.dataset.seq), top: b.top - vr.top + sc.scrollTop };
-        break;
+        // D1132: one that is drawn, when any is: a blank one still changes its own height, and
+        // keeping its top pushed everything read below it down the page.
+        const blank = n.classList.contains("ph");
+        if (!s.anchor || !blank) s.anchor = { seq: Number(n.dataset.seq), top: b.top - vr.top + sc.scrollTop };
+        if (!blank) break;
       }
     }
     const rows = rowsOf(taskSlots(task));
@@ -1514,14 +1518,14 @@ function VTurns({ task, slots, view, scroll }: { task: Task; slots: Slot[]; view
     const followEnd = b ? b.following : s.atEnd;
     const a = s.anchor;
     if (followEnd) {
-      sc.scrollTop = sc.scrollHeight;
+      if (!handOn(sc)) sc.scrollTop = sc.scrollHeight;
       b?.syncTop(sc.scrollTop);
       s.atEnd = true;
       s.anchor = undefined;
     } else if (a) {
       const n = el.querySelector<HTMLElement>(`:scope > .turn[data-seq="${a.seq}"]`);
       const d = n ? n.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - a.top : 0;
-      if (Math.abs(d) > 0.5) (sc.scrollTop += d), (a.top += d), b?.syncTop(sc.scrollTop);
+      if (Math.abs(d) > 0.5) shiftUnder(sc, el, d) && (a.top += d), b?.syncTop(sc.scrollTop);
     }
     if (changed) tick((x) => x + 1);
     else look();

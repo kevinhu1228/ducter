@@ -56,6 +56,37 @@ export interface Hand {
   off(): void;
 }
 
+/** The scrollers a hand moves now. */
+const moving = new WeakSet<HTMLElement>();
+/** The person's finger or wheel is on it: nothing else writes its place until it rests. */
+export const handOn = (el: HTMLElement): boolean => moving.has(el);
+/** What a scroller still owes its place: the part whose top margin carries it, and how much. */
+const owed = new WeakMap<HTMLElement, { box: HTMLElement; px: number }>();
+
+/**
+ * What stands above the reader changed by `px` (rows measured, an older page landed): their line
+ * stays where it is on the screen. Under a hand the place can't be written: iOS puts its own back at
+ * the finger's next move, so the page jumped there and back. The change is carried in `box`'s top
+ * margin until the hand rests, then goes into the place in one step nobody sees (D1132). True when
+ * the place itself moved.
+ */
+export function shiftUnder(el: HTMLElement, box: HTMLElement, px: number): boolean {
+  if (!moving.has(el)) return (el.scrollTop += px), true;
+  const o = owed.get(el) ?? { box, px: 0 };
+  o.px += px;
+  owed.set(el, o);
+  o.box.style.marginTop = `${-o.px}px`;
+  return false;
+}
+
+function settleShift(el: HTMLElement): void {
+  const o = owed.get(el);
+  if (!o) return;
+  owed.delete(el);
+  o.box.style.marginTop = "";
+  el.scrollTop += o.px;
+}
+
 /** Watches the person's hand on a scroller; `rest(wentDown)` once it is lifted and the list stands still. */
 export function watchHand(el: HTMLElement, rest: (wentDown: boolean) => void): Hand {
   let touching = false, down = false, top = el.scrollTop;
@@ -63,11 +94,12 @@ export function watchHand(el: HTMLElement, rest: (wentDown: boolean) => void): H
   const settle = () => {
     clearTimeout(timer);
     if (!hand.on || touching) return;
-    timer = setTimeout(() => ((hand.on = false), rest(down)), REST_MS);
+    timer = setTimeout(() => ((hand.on = false), moving.delete(el), settleShift(el), rest(down)), REST_MS);
   };
   const begin = () => {
     if (!hand.on) (down = false), (top = el.scrollTop);
     hand.on = true;
+    moving.add(el);
   };
   const start = () => ((touching = true), clearTimeout(timer), begin());
   const end = (e: TouchEvent) => ((touching = e.touches.length > 0), settle());
@@ -91,6 +123,8 @@ export function watchHand(el: HTMLElement, rest: (wentDown: boolean) => void): H
     off() {
       clearTimeout(timer);
       hand.on = false;
+      moving.delete(el);
+      settleShift(el);
       el.removeEventListener("touchstart", start);
       el.removeEventListener("touchend", end);
       el.removeEventListener("touchcancel", end);

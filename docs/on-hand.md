@@ -232,6 +232,9 @@ Overview shows what is going on; Focus holds only what you pinned, in your order
 moves by itself. **Pin** is in every task's **⋯** menu, and Focus offers your recent tasks to pin while
 it is empty. Pinned tasks stay there after they finish.
 
+On a phone, one row holds everything you pinned: tap a tab or swipe to go to the next. **All** at the end
+of the row lists every pinned task with where it stands.
+
 - **A pinned group opens side by side.** Up to three columns on a wide window, two on a laptop, one
   on a phone. Each column has tabs along its top, one per task.
 - **Just type.** Every tab has its own message box, whatever state the task is in. A task that

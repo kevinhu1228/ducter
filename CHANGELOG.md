@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.277 - 2026-12-24
+
+<!-- whats-new
+zh: 手机上往上滑不再卡住、抖动；专注里能看到你置顶的全部任务
+en: Scrolling up on a phone no longer sticks; Focus shows all you pinned
+-->
+
+**Phone**
+- Scrolling up no longer sticks, shakes or jumps, in the conversation and in a task, with the keyboard up or not, and while a task is still working.
+- Focus on a phone shows everything you pinned in one row. **All** at the end of the row lists every pinned task with where it stands.
+- In Safari, the top of the page stays in place when the keyboard is up.
+
 ## 0.1.276 - 2026-12-24
 
 <!-- whats-new

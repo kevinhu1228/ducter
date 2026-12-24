@@ -4,18 +4,18 @@
 // are the group's and live on the home; which tab is in front is this device's own. The opened task
 // stays the route, so the composer, the workbench, links and Back work as on any opened task. A phone
 // has the tabs as one scrolling row. design/on-hand.md "专注 / Focus"; the Mac draws the same.
-import type { ComponentChildren } from "preact";
+import { type ComponentChildren, Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { cutAtWord, FOCUS_COLS, type SidebarFrame, type SidebarView } from "@ducter/protocol";
 import { A } from "./app.ts";
 import { FullTop } from "./board.tsx";
 import { columnsAt } from "./beside.ts";
-import { Btn, IconBtn, MoreButton, NavBtn, PlusMark, Seg, TaskLink } from "./controls.tsx";
+import { Btn, ChipButton, IconBtn, NavBtn, PlusMark, Seg, TaskLink } from "./controls.tsx";
 import { isGoing, pinTask } from "./going.tsx";
-import { deskOf, desksOf, looksOf, moveTab, neighbour, shownCols, type BoardLook, type Desk, type Joining, type Pair, type TabTo } from "./focus-model.ts";
+import { deskOf, desksOf, looksOf, moveTab, neighbour, phoneRow, shownCols, type BoardLook, type Desk, type Joining, type Pair, type TabTo } from "./focus-model.ts";
 import { K } from "./keep.tsx";
 import { keyHint } from "./keys-label.ts";
-import { Menu, MenuItem } from "./menu.tsx";
+import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { L, projectStart } from "./onhand.tsx";
 import { LIST_FROM, writeMode } from "./onhand-list.tsx";
 import { SB, Sidebar, TaskMark } from "./sidebar.tsx";
@@ -352,7 +352,7 @@ function tabTarget(desk: Desk, id: string, x: number, y: number, room: number): 
   return next ? { before: next.dataset.tab! } : { after: tabs.at(-1)!.dataset.tab! };
 }
 
-function Tab({ id, desk, front, focused, room, more }: { id: string; desk: Desk; front: boolean; focused: boolean; room: number; more?: ComponentChildren }) {
+function Tab({ id, start, desk, front, focused, room, more }: { id: string; start?: boolean; desk: Desk; front: boolean; focused: boolean; room: number; more?: ComponentChildren }) {
   const x = A.S.tasks.get(id);
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -370,7 +370,7 @@ function Tab({ id, desk, front, focused, room, more }: { id: string; desk: Desk;
   return (
     <div
       ref={el}
-      class={`ftab${front ? " on" : ""}${focused ? " focus" : ""}${needs ? " needs" : ""}${d?.id === id ? " dragging" : ""}${mark}`}
+      class={`ftab${start ? " start" : ""}${front ? " on" : ""}${focused ? " focus" : ""}${needs ? " needs" : ""}${d?.id === id ? " dragging" : ""}${mark}`}
       data-tab={id}
       style={d?.id === id ? { transform: `translate(${d.dx}px, ${d.dy}px)` } : undefined}
       onPointerDown={(e) => startTabDrag(e, desk, id, room)}
@@ -397,7 +397,7 @@ function Tab({ id, desk, front, focused, room, more }: { id: string; desk: Desk;
 }
 
 /** A column's tabs, then ＋. */
-function Tabs({ desk, tabs, front, focused, room, menu }: { desk: Desk; tabs: string[]; front: string; focused: boolean; room: number; menu: (x: Task) => ComponentChildren }) {
+function Tabs({ desk, tabs, starts, front, focused, room, menu, trail }: { desk: Desk; tabs: string[]; starts?: Set<string>; front: string; focused: boolean; room: number; menu?: (x: Task) => ComponentChildren; /** In ＋'s place. */ trail?: ComponentChildren }) {
   const x = A.S.tasks.get(front);
   const label = t(desk.group ? "focus.new" : "focus.new.beside");
   return (
@@ -417,19 +417,21 @@ function Tabs({ desk, tabs, front, focused, room, menu }: { desk: Desk; tabs: st
         }}
       >
         {tabs.map((id) => (
-          <Tab key={id} id={id} desk={desk} front={id === front} focused={focused} room={room} more={x ? menu(x) : undefined} />
+          <Tab key={id} id={id} start={starts?.has(id)} desk={desk} front={id === front} focused={focused} room={room} more={x ? menu?.(x) : undefined} />
         ))}
       </div>
-      <IconBtn cls="ftab-plus" label={label} tip={label} onClick={() => newHere(desk, front)}>
-        <PlusMark />
-      </IconBtn>
+      {trail ?? (
+        <IconBtn cls="ftab-plus" label={label} tip={label} onClick={() => newHere(desk, front)}>
+          <PlusMark />
+        </IconBtn>
+      )}
     </div>
   );
 }
 
 /** What a tab's ⋯ takes it out with: its group, or (a pinned task) its pin. */
-const outOf = (desk: Desk, id: string) =>
-  desk.group ? { label: t("focus.out"), run: () => takeOut(desk, id) } : { label: t("sidebar.unpin"), run: () => (sidebar({ op: "unpin", ref: { kind: "task", id } }), setLook("overview")) };
+const outOf = (desk: Desk, id: string, next?: string) =>
+  desk.group ? { label: t("focus.out"), run: () => takeOut(desk, id) } : { label: t("sidebar.unpin"), run: () => (sidebar({ op: "unpin", ref: { kind: "task", id } }), next ? A.showTab(next) : setLook("overview")) };
 
 // ---------- the whole screen ----------
 
@@ -499,29 +501,54 @@ export function FocusView({ desk, width, bench }: { desk: Desk; width: number; b
 
 // ---------- the phone ----------
 
-/** The ⋯ on a phone's tab: the bar above has the task's own actions; this one is the tab's. */
-function TabMore({ desk, id }: { desk: Desk; id: string }) {
+/** 全部 {n} / All {n} (D1132): everything pinned as one list, a group's tasks under its name, each with
+ *  its state; then a new task and taking the one in front out. It stays at the row's end as the tabs
+ *  scroll under it, so no pinned task is ever out of reach. */
+function AllPins({ desk, open, count }: { desk: Desk; open: string; count: number }) {
   const [on, setOn] = useState(false);
   const at = useRef<HTMLSpanElement>(null);
-  const out = outOf(desk, id);
+  const seen = new Set<string>();
+  const x = A.S.tasks.get(open);
+  const out = outOf(desk, open, neighbour([phoneRow(desks()).tabs], open));
+  const pick = (run: () => void) => () => (setOn(false), run());
   return (
-    <span class="more-menu" ref={at}>
-      <MoreButton label={t("sidebar.more.menu", tabName(A.S.tasks.get(id)!))} open={on} onClick={() => setOn(!on)} />
+    <span class="more-menu ftab-all" ref={at}>
+      <ChipButton label={t("focus.all", count)} about={t("sidebar.pinned")} menu on={on} onClick={() => setOn(!on)} />
       {on && (
-        <Menu class="menu ftab-menu" anchor={at} label={t("onhand.focus")} onClose={() => setOn(false)}>
-          <MenuItem onClick={() => (setOn(false), out.run())}>{out.label}</MenuItem>
+        <Menu class="menu ftab-menu" anchor={at} label={t("sidebar.pinned")} onClose={() => setOn(false)}>
+          {desks().map((d) => {
+            const mine = d.cols.flat().filter((id) => !seen.has(id) && !!seen.add(id));
+            return (
+              <Fragment key={d.key}>
+                {d.group && mine.length > 0 && <MenuHead>{d.group.name}</MenuHead>}
+                {mine.map((id) => {
+                  const y = A.S.tasks.get(id);
+                  return (
+                    <MenuItem key={id} checked={id === open} glyph={y && <span class="ftab-m"><TaskMark x={y} /></span>} onClick={pick(() => A.showTab(id))}>
+                      {(y && shortTitle(title(y))) || t("task.unknown")}
+                    </MenuItem>
+                  );
+                })}
+              </Fragment>
+            );
+          })}
+          <MenuSep />
+          <MenuItem onClick={pick(() => newHere(desk, open))}>{t(desk.group ? "focus.new" : "focus.new.beside")}</MenuItem>
+          <MenuItem onClick={pick(out.run)}>{x ? t("focus.of", out.label, tabName(x)) : out.label}</MenuItem>
         </Menu>
       )}
     </span>
   );
 }
 
-/** One column: every tab of the desk as one scrolling row under the task's bar. */
+/** One column: everything pinned as one scrolling row under the task's bar (D1132). A phone has no
+ *  sidebar beside the desk, so the row is where the other pinned tasks are; it held the desk's alone. */
 export function PhoneTabs({ desk }: { desk: Desk }) {
   const open = A.route.name === "task" ? A.route.id : "";
   noteFront(desk, open);
   useEffect(settlePair);
-  return <Tabs desk={desk} tabs={desk.cols.flat()} front={open} focused room={1} menu={(x) => <TabMore desk={desk} id={x.id} />} />;
+  const row = phoneRow(desks());
+  return <Tabs desk={desk} tabs={row.tabs} starts={row.starts} front={open} focused room={1} trail={<AllPins desk={desk} open={open} count={row.tabs.length} />} />;
 }
 
 /** What scrolls sideways by itself keeps the finger (a table, code, a row of chips). */
@@ -549,7 +576,7 @@ export function useTabSwipe(desk: Desk | undefined, box: { current: HTMLElement 
       if (!f || !now.current || A.route.name !== "task") return;
       const dx = p.clientX - f.x;
       if (Math.abs(dx) < 64 || Math.abs(dx) < 2 * Math.abs(p.clientY - f.y) || !getSelection()?.isCollapsed) return;
-      const all = now.current.cols.flat();
+      const all = phoneRow(desks()).tabs;
       const next = all[all.indexOf(A.route.id) + (dx < 0 ? 1 : -1)];
       if (next) A.showTab(next);
     };
