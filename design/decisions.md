@@ -7769,6 +7769,12 @@ person would be asked for each permission once more, for a name they have never 
 |---|---|---|---|
 | D1123 | **D1120's first live question went to a card though the person's words covered it.** The round asked about #15499 and named two merged PRs in passing; the code took any question with several numbers for a question about several PRs. Now Ducter reads each number named: the question is about the one that is still an open draft. Two open drafts in one question, or one the words don't cover, still go to the person. A report's questions are taken one by one, so another question beside it no longer sends the ready one to a card, and goes to the person itself. Only the marking is done: a comment or another step the same question asked for is not, and the task is told so. The review's own conditions are unchanged. | A task writes a question as a person would, with its history in it. What a number refers to is a fact on GitHub, so code reads it there and not in the sentence's shape. | `core/src/ready-go.ts`, `runner/src/tools.ts`, `ready-go-d1120.test.ts` |
 
+## 2026-12-24: a copied picture pastes as the picture, whatever stands beside it (D1124)
+
+| # | Decision | Why | Where |
+|---|---|---|---|
+| D1124 | **On the Mac, a picture on the pasteboard goes into the message when the words beside it are only its label**: nothing or blank, one address (Safari's Copy Image), or a picture's file name. Any other words win, as before: a table from Excel carries a picture of itself. **Every kind a copy gives is read**: GIF, PNG (and TIFF, which MyGo converts), JPEG, WebP, HEIC. | The author: copied pictures didn't paste, only copied files did. Run against a private pasteboard, the shipped code took a screenshot, Preview's and Chrome's copies, pasted Safari's as a link, and did nothing for a copy holding only a JPEG or a GIF. | `apps/desktop/mediahands.go` (`pastedPicture`), `internal/views/media.go` (`pictureLabel`), `design/media.md` |
+
 ## Superseded
 - **D1092's "专注 is offered from the first pin" and "the fresh user sees nothing until the first pin".** Superseded by D1099 (4): it is offered wherever List is, with an empty state that shows how to pin.
 - **D285's "a Find that matches nothing here leads to every earlier task" as a link alone, and Find narrowed by the project and filter.** Superseded by D1099 (5): it looks everywhere and lists past matches in place.

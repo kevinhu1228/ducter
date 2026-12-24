@@ -26,7 +26,7 @@ only what a task chose to show comes back · 惊喜 "画一张…" gives you the
 - **Where:** the conversation's composer, an opened task's composer, and the New task card's What
   row. **添加文件或图片 / Add files or pictures** (D273: a drawn paperclip) opens the phone's own sheet (library, camera,
   files), the Mac's open panel (every file); paste (⌘V, long-press Paste; on the Mac, files copied
-  in Finder) and drag and drop work on the same three places (**松开即可添加 / Drop to add** while a
+  in Finder, and any copied picture, even with its address or file name beside it, D1124) and drag and drop work on the same three places (**松开即可添加 / Drop to add** while a
   drag is over). Up to 10 per message, pictures and files together (**一次最多 10 个 / Up to 10 at a
   time**). Any file goes (D259, below).
 - **Made ready on the device, never on the home.** Scaled to 2048 px on the long edge and

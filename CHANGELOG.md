@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.273 - 2026-12-24
+
+<!-- whats-new
+zh: 复制的图片能直接粘进输入框了，网页里拷的也行
+en: Paste a copied picture straight into a message, from a web page too
+-->
+
+**Mac**
+- A copied picture now pastes as the picture, not as its link or file name (Copy Image in Safari), and so does a copy that holds only a JPEG or a GIF. Words, tables and links still paste as words.
+
 ## 0.1.272 - 2026-12-24
 
 <!-- whats-new
