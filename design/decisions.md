@@ -7775,6 +7775,12 @@ person would be asked for each permission once more, for a name they have never 
 |---|---|---|---|
 | D1124 | **On the Mac, a picture on the pasteboard goes into the message when the words beside it are only its label**: nothing or blank, one address (Safari's Copy Image), or a picture's file name. Any other words win, as before: a table from Excel carries a picture of itself. **Every kind a copy gives is read**: GIF, PNG (and TIFF, which MyGo converts), JPEG, WebP, HEIC. | The author: copied pictures didn't paste, only copied files did. Run against a private pasteboard, the shipped code took a screenshot, Preview's and Chrome's copies, pasted Safari's as a link, and did nothing for a copy holding only a JPEG or a GIF. | `apps/desktop/mediahands.go` (`pastedPicture`), `internal/views/media.go` (`pictureLabel`), `design/media.md` |
 
+## 2026-12-24: one hand-off that names several pull requests covers each of them (D1125)
+
+| # | Decision | Why | Where |
+|---|---|---|---|
+| D1125 | **D1120 covers every pull request an Auto's round handed to a task, not only the record's first.** On 2026-12-24 a round handed five drafts to one reviewer in one message. The record kept one item, the first, so the other four reviewed drafts each went to a card though the person's words covered them. Now a pull request counts as handed when the round's own words in that record (first said or added later) name it with its repository: `mem#12`, `owner/mem#12` or its link. A bare `#12` doesn't count, since it may be another repository's, nor does anything the asking task says. The Auto, the repository, the review by another task, the present commit, holds and the model's reading of the review are unchanged. Checked with `ready-go-d1120.test.ts`; not yet seen live. | The person said "this Auto's reviewed pull requests". How many of them the round put in one message is not something they decided. | `packages/core/src/ready-go.ts`, `design/standing-work.md` |
+
 ## Superseded
 - **D1092's "专注 is offered from the first pin" and "the fresh user sees nothing until the first pin".** Superseded by D1099 (4): it is offered wherever List is, with an empty state that shows how to pin.
 - **D285's "a Find that matches nothing here leads to every earlier task" as a link alone, and Find narrowed by the project and filter.** Superseded by D1099 (5): it looks everywhere and lists past matches in place.

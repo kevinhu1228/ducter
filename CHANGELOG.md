@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.274 - 2026-12-24
+
+<!-- whats-new
+zh: 你说过复审通过就转 Ready 的 PR，一次交接好几个也不再逐个问
+en: Reviewed PRs you said may go ready no longer ask one by one
+-->
+
+**Autos**
+- When you have said an Auto's reviewed pull requests may leave draft without asking, that now also holds when it hands several of them to one reviewer in a single message. Before, only the first went through and the rest each asked you.
+
 ## 0.1.273 - 2026-12-24
 
 <!-- whats-new
