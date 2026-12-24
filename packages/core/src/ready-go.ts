@@ -40,8 +40,9 @@ export function readyJudge(ask: (prompt: string) => Promise<{ text: string }>): 
 const HOLD = /(^|\/)hold$/i;
 
 export interface ReadyGo {
-  /** The answer for a task that asked to mark one PR ready, when their words cover it; undefined: ask them. */
-  take(taskId: string, body: Bodies["report"]): Promise<string | undefined>;
+  /** What a task that asked to mark PRs ready is told, where their words cover it, and the questions
+   *  still the person's; undefined: every question is. */
+  take(taskId: string, body: Bodies["report"]): Promise<{ said: string; left: Bodies["report"]["questions"] } | undefined>;
   /** What a round of this Auto hears about it. */
   line(keepId: string): string | undefined;
 }
@@ -73,52 +74,72 @@ export function createReadyGo(o: {
     return [...past, ...(now ? [say(now)] : [])].filter((x) => only || prNumbersIn(x).includes(n)).slice(-6);
   };
 
+  /** The PR and its Auto: handed to this task by one of the Auto's rounds, or this round's own. */
+  const covered = (taskId: string, n: string) => {
+    const own = o.autoOf(taskId);
+    const given = o.handoffs().filter((h) => h.item.kind === "pr" && h.item.ref.endsWith(`#${n}`) && !!h.taskId && !!h.from.task);
+    const mine = given.find((h) => h.taskId === taskId && !!o.autoOf(h.from.task!));
+    const pr = mine?.item.ref ?? (own ? o.owned(taskId).find((x) => x.endsWith(`#${n}`)) : undefined);
+    const auto = mine ? o.autoOf(mine.from.task!) : own;
+    return pr && auto && o.goFor(auto, pr.split("#")[0]!) ? { n, pr, auto, mine, given } : undefined;
+  };
+
+  const one = async (taskId: string, body: Bodies["report"], q: Bodies["report"]["questions"][number]): Promise<string | undefined> => {
+    // The question may name others in passing (merged ones, the issue): the ones asked about are still drafts.
+    const nums = prNumbersIn(`${q.text}\n${q.default ?? ""}`);
+    const hits = nums.flatMap((x) => covered(taskId, x) ?? []);
+    const judge = o.judge();
+    if (!hits.length || nums.length > 12 || !judge) return undefined;
+    const repo = hits[0]!.pr.split("#")[0]!;
+    const seen = new Map(await Promise.all(nums.map(async (x) => [x, await o.read(hits.find((h) => h.n === x)?.pr ?? `${repo}#${x}`).catch(() => undefined)] as const)));
+    if (hits.some((h) => !seen.get(h.n))) return undefined;
+    const drafts = nums.filter((x) => seen.get(x)?.open && seen.get(x)?.draft);
+    if (drafts.length !== 1) return undefined;
+    const hit = hits.find((h) => h.n === drafts[0]);
+    if (!hit) return undefined;
+    const { n, pr, auto, mine, given } = hit;
+    const go = o.goFor(auto, pr.split("#")[0]!);
+    if (!go) return undefined;
+    // The reviewer: this task when the PR was handed to it, else the one an Auto's round handed it to.
+    const reviewer = mine ? taskId : given.filter((h) => h.item.ref.toLowerCase() === pr.toLowerCase() && h.taskId !== taskId && o.autoOf(h.from.task!) === auto).at(-1)?.taskId;
+    try {
+      const now = seen.get(n);
+      if (!now?.open || !now.draft || !/^[0-9a-f]{40}$/.test(now.head) || now.labels.some((l) => HOLD.test(l))) return undefined;
+      const reviews = reviewer ? wordsOf(reviewer, n, reviewer === taskId ? body : undefined) : [];
+      const named = reviews.some((x) => x.toLowerCase().includes(now.head.slice(0, 7)));
+      if (!named || !(await judge({ pr, head: now.head, reviews }))) {
+        const key = `${taskId} ${pr} ${now.head}`;
+        if (told.has(key)) return undefined;
+        told.add(key);
+        return `Not sent to the user: they already said ${pr} may leave draft without asking once another task than its writer has reviewed its present commit (${now.head.slice(0, 10)}) and nothing is left to fix, and Ducter found no such review. Get it reviewed (or fix what the review found), with the reviewer naming that commit in its report, then ask again with step pr_ready. Meanwhile go on with the rest. If only the user can settle it, ask once more and it goes to them.`;
+      }
+      const r = await o.mark(taskId, pr, now.head);
+      if (!r.ok || !r.ref) return undefined;
+      o.used?.(go.id);
+      o.log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `ready_${taskId}_${n}`, taskId, state: "done", text: `Ducter marked ${pr} ready for review on the user's standing words for this Auto ("${go.text}"), its review of ${now.head.slice(0, 10)} passed: ${r.ref}`, ref: r.ref } });
+      return `Done, on the user's standing words: ${r.message} No card was made. Only that was done: anything else this question asked for (a comment, another pull request) was neither done nor sent to the user. Carry on: its CI and approval follow the repository's rules; never merge it yourself.`;
+    } catch (err) {
+      console.warn(`[ready-go] ${pr}: ${(err as Error).message}; asking the person`);
+      return undefined;
+    }
+  };
+
   return {
     line(keepId) {
       const goes = o.goesOf(keepId);
       if (!goes.length) return undefined;
-      return `The user lets this work's pull requests in ${goes.flatMap((g) => g.orgs ?? []).join(", ")} leave draft without asking, once another task than the writer has reviewed the present commit and nothing is left to fix (their words: "${goes.at(-1)!.text}"). Whoever finishes that review asks as usual, report_to_main needs_input with step pr_ready, naming the pull request; Ducter checks it and marks it ready with no card. When you hand a pull request over for review, say this, and never tell them to keep it a draft once its review passes. Approving follows the repository's rules; never merge.`;
+      return `The user lets this work's pull requests in ${goes.flatMap((g) => g.orgs ?? []).join(", ")} leave draft without asking, once another task than the writer has reviewed the present commit and nothing is left to fix (their words: "${goes.at(-1)!.text}"). Whoever finishes that review asks as usual, report_to_main needs_input with step pr_ready, one question per pull request and nothing else in it; Ducter checks it and marks it ready with no card. When you hand a pull request over for review, say this, and never tell them to keep it a draft once its review passes. Approving follows the repository's rules; never merge.`;
     },
     async take(taskId, body) {
-      const qs = body.questions.filter((q) => q.text.trim());
-      if (body.state !== "needs_input" || qs.length !== 1 || qs[0]!.step !== "pr_ready") return undefined;
-      if (o.from(taskId).some((x) => x !== "agent")) return undefined;
-      const nums = [...new Set(prNumbersIn(`${qs[0]!.text}\n${qs[0]!.default ?? ""}`))];
-      if (nums.length !== 1) return undefined;
-      const n = nums[0]!;
-      const own = o.autoOf(taskId);
-      const given = o.handoffs().filter((h) => h.item.kind === "pr" && h.item.ref.endsWith(`#${n}`) && !!h.taskId && !!h.from.task);
-      // The PR and its Auto: handed to this task by one of the Auto's rounds, or this round's own.
-      const mine = given.find((h) => h.taskId === taskId && !!o.autoOf(h.from.task!));
-      const pr = mine?.item.ref ?? (own ? o.owned(taskId).find((x) => x.endsWith(`#${n}`)) : undefined);
-      const auto = mine ? o.autoOf(mine.from.task!) : own;
-      if (!pr || !auto) return undefined;
-      const go = o.goFor(auto, pr.split("#")[0]!);
-      if (!go) return undefined;
-      // The reviewer: this task when the PR was handed to it, else the one an Auto's round handed it to.
-      const reviewer = mine ? taskId : given.filter((h) => h.item.ref.toLowerCase() === pr.toLowerCase() && h.taskId !== taskId && o.autoOf(h.from.task!) === auto).at(-1)?.taskId;
-      const judge = o.judge();
-      if (!judge) return undefined;
-      try {
-        const now = await o.read(pr);
-        if (!now?.open || !now.draft || !/^[0-9a-f]{40}$/.test(now.head) || now.labels.some((l) => HOLD.test(l))) return undefined;
-        const reviews = reviewer ? wordsOf(reviewer, n, reviewer === taskId ? body : undefined) : [];
-        const named = reviews.some((x) => x.toLowerCase().includes(now.head.slice(0, 7)));
-        if (!named || !(await judge({ pr, head: now.head, reviews }))) {
-          const key = `${taskId} ${pr} ${now.head}`;
-          if (told.has(key)) return undefined;
-          told.add(key);
-          return `Not sent to the user: they already said ${pr} may leave draft without asking once another task than its writer has reviewed its present commit (${now.head.slice(0, 10)}) and nothing is left to fix, and Ducter found no such review. Get it reviewed (or fix what the review found), with the reviewer naming that commit in its report, then ask again with step pr_ready. Meanwhile go on with the rest. If only the user can settle it, ask once more and it goes to them.`;
-        }
-        const r = await o.mark(taskId, pr, now.head);
-        if (!r.ok || !r.ref) return undefined;
-        o.used?.(go.id);
-        o.log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `ready_${taskId}_${n}`, taskId, state: "done", text: `Ducter marked ${pr} ready for review on the user's standing words for this Auto ("${go.text}"), its review of ${now.head.slice(0, 10)} passed: ${r.ref}`, ref: r.ref } });
-        return `Done, on the user's standing words: ${r.message} No card was made. Carry on: its CI and approval follow the repository's rules; never merge it yourself.`;
-      } catch (err) {
-        console.warn(`[ready-go] ${pr}: ${(err as Error).message}; asking the person`);
-        return undefined;
+      if (body.state !== "needs_input" || o.from(taskId).some((x) => x !== "agent")) return undefined;
+      const said: string[] = [];
+      const left: Bodies["report"]["questions"] = [];
+      for (const q of body.questions) {
+        const r = q.step === "pr_ready" ? await one(taskId, body, q) : undefined;
+        if (r) said.push(r);
+        else left.push(q);
       }
+      return said.length ? { said: said.join("\n"), left } : undefined;
     },
   };
 }

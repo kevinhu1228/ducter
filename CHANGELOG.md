@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.272 - 2026-12-24
+
+<!-- whats-new
+zh: 进行中的任务排在最前面，每个都写着做到哪了
+en: What's in progress comes first, and each task says where it stands
+-->
+
+**Tasks**
+- In progress stands first in the sidebar, the overview and on the phone: everything on its way, across projects, each saying where it stands. A pull request with failing checks or a conflict turns red there.
+- ⌘-click a task in the sidebar, or choose Open beside in its ⋯, to read two side by side.
+- On the phone, back from a task returns to the same place in Tasks, or to the conversation if you opened it there.
+- Task names in the Mac sidebar use the row's full width.
+
+**Autos**
+- When you have said an Auto's reviewed pull requests may leave draft, a question that also mentions other pull requests, or comes with another question, no longer brings you a card for it.
+
 ## 0.1.271 - 2026-12-24
 
 <!-- whats-new

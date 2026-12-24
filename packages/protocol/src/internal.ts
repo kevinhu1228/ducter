@@ -212,8 +212,8 @@ export interface CoreApi {
   /** D1119: a round of an Auto with a goal whose every open question holds one item only (D1117): it may
    *  report done with them open. Absent in tests and stubs (then: an open question always refuses done). */
   askedAside?(taskId: string): boolean;
-  /** D1120: a task asks to mark one PR ready: done on the person's standing words for its Auto (the words back to the task), or undefined: it is their card. */
-  readyOnWords?(taskId: string, body: import("./index.ts").Bodies["report"]): Promise<string | undefined>;
+  /** D1120: a task asks to mark PRs ready: done on the person's standing words for its Auto (`said`, back to the task; `left`, the questions still theirs), or undefined: all are their cards. */
+  readyOnWords?(taskId: string, body: import("./index.ts").Bodies["report"]): Promise<{ said: string; left: import("./index.ts").Bodies["report"]["questions"] } | undefined>;
   /**
    * D763 phase 2 (Option A): the partner's tools may name a task agent that is an installed &
    * consented custom ACP agent, not only a built-in harness. Absent in tests and stubs (then:
