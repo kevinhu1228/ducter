@@ -405,7 +405,19 @@ export function cwdOf(p: Place, taskId: string, dataDir: string): string {
 }
 
 /** Create the directory / worktree. Throws with git's message on failure. */
-export async function provisionPlace(r: ResolvedPlace): Promise<Provisioned | void> {
+export function provisionPlace(r: ResolvedPlace): Promise<Provisioned | void> {
+  if (r.place.kind !== "repo") return provisionNow(r);
+  // D1126: the home asks again after a reconnect while this computer is still making the place (a
+  // clone takes minutes): the one being made is the answer, never a second one beside it.
+  const now = provisioning.get(r.cwd);
+  if (now) return now;
+  const p = provisionNow(r).finally(() => provisioning.delete(r.cwd));
+  provisioning.set(r.cwd, p);
+  return p;
+}
+const provisioning = new Map<string, Promise<Provisioned | void>>();
+
+async function provisionNow(r: ResolvedPlace): Promise<Provisioned | void> {
   const p = r.place;
   if (p.kind === "none" || p.kind === "browser") {
     mkdirSync(r.cwd, { recursive: true });
@@ -424,10 +436,12 @@ export async function provisionPlace(r: ResolvedPlace): Promise<Provisioned | vo
     }
     if (existsSync(r.cwd) && !r.fetch) return; // explicit or already-created worktree
     // D395: no computer had it: cloned here first, into the Ducter folder, with this computer's own git.
-    if (r.clone && !existsSync(p.repoPath)) {
-      const c = await cloneRepo(r.clone.address, { dataDir: r.clone.dataDir });
-      if (!c.ok) throw new PlaceError("clone_failed", p.repoPath, `couldn't clone ${r.clone.address}: ${c.message}`);
-      if (resolve(c.path) !== resolve(p.repoPath)) throw new PlaceError("clone_failed", p.repoPath, `cloned ${r.clone.address} into ${c.path}, not ${p.repoPath}`);
+    // D1126: a reconnect sends the place alone; the place itself says it is a clone.
+    const clone = r.clone ?? (p.clone && r.dataDir ? { address: p.clone, dataDir: r.dataDir } : undefined);
+    if (clone && !existsSync(p.repoPath)) {
+      const c = await cloneRepo(clone.address, { dataDir: clone.dataDir });
+      if (!c.ok) throw new PlaceError("clone_failed", p.repoPath, `couldn't clone ${clone.address}: ${c.message}`);
+      if (resolve(c.path) !== resolve(p.repoPath)) throw new PlaceError("clone_failed", p.repoPath, `cloned ${clone.address} into ${c.path}, not ${p.repoPath}`);
     }
     const top = await git(p.repoPath, ["rev-parse", "--show-toplevel"]);
     if (!top.ok) throw new PlaceError("no_repo", p.repoPath, `not a git repository: ${p.repoPath}`);

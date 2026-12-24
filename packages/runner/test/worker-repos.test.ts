@@ -96,7 +96,7 @@ test("D204: clone: git gets only the checked address after --, never a prompt, h
   const r = await ask(1, "clone", { address: "wey-gu/ducter" });
   const target = join(home, "ducter", "projects", "ducter");
   expect(r.result).toEqual({ ok: true, path: target, name: "ducter", remote: "github.com/wey-gu/ducter", defaultBranch: "main" });
-  expect(calls[0]!.args).toEqual(["clone", "--", "https://github.com/wey-gu/ducter.git", target]);
+  expect(calls[0]!.args).toEqual(["clone", "--", "https://github.com/wey-gu/ducter.git", expect.stringMatching(/projects\/\.cloning-\d+-[a-z0-9]{6}-ducter$/)]);
   expect(calls[0]!.env).toMatchObject({ GIT_TERMINAL_PROMPT: "0", GIT_ALLOW_PROTOCOL: "https:ssh" });
   expect(existsSync(join(home, "ducter", ".ducter-folder"))).toBe(true); // the folder is marked as Ducter's
   // The same origin again (in any spelling): that project, not a second clone.

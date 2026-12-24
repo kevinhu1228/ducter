@@ -114,6 +114,10 @@ leaves the task where it was, in its own state, and says so in one line. When th
 one end (`task_send` mode `end`): its agent is never woken, a failed task becomes dropped, and the
 steps say the person put it down through the partner.
 
+**A clone is whole or it isn't there (D1126).** A clone is made in a `.cloning-…` folder and renamed
+when git finished, so a reconnect or another task never starts in half of one: it waits for the
+clone being made and starts from that.
+
 **A cause that holds is never tried again by the same agent there (D549).** Some start failures
 are facts of that computer, not luck: its agent refuses to run as root, isn't installed, isn't
 signed in, or Ducter there is too old (`SAME_CAUSE_WHYS`). Those skip retry and repair and go
