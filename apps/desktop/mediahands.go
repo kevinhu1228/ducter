@@ -44,8 +44,26 @@ func (h mediaHands) PickFiles(title string) ([]string, error) {
 }
 
 func (h mediaHands) PastedImage() ([]byte, string, bool) {
-	if b, err := mygo.Clipboard.ReadFormat(transfer.PNG); err == nil && len(b) > 0 {
-		return b, "Pasted.png", true
+	return pastedPicture(mygo.Clipboard.ReadFormat)
+}
+
+// pastedPicture (D1124) is the picture a copy put on the pasteboard, whichever
+// kind the app gave: many give only a JPEG (a photo from an iPhone) or a GIF.
+// A GIF comes first, so one that moves keeps moving; mygo makes a TIFF a PNG.
+func pastedPicture(read func(transfer.Format) ([]byte, error)) ([]byte, string, bool) {
+	for _, f := range []struct {
+		format transfer.Format
+		name   string
+	}{
+		{"image/gif", "Pasted.gif"},
+		{transfer.PNG, "Pasted.png"},
+		{"image/jpeg", "Pasted.jpg"},
+		{"image/webp", "Pasted.webp"},
+		{"image/heic", "Pasted.heic"},
+	} {
+		if b, err := read(f.format); err == nil && len(b) > 0 {
+			return b, f.name, true
+		}
 	}
 	return nil, "", false
 }
