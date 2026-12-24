@@ -1821,7 +1821,7 @@ export function FindOpener(p: { label: string; keys?: string; class?: string; on
  *  name in the small 700 muted type (a button that narrows the board when it is a group's or a
  *  project's), its own end (a project's ＋, a group's + 待办) and its right-click menu. The Mac's
  *  `sidebarHead`. */
-export function SidebarHead(p: { name: string; folded: boolean; foldLabel: string; on?: boolean; drop?: boolean; onFold: () => void; onName?: () => void; onMenu?: (e: MouseEvent) => void; end?: ComponentChildren; more?: ComponentChildren; children?: ComponentChildren }) {
+export function SidebarHead(p: { name: string; /** How many it holds, where the number is the point (进行中). */ n?: number; folded: boolean; foldLabel: string; on?: boolean; drop?: boolean; onFold: () => void; onName?: () => void; onMenu?: (e: MouseEvent) => void; end?: ComponentChildren; more?: ComponentChildren; children?: ComponentChildren }) {
   return (
     <div class={`sb-head${p.on ? " on" : ""}${p.drop ? " drop" : ""}`} onContextMenu={p.onMenu && ((e) => (e.preventDefault(), p.onMenu!(e)))}>
       <button type="button" class="sb-chev" aria-label={`${p.foldLabel} ${p.name}`} aria-expanded={!p.folded} onClick={p.onFold}>
@@ -1834,6 +1834,7 @@ export function SidebarHead(p: { name: string; folded: boolean; foldLabel: strin
       ) : (
         <span class="sb-name" title={p.name}>
           {p.name}
+          {!!p.n && <span class="sb-n">{p.n}</span>}
         </span>
       )}
       {p.children}
@@ -1846,6 +1847,10 @@ export function SidebarHead(p: { name: string; folded: boolean; foldLabel: strin
     </div>
   );
 }
+
+/** D1122: who carries the rows under it (你交代的, an Auto's name), inside 进行中: a quiet word on the
+ *  titles' own edge, never a head of its own. The Mac's `sidebarSub`. */
+export const SidebarSub = ({ name }: { name: string }) => <p class="sb-sub">{name}</p>;
 
 /** D966: the sidebar's row: its state mark drawn on the ground with no tile, one line of title cut
  *  with …, the right-hand words never cut; a second line only for what asks (the needs-you ink) or
@@ -1863,13 +1868,17 @@ export function SidebarRow(p: {
   who?: ComponentChildren;
   second?: string;
   tone?: "needs" | "failed";
+  /** Its project, after the second line's words when they leave it room; never cut them for it. */
+  where?: string;
   on?: boolean;
   faded?: boolean;
   checked?: boolean;
   drop?: "ring" | "no" | "";
   dragging?: boolean;
   label: string;
-  onOpen: () => void;
+  onOpen: (e?: MouseEvent) => void;
+  /** ⌘-click (Ctrl-click off a Mac) is the row's own (beside the opened task), not a new tab. */
+  beside?: boolean;
   onMenu?: (e: MouseEvent) => void;
   onPointerDown?: (e: PointerEvent) => void;
   onKeyDown?: (e: KeyboardEvent) => void;
@@ -1890,8 +1899,15 @@ export function SidebarRow(p: {
           {p.right && <span class="sb-r">{p.right}</span>}
         </span>
         {p.second && (
-          <span class={`sb-l2${p.tone ? ` ${p.tone}` : ""}`} title={p.second}>
-            {p.second}
+          <span class={`sb-l2${p.tone ? ` ${p.tone}` : ""}${p.where ? " where" : ""}`} title={p.second}>
+            {p.where ? (
+              <>
+                <span class="sb-w">{p.second}</span>
+                <span class="sb-p">{p.where}</span>
+              </>
+            ) : (
+              p.second
+            )}
           </span>
         )}
       </span>
@@ -1913,16 +1929,16 @@ export function SidebarRow(p: {
           aria-current={p.on ? "page" : undefined}
           draggable={false}
           onClick={(e) => {
-            if (newTabClick(e, inApp())) return;
+            if (!(p.beside && e.button === 0 && !e.shiftKey && !e.altKey) && newTabClick(e, inApp())) return;
             e.preventDefault();
-            p.onOpen();
+            p.onOpen(e);
           }}
           onKeyDown={p.onKeyDown}
         >
           {inner}
         </a>
       ) : (
-        <button type="button" class="sb-main" aria-label={p.label} aria-current={p.on ? "page" : undefined} onClick={p.onOpen} onKeyDown={p.onKeyDown}>
+        <button type="button" class="sb-main" aria-label={p.label} aria-current={p.on ? "page" : undefined} onClick={() => p.onOpen()} onKeyDown={p.onKeyDown}>
           {inner}
         </button>
       )}

@@ -278,19 +278,23 @@ test("an Auto's row and card say what its round is doing now, moving or away", a
   expect(row.text).toContain(NOW);
   expect(row.text).not.toContain("随叫随到");
   expect(row.classes.some((c) => c.startsWith("kp-peb"))).toBe(true);
+  // D1122: at work it is a row in 进行中 under the Auto's name, with the run's newest words; the card
+  // keeps the count and lists it no second time.
+  const { wayWords, onTheWayIn } = await import("../src/onhand.tsx");
+  expect(onTheWayIn("").map((x) => x.id)).toEqual(["t_run"]);
+  expect(wayWords(A.S.tasks.get("t_run")!).words).toBe(NOW);
   const cardM = draw(h(KeepSheetCard, { k: moving as never, stacked: false }));
-  expect(cardM.text).toContain(NOW);
-  expect(cardM.text).toContain("正在做");
+  expect(cardM.text).toContain("手上 1 个");
+  expect(cardM.text).not.toContain(TITLE);
   expect(cardM.text).not.toContain(OLD);
-  expect(cardM.classes.some((c) => c.startsWith("kp-peb"))).toBe(true);
 
   const away = sheet({ state: "away", computer: "Macbook Pro M3", now: NOW, at: "2026-12-10T15:56:30.940Z" });
   const rowA = draw(h(KeepRow, { k: away as never, on: false, rail: true }));
   expect(rowA.text).toContain("Macbook Pro M3 没响应");
   expect(rowA.classes.some((c) => c.startsWith("kp-peb"))).toBe(false);
+  A.S.onHand!.keeps = [away as never];
+  expect(wayWords(A.S.tasks.get("t_run")!).words).toBe("这一轮没响应");
   const cardA = draw(h(KeepSheetCard, { k: away as never, stacked: false }));
-  expect(cardA.text).toContain("Macbook Pro M3 没响应");
-  expect(cardA.text).toContain(NOW);
   // D988: its head follows the round away, never 随叫随到 beside a row that says 没响应.
   expect(cardA.text).toContain("这一轮在 Macbook Pro M3 上，它没响应");
   expect(cardA.text).not.toContain("随叫随到");
@@ -299,6 +303,7 @@ test("an Auto's row and card say what its round is doing now, moving or away", a
   expect(rowWords({ keep: away } as never)).toMatchObject({ right: "这一轮没响应", second: NOW });
 
   const resting = sheet({ state: "resting", now: "检查 RC 预检所需的子模块是否下载完成", at: "2026-12-10T15:56:31Z" });
+  A.S.tasks.clear(); // a piece this device holds no task for is still said on the card
   const cardR = draw(h(KeepSheetCard, { k: resting as never, stacked: false }));
   expect(cardR.text).toContain("在等");
   expect(cardR.text).toContain("检查 RC 预检所需的子模块是否下载完成");
@@ -324,15 +329,15 @@ test("a sidebar part folds at once, and a refused fold goes back", async () => {
   const { render, h } = await import("preact");
   const root = new El("div");
   const draw = () => render(h(Sidebar, { beside: true }), root as never);
-  const chev = () => root.all().find((e) => e.attrs.class === "sb-chev" && (e.attrs["aria-label"] ?? "").includes("最近"));
+  const chev = () => root.all().find((e) => e.attrs.class === "sb-chev" && (e.attrs["aria-label"] ?? "").includes("进行中"));
   draw();
   expect(root.textContent).toContain("Connect every local AI tool");
   expect(chev()).toBeTruthy();
   (chev() as unknown as { l: Record<string, (e: unknown) => void> }).l.Clickfalse!({});
   draw();
-  expect(sent.at(-1)).toMatchObject({ t: "sidebar", op: "fold", section: "recent" });
+  expect(sent.at(-1)).toMatchObject({ t: "sidebar", op: "fold", section: "inprogress" });
   expect(root.textContent).not.toContain("Connect every local AI tool"); // folded before the home answered
-  A.receive(onHand(["recent"]) as never);
+  A.receive(onHand(["inprogress"]) as never);
   draw();
   expect(root.textContent).not.toContain("Connect every local AI tool");
   expect(A.sbFold.size).toBe(0); // the home agrees: nothing held here any more

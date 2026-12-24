@@ -1,13 +1,16 @@
 // D966 (d): the sidebar of 任务 / Tasks as parts and rows, from what the home sent: 置顶 / Pinned in
 // the person's order, 最近 / Recent (loose tasks and to-dos), each group, each project as an
-// automatic group, then Auto with one row per Auto. State is a row's mark and right-hand words, never
-// a part, so a row never moves when its task changes state. Pure: sidebar.tsx draws it, the tests
-// read it. The Mac's sidebarParts (apps/desktop/internal/views/sidebar.go) lays the same parts.
+// automatic group, then Auto with one row per Auto. D1122 (D1028): 进行中 / In progress stands first,
+// every task on its way across projects and Autos, and a task there stands nowhere else but in 置顶,
+// whose rows are the person's own. Any other change of state is a row's mark and words, never a part.
+// Pure: sidebar.tsx draws it, the tests read it. The Mac's sidebarParts (apps/desktop/internal/views/sidebar.go) lays the same parts.
 import type { KeepSheet, SidebarRef, SidebarTodo, SidebarView, TaskGroupView } from "@ducter/protocol";
 import type { Task } from "./store.ts";
 
 /** A part shows the finished (today and yesterday) up to five, then 还有 n 个做完的. */
 export const SB_DONE_MAX = 5;
+/** 进行中 / In progress shows this many, then 还有 n 个 (D1028). */
+export const SB_WAY_MAX = 8;
 /** The sidebar stands beside the board from here; narrower, the board's row of names. */
 export const SB_FROM = 960;
 
@@ -28,13 +31,15 @@ export interface SbItem {
   sub?: boolean;
   /** … and whether that group's desk is the one in front (its tasks listed). */
   open?: boolean;
+  /** D1122: in 进行中, the Auto that carries it (its id), "" for what the person asked for. */
+  carrier?: string;
   /** Finished: it recedes after the open rows (a pinned one stays where it is). */
   done: boolean;
   /** When it last came back to the person (ms). */
   at: number;
 }
 export interface SbPart {
-  /** "pinned", "recent", "group:<id>", "project:<key>", "auto". */
+  /** "inprogress", "pinned", "recent", "group:<id>", "project:<key>", "auto". */
   key: string;
   name: string;
   group?: TaskGroupView;
@@ -59,13 +64,44 @@ export interface SbInput {
   /** An Auto's own rounds, never rows (D966 (1)); the opened one and one that waits stay. */
   hidden: Set<string>;
   finished: (t: Task) => boolean;
+  /** D1122: on its way: at work, waiting on a named thing, or its round done with the person still in
+   *  it; never one that waits for the person. */
+  onWay: (t: Task) => boolean;
+  /** Its round is done and the person is still in it (D1099): last in its group. */
+  going: (t: Task) => boolean;
+  /** When the work was opened (ms): the order in 进行中, so no row moves as steps land. */
+  began: (t: Task) => number;
   at: (t: Task) => number;
   /** Midnight today (ms): what finished before is in 做过的事. */
   today: number;
-  names: { pinned: string; recent: string };
+  names: { inprogress: string; pinned: string; recent: string };
 }
 
 export const sbKey = (it: Pick<SbItem, "kind" | "id">) => `${it.kind}:${it.id}`;
+
+/** D966 (1), D1028 (3): the tasks that are an Auto's own rounds (its page holds them). A piece of work
+ *  handed to it is a task of its own, and a row. */
+export function roundIds(keeps: KeepSheet[]): Set<string> {
+  const out = new Set<string>();
+  for (const k of keeps) {
+    const handed = new Set(k.run === "perItem" ? (k.items ?? []).map((x) => x.taskId) : []);
+    for (const id of k.taskIds) if (!handed.has(id)) out.add(id);
+  }
+  return out;
+}
+
+/** D1028 (2): who carries a task: the Auto it was handed to, or "" (你交代的 / You asked). */
+export function carrierOf(keeps: KeepSheet[], id: string): string {
+  return keeps.find((k) => k.run === "perItem" && (k.items ?? []).some((x) => x.taskId === id))?.id ?? "";
+}
+
+/** 进行中 in order: what the person asked for, then each Auto's; in each, the newest opened first and a
+ *  round that is done last. When work was opened never changes, so a step landing moves no row. */
+export function wayOrder(rows: SbItem[], i: Pick<SbInput, "keeps" | "going" | "began">): SbItem[] {
+  const at = new Map(i.keeps.map((k, n) => [k.id, n + 1]));
+  const rank = (r: SbItem) => (r.carrier ? (at.get(r.carrier) ?? 0) : 0);
+  return [...rows].sort((x, y) => rank(x) - rank(y) || Number(i.going(x.task!)) - Number(i.going(y.task!)) || i.began(y.task!) - i.began(x.task!) || (x.id < y.id ? -1 : 1));
+}
 
 /** The board laid into the person's parts; a part with no rows is left out (a group the person made stays). */
 export function sidebarParts(i: SbInput): SbPart[] {
@@ -76,7 +112,8 @@ export function sidebarParts(i: SbInput): SbPart[] {
   const memberOf = new Map<string, string>();
   for (const g of groups) for (const m of g.members) if ("taskId" in m) memberOf.set(m.taskId, g.id);
   const parts = new Map<string, SbPart>();
-  const order = ["pinned", "recent"];
+  const order = ["inprogress", "pinned", "recent"];
+  parts.set("inprogress", { key: "inprogress", name: i.names.inprogress, rows: [] });
   parts.set("pinned", { key: "pinned", name: i.names.pinned, rows: [] });
   parts.set("recent", { key: "recent", name: i.names.recent, rows: [] });
   for (const g of groups) {
@@ -123,6 +160,10 @@ export function sidebarParts(i: SbInput): SbPart[] {
     if (used.has(`task:${x.id}`)) continue;
     const done = i.finished(x);
     const at = i.at(x);
+    if (i.onWay(x)) {
+      parts.get("inprogress")!.rows.push({ kind: "task", id: x.id, task: x, part: "inprogress", carrier: carrierOf(i.keeps, x.id), done: false, at });
+      continue;
+    }
     // D1082: yesterday's finished stay too; before that it is in 做过的事, found by ⌘K.
     if (done && at < i.today - 24 * 3_600_000) continue;
     let part = "recent";
@@ -148,7 +189,8 @@ export function sidebarParts(i: SbInput): SbPart[] {
   const out: SbPart[] = [];
   for (const k of order) {
     const p = parts.get(k)!;
-    if (k !== "pinned") p.rows = sbOrder(p.rows, sv.order[k] ?? []);
+    if (k === "inprogress") p.rows = wayOrder(p.rows, i);
+    else if (k !== "pinned") p.rows = sbOrder(p.rows, sv.order[k] ?? []);
     // A group the person made stays with nothing in it, unless its row in 置顶 stands for it.
     const mine = p.group?.by === "you" && !used.has(`group:${p.group.id}`);
     if (!p.rows.length && !mine) continue;
@@ -172,12 +214,18 @@ export function sbOrder(rows: SbItem[], kept: string[]): SbItem[] {
   });
 }
 
-/** No heads at all while there is one kind of thing (D966). */
-export const sbHeads = (parts: SbPart[]) => !(parts.length === 1 && parts[0]!.key === "recent");
+/** No heads at all while there is one kind of thing (D966), or one task on its way and nothing else (D1028). */
+export const sbHeads = (parts: SbPart[]) => !(parts.length === 1 && (parts[0]!.key === "recent" || (parts[0]!.key === "inprogress" && parts[0]!.rows.length === 1)));
 
 /** A part's rows as drawn: the open ones, then today's finished up to five unless opened. */
-export function sbShown(p: SbPart, more: boolean): { rows: SbItem[]; folded: number } {
+export function sbShown(p: SbPart, more: boolean, opened = ""): { rows: SbItem[]; folded: number } {
   if (p.key === "pinned") return { rows: p.rows, folded: 0 };
+  if (p.key === "inprogress") {
+    // One left over is a row, never a fold of one; the opened task is never folded away.
+    if (more || p.rows.length <= SB_WAY_MAX + 1) return { rows: p.rows, folded: 0 };
+    const rows = p.rows.filter((r, n) => n < SB_WAY_MAX || r.id === opened);
+    return { rows, folded: p.rows.length - rows.length };
+  }
   const open = p.rows.filter((r) => !r.done);
   const done = p.rows.filter((r) => r.done);
   const shown = more || done.length <= SB_DONE_MAX ? done : done.slice(0, SB_DONE_MAX);

@@ -346,7 +346,8 @@ func (a *App) keepBeat(k *protocol.KeepSheet) string {
 }
 
 // keepHidden are the tasks On hand stands under their Keep (never in 在做 or
-// 在等); one that waits for the person stays in 等你, its row naming the Keep.
+// 在等); one that waits for the person stays in 等你, its row naming the Keep, and a piece of work
+// handed to it is in 进行中 while it is on its way (D1122).
 func (a *App) keepHidden() map[string]bool {
 	out := map[string]bool{}
 	if a.S.OnHand == nil {
@@ -355,7 +356,7 @@ func (a *App) keepHidden() map[string]bool {
 	for _, k := range a.S.OnHand.Keeps {
 		for _, id := range k.TaskIDs {
 			task := a.S.Task(id)
-			if task != nil && a.waitsForYou(task) {
+			if task != nil && (a.waitsForYou(task) || handedTo(&k, id) && a.onTheWay(task)) {
 				continue
 			}
 			out[id] = true
@@ -471,6 +472,10 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 		}
 		var nested []protocol.KeepItem
 		for _, x := range k.Items {
+			// D1122: a piece on its way is a row in 进行中, under this Auto's name; the sheet keeps the count.
+			if y := a.S.Task(x.TaskID); y != nil && a.onTheWay(y) {
+				continue
+			}
 			if x.At != "you" && x.At != "ready" {
 				nested = append(nested, x)
 			}

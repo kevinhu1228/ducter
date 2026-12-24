@@ -1734,6 +1734,13 @@ class AppState {
   openPast?: (q?: string, tab?: "past" | "made" | "ongoing") => void;
   /** D535: set by keep.tsx: On hand was left, its Keep's page closes. */
   leftOnHand?: () => void;
+  /** D1122: where the opened task was opened from. On one pane, Back goes there (the bar, the swipe,
+   *  Android's Back and Esc alike); task to task keeps it, and the page's history entry holds it. */
+  taskFrom: "onhand" | "conv" = "conv";
+  /** D1122: how far down 任务 / Tasks was when a task was opened from it, until it is drawn again. */
+  onhandTop?: { win: number; box: number };
+  /** D1122: the sidebar's order (sidebar.tsx), which ⌘\ walks. */
+  taskOrder?: () => string[];
   /** D1092: 专注 / Focus (focus.tsx): the task its desk opens on while this device looks at Tasks that way;
    *  whether the opened task is drawn there; one more task beside it, one just opened there, a step
    *  from column to column, and the home's no to a layout. */
@@ -4016,13 +4023,11 @@ class AppState {
     if (this.route.name === "task" && this.route.id === id) return void this.focusColumn(this.beside[Math.min(at, this.beside.length - 1)]!);
     this.changed();
   }
-  /** ⌘\: the rail's next task opens beside the focused one. */
+  /** ⌘\: the sidebar's next task that doesn't stand yet opens beside the focused one. */
   openNextBeside(): void {
     if (this.route.name !== "task") return;
-    // The rail's order: needs you, working, waiting, done today.
-    const b = this.S.board();
-    const o = [b.lanes[LANE.needs]!, b.lanes[LANE.working]!, b.lanes[LANE.waiting]!, b.lanes[LANE.done]!].flat().map((x) => x.id);
-    const next = o[o.indexOf(this.route.id) + 1];
+    const o = this.taskOrder?.() ?? [];
+    const next = o.slice(o.indexOf(this.route.id) + 1).find((x) => !this.beside.includes(x));
     if (next) this.openBeside(next);
   }
   /** The width decides how many stand; the focused one is always shown, its nearest neighbours
@@ -4047,12 +4052,14 @@ class AppState {
     if (r.name === "task" && r.full === undefined && this.route.name !== "conv" && this.route.full) r = { ...r, full: true };
     // D685: a plain open replaces the focused column; the set of columns stays as it was.
     if (r.name === "task") this.touchBeside(r.id);
+    if (r.name === "task" && this.route.name !== "task") this.taskFrom = this.route.name === "onhand" ? "onhand" : "conv";
+    const mark = r.name === "task" ? { from: this.taskFrom } : null;
     const hash = routeHash(r);
     // D578: a sheet's own entry on top (a task chosen in a sheet) gives its place to the route, so
     // Back from the task goes to the place under the sheet, never to a step with nothing on it.
     if (location.hash !== hash) {
-      if (isLayerEntry(history.state)) history.replaceState(null, "", hash || location.pathname);
-      else history.pushState(null, "", hash || location.pathname);
+      if (isLayerEntry(history.state)) history.replaceState(mark, "", hash || location.pathname);
+      else history.pushState(mark, "", hash || location.pathname);
     }
     const was = this.route;
     // Taking the whole screen, or going back beside the conversation, morphs rather than jumps
@@ -4077,6 +4084,9 @@ class AppState {
     // D535: the drill-ins are true to the place shown: once On hand is left, a Keep's page open
     // there closes, so On hand opens on its overview next time (a deep link opens the page straight).
     if (r.name !== "onhand") this.leftOnHand?.();
+    const box = () => (typeof document === "object" ? document.querySelector?.<HTMLElement>("main.scroll") : undefined);
+    if (this.route.name === "onhand" && r.name === "task") this.onhandTop = { win: globalThis.scrollY ?? 0, box: box()?.scrollTop ?? 0 };
+    else if (r.name === "conv") this.onhandTop = undefined;
     // D813: a subagent's conversation belongs to its task: another place closes it.
     if (this.agentView && (r.name !== "task" || r.id !== this.agentView.taskId)) this.agentView = undefined;
     // D548: every way into the conversation (对话, ‹ 对话, ⌘1, back from a task or On hand) is the
@@ -4115,6 +4125,9 @@ class AppState {
     const d = /^#d=(.+)$/.exec(hash);
     if (task) {
       const [id, full] = task[1]!.split("/");
+      const from = (history.state as { from?: string } | null)?.from;
+      if (from === "onhand" || from === "conv") this.taskFrom = from;
+      else if (this.route.name !== "task") this.taskFrom = "conv"; // a link or a push: the conversation is under it
       return this.applyRoute(full === "full" ? { name: "task", id: decodeURIComponent(id!), full: true } : { name: "task", id: decodeURIComponent(id!) });
     }
     // D513: #partners: a phone's list of partners (wide, the list is always beside: the conversation).

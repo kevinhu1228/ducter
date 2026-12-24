@@ -64,7 +64,7 @@ describe("On hand by attention (D467)", () => {
     // The strip: 等你 counts the stopped and the failed; 今天做完 counts what it lists.
     expect(o.stateCounts("")).toEqual([2, 1, 3, 1]);
     // The head is true to the body: nothing to decide, one stopped and one that didn't work out.
-    expect(o.headLine("")).toBe(A.L.t("onhand.line.stopped.failed", 1, 1));
+    expect(o.headLine("")).toBe(A.L.t("onhand.way.stopped.failed", 4, 1, 1)); // D1122: and what is on its way
     A.S.tasks.clear();
   });
 
@@ -246,7 +246,7 @@ describe("On hand said once (D467 round 3)", () => {
     expect(onhand).not.toContain("<WaitAxis");
     // The time as said, with its day when 37 minutes from now is past midnight (明天 0:08).
     const at = o.headLine("").match(/(?:明天 ?)?\d{1,2}:\d{2}/)?.[0] ?? "";
-    expect(o.headLine("")).toBe(A.L.t("onhand.line.first", at));
+    expect(o.headLine("")).toBe(A.L.t("onhand.way.first", 2, at));
     A.S.tasks.clear();
   });
 

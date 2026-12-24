@@ -4,20 +4,23 @@
 // screen; on a phone (and in the pane beside the conversation) the same tree follows 待你处理's cards,
 // each item said once. The parts come from sidebar-model.ts; the Mac draws the same
 // (apps/desktop/internal/views/sidebar.go). design/on-hand.md "One sidebar the person owns".
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useRef } from "preact/hooks";
 import { cutAtWord, type SidebarFrame, type SidebarRef, type SidebarView, type TaskGroupView } from "@ducter/protocol";
 import { A, routeHash } from "./app.ts";
 import { isGoing, StandItems } from "./going.tsx";
-import { Btn, Chev, CrossMark, Field, FindOpener, IconBtn, MoreButton, OnHandMark, PlusMark, SidebarHead, SidebarRow } from "./controls.tsx";
+import { Btn, Chev, CrossMark, Field, FindOpener, IconBtn, MoreButton, OnHandMark, PlusMark, SidebarHead, SidebarRow, SidebarSub } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { ago, clock } from "./format.ts";
 import { attention, finished, title, type Task } from "./store.ts";
 import { shortTitle } from "./transcript.tsx";
-import { K, KeepMark, keepBeatWords, keepOfTask, openKeep, prefetchKeep, runOf, runWords } from "./keep.tsx";
-import { COMPUTERS, doorItems, L, lensGroups, lensOf, mendingOf, ongoingCount, OTHER, projectStart, readLens, setLens, storyOf, waitNext, waitsForYou } from "./onhand.tsx";
-import { lastStepAt, QUIET_STEP_MS, turnStart } from "./onhand-brief.tsx";
+import { K, KeepMark, keepBeatWords, openKeep, prefetchKeep, runOf, runWords } from "./keep.tsx";
+import { COMPUTERS, doorItems, L, lensGroups, lensName, lensOf, mendingOf, ongoingCount, onTheWay, OTHER, projectStart, prTrouble, readLens, setLens, storyOf, waitNext, waitsForYou, wayWords } from "./onhand.tsx";
+import { useDwell } from "./alive.tsx";
+import { SPLIT_FROM } from "./beside.ts";
+import { prRowOf } from "./onhand-pr.tsx";
+import { ensureSteps, lastStepAt, QUIET_STEP_MS, turnStart } from "./onhand-brief.tsx";
 import { statusOf } from "./seen.ts";
 import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
@@ -25,7 +28,7 @@ import { PartnerMark } from "./partners.tsx";
 import { deskNow, desks, FocusTip, openDesk, SidebarLooks } from "./focus.tsx";
 import { SidebarApps } from "./apps-shelf.tsx";
 import { keyHint } from "./keys-label.ts";
-import { SB_FROM, sbHeads, sbKey, sbShown, sidebarParts, type SbItem, type SbPart } from "./sidebar-model.ts";
+import { roundIds, SB_FROM, sbHeads, sbKey, sbShown, sidebarParts, type SbItem, type SbPart } from "./sidebar-model.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -85,7 +88,8 @@ export function currentParts(): SbPart[] {
   const keeps = A.S.onHand?.keeps ?? [];
   const opened = A.route.name === "task" ? A.route.id : "";
   // D966 (1): an Auto's rounds are never rows; one that waits for the person, or the round opened now, stays.
-  const hidden = new Set(tasks.filter((x) => x.id !== opened && keepOfTask(x.id) && !waitsForYou(x)).map((x) => x.id));
+  const rounds = roundIds(keeps);
+  const hidden = new Set(tasks.filter((x) => x.id !== opened && rounds.has(x.id) && !waitsForYou(x)).map((x) => x.id));
   const projects = lensGroups()
     .filter((g) => g.key !== OTHER && g.key !== COMPUTERS)
     .map((g) => ({ key: g.key, name: g.name, tasks: g.tasks }));
@@ -102,10 +106,13 @@ export function currentParts(): SbPart[] {
     keeps,
     sv: sidebarView(),
     hidden,
-    finished: (x) => finished(x) && !waitsForYou(x) && !isGoing(x), // D1099
+    finished: (x) => finished(x) && !waitsForYou(x) && !onTheWay(x), // D1099
+    onWay: onTheWay,
+    going: isGoing,
+    began: (x) => Date.parse(x.card?.openedAt ?? "") || 0,
     at: atOf,
     today: todayStart(),
-    names: { pinned: t("sidebar.pinned"), recent: t("sidebar.recent") },
+    names: { inprogress: t("sidebar.way"), pinned: t("sidebar.pinned"), recent: t("sidebar.recent") },
   });
 }
 
@@ -134,6 +141,8 @@ export function sidebarOrder(parts = currentParts()): string[] {
   return out;
 }
 
+A.taskOrder = () => sidebarOrder();
+
 // ---------- what a row says ----------
 
 /** A task row's right-hand words: how long at it, whom it waits on, else when it changed. */
@@ -152,7 +161,8 @@ function rowTime(x: Task, now = Date.now()): string {
   return at >= todayStart() ? clock(x.card!.updatedAt) : ago(A.L, x.card?.updatedAt, now);
 }
 
-/** A row's title, right-hand words and second line (only for what asks, or why it stopped). */
+/** A row's title, right-hand words and second line: what asks or why it stopped, and (D1122) where a task
+ *  on its way stands. */
 export function rowWords(it: SbItem): { title: string; full: string; right: string; second: string; tone?: "needs" | "failed" } {
   if (it.task) {
     const x = it.task;
@@ -167,6 +177,10 @@ export function rowWords(it: SbItem): { title: string; full: string; right: stri
       // A question asked: the question itself, as the Mac's row says it.
       const q = x.card?.lastReport?.questions?.find((y) => y.blocking) ?? x.card?.lastReport?.questions?.[0];
       if (q?.text && attention(x) === "needs_you") out.second = q.text;
+    } else if (onTheWay(x)) {
+      const w = wayWords(x);
+      out.second = w.words;
+      out.tone = w.tone;
     }
     return out;
   }
@@ -259,7 +273,9 @@ export function TaskMark({ x }: { x: Task }) {
     const still = !!last && Date.now() - last >= QUIET_STEP_MS;
     return <span class={`sb-peb${still ? " still" : ""}`} />;
   }
-  if (a === "blocked") return <WaitRing frac={waitNext(A.S.waiterFor(x.id)).frac} />;
+  // D1122: a PR in trouble that nothing is working on is red at a glance, never the calm ring of a wait.
+  if (onTheWay(x) && prTrouble(x)) return <Glyph fill="var(--failed-dot)" d={CROSS} />;
+  if (a === "blocked" || prRowOf(x)) return <WaitRing frac={waitNext(A.S.waiterFor(x.id)).frac} />;
   if (a === "done" || a === "done_claimed") {
     const fresh = statusOf(x.id, a, x.card?.updatedAt) === "new";
     return <Glyph fill={fresh ? "var(--done-dot)" : "color-mix(in srgb, var(--ink-muted) 70%, transparent)"} d={TICK} />;
@@ -317,8 +333,10 @@ function narrow(p: Pick<SbPart, "group" | "proj">) {
 }
 
 /** What a row's tap opens (D542): its task, its Auto's page, a to-do's words, a group's or project's board. */
-function openItem(it: SbItem) {
+function openItem(it: SbItem, beside = false) {
   if (Date.now() - SB.dropped < 300) return;
+  // D685 said ⌘-click on the rail's row; D1122: the sidebar that took its place does it too.
+  if (it.task && beside && canBeside()) return void A.openBeside(it.task.id);
   if (it.task) return void A.go({ name: "task", id: it.task.id, full: true });
   if (it.keep) {
     if (A.route.name !== "onhand" || !A.route.full) A.go({ name: "onhand", full: true });
@@ -543,6 +561,7 @@ function dropAt(d: Drag, s: Slot) {
     }
     return newGroup([s.it.task.id, it.task.id], shortTitle(title(s.it.task)));
   }
+  if (s.part === "inprogress" || s.part === "needs") return; // its order is when each was opened
   if (s.part === it.part) return reorder(d, s);
   if (it.todo) return todoMove(it.todo.id, s.part);
   if (it.task && s.part.startsWith("group:")) return void A.send({ t: "task_group", op: "add", groupId: s.part.slice(6), taskIds: [it.task.id] });
@@ -582,6 +601,7 @@ function RowMenu({ it, close }: { it: SbItem; close: () => void }) {
       )}
       {it.task && (
         <>
+          {canBeside() && !A.beside.includes(it.task.id) && <MenuItem onClick={go(() => A.openBeside(it.task!.id))}>{t("cols.open")}</MenuItem>}
           <StandItems task={it.task} close={close} pin={false} />
           <MenuSep />
           <MenuHead>{t("sidebar.group.put")}</MenuHead>
@@ -734,8 +754,25 @@ function TodoField({ part }: { part: string }) {
   );
 }
 
+/** Whether one more task can stand beside the opened one: a task is open at the whole screen, with room for two. */
+export const canBeside = () => A.route.name === "task" && !!A.route.full && innerWidth >= SPLIT_FROM;
+
+/** Where a task's work is, for a row outside its project's part ("" none). */
+export const wayWhere = (x: Task) => {
+  const k = lensOf(x);
+  if (k === OTHER || k === COMPUTERS) return "";
+  const name = lensName(k);
+  return name === k ? x.card?.projectName || k : name;
+};
+
 function Row({ it, on }: { it: SbItem; on: boolean }) {
   const w = rowWords(it);
+  // D1122: a row at work says its latest step, so its history is asked for once, as the board's card
+  // does; the words hold still for a moment before they change (D425).
+  const moving = !!it.task && !w.tone && ["working", "queued"].includes(attention(it.task));
+  useEffect(() => void (moving && ensureSteps(it.task!)), [it.id, moving, A.S.welcomed]);
+  const held = useDwell(w.second);
+  if (moving) w.second = held;
   const key = sbKey(it);
   if (it.todo && SB.todoEdit === it.todo.id) {
     const td = it.todo;
@@ -782,6 +819,7 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
         right={w.right}
         who={it.task ? <PartnerMark persona={it.task.card?.persona} /> : undefined}
         second={w.second}
+        where={it.part === "inprogress" && it.task && wayWhere(it.task) !== w.second ? wayWhere(it.task) : undefined}
         tone={w.tone}
         on={on}
         faded={faded}
@@ -789,7 +827,8 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
         drop={drop as "ring" | "no" | ""}
         dragging={!!d?.on && d.key === key}
         label={label}
-        onOpen={() => openItem(it)}
+        onOpen={(e) => openItem(it, !!e && (e.metaKey || e.ctrlKey))}
+        beside={!!it.task && canBeside()}
         onMenu={menuAt(key)}
         onPointerDown={(e) => startDrag(e, it)}
         markAct={it.todo ? { label: t(it.done ? "sidebar.todo.uncheck" : "sidebar.todo.check"), onClick: () => send({ op: it.done ? "todo_uncheck" : "todo_check", todoId: it.id }) } : undefined}
@@ -830,12 +869,15 @@ function Filed({ g }: { g: TaskGroupView }) {
 
 function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set<string>; skip?: Set<string> }) {
   const folded = heads && foldedOf(p.key);
-  const shown = sbShown(p, SB.more.has(p.key));
+  const way = p.key === "inprogress";
+  const shown = sbShown(p, SB.more.has(p.key), A.route.name === "task" ? A.route.id : "");
   const rows = skip ? shown.rows.filter((r) => !(r.task && skip.has(r.task.id))) : shown.rows;
+  // D1028 (2): who carries it is said only when more than one does.
+  const carriers = way && new Set(p.rows.map((r) => r.carrier)).size > 1;
   const naming = p.group && SB.rename === p.group.id;
   const d = SB.drag;
   const s = d?.on ? target(d) : undefined;
-  const dropHead = !!s?.head && s.part === p.key && (p.key === "pinned" || p.key.startsWith("group:") || !!d?.it.todo);
+  const dropHead = !!s?.head && s.part === p.key && (p.key === "pinned" || p.key.startsWith("group:") || (!way && !!d?.it.todo));
   return (
     <section class="sb-part" data-part={p.key} aria-label={p.name}>
       {heads &&
@@ -852,13 +894,14 @@ function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set
           <div data-sbpart={p.key}>
             <SidebarHead
               name={p.name}
+              n={way ? p.rows.length : undefined}
               folded={folded}
               foldLabel={t(folded ? "onhand.fold.open" : "onhand.fold.close")}
               on={lensOnFor(p)}
               drop={dropHead}
               onFold={() => (A.sbFold.set(p.key, !folded), send({ op: folded ? "unfold" : "fold", section: p.key }), A.changed())}
               onName={p.group || p.proj ? () => narrow(p) : undefined}
-              onMenu={p.key === "recent" || p.key === "pinned" ? undefined : menuAt(`part:${p.key}`)}
+              onMenu={p.key === "recent" || p.key === "pinned" || way ? undefined : menuAt(`part:${p.key}`)}
               end={
                 p.proj ? (
                   <IconBtn cls="sb-plus" label={t("onhand.project.new", p.name)} tip={`${t("onhand.project.new", p.name)} (${keyHint("⌘N")})`} onClick={() => ((s) => A.openNewTask(s.place, s.harness))(projectStart({ place: undefined, tasks: p.proj!.tasks }))}>
@@ -884,15 +927,32 @@ function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set
       {!folded && (
         <>
           {p.group && <Filed g={p.group} />}
-          {rows.map((it) => (
-            <Row key={`${it.sub ? "sub:" : ""}${sbKey(it)}`} it={it} on={onIds.has(sbKey(it))} />
+          {rows.map((it, n) => (
+            <Fragment key={`${it.sub ? "sub:" : ""}${sbKey(it)}`}>
+              {way && carriers && it.carrier !== rows[n - 1]?.carrier && <SidebarSub name={it.carrier ? (A.S.onHand?.keeps?.find((k) => k.id === it.carrier)?.title ?? "") : t("sidebar.way.you")} />}
+              <Row it={it} on={onIds.has(sbKey(it))} />
+            </Fragment>
           ))}
           {p.key === "pinned" && <FocusTip />}
-          {shown.folded > 0 && <Btn kind="text" size="sm" class="sb-more-done" label={t("sidebar.more", shown.folded)} onClick={() => (SB.more.add(p.key), A.changed())} />}
+          {shown.folded > 0 && <Btn kind="text" size="sm" class="sb-more-done" label={t(way ? "sidebar.way.more" : "sidebar.more", shown.folded)} onClick={() => (SB.more.add(p.key), A.changed())} />}
           {SB.todoAdd === p.key && <TodoField part={p.key} />}
         </>
       )}
     </section>
+  );
+}
+
+/** Tasks that wait for the person as the sidebar's rows, after the first one's card (D1122): where the
+ *  tree follows, a second and a third card pushed what is on its way off the first screen. */
+export function TaskRows({ tasks }: { tasks: Task[] }) {
+  return (
+    <div class="sb sb-tree sb-asks">
+      <section class="sb-part" data-part="needs">
+        {tasks.map((x) => (
+          <Row key={x.id} it={{ kind: "task", id: x.id, task: x, part: "needs", done: false, at: 0 }} on={A.route.name === "task" && A.route.id === x.id} />
+        ))}
+      </section>
+    </div>
   );
 }
 

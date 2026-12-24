@@ -199,7 +199,8 @@ func TestColumnMenuAndKeys(t *testing.T) {
 			t.Fatalf("%s: no ⋯: %v", lang, err)
 		}
 		menu := strings.Join(tt.Menu(), "|")
-		if !strings.Contains(menu, app.L.T("cols.open")) || !strings.Contains(menu, app.L.T("cols.close")) {
+		// D1122: no 旁边打开 here: it opened a task it didn't name (a sidebar row's menu names it).
+		if strings.Contains(menu, app.L.T("cols.open")) || !strings.Contains(menu, app.L.T("cols.close")) {
 			t.Errorf("%s: ⋯ lacks 旁边打开 / 关掉这一栏: %q", lang, menu)
 		}
 		tt.CloseMenu()

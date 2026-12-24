@@ -1,5 +1,6 @@
 // D966 (d): the web's sidebar parts, as the Mac's TestSidebarParts reads them: 置顶, 最近, the person's
-// group, the project, Auto; a state never moves a row; an Auto's rounds are no rows; open rows first.
+// group, the project, Auto; an Auto's rounds are no rows; open rows first. D1122: what is on its way
+// stands first and nowhere else.
 import { expect, test } from "bun:test";
 import type { KeepSheet, SidebarView, TaskGroupView } from "@ducter/protocol";
 import { sbMoved, sbOrder, sbShown, sidebarParts, SB_DONE_MAX, type SbInput } from "../src/sidebar-model.ts";
@@ -29,20 +30,23 @@ function input(over: Partial<SbInput> = {}, sv: Partial<SidebarView> = {}): SbIn
     finished: (x) => x.card?.attention === "done",
     at: (x) => Date.parse(x.card!.updatedAt),
     today,
-    names: { pinned: "置顶", recent: "最近" },
+    onWay: (x) => x.card?.attention === "working" || x.card?.attention === "blocked",
+    going: () => false,
+    began: (x) => Date.parse(x.card!.updatedAt),
+    names: { inprogress: "进行中", pinned: "置顶", recent: "最近" },
     ...over,
   };
 }
 
 test("the parts are the person's, in order, and every row stands where it belongs", () => {
   const parts = sidebarParts(input());
-  expect(parts.map((p) => p.key)).toEqual(["pinned", "recent", "group:g1", "project:github.com/nowledge-co/mem", "auto"]);
+  expect(parts.map((p) => p.key)).toEqual(["inprogress", "pinned", "recent", "group:g1", "project:github.com/nowledge-co/mem", "auto"]);
   const where = new Map(parts.flatMap((p) => p.rows.map((r) => [r.id, p.key] as const)));
-  for (const [id, want] of Object.entries({ s1: "pinned", k5: "pinned", s2: "group:g1", s3: "group:g1", td1: "recent", s7: "recent", m1: "project:github.com/nowledge-co/mem", m3: "project:github.com/nowledge-co/mem", k1: "auto" })) expect([id, where.get(id)]).toEqual([id, want]);
+  for (const [id, want] of Object.entries({ s1: "pinned", k5: "pinned", s2: "group:g1", s3: "group:g1", td1: "recent", s7: "recent", m1: "inprogress", m2: "inprogress", m3: "project:github.com/nowledge-co/mem", k1: "auto" })) expect([id, where.get(id)]).toEqual([id, want]);
   expect([...where.keys()].some((id) => /^r\d\d$/.test(id))).toBe(false);
 });
 
-test("open rows come before finished ones; a state change never moves a row to another part", () => {
+test("open rows come before finished ones; a task that is done goes back to its project (D1122)", () => {
   const parts = sidebarParts(input());
   for (const p of parts.filter((x) => x.key !== "pinned")) {
     const firstDone = p.rows.findIndex((r) => r.done);
@@ -56,7 +60,7 @@ test("open rows come before finished ones; a state change never moves a row to a
 test("a pinned group stands for its tasks; a group the person made stays with nothing in it", () => {
   const pinned = sidebarParts(input({}, { pins: [{ kind: "group", id: "g1" }] }));
   expect(pinned.find((p) => p.key === "group:g1")).toBeUndefined();
-  expect(pinned[0]!.rows.map((r) => r.id)).toEqual(["g1"]);
+  expect(pinned.find((p) => p.key === "pinned")!.rows.map((r) => r.id)).toEqual(["g1"]);
   const i = input();
   i.groups = [...i.groups, { id: "g2", name: "Wrapped", by: "you", persona: "default", members: [] } as unknown as TaskGroupView];
   expect(sidebarParts(i).some((p) => p.key === "group:g2")).toBe(true);
@@ -78,7 +82,7 @@ test("yesterday's finished tasks stay (D1082), older ones leave for Past tasks; 
 
 test("a dragged order is kept, and a move says the part's new order", () => {
   const i = input();
-  i.tasks.push(task("w1", "working", 5), task("w2", "working", 6));
+  i.tasks.push(task("w1", "needs_you", 5), task("w2", "needs_you", 6));
   const recent = sidebarParts(i).find((p) => p.key === "recent")!;
   const ids = recent.rows.filter((r) => !r.done).map((r) => r.id);
   const moved = sbMoved(recent.rows, ids[ids.length - 1]!, 0);

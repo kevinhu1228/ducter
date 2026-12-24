@@ -102,7 +102,7 @@ import { DEFAULT_PARTNER, isFigure } from "@ducter/protocol/src/partners.ts";
 import { pointCount } from "@ducter/protocol/src/ask-words.ts";
 import { appPush, disablePush, enablePush } from "./push-client.ts";
 import { inApp, unsupportedKey } from "./native.ts";
-import { useSplit, useWide } from "./wide.ts";
+import { upFrom, useSplit, useWide } from "./wide.ts";
 import { AutofillSettings, CopyKeyBody, copyKeyTitle, FillBody, fillTitle, KeyBody, keyTask, PayBody } from "./autofill.tsx";
 import { CheckoutBody, StepBody } from "./errand.tsx";
 
@@ -2513,6 +2513,8 @@ export function Top({ back, plus, level, extra, own, up }: { back?: string; plus
     const timer = setTimeout(off, 1200);
     return () => clearTimeout(timer);
   }, [!!(back || level)]);
+  // D1122: an opened task goes back where it was opened from, the one rule the swipe and Esc follow.
+  const tasks = wide || upFrom(A.route)?.name === "onhand";
   if (back || level)
     return (
       <header class="top">
@@ -2525,9 +2527,9 @@ export function Top({ back, plus, level, extra, own, up }: { back?: string; plus
           // on a phone alike, as an opened task's does: ‹ 任务.
           // Go straight to the named place instead of history.back(): Android's backOne() pushes
           // routes onto history, so history.back() could bounce from Tasks back into a task.
-          <button class="back" aria-label={up ? up.label : wide ? t("nav.onhand") : back} onClick={() => (up ? up.go() : A.go({ name: wide ? "onhand" : "conv" }))}>
+          <button class="back" aria-label={up ? up.label : tasks ? t("nav.onhand") : back} onClick={() => (up ? up.go() : A.go({ name: tasks ? "onhand" : "conv" }))}>
             <Back />
-            {up ? up.label : wide ? t("nav.onhand") : t("nav.conversation")}
+            {up ? up.label : tasks ? t("nav.onhand") : t("nav.conversation")}
           </button>
         )}
         <span style={{ flex: 1 }} />

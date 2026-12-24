@@ -97,7 +97,7 @@ describe("D662: the list's rows and columns", () => {
     }
   });
 
-  test("the last step is the gist; before it, the task's words muted behind 它说", async () => {
+  test("the last step is where a task on its way stands, else the gist; before it, the task's words muted behind 它说", async () => {
     const { l, tasks } = await board();
     expect(l.lastStep(tasks.find((x) => x.id === "t1")!)).toEqual({ text: "在连接器设置里换掉旧的 CLI 调用。", said: false });
     const raw = l.lastStep(tasks.find((x) => x.id === "t2")!);

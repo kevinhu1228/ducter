@@ -156,6 +156,19 @@ var sayMarks = map[string]struct{ colon, comma, semi, stop, gap string }{
 // stopped or didn't work out, it says so, never 没有要你定的.
 func (a *App) headLine(b store.Board, lens string, n [4]int) string {
 	var stopped, failed int
+	// D1122 (D1028 (1)): both facts, what is on its way and what needs the person.
+	way := a.wayCount(b, lens)
+	needs := func() string {
+		switch {
+		case way > 0 && n[0] == 1:
+			return a.L.T("onhand.way.needs.one", way)
+		case way > 0:
+			return a.L.T("onhand.way.needs", way, n[0])
+		case n[0] == 1:
+			return a.L.T("onhand.say.needs.one")
+		}
+		return a.L.T("onhand.say.needs", n[0])
+	}
 	if a.S.OnHand != nil && a.S.OnHand.Truth != nil {
 		// D661: one state per task. A needs-you item that isn't a stop needs a decision and leads;
 		// a board of only stops and failures is named by what each is, never a failure called a stop.
@@ -171,13 +184,10 @@ func (a *App) headLine(b store.Board, lens string, n [4]int) string {
 			}
 		}
 		if n[0] > 0 && n[0] > stopped {
-			if n[0] == 1 {
-				return a.L.T("onhand.say.needs.one")
-			}
-			return a.L.T("onhand.say.needs", n[0])
+			return needs()
 		}
 		if stopped+failed > 0 {
-			return a.lookWords(stopped, failed)
+			return a.lookWords(stopped, failed, way)
 		}
 	} else {
 		// D467: the line is true to the body: what only stopped or didn't work out is said as it
@@ -187,14 +197,18 @@ func (a *App) headLine(b store.Board, lens string, n [4]int) string {
 		failed = len(sp.failed)
 		look := stopped + failed
 		if n[0] > 0 && n[0] > look {
-			if n[0] == 1 {
-				return a.L.T("onhand.say.needs.one")
-			}
-			return a.L.T("onhand.say.needs", n[0])
+			return needs()
 		}
 		if look > 0 {
-			return a.lookWords(stopped, failed)
+			return a.lookWords(stopped, failed, way)
 		}
+	}
+	if way > 0 {
+		// When the first is back, said only while nothing is at work (then it is what comes next).
+		if at, _ := a.waitsAhead(b, lens); n[1] == 0 && !at.IsZero() {
+			return a.L.T("onhand.way.first", way, a.pad(a.soon(at)))
+		}
+		return a.L.T("onhand.way.none", way)
 	}
 	switch {
 	case n[1] > 0:
@@ -216,8 +230,14 @@ func (a *App) headLine(b store.Board, lens string, n [4]int) string {
 
 // lookWords names a board whose needs are only stops and failures, each by its own fact (D661: a
 // failure is never called a stop).
-func (a *App) lookWords(stopped, failed int) string {
+func (a *App) lookWords(stopped, failed, way int) string {
 	switch {
+	case way > 0 && stopped == 0:
+		return a.L.T("onhand.way.failed", way, failed)
+	case way > 0 && failed == 0:
+		return a.L.T("onhand.way.stopped", way, stopped)
+	case way > 0:
+		return a.L.T("onhand.way.stopped.failed", way, stopped, failed)
 	case failed > 0 && stopped == 0:
 		if failed == 1 {
 			return a.L.T("onhand.line.failed.one")

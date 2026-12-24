@@ -3,8 +3,9 @@ package views
 // D966 (design/on-hand.md "One sidebar the person owns"): one column, the same
 // on the overview and beside an opened task, that the person arranges: 置顶,
 // 最近, each group, each project, one row per Auto. A row is one line; a
-// second line only for what asks or why it stopped. A state change never
-// moves a row to another part. The order, pins, folds and to-dos are kept on
+// second line for what asks, why it stopped, or (D1122) where a task on its way
+// stands. 进行中 / In progress is first: what is on its way stands there and nowhere
+// else but in 置顶; no other change of state moves a row. The order, pins, folds and to-dos are kept on
 // the home (OnHand.Sidebar) and changed by the sidebar and task_group frames.
 
 import (
@@ -96,7 +97,7 @@ type sbItem struct {
 
 // sbPart is one part of the sidebar.
 type sbPart struct {
-	key   string // "pinned", "recent", "group:<id>", "project:<key>", "auto"
+	key   string // "inprogress", "pinned", "recent", "group:<id>", "project:<key>", "auto"
 	name  string
 	group *protocol.TaskGroup
 	proj  *lensGroup
@@ -152,7 +153,7 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 	sv := a.sidebarView()
 	var hidden map[string]bool
 	if a.S.OnHand != nil && a.S.OnHand.Keeps != nil {
-		hidden = a.keepHidden() // D966 (a): an Auto's rounds are never rows
+		hidden = a.roundIDs() // D966 (a): an Auto's rounds are never rows (what is handed to it is, D1122)
 	}
 	now := a.Now()
 	y, m, d := now.Date()
@@ -167,14 +168,14 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 	byID := map[string]*store.Task{}
 	for _, l := range b.Lanes {
 		for _, x := range l {
-			if byID[x.ID] != nil || (hidden[x.ID] && !(a.Route == RouteTask && a.TaskID == x.ID)) {
+			if byID[x.ID] != nil || (hidden[x.ID] && !a.waitsForYou(x) && !(a.Route == RouteTask && a.TaskID == x.ID)) {
 				continue
 			}
 			byID[x.ID] = x
 			tasks = append(tasks, x)
 		}
 	}
-	finished := func(x *store.Task) bool { return finishedAtt(x.Attention()) && !a.waitsForYou(x) && !stillGoing(x) } // D1099
+	finished := func(x *store.Task) bool { return finishedAtt(x.Attention()) && !a.waitsForYou(x) && !a.onTheWay(x) } // D1099, D1122
 	// Groups, as the home has them (the partner's in their order, then the person's).
 	var groups []*protocol.TaskGroup
 	memberOf := map[string]string{}
@@ -204,7 +205,8 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		projOrder = append(projOrder, g.key)
 	}
 	parts := map[string]*sbPart{}
-	order := []string{"pinned", "recent"}
+	order := []string{"inprogress", "pinned", "recent"}
+	parts["inprogress"] = &sbPart{key: "inprogress", name: a.L.T("sidebar.way")}
 	parts["pinned"] = &sbPart{key: "pinned", name: a.L.T("sidebar.pinned")}
 	parts["recent"] = &sbPart{key: "recent", name: a.L.T("sidebar.recent")}
 	for _, g := range groups {
@@ -264,6 +266,10 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		}
 		done := finished(x)
 		at := taskAt(x)
+		if a.onTheWay(x) {
+			parts["inprogress"].rows = append(parts["inprogress"].rows, sbItem{ref: ref, task: x, part: "inprogress", at: at})
+			continue
+		}
 		// D1082: yesterday's finished stay too (a task left unfinished last night was nowhere to be
 		// seen in the morning); before that it is in 做过的事, found by ⌘K.
 		if done && at.Before(today.AddDate(0, 0, -1)) {
@@ -308,7 +314,11 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 	var out []sbPart
 	for _, k := range order {
 		p := parts[k]
-		if k != "pinned" {
+		switch k {
+		case "pinned":
+		case "inprogress":
+			p.rows = a.wayRows(p.rows)
+		default:
 			p.rows = sbOrder(p.rows, sv.Order[k])
 		}
 		mine := p.group != nil && p.group.By == "you" && !used[k] // pinned, its one row is in 置顶
@@ -348,9 +358,10 @@ func sbOrder(rows []sbItem, kept []string) []sbItem {
 	return rows
 }
 
-// sbHeads: no heads at all while there is one kind of thing (D966).
+// sbHeads: no heads at all while there is one kind of thing (D966), or one task on its way and
+// nothing else (D1028).
 func sbHeads(parts []sbPart) bool {
-	return !(len(parts) == 1 && parts[0].key == "recent")
+	return !(len(parts) == 1 && (parts[0].key == "recent" || parts[0].key == "inprogress" && len(parts[0].rows) == 1))
 }
 
 // sidebarOn says whether the sidebar stands beside the board at width w.
@@ -547,6 +558,10 @@ func (a *App) sidebarPart(c *ui.Context, p *sbPart, heads bool) {
 		if folded && heads {
 			return
 		}
+		if p.key == "inprogress" {
+			a.sidebarWay(c, p)
+			return
+		}
 		var open, done []sbItem
 		for _, r := range p.rows {
 			if r.done && p.key != "pinned" {
@@ -692,6 +707,9 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 				ink = t.Ink
 			}
 			uiText(c, p.name).FontSize(t.XS).FontWeight(700).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(p.name).Role(ui.RoleHeading)
+			if p.key == "inprogress" {
+				uiText(c.Key("n"), fmt.Sprint(len(p.rows))).FontSize(t.XS).FontWeight(500).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
+			}
 			if p.proj != nil && len(p.proj.where) > 0 {
 				uiText(c.Key("where"), p.proj.where[0]).FontSize(t.XS).TextColor(t.Faint).SingleLine().Shrink(0)
 			}
@@ -716,7 +734,9 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 			a.sbMenuMark(c, "h:"+p.key, a.tp("sidebar.more.of", p.name), func(m *ui.Menu) { a.headMenu(c, m, p) })
 		}
 	})
-	a.contextMenu(c, head, func(m *ui.Menu) { a.headMenu(c, m, p) })
+	if p.key != "inprogress" { // nothing to do to it but fold it
+		a.contextMenu(c, head, func(m *ui.Menu) { a.headMenu(c, m, p) })
+	}
 }
 
 // headMenu is a part head's menu.
@@ -862,6 +882,11 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 				second = strings.SplitN(strings.TrimSpace(x.Card.LastReport.Summary), "\n", 2)[0]
 			}
 			if s.tone == "failed" {
+				ink = t.Failed.Ink
+			}
+		} else if a.onTheWay(x) {
+			var bad bool
+			if second, bad = a.wayWords(x); bad {
 				ink = t.Failed.Ink
 			}
 		}
@@ -1037,7 +1062,16 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 							ui.Box(c.Key("peb")).Size(8, 8).Shrink(0).AccessHidden(true).Draw(drawPebble(t.Working.Dot, beat, a.aliveResting(c)))
 						}
 					}
-					uiText(c.Key("l2"), keepWords(autospace(second))).FontSize(t.XS).LineHeight(1.4).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(second)
+					l2 := uiText(c.Key("l2"), keepWords(autospace(second))).FontSize(t.XS).LineHeight(1.4).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(second)
+					// D1122: outside its project's part a row says its project, while its words leave it room.
+					if where := a.wayWhere(it); where != "" && where != second {
+						sw, _ := c.MeasureText(0, ui.Span{Text: second, Size: t.XS})
+						ww, _ := c.MeasureText(0, ui.Span{Text: where, Size: t.XS})
+						if sw+ww+t.S2+2 <= a.sideW(a.barW())-2*t.S2-(t.S2+2+20+t.S2+2)-t.S3 {
+							l2.Grow(1)
+							uiText(c.Key("p"), where).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).SingleLine().Shrink(0)
+						}
+					}
 				})
 			}
 		})
@@ -1049,7 +1083,12 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 		a.prefetchKeep(it.keep.ID)
 	}
 	if row.Clicked() && !(d.on && d.key == key) {
-		a.sbOpen(c, it)
+		// D685 said ⌘-click on the rail's row; D1122: the sidebar that took its place does it too.
+		if it.task != nil && row.ClickModifiers()&(ui.Cmd|ui.Ctrl) != 0 && a.canBeside() {
+			a.OpenBeside(it.task.ID)
+		} else {
+			a.sbOpen(c, it)
+		}
 	}
 	a.contextMenu(c, row, func(m *ui.Menu) { a.rowMenu(c, m, it) })
 }
@@ -1089,6 +1128,9 @@ func (a *App) rowMenu(c *ui.Context, m *ui.Menu, it sbItem) {
 		a.pinItem(c, m, it.ref, sv)
 	}
 	if x := it.task; x != nil {
+		if a.canBeside() && !contains(a.beside, x.ID) && x.ID != a.TaskID && m.Item(a.L.T("cols.open")).Chosen() {
+			a.OpenBeside(x.ID)
+		}
 		a.standItems(c, m, x, false)
 		in := a.groupOfTask(x.ID)
 		m.Submenu(a.L.T("sidebar.group.put"), func(sm *ui.Menu) {
@@ -1260,7 +1302,10 @@ func (a *App) sbMark(c *ui.Context, it sbItem) {
 			dot = t.Working.Ink // on the dark ground with no tile, the brighter ink
 		}
 		box.Draw(drawPebble(dot, a.beatOf(x), still))
-	case att == protocol.Blocked:
+	// D1122: a PR in trouble that nothing is working on is red at a glance, never a calm ring.
+	case a.onTheWay(x) && a.prTrouble(x) != "":
+		box.Draw(drawGroupMark("failed", t.Failed.Dot, t.Surface))
+	case att == protocol.Blocked || prStandsAt(x) != "":
 		_, frac := a.waitNext(a.S.WaiterFor(x.ID))
 		box.Draw(drawRing(t.Waiting.Ink.Alpha(0.5), t.Waiting.Ink, frac))
 	case att == protocol.Done || att == protocol.DoneClaimed:
@@ -1397,6 +1442,8 @@ func (a *App) sbDropAt(c *ui.Context, s sbSlot) {
 			return
 		}
 		a.newGroup([]string{s.item.task.ID, it.task.ID}, shortTitle(s.item.task.Title()))
+	case s.part == "inprogress":
+		// its order is when each was opened: a row or a to-do let go here springs back
 	case s.part == it.part && s.part != "":
 		a.sbReorder(s)
 	case it.todo != nil && s.part != "":
@@ -1497,7 +1544,7 @@ func (a *App) sbCurrent(parts []sbPart) (sbItem, bool) {
 // sbStep moves a row one place up or down in its part (⌥↑ ⌥↓).
 func (a *App) sbStep(parts []sbPart, cur sbItem, by int) {
 	for _, p := range parts {
-		if p.key != cur.part {
+		if p.key != cur.part || p.key == "inprogress" { // its order is when each was opened
 			continue
 		}
 		var refs []protocol.SidebarRef
@@ -1544,7 +1591,7 @@ var _ = theme.Idle
 
 // sbHeadHasMenu: a part's head has something in its menu (D1023).
 func sbHeadHasMenu(p *sbPart) bool {
-	return p.group != nil || p.proj != nil || p.key != "auto"
+	return p.group != nil || p.proj != nil || p.key != "auto" && p.key != "inprogress"
 }
 
 // sbMenuOpen: that ⋯'s menu shows now.

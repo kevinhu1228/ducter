@@ -36,7 +36,7 @@ describe("D645: the head counts what waits on the person", () => {
     // Before: the only live task is in a turn.
     const first = await board([card("zqcpawnf", "working")]);
     expect(first.o.stateCounts("")).toEqual([0, 1, 0, 0]);
-    expect(first.o.headLine("")).toBe(first.A.L.t("onhand.line.working"));
+    expect(first.o.headLine("")).toBe(first.A.L.t("onhand.way.none", 1));
 
     // The same task's turn ended with an open question: 在做 is over, and the person is owed it.
     const second = await board([card("zqcpawnf", "needs_you", { waitsFor: "这个任务停下吗？" })]);
@@ -47,9 +47,9 @@ describe("D645: the head counts what waits on the person", () => {
 
   test("both languages say the needs-you count first when anything waits on the person", async () => {
     const { A, o } = await board([card("zqcpawnf", "needs_you", { waitsFor: "这个任务停下吗？" }), card("ci", "blocked")]);
-    expect(o.headLine("")).toBe(A.L.t("onhand.say.needs.one"));
+    expect(o.headLine("")).toBe(A.L.t("onhand.way.needs.one", 1)); // D1122: and what is on its way
     A.L = strings("en");
-    expect(o.headLine("")).toBe("One thing needs you.");
+    expect(o.headLine("")).toBe("1 on the way, one needs you.");
     expect(o.stateCounts("")).toEqual([1, 0, 1, 0]);
   });
 

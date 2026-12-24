@@ -31632,6 +31632,44 @@ button.sb-name:hover {
 .sb-l2.failed {
   color: var(--failed-ink);
 }
+/* D1122: a row in 进行中 says where it stands, then its project while the words leave it room: the line
+   is one line tall, and a project that doesn't fit wraps out of it whole, never cut. */
+.sb-l2.where {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  height: 1.4em;
+}
+.sb-w {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-p {
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+/* How many are on their way, beside the head's name. */
+.sb-n {
+  margin-left: 6px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+/* Who carries the rows under it: on the titles' own edge. */
+.sb-sub {
+  margin: 0;
+  padding: 6px 12px 2px 40px;
+  font-size: var(--xs);
+  line-height: 1.4;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-head + .sb-sub,
+[data-sbpart] + .sb-sub {
+  padding-top: 0;
+}
 .sb-row.faded .sb-t {
   color: color-mix(in srgb, var(--ink) 60%, transparent);
   font-weight: 400;

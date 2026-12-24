@@ -6,7 +6,7 @@
 // keys and selection only where a keyboard and a pointer are.
 import { copyKeyTitle } from "./autofill.tsx";
 import { cantClause } from "./cant.tsx";
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { memo } from "preact/compat";
 import { useDwell, useResting } from "./alive.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -22,7 +22,8 @@ import { FoundPast, foundPast } from "./find-past.tsx";
 import type { TableLang } from "./i18n.ts";
 import { Btn, Chev, Facts, Field, IconBtn, MoreButton, PlusMark, Seg, TaskLink } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
-import { currentParts, SB, SidebarTree } from "./sidebar.tsx";
+import { currentParts, SB, sidebarOrder, SidebarTree, TaskRows } from "./sidebar.tsx";
+import { carrierOf, roundIds, SB_WAY_MAX, wayOrder } from "./sidebar-model.ts";
 import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
 import { ago, clock, day, harnessName, spoken, when } from "./format.ts";
@@ -47,7 +48,7 @@ import { AwayX, FinishedActs, finishedMenu, runFinished, useSwipeAway, type Fini
 import { echoes, ensureSteps, firstSentence, lastStepAt, Outcome, outcomeOf, PeekPicture, peekSaid, peekTask, QUIET_STEP_MS, saidOf, StuckActs, stuckClause, stuckOf, turnStart, useTick } from "./onhand-brief.tsx";
 import { healthLine, rhythm, RepeatGlyph, reviewLine } from "./past.tsx";
 import { hasPR, PrLine, prFacts, prPhaseWords, prRowOf, prWords } from "./onhand-pr.tsx";
-import { prOf } from "@ducter/protocol/src/pr-state.ts";
+import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { FocusEmpty, focusOffered, LookSeg, setLook } from "./focus.tsx";
 import { looksOf, stepLook, type BoardLook } from "./focus-model.ts";
 import { ListBoard, BoardViews, FilterControl, FilterLine, LIST_FROM, SortControl, ViewsControl, filterCount, listRows, listTasks, needsYou, readMode, taskMatches, truthState, writeMode, type BulkAsk } from "./onhand-list.tsx";
@@ -328,6 +329,58 @@ export function waitsForYou(x: Task, now = Date.now()): boolean {
   if (mendingOf(x) || looked(x)) return false;
   return a === "failed" || stoppedWait(x, now) || prRowOf(x)?.stands === "needs";
 }
+
+/** D1122 (D1028 (2)): on its way: at work, waiting on a named thing (its PR's CI, a reviewer, a clock),
+ *  mended by Ducter, or its round done with the person still in it; never one that waits for the
+ *  person. The Mac's `onTheWay`. */
+export function onTheWay(x: Task): boolean {
+  if (waitsForYou(x)) return false;
+  const a = attention(x);
+  return a === "working" || a === "queued" || a === "blocked" || !!mendingOf(x) || !!prRowOf(x) || isGoing(x);
+}
+
+/** D1122: what is wrong with a task's open PR, in the person's words: failing CI, a conflict, changes
+ *  asked for; "" when nothing is. */
+export function prTrouble(x: Task): string {
+  const p = prOf(x.card?.prs);
+  if (!p || p.state !== "open" || p.letGo) return "";
+  const s = prSaid(p);
+  return s.phase === "failing" || s.phase === "conflict" || s.phase === "changes" ? prWords(x, s) : "";
+}
+
+/** D1122: a task on its way in one line, the first that is true: its PR's trouble, that its round is
+ *  done, where its PR is, what Ducter mends, what an Auto's run on it is doing (D988), else what the board's row says (what it waits for, what it
+ *  is doing now). The Mac's `wayWords`. */
+export function wayWords(x: Task): { words: string; tone?: "failed"; said?: boolean } {
+  const bad = prTrouble(x);
+  if (bad) return { words: bad, tone: "failed" };
+  if (isGoing(x)) return { words: t("going.state") };
+  const pr = prRowOf(x);
+  if (pr) return { words: prWords(x, pr.said) };
+  const mend = mendingOf(x);
+  if (mend) return { words: mendWords(mend) };
+  // D988: a piece an Auto runs says the run's newest words, or that its computer doesn't answer.
+  const run = (A.S.onHand?.keeps ?? []).flatMap((k) => (k.run === "perItem" ? (k.items ?? []) : [])).find((i) => i.taskId === x.id)?.run;
+  if (run?.state === "away") return { words: t("keep.beat.awayShort") };
+  if (run?.now) return { words: run.now };
+  const s = storyOf(x);
+  // D966 (5): never 它说: the report's own first line, until its gist comes.
+  return s.tone === "said" ? { words: (x.card?.lastReport?.summary ?? "").trim().split("\n")[0] ?? "", said: true } : { words: s.words };
+}
+
+/** D1122: what is on its way in a project ("" all of them): what the head counts and 进行中 lists. */
+export function onTheWayIn(lens: string): Task[] {
+  const rounds = roundIds(A.S.onHand?.keeps ?? []);
+  return lensLanes(lens).slice(0, 4).flat().filter((x) => !rounds.has(x.id) && onTheWay(x));
+}
+
+/** How many are on their way, as 进行中 counts them: its tasks, and the calls and loose waits with no
+ *  task that stand with them. */
+export function wayCount(lens: string): number {
+  const loose = looseIn(lens) ? A.S.armedWaiters().filter((w) => !w.taskId).length + (A.S.onHand?.calls ?? []).filter((c) => CALL_LIVE.includes(c.state)).length : 0;
+  return onTheWayIn(lens).length + loose;
+}
+const CALL_LIVE = ["waiting", "calling", "talking", "question"];
 
 /** D517: where a group card stands: 等你 when a part waits for the person, else its parts' first lane. */
 export function groupLaneOf(lanes: Task[][]) {
@@ -1212,7 +1265,11 @@ export function headSay(lens: string, n = stateCounts(lens), now = Date.now()): 
 
 /** The head's words when what needs the person is only stops and failures: each named by its own
  *  fact, never a failure called a stop (D661: one state per task). */
-function lookWords(stopped: number, failed: number): string {
+function lookWords(stopped: number, failed: number, way: number): string {
+  if (way) {
+    if (!stopped) return t("onhand.way.failed", way, failed);
+    return failed ? t("onhand.way.stopped.failed", way, stopped, failed) : t("onhand.way.stopped", way, stopped);
+  }
   if (failed > 0 && stopped === 0) return failed === 1 ? t("onhand.line.failed.one") : t("onhand.line.failed", failed);
   if (stopped > 0 && failed === 0) return stopped === 1 ? t("onhand.line.stopped.one") : t("onhand.line.stopped", stopped);
   return t("onhand.line.stopped.failed", stopped, failed);
@@ -1232,6 +1289,9 @@ export function filteredHeadLine(shown: Task[]): string {
  *  the strip's; the full sentence (headSay) stays the bar's. The Mac's headLine says the same. */
 export function headLine(lens: string, n = stateCounts(lens), now = Date.now()): string {
   const truth = A.S.onHand?.truth;
+  // D1122 (D1028 (1)): both facts, what is on its way and what needs the person.
+  const way = wayCount(lens);
+  const needs = (k: number) => (way ? (k === 1 ? t("onhand.way.needs.one", way) : t("onhand.way.needs", way, k)) : k === 1 ? t("onhand.say.needs.one") : t("onhand.say.needs", k));
   let stopped = 0;
   let failed = 0;
   if (truth) {
@@ -1239,8 +1299,8 @@ export function headLine(lens: string, n = stateCounts(lens), now = Date.now()):
     // stands in the truth's failed list, so it is named from there, never called a stop.
     stopped = truthInLens(truth.needsYou, lens).filter((x) => x.needs === "stopped").length;
     failed = truthInLens(truth.failed, lens).length;
-    if (n[0] && n[0] > stopped) return n[0] === 1 ? t("onhand.say.needs.one") : t("onhand.say.needs", n[0]);
-    if (stopped + failed > 0) return lookWords(stopped, failed);
+    if (n[0] && n[0] > stopped) return needs(n[0]);
+    if (stopped + failed > 0) return lookWords(stopped, failed, way);
   } else {
     // D467: the line is true to the body: what only stopped or didn't work out is said as it is,
     // never 没有要你定的 and never a failure called a stop.
@@ -1248,8 +1308,13 @@ export function headLine(lens: string, n = stateCounts(lens), now = Date.now()):
     stopped = parts.stopped.length;
     failed = parts.failed.length;
     const look = stopped + failed;
-    if (n[0] && n[0] > look) return n[0] === 1 ? t("onhand.say.needs.one") : t("onhand.say.needs", n[0]);
-    if (look > 0) return lookWords(stopped, failed);
+    if (n[0] && n[0] > look) return needs(n[0]);
+    if (look > 0) return lookWords(stopped, failed, way);
+  }
+  if (way) {
+    // When the first is back, said only while nothing is at work (then it is what comes next).
+    const first = n[1] ? Infinity : waitsAhead(lens, now).first;
+    return Number.isFinite(first) ? t("onhand.way.first", way, soon(new Date(first).toISOString(), now)) : t("onhand.way.none", way);
   }
   if (n[1]) return t("onhand.line.working");
   if (n[2]) {
@@ -1358,7 +1423,7 @@ export function matches(task: Task, q: string): boolean {
 // ---------- the keys, the focus and the selection ----------
 
 /** The list's state that outlives a render: the row the keys are on, what is selected, Find. */
-export const L = { /** D966: a group's head narrows the board to its tasks ("" none). */ group: "", walked: false, focus: "", sel: new Set<string>(), anchor: "", find: "", order: [] as string[], dropAsk: false, filter: 0, quietOn: false, showProj: false, usual: "", groupAsk: null as string | null, source: "", /** D662 (private research, 2026-11-27 §3.5): the view this device chose, its filter and sort. */ mode: readMode() as BoardLook, tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's List is picking (Select, or a held row): a tap picks. */ picking: false };
+export const L = { /** D966: a group's head narrows the board to its tasks ("" none). */ group: "", walked: false, focus: "", sel: new Set<string>(), anchor: "", find: "", order: [] as string[], dropAsk: false, filter: 0, quietOn: false, /** D1122: 进行中 past eight is open. */ wayOn: false, showProj: false, usual: "", groupAsk: null as string | null, source: "", /** D662 (private research, 2026-11-27 §3.5): the view this device chose, its filter and sort. */ mode: readMode() as BoardLook, tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's List is picking (Select, or a held row): a tap picks. */ picking: false };
 
 /** D661 (private research, 2026-11-27 §3.3 rule 5): who else holds the outside thing, in words: a task's
  *  agent on its computer ("Mac 上的 Antigravity" / "Antigravity on Mac"), a Keep by its name, a
@@ -2288,6 +2353,15 @@ export function OnHandList({ room }: { room: Room }) {
     const t = setTimeout(() => setEntering(false), 700);
     return () => clearTimeout(t);
   }, []);
+  // D1122: back from a task opened here, the list is where it was left, before it is seen.
+  useLayoutEffect(() => {
+    const at = A.onhandTop;
+    A.onhandTop = undefined;
+    if (!at || room === "rail") return;
+    scrollTo(0, at.win);
+    const box = document.querySelector<HTMLElement>("main.scroll");
+    if (box) box.scrollTop = at.box;
+  }, []);
   // D511: a Keep's page takes the board's place (the rail beside an opened task keeps the list).
   if (K.open && room !== "rail") return <KeepPageView room={room} />;
   const groups = lensGroups();
@@ -2417,7 +2491,11 @@ export function OnHandList({ room }: { room: Room }) {
   // rail's lanes (one that waits for the person stays; the round opened from its page stays while open).
   const railKs = rail && !q ? (keepsOn ?? []) : [];
   const openedId = A.route.name === "task" ? A.route.id : "";
-  const byKeep = [...ks, ...railKs].flatMap((k) => k.taskIds).filter((id) => id !== (rail ? openedId : "") && (!A.S.tasks.has(id) || !waitsForYou(A.S.tasks.get(id)!)));
+  // D1122: a piece of work handed to an Auto is a task of its own while it is on its way: a row in 进行中
+  // under the Auto's name; its rounds never are.
+  const rounds = roundIds(keepsOn ?? []);
+  const handedOn = (id: string) => !rail && !rounds.has(id) && A.S.tasks.has(id) && onTheWay(A.S.tasks.get(id)!);
+  const byKeep = [...ks, ...railKs].flatMap((k) => k.taskIds).filter((id) => !handedOn(id) && id !== (rail ? openedId : "") && (!A.S.tasks.has(id) || !waitsForYou(A.S.tasks.get(id)!)));
   const hws = keepsOn || rail || q || filtered || (lens && lens !== OTHER) ? [] : (A.S.onHand?.helpers ?? []);
   const kept = new Set([...hws.flatMap((h) => h.items.map((x) => x.taskId)), ...byKeep]);
   NESTED = kept;
@@ -2456,7 +2534,7 @@ export function OnHandList({ room }: { room: Room }) {
   const looseWs = loose ? A.S.armedWaiters().filter((w) => !w.taskId) : [];
   const missed = loose ? A.S.missedToday() : [];
   const calls = loose ? (A.S.onHand?.calls ?? []) : [];
-  const liveCalls = calls.filter((c) => ["waiting", "calling", "talking", "question"].includes(c.state));
+  const liveCalls = calls.filter((c) => CALL_LIVE.includes(c.state));
   const endedCalls = calls.filter((c) => callEnded(c.state) && c.state !== "held");
   // D297: tasks waiting on one account's limit share one reset: drawn together under one line.
   const limitGroups = rail ? [] : groupLimits(waiting.filter((x) => !quietWait(x)));
@@ -2469,10 +2547,24 @@ export function OnHandList({ room }: { room: Room }) {
   const quietFolds = !rail && quiet.length >= FOLD_FROM;
   const seenFolds = !rail && seen.length + missed.length + endedCalls.length >= FOLD_FROM;
   const quietOpen = !quietFolds || L.quietOn || f === 3 || !!q;
+  // D1122 (D1028 (2)): 进行中 takes the place of 在做, 在等 and 还没完的: everything on its way, by who
+  // carries it, in the order it was opened, so a step landing moves nothing. What draws together (one
+  // account's limit) and the folded quiet waits stand after the rows.
+  const wayRows = rail
+    ? []
+    : wayOrder(
+        [...(show(2) ? [...working, ...goingTs] : []), ...(show(3) ? [...waiting.filter((x) => !grouped.has(x.id) && !(quietFolds && quiet.includes(x)))] : [])].map((x) => ({ kind: "task" as const, id: x.id, task: x, part: "inprogress", carrier: carrierOf(keepsOn ?? [], x.id), done: false, at: 0 })),
+        { keeps: keepsOn ?? [], going: isGoing, began: (x) => Date.parse(x.card?.openedAt ?? "") || 0 },
+      );
+  const wayFolds = wayRows.length > SB_WAY_MAX + 1 && !f && !q && !filtered;
+  const wayShown = wayFolds && !L.wayOn ? wayRows.slice(0, SB_WAY_MAX) : wayRows;
+  const wayBy = new Set(wayRows.map((r) => r.carrier));
+  const wayRest = [...limitGroups.flatMap((g) => g.tasks), ...(quietFolds && quietOpen ? quiet : [])];
+  const wayN = q || filtered || f ? wayRows.length + (show(3) ? limitGroups.flatMap((g) => g.tasks).length + (quietFolds ? quiet.length : 0) : 0) : wayCount(lens);
   const doneOpen = !seenFolds || doneOpenKept() || f === 4 || !!q;
   // The order the keys walk, as drawn.
   const gIds = (lane: number) => groupsIn(lane).flatMap((b) => b.rows.flatMap((r) => (r.kind === "task" && b.ids.has(r.taskId) ? [r.taskId] : [])));
-  L.order = [...hIds(hsYou), ...gIds(0), ...needs.map((x) => x.id), ...stoppedTs.map((x) => x.id), ...readyTs.map((x) => x.id), ...failedTs.map((x) => x.id), ...gIds(1), ...working.map((x) => x.id), ...goingTs.map((x) => x.id), ...gIds(2), ...fresh.map((x) => x.id), ...(quietOpen ? quiet : []).map((x) => x.id), ...hIds(hsRest), ...ongoing.map((x) => x.id), ...gIds(3), ...newer.map((x) => x.id), ...(doneOpen ? seen : []).map((x) => x.id), ...(earlierOpen ? earlier : []).map((x) => x.id)].filter((id) => {
+  L.order = [...hIds(hsYou), ...gIds(0), ...needs.map((x) => x.id), ...stoppedTs.map((x) => x.id), ...readyTs.map((x) => x.id), ...failedTs.map((x) => x.id), ...gIds(1), ...(rail ? [...working.map((x) => x.id), ...gIds(2), ...fresh.map((x) => x.id)] : [...gIds(2), ...wayShown.map((r) => r.id), ...wayRest.map((x) => x.id)]), ...hIds(hsRest), ...ongoing.map((x) => x.id), ...gIds(3), ...newer.map((x) => x.id), ...(doneOpen ? seen : []).map((x) => x.id), ...(earlierOpen ? earlier : []).map((x) => x.id)].filter((id) => {
     const lane = stoppedTs.some((x) => x.id === id) || readyTs.some((x) => x.id === id) || failedTs.some((x) => x.id === id) ? 0 : parts.waiting.some((x) => x.id === id) ? LANE.waiting : laneOf(id);
     return show(lane + 1) || inGroup.has(id) || kept.has(id);
   });
@@ -2481,6 +2573,13 @@ export function OnHandList({ room }: { room: Room }) {
   // D966 (8): on a phone (and in the pane beside the conversation) 待你处理's cards, then the sidebar's
   // tree, each needs-you item said once; Find and a filter keep the state sections.
   const tree = (room === "phone" || room === "side") && !q && !filtered && !f;
+  // What the person sees in the tree is what ⌘⇧] and the menu's next walk.
+  const treeParts = tree ? currentParts() : [];
+  if (tree) L.order = [...new Set([...needs, ...stoppedTs, ...readyTs, ...failedTs].map((x) => x.id).concat(sidebarOrder(treeParts)))];
+  const asks = [...needs, ...stoppedTs, ...readyTs, ...failedTs];
+  const before = hsYou.length + groupsIn(0).length + partnerDs.length + otherAs.length + looseNeeds.length;
+  const askCards = tree ? asks.slice(0, before ? 0 : 1) : asks;
+  const askRows = tree ? asks.slice(askCards.length) : [];
   const shown = needs.length + stoppedTs.length + readyTs.length + failedTs.length + working.length + goingTs.length + waiting.length + ongoing.length + done.length + earlier.length + inGroup.size + kept.size;
   return (
     <div class={`onhand-list room-${room}${entering && room !== "rail" ? " entering" : ""}`}>
@@ -2513,51 +2612,56 @@ export function OnHandList({ room }: { room: Room }) {
               {looseNeeds.map((it) => (
                 <NeedItemCard key={it.key} it={it} />
               ))}
-              {needs.map((task) => {
-                const d = A.S.pendingDecision(task.id);
+              {/* D467: what stopped and what didn't work out, said plainly with the one action.
+                  D1122: where the tree follows (a phone, the pane beside the conversation) only the first
+                  is a whole card; the rest are rows, so what is on its way is on the first screen. */}
+              {askCards.map((task) => {
+                const d = needs.includes(task) ? A.S.pendingDecision(task.id) : undefined;
                 return d ? <DecisionCard key={task.id} d={d} taskId={task.id} /> : <Rows key={task.id} tasks={[task]} room={room} cards />;
               })}
-              {/* D467: what stopped and what didn't work out, said plainly with the one action. */}
-              <Rows tasks={[...stoppedTs, ...readyTs, ...failedTs]} room={room} cards />
+              {askRows.length > 0 && <TaskRows tasks={askRows} />}
             </>
           )}
         </Section>
       )}
       {tree && (
         <div class="sb sb-tree">
-          <SidebarTree parts={currentParts()} skip={new Set(all.filter((x) => waitsForYou(x)).map((x) => x.id))} />
+          <SidebarTree parts={treeParts} skip={new Set(all.filter((x) => waitsForYou(x)).map((x) => x.id))} />
           <Btn kind="text" size="sm" class="sb-todo" label={t("sidebar.todo.add")} onClick={() => ((SB.todoAdd = "recent"), (SB.todoDraft = ""), A.changed())} />
         </div>
       )}
       {!tree && (
         <>
-      {working.length + liveCalls.length + groupsIn(1).length > 0 && show(2) && (
-        <Section name={t("lane.working")} n={(bgs.length ? nIn(LANE.working) : working.length) + liveCalls.length}>
-          {groupsIn(1).map((b) => (
-            <GroupCard key={b.g.id} b={b} room={room} />
-          ))}
-          {!rail && liveCalls.map((c) => <CallRow key={c.callId} c={c} />)}
+      {!rail && wayRows.length + wayRest.length + (quietFolds && show(3) ? quiet.length : 0) + (show(2) ? liveCalls.length + groupsIn(1).length : 0) + (show(3) ? looseWs.length + groupsIn(2).length : 0) > 0 && (
+        <Section name={t(f === 2 ? "lane.working" : f === 3 ? "lane.waiting" : "sidebar.way")} n={wayN}>
+          {show(2) && groupsIn(1).map((b) => <GroupCard key={b.g.id} b={b} room={room} />)}
+          {show(3) && groupsIn(2).map((b) => <GroupCard key={b.g.id} b={b} room={room} />)}
+          {show(2) && liveCalls.map((c) => <CallRow key={c.callId} c={c} />)}
+          {[...wayBy].map((by) => {
+            const mine = wayShown.filter((r) => r.carrier === by).map((r) => r.task!);
+            if (!mine.length) return null;
+            return (
+              <Fragment key={by}>
+                {wayBy.size > 1 && <p class="sub-h">{by ? (keepsOn?.find((k) => k.id === by)?.title ?? "") : t("sidebar.way.you")}</p>}
+                <Rows tasks={mine} room={room} cards />
+              </Fragment>
+            );
+          })}
+          {wayFolds && <FoldLine words={t("sidebar.way.more", wayRows.length - SB_WAY_MAX)} open={L.wayOn} onToggle={() => ((L.wayOn = !L.wayOn), A.changed())} />}
+          {show(3) && limitGroups.map((g) => <LimitGroup key={g.harness} g={g} room={room} />)}
+          {show(3) && !filtered && looseWs.map((w) => <LooseWait key={w.waiterId} w={w} />)}
+          {show(3) && quietFolds && f !== 3 && !q && <FoldLine words={t("onhand.wait.quiet", quiet.length)} open={quietOpen} onToggle={() => ((L.quietOn = !L.quietOn), A.changed())} />}
+          {show(3) && quietFolds && quietOpen && <Rows tasks={quiet} room={room} compact="quiet" />}
+        </Section>
+      )}
+      {rail && working.length > 0 && show(2) && (
+        <Section name={t("lane.working")} n={working.length}>
           <Rows tasks={working} room={room} cards />
         </Section>
       )}
-      {goingTs.length > 0 && show(2) && (
-        <Section name={t("going.section")} n={goingTs.length}>
-          <Rows tasks={goingTs} room={room} cards />
-        </Section>
-      )}
-      {waiting.length + looseWs.length + groupsIn(2).length > 0 && show(3) && (
-        <Section name={t("lane.waiting")} n={(bgs.length ? Math.max(0, nIn(LANE.waiting) - stoppedTs.length) : waiting.length) + looseWs.length}>
-          {groupsIn(2).map((b) => (
-            <GroupCard key={b.g.id} b={b} room={room} />
-          ))}
-          <Rows tasks={fresh.filter((x) => !grouped.has(x.id))} room={room} cards />
-          {limitGroups.map((g) => (
-            <LimitGroup key={g.harness} g={g} room={room} />
-          ))}
-          {!rail && !filtered && looseWs.map((w) => <LooseWait key={w.waiterId} w={w} />)}
-          {quietFolds && f !== 3 && !q && <FoldLine words={t("onhand.wait.quiet", quiet.length)} open={quietOpen} onToggle={() => ((L.quietOn = !L.quietOn), A.changed())} />}
-          {quiet.length > 0 && !quietFolds && !rail && fresh.length + looseWs.length > 0 && <p class="sub-h">{t("onhand.wait.quiet.head")}</p>}
-          {quiet.length > 0 && quietOpen && <Rows tasks={quiet} room={room} compact="quiet" />}
+      {rail && waiting.length > 0 && show(3) && (
+        <Section name={t("lane.waiting")} n={waiting.length}>
+          <Rows tasks={waiting} room={room} cards />
         </Section>
       )}
       {/* D966 (a): beside an opened task, each Auto one row, after the waits. */}

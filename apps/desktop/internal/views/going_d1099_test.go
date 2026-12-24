@@ -57,10 +57,13 @@ func TestGoingStandsWithTheOpenWork(t *testing.T) {
 	if !has(sp.going) || has(sp.today) || has(sp.earlier) || len(sp.going) != 1 {
 		t.Fatalf("overview: going %d today %v earlier %v", len(sp.going), has(sp.today), has(sp.earlier))
 	}
+	app.oh.wayOn = true // D1122: past eight, 进行中 folds
+	goingSettle(tt)
 	all := tt.Texts()
 	at := func(s string) int { return slices.Index(all, s) }
-	if i, j, k := at("在做"), at("还没完的"), at("在等"); i < 0 || j < i || (k >= 0 && k < j) {
-		t.Errorf("sections 在做 %d, 还没完的 %d, 在等 %d", i, j, k)
+	// D1122: with the rest of what is on its way, last there, after what works and what waits.
+	if way := app.wayOrder(app.onTheWayIn(b)); at("进行中") < 0 || at("在做") >= 0 || at("在等") >= 0 || way[len(way)-1].ID != "g1" {
+		t.Errorf("进行中 %d, 在做 %d, 在等 %d", at("进行中"), at("在做"), at("在等"))
 	}
 	if at("这轮做完了") < 0 {
 		t.Error("the card does not say 这轮做完了")
@@ -195,6 +198,7 @@ func TestGoingMenus(t *testing.T) {
 	for _, list := range []bool{false, true} {
 		app, tt, _ := goingApp(t, i18n.EN)
 		app.Local.SetBoardList(list)
+		app.oh.wayOn = true // D1122: past eight, 进行中 folds
 		goingSettle(tt)
 		for _, id := range []string{"g1", app.splitOf(app.S.Board()).working[0].ID} {
 			role, name := ui.RoleLink, app.S.Task(id).Title()

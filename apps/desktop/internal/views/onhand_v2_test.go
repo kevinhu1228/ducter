@@ -176,6 +176,7 @@ func TestOnHandLensAndStrip(t *testing.T) {
 	app := v2App(t, i18n.EN, false)
 	app.Route = RouteOnHand
 	app.oh.sb.hidden = true // D966: the lens's row of names, where the sidebar is folded
+	app.oh.wayOn = true     // D1122: past eight, 进行中 folds
 	tt := ui.NewTesterWith(app.View, 1400, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
 	tt.Frame()
