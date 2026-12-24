@@ -796,7 +796,7 @@ line.
 - [ ] **D532 on a real phone:** the iPhone app (Simulator first) and an Android phone over hel's Caddy
   through a hel restart: 正在重新连上 hel…, back by itself, and `ducterresume` redialing on coming to
   the front; WebKit's and Android WebView's Ed25519 in WebCrypto checked on the oldest supported OS
-  (without it no revoke is ever acted on: the long-outage notice stays, and 再连一次 is the way out). *Trigger:* due, D532 has shipped; the next phone pass.
+  (without it no revoke is ever acted on: the long-outage notice stays, and 用连接码连接… is the way out). *Trigger:* due, D532 has shipped; the next phone pass.
 - [ ] **D543 on a real phone on a real network** (`offline.md`): a train or a lift with the iPhone
   app and an Android phone: the last screen stays, a message sent in a tunnel lands once, a cold start
   offline opens to the kept screen with no can't-reach screen over it. *Trigger:* due, D543 has shipped; the next phone pass on a real network.

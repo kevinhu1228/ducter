@@ -1,0 +1,94 @@
+// D1128: the way back floats over the transcript, in the conversation and in an opened task: the
+// transcript is as tall with it as without, so nothing moves as it comes and goes. The real client.
+//   DUCTER_SHOTS=<dir> also takes the pictures (DEMO_LANG, DARK=1).
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CHROME, withChrome } from "./chrome-probe.ts";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const freePort = () => new Promise<number>((ok) => {
+  const s = createServer().listen(0, "127.0.0.1", () => {
+    const { port } = s.address() as { port: number };
+    s.close(() => ok(port));
+  });
+});
+
+/** The scroller of the view, how tall it is, and the way back over it. */
+const SEEN = (pane: string, btn: string) => `(() => {
+  const at = document.querySelector(${JSON.stringify(btn)});
+  const el = document.querySelector(${JSON.stringify(pane)});
+  if (!el) return null;
+  const s = el.getBoundingClientRect(), b = at?.getBoundingClientRect();
+  return { tall: el.clientHeight, room: el.scrollHeight - el.clientHeight, bottom: s.bottom, btn: b && { top: b.top, bottom: b.bottom, mid: b.left + b.width / 2 - (s.left + s.width / 2), hit: at.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) } };
+})()`;
+type Seen = { tall: number; room: number; bottom: number; btn?: { top: number; bottom: number; mid: number; hit: boolean } } | null;
+
+describe.if(!!CHROME)("the way back floats", () => {
+  const dir = mkdtempSync(join(tmpdir(), "way-back-"));
+  const lang = process.env.DEMO_LANG ?? "zh";
+  let kid: ChildProcess;
+  let url = "";
+  beforeAll(async () => {
+    const port = await freePort();
+    kid = spawn("bun", [join(import.meta.dir, "../demo-sidebar.ts")], { env: { ...process.env, GH_CONFIG_DIR: dir, DUCTER_PORT: String(port), DUCTER_DATA_DIR: mkdtempSync(join(dir, "home")), DEMO_LANG: lang, DEMO_MEM: "none", DEMO_STATE: "focus", DEMO_TALK: "1" }, stdio: "ignore" });
+    url = `http://127.0.0.1:${port}`;
+    for (let i = 0; !(await fetch(`${url}/health`).then((r) => r.ok, () => false)); i++) {
+      if (i > 500) throw new Error("the demo did not start");
+      await sleep(100);
+    }
+  }, 60_000);
+  afterAll(() => {
+    kid?.kill("SIGKILL");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  for (const w of [320, 390, 1000, 1400]) {
+    test(`${w}: the transcript keeps its height`, async () => {
+      await withChrome(async (tab) => {
+        const shots = process.env.DUCTER_SHOTS;
+        const phone = w < 1000;
+        await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: phone ? 700 : 760, deviceScaleFactor: shots ? 2 : 1, mobile: phone });
+        if (process.env.DARK) await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+        await tab.open(`${url}/app?a=${w}`, "!!document.querySelector('header.top')");
+        await tab.probe(`(localStorage.setItem("ducter.lang", ${JSON.stringify(lang)}), 1)`);
+        for (const [name, hash, pane, btn] of [
+          ["conversation", "", ".scroll[role=log], .pane.conv > .scroll, main.scroll", ".way-back"],
+          ["task", phone ? "#task=t1" : "#task=t1/full", "main.scroll", ".jump"],
+        ] as const) {
+          await tab.open(`${url}/app?b=${w}${name}${hash}`, `!!document.querySelector(${JSON.stringify(pane)})`);
+          const read = () => tab.probe<Seen>(SEEN(pane, btn));
+          const until = async (ok: (s: NonNullable<Seen>) => boolean, what: string) => {
+            let s: Seen = null;
+            for (let i = 0; i < 100; i++) {
+              s = await read();
+              if (s && ok(s)) return s;
+              await sleep(50);
+            }
+            throw new Error(`${w} ${name}: ${what}: ${JSON.stringify(s)}`);
+          };
+          await until((s) => s.room > 150, "nothing to scroll");
+          await tab.probe(`(document.querySelector(${JSON.stringify(pane)}).scrollTop = 1e6, 1)`);
+          const end = await until((s) => !s.btn, "the way back at the end");
+          await tab.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: phone ? w / 2 : w / 2 + 60, y: 300, deltaX: 0, deltaY: -1500 });
+          const up = await until((s) => !!s.btn, "no way back");
+          await sleep(500); // it has settled in
+          const at = (await read())!;
+          expect({ w, name, tall: up.tall }).toEqual({ w, name, tall: end.tall });
+          expect(at.btn!.hit).toBe(true);
+          expect(Math.abs(at.btn!.mid)).toBeLessThan(2);
+          expect(at.btn!.bottom).toBeLessThan(at.bottom);
+          expect(at.btn!.bottom).toBeGreaterThan(at.bottom - 24);
+          if (shots) {
+            mkdirSync(shots, { recursive: true });
+            const r = await tab.send("Page.captureScreenshot", { format: "png" });
+            writeFileSync(join(shots, `web-${name}-${w}-${lang}${process.env.DARK ? "-dark" : ""}.png`), Buffer.from(r.data, "base64"));
+          }
+        }
+      });
+    }, 60_000);
+  }
+});

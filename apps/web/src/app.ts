@@ -5431,19 +5431,19 @@ class AppState {
   linkElsewhere(): boolean {
     return this.me?.via !== "local";
   }
-  /** Try now: a fresh dial, and a fresh question to the home if it refuses. */
+  /** Retry now: a fresh dial, and a fresh question to the home if it refuses. */
   linkRetry() {
     this.conn?.retryNow();
     this.onLinkRetry?.();
     this.changed();
   }
-  /** main.tsx: asks the home whether this device still stands there (Try now asks at once). */
+  /** main.tsx: asks the home whether this device still stands there (Retry now asks at once). */
   onLinkRetry?: () => void;
   /** main.tsx: a socket was refused before its welcome. */
   onLinkRefused?: () => void;
   /** main.tsx: the home said welcome (it learns once whether the home can say a standing). */
   onLinkHeard?: () => void;
-  /** main.tsx: 再连一次, the pair screen over the app (a home whose key changed: no signature reaches it). */
+  /** main.tsx: 用连接码连接…, the pair screen over the app (a home whose key changed: no signature reaches it). */
   onLinkAgain?: () => void;
   private linkTimer?: ReturnType<typeof setTimeout>;
   /** A quiet loss becomes a plain one by itself: one redraw when LONG_OUTAGE_MS is up. */
