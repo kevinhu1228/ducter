@@ -296,6 +296,10 @@ func TestSidebarRowRightEdge(t *testing.T) {
 				if !ok || !near(more.Bounds.X+more.Bounds.W, edge) || more.Bounds.Y < row.Y || more.Bounds.Y > row.Y+10 {
 					t.Errorf("%s %d: the ⋯ stands at %v, not ending on %v", lang, w, more.Bounds, edge)
 				}
+				// The time is gone from sight: nothing is drawn between the title and the ⋯.
+				if x := inkEnd(tt.Image(), ui.Rect{X: row.X, Y: row.Y, W: edge - 20 - row.X, H: row.H}, 5, 28); x > edge-34 {
+					t.Errorf("%s %d: something is drawn at %v beside the ⋯", lang, w, x)
+				}
 				for _, d := range moved(rest, frameOf(tt)) {
 					// The board's own ⋯ of the same name is counted after the sidebar's once that shows, and
 					// frameOf leaves out words a tooltip repeats (the title's, the ⋯'s).
