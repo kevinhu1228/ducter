@@ -80,7 +80,7 @@ over, and the to-do lets go); its words are reworded from its menu. At the foot,
   **删掉了分组「{name}」，里面的任务都还在 / Deleted the group "{name}". Its tasks are all still here.**,
   with **撤销 / Undo** for 8 s.
 - *Every action in sight (D1023):* each head and each row shows its ⋯ under the pointer or the focus
-  (on a row, in its own room after the time, clear until then), holding what its right-click holds, and stays while its menu is
+  (on a row, in the time's place on its right text edge, D1122; on the Mac the open row keeps it too), holding what its right-click holds, and stays while its menu is
   open; a touch screen always shows it. A group's: **置顶**, **记一条待办 / Jot a to-do**, **重命名**, **删除分组**; a project's:
   **置顶**, **记一条待办**; a task's: **置顶**, **放进分组…**, **移出这个分组**, **重命名 / Rename** (D285's name,
   its title everywhere), and **取消任务 / Cancel task** while it still runs or waits (undone by the toast);
@@ -134,6 +134,10 @@ when one carries it all); in each, the newest started first, and a step landing 
 - *A task stands once.* While it is here it leaves its project or group, and its second line ends with the
   project's name where the words leave room (whole, or not at all). Finished, it goes back. A pinned task
   stays in 置顶, and 专注 keeps its order: both are the person's own.
+- *One number for one fact:* the head's **n** is the overview line's own count over every project, so it
+  counts what is on its way in 置顶 too. **还有 n 个** counts only the rows folded here.
+- *A row uses its whole width:* the time stands on the row's right text edge, with the project under it on
+  the same edge; nothing moves when the ⋯ takes the time's place.
 - *The second line says where it stands:* a pull request in trouble first, in the failed ink with a cross
   for a mark (**CI 未通过**, **和 main 有冲突**, **{name} 要求修改**; a task at work keeps its pebble), then
   **这轮做完了**, the pull request's phase, or its own latest words and what it waits for.

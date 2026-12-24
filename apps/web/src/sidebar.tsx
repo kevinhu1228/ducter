@@ -16,7 +16,7 @@ import { ago, clock } from "./format.ts";
 import { attention, finished, title, type Task } from "./store.ts";
 import { shortTitle } from "./transcript.tsx";
 import { K, KeepMark, keepBeatWords, openKeep, prefetchKeep, runOf, runWords } from "./keep.tsx";
-import { COMPUTERS, doorItems, L, lensGroups, lensName, lensOf, mendingOf, ongoingCount, onTheWay, OTHER, projectStart, prTrouble, readLens, setLens, storyOf, waitNext, waitsForYou, wayWords } from "./onhand.tsx";
+import { COMPUTERS, doorItems, L, lensGroups, lensName, lensOf, mendingOf, ongoingCount, onTheWay, OTHER, projectStart, prTrouble, readLens, setLens, storyOf, waitNext, waitsForYou, wayCount, wayWords } from "./onhand.tsx";
 import { useDwell } from "./alive.tsx";
 import { SPLIT_FROM } from "./beside.ts";
 import { prRowOf } from "./onhand-pr.tsx";
@@ -108,6 +108,7 @@ export function currentParts(): SbPart[] {
     hidden,
     finished: (x) => finished(x) && !waitsForYou(x) && !onTheWay(x), // D1099
     onWay: onTheWay,
+    wayCount: wayCount(""),
     going: isGoing,
     began: (x) => Date.parse(x.card?.openedAt ?? "") || 0,
     at: atOf,
@@ -894,7 +895,7 @@ function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set
           <div data-sbpart={p.key}>
             <SidebarHead
               name={p.name}
-              n={way ? p.rows.length : undefined}
+              n={p.n}
               folded={folded}
               foldLabel={t(folded ? "onhand.fold.open" : "onhand.fold.close")}
               on={lensOnFor(p)}

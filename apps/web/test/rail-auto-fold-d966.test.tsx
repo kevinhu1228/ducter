@@ -396,3 +396,35 @@ test("an Auto's page is asked once while its answer is on the way", async () => 
   expect(asks("kp_rel")).toBe(1);
   render(null, root as never);
 });
+
+// D1122 (D685): ⌘-click on a sidebar row stands its task beside the opened one; a plain click opens it.
+test("⌘-click on a sidebar row opens it beside", async () => {
+  const { A } = await import("../src/app.ts");
+  const { Store } = await import("../src/store.ts");
+  const { strings } = await import("../src/i18n.ts");
+  A.S = new Store();
+  A.L = strings("en");
+  A.send = (() => true) as never;
+  A.S.welcomed = true;
+  A.receive({ t: "on_hand", onHand: { tasks: [card("t_a", "Split checkout into three steps", "working"), card("t_b", "Rate limiting with a token bucket", "working")], counts: { needs_you: 0, working: 2, waiting: 0, done_today: 0 }, waiters: [], keeps: [] } } as never);
+  const { Sidebar } = await import("../src/sidebar.tsx");
+  const { render, h } = await import("preact");
+  const press = (metaKey: boolean) => {
+    A.route = { name: "task", id: "t_a", full: true };
+    A.beside = ["t_a"];
+    const root = new El("div");
+    render(h(Sidebar, {}), root as never);
+    const row = root.all().find((e) => (e.attrs["aria-label"] ?? "").startsWith("Rate limiting") && (e.attrs.class ?? "").includes("sb-main"))!;
+    (row as unknown as { l: Record<string, (e: unknown) => void> }).l.Clickfalse!({ type: "click", button: 0, metaKey, ctrlKey: false, shiftKey: false, altKey: false, preventDefault() {}, stopPropagation() {} });
+    render(null, root as never);
+    return [...A.beside];
+  };
+  try {
+    expect(press(true)).toEqual(["t_a", "t_b"]);
+    press(false);
+    expect((A.route as { id?: string }).id).toBe("t_b");
+    expect(A.beside).not.toContain("t_a");
+  } finally {
+    A.beside = [];
+  }
+});

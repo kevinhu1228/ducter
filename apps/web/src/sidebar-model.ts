@@ -45,9 +45,13 @@ export interface SbPart {
   group?: TaskGroupView;
   proj?: SbProject;
   rows: SbItem[];
+  /** 进行中's number, the overview's own: what is on its way, pinned ones too (D1122). */
+  n?: number;
 }
 
 export interface SbInput {
+  /** How many are on their way, as the overview's line counts them. */
+  wayCount?: number;
   /** On hand's tasks (every lane but the hidden one), each once. */
   tasks: Task[];
   /** A task not on the board (a pinned one long finished), by id. */
@@ -113,7 +117,7 @@ export function sidebarParts(i: SbInput): SbPart[] {
   for (const g of groups) for (const m of g.members) if ("taskId" in m) memberOf.set(m.taskId, g.id);
   const parts = new Map<string, SbPart>();
   const order = ["inprogress", "pinned", "recent"];
-  parts.set("inprogress", { key: "inprogress", name: i.names.inprogress, rows: [] });
+  parts.set("inprogress", { key: "inprogress", name: i.names.inprogress, rows: [], n: i.wayCount });
   parts.set("pinned", { key: "pinned", name: i.names.pinned, rows: [] });
   parts.set("recent", { key: "recent", name: i.names.recent, rows: [] });
   for (const g of groups) {

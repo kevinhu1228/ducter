@@ -42,6 +42,8 @@ describe("进行中 / In progress, one fixture on both clients", () => {
       });
       expect(rows).toEqual(want.rows.map((r) => ({ id: r.id, carrier: r.carrier, project: r.project, words: r[lang], tone: r.tone })));
       expect(o.headLine("")).toBe(want.head[lang]!);
+      // One number for one fact: the overview's line and the sidebar's head, pinned tasks included.
+      expect([way().n, o.wayCount("")]).toEqual([want.count, want.count]);
     });
 
   test("it is the first part; a task in it stands nowhere else but in 置顶", () => {

@@ -6,6 +6,7 @@ package views
 
 import (
 	"encoding/json"
+	"image"
 	"os"
 	"regexp"
 	"slices"
@@ -79,7 +80,7 @@ func wayPart(app *App) sbPart {
 
 func TestInProgressRows(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZH} {
-		app, _, f := wayApp(t, lang, 1400, 900)
+		app, tt, f := wayApp(t, lang, 1400, 900)
 		rows := wayPart(app).rows
 		if len(rows) != len(f.Want.Rows) {
 			t.Fatalf("%d rows, want %d", len(rows), len(f.Want.Rows))
@@ -103,8 +104,12 @@ func TestInProgressRows(t *testing.T) {
 		if got := app.headLine(b, "", app.stateCounts(b, "")); got != f.Want.Head[string(lang)] {
 			t.Errorf("%s head %q, want %q", lang, got, f.Want.Head[string(lang)])
 		}
-		if n := app.wayCount(b, ""); n != f.Want.Count {
-			t.Errorf("%d on the way, want %d", n, f.Want.Count)
+		// One number for one fact: the overview's line and the sidebar's head, pinned tasks included.
+		if n, head := app.wayCount(b, ""), wayPart(app).n; n != f.Want.Count || head != n {
+			t.Errorf("%s: %d on the way, %d on the sidebar's head, want %d", lang, n, head, f.Want.Count)
+		}
+		if want := app.L.T("sidebar.way"); !hasText(tt, want) || !hasText(tt, strconv.Itoa(f.Want.Count)) {
+			t.Errorf("%s: the head does not say %s %d", lang, want, f.Want.Count)
 		}
 	}
 }
@@ -235,4 +240,95 @@ func TestSidebarOpensBeside(t *testing.T) {
 	if strings.Contains(string(src), "a.OpenBeside(next)") {
 		t.Error("a task's own menu opens an unnamed next task beside")
 	}
+}
+
+// D1122: a row uses its whole width. At rest its time stands on the row's right text edge, the project
+// under it on the same edge; under the pointer the ⋯ ends there too, in the time's place, and nothing
+// moved. In every part: 进行中, 置顶, a group, a project and 最近 draw the one row.
+func TestSidebarRowRightEdge(t *testing.T) {
+	near := func(a, b float32) bool { return a-b < 1 && b-a < 1 }
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZH} {
+		for _, w := range []int{1000, 1150, 1400} {
+			app, tt, _ := wayApp(t, lang, w, 1600)
+			side := app.sideW(app.barW())
+			edge := side - 1 - app.T.S2 - app.T.S3 // the sidebar's hairline, the part's inset, the row's padding
+			tt.Move(-50, -50)
+			sbSettle(tt)
+			img := tt.Image()
+			seen := map[string]int{}
+			for _, p := range app.sidebarParts(app.S.Board()) {
+				for i, r := range p.rows {
+					if r.task == nil || (p.key == "inprogress" && i >= sbWayMax) {
+						continue
+					}
+					title, right, _, _ := app.sbRowWords(r)
+					row := sbRowAt(tt, title)
+					if row.W == 0 {
+						continue // folded away
+					}
+					// The last ink of each line, read off the picture: the time's always at the edge, the
+					// project's too, and nothing past it.
+					l1 := inkEnd(img, row, 5, 28)
+					if l1 < edge-2 || l1 > edge+1 {
+						t.Errorf("%s %d %s: %q's time %q ends at %v, not on the right edge %v", lang, w, p.key, title, right, l1, edge)
+					}
+					if row.H > 40 {
+						if l2 := inkEnd(img, row, 29, 47); l2 > edge+1 || (r.task.ID == "refunds" && l2 < edge-2) {
+							t.Errorf("%s %d: %q's second line ends at %v, not %v", lang, w, title, l2, edge)
+						}
+					}
+					seen[strings.SplitN(p.key, ":", 2)[0]]++
+				}
+			}
+			for _, k := range []string{"inprogress", "pinned", "project"} {
+				if seen[k] == 0 {
+					t.Errorf("%s %d: no row of %s was measured: %v", lang, w, k, seen)
+				}
+			}
+			// Under the pointer: the ⋯ ends on that edge, the time gives way to it, and no box moved.
+			rest := frameOf(tt)
+			title := shortTitle(app.S.Task("limits").Title())
+			row := sbRowAt(tt, title)
+			for _, x := range []float32{row.X + 40, row.X + row.W - 24} {
+				tt.Move(x, row.Y+10)
+				sbSettle(tt)
+				more, ok := tt.Access(strings.ReplaceAll(app.tp("sidebar.more.of", title), "\u2060", ""))
+				if !ok || !near(more.Bounds.X+more.Bounds.W, edge) || more.Bounds.Y < row.Y || more.Bounds.Y > row.Y+10 {
+					t.Errorf("%s %d: the ⋯ stands at %v, not ending on %v", lang, w, more.Bounds, edge)
+				}
+				for _, d := range moved(rest, frameOf(tt)) {
+					// The board's own ⋯ of the same name is counted after the sidebar's once that shows, and
+					// frameOf leaves out words a tooltip repeats (the title's, the ⋯'s).
+					if !(strings.HasPrefix(d, "went text:") && strings.Contains(d, title)) && !strings.HasPrefix(d, "moved "+strconv.Itoa(int(ui.RoleMenuButton))+":") {
+						t.Errorf("%s %d: hovering a row %s", lang, w, d)
+					}
+				}
+			}
+		}
+	}
+}
+
+// sbRowAt is where the sidebar's row of a task stands.
+func sbRowAt(tt *ui.Tester, title string) ui.Rect {
+	for _, n := range tt.AccessAll() {
+		if n.Role == ui.RoleLink && strings.HasPrefix(n.Name, title) {
+			return n.Bounds
+		}
+	}
+	return ui.Rect{}
+}
+
+// inkEnd is the x where the last thing drawn in a row's band ends, the ground being its left margin's.
+func inkEnd(img image.Image, row ui.Rect, from, to int) float32 {
+	b := img.Bounds()
+	for x := min(int(row.X+row.W)-3, b.Max.X-1); x > int(row.X); x-- {
+		for y := int(row.Y) + from; y < int(row.Y)+to; y++ {
+			r0, g0, b0, _ := img.At(int(row.X)+34, y).RGBA()
+			r, g, bl, _ := img.At(x, y).RGBA()
+			if d := max(r, r0) - min(r, r0) + max(g, g0) - min(g, g0) + max(bl, b0) - min(bl, b0); d > 0x3000 {
+				return float32(x + 1)
+			}
+		}
+	}
+	return 0
 }

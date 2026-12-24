@@ -102,6 +102,7 @@ type sbPart struct {
 	group *protocol.TaskGroup
 	proj  *lensGroup
 	rows  []sbItem // open, then finished (done)
+	n     int      // 进行中's number, the overview's own: what is on its way, pinned ones too (D1122)
 }
 
 // sbSlot is a row's place in the last frame.
@@ -206,7 +207,7 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 	}
 	parts := map[string]*sbPart{}
 	order := []string{"inprogress", "pinned", "recent"}
-	parts["inprogress"] = &sbPart{key: "inprogress", name: a.L.T("sidebar.way")}
+	parts["inprogress"] = &sbPart{key: "inprogress", name: a.L.T("sidebar.way"), n: a.wayCount(b, "")}
 	parts["pinned"] = &sbPart{key: "pinned", name: a.L.T("sidebar.pinned")}
 	parts["recent"] = &sbPart{key: "recent", name: a.L.T("sidebar.recent")}
 	for _, g := range groups {
@@ -707,7 +708,7 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 			}
 			uiText(c, p.name).FontSize(t.XS).FontWeight(700).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(p.name).Role(ui.RoleHeading)
 			if p.key == "inprogress" {
-				uiText(c.Key("n"), fmt.Sprint(len(p.rows))).FontSize(t.XS).FontWeight(500).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
+				uiText(c.Key("n"), fmt.Sprint(p.n)).FontSize(t.XS).FontWeight(500).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
 			}
 			if p.proj != nil && len(p.proj.where) > 0 {
 				uiText(c.Key("where"), p.proj.where[0]).FontSize(t.XS).TextColor(t.Faint).SingleLine().Shrink(0)
@@ -1034,19 +1035,25 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 				if it.todo != nil && it.done {
 					ti.TextColor(t.InkMuted)
 				}
-				// D1023: the row's ⋯ has its own room after the time, clear until the pointer or the
-				// keyboard is on the row (D529: nothing comes, goes or moves on hover). Focus counts when
-				// it came from the keyboard or sits on the ⋯: a clicked row keeps the focus, not the ⋯.
-				more := row.Hovered() || row.FocusVisible() || (row.FocusWithin() && !row.Focused()) || a.sbMenuOpen("r:"+key)
-				if right != "" {
-					uiText(c.Key("r"), right).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
-				}
-				mb := ui.Box(c.Key("more")).Size(20, 20).Shrink(0)
-				if !more {
-					mb.Opacity(0).AccessHidden(true)
-				}
-				mb.Children(func() {
-					a.sbMenuMark(c, "r:"+key, a.tp("sidebar.more.of", title), func(m *ui.Menu) { a.rowMenu(c, m, it) })
+				// The right end is one slot (D1122): at rest the time on the row's text edge; under the
+				// pointer or the keyboard, or on the row that is open, the ⋯ (D1023) takes its place, as
+				// the web's row does. The slot keeps its width, so nothing comes, goes or moves (D529).
+				// A clicked row that is not open keeps the focus, not the ⋯.
+				more := row.Hovered() || opened || row.FocusVisible() || (row.FocusWithin() && !row.Focused()) || a.sbMenuOpen("r:"+key)
+				ui.Row(c.Key("re")).MinWidth(20).Height(lineH).AlignItems(ui.Center).Justify(ui.End).Shrink(0).Children(func() {
+					if right != "" {
+						r := uiText(c.Key("r"), right).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
+						if more {
+							r.Opacity(0)
+						}
+					}
+					mb := ui.Box(c.Key("more")).Absolute().Right(0).Top((lineH-20)/2).Size(20, 20)
+					if !more {
+						mb.Opacity(0).AccessHidden(true)
+					}
+					mb.Children(func() {
+						a.sbMenuMark(c, "r:"+key, a.tp("sidebar.more.of", title), func(m *ui.Menu) { a.rowMenu(c, m, it) })
+					})
 				})
 			})
 			if second != "" {
@@ -1066,10 +1073,9 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 					if where := a.wayWhere(it); where != "" && where != second {
 						sw, _ := c.MeasureText(0, ui.Span{Text: second, Size: t.XS})
 						ww, _ := c.MeasureText(0, ui.Span{Text: where, Size: t.XS})
-						if sw+ww+t.S2+2 <= a.sideW(a.barW())-2*t.S2-(t.S2+2+20+t.S2+2)-t.S3-(20+t.S2) {
+						if sw+ww+t.S2+2 <= a.sideW(a.barW())-2*t.S2-(t.S2+2+20+t.S2+2)-t.S3 {
 							l2.Grow(1)
 							uiText(c.Key("p"), where).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).SingleLine().Shrink(0)
-							ui.Box(c.Key("pe")).Size(20+t.S2-(t.S1+2), 1).Shrink(0) // under the time, clear of the ⋯'s room
 						}
 					}
 				})
