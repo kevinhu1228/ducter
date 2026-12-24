@@ -356,7 +356,7 @@ func (a *App) imprint(c *ui.Context, key string, r *replyTo, quote string, part 
 	if r.subject != "" {
 		// #329: a task card's imprint is the card in small: its title and
 		// state on the first line, its line under them.
-		name, words = clipQuote(quote, 60), clipQuote(r.cardLine, shownQuote)
+		name, words = clipQuote(quote, 60), clipQuote(a.subjectLine(r.cardLine), shownQuote)
 	}
 	box := ui.Column(c.Key("imprint:"+key)).MinWidth(0).Padding(6, 11, 7, 12).
 		Radius(rad[0], rad[1], rad[2], rad[3])

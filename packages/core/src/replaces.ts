@@ -23,7 +23,7 @@ export function replaceTask(o: { tasks: Pick<CoreRegistry, "get" | "setState">; 
   const old = o.tasks.get(oldId);
   if (!old) return { retired: false, why: "unknown" };
   if (AT_WORK.includes(old.attention)) return { retired: false, why: "at_work" };
-  if (old.attention === "failed") o.tasks.setState(oldId, "superseded", "archived", `opened again as ${newId}`);
+  if (old.attention === "failed") o.tasks.setState(oldId, "superseded", "archived", `replaces:${newId}`);
   o.away?.put({ taskIds: [oldId] });
   return { retired: true };
 }

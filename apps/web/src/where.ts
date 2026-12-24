@@ -4,7 +4,7 @@
 import type { Candidate, ClosingPlan, DeviceView, WhereAsk, WhereWhy } from "@ducter/protocol";
 import { A } from "./app.ts";
 import { harnessName, shownDeviceName } from "./format.ts";
-import { placeOf, type Task } from "./store.ts";
+import { placeOf, title, type Task } from "./store.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -115,6 +115,13 @@ export function computerState(d: DeviceView): string {
   if (d.state === "asleep") return t("switch.computer.asleep");
   if (d.state === "unreachable") return t("switch.computer.away");
   return d.alwaysOn ? t("switch.computer.on") : t("switch.computer.awake");
+}
+
+export function replacesReason(reason: string): string | undefined {
+  const id = /^(?:replaces:|opened again as )([A-Za-z0-9_-]+)$/.exec(reason)?.[1];
+  if (!id) return undefined;
+  const task = A.S.tasks.get(id);
+  return t("replaces.reason", (task && title(task).trim()) || id);
 }
 
 /** A task waiting on its computer, in words (the runner's device:asleep / device:unreachable reasons). */

@@ -294,8 +294,11 @@ export function taskLine(e: LogEvent, t: T): string | null {
       // The brief shows once, as the words it was given (a retitle logs another task_open).
       return null;
     }
-    case "task_state":
-      return `— ${t(`tail.state.${b.attention}` as never) || b.attention}${b.reason ? `: ${one(b.reason, 120)}` : ""}`;
+    case "task_state": {
+      const id = b.attention === "superseded" && b.reason ? /^(?:replaces:|opened again as )([A-Za-z0-9_-]+)$/.exec(b.reason)?.[1] : undefined;
+      const reason = id ? t("replaces.reason", { id }) : b.reason;
+      return `— ${t(`tail.state.${b.attention}` as never) || b.attention}${reason ? `: ${one(reason, 120)}` : ""}`;
+    }
     case "report":
       return `■ ${t(`tail.report.${b.state}` as never)}  ${one(b.summary ?? "", 300)}`;
     case "checkpoint":
