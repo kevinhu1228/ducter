@@ -612,7 +612,7 @@ export interface Bodies {
     // (a budget, a sign-in). Go is the first choice, Hold the second; the Keep's page is the third.
     // D788 (#379): a stall ask carries the round it is about (`round`): what that round did in
     // one line, its report and evidence behind Details, and its task, so End is never chosen blind.
-    keep?: { id: string; title: string; ask: "stall" | "paused" | "file" | "fileBroken" | "writes" | "rule"; /** D1114 ("rule"): the one line its Go adds to the words. */ rule?: string; round?: KeepAskRound };
+    keep?: { id: string; title: string; ask: "stall" | "paused" | "file" | "fileBroken" | "writes" | "rule"; /** D1114 ("rule"): the one line its Go adds to the words. */ rule?: string; /** D1130 ("rule"): the words in force `rule` takes the place of, verbatim. */ old?: string; /** D1130 ("rule"): no rule would free it: its Go pauses it. */ pause?: true; round?: KeepAskRound };
     // D831: an Auto file's ask (keep-specs.ts): what its Go means, carried out by code where the file
     // is read (D891: it wakes no partner turn).
     auto?: { kind: string; [k: string]: unknown };

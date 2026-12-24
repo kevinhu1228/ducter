@@ -23,9 +23,9 @@ const SEEN = (pane: string, btn: string) => `(() => {
   const el = document.querySelector(${JSON.stringify(pane)});
   if (!el) return null;
   const s = el.getBoundingClientRect(), b = at?.getBoundingClientRect();
-  return { tall: el.clientHeight, room: el.scrollHeight - el.clientHeight, bottom: s.bottom, btn: b && { top: b.top, bottom: b.bottom, mid: b.left + b.width / 2 - (s.left + s.width / 2), hit: at.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) } };
+  return { tall: el.clientHeight, room: el.scrollHeight - el.clientHeight, bottom: s.bottom, btn: b && { top: b.top, bottom: b.bottom, right: s.right - b.right, wide: s.width, hit: at.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) } };
 })()`;
-type Seen = { tall: number; room: number; bottom: number; btn?: { top: number; bottom: number; mid: number; hit: boolean } } | null;
+type Seen = { tall: number; room: number; bottom: number; btn?: { top: number; bottom: number; right: number; wide: number; hit: boolean } } | null;
 
 describe.if(!!CHROME)("the way back floats", () => {
   const dir = mkdtempSync(join(tmpdir(), "way-back-"));
@@ -89,7 +89,8 @@ describe.if(!!CHROME)("the way back floats", () => {
           const at = await steady((s) => !!s.btn, "no way back"); // it has settled in too
           expect({ w, name, tall: at.tall }).toEqual({ w, name, tall: end.tall });
           expect(at.btn!.hit).toBe(true);
-          expect(Math.abs(at.btn!.mid)).toBeLessThan(2);
+          // D1131: at the end of the reading column, clear of the cards that start at the other side.
+          expect(Math.abs(at.btn!.right - Math.max(12, (at.btn!.wide - 720) / 2))).toBeLessThan(2);
           expect(at.btn!.bottom).toBeLessThan(at.bottom);
           expect(at.btn!.bottom).toBeGreaterThan(at.bottom - 24);
           if (shots) {

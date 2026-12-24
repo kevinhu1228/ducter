@@ -3779,7 +3779,10 @@ textarea,
   height: 0;
   flex: none;
   display: flex;
-  justify-content: center;
+  /* D1131: at the end of the reading column: a partner's bubbles and cards start at the other side,
+     and a card's Go is as wide as the card on a phone, so in the middle it stood on the Go. */
+  justify-content: flex-end;
+  padding-inline: max(12px, (100% - 720px) / 2);
   z-index: 2;
 }
 .jump {

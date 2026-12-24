@@ -144,9 +144,18 @@
   local commit as an end. It is read again when the words change. A round that changes files may send out
   what those words ask for (its branch, its pull request, a comment), and asks for the rest.
 - **D1114, when that work isn't getting finished.** Every six finished rounds a model reads their reports:
-  did anything reach the end the person asked for? If not, one card says what holds it and offers one rule
-  (加上这条 / Add the rule, 先不改 / Not now). The rule joins the Auto's words only on their tap; after Not
-  now it isn't asked again for a day. One question of an Auto at a time.
+  did anything reach the end the person asked for? If not, it says what holds it. After a card it isn't
+  asked again for a day. One question of an Auto at a time.
+- **D1130, what it does about it.** The model reads the rules in force (its own, and those of the Auto it
+  works for) and the person's own recent words, each with its time; the later one holds. Then, in this order:
+  - *They already said it:* no card. Each round hears those words, with their time, until the next reading.
+  - *It can't come true as written:* the card says why, with the rule that opens the way if there is one.
+  - *They never said:* the card offers one rule (加上这条 / Add the rule, 先不改 / Not now). When it takes an
+    older one's place the card shows both, and 换成这条 / Replace it replaces that sentence.
+  - *It waits on something outside:* nothing is asked the first time.
+  Twice in a row with nothing asked and nothing finished, the person hears it once (先停下 / Pause it, 接着跑 / Keep it running).
+  A rule joins the Auto's words only on their tap. A card is taken back when the rules change, or when a
+  newer word of theirs settles it.
 - **D1115, it goes on until nothing can move.** The clock restarts work that stopped; it never says when to
   stop. When a round of such work (`end.work`) reports done, a model reads its last reports: can it advance
   anything now? Then the next round starts at once in the same task. Otherwise the clock starts it, as it does
