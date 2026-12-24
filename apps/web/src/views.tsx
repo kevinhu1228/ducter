@@ -117,7 +117,7 @@ import { AddSection, brainHeld, heldAt, MoreTier, noBrain, TasksSection, ThinksS
 import { ComposerReply, HoverReply, Imprint, ReplyMenu, replyKey, replyOf, replyOfAsk, SelectText, SentImprint, useReplyGestures, replyLabel } from "./reply.tsx";
 import { QuoteChips, QuotePill, SentQuotes } from "./quotes.tsx";
 import { dividerSeq, NewDivider, OlderWait, useFollow, useOlder, WayBack } from "./conv-follow.tsx";
-import { draftRedrawsApp, gapOf, stillFollowing } from "./follow.ts";
+import { draftRedrawsApp, gapOf, type Hand, handDone, handOn, shiftUnder, stillFollowing, watchHand } from "./follow.ts";
 import { captureTaskPlace, readTaskPlace, resolveTaskLanding, saveTaskPlace, TASK_JUMP_GAP, taskPlaceEpoch, type TaskPlace, type TaskScrollBridge } from "./task-place.ts";
 import { isImage, plainWords, type MediaRef } from "@ducter/protocol";
 import { FillButton, FullTop } from "./board.tsx";
@@ -3745,7 +3745,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
       return;
     }
     sentCount.current = task.sends.length;
-    if (el && scroll.current.following) {
+    if (el && scroll.current.following && !handOn(el)) {
       el.scrollTop = el.scrollHeight;
       syncTop(el);
     }
@@ -3754,7 +3754,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
     const el = scroller.current;
     if (!el || typeof ResizeObserver !== "function" || typeof MutationObserver !== "function") return;
     const keepEnd = () => {
-      if (!scroll.current.following) return;
+      if (!scroll.current.following || handOn(el)) return;
       el.scrollTop = el.scrollHeight;
       syncTop(el);
     };
@@ -3768,6 +3768,19 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
     mo.observe(el, { childList: true });
     return () => (ro.disconnect(), mo.disconnect());
   }, [id, !!task, scroller.current]);
+  // D1132: the person's own finger or wheel on the page, as in the conversation.
+  const hand = useRef<Hand>();
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const h = (hand.current = watchHand(el, (wentDown) => {
+      syncTop(el);
+      if (!scrollSettled.current) return;
+      scroll.current.following = handDone(scroll.current.following, wentDown, el);
+      if (scroll.current.following) (el.scrollTop = el.scrollHeight), syncTop(el);
+    }));
+    return () => h.off();
+  }, [id, !!task, scroller.current]);
   // D284: an older page lands above the reader: they stay on what they were reading (WebKit has
   // no scroll anchoring); at the end, the end stays.
   const held = useRef({ from: 0, height: 0 });
@@ -3778,7 +3791,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
     // D320: with a session index the virtual list keeps the place itself.
     if (!task?.index && held.current.from && from && from < held.current.from) {
       if (scroll.current.following) el.scrollTop = el.scrollHeight;
-      else el.scrollTop += el.scrollHeight - held.current.height;
+      else shiftUnder(el, el.querySelector<HTMLElement>(":scope > .turns") ?? (el.firstElementChild as HTMLElement), el.scrollHeight - held.current.height);
       syncTop(el);
     }
     held.current = { from, height: el.scrollHeight };
@@ -3904,7 +3917,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
           scrollSettled.current = true;
         }
         if (scrollSettled.current) {
-          scroll.current.following = stillFollowing(scroll.current.following, lastTop.current, el);
+          scroll.current.following = stillFollowing(scroll.current.following, lastTop.current, el, hand.current?.on);
           syncTop(el);
           scheduleSave();
         } else {

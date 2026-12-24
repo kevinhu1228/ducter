@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { TaskGroupView } from "@ducter/protocol";
 import { readMode, writeMode } from "../src/onhand-list.tsx";
-import { deskOf, desksOf, looksOf, moveTab, neighbour, shownCols, stepLook } from "../src/focus-model.ts";
+import { deskOf, desksOf, looksOf, moveTab, neighbour, phoneRow, shownCols, stepLook } from "../src/focus-model.ts";
 
 const g = (id: string, tasks: string[]) => ({ id, name: id, by: "you", persona: "default", order: "side_by_side", members: tasks.map((taskId) => ({ taskId })), createdAt: "" }) as unknown as TaskGroupView;
 const pins = [{ kind: "keep", id: "k" }, { kind: "group", id: "talk" }, { kind: "task", id: "solo" }, { kind: "group", id: "empty" }] as const;
@@ -79,4 +79,12 @@ test("this device keeps the way it looks at Tasks, 专注 too", () => {
   } finally {
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: was });
   }
+});
+
+test("D1132: a phone's one row holds everything pinned, in the person's order, each once", () => {
+  const ds = desksOf({ pins: [{ kind: "task", id: "x" }, { kind: "task", id: "a" }, { kind: "group", id: "talk" }, { kind: "task", id: "y" }], layouts: { talk: [["b"], ["a", "c"]] } }, [g("talk", ["a", "b", "c"])]);
+  const row = phoneRow(ds);
+  expect(row.tabs).toEqual(["x", "a", "b", "c", "y"]);
+  expect([...row.starts]).toEqual(["b", "y"]);
+  expect(phoneRow(ds.slice(0, 2)).starts.size).toBe(0);
 });

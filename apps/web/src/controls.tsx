@@ -1052,9 +1052,9 @@ export function Tag(p: { text: string; tone?: TagTone }) {
  *  grey button: it stays quieter than the one clay verb beside it. The Mac's `chipButton`.
  *  D722: `close` draws the small × after the words (the subject lens's chip: the whole
  *  pill is one press and leaves the lens; the × is its affordance, never a second target). */
-export function ChipButton(p: { label: string; about?: string; on?: boolean; close?: boolean; onClick: () => void }) {
+export function ChipButton(p: { label: string; about?: string; on?: boolean; close?: boolean; /** It opens a menu: `on` is whether it is open. */ menu?: boolean; onClick: () => void }) {
   return (
-    <button type="button" class={`chip-btn${p.on ? " on" : ""}${p.close ? " close" : ""}`} aria-label={p.about ? spoken(A.L, p.label, p.about) : p.label} aria-pressed={p.on} title={p.about} onClick={p.onClick}>
+    <button type="button" class={`chip-btn${p.on ? " on" : ""}${p.close ? " close" : ""}`} aria-label={p.about ? spoken(A.L, p.label, p.about) : p.label} aria-pressed={p.menu ? undefined : p.on} aria-haspopup={p.menu ? "menu" : undefined} aria-expanded={p.menu ? !!p.on : undefined} title={p.about} onClick={p.onClick}>
       {p.label}
       {p.close && (
         <svg class="chip-x" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">

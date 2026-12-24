@@ -523,8 +523,10 @@ steps folded; D966's 现在 / 经过 stays one press up.
 **Nothing pinned is taken away.** A pinned task, and every task in a pinned group, never recedes or
 folds in Focus and keeps its working copy (`tidy.md` keep **pinned**).
 
-**The phone** has one column: the group's tabs as one scrolling row under the head, a swipe on the
-transcript stepping to the next tab.
+**The phone** has one column and no sidebar, so its one scrolling row under the head holds everything
+pinned (D1133): each pinned task a tab, a pinned group's tabs together between hairlines, a swipe on the
+transcript stepping to the next. At the row's end **全部 {n} / All {n}** stays in reach and opens the whole
+list with each task's state, then a new task and taking the one in front out.
 
 **Phase 2.** Pinning one of the person's own outside sessions (D299: it becomes a task continuing that
 session, then stands in Focus); the partner laying out Focus by words (a partner-tool change, D175).

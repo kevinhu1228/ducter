@@ -44,6 +44,21 @@ export function deskOf(desks: Desk[], id: string, last = ""): Desk | undefined {
   return has.find((d) => d.key === last) ?? has.find((d) => d.group) ?? has[0];
 }
 
+/** A phone's one row (D1132): every pinned task and every group's, in the person's order, each once.
+ *  starts: the tabs a group begins at, or that stand first after one, where a hairline parts them. */
+export function phoneRow(desks: Desk[]): { tabs: string[]; starts: Set<string> } {
+  const tabs: string[] = [], starts = new Set<string>();
+  let before: Desk | undefined;
+  for (const d of desks) {
+    const mine = d.cols.flat().filter((id) => !tabs.includes(id));
+    if (!mine.length) continue;
+    if (before && (before.group || d.group)) starts.add(mine[0]!);
+    tabs.push(...mine);
+    before = d;
+  }
+  return { tabs, starts };
+}
+
 /** The tab in front of a column: the one this device looked at last, else the first. recent: newest last. */
 export function frontOf(col: string[], recent: string[]): string {
   for (let i = recent.length - 1; i >= 0; i--) if (col.includes(recent[i]!)) return recent[i]!;

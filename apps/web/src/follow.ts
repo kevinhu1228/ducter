@@ -23,14 +23,116 @@ export function keepEndOnResize(m: Metrics, following: boolean, gliding: boolean
   return m.clientHeight;
 }
 
+/** The exact end, give or take a pixel's rounding. */
+const EXACT = 2;
+
 /**
- * Whether the conversation follows its end after a scroll. Only the reader moving up lets go of the
- * end; a glide down to it (ours or theirs) never does, so the chip never flickers on the way.
+ * Whether a list follows its end after a scroll. Only the reader moving up lets go of the end; a
+ * glide down to it (ours or theirs) never does, so the chip never flickers on the way.
+ *
+ * D1132: `hand` is the person's own finger or wheel moving the list now. Then the first move up lets
+ * go, however near the end it is, and only the exact end takes hold again: near the end, holding on
+ * put the page back under the finger at every redraw (it shook and never moved). When the hand is
+ * done, `handDone` says whether near is near enough.
  */
-export function stillFollowing(was: boolean, lastTop: number, m: Metrics): boolean {
-  if (gapOf(m) <= AT_END) return true;
+export function stillFollowing(was: boolean, lastTop: number, m: Metrics, hand = false): boolean {
+  const gap = gapOf(m);
+  if (gap <= EXACT) return true;
+  if (hand) return m.scrollTop < lastTop ? false : was;
+  if (gap <= AT_END && (was || m.scrollTop > lastTop)) return true;
   if (m.scrollTop < lastTop - 1) return false;
   return was;
+}
+
+/** The hand came to rest: near the end counts as the end only for one that was on its way down. */
+export const handDone = (was: boolean, wentDown: boolean, m: Metrics): boolean => was || (wentDown && gapOf(m) <= AT_END);
+
+/** How long after the last move a finger's own glide (or a wheel) counts as over. */
+const REST_MS = 160;
+
+export interface Hand {
+  /** The person's finger or wheel moves the list now, its own glide after the finger included. */
+  on: boolean;
+  off(): void;
+}
+
+/** The scrollers a hand moves now. */
+const moving = new WeakSet<HTMLElement>();
+/** The person's finger or wheel is on it: nothing else writes its place until it rests. */
+export const handOn = (el: HTMLElement): boolean => moving.has(el);
+/** What a scroller still owes its place: the part whose top margin carries it, and how much. */
+const owed = new WeakMap<HTMLElement, { box: HTMLElement; px: number }>();
+
+/**
+ * What stands above the reader changed by `px` (rows measured, an older page landed): their line
+ * stays where it is on the screen. Under a hand the place can't be written: iOS puts its own back at
+ * the finger's next move, so the page jumped there and back. The change is carried in `box`'s top
+ * margin until the hand rests, then goes into the place in one step nobody sees (D1132). True when
+ * the place itself moved.
+ */
+export function shiftUnder(el: HTMLElement, box: HTMLElement, px: number): boolean {
+  if (!moving.has(el)) return (el.scrollTop += px), true;
+  const o = owed.get(el) ?? { box, px: 0 };
+  o.px += px;
+  owed.set(el, o);
+  o.box.style.marginTop = `${-o.px}px`;
+  return false;
+}
+
+function settleShift(el: HTMLElement): void {
+  const o = owed.get(el);
+  if (!o) return;
+  owed.delete(el);
+  o.box.style.marginTop = "";
+  el.scrollTop += o.px;
+}
+
+/** Watches the person's hand on a scroller; `rest(wentDown)` once it is lifted and the list stands still. */
+export function watchHand(el: HTMLElement, rest: (wentDown: boolean) => void): Hand {
+  let touching = false, down = false, top = el.scrollTop;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const settle = () => {
+    clearTimeout(timer);
+    if (!hand.on || touching) return;
+    timer = setTimeout(() => ((hand.on = false), moving.delete(el), settleShift(el), rest(down)), REST_MS);
+  };
+  const begin = () => {
+    if (!hand.on) (down = false), (top = el.scrollTop);
+    hand.on = true;
+    moving.add(el);
+  };
+  const start = () => ((touching = true), clearTimeout(timer), begin());
+  const end = (e: TouchEvent) => ((touching = e.touches.length > 0), settle());
+  const wheel = (e: WheelEvent) => {
+    if (e.deltaY) begin(), settle();
+  };
+  const scroll = () => {
+    if (!hand.on) return;
+    if (el.scrollTop !== top) down = el.scrollTop > top;
+    top = el.scrollTop;
+    settle();
+  };
+  const o = { passive: true } as const;
+  el.addEventListener("touchstart", start, o);
+  el.addEventListener("touchend", end, o);
+  el.addEventListener("touchcancel", end, o);
+  el.addEventListener("wheel", wheel, o);
+  el.addEventListener("scroll", scroll, o);
+  const hand: Hand = {
+    on: false,
+    off() {
+      clearTimeout(timer);
+      hand.on = false;
+      moving.delete(el);
+      settleShift(el);
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchend", end);
+      el.removeEventListener("touchcancel", end);
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("scroll", scroll);
+    },
+  };
+  return hand;
 }
 
 /** A row of the conversation as these rules see it: its first seq, and whether the person wrote it. */

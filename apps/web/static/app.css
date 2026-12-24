@@ -32007,9 +32007,16 @@ button.sb-name:hover {
 }
 /* A phone: the tabs as one row, each a full touch tall. */
 @media (max-width: 999px) {
-  .ftab { flex: none; height: 44px; }
-  .ftab .more-btn, .ftabs .icon-btn.ftab-plus { width: 44px; height: 44px; }
-  .ftab .more-menu { margin-right: 0; }
+  .ftab { flex: none; height: 44px; max-width: 148px; }
+  .ftab.on { max-width: 172px; }
+  .ftab.on .ftab-b { padding-right: 12px; }
+  .ftab-all { flex: none; margin-left: auto; padding-left: 4px; }
+  .ftab-all .chip-btn { min-height: 44px; white-space: nowrap; }
+  .ftabs .ftab-all .menu { width: min(320px, calc(100vw - 24px)); max-height: 60vh; overflow-y: auto; }
+  .ftabs .ftab-all .menu button { min-height: 44px; }
+  /* D1132: a pinned group's tabs stand together in the one row of everything pinned. */
+  .ftab.start { margin-left: 9px; }
+  .ftab.start::before { content: ""; position: absolute; left: -7px; top: 12px; bottom: 12px; width: 1px; background: var(--line); }
 }
 
 /* ---------- D1121: 概览 列表 专注, one place in every view ---------- */
