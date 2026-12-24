@@ -675,6 +675,15 @@ the moment a working copy is made. So the idea is stated once, on the computer t
 passed the old 256 KB (git keeps a section per branch, and Ducter makes a branch per task), and from then
 on Ducter did not know it was there.
 
+**A name already there.** A start that failed leaves its empty branch behind, at the commit that was new
+then. The next start uses that name again and begins it at today's start point, only when the branch is
+Ducter's own (`ducter/…`), was never pushed, has no commit of its own and is checked out nowhere; this is
+checked again as the working copy is made. Any other branch of that name is left as it is, and the work
+takes the next free name. A folder is the same: `projects/<name>` that holds another repository of that
+name is never taken for the clone's; the clone goes to `<name>-2`. The other copy a computer named
+after a failure is where the next start goes, without asking again by address which repository it is (a
+git config may reach the host by another one).
+
 **Which copy on a computer.** That computer orders its own copies, and the home keeps its order:
 complete ones first, then the later start point, then the one touched last. A complete copy whose
 start point is more than 14 days behind the freshest one there does not count as complete: old code

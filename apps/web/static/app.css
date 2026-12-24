@@ -6512,6 +6512,10 @@ ol.tries b {
   color: var(--ink-muted);
   white-space: nowrap;
 }
+/* Nothing beside it to keep a line with: a long title wraps (English at 320). */
+.nt-browse-head > small:only-child {
+  white-space: normal;
+}
 .nt-browse-head > code {
   font-size: var(--xs);
   color: var(--ink-soft);
