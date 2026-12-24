@@ -212,10 +212,13 @@ sidebar with your open work, instead of leaving with the finished ones.
 
 ### Focus: the work you keep coming back to
 
-**Focus** stands beside **Overview** and **List**. Overview shows what is going on; Focus holds only
-what you pinned, in your order, and nothing in it moves by itself. **Pin** is in every task's **⋯**
-menu, and Focus offers your recent tasks to pin while it is empty. Pinned tasks stay there after they
-finish.
+**Overview**, **List** and **Focus** stand together at the top of Tasks, in the same place in every view:
+in the window's bar on a computer, beside an open task too, and in a row under the bar on a phone. Press
+one to go there; press another to come back. Focus is there from your first task, List from eight.
+
+Overview shows what is going on; Focus holds only what you pinned, in your order, and nothing in it
+moves by itself. **Pin** is in every task's **⋯** menu, and Focus offers your recent tasks to pin while
+it is empty. Pinned tasks stay there after they finish.
 
 - **A pinned group opens side by side.** Up to three columns on a wide window, two on a laptop, one
   on a phone. Each column has tabs along its top, one per task.

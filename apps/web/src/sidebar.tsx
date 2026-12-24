@@ -22,7 +22,7 @@ import { statusOf } from "./seen.ts";
 import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
 import { PartnerMark } from "./partners.tsx";
-import { deskNow, desks, FocusTip, openDesk, SidebarLooks } from "./focus.tsx";
+import { deskNow, desks, FocusTip, openDesk } from "./focus.tsx";
 import { SidebarApps } from "./apps-shelf.tsx";
 import { keyHint } from "./keys-label.ts";
 import { SB_FROM, sbHeads, sbKey, sbShown, sidebarParts, type SbItem, type SbPart } from "./sidebar-model.ts";
@@ -945,7 +945,6 @@ export function Sidebar({ beside, focus }: { beside?: boolean; /** D1092: in 专
           <FindOpener label={t("palette.label")} keys={keyHint("⌘K")} onClick={() => A.command("switch")} />
           {!focus && <Btn kind="text" size="sm" class="sb-todo" label={t("sidebar.todo.add")} about={`${t("sidebar.todo")} (⇧T)`} onClick={() => ((SB.todoAdd = "recent"), (SB.todoDraft = ""), A.changed())} />}
         </div>
-        <SidebarLooks value={focus ? "focus" : beside || K.open ? undefined : L.mode === "list" && !A.listMode ? "overview" : L.mode} />
         {needs > 0 && (
           <div class="sb-needs">
             <span>{t("sidebar.needs", needs)}</span>

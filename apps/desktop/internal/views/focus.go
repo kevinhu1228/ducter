@@ -22,7 +22,9 @@ const (
 	focusTabsH   = 56 // the row of tabs over a column
 	focusTabMin  = 92 // a tab in a narrow column shortens to this before the row scrolls
 	focusTabMax  = 260
-	focusNewEdge = 96 // a tab let go this near the right edge makes a new column
+	looksRoomy   = 1280 // under this an opened task's bar has its branch as a mark (D1121)
+	looksNav     = 1400 // and under this no ‹ › between tasks
+	focusNewEdge = 96   // a tab let go this near the right edge makes a new column
 )
 
 // focusState is what this Mac holds for Focus while the app runs.
@@ -74,9 +76,9 @@ func (a *App) desks() []desk {
 	return ds
 }
 
-// focusOffered: 专注 is offered wherever 列表 is, and from the first pinned task or group before
-// that (D1099: it waited for a pin, so someone who had never found Pin never saw it).
-func (a *App) focusOffered() bool { return len(a.desks()) > 0 || a.boardListOffered() }
+// focusOffered: 专注 is offered from the first task (D1121: it waited for a pin, then for eight tasks,
+// so someone with a few running tasks never saw it), and while anything is pinned.
+func (a *App) focusOffered() bool { return len(a.desks()) > 0 || len(tableTasks(a.S.Board())) > 0 }
 
 // deskNow is the desk drawn now: the opened task's, while this Mac looks at Tasks in 专注.
 func (a *App) deskNow() *desk {
@@ -171,44 +173,45 @@ func (a *App) goTasks() {
 	a.Route = RouteOnHand
 }
 
-// lookChoice is the segmented 概览 / 列表 / 专注, on the board and in Focus.
-func (a *App) lookChoice(c *ui.Context, cur string, list bool) {
-	looks := looksOf(list, a.focusOffered())
+// barLooks is the way of looking in the window's bar, where 任务 stands in the trail (D1121): 对话 /
+// 概览 列表 专注 / the task or the desk. One place on the board, in 专注, on an Auto's page and beside
+// an opened task, whatever the sidebar and the workbench do. It says whether it stands: with no task
+// at all there is one way to look, and the bar says 任务.
+func (a *App) barLooks(c *ui.Context, slash bool) bool {
+	looks := looksOf(a.boardListOffered(), a.focusOffered())
 	if len(looks) < 2 {
-		return
+		return false
 	}
 	var words []string
 	for _, l := range looks {
 		words = append(words, a.L.T("onhand."+l))
 	}
-	sel := slices.Index(looks, cur) // -1: a task or an Auto's page is none of them
+	sel := slices.Index(looks, a.lookNow()) // -1: a task or an Auto's page is none of them
 	// D1056: one line at every width and zoom.
-	a.ctlKeep = true
-	pick := a.choices(c, "board-mode", a.L.T("onhand.view.label"), words, sel)
-	a.ctlKeep = false
-	if pick >= 0 && pick != sel {
-		a.setLook(looks[pick])
+	a.ctlKeep, a.ctlBar = true, true
+	ui.Row(c.Key("bar-looks")).Shrink(0).Children(func() {
+		if pick := a.choices(c, "board-mode", a.L.T("onhand.view.label"), words, sel); pick >= 0 && pick != sel {
+			a.setLook(looks[pick])
+		}
+	})
+	a.ctlKeep, a.ctlBar = false, false
+	if slash {
+		uiText(c.Key("looks-slash"), "/").FontSize(barText).TextColor(a.T.Faint).Shrink(0).AccessHidden(true)
 	}
+	return true
 }
 
-// sidebarLooks is the same choice in the sidebar (D1106), so it stands in one place beside the board,
-// an opened task and 专注. A task or an Auto's page is none of the three ways: nothing is chosen
-// there, and each goes there.
-func (a *App) sidebarLooks(c *ui.Context) {
-	list := a.boardListOffered()
-	cur := ""
+// lookNow is the way of looking drawn now; "" beside a task or an Auto's page.
+func (a *App) lookNow() string {
 	switch {
 	case a.deskNow() != nil || a.focusEmptyOn():
-		cur = lookFocus
-	case a.Route == RouteOnHand && a.oh.keep.open == "":
-		cur = lookOverview
-		if a.Local.BoardList() && a.listOffered(lensBoard(a.S.Board(), a.currentLens(a.lensGroups(a.S.Board())))) {
-			cur = lookList
-		}
+		return lookFocus
+	case a.Route != RouteOnHand || a.oh.keep.open != "":
+		return ""
+	case a.Local.BoardList() && a.boardListOffered():
+		return lookList
 	}
-	a.ctlFill = true
-	a.lookChoice(c, cur, list)
-	a.ctlFill = false
+	return lookOverview
 }
 
 // ---------- changing a desk ----------
@@ -376,17 +379,10 @@ func (a *App) focusView(c *ui.Context, d *desk) {
 		if !rail {
 			a.sidebarToggle(c)
 		}
-		if !a.compactBar() {
-			a.crumb(c, a.L.T("nav.conversation"), RouteConversation)
-		}
-		a.crumbDo(c, a.L.T("nav.onhand"), func() { a.setLook(lookOverview) })
+		a.crumb(c, a.L.T("nav.conversation"), RouteConversation)
+		a.barLooks(c, true)
 		a.chromeTitle(c, name)
 	}, func() {
-		if !rail { // D1106: the sidebar has it
-			a.ctlBar = true
-			a.lookChoice(c, lookFocus, a.boardListOffered())
-			a.ctlBar = false
-		}
 		if a.newTaskButton(c) {
 			a.NewTaskShortcut()
 		}

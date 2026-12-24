@@ -451,7 +451,6 @@ func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 			}
 		})
 	})
-	a.sidebarLooks(c)
 	needs := a.needsYouIn(b, true)
 	if len(needs) > 0 {
 		a.sidebarNeeds(c, b, len(needs))

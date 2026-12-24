@@ -1,7 +1,7 @@
 // The phone's screens: the conversation (default), 任务 / On hand, an opened task, and the
 // sheets (a decision opened from a notification; this phone's settings). Behavior follows the
 // desktop client (apps/desktop/internal/views); copy comes only from i18n.ts.
-import { deskNow, PhoneTabs, useTabSwipe } from "./focus.tsx";
+import { deskNow, LooksRow, looksShown, PhoneTabs, useTabSwipe } from "./focus.tsx";
 import { PicksBlock } from "./picks.tsx";
 import { openPhone, PhoneAskBody } from "./phone-use.tsx";
 import { seeDraft } from "./finds.tsx";
@@ -3257,8 +3257,10 @@ export function OnHand() {
   return (
     <>
       <Top back={t("nav.back")} plus={!K.open} level={t("onhand.title")} up={K.open ? { label: t("onhand.title"), go: closeKeep } : undefined} />
+      {!K.open && <LooksRow />}
       <main class="scroll" style={{ gap: 16 }}>
-        {!wide && !K.open && <h1 class="page-title">{t("onhand.title")}</h1>}
+        {/* D1121: with the ways of looking under the bar, they say where this is; the title is read out only. */}
+        {!wide && !K.open && <h1 class={looksShown() ? "sr" : "page-title"}>{t("onhand.title")}</h1>}
         {nothing ? (
           <div class="calm">{t("onhand.empty", A.S.personaName)}</div>
         ) : (
@@ -3813,6 +3815,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
         {/* The whole screen always has its crumbs, even while the task's history is on its way:
             a deep link used to draw a bare back bar over the empty page instead of 对话 / 任务. */}
         {full ? <FullTop /> : <Top back={t("nav.back")} />}
+        {desk && <LooksRow inTask />}
         <main class="scroll">
           <div class="small">{t("task.loading")}</div>
         </main>
@@ -3888,6 +3891,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
           }
         />
       )}
+      {desk && <LooksRow inTask />}
       {desk && <PhoneTabs desk={desk} />}
       {/* D544: a task in rounds keeps who it is while its transcript is read. */}
       <LoopLine task={task} scroller={scroller} />
