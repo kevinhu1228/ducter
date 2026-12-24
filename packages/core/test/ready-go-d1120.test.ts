@@ -148,6 +148,24 @@ test("a report with another question beside it: the PR is marked, the other ques
   expect(r!.left).toEqual([other] as never);
 });
 
+test("one hand-off that names several PRs covers each it names with its repository (#15217, 2026-12-24)", async () => {
+  const n = "o/mem#15217";
+  const said = "o/mem#15528 对应 #15170。mem#15217 对应 #14927，community#1294 待 Windows。";
+  const draft: PrNow = { open: true, draft: true, head: HEAD, labels: [] };
+  const ok = `#15217 独立复验 ${HEAD.slice(0, 10)} 通过，没有遗留问题。`;
+  const ask = (handed: Partial<HandoffBody>[], task = "rev") => {
+    const b = boot({ handed, others: { [n]: draft, "o/mem#14927": gone, "o/mem#1294": draft } });
+    return b.ask(task, ok, "将 o/mem #15217 转为正式 PR？").then((r) => [r?.slice(0, 4), b.marked]);
+  };
+  expect(await ask([{ said }])).toEqual(["Done", [n]]);
+  expect(await ask([{ said: "", adds: [{ at: "", text: "还有 https://github.com/o/mem/pull/15217" }] }])).toEqual(["Done", [n]]);
+  // Not named, only a bare number, another repository's, a longer number, or handed by no round: a card.
+  for (const h of [{ said: "" }, { said: "#15217" }, { said: "x/mem#15217 my-mem#15217 community#15217" }, { said: "mem#152170" }, { said, from: { task: "mine" } as never }, { said, taskId: "else" }]) expect([h.said, await ask([h])]).toEqual([h.said, [undefined, []]]);
+  const c = boot({ handed: [{ said }], others: { "o/mem#1294": draft } });
+  expect(await c.ask("rev", "#1294 独立复验 6e40aaca4c 通过", "#1294 转 Ready？")).toBeUndefined();
+  expect(c.marked).toEqual([]);
+});
+
 // The whole way, as a task meets it: a real home, the Auto's round, its hand-off, the tool the reviewer calls.
 test("through a real home: the reviewer's report_to_main marks the PR ready, and no card is made; without their words it is a card", async () => {
   for (const kept of [true, false]) {
