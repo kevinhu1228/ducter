@@ -15,7 +15,7 @@ import (
 // Every other loss (a home restarting behind its proxy, a Mac waking, a
 // network change, a long outage) keeps the saved connection and the
 // window as it was: a quiet line first, then, after LongOutage, a notice
-// that says what is wrong, with Try now.
+// that says what is wrong, with Retry now.
 
 // linkState is the window's link to its home, as the person meets it.
 type linkState int
@@ -129,7 +129,7 @@ func (a *App) linkTick(c *ui.Context) {
 }
 
 // linkLostNotice is the long outage said plainly above the composer: what
-// is wrong, where to look, when it tries again, Try now; for a home
+// is wrong, where to look, when it tries again, Retry now; for a home
 // elsewhere, a quiet way to the connect card too.
 func (a *App) linkLostNotice(c *ui.Context) bool {
 	if a.link() != linkLost {

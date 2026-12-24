@@ -43,7 +43,7 @@ export const storage = {
 /**
  * D532: a device paired before its record kept the home's key learns it from the first welcome on
  * an authenticated socket (only the home that issued this token says welcome to it). Never
- * replaced: a home whose key changed is the one case no signature reaches (再连一次).
+ * replaced: a home whose key changed is the one case no signature reaches (用连接码连接).
  */
 export function pinFp(fp: string) {
   const r = storage.get();
@@ -308,7 +308,7 @@ export class Connection {
     }, patience(ms, this.slowest));
   }
 
-  /** Try now (the notice's button, coming back): a fresh dial, the backoff from its start. */
+  /** Retry now (the notice's button, coming back): a fresh dial, the backoff from its start. */
   retryNow() {
     if (this.stopped) return;
     if (this.ws && this.ws.readyState !== WebSocket.CLOSED) return;
