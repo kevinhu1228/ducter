@@ -516,6 +516,8 @@ export interface Core extends CoreApi {
   channelUp(via: string): boolean;
   /** D226: the harness and model the partner thinks with now (triage, the bar and the cheap judge use it). */
   brainInUse(): { harness: HarnessId; model?: string };
+  /** D300: Done for you, as the eval grades what went out. */
+  did: ReturnType<typeof createDid>;
   log: SqliteLog;
   tasks: CoreRegistry;
   mcp: CoreMcpHub;
@@ -5141,6 +5143,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     phone,
     ownNumber,
     proactive,
+    did,
     brainInUse,
     calendar,
     taskSources,

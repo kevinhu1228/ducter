@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bodies } from "@ducter/protocol";
 import { bringLook, bringPack } from "@ducter/runner/src/bring-files.ts";
-import { goesOut, goesText } from "../src/connection-ask.ts";
+import { goesOut, goesText } from "@ducter/protocol/src/goes-out.ts";
 import { startCore, type Core } from "../src/core.ts";
 import { fakeOpenConnector, type FakeServer } from "./fake-mcp.ts";
 import { tempDir } from "./helpers.ts";
@@ -139,6 +139,7 @@ describe("a task's own write", () => {
     expect(await ask(input("~/.ssh/id_ed25519"))).toContain("Nothing was put on a card");
     expect(await ask(input("~/out/none.pdf"))).toContain("Nothing was put on a card");
     expect(await ask({ to: "a@b.example", body: "x", fileUrl: "ducter-file:~/out/letter.pdf" })).toContain("puts no file online");
+    expect(await ask(input(undefined, { attachments: [{ filename: "letter.pdf", contentBase64: "~/out/letter.pdf" }] }))).toContain("only Ducter puts that in");
     expect(await ask({}, { action: "gmail.search_threads" })).toContain("connection_read");
     expect(cards()).toEqual([]);
   });

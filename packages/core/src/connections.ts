@@ -26,7 +26,7 @@ import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { qrRows } from "./devices.ts";
 import { discover, finishBrowser, importedToken, pollDevice, refresh as refreshToken, revoke as revokeToken, stale, startBrowser, startDevice, type BrowserStart, type DeviceStart, type OAuthServer, type OAuthToken } from "./mcp-oauth.ts";
 import { partnerOfStream } from "@ducter/protocol/src/partners.ts";
-import { FILES_MAX, fileSpots, mapFiles, wantsUrl } from "@ducter/protocol/src/connection-files.ts";
+import { FILE_REF, FILES_MAX, fileSpots, handFilled, mapFiles, wantsUrl } from "@ducter/protocol/src/connection-files.ts";
 import type { MediaRef } from "@ducter/protocol/src/media.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
 
@@ -657,17 +657,29 @@ const errorText = (r: LinkResult) => {
 /**
  * What an action's own published schema says is wrong with an input, before anything is staged:
  * a required field that is missing, or a field whose value is not of the plain type (or one of
- * the enum values) the schema names. Only what the schema states outright is checked (top level,
- * single plain types); anything it can't judge passes, and the service stays the judge of the rest.
+ * the enum values) the schema names, a field it says it doesn't have, and the same inside a list's
+ * items (D1134: an attachment with a path where its content goes). Only what the schema states
+ * outright is checked; anything it can't judge passes, and the service stays the judge of the rest.
  */
 export function inputProblems(schema: unknown, input: unknown): string[] {
-  const sc = schema as { type?: unknown; properties?: Record<string, { type?: unknown; enum?: unknown }>; required?: unknown } | undefined;
+  const sc = schema as { type?: unknown; properties?: Record<string, { type?: unknown; enum?: unknown }>; required?: unknown; additionalProperties?: unknown; oneOf?: unknown; anyOf?: unknown } | undefined;
   if (!sc || typeof sc !== "object" || (sc.type !== undefined && sc.type !== "object")) return [];
   if (input === null || typeof input !== "object" || Array.isArray(input)) return ["the input must be a JSON object"];
   const inp = input as Record<string, unknown>;
   const out: string[] = [];
   const missing = (Array.isArray(sc.required) ? sc.required : []).filter((k): k is string => typeof k === "string" && inp[k] === undefined);
   if (missing.length) out.push(`missing required ${missing.map((k) => `\`${k}\``).join(", ")}`);
+  if (sc.additionalProperties === false && sc.properties) {
+    const extra = Object.keys(inp).filter((k) => !(k in sc.properties!));
+    if (extra.length) out.push(`no field ${extra.map((k) => `\`${k}\``).join(", ")}`);
+  }
+  // "One of these fields must be there": only when every branch says just that.
+  for (const either of [sc.oneOf, sc.anyOf]) {
+    if (!Array.isArray(either) || !either.length) continue;
+    const need = either.map((b) => (b && typeof b === "object" && Object.keys(b).join() === "required" ? (b as { required: unknown }).required : undefined));
+    if (!need.every((n): n is string[] => Array.isArray(n) && n.every((k) => typeof k === "string"))) continue;
+    if (!need.some((n) => n.every((k) => inp[k] !== undefined))) out.push(`needs ${need.map((n) => n.map((k) => `\`${k}\``).join(" and ")).join(" or ")}`);
+  }
   const kindOf = (v: unknown) => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
   for (const [k, p] of Object.entries(sc.properties ?? {})) {
     const v = inp[k];
@@ -683,6 +695,8 @@ export function inputProblems(schema: unknown, input: unknown): string[] {
     }
     if (Array.isArray(p.enum) && p.enum.length && p.enum.every((x) => x === null || ["string", "number", "boolean"].includes(typeof x)) && !p.enum.includes(v))
       out.push(`\`${k}\` must be one of ${p.enum.map((x) => JSON.stringify(x)).join(", ")}`);
+    const items = (p as { items?: { type?: unknown } }).items;
+    if (Array.isArray(v) && items?.type === "object") v.forEach((x, i) => out.push(...inputProblems(items, x).map((w) => `\`${k}[${i}]\`: ${w}`)));
   }
   return out;
 }
@@ -1125,6 +1139,9 @@ export function openConnections(opts: {
   /** D1134: the files a write names, each one held here; or why it can't go. */
   function filesOf(input: unknown): { ok: true; media: MediaRef[] } | { ok: false; error: string } {
     const media: MediaRef[] = [];
+    // The card must show every file that goes, so its content is never typed in.
+    const typed = handFilled(input);
+    if (typed) return { ok: false, error: `${typed} is for a file's content, and only Ducter puts that in: write ${FILE_REF}<which file> there` };
     for (const s of fileSpots(input)) {
       if (wantsUrl(s.key)) return { ok: false, error: `${s.key} takes an address on the web, and Ducter puts no file online. Use the action's own field for a file's content (base64), or another action that has one` };
       const m = opts.files?.get(s.ref);
@@ -1421,14 +1438,15 @@ export function openConnections(opts: {
 
     // A write whose input the action's own schema already rules out never reaches a card: the
     // person's Go would be spent on a call that can only fail, and the corrected retry is one
-    // more card for the same thing. Only a plain MCP server lists a schema per tool; a catalog's
-    // guide is prose and oo's needs a call of its own, so those pass. Can't tell = no objection.
+    // more card for the same thing. A plain MCP server and oo give each action's schema; a catalog's
+    // guide is prose, so that passes. Can't tell = no objection.
     async inputProblem(key, action, input) {
       const r = find(key);
-      if (!r || r.source === "oo") return;
+      if (!r) return;
       try {
-        if (await speaksCatalog(r)) return;
-        const t = (await tools(r)).find((x) => x.name === action);
+        const oo = r.source === "oo";
+        if (!oo && (await speaksCatalog(r))) return;
+        const t = oo ? await withLink(r, async (l) => l.describe?.(action)) : (await tools(r)).find((x) => x.name === action);
         if (!t?.inputSchema) return;
         const problems = inputProblems(t.inputSchema, input);
         if (!problems.length) return;

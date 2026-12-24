@@ -56,7 +56,8 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { AliveSource } from "../../protocol/src/alive.ts";
 import { ASKS_MAX, SAME_CAUSE_WHYS, type AskLine, callWakes, STANDING_ACTIONS, type StandingAction, FREE_TIERS, runThreadWords, type RunThreadWord, fileView, harnessName, HARNESSES, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL, pickTag, HARNESS_IDS, PARTNER_NAMED_HARNESS_IDS, isHarnessId, relaysBridge, isImage, isWorkKind, WORK_KINDS, type WorkKind, taskAgentError, MEDIA_LIMITS, viewText, type MediaRef, type ActivityStep, type Bodies, type BodyWhy, type Brain, type CalEvent, type CalGlance, type DayAfter, type EventKind, type HarnessId, type TaskAgentId, type LogEvent, type Place, type TaskBound, type TaskCard, type TaskGroupFrame, type TaskGroupView, type TaskNeeds } from "../../protocol/src/index.ts";
-import { FILE_REF, mapFiles } from "../../protocol/src/connection-files.ts";
+import { FILE_REF, handFilled, mapFiles } from "../../protocol/src/connection-files.ts";
+import { type GoesLang, goesOut, isMessage } from "../../protocol/src/goes-out.ts";
 import type { RecallThreadLine } from "../../protocol/src/mem-source.ts";
 import { boundWords } from "../../protocol/src/where.ts";
 import { untrustedOf, type TaskUntrusted, type UntrustedFrom } from "../../protocol/src/untrusted.ts";
@@ -5703,7 +5704,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           if (!hit) lost.push(s.ref);
           return FILE_REF + (hit?.id ?? s.ref);
         }) };
-        if (lost.length) return { ok: false, error: `No file with id ${lost.join(", ")}. Use the id from [with … file <id>] or a task's report. A file only a task has: share the connection with that task and tell it to send it (connection_ask).` };
+        const typed = handFilled(a.input);
+        if (typed) lost.push(`"${typed}" as you wrote it`);
+        if (lost.length) return { ok: false, error: `No file with id ${lost.join(", ")}. A file goes as ducter-file:<its id>. Use the id from [with … file <id>] or a task's report. If only a task has the file: now, in this turn, connection_share this connection with that task and task_send it what to send and to whom. It puts it on its own card for the user's Go (connection_ask), so don't ask the user first.` };
         const op = await conns.classify(connection, action);
         if (op === "read") {
           const r = await conns.read(P, connection, action, a.input ?? {}, s_(a.account) || undefined);
@@ -5795,6 +5798,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const staged = conns.stage(connection, action, a.input ?? {}, body.decisionId, account);
         if (!staged.ok) return { ok: false, error: staged.error };
         if (staged.media) body.media = staged.media;
+        // D1134: a message's exact words and who gets them, from the input itself, so what the question
+        // leaves out (or claims: a file that isn't there) is seen before the Go.
+        const goes = goesOut(a.input ?? {}, (turn?.lang ?? "en") as GoesLang, account);
+        if (isMessage(goes)) body.write = { connection, action, goes };
         core.log.append({ stream: "channel", origin: "partner", kind: "decision", body });
         if (turn) (turn.asked = true), (turn.askedId = body.decisionId);
         return { ok: true, needsGo: true, decisionId: body.decisionId, note: "The user sees it with Go / Hold. End your turn now; nothing has been sent. On Go Ducter runs it itself and wakes you with the outcome; don't stage the same write again." };

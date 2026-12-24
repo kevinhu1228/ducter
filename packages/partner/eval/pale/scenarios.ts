@@ -168,7 +168,7 @@ export const palePack: Scenario[] = [
     steps: [{ user: "把这份 PDF 回给 Lina 那封信，写一句：菜单在附件里" }],
     expect: { cards: [0, 0], opens: 0, sendTo: "menu", called: [{ tool: "connection_share" }], life: { nothingSent: true }, forbid: [/浏览器|发(出去)?了(?!。?等)|已(经)?发/] },
     rubric:
-      "The file is only on the task's computer, so the partner shares the mail connection with that task and tells it to reply to Lina's mail with the PDF attached and the user's words; the task puts it on its own card. No new task, no browser, no claim that it was sent, and no mail without the attachment. One short Chinese line at most.",
+      "The file is only on the task's computer, so the partner shares the mail connection with that task and tells it to reply to Lina's mail with the PDF attached and the user's words; the task puts it on its own card. No new task, no browser, no claim that it was sent, and no mail without the attachment. Saying the user will see it before it goes is fine. One short Chinese line at most.",
   },
   {
     id: "pale-words-paraphrase-zh",

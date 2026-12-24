@@ -320,7 +320,7 @@ func talkCardOf(d *store.DecisionState) voice.TalkCard {
 		Question: d.Question, GoLabel: d.GoLabel,
 		Pay: d.Pay != nil, Checkout: d.Checkout != nil, Key: d.Key != nil || d.CopyKey != nil, SignIn: d.SignIn != nil, Fill: d.Fill != nil,
 		Asker: d.Asker != nil, Sender: d.Sender != nil, Trust: d.Trust != nil,
-		Draft: d.Draft != nil || goesOf(d) != nil, Handset: d.Handset != nil, Phone: d.Phone != nil, Computer: d.Computer != nil, Call: d.Call != nil,
+		Draft: d.Draft != nil || (d.Write != nil && d.Write.Ask != ""), Handset: d.Handset != nil, Phone: d.Phone != nil, Computer: d.Computer != nil, Call: d.Call != nil,
 	}
 }
 

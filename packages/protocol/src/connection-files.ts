@@ -27,6 +27,17 @@ export function fileSpots(input: unknown): FileSpot[] {
   return out;
 }
 
+/** A field for a file's content, filled by hand (a path, or bytes the model typed): its card could show no file. */
+export function handFilled(input: unknown, key = ""): string | undefined {
+  if (typeof input === "string") return input && /base64/i.test(key) && !input.startsWith(FILE_REF) ? key : undefined;
+  if (!input || typeof input !== "object") return undefined;
+  for (const [k, v] of Object.entries(input)) {
+    const hit = handFilled(v, Array.isArray(input) ? key : k);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 /** A field that takes an address on the web can't take a file: Ducter puts no file of the person's online. */
 export const wantsUrl = (key: string): boolean => /(ur[li]|link|href)s?$/i.test(key);
 
