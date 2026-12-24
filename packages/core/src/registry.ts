@@ -57,6 +57,8 @@ export interface CoreRegistry extends TaskRegistry {
   pendingDecisions(taskId: string): string[];
   /** D1117: the words of the task's questions still open. */
   openQuestions(taskId: string): string[];
+  /** D1119: it has open questions, and it asked every one of them as not blocking the rest. */
+  asideOnly(taskId: string): boolean;
   /** Armed waiters, oldest first. */
   waiters(): Bodies["waiter"][];
   /** Adds what only live parts of core know (waiter looks, routine views) to On hand. */
@@ -84,6 +86,8 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
   const handoffOf = new Map<string, HandoffLine>();
   const pending = new Map<string, string[]>(); // taskId -> unresolved decisionIds
   const decisionTask = new Map<string, string>(); // decisionId -> taskId
+  /** D1119: per task, the questions it asked as not blocking (their words, as reported). */
+  const asideAsked = new Map<string, Set<string>>();
   const decisionBody = new Map<string, NonNullable<TaskCard["pendingDecision"]>>();
   const waiters = new Map<string, Bodies["waiter"] & { persona?: string }>(); // armed only
   const routineNames = new Map<string, string>();
@@ -381,6 +385,12 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
         const c = cards.get(b.taskId);
         if (!c) return;
         c.lastReport = b;
+        for (const q of b.questions ?? []) {
+          const set = asideAsked.get(b.taskId) ?? new Set<string>();
+          if (q.blocking) set.delete(q.text);
+          else set.add(q.text);
+          asideAsked.set(b.taskId, set);
+        }
         // D712: the task spoke: its report is the truth now, never a stale "acting on the old answer".
         delete c.acting;
         delete c.reportAnswered;
@@ -533,6 +543,12 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
     },
     pendingDecisions: (id) => [...(pending.get(id) ?? [])],
     openQuestions: (id) => (pending.get(id) ?? []).flatMap((d) => decisionBody.get(d)?.question ?? []),
+    asideOnly: (id) => {
+      const open = pending.get(id) ?? [];
+      const asked = [...(asideAsked.get(id) ?? [])].filter((x) => x.trim());
+      // A card may add Ducter's own line after the task's words (D1004), never before them.
+      return open.length > 0 && open.every((d) => ((q) => !!q && asked.some((x) => q === x || q.startsWith(`${x}\n\n`)))(decisionBody.get(d)?.question));
+    },
     waiters: () => [...waiters.values()].map((w) => ({ ...w })),
     onHand(): OnHand {
       const now = clock.now();

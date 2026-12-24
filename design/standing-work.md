@@ -153,6 +153,7 @@
   after a question that holds everything, a round under 2 minutes, or on a rhythm counted from a round's end.
 - **D1117, a question about one item stops only that item.** Such work may ask with `blocking: false`: the card
   waits for the person, the rounds go on with the rest and are told what still waits. `blocking: true` holds the rounds.
+  A later round reports done with that question still open (D1119).
 - **D931, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
   round that told or asked the person something counts (it asked, it reports every round, or the
   partner said something after it); it pauses when 3 such reports sit unseen for 72 h. Seen is a read

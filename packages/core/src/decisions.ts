@@ -782,7 +782,13 @@ export function createDecisions(opts: {
     if (e.kind === "decision_resolved") answers.set((e.body as Bodies["decision_resolved"]).decisionId, e.body as Bodies["decision_resolved"]);
     if (e.kind === "task_state" && ENDS.has((e.body as Bodies["task_state"]).attention)) {
       const taskId = (e.body as Bodies["task_state"]).taskId;
-      queueMicrotask(() => ENDS.has(tasks.get(taskId)?.attention as Attention) && closeEnded(taskId));
+      queueMicrotask(() => {
+        const a = tasks.get(taskId)?.attention;
+        if (!ENDS.has(a as Attention)) return;
+        // D1119: a round of an Auto with a goal ended, not the work: its question about one item stays theirs to answer.
+        if (a !== "superseded" && opts.rounds?.(taskId) && tasks.asideOnly?.(taskId)) return setAttention(taskId, "needs_you");
+        closeEnded(taskId);
+      });
     }
     if (e.kind === "report") onReport(e.body as Bodies["report"], e.seq);
     else if (e.kind === "decision") {

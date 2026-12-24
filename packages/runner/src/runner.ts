@@ -771,7 +771,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const t = tasks.get(body.taskId);
     if (!t) return;
     t.reportedThisTurn = true;
-    t.attention = REPORT_ATTENTION[body.state] ?? t.attention;
+    t.attention = body.state === "done" && core.askedAside?.(body.taskId) ? "needs_you" : (REPORT_ATTENTION[body.state] ?? t.attention);
   });
 
   const stream = (id: string) => `task:${id}`;
