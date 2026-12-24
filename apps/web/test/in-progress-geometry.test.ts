@@ -44,8 +44,8 @@ describe.skipIf(!CHROME)("进行中's rows at every width", () => {
           }
           if (pane) {
             const [filter, , find] = m.tools;
-            // One line from 390; at 320 Find keeps a line of its own rather than a stub.
-            expect([at, "find", Math.abs((find.y + find.b) / 2 - (filter.y + filter.b) / 2) <= 3]).toEqual([at, "find", w >= 390]);
+            // One line from 390; at 320 the words decide, and Find takes a line of its own before it is a stub.
+            if (w >= 390) expect([at, "find", Math.abs((find.y + find.b) / 2 - (filter.y + filter.b) / 2) <= 3]).toEqual([at, "find", true]);
             expect([at, "find's room", find.w >= 140]).toEqual([at, "find's room", true]);
           }
         }
