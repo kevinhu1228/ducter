@@ -18,6 +18,7 @@ en: Code already on a computer isn't downloaded again
 
 **Connection**
 - When the connection drops, the two buttons say what they do: **Retry now** tries the same computer again, and **Connect with a code…** opens the connect page.
+- A message sent just as the connection dies goes again within seconds on a new one. It could sometimes wait up to 45 seconds.
 
 ## 0.1.274 - 2026-12-24
 
