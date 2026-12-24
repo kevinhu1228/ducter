@@ -32,14 +32,14 @@ func TestTruthHeadCountsTheWaitingTask(t *testing.T) {
 	if n[0] != 1 || n[1] != 1 {
 		t.Fatalf("strip %v: want 1 needs you, 1 working", n)
 	}
-	if got := app.headLine(b, "", n); got != app.L.T("onhand.say.needs.one") {
+	if got := app.headLine(b, "", n); got != app.L.T("onhand.way.needs.one", 1) { // D1122: and what is on its way
 		t.Fatalf("the head does not count the waiting task: %q", got)
 	}
 	// The turn is over: the same task is what waits on the person, and the head never says 我在做.
 	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &protocol.OnHand{Tasks: []protocol.TaskCard{truthCard("zqcpawnf", protocol.NeedsYou)}}})
 	b = app.S.Board()
 	n = app.stateCounts(b, "")
-	if got := app.headLine(b, "", n); got != app.L.T("onhand.say.needs.one") {
+	if got := app.headLine(b, "", n); got != app.L.T("onhand.way.needs.one", 1) { // ci is still in the store
 		t.Fatalf("the head is not true to the card: %q", got)
 	}
 }

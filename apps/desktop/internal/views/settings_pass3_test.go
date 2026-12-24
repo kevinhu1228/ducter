@@ -148,10 +148,12 @@ func paneGeometry(tt *ui.Tester, w float32) []string {
 	seen := map[string]bool{}
 	var bad []string
 	// A resizable edge's name is for a screen reader: it is no text a person sees (D1026).
+	more := map[string]bool{}
 	for _, a := range tt.AccessAll() {
 		if a.Role == ui.RoleSeparator {
 			seen[a.Name] = true
 		}
+		more[a.Name] = more[a.Name] || a.Role == ui.RoleMenuButton && a.Bounds.W == 20 && a.Bounds.H == 20
 	}
 	for _, s := range tt.Texts() {
 		if strings.TrimSpace(s) == "" || seen[s] {
@@ -178,6 +180,11 @@ func paneGeometry(tt *ui.Tester, w float32) []string {
 			a, b := boxes[i].r, boxes[j].r
 			if in(a, b) || in(b, a) {
 				continue // a label over its own control, or a word inside its row
+			}
+			// A sidebar row's ⋯ stands in its time's place, on the same right edge, the time drawn clear
+			// (D1122; TestSidebarRowRightEdge reads that off the picture).
+			if d := a.X + a.W - b.X - b.W; (more[boxes[i].s] || more[boxes[j].s]) && d > -1 && d < 1 {
+				continue
 			}
 			ix := min(a.X+a.W, b.X+b.W) - max(a.X, b.X)
 			iy := min(a.Y+a.H, b.Y+b.H) - max(a.Y, b.Y)

@@ -247,13 +247,23 @@ func (a *App) rowClick(el ui.Element, id string) bool {
 	return true
 }
 
-// OpenNextBeside is ⌘\: the rail's next task opens beside the focused one.
+// OpenNextBeside is ⌘\: the sidebar's next task that doesn't stand yet opens beside the focused one.
 func (a *App) OpenNextBeside() {
 	if a.Route != RouteTask {
 		return
 	}
-	if _, next, _, _ := a.neighbours(a.TaskID); next != "" {
-		a.OpenBeside(next)
+	o := a.railOrder()
+	for i := 0; i < len(o); i++ {
+		if o[i] != a.TaskID {
+			continue
+		}
+		for _, id := range o[i+1:] {
+			if !contains(a.beside, id) {
+				a.OpenBeside(id)
+				return
+			}
+		}
+		return
 	}
 }
 

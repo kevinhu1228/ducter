@@ -17,7 +17,7 @@ in one line, and the rest shows in **Tasks**.
 
 Ducter takes a look right away and tells you where things stand ("Two checks are still
 running; I'll tell you when it's all green"). Then it waits quietly. In **Tasks** the wait
-sits under **Waiting**, with the thing it waits for beside Ducter on its little bench. If it
+sits under **In progress**, with the thing it waits for beside Ducter on its little bench. If it
 has a deadline, a groove runs from when it started to the deadline, with Ducter at "now".
 
 When it happens, Ducter tells you in one line, and the card moves on by itself. If it can't

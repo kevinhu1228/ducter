@@ -20,7 +20,7 @@ afterEach(() => {
 const HEAD = "6e40aaca4c0000000000000000000000000000aa";
 const PR = "o/mem#15528";
 
-function boot(over: { now?: Partial<PrNow>; passed?: boolean | "fails"; from?: string[]; repos?: string[]; handed?: Partial<HandoffBody>[]; mark?: (head: string) => { ok: boolean; message: string; ref?: string } } = {}) {
+function boot(over: { others?: Record<string, PrNow>; now?: Partial<PrNow>; passed?: boolean | "fails"; from?: string[]; repos?: string[]; handed?: Partial<HandoffBody>[]; mark?: (head: string) => { ok: boolean; message: string; ref?: string } } = {}) {
   const t = tempDir();
   const log = openLog({ path: join(t.dir, "d.db"), persona: "default" });
   cleanups.push(t.cleanup, () => log.close());
@@ -37,7 +37,7 @@ function boot(over: { now?: Partial<PrNow>; passed?: boolean | "fails"; from?: s
     handoffs: () => handoffs,
     owned: (id) => (id.startsWith("round") ? [PR] : []),
     from: () => over.from ?? ["agent"],
-    read: async () => ({ open: true, draft: true, head: HEAD, labels: ["do-not-merge/work-in-progress"], ...over.now }),
+    read: async (pr) => (over.others && pr !== PR ? over.others[pr] : { open: true, draft: true, head: HEAD, labels: ["do-not-merge/work-in-progress"], ...over.now }),
     mark: async (_id, pr, head) => (marked.push(pr), over.mark?.(head) ?? { ok: true, message: `Marked ${pr} ready for review.`, ref: "https://github.com/o/mem/pull/15528" }),
     judge: () => async (w) => {
       read.push(w.reviews);
@@ -46,8 +46,8 @@ function boot(over: { now?: Partial<PrNow>; passed?: boolean | "fails"; from?: s
     },
   });
   const say = (taskId: string, summary: string) => log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, state: "progress", summary, evidence: [], questions: [] } });
-  const ask = (taskId: string, summary: string, q = "#15528 转 Ready？", step: string | undefined = "pr_ready") =>
-    go.take(taskId, { taskId, state: "needs_input", summary, evidence: [], questions: [{ id: "q", text: q, blocking: true, reversible: true, ...(step ? { step } : {}) }] } as unknown as Bodies["report"]);
+  const ask = async (taskId: string, summary: string, q = "#15528 转 Ready？", step: string | undefined = "pr_ready") =>
+    (await go.take(taskId, { taskId, state: "needs_input", summary, evidence: [], questions: [{ id: "q", text: q, blocking: true, reversible: true, ...(step ? { step } : {}) }] } as unknown as Bodies["report"]))?.said;
   return { go, marked, read, say, ask, log, standing, dir: t.dir };
 }
 const OK = "独立复验 6e40aaca4c 通过，没有遗留问题。";
@@ -125,6 +125,27 @@ test("kept only for one Auto and whole repositories; the general lookups never m
   expect(again.list().map((s) => s.keepId)).toEqual(["kp_a"]);
   expect(again.revoke(again.list()[0]!.id)).toBe(true);
   expect(again.readyGoes("kp_a")).toEqual([]);
+});
+
+const gone: PrNow = { open: false, draft: false, head: HEAD, labels: [] };
+test("a question that names merged PRs or an issue in passing is still about its one draft (#15499, 2026-12-24)", async () => {
+  const b = boot({ others: { "o/mem#15498": gone, "o/mem#15504": gone } });
+  const said = await b.ask("rev", OK, "此前授权覆盖 #15498 和 #15504。是否在 #15528（修 #13985）补发测试证据，复核后转 Ready？");
+  expect(said).toContain("Done, on the user's standing words");
+  expect(said).toContain("neither done nor sent");
+  expect(b.marked).toEqual([PR]);
+  // Another draft named beside it, covered or not: which is meant is the person's to see.
+  const c = boot({ others: { "o/mem#15523": { ...gone, open: true, draft: true } } });
+  expect(await c.ask("rev", OK, "#15528 和 #15523 转 Ready？")).toBeUndefined();
+  expect(c.marked).toEqual([]);
+});
+
+test("a report with another question beside it: the PR is marked, the other question still goes to the person", async () => {
+  const b = boot();
+  const other = { id: "g", text: "网关要不要兼容？", blocking: false, reversible: true };
+  const r = await b.go.take("rev", { taskId: "rev", state: "needs_input", summary: OK, evidence: [], questions: [{ id: "q", text: "#15528 转 Ready？", blocking: true, reversible: true, step: "pr_ready" }, other] } as unknown as Bodies["report"]);
+  expect(b.marked).toEqual([PR]);
+  expect(r!.left).toEqual([other] as never);
 });
 
 // The whole way, as a task meets it: a real home, the Auto's round, its hand-off, the tool the reviewer calls.

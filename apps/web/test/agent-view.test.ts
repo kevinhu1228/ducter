@@ -50,8 +50,8 @@ describe("a subagent's own conversation (D813)", () => {
     // place (closeAgent), named by the task, never to the conversation or Tasks.
     expect(v).toContain('up={agentJob ? { label: cutAtWord(shortTitle(safe(title(task))), 28) || t("task.unknown"), go: () => A.closeAgent() } : undefined}');
     const top = v.slice(v.indexOf("export function Top("));
-    expect(top).toContain('onClick={() => (up ? up.go() : A.go({ name: wide ? "onhand" : "conv" }))}');
-    expect(top).toContain("{up ? up.label : wide ?");
+    expect(top).toContain('onClick={() => (up ? up.go() : A.go({ name: tasks ? "onhand" : "conv" }))}');
+    expect(top).toContain("{up ? up.label : tasks ?");
   });
   test("what the task's agent asked it is labelled with the agent's name", () => {
     expect(src("transcript.tsx")).toContain('p.by === "agent" ? t("agent.asked", harnessName(harnessOf(task)))');

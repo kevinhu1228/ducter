@@ -8,7 +8,7 @@
 // them, and come back beside the conversation in one move (D184).
 import { useEffect, useState } from "preact/hooks";
 import { A, type Route } from "./app.ts";
-import { canFill, currentSplit, markSplit, onFoldChange, WIDE, type Split } from "./fold.ts";
+import { canFill, currentSplit, markSplit, onFoldChange, WIDE, wideNow, type Split } from "./fold.ts";
 import { escPause } from "./esc.ts";
 import { tellBack } from "./native.ts";
 
@@ -90,7 +90,11 @@ export function useCanFill(level: "onhand" | "task"): boolean {
 export function upFrom(r: Route): Route | undefined {
   // D1092: 专注 / Focus is a way of looking at Tasks: up from it is the conversation, as from the board.
   if (r.name === "task" && A.inFocus?.()) return { name: "conv" };
-  if (r.name === "task") return r.full ? { name: "onhand", full: true } : { name: "onhand" };
+  if (r.name === "task") {
+    // D1122: on one pane a task opened from the conversation goes back to it, one from Tasks to Tasks.
+    if (!r.full && !wideNow() && A.taskFrom === "conv") return { name: "conv" };
+    return r.full ? { name: "onhand", full: true } : { name: "onhand" };
+  }
   if (r.name === "onhand") return { name: "conv" };
   return;
 }

@@ -5428,8 +5428,7 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
 
 - **D1024 follow-up: the rest of the rebuild.** The open-items ledger (28k characters on hel) and the person's own words (25k) have no share of their own yet; once the digest cap is live, read hel's `rebuildTokens` for a week and give each a share if a rebuild still lands above half the re-cut. Then remove `DUCTER_PARTNER_RECUT_AT` from hel's `~/.ducter/env`. Trigger: D1024 released and a week of hel's turn_used.
 
-- **D1028 phase 2: 进行中 on top (Mac and web).** The sidebar head and the overview's lead from the canvas board `InFlight`, with the D161 controls and shots. Trigger: the author's look at the board.
-- **D1028 phase 3: a new ask opens a new task.** The partner opens a new task for an unrelated new ask instead of continuing an Auto's item task (persona; D175 eval). Trigger: phase 2 merged.
+- **D1028 phase 3: a new ask opens a new task.** The partner opens a new task for an unrelated new ask instead of continuing an Auto's item task (persona; D175 eval). Trigger: D1122 merged.
 - **D1029 next: every setting on the Auto.** What it may touch (D1027), where it runs (D1025) and pushing live on the Auto, never on its wake. Trigger: the next Auto settings change.
 - **A task blocked with nothing awaited and nobody asked.** The author's board on 2026-12-14 showed Babysitter items "停了 5 小时，没说在等什么". Before building a guard (needs_you with its question), find on hel's Log which turn ended blocked with no waiter and no ask, and why D473's ladder didn't climb. Trigger: the next such row.
 - **D1043 next: a loop asks its real question, never "end it?".** A loop with no progress for many rounds says what it waits for (a maintainer's answer on the PR, a conflict) and asks that, with "stop" as one option. Trigger: the next standing-work change.

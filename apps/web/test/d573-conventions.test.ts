@@ -72,6 +72,7 @@ describe("D573", () => {
     const { A } = await import("../src/app.ts");
     const { backOne } = await import("../src/wide.ts");
     A.route = { name: "task", id: "t1" } as typeof A.route;
+    A.taskFrom = "onhand"; // D1122: opened from Tasks
     A.sheet = { kind: "switch" } as never;
     expect(backOne()).toBe(true);
     expect(escapes).toEqual(["Escape"]);

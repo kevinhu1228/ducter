@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { routeHash, type Route } from "../src/app.ts";
+import { A, routeHash, type Route } from "../src/app.ts";
 import { canFill, type Split } from "../src/fold.ts";
 import { upFrom } from "../src/wide.ts";
 
@@ -44,7 +44,11 @@ describe("taking the whole screen", () => {
     const up = (r: Route) => upFrom(r);
     expect(up({ name: "task", id: "a", full: true })).toEqual({ name: "onhand", full: true });
     expect(up({ name: "onhand", full: true })).toEqual({ name: "conv" });
+    // D1122: on one pane, back where the task was opened from.
+    A.taskFrom = "onhand";
     expect(up({ name: "task", id: "a" })).toEqual({ name: "onhand" });
+    A.taskFrom = "conv";
+    expect(up({ name: "task", id: "a" })).toEqual({ name: "conv" });
     expect(up({ name: "conv" })).toBeUndefined();
   });
 

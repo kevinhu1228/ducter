@@ -16,7 +16,7 @@ import { CopyLine } from "./lend.tsx";
 import { ReadyCard } from "./keep-ready.tsx";
 import { clock, colTime, harnessName, receiptWords, spoken, splitFacts, when } from "./format.ts";
 import { prFacts, prPhaseWords } from "./onhand-pr.tsx";
-import { holderFacts, latestOf, soon } from "./onhand.tsx";
+import { holderFacts, latestOf, onTheWay, soon } from "./onhand.tsx";
 import { healthLine, interval, rhythm } from "./past.tsx";
 import { DecisionCard } from "./views.tsx";
 import { GConfirm } from "./set-grid.tsx";
@@ -470,7 +470,8 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
   const beat = keepBeatWords(k);
   const end = keepCardEnd(k);
   const age = keepAgeWords(k);
-  const nested = k.run === "perItem" ? k.items.filter((x) => x.at !== "you" && x.at !== "ready") : [];
+  // D1122: a piece on its way is a row in 进行中, under this Auto's name; the sheet keeps the count.
+  const nested = k.run === "perItem" ? k.items.filter((x) => x.at !== "you" && x.at !== "ready" && !(A.S.tasks.has(x.taskId) && onTheWay(A.S.tasks.get(x.taskId)!))) : [];
   const shown = nested.slice(0, 3);
   return (
     <div class={`kp-sheet${k.life === "paused" ? " paused" : ""}`} data-keep={k.id} data-look={A.lookOf(k.persona)}>

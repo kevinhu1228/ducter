@@ -383,21 +383,13 @@ func (a *App) taskMenuItems(c *ui.Context, m *ui.Menu, task *store.Task, tab fun
 		a.standItems(c, m, task, tab == nil)
 		sep = true
 	}
-	// D685 (D677 (2)): the rail's next task stands beside this one (⌘\), and a column
-	// goes without touching its task.
+	// D685 (D677 (2)): a column goes without touching its task. D1122: the way to put another task
+	// beside it is on that task's own row in the sidebar, which names it.
 	if tab != nil {
 		if sep {
 			m.Separator()
 		}
 		tab(m)
-		sep = true
-	} else if _, next, _, _ := a.neighbours(task.ID); next != "" {
-		if sep {
-			m.Separator()
-		}
-		if m.Item(a.L.T("cols.open")).Chosen() {
-			a.OpenBeside(next)
-		}
 		sep = true
 	}
 	if a.columnsLayout() && len(a.beside) > 1 {

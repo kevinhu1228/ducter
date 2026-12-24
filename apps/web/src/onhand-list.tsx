@@ -17,10 +17,11 @@ import { Btn, Field, SelectionBar, TableRow } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { ago, harnessName } from "./format.ts";
 import { attention, harnessOf, placeOf, reportOf, title, type Task } from "./store.ts";
+import { stateLabel } from "./views.tsx";
 import { computerName, computers } from "./where.ts";
 import { firstSentence } from "./onhand-brief.tsx";
 import { shortTitle } from "./transcript.tsx";
-import { holderFacts, L, matches, sourceGroups } from "./onhand.tsx";
+import { holderFacts, L, matches, onTheWay, sourceGroups, wayWords } from "./onhand.tsx";
 import type { BoardLook } from "./focus-model.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -174,6 +175,10 @@ export function prNo(task: Task): string {
 /** The last step in the person's words: the report's gist; before it exists, the task's own words
  *  muted behind 它说 / It said, never Ducter speaking. */
 export function lastStep(task: Task): { text: string; said: boolean } {
+  // D1122: while it is on its way, what it is doing or waiting for now, as the sidebar and the card say;
+  // the gist and the report are of the round before.
+  const now = onTheWay(task) ? wayWords(task) : undefined;
+  if (now?.words && !now.said && now.words !== stateLabel(attention(task))) return { text: now.words, said: false };
   const g = task.card?.gist?.text?.trim();
   if (g) return { text: g, said: false };
   const r = reportOf(task);

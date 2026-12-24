@@ -1,0 +1,743 @@
+{
+ "about": "D1122: 进行中 / In progress on both clients (apps/web/test/in-progress-d1122.test.ts, apps/desktop/internal/views/inprogress_d1122_test.go). A time written as \"-N\" is N minutes before now.",
+ "onHand": {
+  "tasks": [
+   {
+    "taskId": "checkout",
+    "persona": "default",
+    "title": "Split checkout into three steps",
+    "project": "webshop",
+    "projectKey": "github.com/acme/webshop",
+    "projectName": "webshop",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/webshop",
+     "branch": "ducter/checkout",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "working",
+    "residency": "warm",
+    "openedAt": "-45",
+    "updatedAt": "-1",
+    "latest": {
+     "seq": 101,
+     "ts": "-1",
+     "persona": "default",
+     "stream": "task:checkout",
+     "origin": "task",
+     "kind": "task_event",
+     "body": {
+      "taskId": "checkout",
+      "role": "assistant",
+      "text": "The payment step is next."
+     }
+    },
+    "turnAt": "-20"
+   },
+   {
+    "taskId": "limits",
+    "persona": "default",
+    "title": "Rate limiting with a token bucket",
+    "project": "api",
+    "projectKey": "github.com/acme/api",
+    "projectName": "api",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/api",
+     "branch": "ducter/limits",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "working",
+    "residency": "warm",
+    "openedAt": "-40",
+    "updatedAt": "-2",
+    "latest": {
+     "seq": 102,
+     "ts": "-1",
+     "persona": "default",
+     "stream": "task:limits",
+     "origin": "task",
+     "kind": "task_event",
+     "body": {
+      "taskId": "limits",
+      "role": "assistant",
+      "text": "Tests first, then the limiter."
+     }
+    },
+    "turnAt": "-20"
+   },
+   {
+    "taskId": "paint",
+    "persona": "default",
+    "title": "Home first paint under 1 s",
+    "project": "webshop",
+    "projectKey": "github.com/acme/webshop",
+    "projectName": "webshop",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/webshop",
+     "branch": "ducter/paint",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "working",
+    "residency": "warm",
+    "openedAt": "-35",
+    "updatedAt": "-1",
+    "prs": [
+     {
+      "pr": "acme/webshop#210",
+      "url": "https://github.com/acme/webshop/pull/210",
+      "state": "open",
+      "at": "-3",
+      "standing": {
+       "at": "-3",
+       "checks": {
+        "total": 12,
+        "passed": 11,
+        "failed": [
+         "lighthouse"
+        ],
+        "pending": []
+       }
+      }
+     }
+    ],
+    "latest": {
+     "seq": 103,
+     "ts": "-1",
+     "persona": "default",
+     "stream": "task:paint",
+     "origin": "task",
+     "kind": "task_event",
+     "body": {
+      "taskId": "paint",
+      "role": "assistant",
+      "text": "Reading the trace."
+     }
+    },
+    "turnAt": "-20"
+   },
+   {
+    "taskId": "refunds",
+    "persona": "default",
+    "title": "Refunds in several currencies",
+    "project": "api",
+    "projectKey": "github.com/acme/api",
+    "projectName": "api",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/api",
+     "branch": "ducter/refunds",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "blocked",
+    "residency": "warm",
+    "openedAt": "-90",
+    "updatedAt": "-20",
+    "prs": [
+     {
+      "pr": "acme/api#92",
+      "url": "https://github.com/acme/api/pull/92",
+      "state": "open",
+      "at": "-3",
+      "standing": {
+       "at": "-3",
+       "checks": {
+        "total": 12,
+        "passed": 10,
+        "failed": [
+         "lint",
+         "e2e"
+        ],
+        "pending": []
+       }
+      }
+     }
+    ]
+   },
+   {
+    "taskId": "search",
+    "persona": "default",
+    "title": "Move search to the new index",
+    "project": "api",
+    "projectKey": "github.com/acme/api",
+    "projectName": "api",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/api",
+     "branch": "ducter/search",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "blocked",
+    "residency": "warm",
+    "openedAt": "-100",
+    "updatedAt": "-30"
+   },
+   {
+    "taskId": "csv",
+    "persona": "default",
+    "title": "Export orders as CSV",
+    "project": "webshop",
+    "projectKey": "github.com/acme/webshop",
+    "projectName": "webshop",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/webshop",
+     "branch": "ducter/csv",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "done",
+    "residency": "warm",
+    "openedAt": "-80",
+    "updatedAt": "-15",
+    "prs": [
+     {
+      "pr": "acme/webshop#212",
+      "url": "https://github.com/acme/webshop/pull/212",
+      "state": "open",
+      "at": "-3",
+      "standing": {
+       "at": "-3",
+       "checks": {
+        "total": 12,
+        "passed": 12,
+        "failed": [],
+        "pending": []
+       },
+       "changes": [
+        {
+         "by": "lin",
+         "at": "-15"
+        }
+       ]
+      }
+     }
+    ],
+    "lastReport": {
+     "taskId": "csv",
+     "state": "done",
+     "summary": "The export is written.",
+     "questions": [],
+     "evidence": []
+    }
+   },
+   {
+    "taskId": "docs",
+    "persona": "default",
+    "title": "Reorder the API docs by resource",
+    "project": "docs",
+    "projectKey": "github.com/acme/docs",
+    "projectName": "docs",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/docs",
+     "branch": "ducter/docs",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "done",
+    "residency": "warm",
+    "openedAt": "-70",
+    "updatedAt": "-14",
+    "prs": [
+     {
+      "pr": "acme/docs#33",
+      "url": "https://github.com/acme/docs/pull/33",
+      "state": "open",
+      "at": "-3",
+      "standing": {
+       "at": "-3",
+       "checks": {
+        "total": 12,
+        "passed": 12,
+        "failed": [],
+        "pending": []
+       },
+       "merge": "dirty"
+      }
+     }
+    ],
+    "lastReport": {
+     "taskId": "docs",
+     "state": "done",
+     "summary": "Reordered.",
+     "questions": [],
+     "evidence": []
+    }
+   },
+   {
+    "taskId": "hours",
+    "persona": "default",
+    "title": "Opening hours per shop",
+    "project": "webshop",
+    "projectKey": "github.com/acme/webshop",
+    "projectName": "webshop",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/webshop",
+     "branch": "ducter/hours",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "done",
+    "residency": "warm",
+    "openedAt": "-60",
+    "updatedAt": "-12",
+    "prs": [
+     {
+      "pr": "acme/webshop#214",
+      "url": "https://github.com/acme/webshop/pull/214",
+      "state": "open",
+      "at": "-3",
+      "standing": {
+       "at": "-3",
+       "checks": {
+        "total": 12,
+        "passed": 12,
+        "failed": [],
+        "pending": []
+       },
+       "awaiting": [
+        "lin"
+       ]
+      }
+     }
+    ],
+    "lastReport": {
+     "taskId": "hours",
+     "state": "done",
+     "summary": "The hours are in.",
+     "questions": [],
+     "evidence": []
+    }
+   },
+   {
+    "taskId": "year",
+    "persona": "default",
+    "title": "Motion for the year in review page",
+    "project": "webshop",
+    "projectKey": "github.com/acme/webshop",
+    "projectName": "webshop",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/webshop",
+     "branch": "ducter/year",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "done",
+    "residency": "warm",
+    "openedAt": "-300",
+    "updatedAt": "-70",
+    "going": true,
+    "lastReport": {
+     "taskId": "year",
+     "state": "done",
+     "summary": "The page turn is smooth.",
+     "questions": [],
+     "evidence": []
+    }
+   },
+   {
+    "taskId": "openssl",
+    "persona": "default",
+    "title": "Update openssl to 3.5.2",
+    "project": "api",
+    "projectKey": "github.com/acme/api",
+    "projectName": "api",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/api",
+     "branch": "ducter/openssl",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "working",
+    "residency": "warm",
+    "openedAt": "-26",
+    "updatedAt": "-2"
+   },
+   {
+    "taskId": "node",
+    "persona": "default",
+    "title": "Update Node to 24",
+    "project": "infra",
+    "projectKey": "github.com/acme/infra",
+    "projectName": "infra",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/infra",
+     "branch": "ducter/node",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "blocked",
+    "residency": "warm",
+    "openedAt": "-22",
+    "updatedAt": "-4"
+   },
+   {
+    "taskId": "round",
+    "persona": "default",
+    "title": "9:00 look at the dependencies",
+    "project": "",
+    "place": {
+     "kind": "none"
+    },
+    "harness": "claude-code",
+    "attention": "working",
+    "residency": "warm",
+    "openedAt": "-5",
+    "updatedAt": "-1"
+   },
+   {
+    "taskId": "pinned",
+    "persona": "default",
+    "title": "Clear the unused feature flags",
+    "project": "api",
+    "projectKey": "github.com/acme/api",
+    "projectName": "api",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/api",
+     "branch": "ducter/pinned",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "working",
+    "residency": "warm",
+    "openedAt": "-50",
+    "updatedAt": "-2",
+    "latest": {
+     "seq": 104,
+     "ts": "-1",
+     "persona": "default",
+     "stream": "task:pinned",
+     "origin": "task",
+     "kind": "task_event",
+     "body": {
+      "taskId": "pinned",
+      "role": "assistant",
+      "text": "Four of nine are gone."
+     }
+    },
+    "turnAt": "-20"
+   },
+   {
+    "taskId": "retries",
+    "persona": "default",
+    "title": "Retry failed webhooks",
+    "project": "api",
+    "projectKey": "github.com/acme/api",
+    "projectName": "api",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/api",
+     "branch": "ducter/retries",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "needs_you",
+    "residency": "warm",
+    "openedAt": "-50",
+    "updatedAt": "-8",
+    "lastReport": {
+     "taskId": "retries",
+     "state": "needs_input",
+     "summary": "How many retries?",
+     "questions": [
+      {
+       "id": "q",
+       "text": "Retry a failed webhook 3 times or 8?",
+       "blocking": true
+      }
+     ],
+     "evidence": []
+    }
+   },
+   {
+    "taskId": "cache",
+    "persona": "default",
+    "title": "Find out why the price cache never expires",
+    "project": "api",
+    "projectKey": "github.com/acme/api",
+    "projectName": "api",
+    "place": {
+     "kind": "repo",
+     "device": "local",
+     "repoPath": "/r/api",
+     "branch": "ducter/cache",
+     "baseBranch": "main"
+    },
+    "harness": "claude-code",
+    "attention": "done",
+    "residency": "warm",
+    "openedAt": "-400",
+    "updatedAt": "-300",
+    "lastReport": {
+     "taskId": "cache",
+     "state": "done",
+     "summary": "The key had no expiry.",
+     "questions": [],
+     "evidence": []
+    }
+   }
+  ],
+  "counts": {
+   "needs_you": 1,
+   "working": 0,
+   "waiting": 0,
+   "done_today": 1
+  },
+  "waiters": [
+   {
+    "waiterId": "w1",
+    "persona": "default",
+    "taskId": "search",
+    "reason": "PR #91 is merged",
+    "state": "armed",
+    "createdAt": "-30",
+    "everyMs": 300000,
+    "check": {
+     "argv": [
+      "gh"
+     ]
+    }
+   }
+  ],
+  "groups": [
+   {
+    "id": "g1",
+    "name": "Orders",
+    "by": "you",
+    "persona": "default",
+    "order": "side_by_side",
+    "members": [
+     {
+      "taskId": "csv"
+     },
+     {
+      "taskId": "limits"
+     }
+    ]
+   }
+  ],
+  "keeps": [
+   {
+    "id": "k_rev",
+    "title": "PR reviews",
+    "run": "fresh",
+    "life": "on",
+    "taskIds": [
+     "round"
+    ],
+    "items": [],
+    "wakes": [],
+    "roundsRun": 9,
+    "asks": 0,
+    "week": 168,
+    "since": "-9000"
+   },
+   {
+    "id": "k_dep",
+    "title": "Dependency updates",
+    "run": "perItem",
+    "life": "on",
+    "taskIds": [
+     "openssl",
+     "node"
+    ],
+    "items": [
+     {
+      "taskId": "openssl",
+      "title": "Update openssl to 3.5.2",
+      "at": "work",
+      "run": {
+       "state": "moving",
+       "now": "Building the release binary.",
+       "at": "-2"
+      }
+     },
+     {
+      "taskId": "node",
+      "title": "Update Node to 24",
+      "at": "work",
+      "run": {
+       "state": "away",
+       "computer": "studio",
+       "now": "Installing.",
+       "at": "-9"
+      }
+     }
+    ],
+    "wakes": [
+     {
+      "kind": "arrives"
+     }
+    ],
+    "roundsRun": 3,
+    "asks": 0,
+    "week": 3,
+    "since": "-9000"
+   }
+  ],
+  "sidebar": {
+   "pins": [
+    {
+     "kind": "task",
+     "id": "pinned"
+    }
+   ],
+   "order": {
+    "inprogress": [
+     "year",
+     "search"
+    ]
+   },
+   "folded": [],
+   "todos": []
+  }
+ },
+ "want": {
+  "parts": [
+   "inprogress",
+   "pinned",
+   "group:g1",
+   "project:github.com/acme/api",
+   "auto"
+  ],
+  "rows": [
+   {
+    "id": "paint",
+    "carrier": "",
+    "project": "webshop",
+    "mark": "working",
+    "tone": "failed",
+    "en": "CI failed",
+    "zh": "CI 未通过"
+   },
+   {
+    "id": "limits",
+    "carrier": "",
+    "project": "api",
+    "mark": "working",
+    "tone": "",
+    "en": "Tests first, then the limiter.",
+    "zh": "Tests first, then the limiter."
+   },
+   {
+    "id": "checkout",
+    "carrier": "",
+    "project": "webshop",
+    "mark": "working",
+    "tone": "",
+    "en": "The payment step is next.",
+    "zh": "The payment step is next."
+   },
+   {
+    "id": "hours",
+    "carrier": "",
+    "project": "webshop",
+    "mark": "waiting",
+    "tone": "",
+    "en": "Waiting for review",
+    "zh": "评审中"
+   },
+   {
+    "id": "docs",
+    "carrier": "",
+    "project": "docs",
+    "mark": "failed",
+    "tone": "failed",
+    "en": "Conflicts with main",
+    "zh": "和 main 有冲突"
+   },
+   {
+    "id": "csv",
+    "carrier": "",
+    "project": "webshop",
+    "mark": "failed",
+    "tone": "failed",
+    "en": "lin asked for changes",
+    "zh": "lin 要求修改"
+   },
+   {
+    "id": "refunds",
+    "carrier": "",
+    "project": "api",
+    "mark": "failed",
+    "tone": "failed",
+    "en": "CI failed",
+    "zh": "CI 未通过"
+   },
+   {
+    "id": "search",
+    "carrier": "",
+    "project": "api",
+    "mark": "waiting",
+    "tone": "",
+    "en": "Waiting until PR #91 is merged",
+    "zh": "在等：「PR #91 is merged」"
+   },
+   {
+    "id": "year",
+    "carrier": "",
+    "project": "webshop",
+    "mark": "done",
+    "tone": "",
+    "en": "Round done",
+    "zh": "这轮做完了"
+   },
+   {
+    "id": "node",
+    "carrier": "Dependency updates",
+    "project": "infra",
+    "mark": "waiting",
+    "tone": "",
+    "en": "This round isn't answering",
+    "zh": "这一轮没响应"
+   },
+   {
+    "id": "openssl",
+    "carrier": "Dependency updates",
+    "project": "api",
+    "mark": "working",
+    "tone": "",
+    "en": "Building the release binary.",
+    "zh": "Building the release binary."
+   }
+  ],
+  "elsewhere": {
+   "pinned": "pinned",
+   "retries": "project:github.com/acme/api",
+   "cache": "project:github.com/acme/api"
+  },
+  "never": [
+   "round"
+  ],
+  "count": 12,
+  "head": {
+   "en": "12 on the way, one needs you.",
+   "zh": "12 个在路上，有一个待你处理。"
+  }
+ }
+}

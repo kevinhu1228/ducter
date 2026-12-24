@@ -80,7 +80,7 @@ over, and the to-do lets go); its words are reworded from its menu. At the foot,
   **删掉了分组「{name}」，里面的任务都还在 / Deleted the group "{name}". Its tasks are all still here.**,
   with **撤销 / Undo** for 8 s.
 - *Every action in sight (D1023):* each head and each row shows its ⋯ under the pointer or the focus
-  (on a row, in its own room after the time, clear until then), holding what its right-click holds, and stays while its menu is
+  (on a row, in the time's place on its right text edge, D1122; on the Mac the open row keeps it too), holding what its right-click holds, and stays while its menu is
   open; a touch screen always shows it. A group's: **置顶**, **记一条待办 / Jot a to-do**, **重命名**, **删除分组**; a project's:
   **置顶**, **记一条待办**; a task's: **置顶**, **放进分组…**, **移出这个分组**, **重命名 / Rename** (D285's name,
   its title everywhere), and **取消任务 / Cancel task** while it still runs or waits (undone by the toast);
@@ -124,28 +124,46 @@ the sidebar**.
 is a line in the task's 经过, its row's mark unchanged; nothing of its own in the sidebar.
 
 
-### In progress first, and whose a task is (D1028)
+### In progress first, and whose a task is (D1028, D1122)
 
-**进行中 n / In progress n** stands under 待你处理, above Pinned: every task at work, waiting on a named
-thing, or stopped (red, with how long), across projects and Autos, grouped by who carries it: **你交代的 /
-You asked** first, then each Auto by name. Each row says its own state in words on the right (**等 #13993**,
-**15 分钟后**, **停了 5 小时**); past eight the section folds (**还有 n 个**). A row may stand here and again in
-its project or group below. An Auto's row says how much it carries (**3 件在路上 / 3 on the way**), and its
-handed items are rows under it; only its clock rounds stay folded into the row. The overview leads the
-same way: the headline counts what is on its way (**9 件在路上，有 2 个没做成。**), then 待你处理, then
-在路上 grouped as here, then the Autos that wake on a clock with their next time.
+**进行中 n / In progress n** (D1122) is the sidebar's first part, under what needs the person and above
+Pinned: every task at work, queued, waiting, being put right, done with its pull request still open, or
+still going, across projects and Autos. **你交代的 / You asked** first, then each Auto by name (no names
+when one carries it all); in each, the newest started first, and a step landing never moves a row.
+
+- *A task stands once.* While it is here it leaves its project or group, and its second line ends with the
+  project's name where the words leave room (whole, or not at all). Finished, it goes back. A pinned task
+  stays in 置顶, and 专注 keeps its order: both are the person's own.
+- *One number for one fact:* the head's **n** is the overview line's own count over every project, so it
+  counts what is on its way in 置顶 too. **还有 n 个** counts only the rows folded here.
+- *A row uses its whole width:* the time stands on the row's right text edge, with the project under it on
+  the same edge; nothing moves when the ⋯ takes the time's place.
+- *The second line says where it stands:* a pull request in trouble first, in the failed ink with a cross
+  for a mark (**CI 未通过**, **和 main 有冲突**, **{name} 要求修改**; a task at work keeps its pebble), then
+  **这轮做完了**, the pull request's phase, or its own latest words and what it waits for.
+- *Past eight* it folds to **还有 n 个 / n more**; nine are shown whole, and the opened task and a pull
+  request in trouble are never folded. One task alone has no head. Nothing reorders this part.
+- *An Auto:* the items handed to it are rows under its name; its clock rounds are no rows.
+
+The overview leads the same way: its line counts what is on its way (**11 个在路上，3 个待你处理。**), then
+待你处理, then one 进行中 section in the same order, in place of 在做, 等结果 and 还没完的. On a phone the
+first question is a card and the rest are rows, then the tree, so the first running task is on the first
+screen at 390 by 844. Both clients read one fixture in their tests (`packages/protocol/fixtures/in-progress.json`).
+
+**The tasks between (D1122).** ⌘-click on a sidebar row, or **旁边打开 / Open beside** in its menu, stands it
+beside the opened task; ⌘\ takes the next in the sidebar's order that isn't open yet. On one pane, back from
+a task goes where it was opened: Tasks in the same view at the same scroll, or the conversation.
 
 **A task the person speaks into is theirs.** Their own words in it, typed into its composer or relayed by
 the partner in a turn their message started, log `task_owner` once. From then on it is never an Auto's
 item or round, whatever address it writes from (a helper's hand-off the person then gave five website PRs
-to stays in their sidebar). Built: ownership (phase 1); the sidebar and overview follow the canvas board
-`InFlight` (phase 2).
+to stays in their sidebar).
 
 ### Still going: a finished round is not finished work (D1099)
 
 A person often works inside one task for days, and each round ends in the agent's "done". Such a task
 stays with the open work between rounds: in the sidebar as an open row, never faded or folded; on the
-overview under **还没完的 / Still going**, after 在做; in List between working and waiting. It says
+overview last in **进行中 / In progress** (D1122); in List between working and waiting. It says
 **这轮做完了 / Round done**.
 
 - *It starts* by itself once the person has answered two of its done reports in the task itself, or when

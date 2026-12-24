@@ -44,7 +44,7 @@ interface Saved {
 
 const cleanText = (s: unknown) => [...String(s ?? "").replace(/\s+/g, " ").trim()].slice(0, SIDEBAR_TODO_LEN).join("");
 const isRef = (r: unknown): r is SidebarRef => !!r && typeof r === "object" && KINDS.has((r as SidebarRef).kind) && typeof (r as SidebarRef).id === "string" && !!(r as SidebarRef).id;
-const isSection = (s: unknown): s is string => typeof s === "string" && /^(pinned|recent|auto|group:.+|project:.+)$/.test(s);
+const isSection = (s: unknown): s is string => typeof s === "string" && /^(inprogress|pinned|recent|auto|group:.+|project:.+)$/.test(s);
 
 export function createSidebar(d: SidebarDeps): Sidebar {
   const file = join(d.dataDir, SIDEBAR_FILE);

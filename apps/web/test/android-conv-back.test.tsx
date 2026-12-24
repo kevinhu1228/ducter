@@ -344,6 +344,7 @@ describe("Android conversation back navigation", () => {
 
     // Workbench sheet on a phone task (even with embedded LiveView watch) closes before stepping up to Tasks.
     A.route = { name: "task", id: "t1" };
+    A.taskFrom = "onhand"; // D1122: opened from Tasks
     A.live = { id: "lv1", watch: true, taskId: "t1", site: "example.com" } as never;
     A.liveInBenchId = "t1";
     let benchClosed = false;

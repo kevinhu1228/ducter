@@ -101,7 +101,7 @@ describe("D661: the web reads the snapshot's one truth", () => {
 
   test("the head says needs-you, the row says what it waits for, and a gist is the person's line", async () => {
     const { A, o } = await home("zh");
-    expect(o.headLine("")).toBe(A.L.t("onhand.say.needs.one"));
+    expect(o.headLine("")).toBe(A.L.t("onhand.way.needs.one", 4));
     expect(o.storyOf(A.S.tasks.get("n1")!).words).toBe("这个 PR 要不要合并？");
     expect(o.storyOf(A.S.tasks.get("d1")!).words).toBe("做完了。");
     expect(o.storyOf(A.S.tasks.get("d1")!).tone).not.toBe("said");
@@ -132,7 +132,7 @@ describe("D661: the web reads the snapshot's one truth", () => {
 
   test("the same lines in English", async () => {
     const { A, o } = await home("en");
-    expect(o.headLine("")).toBe("One thing needs you.");
+    expect(o.headLine("")).toBe("4 on the way, one needs you.");
     expect(o.storyOf(A.S.tasks.get("raw1")!).words).toBe("It said: Written.");
     const meta = o.whereMeta(A.S.tasks.get("h1")!);
     expect(meta).toContain("By Antigravity on haswell");
@@ -277,6 +277,7 @@ describe("D661 turn 2: a stopped task that needs you", () => {  test("stands as 
       expect(o.headLine("")).toBe(b.want);
     }
     A.L = strings("en");
+    A.S.tasks.clear(); // the stop above is no longer in the snapshot
     A.receive({ t: "on_hand", onHand: { tasks: [card("f1", "failed", { truth: truth("failed") }), card("f2", "failed", { truth: truth("failed") })], counts: { needs_you: 0, working: 0, waiting: 0, done_today: 0 }, waiters: [], groups: [], truth: { needsYou: [], working: [], waiting: [], stopped: [], done: [], failed: [truth("failed", { taskId: "f1" }), truth("failed", { taskId: "f2" })], asOf: 1, at: iso(0) } } } as never);
     expect(o.headLine("")).toBe("2 didn't work out.");
     A.S.tasks.clear();

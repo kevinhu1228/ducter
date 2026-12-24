@@ -41,7 +41,7 @@ func sbSettle(tt *ui.Tester) {
 }
 
 // D966: the parts are the person's: 置顶, 最近, their group, the project, Auto;
-// a state change never moves a row to another part; an Auto's rounds are no rows.
+// an Auto's rounds are no rows. D1122: what is on its way stands first and nowhere else.
 func TestSidebarParts(t *testing.T) {
 	app, tt := authorSidebar(t, 1400, false)
 	sbSettle(tt)
@@ -54,10 +54,10 @@ func TestSidebarParts(t *testing.T) {
 			where[r.ref.ID] = p.key
 		}
 	}
-	if got := strings.Join(keys, ","); got != "pinned,recent,group:g1,project:github.com/nowledge-co/mem,auto" {
+	if got := strings.Join(keys, ","); got != "inprogress,pinned,recent,group:g1,project:github.com/nowledge-co/mem,auto" {
 		t.Fatalf("parts %s", got)
 	}
-	for id, want := range map[string]string{"s1": "pinned", "k5": "pinned", "s2": "group:g1", "s3": "group:g1", "td1": "recent", "m1": "project:github.com/nowledge-co/mem", "m3": "project:github.com/nowledge-co/mem", "k1": "auto"} {
+	for id, want := range map[string]string{"s1": "pinned", "k5": "pinned", "s2": "group:g1", "s3": "group:g1", "td1": "recent", "m1": "inprogress", "m4": "project:github.com/nowledge-co/mem", "k1": "auto"} {
 		if where[id] != want {
 			t.Errorf("%s stands in %q, want %q", id, where[id], want)
 		}
@@ -78,7 +78,7 @@ func TestSidebarParts(t *testing.T) {
 	}
 	// ⌘⇧] walks the sidebar's order.
 	o := app.railOrder()
-	if len(o) == 0 || o[0] != "s1" {
+	if len(o) == 0 || o[0] != "m1" {
 		t.Fatalf("walk order %v", o)
 	}
 }

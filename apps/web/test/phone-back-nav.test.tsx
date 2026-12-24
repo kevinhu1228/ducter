@@ -391,7 +391,7 @@ describe("phone ‹ 对话 back navigation", () => {
     render(null, root as unknown as Element);
   });
 
-  test("Task detail ‹ 对话 on a phone goes straight to Conversation instead of bouncing to Tasks", async () => {
+  test("Task detail ‹ on a phone goes back where the task was opened from, never bouncing (D1122)", async () => {
     const { A } = await rig(390);
     const { TaskView } = await import("../src/views.tsx");
     const { render } = await import("preact");
@@ -403,13 +403,28 @@ describe("phone ‹ 对话 back navigation", () => {
     const root = new El("div");
     render(<TaskView id="t1" />, root as unknown as Element);
     const back = root.all().find((e) => e.localName === "button" && has(e, "back"));
-    expect(back?.textContent).toContain("对话");
-
+    expect(back?.textContent).toContain("任务");
     back!.click();
-    expect(A.route).toEqual({ name: "conv" });
-    expect(loc.hash).toBe("");
+    expect(A.route).toEqual({ name: "onhand" });
     expect(backCalls).toBe(0);
     render(null, root as unknown as Element);
+
+    const { backOne } = await import("../src/wide.ts");
+    // Opened from the conversation: the bar, the swipe and Android's Back all go to the conversation.
+    A.go({ name: "conv" });
+    A.go({ name: "task", id: "t1" });
+    const again = new El("div");
+    render(<TaskView id="t1" />, again as unknown as Element);
+    const bar = again.all().find((e) => e.localName === "button" && has(e, "back"));
+    expect(bar?.textContent).toContain("对话");
+    bar!.click();
+    expect(A.route).toEqual({ name: "conv" });
+    expect(loc.hash).toBe("");
+    A.go({ name: "task", id: "t1" });
+    expect(backOne()).toBe(true);
+    expect(A.route).toEqual({ name: "conv" });
+    expect(backCalls).toBe(0);
+    render(null, again as unknown as Element);
   });
 
   test("Keep page ‹ 任务 still closes the Keep back to Tasks, and wide Task ‹ 任务 still goes to Tasks", async () => {

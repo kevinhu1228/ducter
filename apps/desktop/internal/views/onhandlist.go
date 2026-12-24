@@ -59,6 +59,7 @@ type onHandState struct {
 	lens     string
 	showProj bool
 	quietOn  bool
+	wayOn    bool // D1122: 进行中 past eight is open
 	// D467: whether yesterday's results are unfolded (this session), and
 	// whether a to-do source's whole sort is open behind its summary.
 	earlierOn, srcAll bool
@@ -629,9 +630,35 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 		}
 	}
 	add(show(1), helperIDs(hsYou), needs, stopped, ready, failed)
-	add(show(2), working, going)
-	add(show(3), fresh, inGroups)
-	add(show(3) && quietOpen, quiet)
+	// D1122 (D1028 (2)): 进行中 takes the place of 在做, 在等 and 还没完的: everything on its way, by who
+	// carries it, in the order it was opened, so a step landing moves nothing. What draws together (one
+	// account's limit) and the folded quiet waits stand after the rows.
+	var way []*store.Task
+	if show(2) {
+		way = concat(way, working, going)
+	}
+	if show(3) {
+		way = concat(way, fresh)
+		if !quietFolds {
+			way = concat(way, quiet)
+		}
+	}
+	way = a.wayOrder(way)
+	wayAll := a.wayGroups(way)
+	wayFolds := len(way) > sbWayMax+1 && f == 0 && q == "" && !filtered
+	wayShown := way
+	if wayFolds && !a.oh.wayOn {
+		// A PR in trouble is never folded away, as in the sidebar.
+		wayShown = nil
+		for i, x := range way {
+			if i < sbWayMax || a.prTrouble(x) != "" {
+				wayShown = append(wayShown, x)
+			}
+		}
+	}
+	add(true, wayShown)
+	add(show(3), inGroups)
+	add(show(3) && quietFolds && quietOpen, quiet)
 	add(show(2), helperIDs(hsRest), ongoing)
 	add(show(4), newer)
 	add(show(4) && doneOpen, seen)
@@ -680,22 +707,52 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 			a.taskCards(c.Key("needs"), concat(plain, stopped, ready, failed))
 		})
 	}
-	if len(working)+nGroups(1) > 0 && show(2) {
-		a.listSection(c, "working", a.L.T("lane.working"), count(sp.working, working), func() {
-			groupsIn(1)
-			a.taskCards(c, working)
-		})
+	nWay := len(way)
+	if show(2) {
+		nWay += nGroups(1)
 	}
-	// D1099: a round is done and the person is still in it: with the open work.
-	if len(going) > 0 && show(2) {
-		a.listSection(c, "going", a.L.T("going.section"), len(going), func() {
-			a.taskCards(c.Key("going"), going)
-		})
+	if show(3) {
+		nWay += nGroups(2) + len(loose) + len(inGroups)
+		if quietFolds {
+			nWay += len(quiet)
+		}
 	}
-	if len(waiting)+len(loose)+nGroups(2) > 0 && show(3) {
-		a.listSection(c, "waiting", a.L.T("lane.waiting"), count(sp.waiting, waiting)+len(loose), func() {
-			groupsIn(2)
-			a.taskCards(c.Key("fresh"), fresh)
+	if nWay > 0 {
+		name, n := "sidebar.way", nWay
+		switch {
+		case f == 2:
+			name = "lane.working"
+		case f == 3:
+			name = "lane.waiting"
+		case q == "" && !filtered:
+			n = a.wayCount(b, a.oh.lens)
+		}
+		a.listSection(c, "inprogress", a.L.T(name), n, func() {
+			if show(2) {
+				groupsIn(1)
+			}
+			if show(3) {
+				groupsIn(2)
+			}
+			for _, g := range a.wayGroups(wayShown) {
+				key := "way:" + fmt.Sprint(g.at)
+				if len(wayAll) > 1 { // who carries it is said only when more than one does
+					a.subHead(c, key, g.name)
+				}
+				a.taskCards(c.Key(key), g.tasks)
+			}
+			if wayFolds && (a.oh.wayOn || len(wayShown) < len(way)) {
+				words := a.L.T("onhand.fold.close")
+				if !a.oh.wayOn {
+					words = a.L.T("sidebar.way.more", len(way)-len(wayShown))
+				}
+				if a.foldLine(c, "way", words, a.oh.wayOn) {
+					a.oh.wayOn = !a.oh.wayOn
+				}
+			}
+			if !show(3) {
+				return
+			}
 			for _, g := range groups {
 				a.limitGroupHead(c, g)
 				a.taskCards(c.Key("limit:"+g.harness), g.tasks)
@@ -703,11 +760,8 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 			for _, w := range loose {
 				a.waiterRow(c.Key("w:"+w.WaiterID), w)
 			}
-			if len(quiet) > 0 {
-				if !quietFolds && len(fresh)+len(inGroups)+len(loose) > 0 {
-					a.subHead(c, "quiet", a.L.T("onhand.wait.quiet.head"))
-				}
-				if quietFolds && f != 3 && q == "" && a.foldLine(c, "quiet", a.L.T("onhand.wait.quiet", len(quiet)), quietOpen) {
+			if quietFolds {
+				if f != 3 && q == "" && a.foldLine(c, "quiet", a.L.T("onhand.wait.quiet", len(quiet)), quietOpen) {
 					a.oh.quietOn = !a.oh.quietOn
 				}
 				if quietOpen {
