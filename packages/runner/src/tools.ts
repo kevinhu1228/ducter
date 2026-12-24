@@ -461,7 +461,8 @@ export function registerTaskTools(core: CoreApi, opts: TaskToolOptions = {}): vo
       // D585: made in a turn the person opened with their own words in the task: they read it there.
       if (directTurn.is(core, ctx.taskId)) body.direct = true;
       const open = core.tasks.get(ctx.taskId)?.pendingDecision;
-      if (open && body.state === "done") {
+      // D1119: an Auto's round is done with a question about one item still open (D1117): the card keeps it.
+      if (open && body.state === "done" && !core.askedAside?.(ctx.taskId)) {
         // Live (desktop run): a task reported done before the user answered its own question,
         // so a later Go re-woke a finished task. Its question has to be answered first.
         throw new Error(
@@ -594,7 +595,7 @@ export function registerTaskTools(core: CoreApi, opts: TaskToolOptions = {}): vo
       if (docAgain) return docAgain.words + (refused.length ? ` Not shown: ${refused.join("; ")}.` : "");
       core.log.append({ persona, stream: `task:${ctx.taskId}`, origin: "task", kind: "report", body });
       // No reason text: task_state.reason is user-facing copy (decisions.ts sets blocked/failed ones).
-      core.tasks.setState(ctx.taskId, ATTENTION[body.state], card?.residency ?? "hot");
+      core.tasks.setState(ctx.taskId, body.state === "done" && core.askedAside?.(ctx.taskId) ? "needs_you" : ATTENTION[body.state], card?.residency ?? "hot");
       const notShown = refused.length ? ` Not shown: ${refused.join("; ")}.` : "";
       return body.state === "progress"
         ? `Reported.${notShown}${notLetGo}${backNote}${ruleNote} Keep working.`

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.269 - 2026-12-24
+
+<!-- whats-new
+zh: Auto 有一项在等你时，后面每一轮都接着做
+en: While one question waits for you, an Auto keeps going round after round
+-->
+
+**Autos**
+- When an Auto has a question about one item waiting for you, every later round now finishes and the next one starts. In 0.1.268 only the first round after the question went on, then the Auto stopped until you answered.
+
 ## 0.1.268 - 2026-12-24
 
 <!-- whats-new

@@ -209,6 +209,9 @@ export interface CoreApi {
    * Undefined for every other task, or when the Auto names none. Absent in tests and stubs.
    */
   pushAllowFor?(taskId: string, forAuto?: string): string[] | undefined;
+  /** D1119: a round of an Auto with a goal whose every open question holds one item only (D1117): it may
+   *  report done with them open. Absent in tests and stubs (then: an open question always refuses done). */
+  askedAside?(taskId: string): boolean;
   /**
    * D763 phase 2 (Option A): the partner's tools may name a task agent that is an installed &
    * consented custom ACP agent, not only a built-in harness. Absent in tests and stubs (then:

@@ -573,11 +573,9 @@ export function createRoutines(opts: {
     // D711: a run whose round ended with nothing reported (its turn ended, its card settled)
     // closes as a silent done round: a fresh firing starts a fresh round, never a skipped one.
     if (s.running && (!tasks.get(s.running.taskId) || !isActive(tasks.get(s.running.taskId)!.attention))) finishRun(s, "done", 0);
-    // D1117: a round that asked about one item only, its report seen before a restart: over all the same.
-    if (s.running && opts.goal?.(r.routineId)) {
-      const c = tasks.get(s.running.taskId);
-      if (c?.attention === "needs_you" && c.lastReport?.state === "needs_input" && isAside(c.lastReport.questions)) finishRun(s, "done", 0);
-    }
+    // D1117, D1119: its turn is over and all that waits is a question about one item: the round is over
+    // too, whichever round asked it and whatever it last reported (a restart, a turn ended on progress).
+    if (s.running && opts.goal?.(r.routineId) && tasks.get(s.running.taskId)?.attention === "needs_you" && tasks.asideOnly(s.running.taskId)) finishRun(s, "done", 0);
     if (s.running && tasks.get(s.running.taskId) && isActive(tasks.get(s.running.taskId)!.attention)) {
       const cur = s.running;
       const card = tasks.get(cur.taskId)!;
