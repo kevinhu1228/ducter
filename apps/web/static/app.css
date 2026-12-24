@@ -31963,3 +31963,6 @@ button.sb-name:hover {
 .otable > .lrow.at:last-child { border-radius: 0 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px); }
 .otable > .lrow.at:first-child { border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; }
 .otable > .lrow.at:first-child:last-child { border-radius: calc(var(--r-md) - 1px); }
+
+/* D1120: the empty line under 你交给它的 / What you've handed it sits on its own line, as the other groups' small lines. */
+.trust.standin-kinds > small { display: block; font-size: var(--sm); color: var(--ink-muted); }

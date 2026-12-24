@@ -509,6 +509,9 @@ export function registerTaskTools(core: CoreApi, opts: TaskToolOptions = {}): vo
       // (its own writer, never this task), once its words are checked as the owner's.
       let ruleNote = "";
       if (body.ruleChange && opts.ruleChange) ruleNote = ` ${await opts.ruleChange(ctx.taskId, body.ruleChange).catch((err) => `The rule change wasn't opened: ${(err as Error).message}.`)}`;
+      // D1120: marking a reviewed PR ready that the person's standing words for its Auto cover: done, no card.
+      const readied = body.state === "needs_input" ? await core.readyOnWords?.(ctx.taskId, body) : undefined;
+      if (readied) return readied;
       const persona = core.tasks.get(ctx.taskId)?.persona;
       // D602: what it lets go is let go now, whatever the report's state (each PR's next owned_news).
       const at = new Date().toISOString();

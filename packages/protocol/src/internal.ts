@@ -212,6 +212,8 @@ export interface CoreApi {
   /** D1119: a round of an Auto with a goal whose every open question holds one item only (D1117): it may
    *  report done with them open. Absent in tests and stubs (then: an open question always refuses done). */
   askedAside?(taskId: string): boolean;
+  /** D1120: a task asks to mark one PR ready: done on the person's standing words for its Auto (the words back to the task), or undefined: it is their card. */
+  readyOnWords?(taskId: string, body: import("./index.ts").Bodies["report"]): Promise<string | undefined>;
   /**
    * D763 phase 2 (Option A): the partner's tools may name a task agent that is an installed &
    * consented custom ACP agent, not only a built-in harness. Absent in tests and stubs (then:
@@ -342,6 +344,10 @@ export interface CoreApi {
     once?(key: string): boolean;
     /** D774 (#353): the go kept for this connection write, if any. */
     coversWrite?(connectionId: string, action: string, account?: string): import("./standing.ts").StandingView | undefined;
+    /** D1120: one Auto's reviewed PRs in named repositories may leave draft without asking; its kept words; taken back by id. */
+    keepReady?(a: { keepId: string; keepTitle: string; repos: string[]; quote: string; at: string; seq?: number }): import("./standing.ts").StandingView | undefined;
+    readyGoes?(keepId: string): import("./standing.ts").StandingView[];
+    revoke?(id: string): boolean;
   };
   /**
    * D499: a task's open ask answered Go for the person under a kept permission (code checks the ask
@@ -1345,8 +1351,10 @@ export interface Runner {
   openPr?(taskId: string, pr?: { title?: string; body?: string; ready?: boolean }): Promise<{ ok: boolean; message: string; ref?: string }>;
   /** D780: push the task's own branch to origin (never the base, never --force), as Ducter, in its own environment. D939: `clone`, the task's own clone in its scratch folder its question named (and, with pr, a draft PR too). */
   pushBranch?(taskId: string, clone?: { at: { dir: string; branch: string }; pr?: boolean; fromClone?: boolean }): Promise<{ ok: boolean; message: string; ref?: string; sha?: string }>;
+  /** D1120: a PR as GitHub has it now. */
+  readPr?(pr: string): Promise<{ open: boolean; draft: boolean; head: string; labels: string[] } | undefined>;
   /** D1065: mark a PR the task owns (owner/repo#n) ready for review, as Ducter, on the person's Go. */
-  markReady?(taskId: string, pr: string): Promise<{ ok: boolean; message: string; ref?: string }>;
+  markReady?(taskId: string, pr: string, head?: string): Promise<{ ok: boolean; message: string; ref?: string }>;
   // Optional (D89): move a task to another AI agent. A running task is handed off: its session
   // closes and the new one starts from the brief, the saved progress and the task's own history
   // condensed (D282), or resumes that agent's own earlier session on the task. The same agent

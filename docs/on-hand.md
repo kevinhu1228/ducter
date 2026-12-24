@@ -185,6 +185,13 @@ Inside, the commands and file reads between what the task says stay folded too, 
 **Ran 3 commands**, so you read its words and its thinking; tap the line to see every step. A step
 that failed, and the one it's doing now, always show.
 
+An Auto's draft pull requests ask you before they are marked ready for review. If you'd rather not be
+asked each time, say so with the Auto and the repository: *"for the weekly upkeep Auto, PRs in acme/app
+can be marked ready once they pass review."* From then on a draft leaves draft by itself once another
+task than the one that wrote it has reviewed its latest commit and found nothing left to fix. Anything
+else still asks you, and Ducter never approves or merges on these words. **Take back** is in
+Settings › Partner, under **Without asking**.
+
 ### Calm when there is a lot
 
 - Three or more waits that haven't changed for over a day fold under one line, **3 more, quiet
