@@ -6,7 +6,8 @@
 //   - Every call is a `connection_call` event. Reads run. A write (anything the server does not
 //     mark as a read; unknown counts as a write) is staged with its input and runs once, only
 //     after the user's Go on the decision card the partner made for it.
-//   - Tasks read only what the partner granted them, and never write.
+//   - Tasks use only what the partner granted them; a task's write is staged by connection_ask and
+//     runs on the person's Go like any other (D1134).
 import { chmodSync, existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -25,6 +26,8 @@ import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { qrRows } from "./devices.ts";
 import { discover, finishBrowser, importedToken, pollDevice, refresh as refreshToken, revoke as revokeToken, stale, startBrowser, startDevice, type BrowserStart, type DeviceStart, type OAuthServer, type OAuthToken } from "./mcp-oauth.ts";
 import { partnerOfStream } from "@ducter/protocol/src/partners.ts";
+import { FILES_MAX, fileSpots, mapFiles, wantsUrl } from "@ducter/protocol/src/connection-files.ts";
+import type { MediaRef } from "@ducter/protocol/src/media.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
 
 export const CONNECTIONS_FILE = "connections.json";
@@ -797,6 +800,8 @@ export function openConnections(opts: {
   clock?: Clock;
   /** Tests: the Undo window of a send in the person's own words (default SEND_UNDO_MS). */
   undoMs?: number;
+  /** D1134: the home's files, by id: what a `ducter-file:` reference in a write stands for. */
+  files?: { get(id: string): MediaRef | undefined; path(id: string): string | undefined };
 }): ConnectionsStore {
   const knownName = opts.knownName;
   const clock = opts.clock ?? realClock;
@@ -885,7 +890,16 @@ export function openConnections(opts: {
   };
 
   const find = (key: string) => records.find((r) => r.id === key) ?? records.find((r) => r.name.toLowerCase() === key.trim().toLowerCase());
-  const allowedFor = (who: ConnectionCaller, r: Record_) => who.role === "partner" || who.role === "watch" || Boolean(grants.get(who.taskId)?.has(r.id));
+  // D1134: what a task was shared stands through a restart: the Log's own grant lines, read once per task.
+  const grantsOf = (taskId: string): Set<string> => {
+    let g = grants.get(taskId);
+    if (!g) {
+      g = new Set(opts.log.read({ stream: `task:${taskId}`, kinds: ["connection_call"], limit: 5000 }).map((e) => e.body as Bodies["connection_call"]).filter((b) => b.action === "grant" && b.state === "done").map((b) => b.connectionId));
+      grants.set(taskId, g);
+    }
+    return g;
+  };
+  const allowedFor = (who: ConnectionCaller, r: Record_) => who.role === "partner" || who.role === "watch" || grantsOf(who.taskId).has(r.id);
   // D166: the accounts behind a service, as its source last listed them (oo's connections; an
   // OpenConnector's /v1/apps labels).
   const accountsOf = (r: Record_, service: string): { name: string; label: string; default: boolean }[] => {
@@ -1108,7 +1122,31 @@ export function openConnections(opts: {
     }
   }
 
+  /** D1134: the files a write names, each one held here; or why it can't go. */
+  function filesOf(input: unknown): { ok: true; media: MediaRef[] } | { ok: false; error: string } {
+    const media: MediaRef[] = [];
+    for (const s of fileSpots(input)) {
+      if (wantsUrl(s.key)) return { ok: false, error: `${s.key} takes an address on the web, and Ducter puts no file online. Use the action's own field for a file's content (base64), or another action that has one` };
+      const m = opts.files?.get(s.ref);
+      if (!m) return { ok: false, error: `no file ${clip(s.ref, 80)} here` };
+      if (!media.some((x) => x.id === m.id)) media.push(m);
+    }
+    if (media.reduce((n, m) => n + m.bytes, 0) > FILES_MAX) return { ok: false, error: `the files are over ${FILES_MAX / 1024 / 1024} MB together, more than a message carries` };
+    return { ok: true, media };
+  }
+
   async function execute(r: Record_, action: string, input: unknown, account?: string): Promise<LinkResult> {
+    if (fileSpots(input).length) {
+      const f = filesOf(input);
+      if (!f.ok) return { isError: true, data: { error: { code: "file", message: `${f.error}. Nothing was sent.` } } };
+      const bytes = new Map<string, string>();
+      for (const m of f.media) {
+        const p = opts.files!.path(m.id);
+        if (!p || !existsSync(p)) return { isError: true, data: { error: { code: "file", message: `${m.name ?? "a file"} is no longer here. Nothing was sent.` } } };
+        bytes.set(m.id, readFileSync(p).toString("base64"));
+      }
+      input = mapFiles(input, (s) => bytes.get(s.ref));
+    }
     const args = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
     if (await speaksCatalog(r)) {
       const d = await dialect(r);
@@ -1403,6 +1441,8 @@ export function openConnections(opts: {
     async read(who, key, action, input, account) {
       const r = find(key);
       if (!r || !allowedFor(who, r)) return err(NOT_FOUND);
+      // D1134: a look never carries a file of the person's out.
+      if (fileSpots(input).length) return err("A read can't carry a file out.");
       const base = { connectionId: r.id, connection: r.name, action, ...(who.role === "task" ? { taskId: who.taskId } : {}) };
       const w = who.role === "watch";
       if (!policyAllows(r.policy, action)) {
@@ -1428,7 +1468,7 @@ export function openConnections(opts: {
       const op = looked.op;
       if (op === "write") {
         record({ ...base, op, state: "denied", error: "a write outside the Go path" }, w);
-        return err(who.role !== "partner" ? "This changes something outside. Tasks only read connections; tell the partner what you'd do and why." : "This changes something outside: ask the user first (connection_call with question and goLabel).", "write");
+        return err(who.role !== "partner" ? "This changes something outside: call connection_ask with it. The user sees what will go out on a card, and on their Go Ducter does it." : "This changes something outside: ask the user first (connection_call with question and goLabel).", "write");
       }
       try {
         const res = await execute(r, action, input, account);
@@ -1452,6 +1492,8 @@ export function openConnections(opts: {
       if (!policyAllows(r.policy, action)) return { ok: false, error: `The user's rules for ${r.name} don't allow ${action}.` };
       const why = reserved(r.id, action);
       if (why) return { ok: false, error: why };
+      const files = filesOf(input);
+      if (!files.ok) return { ok: false, error: `${files.error}. Nothing was put on a card.` };
       // D659 (#257): the same write may not sit on two open cards. An earlier one is open
       // while it waits for Go or runs after Go; once it is done, failed or held it no longer
       // blocks a real retry. The Log only appends: the first `needs_go` line stays for good, so
@@ -1477,8 +1519,8 @@ export function openConnections(opts: {
       if (earlier?.decisionId)
         return { ok: false, error: `An identical write is already on a card: ${action} on ${r.name} (decision ${earlier.decisionId}). Nothing has run; the user sees that card. End your turn and don't stage it again.` };
       const wake = o?.wake ?? "always";
-      const callId = record({ connectionId: r.id, connection: r.name, action, op: "write", state: "needs_go", decisionId, input: account ? { input, account } : { input }, staged: true, wake });
-      return { ok: true, callId, write: { connection: r.name, action } };
+      const callId = record({ connectionId: r.id, connection: r.name, action, op: "write", state: "needs_go", decisionId, input: account ? { input, account } : { input }, staged: true, wake, ...(o?.taskId ? { taskId: o.taskId } : {}) });
+      return { ok: true, callId, write: { connection: r.name, action }, ...(files.media.length ? { media: files.media } : {}) };
     },
 
     async runApproved(decisionId) {
@@ -1504,7 +1546,7 @@ export function openConnections(opts: {
       const answer = evs.find((e) => e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).decisionId === decisionId)?.body as Bodies["decision_resolved"] | undefined;
       if (!answer) return err("The user hasn't answered yet. End your turn; the answer wakes you.", "write");
       if (running.has(decisionId)) return err("That one is already running; its outcome will wake you.", "write");
-      const base = { callId: s.callId, connectionId: s.connectionId, connection: s.connection, action: s.action, op: "write" as const, decisionId, ...(s.staged ? { staged: s.staged as true } : {}), ...(s.wake ? { wake: s.wake } : {}), ...(answer.option !== "go" ? { answer: answer.option } : {}) };
+      const base = { callId: s.callId, connectionId: s.connectionId, connection: s.connection, action: s.action, op: "write" as const, decisionId, ...(s.taskId ? { taskId: s.taskId } : {}), ...(s.staged ? { staged: s.staged as true } : {}), ...(s.wake ? { wake: s.wake } : {}), ...(answer.option !== "go" ? { answer: answer.option } : {}) };
       if (answer.option !== "go") {
         record({ ...base, state: "held" }, false, home);
         return err(answer.option === "hold" ? "The user said Hold: it did not run." : "The user replied instead of Go: it did not run. Read their reply.", "write");
@@ -1544,7 +1586,7 @@ export function openConnections(opts: {
         return { ok: true, op: "write", result: forModel(payloadOf(res.data)) };
       } catch (e) {
         // Not retried: a write whose answer was lost may have happened (research/34, G-safety).
-        record({ ...base, state: "failed", error: (e as LinkError).reason }, false, home);
+        record({ ...base, state: "failed", error: (e as LinkError).reason, lost: true }, false, home);
         return err(`It may or may not have gone through: ${r.name} didn't answer (${(e as LinkError).reason}). Tell the user to check; don't run it again.`, "write");
       } finally {
         running.delete(decisionId);
@@ -1594,6 +1636,7 @@ export function openConnections(opts: {
     async runCovered(key, action, input, account, go, stream) {
       const r = find(key);
       if (!r) return err(NOT_FOUND);
+      if (fileSpots(input).length) return err("A file goes out only on its own card.", "write");
       if (!policyAllows(r.policy, action)) return err(`The user's rules for ${r.name} don't allow ${action}.`, "write");
       const why = reserved(r.id, action);
       if (why) return err(why, "write");
@@ -1630,6 +1673,7 @@ export function openConnections(opts: {
     async runWords(key, action, input, account, go, stream) {
       const r = find(key);
       if (!r) return { ok: false, error: NOT_FOUND };
+      if (fileSpots(input).length) return { ok: false, op: "write", error: "A file goes out only on its own card." };
       if (!policyAllows(r.policy, action)) return { ok: false, op: "write", error: `The user's rules for ${r.name} don't allow ${action}.` };
       const why = reserved(r.id, action);
       if (why) return { ok: false, op: "write", error: why };
@@ -1669,6 +1713,33 @@ export function openConnections(opts: {
         if (b.state !== "sending" || wordsWaiting.has(callId)) continue;
         const { callId: _id, state: _st, ...base } = b;
         record({ ...base, callId, state: "failed", error: WORDS_RESTARTED }, false, stream);
+        n++;
+      }
+      return n;
+    },
+
+    recoverTaskWrites() {
+      // A restart while a task's write ran: its Go stands in the Log and no outcome does. Never run
+      // again (it may have gone out): recorded as not known, which tells the task to look first.
+      const evs = opts.log.read({ kinds: ["connection_call", "decision_resolved"], limit: 5000 });
+      const open = new Map<string, { b: Bodies["connection_call"]; stream: string }>();
+      const gone = new Set<string>();
+      for (const e of evs) {
+        if (e.kind === "decision_resolved") {
+          const d = e.body as Bodies["decision_resolved"];
+          if (d.option === "go") gone.add(d.decisionId);
+          continue;
+        }
+        const b = e.body as Bodies["connection_call"];
+        if (!b.staged || !b.taskId || !b.decisionId) continue;
+        if (b.state === "needs_go") open.set(b.decisionId, { b, stream: e.stream });
+        else open.delete(b.decisionId);
+      }
+      let n = 0;
+      for (const [id, { b, stream }] of open) {
+        if (!gone.has(id) || running.has(id)) continue;
+        const { input: _in, state: _st, ...base } = b;
+        record({ ...base, state: "failed", error: "Ducter restarted while it ran", lost: true }, false, stream);
         n++;
       }
       return n;
@@ -1750,9 +1821,8 @@ export function openConnections(opts: {
     grant(taskId, key) {
       const r = find(key);
       if (!r) return { ok: false, error: NOT_FOUND };
-      if (!grants.has(taskId)) grants.set(taskId, new Set());
-      grants.get(taskId)!.add(r.id);
-      record({ connectionId: r.id, connection: r.name, action: "grant", op: "read", state: "done", taskId, summary: "the task may read this connection" });
+      grantsOf(taskId).add(r.id);
+      record({ connectionId: r.id, connection: r.name, action: "grant", op: "read", state: "done", taskId, summary: "the task may use this connection" });
       return { ok: true };
     },
 

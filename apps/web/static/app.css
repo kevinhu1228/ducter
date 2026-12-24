@@ -32049,3 +32049,12 @@ html.kb .looks-row.in-task { display: none; }
 
 /* D1120: the empty line under 你交给它的 / What you've handed it sits on its own line, as the other groups' small lines. */
 .trust.standin-kinds > small { display: block; font-size: var(--sm); color: var(--ink-muted); }
+
+/* D1134: what goes out on a Go: who, what about, the words whole. */
+.goes { display: flex; flex-direction: column; gap: var(--s3); margin: var(--s2) 0; padding: var(--s3) var(--s4); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font-size: var(--sm); font-weight: 400; line-height: var(--lh-read); overflow-wrap: anywhere; }
+.goes dl { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.goes dl > div { display: flex; gap: var(--s2); }
+.goes dt { flex: none; color: var(--ink-soft); }
+.goes dd { margin: 0; min-width: 0; font-weight: 600; }
+.goes p { margin: 0; white-space: pre-wrap; }
+.goes dl + p { padding-top: var(--s3); border-top: 1px solid var(--line-soft); }

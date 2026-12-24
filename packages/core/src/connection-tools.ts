@@ -1,5 +1,5 @@
-// Task-role connection tools (D96): read-only, and only for connections the partner granted the
-// task (connection_share). Listed to a task only when the user has a connection at all, so a
+// Task-role connection tools (D96): the reads, only for connections the partner granted the task
+// (connection_share); its writes go through connection_ask (connection-ask.ts, D1134). Listed to a task only when the user has a connection at all, so a
 // plain coding task carries no extra tools. The partner's own tools, which can ask for Go, live
 // in @ducter/partner (partner.ts): they make decision cards inside the partner's turn.
 import type { ConnectionCaller } from "@ducter/protocol/src/internal.ts";
@@ -16,7 +16,7 @@ export function registerConnectionTools(mcp: CoreMcpHub, c: ConnectionsStore) {
   mcp.registerWhen(
     "task",
     "connection_search",
-    "Look in the user's connections (their mail, calendar, GitHub…) that the partner shared with this task. With `query`: find actions. With `action`: that action's guide (its input, and whether it reads or writes). Without either: which connections you may read.",
+    "Look in the user's connections (their mail, calendar, GitHub…) that the partner shared with this task. With `query`: find actions. With `action`: that action's guide (its input, and whether it reads or writes). Without either: which connections you were given.",
     {
       type: "object",
       properties: {
@@ -39,7 +39,7 @@ export function registerConnectionTools(mcp: CoreMcpHub, c: ConnectionsStore) {
   mcp.registerWhen(
     "task",
     "connection_read",
-    "Run one READ action in a connection shared with this task. Anything that sends, changes or deletes is refused: tell the partner what you'd do and why.",
+    "Run one READ action in a connection shared with this task. Anything that sends, changes or deletes is refused here: that is connection_ask.",
     {
       type: "object",
       properties: {

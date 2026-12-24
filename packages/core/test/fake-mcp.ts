@@ -177,7 +177,8 @@ export function fakeOpenConnector(actions: FakeAction[], token?: string, opts: S
         run: (a) => {
           const x = by.get(String(a.actionId));
           if (!x) return { ok: false, error: { code: "unknown_action", message: "Unknown action" } };
-          return { ok: true, data: x.run((a.input ?? {}) as Record<string, unknown>) };
+          const out = x.run((a.input ?? {}) as Record<string, unknown>) as { ok?: boolean };
+          return out?.ok === false ? out : { ok: true, data: out }; // the service itself refused
         },
       },
     ],

@@ -32,6 +32,21 @@ const clip = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").tri
 const oldOp = (err: unknown) => /unknown op/i.test(String((err as Error)?.message ?? err));
 const offline = (err: unknown) => !!(err as { offline?: boolean })?.offline || /not connected|offline/i.test(String((err as Error)?.message ?? err));
 
+/** How an op is called on one of the person's computers: here itself, or over a worker's link. */
+export function computerCall(workers: () => WorkerLinks | undefined): BringCall {
+  return async (device, op, args, timeoutMs = 30_000) => {
+    if (device === "local") {
+      const fn = (bringOps as Record<string, (a: object) => unknown>)[op];
+      if (!fn) throw new Error(`unknown op ${op}`);
+      return fn(args);
+    }
+    const link = workers()?.link(device);
+    if (!link) throw Object.assign(new Error(`${device} isn't one of your computers`), { notPaired: true });
+    if (!link.online()) throw Object.assign(new Error(`${link.name} is not connected`), { offline: true });
+    return link.call(op, args, timeoutMs);
+  };
+}
+
 export function createBringFiles(o: {
   log: LogStore;
   decisions: Decisions;
@@ -51,19 +66,7 @@ export function createBringFiles(o: {
   const { log, decisions, tasks } = o;
   const lang = (): "zh" | "en" => (o.lang().toLowerCase().startsWith("zh") ? "zh" : "en");
 
-  const call: BringCall =
-    o.call ??
-    (async (device, op, args, timeoutMs = 30_000) => {
-      if (device === "local") {
-        const fn = (bringOps as Record<string, (a: object) => unknown>)[op];
-        if (!fn) throw new Error(`unknown op ${op}`);
-        return fn(args);
-      }
-      const link = o.workers()?.link(device);
-      if (!link) throw Object.assign(new Error(`${device} isn't one of your computers`), { notPaired: true });
-      if (!link.online()) throw Object.assign(new Error(`${link.name} is not connected`), { offline: true });
-      return link.call(op, args, timeoutMs);
-    });
+  const call: BringCall = o.call ?? computerCall(o.workers);
 
   /** A computer by what the model called it: the home's name, a worker's id or name (or part of it). */
   const resolve = (said: string): KeyComputer | undefined => {

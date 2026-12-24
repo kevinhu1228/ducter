@@ -1066,6 +1066,28 @@ export function ChipButton(p: { label: string; about?: string; on?: boolean; clo
 }
 
 /**
+ * D1134 — what goes out on a Go, exactly: who and what about, a quiet label before each, then the
+ * words whole. The card's question stands above it and its files below.
+ */
+export function GoesOutBox({ goes }: { goes: import("@ducter/protocol/src/connection-files.ts").GoesOut }) {
+  return (
+    <div class="goes" dir="auto">
+      {goes.facts.length > 0 && (
+        <dl>
+          {goes.facts.map((f) => (
+            <div key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {goes.text && <p>{goes.text}</p>}
+    </div>
+  );
+}
+
+/**
  * D722 — 前因后果 / How we got here: a needs-you card's one quiet line, above its question.
  * Collapsed it says the person's own words that started this subject, with when, and how many
  * steps happened since; a press opens the timeline in place (the newest step ends just above the

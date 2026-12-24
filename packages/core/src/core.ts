@@ -88,7 +88,8 @@ import { actedStager, doneForYou, modelActedAsk, modelActedExtract } from "./pro
 import { registerProactiveTools } from "./proactive/tools.ts";
 import { createWsHandler, type WsData } from "./ws.ts";
 import { createKeyCopy } from "./key-copy.ts";
-import { createBringFiles } from "./bring-files.ts";
+import { computerCall, createBringFiles } from "./bring-files.ts";
+import { createConnectionAsk } from "./connection-ask.ts";
 import { MCP_CALL_WAIT } from "@ducter/protocol/src/harness-facts.ts";
 import { openPartners, type Partners, type PartnerError } from "./partners.ts";
 import { openCustomFigures, type CustomFigures } from "./partner-kit.ts";
@@ -1105,7 +1106,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D830: installed source plugins reach the partner and tasks through the same connection tools.
   const sources = openSources({ dataDir, ...(opts.sourceFetch ? { fetch: opts.sourceFetch } : {}) });
   let connectorsRef: ConnectorsStore | undefined;
-  const connections = withSources(openConnections({ dataDir, log, linker: (url, token) => connectorsRef?.link(url, token) ?? (opts.connectionLinker ?? httpLinker)(url, token), oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name, clock, ...(opts.wordsUndoMs !== undefined ? { undoMs: opts.wordsUndoMs } : {}) }), sources, log);
+  const connections = withSources(openConnections({ dataDir, log, linker: (url, token) => connectorsRef?.link(url, token) ?? (opts.connectionLinker ?? httpLinker)(url, token), oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, files: { get: (id) => mediaRef.store?.get(id), path: (id) => mediaRef.store?.path(id) }, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name, clock, ...(opts.wordsUndoMs !== undefined ? { undoMs: opts.wordsUndoMs } : {}) }), sources, log);
   // D941: a connector plugin is a connection the broker adds with the plugin's id on it; a local
   // one's server (phase 2) is linked by the store itself, over stdio in the plugin sandbox.
   const connectors = openConnectors({ dataDir, connections, now: () => clock.now() });
@@ -1927,6 +1928,19 @@ export function startCore(opts: CoreOptions = {}): Core {
     media: () => mediaRef.store,
     send: (taskId, text, media) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, media.length ? media : undefined) : Promise.reject(new Error("runner is not available"))),
     ...(opts.bringCall ? { call: opts.bringCall } : {}),
+  });
+  // D1134: a task's own write in the person's connection, with its files, on one card.
+  const connectionAsk = createConnectionAsk({
+    log,
+    mcp,
+    decisions,
+    tasks,
+    connections,
+    calendars: () => (calendarRef?.accounts().length ?? 0) > 0,
+    media: () => mediaRef.store,
+    call: opts.bringCall ?? computerCall(() => workersRef),
+    lang: () => langNow(),
+    send: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "ducter") : Promise.reject(new Error("runner is not available"))),
   });
   const keys = createKeys({ dataDir, mcp, log, decisions, store: autofill.store, tasks, copy: keyCopy, ...(opts.keyWaitMs !== undefined ? { waitMs: () => opts.keyWaitMs! } : {}) });
   autofill.keys = keys;
@@ -5301,6 +5315,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       keys.stop();
       keyCopy.stop();
       deviceSignIn.stop();
+      connectionAsk.stop();
       devicesView?.stop();
       anywhere.close(); // the tunnel itself keeps running: the next Ducter adopts it (same address)
       workers.stop();

@@ -172,6 +172,7 @@ export type TalkFloor = "pay" | "secret" | "delete" | "untrusted" | "look";
 
 /** The fields of a decision this reads (protocol Bodies["decision"]). */
 export interface TalkCard {
+  write?: { goes?: unknown };
   question: string;
   goLabel?: string;
   pay?: unknown;
@@ -202,7 +203,7 @@ export function talkFloor(d: TalkCard): TalkFloor | undefined {
   // D780: a task that started from untrusted content asking to push or open its PR.
   if (d.asker || d.sender || d.trust || d.untrusted) return "untrusted";
   if (destructiveChoice(d.question, d.goLabel)) return "delete";
-  if (d.draft || d.handset || d.phone || d.computer || d.call) return "look";
+  if (d.draft || d.handset || d.phone || d.computer || d.call || d.write?.goes) return "look"; // D1134: its exact words are on the card
   return undefined;
 }
 

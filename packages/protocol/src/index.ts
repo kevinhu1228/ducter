@@ -309,6 +309,8 @@ export interface Question {
   copyKey?: CopyKeyAsk;
   /** D1021: bring files from another of the person's computers to this task's (set by bring_files only). */
   bring?: import("./bring-files.ts").BringFilesAsk;
+  /** D1134: a write in the person's connection the task asked for, staged under this decision (set by connection_ask only). */
+  write?: { connection: string; action: string; decisionId: string; ask?: string; goes?: import("./connection-files.ts").GoesOut };
   /** D235: one action in the person's apps that commits (go), or their own turn (user); set by the app tools only. */
   computer?: ComputerAsk;
   /** D238: may this task use the person's own phone now (set by the home's handset code only). */
@@ -640,7 +642,7 @@ export interface Bodies {
     anywhere?: { hostname: string }; // D228: create the tunnel in the person's Cloudflare account and point this hostname at the home (Go)
     memPlugin?: MemPluginAsk; // D169: put Nowledge Mem into this agent on that computer (Go); 先不装 / Not now (Hold, the default)
     /** D659 (#257): this card stages a connection write; Go runs it by itself (not a plain ask). */
-    write?: { connection: string; action: string };
+    write?: { connection: string; action: string; /** D1134: the question alone (`question` also spells out `goes`), and what goes out, for the card's own box. */ ask?: string; goes?: import("./connection-files.ts").GoesOut };
     /** #388: the staged write this card asks again, corrected, from the turn its failure woke (same
      *  connection and action). Set by code only. Clients fold that earlier card away: this one says
      *  the last try didn't go through, so the same question never stands twice. */
@@ -1372,6 +1374,8 @@ export interface Bodies {
     wake?: "always" | "fail" | "none" | "quietDone";
     /** D659 (#257): a held staged write's answer, so the wake says Hold or Reply. */
     answer?: "go" | "hold" | "reply";
+    /** D1134: failed because no answer came: it may or may not have happened. */
+    lost?: true;
     /** D774 (#353): ran with no card under this standing go (不用问我的, its id); `said`: its words or the tapped label. */
     standing?: string;
     said?: string;

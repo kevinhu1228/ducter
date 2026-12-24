@@ -74,6 +74,8 @@ var sharedControls = map[string]bool{
 	// D722: the backstory line above a needs-you card's question and its timeline's steps;
 	// the chip with the small × after its words (the subject lens)
 	"backstoryLine": true, "backstoryStep": true, "chipButtonClose": true,
+	// D1134: what goes out on a Go, exactly
+	"goesOutBox": true,
 	// D704, D706, D737: the numbered chips in a composer (a pin, a quote) and their number bead
 	"pointChips": true,
 	// D1092: a task as a tab over a column in Focus

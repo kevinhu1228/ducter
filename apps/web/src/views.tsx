@@ -50,7 +50,7 @@ import { deviceArt, deviceCardShown, DevicesSection } from "./devcard.tsx";
 import { BrowserSignIn, CallsSection, LibraryTiles, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
 import { OwnPhoneCard } from "./own-phone.tsx";
 import { GRow, Said, say, Waiting } from "./set-grid.tsx";
-import { AskText, BackGlyph, LinkBtn, Notice, TaskLink } from "./controls.tsx";
+import { AskText, GoesOutBox, BackGlyph, LinkBtn, Notice, TaskLink } from "./controls.tsx";
 import { askKind } from "./ask-kind.ts";
 import { DeviceSignInBody } from "./device-signin.tsx";
 import { MultiSelect, Select } from "./menu.tsx";
@@ -854,6 +854,8 @@ export function DecisionBody({ d, taskId, inTask }: { d: DecisionState; taskId?:
       {d.routineId && <RoutineFacts routineId={d.routineId} />}
       {d.cal && <CalFacts d={d} />}
       {d.src && <SourceCardBody src={d.src} />}
+      {/* D1134: a write in their account: who it goes to and its exact words. */}
+      {d.write?.goes && <GoesOutBox goes={d.write.goes} />}
       {/* D157: a where ask says its own lines (what waiting means, what moving does) in place of the default. */}
       {open && wa && wa.lines.map((l, i) => <div key={i} class={`dl${l.widen ? " widen" : ""}`}>{l.text}</div>)}
       {open && !d.form && <StandInReady d={d} />}
@@ -1801,6 +1803,8 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
       {d.cal && <CalFacts d={d} />}
       {/* D341: a write-back to a to-do's app: the comment whole, as it goes out. */}
       {d.src && <SourceCardBody src={d.src} />}
+      {/* D1134: a write in their account: who it goes to and its exact words. */}
+      {d.write?.goes && <GoesOutBox goes={d.write.goes} />}
       {/* D437: what another AI still found in what this Go sends. */}
       {open && <LookLine left={d.look?.left} at={`go:${d.decisionId}`} />}
       {/* D780: a task that started from untrusted content: why this asks. */}

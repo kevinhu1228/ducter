@@ -835,7 +835,7 @@ export interface ConnectionsApi {
   /** Runs a read. A write is refused here: it needs stage() and the user's Go. */
   read(who: ConnectionCaller, connection: string, action: string, input: unknown, account?: string): Promise<ConnectionOutcome>;
   /** Records a write that waits for Go on decisionId (the partner made the card). */
-  stage(connection: string, action: string, input: unknown, decisionId: string, account?: string, o?: { wake?: "always" | "fail" | "none" | "quietDone" }): { ok: true; callId: string; write: { connection: string; action: string } } | { ok: false; error: string };
+  stage(connection: string, action: string, input: unknown, decisionId: string, account?: string, o?: { wake?: "always" | "fail" | "none" | "quietDone"; /** D1134: the task that asked: the outcome goes to it. */ taskId?: string }): { ok: true; callId: string; write: { connection: string; action: string }; /** D1134: the files that go with it, for the card. */ media?: import("./media.ts").MediaRef[] } | { ok: false; error: string };
   /** Runs the write staged on decisionId, once, only if the user said Go. */
   runApproved(decisionId: string): Promise<ConnectionOutcome>;
   /**
@@ -874,6 +874,8 @@ export interface ConnectionsApi {
    * (a restart inside its window) is recorded failed, never sent on its own; how many.
    */
   recoverWords?(): number;
+  /** D1134: at a start: a task's write whose Go was given and whose outcome a restart lost: recorded as not known, never run again. */
+  recoverTaskWrites?(): number;
   /** D832 (research/271 §4.1): 撤回 / Undo inside the window: true when it was still waiting (nothing sent). */
   undoWords?(callId: string): boolean;
 }
