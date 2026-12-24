@@ -972,6 +972,9 @@ and `TestEveryWindowRemembersItsPlace` (apps/desktop), `TestDialogsCloseWithCmdW
   screen plays (D911).
 - iOS: the keyboard never covers the composer; long-press opens the message's menu; the share
   sheet shares. Edge-to-edge insets on Android (`--safe-*`).
+- **The page never moves under a finger (D1132).** While a finger or a wheel moves a list, nothing else
+  writes its place: the first move up lets go of the end. In Safari, too, the header stays with the
+  keyboard up, and a drag begun on something that doesn't scroll moves nothing.
 - iOS: the keyboard moves the page once (D877). While the page is fitted above the
   keyboard nothing but a finger scrolls the document (WebKit's focus reveal is undone in the same
   frame), and the app hands the page its bottom inset with its new size (`--native-safe-bottom`,

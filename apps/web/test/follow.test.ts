@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { copy, copyByField } from "../src/conv-copy.ts";
-import { AT_END, countWords, dividerAt, gapOf, keepDraft, landing, newSince, readDraft, showWayBack, stillFollowing } from "../src/follow.ts";
+import { AT_END, countWords, dividerAt, gapOf, handDone, keepDraft, landing, newSince, readDraft, showWayBack, stillFollowing } from "../src/follow.ts";
 import { strings } from "../src/i18n.ts";
 import { markdown, readingWords } from "../src/markdown.ts";
 
@@ -28,6 +28,26 @@ describe("following the end", () => {
     expect(stillFollowing(true, 600, m(3000, 900, 800))).toBe(true);
     // Up and coming back down without reaching the end: still away.
     expect(stillFollowing(false, 600, m(3000, 900, 800))).toBe(false);
+  });
+});
+
+describe("D1132: the person's hand on the list", () => {
+  test("the first move up lets go, however near the end", () => {
+    expect(stillFollowing(true, 1200, m(2000, 1190, 800), true)).toBe(false);
+    // The same place without a hand (a row above shrank): still following.
+    expect(stillFollowing(true, 1200, m(2000, 1190, 800))).toBe(true);
+  });
+  test("coming down under a finger takes hold only at the exact end", () => {
+    expect(stillFollowing(false, 1100, m(2000, 1150, 800), true)).toBe(false);
+    expect(stillFollowing(false, 1150, m(2000, 1199, 800), true)).toBe(true);
+  });
+  test("at rest, near is the end only for a hand that came down", () => {
+    expect(handDone(false, true, m(2000, 1150, 800))).toBe(true);
+    expect(handDone(false, false, m(2000, 1150, 800))).toBe(false);
+    expect(handDone(false, true, m(2000, 900, 800))).toBe(false);
+  });
+  test("left a little above the end, a resize doesn't take hold again", () => {
+    expect(stillFollowing(false, 1150, m(2000, 1150, 800))).toBe(false);
   });
 });
 

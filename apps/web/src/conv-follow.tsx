@@ -7,7 +7,7 @@
 // in On hand or a task. The rules are pure, in follow.ts.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
-import { AT_END, countWords, dividerAt, gapOf, keepEndOnResize, landing, newSince, type Row, showWayBack, stillFollowing } from "./follow.ts";
+import { AT_END, countWords, dividerAt, gapOf, type Hand, handDone, keepEndOnResize, landing, newSince, type Row, showWayBack, stillFollowing, watchHand } from "./follow.ts";
 import { haptic } from "./native.ts";
 import type { Entry } from "./store.ts";
 // Where the reader is, kept while the conversation is off the screen (a task opened on a phone;
@@ -113,6 +113,21 @@ export function useFollow(scroller: { current: HTMLDivElement | null }, rows: re
     return () => (ro.disconnect(), mo.disconnect());
   }, [scroller.current]);
 
+  // D1132: the person's own finger or wheel. At rest near the end after coming down, it follows again.
+  const hand = useRef<Hand>();
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const h = (hand.current = watchHand(el, (wentDown) => {
+      const was = st.current.following;
+      st.current.following = handDone(was, wentDown, el);
+      if (st.current.following === was) return;
+      A.convAway = false;
+      A.changed();
+    }));
+    return () => h.off();
+  }, [scroller.current]);
+
   // Coming back to the app: what came while it was away gets the divider, and is landed on.
   useEffect(() => {
     const vis = () => {
@@ -192,7 +207,7 @@ export function useFollow(scroller: { current: HTMLDivElement | null }, rows: re
     },
     onScroll(el) {
       const was = s.following;
-      s.following = stillFollowing(was, s.lastTop, el);
+      s.following = stillFollowing(was, s.lastTop, el, hand.current?.on);
       s.lastTop = el.scrollTop;
       if (s.following) s.mark = last;
       // Redraw only when what shows changes: following, or being more than a screen away.

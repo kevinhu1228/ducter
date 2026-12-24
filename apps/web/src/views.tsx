@@ -117,7 +117,7 @@ import { AddSection, brainHeld, heldAt, MoreTier, noBrain, TasksSection, ThinksS
 import { ComposerReply, HoverReply, Imprint, ReplyMenu, replyKey, replyOf, replyOfAsk, SelectText, SentImprint, useReplyGestures, replyLabel } from "./reply.tsx";
 import { QuoteChips, QuotePill, SentQuotes } from "./quotes.tsx";
 import { dividerSeq, NewDivider, OlderWait, useFollow, useOlder, WayBack } from "./conv-follow.tsx";
-import { draftRedrawsApp, gapOf, stillFollowing } from "./follow.ts";
+import { draftRedrawsApp, gapOf, type Hand, handDone, stillFollowing, watchHand } from "./follow.ts";
 import { captureTaskPlace, readTaskPlace, resolveTaskLanding, saveTaskPlace, TASK_JUMP_GAP, taskPlaceEpoch, type TaskPlace, type TaskScrollBridge } from "./task-place.ts";
 import { isImage, plainWords, type MediaRef } from "@ducter/protocol";
 import { FillButton, FullTop } from "./board.tsx";
@@ -3768,6 +3768,16 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
     mo.observe(el, { childList: true });
     return () => (ro.disconnect(), mo.disconnect());
   }, [id, !!task, scroller.current]);
+  // D1132: the person's own finger or wheel on the page, as in the conversation.
+  const hand = useRef<Hand>();
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const h = (hand.current = watchHand(el, (wentDown) => {
+      if (scrollSettled.current) scroll.current.following = handDone(scroll.current.following, wentDown, el);
+    }));
+    return () => h.off();
+  }, [id, !!task, scroller.current]);
   // D284: an older page lands above the reader: they stay on what they were reading (WebKit has
   // no scroll anchoring); at the end, the end stays.
   const held = useRef({ from: 0, height: 0 });
@@ -3904,7 +3914,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
           scrollSettled.current = true;
         }
         if (scrollSettled.current) {
-          scroll.current.following = stillFollowing(scroll.current.following, lastTop.current, el);
+          scroll.current.following = stillFollowing(scroll.current.following, lastTop.current, el, hand.current?.on);
           syncTop(el);
           scheduleSave();
         } else {
