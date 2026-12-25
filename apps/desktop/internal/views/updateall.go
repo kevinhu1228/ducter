@@ -32,42 +32,37 @@ func (a *App) updateAllSection(c *ui.Context) {
 	plan := ua.Plan
 	t := a.T
 	a.restartForPlan()
-	if plan.FinishedAt == "" {
-		c.After(500 * time.Millisecond)
-		title := a.L.T("upall.running")
-		if len(plan.Items) == 1 {
-			title = a.L.T("upall.running.one")
-		}
-		a.sheetCard(c, "updateall", title, func() {
-			for i := range plan.Items {
-				a.updAllRow(c, &plan.Items[i])
-			}
-			if own.show {
-				a.ownAppRow(c, own)
-			}
-			a.textRow(c, t.ControlSM).Children(func() {
-				if a.button(c, a.L.T("upall.stop"), btnText, t.ControlSM, t.Surface) {
-					a.send(protocol.UpdateAllReq{T: "update_all", Stop: true})
-				}
-			})
-		})
-		return
-	}
-	done, failed := 0, 0
+	over := plan.FinishedAt != ""
+	done, failed, stale := 0, 0, 0
 	for _, it := range plan.Items {
 		switch it.State {
 		case "done":
 			done++
 		case "failed":
 			failed++
+		case "skipped":
+			if it.Reason == "stale" {
+				stale++
+			}
 		}
 	}
+	superseded := plan.SupersededBy != ""
 	title := a.L.T("upall.done.all")
 	switch {
+	case !over:
+		if superseded {
+			title = a.L.T("upall.superseded", plan.SupersededBy)
+		} else {
+			c.After(500 * time.Millisecond)
+			title = a.L.T("upall.running")
+			if len(plan.Items) == 1 {
+				title = a.L.T("upall.running.one")
+			}
+		}
 	case plan.Stopped:
 		title = a.L.T("upall.done.stopped", done)
-	case failed > 0:
-		title = a.L.T("upall.done.some", done, failed)
+	case failed+stale > 0:
+		title = a.L.T("upall.done.some", done, failed+stale)
 	}
 	a.sheetCard(c, "updateall", title, func() {
 		for i := range plan.Items {
@@ -76,7 +71,15 @@ func (a *App) updateAllSection(c *ui.Context) {
 		if own.show {
 			a.ownAppRow(c, own)
 		}
-		if st := a.S.Settings; st != nil && !st.AutoUpdate {
+		if !over && !superseded {
+			a.textRow(c, t.ControlSM).Children(func() {
+				if a.button(c, a.L.T("upall.stop"), btnText, t.ControlSM, t.Surface) {
+					a.send(protocol.UpdateAllReq{T: "update_all", Stop: true})
+				}
+			})
+			return
+		}
+		if st := a.S.Settings; over && st != nil && !st.AutoUpdate {
 			if v, ch := a.switchRow(c, "upall-auto", a.L.T("upall.auto"), a.L.T("upall.auto.note"), false); ch {
 				a.send(protocol.SettingsSet{T: "settings_set", Patch: protocol.SettingsPatch{AutoUpdate: &v}})
 			}
@@ -84,8 +87,14 @@ func (a *App) updateAllSection(c *ui.Context) {
 		// D314: the card's one decision is a small secondary clay button at
 		// the right edge, as 检查更新 is; with something to retry, 再试一次 is
 		// that button and 完成 steps back to a quiet text button before it.
+		start := ""
+		if superseded && len(ua.Offer) > 0 {
+			start = a.L.T("upall.start_latest")
+		} else if !superseded && failed > 0 {
+			start = a.L.T("upall.retry")
+		}
 		var quiet func()
-		if failed > 0 {
+		if start != "" {
 			quiet = func() {
 				if a.button(c, a.L.T("upall.dismiss"), btnText, t.ControlSM, t.Surface) {
 					a.send(protocol.UpdateAllReq{T: "update_all", Dismiss: true})
@@ -93,8 +102,8 @@ func (a *App) updateAllSection(c *ui.Context) {
 			}
 		}
 		a.cardEnd(c, t.ControlSM, quiet, func() {
-			if failed > 0 {
-				if a.button(c, a.L.T("upall.retry"), btnSecondary, t.ControlSM, t.Surface) {
+			if start != "" {
+				if a.button(c, start, btnSecondary, t.ControlSM, t.Surface) {
 					a.startUpdateAll()
 				}
 			} else if a.button(c, a.L.T("upall.dismiss"), btnSecondary, t.ControlSM, t.Surface) {
@@ -210,6 +219,8 @@ func (a *App) updAllRow(c *ui.Context, it *protocol.UpdateAllItem) {
 				a.sideStatus(c, a.L.T("upall.state.home", it.Detail), sideMuted)
 			case "offline":
 				a.sideStatus(c, a.L.T("upall.state.offline"), sideMuted)
+			case "stale":
+				a.sideStatus(c, a.L.T("upall.state.stale"), sideMuted)
 			default:
 				a.sideStatus(c, a.L.T("upall.state.stopped"), sideMuted)
 			}
@@ -257,7 +268,7 @@ func (a *App) updAllName(it *protocol.UpdateAllItem) string {
 // updAllVersions is From → To; D329: Mem may not name its newer version,
 // then only the version it is on.
 func (a *App) updAllVersions(it *protocol.UpdateAllItem) string {
-	if it.To == "" {
+	if it.To == "" || it.From == it.To {
 		return it.From
 	}
 	return a.L.T("upall.versions", it.From, it.To)
@@ -521,7 +532,7 @@ func (a *App) restartForPlan() {
 		return
 	}
 	p := ua.Plan
-	if p.ID != a.updAllMine || a.updAllRestarted == p.ID || !a.ownAppStep().ready {
+	if p.SupersededBy != "" || p.ID != a.updAllMine || a.updAllRestarted == p.ID || !a.ownAppStep().ready {
 		return
 	}
 	for _, it := range p.Items {

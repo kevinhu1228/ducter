@@ -9,6 +9,7 @@
 // the open that first records it retires: a later re-append of the same open (a retitle, a brief
 // that came late, a start again) never retires the old one a second time. The old task must be the
 // same partner's.
+import { replacedReason } from "@ducter/protocol/src/replaced.ts";
 import type { Attention, Bodies } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import type { OnHandAway } from "./onhand-away.ts";
@@ -23,7 +24,7 @@ export function replaceTask(o: { tasks: Pick<CoreRegistry, "get" | "setState">; 
   const old = o.tasks.get(oldId);
   if (!old) return { retired: false, why: "unknown" };
   if (AT_WORK.includes(old.attention)) return { retired: false, why: "at_work" };
-  if (old.attention === "failed") o.tasks.setState(oldId, "superseded", "archived", `opened again as ${newId}`);
+  if (old.attention === "failed") o.tasks.setState(oldId, "superseded", "archived", replacedReason(newId));
   o.away?.put({ taskIds: [oldId] });
   return { retired: true };
 }

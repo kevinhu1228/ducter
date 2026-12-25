@@ -9,6 +9,7 @@ import { A } from "./app.ts";
 import { AskMark } from "./asks.tsx";
 import { duration } from "./format.ts";
 import { HoverReply, replyKey, replyOfCard } from "./reply.tsx";
+import { replacesReason } from "./where.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -52,7 +53,7 @@ export function SubjectCards({ cards, msgSeq }: { cards: SubjectCard[]; msgSeq?:
                 </span>
                 {c.line && (
                   <span class="subject-line" dir="auto">
-                    {c.line}
+                    {replacesReason(c.line) ?? c.line}
                   </span>
                 )}
                 {c.info && (

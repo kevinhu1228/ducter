@@ -73,6 +73,7 @@ Design notes:
 - `ui.md`: themes, tokens, zoom levels, canvases.
 - `bridge.md`: Nowledge Bridge, agents Ducter didn't start (draft).
 - `where.md`: which computer a task runs on, said and changed with who (D157).
+- `carry.md`: a task moves with everything it knows: its own session resumed on another computer, the record as another agent's own session, uncommitted work with it (D1146).
 - `workbench.md`: the opened task's workbench: changes, files, preview, screens (D214).
 - `media.md`: pictures and files both ways, the viewer, drawing (D206).
 - `device-signin.md`: 登录 {service} / Sign in with a one-time code: a task's sign-in page and code on a card with Open and Copy, seen through by the CLI's own check; every ask's links and codes real (D599).

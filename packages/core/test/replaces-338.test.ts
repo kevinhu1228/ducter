@@ -71,7 +71,7 @@ test("#338: the runner's own open with replaces sets the failed task aside and t
   const open = core.log.read({ stream: `task:${again.taskId}`, kinds: ["task_open"] }).at(-1)!;
   expect(open.origin).toBe("system"); // the real path: not the partner's origin
   expect((open.body as Bodies["task_open"]).replaces).toBe(old.taskId);
-  expect(core.tasks.get(old.taskId)?.attention).toBe("superseded");
+  expect(core.tasks.get(old.taskId)).toMatchObject({ attention: "superseded", residency: "archived", reason: `replaces:${again.taskId}` });
   expect(onHandIds(core)).not.toContain(old.taskId);
   expect(onHandIds(core)).toContain(again.taskId);
 });

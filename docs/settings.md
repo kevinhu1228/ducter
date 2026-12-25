@@ -358,9 +358,10 @@ why. To change it, tap the agent and model under the task's box, or choose
 it: pick another and the same agent carries on with this task from its next turn, remembering
 everything said so far. **Who does it** lists who else could, with why and how much limit each has
 left; the ones that can't say why. **Continue on …** moves the task to another agent, in the same task
-and the same copy of your project: the new one starts from the brief, the saved progress, the
-last report and what you said since; it doesn't start over. Switch back later and the first
-agent picks up its own conversation again, told what happened meanwhile. The task's page marks
+and the same copy of your project: the new one has the task's history in front of it, every step
+and everything you said, and goes on from there. On a very long task the oldest steps are shortened, and it can
+look them up. Switch back later and the first agent picks up its own conversation again, with every
+step since. The task's page marks
 each switch with one thin line and its time, such as **Continued on Codex** at 21:40.
 
 ## Memory

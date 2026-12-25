@@ -37,6 +37,7 @@ import { inQuiet } from "./push.ts";
 /** A finished plan stays on the card this long, a day when something failed (as a single update's). */
 export const PLAN_DONE_SHOWN_MS = 30 * 60_000;
 export const PLAN_FAILED_SHOWN_MS = 24 * 60 * 60_000;
+export const AGENT_WAIT_MAX_MS = 24 * 60 * 60_000;
 /**
  * A step that started and never said how it ended (a computer that went away mid-way): longer than
  * any step's own limits (a download, the safe point's 15 min, the 3 min health wait; an agent's
@@ -56,6 +57,12 @@ export const NIGHT_RETRY_MS = 24 * 60 * 60_000;
 const cmp = (a: string, b: string) => compareVersions(a, b) ?? (a === b ? 0 : a < b ? -1 : 1);
 const FINAL = new Set(["done", "failed", "skipped"]);
 const isFinal = (i: UpdateAllItem) => FINAL.has(i.state);
+const hasRunning = (plan: UpdateAllPlan) => plan.items.some((item) => item.state === "running");
+
+function supersededTarget(plan: UpdateAllPlan, devices: DeviceView[]): string | undefined {
+  const latest = devices.find((device) => device.home)?.update?.latest;
+  return latest && plan.items.some((item) => item.kind === "ducter" && cmp(latest, item.to) > 0) ? latest : undefined;
+}
 
 export interface UpdateAllDeps {
   dataDir: string;
@@ -93,7 +100,7 @@ export interface UpdateAll {
   stop(): boolean;
   /** D362: 停止 on one running AI agent step (by its key). */
   stopItem(key: string): Promise<boolean>;
-  /** Put a finished plan away. */
+  /** Put a finished or idle superseded plan away. */
   dismiss(): boolean;
   /** Look at every step once (the timer and every change call it). */
   step(): Promise<void>;
@@ -187,9 +194,11 @@ export function offerFrom(devices: DeviceView[], o: { night?: boolean; at?: stri
 
 const planFile = (dataDir: string) => join(dataDir, "updates", "update-all.json");
 
-export function readPlanFile(dataDir: string): UpdateAllPlan | undefined {
+type StoredPlan = UpdateAllPlan & { dismissed?: boolean };
+
+export function readPlanFile(dataDir: string): StoredPlan | undefined {
   try {
-    const p = JSON.parse(readFileSync(planFile(dataDir), "utf8")) as UpdateAllPlan;
+    const p = JSON.parse(readFileSync(planFile(dataDir), "utf8")) as StoredPlan;
     return p && typeof p.id === "string" && Array.isArray(p.items) ? p : undefined;
   } catch {
     return undefined;
@@ -214,8 +223,7 @@ export function createUpdateAll(d: UpdateAllDeps): UpdateAll {
   const fns = new Set<() => void>();
   const changed = () => fns.forEach((fn) => queueMicrotask(fn));
   const iso = (ms = d.now()) => new Date(ms).toISOString();
-  let plan: UpdateAllPlan | undefined = readPlanFile(d.dataDir);
-  let dismissed = false;
+  let plan = readPlanFile(d.dataDir);
   /** When each running step started (ms), for its timeout; not kept on disk: a restart starts it again. */
   const startedAt = new Map<string, number>();
   /** D699: the last update frame seen for a running Ducter step, and when it was seen; a
@@ -265,19 +273,43 @@ export function createUpdateAll(d: UpdateAllDeps): UpdateAll {
 
   function view(devices: DeviceView[]): UpdateAllView {
     const shown = (() => {
-      if (!plan || dismissed) return undefined;
+      if (!plan || plan.dismissed) return undefined;
       if (!plan.finishedAt) return plan;
-      const age = d.now() - Date.parse(plan.finishedAt);
       const failed = plan.items.some((i) => i.state === "failed");
+      if (!failed && supersededTarget(plan, devices)) return undefined;
+      const age = d.now() - Date.parse(plan.finishedAt);
       return age < (failed ? PLAN_FAILED_SHOWN_MS : PLAN_DONE_SHOWN_MS) ? plan : undefined;
     })();
     const memBehind = d.mem?.cached();
     const { offer, notNow } = offerFrom(devices, { at: iso(), ...(memBehind ? { mem: memBehind } : {}) });
-    return { offer: running() ? [] : offer, notNow, ...(shown ? { plan: structuredClone(shown) } : {}) };
+    if (!shown) return { offer, notNow };
+    const copy = structuredClone(shown);
+    const latest = !shown.finishedAt && !hasRunning(shown) ? supersededTarget(shown, devices) : undefined;
+    if (latest) copy.supersededBy = latest;
+    for (const item of copy.items) {
+      if (item.state === "running") continue;
+      const device = devices.find((device) => device.id === item.device);
+      const current =
+        item.kind === "ducter"
+          ? device?.update?.current ?? device?.version
+          : item.kind === "agent"
+            ? device?.harnesses.find((h) => h.harness === item.harness)?.version
+            : undefined;
+      if (!current) continue;
+      const reached = cmp(current, item.to);
+      if (reached > 0 || (reached === 0 && item.state !== "done")) {
+        set(item, { state: "done", from: current, to: current, reason: undefined, detail: undefined, rolledBack: undefined });
+      } else if ((item.state === "failed" || item.state === "skipped") && cmp(current, item.from) > 0) {
+        item.from = current;
+        if (item.rolledBack) delete item.rolledBack;
+      }
+    }
+    return { offer: !shown.finishedAt && !latest ? [] : offer, notNow, plan: copy };
   }
 
   async function start(by: UpdateAllBy = "user"): Promise<{ ok: true; id: string } | { ok: false; reason: "nothing" | "running" | "failed"; detail?: string }> {
-    if (running()) return { ok: false, reason: "running" };
+    const previous = plan;
+    if (previous && !previous.finishedAt && hasRunning(previous)) return { ok: false, reason: "running" };
     let devices: DeviceView[];
     try {
       devices = await d.devices();
@@ -287,6 +319,7 @@ export function createUpdateAll(d: UpdateAllDeps): UpdateAll {
     const night = by === "night";
     const now = d.now();
     const memBehind = night ? undefined : await d.mem?.behind().catch(() => undefined);
+    if (plan !== previous || (plan && !plan.finishedAt && (hasRunning(plan) || !supersededTarget(plan, devices)))) return { ok: false, reason: "running" };
     const { offer } = offerFrom(devices, {
       ...(memBehind ? { mem: memBehind } : {}),
       night,
@@ -295,8 +328,9 @@ export function createUpdateAll(d: UpdateAllDeps): UpdateAll {
     });
     if (!offer.length) return { ok: false, reason: "nothing" };
     plan = { id: `ua-${now.toString(36)}`, by, startedAt: iso(now), items: offer };
-    dismissed = false;
     startedAt.clear();
+    heard.clear();
+    heardAt.clear();
     dispatched.clear();
     logEvent({ id: plan.id, phase: "started", by, items: offer.length });
     save();
@@ -304,10 +338,14 @@ export function createUpdateAll(d: UpdateAllDeps): UpdateAll {
     return { ok: true, id: plan.id };
   }
 
+  function stopRemaining(batch: UpdateAllPlan) {
+    for (const item of batch.items) if (item.state === "queued" || item.state === "waiting") set(item, { state: "skipped", reason: "stopped" });
+    batch.stopped = true;
+  }
+
   function stop(): boolean {
     if (!running()) return false;
-    for (const i of plan!.items) if (i.state === "queued" || i.state === "waiting") set(i, { state: "skipped", reason: "stopped" });
-    plan!.stopped = true;
+    stopRemaining(plan!);
     save();
     void step();
     return true;
@@ -329,9 +367,14 @@ export function createUpdateAll(d: UpdateAllDeps): UpdateAll {
   }
 
   function dismiss(): boolean {
-    if (!plan?.finishedAt) return false;
-    dismissed = true;
-    changed();
+    if (!plan) return false;
+    if (!plan.finishedAt) {
+      if (hasRunning(plan)) return false;
+      stopRemaining(plan);
+      finish(plan);
+    }
+    plan.dismissed = true;
+    save();
     return true;
   }
 
@@ -393,6 +436,7 @@ export function createUpdateAll(d: UpdateAllDeps): UpdateAll {
     } catch {
       return;
     }
+    if (p !== plan || p.finishedAt) return;
     const byId = new Map(devices.map((x) => [x.id, x]));
     const now = d.now();
     let dirty = false;
@@ -503,7 +547,11 @@ export function createUpdateAll(d: UpdateAllDeps): UpdateAll {
       if (updating(i.device)) continue;
       const n = d.busy(i.device, i.harness!);
       if (n > 0) {
-        mark(i, { state: "waiting", busy: n, wait: undefined });
+        if (i.state === "waiting" && now - Date.parse(i.at) >= AGENT_WAIT_MAX_MS) {
+          mark(i, { state: "skipped", reason: "stale" });
+        } else {
+          mark(i, { state: "waiting", busy: n, wait: undefined });
+        }
         continue;
       }
       if (!agents) {
@@ -554,13 +602,17 @@ export function createUpdateAll(d: UpdateAllDeps): UpdateAll {
     }
 
     if (p.items.every(isFinal)) {
-      p.finishedAt = iso();
-      const failed = p.items.filter((i) => i.state === "failed");
-      if (p.by === "night") for (const i of failed) nightFailed.set(`${i.key}@${i.to}`, now);
-      logEvent({ id: p.id, phase: p.stopped ? "stopped" : "finished", by: p.by, items: p.items.length, done: p.items.filter((i) => i.state === "done").length, failed: failed.length });
+      finish(p);
       dirty = true;
     }
     if (dirty) save();
+  }
+
+  function finish(batch: UpdateAllPlan) {
+    batch.finishedAt = iso();
+    const failed = batch.items.filter((item) => item.state === "failed");
+    if (batch.by === "night") for (const item of failed) nightFailed.set(`${item.key}@${item.to}`, d.now());
+    logEvent({ id: batch.id, phase: batch.stopped ? "stopped" : "finished", by: batch.by, items: batch.items.length, done: batch.items.filter((item) => item.state === "done").length, failed: failed.length });
   }
 
   // Night: inside quiet hours (else 03:00–05:00 on the home's clock), the same plan to verified versions.

@@ -14,6 +14,32 @@ const devices = (n: 1 | 2) =>
     reach: { clients: [] },
   }) as any;
 
+test("replacement reasons localize new and historical logs and only look up valid task ids", async () => {
+  const { A } = await import("../src/app.ts");
+  const { replacesReason } = await import("../src/where.ts");
+  const previous = A.L;
+  const id = "Next_1-a";
+  try {
+    for (const [lang, wrap] of [["zh", (n: string) => `已重开为「${n}」`], ["en", (n: string) => `opened again as ${n}`]] as const) {
+      A.L = strings(lang);
+      for (const reason of [`replaces:${id}`, `opened again as ${id}`]) {
+        A.S.tasks.delete(id);
+        expect(replacesReason(reason)).toBe(wrap(id));
+        A.S.tasks.set(id, { id, open: { title: "  Weekly brief  " }, events: [], evidence: [] } as any);
+        expect(replacesReason(reason)).toBe(wrap("Weekly brief"));
+        A.S.tasks.set(id, { id, open: { title: "  " }, events: [], evidence: [] } as any);
+        expect(replacesReason(reason)).toBe(wrap(id));
+      }
+      for (const reason of ["", "device:asleep:Mac", "replaces:", "replaces:a b", "replaces:a\n# x", "opened again as ", "opened again as a\n# x"]) {
+        expect(replacesReason(reason)).toBeUndefined();
+      }
+    }
+  } finally {
+    A.S.tasks.delete(id);
+    A.L = previous;
+  }
+});
+
 describe("where a task runs (D157)", () => {
   test("one computer: nothing; two: the computer and what it uses, with why", async () => {
     const { A } = await import("../src/app.ts");

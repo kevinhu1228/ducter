@@ -2,9 +2,10 @@
 // every task says which one in a few words ("在 hel 上 · 用 Ducter 自己的浏览器") and a tap on it
 // says why. The same words and rules as the desktop's views/where.go.
 import type { Candidate, ClosingPlan, DeviceView, WhereAsk, WhereWhy } from "@ducter/protocol";
+import { replacedBy } from "@ducter/protocol/src/replaced.ts";
 import { A } from "./app.ts";
 import { harnessName, shownDeviceName } from "./format.ts";
-import { placeOf, type Task } from "./store.ts";
+import { placeOf, title, type Task } from "./store.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -115,6 +116,13 @@ export function computerState(d: DeviceView): string {
   if (d.state === "asleep") return t("switch.computer.asleep");
   if (d.state === "unreachable") return t("switch.computer.away");
   return d.alwaysOn ? t("switch.computer.on") : t("switch.computer.awake");
+}
+
+export function replacesReason(reason: string): string | undefined {
+  const id = replacedBy(reason);
+  if (!id) return undefined;
+  const task = A.S.tasks.get(id);
+  return t("replaces.reason", (task && title(task).trim()) || id);
 }
 
 /** A task waiting on its computer, in words (the runner's device:asleep / device:unreachable reasons). */

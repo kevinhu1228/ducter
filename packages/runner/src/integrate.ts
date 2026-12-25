@@ -139,7 +139,7 @@ async function run(cmd: string[], cwd: string): Promise<{ ok: boolean; out: stri
  * D157 (E3): before a repo task moves to another computer, its branch goes to origin. Only
  * committed work moves; uncommitted changes stop the move (the task commits first).
  */
-export async function pushForMove(place: Place): Promise<ActionResult> {
+export async function pushForMove(place: Place, o: { open?: boolean } = {}): Promise<ActionResult> {
   const p = repoOf(place);
   if (!p) return { ok: false, message: "This task has no branch to move." };
   const remote = await git(p.repoPath, ["remote", "get-url", "origin"]);
@@ -148,7 +148,8 @@ export async function pushForMove(place: Place): Promise<ActionResult> {
   const at = head.ok && head.out ? { head: head.out } : {};
   const origin = remote.out;
   const pending = await git(p.worktree!, ["status", "--porcelain", "--untracked-files=no"]);
-  if (pending.out) return { ok: false, message: `The task has uncommitted changes on ${p.branch}. Ask it to commit first, then move it.`, branch: { ...at, uncommitted: true }, origin };
+  // D1146: with `open`, what isn't committed goes along by itself (carry-work.ts).
+  if (pending.out && !o.open) return { ok: false, message: `The task has uncommitted changes on ${p.branch}. Ask it to commit first, then move it.`, branch: { ...at, uncommitted: true }, origin };
   const pushed = await git(p.worktree!, ["push", "-u", "origin", p.branch!]);
   if (!pushed.ok) return { ok: false, message: `Pushing ${p.branch} failed: ${pushed.err.split("\n")[0]}`, branch: at, origin };
   const host = /github\.com/i.test(remote.out) ? "GitHub" : /gitlab/i.test(remote.out) ? "GitLab" : "origin";

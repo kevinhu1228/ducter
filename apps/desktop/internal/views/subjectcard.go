@@ -34,6 +34,13 @@ func (a *App) subjectStateWord(state string) string {
 	}
 }
 
+func (a *App) subjectLine(line string) string {
+	if reason := a.replacesReason(line); reason != "" {
+		return reason
+	}
+	return line
+}
+
 // subjectCards draws the cards of the work this message started, under its
 // words. A row opens the task that keeps the card.
 func (a *App) subjectCards(c *ui.Context, e *store.Entry) {
@@ -58,6 +65,7 @@ func (a *App) subjectCards(c *ui.Context, e *store.Entry) {
 func (a *App) subjectCardRow(c *ui.Context, card protocol.SubjectCard, rt *replyTo) {
 	t := a.T
 	word := a.subjectStateWord(card.State)
+	line := a.subjectLine(card.Line)
 	ink := t.InkMuted
 	switch card.State {
 	case protocol.SubjectWaiting:
@@ -80,7 +88,7 @@ func (a *App) subjectCardRow(c *ui.Context, card protocol.SubjectCard, rt *reply
 	}
 	row.Label(card.Title + ": " + word)
 	if rt != nil {
-		a.replyMenu(c, row, rt, card.Title+"\n"+card.Line)
+		a.replyMenu(c, row, rt, card.Title+"\n"+line)
 	}
 	row.Children(func() {
 		if rt != nil {
@@ -109,8 +117,8 @@ func (a *App) subjectCardRow(c *ui.Context, card protocol.SubjectCard, rt *reply
 				uiText(c.Key("title"), autospace(card.Title)).FontSize(t.SM).FontWeight(600).LineHeight(1.5).TextColor(t.Ink).Wrap().Grow(1).Shrink(1).MinWidth(0)
 				uiText(c.Key("state"), word).FontSize(t.XS).LineHeight(1.4).TextColor(ink).SingleLine().Shrink(0)
 			})
-			if card.Line != "" {
-				uiText(c.Key("line"), autospace(card.Line)).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).Wrap()
+			if line != "" {
+				uiText(c.Key("line"), autospace(line)).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).Wrap()
 			}
 			if card.Info != "" {
 				uiText(c.Key("info"), autospace(card.Info)).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).Wrap()

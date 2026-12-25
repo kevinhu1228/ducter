@@ -4,6 +4,7 @@
 // events stream back up. The task's MCP tools still live on the main: their URL is rewritten to
 // the main's address and the worker's device token is added (the main's gate accepts a worker
 // token beside the task's role token on /mcp, nowhere else).
+import { carryHost } from "./carry-host.ts";
 import { runCheck } from "@ducter/protocol/src/checks-run.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
 import { copiesBack, tidyHere } from "./copy-tidy.ts";
@@ -101,6 +102,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
   /** D395: this computer's copies of one repository, the one to use first. */
   const clonesHere = (a: { remote?: unknown; probe?: unknown }) =>
     answerClones(a, { home: thisHome(), ducterProjects: join(folderNow().path, "projects"), ...(o.fs ? { fs: o.fs } : {}), ...(o.gitSpawn ? { spawn: o.gitSpawn } : {}) });
+  const carry = carryHost({ dataDir: o.dataDir, sessions: !!o.harness.nativeSessions, ...(o.env ? { env: o.env } : {}), ...(o.home ? { home: o.home } : {}) });
   // `going`: a long op says it is getting somewhere (D1127).
   const ops: Record<string, (a: any, going: () => void) => Promise<unknown>> = {
     plan: async (a) => {
@@ -124,7 +126,9 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       shownAnswer(readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? ""), max: Number(a.max) || 0 }, { dataDir: o.dataDir }), a),
     merge: (a) => mergeTaskBranch(a.place),
     // D157: a repo task leaving this computer pushes its branch first (E3).
-    push: (a) => pushForMove(a.place),
+    push: (a) => pushForMove(a.place, { open: a.open === true }),
+    // D1146: a task's conversation and unfinished work, leaving here or coming here.
+    carry: (a) => carry(a.act, a.args ?? {}),
     // #371: a task moving here reads its branch on origin from here (its old computer couldn't push).
     remoteBranch: (a) => remoteBranchAt(a.place, String(a.branch ?? "")),
     openPr: (a) => openDraftPr(a.place, { gh: o.gh, ...(a.pr && typeof a.pr === "object" ? (a.pr as PrOptions) : {}) }),

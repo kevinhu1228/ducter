@@ -2439,7 +2439,7 @@ function Presence({ kind }: { kind?: "result" | "relay" }) {
  *  hand). D270: always the drawn marks, at every width; here: the place shown, the knob. */
 export function Places({ here, onHand = true }: { here?: "devices" | "onhand" | "apps" | "settings"; onHand?: boolean }) {
   const ua = A.updateAll;
-  const running = !!ua?.plan && !ua.plan.finishedAt;
+  const running = !!ua?.plan && !ua.plan.finishedAt && !ua.plan.supersededBy;
   const n = ua?.offer.length ?? 0;
   // D548, D635: a narrow phone, a phone-class width, or a touch screen gets one button for
   // the places (the marks stay on a pointer's wide bar).
@@ -4619,7 +4619,7 @@ function memWaiting(): string {
 /** D224: the Settings list's 你的设备 row says how many updates wait, in the highlight's ink (D213), or what is under way. */
 function updatesWaiting(): string {
   const v = A.updateAll;
-  if (v?.plan && !v.plan.finishedAt) return t(v.plan.items.length === 1 ? "upall.running.one" : "upall.running");
+  if (v?.plan && !v.plan.finishedAt && !v.plan.supersededBy) return t(v.plan.items.length === 1 ? "upall.running.one" : "upall.running");
   const n = v?.offer.length ?? 0;
   return n ? t(n === 1 ? "upall.title.one" : "upall.title", n) : "";
 }

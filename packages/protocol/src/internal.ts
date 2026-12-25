@@ -1234,6 +1234,9 @@ export function spanText(ms: number): string {
 export const stepsText = (steps: OpenStep[]): string => steps.map((s) => `${s.step} ${spanText(s.ms)}`).join(", ");
 
 export interface HarnessPort {
+  /** D1146: its sessions are the agents' own files, in their own folders on this computer, so one can
+   *  be taken to another computer or written for another agent (runner carry.ts). */
+  nativeSessions?: true;
   start(spec: SessionSpec): Promise<HarnessSession>;
   /** D1100: a session still kept on that computer, taken up after number `n`; undefined when it is gone.
    *  `more`: it said things after n that are still to come. */

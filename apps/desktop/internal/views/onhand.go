@@ -273,6 +273,34 @@ func (a *App) waitBack(task *store.Task) string {
 	return ""
 }
 
+func isTaskID(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *App) replacesReason(reason string) string {
+	id, ok := strings.CutPrefix(reason, "replaces:")
+	if !ok {
+		id, ok = strings.CutPrefix(reason, "opened again as ")
+	}
+	if !ok || !isTaskID(id) {
+		return ""
+	}
+	name := id
+	if title := strings.TrimSpace(taskTitle(a.S.Task(id))); title != "" {
+		name = title
+	}
+	return a.L.T("replaces.reason", name)
+}
+
 // waitReason is what a waiting task waits for, in words: its waiter's
 // reason, else the state's reason (internal ones, as "report: blocked",
 // are not words for people). When it comes back is waitBack.
@@ -281,6 +309,9 @@ func (a *App) waitReason(task *store.Task) string {
 		return w.Reason
 	}
 	r := task.Reason()
+	if reason := a.replacesReason(r); reason != "" {
+		return reason
+	}
 	// The task's machine dropped (runner: unreachableReason); glossary 连不上 / Can't reach.
 	if d, ok := strings.CutPrefix(r, "device:unreachable:"); ok {
 		return a.L.T("device.unreachable", d)

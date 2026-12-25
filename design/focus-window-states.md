@@ -147,8 +147,8 @@ nothing of for 12 h (`DUCTER_BACKGROUND_CEILING_MS`) stops counting, said once i
 C may wake a sleeping machine when input arrives for a parked window on it.
 
 **As built (runner).** A rejected resume, and a task moved to another agent (D89, no session
-there yet), start a new session in the same task: the brief stays in its system prompt, every
-checkpoint and then the waking message are its first turn, and a system line says so
+there yet), start a new session in the same task: the brief stays in its system prompt, the task's
+record is its history (D1146, `carry.md`), the waking message is its first turn, and a system line says so
 (`raw.fresh: "resume_rejected"`), only once that new session has really started (#363); when it
 can't start either, the old session id is kept to resume once the cause is gone. A resume waits
 longer for the agent's opening readbacks than a fresh open (D804: 3 min, not 30 s); one

@@ -30,7 +30,7 @@ import { ago, clock, day, harnessName, spoken, when } from "./format.ts";
 import { CallRow } from "./phone.tsx";
 import { attention, canIntegrate, cantOf, endable, ended, finished, harnessOf, headlineEvidence, LANE, placeOf, projectGroupOf, projectNameOf, projectOf, reasonOf, reportOf, title, truthNow, type Task } from "./store.ts";
 import { liveRow, liveWords, rowWords, shortTitle, StepMark, taskBlocks } from "./transcript.tsx";
-import { computerName, deviceWait, manyComputers } from "./where.ts";
+import { computerName, deviceWait, manyComputers, replacesReason } from "./where.ts";
 import { Avatar, DecisionCard, stateLabel } from "./views.tsx";
 import { BrandMark } from "./brand.tsx";
 import { askFold, SourceChip, TF, TodoCard, todoCounts, TodoFold, todoGroupName, TS } from "./todos.tsx";
@@ -141,7 +141,7 @@ export function storyOf(task: Task): { mark?: string; words: string; code?: stri
     if (w?.limit) return { words: t("limit.line", harnessName(w.limit.harness)) };
     if (w?.reason?.trim()) return { words: waitLine(w.reason) };
     const why = reasonOf(task);
-    if (why && !why.startsWith("report:") && !why.endsWith("by user")) return { words: deviceWait(why) ?? why };
+    if (why && !why.startsWith("report:") && !why.endsWith("by user")) return { words: deviceWait(why) ?? replacesReason(why) ?? why };
     // D656: a wait set while the task was still at work has no reason on its state yet; the
     // message it sent is the fact that says who it waits on.
     const sent = A.S.bridgeWaitFor(task.id);

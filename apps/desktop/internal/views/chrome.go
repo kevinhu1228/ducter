@@ -287,7 +287,7 @@ func (a *App) newTaskButton(c *ui.Context) bool {
 // this app's own), and whether 全部更新 is under way.
 func (a *App) updatesWaiting() (n int, running bool) {
 	if ua := a.S.UpdateAll; ua != nil {
-		if ua.Plan != nil && ua.Plan.FinishedAt == "" {
+		if ua.Plan != nil && ua.Plan.FinishedAt == "" && ua.Plan.SupersededBy == "" {
 			return 0, true
 		}
 		n = len(ua.Offer)
