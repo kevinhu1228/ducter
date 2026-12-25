@@ -3,7 +3,7 @@
 ## 0.1.287 - 2026-12-26
 
 <!-- whats-new
-zh: 三个实验功能：1Password 登录、Windows 桌面版、Gemini 小判断
+zh: 试一试：1Password 登录、Windows 应用
 en: To try: 1Password sign-ins, a Windows app, Gemini quick calls
 -->
 
