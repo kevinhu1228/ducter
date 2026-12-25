@@ -407,6 +407,11 @@ D1092's Focus and D1121's control until their turn; both read and write the same
 - *One needs-you set* (`waitsForYou`): the number in the sidebar and the sentence, the section in both arrangements and in Compact. A failure is in it only until it is
   looked at, and never where the home says who needs the person; then it stands with what ended, in its own mark.
 - *Autos have no cards here.* They are on the Auto page (`standing-work.md` §0); one that asks still stands under 待你处理. The Auto row is there with none, too.
+- *An opened task that waits says it once* (`waitblock.go`, the Mac; it takes the place of D279's watch card there): its title is what it waits for, its state when it is back;
+  under them one muted line, each fact its own (when it looks again, how often, when it last looked, what it found), then **现在就去看一次 / Check now** and **不用再去看了 / Stop checking**.
+  No ring, no track, and no wait line at the transcript's end. The day it gives up is in the line within a day of it, else in its tooltip with how many times it looked. How it checks
+  unfolds from that line. A wait on a time alone is the title and the state only; one on an agent's limit keeps its own buttons and drops its ring and its second telling.
+- *A group's card* wears the shared row marks for its parts (a wait is the clock). A part held in line keeps its dashed ring, a cancelled one its cross.
 - *待你处理 has one shape, a row* (`askrow.go`), for a task's question, the partner's own, another partner's and an Auto's, in one sheet. Where the home recommends a Go
   that can be undone and the card is nothing but its question, the row answers it: that choice in its own words (cut at a word; a whole sentence is no button) with
   **回复… / Reply…** beside it, the field opening under the row. Every other ask (it sends, pays, fills, lets something in, shows files, has a third choice) has only

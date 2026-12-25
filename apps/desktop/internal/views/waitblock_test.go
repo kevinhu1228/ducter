@@ -1,0 +1,227 @@
+package views
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
+	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
+)
+
+// waitingApp is the talk's group with its demo waiting on a booking: looked four times, nothing new.
+func waitingApp(t *testing.T, lang i18n.Lang, change func(w *protocol.Waiter)) (*App, *[]any) {
+	app, sent := focusApp(t, lang)
+	now := app.Now()
+	at := func(d time.Duration) string { return now.Add(d).UTC().Format(time.RFC3339) }
+	reason := "the venue confirms the projector"
+	if lang == i18n.ZH {
+		reason = "场地确认投影仪"
+	}
+	w := protocol.Waiter{WaiterID: "w1", TaskID: "t2", Reason: reason, State: protocol.WaiterArmed, Kind: "check",
+		Check: &protocol.CheckSpec{Argv: []string{"venue", "status", "--json"}}, EveryMs: 45 * 60_000, Looks: 4,
+		ArmedAt: at(-3 * time.Hour), LastLookAt: at(-25 * time.Minute), NextLookAt: at(20 * time.Minute), Until: at(5 * 24 * time.Hour)}
+	if change != nil {
+		change(&w)
+	}
+	oh := *app.S.OnHand
+	oh.Tasks = append([]protocol.TaskCard{}, oh.Tasks...)
+	for i := range oh.Tasks {
+		if oh.Tasks[i].TaskID == "t2" {
+			oh.Tasks[i].Attention = protocol.Blocked
+		}
+	}
+	oh.Waiters = []protocol.Waiter{w}
+	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
+	return app, sent
+}
+
+// waitingAlone is the same task with no group around it.
+func waitingAlone(t *testing.T, lang i18n.Lang, change func(w *protocol.Waiter)) (*App, *[]any) {
+	app, sent := waitingApp(t, lang, change)
+	app.S.OnHand.Groups = nil
+	app.OpenTask("t2")
+	return app, sent
+}
+
+func timesSaid(tt *ui.Tester, sub string) (n int) {
+	for _, s := range tt.Texts() {
+		if strings.Contains(s, sub) {
+			n++
+		}
+	}
+	return
+}
+
+// shownTimes is how many elements say exactly this (a button's name and its words are one).
+func shownTimes(tt *ui.Tester, words string) (n int) {
+	prev := ""
+	for _, s := range tt.Texts() {
+		if s == words && prev != words {
+			n++
+		}
+		prev = s
+	}
+	return
+}
+
+// D1154: an opened task that waits says each thing once.
+func TestWaitSaidOnce(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZH} {
+		for _, group := range []bool{false, true} {
+			var app *App
+			var sent *[]any
+			w := 1400
+			if group {
+				app, sent = waitingApp(t, lang, nil)
+				app.OpenTask("t2")
+				w = 1700
+			} else {
+				app, sent = waitingAlone(t, lang, nil)
+			}
+			tt := focusTester(app, w)
+			L := app.L
+			if n := timesSaid(tt, app.waitLine(app.S.WaiterFor("t2").Reason)); n != 1 {
+				t.Errorf("%s group=%v: what it waits for is said %d times: %q", lang, group, n, tt.Texts())
+			}
+			for _, one := range []string{L.T("wait.every", 45), L.T("watch.nothing"), L.T("wait.look"), L.T("wait.cancel")} {
+				if n := shownTimes(tt, one); n != 1 {
+					t.Errorf("%s group=%v: %q is said %d times", lang, group, one, n)
+				}
+			}
+			// Five days off, the day it gives up is the tooltip's; so is the count.
+			until := app.waitCaption(app.S.WaiterFor("t2"))
+			if hasText(tt, until) || hasText(tt, L.T("watch.tally", 4)) {
+				t.Errorf("%s group=%v: the far deadline or the count is on the page", lang, group)
+			}
+			if _, tip := app.waitSays(app.S.Task("t2"), app.S.WaiterFor("t2"), &taskMemo{}); tip != until+"\n"+L.T("watch.tally", 4) {
+				t.Errorf("%s: the tooltip is %q", lang, tip)
+			}
+			if err := tt.Click(L.T("wait.look")); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if a, ok := lastSent[protocol.WaiterAction](*sent); !ok || a.Action != "look" || a.WaiterID != "w1" {
+				t.Errorf("%s: Check now sent %+v", lang, a)
+			}
+			// How it checks still unfolds, from the line of facts.
+			if hasText(tt, "venue status --json") {
+				t.Errorf("%s: how it checks is out before it is asked for", lang)
+			}
+			if err := tt.Click(L.T("wait.how.title")); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			tt.Frame()
+			if !hasText(tt, "venue status --json") {
+				t.Errorf("%s: how it checks does not unfold: %q", lang, tt.Texts())
+			}
+		}
+	}
+}
+
+func TestWaitDeadlineWithinADay(t *testing.T) {
+	app, _ := waitingAlone(t, i18n.EN, func(w *protocol.Waiter) { w.Until = time.Now().Add(5 * time.Hour).UTC().Format(time.RFC3339) })
+	if tt := focusTester(app, 1400); !hasText(tt, app.waitCaption(app.S.WaiterFor("t2"))) {
+		t.Errorf("a deadline within a day is not said: %q", tt.Texts())
+	}
+}
+
+// A wait on a time alone is its title and its state.
+func TestWaitOnATime(t *testing.T) {
+	app, _ := waitingAlone(t, i18n.EN, func(w *protocol.Waiter) {
+		w.Check, w.Kind, w.NextLookAt, w.LastLookAt, w.Until, w.Looks, w.EveryMs = nil, "timer", "", "", "", 0, 0
+		w.At = time.Now().Add(90 * time.Minute).UTC().Format(time.RFC3339)
+	})
+	tt := focusTester(app, 1400)
+	w := app.S.WaiterFor("t2")
+	if timesSaid(tt, app.waitLine(w.Reason)) != 1 || !hasText(tt, app.backWords(w)) {
+		t.Errorf("not its title and its state: %q", tt.Texts())
+	}
+	for _, no := range []string{app.L.T("wait.look"), app.L.T("wait.cancel"), app.L.T("wait.each_new")} {
+		if hasText(tt, no) {
+			t.Errorf("a wait on a time says %q", no)
+		}
+	}
+}
+
+// The transcript keeps its wait line where the title says something else.
+func TestWaitLineWhereTheTitleDoesNot(t *testing.T) {
+	app, _ := waitingAlone(t, i18n.EN, nil)
+	if !app.waitStands(app.S.Task("t2")) {
+		t.Fatal("the block does not stand")
+	}
+	oh := *app.S.OnHand
+	oh.Tasks = append([]protocol.TaskCard{}, oh.Tasks...)
+	for i := range oh.Tasks {
+		if oh.Tasks[i].TaskID == "t2" {
+			oh.Tasks[i].Attention = protocol.Working
+		}
+	}
+	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
+	if app.waitStands(app.S.Task("t2")) {
+		t.Error("the block stands for a task at work")
+	}
+}
+
+// A group's part wears its own row's mark: a wait is the clock.
+func TestGroupPartsWearRowMarks(t *testing.T) {
+	app, _ := waitingApp(t, i18n.EN, nil)
+	for id, want := range map[string]rowSign{"t1": signWorking, "t2": signWaiting, "t3": app.signOf(app.S.Task("t3")), "x1": ""} {
+		if got := app.partSign(groupRow{taskID: id, att: app.S.Task(id).Attention()}); got != want {
+			t.Errorf("part %s wears %q, want %q", id, got, want)
+		}
+	}
+	if got := app.partSign(groupRow{key: "held"}); got != "" {
+		t.Errorf("a part in line wears %q", got)
+	}
+}
+
+// DUCTER_WAITING_SHOTS=<dir> go test ./internal/views -run WaitingShots
+func TestWaitingShots(t *testing.T) {
+	dir := os.Getenv("DUCTER_WAITING_SHOTS")
+	if dir == "" {
+		t.Skip("DUCTER_WAITING_SHOTS=<dir> to write the shots")
+	}
+	_ = os.MkdirAll(dir, 0o755)
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZH} {
+		for _, dark := range []bool{false, true} {
+			paper := map[bool]string{false: "light", true: "dark"}[dark]
+			shot := func(app *App, name string, w int) {
+				tt := ui.NewTesterWith(app.View, w, 860, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+				tt.SetScale(2)
+				tt.SetDark(dark)
+				tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
+				sbSettle(tt)
+				goingShot(t, tt, filepath.Join(dir, "waiting-"+name+"-"+strconv.Itoa(w)+"-"+string(lang)+"-"+paper+".png"), nil)
+			}
+			for _, w := range []int{1000, 1400} {
+				app, _ := waitingAlone(t, lang, nil)
+				shot(app, "task", w)
+			}
+			app, _ := waitingApp(t, lang, nil)
+			app.OpenTask("t2")
+			shot(app, "group-3", 1700)
+			app, _ = waitingAlone(t, lang, nil)
+			app.open["endwait:t2"] = true
+			shot(app, "how", 1400)
+			app, _ = waitingAlone(t, lang, func(w *protocol.Waiter) {
+				w.Check, w.Kind, w.NextLookAt, w.LastLookAt, w.Until, w.Looks = nil, "timer", "", "", "", 0
+				w.At = time.Now().Add(90 * time.Minute).UTC().Format(time.RFC3339)
+			})
+			shot(app, "time", 1000)
+			app, _ = waitingApp(t, lang, nil)
+			app.Route = RouteOnHand
+			shot(app, "group-card", 1400)
+			limit, _, _ := limitApp(t, lang)
+			limit.OpenTask("t_l1")
+			limit.S.Task("t_l1").HistoryLoaded = true
+			shot(limit, "limit", 1000)
+		}
+	}
+}

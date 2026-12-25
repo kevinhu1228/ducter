@@ -1,7 +1,6 @@
 package views
 
 import (
-	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -50,58 +49,25 @@ func (a *App) limitNext(w *protocol.Waiter) (string, float32) {
 	return a.limitState(w), f
 }
 
-// limitCard is an opened task resting on its agent's limit: the ring
-// filling toward the reset, whose limit ran out and when it carries on,
-// 现在换 {agent} 接着做 / Hand it to {agent} now when another signed-in
-// agent can take it, 不等了 / Stop waiting, and under them the choice to
-// hand off right away next time.
+// limitCard is an opened task resting on its agent's limit, under its title
+// (which says whose limit) and its state (which says when a known one resets):
+// when it tries again if the reset isn't known, what used most of it, then
+// 现在换 {agent} 接着做 / Hand it to {agent} now when another signed-in agent can
+// take it, 先停下 / Stop here, and the choice to hand off right away next time.
 func (a *App) limitCard(c *ui.Context, w *protocol.Waiter) {
 	t := a.T
 	l := w.Limit
-	still := c.Preferences().ReduceMotion
-	const size = 56
-	_, frac, left, ok := a.backOf(w)
-	inside := ""
-	if ok {
-		inside = a.leftWords(left)
-	}
-	breath := float32(1)
-	if !still {
-		ph := float64(c.Now().UnixMilli()%t.Breathe.Milliseconds()) / float64(t.Breathe.Milliseconds())
-		breath = 1 + 0.3*0.5*float32(1-math.Cos(2*math.Pi*ph))
-		c.After(50 * time.Millisecond)
-	} else {
-		c.After(30 * time.Second)
-	}
-	at := a.limitAt(w)
-	back := ""
-	if !at.IsZero() {
-		if l.ResetKnown {
-			back = a.L.T("limit.back", a.soon(at))
-		} else {
-			back = a.L.T("limit.back.unknown", a.soon(at))
+	ui.Column(c.Key("limit")).Gap(t.S3).Padding(t.S1, 0, 0, 0).MaxWidth(readMeasure).Children(func() {
+		var says []string
+		if at := a.limitAt(w); !at.IsZero() && !l.ResetKnown {
+			says = append(says, a.L.T("limit.back.unknown", a.soon(at)))
 		}
-	}
-	ui.Column(c.Key("limit")).Gap(t.S3 + 2).MaxWidth(readMeasure).Children(func() {
-		ui.Row(c.Key("limitmain")).Gap(t.S3 + 2).AlignItems(ui.Center).Children(func() {
-			ui.Box(c.Key("ring")).Size(size, size).Shrink(0).Role(ui.RoleImage).Label(a.limitState(w)).Draw(a.drawLookRing(frac, breath, false, 0)).Children(func() {
-				if inside != "" {
-					ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-						uiText(c, inside).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).FontFeatures("tnum").SingleLine().AccessHidden(true)
-					})
-				}
-			})
-			ui.Column(c.Key("words")).Gap(4).MinWidth(0).Children(func() {
-				uiText(c, a.L.T("limit.head", harnessName(l.Harness))).FontSize(t.MD).FontWeight(600).TextColor(t.Ink)
-				if back != "" {
-					uiText(c, back).FontSize(t.SM).TextColor(t.InkSoft).FontFeatures("tnum")
-				}
-				// D591: what used most of this agent this week.
-				if why := a.usageWhy(l.Harness, w.TaskID); why != "" {
-					uiText(c, keepClauses(why)).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkMuted).FontFeatures("tnum")
-				}
-			})
-		})
+		if why := a.usageWhy(l.Harness, w.TaskID); why != "" { // D591: what used most of this agent this week
+			says = append(says, keepClauses(why))
+		}
+		if len(says) > 0 {
+			a.facts(c, t.SM, t.InkMuted, says...)
+		}
 		ui.Row(c.Key("limitbtns")).Gap(t.S2).Children(func() {
 			if l.HandTo != nil {
 				if a.button(c, a.L.T("limit.handoff", harnessName(l.HandTo.Harness)), btnSecondary, t.ControlSM, t.Bg) {
@@ -115,7 +81,7 @@ func (a *App) limitCard(c *ui.Context, w *protocol.Waiter) {
 		if l.HandTo != nil || w.LimitAuto {
 			on := w.LimitAuto
 			// A quiet line with its switch at the right, not a settings row.
-			ui.Row(c.Key("limitauto")).Gap(t.S3).AlignItems(ui.Center).Padding(0, 4).Children(func() {
+			ui.Row(c.Key("limitauto")).Gap(t.S3).AlignItems(ui.Center).Children(func() {
 				uiText(c, a.L.T("limit.auto")).FontSize(t.SM).TextColor(t.InkMuted).Shrink(1).MinWidth(0).AccessHidden(true)
 				if a.switchControl(c, "limitauto", a.L.T("limit.auto"), &on) {
 					a.send(protocol.SettingsSet{T: "settings_set", Patch: protocol.SettingsPatch{LimitHandoff: &on}})

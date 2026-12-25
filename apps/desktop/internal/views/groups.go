@@ -11,7 +11,6 @@ package views
 import (
 	"fmt"
 	"math"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
@@ -254,24 +253,19 @@ func withoutGroups(ts []*store.Task, in map[string]bool) []*store.Task {
 }
 
 // drawGroupMark draws a part's mark: a filled disc with a tick, a cross
-// or a bar; a hollow ring (dashed while it waits its turn).
+// or a bar; a dashed ring while it waits its turn.
 func drawGroupMark(kind string, fill, on ui.Color) func(p *ui.Painter, r ui.Rect) {
 	return func(p *ui.Painter, r ui.Rect) {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
-		switch kind {
-		case "held", "waiting":
+		if kind == "held" {
 			var m ui.Path
-			if kind == "held" {
-				pt := func(a float64) (float32, float32) {
-					return cx + 6*float32(math.Cos(a)), cy + 6*float32(math.Sin(a))
-				}
-				for i := 0; i < 8; i++ {
-					a0 := float64(i) * math.Pi / 4
-					m.MoveTo(pt(a0))
-					m.LineTo(pt(a0 + 0.42))
-				}
-			} else {
-				m.Circle(cx, cy, 6)
+			pt := func(a float64) (float32, float32) {
+				return cx + 6*float32(math.Cos(a)), cy + 6*float32(math.Sin(a))
+			}
+			for i := 0; i < 8; i++ {
+				a0 := float64(i) * math.Pi / 4
+				m.MoveTo(pt(a0))
+				m.LineTo(pt(a0 + 0.42))
 			}
 			p.StrokePath(&m, 1.8, fill)
 			return
@@ -296,6 +290,15 @@ func drawGroupMark(kind string, fill, on ui.Color) func(p *ui.Painter, r ui.Rect
 		}
 		p.StrokePath(&m, 2.1, on)
 	}
+}
+
+// partSign (D1154) is the mark a part shares with its own row. "" for the two with none: a part held in
+// line, and one that was cancelled (a row's tick would say it was done).
+func (a *App) partSign(r groupRow) rowSign {
+	if x := a.S.Task(r.taskID); x != nil && groupMark(r) != "dropped" {
+		return a.signOf(x)
+	}
+	return ""
 }
 
 // groupCard is one group as one card.
@@ -388,18 +391,17 @@ func (a *App) groupCard(c *ui.Context, bg boardGroup) {
 				row := ui.Row(c.Key("row")).Gap(10).AlignItems(ui.Center).MinHeight(32)
 				row.Children(func() {
 					uiText(c, fmt.Sprint(r.part)).FontSize(t.XS).FontWeight(600).TextColor(t.InkSoft).FontFeatures("tnum").Width(16).AccessHidden(true)
-					fill := map[string]ui.Color{"done": t.Done.Dot, "working": t.Working.Dot, "needs": t.NeedsYou.Dot, "failed": t.Failed.Dot, "dropped": t.Failed.Dot, "held": t.InkSoft, "waiting": t.Waiting.Ink}[k]
-					if k == "working" {
-						// D498: the board's mark at work: a pebble that beats with each step.
-						var beat time.Time
-						if pt := a.S.Task(r.taskID); pt != nil {
-							beat = a.beatOf(pt)
-						}
-						ui.Box(c.Key("mark")).Size(20, 20).Shrink(0).AccessHidden(true).Draw(drawPebble(fill, beat, false))
-					} else {
-						ui.Box(c.Key("mark")).Size(20, 20).Shrink(0).AccessHidden(true).Draw(drawGroupMark(k, fill, t.Surface))
-					}
 					task := a.S.Task(r.taskID)
+					ui.Box(c.Key("mark")).Size(20, 20).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).AccessHidden(true).Children(func() {
+						switch sign := a.partSign(r); {
+						case sign != "":
+							a.rowMark(c, sign, task)
+						case k == "dropped":
+							ui.Box(c.Key("m")).Size(20, 20).Draw(drawGroupMark(k, t.Failed.Dot, t.Surface))
+						default:
+							ui.Box(c.Key("m")).Size(20, 20).Draw(drawGroupMark("held", t.InkSoft, t.Surface))
+						}
+					})
 					ink := t.Ink
 					if k == "held" {
 						ink = t.InkMuted
@@ -446,7 +448,7 @@ func (a *App) groupCard(c *ui.Context, bg boardGroup) {
 					}
 					held, op := a.aliveHeld(c, "part:"+key, words)
 					uiText(c.Key("now:"+held), held).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkSoft).MaxLines(2).
-						Opacity(op).Padding(0, 0, 0, 52).Tooltip(s.words)
+						Opacity(op).Padding(0, 0, 0, 56).Tooltip(s.words)
 				}
 				// What needs you never folds: its question inside the card.
 				if k == "needs" {

@@ -7,10 +7,6 @@ package i18n
 var zhWatch = Table{
 	"watch.back":      "%s 回来",
 	"watch.back.when": "有动静就回来",
-	"watch.timer":     "到点就接着做",
-	"watch.left.min":  "%d 分",
-	"watch.left.hour": "%d 小时",
-	"watch.left.day":  "%d 天",
 	"watch.tally":     "看了 %d 次",
 	"watch.tally.one": "看了 1 次",
 	"watch.last":      "上次%s",
@@ -25,10 +21,6 @@ var zhWatch = Table{
 var enWatch = Table{
 	"watch.back":      "Back at %s",
 	"watch.back.when": "Back when it happens",
-	"watch.timer":     "Carries on when it's time",
-	"watch.left.min":  "%d min",
-	"watch.left.hour": "%d h",
-	"watch.left.day":  "%d d",
 	"watch.tally":     "Looked %d times",
 	"watch.tally.one": "Looked once",
 	"watch.last":      "Last at %s",

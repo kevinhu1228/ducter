@@ -437,7 +437,7 @@ func (a *App) waiterRow(c *ui.Context, w *protocol.Waiter) {
 			}
 			uiText(c, keepWords(autospace(title))).FontSize(14).FontWeight(500).TextColor(t.Ink).MaxLines(2)
 			if w.Check != nil || w.Event != nil {
-				a.groove(c, w, false)
+				a.groove(c, w)
 			}
 			if line := a.waitCaption(w); line != "" {
 				uiText(c, line).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").MaxLines(2)
@@ -891,7 +891,7 @@ func (a *App) waitingCard(c *ui.Context, task *store.Task) {
 			}
 		})
 		if w != nil && (w.Check != nil || w.Event != nil) {
-			a.groove(c, w, false)
+			a.groove(c, w)
 			if line := a.waitCaption(w); line != "" {
 				uiText(c, line).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").MaxLines(2)
 			}

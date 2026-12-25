@@ -13,7 +13,7 @@ import (
 )
 
 // D279: a loop resting on its own wait says when it comes back (its state,
-// its row, its end line), counts its looks, offers 现在就去看一次 and 不用再去看了,
+// its row), how often it looks, offers 现在就去看一次 and 不用再去看了,
 // and shows the moment the wait comes true.
 func TestWaitWatchCard(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
@@ -57,7 +57,7 @@ func TestWaitWatchCard(t *testing.T) {
 		if next.Day() != now.Day() {
 			back = i18n.Clock(next) // run from 23:30, the card says tomorrow's time its own way
 		}
-		for _, want := range []string{back, app.L.T("wait.look"), app.L.T("wait.cancel"), app.L.T("watch.tally", 2), app.L.T("wait.every", 45)} {
+		for _, want := range []string{back, app.L.T("wait.look"), app.L.T("wait.cancel"), app.L.T("wait.every", 45)} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: the watch card lacks %q in:\n%s", lang, want, got)
 			}
