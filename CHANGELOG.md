@@ -13,6 +13,15 @@ en: A task moves with its whole conversation and uncommitted work
   everything you said. On a very long task the oldest steps are shortened, and it can look them up.
 - Changes the task hasn't committed come along, new files too. They used to stop the move, or stay behind.
 
+**When something breaks**
+- If an AI agent's process dies in the middle of a task, Ducter opens its session again once by itself. If it
+  dies again, the task says it failed, instead of showing as working forever and holding up its Auto
+  (#882, thanks @HamsteRider-m).
+- An **Update all** that never finished no longer sits there with an old version once a newer one is out: it
+  shows what each computer really runs, and offers the newest (#880, thanks @HamsteRider-m).
+- A failed task that was opened again says so in your language, with the new task's title (#881, thanks
+  @HamsteRider-m).
+
 ## 0.1.283 - 2026-12-25
 
 <!-- whats-new

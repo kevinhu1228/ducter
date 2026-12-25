@@ -492,6 +492,11 @@ export function resumeAfterRestart(noReportTool = false): string {
 export const RESUME_AFTER_RESTART =
   "Your previous turn was cut off (the host restarted). Check where the work stands, then continue the task. Report via report_to_main when done, blocked, or needing a decision.";
 
+/** #882: the agent's own process died mid-work (killed, crashed) and Ducter resumed its session. */
+export function resumeAfterExit(noReportTool = false): string {
+  return `Your process ended in the middle of the work, not by the user's wish, so Ducter opened this session again. Check where the work stands before you go on: a step that was running may have finished or not, and nothing that went out (a push, a message, a payment) may be sent twice. ${noReportTool ? "End your turn with the result in your plain-text reply." : "Report via report_to_main when done, blocked, or needing a decision."}`;
+}
+
 /** D820 (where.md §21): the first turn after the session moved to another account of the same agent at a limit. */
 export const ON_ANOTHER_ACCOUNT =
   "The usage limit of the account you were running on ran out, so Ducter moved this same session to another account of the same agent. Carry on from where you stopped. Report via report_to_main when done, blocked, or needing a decision.";
