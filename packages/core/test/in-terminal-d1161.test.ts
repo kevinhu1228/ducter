@@ -173,6 +173,7 @@ test("lent once Ducter's own side closed; nothing reaches it meanwhile; taken ba
 
 test("taken back before it was ever theirs, it goes on as it was", async () => {
   const b = await boot({ park: 60_000 });
+  b.bare.letGo = undefined; // a runner that can't close a quiet one on asking
   await b.bare.interrupt(b.id);
   await until("it is warm", () => b.core.tasks.get(b.id)?.residency === "warm");
   await b.ask("take");

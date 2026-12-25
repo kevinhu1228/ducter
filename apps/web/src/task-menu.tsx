@@ -10,6 +10,7 @@ import type { Task } from "./store.ts";
 import { attention, endable, finished } from "./store.ts";
 import { A } from "./app.ts";
 import { StandItems } from "./going.tsx";
+import { canTerminal } from "./in-terminal.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { MoreButton } from "./controls.tsx";
 import { hasCopy, TaskInfo } from "./task-info.tsx";
@@ -62,6 +63,7 @@ export function TaskMenu({ task, state, out }: { task: Task; state: string; /** 
               {t("wb.toggle")}
             </MenuItem>
           )}
+          {canTerminal(task) && <MenuItem onClick={() => (close(), A.askTerminal(task.id))}>{t("term.go")}</MenuItem>}
           <MenuItem onClick={() => (close(), void startShare(task, state, () => setShare(true)))}>{t("share.button")}</MenuItem>
           {out && <MenuItem onClick={() => (close(), out.run())}>{out.label}</MenuItem>}
           {(droppable || ends) && <MenuSep />}

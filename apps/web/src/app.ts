@@ -1371,6 +1371,13 @@ class AppState {
     if (f.t === "conv_find_result" && f.id?.startsWith("k")) return void this.palette?.frame(f);
     if (f.t === "conv_find_result" && f.id?.startsWith("cf")) return void this.convFind?.frame(f);
     if (f.t === "made_result") return onMadeFrame(f);
+    if (f.t === "task_terminal") {
+      if (f.ok) return;
+      const card = this.S.tasks.get(f.taskId)?.card;
+      if (card?.terminal?.state === "closing") delete card.terminal; // it was never theirs
+      this.toast(this.L.t(`term.why.${f.why ?? "failed"}`));
+      return void this.changed();
+    }
     if (f.t === "past_result" || f.t === "past_marked" || f.t === "ongoing_result" || f.t === "outside_adopted" || f.t === "outside_hidden") return onPastFrame(f);
     if (f.t === "keep_result") return this.onKeepFrame?.(f);
     // D533: an edit's result and the rules read from edited words, for the Keep's page.
@@ -5211,6 +5218,19 @@ class AppState {
 
   /** D602: the task whose 结束任务 asks in place (its one line under the head), or none. */
   ending?: string;
+  /** D1161: the task whose 在你的终端里接着做 / Continue in your terminal is asked where its words go. */
+  terminalAsk?: string;
+  askTerminal(id: string) {
+    this.terminalAsk = id;
+    this.changed();
+  }
+  takeTerminal(id: string) {
+    this.terminalAsk = undefined;
+    const card = this.S.tasks.get(id)?.card;
+    if (card) card.terminal = { state: "closing", at: new Date().toISOString() }; // at once; the home's card settles it
+    this.send({ t: "task_terminal", taskId: id, op: "take" });
+    this.changed();
+  }
 
   /** D662: how a saved view is applied (onhand-list.tsx). */
   applyView?: (v: import("@ducter/protocol").BoardView) => void;

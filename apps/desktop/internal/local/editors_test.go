@@ -1,6 +1,9 @@
 package local
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -101,5 +104,34 @@ func TestOpenArgs(t *testing.T) {
 	}
 	if got := WarpURL("/tmp/a&b=c?d#e"); got != "warp://action/new_window?path=/tmp/a%26b%3Dc%3Fd%23e" {
 		t.Errorf("WarpURL: %s", got)
+	}
+}
+
+// D1161: the file Terminal is handed runs the line whole in the person's own
+// shell, whatever quotes it holds, takes itself away, and leaves a shell open.
+func TestTerminalFile(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "it's here")
+	shell := filepath.Join(dir, "shell")
+	// A shell that says what it was asked, instead of the person's.
+	if err := os.WriteFile(shell, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$OUT\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "x.command")
+	line := `cd '/w/it'\''s mine' && claude --resume 3b0c`
+	if err := os.WriteFile(file, []byte(terminalFile(line)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(file)
+	cmd.Env = []string{"SHELL=" + shell, "OUT=" + out, "PATH=/usr/bin:/bin"}
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, b)
+	}
+	got, _ := os.ReadFile(out)
+	if want := "-lic\n" + line + "; exec \"$SHELL\" -l\n"; string(got) != want {
+		t.Errorf("asked %q, want %q", got, want)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Error("the file stays behind")
 	}
 }

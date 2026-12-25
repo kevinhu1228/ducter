@@ -84,6 +84,7 @@ import { benchable, openBenchAt, syncPreviewPoint } from "./workbench.tsx";
 import { PointChips } from "./point-chips.tsx";
 import { PhoneMore, ShareButton, taskPr } from "./task-sheet.tsx";
 import { isGoing } from "./going.tsx";
+import { TerminalBar, terminalShown } from "./in-terminal.tsx";
 import { TaskMenu } from "./task-menu.tsx";
 import { barKey, headPrs, headVerb, PrChip, TaskHeadActs, TaskVerb, useBarTight } from "./task-head.tsx";
 import { prSaid } from "@ducter/protocol/src/pr-state.ts";
@@ -2692,6 +2693,7 @@ export function Composer({ taskId }: { taskId?: string }) {
   const task = taskId ? A.S.tasks.get(taskId) : undefined;
   const busy = !!task && attention(task) === "working";
   const gone = !!task && attention(task) === "dropped";
+  const lent = !!task && !gone && terminalShown(task); // D1161: the person has it in their terminal
   // D706 (#294, Phase 2): the pins pointed at in the task's preview are chips in its composer and
   // ride with the send (the notes carry the ask; a send with only pins is allowed, as D704's).
   const points = taskId ? (A.previewPoints.get(taskId) ?? []) : [];
@@ -2723,8 +2725,9 @@ export function Composer({ taskId }: { taskId?: string }) {
           <Btn kind="secondary" size="sm" label={t("composer.undrop")} onClick={() => A.taskAction(taskId!, "reopen")} />
         </div>
       )}
-      {task && !gone && <HeldChips task={task} busy={busy} steers={steers} agent={agent} />}
-      {!gone && <ComposerBox
+      {task && lent && <TerminalBar task={task} />}
+      {task && !gone && !lent && <HeldChips task={task} busy={busy} steers={steers} agent={agent} />}
+      {!gone && !lent && <ComposerBox
         id={taskId ? (focused ? "composer-task" : `composer-task-${taskId}`) : "composer"}
         // #295: the / list reads on the task's agent and computer; a /switch changes the key at once.
         mentions={{ where, task: !!taskId, ...(task ? { harness: agent, device: keyDeviceOf(task.card?.place) } : {}) }}
@@ -3515,6 +3518,7 @@ function FolderChangesView({ task }: { task: Task }) {
 /** Where a task stands in a word: the head's tag. */
 const stateWordOf = (task: Task): string => {
   const a = attention(task);
+  if (task.card?.terminal) return t("term.state"); // D1161
   // Waiting on you with nothing to answer: its turn (D152).
   if (a === "needs_you" && !A.S.pendingDecision(task.id)) return t("task.your.turn");
   return (a === "blocked" && backWords(A.S.waiterFor(task.id))) || (isGoing(task) ? t("going.state") : tagLabel(a));

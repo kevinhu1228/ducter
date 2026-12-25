@@ -236,6 +236,12 @@ func (a *App) taskMenuItems(c *ui.Context, m *ui.Menu, task *store.Task, tab fun
 		a.standItems(c, m, task, tab == nil)
 		sep = true
 	}
+	if a.canTerminal(task) {
+		if m.Item(a.L.T("term.go")).Chosen() {
+			a.terminalAsk = task.ID
+		}
+		sep = true
+	}
 	if tab != nil {
 		if sep {
 			m.Separator()
@@ -328,7 +334,9 @@ func (a *App) taskStanding(c *ui.Context, task *store.Task) {
 	t := a.T
 	att := task.Attention()
 	state := a.tagLabel(att) // D542: D525's native register (进行中, 等待中, 已完成, 没完成)
-	if a.yourTurn(task) {
+	if task.Card != nil && task.Card.Terminal != nil {
+		state = a.L.T("term.state") // D1161
+	} else if a.yourTurn(task) {
 		state = a.L.T("task.your.turn")
 	} else if stillGoing(task) {
 		state = a.L.T("going.state") // D1099
@@ -717,6 +725,10 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 	}
 	if task.Attention() == protocol.Dropped {
 		a.droppedBar(c, task) // D1092 (4)
+		return
+	}
+	if a.terminalShown(task) {
+		a.terminalBar(c, task) // D1161
 		return
 	}
 	draft := a.taskDrafts[task.ID]

@@ -47,7 +47,7 @@ export function sessionLook(dataDir: string, a: LookAsk, o: { reader?: LocalAgen
   if (!(LOCAL_AGENTS as readonly string[]).includes(a.agent)) throw new Error(`unknown agent ${a.agent}`);
   const agent = a.agent as LocalAgent;
   const env = accountEnv(dataDir, agent, a.account);
-  const reader = o.reader && !Object.keys(env).length ? o.reader : createLocalAgents({ home: o.home ?? process.env.DUCTER_OUTSIDE_HOME ?? homedir(), env: { ...process.env, ...env } });
+  const reader = o.reader && !Object.keys(env).length ? o.reader : createLocalAgents({ home: o.home ?? process.env.DUCTER_OUTSIDE_HOME ?? homedir(), env: { ...(o.home || process.env.DUCTER_OUTSIDE_HOME ? {} : process.env), ...env } });
   const s = reader.summary(agent, a.id);
   const open = reader.openNow(agent, a.id);
   const written = s ? Date.parse(s.updatedAt) : NaN;

@@ -469,6 +469,9 @@ func (a *App) block(c *ui.Context, task *store.Task, b *Block) {
 			// D282: who does it changed inside the task: one hairline, its time apart (D291).
 			a.dividerTip(c, a.switchLine(task, b), clock(a.tsOf(task, b.Seq)), "")
 			return
+		case "terminal":
+			a.divider(c, a.L.T("term.note")) // D1161
+			return
 		case "earlier":
 			// D299: an outside session's earlier turns follow (11月12日在 Claude Code 里开始的).
 			a.divider(c, a.earlierLine(b))

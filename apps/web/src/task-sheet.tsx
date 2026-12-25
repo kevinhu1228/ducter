@@ -11,6 +11,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { pinTask, setGoing, taskPinned } from "./going.tsx";
+import { canTerminal } from "./in-terminal.tsx";
 import { takeOut } from "./desk.tsx";
 import { groupOfTask } from "./sidebar.tsx";
 import { Btn, Chev } from "./controls.tsx";
@@ -190,6 +191,11 @@ function TaskSheet({ task, canSwitch, onClose }: { task: Task; canSwitch: boolea
           <button class="ts-row" onClick={then(() => A.openSwitch(task.id))}>
             <span>{t("who.switch")}</span>
             <Chev />
+          </button>
+        )}
+        {canTerminal(task) && (
+          <button class="ts-row" onClick={then(() => A.askTerminal(task.id))}>
+            <span>{t("term.go")}</span>
           </button>
         )}
         {/* D1099: the same two as every task menu's. */}

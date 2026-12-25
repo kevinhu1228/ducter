@@ -58,6 +58,8 @@ var sharedControls = map[string]bool{
 	"workHead": true, "stepLine": true, "stepLineEnd": true, "stepChip": true, "fileChip": true,
 	// D677: the work's head with its counts; what Ducter told a task as one line; a restatement folded (taskresult.go)
 	"workHeadFacts": true, "relayLine": true, "againLine": true,
+	// D1160: the note under quoted lines: its words at rest open the field (linequotes.go)
+	"lineNote": true,
 	// D519: the one composer and its send, the section head, the tag, the time column, a menu's opener
 	"composerBox": true, "sendButton": true, "secHead": true, "tag": true, "timeCol": true, "menuOpener": true,
 	// D533: a rule row edited in place, a line of words, a number with its unit

@@ -985,6 +985,12 @@ function BlockView({ task, b, live, took, times, last }: { task: Task; b: Block;
           </div>
         );
       // D299: a session from outside Ducter: its earlier turns follow (在 Claude Code 里开始的，11月12日).
+      if (b.say === "terminal")
+        return (
+          <div class="tx-divider" role="separator">
+            <span>{t("term.note")}</span>
+          </div>
+        );
       if (b.say === "earlier")
         return (
           <div class="tx-divider earlier" role="separator">

@@ -364,6 +364,10 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 	if r["kind"] == "turn_ended" && r["outcome"] == "failed" && (r["failure"] == "quota" || r["failure"] == "rate_limited") {
 		return Block{}, false
 	}
+	// D1161: what was said while the person had it in their own terminal follows.
+	if obj("terminal") != nil {
+		return Block{Say: "terminal"}, true
+	}
 	// D299: a session the person ran outside Ducter: its earlier turns follow.
 	if out := obj("outside"); out != nil {
 		name := ""

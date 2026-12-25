@@ -139,7 +139,7 @@ func TestLineQuotesInTheDiff(t *testing.T) {
 	if qs[0].gone != true || qs[1].gone {
 		t.Fatalf("changed: %v %v", qs[0].gone, qs[1].gone)
 	}
-	if !tt.HasText(app.L.T("lines.changed", "total.ts:7–8")) {
+	if !hasText(tt, app.L.T("lines.changed", "total.ts:7–8")) {
 		t.Errorf("a changed place says nothing: %q", texts(tt))
 	}
 	*sent = nil
@@ -152,7 +152,7 @@ func TestLineQuotesInTheDiff(t *testing.T) {
 		t.Fatalf("send %+v", s)
 	}
 	step()
-	if len(app.lineQuotesOf("t_tea")) != 0 || !tt.HasText("total.ts:11") {
+	if len(app.lineQuotesOf("t_tea")) != 0 || !hasText(tt, "total.ts:11") {
 		t.Error("the sent bubble shows its lines, and the composer lets them go")
 	}
 }

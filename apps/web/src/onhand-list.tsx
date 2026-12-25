@@ -186,7 +186,7 @@ export function taskMatches(task: Task, f: TaskFilter, now = Date.now()): boolea
 const RANK: Record<RowSign, number> = { needs: 0, failed: 1, stopped: 2, working: 3, going: 4, waiting: 5, rounds: 6, new: 7, done: 8 };
 
 /** A row's state in words; one still going says its round is done, never the whole. */
-const stateWords = (x: Task) => (isGoing(x) && truthState(x) === "done" ? t("going.state") : t(`onhand.state.${truthState(x)}`));
+const stateWords = (x: Task) => x.card?.terminal ? t("term.state") : (isGoing(x) && truthState(x) === "done" ? t("going.state") : t(`onhand.state.${truthState(x)}`));
 
 /** The rows the list draws: the filter, Find's words, then the order chosen. */
 export function listRows(tasks: Task[], f: TaskFilter, sort: TaskSort, q = "", now = Date.now()): Task[] {

@@ -577,7 +577,11 @@ type App struct {
 	Editors    []Editor
 	Terminals  []Editor
 	OpenFolder func(with, path string) error
-	openFailed string
+	// OpenCommand (D1161) opens this Mac's Terminal on one line, by the person's own tap.
+	OpenCommand func(line string) error
+	terminalAsk string // the task whose 在你的终端里接着做 / Continue in your terminal is asked
+	copiedAt    time.Time
+	openFailed  string
 	// D220: 工作副本 / Working copy: its panel open, and when its path was copied.
 	infoOpen   bool
 	infoTask   string
@@ -1488,6 +1492,10 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	if f.T == "sidebar_result" || f.T == "task_group_result" {
 		a.aheadAnswered(f.ClientID, f.OK) // D1036: settles the change it names
 		a.aheadShow()
+		return
+	}
+	if f.T == "task_terminal" {
+		a.terminalAnswered(f)
 		return
 	}
 	a.S.Apply(f)

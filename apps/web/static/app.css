@@ -19064,6 +19064,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
   flex-wrap: wrap;
   gap: 6px;
   padding: 10px 8px 2px;
+  align-items: center;
 }
 .point-chips .ref-chip { padding-right: 4px; }
 .point-chips .point-n {
@@ -30637,3 +30638,33 @@ button.tr-main { width: 100%; border: 0; background: none; font: inherit; text-a
 .ar-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); min-height: 40px; font-size: var(--sm); color: var(--ink-soft); }
 .ar-follow .bad { color: var(--failed-ink); font-weight: 600; }
 .ar-follow .acts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+
+/* D1161: a task in the person's own terminal: said where its words would go. */
+.term-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  font-size: var(--sm);
+  line-height: 1.5;
+}
+.term-bar b { color: var(--ink); font-size: var(--md); line-height: 1.4; }
+.term-bar p { margin: 0; text-wrap: pretty; }
+.term-line {
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rim);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--xs);
+  word-break: break-all;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.term-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.term-acts:empty { display: none; }
+.term-line span { white-space: nowrap; }
