@@ -914,7 +914,7 @@ export interface Bodies {
    * when either changes. queued: it is in GitHub's merge queue, put there once. stopped: it can't any
    * more (`refusal`), or the person took it back.
    */
-  pr_merge: { taskId: string; pr: string; state: "waiting" | "merged" | "stopped"; at: string; since?: string; head?: string; base?: string; queued?: true; ref?: string; refusal?: import("./refusals.ts").Refusal };
+  pr_merge: { taskId: string; pr: string; state: "waiting" | "merged" | "stopped"; at: string; since?: string; head?: string; base?: string; queued?: true; ours?: true; updating?: true; ref?: string; refusal?: import("./refusals.ts").Refusal };
   owned_news: { taskId: string; pr: string; news: string[]; seen: OwnedSeen; /** D680 (D677): what was told, as facts the clients word (never read from `news`). */ facts?: OwnedFact[] };
   // D341: a task bound to one outside to-do (item null: unbound). by: who bound it (the person in
   // New task, the partner when it took one, or a standing go).

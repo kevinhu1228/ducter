@@ -14,6 +14,7 @@ import { tidyScratch } from "./scratch-tidy.ts";
 import { createSessionHost, type SessionHostOptions } from "./session-host.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type MergeOptions, type PrOptions } from "./integrate.ts";
 import { wbErrorOf, wbHost, type WbCall, type WbFetch } from "./workbench.ts";
+import { workerLimit } from "./long-git.ts";
 import { pushFromClone } from "./clone-push.ts";
 import { expandHome, planMove, planPlace, provisionPlace, withOwnCopy } from "./places.ts";
 import { branchRules } from "./branch-name.ts";
@@ -129,14 +130,14 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     // instead of sending a file of any size.
     shownAhead: async (a: { path?: unknown; cwd?: unknown; taskId?: unknown; have?: unknown; gz?: unknown; max?: unknown }) =>
       shownAnswer(readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? ""), max: Number(a.max) || 0 }, { dataDir: o.dataDir }), a),
-    merge: (a) => mergeTaskBranch(a.place, { gh: o.gh, ...(a.how && typeof a.how === "object" ? (a.how as MergeOptions) : {}) }),
+    merge: (a) => mergeTaskBranch(a.place, { gh: o.gh, ...(a.how && typeof a.how === "object" ? (a.how as MergeOptions) : {}), limit: workerLimit() }),
     // D1159: the person's Merge on a task's PR, with this computer's gh when the home has no sign-in.
-    prMerge: async (a: { pr?: unknown; how?: unknown; head?: unknown; base?: unknown; queued?: unknown; asked?: unknown }) => {
+    prMerge: async (a: { pr?: unknown; how?: unknown; head?: unknown; base?: unknown; queued?: unknown; ours?: unknown; updating?: unknown; asked?: unknown }) => {
       const how = MERGE_HOWS.find((h) => h === a.how);
       const it = { pr: String(a.pr ?? ""), on: true };
       merging.add(it);
       try {
-        return await mergePr({ pr: it.pr, ...(how ? { how } : {}), ...(typeof a.head === "string" ? { head: a.head } : {}), ...(typeof a.base === "string" ? { base: a.base } : {}), ...(a.queued === true ? { queued: true } : {}), ...(a.asked === true ? { asked: true } : {}) }, o.ghRun ? { run: o.ghRun } : {}, () => it.on);
+        return await mergePr({ pr: it.pr, ...(how ? { how } : {}), ...(typeof a.head === "string" ? { head: a.head } : {}), ...(typeof a.base === "string" ? { base: a.base } : {}), ...(a.queued === true ? { queued: true } : {}), ...(a.ours === true ? { ours: true } : {}), ...(a.updating === true ? { updating: true } : {}), ...(a.asked === true ? { asked: true } : {}) }, o.ghRun ? { run: o.ghRun } : {}, () => it.on);
       } finally {
         merging.delete(it);
       }
@@ -147,12 +148,12 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       return a.queued === true ? ((await dequeuePr(String(a.pr ?? ""), o.ghRun ? { run: o.ghRun } : {})) ?? null) : null;
     },
     // D157: a repo task leaving this computer pushes its branch first (E3).
-    push: (a) => pushForMove(a.place, { open: a.open === true }),
+    push: (a) => pushForMove(a.place, { open: a.open === true, limit: workerLimit() }),
     // D1146: a task's conversation and unfinished work, leaving here or coming here.
     carry: (a) => carry(a.act, a.args ?? {}),
     // #371: a task moving here reads its branch on origin from here (its old computer couldn't push).
     remoteBranch: (a) => remoteBranchAt(a.place, String(a.branch ?? "")),
-    openPr: (a) => openDraftPr(a.place, { gh: o.gh, ...(a.pr && typeof a.pr === "object" ? (a.pr as PrOptions) : {}) }),
+    openPr: (a) => openDraftPr(a.place, { gh: o.gh, ...(a.pr && typeof a.pr === "object" ? (a.pr as PrOptions) : {}), limit: workerLimit() }),
     // D939: on the person's Go, the task's own clone in its scratch folder here, checked here
     // (clone-push.ts); a branch already on GitHub at its commit is only given its PR.
     clonePush: async (a: { taskId?: unknown; dir?: unknown; branch?: unknown; pr?: unknown }) => {

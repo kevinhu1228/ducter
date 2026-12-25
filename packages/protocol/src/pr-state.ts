@@ -77,6 +77,12 @@ export function prSaid(p: Pick<TaskPR, "state" | "standing" | "letGo">): PrSaid 
   return { phase: "ready", by: names(st.approvedBy), ...checks, ...draft, ...head };
 }
 
+/** D1159: merged by the person's tap, into another branch than the one they tapped it for: said for good. */
+export const mergedElsewhere = (p: Pick<TaskPR, "merge">): boolean => p.merge?.state === "stopped" && p.merge.refusal.code === "pr_merged_elsewhere";
+
+/** The branch it was merged into: `base`, unless it went somewhere else. */
+export const mergedInto = (p: TaskPR | undefined, base: string): string => (p?.merge?.state === "stopped" && mergedElsewhere(p) ? String(p.merge.refusal.facts?.base ?? base) : base);
+
 /** What a stop's cause looks like in a later look: still so, over, or not said. */
 const CAUSE: Record<string, (st: OwnedStanding) => boolean | undefined> = {
   pr_failing: (st) => (st.checks ? st.checks.failed.length > 0 : undefined),

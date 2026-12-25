@@ -87,7 +87,7 @@ import { PhoneMore, ShareButton, taskPr } from "./task-sheet.tsx";
 import { isGoing } from "./going.tsx";
 import { TaskMenu } from "./task-menu.tsx";
 import { barKey, headPrs, headVerb, PrChip, TaskHeadActs, TaskVerb, useBarTight } from "./task-head.tsx";
-import { prSaid } from "@ducter/protocol/src/pr-state.ts";
+import { mergedElsewhere, prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { NARROW, SETTINGS_PAGE, usePhone, useRoomy } from "./wide.ts";
 import { prNumber } from "./task-words.ts";
 
@@ -1199,7 +1199,7 @@ export function ResultActions({ task, inTask }: { task: Task; inTask?: boolean }
         </span>
       ) : (
         <>
-          {offer.pr && <Btn kind="secondary" label={t(h && prSaid(h.pr).draft ? "info.pr.draft" : "info.pr.open")} about={title(task)} onClick={() => window.open(offer.pr, "_blank", "noopener")} />}
+          {offer.pr && !(h && mergedElsewhere(h.pr)) && <Btn kind="secondary" label={t(h && prSaid(h.pr).draft ? "info.pr.draft" : "info.pr.open")} about={title(task)} onClick={() => window.open(offer.pr, "_blank", "noopener")} />}
           {offer.draft && <Btn kind="secondary" label={t("result.pr")} about={title(task)} onClick={() => A.taskAction(task.id, "open_pr")} />}
           {h ? <MergePrBtn task={task} /> : offer.merge && <Btn kind="primary" label={t("result.merge", base)} about={title(task)} onClick={() => A.taskAction(task.id, "merge")} />}
         </>

@@ -14,7 +14,7 @@ import { attention, canIntegrate, finished, noRemote, placeOf, title, type Task 
 import { MergeLines, MergePrBtn } from "./refusal.tsx";
 import { computerName, taskWhere } from "./where.ts";
 import { benchable, dataOf, openBenchAt } from "./workbench.tsx";
-import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
+import { mergedInto, prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
 
 const t = (k: string, ...a: unknown[]) => A.L.t(k, ...a);
 
@@ -202,7 +202,7 @@ export function InfoContent({ task, onClose }: { task: Task; onClose: () => void
           {task.acting ? (
             <span class="small">{t(`result.acting.${task.acting}`, base)}</span>
           ) : prMerged ? (
-            <span class="small done-ink">{t("result.merged", base)}</span>
+            <span class="small done-ink">{t("result.merged", mergedInto(livePr, base))}</span>
           ) : (
             <>
               {prLink ? (

@@ -157,16 +157,21 @@ their words and gain ways.
   isn't resolved. Refused, or stopped by a hook, the index is put back as it was found.
 - **Only the task's own branch, between its turns.** HEAD on another branch or on none is refused. So is a
   task in the middle of a turn, also one that waits on a question inside it; a turn asked for meanwhile
-  starts when the commit is done.
+  starts when the commit is done, unless the task was put down meanwhile.
+- **It never waits for ever** (`long-git.ts`). A commit, a merge and a push run the repository's hooks, a
+  signature and the network, so each has ten minutes here, and a whole tap on a worker four (its answer
+  has five). Past that everything it started is stopped, the index or the merge is taken back, and only
+  then can the task go on. git and gh have no terminal to ask on. A hook that hangs once the commit or the
+  merge is made doesn't undo it. A signature that didn't work is said as that.
 
 Open draft PR then joins what GitHub's branch has that this copy doesn't, pushes and opens it. Commits the
 task had and rewrote away are never joined back: that is refused. Merge into {base} merges into the
-person's checkout beside their other edits (never with git's autostash), or moves {base} without touching
+person's checkout beside their other edits (never with git's autostash, in a git old or new), or moves {base} without touching
 their files while they are on another branch. The two commits are looked up once and used throughout, so
 a {base} that moves meanwhile is worked out again, never overwritten. It refuses when both sides changed
 the same lines, when an edit of theirs would be overwritten, while a merge or rebase is under way there
-(also one that rebases {base} in another working copy), and while another task works in that checkout. No
-push is ever forced.
+(also one that rebases {base} in another working copy), and while another task works in that checkout or a
+folder of it. No push is ever forced, and one that names a submodule commit no remote has is refused.
 
 ## Merging a PR (D1159)
 
@@ -190,12 +195,18 @@ home's `gh`, else with the `gh` of the computer the task works on (`prMerge`).
 - **Only the person's tap starts one,** and it covers what they saw: the client sends the PR, its head
   commit and its base, and a wait keeps all three and ends when one changes. `--match-head-commit`
   always. The one new head accepted is GitHub's own merge of the base into that commit, asked for at
-  that commit, its second parent checked to be on the base.
+  that commit, its second parent checked to be on the base; the wait remembers it asked, so one GitHub
+  shows late is still accepted.
+- **Pointed at another base in the moment it merged.** GitHub checks the commit as it merges, never the
+  base. The base is read back: when it isn't the one tapped, the task says so for good (`pr_merged_elsewhere`),
+  the partner hears the same, and it isn't written down as the person's merge.
 - **Ducter does the waiting.** GitHub's auto-merge is never turned on: it would take commits pushed later.
   The cost: nobody looks while Ducter is off, and the wait goes on when it is back.
 - **不等了 / Stop waiting is Ducter's own word:** written down before GitHub is asked anything, so it can't
   fail, and read again right before a merge. A PR in the merge queue is taken out after that; when
-  that doesn't go, the task says it is still there.
+  that doesn't go, the task says it is still there. Only what Ducter put in the queue is taken out; a
+  place somebody else gave it stays, and the task says it may still merge. Two tasks can carry one PR:
+  the last to tap holds the wait, and Stop on either ends it.
 - **A passing error isn't an end.** "Base branch was modified" and a server error are tried again. A merge
   GitHub took that couldn't be read back says so, and the next look finds it.
 - **Never `--admin`.** What GitHub's rules don't allow is refused as theirs.

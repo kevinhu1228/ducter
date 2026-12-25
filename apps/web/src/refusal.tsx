@@ -3,7 +3,7 @@
 // each way as a button that does it. One line for every place: the result, the working copy, the
 // workbench. The Mac's twin is views/refusal.go.
 import { refusalAsk, refusalSaid, waysOf, type Refusal, type RefusalWay } from "@ducter/protocol/src/refusals.ts";
-import { prOf, prSaid, type TaskPR } from "@ducter/protocol/src/pr-state.ts";
+import { mergedElsewhere, prOf, prSaid, type TaskPR } from "@ducter/protocol/src/pr-state.ts";
 import { A } from "./app.ts";
 import { Btn } from "./controls.tsx";
 import { attention, finished, noRemote, title, type Task } from "./store.ts";
@@ -119,7 +119,9 @@ export function PrNext({ task }: { task: Task }) {
 /** A merge the person asked for that waits, with the way back; and what stopped the last try. */
 export function MergeLines({ task }: { task: Task }) {
   if (task.acting) return null;
-  const merge = openPrOf(task)?.merge;
+  // An open PR's, or that the merge of this one went into another branch.
+  const pr = prOf(task.card?.prs);
+  const merge = openPrOf(task)?.merge ?? (pr && mergedElsewhere(pr) ? pr.merge : undefined);
   const a = task.acted;
   const no = a && !a.ok && (a.action === "merge" || a.action === "open_pr" || a.action === "merge_pr") ? a : undefined;
   return (

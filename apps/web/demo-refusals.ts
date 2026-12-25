@@ -57,6 +57,8 @@ looked("t_checks", "11070", { approvedBy: ["hawkingrei"], checks: { total: 10, p
 await finished("t_stopped", w("graph_error_response 的测试偶发失败 #8826", "graph_error_response tests fail now and then #8826"), "graph-error-response-tests", w("共享的错误响应每个进程只初始化一次；开了 PR #10847。", "The shared error response is initialised once per process. Opened PR #10847."), "10847");
 looked("t_stopped", "10847", { approvedBy: ["hawkingrei"], checks: { total: 10, passed: 9, failed: ["mem-bazel"], pending: [] }, merge: "blocked" });
 merge("t_stopped", "10847", { state: "stopped", since: iso(-90), head: HEAD, refusal: { code: "pr_failing", facts: { pr: "#10847", checks: ["mem-bazel"] }, ways: [{ do: "ask" }, { do: "open", url: `https://github.com/${REPO}/pull/10847/checks` }] } });
+await finished("t_elsewhere", w("安装页写清楚需要哪个 Bun", "The install page says which Bun it needs"), "install-page-bun", w("安装页写了需要的版本；开了 PR #11081。", "The install page names the version. Opened PR #11081."), "11081");
+merge("t_elsewhere", "11081", { state: "merged", ref: HEAD, refusal: { code: "pr_merged_elsewhere", facts: { pr: "#11081", base: "release", saw: "main" }, ways: [{ do: "open", url: `https://github.com/${REPO}/pull/11081` }] } });
 
 console.log(`[demo] D1159 refusals (${zh ? "zh" : "en"}) at http://127.0.0.1:${core.port}/app (data: ${dataDir})`);
 process.on("SIGINT", async () => {

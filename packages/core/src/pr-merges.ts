@@ -9,10 +9,11 @@
 // read again right before a merge. A wait lives in the Log (`pr_merge`), so a restart keeps it.
 import type { Bodies, LogEvent } from "@ducter/protocol";
 import type { LogStore, WorkerLink } from "@ducter/protocol/src/internal.ts";
-import { dequeuePr, mergePr, type GhHere, type MergeAsk, type PrMerged } from "@ducter/protocol/src/pr-merge.ts";
+import { dequeuePr, mergePr, type GhHere, type MergeAsk, type MergeOn, type PrMerged } from "@ducter/protocol/src/pr-merge.ts";
 import { prOf } from "@ducter/protocol/src/pr-state.ts";
 import { MERGE_HOWS, refuse, saidThere, type Refusal } from "@ducter/protocol/src/refusals.ts";
 import type { Clock } from "./clock.ts";
+import { BODY_NOTE_PREFIX } from "./loadout.ts";
 import type { CoreRegistry } from "./registry.ts";
 
 export const MERGE_LOOK_MS = 60_000;
@@ -26,7 +27,9 @@ const PASSING = new Set(["github_unreachable", "pr_unread", "pr_unsure", "pr_unr
 const MAYBE = new Set(["pr_unread_after", "pr_lost"]);
 
 type Body = Bodies["pr_merge"];
-interface Wait { taskId: string; pr: string; since: string; head: string; base: string; queued?: true; blind: number; asked?: boolean }
+interface Wait extends MergeOn { taskId: string; pr: string; since: string; head: string; base: string; blind: number; asked?: boolean }
+/** How far a merge got, of whatever holds it. */
+const onOf = (x: MergeOn): MergeOn => ({ ...(x.queued ? { queued: true } : {}), ...(x.ours ? { ours: true } : {}), ...(x.updating ? { updating: true } : {}) });
 
 export interface PrMerges {
   act(taskId: string, a: { pr?: string; how?: string; head?: string; base?: string }): Promise<PrMerged>;
@@ -44,13 +47,16 @@ export function createPrMerges(o: { log: LogStore; tasks: CoreRegistry; clock: C
   const turns = new Map<string, Promise<unknown>>();
   /** How many times Stop waiting was tapped on a PR: a tap from before it merges nothing. */
   const stops = new Map<string, number>();
+  /** The task whose tap is under way on a PR. */
+  const trying = new Map<string, string>();
   const iso = () => new Date(clock.now()).toISOString();
   let stopped = false;
   let timer: unknown;
 
   const take = (b: Body) => {
-    if (b.state === "waiting" && b.head && b.base) waits.set(b.pr, { taskId: b.taskId, pr: b.pr, since: b.since ?? b.at, head: b.head, base: b.base, ...(b.queued ? { queued: true as const } : {}), blind: 0 });
-    else waits.delete(b.pr);
+    if (b.state === "waiting" && b.head && b.base) waits.set(b.pr, { taskId: b.taskId, pr: b.pr, since: b.since ?? b.at, head: b.head, base: b.base, ...onOf(b), blind: 0 });
+    // A PR another task carries too: its stop, or its last line taken away, isn't the end of this one's wait.
+    else if (b.state === "merged" || waits.get(b.pr)?.taskId === b.taskId) waits.delete(b.pr);
     if (b.state === "stopped" && b.queued) leaving.set(b.pr, b);
     else leaving.delete(b.pr);
   };
@@ -64,9 +70,13 @@ export function createPrMerges(o: { log: LogStore; tasks: CoreRegistry; clock: C
   };
   /** The partner and every client know what became of the tap, as they do of a local merge. */
   const merged = (taskId: string, pr: string, r: PrMerged) => {
-    note({ taskId, pr, state: "merged", ref: r.ref! });
+    takeOver(pr, taskId);
+    note({ taskId, pr, state: "merged", ref: r.ref!, ...(r.refusal ? { refusal: r.refusal } : {}) });
+    // It went into another branch than the one tapped: the partner hears just that (a note no client
+    // draws, as loadout.ts's are), never a merge of the person's.
+    if (r.refusal) log.append({ stream: "channel", origin: "user", kind: "job_status", body: { jobId: `${BODY_NOTE_PREFIX}${taskId}_merged_elsewhere`, taskId, state: "done", text: `the user tapped Merge on this task's PR; ${r.message} (${r.ref!.slice(0, 7)}) The task's page tells them.` } });
     // Merged by somebody else, or at another commit: never told as the person's own merge.
-    if (!r.elsewhere) log.append({ stream: "channel", origin: "user", kind: "job_status", body: { jobId: `act_${taskId}_merge`, taskId, state: "done", text: `the user merged this task's PR ${pr} on GitHub (${r.ref!.slice(0, 7)})`, act: "merge", ref: r.ref! } });
+    else if (!r.elsewhere) log.append({ stream: "channel", origin: "user", kind: "job_status", body: { jobId: `act_${taskId}_merge`, taskId, state: "done", text: `the user merged this task's PR ${pr} on GitHub (${r.ref!.slice(0, 7)})`, act: "merge", ref: r.ref! } });
     o.onMerged?.();
   };
   /** The task's own computer, when it is another one. */
@@ -103,14 +113,23 @@ export function createPrMerges(o: { log: LogStore; tasks: CoreRegistry; clock: C
     const { at: _, queued: __, ...was } = b;
     note({ ...was, ...(r?.refusal ? { refusal: r.refusal } : {}) });
   }
-  const leave = (pr: string) => void takeOut(pr).catch((err) => console.warn(`[merge] ${pr}: ${(err as Error).message}`));
+  // In the PR's own turn: a tap on Merge again right after comes once it is out.
+  const leave = (pr: string) => void alone(pr, () => takeOut(pr)).catch((err) => console.warn(`[merge] ${pr}: ${(err as Error).message}`));
 
   /** The end of a wait, or of a tap Stop waiting came after: written down first. */
-  const end = (w: Pick<Wait, "taskId" | "pr" | "head" | "base" | "queued">, refusal?: Refusal) => {
+  const end = (w: Pick<Wait, "taskId" | "pr" | "head" | "base"> & MergeOn, refusal?: Refusal) => {
+    // Only what Ducter put in the queue is taken out of it; a place somebody else gave it stays.
+    const out = !!w.queued && !!w.ours;
+    if (w.queued && !out) refusal ??= refuse("pr_others_queue", { pr: w.pr }, [{ do: "open", url: `https://github.com/${w.pr.replace("#", "/pull/")}` }]).refusal;
     // Where it stood when it stopped: the commit its words are about, when they name one.
     const at = refusal?.ways?.find((x) => x.head);
-    note({ taskId: w.taskId, pr: w.pr, state: "stopped", head: at?.head ?? w.head, base: at?.base ?? w.base, ...(refusal ? { refusal } : {}), ...(w.queued ? { queued: true as const } : {}) });
-    if (w.queued) leave(w.pr);
+    note({ taskId: w.taskId, pr: w.pr, state: "stopped", head: at?.head ?? w.head, base: at?.base ?? w.base, ...(refusal ? { refusal } : {}), ...(out ? { queued: true as const } : {}) });
+    if (out) leave(w.pr);
+  };
+  /** This task's tap takes the wait over from another that carries the same PR: that one's is over. */
+  const takeOver = (pr: string, taskId: string) => {
+    const w = waits.get(pr);
+    if (w && w.taskId !== taskId) note({ taskId: w.taskId, pr, state: "stopped" });
   };
 
   /** `fn` alone on this PR, after whatever is under way on it. */
@@ -132,12 +151,13 @@ export function createPrMerges(o: { log: LogStore; tasks: CoreRegistry; clock: C
     const card = tasks.get(taskId);
     const pr = asked ?? [...waits.values()].find((w) => w.taskId === taskId)?.pr ?? prOf(card?.prs)?.pr;
     const w = pr ? waits.get(pr) : undefined;
-    if (!pr || (w ? w.taskId !== taskId : !card?.prs?.some((p) => p.pr === pr))) return refuse("pr_none");
+    // Two tasks may carry one PR: Stop on either ends the wait, whichever holds it.
+    if (!pr || (w?.taskId !== taskId && !card?.prs?.some((p) => p.pr === pr))) return refuse("pr_none");
     stops.set(pr, (stops.get(pr) ?? 0) + 1);
     if (w) end(w);
     // A merge under way on the task's computer looks at its own word before it merges.
-    const link = linkOf(taskId)?.link;
-    if (link?.online()) void link.call("prMergeStop", { pr }, 60_000).catch(() => {});
+    for (const link of new Set([taskId, w?.taskId ?? taskId, trying.get(pr) ?? taskId].map((id) => linkOf(id)?.link)))
+      if (link?.online()) void link.call("prMergeStop", { pr }, 60_000).catch(() => {});
     return { ok: true, message: `Ducter no longer waits to merge ${pr}.` };
   }
 
@@ -154,12 +174,17 @@ export function createPrMerges(o: { log: LogStore; tasks: CoreRegistry; clock: C
       // Why the last one stopped is over: this tap says its own.
       if (tasks.get(taskId)?.prs?.find((p) => p.pr === pr)?.merge?.state === "stopped") note({ taskId, pr, state: "stopped" });
       if (!still()) return { ok: true, stopped: true, message: `Ducter no longer waits to merge ${pr}.` };
-      const r = await run(taskId, { pr, ...(how ? { how } : {}), ...(a.head && a.base ? { head: a.head, base: a.base } : {}) }, still);
-      if (r.ok && r.ref) merged(taskId, pr, r);
-      else if (r.ok && r.waiting && still()) note({ taskId, pr, state: "waiting", since: iso(), ...r.waiting });
-      else if (r.ok && r.waiting) {
+      // Tapped again in the queue: whose doing that was is known from the wait.
+      const had = waits.get(pr);
+      trying.set(pr, taskId);
+      const r = await run(taskId, { pr, ...(how ? { how } : {}), ...(a.head && a.base ? { head: a.head, base: a.base } : {}), ...(had?.ours ? { ours: true } : {}) }, still).finally(() => trying.delete(pr));
+      if (r.ref) merged(taskId, pr, r);
+      else if (r.ok && r.waiting && still()) {
+        takeOver(pr, taskId);
+        note({ taskId, pr, state: "waiting", since: iso(), ...r.waiting });
+      } else if (r.ok && r.waiting) {
         // Stopped while GitHub was putting it in the queue: taken out again.
-        if (r.waiting.queued) end({ taskId, pr, ...r.waiting });
+        if (r.waiting.ours) end({ taskId, pr, ...r.waiting });
         return { ok: true, stopped: true, message: `Ducter no longer waits to merge ${pr}.` };
       }
       return r;
@@ -175,18 +200,18 @@ export function createPrMerges(o: { log: LogStore; tasks: CoreRegistry; clock: C
     };
     if (over()) return end(w);
     if (clock.now() - Date.parse(w.since) > MERGE_WAIT_DAYS * 86_400_000) return end(w, refuse("pr_waited", { pr: w.pr, days: MERGE_WAIT_DAYS }, [{ do: "act", action: "merge_pr", how: "when_ready", head: w.head, base: w.base }]).refusal);
-    const r = await run(w.taskId, { pr: w.pr, how: "when_ready", head: w.head, base: w.base, ...(w.queued ? { queued: true } : {}), ...(w.asked ? { asked: true } : {}) }, () => !stopped && there() && !over());
+    const r = await run(w.taskId, { pr: w.pr, how: "when_ready", head: w.head, base: w.base, ...onOf(w), ...(w.asked ? { asked: true } : {}) }, () => !stopped && there() && !over());
     if (stopped) return;
-    if (r.ok && r.ref) return merged(w.taskId, w.pr, r);
+    if (r.ref) return merged(w.taskId, w.pr, r);
     if (!there()) {
       // Stopped while GitHub was putting it in the queue: taken out again.
-      if (r.waiting?.queued && !waits.has(w.pr) && !w.queued) end({ ...w, queued: true });
+      if (r.waiting?.ours && !waits.has(w.pr) && !w.queued) end({ ...w, queued: true, ours: true });
       return;
     }
     if (r.ok && r.waiting) {
       w.blind = 0;
       w.asked = false;
-      if (r.waiting.head !== w.head || !!r.waiting.queued !== !!w.queued) note({ taskId: w.taskId, pr: w.pr, state: "waiting", since: w.since, ...r.waiting });
+      if (r.waiting.head !== w.head || JSON.stringify(onOf(r.waiting)) !== JSON.stringify(onOf(w))) note({ taskId: w.taskId, pr: w.pr, state: "waiting", since: w.since, ...r.waiting });
       return;
     }
     if (r.stopped) return end(w);

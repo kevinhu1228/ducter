@@ -13,6 +13,7 @@ import { FakeClock } from "../../core/src/clock.ts";
 import { createRunner, createWorkerHost, registerTaskTools } from "../src/index.ts";
 import { mergePr } from "@ducter/protocol/src/pr-merge.ts";
 import { mergeTaskBranch, openDraftPr } from "../src/integrate.ts";
+import { LIMITS } from "../src/long-git.ts";
 
 type Res = Extract<ServerFrame, { t: "action_result" }>;
 type Repo = Extract<Place, { kind: "repo" }>;
@@ -20,7 +21,9 @@ type Repo = Extract<Place, { kind: "repo" }>;
 let dir: string;
 let stops: (() => unknown)[] = [];
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), "ducter-refusals-"))));
+const limits = { ...LIMITS };
 afterEach(async () => {
+  Object.assign(LIMITS, limits);
   for (const s of stops.splice(0).reverse()) await s();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -833,5 +836,254 @@ describe("what goes into a commit, and where it goes", () => {
     expect(await pr).toMatchObject({ ok: true });
     expect(sent.filter((x) => x.includes("one more thing"))).toHaveLength(1);
     expect(sent.find((x) => x.includes("one more thing"))).toStartWith("true ");
+  });
+});
+
+// ---------- its second check ----------
+
+describe("a tap that can't be kept waiting for ever, or by the wrong one", () => {
+  const hook = (p: Repo, name: string, text: string) => writeFileSync(join(p.repoPath, ".git/hooks", name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+  const start = async (over: Record<string, any> = {}, wrap?: (run: GhRun, g: ReturnType<typeof gitHub>["g"]) => GhRun) => {
+    const hub = gitHub(over);
+    const clock = new FakeClock(Date.now());
+    const b = await boot(repo(), { clock, homeGh: wrap ? wrap(hub.run, hub.g) : hub.run });
+    seen(b.core, { ...SAW, approvedBy: ["ann"] });
+    const tick = async () => (clock.advance(60_000), await Bun.sleep(60));
+    return { ...b, ...hub, clock, tick };
+  };
+  /** The processes a hook wrote down, still running. */
+  const left = (file: string) =>
+    readFileSync(join(dir, file), "utf8").trim().split("\n").filter((pid) => {
+      try {
+        return process.kill(Number(pid), 0);
+      } catch {
+        return false;
+      }
+    });
+
+  test("a task put down while a message waits for its commit stays down, and hears nothing", async () => {
+    const p = repo();
+    put(p.worktree, "n.txt", "n\n");
+    const sent: string[] = [];
+    const { core, runner, tap } = await boot(p, { gh: ghScript("sleep 1; echo https://github.com/me/repo/pull/7"), harness: { send: (x) => void sent.push(x) } });
+    sent.length = 0;
+    const pr = tap("open_pr");
+    await Bun.sleep(200);
+    const said = runner.send("t1", "one more", undefined, "user").catch(() => {});
+    await Bun.sleep(100);
+    await tap("drop");
+    await Promise.all([pr, said]);
+    await Bun.sleep(100);
+    expect(core.tasks.get("t1")!.attention).toBe("dropped");
+    expect(sent).toEqual([]);
+  });
+
+  test.each(["home", "worker"] as const)("on the %s, a hook that never ends is stopped with all it started; then the message goes", async (on) => {
+    Object.assign(LIMITS, on === "home" ? { home: 1500 } : { worker: 1500 });
+    const p = repo();
+    put(p.worktree, "n.txt", "n\n");
+    sh(p.worktree, "add", "n.txt");
+    put(p.worktree, "n.txt", "n2\n");
+    hook(p, "pre-commit", `sleep 60 & echo $! >> ${join(dir, "pids")}; echo $$ >> ${join(dir, "pids")}; wait`);
+    const sent: string[] = [];
+    const { runner, tap } = await boot(p, { on, gh: ghScript(), harness: { send: (x) => void sent.push(x) } });
+    sent.length = 0;
+    const was = sh(p.worktree, "status", "--porcelain");
+    const pr = tap("open_pr");
+    if (on === "home") {
+      await Bun.sleep(200);
+      await runner.send("t1", "stop and look", undefined, "user");
+      expect(sent).toHaveLength(1);
+    }
+    expect(await pr).toMatchObject({ ok: false, refusal: { code: "commit_too_long", ways: [{ do: "ask" }, { do: "act", action: "open_pr" }] } });
+    expect(left("pids")).toEqual([]);
+    expect(runner.critical()).toEqual([]);
+    expect(sh(p.worktree, "status", "--porcelain")).toBe(was);
+    expect(existsSync(sh(p.worktree, "rev-parse", "--path-format=absolute", "--git-path", "index.lock"))).toBe(false);
+  }, 20_000);
+
+  test("a merge and a push are stopped the same way: the checkout is as it was, their edits too; one already made is said made", async () => {
+    LIMITS.home = 1500;
+    const p = repo();
+    put(p.repoPath, "c.txt", "the person's edit\n");
+    const main = sh(p.repoPath, "rev-parse", "main");
+    hook(p, "pre-merge-commit", "exec sleep 60");
+    expect(await mergeTaskBranch(p)).toMatchObject({ refusal: { code: "merge_too_long", facts: { base: "main" }, ways: [{ do: "act", action: "merge" }] } });
+    expect([sh(p.repoPath, "rev-parse", "main"), sh(p.repoPath, "status", "--porcelain")]).toEqual([main, "M c.txt"]);
+    expect(existsSync(join(p.repoPath, "b.txt"))).toBe(false);
+    rmSync(join(p.repoPath, ".git/hooks/pre-merge-commit"));
+    hook(p, "pre-push", "exec sleep 60");
+    expect(await openDraftPr(p, { gh: ghScript(), commit: "T" })).toMatchObject({ refusal: { code: "push_too_long", ways: [{ do: "act", action: "open_pr" }] } });
+    expect(sh(p.origin, "branch", "--list", "ducter/*")).toBe("");
+    hook(p, "post-merge", "exec sleep 60");
+    hook(p, "post-commit", "exec sleep 60");
+    put(p.worktree, "n.txt", "n\n");
+    const done = await mergeTaskBranch(p);
+    expect(done).toMatchObject({ ok: true, ref: sh(p.repoPath, "rev-parse", "main") });
+    expect(sh(p.repoPath, "show", "main:n.txt")).toBe("n");
+    expect(sh(p.worktree, "status", "--porcelain")).toBe("");
+  }, 30_000);
+
+  test("git has no terminal to ask on, and a hook's background work doesn't hold the answer", async () => {
+    const p = repo();
+    put(p.worktree, "n.txt", "n\n");
+    hook(p, "pre-commit", `(sleep 20 &) ; { echo "[$GIT_TERMINAL_PROMPT]"; (: </dev/tty) 2>/dev/null && echo tty || echo none; } > ${join(dir, "asked")}`);
+    const at = Date.now();
+    expect(await openDraftPr(p, { gh: ghScript(), commit: "T" })).toMatchObject({ ok: true });
+    expect(Date.now() - at).toBeLessThan(15_000);
+    expect(readFileSync(join(dir, "asked"), "utf8")).toBe("[0]\nnone\n");
+  }, 30_000);
+
+  test("pointed at another branch in the moment it merged: said on the task for good, never as the person's merge", async () => {
+    const { core, tap, frames, tick } = await start({}, (run, g) => async (a, o) => (a[1] === "merge" && (g.base = "release"), run(a, o)));
+    const line = { code: "pr_merged_elsewhere", facts: { pr: "me/repo#7", base: "release", saw: "main" }, ways: [{ do: "open", url: "https://github.com/me/repo/pull/7" }] };
+    expect(await tap("merge_pr", SAW)).toMatchObject({ ok: false, message: "me/repo#7 was pointed at release just before it merged, so it went into release, not main.", refusal: line });
+    expect(card(core)).toMatchObject({ state: "merged", merge: { state: "stopped", refusal: line } });
+    // The watch's own look finds it merged; the line stays.
+    core.log.append({ stream: "task:t1", origin: "system", kind: "owned_news", body: { taskId: "t1", pr: "me/repo#7", news: [], seen: { state: "merged" } } as never });
+    await tick();
+    expect(card(core)).toMatchObject({ state: "merged", merge: { refusal: { code: "pr_merged_elsewhere" } } });
+    expect(core.tasks.get("t1")!.integrated).toBeUndefined();
+    expect(JSON.stringify(frames)).not.toContain("the user merged");
+    const told = core.log.read({ stream: "channel", kinds: ["job_status"], limit: 100 }).filter((e) => e.origin === "user").map((e) => (e.body as { text: string }).text);
+    expect(told).toEqual([expect.stringContaining("so it went into release, not main")]);
+  });
+
+  test("two tasks with the same PR: Stop on either ends the wait, and the one it was taken from says so", async () => {
+    const { createPrMerges } = await import("../../core/src/pr-merges.ts");
+    for (const from of ["t1", "t2"]) {
+      const hub = gitHub(BUSY);
+      const of = (taskId: string) => ({ taskId, place: { device: "local" }, attention: "done", prs: [{ pr: "me/repo#7", state: "open", at: "1" }] });
+      const said: { taskId: string; state: string }[] = [];
+      const m = createPrMerges({ log: { read: () => [], append: (e: any) => void said.push(e.body) } as never, tasks: { get: of } as never, clock: new FakeClock(), gh: { run: hub.run, sleep: async () => {} } });
+      stops.push(() => m.stop());
+      const states = () => said.map((b) => `${b.taskId} ${b.state}`);
+      await m.act("t1", { pr: "me/repo#7", how: "when_ready", ...SAW });
+      await m.act("t2", { pr: "me/repo#7", how: "when_ready", ...SAW });
+      expect(states()).toEqual(["t1 waiting", "t1 stopped", "t2 waiting"]);
+      expect(await m.act(from, { pr: "me/repo#7", how: "stop" })).toMatchObject({ ok: true });
+      expect(states().at(-1)).toBe("t2 stopped");
+      Object.assign(hub.g, GREEN);
+      await m.look();
+      expect(hub.calls).toEqual([]);
+    }
+  });
+
+  test("Ducter's own update of the branch, shown late or not read back, doesn't end its wait; anyone else's commit does", async () => {
+    for (const how of ["late", "unread", "lost"] as const) {
+      rmSync(dir, { recursive: true, force: true });
+      mkdirSync(dir);
+      let went = false;
+      let blind = 0;
+      const { core, tap, g, tick, calls } = await start({ status: "BEHIND" }, (run) => async (a, o) => {
+        if (a.join(" ").includes("updatePullRequestBranch") && !went) {
+          went = true;
+          if (how === "late") return { code: 0, out: "{}", err: "" };
+          blind = how === "unread" ? 4 : 0;
+          await run(a, o);
+          return how === "lost" ? { code: 1, out: "", err: "HTTP 502" } : { code: 0, out: "{}", err: "" };
+        }
+        return blind-- > 0 ? { code: 1, out: "", err: "HTTP 502" } : run(a, o);
+      });
+      expect(await tap("merge_pr", { how: "when_ready", ...SAW })).toMatchObject({ ok: true, waiting: true });
+      Object.assign(g, GREEN, { head: "h2" });
+      await tick();
+      expect([how, card(core).merge?.state]).toEqual([how, "waiting"]);
+      await tick();
+      expect([how, card(core).state]).toEqual([how, "merged"]);
+      expect(calls.filter((c) => c.startsWith("pr merge"))).toEqual(["pr merge 7 -R me/repo --squash --match-head-commit h2"]);
+      for (const s of stops.splice(0).reverse()) await s();
+    }
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir);
+    const { core, tap, g, tick } = await start({ status: "BEHIND", parents: "x1 m1" }, (run) => async (a, o) => (a.join(" ").includes("updatePullRequestBranch") ? { code: 0, out: "{}", err: "" } : run(a, o)));
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    Object.assign(g, GREEN, { head: "h2" });
+    await tick();
+    expect(card(core).merge).toMatchObject({ state: "stopped", refusal: { code: "pr_moved" } });
+  }, 30_000);
+
+  test("Stop in the queue, then Merge again at once: out, then in again, and still waiting", async () => {
+    let slow = false;
+    const { core, tap, g, tick } = await start({ queue: true }, (run) => async (a, o) => (slow && a.join(" ").includes("dequeue") && (await Bun.sleep(200)), run(a, o)));
+    await tap("merge_pr", SAW);
+    slow = true;
+    await tap("merge_pr", { how: "stop" });
+    expect(await tap("merge_pr", SAW)).toMatchObject({ ok: true, waiting: true });
+    await Bun.sleep(300);
+    expect(g.queued).toBe(true);
+    await tick();
+    expect(card(core).merge).toMatchObject({ state: "waiting" });
+  });
+
+  test("a place in the queue somebody else gave it is left there, and Stop says it may still merge", async () => {
+    const { core, tap, g, calls } = await start({ queue: true, queued: true });
+    expect(await tap("merge_pr", SAW)).toMatchObject({ ok: true, waiting: true });
+    expect(await tap("merge_pr", { how: "stop" })).toMatchObject({ ok: true });
+    await Bun.sleep(50);
+    expect([g.queued, calls]).toEqual([true, []]);
+    expect(card(core).merge).toMatchObject({ state: "stopped", refusal: { code: "pr_others_queue", ways: [{ do: "open" }] } });
+  });
+
+  test("a submodule at a commit nobody can get isn't pushed for others to miss", async () => {
+    const p = repo();
+    const lib = join(dir, "lib");
+    Bun.spawnSync(["git", "init", "-q", "-b", "main", lib]);
+    put(lib, "s", "1");
+    sh(lib, "add", ".");
+    sh(lib, "commit", "-qm", "s1");
+    sh(p.worktree, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "lib");
+    sh(p.worktree, "commit", "-qm", "sub");
+    const inside = join(p.worktree, "lib");
+    put(inside, "s", "2");
+    sh(inside, "commit", "-qam", "s2");
+    expect(await openDraftPr(p, { gh: ghScript(), commit: "T" })).toMatchObject({ refusal: { code: "submodule_unpushed", facts: { files: ["lib"] }, ways: [{ do: "ask" }, { do: "changes" }] } });
+    expect(sh(p.origin, "branch", "--list", "ducter/*")).toBe("");
+    sh(inside, "push", "-q", "origin", "HEAD:refs/heads/s2");
+    expect(await openDraftPr(p, { gh: ghScript(), commit: "T" })).toMatchObject({ ok: true });
+  });
+
+  test("another task at work in a folder of the checkout holds the merge; one in a worktree kept inside it doesn't", async () => {
+    const p = repo();
+    mkdirSync(join(p.repoPath, "pkg"));
+    expect(await mergeTaskBranch(p, { others: [{ cwd: join(p.repoPath, "pkg"), title: "Other" }] })).toMatchObject({ refusal: { code: "checkout_in_use", facts: { task: "Other" } } });
+    const nested = join(p.repoPath, ".worktrees", "x");
+    sh(p.repoPath, "worktree", "add", "-q", nested, "-b", "x", "main");
+    expect(await mergeTaskBranch(p, { others: [{ cwd: nested, title: "Other" }] })).toMatchObject({ ok: true });
+  });
+
+  test("a commit that couldn't be signed says so, however it is made, and leaves nothing behind", async () => {
+    const p = repo();
+    sh(p.repoPath, "config", "commit.gpgsign", "true");
+    sh(p.repoPath, "config", "gpg.program", "/usr/bin/false");
+    const no = { refusal: { code: "sign_failed", facts: { said: "gpg failed to sign the data" } } };
+    expect(await mergeTaskBranch(p)).toMatchObject(no);
+    expect(sh(p.repoPath, "status", "--porcelain")).toBe("");
+    sh(p.repoPath, "switch", "-q", "-c", "mine");
+    expect(await mergeTaskBranch(p)).toMatchObject(no); // the base checked out nowhere
+    put(p.worktree, "n.txt", "n\n");
+    expect(await openDraftPr(p, { gh: ghScript(), commit: "T" })).toMatchObject(no);
+    expect(sh(p.worktree, "status", "--porcelain")).toBe("?? n.txt");
+  });
+
+  test("a git from before --no-autostash merges; an autostash asked for on the branch itself is still off", async () => {
+    const p = repo();
+    const real = Bun.which("git", { PATH: process.env.PATH! })!;
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "git"), `#!/bin/sh\ncase " $* " in *" --no-autostash "*) echo "error: unknown option" >&2; exit 129;; esac\nexec ${real} "$@"\n`, { mode: 0o755 });
+    const was = process.env.PATH;
+    process.env.PATH = `${bin}:${was}`;
+    try {
+      expect(await mergeTaskBranch(p)).toMatchObject({ ok: true });
+    } finally {
+      process.env.PATH = was;
+    }
+    put(p.worktree, "a.txt", "theirs\n");
+    sh(p.worktree, "commit", "-qam", "x");
+    sh(p.repoPath, "config", "branch.main.mergeOptions", "--autostash");
+    put(p.repoPath, "a.txt", "the person's edit\n");
+    expect(await mergeTaskBranch(p)).toMatchObject({ refusal: { code: "checkout_dirty" } });
+    expect(readFileSync(join(p.repoPath, "a.txt"), "utf8")).toBe("the person's edit\n");
   });
 });

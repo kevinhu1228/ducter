@@ -26,7 +26,8 @@ line.
   mutations, and what GitHub calls a ready PR there) on a scratch repository. Trigger: before it is called
   finished.
 - [ ] **A base changed in the same second.** GitHub's merge takes the expected commit but no expected base, so
-  a PR pointed elsewhere between Ducter's read and its merge would still merge. Trigger: GitHub adds one.
+  a PR pointed elsewhere between Ducter's read and its merge still merges there; Ducter says so on the task
+  (`pr_merged_elsewhere`). Trigger: GitHub takes an expected base.
 
 ## Cheaper tests, after D1101
 

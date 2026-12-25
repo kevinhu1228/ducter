@@ -57,6 +57,7 @@ func TestRefusalShots(t *testing.T) {
 		{"later", "t_checks", ""},
 		{"waiting", "t_waits", ""},
 		{"stopped", "t_stopped", ""},
+		{"elsewhere", "t_elsewhere", ""},
 		{"signedout", "t_ready", h.app.L.T("onhand.prs.merge")},
 	} {
 		h.app.OpenTask(s.task)

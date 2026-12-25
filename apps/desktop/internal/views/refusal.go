@@ -139,6 +139,15 @@ func openPR(task *store.Task) *protocol.TaskPR {
 	return nil
 }
 
+// mergedElsewhere is the line of a PR merged by the person's tap into another
+// branch than the one they tapped it for, or nil.
+func mergedElsewhere(task *store.Task) *protocol.PRMerge {
+	if p := prOfTask(task); p != nil && p.Merge != nil && p.Merge.Refusal != nil && p.Merge.Refusal.Code == "pr_merged_elsewhere" {
+		return p.Merge
+	}
+	return nil
+}
+
 // prNamed is the task's PR called id, or the open one it speaks of.
 func prNamed(task *store.Task, id string) *protocol.TaskPR {
 	if id != "" && task.Card != nil {
@@ -268,6 +277,8 @@ func (a *App) mergeLines(c *ui.Context, key string, task *store.Task) {
 	var merge *protocol.PRMerge
 	if p := openPR(task); p != nil {
 		merge = p.Merge
+	} else {
+		merge = mergedElsewhere(task)
 	}
 	if merge != nil && merge.State == "waiting" {
 		ui.Row(c.Key("merge-waits:" + key)).Gap(t.S3).Wrap().AlignItems(ui.Center).MinWidth(0).Role(ui.RoleStatus).Children(func() {

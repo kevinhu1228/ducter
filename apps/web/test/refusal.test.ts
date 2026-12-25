@@ -92,6 +92,16 @@ describe("a refusal's line (D1159)", () => {
     expect((await lines(b)).words.length).toBe(2);
   });
 
+  test("a PR that merged into another branch says so after it is merged, with GitHub as the way on; a merged one says nothing", async () => {
+    const refusal: Refusal = { code: "pr_merged_elsewhere", facts: { pr: "o/r#7", base: "release", saw: "main" }, ways: [{ do: "open", url: URL }] };
+    for (const [lang, words] of [["en", ["o/r#7 was pointed at release just before it merged, so it went into release, not main.", "See it on GitHub"]], ["zh", ["o/r#7 在合并前一刻被改成合进 release，所以合进了 release，不是 main。", "到 GitHub 看"]]] as const) {
+      const { task } = await setup(lang, [pr({ state: "merged", merge: { state: "stopped", at, refusal } })]);
+      expect((await lines(task)).words).toEqual([...words]);
+    }
+    const { task } = await setup("en", [pr({ state: "merged" })]);
+    expect((await lines(task)).words).toEqual([]);
+  });
+
   test("a task whose PR is what is left (not finished, so no outcome) still offers and says its merge", async () => {
     const { PrNext } = await import("../src/refusal.tsx");
     const { yourTurn } = await import("../src/store.ts");

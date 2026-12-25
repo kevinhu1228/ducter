@@ -1028,6 +1028,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.turnWaits = true;
       await t.integrating;
       t.turnWaits = false;
+      if (t.dropped) return false; // put down while it waited: nothing goes to it, and it stays down
       if (isBusy(t)) {
         await deliver(t, text, "queue", from, logged, media, undefined, conversation);
         return true;

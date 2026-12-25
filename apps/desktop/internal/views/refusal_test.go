@@ -209,3 +209,26 @@ func TestAMergeCoversWhatWasSeen(t *testing.T) {
 		t.Fatalf("a wait the card shows: acting %q unsure %q", task.Acting, task.Unsure)
 	}
 }
+
+// Merged into another branch than the one tapped: the task says so once it is
+// merged, and never "Merged into main".
+func TestAMergeIntoAnotherBranchIsSaid(t *testing.T) {
+	r := &protocol.Refusal{Code: "pr_merged_elsewhere", Facts: map[string]any{"pr": "o/r#7", "base": "release", "saw": "main"}, Ways: []protocol.RefusalWay{{Do: "open", URL: "https://github.com/o/r/pull/7"}}}
+	pr := refusalPR(&protocol.PRMerge{State: "stopped", At: refusalAt, Refusal: r}, 3)
+	pr.State = "merged"
+	app, _ := refusalApp(t, i18n.EN, pr)
+	all := drawnText(refusalTester(app))
+	for _, w := range []string{app.L.Refusal(r), "See it on GitHub"} {
+		if !strings.Contains(all, w) {
+			t.Errorf("missing %q in %s", w, all)
+		}
+	}
+	if strings.Contains(all, app.L.T("result.merged", "main")) {
+		t.Errorf("said merged into main: %s", all)
+	}
+	pr.Merge = nil
+	app, _ = refusalApp(t, i18n.EN, pr)
+	if all := drawnText(refusalTester(app)); strings.Contains(all, "See it on GitHub") {
+		t.Errorf("a line on an ordinary merge: %s", all)
+	}
+}

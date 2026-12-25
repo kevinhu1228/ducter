@@ -46,19 +46,31 @@ export interface PrMerged {
   refusal?: Refusal;
   /** Merged already, and not by this tap: somebody else's merge, or another commit's. */
   elsewhere?: true;
-  /** Not merged yet: the commit and base the tap covers; queued: it is in GitHub's merge queue. */
-  waiting?: { head: string; base: string; queued?: true };
+  /** Not merged yet: the commit and base the tap covers, and how far it got. */
+  waiting?: { head: string; base: string } & MergeOn;
   /** Stop waiting came first: nothing was asked of GitHub. */
   stopped?: true;
 }
 
-/** One try at a merge. head, base: what the person saw; queued: it was put in the merge queue before. */
+/** How far a waiting merge got on GitHub. */
+export interface MergeOn {
+  /** It is in GitHub's merge queue. */
+  queued?: true;
+  /** Ducter put it there, so Stop waiting takes it out. */
+  ours?: true;
+  /** Ducter asked for the base to be merged into `head`; the commit that makes is covered too. */
+  updating?: true;
+}
+
+/** One try at a merge. head, base: what the person saw; queued, ours, updating: how far the wait got before. */
 export interface MergeAsk {
   pr: string;
   how?: MergeHow;
   head?: string;
   base?: string;
   queued?: boolean;
+  ours?: boolean;
+  updating?: boolean;
   /** GitHub took this merge before and it couldn't be read back. */
   asked?: boolean;
 }
@@ -183,6 +195,7 @@ const LOOK_MS = 1500;
 
 /** What GitHub says when it is only busy: the same merge may go in a moment. */
 const PASSES = /base branch was modified|HTTP 50\d|something went wrong|please try again/i;
+const busy = (r: Out) => PASSES.test(`${r.err}\n${r.out}`) || ghRefusal(r)?.refusal.code === "github_unreachable";
 const HEAD_MOVED = /head branch was modified|head sha|expected head|expectedHeadOid|head ref (?:oid )?(?:does|did) not match/i;
 
 /** `still`: false once the person tapped Stop waiting; asked right before anything changes on GitHub. */
@@ -195,9 +208,17 @@ export async function mergePr(a: MergeAsk, gh: GhHere = {}, still: () => boolean
   const again: RefusalWay = { do: "act", action: "merge_pr" };
   const open: RefusalWay = { do: "open", url: urlOf(m) };
   const failed = (r: Out): PrMerged => ghRefusal(r) ?? refuse("pr_failed", { pr: a.pr, said: line(r) || `gh exited ${r.code}` }, [again, open]);
-  const merged = (x: PrFacts, ours: boolean): PrMerged => (x.commit ? { ok: true, message: `Merged ${a.pr} into ${x.base}.`, ref: x.commit, ...(ours ? {} : { elsewhere: true as const }) } : refuse("pr_unread_after", { pr: a.pr }, [open]));
+  const merged = (x: PrFacts, ours: boolean): PrMerged => {
+    if (!x.commit) return refuse("pr_unread_after", { pr: a.pr }, [open]);
+    // GitHub checks the commit as it merges, never the base: pointed elsewhere in that moment, it went there.
+    if (ours && a.base && x.base !== a.base) return { ...refuse("pr_merged_elsewhere", { pr: a.pr, base: x.base, saw: a.base }, [open]), ref: x.commit, elsewhere: true };
+    return { ok: true, message: `Merged ${a.pr} into ${x.base}.`, ref: x.commit, ...(ours ? {} : { elsewhere: true as const }) };
+  };
   const off: PrMerged = { ok: true, stopped: true, message: `Ducter no longer waits to merge ${a.pr}.` };
-  const waits = (x: PrFacts, queued = x.queued): PrMerged => ({ ok: true, message: `${a.pr} merges into ${x.base} when it can.`, waiting: { head: x.head, base: x.base, ...(queued ? { queued: true as const } : {}) } });
+  /** Ducter's own doing so far: in the merge queue, and the update of `head` asked for. */
+  let ours = !!a.ours;
+  let updating = !!a.updating;
+  const waits = (x: PrFacts, queued = x.queued): PrMerged => ({ ok: true, message: `${a.pr} merges into ${x.base} when it can.`, waiting: { head: x.head, base: x.base, ...(queued ? { queued: true as const, ...(ours ? { ours: true as const } : {}) } : {}), ...(updating && x.head === head ? { updating: true as const } : {}) } });
   /** The commit and base there now, for a tap that covers them. */
   const other = (code: "pr_moved" | "pr_unseen", x: PrFacts) => refuse(code, { pr: a.pr, head: x.head.slice(0, 7), base: x.base }, [{ do: "act", action: "merge_pr", ...(a.how === "ready" || a.how === "when_ready" ? { how: a.how } : {}), head: x.head, base: x.base }, open]);
 
@@ -217,6 +238,29 @@ export async function mergePr(a: MergeAsk, gh: GhHere = {}, still: () => boolean
   };
 
   if (done()) return merged(f, (!!a.queued || !!a.asked) && f.head === head);
+  /**
+   * The new head is Ducter's own update of `head`: that commit with a commit of the base merged in, and
+   * nothing else. Then the tap covers it. Undefined: it is; else what to answer.
+   */
+  const updated = async (): Promise<PrMerged | undefined> => {
+    const was = head!;
+    const parents = await go(["api", `repos/${m[1]}/${m[2]}/commits/${f.head}`, "--jq", "[.parents[].sha] | join(\" \")"]);
+    const [first, second, third] = parents.out.trim().split(/\s+/);
+    const on = parents.code === 0 && first === was && second && !third ? await go(["api", `repos/${m[1]}/${m[2]}/compare/${encodeURIComponent(base!)}...${second}`, "--jq", ".status"]) : undefined;
+    // Not read this time: the next look reads it.
+    for (const r of [parents, on]) if (r && r.code !== 0 && a.how === "when_ready" && busy(r)) return waits({ ...f, head: was });
+    if (f.base !== base || on?.code !== 0 || !/^(identical|behind)$/.test(on.out.trim())) return other("pr_moved", f);
+    head = f.head;
+    updating = false;
+    return undefined;
+  };
+  if (updating && head && f.state === "OPEN" && f.base === base && f.head !== head) {
+    const no = await updated();
+    if (no) return no;
+    // Only just made: GitHub may not list its checks yet, so the next look decides.
+    const s = mergeStep(f, a.how);
+    return s.do === "no" ? s.no : waits(f);
+  }
   if (head && base && changed()) return other("pr_moved", f);
   if (!head || !base) {
     // Nothing on their screen said which commit: asked, never guessed.
@@ -265,26 +309,24 @@ export async function mergePr(a: MergeAsk, gh: GhHere = {}, still: () => boolean
     // The base merged into the branch by GitHub at the commit the tap covers, never a rebase or a force.
     if (!still()) return off;
     const was = f.head;
+    // Asked for from here on, whatever becomes of the answer: the commit it makes may show at a later look.
+    updating = true;
     const r = await go(["api", "graphql", "-f", "query=mutation($id:ID!,$head:GitObjectID!){updatePullRequestBranch(input:{pullRequestId:$id,expectedHeadOid:$head,updateMethod:MERGE}){clientMutationId}}", "-f", `id=${f.id}`, "-f", `head=${was}`]);
     if (r.code !== 0) {
       const no = HEAD_MOVED.test(`${r.err}\n${r.out}`) ? await look() : undefined;
-      return no ?? (changed() ? other("pr_moved", f) : a.how === "when_ready" && PASSES.test(`${r.err}\n${r.out}`) ? waits(f) : failed(r));
+      return no ?? (changed() ? other("pr_moved", f) : a.how === "when_ready" && busy(r) ? waits(f) : failed(r));
     }
-    for (let i = 0; i < LOOKS && f.head === was; i++) {
+    let unread: PrMerged | undefined;
+    for (let i = 0; i < LOOKS && f.head === was && !done(); i++) {
       if (i) await sleep(LOOK_MS);
-      const no = await look();
-      if (no) return no;
+      unread = await look();
     }
+    if (unread) return a.how === "when_ready" ? waits(f) : unread;
     if (done()) return merged(f, false);
-    // GitHub is slow to show it: the tap covers the old commit only, so a wait ends when the new one shows.
+    // GitHub is slow to show it: a wait takes it from there.
     if (f.head === was) return f.base !== base ? other("pr_moved", f) : a.how === "when_ready" ? waits(f) : refuse("pr_unsure", { pr: a.pr }, [again, open]);
-    // The tap covers the new head only when it is the old one with a commit of the base merged in.
-    const parents = await go(["api", `repos/${m[1]}/${m[2]}/commits/${f.head}`, "--jq", "[.parents[].sha] | join(\" \")"]);
-    const [first, second, third] = parents.out.trim().split(/\s+/);
-    if (parents.code !== 0 || f.base !== base || first !== was || !second || third) return other("pr_moved", f);
-    const on = await go(["api", `repos/${m[1]}/${m[2]}/compare/${encodeURIComponent(base)}...${second}`, "--jq", ".status"]);
-    if (on.code !== 0 || !/^(identical|behind)$/.test(on.out.trim())) return other("pr_moved", f);
-    head = f.head;
+    const no = await updated();
+    if (no) return no;
     const s = mergeStep(f, a.how);
     if (s.do === "no") return s.no;
     // Its checks start again on the new commit; GitHub may not list them yet, so it is never merged in the same breath.
@@ -304,6 +346,8 @@ export async function mergePr(a: MergeAsk, gh: GhHere = {}, still: () => boolean
       ? await go(["api", "graphql", "-f", "query=mutation($id:ID!,$head:GitObjectID!){enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$head}){clientMutationId}}", "-f", `id=${f.id}`, "-f", `head=${head}`])
       : await go(["pr", "merge", m[3]!, ...at, `--${f.method}`, "--match-head-commit", head]);
     const words = `${r.err}\n${r.out}`;
+    // Said yes, or not heard: a queue it is found in is Ducter's doing.
+    if (f.queue && (r.code === 0 || busy(r))) ours = true;
     // Merged only when GitHub says so, whatever gh said: an answer lost on the way may be a merge that went.
     let unread: ReturnType<typeof refuse> | undefined;
     for (let i = 0; i < LOOKS; i++) {
