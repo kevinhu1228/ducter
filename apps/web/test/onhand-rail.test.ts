@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strings } from "../src/i18n.ts";
 import { handover, isNewResult, markSeen, readSeen, resetSeen, statusOf, urgentOf, HANDOVER_MS } from "../src/seen.ts";
-import { ROOMY, ROOMY_BENCH } from "../src/wide.ts";
+import { ROOMY_BENCH } from "../src/wide.ts";
 import { workbench } from "../src/i18n-workbench.ts";
 
 const css = readFileSync(join(import.meta.dir, "../static/app.css"), "utf8");
@@ -78,12 +78,8 @@ describe("folded groups (D244)", () => {
 });
 
 describe("room (D244)", () => {
-  test("the rail from 1120, all three from 1560; the rail follows the window, 300 to 340", () => {
-    expect(ROOMY).toBe("(min-width: 1120px)");
+  test("a task, the sidebar and the workbench from 1560; the workbench's edge paints nothing at rest", () => {
     expect(ROOMY_BENCH).toBe("(min-width: 1560px)");
-    expect(css).toContain("grid-template-columns: clamp(300px, 22vw, 340px) minmax(0, 1fr);");
-  });
-  test("the workbench's edge paints nothing at rest; its grip shows on hover and darkens while dragged", () => {
     const col = css.slice(css.indexOf(".bench.as-column {"), css.indexOf("}", css.indexOf(".bench.as-column {")));
     expect(col).not.toContain("border-left");
     expect(css).toContain(".bench-resize.dragging::after");

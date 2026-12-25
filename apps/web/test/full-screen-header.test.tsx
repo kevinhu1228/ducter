@@ -295,16 +295,13 @@ async function rig(kind: "onhand" | "task" | "item" | "keep", width: number, lan
 async function draw(kind: "onhand" | "task" | "item" | "keep", width: number, lang: "zh" | "en" = "en") {
   const A = await rig(kind, width, lang);
   const { render, h } = await import("preact");
-  const { Board, Rail } = await import("../src/board.tsx");
+  const { TasksFull } = await import("../src/board.tsx");
   const { OnHand, TaskView } = await import("../src/views.tsx");
   const fill = width >= 1000;
-  const rail = width >= 1120;
   const Screen = () => {
-    if (kind === "onhand" || kind === "keep") return fill ? h(Board, {}) : h(OnHand, {});
-    if (!fill) return h(TaskView, { id: A.route.name === "task" ? A.route.id : "t1", full: false });
-    if (rail)
-      return h("div", { class: "with-rail" }, h(Rail, {}), h("div", { class: "beside-rail" }, h(TaskView, { id: A.route.name === "task" ? A.route.id : "t1", full: true })));
-    return h(TaskView, { id: A.route.name === "task" ? A.route.id : "t1", full: true });
+    const id = A.route.name === "task" ? A.route.id : "";
+    if (fill) return h(TasksFull, { task: id ? { id, it: A.S.tasks.get(id) } : undefined, width, bench: false, tight: false, book: false });
+    return id ? h(TaskView, { id, full: false }) : h(OnHand, {});
   };
   const root = new El("div");
   render(h(Screen, {}), root as never);
@@ -326,6 +323,7 @@ function shown(e: El) {
 }
 
 const WIDTHS = [768, 1024, 1180, 1366];
+const fillAt = (w: number) => w >= 1000;
 
 /** The device's own size and (for a foldable) the fold the app reports (fold.ts reads both). */
 function setViewport(w: number, h: number, fold?: { axis: "vertical" | "horizontal"; state: "flat" | "half"; start: number; end: number }) {
@@ -375,8 +373,10 @@ async function drawTask(width: number, full: boolean, fold?: { axis: "vertical" 
   A.route = { name: "task", id: "t1", full };
   const { render, h } = await import("preact");
   const { TaskView } = await import("../src/views.tsx");
+  const { TasksFull } = await import("../src/board.tsx");
   const root = new El("div");
-  render(h(TaskView, { id: "t1", full }), root as never);
+  // At the whole screen the bar is Tasks' own (D1154); its sidebar's rows are not the bar's.
+  render(full ? h(TasksFull, { task: { id: "t1", it: A.S.tasks.get("t1") }, width, bench: false, tight: false, book: false }) : h(TaskView, { id: "t1", full }), root as never);
   await new Promise((r) => setTimeout(r, 10));
   return { A, root, done: () => render(null, root as never) };
 }
@@ -388,11 +388,13 @@ const hasAny = (root: El, names: string[]) => root.all().filter((e) => names.som
 // in the rendered text, in either language.
 describe("the Keep is called Auto (D831)", () => {
   for (const lang of ["zh", "en"] as const) {
-    test(`${lang}: On hand's section and the Keep page's kicker say Auto, never 看守`, async () => {
+    test(`${lang}: the sidebar's place and the Keep page's kicker say Auto, never 看守`, async () => {
       const hand = await draw("onhand", 1180, lang);
       try {
-        const head = hand.root.all().find((e) => e.localName === "h2" && e.textContent.trim() === "Auto");
-        expect(head, "On hand's section head").toBeDefined();
+        // D1154: the Autos are one place at the head of the sidebar, never cards on All tasks.
+        const place = hand.root.all().find((e) => e.attrs["data-place"] === "auto");
+        expect(place?.textContent, "the sidebar's Auto").toContain("Auto");
+        expect(hand.root.all().some((e) => has(e, "kp-sheet"))).toBe(false);
         expect(hand.root.textContent).not.toContain("看守");
         expect(hand.root.textContent).not.toContain("Looking after");
       } finally {
@@ -422,14 +424,11 @@ describe("every screen opened from full-screen Tasks keeps its bar", () => {
         const ways = root.all().filter((e) => ["back", "crumb", "crumb-up", "here"].some((c) => has(e, c)));
         expect(ways.some(shown), `${width} ${kind}: no crumb or back`).toBe(true);
         if (kind === "keep") expect(root.textContent).toContain("Mem PRs");
-        // The rail beside an opened task always has its own head (with or without a project lens).
-        if ((kind === "task" || kind === "item") && width >= 1120) {
-          const railHead = root.all().find((e) => has(e, "rail-head"));
-          expect(railHead, `${width} ${kind}: the rail has no head`).toBeDefined();
-          const railWay = railHead!.all().find((e) => has(e, "crumb"));
-          expect(railWay && shown(railWay), `${width} ${kind}: the rail has no way back`).toBe(true);
-          // And the task's own bar, so the two rules meet on one line.
+        // D1154: one bar over the sidebar and the page, and the sidebar's first row is the way to everything.
+        if (fillAt(width)) {
           expect(root.all().filter((e) => e.localName === "header" && has(e, "top") && has(e, "crumbs")).length).toBe(1);
+          const all = root.all().find((e) => has(e, "sb-place") && e.attrs["data-place"] === "all");
+          expect(all && shown(all), `${width} ${kind}: the sidebar has no way to All tasks`).toBe(true);
         }
         done();
       }

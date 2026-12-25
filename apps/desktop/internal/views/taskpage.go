@@ -280,6 +280,9 @@ func (a *App) taskBody(c *ui.Context, task *store.Task) {
 			if i == n-1 {
 				bottom = t.S4
 			}
+			if a.columnsOn && i <= 1 {
+				top = t.S3 // under the column's own line, no title between
+			}
 			// D457: compact, the turns close up.
 			if a.compact() {
 				top, bottom = min(top, t.S3), min(bottom, t.S4)
@@ -412,7 +415,9 @@ func (a *App) taskTail(c *ui.Context, task *store.Task, m *taskMemo) {
 					}
 				})
 			}
-			a.endLine(c, task, m)
+			if m.working && m.inTurn || !a.waitStands(task) {
+				a.endLine(c, task, m)
+			}
 			if handoffStands(task, m) {
 				a.handoffNote(c, task)
 			}
@@ -438,7 +443,7 @@ func (a *App) tailEndShows(task *store.Task, m *taskMemo) bool {
 	if m.working && m.inTurn {
 		return a.workingLineShows(task, m.turns, m.blocks)
 	}
-	return a.S.WaiterFor(task.ID) != nil && task.Attention() != protocol.NeedsYou && !finished(task)
+	return a.S.WaiterFor(task.ID) != nil && task.Attention() != protocol.NeedsYou && !finished(task) && !a.waitStands(task)
 }
 
 // handoffStands (D1138): the hand-off's line stands at rest, never under work
@@ -577,19 +582,25 @@ func (a *App) waitLine2(c *ui.Context, task *store.Task, w *protocol.Waiter) {
 		if !open || !expandable {
 			return
 		}
-		row := func(label string, body func()) {
-			ui.Column(c.Key(label)).Gap(2).MinWidth(0).Children(func() {
-				uiText(c, label).FontSize(t.XS).FontWeight(600).TextColor(t.InkMuted)
-				body()
-			})
-		}
-		value := func(s string) {
-			uiText(c, s).FontSize(stepSize).LineHeight(leadingFor(s, 1.5)).TextColor(t.InkSoft).Selectable()
-		}
-		ui.Column(c.Key("waitdetail")).Gap(t.S3).Padding(t.S2, 0, t.S1, 22).MinWidth(0).Children(func() {
-			// When it last looked is said under how often (waitCadence).
-			a.waitRows(c, task, row, value)
+		a.waitHow(c, task)
+	})
+}
+
+// waitHow is how a wait checks, unfolded under its line.
+func (a *App) waitHow(c *ui.Context, task *store.Task) {
+	t := a.T
+	row := func(label string, body func()) {
+		ui.Column(c.Key(label)).Gap(2).MinWidth(0).Children(func() {
+			uiText(c, label).FontSize(t.XS).FontWeight(600).TextColor(t.InkMuted)
+			body()
 		})
+	}
+	value := func(s string) {
+		uiText(c, s).FontSize(stepSize).LineHeight(leadingFor(s, 1.5)).TextColor(t.InkSoft).Selectable()
+	}
+	ui.Column(c.Key("waitdetail")).Gap(t.S3).Padding(t.S2, 0, t.S1, 22).MinWidth(0).Children(func() {
+		// When it last looked is said under how often (waitCadence).
+		a.waitRows(c, task, row, value)
 	})
 }
 
@@ -1412,6 +1423,19 @@ func (a *App) taskHeadCompact(c *ui.Context, task *store.Task, m *taskMemo) {
 	t := a.T
 	const face = taskMarkW
 	ui.Column(c.Key("headcol")).Gap(t.S2).MinWidth(0).Children(func() {
+		if a.columnsOn { // D1154: the tab is its name and deskStanding its state; here only what came of it, or what it waits for
+			ui.Column(c.Key("says")).Gap(t.S1).MinWidth(0).Children(func() { // there with nothing in it too, so what follows lines up
+				if finished(task) {
+					a.outcome(c, task)
+				} else {
+					a.taskHeadline(c, task)
+				}
+				a.waitBlock(c, task, m)
+			})
+			a.headMeta(c, task)
+			a.headRest(c, task, m)
+			return
+		}
 		head := ui.Row(c.Key("head")).Gap(t.S3).AlignItems(ui.Start).Transition(a.heroTransition(task.ID))
 		a.tpage.headAt = head.Bounds()
 		head.Children(func() {
@@ -1430,34 +1454,51 @@ func (a *App) taskHeadCompact(c *ui.Context, task *store.Task, m *taskMemo) {
 				})
 			})
 		})
-		// D542: the line under the title on the page's own left edge, as the web's.
-		ui.Column(c.Key("headmeta")).Gap(t.S2).MinWidth(0).Children(func() {
+		a.headMeta(c, task)
+		a.headRest(c, task, m)
+	})
+}
+
+// headMeta is what stands under the title (D542, on the page's own left edge, as the web's): its
+// line, then what is said about it.
+func (a *App) headMeta(c *ui.Context, task *store.Task) {
+	t := a.T
+	ui.Column(c.Key("headmeta")).Gap(t.S2).MinWidth(0).Children(func() {
+		if !a.columnsOn {
 			a.taskStanding(c, task)
-			// issue #343: an ACP plugin agent says in plain words what it can't do, under whose
-			// line it is (the web's TaskMeta has the same line).
-			if note := a.acpNote(task); note != "" {
-				a.note(c, note)
-			}
-			// D602: 结束任务 asks in place, one line under the meta line.
-			a.endAsk(c, task)
-			// D549: the title, its meta line, then why it couldn't start and the fix.
-			if k := task.Cant(); finished(task) && task.Attention() == protocol.Failed && k != nil {
-				ui.Column(c.Key("cantblock")).Gap(t.S3).Padding(t.S3, 0, 0, 0).MinWidth(0).Children(func() { a.cantStart(c, task, k) })
-			}
-			if d := a.S.PendingDecision(task.ID); d != nil && (d.Resolved != nil || d.Pending != "") {
-				a.decisionAnswered(c, d)
-			}
-			if !finished(task) {
-				a.handsetTaskLine(c, task)
-			}
-		})
-		a.taskAsks(c, task.ID)
-		a.watchCard(c, task, m)
-		a.tryStrip(c, task)
-		if len(m.blocks) == 0 && len(task.Sends) == 0 {
-			uiText(c, a.L.T("task.loading")).FontSize(t.SM).TextColor(t.InkMuted)
+		}
+		a.followStrip(c, task) // D1153
+		// issue #343: an ACP plugin agent says in plain words what it can't do, under whose
+		// line it is (the web's TaskMeta has the same line).
+		if note := a.acpNote(task); note != "" {
+			a.note(c, note)
+		}
+		// D602: 结束任务 asks in place, one line under the meta line.
+		a.endAsk(c, task)
+		// D549: the title, its meta line, then why it couldn't start and the fix.
+		if k := task.Cant(); finished(task) && task.Attention() == protocol.Failed && k != nil {
+			ui.Column(c.Key("cantblock")).Gap(t.S3).Padding(t.S3, 0, 0, 0).MinWidth(0).Children(func() { a.cantStart(c, task, k) })
+		}
+		if d := a.S.PendingDecision(task.ID); d != nil && (d.Resolved != nil || d.Pending != "") {
+			a.decisionAnswered(c, d)
+		}
+		if !finished(task) {
+			a.handsetTaskLine(c, task)
 		}
 	})
+}
+
+// headRest is what the task asks, watches and tries, then that its history is on its way.
+func (a *App) headRest(c *ui.Context, task *store.Task, m *taskMemo) {
+	t := a.T
+	a.taskAsks(c, task.ID)
+	if !a.columnsOn { // a column has it right under what it waits for
+		a.waitBlock(c, task, m)
+	}
+	a.tryStrip(c, task)
+	if len(m.blocks) == 0 && len(task.Sends) == 0 {
+		uiText(c, a.L.T("task.loading")).FontSize(t.SM).TextColor(t.InkMuted)
+	}
 }
 
 // acpNote is what an ACP plugin agent can't do, in plain words (issue #343): each degraded key

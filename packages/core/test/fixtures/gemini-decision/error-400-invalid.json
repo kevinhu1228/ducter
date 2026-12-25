@@ -1,0 +1,7 @@
+{
+  "_source": "google-gemini/gemini-api-cli@f1c3b2be, tests/contract/decide_test.go, the server's answer to a malformed request, verbatim.",
+  "error": {
+    "code": "invalid_request",
+    "message": "questions must have between 1 and 1000 entries"
+  }
+}

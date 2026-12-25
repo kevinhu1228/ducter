@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strings } from "../src/i18n.ts";
 import { A } from "../src/app.ts";
-import { filterCount, filterFacts, listColumns, prCell, type Task } from "../src/onhand-list.tsx";
+import { filterCount, filterFacts, listShape, type Task } from "../src/onhand-list.tsx";
+import { prFact } from "../src/row-says.ts";
 import { filteredHeadLine } from "../src/onhand.tsx";
 import { KEYMAP } from "../src/keymap.tsx";
 
@@ -18,6 +19,7 @@ const css = readFileSync(join(import.meta.dir, "../static/app.css"), "utf8");
 const task = (id: string, project: string, device: string, harness: string, pr = false) =>
   ({
     id,
+    evidence: [],
     card: {
       taskId: id,
       projectKey: project,
@@ -25,34 +27,30 @@ const task = (id: string, project: string, device: string, harness: string, pr =
       harness,
       place: { kind: "repo", device, repoPath: "/w/x", branch: "b" },
       ...(pr ? { prs: [{ pr: "o/r#1", state: "open", at: new Date().toISOString() }] } : {}),
+      attention: "done",
     },
   }) as unknown as Task;
 
 describe("the one filter and its head", () => {
   test("the count counts the list's own filters and 来自, never the sort", () => {
     A.L = strings("zh");
-    expect(filterCount({ state: "waiting", project: "p" }, "src:gh", true)).toBe(3);
-    expect(filterCount({ state: "waiting" }, "src:gh", false)).toBe(1);
-    expect(filterCount({ sort: undefined } as never, "", true)).toBe(0);
+    expect(filterCount({ state: "waiting", project: "p" }, "src:gh")).toBe(3);
+    expect(filterCount({ sort: undefined } as never, "")).toBe(0);
     // The facts are the person's words, each its own element.
-    expect(filterFacts([], { state: "waiting" }, "", true)).toEqual([strings("zh").t("onhand.state.waiting")]);
-    expect(filterFacts([], {}, "src:gh", false)).toEqual(["gh"]);
+    expect(filterFacts([], { state: "waiting" }, "")).toEqual([strings("zh").t("onhand.state.waiting")]);
+    expect(filterFacts([], {}, "src:gh")).toEqual(["gh"]);
     // The head is drawn only while a filter is on, and it carries the shown/total count.
     expect(src).toContain('class="filter-line"');
     expect(src).toContain('t("onhand.filter.count", p.shown, p.all.length)');
     expect(src).toContain('t("onhand.view.save")');
-    // One view is a row; the 视图 heading needs two.
-    expect(src).toContain('{vs.length > 1 && <small class="view-head">');
-    // The places live at the rail's foot, not as three links under the list.
-    expect(onhand).toContain('class="rail-foot"');
   });
 
   test("while a filter is on, the partner line speaks of the filtered set", () => {
     A.L = strings("zh");
-    const stated = (state: string) => ({ id: "x", card: { taskId: "x", title: "x", project: "p", place: { kind: "none" }, harness: "codex", truth: { state }, attention: state === "needs_you" ? "needs_you" : state === "working" ? "working" : state === "waiting" || state === "stopped" ? "blocked" : "done" } }) as unknown as Task;
+    const stated = (state: string) => ({ id: "x", events: [], reports: [], card: { taskId: "x", title: "x", project: "p", place: { kind: "none" }, harness: "codex", truth: { state }, attention: state === "needs_you" ? "needs_you" : state === "working" ? "working" : state === "waiting" || state === "stopped" ? "blocked" : "done" } }) as unknown as Task;
     expect(filteredHeadLine([stated("needs_you"), stated("done")])).toBe("筛选后 2 个，1 个待你处理。");
     expect(filteredHeadLine([stated("done")])).toBe("筛选后 1 个，没有待你处理的。");
-    // D661: a stopped row is its own state, never a need — the board line's predicate.
+    // D661, D1154: the head's own predicate (waitsForYou): one that stopped a moment ago is no need yet.
     expect(filteredHeadLine([stated("stopped")])).toBe("筛选后 1 个，没有待你处理的。");
     expect(filteredHeadLine([stated("stopped"), stated("needs_you")])).toBe("筛选后 2 个，1 个待你处理。");
     expect(filteredHeadLine([])).toBe("筛选后没有任务。");
@@ -65,19 +63,19 @@ describe("the one filter and its head", () => {
 
 describe("the columns earn their place", () => {
   test("one row hides project, computer and agent and the header; four rows show them", () => {
-    const one = listColumns([task("1", "p1", "local", "codex", true)], 1180);
+    const one = listShape([task("1", "p1", "local", "codex", true)], 1180);
     expect({ ...one, template: "" }).toMatchObject({ project: false, computer: false, agent: false, header: false, pr: true });
-    const many = listColumns([task("1", "p1", "local", "codex", true), task("2", "p2", "haswell", "pi"), task("3", "p3", "mac", "claude-code"), task("4", "p4", "local", "codex")], 1180);
+    const many = listShape([task("1", "p1", "local", "codex", true), task("2", "p2", "haswell", "pi", true), task("3", "p3", "mac", "claude-code"), task("4", "p4", "local", "codex")], 1400);
     expect({ ...many, template: "" }).toMatchObject({ project: true, computer: true, agent: true, header: true, pr: true });
-    expect(listColumns([task("1", "p1", "local", "codex"), task("2", "p2", "haswell", "pi"), task("3", "p3", "mac", "pi")], 1180).header).toBe(false);
-    expect(listColumns([task("1", "p1", "local", "codex")], 390).compact).toBe(true);
+    expect(listShape([task("1", "p1", "local", "codex"), task("2", "p2", "haswell", "pi"), task("3", "p3", "mac", "pi")], 1180).header).toBe(false);
+    expect(listShape([task("1", "p1", "local", "codex")], 390).line).toBe(false);
   });
 
   test("PR and CI are one fact, never two cells", () => {
     const t = task("1", "p1", "local", "codex", true);
-    const c = prCell(t);
+    const c = prFact(t)!;
     expect(c.pr).toBe("#1");
-    expect(c.word).not.toContain("#");
+    expect(c.state).not.toContain("#");
     expect(src).not.toContain('class="c-ci"');
   });
 });
@@ -106,10 +104,6 @@ describe("the keys behind ?", () => {
     expect(css).toContain(".chev-g.down");
   });
 
-  test("the rail foot sits on the rail's content edge", () => {
-    expect(css).toContain(".rail-foot .btn.text.sm { justify-content: flex-start; padding-left: 0; padding-right: 8px;");
-    expect(css).toMatch(/\.rail-foot \{[\s\S]*?padding: 8px 10px 2px 12px;/);
-  });
 });
 
 describe("zh and en, together", () => {

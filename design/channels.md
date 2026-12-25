@@ -1203,12 +1203,12 @@ through the port on haiku.** Jev is built and tested against recorded shapes onl
   partner the DM was with (§10, rule 3).
 - **What stays with rules.** Who wrote it, who was addressed (a reply, a name), a channel thread's
   partner, whose thread it is and whose yes counts. A model reads only what a message asks or is about.
-- **Backends.** The person's own cheapest model by default; TypeSafe's Jev (one `choice` question) is the
-  other. Both are set in one place, **伙伴 › 更多 › 小判断 / Partner › More › Quick calls** (D1022,
-  `settings.md`): closed it says which; opened, **交给谁 / Made by**, the two choices once a TypeSafe key is
-  kept (**Jev（预览）/ Jev (preview)** until E3), before that the key field, its line saying the messages
-  go to TypeSafe. The key stays on the home. The row shows wherever quick calls are made (a chat app
-  linked, or several partners) and while Jev is on.
+- **Backends.** The person's own cheapest model by default; TypeSafe's Jev or Google's Gemini (D1158), each
+  one `choice` question, are the others. All are set in one place, **伙伴 › 更多 › 小判断 / Partner › More › Quick calls** (D1022,
+  `settings.md`): closed it says which; opened, **交给谁 / Made by**, the three choices (**Jev（预览）/ Jev
+  (preview)** and **Gemini（实验功能）/ Gemini (experimental)** until E3), a typed one with no key opening its
+  key field, its line saying whom the messages go to. The keys stay on the home. The row shows wherever
+  quick calls are made (a chat app linked, or several partners) and while a typed one is on.
 - **Seen afterwards.** Every read is a `decide_read` in the Log (`looks`): door, backend, question id,
   options, pick, confidence, latency, why it fell back. The words are not in it.
-- **Not verified:** Jev live (E3, in zh and en), a real workspace, the budgets' reach on a busy team.
+- **Not verified:** Jev or Gemini live (E3, in zh and en), a real workspace, the budgets' reach on a busy team.

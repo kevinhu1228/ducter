@@ -21,15 +21,9 @@ import (
 
 // The window widths (points) the panes come at (D244).
 const (
-	railFrom  = 1100 // the rail beside the task
 	threeFrom = 1560 // the rail, the task and the workbench
 	slideDur  = 260 * time.Millisecond
-	faceSize  = 24 // a row's status place
-	handover  = 560 * time.Millisecond
 )
-
-// railWidth is the sidebar beside a task (D966: the same column as on the overview).
-func railWidth(w float32) float32 { return sidebarWidth(w) }
 
 // sidebarSheet is the sidebar where the window is too narrow for it beside the page (D1026): the
 // same column, as a sheet from the left edge under the title bar. Escape, a click beside it or
@@ -54,7 +48,7 @@ func (a *App) sidebarSheet(c *ui.Context, w float32, on bool) {
 		panel.Width(sw).Height(max(240, h-sheetTop(c))).Background(t.BgDeep).Radius(0, t.RadiusXL, 0, 0).BorderWidth(0, 1, 0, 0).BorderColor(t.Line2).
 			Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color).Label(a.L.T("sidebar"))
 		sb.over = true
-		a.sidebar(c, sw-1, true)
+		a.sidebar(c, sw-1)
 		sb.over = false
 	})
 }
@@ -81,7 +75,7 @@ func panes(w float32, bench bool) (rail, benchOn bool) {
 	case bench:
 		return false, true // two slots: the workbench takes the rail's place
 	}
-	return w >= railFrom, false
+	return sidebarOn(w), false // D1154: it stands beside a task wherever it stands beside All tasks
 }
 
 // ---------- what a row's status place says ----------
@@ -140,45 +134,6 @@ func (a *App) markOpenSeen(task *store.Task) {
 	a.Local.MarkSeen(task.ID, task.Card.UpdatedAt, func(id string) bool { return a.S.Task(id) != nil })
 }
 
-// statusPresence is the face a status shows.
-func statusPresence(task *store.Task, st rowMark) theme.Presence {
-	switch st {
-	case stNeeds:
-		return theme.NeedsYou
-	case stWorking:
-		return theme.Working
-	case stNew:
-		if task.Attention() == protocol.Failed {
-			return theme.NeedsYou
-		}
-		return theme.Done
-	}
-	return theme.Idle
-}
-
-func (a *App) statusLabel(task *store.Task, st rowMark) string {
-	if st == stNew {
-		return a.L.T("onhand.new")
-	}
-	if stillGoing(task) {
-		return a.L.T("going.state") // D1099
-	}
-	return a.stateLabel(task.Attention())
-}
-
-// noteStatus remembers what a row showed, and starts the handover when a
-// row seen working turns into a new result.
-func (a *App) noteStatus(id string, st rowMark) {
-	if a.oh.was == nil {
-		a.oh.was = map[string]rowMark{}
-		a.oh.handed = map[string]bool{}
-	}
-	if a.oh.was[id] == stWorking && st == stNew {
-		a.oh.handed[id] = true // fresh: the face starts from the reading one
-	}
-	a.oh.was[id] = st
-}
-
 // stillFace is a clay face drawn still (a row's: rows never breathe).
 func stillFace(c *ui.Context, key string, p theme.Presence, size float32) ui.Element {
 	return stillFaceAs(c, key, "", p, size)
@@ -195,60 +150,12 @@ func stillFaceAs(c *ui.Context, key, look string, p theme.Presence, size float32
 	})
 }
 
-// statusFace is a row's status place: the partner's face for the state,
-// and, once, the reading face giving way to the done face.
-func (a *App) statusFace(c *ui.Context, task *store.Task, st rowMark) {
-	label := a.statusLabel(task, st)
-	box := ui.Box(c.Key("status")).Size(faceSize, faceSize).Shrink(0).Role(ui.RoleImage).Label(label).Tooltip(label)
-	// The handover (about half a second, on the window's own clock): the
-	// reading face sinks and fades, the done face pops up on a bouncy
-	// curve. Less motion: a cross-fade only.
-	still := c.Preferences().ReduceMotion
-	k := float32(1)
-	if fresh, ok := a.oh.handed[task.ID]; ok && st == stNew {
-		if fresh {
-			box.Jump("handover", 0)
-			a.oh.handed[task.ID] = false
-		}
-		k = box.AnimateTo("handover", 1, ui.Animation{Duration: handover, Ease: ui.Linear, NonMotion: still})
-		if k >= 1 {
-			delete(a.oh.handed, task.ID)
-		}
-	}
-	look := a.taskLook(task) // D546: its owner's clay, whoever is shown
-	box.Children(func() {
-		p := statusPresence(task, st)
-		if k >= 1 {
-			stillFaceAs(c, "f:"+string(p), look, p, faceSize)
-			return
-		}
-		out := stillFaceAs(c, "f:out", look, theme.Working, faceSize).Absolute().Left(0).Top(0).Opacity(max(0, 1-k/0.4))
-		in := stillFaceAs(c, "f:"+string(p), look, p, faceSize).Absolute().Left(0).Top(0).Opacity(min(1, k/0.45))
-		if !still {
-			q := min(1, k/0.4)
-			out.Translate(0, 5*q).Scale(1-0.2*q, 1-0.2*q)
-			s := backOut(min(1, k/0.85))
-			in.Scale(0.55+0.45*s, 0.55+0.45*s)
-		}
-	})
-}
-
-// backOut eases to 1 past it and back (a pop with one overshoot).
-func backOut(x float32) float32 {
-	const s = 2.2
-	x--
-	return x*x*((s+1)*x+s) + 1
-}
-
 // ---------- the rail ----------
 
 // railOrder is the tasks in the rail's order (what ⌘⇧] walks), whether
 // the rail is drawn or not.
 func (a *App) railOrder() []string {
-	if d := a.deskNow(); d != nil {
-		return d.all() // D1092: the desk's tabs, column by column
-	}
-	return a.sidebarOrder() // D966: ⌘⇧] ⌘⇧[ and ⌃1–⌃9 in the sidebar's order
+	return a.sidebarOrder() // D966: ⌘⇧] ⌘⇧[ in the sidebar's order, a layout's tabs in theirs
 }
 
 // WalkTask opens the next (by 1) or the previous (by -1) task in the
@@ -284,7 +191,7 @@ func (a *App) WalkTask(by int) {
 
 // slide is a column whose width moves to w (0: gone) on Pebble's ease;
 // under less motion it snaps. Its content is built while it shows.
-func (a *App) slide(c *ui.Context, key string, w float32, body func(w float32)) {
+func (a *App) slide(c *ui.Context, key string, w float32, body func(w float32)) ui.Element {
 	box := ui.Column(c.Key(key)).Shrink(0).MinHeight(0).ClipX()
 	cur := box.AnimateTo("w", w, ui.Animation{Duration: slideDur, Ease: ui.EaseInOut})
 	box.Width(cur)
@@ -295,12 +202,13 @@ func (a *App) slide(c *ui.Context, key string, w float32, body func(w float32)) 
 		a.slid[key] = w // closing, the content keeps its width and is cut
 	}
 	if cur < 1 {
-		return
+		return box
 	}
 	full := a.slid[key]
 	box.Children(func() {
 		ui.Row(c.Key("in")).Width(full).Shrink(0).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() { body(full) })
 	})
+	return box
 }
 
 // benchW is the workbench's width at a window w wide: as dragged (520 by
@@ -318,13 +226,6 @@ func (a *App) benchW(w float32) float32 {
 // never a blank and never closing on its own).
 func (a *App) benchOpenable(task *store.Task) bool {
 	return len(a.benchTabs(task)) > 0 || a.bench.had == task.ID
-}
-
-// onHandRail is On hand beside the opened task: the same rows, narrower,
-// on the deeper ground; what needs you is a row here (its answer is in
-// the task beside it).
-func (a *App) onHandRail(c *ui.Context, w float32) {
-	a.sidebar(c, w, true) // D966: the one sidebar, the same as beside the board
 }
 
 // foldMark is a folded group's one mark: the face of its most urgent

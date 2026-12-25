@@ -1,0 +1,13 @@
+{
+  "_source": "Made here: an answer Google doesn't document, naming an option never asked. The client refuses it.",
+  "answers": {
+    "pick": {
+      "type": "choice",
+      "choice": "approve",
+      "probabilities": {
+        "approve": 1
+      },
+      "confidence": 1
+    }
+  }
+}

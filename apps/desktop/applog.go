@@ -23,7 +23,11 @@ func openAppLog(bid string) {
 	if err != nil || bid == "" {
 		return
 	}
-	dir := filepath.Join(home, "Library", "Logs", bid)
+	logTo(filepath.Join(home, "Library", "Logs", bid), os.Stderr)
+}
+
+// logTo sends the log to dir/app.log, and to also when there is one.
+func logTo(dir string, also io.Writer) {
 	if os.MkdirAll(dir, 0o700) != nil {
 		return
 	}
@@ -35,5 +39,9 @@ func openAppLog(bid string) {
 	if err != nil {
 		return
 	}
-	log.SetOutput(io.MultiWriter(os.Stderr, f))
+	if also == nil {
+		log.SetOutput(f)
+		return
+	}
+	log.SetOutput(io.MultiWriter(also, f))
 }

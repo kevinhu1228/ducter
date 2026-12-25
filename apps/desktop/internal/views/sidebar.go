@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
+	keycaps "github.com/wey-gu/ducter/apps/desktop/internal/keys"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
@@ -70,6 +70,7 @@ type sidebarState struct {
 	nameNext  string              // a task just grouped: its new group opens its name in place
 	firstPin  time.Time           // when the first pin said its one line
 	raised    string              // D1137: the one row of what is open on the right ("" none)
+	scroll    ui.ScrollState      // where its list stands, the same from one place to the next (D1154)
 	shownFor  string              // and the last one scrolled into sight
 	groupLens string              // a group's head narrowing the board ("" none)
 	slots     []sbSlot            // the rows as this frame lays them
@@ -89,22 +90,22 @@ type sbItem struct {
 	todo  *protocol.SidebarTodo
 	group *protocol.TaskGroup
 	proj  *lensGroup
-	part  string // the part it stands in
-	done  bool   // finished: it recedes after the open rows
-	desk  bool   // D1092: a pinned group's row in 专注, a chevron for its mark
-	open  bool   // and its desk is the one in front
-	sub   bool   // a task under its group's row there, one step in
+	part  string              // the part it stands in
+	done  bool                // finished: it recedes after the open rows
+	sub   bool                // a pinned group's own task or to-do, under its row, one step in (D1154)
+	in    *protocol.TaskGroup // and that group
+	nth   int                 // its place among the pinned, from 1: ⌃1…⌃9 (0 none)
 	at    time.Time
 }
 
 // sbPart is one part of the sidebar.
 type sbPart struct {
-	key   string // "inprogress", "pinned", "recent", "group:<id>", "project:<key>", "auto"
+	key   string // "pinned", "inprogress", "recent", "group:<id>", "project:<key>"
 	name  string
 	group *protocol.TaskGroup
 	proj  *lensGroup
 	rows  []sbItem // open, then finished (done)
-	n     int      // 进行中's number, the overview's own: what is on its way, pinned ones too (D1122)
+	n     int      // 进行中's number: the rows under it
 }
 
 // sbSlot is a row's place in the last frame.
@@ -120,7 +121,8 @@ type sbDrag struct {
 	key      string // the row's key ("" none)
 	item     sbItem
 	dy, dx   float32
-	on       bool // moved far enough to be a drag
+	gx, gy   float32 // where in the row it was taken hold of
+	on       bool    // moved far enough to be a drag
 	from     ui.Rect
 	canceled bool
 	released bool
@@ -147,7 +149,7 @@ func (a *App) sbFolded(key string) bool {
 // sidebarRefused is the home's no to a sidebar change: the folds asked for go
 // back to how the home has them, and the person hears it once.
 func (a *App) sidebarRefused() {
-	a.fc.pair = nil // D1092: no group came of the two
+	a.deskRefused()
 	a.toast(a.L.T("sidebar.refused"))
 }
 
@@ -208,8 +210,8 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		projOrder = append(projOrder, g.key)
 	}
 	parts := map[string]*sbPart{}
-	order := []string{"inprogress", "pinned", "recent"}
-	parts["inprogress"] = &sbPart{key: "inprogress", name: a.L.T("sidebar.way"), n: a.wayCount(b, "")}
+	order := []string{"pinned", "inprogress", "recent"} // D1154: what the person placed, then what is under way
+	parts["inprogress"] = &sbPart{key: "inprogress", name: a.L.T("sidebar.way")}
 	parts["pinned"] = &sbPart{key: "pinned", name: a.L.T("sidebar.pinned")}
 	parts["recent"] = &sbPart{key: "recent", name: a.L.T("sidebar.recent")}
 	for _, g := range groups {
@@ -222,12 +224,12 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		parts[pk] = &sbPart{key: pk, name: projects[k].name, proj: projects[k]}
 		order = append(order, pk)
 	}
-	parts["auto"] = &sbPart{key: "auto", name: "Auto"}
-	order = append(order, "auto")
 
 	used := map[string]bool{}
 	// 置顶 / Pinned: in the person's order; a pinned task stays after it finishes.
-	for _, p := range sv.Pins {
+	pins := a.deskPins(sv.Pins)
+	held := map[string]bool{} // D1154: a pinned group's tasks stand under its row, and nowhere else
+	for _, p := range pins {
 		it := sbItem{ref: p, part: "pinned"}
 		switch p.Kind {
 		case "task":
@@ -245,6 +247,9 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 				continue
 			}
 			it.group = pt.group
+			for _, id := range groupTasks(pt.group) {
+				held[id] = true
+			}
 		case "project":
 			pt := parts["project:"+p.ID]
 			if pt == nil {
@@ -260,11 +265,28 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 			continue
 		}
 		used[sbKey(p)] = true
-		parts["pinned"].rows = append(parts["pinned"].rows, it)
+		pin := parts["pinned"]
+		pin.n++
+		it.nth = pin.n
+		pin.rows = append(pin.rows, it)
+		if it.group == nil || a.sbFolded("group:"+it.group.ID) {
+			continue
+		}
+		// Its tasks, always listed, in the layout's own order (D1154).
+		for _, id := range slices.Concat(layCols(sv.Layouts[it.group.ID], groupTasks(it.group))...) {
+			if x := a.S.Task(id); x != nil {
+				pin.rows = append(pin.rows, sbItem{ref: protocol.SidebarRef{Kind: "task", ID: id}, task: x, part: "pinned", sub: true, in: it.group, done: finished(x) || x.Attention() == protocol.Dropped, at: taskAt(x)})
+			}
+		}
+		for i := range sv.Todos {
+			if td := &sv.Todos[i]; td.GroupID == it.group.ID {
+				pin.rows = append(pin.rows, sbItem{ref: protocol.SidebarRef{Kind: "todo", ID: td.ID}, todo: td, part: "pinned", sub: true, in: it.group, done: td.DoneAt != ""})
+			}
+		}
 	}
 	for _, x := range tasks {
 		ref := protocol.SidebarRef{Kind: "task", ID: x.ID}
-		if used[sbKey(ref)] {
+		if used[sbKey(ref)] || held[x.ID] {
 			continue
 		}
 		done := finished(x)
@@ -304,6 +326,8 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		td := &sv.Todos[i]
 		part := "recent"
 		switch {
+		case used["group:"+td.GroupID]:
+			continue // under its group's own row
 		case td.GroupID != "" && parts["group:"+td.GroupID] != nil:
 			part = "group:" + td.GroupID
 		case td.ProjectKey != "" && parts["project:"+td.ProjectKey] != nil:
@@ -312,16 +336,6 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		at := store.ParseTime(td.At)
 		parts[part].rows = append(parts[part].rows, sbItem{ref: protocol.SidebarRef{Kind: "todo", ID: td.ID}, todo: td, part: part, done: td.DoneAt != "", at: at})
 	}
-	if a.S.OnHand != nil {
-		for i := range a.S.OnHand.Keeps {
-			k := &a.S.OnHand.Keeps[i]
-			ref := protocol.SidebarRef{Kind: "keep", ID: k.ID}
-			if used[sbKey(ref)] {
-				continue
-			}
-			parts["auto"].rows = append(parts["auto"].rows, sbItem{ref: ref, keep: k, part: "auto"})
-		}
-	}
 	var out []sbPart
 	for _, k := range order {
 		p := parts[k]
@@ -329,6 +343,7 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		case "pinned":
 		case "inprogress":
 			p.rows = a.wayRows(p.rows)
+			p.n = len(p.rows)
 		default:
 			p.rows = sbOrder(p.rows, sv.Order[k])
 		}
@@ -366,7 +381,7 @@ func (a *App) sbRowOf(r sbItem, id string) string {
 	return ""
 }
 
-// rowKey is a row's key: a pinned group's own task in 专注 is not its row elsewhere.
+// rowKey is a row's key: a pinned group's own task is not that task's own pin.
 func (it sbItem) rowKey() string {
 	if it.sub {
 		return "sub:" + sbKey(it.ref)
@@ -374,34 +389,52 @@ func (it sbItem) rowKey() string {
 	return sbKey(it.ref)
 }
 
+// The sidebar's two fixed places, as the row raised says them (D1154).
+const (
+	sbAll  = "place:all"
+	sbAuto = "place:auto"
+)
+
 // sbRaisedIn is the one row raised (D1137): what is open on the right, never what was clicked last. A
-// task's own row, else its pinned group's; on the board, the group or project it is narrowed to.
+// task's own row (under its group's, when that is pinned), else its folded group's or project's; an
+// Auto's own, else Auto; on All tasks the project it is narrowed to, else All tasks.
 func (a *App) sbRaisedIn(parts []sbPart) string {
-	if a.oh.keep.open != "" && a.Route == RouteOnHand {
-		return "keep:" + a.oh.keep.open
-	}
-	in := ""
+	own, in := "", ""
 	for _, p := range parts {
 		for _, r := range p.rows {
 			switch {
 			case a.Route == RouteTask:
 				switch a.sbRowOf(r, a.TaskID) {
 				case "own":
-					// The same task can be a pin of its own and a tab of the desk in front: the desk's row.
-					if d := a.deskNow(); d == nil || r.sub == (d.group != nil) {
-						return r.rowKey()
+					if own == "" || r.sub { // the same task can be a pin of its own and a tab of the layout in front
+						own = r.rowKey()
 					}
 				case "in":
 					if in == "" {
 						in = r.rowKey()
 					}
 				}
+			case a.Route != RouteOnHand:
+			case a.oh.keep.open != "":
+				if r.keep != nil && r.keep.ID == a.oh.keep.open {
+					own = r.rowKey()
+				}
 			case r.group != nil && a.sbLensOn(&sbPart{group: r.group}), r.proj != nil && a.sbLensOn(&sbPart{proj: r.proj}):
-				return r.rowKey()
+				own = r.rowKey()
 			}
 		}
 	}
-	return in
+	switch {
+	case own != "" || in != "" || a.Route == RouteTask:
+		return firstNonEmpty(own, in)
+	case a.Route != RouteOnHand:
+		return ""
+	case a.oh.keep.open != "":
+		return sbAuto
+	case a.oh.sb.groupLens != "" || a.Local.Lens() != "":
+		return "" // narrowed by a part's own head, which says so
+	}
+	return sbAll
 }
 
 // sbOrder: open rows first, then today's finished. Among the open, what the
@@ -442,14 +475,11 @@ func sbHeads(parts []sbPart) bool {
 func sidebarOn(w float32) bool { return w >= sbFrom }
 
 // sidebar is the column itself: the needs line, the parts, the foot.
-func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
+func (a *App) sidebar(c *ui.Context, w float32) {
 	t := a.T
 	a.aheadTick(c) // D1036
 	b := a.S.Board()
 	parts := a.sidebarParts(b)
-	if d := a.deskNow(); d != nil {
-		parts = a.focusParts(parts, d)
-	}
 	a.oh.sb.raised = a.sbRaisedIn(parts)
 	a.sidebarKeys(c, parts)
 	a.sidebarNameNext()
@@ -459,7 +489,7 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 	a.oh.sb.last = append(a.oh.sb.last[:0], a.oh.sb.slots...)
 	a.oh.sb.slots = a.oh.sb.slots[:0]
 	col := ui.Column(c.Key("sidebar")).Width(w).Shrink(0).MinHeight(0).Background(t.BgDeep).Label(a.L.T("sidebar"))
-	if beside {
+	if a.oh.sb.over {
 		col.Grow(1)
 	} else {
 		col.BorderWidth(0, 1, 0, 0).BorderColor(t.LineSoft)
@@ -468,13 +498,8 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 		// Find and what needs the person stay put; the parts scroll under them.
 		ui.Column(c.Key("sb-head")).Shrink(0).Gap(t.S3).Padding(t.S4, t.S2, t.S2, t.S2).Children(func() { a.sidebarTop(c, b) })
 		ui.Box(c.Key("sb-list")).Grow(1).MinHeight(0).Children(func() {
-			ui.Scroll(c.Key("sb-scroll")).Grow(1).MinHeight(0).Children(func() {
+			ui.Scroll(c.Key("sb-scroll")).TrackScroll(&a.oh.sb.scroll).Grow(1).MinHeight(0).Children(func() {
 				ui.Column(c.Key("sb-in")).Gap(t.S4).Padding(t.S2, t.S2, t.S7, t.S2).Children(func() {
-					if len(parts) == 0 && beside {
-						ui.Column(c.Key("sb-empty")).Padding(t.S2, t.S3).Gap(t.S3).Children(func() {
-							uiText(c, a.L.T("onhand.empty", a.S.PersonaName)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft)
-						})
-					}
 					heads := sbHeads(parts)
 					for i := range parts {
 						a.sidebarPart(c, &parts[i], heads)
@@ -482,15 +507,13 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 					if a.oh.sb.todoAdd == "recent" && !slices.ContainsFunc(parts, func(p sbPart) bool { return p.key == "recent" }) {
 						a.todoField(c, "recent")
 					}
-					if !beside {
-						// D455: ＋ 添加文件夹 on any computer of the home.
-						if ok, _ := a.afComputers(); len(ok) > 0 {
-							ui.Row(c.Key("add")).Padding(0, t.S2).Children(func() {
-								if a.quietButton(c, "onhand-add-folder", "＋ "+a.L.T("onhand.addfolder"), a.L.T("addfolder.about"), false, 0) {
-									a.OpenAddFolder()
-								}
-							})
-						}
+					// D455: ＋ 添加文件夹 on any computer of the home.
+					if ok, _ := a.afComputers(); len(ok) > 0 {
+						ui.Row(c.Key("add")).Padding(0, t.S2).Children(func() {
+							if a.quietButton(c, "onhand-add-folder", "＋ "+a.L.T("onhand.addfolder"), a.L.T("addfolder.about"), false, 0) {
+								a.OpenAddFolder()
+							}
+						})
 					}
 				})
 			})
@@ -500,11 +523,6 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 		})
 		ui.Column(c.Key("sb-foot")).Shrink(0).BorderWidth(1, 0, 0, 0).BorderColor(t.Line).
 			Padding(t.S2, t.S3, t.S4, t.S3).Gap(1).Children(func() {
-			if n := a.ongoingCount(); n > 0 {
-				if a.quietButton(c, "rail-og", a.L.T("og.link", n), "", false, 1) {
-					a.OpenOngoing()
-				}
-			}
 			if a.quietButton(c, "rail-past", a.L.T("past.link"), "", false, 1) {
 				a.OpenPast("")
 			}
@@ -518,6 +536,21 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 	a.sidebarDrop(c)
 }
 
+// sidebarBeside is the sidebar beside a page, the same column wherever Tasks is (D1154): it holds
+// still while the page beside it comes in, and slides away only when it is folded.
+func (a *App) sidebarBeside(c *ui.Context, on bool) {
+	w := float32(0)
+	if on {
+		w = a.sideW(a.barW())
+	}
+	box := a.slide(c, "rail", w, func(cw float32) { a.sidebar(c, cw) })
+	still := float32(0)
+	if a.nav.from == RouteOnHand || a.nav.from == RouteTask {
+		still = -1
+	}
+	a.pagePose(c, box, still)
+}
+
 // sidebarToggle is the bar's 任务栏: it shows the sidebar where it is folded (⌃⌘S).
 func (a *App) sidebarToggle(c *ui.Context) {
 	label := a.L.T("sidebar")
@@ -526,7 +559,8 @@ func (a *App) sidebarToggle(c *ui.Context) {
 	}
 }
 
-// sidebarTop is Find (D1036: 新建 in the bar is the one way to a new task or to-do), then {n} 个待你处理 with 下一个 while anything needs the person.
+// sidebarTop is Find (D1036: 新建 in the bar is the one way to a new task or to-do), then {n} 个待你处理 with
+// 下一个 while anything needs the person, the pinned apps, and the two fixed places: 全部任务 and Auto (D1154).
 func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 	t := a.T
 	ui.Row(c.Key("sb-top")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
@@ -542,12 +576,60 @@ func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 		a.sidebarNeeds(c, b, len(needs))
 	}
 	a.sidebarApps(c)
+	ui.Column(c.Key("sb-places")).Gap(1).Children(func() {
+		n := 0
+		for _, x := range tableTasks(b) {
+			if !finishedAtt(x.Attention()) || a.waitsForYou(x) || a.onTheWay(x) {
+				n++
+			}
+		}
+		if a.sidebarPlace(c, sbAll, a.L.T("onhand.all"), n, "⌘2", func(ink ui.Color) { a.glyph(c, 18, drawOnHand(ink)) }) {
+			a.goAllTasks()
+		}
+		// Always there, so its page is found with none on it too (D1153); its number is how many are on duty.
+		if a.sidebarPlace(c, sbAuto, a.L.T("keep.section"), a.ongoingCount(), "", func(ui.Color) { a.keepMark(c, "auto", "on", 20) }) {
+			a.OpenOngoing()
+		}
+	})
+}
+
+// sidebarPlace is one of the sidebar's fixed places (D1154; one of the shared controls, D161):
+// sidebarRow's shape with the place's own glyph for its mark and how many it holds at the right. Its
+// key is its tooltip's.
+func (a *App) sidebarPlace(c *ui.Context, key, name string, n int, keys string, mark func(ink ui.Color)) bool {
+	t := a.T
+	count := ""
+	if n > 0 {
+		count = fmt.Sprint(n)
+	}
+	tip := name
+	if keys != "" {
+		tip += " (" + keycaps.Hint(keys) + ")"
+	}
+	row := ui.Row(c.Key(key)).Gap(t.S2+2).Padding(t.S2-1, t.S3, t.S2-1, t.S2+2).Radius(t.RadiusMD).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(spoken(a.L, name, count)).Tooltip(tip).Focusable()
+	ink := t.InkSoft
+	if a.oh.sb.raised == key {
+		a.knob(row)
+		row.AccessSelected(true)
+		ink = t.Ink
+	} else {
+		a.rowHover(c, row, groundNeutral(), false)
+	}
+	row.Children(func() {
+		ui.Box(c.Key("mk")).Size(20, t.SM*1.45).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { mark(ink) })
+		uiText(c.Key("t"), name).FontSize(t.SM).FontWeight(500).LineHeight(1.45).TextColor(t.Ink).SingleLine().Grow(1).MinWidth(0)
+		if count != "" {
+			uiText(c.Key("n"), count).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
+		}
+	})
+	return row.Clicked()
 }
 
 func (a *App) sidebarNeeds(c *ui.Context, b store.Board, n int) {
 	t := a.T
 	ui.Row(c.Key("sb-needs")).Gap(t.S2).AlignItems(ui.Center).Padding(t.S1, t.S2, t.S1, t.S3).Radius(t.RadiusMD).Background(t.NeedsYou.Surface).Children(func() {
-		uiText(c, a.L.T("sidebar.needs", n)).FontSize(t.SM).FontWeight(600).TextColor(t.NeedsYou.Ink).SingleLine().Grow(1).MinWidth(0)
+		uiText(c, a.L.T(oneKey("sidebar.needs", n), n)).FontSize(t.SM).FontWeight(600).TextColor(t.NeedsYou.Ink).SingleLine().Grow(1).MinWidth(0)
 		if a.quietButton(c, "sb-next", a.L.T("sidebar.next"), a.L.T("sidebar.next")+" (⌘J)", true, 1) {
 			a.nextNeeds(b)
 		}
@@ -650,8 +732,11 @@ func (a *App) sidebarPart(c *ui.Context, p *sbPart, heads bool) {
 				open = append(open, r)
 			}
 		}
-		for _, r := range open {
+		for i, r := range open {
 			a.sidebarRow(c, r)
+			if g := firstGroup(r.group, r.in); g != nil && p.key == "pinned" && a.oh.sb.todoAdd == "group:"+g.ID && (i+1 == len(open) || open[i+1].in != g) {
+				a.todoField(c, "group:"+g.ID) // a pinned group's new to-do is written under its rows
+			}
 		}
 		shown := done
 		if len(done) > sbDoneMax && !a.oh.sb.more[p.key] {
@@ -675,13 +760,17 @@ func (a *App) sidebarPart(c *ui.Context, p *sbPart, heads bool) {
 				}
 			})
 		}
-		if p.key == "pinned" {
-			a.focusTip(c)
-		}
 		if a.oh.sb.todoAdd == p.key {
 			a.todoField(c, p.key)
 		}
 	})
+}
+
+func firstGroup(x, y *protocol.TaskGroup) *protocol.TaskGroup {
+	if x != nil {
+		return x
+	}
+	return y
 }
 
 // sbFocus gives a field just opened the keyboard, once.
@@ -745,13 +834,7 @@ func (a *App) todoField(c *ui.Context, part string) {
 // board; its ⋯ (right-click) pins, renames, takes a group apart.
 func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 	t := a.T
-	if p.group != nil && a.oh.groupRename == p.group.ID {
-		g := p.group
-		a.sbInline(c, "rename:"+g.ID, a.L.T("group.rename"), &a.oh.groupDraft, a.L.T("group.make.name"), func(n string) {
-			if n != g.Name {
-				a.groupSend(protocol.TaskGroupFrame{Op: "rename", GroupID: g.ID, Name: n})
-			}
-		}, func() { a.oh.groupRename = "" })
+	if a.groupNaming(c, p.group) {
 		return
 	}
 	head := ui.Row(c.Key("head")).Gap(t.S1).AlignItems(ui.Center).MinHeight(28).Padding(t.S2, t.S2, 2, t.S1).Radius(t.RadiusSM)
@@ -773,12 +856,7 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 		}
 		chev.Children(func() { a.glyph(c, 12, drawChevron(ink, !folded)) })
 		if chev.Clicked() {
-			op := "fold"
-			if folded {
-				op = "unfold"
-			}
-			// The part folds at once (D1036); the home's sidebar catches up a round trip later.
-			a.sbSend(protocol.SidebarFrame{Op: op, Section: p.key})
+			a.sbFold(p.key)
 		}
 		narrows := p.group != nil || p.proj != nil
 		name := ui.Row(c.Key("name")).Gap(t.S2).AlignItems(ui.Baseline).Grow(1).MinWidth(0)
@@ -799,7 +877,7 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 				uiText(c.Key("where"), p.proj.where[0]).FontSize(t.XS).TextColor(t.Faint).SingleLine().Shrink(0)
 			}
 		})
-		if narrows && name.Clicked() {
+		if narrows && name.Clicked() && (p.group == nil || !a.OpenGroup(p.group.ID)) { // D1154: a group is its layout
 			a.sbNarrow(p)
 		}
 		// D677: a project's ＋ under the pointer or the focus: a new task there.
@@ -824,6 +902,49 @@ func (a *App) sidebarHead(c *ui.Context, p *sbPart, folded bool) {
 	}
 }
 
+// groupNaming draws a group's name as a field in its head's or its pinned row's place while the person
+// is renaming it.
+func (a *App) groupNaming(c *ui.Context, g *protocol.TaskGroup) bool {
+	if g == nil || a.oh.groupRename != g.ID {
+		return false
+	}
+	a.sbInline(c, "rename:"+g.ID, a.L.T("group.rename"), &a.oh.groupDraft, a.L.T("group.make.name"), func(n string) {
+		if n != g.Name {
+			a.groupSend(protocol.TaskGroupFrame{Op: "rename", GroupID: g.ID, Name: n})
+		}
+	}, func() { a.oh.groupRename = "" })
+	return true
+}
+
+// sbFold folds or opens a part, or a pinned group's rows: at once here (D1036), the home's a round
+// trip later.
+func (a *App) sbFold(key string) {
+	op := "fold"
+	if a.sbFolded(key) {
+		op = "unfold"
+	}
+	a.sbSend(protocol.SidebarFrame{Op: op, Section: key})
+}
+
+// groupItems are what a group's menu holds wherever the group stands, after pinning.
+func (a *App) groupItems(c *ui.Context, m *ui.Menu, g *protocol.TaskGroup) {
+	if m.Item(a.L.T("sidebar.todo.add")).Chosen() {
+		a.oh.sb.todoAdd, a.oh.sb.todoDraft = "group:"+g.ID, ""
+		if a.sbFolded("group:" + g.ID) {
+			a.sbFold("group:" + g.ID)
+		}
+	}
+	if m.Item(a.L.T("desk.inall")).Chosen() {
+		a.sbNarrow(&sbPart{group: g})
+	}
+	if m.Item(a.L.T("group.rename")).Chosen() {
+		a.oh.groupRename, a.oh.groupDraft = g.ID, g.Name
+	}
+	if m.Item(a.L.T("group.ungroup")).Danger().Chosen() {
+		a.ungroup(c, g)
+	}
+}
+
 // headMenu is a part head's menu.
 func (a *App) headMenu(c *ui.Context, m *ui.Menu, p *sbPart) {
 	sv := a.sidebarView()
@@ -837,16 +958,12 @@ func (a *App) headMenu(c *ui.Context, m *ui.Menu, p *sbPart) {
 	if ref.Kind != "" {
 		a.pinItem(c, m, ref, sv)
 	}
-	if p.key != "auto" && m.Item(a.L.T("sidebar.todo.add")).Chosen() {
-		a.oh.sb.todoAdd, a.oh.sb.todoDraft = p.key, ""
+	if p.group != nil {
+		a.groupItems(c, m, p.group)
+		return
 	}
-	if g := p.group; g != nil {
-		if m.Item(a.L.T("group.rename")).Chosen() {
-			a.oh.groupRename, a.oh.groupDraft = g.ID, g.Name
-		}
-		if m.Item(a.L.T("group.ungroup")).Danger().Chosen() {
-			a.ungroup(c, g)
-		}
+	if m.Item(a.L.T("sidebar.todo.add")).Chosen() {
+		a.oh.sb.todoAdd, a.oh.sb.todoDraft = p.key, ""
 	}
 }
 
@@ -956,29 +1073,19 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 	ink = t.InkMuted
 	switch {
 	case it.task != nil:
-		x := it.task
-		title = keepWords(autospace(shortTitle(x.Title())))
-		right = a.sbTime(x)
-		if a.waitsForYou(x) {
-			s := a.storyOf(x)
-			second, ink = s.words, t.NeedsYou.Ink
-			if s.said && x.Card != nil && x.Card.LastReport != nil {
-				// D966: never 它说: the report's own first line, until its gist comes (e)
-				second = strings.SplitN(strings.TrimSpace(x.Card.LastReport.Summary), "\n", 2)[0]
-			}
-			if s.tone == "failed" {
-				ink = t.Failed.Ink
-			}
-		} else if a.onTheWay(x) {
-			var bad bool
-			if second, bad = a.wayWords(x); bad {
-				ink = t.Failed.Ink
-			}
+		s := a.rowSays(it.task, rowCtx{room: roomSidebar, partner: a.shownPartnerID()})
+		title, right, second = keepWords(autospace(shortTitle(s.title))), s.time, s.sentence
+		if s.tone == "needs" {
+			ink = t.NeedsYou.Ink
+		} else if s.tone == "failed" {
+			ink = t.Failed.Ink
 		}
 	case it.keep != nil:
 		k := it.keep
 		title = k.Title
-		right = a.keepBeat(k) // 下一轮 12:51, 已暂停, 已结束: a quiet time on the right
+		if k.Life != "on" || k.Running || keepAwayRun(k) != nil {
+			right = a.keepBeat(k) // 已暂停, 已结束; between rounds it only waits, and says no time (D1152)
+		}
 		// D988 (amends D966 (5) for an Auto): a round at work says where it stands on
 		// the right (正在做, 在等, 这一轮没响应: the computer's name is the card's) and what it is
 		// doing now on its second line.
@@ -995,15 +1102,9 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 	case it.todo != nil:
 		title = it.todo.Text
 	case it.group != nil:
-		title = it.group.Name
-		n := 0
-		for _, mb := range it.group.Members {
-			if x := a.S.Task(mb.TaskID); x != nil && (!finishedAtt(x.Attention()) || stillGoing(x)) {
-				n++
-			}
-		}
-		if n > 0 {
-			right = fmt.Sprint(n)
+		title = it.group.Name // its tasks stand under it: how many needs no saying
+		if it.nth > 0 && it.nth <= 9 {
+			right = keycaps.Hint("⌃" + fmt.Sprint(it.nth))
 		}
 	case it.proj != nil:
 		title = it.proj.name
@@ -1014,31 +1115,6 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 	return
 }
 
-// sbTime is a task row's right-hand words: how long at it, or when it changed.
-func (a *App) sbTime(x *store.Task) string {
-	att := x.Attention()
-	if att == protocol.Working || att == protocol.Queued {
-		return a.rowTime(x)
-	}
-	if bw := a.S.BridgeWaitFor(x.ID); bw != nil && att == protocol.Blocked {
-		who := bw.To
-		if who == "" {
-			who = bw.Agent
-		}
-		if who != "" {
-			return a.L.T("onhand.wait.agent", who)
-		}
-	}
-	if x.Card == nil {
-		return ""
-	}
-	at := store.ParseTime(x.Card.UpdatedAt)
-	if !at.IsZero() && i18n.Day(a.L.Lang, at, a.Now()) == i18n.Day(a.L.Lang, a.Now(), a.Now()) {
-		return i18n.Clock(at)
-	}
-	return a.agoLong(x.Card.UpdatedAt)
-}
-
 // sidebarRow is one row (D966; one of the shared controls, D161): its mark on the
 // ground, one line of title, the right-hand words; a second line only for
 // what asks or why it stopped. It opens what it names (D542), drags to
@@ -1046,10 +1122,10 @@ func (a *App) sbTime(x *store.Task) string {
 func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 	t := a.T
 	key := it.rowKey()
-	title, right, second, ink := a.sbRowWords(it)
-	if it.task != nil {
-		a.noteStatus(it.task.ID, a.rowMarkOf(it.task)) // a result seen arriving stays new until opened
+	if a.groupNaming(c, it.group) {
+		return
 	}
+	title, right, second, ink := a.sbRowWords(it)
 	opened := a.oh.sb.raised == key
 	if it.todo != nil && a.oh.sb.todoEdit == it.todo.ID {
 		td := it.todo
@@ -1077,7 +1153,9 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 		row.Padding(t.S2-1, t.S3, t.S2-1, t.S5)
 	}
 	d := &a.oh.sb.drag
-	if d.key == key && d.on {
+	if d.key == key && a.sbCarried() != "" {
+		row.Opacity(0.5) // it is over the page (carryGhost): its place here waits for it
+	} else if d.key == key && d.on && !d.canceled {
 		row.Translate(0, d.dy).ZIndex(5).Opacity(0.92).Background(t.Surface).Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color)
 	} else if opened {
 		a.knob(row)
@@ -1086,10 +1164,10 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 		a.rowHover(c, row, groundNeutral(), false)
 	}
 	tg := a.sbTarget()
-	if d.on && !tg.head && tg.item.ref == it.ref && d.key != key {
+	if d.on && !tg.head && d.key != key && (tg.item.rowKey() == key || tg.item.in != nil && tg.item.in == it.group) {
 		if tg.item.keep != nil || d.item.keep != nil {
 			row.Opacity(0.5) // an Auto takes no drop
-		} else {
+		} else if d.item.group == nil && d.item.proj == nil {
 			row.Border(2, t.Accent.Alpha(0.55)) // the drop ring: letting go makes a group
 		}
 	}
@@ -1098,19 +1176,26 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 		a.oh.sb.shownFor = key
 		row.ScrollIntoView() // opened from anywhere: Find, the conversation, a key
 	}
-	if !it.sub {
-		a.oh.sb.slots = append(a.oh.sb.slots, sbSlot{item: it, part: it.part, r: row.Bounds()})
-	}
+	a.oh.sb.slots = append(a.oh.sb.slots, sbSlot{item: it, part: it.part, r: row.Bounds()})
 	lineH := t.SM * 1.45
 	row.Children(func() {
-		ui.Box(c.Key("mk")).Size(20, lineH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.sbMark(c, it) })
+		ui.Box(c.Key("mk")).Size(20, lineH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() {
+			if it.group != nil && !d.on && (row.Hovered() || row.FocusWithin()) {
+				a.sbGroupFold(c, it.group)
+				return
+			}
+			a.sbMark(c, it)
+		})
 		ui.Column(c.Key("tx")).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
 			ui.Row(c.Key("l1")).Gap(t.S2).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				ti := uiText(c.Key("t"), title).FontSize(t.SM).FontWeight(500).LineHeight(1.45).TextColor(t.Ink).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				if it.task != nil {
-					ti.Tooltip(longTitleTip(it.task.Title()))
+					ti.Tooltip(a.rowSays(it.task, rowCtx{room: roomSidebar, partner: a.shownPartnerID()}).tip())
 				} else {
 					ti.Tooltip(title)
+				}
+				if it.sub && opened {
+					ti.FontWeight(650)
 				}
 				if faded {
 					ti.TextColor(t.Ink.Alpha(0.6)).FontWeight(400)
@@ -1151,21 +1236,12 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 							ui.Box(c.Key("peb")).Size(8, 8).Shrink(0).AccessHidden(true).Draw(drawPebble(t.Working.Dot, beat, a.aliveResting(c)))
 						}
 					}
-					l2 := uiText(c.Key("l2"), keepWords(autospace(second))).FontSize(t.XS).LineHeight(1.4).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(second)
-					// D1122: outside its project's part a row says its project, while its words leave it room.
-					if where := a.wayWhere(it); where != "" && where != second {
-						sw, _ := c.MeasureText(0, ui.Span{Text: second, Size: t.XS})
-						ww, _ := c.MeasureText(0, ui.Span{Text: where, Size: t.XS})
-						if sw+ww+t.S2+2 <= a.sideW(a.barW())-2*t.S2-(t.S2+2+20+t.S2+2)-t.S3 {
-							l2.Grow(1)
-							uiText(c.Key("p"), where).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).SingleLine().Shrink(0)
-						}
-					}
+					uiText(c.Key("l2"), keepWords(autospace(second))).FontSize(t.XS).LineHeight(1.4).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(second)
 				})
 			}
 		})
 	})
-	if !it.sub {
+	if !it.sub || it.task != nil {
 		a.sbDragRow(c, row, key, it)
 	}
 	if it.keep != nil && row.Hovered() {
@@ -1173,7 +1249,7 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 	}
 	if row.Clicked() && !(d.on && d.key == key) {
 		// D685 said ⌘-click on the rail's row; D1122: the sidebar that took its place does it too.
-		if it.task != nil && row.ClickModifiers()&(ui.Cmd|ui.Ctrl) != 0 && a.canBeside() {
+		if it.task != nil && row.ClickModifiers()&(ui.Cmd|ui.Ctrl) != 0 {
 			a.OpenBeside(it.task.ID)
 		} else {
 			a.sbOpen(c, it)
@@ -1186,12 +1262,8 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 func (a *App) sbOpen(c *ui.Context, it sbItem) {
 	a.oh.focus = sbKey(it.ref)
 	switch {
-	case it.sub:
-		a.focusTab(it.task.ID)
 	case it.task != nil:
-		if a.deskNow() == nil || !a.openDesk("task:"+it.task.ID) {
-			a.OpenTask(it.task.ID)
-		}
+		a.OpenTask(it.task.ID)
 	case it.keep != nil:
 		a.Route = RouteOnHand
 		a.openKeep(it.keep.ID)
@@ -1202,7 +1274,7 @@ func (a *App) sbOpen(c *ui.Context, it sbItem) {
 			a.OpenNewTaskFromTodo(it.todo.ID, it.todo.Text)
 		}
 	case it.group != nil:
-		if !a.openDesk("group:" + it.group.ID) { // D1092: a pinned group opens as its layout
+		if !a.OpenGroup(it.group.ID) { // its layout (D1092); with no task yet, All tasks narrowed to it
 			a.sbNarrow(&sbPart{group: it.group})
 		}
 	case it.proj != nil:
@@ -1216,8 +1288,18 @@ func (a *App) rowMenu(c *ui.Context, m *ui.Menu, it sbItem) {
 	if it.todo == nil {
 		a.pinItem(c, m, it.ref, sv)
 	}
+	if g := it.group; g != nil {
+		word := a.L.T("onhand.fold.close")
+		if a.sbFolded("group:" + g.ID) {
+			word = a.L.T("onhand.fold.open")
+		}
+		if m.Item(word).Chosen() {
+			a.sbFold("group:" + g.ID)
+		}
+		a.groupItems(c, m, g)
+	}
 	if x := it.task; x != nil {
-		if a.canBeside() && !contains(a.beside, x.ID) && x.ID != a.TaskID && m.Item(a.L.T("cols.open")).Chosen() {
+		if a.canBeside(x.ID) && m.Item(a.L.T("desk.beside")).Chosen() {
 			a.OpenBeside(x.ID)
 		}
 		a.standItems(c, m, x, false)
@@ -1359,52 +1441,39 @@ func (a *App) sbMark(c *ui.Context, it sbItem) {
 			a.sbSend(protocol.SidebarFrame{Op: op, TodoID: it.todo.ID})
 		}
 		return
-	case it.desk:
-		mark().Draw(drawChevron(t.InkSoft, it.open))
-		return
 	case it.group != nil:
-		mark().Draw(drawOnHand(t.InkSoft))
+		// Its tasks' own marks stand under it; folded, it wears its most urgent one's.
+		if a.sbFolded("group:" + it.group.ID) {
+			var in []*store.Task
+			for _, id := range groupTasks(it.group) {
+				if x := a.S.Task(id); x != nil {
+					in = append(in, x)
+				}
+			}
+			if st, of, _ := a.foldMark(in); st == stNeeds || st == stWorking {
+				a.rowMark(c, a.signOf(of), of)
+				return
+			}
+		}
+		mark().Draw(drawBeside(t.InkSoft))
 		return
 	case it.proj != nil:
 		mark().Draw(drawPastGlyph("build", t.InkSoft))
 		return
 	}
-	box := mark()
-	x := it.task
-	att := x.Attention()
-	_, _, mending := mendingOf(x)
-	switch {
-	case mending:
-		box.Draw(drawPebble(t.Working.Dot, time.Time{}, false))
-	case att == protocol.NeedsYou || (a.waitsForYou(x) && att != protocol.Failed):
-		box.Draw(drawGroupMark("needs", t.NeedsYou.Dot, t.Surface))
-	case att == protocol.Failed:
-		box.Draw(drawGroupMark("failed", t.Failed.Dot, t.Surface))
-	case att == protocol.Working || att == protocol.Queued:
-		last := lastStepAt(x)
-		if ts := turnStart(x); ts.After(last) {
-			last = ts
-		}
-		still := (!last.IsZero() && a.Now().Sub(last) >= quietStep) || a.aliveResting(c)
-		dot := t.Working.Dot
-		if t.Dark {
-			dot = t.Working.Ink // on the dark ground with no tile, the brighter ink
-		}
-		box.Draw(drawPebble(dot, a.beatOf(x), still))
-	// D1122: a PR in trouble that nothing is working on is red at a glance, never a calm ring.
-	case a.onTheWay(x) && a.prTrouble(x) != "":
-		box.Draw(drawGroupMark("failed", t.Failed.Dot, t.Surface))
-	case att == protocol.Blocked || prStandsAt(x) != "":
-		_, frac := a.waitNext(a.S.WaiterFor(x.ID))
-		box.Draw(drawRing(t.Waiting.Ink.Alpha(0.5), t.Waiting.Ink, frac))
-	case att == protocol.Done || att == protocol.DoneClaimed:
-		col := t.Done.Dot
-		if !a.newResult(x) && !stillGoing(x) {
-			col = t.InkMuted.Alpha(0.7)
-		}
-		box.Draw(drawGroupMark("done", col, t.Surface))
-	default:
-		box.Draw(drawGroupMark("waiting", t.InkMuted, t.Surface))
+	a.rowMark(c, a.signOf(it.task), it.task)
+}
+
+// sbGroupFold is a pinned group's chevron, in its mark's place under the pointer or the keys.
+func (a *App) sbGroupFold(c *ui.Context, g *protocol.TaskGroup) {
+	key := "group:" + g.ID
+	folded := a.sbFolded(key)
+	label := a.L.T("onhand.fold.close")
+	if folded {
+		label = a.L.T("onhand.fold.open")
+	}
+	if a.iconButtonTip(c, "fold:"+key, label+" "+g.Name, label, 20, btnText, func(col ui.Color) func(p *ui.Painter, r ui.Rect) { return drawChevron(col, !folded) }) {
+		a.sbFold(key)
 	}
 }
 
@@ -1442,10 +1511,11 @@ func (a *App) sbDragRow(c *ui.Context, row ui.Element, key string, it sbItem) {
 	if pressed {
 		if d.key != key {
 			*d = sbDrag{key: key, item: it, from: row.Bounds()}
+			d.gx, d.gy, _ = row.PointerPosition()
 		}
 		d.dx += dx
 		d.dy += dy
-		if !d.on && (abs32(d.dy) >= sbDragStart || abs32(d.dx) >= sbDragStart) && it.group == nil && it.proj == nil {
+		if !d.on && (abs32(d.dy) >= sbDragStart || abs32(d.dx) >= sbDragStart) {
 			d.on = true
 		}
 		if d.on {
@@ -1458,15 +1528,40 @@ func (a *App) sbDragRow(c *ui.Context, row ui.Element, key string, it sbItem) {
 	}
 }
 
+// sbWhole: a group or a project held is moved whole among the pinned; it goes into nothing.
+func (d *sbDrag) whole() bool { return d.item.group != nil || d.item.proj != nil }
+
+// at is where the pointer is while a row is held.
+func (d *sbDrag) at() (x, y float32) { return d.from.X + d.gx + d.dx, d.from.Y + d.gy + d.dy }
+
+// sbBlocks are the last frame's slots with a pinned group's rows as one with its own: what a reorder
+// goes between.
+func (a *App) sbBlocks() []sbSlot {
+	var out []sbSlot
+	for _, s := range a.oh.sb.last {
+		if s.item.sub && len(out) > 0 {
+			o := &out[len(out)-1].r
+			o.H = s.r.Y + s.r.H - o.Y
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
 // sbTarget is the slot under the dragged row's middle.
 func (a *App) sbTarget() sbSlot {
-	d := a.oh.sb.drag
-	if !d.on {
+	d := &a.oh.sb.drag
+	if !d.on || d.canceled || a.sbCarried() != "" {
 		return sbSlot{}
 	}
+	slots := a.oh.sb.last
+	if d.whole() {
+		slots = a.sbBlocks()
+	}
 	y := d.from.Y + d.from.H/2 + d.dy
-	for _, s := range a.oh.sb.last {
-		if sbKey(s.item.ref) == d.key && !s.head {
+	for _, s := range slots {
+		if !s.head && s.item.rowKey() == d.key {
 			continue
 		}
 		if y >= s.r.Y && y < s.r.Y+s.r.H {
@@ -1474,6 +1569,34 @@ func (a *App) sbTarget() sbSlot {
 		}
 	}
 	return sbSlot{}
+}
+
+// sbCarried is the task a row held is carrying over the page beside the sidebar ("" none).
+func (a *App) sbCarried() string {
+	d := &a.oh.sb.drag
+	if !d.on || d.canceled || d.item.task == nil || a.Route != RouteTask || a.dsk.row.W == 0 {
+		return ""
+	}
+	if x, _ := d.at(); x < a.dsk.row.X {
+		return ""
+	}
+	return d.item.task.ID
+}
+
+// sbLand is where that task would go if it were let go now (none: it springs back).
+func (a *App) sbLand() tabTo {
+	id := a.sbCarried()
+	if id == "" {
+		return tabTo{}
+	}
+	x, y := a.oh.sb.drag.at()
+	if d := a.deskNow(); d != nil {
+		return a.landAt(d, id, x, y, a.edgeW(len(a.shownNow(d))))
+	}
+	if r := a.dsk.row; id != a.TaskID && x <= r.X+r.W && x > r.X+r.W-a.edgeW(1) {
+		return tabTo{column: true}
+	}
+	return tabTo{}
 }
 
 // sbOnto: the pointer is in the middle half of the target row (onto it), not at its edge (between).
@@ -1484,20 +1607,24 @@ func (a *App) sbOnto(s sbSlot) bool {
 	return y >= s.r.Y+q && y < s.r.Y+s.r.H-q
 }
 
-// sidebarDrop ends a drag: Esc cancels; letting go drops.
+// sidebarDrop ends a drag: letting go drops, unless Esc put the row back (tabEsc).
 func (a *App) sidebarDrop(c *ui.Context) {
 	d := &a.oh.sb.drag
 	if d.key == "" {
 		return
 	}
-	if d.on && c.Shortcut(0, ui.KeyEscape) {
-		d.canceled = true
-	}
 	if !d.released {
 		return
 	}
 	if d.on && !d.canceled {
-		a.sbDropAt(c, a.sbTarget())
+		if id := a.sbCarried(); id != "" {
+			if to := a.sbLand(); !to.none() {
+				a.deskPut(a.TaskID, id, to)
+				a.deskTab(id)
+			}
+		} else {
+			a.sbDropAt(c, a.sbTarget())
+		}
 	}
 	*d = sbDrag{}
 }
@@ -1507,6 +1634,20 @@ func (a *App) sbDropAt(c *ui.Context, s sbSlot) {
 	d := a.oh.sb.drag
 	it := d.item
 	switch {
+	case d.whole():
+		if !s.head && s.part == "pinned" {
+			a.sbReorder(s) // moved whole among the pinned, and nowhere else
+		}
+	case it.sub && s.part == "pinned" && (s.head || s.item.in == nil && s.item.group == nil || s.item.in == it.in):
+		// a group's own task let go among the pinned, or among its own: it springs back
+	case it.sub && s.part != "" && s.part != "pinned" && !strings.HasPrefix(s.part, "group:"):
+		a.groupSend(protocol.TaskGroupFrame{Op: "remove", GroupID: it.in.ID, Member: it.task.ID}) // carried out of it
+	case !s.head && s.item.in != nil:
+		if it.task != nil { // among a pinned group's tasks: it joins them
+			a.groupSend(protocol.TaskGroupFrame{Op: "add", GroupID: s.item.in.ID, TaskIDs: []string{it.task.ID}})
+		} else if it.todo != nil {
+			a.todoMove(it.todo.ID, "group:"+s.item.in.ID)
+		}
 	case !s.head && s.item.group != nil && it.task != nil && a.sbOnto(s):
 		// D1092: onto a pinned group's row: the task joins it
 		a.groupSend(protocol.TaskGroupFrame{Op: "add", GroupID: s.item.group.ID, TaskIDs: []string{it.task.ID}})
@@ -1520,8 +1661,8 @@ func (a *App) sbDropAt(c *ui.Context, s sbSlot) {
 		a.todoMove(it.todo.ID, s.part)
 	case s.head:
 		// a part that takes no row by a drag (a project, Auto): it springs back
-	case s.item.keep != nil || it.keep != nil && s.part != "auto" && s.part != "pinned":
-		// an Auto takes no drop and goes nowhere but its own part and 置顶
+	case s.item.keep != nil || it.keep != nil && s.part != "pinned":
+		// an Auto takes no drop and goes nowhere but among the pinned
 	case it.task != nil && s.item.task != nil && a.sbOnto(s) && s.part != "pinned":
 		// onto another row: a group (or into the target's group)
 		if g := a.groupOfTask(s.item.task.ID); g != "" {
@@ -1561,8 +1702,8 @@ func (a *App) sbReorder(s sbSlot) {
 	d := a.oh.sb.drag
 	var ids []string
 	var refs []protocol.SidebarRef
-	for _, x := range a.oh.sb.last {
-		if x.head || x.part != s.part || sbKey(x.item.ref) == d.key {
+	for _, x := range a.sbBlocks() {
+		if x.head || x.part != s.part || x.item.rowKey() == d.key {
 			continue
 		}
 		after := d.from.Y+d.from.H/2+d.dy >= x.r.Y+x.r.H/2
@@ -1638,7 +1779,7 @@ func (a *App) sbStep(parts []sbPart, cur sbItem, by int) {
 		}
 		var refs []protocol.SidebarRef
 		for _, r := range p.rows {
-			if !r.done || p.key == "pinned" {
+			if !r.sub && (!r.done || p.key == "pinned") {
 				refs = append(refs, r.ref)
 			}
 		}
@@ -1661,7 +1802,8 @@ func (a *App) sbStep(parts []sbPart, cur sbItem, by int) {
 	}
 }
 
-// sidebarOrder is the tasks in the sidebar's order, for ⌘⇧] ⌘⇧[ and ⌃1–⌃9.
+// sidebarOrder is the tasks in the sidebar's order, for ⌘⇧] ⌘⇧[: a pinned group's stand in the order of its columns.
+// A folded one's are walked too.
 func (a *App) sidebarOrder() []string {
 	var out []string
 	seen := map[string]bool{}
@@ -1680,7 +1822,7 @@ var _ = theme.Idle
 
 // sbHeadHasMenu: a part's head has something in its menu (D1023).
 func sbHeadHasMenu(p *sbPart) bool {
-	return p.group != nil || p.proj != nil || p.key != "auto" && p.key != "inprogress"
+	return p.group != nil || p.proj != nil || p.key != "inprogress"
 }
 
 // sbMenuOpen: that ⋯'s menu shows now.

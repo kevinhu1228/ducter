@@ -1,4 +1,4 @@
-// D966 (a): beside an opened task an Auto is one row, never its rounds. The author on 2026-12-10:
+// D966 (a), D1154: the list of tasks holds neither an Auto nor its rounds. The author on 2026-12-10:
 // an hourly Auto's 22 finished rounds stood as 22 rows of 今天做完 in the rail (research/308), because
 // the board's Auto fold (D511) was switched off there. Drawn by the real list (Preact into a small DOM,
 // the harness of keep-ask-379).
@@ -174,7 +174,7 @@ const doc = {
   hasFocus: () => true,
 };
 const g = globalThis as Record<string, unknown>;
-const had = { innerWidth: g.innerWidth, document: g.document, matchMedia: g.matchMedia, requestAnimationFrame: g.requestAnimationFrame, addEventListener: g.addEventListener, removeEventListener: g.removeEventListener, location: g.location, history: g.history, localStorage: g.localStorage };
+const had = { innerWidth: g.innerWidth, innerHeight: g.innerHeight, document: g.document, matchMedia: g.matchMedia, requestAnimationFrame: g.requestAnimationFrame, addEventListener: g.addEventListener, removeEventListener: g.removeEventListener, location: g.location, history: g.history, localStorage: g.localStorage };
 let viewportWidth = 1180;
 const media = (q: string) => {
   const min = /min-width:\s*(\d+)px/.exec(q);
@@ -196,6 +196,7 @@ g.removeEventListener ??= () => {};
 g.getComputedStyle ??= () => ({ getPropertyValue: () => "", fontSize: "16px", lineHeight: "24px", paddingTop: "0px", paddingBottom: "0px", display: "flex", visibility: "visible" });
 g.scrollTo ??= () => {};
 g.innerWidth = 1400;
+g.innerHeight = 900;
 g.location = { hash: "", pathname: "/app", href: "http://127.0.0.1/app", search: "" };
 g.history = { length: 2, state: null, replaceState() {}, pushState() {}, back() {} };
 const mem = new Map<string, string>();
@@ -217,7 +218,7 @@ afterAll(async () => {
 const now = new Date().toISOString();
 const card = (id: string, title: string, attention: string) => ({ taskId: id, persona: "default", title, project: "", place: { kind: "none" }, harness: "claude-code", attention, residency: "warm", openedAt: now, updatedAt: now });
 
-test("D966 (a): the rail beside an opened task shows an Auto once, not its rounds", async () => {
+test("D966 (a): All tasks shows neither an Auto nor its rounds", async () => {
   const { A } = await import("../src/app.ts");
   const { Store } = await import("../src/store.ts");
   const { strings } = await import("../src/i18n.ts");
@@ -239,9 +240,9 @@ test("D966 (a): the rail beside an opened task shows an Auto once, not its round
   const { OnHandList, L } = await import("../src/onhand.tsx");
   const { render, h } = await import("preact");
   const root = new El("div");
-  render(h(OnHandList, { room: "rail" }), root as never);
+  render(h(OnHandList, { room: "side" }), root as never);
   const text = root.textContent;
-  expect(text).toContain("nowledge-co 自动 PR"); // its title, the last two characters held together (noOrphan)
+  expect(text).not.toContain("nowledge-co 自动 PR"); // D1154: it is the sidebar's one Auto place, never a card here
   expect(text).not.toContain("第 3 轮");
   expect(text).toContain("Connect every local AI tool");
   expect(L.order.some((id) => id.startsWith("r"))).toBe(false); // ⌘⇧] never walks a round
@@ -275,26 +276,28 @@ test("an Auto's row and card say what its round is doing now, moving or away", a
   };
   const moving = sheet({ state: "moving", now: NOW, at: "2026-12-10T15:56:30.940Z" });
   A.receive({ t: "on_hand", onHand: { tasks: [{ ...card("t_run", TITLE, "working"), residency: "hot" }], counts: { needs_you: 0, working: 1, waiting: 0, done_today: 0 }, waiters: [], keeps: [moving] } } as never);
-  const row = draw(h(KeepRow, { k: moving as never, on: false, rail: true }));
+  const row = draw(h(KeepRow, { k: moving as never, on: false }));
   expect(row.text).toContain(NOW);
   expect(row.text).not.toContain("随叫随到");
   expect(row.classes.some((c) => c.startsWith("kp-peb"))).toBe(true);
   // D1122: at work it is a row in 进行中 under the Auto's name, with the run's newest words; the card
   // keeps the count and lists it no second time.
-  const { wayWords, onTheWayIn } = await import("../src/onhand.tsx");
+  const { onTheWayIn } = await import("../src/onhand.tsx");
+  const { rowSays } = await import("../src/row-says.ts");
+  const words = () => rowSays(A.S.tasks.get("t_run")!, { room: "board" }).sentence;
   expect(onTheWayIn("").map((x) => x.id)).toEqual(["t_run"]);
-  expect(wayWords(A.S.tasks.get("t_run")!).words).toBe(NOW);
+  expect(words()).toBe(NOW);
   const cardM = draw(h(KeepSheetCard, { k: moving as never, stacked: false }));
   expect(cardM.text).toContain("手上 1 个");
   expect(cardM.text).not.toContain(TITLE);
   expect(cardM.text).not.toContain(OLD);
 
   const away = sheet({ state: "away", computer: "Macbook Pro M3", now: NOW, at: "2026-12-10T15:56:30.940Z" });
-  const rowA = draw(h(KeepRow, { k: away as never, on: false, rail: true }));
+  const rowA = draw(h(KeepRow, { k: away as never, on: false }));
   expect(rowA.text).toContain("Macbook Pro M3 没响应");
   expect(rowA.classes.some((c) => c.startsWith("kp-peb"))).toBe(false);
   A.S.onHand!.keeps = [away as never];
-  expect(wayWords(A.S.tasks.get("t_run")!).words).toBe("这一轮没响应");
+  expect(words()).toBe("这一轮没响应");
   const cardA = draw(h(KeepSheetCard, { k: away as never, stacked: false }));
   // D988: its head follows the round away, never 随叫随到 beside a row that says 没响应.
   expect(cardA.text).toContain("这一轮在 Macbook Pro M3 上，它没响应");
@@ -329,7 +332,7 @@ test("a sidebar part folds at once, and a refused fold goes back", async () => {
   const { Sidebar } = await import("../src/sidebar.tsx");
   const { render, h } = await import("preact");
   const root = new El("div");
-  const draw = () => render(h(Sidebar, { beside: true }), root as never);
+  const draw = () => render(h(Sidebar, {}), root as never);
   const chev = () => root.all().find((e) => e.attrs.class === "sb-chev" && (e.attrs["aria-label"] ?? "").includes("进行中"));
   draw();
   expect(root.textContent).toContain("Connect every local AI tool");
@@ -397,11 +400,12 @@ test("an Auto's page is asked once while its answer is on the way", async () => 
   render(null, root as never);
 });
 
-// D1122 (D685): ⌘-click on a sidebar row stands its task beside the opened one; a plain click opens it.
-test("⌘-click on a sidebar row opens it beside", async () => {
+// D1154: a press on any sidebar row opens it, the one open now too; ⌘-click puts it beside the opened one.
+test("a press on a sidebar row opens its task; ⌘-click puts it beside", async () => {
   const { A } = await import("../src/app.ts");
   const { Store } = await import("../src/store.ts");
   const { strings } = await import("../src/i18n.ts");
+  const was = { send: A.send, beside: A.openBeside };
   A.S = new Store();
   A.L = strings("en");
   A.send = (() => true) as never;
@@ -409,22 +413,21 @@ test("⌘-click on a sidebar row opens it beside", async () => {
   A.receive({ t: "on_hand", onHand: { tasks: [card("t_a", "Split checkout into three steps", "working"), card("t_b", "Rate limiting with a token bucket", "working")], counts: { needs_you: 0, working: 2, waiting: 0, done_today: 0 }, waiters: [], keeps: [] } } as never);
   const { Sidebar } = await import("../src/sidebar.tsx");
   const { render, h } = await import("preact");
+  const beside: string[] = [];
+  A.openBeside = (id) => void beside.push(id);
   const press = (metaKey: boolean) => {
     A.route = { name: "task", id: "t_a", full: true };
-    A.beside = ["t_a"];
     const root = new El("div");
     render(h(Sidebar, {}), root as never);
     const row = root.all().find((e) => (e.attrs["aria-label"] ?? "").startsWith("Rate limiting") && (e.attrs.class ?? "").includes("sb-main"))!;
     (row as unknown as { l: Record<string, (e: unknown) => void> }).l.Clickfalse!({ type: "click", button: 0, metaKey, ctrlKey: false, shiftKey: false, altKey: false, preventDefault() {}, stopPropagation() {} });
     render(null, root as never);
-    return [...A.beside];
+    return (A.route as { id?: string }).id;
   };
   try {
-    expect(press(true)).toEqual(["t_a", "t_b"]);
-    press(false);
-    expect((A.route as { id?: string }).id).toBe("t_b");
-    expect(A.beside).not.toContain("t_a");
+    expect([press(true), beside]).toEqual(["t_a", ["t_b"]]);
+    expect([press(false), beside]).toEqual(["t_b", ["t_b"]]);
   } finally {
-    A.beside = [];
+    Object.assign(A, { send: was.send, openBeside: was.beside });
   }
 });

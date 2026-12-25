@@ -1,20 +1,19 @@
 ---
-title: Past tasks and ongoing work
+title: Past tasks and Auto
 description: Find any task you had before and anything Ducter made for you, mark the ones you come back to, carry on with one, and pause or resume what runs on its own.
 order: 2.6
 ---
 
-# Past tasks and ongoing work
+# Past tasks and Auto
 
 A task you finished doesn't disappear. Tasks shows what is going on now; everything you had
 before stays in **做过的事 / Past tasks**, ready to find and pick up again; what it made for you is
-in **给你做的 / Made for you**. Next to them,
-**Auto** keeps what runs on its own: things you asked for every day or every week,
-and tasks that keep looking for something.
+in **给你做的 / Made for you**. What runs on its own, every day, every week or whenever
+something changes, has its own page, **Auto**.
 
 ## Opening it
 
-- At the end of Tasks, tap **做过的事 ›** (or **Auto n 个 ›**).
+- At the end of Tasks, tap **做过的事 / Past tasks ›**, or **Auto n 个 / Auto n ›** for the Auto page.
 - In Tasks' search, when nothing there matches, tap **在做过的事里找「…」** to look for the
   same words in every earlier task.
 - In the Mac app: **做过的事… / Past Tasks…** in the menu, or ⌘Y.
@@ -196,18 +195,18 @@ your yes on that computer), but are not listed in Past tasks yet.
 
 ## Auto: pause, resume, run now
 
-Each card in **Auto** says when it ends, how many rounds it has run and how
-long it has been going, says when it runs next, and shows its recent runs as small pebbles: green
-for done, red for didn't work, yellow for "looked, nothing yet", an outline for skipped. Tap a
-pebble to open that run. Rounds with nothing new
-are fine: it keeps going, and a task that is finished ends by itself.
+The **Auto** page shows who is on duty. The sentence at the top says how many there are and whether
+all is well. Under it, each Auto has a row: its name, when it is back, and what it last brought you.
+One that needs you stands first with its question, and one whose last round didn't work says so. The
+others keep your own order, the one you dragged them into in the sidebar. Paused ones fold away at the end.
 
-- **暂停 / Pause:** for an hour, until tomorrow morning, for a week, or until you resume it. It
-  comes back by itself at that time. Pausing a task that keeps looking keeps exactly what it was
-  waiting for.
-- **恢复 / Resume:** back on its schedule.
-- **立即运行 / Run now**: once, right away, even while paused.
-- **改时间 / Change when** (in ⋯): every day, weekdays, every week or every few hours, and the time.
-- **结束 / End** (in ⋯): it stops for good; what it did stays in Past tasks.
+- **新 Auto / New Auto** starts the sentence for you in the conversation; say what you want and send it.
+- On a row's **⋯** (or a right click): **立即运行 / Run now**, **暂停 / Pause** and **恢复 / Resume**.
+- Tap a row to open its own page: what you said, every round, when it runs and where, all there to change;
+  Pause for an hour, until tomorrow morning, for a week or until you resume; and **结束 / End**, which stops it
+  for good. What it did stays in Past tasks.
+
+A task that follows one thing until it is done, such as a pull request until it merges, is a task, not an
+Auto: it stands in Tasks. Open it to see how often it looks and its rounds, and to run it now or pause it.
 
 To set up something that runs on its own, see [Waiting, keep going, Autos](waiting-and-routines.md).

@@ -479,6 +479,16 @@ type Decision struct {
 	// the person's Autos. With no rule nothing is handed: this card asks the person
 	// (Take it / Not now, and Always take from {name} keeps the rule); answered by code.
 	HandFrom *HandFromAsk `json:"handFrom,omitempty"`
+	// Kinds this app draws no differently, kept so a row knows the card is more than its question and
+	// its Go (D1154): an app's outward ask (D405), files to bring (D1021), a sign-in moved (D505), a
+	// tunnel (D228), an Auto's file (D909), its stop with 改这条规则 (D946) and that rule's PR.
+	ForApp      json.RawMessage `json:"forApp,omitempty"`
+	Bring       json.RawMessage `json:"bring,omitempty"`
+	SignInWhere json.RawMessage `json:"signInWhere,omitempty"`
+	Anywhere    json.RawMessage `json:"anywhere,omitempty"`
+	Auto        json.RawMessage `json:"auto,omitempty"`
+	Stop        json.RawMessage `json:"stop,omitempty"`
+	RulePR      json.RawMessage `json:"rulePr,omitempty"`
 }
 
 // HandFromAsk (D837): who asked, and what they asked to hand: the chat app and the
@@ -2783,18 +2793,47 @@ type NewTasks struct {
 
 // SettingsPatch is a change to some settings. Quiet is sent as given, so
 // a patch that sets ClearQuiet sends "quiet": null.
-// DecideSettings is 小判断 / Quick calls (D969, D1022): Jev on, whether a key
-// is kept, and whether the row is offered at all.
+// DecideSettings is 小判断 / Quick calls (D969, D1022, D1158): who makes them, which
+// keys are kept, and whether the row is offered at all.
 type DecideSettings struct {
 	Jev     bool `json:"jev"`
 	Key     bool `json:"key"`
 	Offered bool `json:"offered,omitempty"`
+	// Backend is "model", "jev" or "gemini"; "" from an older home, which knows Jev alone.
+	Backend   string `json:"backend,omitempty"`
+	GeminiKey bool   `json:"geminiKey,omitempty"`
+}
+
+// By is who makes the quick calls now.
+func (d *DecideSettings) By() string {
+	switch {
+	case d == nil:
+		return "model"
+	case d.Backend != "":
+		return d.Backend
+	case d.Jev:
+		return "jev"
+	}
+	return "model"
+}
+
+// Kept is whether the person's own key for it is kept (their own model needs none).
+func (d *DecideSettings) Kept(by string) bool {
+	switch by {
+	case "jev":
+		return d.Key
+	case "gemini":
+		return d.GeminiKey
+	}
+	return by == "model"
 }
 
 // DecidePatch changes only what it carries.
 type DecidePatch struct {
-	Jev *bool   `json:"jev,omitempty"`
-	Key *string `json:"key,omitempty"`
+	Jev       *bool   `json:"jev,omitempty"`
+	Key       *string `json:"key,omitempty"`
+	Backend   string  `json:"backend,omitempty"`
+	GeminiKey *string `json:"geminiKey,omitempty"`
 }
 
 type SettingsPatch struct {
@@ -2818,7 +2857,7 @@ type SettingsPatch struct {
 	MemTalk         *bool  `json:"memTalk,omitempty"`        // D822
 	MemTalkDecline  bool   `json:"memTalkDecline,omitempty"` // D822: 不用了 on the one offer
 	MemToday        *bool  `json:"memToday,omitempty"`       // D905
-	// Decide (D969): the switch, or a pasted key ("" removes it).
+	// Decide (D969, D1158): who makes the quick calls, or a pasted key ("" removes it).
 	Decide *DecidePatch `json:"decide,omitempty"`
 	// Met adds first-time lines met here (D451); never removes.
 	Met []string `json:"met,omitempty"`

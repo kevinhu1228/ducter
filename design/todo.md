@@ -4937,10 +4937,27 @@ The live check on the real PC is the lead's. What waits:
   *Trigger:* the first person who wants Ducter off a Windows PC.
 - [ ] **Windows on ARM.** x64 runs under emulation; no arm64 asset in phase 1. *Trigger:* a person
   on an ARM PC asks for a native build.
-- [ ] **Phase 2a: the native Windows desktop app as a client of a home elsewhere** (research/250
-  §3.1: about 2–3 weeks). `apps/desktop` links with eight platform lines stubbed; the app's
-  Windows chrome (title bar, DPI, Segoe/CJK fallback), tray, update and Authenticode signing are
-  the work. *Trigger:* a Windows user who wants the app, not the browser.
+- [x] **Phase 2a: the native Windows app as a client of a home elsewhere** (D1162): an unsigned
+  experimental preview, `ducter-app-<v>-windows-x64.zip`. Left from it:
+  - [ ] **Signing.** An Authenticode certificate (Azure Artifact Signing is the cheap way) ends
+    SmartScreen's warning. Sign in the release's `linux` job after the build, before the zip.
+    *Trigger:* the author has a certificate, or the preview's first ten users.
+  - [ ] **Self-update.** As the worker's (D690): download the zip, check it against
+    `SHA256SUMS.txt`, rename the running exe aside, put the new one in place, start it, keep the
+    old one until the new one has connected. Only from a folder the person can write to. The app
+    learns of a release from the home's `Latest`. *Trigger:* signing; an unsigned program that
+    replaces itself looks like malware to a virus scanner.
+  - [ ] **An installer and a Start menu entry**, and with it an AppUserModelID, so notifications
+    carry Ducter's name for sure. *Trigger:* signing.
+  - [ ] **Seen by a person:** links, the file picker, Show in File Explorer, the icon beside the
+    clock and its menu, a notification on screen, typing Chinese with an input method, a second
+    monitor at another scale, Windows 10. *Trigger:* the first reports on #270.
+  - [ ] **The site** says there is no Windows app (`start.astro`, `download.astro`, `llms.txt`).
+    *Trigger:* the first release with the zip in it.
+  - [ ] **Voice on Windows** (WinRT speech): the microphone isn't drawn there. *Trigger:* asked for.
+- **Where it runs, the folder and GitHub rows** stand on the card's edge, 36 px (at 150%) left of the rows
+  around them, on the Mac too (`folderRuleRow`, `githubRow` in `settings_panels.go`). *Trigger:* the
+  next Settings pass.
 - [ ] **Phase 2b: the full app with a local Windows home** (another 3–4 weeks): the home's own
   POSIX spots (`domain.ts`, `anywhere.ts`, `tailscale.ts`, `uninstall.ts`, `cloudflared`'s `ps`
   kill, the importer sandbox). *Trigger:* after 2a.
@@ -5222,6 +5239,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **A direct API path for the cheap reads** (research/299 E1/E2: a fresh `claude -p` took p50 ~6 s against ~1.5 s of model time). Trigger: a door that must answer inside a chat app's own deadline (Slack's 3 s), or the mention read built.
 - [ ] **D1022 on a real model:** the route read (`route.v1`) has only fakes. Build a small labelled set from hel's Log (the person's DM words that opened a conversation, the partner that ended up answering after any pass, zh and en) and run it through the port on haiku: misses (moved away from the right partner) must be rarer than today's sticky rule's, and an Auto's pick only when the words are about its work. Also watch `decide_read` with `door: "route"` on hel for a week: how often it moves the DM, and how often the moved-to partner passes it back. Trigger: the next session with time for an eval.
 - [ ] **E3, a typed decision model** (research/299 "E3, the plan"; D969): the client, the backend, the Settings row and the runner are built; what is owed is the run: the author's TypeSafe key in the run's environment only (`JEV_API_KEY=… bun packages/partner/eval/exp-routing.ts --e e1|e2 --via port --backend jev [--variant inverted|w2|w3]`, `DUCTER_JEV_MODEL` to pin a version), zh and en. Passes when it misses no more work than haiku (E1 0 false not, E2 0 missed) in both languages, its polarity check agrees, and p50 is under 0.5 s; then drop **（预览）/ (preview)** from the Jev choice (D1022 already shows the row in 伙伴 › 更多 › 小判断). Add the route door's corpus (D1022: a DM's first words after a quiet hour, labelled with the partner or Auto they were for, from the author's own DMs) to the same run. Trigger: the author hands over a key or runs it.
+- [ ] **E3 on Gemini** (D1158, #906): the same run with the person's own key: `GEMINI_API_KEY=… bun packages/partner/eval/exp-routing.ts --e e1 --via port --backend gemini --limit 40 --repeat 1 --concurrency 2` first (under a cent), then `e1` and `e2` whole and `--variant inverted`; `DUCTER_GEMINI_DECISION_MODEL=gemini-decision-1` to compare. The same bar as E3; then drop **（实验功能）/ (experimental)**. Also owed from a real key: how a refused input really comes back (200 with `prompt_feedback`, or 400), the body of a refused key and of a spent free limit, and p50 against the 3 s limit. Trigger: the contributor's run on PR #907.
 - [ ] **A day's decide budget reached** (D969: 200 door reads, 50 mention reads): today it falls back silently to the partner's turn and the door's `work`, logged as `budget`. Say it once on a busy team? Trigger: a `decide_read` with `fell: budget` in a real Log.
 - [ ] **iMessage's typed 好 with two open cards** (D912 covers the hub's chat apps): the Mac bridge keeps only the newest card (`imessage/bridge.go`), so a bare 好 there still answers the newest while an older one is open. Trigger: iMessage seen live, or the bridge's next change.
 - [ ] DingTalk and WeCom group/thread delivery: their adapters are direct-chat-only today (D687), so a teammate's @-mention cannot arrive there yet; the hub's `chat_other`, the guard and the card need nothing new when they do (Feishu's is built, D884). Trigger: the first real team on one of them.
@@ -5492,3 +5510,5 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
   recovered queue while the routine opens a fresh task for it. *Trigger:* one double round in a Log.
 - [ ] **Read a week of a home's Log** for `undelivered`, `handedBack` and `again` lines against the 618 of before.
   *Trigger:* a week after the release that carries it.
+
+- [ ] A project's Rename, Merge into…, Hide and own order have no door since D966 (the Mac's `projectColumn` has no caller, the web's was removed with D1154). Trigger: someone asks, or two repositories have to count as one. Then: the ⋯ of the project's heading in the sidebar; until then the dead Mac code can go.

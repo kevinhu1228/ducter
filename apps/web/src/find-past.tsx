@@ -4,7 +4,7 @@ import type { PastItem, ServerFrame } from "@ducter/protocol";
 import { A } from "./app.ts";
 import { TaskLink } from "./controls.tsx";
 import { ago } from "./format.ts";
-import { StateMark } from "./onhand.tsx";
+import { RowMark } from "./row.tsx";
 import { openPast } from "./past.tsx";
 import { shortTitle } from "./transcript.tsx";
 import { canFillNow } from "./fold.ts";
@@ -50,7 +50,7 @@ export function FoundPast({ q }: { q: string }) {
             {items.slice(0, SHOWN).map((i) => (
               <div key={i.taskId} class="ocard hitem">
                 <TaskLink class="omain" id={i.taskId} full={canFillNow("task")} title={i.title} onOpen={() => A.go({ name: "task", id: i.taskId, ...(canFillNow("task") ? { full: true } : {}) })}>
-                  <StateMark k={i.attention === "failed" ? "failed" : "seen"} />
+                  <RowMark k={i.attention === "failed" ? "failed" : "done"} />
                   <span class="otx">
                     <span class="o1">
                       <span class="t">{shortTitle(i.title)}</span>

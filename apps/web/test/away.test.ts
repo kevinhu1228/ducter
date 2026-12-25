@@ -78,7 +78,7 @@ test("every finished card and group on On hand offers ×, ⋯ and a swipe", () =
   expect(src.match(/useSwipeAway\(ref, fin\)/g)?.length).toBe(2);
   // D529: over the time, or (a row with actions of its own) its ⋯ alone in that group.
   expect(src.match(/<FinishedActs f=\{fin\}/g)?.length).toBe(2);
-  expect(src).toContain('<FinishedActs f={fin} full={room === "full"} menuOnly />');
+  expect(src).toContain('<FinishedActs f={fin} full menuOnly />');
   // The group: × in its head, its ⋯ menu leads with try again / see why and ends with remove.
   expect(src).toContain("{fin && <AwayX f={fin} />}");
   expect(src).toContain('runFinished("remove", fin');

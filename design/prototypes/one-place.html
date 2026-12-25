@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>任务，只有一个地方</title>
+<meta name="claude:search" content="Working prototype of an app's Tasks place: a constant sidebar on the left, and on the right either one page of all tasks or a layout of tabs in up to three columns that the person arranges by dragging.">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../apps/web/static/bricolage.woff") format("woff");font-weight:200 800}
+:root{color-scheme:light;--bg:#fff6ea;--deep:#fcecd7;--surface:#fff;--sunken:#f7ebda;--ink:#2b2118;--soft:#4a3d30;--muted:#75654f;--faint:#c7b49a;--accent:#ff8a3d;--line:#e8d9c4;--ask:#ffe3cf;--askink:#8a3a0c;--work:#4ba8f0;--workink:#174a75;--done:#4fae6d;--hover:#fdf3e4}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1d1712;--deep:#17120e;--surface:#2a221b;--sunken:#352b22;--ink:#fbeedd;--soft:#e2d1bb;--muted:#b7a48b;--faint:#7c6c59;--accent:#ff8a3d;--line:#43372b;--ask:#4d2f1c;--askink:#ffbf94;--work:#6bb8f5;--workink:#a9d6fb;--done:#7fd99a;--hover:#322820}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1d1712;--deep:#17120e;--surface:#2a221b;--sunken:#352b22;--ink:#fbeedd;--soft:#e2d1bb;--muted:#b7a48b;--faint:#7c6c59;--line:#43372b;--ask:#4d2f1c;--askink:#ffbf94;--work:#6bb8f5;--workink:#a9d6fb;--done:#7fd99a;--hover:#322820}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100dvh;background:var(--bg);color:var(--ink);font:15px/1.5 "Bricolage Grotesque","PingFang SC","Noto Sans SC",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:start}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}
+#app{display:grid;grid-template-columns:272px minmax(0,1fr);height:100%}
+aside{background:var(--deep);display:flex;flex-direction:column;overflow-y:auto;padding:12px 10px 16px;gap:2px}
+.lights{display:flex;gap:8px;padding:6px 8px 14px}.lights i{width:12px;height:12px;border-radius:9px;background:#ec6a5e}.lights i+i{background:#f4bf4f}.lights i+i+i{background:#61c554}
+.row{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:36px;padding:7px 10px;border-radius:12px;user-select:none}
+.row:hover{background:color-mix(in srgb,var(--surface) 45%,transparent)}.row.on{background:var(--surface);box-shadow:0 2px 0 var(--line)}
+.row b,.cut{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row.on b{font-weight:650}
+.row small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.head{display:flex;justify-content:space-between;padding:18px 10px 5px;font-size:13px;color:var(--muted)}
+.kid{padding-inline-start:26px}
+.find{background:color-mix(in srgb,var(--surface) 60%,transparent);color:var(--muted);margin-bottom:8px}
+svg{display:block}.m{width:18px;height:18px}
+@keyframes br{50%{transform:scale(.72)}}.pulse{transform-origin:9px 9px;animation:br 1.8s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}*{transition:none!important}}
+main{display:flex;flex-direction:column;position:relative}
+.bar{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line)}
+.bar h1{font-size:17px;font-weight:680;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar .sp{flex:1}
+.btn{height:36px;padding:0 14px;border-radius:12px;background:var(--surface);box-shadow:0 2px 0 var(--line);font-weight:550;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center}
+.btn:active{transform:translateY(2px);box-shadow:none}.btn.dark{background:var(--ink);color:var(--bg);box-shadow:none}
+.seg{display:flex;background:var(--sunken);border-radius:12px;padding:3px}.seg button{padding:4px 12px;border-radius:9px;font-size:14px;color:var(--muted);white-space:nowrap}.seg .on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 0 var(--line)}
+.page{overflow-y:auto;flex:1;padding:26px 24px 60px}.in{max-width:860px;margin:auto}
+.say{font-size:22px;font-weight:650;line-height:1.35;margin:0 0 18px;text-wrap:balance}
+h2{font-size:14px;font-weight:600;color:var(--muted);margin:24px 4px 8px}
+.list{background:var(--surface);border-radius:20px;box-shadow:0 3px 0 var(--line);overflow:hidden}
+.t{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:2px 14px;width:100%;padding:13px 18px;align-items:center;user-select:none}
+.t+.t{border-top:1px solid var(--sunken)}.t:hover{background:var(--hover)}
+.t b{font-weight:620;font-size:16px}.t time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.t p{grid-column:2/-1;margin:0;color:var(--soft);font-size:14px;display:flex;gap:14px}.t p span:first-child{flex:0 1 auto}.t p span+span{flex:none;color:var(--muted)}
+.t.ask{background:var(--ask)}.t.ask p{color:var(--askink)}
+.cmp .t{padding:8px 18px}.cmp .t p{display:none}.cmp .t b{font-size:15px;font-weight:550}
+.cols{flex:1;display:flex;min-height:0}.col{flex:1 1 0;display:flex;flex-direction:column;min-height:0;position:relative}.col+.col{border-inline-start:1px solid var(--line)}
+.tabs{display:flex;gap:4px;padding:8px 10px 4px;overflow-x:auto;scrollbar-width:none;flex:none}
+.tab{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:12px;max-width:230px;flex:0 1 auto;color:var(--muted);user-select:none}.tab .cut{font-size:14px}
+.tab:hover{background:var(--sunken)}.tab.on{background:var(--surface);color:var(--ink);box-shadow:0 2px 0 var(--line)}.tab.on .cut{font-weight:620}.tab.add{flex:none;width:38px;justify-content:center;padding:0;font-size:20px}
+.tab em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}
+.body{flex:1;overflow-y:auto;padding:20px 24px}.body>*{max-width:680px;margin-inline:auto}
+.facts{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted);font-size:13px;margin-bottom:18px}
+.me{margin-inline-start:auto!important;margin-inline-end:0;width:fit-content;max-width:82%!important;background:var(--accent);color:#2b2118;padding:9px 15px;border-radius:20px 20px 6px 20px;margin-bottom:18px}
+.body p{margin-block:0 14px;font-size:15.5px;line-height:1.65}.did{color:var(--muted);font-size:14px!important}
+.card{background:var(--ask);border-radius:18px;padding:16px 18px;margin-bottom:14px}.card b{display:block;margin-bottom:10px;line-height:1.45}.card .btn+.btn{margin-inline-start:8px}
+.comp{flex:none;margin:0 20px 18px;background:var(--surface);border-radius:22px;box-shadow:0 3px 0 var(--line);display:flex;align-items:center;padding:6px 6px 6px 18px}.comp input{flex:1;height:38px;outline:0}.comp input::placeholder{color:var(--muted)}
+.send{width:36px;height:36px;border-radius:18px;background:var(--ink);display:grid;place-items:center;flex:none}
+.edge{position:absolute;inset:8px 8px 8px auto;width:32%;border-radius:18px;border:2px dashed var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--bg));display:none;place-items:center;font-weight:600;z-index:5;pointer-events:none}
+.drag .edge.hot{display:grid}.tabs.hot{box-shadow:inset 0 -3px 0 var(--accent)}
+.toast{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:16px;padding:11px 16px;display:flex;gap:16px;z-index:9;width:max-content;max-width:calc(100% - 32px);font-size:14px}.toast button{font-weight:700;color:var(--accent);flex:none}
+.pick{position:absolute;z-index:8;width:320px;max-width:calc(100% - 24px);background:var(--surface);border-radius:18px;box-shadow:0 3px 0 var(--line),0 14px 36px rgb(43 33 24/.18);padding:8px;max-height:60%;overflow:auto}.pick .row:hover{background:var(--sunken)}.pick .head{padding-top:6px}
+.pins{display:none}
+@media(max-width:760px){#app{display:block}aside{display:none}main{height:100%}.pins{display:flex;gap:4px;padding:8px 12px;overflow-x:auto;scrollbar-width:none;flex:none}.pins .tab{height:44px;flex:none;max-width:180px}.bar{padding:0 16px}.page{padding:18px 12px 60px}.say{font-size:20px;padding-inline:6px}.cols .tabs{display:none}.seg button{padding:7px 10px}.t{padding:13px 14px}.t p span+span+span{display:none}.body{padding:12px 18px}.hidep{display:none!important}}
+</style></head><body><div id="app"><aside id="side" aria-label="任务栏"></aside><main id="main"></main></div>
+<script>{
+const T={
+ rel:{n:'发布 Mem 0.10.146',p:'mem',s:'ask',at:'等你',w:'安装包都做好了，要现在发布吗？',f:['PR #15801']},
+ win:{n:'验证 Windows 安装包',p:'mem',s:'work',at:'12 分钟',w:'正在第二台电脑上装安装包',f:['验完 4/6 项']},
+ site:{n:'更新官网下载页',p:'website',s:'wait',at:'20:34',w:'等发布完再换下载链接',f:['PR #212']},
+ talk:{n:'写年会分享的讲稿',p:'talks',s:'wait',at:'明早 9:00',w:'第三版写好了，明早再通读一遍',f:['3 页改动']},
+ demo:{n:'做讲稿里的演示页',p:'ducter',s:'work',at:'3 分钟',w:'正在调手机宽度下的动画',f:['PR #911']},
+ sync:{n:'修复同步偶尔丢一条记录',p:'mem',s:'wait',at:'20:48',w:'改好了，等 CI 跑完就合并',f:['PR #15766','83/85 项检查']},
+ ipad:{n:'iPad 横屏的侧栏',p:'ducter',s:'wait',at:'21:10',w:'等另一个任务先合并',f:['PR #899']},
+ trip:{n:'订元旦去杭州的高铁',p:'',s:'done',at:'18:20',w:'买好了：1 月 1 日 9:06，两张二等座',f:[]},
+ bill:{n:'核对 11 月的云账单',p:'ops',s:'done',at:'16:05',w:'比上月多 12%，多在日志存储',f:['1 份表格']}
+};
+let G={g1:{n:'Mem 发版',cols:[['rel'],['win','site']]},g2:{n:'年会分享',cols:[['talk'],['demo']]}};
+let pins=['g1','g2','sync'],open={k:'g',id:'g1'},front={g1:['rel','win'],g2:['talk','demo']},by='state',cmp=false,toast=null,undo=null,drag=null,words={};
+const $=(s,r=document)=>r.querySelector(s),phone=()=>innerWidth<=760,room=()=>{const w=$('#main').clientWidth;return phone()?1:w>1380?3:w>720?2:1};
+const M={ask:'<circle cx="9" cy="9" r="8" fill="var(--accent)"/><path d="M9 5v4.6" stroke="#2b2118" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="12.8" r="1.2" fill="#2b2118"/>',work:'<circle class="pulse" cx="9" cy="9" r="6.5" fill="var(--work)"/>',wait:'<circle cx="9" cy="9" r="6.6" fill="none" stroke="var(--faint)" stroke-width="2"/><path d="M9 5.8V9l2 1.4" fill="none" stroke="var(--faint)" stroke-width="1.8" stroke-linecap="round"/>',done:'<path d="m4 9.6 3.4 3.4L14 5.8" fill="none" stroke="var(--done)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',group:'<rect x="2" y="3" width="6" height="12" rx="2" fill="none" stroke="var(--muted)" stroke-width="1.8"/><rect x="10.5" y="3" width="5.5" height="12" rx="2" fill="none" stroke="var(--muted)" stroke-width="1.8"/>',all:'<path d="M3 5h12M3 9h12M3 13h8" stroke="var(--muted)" stroke-width="1.9" stroke-linecap="round"/>',auto:'<path d="M14.8 9a5.8 5.8 0 1 1-1.9-4.3M13.3 1.9v3.2h-3.2" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',find:'<circle cx="8" cy="8" r="5" fill="none" stroke="var(--muted)" stroke-width="1.8"/><path d="m12 12 3.4 3.4" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round"/>'};
+const mk=k=>`<svg class="m" viewBox="0 0 18 18" aria-hidden="true">${M[k]}</svg>`;
+const groupOf=id=>Object.keys(G).find(g=>G[g].cols.flat().includes(id));
+const gState=g=>{const s=g.cols.flat().map(i=>T[i].s);return s.includes('ask')?'ask':s.includes('work')?'work':null};
+const lit=id=>open.k==='t'&&open.id===id||open.k==='g'&&G[open.id].cols.some((c,i)=>(front[open.id]||[])[i]===id);
+const sideRow=(id,kid)=>`<button class="row ${kid?'kid':''} ${open.k==='t'&&open.id===id?'on':''}" draggable="true" data-t="${id}" title="${T[id].n}">${mk(T[id].s)}<b ${kid&&lit(id)?'style="font-weight:650"':''}>${T[id].n}</b><small>${T[id].s==='ask'||T[id].s==='work'?'':T[id].at}</small></button>`;
+function side(){
+ const held=new Set(pins.flatMap(p=>G[p]?G[p].cols.flat():[p]));
+ const rest=Object.keys(T).filter(i=>!held.has(i)&&T[i].s!=='done');
+ $('#side').innerHTML=`<div class="lights"><i></i><i></i><i></i></div><button class="row find">${mk('find')}<b>找什么都行</b><small>⌘K</small></button>
+ <button class="row ${open.k==='all'?'on':''}" data-all>${mk('all')}<b>全部任务</b><small>${Object.values(T).filter(t=>t.s!=='done').length}</small></button>
+ <button class="row">${mk('auto')}<b>Auto</b><small>7</small></button>
+ <div class="head">置顶</div>${pins.map((p,i)=>G[p]?`<button class="row ${open.k==='g'&&open.id===p?'on':''}" data-g="${p}">${mk(gState(G[p])||'group')}<b>${G[p].n}</b><small>⌃${i+1}</small></button>${G[p].cols.flat().map(t=>sideRow(t,1)).join('')}`:sideRow(p)).join('')}
+ ${rest.length?`<div class="head">进行中</div>${rest.map(i=>sideRow(i)).join('')}`:''}`;
+}
+const line=i=>{const t=T[i];return `<button class="t ${t.s==='ask'?'ask':''}" draggable="true" data-t="${i}">${mk(t.s)}<b class="cut">${t.n}</b><time>${t.s==='ask'?'':t.at}</time><p><span class="cut">${t.w}</span>${t.f.map(f=>`<span>${f}</span>`).join('')}</p></button>`};
+function all(){
+ const ids=Object.keys(T),sec=by==='state'?[['需要你','ask'],['正在做','work'],['在等','wait'],['今天做完','done']].map(([n,s])=>[n,ids.filter(i=>T[i].s===s)]):[...new Set(ids.map(i=>T[i].p))].map(p=>[p||'不在项目里',ids.filter(i=>T[i].p===p)]);
+ return `<div class="bar"><h1>全部任务</h1><span class="sp"></span><div class="seg" role="group" aria-label="排法"><button data-by="state" class="${by==='state'?'on':''}">按状态</button><button data-by="project" class="${by!=='state'?'on':''}">按项目</button></div><button class="btn hidep" data-cmp aria-pressed="${cmp}">${cmp?'带说明':'紧凑'}</button><button class="btn dark hidep">新任务</button></div>
+ <div class="page"><div class="in ${cmp?'cmp':''}"><p class="say">2 件正在做，4 件在等。有 1 件要你定。</p>${sec.filter(s=>s[1].length).map(([n,l])=>`<h2>${n}</h2><div class="list">${l.map(line).join('')}</div>`).join('')}</div></div>`;
+}
+function body(id){const t=T[id];return `<div class="body"><div class="facts"><span>${t.p||'不在项目里'}</span><span>Claude Code</span><span>MacBook</span>${t.f.map(f=>`<span>${f}</span>`).join('')}</div><div class="me">${t.n}，做完告诉我。</div><p class="did">读了 9 个文件，跑了 14 条命令</p><p>${t.w}${/[？。]$/.test(t.w)?'':'。'}</p>${t.s==='ask'?'<div class="card"><b>Mac 和 Linux 都验过了，Windows 还差两项。等它验完再发布，还是现在就发？</b><button class="btn dark">等验完再发</button><button class="btn">现在就发</button></div>':''}${(words[id]||[]).map(w=>`<div class="me"></div>`).join('')}</div><form class="comp" data-c="${id}"><input aria-label="跟这个任务说" placeholder="跟这个任务说…"><button class="send" aria-label="发送"><svg viewBox="0 0 18 18" width="18"><path d="M9 14V4M4.8 8.2 9 4l4.2 4.2" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>`}
+function fold(cols){const n=room();return cols.length<=n?cols:[...cols.slice(0,n-1),cols.slice(n-1).flat()]}
+function desk(){
+ if(open.k==='t'){const t=T[open.id];return `<div class="bar"><h1>${t.n}</h1><span class="sp"></span><button class="btn hidep" data-beside>并排打开 ⌘\\</button></div><div class="cols"><div class="col" data-col="0">${body(open.id)}</div></div>`}
+ const g=G[open.id],cols=fold(g.cols),fr=front[open.id]||[],mixed=new Set(g.cols.flat().map(i=>T[i].p)).size>1;
+ return `<div class="bar"><h1>${g.n}</h1><span class="sp"></span><button class="btn hidep" data-beside>并排打开 ⌘\\</button></div><div class="cols">${cols.map((c,i)=>{const f=fr.find(x=>c.includes(x))||c[0];return `<div class="col" data-col="${i}"><div class="tabs" data-tabs="${i}">${c.map(x=>`<button class="tab ${x===f?'on':''}" draggable="true" data-tab="${x}">${mk(T[x].s)}<span class="cut">${T[x].n}</span>${mixed?`<em>${T[x].p}</em>`:''}</button>`).join('')}<button class="tab add" aria-label="在这一栏加一个任务" data-add="${i}">+</button></div>${body(f)}</div>`}).join('')}</div>`;
+}
+function draw(){
+ const pinRow=`<div class="pins"><button class="tab ${open.k==='all'?'on':''}" data-all>${mk('all')}全部</button>${pins.flatMap(p=>G[p]?G[p].cols.flat():[p]).map(i=>`<button class="tab ${lit(i)&&(open.k==='t'||((front[open.id]||[])[0]||G[open.id].cols[0][0])===i)?'on':''}" data-t="${i}">${mk(T[i].s)}<span class="cut">${T[i].n}</span></button>`).join('')}</div>`;
+ side();$('#main').innerHTML=(open.k==='all'?all():desk())+`<div class="edge" id="edge">放在右边</div>`+(toast?`<div class="toast" role="status"><span>${toast}</span><button data-undo>撤销</button></div>`:'');
+ $('.bar').insertAdjacentHTML('afterend',pinRow);
+ document.querySelectorAll('form.comp').forEach(f=>{const b=f.previousElementSibling,m=[...b.querySelectorAll('.me')].slice(1);(words[f.dataset.c]||[]).forEach((w,i)=>m[i].textContent=w);if(m.length)b.scrollTop=1e6});
+}
+const keep=()=>{const s=JSON.stringify([G,pins,open,front]);undo=()=>{[G,pins,open,front]=JSON.parse(s);toast=null;draw()}};
+let tm;const say=s=>{toast=s;clearTimeout(tm);tm=setTimeout(()=>{toast=null;$('.toast')?.remove()},8000)};
+function go(id){const g=groupOf(id);if(g){open={k:'g',id:g};const c=G[g].cols.findIndex(c=>c.includes(id));front[g]=[...(front[g]||[]).filter(x=>!G[g].cols[c].includes(x)),id];if(phone()||room()<G[g].cols.length)front[g]=[id,...front[g].filter(x=>x!==id)]}else open={k:'t',id};draw()}
+function out(id){for(const g in G){G[g].cols=G[g].cols.map(c=>c.filter(x=>x!==id)).filter(c=>c.length);if(!G[g].cols.length){delete G[g];pins=pins.filter(p=>p!==g)}}pins=pins.filter(p=>p!==id)}
+function put(id,col,before){
+ if(open.k==='all')return go(id);keep();
+ if(open.k==='t'){const a=open.id;if(a===id)return;out(a);out(id);const k='g'+Date.now();G[k]={n:T[a].p&&T[a].p===T[id].p?T[a].p:T[a].n,cols:[[a],[id]]};pins.push(k);front[k]=[a,id];open={k:'g',id:k};say(`成了一个分组「${G[k].n}」，已置顶，下次还是这样摆。`);return draw()}
+ const g=G[open.id],own=g.cols.flat().includes(id);if(own&&g.cols.flat().length===1)return;const key=open.id;
+ if(own){g.cols.forEach(c=>{const i=c.indexOf(id);if(i>=0)c.splice(i,1)})}else{out(id)}
+ let to=col==null?null:g.cols[Math.min(col,g.cols.length-1)];
+ if(to==null&&g.cols.filter(c=>c.length).length<3)g.cols.push([id]);else{to=to||g.cols.at(-1);const i=before?to.indexOf(before):-1;i>=0?to.splice(i,0,id):to.push(id)}
+ g.cols=g.cols.filter(c=>c.length);front[key]=[id,...(front[key]||[]).filter(x=>x!==id&&!g.cols.find(c=>c.includes(id)).includes(x))];
+ if(!own)say(`「${T[id].n}」放进了「${g.n}」。`);draw();
+}
+const shut=()=>$('.pick')?.remove();
+function pick(at,col){shut();const here=open.k==='g'?G[open.id].cols.flat():[open.id],m=$('#main').getBoundingClientRect(),r=at.getBoundingClientRect();
+ $('#main').insertAdjacentHTML('beforeend',`<div class="pick" role="menu" style="top:${r.bottom-m.top+8}px;left:${Math.max(12,Math.min(r.left-m.left,m.width-336))}px"><div class="head">${col==null?'放在旁边':'放进这一栏'}</div>${Object.keys(T).filter(i=>!here.includes(i)).map(i=>`<button class="row" role="menuitem" data-put="${i}" data-c="${col??''}">${mk(T[i].s)}<b>${T[i].n}</b><small>${T[i].p}</small></button>`).join('')}</div>`);$('.pick .row').focus()}
+document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let x;
+ if(q('[data-undo]'))return undo&&undo();
+ if(q('[data-all]')){open={k:'all'};return draw()}
+ if(x=q('[data-g]')){open={k:'g',id:x.dataset.g};return draw()}
+ if(x=q('[data-t]'))return (e.metaKey||e.ctrlKey)&&open.k!=='all'?put(x.dataset.t):go(x.dataset.t);
+ if(x=q('[data-tab]'))return go(x.dataset.tab);
+ if(x=q('[data-by]')){by=x.dataset.by;return draw()}
+ if(q('[data-cmp]')){cmp=!cmp;return draw()}
+ if(x=q('[data-put]'))return put(x.dataset.put,x.dataset.c===''?null:+x.dataset.c);
+ if(x=q('[data-beside]'))return pick(x);
+ if(x=q('[data-add]'))return pick(x,+x.dataset.add);
+ if(!q('.pick'))shut();
+});
+document.addEventListener('submit',e=>{e.preventDefault();const i=e.target.dataset.c,v=$('input',e.target).value.trim();if(v){(words[i]??=[]).push(v);draw();$(`form[data-c="${i}"] input`)?.focus()}});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='\\'&&open.k!=='all'){e.preventDefault();pick($('[data-beside]'))}
+ if(e.ctrlKey&&/^[1-9]$/.test(e.key)&&pins[e.key-1]){e.preventDefault();const p=pins[e.key-1];G[p]?(open={k:'g',id:p},draw()):go(p)}
+ if(e.key==='Escape'&&$('.pick'))shut();else if(e.key==='Escape'&&!e.target.matches('input')){open={k:'all'};draw()}});
+document.addEventListener('dragstart',e=>{const x=e.target.closest?.('[data-t],[data-tab]');if(!x)return;drag=x.dataset.t||x.dataset.tab;e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move';document.body.classList.add('drag')});
+const where=e=>{if(!drag||open.k==='all')return null;const tabs=e.target.closest?.('[data-tabs]');if(tabs)return{col:+tabs.dataset.tabs,before:e.target.closest('[data-tab]')?.dataset.tab,tabs};const r=$('#main').getBoundingClientRect();if(e.clientX>r.left+r.width*.55)return{edge:1};const c=e.target.closest?.('[data-col]');return c?{col:+c.dataset.col,tabs:$('[data-tabs]',c),edge:open.k==='t'}:null};
+const cool=()=>{$('#edge')?.classList.remove('hot');document.querySelectorAll('.tabs.hot').forEach(x=>x.classList.remove('hot'))};
+document.addEventListener('dragover',e=>{const w=where(e);cool();if(!w)return;e.preventDefault();w.edge?$('#edge').classList.add('hot'):w.tabs?.classList.add('hot')});
+document.addEventListener('drop',e=>{const w=where(e),id=drag;if(!w)return;e.preventDefault();drag=null;document.body.classList.remove('drag');put(id,w.edge?null:w.col,w.before===id?null:w.before)});
+document.addEventListener('dragend',()=>{drag=null;document.body.classList.remove('drag');cool()});
+let lw=room();addEventListener('resize',()=>{if(room()!==lw){lw=room();draw()}});
+const h=location.hash.slice(1);if(h==='all')open={k:'all'};if(h==='one')open={k:'t',id:'ipad'};if(phone()&&!h)open={k:'all'};
+draw();
+}</script></body></html>

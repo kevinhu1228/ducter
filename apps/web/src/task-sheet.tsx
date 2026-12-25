@@ -11,6 +11,8 @@ import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { pinTask, setGoing, taskPinned } from "./going.tsx";
+import { takeOut } from "./desk.tsx";
+import { groupOfTask } from "./sidebar.tsx";
 import { Btn, Chev } from "./controls.tsx";
 import { useSheetMotion } from "./sheetmotion.ts";
 import { SheetFrame } from "./sheet-frame.tsx";
@@ -154,6 +156,9 @@ function TaskSheet({ task, canSwitch, onClose }: { task: Task; canSwitch: boolea
   useEsc(close);
   const a = attention(task);
   const droppable = !finished(task) && !["dropped", "superseded", "done"].includes(a);
+  const [putting, setPutting] = useState(false);
+  const inG = groupOfTask(task.id);
+  const groups = (A.S.onHand?.groups ?? []).filter((g) => !A.S.awayNow.has(g.id));
   const pr = taskPr(task);
   const n = pr ? prNumber(pr) : "";
   // The working copy's rows say a PR opened from Ducter; one the agent opened is said here.
@@ -191,6 +196,26 @@ function TaskSheet({ task, canSwitch, onClose }: { task: Task; canSwitch: boolea
         <button class="ts-row" onClick={then(() => pinTask(task.id, !taskPinned(task.id)))}>
           <span>{t(taskPinned(task.id) ? "sidebar.unpin" : "sidebar.pin")}</span>
         </button>
+        {/* D1154: the groups, as the sidebar's own menu has them: into one, or out of its own. */}
+        {inG ? (
+          <button class="ts-row" onClick={then(() => takeOut(task.id))}>
+            <span>{t("focus.out")}</span>
+          </button>
+        ) : (
+          groups.length > 0 && (
+            <button class="ts-row" aria-expanded={putting} onClick={() => setPutting(!putting)}>
+              <span>{t("sidebar.group.put")}</span>
+              <Chev open={putting} />
+            </button>
+          )
+        )}
+        {!inG &&
+          putting &&
+          groups.map((g) => (
+            <button key={g.id} class="ts-row sub" onClick={then(() => A.send({ t: "task_group", op: "add", groupId: g.id, taskIds: [task.id] }))}>
+              <span>{g.name}</span>
+            </button>
+          ))}
         {a !== "dropped" && a !== "superseded" && (
           <button class="ts-row" onClick={then(() => setGoing(task, !task.card?.going))}>
             <span>{t(task.card?.going ? "going.off" : "going.on")}</span>

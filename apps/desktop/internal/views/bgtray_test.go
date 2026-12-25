@@ -213,19 +213,18 @@ func TestD521Quiet(t *testing.T) {
 	}
 }
 
-// TestD521OnHand: a running task's row says how many run in the background.
+// TestD521OnHand: a running task's row knows how many run in the background (D1152: its tooltip says it).
 func TestD521OnHand(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		app, _, _ := d518Task(t, lang, 1400, 3, 2)
-		task := app.S.Task("e1")
 		found := false
-		for _, m := range app.whereMeta(task) {
+		for _, m := range rowSaid(app, "e1") {
 			if m == app.L.T("bg.onhand", 3) {
 				found = true
 			}
 		}
 		if !found {
-			t.Errorf("%s: On hand's facts %v", lang, app.whereMeta(task))
+			t.Errorf("%s: On hand's facts %v", lang, rowSaid(app, "e1"))
 		}
 	}
 }

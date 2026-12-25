@@ -1,0 +1,756 @@
+{
+ "_": "D1153: the Auto page (src/auto-roster.ts; the Mac's internal/protocol/autoroster.go).",
+ "rows": [
+  {
+   "_": "on a clock, with a result: its sentence and its next time",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "nextAt": "2026-12-26T01:00:00.000Z",
+    "brought": {
+     "at": "2026-12-25T01:04:00.000Z",
+     "text": "Five things worth reading"
+    },
+    "purpose": "A digest every day"
+   },
+   "want": {
+    "id": "a",
+    "mark": "on",
+    "back": {
+     "kind": "next",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "at": "2026-12-25T01:04:00.000Z",
+     "text": "Five things worth reading"
+    }
+   }
+  },
+  {
+   "_": "nothing brought yet: what it is for",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "nextAt": "2026-12-26T01:00:00.000Z",
+    "purpose": "A digest every day"
+   },
+   "want": {
+    "id": "a",
+    "mark": "on",
+    "back": {
+     "kind": "next",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "text": "A digest every day"
+    }
+   }
+  },
+  {
+   "_": "at work: no time, at work",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "nextAt": "2026-12-26T01:00:00.000Z",
+    "running": true,
+    "purpose": "p"
+   },
+   "want": {
+    "id": "a",
+    "mark": "work",
+    "back": {
+     "kind": "work"
+    },
+    "said": {
+     "text": "p"
+    }
+   }
+  },
+  {
+   "_": "wakes on work handed to it",
+   "keep": {
+    "id": "a",
+    "title": "Release",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "arrives"
+     },
+     {
+      "kind": "changes"
+     }
+    ],
+    "duty": "standing",
+    "purpose": "p"
+   },
+   "want": {
+    "id": "a",
+    "mark": "on",
+    "back": {
+     "kind": "arrives"
+    },
+    "said": {
+     "text": "p"
+    }
+   }
+  },
+  {
+   "_": "an inbox with a clock of its own: the clock",
+   "keep": {
+    "id": "a",
+    "title": "Release",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "arrives"
+     },
+     {
+      "kind": "changes"
+     },
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "nextAt": "2026-12-26T01:00:00.000Z",
+    "purpose": "p"
+   },
+   "want": {
+    "id": "a",
+    "mark": "on",
+    "back": {
+     "kind": "next",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "text": "p"
+    }
+   }
+  },
+  {
+   "_": "wakes on a change: its next look is no return",
+   "keep": {
+    "id": "a",
+    "title": "Price",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "changes",
+      "words": "the price"
+     }
+    ],
+    "duty": "standing",
+    "nextAt": "2026-12-26T01:00:00.000Z",
+    "lookedAt": "2026-12-25T01:04:00.000Z",
+    "purpose": "p"
+   },
+   "want": {
+    "id": "a",
+    "mark": "on",
+    "back": {
+     "kind": "changes"
+    },
+    "said": {
+     "text": "p"
+    }
+   }
+  },
+  {
+   "_": "one question: its words, before anything wrong",
+   "keep": {
+    "id": "a",
+    "title": "Release",
+    "life": "on",
+    "asks": 1,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "asking": "Release it now?",
+    "failedAt": "2026-12-25T01:04:00.000Z",
+    "purpose": "p",
+    "nextAt": "2026-12-26T01:00:00.000Z"
+   },
+   "want": {
+    "id": "a",
+    "mark": "needs",
+    "back": {
+     "kind": "next",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "text": "p"
+    },
+    "fact": {
+     "kind": "asks",
+     "text": "Release it now?"
+    }
+   }
+  },
+  {
+   "_": "several things wait: how many",
+   "keep": {
+    "id": "a",
+    "title": "Release",
+    "life": "on",
+    "asks": 3,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "purpose": "p",
+    "nextAt": "2026-12-26T01:00:00.000Z"
+   },
+   "want": {
+    "id": "a",
+    "mark": "needs",
+    "back": {
+     "kind": "next",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "text": "p"
+    },
+    "fact": {
+     "kind": "asksN",
+     "n": 3
+    }
+   }
+  },
+  {
+   "_": "its newest round failed",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "failedAt": "2026-12-25T01:04:00.000Z",
+    "purpose": "p",
+    "nextAt": "2026-12-26T01:00:00.000Z"
+   },
+   "want": {
+    "id": "a",
+    "mark": "bad",
+    "back": {
+     "kind": "next",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "text": "p"
+    },
+    "fact": {
+     "kind": "failed",
+     "at": "2026-12-25T01:04:00.000Z"
+    }
+   }
+  },
+  {
+   "_": "several rounds in a row failed",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "failedAt": "2026-12-25T01:04:00.000Z",
+    "health": {
+     "state": "failing",
+     "fails": 4
+    },
+    "purpose": "p",
+    "nextAt": "2026-12-26T01:00:00.000Z"
+   },
+   "want": {
+    "id": "a",
+    "mark": "bad",
+    "back": {
+     "kind": "next",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "text": "p"
+    },
+    "fact": {
+     "kind": "failing",
+     "n": 4
+    }
+   }
+  },
+  {
+   "_": "late",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "health": {
+     "state": "late",
+     "lateMin": 40,
+     "why": "asleep"
+    },
+    "purpose": "p",
+    "nextAt": "2026-12-26T01:00:00.000Z"
+   },
+   "want": {
+    "id": "a",
+    "mark": "bad",
+    "back": {
+     "kind": "next",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "text": "p"
+    },
+    "fact": {
+     "kind": "late"
+    }
+   }
+  },
+  {
+   "_": "back on time again says nothing",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "health": {
+     "state": "back"
+    },
+    "purpose": "p",
+    "nextAt": "2026-12-26T01:00:00.000Z"
+   },
+   "want": {
+    "id": "a",
+    "mark": "on",
+    "back": {
+     "kind": "next",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "text": "p"
+    }
+   }
+  },
+  {
+   "_": "failed, and trying again now: at work, the fact stays",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "on",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "failedAt": "2026-12-25T01:04:00.000Z",
+    "running": true,
+    "purpose": "p"
+   },
+   "want": {
+    "id": "a",
+    "mark": "work",
+    "back": {
+     "kind": "work"
+    },
+    "said": {
+     "text": "p"
+    },
+    "fact": {
+     "kind": "failed",
+     "at": "2026-12-25T01:04:00.000Z"
+    }
+   }
+  },
+  {
+   "_": "the person paused it: nothing wrong, no time",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "paused",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "pausedBy": "user",
+    "failedAt": "2026-12-25T01:04:00.000Z",
+    "purpose": "p"
+   },
+   "want": {
+    "id": "a",
+    "mark": "paused",
+    "back": {
+     "kind": ""
+    },
+    "said": {
+     "text": "p"
+    }
+   }
+  },
+  {
+   "_": "paused until a time",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "paused",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "pausedBy": "user",
+    "pausedUntil": "2026-12-26T01:00:00.000Z",
+    "purpose": "p"
+   },
+   "want": {
+    "id": "a",
+    "mark": "paused",
+    "back": {
+     "kind": "until",
+     "at": "2026-12-26T01:00:00.000Z"
+    },
+    "said": {
+     "text": "p"
+    }
+   }
+  },
+  {
+   "_": "Ducter paused it: that needs the person",
+   "keep": {
+    "id": "a",
+    "title": "Digest",
+    "life": "paused",
+    "asks": 0,
+    "wakes": [
+     {
+      "kind": "at",
+      "words": "every day at 9:00"
+     }
+    ],
+    "duty": "standing",
+    "pausedBy": "system",
+    "pausedWhy": "Its month's allowance is used up.",
+    "purpose": "p"
+   },
+   "want": {
+    "id": "a",
+    "mark": "needs",
+    "back": {
+     "kind": ""
+    },
+    "said": {
+     "text": "p"
+    },
+    "fact": {
+     "kind": "stopped",
+     "text": "Its month's allowance is used up."
+    }
+   }
+  }
+ ],
+ "pages": [
+  {
+   "_": "needs first, then the person's order, then names; followers are not Autos; paused apart; the next look never orders",
+   "order": [
+    "c",
+    "b"
+   ],
+   "keeps": [
+    {
+     "id": "a",
+     "title": "Zeta",
+     "life": "on",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "standing",
+     "nextAt": "2026-12-25T01:00:00.000Z"
+    },
+    {
+     "id": "b",
+     "title": "beta",
+     "life": "on",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "standing"
+    },
+    {
+     "id": "c",
+     "title": "Gamma",
+     "life": "on",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "standing",
+     "failedAt": "2026-12-25T01:04:00.000Z"
+    },
+    {
+     "id": "d",
+     "title": "alpha",
+     "life": "on",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "standing"
+    },
+    {
+     "id": "e",
+     "title": "Omega",
+     "life": "on",
+     "asks": 1,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "standing"
+    },
+    {
+     "id": "f",
+     "title": "Follow #12",
+     "life": "on",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "every",
+       "everyMs": 900000
+      }
+     ],
+     "duty": "following"
+    },
+    {
+     "id": "g",
+     "title": "Rest",
+     "life": "paused",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "standing",
+     "pausedBy": "user"
+    },
+    {
+     "id": "h",
+     "title": "Gone",
+     "life": "done",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "standing"
+    }
+   ],
+   "want": {
+    "rows": [
+     "e",
+     "c",
+     "b",
+     "d",
+     "a"
+    ],
+    "paused": [
+     "g"
+    ],
+    "onDuty": 5,
+    "needs": 1,
+    "bad": 1
+   }
+  },
+  {
+   "_": "an older home says no duty: an Auto, as before",
+   "order": [],
+   "keeps": [
+    {
+     "id": "z",
+     "title": "Old home",
+     "life": "on",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ]
+    }
+   ],
+   "want": {
+    "rows": [
+     "z"
+    ],
+    "paused": [],
+    "onDuty": 1,
+    "needs": 0,
+    "bad": 0
+   }
+  },
+  {
+   "_": "none",
+   "order": [
+    "x"
+   ],
+   "keeps": [
+    {
+     "id": "f",
+     "title": "Follow #12",
+     "life": "on",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "following"
+    }
+   ],
+   "want": {
+    "rows": [],
+    "paused": [],
+    "onDuty": 0,
+    "needs": 0,
+    "bad": 0
+   }
+  },
+  {
+   "_": "one Ducter paused stands in sight, not on duty",
+   "order": [],
+   "keeps": [
+    {
+     "id": "a",
+     "title": "A",
+     "life": "paused",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "standing",
+     "pausedBy": "system",
+     "pausedWhy": "why"
+    },
+    {
+     "id": "b",
+     "title": "B",
+     "life": "on",
+     "asks": 0,
+     "wakes": [
+      {
+       "kind": "at",
+       "words": "every day at 9:00"
+      }
+     ],
+     "duty": "standing"
+    }
+   ],
+   "want": {
+    "rows": [
+     "a",
+     "b"
+    ],
+    "paused": [],
+    "onDuty": 1,
+    "needs": 1,
+    "bad": 0
+   }
+  }
+ ]
+}

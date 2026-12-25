@@ -74,7 +74,8 @@ func TestRailPanes(t *testing.T) {
 		bench        bool
 		rail, bench2 bool
 	}{
-		{1000, false, false, false},
+		{940, false, false, false},
+		{1000, false, true, false}, // D1154: beside a task wherever it is beside All tasks
 		{1100, false, true, false},
 		{1400, true, false, true}, // two slots: the workbench takes the rail's place
 		{1560, true, true, true},
@@ -86,8 +87,8 @@ func TestRailPanes(t *testing.T) {
 			t.Errorf("at %v (workbench %v): rail %v workbench %v", c.w, c.bench, r, b)
 		}
 	}
-	if railWidth(1100) != 256 || railWidth(1400) != 288 || railWidth(1900) != 300 { // D966: the sidebar's widths
-		t.Errorf("rail widths %v %v %v", railWidth(1100), railWidth(1400), railWidth(1900))
+	if sidebarWidth(1100) != 256 || sidebarWidth(1400) != 288 || sidebarWidth(1900) != 300 { // D966: the sidebar's widths
+		t.Errorf("rail widths %v %v %v", sidebarWidth(1100), sidebarWidth(1400), sidebarWidth(1900))
 	}
 }
 
@@ -123,27 +124,6 @@ func TestRailStatusAndNewResults(t *testing.T) {
 	app.WalkTask(-1)
 	if app.TaskID != o[0] {
 		t.Errorf("previous stops at the first: %q", app.TaskID)
-	}
-}
-
-// A row seen working that turns into a result hands over to the done face once.
-func TestRailHandover(t *testing.T) {
-	app := railApp(t, i18n.EN)
-	app.OpenTask("t_iter")
-	tt := ui.NewTesterWith(app.View, 1400, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
-	tt.Frame()
-	if app.oh.was["t_keys"] != stWorking {
-		t.Fatalf("the rail did not draw the working row: %v", app.oh.was)
-	}
-	c := app.S.Task("t_keys").Card
-	c.Attention = protocol.Done
-	if s := app.S.Task("t_keys").State; s != nil {
-		s.Attention = protocol.Done
-	}
-	c.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	tt.Frame()
-	if _, ok := app.oh.handed["t_keys"]; !ok {
-		t.Fatalf("no handover: %v %v %v", app.oh.was["t_keys"], app.S.Task("t_keys").Attention(), app.rowMarkOf(app.S.Task("t_keys")))
 	}
 }
 

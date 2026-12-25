@@ -101,13 +101,17 @@ func (lc *lifecycle) appMenuItems() []*mygo.MenuItem {
 // (⌘/, D573), and Report a problem….
 func (lc *lifecycle) helpMenu(app *views.App, show func(func()) func(*mygo.MenuItem, *mygo.Window)) *mygo.MenuItem {
 	items := []*mygo.MenuItem{
-		{ID: "help.docs", Label: lc.l.T("menu.help.docs"), Click: func(*mygo.MenuItem, *mygo.Window) { _ = local.OpenURL(DocsURL) }},
+		{ID: "help.docs", Label: lc.l.T("menu.help.docs"), Click: func(*mygo.MenuItem, *mygo.Window) { _ = openURL(DocsURL) }},
 		{ID: "help.keys", Label: lc.l.T("menu.help.keys"), Accelerator: "CmdOrCtrl+/", Click: show(app.ToggleKeys)},
 	}
 	if lc.host != nil {
 		items = append(items, mygo.Separator(), &mygo.MenuItem{Label: lc.l.T("menu.help.report"), Click: func(*mygo.MenuItem, *mygo.Window) { go lc.reportProblem() }})
 	}
-	return &mygo.MenuItem{Role: mygo.RoleHelp, Label: lc.l.T("menu.help"), Submenu: items}
+	role := mygo.RoleHelp
+	if onPC {
+		role = "" // a role MyGo leaves out off a Mac
+	}
+	return &mygo.MenuItem{Role: role, Label: lc.l.T("menu.help"), Submenu: items}
 }
 
 // showStatus puts the update's state on the menu line: the quiet place.

@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	keycaps "github.com/wey-gu/ducter/apps/desktop/internal/keys"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
@@ -678,6 +679,23 @@ func (a *App) navButton(c *ui.Context, key, label, name string, glyph func(), he
 	return b.Clicked() && !here
 }
 
+// barFact is something under way said in the window's chrome (D1152): its glyph and a word in the
+// muted ink, flat, as tall as the bar's controls. A press goes to where it is told whole.
+func (a *App) barFact(c *ui.Context, key, label string, glyph func()) bool {
+	t := a.T
+	b := ui.Row(c.Key("fact:"+key)).Gap(t.S1+2).Height(t.ControlSM).Padding(0, t.S2).Radius(t.RadiusSM).
+		AlignItems(ui.Center).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(label).Focusable().Shrink(0)
+	fg := a.buttonLook(c, b, btnText, t.ControlSM, t.Chrome)
+	if !b.Hovered() {
+		fg = t.InkMuted
+	}
+	b.Children(func() {
+		glyph()
+		uiText(c, label).FontSize(t.SM).FontWeight(600).TextColor(fg).SingleLine().AccessHidden(true)
+	})
+	return b.Clicked()
+}
+
 // iconButton is a square button that draws its icon, in one of the
 // family's kinds.
 func (a *App) iconButton(c *ui.Context, label string, size float32, kind btnKind, draw func(fg ui.Color) func(p *ui.Painter, r ui.Rect)) bool {
@@ -694,7 +712,7 @@ func (a *App) iconButton(c *ui.Context, label string, size float32, kind btnKind
 // keeps the focus.
 func (a *App) iconButtonTip(c *ui.Context, key, label, tip string, size float32, kind btnKind, draw func(fg ui.Color) func(p *ui.Painter, r ui.Rect)) bool {
 	t := a.T
-	b := ui.Box(c.Key("icon:"+key)).Size(size, size).Radius(a.buttonRadius(size)).Label(label).Tooltip(tip).
+	b := ui.Box(c.Key("icon:"+key)).Size(size, size).Radius(a.buttonRadius(size)).Label(label).Tooltip(keycaps.Words(tip)).
 		Role(ui.RoleButton).Cursor(ui.CursorPointer).Focusable().Shrink(0)
 	fg := a.buttonLook(c, b, kind, size, t.Surface)
 	b.Draw(draw(fg))
@@ -1604,7 +1622,7 @@ func (a *App) findBox(c *ui.Context, key, label string, v *string, submit func()
 func (a *App) findOpener(c *ui.Context, key, label, keys string) bool {
 	t := a.T
 	track := ui.Row(c.Key("findopen:"+key)).Height(40).Gap(t.S2).Padding(0, t.S2, 0, t.S3+2+lensInset(16)).AlignItems(ui.Center).
-		Radius(t.RadiusSM).Background(t.Sunken).Border(1, t.Line).Cursor(ui.CursorText).Role(ui.RoleButton).Label(label + " (" + keys + ")").Focusable()
+		Radius(t.RadiusSM).Background(t.Sunken).Border(1, t.Line).Cursor(ui.CursorText).Role(ui.RoleButton).Label(label + " (" + keycaps.Hint(keys) + ")").Focusable()
 	if track.Hovered() {
 		track.Border(1, t.Line2)
 	}
@@ -1829,7 +1847,7 @@ func (a *App) tableRow(c *ui.Context, key, label string, at rowAt, sel bool, cel
 	if at.holds {
 		role = ui.RoleLink
 	}
-	row := ui.Row(c.Key("tr:"+key)).Height(tableRowH).Shrink(0).Gap(t.S2).Padding(0, t.S3).AlignItems(ui.Center).MinWidth(0).
+	row := ui.Row(c.Key("tr:"+key)).Height(tableRowH).Shrink(0).Gap(t.S3).Padding(0, t.S4).AlignItems(ui.Center).MinWidth(0).
 		Cursor(ui.CursorPointer).Role(role).Label(label).AccessSelected(sel).Focusable()
 	if sel {
 		row.Background(t.Accent.Alpha(0.12))
@@ -2248,44 +2266,14 @@ func (a *App) chipButtonClose(c *ui.Context, key, label, about string, on, close
 	return false
 }
 
-// titleButton is a column's title as the way to focus it (D685, D677 (2)): one line of the
-// display ink, cut where the column ends, the whole title in its tooltip and spoken name.
-func (a *App) titleButton(c *ui.Context, key, text, about string) bool {
-	t := a.T
-	b := ui.Box(c.Key("title:" + key)).Grow(1).Basis(0).MinWidth(0).Role(ui.RoleButton).
-		Label(about).Tooltip(about).Focusable().Cursor(ui.CursorPointer)
-	b.Children(func() {
-		uiText(c, text).FontSize(t.SM).FontWeight(800).TextColor(t.Ink).SingleLine().MinWidth(0)
-	})
-	return b.Clicked()
-}
-
-// columnTab is one folded column, opened as a tab at this width (D685, D677 (2)): a small
-// pill in the muted ink, the focused one on the surface and its knob.
-func (a *App) columnTab(c *ui.Context, key, label, about string, on bool) bool {
-	t := a.T
-	b := ui.Box(c.Key("coltab:"+key)).Padding(4, t.S2).Radius(t.RadiusSM).Shrink(0).
-		Role(ui.RoleTab).Label(label).Tooltip(about).Focusable().Cursor(ui.CursorPointer)
-	if on {
-		b.AccessSelected(true)
-		b.Background(t.Surface).Shadow(0, 2, 0, 0, t.Line)
-	} else {
-		b.Background(t.SurfaceSunken)
-	}
-	b.Children(func() {
-		// D715 (tapnow): one line, clipped by construction.
-		uiText(c, label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().Shrink(1).MinWidth(0).MaxWidth(tagMaxW)
-	})
-	return b.Clicked() && !on
-}
-
-// workTabProps is one tab over a column in 专注 / Focus (D1092).
+// workTabProps is one tab over a column of a layout (D1092).
 type workTabProps struct {
 	key, label, about string
-	on                bool // in front of its column: raised on the knob, with its ⋯
-	needs             bool // it asks: the needs-you ink
-	held              bool // carried by the pointer
-	before, after     bool // the carried tab lands at this edge
+	place             string // the repository, where the layout holds more than one
+	on                bool   // in front of its column: raised on the knob, with its ⋯
+	needs             bool   // it asks: the needs-you ink
+	held              bool   // carried by the pointer
+	before, after     bool   // the carried tab lands at this edge
 	mark              func()
 	menu              func(m *ui.Menu)
 }
@@ -2294,8 +2282,8 @@ type workTabProps struct {
 // knob, the rest lie flat and shorten before their row scrolls.
 func (a *App) workTab(c *ui.Context, p workTabProps) ui.Element {
 	t := a.T
-	b := ui.Row(c.Key("worktab:"+p.key)).Height(36).MinWidth(focusTabMin).MaxWidth(focusTabMax).Gap(t.S2).Padding(0, t.S3, 0, t.S2+2).Radius(t.RadiusMD).
-		AlignItems(ui.Center).Role(ui.RoleTab).Label(p.label).Tooltip(p.about).Focusable().Cursor(ui.CursorPointer)
+	b := ui.Row(c.Key("worktab:"+p.key)).Height(36).MinWidth(deskTabMin).MaxWidth(deskTabMax).Gap(t.S2).Padding(0, t.S3, 0, t.S2+2).Radius(t.RadiusMD).
+		AlignItems(ui.Center).Role(ui.RoleTab).Label(spoken(a.L, p.label, p.place)).Tooltip(p.about).Focusable().Cursor(ui.CursorPointer)
 	ink := t.InkMuted
 	if p.needs {
 		ink = t.NeedsYou.Ink
@@ -2320,6 +2308,9 @@ func (a *App) workTab(c *ui.Context, p workTabProps) ui.Element {
 	b.Children(func() {
 		ui.Box(c.Key("mk")).Size(18, 18).Shrink(0).Children(p.mark)
 		uiText(c.Key("t"), p.label).FontSize(t.SM).FontWeight(600).TextColor(ink).SingleLine().Shrink(1).MinWidth(0)
+		if p.place != "" {
+			uiText(c.Key("pl"), p.place).FontSize(t.XS).TextColor(t.InkMuted).SingleLine().Shrink(0).MaxWidth(88)
+		}
 		if p.on {
 			a.menuMark(c, "worktab:"+p.key, a.tp("sidebar.more.of", p.label), 28, p.menu)
 		}

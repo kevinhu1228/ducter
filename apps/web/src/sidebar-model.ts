@@ -1,8 +1,8 @@
-// D966 (d): the sidebar of 任务 / Tasks as parts and rows, from what the home sent: 置顶 / Pinned in
-// the person's order, 最近 / Recent (loose tasks and to-dos), each group, each project as an
-// automatic group, then Auto with one row per Auto. D1122 (D1028): 进行中 / In progress stands first,
-// every task on its way across projects and Autos, and a task there stands nowhere else but in 置顶,
-// whose rows are the person's own. Any other change of state is a row's mark and words, never a part.
+// D966 (d), D1154: the sidebar of 任务 / Tasks as parts and rows, from what the home sent: 置顶 / Pinned
+// first, in the person's order, a pinned group with its tasks under it as its layout has them; then
+// 进行中 / In progress (D1122: every task on its way across projects and Autos), 最近 / Recent (loose
+// tasks and to-dos), each group, each project as an automatic group. A task stands once. The Autos are
+// one place over the parts, never a part here. Any other change of state is a row's mark and words, never a part.
 // Pure: sidebar.tsx draws it, the tests read it. The Mac's sidebarParts (apps/desktop/internal/views/sidebar.go) lays the same parts.
 import type { KeepSheet, SidebarRef, SidebarTodo, SidebarView, TaskGroupView } from "@ducter/protocol";
 import type { Task } from "./store.ts";
@@ -27,9 +27,9 @@ export interface SbItem {
   proj?: SbProject;
   /** The part it stands in. */
   part: string;
-  /** D1092: a pinned group's own task under its row in 专注 / Focus, … */
+  /** A pinned group's own task or to-do, under its row (its part is the group's). */
   sub?: boolean;
-  /** … and whether that group's desk is the one in front (its tasks listed). */
+  /** Whether a pinned group's row has its tasks listed under it (else it is folded). */
   open?: boolean;
   /** D1122: in 进行中, the Auto that carries it (its id), "" for what the person asked for. */
   carrier?: string;
@@ -81,11 +81,15 @@ export interface SbInput {
   /** D1137: the task open on the right: it always has a row. */
   opened?: Task;
   names: { inprogress: string; pinned: string; recent: string };
+  /** A group's tasks as its layout has them. */
+  orderOf: (g: TaskGroupView) => string[];
+  /** Whether a part (or a pinned group's row) is folded. */
+  folded: (key: string) => boolean;
 }
 
 export const sbKey = (it: Pick<SbItem, "kind" | "id">) => `${it.kind}:${it.id}`;
 
-/** A row's key in the list: a pinned group's own task in 专注 is not its row elsewhere. */
+/** A row's key in the list: a pinned group's own task, and that task pinned by itself too. */
 export const sbRowKey = (it: SbItem) => `${it.sub ? "sub:" : ""}${sbKey(it)}`;
 
 /** What a row is to a task: its own, or a pinned group's or project's that it is part of. */
@@ -95,19 +99,16 @@ export function sbRowOf(r: SbItem, id: string): "own" | "in" | "" {
   return "";
 }
 
-/** D1137: the one row raised is what is open on the right: the task's own, else its pinned group's.
- *  desk: in 专注, whether the desk in front is a group's (then its tab's row, never the same task's own pin). */
-export function sbRaised(parts: SbPart[], open: { task?: string; keep?: string; desk?: "group" | "task" }): string {
-  if (open.keep) return `keep:${open.keep}`;
-  if (!open.task) return "";
-  let within = "";
-  for (const p of parts)
-    for (const r of p.rows) {
-      const is = sbRowOf(r, open.task);
-      if (is === "own" && (!open.desk || !!r.sub === (open.desk === "group"))) return sbRowKey(r);
-      if (is === "in" && !within) within = sbRowKey(r);
-    }
-  return within;
+/** D1137: the one row raised is what is open on the right: the task's own (under its pinned group first,
+ *  where it stands on the right), else the group's or the project's that holds it; the Auto's own, else
+ *  the Autos' place; with neither, All tasks. */
+export function sbRaised(parts: SbPart[], open: { task?: string; keep?: string; all?: boolean }): string {
+  if (open.keep) return parts.some((p) => p.rows.some((r) => r.keep?.id === open.keep)) ? `keep:${open.keep}` : "place:auto";
+  if (!open.task) return open.all ? "place:all" : "";
+  const rows = parts.flatMap((p) => p.rows);
+  const own = rows.filter((r) => sbRowOf(r, open.task!) === "own");
+  const r = own.find((x) => x.sub) ?? own[0] ?? rows.find((x) => sbRowOf(x, open.task!) === "in");
+  return r ? sbRowKey(r) : "";
 }
 
 /** D966 (1), D1028 (3): the tasks that are an Auto's own rounds (its page holds them). A piece of work
@@ -143,9 +144,9 @@ export function sidebarParts(i: SbInput): SbPart[] {
   const memberOf = new Map<string, string>();
   for (const g of groups) for (const m of g.members) if ("taskId" in m) memberOf.set(m.taskId, g.id);
   const parts = new Map<string, SbPart>();
-  const order = ["inprogress", "pinned", "recent"];
-  parts.set("inprogress", { key: "inprogress", name: i.names.inprogress, rows: [], n: i.wayCount });
+  const order = ["pinned", "inprogress", "recent"];
   parts.set("pinned", { key: "pinned", name: i.names.pinned, rows: [] });
+  parts.set("inprogress", { key: "inprogress", name: i.names.inprogress, rows: [], n: i.wayCount });
   parts.set("recent", { key: "recent", name: i.names.recent, rows: [] });
   for (const g of groups) {
     const k = `group:${g.id}`;
@@ -158,10 +159,9 @@ export function sidebarParts(i: SbInput): SbPart[] {
     parts.set(k, { key: k, name: p.name, proj: p, rows: [] });
     order.push(k);
   }
-  parts.set("auto", { key: "auto", name: "Auto", rows: [] });
-  order.push("auto");
 
   const used = new Set<string>();
+  const todoRow = (td: SidebarTodo, part: string): SbItem => ({ kind: "todo", id: td.id, todo: td, part, done: !!td.doneAt, at: Date.parse(td.at) || 0 });
   // 置顶 / Pinned, in the person's order; a pinned task stays after it finishes.
   for (const p of sv.pins) {
     const it: SbItem = { kind: p.kind, id: p.id, part: "pinned", done: false, at: 0 };
@@ -185,7 +185,19 @@ export function sidebarParts(i: SbInput): SbPart[] {
       it.keep = k;
     } else continue;
     used.add(sbKey(it));
-    parts.get("pinned")!.rows.push(it);
+    const rows = parts.get("pinned")!.rows;
+    rows.push(it);
+    if (!it.group) continue;
+    // D1154: a pinned group's own tasks stand under it, and nowhere else.
+    const part = `group:${it.group.id}`;
+    it.open = !i.folded(part);
+    for (const id of i.orderOf(it.group)) {
+      const x = byId.get(id) ?? i.task(id);
+      if (!x) continue;
+      used.add(`task:${id}`);
+      if (it.open) rows.push({ kind: "task", id, task: x, part, sub: true, done: i.finished(x), at: i.at(x) });
+    }
+    if (it.open) rows.push(...sv.todos.filter((td) => td.groupId === it.id).map((td) => ({ ...todoRow(td, part), sub: true })).sort((a, b) => Number(a.done) - Number(b.done) || b.at - a.at));
   }
   for (const x of byId.values()) {
     if (used.has(`task:${x.id}`)) continue;
@@ -212,13 +224,10 @@ export function sidebarParts(i: SbInput): SbPart[] {
   if (o && ![...parts.values()].some((p) => p.rows.some((r) => sbRowOf(r, o.id)))) parts.get("recent")!.rows.push({ kind: "task", id: o.id, task: o, part: "recent", done: i.finished(o), at: i.at(o) });
   for (const td of sv.todos) {
     let part = "recent";
+    if (td.groupId && used.has(`group:${td.groupId}`)) continue;
     if (td.groupId && parts.has(`group:${td.groupId}`)) part = `group:${td.groupId}`;
     else if (td.projectKey && parts.has(`project:${td.projectKey}`)) part = `project:${td.projectKey}`;
-    parts.get(part)!.rows.push({ kind: "todo", id: td.id, todo: td, part, done: !!td.doneAt, at: Date.parse(td.at) || 0 });
-  }
-  for (const k of i.keeps) {
-    if (used.has(`keep:${k.id}`)) continue;
-    parts.get("auto")!.rows.push({ kind: "keep", id: k.id, keep: k, part: "auto", done: false, at: Date.parse(k.line?.at ?? "") || 0 });
+    parts.get(part)!.rows.push(todoRow(td, part));
   }
   const out: SbPart[] = [];
   for (const k of order) {

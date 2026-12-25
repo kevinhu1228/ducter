@@ -619,11 +619,10 @@
  },
  "want": {
   "parts": [
-   "inprogress",
    "pinned",
+   "inprogress",
    "group:g1",
-   "project:github.com/acme/api",
-   "auto"
+   "project:github.com/acme/api"
   ],
   "rows": [
    {

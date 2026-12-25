@@ -253,6 +253,9 @@ type App struct {
 	// restartAt: when the home last said it is restarting (D1057); a welcome clears it.
 	restartAt time.Time
 	conn      connectState
+	// ClientOnly: this app is a window onto a Ducter elsewhere and never runs
+	// one (D1162: the Windows app).
+	ClientOnly bool
 	// UseLocal forgets the connection to another computer and starts the
 	// app again on this Mac's own Ducter (set by main).
 	UseLocal func()
@@ -285,15 +288,11 @@ type App struct {
 	// app menu's item follows it).
 	OnResting func(resting bool)
 
-	Route  Route
-	TaskID string
-	// D685 (D677 (2)): the opened tasks standing side by side, in their kept order, the
-	// focused one among them (TaskID). Loaded from this Mac's state; at most three.
-	beside    []string
-	colTabs   bool       // the folded columns opened as a row of tabs under the focused head
-	columnsOn bool       // the several-column layout is drawn this frame
-	ctlBar    bool       // D1092: a segmented choice standing in the window's bar
-	fc        focusState // D1092: 专注 / Focus
+	Route     Route
+	TaskID    string
+	columnsOn bool      // a group's layout is drawn this frame
+	ctlBar    bool      // D1092: a segmented choice standing in the window's bar
+	dsk       deskState // D1092, D1154: groups as layouts
 
 	// nav is the last move between pages, for its motion (D290).
 	nav navState
@@ -622,8 +621,6 @@ func New(s *store.Store, t *theme.Tokens, l *i18n.Strings) *App {
 		historyAsked:  map[string]bool{},
 		livingAway:    map[int64]bool{},
 	}
-	// D685 (D677 (2)): the columns this Mac left open come back.
-	app.beside = app.Local.Beside()
 	return app
 }
 
@@ -775,7 +772,7 @@ func (a *App) View(c *ui.Context) {
 	a.drainActionResults(c)
 	a.watchStopAfter() // D161: 做完再停 lands wherever the window is
 	a.shortcuts(c)
-	a.focusFilled() // D1099: the first pin opens in 专注
+	a.deskSettle(c) // D1154: a group two tasks just made is pinned and laid out
 	a.settleNav()   // D535: a Keep's page lives only while On hand is shown
 	a.titleTick(c)
 	a.sayInstalled(c)
@@ -853,15 +850,14 @@ func (a *App) shortcuts(c *ui.Context) {
 		return // D573: ⌘[ ⌘], a swipe between pages, a mouse's side buttons
 	}
 	switch {
-	// D685 (D677 (2)): the columns' keys. ⌃Tab / ⌃⇧Tab move the keyboard between the tasks
-	// standing side by side; ⌘\ opens the rail's next task beside the focused one. Esc closes no
-	// column: a column's × is its only close.
+	// D1154: a layout's keys. ⌃Tab / ⌃⇧Tab move the keyboard between its columns; ⌘\ opens the list
+	// of what to put beside this one.
 	case a.Route == RouteTask && c.Shortcut(ui.Ctrl, ui.KeyTab):
-		a.StepColumn(1)
+		a.deskStep(1)
 	case a.Route == RouteTask && c.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab):
-		a.StepColumn(-1)
+		a.deskStep(-1)
 	case a.Route == RouteTask && c.Shortcut(ui.Cmd, ui.KeyBackslash):
-		a.OpenNextBeside()
+		a.PickBeside()
 	case c.Shortcut(ui.Cmd, ui.KeyO):
 		a.OpenSwitcher()
 	case c.Shortcut(ui.Cmd, ui.KeyN):
@@ -871,13 +867,9 @@ func (a *App) shortcuts(c *ui.Context) {
 	case c.Shortcut(ui.Cmd|ui.Shift, ui.KeyY):
 		a.OpenDid() // D300
 	case c.Shortcut(ui.Cmd, ui.Key1):
-		if !a.boardStep(-1) { // D662, D1092: one way of looking back, before the conversation
-			a.Route = RouteConversation
-		}
+		a.Route = RouteConversation
 	case c.Shortcut(ui.Cmd, ui.Key2):
-		if !a.boardStep(1) { // D662, D1092: in Tasks already, ⌘2 goes on to the next way of looking
-			a.goTasks()
-		}
+		a.goTasks()
 	case c.Shortcut(ui.Cmd, ui.Key3):
 		a.OpenDevices()
 	case c.Shortcut(ui.Cmd, ui.Key4):
@@ -959,11 +951,6 @@ func (a *App) shortcuts(c *ui.Context) {
 func (a *App) Up() {
 	switch a.Route {
 	case RouteTask:
-		if a.deskNow() != nil {
-			a.back = nil
-			a.Route = RouteConversation // D1092: Focus is a way of looking at Tasks: up is the conversation
-			return
-		}
 		// A task the user just opened (New task, `ducter open`): back to
 		// where they were.
 		if b := a.back; b != nil && b.task == a.TaskID {
@@ -980,7 +967,7 @@ func (a *App) Up() {
 		a.Route = RouteOnHand
 	case RouteOnHand:
 		if a.oh.keep.open != "" {
-			a.closeKeep() // D535: a Keep's page goes up to On hand's overview first
+			a.keepUp() // D535, D1153: from the Auto page, back to it: a Keep's page goes up to On hand's overview first
 			return
 		}
 		a.Route = RouteConversation
@@ -1211,16 +1198,21 @@ func (a *App) DecideAlways(id string) {
 	a.send(protocol.Decide{T: "decide", DecisionID: id, Option: "go", Always: true})
 }
 
-// OpenTask shows a task at full depth, asking for its history. D685 (D677 (2)): a plain
-// open replaces the focused column; from elsewhere it starts the set of one.
+// OpenTask opens a task, always (D1154): in its group's layout when it stands in one, else alone.
+// One already in the layout in front comes to the front there, with no travel.
 func (a *App) OpenTask(id string) {
-	a.touchBeside(id)
+	if d := a.deskNow(); d != nil && d.has(id) {
+		a.deskTab(id)
+		return
+	}
 	a.showTask(id)
 }
 
-// showTask shows a task in the focused column without touching the set (focus moves use it).
+// showTask is the route to a task, and what it needs asked for.
 func (a *App) showTask(id string) {
 	a.Route, a.TaskID = RouteTask, id
+	a.dsk.pick = deskPick{}
+	a.Local.SetFocusFront(a.deskKey(id), id)
 	a.markRead()
 	// D284: what the store holds shows at once; the newest window is asked
 	// only when it was never loaded or a reconnect may have left a gap.
@@ -1324,7 +1316,8 @@ func (a *App) CantAction(id, action, device string) {
 	}
 }
 
-// GoOnAllDefaults takes the default of every open decision.
+// GoOnAllDefaults takes the default of every open decision a row would answer (answersInRow):
+// one that has to be read first is never answered by a press on all of them.
 func (a *App) GoOnAllDefaults() {
 	for _, d := range a.defaultable() {
 		opt := d.DefaultOption
@@ -1340,7 +1333,7 @@ func (a *App) GoOnAllDefaults() {
 func (a *App) defaultable() []*store.DecisionState {
 	var out []*store.DecisionState
 	for _, d := range a.S.OpenDecisions() {
-		if d.Reversible {
+		if a.answersInRow(d) {
 			out = append(out, d)
 		}
 	}

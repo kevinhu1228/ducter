@@ -188,6 +188,20 @@ jobs:
           (cd "$(dirname "$exe")" && zip -q "$RUNNER_TEMP/upload/ducter-$VERSION-windows-x64.zip" ducter.exe)
           ls -l "$RUNNER_TEMP/upload"
 
+      # D1162: the experimental Windows app, unsigned. It never holds a release back: without it the
+      # release simply has no ducter-app-*.zip.
+      - uses: actions/setup-go@v5
+        continue-on-error: true
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: apps/desktop/go.sum
+
+      - name: Build the Windows app (experimental)
+        continue-on-error: true
+        env:
+          DUCTER_VERSION: ${{ needs.meta.outputs.version }}
+        run: scripts/make-windows-app.sh "$RUNNER_TEMP/upload"
+
       - uses: actions/upload-artifact@v5
         with:
           name: linux

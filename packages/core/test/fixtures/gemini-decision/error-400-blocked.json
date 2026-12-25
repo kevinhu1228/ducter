@@ -1,0 +1,7 @@
+{
+  "_source": "https://aistudio.google.com/docs/decisions, \"Request and response reference\" (read 2026-12-26).",
+  "error": {
+    "code": "safety",
+    "message": "Request blocked due to safety violations (harmful content). Please modify your input and retry."
+  }
+}

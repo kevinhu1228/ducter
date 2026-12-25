@@ -65,7 +65,7 @@ func (a *App) trayPartners() []TrayPartner {
 	shown := a.shownPartnerID()
 	for _, p := range a.S.Partners {
 		if n := a.partnerNeeds(p); p.ID != shown && n > 0 {
-			out = append(out, TrayPartner{ID: p.ID, Label: a.L.T("partners.switch.asks", p.Name, n)})
+			out = append(out, TrayPartner{ID: p.ID, Label: a.L.T(oneKey("partners.switch.asks", n), p.Name, n)})
 		}
 	}
 	return out

@@ -230,7 +230,8 @@ func (a *App) phoneAsk(c *ui.Context) {
 // NeedsYouNotice is the notification for something new waiting, when the
 // person said yes to notifications ("" when not to send).
 func (a *App) NeedsYouNotice(n int) (title, body string) {
-	if a.Local == nil || a.Local.Asked(askNotify).Answer != "yes" || n <= 0 {
+	// D1162: the Windows app has no such question (Windows asks nothing): the home's switch decides.
+	if a.Local == nil || !a.ClientOnly && a.Local.Asked(askNotify).Answer != "yes" || n <= 0 {
 		return "", ""
 	}
 	// The Partner page's switch and quiet hours hold for this Mac too (D71).

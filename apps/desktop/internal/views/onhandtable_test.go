@@ -30,34 +30,35 @@ func listApp(t *testing.T, lang i18n.Lang, few bool) (*App, *ui.Tester, *[]any) 
 func TestListModeOffered(t *testing.T) {
 	app, tt, _ := listApp(t, i18n.EN, true)
 	all := strings.Join(tt.Texts(), " ")
-	for _, not := range []string{"List", "Views", "Needs me today", "Last step"} {
+	for _, not := range []string{"One line a task", "By project", "Views", "Needs me today", "Last step"} {
 		if strings.Contains(all, not) {
 			t.Errorf("the consumer's few show %q: %q", not, all)
 		}
 	}
-	if app.listOffered() {
+	if app.arranges() {
 		t.Fatal("four tasks offer the list")
 	}
 
 	app, tt, _ = listApp(t, i18n.EN, false)
 	all = strings.Join(tt.Texts(), " ")
-	for _, want := range []string{"Overview", "List", "Views"} {
+	for _, want := range []string{"By state", "By project", "Compact", "Views"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the week lacks %q", want)
 		}
 	}
-	if app.Local.BoardList() {
+	if app.Local.BoardCompact() {
 		t.Fatal("the list is the default by itself")
 	}
-	// ⌘2 on the board goes on to the list; ⌘1 there comes back.
-	tt.Key(ui.Cmd, ui.Key2)
+	if err := tt.Click("One line a task"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
-	if !app.Local.BoardList() {
-		t.Fatal("⌘2 on the board didn't open the list")
+	if !app.Local.BoardCompact() {
+		t.Fatal("Compact didn't open the list")
 	}
 	tt.Frame()
 	all = strings.Join(tt.Texts(), " ")
-	for _, want := range []string{"Task", "Age", "Last step"} {
+	for _, want := range []string{"Task", "Time", "Last step"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the table lacks %q", want)
 		}
@@ -71,7 +72,7 @@ func TestListModeOffered(t *testing.T) {
 	// Urgency order: the walk never steps back up a tier.
 	last := -1
 	for _, id := range app.oh.order {
-		r := stateRank[truthState(app.S.Task(id))]
+		r := app.rowRank(app.S.Task(id))
 		if r < last {
 			t.Fatalf("%s (%d) after tier %d", id, r, last)
 		}
@@ -79,14 +80,14 @@ func TestListModeOffered(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.Key1)
 	tt.Frame()
-	if app.Local.BoardList() || app.Route != RouteOnHand {
-		t.Fatalf("⌘1 in the list: list %v route %v", app.Local.BoardList(), app.Route)
+	if !app.Local.BoardCompact() || app.Route != RouteConversation { // D1154: ⌘1 is the conversation from anywhere
+		t.Fatalf("⌘1 in the list: list %v route %v", app.Local.BoardCompact(), app.Route)
 	}
 }
 
 func TestListBulkKeys(t *testing.T) {
 	app, tt, sent := listApp(t, i18n.ZH, false)
-	app.setBoardList(true)
+	app.setCompact(true)
 	tt.Frame()
 	tt.Frame()
 	// j x j x: two picked; e raises the one ask, never acts.
@@ -174,7 +175,7 @@ func TestListBulkAskWords(t *testing.T) {
 
 func TestListViewSavedAndApplied(t *testing.T) {
 	app, tt, sent := listApp(t, i18n.EN, false)
-	app.setBoardList(true)
+	app.setCompact(true)
 	app.oh.tbl.filter.State = "working"
 	tt.Frame()
 	if err := tt.Click("Save as view"); err != nil {
@@ -196,7 +197,7 @@ func TestListViewSavedAndApplied(t *testing.T) {
 	// The home answers; D966: the board's Views menu lists it (the column is gone), and choosing applies it.
 	app.Receive(protocol.ServerFrame{T: "view_saved", Views: []protocol.BoardView{v.View}})
 	app.oh.tbl.filter = protocol.TaskFilter{}
-	app.setBoardList(false)
+	app.setCompact(false)
 	tt.Frame()
 	if err := tt.Click("Views"); err != nil {
 		t.Fatalf("no Views control: %v", err)
@@ -206,8 +207,8 @@ func TestListViewSavedAndApplied(t *testing.T) {
 		t.Fatalf("the saved view isn't in Views: %v (%q)", err, tt.Menu())
 	}
 	tt.Frame()
-	if !app.Local.BoardList() || app.oh.tbl.filter.State != "working" {
-		t.Fatalf("applied: list %v filter %#v", app.Local.BoardList(), app.oh.tbl.filter)
+	if !app.Local.BoardCompact() || app.oh.tbl.filter.State != "working" {
+		t.Fatalf("applied: list %v filter %#v", app.Local.BoardCompact(), app.oh.tbl.filter)
 	}
 }
 
@@ -216,7 +217,7 @@ func TestListViewSavedAndApplied(t *testing.T) {
 func TestListGeometry(t *testing.T) {
 	for _, w := range []int{1000, 1150, 1400} {
 		app, tt, _ := listApp(t, i18n.ZH, false)
-		app.setBoardList(true)
+		app.setCompact(true)
 		tt.SetSize(w, 1000)
 		app.winW = float32(w)
 		tt.Frame()
@@ -254,7 +255,7 @@ func TestListShots(t *testing.T) {
 			}
 			for _, w := range []int{1000, 1150, 1400} {
 				app, _, _ := listApp(t, lang, false)
-				app.setBoardList(true)
+				app.setCompact(true)
 				tt := ui.NewTesterWith(app.View, w, 1000, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 				tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 				tt.SetScale(2)

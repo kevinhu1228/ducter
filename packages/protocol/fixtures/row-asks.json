@@ -1,0 +1,388 @@
+{
+  "about": "D1154: which asks have their Go on their row in All tasks, and which only Open. Read by packages/protocol/test/open-asks.test.ts; the Mac's answersInRow is the same rule.",
+  "cases": [
+    {
+      "name": "a recommended choice that can be undone",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true
+      },
+      "go": true
+    },
+    {
+      "name": "the same with how it got here",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "backstory": {
+          "lines": []
+        }
+      },
+      "go": true
+    },
+    {
+      "name": "recommended with no time set: it waits, and can be undone",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "reversible": true
+      },
+      "go": true
+    },
+    {
+      "name": "another AI still found something",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "look": {
+          "by": "codex",
+          "left": [
+            "漏了 Windows 那一处"
+          ]
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it cannot be undone",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": false
+      },
+      "go": false
+    },
+    {
+      "name": "the recommended way is to wait",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "hold",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true
+      },
+      "go": false
+    },
+    {
+      "name": "nothing is recommended",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "hold",
+        "reversible": true
+      },
+      "go": false
+    },
+    {
+      "name": "its step pushes, whatever its words",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "继续？",
+        "goLabel": "继续",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "always": {
+          "action": "branch_push"
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it sends, though another AI read it",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "把回复发出去吗？",
+        "goLabel": "发出去",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "look": {
+          "by": "codex",
+          "left": []
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it merges: the home recommends no such Go",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "Merge the branch into main?",
+        "goLabel": "Merge",
+        "defaultOption": "hold",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true
+      },
+      "go": false
+    },
+    {
+      "name": "it offers a third choice",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "always": {
+          "action": "test_run"
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it pays",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "pay": {
+          "site": "shop.example"
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it stops at a checkout",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "checkout": {
+          "site": "shop.example"
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it fills a saved detail",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "fill": {
+          "site": "shop.example"
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it signs in",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "signIn": {
+          "site": "github.com"
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it wants a key",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "key": {
+          "env": "API_KEY"
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it has a form",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "form": {
+          "fields": []
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it shows a picture with its question",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "media": [
+          {
+            "id": "m1"
+          }
+        ]
+      },
+      "go": false
+    },
+    {
+      "name": "it changes the calendar",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "cal": {
+          "op": "add"
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it writes in an account",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "write": {
+          "connection": "notion",
+          "action": "update"
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "it moves tasks off a computer",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "closing": {
+          "device": "d1",
+          "name": "MacBook",
+          "moves": [],
+          "stays": []
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "a routine's proposal",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "routineId": "rt_1"
+      },
+      "go": false
+    },
+    {
+      "name": "a find's next step",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "findId": "f_1"
+      },
+      "go": false
+    },
+    {
+      "name": "a kind of card made later",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "先按 7 天",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true,
+        "newKind": {
+          "x": 1
+        }
+      },
+      "go": false
+    },
+    {
+      "name": "its Go has no words",
+      "decision": {
+        "decisionId": "d",
+        "taskId": "t",
+        "question": "先按 7 天留日志吗？",
+        "goLabel": "",
+        "defaultOption": "go",
+        "defaultAt": "2026-12-25T12:00:00.000Z",
+        "reversible": true
+      },
+      "go": false
+    }
+  ]
+}

@@ -98,8 +98,7 @@ func maclayoutApp(t *testing.T, lang i18n.Lang) *App {
 
 // D929: the opened task's composer row stands on one centre line with the
 // model's name whole, the hints giving way first; the step under way keeps its verb whole;
-// a quiet wait with nothing to look at keeps its time at the sheet's right edge; an Auto's
-// card leaves a rule given as its end to its page and still says a short testable end.
+// a quiet wait with no return known says no time (D1152).
 func TestMacLayout(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		for _, width := range []int{1000, 1400} {
@@ -133,23 +132,9 @@ func TestMacLayout(t *testing.T) {
 			app.Route = RouteOnHand
 			tt.Frame()
 			tt.Frame()
-			if app.oh.actsCol {
-				t.Fatalf("%s %d: an action column stands with no action in it", lang, width)
-			}
-			ago, ok1 := tt.Find(map[i18n.Lang]string{i18n.ZH: "3 天前", i18n.EN: "3 d ago"}[lang])
-			title, ok2 := tt.Find(app.S.Task("t_redo").Title())
-			if !ok1 || !ok2 || ago.X+ago.W < title.X+title.W-24 { // the row: its time within its right padding
-				t.Fatalf("%s %d: the quiet row's time is not at its right edge: %v %v %q", lang, width, ago, title, tt.Texts())
-			}
-			k := &app.S.OnHand.Keeps[0]
-			if hasText(tt, k.End.Sentence) {
-				t.Fatalf("%s %d: the Auto's rule stands on its card as its end", lang, width)
-			}
-			short := map[i18n.Lang]string{i18n.ZH: "#12399 合并时结束", i18n.EN: "Ends when #12399 merges"}[lang]
-			k.End.Sentence = short
-			tt.Frame()
-			if !hasText(tt, short) {
-				t.Fatalf("%s %d: a short testable end is not on the card: %q", lang, width, tt.Texts())
+			// D1152: a wait with no return known says no time: when it last changed is not when it is back.
+			if ago := map[i18n.Lang]string{i18n.ZH: "3 天前", i18n.EN: "3 d ago"}[lang]; hasText(tt, ago) {
+				t.Fatalf("%s %d: the quiet row says %q", lang, width, ago)
 			}
 		}
 	}

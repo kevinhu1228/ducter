@@ -18,7 +18,7 @@ import { thisComputer } from "./this-computer.ts";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { describeTrigger } from "./schedule.ts";
 import { randomBytes } from "node:crypto";
-import { pinHolds, githubRepoOfUrl, prLink, pushLineNeeded, readBack, runThreadWords } from "@ducter/protocol";
+import { isAuto, pinHolds, githubRepoOfUrl, prLink, pushLineNeeded, readBack, runThreadWords } from "@ducter/protocol";
 import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type KeepBody, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type StandingAction, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
@@ -119,7 +119,8 @@ import { createTeamHands, type TeamHands } from "./team-hands.ts";
 import { createChannelBind, type ChannelBind } from "./channel-bind.ts";
 import { createChatGroups, type ChatGroups } from "./chat-groups.ts";
 import { createChannelDoor, doorReader, type ChannelDoor, type DoorJudge } from "./channel-door.ts";
-import { createDecide, DECIDE_TIMEOUT_MS, jevBackend, modelBackend, type DecideBackend } from "./decide.ts";
+import { createDecide, DECIDE_TIMEOUT_MS, geminiDecisionBackend, jevBackend, modelBackend, type DecideBackend } from "./decide.ts";
+import { createGeminiDecision, GEMINI_DECISION_TIMEOUT_MS } from "./gemini-decision.ts";
 import { createJev, JEV_TIMEOUT_MS } from "./jev.ts";
 import { createMentionRead } from "./mention-read.ts";
 import { createRouteRead } from "./route-read.ts";
@@ -127,7 +128,7 @@ import { createHoldings, HOLDINGS_EVERY_MS, type Holdings } from "./holdings.ts"
 import { createCloseLoopRepair } from "./close-loop-repair.ts";
 import { isHelperWork } from "@ducter/protocol/src/helpers.ts";
 import { helperQuestions } from "@ducter/protocol/src/handoff.ts";
-import { createKeeps, keepBriefAsk, keepEndAsk, keepGoOnAsk, keepMovingAsk, keepOverAsk, keepRoundAsk, keepRulesAsk, nextRoundLine, registerKeepTools, type Keeps } from "./keeps.ts";
+import { createKeeps, dutyOf, keepBriefAsk, keepEndAsk, keepGoOnAsk, keepMovingAsk, keepOverAsk, keepRoundAsk, keepRulesAsk, nextRoundLine, registerKeepTools, type Keeps } from "./keeps.ts";
 import { keepExampleJudge, keepExamplePicker } from "./keep-examples.ts";
 import { createKeepSpecs, ghSpecReader } from "./keep-specs.ts";
 import { createAutoStops, ownerSaidInThread } from "./auto-stop.ts";
@@ -887,12 +888,24 @@ export function startCore(opts: CoreOptions = {}): Core {
     () => judgeModel(brainInUse().harness, brainInUse().model),
   );
   const decideJev = jevBackend(createJev({ key: () => settings.jevKey(), ...(process.env.DUCTER_JEV_MODEL ? { model: process.env.DUCTER_JEV_MODEL } : {}) }));
+  const decideGemini = geminiDecisionBackend(
+    createGeminiDecision({
+      key: () => settings.geminiDecideKey(),
+      ...(process.env.DUCTER_GEMINI_DECISION_BASE ? { base: process.env.DUCTER_GEMINI_DECISION_BASE } : {}),
+      ...(process.env.DUCTER_GEMINI_DECISION_MODEL ? { model: process.env.DUCTER_GEMINI_DECISION_MODEL } : {}),
+    }),
+  );
   const decide = createDecide({
-    backend: () => (opts.decide ? opts.decide.backend() : process.env.NODE_ENV === "test" || !runner ? undefined : settings.decideJev() ? decideJev : decideModel),
+    backend: () => {
+      if (opts.decide) return opts.decide.backend();
+      if (process.env.NODE_ENV === "test" || !runner) return undefined;
+      const which = settings.decideBackend();
+      return which === "gemini" ? decideGemini : which === "jev" ? decideJev : decideModel;
+    },
     now: () => clock.now(),
     log: (b) => void log.append({ stream: "looks", origin: "system", kind: "decide_read", body: b }),
-    // Jev answers in well under a second; the cheapest model through a fresh harness in ~6 s (research/299 E1/E2).
-    timeoutMs: (b) => (b === "jev" ? JEV_TIMEOUT_MS : DECIDE_TIMEOUT_MS),
+    // Typed decision models answer in well under a second; the cheapest model through a fresh harness in ~6 s (research/299 E1/E2).
+    timeoutMs: (b) => (b === "jev" ? JEV_TIMEOUT_MS : b === "gemini" ? GEMINI_DECISION_TIMEOUT_MS : DECIDE_TIMEOUT_MS),
   });
   // D309: the partners on this home (the default is persona; more only in the preview).
   const customFigures = openCustomFigures({ dataDir });
@@ -1056,7 +1069,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     lang: () => langNow(),
     // D1105: On hand's own cards (their one truth, still going, pinned), then the ones finished before.
     tasks: () => appTaskRows(tasks.onHand().tasks, tasks.list(), (id) => bulkRef?.ending(id) ?? false),
-    autos: () => (keepsRef?.sheets(persona.id) ?? []).map((k) => ({ id: k.id, title: k.title, life: k.life, nextAt: k.nextAt })),
+    autos: () => (keepsRef?.sheets(persona.id) ?? []).filter(isAuto).map((k) => ({ id: k.id, title: k.title, life: k.life, nextAt: k.nextAt })),
   });
   // D1013: an app's own Keep (made with it, to keep it current) rests while the app is deleted:
   // deleting pauses it, Undo resumes it. A Keep the app was given (a helper's, a review loop) is the person's own.
@@ -1552,7 +1565,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     const sheets = [persona.id, ...others].flatMap((id) => ks.sheets(id));
     if (!sheets.length) return o;
     const of = new Map<string, { id: string; name: string }>();
-    for (const s of sheets) for (const t of s.taskIds) of.set(t, { id: s.id, name: s.title });
+    // D1153: a task following one thing is its own row, never one of an Auto's.
+    for (const s of sheets) if (isAuto(s)) for (const t of s.taskIds) of.set(t, { id: s.id, name: s.title });
     return { ...o, tasks: o.tasks.map((c) => (of.has(c.taskId) ? { ...c, keep: of.get(c.taskId)! } : c)), keeps: sheets };
   };
   const turnsDecorate = (o: OnHand): OnHand => ({
@@ -1597,7 +1611,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       now: clock.now(),
       day: dayKey(clock.now(), zone()),
       tasks: tasksWithHeld,
-      ...(o.keeps?.length ? { keeps: o.keeps.map((k) => ({ id: k.id, title: k.title, life: k.life, ...(k.pausedWhy ? { pausedWhy: k.pausedWhy } : {}), ...(k.pausedBy ? { pausedBy: k.pausedBy } : {}), ...(k.routineId ? { routineId: k.routineId } : {}), ...(k.projectKey ? { projectKey: k.projectKey } : {}), ...(k.persona ? { persona: k.persona } : {}), items: k.items })) } : {}),
+      ...(o.keeps?.length ? { keeps: o.keeps.map((k) => ({ id: k.id, title: k.title, life: k.life, ...(isAuto(k) ? {} : { follows: true as const }), ...(k.pausedWhy ? { pausedWhy: k.pausedWhy } : {}), ...(k.pausedBy ? { pausedBy: k.pausedBy } : {}), ...(k.routineId ? { routineId: k.routineId } : {}), ...(k.projectKey ? { projectKey: k.projectKey } : {}), ...(k.persona ? { persona: k.persona } : {}), items: k.items })) } : {}),
       // D312, D650: a partner-level ask (the partner's own question, a Keep's stall or a routine
       // paused by Ducter) needs the same person, through the same function. A task's own decision
       // is already its card's question; only the task-less ones are added here.
@@ -3800,7 +3814,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     past: (q, limit) => past.query(persona.id, { q, limit }).items,
     pastItem: (id) => past.item(id),
     pastReport: (id) => past.report(id),
-    keeps: () => (keepsRef?.all() ?? []).map((k) => ({ id: k.keepId, title: k.title, life: k.life, persona: k.persona })),
+    keeps: () => (keepsRef?.all() ?? []).filter((k) => dutyOf(k) === "standing").map((k) => ({ id: k.keepId, title: k.title, life: k.life, persona: k.persona })),
     keep: (id) => {
       const k = keepsRef?.get(id);
       return k ? { id: k.keepId, title: k.title, life: k.life, say: keepsRef?.say(id) } : undefined;

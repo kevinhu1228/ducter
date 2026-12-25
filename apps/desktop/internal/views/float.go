@@ -16,8 +16,25 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/client"
+	keycaps "github.com/wey-gu/ducter/apps/desktop/internal/keys"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 )
+
+// FloatKey is the shortcut that shows and hides it, anywhere (mygo's
+// GlobalShortcut: Carbon's hot keys, no Accessibility permission).
+// ⌥Space is taken by launchers and other assistants, ⌃Space and ⌃⌥Space
+// switch input sources (the Chinese user's every minute), ⇧⌘Space is an
+// editor's parameter hints, ⌥⌘Space Finder's search: all three
+// modifiers and Space are free of them. A PC has no fourth key to hold
+// that Windows doesn't keep, so there it is Ctrl+Alt+Space (D1162).
+var FloatKey = floatKey()
+
+func floatKey() string {
+	if keycaps.Apple {
+		return "Ctrl+Alt+Cmd+Space"
+	}
+	return "Ctrl+Alt+Space"
+}
 
 const (
 	// FloatW is the mini window's width; its height follows what it shows.
@@ -25,13 +42,6 @@ const (
 	// FloatMinH and FloatMaxH bound its height.
 	FloatMinH = 128
 	FloatMaxH = 520
-	// FloatKey is the shortcut that shows and hides it, anywhere (mygo's
-	// GlobalShortcut: Carbon's hot keys, no Accessibility permission).
-	// ⌥Space is taken by launchers and other assistants, ⌃Space and ⌃⌥Space
-	// switch input sources (the Chinese user's every minute), ⇧⌘Space is an
-	// editor's parameter hints, ⌥⌘Space Finder's search: all three
-	// modifiers and Space are free of them.
-	FloatKey = "Ctrl+Alt+Cmd+Space"
 	// floatRoom is the empty box round the mini window's partner (its
 	// waiting sway leans up to 6° about its feet).
 	floatRoom = 5
@@ -369,7 +379,7 @@ func (a *App) floatWords(c *ui.Context, line floatLine) {
 // window (the menu bar's dot, said). D535: a door: a tap brings Ducter's
 // window in front on the next item that waits.
 func (a *App) floatNeeds(c *ui.Context, n int) {
-	if a.needsDoor(c, "float", a.L.T("header.needs", n), a.L.T("door.line.about")) {
+	if a.needsDoor(c, "float", a.L.T(oneKey("header.needs", n), n), a.L.T("door.line.about")) {
 		a.floatOpen(func() { a.openDoor("") })
 	}
 }

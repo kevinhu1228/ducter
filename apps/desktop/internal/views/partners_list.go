@@ -271,7 +271,7 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 	case on:
 		label = a.L.T("partners.here", p.Name)
 	case needs > 0:
-		label = a.L.T("partners.switch.asks", p.Name, needs)
+		label = a.L.T(oneKey("partners.switch.asks", needs), p.Name, needs)
 	}
 	// #407: words of its own not read yet: the quiet dot, said in the label
 	// too; never on the conversation in view (it is beside the list).

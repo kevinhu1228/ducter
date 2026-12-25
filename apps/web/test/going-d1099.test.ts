@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { focusWords } from "../src/i18n-focus.ts";
+import { deskWords } from "../src/i18n-desk.ts";
 import { agedOut, type Task } from "../src/store.ts";
 
 const src = (f: string) => readFileSync(join(import.meta.dir, "../src", f), "utf8");
@@ -18,14 +18,14 @@ test("a finished task ages off the board after a day, never one still going", ()
 test("Find sets the project, source and filter aside, and lists past tasks where it is", () => {
   const s = src("onhand.tsx");
   expect(s).toContain('const lens = finding ? "" : currentLens(groups);');
-  expect(s).toContain("finding ? {} : L.tfilter");
+  expect(s).toContain("const filtered = !finding && ");
   expect(s).toContain("{finding && <FoundPast q={q} />}");
 });
 
 test("the app never loads the board to answer a past search: that order left the page blank", () => {
-  expect(src("app.ts")).not.toMatch(/from "\.\/(find-past|going|focus|onhand)\.tsx"/);
+  expect(src("app.ts")).not.toMatch(/from "\.\/(find-past|going|desk|onhand)\.tsx"/);
 });
 
 test("the same words in both languages", () => {
-  expect(Object.keys(focusWords.zh).sort()).toEqual(Object.keys(focusWords.en).sort());
+  expect(Object.keys(deskWords.zh).sort()).toEqual(Object.keys(deskWords.en).sort());
 });

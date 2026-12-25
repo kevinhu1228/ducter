@@ -29,7 +29,11 @@ func mediaShelf() *media.Shelf {
 	if err != nil {
 		return nil
 	}
-	return media.NewShelf(filepath.Join(dir, ownBundleID(), "media"), 512<<20)
+	name := ownBundleID()
+	if onPC {
+		name = "Ducter" // D1162: beside the app's log
+	}
+	return media.NewShelf(filepath.Join(dir, name, "media"), 512<<20)
 }
 
 func (h mediaHands) Home() media.Home {

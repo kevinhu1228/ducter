@@ -28,7 +28,7 @@ func oneProject(t *testing.T, lang i18n.Lang) (*App, *ui.Tester, *[]any) {
 	oh.Tasks = cards
 	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
 	app.Receive(protocol.ServerFrame{T: "view_saved", Views: []protocol.BoardView{{ID: "v_morning", Name: "Morning look", Filter: protocol.TaskFilter{State: "waiting"}, Sort: "age", Mode: "list"}}})
-	app.setBoardList(true)
+	app.setCompact(true)
 	tt.Frame()
 	tt.Frame()
 	return app, tt, sent
@@ -133,7 +133,7 @@ func TestListRowKeepsHolders(t *testing.T) {
 
 func TestListBatchSaysWhatItDidNot(t *testing.T) {
 	app, tt, _ := listApp(t, i18n.ZH, false)
-	app.setBoardList(true)
+	app.setCompact(true)
 	tt.Frame()
 	// Eight working ended: none yet, eight finish their round. Never "结束了 0 个".
 	head, lines, undo := app.bulkSaid(protocol.BulkResult{Op: "end", Total: 8, Pending: 8})

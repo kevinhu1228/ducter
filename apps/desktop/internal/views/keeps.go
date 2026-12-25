@@ -7,7 +7,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 )
@@ -29,11 +28,13 @@ const keepTwoColMin = 820
 // keepState is the Keep whose page is open ("" the list) and the page's own
 // state.
 type keepState struct {
-	open    string
-	stop    bool
-	said    string
-	askedAt time.Time
-	sig     string
+	open string
+	// fromAutos (D1153): opened from the Auto page, so going up returns there.
+	fromAutos bool
+	stop      bool
+	said      string
+	askedAt   time.Time
+	sig       string
 	// The page's ask in flight, and whether the home has answered this page since it opened: one
 	// ask at a time, because a far home answers a second or more later (an ask every 1.5 s piled
 	// up page after page on a slow link).
@@ -61,7 +62,8 @@ type keepState struct {
 
 // openKeep opens a Keep's page in On hand's place and asks the home for it.
 func (a *App) openKeep(id string) {
-	a.oh.keep = keepState{open: id, askedAt: time.Now()}
+	from := a.Route == RouteOnHand && (a.oh.keep.open == autosID || a.oh.keep.fromAutos)
+	a.oh.keep = keepState{open: id, askedAt: time.Now(), fromAutos: from}
 	// D620: a URL the home showed once is not shown again when the page is opened anew; the
 	// fresh keep_result carries one only if the home still had a reveal for it.
 	if p := a.S.KeepPages[id]; p != nil && p.Bell != nil {
@@ -270,52 +272,6 @@ func (a *App) keepEndWords(k *protocol.KeepSheet) string {
 	return ""
 }
 
-// keepAge is how long it has run, in the person's words ("40 分钟" / "40 min").
-func (a *App) keepAge(since string) string {
-	d := a.Now().Sub(store.ParseTime(since))
-	if d < 0 {
-		d = 0
-	}
-	switch {
-	case d >= 36*time.Hour:
-		return a.L.T("keep.age.day", int(d.Hours()/24+0.5))
-	case d >= time.Hour:
-		return a.L.T("keep.age.hour", int(d.Hours()))
-	}
-	return a.L.T("keep.age.min", int(d.Minutes()))
-}
-
-// keepTally is the head's three facts (D650): when it ends, how many rounds,
-// how long it has run; each its own element, never a " · " join.
-func (a *App) keepTally(k *protocol.KeepSheet) []string {
-	var out []string
-	if s := a.keepEndWords(k); s != "" {
-		out = append(out, s)
-	}
-	if k.RoundsRun > 0 {
-		out = append(out, a.L.T("keep.rounds.n", k.RoundsRun))
-	}
-	if s := a.keepAge(k.Since); s != "" {
-		out = append(out, a.L.T("keep.age", s))
-	}
-	return out
-}
-
-// keepLine is how it keeps time when it doesn't; else its last change (a
-// Keep with an address says its items instead).
-func (a *App) keepLine(k *protocol.KeepSheet) string {
-	if k.Health != nil {
-		return strings.Join(a.ongoingHealthLine(k.Health), "")
-	}
-	if k.PausedWhy != "" {
-		return k.PausedWhy
-	}
-	if k.Run == "perItem" || k.Line == nil {
-		return ""
-	}
-	return a.L.T("keep.line", i18n.Clock(store.ParseTime(k.Line.At)), k.Line.Text)
-}
-
 // keepBeat is a Keep at its right edge: when it wakes next, or why it doesn't.
 func (a *App) keepBeat(k *protocol.KeepSheet) string {
 	switch {
@@ -389,141 +345,6 @@ func (a *App) waitsForYou(task *store.Task) bool {
 	return false
 }
 
-// keepSheet is one Keep under Auto: its head opens its page; its tasks at
-// work nest under it (up to three).
-func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
-	t := a.T
-	stacked := w < 560
-	ui.Column(c.Key("keep:"+k.ID)).Width(w).Radius(16).Background(t.Surface).Clip().
-		Shadow(0, 2, 0, 0, t.Line).Shadow(0, 6, 14, -10, t.Ink.Alpha(0.16)).Margin(2, 0, 6, 0).Children(func() {
-		facts := a.keepFacts(k)
-		beat := a.keepBeat(k)
-		beatInk := t.InkMuted
-		if r := keepAwayRun(k); r != nil { // D988: a round away is said in the waiting ink; a narrow card says it short
-			beatInk = t.Waiting.Ink
-			if stacked {
-				beat = a.L.T("keep.beat.awayShort")
-			}
-		}
-		line := a.keepLine(k)
-		// D677 (research/249): the task card's one row grid: the mark in the same 32 column on the
-		// title's first line, the title, then the reason, then the quiet facts; the time on the
-		// title's line.
-		lineH := t.MD * 1.4
-		row := ui.Row(c.Key("head")).Width(w).Gap(14).Padding(12, 12, 12, 16).MinHeight(60).AlignItems(ui.Start).
-			Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(a.L.T("keep.open", k.Title)).Focusable()
-		a.rowHover(c, row, groundNeutral(), false) // D529
-		row.Children(func() {
-			ui.Box(c.Key("markline")).Height(lineH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.keepMark(c, k.ID, k.Life, 32) })
-			ui.Column(c.Key("tx")).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				ink := t.Ink
-				if k.Life == "paused" {
-					ink = t.InkMuted
-				}
-				ui.Row(c.Key("l1")).Gap(t.S2).AlignItems(ui.Start).MinWidth(0).Children(func() {
-					if a.manyPartners() {
-						ui.Box(c.Key("face")).Height(lineH).AlignItems(ui.Center).Shrink(0).Children(func() { a.partnerMark(c, "keep-"+k.ID, k.Persona) }) // D546: whose Keep, as a task row says whose task
-					}
-					uiText(c.Key("title"), noOrphan(k.Title)).FontSize(t.MD).FontWeight(600).LineHeight(1.4).TextColor(ink).MaxLines(2).Grow(1).Shrink(1).MinWidth(0)
-				})
-				if line != "" {
-					ink := t.InkSoft
-					if k.Health != nil {
-						ink = t.NeedsYou.Ink
-					}
-					uiText(c.Key("line"), keepWords(autospace(line))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).SingleLine().MinWidth(0).Tooltip(line) // D915: one line; the whole is on its page
-				}
-				// D929: one quiet line of facts, never a paragraph: what it holds and
-				// asks, its rhythm, its end when that is a short testable sentence (D650), its rounds
-				// and age. Words longer than an end (a standing rule given as one) stay on its page.
-				ui.Row(c.Key("facts")).Gap(t.S3).AlignItems(ui.Center).MinWidth(0).Clip().Children(func() {
-					for i, f := range facts {
-						e := uiText(c.Key(fmt.Sprint("f", i)), f.text).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkMuted).SingleLine().Shrink(0)
-						if f.needs {
-							e.TextColor(t.NeedsYou.Ink).FontWeight(600)
-						}
-					}
-					for i, x := range a.keepTally(k) {
-						ink := t.InkMuted
-						if i == 0 && k.End != nil {
-							if cols(x) > keepEndCols {
-								continue // its page says it whole
-							}
-							ink = t.InkSoft // the end reads as a fact about it, not as another label
-						}
-						uiText(c.Key(fmt.Sprint("t", i)), x).FontSize(t.SM).LineHeight(1.45).TextColor(ink).SingleLine().MinWidth(0).Shrink(1).Tooltip(x)
-					}
-				})
-				if stacked && beat != "" {
-					uiText(c.Key("beat"), beat).FontSize(t.SM).TextColor(beatInk)
-				}
-			})
-			if !stacked && beat != "" {
-				ui.Box(c.Key("beatline")).Height(lineH).AlignItems(ui.Center).Shrink(0).Children(func() {
-					uiText(c.Key("beat"), beat).FontSize(t.SM).TextColor(beatInk).SingleLine().Shrink(0)
-				})
-			}
-		})
-		if row.Clicked() {
-			a.openKeep(k.ID)
-		}
-		if k.Run != "perItem" {
-			return
-		}
-		var nested []protocol.KeepItem
-		for _, x := range k.Items {
-			// D1122: a piece on its way is a row in 进行中, under this Auto's name; the sheet keeps the count.
-			if y := a.S.Task(x.TaskID); y != nil && a.onTheWay(y) {
-				continue
-			}
-			if x.At != "you" && x.At != "ready" {
-				nested = append(nested, x)
-			}
-		}
-		if len(nested) == 0 {
-			return
-		}
-		ui.Column(c.Key("held")).Width(w).Padding(0, 16, 8, 62).Children(func() {
-			for i, x := range nested {
-				if i == 3 {
-					ui.Row(c.Key("more")).Padding(4, 0).Children(func() {
-						if a.quietButton(c, "more", a.L.T("keep.more", len(nested)-3), k.Title, false, 1) {
-							a.openKeep(k.ID)
-						}
-					})
-					break
-				}
-				x := x
-				h := ui.Row(c.Key("h:"+x.TaskID)).Gap(10).Padding(8, 0).BorderWidth(1, 0, 0, 0).BorderColor(t.LineSoft).AlignItems(ui.Center).
-					Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(x.Title).Focusable()
-				if x.Run != nil && x.Run.Now != "" {
-					h.AlignItems(ui.Start)
-				}
-				h.Children(func() {
-					a.keepItemMark(c, x)
-					ui.Column(c.Key("nc")).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-						ui.Row(c.Key("n")).Gap(6).MinWidth(0).Children(func() {
-							if n := keepPRNum(x.PR); n != "" && !strings.Contains(x.Title, n) {
-								uiText(c.Key("pr"), n).FontSize(t.SM).FontWeight(700).TextColor(t.Ink).SingleLine().Shrink(0)
-							}
-							uiText(c.Key("t"), x.Title).FontSize(t.SM).TextColor(t.InkSoft).SingleLine().Shrink(1)
-						})
-						a.keepRunNow(c, x)
-					})
-					text, ink := a.keepItemWords(x)
-					uiText(c.Key("s"), text).FontSize(t.SM).TextColor(ink).SingleLine().Shrink(0)
-					a.keepItemMore(c, k.ID, x)
-				})
-				// D602: a right click says the same as its ⋯.
-				a.contextMenu(c, h, func(m *ui.Menu) { a.keepItemItems(m, k.ID, x) })
-				if h.Clicked() {
-					a.OpenTask(x.TaskID)
-				}
-			}
-		})
-	})
-}
-
 func keepPRNum(pr string) string {
 	if i := strings.LastIndex(pr, "#"); i >= 0 {
 		return pr[i:]
@@ -543,52 +364,6 @@ func (a *App) keepDot(c *ui.Context, at string, size float32) {
 		col = t.Done.Dot
 	}
 	ui.Box(c.Key("dot")).Size(size, size).Radius(size / 2).Background(col).Shrink(0).AccessHidden(true)
-}
-
-// keepItemMark is a held item's mark: a round at work moving is the pebble at
-// work (D498), beating once when a step lands and dimmed once none has come for
-// a while; resting on its own wait the waiting dot; its computer away the
-// quiet dot (D988). Anything else keeps its dot.
-func (a *App) keepItemMark(c *ui.Context, x protocol.KeepItem) {
-	t := a.T
-	if x.Run == nil {
-		a.keepDot(c, x.At, 8)
-		return
-	}
-	box := ui.Box(c.Key("dot")).Size(12, a.T.SM*1.4).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).AccessHidden(true)
-	switch x.Run.State {
-	case "moving":
-		var beat time.Time
-		still := a.aliveResting(c)
-		if task := a.S.Task(x.TaskID); task != nil {
-			beat = a.beatOf(task)
-			last := lastStepAt(task)
-			if at := store.ParseTime(x.Run.At); at.After(last) {
-				last = at
-			}
-			still = still || (!last.IsZero() && a.Now().Sub(last) >= quietStep)
-		}
-		box.Children(func() { ui.Box(c.Key("peb")).Size(10, 10).Draw(drawPebble(t.Working.Dot, beat, still)) })
-	case "resting":
-		box.Children(func() { ui.Box(c.Key("d")).Size(8, 8).Radius(4).Background(t.Waiting.Dot) })
-	default: // away: a quiet dot that still reads on both grounds
-		box.Children(func() { ui.Box(c.Key("d")).Size(8, 8).Radius(4).Background(t.InkMuted.Alpha(0.5)) })
-	}
-}
-
-// keepRunNow is a round at work's newest words under its title, one line, and
-// when they were written (D988): never an older report.
-func (a *App) keepRunNow(c *ui.Context, x protocol.KeepItem) {
-	t := a.T
-	if x.Run == nil || x.Run.Now == "" {
-		return
-	}
-	ui.Row(c.Key("now")).Gap(t.S2).AlignItems(ui.Baseline).MinWidth(0).Children(func() {
-		uiText(c.Key("w"), keepWords(autospace(x.Run.Now))).FontSize(t.XS).LineHeight(1.45).TextColor(t.InkMuted).SingleLine().Shrink(1).MinWidth(0).Tooltip(x.Run.Now)
-		if at := store.ParseTime(x.Run.At); !at.IsZero() {
-			uiText(c.Key("at"), i18n.Clock(at)).FontSize(t.XS).LineHeight(1.45).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
-		}
-	})
 }
 
 // keepRunWords is a round at work in words, and its ink: moving, resting on its
@@ -627,94 +402,6 @@ func (a *App) keepItemWords(x protocol.KeepItem) (string, ui.Color) {
 	return a.L.T("keep.item.rest"), t.InkMuted
 }
 
-// keepsSection is Auto on On hand.
-func (a *App) keepsSection(c *ui.Context, ks []protocol.KeepSheet) {
-	w := a.oh.listW
-	if w <= 0 {
-		w = onHandMeasure
-	}
-	a.listSection(c, "keeps", a.L.T("keep.section"), len(ks), func() {
-		for i := range ks {
-			a.keepSheet(c, &ks[i], w)
-		}
-	})
-}
-
-// keepRailCols is a title in the rail: two lines at its width (Han count
-// two), cut at a word's end past them.
-const keepRailCols = 38
-
-// keepEndCols is the most an end may run on an Auto's card (Han count two): a testable
-// end (「#11230 合并时结束」, "Ends when #11230 merges") is short; longer words are a
-// rule given as an end, said whole on its page (D929).
-const keepEndCols = 48
-
-// keepRow is one Auto as one row: its mark, its title in two lines cut at a
-// word's end, and one line (what waits for the person, else its beat); the open
-// one raised as the knob (D270). Beside a Keep's page and, D966 (a), in the rail
-// beside an opened task, where it stands for all its rounds.
-//
-// In the rail (D966 (a)) it is the rail's own row height: one line of title, its
-// mark at the rail face's size, its line only when it has one.
-func (a *App) keepRow(c *ui.Context, k *protocol.KeepSheet, on bool) {
-	t := a.T
-	inRail := a.oh.room == "rail"
-	r := ui.Row(c.Key("k:"+k.ID)).Gap(10).Padding(10, 12).MinHeight(72).Radius(t.RadiusMD).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(k.Title).Focusable()
-	if inRail {
-		r.MinHeight(0).Padding(t.S2, t.S3).Gap(t.S3)
-	}
-	switch {
-	case on:
-		a.knob(r)
-	case r.Hovered():
-		r.Background(t.Ink.Alpha(0.04))
-	}
-	r.Children(func() {
-		lines := 2
-		if inRail {
-			// The rail's own row: the title on the rail's left edge, the mark in the
-			// status place at the right, where a task row has its face (D244).
-			lines = 1
-		} else {
-			a.keepMark(c, k.ID, k.Life, 32)
-		}
-		ui.Column(c.Key("tx")).Gap(1).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			uiText(c.Key("t"), noOrphan(sayWords(k.Title, keepRailCols))).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).LineHeight(1.35).MaxLines(lines)
-			sub, ink := a.keepBeat(k), t.InkMuted
-			run := keepRunOf(k)
-			if run != nil {
-				// D988: a round at work says what it is doing now, never its beat alone.
-				sub, ink = run.Now, t.InkMuted
-				if run.State == "away" || sub == "" {
-					sub, ink = a.keepRunWords(run)
-				}
-			}
-			if k.Asks > 0 {
-				sub, ink, run = a.L.T("keep.asks", k.Asks), t.NeedsYou.Ink, nil
-			}
-			if sub != "" || !inRail {
-				ui.Row(c.Key("lr")).Gap(t.S1 + 2).AlignItems(ui.Center).MinWidth(0).Children(func() {
-					if run != nil && run.State == "moving" {
-						var beat time.Time
-						if task := a.S.Task(keepRunTask(k)); task != nil {
-							beat = a.beatOf(task)
-						}
-						ui.Box(c.Key("peb")).Size(8, 8).Shrink(0).AccessHidden(true).Draw(drawPebble(t.Working.Dot, beat, a.aliveResting(c)))
-					}
-					uiText(c.Key("l"), keepWords(autospace(sub))).FontSize(t.XS).TextColor(ink).SingleLine().Shrink(1).MinWidth(0)
-				})
-			}
-		})
-		if inRail {
-			a.keepMark(c, k.ID, k.Life, 24)
-		}
-	})
-	if r.Clicked() {
-		a.openKeep(k.ID)
-	}
-}
-
 // keepRunOf is the round at work an Auto's row speaks for: its first held item
 // with a live round (D988), else nil.
 func keepRunOf(k *protocol.KeepSheet) *protocol.KeepItemRun {
@@ -745,6 +432,11 @@ func (a *App) keepSheetByID(id string) *protocol.KeepSheet {
 			return &a.S.OnHand.Keeps[i]
 		}
 	}
+	for i := range a.S.Follows { // D1153: a task's rounds have the same page
+		if a.S.Follows[i].ID == id {
+			return &a.S.Follows[i]
+		}
+	}
 	return nil
 }
 
@@ -753,6 +445,10 @@ func (a *App) keepSheetByID(id string) *protocol.KeepSheet {
 func (a *App) keepPage(c *ui.Context, w float32) {
 	t := a.T
 	ks := &a.oh.keep
+	if ks.open == autosID { // D1153
+		a.autosPage(c, w)
+		return
+	}
 	sheet := a.keepSheetByID(ks.open)
 	k := a.S.KeepPages[ks.open]
 	// The page follows On hand: asked again when its sheet changed, one ask at a time; an ask
@@ -812,7 +508,11 @@ func (a *App) keepMain(c *ui.Context, k *protocol.KeepPage, w float32) {
 	ui.Row(c.Key("ph")).Gap(18).AlignItems(ui.Start).Margin(0, 0, 12, 0).Children(func() {
 		a.keepMark(c, "page", k.Life, 64)
 		ui.Column(c.Key("tx")).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			uiText(c.Key("kick"), a.L.T("keep.kicker", a.ownerName(k.Persona))).FontSize(t.SM).FontWeight(600).TextColor(t.InkMuted)
+			kick := a.L.T("keep.kicker", a.ownerName(k.Persona))
+			if !k.IsAuto() {
+				kick = a.L.T("auto.follow.kicker")
+			}
+			uiText(c.Key("kick"), kick).FontSize(t.SM).FontWeight(600).TextColor(t.InkMuted)
 			uiText(c.Key("title"), noOrphan(k.Title)).FontSize(t.XXL).FontWeight(800).TextColor(t.Ink).LineHeight(1.2).Margin(2, 0, 8, 0)
 			ui.Row(c.Key("life")).Gap(8).Wrap().Children(func() {
 				life := tagPlain
@@ -1452,27 +1152,6 @@ func (a *App) keepTalk(c *ui.Context, k *protocol.KeepPage, w float32) {
 			uiText(c.Key("told"), a.L.T("keep.talk.sent", a.ownerName(k.Persona))).FontSize(t.SM).TextColor(t.InkMuted).Padding(0, t.S5).Role(ui.RoleStatus)
 		}
 	})
-}
-
-// keepItemMore is a held item's quiet ⋯ on On hand's sheet (D602): 不用跟了
-// / Stop following asks in place on the Keep's page, and 打开任务.
-func (a *App) keepItemMore(c *ui.Context, keepID string, x protocol.KeepItem) {
-	a.rowMore(c, a.L.T("away.more", x.Title), func(m *ui.Menu) { a.keepItemItems(m, keepID, x) })
-}
-
-// keepItemItems fills a held item's menu (D602).
-func (a *App) keepItemItems(m *ui.Menu, keepID string, x protocol.KeepItem) {
-	if m.Item(a.L.T("keep.item.release")).Chosen() {
-		key := x.TaskID
-		if x.PR != "" {
-			key = x.PR
-		}
-		a.openKeep(keepID)
-		a.oh.keep.release = key
-	}
-	if m.Item(a.L.T("keep.item.task")).Chosen() {
-		a.OpenTask(x.TaskID)
-	}
 }
 
 // keepAwayRun is a held round whose computer doesn't answer, while the Auto is on and no round runs (D988).

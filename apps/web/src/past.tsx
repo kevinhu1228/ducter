@@ -11,7 +11,7 @@ import { Btn, Facts } from "./controls.tsx";
 import { harnessName, spoken } from "./format.ts";
 import { askMade, M, MadeTab } from "./made.tsx";
 import { forgetSteps, Preview, PV, startRedo, type PreviewActs } from "./past-preview.tsx";
-import { ROOMY, useRoomy } from "./wide.ts";
+import { useRoomy } from "./wide.ts";
 import { openApp } from "./apps.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { FirstMeetLine } from "./first-meet.tsx";
@@ -67,6 +67,8 @@ queueMicrotask(() => {
 });
 
 export function openPast(q = "", tab: "past" | "made" | "ongoing" = "past") {
+  // D1153: the Auto page stands alone; the old list is only for a home from before Autos.
+  if (tab === "ongoing" && !A.S.beforeAutos && A.openAutos) return A.openAutos();
   P.q = q;
   P.tab = tab;
   P.filter = { kind: "all" };
@@ -611,6 +613,9 @@ function sections(items: PastItem[]): { key: string; label: string; items: PastI
   return out;
 }
 
+/** Room for the chosen task's own column beside the list. */
+const ROOMY = "(min-width: 1120px)";
+
 export function PastSheet() {
   const ref = useRef<HTMLInputElement>(null);
   const wide = useRoomy(ROOMY) && !coarsePointer();
@@ -680,7 +685,7 @@ export function PastSheet() {
           </button>
         </div>
         <div class="past-tabs" role="tablist">
-          {(["past", "made", "ongoing"] as const).map((k) => (
+          {(A.S.beforeAutos ? (["past", "made", "ongoing"] as const) : (["past", "made"] as const)).map((k) => (
             <button key={k} role="tab" aria-selected={P.tab === k} class={`pchip${P.tab === k ? " on" : ""}`} onClick={() => ((P.tab = k), k === "ongoing" && A.send({ t: "ongoing", id: "og" }), k === "made" && askMade(P.q, true), A.changed())}>
               {t(k === "past" ? "past.tab" : k === "made" ? "made.tab" : "og.tab")}
               {k === "ongoing" && (P.og?.length ?? 0) > 0 && <span class="ptab-n">{P.og!.length}</span>}

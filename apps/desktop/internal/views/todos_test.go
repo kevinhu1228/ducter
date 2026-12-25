@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -363,10 +364,12 @@ func TestTodoLens(t *testing.T) {
 	app.Route = RouteOnHand
 	todoFrames(tt, 4)
 	// D702: 来自 / From is one dimension of the one 筛选 control, not a row of chips.
-	for _, want := range []string{"筛选", "#12", "#9"} {
-		if !hasText(tt, want) {
-			t.Errorf("no %q in %q", want, tt.Texts())
-		}
+	if !hasText(tt, "筛选") {
+		t.Errorf("no 筛选 in %q", tt.Texts())
+	}
+	// D1152: which to-do a task answers is its tooltip's and the opened task's.
+	if said := rowSaid(app, "t_dark"); !slices.Contains(said, "#12") {
+		t.Errorf("the row does not know its to-do: %q", said)
 	}
 	// D654 (private research, 2026-11-27 §3.2): 来自 / From is a filter over any project lens, never a row.
 	groups := app.sourceLensGroups(app.S.Board())

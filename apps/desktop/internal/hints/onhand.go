@@ -82,38 +82,6 @@ func (l *Local) BenchWidth() float32 {
 	return l.st.BenchWidth
 }
 
-// Beside are the opened tasks standing side by side (D685, D677 (2)), in order.
-func (l *Local) Beside() []string {
-	if l == nil {
-		return nil
-	}
-	return append([]string(nil), l.st.Beside...)
-}
-
-// SetBeside keeps the opened tasks standing side by side; at most three, in order.
-func (l *Local) SetBeside(ids []string) {
-	if l == nil {
-		return
-	}
-	if len(ids) > 3 {
-		ids = ids[len(ids)-3:]
-	}
-	if len(ids) == len(l.st.Beside) {
-		same := true
-		for i := range ids {
-			if ids[i] != l.st.Beside[i] {
-				same = false
-				break
-			}
-		}
-		if same {
-			return
-		}
-	}
-	l.st.Beside = append([]string(nil), ids...)
-	l.save()
-}
-
 // SidebarWidth is the sidebar's dragged width, or 0 (D1026).
 func (l *Local) SidebarWidth() float32 {
 	if l == nil {
@@ -140,19 +108,47 @@ func (l *Local) SetBenchWidth(w float32) {
 	l.save()
 }
 
-// BoardList says whether this Mac looks at Tasks as 列表 / List (D662); never by itself.
-func (l *Local) BoardList() bool { return l != nil && l.st.BoardMode == "list" }
+// BoardCompact says whether All tasks shows one line a task on this Mac (D1154). It is kept where
+// 列表 / List was kept (D662), so a Mac that looked at Tasks as a list opens on the compact form.
+func (l *Local) BoardCompact() bool { return l != nil && l.st.BoardMode == "list" }
 
-// SetBoardList keeps the way of looking on this Mac.
-func (l *Local) SetBoardList(on bool) {
-	if l == nil {
+// SetBoardCompact keeps it.
+func (l *Local) SetBoardCompact(on bool) {
+	m := ""
+	if on {
+		m = "list"
+	}
+	if l == nil || l.st.BoardMode == m {
 		return
 	}
-	l.st.BoardMode = ""
-	if on {
-		l.st.BoardMode = "list"
-	}
+	l.st.BoardMode = m
 	l.save()
+}
+
+// BoardByProject says whether All tasks stands by project rather than by state (D1154).
+func (l *Local) BoardByProject() bool { return l != nil && l.st.BoardBy == "project" }
+
+// SetBoardByProject keeps it.
+func (l *Local) SetBoardByProject(on bool) {
+	by := ""
+	if on {
+		by = "project"
+	}
+	if l == nil || l.st.BoardBy == by {
+		return
+	}
+	l.st.BoardBy = by
+	l.save()
+}
+
+// TakeFocusMode says, once, that this Mac last looked at Tasks in 专注 / Focus, before it went (D1154).
+func (l *Local) TakeFocusMode() bool {
+	if l == nil || l.st.BoardMode != "focus" {
+		return false
+	}
+	l.st.BoardMode = ""
+	l.save()
+	return true
 }
 
 // BgTrayShut says whether the opened task's background tray is folded (D521).
@@ -185,27 +181,7 @@ func (l *Local) SetScreensBoth(on bool) {
 	l.save()
 }
 
-// BoardMode is Tasks' way of looking on this Mac (D662, D1092): "overview", "list" or "focus".
-func (l *Local) BoardMode() string {
-	if l == nil || l.st.BoardMode == "" {
-		return "overview"
-	}
-	return l.st.BoardMode
-}
-
-// SetBoardMode keeps the way of looking on this Mac.
-func (l *Local) SetBoardMode(m string) {
-	if m == "overview" {
-		m = ""
-	}
-	if l == nil || l.st.BoardMode == m {
-		return
-	}
-	l.st.BoardMode = m
-	l.save()
-}
-
-// FocusLast is the pinned thing last in front in 专注 / Focus ("task:<id>", "group:<id>").
+// FocusLast is what was last open in Tasks: a layout or a task alone ("group:<id>", "task:<id>").
 func (l *Local) FocusLast() string {
 	if l == nil {
 		return ""
@@ -213,7 +189,7 @@ func (l *Local) FocusLast() string {
 	return l.st.FocusLast
 }
 
-// FocusRecent are the tasks looked at in Focus on this Mac, newest last (each column's front tab).
+// FocusRecent are the tasks opened on this Mac, newest last (each column's front tab).
 func (l *Local) FocusRecent() []string {
 	if l == nil {
 		return nil
@@ -224,7 +200,7 @@ func (l *Local) FocusRecent() []string {
 // focusRecentMax is how many tasks FocusRecent keeps.
 const focusRecentMax = 60
 
-// SetFocusFront keeps the desk and the tab in front.
+// SetFocusFront keeps the layout and the tab in front.
 func (l *Local) SetFocusFront(desk, task string) {
 	if l == nil {
 		return
@@ -244,17 +220,5 @@ func (l *Local) SetFocusFront(desk, task string) {
 		kept = kept[len(kept)-focusRecentMax:]
 	}
 	l.st.FocusLast, l.st.FocusRecent = desk, kept
-	l.save()
-}
-
-// FocusTold says whether the first pin's one line about 专注 was shown on this Mac.
-func (l *Local) FocusTold() bool { return l == nil || l.st.FocusTold }
-
-// SetFocusTold keeps that it was.
-func (l *Local) SetFocusTold() {
-	if l == nil || l.st.FocusTold {
-		return
-	}
-	l.st.FocusTold = true
 	l.save()
 }

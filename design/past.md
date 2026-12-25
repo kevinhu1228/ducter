@@ -115,6 +115,9 @@ field's words are shared with the first tab. `made.md`.
 
 ## 一直在跑的 / Ongoing
 
+> D1153: Auto left this view for its own page (`standing-work.md` §0). Past tasks keeps two tabs, 做过的事 and
+> 给你做的 / Made for you; the third, below, is drawn only for a home from before Autos.
+
 > D511 (built 2026-11-24, phases 1–3 of `standing-work.md` §11): helpers, routines and tasks in rounds are one object, 看守中 / Looking after (a Keep), with its own page; see `standing-work.md`. The tab and the link read **看守中 / Looking after**; the list below is its mechanism's view. Ended Keeps under **照看过的 / Looked after before** are owed (`todo.md`).
 
 > D494: a helper (`bridge.md` "Helpers") is not listed here yet: it starts on mail, not time, and lives in
