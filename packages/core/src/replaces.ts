@@ -29,7 +29,7 @@ export function replaceTask(o: { tasks: Pick<CoreRegistry, "get" | "setState">; 
 }
 
 /** D747 (#338): retire, by id, the task a task_open records it replaces; returns the unsubscribe. */
-export function retireOnOpen(o: { log: Pick<LogStore, "subscribe" | "read">; tasks: Pick<CoreRegistry, "get" | "setState">; away?: Pick<OnHandAway, "put"> }): () => void {
+export function retireOnOpen(o: { log: Pick<LogStore, "subscribe" | "read">; tasks: Pick<CoreRegistry, "get" | "setState">; away?: Pick<OnHandAway, "put">; /** D1137: what the person pinned or grouped goes on with the new one. */ replaced?: (oldId: string, newId: string) => void }): () => void {
   const off = o.log.subscribe((e) => {
     if (e.kind !== "task_open") return;
     const b = e.body as Bodies["task_open"];
@@ -38,7 +38,7 @@ export function retireOnOpen(o: { log: Pick<LogStore, "subscribe" | "read">; tas
     if (!old || old.persona !== e.persona) return;
     const earlier = o.log.read({ stream: e.stream, kinds: ["task_open"], beforeSeq: e.seq });
     if (earlier.some((x) => (x.body as Bodies["task_open"]).replaces === b.replaces)) return;
-    replaceTask(o, b.taskId, b.replaces);
+    if (replaceTask(o, b.taskId, b.replaces).retired) o.replaced?.(b.replaces, b.taskId);
   });
   return () => void off();
 }

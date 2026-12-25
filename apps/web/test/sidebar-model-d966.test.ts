@@ -3,7 +3,7 @@
 // stands first and nowhere else.
 import { expect, test } from "bun:test";
 import type { KeepSheet, SidebarView, TaskGroupView } from "@ducter/protocol";
-import { sbMoved, sbOrder, sbShown, sidebarParts, SB_DONE_MAX, type SbInput } from "../src/sidebar-model.ts";
+import { sbMoved, sbOrder, sbRaised, sbShown, sidebarParts, SB_DONE_MAX, type SbInput, type SbItem } from "../src/sidebar-model.ts";
 import type { Task } from "../src/store.ts";
 
 const now = Date.parse("2026-12-10T12:00:00Z");
@@ -88,4 +88,39 @@ test("a dragged order is kept, and a move says the part's new order", () => {
   const moved = sbMoved(recent.rows, ids[ids.length - 1]!, 0);
   expect(moved[0]).toBe(ids[ids.length - 1]);
   expect(sbOrder(recent.rows, moved).filter((r) => !r.done).map((r) => r.id)).toEqual(moved);
+});
+
+// ---------- D1137: what is open on the right is the one row raised on the left ----------
+
+test("a task open that has no row gets one in 最近; one with a row, or in a pinned group, gets no second", () => {
+  const old = task("old", "done", 5 * 24 * 60);
+  const at = (i: SbInput) => sidebarParts(i).flatMap((p) => p.rows.filter((r) => r.id === i.opened!.id).map(() => p.key));
+  expect(at(input({ opened: old }))).toEqual(["recent"]);
+  const i = input();
+  expect(at({ ...i, opened: i.tasks.find((x) => x.id === "m1")! })).toEqual(["inprogress"]);
+  const g = input({}, { pins: [{ kind: "group", id: "g1" }] });
+  g.opened = g.tasks.find((x) => x.id === "s2")!;
+  const parts = sidebarParts(g);
+  expect(at(g)).toEqual([]);
+  expect(sbRaised(parts, { task: "s2" })).toBe("group:g1");
+});
+
+test("one row is raised: the open Auto, the task's own, and in 专注 its tab's", () => {
+  const parts = sidebarParts(input());
+  expect(sbRaised(parts, { task: "m1" })).toBe("task:m1");
+  expect(sbRaised(parts, { task: "m1", keep: "k1" })).toBe("keep:k1");
+  expect(sbRaised(parts, {})).toBe("");
+  const own: SbItem = { kind: "task", id: "s2", task: task("s2", "done", 1), part: "pinned", done: false, at: 0 };
+  const both = [{ key: "pinned", name: "", rows: [own, { ...own, sub: true }] }];
+  expect(sbRaised(both, { task: "s2", desk: "group" })).toBe("sub:task:s2");
+  expect(sbRaised(both, { task: "s2", desk: "task" })).toBe("task:s2");
+});
+
+test("the open one is never folded away among the finished", () => {
+  const i = input();
+  for (let n = 0; n < 8; n++) i.tasks.push(task(`d${n}`, "done", 200 + n));
+  const p = sidebarParts(i).find((x) => x.key === "recent")!;
+  const last = p.rows.at(-1)!;
+  expect(sbShown(p, false).rows).not.toContain(last);
+  expect(sbShown(p, false, (r) => r === last).rows).toContain(last);
 });
