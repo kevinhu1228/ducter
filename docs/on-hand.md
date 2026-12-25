@@ -512,9 +512,8 @@ Its head says when it ends, how many rounds it has run and how long it has been 
 one that needs you (a question, a pull request ready to merge) is under **Needs you** instead, with
 its name, and the card only says how many wait.
 
-When nothing has changed for six rounds, it asks once under **Needs you**: **End** (the default
-after a day), **Six more rounds**, or **Change the end**. A pause Ducter itself makes — the month's
-usage is used up — is the same kind of ask, in words and with the number ("This month's usage is
+Rounds with nothing new keep going quietly, and a task that is finished ends by itself. A pause
+Ducter itself makes (the month's usage is used up) is an ask under **Needs you**, in words and with the number ("This month's usage is
 used up (20M). Raise it?"), never a code.
 
 Tap a card to open its page: what you said, what waits for you (answered right there), what it holds

@@ -1,7 +1,9 @@
 package views
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -125,7 +127,9 @@ func clientArt(cl *protocol.ReachClient) string {
 
 // isles lays the scene out: home first, then the others round it
 // (devices that run tasks, then the phones and windows that reach
-// Ducter), at most six.
+// Ducter), at most six. When there are more than spots, a computer that runs tasks is
+// never the one left out (D1142): the clients give way, the one not seen
+// for longest first; the list beside the stage has them all.
 func (a *App) isles() []isle {
 	var out []isle
 	var others []isle
@@ -150,6 +154,15 @@ func (a *App) isles() []isle {
 	if len(out) == 0 && len(others) > 0 { // no home reported: the first stands in the middle
 		others[0].home, others[0].slot = true, -1
 		out, others = append(out, others[0]), others[1:]
+	}
+	if len(others) > len(isleSlots) {
+		slices.SortStableFunc(others, func(x, y isle) int {
+			if r := cmp.Compare(isleRank(x), isleRank(y)); r != 0 || x.cl == nil {
+				return r
+			}
+			return strings.Compare(y.cl.LastSeen, x.cl.LastSeen)
+		})
+		others = others[:len(isleSlots)]
 	}
 	// An island keeps its spot while it is there: one that joins takes the
 	// first free spot (where the jetty pointed), and nothing else moves.
@@ -210,6 +223,18 @@ func (a *App) isles() []isle {
 		}
 	}
 	return out
+}
+
+// isleRank orders who gets an island: computers that run tasks, then
+// phones and windows open now, then the ones away.
+func isleRank(s isle) int {
+	switch {
+	case s.dv != nil:
+		return 0
+	case s.cl.Connected:
+		return 1
+	}
+	return 2
 }
 
 // placeIsle puts an island and its device in design space.

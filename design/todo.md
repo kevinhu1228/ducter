@@ -91,6 +91,18 @@ line.
   Trigger: a server home whose apps break on first open.
 - **The card's own line on a real phone** and the Mac window next to it. Trigger: the author's next look.
 
+## "End it?" is gone (after D1141)
+
+- [ ] The clients still draw the old card (`keep.ask` `stall`, 改结束条件) for a home older than 0.1.282: take it out
+  of the web, the Mac and the protocol once no home that old is about.
+
+## A task's own copies (after D1140)
+
+- [ ] **Turn it on** (`DUCTER_TIDY_COPIES` default `on`) once two days of plans on haswell show no copy that
+  should have stayed. With it: Settings' line per computer counts them already; a line of what is saved and until when in
+  `ducter worktrees`; `ducter move` carries `<data>/saved-work`, or says it doesn't; `ducter uninstall` names it.
+- [ ] **Files outside any copy** in a scratch folder (88 of haswell's 244 GB: shared build folders, installers).
+
 ## A Mac that only does tasks (after D1139)
 
 - [ ] **The app opened on a Mac that is a worker for another Ducter** starts its own first-run setup

@@ -75,12 +75,72 @@ func sameRepo(x, y protocol.PlaceChoice) bool {
 // ntCopyOn is the chosen repo's copy on that computer, among the places.
 func (a *App) ntCopyOn(device string, chosen protocol.PlaceChoice) *protocol.PlaceChoice {
 	for _, p := range a.newTaskPlaces() {
-		if a.placeComputer(p.Place) == device && sameRepo(p, chosen) {
+		if p.Place.Clone == "" && a.placeComputer(p.Place) == device && sameRepo(p, chosen) {
 			p := p
 			return &p
 		}
 	}
 	return nil
+}
+
+// ntCloneOn is the chosen repo on a computer without a copy (D1142): its
+// code is cloned there first. nil when it has no address to clone from, or
+// that computer's Ducter is too old to.
+func (a *App) ntCloneOn(device string, chosen protocol.PlaceChoice) *protocol.PlaceChoice {
+	if chosen.Place.Kind != "repo" || chosen.Remote == "" || device == "" || a.isOld(device) {
+		return nil
+	}
+	p := chosen
+	p.Place = protocol.Place{Kind: "repo", Device: firstNonEmpty(a.deviceArg(device), "local"), RepoPath: "~/ducter/projects/" + lastPath(chosen.Remote), Clone: "https://" + chosen.Remote}
+	p.Added, p.Found, p.UsedAt, p.Computer = false, false, "", ""
+	if d := a.computerOf(device); d != nil {
+		p.Computer = d.Name
+	}
+	return &p
+}
+
+// pickComputer puts the task on that computer: No folder moves there; a
+// repo goes to its copy there, or its code goes there first. The branch
+// stays when it can.
+func (a *App) pickComputer(device string) {
+	nt := &a.nt
+	nt.computerOpen = false
+	chosen := a.chosenPlace(a.newTaskPlaces())
+	if chosen.Place.Kind != "repo" {
+		nt.computer, nt.pick = device, ""
+		return
+	}
+	if a.placeComputer(chosen.Place) == device {
+		return
+	}
+	to := a.ntCopyOn(device, chosen)
+	if to == nil {
+		if to = a.ntCloneOn(device, chosen); to == nil {
+			return
+		}
+		nt.clonePlace = to
+	}
+	branch := nt.branch
+	nt.pick = ""
+	a.pickPlace(*to)
+	if branch != "" && branch != to.DefaultBranch {
+		if hasString(to.Branches, branch) {
+			nt.branch = branch
+		} else if len(to.Branches) == 0 {
+			nt.wantBranch = branch
+		}
+	}
+}
+
+// computerNo is why the chosen repo can't go to that computer, or "".
+func (a *App) computerNo(d *protocol.DeviceView, chosen protocol.PlaceChoice) string {
+	if chosen.Place.Kind != "repo" || a.placeComputer(chosen.Place) == d.ID || a.ntCopyOn(d.ID, chosen) != nil || a.ntCloneOn(d.ID, chosen) != nil {
+		return ""
+	}
+	if a.isOld(d.ID) {
+		return a.L.T("newtask.old.why")
+	}
+	return a.L.T("newtask.computer.only", a.computerName(chosen.Place.Device))
 }
 
 // tune is one agent's Model and Effort rows as the card shows them.
@@ -274,7 +334,13 @@ func (a *App) pickAgent(cd protocol.Candidate, top *protocol.Candidate, away boo
 		remember(k)
 		return
 	}
-	if cp := a.ntCopyOn(cd.Device, chosen); cp != nil {
+	cp := a.ntCopyOn(cd.Device, chosen)
+	if cp == nil {
+		if cp = a.ntCloneOn(cd.Device, chosen); cp != nil {
+			nt.clonePlace = cp
+		}
+	}
+	if cp != nil {
 		branch := firstNonEmpty(nt.branch, chosen.DefaultBranch)
 		remember(k)
 		a.pickPlace(*cp)

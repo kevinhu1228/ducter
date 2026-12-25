@@ -226,7 +226,10 @@ the branch part, only when the choice is real:
 
 - a repo on two computers: **ducter · main · hel ▾**;
 - **不用文件夹 · hel ▾** when two or more computers run tasks;
-- a repo or folder on one computer: no computer part (it can only run there).
+- a repo, too (D1142): the computer its chosen copy is on; another one takes its copy there, or gets
+  the code first (**先把代码拉过去 / Gets the code there first**), greyed when there is no address to
+  clone from (**代码只在 {device} 上，没有能拉取的地址 / The code is only on {device}, with no address
+  to clone from**); a plain folder has no computer part (it can only run there).
 
 The computer part opens **在哪台电脑上做 / On which computer**: one row per computer with its
 picture (`server_awake`, `laptop_asleep`…), its name, what sets it apart in a few words

@@ -270,6 +270,8 @@ export interface NewTaskDraft {
   // one-time line after a sign-in there.
   clone?: { device: string; address: string; cid?: string; err?: string; failedAccess?: boolean; signedIn?: string };
   wantBranch?: string;
+  /** D1142: the chosen repo on a computer with no copy yet: its code goes there first. */
+  clonePlace?: PlaceChoice;
   // D272: 加一个文件夹… on that computer (list "add"): the three ways; 新建一个文件夹 (list "newfolder").
   add?: { device: string };
   newFolder?: { device: string; name: string; cid?: string; err?: string };
@@ -1811,12 +1813,13 @@ class AppState {
     const pre = this.nt.prefill;
     if (pre && (pre.kind === "repo" || pre.kind === "folder") && !places.some((p) => placeKey(p.place) === placeKey(pre)))
       places.unshift({ place: pre, name: (pre.kind === "repo" ? pre.repoPath : pre.path).replace(/\/+$/, "").split("/").pop() ?? "" });
+    if (this.nt.clonePlace) places.unshift(this.nt.clonePlace);
     if (!places.length || places[places.length - 1]!.place.kind !== "none") places.push({ place: { kind: "none" }, name: "" });
     return places;
   }
 
   chosenPlace(places = this.newTaskPlaces()): PlaceChoice {
-    return places.find((p) => this.nt.placeKey && placeKey(p.place) === this.nt.placeKey) ?? places[0]!;
+    return places.find((p) => this.nt.placeKey && placeKey(p.place) === this.nt.placeKey) ?? places.find((p) => !(p.place.kind === "repo" && p.place.clone)) ?? places[0]!;
   }
 
   /** D202: the computer a place is on (a device id): "local" is the home; else the worker by id or name. */
@@ -1875,7 +1878,48 @@ class AppState {
 
   /** D202: the copy of the chosen repo on that computer, among the places offered. */
   ntCopyOn(device: string, chosen = this.chosenPlace()): PlaceChoice | undefined {
-    return this.newTaskPlaces().find((p) => this.placeComputer(p.place) === device && sameRepo(p, chosen));
+    return this.newTaskPlaces().find((p) => !(p.place.kind === "repo" && p.place.clone) && this.placeComputer(p.place) === device && sameRepo(p, chosen));
+  }
+
+  /** D1142: the chosen repo on a computer without a copy: its code is cloned there first. None without an address, or when its Ducter is too old. */
+  ntCloneOn(device: string, chosen = this.chosenPlace()): PlaceChoice | undefined {
+    if (chosen.place.kind !== "repo" || !chosen.remote || !device || this.ntFolder(device)?.old) return undefined;
+    const name = (this.devices ?? []).find((d) => d.id === device)?.name;
+    return {
+      place: { kind: "repo", device: this.ntDeviceArg(device) ?? "local", repoPath: `~/ducter/projects/${chosen.remote.split("/").pop()}`, clone: `https://${chosen.remote}` },
+      name: chosen.name,
+      remote: chosen.remote,
+      ...(chosen.defaultBranch ? { defaultBranch: chosen.defaultBranch } : {}),
+      ...(chosen.branches ? { branches: chosen.branches } : {}),
+      ...(name ? { computer: name } : {}),
+    };
+  }
+
+  /** D1142: the task goes on that computer: No folder moves there; a repo goes to its copy there, or its code goes there first. */
+  pickComputer(device: string, suggested?: string) {
+    const nt = this.nt;
+    nt.computerOpen = false;
+    const chosen = this.chosenPlace();
+    if (chosen.place.kind !== "repo") {
+      nt.computer = device === suggested ? "" : device;
+      nt.pick = "";
+      return this.changed();
+    }
+    if (this.placeComputer(chosen.place) === device) return this.changed();
+    const to = this.ntCopyOn(device, chosen) ?? (nt.clonePlace = this.ntCloneOn(device, chosen));
+    if (!to) return this.changed();
+    nt.pick = "";
+    this.pickRepoOn(to, nt.branch);
+  }
+
+  /** The same repo on another computer, keeping the branch when it has it. */
+  private pickRepoOn(to: PlaceChoice, branch: string) {
+    const nt = this.nt;
+    this.pickPlace(to);
+    if (branch && branch !== to.defaultBranch && to.branches?.includes(branch)) nt.branch = branch;
+    // D203: a repo that computer reported says its branches once asked: keep the branch then.
+    else if (branch && !to.branches) nt.wantBranch = branch;
+    this.changed();
   }
 
   /** D203: the computers of the home (and each worker that is reachable); D204: only those that can look and clone (not old). */
@@ -2593,15 +2637,12 @@ class AppState {
       nt.computer = c.device;
       return this.pickWho(key);
     }
-    const copy = this.ntCopyOn(c.device, chosen);
+    const copy = this.ntCopyOn(c.device, chosen) ?? this.ntCloneOn(c.device, chosen);
     if (copy) {
       const branch = nt.branch || chosen.defaultBranch || "";
+      if (copy.place.kind === "repo" && copy.place.clone) nt.clonePlace = copy;
       this.pickWho(key);
-      this.pickPlace(copy);
-      if (branch && branch !== copy.defaultBranch && copy.branches?.includes(branch)) nt.branch = branch;
-      // D203: a repo that computer reported says its branches once asked: keep the branch then.
-      else if (branch && !copy.branches) nt.wantBranch = branch;
-      return this.changed();
+      return this.pickRepoOn(copy, branch);
     }
     nt.pending = key;
     nt.placeOnly = c.device;
@@ -2670,7 +2711,7 @@ class AppState {
     const comp = cp.kind !== "repo" && (this.newTaskOptions?.candidates ?? []).some((c) => c.device) ? (this.devices ?? []).find((d) => d.id === this.ntComputer()) : undefined;
     const place: Place | undefined =
       cp.kind === "repo"
-        ? { kind: "repo", device: cp.device, repoPath: cp.repoPath, ...(nt.branch && nt.branch !== chosen.defaultBranch ? { baseBranch: nt.branch } : {}) }
+        ? { kind: "repo", device: cp.device, repoPath: cp.repoPath, ...(cp.clone ? { clone: cp.clone } : {}), ...(nt.branch && nt.branch !== chosen.defaultBranch ? { baseBranch: nt.branch } : {}) }
         : cp.kind === "folder"
           ? { kind: "folder", device: cp.device || "local", path: cp.path }
           : comp

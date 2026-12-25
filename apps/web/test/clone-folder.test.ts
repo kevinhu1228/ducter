@@ -37,9 +37,40 @@ async function sheet(o: { ds?: any[]; places?: any[]; candidates?: any[]; ducter
   return { A, sent };
 }
 
+describe("A repo goes to any computer (D1142)", () => {
+  test("one without a copy gets the code first, the branch kept; back home it is hel's own copy", async () => {
+    const { A, sent } = await sheet({ places: [{ ...helRepo, branches: ["main", "next"] }, none] });
+    A.nt.branch = "next";
+    A.pickComputer("dev_mac");
+    const place = { kind: "repo", device: "dev_mac", repoPath: "~/ducter/projects/api", clone: "https://github.com/acme/api" };
+    expect(sent.at(-1)).toMatchObject({ t: "task_new_options", place });
+    expect(A.ntComputer()).toBe("dev_mac");
+    A.nt.words = "修一下登录页";
+    A.startNewTask();
+    expect(sent.at(-1)).toMatchObject({ t: "task_new", place: { ...place, baseBranch: "next" } });
+    A.nt.sending = "";
+    A.pickComputer("local");
+    expect(A.chosenPlace().place).toEqual(helRepo.place);
+    A.sheet = null;
+  });
+
+  test("an agent only on the Mac brings the code there; without an address, or on an older Ducter, it can't", async () => {
+    const { A } = await sheet();
+    A.pickAgent(A.ntCands().list.find((c) => c.harness === "claude-code")!);
+    expect(A.chosenPlace().place).toMatchObject({ device: "dev_mac", clone: "https://github.com/acme/api" });
+    expect(A.nt.pick).toBe("dev_mac|claude-code");
+    A.sheet = null;
+    const bare = await sheet({ places: [{ ...helRepo, remote: undefined }, none] });
+    expect(bare.A.ntCloneOn("dev_mac")).toBeUndefined();
+    const old = await sheet({ ducterFolders: [folders[0], { device: "dev_mac", old: true }] });
+    expect(old.A.ntCloneOn("dev_mac")).toBeUndefined();
+    A.sheet = null;
+  });
+});
+
 describe("Add from a Git address (D204)", () => {
-  test("the user's case: Claude Code on the Mac, no copy there: clone it on the Mac from the phone, and the agent is picked", async () => {
-    const { A, sent } = await sheet();
+  test("the user's case: Claude Code on the Mac, no copy there and no address known: clone it on the Mac from the phone, and the agent is picked", async () => {
+    const { A, sent } = await sheet({ places: [{ ...helRepo, remote: undefined }, none] });
     const claude = A.ntCands().list.find((c) => c.harness === "claude-code")!;
     A.pickAgent(claude);
     expect(A.nt.placeOnly).toBe("dev_mac");

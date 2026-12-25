@@ -1,0 +1,149 @@
+// D1140: a task's own copies go by their own age, and nothing is lost: real git in a scratch folder.
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { restoreCopies, savedCopies, tidyCopies } from "../src/copy-tidy.ts";
+
+const HOUR = 3600_000;
+let d = "", data = "", origin = "";
+const g = (dir: string, ...a: string[]) => {
+  const r = Bun.spawnSync(["git", "-C", dir, "-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "protocol.file.allow=always", ...a]);
+  if (!r.success) throw new Error(`git ${a.join(" ")}: ${r.stderr}`);
+  return r.stdout.toString().trim();
+};
+/** A clone whose origin reads as one on the network, as a task's are. */
+const clone = (task: string, name: string) => {
+  const at = join(data, "scratch", task, name);
+  mkdirSync(join(data, "scratch", task), { recursive: true });
+  g(d, "clone", "-q", origin, at);
+  g(at, "remote", "set-url", "origin", "https://example.com/acme/site.git");
+  return at;
+};
+const go = (hours: number, o: Parameters<typeof tidyCopies>[1] = {}) => tidyCopies(data, { now: Date.now() + hours * HOUR, used: async () => [], ...o });
+beforeEach(() => {
+  d = realpathSync(mkdtempSync(join(tmpdir(), "copytidy-")));
+  data = join(d, "data");
+  origin = join(d, "origin.git");
+  const seed = join(d, "seed");
+  mkdirSync(data);
+  mkdirSync(seed);
+  g(seed, "init", "-q", "-b", "main");
+  writeFileSync(join(seed, "a.txt"), "one\n");
+  writeFileSync(join(seed, ".gitignore"), ".env\ntarget/\n");
+  g(seed, "add", ".");
+  g(seed, "commit", "-qm", "first");
+  g(d, "clone", "-q", "--bare", seed, origin);
+});
+afterEach(() => rmSync(d, { recursive: true, force: true }));
+
+test("a clean copy goes after a day, one with work in it after three, saved first and put back as it was", async () => {
+  const clean = clone("t1", "clean");
+  const work = clone("t1", "work");
+  g(work, "switch", "-qc", "fix");
+  writeFileSync(join(work, "b.txt"), "mine\n");
+  g(work, "add", ".");
+  g(work, "commit", "-qm", "only here");
+  const tip = g(work, "rev-parse", "HEAD");
+  writeFileSync(join(work, "a.txt"), "changed\n");
+  writeFileSync(join(work, "new file.txt"), "untracked\n");
+  writeFileSync(join(work, ".env"), "KEY=x\n");
+  mkdirSync(join(work, "target"));
+  writeFileSync(join(work, "target/out"), "built\n");
+  expect((await go(5)).gone).toEqual([]);
+  const day = await go(25);
+  expect(day.gone.map((c) => c.path)).toEqual([clean]);
+  expect(existsSync(clean)).toBe(false);
+  expect(existsSync(work)).toBe(true);
+  const plan = await go(73, { plan: true });
+  expect(plan.gone).toMatchObject([{ path: work, commits: 1, files: 2 }]);
+  expect(existsSync(work)).toBe(true);
+  expect((await go(73)).gone.length).toBe(1);
+  expect(existsSync(work)).toBe(false);
+  expect((await savedCopies(data, "t1")).length).toBe(2);
+  const r = await restoreCopies(data, "t1");
+  expect(r.back.map((s) => s.path)).toEqual([work]);
+  expect(r.clean.map((s) => s.path)).toEqual([clean]);
+  expect(g(work, "rev-parse", "HEAD")).toBe(tip);
+  expect(g(work, "symbolic-ref", "--short", "HEAD")).toBe("fix");
+  expect(g(work, "remote", "get-url", "origin")).toBe("https://example.com/acme/site.git");
+  expect(["a.txt", "new file.txt", ".env"].map((f) => readFileSync(join(work, f), "utf8"))).toEqual(["changed\n", "untracked\n", "KEY=x\n"]);
+  expect(existsSync(join(work, "target"))).toBe(false);
+  expect((await restoreCopies(data, "t1")).back).toEqual([]); // there again: left alone
+});
+
+test("in use, a busy task, halfway through a merge, or a computer that can't tell: it stays", async () => {
+  const a = clone("t1", "a");
+  const b = clone("t2", "b");
+  const c = clone("t3", "c");
+  writeFileSync(join(c, ".git/MERGE_HEAD"), g(c, "rev-parse", "HEAD"));
+  const r = await go(200, { busy: ["t2"], used: async () => [join(a, "sub/log.txt")] });
+  expect(r.gone).toEqual([]);
+  expect(r.kept).toEqual({ in_use: 2, mid_operation: 1 });
+  expect(await go(200, { used: async () => undefined })).toMatchObject({ unknown: true, gone: [] });
+  expect([a, b, c].every((x) => existsSync(x))).toBe(true);
+});
+
+test("a submodule as its copy names it goes with it; work inside one keeps the copy", async () => {
+  const lib = join(d, "lib");
+  mkdirSync(lib);
+  g(lib, "init", "-q", "-b", "main");
+  writeFileSync(join(lib, "l.txt"), "lib\n");
+  g(lib, "add", ".");
+  g(lib, "commit", "-qm", "lib");
+  const seed = join(d, "seed");
+  g(seed, "submodule", "--quiet", "add", lib, "forks/lib");
+  g(seed, "commit", "-qm", "with lib");
+  g(seed, "push", "-q", origin, "main");
+  const at = ["plain", "edited", "ahead"].map((n) => {
+    const c = clone("t9", n);
+    g(c, "submodule", "--quiet", "update", "--init");
+    return c;
+  });
+  writeFileSync(join(at[1]!, "forks/lib/new.txt"), "mine\n");
+  g(join(at[2]!, "forks/lib"), "switch", "-qc", "side");
+  g(join(at[2]!, "forks/lib"), "commit", "-q", "--allow-empty", "-m", "only here");
+  g(join(at[2]!, "forks/lib"), "switch", "-q", "--detach", "HEAD~1");
+  const r = await go(100);
+  expect(r.gone.map((c) => c.path)).toEqual([at[0]!]);
+  expect(r.kept.cant_tell).toBe(2);
+});
+
+test("a copy another leans on stays while that one does, and goes with it", async () => {
+  const main = clone("t1", "main");
+  const tree = join(data, "scratch/t1/tree");
+  g(main, "worktree", "add", "-q", "-b", "side", tree);
+  const borrower = join(data, "scratch/t2/borrower");
+  mkdirSync(join(data, "scratch/t2"), { recursive: true });
+  g(d, "clone", "-q", "--shared", main, borrower);
+  writeFileSync(join(borrower, "a.txt"), "x\n");
+  const r = await go(25);
+  expect(r.gone.map((c) => c.path)).toEqual([tree]);
+  expect(r.kept).toEqual({ depended_on: 1, recent: 1 });
+  expect(g(main, "worktree", "list").split("\n").length).toBe(1);
+  expect(g(main, "branch", "--list", "side")).toContain("side");
+  // The borrower goes at three days (its origin is a folder here, so its commits count as only there), then main.
+  expect((await go(73)).gone.map((c) => c.path).sort()).toEqual([borrower, main].sort());
+});
+
+test("a nearly full disk takes the longest untouched first, from six hours, only until there is room", async () => {
+  const older = clone("t1", "older");
+  await Bun.sleep(30);
+  const newer = clone("t2", "newer");
+  expect((await go(5, { need: 1 })).gone).toEqual([]);
+  expect((await go(7, { need: 1 })).gone.map((c) => c.path)).toEqual([older]);
+  expect(existsSync(newer)).toBe(true);
+});
+
+test("a save that fails keeps the copy, and saved work goes after a month", async () => {
+  const a = clone("t1", "a");
+  writeFileSync(join(data, "saved-work"), "a file where the folder belongs");
+  const r = await go(200);
+  expect(r).toMatchObject({ gone: [], kept: { not_saved: 1 } });
+  expect(existsSync(a)).toBe(true);
+  rmSync(join(data, "saved-work"));
+  await go(25);
+  expect((await savedCopies(data, "t1")).length).toBe(1);
+  await go(25 + 31 * 24);
+  expect(await savedCopies(data, "t1")).toEqual([]);
+});

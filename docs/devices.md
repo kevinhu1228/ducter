@@ -467,11 +467,12 @@ going when MacBook closes*, *Needs your signed-in taobao.com*, *Only MacBook has
   can't take it. Choosing a row on another computer says what moving does and reads **Continue on
   MacBook**: the task carries on there from its last saved progress; a repo's branch is pushed
   first, and changes that aren't committed stay where they are. A folder can't move.
-- **New task**: with two computers, **No folder** names a computer under it (**hel**); tap it
-  to choose another. An AI agent you can only use on another computer shows *on MacBook*; picking
-  it brings that computer along. For a folder on hel, that means the same project on the MacBook
-  (the same repository, with its branch), or, when the MacBook has no copy, a folder you pick
-  there. The projects in each computer's Ducter folder (`~/Ducter/projects` on a Mac,
+- **New task**: with two computers, the card names the one it starts on (**hel**); tap it
+  to choose another. A repository goes to its copy on that computer, with its branch; when there is
+  none yet, as on a computer you just added, the row says **Gets the code there first** and Ducter
+  clones it there with that computer's own Git sign-in. An AI agent you can only use on another
+  computer shows *on MacBook*; picking it brings that computer along the same way. A project with
+  no address to clone from needs a folder you pick there. The projects in each computer's Ducter folder (`~/Ducter/projects` on a Mac,
   `~/ducter/projects` on Linux) are in the folder
   list; **Add a folder…** for each computer makes a new folder there, chooses one already there,
   or clones a repository onto it, from your phone too. A computer signs in to GitHub itself:

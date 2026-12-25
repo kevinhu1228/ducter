@@ -120,7 +120,9 @@ export function memHealthOf(run: { code: number; out: string; err?: string } | u
     if (!id) return false;
     const c = checks.find((x) => x.tool === id);
     // An agent Mem's doctor can't find there (not on its PATH) isn't one it failed to connect.
-    return !!c && c.status !== "pass" && !/not (installed|found)/i.test(text(c));
+    // D1143: nmem 0.10.13x warns "registration found, but its effective MCP endpoint cannot be verified
+    // here" for one that is connected: nothing Connect could do, so never an offer.
+    return !!c && c.status !== "pass" && !/not (installed|found)|registration found/i.test(text(c));
   });
   return left.length ? { issue: "plugin", agents: left, ...at } : { ...at };
 }

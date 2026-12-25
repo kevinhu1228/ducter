@@ -101,7 +101,7 @@ describe("Who does it, across computers (D202)", () => {
   });
 
   test("no copy there: the folder list opens on that computer's places, and a folder there picks it", async () => {
-    const { A, sent } = await sheet([helRepo, macNotes, none], atHel, [codexModels("local"), claudeModels]);
+    const { A, sent } = await sheet([{ ...helRepo, remote: undefined }, macNotes, none], atHel, [codexModels("local"), claudeModels]);
     const claude = A.ntCands().list.find((c) => c.harness === "claude-code")!;
     A.pickAgent(claude);
     expect(A.nt.list).toBe("place");

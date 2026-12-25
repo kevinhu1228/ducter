@@ -52,6 +52,10 @@ describe("D375 memHealthOf: the one thing worth saying, from Mem's doctor", () =
     expect(memHealthOf(ok(out), ["codex"])).toEqual({});
     expect(memHealthOf(ok(doctor(CRED, UP, KEY_OK, CC("warn", "not installed"))), ["claude-code"])).toEqual({});
   });
+  test("D1143: registered, but Mem can't check its endpoint from here: connected, never a Connect that does nothing", () => {
+    const out = doctor(CRED, UP, KEY_OK, CC("warn", "registration found, but its effective MCP endpoint cannot be verified here; run a Memory search in the host before treating it as connected"), CX("pass"));
+    expect(memHealthOf(ok(out), ["claude-code", "codex"])).toEqual({});
+  });
   test("a notice line before the JSON is read past", () => {
     expect(memHealthOf(ok(`note: a newer nmem is out\n${doctor(CRED, UP, KEY_BAD)}`, 1), [])).toEqual({ issue: "signed_out" });
   });

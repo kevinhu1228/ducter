@@ -3,6 +3,7 @@
 // are, as its brief (no partner rewrite); the title is their first sentence, short; the Log
 // records task_open with origin "you". Nothing is said in the conversation: the partner reads a
 // hidden note ("the user opened this themselves") and reports the result like any task (D124).
+import type { RepoWhere } from "./repo-where.ts";
 import { existsSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { AgentModels, Bodies, Candidate, CloneReason, DucterFolderView, FolderChangeReason, LangTag, NewTaskReason, NewTaskWhen, Place, PlaceChoice, RoutineTrigger, RoutineView, TaskCard } from "@ducter/protocol";
@@ -173,6 +174,8 @@ export interface NewTaskDeps {
   /** D185: later and repeating starts are routines of the user's own; a loop is an until. */
   routines?: Routines;
   untils?: Untils;
+  /** D395, D1142: a repository on the computer the person chose: its copy there, or cloned there first. */
+  repoOn?: (remote: string, device: string, given: Place) => Promise<RepoWhere>;
   /** D186: the projects the user added by hand (their names; offered as places). */
   projects?: Projects;
   /** D197: the workers (a repo on one gets its branches from there; a list over two computers names them). */
@@ -420,6 +423,12 @@ const WAIT_FIRST = {
   en: "First wait until: {condition}\nThen: {words}\n\n(Wait with wait_for and a check, never by polling yourself; you are woken when it holds.)",
 };
 
+/** D1142: why a repository couldn't be put on the computer picked for the task. */
+const CLONE_WORDS = {
+  zh: { none: "这里还不能把代码拉到别的电脑上。", unread: "{on} 上的 Git 读不到 {repo} 的代码。先在那台电脑上登录 GitHub，再试一次。" },
+  en: { none: "The code can't be cloned onto another computer here.", unread: "Git on {on} can't read {repo}'s code. Sign in to GitHub on that computer, then try again." },
+};
+
 /** D185: a when of the card as a routine's time trigger (at and every), else undefined. */
 export function triggerOf(when: NewTaskWhen | undefined): Extract<RoutineTrigger, { kind: "time" }> | undefined {
   if (!when) return undefined;
@@ -538,7 +547,21 @@ export async function openYourTask(d: NewTaskDeps, input: NewTaskInput): Promise
   if (!runner) return { ok: false, reason: "failed", message: languageOf(words, d.settings).startsWith("zh") ? "现在开不了任务。" : "Tasks can't run right now." };
   let place: Place = input.place ?? { kind: "none" };
   let project = "";
-  if (place.kind === "repo") {
+  if (place.kind === "repo" && place.clone) {
+    // D1142: that computer is asked first: it may have a copy the card didn't list, or no way to read it.
+    const W = wordsIn(CLONE_WORDS, languageOf(words, d.settings));
+    if (!d.repoOn) return { ok: false, reason: "failed", message: W.none };
+    const device = isLocal(place.device) ? "local" : place.device;
+    const r = await d.repoOn(place.clone, device, place).catch((err): RepoWhere => ({ ok: false, why: "no_access", message: (err as Error).message, asked: [] }));
+    if (!r.ok) {
+      const on = isLocal(device) ? (d.computers?.homeName() ?? "") : (d.computers?.nameOf(device) ?? device);
+      const repo = r.repo ?? basename(place.clone);
+      if (r.why === "away") return { ok: false, reason: "offline", message: r.message };
+      return { ok: false, reason: "failed", message: fill(W.unread, { on, repo }) };
+    }
+    place = r.place;
+    project = r.repo;
+  } else if (place.kind === "repo") {
     const device = place.device || "local";
     let repoPath = place.repoPath;
     let baseBranch = place.baseBranch?.trim() || undefined;
