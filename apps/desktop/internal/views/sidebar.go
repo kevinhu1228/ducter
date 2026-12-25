@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	keycaps "github.com/wey-gu/ducter/apps/desktop/internal/keys"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
@@ -603,7 +604,7 @@ func (a *App) sidebarPlace(c *ui.Context, key, name string, n int, keys string, 
 	}
 	tip := name
 	if keys != "" {
-		tip += " (" + keys + ")"
+		tip += " (" + keycaps.Hint(keys) + ")"
 	}
 	row := ui.Row(c.Key(key)).Gap(t.S2+2).Padding(t.S2-1, t.S3, t.S2-1, t.S2+2).Radius(t.RadiusMD).AlignItems(ui.Center).
 		Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(spoken(a.L, name, count)).Tooltip(tip).Focusable()
@@ -1103,7 +1104,7 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 	case it.group != nil:
 		title = it.group.Name // its tasks stand under it: how many needs no saying
 		if it.nth > 0 && it.nth <= 9 {
-			right = "⌃" + fmt.Sprint(it.nth)
+			right = keycaps.Hint("⌃" + fmt.Sprint(it.nth))
 		}
 	case it.proj != nil:
 		title = it.proj.name

@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+
+	keycaps "github.com/wey-gu/ducter/apps/desktop/internal/keys"
 )
 
 // keymapRow is one key: its words' key and the keys ("\r" is Return, drawn).
@@ -54,7 +56,7 @@ func (a *App) taskKeys(c *ui.Context) {
 	}
 	nums := []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
 	for i, k := range nums {
-		if c.Shortcut(ui.Ctrl, k) {
+		if c.Shortcut(nthMods(), k) {
 			a.openPinned(c, i+1)
 			return
 		}
@@ -91,7 +93,7 @@ func (a *App) taskNav(c *ui.Context, id string) {
 			if can {
 				tip = a.L.T(map[int]string{-1: "tv.prev.to", 1: "tv.next.to"}[by], a.neighbourTitle(to))
 			}
-			b := ui.Box(c.Key(key)).Size(28, 28).Radius(14).Shrink(0).Role(ui.RoleButton).Label(tip).Tooltip(tip + " (" + keys + ")")
+			b := ui.Box(c.Key(key)).Size(28, 28).Radius(14).Shrink(0).Role(ui.RoleButton).Label(tip).Tooltip(tip + " (" + keycaps.Hint(keys) + ")")
 			ink := t.InkSoft
 			if !can {
 				ink = t.InkMuted.Alpha(0.4)
@@ -159,7 +161,7 @@ func (a *App) keysSheet(c *ui.Context) {
 						ui.Row(c.Key("r:" + g.group + ":" + r.words)).Height(36).Gap(t.S4).AlignItems(ui.Center).Children(func() {
 							uiText(c.Key("w"), a.L.T(r.words)).FontSize(t.SM).TextColor(t.Ink).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 							ui.Row(c.Key("k")).Gap(4).Shrink(0).Children(func() {
-								for i, k := range strings.Split(r.keys, " ") {
+								for i, k := range strings.Split(keycaps.Hint(r.keys), " ") {
 									a.keycap(c, fmt.Sprint(i), k)
 								}
 							})

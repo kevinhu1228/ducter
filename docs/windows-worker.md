@@ -87,8 +87,8 @@ choice for Windows folders and tools.
 
 ## What isn't there yet
 
-- The native Windows app: Ducter still runs on a Mac (Apple silicon or Intel, macOS 13 or later)
-  or a Linux server for now.
+- Running Ducter itself on Windows: it lives on a Mac (Apple silicon or Intel, macOS 13 or later)
+  or a Linux server. To see it from this PC, there is [an experimental app](windows-app.md).
 - **Use the computer** on Windows.
 - Ducter's own browser (**Browse the web**): the PC's AI agent may still have one of its own.
 - Ducter installing the AI agents on Windows for you: install them there yourself and the PC's
