@@ -26,6 +26,8 @@ export interface HeldSession {
   key: string;
   harness: string;
   busy: boolean;
+  /** The folder it works in (a holder from before D1159's check doesn't say). */
+  cwd?: string;
 }
 
 /** A holder with nothing to hold leaves after this long, when nobody is there or a newer Ducter is. */
@@ -71,14 +73,17 @@ export function startHolder(o: {
   const door = openToolsDoor({ home: () => home.url, deviceToken: () => home.token });
   const link = createSessionLink({ store, overflow: (key) => void host.closeOne(key), log: o.log });
   const harnessOf = new Map<string, string>();
+  const cwdOf = new Map<string, string>();
   const busy = new Map<string, boolean>();
   let client: ServerWebSocket<unknown> | undefined;
   let gone = false;
   /** The Ducter there opens its sessions somewhere else: this holder only finishes what it has. */
   let retired = false;
 
+  /** Being opened: at work, as far as anyone else in its folder is concerned. */
+  const starting = new Set<string>();
   const tell = (f: object) => void client?.send(JSON.stringify(f));
-  const sessions = (): HeldSession[] => host.held().map((key) => ({ key, harness: harnessOf.get(key) ?? "", busy: busy.get(key) ?? false }));
+  const sessions = (): HeldSession[] => [...new Set([...host.held(), ...starting])].map((key) => ({ key, harness: harnessOf.get(key) ?? "", busy: starting.has(key) || (busy.get(key) ?? false), ...(cwdOf.has(key) ? { cwd: cwdOf.get(key)! } : {}) }));
   const state = () => tell({ t: "state", sessions: sessions(), held: link.held(host.held()) });
 
   let shelf = o.freshKeys?.();
@@ -104,7 +109,7 @@ export function startHolder(o: {
       const f = f0 as { t?: string; key?: string; busy?: boolean };
       link.say(f);
       if (!f.key) return;
-      if (f.t === "end") busy.delete(f.key), harnessOf.delete(f.key), state();
+      if (f.t === "end") busy.delete(f.key), harnessOf.delete(f.key), cwdOf.delete(f.key), state();
       else if (f.t === "ev" && busy.get(f.key) !== Boolean(f.busy)) busy.set(f.key, Boolean(f.busy)), state();
     },
   });
@@ -154,15 +159,15 @@ export function startHolder(o: {
     try {
       const op = host.ops[f.op as keyof typeof host.ops];
       if (!op) throw new Error(`unknown op ${f.op}`);
-      if (f.op === "start") harnessOf.set(String(f.args?.key), String(f.args?.spec?.harness ?? "")), busy.set(String(f.args?.key), true);
+      if (f.op === "start") harnessOf.set(String(f.args?.key), String(f.args?.spec?.harness ?? "")), busy.set(String(f.args?.key), true), cwdOf.set(String(f.args?.key), String(f.args?.spec?.cwd ?? "")), starting.add(String(f.args?.key)), state();
       const result = await op(f.args ?? {});
       link.say({ t: "res", id: f.id, ok: true, result: result ?? null });
       if (f.op === "send" || f.op === "interrupt") busy.set(String(f.args?.key), Boolean((result as { busy?: boolean } | null)?.busy ?? busy.get(String(f.args?.key))));
     } catch (err) {
-      if (f.op === "start") harnessOf.delete(String(f.args?.key)), busy.delete(String(f.args?.key));
+      if (f.op === "start") harnessOf.delete(String(f.args?.key)), cwdOf.delete(String(f.args?.key)), busy.delete(String(f.args?.key));
       link.say({ t: "res", id: f.id, ...saidError(err) });
     } finally {
-      if (f.op === "start") opening--;
+      if (f.op === "start") opening--, starting.delete(String(f.args?.key));
     }
     state();
   };

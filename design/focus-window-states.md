@@ -222,10 +222,10 @@ A `line: [seqs]` says their order where it isn't the Log's.
 - **Computer away:** they wait with it (D293's grace, then 等 {computer} / Waiting for {computer}).
 - **Stopping, starting, asking about its folder:** they wait until that is over.
 - **Its work being committed on the person's tap** (`integrating`, D1159: Merge into {base}, Open draft PR):
-  they wait until that is over, whether it worked, failed or ran out of time. A Stop meanwhile holds them, a
-  cancel lets go of them, a move waits for the commit and they are said there. A turn of Ducter's own (a
-  nudge, a resume, its computer back) waits too, and is asked again whether it is wanted. The commit is
-  refused while a turn runs or is about to.
+  they wait until that is over, whether it worked, failed or ran out of time. Another task's tap on the same
+  working copy counts. A Stop meanwhile holds them, a cancel lets go of them, a move waits for the commit and
+  they are said there. A turn of Ducter's own (a nudge, a resume, its computer back) waits too, and is asked
+  again whether it is wanted. The commit is refused while a turn runs or is about to.
 - **Lent to the person's terminal** (D1161): they wait until it is back.
 - **One place says why words aren't said yet** (`notYet` in `runner.ts`). A new reason is a line there, and
   whoever ends it calls `drain`.

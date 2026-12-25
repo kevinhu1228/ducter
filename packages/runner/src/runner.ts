@@ -398,6 +398,8 @@ interface TaskRt {
   pushing?: number;
   /** D1159: Ducter is committing its work on the person's tap: no turn starts until it is over (`notYet`, `workFree`). */
   integrating?: Promise<void>;
+  /** Whose tap that is: this task's, or another's on the same working copy. */
+  integratingBy?: TaskRt;
   /** D1159: turns of Ducter's own being opened. */
   opensOwn?: number;
   // D135: the harness compacted this many times; asked to save before the next one; what the
@@ -1017,8 +1019,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   const underWay = (p: Promise<unknown> | undefined) => !!p && Bun.peek.status(p) === "pending";
   async function letGoNow(t: TaskRt): Promise<Awaited<ReturnType<NonNullable<Runner["letGo"]>>>> {
     const waits = (why: "turn" | "background" | "away") => ({ ok: false as const, why });
-    // A commit or a merge of its work too (D1159): its session and its folder are the person's only once that is over.
-    if (t.pushing || t.starting || t.moving || t.restarting || t.launching || underWay(t.started) || underWay(t.line) || inCritical.has(t.id)) return waits("turn");
+    // A commit, a merge or a push of its work too, or another task's on the same copy (D1159): its session and its folder are the person's only once that is over.
+    if (t.integrating || t.pushing || t.starting || t.moving || t.restarting || t.launching || underWay(t.started) || underWay(t.line) || inCritical.has(t.id)) return waits("turn");
     if (!t.session && links?.get(t.id)) {
       // Its session outlived this home's restart (D1100), or its close was never answered: taken up, to be closed.
       try {
@@ -1406,7 +1408,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       inputId = inputIdOf(t, owed[0]);
       t.opening = { id: inputId, text: flat(sent).slice(0, 200) };
       for (const o of owed) {
-        (o.inputId = inputId), (o.opens = true), (o.settled = o.late = undefined);
+        (o.inputId = inputId), (o.opens = true), (o.settled = o.late = o.unsure = undefined);
       }
       if (owed.length) t.steers = [...t.steers.filter((o) => !owed.includes(o)), ...owed];
     }
@@ -1431,6 +1433,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       for (const o of owed) o.reasked = undefined;
       t.steers = t.steers.filter((o) => !rest.includes(o));
       if (mode === "steer" && (s.linkKey || t.ops.device) && !got?.took) for (const o of took) o.vague = true;
+      if (mode === "turn" && (s.linkKey || t.ops.device) && got?.since === undefined) for (const o of took) o.unsure = true;
       carried(t, took);
     } catch (err) {
       if (isUnanswered(err) && s && t.session === s && t.stops === stops0 && !t.moving && owed.length && owed.every((o) => t.steers.includes(o))) {
@@ -1517,7 +1520,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     t.owed = t.owed.filter((o) => !now.includes(o));
     const into = now.find((o) => t.steers.includes(o));
     for (const o of now) o.done ??= into && !into.opens ? "steered" : "prompted";
-    logEvent(t, { role: "system", from: "runner", raw: { carried: now.map((o) => o.seq), ...(into ? { unread: into.inputId, ...(into.opens ? { opens: true } : {}), ...(t.session?.linkKey ? { since: into.since } : {}) } : {}) } });
+    logEvent(t, { role: "system", from: "runner", raw: { carried: now.map((o) => o.seq), ...(into ? { unread: into.inputId, ...(into.opens ? { opens: true } : {}), ...(t.session?.linkKey ? { since: into.since } : {}), ...(into.unsure ? { unsure: true } : {}) } : {}) } });
   }
 
   /** What a session that is over never said it read is still to be said. */
@@ -1532,8 +1535,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     back.sort(inLineOrder); // as its line on the Log is read
     for (const o of back) {
       o.keep = true;
-      o.maybe = o.had ||= had; // an earlier session may have had it, whatever this one says
-      o.settled = o.opens = o.asked = o.reasked = o.late = undefined;
+      o.maybe = o.had ||= had || !!o.maybe; // an earlier session, or an earlier asking, may have had it, whatever this one says
+      o.unsure = o.settled = o.opens = o.asked = o.reasked = o.late = undefined;
       o.tries = (o.tries ?? 0) + 1;
     }
     t.owed = [...t.owed.filter((o) => !back.includes(o)), ...back].sort(inLineOrder);
@@ -1717,6 +1720,22 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   function atWork(t: TaskRt): boolean {
     const under = (p?: Promise<unknown>) => !!p && Bun.peek.status(p) === "pending";
     return isBusy(t) || !!t.stopping || !!t.moving || !!t.opensOwn || !!t.lettingGo || under(t.started) || under(t.line);
+  }
+
+  /** The other tasks on this one's working copy. */
+  function sharing(t: TaskRt): TaskRt[] {
+    const at = (x: TaskRt) => copyKey((core.tasks.get(x.id) ?? x.card).place);
+    const mine = at(t);
+    return mine ? [...tasks.values()].filter((x) => x !== t && at(x) === mine) : [];
+  }
+
+  /** D1159: why its work can't be committed now: it is at work, or another task on its copy is, by Ducter or in the person's terminal (D1161). */
+  function cantCommit(t: TaskRt): ActionResult | undefined {
+    if (atWork(t) || t.integratingBy === t) return refuse("still_working");
+    const near = sharing(t);
+    const theirs = near.find(lent);
+    const other = t.integratingBy ?? theirs ?? near.find(atWork);
+    return other && refuse(other === theirs ? "copy_in_terminal" : "copy_working", { title: core.tasks.get(other.id)?.title ?? other.card.title });
   }
 
   async function drainNow(t: TaskRt, fromBack: boolean): Promise<void> {
@@ -2161,8 +2180,9 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
    * (Claude Code, Codex, pi and DeepSeek Harness echo them; an ACP agent just works).
    */
   function turnShown(t: TaskRt, ev: HarnessEvent) {
-    if (!t.steers.some((o) => o.opens) || !(ev.tool || ev.turnEnd || ev.thinking?.length || (ev.role === "assistant" && ev.text))) return;
-    const now = t.steers.filter((o) => o.opens && !t.owed.includes(o) && (o.since ?? 0) <= (t.heard ?? 0));
+    const shows = !!(ev.tool || ev.thinking?.length || (ev.role === "assistant" && ev.text));
+    if (!t.steers.some((o) => o.opens) || !(shows || ev.turnEnd)) return;
+    const now = t.steers.filter((o) => o.opens && !t.owed.includes(o) && (o.since ?? 0) <= (t.heard ?? 0) && (shows || !o.unsure)); // a turn's end alone may be the one before's
     t.steers = t.steers.filter((o) => !now.includes(o));
     settled(t, now);
   }
@@ -3541,6 +3561,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
    */
   async function archiveAfterMerge(t: TaskRt, place: Place) {
     while (t.integrating || t.lettingGo) await (t.integrating ?? t.lettingGo!.catch(() => {}));
+    if (sharing(t).some((x) => atWork(x) || lent(x) || x.owed.length)) return; // its copy is in use
     // D1159: words wait for it, in the list or at the door: it goes on.
     if (place.kind !== "repo" || t.dropped || atWork(t) || t.owed.length || t.atDoor?.size || !["done_claimed", "done"].includes(currentAttention(t))) return;
     if (setAside(t) === "lent") return void (t.archiveWhenQuiet = place); // the person works in it: once it is back
@@ -4545,6 +4566,9 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     return;
     async function launchBody() {
     try {
+      const by = sharing(t).find((x) => x.integrating);
+      if (by) (t.integrating = by.integrating), (t.integratingBy = by.integratingBy); // a commit under way in the copy it starts in
+      while (t.integrating) await t.integrating;
       tellWarm(t, await t.ops.provision(resolved));
       await t.sidecar?.ready();
       await openFresh(t);
@@ -4833,14 +4857,19 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
 
   /** D1159: `fn` commits what the task left: never while a turn runs or opens, and none starts until it is over, however it ends. */
   async function integrating(t: TaskRt, fn: () => Promise<ActionResult>): Promise<ActionResult> {
-    if (t.integrating || atWork(t)) return refuse("still_working");
+    const no = cantCommit(t);
+    if (no) return no;
     let over!: () => void;
-    t.integrating = new Promise((r) => (over = r));
+    const held = new Promise<void>((r) => (over = r));
+    for (const x of [t, ...sharing(t)]) (x.integrating = held), (x.integratingBy = t);
     try {
       return await fn();
     } finally {
-      t.integrating = undefined;
-      if (t.owed.length || t.steers.length) void drain(t); // before what waits outside the list
+      for (const x of tasks.values()) {
+        if (x.integrating !== held) continue;
+        x.integrating = x.integratingBy = undefined;
+        if (x.owed.length || x.steers.length) void drain(x); // before what waits outside the list
+      }
       over();
     }
   }
@@ -4893,7 +4922,8 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     if (setAside(t) === "lent") return refuse("in_terminal");
     const card = core.tasks.get(taskId) ?? t.card;
     // The person's tap commits what is left; the task's own ask comes from inside its turn and commits nothing.
-    if (pr?.commit !== undefined && (t.integrating || atWork(t))) return refuse("still_working");
+    const no = pr?.commit === undefined ? undefined : cantCommit(t);
+    if (no) return no;
     const go = () => t.ops.openPr(card.place, pr);
     return outside(t, await (pr?.commit === undefined ? go() : critical(taskId, { ok: false, message: criticalHold ?? "" }, () => integrating(t, go))), pr?.ready ? "pr" : "draft_pr");
   }

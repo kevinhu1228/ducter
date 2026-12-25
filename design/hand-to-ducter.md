@@ -168,7 +168,8 @@ lent each time and remembers nothing itself:
   close is confirmed; else why not: `turn`, `background` or `away`. On another computer that is the
   worker's own answer that the process ended, not that it was asked to.
 - **Refused meanwhile:** merge, a pull request and undoing its changes (`in_terminal`, one of D1159's
-  refusals), another AI, account or computer. A PR's merge that already waits on GitHub goes on: it touches
+  refusals), another AI, account or computer; and a commit by another task on the same working copy
+  (`copy_in_terminal`), since the person may be writing there. A PR's merge that already waits on GitHub goes on: it touches
   neither the session nor the folder. A merge that ended as it was lent archives the task once it is back. The
   working copy isn't tidied away. Everywhere the task is shown as waiting, never as done.
 - **A worker too old** to look at a session refuses at the ask, and says to update it. A home too old
