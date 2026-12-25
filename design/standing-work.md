@@ -283,6 +283,36 @@
   the repository, the path and the commit, opening the file. Phase 2 (the plan as a comment on the spec PR,
   a commit status per held PR) and later are in `todo.md`.
 
+## 0. The Auto page is who is on duty (D1153)
+
+*Who:* the developer with a handful of standing jobs and a dozen pull requests being followed; the consumer with one
+daily digest; the fresh user with none. *Felt before (the author, 2026-12-25):* 「看起来总感觉乱，不知道都在干啥」.
+*Felt after:* "these seven work for me, this is what each brought me, nothing is wrong."
+
+**Why nobody could tell what they do (read in the Log).** The page said 17. About seven were Autos: a daily digest, a weekly
+maintenance, a release that starts when asked. The others were single tasks following one pull request until it merges,
+kept in the same object (`from.kind: "loop"`). Ordered by the next look, the five-minute followers always stood
+first and the Autos far below. Each card answered "when does it look, on which computer, with which agent" and never
+"what is it for, what did it bring me". Every one had the same clock.
+
+**The page answers four questions, in this order:** who is on duty; does one need me; what did it last bring me; when is it back.
+
+1. **An Auto is a standing job: it outlives any one result.** It wakes on a clock, on a change, or on work handed to it, and
+   goes on until the person says otherwise. **A task that follows one thing until it is done is that task, waiting.** It stands in
+   Tasks alone, with its rhythm, pause and rounds on its own opened page, and is never counted as an Auto. The home decides which is which
+   (one field on the sheet), from what it is made of and whether it ends by itself; clients only read it.
+2. **An order that stays.** What needs the person first, then the ones on duty in the person's order (else by name), then paused, folded. Never by the next look.
+3. **A row** follows D1152's budget. **Mark:** its state, from the one set. **Line 1:** its name, and on the right when it is back
+   in the person's words (**明早 9:00 / tomorrow 9:00**, **有人交活时 / when work arrives**, **正在做 / at work**). **Line 2:** what it last brought, as a
+   sentence, with when. Before a first result: what it is for. **At most one fact:** what waits for the person, or what is wrong with it.
+4. **Never on the row:** the computer, the agent, "Looks every 15 minutes", the squares of past rounds, a raw answer
+   (`state: OPEN`), the same clock on every one. They are on the Auto's own page.
+5. **Health speaks only when it is bad,** in words: **昨天没跑成 / Yesterday's round failed**. All well is said once, in the sentence at the top.
+6. **The top** is the partner's one sentence: **7 个 Auto 在岗，一切正常。/ 7 on duty, all well.** or what needs the person. Beside it
+   **新 Auto / New Auto**: the page had no way to make one.
+7. **Its place.** Past and Made for you look back; an Auto is now. The Auto page stands alone, reached from the sidebar's **Auto {n}**, without those two tabs.
+8. **None yet:** one sentence on what an Auto can do for them and three examples to press, never an empty list.
+
 ## 1. The ask, and what is wrong today
 
 On hel (0.1.31), On hand showed **你的帮手** with "Nowledge Mem PR Babysitter". Tapping it opened Settings ›
