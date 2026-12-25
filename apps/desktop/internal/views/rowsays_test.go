@@ -178,3 +178,16 @@ func TestWaitSaysNoOtherTime(t *testing.T) {
 		}
 	}
 }
+
+// The truth's line names its task, for the places with no title; a row has the title, so it says the
+// question alone.
+func TestRowAskSaysTheQuestionAlone(t *testing.T) {
+	app := oneRowApp(t, i18n.EN, oneRowAsks)
+	task := app.S.Task("ask")
+	q := app.S.PendingDecision("ask").Question
+	named := "“" + task.Title() + "” is waiting for you: " + q
+	task.Card.Truth = &protocol.TaskTruth{State: protocol.TruthNeedsYou, Needs: "question", WaitsFor: named}
+	if s := app.rowSays(task, app.rowCtxHere()); s.sentence != q {
+		t.Errorf("the row says %q, want %q", s.sentence, q)
+	}
+}
