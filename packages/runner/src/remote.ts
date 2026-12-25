@@ -170,7 +170,7 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
           if (pending) fn(pending);
         },
         async answerPermission(words: string) {
-          const r = await link.call<{ busy?: boolean; taken?: boolean }>("send", { key, text: words, mode: "steer" });
+          const r = await link.call<{ busy?: boolean; taken?: boolean }>("send", { key, text: words, mode: "steer", keeps: true });
           pending = undefined;
           if (typeof r?.busy === "boolean") busy = r.busy;
           return r?.taken !== false; // a computer from before D1155 doesn't say: its agent's own queue has them
@@ -203,7 +203,7 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
       const pics = images?.length ? await Promise.all(images.map(async (i) => ({ mediaType: i.mediaType, name: basename(i.path), data: Buffer.from(await Bun.file(i.path).arrayBuffer()).toString("base64") }))) : undefined;
       // D259: so do the files the user sent; the worker keeps them and names its own path in the text.
       const docs = files?.length ? await Promise.all(files.map(async (f) => ({ name: f.name, home: f.path, data: Buffer.from(await Bun.file(f.path).arrayBuffer()).toString("base64") }))) : undefined;
-      const r = await link.call<{ busy?: boolean; took?: number[]; behind?: number; since?: number }>("send", { key, text, mode, ...(pics ? { images: pics } : {}), ...(docs ? { files: docs } : {}), ...(inputId ? { inputId } : {}), ...(once ? { seqs: once.seqs } : {}) }, undefined, once?.id).catch((err) => {
+      const r = await link.call<{ busy?: boolean; took?: number[]; behind?: number; since?: number }>("send", { key, text, mode, keeps: true, ...(pics ? { images: pics } : {}), ...(docs ? { files: docs } : {}), ...(inputId ? { inputId } : {}), ...(once ? { seqs: once.seqs } : {}) }, undefined, once?.id).catch((err) => {
         if (!busyHeard) busy = was; // refused: no turn began
         throw err;
       });

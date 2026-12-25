@@ -1,7 +1,7 @@
 // The agents' sessions on one computer: opened, spoken to, stopped and closed by key, their events
 // sent out as frames. Split from worker-host.ts (D1100 phase 2, design/link.md "The holder") so the
 // process that holds sessions needs nothing else a computer does for the home.
-import { NO_SESSION, SessionGoneError, spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
+import { isNotNow, NO_SESSION, SessionGoneError, spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { AcpSession } from "./acp.ts";
 import { startBefore, startDeadlineMs } from "./open-wait.ts";
 import { basename, join } from "node:path";
@@ -149,13 +149,47 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
     }
   };
 
+  /**
+   * D1155: a home from before it (a Mac's app updates before its home) has no list of its own for words
+   * that can't go into the turn that runs: it asks for them to be queued, or steers into a turn just over,
+   * and counts on them arriving. They wait here, each its own next turn as an agent's own queue did, and
+   * after its Stop they go with the next words. A home from D1155 on says `keeps`, and hears "not now".
+   */
+  interface Kept { text: string; images?: Parameters<HarnessSession["send"]>[2]; inputId?: string }
+  const kept = new Map<HarnessSession, { words: Kept[]; stopped?: boolean }>();
+  const goesNext = (s: HarnessSession) => ((k) => !!k?.words.length && !k.stopped)(kept.get(s));
+  const keep = (s: HarnessSession, w: Kept) => {
+    const k = kept.get(s) ?? { words: [] };
+    kept.set(s, k);
+    k.words.push(w);
+  };
+  async function sayKept(key: string, s: HarnessSession) {
+    if (busyOf(s) || !goesNext(s)) return;
+    const k = kept.get(s)!;
+    const w = k.words.shift()!;
+    try {
+      await s.send(w.text, "turn", w.images, undefined, w.inputId);
+    } catch (err) {
+      if (kept.get(s) === k && (isNotNow(err) || busyOf(s))) return void k.words.unshift(w); // a turn of its own began first
+      unsaid(key, s, [w], err);
+    }
+  }
+  const unsaid = (key: string, s: HarnessSession, words: Kept[], err: unknown) => {
+    for (const w of words) o.send({ t: "ev", key, ev: hideKept({ role: "system", text: `delivery failed: ${String(err instanceof Error ? err.message : err).slice(0, 300)}. It didn't hear: ${w.text.slice(0, 500)}` }), busy: busyOf(s), sessionId: idOf(s) });
+  };
+
   async function pump(key: string, s: HarnessSession) {
     let error: string | undefined;
     try {
-      for await (const ev of s.events()) o.send({ t: "ev", key, ev: hideKept(wireEvent(ev)), busy: busyOf(s), sessionId: idOf(s) });
+      for await (const ev of s.events()) {
+        o.send({ t: "ev", key, ev: hideKept(wireEvent(ev)), busy: busyOf(s) || goesNext(s), sessionId: idOf(s) });
+        if (ev.turnEnd) void sayKept(key, s);
+      }
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     }
+    unsaid(key, s, kept.get(s)?.words.splice(0) ?? [], "its session ended first");
+    kept.delete(s);
     if (sessions.get(key) === s) sessions.delete(key);
     o.send({ t: "end", key, ...(error ? { error } : {}) });
   }
@@ -224,7 +258,10 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       // D772: an open ACP permission request is what the person's words answer, as on the home.
       if ("pendingPermission" in s && (s as AcpSession).pendingPermission()) {
         // D1155: `taken` false: they were none of its options, the request is cancelled, and the words are still the home's to say.
-        return { taken: (s as AcpSession).answerPermission(String(a.text ?? "")), busy: busyOf(s) };
+        const text = String(a.text ?? "");
+        const taken = await (s as AcpSession).answerPermission(text);
+        if (!taken && a.keeps !== true) keep(s, { text });
+        return { taken, busy: busyOf(s) || goesNext(s) };
       }
       // D206: pictures from the home, written here once (by their content-addressed name).
       const images = Array.isArray(a.images) ? a.images.map((i: { name?: unknown; mediaType?: unknown; data?: unknown }) => keepPicture(i)) : undefined;
@@ -233,11 +270,35 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       // there was before it, a steer's after what there was as it was taken.
       const turn = a.mode !== "steer";
       const before = o.journalLast?.(a.key);
-      const got = await s.send(keepFiles(a.text, a.files), a.mode, images?.length ? images : undefined, undefined, typeof a.inputId === "string" ? a.inputId : undefined);
+      const w: Kept = { text: keepFiles(a.text, a.files), ...(images?.length ? { images } : {}), ...(typeof a.inputId === "string" ? { inputId: a.inputId } : {}) };
+      if (a.keeps !== true) {
+        const k = kept.get(s);
+        // The next words after a Stop: what waited goes with them, in the order given.
+        if (k?.stopped) {
+          kept.delete(s);
+          w.text = [...k.words.map((x) => x.text), w.text].join("\n\n");
+          const all = [...k.words.flatMap((x) => x.images ?? []), ...(w.images ?? [])];
+          if (all.length) w.images = all;
+        }
+        const later = () => (keep(s, w), void sayKept(a.key, s), { busy: true });
+        if (a.mode === "queue") return later();
+        try {
+          await s.send(w.text, a.mode, w.images, undefined, w.inputId);
+        } catch (err) {
+          if (isNotNow(err)) return later();
+          if (k?.stopped) kept.set(s, k); // its sender hears of its own words only
+          throw err;
+        }
+        return { busy: busyOf(s) };
+      }
+      const got = await s.send(w.text, a.mode, w.images, undefined, w.inputId);
       return { busy: busyOf(s), ...(Array.isArray(a.seqs) ? { took: a.seqs } : {}), ...(got?.behind ? { behind: got.behind } : {}), ...(o.journalLast ? { since: ((turn ? before : o.journalLast(a.key)) ?? 0) + (got?.behind ?? 0) } : {}) };
     },
     async interrupt(a) {
-      await need(a.key).interrupt();
+      const s = need(a.key);
+      const k = kept.get(s);
+      if (k?.words.length) k.stopped = true;
+      await s.interrupt();
       return {};
     },
     // D1151: another model or effort between two turns, with the process kept.

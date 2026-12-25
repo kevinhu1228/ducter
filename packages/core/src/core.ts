@@ -1960,7 +1960,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     computers: () => computers.workers?.() ?? [],
     lang: () => langNow(),
     media: () => mediaRef.store,
-    send: (taskId, text, media) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, media.length ? media : undefined) : Promise.reject(new Error("runner is not available"))),
+    send: (taskId, text, media) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, media.length ? media : undefined, { answer: true }) : Promise.reject(new Error("runner is not available"))),
     ...(opts.bringCall ? { call: opts.bringCall } : {}),
   });
   // D1134: a task's own write in the person's connection, with its files, on one card.
@@ -1974,7 +1974,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     media: () => mediaRef.store,
     call: opts.bringCall ?? computerCall(() => workersRef),
     lang: () => langNow(),
-    send: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "ducter") : Promise.reject(new Error("runner is not available"))),
+    // D1155: what came of the person's own tap: their answer, so it ends a Stop's hold.
+    send: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, undefined, { answer: true }) : Promise.reject(new Error("runner is not available"))),
   });
   const keys = createKeys({ dataDir, mcp, log, decisions, store: autofill.store, tasks, copy: keyCopy, ...(opts.keyWaitMs !== undefined ? { waitMs: () => opts.keyWaitMs! } : {}) });
   autofill.keys = keys;
@@ -2366,11 +2367,11 @@ export function startCore(opts: CoreOptions = {}): Core {
     judge: (q) => (doorJudge ? doorJudge(q) : Promise.resolve(undefined)),
     door: channelDoor,
     // D893: a post's files go with its words, as a person's own pictures and files do.
-    tellTask: async (taskId, text, media) => {
+    tellTask: async (taskId, text, media, owner) => {
       if (!runner) return false;
       // D974: a word in the thread is never lost: when the run's session can't start
       // it is held and goes first with the next session (hel 2026-12-10, 「在 GA 流程了么？」).
-      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined, { keep: true });
+      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined, { keep: true, ...(owner ? { answer: true } : {}) });
       return true;
     },
     // D1018: the owner's own word in the run's thread answers its open card, as their tap would.

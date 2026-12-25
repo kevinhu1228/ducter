@@ -283,7 +283,7 @@ export function createLoadout(o: {
       });
       if (!to) return { ok: false, message: "no smarter AI agent can take it here" };
       if (runner?.switchBody) {
-        const r = await runner.switchBody(taskId, to.harness, to.model);
+        const r = await runner.switchBody(taskId, to.harness, to.model, undefined, { own: true });
         if (!r.ok) return r;
       }
       o.log.append({

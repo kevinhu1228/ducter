@@ -671,6 +671,28 @@ async function there(agent: Agent, more: object = {}) {
   };
 }
 
+/** A worker's Ducter from before D1155: it says neither which words it took, nor behind what, nor why it refused them. */
+function older() {
+  const link = core.workers!.link;
+  const old = new WeakSet<object>();
+  core.workers!.link = (d) => {
+    const l = link(d) as WorkerLink & { call: (...x: unknown[]) => Promise<unknown> };
+    if (l && !old.has(l)) {
+      old.add(l);
+      const call = l.call;
+      l.call = (async (...x: unknown[]) => {
+        const v = await call(...x).catch((err: Error) => {
+          throw err instanceof NotNowError ? new Error(err.message) : err;
+        });
+        if (v && typeof v === "object") for (const k of ["took", "behind", "since", "gone", "taken"]) delete (v as Record<string, unknown>)[k];
+        return v;
+      }) as never;
+    }
+    return l;
+  };
+  core.workers!.link("vps");
+}
+
 const places = () => ({ cantStart: async (_: string, p: object) => ({ ...p, computer: "", what: "", line: "x" }), replan: async () => ({ ok: true, place: { kind: "none" } }) }) as never;
 const said = (k: string) => steps().flatMap((e) => ((e.body.raw as Record<string, unknown>)?.[k] as number[] | undefined) ?? []);
 const seqOf = (w: string) => steps().find((e) => e.body.role === "user" && e.body.text?.includes(w))!.seq;
@@ -1349,21 +1371,7 @@ describe("on another computer", () => {
     const a = new Agent();
     a.echo = false;
     const w = await there(a);
-    const link = core.workers!.link;
-    const old = new WeakSet<object>();
-    core.workers!.link = (d) => {
-      const l = link(d) as WorkerLink & { call: (...x: unknown[]) => Promise<unknown> };
-      if (l && !old.has(l)) {
-        old.add(l);
-        const call = l.call;
-        l.call = (async (...x: unknown[]) => {
-          const v = await call(...x);
-          if (v && typeof v === "object") delete (v as { took?: unknown }).took, delete (v as { behind?: unknown }).behind;
-          return v;
-        }) as never;
-      }
-      return l;
-    };
+    older();
     await rest(a);
     let let_go!: () => void;
     const s = a.last;
@@ -1474,26 +1482,6 @@ describe("on another computer", () => {
 });
 
 describe("one list, one holder: words wait in Ducter's, never in the agent's own queue", () => {
-  /** A worker's Ducter from before D1155: it doesn't say which words it took, or behind what. */
-  const older = () => {
-    const link = core.workers!.link;
-    const old = new WeakSet<object>();
-    core.workers!.link = (d) => {
-      const l = link(d) as WorkerLink & { call: (...x: unknown[]) => Promise<unknown> };
-      if (l && !old.has(l)) {
-        old.add(l);
-        const call = l.call;
-        l.call = (async (...x: unknown[]) => {
-          const v = await call(...x);
-          if (v && typeof v === "object") delete (v as { took?: unknown }).took, delete (v as { behind?: unknown }).behind;
-          return v;
-        }) as never;
-      }
-      return l;
-    };
-    core.workers!.link("vps");
-  };
-
   for (const ends of ["the Stop ends the turn", "the turn is over just as the Stop comes"] as const)
     test(`words for after the turn, then a Stop: nothing starts, and the next words take them along (${ends})`, async () => {
       const a = new Agent();
@@ -1732,6 +1720,195 @@ describe("what a Stop holds, and what ends the hold", () => {
   });
 });
 
+describe("whoever sends it, a session found gone is said and a task asked to run again runs", () => {
+  test("its process died as the home restarted, between a turn asked for and its words: taken up again, its card true", async () => {
+    const a = new Agent();
+    const w = await there(a);
+    await Bun.sleep(20);
+    a.last.vanish();
+    a.last.turn = false;
+    await w.restart();
+    await waitFor(() => a.live.length === 2 && a.last.turn, "opened again by its id");
+    expect(a.specs[1]!.resumeSessionId).toBe("native-1");
+    expect(core.tasks.get(ID)!.attention).toBe("working");
+    await w.close();
+  });
+
+  test("the same, and it can't be opened again: the card says so, never working with nothing running", async () => {
+    const a = new Agent();
+    const w = await there(a);
+    await Bun.sleep(20);
+    a.last.vanish();
+    a.last.turn = false;
+    a.missing = true;
+    await w.restart();
+    await waitFor(() => core.tasks.get(ID)!.attention === "failed", "said");
+    await w.close();
+  });
+
+  test("a note of Ducter's into a turn whose process is gone: the turn is taken up again, with the note", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await Bun.sleep(10);
+    a.last.vanish();
+    a.last.emit({ role: "system", usage: { contextTokens: 190_000, contextWindow: 200_000 }, raw: { kind: "usage" } });
+    await waitFor(() => a.live.length === 2 && a.last.turn, "opened again");
+    expect(a.read.at(-1)).toContain("Your process ended in the middle of the work");
+    expect(a.read.at(-1)).toContain("checkpoint");
+    await r.dispose();
+  });
+
+  test("a turn of Ducter's own that its agent refuses: on record, and the card doesn't say it works", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    a.last.send = async () => {
+      throw new Error("prompt rejected: overloaded");
+    };
+    a.last.end(); // Ducter asks for its report
+    await waitFor(() => steps().some((e) => /^nudge failed: .*overloaded/.test(e.body.text ?? "")), "said");
+    expect(core.tasks.get(ID)!.attention).toBe("blocked");
+    await r.dispose();
+  });
+
+  for (const how of ["Try again", "started somewhere else", "moved to another agent", "moved to another computer"] as const)
+    test(`stopped, then ${how}: Ducter's next words go`, async () => {
+      core.places = places();
+      const a = new Agent();
+      let r: ReturnType<typeof createRunner>;
+      let w: Awaited<ReturnType<typeof there>> | undefined;
+      if (how === "started somewhere else") {
+        a.opening = 60;
+        const start = a.start.bind(a);
+        a.start = async (x) => {
+          a.start = start;
+          await start(x);
+          throw new Error("harness pi is not installed");
+        };
+        r = home({ harness: a, newId: () => ID, parkIdleMs: 0 });
+        void r.openTask({ persona: "p1", title: "t", brief: "b", place: { kind: "none" } }).catch(() => {});
+        await waitFor(() => a.specs.length === 1, "opening");
+        await r.interrupt(ID).catch(() => {});
+        await waitFor(() => core.tasks.get(ID)?.attention === "failed", "it couldn't start");
+        a.opening = 0;
+      } else {
+        if (how === "moved to another computer") w = await there(a, { harness: a });
+        r = w ? w.runner() : await open(a);
+        await Bun.sleep(10);
+        await r.interrupt(ID);
+      }
+      expect(owedFrom(core.events as LogEvent[]).stands).toBe(true);
+      if (how === "Try again") await r.reopen!(ID);
+      else if (how === "started somewhere else") expect(await r.restartAt!(ID, { kind: "none" })).toMatchObject({ ok: true });
+      else if (how === "moved to another agent") expect(await r.switchBody!(ID, "codex")).toMatchObject({ ok: true });
+      else expect(await r.moveTask!(ID, { device: "local", name: "home" })).toMatchObject({ ok: true });
+      await r.send(ID, "CI is red", undefined, "ducter");
+      await waitFor(() => a.last.turn || heard(a, "CI is red").length > 0, "running");
+      await rest(a);
+      expect(owedFrom(core.events as LogEvent[]).stands).toBe(false);
+      expect(heard(a, "CI is red")).toHaveLength(1);
+      await (w ? w.close() : r.dispose());
+    });
+
+  test("stopped, then another model, a move of Ducter's own, or a move that is refused: what waits still waits", async () => {
+    core.places = places();
+    const a = new Agent();
+    a.steer = false;
+    Object.assign(a, { models: async () => [{ id: "opus", label: "Opus" }, { id: "haiku", label: "Haiku" }] });
+    const r = await open(a);
+    await r.send(ID, "W1", undefined, "ducter");
+    await r.interrupt(ID);
+    const waits = () => ((o) => [o.stands, o.owed.map((x) => [x.text, !!x.waits]), heard(a, "W1").length])(owedFrom(core.events as LogEvent[]));
+    const held = [true, [["W1", true]], 0];
+    await r.send(ID, "/model haiku", undefined, "user");
+    expect(waits()).toEqual(held);
+    await r.send(ID, "/effort high", undefined, "user").catch(() => {});
+    expect(waits()).toEqual(held);
+    await r.switchBody!(ID, "claude-code", "opus");
+    expect(waits()).toEqual(held);
+    expect(await r.switchBody!(ID, "nobody")).toMatchObject({ ok: false });
+    expect(waits()).toEqual(held);
+    await r.switchBody!(ID, "codex", undefined, undefined, { own: true });
+    await Bun.sleep(30);
+    expect(waits()).toEqual(held);
+    await r.send(ID, "W2", undefined, "user");
+    await rest(a);
+    expect([heard(a, "W1").length > 0, heard(a, "W2").length > 0, waits()[0]]).toEqual([true, true, false]);
+    await r.dispose();
+  });
+});
+
+/** A Mac's app is updated before its home: main's home counts on this computer keeping what it can't say now. */
+describe("a home from before D1155, on this computer", () => {
+  const opened = async (a: Agent) => {
+    const out: { t: string; ev?: HarnessEvent; busy?: boolean }[] = [];
+    const { createSessionHost } = await import("../src/session-host.ts");
+    const host = createSessionHost({ dataDir: dir, harness: a, mainBase: "http://127.0.0.1:1", deviceToken: "t", send: (f) => void out.push(f as never) });
+    await host.ops.start({ key: "k", spec: { harness: "claude-code", cwd: dir, mcp: [] } });
+    await Bun.sleep(5);
+    const send = (text: string, mode: string, more: object = {}) => host.ops.send({ key: "k", text, mode, ...more });
+    await send("go", "turn");
+    return { host, out, send, ends: () => out.filter((f) => f.ev?.turnEnd).map((f) => f.busy) };
+  };
+  const words = (a: Agent) => a.read.filter((x) => /^W/.test(x));
+
+  test("words it queues are each a turn of their own once this one ends, and it is told the session goes on", async () => {
+    const a = new Agent();
+    const { host, send, ends } = await opened(a);
+    expect(await send("W1", "queue")).toMatchObject({ busy: true });
+    expect(await send("W2", "queue")).toMatchObject({ busy: true });
+    expect([words(a), a.last.waiting]).toEqual([[], []]);
+    for (let i = 0; i < 4; i++) a.last.end(), await Bun.sleep(5);
+    expect(words(a)).toEqual(["W1", "W2"]);
+    expect(ends()).toEqual([true, true, false]);
+    await host.closeAll();
+  });
+
+  test("words into a turn that is just over, or queued then: the next turn, at once", async () => {
+    for (const mode of ["steer", "queue"]) {
+      const a = new Agent();
+      const { host, send } = await opened(a);
+      a.last.end();
+      await Bun.sleep(5);
+      expect(await send("W1", mode)).toMatchObject({ busy: true });
+      await Bun.sleep(5);
+      expect([words(a), a.last.turn]).toEqual([["W1"], true]);
+      await host.closeAll();
+    }
+  });
+
+  test("its Stop: what waited starts nothing, and goes with the next words", async () => {
+    const a = new Agent();
+    const { host, send, ends } = await opened(a);
+    await send("W1", "queue");
+    await host.ops.interrupt({ key: "k" });
+    await Bun.sleep(10);
+    expect([words(a), a.last.turn, ends()]).toEqual([[], false, [false]]);
+    await send("W2", "turn");
+    expect(words(a)).toEqual(["W1\n\nW2"]);
+    await host.closeAll();
+  });
+
+  test("its session ends first: said, by the words", async () => {
+    const a = new Agent();
+    const { out, send } = await opened(a);
+    await send("W1", "queue");
+    a.last.exit(KILLED);
+    await waitFor(() => out.at(-1)?.t === "end", "over");
+    expect(out.at(-2)!.ev!.text).toMatch(/^delivery failed: .*W1/);
+  });
+
+  test("a home from D1155 on is told not now, and nothing is kept for it", async () => {
+    const a = new Agent();
+    a.steer = false;
+    const { host, send } = await opened(a);
+    await expect(send("W1", "steer", { keeps: true })).rejects.toBeInstanceOf(NotNowError);
+    a.last.end();
+    await Bun.sleep(5);
+    expect(words(a)).toEqual([]);
+    await host.closeAll();
+  });
+});
+
 describe("an ACP agent's question for a permission", () => {
   const opened = async (mode: string) => {
     const { acpStart } = await import("../src/acp.ts");
@@ -1817,9 +1994,12 @@ const SEEDS = ((s) => (s ? Array.from({ length: (s[1] ?? s[0]!) - s[0]! + 1 }, (
   95, // a home that stopped opens no session
   947, // a resume that failed after another start took its place says nothing
   1051, // a Stop just after the agent's own turn, undone by the ask for a report
+  118, // a Stop while it moves outlives the move
+  2767, // accepted as the home takes its session up again: never asked before (there)
+  2032, // a worker that can't say which words it had: the ones beside the first may be there (there, older)
 ]))(process.env.DUCTER_WORDS_SEEDS?.split("-").map(Number));
-for (const kind of ["here", "there"] as const)
-  test(`any order of words, deaths, restarts${kind === "there" ? ", link drops" : ""}: nothing lost, doubled or out of order (${kind})`, async () => {
+for (const kind of ["here", "there", "there, older"] as const)
+  test(`any order of words, deaths, restarts${kind === "here" ? "" : ", link drops"}: nothing lost, doubled or out of order (${kind})`, async () => {
     for (const seed of SEEDS) {
       rmSync(dir, { recursive: true, force: true });
       dir = mkdtempSync(join(tmpdir(), "ducter-words-"));
@@ -1836,7 +2016,8 @@ for (const kind of ["here", "there"] as const)
       a.outcomes = roll(3) !== 0; // an ACP agent from before D1155 didn't say how a turn ended
       const early = kind === "here" && roll(3) === 0; // the first things happen while it still opens
       a.opening = early ? 15 : 0;
-      const w = kind === "there" ? await there(a, o) : undefined;
+      const w = kind === "here" ? undefined : await there(a, o);
+      if (kind === "there, older") older();
       let r = w ? w.runner() : early ? home( { harness: a, newId: () => ID, parkIdleMs: 0, ...o }) : await open(a, o);
       const log: string[] = early ? ["(opening)"] : [];
       if (early) {

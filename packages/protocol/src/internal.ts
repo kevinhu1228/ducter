@@ -1437,8 +1437,8 @@ export interface Runner {
   // closes and the new one starts from the brief, the saved progress and the task's own history
   // condensed (D282), or resumes that agent's own earlier session on the task. The same agent
   // with another model or effort (D282) keeps its native session: it reopens with them for the
-  // next turn. ok:false with a user-facing message when it can't.
-  switchBody?(taskId: string, harness: string, model?: string, effort?: string): Promise<{ ok: boolean; message?: string }>;
+  // next turn. ok:false with a user-facing message when it can't. own: Ducter's own idea, nobody's ask (D1155).
+  switchBody?(taskId: string, harness: string, model?: string, effort?: string, o?: { own?: boolean }): Promise<{ ok: boolean; message?: string }>;
   /**
    * Optional (D820, where.md §21): the same agent and model on another of its accounts on the
    * same computer (slot 2, 3…; undefined: the person's own). The session file is carried into that
