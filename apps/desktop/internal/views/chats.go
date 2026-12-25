@@ -128,7 +128,8 @@ type chatsState struct {
 	forgetting string // D289: the app whose Disconnect asks in place
 	// D969: the TypeSafe key being pasted, and 移除密钥 asking in place.
 	decideKey string
-	decideAsk bool
+	// decideWant is the one picked with no key yet, decideAsk whose key 移除 / Remove asks about (D1158).
+	decideWant, decideAsk string
 	// was is each app's state as last drawn, so becoming linked is answered once (D404).
 	was map[string]string
 	// open: the apps whose setup the person opened with 设置 / Set up (D365): an

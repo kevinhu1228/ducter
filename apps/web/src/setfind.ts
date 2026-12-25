@@ -13,6 +13,7 @@ import { autonym } from "@ducter/protocol/src/lang.ts";
 import { looseMatch } from "@ducter/protocol/src/fuzzy.ts";
 import { landOn, norm, SFState, type Landing } from "./set-land.ts";
 import { TABLES } from "./i18n.ts";
+import { decideBy } from "./decide-now.ts";
 import { SECTIONS, sectionKey } from "./set-sections.ts";
 import { homeThinks } from "./settings-home.tsx";
 import { savedDensity, savedPaper } from "./settings-more.tsx";
@@ -68,7 +69,7 @@ export const SET_INDEX: SetEntry[] = [
   { id: "key", page: "partner", key: "key.settings.row", near: "loadout.add.title" },
   { id: "handoff", page: "partner", key: "handoff.row", near: "handoff.title", value: () => (S() ? onOff(S()!.limitHandoff) : "") },
   // D1022: 小判断交给 / Quick calls go to, in 更多 wherever quick calls are made.
-  { id: "decide", page: "partner", key: "decide.row", near: "partner.more", value: () => (S()?.decide ? t(S()!.decide!.jev ? "decide.pick.jev" : "decide.pick.model") : ""), shown: () => !!S()?.decide?.offered },
+  { id: "decide", page: "partner", key: "decide.row", near: "partner.more", value: () => (S()?.decide ? t(`decide.pick.${decideBy(S()!.decide)}`) : ""), shown: () => !!S()?.decide?.offered },
   { id: "talk", page: "partner", key: "settings.talk.row", near: "partner.talk.title", value: () => (!S() ? "" : S()!.language === "auto" ? t("partner.talk.auto") : autonym(S()!.language)) },
   { id: "records", page: "partner", key: "records.look", near: "records.title" },
   { id: "trust", page: "partner", key: "partner.trust.title" },
