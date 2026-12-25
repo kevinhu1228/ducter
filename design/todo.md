@@ -4960,8 +4960,6 @@ The live check on the real PC is the lead's. What waits:
   - [ ] **Seen by a person:** links, the file picker, Show in File Explorer, the icon beside the
     clock and its menu, a notification on screen, typing Chinese with an input method, a second
     monitor at another scale, Windows 10. *Trigger:* the first reports on #270.
-  - [ ] **The site** says there is no Windows app (`start.astro`, `download.astro`, `llms.txt`).
-    *Trigger:* the first release with the zip in it.
   - [ ] **Voice on Windows** (WinRT speech): the microphone isn't drawn there. *Trigger:* asked for.
 - **Where it runs, the folder and GitHub rows** stand on the card's edge, 36 px (at 150%) left of the rows
   around them, on the Mac too (`folderRuleRow`, `githubRow` in `settings_panels.go`). *Trigger:* the
