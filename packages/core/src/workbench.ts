@@ -5,10 +5,11 @@
 import type { Bodies, LogEvent } from "@ducter/protocol";
 import type { LogStore, Runner } from "@ducter/protocol/src/internal.ts";
 import { portsSaid, simsSaid, type WbAnswer, type WbError, type WbRequest } from "@ducter/protocol/src/workbench.ts";
+import type { Refusal } from "@ducter/protocol/src/refusals.ts";
 import type { Previews } from "./preview.ts";
 
 export interface WbFrames {
-  handle(taskId: string, req: WbRequest): Promise<{ ok: true; answer: WbAnswer } | { ok: false; error: WbError; message?: string }>;
+  handle(taskId: string, req: WbRequest): Promise<{ ok: true; answer: WbAnswer } | { ok: false; error: WbError; message?: string; refusal?: Refusal }>;
 }
 
 /** The ports a task's stream named as local pages, newest first (its output and its words). */
@@ -34,7 +35,7 @@ export function saidSims(events: LogEvent[]): boolean {
   return false;
 }
 
-export function createWbFrames(o: { log: LogStore; runner: () => Runner | undefined; previews?: Previews; exclude: () => number[] }): WbFrames {
+export function createWbFrames(o: { log: LogStore; runner: () => Runner | undefined; previews?: Previews; exclude: () => number[]; /** D1159: the worker a task works on. */ device?: (taskId: string) => { id: string; name: string } | undefined }): WbFrames {
   const said = (taskId: string) => saidPorts(o.log.read({ stream: `task:${taskId}`, limit: 600 }));
   const fail = (e: unknown) => {
     const code = (e as { code?: unknown })?.code;
@@ -75,7 +76,10 @@ export function createWbFrames(o: { log: LogStore; runner: () => Runner | undefi
         const extra = req?.op === "ports" ? { said: said(taskId), exclude: o.exclude() } : req?.op === "sims" ? { simSaid: saidSims(o.log.read({ stream: `task:${taskId}`, limit: 600 })) } : {};
         return { ok: true, answer: await r.workbench(taskId, req, extra) };
       } catch (e) {
-        return fail(e);
+        const f = fail(e);
+        // D1159: a worker from before this op says so in its own words (remote.ts): updating it is the way on.
+        const on = f.error === "unsupported" && f.message ? o.device?.(taskId) : undefined;
+        return on ? { ...f, refusal: { code: "wb_unsupported", facts: { device: on.name }, ways: [{ do: "update", device: on.id }] } } : f;
       }
     },
   };

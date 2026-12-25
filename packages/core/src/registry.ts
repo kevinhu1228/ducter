@@ -10,7 +10,7 @@ import { realClock, type Clock } from "./clock.ts";
 /** D120: the partner's call changed before its brief arrived, so this early open was dropped unstarted (runner.ts). */
 export const neverStarted = (c: Pick<TaskCard, "attention" | "reason">) => c.attention === "dropped" && c.reason === "not started";
 
-export const PROJECTED_KINDS = ["task_open", "task_state", "body_selected", "report", "decision", "decision_resolved", "decision_later", "decision_back", "decision_seen", "waiter", "waiter_look", "until", "until_try", "routine", "routine_run", "job_status", "task_held", "task_bound", "source_seen", "source_write", "owned_news", "folder_moved", "handoff", "import_run", "import_removed"] as const;
+export const PROJECTED_KINDS = ["task_open", "pr_merge", "task_state", "body_selected", "report", "decision", "decision_resolved", "decision_later", "decision_back", "decision_seen", "waiter", "waiter_look", "until", "until_try", "routine", "routine_run", "job_status", "task_held", "task_bound", "source_seen", "source_write", "owned_news", "folder_moved", "handoff", "import_run", "import_removed"] as const;
 
 /** D216: a step or the agent's words, the kind On hand's latest line is made from. */
 export const isStepEvent = (b: Bodies["task_event"]) =>
@@ -271,9 +271,20 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
           return;
         }
         // D602: a PR the task let go keeps its row (it may still be open on GitHub) and holds nothing open.
-        const pr: TaskPR = { pr: b.pr, url: prUrl(b.pr), state: state ?? "open", at: e.ts, ...(b.seen.standing ? { standing: b.seen.standing } : {}), ...(b.seen.letGo ? { letGo: b.seen.letGo } : {}) };
+        const pr: TaskPR = { pr: b.pr, url: prUrl(b.pr), state: state ?? "open", at: e.ts, ...(b.seen.standing ? { standing: b.seen.standing } : {}), ...(b.seen.letGo ? { letGo: b.seen.letGo } : {}), ...(was?.merge && (state ?? "open") === "open" && !b.seen.letGo ? { merge: was.merge } : {}) };
         c.prs = [...rest, pr];
         if (pr.state !== "open" && was?.state !== pr.state) c.updatedAt = e.ts; // a let-go changes nothing about when its work ended (D602)
+        break;
+      }
+      case "pr_merge": {
+        // D1159: a merge the person asked for that waits, or why it stopped waiting.
+        const b = e.body as Bodies["pr_merge"];
+        const c = cards.get(b.taskId);
+        if (!c) return;
+        const { merge: _, ...was } = c.prs?.find((p) => p.pr === b.pr) ?? { pr: b.pr, url: prUrl(b.pr), state: "open" as const, at: e.ts };
+        const merge = b.state === "waiting" ? { state: "waiting" as const, at: b.since ?? b.at } : b.state === "stopped" && b.refusal ? { state: "stopped" as const, at: b.at, refusal: b.refusal } : undefined;
+        c.prs = [...(c.prs ?? []).filter((p) => p.pr !== b.pr), { ...was, ...(b.state === "merged" ? { state: "merged" as const, at: e.ts } : {}), ...(merge ? { merge } : {}) }];
+        if (b.state === "merged" || merge) c.updatedAt = e.ts;
         break;
       }
       case "task_held": {

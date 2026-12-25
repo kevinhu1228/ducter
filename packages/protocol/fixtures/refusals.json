@@ -1,0 +1,239 @@
+{
+  "cases": [
+    {
+      "_": "a few files, and what to ask the task",
+      "refusal": {
+        "code": "conflict",
+        "facts": {
+          "branch": "ducter/fix",
+          "base": "main",
+          "files": [
+            "a.ts",
+            "b.ts"
+          ]
+        },
+        "ways": [
+          {
+            "do": "ask"
+          },
+          {
+            "do": "changes"
+          }
+        ]
+      },
+      "zh": {
+        "said": "ducter/fix 和 main 改了同样的地方，合不上：a.ts、b.ts。main 原样没动。",
+        "ask": "ducter/fix 和 main 有冲突。把 main 合进来，解决冲突，跑一遍测试，再提交。",
+        "ways": [
+          "让它处理",
+          "看改动"
+        ]
+      },
+      "en": {
+        "said": "ducter/fix doesn't merge cleanly into main, both changed the same lines: a.ts, b.ts. main is as it was.",
+        "ask": "ducter/fix conflicts with main. Merge main in, resolve the conflicts, run the tests, then commit.",
+        "ways": [
+          "Ask the task to fix it",
+          "See changes"
+        ]
+      }
+    },
+    {
+      "_": "many files are counted past three",
+      "refusal": {
+        "code": "key_files",
+        "facts": {
+          "files": [
+            ".env",
+            "a.pem",
+            "b.pem",
+            "c.pem",
+            "d.pem"
+          ]
+        },
+        "ways": [
+          {
+            "do": "act",
+            "action": "open_pr",
+            "how": "without"
+          },
+          {
+            "do": "ask"
+          }
+        ]
+      },
+      "zh": {
+        "said": "新文件里有像密钥的：.env、a.pem、b.pem 等 5 个。什么都没提交，也没推。",
+        "ask": "这些新文件像密钥：.env、a.pem、b.pem 等 5 个。别提交密钥，该忽略的加进 .gitignore，其余的提交。",
+        "ways": [
+          "不带这些文件",
+          "让它处理"
+        ]
+      },
+      "en": {
+        "said": "Some new files look like keys: .env, a.pem, b.pem and 2 more. Nothing was committed or pushed.",
+        "ask": "These new files look like keys: .env, a.pem, b.pem and 2 more. Don't commit keys; ignore what belongs in .gitignore and commit the rest.",
+        "ways": [
+          "Leave them out",
+          "Ask the task to fix it"
+        ]
+      }
+    },
+    {
+      "_": "numbers",
+      "refusal": {
+        "code": "pr_checks",
+        "facts": {
+          "pr": "me/repo#7",
+          "done": 3,
+          "total": 9
+        },
+        "ways": [
+          {
+            "do": "act",
+            "action": "merge_pr",
+            "how": "when_ready"
+          },
+          {
+            "do": "open",
+            "url": "https://github.com/me/repo/pull/7"
+          }
+        ]
+      },
+      "zh": {
+        "said": "me/repo#7 的检查还在跑，3/9。",
+        "ask": "",
+        "ways": [
+          "能合并时就合并",
+          "到 GitHub 看"
+        ]
+      },
+      "en": {
+        "said": "The checks on me/repo#7 are still running, 3/9.",
+        "ask": "",
+        "ways": [
+          "Merge when it's ready",
+          "See it on GitHub"
+        ]
+      }
+    },
+    {
+      "_": "a way this side doesn't know, an unsafe link and an ask without words are left out",
+      "refusal": {
+        "code": "github_unreachable",
+        "ways": [
+          {
+            "do": "teleport"
+          },
+          {
+            "do": "open",
+            "url": "javascript:alert(1)"
+          },
+          {
+            "do": "ask"
+          },
+          {
+            "do": "act",
+            "action": "open_pr"
+          }
+        ]
+      },
+      "zh": {
+        "said": "这会儿连不上 GitHub。",
+        "ask": "",
+        "ways": [
+          "再试一次"
+        ]
+      },
+      "en": {
+        "said": "GitHub can't be reached right now.",
+        "ask": "",
+        "ways": [
+          "Try again"
+        ]
+      }
+    },
+    {
+      "_": "a code this side doesn't know has no words, and its ways still show",
+      "refusal": {
+        "code": "later_one",
+        "ways": [
+          {
+            "do": "update",
+            "device": "w1"
+          }
+        ]
+      },
+      "zh": {
+        "said": "",
+        "ask": "",
+        "ways": [
+          "更新那边的 Ducter"
+        ]
+      },
+      "en": {
+        "said": "",
+        "ask": "",
+        "ways": [
+          "Update Ducter there"
+        ]
+      }
+    },
+    {
+      "_": "put down",
+      "refusal": {
+        "code": "task_dropped",
+        "ways": [
+          {
+            "do": "act",
+            "action": "undrop"
+          }
+        ]
+      },
+      "zh": {
+        "said": "这个任务已经放下了，先放回来。",
+        "ask": "",
+        "ways": [
+          "放回来"
+        ]
+      },
+      "en": {
+        "said": "That task was put down. Put it back first.",
+        "ask": "",
+        "ways": [
+          "Put it back"
+        ]
+      }
+    },
+    {
+      "_": "a move whose words the client has already",
+      "refusal": {
+        "code": "move_diverged",
+        "facts": {
+          "to": "vps-2",
+          "from": "hel",
+          "branch": "ducter/fix"
+        },
+        "ways": [
+          {
+            "do": "ask"
+          }
+        ]
+      },
+      "zh": {
+        "said": "",
+        "ask": "ducter/fix 在这里和 GitHub 上各有新提交。把两边合到一起，解决冲突，再提交，不要强推。",
+        "ways": [
+          "让它处理"
+        ]
+      },
+      "en": {
+        "said": "",
+        "ask": "ducter/fix has new commits both here and on GitHub. Bring the two together, resolve the conflicts and commit. Don't force-push.",
+        "ways": [
+          "Ask the task to fix it"
+        ]
+      }
+    }
+  ]
+}

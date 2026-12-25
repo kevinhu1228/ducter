@@ -1,4 +1,5 @@
 // Assembles the control plane: Log, registry, decisions, living message, MCP hub, WS server.
+import { createPrMerges } from "./pr-merges.ts";
 import { runtimeOf } from "../../protocol/src/keeps.ts";
 import { createPreviews, loopbackOf } from "./preview.ts";
 import { actAs, actingPersona } from "./acting.ts";
@@ -421,6 +422,8 @@ export interface CoreOptions {
   newFolderHome?: (name: string) => NewFolderResult;
   /** D272 test seam: the home's own GitHub sign-in (default: this computer's gh). */
   gitLoginHome?: GitLogin;
+  /** D1159 test seam: the gh a PR is merged with on the home (default: this computer's; tests: none). */
+  prMergeGh?: import("@ducter/protocol/src/pr-merge.ts").GhHere;
   /** D345 test seam: puts gh on the home (default: Homebrew or GitHub's own build; tests: none). */
   ghInstaller?: GhInstaller;
   /** D668/D670 (private research, 2026-11-28 §3.6): test seams for a plugin's git, sandbox and curated list. */
@@ -3791,7 +3794,11 @@ export function startCore(opts: CoreOptions = {}): Core {
   // on the interface the home listens on).
   const hostname = opts.hostname ?? (process.env.DUCTER_HOST || "127.0.0.1");
   const previews = createPreviews({ hostname, route: (id) => runner?.pageRoute?.(id), loopback: loopbackOf });
-  const workbench = createWbFrames({ log, runner: () => runner, previews, exclude: () => [port, ...(previewsPorts())] });
+  const workbench = createWbFrames({ log, runner: () => runner, previews, exclude: () => [port, ...(previewsPorts())], device: (id) => {
+    const dev = tasks.get(id)?.place.device;
+    const l = dev && dev !== "local" ? workersRef?.link(dev) : undefined;
+    return l ? { id: l.id, name: l.name } : undefined;
+  } });
   const previewsPorts = () => previews.list().map((p) => p.previewPort);
   // D534: @ and / in the composers: plain lookups over what the home already holds.
   const mentions = createMentions({
@@ -3871,7 +3878,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     updateHeld = o;
     flushUpdate();
   };
+  // D1159: Merge on a task's open PR, and the merges that wait until they can.
+  const prMerges = createPrMerges({ log, tasks, clock, gh: opts.prMergeGh ?? (process.env.NODE_ENV === "test" ? { run: async () => ({ code: 127, out: "", err: "", missing: true as const }) } : {}), link: (dev) => workersRef?.link(dev) });
   const ws = createWsHandler({
+    prMerges,
     standIn: { undo: (id) => api.standIn?.undo(id) ?? { ok: false as const, error: "answers for you are not available" }, kinds: () => api.standIn?.kinds() ?? [], prepared: () => api.standIn?.prepared() ?? [], move: (kind, dir) => api.standIn?.move(kind, dir) ?? { ok: false as const, error: "answers for you are not available" } },
     home: {
       fp: identity.fp,
@@ -5391,6 +5401,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       holdings.stop();
       closeLoopRepair.stop();
       work.stop();
+      prMerges.stop();
       limitWaits.stop();
       brainHold.stop();
       freeBudget.stop();

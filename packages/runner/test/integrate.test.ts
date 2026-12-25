@@ -41,11 +41,16 @@ function repoWithTaskBranch(): Extract<Place, { kind: "repo" }> {
   return { kind: "repo", device: "local", repoPath: repo, worktree: wt, branch: "ducter/fix", baseBranch: "main" };
 }
 
-test("merge: refuses a dirty checkout or the wrong branch, never forces; then merges with a merge commit", async () => {
+test("merge: refuses edits it would overwrite and a base it can't move by itself, never forces; then merges with a merge commit", async () => {
   const p = repoWithTaskBranch();
+  writeFileSync(join(p.worktree!, "a.txt"), "the task's\n");
+  sh(p.worktree!, "commit", "-qam", "a");
   writeFileSync(join(p.repoPath, "a.txt"), "changed\n");
-  expect(await mergeTaskBranch(p)).toMatchObject({ ok: false, message: expect.stringContaining("uncommitted changes") });
+  expect(await mergeTaskBranch(p)).toMatchObject({ ok: false, message: expect.stringContaining("uncommitted changes"), refusal: { code: "checkout_dirty", facts: { files: ["a.txt"] } } });
+  expect(await Bun.file(join(p.repoPath, "a.txt")).text()).toBe("changed\n");
   sh(p.repoPath, "checkout", "-q", "--", "a.txt");
+  // Their own merge hook would be gone around: only a checkout of main can run it.
+  writeFileSync(join(p.repoPath, ".git/hooks/pre-merge-commit"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   sh(p.repoPath, "switch", "-q", "-c", "other");
   expect(await mergeTaskBranch(p)).toMatchObject({ ok: false, message: expect.stringContaining("Switch to main") });
   sh(p.repoPath, "switch", "-q", "main");
@@ -77,7 +82,7 @@ test("merge: conflicts are aborted and leave the checkout as it was", async () =
   writeFileSync(join(p.repoPath, "a.txt"), "ours\n");
   sh(p.repoPath, "commit", "-qam", "ours");
   const before = (await git(p.repoPath, ["rev-parse", "HEAD"])).out;
-  expect(await mergeTaskBranch(p)).toMatchObject({ ok: false, message: "ducter/fix doesn't merge cleanly into main: both changed the same lines. Nothing changed; ask the task to rebase onto main." });
+  expect(await mergeTaskBranch(p)).toMatchObject({ ok: false, message: "ducter/fix doesn't merge cleanly into main, both changed the same lines: a.txt. main is as it was." });
   expect((await git(p.repoPath, ["rev-parse", "HEAD"])).out).toBe(before);
   expect((await git(p.repoPath, ["status", "--porcelain"])).out).toBe("");
 });
@@ -86,21 +91,22 @@ test("merge: untracked files in the way are named, not called conflicts, and sta
   const p = repoWithTaskBranch(); // the task adds b.txt
   writeFileSync(join(p.repoPath, "b.txt"), "the user's own notes\n"); // untracked in the checkout
   const before = (await git(p.repoPath, ["rev-parse", "HEAD"])).out;
-  expect(await mergeTaskBranch(p)).toEqual({
+  expect(await mergeTaskBranch(p)).toMatchObject({
     ok: false,
-    message: "Your checkout of main has files git doesn't track that ducter/fix would overwrite (b.txt). Move or delete them, then try again. Nothing changed.",
+    message: "Your checkout of main has files git doesn't track that ducter/fix would overwrite: b.txt. Move them first. Your files are as they were.",
+    refusal: { code: "untracked_in_way", facts: { files: ["b.txt"] } },
   });
   expect((await git(p.repoPath, ["rev-parse", "HEAD"])).out).toBe(before);
   expect(await Bun.file(join(p.repoPath, "b.txt")).text()).toBe("the user's own notes\n");
 });
 
 test("merge refusal copy: local changes in the way, many files, and anything else git says", () => {
-  expect(mergeRefusal("error: Your local changes to the following files would be overwritten by merge:\n\ta.txt\nPlease commit your changes or stash them before you merge.\nAborting", "ducter/x", "main", false)).toBe(
-    "Your checkout of main has uncommitted changes in a.txt that the merge would overwrite. Commit or stash them, then try again. Nothing changed.",
+  expect(mergeRefusal("error: Your local changes to the following files would be overwritten by merge:\n\ta.txt\nPlease commit your changes or stash them before you merge.\nAborting", "ducter/x", "main", false).message).toBe(
+    "Your checkout of main has uncommitted changes the merge would overwrite: a.txt. Commit or stash them first. Your files are as they were.",
   );
-  expect(mergeRefusal("error: The following untracked working tree files would be overwritten by merge:\n\t1\n\t2\n\t3\n\t4\n\t5\nPlease move", "b", "main", false)).toContain("(1, 2, 3 and 2 more)");
-  expect(mergeRefusal("\n*** Please tell me who you are.\nfatal: unable to auto-detect email address", "b", "main", false)).toBe(
-    "git couldn't merge b into main: unable to auto-detect email address. Nothing changed.",
+  expect(mergeRefusal("error: The following untracked working tree files would be overwritten by merge:\n\t1\n\t2\n\t3\n\t4\n\t5\nPlease move", "b", "main", false).message).toContain(": 1, 2, 3 and 2 more.");
+  expect(mergeRefusal("\n*** Please tell me who you are.\nfatal: unable to auto-detect email address", "b", "main", false).message).toBe(
+    "Didn't work: unable to auto-detect email address",
   );
 });
 
@@ -127,7 +133,7 @@ test("a repo place says whether it has a remote; a failed PR stays on the task",
 test("open_pr without the GitHub CLI says exactly how to fix it, and pushes nothing", async () => {
   const p = repoWithTaskBranch();
   const r = await openDraftPr(p, { gh: join(dir, "no-such-gh") });
-  expect(r).toEqual({ ok: false, message: "GitHub CLI isn't installed on this computer. Install it (macOS: brew install gh; Ubuntu: sudo apt install gh), run ducter git login here, then try again." });
+  expect(r).toMatchObject({ ok: false, refusal: { code: "gh_missing_here", ways: [{ do: "sign_in" }, { do: "act", action: "open_pr" }] }, message: "GitHub CLI isn't installed on this computer. Install it (macOS: brew install gh; Ubuntu: sudo apt install gh), run ducter git login here, then try again." });
 });
 
 test("open_pr with a signed-in gh pushes the branch and logs an outside effect", async () => {
@@ -171,11 +177,11 @@ test("a PR is opened only with its link read back: no link is a failure that say
   sh(p.repoPath, "remote", "add", "origin", remote);
   const gh = join(dir, "gh");
   writeFileSync(gh, '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\necho "Creating pull request for ducter/fix"\n', { mode: 0o755 });
-  expect(await openDraftPr(p, { gh })).toEqual({ ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh gave back no PR link." });
+  expect(await openDraftPr(p, { gh })).toMatchObject({ ok: false, message: "ducter/fix is pushed, but the PR didn't open: gh gave back no PR link", refusal: { code: "pr_not_opened" } });
   writeFileSync(gh, '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\nif [ "$2" = view ]; then echo https://github.com/me/repo/pull/5; exit 0; fi\necho "a pull request for branch \\"ducter/fix\\" into branch \\"main\\" already exists" >&2\nexit 1\n', { mode: 0o755 });
   expect(await openDraftPr(p, { gh })).toEqual({ ok: true, message: "Pushed ducter/fix; its PR is open already.", ref: "https://github.com/me/repo/pull/5" });
   writeFileSync(gh, '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\necho "GraphQL: Head sha can\'t be blank" >&2\nexit 1\n', { mode: 0o755 });
-  expect(await openDraftPr(p, { gh })).toEqual({ ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh said GraphQL: Head sha can't be blank" });
+  expect(await openDraftPr(p, { gh })).toMatchObject({ ok: false, message: "ducter/fix is pushed, but the PR didn't open: GraphQL: Head sha can't be blank", refusal: { code: "pr_not_opened" } });
 });
 
 test("D973: a push is done only with the commit the remote holds, read back from it", async () => {

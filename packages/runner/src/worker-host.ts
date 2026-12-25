@@ -4,6 +4,8 @@
 // events stream back up. The task's MCP tools still live on the main: their URL is rewritten to
 // the main's address and the worker's device token is added (the main's gate accepts a worker
 // token beside the task's role token on /mcp, nowhere else).
+import { mergePr } from "@ducter/protocol/src/pr-merge.ts";
+import { MERGE_HOWS } from "@ducter/protocol/src/refusals.ts";
 import { carryHost } from "./carry-host.ts";
 import { runCheck } from "@ducter/protocol/src/checks-run.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
@@ -79,7 +81,7 @@ export interface WorkerHost {
 /** The ops an update waits for before it restarts this worker (D148 (4)). */
 /** D1127: a long request says it is getting somewhere at most this often. */
 const GOING_MS = 15_000;
-const CRITICAL_OPS = new Set(["merge", "archive", "folderUndo", "folderKeep"]);
+const CRITICAL_OPS = new Set(["merge", "prMerge", "archive", "folderUndo", "folderKeep"]);
 
 export { rewriteMcp } from "./session-host.ts";
 
@@ -126,6 +128,11 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     shownAhead: async (a: { path?: unknown; cwd?: unknown; taskId?: unknown; have?: unknown; gz?: unknown; max?: unknown }) =>
       shownAnswer(readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? ""), max: Number(a.max) || 0 }, { dataDir: o.dataDir }), a),
     merge: (a) => mergeTaskBranch(a.place),
+    // D1159: the person's Merge on a task's PR, with this computer's gh when the home has no sign-in.
+    prMerge: (a: { pr?: unknown; how?: unknown; head?: unknown }) => {
+      const how = MERGE_HOWS.find((h) => h === a.how);
+      return mergePr({ pr: String(a.pr ?? ""), ...(how ? { how } : {}), ...(typeof a.head === "string" ? { head: a.head } : {}) }, o.ghRun ? { run: o.ghRun } : {});
+    },
     // D157: a repo task leaving this computer pushes its branch first (E3).
     push: (a) => pushForMove(a.place, { open: a.open === true }),
     // D1146: a task's conversation and unfinished work, leaving here or coming here.

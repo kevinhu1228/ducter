@@ -769,7 +769,7 @@ export interface BodyChooser {
   // D157: needs say what the task needs of its computer; the pick says which computer (device:
   // its name, "local" for the home), whether it waits there, and what it uses.
   // D202: effort, the user's pick, is checked against the chosen model's levels on its computer.
-  choose(work: { title: string; brief?: string; place?: Place; harness?: import("./harnesses.ts").TaskAgentId; model?: string; effort?: string; by?: "you"; needs?: TaskNeeds; workKind?: WorkKind; /** D476 */ bound?: import("./index.ts").TaskBound; /** D770: whose task it is */ persona?: string; /** D770: a routine's or a Keep's run */ unattended?: true }): Promise<BodyChoice | { none: string; /** D777 (#365): the refusal's facts, for the person's line in their language. */ said?: import("./refusal.ts").Refusal } | undefined>;
+  choose(work: { title: string; brief?: string; place?: Place; harness?: import("./harnesses.ts").TaskAgentId; model?: string; effort?: string; by?: "you"; needs?: TaskNeeds; workKind?: WorkKind; /** D476 */ bound?: import("./index.ts").TaskBound; /** D770: whose task it is */ persona?: string; /** D770: a routine's or a Keep's run */ unattended?: true }): Promise<BodyChoice | { none: string; /** D777 (#365): the refusal's facts, for the person's line in their language. */ said?: import("./refusal.ts").NoAgent } | undefined>;
   /**
    * D538: whether that computer ("local" for the home, else a worker's id) has room for heavy work
    * now (its memory free and its heavy tasks under its share). A task waiting for room asks this.
@@ -1362,9 +1362,9 @@ export interface Runner {
   undrop?(taskId: string): Promise<{ ok: boolean; message: string; ref?: string }>;
   /** D514: every working copy Ducter made, what goes when and what stays and why (`ducter worktrees`); changes nothing. */
   tidyPlan?(): Promise<import("./tidy.ts").TidyPlan>;
-  merge?(taskId: string): Promise<{ ok: boolean; message: string; ref?: string }>;
+  merge?(taskId: string): Promise<{ ok: boolean; message: string; ref?: string; /** D1159 */ refusal?: import("./refusals.ts").Refusal }>;
   /** D596: pr: the title, body and ready-for-review of a PR opened under the person's standing go. */
-  openPr?(taskId: string, pr?: { title?: string; body?: string; ready?: boolean }): Promise<{ ok: boolean; message: string; ref?: string }>;
+  openPr?(taskId: string, pr?: { title?: string; body?: string; ready?: boolean; /** D1159: the person tapped: what is uncommitted is committed under this first. */ commit?: string; /** D1159: new files that look like keys stay out of it. */ without?: boolean }): Promise<{ ok: boolean; message: string; ref?: string; /** D1159 */ refusal?: import("./refusals.ts").Refusal }>;
   /** D780: push the task's own branch to origin (never the base, never --force), as Ducter, in its own environment. D939: `clone`, the task's own clone in its scratch folder its question named (and, with pr, a draft PR too). */
   pushBranch?(taskId: string, clone?: { at: { dir: string; branch: string }; pr?: boolean; fromClone?: boolean }): Promise<{ ok: boolean; message: string; ref?: string; sha?: string }>;
   /** D1120: a PR as GitHub has it now. */

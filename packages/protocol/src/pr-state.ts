@@ -5,6 +5,7 @@
 // babysits PRs, the opened task). The Go port (apps/desktop/internal/store/prstate.go) reads the
 // same cases from fixtures/pr-state.json.
 import type { OwnedStanding, PrLetGo } from "./index.ts";
+import type { Refusal } from "./refusals.ts";
 
 /** D508: one pull request a task made or took over, as its card carries it (core's owned looks). */
 export interface TaskPR {
@@ -18,6 +19,8 @@ export interface TaskPR {
   /** D602: the task let it go (a duplicate, not needed, or the task was ended): it no longer holds
    *  the task open, and it is not watched again. */
   letGo?: PrLetGo;
+  /** D1159: the person asked for its merge: Ducter waits until it can (waiting), or why it no longer does (stopped). */
+  merge?: { state: "waiting"; at: string } | { state: "stopped"; at: string; refusal: Refusal };
 }
 
 /**

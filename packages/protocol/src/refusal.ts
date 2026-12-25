@@ -1,6 +1,6 @@
 // D777 (issue #365): the person's words when no AI agent can take a task: what stands in
 // each agent's way, and the agents only their Use it for tasks switch keeps out, named once as the
-// one thing to do. Core says the facts (`Refusal`); this table says them in the person's language
+// one thing to do. Core says the facts (`NoAgent`); this table says them in the person's language
 // (D292), so a refused task's line in the conversation reads in theirs. The partner's own tool error
 // stays core's English text (candidates.ts), which is never shown as is.
 import { HARNESSES, HARNESS_IDS } from "./harnesses.ts";
@@ -8,7 +8,7 @@ import { fill, words, type LangTag } from "./lang.ts";
 import type { CandidateBlock } from "./loadout.ts";
 
 /** One refused task, as facts. */
-export interface Refusal {
+export interface NoAgent {
   /** The computer the person named, when it was the one that couldn't (devicePinProblem). */
   pin?: string;
   /** The task reads web pages. */
@@ -145,7 +145,7 @@ interface Words {
 }
 
 /** The person's one line for a refused task, in their language. */
-export function refusalLine(lang: LangTag | undefined, r: Refusal, title?: string): string {
+export function refusalLine(lang: LangTag | undefined, r: NoAgent, title?: string): string {
   const w = words(TABLE, lang);
   const what = title ? fill(w.quoted, { title }) : w.what;
   const head = r.pin ? fill(w.pinHead, { device: r.pin, what }) : fill(w.head, { what });
@@ -159,7 +159,7 @@ export function refusalLine(lang: LangTag | undefined, r: Refusal, title?: strin
 }
 
 /** A refused task's line in the conversation: its title, then the refusal. */
-export function refusalTitled(lang: LangTag | undefined, title: string, r: Refusal): string {
+export function refusalTitled(lang: LangTag | undefined, title: string, r: NoAgent): string {
   const w = words(TABLE, lang);
   return fill(w.titled, { title, line: refusalLine(lang, r, title) });
 }
