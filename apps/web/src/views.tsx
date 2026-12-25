@@ -1,6 +1,7 @@
 // The phone's screens: the conversation (default), 任务 / On hand, an opened task, and the
 // sheets (a decision opened from a notification; this phone's settings). Behavior follows the
 // desktop client (apps/desktop/internal/views); copy comes only from i18n.ts.
+import { MergeLines, MergePrBtn, PrNext } from "./refusal.tsx";
 import { PinTabs, pinTabsShown, useTabSwipe } from "./desk.tsx";
 import { answersInRow, defaultable, goOnAllDefaults } from "./ask-row.ts";
 import { PicksBlock } from "./picks.tsx";
@@ -86,7 +87,7 @@ import { PhoneMore, ShareButton, taskPr } from "./task-sheet.tsx";
 import { isGoing } from "./going.tsx";
 import { TaskMenu } from "./task-menu.tsx";
 import { barKey, headPrs, headVerb, PrChip, TaskHeadActs, TaskVerb, useBarTight } from "./task-head.tsx";
-import { prSaid } from "@ducter/protocol/src/pr-state.ts";
+import { mergedElsewhere, prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { NARROW, SETTINGS_PAGE, usePhone, useRoomy } from "./wide.ts";
 import { prNumber } from "./task-words.ts";
 
@@ -175,6 +176,7 @@ import {
   type DecisionState,
   type Entry,
   type Task,
+  yourTurn,
 } from "./store.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -1081,15 +1083,6 @@ function outsideLine(task: Task): { line: string; more: number } {
   return { line: outsideSentence(acts[0]!, (placeOf(task) as { branch?: string }).branch), more: acts.length - 1 };
 }
 
-/** Why the last Open draft PR didn't work, in words, or "". It stays on the task until the next
- *  try or the next result, not a toast that is gone in 4 seconds. */
-function prFailure(task: Task): string {
-  const a = task.acted;
-  if (!a || a.ok || a.action !== "open_pr") return "";
-  return noRemote(task) ? t("result.pr.noremote") : t("result.pr.failed", a.message ?? "");
-}
-
-
 /**
  * D437: what another AI still found when it looked the result over (or what a Go would send), said
  * plainly where the person decides: its lead, then each thing on its own line (D291). Nothing when
@@ -1165,12 +1158,6 @@ export function LookLine({ left, at }: { left?: string[]; at: string }) {
   );
 }
 
-function PrFailure({ task }: { task: Task }) {
-  const why = prFailure(task);
-  // No remote is how the repo is, not something that went wrong: muted, not the failed ink.
-  return why ? <div class={`small${noRemote(task) ? "" : " fail-line"}`} role="status">{why}</div> : null;
-}
-
 /** D508, D685 fix (the lead's shot): what a finished task's result may offer comes from the PR the
  *  head chip reads (D679's one rule), never from what the report once offered. A merged or closed
  *  PR offers no merge and no draft PR; an open one offers the merge only when it is ready. At most
@@ -1207,7 +1194,7 @@ export function ResultActions({ task, inTask }: { task: Task; inTask?: boolean }
   return (
     <>
     {inTask && <LookLine left={reportOf(task)?.look?.left} at={`task:${task.id}`} />}
-    <div class="btns">
+    <div class="btns" data-says={task.id}>
       {task.acting ? (
         <span class="small">{t(`result.acting.${task.acting}`, base)}</span>
       ) : task.unsure ? (
@@ -1223,13 +1210,13 @@ export function ResultActions({ task, inTask }: { task: Task; inTask?: boolean }
         </span>
       ) : (
         <>
-          {offer.pr && <Btn kind="secondary" label={t(h && prSaid(h.pr).draft ? "info.pr.draft" : "info.pr.open")} about={title(task)} onClick={() => window.open(offer.pr, "_blank", "noopener")} />}
+          {offer.pr && !(h && mergedElsewhere(h.pr)) && <Btn kind="secondary" label={t(h && prSaid(h.pr).draft ? "info.pr.draft" : "info.pr.open")} about={title(task)} onClick={() => window.open(offer.pr, "_blank", "noopener")} />}
           {offer.draft && <Btn kind="secondary" label={t("result.pr")} about={title(task)} onClick={() => A.taskAction(task.id, "open_pr")} />}
-          {offer.merge && <Btn kind="primary" label={t("result.merge", base)} about={title(task)} onClick={() => A.taskAction(task.id, "merge")} />}
+          {h ? <MergePrBtn task={task} /> : offer.merge && <Btn kind="primary" label={t("result.merge", base)} about={title(task)} onClick={() => A.taskAction(task.id, "merge")} />}
         </>
       )}
     </div>
-    {!task.acting && <PrFailure task={task} />}
+    <MergeLines task={task} />
     </>
   );
 }
@@ -1282,7 +1269,8 @@ function MergeAction({ task }: { task: Task }) {
         {t("result.merged", base)}
       </span>
     );
-  return <button class="tb act" aria-label={spoken(A.L, t("result.merge", base), title(task))} onClick={() => A.taskAction(task.id, "merge")}>{t("result.merge", base)}</button>;
+  const label = h ? t("onhand.prs.merge") : t("result.merge", base);
+  return <button class="tb act" aria-label={spoken(A.L, label, title(task))} onClick={() => A.taskAction(task.id, h ? "merge_pr" : "merge")}>{label}</button>;
 }
 
 /** A task's lines inside Details: under way, its status line; finished, the proof with the
@@ -1301,7 +1289,9 @@ function ResultDetails({ task, detail }: { task: Task; detail?: string }) {
           </button>
         </div>
       )}
-      {!task.acting && <PrFailure task={task} />}
+      <div data-says={task.id}>
+        <MergeLines task={task} />
+      </div>
     </>
   );
 }
@@ -3522,7 +3512,7 @@ function FolderChangesView({ task }: { task: Task }) {
 const stateWordOf = (task: Task): string => {
   const a = attention(task);
   // Waiting on you with nothing to answer: its turn (D152).
-  if (a === "needs_you" && !A.S.pendingDecision(task.id)) return t("task.your.turn");
+  if (yourTurn(task, !!A.S.pendingDecision(task.id))) return t("task.your.turn");
   return (a === "blocked" && backWords(A.S.waiterFor(task.id))) || (isGoing(task) ? t("going.state") : tagLabel(a));
 };
 /** D484: where it stands in one sentence, as Share sends it: what it waits for, else its state. */
@@ -3905,6 +3895,7 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
             )}
           </div>
         )}
+        <PrNext task={task} />
         <WatchCard task={task} {...wakeTally(task)} titled={waitTitle} />
         <TryStrip task={task} />
         <FolderChangesView task={task} />

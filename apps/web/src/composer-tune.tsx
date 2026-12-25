@@ -9,6 +9,7 @@
 // computer, one line each; another agent or computer is set there first and moves on its one Go, so
 // nothing about who, what and where is anywhere else on the page. The Mac's composerTune
 // (apps/desktop/internal/views/composertune.go).
+import { Ways } from "./refusal.tsx";
 import type { Candidate, ModelChoice } from "@ducter/protocol";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A, effortWord } from "./app.ts";
@@ -367,6 +368,7 @@ function TuneCard(p: { task: Task; tune: { models: ModelChoice[]; model: ModelCh
           {err}
         </p>
       )}
+      {err && A.switchErr?.refusal && <Ways taskId={task.id} r={A.switchErr.refusal} />}
       {p.said && !err && (
         <p class="tp-said" role="status">
           {p.said}

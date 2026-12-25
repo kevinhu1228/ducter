@@ -579,7 +579,9 @@ type App struct {
 	OpenFolder func(with, path string) error
 	openFailed string
 	// D220: 工作副本 / Working copy: its panel open, and when its path was copied.
-	infoOpen   bool
+	infoOpen bool
+	// says (D1159): the tasks whose own line for a no was in view in the last frame.
+	says       map[string]bool
 	infoTask   string
 	ctune      composerTuneState // D354: the model and effort chips under the task's composer
 	infoCopied time.Time
@@ -661,7 +663,7 @@ func (a *App) send(frame any) {
 	if _, ok := frame.(protocol.Hello); ok {
 		a.saidHello() // #382: one welcome owed
 	}
-	if f, ok := frame.(protocol.TaskAction); ok && (f.Action == "merge" || f.Action == "open_pr") {
+	if f, ok := frame.(protocol.TaskAction); ok && (f.Action == "merge" || f.Action == "open_pr" || f.Action == "merge_pr" && f.How != "stop") {
 		if a.actSent == nil {
 			a.actSent = map[string]string{}
 		}
@@ -706,7 +708,10 @@ func (a *App) resendUnechoed() {
 func (a *App) settleInDoubt() {
 	for id, action := range a.inDoubt {
 		if t := a.S.Task(id); t != nil && t.Acting == action {
-			t.Acting, t.Unsure = "", action
+			t.Acting = ""
+			if action != "merge_pr" || !t.MergeSaid() {
+				t.Unsure = action
+			}
 		}
 	}
 	a.inDoubt = nil
@@ -722,7 +727,7 @@ func (a *App) RetryAction(t *store.Task) {
 		return
 	}
 	t.Unsure, t.Acting = "", action
-	a.TaskAction(t.ID, action)
+	a.integrate(t.ID, action, "")
 }
 
 // flushOutbox sends what waited for the connection, in order.

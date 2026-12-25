@@ -221,6 +221,13 @@ A `line: [seqs]` says their order where it isn't the Log's.
   (D778: it names the sessions it holds, and one no task listens for is nobody's).
 - **Computer away:** they wait with it (D293's grace, then 等 {computer} / Waiting for {computer}).
 - **Stopping, starting, asking about its folder:** they wait until that is over.
+- **Its work being committed on the person's tap** (`integrating`, D1159: Merge into {base}, Open draft PR):
+  they wait until that is over, whether it worked, failed or ran out of time. A Stop meanwhile holds them, a
+  cancel lets go of them, a move waits for the commit and they are said there. A turn of Ducter's own (a
+  nudge, a resume, its computer back) waits too, and is asked again whether it is wanted. The commit is
+  refused while a turn runs or is about to.
+- **One place says why words aren't said yet** (`notYet` in `runner.ts`). A new reason is a line there, and
+  whoever ends it calls `drain`.
 - **Moving to another agent, account or computer** (`moving`, over the whole move): what is on its way ends
   first, what comes meanwhile waits, and it is said there. Two moves at once run one after the other.
 - **Home restarts:** what is accepted and not in a session is said then. A worker or holder that

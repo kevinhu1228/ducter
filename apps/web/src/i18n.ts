@@ -917,6 +917,7 @@ const zh: Record<string, string> = {
   "result.changes": "看改动",
   "result.acting.merge": "正在合进 %s…",
   "result.acting.open_pr": "正在开草稿 PR…",
+  "result.acting.merge_pr": "正在合并 PR…",
   "result.unsure": "不确定成功了没有，你看一眼",
   // D437: another AI read the result (or what a Go sends) once; this is what is still so.
   "look.lead": "另一个 AI 看过",
@@ -2211,6 +2212,7 @@ const en: Record<string, string> = {
   "result.changes": "See changes",
   "result.acting.merge": "Merging into %s…",
   "result.acting.open_pr": "Opening a draft PR…",
+  "result.acting.merge_pr": "Merging the PR…",
   "result.unsure": "Not sure it went through — check",
   "look.lead": "Another AI looked it over",
   // D780: a task that started from untrusted content asks before its branch or PR goes out; the card says why.

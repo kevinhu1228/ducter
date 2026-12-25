@@ -1,9 +1,8 @@
 // D679 (D677 part 3): an opened coding task's header is built around its pull request. The
 // branch gives way to a PR chip (#11064 and where it stands in a word or two, "+1" when it holds
 // more) that opens the same working-copy panel (task-info.tsx), the branch in its tooltip and in
-// the panel. Beside it the one verb its state calls for, each an existing path: 到 GitHub 合并 when
-// the PR is ready (the person's own merge on GitHub is the Go; Ducter never merges a PR from
-// here), 开草稿 PR when a finished branch has changes and no PR (task_action open_pr), 看改动 when
+// the panel. Beside it the one verb its state calls for, each an existing path: 合并 PR when the PR
+// is ready (the person's own tap is the Go; core merges it on GitHub, D1159), 看改动 when
 // there are changes to see (the workbench's Changes). 工作台 is its panel toggle again (beside the
 // conversation, wide; a sheet on a phone). The Mac draws the same (views/taskhead.go).
 import { prOf, prSaid, type PrPhase, type PrSaid, type TaskPR } from "@ducter/protocol/src/pr-state.ts";
@@ -11,8 +10,9 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { Btn, Chev } from "./controls.tsx";
 import { spoken } from "./format.ts";
-import { hasPR, prWords } from "./onhand-pr.tsx";
-import { canIntegrate, finished, noRemote, placeOf, title, type Task } from "./store.ts";
+import { prWords } from "./onhand-pr.tsx";
+import { placeOf, title, type Task } from "./store.ts";
+import { mergeOffer } from "./refusal.tsx";
 import { TaskInfo } from "./task-info.tsx";
 import { benchable, benchShown, BenchToggle, dataOf, openBenchAt } from "./workbench.tsx";
 import { walkOrder } from "./onhand.tsx";
@@ -81,14 +81,9 @@ export function PrChip({ task }: { task: Task }) {
 }
 
 /** Which verb the task's state calls for, if any. */
-export function headVerb(task: Task): "merge" | "open_pr" | "changes" | undefined {
+export function headVerb(task: Task): "merge" | "changes" | undefined {
   if (task.acting) return undefined;
-  const h = headPrs(task);
-  if (h) {
-    if (h.pr.state === "open" && !h.pr.letGo && prSaid(h.pr).phase === "ready") return "merge";
-  } else if (finished(task) && canIntegrate(task) && !noRemote(task) && !task.card?.integrated && !(task.acted?.ok && task.acted.action === "merge") && !hasPR(task)) {
-    return "open_pr";
-  }
+  if (headPrs(task) && mergeOffer(task) === "now") return "merge";
   const live = dataOf(task.id).changes;
   const files = live ? live.files.length + live.more : (task.card?.changes?.files ?? 0);
   if (files > 0 && benchable(task) && benchShown.taskId !== task.id) return "changes";
@@ -100,10 +95,8 @@ export function TaskVerb({ task }: { task: Task }) {
   const v = headVerb(task);
   if (!v) return null;
   if (v === "merge") {
-    const h = headPrs(task)!;
-    return <Btn kind="secondary" size="sm" class="head-verb" label={t("onhand.prs.merge")} about={title(task)} onClick={() => window.open(h.pr.url || h.pr.pr, "_blank", "noopener")} />;
+    return <Btn kind="secondary" size="sm" class="head-verb" label={t("onhand.prs.merge")} about={title(task)} onClick={() => A.taskAction(task.id, "merge_pr")} />;
   }
-  if (v === "open_pr") return <Btn kind="secondary" size="sm" class="head-verb" label={t("result.pr")} about={title(task)} onClick={() => A.taskAction(task.id, "open_pr")} />;
   return <Btn kind="text" size="sm" class="head-verb" label={t("head.verb.changes")} about={title(task)} onClick={() => openBenchAt(task, "changes")} />;
 }
 

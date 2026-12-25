@@ -9,6 +9,26 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Refusals still a sentence, after D1159
+
+- [ ] **The other refusals.** About 1,200 that can reach a client are still a sentence only (an upper bound:
+  "not there on this Ducter" 130, "gone" 67, "the input is wrong" 207, "a computer is away or older" 25, "not
+  signed in" 31, "the work's state stops it" 83, "another program said no" 102, the rest 566, by keyword).
+  Trigger: a surface is touched, or one shows up as a dead end; that surface's move to `refusals.ts` then.
+  "A computer is away or older" and "not signed in" first: their ways exist.
+- [ ] **What runner.ts holds.** A tap held while Ducter restarts (`critical()`), a PR or merge that couldn't be
+  read back (`outside()`), and undo/keep of a folder answer with a sentence; each needs a code there. Trigger:
+  the next change to runner.ts after `ducter/words-arrive`.
+- [ ] **The move's and the workbench's own words into the table.** `move.no.*` and `wb.err.*` live in each
+  client's i18n; they are translated already. Trigger: a third client, or one of them needing a new fact.
+- [ ] **A real merge.** `pr-merge.ts` has only met a pretend gh; its fields were read once from a public PR.
+  Check: Merge PR, Merge when it's ready, an update from the base and a queue (its enqueue and dequeue
+  mutations, and what GitHub calls a ready PR there) on a scratch repository. Trigger: before it is called
+  finished.
+- [ ] **A base changed in the same second.** GitHub's merge takes the expected commit but no expected base, so
+  a PR pointed elsewhere between Ducter's read and its merge still merges there; Ducter says so on the task
+  (`pr_merged_elsewhere`). Trigger: GitHub takes an expected base.
+
 ## Cheaper tests, after D1101
 
 - [ ] **The slow tests that only check what a faster one does.** About 70 of the 117 over 1 s cover no line

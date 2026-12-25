@@ -43,6 +43,8 @@ export interface SessionHost {
   held(): string[];
   turning(): number;
   turningOn(harness: string): number;
+  /** D1159: a session works, or opens, in this folder now. */
+  workingIn(cwd: string): Promise<boolean>;
 }
 
 /** D1103: on the home itself only Ducter's own tools go through the door; the person's Mem and their own servers on this computer are where they were. */
@@ -107,6 +109,8 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
   const now = o.now ?? (() => performance.now());
   const sessions = new Map<string, HarnessSession>();
   const harnessOf = new Map<string, string>(); // session key -> its AI agent (D156)
+  const cwdOf = new WeakMap<HarnessSession, string>(); // the folder each works in
+  const opening = new Set<{ cwd: string }>();
   /** D206: a picture the home sent with a message, kept in <dataDir>/media-in under its own name. */
   const keepPicture = (i: { name?: unknown; mediaType?: unknown; data?: unknown }) => {
     const name = basename(String(i.name ?? "")).replace(/[^A-Za-z0-9._-]/g, "") || "picture";
@@ -221,6 +225,8 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       const what = `${String(a.spec?.harness ?? "?")}${a.spec?.resumeSessionId ? " resume" : ""}`;
       o.log?.(`session start (${what}) in ${String(a.spec?.cwd ?? "?")}`);
       let s: HarnessSession;
+      const mine = { cwd: String(a.spec?.cwd ?? "") };
+      opening.add(mine);
       try {
         s = await startBefore(o.harness.start(o.keys ? o.keys.withKeys(spec) : spec), (o.startDeadlineMs ?? startDeadlineMs)(spec), String(a.spec?.harness ?? "the agent"), (late) => {
           // The home was told this start took too long and carries on with a new session: one that
@@ -231,10 +237,13 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       } catch (err) {
         o.log?.(`session start (${what}) failed after ${spanText(now() - t0)}: ${String(err instanceof Error ? err.message : err).slice(0, 300)}`);
         throw err;
+      } finally {
+        opening.delete(mine);
       }
       const steps = s.openSteps ?? [];
       o.log?.(`session start (${what}) took ${spanText(now() - t0)}${steps.length ? `: ${stepsText(steps)}` : ""}`);
       sessions.set(a.key, s);
+      cwdOf.set(s, mine.cwd);
       harnessOf.set(a.key, String(a.spec?.harness ?? ""));
       // D772: an ACP agent here asking for permission: up to the home, where the person decides.
       const asks = "onPermission" in s;
@@ -342,5 +351,10 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
     held: () => [...sessions.keys()],
     turning: () => [...sessions.values()].filter(busyOf).length,
     turningOn: (h) => [...sessions.entries()].filter(([k, s]) => harnessOf.get(k) === h && busyOf(s)).length,
+    async workingIn(cwd) {
+      if ([...opening].some((x) => x.cwd === cwd)) return true;
+      for (const s of sessions.values()) if (cwdOf.get(s) === cwd && busyOf(s) && !(await s.gone?.().catch(() => false))) return true;
+      return false;
+    },
   };
 }

@@ -1483,6 +1483,7 @@ func (a *App) headMeta(c *ui.Context, task *store.Task) {
 			a.decisionAnswered(c, d)
 		}
 		if !finished(task) {
+			a.prNext(c, task)
 			a.handsetTaskLine(c, task)
 		}
 	})

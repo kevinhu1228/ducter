@@ -5,8 +5,8 @@ package views
 // offers the merge only when it is ready (D679's one rule, store.PROf).
 // D685 (9): one PR control per outcome. When the outcome offers a PR action, the proof line above
 // it does not repeat the same PR as a bare link; without one, the bare link stays (it is all the
-// outcome offers). On the Mac a merged or open PR's outcome offers no local action, so its one
-// control is the bare PR link; a branch with no PR offers its merge and draft, and no PR link.
+// outcome offers). On the Mac a merged PR's outcome offers no action, so its one
+// control is the bare PR link; an open PR's opens it with 看 PR (D1159); a branch with no PR offers its merge and draft, and no PR link.
 
 import (
 	"strings"
@@ -67,9 +67,9 @@ func TestMergedPRIsNeverOfferedForMerging(t *testing.T) {
 	}
 }
 
-// TestOpenReadyOutcomeHasOnePRControl: an open, ready PR offers the merge on GitHub (the head's
-// verb, the person's own merge) and never a local one; its outcome's one PR control is the bare
-// PR link. Exactly one, never the PR twice.
+// TestOpenReadyOutcomeHasOnePRControl: an open, ready PR offers its merge (D1159: core merges it on
+// GitHub at the person's tap) and never a local one; its outcome opens the PR with 看 PR, so the
+// bare PR link is not drawn too.
 func TestOpenReadyOutcomeHasOnePRControl(t *testing.T) {
 	one := 2
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
@@ -89,7 +89,7 @@ func TestOpenReadyOutcomeHasOnePRControl(t *testing.T) {
 		tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 		tt.Frame()
 		tt.Frame()
-		// Its merge is the head's verb (the person's own merge on GitHub is the Go, D679).
+		// Its merge is the head's verb and the outcome's (the person's own tap is the Go).
 		if !hasText(tt, app.L.T("onhand.prs.merge")) {
 			t.Errorf("%s: a ready PR's merge verb is missing: %q", lang, strings.Join(tt.Texts(), "|"))
 		}
@@ -97,9 +97,12 @@ func TestOpenReadyOutcomeHasOnePRControl(t *testing.T) {
 		if strings.Contains(strings.Join(tt.Texts(), "|"), app.L.T("result.merge", "main")) {
 			t.Errorf("%s: an open PR still offers a local merge", lang)
 		}
-		// D685 (9): the outcome's one PR control is the bare PR link — never the same PR twice.
-		if got := countLinks(tt, "PR"); got != 1 {
-			t.Errorf("%s: the ready outcome has %d PR links, want exactly 1", lang, got)
+		// D685 (9): the outcome opens the PR once: 看 PR, and no bare link beside it.
+		if !hasText(tt, app.L.T("info.pr.open")) {
+			t.Errorf("%s: the ready outcome doesn't open its PR", lang)
+		}
+		if got := countLinks(tt, "PR"); got != 0 {
+			t.Errorf("%s: the ready outcome links the PR %d times more", lang, got)
 		}
 	}
 }

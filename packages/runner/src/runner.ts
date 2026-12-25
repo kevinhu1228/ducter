@@ -18,7 +18,8 @@ import { checkEvidence } from "./evidence.ts";
 import { PREVIEW_MAX, preview } from "./normalize.ts";
 import { copiesBack, tidyHere, copiesNote, type CopiesBack } from "./copy-tidy.ts";
 import { tidyScratch } from "./scratch-tidy.ts";
-import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, markPrReady, readPrNow, type PrNow, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type PrOptions } from "./integrate.ts";
+import { refuse } from "@ducter/protocol/src/refusals.ts";
+import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, markPrReady, readPrNow, type PrNow, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type MergeOptions, type PrOptions } from "./integrate.ts";
 import { pushFromClone, type CloneAt } from "./clone-push.ts";
 import { branchRules, nameBranch } from "./branch-name.ts";
 import { DEVICE_BACK, DeviceOfflineError, deviceOf, isOffline, localFolderOps, remoteOps, type PlaceOps } from "./remote.ts";
@@ -99,6 +100,8 @@ export interface RunnerOptions {
   defaultHarness?: HarnessId;
   defaultModel?: string; // default env DUCTER_TASK_MODEL; else the harness default
   gh?: string; // GitHub CLI binary (tests)
+  /** D1159: a merge or a PR on this computer, instead of git's (tests). */
+  integrate?: (what: "merge" | "openPr") => Promise<ActionResult>;
   isolateUserConfig?: boolean; // tasks keep the user's own harness setup by default (system.md)
   partnerName?: string; // default core.persona.name
   newId?: () => string;
@@ -152,7 +155,7 @@ export interface RunnerExt extends Runner {
   /** Resume (or start) the session of a finished or dropped task and tell it to carry on. */
   reopen(taskId: string): Promise<{ delivered: Delivery }>;
   undrop(taskId: string): Promise<ActionResult>;
-  merge(taskId: string): Promise<ActionResult>;
+  merge(taskId: string, how?: Pick<MergeOptions, "commit" | "without">): Promise<ActionResult>;
   openPr(taskId: string, pr?: PrOptions): Promise<ActionResult>;
   /** D780: push the task's own branch (never the base, never --force), as Ducter. */
   /** fromClone: the clone even when the task has its own branch (core's other way, D973). */
@@ -346,6 +349,10 @@ interface TaskRt {
   bgSettle?: ReturnType<typeof setTimeout>;
   /** D266: merged while background work ran: archived once it ends. */
   archiveWhenQuiet?: Place;
+  /** D1159: Ducter is committing its work on the person's tap: no turn starts until it is over (`notYet`, `workFree`). */
+  integrating?: Promise<void>;
+  /** D1159: turns of Ducter's own being opened. */
+  opensOwn?: number;
   // D135: the harness compacted this many times; asked to save before the next one; what the
   // next turn starts with (the save ask, the brief and progress again after a compaction).
   compactions: number;
@@ -706,11 +713,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     },
     provision: (r) => provisionPlace({ ...r, dataDir: r.dataDir ?? core.dataDir }),
     harness,
-    merge: (place) => mergeTaskBranch(place),
+    merge: (place, how) => opts.integrate?.("merge") ?? mergeTaskBranch(place, { gh: opts.gh, ...how }),
     push: (place, o) => pushForMove(place, o),
     carry: carryHost({ dataDir: core.dataDir, sessions: !!harness.nativeSessions, ...(opts.accountHome ? { homeOf: opts.accountHome } : {}) }),
     remoteBranch: (place, branch) => remoteBranchAt(place, branch),
-    openPr: (place, pr) => openDraftPr(place, { gh: opts.gh, ...pr }),
+    openPr: (place, pr) => opts.integrate?.("openPr") ?? openDraftPr(place, { gh: opts.gh, ...pr }),
     changes: (place) => branchChanges(place),
     archive: (place, o) => archiveWorktree(place, core.dataDir, o),
     copyFacts: (place) => copyFacts(place, core.dataDir),
@@ -1500,15 +1507,47 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     return mine;
   }
 
+  /**
+   * Why what waits for a task isn't said yet; undefined: it may go. The one place that decides it. Nothing
+   * is accepted, marked or moved while one of these stands, and whoever ends it calls `drain`.
+   */
+  function notYet(t: TaskRt): "starts" | "moves" | "commits" | "stopped" | "stuck" | "stopping" | "asked" | "folder" | undefined {
+    if (t.waiting) return "starts"; // for its computer, or for room
+    if (t.moving) return "moves";
+    if (t.integrating) return "commits"; // D1159
+    const next = t.owed.length ? t.owed : t.steers;
+    if (next.length && next.every((o) => o.waits)) return "stopped";
+    if (t.stuck && !t.session) return "stuck";
+    if (t.stopping) return "stopping";
+    if (isBusy(t) && t.owed.some((o) => o.late)) return "asked"; // its answer, or that turn's end
+    if (t.gated && t.owed.every((o) => t.gated!.seqs.includes(o.seq))) return "folder";
+    return undefined;
+  }
+
+  /**
+   * D1159: before Ducter opens a session or a turn that isn't in the list (a resume, its computer back):
+   * a commit of the task's work is over first. False: a Stop, a cancel or a move came meanwhile, or
+   * somebody else opened it, so it isn't wanted any more.
+   */
+  async function workFree(t: TaskRt): Promise<boolean> {
+    const { stops, move } = t;
+    while (t.integrating) await t.integrating;
+    return !disposed && !t.dropped && !t.moving && t.stops === stops && t.move === move && !isBusy(t);
+  }
+
+  /** D1159: a turn runs, or is about to: a session opening, words or a turn of Ducter's own on their way, a move, a Stop not through. */
+  function atWork(t: TaskRt): boolean {
+    const under = (p?: Promise<unknown>) => !!p && Bun.peek.status(p) === "pending";
+    return isBusy(t) || !!t.stopping || !!t.moving || !!t.opensOwn || under(t.started) || under(t.line);
+  }
+
   async function drainNow(t: TaskRt, fromBack: boolean): Promise<void> {
     const said = core.tasks.get(t.id)?.cant; // what its card says already
     let again = false; // reopened once for these words
     let queued = false; // refused as a turn because one was running
     for (;;) {
       await t.started.catch(() => {});
-      const next = t.owed.length ? t.owed : t.steers;
-      const waits = t.waiting || t.moving || (next.length && next.every((o) => o.waits)) || (t.stuck && !t.session) || t.stopping || (isBusy(t) && t.owed.some((o) => o.late)) || (t.gated && t.owed.every((o) => t.gated!.seqs.includes(o.seq)));
-      if (disposed || t.dropped || waits || (!t.owed.length && (t.session || !t.steers.length))) return;
+      if (disposed || t.dropped || notYet(t) || (!t.owed.length && (t.session || !t.steers.length))) return;
       if (t.retune && t.session && !isBusy(t)) await applyRetune(t);
       if (t.freshRound && t.owed.some((o) => o.from === "partner")) await startRoundAfresh(t);
       if (!t.session && neverStarted(t) && core.places && currentAttention(t) === "failed") return startWith(t);
@@ -1717,6 +1756,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     try {
       await before;
       await t.line;
+      while (t.integrating) await t.integrating; // D1159: what is being committed goes along
       const was = { stuck: t.stuck, starts: t.starts };
       mayOpen(t);
       const r = await move(goOn);
@@ -1843,6 +1883,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
   async function sayCompact(t: TaskRt, text: string, clientId?: string): Promise<void> {
     logInput(t, text, "user", "turn", clientId);
     const fail = (why: string) => logEvent(t, { role: "system", from: "runner", text: `could not compact: ${why}`, raw: { slash: "compact", failed: why } });
+    if (t.integrating && !(await workFree(t))) return void fail("it was stopped, or started on something else, before this could run");
     for (let again = false; ; again = true) {
       if (!t.session && (t.ops.device?.online() ?? !!home) && links?.get(t.id)) await attach(t).catch(() => false);
       try {
@@ -2705,6 +2746,17 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
    * for it (D1155), unless a Stop or a move came meanwhile, or somebody else opened it already.
    */
   async function ownTurn(t: TaskRt, text: string): Promise<void> {
+    // D1159: after a commit it is asked again whether it is wanted: words that waited too go first, with it before
+    // them (a nudge isn't needed then), and a turn that has begun hears it at its next step.
+    if (t.integrating && (!(await workFree(t)) || sayable(t))) return void (disposed || t.dropped || text === NUDGE || sayBeforeNextInput(t, text));
+    t.opensOwn = (t.opensOwn ?? 0) + 1;
+    try {
+      await ownTurnNow(t, text);
+    } finally {
+      t.opensOwn--;
+    }
+  }
+  async function ownTurnNow(t: TaskRt, text: string): Promise<void> {
     const { stops, move } = t;
     if (t.stands) {
       // Nobody asked for it since the person's Stop: what ended is heard with the next words.
@@ -2755,6 +2807,12 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     setState(t, currentAttention(t), "parked");
     if (disposed) return;
     if (!midTurn) return void (t.owed.length && drain(t));
+    if (t.integrating) {
+      // D1159: words that wait for that commit too are the next turn, and hear with it that the work was cut off.
+      t.cutOff = true;
+      if (!(await workFree(t)) || sayable(t)) return;
+      t.cutOff = undefined;
+    }
     // Words that arrive meanwhile wait for it (drain awaits t.started).
     const mine: { start?: Promise<void> } = {};
     mine.start = t.started = (async () => {
@@ -2815,6 +2873,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
   // Words that arrive meanwhile wait for it (drain awaits t.started).
   function deviceBack(t: TaskRt, fromAlreadyOnline = false): Promise<void> {
     if (disposed || t.dropped || t.session) return Promise.resolve();
+    if (t.integrating) return workFree(t).then(() => deviceBack(t, fromAlreadyOnline)); // D1159
     return (t.started = deviceBackNow(t, fromAlreadyOnline));
   }
   async function deviceBackNow(t: TaskRt, fromAlreadyOnline: boolean) {
@@ -3256,7 +3315,9 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
    * logged on the task; a follow-up later adds the worktree back from the branch (send).
    */
   async function archiveAfterMerge(t: TaskRt, place: Place) {
-    if (place.kind !== "repo" || t.dropped || isBusy(t) || !["done_claimed", "done"].includes(currentAttention(t))) return;
+    while (t.integrating) await t.integrating;
+    // D1159: words wait for it, in the list or at the door: it goes on.
+    if (place.kind !== "repo" || t.dropped || atWork(t) || t.owed.length || t.atDoor?.size || !["done_claimed", "done"].includes(currentAttention(t))) return;
     // D266: closing the session would kill what still runs in its background: archived when it ends.
     if (bgLive(t) > 0) {
       if (!t.archiveWhenQuiet) logEvent(t, { role: "system", from: "runner", text: `merged; ${bgLive(t)} background job(s) still running, so the session stays open and the task is archived when they end`, raw: { archive: "waits_background" } });
@@ -3444,7 +3505,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
   /** D514: the task's side of the keep-rules, from the runner and the home. */
   function tidyFacts(t: TaskRt, card: TaskCard): TaskTidyFacts {
     const hold = core.tidyHold?.(t.id);
-    return { attention: card.attention, residency: card.residency, idleSince: card.updatedAt, busy: isBusy(t) || bgLive(t) > 0, ...(hold ? { hold } : {}) };
+    return { attention: card.attention, residency: card.residency, idleSince: card.updatedAt, busy: atWork(t) || !!t.integrating || bgLive(t) > 0, ...(hold ? { hold } : {}) };
   }
 
   /** D514: a copy's identity: its computer and its folder ("" for a place with none). */
@@ -4324,6 +4385,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
   async function restartNow(t: TaskRt, place: Place, o?: { clearLock?: boolean }): Promise<{ ok: boolean; message?: string }> {
     const taskId = t.id;
     await t.started.catch(() => {});
+    if (t.integrating) await workFree(t);
     if (t.session || t.sessionId) return { ok: false, message: "It has started already; move it to another computer instead." };
     const ops = opsFor(place);
     if (ops.device && !ops.device.online()) return { ok: false, message: `${ops.device.name} can't be reached right now.` };
@@ -4537,10 +4599,26 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
   (sweepFirst as { unref?: () => void } | undefined)?.unref?.();
   (sweepTimer as { unref?: () => void } | undefined)?.unref?.();
 
-  async function mergeNow(taskId: string) {
+  /** D1159: `fn` commits what the task left: never while a turn runs or opens, and none starts until it is over, however it ends. */
+  async function integrating(t: TaskRt, fn: () => Promise<ActionResult>): Promise<ActionResult> {
+    if (t.integrating || atWork(t)) return refuse("still_working");
+    let over!: () => void;
+    t.integrating = new Promise((r) => (over = r));
+    try {
+      return await fn();
+    } finally {
+      t.integrating = undefined;
+      if (t.owed.length || t.steers.length) void drain(t); // before what waits outside the list
+      over();
+    }
+  }
+
+  async function mergeNow(taskId: string, how?: Pick<MergeOptions, "commit" | "without">) {
     const t = get(taskId);
     const card = core.tasks.get(taskId) ?? t.card;
-    const r = await t.ops.merge(card.place);
+    // The person's checkout may be where another task works right now.
+    const others = [...tasks.values()].filter((x) => x !== t && x.spec.cwd && x.ops.device?.id === t.ops.device?.id && isBusy(x)).map((x) => ({ cwd: x.spec.cwd!, title: core.tasks.get(x.id)?.title ?? x.card.title }));
+    const r = await integrating(t, () => t.ops.merge(card.place, { ...how, ...(others.length ? { others } : {}) }));
     if (!r.ok) return r;
     logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "merge", ref: r.ref } });
     await archiveAfterMerge(t, card.place);
@@ -4569,7 +4647,10 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
   async function openPrNow(taskId: string, pr?: PrOptions): Promise<ActionResult> {
     const t = get(taskId);
     const card = core.tasks.get(taskId) ?? t.card;
-    return outside(t, await t.ops.openPr(card.place, pr), pr?.ready ? "pr" : "draft_pr");
+    // The person's tap commits what is left; the task's own ask comes from inside its turn and commits nothing.
+    if (pr?.commit !== undefined && (t.integrating || atWork(t))) return refuse("still_working");
+    const go = () => t.ops.openPr(card.place, pr);
+    return outside(t, await (pr?.commit === undefined ? go() : critical(taskId, { ok: false, message: criticalHold ?? "" }, () => integrating(t, go))), pr?.ready ? "pr" : "draft_pr");
   }
 
   /**
@@ -4865,6 +4946,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
         return { delivered: "prompted" as const };
       }
       // Never got a session (e.g. failed to start): start one from the brief.
+      if (t.integrating && !(await workFree(t))) return { delivered: "queued" as const };
       t.started = (async () => {
         tellWarm(t, await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd }));
         await startSession(t, false);
@@ -5238,8 +5320,8 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       return { ok: true, message: "Back where it was." };
     },
 
-    async merge(taskId) {
-      return critical(taskId, { ok: false, message: criticalHold ?? "" }, () => mergeNow(taskId));
+    async merge(taskId, how) {
+      return critical(taskId, { ok: false, message: criticalHold ?? "" }, () => mergeNow(taskId, how));
     },
 
     async undoFolder(taskId, o = {}) {

@@ -13,7 +13,7 @@ import { accountKey, directOnly, HARNESSES, HARNESS_IDS, harnessName, isHarnessI
 import { HARNESS_FACTS } from "@ducter/protocol/src/harness-facts.ts";
 import { neverFor, placeRulesFor, ruleFor, rulesOut, type RuleWork } from "./rules.ts";
 import { roomFor } from "@ducter/protocol/src/resources.ts";
-import type { Refusal } from "@ducter/protocol/src/refusal.ts";
+import type { NoAgent } from "@ducter/protocol/src/refusal.ts";
 
 /** One AI agent and model, as the tier table knows it. smart: the strongest; fast: quick and light on the limit. */
 interface Tier {
@@ -504,7 +504,7 @@ export function devicePinProblem(c: Pick<Computer, "name">, rows0: { harness: st
 }
 
 /** devicePinProblem's line for the partner, and (D777, #365) its facts for the person's line (protocol refusal.ts). */
-export function devicePinRefusal(c: Pick<Computer, "name">, rows0: { harness: string; blocked?: CandidateBlock; offOnly?: true; under?: CandidateBlock }[], browses = false): { problem: string; said: Refusal } {
+export function devicePinRefusal(c: Pick<Computer, "name">, rows0: { harness: string; blocked?: CandidateBlock; offOnly?: true; under?: CandidateBlock }[], browses = false): { problem: string; said: NoAgent } {
   // D777 (#365): an agent switched off that couldn't take it anyway is said by the deeper reason.
   const rows = rows0.map((r) => (r.under ? { ...r, blocked: r.under } : r));
   const active = activeBlocked(rows);
@@ -516,7 +516,7 @@ export function devicePinRefusal(c: Pick<Computer, "name">, rows0: { harness: st
   const back = switchBackOn(offs, browses, !rest.length);
   const why = !signedIn ? "no AI agent is signed in there yet." : rest.length ? `${[...new Map(rest.map((r) => [r.harness, r.blocked])).entries()].map(([h, b]) => `${harnessName(h)}: ${blockReason(b)}`).join("; ")}.` : "";
   const fix = back ? "turn that switch back on" : signedIn ? "fix that" : `sign in an AI agent on ${c.name} (for example run claude or codex in a terminal there)`;
-  const said: Refusal = {
+  const said: NoAgent = {
     pin: c.name,
     ...(browses ? { web: true as const } : {}),
     ...(!signedIn ? { empty: "signed_in" as const } : {}),
@@ -533,7 +533,7 @@ export function noAgentProblem(inp: Omit<CandidateInput, "current">): string {
 }
 
 /** noAgentProblem's line for the partner, and (D777, #365) its facts for the person's line (protocol refusal.ts). */
-export function noAgentRefusal(inp: Omit<CandidateInput, "current">): { none: string; said: Refusal } {
+export function noAgentRefusal(inp: Omit<CandidateInput, "current">): { none: string; said: NoAgent } {
   const { rows: all, multi } = rank(inp);
   const web = browsing(inp) ? { web: true as const } : {};
   const uniq: Row[] = [];
@@ -704,7 +704,7 @@ export interface BodyPick {
  * person's own pick never moves silently: `problem` is the one line to show them. Undefined when
  * no AI agent can take it: the caller says so in one line.
  */
-export function chooseBody(inp: Omit<CandidateInput, "current"> & { pinned?: { harness: string; model?: string }; pinnedBy?: "you" }): BodyPick | { problem: string; said?: Refusal } | undefined {
+export function chooseBody(inp: Omit<CandidateInput, "current"> & { pinned?: { harness: string; model?: string }; pinnedBy?: "you" }): BodyPick | { problem: string; said?: NoAgent } | undefined {
   const { rows: all, multi } = rank(inp);
   // A computer the user named holds, even asleep: the task waits there (never moved silently).
   const named = inp.pinDevice ? all.filter((c) => !c.blocked && isComputer(c.comp, inp.pinDevice)) : [];

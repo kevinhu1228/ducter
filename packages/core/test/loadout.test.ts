@@ -423,7 +423,7 @@ test("switchTask (D206): a multi-computer drawing task on Codex can switch to An
     },
   } as any;
   const blocked = await loadout.switchTask("t_draw", "claude-code", undefined, fakeRunner);
-  expect(blocked).toEqual({ ok: false, message: "Claude Code can't take it right now (no_draw)." });
+  expect(blocked).toEqual({ ok: false, message: "Claude Code can't take it right now (no_draw).", refusal: { code: "agent_not_here", facts: { agent: "Claude Code", blocked: "no_draw" } } });
   const ok = await loadout.switchTask("t_draw", "antigravity", undefined, fakeRunner);
   expect(ok).toEqual({ ok: true });
   expect(switched).toEqual([{ taskId: "t_draw", harness: "antigravity" }]);

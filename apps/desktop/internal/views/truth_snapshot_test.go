@@ -47,7 +47,7 @@ func snapshotApp(t *testing.T, lang i18n.Lang, cards []protocol.TaskCard, truth 
 func snapshotTruth() *protocol.OnHandTruth {
 	return &protocol.OnHandTruth{
 		NeedsYou: []protocol.TruthItem{
-			truthItem(protocol.TruthNeedsYou, "proj-a", "「#42」可以合并了，等你到 GitHub 上合并。", "pr-ready"),
+			truthItem(protocol.TruthNeedsYou, "proj-a", "「#42」可以合并了，等你合并。", "pr-ready"),
 			truthItem(protocol.TruthNeedsYou, "", "现在发出去吗？", "ask-me"),
 			{TaskTruth: protocol.TaskTruth{State: protocol.TruthNeedsYou, WaitsFor: "选哪一个？"}, DecisionID: "dec1", Persona: "default", Line: "选哪一个？"},
 			{TaskTruth: protocol.TaskTruth{State: protocol.TruthNeedsYou, WaitsFor: "小玛问你。"}, AskID: "ask-p2", Persona: "p2"},
@@ -78,7 +78,7 @@ func snapshotTruth() *protocol.OnHandTruth {
 // Each card carries core's own Truth too, the way the snapshot sends it.
 func snapshotCards() []protocol.TaskCard {
 	cards := []protocol.TaskCard{
-		decorate(snapshotCard("pr-ready", protocol.NeedsYou, "proj-a"), protocol.TruthNeedsYou, "「#42」可以合并了，等你到 GitHub 上合并。"),
+		decorate(snapshotCard("pr-ready", protocol.NeedsYou, "proj-a"), protocol.TruthNeedsYou, "「#42」可以合并了，等你合并。"),
 		decorate(snapshotCard("ask-me", protocol.NeedsYou, ""), protocol.TruthNeedsYou, "现在发出去吗？"),
 		decorate(snapshotCard("work", protocol.Working, "proj-a"), protocol.TruthWorking, ""),
 		setupCard(),
@@ -143,7 +143,7 @@ func TestTruthSnapshotNeedsYouRow(t *testing.T) {
 	if att := task.Attention(); att != protocol.NeedsYou {
 		t.Fatalf("the truth says needs_you; the task reads %q", att)
 	}
-	if s := app.storyOf(task); s.words != "「#42」可以合并了，等你到 GitHub 上合并。" || s.said {
+	if s := app.storyOf(task); s.words != "「#42」可以合并了，等你合并。" || s.said {
 		t.Fatalf("the needs-you row does not show its waitsFor: %+v", s)
 	}
 	items := app.needsYouIn(app.S.Board(), false)

@@ -89,11 +89,14 @@ func TestTaskHeaderIsItsPR(t *testing.T) {
 			t.Errorf("%s: a PR in CI: %q", lang, texts)
 		}
 
-		// A finished branch with no PR: its branch, and 开草稿 PR, which sends open_pr.
+		// A finished branch with no PR: its branch, and 开草稿 PR once, by the result (D1159), which sends open_pr.
 		app.OpenTask("t3")
 		tt.Frame()
 		if _, ok := tt.Find(spoken(L, L.T("info.about"), "ducter/release-notes")); !ok {
 			t.Errorf("%s: no branch for a task with no PR: %q", lang, tt.Texts())
+		}
+		if n := strings.Count(strings.Join(tt.Texts(), "|")+"|", L.T("result.pr")+"|"); n != 1 {
+			t.Errorf("%s: %s stands %d times, want once", lang, L.T("result.pr"), n)
 		}
 		*sent = nil
 		if err := tt.Click(L.T("result.pr")); err != nil {

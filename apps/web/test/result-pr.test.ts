@@ -56,11 +56,13 @@ function walk(v: unknown, out: string[] = []): string[] {
 async function outcomeControls(task: Task): Promise<string[]> {
   const { ProofLine, ResultActions } = await import("../src/views.tsx");
   const { resultEvidence } = await import("../src/store.ts");
+  const { MergePrBtn } = await import("../src/refusal.tsx");
   const collect = (x: unknown, out: string[] = []): string[] => {
     if (Array.isArray(x)) for (const y of x) collect(y, out);
     else if (x && typeof x === "object") {
-      const p = (x as { props?: Record<string, unknown> }).props;
-      if (p) {
+      const { props: p, type } = x as { props?: Record<string, unknown>; type?: unknown };
+      if (type === MergePrBtn) collect(MergePrBtn(p as never), out);
+      else if (p) {
         if (typeof p.label === "string" && p.label) out.push(p.label);
         else if (typeof p.children === "string" && p.children.trim()) out.push(p.children.trim());
         for (const y of Object.values(p)) if (typeof y !== "string" && typeof y !== "function") collect(y, out);
@@ -103,10 +105,11 @@ describe("a result reads its live PR (D508, D685)", () => {
     const { outcomeActions } = await import("../src/views.tsx");
     const t = await task(card([pr({ standing: { at, checks: { total: 12, passed: 12, failed: [], pending: [] }, approvedBy: ["hawkingrei"], merge: "clean" } })]));
     expect(outcomeActions(t)).toMatchObject({ merge: true, draft: false });
-    // 合并 stands; the report's bare 「PR」 link is dropped (the 看 PR action opens the same PR).
+    // D1159: 合并 PR merges the PR itself, never the branch past it; the report's bare 「PR」 link is dropped (the 看 PR action opens the same PR).
     const c = await outcomeControls(t);
     expect(c).toContain("看 PR");
-    expect(c).toContain("合进 main");
+    expect(c).toContain("合并 PR");
+    expect(c).not.toContain("合进 main");
     expect(c).not.toContain("PR");
   });
 

@@ -13,6 +13,7 @@ import { isGoing } from "./going.tsx";
 import { echoes, failedReport, firstSentence, lastStepAt, outcomeOf, QUIET_STEP_MS, saidOf, stuckClause, stuckOf, turnStart } from "./onhand-brief.tsx";
 import { COMPUTERS, holderFacts, lensName, lensOf, mendingOf, mendWords, onTheWay, OTHER, prTrouble, quietWait, roundsBeat, roundsLine, soon, stoppedWait, storyOf, timeOf, waitNext, waitsForYou } from "./onhand.tsx";
 import { prFacts, prRowOf, prWords } from "./onhand-pr.tsx";
+import { openPrOf, refusalLine } from "./refusal.tsx";
 import { rhythm } from "./past.tsx";
 import { isNewResult } from "./seen.ts";
 import { attention, finished, harnessOf, placeOf, projectNameOf, reportOf, title, type Task } from "./store.ts";
@@ -180,6 +181,8 @@ function rowSentence(x: Task, mark: RowSign, room: RowRoom): Pick<RowSays, "sent
     const q = x.card?.truth?.needs === "stopped" || d?.copyKey ? "" : (d?.question ?? reportOf(x)?.questions?.[0]?.text);
     return says(q || (words === stateLabel(a) ? "" : words), "needs");
   }
+  // D1159: a merge they asked for that stopped waiting: why, as it is theirs again.
+  if (mark === "needs" && pr?.pr.merge?.state === "stopped") return says(refusalLine(pr.pr.merge.refusal) || prWords(x, pr.said), "needs");
   if (mark === "needs" && pr) return says(prFacts({ phase: pr.said.phase, by: pr.said.by } as PrSaid)[0] ?? prWords(x, pr.said), "needs");
   if (mark === "needs" || mark === "stopped" || a === "failed") {
     // D661 turn 2: its own fact when core has one; else what to do about it, never the log.
@@ -189,6 +192,7 @@ function rowSentence(x: Task, mark: RowSign, room: RowRoom): Pick<RowSays, "sent
     const why = truth?.needs === "stopped" && truth.waitsFor?.trim() ? words : fix.kind === "failed" ? firstSentence(sayable(failedReport(x), A.readerLang(x))) : stuckClause(fix);
     return says(why, a === "failed" ? "failed" : mark === "stopped" ? "" : "needs");
   }
+  if (openPrOf(x)?.merge?.state === "waiting" && a !== "working" && a !== "queued") return says(t("pr.merge.waiting")); // D1159
   if (prTrouble(x)) {
     if (a === "working" || a === "queued") return says(words); // it is on it; the chip says what is wrong
     const said = prSaid(prOf(x.card?.prs)!);

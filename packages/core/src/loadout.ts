@@ -1,6 +1,7 @@
 // Who does the tasks (D89): picks who does a new task (fw_candidates v0), lists who else could
 // (换谁来做 / Switch who does it), moves a task when the person switches it, keeps 你的规则 / Your
 // rules, and after two switches the same way asks the partner to offer a rule once.
+import { moveRefusal, refuse, type Refusal } from "@ducter/protocol/src/refusals.ts";
 import { NEW_TASK_EFFORTS } from "./settings.ts";
 import type { Bodies, BodyWhy, Candidate, DeviceHarness, RuleView, KindDefault, LogEvent, MoveRefused, NewTasks, Place, TaskBound, TaskNeeds, WorkKind } from "@ducter/protocol";
 import { allowedBy } from "./bound.ts";
@@ -71,7 +72,7 @@ export interface Loadout {
   // effort (D282): the same agent with another model or effort keeps its native session.
   // by (D376): the partner moved it for the person's follow-up (the note says so); D503 "limit": Ducter moved it, same agent and model, off a used-up account; else the person did.
   // fromPushed (#371): the person's Go to move a repo task from its branch as origin has it (the computer it leaves can't push); `behind` asks for it.
-  switchTask(taskId: string, harness: TaskAgentId, model: string | undefined, runner: Runner | undefined, device?: string, effort?: string, by?: "partner" | "limit", move?: { fromPushed?: boolean }): Promise<{ ok: boolean; message?: string; behind?: MoveBehind; refused?: MoveRefused }>;
+  switchTask(taskId: string, harness: TaskAgentId, model: string | undefined, runner: Runner | undefined, device?: string, effort?: string, by?: "partner" | "limit", move?: { fromPushed?: boolean }): Promise<{ ok: boolean; message?: string; behind?: MoveBehind; refused?: MoveRefused; /** D1159: the no as a code with its ways on. */ refusal?: Refusal }>;
   /**
    * D505: a task's browser asked for the person's sign-in to a site on a computer they don't sit at
    * (a server home). `to`: an awake computer already has that sign-in (Ducter's browser signed in
@@ -466,8 +467,8 @@ export function createLoadout(o: {
 
     async switchTask(taskId, harness, model, runner, device, effort, by, move) {
       const card = o.tasks.get(taskId);
-      if (!card) return { ok: false, message: "I can't find that task." };
-      if (card.attention === "dropped") return { ok: false, message: "That task was dropped. Undo the drop first." };
+      if (!card) return refuse("task_gone");
+      if (card.attention === "dropped") return refuse("task_dropped", undefined, [{ do: "act", action: "undrop" }]);
       // D157: another computer: the task moves there (E3), with who does it there.
       if (device) {
         const comps = (await computers()) ?? [];
@@ -477,13 +478,14 @@ export function createLoadout(o: {
           // #371: the agent named there, even past the sheet's first three on that computer.
           const list = await api.candidates(taskId, { every: true });
           const c = list.find((x) => x.device === to.id && x.harness === harness && (x.model ?? "") === (model ?? "")) ?? list.find((x) => x.device === to.id && x.harness === harness);
-          if (!c) return { ok: false, message: `${harnessName(harness)} can't take this task on ${to.name}.` };
-          if (c.blocked) return { ok: false, message: `${harnessName(harness)} can't take it on ${to.name} right now (${c.blocked}).` };
-          if (c.waits) return { ok: false, message: `${to.name} is ${c.waits === "asleep" ? "asleep" : "out of reach"}; move it once it's back.` };
+          if (!c) return refuse("agent_not_there", { agent: harnessName(harness), device: to.name });
+          // The partner reads why in the sentence; a person's client says it from `blocked`.
+          if (c.blocked) return { ...refuse("agent_not_there", { agent: harnessName(harness), device: to.name, blocked: c.blocked }), message: `${harnessName(harness)} can't take it on ${to.name} right now (${c.blocked}).` };
+          if (c.waits) return refuse("device_away", { device: to.name });
           if (!runner?.moveTask) return { ok: false, message: "Moving a task to another computer isn't available here." };
           const home = comps.find((x) => x.home)?.name;
           const r = await runner.moveTask(taskId, { device: to.home ? "local" : to.id, name: to.name, ...(home ? { homeName: home } : {}), ...(move?.fromPushed ? { fromPushed: true } : {}) }, harness, model);
-          if (!r.ok) return r;
+          if (!r.ok) return r.refused ? { ...r, refusal: moveRefusal(r.refused, to.home ? undefined : to.id, card.place.kind === "repo" ? card.place.branch : undefined) } : r;
           o.log.append({
             stream: "channel",
             origin: "user",
@@ -516,8 +518,8 @@ export function createLoadout(o: {
       }
       const list = await api.candidates(taskId, { every: true });
       const c = list.find((x) => x.harness === harness && (x.model ?? "") === (model ?? "")) ?? list.find((x) => x.harness === harness);
-      if (!c) return { ok: false, message: `${harnessName(harness)} can't take this task here.` };
-      if (c.blocked) return { ok: false, message: `${harnessName(harness)} can't take it right now (${c.blocked}).` };
+      if (!c) return refuse("agent_not_here", { agent: harnessName(harness) });
+      if (c.blocked) return { ...refuse("agent_not_here", { agent: harnessName(harness), blocked: c.blocked }), message: `${harnessName(harness)} can't take it right now (${c.blocked}).` };
       const from = card.harness;
       // A running task continues on the new one from its saved progress (the runner's handoff).
       if (runner?.switchBody) {
@@ -783,10 +785,10 @@ export function isRuleHint(e: LogEvent): boolean {
  * partner can ask once to keep it. Otherwise the pick as it is.
  */
 export function saidPick<P extends { harness: string; why: BodyWhy }>(
-  withSaid: P | { problem: string; said?: import("@ducter/protocol/src/refusal.ts").Refusal } | undefined,
-  without: (() => P | { problem: string; said?: import("@ducter/protocol/src/refusal.ts").Refusal } | undefined) | undefined,
+  withSaid: P | { problem: string; said?: import("@ducter/protocol/src/refusal.ts").NoAgent } | undefined,
+  without: (() => P | { problem: string; said?: import("@ducter/protocol/src/refusal.ts").NoAgent } | undefined) | undefined,
   said: RuleView[],
-): P | { problem: string; said?: import("@ducter/protocol/src/refusal.ts").Refusal } | undefined {
+): P | { problem: string; said?: import("@ducter/protocol/src/refusal.ts").NoAgent } | undefined {
   if (!without || !withSaid || "problem" in withSaid) return withSaid;
   const why = withSaid.why;
   const named = why.kind === "rule" ? said.find((r) => r.id === why.ruleId) : undefined;
@@ -809,7 +811,7 @@ export function saidPick<P extends { harness: string; why: BodyWhy }>(
  * otherwise the pick as it is. Only over Ducter's own reasons (default, kind of work, the
  * partner's pick): the person's own pick, a rule that names an agent and a saying say their own.
  */
-export function neverPick<P extends { harness: string; model?: string; why: BodyWhy }>(pick: P, without: () => P | { problem: string; said?: import("@ducter/protocol/src/refusal.ts").Refusal } | undefined, rules: RuleView[], work: RuleWork): P {
+export function neverPick<P extends { harness: string; model?: string; why: BodyWhy }>(pick: P, without: () => P | { problem: string; said?: import("@ducter/protocol/src/refusal.ts").NoAgent } | undefined, rules: RuleView[], work: RuleWork): P {
   if (!["default", "kind", "partner"].includes(pick.why.kind)) return pick;
   const nevers = neverFor(rules, work);
   if (!nevers.length) return pick;

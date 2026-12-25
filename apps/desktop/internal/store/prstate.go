@@ -167,6 +167,11 @@ func (t *Task) PRGoesOn() (*protocol.TaskPR, PRSaid, string) {
 	if stands == "done" {
 		return nil, PRSaid{}, ""
 	}
+	// D1159: a merge the person asked for waits on its own; one that stopped
+	// waiting needs them.
+	if pr.Merge != nil {
+		stands = map[bool]string{true: "needs", false: "waiting"}[pr.Merge.State == "stopped"]
+	}
 	return pr, said, stands
 }
 
@@ -180,4 +185,14 @@ func PRsCarried(prs []protocol.TaskPR) []protocol.TaskPR {
 		}
 	}
 	return out
+}
+
+// MergeSaid (D1159): the card says what became of a tap on a PR's Merge:
+// merged, waiting, or why not.
+func (t *Task) MergeSaid() bool {
+	if t.Card == nil {
+		return false
+	}
+	p := PROf(t.Card.PRs)
+	return p != nil && (p.State == "merged" || p.Merge != nil)
 }

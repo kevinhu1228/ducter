@@ -102,6 +102,8 @@ type Send struct {
 	Seq int64
 	// Failed holds the server's error, if it refused the send.
 	Failed string
+	// Why (D1159) is that no with its ways on, from a home that says them.
+	Why *protocol.Refusal
 	// At is when the user sent it (set by the app).
 	At time.Time
 	// Media are the pictures sent with it (D206), shown until its echo.
@@ -1353,8 +1355,12 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 		// A refused task_send fails the oldest unacked send.
 		if strings.HasPrefix(f.Message, "task_send:") {
 			for _, t := range s.Tasks {
+				if f.TaskID != "" && t.ID != f.TaskID { // D1159: the home says whose it was
+					continue
+				}
 				for _, sd := range t.Sends {
-					if sd.Delivered == "" && sd.Failed == "" {
+					if sd.Delivered == "" && sd.Failed == "" && (f.ClientID == "" || sd.ClientID == f.ClientID) {
+						sd.Why = f.Refusal
 						sd.Failed = strings.TrimSpace(strings.TrimPrefix(f.Message, "task_send:"))
 						return
 					}
@@ -1506,6 +1512,9 @@ func (s *Store) applyOnHand(o *protocol.OnHand) {
 		card := o.Tasks[i]
 		t := s.task(card.TaskID)
 		t.Card = &card
+		if t.Unsure == "merge_pr" && t.MergeSaid() {
+			t.Unsure = "" // D1159: a lost tap's outcome, come since
+		}
 		if t.OpenedAt == "" {
 			t.OpenedAt = card.OpenedAt
 		}
@@ -1846,10 +1855,11 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 			action := strings.TrimPrefix(b.JobID, "act_"+b.TaskID+"_")
 			t.Acted = &protocol.ServerFrame{T: "action_result", TaskID: b.TaskID, Action: action, OK: true}
 			// The Log says it happened: an action whose result was lost resolves here.
-			if t.Acting == action {
+			// A PR's merge is written down as the task's (D1159).
+			if t.Acting == action || action == "merge" && t.Acting == "merge_pr" {
 				t.Acting = ""
 			}
-			if t.Unsure == action {
+			if t.Unsure == action || action == "merge" && t.Unsure == "merge_pr" {
 				t.Unsure = ""
 			}
 			t.ActedSeq = ev.Seq

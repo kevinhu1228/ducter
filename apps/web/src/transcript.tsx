@@ -6,6 +6,7 @@
 // turn folds under how long it worked; while it works, the working line ends the transcript.
 // @ducter/protocol's transcript.ts builds the turns (keys hidden there too) and steps.ts names the
 // steps, the same on every harness and on the Mac.
+import { refusalLine, Ways } from "./refusal.tsx";
 import type { HandoffLine, Place } from "@ducter/protocol";
 import { HIDDEN, redact } from "@ducter/protocol/src/redact.ts";
 import { unwrapShell, type Step } from "@ducter/protocol/src/steps.ts";
@@ -36,7 +37,7 @@ import { CopyButton } from "./copy-button.tsx";
 import { cantClause, cantLine } from "./cant.tsx";
 import { MediaBlock } from "./media.tsx";
 import { DocLine } from "./doc-line.tsx";
-import { attention, effortOf, endable, finished, harnessOf, modelOf, placeOf, title, type Task } from "./store.ts";
+import { attention, effortOf, endable, finished, harnessOf, modelOf, placeOf, title, yourTurn, type Task } from "./store.ts";
 import { openAgentTask } from "./agent-view.tsx";
 import { manyComputers, taskWhere } from "./where.ts";
 import { rangeOf, topsOf } from "./vlist.ts";
@@ -1368,7 +1369,7 @@ export function WhatItDid({ task, blocks, scroll }: { task: Task; blocks: Block[
   // D207: a receipt only when it says something: sending, it waits its turn, or it failed.
   for (const sd of task.sends.filter((s) => !s.seq)) {
     const queued = sd.delivered === "queued";
-    const receipt = sd.failed ? t("delivery.failed", sd.failed) : sd.delivered ? "" : t("delivery.sending");
+    const receipt = sd.failed ? t("delivery.failed", refusalLine(sd.why, sd.failed)) : sd.delivered ? "" : t("delivery.sending");
     items.push(
       <div key={`s${sd.at}`} class={`tx you${queued ? " queued" : !sd.delivered ? " waits" : ""}`} dir="auto">
         {sd.pics?.length ? <MediaBlock pics={sd.pics} side="task" ctx={{ kind: "task", taskId: task.id }} /> : null}
@@ -1382,6 +1383,7 @@ export function WhatItDid({ task, blocks, scroll }: { task: Task; blocks: Block[
                 {t("media.retry")}
               </button>
             )}
+            {sd.why && <Ways taskId={task.id} r={sd.why} />}
           </small>
         )}
       </div>,
@@ -2159,7 +2161,7 @@ export function liveWords(blocks: Block[]): string {
  *  More menu, Stop beside Send. */
 export function TaskFoot({ task }: { task: Task; blocks?: Block[] }) {
   const a = attention(task);
-  const yours = a === "needs_you" && !A.S.pendingDecision(task.id);
+  const yours = yourTurn(task, !!A.S.pendingDecision(task.id));
   const armed = a === "working" && escArmed(task.id);
   if (yours)
     return (

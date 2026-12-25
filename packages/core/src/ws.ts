@@ -1,4 +1,5 @@
 // Client WebSocket protocol (ClientFrame / ServerFrame) over Bun's built-in WS.
+import { refuse, saidThere, type Refusal, type RefusalWay } from "@ducter/protocol/src/refusals.ts";
 import { importerInstalledLine, lookInstalledLine } from "./plugins/said.ts";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { brainNow, brainOptions } from "./brain.ts";
@@ -119,6 +120,8 @@ export interface WsData {
 }
 
 // D988: a checkpoint changes what an Auto's round at work says it is doing now.
+/** D1159: the way on from a task put down. */
+const PUT_BACK: RefusalWay[] = [{ do: "act", action: "undrop" }];
 const ON_HAND_KINDS = new Set<string>([...PROJECTED_KINDS, "phone_call", "checkpoint"]);
 /** D284: frames longer than this go gzipped to a client that asked (hello.gzip). */
 const GZIP_MIN = 16 * 1024;
@@ -192,6 +195,8 @@ export interface WsDeps {
   /** D1105: how long changes gather before an open app is told to read again (tests: short). */
   appStaleMs?: number;
   loadout?: Loadout;
+  /** D1159 */
+  prMerges?: import("./pr-merges.ts").PrMerges;
   /** D390: each agent's live models (models.ts, D202): the partner's on the home, for Settings › Partner; absent in tests that don't need it. */
   models?: import("./models.ts").ModelCatalog;
   /** D288: each agent's account usage limits (account-usage.ts); absent in tests that don't need it. */
@@ -1467,9 +1472,12 @@ export function createWsHandler(deps: WsDeps) {
       }
       case "task_send": {
         const target = tasks.get(f.taskId);
-        if (!target) throw new Error(`unknown task ${f.taskId}`);
+        // D1159: refused before it was taken: whose words, why, and the way on; the sentence keeps the
+        // frame's name in front, by which an older client knows a send failed.
+        const no = (x: { message: string; refusal: Refusal }) => send(ws, { t: "error", message: `task_send: ${x.message}`, taskId: f.taskId, ...(f.clientId ? { clientId: f.clientId } : {}), refusal: x.refusal });
+        if (!target) return no(refuse("task_gone"));
         // D651 (private research, 2026-11-28): what another app had is read only; typing in it is a Continue.
-        if (target.imported) throw new Error(`This task was brought in from ${target.imported.app} and is read only; open it, or start a new task from it.`);
+        if (target.imported) return no(refuse("task_imported", { app: target.imported.app }));
         const r = deps.runner();
         if (!r) throw new Error("runner is not available");
         const media = mediaOf(f.media);
@@ -1480,7 +1488,7 @@ export function createWsHandler(deps: WsDeps) {
         if (!f.text?.trim() && !media.length && !points.length) throw new Error("empty message");
         // Before answeredByMessage: a dropped task's question must not be answered by a message
         // the runner then refuses to deliver.
-        if (target.attention === "dropped") throw new Error("That task was dropped. Undo the drop first.");
+        if (target.attention === "dropped") return no(refuse("task_dropped", undefined, PUT_BACK));
         const key = f.clientId ? `${f.taskId} ${f.clientId}` : undefined;
         if (key) {
           // A resend of a message already delivered: the same ack, nothing delivered twice.
@@ -1530,14 +1538,18 @@ export function createWsHandler(deps: WsDeps) {
           log.append({ stream: "channel", origin: "user", kind: "job_status", body: { jobId: `act_${taskId}_${f.action}`, taskId, state: "done", text, ...(act ? { act: act.act, ...(act.ref ? { ref: act.ref } : {}) } : {}) } });
         // Every task_action is acked with action_result (ok or a user-facing reason). The tap's
         // own id comes back, so the pressed control is released by its own outcome (D715).
-        const result = (ok: boolean, message?: string, ref?: string, confirm?: UndoConfirm) =>
-          send(ws, { t: "action_result", taskId: f.taskId, action: f.action, ok, ...(f.clientId ? { clientId: f.clientId } : {}), ...(message ? { message } : {}), ...(ref ? { ref } : {}), ...(confirm ? { confirm } : {}) });
+        const result = (ok: boolean, message?: string, ref?: string, confirm?: UndoConfirm, more?: { refusal?: Refusal; waiting?: true }) =>
+          send(ws, { t: "action_result", taskId: f.taskId, action: f.action, ok, ...(more?.refusal ? { refusal: more.refusal } : {}), ...(more?.waiting ? { waiting: true } : {}), ...(f.clientId ? { clientId: f.clientId } : {}), ...(message ? { message } : {}), ...(ref ? { ref } : {}), ...(confirm ? { confirm } : {}) });
+        const no = (x: { message: string; refusal: Refusal }) => result(false, x.message, undefined, undefined, x);
         const card = tasks.get(f.taskId);
-        if (!card) return result(false, "I can't find that task.");
+        if (!card) return no(refuse("task_gone"));
         // D651 (private research, 2026-11-28): a task brought in from another app is read only: no action on
         // it can make it work again (open it, or start a new task from it).
-        if (card.imported) return result(false, `This task was brought in from ${card.imported.app} and is read only; open it, or start a new task from it.`);
+        if (card.imported) return no(refuse("task_imported", { app: card.imported.app }));
         const r = deps.runner();
+        // D1159: a no from the worker the task is on names that computer and its own sign-in.
+        const link = card.place.device && card.place.device !== "local" ? core.workers?.link(card.place.device) : undefined;
+        const there = (x: { refusal?: Refusal }) => (x.refusal ? { refusal: saidThere(x.refusal, link && { id: link.id, name: link.name }) } : {});
         try {
           switch (f.action) {
             case "interrupt":
@@ -1610,19 +1622,31 @@ export function createWsHandler(deps: WsDeps) {
             }
             case "merge": {
               if (!r?.merge) return result(false, "Merging isn't available.");
-              const m = await r.merge(f.taskId);
+              if (card.attention === "dropped") return no(refuse("task_dropped", undefined, PUT_BACK));
+              if (card.attention === "working") return no(refuse("still_working"));
+              const m = await r.merge(f.taskId, { commit: card.title, ...(f.how === "without" ? { without: true } : {}) });
               // D973: merged only with the merge commit git gave back.
               const merged = m.ok ? readBack(m.ref) : undefined;
               if (merged) noteUserAction(f.taskId, `the user merged this task's branch into its base branch (${merged.slice(0, 7)})`, { act: "merge", ref: merged });
-              return result(m.ok, m.message, m.ref);
+              return result(m.ok, m.message, m.ref, undefined, m.ok ? undefined : there(m));
             }
             case "open_pr": {
               if (!r?.openPr) return result(false, "Opening a PR isn't available.");
-              const o = await r.openPr(f.taskId);
+              if (card.attention === "dropped") return no(refuse("task_dropped", undefined, PUT_BACK));
+              if (card.attention === "working") return no(refuse("still_working"));
+              // D1159: the tap means the work as it stands: what is uncommitted is committed first.
+              const plain = f.how === "not_draft";
+              const o = await r.openPr(f.taskId, { commit: card.title, ...(f.how === "without" ? { without: true } : {}), ...(plain ? { ready: true } : {}) });
               // D973: opened only with the PR's link GitHub gave back.
               const opened = o.ok ? prLink(o.ref) : undefined;
-              if (opened) noteUserAction(f.taskId, `the user opened a draft PR for this task: ${opened}`, { act: "open_pr", ref: opened });
-              return result(o.ok, o.message, o.ref);
+              if (opened) noteUserAction(f.taskId, `the user opened a ${plain ? "" : "draft "}PR for this task: ${opened}`, { act: "open_pr", ref: opened });
+              return result(o.ok, o.message, o.ref, undefined, o.ok ? undefined : there(o));
+            }
+            case "merge_pr": {
+              // D1159: only ever the person's own tap (this frame); what it may do is pr-merge.ts's.
+              if (!deps.prMerges) return result(false, "Merging isn't available.");
+              const m = await deps.prMerges.act(f.taskId, { ...(typeof f.pr === "string" ? { pr: f.pr } : {}), ...(f.how ? { how: f.how } : {}), ...(typeof f.head === "string" ? { head: f.head } : {}), ...(typeof f.base === "string" ? { base: f.base } : {}) });
+              return result(m.ok, m.message, m.ref, undefined, m.ok ? (m.waiting ? { waiting: true } : undefined) : { ...(m.refusal ? { refusal: m.refusal } : {}) });
             }
             // D142: a folder that isn't a repo. 改回去 / Undo all changes (or one entry, path), and
             // 就这样 / Keep the changes. An undo of a folder changed since the task finished
@@ -1643,6 +1667,8 @@ export function createWsHandler(deps: WsDeps) {
               return result(false, `unknown action ${(f as { action?: string }).action}`);
           }
         } catch (err) {
+          if (link && (err as { offline?: boolean }).offline && !(err as { interrupted?: boolean }).interrupted) return no(refuse("device_away", { device: link.name }));
+          if (link && /^unknown op /.test((err as Error).message)) return no(refuse("device_old", { device: link.name }, [{ do: "update", device: link.id }]));
           return result(false, (err as Error).message);
         }
       }
@@ -2259,13 +2285,13 @@ export function createWsHandler(deps: WsDeps) {
       }
       case "task_switch": {
         if (!deps.loadout) throw new Error("switching is not available");
-        let r: { ok: boolean; message?: string; refused?: MoveRefused };
+        let r: { ok: boolean; message?: string; refused?: MoveRefused; refusal?: Refusal };
         try {
           r = await deps.loadout.switchTask(f.taskId, String(f.harness ?? ""), f.model || undefined, deps.runner(), typeof f.device === "string" && f.device ? f.device : undefined, typeof f.effort === "string" && f.effort ? f.effort : undefined);
         } catch (err) {
           r = { ok: false, message: (err as Error).message };
         }
-        send(ws, { t: "action_result", taskId: f.taskId, action: "switch", ok: r.ok, ...(r.message ? { message: r.message } : {}), ...(r.refused ? { moveRefused: r.refused } : {}) });
+        send(ws, { t: "action_result", taskId: f.taskId, action: "switch", ok: r.ok, ...(r.message ? { message: r.message } : {}), ...(r.refused ? { moveRefused: r.refused } : {}), ...(!r.ok && r.refusal ? { refusal: r.refusal } : {}) });
         return;
       }
       case "close_computer": {

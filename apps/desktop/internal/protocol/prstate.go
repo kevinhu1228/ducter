@@ -12,6 +12,8 @@ type TaskPR struct {
 	// LetGo (D602): the task let it go (a duplicate, not needed, or the
 	// task was ended): it no longer holds the task open.
 	LetGo *PRLetGo `json:"letGo,omitempty"`
+	// Merge (D1159): the person asked for its merge.
+	Merge *PRMerge `json:"merge,omitempty"`
 }
 
 // PRLetGo (D602) is why a task let one of its PRs go, and when.
@@ -25,6 +27,7 @@ type PRLetGo struct {
 type OwnedStanding struct {
 	At         string        `json:"at"`
 	Head       string        `json:"head,omitempty"`
+	Base       string        `json:"base,omitempty"` // the branch it goes into
 	Draft      bool          `json:"draft,omitempty"`
 	Changes    []OwnedChange `json:"changes,omitempty"`
 	ApprovedBy []string      `json:"approvedBy,omitempty"`

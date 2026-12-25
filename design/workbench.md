@@ -100,10 +100,9 @@ stands in a word or two (**检查 11/12 / Checks 11/12** · **检查没过 / Che
 **已关闭 / Closed**), and **+n** when it holds more; its tooltip and spoken name carry the PR, its phase in
 full and **分支 {branch} / Branch {branch}**, and the popover opens with a **PR** row listing each PR,
 where it stands and **看 PR / See PR**. Beside the chip the one verb the task's state calls for, each an
-existing path: **到 GitHub 合并 / Merge on GitHub** when the PR is ready (the person's own merge on
-GitHub is the Go; Ducter never merges a PR from here), **开草稿 PR / Open draft PR** when a finished
-branch with changes has no PR (task_action `open_pr`), **看改动 / See changes** when there are changes
-and the workbench isn't already on them. The verb is the bar's one clay button. A phone's one-column
+existing path: **合并 PR / Merge PR** when the PR is ready (the person's own tap is the Go; "Merging a PR"
+below), **看改动 / See changes** when there are changes
+and the workbench isn't already on them. The verb is the bar's one clay button; 开草稿 PR / Open draft PR stands once, by the result. A phone's one-column
 task shows the chip and its verb in its head, under the meta line, 44 tall. On the Mac, 打开 / Open's
 places (D198) moved from the bar into ⋯ as the submenu **打开它的工作副本 / Open its working copy**. On a phone (under 700) the bar holds only the
 task's own actions, each 44 points (D484): **分享 / Share**, the workbench when it has something, and
@@ -122,6 +121,103 @@ Considered and left out of this pass: a terminal (the transcript already shows e
 and its output, D210; a server-owned terminal is a phase of its own, todo), the plan/todo (no
 harness reports one Ducter can show faithfully yet), comments on diff lines sent as context
 (todo).
+
+## When the answer is no (D1159)
+
+*Who:* someone who tapped Merge or Open draft PR and expected it done. *Before:* "Your branch has
+uncommitted changes", in English, and no way on. *After:* it is done; or one line in their language
+says what is in the way, with the thing that clears it as a button.
+
+A refusal is a record, `{ code, facts, ways }` (`packages/protocol/src/refusals.ts`):
+
+- **code** is what it means (`key_files`, `gh_signed_out`, `pr_failing`); **facts** are what the
+  sentence names (files, a branch, a computer). Never a sentence in a fact, except what git or GitHub
+  itself said (`said`).
+- **ways** are what can be done now, the best first. A way is something the client could already do:
+  `act` (the same tap, with `how` it goes on), `ask` (words sent to the task as the person's own),
+  `sign_in` (GitHub, on that computer), `open` (an https page), `changes`, `update` (Ducter there).
+- **One table** says each code, each way and each ask in zh and en. The web reads it; the Mac embeds
+  the same table (`internal/i18n/refusals.json`, written by the table's test) and passes the same cases.
+- **Older sides.** `message` always carries the English made from the record: an older client shows it.
+  A code or a way a client doesn't know falls back to that sentence, never to a dead button. A worker
+  that lacks an op is "runs an older Ducter" with 更新那边的 Ducter / Update Ducter there. Agents and the
+  partner read the same sentence.
+
+It is said once, where the tap was (the result, the working copy's panel, the task's page): the line,
+then the first way as a clay button and the rest quiet. Where that line isn't in view, a toast says it
+with its first way. The workbench's own refusals to read (`wb.err.*`) and a move's (`move.no.*`) keep
+their words and gain ways.
+
+**What a tap does instead of refusing** (`packages/runner/src/integrate.ts`). Open draft PR and Merge into
+{base} commit what is left on the task's branch under its title, new files too, by one function:
+
+- **Staged first, then judged.** Everything is staged and the staged list is what is checked, so a file the
+  task staged itself is read like any other. New files that look like keys stop it (the way on leaves
+  them out); so does a file over GitHub's 100 MB, a repository inside this one, and a file whose conflict
+  isn't resolved. Refused, or stopped by a hook, the index is put back as it was found.
+- **Only the task's own branch, between its turns.** HEAD on another branch or on none is refused. So is a
+  task in the middle of a turn, also one that waits on a question inside it; a turn asked for meanwhile
+  waits in the task's one list like any other (`focus-window-states.md`, "Words sent to a task") and starts
+  when the commit is over, however it ended. A session being opened, a message on its way in and a move count
+  as a turn. A worker looks too: a turn there that this home doesn't know of (it restarted, or let go of a
+  session while that computer was away) refuses the commit.
+- **It never waits for ever** (`long-git.ts`). A commit, a merge and a push run the repository's hooks, a
+  signature and the network, so each has ten minutes here, and a whole tap on a worker four (its answer
+  has five). Past that everything it started is stopped, the index or the merge is taken back, and only
+  then can the task go on. git and gh have no terminal to ask on. A hook that hangs once the commit or the
+  merge is made doesn't undo it. A signature that didn't work is said as that.
+
+Open draft PR then joins what GitHub's branch has that this copy doesn't, pushes and opens it. Commits the
+task had and rewrote away are never joined back: that is refused. Merge into {base} merges into the
+person's checkout beside their other edits (never with git's autostash, in a git old or new), or moves {base} without touching
+their files while they are on another branch. The two commits are looked up once and used throughout, so
+a {base} that moves meanwhile is worked out again, never overwritten. It refuses when both sides changed
+the same lines, when an edit of theirs would be overwritten, while a merge or rebase is under way there
+(also one that rebases {base} in another working copy), and while another task works in that checkout or a
+folder of it. No push is ever forced, and one that names a submodule commit no remote has is refused.
+
+## Merging a PR (D1159)
+
+**合并 PR / Merge PR** stands wherever a ready PR is said: the task's head, its page, its result, its row.
+While checks or a review are missing, the task's page offers **能合并时就合并 / Merge when it's ready**;
+asked for, it reads **能合并时就合并，在等 / Merges as soon as it can** with **不等了 / Stop waiting**.
+
+`protocol/src/pr-merge.ts` reads the PR and decides one step; `core/src/pr-merges.ts` runs it with the
+home's `gh`, else with the `gh` of the computer the task works on (`prMerge`).
+
+| The PR | The tap |
+|---|---|
+| can merge | merged the repository's own way (squash, merge or rebase), read back as merged |
+| behind its base | GitHub brings it up to date; its checks start again, so the merge is the next tap or a wait |
+| checks running, a review missing | refused with Merge when it's ready; with it, waits, also for a review somebody was asked for that no rule requires |
+| goes in through a merge queue | put in the queue once, when everything is ready, at that commit; out of it without merging, the wait ends |
+| at another commit, or going into another base, than the one shown | refused, naming what is there now; 合并这个提交 / Merge this commit covers that one |
+| a draft | refused with 标为可评审并合并 / Mark ready and merge |
+| conflicts, failed checks, changes asked for | refused; Ask the task to fix it, or see it on GitHub |
+
+- **Only the person's tap starts one,** and it covers what they saw: the client sends the PR, its head
+  commit and its base, and a wait keeps all three and ends when one changes. `--match-head-commit`
+  always. The one new head accepted is GitHub's own merge of the base into that commit, asked for at
+  that commit, its second parent checked to be on the base; the wait remembers it asked, so one GitHub
+  shows late is still accepted.
+- **Pointed at another base in the moment it merged.** GitHub checks the commit as it merges, never the
+  base. The base is read back: when it isn't the one tapped, the task says so for good (`pr_merged_elsewhere`),
+  the partner hears the same, and it isn't written down as the person's merge.
+- **Ducter does the waiting.** GitHub's auto-merge is never turned on: it would take commits pushed later.
+  The cost: nobody looks while Ducter is off, and the wait goes on when it is back.
+- **不等了 / Stop waiting is Ducter's own word:** written down before GitHub is asked anything, so it can't
+  fail, and read again right before a merge. A PR in the merge queue is taken out after that; when
+  that doesn't go, the task says it is still there. Only what Ducter put in the queue is taken out; a
+  place somebody else gave it stays, and the task says it may still merge. Two tasks can carry one PR:
+  the last to tap holds the wait, and Stop on either ends it.
+- **A passing error isn't an end.** "Base branch was modified" and a server error are tried again. A merge
+  GitHub took that couldn't be read back says so, and the next look finds it.
+- **Never `--admin`.** What GitHub's rules don't allow is refused as theirs.
+- **A wait** lives in the Log (`pr_merge`), so it outlives a restart; it is looked at each minute, and
+  given up after 7 days (counted again from each tap), or when the PR can no longer merge. One that ends
+  without a merge puts the task back in 待你处理 / Needs you with why, until that is over (another commit, the
+  check passes) or the next tap.
+- D780 is unchanged: it governs what a task may push by itself. These are the person's own taps.
 
 ## In the background, over the composer (D521)
 
