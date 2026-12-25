@@ -1,8 +1,8 @@
 import { createHomeSessions, HOME, type OpenHolders } from "./home-sessions.ts";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { docAsk, prLink, readBack, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
 import { PUSH_ALLOW_ENV, UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
-import { spanText, stepsText, type CoreApi, type HarnessEvent, type HarnessPort, type HarnessSession, type MoveBehind, type OpenStep, type Runner, type SendFile, type SendImage, type SessionSpec } from "@ducter/protocol/src/internal.ts";
+import { isGone, isNotNow, isUnanswered, SessionGoneError, UnansweredError, spanText, stepsText, type CoreApi, type HarnessEvent, type HarnessPort, type HarnessSession, type MoveBehind, type OpenStep, type Runner, type SendFile, type SendImage, type SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { ADOPTED, carriedOn, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterExit, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
 import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@ducter/protocol/src/harness-facts.ts";
 import { createOarHarnessPort, INVENTORY_MS, toolsDown } from "./oar.ts";
@@ -31,6 +31,7 @@ import { limitHit, mergeLimits, type FailedOutcome } from "./limit-hit.ts";
 import { carrySession } from "./account-carry.ts";
 import { CARRIES, CARRY_TEXT_TOKENS, fit, recordHead, recordText, stepsOf, writeSession } from "./carry.ts";
 import { carryHost } from "./carry-host.ts";
+import { asksIt, inLineOrder, owedFrom, OWED_KEYS, SAID_MAX, wordsOf, type Owed } from "./owed.ts";
 import { accountHome } from "@ducter/protocol/src/accounts.ts";
 import { wbHost, WbFail } from "./workbench.ts";
 import { userEditsNote } from "./brief.ts";
@@ -108,6 +109,8 @@ export interface RunnerOptions {
   offlineGraceMs?: number;
   /** D985: the wait before a session whose Ducter tools didn't come up is started once more (default 5 s). */
   toolsRetryMs?: number;
+  /** D1155: how long a session may take to answer a send (tests). */
+  sendAnswerMs?: number;
   /**
    * How long an idle session stays warm before it is parked: the harness process is closed and
    * the next input resumes it by session id (focus-window-states: warm -> parked, 15 min).
@@ -186,6 +189,15 @@ const TOOLS_RETRY_MS = 5_000;
 export const OPEN_SLOW_MS = 30_000;
 /** D339: how long words wait for a stopped turn's end before they go anyway. */
 const STOP_SETTLE_MS = 15_000;
+/** D1155: how often a turn being stopped is looked at, and how long its session is idle before it counts as over. */
+const STOP_TICK_MS = 100;
+const STOP_IDLE_TICKS = 5;
+/** D1155: a session that never answers a send is given up on after this long with its computer connected. */
+const SEND_ANSWER_MS = 180_000;
+/** D1155: a move waits this long for a send on its way to be answered. */
+const MOVE_WAITS_MS = 2_000;
+/** D1155: the most sessions opened for one task with no turn finished between them and nobody asking. */
+const MAX_STARTS = 8;
 /** D282: how much of a task's own history a switch to another agent carries (the rest is in the Log). */
 const CARRY_CHECKPOINTS = 6;
 /** D394: the agents whose rounds start afresh (research/158); pi keeps its one session. */
@@ -204,8 +216,22 @@ interface StartCtx {
   title: string;
   persona: string;
   partnerName: string;
-  /** D415: words said to a task that never started: they go with its first turn, after the brief. */
-  then?: string;
+}
+
+/** D1155: somebody asking for a task still starting: whether a Stop came since, and its words once they are accepted. */
+interface AtDoor {
+  stopped?: boolean;
+  it?: Owed;
+}
+/** The question an ACP agent's permission request is on the card as. */
+const PERMISSION = "acp-permission";
+
+/** D1155: a Stop under way: what it holds, whether it is what makes Ducter's own words wait, and whether a later one was made since. */
+interface AskedStop {
+  words: Owed[];
+  door: AtDoor[];
+  stands: boolean;
+  covered?: boolean;
 }
 
 interface TaskRt {
@@ -275,14 +301,14 @@ interface TaskRt {
   lastWords?: string;
   /** Assistant text spoken during the current turn only (reset on sendTurn so follow-up tool-only turns never republish stale text). */
   wordsThisTurn?: string;
-  interruptRequested?: boolean; // the user stopped the current turn
+  interruptRequested?: boolean; // the person stopped the turn that runs now (holdForStop)
   /**
    * D339: a turn being stopped (an interrupt sent while it worked, its end not yet in): words sent
-   * meanwhile wait here and become the next turn once it has ended. Steered or queued into a turn
+   * meanwhile wait and become the next turn once it has ended. Steered or queued into a turn
    * that is ending, they were lost or ran as a turn the runner didn't know of (a phone's Stop: its
    * note to the task, and the person's next words, got no answer).
    */
-  stopping?: { since: number; words: { text: string; from: From; clientId?: string; media?: MediaRef[] }[]; timer?: ReturnType<typeof setTimeout> };
+  stopping?: { timer?: ReturnType<typeof setInterval> };
   dropped: boolean;
   attention: Attention;
   residency: Residency;
@@ -335,25 +361,56 @@ interface TaskRt {
   limitsSeen?: HarnessEvent["limits"];
   saveAsked: boolean;
   /**
-   * #363: the person's answer (a Go, a reply on the card) that couldn't reach this task: its words
-   * and the seq they were logged at. It is still their answer: it goes first with the next words
-   * that reach the task (a retry, the partner's line after a switch, the computer back), and a
-   * `carried` line marks it delivered then.
+   * D1155: the words accepted for this task and not in its session yet, in order: one queue for
+   * everyone who sends (the Log is where it lives, owed.ts), and one line delivers it (drain).
    */
-  owed: { text: string; seq: number }[];
+  owed: Owed[];
+  /** D1155: what is being delivered now; the next delivery waits for it (never two session starts at once). */
+  line?: Promise<void>;
+  /** D1155: how far its session's stream is dealt with: its journal's number (D1100), else a count. */
+  heard?: number;
+  /** D1155: the last sender waiting for its start or its way back; the next is accepted after it. */
+  door?: Promise<void>;
+  /** D1155: deliveries asked for, and how many of them a start that failed has answered. */
+  asks?: number;
+  answered?: number;
+  /** D1155: senders of kept words, told "queued" when its link goes while they wait. */
+  onAway?: Set<() => void>;
   /**
-   * D974: the one session start in flight (a resume or a fresh seed). Words that
-   * arrive while it runs join it (they go into the session it brings up), never a second start:
-   * on hel 2026-12-10 five wakes and a thread's question each started their own session on a Mac
-   * that didn't answer, two sessions came up, and the question's own start failed last and was lost.
+   * D1155: a start or a delivery failed and its card says so: Ducter's own deliveries open no session
+   * for it again. Only a new send, a retry someone asks for, or its computer coming back does.
    */
-  waking?: Promise<void>;
+  stuck?: boolean;
+  /** D1155: sessions opened since it last finished a turn or somebody asked for something (MAX_STARTS). */
+  starts?: number;
+  /** D1155: Stops so far: a send on its way when one came is not waited for past that turn's end. */
+  stops?: number;
+  /** D1155: words asked for and not on the Log yet (its start is under way), and whether a Stop came since. */
+  atDoor?: Set<AtDoor>;
+  /** D1155: a move to another agent, account or computer is under way: words wait until it is over. */
+  moving?: number;
+  move?: Promise<void>;
+  /** D1155: over (done, replaced, archived), as the Log last said it. */
+  over?: string;
+  /** D1155: how the running turn's words began, and its input id, until their echo. */
+  opening?: { id: string; text: string };
+  /** D1155: what the open session was to hear first, when a Stop or a move came before any words. */
+  unsaid?: { seed: string; after: boolean };
+  /** D1155: Stops asked for and not yet through, the first one first. */
+  stopsAsked?: AskedStop[];
+  /** D1155: the person stopped it and nobody has asked anything since: what Ducter says by itself waits. */
+  stands?: boolean;
+  /** D1155: its session said it is in a turn, and no end of that turn came. */
+  midTurn?: boolean;
+  /** D1155: a turn was running when its computer went: said with the first words when it is back. */
+  cutOff?: boolean;
   prefix: string[];
   /** D325: the person's words held for after this turn, in order (logged whole as task_held). */
   held: HeldMsg[];
-  /** D325: steers sent and not yet seen by the agent: the seq of the words logged, the words, and
-   *  the input id OAR carried (the agent's echo names it where it keeps one). */
-  steers: { seq: number; text: string; id: string }[];
+  /** D325, D1155: words its session took and the agent hasn't shown it read: a turn's own (until its
+   *  echo or that turn's first output) and those sent into a turn. Its session ending first gives
+   *  them back to `owed`. */
+  steers: Owed[];
   context?: number; // the harness's last context reading
   /** D288: the window the harness reads against; the last reading logged for the meter; the
    *  first reading after a compaction is owed (its size after); a /compact asked mid-turn. */
@@ -366,7 +423,8 @@ interface TaskRt {
    *  research/108: the nudge made a done task redo its work and the partner say it again). */
   compactTurn?: boolean;
   /** D142: the folder couldn't be copied; the task asked first. text: the turn held until the answer. */
-  gated?: { text: string };
+  /** seqs (D1155): the words in that text; they are delivered when it is. */
+  gated?: { text: string; seqs: number[] };
   /** D142: the user let it change the folder without a copy. */
   direct?: boolean;
   lang?: LangTag; // the language the user reads its reports in (D292: any tag)
@@ -582,6 +640,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   let disposed = false;
   const links = core.log.sessionLinks;
   const graceMs = opts.offlineGraceMs ?? Number(process.env.DUCTER_OFFLINE_GRACE_MS || 120_000);
+  const sendAnswerMs = opts.sendAnswerMs ?? SEND_ANSWER_MS;
   const toolsRetryMs = opts.toolsRetryMs ?? TOOLS_RETRY_MS;
   const freshRounds = opts.freshRounds ?? process.env.DUCTER_FRESH_ROUNDS !== "0";
   const parkMs = opts.parkIdleMs ?? Number(process.env.DUCTER_PARK_IDLE_MS || 15 * 60_000);
@@ -789,6 +848,15 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (t) t.reportedThisTurn = true;
       return;
     }
+    if (e.kind === "task_state") {
+      const b = e.body as Bodies["task_state"];
+      const t = tasks.get(b.taskId);
+      if (!t) return;
+      const was = t.over;
+      t.over = overAs(b);
+      if (t.over && !was) letGo(t, t.owed);
+      return;
+    }
     if (e.kind !== "report") return;
     const body = e.body as Bodies["report"];
     const t = tasks.get(body.taskId);
@@ -801,9 +869,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   const taskWindows = () => (core.settings?.get().windows ?? resolveWindows(undefined, process.env).windows).tasks;
 
   function setState(t: TaskRt, attention: Attention, residency: Residency, reason?: string, waitsFor?: string) {
-    if (t.attention === attention && t.residency === residency && !reason && !waitsFor) return;
+    // A home that stopped has no say in what became of the work: the next one takes it up (D1155).
+    if (disposed && attention === "failed") return;
+    // What core shows counts too: a report, or whoever else moved the card, may have moved it since.
+    if (t.attention === attention && currentAttention(t) === attention && t.residency === residency && !reason && !waitsFor) return;
     t.attention = attention;
     t.residency = residency;
+    if (attention === "failed" && residency === "parked") t.stuck = true; // D1155
     core.tasks.setState(t.id, attention, residency, reason, undefined, waitsFor);
   }
 
@@ -815,6 +887,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   /** Attention as core sees it (reports/decisions may have moved it), else our own view. */
   function currentAttention(t: TaskRt): Attention {
     return core.tasks.get(t.id)?.attention ?? t.attention;
+  }
+
+  /** D585: where its card stands before the person's words. "Couldn't carry on" is over once it took them (D1155). */
+  function stoodAt(t: TaskRt): Attention {
+    const c = core.tasks.get(t.id);
+    return c?.attention === "failed" && c.cant?.resume ? "blocked" : currentAttention(t);
   }
 
   function logEvent(t: TaskRt, ev: Omit<Bodies["task_event"], "taskId">) {
@@ -908,7 +986,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         t.bgOwed = false;
         const ends = t.bgDone ?? [];
         t.bgDone = undefined;
-        void sendTurn(t, backgroundEnded(ends), "runner").catch((err) => logEvent(t, { role: "system", text: `background wake failed: ${preview(String(err), 500)}` }));
+        void byItself(t, backgroundEnded(ends), "background wake failed");
       },
       own === "no" ? Math.min(bgSettleMs, BG_WAKE_NOW_MS) : bgSettleMs,
     );
@@ -986,8 +1064,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
 
   /** The folder can't be copied: hold the turn and ask first, in a plain sentence (the partner
    *  says it in its own words). Hold is the default; Go or a reply sends the held turn (send). */
-  function askFirst(t: TaskRt, cant: { why: CantKeep; detail?: string }, text: string) {
-    t.gated = { text };
+  function askFirst(t: TaskRt, cant: { why: CantKeep; detail?: string }, text: string, seqs: number[]) {
+    t.gated = { text, seqs };
     t.running = false;
     const a = askBeforeWriting(cant.why, cant.detail, t.lang);
     logEvent(t, { role: "system", from: "runner", raw: { folder: { ask: cant.why, ...(cant.detail ? { detail: cant.detail } : {}) } } });
@@ -1011,19 +1089,19 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       stream: stream(t.id),
       origin: "task",
       kind: "report",
-      body: { taskId: t.id, state: "needs_input", summary: text, questions: [{ id: "acp-permission", text, blocking: true, reversible: false }], evidence: [] },
+      body: { taskId: t.id, state: "needs_input", summary: text, questions: [{ id: PERMISSION, text, blocking: true, reversible: false }], evidence: [] },
     });
     setState(t, "needs_you", t.session ? "warm" : "parked");
   }
 
   /** Returns false when the turn was held for the folder question (askFirst). */
-  async function sendTurn(t: TaskRt, text: string, from: From, logged = false, media?: MediaRef[], conversation = false): Promise<boolean> {
+  async function sendTurn(t: TaskRt, text: string, from: From, logged = false, media?: MediaRef[], conversation = false, owed: Owed[] = []): Promise<boolean> {
     clearTimeout(t.parkTimer);
     if (folderOf(t) && !t.gated) {
       const cant = await keepCopy(t);
       if (cant) {
         if (!logged && from !== "runner") logInput(t, text, from, "turn", undefined, media, conversation);
-        askFirst(t, cant, text);
+        askFirst(t, cant, text, owed.map((o) => o.seq));
         return false;
       }
     }
@@ -1048,11 +1126,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // Every non-user resume/reopen seed uses the channel this session has, never a tool it lacks.
     if (t.noReportTool && from !== "user") text = text.replaceAll("Report via report_to_main when done, blocked, or needing a decision.", "End your turn with the result in your plain-text reply.");
     t.running = true;
+    if (!t.stopping) t.interruptRequested = false; // that Stop was for a turn before this one
     // D1100: a home that restarts before the first word of this turn knows it was asked for.
     const row = t.session?.linkKey ? links?.get(t.id) : undefined;
     if (row) links!.advance(t.id, row.key, row.n, () => turnOf(t));
     setState(t, t.compactTurn ? currentAttention(t) : "working", "hot");
-    await deliver(t, text, "turn", from, logged, media, undefined, conversation);
+    await deliver(t, text, "turn", from, logged, media, undefined, conversation, owed);
     return true;
   }
 
@@ -1061,8 +1140,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   // that may answer the person's open decision; a wake, a watcher's news and Ducter's notes do not.
   /** answer (#363): the person's answer Ducter carries (a Go, a reply on the card): not the person at work in the task. */
   /** kept (D974): words nobody hears a throw for (a word in an Auto's thread): held, never lost. */
-  const logInput = (t: TaskRt, text: string, from: From, mode: string, clientId?: string, media?: MediaRef[], conversation = false, answer = false, kept = false) =>
-    logEvent(t, { role: "user", from, text: preview(text, 16 * 1024), ...(clientId ? { clientId } : {}), ...(media?.length ? { media } : {}), ...(conversation ? { conversation: true as const } : {}), raw: { delivered: mode, ...(answer ? { answer: true } : {}), ...(kept ? { kept: true } : {}) } });
+  const logInput = (t: TaskRt, text: string, from: From, mode: string, clientId?: string, media?: MediaRef[], conversation = false, answer = false, kept = false, owed = false) =>
+    logEvent(t, { role: "user", from, text: preview(text, SAID_MAX), ...(clientId ? { clientId } : {}), ...(media?.length ? { media } : {}), ...(conversation ? { conversation: true as const } : {}), raw: { delivered: mode, ...(answer ? { answer: true } : {}), ...(kept ? { kept: true } : {}), ...(owed ? { owed: true, ...(text.length > SAID_MAX ? { whole: text } : {}) } : {}) } });
 
   /**
    * D206: the pictures for the agent, as files on the home (a worker's session ships their bytes),
@@ -1104,8 +1183,23 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     };
   }
 
-  /** Logs the text first (the Log is the record even if delivery fails), then delivers it. */
-  async function deliver(t: TaskRt, text: string, mode: "turn" | "steer" | "queue", from: From, logged = false, media?: MediaRef[], inputId?: string, conversation = false) {
+  /** D1155: the one name of this asking where the session's computer keeps count: a home that asks again says the same. */
+  const askedAs = (t: TaskRt, o: Owed | undefined) => (o && t.session?.linkKey ? `in:${t.session.linkKey}:${o.seq}${o.tries ? `:${o.tries}` : ""}` : undefined);
+  /** The agent's name for it (a UUID) follows from that, so what it echoes or gives back is known after a restart too. */
+  function inputIdOf(t: TaskRt, o: Owed | undefined): string {
+    const id = askedAs(t, o);
+    if (!id) return randomUUID();
+    const h = createHash("sha256").update(id).digest("hex");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  }
+
+  /**
+   * Logs the text first (the Log is the record even if delivery fails), then delivers it. `owed`:
+   * the accepted words it is, asked under one id where the session's computer keeps count (D1100), so a
+   * home that restarted and asks again is answered, never run again. A session that turns out to
+   * be over is let go of here, at once, whoever was speaking (D1155).
+   */
+  async function deliver(t: TaskRt, text: string, mode: "turn" | "steer", from: From, logged = false, media?: MediaRef[], inputId?: string, conversation = false, owed: Owed[] = []): Promise<void> {
     // D135: what waits for the next turn (the save ask; the brief and progress after a
     // compaction) goes first, logged as the runner's own words. Never before a /compact (D288): it
     // has to stay the message's first word to be a command; it waits for the words after.
@@ -1125,24 +1219,654 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (pics.note) sent = `${sent}\n\n${pics.note}`;
     const docs = filesFor(media);
     if (docs.note) sent = `${sent}\n\n${docs.note}`;
+    // D549: its process may have ended between the start and this send (Claude Code as root exits
+    // at once): the agent's own reason, never a TypeError on the gone session.
+    const s = t.session;
+    const from0 = t.heard ?? 0;
+    const stops0 = t.stops;
+    let asking: ReturnType<HarnessSession["send"]> | undefined;
+    // D1155: a turn's own words are unread too until the agent shows it has them.
+    if (mode === "turn") {
+      for (const o of owed) if (o.late) o.tries = (o.tries ?? 0) + 1; // a turn of its own is another asking
+      inputId = inputIdOf(t, owed[0]);
+      t.opening = { id: inputId, text: flat(sent).slice(0, 200) };
+      for (const o of owed) {
+        (o.inputId = inputId), (o.opens = true), (o.settled = o.late = undefined);
+      }
+      if (owed.length) t.steers = [...t.steers.filter((o) => !owed.includes(o)), ...owed];
+    }
     try {
-      // D549: its process may have ended between the start and this send (Claude Code as root exits
-      // at once): the agent's own reason, never a TypeError on the gone session.
-      const s = t.session;
-      if (!s) throw new Error(t.exitedEarly ?? `${harnessName(t.spec.harness)} stopped before it took the message`);
-      // issue #343: an open ACP permission request is what the person's words answer (selected
-      // only for one of the agent's own options; anything else cancels). It is not a task prompt.
-      if ("pendingPermission" in s && (s as import("./acp.ts").AcpSession).pendingPermission()) {
-        (s as import("./acp.ts").AcpSession).answerPermission(sent);
+      if (!s) throw new SessionGoneError(t.exitedEarly ?? `${harnessName(t.spec.harness)} stopped before it took the message`);
+      const o0 = owed[0];
+      const id = askedAs(t, o0);
+      const once = id ? { id, seqs: owed.map((o) => o.seq) } : undefined;
+      for (const o of owed) o.asked = true;
+      const at = t.heard ?? 0;
+      if (mode === "turn") t.midTurn = undefined;
+      asking = s.send(sent, mode, pics.images.length ? pics.images : undefined, docs.files.length ? docs.files : undefined, inputId, once);
+      const got = await answered(t, s, asking, owed.length > 0);
+      if (t.session === s) noteTurn(t);
+      // Asked again after a restart, it says which words that first asking held. A computer from before
+      // D1155 doesn't: then only the first is sure to be among them, and the rest may be.
+      const took = got?.took ? t.owed.filter((o) => got.took!.includes(o.seq)) : o0?.reasked ? [o0] : owed;
+      for (const o of took) o.since = got?.since ?? (mode === "turn" ? at : (t.heard ?? 0)) + (got?.behind ?? 0);
+      if (!got?.took && o0?.reasked) for (const o of t.owed) if (o.reasked && o !== o0) o.maybe = true;
+      const rest = owed.filter((o) => !took.includes(o));
+      if (!got?.took) for (const o of rest) o.maybe = true;
+      for (const o of owed) o.reasked = undefined;
+      t.steers = t.steers.filter((o) => !rest.includes(o));
+      if (mode === "steer" && (s.linkKey || t.ops.device) && !got?.took) for (const o of took) o.vague = true;
+      carried(t, took);
+    } catch (err) {
+      if (isUnanswered(err) && s && t.session === s && t.stops === stops0 && !t.moving && owed.length && owed.every((o) => t.steers.includes(o))) {
+        if (mode !== "turn") {
+          // Said into a turn, and no answer: its session may be deep in one long command, so it is kept.
+          // The words are its next turn, unless their echo or that answer still comes.
+          for (const o of owed) o.late = o.maybe = o.had = o.keep = true;
+          asking!.then((got) => {
+            const took = owed.filter((o) => o.late && o.inputId === inputId && t.session === s && t.owed.includes(o));
+            for (const o of took) (o.late = undefined), (o.since = got?.since ?? (t.heard ?? 0) + (got?.behind ?? 0));
+            carried(t, took);
+          }, () => {});
+          return;
+        }
+        if ((t.heard ?? 0) > from0) {
+          // It said nothing of the words, and goes on working: it has them as far as anyone knows.
+          for (const o of owed) o.since = t.heard;
+          return carried(t, owed);
+        }
+      }
+      if (mode === "turn" && (!owed.length || owed.some((o) => t.owed.includes(o)))) {
+        t.running = t.midTurn = false;
+        t.steers = t.steers.filter((o) => !owed.includes(o));
+      }
+      if (s && isGone(err)) {
+        // Its stream normally ends by itself in a moment, with its last words and how it exited.
+        for (let i = 0; i < 10 && t.session === s; i++) await Bun.sleep(10);
+        forget(t, s);
+      }
+      // Its process ended before it did anything: whatever the send says, that exit's own words are why.
+      throw t.exitedEarly ? new SessionGoneError(t.exitedEarly) : err;
+    }
+  }
+
+  /**
+   * D1155: a session's answer to a send, or the end of the wait for it: the session ended or was
+   * replaced, a Stop came and the turn is over, a move waits for it, or it says nothing for
+   * sendAnswerMs with its computer connected. The line is free then, and the agent may have the words.
+   */
+  function answered<T>(t: TaskRt, s: HarnessSession, sent: Promise<T>, words: boolean): Promise<T> {
+    const stops = t.stops;
+    let waited = 0;
+    let moving = 0; // a move's own first turn waits for its computer like any other
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const over = new Promise<never>((_, no) => {
+      const every = Math.min(50, sendAnswerMs);
+      timer = setInterval(() => {
+        if (t.ops.device?.online() !== false) waited += every;
+        if (t.moving && words) moving += every;
+        const why = t.session !== s ? "its session ended" : t.stops !== stops && !t.stopping ? "it was stopped" : moving >= MOVE_WAITS_MS ? "it is moving" : waited >= sendAnswerMs ? "no answer came" : undefined;
+        if (why) no(new UnansweredError(`${harnessName(t.spec.harness)} didn't say it took the message: ${why}`));
+      }, every);
+    });
+    sent.catch(() => {}); // whatever it says later, nobody waits for it
+    return Promise.race([sent, over]).finally(() => clearInterval(timer));
+  }
+
+  // ---------- D1155: words sent to a task arrive once, or their sender is told once ----------
+
+  function logAccepted(t: TaskRt, w: Omit<Owed, "seq">, clientId?: string): number {
+    const mode = !isBusy(t) || t.stopping ? "turn" : w.queue || !t.session?.canSteer ? "queue" : "steer";
+    return logInput(t, w.text, w.from as From, mode, clientId, w.media, w.conversation, w.answer, w.keep && w.from === "partner", true).seq;
+  }
+  /** On the Log before anything is tried with them. */
+  function accept(t: TaskRt, w: Omit<Owed, "seq">, o: { clientId?: string; logged?: number } = {}): Owed {
+    const had = o.logged === undefined ? undefined : t.owed.find((x) => x.seq === o.logged);
+    if (had) return had;
+    const seq = o.logged ?? logAccepted(t, w, o.clientId);
+    const it: Owed = { ...w, seq, ...(t.held.length ? { after: t.held.map((h) => h.id) } : {}) };
+    const last = t.owed.at(-1);
+    t.owed.push(it);
+    if (last && inLineOrder(last, it) > 0) {
+      // On the Log as it was asked for, before words that were ahead of it at the door: its place is after them.
+      it.at = (last.at ?? last.seq) + 0.001;
+      logEvent(t, { role: "system", from: "runner", raw: { line: t.owed.map((x) => x.seq) } });
+    }
+    return it;
+  }
+
+  /** The session took them. */
+  function carried(t: TaskRt, batch: readonly Owed[]) {
+    const now = batch.filter((o) => t.owed.includes(o));
+    if (!now.length) return;
+    t.owed = t.owed.filter((o) => !now.includes(o));
+    const into = now.find((o) => t.steers.includes(o));
+    for (const o of now) o.done ??= into && !into.opens ? "steered" : "prompted";
+    logEvent(t, { role: "system", from: "runner", raw: { carried: now.map((o) => o.seq), ...(into ? { unread: into.inputId, ...(into.opens ? { opens: true } : {}), ...(t.session?.linkKey ? { since: into.since } : {}) } : {}) } });
+  }
+
+  /** What a session that is over never said it read is still to be said. */
+  function takeBack(t: TaskRt) {
+    // Asked of it before this home restarted or its link went, and not answered for: it may have had those too.
+    const back = [...t.owed.filter((o) => o.reasked), ...t.steers.filter((o) => !o.settled && !t.owed.includes(o))];
+    t.steers = [];
+    giveBack(t, back);
+  }
+  function giveBack(t: TaskRt, back: Owed[], had = true) {
+    if (!back.length) return;
+    back.sort(inLineOrder); // as its line on the Log is read
+    for (const o of back) {
+      o.keep = true;
+      o.maybe = o.had ||= had; // an earlier session may have had it, whatever this one says
+      o.settled = o.opens = o.asked = o.reasked = o.late = undefined;
+      o.tries = (o.tries ?? 0) + 1;
+    }
+    t.owed = [...t.owed.filter((o) => !back.includes(o)), ...back].sort(inLineOrder);
+    logEvent(t, { role: "system", from: "runner", raw: { handedBack: back.map((o) => o.seq) } });
+    if (overAs(core.tasks.get(t.id))) letGo(t, back);
+  }
+
+  /**
+   * D1155: the person's Stop, whole (design/focus-window-states.md, "What a Stop holds"). It ends the turn
+   * that runs (`interruptRequested`, until that turn or its session is over, however it ends), and
+   * holds the words given before it that the agent hasn't shown it read: waiting in line, in its
+   * session unread, or still at the door. Held words are said with the next ones, never by
+   * themselves: `waits` on each word, so whatever else happens to it (given back, moved, a restart)
+   * can't lose the hold. Until the person or the partner asks something of the task, what Ducter says by
+   * itself waits with them (`stands`): nothing nobody asked for restarts what the person stopped. Not
+   * with Ducter's own stop (`own`: a budget, a time limit). Returned: how it ended, made or not.
+   */
+  function holdForStop(t: TaskRt, own = false): (made: boolean) => void {
+    const words = [...new Set([...t.owed, ...t.steers])].filter((o) => !o.waits && !o.settled);
+    const door = [...(t.atDoor ?? [])].filter((x) => !x.stopped);
+    const stood = !!t.stands;
+    const me: AskedStop = { words, door, stands: !own && !stood && (words.length > 0 || door.length > 0 || isBusy(t) || t.running || !!t.midTurn || currentAttention(t) === "working" || currentAttention(t) === "queued") };
+    (t.stopsAsked ??= []).push(me);
+    if (me.stands) setStands(t, true);
+    else if (stood && !own) logEvent(t, { role: "system", from: "runner", raw: { stands: true } }); // for the words at the door
+    t.stops = (t.stops ?? 0) + 1;
+    for (const x of door) x.stopped = true;
+    markWaits(t, words, true);
+    return (made) => {
+      const later = t.stopsAsked!.slice(t.stopsAsked!.indexOf(me) + 1);
+      const earlier = t.stopsAsked!.slice(0, t.stopsAsked!.indexOf(me));
+      t.stopsAsked = [...earlier, ...later];
+      // Another one, asked after these words too, covers them whatever becomes of this one.
+      if (made) return void earlier.forEach((x) => (x.covered = true));
+      if (me.covered) return;
+      const next = later[0];
+      if (next) return void (next.words.push(...me.words), next.door.push(...me.door), (next.stands ||= me.stands));
+      t.stops!--;
+      for (const x of me.door) x.stopped = undefined;
+      const words = [...me.words, ...me.door.flatMap((x) => x.it ?? [])];
+      // The hold it began is over, with what Ducter said meanwhile; an earlier one is ended by what somebody asked.
+      if (me.stands || words.some(asksIt)) return endHold(t);
+      if (!t.stands) markWaits(t, words, false);
+    };
+  }
+  function setStands(t: TaskRt, stands: boolean) {
+    if (!!t.stands === stands) return;
+    t.stands = stands || undefined;
+    logEvent(t, { role: "system", from: "runner", raw: { stands } });
+  }
+  const compacts = (t: TaskRt, text: string) => t.base.harness === "claude-code" && text.trim() === "/compact";
+  /** The person's next words after a Stop, the partner's, or a retry: what it held goes with them. */
+  function endHold(t: TaskRt) {
+    setStands(t, false);
+    markWaits(t, [...new Set([...t.owed, ...t.steers])], false);
+  }
+  function markWaits(t: TaskRt, words: readonly Owed[], waits: boolean) {
+    const now = words.filter((o) => !!o.waits !== waits);
+    if (!now.length) return;
+    for (const o of now) o.waits = waits || undefined;
+    logEvent(t, { role: "system", from: "runner", raw: { [waits ? "waits" : "goOn"]: now.map((o) => o.seq) } });
+  }
+  /** Words that may be said now: anything a Stop doesn't hold. */
+  const sayable = (t: TaskRt): boolean => t.owed.some((o) => !o.waits);
+
+  /** Over: done, replaced or archived (a start that failed is archived too, and waits for its retry). */
+  function overAs(c: { attention: Attention; residency: Residency } | undefined): string | undefined {
+    if (!c) return undefined;
+    return c.attention === "done" || c.attention === "superseded" ? c.attention : c.residency === "archived" && c.attention !== "failed" && c.attention !== "dropped" ? "archived" : undefined;
+  }
+
+  /**
+   * The task is over with these still waiting: they go, so nothing wakes it for them later. Said once
+   * when the person's own are among them. What is on its way into a session right now arrives.
+   */
+  function letGo(t: TaskRt, words: readonly Owed[]) {
+    const gone = words.filter((o) => t.owed.includes(o) && !t.steers.includes(o));
+    if (!gone.length) return;
+    t.owed = t.owed.filter((o) => !gone.includes(o));
+    for (const o of gone) o.err = new Error("the task ended before it could hear this");
+    const own = gone.some((o) => o.from === "user" || o.answer);
+    logEvent(t, { role: "system", from: "runner", ...(own ? { text: "delivery failed: the task ended before it could hear this; send it again if it still matters" } : {}), raw: { letGo: gone.map((o) => o.seq), ...(own ? notArrived(gone) : {}) } });
+  }
+  /** `undelivered` (one seq) is what a client or home from before D1155 reads; `notArrived` is all of them. */
+  const notArrived = (words: readonly Owed[]) => (words.length ? { undelivered: words.at(-1)!.seq, ...(words.length > 1 ? { notArrived: words.map((x) => x.seq) } : {}) } : {});
+
+  /** The agent's own word that it dropped an input: a Stop did (it is said next), or it refuses it (told once). */
+  function inputDropped(t: TaskRt, raw: { reason?: string; message?: string; inputId?: string }) {
+    const all = raw.inputId ? t.steers.filter((x) => x.inputId === raw.inputId) : [];
+    if (!all.length) return;
+    t.steers = t.steers.filter((x) => !all.includes(x));
+    if (raw.reason === "runtime_refused") return void logEvent(t, { role: "system", from: "runner", text: `delivery failed: ${preview(raw.message ?? `${harnessName(t.spec.harness)} refused it`, 500)}`, raw: notArrived(all) });
+    giveBack(t, all, false); // it says itself that it never read them
+    if (!isBusy(t)) void drain(t);
+  }
+
+  /** Its session is over: nothing more is said to it, and the next words open it again by its id. */
+  function forget(t: TaskRt, s: HarnessSession) {
+    if (t.session !== s) return;
+    over.add(s);
+    takeBack(t);
+    if (t.running) t.cutOff = true;
+    endStopping(t);
+    t.interruptRequested = false;
+    t.session = undefined;
+    t.running = false;
+    t.bg?.clear();
+    t.bgOwed = false;
+    clearTimeout(t.bgSettle);
+    t.bgSettle = undefined;
+    setState(t, currentAttention(t), "parked");
+    void s.close().catch(() => {});
+  }
+  /** Sessions let go of so: their last words are still logged, their turns are nobody's. */
+  const over = new WeakSet<HarnessSession>();
+
+  /**
+   * These words didn't get through. A sender who hears the throw has them back (`letGo`); the rest
+   * stay first in line, and of them only an answer (its card says it) and the last are named. One line for the person per cause: the same cause again is on record only.
+   */
+  function notSent(t: TaskRt, batch: readonly Owed[], err: unknown, o: { text?: string; raw?: object; all?: boolean } = {}) {
+    const back = batch.filter((x) => t.owed.includes(x) && (o.all ? !x.answer : !x.keep));
+    t.owed = t.owed.filter((x) => !back.includes(x));
+    for (const x of back) x.err = err;
+    if (!o.text && !back.length && !o.raw) return;
+    logEvent(t, { role: "system", from: "runner", ...(o.text ? { text: o.text } : {}), raw: { ...o.raw, ...notArrived(batch.filter((x) => x.answer || !x.keep || x === batch.at(-1))), ...(back.length ? { letGo: back.map((x) => x.seq) } : {}) } });
+  }
+
+  /** The one way words reach a task's session, one delivery at a time, in the order they were accepted. */
+  function drain(t: TaskRt, fromBack = false): Promise<void> {
+    const mine = (t.asks = (t.asks ?? 0) + 1);
+    return inLine(t, async () => {
+      if (mine > (t.answered ?? 0)) await drainNow(t, fromBack);
+    });
+  }
+  function inLine(t: TaskRt, fn: () => Promise<void>): Promise<void> {
+    const mine = (t.line ?? Promise.resolve()).then(fn);
+    t.line = mine.catch((err) => console.error(`[runner] ${t.id}: a delivery stopped:`, err));
+    return mine;
+  }
+
+  async function drainNow(t: TaskRt, fromBack: boolean): Promise<void> {
+    const said = core.tasks.get(t.id)?.cant; // what its card says already
+    let again = false; // reopened once for these words
+    let queued = false; // refused as a turn because one was running
+    for (;;) {
+      await t.started.catch(() => {});
+      const next = t.owed.length ? t.owed : t.steers;
+      const waits = t.waiting || t.moving || (next.length && next.every((o) => o.waits)) || (t.stuck && !t.session) || t.stopping || (isBusy(t) && t.owed.some((o) => o.late)) || (t.gated && t.owed.every((o) => t.gated!.seqs.includes(o.seq)));
+      if (disposed || t.dropped || waits || (!t.owed.length && (t.session || !t.steers.length))) return;
+      if (t.retune && t.session && !isBusy(t)) await applyRetune(t);
+      if (t.freshRound && t.owed.some((o) => o.from === "partner")) await startRoundAfresh(t);
+      if (!t.session && neverStarted(t) && core.places && currentAttention(t) === "failed") return startWith(t);
+      const d = t.ops.device;
+      // D1100: its session may still run on its computer from before this home restarted.
+      if (!t.session && (d?.online() ?? !!home) && links?.get(t.id)) await attach(t).catch(() => false);
+      if (d && !d.online()) {
+        // #363: they wait for its computer, as work in flight does (D293's grace, then 等 {computer}).
+        notSent(t, t.owed, new DeviceOfflineError(d.name));
+        if (!t.session && t.owed.length) deviceLost(t, true, !fromBack);
         return;
       }
-      await s.send(sent, mode, pics.images.length ? pics.images : undefined, docs.files.length ? docs.files : undefined, inputId);
-    } catch (err0) {
-      // A send the exiting process refused ("prompt rejected: runtime exited") says the exit's own words when known.
-      const err = t.exitedEarly && /runtime exited|stopped before it took/.test(String(err0)) ? new Error(t.exitedEarly) : err0;
-      if (mode === "turn") t.running = false;
-      logEvent(t, { role: "system", from: "runner", text: `delivery failed: ${preview(String(err), 500)}` });
+      let woke = t.session ? t.unsaid : undefined;
+      t.unsaid = undefined;
+      if (!t.session) {
+        try {
+          woke = await wake(t);
+        } catch (err) {
+          if (disposed) return;
+          t.answered = t.asks; // everyone waiting on this start has its answer: never one start per word
+          if (!isOffline(err)) return cantCarryOn(t, err, t.owed, said, undefined, true);
+          notSent(t, t.owed, err);
+          if (t.owed.length) deviceLost(t, true, !fromBack);
+          else setState(t, currentAttention(t), "parked");
+          return;
+        }
+        if (t.dropped) return closeOpened(t);
+        if (disposed) return;
+        if (!sayable(t) || t.moving) {
+          // Stopped, moved or over while it opened: no turn starts, and what the session was to hear waits with the words.
+          t.unsaid = woke;
+          const att = currentAttention(t);
+          setState(t, t.owed.length && !sayable(t) && att === "working" ? "blocked" : att, "warm");
+          return armPark(t);
+        }
+      }
+      const ask = openPermission(t);
+      if (ask) {
+        // issue #343: it is what the person's words answer (the partner's for them too): one of the agent's own
+        // options, or it is cancelled and they are its next turn. What Ducter says by itself waits for the turn's end.
+        const o = t.owed.find((x) => !x.waits && asksIt(x));
+        if (!o) return;
+        try {
+          if (await ask.answerPermission(o.text)) carried(t, [o]);
+        } catch (err) {
+          return notSent(t, [o], err); // its link went: asked again with it back
+        }
+        if (!isBusy(t)) continue;
+        return;
+      }
+      const into = isBusy(t) && !t.gated && !woke;
+      // D325: what the person held goes first, in order.
+      if (!into && !t.gated) releaseHeld(t);
+      // One turn is one speaker's words (the person's carry their own authority, D585); a folder's
+      // question is answered by everything said since.
+      const now = t.owed.filter((o) => !o.waits);
+      // Into the running turn only what it can take now. The rest waits here for its end, never in the agent's own queue.
+      const wall = now.findIndex((o) => o.later); // and nothing past one it wouldn't take
+      const batch = into ? (t.session!.canSteer ? now.slice(0, wall < 0 ? undefined : wall).filter((o) => !o.queue) : []) : t.gated ? now : now.slice(0, ((n) => (n < 0 ? undefined : n))(now.findIndex((o) => o.from !== now[0]!.from)));
+      if (into && !batch.length) {
+        // Nothing is said, so nothing would notice that its session is over (D1155).
+        if (!(await isOver(t))) return;
+        again = true;
+        continue;
+      }
+      if (!batch.length) return;
+      const was = currentAttention(t);
+      try {
+        if (into) {
+          for (const o of batch) {
+            await sayInto(t, o);
+            if (o.late) break; // the ones after it wait with it
+          }
+          if (batch.some((o) => o.late) && !isBusy(t)) continue; // that turn ended meanwhile
+          return;
+        }
+        await sayAsTurn(t, batch, woke);
+        if (t.gated) return;
+        continue; // whoever else spoke since: into this turn, or after it
+      } catch (err) {
+        if (disposed) return;
+        const left = batch.filter((o) => t.owed.includes(o));
+        if (batch.length && !left.length) continue; // it showed it has them, whatever its answer
+        if (into && isNotNow(err)) {
+          // Not into this turn: with its end they are the next one.
+          for (const o of left) (o.later = true), (o.tries = (o.tries ?? 0) + 1);
+          continue;
+        }
+        if (isUnanswered(err)) {
+          const waits = left.every((o) => o.waits) || t.moving || t.dropped;
+          giveBack(t, left);
+          if (waits) continue;
+          if (t.session) forget(t, t.session); // it answers nothing: the next one hears them
+          if (again) return cantCarryOn(t, err, left, said);
+          again = true;
+          continue;
+        }
+        if (isGone(err) && !again && !woke) {
+          again = true;
+          continue;
+        }
+        if (isOffline(err)) {
+          // Its link went with these words on the way: they may be there.
+          for (const o of left) o.maybe = true;
+          return notSent(t, left, err);
+        }
+        if (isGone(err)) return cantCarryOn(t, err, left, said);
+        for (const o of left) o.tries = (o.tries ?? 0) + 1; // refused: asked again, it is another asking
+        if (!into && !queued && isBusy(t)) {
+          queued = true;
+          continue;
+        }
+        // The session is there and refuses these words: no use keeping them. Their sender hears it;
+        // where nobody does, the card says it.
+        const text = `delivery failed: ${preview(String(err), 500)}`;
+        if (into && isBusy(t)) {
+          // It works on something else: that goes on. Words someone keeps are tried again as its next turn.
+          const o = left[0]!;
+          const told = o.told;
+          o.told = true;
+          notSent(t, [o], err, told ? {} : { text });
+          if (t.owed.includes(o)) return;
+          continue; // its sender has it back; the others still go
+        }
+        if (!left.some((o) => o.keep)) {
+          notSent(t, left, err, { text });
+          if (!into && currentAttention(t) === "working" && !isBusy(t)) setState(t, was, "warm");
+          return;
+        }
+        return cantCarryOn(t, err, left, said, text);
+      }
+    }
+  }
+
+  /**
+   * D1155: a start whose computer went while it opened is asked again when that computer is back, which
+   * may be long. The person moving the task meanwhile ends that wait; a session that opens there after all is closed.
+   */
+  function orLeft<T>(t: TaskRt, opening: Promise<T>, close?: (v: T) => unknown): Promise<T> {
+    const d = t.ops.device;
+    if (!d || t.moving) return opening; // the move's own
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const left = new Promise<never>((_, no) => {
+      timer = setInterval(() => {
+        if (!t.moving || d.online()) return;
+        clearInterval(timer);
+        opening.then((v) => close?.(v)).catch(() => {});
+        no(new DeviceOfflineError(d.name));
+      }, 50);
+    });
+    return Promise.race([opening, left]).finally(() => clearInterval(timer));
+  }
+
+  /** Done, or its computer's link is away: whoever waits is told then, and it goes on without them. */
+  async function orAway(t: TaskRt, going: Promise<void>): Promise<void> {
+    const d = t.ops.device;
+    if (!d) return going;
+    let away!: () => void;
+    const gone = new Promise<void>((r) => (away = r));
+    (t.onAway ??= new Set()).add(away);
+    if (!d.online()) away();
+    await Promise.race([going, gone]).finally(() => t.onAway?.delete(away));
+  }
+
+  /** There is something new to open it for (words, a retry, a move, its computer back): it may be tried again. */
+  function mayOpen(t: TaskRt) {
+    t.stuck = undefined;
+    t.starts = 0;
+  }
+  /**
+   * D1155: this task is asked to run again: somebody's words, Try again, a start somewhere else, a move.
+   * The one way all of them go: what it couldn't do before is tried, and a Stop's hold is over, with its
+   * words said. Not when another Stop came since it was asked (`stopped`).
+   */
+  function askedToRun(t: TaskRt, stopped = false) {
+    mayOpen(t);
+    if (!stopped) endHold(t);
+  }
+
+  /**
+   * A move to another agent, account or computer, whole: what is on its way ends first, what is
+   * accepted meanwhile waits, and only then is it said, there. `own`: Ducter's own idea, or only
+   * another model of the same agent: nobody asked it to run again, so a Stop's hold stays.
+   */
+  async function moved<T extends { ok: boolean }>(t: TaskRt, own: boolean, move: (goOn: (att: Attention, words?: string) => Promise<void>) => Promise<T>): Promise<T> {
+    const stops = t.stops;
+    // Something left to do: it carries on there now. Not when a Stop came since the move was asked:
+    // it waits there, and hears what it was to hear with the next words.
+    const goOn = async (att: Attention, words = "") => {
+      const still = att === "working" || att === "queued" ? "blocked" : att;
+      if (t.stops !== stops) return setState(t, still, "parked");
+      const seed = await resumeOrSeed(t);
+      if (t.stops !== stops) {
+        t.unsaid = { seed: seed || words, after: false };
+        setState(t, still, "warm");
+        return armPark(t);
+      }
+      setState(t, "working", "hot");
+      await sendTurn(t, seed || words, "runner");
+    };
+    t.moving = (t.moving ?? 0) + 1;
+    // Asked twice at once, one after the other: two at once opened two agents.
+    const before = t.move ?? Promise.resolve();
+    let over!: () => void;
+    t.move = new Promise((r) => (over = r));
+    try {
+      await before;
+      await t.line;
+      const was = { stuck: t.stuck, starts: t.starts };
+      mayOpen(t);
+      const r = await move(goOn);
+      if (!r.ok) t.stuck ||= was.stuck;
+      else if (!own) askedToRun(t, t.stops !== stops);
+      return r;
+    } finally {
+      over();
+      t.moving = t.moving > 1 ? t.moving - 1 : undefined;
+      // It waits there with no session yet: what the last one hadn't read is back in line.
+      if (!t.session && !t.moving) takeBack(t);
+      if (t.owed.length || t.steers.length) void drain(t);
+    }
+  }
+
+  /** A session that opened for a task cancelled meanwhile. */
+  async function closeOpened(t: TaskRt) {
+    const s = t.session;
+    t.session = undefined;
+    t.running = false;
+    await s?.close().catch(() => {});
+  }
+
+  /** An ACP agent's open question for a permission: its turn stands still until it is answered. */
+  function openPermission(t: TaskRt): import("./acp.ts").AcpSession | undefined {
+    const s = t.session as import("./acp.ts").AcpSession | undefined;
+    return s && "pendingPermission" in s && s.pendingPermission() ? s : undefined;
+  }
+
+  /** Words wait for its turn's end: is there still a session to end it? One that is over is let go of. */
+  async function isOver(t: TaskRt): Promise<boolean> {
+    const s = t.session;
+    if (!s?.gone || !(await s.gone().catch(() => false)) || t.session !== s) return false;
+    // Its stream normally ends by itself in a moment, with its last words and how it exited.
+    for (let i = 0; i < 10 && t.session === s; i++) await Bun.sleep(10);
+    forget(t, s);
+    return true;
+  }
+
+  /** Into the turn that runs now. */
+  async function sayInto(t: TaskRt, o: Owed) {
+    if (!t.owed.includes(o)) return; // it was there already
+    o.inputId = inputIdOf(t, o); // OAR's input id (a UUID): the agent's echo names it
+    o.settled = o.opens = undefined;
+    t.steers.push(o);
+    try {
+      await deliver(t, takeEdits(t.id, wordsOf([o])), "steer", o.from as From, true, o.media, o.inputId, o.conversation, [o]);
+    } catch (err) {
+      t.steers = t.steers.filter((x) => x !== o);
       throw err;
+    }
+  }
+
+  /** All of them as the next turn: the agent reads them in the order they were accepted. */
+  async function sayAsTurn(t: TaskRt, batch: Owed[], woke?: { seed: string; after: boolean }) {
+    // D142: the answer to "change this folder without a copy?". Go, or a reply the task
+    // reads, sends the turn held for it; from here on it doesn't ask again.
+    const g = t.gated;
+    let text: string;
+    if (g) {
+      text = `${g.text}
+
+${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
+      t.gated = undefined;
+      t.direct = true;
+      logEvent(t, { role: "system", from: "runner", raw: { folder: { direct: true } } });
+    } else text = takeEdits(t.id, wordsOf(batch)); // D214: what the user changed goes to the agent, never into their own words in the Log
+    // Cut off in the middle of its work: it hears that with them (a new session's seed says it itself).
+    if (t.cutOff && woke && !woke.seed) t.prefix.push(resumeAfterExit(t.noReportTool));
+    t.cutOff = undefined;
+    // #295: a fresh session's seed goes after a /command the person typed, never before it.
+    if (woke?.seed) text = woke.after ? slashKeepsFirst(text, woke.seed) : seedThen(woke.seed, text);
+    const from = g ? "runner" : (batch.at(-1)!.from as From);
+    if (from === "user") t.askedFrom ??= stoodAt(t); // D585: before it is set working
+    // A finished or held task goes back to work.
+    if (woke || currentAttention(t) !== "working") setState(t, "working", "hot");
+    const media = batch.flatMap((o) => o.media ?? []);
+    if (!(await sendTurn(t, text, from, !g, media.length ? media : undefined, batch.some((o) => o.conversation), batch))) for (const o of batch) o.done = "prompted";
+  }
+
+  /**
+   * Its session brought back: by its native id, else a new one from the brief and saved progress.
+   * Resuming takes seconds (measured ~10 s for Claude Code); the words are on the Log already.
+   */
+  async function wake(t: TaskRt, compacting = false): Promise<{ seed: string; after: boolean }> {
+    const archived = t.residency === "archived";
+    const finished = archived || FINISHED.includes(currentAttention(t));
+    setState(t, currentAttention(t), "provisioning");
+    // Archived after a merge: its worktree was removed; add it back from the kept branch.
+    // D908: a finished repo task whose work is already in its base carries on
+    // from the base as it is now (a new branch once its PR merged), never from the old code.
+    const card = core.tasks.get(t.id) ?? t.card;
+    const fresh = finished && card.place.kind === "repo" && !!card.place.branch && !compacting;
+    if (archived || fresh) {
+      const got = await orLeft(t, t.ops.provision({ place: card.place, cwd: t.spec.cwd, ...((d) => (d ? { dataDir: d } : {}))(t.dataDir ?? (t.ops.device ? undefined : core.dataDir)), ...(archived ? { again: true } : {}), ...(fresh ? { fresh: { merged: mergedOf(card) } } : {}) }));
+      if (got && got.fresh) freshBased(t, card, got.fresh);
+      tellWarm(t, got);
+    }
+    await orLeft(t, copiesReturned(t));
+    const seed = await resumeOrSeed(t);
+    const after = !!t.seedAfter;
+    t.seedAfter = undefined;
+    return { seed, after };
+  }
+
+  /**
+   * D415: words to a task that never started (it failed before its agent did: hel's
+   * 改进 Mem 常规设置页, 2026-11-20) start it: its place asked again, fresh (D395's 再试一次),
+   * its brief first, the words after it (launch). Never a resume of a session that was never there.
+   */
+  async function startWith(t: TaskRt) {
+    const batch = [...t.owed];
+    const p = await core.places!.replan(t.id, { action: "reopen" });
+    const s = p.ok ? await runner.restartAt!(t.id, p.place) : p;
+    if (s.ok) return void batch.forEach((o) => (o.done = "prompted"));
+    notSent(t, batch, new Error(s.message ?? "It couldn't start."), { text: `couldn't start it again: ${s.message ?? "no reason given"}`, all: true });
+  }
+
+  /**
+   * D288: the person's own Compact now on Claude Code (its /compact runs as typed): a command to the
+   * session as it is, never kept for a later one. Not work either: a finished or waiting task
+   * keeps its state and owes no report after it (research/108).
+   */
+  async function sayCompact(t: TaskRt, text: string, clientId?: string): Promise<void> {
+    logInput(t, text, "user", "turn", clientId);
+    const fail = (why: string) => logEvent(t, { role: "system", from: "runner", text: `could not compact: ${why}`, raw: { slash: "compact", failed: why } });
+    for (let again = false; ; again = true) {
+      if (!t.session && (t.ops.device?.online() ?? !!home) && links?.get(t.id)) await attach(t).catch(() => false);
+      try {
+        if (t.ops.device && !t.ops.device.online()) throw new DeviceOfflineError(t.ops.device.name);
+        const { seed } = t.session ? { seed: "" } : await wake(t, true);
+        if (t.dropped) return void (await closeOpened(t));
+        if (seed) {
+          // A fresh session (the old one couldn't be resumed): nothing to compact. What it was
+          // to hear goes before the person's next words.
+          t.prefix.push(seed);
+          setState(t, currentAttention(t), "warm");
+          logEvent(t, { role: "system", from: "runner", text: "nothing to compact: its agent started a fresh session", raw: { slash: "compact", failed: "fresh session" } });
+          return;
+        }
+        t.compactTurn = true;
+        await sendTurn(t, text, "user", true);
+        return;
+      } catch (err) {
+        t.compactTurn = false;
+        if (isGone(err) && !again) continue;
+        fail(preview(String((err as Error)?.message ?? err), 300) ?? "no reason given");
+        setState(t, currentAttention(t), t.session ? "warm" : "parked");
+        throw err;
+      }
     }
   }
 
@@ -1154,25 +1878,23 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     core.log.append({ persona: t.persona, stream: stream(t.id), origin: "task", kind: "task_held", body: { taskId: t.id, held } });
   }
 
-  /**
-   * What is held goes first, in order, each logged as the person's own words, then `text`: one
-   * turn carrying all of them (the agent reads them in the order they were written).
-   */
-  function withHeld(t: TaskRt, text: string, media?: MediaRef[]): { text: string; media?: MediaRef[] } {
+  /** What is held is said now: on the Log as the person's own words first, then no longer held. */
+  function releaseHeld(t: TaskRt, queue = false) {
     const held = t.held;
-    if (!held.length) return { text, ...(media?.length ? { media } : {}) };
+    if (!held.length) return;
+    // In the order all of it was written: before the words that came after it, and only those.
+    let before = false;
+    for (const h of held) {
+      const it = accept(t, { text: h.text, from: "user", keep: true, ...(queue ? { queue } : {}), ...(h.media?.length ? { media: h.media } : {}) }, { clientId: h.id });
+      t.owed.pop();
+      const at = t.owed.findIndex((o) => o.after?.includes(h.id));
+      before ||= at >= 0;
+      if (at >= 0) it.at = (t.owed[at]!.at ?? t.owed[at]!.seq) - 0.5; // given back later, it is still before them
+      t.owed.splice(at < 0 ? t.owed.length : at, 0, it);
+      it.after = undefined;
+    }
+    if (before) logEvent(t, { role: "system", from: "runner", raw: { line: t.owed.map((x) => x.seq) } }); // the next home's order too
     setHeld(t, []);
-    for (const h of held) logInput(t, h.text, "user", "turn", h.id, h.media);
-    const all = [...held.flatMap((h) => h.media ?? []), ...(media ?? [])];
-    return { text: [...held.map((h) => h.text), text].filter((s) => s.trim()).join("\n\n"), ...(all.length ? { media: all } : {}) };
-  }
-
-  /** The turn ended: what was held is the next turn. */
-  async function drainHeld(t: TaskRt) {
-    const next = withHeld(t, "");
-    t.nudged = false;
-    t.stallNoted = false;
-    await sendTurn(t, takeEdits(t.id, next.text), "user", true, next.media);
   }
 
   /**
@@ -1182,19 +1904,46 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * Matched by the input id where the agent keeps it (Claude Code's uuid, Codex's clientId,
    * DeepSeek Harness's id), else by the words (pi; a worker before the id was passed).
    */
+  const flat = (s: string) => s.replace(/\s+/g, " ").trim();
   function steerSeen(t: TaskRt, input: string, inputId?: string) {
     if (!t.steers.length) return;
-    const flat = (s: string) => s.replace(/\s+/g, " ").trim();
     const said = flat(input);
-    let i = inputId ? t.steers.findIndex((s) => s.id === inputId) : -1;
-    if (i < 0)
+    // D1155: a turn's words may quote others still unread (a moved task's record): only its own are read by it.
+    const opener = !!t.opening && (inputId ? inputId === t.opening.id : said.startsWith(t.opening.text));
+    if (opener) t.opening = undefined;
+    let i = inputId ? t.steers.findIndex((s) => s.inputId === inputId) : opener ? t.steers.findLastIndex((s) => s.opens) : -1;
+    // By its words only where it names no id, and only as what was said: a turn may quote them (a moved task's record).
+    if (i < 0 && !opener && !inputId)
       i = t.steers.findLastIndex((s) => {
-        const w = flat(s.text).slice(0, 200);
-        return !!w && said.includes(w);
+        const w = flat(wordsOf([s])).slice(0, 200);
+        return !!w && said.startsWith(w);
       });
     if (i < 0) return;
+    // A turn of several messages has one id. Asked again and not answered yet: that first asking may have held only the first.
+    const again = inputId ? t.steers.findIndex((s) => s.inputId === inputId && s.reasked) : opener ? t.steers.findIndex((s) => s.opens && s.reasked) : -1;
+    if (again >= 0) i = again;
+    else if (inputId) i = Math.max(i, t.steers.findLastIndex((s) => s.inputId === inputId));
     const seen = t.steers.splice(0, i + 1);
-    logEvent(t, { role: "system", from: "runner", raw: { read: seen.map((s) => s.seq) } });
+    const into = seen.filter((s) => !s.opens);
+    if (into.length) logEvent(t, { role: "system", from: "runner", raw: { read: into.map((s) => s.seq), heard: true } });
+    const opened = seen.filter((s) => s.opens);
+    carried(t, seen.filter((s) => s.opens || s.late)); // its echo came before the answer to the send, or no answer did
+    settled(t, opened);
+  }
+  function settled(t: TaskRt, seen: Owed[]) {
+    for (const s of seen) s.settled = true;
+    if (seen.length) logEvent(t, { role: "system", from: "runner", raw: { settled: seen.map((s) => s.seq) } });
+  }
+
+  /**
+   * D1155: the first thing its agent does in a turn shows it has that turn's words, echoed or not
+   * (Claude Code, Codex, pi and DeepSeek Harness echo them; an ACP agent just works).
+   */
+  function turnShown(t: TaskRt, ev: HarnessEvent) {
+    if (!t.steers.some((o) => o.opens) || !(ev.tool || ev.turnEnd || ev.thinking?.length || (ev.role === "assistant" && ev.text))) return;
+    const now = t.steers.filter((o) => o.opens && !t.owed.includes(o) && (o.since ?? 0) <= (t.heard ?? 0));
+    t.steers = t.steers.filter((o) => !now.includes(o));
+    settled(t, now);
   }
 
   /** Records the native session id once known, so a restarted runner can resume it. */
@@ -1267,6 +2016,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // D994: each step of the start timed here, and the worker's (or this runtime's) own
     // steps beside them, in one Log line; a slow one also in the home's own log (research/316).
     const t0 = performance.now();
+    // D1155: whatever asks for it: a session that never finishes a turn is not opened for ever.
+    if ((t.starts ?? 0) >= MAX_STARTS) throw new Error(`${harnessName(t.base.harness)} was started ${MAX_STARTS} times and never finished a turn`);
+    t.starts = (t.starts ?? 0) + 1;
     await prepareSpec(t);
     const prepared = performance.now();
     // D156: its agent is being updated on this machine: start once the updater is done (at most 15 min).
@@ -1288,8 +2040,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       const own = core.mcp.configFor({ taskId: t.id, gen: t.gen });
       spec = { ...spec, mcp: spec.mcp.map((m) => (m.name === plain.name && "url" in m && m.url === plain.url ? own : m)) };
     }
-    const go = () => harnessFor(t).start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
+    const go = () => orLeft(t, harnessFor(t).start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec), (s) => s.close());
     let session: HarnessSession;
+    if (disposed) throw new Error("Ducter is stopping"); // the next home opens it
     const asked = performance.now();
     try {
       session = await go();
@@ -1304,12 +2057,18 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (t.dropped || disposed) throw err;
       session = await go();
     }
+    if (disposed && !session.linkKey) {
+      void session.close().catch(() => {}); // it would end with this home, unheard
+      throw new Error("Ducter is stopping");
+    }
     openSlow(t, { resume: !!spec.resumeSessionId, prepare: prepared - t0, wait: asked - prepared, start: performance.now() - asked, steps: session.openSteps });
     if (!spec.resumeSessionId) (t.context = undefined), (t.saveAsked = false); // a fresh context
     t.bg?.clear(); // D266: a new process runs none of the old one's background work
     if (session.linkKey && keptOn(t)) links?.put({ taskId: t.id, device: keptOn(t)!, key: session.linkKey, n: 0, state: turnOf(t) });
+    takeBack(t); // a new process: what the last one hadn't read is said to this one
     hold(t, session);
     void pump(t, session);
+    if (t.owed.length) setTimeout(() => void drain(t), 0); // after whoever opened it has said its own
   }
 
   // ---------- D1100: a session on another computer outlives this home (design/link.md, part 4) ----------
@@ -1347,11 +2106,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   async function attachNow(t: TaskRt): Promise<boolean> {
     const d = t.ops.device;
     const row = links?.get(t.id);
-    if (!row || t.session || t.dropped) return !!t.session;
+    if (!row || t.session) return !!t.session;
     const port = harnessFor(t);
     if (row.device !== keptOn(t) || !port.attach) return links!.drop(t.id, row.key), false;
     const got = await port.attach(row.key, row.n);
-    if (!got || t.dropped || disposed) return links!.drop(t.id, row.key), false;
+    if (got && t.dropped && !disposed) void got.session.close().catch(() => {}); // cancelled as this home came back: it stops there too
+    if (disposed) return true; // its row stays: the next home takes it up
+    if (!got || t.dropped) return links!.drop(t.id, row.key), false;
     const k = (row.state ?? {}) as TurnKept;
     t.running = got.session.busy();
     t.personTurn = k.person ? { before: k.person } : undefined;
@@ -1361,13 +2122,18 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     t.bg = k.bg ? new Map(k.bg) : undefined;
     t.bgOwed = !!k.bgOwed;
     hold(t, got.session);
+    t.midTurn = t.running || !!k.running; // its end, if it had one, is among what comes now
+    t.heard = row.n;
+    // Its computer kept count of what it was asked (SendOnce). Words this home accepted itself were never asked before.
+    for (const o of t.owed) (o.reasked = !o.had && !!o.maybe), (o.maybe = o.had);
     setState(t, currentAttention(t), t.running || got.more || bgLive(t) ? "hot" : "warm");
     logEvent(t, { role: "system", from: "runner", text: `Ducter restarted; carrying on in the same session${d ? ` on ${d.name}` : ""}`, raw: { attached: { key: row.key, n: row.n } } });
     void (async () => {
       // The turn had ended and this home stopped before it acted on it.
       if (k.ended && !got.more && !t.running) await onTurnEnd(t, k.ended).catch((err) => logEvent(t, { role: "system", text: `turn end failed: ${preview(String(err), 300)}` }));
       // It had been asked for a turn that never reached it.
-      else if (k.running && !got.more && !t.running && currentAttention(t) === "working") await sendTurn(t, resumeAfterRestart(t.noReportTool), "runner").catch(() => {});
+      else if (k.running && !got.more && !t.running && !t.owed.length && currentAttention(t) === "working") await byItself(t, resumeAfterRestart(t.noReportTool), "failed to carry on");
+      if (t.owed.length) void drain(t);
       await pump(t, got.session);
     })();
     return true;
@@ -1381,6 +2147,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       session.close = () => (links?.drop(t.id, key), close());
     }
     t.session = session;
+    t.heard = 0;
+    t.unsaid = t.midTurn = undefined;
     // The launch grant decides before start; the negotiated transport confirms it now.
     const degraded = ("acp" in session ? (session as import("./acp.ts").AcpSession).acp.degraded : core.tasks.get(t.id)?.acp?.degraded) ?? [];
     t.noReportTool = !agentHasMcp(t.base.harness, t.id) || degraded.includes("mcp");
@@ -1414,6 +2182,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    */
   function linkAway(t: TaskRt) {
     const d = t.ops.device;
+    for (const f of t.onAway ?? []) f();
     if (!d || t.dropped || t.awaySince !== undefined) return;
     t.awaySince = Date.now();
     t.awayFrom = t.residency;
@@ -1443,21 +2212,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const was = t.awayWas;
     t.awayWas = undefined;
     if (!t.dropped) setState(t, was && currentAttention(t) === "blocked" ? was : currentAttention(t), t.awayFrom ?? "hot");
-    if (t.owed.length && !t.dropped) void sayOwed(t);
-  }
-
-  /** #363: what waited for its computer, said in the session that is there. */
-  async function sayOwed(t: TaskRt) {
-    const owed = [...t.owed];
-    const text = owed.map((o) => o.text).join("\n\n");
-    try {
-      if (isBusy(t)) await deliver(t, text, "queue", "ducter", true);
-      else await sendTurn(t, text, "ducter", true);
-    } catch {
-      return; // still owed: the next session takes it
-    }
-    t.owed = t.owed.filter((o) => !owed.includes(o));
-    logEvent(t, { role: "system", from: "runner", raw: { carried: owed.map((o) => o.seq) } });
+    for (const o of t.owed) (o.maybe = o.had), (o.reasked = o.asked); // the same session, asked again under the same id
+    if (t.owed.length) void drain(t);
   }
 
   /** Every checkpoint the task saved, oldest first: what a new session is seeded with. */
@@ -1821,6 +2577,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     return out;
   }
 
+  /** D1155: seen while it runs, a turn it began by itself too: once its session has ended, it says it is in none. */
+  function noteTurn(t: TaskRt) {
+    if (t.session && isBusy(t)) t.midTurn = true;
+  }
+
   async function pump(t: TaskRt, session: HarnessSession) {
     let offline = false;
     // D549: whether this process did anything at all, and how it ended (the normalizer's exit line).
@@ -1829,6 +2590,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     try {
       for await (const ev of session.events()) {
         if (t.retired === session) break; // replaced on purpose (a browser driver switch)
+        if (over.has(session) && ev.turnEnd) continue; // D1155
         noteSessionId(t, session);
         const k = (ev.raw as { kind?: string } | undefined)?.kind;
         if (k === "exited") exit = ev.text;
@@ -1836,13 +2598,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         const key = session.linkKey;
         if (links && key && ev.at !== undefined) {
           // D1100: the event and its number, both or neither: in the Log exactly once.
-          links.advance(t.id, key, ev.at, () => turnOf(t, ev.turnEnd ? ev : undefined), () => handleEvent(t, ev));
+          links.advance(t.id, key, ev.at, () => turnOf(t, ev.turnEnd ? ev : undefined), () => handleEvent(t, ev, t.session === session));
           session.took?.(ev.at);
-        } else handleEvent(t, ev);
+        } else handleEvent(t, ev, t.session === session);
         if (ev.turnEnd) {
           await onTurnEnd(t, ev);
           if (links && key && ev.at !== undefined) links.advance(t.id, key, ev.at, () => turnOf(t));
         }
+        if (t.session === session) (t.heard = ev.at ?? (t.heard ?? 0) + 1), noteTurn(t);
       }
       if (disposed) return;
     } catch (err) {
@@ -1862,30 +2625,56 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     if (session.linkKey) links?.drop(t.id, session.linkKey);
     if (t.session === session) {
-      const wasRunning = t.running;
-      t.steers = []; // D325: what that session never echoed it won't now
+      const midTurn = !!t.midTurn;
+      const wasRunning = t.running || midTurn;
+      const said = core.tasks.get(t.id)?.cant;
+      const unbegun = t.steers.some((o) => o.opens && !t.owed.includes(o)); // D1155: its turn never began: nothing was cut off
+      takeBack(t); // D325: what that session never echoed it won't now
+      const stopped = t.interruptRequested; // the turn it ended in is one the person had stopped: nothing to take up again
       t.interruptRequested = false;
-      const after = takeStopping(t);
+      const after = endStopping(t) && sayable(t);
+      if (offline && wasRunning && !stopped && t.ops.device) t.cutOff = true;
       t.session = undefined;
       t.running = false;
-      if (offline && !t.dropped) t.ops.device ? deviceLost(t, wasRunning) : await resumeHere(t, wasRunning);
+      if (stopped && !t.dropped && !after && currentAttention(t) === "working") setState(t, "blocked", "parked");
+      if (offline && !t.dropped) t.ops.device ? deviceLost(t, wasRunning && !stopped) : await resumeHere(t, wasRunning && !stopped);
       // D549: a start that the agent ended at once (its first turn sent, nothing back) is a start that
       // failed, with the agent's words: never a task left 在做 and parked with nothing to show. While
       // the start itself is still under way, its own catch says it (the send reads exitedEarly).
       else if (early && !t.dropped && !t.launching && !t.resumedAfterExit && !turnedBefore(t)) await startFailed(t, new Error(early));
       else if (!t.dropped) {
         const att = currentAttention(t);
-        if (!after.length && failedExit && !t.launching && !t.resumeOnBack && (att === "working" || att === "queued")) {
-          // #882: its process is gone in the middle of the work, by nobody's wish. Its session is still
-          // there: resumed once by itself. Dying again before it finishes a turn is a failure, said as one.
-          if (t.resumedAfterExit) setState(t, "failed", "parked", failedExit);
+        const died = !t.launching && (failedExit ?? (exit && /: signal SIG/.test(exit) ? exit : midTurn ? (exit ?? "its session ended in the middle of a turn") : undefined));
+        if (stopped && !after) setState(t, att, "parked");
+        else if (unbegun && sayable(t) && !t.launching) {
+          // D1155: it ended before it read what it was given: said to the next one, once by itself.
+          if (t.resumedAfterExit) await cantCarryOn(t, new Error(exit ?? "its process ended before it read the message"), t.owed, said);
           else {
+            t.resumedAfterExit = true;
+            setState(t, att, "parked");
+            void drain(t);
+          }
+        } else if (!after && died && !t.resumeOnBack && (att === "working" || att === "queued")) {
+          // #882: its process is gone in the middle of the work, by nobody's wish, whatever its exit says or
+          // doesn't (D1155: a turn with no end is one cut off). Its session is still
+          // there: resumed once by itself. Dying again before it finishes a turn is a failure, said as one.
+          if (t.resumedAfterExit) sayable(t) ? await cantCarryOn(t, new Error(died), t.owed, said) : setState(t, "failed", "parked", died);
+          else if (sayable(t)) {
+            // What waits is the next turn, and hears with it that the work was cut off.
+            t.resumedAfterExit = true;
+            t.cutOff = true;
+            setState(t, att, "parked");
+            logEvent(t, { role: "system", from: "runner", text: "the session ended with its process; resuming it" });
+            void drain(t);
+          } else {
             t.resumedAfterExit = true;
             await resumeHere(t, true, resumeAfterExit(t.noReportTool));
           }
         } else {
           setState(t, att, "parked");
-          if (after.length) void sayAfterStop(t, after);
+          // What the person held for after that turn: over with it, though it never ended (the task was done meanwhile).
+          if (wasRunning && t.held.length && att === "done" && !stopped && !t.stands) releaseHeld(t);
+          if (t.owed.length) void drain(t);
         }
       }
     }
@@ -1911,19 +2700,76 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     return `${harnessName(h)} exited as it started: ${preview(said ?? exit.replace(/^harness exited\s*/, "").trim(), 300) || "no reason given"}`;
   }
 
+  /**
+   * A turn Ducter opens by itself (the nudge, a background job's end). A session found gone is resumed
+   * for it (D1155), unless a Stop or a move came meanwhile, or somebody else opened it already.
+   */
+  async function ownTurn(t: TaskRt, text: string): Promise<void> {
+    const { stops, move } = t;
+    if (t.stands) {
+      // Nobody asked for it since the person's Stop: what ended is heard with the next words.
+      markWaits(t, [accept(t, { text, from: "ducter", keep: true })], true);
+      return;
+    }
+    const stopping = !!t.stopsAsked?.length; // a Stop on its way as this turn opens is for it too
+    const wanted = () => t.stops === stops && t.move === move && !t.dropped;
+    try {
+      // D1040: parked because its link to Ducter's tools was lost: resumed fresh.
+      if (!t.session && t.sessionId) await startSession(t, true);
+      if (wanted()) await sendTurn(t, text, "runner");
+    } catch (err) {
+      if (!isGone(err) || !t.sessionId) throw err;
+      if (wanted() && !stopping && !t.session) await resumeHere(t, true, text);
+    }
+  }
+
+  /** `ownTurn`, for whoever has nobody to tell: what kept it from going is on record, and its card doesn't say it works. */
+  async function byItself(t: TaskRt, text: string, what: string): Promise<void> {
+    try {
+      await ownTurn(t, text);
+    } catch (err) {
+      if (disposed || t.dropped) return;
+      logEvent(t, { role: "system", from: "runner", text: `${what}: ${preview(String(err), 500)}` });
+      // Its computer away, or a move under way: that goes on by itself.
+      if (!isOffline(err) && !t.moving && !isBusy(t) && !sayable(t) && currentAttention(t) === "working") setState(t, "blocked", t.session ? "warm" : "parked");
+    }
+  }
+
+  /** A note of Ducter's into a turn found its session gone, and let go of it: that turn was cut off, and is taken up again as after any other end. */
+  async function foundGone(t: TaskRt): Promise<void> {
+    if (disposed || t.dropped || t.session || t.moving || t.stands || Bun.peek.status(t.started) === "pending") return;
+    if (sayable(t)) return void drain(t);
+    if (currentAttention(t) !== "working" && currentAttention(t) !== "queued") return;
+    if (t.resumedAfterExit) return setState(t, "failed", "parked", "its session ended in the middle of a turn");
+    t.resumedAfterExit = true;
+    await resumeHere(t, true, resumeAfterExit(t.noReportTool));
+  }
+
+  /** Until no start is under way: one that began while the last was waited for too (a session that ended just then, resumed). */
+  async function opened(t: TaskRt): Promise<void> {
+    for (let s: Promise<void> | undefined; s !== t.started; ) await (s = t.started).catch(() => {});
+  }
+
   /** D1103: a session of this computer ended with the process that kept it: resumed by its id when it was at work. */
   async function resumeHere(t: TaskRt, midTurn: boolean, words = resumeAfterRestart(t.noReportTool)) {
     setState(t, currentAttention(t), "parked");
-    if (!midTurn || disposed) return;
-    try {
-      logEvent(t, { role: "system", from: "runner", text: "the session ended with its process; resuming it" });
-      const seed = await resumeOrSeed(t);
-      await sendTurn(t, seed || words, "runner");
-    } catch (err) {
-      const reason = preview(err instanceof Error ? err.message : String(err), 500);
-      logEvent(t, { role: "system", from: "runner", text: `failed to resume: ${reason}` });
-      setState(t, "failed", "parked", reason);
-    }
+    if (disposed) return;
+    if (!midTurn) return void (t.owed.length && drain(t));
+    // Words that arrive meanwhile wait for it (drain awaits t.started).
+    const mine: { start?: Promise<void> } = {};
+    mine.start = t.started = (async () => {
+      try {
+        logEvent(t, { role: "system", from: "runner", text: "the session ended with its process; resuming it" });
+        const seed = await resumeOrSeed(t);
+        await sendTurn(t, seed || words, "runner");
+      } catch (err) {
+        if (t.started !== mine.start) return; // it was started again since (its process ended, a move): that one says how it went
+        const reason = preview(err instanceof Error ? err.message : String(err), 500);
+        logEvent(t, { role: "system", from: "runner", text: `failed to resume: ${reason}` });
+        setState(t, "failed", "parked", reason);
+      }
+    })();
+    await mine.start;
   }
 
   // ---------- workers: a task's machine drops and comes back (focus-window-states invariant 1) ----------
@@ -1961,19 +2807,23 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.offlineOff?.();
       t.offlineOff = undefined;
       clearTimeout(t.offlineTimer);
+      mayOpen(t);
       void deviceBack(t);
     });
   }
 
-  async function deviceBack(t: TaskRt, fromAlreadyOnline = false) {
-    if (disposed || t.dropped || t.session) return;
+  // Words that arrive meanwhile wait for it (drain awaits t.started).
+  function deviceBack(t: TaskRt, fromAlreadyOnline = false): Promise<void> {
+    if (disposed || t.dropped || t.session) return Promise.resolve();
+    return (t.started = deviceBackNow(t, fromAlreadyOnline));
+  }
+  async function deviceBackNow(t: TaskRt, fromAlreadyOnline: boolean) {
     const d = t.ops.device!;
-    if (!t.resumeOnBack) return setState(t, currentAttention(t), "parked");
+    if (!t.resumeOnBack && !sayable(t)) return setState(t, currentAttention(t), "parked");
     try {
       if (await attach(t)) {
         t.resumeOnBack = false;
         if (currentAttention(t) === "blocked") setState(t, "working", t.residency);
-        if (t.owed.length) await sayOwed(t);
         return;
       }
     } catch (err) {
@@ -1984,15 +2834,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     logEvent(t, { role: "system", from: "runner", text: `${d.name} is back; resuming the session`, raw: { device: d.id, name: d.name, offline: false } });
     try {
       if (t.sessionId || t.handedFrom) {
+        // #363: words that waited for this computer are the turn now (it is what the task was waiting on).
+        if (sayable(t)) return void drain(t, fromAlreadyOnline);
         const seed = await resumeOrSeed(t);
-        // #363: an answer that waited for this computer is the turn now (it is what the task was waiting on).
-        const owed = [...t.owed];
-        const said = owed.length ? owed.map((o) => o.text).join("\n\n") : DEVICE_BACK;
-        await sendTurn(t, seed ? seedThen(seed, said) : said, owed.length ? "ducter" : "runner");
-        if (owed.length) {
-          t.owed = t.owed.filter((o) => !owed.includes(o));
-          logEvent(t, { role: "system", from: "runner", raw: { carried: owed.map((o) => o.seq) } });
-        }
+        t.cutOff = undefined;
+        await sendTurn(t, seed || DEVICE_BACK, "runner");
       } else {
         tellWarm(t, await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd }));
         await startSession(t, false);
@@ -2002,8 +2848,6 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (isOffline(err)) return deviceLost(t, true, !fromAlreadyOnline);
       // D472: one that never started says why it couldn't, with its fix, like any start that failed.
       if (neverStarted(t)) return startFailed(t, err);
-      // #363: an answer waited for it and still can't go: the card says why, as a send's would.
-      if (t.owed.length) return cantCarryOn(t, err, t.owed.at(-1)!.seq);
       const reason = preview(err instanceof Error ? err.message : String(err), 500);
       logEvent(t, { role: "system", from: "runner", text: `failed to resume on ${d.name}: ${reason}` });
       setState(t, "failed", "parked", reason);
@@ -2015,7 +2859,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   function sayBeforeNextInput(t: TaskRt, text: string) {
     const s = t.session;
     if (s && s.canSteer && isBusy(t)) {
-      void deliver(t, text, "steer", "runner").catch(() => t.prefix.push(text));
+      void deliver(t, text, "steer", "runner").catch((err) => {
+        t.prefix.push(text);
+        if (isGone(err)) void foundGone(t);
+      });
       return;
     }
     t.prefix.push(text);
@@ -2043,7 +2890,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     else sayBeforeNextInput(t, afterCompaction(brief, progress, keep));
   }
 
-  function handleEvent(t: TaskRt, ev: HarnessEvent) {
+  /** `own`: of the session it has now; the last words of one let go of say nothing of what this one read. */
+  function handleEvent(t: TaskRt, ev: HarnessEvent, own = true) {
+    if (own) turnShown(t, ev);
     const status = ev.tool && t.sidecar?.statusFor(ev.tool);
     if (status) logEvent(t, { role: "system", text: status.text, raw: { browser: { host: status.host, url: status.url, ...(status.own ? { own: true } : {}) } } });
     if (ev.tool) t.wordsThisTurn = undefined;
@@ -2051,9 +2900,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (early === "tool_call_started" || early === "tool_call_title" || early === "tool_call_head") return; // the ended event logs the call
     if (early === "background") return onBackground(t, ev);
     // D325: the agent took words in (its own echo): a steer of the person's was read.
+    if (early === "input_dropped") inputDropped(t, ev.raw as { reason?: string; message?: string; inputId?: string });
     if (early === "user_echo") {
       const echo = ev.raw as { input?: string; inputId?: string };
-      return steerSeen(t, String(echo.input ?? ""), typeof echo.inputId === "string" ? echo.inputId : undefined);
+      return void (own && steerSeen(t, String(echo.input ?? ""), typeof echo.inputId === "string" ? echo.inputId : undefined));
     }
     if (ev.tool && /(^|__)report_to_main$/.test(ev.tool.name) && ev.tool.ok !== false) t.reportedThisTurn = true;
     // D477: counted, never judged here: the partner reads them when the task stops without a report.
@@ -2138,8 +2988,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const hit = (sc?.guard ?? t.guard)?.(tool);
     if (hit) {
       logEvent(t, { role: "system", from: "runner", text: hit.line, raw: { browser: { guard: true } } });
-      const s = t.session;
-      if (s) void (isBusy(t) ? deliver(t, hit.steer, s.canSteer ? "steer" : "queue", "runner") : sendTurn(t, hit.steer, "runner")).catch(() => {});
+      if (t.session) isBusy(t) ? sayBeforeNextInput(t, hit.steer) : void byItself(t, hit.steer, "failed to say a note about its browser");
     }
     if (!sc) return;
     // Input that arrives meanwhile waits for the switch (send awaits t.started).
@@ -2186,9 +3035,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   async function onTurnEnd(t: TaskRt, ev: HarnessEvent) {
-    const outcome = (ev.raw as any)?.outcome as string | undefined;
     const busy = isBusy(t);
+    // D1155: the end of the turn the person stopped, whatever it says of how it ended (it may have been done just then).
+    const stopped = !busy && !!t.interruptRequested;
+    const said = (ev.raw as any)?.outcome as string | undefined;
+    const outcome = said ?? (stopped ? "aborted" : "completed");
     t.running = busy;
+    if (!busy) t.midTurn = undefined;
     const reported = t.reportedThisTurn;
     t.reportedThisTurn = false;
     // D585: the person opened this turn with their own words in the task (read before the held words
@@ -2208,11 +3061,22 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.compactAfterTurn = false;
       void compactNow(t);
     }
-    const stopped = t.interruptRequested && outcome === "aborted";
-    if (outcome) t.interruptRequested = false;
-    if (outcome === "completed") t.resumedAfterExit = undefined;
+    if (!busy || said) t.interruptRequested = false;
+    if (outcome === "completed") (t.resumedAfterExit = undefined), (t.starts = 0);
     // D339: words sent while it was being stopped are the next turn, now that it has ended.
-    const after = takeStopping(t);
+    endStopping(t);
+    // D1155: once nothing runs, what was said into a turn was heard, echoed or not (kept one turn
+    // more for a late echo). While something still runs, words may have come too late for this one.
+    if (!busy && t.steers.length) {
+      t.steers = t.steers.filter((o) => !o.settled);
+      const over = t.steers.filter((o) => !t.owed.includes(o) && (o.since ?? 0) <= (t.heard ?? 0));
+      settled(t, over.filter((o) => !o.vague));
+      // Its computer can't tell whether that turn still took them: said again, with the note.
+      const vague = over.filter((o) => o.vague);
+      t.steers = t.steers.filter((o) => !vague.includes(o));
+      for (const o of vague) o.vague = undefined;
+      giveBack(t, vague);
+    }
     // D266: a turn (its own, after a background task ended, or any other) settles what was owed.
     t.bgOwed = false;
     clearTimeout(t.bgSettle);
@@ -2232,20 +3096,17 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     // D325: the turn is over and the person held words for after it: they are the next turn
     // (not after a Stop, a failure or a limit: held, the person says them now or changes them).
-    if (!busy && !t.dropped && t.held.length && (outcome ?? "completed") === "completed" && !compactTurn && !compactsNow) {
-      try {
-        await drainHeld(t);
-      } catch (err) {
-        logEvent(t, { role: "system", text: `held words failed: ${preview(String(err), 500)}` });
-      }
-      if (after.length && !t.dropped) void sayAfterStop(t, after);
-      return;
+    if (!busy && !t.dropped && t.held.length && outcome === "completed" && !stopped && !t.stands && !compactTurn && !compactsNow) {
+      t.nudged = false;
+      t.stallNoted = false;
+      releaseHeld(t);
+      return void drain(t);
     }
     // D266: its background shells and subagents still run: the session is at work, not idle.
     const bg = busy ? 0 : bgLive(t);
     // With no report tool, a completed turn's own conclusion is the done report. Settle it
     // before the generic unreported-turn rule, which would otherwise call this clean end blocked.
-    if (!busy && !t.dropped && bg === 0 && !compactTurn && !asked && t.noReportTool && currentAttention(t) !== "needs_you" && (outcome ?? "completed") === "completed" && t.wordsThisTurn?.trim()) {
+    if (!busy && !t.dropped && bg === 0 && !compactTurn && !asked && t.noReportTool && currentAttention(t) !== "needs_you" && outcome === "completed" && t.wordsThisTurn?.trim()) {
       core.log.append({ persona: t.persona, stream: stream(t.id), origin: "task", kind: "report", body: { taskId: t.id, state: "done", summary: clip(t.wordsThisTurn.trim(), 600), questions: [], evidence: [] } });
       t.reportedThisTurn = false;
       t.attention = REPORT_ATTENTION.done;
@@ -2266,10 +3127,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (!busy && !t.dropped) setState(t, stopped && currentAttention(t) === "working" ? "blocked" : currentAttention(t), bg > 0 ? "hot" : "warm");
     if (!busy && !t.dropped) armPark(t);
     else clearTimeout(t.parkTimer);
-    if (after.length && !t.dropped) {
-      void sayAfterStop(t, after);
-      return;
-    }
+    if (!busy && sayable(t) && !t.dropped) return void drain(t);
     // A finished browser task quits its browser cleanly so sign-ins are saved (browser.ts).
     if (!busy && t.sidecar && ["done_claimed", "done", "failed"].includes(currentAttention(t))) void t.sidecar.close().catch(() => false);
     // D142: a finished folder task: what the folder looks like now, and its 7 days start.
@@ -2299,7 +3157,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.stallNoted = false;
       return;
     }
-    if (outcome && outcome !== "completed") return; // aborted/failed: no nudge
+    if (stopped || outcome !== "completed") return; // stopped/aborted/failed: no nudge
     if (compactTurn) return; // Compact now owes no report
     // D266: it ended its turn to let background work run, not to stop: no nudge, no miss. The
     // last background task's end asks again (onBackground).
@@ -2321,24 +3179,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     await missedReport(t);
   }
 
-  /** D339: what waited for a stopping turn to end, taken (and the wait cleared). */
-  function takeStopping(t: TaskRt) {
+  /** D339: the stop is over (its turn ended, or never will); true when there was one. */
+  function endStopping(t: TaskRt): boolean {
     const st = t.stopping;
-    if (!st) return [];
-    clearTimeout(st.timer);
+    clearInterval(st?.timer);
     t.stopping = undefined;
-    return st.words;
-  }
-
-  /** D339: the words that waited for the stop, in order: the first becomes the next turn, the rest join it. */
-  async function sayAfterStop(t: TaskRt, words: NonNullable<TaskRt["stopping"]>["words"]) {
-    for (const w of words) {
-      try {
-        await runner.send(t.id, w.text, undefined, w.from === "runner" ? "ducter" : w.from, w.clientId, w.media);
-      } catch (err) {
-        logEvent(t, { role: "system", from: "runner", text: `delivery failed: ${preview(String(err), 400)}` });
-      }
-    }
+    return !!st;
   }
 
   /** A turn ended with no report (the stall rule): one nudge; a second miss leaves it stopped. */
@@ -2352,16 +3198,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // A task waiting on the person owes no report: the answer is its next turn.
     const card = core.tasks.get(t.id);
     if (card && turnEndAttention(card)?.waitsFor) return;
+    if (t.stands) {
+      // The person stopped it and asked nothing since: a turn it began by itself owes no report.
+      if (currentAttention(t) === "working") setState(t, "blocked", t.session ? "warm" : "parked");
+      return;
+    }
     if (!t.nudged) {
       t.nudged = true;
-      try {
-        // D1040: parked because its link to Ducter's tools was lost: the nudge resumes it fresh.
-        if (!t.session && t.sessionId) await startSession(t, true);
-        await sendTurn(t, NUDGE, "runner");
-      } catch (err) {
-        logEvent(t, { role: "system", text: `nudge failed: ${preview(String(err), 500)}` });
-      }
-      return;
+      return byItself(t, NUDGE, "nudge failed");
     }
     if (!t.stallNoted) {
       t.stallNoted = true;
@@ -2913,6 +3757,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       owed: [],
       held: card.held ? structuredClone(card.held) : [],
       steers: [],
+      over: overAs(card),
     };
   }
 
@@ -2927,7 +3772,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   // D1055 (hel, 2026-12-16: 70 s of a 126 s start): the few task_events recovery reads (a session
   // id, a switch, a move, a compaction count, a folder answer), every task's at once, matched by
   // the store; never each task's whole history parsed one task at a time.
-  const RECOVERY_KEYS = ["sessionId", "accountMoved", "compaction_ended", "switched", "folder"];
+  const RECOVERY_KEYS = ["sessionId", "accountMoved", "compaction_ended", "switched", "folder", ...OWED_KEYS];
   const recoveryEvents = new Map<string, LogEvent[]>();
   for (const ev of core.log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"], has: RECOVERY_KEYS })) {
     const list = recoveryEvents.get(ev.stream);
@@ -2950,7 +3795,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (now.harness !== open.harness) delete now.account;
     const t = newRt(open.taskId, e.persona, card, specFor(open.taskId, now, cwd), ops, ops.device ? dataDirFromCwd(cwd, open.taskId) : core.dataDir);
     if (open.language) t.lang = open.language;
-    let asked = false; // D142: it asked before changing a folder it couldn't copy
+    let asked = 0; // D142: it asked before changing a folder it couldn't copy
     for (const ev of recoveryEvents.get(stream(open.taskId)) ?? []) {
       const raw = (ev.body as Bodies["task_event"]).raw as { sessionId?: string; harness?: string; cwd?: string; kind?: string; compactions?: number; switched?: { from: string; to?: string; back?: boolean }; moved?: unknown; folder?: { ask?: string; direct?: boolean }; accountMoved?: { to?: number }; arrived?: { moved: TaskRt["movedFrom"]; was: TaskRt["was"]; session?: string; first?: string } } | undefined;
       // D820: moved to another account of the same agent: it resumes there (the same session id).
@@ -2985,18 +3830,50 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         t.was = raw.arrived.was;
         if (raw.arrived.session) (t.sessionId = raw.arrived.session), (t.carried = raw.arrived.first);
       }
-      if (raw?.folder?.ask) asked = true;
-      if (raw?.folder?.direct) (asked = false), (t.direct = true);
+      if (raw?.folder?.ask) asked = ev.seq;
+      if (raw?.folder?.direct) (asked = 0), (t.direct = true);
     }
     // Still waiting for that answer: the answer sends the turn it held (from the brief again).
-    if (asked && t.attention === "needs_you") t.gated = { text: kickoff(open.title, t.noReportTool) };
+    // D1155: the words accepted before this home stopped and not in a session yet: still to be said.
+    const evs = recoveryEvents.get(stream(open.taskId)) ?? [];
+    const left = owedFrom(evs);
+    if (!t.dropped) {
+      t.owed = left.owed;
+      const at = new Map(evs.map((x) => [x.seq, x.ts]));
+      for (const o of t.owed) o.after = t.held.filter((h) => h.at < at.get(o.seq)!).map((h) => h.id);
+      t.steers = left.unread;
+      t.stands = left.stands || undefined;
+      // Its next words, or a retry, open it; only the person's own answer is tried once more by each start (#363).
+      t.stuck = (t.attention === "failed" && !(t.residency !== "archived" && t.owed.some((o) => o.answer))) || undefined;
+      if (t.held.some((h) => evs.some((x) => (x.body as Bodies["task_event"]).clientId === h.id))) setHeld(t, t.held.filter((h) => !evs.some((x) => (x.body as Bodies["task_event"]).clientId === h.id)));
+    }
+    if (asked && t.attention === "needs_you") {
+      const held = t.owed.filter((o) => o.seq < asked);
+      const first = kickoff(open.title, t.noReportTool);
+      t.gated = { text: held.length ? seedThen(first, wordsOf(held)) : first, seqs: held.map((o) => o.seq) };
+    }
     tasks.set(open.taskId, t);
     recovered.push(t);
+    // D1155: over before this home stopped, with words from before that: they go (letGo). Later ones are a follow-up.
+    if (t.over && (t.owed.length || t.steers.length)) {
+      let since = 0;
+      let was: string | undefined;
+      for (const x of core.log.read({ stream: stream(open.taskId), kinds: ["task_state"], limit: 50_000 })) {
+        const now = overAs(x.body as Bodies["task_state"]);
+        if (now && !was) since = x.seq;
+        was = now;
+      }
+      if (!links?.get(open.taskId)) takeBack(t);
+      letGo(t, t.owed.filter((o) => o.seq < since));
+    }
   }
   recoveryEvents.clear();
   // D1103: the processes that kept this computer's sessions; a session no task has any more closes.
   const reachedHome = home?.find(new Set(recovered.flatMap((t) => links?.get(t.id)?.key ?? []))).catch(() => {});
   for (const t of recovered) {
+    // After its own way back below (drain awaits t.started). One that never started, or was cut off
+    // before its brief, has a start of its own to wait for.
+    if ((t.owed.length || t.steers.length) && !(neverStarted(t) && t.attention === "failed")) setTimeout(() => void drain(t), 0);
     const was = t.attention;
     const kept = links?.get(t.id);
     const live = t.residency === "hot" || t.residency === "warm" || t.residency === "provisioning" || t.residency === "offline";
@@ -3022,9 +3899,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (!opens.get(t.id) || !(opens.get(t.id)!.body as Bodies["task_open"]).brief.trim()) {
       t.dropped = true;
       setState(t, "dropped", "archived", "not started");
+      for (const o of t.owed) o.keep = false;
+      notSent(t, t.owed, new Error(`task ${t.id} was dropped`));
       continue;
     }
-    t.started = (async () => {
+    const mine: { start?: Promise<void> } = {};
+    mine.start = t.started = (async () => {
       try {
         await Bun.sleep(0); // let the caller finish wiring (registerTaskTools, partner)
         if (t.sessionId || t.handedFrom) {
@@ -3037,6 +3917,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
           await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
         }
       } catch (err) {
+        if (t.started !== mine.start) return; // started again since: that one says how it went
         if (isOffline(err)) return deviceLost(t, true);
         if (neverStarted(t)) return startFailed(t, err); // D472: why it couldn't start, with its fix
         const reason = preview(err instanceof Error ? err.message : String(err), 500);
@@ -3300,6 +4181,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       raw: { cant: card, ...(modelRefused ? { modelRefused: { asked: modelRefused[2]!, reported: modelRefused[1]! } } : {}) },
     });
     if (t.dropped) return;
+    t.stuck = true;
     t.attention = "failed";
     t.residency = "archived";
     core.tasks.setState(t.id, "failed", "archived", line || reason, card as CantStart);
@@ -3327,11 +4209,6 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (!cant.device) cant.device = device;
   }
 
-  /** #363: the person's answer this task still owes a delivery of (it goes first with the next words that reach it). */
-  function owe(t: TaskRt, text: string, seq: number) {
-    if (!t.owed.some((o) => o.seq === seq)) t.owed.push({ text, seq });
-  }
-
   /**
    * #363: a task that had run couldn't be brought back to take what it was sent (its agent gone
    * from that computer, a sign-in, an error as it started). Its state is made true, failed with a
@@ -3339,9 +4216,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * conversation's card say 没能接着做 and why, and the same general paths as a start that failed
    * take it from there: the ladder (mend.ts) hands it to the partner, the push says it. The words
    * that didn't get through say why inline in its steps (`undelivered` names them). The same cause
-   * again on a card that already said it (a restart's re-send, 再试一次) is told nobody again (mend.ts).
+   * again on a card that already said it (a restart's re-send, 再试一次) is told nobody again (mend.ts),
+   * and is one line in its steps, not one per try (D1155): `said` is what the card said before this one.
    */
-  async function cantCarryOn(t: TaskRt, err: unknown, undelivered?: number): Promise<void> {
+  async function cantCarryOn(t: TaskRt, err: unknown, batch: readonly Owed[] = [], said?: CantStart, refused?: string, unopened = false): Promise<void> {
     const { reason, problem, tools } = startCause(t, preview(err instanceof Error ? err.message : String(err), 500) ?? "");
     const device = t.ops.device?.id ?? "local";
     const got = await core.places?.cantStart(t.id, { ...problem, device, resume: true }).catch(() => undefined);
@@ -3349,8 +4227,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     cant.resume = true;
     if (tools) cant.tools = true;
     withAgentWords(t, cant, reason, device);
-    logEvent(t, { role: "system", from: "runner", text: `delivery failed: could not start the session: ${preview(String(err), 400)}`, raw: { cant, ...(undelivered !== undefined ? { undelivered } : {}) } });
+    const known = !!said?.resume && said.why === cant.why && (said.device ?? "") === (cant.device ?? "");
+    notSent(t, batch, err, { ...(known ? {} : { text: refused ?? `delivery failed: could not start the session: ${preview(String(err), 400)}` }), raw: { cant, ...(known ? { again: true } : {}), ...((n) => (n.length ? { unsent: n } : {}))(unopened ? batch.filter((o) => !o.maybe).map((o) => o.seq) : []) }, ...(refused ? { all: true } : {}) });
     if (t.dropped) return;
+    t.stuck = true;
     t.attention = "failed";
     t.residency = "parked";
     core.tasks.setState(t.id, "failed", "parked", line || reason, cant);
@@ -3411,8 +4291,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (t.dropped) return;
       first = await withKnown(t, first, briefText);
       if (t.dropped) return;
-      if (c.then) first = seedThen(first, c.then);
-      await sendTurn(t, first, "runner", false, media?.length ? media : undefined);
+      // D415: words said to it before it started go with its first turn, after the brief.
+      const said = [...t.owed];
+      if (said.length) first = seedThen(first, takeEdits(id, wordsOf(said)));
+      const all = [...(media ?? []), ...said.flatMap((o) => o.media ?? [])];
+      await sendTurn(t, first, "runner", false, all.length ? all : undefined, false, said);
     } catch (err) {
       if (isOffline(err)) return deviceLost(t, true);
       await startFailed(t, err);
@@ -3438,7 +4321,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /** D395: the start again itself (restartAt's and reopen's), under t.restarting. */
-  async function restartNow(t: TaskRt, place: Place, o?: { clearLock?: boolean; then?: { text: string; from: "user" | "partner"; clientId?: string } }): Promise<{ ok: boolean; message?: string }> {
+  async function restartNow(t: TaskRt, place: Place, o?: { clearLock?: boolean }): Promise<{ ok: boolean; message?: string }> {
     const taskId = t.id;
     await t.started.catch(() => {});
     if (t.session || t.sessionId) return { ok: false, message: "It has started already; move it to another computer instead." };
@@ -3465,7 +4348,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     t.spec = withBrowser(t.base, t.sidecar, partnerNameOf(t.persona));
     logEvent(t, { role: "system", from: "runner", text: `starting again on ${ops.device?.name ?? "this computer"}`, raw: { restarted: { device: ops.device?.id ?? "local", ...(resolved.clone ? { clone: true } : {}) } } });
     setState(t, "queued", "provisioning");
-    t.started = launch(t, { body, later: false, briefIn: body.brief, title: t.card.title, persona: t.persona, partnerName: partnerNameOf(t.persona), ...(o?.then ? { then: o.then.text } : {}) }, resolved);
+    t.started = launch(t, { body, later: false, briefIn: body.brief, title: t.card.title, persona: t.persona, partnerName: partnerNameOf(t.persona) }, resolved);
     return { ok: true };
   }
 
@@ -3723,6 +4606,78 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
   }
 
+  /** The person's Stop (design/focus-window-states.md, "What a Stop holds"). */
+  async function interrupt(t: TaskRt, own = false): Promise<void> {
+    const ended = holdForStop(t, own);
+    try {
+      await stopTurn(t);
+      ended(true);
+    } catch (err) {
+      ended(false);
+      void drain(t);
+      throw err;
+    }
+  }
+  async function stopTurn(t: TaskRt): Promise<void> {
+    await opened(t);
+    if (!t.session) {
+      // Nothing runs, and nothing starts by itself: not for what waits, nor when its computer is back.
+      t.resumeOnBack = false;
+      if (currentAttention(t) === "working") setState(t, "blocked", t.residency);
+      return;
+    }
+    const running = isBusy(t) || t.running || !!t.midTurn; // its end may be on its way here (a turn it began by itself too)
+    const asked = !!openPermission(t);
+    const was = t.interruptRequested;
+    if (running) t.interruptRequested = true;
+    // D339: words sent until this turn has ended wait for it (never steered into a turn that is
+    // ending). Its end normally comes within a second or two; if it never does, they go anyway.
+    const st: NonNullable<TaskRt["stopping"]> = {};
+    if (isBusy(t) && !t.stopping) {
+      // Its session idle with no end heard (it had none to tell) is as good as its end.
+      let idle = 0;
+      const from = Date.now();
+      st.timer = setInterval(() => {
+        if (t.stopping !== st) return clearInterval(st.timer);
+        idle = isBusy(t) ? 0 : idle + 1;
+        if (idle < STOP_IDLE_TICKS && Date.now() - from < STOP_SETTLE_MS) return;
+        endStopping(t);
+        if (!isBusy(t)) {
+          t.running = t.midTurn = t.interruptRequested = false;
+          if (!t.dropped && currentAttention(t) === "working") setState(t, "blocked", bgLive(t) > 0 ? "hot" : "warm");
+        }
+        void drain(t);
+      }, STOP_TICK_MS);
+      (st.timer as { unref?: () => void }).unref?.();
+      t.stopping = st;
+    }
+    const s = t.session;
+    try {
+      await s.interrupt();
+      // The card says so from here on: a home that restarts before the turn's end doesn't take it up again.
+      // A permission it asked for is cancelled with its turn: that question is over too.
+      if (t.session === s && !t.dropped && (asked ? currentAttention(t) === "needs_you" : t.interruptRequested && currentAttention(t) === "working")) {
+        const card = asked ? core.tasks.get(t.id) : undefined;
+        if (card?.pendingDecisionId && card.lastReport?.questions?.[0]?.id === PERMISSION)
+          core.log.append({ stream: "channel", origin: "system", kind: "decision_resolved", body: { decisionId: card.pendingDecisionId, option: "hold", by: "ended", settled: true } });
+        setState(t, "blocked", "warm");
+      }
+    } catch (err) {
+      if (!isGone(err)) {
+        // It wasn't stopped, and whoever asked hears so: everything goes on as if it hadn't been asked, unless another Stop was.
+        if (t.stopsAsked!.length < 2) {
+          if (t.session === s && running) t.interruptRequested = was;
+          if (t.stopping === st) endStopping(t);
+        }
+        throw err;
+      }
+      forget(t, s); // D1155: nothing left to stop
+      t.cutOff = undefined;
+      if (currentAttention(t) === "working") setState(t, "blocked", "parked");
+      void drain(t);
+    }
+  }
+
   const runner: RunnerExt = {
     critical: () => [...inCritical.keys()],
     holdCritical(why) {
@@ -3774,222 +4729,86 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       const t = get(taskId);
       if (typeof text !== "string" || (!text.trim() && !media?.length)) throw new Error("send needs non-empty text");
       if (t.dropped) throw new Error(`task ${taskId} was dropped`);
-      await t.started.catch(() => {});
+      // Accepted in the order they were asked, whichever of them had to wait here.
+      const keep = opts?.keep ?? (opts?.answer === true || from !== "partner");
+      // A start may take a while, and this home may be gone before it is over: the words are on the Log
+      // first. The person's own too, while one is under way: an app told "Ducter is stopping" doesn't send
+      // them again. A command of theirs isn't words, and is refused then.
+      const words = (from !== "user" || opts?.answer === true || (Bun.peek.status(t.started) === "pending" && !(!media?.length && (slashOf(text, t.base.harness) || compacts(t, text)))));
+      const w = { from, keep, ...(mode === "queue" ? { queue: true } : {}), ...(media?.length ? { media } : {}), ...(conversation ? { conversation } : {}), ...(opts?.answer ? { answer: true } : {}) };
+      const logged = opts?.logged ?? (keep && words ? logAccepted(t, { ...w, text }, clientId) : undefined);
+      const on = { ...(clientId ? { clientId } : {}), ...(logged !== undefined ? { logged } : {}) };
+      const asked: AtDoor = {};
+      (t.atDoor ??= new Set()).add(asked);
+      // D325: the person's After this, or a steer its agent can't take mid-turn: Ducter holds
+      // it (never the agent's own queue), so it can be changed, taken back or said now.
+      const holds = () => from === "user" && !!t.session && isBusy(t) && !t.stopping && !t.gated && !openPermission(t) && (mode === "queue" || !t.session.canSteer);
+      const ready = async () => {
+        await t.started.catch(() => {});
+        if (holds() && (await isOver(t))) await t.started.catch(() => {}); // nothing would end that turn (D1155)
+      };
+      await (t.door = (t.door ?? Promise.resolve()).then(() => orAway(t, ready())));
+      t.atDoor.delete(asked);
+      if (disposed) {
+        if (logged !== undefined && logged !== opts?.logged) return { delivered: "queued" }; // on the Log: the next home says it
+        throw new Error("Ducter is stopping"); // not accepted: this home writes nothing more
+      }
+      if (t.dropped) {
+        // Cancelled while it waited here: on record as every other word a cancelled task didn't hear.
+        const it = accept(t, { ...w, text, keep: false }, on);
+        notSent(t, [it], new Error(`task ${taskId} was dropped`));
+        throw it.err;
+      }
+      const slash = from === "user" && !media?.length ? slashOf(text, t.base.harness) : undefined;
+      if (!asked.stopped) {
+        // Another model or effort isn't something to do: what a Stop holds stays held.
+        if (!slash && (!t.stands || asksIt({ from, ...opts }))) askedToRun(t);
+        else mayOpen(t);
+      }
+      const held = !!asked.stopped || !!t.stands; // it waits with what the person stopped
+      // A sender of Ducter's with another way to go takes it (a round starts as a task of its own).
+      if (t.stands && !keep && !asksIt({ from, ...opts })) throw new Error(`task ${taskId} was stopped by the user, and nobody has asked anything of it since`);
       // D325: a resend of words already held (the socket came back): held once.
       if (from === "user" && clientId && t.held.some((h) => h.id === clientId)) return { delivered: "queued" };
       // D282: the person's own /model and /effort in the task's composer: Ducter's switch, the same
       // meaning on every agent, the card kept true. Every other slash command goes to the harness.
-      const slash = from === "user" && !media?.length ? slashOf(text, t.base.harness) : undefined;
       if (slash) return runSlash(t, slash, text, clientId);
       // #386: words that refer to a skill (a hand-over's note told to its lead) read it where this task runs.
       text = core.skillCarry?.(text, devOf(t.ops)) ?? text;
       // D288: the person's own Compact now on Claude Code (its /compact runs as typed): not work, so
       // a finished or waiting task keeps its state and owes no report after it (research/108).
-      const compacting = from === "user" && !media?.length && t.base.harness === "claude-code" && text.trim() === "/compact";
+      const compacting = from === "user" && !media?.length && compacts(t, text);
       t.nudged = false;
       t.stallNoted = false;
       // D585: where the card stands before the person's words set it working (the turn they open).
-      t.askedFrom = from === "user" && !isBusy(t) ? currentAttention(t) : undefined;
-      // D282: a model or effort changed during the last turn: reopen with them before this one.
-      if (t.retune && t.session && !isBusy(t)) await applyRetune(t);
-      // D394: a round of the task's own, due after its session compacted: a fresh session.
-      if (t.freshRound && from === "partner") await startRoundAfresh(t);
-      if (t.gated) {
-        // D142: the answer to "change this folder without a copy?". Go, or a reply the task
-        // reads, sends the turn held for it; from here on it doesn't ask again.
-        const held = t.gated.text;
-        t.gated = undefined;
-        t.direct = true;
-        logInput(t, text, from, "turn", clientId, media, conversation);
-        logEvent(t, { role: "system", from: "runner", raw: { folder: { direct: true } } });
-        if (!t.session) await startSession(t, !!t.sessionId);
-        await sendTurn(t, `${held}\n\n${noCopyAnswer(text)}`, "runner", false, media);
+      t.askedFrom = from === "user" && !isBusy(t) ? stoodAt(t) : undefined;
+      if (compacting && !asked.stopped && !isBusy(t) && !t.gated) {
+        await inLine(t, () => sayCompact(t, text, clientId));
         return { delivered: "prompted" };
       }
-      if (!t.session && neverStarted(t) && core.places && currentAttention(t) === "failed") {
-        // D415: words to a task that never started (it failed before its agent did: hel's
-        // 改进 Mem 常规设置页, 2026-11-20) start it: its place asked again, fresh (D395's 再试一次),
-        // its brief first, these words after it. Never a resume of a session that was never there.
-        logInput(t, text, from, "turn", clientId, media, conversation);
-        const p = await core.places.replan(taskId, { action: "reopen" });
-        if (!p.ok) {
-          logEvent(t, { role: "system", from: "runner", text: `couldn't start it again: ${p.message}` });
-          throw new Error(p.message);
-        }
-        const s = await runner.restartAt!(taskId, p.place, { then: { text: takeEdits(taskId, text), from: from === "ducter" ? "partner" : from, ...(clientId ? { clientId } : {}) } });
-        if (!s.ok) throw new Error(s.message ?? "It couldn't start.");
-        return { delivered: "prompted" };
-      }
-      // D1100: its session may still run on its computer from before this home restarted.
-      if (!t.session && (t.ops.device?.online() ?? !!home) && links?.get(t.id)) await attach(t).catch(() => false);
-      // Its computer is away and keeps the session: an answer waits for it, anyone else hears it can't go now.
-      if (t.session?.linkKey && t.ops.device && !t.ops.device.online()) {
-        if (opts?.answer !== true && opts?.keep !== true) throw new DeviceOfflineError(t.ops.device.name);
-        owe(t, text, opts?.logged ?? logInput(t, text, from, "turn", clientId, media, conversation, opts?.answer === true, opts?.keep === true).seq);
+      const after = holds();
+      // On the Log already, sent while it was still starting: its next turn, and what they held before it goes first.
+      if (after && logged !== undefined && !asked.stopped) releaseHeld(t, true);
+      else if (after && logged === undefined) {
+        setHeld(t, [...t.held, { id: clientId ?? `h${randomBytes(6).toString("hex")}`, text, at: new Date().toISOString(), ...(media?.length ? { media } : {}) }]);
         return { delivered: "queued" };
       }
-      if (!t.session) {
-        const answer = opts?.answer === true;
-        // D974: words nobody hears a throw for (a word in an Auto's thread) are held
-        // like an answer (#363) when the session can't come: they go first with the next session.
-        const kept = !answer && opts?.keep === true;
-        const keep = answer || kept;
-        // #363: the answer as logged: now, or by the run before a restart (its re-send).
-        const logAnswer = () => (opts?.logged !== undefined ? opts.logged : logInput(t, text, from, "turn", clientId, media, conversation, answer, kept).seq);
-        if (t.ops.device && !t.ops.device.online()) {
-          // Its worker is away: say so, and deliver nothing (the one who sent it hears the throw).
-          if (!keep) throw new DeviceOfflineError(t.ops.device.name);
-          // #363: an answer has nobody to hear a throw: it waits for its computer, as work in
-          // flight does (D293's grace, then 等 {computer} / waiting for it), and goes when it is back.
-          owe(t, text, logAnswer());
-          deviceLost(t, true);
-          return { delivered: "queued" };
-        }
-        // Parked (process gone or restarted): resume by native session id; with none (moved to
-        // another agent) or a rejected resume, a new session from the brief + saved progress.
-        // Resuming takes seconds (measured ~10 s for Claude Code): log the text now so the
-        // transcript shows it at once; a resumed session is idle, so it becomes the next turn.
-        // D325: what the person held goes first.
-        if (t.waking) {
-          // D974: a start is already under way: these words join it, logged now (the
-          // transcript shows them at once) and said in the session it brings up; never a second start.
-          const logged = keep ? logAnswer() : logInput(t, text, from, "turn", clientId, media, conversation).seq;
-          await t.waking;
-          if (t.session && !t.dropped) {
-            if (isBusy(t)) await deliver(t, takeEdits(taskId, text), "queue", from, true, media, undefined, conversation);
-            else {
-              setState(t, "working", "hot");
-              await sendTurn(t, takeEdits(taskId, text), from, true, media, conversation);
-            }
-            return { delivered: isBusy(t) ? "queued" : "prompted" };
-          }
-          // The start it joined failed (its card already says why): held, or the sender hears it.
-          if (keep) {
-            owe(t, text, logged);
-            return { delivered: "queued" };
-          }
-          throw new Error(`could not start the session on ${t.ops.device?.name ?? "this computer"}`);
-        }
-        let woke!: () => void;
-        const waking = new Promise<void>((r) => (woke = r));
-        t.waking = waking;
-        try {
-          const before = compacting ? { text: "" } : withHeld(t, "");
-          const logged = keep ? logAnswer() : logInput(t, text, from, "turn", clientId, media, conversation).seq;
-          const archived = t.residency === "archived";
-          const finished = archived || FINISHED.includes(currentAttention(t));
-          setState(t, currentAttention(t), "provisioning");
-          let seed: string;
-          try {
-            // Archived after a merge: its worktree was removed; add it back from the kept branch.
-            // D908: a finished repo task whose work is already in its base carries on
-            // from the base as it is now (a new branch once its PR merged), never from the old code.
-            const card = core.tasks.get(taskId) ?? t.card;
-            const fresh = finished && card.place.kind === "repo" && !!card.place.branch && !compacting;
-            if (archived || fresh) {
-              const got = await t.ops.provision({ place: card.place, cwd: t.spec.cwd, ...((d) => (d ? { dataDir: d } : {}))(t.dataDir ?? (t.ops.device ? undefined : core.dataDir)), ...(archived ? { again: true } : {}), ...(fresh ? { fresh: { merged: mergedOf(card) } } : {}) });
-              if (got && got.fresh) freshBased(t, card, got.fresh);
-              tellWarm(t, got);
-            }
-            await copiesReturned(t);
-            seed = await resumeOrSeed(t);
-          } catch (err) {
-            if (keep) owe(t, text, logged);
-            if (isOffline(err) && keep) {
-              deviceLost(t, true);
-              return { delivered: "queued" };
-            }
-            if (isOffline(err)) {
-              setState(t, currentAttention(t), "parked");
-              logEvent(t, { role: "system", from: "runner", text: `delivery failed: could not start the session: ${preview(String(err), 400)}` });
-              throw err;
-            }
-            // #363: its session couldn't come back to take these words. The card says so and why
-            // (failed, cant.resume: out of 在做, the ladder's and the push's own path), never a
-            // silent park; the one who sent them also hears the throw.
-            await cantCarryOn(t, err, logged);
-            // D974: held for the next session; nobody is there to hear a throw.
-            if (kept) return { delivered: "queued" };
-            throw err;
-          }
-          if (compacting && seed) {
-            // A fresh session (the old one couldn't be resumed): nothing to compact. What it was
-            // to hear goes before the person's next words.
-            t.prefix.push(seed);
-            setState(t, currentAttention(t), "warm");
-            logEvent(t, { role: "system", from: "runner", text: "nothing to compact: its agent started a fresh session", raw: { slash: "compact", failed: "fresh session" } });
-            return { delivered: "prompted" };
-          }
-          if (compacting) t.compactTurn = true;
-          else setState(t, "working", "hot");
-          // #363: the person's answer that didn't get through earlier goes first: it is still theirs.
-          const owed = compacting ? [] : t.owed.filter((o) => o.seq !== logged);
-          const carried = compacting ? [] : t.owed.map((o) => o.seq);
-          const said = [...owed.map((o) => o.text), before.text, text].filter(Boolean).join("\n\n");
-          const all = [...(before.media ?? []), ...(media ?? [])];
-          const after = t.seedAfter;
-          t.seedAfter = undefined;
-          const edits = takeEdits(taskId, said);
-          // #295: a fresh session's seed goes after a /command the person typed, never before it.
-          await sendTurn(t, compacting ? text : seed ? (after ? slashKeepsFirst(edits, seed) : seedThen(seed, edits)) : edits, from, true, all.length ? all : undefined, conversation);
-          // #363: the answers it held, and a restart's re-send, reached it now (what takeUnforwarded reads).
-          if (!compacting) t.owed = t.owed.filter((o) => !carried.includes(o.seq));
-          if (answer && opts?.logged !== undefined && !carried.includes(logged)) carried.push(logged);
-          if (carried.length) logEvent(t, { role: "system", from: "runner", raw: { carried } });
-          return { delivered: "prompted" };
-        } finally {
-          if (t.waking === waking) t.waking = undefined;
-          woke();
-        }
-      }
-      if (isBusy(t) && t.stopping) {
-        // D339: the turn is being stopped: these words wait for its end and become the next turn.
-        t.stopping.words.push({ text, from, ...(clientId ? { clientId } : {}), ...(media?.length ? { media } : {}) });
-        return { delivered: "queued" };
-      }
-      if (isBusy(t)) {
-        const steer = mode !== "queue" && t.session!.canSteer;
-        // D325: the person's After this, or a steer its agent can't take mid-turn: Ducter holds
-        // it (never the agent's own queue), so it can be changed, taken back or said now.
-        if (from === "user" && !steer) {
-          setHeld(t, [...t.held, { id: clientId ?? `h${randomBytes(6).toString("hex")}`, text, at: new Date().toISOString(), ...(media?.length ? { media } : {}) }]);
-          return { delivered: "queued" };
-        }
-        if (steer) {
-          const e = logInput(t, text, from, "steer", clientId, media, conversation);
-          // D325: seen once the agent's next step echoes it (steerSeen).
-          const id = randomUUID(); // OAR's input id (a UUID): the agent's echo names it
-          if (from === "user") t.steers.push({ seq: e.seq, text, id });
-          await deliver(t, takeEdits(taskId, text), "steer", from, true, media, id, conversation);
-          return { delivered: "steered" };
-        }
-        logInput(t, text, from, "queue", clientId, media, conversation);
-        await deliver(t, takeEdits(taskId, text), "queue", from, true, media, undefined, conversation);
-        return { delivered: "queued" };
-      }
-      // Idle: the text becomes the next turn. A finished or held task goes back to work, except
-      // for the person's own Compact now on Claude Code (D288), which is not work: it keeps its state.
-      const a = currentAttention(t);
-      if (compacting) t.compactTurn = true;
-      else if (a !== "working") setState(t, "working", "hot");
-      // D214: what the user changed in its files goes to the agent, never into their own words in
-      // the Log (after a /compact: with the next words, so the command stays a command).
-      // D325: what the person held goes first, in order.
-      const before = compacting ? { text: "" } : withHeld(t, "");
-      // D974: words held when a start failed go first in the next turn, even when a
-      // session came up some other way meanwhile (a round's own start).
-      const owedNow = compacting ? [] : [...t.owed];
-      const said = [...owedNow.map((o) => o.text), before.text, text].filter(Boolean).join("\n\n");
-      const all = [...(before.media ?? []), ...(media ?? [])];
-      const out = compacting ? text : takeEdits(taskId, said);
-      const logged = !!clientId || out !== text;
-      if (logged) logInput(t, text, from, "turn", clientId, media, conversation);
-      await sendTurn(t, out, from, logged, all.length ? all : undefined, conversation);
-      if (owedNow.length) {
-        t.owed = t.owed.filter((o) => !owedNow.includes(o));
-        logEvent(t, { role: "system", from: "runner", raw: { carried: owedNow.map((o) => o.seq) } });
-      }
-      return { delivered: "prompted" };
+      // D1155: taken here means it arrives: on the Log now, said when its session can hear it. Only a
+      // sender that hears the throw and has another way (the partner's own task_send) gets its words back.
+      const d = t.ops.device;
+      if (!keep && d && !d.online() && !(neverStarted(t) && currentAttention(t) === "failed")) throw new DeviceOfflineError(d.name);
+      if (!isBusy(t) && !t.gated && !held) releaseHeld(t); // D325: what they held goes first
+      const it = accept(t, { ...w, text }, on);
+      asked.it = it;
+      if (held) markWaits(t, [it], true);
+      // What got no answer into this turn is asked again before them, once per asking: a session that is gone is noticed so.
+      for (const o of t.owed) o.late = undefined;
+      // Its link going ends the wait, not the delivery: what is on its way may take as long as the computer is away.
+      const going = drain(t);
+      await (keep ? orAway(t, going) : going);
+      if (it.err) throw it.err;
+      it.keep = true;
+      return { delivered: it.done ?? "queued" };
     },
 
     // D325: one of the person's held messages changed, taken back, or said now.
@@ -4005,10 +4824,21 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         return {};
       }
       if (op === "now" && isBusy(t) && t.session && !t.session.canSteer) throw new Error(`${harnessName(t.spec.harness)} can't take words in the middle of its work; it reads this when it's done.`);
-      setHeld(t, t.held.filter((_, j) => j !== i));
-      if (op === "drop") return {};
+      if (op === "drop") {
+        setHeld(t, t.held.filter((_, j) => j !== i));
+        return {};
+      }
       // Said now: steered in while it works, else the next turn (with anything else still held first).
-      return runner.send(taskId, h.text, "steer", "user", h.id, h.media);
+      // D1155: off the held list in the Log only once the words are on it as said.
+      t.held = t.held.filter((_, j) => j !== i);
+      try {
+        const out = await runner.send(taskId, h.text, "steer", "user", h.id, h.media);
+        setHeld(t, t.held);
+        return out;
+      } catch (err) {
+        t.held = [h, ...t.held];
+        throw err;
+      }
     },
 
     async reopen(taskId) {
@@ -4017,7 +4847,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (t.restarting) return { delivered: "prompted" as const };
       await t.started.catch(() => {});
       t.dropped = false;
-      if (t.session || t.sessionId || t.handedFrom) return runner.send(taskId, REOPENED, undefined, "ducter");
+      askedToRun(t);
+      if (t.session || t.sessionId || t.handedFrom) return runner.send(taskId, REOPENED, undefined, "ducter", undefined, undefined, { keep: false });
       // D415: it never started: its place is asked again, fresh (a path that failed is never retried as is).
       if (neverStarted(t) && core.places) {
         if (t.restarting) return { delivered: "prompted" as const };
@@ -4056,282 +4887,282 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // D472: one start again at a time (hel, 2026-11-22: two task_open in one second for one task).
       if (t.restarting) return { ok: true, message: "It is starting again already." };
       t.restarting = true;
+      mayOpen(t);
+      const stops = t.stops;
       try {
-        return await restartNow(t, place, o);
+        const r = await restartNow(t, place, o);
+        if (r.ok) askedToRun(t, t.stops !== stops);
+        return r;
       } finally {
         settleRestart(t);
       }
     },
 
-    async moveTask(taskId, to, harness, model) {
+    moveTask(taskId, to, harness, model) {
       const t = get(taskId);
-      if (t.dropped) return { ok: false, message: "That task was dropped. Undo the drop first." };
-      await t.started.catch(() => {});
-      const place = core.tasks.get(taskId)?.place ?? t.card.place;
-      const here = t.ops.device?.name ?? "local";
-      if (place.kind === "folder") return { ok: false, message: `The folder is on ${here === "local" ? "this computer" : here}; it can't move.` };
-      const from = here === "local" ? (to.homeName ?? "the home") : here;
-      // D807: a refused move changes nothing: the task stays where it was, in its own state.
-      // D812: it carries its reason as a code the clients say in their own words; the English
-      // (with git's or the worker's own words) is the task's steps' and the partner's.
-      const refuse = (message: string, code: MoveWhy) => {
-        logEvent(t, { role: "system", from: "runner", text: `didn't move to ${to.name}: ${message}`, raw: { moveRefused: code } });
-        return { ok: false as const, message, refused: { why: code, to: to.name, from } satisfies MoveRefused };
-      };
-      const notMoved = (why: string, code: MoveWhy) => refuse(`${sentence(why)} Nothing moved: it stays on ${from}, as it was.`, code);
-      const away = () => refuse(`${to.name} can't be reached right now; move it once it's back.`, "unreachable");
-      // D807: a place names its computer by id, never by the name a caller passed.
-      if (to.device !== "local") {
-        if (!core.workers?.link(to.device)) return notMoved(`${to.name} isn't one of this home's computers now`, "not_here");
-        to = { ...to, device: idOfWorker(to.device) ?? to.device };
-      }
-      // Where it goes, as a place there. #371: a repo is that computer's copy of its repository, found
-      // by its origin (core's moveTarget), or one cloned there; only when core doesn't know its origin,
-      // the same path from home (~), a Windows home included, and then only as a copy of the origin the
-      // computer it leaves has (D807). Its branch comes from origin.
-      let next: Place;
-      let found = false;
-      if (place.kind === "repo") {
-        const there = await core.places?.moveTarget?.(taskId, to.device).catch((err: Error) => ({ ok: false as const, message: err.message }));
-        if (there && !there.ok) return notMoved(`${to.name} couldn't take it: ${there.message}`, moveProblem(there.message));
-        const at = there?.ok && there.place.kind === "repo" ? there.place : undefined;
-        found = !!at;
-        next = { kind: "repo", device: to.device, repoPath: at?.repoPath ?? portablePath(place.repoPath), ...(at?.clone ? { clone: at.clone } : {}), ...(place.branch ? { branch: place.branch } : {}), ...(place.baseBranch ? { baseBranch: place.baseBranch } : {}) };
-      } else next = place.kind === "browser" ? { kind: "browser", device: to.device, profile: place.profile } : { kind: "none", device: to.device };
-      const ops = opsFor(next);
-      if (ops.device && !ops.device.online()) return away();
-      // E3: only committed work moves, through the pushed branch. #371: a computer that can't push
-      // (away, its disk gone) doesn't hold the move when origin already has all of it; when origin
-      // may be behind, what would stay there is said and the move waits for the person's Go.
-      let left: string | undefined;
-      let pushed: ActionResult | undefined;
-      // D1146: what isn't committed goes along by itself when both computers can carry it; when
-      // either can't, the push refuses as it did before.
-      const [canHere, canThere] = await Promise.all([t.ops, ops].map((o) => o.carry?.("can", {}).catch(() => undefined)));
-      const loose = place.kind === "repo" && canHere && canThere ? await t.ops.carry!("work_look", { place }).catch(() => undefined) : undefined;
-      if (place.kind === "repo") {
-        pushed = await t.ops.push(place, loose?.files ? { open: true } : undefined).catch((err) => ({ ok: false, message: isOffline(err) ? `${from} can't be reached` : (err as Error).message }) as ActionResult);
-        if (!pushed.ok && !place.branch) return { ok: false, message: pushed.message };
-        // D807: a path guessed from the one it had is used only as a copy of the task's own origin.
-        if (!found && !pushed.origin) return notMoved(`Ducter can't tell which repository ${place.repoPath} is a copy of, so it can't find its copy on ${to.name}`, "no_origin");
-      }
-      // D807: nothing moves until the place there is proven: planned there (a repository of its
-      // origin, or a clone planned; its own working copy used again, on its own branch) and made ready
-      // (its branch brought up to origin's), all while the computer it leaves still has it.
-      let resolved: ResolvedPlace;
-      try {
-        resolved = await ops.plan(next, taskId, t.card.title, place.kind === "repo" ? (pushed?.origin ? { origin: pushed.origin } : {}) : undefined);
-      } catch (err) {
-        return isOffline(err) ? away() : notMoved(`${to.name} couldn't take it: ${(err as Error).message}`, moveProblem(err));
-      }
-      if (place.kind === "repo" && !resolved.fetch) return notMoved(`${to.name} runs an older Ducter that can't take a moved task safely; update it there, then move it`, "older");
-      if (place.kind === "repo" && pushed && !pushed.ok) {
-        const branch = place.branch!;
-        const onOrigin = await ops.remoteBranch?.(resolved.place, branch).catch(() => undefined);
-        if (!onOrigin || onOrigin.error) return { ok: false, message: `${sentence(pushed.message)} ${to.name} couldn't read ${branch} on origin either${onOrigin?.error ? ` (${onOrigin.error})` : ""}, so nothing moved.` };
-        if (!onOrigin.sha) return { ok: false, message: `${sentence(pushed.message)} Origin has no ${branch}, so its work can't reach ${to.name}; nothing moved.` };
-        const head = pushed.branch?.head;
-        if (head !== onOrigin.sha || pushed.branch?.uncommitted) {
-          const behind: MoveBehind = { branch, sha: onOrigin.sha, from, why: pushed.message, ...(head ? (head !== onOrigin.sha ? { ahead: true as const } : {}) : { unknown: true as const }), ...(pushed.branch?.uncommitted ? { uncommitted: true as const } : {}) };
-          if (!to.fromPushed) return { ok: false, message: `${behindLine(behind)} Nothing moved; to carry on from ${behind.sha.slice(0, 7)} anyway, say so in the conversation.`, behind };
-          left = behindLine(behind);
+      return moved(t, !!to.signIn, async (goOn) => {
+        if (t.dropped) return { ok: false, message: "That task was dropped. Undo the drop first." };
+        await t.started.catch(() => {});
+        const place = core.tasks.get(taskId)?.place ?? t.card.place;
+        const here = t.ops.device?.name ?? "local";
+        if (place.kind === "folder") return { ok: false, message: `The folder is on ${here === "local" ? "this computer" : here}; it can't move.` };
+        const from = here === "local" ? (to.homeName ?? "the home") : here;
+        // D807: a refused move changes nothing: the task stays where it was, in its own state.
+        // D812: it carries its reason as a code the clients say in their own words; the English
+        // (with git's or the worker's own words) is the task's steps' and the partner's.
+        const refuse = (message: string, code: MoveWhy) => {
+          logEvent(t, { role: "system", from: "runner", text: `didn't move to ${to.name}: ${message}`, raw: { moveRefused: code } });
+          return { ok: false as const, message, refused: { why: code, to: to.name, from } satisfies MoveRefused };
+        };
+        const notMoved = (why: string, code: MoveWhy) => refuse(`${sentence(why)} Nothing moved: it stays on ${from}, as it was.`, code);
+        const away = () => refuse(`${to.name} can't be reached right now; move it once it's back.`, "unreachable");
+        // D807: a place names its computer by id, never by the name a caller passed.
+        if (to.device !== "local") {
+          if (!core.workers?.link(to.device)) return notMoved(`${to.name} isn't one of this home's computers now`, "not_here");
+          to = { ...to, device: idOfWorker(to.device) ?? to.device };
         }
-      }
-      let made: Provisioned | void;
-      try {
-        made = await ops.provision(resolved);
-      } catch (err) {
-        return isOffline(err) ? away() : notMoved(`${to.name} couldn't take it: ${(err as Error).message}`, moveProblem(err));
-      }
-      const wasRunning = !!t.session && isBusy(t);
-      const att = currentAttention(t);
-      const old = t.session;
-      const ownId = t.sessionId;
-      const leaves = { ops: t.ops, cwd: t.spec.cwd, account: t.spec.account };
-      t.session = undefined;
-      t.running = false;
-      t.sessionId = t.loggedSessionId = undefined;
-      t.carried = undefined;
-      tellWarm(t, made);
-      await old?.close().catch(() => {});
-      await t.sidecar?.close().catch(() => false);
-      t.sidecar = undefined;
-      t.sidecarInput = undefined;
-      const fromHarness = t.base.harness;
-      const h = (harness ?? fromHarness) as HarnessId;
-      t.ops = ops;
-      t.dataDir = resolved.dataDir ?? core.dataDir;
-      const open = core.log.read({ stream: stream(taskId), kinds: ["task_open"], limit: 1000 }).at(-1)?.body as Bodies["task_open"] | undefined;
-      const body: Bodies["task_open"] = { ...(open ?? { taskId, title: t.card.title, project: t.card.project, brief: "" }), place: resolved.place, harness: h, ...(model ? { model } : {}) } as Bodies["task_open"];
-      if (!model) delete body.model;
-      // D202: the effort moves with the same agent and model; another one runs at its own default.
-      if (h !== fromHarness || (model ?? "") !== (t.card.model ?? "")) delete body.effort;
-      core.log.append({ persona: t.persona, stream: stream(taskId), origin: "user", kind: "task_open", body });
-      core.log.append({ persona: t.persona, stream: stream(taskId), origin: "user", kind: "body_selected", body: { taskId, harness: h, ...(agentNameOf(h) ? { name: agentNameOf(h) } : {}), ...(model ? { model } : {}), ...(body.effort ? { effort: body.effort } : {}), why: to.signIn ? { kind: "default", where: { device: to.name, kind: "signed_in", site: to.signIn.site, uses: to.signIn.uses, ...(to.signIn.always ? { always: true } : {}) } } : { kind: "you", where: { device: to.name, kind: "you" } } } });
-      t.card = { ...t.card, place: resolved.place, harness: h, ...(model ? { model } : {}) };
-      t.base = { ...specFor(taskId, body, resolved.cwd, true, t.dataDir), harness: h };
-      t.movedFrom = { from: here === "local" ? (to.homeName ?? "the home") : here, to: to.name, repo: place.kind === "repo", ...(to.signIn ? { signIn: to.signIn } : {}) };
-      t.past = t.backFrom = undefined; // D282: the sessions it had stay on the computer it left
-      if (fromHarness !== h) t.handedFrom = fromHarness;
-      // #371: moved from origin's copy of its branch on the person's Go: the steps say what stayed behind.
-      logEvent(t, { role: "system", from: "runner", text: `moved from ${t.movedFrom.from} to ${to.name}${left ? `, from its branch as origin has it, on the user's Go. ${left}` : ""}`, raw: { switched: { from: fromHarness, to: h }, moved: { from: t.movedFrom.from, to: to.name, ...(to.signIn ? { signIn: to.signIn.site } : {}), ...(left ? { fromPushed: true } : {}) } } });
-      // D1146: its files and its conversation go there now, while the computer it leaves is still
-      // reached; kept in the Log, so a restart before its next turn loses none of it.
-      const files = await bringWork({ taskId, from: t.movedFrom.from, old: leaves.ops, ops, place, next: resolved.place, base: pushed?.ok ? pushed.sha : undefined });
-      t.was = { cwd: leaves.cwd, ...(files ? { files } : {}) };
-      const own = ownId && h === fromHarness && canThere?.sessions ? await bringSession({ harness: h, sessionId: ownId, account: leaves.account, old: leaves.ops, ops, cwd: resolved.cwd }) : undefined;
-      if (own?.ok) {
-        t.sessionId = ownId;
-        t.carried = carriedOn({ how: "own", moved: { from: t.movedFrom.from, to: to.name, ...(to.signIn ? { signIn: to.signIn } : {}) }, was: leaves.cwd, now: resolved.cwd, ...(files ? { files } : {}) });
-      }
-      logEvent(t, {
-        role: "system",
-        from: "runner",
-        text: [own?.ok ? "its whole conversation came along" : own ? `its session couldn't come along (${own.why}); the record of its steps goes instead` : "", files ?? ""].filter(Boolean).join(". ") || "arrived",
-        raw: { arrived: { moved: t.movedFrom, was: t.was, ...(own?.ok ? { session: ownId, first: t.carried } : {}) } },
+        // Where it goes, as a place there. #371: a repo is that computer's copy of its repository, found
+        // by its origin (core's moveTarget), or one cloned there; only when core doesn't know its origin,
+        // the same path from home (~), a Windows home included, and then only as a copy of the origin the
+        // computer it leaves has (D807). Its branch comes from origin.
+        let next: Place;
+        let found = false;
+        if (place.kind === "repo") {
+          const there = await core.places?.moveTarget?.(taskId, to.device).catch((err: Error) => ({ ok: false as const, message: err.message }));
+          if (there && !there.ok) return notMoved(`${to.name} couldn't take it: ${there.message}`, moveProblem(there.message));
+          const at = there?.ok && there.place.kind === "repo" ? there.place : undefined;
+          found = !!at;
+          next = { kind: "repo", device: to.device, repoPath: at?.repoPath ?? portablePath(place.repoPath), ...(at?.clone ? { clone: at.clone } : {}), ...(place.branch ? { branch: place.branch } : {}), ...(place.baseBranch ? { baseBranch: place.baseBranch } : {}) };
+        } else next = place.kind === "browser" ? { kind: "browser", device: to.device, profile: place.profile } : { kind: "none", device: to.device };
+        const ops = opsFor(next);
+        if (ops.device && !ops.device.online()) return away();
+        // E3: only committed work moves, through the pushed branch. #371: a computer that can't push
+        // (away, its disk gone) doesn't hold the move when origin already has all of it; when origin
+        // may be behind, what would stay there is said and the move waits for the person's Go.
+        let left: string | undefined;
+        let pushed: ActionResult | undefined;
+        // D1146: what isn't committed goes along by itself when both computers can carry it; when
+        // either can't, the push refuses as it did before.
+        const [canHere, canThere] = await Promise.all([t.ops, ops].map((o) => o.carry?.("can", {}).catch(() => undefined)));
+        const loose = place.kind === "repo" && canHere && canThere ? await t.ops.carry!("work_look", { place }).catch(() => undefined) : undefined;
+        if (place.kind === "repo") {
+          pushed = await t.ops.push(place, loose?.files ? { open: true } : undefined).catch((err) => ({ ok: false, message: isOffline(err) ? `${from} can't be reached` : (err as Error).message }) as ActionResult);
+          if (!pushed.ok && !place.branch) return { ok: false, message: pushed.message };
+          // D807: a path guessed from the one it had is used only as a copy of the task's own origin.
+          if (!found && !pushed.origin) return notMoved(`Ducter can't tell which repository ${place.repoPath} is a copy of, so it can't find its copy on ${to.name}`, "no_origin");
+        }
+        // D807: nothing moves until the place there is proven: planned there (a repository of its
+        // origin, or a clone planned; its own working copy used again, on its own branch) and made ready
+        // (its branch brought up to origin's), all while the computer it leaves still has it.
+        let resolved: ResolvedPlace;
+        try {
+          resolved = await ops.plan(next, taskId, t.card.title, place.kind === "repo" ? (pushed?.origin ? { origin: pushed.origin } : {}) : undefined);
+        } catch (err) {
+          return isOffline(err) ? away() : notMoved(`${to.name} couldn't take it: ${(err as Error).message}`, moveProblem(err));
+        }
+        if (place.kind === "repo" && !resolved.fetch) return notMoved(`${to.name} runs an older Ducter that can't take a moved task safely; update it there, then move it`, "older");
+        if (place.kind === "repo" && pushed && !pushed.ok) {
+          const branch = place.branch!;
+          const onOrigin = await ops.remoteBranch?.(resolved.place, branch).catch(() => undefined);
+          if (!onOrigin || onOrigin.error) return { ok: false, message: `${sentence(pushed.message)} ${to.name} couldn't read ${branch} on origin either${onOrigin?.error ? ` (${onOrigin.error})` : ""}, so nothing moved.` };
+          if (!onOrigin.sha) return { ok: false, message: `${sentence(pushed.message)} Origin has no ${branch}, so its work can't reach ${to.name}; nothing moved.` };
+          const head = pushed.branch?.head;
+          if (head !== onOrigin.sha || pushed.branch?.uncommitted) {
+            const behind: MoveBehind = { branch, sha: onOrigin.sha, from, why: pushed.message, ...(head ? (head !== onOrigin.sha ? { ahead: true as const } : {}) : { unknown: true as const }), ...(pushed.branch?.uncommitted ? { uncommitted: true as const } : {}) };
+            if (!to.fromPushed) return { ok: false, message: `${behindLine(behind)} Nothing moved; to carry on from ${behind.sha.slice(0, 7)} anyway, say so in the conversation.`, behind };
+            left = behindLine(behind);
+          }
+        }
+        let made: Provisioned | void;
+        try {
+          made = await ops.provision(resolved);
+        } catch (err) {
+          return isOffline(err) ? away() : notMoved(`${to.name} couldn't take it: ${(err as Error).message}`, moveProblem(err));
+        }
+        const wasRunning = !!t.session && isBusy(t);
+        const att = currentAttention(t);
+        const old = t.session;
+        const ownId = t.sessionId;
+        const leaves = { ops: t.ops, cwd: t.spec.cwd, account: t.spec.account };
+        t.session = undefined;
+        t.running = false;
+        t.sessionId = t.loggedSessionId = undefined;
+        t.carried = undefined;
+        tellWarm(t, made);
+        await old?.close().catch(() => {});
+        await t.sidecar?.close().catch(() => false);
+        t.sidecar = undefined;
+        t.sidecarInput = undefined;
+        const fromHarness = t.base.harness;
+        const h = (harness ?? fromHarness) as HarnessId;
+        t.ops = ops;
+        t.dataDir = resolved.dataDir ?? core.dataDir;
+        const open = core.log.read({ stream: stream(taskId), kinds: ["task_open"], limit: 1000 }).at(-1)?.body as Bodies["task_open"] | undefined;
+        const body: Bodies["task_open"] = { ...(open ?? { taskId, title: t.card.title, project: t.card.project, brief: "" }), place: resolved.place, harness: h, ...(model ? { model } : {}) } as Bodies["task_open"];
+        if (!model) delete body.model;
+        // D202: the effort moves with the same agent and model; another one runs at its own default.
+        if (h !== fromHarness || (model ?? "") !== (t.card.model ?? "")) delete body.effort;
+        core.log.append({ persona: t.persona, stream: stream(taskId), origin: "user", kind: "task_open", body });
+        core.log.append({ persona: t.persona, stream: stream(taskId), origin: "user", kind: "body_selected", body: { taskId, harness: h, ...(agentNameOf(h) ? { name: agentNameOf(h) } : {}), ...(model ? { model } : {}), ...(body.effort ? { effort: body.effort } : {}), why: to.signIn ? { kind: "default", where: { device: to.name, kind: "signed_in", site: to.signIn.site, uses: to.signIn.uses, ...(to.signIn.always ? { always: true } : {}) } } : { kind: "you", where: { device: to.name, kind: "you" } } } });
+        t.card = { ...t.card, place: resolved.place, harness: h, ...(model ? { model } : {}) };
+        t.base = { ...specFor(taskId, body, resolved.cwd, true, t.dataDir), harness: h };
+        t.movedFrom = { from: here === "local" ? (to.homeName ?? "the home") : here, to: to.name, repo: place.kind === "repo", ...(to.signIn ? { signIn: to.signIn } : {}) };
+        t.past = t.backFrom = undefined; // D282: the sessions it had stay on the computer it left
+        if (fromHarness !== h) t.handedFrom = fromHarness;
+        // #371: moved from origin's copy of its branch on the person's Go: the steps say what stayed behind.
+        logEvent(t, { role: "system", from: "runner", text: `moved from ${t.movedFrom.from} to ${to.name}${left ? `, from its branch as origin has it, on the user's Go. ${left}` : ""}`, raw: { switched: { from: fromHarness, to: h }, moved: { from: t.movedFrom.from, to: to.name, ...(to.signIn ? { signIn: to.signIn.site } : {}), ...(left ? { fromPushed: true } : {}) } } });
+        // D1146: its files and its conversation go there now, while the computer it leaves is still
+        // reached; kept in the Log, so a restart before its next turn loses none of it.
+        const files = await bringWork({ taskId, from: t.movedFrom.from, old: leaves.ops, ops, place, next: resolved.place, base: pushed?.ok ? pushed.sha : undefined });
+        t.was = { cwd: leaves.cwd, ...(files ? { files } : {}) };
+        const own = ownId && h === fromHarness && canThere?.sessions ? await bringSession({ harness: h, sessionId: ownId, account: leaves.account, old: leaves.ops, ops, cwd: resolved.cwd }) : undefined;
+        if (own?.ok) {
+          t.sessionId = ownId;
+          t.carried = carriedOn({ how: "own", moved: { from: t.movedFrom.from, to: to.name, ...(to.signIn ? { signIn: to.signIn } : {}) }, was: leaves.cwd, now: resolved.cwd, ...(files ? { files } : {}) });
+        }
+        logEvent(t, {
+          role: "system",
+          from: "runner",
+          text: [own?.ok ? "its whole conversation came along" : own ? `its session couldn't come along (${own.why}); the record of its steps goes instead` : "", files ?? ""].filter(Boolean).join(". ") || "arrived",
+          raw: { arrived: { moved: t.movedFrom, was: t.was, ...(own?.ok ? { session: ownId, first: t.carried } : {}) } },
+        });
+        // Its place there was made ready above, before the session it had closed.
+        t.started = (async () => {
+          if (resolved.place.kind === "browser") {
+            const input: SidecarInput = { place: resolved.place, persona: t.persona, taskId, dataDir: core.dataDir, partnerName: partnerNameOf(t.persona), harness: h };
+            const sc = await sidecarFor(ops, input);
+            if (sc) (t.sidecar = sc), (t.sidecarInput = input), await sc.ready();
+          }
+          t.spec = withBrowser(t.base, t.sidecar, partnerNameOf(t.persona));
+          // Something left to do: carry on there now. A finished or waiting task keeps its state;
+          // its next message starts it there from the brief and saved progress.
+          if (!wasRunning && att !== "working" && att !== "queued") return setState(t, att, "parked");
+          await goOn(att);
+        })();
+        try {
+          await t.started;
+        } catch (err) {
+          if (isOffline(err)) return deviceLost(t, true), { ok: true };
+          const reason = preview(err instanceof Error ? err.message : String(err), 500);
+          setState(t, "failed", "parked", reason);
+          return { ok: false, message: reason };
+        }
+        return { ok: true };
       });
-      // Its place there was made ready above, before the session it had closed.
-      t.started = (async () => {
-        if (resolved.place.kind === "browser") {
-          const input: SidecarInput = { place: resolved.place, persona: t.persona, taskId, dataDir: core.dataDir, partnerName: partnerNameOf(t.persona), harness: h };
-          const sc = await sidecarFor(ops, input);
-          if (sc) (t.sidecar = sc), (t.sidecarInput = input), await sc.ready();
-        }
-        t.spec = withBrowser(t.base, t.sidecar, partnerNameOf(t.persona));
-        // Something left to do: carry on there now. A finished or waiting task keeps its state;
-        // its next message starts it there from the brief and saved progress.
-        if (!wasRunning && att !== "working" && att !== "queued") return setState(t, att, "parked");
-        const seed = await resumeOrSeed(t);
-        setState(t, "working", "hot");
-        await sendTurn(t, seed, "runner");
-      })();
-      try {
-        await t.started;
-      } catch (err) {
-        if (isOffline(err)) return deviceLost(t, true), { ok: true };
-        const reason = preview(err instanceof Error ? err.message : String(err), 500);
-        setState(t, "failed", "parked", reason);
-        return { ok: false, message: reason };
-      }
-      return { ok: true };
     },
 
-    async switchBody(taskId, harness, model, effort) {
+    switchBody(taskId, harness, model, effort, o) {
       const t = get(taskId);
-      if (!HARNESSES.includes(harness as HarnessId)) return { ok: false, message: `${harness} can't do tasks here yet.` };
-      if (t.dropped) return { ok: false, message: "That task was dropped. Undo the drop first." };
-      await t.started.catch(() => {});
-      const from = t.spec.harness;
-      // D282: the same agent, another model or effort: the same native session, reopened with them
-      // for the next turn (Claude Code `--resume <id> --model --effort`; Codex thread/resume with the
-      // model, its effort set on the loaded thread). Nothing is condensed.
-      if (harness === from) return retune(t, model, effort);
-      const wasRunning = !!t.session && isBusy(t);
-      const att = currentAttention(t);
-      // The old session closes; its native session can't carry over to another harness. It is
-      // kept by agent: switching back resumes it (D282).
-      const old = t.session;
-      t.session = undefined;
-      t.running = false;
-      t.retune = false;
-      if (t.sessionId) (t.past ??= {})[from] = t.sessionId;
-      const back = t.past?.[harness];
-      t.sessionId = back;
-      t.loggedSessionId = undefined;
-      t.carried = undefined; // D1146: another agent takes the record, not the session that came along
-      t.handedFrom = from;
-      t.backFrom = back ? from : undefined;
-      await old?.close().catch(() => {});
-      // The next session start rebuilds the spec (and a browser place's browser) for it.
-      // D820: another agent runs on its own sign-in (an extra account is one agent's).
-      t.base = { ...t.base, harness: harness as HarnessId };
-      delete t.base.account;
-      if (model) t.base.model = model;
-      else delete t.base.model;
-      // D202: another agent runs at its own default effort, unless one was picked with it (D282).
-      if (effort) t.base.effort = effort;
-      else delete t.base.effort;
-      t.spec = withBrowser(t.base, t.sidecarInput?.harness === harness ? t.sidecar : undefined, partnerNameOf(t.persona));
-      t.card = { ...t.card, harness, ...(model ? { model } : {}) };
-      if (!model) delete t.card.model;
-      // raw.switched: recovery ignores the session ids logged before it (the old agent's), or
-      // resumes the new agent's own earlier one (back).
-      logEvent(t, { role: "system", from: "runner", text: `moved from ${from} to ${harness}${model ? ` (${model})` : ""}`, raw: { switched: { from, to: harness, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(back ? { back: true } : {}) } } });
-      // Something left to do: carry on there now, from the saved progress. D372: a task waiting on
-      // the person (needs_you) carries on too: moving it is their answer (live, hel 2026-11-18: a
-      // task that asked to be moved off Claude Code sat idle after the move). A finished, failed or
-      // otherwise waiting task keeps its state; the next message (a follow-up) starts the new
-      // session from the brief + saved progress (send -> resumeOrSeed).
-      if (!wasRunning && att !== "working" && att !== "queued" && att !== "needs_you") {
-        setState(t, att, "parked");
+      return moved(t, !!o?.own || harness === t.spec.harness, async (goOn) => {
+        if (!HARNESSES.includes(harness as HarnessId)) return { ok: false, message: `${harness} can't do tasks here yet.` };
+        if (t.dropped) return { ok: false, message: "That task was dropped. Undo the drop first." };
+        await t.started.catch(() => {});
+        const from = t.spec.harness;
+        // D282: the same agent, another model or effort: the same native session, reopened with them
+        // for the next turn (Claude Code `--resume <id> --model --effort`; Codex thread/resume with the
+        // model, its effort set on the loaded thread). Nothing is condensed.
+        if (harness === from) return retune(t, model, effort);
+        const wasRunning = !!t.session && isBusy(t);
+        const att = currentAttention(t);
+        // The old session closes; its native session can't carry over to another harness. It is
+        // kept by agent: switching back resumes it (D282).
+        const old = t.session;
+        t.session = undefined;
+        t.running = false;
+        t.retune = false;
+        if (t.sessionId) (t.past ??= {})[from] = t.sessionId;
+        const back = t.past?.[harness];
+        t.sessionId = back;
+        t.loggedSessionId = undefined;
+        t.carried = undefined; // D1146: another agent takes the record, not the session that came along
+        t.handedFrom = from;
+        t.backFrom = back ? from : undefined;
+        await old?.close().catch(() => {});
+        // The next session start rebuilds the spec (and a browser place's browser) for it.
+        // D820: another agent runs on its own sign-in (an extra account is one agent's).
+        t.base = { ...t.base, harness: harness as HarnessId };
+        delete t.base.account;
+        if (model) t.base.model = model;
+        else delete t.base.model;
+        // D202: another agent runs at its own default effort, unless one was picked with it (D282).
+        if (effort) t.base.effort = effort;
+        else delete t.base.effort;
+        t.spec = withBrowser(t.base, t.sidecarInput?.harness === harness ? t.sidecar : undefined, partnerNameOf(t.persona));
+        t.card = { ...t.card, harness, ...(model ? { model } : {}) };
+        if (!model) delete t.card.model;
+        // raw.switched: recovery ignores the session ids logged before it (the old agent's), or
+        // resumes the new agent's own earlier one (back).
+        logEvent(t, { role: "system", from: "runner", text: `moved from ${from} to ${harness}${model ? ` (${model})` : ""}`, raw: { switched: { from, to: harness, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(back ? { back: true } : {}) } } });
+        // Something left to do: carry on there now, from the saved progress. D372: a task waiting on
+        // the person (needs_you) carries on too: moving it is their answer (live, hel 2026-11-18: a
+        // task that asked to be moved off Claude Code sat idle after the move). A finished, failed or
+        // otherwise waiting task keeps its state; the next message (a follow-up) starts the new
+        // session from the brief + saved progress (send -> resumeOrSeed).
+        if (!wasRunning && att !== "working" && att !== "queued" && att !== "needs_you") {
+          setState(t, att, "parked");
+          return { ok: true };
+        }
+        t.started = goOn(att);
+        try {
+          await t.started;
+        } catch (err) {
+          const reason = preview(err instanceof Error ? err.message : String(err), 500);
+          setState(t, "failed", "parked", reason);
+          return { ok: false, message: reason };
+        }
         return { ok: true };
-      }
-      t.started = (async () => {
-        const seed = await resumeOrSeed(t);
-        setState(t, "working", "hot");
-        await sendTurn(t, seed, "runner");
-      })();
-      try {
-        await t.started;
-      } catch (err) {
-        const reason = preview(err instanceof Error ? err.message : String(err), 500);
-        setState(t, "failed", "parked", reason);
-        return { ok: false, message: reason };
-      }
-      return { ok: true };
+      });
     },
 
     // D820 (where.md §21): the same agent and model on another of its accounts here. The
     // session file goes into that account's folder first, so the next turn resumes it in place.
-    async switchAccount(taskId, slot, who) {
+    switchAccount(taskId, slot, who) {
       const t = get(taskId);
-      if (t.dropped) return { ok: false, message: "That task was dropped. Undo the drop first." };
-      const h = t.base.harness;
-      if (!moreAccounts(h)) return { ok: false, message: `${harnessName(h)} has one account per computer here.` };
-      if (t.ops.device) return { ok: false, message: "Another account works only on the computer Ducter runs on, for now." };
-      await t.started.catch(() => {});
-      const to = slot && slot > 1 ? slot : undefined;
-      const from = t.base.account && t.base.account > 1 ? t.base.account : undefined;
-      if (to === from) return { ok: true };
-      const home = (n: number | undefined) => opts.accountHome?.(h, n) ?? (core.dataDir ? accountHome(core.dataDir, h, n) : undefined);
-      const wasRunning = !!t.session && isBusy(t);
-      const att = currentAttention(t);
-      const old = t.session;
-      t.session = undefined;
-      t.running = false;
-      t.retune = false;
-      await old?.close().catch(() => {});
-      // The session's own file, carried; none found: the next start carries on from the brief and
-      // the saved progress, as any move does (resumeOrSeed).
-      let carried = 0;
-      const a = home(from), b = home(to);
-      if (t.sessionId && a && b) {
-        try {
-          carried = (opts.carry ?? carrySession)({ harness: h, sessionId: t.sessionId, from: a, to: b }).carried.length;
-        } catch (err) {
-          console.warn(`[runner] ${taskId}: could not carry the session to another account: ${(err as Error).message}`);
+      return moved(t, true, async (goOn) => {
+        if (t.dropped) return { ok: false, message: "That task was dropped. Undo the drop first." };
+        const h = t.base.harness;
+        if (!moreAccounts(h)) return { ok: false, message: `${harnessName(h)} has one account per computer here.` };
+        if (t.ops.device) return { ok: false, message: "Another account works only on the computer Ducter runs on, for now." };
+        await t.started.catch(() => {});
+        const to = slot && slot > 1 ? slot : undefined;
+        const from = t.base.account && t.base.account > 1 ? t.base.account : undefined;
+        if (to === from) return { ok: true };
+        const home = (n: number | undefined) => opts.accountHome?.(h, n) ?? (core.dataDir ? accountHome(core.dataDir, h, n) : undefined);
+        const wasRunning = !!t.session && isBusy(t);
+        const att = currentAttention(t);
+        const old = t.session;
+        t.session = undefined;
+        t.running = false;
+        t.retune = false;
+        await old?.close().catch(() => {});
+        // The session's own file, carried; none found: the next start carries on from the brief and
+        // the saved progress, as any move does (resumeOrSeed).
+        let carried = 0;
+        const a = home(from), b = home(to);
+        if (t.sessionId && a && b) {
+          try {
+            carried = (opts.carry ?? carrySession)({ harness: h, sessionId: t.sessionId, from: a, to: b }).carried.length;
+          } catch (err) {
+            console.warn(`[runner] ${taskId}: could not carry the session to another account: ${(err as Error).message}`);
+          }
         }
-      }
-      if (!carried) t.sessionId = undefined;
-      for (const x of [t.base, t.spec]) to ? (x.account = to) : delete x.account;
-      logEvent(t, { role: "system", from: "runner", text: `moved to another ${harnessName(h)} account${who ? ` (${who})` : ""}`, raw: { accountMoved: { harness: h, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(who ? { who } : {}), carried: carried > 0 } } });
-      if (!wasRunning && att !== "working" && att !== "queued" && att !== "needs_you") {
-        setState(t, att, "parked");
+        if (!carried) t.sessionId = undefined;
+        for (const x of [t.base, t.spec]) to ? (x.account = to) : delete x.account;
+        logEvent(t, { role: "system", from: "runner", text: `moved to another ${harnessName(h)} account${who ? ` (${who})` : ""}`, raw: { accountMoved: { harness: h, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(who ? { who } : {}), carried: carried > 0 } } });
+        if (!wasRunning && att !== "working" && att !== "queued" && att !== "needs_you") {
+          setState(t, att, "parked");
+          return { ok: true };
+        }
+        t.started = goOn(att, ON_ANOTHER_ACCOUNT);
+        try {
+          await t.started;
+        } catch (err) {
+          const reason = preview(err instanceof Error ? err.message : String(err), 500);
+          setState(t, "failed", "parked", reason);
+          return { ok: false, message: reason };
+        }
         return { ok: true };
-      }
-      t.started = (async () => {
-        const seed = await resumeOrSeed(t);
-        setState(t, "working", "hot");
-        await sendTurn(t, seed || ON_ANOTHER_ACCOUNT, "runner");
-      })();
-      try {
-        await t.started;
-      } catch (err) {
-        const reason = preview(err instanceof Error ? err.message : String(err), 500);
-        setState(t, "failed", "parked", reason);
-        return { ok: false, message: reason };
-      }
-      return { ok: true };
+      });
     },
 
     stop() {
@@ -4357,32 +5188,21 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       return { ok: true };
     },
 
-    async interrupt(taskId) {
-      const t = get(taskId);
-      await t.started;
-      if (!t.session) return;
-      t.interruptRequested = true;
-      // D339: words sent until this turn has ended wait for it (never steered into a turn that is
-      // ending). Its end normally comes within a second or two; if it never does, they go anyway.
-      if (isBusy(t) && !t.stopping) {
-        const st: NonNullable<TaskRt["stopping"]> = { since: Date.now(), words: [] };
-        st.timer = setTimeout(() => {
-          if (t.stopping !== st) return;
-          const words = takeStopping(t);
-          if (words.length && !t.dropped) void sayAfterStop(t, words);
-        }, STOP_SETTLE_MS);
-        (st.timer as { unref?: () => void }).unref?.();
-        t.stopping = st;
-      }
-      await t.session.interrupt();
-    },
+    interrupt: async (taskId, o) => interrupt(get(taskId), o?.own),
 
     async drop(taskId) {
       const t = get(taskId);
       t.dropped = true;
-      await t.started.catch(() => {});
+      await opened(t);
       setState(t, "dropped", "parked");
-      if (t.held.length) setHeld(t, []); // D325: a cancelled task hears nothing more
+      // A cancelled task hears nothing more: not what the person held (D325), nor what its session never
+      // showed it read. Each is on record as not heard.
+      releaseHeld(t);
+      takeBack(t);
+      if (t.owed.length) {
+        for (const o of t.owed) o.keep = false;
+        notSent(t, t.owed, new Error(`task ${taskId} was dropped`));
+      }
       const s = t.session;
       t.session = undefined;
       t.running = false;
@@ -4407,7 +5227,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       }
       t.dropped = false;
       if (before === "working" || before === "queued") {
-        // It was mid-work; its session was closed by the drop, so carry on from where it was.
+        // It was mid-work; its session was closed by the drop, so carry on from where it was. Not
+        // cancelled from now on, however long its computer takes (a restart meanwhile reads the card).
+        setState(t, "blocked", t.residency === "archived" ? "archived" : "parked");
         await runner.reopen(taskId);
         return { ok: true, message: "Back, and carrying on." };
       }

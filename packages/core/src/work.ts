@@ -580,7 +580,7 @@ export function createWork(o: WorkOptions): Work {
       if (w.unmet && e.origin === "waiter") {
         // D144: it can no longer come true: the task hears why and decides what is next.
         const text = withPRs(w.taskId, fill(wordsOf(w.reason).wont, { reason: w.reason, unmet: w.unmet }));
-        void o.runner()?.send(w.taskId!, text, undefined, "partner").catch((err) => {
+        void o.runner()?.send(w.taskId!, text, undefined, "partner", undefined, undefined, { keep: true }).catch((err) => {
           console.warn(`[work] could not wake ${w.taskId}: ${(err as Error).message}`);
           restAfterWait(w.taskId!);
         });

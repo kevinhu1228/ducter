@@ -344,7 +344,7 @@ export class Normalizer {
         out.push({ role: "system", text: `${ev.action} rejected: ${ev.reason}`, raw: { kind: "control_rejected", code: ev.code } });
         break;
       case "input_dropped":
-        out.push({ role: "system", text: `input dropped (${ev.reason})`, raw: { kind: "input_dropped" } });
+        out.push({ role: "system", text: `input dropped (${ev.reason})`, raw: { kind: "input_dropped", reason: ev.reason, ...(typeof ev.message === "string" ? { message: ev.message } : {}), ...(typeof ev.inputId === "string" && ev.inputId ? { inputId: ev.inputId } : {}) } });
         break;
       case "retry":
         out.push({ role: "system", text: `retry ${ev.attempt}${ev.reason ? `: ${ev.reason}` : ""}`, raw: { kind: "retry" } });

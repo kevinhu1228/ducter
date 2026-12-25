@@ -3,7 +3,7 @@
 // request/response + session-frame transport (WorkerLink) that the runner uses to place tasks
 // on a worker (runner/src/remote.ts; design/system.md "Workers").
 import type { ServerWebSocket } from "bun";
-import { spanText, type WorkerInfo, type WorkerLink, type WorkerLinks, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
+import { heardError, spanText, UnansweredError, type WorkerInfo, type WorkerLink, type WorkerLinks, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import type { Device } from "./auth.ts";
 import type { DeviceVia, ReachWay } from "@ducter/protocol/src/reach.ts";
 import { READS } from "@ducter/protocol/src/link-store.ts";
@@ -334,10 +334,10 @@ export function createWorkers(opts: {
         return nameOf(s);
       },
       online: () => Boolean(live.get(device.id)?.hello),
-      call<T>(op: string, args: unknown, timeoutMs = 120_000): Promise<T> {
+      call<T>(op: string, args: unknown, timeoutMs = 120_000, once?: string): Promise<T> {
         const l = live.get(device.id);
         if (!l?.hello) return Promise.reject(new WorkerOfflineError(nameOf(s)));
-        const id = s.numbered ? `${home}:${++nextId}` : ++nextId;
+        const id = s.numbered ? (once ?? `${home}:${++nextId}`) : ++nextId;
         return new Promise<T>((resolve, reject) => {
           const p = { resolve: resolve as (v: unknown) => void, reject, timer: undefined as unknown as ReturnType<typeof setTimeout>, ms: timeoutMs, op, args };
           s.pending.set(id, p);
@@ -376,7 +376,7 @@ export function createWorkers(opts: {
   function arm(st: State, id: number | string, p: Pending) {
     clock(p, p.ms, () => {
       st.pending.delete(id);
-      p.reject(new Error(`${nameOf(st)} didn't answer ${p.op} in ${Math.round(p.ms / 1000)} s`));
+      p.reject(new UnansweredError(`${nameOf(st)} didn't answer ${p.op} in ${Math.round(p.ms / 1000)} s`));
     });
   }
 
@@ -627,7 +627,7 @@ export function createWorkers(opts: {
           clearTimeout(p.timer);
           if (f.ok) p.resolve(f.result);
           else if (f.interrupted) p.reject(new WorkerInterruptedError(`${nameOf(st)}: ${f.error}`));
-          else p.reject(new Error(String(f.error ?? "worker error")));
+          else p.reject(heardError({ error: f.error ?? "worker error", gone: f.gone, notNow: f.notNow }));
         }
         // D1127: a request it is still getting somewhere with (a download): the wait starts again from here.
         else if (f?.t === "going") {

@@ -14,7 +14,7 @@ import { tempDir } from "./helpers.ts";
 
 const LETTER = "%PDF-1.4\nthe letter\n%%EOF\n";
 let td: ReturnType<typeof tempDir>, home: string, core: Core, oc: FakeServer;
-let ran: Record<string, unknown>[], sends: { taskId: string; text: string }[], fail: string | undefined;
+let ran: Record<string, unknown>[], sends: { taskId: string; text: string; opts?: object }[], fail: string | undefined;
 
 beforeEach(async () => {
   td = tempDir();
@@ -66,7 +66,7 @@ async function start() {
       return { name: f.name, data: Buffer.from(f.bytes).toString("base64") };
     },
   });
-  core.setRunner({ send: async (taskId: string, text: string) => void sends.push({ taskId, text }) } as never);
+  core.setRunner({ send: async (taskId: string, text: string, _m?: string, _f?: string, _c?: string, _a?: unknown, opts?: object) => void sends.push({ taskId, text, ...(opts ? { opts } : {}) }) } as never);
 }
 const input = (file = "~/out/letter.pdf", over: object = {}) => ({ threadId: "th1", to: ["prof@school.example"], cc: ["me@home.example"], body: "Dear Prof,\nThe letter is attached.", attachments: [{ name: "letter.pdf", mimeType: "application/pdf", contentBase64: `ducter-file:${file}` }], ...over });
 const ask = (i: object = input(), over: object = {}) =>
@@ -101,6 +101,7 @@ describe("a task's own write", () => {
     expect(Buffer.from(sent.attachments[0].contentBase64, "base64").toString()).toBe(LETTER);
     expect(sends).toHaveLength(1);
     expect(sends[0].text).toContain("it went out");
+    expect(sends[0].opts).toEqual({ answer: true }); // D1155: their tap's answer: a task they had stopped goes on with it
     // The Log keeps the reference, never the bytes.
     expect(JSON.stringify(calls())).not.toContain(Buffer.from(LETTER).toString("base64").slice(0, 20));
   });

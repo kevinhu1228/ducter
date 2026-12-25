@@ -175,8 +175,8 @@ export interface ChannelBindDeps {
   judge?: DoorJudge;
   /** D883: the home takes an item for an Auto it runs (its task opens now), instead of waking the owner's partner. */
   door?: Pick<ChannelDoor, "canTake" | "take"> & Partial<Pick<ChannelDoor, "reopened">>;
-  /** Words into a task (the runner's send): one at work, or the item's ended task it reopens. */
-  tellTask: (taskId: string, text: string, media?: MediaRef[]) => Promise<boolean>;
+  /** Words into a task (the runner's send): one at work, or the item's ended task it reopens. `owner`: the person's own are among them (D1155: they end a Stop's hold; a colleague's wait with it). */
+  tellTask: (taskId: string, text: string, media?: MediaRef[], owner?: boolean) => Promise<boolean>;
   /** D1018: the owner's own word (their linked account) reached their run's task: it may answer the run's open card.
    *  `said` is the message as written, or "(a reaction :x:)". Called before the task hears the word. */
   ownerWord?: (taskId: string, said: string, at: { messageId: string; chat?: string }) => Promise<unknown>;
@@ -490,13 +490,13 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       for (const b of bodies) logIn({ ...b, taskId, state: "task" });
       const W = wordsOf(d.lang());
       const media = bodies.flatMap((b) => b.media ?? []);
-      await d.tellTask(taskId, `${W.heldHead}\n\n${bodies.map((b) => b.text.split("\n\n```json")[0]).join("\n\n---\n\n")}`, media.length ? media : undefined);
+      await d.tellTask(taskId, `${W.heldHead}\n\n${bodies.map((b) => b.text.split("\n\n```json")[0]).join("\n\n---\n\n")}`, media.length ? media : undefined, bodies.some((b) => b.binding?.owner === true));
     }
   };
   const tellReopened = async (taskId: string, body: Bodies["bridge_msg"]) => {
     if (!d.atWork(taskId)) d.door?.reopened?.(taskId);
     logIn({ ...body, taskId, state: "task" });
-    await d.tellTask(taskId, body.text, body.media);
+    await d.tellTask(taskId, body.text, body.media, body.binding?.owner === true);
   };
 
   /** Into the Auto this home runs, as Bridge mail to its inbox would come. */
@@ -513,7 +513,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
             const said = m.raw?.reaction && !m.raw.removed ? `(a reaction :${m.raw.reaction}:)` : m.raw?.removed ? "" : (m.raw?.text ?? "");
             if (said.trim()) await d.ownerWord(h.taskId, said, { messageId: m.messageId, chat: svcOf(c) }).catch((err) => note(`the owner's word didn't answer the card: ${(err as Error).message}`));
           }
-          await d.tellTask(h.taskId, m.text, m.media);
+          await d.tellTask(h.taskId, m.text, m.media, m.owner === true);
           return;
         }
         if (!h.taskId) {
@@ -872,7 +872,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         for (const m of c.pending.splice(0)) {
           const label = labelOf({ service: svcOf(c), channel: row?.channel ?? "" });
           logIn({ direction: "in", messageId: m.messageId, from: label, agent: label, ...(helper ? { helper } : {}), text: m.text, sentAt: iso(), taskId: h.taskId, state: "task", binding: { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: "follow-up", via: { kind: svcOf(c), channel: row?.channel ?? "", thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}), ...(m.owner ? { owner: true as const } : {}) }, ...(m.media?.length ? { media: m.media } : {}) });
-          await d.tellTask(h.taskId, m.text, m.media);
+          await d.tellTask(h.taskId, m.text, m.media, m.owner === true);
         }
         dirty = true;
       }

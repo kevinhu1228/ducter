@@ -3,7 +3,7 @@
 // comes and goes (an update, a restart, a crash); this stays until its last session has ended. It
 // speaks the link (session-link.ts) to the one Ducter on this computer, over loopback with a key from a
 // file only this user can read.
-import type { HarnessPort } from "@ducter/protocol/src/internal.ts";
+import { saidError, type HarnessPort } from "@ducter/protocol/src/internal.ts";
 import { openLinkStore } from "@ducter/protocol/src/link-store.ts";
 import type { KeyShelf } from "@ducter/protocol/src/key-shelf.ts";
 import type { ServerWebSocket } from "bun";
@@ -160,7 +160,7 @@ export function startHolder(o: {
       if (f.op === "send" || f.op === "interrupt") busy.set(String(f.args?.key), Boolean((result as { busy?: boolean } | null)?.busy ?? busy.get(String(f.args?.key))));
     } catch (err) {
       if (f.op === "start") harnessOf.delete(String(f.args?.key)), busy.delete(String(f.args?.key));
-      link.say({ t: "res", id: f.id, ok: false, error: err instanceof Error ? err.message : String(err) });
+      link.say({ t: "res", id: f.id, ...saidError(err) });
     } finally {
       if (f.op === "start") opening--;
     }

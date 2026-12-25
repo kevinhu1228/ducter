@@ -30,7 +30,7 @@ import {
   type AcpPermission,
   type AcpVersion,
 } from "@ducter/protocol/src/acp.ts";
-import type { HarnessEvent, HarnessSession, NativeEntry } from "@ducter/protocol/src/internal.ts";
+import { NotNowError, SessionGoneError, type HarnessEvent, type HarnessSession, type NativeEntry } from "@ducter/protocol/src/internal.ts";
 
 /** How long initialize (and a v2 prompt acceptance) may take; a silent agent is refused, never hung. */
 export const ACP_INIT_TIMEOUT_MS = 60_000;
@@ -97,9 +97,10 @@ export interface AcpSession extends HarnessSession {
   onPermission(fn: (p: AcpPermission) => void): void;
   /**
    * Ducter's answer to the held permission request, in the person's words: selected only when
-   * they match one of the agent's own options verbatim; anything else cancels (never approves).
+   * they match one of the agent's own options verbatim; anything else cancels (never approves), and
+   * answers false: the words are still the task's to say (D1155).
    */
-  answerPermission(words: string): void;
+  answerPermission(words: string): boolean | Promise<boolean>;
   /** D769: the agent's own slash commands as it last announced them (undefined: none yet). */
   commands(): NativeEntry[] | undefined;
 }
@@ -408,6 +409,7 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
 
   // ---- one session's event mapping ----
   const buf: HarnessEvent[] = [];
+  let reading = 0;
   let wake: (() => void) | undefined;
   let ended = false;
   let iterated = false;
@@ -417,7 +419,6 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
   let lastToolName = "";
   let pendingPermission: AcpPermission | undefined;
   let pendingPermissionId = -1;
-  const queue: string[] = [];
   // D769 (#295's remainder): the agent's own slash commands, as its latest
   // available_commands_update announced them (undefined until it announces any).
   let commands: NativeEntry[] | undefined;
@@ -438,11 +439,12 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
     return { role: "assistant", ...(Object.keys(usage).length ? { usage } : {}), turnEnd };
   };
 
-  const doneTurn = (stopReason?: unknown) => {
+  // D1155: how it ended is said in the words every other agent's turn end uses (normalize.ts): cancelled is
+  // aborted, a refusal or an error to the prompt is failed, anything else ended by itself.
+  const doneTurn = (stopReason?: unknown, error?: string) => {
     turnActive = false;
-    const usage = usageEvent(true);
-    push(usage ?? ({ role: "assistant", turnEnd: true, ...(isStop(stopReason) ? { raw: { kind: "turn_ended", stopReason } } : {}) } as HarnessEvent));
-    void drain();
+    const outcome = error !== undefined || stopReason === "refusal" ? "failed" : stopReason === "cancelled" ? "aborted" : "completed";
+    push({ ...usageEvent(true)!, raw: { kind: "turn_ended", outcome, ...(isStop(stopReason) ? { stopReason } : {}), ...(error !== undefined ? { reason: error.slice(0, 800) } : {}) } });
   };
 
   const sendPrompt = async (text: string) => {
@@ -452,8 +454,8 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
       try {
         await conn.request("session/prompt", params, ACP_PROMPT_ACK_TIMEOUT_MS);
       } catch (err) {
-        turnActive = false;
         push({ role: "system", text: `acp: ${(err as Error).message}` });
+        doneTurn(undefined, (err as Error).message);
       }
     } else {
       // v1: the response is the turn's end; the send is accepted the moment it is written.
@@ -463,17 +465,11 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
           doneTurn(isObj(res) ? res.stopReason : undefined);
         },
         (err) => {
-          turnActive = false;
           push({ role: "system", text: `acp: ${(err as Error).message}` });
-          void drain();
+          doneTurn(undefined, (err as Error).message);
         },
       );
     }
-  };
-
-  const drain = () => {
-    if (turnActive || !queue.length) return;
-    void sendPrompt(queue.shift()!);
   };
 
   // The agent's own requests and notifications.
@@ -611,18 +607,19 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
     },
     answerPermission(words) {
       const perm = pendingPermission;
-      if (!perm) return;
+      if (!perm) return false;
       pendingPermission = undefined;
-      const option = perm.options.find((o) => o.name.trim().toLowerCase() === words.trim().toLowerCase());
-      // Selected only for the agent's own option, verbatim; anything else cancels and the words
-      // are held as the person's next message. A request that never resolves is closed with the
+      const option = words.trim() ? perm.options.find((o) => o.name.trim().toLowerCase() === words.trim().toLowerCase()) : undefined;
+      // Selected only for the agent's own option, verbatim; anything else cancels. A request that never resolves is closed with the
       // session (close()); nothing is ever approved by code.
       conn.respond(pendingPermissionId, option ? { outcome: "selected", optionId: option.id } : { outcome: "cancelled" });
       pendingPermissionId = -1;
-      if (!option) queue.push(words);
-      void drain();
+      return !!option;
     },
-    async send(text, mode) {
+    gone: async () => ended,
+    async send(text) {
+      if (ended) throw new SessionGoneError("the agent's process has ended"); // D1155
+      if (turnActive) throw new NotNowError("ACP takes one prompt at a time"); // never a queue of its own (D1155)
       let words = text;
       if (firstSend) {
         // A /command the person typed stays the message's first word (D703): Ducter's preamble
@@ -630,20 +627,14 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
         words = text.trimStart().startsWith("/") ? `${text}\n\n${firstSend}` : `${firstSend}\n\n${text}`;
         firstSend = undefined;
       }
-      if (pendingPermission) {
-        session.answerPermission(words);
-        return;
-      }
-      if (turnActive) {
-        queue.push(words); // held for the turn end; the composer says so (canSteer false)
-        return;
-      }
       await sendPrompt(words);
     },
     async interrupt() {
       // ACP's one interrupt: cancel the running turn. Its end comes as idle (v2) or the prompt
-      // response's stopReason (v1); a pending permission is answered cancelled by the agent.
+      // response's stopReason (v1). Both versions: the client MUST answer every open permission request
+      // with `cancelled` then (prompt-turn#cancellation).
       conn.notify("session/cancel", { sessionId });
+      if (pendingPermission) session.answerPermission("");
     },
     async close() {
       if (pendingPermissionId >= 0) {
@@ -668,9 +659,11 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
         [Symbol.asyncIterator]() {
           return {
             async next(): Promise<IteratorResult<HarnessEvent>> {
+              reading = 0; // the last one is dealt with
               while (buf.length === 0 && !ended) await new Promise<void>((r) => (wake = r));
               wake = undefined;
               const v = buf.shift();
+              if (v) reading = 1;
               return v ? { value: v, done: false } : { value: undefined, done: true };
             },
           };

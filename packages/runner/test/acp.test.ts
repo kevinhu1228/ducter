@@ -113,6 +113,16 @@ describe("ACP negotiation", () => {
 });
 
 describe("ACP turns", () => {
+  for (const [mode, outcome] of [["both", "completed"], ["v1-only", "completed"], ["v1-refusal", "failed"], ["v1-error", "failed"]] as const)
+    test(`a turn's end says how it ended, as every other agent's does (${mode}: ${outcome})`, async () => {
+      const s = await start(mode);
+      await s.send("hello");
+      const got = await untilTurnEnd(s);
+      expect(got.events.at(-1)).toMatchObject({ turnEnd: true, raw: { kind: "turn_ended", outcome, ...(mode === "v1-error" ? { reason: expect.stringContaining("no credit left") } : {}) } });
+      expect(s.busy()).toBe(false);
+      await s.close();
+    });
+
   test("session/cancel stops a running turn", async () => {
     const s = await start("slow");
     const it = itOf(s);
@@ -126,7 +136,7 @@ describe("ACP turns", () => {
       seen.push(r.value);
       if (r.value.turnEnd) break;
     }
-    expect(seen.some((e) => e.turnEnd)).toBe(true);
+    expect(seen.find((e) => e.turnEnd)?.raw).toMatchObject({ kind: "turn_ended", outcome: "aborted" });
     expect(s.busy()).toBe(false);
     await s.close();
   });
@@ -227,19 +237,27 @@ describe("ACP permissions", () => {
     await s.close();
   });
 
-  test("an unmatched answer cancels, never approves, and the words wait as the next message", async () => {
+  test("an unmatched answer cancels, never approves, and the words are not taken: they are the task's to say next (D1155)", async () => {
     const s = await start("permission-once");
     let asks = 0;
     s.onPermission(() => asks++);
     await s.send("go");
     await waitFor(() => (asks > 0 ? true : undefined));
-    s.answerPermission("please just do it");
+    await expect(s.send("into it", "steer")).rejects.toThrow("one prompt at a time"); // no queue of its own
+    expect(s.answerPermission("please just do it")).toBe(false);
     const cancelled = await untilTurnEnd(s);
     expect(cancelled.text).toContain("Cancelled.");
-    // The held words went as the next prompt, which this fake answers normally.
-    await waitFor(() => (asks >= 1 ? true : undefined));
-    const next = await untilTurnEnd(s);
-    expect(next.text).toContain("Hello from the fake agent.");
+    expect(s.busy()).toBe(false); // nothing was sent by itself
+    await s.close();
+  });
+
+  test("a Stop answers an open permission request cancelled, as the protocol asks of a client (D1155)", async () => {
+    const s = await start("permission-once");
+    await s.send("go");
+    await waitFor(() => s.pendingPermission());
+    await s.interrupt();
+    expect(s.pendingPermission()).toBeUndefined();
+    expect((await untilTurnEnd(s)).text).toContain("Cancelled.");
     await s.close();
   });
 

@@ -27,7 +27,11 @@ export function createFakeCore(dataDir: string): FakeCore {
     } else if (e.kind === "task_state") {
       const b = e.body as Bodies["task_state"];
       const c = cards.get(b.taskId);
-      if (c) Object.assign(c, { attention: b.attention, residency: b.residency, reason: b.reason, waitsFor: b.waitsFor, updatedAt: e.ts });
+      if (c) Object.assign(c, { attention: b.attention, residency: b.residency, reason: b.reason, cant: b.cant, waitsFor: b.waitsFor, updatedAt: e.ts });
+    } else if (e.kind === "task_held") {
+      const b = e.body as Bodies["task_held"];
+      const c = cards.get(b.taskId);
+      if (c) b.held.length ? (c.held = b.held) : delete c.held;
     } else if (e.kind === "decision") {
       const b = e.body as Bodies["decision"];
       const c = b.taskId ? cards.get(b.taskId) : undefined;
