@@ -69,6 +69,8 @@ type sidebarState struct {
 	nameDraft string              // its new name
 	nameNext  string              // a task just grouped: its new group opens its name in place
 	firstPin  time.Time           // when the first pin said its one line
+	raised    string              // D1137: the one row of what is open on the right ("" none)
+	shownFor  string              // and the last one scrolled into sight
 	groupLens string              // a group's head narrowing the board ("" none)
 	slots     []sbSlot            // the rows as this frame lays them
 	last      []sbSlot            // and as the last frame laid them, for a drop
@@ -290,6 +292,14 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		}
 		parts[part].rows = append(parts[part].rows, sbItem{ref: ref, task: x, part: part, done: done, at: at})
 	}
+	// D1137: what is open on the right always has a row: a task finished long ago, put away, or one
+	// whose PR another row holds stands in 最近 while it is open.
+	if a.Route == RouteTask && !a.sbHas(parts, a.TaskID) {
+		if x := a.S.Task(a.TaskID); x != nil && (x.Open != nil || x.Card != nil) {
+			it := sbItem{ref: protocol.SidebarRef{Kind: "task", ID: x.ID}, task: x, part: "recent", done: finished(x), at: taskAt(x)}
+			parts["recent"].rows = append(parts["recent"].rows, it)
+		}
+	}
 	for i := range sv.Todos {
 		td := &sv.Todos[i]
 		part := "recent"
@@ -329,6 +339,69 @@ func (a *App) sidebarParts(b store.Board) []sbPart {
 		out = append(out, *p)
 	}
 	return out
+}
+
+// sbHas says whether a task has a row in the parts, its own or its pinned group's or project's.
+func (a *App) sbHas(parts map[string]*sbPart, id string) bool {
+	for _, p := range parts {
+		for _, r := range p.rows {
+			if a.sbRowOf(r, id) != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// sbRowOf is what a row is to a task: "own", "in" (a pinned group or project it is part of), or "".
+func (a *App) sbRowOf(r sbItem, id string) string {
+	switch {
+	case r.task != nil && r.task.ID == id:
+		return "own"
+	case r.group != nil && slices.ContainsFunc(r.group.Members, func(m protocol.GroupMember) bool { return m.TaskID == id }):
+		return "in"
+	case r.proj != nil && slices.ContainsFunc(r.proj.tasks, func(x *store.Task) bool { return x.ID == id }):
+		return "in"
+	}
+	return ""
+}
+
+// rowKey is a row's key: a pinned group's own task in 专注 is not its row elsewhere.
+func (it sbItem) rowKey() string {
+	if it.sub {
+		return "sub:" + sbKey(it.ref)
+	}
+	return sbKey(it.ref)
+}
+
+// sbRaisedIn is the one row raised (D1137): what is open on the right, never what was clicked last. A
+// task's own row, else its pinned group's; on the board, the group or project it is narrowed to.
+func (a *App) sbRaisedIn(parts []sbPart) string {
+	if a.oh.keep.open != "" && a.Route == RouteOnHand {
+		return "keep:" + a.oh.keep.open
+	}
+	in := ""
+	for _, p := range parts {
+		for _, r := range p.rows {
+			switch {
+			case a.Route == RouteTask:
+				switch a.sbRowOf(r, a.TaskID) {
+				case "own":
+					// The same task can be a pin of its own and a tab of the desk in front: the desk's row.
+					if d := a.deskNow(); d == nil || r.sub == (d.group != nil) {
+						return r.rowKey()
+					}
+				case "in":
+					if in == "" {
+						in = r.rowKey()
+					}
+				}
+			case r.group != nil && a.sbLensOn(&sbPart{group: r.group}), r.proj != nil && a.sbLensOn(&sbPart{proj: r.proj}):
+				return r.rowKey()
+			}
+		}
+	}
+	return in
 }
 
 // sbOrder: open rows first, then today's finished. Among the open, what the
@@ -377,6 +450,7 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 	if d := a.deskNow(); d != nil {
 		parts = a.focusParts(parts, d)
 	}
+	a.oh.sb.raised = a.sbRaisedIn(parts)
 	a.sidebarKeys(c, parts)
 	a.sidebarNameNext()
 	prev := a.oh.room
@@ -556,6 +630,12 @@ func (a *App) sidebarPart(c *ui.Context, p *sbPart, heads bool) {
 			a.sidebarHead(c, p, folded)
 		}
 		if folded && heads {
+			// D1137: folded, a part still shows what is open on the right.
+			for _, r := range p.rows {
+				if r.rowKey() == a.oh.sb.raised {
+					a.sidebarRow(c, r)
+				}
+			}
 			return
 		}
 		if p.key == "inprogress" {
@@ -575,7 +655,12 @@ func (a *App) sidebarPart(c *ui.Context, p *sbPart, heads bool) {
 		}
 		shown := done
 		if len(done) > sbDoneMax && !a.oh.sb.more[p.key] {
-			shown = done[:sbDoneMax]
+			shown = slices.Clone(done[:sbDoneMax])
+			for _, r := range done[sbDoneMax:] {
+				if r.rowKey() == a.oh.sb.raised {
+					shown = append(shown, r)
+				}
+			}
 		}
 		for _, r := range shown {
 			a.sidebarRow(c, r)
@@ -960,18 +1045,12 @@ func (a *App) sbTime(x *store.Task) string {
 // reorder, onto another row to group, onto 置顶 to pin.
 func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 	t := a.T
-	key := sbKey(it.ref)
-	if it.sub {
-		key = "sub:" + key
-	}
+	key := it.rowKey()
 	title, right, second, ink := a.sbRowWords(it)
 	if it.task != nil {
 		a.noteStatus(it.task.ID, a.rowMarkOf(it.task)) // a result seen arriving stays new until opened
 	}
-	opened := it.task != nil && a.Route == RouteTask && a.TaskID == it.task.ID
-	if it.keep != nil && a.oh.keep.open == it.keep.ID {
-		opened = true
-	}
+	opened := a.oh.sb.raised == key
 	if it.todo != nil && a.oh.sb.todoEdit == it.todo.ID {
 		td := it.todo
 		a.sbInline(c, "edit:"+td.ID, a.L.T("sidebar.todo"), &a.oh.sb.editDraft, "", func(text string) {
@@ -1000,7 +1079,7 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 	d := &a.oh.sb.drag
 	if d.key == key && d.on {
 		row.Translate(0, d.dy).ZIndex(5).Opacity(0.92).Background(t.Surface).Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color)
-	} else if opened || (a.oh.focus == key) {
+	} else if opened {
 		a.knob(row)
 		row.AccessSelected(true)
 	} else {
@@ -1015,6 +1094,10 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 		}
 	}
 	faded := it.done || (it.keep != nil && it.keep.Life != "on")
+	if opened && a.oh.sb.shownFor != key && !d.on {
+		a.oh.sb.shownFor = key
+		row.ScrollIntoView() // opened from anywhere: Find, the conversation, a key
+	}
 	if !it.sub {
 		a.oh.sb.slots = append(a.oh.sb.slots, sbSlot{item: it, part: it.part, r: row.Bounds()})
 	}

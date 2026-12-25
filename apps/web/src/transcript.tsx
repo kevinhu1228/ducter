@@ -824,7 +824,7 @@ function Voice({ task, b, took, times, last }: { task: Task; b: Extract<Block, {
   const at = Number.isFinite(ms) ? clock(new Date(ms).toISOString()) : "";
   return (
     <div class="voice">
-      <MarkdownHtml class={`tx assistant md${hanClass(b.text)}`} dir="auto" html={markdown(b.text, t("reply.copy"))} />
+      <MarkdownHtml class={`tx assistant md${hanClass(b.text)}`} dir="auto" html={markdown(b.text, t("reply.copy"), true)} />
       {b.full ? <ShowAll seq={b.seq} n={b.full} /> : null}
       <small class={`vmeta${b.saved || last ? " kept" : ""}${last ? " shown" : ""}`}>
         {b.saved && <span class="saved">{t("task.saved")}</span>}
@@ -924,7 +924,7 @@ function SaidWords({ b }: { b: Extract<Block, { k: "report" }> }) {
       <Btn kind="text" size="sm" chev expanded={open} label={t("result.said")} onClick={() => setOpen(!open)} />
       {open && (
         <div class="rc-said-body" dir="auto">
-          <MarkdownHtml class="tx assistant md" html={markdown(b.said.text)} />
+          <MarkdownHtml class="tx assistant md" html={markdown(b.said.text, undefined, true)} />
           {b.said.full ? <ShowAll seq={b.said.seq} n={b.said.full} /> : null}
         </div>
       )}

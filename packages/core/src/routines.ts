@@ -716,6 +716,7 @@ export function createRoutines(opts: {
           origin: "you",
           // D770: it starts at its time, not at the person's word: never on an agent that works only when asked.
           unattended: true,
+          goalFrom: { routine: r.routineId },
           ...replaces,
         });
         started(card.taskId);
@@ -779,7 +780,7 @@ export function createRoutines(opts: {
     try {
       // D533: the agent the person picked on its Keep's page, when they did.
       // D931: a routine whose rounds review PRs opens each as a review task (D612's one flag).
-      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(place ? { place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : harness ? { harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, ...replaces });
+      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(place ? { place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : harness ? { harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, goalFrom: { routine: r.routineId }, ...replaces });
       briefTold.set(r.routineId, r.brief);
       started(card.taskId);
     } catch (err) {

@@ -99,7 +99,7 @@ test("escape-first protections hold under marked: raw HTML, dangerous links, qui
   expect(h).toContain("&lt;div onclick=alert(1)&gt;block&lt;/div&gt;");
   expect(h).toContain("&lt;img src=x onerror=alert(1)&gt;");
   expect(h).toContain("&lt;script&gt;&lt;img src=y&gt;&lt;/script&gt;");
-  expect(h).toContain("[bad](javascript:alert(1))");
+  expect(h).toContain("bad (javascript:alert(1))");
   expect(h).not.toContain('href="javascript:');
   expect(h).not.toContain('href="data:');
   expect(h).not.toContain('href="notes.md"');

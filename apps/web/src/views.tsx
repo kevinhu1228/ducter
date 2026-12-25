@@ -2227,7 +2227,7 @@ function EntryBody({ e, chipOwner, livingItems, join, prevUser, nextIsQuestion }
         ) : (ai.text || (!e.ai.cal && !e.ai.app && !e.ai.shelf && !e.ai.media?.length && !e.ai.picks)) && (ans ? (
           <div class="bubble has-reply">
             <Imprint from="you" quote={ans.quote} seq={ans.seq} />
-            <div dir="auto" ref={mermaidRef} dangerouslySetInnerHTML={{ __html: markdown(ai.text, t("reply.copy")) }} />
+            <div class="md" dir="auto" ref={mermaidRef} dangerouslySetInnerHTML={{ __html: markdown(ai.text, t("reply.copy")) }} />
             <HoverReply k={rk} />
           </div>
         ) : (

@@ -33,9 +33,9 @@ describe("which links name a file", () => {
     expect(html).toContain(`<a href="#" class="file-link" data-path="${PATH}" title="${PATH}">review-10419-restart-round59.md</a>`);
     expect(html).not.toContain("](");
     expect(html).not.toContain('target="_blank" rel="noopener noreferrer">review');
-    // A web link is as it was; a relative name stays words.
+    // A web link is as it was; a relative name stays words here (D1136: a task's own words open it).
     expect(markdown("[docs](https://ducter.ai/docs)")).toContain('href="https://ducter.ai/docs" target="_blank"');
-    expect(markdown("[x](notes.md)")).toBe("<p>[x](notes.md)</p>");
+    expect(markdown("[x](notes.md)")).toBe("<p>x (notes.md)</p>");
     // Nothing in a path becomes markup.
     expect(markdown('[x](/tmp/"><img src=x>.md)')).not.toContain("<img");
   });
@@ -46,7 +46,7 @@ describe("which links name a file", () => {
     expect(markdown("[c](~\\notes\\x.md)")).toContain('<a href="#" class="file-link" data-path="~\\notes\\x.md" title="~\\notes\\x.md">c</a>');
     expect(markdown("[d](file:///C:/Users/u/x.md)")).toContain('data-path="C:/Users/u/x.md"');
     // The same non-links as before: a drive letter alone is still words.
-    expect(markdown("[e](C:not-a-path)")).toBe("<p>[e](C:not-a-path)</p>");
+    expect(markdown("[e](C:not-a-path)")).toBe("<p>e (C:not-a-path)</p>");
   });
 });
 

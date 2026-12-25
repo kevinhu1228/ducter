@@ -530,24 +530,44 @@ export type FileOpenError = "missing" | "outside" | "too_big" | "offline" | "uns
  * D356: the path a link in a task's or the partner's words points at, when it names a file
  * rather than a page: `/abs/path`, `file:///abs/path` or `~/path` (percent-escapes decoded, a
  * `#fragment` or `?query` dropped). undefined for a web address, a mail link, `#a-heading` or a
- * relative name.
+ * relative name (taskFileLink reads those). D1136: `sandbox:/abs/path` as some models write it, and
+ * a line after the name (`a.ts:12`, `a.ts:12:3`) is not part of it.
  */
 export function fileLinkPath(href: unknown): string | undefined {
   if (typeof href !== "string") return undefined;
   let s = href.trim();
   if (!s || s.length > 4096) return undefined;
-  if (/^file:/i.test(s)) {
-    s = s.replace(/^file:(\/\/(localhost)?)?/i, "");
+  if (/^(file|sandbox):/i.test(s)) {
+    s = s.replace(/^(file|sandbox):(\/\/(localhost)?)?/i, "");
     // file:///C:/x is a Windows drive with the URL's own leading slash.
     if (/^\/[A-Za-z]:[\\/]/.test(s)) s = s.slice(1);
     if (!s.startsWith("/") && !isAbs(s, "win32")) return undefined;
   } else if (!s.startsWith("/") && !s.startsWith("~/") && !s.startsWith("~\\") && !isAbs(s, "win32")) return undefined;
   if (s.startsWith("//")) return undefined; // a protocol-relative web address
+  s = linkedPath(s);
+  if (s.includes("\0") || s === "/" || s === "~/" || s === "~\\") return undefined;
+  return s;
+}
+
+/** A link's path without its #fragment, ?query or line, its percent-escapes decoded. */
+function linkedPath(s: string): string {
   s = s.replace(/[?#].*$/, "");
   try {
     s = decodeURIComponent(s);
   } catch {}
-  if (s.includes("\0") || s === "/" || s === "~/" || s === "~\\") return undefined;
+  return s.replace(/(?<=[^\\/:]):\d+(:\d+)?$/, "");
+}
+
+/**
+ * D1136: a relative path in a task's own words (`./report.md`, `docs/a.md`): a file in the folder
+ * the task works in, where the home looks for it (readShown, its folder rules unchanged).
+ * undefined for a web address or any other scheme, a heading, an absolute path, or a word that
+ * names no file.
+ */
+export function taskFileLink(href: unknown): string | undefined {
+  if (typeof href !== "string") return undefined;
+  const s = linkedPath(href.trim());
+  if (!s || s.length > 4096 || s.includes("\0") || /^([a-z][a-z0-9+.-]*:|[\\/~#?])/i.test(s) || !/[./\\]/.test(s) || /^[./\\]+$/.test(s)) return undefined;
   return s;
 }
 

@@ -38,13 +38,17 @@ func TestFollowRules(t *testing.T) {
 }
 
 // D492: a whole message copies as the Markdown written, and formatted beside
-// it (the web's markdown.ts subset), escaped first.
+// it, all of what the conversation draws (D1136), raw HTML as text.
 func TestMessageHTML(t *testing.T) {
 	for in, want := range map[string]string{
-		"**Done.** The *build* is green.\n\n### Next\n* ship it\n* tag it": "<p><strong>Done.</strong> The <em>build</em> is green.</p><h4>Next</h4><ul><li>ship it</li><li>tag it</li></ul>",
+		"**Done.** The *build* is green.\n\n### Next\n* ship it\n* tag it": "<p><strong>Done.</strong> The <em>build</em> is green.</p>\n<h3>Next</h3>\n<ul>\n<li>ship it</li>\n<li>tag it</li>\n</ul>",
 		"See [the PR](https://github.com/x/y/pull/1) and https://a.b/c":    `<p>See <a href="https://github.com/x/y/pull/1">the PR</a> and <a href="https://a.b/c">https://a.b/c</a></p>`,
-		"Run:\n```\nbun test **x** <y>\n```\n`a<b` stays":                  "<p>Run:</p><pre><code>bun test **x** &lt;y&gt;</code></pre><p><code>a&lt;b</code> stays</p>",
-		"1. 一\n2. 二\n\n<script>":                                           "<ol><li>一</li><li>二</li></ol><p>&lt;script&gt;</p>",
+		"Run:\n```\nbun test **x** <y>\n\nz\n```\n`a<b` stays":             "<p>Run:</p>\n<pre><code>bun test **x** &lt;y&gt;\n\nz\n</code></pre>\n<p><code>a&lt;b</code> stays</p>",
+		"3. 一\n4. 二\n\n<script>":                                           "<ol start=\"3\">\n<li>一</li>\n<li>二</li>\n</ol>\n<p>&lt;script&gt;</p>",
+		"一\n二\n三":                                                          "<p>一<br>二<br>三</p>",
+		"[a](</tmp/a b.md>) ![图](./p.png)":                                 "<p><a>a</a> 图</p>",
+		"[x](javascript:alert(1))":                                         "<p><a>x</a></p>",
+		"| 项 | 数 |\n|---|--:|\n| 甲 | 3 |":                                  "<table>\n<thead>\n<tr>\n<th>项</th>\n<th align=\"right\">数</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>甲</td>\n<td align=\"right\">3</td>\n</tr>\n</tbody>\n</table>",
 	} {
 		if got := mdHTML(in); got != want {
 			t.Errorf("mdHTML(%q) = %q, want %q", in, got, want)

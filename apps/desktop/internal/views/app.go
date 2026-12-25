@@ -1004,6 +1004,13 @@ func (a *App) mdLink(taskID func() string) func(string) {
 			a.OpenFileLink(p, taskID())
 			return
 		}
+		// D1136: a relative path in a task's words is a file in its folder.
+		if id := taskID(); id != "" {
+			if p := protocol.TaskFileLink(u); p != "" {
+				a.OpenFileLink(p, id)
+				return
+			}
+		}
 		l := strings.ToLower(u)
 		if strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "mailto:") {
 			a.openLink(u)

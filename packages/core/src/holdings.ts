@@ -566,3 +566,25 @@ export function holderIndexOf(tasks: TaskCard[], keeps: KeepSheet[] = []): Holde
   }
   return { byTask, byRef };
 }
+
+/**
+ * D1137: which tasks fold under another row (D661's "a PR appears once"). Only one at rest, whose
+ * every PR and issue another row holds: finished, or waiting while its holder is on the board
+ * itself. A task at work, one that needs the person or failed, one the person is still in (D1099)
+ * and one they pinned always stand on their own: a reviewer's row once hid the task the person was
+ * talking to, and the board said nothing was at work.
+ */
+export function foldedUnder(tasks: TaskCard[], idx: HolderIndex, mine: (taskId: string) => boolean): Map<string, { ref: string; taskId: string }> {
+  const out = new Map<string, { ref: string; taskId: string }>();
+  const byId = new Map(tasks.map((c) => [c.taskId, c]));
+  const holds = new Set([...idx.byRef.values()].map((r) => r.taskId));
+  const finished = (c: TaskCard) => c.attention === "done" || c.attention === "done_claimed";
+  for (const c of tasks) {
+    const h = idx.byTask.get(c.taskId);
+    if (!h || h.holder || holds.has(c.taskId) || c.going || mine(c.taskId)) continue;
+    const holder = byId.get(h.taskId);
+    const stands = !!holder && !finished(holder) && holder.attention !== "dropped" && holder.attention !== "superseded";
+    if (finished(c) || (c.attention === "blocked" && stands)) out.set(c.taskId, { ref: h.ref, taskId: h.taskId });
+  }
+  return out;
+}

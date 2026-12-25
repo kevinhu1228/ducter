@@ -238,7 +238,13 @@ function takeOut(desk: Desk, id: string) {
   for (const m of [...g.members]) if ("taskId" in m && m.taskId === id) g.members.splice(g.members.indexOf(m), 1);
   if (A.route.name === "task" && A.route.id === id) next ? A.showTab(next) : setLook("overview");
   const x = A.S.tasks.get(id);
-  A.toast(t("focus.out.done", x ? tabName(x) : t("task.unknown")), { label: t("sidebar.undo"), run: () => (A.send({ t: "task_group", op: "add", groupId: g.id, taskIds: [id] }), layout(g.id, was)) }, 8000);
+  A.toast(t("focus.out.done", x ? tabName(x) : t("task.unknown")), { label: t("sidebar.undo"), run: () => {
+    const left = was.flat().find((x) => x !== id);
+    // D1137: it was a pair: the one left is a pin of its own again, and the two make one anew.
+    if (left && !(A.S.onHand?.groups ?? []).some((x) => x.id === g.id)) return void A.focusJoin!(id, `task:${left}`, left);
+    A.send({ t: "task_group", op: "add", groupId: g.id, taskIds: [id] });
+    layout(g.id, was);
+  } }, 8000);
 }
 
 /** A task joins the desk: a group's, right after a tab; beside a pinned task, the two make a group. */
