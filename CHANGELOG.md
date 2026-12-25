@@ -21,6 +21,7 @@ en: Your tasks on the left, laid out by you; open several side by side
 - A question with a suggested answer you could take back can be answered on its row. One that sends, pays, merges or
   deletes opens first.
 - A task that didn't work out no longer says it's done.
+- A task that waits says so once, in two lines, instead of filling half the screen.
 
 **Auto has its own page**
 - It says how your Autos are in one sentence, and for each what it last brought you and when it's back.

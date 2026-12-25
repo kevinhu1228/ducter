@@ -329,7 +329,12 @@ the try pebbles were replaced, see above.) No ticking numbers; nothing moves on 
 own. Waiting is Ducter's sixth pose (on a bench, looking out) with a small cream bubble holding
 the clay thing awaited (PR, cloud, envelope, clock, file; `design/art/assets/alpha/wait_*`).
 
-**A task resting on its own wait (D279).** Its state in the head's meta line is when it comes
+**A waiting task says it once (D1157).** One block: what it waits for, on a page of its own the title; one muted line, each fact its own
+element (when it looks again, how often, when it last looked, what it found), its chevron opening how it checks; then **现在就去看一次 / Check now**
+and **不用再去看了 / Stop checking**. The date it gives up is on the line only within a day of it, else in the tooltip. A wait on a time alone is the title and
+the pill. The transcript leaves its own wait line out while the block stands. *The ring, the track and the card below are what stood before.*
+
+**A task resting on its own wait (D279, its card superseded by D1157).** Its state in the head's meta line is when it comes
 back, **21:59 回来 / Back at 21:59**, in the waiting ink with the clock mark. Under the head, the
 **watch card**, under the head on the page's own left edge (D542; was the face's 96 in, D355): a 56 ring (a clay disc, its groove muted ink at 16%, 8 wide) whose arc in
 `--waiting-dot` fills clockwise from the last look (or the arming) to the next, redrawn each
