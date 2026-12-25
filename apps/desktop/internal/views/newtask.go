@@ -24,8 +24,9 @@ import (
 // newTaskState is the card's own state.
 type newTaskState struct {
 	open bool
-	// desk, after (D1092): opened with ＋ in 专注: the task joins that desk, a tab after this one.
-	desk, after string
+	// with, withTo (D1154): asked for from an opened task's ＋ or ⌘\: it stands with that one, there.
+	with   string
+	withTo tabTo
 	// words are what the user typed; kept when the card closes without
 	// starting, so a slip of Esc loses nothing.
 	words string
@@ -557,8 +558,11 @@ func (a *App) drainNewTask() {
 			nt.open, nt.words, nt.err, nt.item = false, "", "", nil
 			nt.seq++
 			if r.TaskID != "" {
-				if nt.desk != "" {
-					a.focusJoin(r.TaskID, nt.desk, nt.after)
+				if with := nt.with; with != "" && a.Route == RouteTask { // D1154: asked for from a layout: it stands there
+					nt.with = ""
+					a.OpenTask(with)
+					a.placeAt(r.TaskID, nt.withTo)
+					continue
 				}
 				a.openFromElsewhere(r.TaskID)
 			} else {

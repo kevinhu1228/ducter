@@ -101,7 +101,7 @@ describe("D661: the web reads the snapshot's one truth", () => {
 
   test("the head says needs-you, the row says what it waits for, and a gist is the person's line", async () => {
     const { A, o } = await home("zh");
-    expect(o.headLine("")).toBe(A.L.t("onhand.way.needs.one", 4));
+    expect(o.headLine("")).toBe("2 个在做，2 个等结果。有一个待你处理。");
     expect(o.storyOf(A.S.tasks.get("n1")!).words).toBe("这个 PR 要不要合并？");
     expect(o.storyOf(A.S.tasks.get("d1")!).words).toBe("做完了。");
     expect(o.storyOf(A.S.tasks.get("d1")!).tone).not.toBe("said");
@@ -122,7 +122,8 @@ describe("D661: the web reads the snapshot's one truth", () => {
     const ids = A.S.board().lanes.flat().map((x) => x.id);
     expect(ids).not.toContain("held1");
     expect(o.lensLanes("").flat().map((x) => x.id)).not.toContain("held1");
-    const meta = o.whereMeta(A.S.tasks.get("h1")!);
+    const { rowSays } = await import("../src/row-says.ts");
+    const meta = rowSays(A.S.tasks.get("h1")!, { room: "board" }).left; // D1152: the tooltip and the opened task
     expect(meta).toContain("作者：haswell 上的 Antigravity");
     expect(meta).toContain("复审：Mem PR Babysitter");
     expect(meta).toContain("交给：Antigravity");
@@ -132,9 +133,10 @@ describe("D661: the web reads the snapshot's one truth", () => {
 
   test("the same lines in English", async () => {
     const { A, o } = await home("en");
-    expect(o.headLine("")).toBe("4 on the way, one needs you.");
+    expect(o.headLine("")).toBe("2 at work, 2 waiting. One thing needs you.");
     expect(o.storyOf(A.S.tasks.get("raw1")!).words).toBe("It said: Written.");
-    const meta = o.whereMeta(A.S.tasks.get("h1")!);
+    const { rowSays } = await import("../src/row-says.ts");
+    const meta = rowSays(A.S.tasks.get("h1")!, { room: "board" }).left; // D1152: the tooltip and the opened task
     expect(meta).toContain("By Antigravity on haswell");
     expect(meta).toContain("Review: Mem PR Babysitter");
     expect(meta).toContain("Handed to Antigravity");

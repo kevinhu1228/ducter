@@ -40,7 +40,7 @@ func tailApp(t *testing.T, lang i18n.Lang) *App {
 	}
 	evs = append(evs, protocol.NewEvent(200, at(time.Minute), "default", "task:t1", protocol.OriginUser, protocol.KindTaskEvent, protocol.TaskEvent{TaskID: "t1", Role: "user", From: "user", Text: "One more look at the cover"}))
 	app.Receive(protocol.ServerFrame{T: "task_history", TaskID: "t1", Events: evs})
-	app.setLook(lookOverview)
+	app.S.OnHand.Groups = nil // alone, at the whole width
 	app.OpenTask("t1")
 	return app
 }

@@ -1,14 +1,15 @@
 package views
 
-// 列表 / List (D662, private research, 2026-11-27 §3.5; D702): the same board as one dense table, for the
+// 紧凑 / Compact, All tasks with one line a task (it was 列表 / List: D662, private research, 2026-11-27 §3.5; D702): the same board as one dense table, for the
 // builder with forty tasks over five repositories, three computers and seven agents. One row per
 // task (tableRow, 40 tall): its state glyph, title, project, computer, agent, age, last step (its
 // gist; before it, the task's own words muted behind 它说), and its PR as one fact. One filter with
 // a count and its head, a quiet sort, the selection's bar with its one ask and ten seconds of Undo,
-// saved views, and the keys in the 键盘 sheet behind ?. Offered from eight tasks on by the unfiltered
-// board and kept per Mac; never the default by itself. The web's onhand-list.tsx.
+// saved views, and the keys in the 键盘 sheet behind ?. Offered from eight tasks on
+// and kept per Mac; never the default by itself. It stands by state or by project, as the page does (D1154). The web's onhand-list.tsx.
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,7 +22,7 @@ import (
 )
 
 const (
-	// listFrom is how many tasks it takes before the list is offered (the web's LIST_FROM).
+	// listFrom is how many tasks it takes before the page offers its two arrangements (the web's LIST_FROM).
 	listFrom = 8
 	// listMax is the widest the table runs; listNarrow the width under which
 	// the computer and agent columns step out (their filter chips stay).
@@ -46,6 +47,8 @@ type tableState struct {
 	draft             string
 	// keysUsed: the keyboard has been used in this list, so its one quiet hint shows (D702).
 	keysUsed bool
+	// rounds: the Autos whose rounds are open under their latest (D1152).
+	rounds map[string]bool
 	// done are the bulk answers still to be said (a toast needs a frame).
 	done []protocol.BulkResult
 	// field is the name field this frame (the keys stand aside while it has focus).
@@ -70,18 +73,18 @@ func tableTasks(b store.Board) []*store.Task {
 	return out
 }
 
-// listOffered: eight tasks or more, whatever project the board is narrowed to (D1121: under a small
-// project 列表 did nothing when pressed), and not beside an opened task.
-func (a *App) listOffered() bool { return a.oh.room != "rail" && a.boardListOffered() }
-
-// listOn: this Mac chose 列表 and the board offers it.
-func (a *App) listOn() bool {
-	return a.Local.BoardList() && a.listOffered()
+// arranges: eight tasks or more, or a choice kept, and All tasks offers its two arrangements: the
+// consumer's few need neither.
+func (a *App) arranges() bool {
+	return a.oneLine() || a.Local.BoardByProject() || len(tableTasks(a.S.Board())) >= listFrom
 }
 
-// setBoardList switches the way of looking on this Mac.
-func (a *App) setBoardList(on bool) {
-	a.Local.SetBoardList(on)
+// oneLine: All tasks shows one line a task on this Mac.
+func (a *App) oneLine() bool { return a.Local.BoardCompact() && a.oh.room != "rail" }
+
+// setCompact keeps it.
+func (a *App) setCompact(on bool) {
+	a.Local.SetBoardCompact(on)
 	a.oh.tbl.ask = ""
 }
 
@@ -110,7 +113,9 @@ func truthState(task *store.Task) string {
 // never a need. The board's line and the filtered line count the same thing.
 func needsYou(task *store.Task) bool { return truthState(task) == "needs_you" }
 
-var stateRank = map[string]int{"needs_you": 0, "stopped": 1, "working": 2, "going": 3, "waiting": 4, "done": 5}
+// signRank is the list's order by what matters, by the mark each row wears (D1152): a PR in trouble
+// or in review stands with the failures and the waits, never under what is done.
+var signRank = map[rowSign]int{signNeeds: 0, signFailed: 1, signStopped: 2, signWorking: 3, signGoing: 4, signWaiting: 5, signRounds: 6, signNew: 7, signDone: 8}
 
 // stateSince is when the task came into the state it is in.
 func stateSince(task *store.Task) time.Time {
@@ -208,6 +213,28 @@ func tableMatches(task *store.Task, f protocol.TaskFilter, now time.Time) bool {
 	return true
 }
 
+// rowRank is a task's place in that order. What went wrong comes first only while it is the
+// person's (waitsForYou, the count's own set); looked at, a failure stands with what finished and a
+// stop with the waits.
+func (a *App) rowRank(x *store.Task) int {
+	s := a.signOf(x)
+	switch s {
+	case signNeeds, signFailed, signStopped:
+		if a.waitsForYou(x) {
+			break
+		}
+		switch {
+		case a.onTheWay(x) && s == signFailed:
+			s = signWorking
+		case x.Attention() == protocol.Failed:
+			s = signNew
+		default:
+			s = signWaiting
+		}
+	}
+	return signRank[s]
+}
+
 // tableRows are the rows drawn: the filter, Find's words, then the order.
 func (a *App) tableRows(tasks []*store.Task, f protocol.TaskFilter, by, q, source string) []*store.Task {
 	now := a.Now()
@@ -225,7 +252,7 @@ func (a *App) tableRows(tasks []*store.Task, f protocol.TaskFilter, by, q, sourc
 		case "changed":
 			return lastChange(x).After(lastChange(y))
 		}
-		if d := stateRank[listState(x)] - stateRank[listState(y)]; d != 0 {
+		if d := a.rowRank(x) - a.rowRank(y); d != 0 {
 			return d < 0
 		}
 		return stateSince(x).Before(stateSince(y))
@@ -237,7 +264,7 @@ func (a *App) tableRows(tasks []*store.Task, f protocol.TaskFilter, by, q, sourc
 // number as the list (or 1 / 9), never the unfiltered total beside a filtered list.
 func (a *App) shownCount(tasks []*store.Task) int {
 	f := protocol.TaskFilter{}
-	if a.Local.BoardList() {
+	if a.Local.BoardCompact() {
 		f = a.oh.tbl.filter
 	}
 	src := strings.TrimPrefix(a.oh.source, srcLensPrefix)
@@ -251,36 +278,7 @@ func (a *App) shownCount(tasks []*store.Task) int {
 	return n
 }
 
-// prCell is one row's one PR fact (D702): its number and where it stands in a word or two
-// (检查 2/3, 已合并, 可合并), in the phase's own ink. The old two cells (PR, CI) repeated one fact.
-func (a *App) prCell(task *store.Task) (num, word string, ink ui.Color) {
-	if task.Card == nil {
-		return "", "", ui.Color{}
-	}
-	p := store.PROf(task.Card.PRs)
-	if p == nil {
-		return "", "", ui.Color{}
-	}
-	if i := strings.LastIndex(p.PR, "#"); i >= 0 {
-		num = p.PR[i:]
-	}
-	s := store.SayPR(*p)
-	return num, a.prChipWord(s), prChipInk(a.T, s.Phase)
-}
-
-// tableAge is the state's own time, short.
-func (a *App) tableAge(task *store.Task) string {
-	at := stateSince(task)
-	if at.IsZero() {
-		return ""
-	}
-	if d := a.Now().Sub(at); d >= 48*time.Hour {
-		return a.L.T("time.ago.day", int(d.Hours()/24+0.5))
-	}
-	return a.ago(at.UTC().Format(time.RFC3339Nano))
-}
-
-// tableProject is the row's project words.
+// tableProject is the row's project words, "" for one in none: an empty cell is empty (D1152).
 func (a *App) tableProject(task *store.Task) string {
 	if n := task.ProjectName(); n != "" {
 		return n
@@ -288,7 +286,7 @@ func (a *App) tableProject(task *store.Task) string {
 	if k := lensKey(task); k != lensOther && k != lensComputers {
 		return k
 	}
-	return a.lensName(lensKey(task))
+	return ""
 }
 
 // viewName is a built-in's own words, else the person's name for it.
@@ -329,7 +327,7 @@ func (a *App) applyView(v protocol.BoardView) {
 		a.oh.tbl.sort = ""
 	}
 	a.Local.SetLens("")
-	a.setBoardList(v.Mode != "overview")
+	a.setCompact(v.Mode != "overview")
 }
 
 // saveView sends 存成视图 to the home (views.json).
@@ -414,26 +412,6 @@ func (a *App) removeView(c *ui.Context, v protocol.BoardView) {
 
 // ---------- the table ----------
 
-// tableGlyph is the state's drawn mark, 18 points.
-func (a *App) tableGlyph(c *ui.Context, s string) {
-	t := a.T
-	box := ui.Box(c.Key("g")).Size(18, 18).Shrink(0).AccessHidden(true)
-	switch s {
-	case "needs_you":
-		box.Draw(drawGroupMark("needs", t.NeedsYou.Dot, t.Surface))
-	case "stopped":
-		box.Draw(drawStoppedMark(t.NeedsYou.Ink))
-	case "working":
-		box.Draw(drawPebble(t.Working.Dot, time.Time{}, true))
-	case "failed":
-		box.Draw(drawGroupMark("failed", t.Failed.Dot, t.Surface))
-	case "waiting":
-		box.Draw(drawRing(t.Waiting.Ink.Alpha(0.5), t.Waiting.Ink, 0))
-	default:
-		box.Draw(drawGroupMark("done", t.Done.Dot, t.Surface))
-	}
-}
-
 // drawStoppedMark is the stopped row's grey ⊗ (D661, D702): a thin ring with an ×, the
 // same mark the web draws. A stopped task is its own state, never the filled needs ! mark.
 func drawStoppedMark(ink ui.Color) func(p *ui.Painter, r ui.Rect) {
@@ -463,39 +441,133 @@ func (a *App) cell(c *ui.Context, key, words string, w float32, ink ui.Color) {
 	}
 }
 
-// tableShape is which columns earn their place (D702): project, computer and agent each
-// are drawn only while the rows differ, PR and CI are one fact, and the title and last step take
-// whatever is left. The header is drawn only from four rows on: four labels over one row are noise.
-type tableShape struct {
-	project, computer, agent, pr bool
-	header                       bool
-	pw, cw, aw, gw, rw           float32
-	narrow                       bool
+// tableItem is one line of the list: a task, or an Auto's latest round standing for them all.
+type tableItem struct {
+	task *store.Task
+	keep *protocol.KeepSheet // the Auto whose latest round this is
+	n    int                 // how many rounds it stands for
+	open bool
+	sub  bool // an earlier round under its Auto's line
 }
 
-func (a *App) tableShape(rows []*store.Task, w float32) tableShape {
-	sh := tableShape{narrow: w < listNarrow}
-	p, c, ag := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	for _, x := range rows {
-		p[lensKey(x)] = true
-		if d := taskDevice(x); d != "" {
-			c[d] = true
-		}
-		if h := x.Harness(); h != "" {
-			ag[h] = true
-		}
-		if num, _, _ := a.prCell(x); num != "" {
-			sh.pr = true
+// tableItems are the lines drawn: an Auto's rounds are one, its latest, where the order puts that
+// one (D1152); opened, the rest follow it, newest first. A round that asks or stopped is a line of
+// its own, never folded away; while finding, every match is.
+func (a *App) tableItems(rows []*store.Task) []tableItem {
+	keepOf := map[string]*protocol.KeepSheet{}
+	if a.S.OnHand != nil && !a.finding() {
+		for i := range a.S.OnHand.Keeps {
+			k := &a.S.OnHand.Keeps[i]
+			for _, id := range k.TaskIDs {
+				if x := a.S.Task(id); x != nil && !handedTo(k, id) && a.signOf(x) != signNeeds && a.signOf(x) != signFailed {
+					keepOf[id] = k
+				}
+			}
 		}
 	}
-	sh.project = len(p) > 1
-	sh.computer = !sh.narrow && len(c) > 1
-	sh.agent = !sh.narrow && len(ag) > 1
-	sh.header = len(rows) >= 4
-	// The fixed columns stay as narrow as their words ("这台 Mac", "Claude Code", "20 分钟前",
+	rounds := map[string][]*store.Task{}
+	for _, x := range rows {
+		if k := keepOf[x.ID]; k != nil {
+			rounds[k.ID] = append(rounds[k.ID], x)
+		}
+	}
+	for _, ts := range rounds {
+		sort.SliceStable(ts, func(i, j int) bool { return lastChange(ts[i]).After(lastChange(ts[j])) })
+	}
+	var out []tableItem
+	for _, x := range rows {
+		k := keepOf[x.ID]
+		if k == nil {
+			out = append(out, tableItem{task: x})
+			continue
+		}
+		ts := rounds[k.ID]
+		if ts[0] != x {
+			continue
+		}
+		it := tableItem{task: x, keep: k, n: len(ts), open: len(ts) > 1 && a.oh.tbl.rounds[k.ID]}
+		out = append(out, it)
+		if it.open {
+			for _, r := range ts[1:] {
+				out = append(out, tableItem{task: r, keep: k, sub: true})
+			}
+		}
+	}
+	return out
+}
+
+// tableShape is which columns earn their place (D702, D1152): one that at least a third of the rows
+// have something in, and that differs between them (the computer or agent most rows share goes
+// without saying, so a third must be on another). The title is never squeezed: where the sheet is
+// narrow, the last step steps out first (the tooltip says it), then the project. The header is drawn
+// only from four rows on: four labels over one row are noise.
+type tableShape struct {
+	project, computer, agent, step, pr bool
+	header                             bool
+	pw, cw, aw, gw, rw                 float32
+}
+
+// tableTitleMin is the least room a title has before a column steps out for it.
+const tableTitleMin = 280
+
+func (a *App) tableShape(items []tableItem, w float32) tableShape {
+	items = slices.DeleteFunc(slices.Clone(items), func(it tableItem) bool { return it.sub }) // opening an Auto's rounds moves no column
+	// The fixed columns stay as narrow as their words ("Claude Code", "20 分钟前",
 	// "#11230 Checks 2/3") so the title and the last step keep the room.
-	sh.pw, sh.cw, sh.aw, sh.gw, sh.rw = 104, 84, 92, 68, 132
+	sh := tableShape{pw: 104, cw: 84, aw: 92, gw: 84, rw: 132, step: true, header: len(items) >= 4}
+	third := func(n int) bool { return n > 0 && 3*n >= len(items) }
+	p, c, ag := map[string]int{}, map[string]int{}, map[string]int{}
+	prs, projs := 0, 0
+	for _, it := range items {
+		if n := a.tableProject(it.task); n != "" {
+			p[n]++
+			projs++
+		}
+		c[taskDevice(it.task)]++
+		ag[it.task.Harness()]++
+		if a.prFact(it.task).words != "" {
+			prs++
+		}
+	}
+	others := func(m map[string]int) int { // the rows not on the usual one
+		most := 0
+		for _, n := range m {
+			most = max(most, n)
+		}
+		return len(items) - most
+	}
+	sh.pr = third(prs)
+	sh.project = third(projs) && len(p) > 1
+	sh.computer = w >= listNarrow && third(others(c))
+	sh.agent = w >= listNarrow && third(others(ag))
+	if a.tableTitleW(sh, w) < tableTitleMin {
+		sh.step = false
+	}
+	if a.tableTitleW(sh, w) < tableTitleMin {
+		sh.project = false
+	}
 	return sh
+}
+
+// The title's and the last step's shares of the room the fixed columns leave.
+const (
+	tableTitleGrow = 2.2
+	tableStepGrow  = 1.6
+)
+
+// tableTitleW is the title's width in a sheet w wide.
+func (a *App) tableTitleW(sh tableShape, w float32) float32 {
+	t := a.T
+	left := w - 2*t.S4 - markCol - t.S3 - sh.gw - t.S3
+	for on, cw := range map[*bool]float32{&sh.project: sh.pw, &sh.computer: sh.cw, &sh.agent: sh.aw, &sh.pr: sh.rw} {
+		if *on {
+			left -= cw + t.S3
+		}
+	}
+	if sh.step {
+		left = (left - t.S3) * tableTitleGrow / (tableTitleGrow + tableStepGrow)
+	}
+	return left
 }
 
 func (a *App) tableHead(c *ui.Context, sh tableShape) {
@@ -503,30 +575,34 @@ func (a *App) tableHead(c *ui.Context, sh tableShape) {
 	if !sh.header {
 		return
 	}
-	ui.Row(c.Key("thead")).Height(28).Gap(t.S2).Padding(0, t.S3).AlignItems(ui.Center).Background(t.SurfaceSunken).Shrink(0).
+	ui.Row(c.Key("thead")).Height(28).Gap(t.S3).Padding(0, t.S4).AlignItems(ui.Center).Shrink(0).
 		BorderWidth(0, 0, 1, 0).BorderColor(t.LineSoft).AccessHidden(true).Children(func() {
-		ui.Box(c.Key("h0")).Size(18, 1).Shrink(0)
-		head := func(k, words string, w float32) {
-			e := uiText(c.Key(k), words).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().MinWidth(0)
-			if w > 0 {
+		ui.Box(c.Key("h0")).Size(markCol, 1).Shrink(0)
+		head := func(k, words string, w, grow float32) {
+			e := uiText(c.Key(k), words).FontSize(t.XS).FontWeight(600).TextColor(t.InkMuted).SingleLine().MinWidth(0)
+			if grow > 0 {
+				e.Grow(grow).Basis(0)
+			} else {
 				e.Width(w).Shrink(0)
 			}
 		}
-		uiText(c.Key("ht"), a.L.T("onhand.col.title")).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().Grow(2.2).Basis(0).MinWidth(0)
+		head("ht", a.L.T("onhand.col.title"), 0, tableTitleGrow)
+		if sh.step {
+			head("hs", a.L.T("onhand.col.step"), 0, tableStepGrow)
+		}
 		if sh.project {
-			head("hp", a.L.T("onhand.col.project"), sh.pw)
+			head("hp", a.L.T("onhand.col.project"), sh.pw, 0)
 		}
 		if sh.computer {
-			head("hc", a.L.T("onhand.col.computer"), sh.cw)
+			head("hc", a.L.T("onhand.col.computer"), sh.cw, 0)
 		}
 		if sh.agent {
-			head("ha", a.L.T("onhand.col.agent"), sh.aw)
+			head("ha", a.L.T("onhand.col.agent"), sh.aw, 0)
 		}
-		head("hg", a.L.T("onhand.col.age"), sh.gw)
-		uiText(c.Key("hs"), a.L.T("onhand.col.step")).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().Grow(1.4).Basis(0).MinWidth(0)
 		if sh.pr {
-			head("hr", "PR", sh.rw)
+			head("hr", "PR", sh.rw, 0)
 		}
+		uiText(c.Key("hg"), a.L.T("onhand.col.age")).FontSize(t.XS).FontWeight(600).TextColor(t.InkMuted).SingleLine().Width(sh.gw).Shrink(0).TextAlign(ui.End)
 	})
 }
 
@@ -560,47 +636,57 @@ func (a *App) tableRowMenu(c *ui.Context, task *store.Task) func(m *ui.Menu) {
 	}
 }
 
-func (a *App) tableLine(c *ui.Context, task *store.Task, sh tableShape, at rowAt) {
+func (a *App) tableLine(c *ui.Context, it tableItem, sh tableShape, at rowAt) {
 	t := a.T
-	s := truthState(task)
-	st := a.storyOf(task)
-	num, pword, pink := a.prCell(task)
-	title := task.Title()
-	label := a.tableLabel(task)
-	clicked, mods := a.tableRow(c, task.ID, label, at, a.oh.tbl.sel[task.ID], func() {
-		a.tableGlyph(c, s)
-		ink, wt := t.Ink, 600
-		if s == "needs_you" {
-			ink = t.NeedsYou.Ink
-		} else if s == "stopped" {
-			ink = t.InkMuted
-		}
-		// D676 (research/247 §5.2): the PR's other holders after the title, each its own
-		// muted fact; the first keeps up to half the cell, the title the rest (both cut at their ends).
-		var holders []string
-		for _, h := range task.Card.Holders {
-			if f := a.holderFact(h); f != "" {
-				holders = append(holders, f)
+	task := it.task
+	s := a.rowSays(task, rowCtx{room: roomList, partner: a.shownPartnerID()})
+	title := s.title
+	if it.sub { // its Auto's name stands above it
+		title = firstNonEmpty(strings.TrimSpace(strings.TrimSuffix(title, it.keep.Title)), title)
+	} else if it.keep != nil {
+		title = it.keep.Title // its latest round speaks for the Auto; "12:51 + its name" is not a title
+	}
+	at.holds = it.n > 1
+	toggled := false
+	clicked, mods := a.tableRow(c, task.ID, a.tableLabel(task), at, a.oh.tbl.sel[task.ID], func() {
+		ui.Box(c.Key("mk")).Size(markCol, tableRowH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.rowMark(c, s.mark, task) })
+		ui.Row(c.Key("tc")).Grow(tableTitleGrow).Basis(0).MinWidth(0).Gap(t.S2).AlignItems(ui.Center).Children(func() {
+			ink := t.Ink
+			if s.mark == signDone || it.sub {
+				ink = t.InkSoft
 			}
-		}
-		ui.Row(c.Key("tc")).Grow(2.2).Basis(0).MinWidth(0).Gap(t.S2).AlignItems(ui.Center).Children(func() {
-			uiText(c.Key("t"), sayName(title, 80)).FontSize(t.SM).FontWeight(wt).TextColor(ink).MaxLines(2).LineHeight(1.25).MinWidth(0).Shrink(1).Tooltip(title)
-			for i, h := range holders {
-				e := uiText(c.Key("h:"+strconv.Itoa(i)), h).FontSize(t.XS).TextColor(t.InkMuted).SingleLine().MinWidth(0).Tooltip(h)
-				if i == 0 {
-					e.Shrink(0.4)
-				} else {
-					e.Shrink(1000)
+			wt := 600
+			if it.sub {
+				wt = 400
+			}
+			uiText(c.Key("t"), keepWords(autospace(sayName(title, 90)))).FontSize(t.SM).FontWeight(wt).TextColor(ink).MaxLines(2).LineHeight(1.25).MinWidth(0).Shrink(1).Tooltip(s.tip())
+			if s.partner != "" {
+				a.partnerMark(c, "r-"+task.ID, s.partner) // D312: only another partner's
+			}
+			if it.n > 1 {
+				chev := 1
+				if it.open {
+					chev = 2
 				}
+				toggled = a.quietButton(c, "rounds", a.L.T("onhand.rounds.n", it.n), it.keep.Title, false, chev)
 			}
 		})
+		if sh.step {
+			ink := t.InkMuted
+			switch s.tone {
+			case "needs":
+				ink = t.NeedsYou.Ink
+			case "failed":
+				ink = t.Failed.Ink
+			}
+			uiText(c.Key("s"), keepWords(autospace(s.sentence))).FontSize(t.XS).TextColor(ink).SingleLine().Grow(tableStepGrow).Basis(0).MinWidth(0).Tooltip(s.sentence)
+		}
 		if sh.project {
 			a.cell(c, "p", a.tableProject(task), sh.pw, t.InkMuted)
 		}
 		if sh.computer {
-			dev := taskDevice(task)
 			where := ""
-			if dev != "" {
+			if dev := taskDevice(task); dev != "" {
 				where = a.computerName(dev)
 			}
 			a.cell(c, "c", where, sh.cw, t.InkMuted)
@@ -608,22 +694,28 @@ func (a *App) tableLine(c *ui.Context, task *store.Task, sh tableShape, at rowAt
 		if sh.agent {
 			a.cell(c, "a", harnessName(task.Harness()), sh.aw, t.InkMuted)
 		}
-		uiText(c.Key("age"), a.tableAge(task)).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Width(sh.gw).Shrink(0)
-		step := uiText(c.Key("s"), st.words).FontSize(t.XS).TextColor(t.InkMuted).MaxLines(2).LineHeight(1.25).Grow(1.4).Basis(0).MinWidth(0)
-		if st.said {
-			step.TextColor(t.InkMuted.Alpha(0.8))
-		}
-		if st.words != "" {
-			step.Tooltip(st.words)
-		}
 		if sh.pr {
-			ui.Row(c.Key("pr")).Width(sh.rw).Shrink(0).Gap(4).AlignItems(ui.Center).Children(func() {
-				a.glyph(c, 12, drawAskKind("pr", pink))
-				uiText(c.Key("n"), num).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).FontFeatures("tnum").SingleLine().Shrink(0)
-				uiText(c.Key("w"), pword).FontSize(t.XS).TextColor(pink).SingleLine().MinWidth(0)
+			num, word := prChipParts(a.prFact(task))
+			ui.Row(c.Key("pr")).Width(sh.rw).Shrink(0).Gap(t.S1 + 1).AlignItems(ui.Center).Children(func() {
+				if num != "" {
+					uiText(c.Key("n"), num).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).FontFeatures("tnum").SingleLine().Shrink(0)
+				}
+				uiText(c.Key("w"), word).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().MinWidth(0)
 			})
 		}
+		ink := t.InkMuted
+		if s.mark == signNeeds {
+			ink = t.NeedsYou.Ink
+		}
+		uiText(c.Key("age"), s.time).FontSize(t.XS).TextColor(ink).FontFeatures("tnum").SingleLine().Width(sh.gw).Shrink(0).TextAlign(ui.End)
 	}, a.tableRowMenu(c, task))
+	if toggled {
+		if a.oh.tbl.rounds == nil {
+			a.oh.tbl.rounds = map[string]bool{}
+		}
+		a.oh.tbl.rounds[it.keep.ID] = !it.open
+		return
+	}
 	if !clicked {
 		return
 	}
@@ -649,9 +741,162 @@ func (a *App) tableLabel(task *store.Task) string {
 	return label
 }
 
-// onHandTable draws 列表: the filter-on line, the table, and the one quiet keys hint. The
-// toolbar above it is the board's (boardTop): one filter control, the views, the sort and the
-// way of looking. The source filter is part of the one filter, so the rows and the count agree.
+// tableSection is a run of the lines under one name ("" none).
+type tableSection struct {
+	key, name string
+	items     []tableItem
+}
+
+// tableSections are the lines as the page is arranged (D1154): by project, or by state under the
+// overview's own three names. Sorted by change or age, or found, they are one run.
+func (a *App) tableSections(items []tableItem, full store.Board) []tableSection {
+	if len(items) == 0 {
+		return nil
+	}
+	if a.finding() || !a.Local.BoardByProject() && a.oh.tbl.sort != "" {
+		return []tableSection{{key: "all", items: items}}
+	}
+	// What needs the person is the count's own set (waitsForYou), so the rows under it and the number
+	// in the head and the sidebar agree: a failure looked at stands with what finished.
+	of := func(x *store.Task) (key, name string) {
+		switch rank := a.rowRank(x); {
+		case a.waitsForYou(x):
+			return "needs", a.L.T("lane.needs_you")
+		case rank >= signRank[signNew]:
+			return "done", a.L.T("lane.done")
+		}
+		return "inprogress", a.L.T("sidebar.way")
+	}
+	order := map[string]int{"needs": 0, "inprogress": 1, "done": 2}
+	var out []tableSection
+	if a.Local.BoardByProject() {
+		groups := a.lensGroups(full)
+		for _, g := range groups {
+			out = append(out, tableSection{key: g.key, name: g.name})
+		}
+		of = func(x *store.Task) (string, string) { return a.projectSection(groups, x) }
+	}
+	for i := 0; i < len(items); i++ {
+		key, name := of(items[i].task)
+		at := slices.IndexFunc(out, func(s tableSection) bool { return s.key == key })
+		if at < 0 {
+			at = len(out)
+			out = append(out, tableSection{key: key, name: name})
+		}
+		out[at].items = append(out[at].items, items[i])
+		for i+1 < len(items) && items[i+1].sub { // an Auto's earlier rounds stand under its line
+			i++
+			out[at].items = append(out[at].items, items[i])
+		}
+	}
+	if !a.Local.BoardByProject() {
+		slices.SortStableFunc(out, func(x, y tableSection) int { return order[x.key] - order[y.key] })
+	}
+	return slices.DeleteFunc(out, func(s tableSection) bool { return len(s.items) == 0 })
+}
+
+// projectSection is the project a task stands under by project; one whose project has no row of its
+// own (hidden, or never started) still stands under its name.
+func (a *App) projectSection(groups []lensGroup, x *store.Task) (key, name string) {
+	k := lensKey(x)
+	if g := groupOf(groups, k); g != nil {
+		return g.key, g.name
+	}
+	switch k {
+	case lensOther:
+		return k, a.L.T("onhand.other")
+	case lensComputers:
+		return k, a.L.T("onhand.computers")
+	}
+	return k, firstNonEmpty(x.ProjectName(), k)
+}
+
+// looseCards draws what needs the person and belongs to no task (a partner's question, an Auto's), so
+// every arrangement shows all the count counts; nil when there is none, or the board is narrowed.
+func (a *App) looseCards(c *ui.Context, b store.Board) func() {
+	if a.oh.lens != "" && a.oh.lens != lensOther || a.oh.sb.groupLens != "" || a.oh.source != "" || a.finding() {
+		return nil
+	}
+	pds, others, loose := a.needsLoose(b)
+	if len(pds)+len(others)+len(loose) == 0 {
+		return nil
+	}
+	return func() { a.needsRows(c.Key("loose"), pds, others, loose, nil) }
+}
+
+// onHandProjects is All tasks by project (D1154), in the overview's cards: what needs the person and
+// belongs to no task first, then each project in the sidebar's order with what matters most first,
+// its finished ones folded.
+func (a *App) onHandProjects(c *ui.Context, full, b store.Board) {
+	groups := a.lensGroups(full)
+	a.nav.rows = 0
+	a.oh.order = a.oh.order[:0]
+	if cards := a.looseCards(c, b); cards != nil {
+		a.listSection(c, "needs", a.L.T("lane.needs_you"), cards)
+	}
+	var secs []tableSection
+	for _, it := range a.tableItems(a.tableRows(tableTasks(b), protocol.TaskFilter{}, "", "", "")) {
+		if it.sub {
+			continue // an Auto's earlier rounds are on its page
+		}
+		key, name := a.projectSection(groups, it.task)
+		at := slices.IndexFunc(secs, func(s tableSection) bool { return s.key == key })
+		if at < 0 {
+			at = len(secs)
+			secs = append(secs, tableSection{key: key, name: name})
+		}
+		secs[at].items = append(secs[at].items, it)
+	}
+	place := func(key string) int {
+		if i := slices.IndexFunc(groups, func(g lensGroup) bool { return g.key == key }); i >= 0 {
+			return i
+		}
+		return len(groups)
+	}
+	sort.SliceStable(secs, func(i, j int) bool { return place(secs[i].key) < place(secs[j].key) })
+	for _, s := range secs {
+		var asks, open, done []*store.Task
+		for _, it := range s.items {
+			switch x := it.task; {
+			case a.S.PendingDecision(x.ID) != nil:
+				asks = append(asks, x)
+			case a.signOf(x) == signDone:
+				done = append(done, x)
+			default:
+				open = append(open, x)
+			}
+		}
+		folds := len(done) >= foldFrom
+		shown := !folds || a.oh.projDone[s.key]
+		if !folds {
+			open, done = append(open, done...), nil
+		}
+		a.listSection(c, "proj:"+s.key, s.name, func() {
+			a.oh.heading = s.name // never said again on its rows (D1152)
+			defer func() { a.oh.heading = "" }()
+			open = append(asks, open...)
+			for _, x := range open {
+				a.oh.order = append(a.oh.order, x.ID)
+			}
+			a.taskCards(c.Key("open"), open)
+			if folds && a.foldLine(c, "done:"+s.key, a.L.T("onhand.done.seen", len(done)), shown) {
+				if a.oh.projDone == nil {
+					a.oh.projDone = map[string]bool{}
+				}
+				a.oh.projDone[s.key] = !shown
+			}
+			if folds && shown {
+				for _, x := range done {
+					a.oh.order = append(a.oh.order, x.ID)
+				}
+				a.taskCards(c.Key("done"), done)
+			}
+		})
+	}
+}
+
+// onHandTable draws All tasks, compact: the filter-on line, the table, and the one quiet keys hint. The
+// toolbar above it is the board's (boardTop): one filter control, the views and the sort. The source filter is part of the one filter, so the rows and the count agree.
 func (a *App) onHandTable(c *ui.Context, full store.Board, w float32) {
 	t := a.T
 	all := tableTasks(full)
@@ -674,23 +919,49 @@ func (a *App) onHandTable(c *ui.Context, full store.Board, w float32) {
 		filter, src = protocol.TaskFilter{}, "" // D1099: Find looks through every task
 	}
 	rows := a.tableRows(all, filter, tb.sort, strings.TrimSpace(a.oh.find), src)
-	a.oh.order = a.oh.order[:0]
-	for _, x := range rows {
-		a.oh.order = append(a.oh.order, x.ID)
+	items := a.tableItems(rows)
+	sh := a.tableShape(items, w)
+	if a.Local.BoardByProject() {
+		sh.project = false // its heading says it
 	}
-	sh := a.tableShape(rows, w)
 	a.sayBulk(c)
 	a.filterLine(c, all, rows, true)
-	if len(rows) > 0 {
-		a.tableSheet(c, "otable", a.L.T("onhand.list"), func() {
-			a.tableHead(c, sh)
-			for i, x := range rows {
-				if i > 0 {
-					a.tableRule(c, x.ID)
+	a.oh.order = a.oh.order[:0]
+	secs := a.tableSections(items, full)
+	cards := a.looseCards(c, full)
+	if a.filterCount(true) > 0 {
+		cards = nil // the filter shows tasks alone
+	}
+	if cards != nil && (len(secs) == 0 || secs[0].key != "needs") {
+		a.listSection(c, "needs", a.L.T("lane.needs_you"), cards)
+		cards = nil
+	}
+	for n, sec := range secs {
+		sheet := func() {
+			a.tableSheet(c, "otable:"+sec.key, firstNonEmpty(sec.name, a.L.T("onhand.all")), func() {
+				head := sh.header && n == 0 // the columns are the same all the way down: named once
+				if head {
+					a.tableHead(c, sh)
 				}
-				a.tableLine(c.Key("row"), x, sh, rowAt{on: a.oh.focus == x.ID, first: i == 0 && !sh.header, last: i == len(rows)-1})
-			}
-		})
+				for i, it := range sec.items {
+					a.oh.order = append(a.oh.order, it.task.ID)
+					if i > 0 {
+						a.tableRule(c, it.task.ID)
+					}
+					a.tableLine(c.Key("row"), it, sh, rowAt{on: a.oh.focus == it.task.ID, first: i == 0 && !head, last: i == len(sec.items)-1})
+				}
+			})
+		}
+		if sec.name == "" {
+			sheet()
+		} else {
+			a.listSection(c, sec.key, sec.name, func() {
+				if n == 0 && cards != nil {
+					cards()
+				}
+				sheet()
+			})
+		}
 	}
 	if q := strings.TrimSpace(a.oh.find); a.finding() {
 		if len(rows) == 0 && len(a.foundPast(q)) == 0 {
@@ -781,7 +1052,7 @@ func (a *App) filterFacts(all []*store.Task, listOn bool) []string {
 func (a *App) filterProjectName(all []*store.Task, key string) string {
 	for _, x := range all {
 		if lensKey(x) == key {
-			return a.tableProject(x)
+			return firstNonEmpty(a.tableProject(x), a.lensName(key))
 		}
 	}
 	return key
@@ -913,7 +1184,7 @@ func (a *App) filterMenu(m *ui.Menu, all []*store.Task, listOn bool) {
 		for _, x := range all {
 			if k := lensKey(x); !seen["p:"+k] {
 				seen["p:"+k] = true
-				projects = append(projects, filterOpt{k, a.tableProject(x)})
+				projects = append(projects, filterOpt{k, firstNonEmpty(a.tableProject(x), a.lensName(k))})
 			}
 			if d := taskDevice(x); d != "" && !seen["c:"+d] {
 				seen["c:"+d] = true
@@ -1336,7 +1607,7 @@ func (a *App) tableKeys(c *ui.Context) bool {
 // tableEsc lets go one step: the ask, then the selection, then the filter.
 func (a *App) tableEsc() bool {
 	tb := &a.oh.tbl
-	if !a.Local.BoardList() || a.oh.keep.open != "" {
+	if !a.Local.BoardCompact() || a.oh.keep.open != "" {
 		return false
 	}
 	switch {
@@ -1365,19 +1636,4 @@ func (a *App) shiftMove(by int) {
 		tb.anchor = a.oh.focus
 	}
 	a.tableExtend(a.oh.focus)
-}
-
-// boardStep: ⌘2 in 任务 / Tasks goes on to the next way of looking (概览, 列表, 专注) and ⌘1 comes
-// back one; past an end the key is the app's own. It says whether it took the key.
-func (a *App) boardStep(by int) bool {
-	cur := a.lookNow()
-	if cur == "" {
-		return false
-	}
-	to := stepLook(looksOf(a.boardListOffered(), a.focusOffered()), cur, by)
-	if to == "" {
-		return cur == lookFocus && by > 0 // the last one: ⌘2 rests there
-	}
-	a.setLook(to)
-	return true
 }

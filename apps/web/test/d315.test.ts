@@ -51,8 +51,12 @@ describe("On hand with its character back (D315)", () => {
     o.L.showProj = true;
     o.L.usual = o.usualComputer(all);
     expect(o.L.usual).toBe("hel");
-    expect(o.whereMeta(A.S.tasks.get("a")!)).toEqual(["hawdb"]);
-    expect(o.whereMeta(A.S.tasks.get("d")!)).toEqual([]);
+    const { rowSays, usualProject } = await import("../src/row-says.ts");
+    const where = (id: string) => rowSays(A.S.tasks.get(id)!, { room: "board", project: usualProject(all), computer: o.L.usual }).facts.map((f) => f.words);
+    // D1152: the project or the computer, only when it isn't the usual one.
+    expect(where("c")).toEqual(["ducter"]);
+    expect(where("a")).toEqual([]); // two of three is more than half: the usual one
+    expect(where("d")).toEqual([]);
     A.S.tasks.clear();
   });
 

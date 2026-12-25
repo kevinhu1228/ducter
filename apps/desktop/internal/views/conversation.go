@@ -427,7 +427,7 @@ func (a *App) header(c *ui.Context) {
 						// focused); the rest of the line opens On hand.
 						needs := ""
 						if n := a.barNeeds(b); n > 0 {
-							needs = a.L.T("header.needs", n)
+							needs = a.L.T(oneKey("header.needs", n), n)
 						}
 						rest := parts[:0:0]
 						for _, p := range parts {
@@ -577,7 +577,7 @@ func (a *App) countParts(b store.Board) []string {
 		}
 	}
 	if n := a.barNeeds(b); n > 0 {
-		parts = append(parts, a.L.T("header.needs", n))
+		parts = append(parts, a.L.T(oneKey("header.needs", n), n))
 	}
 	// #363: what didn't work out is said as Tasks' own head says it, never
 	// "nothing on hand": the one truth keeps failures out of needs-you

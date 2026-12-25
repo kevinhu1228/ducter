@@ -125,6 +125,7 @@ func TestOngoingStateLines(t *testing.T) {
 
 func TestOngoingPauseMenu(t *testing.T) {
 	app, sent := pastApp(t, i18n.ZH)
+	homeBeforeAutos(app)
 	app.OpenOngoing()
 	if _, ok := lastPast[protocol.OngoingReq](*sent); !ok {
 		t.Fatal("opening Ongoing asks for it")
@@ -195,7 +196,7 @@ func TestOngoingCountOnHand(t *testing.T) {
 	app.Route = RouteOnHand
 	tt := ui.NewTesterWith(app.View, 1280, 820, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
-	if err := tt.Click("Auto 3 个"); err != nil {
+	if err := tt.Click(spoken(app.L, "Auto", "3")); err != nil {
 		t.Fatalf("On hand's line: %v (%q)", err, tt.Texts())
 	}
 	if app.Route != RoutePast || app.past.tab != "ongoing" {
@@ -230,6 +231,7 @@ func TestOngoingShots(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		homeBeforeAutos(app)
 		app.OpenOngoing()
 		app.Receive(ongoingFrame(ongoingFixture(lang)))
 		shot("list", 1280, 820)
@@ -256,4 +258,10 @@ func TestOngoingShots(t *testing.T) {
 			t.Errorf("%s: no Ongoing line on On hand: %q", lang, tt.Texts())
 		}
 	}
+}
+
+// homeBeforeAutos makes the app's home one from before Autos: routines on its
+// sheet and no Autos. Only there is the old list still a tab (D1153).
+func homeBeforeAutos(app *App) {
+	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &protocol.OnHand{Routines: []protocol.Routine{{RoutineID: "r_old", State: "active"}}}})
 }

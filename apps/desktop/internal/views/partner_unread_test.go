@@ -74,10 +74,10 @@ func TestPartnerUnreadDot(t *testing.T) {
 			L := app.L
 			ps := app.S.Partners
 			// 小家 (a report that needs nothing, one ask of its own) and 小新 say so.
-			if _, ok := tt.Find(L.T("partners.new", L.T("partners.switch.asks", ps[1].Name, 1))); !ok {
+			if _, ok := tt.Find(L.T("partners.new", L.T("partners.switch.asks.one", ps[1].Name, 1))); !ok {
 				t.Errorf("%s %d: 小家's row doesn't say it has something new: %q", lang, w, tt.Texts())
 			}
-			if _, ok := tt.Find(L.T("partners.new", L.T("partners.switch.asks", ps[3].Name, 1))); !ok {
+			if _, ok := tt.Find(L.T("partners.new", L.T("partners.switch.asks.one", ps[3].Name, 1))); !ok {
 				t.Errorf("%s %d: 小新's row doesn't say it has something new", lang, w)
 			}
 			// 多比 has nothing new; the default is in view.
@@ -90,7 +90,7 @@ func TestPartnerUnreadDot(t *testing.T) {
 			// Read (the frame comes back without unread): the dot goes.
 			app.Receive(protocol.ServerFrame{T: "partners", Shown: "default", Partners: d513Partners(lang)})
 			d513Frames(tt)
-			if _, ok := tt.Find(L.T("partners.new", L.T("partners.switch.asks", ps[1].Name, 1))); ok {
+			if _, ok := tt.Find(L.T("partners.new", L.T("partners.switch.asks.one", ps[1].Name, 1))); ok {
 				t.Errorf("%s %d: read, the dot stays", lang, w)
 			}
 		}
@@ -177,7 +177,7 @@ func TestPartnerUnreadShots(t *testing.T) {
 							}
 						}
 					} else {
-						for _, k := range []string{L.T("partners.new", L.T("partners.switch.asks", ps[1].Name, 1)), L.T("partners.switch.asks", ps[1].Name, 1)} {
+						for _, k := range []string{L.T("partners.new", L.T("partners.switch.asks.one", ps[1].Name, 1)), L.T("partners.switch.asks.one", ps[1].Name, 1)} {
 							if r, ok := tt.Find(k); ok {
 								crop(r, 6, "row-new")
 								break
@@ -186,7 +186,7 @@ func TestPartnerUnreadShots(t *testing.T) {
 						if r, ok := tt.Find(L.T("partners.switch", ps[2].Name)); ok {
 							crop(r, 6, "row-plain")
 						}
-						if r, ok := tt.Find(L.T("partners.new", L.T("partners.switch.asks", ps[3].Name, 1))); ok {
+						if r, ok := tt.Find(L.T("partners.new", L.T("partners.switch.asks.one", ps[3].Name, 1))); ok {
 							crop(r, 6, "row-long")
 						}
 					}

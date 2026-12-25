@@ -47,6 +47,7 @@ export * from "./partners.ts";
 export * from "./helpers.ts";
 export * from "./handoff.ts";
 export * from "./keeps.ts";
+export * from "./auto-roster.ts";
 export * from "./sidebar.ts";
 export * from "./keep-spec.ts";
 export * from "./skill-auto.ts";

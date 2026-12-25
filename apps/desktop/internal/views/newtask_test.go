@@ -534,10 +534,20 @@ func TestOnHandByProject(t *testing.T) {
 		// D261: projects are the lens beside the board, every one of them,
 		// the one added by hand with nothing yet too.
 		all := strings.Join(tt.Texts(), " ")
-		for _, want := range []string{"ducter", "HawDB", "tinycart", app.L.T("onhand.other"), "notes", "+412", app.L.T("until.n", 3), on.Routines[0].Name, on.Routines[1].Name} {
+		for _, want := range []string{"ducter", "HawDB", "tinycart", app.L.T("onhand.other"), "notes", on.Routines[0].Name, on.Routines[1].Name} {
 			if !strings.Contains(all, want) {
 				t.Errorf("%s: no %q on On hand: %q", lang, want, all)
 			}
+		}
+		// D1152: its size and its try are left to the row's tooltip.
+		var said []string
+		for _, l := range app.S.Board().Lanes {
+			for _, x := range l {
+				said = append(said, rowSaid(app, x.ID)...)
+			}
+		}
+		if s := strings.Join(said, " "); !strings.Contains(s, "+412") || !strings.Contains(s, app.L.T("until.n", 3)) || strings.Contains(s, "+0") {
+			t.Errorf("%s: the tooltips say %q", lang, said)
 		}
 		if strings.Contains(all, "+0") {
 			t.Errorf("%s: an uncounted task shows +0", lang)

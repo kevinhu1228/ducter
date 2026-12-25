@@ -3,21 +3,17 @@ package views
 // D915: 待你处理 draws the count's items and only them. The tasks, the stopped
 // lines and the partner's own questions already had their cards; what had none was an item that
 // lives on an Auto (a routine Ducter paused, a held item with no task row) and a question whose
-// card this Mac doesn't hold. Each now stands in 待你处理 as a question card: whose it is, what is
-// asked in one line, and the way on as buttons, so a person who followed 「1 个待你处理」 sees which
-// thing and what to do at once.
+// card this Mac doesn't hold. Each stands in 待你处理 as a row (askrow.go): whose it is, what is
+// asked, and the way on, so a person who followed 「1 个待你处理」 sees which thing and what to do at once.
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
-	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
 )
 
 // needsLoose splits the count's items that belong to no task (the 所有 / Other lens) into the
-// cards that draw them: the partner's own open questions (their decision cards), another
-// partner's (its ask row), and the rest (an Auto's item, a question this Mac holds no card for).
+// rows that draw them: the partner's own open questions, another
+// partner's, and the rest (an Auto's item, a question this Mac holds no card for).
 // Under core's truth these are the count's own items; without it, the old lists.
 func (a *App) needsLoose(b store.Board) (pds []*store.DecisionState, others []protocol.PartnerAsk, rest []needItem) {
 	if !a.underTruth() {
@@ -67,69 +63,6 @@ func (a *App) keepSheetOf(id string) *protocol.KeepSheet {
 		}
 	}
 	return nil
-}
-
-// needsItemCard is one item of 待你处理 that has no card of its own: the question card's shape
-// (the needs-you surface on its ledge), whose it is, what is asked in one line, why in at most
-// two, and its buttons.
-func (a *App) needsItemCard(c *ui.Context, it needItem) {
-	t := a.T
-	keepID := firstNonEmpty(it.keep, it.keepOf)
-	k := a.keepSheetOf(keepID)
-	card := ui.Column(c.Key("ni:"+it.key())).Padding(t.S5, t.S5).Gap(t.S3).Radius(t.RadiusXL).Background(t.NeedsYou.Surface).
-		Shadow(0, t.Raised.Y, 0, 0, t.NeedsYou.Ledge)
-	a.doorCard(c, card, it.key()) // D535: the door that opened it finds it here
-	paused := k != nil && k.Life == "paused" && it.need == "routine"
-	card.Children(func() {
-		// Whose: the Auto's name, a link to its page (as a Keep's own ask, D650), else the partner.
-		ui.Row(c.Key("who")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
-			if k != nil {
-				if a.quietButton(c, "ni-keep:"+k.ID, k.Title, a.L.T("keep.open", k.Title), true, 1) {
-					a.openKeep(k.ID)
-				}
-				return
-			}
-			a.avatar(c, theme.NeedsYou, 28)
-			name := a.S.PersonaName
-			if p := a.partnerByID(it.partner); p != nil {
-				name = p.Name
-			}
-			uiText(c.Key("name"), name).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft).SingleLine()
-		})
-		// What is asked, in one line; why under it, at most two.
-		ask, why := it.line, ""
-		if paused {
-			ask, why = a.L.T("needs.keep.paused"), firstNonEmpty(it.line, k.PausedWhy)
-		}
-		if ask == "" {
-			ask = a.L.T("needs.ask.generic")
-		}
-		a.askQuestion(c, keepTail(autospace(ask))).MaxLines(2) // the question card's own words
-		if why != "" {
-			uiText(c.Key("why"), keepWords(autospace(why))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft).MaxLines(2)
-		}
-		ui.Row(c.Key("acts")).Gap(t.S2).Wrap().Padding(t.S4-t.S3, 0, 0, 0).Children(func() {
-			switch {
-			case paused:
-				a.actKeepButton(c, "keep:"+k.ID+":resume", a.L.T("keep.resume"), a.L.T("keep.act.resuming"), k.Title, btnPrimary, 40, t.NeedsYou.Surface, k.ID, "resume", "")
-				if a.buttonFor(c, a.L.T("needs.keep.look"), k.Title, btnText, 40, t.NeedsYou.Surface) {
-					a.openKeep(k.ID)
-				}
-			case k != nil:
-				if a.buttonFor(c, a.L.T("needs.keep.open"), k.Title, btnSecondary, 40, t.NeedsYou.Surface) {
-					a.openKeep(k.ID)
-				}
-			default:
-				// A question this Mac holds no card for: it is answered where it was asked.
-				if a.buttonFor(c, a.L.T("needs.ask.go"), ask, btnSecondary, 40, t.NeedsYou.Surface) {
-					if it.partner != "" && it.partner != a.shownPartnerID() && a.partnerByID(it.partner) != nil {
-						a.SwitchPartner(it.partner)
-					}
-					a.Route = RouteConversation
-				}
-			}
-		})
-	})
 }
 
 // doorLineWords is the conversation's door in words: with one item, which thing waits (its

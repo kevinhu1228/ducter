@@ -121,8 +121,10 @@ such line, folded until pressed; a thought, a failure, the live step and a lone 
 / Every step** shows the log, kept per device. An Auto's round opens the Auto's page.
 
 **Widths.** Mac 1400: sidebar | board or task (| workbench from 1560, as D244). Mac 1000: the sidebar
-beside the board; beside an opened task it is folded, shown by ⌃⌘S or the bar's **任务栏** button. The
+beside the board and, since D1154, beside an opened task too; ⌃⌘S or the bar's **任务栏** button folds it. The
 phone: 待你处理's cards, then the same tree, each item said once.
+
+**Since D1154 (the Mac first)** the order is 全部任务 and Auto, then 置顶, 进行中, 最近, groups, projects; Auto is no part of its own.
 
 **Keys.** ↑↓ or j k, ⏎, → ← fold, ⌥↑ ⌥↓ move, ⇧P pin, ⇧G group, ⇧T to-do, ⌘J the next that needs you,
 ⌃⌘S the sidebar, ⌘⇧] ⌘⇧[ in the sidebar's order, ⌘K. Listed in the keys sheet under **在任务栏里 / In
@@ -135,7 +137,7 @@ is a line in the task's 经过, its row's mark unchanged; nothing of its own in 
 ### In progress first, and whose a task is (D1028, D1122)
 
 **进行中 n / In progress n** (D1122) is the sidebar's first part, under what needs the person and above
-Pinned: every task at work, queued, waiting, being put right, done with its pull request still open, or
+Pinned (on the Mac since D1154: under Pinned, and its **n** counts its own rows): every task at work, queued, waiting, being put right, done with its pull request still open, or
 still going, across projects and Autos. **你交代的 / You asked** first, then each Auto by name (no names
 when one carries it all); in each, the newest started first, and a step landing never moves a row.
 
@@ -159,7 +161,7 @@ first question is a card and the rest are rows, then the tree, so the first runn
 screen at 390 by 844. Both clients read one fixture in their tests (`packages/protocol/fixtures/in-progress.json`).
 
 **The tasks between (D1122).** ⌘-click on a sidebar row, or **旁边打开 / Open beside** in its menu, stands it
-beside the opened task; ⌘\ takes the next in the sidebar's order that isn't open yet. On one pane, back from
+beside the opened task; ⌘\ takes the next in the sidebar's order that isn't open yet (on the Mac since D1154: opens the list to choose from). On one pane, back from
 a task goes where it was opened: Tasks in the same view at the same scroll, or the conversation.
 
 **A task the person speaks into is theirs.** Their own words in it, typed into its composer or relayed by
@@ -353,6 +355,157 @@ row under the head line; the section heads are h2 under the page's h1.
 6. D467: nothing beside the board. D287's day column (接下来, 现在, 今天回来的) said the column again
    and is gone; each wait's row says when it is back (D471).
 
+### One place, laid out by the person (D1154)
+
+*Who:* the developer who keeps three pieces of work open across repositories and goes back to them for days; the
+person with two tasks, who opens one and closes it; the fresh user, who never learns a word for any of this.
+*Felt before (the author):* 「还是觉得隔着一层很难受」, "I pressed the pin and nothing came", "I went into Focus and could not
+get back". *What Focus was for (the author, 2026-12-25):* 「像 conductor 那样有自己的多项目，多 tab pane layout」. All of that stays.
+**What goes is the mode:** the same task stood in three places (概览, 列表, 专注), and which one a press opened depended on where the person had been.
+
+**The rule: the left is the person's map, and it never changes. The right is what they opened.**
+
+1. **The sidebar is the same everywhere:** 找 / Find and 新任务 / New task; **全部任务 / All tasks** and **Auto**; **置顶 / Pinned** in the person's
+   order; then what is under way and not pinned. Opening anything changes only what is lit.
+2. **Pressing a task always opens that task,** in every list, on every device. It opens on its own, or in its group's layout if it has one.
+3. **A group is a layout.** Its tasks, from any repositories, stand as tabs in one to three columns, as the person left them, on every
+   device. A group's row opens the layout; ⌃1…⌃9 go to the first nine pinned things. No new word: 分组 / Group.
+4. **Side by side starts from what is open,** with nothing set up first: drag a task from the sidebar to an edge or into the tabs, ⌘-click
+   it, or ⌘\. Two tasks side by side become a group by themselves: pinned, named after what they share, said once with **撤销 / Undo**.
+   One task alone has no row of tabs: nothing to learn until there are two.
+5. **A tab is a whole task:** its words, its composer, its changes and files. A tab whose task is in another repository than its
+   neighbours says which. A narrow window folds columns into tabs and never forgets the wide one.
+6. **All tasks is one page** in D1152's rows. **按状态 / By state** or **按项目 / By project**, and **紧凑 / Compact** for one line each (what 列表 was
+   for). The choice is kept.
+7. **Nothing to go back out of.** The bar has no 概览, 列表, 专注. ⌘2 is All tasks; Esc closes what is in front, then goes there. A kept 列表 becomes All tasks, compact; a kept 专注 opens on
+   the layout last in front.
+8. **The phone:** Tasks is All tasks, the pinned things first as one row of tabs, **全部 / All** always the first of them. A group's layout is that row's tabs.
+
+*Kept as they are:* `sidebar.json`'s pins and layouts, D1092's columns, tabs and drags, D1133's row. *Given up:* a view with only the
+pinned things in the sidebar; folding the part under them does the same and is remembered. *Replaces* D1092 (1), (7), (8), D1106, D1121 (1)–(4) once built.
+*Prototype:* `design/prototypes/one-place.html`.
+
+**As built on the Mac** (`views/desk.go`, `deskmodel.go`, `deskpick.go`, `sidebar.go`, `onhandtable.go`; tests `desk_d1154_test.go`). The Mac and the web read and
+write the same `sidebar.json`.
+
+- *An opened task is the route.* With two tasks or more in its group, pinned or not, it draws the group's layout with that tab in front; else it stands alone.
+  Back and Esc leave the layout, never walk its tabs.
+- *The sidebar:* 全部任务 and Auto as two rows of one shape; 置顶, 进行中, 最近, the groups, the projects. A pinned group's row has the two-column mark and its
+  ⌃n, its tasks indented under it; its mark becomes the fold's chevron under the pointer, and folded it wears its most urgent task's mark. Auto is one row, not a part of
+  the list, and the foot says only 做过的事 and 替你做过的. It stands beside a task from 960, as beside All tasks, and holds still while the page moves.
+- *全部任务:* 按状态 / 按项目 and 紧凑 show from eight tasks, or once a choice is kept, so a person with a few sees neither. Compact keeps the three sections
+  at the usual order; another sort, or words in Find, is one run. By project never says the project again on a row, and folds three finished or more. A pinned
+  group's **在全部任务里看** narrows the page to it; the crumb 全部任务 is the way back.
+- *Side by side:* ⌘-click, **并排打开 / Open side by side** in a task's menu, a drag to the right edge or among the tabs, or ⌘\ and the bar's two-column
+  button, which open a list with a find field, ↑↓ ⏎ and **新任务**. With three columns up, or under 800 of room, it joins as a tab; the mark on the edge says which.
+  From another place ⌘\ first opens what was open last.
+- *Said once, with Undo:* the group made, a task that joined, a task that left. Undo puts back the group it came from, its columns and the pins. Two tasks in one
+  project take its name; else both names, **专注视图和配文章的图 / The Focus view and Pictures for the post**, each cut at a word where the two pass the
+  home's 40 characters. The line stands in the middle of the room beside the sidebar.
+- *A column says its task's name once,* on the tab. Under it stands one quiet line (state, agent, model), at one height in every column, then the words. Anywhere,
+  the brief is left out when it is only the title again.
+- *One needs-you set* (`waitsForYou`): the number in the sidebar and the sentence, the section in both arrangements and in Compact. A failure is in it only until it is
+  looked at, and never where the home says who needs the person; then it stands with what ended, in its own mark.
+- *Autos have no cards here.* They are on the Auto page (`standing-work.md` §0); one that asks still stands under 待你处理. The Auto row is there with none, too.
+- *An opened task that waits says it once* (`waitblock.go`, the Mac; it takes the place of D279's watch card there): its title is what it waits for, its state when it is back;
+  under them one muted line, each fact its own (when it looks again, how often, when it last looked, what it found), then **现在就去看一次 / Check now** and **不用再去看了 / Stop checking**.
+  No ring, no track, and no wait line at the transcript's end. The day it gives up is in the line within a day of it, else in its tooltip with how many times it looked. How it checks
+  unfolds from that line. A wait on a time alone is the title and the state only; one on an agent's limit keeps its own buttons and drops its ring and its second telling.
+- *A group's card* wears the shared row marks for its parts (a wait is the clock). A part held in line keeps its dashed ring, a cancelled one its cross.
+- *待你处理 has one shape, a row* (`askrow.go`), for a task's question, the partner's own, another partner's and an Auto's, in one sheet. Where the home recommends a Go
+  that can be undone and the card is nothing but its question, the row answers it: that choice in its own words (cut at a word; a whole sentence is no button) with
+  **回复… / Reply…** beside it, the field opening under the row. Every other ask (it sends, pays, fills, lets something in, shows files, has a third choice) has only
+  **打开看看 / Open**: read first. The card's fields decide, never its words; the home recommends no Go that deletes or reaches people. Compact's one-line rows have no buttons.
+  A question the conversation no longer draws opens whole where its row stood.
+- *A carried row* stays faint in its place while its name follows under the pointer; Esc puts it back and closes nothing.
+- *Keys:* ⌃1…⌃9 the first nine pinned things, ⌃Tab the tabs in a column, ⌘2 全部任务, ⌘1 the conversation. ⌘W on a task goes one step back; on 全部任务 it closes the window.
+- *After the update:* nothing moves and nothing is said. A kept 列表 is Compact; a kept 专注 opens once on the layout last in front, and ⌘2 is All tasks from then on.
+
+**As built on the web and the phone** (`desk.tsx`, `desk-model.ts`, `sidebar.tsx`, `onhand.tsx`, `ask-row.ts`; driven in a real browser by `one-place-d1154.test.ts`). The
+same `sidebar.json`, words and order as the Mac; what is only the browser's:
+
+- *A press is never lost.* What made a pinned task "sometimes do nothing" was the move itself: for half a second a view transition took every press. From task to task the
+  page now changes at once and the new column fades in; a press during a move between levels ends the move and lands on what is under it (`pressThrough`, `nav.ts`).
+- *Keys the browser keeps.* ⌘1 and ⌘2 reach the page in the installed app; a tab in a browser may keep them. ⌃1…⌃9 are the page's (Alt+1…9 off a Mac). ⌃Tab moves between a
+  layout's columns, or a single column's tabs; browsers keep it for their own tabs, so ⌥⌘← → do the same.
+- *Widths:* one column under 1040, two under 1500, three from there. Fewer than the kept ones fold into tabs, and the kept layout is not written. Under 1000 there
+  is no sidebar: the pinned tabs, with 全部 / All held at the left, stand on All tasks and on every task, and ‹ 对话 / Conversation is above them.
+- *The phone's groups:* pinned tasks and a pinned group's tasks are that one row. 这个任务 (⋯) puts a task into a group or takes it out; there is no drag.
+- *A phone's first screen is the work.* The lit tab 全部 / All says where this is (the title is only spoken; with nothing pinned there are no tabs, and it is drawn). Under the
+  sentence one quiet line: how the page is arranged as one button, **按状态 ⌄ / By state ⌄** (**按状态，紧凑** in Compact), its menu holding 按状态, 按项目, 紧凑 and its order, 筛选…, then the
+  views; and Find's glyph at the right, the field opening in the line's place with 取消 / Cancel. A filter that is on keeps its own line. The first row of 待你处理 starts within 300 at 390.
+  The same line stands beside the conversation. What the page is narrowed to leads it, and gives way to an ellipsis first.
+- *Auto on a phone* is a place in the bar's menu, first after 任务 / Tasks, and stands at the foot of All tasks with 做过的事 and 替你做过的.
+- *A group's bar* says 对话 / 全部任务 / its name from 720 of bar up, else ‹ 全部任务. A task alone has more in its bar: under 980 it is ‹ 全部任务 and the title.
+- *One set of marks:* a group's card on All tasks and the Auto page's rows wear `RowMark`; a part held in line keeps its dashed ring, a cancelled one its cross. The part's number and the thread joining them stay.
+- *An opened task* offers 放下 / Put down only in ⋯, and says its wait once, as the Mac does (`ui.md`, D279). Where no bar has the task's name (a phone, beside the conversation) the title
+  stays the name, and what it waits for leads the block.
+- *A tab in the hand* stays faint in its place while its name follows the pointer, as a row does. The chosen tab gives way to its neighbours down to 160.
+- *An ask's row* (`answersInRow`): every field of a decision is placed as "row" or "read" (`ASK_FIELDS` in `open-asks.ts`), and a new one does not typecheck until it is. 「n 个都按默认」 /
+  Go on all n defaults counts and answers the same set, in the conversation too. A written reply's row opens on its draft.
+
+### One row, one budget (D1152)
+
+*Who:* the developer with ten to thirty tasks, glancing for "what moved, what needs me"; the consumer with
+three; the fresh user with one. *Felt before (the author, 2026-12-25):* 「有些乱、业余、反模式，不优雅」.
+*Felt after:* calm; every row reads the same way, so the one that is different stands out.
+
+**Why it was a mess (read in the code).** The board's card had over twenty optional pieces, each added by its
+own decision with its own place and its own colour, and no limit on their sum. The sidebar, the List and the
+row beside a conversation each drew the same facts in another way. So one task was a pie at the left and an
+empty circle in the List, "20:19" at the left and "back at 20:34" on the right.
+
+**The budget. A new fact takes another's place or stays in the opened task; it never adds a line.**
+
+| | Holds | Never |
+|---|---|---|
+| **Mark** | one state, from one set of glyphs, the same in the sidebar, the Overview, the List and Focus | a second sign of the same state elsewhere in the row |
+| **Line 1** | the title, with all the room there is; one time on the right edge | a face (unless the row belongs to a partner other than the one the person is with), a chip, a holder, a word like Merged floated after the title |
+| **Line 2** | one sentence: what it is on, what it waits for, why it stopped, what came of it. One line; two only for what needs the person or stopped | "Waiting for:" with a colon and quotation marks: the mark says it waits. zh 等 {what}, en Waiting for {what}, no quotation marks |
+| **Facts** | at most **three**, on line 2's end where they fit, else on one line under it, in this order: the PR (one chip that says its state too, **#15773 Merged**), a count (**0 of 12 done**), the project or the computer when it is not the usual one | the group's own name again under its heading; a hand-off, "Try 2", jobs in the background, +/− lines, "A round every 45 minutes", By {agent} on {computer}: all in the opened task and in the row's tooltip |
+
+- **A row is two lines, sometimes three. Every row of a sheet starts its text at one x and ends its time at another.**
+- **A goal's marbles stand in the opened task only.** In a row a goal is its count.
+- **Color says one thing.** The time on the right is always the muted ink, except in the needs-you ink on a row that
+  needs the person. State colour lives in the mark alone (and in a failed or needs-you sentence).
+- **The sidebar is for finding.** A second line only for what asks or why it stopped (D966's first rule, again).
+  A waiting row shows no time there: its ring already says how long, and the title gets the room. A finished
+  row keeps its time. One time never says two different things in two places.
+- **The sentence at the top tells the truth in the person's terms:** "1 at work, 9 waiting. Nothing needs you.",
+  never "10 on the way" over one moving row. A part that is none is not said.
+- **The Overview has one Find.** With the sidebar in sight its Find anything (⌘K) is the one; the board's own
+  field shows only where the sidebar doesn't. The List keeps its field, as a filter of its rows.
+- **One left edge.** The sentence, the tools, the section heads and the sheets' text line up on two edges at most:
+  the sheet's edge and the text's. Between a section's head and its sheet S2; between sections S5. A section with
+  one group draws one head, never two.
+- **The List's title is never squeezed.** Another holder of the PR leaves the title's cell. A cell with nothing to
+  say is empty, never "Not in a project". A column earns its place when at least a third of the rows have
+  something in it and they differ. A row is one line where it fits, two at most.
+- **An Auto's rounds are one row** in the List, its latest round, with **{n} rounds / {n} 轮** opening the rest.
+- **The bar.** New task and an update stand the same distance apart as any two controls. An update under way is a
+  quiet fact in the bar (its glyph and word, no raised key), raised only when the person can press it to do something.
+
+**As built on the Mac** (`views/rowsays.go`, one function for the overview, the list, the sidebar and Focus):
+- Waiting wears one mark, a small clock. Its time is **back at 20:49** when a return is known, else none: when it last changed is not when it is back.
+- A task whose round is done and is still going (D1099) wears a ring with its centre lit, never the tick.
+- Where the sentence is already the PR's own state (who it waits for, what failed), the chip is the number alone; else it says the state too.
+- With nothing better to say than the mark does, a row at work has no sentence, only its facts; with no facts either it is one line. A tool step
+  ("Ran a command") is never the sentence: only the task's own words are.
+- A failed task never says "done": its report counts only when the report itself is of a failure, else the row says it stopped on an error.
+- A return on another day is **back tomorrow 9:00**, without "at"; today it is **back at 15:04**.
+- What a stopped task said last is its sentence, as it is, with no quotation marks.
+- What the person can do stands on the sentence's line, the one to press last, ending on the times' edge; the time stays on the title's line, clear of it.
+- Another partner's face stands at the title's end, so every title starts on one edge.
+- The list is in the order of the marks: needs you, failed, stopped, at work, still going, waiting, between rounds, done.
+
+**The head sentence** says what is on its way in its true parts, a zero left out: **1 at work, 6 waiting, 3 still going.** / **1 个在做，6 个等结果，3 个还在进行。** Still going waits for nothing, so it is never counted as waiting. What needs you is the second sentence, and starts its own line when it doesn't fit beside the first.
+
+**As built on the web and phone** (`apps/web/src/row-says.ts`, drawn by `row.tsx`; the same rules as the Mac's, and these):
+- A task waiting on its own PR's review says **Waiting for lina to review** and the number alone, however its wait was worded; only the table's PR column keeps the state beside it, under its own head.
+- A row that asks says the question alone; the title already names the task.
+- The list is a table from 860 of its own width. A column that doesn't fit beside the title (280) and the sentence (160) goes, the least telling first: agent, computer, project, then the PR. Narrower, a row is the title's line and the sentence's line; on a phone the title may take two, and the facts go under a sentence they would squeeze.
+- Under 860, and for another day, a return is its time alone: **21:31**, **tomorrow 7:31**.
+
 ### The row (D467, D471)
 
 Every task on the board is one row of its section's sheet, the sheet's full width, at least 60 high
@@ -463,6 +616,9 @@ no source, under a project's lens, with a filter on, or while finding. The sourc
 on hand (the empty state doesn't show over it). Sheets and their Go: `task-sources.md` §9.
 
 ## 专注 / Focus (D1092)
+
+*The separate view is superseded by "One place, laid out by the person" (D1154), built on the Mac; the web and the phone still have it. The columns, tabs, drags and what is
+kept, below, are the layout a group opens as.*
 
 Decided by the author on 2026-12-22. Built on the home: a group's columns (`SidebarView.layouts`, the
 `layout` change, `focusCols` and `foldCols` in `protocol/src/sidebar.ts`) and a pinned group's working
@@ -619,7 +775,7 @@ Three zoom levels, one header shape at each (D262, D270), one way back. The Mac 
 | Level | Where it lives | In | Out | The header says |
 |---|---|---|---|---|
 | **The conversation** | The window's default; with two or more partners the list of them at its left (a phone: the level above it) | ⌘1, 对话 in any breadcrumb, Esc from On hand | the places' marks, a count's door, a task's line | the partner's face and name, then its counts (「n 个待你处理」 its own door, the rest a link to On hand) |
-| **任务 / Tasks** | The overview: the partner's line, 待你处理, 在做, 等结果, 看守中, 今天做完; the project column from 1100 (a row of names narrower) | ⌘2, the places' On hand mark, the counts line, a count's door, 任务 in a breadcrumb | 对话, Esc, a row or a sheet | 对话 / 任务 (Mac and web whole screen); beside the conversation its own name; on a phone ‹ 对话 |
+| **任务 / Tasks** (on the Mac **全部任务 / All tasks**, D1154) | The overview: the partner's line, 待你处理, 在做, 等结果, 看守中, 今天做完; the project column from 1100 (a row of names narrower) | ⌘2, the places' On hand mark, the counts line, a count's door, 任务 in a breadcrumb | 对话, Esc, a row or a sheet | 对话 / 任务 (Mac and web whole screen); beside the conversation its own name; on a phone ‹ 对话 |
 | **A Keep's page** | In On hand's place; the other Keeps as one list at its left from 1100 (Mac) or at the whole screen (web), under the shared section head, the open one the knob | its sheet on On hand, the rail, a deep link (its card in the conversation, Settings' helper row, ⌘K, a push, `#keep=`) | the breadcrumb's 任务, Esc, ‹ 任务 | 对话 / 任务 / {the Keep} at every width (web beside the conversation and phone: ‹ 任务); never a back link inside the page or its column |
 | **An opened task** | Its own page; beside it On hand's rail where there is room (D244) | a row, a card's 打开任务, ⌘O / ⌘K, a door's item opened, a push | 任务 or 对话 in the breadcrumb, Esc (back where it was opened from, D244) | 对话 / 任务 / {the task} (web beside the conversation: ‹ 任务; a phone ‹ 对话) |
 
@@ -759,6 +915,8 @@ tasks never sees it; the fresh user has 1 or 2.
 **Felt before / after.** Before: 吃力 — scanning 22 cards with no way to say "all of these, end",
 and the same PR or project read three ways. After: 好用 — one dense row per task, one key to end
 ten finished things, and the confirmation says exactly what will and won't happen.
+
+*Since D1154 on the Mac this table is 全部任务's 紧凑 / Compact, chosen beside 按状态 / 按项目; the web still offers it as a view, as below.*
 
 **How it starts.** Nothing to set up. From eight tasks on, the board's head offers **概览 / Overview**
 and **列表 / List** (the segmented choice in the bar, D1121); ⌘2 on the board goes on to List, ⌘1 in the

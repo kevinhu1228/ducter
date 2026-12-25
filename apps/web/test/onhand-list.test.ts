@@ -71,12 +71,14 @@ async function board(n = 40, lang: "zh" | "en" = "zh") {
 }
 
 describe("D662: the list's rows and columns", () => {
-  test("forty tasks, one row each, ordered needs-you > working > waiting > done", async () => {
+  test("forty tasks, one row each, in the marks' own order (D1152)", async () => {
     const { l, tasks } = await board();
     expect(tasks).toHaveLength(40);
     const rows = l.listRows(tasks, {}, "urgency");
-    const rank = { needs_you: 0, stopped: 1, working: 2, waiting: 3, done: 4 };
-    const ranks = rows.map((x) => rank[l.truthState(x)]);
+    const { signOf } = await import("../src/row-says.ts");
+    const order = ["needs", "failed", "stopped", "working", "going", "waiting", "rounds", "new", "done"];
+    const ranks = rows.map((x) => order.indexOf(signOf(x)));
+    expect(new Set(ranks).size).toBeGreaterThan(2);
     expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
     // By last change: the newest first.
     const changed = l.listRows(tasks, {}, "changed");
@@ -86,23 +88,25 @@ describe("D662: the list's rows and columns", () => {
   test("seven agents, three computers, the long repository name; PR and CI are one fact", async () => {
     const { l, tasks } = await board();
     expect(new Set(tasks.map((x) => x.card?.harness)).size).toBe(7);
-    const withPr = tasks.find((x) => x.id === "t5")!;
-    expect(l.prCell(withPr)).toMatchObject({ pr: "#11205", word: "检查 6/11" });
-    expect(l.prCell(tasks.find((x) => x.id === "t1")!)).toEqual({ pr: "", word: "", tone: "" });
-    // Never joined: the cell's word never repeats the number, and never a dot join.
+    const { prFact, rowSays } = await import("../src/row-says.ts");
+    expect(prFact(tasks.find((x) => x.id === "t5")!)).toMatchObject({ pr: "#11205", state: "检查 6/11", words: "#11205 检查 6/11" });
+    expect(prFact(tasks.find((x) => x.id === "t1")!)).toBeUndefined();
     for (const x of tasks) {
-      const c = l.prCell(x);
-      expect(c.pr).not.toContain("·");
-      expect(c.word).not.toContain("#");
+      const s = rowSays(x, { room: "list" });
+      expect(s.facts.length).toBeLessThanOrEqual(3);
+      for (const f of s.facts) {
+        expect(f.words).not.toContain("·");
+        expect(f.state ?? "").not.toContain("#");
+      }
     }
   });
 
-  test("the last step is where a task on its way stands, else the gist; before it, the task's words muted behind 它说", async () => {
-    const { l, tasks } = await board();
-    expect(l.lastStep(tasks.find((x) => x.id === "t1")!)).toEqual({ text: "在连接器设置里换掉旧的 CLI 调用。", said: false });
-    const raw = l.lastStep(tasks.find((x) => x.id === "t2")!);
-    expect(raw.said).toBe(true);
-    expect(raw.text.startsWith("它说：")).toBe(true);
+  test("the sentence is where a task on its way stands; at work with nothing to say, the mark says it alone", async () => {
+    const { tasks } = await board();
+    const { rowSays } = await import("../src/row-says.ts");
+    const says = (id: string) => rowSays(tasks.find((x) => x.id === id)!, { room: "list" });
+    expect(says("t1")).toMatchObject({ sentence: "在连接器设置里换掉旧的 CLI 调用。", ink: "" });
+    expect(says("t2")).toMatchObject({ mark: "working", sentence: "" });
   });
 
   test("filters: state, project, computer, agent; Find narrows by words", async () => {
@@ -143,7 +147,7 @@ describe("D662: many at once", () => {
   test("every bulk and key word exists in both languages", () => {
     const zh = strings("zh");
     const en = strings("en");
-    for (const k of ["onhand.bulk.end", "onhand.bulk.pause", "onhand.bulk.continue", "onhand.bulk.move", "onhand.bulk.reassign", "onhand.bulk.drop", "onhand.bulk.go", "onhand.keys.walk", "onhand.keys.drop.cap", "onhand.view.save", "onhand.view.needs_today", "onhand.view.running_long", "onhand.view.prs_waiting", "onhand.overview", "onhand.list"]) {
+    for (const k of ["onhand.bulk.end", "onhand.bulk.pause", "onhand.bulk.continue", "onhand.bulk.move", "onhand.bulk.reassign", "onhand.bulk.drop", "onhand.bulk.go", "onhand.keys.walk", "onhand.keys.drop.cap", "onhand.view.save", "onhand.view.needs_today", "onhand.view.running_long", "onhand.view.prs_waiting", "onhand.by.state", "onhand.by.project", "onhand.compact"]) {
       expect(zh.t(k)).not.toBe(k);
       expect(en.t(k)).not.toBe(k);
     }
@@ -153,21 +157,36 @@ describe("D662: many at once", () => {
   });
 });
 
-describe("D662: the consumer stays calm", () => {
-  test("under eight tasks: no views, no toggle", async () => {
-    const { l, tasks } = await board(6);
-    expect(tasks.length).toBeLessThan(l.LIST_FROM);
-    expect(l.BoardViews({ tasks })).toBeNull();
+describe("D1154: how All tasks is arranged, on this device", () => {
+  test("under eight tasks nothing asks; from eight, or once a choice is kept, the arrangement is offered", async () => {
+    const { l } = await board(6);
+    const { L } = await import("../src/onhand.tsx");
+    expect(l.arrangeShown()).toBe(false);
+    L.by = "project";
+    expect(l.arrangeShown()).toBe(true);
+    L.by = "state";
+    await board(12);
+    expect(l.arrangeShown()).toBe(true);
   });
 
-  test("the list is never the default by itself", async () => {
+  test("a kept 列表 is Compact, a kept 专注 opens a layout once, and by state is the way it starts", async () => {
     const { l } = await board();
+    const was = globalThis.localStorage;
+    const m = new Map<string, string>();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } });
     try {
-      localStorage.removeItem("ducter.onhand.mode");
-    } catch {
-      /* no storage in this runtime: readMode falls back to overview */
+      expect([l.readBy(), l.readCompact(), l.takeKeptFocus()]).toEqual(["state", false, false]);
+      m.set("ducter.onhand.mode", "list");
+      expect([l.readCompact(), l.takeKeptFocus()]).toEqual([true, false]);
+      m.set("ducter.onhand.mode", "focus");
+      expect([l.readCompact(), l.takeKeptFocus(), l.takeKeptFocus()]).toEqual([false, true, false]);
+      l.setCompact(true);
+      expect(l.readCompact()).toBe(true);
+      l.setCompact(false);
+      expect(m.has("ducter.onhand.mode")).toBe(false);
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: was });
     }
-    expect(l.readMode()).toBe("overview");
   });
 });
 
@@ -183,18 +202,23 @@ function decl(selector: string): string {
 }
 
 describe("D662: the table's CSS", () => {
-  test("the grid in app.css is listGrid's, the row 40 tall, the list wide with no peek", async () => {
+  test("the grid is listShape's, the row 40 tall, the list wide with no peek", async () => {
     const { l, tasks } = await board();
-    expect(decl(".otable > .lrow")).toContain(`grid-template-columns: var(--list-grid, ${l.listGrid(1180).template})`);
-    expect(decl(".otable > .lrow")).toMatch(/height:\s*40px/);
-    expect(css).toContain(".board-wrap:has(.list-mode) .peek-col { display: none; }");
-    expect(css).toMatch(/@container \(max-width: 760px\)/);
-    expect(l.listGrid(390).compact).toBe(true);
+    expect(decl(".otable > .lrow:not(.two)")).toContain("grid-template-columns: var(--list-grid)");
+    expect(decl(".otable > .lrow:not(.two)")).toMatch(/height:\s*40px/);
+    expect(css).toContain(".board-wrap:has(.compact) .peek-col { display: none; }");
+    // D1152: narrower than a line's room, the board's own two-line row.
+    expect(l.listShape(tasks, 390)).toMatchObject({ line: false, header: false });
     // D702: the columns earn their place; one row hides project, computer and agent and the header.
-    const one = l.listColumns([tasks[0]!], 1180);
-    expect({ ...one, template: "" }).toMatchObject({ project: false, computer: false, agent: false, header: false });
-    const many = l.listColumns(tasks, 1180);
-    expect({ ...many, template: "" }).toMatchObject({ project: true, computer: true, agent: true, header: true, pr: true });
+    expect(l.listShape([tasks[0]!], 1180)).toMatchObject({ project: false, computer: false, agent: false, header: false });
+    expect(l.listShape(tasks, 1400)).toMatchObject({ project: true, computer: true, agent: true, header: true });
+    // The grids the geometry test below lays out are the ones the board makes at those widths.
+    const shown = l.listShape(tasks, 1060);
+    expect(shown.template.split(/ (?![^(]*\))/)).toHaveLength(4 + [shown.project, shown.computer, shown.agent, shown.pr].filter(Boolean).length);
+    for (const w of [860, 890, 952, 1060, 1400]) {
+      const fixed = [...l.listShape(tasks, w).template.matchAll(/(?:minmax\()?(\d+)px/g)].map((m) => +m[1]!);
+      expect(fixed.reduce((a, b) => a + b, 0) + (fixed.length - 1) * 12 + 32).toBeLessThanOrEqual(w);
+    }
   });
 });
 
@@ -209,20 +233,19 @@ function chrome(): string | undefined {
   return undefined;
 }
 
-// The board's room at each window (the project column and the gutters taken off), as the demo
-// measured it: 390 is the phone's two-line row.
-const ROOM: [number, number][] = [[390, 358], [1000, 952], [1180, 840], [1400, 1060]];
+// The board's room at each window (the sidebar and the gutters taken off), as the demo measured it;
+// under listShape's line a row is the board's two.
+const ROOM: [number, number, string][] = [[390, 358, ""], [1000, 952, "20px minmax(280px, 3fr) minmax(160px, 2fr) 112px 156px 116px"], [1180, 890, "20px minmax(280px, 3fr) minmax(160px, 2fr) 156px 116px"], [1400, 1060, "20px minmax(280px, 3fr) minmax(160px, 2fr) 112px 104px 156px 116px"]];
 const LONG = "openclaw-memory-integration-experiments";
-const row = (i: number) =>
-  `<div role="row" class="table-row lrow s-working"><span class="c-state"><span class="lmark k-working"><svg viewBox="0 0 20 20" width="18" height="18"></svg></span></span>` +
-  `<span class="c-title">${TITLES[i % TITLES.length]}</span><span class="c-project">${LONG}</span><span class="c-computer">MacBook Pro M3</span>` +
-  `<span class="c-agent">Kimi Code CLI</span><span class="c-age">44 分钟前</span><span class="c-step">在处理 thread API 的分页，还剩两项检查。</span><span class="c-pr"><b>#11230</b><span class="c-pr-w">检查 11/14</span></span></div>`;
-const compactRow = (i: number) =>
-  `<div role="row" class="table-row lrow compact s-working"><span class="c-title">${TITLES[i % TITLES.length]}</span><span class="c-meta"><span class="lmark k-working"></span><span>${LONG}</span><span>44 分钟前</span><span class="c-step">在处理 thread API 的分页。</span></span></div>`;
-const table = (w: number, room: number) =>
-  `<div data-w="${w}" style="width:${room}px"><div class="onhand-list-table${w < 700 ? " compact" : ""}"><div class="otable${w < 700 ? " compact" : ""}" style="--list-grid:${"20px minmax(160px, 2.2fr) 104px 84px 92px 68px minmax(120px, 1.4fr) 112px"}">` +
-  (w < 700 ? "" : `<div class="otable-head" role="row"><span class="c-state"></span><span class="c-title">任务</span><span class="c-project">项目</span><span class="c-computer">电脑</span><span class="c-agent">AI agent</span><span class="c-age">多久了</span><span class="c-step">最后一步</span><span class="c-pr">PR</span></div>`) +
-  Array.from({ length: 5 }, (_, i) => (w < 700 ? compactRow(i) : row(i))).join("") +
+const MARK = `<span class="rmark k-working"><span class="peb"></span></span>`;
+const CHIP = `<span class="ochip sm"><b>#11230</b><span>检查 11/14</span></span>`;
+const line = (i: number, cols: number) =>
+  `<div role="row" class="table-row lrow k-working"><span class="c-state">${MARK}</span><span class="c-title"><span class="t">${TITLES[i % TITLES.length]}</span></span><span class="c-step"><span class="tr-say">在处理 thread API 的分页，还剩两项检查。</span></span>${cols > 5 ? `<span class="c-project">${LONG}</span>` : ""}${cols > 6 ? `<span class="c-computer">MacBook Pro M3</span>` : ""}<span class="c-pr">${CHIP}</span><span class="c-age">44 分钟前</span></div>`;
+const two = (i: number) =>
+  `<div role="row" class="table-row lrow k-working two">${MARK}<span class="tr-tx"><span class="tr-1"><span class="t">${TITLES[i % TITLES.length]}</span><span class="tm">44 分钟前</span></span><span class="tr-2"><span class="tr-say">在处理 thread API 的分页，还剩两项检查。</span><span class="tr-facts">${CHIP}</span></span></span></div>`;
+const table = (w: number, room: number, grid: string) =>
+  `<div data-w="${w}" style="width:${room}px"><div class="onhand-list-table"><div class="otable${grid ? "" : " two"}" style="--list-grid:${grid}">` +
+  Array.from({ length: 5 }, (_, i) => (grid ? line(i, grid.split(/ (?![^(]*\))/).length) : two(i))).join("") +
   `</div><div class="sel-bar" role="toolbar"><b>已选 8 个</b><span class="bulk-ask">8 个里 2 个正在做，会做完这一轮再停。</span><button class="btn secondary sm"><span class="lbl">就这样</span></button><button class="btn text sm"><span class="lbl">先不</span></button></div></div></div>`;
 
 const browser = chrome();
@@ -230,8 +253,8 @@ if (!browser) {
   test.skip("the list's table fits 390, 1000, 1180 and 1400 (no Chrome here)", () => {});
 } else {
   test("the list's table fits 390, 1000, 1180 and 1400 (rendered in Chrome)", () => {
-    for (const [w, room] of ROOM) {
-      const html = `<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>${css}</style></head><body style="margin:0">${table(w, room)}<pre id="result"></pre><script>
+    for (const [w, room, grid] of ROOM) {
+      const html = `<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>${css}</style></head><body style="margin:0">${table(w, room, grid)}<pre id="result"></pre><script>
 {
   const bad = [];
   const page = document.querySelector("[data-w]");
@@ -242,13 +265,19 @@ if (!browser) {
     if (el.scrollWidth > el.clientWidth + 1) bad.push(el.className + " scrollWidth " + el.scrollWidth + " > " + el.clientWidth);
   }
   // The fixed cells say all of what they hold: age, PR and CI are never cut.
-  for (const el of page.querySelectorAll(".c-age, .c-pr")) {
+  for (const el of page.querySelectorAll(".c-age, .c-pr, .tm, .tr-facts")) {
     if (getComputedStyle(el).display === "none") continue;
     if (el.scrollWidth > el.clientWidth + 1) bad.push(el.className + " cut: " + el.textContent);
   }
-  for (const el of page.querySelectorAll(".lrow:not(.compact)")) {
+  for (const el of page.querySelectorAll(".lrow:not(.two)")) {
     const h = el.getBoundingClientRect().height;
     if (Math.abs(h - 40) > 0.5) bad.push("row " + h + " tall");
+  }
+  // D1152: the title is never squeezed; a two-line row is two lines and a thumb tall.
+  for (const el of page.querySelectorAll(".c-title")) if (el.getBoundingClientRect().width < 280) bad.push("title " + el.getBoundingClientRect().width);
+  for (const el of page.querySelectorAll(".lrow.two")) {
+    const h = el.getBoundingClientRect().height;
+    if (h < 44 || h > 72) bad.push("two-line row " + h + " tall");
   }
   document.getElementById("result").textContent = JSON.stringify({ bad });
 }

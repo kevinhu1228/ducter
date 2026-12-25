@@ -8,7 +8,7 @@ import { Btn } from "./controls.tsx";
 import { walk, walkOrder } from "./onhand.tsx";
 import { SheetFrame } from "./sheet-frame.tsx";
 import { useSheetMotion } from "./sheetmotion.ts";
-import { keyHint } from "./keys-label.ts";
+import { IS_APPLE, keyHint } from "./keys-label.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -103,25 +103,31 @@ export function composeKey(e: KeyboardEvent) {
   el.setSelectionRange(el.value.length, el.value.length);
 }
 
-/** D685 (D677 (2)): ⌃Tab / ⌃⇧Tab move the keyboard between the columns standing beside
- *  one another; ⌘\ (Ctrl+\ off a Mac) opens the rail's next task beside the focused one. Esc
- *  closes no column: a column's × is its only close. */
+/** D685, D1154: ⌃Tab / ⌃⇧Tab move the keyboard between a group's columns; ⌘\ (Ctrl+\ off a Mac) opens
+ *  the list of tasks to put beside the open one. In Tasks at the whole screen ⌘1 is the conversation
+ *  and ⌘2 全部任务 / All tasks, where the browser leaves them to the page (an installed app does). */
 export function colsKey(e: KeyboardEvent) {
-  if (A.route.name !== "task" || A.sheet || A.live) return;
+  if (A.sheet || A.live || A.route.name === "conv") return;
+  const chord = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
+  if (chord && A.route.full && (e.metaKey || !IS_APPLE) && (e.code === "Digit1" || e.code === "Digit2")) {
+    e.preventDefault();
+    return void A.command(e.code === "Digit1" ? "conv" : "onhand");
+  }
+  if (chord && (e.code === "Backslash" || e.key === "\\")) {
+    e.preventDefault();
+    return void A.pickBeside?.();
+  }
+  if (A.route.name !== "task") return;
   if (e.key === "Tab" && e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
-    A.stepFocus(e.shiftKey ? -1 : 1);
+    A.deskStep?.(e.shiftKey ? -1 : 1);
     return;
   }
   // A browser keeps ⌃Tab for its own tabs: the same move on a chord it leaves to the page.
   if ((e.metaKey || e.ctrlKey) && e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
     e.preventDefault();
-    A.stepFocus(e.key === "ArrowRight" ? 1 : -1);
+    A.deskStep?.(e.key === "ArrowRight" ? 1 : -1);
     return;
-  }
-  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.code === "Backslash" || e.key === "\\")) {
-    e.preventDefault();
-    A.openNextBeside();
   }
 }
 
@@ -156,8 +162,8 @@ export function Keys({ keys }: { keys: string }) {
 
 export function KeysSheet() {
   const { sheet, body, scrim, close } = useSheetMotion(() => ((A.sheet = null), A.changed()));
-  // D702: opened from 列表, the list's own keys come first: that is what ? is asking.
-  const groups = A.listMode ? [...KEYMAP].sort((a, b) => (a[0] === "keys.g.list" ? -1 : b[0] === "keys.g.list" ? 1 : 0)) : KEYMAP;
+  // D702: opened from All tasks, its own keys come first: that is what ? is asking.
+  const groups = A.route.name === "onhand" && A.route.full ? [...KEYMAP].sort((a, b) => (a[0] === "keys.g.list" ? -1 : b[0] === "keys.g.list" ? 1 : 0)) : KEYMAP;
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), close());
     addEventListener("keydown", k, true);

@@ -50,6 +50,7 @@ var zhPartners = Table{
 	"partners.added":             "%s 来了。",
 	"partners.switch":            "换到%s",
 	"partners.switch.asks":       "换到%s，有 %d 个待你处理",
+	"partners.switch.asks.one":   "换到%s，有 %d 个待你处理",
 	"partners.here":              "%s，正在聊",
 	"partners.new":               "%s，有新消息", // #407: the quiet dot, read aloud
 	"partners.you":               "你：%s",
@@ -59,6 +60,7 @@ var zhPartners = Table{
 	"partners.rail.hide":         "收起伙伴栏",
 	"partners.rail.show":         "显示伙伴栏",
 	"partners.back.asks":         "所有伙伴，别处有 %d 个待你处理",
+	"partners.back.asks.one":     "所有伙伴，别处有 %d 个待你处理",
 	// D536: what each partner thinks with: its own, else the default partner's.
 	"partners.thinks.title": "想事情用",
 	"partners.thinks.with":  "想事情用 %s",
@@ -183,6 +185,7 @@ var enPartners = Table{
 	"partners.added":             "%s is here.",
 	"partners.switch":            "Switch to %s",
 	"partners.switch.asks":       "Switch to %s, %d need you",
+	"partners.switch.asks.one":   "Switch to %s, %d needs you",
 	"partners.here":              "%s, talking now",
 	"partners.new":               "%s, new message",
 	"partners.you":               "You: %s",
@@ -192,6 +195,7 @@ var enPartners = Table{
 	"partners.rail.hide":         "Hide your partners",
 	"partners.rail.show":         "Show your partners",
 	"partners.back.asks":         "All your partners, %d need you elsewhere",
+	"partners.back.asks.one":     "All your partners, %d needs you elsewhere",
 	// D536: what each partner thinks with: its own, else the default partner's.
 	"partners.thinks.title":     "Thinks with",
 	"partners.thinks.with":      "Thinks with %s",

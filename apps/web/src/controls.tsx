@@ -48,10 +48,10 @@ export function Btn(p: { kind: "primary" | "secondary" | "text" | "accent"; size
 /** D262: a button of the shell's bar (a place's own action, the way to another place): the
  *  secondary clay at the small size, a drawn glyph before its word. here: the place shown, pressed
  *  into the bar (sunken, no ledge). icon: the glyph alone, its name the tooltip and the label. */
-export function NavBtn(p: { label: string; onClick: () => void; glyph?: ComponentChildren; here?: boolean; icon?: boolean; about?: string; cls?: string; short?: string }) {
+export function NavBtn(p: { label: string; onClick: () => void; glyph?: ComponentChildren; here?: boolean; icon?: boolean; about?: string; cls?: string; short?: string; /** D1152: something under way, said flat in the bar: a glyph and a word, no raised key. */ quiet?: boolean }) {
   return (
     <button
-      class={`btn secondary sm nav${p.here ? " is-here" : ""}${p.icon ? " icon" : ""}${p.cls ? ` ${p.cls}` : ""}`}
+      class={`btn ${p.quiet ? "text" : "secondary"} sm nav${p.here ? " is-here" : ""}${p.icon ? " icon" : ""}${p.cls ? ` ${p.cls}` : ""}`}
       onClick={() => !p.here && p.onClick()}
       aria-current={p.here ? "page" : undefined}
       aria-label={p.icon ? p.label : p.about}
@@ -1055,7 +1055,7 @@ export function Tag(p: { text: string; tone?: TagTone }) {
 export function ChipButton(p: { label: string; about?: string; on?: boolean; close?: boolean; /** It opens a menu: `on` is whether it is open. */ menu?: boolean; onClick: () => void }) {
   return (
     <button type="button" class={`chip-btn${p.on ? " on" : ""}${p.close ? " close" : ""}`} aria-label={p.about ? spoken(A.L, p.label, p.about) : p.label} aria-pressed={p.menu ? undefined : p.on} aria-haspopup={p.menu ? "menu" : undefined} aria-expanded={p.menu ? !!p.on : undefined} title={p.about} onClick={p.onClick}>
-      {p.label}
+      {p.close ? <span class="cw">{p.label}</span> : p.label}
       {p.close && (
         <svg class="chip-x" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M2 2l6 6M8 2 2 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -1614,7 +1614,7 @@ export function AskText({ text }: { text: string }) {
 /** D676: how long a finger rests on a row before it picks it (no hover on a phone). */
 export const HOLD_MS = 450;
 
-export function TableRow(p: { at: boolean; selected: boolean; label: string; row?: string; class?: string; onOpen: () => void; onPick?: (e: MouseEvent) => boolean; onHold?: () => void; onMenu?: (x: number, y: number) => void; children: ComponentChildren }) {
+export function TableRow(p: { at: boolean; selected: boolean; label: string; /** Its tooltip: what the row leaves out. */ tip?: string; row?: string; class?: string; onOpen: () => void; onPick?: (e: MouseEvent) => boolean; onHold?: () => void; onMenu?: (x: number, y: number) => void; children: ComponentChildren }) {
   // D676 (research/247 §5.4): a finger held on a row picks it, as ⌘-click does with a mouse;
   // the click that follows the hold is the hold's, never an open. A move cancels it (a scroll).
   const hold = useRef<{ timer?: ReturnType<typeof setTimeout>; x: number; y: number; fired: boolean }>({ x: 0, y: 0, fired: false });
@@ -1629,6 +1629,7 @@ export function TableRow(p: { at: boolean; selected: boolean; label: string; row
       tabIndex={-1}
       aria-selected={p.selected}
       aria-label={p.label}
+      title={p.tip}
       class={`table-row${p.at ? " at" : ""}${p.selected ? " sel" : ""}${p.class ? ` ${p.class}` : ""}`}
       onPointerDown={
         p.onHold
@@ -1889,6 +1890,25 @@ export function SidebarHead(p: { name: string; /** How many it holds, where the 
   );
 }
 
+/** D1154: one of the sidebar's fixed places (全部任务 / All tasks, Auto) over the person's own parts: the
+ *  row's shape with the place's own glyph for its mark and how many it holds at the right; the knob while
+ *  it is the one open. The Mac's `sidebarPlace`. */
+export function SidebarPlace(p: { id: string; name: string; n?: number; keys?: string; glyph: ComponentChildren; on: boolean; onOpen: () => void }) {
+  return (
+    <div class={`sb-row sb-place${p.on ? " on" : ""}`} data-place={p.id}>
+      <button type="button" class="sb-main" aria-current={p.on ? "page" : undefined} title={p.keys ? `${p.name} (${p.keys})` : p.name} onClick={p.onOpen}>
+        <span class="sb-mark">{p.glyph}</span>
+        <span class="sb-tx">
+          <span class="sb-l1">
+            <span class="sb-t">{p.name}</span>
+            {!!p.n && <span class="sb-r">{p.n}</span>}
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
 /** D1122: who carries the rows under it (你交代的, an Auto's name), inside 进行中: a quiet word on the
  *  titles' own edge, never a head of its own. The Mac's `sidebarSub`. */
 export const SidebarSub = ({ name }: { name: string }) => <p class="sb-sub">{name}</p>;
@@ -1909,13 +1929,13 @@ export function SidebarRow(p: {
   who?: ComponentChildren;
   second?: string;
   tone?: "needs" | "failed";
-  /** Its project, after the second line's words when they leave it room; never cut them for it. */
-  where?: string;
   on?: boolean;
   faded?: boolean;
   checked?: boolean;
   drop?: "ring" | "no" | "";
   dragging?: boolean;
+  /** Carried past the sidebar: its place here waits, faint. */
+  away?: boolean;
   label: string;
   onOpen: (e?: MouseEvent) => void;
   /** ⌘-click (Ctrl-click off a Mac) is the row's own (beside the opened task), not a new tab. */
@@ -1924,10 +1944,10 @@ export function SidebarRow(p: {
   onPointerDown?: (e: PointerEvent) => void;
   onKeyDown?: (e: KeyboardEvent) => void;
   more?: ComponentChildren;
-  /** The mark is its own button (a to-do's ring checks it). */
-  markAct?: { label: string; onClick: () => void };
+  /** The mark is its own button (a to-do's ring checks it, a pinned group's folds it). */
+  markAct?: { label: string; onClick: () => void; expanded?: boolean };
 }) {
-  const cls = `sb-row${p.markAct ? " acts" : ""}${p.on ? " on" : ""}${p.faded ? " faded" : ""}${p.checked ? " checked" : ""}${p.drop ? ` drop-${p.drop}` : ""}${p.dragging ? " dragging" : ""}${p.second ? " two" : ""}`;
+  const cls = `sb-row${p.markAct ? " acts" : ""}${p.on ? " on" : ""}${p.faded ? " faded" : ""}${p.checked ? " checked" : ""}${p.drop ? ` drop-${p.drop}` : ""}${p.dragging ? " dragging" : ""}${p.away ? " away" : ""}${p.second ? " two" : ""}`;
   const inner = (
     <>
       {!p.markAct && <span class="sb-mark">{p.mark}</span>}
@@ -1940,15 +1960,8 @@ export function SidebarRow(p: {
           {p.right && <span class="sb-r">{p.right}</span>}
         </span>
         {p.second && (
-          <span class={`sb-l2${p.tone ? ` ${p.tone}` : ""}${p.where ? " where" : ""}`} title={p.second}>
-            {p.where ? (
-              <>
-                <span class="sb-w">{p.second}</span>
-                <span class="sb-p">{p.where}</span>
-              </>
-            ) : (
-              p.second
-            )}
+          <span class={`sb-l2${p.tone ? ` ${p.tone}` : ""}`} title={p.second}>
+            {p.second}
           </span>
         )}
       </span>
@@ -1958,7 +1971,7 @@ export function SidebarRow(p: {
   return (
     <div class={cls} data-sb={p.id} onContextMenu={menu} onPointerDown={p.onPointerDown}>
       {p.markAct && (
-        <button type="button" class="sb-mark sb-check" aria-label={p.markAct.label} title={p.markAct.label} onClick={p.markAct.onClick}>
+        <button type="button" class="sb-mark sb-check" aria-label={p.markAct.label} aria-expanded={p.markAct.expanded} title={p.markAct.label} onClick={p.markAct.onClick}>
           {p.mark}
         </button>
       )}

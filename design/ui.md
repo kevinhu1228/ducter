@@ -329,22 +329,18 @@ the try pebbles were replaced, see above.) No ticking numbers; nothing moves on 
 own. Waiting is Ducter's sixth pose (on a bench, looking out) with a small cream bubble holding
 the clay thing awaited (PR, cloud, envelope, clock, file; `design/art/assets/alpha/wait_*`).
 
-**A task resting on its own wait (D279).** Its state in the head's meta line is when it comes
-back, **21:59 回来 / Back at 21:59**, in the waiting ink with the clock mark. Under the head, the
-**watch card**, under the head on the page's own left edge (D542; was the face's 96 in, D355): a 56 ring (a clay disc, its groove muted ink at 16%, 8 wide) whose arc in
-`--waiting-dot` fills clockwise from the last look (or the arming) to the next, redrawn each
-half minute, so it maps to time and nothing else; a bead at the arc's edge breathes once per
-`--t-breathe` (3.2 s, scale 1 → 1.3 on `--ease`; Mac `Breathe`), still under reduced motion;
-for a watch, no number inside: beside it when it looks next, **20 分钟后再看 / Next look in 20 min**
-(`--md` 700), the one number, then the rhythm apart (`--sm`, soft ink); a timer keeps how long is
-left inside (**45 分 / 45 min**, `--xs` 700) and its rhythm. Under them the looks as pebbles (7,
-gap 3, at most 12: filled `--waiting-dot` for each wake, hollow in muted ink at 50% for a look
-that found nothing yet), then **看了 24 次**, **上次 21:31** and **还没有新的**, each its own element.
-Then **现在就去看一次** (secondary, small) and **不用再去看了** (text, small); gaps 16. What it waits
-for is a thought bubble (40 × 36, its tail toward the head) on the face's top corner. When the wait comes true the card turns to the moment for
-2.6 s: the ring closes in `--done-dot`, pops on `--spring` over `--t-pop` (560 ms; Mac `Pop`), a
-tick draws in `--done-ink`, **等到了，接着做**; under reduced motion it is simply there. A
-deadline keeps its groove inside the card. Rows never breathe (D244).
+**A task resting on its own wait (D279; it says it once, D1157).** Its state in the head's meta line is when it comes
+back, **21:59 回来 / Back at 21:59**, in the waiting ink. Under the head, on the page's own left edge
+(D542), one block says the rest once. Line 1 (`--md` 700): what it waits for, **等 lina 评审 #2226**; on a
+page of its own whose bar has the task's name, that is the page's title instead, over the state. Line 2 (`--sm`, muted ink, tabular),
+each fact its own element: **20 分钟后再看 / Next look in 20 min**, **每 30 分钟看一次 / Looks every 30 min**,
+**上次 21:31 / Last at 21:31**, **还没有新的 / Nothing new yet** (or what the look found), and the day it gives
+up only when that is within a day; else that day and how many looks there were are its tooltip; a small chevron after the last opens how it
+checks. Then
+**现在就去看一次** (secondary, small) and **不用再去看了** (text, small); gaps 8. A wait on a time alone is line 1
+and the state. A usage limit (D297) is the same block with its own buttons. While it stands, the head's own line and the
+transcript's end line are left out: a wait is never said twice. When it comes true, **等到了，接着做** stands
+there in `--done-ink` for 2.6 s. No ring, no pebbles, no deadline track: they drew what the words say.
 
 **Keeping your place (D254).** The way back over the composer is a clay pebble, not a pill: the
 secondary button's clay (`--surface` fill, `--hi-secondary` inset highlight, `--rim`, `--seam-quiet`,
@@ -394,7 +390,7 @@ ms, bounce 0.08), across 300 ms (`--t-across`), hero 440 ms (`--t-hero` on `--ea
 | come back | the reverse | the page left slides off the trailing edge on top | the reverse |
 | the card you opened | On hand's row (held on hover or focus) grows into the task's head (`Match` + `Fly`), and the head goes back into it | the row's `.tmain` and the head share `hero` | the same |
 | one partner to the next (the list of partners, ⌥⌘1–8; D541, D787) | not a move in depth: the conversation is shown in place at once, where it was left (no fade, no rise); the knob glides (D517); the bar's face and name change where they stand; bar and composer stay | the same (from the list, the phone's row goes deeper as D513 has it) | the same |
-| one task to the next (rail, ⌘⇧], j/k; D343) | not a move in depth: nothing travels and no card flies; the task's column cross-fades in place on 140 ms ease-out (`Nav.Switch`), the head's words changing where they stand; bar and rail stay; reduced motion: at once | the page cross-fades in place (`--t-switch` 140 ms, ease-out) | the same |
+| one task to the next (rail, ⌘⇧], j/k; D343) | not a move in depth: nothing travels and no card flies; the task's column cross-fades in place on 140 ms ease-out (`Nav.Switch`), the head's words changing where they stand; bar and rail stay; reduced motion: at once | the new page fades in place (`--t-switch` 140 ms, ease-out), never a view transition, so the next tab or row pressed at once still opens (D1154) | the same, and so between All tasks and a task at the whole screen |
 | a column opened beside the focused one (D685, D677 (2)) | the new column slides in from 22 pt right and fades, 220 ms ease-out; instant under reduced motion; the columns left stay still | the same | the same |
 | a place beside another | page 14 toward its mark; the knob (its own piece under the marks) slides there | — | the knob goes to Devices or Settings while their sheet is over the board |
 | the bar | held still against its page (a pose turned back); its words cross-fade | named `bar`: stays, cross-fades | — (two bars) |
@@ -597,6 +593,7 @@ A new control is added to the set (and to this table) before it is used.
 | A secondary button at work (更新中… / Updating… while what it started runs; D552): its clay on its ledge, the shared spinner before its words in the soft ink, no hover, no press, no tap | `busyButton` (`components.go`) | `Btn` with `busy` |
 | A tap that sends an action: its own id, the pressed control busy in that frame, its item's siblings held, a second tap ignored, released by that id's outcome, the item leaving, one line of why, or 15 s with a gentle line (D715, tapnow). Every action frame is built here; the guard fails a view that builds one itself | `actions.go`: `actTask`, `actKeep`, `actHandoff`, `actOngoing`, `actWaiter`, `actUntil`, `actRoutine`, `actTaskButton`, `actKeepButton`, `actHandoffButton`, `actTaskDanger`, `actKeepDanger`, `actLine` | `Acts` (`acts.ts`) through `A.keepAction` / `A.releaseItem` / `A.takeHandoff` / `A.withdrawHandoff` / `A.ongoingAction` / `A.continueTask` and the existing action methods; `Btn` with `busy` |
 | A bar button: a place's own action, the way to another place, Update (D262) | `navButton` (`components.go`), `placeNav`, `newTaskButton` (`chrome.go`) | `NavBtn` |
+| Something under way said in the bar (an update running, D1152): its glyph and a word, flat and muted; a press opens where it is told whole | `barFact` (`components.go`) | the bar's own quiet fact |
 | Quiet text button and link (检查更新, 看日志) | `quietButton`, `quietLink` (`quiet.go`) | `Btn` kind `text` |
 | A button that opens a page elsewhere in a new tab (打开 Cloudflare, the sign-in link of 从外面连; D228; as a quiet text link with its chevron, 打开 BotFather, D283) | `button` then `openLink` (`abilities.go`); `quietLink` then `openLink` | `LinkBtn` (kind `text` for the quiet link) |
 | A page named in running words that must wrap inside its column (a source under 怎么知道的, D482) | `wrapLink` (`finds.go`): underlined words, a link to the reader; D611: `TextLink` with `onClick` is the same look for a place in the app | `TextLink` |
@@ -642,11 +639,13 @@ A new control is added to the set (and to this table) before it is used.
 | A group's name that folds it, with its count (By project; D244) | `foldHead` (`shared.go`) | the folding `Section` in `onhand.tsx` |
 | A find field's look that opens a find living elsewhere (the sidebar's 找什么都行 opens Find anything; D966): findBox's sunken track, drawn lens and 40 height, the words in the placeholder ink, its key drawn at the right | `findOpener` (`components.go`) | `FindOpener` |
 | The sidebar's part head (D966): a 12-point chevron that folds the part (kept on the home), the part's name in the small 700 muted type that narrows the board when it is a group's or a project's, its right-click menu (置顶, + 待办, 重命名, 取消分组); its count beside the name where the number is the point (进行中, D1122) | `sidebarHead` (`sidebar.go`) | `SidebarHead` |
+| A place at the head of the sidebar (D1154): 全部任务 / All tasks, Auto: the sidebar row's shape and measure with the place's own glyph for its mark and how many it holds at the right; no ⋯, no drag | `sidebarPlace` (`sidebar.go`) | `SidebarPlace` |
 | The sidebar's row (D966): its state mark drawn on the ground with no tile (flag, pebble, ring, tick, cross; a dashed ring for a to-do that checks it; the Auto's lantern), one line of title cut with …, the right-hand words never cut; a second line only for what asks (the needs-you ink) or why it stopped, and in 进行中 where it stands, with its project at the right under the time where there is room (D1122); the knob for the open one; drags to reorder, onto a row to group, onto 置顶 to pin; its ⋯, in the time's place on the right text edge under the pointer (D1122), and right-click menu | `sidebarRow` (`sidebar.go`) | `SidebarRow` |
 | Who carries the rows under it, in 进行中 (你交代的, an Auto's name; D1122): the quiet small type on the titles' own edge, not pressed | `sidebarSub` (`inprogress.go`) | `SidebarSub` |
 | A pinned mini app's row in the sidebar (D1109): the sidebar row's shape with the app's clay (20) for its mark, its name, its own line under it in the quiet small type; at most four, above the tasks | `sidebarAppRow` (`sidebar.go`) | `SidebarApps` (`apps-shelf.tsx`) |
-| The way of looking at Tasks (概览 列表 专注, D1121): the segmented choice, in one place in every view: in the bar's trail at the whole screen (28 tall on the Mac, 36 on the web, in the bar's sunken track), a row of three 44-point parts under a phone's bar, outside the scroll | `barLooks` (`focus.go`) over `choices` | `Looks`, `LooksRow` (`focus.tsx`) over `Seg`, `.looks-row` |
-| Focus's tabs (D1092): a 56 row over a column, each tab its task's state mark and short name on the ground, 36 tall (44 on a phone), the chosen one raised on the knob with its ⋯; the rest shorten to 92 before the row scrolls; ＋ after them; a carried tab shows a 3-point accent bar where it lands | `workTab` (`components.go`), its row `focusTabs` | `Tabs`, `Tab` (`focus.tsx`), `.ftab` |
+| How 全部任务 / All tasks is arranged (D1154): 按状态 按项目 as the segmented choice, then 紧凑 as a chip, in the bar after the crumb, from eight tasks or once chosen. The web still has D1121's 概览 列表 专注 | `arrangeBar` (`onhand.go`) over `choices` and `chipButton` | `Looks`, `LooksRow` (`focus.tsx`) over `Seg`, `.looks-row` |
+| A fixed place in the sidebar (D1154: 全部任务, Auto): the sidebar row's shape, the place's own glyph for its mark, how many it holds at the right, the knob while it is open | `sidebarPlace` (`sidebar.go`) | not yet |
+| A group's tabs (D1092, D1154): a 56 row over a column, each tab its task's state mark and short name on the ground, 36 tall (44 on a phone), the chosen one raised on the knob with its ⋯; the project after the name where the tabs' tasks are in different ones; the rest shorten to 92 before the row scrolls; ＋ after them; a carried tab shows a 3-point accent bar where it lands | `workTab` (`components.go`), its row `deskTabs` (`desk.go`) | `Tabs`, `Tab` (`focus.tsx`), `.ftab` |
 | Back to the list | the chrome's crumb | `BackRow` |
 | A system notice above the composer (the app speaking: a long outage of the link to the home, D532; see "Notices") | `notice`, `aboveComposer` (`components.go`) | `Notice` |
 | A group's add row: a drawn ＋ in the tile column, title, one line (D273); under an agent's own rows, on the agent row's geometry (no side inset, the ＋ centred on the coin's 36 column, the title on the agent's name; D820, another account); in Accounts' source tiles, the ＋ fills the tile column and the words sit on the group's text edge (`addRowEdge`, D847) | `addRow`, `agentAddRow`, `addRowEdge`, all by `addRowIn` (`settings_rows.go`) | `AddRow`, `AddRow flush` |
@@ -705,8 +704,8 @@ A new control is added to the set (and to this table) before it is used.
 | A quiet chip that is itself a small button (D685, D677 (2): 「旁边还有 1 个」 over the folded columns): a sunken clay pill 30 tall in the muted ink, the surface and its knob when open; never a grey button, and never louder than the one clay verb beside it; D722: with a small drawn × after its words when the whole pill is one act that leaves a mode (the subject lens's chip), the × its affordance, never a second target | `chipButton`, `chipButtonClose` (`components.go`) | `ChipButton` |
 | **What goes out on a Go** (D1134): under a write card's question, above its buttons, one `Surface` box: who and what about, each a muted label and its value at `SM` 600, a `LineSoft` hairline, then the words whole at `SM`, selectable, never shortened | `goesOutBox` (`goes_out.go`) | `GoesOutBox` (`controls.tsx`) |
 | **The backstory line and its timeline** (D722, 前因后果 / How we got here): above a needs-you card's question, one quiet line at `XS` 600 in the muted ink — the person's own words that started the subject, with when, and how many steps since as its own element with the drawn chevron; the whole line is one press that opens the timeline in place. The timeline: a `LineSoft` hairline, then each step its own element, never dot-joined (D291) — a caption (who and when, `XS` 500 muted, tabular figures; the person, the partner by name, or the task by its short title, never 它 / it) and its words (`SM` 400 in the body ink, up to three lines, cut at a word's end); a step with a place in the conversation is one press (hover warms within the ground, D529) that goes there and is found; a report step is a line. The middle of a long subject is its own quiet text button (「中间还有 n 步」), opening the rest in place; the foot is 「只看这事 / Only this subject」 (the lens) where the surface is the conversation. Never a box, a tinted panel or a bar down the side (D441); the question stays the loudest thing on the card | `backstoryLine`, `backstoryStep` (`components.go`), `backstory` (`backstory.go`) | `BackstoryLine`, `BackstoryStep` (`controls.tsx`), `AskBackstory` (`views.tsx`) |
-| A column's title as the way to focus it (D685, D677 (2)): one line of the display ink, cut where the column ends, the whole title in its tooltip and spoken name | `titleButton` (`components.go`) | the column head's title button (`task-cols.tsx`) |
-| One folded column, opened as a tab at this width (D685, D677 (2)): a small pill in the muted ink, the focused one on the surface and its knob | `columnTab` (`components.go`) | the tabs row (`task-cols.tsx`) |
+| A column's title as the way to focus it (D685, D677 (2)): one line of the display ink, cut where the column ends, the whole title in its tooltip and spoken name | gone (D1154) | the column head's title button (`task-cols.tsx`) |
+| One folded column, opened as a tab at this width (D685, D677 (2)): a small pill in the muted ink, the focused one on the surface and its knob | gone (D1154) | the tabs row (`task-cols.tsx`) |
 | A slim clay pill on the reading measure, a 24 mark then its facts (the lead in ink, one in the needs ink, the rest muted), the whole one action (D544: a task in rounds' line under the bar: 看守中, 1 个在等你, 下一轮 18:49, 第 302 轮) | `factPill` (`shared.go`) | `FactPill` |
 | A small sunken chip on the right, a partner's stone then a few words, one action when it names a partner (show them): who passed the person's words on (D486), who has them now (D972) | `partnerChip` (`shared.go`) | `PassedFrom`, `PassedTo` (`partners.tsx`) |
 | A list's time column (a Keep's rounds; D519): one line, tabular figures, one width (`--time-col` 76, Mac `timeColW`); today its clock, else its day (`colTime` / `i18n.ColTime`) | `timeCol` (`composer.go`) | `TimeCol` |
@@ -927,12 +926,12 @@ and `TestEveryWindowRemembersItsPlace` (apps/desktop), `TestDialogsCloseWithCmdW
 - The standard menu bar, in order: the app menu (About, Check for Updates, Settings… ⌘,, Services,
   Hide ⌘H, Hide Others ⌥⌘H, Show All, Quit ⌘Q); File (New Task… ⌘N, Open Task… ⌘O, Find Anything…
   ⌘K, Edit This App… ⌘L in a small app's window (D603), Close Window ⌘W); Edit (Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete, Select
-  All, Find › ⌘F ⌘G ⇧⌘G (in Settings, ⌘F is 找设置 / Find a setting, D663), Speech); View (Back ⌘[, Forward ⌘], the places ⌘1–⌘5, Actual Size ⌘0,
+  All, Find › ⌘F ⌘G ⇧⌘G (in Settings, ⌘F is 找设置 / Find a setting, D663), Speech); View (Back ⌘[, Forward ⌘], the places ⌘1–⌘5 (⌘2 is All Tasks), Open Side by Side ⌘\ (D1154), Actual Size ⌘0,
   Zoom In ⌘=, Zoom Out ⌘−, Enter Full Screen ⌃⌘F); Window (macOS's, with the window list); Help
   (macOS's search, Ducter Docs, Keyboard Shortcuts ⌘/). Menu words are macOS's own in each language
   (文件, 编辑, 显示, 窗口, 帮助; Title Case in English). A key lives on one item only.
 - ⌘W closes what is in front: the sheet or viewer on top (one per press), then Settings (back to
-  where the person was), then the window (hidden; Ducter keeps working). Every dialog is built with
+  where the person was), then the opened task (one step back, D1154), then the window (hidden; Ducter keeps working). Every dialog is built with
   `dialogBase`, never `ui.DialogBase` directly.
 - Esc closes the top sheet, popover or menu, one per press; then a subject lens (D722), before it goes up a level.
 - ⌘[ ⌘], a two-finger swipe and a mouse's side buttons go back and forward through places seen.
@@ -1027,7 +1026,7 @@ v1 has five places, and every one is reachable from the menu bar, a shortcut and
 | Place | Reach it | What it is for |
 |---|---|---|
 | 对话 / Conversation | ⌘1, Esc from any other place | Home: talk, decide, see results |
-| 任务 / Tasks | ⌘2, 任务 at the end of every bar (D262) | Every task and what waits for you |
+| 任务 / Tasks | ⌘2 (全部任务 / All tasks on the Mac, D1154), 任务 at the end of every bar (D262) | Every task and what waits for you |
 | 设备 / Devices | ⌘3, 设备 (the clay device) at the end of every bar | The setup surface: devices, what they can do, AI accounts (sign in, install, sign out on this Mac), Connect a phone or computer |
 | 伙伴 / Partner | ⌘4, the partner's own face and name | Settings' first tab (D150), below |
 | 设置 / Settings | ⌘, Settings… in the app menu and the menu bar extra, and **设置** at the end of every bar (D262) | One place for everything you can set (D150), below; an update waiting is **更新** in every bar |
@@ -1516,6 +1515,7 @@ it slides up once and goes with either button. Simulator shot: `.shots/d200/`.
 | Auto and Neo-Corp | `design/neo-corp-auto.html` (open from the repo; a deck: → / Space / click for the next slide, ← back, D for details; `#why` … `#route` or `?s=wake` opens one slide, `?bare=1` for an iframe; shots in `.shots/neo-corp-auto/`) | the problem and what an Auto is (a PR review before and after), the auto/1 `SKILL.md`, the one rule, the wake ladder, the four levels with the 2026-12-08 runs, where it lives (a skill in Mem or a file in a repository), people and agents over Bridge and Mem, four real Autos, routing; zh/en, light/dark, every number in its `FACTS` block | design page for the 2026-12 talk; statuses per section |
 | Answered as you said | `design/stand-in.html` (open from the repo, or https://ducter.ai/talks/stand-in; a deck with the same keys as neo-corp-auto.html; `#wait` … `#close`; shots in `.shots/standin-deck/`) | 按你说过的答 for an audience: a run waiting on what you already said, the cost of the interruption, the answered card that quotes you, the three fears each with one proof (the never-list, labels and take-back, the ladder per kind), where it knows you from, the read-only agent, the honest status; zh/en, light/dark, every number in its `FACTS` block | design page for the 2026-12-11 talk; statuses per slide |
 | Phone web (built) | `.shots/phone-*.png` (390×844, zh/en, light/dark) | the real `apps/web` client: conversation, decisions, On hand, opened task, pairing, notifications | built, pending review |
+| Tasks as one place (D1154) | `design/prototypes/one-place.html` (open from the repo; `#all`, `#one`; shots in `.shots/one-place/`) | the constant sidebar, All tasks by state or project, a group's columns and tabs, a second task put beside the first, the phone; drag, ⌘-click, ⌘\\, ⌃1…⌃9 work | v1, author review pending |
 | 专注 / Focus (D1092) | https://claude.ai/artifact/RQcaMdamM2JGMJDSTJxaFe | a pinned group as three columns (light, zh), two columns (dark, en), the phone, the first pin | v1, author review pending |
 
 ### Screenshots of the built clients (2026-11-09)

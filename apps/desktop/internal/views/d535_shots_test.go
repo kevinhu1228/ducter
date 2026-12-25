@@ -147,7 +147,7 @@ func TestD535Shots(t *testing.T) {
 		settle()
 		shoot("keep", w)
 		header("keep", w)
-		if w >= railFrom {
+		if w >= sbFrom {
 			crop(fmt.Sprintf("mac-keep-col-2x-%d-%s-%s.png", w, lang, paper), image.Rect(0, ChromeH-8, 300, ChromeH+260))
 		}
 		// 4. Away and back: On hand's overview (before: the page left open).

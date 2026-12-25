@@ -1,7 +1,7 @@
 package views
 
 // D1137: the left always says what is open on the right: one row raised, the opened task always with a
-// row, and a press in 专注 never leaves it. The web's sidebar-model-d966.test.ts reads the same rules.
+// row. The web's sidebar-model-d966.test.ts reads the same rules.
 
 import (
 	"image/png"
@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
-	"github.com/egoist/mygo/ui"
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
@@ -29,23 +27,28 @@ func sbKeys(parts []sbPart, part string) (out []string) {
 
 func TestOpenedTaskHasTheRaisedRow(t *testing.T) {
 	app, _ := focusApp(t, i18n.EN)
-	app.setLook(lookOverview)
+	app.Route = RouteOnHand
 	now := func() ([]sbPart, string) { p := app.sidebarParts(app.S.Board()); return p, app.sbRaisedIn(p) }
 
 	// What was pressed last is not what is open.
 	app.oh.focus = "group:post"
-	if _, r := now(); r != "" {
-		t.Errorf("nothing is open, %q is raised", r)
+	if _, r := now(); r != sbAll { // D1154: All tasks is, and its row says so
+		t.Errorf("All tasks is open, %q is raised", r)
 	}
 	app.OpenTask("f1")
 	if _, r := now(); r != "task:f1" {
 		t.Errorf("f1 is open, %q is raised", r)
 	}
-	// In a pinned group: the group's one row stands for it.
+	// In a pinned group: its own row under the group's; folded, the group's (D1154).
 	app.OpenTask("t3")
-	if p, r := now(); r != "group:talk" || slices.Contains(sbKeys(p, ""), "task:t3") {
+	if p, r := now(); r != "sub:task:t3" || slices.Contains(sbKeys(p, ""), "task:t3") {
 		t.Errorf("t3 is open, %q is raised", r)
 	}
+	app.S.OnHand.Sidebar.Folded = []string{"group:talk"}
+	if _, r := now(); r != "group:talk" {
+		t.Errorf("t3 is open in a folded group, %q is raised", r)
+	}
+	app.S.OnHand.Sidebar.Folded = nil
 	// Its PR stands under another row: open, it still has a row of its own.
 	x := app.S.Task("f1")
 	app.S.OnHand.Sidebar.Pins = app.S.OnHand.Sidebar.Pins[:2]
@@ -60,36 +63,6 @@ func TestOpenedTaskHasTheRaisedRow(t *testing.T) {
 	}
 }
 
-func TestFocusStaysInFocus(t *testing.T) {
-	app, _ := focusApp(t, i18n.EN)
-	oh := app.S.OnHand
-	oh.Groups = append(oh.Groups, protocol.TaskGroup{ID: "none", Name: "Launch", By: "you", Persona: "default"})
-	oh.Sidebar.Pins = append(oh.Sidebar.Pins, protocol.SidebarRef{Kind: "group", ID: "none"}, protocol.SidebarRef{Kind: "task", ID: "t1"})
-	app.setLook(lookFocus)
-	tt := ui.NewTesterWith(app.View, 1400, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
-	sbSettle(tt)
-	parts := app.focusParts(app.sidebarParts(app.S.Board()), app.deskNow())
-	if slices.Contains(sbKeys(parts, ""), "group:none") {
-		t.Error("a group with nothing in it stands in Focus, and would open the board")
-	}
-	for _, r := range parts[0].rows {
-		app.sbOpen(nil, r)
-		if app.deskNow() == nil {
-			t.Fatalf("%s left Focus", r.rowKey())
-		}
-		p := app.focusParts(app.sidebarParts(app.S.Board()), app.deskNow())
-		n := 0
-		for _, k := range sbKeys(p, "") {
-			if k == app.sbRaisedIn(p) {
-				n++
-			}
-		}
-		if n != 1 {
-			t.Errorf("%s open: %d rows raised", r.rowKey(), n)
-		}
-	}
-}
-
 // DUCTER_ROW_SHOTS=<dir> go test ./internal/views -run OpenRowShots
 func TestOpenRowShots(t *testing.T) {
 	dir := os.Getenv("DUCTER_ROW_SHOTS")
@@ -99,10 +72,9 @@ func TestOpenRowShots(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZH} {
 		for _, dark := range []bool{false, true} {
 			for _, w := range []int{1000, 1400} {
-				for _, s := range []string{"own", "group", "off", "folded", "focus"} {
+				for _, s := range []string{"own", "group", "off", "folded", "all"} {
 					app, _ := focusApp(t, lang)
 					app.S.Welcomed = true
-					app.setLook(lookOverview)
 					app.oh.focus = "group:post" // pressed before
 					switch s {
 					case "own":
@@ -116,8 +88,8 @@ func TestOpenRowShots(t *testing.T) {
 						if s == "folded" {
 							app.S.OnHand.Sidebar.Folded = []string{"recent"}
 						}
-					case "focus":
-						app.setLook(lookFocus)
+					case "all":
+						app.Route = RouteOnHand
 					}
 					tt := focusTester(app, w)
 					tt.SetScale(2)

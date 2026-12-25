@@ -56,7 +56,7 @@ func TestD545RailToggle(t *testing.T) {
 			t.Fatalf("%s: thin: mode %q, width %v", lang, app.Local.RailMode(), app.partnerRailW())
 		}
 		for _, p := range app.S.Partners {
-			if _, ok := tt.Find(L.T("partners.switch.asks", p.Name, 1)); !ok && p.ID != "default" {
+			if _, ok := tt.Find(L.T("partners.switch.asks.one", p.Name, 1)); !ok && p.ID != "default" {
 				if _, ok := tt.Find(L.T("partners.switch", p.Name)); !ok {
 					t.Errorf("%s thin: no row for %s", lang, p.Name)
 				}
@@ -80,10 +80,10 @@ func TestD545RailToggle(t *testing.T) {
 		if others == 0 {
 			t.Fatalf("%s: the fixture has nothing waiting in the others", lang)
 		}
-		if _, ok := tt.Find(L.T("partners.back.asks", others)); !ok {
+		if _, ok := tt.Find(L.T(oneKey("partners.back.asks", others), others)); !ok {
 			t.Fatalf("%s hidden: no way back with what waits (%d): %q", lang, others, tt.Texts())
 		}
-		tt.Click(L.T("partners.back.asks", others))
+		tt.Click(L.T(oneKey("partners.back.asks", others), others))
 		d513Frames(tt)
 		if app.Local.RailMode() != "" || !app.partnerRailShown() {
 			t.Fatalf("%s: the faces didn't bring the list back: %q", lang, app.Local.RailMode())

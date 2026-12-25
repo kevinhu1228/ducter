@@ -85,7 +85,7 @@ func authorTasks(t *testing.T, w int, dark bool) (*App, *ui.Tester) {
 	}
 }
 
-// D966 (a): beside an opened task an hourly Auto is one row, never its 22 rounds.
+// D966 (a): beside an opened task none of an hourly Auto's 22 rounds is a row.
 func TestRailFoldsAutoRounds(t *testing.T) {
 	app, tt := authorTasks(t, 1400, false)
 	app.OpenTask("s1")
@@ -96,8 +96,8 @@ func TestRailFoldsAutoRounds(t *testing.T) {
 	if hasTextLike(tt.Texts(), "日 10:51") || hasTextLike(tt.Texts(), "日 09:51") {
 		t.Fatalf("a round of the Auto is a rail row: %q", tt.Texts())
 	}
-	if !hasText(tt, "nowledge-co 自动 PR 评审") {
-		t.Fatalf("the Auto has no row in the rail: %q", tt.Texts())
+	if !hasText(tt, "Auto") { // D1154: the Autos stand behind one row
+		t.Fatalf("no Auto in the rail: %q", tt.Texts())
 	}
 	for _, id := range app.railOrder() {
 		if len(id) == 3 && id[0] == 'r' {

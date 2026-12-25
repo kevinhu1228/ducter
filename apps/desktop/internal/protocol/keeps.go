@@ -213,6 +213,15 @@ type KeepSheet struct {
 	Bell    *KeepBell `json:"bell,omitempty"`
 	Since   string    `json:"since"`
 	EndedAt string    `json:"endedAt,omitempty"`
+	// D1153: "standing", an Auto; "following", one task that comes back in rounds until its one
+	// thing is done, never counted as an Auto. "" (an older home): an Auto, as before.
+	Duty string `json:"duty,omitempty"`
+	// Purpose is what an Auto is for; Brought what it last brought, a sentence with when; Asking its
+	// one open question; FailedAt when its newest round didn't work.
+	Purpose  string    `json:"purpose,omitempty"`
+	Brought  *KeepLine `json:"brought,omitempty"`
+	Asking   string    `json:"asking,omitempty"`
+	FailedAt string    `json:"failedAt,omitempty"`
 }
 
 // KeepWhere is where a Keep's rounds run and who does them.

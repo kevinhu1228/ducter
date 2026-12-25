@@ -64,7 +64,7 @@ describe("taking the whole screen", () => {
   test("nothing at the whole screen lies across a book fold", () => {
     // D252: D184 (5)'s lanes went with D216, and their book rules with them.
     expect(css).not.toContain(".full.book .lanes");
-    expect(css).toContain(".full.book .with-rail {\n  grid-template-columns: var(--fold-a) minmax(0, 1fr);");
+    expect(css).toContain(".full.book .sb-board {\n  grid-template-columns: var(--fold-a) minmax(0, 1fr);");
     // The side pane and the whole-screen page are one shape that grows and shrinks.
     expect(css).toMatch(/\.full \{[^}]*view-transition-name: level;/);
     expect(css).toMatch(/\.pane\.side \{\s*view-transition-name: level;/);

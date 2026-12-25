@@ -77,15 +77,15 @@ describe("a task in rounds keeps who it is (D544)", () => {
 });
 
 describe("On hand beside the conversation on one grid (D544)", () => {
-  test("Find on the left edge at the pane's width; the brief as the phone's grid; the lead at lg", () => {
-    expect(css).toMatch(/\.room-side \.strip-row \.find \{\n  flex: 1 1 100%;/);
-    expect(css).toMatch(/\.room-side \.oh-head\.oh-brief \{\n  display: grid;\n  grid-template-columns: 56px minmax\(0, 1fr\);/);
-    expect(css).toMatch(/\.room-side \.oh-head\.oh-brief \.oh-say \{\n  font-size: var\(--lg\);/);
+  test("Find takes the row's room beside the tools; the lead at lg, the partner before it", () => {
+    expect(css).toMatch(/\.room-phone \.strip-row \.find,\n\.room-side \.strip-row \.find \{ flex: 1 1 140px;/);
+    // D1154: the partner stands before the sentence, as on the Mac.
+    expect(readFileSync(join(import.meta.dir, "../src/onhand.tsx"), "utf8")).toMatch(/class="oh-face"[\s\S]{0,400}class="oh-say/);
+    expect(css).toMatch(/\.room-phone \.oh-say,\n\.room-side \.oh-say \{ font-size: var\(--lg\);/);
   });
-  test("a section's name and an ask on the rows' inner edge (16); a row's mark on its title's first line", () => {
-    expect(css).toMatch(/\.onhand-list\.room-side \.tsec h2,\n\.onhand-list\.room-phone \.tsec h2 \{\n  padding-left: 16px;/);
+  test("a section's name on the sheet's edge (D1152); an ask on the rows' inner edge (16)", () => {
+    expect(css).not.toMatch(/\.tsec h2[^{]*\{[^}]*padding-left/);
     expect(css).toMatch(/\.onhand-list\.room-side \.decision \{\n  padding-left: 16px;\n  padding-right: 16px;/);
-    expect(css).toMatch(/\.onhand-list\.room-side \.ocard \.omark,\n\.onhand-list\.room-phone \.ocard \.omark \{\n  align-self: start;/);
   });
   test("a bar too narrow for the trail says only the way up, the places one step away", () => {
     expect(css).toMatch(/@container bar \(max-width: 720px\) \{\n  \.top\.crumbs \.trail \{\n    display: none;\n  \}\n  \.top\.crumbs \.crumb-up \{\n    display: flex;/);

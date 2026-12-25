@@ -107,16 +107,16 @@ func bigBoard(lang i18n.Lang, now time.Time) ([]protocol.TaskCard, []protocol.Wa
 	c = card("t_movers", w("比较三家搬家公司的报价", "Compare three movers' quotes"), "", none, protocol.Done, -90*time.Minute, -2*time.Minute)
 	report(c, "done", w("日通最便宜，¥86,000，含打包；另外两家贵两到三成。", "Nippon Express is cheapest at ¥86,000 with packing; the other two are 20–30% more."))
 	seen := []string{}
-	for i, s := range []struct{ z, e, proj, sum string }{
-		{"修 iOS 上新建任务里冒出来的 emoji", "Fix the emoji showing in New task on iOS", "ducter", "换成了画出来的符号，iOS 模拟器上看过。"},
-		{"D211：手机上画不出来的符号一律不用", "D211: no symbol the phone can't draw as text", "ducter", "加了符号检查，CI 里会跑；改了 14 处文字。"},
-		{"README 的中文版", "A Chinese README", "mem", "README.zh-CN.md 写好了，和英文版一节一节对上。"},
-		{"把 tokio 升到 1.42", "Upgrade tokio to 1.42", "hawdb", "升好了，测试全过。"},
-		{"把 10 月的发票整理成表", "Put October's receipts in a spreadsheet", "", "23 张发票整理进了 2026-10.xlsx，合计 ¥48,320。"},
-		{"Android 构建在 CI 上挂了", "The Android build fails on CI", "ducter", "CI 的机器上没有 Android SDK。"},
-		{"整理 mem 的 issue #312", "Triage mem issue #312", "mem", "#312 是重复的，关掉了。"},
-		{"整理 hawdb 的 issue #318", "Triage hawdb issue #318", "hawdb", "补了复现步骤，标了 bug。"},
-		{"给 Ducter 官网加 Fold 截图", "Add the Fold shots to the Ducter site", "ducter", "首页第三屏换成了 Fold 的截图。"},
+	for i, s := range []struct{ z, e, proj, sum, said string }{
+		{"修 iOS 上新建任务里冒出来的 emoji", "Fix the emoji showing in New task on iOS", "ducter", "换成了画出来的符号，iOS 模拟器上看过。", "The symbols are drawn now; seen in the iOS simulator."},
+		{"D211：手机上画不出来的符号一律不用", "D211: no symbol the phone can't draw as text", "ducter", "加了符号检查，CI 里会跑；改了 14 处文字。", "CI checks symbols now; 14 lines of copy changed."},
+		{"README 的中文版", "A Chinese README", "mem", "README.zh-CN.md 写好了，和英文版一节一节对上。", "README.zh-CN.md is written and matches the English section by section."},
+		{"把 tokio 升到 1.42", "Upgrade tokio to 1.42", "hawdb", "升好了，测试全过。", "Upgraded; every test passes."},
+		{"把 10 月的发票整理成表", "Put October's receipts in a spreadsheet", "", "23 张发票整理进了 2026-10.xlsx，合计 ¥48,320。", "23 receipts are in 2026-10.xlsx, ¥48,320 in all."},
+		{"Android 构建在 CI 上挂了", "The Android build fails on CI", "ducter", "CI 的机器上没有 Android SDK。", "The CI machine has no Android SDK."},
+		{"整理 mem 的 issue #312", "Triage mem issue #312", "mem", "#312 是重复的，关掉了。", "#312 is a duplicate; closed."},
+		{"整理 hawdb 的 issue #318", "Triage hawdb issue #318", "hawdb", "补了复现步骤，标了 bug。", "Added the steps to reproduce and labelled it a bug."},
+		{"给 Ducter 官网加 Fold 截图", "Add the Fold shots to the Ducter site", "ducter", "首页第三屏换成了 Fold 的截图。", "The home page's third screen shows the Fold now."},
 	} {
 		id := fmt.Sprintf("t_seen%d", i)
 		p := none
@@ -128,7 +128,7 @@ func bigBoard(lang i18n.Lang, now time.Time) ([]protocol.TaskCard, []protocol.Wa
 			att = protocol.Failed
 		}
 		c = card(id, w(s.z, s.e), s.proj, p, att, -time.Duration(6+i)*time.Hour, -time.Duration(4+i)*time.Hour)
-		report(c, "done", w(s.sum, s.e+": done."))
+		report(c, string(att), w(s.sum, s.said))
 		if s.proj != "" {
 			diff(c, 10+i*17, i*3)
 			if i%3 == 0 {

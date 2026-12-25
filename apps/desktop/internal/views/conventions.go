@@ -90,6 +90,9 @@ func (a *App) CloseWindowAsked() (closeWindow bool) {
 		return false
 	}
 	switch a.Route {
+	case RouteTask:
+		a.Up() // D1154: an opened task is what is in front; the step after it closes the window
+		return false
 	case RouteSettings, RoutePartner, RouteDevices:
 		if !a.Back() {
 			a.Route = RouteConversation
