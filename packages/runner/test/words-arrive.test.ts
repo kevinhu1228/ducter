@@ -2035,3 +2035,277 @@ test("the note that it may have had them is said only when it may: never after a
   expect(owedFrom([accepted, e(2, { unsent: [1] })]).owed[0]!.maybe).toBe(false);
   expect(owedFrom([accepted, e(2, { unsent: [1] }), e(3, { open: { ms: 1 } })]).owed[0]!.maybe).toBe(true);
 });
+
+// ---------- D1161 (design/hand-to-ducter.md, "The other way"): two writers on one session, never ----------
+
+describe("a task's session lent to the person's terminal", () => {
+  let on = false;
+  const lend = () => {
+    on = true;
+    core.lent = (id) => on && id === ID;
+  };
+  /** It is back: what waited is said. */
+  const back = (r: ReturnType<typeof createRunner>) => ((on = false), r.goOn!(ID));
+  beforeEach(() => void (on = false));
+  const until = async (ok: () => Promise<boolean>, what: string) => {
+    for (let i = 0; !(await ok()); i++) {
+      if (i > 400) throw new Error(`never: ${what}`);
+      await Bun.sleep(5);
+    }
+  };
+  /** At rest, let go of, the person has it. */
+  async function lentOne(a: Agent, o: object = {}) {
+    const r = await open(a, o);
+    await rest(a);
+    lend();
+    expect(await r.letGo!(ID)).toEqual({ ok: true });
+    expect(a.last.state).toBe("ended");
+    expect(core.tasks.get(ID)?.residency).toBe("parked");
+    return r;
+  }
+
+  test("let go of only once nothing of it runs: not in a turn, not with background work, not while it opens", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    lend();
+    expect(await r.letGo!(ID)).toEqual({ ok: false, why: "turn" });
+    a.last.emit({ role: "system", raw: { kind: "background", background: { id: "b1", act: "started", what: "bun dev" } } });
+    await Bun.sleep(5);
+    await rest(a);
+    expect(await r.letGo!(ID)).toEqual({ ok: false, why: "background" });
+    expect(a.last.state).toBe("live");
+    a.last.emit({ role: "system", raw: { kind: "background", background: { id: "b1", act: "ended" } } });
+    await until(async () => (await r.letGo!(ID)).ok, "its job ended");
+    expect(a.live.filter((s) => s.state === "live")).toHaveLength(0);
+    // Every session opened is one the task had: nothing was woken for the job that ended.
+    expect(a.specs).toHaveLength(1);
+    back(r);
+    await waitFor(() => a.live.length === 2 && a.last.turn, "what ended is said when it is back");
+    await r.dispose();
+  });
+
+  test("a start under way as it is asked for: waited for, closed, and never one after", async () => {
+    const a = new Agent();
+    const r = await lentOne(a);
+    back(r);
+    a.opening = 30;
+    const w = r.send(ID, "W1", undefined, "user");
+    await waitFor(() => a.specs.length === 2, "opening");
+    lend();
+    expect(await r.letGo!(ID)).toEqual({ ok: false, why: "turn" });
+    await w;
+    expect(a.read.filter((x) => x.includes("W1"))).toEqual([]); // no turn began in it
+    await until(async () => (await r.letGo!(ID)).ok, "closed");
+    expect(a.live.every((s) => s.state === "ended")).toBe(true);
+    back(r);
+    await waitFor(() => heard(a, "W1").length === 1, "said when it is back");
+    expect(a.specs.at(-1)!.resumeSessionId).toBe("native-1");
+    await r.dispose();
+  });
+
+  test("words from anyone wait in the task's own list, through a restart, and are said once, in order", async () => {
+    const a = new Agent();
+    let r = await lentOne(a);
+    for (const [w, from] of [["W1", "user"], ["W2", "ducter"], ["W3", "partner"]] as const) expect(await r.send(ID, w, undefined, from)).toEqual({ delivered: "queued" });
+    expect(await r.send(ID, "/compact", undefined, "user")).toEqual({ delivered: "queued" });
+    expect(r.waiting!(ID)).toBe(4);
+    r = await restart(r, a);
+    await Bun.sleep(30);
+    expect(a.specs).toHaveLength(1);
+    expect(r.waiting!(ID)).toBe(4);
+    back(r);
+    for (let i = 0; i < 6; i++) await Bun.sleep(10), a.last.end();
+    const all = a.read.join("\n");
+    expect(["W1", "W2", "W3"].map((w) => all.split(w).length - 1)).toEqual([1, 1, 1]);
+    expect(all.indexOf("W1") < all.indexOf("W2") && all.indexOf("W2") < all.indexOf("W3")).toBe(true);
+    expect(a.specs[1]!.resumeSessionId).toBe("native-1");
+    await r.dispose();
+  });
+
+  test("the words its stop held go when it is back; ones the person's own Stop held before it don't", async () => {
+    for (const own of [true, false]) {
+      core = fake(dir);
+      const a = new Agent();
+      a.drops = true;
+      const r = await open(a);
+      await r.send(ID, "W1", undefined, "ducter"); // into the turn, unread
+      if (!own) await r.interrupt(ID);
+      lend();
+      if (own) await r.interrupt(ID, { own: true });
+      await until(async () => (await r.letGo!(ID)).ok, "closed");
+      back(r);
+      await Bun.sleep(30);
+      expect(heard(a, "W1")).toHaveLength(own ? 1 : 0);
+      await r.dispose();
+      on = false;
+    }
+  });
+
+  test("its process dies on its way out, in a turn: not resumed; the next words hear it was cut off", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    lend();
+    a.last.exit(KILLED);
+    await until(async () => (await r.letGo!(ID)).ok, "over");
+    await Bun.sleep(30);
+    expect(a.specs).toHaveLength(1);
+    expect(core.tasks.get(ID)).toMatchObject({ attention: "blocked", residency: "parked" });
+    back(r);
+    await r.send(ID, "W1", undefined, "user");
+    expect(heard(a, "W1")[0]).toContain("Your process ended in the middle of the work");
+    await r.dispose();
+  });
+
+  test("a turn that ends with no report as it is let go: not asked for one", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    lend();
+    a.last.end();
+    await until(async () => (await r.letGo!(ID)).ok, "closed");
+    expect(a.read).toHaveLength(1);
+    back(r);
+    await Bun.sleep(20);
+    expect(a.specs).toHaveLength(1); // nothing waited, so nothing starts
+    await r.dispose();
+  });
+
+  test("another model, agent, account or computer, a retry, a merge, a pull request: refused, and nothing opens or closes", async () => {
+    const a = new Agent();
+    const r = await lentOne(a);
+    core.places = places();
+    for (const x of [
+      () => r.switchBody!(ID, "codex"),
+      () => r.switchBody!(ID, "claude-code", "haiku"),
+      () => r.switchAccount!(ID, 2),
+      () => r.moveTask!(ID, { device: "w1", name: "vps" }),
+      () => r.restartAt!(ID, { kind: "none" }),
+      () => r.merge!(ID),
+      () => r.openPr!(ID),
+      () => r.pushBranch!(ID),
+    ])
+      expect(await x()).toMatchObject({ ok: false, message: expect.stringContaining("their own terminal") });
+    await expect(r.reopen!(ID)).rejects.toThrow("their own terminal");
+    // The person's own /model is kept for its next start.
+    await r.send(ID, "/model haiku", undefined, "user");
+    await Bun.sleep(20);
+    expect(a.specs).toHaveLength(1);
+    await r.dispose();
+  });
+
+  test("cancelled and undone while they have it: still theirs", async () => {
+    const a = new Agent();
+    const r = await lentOne(a);
+    await r.drop(ID);
+    await r.undrop!(ID);
+    await r.send(ID, "W1", undefined, "user");
+    await Bun.sleep(20);
+    expect(a.specs).toHaveLength(1);
+    back(r);
+    await waitFor(() => heard(a, "W1").length === 1, "said");
+    await r.dispose();
+  });
+
+  test("a home that restarts with it at work, or already theirs: nothing is resumed", async () => {
+    for (const theirs of [false, true]) {
+      core = fake(dir);
+      const a = new Agent();
+      let r = await open(a);
+      if (theirs) await rest(a);
+      lend();
+      if (theirs) await r.letGo!(ID);
+      r = await restart(r, a);
+      await Bun.sleep(30);
+      expect(await r.letGo!(ID)).toEqual({ ok: true });
+      expect(a.specs).toHaveLength(1);
+      expect(core.tasks.get(ID)).toMatchObject({ residency: "parked" });
+      await r.dispose();
+      on = false;
+    }
+  });
+
+  test("on another computer: closed there first, words wait through its link going and coming back", async () => {
+    const a = new Agent();
+    const w = await there(a);
+    await rest(a);
+    lend();
+    expect(await w.runner().letGo!(ID)).toEqual({ ok: true });
+    expect(a.last.state).toBe("ended");
+    w.drop();
+    await w.runner().send(ID, "W1", undefined, "user");
+    await Bun.sleep(40);
+    w.rise();
+    await Bun.sleep(30);
+    await w.restart();
+    await Bun.sleep(30);
+    expect(a.specs).toHaveLength(1);
+    back(w.runner());
+    await waitFor(() => heard(a, "W1").length === 1, "said when it is back");
+    expect(a.specs.map((s) => s.resumeSessionId)).toEqual([undefined, "native-1"]);
+    await w.close();
+  });
+
+  test("on another computer that is away, at work or not: not theirs until it says the session closed", async () => {
+    for (const busy of [true, false]) {
+      core = fake(dir);
+      const a = new Agent();
+      const w = await there(a);
+      if (!busy) await rest(a);
+      lend();
+      w.drop();
+      await Bun.sleep(40); // past its grace
+      expect(await w.runner().letGo!(ID)).toEqual({ ok: false, why: "away" });
+      w.rise();
+      await Bun.sleep(20);
+      if (busy) await w.runner().interrupt(ID, { own: true });
+      await until(async () => (await w.runner().letGo!(ID)).ok, "closed there");
+      expect(a.live.map((s) => s.state)).toEqual(["ended"]);
+      await w.close();
+      on = false;
+    }
+  });
+
+  test("its close was never answered: not theirs, after a restart of the home either, until it is closed there", async () => {
+    for (const restarts of [false, true]) {
+      core = fake(dir);
+      const a = new Agent();
+      const w = await there(a);
+      await rest(a);
+      lend();
+      const s = a.last;
+      const link = core.workers!.link;
+      let lost = true;
+      core.workers!.link = (d) => {
+        const l = link(d) as WorkerLink;
+        return l && (Object.assign(Object.create(l), { call: (op: string, ...x: unknown[]) => (op === "close" && lost ? Promise.reject(new DeviceOfflineError("vps")) : (l.call as (...y: unknown[]) => unknown)(op, ...x)) }) as WorkerLink);
+      };
+      // The task's own link was read as it opened: a home that restarts reads this one.
+      await w.restart();
+      await waitFor(() => core.tasks.get(ID)?.residency === "warm", "taken up");
+      const why = async () => ((x) => (x.ok ? "closed" : x.why))(await w.runner().letGo!(ID));
+      await until(async () => (await why()) === "away", "asked to close");
+      expect(await why()).toBe("away");
+      expect(s.state).toBe("live");
+      if (restarts) await w.restart(), await Bun.sleep(20);
+      lost = false;
+      await until(async () => (await w.runner().letGo!(ID)).ok, "closed there");
+      expect(s.state).toBe("ended");
+      expect(a.live).toHaveLength(1);
+      await w.close();
+      on = false;
+    }
+  });
+
+  test("a home that restarts as its computer works on: taken up only to be closed there", async () => {
+    const a = new Agent();
+    const w = await there(a);
+    await waitFor(() => a.last.turn, "at work");
+    lend();
+    await w.restart();
+    await Bun.sleep(30);
+    expect(await w.runner().letGo!(ID)).toEqual({ ok: false, why: "turn" });
+    await w.runner().interrupt(ID, { own: true });
+    await until(async () => (await w.runner().letGo!(ID)).ok, "closed there");
+    expect(a.live.map((s) => s.state)).toEqual(["ended"]);
+    await w.close();
+  });
+});

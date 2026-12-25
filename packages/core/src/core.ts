@@ -642,7 +642,6 @@ export interface Core extends CoreApi {
   pluginAgents: import("./plugins/agent.ts").AgentPluginRuntime;
   setRunner(r: Runner): void;
   /** D1161: the runner as everything beside it has it: nothing reaches a session the person has in their terminal. */
-  guardRunner?<R extends Runner>(r: R): R;
   inTerminal?: import("./in-terminal.ts").InTerminal;
   /** D228: 从外面连 / From outside (the tunnel and its guided setup). */
   anywhere: AnywhereCtl;
@@ -3040,13 +3039,12 @@ export function startCore(opts: CoreOptions = {}): Core {
     return [...out.values()];
   };
   // D1161: 在你的终端里接着做 / Continue in your terminal: a task's own session lent to the person.
-  let bareRunner: Runner | undefined;
   const inTerminal = createInTerminal({
     dataDir,
     now: () => clock.now(),
     log,
     card: (id) => tasks.get(id),
-    runner: () => bareRunner,
+    runner: () => runner,
     look: async (device, a) => {
       if (device === "local") return sessionLook(dataDir, a, opts.localAgents ? { reader: opts.localAgents, now: () => clock.now() } : {});
       const link = workersRef?.link(device);
@@ -3056,6 +3054,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     changed: () => onHandChanged(),
   });
   log.subscribe((e) => inTerminal.event(e));
+  api.lent = inTerminal.lent;
   // D285: 做过的事 / Past tasks: the person's marks, and every task findable again.
   const marks = createMarks({ dataDir });
   marksRef = marks;
@@ -5259,11 +5258,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     themes: themeRuntime,
     pluginAgents,
     anywhere,
-    guardRunner: (r) => inTerminal.guard(r),
     inTerminal,
     setRunner(r) {
-      bareRunner = r;
-      runner = inTerminal.guard(r); // D1161: nothing reaches a session the person has in their terminal
+      runner = r;
       inTerminal.start();
       void settlePins().catch((err) => console.warn("[core] the pins couldn't be settled:", (err as Error).message));
       // D360: what was held in line before a restart opens now if its turn came meanwhile.

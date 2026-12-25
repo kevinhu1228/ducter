@@ -177,6 +177,9 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
         },
       }
     : {};
+  // D1161: its computer answers once the process there has ended; no answer is not known, and is asked again.
+  let shut = false;
+  const close = () => link.call("close", { key }, 10_000).then(() => void (shut = true), () => {});
   return {
     ...asks,
     // D1100: its computer keeps a numbered journal for it: the home can take it up again by its key.
@@ -216,10 +219,11 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
     // D521: a worker from D521 on says its session can stop one background job.
     ...(init.canTune ? { tune: (to: { model?: string; effort?: string }) => call("tune", to) } : {}),
     ...(init.canStop ? { stopBackground: (id: string) => call("stopBackground", { id }) } : {}),
-    async close() {
+    close() {
       off();
-      await link.call("close", { key }, 10_000).catch(() => {});
+      return close();
     },
+    shut: async () => shut || (await close(), shut),
     async *events() {
       for (;;) {
         while (queue.length) {

@@ -13,11 +13,22 @@ export const TERMINAL_RESUME: Partial<Record<string, (id: string) => string>> = 
 /** Where a task lent to the person's terminal stands: Ducter closing its side, theirs, or waiting for them to close it. */
 export type TerminalState = "closing" | "yours" | "returning";
 
+/** What Ducter's own side still waits for before it is theirs: a turn, background work, its computer, or a process there that still has it open. */
+export type TerminalWaits = "turn" | "background" | "away" | "open";
+
+/** What anything that would open the session, move it or publish its folder hears meanwhile. */
+export const LENT = "The user has this task open in their own terminal. It has to come back first (接回来 / Take it back, on the task).";
+
+/** Everywhere a task's work is offered on: not while someone may be typing into its working copy. */
+export const isLent = (c: { terminal?: TaskTerminal } | undefined): boolean => !!c?.terminal;
+
 /** On a task's card while the person has it. */
 export interface TaskTerminal {
   state: TerminalState;
   /** When they took it. */
   at: string;
+  /** While Ducter closes its side: what that waits for, when it isn't a moment. */
+  waits?: TerminalWaits;
   /** Once it is theirs: the line that opens it, in its folder. */
   command?: string;
   /** Ducter can't tell on its own that this agent closed there (Codex keeps no such record). */

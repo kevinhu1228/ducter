@@ -5,8 +5,8 @@ import { afterEach, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Bodies, ClientFrame, ServerFrame } from "@ducter/protocol";
-import { terminalCommand, terminalOffered } from "@ducter/protocol";
-import type { HarnessEvent, HarnessPort, HarnessSession, Runner, SessionSpec } from "@ducter/protocol/src/internal.ts";
+import { LENT, terminalCommand, terminalOffered } from "@ducter/protocol";
+import type { HarnessEvent, HarnessPort, HarnessSession, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { createRunner } from "../../runner/src/index.ts";
 import { startCore } from "../src/core.ts";
 import { createInTerminal, sessionLook } from "../src/in-terminal.ts";
@@ -40,6 +40,9 @@ class Session implements HarnessSession {
   async interrupt() {
     this.working = false;
     this.push({ role: "system", text: "turn aborted", turnEnd: true, raw: { kind: "turn_ended", outcome: "aborted" } });
+  }
+  say(e: HarnessEvent) {
+    this.push(e);
   }
   async close() {
     this.closed = true;
@@ -99,7 +102,7 @@ async function boot(o: { park?: number } = {}) {
   core.setPartner({ onTrigger: () => {} });
   const port = new Port();
   const bare = await createRunner(core, { harness: port, parkIdleMs: o.park ?? 40 } as never);
-  const runner = core.guardRunner!(bare);
+  const runner = bare;
   core.setRunner(runner);
   const file = writeSession(home, { agent: "claude-code", id: ID, cwd: folder, turns: [["Fix the total", "Done."]], startedAt: new Date(Date.now() - 60_000), updatedAt: new Date(Date.now() - 1000) });
   const card = await runner.openTask({ persona: core.persona.id, title: "Total", brief: "Fix the total", place: { kind: "folder", path: folder, device: "local" } as never, harness: "claude-code" });
@@ -129,7 +132,7 @@ async function boot(o: { park?: number } = {}) {
     appendFileSync(file, `${JSON.stringify({ ...base, type: "user", message: { role: "user", content: "round half up" }, uuid: "t1", timestamp: at(5) })}\n${JSON.stringify({ ...base, type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "It rounds half up now." }] }, uuid: "t2", timestamp: at(6) })}\n`);
   };
   const lines = () => core.log.read({ stream: `task:${id}`, kinds: ["task_event"], limit: 500 }).map((e) => e.body as Bodies["task_event"]);
-  return { core, port, runner, bare, id, ask, there, inTheirs, live, lines, folder, say, got, dir };
+  return { core, port, runner, id, ask, there, inTheirs, live, lines, folder, say, got, dir };
 }
 
 test("lent once Ducter's own side closed; nothing reaches it meanwhile; taken back, what was said there is on the record and what waited is said", async () => {
@@ -141,9 +144,9 @@ test("lent once Ducter's own side closed; nothing reaches it meanwhile; taken ba
   expect(b.there()!.command).toBe(`cd '${b.folder.replace("'", "'\\''")}' && claude --resume ${ID}`);
   expect(b.core.tidyHold!(b.id)).toBeTruthy(); // its working copy stays
 
-  // The partner, a timer, another window: it waits, said twice on a poor link or not.
-  expect(await b.runner.send(b.id, "the tests are red", undefined, "ducter", "c1")).toEqual({ delivered: "queued" });
-  await b.runner.send(b.id, "the tests are red", undefined, "ducter", "c1");
+  // The partner, a timer, another window: it waits, sent twice on a poor link or not.
+  for (const _ of [1, 2]) b.say({ t: "task_send", taskId: b.id, text: "the tests are red", clientId: "c1" });
+  await until("it waits", () => b.there()?.held);
   expect(await b.runner.switchBody!(b.id, "codex")).toMatchObject({ ok: false });
   await expect(b.runner.reopen!(b.id)).rejects.toThrow("terminal");
   await Bun.sleep(60);
@@ -171,41 +174,61 @@ test("lent once Ducter's own side closed; nothing reaches it meanwhile; taken ba
   expect(b.port.sessions[1]!.sent[0]).toContain("the tests are red");
 });
 
-test("taken back before it was ever theirs, it goes on as it was", async () => {
+test("a quiet one is theirs at once; while Ducter waits on its side it says what for, and taking it back then goes on as it was", async () => {
   const b = await boot({ park: 60_000 });
-  b.bare.letGo = undefined; // a runner that can't close a quiet one on asking
-  await b.bare.interrupt(b.id);
-  await until("it is warm", () => b.core.tasks.get(b.id)?.residency === "warm");
+  const bg = (act: string) => b.port.sessions[0]!.say({ role: "system", text: act, raw: { kind: "background", background: { id: "b1", act, what: "bun dev" } } });
+  bg("started");
   await b.ask("take");
-  expect(b.there()?.state).toBe("closing"); // quiet, but open here still: no command to run yet
-  expect(b.there()?.command).toBeUndefined();
+  await until("it waits for its job", () => b.there()?.waits === "background");
+  expect(b.there()).toMatchObject({ state: "closing", waits: "background" });
+  expect(b.there()?.command).toBeUndefined(); // no line to run yet
+  await b.runner.send(b.id, "go on", undefined, "ducter");
+  expect(b.port.sessions[0]!.sent).toHaveLength(1);
+  await until("counted", () => b.there()?.held === 1);
   await b.ask("back");
   expect(b.there()).toBeUndefined();
-  await b.runner.send(b.id, "go on", undefined, "user");
   await until("said to the open session", () => b.port.sessions[0]!.sent.some((x) => x.includes("go on")));
   expect(b.port.sessions.length).toBe(1);
+  await b.runner.interrupt(b.id);
+  bg("ended");
+  await b.ask("take");
+  await b.core.inTerminal!.lookNow();
+  expect(b.there()?.state).toBe("yours"); // no idle minutes to wait
+  expect(b.port.sessions[0]!.closed).toBe(true);
 });
 
-test("a runner that can let a session go is asked, and the person doesn't wait", async () => {
+test("not theirs while a process there still says it has the session open: one a killed home left behind", async () => {
   const b = await boot({ park: 60_000 });
-  await b.bare.interrupt(b.id);
-  await until("it is warm", () => b.core.tasks.get(b.id)?.residency === "warm");
-  const asked: string[] = [];
-  b.bare.letGo = async (id) => (asked.push(id), { ok: true });
+  mkdirSync(join(b.dir, "home", ".claude", "sessions"), { recursive: true });
+  writeFileSync(join(b.dir, "home", ".claude", "sessions", "77.json"), JSON.stringify({ pid: 77, sessionId: ID, cwd: b.folder }));
+  b.live.add(77);
   await b.ask("take");
-  expect(asked).toEqual([b.id]);
+  await until("asked", () => b.there()?.waits === "open");
+  await b.core.inTerminal!.lookNow();
+  expect(b.there()).toMatchObject({ state: "closing", waits: "open" });
+  b.live.clear();
+  await b.core.inTerminal!.lookNow();
   expect(b.there()?.state).toBe("yours");
 });
 
-test("a restart keeps who has it; cancelling the task lets it go; what can't be opened says why", async () => {
+test("the home refuses to merge or publish it, and to give its session to anything else, while they have it", async () => {
+  const b = await boot();
+  await b.ask("take");
+  await until("theirs", () => b.there()?.state === "yours");
+  for (const x of [b.runner.merge(b.id), b.runner.openPr!(b.id), b.runner.switchBody!(b.id, "codex"), b.runner.switchAccount!(b.id, 2)]) expect(await x).toMatchObject({ ok: false, message: LENT });
+  expect(b.core.lent!(b.id)).toBe(true);
+});
+
+test("a restart keeps who has it; cancelling the task shows nothing of it and keeps it theirs; what can't be opened says why", async () => {
   const t = tempDir();
   stops.push(t.cleanup);
   const cards: Record<string, never> = {};
   const card = (id: string, x = {}) => (cards[id] = { taskId: id, persona: "p", harness: "codex", attention: "done", residency: "parked", place: { kind: "none", device: "d2" }, ...x } as never);
   const events: unknown[] = [{ kind: "task_event", body: { taskId: "a", role: "system", raw: { sessionId: "0199aaaa-bbbb", harness: "codex", cwd: "/w/a", device: "d2" } } }];
   const said: unknown[] = [];
+  const goes: string[] = [];
   let look: Record<string, unknown> | Error = { now: 1000, turns: [] };
-  const mk = () => createInTerminal({ dataDir: t.dir, now: () => 5000, log: { read: (o: { kinds: string[] }) => events.filter((e) => o.kinds.includes((e as { kind: string }).kind)), append: (e: unknown) => said.push(e) } as never, card: (id) => cards[id], runner: () => ({ send: async (...a: unknown[]) => (said.push(a), { delivered: "prompted" }) }) as never, look: async () => { if (look instanceof Error) throw look; return look as never; } });
+  const mk = () => createInTerminal({ dataDir: t.dir, now: () => 5000, log: { read: (o: { kinds: string[] }) => events.filter((e) => o.kinds.includes((e as { kind: string }).kind)), append: (e: unknown) => said.push(e) } as never, card: (id) => cards[id], runner: () => ({ letGo: async () => ({ ok: true }), goOn: (id: string) => goes.push(id), waiting: () => 1 }) as never, look: async () => { if (look instanceof Error) throw look; return look as never; } });
   let m = mk();
   card("a", { harness: "pi" });
   expect(await m.take("a")).toMatchObject({ ok: false, why: "agent" });
@@ -219,8 +242,6 @@ test("a restart keeps who has it; cancelling the task lets it go; what can't be 
   expect(m.of("a")).toBeUndefined();
   look = { now: 1000, turns: [], env: { CODEX_HOME: "/d/accounts/codex/2" } };
   await m.take("a");
-  const g = m.guard({ send: async () => ({ delivered: "prompted" }) } as unknown as Runner);
-  await g.send("a", "later");
   m = mk();
   expect(m.of("a")).toEqual({ state: "yours", at: new Date(5000).toISOString(), command: "cd /w/a && CODEX_HOME=/d/accounts/codex/2 codex resume 0199aaaa-bbbb", unsure: true, held: 1 });
   // Codex says only that its record was just written: it waits, unless the person says it is closed.
@@ -229,7 +250,8 @@ test("a restart keeps who has it; cancelling the task lets it go; what can't be 
   expect(m.of("a")?.state).toBe("returning");
   await m.back("a", true);
   expect(m.of("a")).toBeUndefined();
-  expect(said).toEqual([["a", "later", undefined, undefined, undefined, undefined, { keep: true }]] as never);
+  expect(goes).toEqual(["a"]);
+  expect(said).toEqual([]);
   // Ducter's own last words to it, before it was theirs, are not someone at it.
   look = { now: 1000, turns: [] };
   await m.take("a");
@@ -238,8 +260,11 @@ test("a restart keeps who has it; cancelling the task lets it go; what can't be 
   expect(m.of("a")).toBeUndefined();
   look = { now: 1000, turns: [] };
   await m.take("a");
-  m.event({ kind: "task_state", body: { taskId: "a", attention: "dropped", residency: "archived" } } as never);
+  card("a", { attention: "dropped" });
   expect(m.of("a")).toBeUndefined();
+  expect(m.lent("a")).toBe(true); // undone, it is still in their terminal: never opened beside it
+  card("a");
+  expect(m.of("a")?.state).toBe("yours");
 });
 
 test("the look reads one session, on its own account's records", () => {
