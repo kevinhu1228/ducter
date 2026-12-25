@@ -13,6 +13,7 @@
 // delivers, and only then does the next turn's state leave this one).
 import type { KeepItem, TaskCard, TaskTruth, TruthItem, TruthState, TruthWait, WaiterView } from "@ducter/protocol";
 import { prGoesOn, prSaid, type PrSaid } from "@ducter/protocol/src/pr-state.ts";
+import { refusalSaid } from "@ducter/protocol/src/refusals.ts";
 import { detect, fill, words, type LangTag } from "@ducter/protocol/src/lang.ts";
 import { questionFor } from "@ducter/protocol/src/turn-end.ts";
 
@@ -34,8 +35,9 @@ const W = {
     asleep: "这台电脑睡着了，它醒来就接着做。",
     bridge: "在等 {who} 回话。",
     limit: "等 {agent} 的额度恢复。",
-    ready: "{pr} 可以合并了，等你到 GitHub 上合并。",
-    keepReady: "它手上的 {pr} 可以合并了，等你到 GitHub 上合并。",
+    ready: "{pr} 可以合并了，等你合并。",
+    merges: "{pr} 能合并时就合并，在等。",
+    keepReady: "它手上的 {pr} 可以合并了，等你合并。",
     keepYou: "它在等你的回答。",
     timer: "在等 {what}。",
     genericWait: "在等它自己回来。",
@@ -72,6 +74,7 @@ const W = {
     bridge: "Waiting for {who} to answer.",
     limit: "Waiting for {agent}'s limit to reset.",
     ready: "{pr} is ready to merge; the merge is yours.",
+    merges: "{pr} merges as soon as it can.",
     keepReady: "The {pr} it holds is ready to merge; the merge is yours.",
     keepYou: "It is waiting for your answer.",
     timer: "Waiting for {what}.",
@@ -210,7 +213,8 @@ export function truthOf(i: TruthInput): TaskTruth {
   if (card.attention === "done" || card.attention === "done_claimed") {
     const pr = prGoesOn(card.prs);
     if (pr) {
-      const line = prLine(pr.said, pr.pr.pr, lang);
+      const asked = pr.pr.merge; // D1159: a merge the person asked for says itself, not the PR's phase
+      const line = (asked?.state === "stopped" ? refusalSaid(asked.refusal, lang) : asked && fill(w.merges, { pr: prShort(pr.pr.pr) })) || prLine(pr.said, pr.pr.pr, lang);
       return pr.stands === "needs"
         ? { state: "needs_you", needs: "ready", waitsFor: line, since }
         : { state: "waiting", wait: { name: line }, since };

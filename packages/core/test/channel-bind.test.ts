@@ -31,6 +31,7 @@ afterEach(() => {
 function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: boolean; /** The person's own Slack account (default UOWNER001). */ self?: string; /** D1018 */ ownerWord?: (taskId: string, said: string, at: { messageId: string; chat?: string }) => Promise<unknown> } = {}) {
   rig = channelRig({ slackChannels: { [CLAIM]: "claim", C1: "general" }, slackBots: ["UAPPBOT01"], ...(o.slackScopes ? { slackScopes: o.slackScopes } : {}), ...(o.slackHideScopes ? { slackHideScopes: true } : {}) });
   const told: { taskId: string; text: string }[] = [];
+  const owners: boolean[] = [];
   const handoffs: Handoffs = createHandoffs({ log: rig.log, helper: (id) => (id === helper.id ? helper : undefined), now: () => rig!.clock.now() });
   const make = () =>
     createChannelBind({
@@ -43,7 +44,7 @@ function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: b
       lang: () => "zh",
       handoffs,
       local: (inbox) => (o.local !== false && inbox === "expenses" ? { helper: helper.id, title: "报销核对", owner: "wey-gu" } : undefined),
-      tellTask: async (taskId, text) => (told.push({ taskId, text }), true),
+      tellTask: async (taskId, text, _media, owner) => (told.push({ taskId, text }), owners.push(!!owner), true),
       ...(o.ownerWord ? { ownerWord: o.ownerWord } : {}),
       atWork: () => true,
       post: (chat, text, thread, as, _kind, mentions) => rig!.hub.postAs("slack", chat, text, thread, as, mentions),
@@ -53,7 +54,7 @@ function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: b
   const bind = make();
   bind.load({ repo: "acme/flow", commit: "abc123", channels: CHANNELS_MD, autos: [{ inbox: "mem-release", title: "Mem release", owner: "wey-gu" }] });
   rig.hub.setBinding(bind);
-  return { rig, bind, handoffs, told, make };
+  return { rig, bind, handoffs, told, owners, make };
 }
 
 const boundMsgs = () => rig!.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 200 }).map((e) => e.body as Bodies["bridge_msg"]).filter((b) => b.binding);
@@ -430,7 +431,7 @@ test("D1017: an item queued as mail whose Auto this home runs after all goes int
 // in the run's thread now goes to the card first (thread-answer.ts judges it); a colleague's never does.
 test("D1018: the owner's own reply or reaction in a run's thread is offered to its card before the task hears it; a colleague's isn't", async () => {
   const seen: { taskId: string; said: string; told: number }[] = [];
-  const { rig, handoffs, told } = setup({ ownerWord: async (taskId, said) => void seen.push({ taskId, said, told: told.length }) });
+  const { rig, handoffs, told, owners } = setup({ ownerWord: async (taskId, said) => void seen.push({ taskId, said, told: told.length }) });
   await rig.linked("slack");
   const root = rig.sl.inChannel("UKAI00001", "@报销核对 报销：打车 86 元", {}, CLAIM);
   const act = await waitFor(() => boundMsgs()[0]);
@@ -444,6 +445,9 @@ test("D1018: the owner's own reply or reaction in a run's thread is offered to i
   rig.sl.reacts("UOWNER001", CLAIM, root, "white_check_mark");
   await waitFor(() => seen.length === 2);
   expect(seen[1]).toMatchObject({ taskId: "t_exp", said: "(a reaction :white_check_mark:)" });
+  // D1155: and the task is told whose words they are: the owner's end a Stop's hold.
+  await waitFor(() => told.length === 3);
+  expect(owners).toEqual([false, true, true]);
 });
 
 test("D1019: a message Slack puts under a person's name is theirs even when another app posted it; a bot's, and Ducter's own, are not", async () => {

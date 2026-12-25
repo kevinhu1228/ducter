@@ -299,20 +299,33 @@ func (a *App) infoActs(c *ui.Context, task *store.Task, base string) {
 		merged = merged || f.Action == "merge"
 	}
 	can := finished(task) && task.CanIntegrate() && !merged && task.Acting == "" && !hasPR(task) // D508
-	if !(can || task.Acting != "" || pr != "" || merged) {
+	open := openPR(task)
+	if m := mergedElsewhere(task); m != nil {
+		merged = true
+		if into, _ := m.Refusal.Facts["base"].(string); into != "" {
+			base = into
+		}
+	}
+	if !(can || task.Acting != "" || pr != "" || merged || open != nil) {
 		return
 	}
-	ui.Row(c.Key("info-acts")).Gap(t.S2).Justify(ui.End).AlignItems(ui.Center).Padding(t.S2+2, t.S2, t.S1, t.S2).
+	row := ui.Row(c.Key("info-acts"))
+	a.saysWhy(task.ID, row)
+	row.Gap(t.S2).Justify(ui.End).AlignItems(ui.Center).Padding(t.S2+2, t.S2, t.S1, t.S2).
 		BorderWidth(1, 0, 0, 0).BorderColor(t.LineSoft).Children(func() {
 		act := func(action string) {
-			task.Acting = action
-			a.TaskAction(task.ID, action)
+			a.integrate(task.ID, action, "")
 		}
 		switch {
 		case task.Acting != "":
 			uiText(c, a.L.TFamily("result.acting."+task.Acting, base)).FontSize(t.SM).TextColor(t.InkMuted)
 		case merged:
 			uiText(c, a.L.T("result.merged", base)).FontSize(t.SM).FontWeight(700).TextColor(t.Done.Ink)
+		case open != nil:
+			a.mergePRButton(c, task, t.ControlSM)
+			if a.button(c, a.L.T("info.pr.open"), btnSecondary, t.ControlSM, t.Surface) {
+				c.OpenURL(firstNonEmpty(open.URL, prLink(open.PR)))
+			}
 		default:
 			if can && a.buttonFor(c, a.L.T("result.merge", base), task.Title(), btnPrimary, t.ControlSM, t.Surface) {
 				act("merge")
@@ -325,6 +338,9 @@ func (a *App) infoActs(c *ui.Context, task *store.Task, base string) {
 				act("open_pr")
 			}
 		}
+	})
+	ui.Column(c.Key("info-why")).Padding(0, t.S2, t.S1, t.S2).MinWidth(0).Children(func() {
+		a.mergeLines(c, "info", task)
 	})
 }
 

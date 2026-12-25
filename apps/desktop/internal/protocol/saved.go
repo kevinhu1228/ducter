@@ -22,6 +22,45 @@ type SavedView struct {
 	AddedAt  string   `json:"addedAt"`
 	UsedAt   string   `json:"usedAt,omitempty"`
 	OKSites  []string `json:"okSites,omitempty"`
+	// In is "onepassword" for a sign-in that stays there (D1156): Ducter
+	// keeps only where it is.
+	In string `json:"in,omitempty"`
+}
+
+// OnePasswordView is 从 1Password 用 / Use from 1Password (D1156): never
+// the token.
+type OnePasswordView struct {
+	On       bool     `json:"on"`
+	Op       bool     `json:"op"`                 // 1Password's op command is on the home
+	OpPath   string   `json:"opPath,omitempty"`   // the op it runs
+	FoundOp  string   `json:"foundOp,omitempty"`  // moved_op: another one, run only once the person says so
+	UnsafeOp string   `json:"unsafeOp,omitempty"` // one is there, but another account can change it: never run
+	Check    *OpCheck `json:"check,omitempty"`    // how the last check went
+	Install  string   `json:"install,omitempty"`  // the one line that installs it there
+	Page     string   `json:"page"`
+	Vaults   []string `json:"vaults,omitempty"`
+	Count    int      `json:"count,omitempty"`
+	NoSite   int      `json:"noSite,omitempty"`
+	LookedAt string   `json:"lookedAt,omitempty"`
+	Problem  string   `json:"problem,omitempty"` // not_installed | unsafe_op | old | moved_op | token | unreachable | slow | limit | failed
+}
+
+// OpCheck is how far the last check got, and the same as text that is safe
+// to paste in public (built by the home: versions, counts, the kind of error).
+type OpCheck struct {
+	OK      bool   `json:"ok"`
+	Stopped string `json:"stopped,omitempty"` // op | version | vaults | signins
+	Version string `json:"version,omitempty"`
+	Report  string `json:"report"`
+}
+
+// SavedOnePassword connects it (the token goes once, in this frame only),
+// looks again, says to use the op found at Path, or removes it.
+type SavedOnePassword struct {
+	T     string `json:"t"`  // saved_onepassword
+	Do    string `json:"do"` // connect | look | use | remove
+	Token string `json:"token,omitempty"`
+	Path  string `json:"path,omitempty"`
 }
 
 // DetailView is one of 你的资料 / Your details: a read field with its
@@ -81,7 +120,8 @@ type FillAsk struct {
 	Site   string `json:"site"`
 	Handle string `json:"handle"`
 	Label  string `json:"label"`
-	Kind   string `json:"kind"` // signin | detail
+	Kind   string `json:"kind"`             // signin | detail
+	NoUser bool   `json:"noUser,omitempty"` // D1156: its user name isn't shown
 }
 
 // SavedReq asks for the Autofill list (T "saved").

@@ -5,6 +5,7 @@
 // babysits PRs, the opened task). The Go port (apps/desktop/internal/store/prstate.go) reads the
 // same cases from fixtures/pr-state.json.
 import type { OwnedStanding, PrLetGo } from "./index.ts";
+import type { Refusal } from "./refusals.ts";
 
 /** D508: one pull request a task made or took over, as its card carries it (core's owned looks). */
 export interface TaskPR {
@@ -18,6 +19,8 @@ export interface TaskPR {
   /** D602: the task let it go (a duplicate, not needed, or the task was ended): it no longer holds
    *  the task open, and it is not watched again. */
   letGo?: PrLetGo;
+  /** D1159: the person asked for its merge: Ducter waits until it can (waiting), or why it no longer does (stopped). */
+  merge?: { state: "waiting"; at: string } | { state: "stopped"; at: string; refusal: Refusal; /** Where the PR stood then: the line goes once that is over (mergeStopStands). */ head?: string; base?: string };
 }
 
 /**
@@ -74,6 +77,30 @@ export function prSaid(p: Pick<TaskPR, "state" | "standing" | "letGo">): PrSaid 
   return { phase: "ready", by: names(st.approvedBy), ...checks, ...draft, ...head };
 }
 
+/** D1159: merged by the person's tap, into another branch than the one they tapped it for: said for good. */
+export const mergedElsewhere = (p: Pick<TaskPR, "merge">): boolean => p.merge?.state === "stopped" && p.merge.refusal.code === "pr_merged_elsewhere";
+
+/** The branch it was merged into: `base`, unless it went somewhere else. */
+export const mergedInto = (p: TaskPR | undefined, base: string): string => (p?.merge?.state === "stopped" && mergedElsewhere(p) ? String(p.merge.refusal.facts?.base ?? base) : base);
+
+/** What a stop's cause looks like in a later look: still so, over, or not said. */
+const CAUSE: Record<string, (st: OwnedStanding) => boolean | undefined> = {
+  pr_failing: (st) => (st.checks ? st.checks.failed.length > 0 : undefined),
+  pr_conflict: (st) => (!st.merge || st.merge === "unknown" ? undefined : st.merge === "dirty"),
+  pr_changes: (st) => !!st.changes?.length,
+  pr_draft: (st) => !!st.draft,
+};
+
+/** D1159: whether why a merge stopped still holds at this look: another commit or base, or its cause over, ends it. */
+export function mergeStopStands(stop: { refusal: Refusal; head?: string; base?: string }, was: OwnedStanding | undefined, now: OwnedStanding | undefined): boolean {
+  if (!now) return true;
+  if ((stop.head && now.head && now.head !== stop.head) || (stop.base && now.base && now.base !== stop.base)) return false;
+  const cause = CAUSE[stop.refusal.code];
+  if (cause) return cause(now) !== false;
+  // No cause a look can see: it goes once the PR stands somewhere else than it did at that commit.
+  return !was || was.head !== now.head || JSON.stringify(prSaid({ state: "open", standing: was })) === JSON.stringify(prSaid({ state: "open", standing: now }));
+}
+
 /**
  * Where On hand stands a finished task under its PR: ready waits for the person (the merge is
  * theirs); merged and closed are done; every other phase waits on CI, a reviewer or the task's next
@@ -106,7 +133,9 @@ export function prGoesOn(prs: readonly TaskPR[] | undefined): { pr: TaskPR; said
   const pr = prOf(prs);
   if (!pr) return undefined;
   const said = prSaid(pr);
-  const stands = prStands(said.phase);
+  // D1159: a merge the person asked for waits on its own; one that stopped waiting needs them.
+  const at = prStands(said.phase);
+  const stands = at === "done" || !pr.merge ? at : pr.merge.state === "stopped" ? "needs" : "waiting";
   return stands === "done" ? undefined : { pr, said, stands };
 }
 

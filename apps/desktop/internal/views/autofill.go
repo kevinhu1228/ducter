@@ -50,6 +50,17 @@ type autofillState struct {
 	// home's frame shows the save (D296), at its group (saidKey).
 	label            string
 	saidKey, saidWas string
+	// D1156: 从 1Password 用: the token typed (it goes once), a new one being
+	// pasted, the frame a look was sent from, whether it came back, and the
+	// list unfolded.
+	opToken   string
+	opRenew   bool
+	opLook    *protocol.ServerFrame
+	opChecked bool
+	opMore    bool
+	opReport  bool // the last check's text, unfolded
+	// lost: the link dropped before the home answered a save.
+	lost bool
 }
 
 // missingFields is the label keys of every field that is missing, given
@@ -89,6 +100,7 @@ var afMissingCode = map[string]string{
 	"af.proxy.password":  "password_missing",
 	"af.key.env":         "key_env",
 	"af.key.value":       "key_missing",
+	"af.op.token":        "op_token_missing",
 }
 
 // afCodeField is the fields (their labels' keys) a home's refusal is about.
@@ -112,6 +124,17 @@ var afCodeField = map[string][]string{
 	"proxy_user":                {"af.proxy.address"},
 	"proxy_socks5":              {"af.proxy.address"},
 	"proxy_password_in_address": {"af.proxy.address"},
+	"op_token_missing":          {"af.op.token"},
+	"op_token_shape":            {"af.op.token"},
+	"op_token":                  {"af.op.token"},
+	"op_not_installed":          {"af.op.token"},
+	"op_unsafe_op":              {"af.op.token"},
+	"op_old":                    {"af.op.token"},
+	"op_moved_op":               {"af.op.token"},
+	"op_unreachable":            {"af.op.token"},
+	"op_slow":                   {"af.op.token"},
+	"op_limit":                  {"af.op.token"},
+	"op_failed":                 {"af.op.token"},
 }
 
 // afErrWords is a refusal's words (key_env_denied names the variable and a name that works).
@@ -121,6 +144,10 @@ func (a *App) afErrWords(code, arg string) string {
 		return a.L.T("af.err.key_env_denied", arg, strings.TrimLeft(arg, "_"))
 	case "key_taken":
 		return a.L.T("af.err.key_taken", arg)
+	}
+	// D1156: what is wrong with 1Password reads the same on the token's field and on its row.
+	if p, ok := strings.CutPrefix(code, "op_"); ok && !strings.HasPrefix(p, "token") {
+		return a.opProblem(p)
 	}
 	return a.L.T("af.err." + code)
 }
@@ -149,6 +176,10 @@ func (a *App) afErrAt(field, own string, val ...string) string {
 // afHomeErr is a refusal no field owns (the item is gone, the save
 // failed), in the person's words only: the home's English never shows.
 func (a *App) afHomeErr(c *ui.Context) {
+	if a.af.lost {
+		uiText(c, keepClauses(a.L.T("af.err.lost"))).FontSize(a.T.SM).FontWeight(600).LineHeight(a.leading(1.5)).TextColor(a.T.Failed.Ink).Role(ui.RoleStatus)
+		return
+	}
 	if f := a.savedFrame(); f != nil && !a.af.sentAt.IsZero() && f.Reason != "" && f.Code == "" {
 		uiText(c, a.L.T("af.err."+f.Reason)).FontSize(a.T.SM).FontWeight(600).TextColor(a.T.Failed.Ink).Role(ui.RoleStatus)
 	}
@@ -259,14 +290,33 @@ func (a *App) autofillPanel(c *ui.Context) {
 			cards = append(cards, x)
 		}
 	}
+	shown, folded := opFold(signins, s.opMore) // D1156
 	a.group(c, "af-signins", a.L.T("af.signins"), "", func() {
-		for _, x := range signins {
+		for _, x := range shown {
 			if s.editing == "signin:"+x.ID {
+				if x.In != "" {
+					a.opItem(c, &x)
+					continue
+				}
 				a.afForm(c, "signin", &x)
 				continue
 			}
 			// Batch E: a sign-in is a sign-in; the secret is never shown, so no mask ends its row.
-			a.afRow(c, "signin:"+x.ID, a.afMonogram(c, "signin:"+x.ID, firstNonEmpty(x.Label, x.Site)), x.Label, x.Username, a.afUsed(x.UsedAt), "", func() { a.afEdit("signin", &x) })
+			tile, open := a.afMonogram(c, "signin:"+x.ID, firstNonEmpty(x.Label, x.Site)), func() { a.afEdit("signin", &x) }
+			if x.In != "" { // D1156: 在 1Password 里 / In 1Password, its own fact beside the user name
+				facts := []string{firstNonEmpty(x.Username, a.L.T("af.op.nouser")), a.L.T("af.op.in")}
+				a.afRowFacts(c, "signin:"+x.ID, tile, x.Label, facts, "", a.afUsed(x.UsedAt), "", open)
+				continue
+			}
+			a.afRow(c, "signin:"+x.ID, tile, x.Label, x.Username, a.afUsed(x.UsedAt), "", open)
+		}
+		if folded > 0 {
+			a.sep(c)
+			ui.Row(c.Key("af-op-more")).Padding(t.S3, t.S5, t.S3, t.S5+40+t.S3).Children(func() {
+				if a.quietButton(c, "af-op-more", a.L.T("af.op.more", folded), "", false, 0) {
+					s.opMore = true
+				}
+			})
 		}
 		if s.editing == "signin:new" {
 			a.afForm(c, "signin", nil)
@@ -279,6 +329,7 @@ func (a *App) autofillPanel(c *ui.Context) {
 		}
 	})
 	a.saidLine(c, "af-signins") // D859: the partner's word after a save or a removal (D296)
+	a.opGroup(c, f)             // D1156: 从 1Password 用 / Use from 1Password
 	a.group(c, "af-cards", a.L.T("af.cards"), "", func() {
 		for _, x := range cards {
 			if s.editing == "card:"+x.ID {
@@ -396,6 +447,11 @@ func (a *App) afRow(c *ui.Context, key string, tile func(), title, help, mark, s
 // afRowFacts is afRow with a line of facts under the title, each its own element (D291: your
 // details' email and phone, as the web's, never one run joined to the name).
 func (a *App) afRowFacts(c *ui.Context, key string, tile func(), title string, facts []string, help, mark, state string, open func()) {
+	a.afRowTone(c, key, tile, title, facts, help, sideMuted, mark, state, open)
+}
+
+// afRowTone is afRowFacts whose line may be in the failed ink (D1156: 1Password can't be read).
+func (a *App) afRowTone(c *ui.Context, key string, tile func(), title string, facts []string, help string, tone sideTone, mark, state string, open func()) {
 	t := a.T
 	a.sep(c)
 	r := ui.Row(c.Key("af-row:"+key)).Gap(t.S3).Padding(t.S4, t.S5).MinHeight(64).AlignItems(ui.Center).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(title).Focusable()
@@ -418,7 +474,10 @@ func (a *App) afRowFacts(c *ui.Context, key string, tile func(), title string, f
 				})
 			}
 			if help != "" {
-				uiText(c, help).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.5))
+				tx := uiText(c, help).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.5))
+				if tone == sideFailed {
+					tx.FontWeight(600).TextColor(t.Failed.Ink)
+				}
 			}
 		})
 		if mark != "" || state != "" {
@@ -498,7 +557,18 @@ func (a *App) clearForm() {
 	s.site, s.user, s.password, s.name, s.number, s.exp = "", "", "", "", "", ""
 	s.keyEnv, s.missing, s.label, s.saidKey, s.saidWas = "", "", "", "", ""
 	s.proxyAddress, s.proxyPassword = "", ""
+	s.opToken, s.opRenew, s.opLook, s.opChecked, s.opReport, s.lost = "", false, nil, false, false, false
 	s.details = nil
+}
+
+// savedDropped is the link going down with a save or a check unanswered:
+// no answer to it can come now, so the form ends its wait and says so.
+func (a *App) savedDropped() {
+	s := &a.af
+	f := a.savedFrame()
+	if waits := !s.sentAt.IsZero() && (f == nil || f.Reason == ""); waits || s.opLook != nil {
+		s.sentAt, s.opLook, s.lost = time.Time{}, nil, true
+	}
 }
 
 func (a *App) afEdit(kind string, x *protocol.SavedView) {
@@ -932,6 +1002,9 @@ func (a *App) fillButtons(c *ui.Context, d *store.DecisionState, st decisionStyl
 		}
 		uiText(c, msg).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft)
 		return
+	}
+	if f.NoUser {
+		uiText(c, keepClauses(a.L.T("fill.nouser"))).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.5))
 	}
 	ui.Row(c.Key("fill-go:" + d.DecisionID)).Gap(t.S3).AlignItems(ui.Center).Children(func() {
 		if a.buttonFor(c, a.L.T("fill.go"), f.Site, btnPrimary, st.height, st.quietBg) {

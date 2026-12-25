@@ -107,7 +107,7 @@ describe("the store", () => {
     expect(s.okOn("signin:github.com", "github.com")).toBe(false);
     expect(s.okOn("me.seat", "ana.co.jp")).toBe(true); // readable: no OK needed
     expect(s.okOn("me.passport_number", "ana.co.jp")).toBe(false);
-    s.allow("signin:github.com", "github.com");
+    s.allow("signin:github.com", "github.com", s.view().items.find((x) => x.kind === "signin")!.id);
     s.allow("me.passport_number", "ana.co.jp");
     expect(s.okOn("signin:github.com", "github.com")).toBe(true);
     expect(s.okOn("me.passport_number", "ana.co.jp")).toBe(true);

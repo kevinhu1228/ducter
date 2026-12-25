@@ -1,10 +1,11 @@
 // D214: asking the home for one workbench op (a `wb` frame), and its answer. Kept apart from the
 // workbench's view so app.ts can hand answers here without loading any view.
 import type { ClientFrame } from "@ducter/protocol";
+import type { Refusal } from "@ducter/protocol/src/refusals.ts";
 import type { WbAnswer, WbError, WbRequest } from "@ducter/protocol/src/workbench.ts";
 
 let seq = 0;
-const waiting = new Map<string, { resolve: (a: WbAnswer) => void; reject: (e: { error: WbError; message?: string }) => void }>();
+const waiting = new Map<string, { resolve: (a: WbAnswer) => void; reject: (e: { error: WbError; message?: string; refusal?: Refusal }) => void }>();
 let sender: ((f: ClientFrame) => void) | undefined;
 
 /** Where requests go (app.ts sets it to its socket). */
@@ -25,10 +26,10 @@ export function ask(taskId: string, req: WbRequest): Promise<WbAnswer> {
 }
 
 /** A `wb` frame from the home. */
-export function onWbFrame(f: { id: string; ok: boolean; answer?: WbAnswer; error?: WbError; message?: string }) {
+export function onWbFrame(f: { id: string; ok: boolean; answer?: WbAnswer; error?: WbError; message?: string; refusal?: Refusal }) {
   const w = waiting.get(f.id);
   if (!w) return;
   waiting.delete(f.id);
   if (f.ok && f.answer) w.resolve(f.answer);
-  else w.reject({ error: f.error ?? "failed", ...(f.message ? { message: f.message } : {}) });
+  else w.reject({ error: f.error ?? "failed", ...(f.message ? { message: f.message } : {}), ...(f.refusal ? { refusal: f.refusal } : {}) });
 }

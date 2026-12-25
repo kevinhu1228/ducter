@@ -59,6 +59,8 @@ export interface DucterBrowserOptions extends HostOptions {
   tell?: (taskId: string, text: string) => unknown;
   /** D191: hides saved values (Autofill) from what the browser tools answer. */
   scrub?: (text: string) => string;
+  /** D1156: why 1Password didn't fill this site's sign-in, for its card. */
+  signInWhy?: (taskId: string, site: string) => Promise<import("@ducter/protocol").OnePasswordWhy | undefined>;
   /** D191: a task that fills from Autofill (runs on this browser wherever it can start). */
   wants?: (taskId: string, brief?: string, needs?: TaskNeeds) => boolean;
   /** D436: a D191 Pay Go is open for this task on this site (the only time a press may pay). */
@@ -99,7 +101,7 @@ export function createDucterBrowser(o: DucterBrowserOptions): DucterBrowser {
   const notes = createBrowserNotes();
   const live = createLive({ host, decisions: o.decisions, tasks: o.tasks as LiveDeps["tasks"], persona: o.persona, notes, ...(o.tell ? { tell: o.tell } : {}) });
   const sites = createSites(host);
-  registerBrowserTools({ mcp: o.mcp, host, log: o.log, tasks: o.tasks as any, notes, ...(o.scrub ? { scrub: o.scrub } : {}), ...(o.mayPay ? { mayPay: o.mayPay } : {}), ...(o.media ? { media: o.media } : {}), ...(o.signInElsewhere ? { signInElsewhere: o.signInElsewhere } : {}), ...(o.chromeSites ? { chromeSites: o.chromeSites } : {}) });
+  registerBrowserTools({ mcp: o.mcp, host, log: o.log, tasks: o.tasks as any, notes, ...(o.scrub ? { scrub: o.scrub } : {}), ...(o.signInWhy ? { signInWhy: o.signInWhy } : {}), ...(o.mayPay ? { mayPay: o.mayPay } : {}), ...(o.media ? { media: o.media } : {}), ...(o.signInElsewhere ? { signInElsewhere: o.signInElsewhere } : {}), ...(o.chromeSites ? { chromeSites: o.chromeSites } : {}) });
   const fns = new Set<() => void>();
   const changed = () => fns.forEach((f) => f());
   let installing: Promise<InstallResult> | undefined;

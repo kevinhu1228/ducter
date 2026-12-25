@@ -9,6 +9,26 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Refusals still a sentence, after D1159
+
+- [ ] **The other refusals.** About 1,200 that can reach a client are still a sentence only (an upper bound:
+  "not there on this Ducter" 130, "gone" 67, "the input is wrong" 207, "a computer is away or older" 25, "not
+  signed in" 31, "the work's state stops it" 83, "another program said no" 102, the rest 566, by keyword).
+  Trigger: a surface is touched, or one shows up as a dead end; that surface's move to `refusals.ts` then.
+  "A computer is away or older" and "not signed in" first: their ways exist.
+- [ ] **What runner.ts holds.** A tap held while Ducter restarts (`critical()`), a PR or merge that couldn't be
+  read back (`outside()`), and undo/keep of a folder answer with a sentence; each needs a code there. Trigger:
+  the next change to runner.ts after `ducter/words-arrive`.
+- [ ] **The move's and the workbench's own words into the table.** `move.no.*` and `wb.err.*` live in each
+  client's i18n; they are translated already. Trigger: a third client, or one of them needing a new fact.
+- [ ] **A real merge.** `pr-merge.ts` has only met a pretend gh; its fields were read once from a public PR.
+  Check: Merge PR, Merge when it's ready, an update from the base and a queue (its enqueue and dequeue
+  mutations, and what GitHub calls a ready PR there) on a scratch repository. Trigger: before it is called
+  finished.
+- [ ] **A base changed in the same second.** GitHub's merge takes the expected commit but no expected base, so
+  a PR pointed elsewhere between Ducter's read and its merge still merges there; Ducter says so on the task
+  (`pr_merged_elsewhere`). Trigger: GitHub takes an expected base.
+
 ## Cheaper tests, after D1101
 
 - [ ] **The slow tests that only check what a faster one does.** About 70 of the 117 over 1 s cover no line
@@ -3173,7 +3193,15 @@ note and a `Dn`) before it is built.
       in the Mac app). Trigger: the first real payment.
 - [ ] **The live view's "fill from saved"** plugs into `FillSeam` (`packages/core/src/saved/fill.ts`)
       when the takeover work lands; the owner taps a field, then a saved thing.
-- [ ] **1Password / Bitwarden by reference** (private research, 2026-11-11) §5: 1Password's agent programme is
+- [ ] **Try 从 1Password 用 with a real service account** (D1156): the test list on issue #895, and the four
+      points `research/324` could only read about. The experimental mark goes when they hold. Then phase 2
+      (`autofill.md` §6b): the person's own 1Password on their Mac, if `op` can ask from Ducter's process.
+      Trigger: the first person with a 1Password account willing to try.
+- [ ] **A task with a shell on the home can reach what is saved there** (D1156's review): it runs as the same user as Ducter,
+      so the store's key file, or the token in a running `op`'s environment, is within its reach; cards and hand-saved
+      sign-ins the same. Today: said on the screen, and a small vault advised. What would close it: tasks under a user of their own, or the store and
+      `op` behind a separate helper that only the home can ask. Trigger: before the experimental mark comes off, or the first home shared by several people.
+- [ ] **1Password for Agents / Bitwarden by reference** (private research, 2026-11-11) §5: 1Password's agent programme is
       partner-only; Bitwarden Agent Access SDK is alpha). Trigger: a public path for self-hosted agents.
 - [ ] **Single-use cards** (Stripe Link agent wallet via `link-cli --output-file`, Privacy.com) behind
       the same Pay card, US/Canada. Trigger: a user outside the owner's-card path asks.
@@ -5505,9 +5533,6 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
   nobody's before the runner takes them up (`core/src/workers.ts`, `ORPHAN_WAIT_MS`): the task resumes by its
   id, but a turn that was still running there is cut. INFERRED from the code, not reproduced. *Fix:* the home
   leaves out the keys in `session_links`. *Trigger:* one running turn lost so.
-- [ ] **A person's words in a chat thread, passed on to a stopped task** (`tellTask` in `core/src/core.ts`), reach
-  the runner as Ducter's own (`from: "partner"`, `keep`), so they wait with the hold until someone asks in
-  Ducter or the partner does. *Fix:* the door says whose words they are. *Trigger:* one thread left waiting so.
 - [ ] **A routine's round and a home that stops in the same moment.** The round's words may be said by the
   recovered queue while the routine opens a fresh task for it. *Trigger:* one double round in a Log.
 - [ ] **Read a week of a home's Log** for `undelivered`, `handedBack` and `again` lines against the 618 of before.

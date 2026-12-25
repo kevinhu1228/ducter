@@ -329,7 +329,24 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 	pr, said, stands := prRow(task)
 	switch {
 	case att == protocol.NeedsYou:
+		// The title says which task it is: the question alone, never the title said again before it
+		// (the truth's line names it, for the places with no title). The web's row-says.ts.
+		if tr := task.Truth(); tr == nil || tr.Needs != "stopped" {
+			q := ""
+			if d := a.S.PendingDecision(task.ID); d != nil {
+				if d.CopyKey == nil {
+					q = a.questionOf(d)
+				}
+			} else if r := task.Report(); r != nil && len(r.Questions) > 0 {
+				q = r.Questions[0].Text
+			}
+			if q = strings.TrimSpace(q); q != "" {
+				return q, "needs"
+			}
+		}
 		return words, "needs"
+	case mark == signNeeds && stands != "" && pr.Merge != nil && pr.Merge.State == "stopped": // D1159
+		return firstNonEmpty(a.L.Refusal(pr.Merge.Refusal), a.prWords(task, said)), "needs"
 	case mark == signNeeds && stands != "":
 		if f := a.prFacts(store.PRSaid{Phase: said.Phase, By: said.By}); len(f) > 0 {
 			return f[0], "needs"
@@ -355,6 +372,8 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 			}
 		}
 		return words, tone
+	case mergeWaits(task): // D1159
+		return a.L.T("pr.merge.waiting"), ""
 	case a.prTrouble(task) != "":
 		tone = "failed"
 		if att == protocol.Working || att == protocol.Queued {

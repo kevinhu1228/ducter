@@ -89,7 +89,7 @@ import { namesAgent, relayAnswer, relayHead, relayLocal, relayNotSent, relayQues
 import { destructiveChoice } from "../../protocol/src/destructive.ts";
 import { outwardChoice } from "../../protocol/src/outward-ask.ts";
 import { heldWords as writeHeldWords, retryWords, toldLine } from "../../protocol/src/write-told.ts";
-import { refusalTitled, type Refusal } from "../../protocol/src/refusal.ts";
+import { refusalTitled, type NoAgent } from "../../protocol/src/refusal.ts";
 import { parseRich, RICH_LIMITS, wordsOnly, type RichUi } from "../../protocol/src/rich.ts";
 import { picksView, type PicksView } from "../../protocol/src/picks.ts";
 import { MADE_KINDS, type MadeItem, type MadeKind, type MadeQuery } from "../../protocol/src/made.ts";
@@ -3830,7 +3830,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // explanation the partner writes stands instead of a red status above it.
         const reason = forPerson(msg);
         // D777 (#365): a refusal that carries its facts is said in the person's language (D292).
-        const said = (err as { said?: Refusal } | undefined)?.said;
+        const said = (err as { said?: NoAgent } | undefined)?.said;
         const text = said ? refusalTitled(t?.lang ?? userLang(), args.title, said) : `${args.title}: ${reason}`;
         if (t) {
           t.lastOpenFailed = true;

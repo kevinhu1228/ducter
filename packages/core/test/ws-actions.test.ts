@@ -148,7 +148,7 @@ test("every task_action is acked with action_result (merge carries its ref; fail
     { t: "action_result", taskId: "t1", action: "open_pr", ok: false, message: "GitHub CLI isn't signed in. Run gh auth login in a terminal, then try again." },
     { t: "action_result", taskId: "t1", action: "interrupt", ok: true },
     { t: "action_result", taskId: "t1", action: "undrop", ok: false, message: "Undo isn't available." },
-    { t: "action_result", taskId: "nope", action: "merge", ok: false, message: "I can't find that task." },
+    { t: "action_result", taskId: "nope", action: "merge", ok: false, message: "I can't find that task.", refusal: { code: "task_gone" } },
   ]);
 });
 

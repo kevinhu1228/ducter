@@ -3,20 +3,21 @@
 // never comes back: a sign-in shows its site and user name, a card its last four, a private detail
 // only that it is kept. Edit replaces; there is no reveal. Also the 付款 / Pay card (the security
 // code typed on it goes with the Go and nowhere else) and the first-use OK card.
-import type { DetailKey, DetailView, FillAsk, KeyView, ProxyView, SavedErrorCode, SavedInput, SavedUse, SavedView } from "@ducter/protocol";
+import type { DetailKey, DetailView, FillAsk, KeyView, OnePasswordProblem, OnePasswordView, ProxyView, SavedErrorCode, SavedInput, SavedUse, SavedView } from "@ducter/protocol";
 import { DETAIL_CLASS, KEY_ENV } from "@ducter/protocol";
 import { cardBrand, cardLabel, luhn, siteOf } from "@ducter/protocol/src/saved.ts";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { title, type DecisionState } from "./store.ts";
-import { Btn, DangerButton, Facts, How, Seg, Toggle } from "./controls.tsx";
+import { Btn, DangerButton, Facts, How, LinkBtn, Seg, Toggle } from "./controls.tsx";
 import { ago } from "./format.ts";
-import { Said, say, Waiting } from "./set-grid.tsx";
+import { CopyLine } from "./lend.tsx";
+import { GConfirm, Said, say, Step, Waiting } from "./set-grid.tsx";
 import { TABLES } from "./i18n.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
-type Editing = { kind: "signin"; item?: SavedView } | { kind: "card"; item?: SavedView } | { kind: "key"; item?: KeyView } | { kind: "proxy"; item?: ProxyView } | { kind: "details" } | null;
+type Editing = { kind: "signin"; item?: SavedView } | { kind: "card"; item?: SavedView } | { kind: "key"; item?: KeyView } | { kind: "proxy"; item?: ProxyView } | { kind: "details" } | { kind: "onepassword" } | null;
 
 /** The details form, in the order a booking asks for them. */
 const DETAIL_ORDER: DetailKey[] = ["name", "email", "phone", "birthday", "address", "passport_number", "passport_country", "passport_expiry", "known_traveler", "loyalty", "seat", "meal"];
@@ -106,13 +107,31 @@ const ERR_FIELD: Record<SavedErrorCode, string> = {
   proxy_user: "address",
   proxy_socks5: "address",
   proxy_password_in_address: "address",
+  op_token_missing: "op",
+  op_token_shape: "op",
+  op_token: "op",
+  op_not_installed: "op",
+  op_unsafe_op: "op",
+  op_old: "op",
+  op_moved_op: "op",
+  op_unreachable: "op",
+  op_slow: "op",
+  op_limit: "op",
+  op_failed: "op",
 };
 
 /** A code's words (key_env_denied names the variable and a name that works). */
 export function errWords(code: SavedErrorCode, arg?: string): string {
   if (code === "key_env_denied") return t("af.err.key_env_denied", arg ?? "", (arg ?? "").replace(/^_+/, ""));
+  // D1156: what is wrong with 1Password reads the same on the token's field and on its row.
+  if (code.startsWith("op_") && !code.startsWith("op_token")) return opProblem(code.slice(3) as OnePasswordProblem);
   return t(`af.err.${code}`, arg ?? "");
 }
+
+/** D1156: the computer the password passes through, by name. */
+const opHome = () => A.homeName || t("af.op.home");
+/** D1156: what is wrong with 1Password, and the way out, in the person's words. */
+export const opProblem = (p: OnePasswordProblem): string => t(`af.op.p.${p}`, opHome());
 
 /**
  * Settings pass 9: one form's problems, field by field. The form's own checks speak as soon as what
@@ -123,7 +142,7 @@ export function errWords(code: SavedErrorCode, arg?: string): string {
 function useProblems(kind: string) {
   const [tried, setTried] = useState(false);
   const f = A.saved;
-  const home = A.savedFailed && f?.ok === false && f.code && A.savedKind === kind ? { field: ERR_FIELD[f.code], words: errWords(f.code, f.arg) } : undefined;
+  const home = A.savedFailed && !A.savedLost && f?.ok === false && f.code && A.savedKind === kind ? { field: ERR_FIELD[f.code], words: errWords(f.code, f.arg) } : undefined;
   /** The words under a field: the home's refusal, a check that fails, or (after a Save) a field still empty. */
   const at = (field: string, own: string | undefined, empty: string | false) => (home?.field === field ? home.words : own ?? (tried && empty ? t(`af.err.${empty}`) : undefined));
   /** Typing clears the home's refusal (it was about what was there). */
@@ -324,6 +343,12 @@ function DetailsForm({ details, done }: { details: DetailView[]; done: () => voi
  *  the home's English never shows in a Chinese form (Settings pass 9). A field's refusal stands under it. */
 function AfError() {
   const f = A.saved;
+  if (A.savedLost && A.savedFailed)
+    return (
+      <div class="small warn" role="alert">
+        {t("af.err.lost")}
+      </div>
+    );
   if (!f || f.ok !== false || !A.savedFailed || f.code) return null;
   return (
     <div class="small warn" role="alert">
@@ -331,6 +356,172 @@ function AfError() {
     </div>
   );
 }
+
+// ---------- D1156: 从 1Password 用 / Use from 1Password ----------
+
+const OP_ACCOUNTS = "https://start.1password.com/developer-tools/infrastructure-secrets/serviceaccount/";
+
+/** D1156, experimental: what the last check found, in words, and a copy of it that is safe in public (the home
+ *  builds it: versions, counts and the kind of error). */
+function OpChecked({ v, good }: { v: OnePasswordView; good?: boolean }) {
+  const [shown, setShown] = useState(false);
+  const c = v.check;
+  if (!c || (c.ok && !good)) return null;
+  return (
+    <div class="af-op-check">
+      <div class="small" role="status">
+        {c.ok ? t("af.op.check.ok", c.version ?? "", ago(A.L, v.lookedAt ?? new Date().toISOString())) : t(`af.op.stop.${c.stopped ?? "op"}`)}
+      </div>
+      <Btn kind="text" size="sm" flush chev expanded={shown} label={t("af.op.report")} onClick={() => setShown(!shown)} />
+      {shown && (
+        <>
+          {v.opPath && <div class="small af-op-path">{t("af.op.path", v.opPath)}</div>}
+          <div class="small">{t("af.op.report.why")}</div>
+          <CopyLine text={c.report} kind="check" />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** How to connect it: install `op` first when it isn't there (one line, copied; Ducter never fetches it), then
+ *  a vault, a service account and its token, pasted once. Also how a new token replaces one. */
+function OnePasswordForm({ v, renew, done }: { v: OnePasswordView; renew?: boolean; done: () => void }) {
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const P = useProblems("onepassword");
+  const err = P.at("op", undefined, !token.trim() && "op_token_missing");
+  const waiting = busy && !A.savedFailed;
+  const home = opHome();
+  const go = () => {
+    P.setTried(true);
+    if (!token.trim() || waiting) return;
+    setBusy(true);
+    A.savedOnePassword({ do: "connect", token }, () => (say("af-op", t("said.af.op")), done()));
+  };
+  if (!v.op)
+    return (
+      <div class="acct-form af-form af-op">
+        <div>{v.unsafeOp ? t("af.op.p.unsafe_op", home) : t("af.op.step.op", home)}</div>
+        {v.unsafeOp && <div class="small af-op-path">{t("af.op.unsafe", v.unsafeOp)}</div>}
+        {v.install && <CopyLine text={v.install} kind="line" />}
+        <LinkBtn kind="text" size="sm" href={v.page} label={t("af.op.step.op.page")} />
+        {checked && !waiting && !v.unsafeOp && (
+          <div class="small warn" role="status">
+            {t("af.op.still")}
+          </div>
+        )}
+        <AfError />
+        <div class="row">
+          <Btn kind="primary" label={t("af.op.check")} busy={waiting} onClick={() => (setBusy(true), setChecked(false), A.savedOnePassword({ do: "look" }, () => (setBusy(false), setChecked(true))))} />
+          <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
+        </div>
+      </div>
+    );
+  const paste = <Field id="af-op-token" label={t("af.op.token")} value={token} onInput={P.typed((s) => (setBusy(false), setToken(s)))} type="password" auto="off" placeholder="ops_…" err={err} />;
+  return (
+    <div class="acct-form af-form af-op">
+      <ol class="chat-steps af-steps">
+        {!renew && <Step n={1} text={t("af.op.step.vault")} />}
+        <Step n={renew ? 1 : 2} text={t("af.op.step.account")}>
+          <LinkBtn kind="text" size="sm" href={OP_ACCOUNTS} label={t("af.op.step.account.page")} />
+        </Step>
+        <Step n={renew ? 2 : 3} text={t("af.op.step.token")}>
+          {paste}
+        </Step>
+      </ol>
+      <div class="small">{t("af.op.honest", home)}</div>
+      {v.opPath && <div class="small af-op-path">{t("af.op.path", v.opPath)}</div>}
+      <AfError />
+      {err && token.trim() && !A.savedLost && <OpChecked v={v} />}
+      <div class="row">
+        <Btn kind="primary" label={t(waiting ? "af.op.going" : "af.op.go")} busy={waiting} onClick={go} />
+        <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
+      </div>
+    </div>
+  );
+}
+
+
+/** 1Password once connected: how it stands, looked at again, its token changed, or gone. */
+function OnePasswordOpen({ v, done }: { v: OnePasswordView; done: () => void }) {
+  const [renew, setRenew] = useState(false);
+  const [sure, setSure] = useState(false);
+  const [sent, setBusy] = useState(false);
+  const busy = sent && !A.savedFailed;
+  if (renew) return <OnePasswordForm v={v} renew done={done} />;
+  // Another op than the one kept: run only once the person has seen where it is.
+  const moved = v.problem === "moved_op" && v.foundOp;
+  const use = moved && <Btn kind="primary" label={t("af.op.use")} about={moved} busy={busy} onClick={() => (setBusy(true), A.savedOnePassword({ do: "use", path: moved }, () => setBusy(false)))} />;
+  const look = <Btn kind={v.problem === "token" ? "secondary" : "primary"} label={t(busy ? "af.op.looking" : "af.op.look")} busy={busy} onClick={() => (setBusy(true), A.savedOnePassword({ do: "look" }, () => setBusy(false)))} />;
+  const fresh = <Btn kind={v.problem === "token" ? "primary" : "secondary"} label={t("af.op.renew")} onClick={() => setRenew(true)} />;
+  return (
+    <div class="acct-form af-form af-op">
+      {v.problem === "not_installed" && v.install && <CopyLine text={v.install} kind="line" />}
+      {!v.problem && !v.count && <div class="small">{t("af.op.empty")}</div>}
+      {!v.problem && !sure && !!v.noSite && <div class="small">{t("af.op.nosite", v.noSite)}</div>}
+      {!sure && <div class="small">{t("af.op.honest", opHome())}</div>}
+      {!sure && <div class="small">{t("af.op.worry")}</div>}
+      {!sure && v.unsafeOp && <div class="small af-op-path">{t("af.op.unsafe", v.unsafeOp)}</div>}
+      {!sure && moved && <div class="small af-op-path">{t("af.op.found", moved)}</div>}
+      {!v.problem && !sure && !v.check && v.lookedAt && <div class="small">{t("af.op.looked", ago(A.L, v.lookedAt))}</div>}
+      <AfError />
+      {!sure && !busy && !moved && !(A.savedLost && A.savedFailed) && <OpChecked v={v} good />}
+      {sure ? (
+        <GConfirm ask={t("af.op.remove.ask")} keep={t("af.cancel")} go={t("af.remove.go")} about="1Password" onKeep={() => setSure(false)} onGo={() => A.savedOnePassword({ do: "remove" }, () => (say("af-op", t("said.af.op.removed")), done()))} />
+      ) : (
+        <div class="row">
+          {moved ? use : v.problem === "token" ? [fresh, look] : [look, fresh]}
+          <span class="grow" />
+          <Btn kind="text" label={t("af.remove")} about="1Password" onClick={() => setSure(true)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The group: an add row while it isn't connected, else its one row. Not drawn for a home before it. */
+function OnePasswordGroup({ v, open, onOpen, done }: { v: OnePasswordView; open: boolean; onOpen: () => void; done: () => void }) {
+  const line = v.vaults?.length ? t("af.op.line", v.vaults.join(t("acct.sep")), v.count ?? 0) : t("af.op.line.none");
+  return (
+    <section class="set">
+      <h3>{t("af.op")}</h3>
+      <div class="set-card">
+        {v.on ? (
+          <button class="set-row" aria-expanded={open} onClick={open ? done : onOpen}>
+            <span class="af-mark" aria-hidden="true">
+              <KeyGlyph />
+            </span>
+            <span class="grow">
+              <b>{v.problem ? "1Password" : t("af.op.on")}</b>
+              {v.problem ? <small class="tone-bad">{opProblem(v.problem)}</small> : <small>{line}</small>}
+            </span>
+          </button>
+        ) : (
+          !open && (
+            <button class="set-row af-add" onClick={onOpen}>
+              <span class="af-plus" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 14 14">
+                  <path d="M7 2.5v9M2.5 7h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </span>
+              <span class="grow">
+                <b>{t("af.op.add")}</b>
+                <small>{t("af.op.why")}</small>
+              </span>
+            </button>
+          )
+        )}
+        {open && <div class="set-item">{v.on ? <OnePasswordOpen v={v} done={done} /> : <OnePasswordForm v={v} done={done} />}</div>}
+      </div>
+      <Said k="af-op" />
+    </section>
+  );
+}
+
+/** How many of 1Password's sign-ins the list shows before the rest wait behind one quiet line. */
+const OP_SHOWN = 6;
 
 // D399: a row speaks only when it differs: never used is every new row's state, so it says nothing.
 const usedLine = (x: { usedAt?: string }) => (x.usedAt ? t("af.used", ago(A.L, x.usedAt)) : "");
@@ -351,10 +542,15 @@ export function AutofillSettings() {
     // Opened before the socket said welcome (a deep link): ask once it has.
   }, [A.S.welcomed]);
   const [editing, setEditing] = useState<Editing>(null);
+  const [more, setMore] = useState(false);
   const f = A.saved;
   if (!f) return <Waiting text={t("conn.connecting")} />;
   const done = () => setEditing(null);
-  const signins = f.items.filter((x) => x.kind === "signin");
+  const all = f.items.filter((x) => x.kind === "signin");
+  // D1156: a big vault doesn't push the cards off the page: its first few, the rest one tap away.
+  const there = all.filter((x) => x.in);
+  const folded = more || there.length <= OP_SHOWN + 1 ? 0 : there.length - OP_SHOWN;
+  const signins = folded ? all.filter((x) => !x.in || there.indexOf(x) < OP_SHOWN) : all;
   const cards = f.items.filter((x) => x.kind === "card");
   const kept = f.details.filter((d) => d.kept);
   // D291: the details are facts, not one comma-joined run: the name is the row's title, the email
@@ -374,7 +570,17 @@ export function AutofillSettings() {
           {signins.map((x) =>
             editing?.kind === "signin" && editing.item?.id === x.id ? (
               <div class="set-item" key={x.id}>
-                <SignInForm item={x} done={done} />
+                {x.in ? (
+                  <div class="acct-form af-form">
+                    <b dir="auto">{x.label}</b>
+                    <div class="small">{t("af.op.item")}</div>
+                    <div class="row">
+                      <Btn kind="secondary" label={t("af.op.item.ok")} about={x.label} onClick={done} />
+                    </div>
+                  </div>
+                ) : (
+                  <SignInForm item={x} done={done} />
+                )}
               </div>
             ) : (
               <button class="set-row" key={x.id} onClick={() => edit({ kind: "signin", item: x })} aria-label={`${x.site} ${x.username}`}>
@@ -384,11 +590,19 @@ export function AutofillSettings() {
                 </span>
                 <span class="grow">
                   <b class="af-name" title={x.label} dir="auto">{x.label}</b>
-                  <small>{x.username}</small>
+                  {x.in ? <Facts class="af-facts" items={[x.username || t("af.op.nouser"), t("af.op.in")]} /> : <small>{x.username}</small>}
                 </span>
                 {x.usedAt && <span class="g-state">{usedLine(x)}</span>}
               </button>
             ),
+          )}
+          {!!folded && (
+            <button class="set-row af-add" onClick={() => setMore(true)}>
+              <span class="af-plus" aria-hidden="true" />
+              <span class="grow">
+                <small>{t("af.op.more", folded)}</small>
+              </span>
+            </button>
           )}
           {editing?.kind === "signin" && !editing.item ? (
             <div class="set-item">
@@ -410,6 +624,8 @@ export function AutofillSettings() {
         </div>
         <Said k="af-signins" />
       </section>
+
+      {f.onepassword && <OnePasswordGroup v={f.onepassword} open={editing?.kind === "onepassword"} onOpen={() => edit({ kind: "onepassword" })} done={done} />}
 
       <section class="set">
         <h3>{t("af.cards")}</h3>
@@ -667,6 +883,7 @@ export function FillBody({ d, compact }: { d: DecisionState; compact?: boolean }
     <>
       {!compact && <div class="q">{fillTitle(f)}</div>}
       <div class="small sub">{t(f.kind === "signin" ? "fill.why.signin" : "fill.why.detail")}</div>
+      {open && f.noUser && <div class="small sub">{t("fill.nouser")}</div>}
       {open ? (
         <div class={compact ? "tray" : "btns decide"}>
           <Btn kind="primary" size={compact ? "sm" : undefined} label={t("fill.go")} about={f.site} onClick={() => A.decide(d.decisionId, "go")} />

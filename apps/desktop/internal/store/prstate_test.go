@@ -24,6 +24,11 @@ func TestPRStateFromTheSharedFixture(t *testing.T) {
 			Want   PRSaid          `json:"want"`
 			Stands string          `json:"stands"`
 		} `json:"cases"`
+		GoesOn []struct {
+			Name   string          `json:"_"`
+			PR     protocol.TaskPR `json:"pr"`
+			Stands string          `json:"stands"`
+		} `json:"goesOn"`
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
 		t.Fatal(err)
@@ -37,7 +42,16 @@ func TestPRStateFromTheSharedFixture(t *testing.T) {
 			t.Errorf("%s: stands %s, want %s", c.Name, s, c.Stands)
 		}
 	}
-	if len(f.Cases) < 10 {
+	for _, c := range f.GoesOn { // D1159
+		_, _, s := (&Task{ID: "t", Card: &protocol.TaskCard{Attention: protocol.Done, PRs: []protocol.TaskPR{c.PR}}}).PRGoesOn()
+		if s == "" {
+			s = "done"
+		}
+		if s != c.Stands {
+			t.Errorf("%s: goes on %s, want %s", c.Name, s, c.Stands)
+		}
+	}
+	if len(f.Cases) < 10 || len(f.GoesOn) < 4 {
 		t.Fatal("fixture too small")
 	}
 }

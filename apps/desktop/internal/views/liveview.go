@@ -50,8 +50,12 @@ const liveStuckAfter = 40 * time.Second
 func (a *App) signInButtons(c *ui.Context, d *store.DecisionState, st decisionStyle) {
 	t := a.T
 	site := d.SignIn.Site
+	op := d.SignIn.OnePassword
 	if d.Resolved != nil || d.Pending != "" {
 		msg := a.L.T("signin.resolved")
+		if op != "" && ((d.Resolved != nil && d.Resolved.Option == "reply") || (d.Resolved == nil && d.Pending == "reply")) {
+			msg = a.L.T("signin.op.again.done") // D1156
+		}
 		if (d.Resolved != nil && d.Resolved.Option == "hold") || d.Pending == "hold" {
 			msg = a.L.T("signin.resolved.hold")
 		}
@@ -61,10 +65,22 @@ func (a *App) signInButtons(c *ui.Context, d *store.DecisionState, st decisionSt
 		})
 		return
 	}
+	if op != "" {
+		// D1156: it was to come from 1Password: what went wrong, and where it is mended.
+		uiText(c, keepClauses(a.L.T("signin.op."+op))).FontSize(t.SM).LineHeight(1.5).TextColor(t.Ink)
+		if op == "token" || op == "not_installed" || op == "unsafe_op" || op == "old" || op == "moved_op" || op == "failed" {
+			if a.quietLink(c, "signin-op", a.L.T("exit.password.open"), a.L.T("exit.password.open")) {
+				a.openTab(TabAutofill)
+			}
+		}
+	}
 	uiText(c, a.L.T("signin.why")).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkSoft)
 	ui.Row(c.Key("signin:" + d.DecisionID)).Gap(t.S3).Wrap().AlignItems(ui.Center).Children(func() {
 		if a.buttonFor(c, a.L.T("signin.open"), site, btnPrimary, st.height, st.quietBg) {
 			a.OpenLive(d.DecisionID, site)
+		}
+		if op != "" && a.buttonFor(c, a.L.T("signin.op.again"), site, btnSecondary, st.height, st.quietBg) {
+			a.Decide(d.DecisionID, "reply", a.L.T("signin.op.again"))
 		}
 		if a.buttonFor(c, a.L.T("signin.later"), site, btnSecondary, st.height, st.quietBg) {
 			a.Decide(d.DecisionID, "hold", "")

@@ -18,5 +18,11 @@
     { "_": "D602: a duplicate that is not a draft", "pr": { "state": "open", "standing": { "at": "2026-11-24T16:43:29Z", "checks": { "total": 3, "passed": 3, "failed": [], "pending": [] } }, "letGo": { "why": "duplicate", "at": "2026-11-26T08:26:50Z" } }, "want": { "phase": "duplicate" }, "stands": "done" },
     { "_": "D602: let go when the person ended the task, still open", "pr": { "state": "open", "standing": { "at": "2026-11-24T16:43:29Z", "awaiting": ["hawkingrei"] }, "letGo": { "why": "ended", "at": "2026-11-26T08:30:00Z" } }, "want": { "phase": "let_go" }, "stands": "done" },
     { "_": "D602: merged after it was let go reads merged", "pr": { "state": "merged" , "letGo": { "why": "unneeded", "at": "2026-11-26T08:30:00Z" } }, "want": { "phase": "merged" }, "stands": "done" }
+  ],
+  "goesOn": [
+    { "_": "D1159: ready with nothing asked needs the person", "pr": { "state": "open", "standing": { "at": "2026-11-24T08:00:00Z", "checks": { "total": 3, "passed": 3, "failed": [], "pending": [] }, "approvedBy": ["hawkingrei"], "merge": "clean" } }, "stands": "needs" },
+    { "_": "D1159: a merge asked for waits on its own", "pr": { "state": "open", "standing": { "at": "2026-11-24T08:00:00Z", "checks": { "total": 3, "passed": 3, "failed": [], "pending": [] }, "approvedBy": ["hawkingrei"], "merge": "clean" }, "merge": { "state": "waiting", "at": "2026-11-24T09:00:00Z" } }, "stands": "waiting" },
+    { "_": "D1159: a merge that stopped waiting needs the person", "pr": { "state": "open", "standing": { "at": "2026-11-24T08:00:00Z", "checks": { "total": 3, "passed": 1, "failed": [], "pending": ["build"] } }, "merge": { "state": "stopped", "at": "2026-11-24T09:00:00Z", "refusal": { "code": "pr_changed" } } }, "stands": "needs" },
+    { "_": "D1159: merged is done, whatever was asked", "pr": { "state": "merged", "merge": { "state": "waiting", "at": "2026-11-24T09:00:00Z" } }, "stands": "done" }
   ]
 }

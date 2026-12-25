@@ -218,6 +218,22 @@ export function Said(p: { k: string; in?: boolean }) {
   );
 }
 
+/** One numbered step on the tile column: its sentence, then what it needs. Shared by Chat apps and
+ *  从 1Password 用 / Use from 1Password (D1156); the Mac's `chatStep`. */
+export function Step(p: { n: number; text: string; children?: ComponentChildren }) {
+  return (
+    <li class="chat-step">
+      <span class="chat-mark" aria-hidden="true">
+        {p.n}
+      </span>
+      <div class="grow">
+        <p>{p.text}</p>
+        {p.children}
+      </div>
+    </li>
+  );
+}
+
 /** A field inside a settings group (a chat app's token, a TypeSafe key): its label over it, a password
  *  input unless `secret` is false. Shared by Chat apps and Partner › More (D1022). */
 export function GField(p: { id: string; label: string; value: string; placeholder: string; onInput: (v: string) => void; wrong?: boolean; secret?: boolean }) {

@@ -1,6 +1,25 @@
 # Changelog
 
-## 0.1.287 - 2026-12-26
+## 0.1.289 - 2026-12-26
+
+<!-- whats-new
+zh: 任务的 PR 可以直接在 Ducter 里合并；合不了会说为什么
+en: Merge a task's PR in Ducter; when it can't, it says why
+-->
+
+**Merge a pull request**
+- A finished task's open pull request has a **Merge** button. It merges the version you saw: if somebody pushed a new
+  commit or changed the branch it goes into, Ducter stops and shows you what is there now.
+- When checks are still running, **Merge when it's ready** waits for them and merges then. **Stop waiting** ends that at
+  once. Ducter does the waiting itself, so a wait stands still while Ducter is off.
+
+**When something is refused**
+- A merge, a pull request or a commit that can't go through says why in a sentence, with what you can do next as
+  buttons: show the conflict to the task, sign in to GitHub, leave a file out.
+- Before Ducter commits a task's work, it checks for keys, conflict marks and very large files, and asks first.
+- What you tell a task while its work is being committed waits, and arrives once right after.
+
+## 0.1.288 - 2026-12-26
 
 <!-- whats-new
 zh: 发给任务的话一定送到，或者只告诉你一次没送到
@@ -14,6 +33,34 @@ en: What you tell a task arrives, or you are told once
 - If a message really can't get through, you see one line about it, not one for each try.
 - When Ducter can't tell whether the agent saw a message before it was cut off, it says it again and tells the
   agent so.
+
+## 0.1.287 - 2026-12-26
+
+<!-- whats-new
+zh: 试一试：1Password 登录、Windows 应用
+en: To try: 1Password sign-ins, a Windows app, Gemini quick calls
+-->
+
+These three are experiments. Each says so where you turn it on, and we'd like to hear how it goes.
+
+**Sign-ins from 1Password (experimental)**
+- Keep a sign-in in 1Password and let a task fill it in on its own website. Settings › Passwords & cards › Use from
+  1Password. You give Ducter a small vault with a read-only service account; it asks for your OK the first time each
+  sign-in is used, and never shows the password to the AI.
+- We have no 1Password account, so this hasn't run against the real service yet.
+- A sign-in you saved for `localhost` without a port now fills only on the default port. If your program uses another
+  one, such as `localhost:3000`, open the sign-in and add the port to its website.
+
+**A Windows app (experimental)**
+- Ducter's own window on a Windows 11 PC, for a Ducter that runs on your Mac or a Linux server. It is a zip on the
+  release page, isn't signed yet and doesn't update itself.
+
+**Quick calls by Gemini (experimental)**
+- The small yes-or-no calls Ducter makes can go to Google's Gemini with your own key, beside your cheapest model and
+  Jev. Built by HamsteRider-m. We haven't tried it with a real key yet.
+
+**Also**
+- On the Mac, a task that asks you something no longer says its title twice.
 
 ## 0.1.286 - 2026-12-26
 

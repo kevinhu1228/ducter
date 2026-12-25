@@ -1,4 +1,5 @@
 // Assembles the control plane: Log, registry, decisions, living message, MCP hub, WS server.
+import { createPrMerges } from "./pr-merges.ts";
 import { runtimeOf } from "../../protocol/src/keeps.ts";
 import { createPreviews, loopbackOf } from "./preview.ts";
 import { actAs, actingPersona } from "./acting.ts";
@@ -348,6 +349,9 @@ export interface CoreOptions {
   defaultDelayMs?: number;
   /** D233: how long ask_for_key waits in the call for the person (tests); default per harness. */
   keyWaitMs?: number;
+  /** D1156: a fake of 1Password's `op` command, and its limits (tests). */
+  op?: import("./saved/op.ts").Op;
+  opLimits?: { readMs?: number; listMs?: number; allMs?: number; lookWaitMs?: number };
   /** D599: how often a one-time-code sign-in's status command runs (tests). */
   deviceCheckMs?: number;
   /**
@@ -423,6 +427,8 @@ export interface CoreOptions {
   newFolderHome?: (name: string) => NewFolderResult;
   /** D272 test seam: the home's own GitHub sign-in (default: this computer's gh). */
   gitLoginHome?: GitLogin;
+  /** D1159 test seam: the gh a PR is merged with on the home (default: this computer's; tests: none). */
+  prMergeGh?: import("@ducter/protocol/src/pr-merge.ts").GhHere;
   /** D345 test seam: puts gh on the home (default: Homebrew or GitHub's own build; tests: none). */
   ghInstaller?: GhInstaller;
   /** D668/D670 (private research, 2026-11-28 §3.6): test seams for a plugin's git, sandbox and curated list. */
@@ -1932,7 +1938,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   connections.recoverWords?.();
 
   // D191: 密码和银行卡 / Passwords & cards (D336; Autofill in code): saved sign-ins, cards and details, filled by reference in Ducter's browser.
-  const autofill = createAutofill({ dataDir, persona: persona.id, mcp, log, tasks: tasks as never, ...(opts.platform ? { platform: opts.platform } : {}) });
+  const autofill = createAutofill({ dataDir, persona: persona.id, mcp, log, tasks: tasks as never, decisions, version: DUCTER_VERSION, avoid: () => [dataDir, ...projects.list().flatMap((p) => (p.place.kind === "repo" ? [p.place.repoPath] : p.place.kind === "folder" ? [p.place.path] : []))], ...(opts.platform ? { platform: opts.platform } : {}), ...(opts.op ? { op: opts.op } : {}), ...(opts.opLimits ? { opLimits: opts.opLimits } : {}) });
   autofillRef = autofill;
   // D233: 密钥 / Keys a task asks the person for. No key value ever enters the Log: every event's
   // body is scrubbed of them on the way in (a command that printed one shows dots everywhere).
@@ -1963,7 +1969,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     computers: () => computers.workers?.() ?? [],
     lang: () => langNow(),
     media: () => mediaRef.store,
-    send: (taskId, text, media) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, media.length ? media : undefined) : Promise.reject(new Error("runner is not available"))),
+    send: (taskId, text, media) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, media.length ? media : undefined, { answer: true }) : Promise.reject(new Error("runner is not available"))),
     ...(opts.bringCall ? { call: opts.bringCall } : {}),
   });
   // D1134: a task's own write in the person's connection, with its files, on one card.
@@ -1977,7 +1983,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     media: () => mediaRef.store,
     call: opts.bringCall ?? computerCall(() => workersRef),
     lang: () => langNow(),
-    send: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "ducter") : Promise.reject(new Error("runner is not available"))),
+    // D1155: what came of the person's own tap: their answer, so it ends a Stop's hold.
+    send: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, undefined, { answer: true }) : Promise.reject(new Error("runner is not available"))),
   });
   const keys = createKeys({ dataDir, mcp, log, decisions, store: autofill.store, tasks, copy: keyCopy, ...(opts.keyWaitMs !== undefined ? { waitMs: () => opts.keyWaitMs! } : {}) });
   autofill.keys = keys;
@@ -1993,7 +2000,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const browser =
     opts.browser === false
       ? undefined
-      : createDucterBrowser({ dataDir, mcp, log, tasks, decisions, persona: persona.id, device: () => thisComputer(opts.update?.homeName), ...(opts.platform ? { platform: opts.platform } : {}), lang: () => { const l = settings.get().language; return intlLocale(l === "auto" ? undefined : l); }, workers: () => workersRef, workerBrowserVersion: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.abilities?.find((a) => a.id === "web")?.detail, scrub: (t) => autofill.scrub(t), wants: (taskId, brief, needs) => { const open = log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0]?.body as { brief?: string; needs?: TaskNeeds } | undefined; return !!(needs ?? open?.needs)?.buy || autofill.wants(brief !== undefined ? { brief } : open); }, mayPay: (taskId, site) => autofill.fill?.mayPay(taskId, site) ?? false, media: () => mediaRef.store, signInElsewhere: (taskId, site) => loadout.signInElsewhere(taskId, site, runner), chromeSites: { has: (site) => !!settings.get().chromeSites?.includes(site), add: (site) => settings.rememberChrome(site) }, tell: (taskId, text) => runner?.send(taskId, text, undefined, "ducter").catch((e) => console.warn(`[core] couldn't tell ${taskId} the browser is back:`, (e as Error).message)), proxyAuth: (p) => { const pw = autofill.store.proxyPassword(exitProxyKey(p)); return pw !== undefined && p.username ? { username: p.username, password: pw } : undefined; }, workerExit: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.exit, ...(opts.browser ?? {}) });
+      : createDucterBrowser({ dataDir, mcp, log, tasks, decisions, persona: persona.id, device: () => thisComputer(opts.update?.homeName), ...(opts.platform ? { platform: opts.platform } : {}), lang: () => { const l = settings.get().language; return intlLocale(l === "auto" ? undefined : l); }, workers: () => workersRef, workerBrowserVersion: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.abilities?.find((a) => a.id === "web")?.detail, scrub: (t) => autofill.scrub(t), signInWhy: async (taskId, site) => autofill.fill?.signInWhy(taskId, site), wants: (taskId, brief, needs) => { const open = log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0]?.body as { brief?: string; needs?: TaskNeeds } | undefined; return !!(needs ?? open?.needs)?.buy || autofill.wants(brief !== undefined ? { brief } : open); }, mayPay: (taskId, site) => autofill.fill?.mayPay(taskId, site) ?? false, media: () => mediaRef.store, signInElsewhere: (taskId, site) => loadout.signInElsewhere(taskId, site, runner), chromeSites: { has: (site) => !!settings.get().chromeSites?.includes(site), add: (site) => settings.rememberChrome(site) }, tell: (taskId, text) => runner?.send(taskId, text, undefined, "ducter").catch((e) => console.warn(`[core] couldn't tell ${taskId} the browser is back:`, (e as Error).message)), proxyAuth: (p) => { const pw = autofill.store.proxyPassword(exitProxyKey(p)); return pw !== undefined && p.username ? { username: p.username, password: pw } : undefined; }, workerExit: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.exit, ...(opts.browser ?? {}) });
   if (browser) autofill.attachBrowser(browser.host);
   if (browser) decorateBrowsing = (o) => browser.decorate(o);
   // D840 (issue #433): 出口 / Exit on one computer's card under 上网. The setting is that computer's
@@ -2369,11 +2376,11 @@ export function startCore(opts: CoreOptions = {}): Core {
     judge: (q) => (doorJudge ? doorJudge(q) : Promise.resolve(undefined)),
     door: channelDoor,
     // D893: a post's files go with its words, as a person's own pictures and files do.
-    tellTask: async (taskId, text, media) => {
+    tellTask: async (taskId, text, media, owner) => {
       if (!runner) return false;
       // D974: a word in the thread is never lost: when the run's session can't start
       // it is held and goes first with the next session (hel 2026-12-10, 「在 GA 流程了么？」).
-      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined, { keep: true });
+      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined, { keep: true, ...(owner ? { answer: true } : {}) });
       return true;
     },
     // D1018: the owner's own word in the run's thread answers its open card, as their tap would.
@@ -3829,7 +3836,11 @@ export function startCore(opts: CoreOptions = {}): Core {
   // on the interface the home listens on).
   const hostname = opts.hostname ?? (process.env.DUCTER_HOST || "127.0.0.1");
   const previews = createPreviews({ hostname, route: (id) => runner?.pageRoute?.(id), loopback: loopbackOf });
-  const workbench = createWbFrames({ log, runner: () => runner, previews, exclude: () => [port, ...(previewsPorts())] });
+  const workbench = createWbFrames({ log, runner: () => runner, previews, exclude: () => [port, ...(previewsPorts())], device: (id) => {
+    const dev = tasks.get(id)?.place.device;
+    const l = dev && dev !== "local" ? workersRef?.link(dev) : undefined;
+    return l ? { id: l.id, name: l.name } : undefined;
+  } });
   const previewsPorts = () => previews.list().map((p) => p.previewPort);
   // D534: @ and / in the composers: plain lookups over what the home already holds.
   const mentions = createMentions({
@@ -3909,7 +3920,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     updateHeld = o;
     flushUpdate();
   };
+  // D1159: Merge on a task's open PR, and the merges that wait until they can.
+  const prMerges = createPrMerges({ log, tasks, clock, gh: opts.prMergeGh ?? (process.env.NODE_ENV === "test" ? { run: async () => ({ code: 127, out: "", err: "", missing: true as const }) } : {}), link: (dev) => workersRef?.link(dev) });
   const ws = createWsHandler({
+    prMerges,
     standIn: { undo: (id) => api.standIn?.undo(id) ?? { ok: false as const, error: "answers for you are not available" }, kinds: () => api.standIn?.kinds() ?? [], prepared: () => api.standIn?.prepared() ?? [], move: (kind, dir) => api.standIn?.move(kind, dir) ?? { ok: false as const, error: "answers for you are not available" } },
     home: {
       fp: identity.fp,
@@ -5432,6 +5446,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       holdings.stop();
       closeLoopRepair.stop();
       work.stop();
+      prMerges.stop();
       limitWaits.stop();
       brainHold.stop();
       freeBudget.stop();

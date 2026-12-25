@@ -9,6 +9,7 @@ import { onTheWay, stoppedWait } from "../src/onhand.tsx";
 import { truthState } from "../src/onhand-list.tsx";
 import { signOf } from "../src/row-says.ts";
 import { canIntegrate, type Task } from "../src/store.ts";
+import { mergeOffer } from "../src/refusal.tsx";
 import { headVerb } from "../src/task-head.tsx";
 import { outcomeActions } from "../src/views.tsx";
 
@@ -37,15 +38,16 @@ test("the same words in both languages, one for every refusal", () => {
 test("while they have it, it isn't done: a waiting mark and word wherever it stands, and nothing of it is merged or published", () => {
   const at = new Date().toISOString();
   const place = { kind: "repo", device: "local", repoPath: "/w", branch: "ducter/t", baseBranch: "main" } as TaskCard["place"];
-  const pr = { pr: "a/b#1", url: "https://github.com/a/b/pull/1", state: "open", mergeable: "MERGEABLE", checks: "passing", review: "APPROVED" } as never;
+  const pr = { pr: "a/b#1", url: "https://github.com/a/b/pull/1", state: "open", standing: { at, head: "h1", base: "main", checks: { total: 3, passed: 3, failed: [], pending: [] }, approvedBy: ["ana"], merge: "clean" } } as never;
   expect(canIntegrate(task({ place }))).toBe(true);
-  expect(headVerb(task({ place }))).toBe("open_pr");
+  expect(outcomeActions(task({ place }))).toMatchObject({ merge: true, draft: true });
+  expect([headVerb(task({ place, prs: [pr] })), mergeOffer(task({ place, prs: [pr] }))]).toEqual(["merge", "now"]);
   for (const attention of ["done", "blocked"] as const)
     for (const prs of [undefined, [pr]]) {
-      const lent = task({ place, attention, terminal: { state: "yours", at }, ...(prs ? { prs } : {}) });
+      const lent = task({ place, attention, terminal: { state: "yours", at }, ...(prs ? { prs, truth: { state: "waiting", since: at } as never } : {}) }); // core's word (truth.ts)
       expect(canIntegrate(lent)).toBe(false);
       expect(outcomeActions(lent)).toMatchObject({ merge: false, draft: false });
-      expect(headVerb(lent)).toBeUndefined();
+      expect([headVerb(lent), mergeOffer(lent)]).toEqual([undefined, undefined]); // D1159: the head, its row, its page
       expect(signOf(lent)).toBe("waiting");
       expect(truthState(lent)).toBe("waiting");
       expect(onTheWay(lent)).toBe(true);

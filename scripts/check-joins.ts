@@ -56,6 +56,7 @@ export const ALLOW: { file: string; has?: string; why: string }[] = [
   // A saved card's or secret's hidden digits (•••• 4242) in Autofill: a mask, not a separator (D296).
   { file: "apps/web/src/autofill.tsx", has: "••••", why: "a saved card's or secret's masked digits" },
   { file: "apps/desktop/internal/views/autofill.go", has: "••••", why: "a saved card's or secret's masked digits" },
+  { file: "packages/core/src/saved/onepassword.ts", has: "••••••", why: "the mask over a value read from 1Password (D1156)" },
   { file: "packages/protocol/src/redact.ts", why: "the secret mask (HIDDEN) and its exclusion" },
   { file: "apps/desktop/internal/redact/redact.go", why: "the secret mask (Hidden) and its exclusion" },
   // Words only a model reads: a watcher item's fields for the partner.

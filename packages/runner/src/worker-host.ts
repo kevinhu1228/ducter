@@ -4,6 +4,8 @@
 // events stream back up. The task's MCP tools still live on the main: their URL is rewritten to
 // the main's address and the worker's device token is added (the main's gate accepts a worker
 // token beside the task's role token on /mcp, nowhere else).
+import { dequeuePr, mergePr } from "@ducter/protocol/src/pr-merge.ts";
+import { MERGE_HOWS, refuse } from "@ducter/protocol/src/refusals.ts";
 import { saidError } from "@ducter/protocol/src/internal.ts";
 import { carryHost } from "./carry-host.ts";
 import { runCheck } from "@ducter/protocol/src/checks-run.ts";
@@ -11,8 +13,9 @@ import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-in
 import { copiesBack, tidyHere } from "./copy-tidy.ts";
 import { tidyScratch } from "./scratch-tidy.ts";
 import { createSessionHost, type SessionHostOptions } from "./session-host.ts";
-import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type PrOptions } from "./integrate.ts";
+import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type MergeOptions, type PrOptions } from "./integrate.ts";
 import { wbErrorOf, wbHost, type WbCall, type WbFetch } from "./workbench.ts";
+import { workerLimit } from "./long-git.ts";
 import { pushFromClone } from "./clone-push.ts";
 import { expandHome, planMove, planPlace, provisionPlace, withOwnCopy } from "./places.ts";
 import { branchRules } from "./branch-name.ts";
@@ -80,7 +83,7 @@ export interface WorkerHost {
 /** The ops an update waits for before it restarts this worker (D148 (4)). */
 /** D1127: a long request says it is getting somewhere at most this often. */
 const GOING_MS = 15_000;
-const CRITICAL_OPS = new Set(["merge", "archive", "folderUndo", "folderKeep"]);
+const CRITICAL_OPS = new Set(["merge", "openPr", "prMerge", "archive", "folderUndo", "folderKeep"]);
 
 export { rewriteMcp } from "./session-host.ts";
 
@@ -105,6 +108,8 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
   const clonesHere = (a: { remote?: unknown; probe?: unknown }) =>
     answerClones(a, { home: thisHome(), ducterProjects: join(folderNow().path, "projects"), ...(o.fs ? { fs: o.fs } : {}), ...(o.gitSpawn ? { spawn: o.gitSpawn } : {}) });
   const carry = carryHost({ dataDir: o.dataDir, sessions: !!o.harness.nativeSessions, ...(o.env ? { env: o.env } : {}), ...(o.home ? { home: o.home } : {}) });
+  // D1159: the PR merges under way here, each with whether it may still merge.
+  const merging = new Set<{ pr: string; on: boolean }>();
   // `going`: a long op says it is getting somewhere (D1127).
   const ops: Record<string, (a: any, going: () => void) => Promise<unknown>> = {
     plan: async (a) => {
@@ -126,14 +131,30 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     // instead of sending a file of any size.
     shownAhead: async (a: { path?: unknown; cwd?: unknown; taskId?: unknown; have?: unknown; gz?: unknown; max?: unknown }) =>
       shownAnswer(readShown({ path: String(a.path ?? ""), cwd: String(a.cwd ?? ""), taskId: String(a.taskId ?? ""), max: Number(a.max) || 0 }, { dataDir: o.dataDir }), a),
-    merge: (a) => mergeTaskBranch(a.place),
+    merge: (a) => mergeTaskBranch(a.place, { gh: o.gh, ...(a.how && typeof a.how === "object" ? (a.how as MergeOptions) : {}), limit: workerLimit() }),
+    // D1159: the person's Merge on a task's PR, with this computer's gh when the home has no sign-in.
+    prMerge: async (a: { pr?: unknown; how?: unknown; head?: unknown; base?: unknown; queued?: unknown; ours?: unknown; updating?: unknown; asked?: unknown }) => {
+      const how = MERGE_HOWS.find((h) => h === a.how);
+      const it = { pr: String(a.pr ?? ""), on: true };
+      merging.add(it);
+      try {
+        return await mergePr({ pr: it.pr, ...(how ? { how } : {}), ...(typeof a.head === "string" ? { head: a.head } : {}), ...(typeof a.base === "string" ? { base: a.base } : {}), ...(a.queued === true ? { queued: true } : {}), ...(a.ours === true ? { ours: true } : {}), ...(a.updating === true ? { updating: true } : {}), ...(a.asked === true ? { asked: true } : {}) }, o.ghRun ? { run: o.ghRun } : {}, () => it.on);
+      } finally {
+        merging.delete(it);
+      }
+    },
+    // Stop waiting: one under way here merges nothing more; queued: out of GitHub's merge queue too.
+    prMergeStop: async (a: { pr?: unknown; queued?: unknown }) => {
+      for (const it of merging) if (it.pr === a.pr) it.on = false;
+      return a.queued === true ? ((await dequeuePr(String(a.pr ?? ""), o.ghRun ? { run: o.ghRun } : {})) ?? null) : null;
+    },
     // D157: a repo task leaving this computer pushes its branch first (E3).
-    push: (a) => pushForMove(a.place, { open: a.open === true }),
+    push: (a) => pushForMove(a.place, { open: a.open === true, limit: workerLimit() }),
     // D1146: a task's conversation and unfinished work, leaving here or coming here.
     carry: (a) => carry(a.act, a.args ?? {}),
     // #371: a task moving here reads its branch on origin from here (its old computer couldn't push).
     remoteBranch: (a) => remoteBranchAt(a.place, String(a.branch ?? "")),
-    openPr: (a) => openDraftPr(a.place, { gh: o.gh, ...(a.pr && typeof a.pr === "object" ? (a.pr as PrOptions) : {}) }),
+    openPr: (a) => openDraftPr(a.place, { gh: o.gh, ...(a.pr && typeof a.pr === "object" ? (a.pr as PrOptions) : {}), limit: workerLimit() }),
     // D939: on the person's Go, the task's own clone in its scratch folder here, checked here
     // (clone-push.ts); a branch already on GitHub at its commit is only given its PR.
     clonePush: async (a: { taskId?: unknown; dir?: unknown; branch?: unknown; pr?: unknown }) => {
@@ -283,7 +304,12 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
           said = Date.now();
           o.send({ t: "going", id: f.id });
         };
-        const result = await op(f.args ?? {}, going);
+        // D1159: the home may not know of a turn here (it restarted, or let go of a session while this
+        // computer was away): what it leaves is never committed in the middle of it.
+        const { place, pr } = (f.args ?? {}) as { place?: Place; pr?: PrOptions };
+        const commits = f.op === "merge" || (f.op === "openPr" && pr?.commit !== undefined);
+        const inTurn = commits && place?.kind === "repo" && !!place.worktree && (await sessions.workingIn(place.worktree));
+        const result = inTurn ? refuse("still_working") : await op(f.args ?? {}, going);
         o.send({ t: "res", id: f.id, ok: true, result: result ?? null });
       } catch (err) {
         o.send({ t: "res", id: f.id, ...saidError(err) });

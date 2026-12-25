@@ -415,6 +415,8 @@ export interface SignInAsk {
   /** D436: not a sign-in but another step that is the person's on this page (a CAPTCHA, a code by
    *  text, "confirm it's you"), in the task's few words. The card reads 这一步要你来 / Your step. */
   step?: string;
+  /** D1156: the saved sign-in is in 1Password and couldn't be used: why (set by Ducter's code only). */
+  onePassword?: import("./saved.ts").OnePasswordWhy;
 }
 
 /**
@@ -910,6 +912,13 @@ export interface Bodies {
    * or closed, another task's report naming it), and what was told up to then (`seen`: the cursor a
    * restart picks up from). news [] is the first look, which only learns where it stands.
    */
+  /**
+   * D1159: a merge the person asked for that waits until the PR can merge, and how it ended. head,
+   * base: the commit their tap covers (or Ducter's own update of it) and where it goes; the wait ends
+   * when either changes. queued: it is in GitHub's merge queue, put there once. stopped: it can't any
+   * more (`refusal`), or the person took it back.
+   */
+  pr_merge: { taskId: string; pr: string; state: "waiting" | "merged" | "stopped"; at: string; since?: string; head?: string; base?: string; queued?: true; ours?: true; updating?: true; ref?: string; refusal?: import("./refusals.ts").Refusal };
   owned_news: { taskId: string; pr: string; news: string[]; seen: OwnedSeen; /** D680 (D677): what was told, as facts the clients word (never read from `news`). */ facts?: OwnedFact[] };
   // D341: a task bound to one outside to-do (item null: unbound). by: who bound it (the person in
   // New task, the partner when it took one, or a standing go).
@@ -2223,6 +2232,9 @@ export type ClientFrame =
   // merge: integrate the task branch into its base branch (local, reversible by revert);
   // open_pr: push the branch and open a draft PR (an intent: external effect, see G-safety).
   // The server acks every task_action with {t:"action_result"}.
+  // merge_pr (D1159): merge the task's open pull request on GitHub, never past a review, a check or a
+  // newer commit; `how`: when_ready (Ducter waits and merges it once it
+  // can), ready (a draft marked ready first), stop (no longer waits).
   // D142, a non-git folder task: undo puts the folder back exactly as it was before the task
   // (path: only that one entry of folder_changes); keep frees the copy (就这样 / Keep the
   // changes). An undo of a folder someone changed after the task finished is answered ok:false
@@ -2231,7 +2243,7 @@ export type ClientFrame =
   // D415: clear_lock: 清掉旧的再试, the lock git left is cleared (no git running) and it starts again.
   // D472: start_in (place): a task that couldn't start starts in the folder the person chose on that computer (D455's sheet).
   // D521: stop_background (job): stop one of its agent's background jobs (TaskCard.background), through the agent's own stop.
-  | { t: "task_action"; taskId: string; action: "interrupt" | "drop" | "end" | "undrop" | "reopen" | "merge" | "open_pr" | "undo" | "keep" | "start_at" | "clone_here" | "clear_lock" | "start_in" | "stop_background"; path?: string; force?: boolean; device?: string; place?: Place; job?: string; /** D715 (tapnow): the tap's own id; the answer echoes it in action_result. */ clientId?: string }
+  | { t: "task_action"; taskId: string; action: "interrupt" | "drop" | "end" | "undrop" | "reopen" | "merge" | "open_pr" | "undo" | "keep" | "start_at" | "clone_here" | "clear_lock" | "start_in" | "stop_background" | "merge_pr"; /** D1159: how a merge_pr or open_pr goes on past what stopped it (a Refusal's way). */ how?: import("./refusals.ts").ActHow; /** D1159: merge_pr: which of the task's PRs ("owner/repo#123"); absent: the one its card speaks of. */ pr?: string; /** D1159: merge_pr: the commit and the base branch the person saw; anything else on GitHub now is refused, never merged. */ head?: string; base?: string; path?: string; force?: boolean; device?: string; place?: Place; job?: string; /** D715 (tapnow): the tap's own id; the answer echoes it in action_result. */ clientId?: string }
   // D142: the list behind a folder task's Changes; answered with a folder_changes frame.
   | { t: "folder_changes"; taskId: string }
   // D214: one op of the opened task's workbench (its files, changes, pages), answered with a wb
@@ -2673,6 +2685,12 @@ export type ClientFrame =
   | { t: "saved_forget_site"; id: string; site: string }
   // D233: 让任务向我要密钥 / Let tasks ask me for keys (on by default); answered with a saved frame.
   | { t: "saved_ask_keys"; on: boolean }
+  // D1156: 从 1Password 用 / Use from 1Password: connect carries the service account's token (once, like
+  // saved_put's secret); look reads the list again; remove forgets the token and every pointer.
+  | { t: "saved_onepassword"; do: "connect"; token: string }
+  // use: run the `op` at this path from now on (view.foundOp, which the person was shown).
+  | { t: "saved_onepassword"; do: "look" | "remove" }
+  | { t: "saved_onepassword"; do: "use"; path: string }
   // D539: Ducter 存着的密钥 / Keys Ducter keeps on one computer (names only): answered with kept_keys.
   | { t: "kept_keys"; device: string }
   | { t: "kept_key_remove"; device: string; env: string };
@@ -2890,7 +2908,7 @@ export type ServerFrame =
   // ref: merge commit or PR URL. confirm (D142 undo): the folder changed after the task finished;
   // these would be lost (count, the first few paths). already says the action was a no-op because
   // the task had already ended (issue #293: Put down on a task already put down answers so).
-  | { t: "action_result"; taskId: string; action: string; ok: boolean; message?: string; ref?: string; confirm?: UndoConfirm; already?: "put_down"; /** D812: a move to another computer refused, by its reason code: the clients say it in their own words (message stays the runner's English). */ moveRefused?: MoveRefused; /** D715 (tapnow): the tap's own id, echoed from the request, so the pressed control is released when its outcome arrives. */ clientId?: string }
+  | { t: "action_result"; taskId: string; action: string; ok: boolean; message?: string; ref?: string; confirm?: UndoConfirm; already?: "put_down"; /** D1159: the no as a code, its facts and its ways on; message is its English (an older client's). */ refusal?: import("./refusals.ts").Refusal; /** D1159: ok, and not merged yet: it merges once it can (TaskPR.merge). */ waiting?: true; /** D812: a move to another computer refused, by its reason code: the clients say it in their own words (message stays the runner's English). */ moveRefused?: MoveRefused; /** D715 (tapnow): the tap's own id, echoed from the request, so the pressed control is released when its outcome arrives. */ clientId?: string }
   // D662 (private research, 2026-11-27 §3.5): the person's views as they stand at the home, after a save or a
   // removal (the same list OnHand.views carries).
   | import("./sidebar.ts").SidebarResultFrame
@@ -2903,7 +2921,7 @@ export type ServerFrame =
   | { t: "task_bulk_result"; batchId: string; op: import("./views.ts").BulkOp; total: number; done: number; skipped: number; pending: number; keeps: number; undoUntil: string; skips?: import("./views.ts").BulkSkipped[]; message?: string }
   | { t: "task_bulk_undone"; batchId: string; ok: boolean; undone: number; message?: string }
   | { t: "folder_changes"; taskId: string; changes: FolderChanges | null }
-  | ({ t: "wb"; id: string; taskId: string } & ({ ok: true; answer: import("./workbench.ts").WbAnswer } | { ok: false; error: import("./workbench.ts").WbError; message?: string }))
+  | ({ t: "wb"; id: string; taskId: string } & ({ ok: true; answer: import("./workbench.ts").WbAnswer } | { ok: false; error: import("./workbench.ts").WbError; message?: string; /** D1159: the ways on from it. */ refusal?: import("./refusals.ts").Refusal }))
   | ({ t: "file_open"; id: string } & ({ ok: true; file: MediaRef; /** D1093: the whole file, base64, when it is at most FILE_INLINE_MAX: the viewer opens without a second fetch. */ inline?: string } | { ok: false; error: import("./media.ts").FileOpenError; message?: string }))
   // D566: the answer to mem_file_save (same id): kept (the settings frame's mem.files says so from
   // then on), or why not, in Mem's own words.
@@ -3062,7 +3080,7 @@ export type ServerFrame =
   // D830: Settings › Plugins › Sites, public places Ducter reads (source plugins).
   | import("./source-plugins.ts").SourcePluginsServerFrame
   | import("./connector-plugins.ts").ConnectorPluginsServerFrame
-  | { t: "error"; message: string };
+  | { t: "error"; message: string; /** D1159: a task_send refused before it was taken: whose, and the no as a code with its ways on. */ taskId?: string; clientId?: string; refusal?: import("./refusals.ts").Refusal };
 
 /** D154: the decisionId of a 试一下 / Try it live view (no card behind it). */
 export const TRY_LIVE = "try";
@@ -4798,6 +4816,8 @@ export interface OwnedStanding {
   /** The PR's own title as GitHub has it (a Keep's held PR is named by it). */
   title?: string;
   head?: string;
+  /** The branch it goes into. */
+  base?: string;
   draft?: boolean;
   /** Each reviewer whose latest decisive review asks for changes: who, when, on which commit, the gist. */
   changes?: { id: string; by: string; at: string; on?: string; text: string }[];
@@ -4866,6 +4886,7 @@ export interface LendFrame {
 }
 export * from "./names.ts";
 export * from "./pr-state.ts";
+export * from "./refusals.ts";
 export * from "./truth.ts";
 export * from "./backstory.ts";
 export * from "./on-hand-change.ts";

@@ -221,6 +221,14 @@ A `line: [seqs]` says their order where it isn't the Log's.
   (D778: it names the sessions it holds, and one no task listens for is nobody's).
 - **Computer away:** they wait with it (D293's grace, then 等 {computer} / Waiting for {computer}).
 - **Stopping, starting, asking about its folder:** they wait until that is over.
+- **Its work being committed on the person's tap** (`integrating`, D1159: Merge into {base}, Open draft PR):
+  they wait until that is over, whether it worked, failed or ran out of time. A Stop meanwhile holds them, a
+  cancel lets go of them, a move waits for the commit and they are said there. A turn of Ducter's own (a
+  nudge, a resume, its computer back) waits too, and is asked again whether it is wanted. The commit is
+  refused while a turn runs or is about to.
+- **Lent to the person's terminal** (D1161): they wait until it is back.
+- **One place says why words aren't said yet** (`notYet` in `runner.ts`). A new reason is a line there, and
+  whoever ends it calls `drain`.
 - **Moving to another agent, account or computer** (`moving`, over the whole move): what is on its way ends
   first, what comes meanwhile waits, and it is said there. Two moves at once run one after the other.
 - **Home restarts:** what is accepted and not in a session is said then. A worker or holder that
@@ -234,6 +242,13 @@ A `line: [seqs]` says their order where it isn't the Log's.
   still unread as it took the words (`behind`; a computer names the last event in its journal, `since`); a
   turn end among those is from before them. A worker from
   before D1155 doesn't say: words into a turn there, with no echo by its end, are said again with the note.
+- **An older home with a newer computer** (a Mac's app is updated before its home): that home has no list for
+  words that can't go into the turn, so the computer keeps them (`session-host.ts`), each its own next turn.
+  After that home's Stop they go with the next words; a session that ends first says which it didn't hear.
+  A home from D1155 on says `keeps` with each send, and hears "not now" instead.
+- **What Ducter says by itself** (a nudge, a note, the restart's "carry on") also finds a session gone: it is
+  opened again as for anybody's words (`byItself`, `foundGone`). A send never forgets the session in silence:
+  its card doesn't say 在做 / Working with nothing running.
 - **An echo names its words by their id.** One whose id is none of them is another input, whatever text it
   holds (a moved task's record quotes waiting words). Only an echo with no id is matched by its text, from
   its start.
@@ -251,12 +266,15 @@ A Stop is one act with three parts, each kept where it belongs.
 - **The words given before it that the agent hasn't shown it read** are held, each marked by itself
   (`waits`): in line, in the session unread, or still at the door. What the person holds (D325) stays held.
 
-- **What Ducter says by itself afterwards** (a watch, a wait that came true, a nudge, a CI note, a chat's words
-  passed on) joins the held words while the hold stands (`stands`, on the Log). Otherwise something nobody
+- **What Ducter says by itself afterwards** (a watch, a wait that came true, a nudge, a CI note, a colleague's
+  words in a chat thread) joins the held words while the hold stands (`stands`, on the Log). Otherwise something nobody
   asked for would start again what the person stopped.
 
-It is over for the turn when the turn is. The hold ends only with the person's own words (an answer to a card
-too), the partner's `task_send`, or a retry; then everything held is said in the order it was given. A Stop with
+It is over for the turn when the turn is. The hold ends only when somebody asks the task to run again: the
+person's own words (in a chat thread too), what came of their tap on a card, the partner's `task_send`, a retry, a
+start somewhere else, or a move to another agent or computer. Then everything held is said in the order it was
+given. Another model or effort (`/model`, `/effort`), a move of Ducter's own (another account, a stronger agent, a
+sign-in) and a move that is refused end nothing. A Stop with
 nothing running and nothing waiting holds nothing. A sender with another way (`keep: false`, a routine's round)
 hears that the task was stopped, and takes it. Ducter's own stop (`own`: a time limit, a routine's budget) holds
 the words given before it, not later ones.
@@ -278,7 +296,7 @@ the words given before it, not later ones.
 | Cancel | lets go of all of it: in line, unread in the session, at the door and held, each on record as not delivered |
 | a home restart | the marks are on the Log, on each word; the card stopped saying 在做 / Working as the agent took the Stop, so its turn isn't taken up again |
 
-In code this is `holdForStop` and `endHold` in `runner.ts`; everything else asks `sayable`. `asksIt` (`owed.ts`) says whose words end a hold.
+In code this is `holdForStop` and `endHold` in `runner.ts`; every way to run again goes through `askedToRun`; everything else asks `sayable`. `asksIt` (`owed.ts`) says whose words end a hold.
 
 ## Cross-axis invariants
 

@@ -150,10 +150,11 @@ task Ducter has is refused by that task's name: one conversation never becomes t
 **The runner keeps it, at the one place a session is opened.** It asks the home whether the task is
 lent each time and remembers nothing itself:
 
-- **`startSession` refuses a lent task**, and asks again right before the agent's process starts. So a
-  resume after a death, a retry, a switch of model, account or agent, a move, background work that
-  ended, a home that restarts and a computer that comes back all stop there. Sending into a session
-  still open is refused too.
+- **Two places say no, and no others.** Being lent is the first reason in `notYet`, the one function that says
+  why a task's words don't go yet (D1155); a turn or a resume of Ducter's own asks the same (`setAside`). And
+  `startSession` looks once more right before the agent's process starts, for a start already under way. So
+  a resume after a death, background work that ended, a home that restarts and a computer that comes back all
+  stop there. `goOn` calls `drain` when it is back.
 - **No session opens beside one still closing** (about ten seconds for a real agent). `startSession`
   waits for every close of this task under way, a lend's or an ordinary park's, before it opens the
   next, and the wait spends none of the tries at a session Codex still holds. After a minute the start lets
@@ -162,10 +163,13 @@ lent each time and remembers nothing itself:
 - **Ducter doesn't move while one is lent** (`move.md`), and lends nothing while it is held still for a move.
 - **Words wait where all words wait**, the task's one list of owed words (D1155), and are said in order
   when it is back (`goOn`).
-- **`letGo(taskId)`** closes the session once nothing of the task runs, and answers ok only when the
+- **`letGo(taskId)`** closes the session once nothing of the task runs, a commit, a merge or a push of its
+  work included, and no commit begins until that close is over. It answers ok only when the
   close is confirmed; else why not: `turn`, `background` or `away`. On another computer that is the
   worker's own answer that the process ended, not that it was asked to.
-- **Refused meanwhile:** merge, a pull request, undoing its changes, another AI, account or computer. The
+- **Refused meanwhile:** merge, a pull request and undoing its changes (`in_terminal`, one of D1159's
+  refusals), another AI, account or computer. A PR's merge that already waits on GitHub goes on: it touches
+  neither the session nor the folder. A merge that ended as it was lent archives the task once it is back. The
   working copy isn't tidied away. Everywhere the task is shown as waiting, never as done.
 - **A worker too old** to look at a session refuses at the ask, and says to update it. A home too old
   for it is said by the app before anything is sent (`welcome.can`).

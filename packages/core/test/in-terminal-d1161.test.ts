@@ -220,7 +220,8 @@ test("the home refuses to merge or publish it, and to give its session to anythi
   const b = await boot();
   await b.ask("take");
   await until("theirs", () => b.there()?.state === "yours");
-  for (const x of [b.runner.merge(b.id), b.runner.openPr!(b.id), b.runner.switchBody!(b.id, "codex"), b.runner.switchAccount!(b.id, 2)]) expect(await x).toMatchObject({ ok: false, message: LENT });
+  for (const x of [b.runner.merge(b.id), b.runner.openPr!(b.id)]) expect(await x).toMatchObject({ ok: false, refusal: { code: "in_terminal" } });
+  for (const x of [b.runner.switchBody!(b.id, "codex"), b.runner.switchAccount!(b.id, 2)]) expect(await x).toMatchObject({ ok: false, message: LENT });
   expect(b.core.lent!(b.id)).toBe(true);
   // Not done, and nothing the person is asked about: it waits, on its row and in the counts.
   expect(b.core.tasks.onHand().tasks.find((c) => c.taskId === b.id)?.truth).toMatchObject({ state: "waiting" });

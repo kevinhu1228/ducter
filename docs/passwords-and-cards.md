@@ -35,6 +35,52 @@ locked on your computer.
   - Your passport, birthday, address and loyalty numbers it can't read. It only fills them in, and
     the first time it gives one to a website it asks you.
 
+## Using sign-ins from 1Password
+
+If your sign-ins already live in 1Password, they can stay there. Ducter keeps only which site and
+user name each one is for, and gets the password from 1Password at the moment it fills it in.
+
+**This is experimental.** It was built from 1Password's own pages and has never been tried with a real 1Password
+account. Try it with a sign-in that doesn't matter first, and [tell us](https://github.com/wey-gu/ducter/issues/895) how it went.
+
+It takes about five minutes:
+
+1. **Install `op`,** 1Password's own command-line tool, on the computer Ducter runs on. In Ducter, open **Settings ›
+   Passwords & cards**, find **Use from 1Password (experimental)** and choose **Connect 1Password**. If `op` isn't there, the page
+   shows the one line that installs it, for you to run on that computer; Ducter doesn't install it. Then tap **It's installed, check again**.
+2. **Make a small vault.** In 1Password, make a new vault, for example **Ducter**, and put in it only the sign-ins tasks need.
+   Each one needs its website filled in.
+3. **Make a service account.** On 1Password.com go to **Developer › Directory**, choose **Other** under **Infrastructure Secrets Management**, then
+   **Create a Service Account**. Give it a name, say no to creating vaults, choose only the **Ducter** vault, and with the settings icon
+   next to it leave only permission to read, which can't be changed later. Then choose **Create Account**. You can't choose your personal vault. In a Teams or Business account, an owner or admin may have to do this.
+4. **Copy the token** 1Password shows. It's shown only once, so choose **Save in 1Password** too, in another vault than this one.
+5. **Paste it in Ducter** and tap **Connect**. Ducter asks 1Password for the list before it keeps the token, and shows how many sign-ins it can use.
+
+**Check it** asks again at any time and says in words what worked, or which step it stopped at. **See the result** shows the same
+as text you can paste in public: versions, counts and the kind of error, never the token, a password, a name or a website.
+
+The sign-ins then appear in your list marked **In 1Password**. They work like the others: each only on
+its own website, asked about the first time, and listed under **Where it was used**. If the sign-in has a
+one-time code in 1Password, that can be filled in too. To change or delete one, do it in 1Password.
+
+What to know:
+
+- At the moment it is filled in, the password passes through Ducter on that computer. It isn't kept, and Ducter never shows it to the AI.
+- The token is kept locked like a card number. But a task that can run commands on the computer Ducter runs on, such as one writing code there,
+  could get at whatever the token can read. That is why the vault should be small.
+- If you think a task got at it, revoke the token: on 1Password.com choose **Developer**, open the service account under **Service accounts**, and choose
+  **Revoke Token**. It stops working at once. Then change the passwords that were in that vault.
+- Ducter runs only the `op` it found when you connected. If that one moves, it shows you where the new one is and waits for you to say **Use this one**. One that another account on
+  that computer can change is never used; the page says so, and where it is.
+- Your OK for a website is for that one sign-in. Move it to another vault and back, and you're asked again.
+
+When a password can't be fetched, the task's sign-in card says why: the token was revoked, the sign-in was
+moved, 1Password can't be reached, its limit on requests was reached. You can sign in yourself as usual, or tap **Try 1Password again**
+once it's sorted out.
+
+**Remove** deletes the token here and takes those sign-ins off the list. Nothing changes in 1Password; revoke
+the service account there if you're done with it.
+
 ## Paying
 
 When a task gets to a checkout, you get a card:
@@ -61,7 +107,7 @@ If nothing is saved, the task stops at the checkout or sign-in page and you fini
   up with two.
 - If you paste a card number or password into the conversation, it's hidden on screen and never
   passed to a task. It has still reached the AI, so it's best to add it in Passwords & cards instead.
-- One-time codes, bank checks (3-D Secure) and passkeys are yours: a task opens that page and you
+- One-time codes (unless the sign-in keeps its code [in 1Password](#using-sign-ins-from-1password)), bank checks (3-D Secure) and passkeys are yours: a task opens that page and you
   finish it yourself, in a live view of Ducter's browser, while the AI can't see.
 
 ## Keys a task asks you for
@@ -120,7 +166,8 @@ code in it copies with one tap.
 ## Where it's kept
 
 Everything is kept on the computer Ducter runs on, locked. On a Mac the key is in that Mac's
-keychain; on a Linux server it's in a file only Ducter can read. It's never copied to your phone
+keychain; on a Linux server it's in a file other accounts can't read. Tasks that run commands on that computer use the same
+account as Ducter, so such a task could get at the key, and with it at what is saved here. It's never copied to your phone
 or other computers. The top of the Passwords & cards page says where; tap **How it works** for where its key is.
 
 ## Where it was used
@@ -130,7 +177,7 @@ said no, with the site, the task and when. **Remove** deletes a saved thing at o
 
 ## Not here yet
 
-- Using 1Password or Bitwarden directly: coming soon. On a Mac, tasks that use your own Chrome
-  already have your password manager there.
+- Using Bitwarden, or your personal 1Password vault, directly: coming soon. On a Mac, tasks that use
+  your own Chrome already have your password manager there.
 - Face ID or Touch ID on the Pay card: coming soon.
 - Reading a code from your email for you: coming soon.

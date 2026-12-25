@@ -1186,6 +1186,32 @@ textarea,
   color: var(--failed-ink);
   overflow-wrap: anywhere;
 }
+/* D1159: what stopped a tap, then its ways on: the reason on its own line, the ways under it. */
+.refusal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: var(--sm);
+  line-height: 1.5;
+}
+.refusal-why {
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.refusal.wait {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.ways {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
 .qlink {
   font-size: var(--sm);
   font-weight: 700;
@@ -7015,6 +7041,9 @@ button.dev-name {
 .signin-why { display: flex; gap: 8px; align-items: flex-start; font-size: var(--sm); line-height: 1.5; color: var(--ink-soft); }
 .signin-why svg { flex: none; margin-top: 2px; color: var(--ink-muted); }
 .askq.signin > .signin-why { padding: 2px 4px 0; }
+/* D1156: why 1Password didn't fill it, before the way in. */
+.signin-op { font-size: var(--sm); line-height: 1.5; color: var(--ink); }
+.askq.signin > .signin-op { padding: 2px 4px 0; }
 .askq.signin > .tray, .askq.signin > .said { margin-top: 2px; }
 .live { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .live-top, .live-bottom { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
@@ -7921,6 +7950,51 @@ button.bcard:active {
 .af-clear {
   align-self: flex-start;
   min-height: 32px;
+}
+/* D1156: 从 1Password 用 / Use from 1Password: the steps stand in the form, which has the card's padding already. */
+.af-form .af-steps {
+  padding: 0;
+}
+.af-steps .chat-step .grow > .btn:last-child {
+  margin-bottom: 0;
+}
+.af-steps .chat-step .af-field-err {
+  margin-top: var(--s1);
+  color: var(--failed-ink);
+}
+/* Its buttons say whole sentences: on a phone they take a second line, never an ellipsis. */
+.af-form.af-op .row {
+  flex-wrap: wrap;
+}
+.af-form.af-op .row > .btn {
+  flex-shrink: 0;
+}
+.af-form.af-op .row > .btn.text {
+  margin-inline-start: auto;
+}
+.af-form.af-op > .btn.text {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+.af-op-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.af-op-check .lend-copy {
+  align-self: stretch;
+  align-items: flex-start;
+}
+.af-op-check .lend-copy code {
+  white-space: pre-line;
+}
+.af-op-path {
+  overflow-wrap: anywhere;
+}
+.set-row small.tone-bad {
+  color: var(--failed-ink);
+  font-weight: 600;
 }
 .af-uses {
   display: flex;

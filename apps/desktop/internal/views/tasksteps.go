@@ -337,7 +337,8 @@ func lastAt(task *store.Task) time.Time {
 // yourTurn: it waits on you with nothing to answer (its turn ended on a
 // question in its own words, or a wait ran out): say so, never a mystery.
 func (a *App) yourTurn(task *store.Task) bool {
-	return task.Attention() == protocol.NeedsYou && a.S.PendingDecision(task.ID) == nil
+	return task.Attention() == protocol.NeedsYou && a.S.PendingDecision(task.ID) == nil &&
+		(task.Card == nil || task.Card.Truth == nil || task.Card.Truth.Needs != "ready") // D1159: a PR to merge isn't a reply
 }
 
 // taskClock is the task's one clock (D152): how long since it started,

@@ -13,7 +13,7 @@ import { shownOf, type ShownAsk, type ShownFile } from "./shown.ts";
 import type { BranchChanges, CopyFacts, EvidenceRef, FolderChanges, Place } from "@ducter/protocol";
 import type { FolderStore } from "./folder.ts";
 import type { HarnessEvent, HarnessPort, HarnessSession, NativeEntry, OpenStep, SessionSpec, WorkerLink, WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
-import type { ActionResult, PrOptions } from "./integrate.ts";
+import type { ActionResult, MergeOptions, PrOptions } from "./integrate.ts";
 import type { CloneAt } from "./clone-push.ts";
 import { WbFail, type WbCall, type WbFetch, type WbFetched } from "./workbench.ts";
 import type { WbAnswer, WbError } from "@ducter/protocol/src/workbench.ts";
@@ -30,7 +30,7 @@ export interface PlaceOps {
   /** D908: what it did beyond making the place (an older worker answers nothing). */
   provision(r: ResolvedPlace): Promise<Provisioned | void>;
   harness: HarnessPort;
-  merge(place: Place): Promise<ActionResult>;
+  merge(place: Place, how?: MergeOptions): Promise<ActionResult>;
   openPr(place: Place, pr?: PrOptions): Promise<ActionResult>;
   /** D1150: a done report's refs, looked at where the work is. */
   evidence?(place: Place, cwd: string, evidence: EvidenceRef[]): Promise<EvidenceRef[] | undefined>;
@@ -170,7 +170,7 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
           if (pending) fn(pending);
         },
         async answerPermission(words: string) {
-          const r = await link.call<{ busy?: boolean; taken?: boolean }>("send", { key, text: words, mode: "steer" });
+          const r = await link.call<{ busy?: boolean; taken?: boolean }>("send", { key, text: words, mode: "steer", keeps: true });
           pending = undefined;
           if (typeof r?.busy === "boolean") busy = r.busy;
           return r?.taken !== false; // a computer from before D1155 doesn't say: its agent's own queue has them
@@ -206,7 +206,7 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
       const pics = images?.length ? await Promise.all(images.map(async (i) => ({ mediaType: i.mediaType, name: basename(i.path), data: Buffer.from(await Bun.file(i.path).arrayBuffer()).toString("base64") }))) : undefined;
       // D259: so do the files the user sent; the worker keeps them and names its own path in the text.
       const docs = files?.length ? await Promise.all(files.map(async (f) => ({ name: f.name, home: f.path, data: Buffer.from(await Bun.file(f.path).arrayBuffer()).toString("base64") }))) : undefined;
-      const r = await link.call<{ busy?: boolean; took?: number[]; behind?: number; since?: number }>("send", { key, text, mode, ...(pics ? { images: pics } : {}), ...(docs ? { files: docs } : {}), ...(inputId ? { inputId } : {}), ...(once ? { seqs: once.seqs } : {}) }, undefined, once?.id).catch((err) => {
+      const r = await link.call<{ busy?: boolean; took?: number[]; behind?: number; since?: number }>("send", { key, text, mode, keeps: true, ...(pics ? { images: pics } : {}), ...(docs ? { files: docs } : {}), ...(inputId ? { inputId } : {}), ...(once ? { seqs: once.seqs } : {}) }, undefined, once?.id).catch((err) => {
         if (!busyHeard) busy = was; // refused: no turn began
         throw err;
       });
@@ -335,7 +335,7 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
         guard(link.call<NativeEntry[] | null>("inventory", { harness: h, kind, cwd }, 20_000)).then((r) => r ?? undefined),
       available: async () => [],
     },
-    merge: (place) => guard(link.call<ActionResult>("merge", { place }, 5 * 60_000)),
+    merge: (place, how) => guard(link.call<ActionResult>("merge", { place, ...(how ? { how } : {}) }, 5 * 60_000)),
     // An older worker doesn't know "push": the move says so instead of moving half.
     push: (place, o) => guard(link.call<ActionResult>("push", { place, ...(o?.open ? { open: true } : {}) }, 5 * 60_000)).catch((err) => (isOffline(err) ? Promise.reject(err) : { ok: false, message: `${link.name} couldn't push the branch: ${(err as Error).message}` })),
     // D939: away, or an older worker that doesn't know "clonePush": it says so, with nothing sent.

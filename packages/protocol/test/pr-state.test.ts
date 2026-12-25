@@ -2,13 +2,20 @@
 // the same cases (fixtures/pr-state.json).
 import { expect, test } from "bun:test";
 import fixture from "../fixtures/pr-state.json";
-import { prOf, prSaid, prStands, prUrl, type TaskPR } from "../src/pr-state.ts";
+import { prGoesOn, prOf, prSaid, prStands, prUrl, type TaskPR } from "../src/pr-state.ts";
 
 for (const c of fixture.cases) {
   test(`pr-state: ${c._}`, () => {
     const got = prSaid(c.pr as Pick<TaskPR, "state" | "standing">);
     expect(got).toEqual(c.want as never);
     expect(prStands(got.phase)).toBe(c.stands as never);
+  });
+}
+
+for (const c of fixture.goesOn) {
+  test(`goes on: ${c._}`, () => {
+    const pr = { pr: "o/r#1", url: prUrl("o/r#1"), at: "2026-11-24T08:00:00Z", ...c.pr } as TaskPR;
+    expect(prGoesOn([pr])?.stands ?? "done").toBe(c.stands as never);
   });
 }
 

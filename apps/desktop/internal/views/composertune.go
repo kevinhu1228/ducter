@@ -364,6 +364,7 @@ func (a *App) tuneCard(c *ui.Context, panel ui.Element, task *store.Task, v tune
 	}
 	if a.lo.switchErr != "" && a.lo.errFor == task.ID {
 		uiText(c.Key("ct-err"), keepClauses(a.lo.switchErr)).FontSize(t.SM).TextColor(t.Failed.Ink).LineHeight(1.45).Margin(t.S2, 0, t.S1, 0).Role(ui.RoleAlert)
+		a.ways(c, "ct-err", task.ID, a.lo.switchWhy)
 	}
 	if ct.saidFor == task.ID && ct.said != "" && a.Now().Sub(ct.saidAt) < tuneSaidFor {
 		uiText(c.Key("ct-said-in"), ct.said).FontSize(t.XS).TextColor(t.InkMuted).Margin(t.S2, 0, 0, 0).Role(ui.RoleAlert)

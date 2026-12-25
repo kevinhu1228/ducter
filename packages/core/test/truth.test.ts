@@ -104,6 +104,10 @@ describe("D661: one state per task, derived once", () => {
     const r = truthOf({ now, card: ready });
     expect(r.needs).toBe("ready");
     expect(r.waitsFor).toContain("#11230");
+    // D1159: a merge asked for waits and says so; one that stopped waiting is the person's, with why.
+    const merge = (m: object) => truthOf({ now, card: { ...ready, prs: [{ ...ready.prs[0]!, merge: { at: ready.prs[0]!.at, ...m } as never }] } });
+    expect(merge({ state: "waiting" })).toMatchObject({ state: "waiting", wait: { name: expect.stringContaining("能合并时就合并") } });
+    expect(merge({ state: "stopped", refusal: { code: "pr_failing", facts: { pr: "#11230", checks: ["mem-bazel"] } } })).toMatchObject({ state: "needs_you", needs: "ready", waitsFor: expect.stringContaining("mem-bazel") });
     // A blind GitHub read names the computer and the fix.
     const b = truthOf({ now, card: PR });
     expect(b.needs).toBe("blind");
