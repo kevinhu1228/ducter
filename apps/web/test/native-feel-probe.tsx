@@ -8,7 +8,7 @@ import {
   CoinButton, CountDoor, CountPebble, CrumbStep, DangerButton, EditRow, FactPill, Facts, Field, GoesOutBox, FileChip, FindField, Fold, How, IconBtn, KeyCaps,
   DragGrip, KeyHint, KindMark, LinkBtn, ListRow, MenuRow, MoreButton, NavBtn, NeedsDoor, Notice, NumberField, OpenRow, OptionRow, RowAct, Pill, PlaceSeg, PlacesMenu,
   PluginCard, RailTab, RenameTitle, SectionHead, Seg, SelectionBar, SelectRow, SetupStep, SocketButton, StepNumber, StepRow, Switch, TableRow, Tag, TaskLink, TextBox,
-  TextLink, TimeCol, Toggle, TrayRow, TryBar, WorkHead, LookTiles, FindOpener, SidebarHead, SidebarRow,
+  TextLink, TimeCol, Toggle, TrayRow, TryBar, WorkHead, LookTiles, FindOpener, SidebarHead, SidebarPlace, SidebarRow,
 } from "../src/controls.tsx";
 
 const no = () => {};
@@ -85,6 +85,7 @@ const controls = (
     {C("TryBar", <TryBar mark={<span />} title="试一下 Try it" note="30 秒后还原" ms={30000} back="还原 Undo" keep="留着 Keep" onBack={no} onKeep={no} />)}
     {C("FindOpener", <FindOpener label="找什么都行 Find anything" keys="⌘K" onClick={no} />)}
     {C("SidebarHead", <SidebarHead name="Mem 发版" folded={false} foldLabel="收起 Fold" onFold={no} onName={no} />)}
+    {C("SidebarPlace", <SidebarPlace id="all" name="全部任务 All tasks" n={3} keys="⌘2" glyph={<span />} onOpen={no} />)}
     {C("SidebarRow", <SidebarRow id="task:t1" mark={<span />} title="给 Mem 0.10.134 写发版说明" right="18:10" label="给 Mem 0.10.134 写发版说明" onOpen={no} />)}
     {/* Content: selectable everywhere, a phone included. */}
     {C("Field", <Field value="Ducter" label="名字 Name" onInput={no} />)}

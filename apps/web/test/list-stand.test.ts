@@ -142,7 +142,7 @@ describe("the phone picks by a tap", () => {
   test("A held row starts picking; then a tap picks and a second lets go; leaving picking clears", async () => {
     const { oh } = await board();
     const L = oh.L;
-    L.mode = "list";
+    L.compact = true;
     const click = () => ({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false }) as MouseEvent;
     expect(oh.pickClick(click(), "t1", "phone")).toBe(false); // not picking: a tap opens
     L.picking = true;
@@ -151,6 +151,7 @@ describe("the phone picks by a tap", () => {
     expect(oh.pickClick(click(), "t1", "phone")).toBe(true);
     expect(L.sel.has("t1")).toBe(false);
     L.picking = false;
+    L.compact = false;
     L.sel.clear();
   });
 });

@@ -107,10 +107,10 @@ describe("D1152: the budget", () => {
     }
     expect(row("done, merged", { room: "sidebar" }).time).toBe("11:40");
   });
-  test("a narrow List's time is the hour alone; another day says itself on the board too", () => {
-    expect(row("waiting on a time", { room: "list", short: true }).time).toBe("12:30");
+  test("a wait's time always says it is a return, in a narrow list too; another day says its day (D1154)", () => {
+    expect(row("waiting on a time", { room: "list", short: true }).time).toBe("back at 12:30");
     A.receive({ t: "on_hand", onHand: { tasks: [card("far", { attention: "blocked" })], counts: { needs_you: 0, working: 0, waiting: 0, done_today: 0 }, waiters: [waiter("far", { at: iso(20 * 60 * MIN) })], missed: [] } } as never);
-    expect(row("far").time).not.toContain("back at");
+    expect(row("far").time).toMatch(/^back (?!at )/);
   });
   test("the usual project is more than half the tasks with one", () => {
     expect(usualProject([...A.S.tasks.values()])).toBe(ORCHARD);

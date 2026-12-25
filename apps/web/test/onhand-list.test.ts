@@ -147,7 +147,7 @@ describe("D662: many at once", () => {
   test("every bulk and key word exists in both languages", () => {
     const zh = strings("zh");
     const en = strings("en");
-    for (const k of ["onhand.bulk.end", "onhand.bulk.pause", "onhand.bulk.continue", "onhand.bulk.move", "onhand.bulk.reassign", "onhand.bulk.drop", "onhand.bulk.go", "onhand.keys.walk", "onhand.keys.drop.cap", "onhand.view.save", "onhand.view.needs_today", "onhand.view.running_long", "onhand.view.prs_waiting", "onhand.overview", "onhand.list"]) {
+    for (const k of ["onhand.bulk.end", "onhand.bulk.pause", "onhand.bulk.continue", "onhand.bulk.move", "onhand.bulk.reassign", "onhand.bulk.drop", "onhand.bulk.go", "onhand.keys.walk", "onhand.keys.drop.cap", "onhand.view.save", "onhand.view.needs_today", "onhand.view.running_long", "onhand.view.prs_waiting", "onhand.by.state", "onhand.by.project", "onhand.compact"]) {
       expect(zh.t(k)).not.toBe(k);
       expect(en.t(k)).not.toBe(k);
     }
@@ -157,21 +157,36 @@ describe("D662: many at once", () => {
   });
 });
 
-describe("D662: the consumer stays calm", () => {
-  test("under eight tasks: no views, no toggle", async () => {
-    const { l, tasks } = await board(6);
-    expect(tasks.length).toBeLessThan(l.LIST_FROM);
-    expect(l.BoardViews({ tasks })).toBeNull();
+describe("D1154: how All tasks is arranged, on this device", () => {
+  test("under eight tasks nothing asks; from eight, or once a choice is kept, the arrangement is offered", async () => {
+    const { l } = await board(6);
+    const { L } = await import("../src/onhand.tsx");
+    expect(l.arrangeShown()).toBe(false);
+    L.by = "project";
+    expect(l.arrangeShown()).toBe(true);
+    L.by = "state";
+    await board(12);
+    expect(l.arrangeShown()).toBe(true);
   });
 
-  test("the list is never the default by itself", async () => {
+  test("a kept 列表 is Compact, a kept 专注 opens a layout once, and by state is the way it starts", async () => {
     const { l } = await board();
+    const was = globalThis.localStorage;
+    const m = new Map<string, string>();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } });
     try {
-      localStorage.removeItem("ducter.onhand.mode");
-    } catch {
-      /* no storage in this runtime: readMode falls back to overview */
+      expect([l.readBy(), l.readCompact(), l.takeKeptFocus()]).toEqual(["state", false, false]);
+      m.set("ducter.onhand.mode", "list");
+      expect([l.readCompact(), l.takeKeptFocus()]).toEqual([true, false]);
+      m.set("ducter.onhand.mode", "focus");
+      expect([l.readCompact(), l.takeKeptFocus(), l.takeKeptFocus()]).toEqual([false, true, false]);
+      l.setCompact(true);
+      expect(l.readCompact()).toBe(true);
+      l.setCompact(false);
+      expect(m.has("ducter.onhand.mode")).toBe(false);
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, value: was });
     }
-    expect(l.readMode()).toBe("overview");
   });
 });
 
@@ -191,7 +206,7 @@ describe("D662: the table's CSS", () => {
     const { l, tasks } = await board();
     expect(decl(".otable > .lrow:not(.two)")).toContain("grid-template-columns: var(--list-grid)");
     expect(decl(".otable > .lrow:not(.two)")).toMatch(/height:\s*40px/);
-    expect(css).toContain(".board-wrap:has(.list-mode) .peek-col { display: none; }");
+    expect(css).toContain(".board-wrap:has(.compact) .peek-col { display: none; }");
     // D1152: narrower than a line's room, the board's own two-line row.
     expect(l.listShape(tasks, 390)).toMatchObject({ line: false, header: false });
     // D702: the columns earn their place; one row hides project, computer and agent and the header.

@@ -28,7 +28,7 @@ import { liveInBench } from "./live.tsx";
 import { nthKey, walkKey } from "./onhand.tsx";
 import { colsKey, composeKey, keysKey } from "./keymap.tsx";
 import { markSeen } from "./seen.ts";
-import { edgeSwipe, navBusy, popMove } from "./nav.ts";
+import { edgeSwipe, navBusy, popMove, pressThrough } from "./nav.ts";
 import { layerHistory } from "./layer-history.ts";
 import { installFocusTrap } from "./focus-trap.ts";
 import { scrollToTop } from "./scroll-top.ts";
@@ -469,6 +469,7 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
     }
     popMove(e, A.route, () => A.fromHash());
   });
+  document.addEventListener("click", pressThrough, true);
   addEventListener("hashchange", () => !navBusy() && A.fromHash());
   const page = document.getElementById("app");
   if (page)

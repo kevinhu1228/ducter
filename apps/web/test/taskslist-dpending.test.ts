@@ -34,28 +34,23 @@ const task = (id: string, project: string, device: string, harness: string, pr =
 describe("the one filter and its head", () => {
   test("the count counts the list's own filters and 来自, never the sort", () => {
     A.L = strings("zh");
-    expect(filterCount({ state: "waiting", project: "p" }, "src:gh", true)).toBe(3);
-    expect(filterCount({ state: "waiting" }, "src:gh", false)).toBe(1);
-    expect(filterCount({ sort: undefined } as never, "", true)).toBe(0);
+    expect(filterCount({ state: "waiting", project: "p" }, "src:gh")).toBe(3);
+    expect(filterCount({ sort: undefined } as never, "")).toBe(0);
     // The facts are the person's words, each its own element.
-    expect(filterFacts([], { state: "waiting" }, "", true)).toEqual([strings("zh").t("onhand.state.waiting")]);
-    expect(filterFacts([], {}, "src:gh", false)).toEqual(["gh"]);
+    expect(filterFacts([], { state: "waiting" }, "")).toEqual([strings("zh").t("onhand.state.waiting")]);
+    expect(filterFacts([], {}, "src:gh")).toEqual(["gh"]);
     // The head is drawn only while a filter is on, and it carries the shown/total count.
     expect(src).toContain('class="filter-line"');
     expect(src).toContain('t("onhand.filter.count", p.shown, p.all.length)');
     expect(src).toContain('t("onhand.view.save")');
-    // One view is a row; the 视图 heading needs two.
-    expect(src).toContain('{vs.length > 1 && <small class="view-head">');
-    // The places live at the rail's foot, not as three links under the list.
-    expect(onhand).toContain('class="rail-foot"');
   });
 
   test("while a filter is on, the partner line speaks of the filtered set", () => {
     A.L = strings("zh");
-    const stated = (state: string) => ({ id: "x", card: { taskId: "x", title: "x", project: "p", place: { kind: "none" }, harness: "codex", truth: { state }, attention: state === "needs_you" ? "needs_you" : state === "working" ? "working" : state === "waiting" || state === "stopped" ? "blocked" : "done" } }) as unknown as Task;
+    const stated = (state: string) => ({ id: "x", events: [], reports: [], card: { taskId: "x", title: "x", project: "p", place: { kind: "none" }, harness: "codex", truth: { state }, attention: state === "needs_you" ? "needs_you" : state === "working" ? "working" : state === "waiting" || state === "stopped" ? "blocked" : "done" } }) as unknown as Task;
     expect(filteredHeadLine([stated("needs_you"), stated("done")])).toBe("筛选后 2 个，1 个待你处理。");
     expect(filteredHeadLine([stated("done")])).toBe("筛选后 1 个，没有待你处理的。");
-    // D661: a stopped row is its own state, never a need — the board line's predicate.
+    // D661, D1154: the head's own predicate (waitsForYou): one that stopped a moment ago is no need yet.
     expect(filteredHeadLine([stated("stopped")])).toBe("筛选后 1 个，没有待你处理的。");
     expect(filteredHeadLine([stated("stopped"), stated("needs_you")])).toBe("筛选后 2 个，1 个待你处理。");
     expect(filteredHeadLine([])).toBe("筛选后没有任务。");
@@ -109,10 +104,6 @@ describe("the keys behind ?", () => {
     expect(css).toContain(".chev-g.down");
   });
 
-  test("the rail foot sits on the rail's content edge", () => {
-    expect(css).toContain(".rail-foot .btn.text.sm { justify-content: flex-start; padding-left: 0; padding-right: 8px;");
-    expect(css).toMatch(/\.rail-foot \{[\s\S]*?padding: 8px 10px 2px 12px;/);
-  });
 });
 
 describe("zh and en, together", () => {

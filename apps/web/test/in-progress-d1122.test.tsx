@@ -1,14 +1,14 @@
 // D1122 (D1028): 进行中 / In progress is first, everywhere, and says where each task stands. The rows,
 // their order, words and marks are one shared fixture both clients read (the Mac's
 // inprogress_d1122_test.go); and a task opened from Tasks goes back to Tasks (D1122).
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { A } from "../src/app.ts";
 import { strings } from "../src/i18n.ts";
 import { Store } from "../src/store.ts";
 import * as o from "../src/onhand.tsx";
-import { currentParts, rowWords, sidebarOrder } from "../src/sidebar.tsx";
+import { currentParts, rowWords } from "../src/sidebar.tsx";
 import { rowSays } from "../src/row-says.ts";
 import { SB_WAY_MAX, sbHeads, sbShown, type SbItem, type SbPart } from "../src/sidebar-model.ts";
 
@@ -49,7 +49,7 @@ describe("进行中 / In progress, one fixture on both clients", () => {
       expect([way().n, o.wayCount("")]).toEqual([want.count, want.count]);
     });
 
-  test("it is the first part; a task in it stands nowhere else but in 置顶", () => {
+  test("it follows what is pinned; a task in it stands nowhere else but in 置顶", () => {
     const want = home();
     const parts = currentParts();
     expect(parts.map((p) => p.key)).toEqual(want.parts);
@@ -101,25 +101,7 @@ describe("进行中 / In progress, one fixture on both clients", () => {
   });
 });
 
-describe("never lose the tasks you are between (D1122)", () => {
-  beforeEach(() => void home());
-  test("⌘\\ opens the sidebar's next task that doesn't stand yet", () => {
-    const had = { push: globalThis.history, loc: globalThis.location };
-    Object.assign(globalThis, { history: { state: null, pushState() {}, replaceState() {} }, location: { hash: "", pathname: "/app" } });
-    try {
-      const o = sidebarOrder();
-      A.route = { name: "task", id: o[0]!, full: true };
-      A.beside = [o[0]!];
-      A.openNextBeside();
-      expect(A.beside).toEqual([o[0]!, o[1]!]);
-      A.route = { name: "task", id: o[0]!, full: true };
-      A.openNextBeside();
-      expect(A.beside).toEqual([o[0]!, o[1]!, o[2]!]);
-    } finally {
-      Object.assign(globalThis, { history: had.push, location: had.loc });
-      A.beside = [];
-    }
-  });
+describe("a task's menu (D1122)", () => {
   test("no menu offers to open an unnamed next task beside", () => {
     expect(readFileSync(join(import.meta.dir, "../src/task-menu.tsx"), "utf8")).not.toContain("openBeside");
   });

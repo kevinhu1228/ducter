@@ -189,6 +189,8 @@ export function deskPut(withId: string, id: string, to: TabTo, o: { show?: boole
   }
   if (d.key.startsWith("pair:")) return void whenGroup(F.pair!.ids, () => deskPut(withId, id, to, o));
   const was = snapshot(id);
+  /** Undo leaves the person where they were: what they put there is not in front any more. */
+  const back = () => A.route.name === "task" && A.route.id === id && A.showTab(withId);
   if (d.group) {
     const g = d.group;
     F.joining = { id, groupId: g.id };
@@ -202,6 +204,7 @@ export function deskPut(withId: string, id: string, to: TabTo, o: { show?: boole
         A.send({ t: "task_group", op: "remove", groupId: g.id, member: id });
         layout(g.id, d.cols);
         putBack(id, was);
+        back();
       }), 8000);
     show();
     return A.changed();
@@ -219,6 +222,7 @@ export function deskPut(withId: string, id: string, to: TabTo, o: { show?: boole
       A.send({ t: "task_group", op: "dissolve", groupId: g.id });
       sidebar({ op: "unpin", ref: { kind: "group", id: g.id } });
       putBack(id, was);
+      back();
     }), 8000);
   });
   A.send({ t: "task_group", op: "make", taskIds: pair.ids, name: pairName(withId, id) });

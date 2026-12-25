@@ -1,8 +1,8 @@
-// D677 (research/249): a ＋ on every project row opens the new task there, its default branch and the
+// D677 (research/249): a new task from a project starts there, its default branch and the
 // agent last used there already set; the overview's cards have one row grid: the mark, the time and
 // the actions on the title's line at the right edge of the board's ~760 measure, the reason on line
 // two, the quiet facts under it; the section heads are h2 under the page's h1 (Chrome lays the real
-// app.css out); 筛选 and 概览 / 列表 on one row.
+// app.css out).
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -71,16 +71,7 @@ describe("＋ per project (D677)", () => {
     expect(A.chosenCandidate().picked).toBe(true);
   });
 
-  test("every project row and the chosen project's tab carry the ＋, worded in zh and en", () => {
-    expect(onhandSrc).toMatch(/<ProjectPlus g=\{\{ name, place, tasks \}\} \/>/);
-    expect(onhandSrc).toMatch(/<ProjectPlus g=\{\{ name, place, tasks \}\} tab \/>/);
-    expect(strings("zh").t("onhand.project.new", "mem")).toBe("在 mem 开一个任务");
-    expect(strings("en").t("onhand.project.new", "mem")).toBe("New task in mem");
-    // Touch: always shown, 44 points.
-    expect(css).toMatch(/@media \(pointer: coarse\) \{\n  \.lens-more \{\n    opacity: 1;/);
-  });
-
-  test("筛选 and 概览 / 列表 share one row; the section heads are h2", () => {
+  test("筛选 leads the one row of tools; the section heads are h2", () => {
     expect(onhandSrc).toMatch(/<div class="strip-row list-toolbar">\n\s+<FilterControl /);
     expect(onhandSrc).not.toMatch(/<h3>/);
     expect(css).not.toMatch(/\.tsec h3/);

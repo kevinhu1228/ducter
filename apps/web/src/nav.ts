@@ -5,8 +5,10 @@
 //           push); beside the conversation the pane's page comes in from 28px, as on the Mac.
 //   back:   its reverse; the page left slides off the trailing edge on top.
 //   task:   one task to the next at the same level (D343): no move in depth, so nothing travels
-//           and no card flies; the task alone cross-fades in place (--t-switch, ease-out), its
-//           head's words changing where they stand.
+//           and no card flies; the new task alone fades in where it stands (--t-switch, ease-out).
+//           Never a view transition: under one the whole page takes no press until it ends, so the
+//           next row or tab pressed did nothing (D1154). The same between 全部任务 and a task at
+//           the whole screen, whose sidebar stays.
 // The bar holds still (named "bar" while exactly one is on screen) and its words cross-fade; the
 // card you opened grows into the task's head and goes back into its place ("hero", data-row on
 // the card, data-hero on the head). Without the API, or under reduced motion, at once: never a
@@ -16,7 +18,7 @@ import { wideNow } from "./fold.ts";
 
 export type NavKind = "deeper" | "back" | "task";
 
-type VT = { finished: Promise<void> };
+type VT = { finished: Promise<void>; skipTransition?: () => void };
 type VTDoc = Document & { startViewTransition?: (cb: () => Promise<void> | void) => VT };
 
 export const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -37,6 +39,8 @@ export const hashDepth = (h: string) => (/^#task=/.test(h) ? 2 : /^#onhand/.test
 /** The last move, for what reacts after it (the partner's look-around). */
 export const last = { kind: undefined as NavKind | undefined, at: 0 };
 let busy = false;
+/** The move on its way, so a press during it ends it at once. */
+let moving: VT | undefined;
 /** A move is between its old picture and its new one: a second change now would land in the old. */
 export const navBusy = () => busy;
 
@@ -50,12 +54,40 @@ function name(sel: string, as: string, tagged: HTMLElement[]) {
 
 const esc = (s: string) => (typeof CSS === "object" && CSS.escape ? CSS.escape(s) : s.replace(/["\\]/g, "\\$&"));
 
+/** One page to the next in place: the change at once, then what is new there fades in. */
+export function swapIn(apply: () => void, id?: string) {
+  last.kind = "task";
+  last.at = Date.now();
+  swiped = false;
+  const sel = id ? `.desk-col[data-col="${esc(id)}"]` : ".onhand";
+  const there = typeof document === "object" && !!document.querySelector(sel);
+  apply();
+  if (there || typeof document !== "object" || still()) return;
+  // Preact renders in a microtask; a timer runs after it.
+  setTimeout(() => {
+    const ms = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--t-switch")) || 0;
+    (document.querySelector(sel) ?? document.querySelector(".task-page"))?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "ease-out" });
+  }, 0);
+}
+
+/** A press while a level move draws lands on the pictures, not the page: it ends the move and goes to
+ *  what is under it, so no press is ever lost. */
+export function pressThrough(e: MouseEvent) {
+  const vt = moving;
+  if (!vt?.skipTransition || e.target !== document.documentElement) return;
+  vt.skipTransition();
+  void vt.finished.finally(() => {
+    const at = document.elementFromPoint(e.clientX, e.clientY);
+    at?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey }));
+  });
+}
+
 /**
  * Runs a route change as the move kind says. hero: the task whose card (its row, data-row) and
  * head (data-hero) share the "hero" name, the card in the old picture and the head in the new or
  * the other way round. At once without the API, under reduced motion, or in a hidden tab.
  */
-export function navMove(kind: NavKind, apply: () => void, hero?: string) {
+export function navMove(kind: Exclude<NavKind, "task">, apply: () => void, hero?: string) {
   last.kind = kind;
   last.at = Date.now();
   if (swiped) {
@@ -66,8 +98,6 @@ export function navMove(kind: NavKind, apply: () => void, hero?: string) {
   if (!d?.startViewTransition || still() || d.visibilityState !== "visible" || busy) return apply();
   const root = d.documentElement;
   let tagged: HTMLElement[] = [];
-  // D343: one task to the next is a sibling, not a level: its row never flies into the head.
-  if (kind === "task") hero = undefined;
   const tag = () => {
     if (hero) name(`[data-hero="${esc(hero)}"], [data-row="${esc(hero)}"] > .tmain`, "hero", tagged);
     name(".top", "bar", tagged);
@@ -82,7 +112,7 @@ export function navMove(kind: NavKind, apply: () => void, hero?: string) {
   tag();
   busy = true;
   try {
-    const vt = d.startViewTransition(() => {
+    const vt = (moving = d.startViewTransition(() => {
       untag();
       apply();
       // Preact renders in a microtask; a timer runs after it (app.ts morph: never a frame here,
@@ -93,10 +123,11 @@ export function navMove(kind: NavKind, apply: () => void, hero?: string) {
           r();
         }, 0),
       );
-    });
+    }));
     vt.finished.finally(() => {
       untag();
       busy = false;
+      moving = undefined;
       if (root.dataset.nav === kind) delete root.dataset.nav;
     });
   } catch {
@@ -120,6 +151,8 @@ export function popMove(e: PopStateEvent, from: Route, apply: () => void) {
   const d0 = depth(from), d1 = hashDepth(location.hash);
   const k: NavKind | undefined = d1 > d0 ? "deeper" : d1 < d0 ? "back" : from.name === "task" && d1 === 2 ? "task" : undefined;
   const id = from.name === "task" ? from.id : (/^#task=([^/]+)/.exec(location.hash)?.[1] ?? "");
+  const to = /^#task=([^/]+)/.exec(location.hash)?.[1];
+  if (k === "task" || (k && from.name !== "conv" && from.full && location.hash.endsWith("/full"))) return swapIn(apply, to && decodeURIComponent(to));
   return k ? navMove(k, apply, id ? decodeURIComponent(id) : undefined) : apply();
 }
 

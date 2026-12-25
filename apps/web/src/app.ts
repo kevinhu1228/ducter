@@ -36,7 +36,7 @@ import { attention, doneTodayOf, finished, LANE, laneOf, looksSecret, olderPage,
 import { harnessName, learnModelLabels, modelName, noteAgentNames, shownDeviceName, spoken, stamp, withoutStaleAgentUpdate, withoutStaleFailure } from "./format.ts";
 import { noteAcpAgents } from "./coin.tsx";
 import { canFillNow, currentSplit, wideNow } from "./fold.ts";
-import { kindOf, navMove } from "./nav.ts";
+import { kindOf, navMove, swapIn } from "./nav.ts";
 import { forgetGlance, keepEvents, loadGlance, saveGlance, type Glance } from "./glance.ts";
 import { gotKeys } from "./media-fresh.ts";
 import { forgetCompose, keepCompose, keepDraft, keepTaskDrafts, readCompose, readDraft, readTaskDrafts, withoutGone } from "./follow.ts";
@@ -4031,6 +4031,7 @@ class AppState {
     // D290: a level deeper, back, or one task to the next moves as its kind says (nav.ts).
     // Wide, the conversation and On hand beside it look the same: nothing moves between them.
     const k = wideNow() && was.name !== "task" && r.name !== "task" ? undefined : kindOf(was, r);
+    if (k === "task" || (k && isFull(was) && isFull(r))) return swapIn(() => this.applyRoute(r), r.name === "task" ? r.id : undefined);
     if (k) return navMove(k, () => this.applyRoute(r), r.name === "task" ? r.id : was.name === "task" ? was.id : undefined);
     this.applyRoute(r);
   }

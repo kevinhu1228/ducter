@@ -29,17 +29,16 @@ const block = (selector: string) => {
     from = i + 1;
   }
 };
-const shared = /\.top,\s*\.rail-head\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+const shared = /\n\.top\s*\{([^}]*height:\s*calc\(var\(--safe-top\) \+ var\(--bar-h\)\)[^}]*)\}/.exec(css)?.[1] ?? "";
 const top = block(".top");
 const crumbs = block(".top.crumbs");
-const rail = block(".rail-head");
 const partners = block(".pane.partners > .top");
 const bench = block(".bench.as-column .bench-head");
 const iPads = [768, 820, 1024, 1180, 1366];
 const macLike = [1150, 1400];
 const widths = [...iPads, ...macLike];
 
-describe("one bar height for the Tasks rail and its task", () => {
+describe("one bar height for every place", () => {
   test("one token sizes every header, and no header adds the safe area a second time", () => {
     expect(barRem).toBe(3.75); // 60 at the default 16px root
     expect(barCap).toBe(90); // and it stops at 1.5x, as the bar's words do (D452)
@@ -48,10 +47,8 @@ describe("one bar height for the Tasks rail and its task", () => {
     // The bars that used to choose their own height (60, 61 by its border, 64) now take the token.
     expect(top).not.toContain("min-height");
     expect(crumbs).not.toContain("min-height");
-    expect(rail).not.toContain("min-height");
     expect(partners).not.toContain("min-height");
     expect(crumbs).toMatch(/padding:\s*calc\(var\(--safe-top\) \+ var\(--s2\)\) 24px calc\(var\(--s2\) - 1px\)/);
-    expect(rail).toMatch(/padding:\s*calc\(var\(--safe-top\) \+ var\(--s2\)\) 20px calc\(var\(--s2\) - 1px\)/);
     expect(top).toMatch(/padding:\s*calc\(var\(--safe-top\) \+ var\(--s2\)\) 16px var\(--s2\)/);
     // The workbench, when it stands beside them, is a third bar on the same line.
     expect(bench).toMatch(/height:\s*calc\(var\(--safe-top\) \+ var\(--bar-h\)\)/);
@@ -66,17 +63,6 @@ describe("one bar height for the Tasks rail and its task", () => {
       // The conversation's name and counts line at the 1.5x cap: 21 * 1.25 + 18 * 1.4.
       const twoLines = Math.min(0.875 * 16 * scale, 21) * 1.25 + Math.min(0.75 * 16 * scale, 18) * 1.4;
       expect(twoLines).toBeLessThanOrEqual(inner);
-    }
-  });
-
-  test("the task's header and the rail's header end on one line at every width", () => {
-    for (const safeTop of [0, 24, 59]) {
-      for (const width of widths) {
-        const taskBottom = bottom([shared, crumbs], safeTop);
-        const railBottom = bottom([shared, rail], safeTop);
-        expect({ width, safeTop, same: taskBottom === railBottom }).toEqual({ width, safeTop, same: true });
-        expect(taskBottom - safeTop).toBe(60);
-      }
     }
   });
 

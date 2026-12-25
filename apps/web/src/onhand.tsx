@@ -1616,7 +1616,7 @@ export function foldCounts(statuses: Status[]): string {
   const needs = n("needs");
   const working = n("working");
   const fresh = n("new");
-  return spoken(A.L, needs ? A.L.n("onhand.fold.needs", needs, needs) : "", working ? t("onhand.fold.working", working) : "", fresh ? (fresh === 1 ? t("onhand.fold.new.one") : t("onhand.fold.new", fresh)) : "");
+  return spoken(A.L, needs ? A.L.n("sidebar.needs", needs, needs) : "", working ? t("onhand.fold.working", working) : "", fresh ? (fresh === 1 ? t("onhand.fold.new.one") : t("onhand.fold.new", fresh)) : "");
 }
 /** From how many tasks Find shows. */
 export const FIND_FROM = 10;
@@ -2408,7 +2408,7 @@ export function sourceFacts(pile: PileView, name: string): { lead: string; leadG
     ["unread", pile.unread],
     ["taken", pileTaken(pile)],
   ];
-  const words = (k: string, n: number) => (k === "do" ? t("onhand.src.do", n, name) : t(`onhand.src.${k}`, n));
+  const words = (k: string, n: number) => (k === "do" ? t("onhand.src.do", n, name) : k === "decide" ? A.L.n("onhand.src.decide", n, n) : t(`onhand.src.${k}`, n));
   const there = all.filter(([, n]) => n > 0);
   if (!there.length) return { lead: t("pile.clear"), leadGroup: "", facts: [] };
   const [lk, ln] = there[0]!;

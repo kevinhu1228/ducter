@@ -77,9 +77,10 @@ describe("a task in rounds keeps who it is (D544)", () => {
 });
 
 describe("On hand beside the conversation on one grid (D544)", () => {
-  test("Find takes the row's room beside the tools; the lead at lg, the partner at the far end", () => {
+  test("Find takes the row's room beside the tools; the lead at lg, the partner before it", () => {
     expect(css).toMatch(/\.room-phone \.strip-row \.find,\n\.room-side \.strip-row \.find \{ flex: 1 1 140px;/);
-    expect(css).toMatch(/\.oh-head \{[^}]*justify-content: space-between;/);
+    // D1154: the partner stands before the sentence, as on the Mac.
+    expect(readFileSync(join(import.meta.dir, "../src/onhand.tsx"), "utf8")).toMatch(/class="oh-face"[\s\S]{0,400}class="oh-say/);
     expect(css).toMatch(/\.room-phone \.oh-say,\n\.room-side \.oh-say \{ font-size: var\(--lg\);/);
   });
   test("a section's name on the sheet's edge (D1152); an ask on the rows' inner edge (16)", () => {

@@ -174,7 +174,7 @@ const doc = {
   hasFocus: () => true,
 };
 const g = globalThis as Record<string, unknown>;
-const had = { innerWidth: g.innerWidth, document: g.document, matchMedia: g.matchMedia, requestAnimationFrame: g.requestAnimationFrame, addEventListener: g.addEventListener, removeEventListener: g.removeEventListener, location: g.location, history: g.history, localStorage: g.localStorage };
+const had = { innerWidth: g.innerWidth, innerHeight: g.innerHeight, document: g.document, matchMedia: g.matchMedia, requestAnimationFrame: g.requestAnimationFrame, addEventListener: g.addEventListener, removeEventListener: g.removeEventListener, location: g.location, history: g.history, localStorage: g.localStorage };
 let viewportWidth = 1180;
 const media = (q: string) => {
   const min = /min-width:\s*(\d+)px/.exec(q);
@@ -196,6 +196,7 @@ g.removeEventListener ??= () => {};
 g.getComputedStyle ??= () => ({ getPropertyValue: () => "", fontSize: "16px", lineHeight: "24px", paddingTop: "0px", paddingBottom: "0px", display: "flex", visibility: "visible" });
 g.scrollTo ??= () => {};
 g.innerWidth = 1400;
+g.innerHeight = 900;
 g.location = { hash: "", pathname: "/app", href: "http://127.0.0.1/app", search: "" };
 g.history = { length: 2, state: null, replaceState() {}, pushState() {}, back() {} };
 const mem = new Map<string, string>();
@@ -239,7 +240,7 @@ test("D966 (a): the rail beside an opened task shows an Auto once, not its round
   const { OnHandList, L } = await import("../src/onhand.tsx");
   const { render, h } = await import("preact");
   const root = new El("div");
-  render(h(OnHandList, { room: "rail" }), root as never);
+  render(h(OnHandList, { room: "side" }), root as never);
   const text = root.textContent;
   expect(text).toContain("nowledge-co 自动 PR"); // its title, the last two characters held together (noOrphan)
   expect(text).not.toContain("第 3 轮");
@@ -331,7 +332,7 @@ test("a sidebar part folds at once, and a refused fold goes back", async () => {
   const { Sidebar } = await import("../src/sidebar.tsx");
   const { render, h } = await import("preact");
   const root = new El("div");
-  const draw = () => render(h(Sidebar, { beside: true }), root as never);
+  const draw = () => render(h(Sidebar, {}), root as never);
   const chev = () => root.all().find((e) => e.attrs.class === "sb-chev" && (e.attrs["aria-label"] ?? "").includes("进行中"));
   draw();
   expect(root.textContent).toContain("Connect every local AI tool");
@@ -399,11 +400,12 @@ test("an Auto's page is asked once while its answer is on the way", async () => 
   render(null, root as never);
 });
 
-// D1122 (D685): ⌘-click on a sidebar row stands its task beside the opened one; a plain click opens it.
-test("⌘-click on a sidebar row opens it beside", async () => {
+// D1154: a press on any sidebar row opens it, the one open now too; ⌘-click puts it beside the opened one.
+test("a press on a sidebar row opens its task; ⌘-click puts it beside", async () => {
   const { A } = await import("../src/app.ts");
   const { Store } = await import("../src/store.ts");
   const { strings } = await import("../src/i18n.ts");
+  const was = { send: A.send, beside: A.openBeside };
   A.S = new Store();
   A.L = strings("en");
   A.send = (() => true) as never;
@@ -411,22 +413,21 @@ test("⌘-click on a sidebar row opens it beside", async () => {
   A.receive({ t: "on_hand", onHand: { tasks: [card("t_a", "Split checkout into three steps", "working"), card("t_b", "Rate limiting with a token bucket", "working")], counts: { needs_you: 0, working: 2, waiting: 0, done_today: 0 }, waiters: [], keeps: [] } } as never);
   const { Sidebar } = await import("../src/sidebar.tsx");
   const { render, h } = await import("preact");
+  const beside: string[] = [];
+  A.openBeside = (id) => void beside.push(id);
   const press = (metaKey: boolean) => {
     A.route = { name: "task", id: "t_a", full: true };
-    A.beside = ["t_a"];
     const root = new El("div");
     render(h(Sidebar, {}), root as never);
     const row = root.all().find((e) => (e.attrs["aria-label"] ?? "").startsWith("Rate limiting") && (e.attrs.class ?? "").includes("sb-main"))!;
     (row as unknown as { l: Record<string, (e: unknown) => void> }).l.Clickfalse!({ type: "click", button: 0, metaKey, ctrlKey: false, shiftKey: false, altKey: false, preventDefault() {}, stopPropagation() {} });
     render(null, root as never);
-    return [...A.beside];
+    return (A.route as { id?: string }).id;
   };
   try {
-    expect(press(true)).toEqual(["t_a", "t_b"]);
-    press(false);
-    expect((A.route as { id?: string }).id).toBe("t_b");
-    expect(A.beside).not.toContain("t_a");
+    expect([press(true), beside]).toEqual(["t_a", ["t_b"]]);
+    expect([press(false), beside]).toEqual(["t_b", ["t_b"]]);
   } finally {
-    A.beside = [];
+    Object.assign(A, { send: was.send, openBeside: was.beside });
   }
 });
