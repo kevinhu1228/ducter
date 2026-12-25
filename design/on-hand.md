@@ -353,6 +353,36 @@ row under the head line; the section heads are h2 under the page's h1.
 6. D467: nothing beside the board. D287's day column (接下来, 现在, 今天回来的) said the column again
    and is gone; each wait's row says when it is back (D471).
 
+### One place, laid out by the person (D1154)
+
+*Who:* the developer who keeps three pieces of work open across repositories and goes back to them for days; the
+person with two tasks, who opens one and closes it; the fresh user, who never learns a word for any of this.
+*Felt before (the author):* 「还是觉得隔着一层很难受」, "I pressed the pin and nothing came", "I went into Focus and could not
+get back". *What Focus was for (the author, 2026-12-25):* 「像 conductor 那样有自己的多项目，多 tab pane layout」. All of that stays.
+**What goes is the mode:** the same task stood in three places (概览, 列表, 专注), and which one a press opened depended on where the person had been.
+
+**The rule: the left is the person's map, and it never changes. The right is what they opened.**
+
+1. **The sidebar is the same everywhere:** 找 / Find and 新任务 / New task; **全部任务 / All tasks** and **Auto**; **置顶 / Pinned** in the person's
+   order; then what is under way and not pinned. Opening anything changes only what is lit.
+2. **Pressing a task always opens that task,** in every list, on every device. It opens on its own, or in its group's layout if it has one.
+3. **A group is a layout.** Its tasks, from any repositories, stand as tabs in one to three columns, as the person left them, on every
+   device. A group's row opens the layout; ⌃1…⌃9 go to the first nine pinned things. No new word: 分组 / Group.
+4. **Side by side starts from what is open,** with nothing set up first: drag a task from the sidebar to an edge or into the tabs, ⌘-click
+   it, or ⌘\. Two tasks side by side become a group by themselves: pinned, named after what they share, said once with **撤销 / Undo**.
+   One task alone has no row of tabs: nothing to learn until there are two.
+5. **A tab is a whole task:** its words, its composer, its changes and files. A tab whose task is in another repository than its
+   neighbours says which. A narrow window folds columns into tabs and never forgets the wide one.
+6. **All tasks is one page** in D1152's rows. **按状态 / By state** or **按项目 / By project**, and **紧凑 / Compact** for one line each (what 列表 was
+   for). The choice is kept.
+7. **Nothing to go back out of.** The bar has no 概览, 列表, 专注. ⌘2 is All tasks; Esc closes what is in front, then goes there. A kept 列表 becomes All tasks, compact; a kept 专注 opens on
+   the layout last in front.
+8. **The phone:** Tasks is All tasks, the pinned things first as one row of tabs, **全部 / All** always the first of them. A group's layout is that row's tabs.
+
+*Kept as they are:* `sidebar.json`'s pins and layouts, D1092's columns, tabs and drags, D1133's row. *Given up:* a view with only the
+pinned things in the sidebar; folding the part under them does the same and is remembered. *Replaces* D1092 (1), (7), (8), D1106, D1121 (1)–(4) once built.
+*Prototype:* `design/prototypes/one-place.html`.
+
 ### One row, one budget (D1152)
 
 *Who:* the developer with ten to thirty tasks, glancing for "what moved, what needs me"; the consumer with
