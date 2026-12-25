@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { docAsk, prLink, readBack, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
 import { PUSH_ALLOW_ENV, UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
 import { spanText, stepsText, type CoreApi, type HarnessEvent, type HarnessPort, type HarnessSession, type MoveBehind, type OpenStep, type Runner, type SendFile, type SendImage, type SessionSpec } from "@ducter/protocol/src/internal.ts";
-import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
+import { ADOPTED, carriedOn, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
 import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@ducter/protocol/src/harness-facts.ts";
 import { createOarHarnessPort, INVENTORY_MS, toolsDown } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
@@ -27,6 +27,8 @@ import { existsSync } from "node:fs";
 import { readShown, shownCode } from "./shown.ts";
 import { limitHit, mergeLimits, type FailedOutcome } from "./limit-hit.ts";
 import { carrySession } from "./account-carry.ts";
+import { CARRIES, CARRY_TEXT_TOKENS, fit, recordHead, recordText, stepsOf, writeSession } from "./carry.ts";
+import { carryHost } from "./carry-host.ts";
 import { accountHome } from "@ducter/protocol/src/accounts.ts";
 import { wbHost, WbFail } from "./workbench.ts";
 import { userEditsNote } from "./brief.ts";
@@ -232,6 +234,10 @@ interface TaskRt {
   loggedSessionId?: string;
   /** Moved to another agent (D89) and no session there yet: the harness it came from. */
   handedFrom?: string;
+  /** D1146: the session it resumes next came with it from another computer: what it hears first there. */
+  carried?: string;
+  /** D1146: where it worked before a move, and what of its files came along, in words. */
+  was?: { cwd: string; files?: string };
   /** D282: each agent's last native session on this task, in this place: switching back resumes it. */
   past?: Record<string, string>;
   /**
@@ -633,7 +639,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     provision: (r) => provisionPlace({ ...r, dataDir: r.dataDir ?? core.dataDir }),
     harness,
     merge: (place) => mergeTaskBranch(place),
-    push: (place) => pushForMove(place),
+    push: (place, o) => pushForMove(place, o),
+    carry: carryHost({ dataDir: core.dataDir, sessions: !!harness.nativeSessions, ...(opts.accountHome ? { homeOf: opts.accountHome } : {}) }),
     remoteBranch: (place, branch) => remoteBranchAt(place, branch),
     openPr: (place, pr) => openDraftPr(place, { gh: opts.gh, ...pr }),
     changes: (place) => branchChanges(place),
@@ -1460,10 +1467,16 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       const back = t.backFrom;
       try {
         // D804: a resume waits RESUME_OPEN_MS for its opening readbacks (startSession).
+        const first = t.carried;
+        const since = back ? recordText(fit(stepsOf(eventsSince(t, t.spec.harness)), CARRY_TEXT_TOKENS), t.id) : "";
         await startSession(t, true);
         t.backFrom = undefined;
-        // D282: back in this agent's own earlier session: it hears what happened since.
-        return back ? handedBack(harnessName(back), progressOf(t).slice(-CARRY_CHECKPOINTS), await carryOver(t)) : "";
+        if (first) {
+          t.carried = t.movedFrom = t.was = undefined;
+          return first;
+        }
+        // D282: back in this agent's own earlier session: it hears what happened since (D1146: every step of it).
+        return back ? handedBack(harnessName(back), progressOf(t).slice(-CARRY_CHECKPOINTS), await carryOver(t)) + since : "";
       } catch (err) {
         if (isOffline(err)) throw err;
         const why = preview(err instanceof Error ? err.message : String(err), 300);
@@ -1472,6 +1485,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         rejected = { why, sessionId: t.sessionId, backFrom: t.backFrom, slow: slowOpen(why ?? "") };
         t.sessionId = undefined;
         t.backFrom = undefined;
+        t.carried = undefined; // the record from the Log goes instead
       }
     }
     if (rejected) {
@@ -1499,9 +1513,19 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
 
   /** A new session in the same task, seeded from the brief (in the system prompt) and its saved progress. */
   async function seedFresh(t: TaskRt, waitMs?: number): Promise<string> {
-    const progress = progressOf(t);
-    const seed = t.movedFrom
-      ? movedOver(t.movedFrom.from, t.movedFrom.to, progress, t.movedFrom.repo, await carryOver(t), t.movedFrom.signIn)
+    // D1146: the whole record from the Log, as this agent's own session where Ducter can write one,
+    // else as text under the hand-over. A round that starts fresh on purpose (D394) stays small.
+    const whole = !t.roundSeed && !t.outsideOver;
+    const steps = whole ? stepsOf(core.log.read({ stream: stream(t.id), kinds: ["task_event"], limit: 200_000 })) : [];
+    // An agent that was already slow to load a session isn't handed another one to load.
+    if (steps.length && waitMs === undefined) {
+      const first = await startOnRecord(t, steps);
+      if (first !== undefined) return first;
+    }
+    const record = recordText(fit(steps, CARRY_TEXT_TOKENS), t.id);
+    const progress = record ? progressOf(t).slice(-CARRY_CHECKPOINTS) : progressOf(t);
+    const words = t.movedFrom
+      ? movedOver(t.movedFrom.from, t.movedFrom.to, progress, t.movedFrom.repo, await carryOver(t), t.movedFrom.signIn, t.was?.files)
       : t.handedFrom
         ? t.outsideOver
           ? outsideOver(harnessName(t.handedFrom), await carryOver(t), t.outsideSeed?.summary)
@@ -1512,9 +1536,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
             : freshRound(progress.slice(-CARRY_CHECKPOINTS))
           : startedAfresh(progress, (await carryOver(t)).report);
     // #363: what the seed says is kept until a session takes it (a start that failed is tried again with it).
-    const kept = { roundSeed: t.roundSeed, movedFrom: t.movedFrom, outsideOver: t.outsideOver };
+    const kept = { roundSeed: t.roundSeed, movedFrom: t.movedFrom, outsideOver: t.outsideOver, was: t.was };
     t.roundSeed = undefined;
     t.movedFrom = undefined;
+    t.was = undefined;
     t.outsideOver = undefined;
     try {
       await startSession(t, false, waitMs);
@@ -1522,7 +1547,106 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       Object.assign(t, kept);
       throw err;
     }
-    return seed;
+    return words + record;
+  }
+
+  /** D1146: the agent's own session file, from the computer the task leaves to the one it goes to. */
+  async function bringSession(o: { harness: string; sessionId: string; account?: number; old: PlaceOps; ops: PlaceOps; cwd: string }): Promise<{ ok: true } | { ok: false; why: string }> {
+    try {
+      const taken = await o.old.carry!("session_take", { harness: o.harness, sessionId: o.sessionId, ...(o.account ? { account: o.account } : {}) });
+      if ("why" in taken) return { ok: false, why: taken.why === "big" ? "it is too large" : "it isn't on that computer" };
+      const put = await o.ops.carry!("session_put", { harness: o.harness, sessionId: o.sessionId, cwd: o.cwd, taken });
+      return put.ok ? { ok: true } : put;
+    } catch (err) {
+      return { ok: false, why: preview((err as Error).message, 200) ?? "it couldn't be read" };
+    }
+  }
+
+  /** D1146: what the task had not committed, or the files of its own folder, taken along. Returns what came and what stayed, for the task. */
+  async function bringWork(o: { taskId: string; from: string; old: PlaceOps; ops: PlaceOps; place: Place; next: Place; base?: string }): Promise<string | undefined> {
+    const some = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
+    if (o.place.kind === "repo") {
+      const committed = "The working copy here has your branch with everything you committed.";
+      if (!o.base || !o.old.carry || !o.ops.carry) return undefined;
+      let open = 0;
+      let why: string;
+      try {
+        const got = await o.old.carry("work_take", { place: o.place, taskId: o.taskId, base: o.base });
+        if ("none" in got) return committed;
+        open = got.files;
+        if ("why" in got) why = got.why;
+        else {
+          const put = await o.ops.carry("work_put", { place: o.next, taskId: o.taskId, sha: got.sha, head: got.head, bundle: got.bundle });
+          if (put.ok) {
+            await o.old.carry("work_left", { place: o.place, taskId: o.taskId, sha: got.sha }).catch(() => false);
+            return open ? `${committed} The ${some(open)} you hadn't committed came too, still uncommitted, as you left ${open === 1 ? "it" : "them"}.` : committed;
+          }
+          why = put.why;
+        }
+      } catch (err) {
+        why = (err as Error).message;
+      }
+      return `${committed} ${open ? `The ${some(open)} you hadn't committed` : "What you did last"} couldn't come (${preview(why, 200)}) and stayed on ${o.from}: check what is missing here, and make it again or say so.`;
+    }
+    if (o.place.kind !== "none" || !o.old.carry || !o.ops.carry) return undefined;
+    try {
+      const got = await o.old.carry("files_take", { taskId: o.taskId });
+      const put = got.tar ? await o.ops.carry("files_put", { taskId: o.taskId, tar: got.tar }) : undefined;
+      const out: string[] = [];
+      if (put?.ok) out.push(`The files in your own folder came with you (${some(got.files)}); what an install or a build makes again didn't.`);
+      else if (got.files) out.push(`The ${some(got.files)} in your own folder couldn't come (${put && !put.ok ? put.why : (got.why ?? "unknown")}) and stayed on ${o.from}.`);
+      for (const c of got.clones.slice(0, 10)) out.push(`Your clone ${c.name}${c.origin ? ` of ${c.origin}` : ""}${c.branch ? `, on ${c.branch}` : ""}, stayed on ${o.from}${c.open ? ` with ${some(c.open)} not committed` : ""}: clone it again here if you need it, and don't count what you hadn't pushed as here.`);
+      return out.join(" ") || undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** D1146: the Log since this agent last left the task (a switch from it), for its return. */
+  function eventsSince(t: TaskRt, harness: string): LogEvent[] {
+    const evs = core.log.read({ stream: stream(t.id), kinds: ["task_event"], limit: 200_000 });
+    let at = 0;
+    evs.forEach((e, i) => {
+      const s = ((e.body as Bodies["task_event"]).raw as { switched?: { from: string; to?: string } } | undefined)?.switched;
+      if (s && s.from === harness && s.to !== harness) at = i + 1;
+    });
+    return evs.slice(at);
+  }
+
+  /**
+   * D1146: the record of the task written as this agent's own session, on the computer it runs on,
+   * and resumed there. Returns its first message; undefined when it can't be (the text goes instead).
+   */
+  async function startOnRecord(t: TaskRt, steps: ReturnType<typeof stepsOf>): Promise<string | undefined> {
+    const h = t.spec.harness;
+    if (!CARRIES.has(h) || !t.ops.carry) return undefined;
+    const can = await t.ops.carry("can", {}).catch((err) => (isOffline(err) ? Promise.reject(err) : undefined));
+    if (!can?.sessions) return undefined;
+    const by = t.handedFrom ? harnessName(t.handedFrom) : undefined;
+    const f = fit(steps);
+    const w = writeSession(h, { head: recordHead({ by: by ?? "an earlier session of this same task", f, taskId: t.id }), steps: f.steps, cwd: t.spec.cwd })!;
+    const put = await t.ops.carry("session_put", { harness: h, sessionId: w.sessionId, cwd: t.spec.cwd, lines: w.lines, ...(t.spec.account ? { account: t.spec.account } : {}) }).catch((err) => (isOffline(err) ? Promise.reject(err) : { ok: false as const, why: (err as Error).message }));
+    if (!put.ok) return console.warn(`[runner] ${t.id}: the record couldn't be written as a ${h} session: ${put.why}`), undefined;
+    const first = carriedOn({
+      how: "record",
+      ...(by ? { by } : {}),
+      ...(t.movedFrom ? { moved: { from: t.movedFrom.from, to: t.movedFrom.to, ...(t.movedFrom.signIn ? { signIn: t.movedFrom.signIn } : {}) } } : {}),
+      ...(t.was ? { was: t.was.cwd, now: t.spec.cwd, ...(t.was.files ? { files: t.was.files } : {}) } : {}),
+      ...(f.left ? { progress: progressOf(t).slice(-CARRY_CHECKPOINTS) } : {}),
+      carry: await carryOver(t),
+    });
+    t.sessionId = w.sessionId;
+    try {
+      await startSession(t, true);
+    } catch (err) {
+      t.sessionId = undefined;
+      if (isOffline(err)) throw err;
+      logEvent(t, { role: "system", from: "runner", text: `couldn't open the record as a session (${preview((err as Error).message, 200)}); it goes as text`, raw: { carried: { how: "text" } } });
+      return undefined;
+    }
+    logEvent(t, { role: "system", from: "runner", text: `carried on with the record of ${f.total} step${f.total === 1 ? "" : "s"}${f.left ? `, the oldest ${f.left.count} left in the Log` : ""}`, raw: { carried: { how: "record", steps: f.total, ...(f.left ? { left: f.left.count } : {}), ...(f.shortened ? { shortened: f.shortened } : {}) } } });
+    t.movedFrom = t.was = undefined;
+    return first;
   }
 
   /**
@@ -2777,7 +2901,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (open.language) t.lang = open.language;
     let asked = false; // D142: it asked before changing a folder it couldn't copy
     for (const ev of recoveryEvents.get(stream(open.taskId)) ?? []) {
-      const raw = (ev.body as Bodies["task_event"]).raw as { sessionId?: string; harness?: string; cwd?: string; kind?: string; compactions?: number; switched?: { from: string; to?: string; back?: boolean }; moved?: unknown; folder?: { ask?: string; direct?: boolean }; accountMoved?: { to?: number } } | undefined;
+      const raw = (ev.body as Bodies["task_event"]).raw as { sessionId?: string; harness?: string; cwd?: string; kind?: string; compactions?: number; switched?: { from: string; to?: string; back?: boolean }; moved?: unknown; folder?: { ask?: string; direct?: boolean }; accountMoved?: { to?: number }; arrived?: { moved: TaskRt["movedFrom"]; was: TaskRt["was"]; session?: string; first?: string } } | undefined;
       // D820: moved to another account of the same agent: it resumes there (the same session id).
       if (raw?.accountMoved) {
         const to = raw.accountMoved.to;
@@ -2785,7 +2909,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       }
       if (raw?.sessionId) {
         t.sessionId = t.loggedSessionId = raw.sessionId;
-        t.handedFrom = t.backFrom = undefined;
+        t.handedFrom = t.backFrom = t.carried = t.movedFrom = t.was = undefined;
         if (raw.harness) (t.past ??= {})[raw.harness] = raw.sessionId;
       }
       if (raw?.sessionId && raw.cwd && ops.device) t.spec.cwd = t.base.cwd = raw.cwd;
@@ -2801,7 +2925,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         t.sessionId = back;
         t.loggedSessionId = undefined;
         t.handedFrom = raw.switched.from;
+        t.carried = undefined;
         t.backFrom = back ? raw.switched.from : undefined;
+      }
+      // D1146: moved, and not started there yet: what came along, and what it hears first.
+      if (raw?.arrived) {
+        t.movedFrom = raw.arrived.moved;
+        t.was = raw.arrived.was;
+        if (raw.arrived.session) (t.sessionId = raw.arrived.session), (t.carried = raw.arrived.first);
       }
       if (raw?.folder?.ask) asked = true;
       if (raw?.folder?.direct) (asked = false), (t.direct = true);
@@ -3921,8 +4052,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // may be behind, what would stay there is said and the move waits for the person's Go.
       let left: string | undefined;
       let pushed: ActionResult | undefined;
+      // D1146: what isn't committed goes along by itself when both computers can carry it; when
+      // either can't, the push refuses as it did before.
+      const [canHere, canThere] = await Promise.all([t.ops, ops].map((o) => o.carry?.("can", {}).catch(() => undefined)));
+      const loose = place.kind === "repo" && canHere && canThere ? await t.ops.carry!("work_look", { place }).catch(() => undefined) : undefined;
       if (place.kind === "repo") {
-        pushed = await t.ops.push(place).catch((err) => ({ ok: false, message: isOffline(err) ? `${from} can't be reached` : (err as Error).message }) as ActionResult);
+        pushed = await t.ops.push(place, loose?.files ? { open: true } : undefined).catch((err) => ({ ok: false, message: isOffline(err) ? `${from} can't be reached` : (err as Error).message }) as ActionResult);
         if (!pushed.ok && !place.branch) return { ok: false, message: pushed.message };
         // D807: a path guessed from the one it had is used only as a copy of the task's own origin.
         if (!found && !pushed.origin) return notMoved(`Ducter can't tell which repository ${place.repoPath} is a copy of, so it can't find its copy on ${to.name}`, "no_origin");
@@ -3957,9 +4092,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       const wasRunning = !!t.session && isBusy(t);
       const att = currentAttention(t);
       const old = t.session;
+      const ownId = t.sessionId;
+      const leaves = { ops: t.ops, cwd: t.spec.cwd, account: t.spec.account };
       t.session = undefined;
       t.running = false;
       t.sessionId = t.loggedSessionId = undefined;
+      t.carried = undefined;
       await old?.close().catch(() => {});
       await t.sidecar?.close().catch(() => false);
       t.sidecar = undefined;
@@ -3982,6 +4120,21 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (fromHarness !== h) t.handedFrom = fromHarness;
       // #371: moved from origin's copy of its branch on the person's Go: the steps say what stayed behind.
       logEvent(t, { role: "system", from: "runner", text: `moved from ${t.movedFrom.from} to ${to.name}${left ? `, from its branch as origin has it, on the user's Go. ${left}` : ""}`, raw: { switched: { from: fromHarness, to: h }, moved: { from: t.movedFrom.from, to: to.name, ...(to.signIn ? { signIn: to.signIn.site } : {}), ...(left ? { fromPushed: true } : {}) } } });
+      // D1146: its files and its conversation go there now, while the computer it leaves is still
+      // reached; kept in the Log, so a restart before its next turn loses none of it.
+      const files = await bringWork({ taskId, from: t.movedFrom.from, old: leaves.ops, ops, place, next: resolved.place, base: pushed?.ok ? pushed.sha : undefined });
+      t.was = { cwd: leaves.cwd, ...(files ? { files } : {}) };
+      const own = ownId && h === fromHarness && canThere?.sessions ? await bringSession({ harness: h, sessionId: ownId, account: leaves.account, old: leaves.ops, ops, cwd: resolved.cwd }) : undefined;
+      if (own?.ok) {
+        t.sessionId = ownId;
+        t.carried = carriedOn({ how: "own", moved: { from: t.movedFrom.from, to: to.name, ...(to.signIn ? { signIn: to.signIn } : {}) }, was: leaves.cwd, now: resolved.cwd, ...(files ? { files } : {}) });
+      }
+      logEvent(t, {
+        role: "system",
+        from: "runner",
+        text: [own?.ok ? "its whole conversation came along" : own ? `its session couldn't come along (${own.why}); the record of its steps goes instead` : "", files ?? ""].filter(Boolean).join(". ") || "arrived",
+        raw: { arrived: { moved: t.movedFrom, was: t.was, ...(own?.ok ? { session: ownId, first: t.carried } : {}) } },
+      });
       // Its place there was made ready above, before the session it had closed.
       t.started = (async () => {
         if (resolved.place.kind === "browser") {
@@ -4030,6 +4183,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       const back = t.past?.[harness];
       t.sessionId = back;
       t.loggedSessionId = undefined;
+      t.carried = undefined; // D1146: another agent takes the record, not the session that came along
       t.handedFrom = from;
       t.backFrom = back ? from : undefined;
       await old?.close().catch(() => {});

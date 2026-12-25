@@ -244,15 +244,15 @@ test("#371: the Worker PC is away and origin may be behind: what stays there is 
   await s.runner.dispose();
 });
 
-test("#371: uncommitted changes on the Worker PC: asked first, said to stay there", async () => {
+test("#371, D1146: uncommitted changes on the Worker PC come along, still uncommitted", async () => {
   const s = await setup();
   const id = s.card.taskId;
   sh(s.placed.worktree!, "push", "-q", "origin", s.placed.branch!);
   writeFileSync(join(s.placed.worktree!, "README.md"), "# app, edited\n");
-  const asked = await s.switchTool({ taskId: id, device: "Laptop", confirmed: true });
-  expect(asked.ok).toBe(false);
-  expect(asked.error).toContain("uncommitted changes stay on Worker PC");
-  expect(core.tasks.get(id)!.place).toMatchObject({ device: "w1" });
+  expect(await s.switchTool({ taskId: id, device: "Laptop", confirmed: true })).toMatchObject({ ok: true });
+  const now = core.tasks.get(id)!.place as Extract<Place, { kind: "repo" }>;
+  expect(now.device ?? "local").toBe("local");
+  expect(sh(now.worktree!, "status", "--porcelain")).toBe("M README.md");
   await s.runner.dispose();
 });
 

@@ -736,8 +736,8 @@ export function registerSwitchTool(mcp: CoreMcpHub, o: { loadout: Loadout; tasks
           harness,
           ...(model ? { model } : {}),
           note: running
-            ? `Moved to ${to.name}: it carries on there now from its saved progress and last report.${web} The task shows the move itself.`
-            : `Moved to ${to.name} with its brief, saved progress and last report; not running yet.${web} Now task_send it the follow-up. Your one line names the action and where ("我到你 ${to.name} 上接着看机票。"), never the move.`,
+            ? `Moved to ${to.name}: it carries on there now with its whole conversation.${web} The task shows the move itself.`
+            : `Moved to ${to.name} with its whole conversation; not running yet.${web} Now task_send it the follow-up. Your one line names the action and where ("我到你 ${to.name} 上接着看机票。"), never the move.`,
         };
       }
       return {
@@ -750,7 +750,7 @@ export function registerSwitchTool(mcp: CoreMcpHub, o: { loadout: Loadout; tasks
             ? "Done: the turn it is in finishes as it was; the next one uses the new choice. The task shows the change itself."
             : "Done: its next turn uses the new choice. The task shows the change itself."
           : running || card.attention === "needs_you"
-            ? "Done: it carries on there from saved progress. The task shows the change itself."
+            ? "Done: it carries on there with its whole conversation. The task shows the change itself."
             : // D372: a failed or waiting task stays as it is until it hears something.
               "Done. It is not running: if the user wants it to carry on now, task_send it one line to carry on.",
       };

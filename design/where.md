@@ -253,8 +253,8 @@ user who wants their Chrome picks the MacBook.
 
 ## 7. Moving (E3, reconciled)
 
-E3's mechanics stand: a successor continues from the last checkpoint; a repo moves only through
-its pushed branch; uncommitted work never moves. What this note adds:
+A repo's branch moves by being pushed (E3); its conversation and what isn't committed go along by
+themselves (D1146, `carry.md`). What this note adds:
 
 1. **Targets come from the same ranking**, with the task's needs. A folder task, a task that
    needs a Mac app, or one that needs the user's Chrome can't move to hel; the sheet greys hel
@@ -399,7 +399,7 @@ test of the stage (D81's open item) should include one Lands and one Moves clip 
    signed in as them, needs their pick, their rule or their Go. A tie goes to the least access.
 4. **The user's Chrome is used in a window of its own** (D130 (4)), and D62's Go for submitting,
    posting, booking and paying holds everywhere.
-5. **Uncommitted work never moves** except through the branch (E3).
+5. **Uncommitted work crosses through the home**, never through origin (D1146, `carry.md`).
 6. **Honest isolation** (principle 18): the where line says **用你的 Chrome** whenever it is the
    user's signed-in browser.
 

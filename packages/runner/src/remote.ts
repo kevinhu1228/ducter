@@ -3,6 +3,7 @@
 // the worktree, run the harness session, merge, open a PR. Local ops call places.ts / OAR /
 // integrate.ts directly; remote ops send the same calls down the worker's outbound socket
 // (WorkerLink), where worker-host.ts runs them. The runner keeps all task state on the main.
+import type { CarryCall } from "./carry-host.ts";
 import type { CopiesBack, CopiesTidied } from "./copy-tidy.ts";
 import { randomBytes } from "node:crypto";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
@@ -48,8 +49,10 @@ export interface PlaceOps {
   branchRules?(place: Place): Promise<string | undefined>;
   /** D142: the copy of a non-git folder, kept on the machine that holds it (folder.ts). */
   folder: FolderOps;
+  /** D1146: the conversation and the unfinished work of a task that leaves this computer or comes to it (carry-host.ts); throws "unknown op" on an older worker. */
+  carry?: CarryCall;
   /** D157: push the task branch before the task moves to another computer (E3). */
-  push(place: Place): Promise<ActionResult>;
+  push(place: Place, o?: { open?: boolean }): Promise<ActionResult>;
   /** D939: push (and with `pr`, open a draft PR for) the task's own clone in its scratch folder on that computer (clone-push.ts); a worker only, this machine calls clone-push itself. */
   clonePush?(taskId: string, at: CloneAt, pr: boolean): Promise<ActionResult>;
   /** #371: the branch on origin, read on the computer a task moves to (integrate.ts remoteBranchAt); undefined: it can't tell (an older worker). */
@@ -298,7 +301,7 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     },
     merge: (place) => guard(link.call<ActionResult>("merge", { place }, 5 * 60_000)),
     // An older worker doesn't know "push": the move says so instead of moving half.
-    push: (place) => guard(link.call<ActionResult>("push", { place }, 5 * 60_000)).catch((err) => (isOffline(err) ? Promise.reject(err) : { ok: false, message: `${link.name} couldn't push the branch: ${(err as Error).message}` })),
+    push: (place, o) => guard(link.call<ActionResult>("push", { place, ...(o?.open ? { open: true } : {}) }, 5 * 60_000)).catch((err) => (isOffline(err) ? Promise.reject(err) : { ok: false, message: `${link.name} couldn't push the branch: ${(err as Error).message}` })),
     // D939: away, or an older worker that doesn't know "clonePush": it says so, with nothing sent.
     clonePush: (taskId, at, pr) =>
       link.call<ActionResult>("clonePush", { taskId, dir: at.dir, branch: at.branch, ...(pr ? { pr: true } : {}) }, 5 * 60_000).catch((err) => ({
@@ -307,6 +310,7 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
       })),
     // #371: an older worker doesn't know "remoteBranch": it can't tell, and the move asks first.
     remoteBranch: (place, branch) => link.call<{ sha?: string; none?: true; error?: string }>("remoteBranch", { place, branch }, 60_000).catch(() => undefined),
+    carry: (act, args) => guard(link.call("carry", { act, args }, 5 * 60_000)),
     openPr: (place, pr) => guard(link.call<ActionResult>("openPr", { place, ...(pr ? { pr } : {}) }, 5 * 60_000)),
     // An older worker doesn't know "changes": unknown, never an error in a report.
     changes: (place) => link.call<BranchChanges | undefined>("changes", { place }, 10_000).catch(() => undefined),

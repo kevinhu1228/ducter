@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.284 - 2026-12-25
+
+<!-- whats-new
+zh: 任务换电脑、换 agent，整段对话和没提交的改动都跟着走
+en: A task moves with its whole conversation and uncommitted work
+-->
+
+**Moving a task**
+- A task moved to another computer carries on in the same conversation there (Claude Code and Codex).
+- A task moved to another AI agent has its whole history in front of it, not a summary: every step, and
+  everything you said. On a very long task the oldest steps are shortened, and it can look them up.
+- Changes the task hasn't committed come along, new files too. They used to stop the move, or stay behind.
+
 ## 0.1.283 - 2026-12-25
 
 <!-- whats-new

@@ -675,16 +675,48 @@ export function freshRoundAfter(progress: string[]): string {
  * D157: the first turn on another computer after the user moved the task there (E3): the same
  * task, from its saved progress; a repo comes as a fresh worktree of the pushed branch.
  */
-export function movedOver(from: string, to: string, progress: string[], repo: boolean, carry?: CarryOver, signIn?: { site: string; uses: "chrome" | "ducter" }): string {
+export function movedOver(from: string, to: string, progress: string[], repo: boolean, carry?: CarryOver, signIn?: { site: string; uses: "chrome" | "ducter" }, came?: string): string {
   const where = progress.length ? `\n\nWhere it stood (saved progress, oldest first):\n${progress.map((p) => `- ${p}`).join("\n")}` : "";
-  const files = repo ? " The worktree here is a fresh checkout of the task branch as it was pushed: committed work is all here; check git log and git status." : " Files you made there are not here; anything you need again, make again.";
+  const files = came ? ` ${came}` : repo ? " The worktree here is a fresh checkout of the task branch as it was pushed: committed work is all here; check git log and git status." : " Files you made there are not here; anything you need again, make again.";
   // D505: Ducter carried the sign-in step here, where the person is already signed in.
   const why = signIn
-    ? `Ducter moved this task from ${from} to ${to}: the work needs the user signed in to ${signIn.site}, and here ${signIn.uses === "chrome" ? "you browse in the user's own Chrome, where they are signed in already" : "Ducter's own browser is signed in to it already"}. Don't ask them to sign in again unless the page shows they are signed out. Their sign-ins stay on this computer: never read, copy or report cookies, session tokens or saved passwords; bring back only what the pages say.`
+    ? movedForSignIn(from, to, signIn)
     : `The user moved this task from ${from} to ${to}, to carry on here.`;
   // D376: what it found there (its last report, the last thing it said) comes along: a finished
   // errand moved for its follow-up must not look again for what it already found.
   return `${why}${files} Check where the work stands, then continue with the brief from there. Don't start over.${where}${carryLines(carry)}\n\nReport via report_to_main when done, blocked, or needing a decision.`;
+}
+
+/**
+ * D1146: the first message where a task carries on with its whole conversation: its own session taken
+ * to another computer ("own"), or the record of it as this agent's own session ("record"). The history
+ * is above it, so this says only what changed: whose steps they are, the computer, the folder, the
+ * files, and that nothing said there is redone or re-asked.
+ */
+export function carriedOn(o: {
+  how: "own" | "record";
+  by?: string;
+  moved?: { from: string; to: string; signIn?: { site: string; uses: "chrome" | "ducter" } };
+  /** The folder it worked in before and the one here, when they differ. */
+  was?: string;
+  now?: string;
+  /** What came along of its files, in words. */
+  files?: string;
+  progress?: string[];
+  carry?: CarryOver;
+}): string {
+  const out: string[] = [];
+  if (o.moved) out.push(o.moved.signIn ? movedForSignIn(o.moved.from, o.moved.to, o.moved.signIn) : `The user moved this task from ${o.moved.from} to ${o.moved.to}, to carry on here.`);
+  if (o.how === "own") out.push("Everything above came with you: it is your own conversation, and it still holds.");
+  else out.push(`Everything above is the record of this task so far${o.by ? `, done by ${o.by}` : ""}. You carry it on. It is true history, though you didn't take those steps yourself: don't redo them and don't ask again for what was already answered. What the user said there still holds. A step whose result isn't there neither succeeded nor failed: check it.`);
+  if (o.was && o.now && o.was !== o.now) out.push(`The steps above ran in ${o.was}. Here that folder is ${o.now}: read every path above that way, and don't look for the old one. Programs installed, processes running and temporary files on ${o.moved?.from ?? "the other computer"} aren't here.`);
+  if (o.files) out.push(o.files);
+  const where = o.progress?.length ? `\n\nWhere it stood (saved progress, oldest first):\n${o.progress.map((p) => `- ${p}`).join("\n")}` : "";
+  return `${out.join("\n\n")}\n\nLook at the files as they are now, then go on from the next step.${where}${carryLines(o.carry)}\n\nReport via report_to_main when done, blocked, or needing a decision.`;
+}
+
+function movedForSignIn(from: string, to: string, signIn: { site: string; uses: "chrome" | "ducter" }): string {
+  return `Ducter moved this task from ${from} to ${to}: the work needs the user signed in to ${signIn.site}, and here ${signIn.uses === "chrome" ? "you browse in the user's own Chrome, where they are signed in already" : "Ducter's own browser is signed in to it already"}. Don't ask them to sign in again unless the page shows they are signed out. Their sign-ins stay on this computer: never read, copy or report cookies, session tokens or saved passwords; bring back only what the pages say.`;
 }
 
 /** A new session's seed (handedOver / startedAfresh) followed by the message that woke it.

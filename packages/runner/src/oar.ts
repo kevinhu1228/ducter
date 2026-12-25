@@ -1178,6 +1178,7 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
   // D352: each listed model's window as the last listing gave it ("<harness> <model>").
   const liveWindows = new Map<string, number>();
   return {
+    nativeSessions: true,
     async start(spec) {
       // D549: an agent that refuses to run as root (Claude Code with approvals off) isn't started
       // as root at all: its own words, at once, instead of a process that exits under a first turn.

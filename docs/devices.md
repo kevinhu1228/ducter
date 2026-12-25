@@ -466,6 +466,8 @@ going when MacBook closes*, *Needs your signed-in taobao.com*, *Only MacBook has
   line for the **Model**, **Who does it** and the **Computer**. Choose another computer and it says
   what moving does, then **Continue on MacBook**: the task carries on there from its last saved
   progress; a repo's branch is pushed first, and changes that aren't committed stay where they are.
+  Claude Code and Codex carry on in the same conversation there, and changes the task hasn't committed
+  come along, new files too. Files git ignores (a `.env`) stay where they are.
   A computer that is asleep or can't be reached is grey until it's back. A folder can't move.
 - **New task**: with two computers, the card names the one it starts on (**hel**); tap it
   to choose another. A repository goes to its copy on that computer, with its branch; when there is
