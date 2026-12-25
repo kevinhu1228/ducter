@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.287 - 2026-12-26
+
+<!-- whats-new
+zh: 左边是你自己排的任务，点哪个就开哪个；几个任务能并排放
+en: Your tasks on the left, laid out by you; open several side by side
+-->
+
+**Tasks are one place**
+- The list on the left stays the same wherever you are: All tasks and Auto, what you pinned in your order, then what
+  is under way. Pressing a task always opens that task.
+- Overview, List and Focus are gone from the bar. All tasks is one page, arranged by state or by project, with Compact
+  for one line each. If you used List, you get Compact.
+- Put a second task beside the one you're in: drag it over, ⌘-click it, or press ⌘\. The two become a pinned group,
+  laid out the same on your Mac, in your browser and on your phone, with tasks from any projects.
+- On a phone, what you pinned is one row of tabs, and All is always the first of them.
+
+**Rows you can read at a glance**
+- Every task's row reads the same way everywhere: one mark, the title, one time, one sentence, and a few facts.
+- A question with a suggested answer you could take back can be answered on its row. One that sends, pays, merges or
+  deletes opens first.
+- A task that didn't work out no longer says it's done.
+
+**Auto has its own page**
+- It says how your Autos are in one sentence, and for each what it last brought you and when it's back.
+- A task that only follows one pull request is no longer counted as an Auto.
+
 ## 0.1.285 - 2026-12-25
 
 <!-- whats-new
