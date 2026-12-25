@@ -151,7 +151,7 @@ export function createGoalCheck(o: {
         out.push(`- task "${b.title}"${b.untrusted ? ` (its brief carries words from: ${b.untrusted.from.join(", ")})` : ""}, opened ${e.ts.slice(0, 16)}, brief written by ${b.origin === "you" ? "the user" : "Ducter"}: ${clip(b.brief, depth ? 500 : 1100)}`);
       }
       for (const h of o.handoffs().filter((x) => x.taskId === id && x.givenAt <= new Date(before).toISOString()).slice(-2)) {
-        out.push(`- handed over by ${h.from.task ? `the user's own task "${h.from.taskTitle ?? h.from.name ?? h.from.task}"` : `"${h.from.name ?? h.from.agent ?? "an agent"}" (outside Ducter)`}: ${h.item.ref} · ${clip(h.said, 450)}`);
+        out.push(`- handed over by ${h.from.task ? `the user's own task "${h.from.taskTitle ?? h.from.name ?? h.from.task}"` : `"${h.from.name ?? h.from.agent ?? "an agent"}" (outside Ducter)`}: ${h.item.ref}: ${clip(h.said, 450)}`);
         if (h.from.task) walk(h.from.task, depth + 1);
       }
     };
