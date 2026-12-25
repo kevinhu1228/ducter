@@ -18,7 +18,7 @@ import { KEEP_EXAMPLE_TOOL, notTheirWords, replayExamples, type ExampleJudge, ty
 import type { Bodies, HelperItem, KeepAction, KeepsApi, KeepMakeInput, KeepChange, KeepChanged, KeepBody, KeepCard, KeepEdit, KeepEnd, KeepAskRound, KeepEndLook, KeepField, KeepFrom, KeepItem, KeepPage, KeepProposal, KeepRound, KeepSheet, KeepWake, LangTag, LogEvent, OngoingItem, Place, RoutineTrigger, RoutineView, TaskCard, TaskLoopBody } from "@ducter/protocol";
 import { actingPersona } from "./acting.ts";
 import { standingOf } from "./keep-specs.ts";
-import { BELL_ABOUT_MAX, BELL_COALESCE_MS, BELL_JOIN_MS, BELL_RATE_MAX, BELL_RATE_WINDOW_MS, fill, prWakeOf, words, KEEP_CAP_MAX, KEEP_CAP_MIN, KEEP_RULE_MAX, KEEP_SAID_MAX, KEEP_TITLE_MAX, type KeepBellUrl, type PrWake } from "@ducter/protocol";
+import { quietRound, sentenceOf, BELL_ABOUT_MAX, BELL_COALESCE_MS, BELL_JOIN_MS, BELL_RATE_MAX, BELL_RATE_WINDOW_MS, fill, prWakeOf, words, KEEP_CAP_MAX, KEEP_CAP_MIN, KEEP_RULE_MAX, KEEP_SAID_MAX, KEEP_TITLE_MAX, type KeepBellUrl, type PrWake } from "@ducter/protocol";
 import { detect } from "@ducter/protocol/src/lang.ts";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -709,6 +709,19 @@ const loopTask = (k: KeepBody) => (k.from.kind === "loop" ? k.from.taskId : unde
 /** D650: the end as it stands: a testable sentence, nothing when their words give none, and the
  *  old `until` only until the first reading (or the person's own edit) replaces it. */
 const endSentenceOf = (k: KeepBody): string | undefined => (k.end ? (k.end.said === "until" ? (k.end.sentence ?? k.until) : undefined) : k.until);
+/**
+ * D1153: a standing job (an Auto) or one task following one thing until it is done. From what it is
+ * made of: only a task in rounds can be following, since only it is a task of its own in Tasks. It
+ * follows when it has an end, or when its rounds carry work on: that work is over when it says done
+ * (D1141). It stands when its words were read as work to keep going with, when it only looks and
+ * tells with no end, or when it keeps a clock.
+ */
+export function dutyOf(k: Pick<KeepBody, "from" | "wakes" | "end" | "until" | "pr" | "spec" | "standing" | "editedAt">): "standing" | "following" {
+  if (k.from.kind !== "loop" || k.spec || k.wakes.some((w) => w.kind === "at")) return "standing";
+  if (k.end?.look || k.pr || endSentenceOf(k as KeepBody)) return "following";
+  if (k.standing && !(k.editedAt && k.editedAt > k.standing)) return "standing";
+  return k.end && k.end.work === null ? "standing" : "following";
+}
 const GONE = new Set(["dropped", "superseded"]);
 const AT_WORK = new Set(["working", "queued"]);
 
@@ -2043,6 +2056,13 @@ export function createKeeps(o: {
     // never an older round's. A failed reading never makes the card older.
     const newest = rounds.find((r) => r.state !== "running" && r.woke !== "edit");
     const newestLine = newest ? (newest.did ?? firstLine(newest.report)) : undefined;
+    // D1153: the row's words: what it last brought, as a sentence. A quiet round is news only when
+    // there is no other; a helper's arrivals are what it was given, never what it brought.
+    const duty = dutyOf(k);
+    const words1 = (r: KeepRound) => (r.did === doneLine("zh") || r.did === doneLine("en") ? undefined : sentenceOf(r.did)) ?? sentenceOf(r.report);
+    const came = duty === "standing" ? rounds.filter((r) => r.state === "done" && r.woke !== "edit" && r.woke !== "arrival" && words1(r)) : [];
+    const best = came.find((r) => !quietRound(r)) ?? came[0];
+    const asked = openAsksOfKeep(k);
     const heard = lineOf.get(k.keepId);
     const lines = heard ? raw.filter((r) => r.key && heard.has(r.key)).length : 0;
     const roundsCount = raw.filter((r) => r.woke !== "edit").length;
@@ -2066,6 +2086,9 @@ export function createKeeps(o: {
     // D650 (B11): a routine Ducter paused says why in words, never a reason code.
     const rt = f.kind === "routine" ? o.routines.get(f.routineId) : undefined;
     const pauseWords = k.life === "paused" && rt?.state === "paused" && rt.pausedBy === "system" && rt.pauseReason ? words(W, lang()).pauseWhy[rt.pauseReason] : undefined;
+    const purpose = duty === "standing" ? sentenceOf(typeof k.end?.work === "string" ? k.end.work : undefined) ?? sentenceOf(h?.about) ?? sentenceOf(k.said) : undefined;
+    const questions = [...asked.map((x) => x.question), ...(ownAsks ? [own?.pendingDecision?.question ?? own?.reason] : []), ...items.filter((x) => x.at === "you").map((x) => x.yours)];
+    const asking = questions.length === 1 ? sentenceOf(questions[0]) : undefined;
     const pausedWhy = pauseWords ? fill(pauseWords, { n: tokensWords(rt!.budget.monthTokens) }) : undefined;
     return {
       id: k.keepId,
@@ -2101,6 +2124,11 @@ export function createKeeps(o: {
       ...(k.bell ? { bell: k.bell } : {}),
       since: k.createdAt,
       ...(k.endedAt ? { endedAt: k.endedAt } : {}),
+      duty,
+      ...(purpose ? { purpose } : {}),
+      ...(best ? { brought: { at: best.at, text: words1(best)! } } : {}),
+      ...(asking ? { asking } : {}),
+      ...(newest?.state === "failed" ? { failedAt: newest.at } : {}),
     };
   }
 
@@ -3403,6 +3431,7 @@ export function registerKeepTools(
           title: s.title,
           say: keeps.say(s.id),
           life: s.life,
+          ...(s.duty === "following" ? { seenAs: "a task in Tasks, following one thing until it is done; not one of their Autos" } : {}),
           ...(s.nextAt ? { nextAt: s.nextAt } : {}),
           ...((l) => (l ? { lastRound: l } : {}))(keeps.lastRound(s.id)),
           ...(s.items.length ? { holds: s.items.length } : {}),
