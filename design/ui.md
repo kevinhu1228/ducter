@@ -329,22 +329,17 @@ the try pebbles were replaced, see above.) No ticking numbers; nothing moves on 
 own. Waiting is Ducter's sixth pose (on a bench, looking out) with a small cream bubble holding
 the clay thing awaited (PR, cloud, envelope, clock, file; `design/art/assets/alpha/wait_*`).
 
-**A task resting on its own wait (D279).** Its state in the head's meta line is when it comes
-back, **21:59 回来 / Back at 21:59**, in the waiting ink with the clock mark. Under the head, the
-**watch card**, under the head on the page's own left edge (D542; was the face's 96 in, D355): a 56 ring (a clay disc, its groove muted ink at 16%, 8 wide) whose arc in
-`--waiting-dot` fills clockwise from the last look (or the arming) to the next, redrawn each
-half minute, so it maps to time and nothing else; a bead at the arc's edge breathes once per
-`--t-breathe` (3.2 s, scale 1 → 1.3 on `--ease`; Mac `Breathe`), still under reduced motion;
-for a watch, no number inside: beside it when it looks next, **20 分钟后再看 / Next look in 20 min**
-(`--md` 700), the one number, then the rhythm apart (`--sm`, soft ink); a timer keeps how long is
-left inside (**45 分 / 45 min**, `--xs` 700) and its rhythm. Under them the looks as pebbles (7,
-gap 3, at most 12: filled `--waiting-dot` for each wake, hollow in muted ink at 50% for a look
-that found nothing yet), then **看了 24 次**, **上次 21:31** and **还没有新的**, each its own element.
-Then **现在就去看一次** (secondary, small) and **不用再去看了** (text, small); gaps 16. What it waits
-for is a thought bubble (40 × 36, its tail toward the head) on the face's top corner. When the wait comes true the card turns to the moment for
-2.6 s: the ring closes in `--done-dot`, pops on `--spring` over `--t-pop` (560 ms; Mac `Pop`), a
-tick draws in `--done-ink`, **等到了，接着做**; under reduced motion it is simply there. A
-deadline keeps its groove inside the card. Rows never breathe (D244).
+**A task resting on its own wait (D279, D1154).** Its state in the head's meta line is when it comes
+back, **21:59 回来 / Back at 21:59**, in the waiting ink. Under the head, on the page's own left edge
+(D542), one block says the rest once. Line 1 (`--md` 700): what it waits for, **等 lina 评审 #2226**; for a
+watch it is a press, with a chevron, that opens how it checks under it. Line 2 (`--sm`, muted ink, tabular),
+each fact its own element: **20 分钟后再看 / Next look in 20 min**, **每 30 分钟看一次 / Looks every 30 min**,
+**上次 21:31 / Last at 21:31**, **还没有新的 / Nothing new yet** (or what the look found), and the day it gives
+up only when that is within a day; else that day and how many looks there were are its tooltip. Then
+**现在就去看一次** (secondary, small) and **不用再去看了** (text, small); gaps 8. A wait on a time alone is line 1
+and the state. A usage limit (D297) is the same block. While it stands, the head's own line and the
+transcript's end line are left out: a wait is never said twice. When it comes true, **等到了，接着做** stands
+there in `--done-ink` for 2.6 s. No ring, no pebbles, no deadline track: they drew what the words say.
 
 **Keeping your place (D254).** The way back over the composer is a clay pebble, not a pill: the
 secondary button's clay (`--surface` fill, `--hi-secondary` inset highlight, `--rim`, `--seam-quiet`,

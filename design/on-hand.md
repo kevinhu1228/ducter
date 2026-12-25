@@ -426,7 +426,14 @@ same `sidebar.json`, words and order as the Mac; what is only the browser's:
 - *Widths:* one column under 1040, two under 1500, three from there. Fewer than the kept ones fold into tabs, and the kept layout is not written. Under 1000 there
   is no sidebar: the pinned tabs, with 全部 / All held at the left, stand on All tasks and on every task, and ‹ 对话 / Conversation is above them.
 - *The phone's groups:* pinned tasks and a pinned group's tasks are that one row. 这个任务 (⋯) puts a task into a group or takes it out; there is no drag.
-- *Auto and the past on a phone* stand at the foot of All tasks: Auto, 做过的事, 替你做过的.
+- *A phone's first screen is the work.* The lit tab 全部 / All says where this is (the title is only spoken; with nothing pinned there are no tabs, and it is drawn). Under the
+  sentence one quiet line: how the page is arranged as one button, **按状态 ⌄ / By state ⌄** (**按状态，紧凑** in Compact), its menu holding 按状态, 按项目, 紧凑 and its order, 筛选…, then the
+  views; and Find's glyph at the right, the field opening in the line's place with 取消 / Cancel. A filter that is on keeps its own line. The first row of 待你处理 starts within 300 at 390.
+  The same line stands beside the conversation. What the page is narrowed to leads it, and gives way to an ellipsis first.
+- *Auto on a phone* is a place in the bar's menu, first after 任务 / Tasks, and stands at the foot of All tasks with 做过的事 and 替你做过的.
+- *A group's bar* says 对话 / 全部任务 / its name from 720 of bar up, else ‹ 全部任务. A task alone has more in its bar: under 980 it is ‹ 全部任务 and the title.
+- *One set of marks:* a group's card on All tasks and the Auto page's rows wear `RowMark`; a part in line wears the waiting clock. The part's number and the thread joining them stay.
+- *An opened task* offers 放下 / Put down only in ⋯, and says its wait once (`ui.md`, D279).
 - *A tab in the hand* stays faint in its place while its name follows the pointer, as a row does. The chosen tab gives way to its neighbours down to 160.
 - *An ask's row* (`answersInRow`): every field of a decision is placed as "row" or "read" (`ASK_FIELDS` in `open-asks.ts`), and a new one does not typecheck until it is. 「n 个都按默认」 /
   Go on all n defaults counts and answers the same set, in the conversation too. A written reply's row opens on its draft.

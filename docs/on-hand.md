@@ -7,7 +7,8 @@ order: 2.5
 # Tasks
 
 **Tasks** (任务) lists everything your partner is doing for you. Open it from the button
-in the conversation's header, or press ⌘2.
+in the conversation's header (on a phone, from the button with nine dots), or press ⌘2. A browser may keep ⌘2 for its
+own tabs; the Ducter app and the installed web app don't.
 
 On a computer, the list on the left is yours and always the same: **All tasks** and **Auto** at the top, then what
 you pinned, in your order, then what is under way. Pressing something opens it on the right; the list itself doesn't
@@ -21,8 +22,8 @@ the small number on a partner's face, or the line **2 waiting on you ›** just 
 partner asked scrolls into view in the conversation; anything else opens Tasks with that task
 picked out and briefly lit up. Tap again for the next one; after the last, it starts over.
 
-The way back is always at the top: **Conversation / Tasks / …** on a Mac or a wide screen, **‹**
-on a phone. Esc goes back one step.
+The way back is always at the top: **Conversation / All tasks / …** on a Mac or a wide screen, **‹**
+on a phone or a narrow window. Esc goes back one step.
 
 ## What a question remembers
 
@@ -222,8 +223,8 @@ conversation from where it stopped: just type.
 
 A pinned group opens the way you left it, with its tasks side by side; see **Several tasks side by side** below.
 
-On a phone, one row at the top of Tasks holds everything you pinned. **All** is always the first of them, and brings
-you back to every task.
+On a phone, one row at the top of Tasks, and of every task, holds everything you pinned. **All** is always the first of
+them, and brings you back to every task.
 
 ### Arrange All tasks
 
@@ -233,10 +234,13 @@ Once you have eight tasks, three choices stand at the top:
 - **By project**: each project with its own tasks. One with many finished tasks folds them.
 - **Compact**: one line for each task, so forty fit on a screen. Press it again for the full rows.
 
+On a phone or a narrow window one button above the list says how it is arranged, **By state ⌄**. Tap it for the same
+choices, the filter and your views. The magnifier at the right finds a task by its words.
+
 Your choice is kept on this device.
 
-**One filter.** In Compact, **Filter** opens a short list of what to narrow by: state, project, computer, AI agent,
-and **From** (GitHub, Obsidian and so on). **Sort** is at the right end: **Urgent**, **Recent** or **Oldest**. While a
+**One filter.** **Filter** opens a short list of what to narrow by: state, project, computer, AI agent, and **From**
+(GitHub, Obsidian and so on). In Compact you can also choose the order: **Urgent**, **Recent** or **Oldest**. While a
 filter is on, one line says every active fact and **1 / 9** (one shown of nine), then **Clear filters** and **Save as
 view**.
 
@@ -262,38 +266,26 @@ A project is a repository, not a folder. However many folders and computers hold
 its tasks stand together under one name: the repository's own short name, like **mem** or
 **nowledge-labs-website**. A folder that isn't a repository is its own project, with its folder's
 name. A folder inside another repository (a website inside a bigger checkout) is its own project.
-There's nothing to set up. Once there are two or more, the projects appear: on a wide window as a
-column on the left, otherwise as a row of names above the list. Each one shows its name on one line (a long one is cut in the middle, with the whole
-name on hover), where it lives, and how many tasks it has; the
-number turns to the needs-you colour when something there needs you. Projects with something that
-needs you come first, then the ones active most recently; pinned ones stay on top, and once you drag
-them into your own order that order wins. A project row's computers stay on one line: if they don't
-one name when it lives on more than one, then **+N**; the whole list is in its tooltip. A task that couldn't start because its folder
-isn't on that computer doesn't make a project of its own; it stays under **All**, where its fix is.
-Pick one to see only its tasks; **All** shows everything again. Each project row (and the chosen
-project's name in the row of names) has a **+**: point at the row to see it, or on a touch screen it's
-always there. It opens **New task** with that project, its main branch and the AI agent you used there
-last already chosen, ready for your words; **⌘Return** starts it.
+There's nothing to set up. On a computer each project is a heading in the list on the left with its tasks under it:
+press its name to see only that project, and **All tasks** at the top of the page to see everything again. On a phone,
+**By project** shows the same headings, and **Filter** narrows to one. A task that couldn't start because its folder
+isn't on that computer doesn't make a project of its own. In the list on the left, the **+** on a project's heading
+opens **New task** with that project, its main branch and the AI agent you used there last already chosen, ready for
+your words; **⌘Return** starts it.
 
 **Not in a project** holds the work that belongs to no folder; **On your computers** holds the
 errands and machine set-ups. **From** (GitHub, Obsidian and so on) is one of the filters under
 **Filter**, never a project of its own.
 
-The project row's **⋯** changes how it is shown, and every change can be undone there: **Rename**,
-**Merge into…** (for two repositories you count as one, such as a fork), **Hide** (its tasks still
-count under **All** and when something there needs you, the project shows again), and **Pin**.
-Drag a project to put it in your order; the order is kept on the home, so every device sees it.
-
-**+ Add a folder**, at the foot of the column (or **+** at the end of the row of names), makes a
-project from a folder on any of your computers. Pick the computer first (each is shown as a small
+**+ Add a folder**, at the foot of the list on the left, makes a project from a folder on any of your computers. Pick the computer first (each is shown as a small
 picture, with whether it's awake), then find the folder: the path at the top steps back a level
 when you tap a part of it, and typing narrows the list or, starting with **/** or **~**, goes
 straight to a path. With a keyboard, the **up and down arrows** move, **Return** goes in, **Command-up** goes up a
 level and **⌘Return** adds. The button says what it will do, like **Add hawdb on Hetzner
-Server**. The new project appears in the column, ready for its first task.
+Server**. The new project appears in the list, ready for its first task.
 
-With one errand in Tasks, all of this stays out of the way: one row, and four small numbers.
-**Find a task…** appears once you have ten things in Tasks.
+With one errand in Tasks, all of this stays out of the way: one row and nothing to arrange. Finding a task by its
+words appears once you have ten things in Tasks.
 
 ## Talking to a task yourself
 
@@ -335,7 +327,7 @@ in your browser, where pointing is coming soon.
 ## On a Mac, an iPad with a keyboard, or a browser
 
 - **j** and **k**, or the arrow keys, move through the list. **Enter** opens the selected task.
-- **/** jumps to Find. **Esc** clears what you typed, then the number you picked.
+- **/** jumps to Find. **Esc** clears what you typed.
 - **⌘O** opens any task by a few words of its title. If nothing matches, Enter starts a new task
   with those words.
 - A finished task with a branch and no pull request has **Merge into main** and **Open draft PR**
@@ -350,7 +342,7 @@ in your browser, where pointing is coming soon.
   marked; if you picked a project, the list stays on that project. **⌘⇧]** and **⌘⇧[** open
   the next task and the one before, even while you're typing (on the Mac they're also in the
   View menu as **Next Task** and **Previous Task**). **j** and **k** do the same when you
-  aren't typing. **⌃1** to **⌃9** open the first nine things you pinned. **⌘/** lists every
+  aren't typing. **⌃1** to **⌃9** (Alt+1 to Alt+9 off a Mac) open the first nine things you pinned. **⌘/** lists every
   key. **⌘⇧D** makes an open task **Compact** (your partner's picture small beside the title,
   more of the work on screen) and back. If you open the **Workbench** and the window is too narrow for all three, the
   Workbench takes the list's place until you close it. The Workbench belongs to the task you
@@ -364,7 +356,7 @@ You don't have to leave one task to look at another. With one open, on a compute
 
 - **drag** a task from the list to the right edge for a column of its own, or in among the tabs;
 - **⌘-click** it (Ctrl-click off a Mac), or choose **Open side by side** in its **⋯**;
-- press **⌘\\** or the two-column button at the top, and pick one from the list, or **New task**.
+- press **⌘\\** (Ctrl+\\ off a Mac) or the two-column button at the top, and pick one from the list, or **New task**.
 
 The two become a **group**: pinned, named after the project they share or after both tasks, and laid out this way on
 your Mac, in your browser and on your phone. One line says so, with **Undo**. The tasks can come from any projects.
@@ -373,9 +365,14 @@ your Mac, in your browser and on your phone. One line says so, with **Undo**. Th
   columns into tabs and brings them back when there is room. Drag a tab along its row, to another column, or to the
   right edge for a new one.
 - **Every tab is a whole task**, with its own message box, changes and files.
-- **+** beside the tabs starts a new task in the group.
+- **+** beside the tabs opens the list of your tasks to put one there; **New task** is the last in it.
 - A tab's **⋯** has everything the task's own menu has, and **Remove from group**, with **Undo**. The task itself stays.
-- **⌃1** to **⌃9** open the first nine things you pinned, **⌃Tab** goes to the next tab, and **⌘L** to the message box.
+- **⌃1** to **⌃9** (Alt+1 to Alt+9 off a Mac) open the first nine things you pinned, and **⌘L** goes to the message box.
+- **⌃Tab** goes from column to column. In a browser, with one column open, it goes from tab to tab; most browsers keep it
+  for their own tabs, and **⌥⌘←** and **⌥⌘→** do the same.
+
+On a phone there are no columns: the group's tasks are tabs in the row at the top, and **Put in a group** and **Remove
+from group** are in the task's **⋯**.
 
 ## Work running in the background
 
@@ -435,7 +432,8 @@ You don't have to open Ducter to know how things stand.
 ## On a phone
 
 The same tasks, what needs you first, with what you pinned as one row of tabs above them. Tap a task to open it. To go
-back, tap **‹** at the top left, or, in the app, swipe in from the left edge. A sheet (Settings, a new task) closes when
+back, tap **‹** at the top left, or, in the app, swipe in from the left edge. The button with nine dots goes to the other
+places: Tasks, Auto, your apps, devices and Settings. A sheet (Settings, a new task) closes when
 you pull it down.
 
 ## Auto
@@ -445,7 +443,7 @@ tell me under ¥2,000, stop once I book", "every Monday at 9, draft my weekly re
 Auto my agents hand PRs to, and watch them until they can merge". Your partner says it in one line
 and puts a card under it: when it runs, when it tells you, until when, and **Open**, **Edit**, **Undo**.
 
-They are all on one page, **Auto**, in the list on the left (on a phone, at the end of Tasks). One sentence says how
+They are all on one page, **Auto**, in the list on the left (on a phone, in the menu of places, the button with nine dots). One sentence says how
 they are: **7 on duty, all well.** Under it each has a row: its name, what it last brought you and when, and when it is
 back. One that needs you or had trouble stands first and says so. Paused ones fold at the end. **New Auto** starts one.
 A question from one also stands under **Needs you** in Tasks.
