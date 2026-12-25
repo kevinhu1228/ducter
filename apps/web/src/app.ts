@@ -5035,6 +5035,13 @@ class AppState {
     haptic("warning");
     this.send({ t: "saved_remove", id });
   }
+  /** D1156: 从 1Password 用 / Use from 1Password: the token goes once, in connect; the answer never holds it. */
+  savedOnePassword(o: { do: "connect"; token: string } | { do: "look" | "remove" }, done?: () => void) {
+    this.savedFailed = false;
+    this.savedKind = "onepassword";
+    this.savedDone = done;
+    this.send({ t: "saved_onepassword", ...o });
+  }
   /** D191: Go on a 付款 / Pay card, with the card's security code (it goes with this Go only). */
   pay(id: string, cvc: string) {
     // D543: a payment carries the card's security code: never kept to send late. With the link down it asks again.

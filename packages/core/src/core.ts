@@ -346,6 +346,9 @@ export interface CoreOptions {
   defaultDelayMs?: number;
   /** D233: how long ask_for_key waits in the call for the person (tests); default per harness. */
   keyWaitMs?: number;
+  /** D1156: a fake of 1Password's `op` command, and its limits (tests). */
+  op?: import("./saved/onepassword.ts").Op;
+  opLimits?: { readMs?: number; listMs?: number; lookWaitMs?: number };
   /** D599: how often a one-time-code sign-in's status command runs (tests). */
   deviceCheckMs?: number;
   /**
@@ -1916,7 +1919,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   connections.recoverWords?.();
 
   // D191: 密码和银行卡 / Passwords & cards (D336; Autofill in code): saved sign-ins, cards and details, filled by reference in Ducter's browser.
-  const autofill = createAutofill({ dataDir, persona: persona.id, mcp, log, tasks: tasks as never, ...(opts.platform ? { platform: opts.platform } : {}) });
+  const autofill = createAutofill({ dataDir, persona: persona.id, mcp, log, tasks: tasks as never, ...(opts.platform ? { platform: opts.platform } : {}), ...(opts.op ? { op: opts.op } : {}), ...(opts.opLimits ? { opLimits: opts.opLimits } : {}) });
   autofillRef = autofill;
   // D233: 密钥 / Keys a task asks the person for. No key value ever enters the Log: every event's
   // body is scrubbed of them on the way in (a command that printed one shows dots everywhere).
@@ -1977,7 +1980,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const browser =
     opts.browser === false
       ? undefined
-      : createDucterBrowser({ dataDir, mcp, log, tasks, decisions, persona: persona.id, device: () => thisComputer(opts.update?.homeName), ...(opts.platform ? { platform: opts.platform } : {}), lang: () => { const l = settings.get().language; return intlLocale(l === "auto" ? undefined : l); }, workers: () => workersRef, workerBrowserVersion: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.abilities?.find((a) => a.id === "web")?.detail, scrub: (t) => autofill.scrub(t), wants: (taskId, brief, needs) => { const open = log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0]?.body as { brief?: string; needs?: TaskNeeds } | undefined; return !!(needs ?? open?.needs)?.buy || autofill.wants(brief !== undefined ? { brief } : open); }, mayPay: (taskId, site) => autofill.fill?.mayPay(taskId, site) ?? false, media: () => mediaRef.store, signInElsewhere: (taskId, site) => loadout.signInElsewhere(taskId, site, runner), chromeSites: { has: (site) => !!settings.get().chromeSites?.includes(site), add: (site) => settings.rememberChrome(site) }, tell: (taskId, text) => runner?.send(taskId, text, undefined, "ducter").catch((e) => console.warn(`[core] couldn't tell ${taskId} the browser is back:`, (e as Error).message)), proxyAuth: (p) => { const pw = autofill.store.proxyPassword(exitProxyKey(p)); return pw !== undefined && p.username ? { username: p.username, password: pw } : undefined; }, workerExit: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.exit, ...(opts.browser ?? {}) });
+      : createDucterBrowser({ dataDir, mcp, log, tasks, decisions, persona: persona.id, device: () => thisComputer(opts.update?.homeName), ...(opts.platform ? { platform: opts.platform } : {}), lang: () => { const l = settings.get().language; return intlLocale(l === "auto" ? undefined : l); }, workers: () => workersRef, workerBrowserVersion: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.abilities?.find((a) => a.id === "web")?.detail, scrub: (t) => autofill.scrub(t), signInWhy: async (taskId, site) => autofill.fill?.signInWhy(taskId, site), wants: (taskId, brief, needs) => { const open = log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0]?.body as { brief?: string; needs?: TaskNeeds } | undefined; return !!(needs ?? open?.needs)?.buy || autofill.wants(brief !== undefined ? { brief } : open); }, mayPay: (taskId, site) => autofill.fill?.mayPay(taskId, site) ?? false, media: () => mediaRef.store, signInElsewhere: (taskId, site) => loadout.signInElsewhere(taskId, site, runner), chromeSites: { has: (site) => !!settings.get().chromeSites?.includes(site), add: (site) => settings.rememberChrome(site) }, tell: (taskId, text) => runner?.send(taskId, text, undefined, "ducter").catch((e) => console.warn(`[core] couldn't tell ${taskId} the browser is back:`, (e as Error).message)), proxyAuth: (p) => { const pw = autofill.store.proxyPassword(exitProxyKey(p)); return pw !== undefined && p.username ? { username: p.username, password: pw } : undefined; }, workerExit: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.exit, ...(opts.browser ?? {}) });
   if (browser) autofill.attachBrowser(browser.host);
   if (browser) decorateBrowsing = (o) => browser.decorate(o);
   // D840 (issue #433): 出口 / Exit on one computer's card under 上网. The setting is that computer's

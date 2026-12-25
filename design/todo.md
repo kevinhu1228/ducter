@@ -3174,7 +3174,11 @@ note and a `Dn`) before it is built.
       in the Mac app). Trigger: the first real payment.
 - [ ] **The live view's "fill from saved"** plugs into `FillSeam` (`packages/core/src/saved/fill.ts`)
       when the takeover work lands; the owner taps a field, then a saved thing.
-- [ ] **1Password / Bitwarden by reference** (private research, 2026-11-11) §5: 1Password's agent programme is
+- [ ] **Try 从 1Password 用 with a real service account** (D1156): the item list's user names and websites, a fill with
+      its one-time code, a token revoked mid-task, and what `op` prints for each failure. Then phase 2
+      (`autofill.md` §6b): the person's own 1Password on their Mac, if `op` can ask from Ducter's process.
+      Trigger: the first person with a 1Password account willing to try.
+- [ ] **1Password for Agents / Bitwarden by reference** (private research, 2026-11-11) §5: 1Password's agent programme is
       partner-only; Bitwarden Agent Access SDK is alpha). Trigger: a public path for self-hosted agents.
 - [ ] **Single-use cards** (Stripe Link agent wallet via `link-cli --output-file`, Privacy.com) behind
       the same Pay card, US/Canada. Trigger: a user outside the owner's-card path asks.

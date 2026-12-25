@@ -104,6 +104,30 @@ export interface SavedView {
   addedAt: string;
   usedAt?: string;
   okSites?: string[]; // sites the owner said OK to (a sign-in's first use)
+  /** D1156: 在 1Password 里 / In 1Password: Ducter keeps only where it is; changed and removed there. */
+  in?: "onepassword";
+}
+
+/** D1156: why 1Password as a whole can't be read now; each client says it in its own words. */
+export type OnePasswordProblem = "not_installed" | "old" | "token" | "unreachable" | "slow" | "limit" | "failed";
+/** D1156: why a sign-in card came instead of a fill: the above, or what is wrong with this one sign-in. */
+export type OnePasswordWhy = OnePasswordProblem | "moved" | "none" | "no_password" | "no_code";
+
+/** D1156: 从 1Password 用 / Use from 1Password as clients see it: never the token. */
+export interface OnePasswordView {
+  /** A token is kept. */
+  on: boolean;
+  /** 1Password's `op` command is on the home. */
+  op: boolean;
+  /** The one line that installs it there (absent: only the page fits this computer), and 1Password's page about it. */
+  install?: string;
+  page: string;
+  vaults?: string[];
+  /** Its sign-ins with a website (the ones tasks can use), and those without one. */
+  count?: number;
+  noSite?: number;
+  lookedAt?: string;
+  problem?: OnePasswordProblem;
 }
 
 /**
@@ -157,6 +181,8 @@ export interface SavedFrame {
   keys?: KeyView[];
   /** D840: 出口的密码 / Exit passwords (absent from a home before it). */
   proxies?: ProxyView[];
+  /** D1156: 从 1Password 用 / Use from 1Password (absent from a home before it). */
+  onepassword?: OnePasswordView;
   /** D233: 让任务向我要密钥 / Let tasks ask me for keys; absent = on. */
   askKeys?: boolean;
   /** Where the secrets are kept, said plainly: keychain (the Mac's), file (a key file on this computer). */
@@ -191,7 +217,11 @@ export type SavedErrorCode =
   | "proxy_address"
   | "proxy_user"
   | "proxy_socks5"
-  | "proxy_password_in_address";
+  | "proxy_password_in_address"
+  // D1156: the token pasted for 1Password: none, not one line that looks like one, or (op_*) what 1Password said to it.
+  | "op_token_missing"
+  | "op_token_shape"
+  | `op_${OnePasswordProblem}`;
 
 /** D191: 付款 / Pay: a Go card for one payment (set by Ducter's browser_ask_to_pay, never by a task's words). */
 export interface PayAsk {

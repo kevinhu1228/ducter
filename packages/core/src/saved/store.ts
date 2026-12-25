@@ -15,12 +15,14 @@ import {
   DETAIL_KEYS,
   digits,
   luhn,
+  onSite,
   KEY_ENV,
   KEY_ENV_DENIED,
   siteOf,
   type DetailKey,
   type DetailView,
   type KeyView,
+  type OnePasswordProblem,
   type ProxyView,
   type SavedInput,
   type SavedUse,
@@ -40,6 +42,17 @@ interface SignIn {
   addedAt: string;
   usedAt?: string;
   okSites: string[];
+  /** D1156: 在 1Password 里 / In 1Password: where it is there; `password` is then always empty. sites: every website the item names. */
+  op?: { vault: string; item: string; sites: string[] };
+}
+
+/** D1156: 1Password's service account, and what its vaults last said. The token is kept as a card number is. */
+export interface KeptOnePassword {
+  token: string;
+  vaults: string[];
+  noSite: number;
+  lookedAt: string;
+  problem?: OnePasswordProblem;
 }
 
 interface Card {
@@ -109,6 +122,8 @@ interface Vault {
   proxies?: ProxyItem[];
   /** D233: 让任务向我要密钥 / Let tasks ask me for keys; absent = on. */
   askKeys?: boolean;
+  /** D1156: 从 1Password 用 / Use from 1Password; absent: not connected. */
+  onepassword?: KeptOnePassword;
 }
 
 const empty = (): Vault => ({ v: 1, signins: [], cards: [], details: {}, uses: [], keys: [], grants: [], proxies: [] });
@@ -186,6 +201,17 @@ export interface SavedStore {
   proxyPassword(proxyKey: string): string | undefined;
   /** D840: whether a password is kept for this proxy (its host:port), for its card. */
   proxyKept(proxyKey: string): boolean;
+  /** D1156: the kept 1Password token and what it last saw: for onepassword.ts only, never a client or a model. */
+  onePassword(): KeptOnePassword | undefined;
+  /** D1156: keep a token that answered, with the vaults' sign-ins as pointers (new ones added, gone ones dropped, OKs kept). */
+  keepOnePassword(o: Omit<KeptOnePassword, "problem"> & { found: { vault: string; item: string; title: string; username: string; sites: string[] }[] }): void;
+  onePasswordProblem(p: OnePasswordProblem | undefined): void;
+  /** D1156: forget the token and every pointer. */
+  dropOnePassword(): void;
+  /** D1156: where a sign-in is in 1Password; undefined for one kept here. */
+  pointer(handle: string): { vault: string; item: string } | undefined;
+  /** D1156: where each sign-in for a site is kept (its sites tested by `on`). */
+  signinsOn(on: (site: string) => boolean): ("here" | "onepassword")[];
   remove(id: string): void;
   forgetSite(id: string, site: string): void;
   resolve(handle: string): Resolved | undefined;
@@ -268,6 +294,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
     addedAt: s.addedAt,
     ...(s.usedAt ? { usedAt: s.usedAt } : {}),
     okSites: [...s.okSites],
+    ...(s.op ? { in: "onepassword" as const } : {}),
   });
   const cardView = (c: Card): SavedView => {
     const brand = cardBrand(c.number);
@@ -384,7 +411,9 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         if (!username) throw new SavedError("invalid", "a sign-in needs the user name or email", "user_missing");
         // An edit by id, or the sign-in already kept for this site and user name (D870: adding
         // it again changes that one, as a key's name or a proxy's address does, never a second row).
-        const was = input.id ? v.signins.find((s) => s.id === input.id) : v.signins.find((s) => s.site === site && s.username.toLowerCase() === username.toLowerCase());
+        // D1156: one in 1Password is never changed here, and never taken for the one being added.
+        if (input.id && v.signins.some((s) => s.id === input.id && s.op)) throw new SavedError("invalid", "that sign-in is in 1Password: change it there");
+        const was = input.id ? v.signins.find((s) => s.id === input.id) : v.signins.find((s) => !s.op && s.site === site && s.username.toLowerCase() === username.toLowerCase());
         if (input.id && !was) throw new SavedError("not_found", "that sign-in is gone");
         if (!was && !password) throw new SavedError("invalid", "a sign-in needs its password", "password_missing");
         const s: SignIn = was
@@ -438,8 +467,50 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       }
       throw new SavedError("invalid", "unknown kind");
     },
+    onePassword: () => load().onepassword,
+    keepOnePassword({ found, ...kept }) {
+      const v = structuredClone(load());
+      const was = new Map(v.signins.flatMap((s) => (s.op ? [[`${s.op.vault}/${s.op.item}`, s] as const] : [])));
+      v.signins = v.signins.filter((s) => !s.op);
+      for (const f of found) {
+        const site = f.sites[0]!;
+        const label = labelOf(f.title);
+        const old = was.get(`${f.vault}/${f.item}`);
+        const s: SignIn = { ...(old ?? { id: newId(), handle: "", addedAt: kept.lookedAt, okSites: [] }), site, username: f.username, password: "", op: { vault: f.vault, item: f.item, sites: f.sites } };
+        if (label) s.label = label;
+        else delete s.label;
+        // An OK holds only while the item still names that website.
+        s.okSites = s.okSites.filter((x) => f.sites.some((y) => onSite(x, y)));
+        // The handle a brief may name stays while the item is for that site.
+        if (!old || !f.sites.some((y) => s.handle.replace(/#\d+$/, "") === `signin:${y}`)) s.handle = unique({ ...v, signins: [...v.signins, ...[...was.values()].filter((x) => x !== old)] }, `signin:${site}`);
+        v.signins.push(s);
+      }
+      v.onepassword = kept;
+      save(v);
+    },
+    onePasswordProblem(p) {
+      if (!load().onepassword || load().onepassword!.problem === p) return;
+      const v = structuredClone(load());
+      if (p) v.onepassword!.problem = p;
+      else delete v.onepassword!.problem;
+      save(v);
+    },
+    dropOnePassword() {
+      const v = structuredClone(load());
+      delete v.onepassword;
+      v.signins = v.signins.filter((s) => !s.op);
+      save(v);
+    },
+    pointer(handle) {
+      const s = load().signins.find((x) => x.handle === handle);
+      return s?.op ? { vault: s.op.vault, item: s.op.item } : undefined;
+    },
+    signinsOn(on) {
+      return load().signins.flatMap((s) => ((s.op?.sites ?? [s.site]).some(on) ? [s.op ? ("onepassword" as const) : ("here" as const)] : []));
+    },
     remove(id) {
       const v = structuredClone(load());
+      if (v.signins.some((s) => s.id === id && s.op)) throw new SavedError("invalid", "that sign-in is in 1Password: take it out of the vault there");
       const k = id.replace(/^me\./, "") as DetailKey;
       if (k in DETAIL_CLASS) delete v.details[k];
       else {
@@ -501,7 +572,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
     keyValues() {
       if (!existsSync(path) && !cache) return [];
       const v = load();
-      return [...new Set([...v.keys.map((k) => k.value), ...v.grants.flatMap((g) => (g.value ? [g.value] : []))])];
+      return [...new Set([...(v.onepassword ? [v.onepassword.token] : []), ...v.keys.map((k) => k.value), ...v.grants.flatMap((g) => (g.value ? [g.value] : []))])];
     },
     proxyPassword(key) {
       const p = (load().proxies ?? []).find((x) => exitProxyKey(x) === key);
@@ -549,7 +620,10 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         throw new SavedError("invalid", `a proxy password fills password, not ${part}`);
       }
       if (r.kind === "signin") {
-        if (part === "password") return r.item.password;
+        if (part === "password") {
+          if (r.item.op) throw new SavedError("not_found", "that password is in 1Password, never kept here");
+          return r.item.password;
+        }
         if (part === "username" || !part) return r.item.username;
         throw new SavedError("invalid", `a sign-in fills username or password, not ${part}`);
       }
@@ -634,6 +708,8 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       for (const g of v.grants) if (g.value) out.add(g.value);
       // D840: Exit passwords (never logged either, but belt and braces).
       for (const p of v.proxies ?? []) out.add(p.password);
+      // D1156: 1Password's token. What is read there is hidden by its fingerprint (onepassword.ts).
+      if (v.onepassword) out.add(v.onepassword.token);
       return [...out].filter((x) => x && x.length >= 6).sort((a, b) => b.length - a.length);
     },
     onChange(fn) {

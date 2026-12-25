@@ -156,11 +156,12 @@ function chatsSay(): string {
   return names.length ? t("say.chats.n", andList(names)) : t("say.chats");
 }
 
-function autofillSay(): string {
+export function autofillSay(): string {
   const f = A.saved;
   if (!f) return t("say.autofill");
-  const signins = f.items.filter((x) => x.kind === "signin").length;
-  const cards = f.items.length - signins;
+  // D1156: one that stays in 1Password isn't kept here, so it isn't counted as locked here.
+  const signins = f.items.filter((x) => x.kind === "signin" && !x.in).length;
+  const cards = f.items.filter((x) => x.kind !== "signin").length;
   const items: string[] = [];
   const count = (n: number, key: string) => n && items.push(n === 1 ? t(`${key}.one`) : t(key, n));
   count(signins, "say.af.signins");

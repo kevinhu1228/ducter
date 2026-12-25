@@ -22,6 +22,31 @@ type SavedView struct {
 	AddedAt  string   `json:"addedAt"`
 	UsedAt   string   `json:"usedAt,omitempty"`
 	OKSites  []string `json:"okSites,omitempty"`
+	// In is "onepassword" for a sign-in that stays there (D1156): Ducter
+	// keeps only where it is.
+	In string `json:"in,omitempty"`
+}
+
+// OnePasswordView is 从 1Password 用 / Use from 1Password (D1156): never
+// the token.
+type OnePasswordView struct {
+	On       bool     `json:"on"`
+	Op       bool     `json:"op"`                // 1Password's op command is on the home
+	Install  string   `json:"install,omitempty"` // the one line that installs it there
+	Page     string   `json:"page"`
+	Vaults   []string `json:"vaults,omitempty"`
+	Count    int      `json:"count,omitempty"`
+	NoSite   int      `json:"noSite,omitempty"`
+	LookedAt string   `json:"lookedAt,omitempty"`
+	Problem  string   `json:"problem,omitempty"` // not_installed | old | token | unreachable | slow | limit | failed
+}
+
+// SavedOnePassword connects it (the token goes once, in this frame only),
+// looks again, or removes it.
+type SavedOnePassword struct {
+	T     string `json:"t"`  // saved_onepassword
+	Do    string `json:"do"` // connect | look | remove
+	Token string `json:"token,omitempty"`
 }
 
 // DetailView is one of 你的资料 / Your details: a read field with its

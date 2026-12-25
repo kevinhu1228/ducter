@@ -1415,9 +1415,38 @@ export function createWsHandler(deps: WsDeps) {
           else if (f.t === "saved_remove") af.store.remove(String(f.id ?? ""));
           else if (f.t === "saved_forget_site") af.store.forgetSite(String(f.id ?? ""), String(f.site ?? ""));
           send(ws, af.frame(f.t === "saved" ? {} : { ok: true }));
+          // D1156: the vault's sign-ins as they are now: said again once 1Password has answered.
+          if (f.t === "saved" && af.onePassword.view().on) {
+            const was = JSON.stringify(af.frame());
+            void af.onePassword.fresh().then(() => JSON.stringify(af.frame()) !== was && send(ws, af.frame()));
+          }
         } catch (err) {
           const e = err as Error & { reason?: "invalid" | "not_found" | "failed"; code?: import("@ducter/protocol").SavedErrorCode; arg?: string };
           send(ws, af.frame({ ok: false, reason: e.reason ?? "failed", ...(e.code ? { code: e.code } : {}), ...(e.arg ? { arg: e.arg } : {}), message: e.message }));
+        }
+        return;
+      }
+      case "saved_onepassword": {
+        // D1156: connect is the other frame that carries a secret (the token, once); no answer ever does.
+        const af = deps.autofill;
+        if (!af) throw new Error("Passwords & cards aren't available here");
+        const no = (code: import("@ducter/protocol").SavedErrorCode, message: string) => send(ws, af.frame({ ok: false, reason: "invalid", code, message }));
+        try {
+          if (f.do === "connect") {
+            const token = typeof f.token === "string" ? f.token.trim() : "";
+            if (!token) return no("op_token_missing", "paste the service account's token");
+            // 1Password's own format for one (its docs): the prefix, then one unbroken word.
+            if (!/^ops_[A-Za-z0-9+/_=.-]{20,8192}$/.test(token)) return no("op_token_shape", "that isn't a service account token: it starts with ops_");
+            await af.onePassword.connect(token);
+          } else if (f.do === "look") {
+            await af.onePassword.look();
+          } else if (f.do === "remove") af.onePassword.remove();
+          else throw new Error("unknown action");
+          send(ws, af.frame({ ok: true }));
+        } catch (err) {
+          const why = (err as { why?: import("@ducter/protocol").OnePasswordProblem }).why;
+          if (why) return no(`op_${why}`, (err as Error).message);
+          send(ws, af.frame({ ok: false, reason: "failed", message: "couldn't be kept" }));
         }
         return;
       }

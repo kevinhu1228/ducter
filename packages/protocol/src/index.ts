@@ -413,6 +413,8 @@ export interface SignInAsk {
   /** D436: not a sign-in but another step that is the person's on this page (a CAPTCHA, a code by
    *  text, "confirm it's you"), in the task's few words. The card reads 这一步要你来 / Your step. */
   step?: string;
+  /** D1156: the saved sign-in is in 1Password and couldn't be used: why (set by Ducter's code only). */
+  onePassword?: import("./saved.ts").OnePasswordWhy;
 }
 
 /**
@@ -2665,6 +2667,10 @@ export type ClientFrame =
   | { t: "saved_forget_site"; id: string; site: string }
   // D233: 让任务向我要密钥 / Let tasks ask me for keys (on by default); answered with a saved frame.
   | { t: "saved_ask_keys"; on: boolean }
+  // D1156: 从 1Password 用 / Use from 1Password: connect carries the service account's token (once, like
+  // saved_put's secret); look reads the list again; remove forgets the token and every pointer.
+  | { t: "saved_onepassword"; do: "connect"; token: string }
+  | { t: "saved_onepassword"; do: "look" | "remove" }
   // D539: Ducter 存着的密钥 / Keys Ducter keeps on one computer (names only): answered with kept_keys.
   | { t: "kept_keys"; device: string }
   | { t: "kept_key_remove"; device: string; env: string };

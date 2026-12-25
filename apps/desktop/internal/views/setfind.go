@@ -148,6 +148,7 @@ var setIndex = []setEntry{
 	{id: "imessage", tab: TabChats, brand: "iMessage"},
 	// 密码和银行卡 / Passwords & cards
 	{id: "signins", tab: TabAutofill, key: "af.signins"},
+	{id: "onepassword", tab: TabAutofill, key: "af.op"},
 	{id: "cards", tab: TabAutofill, key: "af.cards"},
 	{id: "details", tab: TabAutofill, key: "af.details"},
 	{id: "keys", tab: TabAutofill, key: "af.keys.ask", near: "af.keys"},

@@ -229,6 +229,8 @@ export interface BrowserToolsDeps {
   notes?: BrowserNotes;
   /** D191: hides every saved value (Autofill) from what a browser tool answers. */
   scrub?: (text: string) => string;
+  /** D1156: why 1Password didn't fill this site's sign-in, for its card. */
+  signInWhy?: (taskId: string, site: string) => Promise<import("@ducter/protocol").OnePasswordWhy | undefined>;
   /** D436: a D191 Pay Go is open for this task on this site (the only time a press may pay). */
   mayPay?: (taskId: string, site: string) => boolean;
   /** D436: keeps the checkout's picture for the card (the home's media store). */
@@ -573,11 +575,13 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
   );
 
   /** D151: the sign-in card (or the person's own step on the page) where the task is. */
-  const askHere = (taskId: string, url: string, site: string, why: string, step = "") => {
+  const askHere = async (taskId: string, url: string, site: string, why: string, step = "") => {
+    // D1156: a sign-in that should have come from 1Password says why it didn't.
+    const onePassword = step ? undefined : await d.signInWhy?.(taskId, site).catch(() => undefined);
     const card = d.tasks.get(taskId);
     const q: Question = step
       ? { id: "step", text: `Your step on ${site}: ${step}`, blocking: true, default: "Done", reversible: false, signIn: { site, url, step } }
-      : { id: "sign_in", text: `Sign in to ${site} in Ducter's browser`, blocking: true, default: "Signed in", reversible: false, signIn: { site, url } };
+      : { id: "sign_in", text: `Sign in to ${site} in Ducter's browser`, blocking: true, default: "Signed in", reversible: false, signIn: { site, url, ...(onePassword ? { onePassword } : {}) } };
     const body: Bodies["report"] = { taskId, state: "needs_input", summary: why || (step ? `Needs you on ${site}: ${step}` : `Needs you to sign in to ${site}.`), questions: [q], evidence: [] };
     d.log.append({ persona: card?.persona, stream: `task:${taskId}`, origin: "task", kind: "report", body });
     d.tasks.setState(taskId, "needs_you", (card?.residency as any) ?? "hot");
@@ -600,7 +604,7 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
         if (r.ok) return;
         console.warn(`[browser] couldn't move ${taskId} to ${there.to} for its sign-in:`, r.message);
         await openSignIn(taskId, url).catch(() => {});
-        askHere(taskId, url, hostOf(url)!, why);
+        await askHere(taskId, url, hostOf(url)!, why);
       });
   /** D505 (rev.): 换到 {to} 上你已登录的 Chrome 接着做？ in the task's language: Go moves it and remembers the site; Hold signs in here. */
   const askWhere = (taskId: string, w: { site: string; url: string; to: string }, why: string) => {
@@ -641,7 +645,7 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
       if (there && "to" in there) return moveFor(taskId, there, url, why, there.uses === "chrome" ? site : undefined);
       // The Mac went to sleep or away since: the sign-in card here, so the task never waits on nothing.
       await openSignIn(taskId, url).catch(() => {});
-      askHere(taskId, url, hostOf(url)!, why);
+      await askHere(taskId, url, hostOf(url)!, why);
     })();
   });
 
@@ -686,7 +690,7 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
         }
       }
       await openSignIn(taskId, url);
-      askHere(taskId, url, site, why, step);
+      await askHere(taskId, url, site, why, step);
       return step
         ? `Asked the user to do this step on ${site} themselves. End your turn now. When they're done you'll get a message; then browser_read to check, and carry on.`
         : `Asked the user to sign in to ${site}. End your turn now. When they're done you'll get a message; then browser_read to check you're signed in.`;

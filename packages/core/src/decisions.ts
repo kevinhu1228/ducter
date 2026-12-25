@@ -224,6 +224,9 @@ export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"
     return `The user says they did the step on ${d.signIn.site} themselves (${d.signIn.step.slice(0, 120)}); you saw nothing of it. browser_read the page to check, then carry on.`;
   if (r.option === "go" && d.signIn)
     return `The user says they're signed in to ${d.signIn.site} in Ducter's browser (they did it themselves; you saw nothing of it). browser_read the page to check, then carry on.`;
+  // D1156: 再用 1Password 试一次 / Try 1Password again, or their own words on that card.
+  if (r.option === "reply" && d.signIn?.onePassword)
+    return `${r.text ?? ""}\n(Their reply to the sign-in card for ${d.signIn.site}. If they want 1Password tried again, call saved_list, then browser_fill with that site's handle; otherwise do what they say.)`;
   // D191: a payment Go, or the OK for a saved thing's first use on a site.
   if (r.option === "go" && d.pay)
     return `The user said Go: pay ${d.pay.currency} ${d.pay.amount} at ${d.pay.site} with ${d.pay.card}. Within 15 minutes, fill the card with browser_fill (use "${d.pay.handle}": number, exp, cvc, name as the form asks), place the order once, then report what the site confirmed (its order number).`;
