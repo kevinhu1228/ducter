@@ -6,6 +6,7 @@
 // and tail (sessions reach a GB, research/103 §4), a summary is kept until the file changes, and
 // nothing here leaves the computer. Never writes, renames or locks an agent's files: when a
 // session is carried on, the agent itself appends to it, as it does by hand.
+import { codexHolds } from "./codex-lock.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -50,6 +51,8 @@ export interface LocalAgents {
    * on one conversation.
    */
   openNow(agent: LocalAgent, id: string): "running" | "recent" | undefined;
+  /** D1161: whether this agent's own records here say so for sure (Claude Code's pid files, Codex's writer locks), so not "running" means closed. */
+  tellsOpen(agent: LocalAgent, id: string): boolean;
   /** D809: the session's own newest compaction summary (Claude Code), read backwards from its end. */
   compaction(agent: LocalAgent, id: string): Compaction | undefined;
   /**
@@ -185,10 +188,12 @@ export function createLocalAgents(opts: { home?: string; env?: Record<string, st
     },
     openNow(agent, id) {
       if (agent === "claude-code") for (const p of pidFiles()) if (p.sessionId === id && alive(p.pid)) return "running";
+      if (agent === "codex" && codexHolds(roots.codex, id)) return "running";
       const f = find(agent, id);
       const st = f && statOf(f.path);
       return st && now() - st.mtime < OPEN_RECENT_MS ? "recent" : undefined;
     },
+    tellsOpen: (agent, id) => agent === "claude-code" || (agent === "codex" && codexHolds(roots.codex, id) !== undefined),
     compaction(agent, id) {
       const f = find(agent, id);
       const st = f && statOf(f.path);

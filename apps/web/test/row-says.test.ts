@@ -48,8 +48,8 @@ const CASES: { id: string; over: Over; wait?: Over; seen?: boolean; want: Partia
 const CTX: RowCtx = { room: "board", project: ORCHARD, computer: "local", partner: "default" };
 const row = (id: string, ctx: Partial<RowCtx> = {}) => rowSays(A.S.tasks.get(id)!, { ...CTX, ...ctx }, now);
 
-const hadPartners = A.partners;
-afterAll(() => void (A.partners = hadPartners));
+const had = { partners: A.partners, devices: A.devices };
+afterAll(() => void Object.assign(A, had));
 
 beforeEach(() => {
   A.S = new Store();
@@ -57,6 +57,7 @@ beforeEach(() => {
   A.send = () => {};
   A.S.welcomed = true;
   A.receive({ t: "on_hand", onHand: { tasks: CASES.map((c) => card(c.id, c.over)), counts: { needs_you: 0, working: 0, waiting: 0, done_today: 0 }, waiters: CASES.flatMap((c) => (c.wait ? [waiter(c.id, c.wait)] : [])), missed: [] } } as never);
+  A.devices = undefined as never; // one computer, whatever ran before
   A.partners = [{ id: "default" }, { id: "p-work" }] as never;
   for (const c of CASES) if (c.seen) markSeen(c.id, c.over.updatedAt as string ?? iso(-20 * MIN));
 });

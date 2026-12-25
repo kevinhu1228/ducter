@@ -119,6 +119,8 @@ export interface RunnerOptions {
    * 0 = never park. Default env DUCTER_PARK_IDLE_MS, else 15 min.
    */
   parkIdleMs?: number;
+  /** Between two tries at a session another process still has open (Codex). */
+  heldWaitMs?: number;
   /**
    * The archive horizon: a finished task idle this long is archived (focus-window-states,
    * default 3 days, D514; env DUCTER_ARCHIVE_IDLE_MS). 0 = never. Checked at start and every
@@ -242,6 +244,10 @@ class LentError extends Error {
     super(LENT);
   }
 }
+/** codex-cli 0.180: "thread … already has an active writer". */
+const WRITTEN_ELSEWHERE = /already has an active writer/i;
+const HELD_TRIES = 5;
+const HELD_WAIT_MS = 1_000;
 const isLentError = (err: unknown): boolean => (err as { lent?: unknown } | undefined)?.lent === true;
 
 interface TaskRt {
@@ -2311,6 +2317,16 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
    * system prompt) + every checkpoint (focus-window-states parked -> hot). Returns that seed, to
    * go before the next turn's text, or "" when the old session resumed.
    */
+  /** Codex's own word that another process has the session open (D1161). One on its way out lets go within moments. */
+  async function reopened(t: TaskRt): Promise<void> {
+    for (let i = 0; ; i++)
+      try {
+        return await startSession(t, true);
+      } catch (err) {
+        if (i >= HELD_TRIES || !WRITTEN_ELSEWHERE.test(String(err))) throw err;
+        await Bun.sleep(opts.heldWaitMs ?? HELD_WAIT_MS);
+      }
+  }
   async function resumeOrSeed(t: TaskRt): Promise<string> {
     let rejected: { why: string | undefined; sessionId: string; backFrom: TaskRt["backFrom"]; slow: boolean } | undefined;
     if (t.sessionId) {
@@ -2319,7 +2335,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
         // D804: a resume waits RESUME_OPEN_MS for its opening readbacks (startSession).
         const first = t.carried;
         const since = back ? recordText(fit(stepsOf(eventsSince(t, t.spec.harness)), CARRY_TEXT_TOKENS), t.id) : "";
-        await startSession(t, true);
+        await reopened(t);
         t.backFrom = undefined;
         if (first) {
           t.carried = t.movedFrom = t.was = undefined;
@@ -2330,6 +2346,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       } catch (err) {
         if (isOffline(err) || isLentError(err)) throw err;
         const why = preview(err instanceof Error ? err.message : String(err), 300);
+        if (WRITTEN_ELSEWHERE.test(why ?? "")) throw err; // it is all there, in someone's hands: never a new one beside it
         // D804: the agent took too long to answer as it loaded the session. Nothing was sent
         // yet (the readbacks come before any turn); no second wait on the same session: a new one carries on.
         rejected = { why, sessionId: t.sessionId, backFrom: t.backFrom, slow: slowOpen(why ?? "") };

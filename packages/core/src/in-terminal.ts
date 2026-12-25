@@ -28,6 +28,8 @@ export interface SessionLook {
   cwd?: string;
   /** Something has it open there. */
   open?: "running" | "recent";
+  /** Its agent's own records say for sure whether it is open there. */
+  tells?: true;
   /** When its record was last written (ms). */
   written?: number;
   /** What was said in it after `since`. */
@@ -56,6 +58,7 @@ export function sessionLook(dataDir: string, a: LookAsk, o: { reader?: LocalAgen
     now: (o.now ?? Date.now)(),
     ...(s?.cwd ? { cwd: s.cwd } : {}),
     ...(open ? { open } : {}),
+    ...(reader.tellsOpen(agent, a.id) ? { tells: true as const } : {}),
     ...(Number.isFinite(written) ? { written } : {}),
     turns: a.since === undefined ? [] : reader.history(agent, a.id, { turns: TURNS_MAX }).filter((t) => t.at && Date.parse(t.at) > a.since!).map((t) => ({ ...t, text: t.text.slice(0, TEXT_MAX) })),
     ...(Object.keys(env).length ? { env } : {}),
@@ -74,6 +77,8 @@ interface Row {
   /** From when what is said there is new, on that computer's clock. */
   since: number;
   waits?: TerminalWaits;
+  /** Nothing there says whether it is open: the person does, or its record's quiet. */
+  unsure?: true;
 }
 
 export interface InTerminal {
@@ -144,7 +149,7 @@ export function createInTerminal(d: {
   };
 
   /** What the person needs to open it: from its computer, as it is now. */
-  async function lineOf(c: TaskCard): Promise<{ line: Pick<Row, "agent" | "sessionId" | "account" | "device" | "command" | "since">; open: boolean } | TerminalWhy> {
+  async function lineOf(c: TaskCard): Promise<{ line: Pick<Row, "agent" | "sessionId" | "account" | "device" | "command" | "since" | "unsure">; open: boolean } | TerminalWhy> {
     if (["dropped", "superseded"].includes(c.attention)) return "over";
     if (c.residency === "archived") return "gone";
     if (c.residency === "provisioning" || c.attention === "queued") return "not_started";
@@ -156,7 +161,7 @@ export function createInTerminal(d: {
     if (typeof l === "string") return l;
     const cwd = l.cwd ?? s.cwd;
     const command = cwd && terminalCommand({ harness: c.harness, sessionId: s.id, cwd, ...(l.env ? { env: l.env } : {}), ...(l.windows ? { windows: true } : {}) });
-    return command ? { line: { agent: c.harness, sessionId: s.id, ...(s.account ? { account: s.account } : {}), device, command, since: l.now }, open: l.open === "running" } : "gone";
+    return command ? { line: { agent: c.harness, sessionId: s.id, ...(s.account ? { account: s.account } : {}), device, command, since: l.now, unsure: l.tells ? undefined : true }, open: l.open === "running" } : "gone";
   }
   /** Its running turn was asked to stop: once, and again by a home that restarted meanwhile. */
   const stopped = new WeakSet<Row>();
@@ -225,9 +230,10 @@ export function createInTerminal(d: {
     }
     const l = await look(row.device, { agent: row.agent, id: row.sessionId, since: row.since, ...(row.account ? { account: row.account } : {}) });
     if (typeof l === "string") return no(id, l);
-    // Claude Code says which sessions its processes have open. The others only leave a record written
+    // Claude Code and Codex say which sessions their processes have open. An older Codex, or one on
+    // Windows, only leaves a record written
     // lately ("recent"): Ducter's own last words to it, before it was theirs, don't count.
-    const open = l.open === "running" || (row.agent !== "claude-code" && l.open === "recent" && !sure && (l.written ?? 0) > row.since && l.now - (l.written ?? 0) < OPEN_RECENT_MS);
+    const open = l.open === "running" || (row.unsure && l.open === "recent" && !sure && (l.written ?? 0) > row.since && l.now - (l.written ?? 0) < OPEN_RECENT_MS);
     if (rows[id] !== row) return yes(id);
     if (open) {
       if (row.state !== "returning") (row.state = "returning"), save();
@@ -244,7 +250,7 @@ export function createInTerminal(d: {
       // A cancelled task shows nothing of it; it is the person's still, and says so again if that is undone.
       if (!r || ["dropped", "superseded"].includes(d.card(id)?.attention ?? "")) return undefined;
       const held = d.runner()?.waiting?.(id) ?? 0;
-      return { state: r.state, at: r.at, ...(r.state === "closing" ? (r.waits ? { waits: r.waits } : {}) : { command: r.command }), ...(r.agent === "claude-code" ? {} : { unsure: true as const }), ...(held ? { held } : {}) };
+      return { state: r.state, at: r.at, ...(r.state === "closing" ? (r.waits ? { waits: r.waits } : {}) : { command: r.command }), ...(r.unsure ? { unsure: true as const } : {}), ...(held ? { held } : {}) };
     },
     lent: (id) => !!rows[id],
     take: (id) =>

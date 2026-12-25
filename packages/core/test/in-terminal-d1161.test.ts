@@ -243,6 +243,7 @@ test("a restart keeps who has it; cancelling the task shows nothing of it and ke
   look = new Error("unknown op session_look");
   expect(await m.take("a")).toMatchObject({ ok: false, why: "old" });
   expect(m.of("a")).toBeUndefined();
+  // An older Codex, whose records don't say whether it is open there.
   look = { now: 1000, turns: [], env: { CODEX_HOME: "/d/accounts/codex/2" } };
   await m.take("a");
   m = mk();
@@ -259,6 +260,16 @@ test("a restart keeps who has it; cancelling the task shows nothing of it and ke
   look = { now: 1000, turns: [] };
   await m.take("a");
   look = { now: 1500, turns: [], open: "recent", written: 900 };
+  await m.back("a");
+  expect(m.of("a")).toBeUndefined();
+  // One whose records do: exact, however lately it wrote.
+  look = { now: 1000, turns: [], tells: true };
+  await m.take("a");
+  expect(m.of("a")?.unsure).toBeUndefined();
+  look = { now: 60_000, turns: [], tells: true, open: "running", written: 1200 };
+  await m.back("a", true);
+  expect(m.of("a")?.state).toBe("returning");
+  look = { now: 60_000, turns: [], tells: true, open: "recent", written: 59_000 };
   await m.back("a");
   expect(m.of("a")).toBeUndefined();
   look = { now: 1000, turns: [] };
@@ -280,6 +291,35 @@ test("the look reads one session, on its own account's records", () => {
   const l = sessionLook(t.dir, { agent: "claude-code", id: ID, account: 2, since: Date.parse("2026-12-26T01:30:00Z") }, { home: join(t.dir, "nobody") });
   expect(l).toMatchObject({ cwd: "/w", env: { CLAUDE_CONFIG_DIR: acc }, turns: [{ role: "user", text: "new" }] });
   expect(sessionLook(t.dir, { agent: "claude-code", id: ID }, { home: join(t.dir, "nobody") }).cwd).toBeUndefined();
+});
+
+// Codex locks the session it writes (flock on thread-writer-locks/<id>.lock). A real second process holds it here.
+test.skipIf(process.platform === "win32")("Codex's own lock says whether its session is open: held, let go, or a file left by one that was killed", async () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const home = join(t.dir, ".codex");
+  const id = "01a1e522-a9c6-7d53-9d33-0dfcdf329f76";
+  mkdirSync(join(home, "sessions"), { recursive: true });
+  const agents = createLocalAgents({ home: t.dir, env: {} });
+  expect(agents.tellsOpen("codex", id)).toBe(false); // an older one keeps no locks
+  mkdirSync(join(home, "thread-writer-locks"));
+  expect(agents.tellsOpen("codex", id)).toBe(true);
+  expect(agents.openNow("codex", id)).toBeUndefined();
+  const file = join(home, "thread-writer-locks", `${id}.lock`);
+  writeFileSync(file, "");
+  const p = Bun.spawn([process.execPath, "-e", `
+    const { dlopen } = require("bun:ffi");
+    const names = process.platform === "darwin" ? ["libSystem.B.dylib"] : ["libc.so.6", "libc.musl-x86_64.so.1", "libc.musl-aarch64.so.1"];
+    let lib; for (const n of names) try { lib = dlopen(n, { flock: { args: ["i32", "i32"], returns: "i32" } }); break; } catch {}
+    const r = lib.symbols.flock(require("node:fs").openSync(process.argv.at(-1), "r"), 2);
+    console.log("held", r); setInterval(() => {}, 1000);`, file], { stdout: "pipe" });
+  stops.push(() => p.kill("SIGKILL"));
+  expect(new TextDecoder().decode((await p.stdout.getReader().read()).value)).toContain("held 0");
+  expect(agents.openNow("codex", id)).toBe("running");
+  expect(sessionLook(t.dir, { agent: "codex", id }, { home: t.dir })).toMatchObject({ open: "running", tells: true });
+  p.kill("SIGKILL");
+  await p.exited;
+  expect(agents.openNow("codex", id)).toBeUndefined();
 });
 
 test("the line itself, and who is offered it", () => {

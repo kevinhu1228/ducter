@@ -78,12 +78,18 @@ class Agent implements HarnessPort {
   loses = false;
   /** How long a session takes to open. */
   opening = 0;
+  /** This many opens of a session it had are refused: another process still has it (Codex). */
+  held = 0;
   homes = 0;
   /** How long each of its events takes to be heard. */
   lag = 0;
   async start(spec: SessionSpec): Promise<HarnessSession> {
     if (this.missing) throw new Error("harness pi is not installed");
     this.specs.push(spec);
+    if (spec.resumeSessionId && this.held > 0) {
+      this.held--;
+      throw new Error(`codex thread/resume failed: thread ${spec.resumeSessionId} already has an active writer`);
+    }
     const home = this.homes;
     if (this.opening) await Bun.sleep(this.opening);
     if (this.homes !== home) await new Promise(() => {}); // the home that asked is gone
@@ -2307,5 +2313,32 @@ describe("a task's session lent to the person's terminal", () => {
     await until(async () => (await w.runner().letGo!(ID)).ok, "closed there");
     expect(a.live.map((s) => s.state)).toEqual(["ended"]);
     await w.close();
+  });
+
+  test("taken back as that program is still letting go: the same session, never a new one beside it", async () => {
+    const a = new Agent();
+    const r = await lentOne(a, { heldWaitMs: 1 });
+    const mine = a.last.id;
+    await r.send(ID, "W1", undefined, "user");
+    a.held = 2;
+    back(r);
+    await waitFor(() => heard(a, "W1").length === 1, "said in it");
+    expect(a.last.id).toBe(mine);
+    await rest(a);
+    // Someone keeps it open: it fails, says so, and the session is still the one to go on in.
+    lend();
+    await until(async () => (await r.letGo!(ID)).ok, "let go of again");
+    on = false;
+    a.held = 99;
+    const opened = a.live.length;
+    await r.send(ID, "W2", undefined, "user").catch(() => {});
+    await waitFor(() => core.tasks.get(ID)?.attention === "failed", "said it can't");
+    expect(a.live).toHaveLength(opened);
+    expect(a.specs.slice(1).every((s) => s.resumeSessionId === mine)).toBe(true);
+    a.held = 0;
+    await r.send(ID, "W3", undefined, "user");
+    await waitFor(() => heard(a, "W3").length === 1, "goes on");
+    expect(a.last.id).toBe(mine);
+    await r.dispose();
   });
 });
