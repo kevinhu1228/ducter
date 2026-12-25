@@ -23,12 +23,12 @@
     },
     "packages/cli": {
       "name": "@ducter/cli",
-      "version": "0.1.229",
+      "version": "0.1.284",
       "bin": {
         "ducter": "src/main.ts",
       },
       "dependencies": {
-        "@botiverse/oar": "0.155.1",
+        "@botiverse/oar": "0.159.1",
         "@ducter/core": "workspace:*",
         "@ducter/partner": "workspace:*",
         "@ducter/protocol": "workspace:*",
@@ -43,7 +43,7 @@
       "name": "@ducter/core",
       "version": "0.0.1",
       "dependencies": {
-        "@botiverse/oar": "0.155.1",
+        "@botiverse/oar": "0.159.1",
         "@ducter/protocol": "workspace:*",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "qrcode": "1.5.4",
@@ -64,7 +64,7 @@
       "name": "@ducter/runner",
       "version": "0.0.1",
       "dependencies": {
-        "@botiverse/oar": "0.155.1",
+        "@botiverse/oar": "0.159.1",
         "@ducter/protocol": "workspace:*",
       },
       "devDependencies": {
@@ -81,7 +81,7 @@
     },
   },
   "patchedDependencies": {
-    "@botiverse/oar@0.155.1": "patches/@botiverse%2Foar@0.155.1.patch",
+    "@botiverse/oar@0.159.1": "patches/@botiverse%2Foar@0.159.1.patch",
   },
   "packages": {
     "@agentclientprotocol/sdk": ["@agentclientprotocol/sdk@1.9.0", "", { "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" } }, "sha512-saCOTPYBK1iqWqJFAYHXbg3+zCoFXyZZFoqQAwdTWkbrZZPpAETr80QOnYr2l+dzPwL0jpNhn3eDY8MoEIDbUA=="],
@@ -132,7 +132,7 @@
 
     "@botiverse/bottega": ["@botiverse/bottega@0.3.6", "", { "dependencies": { "@earendil-works/pi-ai": "^1.7.0", "@modelcontextprotocol/sdk": "^1.32.1", "typebox": "^1.3.27", "undici": "7.29.1" }, "bin": { "bottega": "dist/cli.js" } }, "sha512-3skv9PmCgRAkQHkjvb6QmP/GrCGsVGTcU0+L/ax14g13bpfZg5lyc0GOEcZtc1pPDzx8WhBE0l5+HtKS4uzxdQ=="],
 
-    "@botiverse/oar": ["@botiverse/oar@0.155.1", "", { "dependencies": { "@agentclientprotocol/sdk": "^1.4.0", "cross-spawn": "^7.1.2", "dotenv": "^17.4.2", "gray-matter": "4.0.3", "js-yaml": "3.15.2", "jsonc-parser": "3.3.1", "strip-json-comments": "^5.0.3", "undici": "8.12.4", "which": "^2.0.2" }, "optionalDependencies": { "@botiverse/bottega": "~0.3.0", "@earendil-works/pi-ai": "~1.9.0", "@earendil-works/pi-coding-agent": "~1.9.0" }, "peerDependencies": { "@cursor/sdk": "1.5.3", "@earendil-works/chord": "~1.9.0", "@earendil-works/pi-durable": "~1.9.0" }, "optionalPeers": ["@cursor/sdk", "@earendil-works/chord", "@earendil-works/pi-durable"] }, "sha512-FUEFq2IdwaiymBX8BPbFSN4+tOwdxmap8yxuruzxtWR8QSVvoe4Bzr5aeOE9iZn4PvNpbUV2QiUYw9BKp9jUGg=="],
+    "@botiverse/oar": ["@botiverse/oar@0.159.1", "", { "dependencies": { "@agentclientprotocol/sdk": "^1.4.0", "cross-spawn": "^7.1.2", "dotenv": "^17.4.2", "gray-matter": "4.0.3", "js-yaml": "3.15.2", "jsonc-parser": "3.3.1", "strip-json-comments": "^5.0.3", "undici": "8.12.4", "which": "^2.0.2" }, "optionalDependencies": { "@botiverse/bottega": "~0.3.0", "@earendil-works/pi-ai": "~1.9.0", "@earendil-works/pi-coding-agent": "~1.9.0" }, "peerDependencies": { "@cursor/sdk": "1.5.3", "@earendil-works/chord": "~1.9.0", "@earendil-works/pi-durable": "~1.9.0" }, "optionalPeers": ["@cursor/sdk", "@earendil-works/chord", "@earendil-works/pi-durable"] }, "sha512-K9hp472X4EinYFmSOAC6eWVCw7VfR9XspUBnwSWauFkzdrhk7Sm2JXothH/aU3CkWA/wT9CQzq5tAeOkiCrekA=="],
 
     "@braintree/sanitize-url": ["@braintree/sanitize-url@7.1.2", "", {}, "sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA=="],
 

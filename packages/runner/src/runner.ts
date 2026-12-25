@@ -549,6 +549,9 @@ export function behindLine(b: MoveBehind): string {
   return parts.join(" ");
 }
 
+/** D1151: an agent that hasn't confirmed the change by then is opened again instead. */
+const TUNE_MS = 10_000;
+
 export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt {
   const oar = createOarHarnessPort({ dataDir: core.dataDir });
   const harness = opts.harness ?? (opts.agents ? compositeHarnessPort(oar, opts.agents) : oar);
@@ -1685,7 +1688,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.retune = true;
       return { ok: true };
     }
-    await reopenForRetune(t);
+    // Words that arrive meanwhile wait for it (send awaits t.started).
+    await (t.started = applyRetune(t));
     return { ok: true };
   }
 
@@ -1747,6 +1751,25 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /** D282: closes the session on purpose, keeping its id, so the next turn resumes it with the new options. */
+  /** D1151: in the running session where its agent can (nothing is read again); else opened again. */
+  async function applyRetune(t: TaskRt) {
+    const s = t.session;
+    if (s?.tune) {
+      t.retune = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("no answer")), TUNE_MS)));
+      try {
+        await Promise.race([s.tune({ ...(t.spec.model ? { model: t.spec.model } : {}), ...(t.spec.effort ? { effort: t.spec.effort } : {}) }), late]);
+        return;
+      } catch (err) {
+        console.log(`[runner] ${t.id}: not changed in the running session (${preview(String((err as Error)?.message ?? err), 160)}); opening it again`);
+      } finally {
+        clearTimeout(timer);
+      }
+      if (t.session !== s) return; // it ended meanwhile: the next start opens with them
+    }
+    await reopenForRetune(t);
+  }
   async function reopenForRetune(t: TaskRt) {
     t.retune = false;
     const s = t.session;
@@ -3768,7 +3791,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // D585: where the card stands before the person's words set it working (the turn they open).
       t.askedFrom = from === "user" && !isBusy(t) ? currentAttention(t) : undefined;
       // D282: a model or effort changed during the last turn: reopen with them before this one.
-      if (t.retune && t.session && !isBusy(t)) await reopenForRetune(t);
+      if (t.retune && t.session && !isBusy(t)) await applyRetune(t);
       // D394: a round of the task's own, due after its session compacted: a fresh session.
       if (t.freshRound && from === "partner") await startRoundAfresh(t);
       if (t.gated) {

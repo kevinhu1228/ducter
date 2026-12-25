@@ -1,8 +1,8 @@
 diff --git a/dist/contracts/session-options.d.ts b/dist/contracts/session-options.d.ts
-index ada1246..0710002 100644
+index 435ca43..562caaa 100644
 --- a/dist/contracts/session-options.d.ts
 +++ b/dist/contracts/session-options.d.ts
-@@ -58,6 +58,11 @@ export interface SessionOptions {
+@@ -65,6 +65,11 @@ export interface SessionOptions {
       * so a host wanting the full history persists it. Omitted: retain everything.
       */
      readonly retainedBytes?: number;
@@ -11,9 +11,9 @@ index ada1246..0710002 100644
 +     * get_status, get_usage) may take, in ms. Omitted: OAR's default (30 s).
 +     */
 +    readonly openReadbackMs?: number;
-     /** Open an ephemeral session not materialized to the runtime's persisted store or UI session list (Codex `>= 0.169.0` `thread/start` and `thread/fork`, confirmed on readback; refused with `resume` without `fork`, with `name` or `goals: true` on Codex, and by unsupported runtimes). Not recorded. */
-     readonly ephemeral?: boolean;
      /**
+      * Bound how many records this process retains in `records()` and for cursor
+      * replay. Past this count, the oldest records are dropped after live
 diff --git a/dist/runtimes/claude/open-deadline.d.ts b/dist/runtimes/claude/open-deadline.d.ts
 index d8fcb02..faf9cfe 100644
 --- a/dist/runtimes/claude/open-deadline.d.ts
@@ -50,7 +50,7 @@ index eab77e4..804a7b9 100644
   * Only native root SessionStart reports suspend opening readbacks. Overlapping
   * hooks consume wall time once; the pause allowance spans every open readback.
 diff --git a/dist/runtimes/claude/open-settings.js b/dist/runtimes/claude/open-settings.js
-index 6d38de4..bf07d50 100644
+index c5ee352..e4d5d23 100644
 --- a/dist/runtimes/claude/open-settings.js
 +++ b/dist/runtimes/claude/open-settings.js
 @@ -6,7 +6,7 @@ import { sessionCredentialRedactor } from "../../shared/credential-redactor.js";
@@ -59,10 +59,10 @@ index 6d38de4..bf07d50 100644
  import { nativeErrorCause } from "../../shared/native-error.js";
 -import { CLAUDE_EFFORT_READBACK_MS, claudeControlResponseId, claudeEffortRefusal, claudeSettingsRequest } from "./effort.js";
 +import { claudeControlResponseId, claudeEffortRefusal, claudeSettingsRequest } from "./effort.js";
+ import { claudeLiveConfigure, ClaudeLiveControlError } from "./live-configure.js";
  import { claudeServiceTierRefusal } from "./service-tier.js";
  import { claudeUsageBaseline } from "./token-usage.js";
- import { claudeForkIdRefusal, claudeStatusRequest } from "./fork-identity.js";
-@@ -165,7 +165,7 @@ export function claudeOpenSettings(child, limits = claudeOpenLimits) {
+@@ -205,7 +205,7 @@ export function claudeOpenSettings(child, limits = claudeOpenLimits) {
              const id = `oar-status-${randomUUID()}`;
              pending = { id, method: "get_status", settle: resolve };
              privateIds.add(id);
@@ -71,7 +71,7 @@ index 6d38de4..bf07d50 100644
              try {
                  if (lifetime.exited) {
                      resolve(exitError("get_status"));
-@@ -202,7 +202,7 @@ export function claudeOpenSettings(child, limits = claudeOpenLimits) {
+@@ -242,7 +242,7 @@ export function claudeOpenSettings(child, limits = claudeOpenLimits) {
              const id = `oar-usage-${randomUUID()}`;
              pending = { id, method: "get_usage", settle: resolve };
              privateIds.add(id);
@@ -81,7 +81,7 @@ index 6d38de4..bf07d50 100644
                  // skip_behaviors: the answer's local-transcript scan is not needed.
                  child.write(`${JSON.stringify({ type: "control_request", request_id: id, request: { subtype: "get_usage", skip_behaviors: true } })}\n`);
 diff --git a/dist/runtimes/claude/session.js b/dist/runtimes/claude/session.js
-index 1e89d54..558cd77 100644
+index 15cfe5e..8362733 100644
 --- a/dist/runtimes/claude/session.js
 +++ b/dist/runtimes/claude/session.js
 @@ -5,6 +5,7 @@ import { withSessionCredentials } from "../../shared/session-credentials.js";
@@ -89,10 +89,10 @@ index 1e89d54..558cd77 100644
  import { streamJsonSession } from "../../shared/stream-json/session.js";
  import { claudeOpenSettings } from "./open-settings.js";
 +import { claudeOpenLimitsFor } from "./open-deadline.js";
+ import { CLAUDE_CONFIGURE_SINCE, validateClaudeLiveConfigure } from "./live-configure.js";
  import { redactedClaudeEffortReport } from "./effort.js";
  import { claudePermissionDenial, claudeQuestionReply, claudeUserQuestionRefusal } from "./user-questions.js";
- import { closeLineProcess } from "../../shared/executable/close.js";
-@@ -30,7 +31,7 @@ export const claudeSession = withSessionCredentials(async (installation, options
+@@ -35,7 +36,7 @@ export const claudeSession = withSessionCredentials(async (installation, options
      if (requests !== undefined) {
          child.onExit(requests.remove);
      }

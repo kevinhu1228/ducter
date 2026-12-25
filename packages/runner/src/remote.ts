@@ -112,6 +112,8 @@ interface RemoteInit {
   sessionId?: string;
   canSteer: boolean;
   canStop?: boolean;
+  /** D1151. */
+  canTune?: boolean;
   asks?: boolean;
   steps?: unknown;
   busy?: boolean;
@@ -191,6 +193,7 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
     },
     interrupt: () => call("interrupt", {}),
     // D521: a worker from D521 on says its session can stop one background job.
+    ...(init.canTune ? { tune: (to: { model?: string; effort?: string }) => call("tune", to) } : {}),
     ...(init.canStop ? { stopBackground: (id: string) => call("stopBackground", { id }) } : {}),
     async close() {
       off();
@@ -263,7 +266,7 @@ export function remoteHarness(link: WorkerLink): Required<Pick<HarnessPort, "sta
       spec = await shipSpec(link, spec);
       // The worker answers start before it sends the session's first frame, on one ordered
       // socket; the answer resolves in a microtask, so the listener is in place in time.
-      const r = await guard(link.call<{ sessionId?: string; canSteer: boolean; canStop?: boolean; asks?: boolean; steps?: unknown }>("start", { key, spec }, remoteStartMs(spec.openWaitMs)));
+      const r = await guard(link.call<{ sessionId?: string; canSteer: boolean; canStop?: boolean; canTune?: boolean; asks?: boolean; steps?: unknown }>("start", { key, spec }, remoteStartMs(spec.openWaitMs)));
       return remoteSession(link, key, r);
     },
     // D1100: the session is still there: from the number the Log got to, with no new process and no new turn.
