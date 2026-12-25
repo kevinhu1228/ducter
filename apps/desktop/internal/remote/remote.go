@@ -210,6 +210,8 @@ type PairInfo struct {
 	Role     string
 	Form     string
 	Computer string
+	// Replaces (D1139) is the credential this one takes the place of there.
+	Replaces string
 }
 
 // Pair trades a code for this app's device token (form "app", on this Mac).
@@ -241,7 +243,7 @@ func PairWith(ctx context.Context, base, code string, info PairInfo) (Saved, err
 		return Saved{URL: WSURL(base)}, nil
 	}
 	fields := map[string]string{"code": code, "name": info.Name, "platform": runtime.GOOS}
-	for k, v := range map[string]string{"role": info.Role, "form": info.Form, "computer": info.Computer} {
+	for k, v := range map[string]string{"role": info.Role, "form": info.Form, "computer": info.Computer, "replaces": info.Replaces} {
 		if v != "" {
 			fields[k] = v
 		}

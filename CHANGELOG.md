@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.281 - 2026-12-25
+
+<!-- whats-new
+zh: 一台电脑只有一张卡片，不再多出来；「移除」就在卡片底部
+en: One computer is one card again, and Remove is at the card's foot
+-->
+
+**Your devices, on the Mac, the web and the phone**
+- One Mac no longer shows up several times. The extra ones, left by its command line, go by themselves.
+- **Remove** is at the foot of every device's card, and it takes the whole computer.
+
+**Fixed**
+- The Mac app no longer connects its command line again when your Ducter is only slow or restarting.
+- The one-line install that lends a Mac to your Ducter stopped after installing, before it joined.
+
 ## 0.1.280 - 2026-12-25
 
 <!-- whats-new

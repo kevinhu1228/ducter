@@ -144,8 +144,8 @@ func TestCharacterSheet(t *testing.T) {
 			// The default card: who, how it is, what it carries, what it can do; nothing else.
 			has(tt, L.T("card.status.working", 2), L.T("chip.worker"), L.T("chip.computer"), "+ "+L.T("chip.web"),
 				L.T("card.via", L.T("card.via.app")+L.T("card.via.and")+L.T("card.via.cli")))
-			// D398: the one 断开 waits in the fold at the foot.
-			hasNot(tt, L.T("card.disconnect.device", "MacBook"))
+			// D1139: removing it is in sight, under the fold.
+			has(tt, L.T("card.disconnect.device", "MacBook"))
 			app.devState().card.sheet.fold = "dev:dev_mac"
 			tt.Frame()
 			tt.Frame()
@@ -272,8 +272,8 @@ func TestCharacterSheet(t *testing.T) {
 		app.devState().sel, app.devState().selClient = "", "ph1"
 		tt = sheetTester(app, 1280, 860, true)
 		has(tt, L.T("device.client.now"), L.T("card.via", L.T("card.via.safari")))
-		// D398: its 断开 waits in the fold; only itself, so no ⋯ of connections in there.
-		hasNot(tt, L.T("card.disconnect.device", "iPhone"))
+		// D1139: removing it is in sight; in the fold only itself, so no ⋯ of connections.
+		has(tt, L.T("card.disconnect.device", "iPhone"))
 		click(tt, spoken(L, L.T("reach.how"), L.T("card.via", L.T("card.via.safari"))))
 		has(tt, L.T("card.disconnect.device", "iPhone"))
 		hasNot(tt, L.T("card.via.more"))

@@ -131,7 +131,9 @@ install_mac() {
 
   say ""
   say "Ducter $VERSION is installed."
-  if [ "${DUCTER_NO_OPEN:-}" = 1 ]; then
+  if [ "$WORKER" = 1 ]; then
+    : # it joins next; opening the app here would set up a second Ducter
+  elif [ "${DUCTER_NO_OPEN:-}" = 1 ]; then
     say "Open it from $dir."
   else
     open "$dest" && say "Opening it now. It checks this Mac, then opens the conversation."

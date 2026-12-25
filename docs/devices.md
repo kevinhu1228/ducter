@@ -84,15 +84,16 @@ top to bottom like a character in a game:
   Everything is encrypted all the way except through a Cloudflare tunnel: Cloudflare opens the
   traffic at its edge, so the card says *Cloudflare can read it*. Below that, one quiet line such
   as *Connected via the app and command line*; the **⋯** beside it shows each connection with its
-  own **Disconnect**.
+  own **Remove**.
 - **Addresses that reach it:** folded at the foot of the card of the computer Ducter runs on, every address it has
   (your Tailscale network, your domain, your Cloudflare tunnel), each with **Reachable**,
   **Can't reach** or **Not checked yet**, and **In use** for the one this window uses. The Ducter
   apps on your phone and Mac know all of them and use the best one that works, so adding or
   removing one never means connecting your devices again. A web page stays on the address it was
   opened at.
-- **Disconnect this MacBook**, the one destructive action, at the very end of that fold. Ducter asks once and says what it means; to
-  bring the device back, connect it again with a new code.
+- **Remove MacBook**, at the very end of the card: the one destructive action. Ducter asks once and
+  says what it means. It takes the whole computer: its app window and command line are cut off too,
+  except the window you are using. To bring the device back, connect it again with a new code.
 
 Ducter's own version shows on the card only when there is an update; **Settings › About** lists
 every computer's version, with **Check now**.
@@ -103,7 +104,7 @@ the second one gets a *2* after its name; rename either.
 **One computer, one card.** When the Ducter app connects your Mac to a Ducter on a server, the
 `ducter` command line on that Mac connects too. It isn't a device of its own: the Mac's card says
 *Connected via the app and command line* (open **How it's connected**), and the **⋯** beside that
-line disconnects just the command line.
+line removes just the command line.
 
 ## Ducter's phone
 
