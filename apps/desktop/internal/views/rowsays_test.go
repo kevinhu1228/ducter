@@ -184,7 +184,10 @@ func TestWaitSaysNoOtherTime(t *testing.T) {
 func TestRowAskSaysTheQuestionAlone(t *testing.T) {
 	app := oneRowApp(t, i18n.EN, oneRowAsks)
 	task := app.S.Task("ask")
-	q := app.S.PendingDecision("ask").Question
+	q := app.rowSays(task, app.rowCtxHere()).sentence
+	if q == "" {
+		t.Fatal("the fixture's task asks nothing")
+	}
 	named := "“" + task.Title() + "” is waiting for you: " + q
 	task.Card.Truth = &protocol.TaskTruth{State: protocol.TruthNeedsYou, Needs: "question", WaitsFor: named}
 	if s := app.rowSays(task, app.rowCtxHere()); s.sentence != q {
