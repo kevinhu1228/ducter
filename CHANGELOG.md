@@ -19,6 +19,10 @@ en: Any computer you add can take tasks; a finished task ends by itself
 - Every computer that does tasks stands on the map in Your devices. A phone or browser away for long gives
   its spot up.
 
+**Memory**
+- Settings, Memory no longer says Claude Code isn't connected to Nowledge Mem when it is, with a Connect
+  that never finished.
+
 **Disk space**
 - Ducter now works out which of the repository copies its tasks made can go, and which hold work to save
   first. For now it only writes that in its log; nothing is removed yet.
