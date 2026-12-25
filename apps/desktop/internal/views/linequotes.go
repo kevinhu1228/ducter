@@ -74,7 +74,7 @@ func (a *App) openLineQuote(id string) *lineDraft {
 // quoteLines quotes the lines picked, their note open under them. The same
 // lines again open their own note; grow, with an open quote that has no note
 // yet, makes that one these lines.
-func (a *App) quoteLines(c *ui.Context, id string, l protocol.QuoteLines, code []string, grow bool) {
+func (a *App) quoteLines(c *ui.Context, id string, l protocol.QuoteLines, code []string, near *protocol.LineNear, grow bool) {
 	list := a.lines.by[id]
 	for _, q := range list {
 		if q.Lines == l {
@@ -83,7 +83,7 @@ func (a *App) quoteLines(c *ui.Context, id string, l protocol.QuoteLines, code [
 		}
 	}
 	if q := a.openLineQuote(id); grow && q != nil && strings.TrimSpace(q.Note) == "" && q.Lines.Path == l.Path {
-		q.Lines, q.Part, q.gone = l, protocol.LinePart(code), false
+		q.Lines, q.Part, q.Near, q.gone = l, protocol.LinePart(code), near, false
 		a.lines.focus = true
 		return
 	}
@@ -94,7 +94,7 @@ func (a *App) quoteLines(c *ui.Context, id string, l protocol.QuoteLines, code [
 		return
 	}
 	a.lines.next++
-	q := &lineDraft{LineQuote: protocol.LineQuote{ID: fmt.Sprintf("l%d-%d", a.Now().UnixMilli(), a.lines.next), Lines: l, Part: protocol.LinePart(code)}}
+	q := &lineDraft{LineQuote: protocol.LineQuote{ID: fmt.Sprintf("l%d-%d", a.Now().UnixMilli(), a.lines.next), Lines: l, Part: protocol.LinePart(code), Near: near}}
 	a.lines.open, a.lines.focus = q.ID, true
 	a.setLineQuotes(id, append(list, q))
 }
@@ -288,9 +288,9 @@ func (a *App) benchDiffLines(c *ui.Context, task *store.Task, b *benchTask, path
 		if r.Side == editor.DiffOld {
 			side = "old"
 		}
-		if l, code, ok := protocol.PickLines(rows, side, r.Start, r.End); ok {
+		if l, code, near, ok := protocol.PickLines(rows, side, r.Start, r.End); ok {
 			l.Path = path
-			a.quoteLines(c, task.ID, l, code, grow)
+			a.quoteLines(c, task.ID, l, code, near, grow)
 		}
 	}
 	a.lineNoteFocused = false

@@ -196,6 +196,7 @@ const NOT_CARRIED = new Set([
   "devices.db-shm",
   "devices.db-wal",
   "handsets.json",
+  "in-terminal.json",
   "kept-keys",
   "key-grants.json",
   "move-frozen.json",
@@ -544,7 +545,7 @@ export async function writeBundle(i: BundleWriteInput): Promise<BundleWriteResul
       redo: i.redo,
       stays: i.stays,
       notes: i.notes,
-      notCarried: ["browser-profiles when not the same system", "saved/key", "move-frozen.json", "kept-keys", "task-keys", "key-grants.json", "phone", "handsets.json", "own-phone.json", "bin", "browser", "checks", "doctor-data", "scratch", "tools", "updates", "web-look", "logs"],
+      notCarried: ["browser-profiles when not the same system", "saved/key", "move-frozen.json", "kept-keys", "task-keys", "key-grants.json", "phone", "handsets.json", "in-terminal.json", "own-phone.json", "bin", "browser", "checks", "doctor-data", "scratch", "tools", "updates", "web-look", "logs"],
     };
     const manifestBytes = Buffer.from(JSON.stringify(manifest), "utf8");
     const lenBuf = Buffer.alloc(4);

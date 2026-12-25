@@ -175,7 +175,9 @@ export function noteOf(text: string, raw: unknown): { say: NoteSay; name?: strin
   if (r.kind === "turn_ended" && r.outcome === "failed" && (r.failure === "quota" || r.failure === "rate_limited")) return undefined;
   const from = (re: RegExp) => re.exec(text)?.[1]?.trim() || undefined;
   // D1161: what was said while the person had it in their own terminal follows.
-  if (o("terminal")) return { say: "terminal" };
+  // from: how many of the turns said there aren't listed; bad: none of them could be read.
+  const term = o("terminal");
+  if (term) return { say: "terminal", ...(typeof term.left === "number" && term.left > 0 ? { from: term.left } : {}), ...(term.unread ? { bad: true } : {}) };
   // D299: a session the person ran outside Ducter: its earlier turns follow, said with the agent and the day it began.
   const out = o("outside");
   if (out) return { say: "earlier", ...(str(out.agent) ? { name: harnessName(String(out.agent)) } : {}), ...(str(out.at) ? { at: str(out.at) } : {}) };

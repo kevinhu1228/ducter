@@ -27,7 +27,7 @@ export interface TaskTerminal {
   state: TerminalState;
   /** When they took it. */
   at: string;
-  /** While Ducter closes its side: what that waits for, when it isn't a moment. */
+  /** What it waits for on its way there, when it isn't a moment; on its way back, "away": its computer can't be asked. */
   waits?: TerminalWaits;
   /** Once it is theirs: the line that opens it, in its folder. */
   command?: string;
@@ -39,7 +39,7 @@ export interface TaskTerminal {
 
 export type TerminalOp = "take" | "back";
 /** Why it couldn't, for the client's own words. */
-export type TerminalWhy = "agent" | "not_started" | "over" | "gone" | "away" | "old" | "failed";
+export type TerminalWhy = "agent" | "not_started" | "over" | "gone" | "away" | "old" | "open" | "failed";
 export interface TerminalAnswer {
   t: "task_terminal";
   taskId: string;
@@ -49,12 +49,15 @@ export interface TerminalAnswer {
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{3,127}$/;
 const sh = (s: string) => (/^[A-Za-z0-9_./~+@%:=-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
-const ps = (s: string) => `'${s.replaceAll("'", "''")}'`;
+/** PowerShell takes the curly ones for the straight one; doubled, each is itself. */
+const ps = (s: string) => `'${s.replace(/['\u2018-\u201B]/g, "$&$&")}'`;
+/** A terminal acts on these as they are pasted. */
+const CONTROL = /[\p{Cc}\u2028\u2029]/u;
 
 /** The one line that opens the session: its folder, its account when it isn't the person's usual one, the agent's own resume. */
 export function terminalCommand(o: { harness: string; sessionId: string; cwd: string; env?: Record<string, string>; windows?: boolean }): string | undefined {
   const resume = TERMINAL_RESUME[o.harness];
-  if (!resume || !ID.test(o.sessionId) || !o.cwd || /[\r\n]/.test(o.cwd)) return undefined;
+  if (!resume || !ID.test(o.sessionId) || !o.cwd || [o.cwd, ...Object.values(o.env ?? {})].some((s) => CONTROL.test(s))) return undefined;
   const env = Object.entries(o.env ?? {});
   if (o.windows) return [`cd ${ps(o.cwd)}`, ...env.map(([k, v]) => `$env:${k} = ${ps(v)}`), resume(o.sessionId)].join("; ");
   return `cd ${sh(o.cwd)} && ${env.map(([k, v]) => `${k}=${sh(v)} `).join("")}${resume(o.sessionId)}`;

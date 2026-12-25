@@ -68,3 +68,13 @@ test("a computer that doesn't answer holds the message a moment, never for good"
   expect(h.sent).toHaveLength(1);
   expect(splitLineQuotes(h.sent[0]!)[0]).toEqual({ lines: { path: "src/pay.ts", side: "new", from: 2, to: 2 }, note: "round this" });
 }, 15_000);
+
+test("a message whose lines are still being read holds the one after it", async () => {
+  const h = await home(async () => (await Bun.sleep(80), "a\nconst total = 1;"));
+  h.send({ text: "FIRST", clientId: "1", quotes: [quote()] });
+  h.send({ text: "SECOND", clientId: "2" });
+  h.send({ text: "SECOND", clientId: "2" });
+  await h.until(() => h.sent.length >= 2);
+  await Bun.sleep(20);
+  expect(h.sent.map((s) => s.slice(0, 6).trim())).toEqual(["FIRST", "SECOND"]);
+});

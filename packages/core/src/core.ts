@@ -3098,7 +3098,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const outsideReader = opts.localAgents ?? (process.env.NODE_ENV === "test" || process.env.DUCTER_OUTSIDE === "0" ? createLocalAgents({ home: join(dataDir, "no-outside"), env: {} }) : createLocalAgents(process.env.DUCTER_OUTSIDE_HOME ? { home: process.env.DUCTER_OUTSIDE_HOME, env: {} } : {}));
   // D298: the first words read the same records (D299's reader), or a scratch home's in tests.
   const firstReader = opts.firstWords?.home ? createLocalAgents({ home: opts.firstWords.home, env: opts.firstWords.env ?? {} }) : outsideReader;
-  const outside = createOutside({ reader: outsideReader, dataDir, log, tasks, ducterFolder: homeFolder, language: () => languageOf("", settings), looks: () => settings.localAgents(), computer: () => computers.homeName(), workers: () => workersRef, ...(opts.outsideLargeBytes ? { largeBytes: opts.outsideLargeBytes } : {}), ...(opts.outsideHome ? { home: opts.outsideHome } : {}) });
+  const outside = createOutside({ reader: outsideReader, dataDir, log, tasks, ducterFolder: homeFolder, language: () => languageOf("", settings), looks: () => settings.localAgents(), computer: () => computers.homeName(), workers: () => workersRef, taskOf: (id) => ((lent) => (lent ? { taskId: lent, lent: true } : ((t) => (t ? { taskId: t } : undefined))(runner?.taskOfSession?.(id))))(inTerminal.taskOf(id)), takeBack: (id, sure) => inTerminal.back(id, sure), ...(opts.outsideLargeBytes ? { largeBytes: opts.outsideLargeBytes } : {}), ...(opts.outsideHome ? { home: opts.outsideHome } : {}) });
   // D809: 交给 Ducter / Hand it to Ducter: conversations handed over here (`ducter take` on the
   // home) and on each computer for tasks, carried on once each closes where it runs.
   const handovers = (handoversRef = createHandovers({ dataDir, log, reader: outsideReader, outside: () => outside, runner: () => runner, persona: () => persona.id, workers: () => workersRef, homeName: () => computers.homeName(), language: () => langNow(), now: () => clock.now(), onChange: () => onHandChanged() }));
@@ -3653,7 +3653,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       openPrs: (id) => work.owned.of(id),
       // D1092: a task in a pinned group is held as a pinned task is.
       // D1099: and so is one the person is still in.
-      mark: (id) => (going.is(id) || inTerminal.of(id) || pinHolds(sidebar.view().pins, id, taskGroups.of(id)?.id) ? { starred: true } : ((c) => (c ? marks.get(c.persona, id) : undefined))(tasks.get(id))),
+      mark: (id) => (going.is(id) || inTerminal.lent(id) || pinHolds(sidebar.view().pins, id, taskGroups.of(id)?.id) ? { starred: true } : ((c) => (c ? marks.get(c.persona, id) : undefined))(tasks.get(id))),
     });
   if (opts.gists?.ask) gists.setAsk(opts.gists.ask);
   if (opts.keeps?.endAsk) keeps.setEndAsk(opts.keeps.endAsk);

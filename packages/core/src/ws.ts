@@ -834,6 +834,8 @@ export function createWsHandler(deps: WsDeps) {
   const cloneSeen = new Map<string, Promise<Omit<Extract<ServerFrame, { t: "project_clone_result" }>, "t" | "clientId" | "device">>>();
   // task_send ids being delivered right now (the runner logs them after it awaits the session).
   const taskSending = new Map<string, Promise<Delivery>>();
+  /** D1160: a message whose quotes or references are still being looked at holds the task's later ones: said in the order sent. */
+  const taskQueue = new Map<string, Promise<unknown>>();
   /** The task_event a task_send with this clientId already logged, if any (recent window). */
   const loggedTaskSend = (taskId: string, clientId: string) =>
     log
@@ -1120,7 +1122,7 @@ export function createWsHandler(deps: WsDeps) {
         const shownId = ws.data.partner ?? core.persona.id;
         const shownName = ws.data.partner ? (deps.partners?.nameOf(ws.data.partner) ?? core.persona.name) : core.persona.name;
         ws.data.buf.length = 0; // a hello again (a switch, D309): what was queued was for the other conversation
-        send(ws, { t: "welcome", persona: shownId, personaName: shownName, headSeq: log.head(), ...(machine ? { machine } : {}), version: DUCTER_VERSION, ping: true, ...(deps.home ? { fp: deps.home.fp } : {}) });
+        send(ws, { t: "welcome", persona: shownId, personaName: shownName, headSeq: log.head(), ...(machine ? { machine } : {}), version: DUCTER_VERSION, ping: true, can: ["terminal", "line_quotes"], ...(deps.home ? { fp: deps.home.fp } : {}) });
         if (deps.partners?.on()) send(ws, partnersFrame(ws));
         // D293: the ways to reach the home, so a device can follow it to another one.
         if (deps.home) send(ws, deps.home.ways());
@@ -1476,16 +1478,29 @@ export function createWsHandler(deps: WsDeps) {
         const mode = f.mode === "queue" || f.mode === "steer" ? f.mode : undefined;
         // D534: what the words refer to with @, resolved (a task's report and changes), read by the task after the words.
         const wanted = liveRefs(f.text ?? "", cleanRefs(f.refs));
-        const held = wanted.length && deps.mentions ? await deps.mentions.resolve(wanted, { forTask: f.taskId }).catch(() => []) : [];
-        const said = (withRefs(f.text ?? "", held) + (points.length ? `\n\n${pagePointFence(points)}` : "")).trim();
-        const deliver = async () => {
+        const words = (held: Awaited<ReturnType<NonNullable<typeof deps.mentions>["resolve"]>>, places?: Awaited<ReturnType<typeof placeQuotes>>) => {
+          const said = (withRefs(f.text ?? "", held) + (points.length ? `\n\n${pagePointFence(points)}` : "")).trim();
+          return lineQuotes.length ? `${said}\n\n${lineQuotesFence(lineQuotes, places, points.length + 1)}`.trim() : said;
+        };
+        const say = (text: string) => r.send(f.taskId, text, mode, "user", f.clientId, media.length ? media : undefined);
+        const before = taskQueue.get(f.taskId);
+        let delivering: Promise<Delivery>;
+        if (!before && !wanted.length && !lineQuotes.length) delivering = say(words([])).then((x) => x.delivered);
+        else {
           // The files may have moved on since the person looked: each place is read again as it goes,
           // never for long (a computer that doesn't answer leaves the numbers as the person saw them).
-          const places = lineQuotes.length ? await soon(placeQuotes(lineQuotes, (q) => wbAnswer(f.taskId, q)), LINE_PLACE_MS) : undefined;
-          const words = lineQuotes.length ? `${said}\n\n${lineQuotesFence(lineQuotes, places, points.length + 1)}`.trim() : said;
-          return (await r.send(f.taskId, words, mode, "user", f.clientId, media.length ? media : undefined)).delivered;
-        };
-        const delivering = deliver();
+          const looked = Promise.all([
+            wanted.length && deps.mentions ? deps.mentions.resolve(wanted, { forTask: f.taskId }).catch(() => []) : [],
+            lineQuotes.length ? soon(placeQuotes(lineQuotes, (q) => wbAnswer(f.taskId, q)), LINE_PLACE_MS) : undefined,
+            before,
+          ]);
+          // The next one waits until this one is handed over, not until it is answered.
+          const handed = looked.then(([held, places]) => ({ sent: say(words(held, places)) }));
+          const turn = handed.then((x) => void x.sent.catch(() => {}), () => {});
+          taskQueue.set(f.taskId, turn);
+          void turn.then(() => taskQueue.get(f.taskId) === turn && taskQueue.delete(f.taskId));
+          delivering = handed.then((x) => x.sent).then((x) => x.delivered);
+        }
         if (key) taskSending.set(key, delivering);
         try {
           send(ws, { t: "sent", taskId: f.taskId, delivered: await delivering, ...(f.clientId ? { clientId: f.clientId } : {}) });

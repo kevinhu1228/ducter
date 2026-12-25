@@ -3,7 +3,7 @@
 // place where its words go says so instead: asked first, then the line that opens it there, then the
 // one way back. The Mac's views/interminal.go.
 import { useState } from "preact/hooks";
-import { harnessName, terminalOffered } from "@ducter/protocol";
+import { harnessName, terminalOffered, type TaskTerminal } from "@ducter/protocol";
 import { A } from "./app.ts";
 import { copy } from "./conv-copy.ts";
 import { Btn } from "./controls.tsx";
@@ -17,6 +17,13 @@ export const canTerminal = (x: Task): boolean => !!x.card && !x.card.terminal &&
 
 /** Where its words would go says this instead. */
 export const terminalShown = (x: Task): boolean => !!x.card?.terminal || (A.terminalAsk === x.id && canTerminal(x));
+
+/** What the place says of where it stands: its title, a line under it, and the one way on that is always there while it comes back. */
+export function barSays(x: TaskTerminal): { title: string; note?: string; sure?: true } {
+  if (x.state === "closing") return { title: "term.closing", note: x.waits && x.waits !== "turn" ? `term.closing.${x.waits}` : "term.closing.note" };
+  if (x.state === "yours") return { title: "term.state" };
+  return { title: x.unsure && !x.waits ? "term.returning.unsure" : "term.returning", ...(x.waits === "away" ? { note: "term.returning.away" } : {}), sure: true };
+}
 
 export function TerminalBar({ task }: { task: Task }) {
   const [copied, setCopied] = useState<"" | "yes" | "no">("");
@@ -45,11 +52,11 @@ export function TerminalBar({ task }: { task: Task }) {
     setCopied(ok ? "yes" : "no");
     if (ok) setTimeout(() => setCopied(""), 1600);
   };
-  const returning = x.state === "returning";
+  const says = barSays(x);
   return (
     <section class="term-bar" aria-label={t("term.state")} aria-live="polite">
-      <b>{x.state === "closing" ? t("term.closing") : returning ? t(x.unsure ? "term.returning.unsure" : "term.returning", agent) : t("term.state")}</b>
-      {x.state === "closing" && <p>{t(x.waits && x.waits !== "turn" ? `term.closing.${x.waits}` : "term.closing.note")}</p>}
+      <b>{t(says.title, agent)}</b>
+      {says.note && <p>{t(says.note)}</p>}
       {x.state === "yours" && x.command && (
         <>
           <p>{t("term.run", computerName(task.card?.place.device))}</p>
@@ -62,8 +69,8 @@ export function TerminalBar({ task }: { task: Task }) {
       <div class="term-acts">
         {x.state === "closing" ? (
           <Btn kind="secondary" size="sm" label={t("term.no")} busy={!!asked} onClick={() => act()} />
-        ) : returning ? (
-          x.unsure && <Btn kind="secondary" size="sm" label={t("term.sure")} busy={!!asked} onClick={() => act(true)} />
+        ) : says.sure ? (
+          <Btn kind="secondary" size="sm" label={t("term.sure")} busy={!!asked} onClick={() => act(true)} />
         ) : (
           <>
             <Btn kind="secondary" size="sm" label={t("term.back")} busy={!!asked} onClick={() => act()} />

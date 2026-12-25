@@ -30,6 +30,22 @@ type LineQuote struct {
 	Lines QuoteLines `json:"lines"`
 	Part  string     `json:"part"`
 	Note  string     `json:"note,omitempty"`
+	// Near is the line right before and right after them, as shown.
+	Near *LineNear `json:"near,omitempty"`
+}
+
+// LineNear is a quote's neighbours; nil where there is none (a gap, the file's edge).
+type LineNear struct {
+	Before *string `json:"before,omitempty"`
+	After  *string `json:"after,omitempty"`
+}
+
+// nearMax is how much of a neighbour is kept (NEAR_MAX).
+const nearMax = 200
+
+func nearPart(s string) string {
+	r := []rune(strings.TrimSuffix(s, "\r"))
+	return string(r[:min(len(r), nearMax)])
 }
 
 // PatchLine is one line of a unified diff with both numbers (0: not on that side).
@@ -80,7 +96,9 @@ func PatchLines(patch string) []PatchLine {
 // PickLines is the lines first..last of one side's text as the diff holds
 // it (counted from 0 over that side's lines shown), kept within the hunk of
 // the first; ok is false where there are none.
-func PickLines(rows []PatchLine, side string, first, last int) (l QuoteLines, code []string, ok bool) {
+func PickLines(rows []PatchLine, side string, first, last int) (l QuoteLines, code []string, near *LineNear, ok bool) {
+	near = &LineNear{}
+	var before *string
 	i, gap := -1, false
 	for _, r := range rows {
 		n := r.B
@@ -88,26 +106,35 @@ func PickLines(rows []PatchLine, side string, first, last int) (l QuoteLines, co
 			n = r.A
 		}
 		if r.K == "hunk" {
-			gap = ok
+			gap, before = ok, nil
 			continue
 		}
 		if n == 0 {
 			continue
 		}
-		i++
-		if i < first || i > last {
-			continue
-		}
 		if gap {
 			break
 		}
+		i++
+		text := nearPart(r.Text)
+		if i > last {
+			if ok {
+				near.After = &text
+			}
+			break
+		}
+		if i < first {
+			before = &text
+			continue
+		}
 		if !ok {
 			l, ok = QuoteLines{Side: side, From: n}, true
+			near.Before = before
 		}
 		l.To = n
 		code = append(code, r.Text)
 	}
-	return l, code, ok
+	return l, code, near, ok
 }
 
 // SideIndex is where line n of a side stands among that side's lines shown, or -1.
@@ -174,20 +201,31 @@ func PlaceLines(q LineQuote, have map[int]string) (state string, from, to int) {
 		}
 		return true
 	}
-	if same(q.Lines.From) {
-		return "here", q.Lines.From, q.Lines.To
+	span := q.Lines.To - q.Lines.From
+	beside := func(n int, w *string) bool {
+		l, ok := have[n]
+		return w == nil || !ok || nearPart(l) == *w
 	}
-	if letters < 3 {
-		return "changed", 0, 0
+	near := q.Near
+	if near == nil {
+		near = &LineNear{}
 	}
-	at, n := 0, 0
+	at, n, all, here := 0, 0, 0, false
 	for k := range have {
-		if same(k) {
+		if !same(k) {
+			continue
+		}
+		all++
+		if beside(k-1, near.Before) && beside(k+span+1, near.After) {
+			here = here || k == q.Lines.From
 			at = k
 			n++
 		}
 	}
-	if n != 1 {
+	if here && (q.Near != nil || all == 1) {
+		return "here", q.Lines.From, q.Lines.To
+	}
+	if letters < 3 || n != 1 || at == q.Lines.From {
 		return "changed", 0, 0
 	}
 	return "moved", at, at + q.Lines.To - q.Lines.From

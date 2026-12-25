@@ -175,6 +175,13 @@ describe("ducter move --plan", () => {
     expect(p.follow.find((f) => f.id === "web")!.what).toBe("Web pages (2)");
   });
 
+  test("a task in the person's terminal: said to take it back first, and who has it stays on this computer", () => {
+    writeFileSync(join(dataDir, "in-terminal.json"), JSON.stringify({ version: 1, tasks: { t2: { state: "yours" } } }));
+    const it = plan().stays.find((x) => x.id === "in-terminal");
+    expect(it?.what).toBe("Tasks you have open in your terminal (1)");
+    expect(it?.detail).toStartWith("take them back first");
+  });
+
   test("work under way: a repo pushes its branch, place-less carries, a folder stays, a worker's keeps going", () => {
     const p = plan({ to: "hel" });
     expect(p.work.map((w) => [w.title, w.then])).toEqual([

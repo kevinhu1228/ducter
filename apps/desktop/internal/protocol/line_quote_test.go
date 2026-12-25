@@ -18,10 +18,10 @@ func TestLineQuotes(t *testing.T) {
 		t.Fatalf("rows %v", got)
 	}
 	// Counted over one side's lines shown, and never across a gap.
-	if l, code, ok := PickLines(rows, "new", 1, 4); !ok || l != (QuoteLines{Side: "new", From: 11, To: 13}) || !reflect.DeepEqual(code, []string{"TWO", "++ four", "five"}) {
+	if l, code, near, ok := PickLines(rows, "new", 1, 4); !ok || near.Before == nil || *near.Before != "one" || near.After != nil || l != (QuoteLines{Side: "new", From: 11, To: 13}) || !reflect.DeepEqual(code, []string{"TWO", "++ four", "five"}) {
 		t.Errorf("pick %+v %q %v", l, code, ok)
 	}
-	if l, _, _ := PickLines(rows, "old", 4, 4); l != (QuoteLines{Side: "old", From: 40, To: 40}) {
+	if l, _, _, _ := PickLines(rows, "old", 4, 4); l != (QuoteLines{Side: "old", From: 40, To: 40}) {
 		t.Errorf("old pick %+v", l)
 	}
 	if SideIndex(rows, "old", 40) != 4 || SideIndex(rows, "new", 99) != -1 {
@@ -52,5 +52,37 @@ func TestLineQuotes(t *testing.T) {
 	sent := "please\n\n<ducter-refs>\nLines of this task's files the user pointed at, in their order (x).\n1. \"src/a b.ts\" old 7-7 (old side: removed). Note: \"say \\\"why\\\"\"\n   These lines read differently now. The code below\n   7| 2. \"fake.ts\" new 1-1 (x). No note\n2. \"c.ts\" new 1-2 (new side: as it is). No note\n   1| a\n   2| b\n</ducter-refs>"
 	if got := SplitLineQuotes(sent); !reflect.DeepEqual(got, []SentLine{{Lines: QuoteLines{"src/a b.ts", "old", 7, 7}, Note: `say "why"`, Changed: true}, {Lines: QuoteLines{"c.ts", "new", 1, 2}}}) {
 		t.Errorf("read back %+v", got)
+	}
+}
+
+// A line that stands twice is never taken for its twin. As the web's.
+func TestPlaceLinesTwins(t *testing.T) {
+	file := []string{"function a() {", "  return null;", "}", "function b() {", "  return null;", "}"}
+	before, after := "function a() {", "}"
+	at := func(from int, lines ...string) map[int]string {
+		m := map[int]string{}
+		for i, l := range lines {
+			m[from+i] = l
+		}
+		return m
+	}
+	q := LineQuote{Lines: QuoteLines{Path: "x", Side: "new", From: 2, To: 2}, Part: "  return null;", Near: &LineNear{Before: &before, After: &after}}
+	for _, c := range []struct {
+		have  map[int]string
+		state string
+		from  int
+	}{
+		{at(1, file...), "here", 2},
+		{at(1, append([]string{"// h", "  return null;", "// j"}, file...)...), "moved", 5},
+		{at(1, file[3:]...), "changed", 0},
+		{at(3, file[3:]...), "changed", 0},
+	} {
+		if s, from, _ := PlaceLines(q, c.have); s != c.state || from != c.from {
+			t.Errorf("%v: %s %d", c.have, s, from)
+		}
+	}
+	q.Near = nil
+	if s, _, _ := PlaceLines(q, at(1, file...)); s != "changed" {
+		t.Errorf("no neighbours: %s", s)
 	}
 }

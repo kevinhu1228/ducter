@@ -108,6 +108,23 @@ func TestContinueInYourTerminal(t *testing.T) {
 	if r, _ := lastSent[protocol.TerminalReq](*sent); !r.Sure {
 		t.Error("said closed, but not sent so")
 	}
+	// Its computer can't be asked: said, and the person's word still brings it back.
+	set(func(cd *protocol.TaskCard) {
+		cd.Harness, cd.Terminal = "claude-code", &protocol.TaskTerminal{State: "returning", Command: lentLine, Waits: "away"}
+	})
+	if !hasText(tt, L.T("term.returning.away")) || !hasText(tt, L.T("term.sure")) {
+		t.Errorf("away: %q", texts(tt))
+	}
+	// A home too old for it: said, and nothing asked of it.
+	set(func(cd *protocol.TaskCard) { cd.Terminal = nil })
+	app.homeCan, app.homeSaid, *sent = nil, true, nil
+	app.takeTerminal(app.S.Task("t_tea"))
+	app.quoteLines(nil, "t_tea", protocol.QuoteLines{Path: "a.ts", Side: "new", From: 1, To: 1}, []string{"one"}, nil, false)
+	if app.SendToTask("t_tea", "look") || len(*sent) != 0 || len(app.lineQuotesOf("t_tea")) != 1 || app.S.Task("t_tea").Card.Terminal != nil {
+		t.Errorf("an older home was asked: %+v", *sent)
+	}
+	app.setLineQuotes("t_tea", nil)
+	app.homeCan = []string{"terminal", "line_quotes"}
 	// Refused: the composer is back, and it says why.
 	set(func(cd *protocol.TaskCard) { cd.Terminal = nil })
 	app.takeTerminal(app.S.Task("t_tea"))
@@ -206,9 +223,9 @@ func TestInTerminalShots(t *testing.T) {
 		tt.Frame()
 		shot("ask")
 		app.terminalAsk = ""
-		for _, st := range []string{"closing", "yours", "returning"} {
+		for _, st := range []string{"closing", "yours", "returning", "away"} {
 			set(func(cd *protocol.TaskCard) {
-				cd.Terminal = &protocol.TaskTerminal{State: st, Waits: map[string]string{"closing": "background"}[st], Command: lentLine, Held: map[string]int{"yours": 1}[st]}
+				cd.Terminal = &protocol.TaskTerminal{State: map[string]string{"away": "returning"}[st] + map[bool]string{true: st}[st != "away"], Waits: map[string]string{"closing": "background", "away": "away"}[st], Command: lentLine, Held: map[string]int{"yours": 1}[st]}
 			})
 			shot(st)
 		}

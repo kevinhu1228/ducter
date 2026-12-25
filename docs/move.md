@@ -50,7 +50,8 @@ The plan comes in your language (`DUCTER_LOCALE=zh` or `en` picks one) and has s
 - **Work under way:** what happens to each task that's running. A task on another computer
   keeps going. A task with no folder pauses after its current step and carries on there. A task
   in a repository pushes its branch first. A task in a folder on this computer carries on here.
-- **Stays on this computer:** the code in your repositories, and what only a Mac can do (your
+- **Stays on this computer:** the code in your repositories, tasks you have open in your own
+  terminal (take them back first, or the new computer goes on without what you said there), and what only a Mac can do (your
   Chrome, your Mac apps, and on Apple silicon Ducter's own phone). After the move this computer can keep doing tasks
   for your Ducter, so those keep working.
 - **Worth knowing:** tasks under way, devices that haven't connected for a month, how much free

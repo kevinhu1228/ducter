@@ -13,7 +13,7 @@ import { onDidFrame, openDid } from "./did.tsx";
 import { onUsageFrame } from "./usage-week.tsx";
 import { say } from "./set-grid.tsx";
 import type { AgentModels, AgentReason, MemPluginReason, BrainNow, BrainOption, Brain, BridgeView, HarnessId, Candidate, ModelChoice, ClientFrame, Place, PlaceChoice, ConnectionReason, ConnectionView, DeviceHarness, DeviceView, DucterFolderView, GhInstallPlan, GitLoginState, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemView, OoDetect, Reach, KindDefault, RuleView, ServerFrame, StandingView, ConnNever, Settings, StandInKindView, StandInPrepared, SettingsPatch, UpdateAllView, UpdateReason } from "@ducter/protocol";
-import { APP_POINTS_MAX, MEDIA_LIMITS, QUOTES_MAX, TUWA_MCP, WATCH_LIVE, liveRefs, type MediaRef, type FileOpenError, type LinePlace, linePart, type QuoteLines, type QuoteWant } from "@ducter/protocol";
+import { APP_POINTS_MAX, MEDIA_LIMITS, QUOTES_MAX, TUWA_MCP, WATCH_LIVE, liveRefs, type MediaRef, type FileOpenError, type LineNear, type LinePlace, linePart, type QuoteLines, type QuoteWant } from "@ducter/protocol";
 import { PINS_MAX, type PinView } from "@ducter/protocol/src/pins.ts";
 import { keepLocal, noteFlights, prepare, tooBigWords, upload, type Pic, type ViewerState } from "./media-up.ts";
 import { picturesIn } from "./media-keys.ts";
@@ -1484,6 +1484,7 @@ class AppState {
       this.memBusy = undefined; // D652: the socket that was waiting for Mem is gone; a fresh page asks again
       // D532: the home answered this device: pin its key if pairing didn't, and end an old home's run of 401s.
       if (f.fp) pinFp(f.fp);
+      this.homeCan = f.can ?? [];
       heard(this.linkMemo);
       this.onLinkHeard?.();
       if (typeof f.version === "string" && f.version !== DUCTER_VERSION) this.staleFor = f.version;
@@ -4834,15 +4835,15 @@ class AppState {
    * Quotes the lines picked, their note open under them. The same lines again open their own note;
    * `extend` (a drag, Shift, a second tap) with an open quote still without a note grows that one.
    */
-  quoteLines(taskId: string, lines: QuoteLines, code: string[], extend = false) {
+  quoteLines(taskId: string, lines: QuoteLines, code: string[], extend = false, near?: LineNear) {
     const list = this.lineQuotes.get(taskId) ?? [];
     const same = list.find((q) => q.lines.path === lines.path && q.lines.side === lines.side && q.lines.from === lines.from && q.lines.to === lines.to);
     const open = extend ? list.find((q) => q.id === this.lineNote && !q.note?.trim() && q.lines.path === lines.path) : undefined;
     if (same) this.lineNote = same.id;
-    else if (open) (open.lines = lines), (open.part = linePart(code)), delete open.gone, this.setLineQuotes(taskId, list);
+    else if (open) (open.lines = lines), (open.part = linePart(code)), (open.near = near), delete open.gone, this.setLineQuotes(taskId, list);
     else if (list.length >= QUOTES_MAX) return this.toast(this.L.t("quote.max"));
     else {
-      const q: LineDraft = { id: `l${Date.now().toString(36)}${++this.nextClient}`, lines, part: linePart(code) };
+      const q: LineDraft = { id: `l${Date.now().toString(36)}${++this.nextClient}`, lines, part: linePart(code), ...(near ? { near } : {}) };
       this.lineNote = q.id;
       this.setLineQuotes(taskId, [...list, q]);
       haptic("light");
@@ -4884,6 +4885,7 @@ class AppState {
     const points = this.previewPoints.get(id) ?? [];
     const quotes = (this.lineQuotes.get(id) ?? []).map(({ gone: _, ...q }) => ({ ...q, note: q.note?.trim() || undefined }));
     if (!text && !pics.length && !points.length && !quotes.length) return false;
+    if (quotes.length && this.homeTooOld("line_quotes")) return false; // they stay in the composer
     if (text && !force && looksSecret(text)) {
       this.held = { taskId: id, text };
       this.changed();
@@ -5219,6 +5221,14 @@ class AppState {
 
   /** D602: the task whose 结束任务 asks in place (its one line under the head), or none. */
   ending?: string;
+  /** What this home can do that an older one can't (welcome.can); undefined until one has answered. */
+  homeCan?: readonly string[];
+  /** An older home would drop it without a word: said instead. */
+  private homeTooOld(what: "terminal" | "line_quotes"): boolean {
+    if (!this.homeCan || this.homeCan.includes(what)) return false;
+    this.toast(this.L.t("home.old"));
+    return true;
+  }
   /** D1161: the task whose 在你的终端里接着做 / Continue in your terminal is asked where its words go. */
   terminalAsk?: string;
   askTerminal(id: string) {
@@ -5227,6 +5237,7 @@ class AppState {
   }
   takeTerminal(id: string) {
     this.terminalAsk = undefined;
+    if (this.homeTooOld("terminal")) return this.changed();
     const card = this.S.tasks.get(id)?.card;
     if (card) card.terminal = { state: "closing", at: new Date().toISOString() }; // at once; the home's card settles it
     this.send({ t: "task_terminal", taskId: id, op: "take" });

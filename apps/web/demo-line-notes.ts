@@ -74,6 +74,7 @@ runner.send = async (_taskId, text, _mode, _from, clientId) => {
 };
 // D1161: its own side closes at once, unless something it started still runs (POST /busy).
 let busy = false;
+runner.sessionOf = () => ({ harness: "claude-code", id: SESSION, cwd: repo, device: "local" });
 runner.letGo = async () => (busy ? { ok: false, why: "background" } : { ok: true });
 runner.workbench = async (_taskId: string, req: WbRequest) => wbOp({ taskId: "t_pay", cwd: repo, place, dataDir: process.env.DUCTER_DATA_DIR ?? "/nonexistent" }, req);
 core.setRunner(runner);

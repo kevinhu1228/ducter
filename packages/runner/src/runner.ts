@@ -244,6 +244,8 @@ class LentError extends Error {
     super(LENT);
   }
 }
+/** The longest a session waits for the one before it to close. */
+const CLOSE_WAITS_MS = 60_000;
 /** codex-cli 0.180: "thread … already has an active writer". */
 const WRITTEN_ELSEWHERE = /already has an active writer/i;
 const HELD_TRIES = 5;
@@ -910,9 +912,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const att = currentAttention(t);
     setState(t, att === "working" || att === "queued" ? "blocked" : att, "parked");
   }
+  /** Which computer a session, or its close, is on: a task that moved away waits for nothing on the one it left. */
+  const onWhich = new WeakMap<object, string>();
+  const standsOn = (t: TaskRt) => t.ops.device?.id ?? "local";
+  const besides = <T extends object>(t: TaskRt, xs: Set<T> | undefined): T[] => [...(xs ?? [])].filter((x) => (onWhich.get(x) ?? standsOn(t)) === standsOn(t));
   /** Its close, watched to its end. */
   function shutting(t: TaskRt, closed: Promise<unknown>, then?: () => Promise<void>) {
     const p: Promise<void> = closed.catch(() => {}).then(then).catch(() => {}).finally(() => t.shutting!.delete(p));
+    onWhich.set(p, standsOn(t));
     (t.shutting ??= new Set()).add(p);
   }
   /** One whose computer didn't say it ended may still be there. */
@@ -920,6 +927,25 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (!s.shut || (await s.shut().catch(() => false))) return true;
     (t.unshut ??= new Set()).add(s);
     return false;
+  }
+  /** Every session it had is closed, on its computer: waited for, and asked again where the answer never came. */
+  async function allShut(t: TaskRt): Promise<boolean> {
+    for (let p = besides(t, t.shutting); p.length; p = besides(t, t.shutting)) await Promise.all(p);
+    for (const x of besides(t, t.unshut)) {
+      if (!(await x.shut!().catch(() => false))) return false;
+      t.unshut!.delete(x);
+      if (x.linkKey) links?.drop(t.id, x.linkKey);
+    }
+    return true;
+  }
+  /** No session of a task opens beside its last one, which takes its agent up to ten seconds to close. */
+  async function lastClosed(t: TaskRt) {
+    if (!besides(t, t.shutting).length && !besides(t, t.unshut).length) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const shut = await Promise.race([allShut(t), new Promise<undefined>((r) => (timer = setTimeout(() => r(undefined), CLOSE_WAITS_MS)))]);
+    clearTimeout(timer);
+    if (shut === undefined) throw new Error("its last session is still closing");
+    if (!shut) throw new DeviceOfflineError(t.ops.device?.name ?? "its computer");
   }
   const underWay = (p: Promise<unknown> | undefined) => !!p && Bun.peek.status(p) === "pending";
   async function letGoNow(t: TaskRt): Promise<Awaited<ReturnType<NonNullable<Runner["letGo"]>>>> {
@@ -950,14 +976,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.session = undefined;
       takeBack(t); // what it never showed it read is said when it is back
       stayLent(t);
-      await s.close().catch(() => {});
+      const closed = s.close();
+      shutting(t, closed); // from this moment: whatever opens it next waits for it
+      await closed.catch(() => {});
     }
-    while (t.shutting?.size) await Promise.all(t.shutting);
-    for (const x of t.unshut ?? []) {
-      if (!(await x.shut!().catch(() => false))) return waits("away");
-      t.unshut!.delete(x);
-      if (x.linkKey) links?.drop(t.id, x.linkKey);
-    }
+    if (!(await allShut(t))) return waits("away");
     return t.session || t.starting ? waits("turn") : { ok: true };
   }
 
@@ -2114,13 +2137,22 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       const own = core.mcp.configFor({ taskId: t.id, gen: t.gen });
       spec = { ...spec, mcp: spec.mcp.map((m) => (m.name === plain.name && "url" in m && m.url === plain.url ? own : m)) };
     }
-    const go = () => {
-      if (lent(t)) throw new LentError(); // asked for while this one was made ready
+    const go = async () => {
       t.starting = (t.starting ?? 0) + 1;
-      const opening = harnessFor(t).start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
+      let opening: Promise<HarnessSession>;
+      try {
+        await lastClosed(t);
+        if (disposed) throw new Error("Ducter is stopping");
+        if (t.dropped) throw new Error("this task was dropped");
+        if (lent(t)) throw new LentError(); // asked for while this one was made ready
+        opening = harnessFor(t).start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
+      } catch (err) {
+        t.starting--;
+        throw err;
+      }
       const over = () => void t.starting!--;
       opening.then(over, over);
-      return orLeft(t, opening, (s) => shutting(t, s.close(), async () => void (await isShut(t, s))));
+      return orLeft(t, opening, (s) => onWhich.set(s, standsOn(t)) && shutting(t, s.close(), async () => void (await isShut(t, s))));
     };
     let session: HarnessSession;
     if (disposed) throw new Error("Ducter is stopping"); // the next home opens it
@@ -2223,6 +2255,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
   function hold(t: TaskRt, session: HarnessSession) {
     const key = session.linkKey;
     const close = session.close.bind(session);
+    onWhich.set(session, standsOn(t));
     session.close = () => {
       const row = key ? links?.get(t.id) : undefined;
       if (key) links?.drop(t.id, key);
@@ -4994,6 +5027,12 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       if (merged && !waits && !t.session) return (t.archiveWhenQuiet = undefined), void archiveAfterMerge(t, merged);
       void drain(t);
     },
+    sessionOf(taskId) {
+      const t = tasks.get(taskId);
+      if (!t?.sessionId || !t.spec.cwd) return undefined;
+      return { harness: t.spec.harness, id: t.sessionId, cwd: t.spec.cwd, ...((t.spec.account ?? 1) > 1 ? { account: t.spec.account } : {}), device: t.ops.device?.id ?? "local" };
+    },
+    taskOfSession: (id) => [...tasks.values()].find((t) => t.sessionId === id || Object.values(t.past ?? {}).includes(id))?.id,
     waiting: (taskId) => ((t) => (t ? t.owed.length + t.held.length : 0))(tasks.get(taskId)),
 
     // D395: a task that couldn't start (no session yet) starts in another place: another

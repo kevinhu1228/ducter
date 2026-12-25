@@ -10,6 +10,8 @@ import type { HarnessEvent, HarnessPort, HarnessSession, SessionSpec } from "@du
 import { createRunner } from "../../runner/src/index.ts";
 import { startCore } from "../src/core.ts";
 import { createInTerminal, sessionLook } from "../src/in-terminal.ts";
+import { ptr } from "bun:ffi";
+import { codexHolds } from "../src/local-agents/codex-lock.ts";
 import { createLocalAgents } from "../src/local-agents/index.ts";
 import { writeSession } from "./fixtures-agents.ts";
 import { tempDir } from "./helpers.ts";
@@ -95,6 +97,7 @@ async function boot(o: { park?: number } = {}) {
   const home = join(dir, "home");
   const folder = join(home, "it's mine");
   mkdirSync(folder, { recursive: true });
+  mkdirSync(join(home, ".claude", "sessions"), { recursive: true });
   const live = new Set<number>();
   const reader = createLocalAgents({ home, env: {}, alive: (p) => live.has(p) });
   const core = startCore({ dataDir: join(dir, "data"), port: 0, batchMs: 5, localAgents: reader, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [], kind: async () => "laptop" as const } });
@@ -227,11 +230,14 @@ test("a restart keeps who has it; cancelling the task shows nothing of it and ke
   stops.push(t.cleanup);
   const cards: Record<string, never> = {};
   const card = (id: string, x = {}) => (cards[id] = { taskId: id, persona: "p", harness: "codex", attention: "done", residency: "parked", place: { kind: "none", device: "d2" }, ...x } as never);
-  const events: unknown[] = [{ kind: "task_event", body: { taskId: "a", role: "system", raw: { sessionId: "0199aaaa-bbbb", harness: "codex", cwd: "/w/a", device: "d2" } } }];
+  // Whoever runs the task says which session it is on; the Log here says another one, on another computer.
+  const events: unknown[] = [{ kind: "task_event", body: { taskId: "a", role: "system", raw: { sessionId: "0199old", harness: "codex", cwd: "/w/old", device: "d1" } } }];
+  let its: object | undefined = { harness: "codex", id: "0199aaaa-bbbb", cwd: "/w/a", account: 2, device: "d2" };
+  const asked: unknown[] = [];
   const said: unknown[] = [];
   const goes: string[] = [];
   let look: Record<string, unknown> | Error = { now: 1000, turns: [] };
-  const mk = () => createInTerminal({ dataDir: t.dir, now: () => 5000, log: { read: (o: { kinds: string[] }) => events.filter((e) => o.kinds.includes((e as { kind: string }).kind)), append: (e: unknown) => said.push(e) } as never, card: (id) => cards[id], runner: () => ({ letGo: async () => ({ ok: true }), goOn: (id: string) => goes.push(id), waiting: () => 1 }) as never, look: async () => { if (look instanceof Error) throw look; return look as never; } });
+  const mk = () => createInTerminal({ dataDir: t.dir, now: () => 5000, log: { read: (o: { kinds: string[] }) => events.filter((e) => o.kinds.includes((e as { kind: string }).kind)), append: (e: unknown) => said.push(e) } as never, card: (id) => cards[id], runner: () => ({ sessionOf: () => its, letGo: async () => ({ ok: true }), goOn: (id: string) => goes.push(id), waiting: () => 1 }) as never, look: async (device: string, a: object) => { asked.push({ device, ...a }); if (look instanceof Error) throw look; return look as never; } });
   let m = mk();
   card("a", { harness: "pi" });
   expect(await m.take("a")).toMatchObject({ ok: false, why: "agent" });
@@ -243,6 +249,13 @@ test("a restart keeps who has it; cancelling the task shows nothing of it and ke
   look = new Error("unknown op session_look");
   expect(await m.take("a")).toMatchObject({ ok: false, why: "old" });
   expect(m.of("a")).toBeUndefined();
+  const was = its;
+  its = undefined; // moved, and nothing begun there
+  expect(await m.take("a")).toMatchObject({ ok: false, why: "not_started" });
+  its = was;
+  look = { now: 1000, turns: [], gone: true };
+  expect(await m.take("a")).toMatchObject({ ok: false, why: "gone" });
+  expect(asked.at(-1)).toEqual({ device: "d2", agent: "codex", id: "0199aaaa-bbbb", cwd: "/w/a", account: 2 });
   // An older Codex, whose records don't say whether it is open there.
   look = { now: 1000, turns: [], env: { CODEX_HOME: "/d/accounts/codex/2" } };
   await m.take("a");
@@ -266,8 +279,8 @@ test("a restart keeps who has it; cancelling the task shows nothing of it and ke
   look = { now: 1000, turns: [], tells: true };
   await m.take("a");
   expect(m.of("a")?.unsure).toBeUndefined();
-  look = { now: 60_000, turns: [], tells: true, open: "running", written: 1200 };
-  await m.back("a", true);
+  look = { now: 60_000, turns: [], tells: true, open: "running", held: true, written: 1200 };
+  expect(await m.back("a", true)).toMatchObject({ ok: false, why: "open" }); // proven: the person's word can't open it here
   expect(m.of("a")?.state).toBe("returning");
   look = { now: 60_000, turns: [], tells: true, open: "recent", written: 59_000 };
   await m.back("a");
@@ -289,8 +302,135 @@ test("the look reads one session, on its own account's records", () => {
   const line = (at: string, role: string, text: string) => JSON.stringify({ cwd: "/w", sessionId: ID, type: role, isSidechain: false, message: { role, content: role === "user" ? text : [{ type: "text", text }] }, uuid: at, timestamp: at });
   writeFileSync(join(acc, "projects", "-w", `${ID}.jsonl`), [line("2026-12-26T01:00:00.000Z", "user", "old"), line("2026-12-26T02:00:00.000Z", "user", "new")].join("\n") + "\n");
   const l = sessionLook(t.dir, { agent: "claude-code", id: ID, account: 2, since: Date.parse("2026-12-26T01:30:00Z") }, { home: join(t.dir, "nobody") });
-  expect(l).toMatchObject({ cwd: "/w", env: { CLAUDE_CONFIG_DIR: acc }, turns: [{ role: "user", text: "new" }] });
-  expect(sessionLook(t.dir, { agent: "claude-code", id: ID }, { home: join(t.dir, "nobody") }).cwd).toBeUndefined();
+  expect(l).toMatchObject({ env: { CLAUDE_CONFIG_DIR: acc }, turns: [{ role: "user", text: "new" }] });
+  expect(l.gone).toBeUndefined();
+  expect(sessionLook(t.dir, { agent: "claude-code", id: ID }, { home: join(t.dir, "nobody") }).gone).toBe(true);
+  expect(sessionLook(t.dir, { agent: "claude-code", id: ID, account: 2, cwd: "/no/such/folder" }, { home: join(t.dir, "nobody") }).gone).toBe(true);
+});
+
+test("what was said there is read as it was: a slash command, a first message in Ducter's own form, and how many are left out", () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const since = Date.now();
+  const at = (n: number) => new Date(since + n).toISOString();
+  const b = { cwd: t.dir, sessionId: ID, isSidechain: false };
+  const u = (content: string, n: number) => ({ ...b, type: "user", message: { role: "user", content }, timestamp: at(n) });
+  const a = (text: string, n: number) => ({ ...b, type: "assistant", message: { role: "assistant", content: [{ type: "text", text }] }, timestamp: at(n) });
+  const dir = join(t.dir, ".claude", "projects", "-w");
+  mkdirSync(dir, { recursive: true });
+  const put = (...x: object[]) => writeFileSync(join(dir, `${ID}.jsonl`), x.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  const look = (o: object = {}) => sessionLook(t.dir, { agent: "claude-code", id: ID, cwd: t.dir, since, ...o }, { home: t.dir });
+  put(u('<brief>\nFix it\n</brief>\n\nStart the task "x" now', -90), a("Done.", -80), u("<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>src</command-args>", 10), a("Looks right.", 20), u("<command-name>/exit</command-name>\n<command-message>exit</command-message>", 30));
+  expect(look().gone).toBeUndefined();
+  expect(look().written).toBeGreaterThan(0);
+  // A Claude Code from before its pid files says nothing of being open.
+  expect(look().tells).toBeUndefined();
+  mkdirSync(join(t.dir, ".claude", "sessions"));
+  expect(look().tells).toBe(true);
+  expect(look().turns.map((x) => [x.role, x.text])).toEqual([["user", "/review src"], ["assistant", "Looks right."]]);
+  put(...Array.from({ length: 150 }, (_, i) => [u(`q${i}`, 2 * i + 1), a(`a${i}`, 2 * i + 2)]).flat());
+  expect(look()).toMatchObject({ left: 100 });
+  expect(look().turns[0]!.text).toBe("q50");
+});
+
+/** One lent task over a scripted computer. */
+function one(o: { letGo?: () => Promise<{ ok: true }>; dir?: string } = {}) {
+  const t = o.dir ? undefined : tempDir();
+  if (t) stops.push(t.cleanup);
+  const log: { kind: string; body: Bodies["task_event"] }[] = [];
+  const goes: string[] = [];
+  const at = { look: { now: 1000, turns: [], tells: true } as Record<string, unknown> | Error, fails: 0 };
+  const m = createInTerminal({
+    dataDir: o.dir ?? t!.dir,
+    now: () => 5000,
+    log: {
+      read: (q: { kinds: string[] }) => log.filter((e) => q.kinds.includes(e.kind)),
+      append: (e: never) => {
+        if (at.fails && !--at.fails) throw new Error("disk full");
+        log.push(e);
+      },
+    } as never,
+    card: () => ({ taskId: "a", persona: "p", harness: "claude-code", attention: "done", residency: "parked", place: { kind: "none" } }) as never,
+    runner: () => ({ sessionOf: () => ({ harness: "claude-code", id: ID, cwd: "/w", device: "d2" }), letGo: o.letGo ?? (async () => ({ ok: true })), goOn: (id: string) => goes.push(id), waiting: () => 0 }) as never,
+    look: async () => {
+      if (at.look instanceof Error) throw at.look;
+      return at.look as never;
+    },
+  });
+  return { m, at, goes, log };
+}
+
+test("it always comes back on the person's word: a computer gone for good, a number that is another program's by now", async () => {
+  const b = one();
+  await b.m.take("a");
+  b.at.look = new Error("offline");
+  expect(await b.m.back("a")).toMatchObject({ ok: true });
+  expect(b.m.of("a")).toMatchObject({ state: "returning", waits: "away" });
+  expect(await b.m.back("a", true)).toMatchObject({ ok: true });
+  expect([b.m.lent("a"), b.goes]).toEqual([false, ["a"]]);
+  expect(b.log.map((e) => e.body.raw)).toMatchObject([{ terminal: { turns: 0, unread: true } }]);
+  b.at.look = { now: 1000, turns: [], tells: true };
+  await b.m.take("a");
+  b.at.look = { now: 9000, turns: [], tells: true, open: "running" };
+  await b.m.back("a");
+  expect(b.m.of("a")).toMatchObject({ state: "returning" });
+  expect(b.m.of("a")?.waits).toBeUndefined();
+  await b.m.back("a", true);
+  expect(b.m.lent("a")).toBe(false);
+});
+
+test("Not now while its side closes, or while it is being asked about, ends it at once", async () => {
+  let done!: () => void;
+  const b = one({ letGo: () => new Promise((r) => (done = () => r({ ok: true }))) });
+  const took = b.m.take("a");
+  await until("closing", () => done);
+  expect(b.m.of("a")?.state).toBe("closing");
+  await b.m.back("a");
+  expect([b.m.lent("a"), b.goes]).toEqual([false, ["a"]]);
+  done();
+  await took;
+  expect(b.m.lent("a")).toBe(false);
+  const again = b.m.take("a");
+  await b.m.back("a"); // before its computer has answered
+  await again;
+  expect(b.m.lent("a")).toBe(false);
+});
+
+test("what was said there is on the record before it counts as back, and told once if that was cut short", async () => {
+  const b = one();
+  await b.m.take("a");
+  const turns = [["user", "one"], ["assistant", "two"], ["user", "three"]].map(([role, text], i) => ({ role, text, at: new Date(2000 + i).toISOString() }));
+  b.at.look = { now: 3000, turns, left: 7, tells: true };
+  b.at.fails = 3;
+  await expect(b.m.back("a")).rejects.toThrow("disk full");
+  expect(b.m.lent("a")).toBe(true);
+  await b.m.back("a");
+  expect(b.m.lent("a")).toBe(false);
+  expect(b.log.map((e) => e.body.text)).toEqual([expect.stringContaining("its first 7 turns are left out"), "one", "two", "three"]);
+});
+
+test("handed over from the terminal, a lent task comes back; any other of Ducter's is not made a second task", async () => {
+  const b = await boot();
+  const go = async () => {
+    const n = b.got.length;
+    b.say({ t: "outside_continue", agent: "claude-code", id: ID } as ClientFrame);
+    await until("answered", () => b.got.slice(n).some((f) => f.t === "outside_adopted"));
+    return b.got.slice(n).find((f) => f.t === "outside_adopted") as { ok: boolean; taskId?: string; message?: string };
+  };
+  await b.ask("take");
+  await until("theirs", () => b.there()?.state === "yours");
+  expect(await go()).toMatchObject({ ok: true, taskId: b.id });
+  await until("back", () => !b.there());
+  const r = await go();
+  expect(r.ok).toBe(false);
+  expect(r.message).toContain("Total");
+  expect(b.core.tasks.list()).toHaveLength(1);
+  // Cancelled in their terminal, it is theirs still: its copy stays, and nothing else goes on in it.
+  await b.ask("take");
+  await until("theirs", () => b.there()?.state === "yours");
+  await b.runner.drop(b.id);
+  expect(b.core.tidyHold!(b.id)).toBeTruthy();
+  expect((await go()).ok).toBe(false);
 });
 
 // Codex locks the session it writes (flock on thread-writer-locks/<id>.lock). A real second process holds it here.
@@ -316,6 +456,10 @@ test.skipIf(process.platform === "win32")("Codex's own lock says whether its ses
   stops.push(() => p.kill("SIGKILL"));
   expect(new TextDecoder().decode((await p.stdout.getReader().read()).value)).toContain("held 0");
   expect(agents.openNow("codex", id)).toBe("running");
+  expect(codexHolds(join(home, "sessions"), id)).toBe(true);
+  // Refused for another reason (a disk that takes no locks): that isn't someone holding it.
+  const errno = new Int32Array([95]);
+  expect(codexHolds(join(home, "sessions"), id, { flock: () => -1, errno: () => ptr(errno) })).toBeUndefined();
   expect(sessionLook(t.dir, { agent: "codex", id }, { home: t.dir })).toMatchObject({ open: "running", tells: true });
   p.kill("SIGKILL");
   await p.exited;
@@ -324,6 +468,8 @@ test.skipIf(process.platform === "win32")("Codex's own lock says whether its ses
 
 test("the line itself, and who is offered it", () => {
   expect(terminalCommand({ harness: "codex", sessionId: "0199-aa", cwd: "C:\\it's", env: { CODEX_HOME: "D:\\x" }, windows: true })).toBe("cd 'C:\\it''s'; $env:CODEX_HOME = 'D:\\x'; codex resume 0199-aa");
+  expect(terminalCommand({ harness: "codex", sessionId: "0199-aa", cwd: "C:\\a\u2019; calc; \u2018", windows: true })).toBe("cd 'C:\\a\u2019\u2019; calc; \u2018\u2018'; codex resume 0199-aa");
+  for (const c of ["\n", "\u001b[201~", "\u0085", "\u2028"]) expect(terminalCommand({ harness: "codex", sessionId: "0199-aa", cwd: `/w/${c}x` })).toBeUndefined();
   expect(terminalCommand({ harness: "codex", sessionId: "x; rm -rf ~", cwd: "/w" })).toBeUndefined();
   expect(terminalCommand({ harness: "pi", sessionId: "0199-aa", cwd: "/w" })).toBeUndefined();
   const c = { harness: "claude-code", residency: "parked", attention: "done" };

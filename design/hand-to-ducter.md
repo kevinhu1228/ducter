@@ -121,10 +121,27 @@ the card as `terminal`:
    since Ducter keeps no route to it.
 4. **returning:** after Take it back, until that program has closed, looked at every 5 seconds. Exact
    for Claude Code (its record of what is open) and for Codex (the lock it holds on a session it writes,
-   `thread-writer-locks/<id>.lock`). A Codex without that lock, or on Windows: its file quiet for two
-   minutes counts, or the person says **已经退出了 / It's closed**.
+   `thread-writer-locks/<id>.lock`). A Codex without that lock, or on Windows, or a Claude Code that
+   keeps no such record: its file quiet for two minutes counts. **已经退出了 / It's closed** is always
+   there and is believed over a program's stale number, a look that failed and a computer that is gone
+   for good; what couldn't be read is said in the transcript. The one exception is Codex's lock held
+   right now, because Codex would refuse the second writer: it says to close it there first.
 5. **Back:** the turns written there join the transcript under **你在终端里接着做的 / You went on in your
-   terminal**, words held meanwhile are said in order, and the next turn resumes the same session.
+   terminal**, words held meanwhile are said in order, and the next turn resumes the same session. The
+   last 200 turns come, and how many earlier ones are left out is said. A slash command typed there is
+   a turn of the person's. They are on the record before the home forgets who had it, and a home that
+   stopped in between doesn't say them twice.
+
+**先不用 / Not now** ends it at any moment before it is theirs.
+
+**Which session, whose account and which folder is the runner's to say** (`Runner.sessionOf`), or that
+nothing has begun: whoever runs the task is the only one who knows, after a switch of account or a move.
+The home never works it out from the Log or from the transcript's own summary; when the record was last
+written is the file's own time.
+
+**The same session coming in by the other door.** Handing a lent task's session over (`ducter take`, or
+picking it up from past conversations) is Take it back, answered with that task. A session of any other
+task Ducter has is refused by that task's name: one conversation never becomes two tasks.
 
 **The runner keeps it, at the one place a session is opened.** It asks the home whether the task is
 lent each time and remembers nothing itself:
@@ -133,6 +150,9 @@ lent each time and remembers nothing itself:
   resume after a death, a retry, a switch of model, account or agent, a move, background work that
   ended, a home that restarts and a computer that comes back all stop there. Sending into a session
   still open is refused too.
+- **No session opens beside one still closing** (about ten seconds for a real agent). `startSession`
+  waits for every close of this task under way, a lend's or an ordinary park's, before it opens the
+  next, and the wait spends none of the tries at a session Codex still holds.
 - **Words wait where all words wait**, the task's one list of owed words (D1155), and are said in order
   when it is back (`goOn`).
 - **`letGo(taskId)`** closes the session once nothing of the task runs, and answers ok only when the
@@ -140,7 +160,8 @@ lent each time and remembers nothing itself:
   worker's own answer that the process ended, not that it was asked to.
 - **Refused meanwhile:** merge, a pull request, undoing its changes, another AI, account or computer. The
   working copy isn't tidied away. Everywhere the task is shown as waiting, never as done.
-- **A worker too old** to look at a session refuses at the ask, and says to update it.
+- **A worker too old** to look at a session refuses at the ask, and says to update it. A home too old
+  for it is said by the app before anything is sent (`welcome.can`).
 - **Codex refuses a second writer by itself.** Met as the task goes on (that program is still closing),
   Ducter tries the same session a few more times and never starts a new one beside it.
 

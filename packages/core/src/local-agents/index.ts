@@ -7,7 +7,7 @@
 // nothing here leaves the computer. Never writes, renames or locks an agent's files: when a
 // session is carried on, the agent itself appends to it, as it does by hand.
 import { codexHolds } from "./codex-lock.ts";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type Compaction, compactionOf, filesOf, LOCAL_AGENTS, type LocalAgent, rootsOf, type SessionSummary, type SessionTurn, summarize, turnsOf } from "./agents.ts";
@@ -32,7 +32,7 @@ export interface LocalAgents {
   /** One session by its agent and id. */
   summary(agent: LocalAgent, id: string): SessionSummary | undefined;
   /** The conversation at the end of one session (the person's words and the agent's). */
-  history(agent: LocalAgent, id: string, o?: { turns?: number }): SessionTurn[];
+  history(agent: LocalAgent, id: string, o?: { turns?: number; /** D1161: only what was said after this (ms), a slash command as the person typed it. */ since?: number }): SessionTurn[];
   /** D327: drops every summary read so far (looking was turned off: what was read is forgotten). */
   forget(): void;
   /**
@@ -51,6 +51,10 @@ export interface LocalAgents {
    * on one conversation.
    */
   openNow(agent: LocalAgent, id: string): "running" | "recent" | undefined;
+  /** D1161: a process has it open right now, proven (Codex's lock): a second one would be refused. */
+  heldNow(agent: LocalAgent, id: string): boolean;
+  /** D1161: when its file was last written (ms); undefined: it isn't here. */
+  written(agent: LocalAgent, id: string): number | undefined;
   /** D1161: whether this agent's own records here say so for sure (Claude Code's pid files, Codex's writer locks), so not "running" means closed. */
   tellsOpen(agent: LocalAgent, id: string): boolean;
   /** D809: the session's own newest compaction summary (Claude Code), read backwards from its end. */
@@ -193,7 +197,10 @@ export function createLocalAgents(opts: { home?: string; env?: Record<string, st
       const st = f && statOf(f.path);
       return st && now() - st.mtime < OPEN_RECENT_MS ? "recent" : undefined;
     },
-    tellsOpen: (agent, id) => agent === "claude-code" || (agent === "codex" && codexHolds(roots.codex, id) !== undefined),
+    heldNow: (agent, id) => agent === "codex" && codexHolds(roots.codex, id) === true,
+    written: (agent, id) => ((f) => f && statOf(f.path)?.mtime)(find(agent, id)),
+    // Claude Code writes its pid files under <config>/sessions; one from before them says nothing.
+    tellsOpen: (agent, id) => (agent === "claude-code" && existsSync(join(dirname(roots["claude-code"]), "sessions"))) || (agent === "codex" && codexHolds(roots.codex, id) !== undefined),
     compaction(agent, id) {
       const f = find(agent, id);
       const st = f && statOf(f.path);
@@ -211,7 +218,7 @@ export function createLocalAgents(opts: { home?: string; env?: Record<string, st
     history(agent, id, o = {}) {
       const f = find(agent, id);
       const st = f && statOf(f.path);
-      return f && st ? turnsOf(agent, f.path, st.size, o.turns ?? 60) : [];
+      return f && st ? turnsOf(agent, f.path, st.size, o.turns ?? 60, undefined, o.since) : [];
     },
   };
 }

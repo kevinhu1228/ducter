@@ -6,7 +6,7 @@
 // The task keeps working while they write, so a line is a place and its words: the same check runs
 // in the client (the chip and the note under the lines) and at the home as the message goes. Still
 // there: nothing said. Moved: the new numbers. Changed: said so, never a different line pointed at.
-import { REFS_CLOSE, REFS_OPEN } from "./mentions.ts";
+import { fenceSafe, REFS_CLOSE, REFS_OPEN } from "./mentions.ts";
 import { clipPart, QUOTE_ID_MAX, QUOTE_NOTE_MAX, QUOTES_MAX } from "./quote.ts";
 import type { WbAnswer, WbRequest } from "./workbench.ts";
 import { cleanRel } from "./workbench.ts";
@@ -30,6 +30,12 @@ export interface LineQuote {
   /** The code on those lines as the person saw it: whole lines, the first that fit LINE_QUOTE_MAX. */
   part: string;
   note?: string;
+  /** The line right before and right after them, as shown (none: a gap, or the file's edge). */
+  near?: LineNear;
+}
+export interface LineNear {
+  before?: string;
+  after?: string;
 }
 /** How the lines stand now. moved: the same words, once, at other numbers. unread: couldn't be looked at. */
 export type LinePlace = { state: "here" | "unread" } | { state: "moved"; from: number; to: number } | { state: "changed" };
@@ -69,7 +75,7 @@ export function patchLines(patch: string): PatchLine[] {
 
 /** The lines two rows of a diff span: the side is the first row's (a removed line counts in the old
  *  text, any other in the new), within one hunk: across a gap there are lines nobody saw. */
-export function pickLines(rows: readonly PatchLine[], first: number, last: number): { lines: Omit<QuoteLines, "path">; code: string[]; rows: [number, number] } | undefined {
+export function pickLines(rows: readonly PatchLine[], first: number, last: number): { lines: Omit<QuoteLines, "path">; code: string[]; near: LineNear; rows: [number, number] } | undefined {
   const start = rows[first];
   if (!start || start.k === "hunk") return undefined;
   const side: LineSide = start.k === "del" ? "old" : "new";
@@ -80,7 +86,12 @@ export function pickLines(rows: readonly PatchLine[], first: number, last: numbe
   const at = (r: PatchLine) => (side === "old" ? r.a : r.b);
   const got = rows.slice(lo, hi + 1).flatMap((r) => (at(r) === undefined ? [] : [{ n: at(r)!, text: r.text }]));
   if (!got.length) return undefined;
-  return { lines: { side, from: got[0]!.n, to: got.at(-1)!.n }, code: got.map((g) => g.text), rows: [lo, hi] };
+  const beside = (i: number, step: 1 | -1) => {
+    for (; rows[i] && rows[i]!.k !== "hunk"; i += step) if (at(rows[i]!) !== undefined) return rows[i]!.text;
+  };
+  const before = beside(lo - 1, -1);
+  const after = beside(hi + 1, 1);
+  return { lines: { side, from: got[0]!.n, to: got.at(-1)!.n }, code: got.map((g) => g.text), near: { ...(before === undefined ? {} : { before: nearPart(before) }), ...(after === undefined ? {} : { after: nearPart(after) }) }, rows: [lo, hi] };
 }
 
 /** Whole lines of code, as many as fit (one endless line: its start). */
@@ -100,20 +111,28 @@ export function linePart(code: readonly string[]): string {
 }
 
 const bare = (s: string) => s.replace(/\r$/, "");
+/** A neighbour's start: enough to tell two places apart. */
+const NEAR_MAX = 200;
+const nearPart = (s: string) => [...bare(s)].slice(0, NEAR_MAX).join("");
 
 /** Where quoted lines stand in a side's text now. `have`: its lines by number (a diff holds only some). */
-export function placeLines(q: Pick<LineQuote, "lines" | "part">, have: ReadonlyMap<number, string>): LinePlace {
+export function placeLines(q: Pick<LineQuote, "lines" | "part" | "near">, have: ReadonlyMap<number, string>): LinePlace {
   const want = q.part.split("\n").map(bare);
   // One line cut at the cap is only its start.
   const cut = want.length === 1 && [...want[0]!].length >= LINE_QUOTE_MAX;
   const same = (at: number) => want.every((w, i) => ((l) => l !== undefined && (cut ? bare(l).startsWith(w) : bare(l) === w))(have.get(at + i)));
-  if (same(q.lines.from)) return { state: "here" };
+  const span = q.lines.to - q.lines.from;
+  // The same words can stand in several places: its neighbours, where they are shown, say which.
+  const beside = (n: number, w?: string) => ((l) => w === undefined || l === undefined || nearPart(l) === w)(have.get(n));
+  const fits = (n: number) => same(n) && beside(n - 1, q.near?.before) && beside(n + span + 1, q.near?.after);
+  const all: number[] = [];
+  for (const n of have.keys()) if (same(n)) all.push(n);
+  if (fits(q.lines.from) && (q.near || all.length === 1)) return { state: "here" };
   // Moved only when there is no doubt which lines they are: found once, and more than a brace or two.
   if (want.join("").replace(/[^\p{L}\p{N}]/gu, "").length < 3) return { state: "changed" };
-  const at: number[] = [];
-  for (const n of have.keys()) if (same(n) && at.push(n) > 1) break;
-  if (at.length !== 1) return { state: "changed" };
-  return { state: "moved", from: at[0]!, to: at[0]! + q.lines.to - q.lines.from };
+  const at = all.filter(fits);
+  if (at.length !== 1 || at[0] === q.lines.from) return { state: "changed" };
+  return { state: "moved", from: at[0]!, to: at[0]! + span };
 }
 
 /** Each quote's place now, read where the task's files are: the new side from the file, the old from
@@ -167,7 +186,9 @@ export function cleanLineQuotes(v: unknown): LineQuote[] {
     // Never more lines than were named.
     const part = linePart(o.part.replace(/\r\n?/g, "\n").split("\n").slice(0, to - from + 1));
     const note = clipPart(String(o.note ?? ""), QUOTE_NOTE_MAX).text;
-    out.push({ id, lines: { path, side: l.side, from, to }, part, ...(note ? { note } : {}) });
+    const n = o.near && typeof o.near === "object" ? (o.near as Record<string, unknown>) : undefined;
+    const near = n && { ...(typeof n.before === "string" ? { before: nearPart(n.before) } : {}), ...(typeof n.after === "string" ? { after: nearPart(n.after) } : {}) };
+    out.push({ id, lines: { path, side: l.side, from, to }, part, ...(note ? { note } : {}), ...(near ? { near } : {}) });
   }
   return out;
 }
@@ -181,7 +202,7 @@ export const lineLabel = (l: QuoteLines): string => {
 };
 
 /** Code can't close the fence it stands in; everything else about it stays as written. */
-const codeSafe = (s: string) => s.replace(/<(\/?)(ducter-refs)/gi, "‹$1$2").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u2028\u2029]/g, "");
+const codeSafe = fenceSafe;
 const wordSafe = (s: string) => codeSafe(s).replace(/\s+/g, " ");
 
 const HEAD = "Lines of this task's files the user pointed at, in their order";

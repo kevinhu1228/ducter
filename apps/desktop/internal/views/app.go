@@ -582,6 +582,9 @@ type App struct {
 	OpenFolder func(with, path string) error
 	// OpenCommand (D1161) opens this Mac's Terminal on one line, by the person's own tap.
 	OpenCommand func(line string) error
+	// What this home can do that an older one can't (welcome.can), once one has said hello.
+	homeCan     []string
+	homeSaid    bool
 	terminalAsk string // the task whose 在你的终端里接着做 / Continue in your terminal is asked
 	copiedAt    time.Time
 	openFailed  string
@@ -1250,6 +1253,9 @@ func (a *App) SendToTaskMode(id, text, mode string) bool {
 	if text == "" && len(a.med().trays["task:"+id]) == 0 && len(a.taskPoints[id]) == 0 && len(a.lines.by[id]) == 0 {
 		return false
 	}
+	if len(a.lineQuotesOf(id)) > 0 && a.homeTooOld("line_quotes") {
+		return false // they stay in the composer
+	}
 	if LooksSecret(text) {
 		a.held = &heldSend{taskID: id, text: text}
 		return false
@@ -1489,6 +1495,7 @@ func (a *App) Receive(f protocol.ServerFrame) {
 		a.keepAnswered(f.ID)
 	}
 	if f.T == "welcome" {
+		a.homeCan, a.homeSaid = f.Can, true
 		a.oh.keep.pending = false // a new socket: the open page is asked again at once
 		a.keepAhead = nil
 	}

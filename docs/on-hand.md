@@ -325,7 +325,8 @@ seconds; if the task still has something running in the background, that ends fi
 Then you see the line that opens this same conversation in its folder. Run it on the computer the task
 works on; in the Mac app, on that Mac, **Open Terminal** does it for you. While you have it, anything you
 send the task waits, and it can't be merged or turned into a pull request. When you're done, close it there
-and press **Take it back**: the task goes on, knowing what you did.
+and press **Take it back**: the task goes on, knowing what you did. If Ducter doesn't notice that you've
+closed it, or that computer can't be reached any more, press **It's closed** and it comes back at once.
 
 - **While it works**, your message reaches it at its next step; under your message you see **It'll
   see this at its next step**, then **Seen**. To wait until it's done instead, choose **After this

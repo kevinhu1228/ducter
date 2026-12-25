@@ -1465,6 +1465,13 @@ export interface Runner {
    * Ducter's own), background work, its computer.
    */
   letGo?(taskId: string): Promise<{ ok: true } | { ok: false; why: import("./in-terminal.ts").TerminalWaits }>;
+  /**
+   * D1161: the session a task would go on in, as whoever holds the task has it: its agent, id, account
+   * and folder there. undefined: none yet. The Log is not asked: it says what was, on other computers and accounts too.
+   */
+  sessionOf?(taskId: string): { harness: string; id: string; cwd: string; account?: number; device: string } | undefined;
+  /** D1161: the task whose session this is, now or before it changed agents. */
+  taskOfSession?(id: string): string | undefined;
   /** D1161: it is lent no longer: what waited for it is said. */
   goOn?(taskId: string): void;
   /** D1161: how many words wait for it. */

@@ -470,7 +470,14 @@ func (a *App) block(c *ui.Context, task *store.Task, b *Block) {
 			a.dividerTip(c, a.switchLine(task, b), clock(a.tsOf(task, b.Seq)), "")
 			return
 		case "terminal":
-			a.divider(c, a.L.T("term.note")) // D1161
+			switch { // D1161
+			case b.Bad:
+				a.divider(c, a.L.T("term.note.unread"))
+			case b.From > 0:
+				a.divider(c, a.L.T("term.note.left", b.From))
+			default:
+				a.divider(c, a.L.T("term.note"))
+			}
 			return
 		case "earlier":
 			// D299: an outside session's earlier turns follow (11月12日在 Claude Code 里开始的).

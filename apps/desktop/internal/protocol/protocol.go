@@ -4218,6 +4218,8 @@ type ServerFrame struct {
 	// Ping (welcome, D293): the home answers {t:"ping"} with {t:"pong"}, so
 	// a socket silent for 45 s may be closed and dialled again.
 	Ping bool `json:"ping,omitempty"`
+	// Can (welcome): what an older home can't do; absent from one.
+	Can []string `json:"can,omitempty"`
 	// FP (welcome, ways) is the home's key fingerprint; HomeKey and Ways
 	// (ways) its public key and its ways to be reached (D293).
 	FP      string     `json:"fp,omitempty"`

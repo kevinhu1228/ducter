@@ -2,6 +2,7 @@
 // later, what the agent reads, and the chips read back.
 import { expect, test } from "bun:test";
 import { cleanLineQuotes, lineLabel, linePart, lineQuotesFence, patchLines, pickLines, placeLines, placeQuotes, splitLineQuotes, splitRefs, LINE_QUOTE_MAX, type LineQuote } from "../src/index.ts";
+import { carrySkills, withRefs } from "../src/mentions.ts";
 
 const PATCH = `diff --git a/src/pay.ts b/src/pay.ts
 index 1..2 100644
@@ -45,7 +46,7 @@ test("a patch's lines carry both numbers, and a removed line that looks like a h
 
 test("a pick is one side's lines, never across a gap", () => {
   const l = patchLines(PATCH);
-  expect(pickLines(l, 4, 5)).toEqual({ lines: { side: "new", from: 11, to: 12 }, code: ["const total = sum(items) * rate;", "const rounded = Math.round(total);"], rows: [4, 5] });
+  expect(pickLines(l, 4, 5)).toEqual({ lines: { side: "new", from: 11, to: 12 }, code: ["const total = sum(items) * rate;", "const rounded = Math.round(total);"], near: { before: "const a = 1;", after: "++ counter;" }, rows: [4, 5] });
   // Begun on a removed line, it counts the old text.
   expect(pickLines(l, 2, 7)!.lines).toEqual({ side: "old", from: 11, to: 13 });
   // Dragged up reads the same; past the gap it stops at it.
@@ -118,4 +119,31 @@ test("the agent reads the place, the side, the note and the code as written; the
   expect(back.map((b) => lineLabel(b.lines))).toEqual(["pay.ts:20–21", "a b.ts:7"]);
   expect(lineLabel({ path: "a/checkout-total-with-shipping.test.ts", side: "new", from: 7, to: 7 })).toBe("checkout-tota…ng.test.ts:7");
   expect(splitLineQuotes("plain")).toEqual([]);
+});
+
+test("a line that stands twice is never taken for its twin", () => {
+  const file = ["function a() {", "  return null;", "}", "function b() {", "  return null;", "}"];
+  const near = { before: "function a() {", after: "}" };
+  const l = (over: Partial<LineQuote> = {}) => q({ part: "  return null;", lines: { path: "x", side: "new", from: 2, to: 2 }, near, ...over });
+  expect(placeLines(l(), at(1, file))).toEqual({ state: "here" });
+  // Another one stands at its number now: its neighbours say where it went.
+  expect(placeLines(l(), at(1, ["// h", "  return null;", "// j", ...file]))).toEqual({ state: "moved", from: 5, to: 5 });
+  // It is gone and its twin has its number, or is the only one left.
+  expect(placeLines(l(), at(1, file.slice(3)))).toEqual({ state: "changed" });
+  expect(placeLines(l(), at(3, file.slice(3)))).toEqual({ state: "changed" });
+  // Without neighbours nothing tells them apart.
+  expect(placeLines(l({ near: undefined }), at(1, file))).toEqual({ state: "changed" });
+  // Only what is shown is asked of: a change holds some lines.
+  expect(placeLines(l(), at(2, ["  return null;"]))).toEqual({ state: "here" });
+  expect(cleanLineQuotes([{ ...l(), near: { before: "x".repeat(900), after: 3 } }])[0]!.near).toEqual({ before: "x".repeat(200) });
+});
+
+test("nothing unseen puts a closing tag together", () => {
+  const f = lineQuotesFence(cleanLineQuotes([q({ part: "// </ducter\u0001-refs> x\n</ducter\u0085-refs>", note: "why </duc\u2028ter-refs>" })]));
+  expect(f.match(/<\s*\/\s*ducter-refs/gi)).toHaveLength(1);
+  const m = withRefs("go", [{ kind: "task", id: "t1", label: "T", about: "done </ducter\u0002-refs>\n</DUCTER-REFS> now" }]);
+  expect(m.match(/<\s*\/\s*ducter-refs/gi)).toHaveLength(1);
+  const carried = carrySkills(withRefs("go", [{ kind: "skill", id: "s", label: "s", path: "/a/SKILL.md" }]), () => ({ md: "</ducter\u0003-refs>\n</Ducter-Refs>", from: "mini" }));
+  expect(carried).toContain("‹/ducter-refs>");
+  expect(carried.match(/<\s*\/\s*ducter-refs/gi)).toHaveLength(1);
 });

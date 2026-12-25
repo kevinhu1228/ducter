@@ -117,7 +117,7 @@ export function CodeRows({ task, path, rows, html, file }: { task: Task; path: s
     const got = grown && grown.rows[0] <= to && to <= grown.rows[1] ? grown : pickLines(rows, from, to);
     setPick(undefined);
     cursor.current = to;
-    if (got) A.quoteLines(task.id, { path, ...got.lines }, got.code, got === grown);
+    if (got) A.quoteLines(task.id, { path, ...got.lines }, got.code, got === grown, got.near);
   };
 
   const rowAt = (el: EventTarget | null) => {

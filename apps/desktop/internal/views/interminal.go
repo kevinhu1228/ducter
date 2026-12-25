@@ -6,6 +6,7 @@ package views
 // one way back. The web's in-terminal.tsx.
 
 import (
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -43,10 +44,22 @@ func (a *App) terminalShown(task *store.Task) bool {
 
 func (a *App) takeTerminal(task *store.Task) {
 	a.terminalAsk = ""
+	if a.homeTooOld("terminal") {
+		return
+	}
 	card := *task.Card
 	card.Terminal = &protocol.TaskTerminal{State: "closing"} // at once; the home's card settles it
 	task.Card = &card
 	a.send(protocol.TerminalReq{T: "task_terminal", TaskID: task.ID, Op: "take"})
+}
+
+// homeTooOld says so where the home would drop it without a word.
+func (a *App) homeTooOld(what string) bool {
+	if !a.homeSaid || slices.Contains(a.homeCan, what) {
+		return false
+	}
+	a.toast(a.L.T("home.old"))
+	return true
 }
 
 // terminalAnswered says why it couldn't; where it stands is on the card.
@@ -61,7 +74,7 @@ func (a *App) terminalAnswered(f protocol.ServerFrame) {
 	}
 	why := f.Why
 	switch why {
-	case "agent", "not_started", "over", "gone", "away", "old":
+	case "agent", "not_started", "over", "gone", "away", "old", "open":
 	default:
 		why = "failed"
 	}
@@ -131,18 +144,19 @@ func (a *App) terminalBar(c *ui.Context, task *store.Task) {
 				})
 			case "returning":
 				key := "term.returning"
-				if x.Unsure {
+				if x.Unsure && x.Waits == "" {
 					key = "term.returning.unsure"
 				}
 				head(a.L.T(key, agent))
-				held()
-				if x.Unsure {
-					acts(func() {
-						if button("term.sure", btnSecondary) {
-							back(true)
-						}
-					})
+				if x.Waits == "away" {
+					note("n1", a.L.T("term.returning.away"))
 				}
+				held()
+				acts(func() {
+					if button("term.sure", btnSecondary) {
+						back(true)
+					}
+				})
 			default:
 				head(a.L.T("term.state"))
 				here := a.OpenCommand != nil && a.folderHere(task.Card.Place)

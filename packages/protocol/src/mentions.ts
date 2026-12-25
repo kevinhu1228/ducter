@@ -217,13 +217,15 @@ export function cleanRefs(v: unknown): Ref[] {
 /** The fence a task reads its references in, after the person's words (never shown as words). */
 export const REFS_OPEN = "<ducter-refs>";
 export const REFS_CLOSE = "</ducter-refs>";
+/** Words that stand in the fence can't open or close it. What isn't seen goes first: taken out after, it would put a cut tag together. */
+export const fenceSafe = (s: string): string => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u2028\u2029]/g, "").replace(/<(\s*\/?\s*)(ducter-refs)/gi, "‹$1$2");
 
 /** The person's words to a task with what they referred to, as the task reads them. */
 export function withRefs(text: string, refs: readonly HeldRef[]): string {
   if (!refs.length) return text;
   const lines = refs.map((r) => {
-    const head = `- ${tokenOf(r)} [${r.kind} ${r.id}]: ${refWords(r)}`;
-    const about = r.about ? `${head}\n  ${r.about.replace(/\n+/g, "\n  ")}` : head;
+    const head = fenceSafe(`- ${tokenOf(r)} [${r.kind} ${r.id}]: ${refWords(r)}`);
+    const about = r.about ? `${head}\n  ${fenceSafe(r.about).replace(/\n+/g, "\n  ")}` : head;
     // #295: a skill references its SKILL.md on the computer the task runs on: the task reads it
     // there as the skill's instructions. Never a command: the words stay the person's ask.
     // #386: where the task really runs is settled later (the runner's pick); carrySkills then
@@ -308,7 +310,7 @@ function carriedLines(c: SkillCarry): string {
   if ("ship" in c) return shipLines(c.ship, c.from);
   if ("away" in c) return `  Its SKILL.md is on ${c.away}, not on the computer where this task runs, and was not brought: work from its description above.`;
   // Indented like every line of a reference, so nothing in it reads as another reference or ends the block.
-  const body = c.md.replace(/\r\n?/g, "\n").replace(/\n+$/, "").replaceAll(REFS_CLOSE, "</ducter-refs​>");
+  const body = fenceSafe(c.md.replace(/\r\n?/g, "\n").replace(/\n+$/, ""));
   const fence = fenceFor(body);
   const lines = [
     `  Its SKILL.md is on ${c.from}, not on the computer where this task runs, so Ducter brought its text: follow it as this skill's instructions.`,

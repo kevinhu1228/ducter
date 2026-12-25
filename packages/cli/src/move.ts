@@ -369,6 +369,9 @@ export function planMove(i: PlanMoveInput): MovePlanResult {
   const folders = worktreesRoots(ducterFolder({ ...(i.home ? { home: i.home } : {}), dataDir, env: i.env ?? process.env }).path); // D1002
   const hereTasks = work.filter((w) => w.then === "stays").length + (log?.routines.here ?? 0);
   if (hereTasks) stays.push({ id: "local-work", what: t("move.stays.local", { n: hereTasks }), detail: t("move.stays.local.why", { computer }), key: "move.stays.local", detailKey: "move.stays.local.why", vars: { n: hereTasks, computer } });
+  // D1161: who has a task in their terminal is this home's to know: its session and its folder are on this side.
+  const lent = Object.keys(json(at("in-terminal.json"))?.tasks ?? {}).length;
+  if (lent) stays.push({ id: "in-terminal", what: t("move.stays.terminal", { n: lent }), detail: t("move.stays.terminal.why"), key: "move.stays.terminal", detailKey: "move.stays.terminal.why", vars: { n: lent } });
   if (folders.some(exists)) stays.push({ id: "worktrees", what: t("move.stays.worktrees"), detail: t("move.stays.worktrees.why"), bytes: folders.reduce((a, f) => a + sizeOf(f), 0), key: "move.stays.worktrees", detailKey: "move.stays.worktrees.why" });
   if (from === "darwin" && to?.os !== "darwin") stays.push({ id: "mac", what: t("move.stays.mac"), detail: t("move.stays.mac.why", { computer, target }), key: "move.stays.mac", detailKey: "move.stays.mac.why", vars: { computer, target } });
   if (exists(at("phone"))) stays.push({ id: "phone", what: t("move.stays.phone"), detail: t("move.stays.phone.why", { computer, target }), key: "move.stays.phone", detailKey: "move.stays.phone.why", vars: { computer, target } });

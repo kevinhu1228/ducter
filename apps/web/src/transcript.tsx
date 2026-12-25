@@ -988,7 +988,7 @@ function BlockView({ task, b, live, took, times, last }: { task: Task; b: Block;
       if (b.say === "terminal")
         return (
           <div class="tx-divider" role="separator">
-            <span>{t("term.note")}</span>
+            <span>{t(b.bad ? "term.note.unread" : b.from ? "term.note.left" : "term.note", b.from)}</span>
           </div>
         );
       if (b.say === "earlier")

@@ -25,15 +25,19 @@ const TEXT_MAX = 16 * 1024;
 /** One look at a session on the computer it is on. `now` is that computer's own clock. */
 export interface SessionLook {
   now: number;
-  cwd?: string;
+  /** Its record or its folder isn't there. */
+  gone?: true;
   /** Something has it open there. */
   open?: "running" | "recent";
   /** Its agent's own records say for sure whether it is open there. */
   tells?: true;
+  /** Proven open right now: a second one would be refused (Codex's lock). */
+  held?: true;
   /** When its record was last written (ms). */
   written?: number;
-  /** What was said in it after `since`. */
+  /** What was said in it after `since`, once nothing has it open; left: how many earlier ones aren't in it. */
   turns: SessionTurn[];
+  left?: number;
   /** What points the agent at this session's account, when it isn't the person's usual one. */
   env?: Record<string, string>;
   windows?: true;
@@ -42,7 +46,11 @@ export interface LookAsk {
   agent: string;
   id: string;
   account?: number;
+  /** Its folder there, as the task has it. */
+  cwd?: string;
   since?: number;
+  /** The person says it is closed, whatever its records say. */
+  sure?: boolean;
 }
 
 /** The look itself, on the home and on a computer for tasks alike. Read only, this one session. */
@@ -51,16 +59,19 @@ export function sessionLook(dataDir: string, a: LookAsk, o: { reader?: LocalAgen
   const agent = a.agent as LocalAgent;
   const env = accountEnv(dataDir, agent, a.account);
   const reader = o.reader && !Object.keys(env).length ? o.reader : createLocalAgents({ home: o.home ?? process.env.DUCTER_OUTSIDE_HOME ?? homedir(), env: { ...(o.home || process.env.DUCTER_OUTSIDE_HOME ? {} : process.env), ...env } });
-  const s = reader.summary(agent, a.id);
+  // Its file's own time: a summary leaves out a session whose first words aren't a person's.
+  const written = reader.written(agent, a.id);
   const open = reader.openNow(agent, a.id);
-  const written = s ? Date.parse(s.updatedAt) : NaN;
+  const all = a.since === undefined || (open === "running" && !a.sure) ? [] : reader.history(agent, a.id, { turns: Infinity, since: a.since });
   return {
     now: (o.now ?? Date.now)(),
-    ...(s?.cwd ? { cwd: s.cwd } : {}),
+    ...(written === undefined || (a.cwd && !existsSync(a.cwd)) ? { gone: true as const } : {}),
     ...(open ? { open } : {}),
     ...(reader.tellsOpen(agent, a.id) ? { tells: true as const } : {}),
-    ...(Number.isFinite(written) ? { written } : {}),
-    turns: a.since === undefined ? [] : reader.history(agent, a.id, { turns: TURNS_MAX }).filter((t) => t.at && Date.parse(t.at) > a.since!).map((t) => ({ ...t, text: t.text.slice(0, TEXT_MAX) })),
+    ...(reader.heldNow(agent, a.id) ? { held: true as const } : {}),
+    ...(written === undefined ? {} : { written }),
+    turns: all.slice(-TURNS_MAX).map((t) => ({ ...t, text: t.text.slice(0, TEXT_MAX) })),
+    ...(all.length > TURNS_MAX ? { left: all.length - TURNS_MAX } : {}),
     ...(Object.keys(env).length ? { env } : {}),
     ...(process.platform === "win32" ? { windows: true as const } : {}),
   };
@@ -87,6 +98,8 @@ export interface InTerminal {
   take(taskId: string): Promise<TerminalAnswer>;
   /** 接回来 / Take it back. sure: the person says it is closed there. */
   back(taskId: string, sure?: boolean): Promise<TerminalAnswer>;
+  /** The lent task this session is. */
+  taskOf(sessionId: string): string | undefined;
   /** Lent, or on its way there or back: the runner opens no session of it (CoreApi.lent). */
   lent(taskId: string): boolean;
   event(e: LogEvent): void;
@@ -121,25 +134,18 @@ export function createInTerminal(d: {
     d.changed?.();
   };
   const busy = new Map<string, Promise<TerminalAnswer>>();
-  /** One thing at a time per task: a second tap hears the first one's answer. */
-  const once = (id: string, fn: () => Promise<TerminalAnswer>) => {
-    const p = busy.get(id) ?? fn().finally(() => busy.delete(id));
-    busy.set(id, p);
+  /** One of a kind at a time: a second tap hears the first one's answer. Giving it back never waits for the taking. */
+  const once = (id: string, op: string, fn: () => Promise<TerminalAnswer>) => {
+    const key = `${op} ${id}`;
+    const p = busy.get(key) ?? fn().finally(() => busy.delete(key));
+    busy.set(key, p);
     return p;
   };
+  /** Asked for and not lent yet: a "Not now" meanwhile ends it. */
+  const asking = new Map<string, { off?: true }>();
   const no = (taskId: string, why: TerminalWhy): TerminalAnswer => ({ t: "task_terminal", taskId, ok: false, why });
   const yes = (taskId: string): TerminalAnswer => ({ t: "task_terminal", taskId, ok: true });
 
-  /** Its newest session with the agent it is on, and the account that has it. */
-  const sessionOf = (c: TaskCard) => {
-    const raws = d.log.read({ stream: taskStream(c.taskId), kinds: ["task_event"], has: ["sessionId", "accountMoved"], limit: 50_000 }).map((e) => (e.body as Bodies["task_event"]).raw as { sessionId?: unknown; harness?: unknown; cwd?: unknown; accountMoved?: { to?: unknown } } | undefined);
-    const s = raws.findLast((r) => typeof r?.sessionId === "string" && (r.harness ?? c.harness) === c.harness);
-    if (!s) return undefined;
-    const moved = raws.findLast((r) => r?.accountMoved)?.accountMoved?.to;
-    const open = d.log.read({ stream: taskStream(c.taskId), kinds: ["task_open"], limit: 50 }).at(-1)?.body as Bodies["task_open"] | undefined;
-    const account = typeof moved === "number" ? moved : open?.account;
-    return { id: s.sessionId as string, ...(typeof s.cwd === "string" ? { cwd: s.cwd } : {}), ...(account && account > 1 ? { account } : {}) };
-  };
   const look = async (device: string, a: LookAsk): Promise<SessionLook | TerminalWhy> => {
     try {
       return await d.look(device, a);
@@ -154,14 +160,13 @@ export function createInTerminal(d: {
     if (c.residency === "archived") return "gone";
     if (c.residency === "provisioning" || c.attention === "queued") return "not_started";
     if (!terminalOffered(c)) return "agent";
-    const s = sessionOf(c);
-    if (!s) return "not_started";
-    const device = c.place.device || "local";
-    const l = await look(device, { agent: c.harness, id: s.id, ...(s.account ? { account: s.account } : {}) });
+    const s = d.runner()?.sessionOf?.(c.taskId);
+    if (!s || s.harness !== c.harness) return "not_started";
+    const { device, cwd } = s;
+    const l = await look(device, { agent: s.harness, id: s.id, cwd, ...(s.account ? { account: s.account } : {}) });
     if (typeof l === "string") return l;
-    const cwd = l.cwd ?? s.cwd;
-    const command = cwd && terminalCommand({ harness: c.harness, sessionId: s.id, cwd, ...(l.env ? { env: l.env } : {}), ...(l.windows ? { windows: true } : {}) });
-    return command ? { line: { agent: c.harness, sessionId: s.id, ...(s.account ? { account: s.account } : {}), device, command, since: l.now, unsure: l.tells ? undefined : true }, open: l.open === "running" } : "gone";
+    const command = l.gone ? undefined : terminalCommand({ harness: s.harness, sessionId: s.id, cwd, ...(l.env ? { env: l.env } : {}), ...(l.windows ? { windows: true } : {}) });
+    return command ? { line: { agent: s.harness, sessionId: s.id, account: s.account, device, command, since: l.now, unsure: l.tells ? undefined : true }, open: l.open === "running" } : "gone";
   }
   /** Its running turn was asked to stop: once, and again by a home that restarted meanwhile. */
   const stopped = new WeakSet<Row>();
@@ -206,21 +211,30 @@ export function createInTerminal(d: {
     save();
   }
 
-  async function finish(id: string, l: SessionLook) {
+  /** What was said there goes on the record, then it is the task's again. unread: its computer or its file couldn't say. */
+  function finish(id: string, l: { turns: SessionTurn[]; left?: number } | undefined) {
     const row = rows[id]!;
+    const c = d.card(id);
+    // On the record first: a home that stops in between tells it again, and what is there already isn't said twice.
+    const lend = row.at;
+    const had = d.log.read({ stream: taskStream(id), kinds: ["task_event"], has: ["lend"], limit: 50_000 }).map((e) => e.body as Bodies["task_event"]).filter((b) => (b.raw as { lend?: unknown } | undefined)?.lend === lend);
+    const say = (body: Omit<Bodies["task_event"], "taskId">, origin: "user" | "task" | "system") => d.log.append({ ...(c?.persona ? { persona: c.persona } : {}), stream: taskStream(id), origin, kind: "task_event", body: { taskId: id, ...body } });
+    const turns = l?.turns ?? [];
+    if ((!l || turns.length) && !had.some((b) => b.role === "system"))
+      say({ role: "system", from: "ducter", text: `the user went on in their own terminal (${harnessName(row.agent)}); ${l ? `what was said there follows${l.left ? ` (its first ${l.left} turns are left out here)` : ""}` : "what was said there couldn't be read"}`, raw: { lend, terminal: { agent: row.agent, turns: turns.length, ...(l?.left ? { left: l.left } : {}), ...(l ? {} : { unread: true }) } } }, "system");
+    const told = new Set(had.map((b) => `${b.role} ${(b.raw as { at?: string }).at}`));
+    for (const t of turns) if (!told.has(`${t.role} ${t.at}`)) say({ role: t.role, ...(t.role === "user" ? { from: "user" as const } : {}), text: t.text, raw: { outside: true, terminal: true, lend, ...(t.at ? { at: t.at } : {}) } }, t.role === "user" ? "user" : "task");
     delete rows[id];
     save();
-    const c = d.card(id);
-    const say = (body: Omit<Bodies["task_event"], "taskId">, origin: "user" | "task" | "system") => d.log.append({ ...(c?.persona ? { persona: c.persona } : {}), stream: taskStream(id), origin, kind: "task_event", body: { taskId: id, ...body } });
-    if (l.turns.length) {
-      say({ role: "system", from: "ducter", text: `the user went on in their own terminal (${harnessName(row.agent)}); what was said there follows`, raw: { terminal: { agent: row.agent, turns: l.turns.length } } }, "system");
-      for (const t of l.turns) say({ role: t.role, ...(t.role === "user" ? { from: "user" as const } : {}), text: t.text, raw: { outside: true, terminal: true, ...(t.at ? { at: t.at } : {}) } }, t.role === "user" ? "user" : "task");
-    }
     d.runner()?.goOn?.(id);
   }
   async function giveBack(id: string, sure: boolean): Promise<TerminalAnswer> {
     const row = rows[id];
-    if (!row) return yes(id);
+    if (!row) {
+      const a = asking.get(id);
+      if (a) a.off = true;
+      return yes(id);
+    }
     // Not theirs yet: it was never opened there.
     if (row.state === "closing") {
       delete rows[id];
@@ -228,18 +242,29 @@ export function createInTerminal(d: {
       d.runner()?.goOn?.(id);
       return yes(id);
     }
-    const l = await look(row.device, { agent: row.agent, id: row.sessionId, since: row.since, ...(row.account ? { account: row.account } : {}) });
-    if (typeof l === "string") return no(id, l);
-    // Claude Code and Codex say which sessions their processes have open. An older Codex, or one on
-    // Windows, only leaves a record written
-    // lately ("recent"): Ducter's own last words to it, before it was theirs, don't count.
-    const open = l.open === "running" || (row.unsure && l.open === "recent" && !sure && (l.written ?? 0) > row.since && l.now - (l.written ?? 0) < OPEN_RECENT_MS);
+    const l = await look(row.device, { agent: row.agent, id: row.sessionId, since: row.since, ...(sure ? { sure } : {}), ...(row.account ? { account: row.account } : {}) });
     if (rows[id] !== row) return yes(id);
-    if (open) {
-      if (row.state !== "returning") (row.state = "returning"), save();
+    const waits = (why?: TerminalWaits) => {
+      if (row.state === "returning" && row.waits === why) return;
+      row.state = "returning";
+      if (why) row.waits = why;
+      else delete row.waits;
+      save();
+    };
+    if (typeof l === "string") {
+      // Its computer may never answer again: the person's word is enough.
+      if (sure) finish(id, undefined);
+      else waits("away");
       return yes(id);
     }
-    await finish(id, l);
+    // Proven open: opening it here would only be refused.
+    if (l.held) return waits(), sure ? no(id, "open") : yes(id);
+    // Claude Code and Codex say which sessions their processes have open. An older one, or Codex on
+    // Windows, only leaves a record written lately ("recent"): Ducter's own last words to it, before
+    // it was theirs, don't count. The person's word goes before all of them: a killed one's number is another's by now.
+    const open = !sure && (l.open === "running" || (row.unsure && l.open === "recent" && (l.written ?? 0) > row.since && l.now - (l.written ?? 0) < OPEN_RECENT_MS));
+    if (open) return waits(), yes(id);
+    finish(id, l.gone ? undefined : l);
     return yes(id);
   }
 
@@ -250,21 +275,25 @@ export function createInTerminal(d: {
       // A cancelled task shows nothing of it; it is the person's still, and says so again if that is undone.
       if (!r || ["dropped", "superseded"].includes(d.card(id)?.attention ?? "")) return undefined;
       const held = d.runner()?.waiting?.(id) ?? 0;
-      return { state: r.state, at: r.at, ...(r.state === "closing" ? (r.waits ? { waits: r.waits } : {}) : { command: r.command }), ...(r.unsure ? { unsure: true as const } : {}), ...(held ? { held } : {}) };
+      return { state: r.state, at: r.at, ...(r.waits ? { waits: r.waits } : {}), ...(r.state === "closing" ? {} : { command: r.command }), ...(r.unsure ? { unsure: true as const } : {}), ...(held ? { held } : {}) };
     },
     lent: (id) => !!rows[id],
+    taskOf: (sessionId) => Object.keys(rows).find((id) => rows[id]!.sessionId === sessionId),
     take: (id) =>
-      once(id, async () => {
+      once(id, "take", async () => {
         if (rows[id]) return yes(id);
         const c = d.card(id);
-        const l = c ? await lineOf(c) : "over";
+        const asked: { off?: true } = {};
+        asking.set(id, asked);
+        const l = await (c ? lineOf(c) : Promise.resolve("over" as const)).finally(() => asking.delete(id));
+        if (asked.off) return yes(id);
         if (typeof l === "string") return no(id, l);
         rows[id] = { at: new Date(d.now()).toISOString(), state: "closing", ...l.line };
         save();
         await settle(id);
         return yes(id);
       }),
-    back: (id, sure = false) => once(id, () => giveBack(id, sure)),
+    back: (id, sure = false) => once(id, sure ? "sure" : "back", () => giveBack(id, sure)),
     event(e) {
       if (e.kind === "task_event") {
         const b = e.body as Bodies["task_event"];

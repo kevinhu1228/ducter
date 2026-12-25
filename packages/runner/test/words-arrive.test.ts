@@ -81,6 +81,8 @@ class Agent implements HarnessPort {
   /** This many opens of a session it had are refused: another process still has it (Codex). */
   held = 0;
   homes = 0;
+  /** Its processes are there until this is over (a real one takes about ten seconds to close). */
+  closing?: Promise<void>;
   /** How long each of its events takes to be heard. */
   lag = 0;
   async start(spec: SessionSpec): Promise<HarnessSession> {
@@ -192,6 +194,7 @@ class Sess implements HarnessSession {
     this.end("aborted");
   }
   async close() {
+    if (this.a.closing) await this.a.closing;
     this.state = "ended";
     this.wake?.();
   }
@@ -2339,6 +2342,44 @@ describe("a task's session lent to the person's terminal", () => {
     await r.send(ID, "W3", undefined, "user");
     await waitFor(() => heard(a, "W3").length === 1, "goes on");
     expect(a.last.id).toBe(mine);
+    await r.dispose();
+  });
+
+  test("no session opens beside the one before it, however long that takes to close: not now, or a word as it parks", async () => {
+    for (const how of ["not now", "parked"]) {
+      core = fake(dir);
+      const a = new Agent();
+      const r = await open(a, { heldWaitMs: 1, ...(how === "parked" ? { parkIdleMs: 15 } : {}) });
+      const s = a.last;
+      let end!: () => void;
+      a.closing = new Promise<void>((x) => (end = x));
+      await rest(a);
+      let went: Promise<unknown> | undefined;
+      if (how === "parked") await waitFor(() => core.tasks.get(ID)?.residency === "parked", "parked");
+      else lend(), (went = r.letGo!(ID)), await Bun.sleep(5);
+      const said = r.send(ID, "W1", undefined, "user");
+      if (went) await said, back(r);
+      await Bun.sleep(60); // far past every try at a held session
+      expect([how, a.specs.length, s.state]).toEqual([how, 1, "live"]);
+      end();
+      await Promise.all([went, said]);
+      await waitFor(() => heard(a, "W1").length === 1, "said");
+      expect([a.specs.length, s.state, core.tasks.get(ID)?.attention]).toEqual([2, "ended", "working"]);
+      await r.dispose();
+    }
+  });
+
+  test("the session it is on is what the runner has: none until it began, and never the Log's older one", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await rest(a);
+    const mine = a.last.id;
+    expect(r.sessionOf!(ID)).toEqual({ harness: "claude-code", id: mine, cwd: a.specs[0]!.cwd!, device: "local" });
+    expect(r.taskOfSession!(mine)).toBe(ID);
+    await r.switchBody!(ID, "codex");
+    expect(r.sessionOf!(ID)?.id).not.toBe(mine);
+    expect(r.taskOfSession!(mine)).toBe(ID);
+    expect(r.sessionOf!("nobody")).toBeUndefined();
     await r.dispose();
   });
 });
