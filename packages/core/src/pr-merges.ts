@@ -10,6 +10,7 @@
 import type { Bodies, LogEvent } from "@ducter/protocol";
 import type { LogStore, WorkerLink } from "@ducter/protocol/src/internal.ts";
 import { dequeuePr, mergePr, type GhHere, type MergeAsk, type MergeOn, type PrMerged } from "@ducter/protocol/src/pr-merge.ts";
+import { readBack } from "@ducter/protocol/src/read-back.ts";
 import { prOf } from "@ducter/protocol/src/pr-state.ts";
 import { MERGE_HOWS, refuse, saidThere, type Refusal } from "@ducter/protocol/src/refusals.ts";
 import type { Clock } from "./clock.ts";
@@ -76,7 +77,7 @@ export function createPrMerges(o: { log: LogStore; tasks: CoreRegistry; clock: C
     // draws, as loadout.ts's are), never a merge of the person's.
     if (r.refusal) log.append({ stream: "channel", origin: "user", kind: "job_status", body: { jobId: `${BODY_NOTE_PREFIX}${taskId}_merged_elsewhere`, taskId, state: "done", text: `the user tapped Merge on this task's PR; ${r.message} (${r.ref!.slice(0, 7)}) The task's page tells them.` } });
     // Merged by somebody else, or at another commit: never told as the person's own merge.
-    else if (!r.elsewhere) log.append({ stream: "channel", origin: "user", kind: "job_status", body: { jobId: `act_${taskId}_merge`, taskId, state: "done", text: `the user merged this task's PR ${pr} on GitHub (${r.ref!.slice(0, 7)})`, act: "merge", ref: r.ref! } });
+    else if (!r.elsewhere && readBack(r.ref)) log.append({ stream: "channel", origin: "user", kind: "job_status", body: { jobId: `act_${taskId}_merge`, taskId, state: "done", text: `the user merged this task's PR ${pr} on GitHub (${r.ref!.slice(0, 7)})`, act: "merge", ref: r.ref! } });
     o.onMerged?.();
   };
   /** The task's own computer, when it is another one. */
