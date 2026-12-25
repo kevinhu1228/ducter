@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { docAsk, prLink, readBack, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
 import { PUSH_ALLOW_ENV, UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
 import { spanText, stepsText, type CoreApi, type HarnessEvent, type HarnessPort, type HarnessSession, type MoveBehind, type OpenStep, type Runner, type SendFile, type SendImage, type SessionSpec } from "@ducter/protocol/src/internal.ts";
-import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
+import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterExit, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
 import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@ducter/protocol/src/harness-facts.ts";
 import { createOarHarnessPort, INVENTORY_MS, toolsDown } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
@@ -226,6 +226,8 @@ interface TaskRt {
    * the TypeError a send to the gone session would throw.
    */
   exitedEarly?: string;
+  /** #882: its agent's process died at work and it was resumed; cleared by the next turn it finishes. */
+  resumedAfterExit?: boolean;
   /** D549: its first start (open, restart) is under way: an early exit is that start's failure. */
   launching?: boolean;
   sessionId?: string;
@@ -1715,11 +1717,17 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // D549: a start that the agent ended at once (its first turn sent, nothing back) is a start that
       // failed, with the agent's words: never a task left 在做 and parked with nothing to show. While
       // the start itself is still under way, its own catch says it (the send reads exitedEarly).
-      else if (early && !t.dropped && !t.launching && !turnedBefore(t)) await startFailed(t, new Error(early));
+      else if (early && !t.dropped && !t.launching && !t.resumedAfterExit && !turnedBefore(t)) await startFailed(t, new Error(early));
       else if (!t.dropped) {
         const att = currentAttention(t);
         if (!after.length && failedExit && !t.launching && !t.resumeOnBack && (att === "working" || att === "queued")) {
-          setState(t, "failed", "parked", failedExit);
+          // #882: its process is gone in the middle of the work, by nobody's wish. Its session is still
+          // there: resumed once by itself. Dying again before it finishes a turn is a failure, said as one.
+          if (t.resumedAfterExit) setState(t, "failed", "parked", failedExit);
+          else {
+            t.resumedAfterExit = true;
+            await resumeHere(t, true, resumeAfterExit(t.noReportTool));
+          }
         } else {
           setState(t, att, "parked");
           if (after.length) void sayAfterStop(t, after);
@@ -1749,13 +1757,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /** D1103: a session of this computer ended with the process that kept it: resumed by its id when it was at work. */
-  async function resumeHere(t: TaskRt, midTurn: boolean) {
+  async function resumeHere(t: TaskRt, midTurn: boolean, words = resumeAfterRestart(t.noReportTool)) {
     setState(t, currentAttention(t), "parked");
     if (!midTurn || disposed) return;
     try {
       logEvent(t, { role: "system", from: "runner", text: "the session ended with its process; resuming it" });
       const seed = await resumeOrSeed(t);
-      await sendTurn(t, seed || resumeAfterRestart(t.noReportTool), "runner");
+      await sendTurn(t, seed || words, "runner");
     } catch (err) {
       const reason = preview(err instanceof Error ? err.message : String(err), 500);
       logEvent(t, { role: "system", from: "runner", text: `failed to resume: ${reason}` });
@@ -2047,6 +2055,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     const stopped = t.interruptRequested && outcome === "aborted";
     if (outcome) t.interruptRequested = false;
+    if (outcome === "completed") t.resumedAfterExit = undefined;
     // D339: words sent while it was being stopped are the next turn, now that it has ended.
     const after = takeStopping(t);
     // D266: a turn (its own, after a background task ended, or any other) settles what was owed.

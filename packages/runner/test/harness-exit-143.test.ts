@@ -105,14 +105,18 @@ function setup(parkIdleMs = 0) {
 }
 
 for (const [attention, code] of [["working", 143], ["queued", 137]] as const) {
-  test(`a ${attention} task whose harness exits with code ${code} fails without parking as active`, async () => {
-    const { open, liveTurn, tasks, states } = setup();
+  test(`a ${attention} task whose harness exits with code ${code} is resumed once; dying again, it fails without parking as active`, async () => {
+    const { open, liveTurn, tasks, states, sessions } = setup();
     const taskId = await open();
     const first = await liveTurn(taskId);
     if (attention === "queued") tasks.setState(taskId, attention, "hot");
     first.exit(code);
-    await tick();
-    expect(states(taskId).filter(state => state.residency === "parked")).toEqual([
+    await waitFor(() => sessions[1]?.sent.length, "resumed turn");
+    expect(sessions[1]!.sent[0]).toContain("Your process ended in the middle of the work");
+    expect(tasks.get(taskId)?.attention).toBe("working");
+    sessions[1]!.exit(code);
+    await waitFor(() => tasks.get(taskId)?.attention === "failed", "failed");
+    expect(states(taskId).filter(state => state.attention === "failed")).toEqual([
       { taskId, attention: "failed", residency: "parked", reason: `harness exited (code ${code})` },
     ]);
   });
@@ -150,6 +154,19 @@ test("losing the local holder mid-turn resumes the task", async () => {
   expect(tasks.get(taskId)).toMatchObject({ attention: "working", residency: "hot" });
 });
 
+test("a resumed task that finishes a turn may be resumed again", async () => {
+  const { open, liveTurn, sessions, tasks } = setup();
+  const taskId = await open();
+  (await liveTurn(taskId)).exit(143);
+  await waitFor(() => sessions[1]?.sent.length, "first resume");
+  sessions[1]!.endTurn();
+  await tick();
+  await waitFor(() => sessions[1]!.sent.length > 1, "its nudge");
+  sessions[1]!.exit(137);
+  await waitFor(() => sessions[2]?.sent.length, "second resume");
+  expect(tasks.get(taskId)?.attention).toBe("working");
+});
+
 test("an intentional idle park ignores exit 143, but a resumed process can fail before its first reply", async () => {
   const { open, runner, sessions, tasks, states } = setup(1);
   const taskId = await open();
@@ -158,7 +175,9 @@ test("an intentional idle park ignores exit 143, but a resumed process can fail 
   expect(states(taskId).some(state => state.attention === "failed")).toBe(false);
   await runner.send(taskId, "Continue");
   sessions[1]!.exit(143);
-  await tick();
+  await waitFor(() => sessions[2]?.sent.length, "resumed turn");
+  sessions[2]!.exit(143);
+  await waitFor(() => tasks.get(taskId)?.attention === "failed", "failed");
   expect(tasks.get(taskId)).toMatchObject({ attention: "failed", residency: "parked", reason: "harness exited (code 143)" });
 });
 
@@ -185,7 +204,7 @@ test("words waiting for Stop reach the next session once without emitting a fail
 });
 
 test("exit 143 releases the routine's running task before the next tick", async () => {
-  const { log, tasks, runner, clock, liveTurn } = setup();
+  const { log, tasks, runner, clock, liveTurn, sessions } = setup();
   const work = createWork({ log, tasks, runner: () => runner, clock, persona: "p1", mcp: createMcpHub({ secret: "test" }) });
   try {
     const trigger = { kind: "time", every: "minutes", minutes: 10, time: "00:00", zone: "world", tz: "UTC" } as const;
@@ -195,8 +214,9 @@ test("exit 143 releases the routine's running task before the next tick", async 
     const taskId = await waitFor(running, "first firing");
     await runner.whenStarted(taskId);
     (await liveTurn(taskId)).exit(143);
-    await tick();
-    expect(running()).toBeUndefined();
+    await waitFor(() => sessions[1]?.sent.length, "resumed turn");
+    sessions[1]!.exit(143);
+    await waitFor(() => !running(), "the run let go");
     clock.advance(10 * 60_000);
     const next = await waitFor(running, "next firing");
     await runner.whenStarted(next);
