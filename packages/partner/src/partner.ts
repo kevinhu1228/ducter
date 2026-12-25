@@ -2331,7 +2331,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const media = new Promise<MediaRef[]>((resolve) => (mediaSettle = resolve));
     brief.catch(() => mediaSettle([]));
     const replyTo = replyToFor(t);
-    const card = runner.openTaskEarly({ persona: core.persona.id, title, place, ...who, language: taskLanguage(t) }, brief, media).then(
+    const card = runner.openTaskEarly({ persona: core.persona.id, title, place, ...who, language: taskLanguage(t), goalFrom: { turn: t.triggers.map((e) => e.seq) } }, brief, media).then(
       (c) => c,
       () => null,
     );
@@ -2933,6 +2933,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     // D831: the hub stamps every partner call of this turn with who woke it (the person's own
     // message or not), so a rule change on a bound Auto knows it is the keeper's own word.
     (core.mcp as typeof core.mcp & { setTurnPersonSaid?: (persona: string, said: boolean) => void }).setTurnPersonSaid?.(core.persona.id, personSaidOf(turn));
+    core.goalTurn?.(core.persona.id, turn.triggers.map((e) => e.seq)); // D1135
     (core.mcp as typeof core.mcp & { setTurnTeammate?: (persona: string, on: boolean) => void }).setTurnTeammate?.(core.persona.id, !!teammateTurnOf(turn));
     const day = [...batch].reverse().find((e) => e.kind === "day_after");
     if (day) turn.dayAfter = { items: (day.body as Bodies["day_after"]).items };
@@ -3783,6 +3784,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           // D939 (research/304 row 16): an Auto's item never works in the person's own copy: the
           // runner turns a repository place into a fresh clone in the task's scratch folder.
           ...(autoOf ? { forAuto: autoOf } : {}),
+          ...(t ? { goalFrom: { turn: t.triggers.map((e) => e.seq) } } : {}),
         };
         // D360: a later part in the same folder waits for the one before it: held, no task yet.
         if (groupName && groups && groups.wouldHold(core.persona.id, groupName, place)) {
@@ -5121,6 +5123,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           core.apps?.answered(app.id, app.ask);
         }
       }
+      const goal = turn && core.goalOfTurn?.(turn.triggers.map((e) => e.seq)); // D1135
+      if (goal) body.goal = goal;
       core.log.append({ stream: "channel", origin: "partner", kind: "decision", body });
       if (turn) (turn.asked = true), (turn.askedId = body.decisionId);
       // D939 (2026-12-09): a run lives in its thread: the partner's question about it is said there too.

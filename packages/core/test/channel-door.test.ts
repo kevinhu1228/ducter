@@ -97,6 +97,7 @@ test("a colleague outside the Space posts a receipt: the Auto's task opens at on
   // The task: the helper's partner, unattended, marked as carrying a chat's words, the post fenced as data.
   const t = opened[0]!;
   expect(t).toMatchObject({ persona: "default", unattended: true, untrusted: { from: ["chat"] } });
+  expect((t as { goalFrom?: { message?: string } }).goalFrom?.message).toBeString(); // D1135: whose post it is, for code to read
   expect(t.brief).toContain("Check each claim against the expense policy.");
   expect(t.brief).toContain("<channel-message>");
   expect(t.brief).toContain("上周出差的打车费");

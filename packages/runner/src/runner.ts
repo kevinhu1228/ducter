@@ -2935,6 +2935,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // D890: an Auto's Ready check opens read-only to its computer (specFor), and stays so on every resume.
     if (input.readyCheck) body.readyCheck = true;
     if (input.forAuto) body.forAuto = input.forAuto;
+    // D1135: whose words this work goes back to, by record. Shown nowhere; the task isn't told.
+    const goal = core.goalFor?.(id, input);
+    if (goal) body.goal = goal;
     const opened = core.log.append({ persona, stream: stream(id), origin: "system", kind: "task_open", body });
     core.log.append({ persona, stream: stream(id), origin: "system", kind: "body_selected", body: { taskId: id, harness: h, ...(agentNameOf(h) ? { name: agentNameOf(h) } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), why: pick?.why ?? { kind: input.harness ? (you ? "you" : "partner") : "default" } } });
     const card: TaskCard = {

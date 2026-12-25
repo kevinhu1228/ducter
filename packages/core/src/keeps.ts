@@ -715,7 +715,7 @@ export function createKeeps(o: {
   /** D540: tell a task in rounds something now, while its round is under way (the runner's send). */
   tell?: (taskId: string, text: string) => Promise<boolean>;
   /** D609: the one door a piece of work for a helper goes through (core's hand-off store). */
-  hand?: (a: { keep: KeepBody; helper: Helper; text: string; at?: string; /** D837: the work came from a teammate in a chat-app thread (code guards: rule, else the person's card). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string } }) => { handoff: HandoffBody } | { asked: string; handed?: never } | { error: string } | undefined;
+  hand?: (a: { keep: KeepBody; helper: Helper; text: string; /** D1135: handed in the partner's own turn. */ partner?: true; at?: string; /** D837: the work came from a teammate in a chat-app thread (code guards: rule, else the person's card). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string } }) => { handoff: HandoffBody } | { asked: string; handed?: never } | { error: string } | undefined;
   /** D609: every hand-off record (a helper's page groups them by state). */
   handoffs?: () => HandoffsApi | undefined;
   /** D837: the Quiet rules that take what one teammate in one chat app hands this Auto, for its page. */
@@ -2600,7 +2600,7 @@ export function createKeeps(o: {
       // D837: a teammate's ask in a chat-app thread is never a Go: the code hands it at once only
       // under the person's rule, else the person gets the card (asked). Either way nothing is said
       // to the teammate here ("taken" is a fact; the taken line is core's on the claim).
-      const r = o.hand?.({ keep: k, helper: h, text, ...(opt.from ? { from: opt.from } : {}) });
+      const r = o.hand?.({ keep: k, helper: h, text, ...(opt.by === "partner" ? { partner: true as const } : {}), ...(opt.from ? { from: opt.from } : {}) });
       o.onChange?.();
       if (r && "error" in r) return { ok: false, error: r.error };
       if (r && "asked" in r && r.asked) return { ok: true, keep: k, edits: [], asked: r.asked };

@@ -719,6 +719,8 @@ export interface Bodies {
     // hands it; Hold tells the teammate nothing. Answered by code (core/src/team-hands.ts), never
     // by a partner turn: the record's from names the chat app and the teammate (D609).
     handFrom?: import("./handoff.ts").HandoffFromChat & { keepId: string; helper: string; auto: string; text: string };
+    // D1135: a question of the partner's own, asked in a turn that belongs to one goal of the person's: its id.
+    goal?: string;
     // D965: the same question asked again because the person took back the answer the
     // stand-in gave for them (撤回 / Take back): the earlier card's id. That card reads 已撤回 / Taken back.
     again?: string;
@@ -767,6 +769,8 @@ export interface Bodies {
     model?: string;
     // D202: the reasoning effort the user picked (one of the model's own levels), kept so a resume keeps it.
     effort?: string;
+    /** D1135: the goal this work is part of (goal.ts), set by code when it opened; absent: nothing of the person's own started it, as far as code can tell. */
+    goal?: string;
     /** D820: the agent's extra account it opened on (2, 3…; absent: the person's own sign-in). A later move is a task_event `accountMoved`. */
     account?: number;
     brief: string;
@@ -1291,6 +1295,11 @@ export interface Bodies {
   // D967 phase 2: a default that went, but the task's next report asked the same question again: it
   // didn't move the work; it counts as taken back and the question is the person's.
   standin_stalled: { decisionId: string };
+  // D1135 (design/goal-go.md): the goal record, and the silent check beside a real card with its score
+  // against the person's own answer. On the "goals" stream, never shown; nothing acts on them yet.
+  goal: import("./goal.ts").GoalBody;
+  goal_shadow: import("./goal.ts").GoalShadowBody;
+  goal_scored: import("./goal.ts").GoalScoredBody;
   look_used: {
     harness: string;
     model?: string;

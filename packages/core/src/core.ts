@@ -150,6 +150,8 @@ import { identityIdFor, readMemIdentity } from "./mem-identity.ts";
 import { keepSaidAtOnce, keepSaidOnGo, openSaid, type SaidStore } from "./said.ts";
 import { openStanding, prFirstLine, type StandingStore } from "./standing.ts";
 import { createReadyGo, readyJudge, type ReadyJudge } from "./ready-go.ts";
+import { createGoalCheck, type GoalCheck } from "./goal-check.ts";
+import { createGoals } from "./goals.ts";
 import { createWriteGoes } from "./write-goes.ts";
 import { createOwnWords, peopleOfLedger } from "./own-words.ts";
 import { takeBackAtOnce } from "./mem-takeback.ts";
@@ -484,6 +486,8 @@ export interface CoreOptions {
   decide?: { backend: () => DecideBackend | undefined };
   /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
   skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number; me?: () => Promise<string | undefined> };
+  /** D1135: the silent goal check's model turn (a fake in tests; else the partner's own model, never in a test). */
+  goalAsk?: (prompt: string) => Promise<{ text: string }>;
   /** D1120: reads whether a PR's review passed (a fake in tests). */
   readyJudge?: ReadyJudge;
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; movingAsk?: import("./keeps.ts").KeepMovingAsk; goOnAsk?: import("./keeps.ts").KeepGoOnAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** D989 (#579): the cheap model that rewrites a routine's brief when the words change. */ briefAsk?: import("./keeps.ts").KeepBriefAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean; /** D950: how the home writes a gate pin line here (a fake in tests; under test without one, nothing is written). */ pinWrite?: (line: string) => { ok: true } | { ok: false; error: string } };
@@ -2154,8 +2158,25 @@ export function startCore(opts: CoreOptions = {}): Core {
     judge: () => readyJudgeAsk,
     used: (id) => void standing.firstUse(id),
   });
-  const handoffs = createHandoffs({
+  // D1135: whose words each piece of work goes back to, by record; shown nowhere and nothing acts on it yet.
+  const goals = createGoals({
     log,
+    handoffs: () => handoffs?.all() ?? [],
+    auto: (id) => ((k) => (k ? { title: k.title, said: k.said, ...(k.limits ? { limits: k.limits } : {}), at: k.editedAt ?? k.createdAt } : undefined))(keepsRef?.get(id)),
+    autoOfRoutine: keepOfClock,
+    repoOf: (id) => goalRepoOf(id),
+  });
+  const goalRepoOf = (id: string): string | undefined => {
+    const c = tasks.get(id);
+    const clone = c?.place?.kind === "repo" && c.place.clone ? repoOfClone(c.place.clone)?.repo : undefined;
+    return clone ?? /^github\.com\/([\w.-]+\/[\w.-]+)$/.exec(c?.projectKey ?? "")?.[1] ?? workRef?.owned.of(id)[0]?.split("#")[0]?.toLowerCase();
+  };
+  const goalTurns = new Map<string, number[]>();
+  let goalAskRef = opts.goalAsk;
+  let goalCheck: GoalCheck | undefined;
+  const handoffs: ReturnType<typeof createHandoffs> = createHandoffs({
+    log,
+    goalOf: (a) => goals.forHandoff(a),
     helper: (id) => helpersRef?.get(id),
     now: () => clock.now(),
     lang: () => langNow(),
@@ -2599,7 +2620,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     const theirs = auto && auto.keepId !== id ? runtimeOf(keepsRef?.get(auto.keepId)).push : undefined;
     return theirs?.length ? [...theirs] : undefined;
   };
-  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, askedAside: (id: string) => Boolean(workRef?.routines.goalOf(id)) && tasks.asideOnly(id), readyOnWords: (id: string, body: Bodies["report"]) => readyGo.take(id, body), importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: defaultSpine(log.spine), bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, appReads, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
+  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, askedAside: (id: string) => Boolean(workRef?.routines.goalOf(id)) && tasks.asideOnly(id), readyOnWords: (id: string, body: Bodies["report"]) => readyGo.take(id, body), goalFor: (id, input) => goals.forOpen(id, input), goalTurn: (p, seqs) => void goalTurns.set(p, seqs), goalOfTurn: (seqs) => goals.ofEvents(seqs), importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: defaultSpine(log.spine), bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, appReads, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
   api.channelDoor = channelDoor; // D883: a bound item's outcome is the door's to say, never the partner's
   api.taskAgentCheck = taskAgentCheck; // D763 phase 2: partner tools name installed & consented ACP agents
@@ -2957,6 +2978,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     needsYou: (taskId) => ((c) => c && tasks.setState(taskId, "needs_you", c.residency))(tasks.get(taskId)),
   });
   api.standIn = standIn;
+  // D1135: what the goal check would have done, kept beside each real card and scored on the person's answer.
+  goalCheck = createGoalCheck({ log, goals, ask: () => goalAskRef, handoffs: () => handoffs.all(), owned: (id) => work.owned.of(id), repoOf: goalRepoOf, someoneElse: (p) => !!p && partners.get(p)?.talks === "other" });
   // D478, D479, D747 (#338): a task_open that records `replaces` retires that task (replaces.ts):
   // by its id, never by title, whatever the open's origin (the runner's real opens are origin system).
   retireOnOpen({ log, tasks, away: onHandAway });
@@ -3148,7 +3171,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D540: a one-off ask while a round is under way reaches it now.
     tell: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "partner").then(() => true) : Promise.resolve(false)),
     // D609: keep_change hand is one door, through the one record (never a second arrival for the same item).
-    hand: ({ keep, helper, text, from }) => {
+    hand: ({ keep, helper, text, from, partner }) => {
       // D837: a teammate's ask in a chat-app thread is never a Go: code guards it (a rule for
       // that teammate and that Auto hands at once; otherwise the person gets the card).
       if (from) {
@@ -3159,7 +3182,8 @@ export function startCore(opts: CoreOptions = {}): Core {
         return { handoff: r.handed };
       }
       // D609: keep_change hand is one door, through the one record (never a second arrival for the same item).
-      return handoffs.giveLocal({ helper, text, fromName: persona.name, ...(persona.id ? { persona: persona.id } : {}) });
+      const goal = partner ? goals.ofEvents(goalTurns.get(keep.persona ?? persona.id) ?? []) : undefined; // D1135
+      return handoffs.giveLocal({ helper, text, ...(goal ? { goal } : {}), fromName: persona.name, ...(persona.id ? { persona: persona.id } : {}) });
     },
     // D837: the quiet rules that take what one teammate in one chat app hands an Auto, for its page.
     takesFrom: (keepId) => teamHandsRef?.rulesOf(keepId) ?? [],
@@ -5200,6 +5224,10 @@ export function startCore(opts: CoreOptions = {}): Core {
         // D1115: whether a round that ended left work to go on with now.
         if (!opts.keeps?.goOnAsk && process.env.NODE_ENV !== "test")
           keepsRef?.setGoOnAsk(keepGoOnAsk(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-go-on", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })));
+        // D1135: the acts a question asks for, the words that handed the work over, any that hold it (the cheapest tier missed a third: research/321).
+        // A trial, and it costs a model turn a question: only on a home whose data folder holds the file `goal-trial`.
+        if (process.env.NODE_ENV !== "test" && existsSync(join(dataDir, "goal-trial")))
+          goalAskRef ??= createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: false, dir: "goal-go", timeoutMs: 90_000, system: "You answer with one line of JSON and nothing else. You never use tools." });
         // D1120: whether another task's review of a PR passed, before Ducter marks it ready on the person's standing words.
         readyJudgeAsk ??= readyJudge(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: false, dir: "ready-go", timeoutMs: 90_000, system: "You answer with one JSON object and nothing else. You never use tools." }));
         // D890: whether a failed round failed on its computer (then a Ready check).
@@ -5292,6 +5320,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       await connectors.stop().catch(() => {}); // D991: plugin servers that stay
       wmSection.stop(); // D905: its morning look and debounce
       moveIn.stop(); // D869 phase 2: the card's Go listener
+      goalCheck?.stop(); // D1135
       api.standIn?.stop(); // D965: nothing answered after the home stops
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
       keepSpecsRef?.stop();
