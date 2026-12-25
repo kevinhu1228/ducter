@@ -17710,7 +17710,7 @@ svg .wave.w2.on {
   top: 0;
   visibility: hidden;
   z-index: 40;
-  width: 300px;
+  width: 320px;
   max-width: calc(100vw - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -17870,24 +17870,28 @@ svg .wave.w2.on {
   font-size: var(--xs);
   color: var(--ink-muted);
 }
-.tp-model {
+/* D1143: who, the model and the computer: one line each, its value at the end, a press turns the card. */
+.tp-effort {
+  padding-bottom: 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.tp-line {
   display: flex;
   align-items: center;
   gap: var(--s2);
   width: 100%;
-  min-height: 44px;
-  margin-top: 10px;
-  padding: 8px 2px 0;
-  border-top: 1px solid var(--line-soft);
+  min-height: 40px;
+  padding: 0 2px;
   text-align: left;
   color: var(--ink-muted);
 }
-.tp-model small {
+.tp-line small {
   flex: none;
   font-size: var(--xs);
   font-weight: 700;
 }
-.tp-model .w {
+.tp-line .w {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -17898,15 +17902,41 @@ svg .wave.w2.on {
   font-weight: 650;
   color: var(--ink);
 }
-.tp-model svg {
+.tp-line svg {
   flex: none;
 }
+.tp-more {
+  margin-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+.tp-more .w {
+  text-align: left;
+}
 @media (hover: hover), (any-hover: hover) {
-  .tp-model:hover .w {
+  button.tp-line:hover .w {
     text-decoration: underline;
     text-decoration-color: var(--faint);
     text-underline-offset: 3px;
   }
+}
+.tp-go {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: 10px 0 4px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+.tp-go p,
+.tp-wait {
+  margin: 0;
+  font-size: var(--sm);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.tp-go .widen {
+  font-weight: 700;
+  color: var(--ink);
 }
 .tp-list-head {
   display: flex;
@@ -17950,6 +17980,34 @@ svg .wave.w2.on {
 .tp-list button.on {
   font-weight: 700;
 }
+.tp-list button.art {
+  min-height: 48px;
+  padding-block: 4px;
+}
+.tp-list button.off {
+  opacity: 0.55;
+}
+.tp-list .pic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 32px;
+}
+.tp-list .pic img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.tp-list .w small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--xs);
+  font-weight: 500;
+  color: var(--ink-muted);
+}
 .tp-said {
   margin: 8px 0 0;
   font-size: var(--xs);
@@ -17969,6 +18027,7 @@ svg .wave.w2.on {
 /* A phone: 44pt targets; the chip wraps under the hint, never pushing Send. */
 @media (pointer: coarse) {
   .ctune-chip,
+  .tp-line,
   .tp-list button {
     min-height: 44px;
   }

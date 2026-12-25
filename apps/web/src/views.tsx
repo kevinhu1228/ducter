@@ -3364,125 +3364,6 @@ export function candFacts(c: Candidate): string[] {
 /** A candidate's why as an accessible name or a tooltip: its facts read aloud. */
 export const candReason = (c: Candidate): string => spoken(A.L, ...candFacts(c));
 
-/** 换谁来做 / Switch who does it: who does it now, who else could with why and the limit each,
- *  the ones that can't greyed with why, and 换到 X 接着做 / Continue on X. */
-function SwitchList({ task }: { task: Task }) {
-  const [pick, setPick] = useState("");
-  const list = A.candidates.get(task.id);
-  const running = ["working", "queued"].includes(attention(task));
-  if (!list) return <div class="small sub">{t("who.loading")}</div>;
-  const keyOf = (c: Candidate) => `${c.device ?? ""}|${c.harness}/${c.model ?? ""}`;
-  const chosen = list.find((c) => !c.blocked && !c.current && keyOf(c) === pick);
-  const free = list.filter((c) => !c.blocked && !c.current).length;
-  // D157: two or more computers: the list grouped by computer (the phone has no island strip).
-  const multi = list.some((c) => c.device);
-  const groups: string[] = [];
-  for (const c of list) if (!groups.includes(c.device ?? "")) groups.push(c.device ?? "");
-  const cur = list.find((c) => c.current)?.device;
-  const moving = !!chosen && multi && !!chosen.device && chosen.device !== cur;
-  const row = (c: Candidate) => {
-    const key = keyOf(c);
-    const off = !!c.blocked;
-    return (
-      <button key={key} role="radio" aria-checked={pick === key} disabled={off || c.current} class={`cand${off ? " off" : ""}${pick === key ? " on" : ""}${c.waits ? " waits" : ""}`} onClick={() => setPick(key)}>
-        <Coin harness={c.harness} size={36} off={off} />
-        <span class="grow">
-          <Facts class="nm" items={[<b>{harnessName(c.harness)}</b>, c.model && modelName(c.model)]} />
-          <small>{whereCandReason(c) || <Facts items={candFacts(c)} />}</small>
-        </span>
-        {c.current && <small class="now">{t("who.now")}</small>}
-      </button>
-    );
-  };
-  const go = moving ? t("switch.move.go", chosen!.deviceName ?? "") : chosen ? t("who.go", candName(chosen)) : "";
-  return (
-    <div class="switch-list" role="radiogroup" aria-label={t("who.switch")}>
-      {/* D282: the same agent, another model or effort, in place: its own session carries on. */}
-      <TuneInPlace task={task} device={cur} />
-      {/* D161 (6): with two or more computers the sheet says it covers where too. */}
-      {multi && <div class="switch-sub">{t("switch.sub")}</div>}
-      <div class="small sub">{t(running ? "who.switch.note" : "who.switch.note.idle")}</div>
-      {multi
-        ? groups.map((g) => {
-            const dv = computerOf(g);
-            return (
-              <div key={g} class="switch-group">
-                <div class="switch-head">
-                  {/* D161 (9): a group head is the device's mini card. */}
-                  {dv && <img src={deviceArt(dv)} alt="" />}
-                  <b>{dv?.name ?? g}</b>
-                  {dv && (
-                    <span class={`sw-state ${dv.state}`}>
-                      <i class="sdot" aria-hidden="true" />
-                      {computerState(dv)}
-                    </span>
-                  )}
-                </div>
-                {list.filter((c) => (c.device ?? "") === g).map(row)}
-              </div>
-            );
-          })
-        : list.map(row)}
-      {free === 0 && <div class="small sub">{t("cand.none")}</div>}
-      {moving && (
-        <div class="move-lines">
-          <div class="small">{t(placeOf(task).kind === "repo" ? "switch.move.explain" : "switch.move.plain")}</div>
-          {chosen!.needsSignIn && <div class="small">{t("switch.move.signin")}</div>}
-          {chosen!.widens && <div class="small widen">{t("switch.move.widens")}</div>}
-        </div>
-      )}
-      {chosen &&
-        (A.switching ? (
-          <div class="small sub">{go}…</div>
-        ) : (
-          <Btn kind="primary" label={go} about={title(task)} onClick={() => A.switchTask(task.id, chosen.harness, chosen.model, candName(chosen), moving ? chosen.device : undefined)} />
-        ))}
-    </div>
-  );
-}
-
-/**
- * D282: the model and effort of the agent doing it, changed in place. A pick goes at once; the
- * agent's own session carries on with it from the next turn, nothing condensed. Only where the
- * agent lists its own models (live).
- */
-function TuneInPlace({ task, device }: { task: Task; device?: string }) {
-  const h = harnessOf(task);
-  // D352: the agent's live list (a model newer than this Ducter included), the one it's on always a chip.
-  const tune = inPlaceTune(A.newTaskOptions?.models ?? [], h, device, modelOf(task), effortOf(task));
-  if (!tune) return null;
-  const { models, model, effort } = tune;
-  const pick = (m: string, e?: string) => A.retuneTask(task.id, h, m, e);
-  return (
-    <div class="nt-tune switch-tune">
-      <div class="nt-chips">
-        <small>{t("newtask.model")}</small>
-        <div class="nt-chip-row" role="radiogroup" aria-label={t("newtask.model")}>
-          {models.map((m) => (
-            <Choice key={m.id} label={m.label} on={m.id === model?.id} onClick={() => m.id !== model?.id && pick(m.id)}>
-              {m.label}
-            </Choice>
-          ))}
-        </div>
-      </div>
-      {model?.efforts?.length ? (
-        <div class="nt-chips">
-          <small>{t("newtask.effort")}</small>
-          <div class="nt-chip-row" role="radiogroup" aria-label={t("newtask.effort")}>
-            {model.efforts.map((e) => (
-              <Choice key={e} label={effortWord(A.L, e)} on={e === effort} onClick={() => e !== effort && pick(model.id, e)}>
-                {effortWord(A.L, e)}
-                {e === model.defaultEffort && <small class="nt-dflt">{t("newtask.effort.default")}</small>}
-              </Choice>
-            ))}
-          </div>
-        </div>
-      ) : null}
-      <div class="small sub">{t("switch.tune.note", harnessName(h))}</div>
-    </div>
-  );
-}
-
 /** The folder a task works in, as a path: on hover only, never spelled out (D127). */
 function placePath(task: Task): string {
   const p = placeOf(task) as { repoPath?: string; path?: string };
@@ -3949,7 +3830,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
           </span>
           <div class="head-words">
             <h1 title={safe(title(task))}>{safe(cutAtWord(shortTitle(title(task)), 90)) || t("task.unknown")}</h1>
-            <TaskMeta task={task} stateLabel={stateWord} onSwitch={canSwitch && !cantSwitches(task) ? () => A.openSwitch(task.id) : undefined} />
+            <TaskMeta task={task} stateLabel={stateWord} />
             {/* D602: 结束任务 asks in place, one line under the meta line. */}
             <EndAsk task={task} />
             {/* D261: what it waits for, always (its waiter, its reason, what it last reported, or
@@ -3991,7 +3872,6 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
         <HandsetLine task={task} />
         {/* D306: keep it in sight on the Lock Screen or in the notification shade. */}
         <AmbientLine task={task} />
-        {A.switchFor === id && <SwitchList task={task} />}
         {finished(task) && (
           <div class="outcome">
             {lede && <div class="said">{lede}</div>}

@@ -561,6 +561,7 @@ class AppState {
   newTaskOptions?: { places: PlaceChoice[]; candidates: Candidate[]; models?: AgentModels[]; ducterFolders?: DucterFolderView[] };
   nt: NewTaskDraft = freshDraft();
   switchFor = "";
+  switchView: "main" | "agents" = "agents";
   switching = "";
   /** The user's connections (D96) and what oo is set up with, once asked for. */
   connections?: ConnectionView[];
@@ -1684,10 +1685,17 @@ class AppState {
     this.send({ t: "task_new_options" });
   }
 
-  openSwitch(taskId: string) {
-    if (this.switchFor === taskId) this.switchFor = "";
+  /** D1143: the one card at the task's composer (who, model, computer), on its first page or, from
+   *  换谁来做 anywhere else, on who; again, it closes. */
+  openSwitch(taskId: string, view: "main" | "agents" = "agents") {
+    if (this.switchFor === taskId) return this.closeSwitch();
+    (this.switchFor = taskId), (this.switchView = view);
     // D282: and the agents' own model lists, for the in-place model and effort picker.
-    else (this.switchFor = taskId), this.send({ t: "candidates", taskId }), this.send({ t: "task_new_options" });
+    this.send({ t: "candidates", taskId }), this.send({ t: "task_new_options" });
+    this.changed();
+  }
+  closeSwitch() {
+    this.switchFor = "";
     this.changed();
   }
 
