@@ -174,6 +174,9 @@ func TestUpdateAllSuperseded(t *testing.T) {
 		if !hasText(tester, title) || !hasText(tester, stale) || hasText(tester, app.L.T("upall.stop")) {
 			t.Fatalf("unexpected outdated banner: %q", tester.Texts())
 		}
+		if n, running := app.updatesWaiting(); running || n != 1 {
+			t.Fatalf("the header still says it is updating: %d %v", n, running)
+		}
 		if got := app.updAllVersions(&items[1]); got != "0.1.264" {
 			t.Fatalf("worker version %q", got)
 		}
