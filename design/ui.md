@@ -331,13 +331,14 @@ the clay thing awaited (PR, cloud, envelope, clock, file; `design/art/assets/alp
 
 **A task resting on its own wait (D279, D1154).** Its state in the head's meta line is when it comes
 back, **21:59 回来 / Back at 21:59**, in the waiting ink. Under the head, on the page's own left edge
-(D542), one block says the rest once. Line 1 (`--md` 700): what it waits for, **等 lina 评审 #2226**; for a
-watch it is a press, with a chevron, that opens how it checks under it. Line 2 (`--sm`, muted ink, tabular),
+(D542), one block says the rest once. Line 1 (`--md` 700): what it waits for, **等 lina 评审 #2226**; on a
+page of its own whose bar has the task's name, that is the page's title instead, over the state. Line 2 (`--sm`, muted ink, tabular),
 each fact its own element: **20 分钟后再看 / Next look in 20 min**, **每 30 分钟看一次 / Looks every 30 min**,
 **上次 21:31 / Last at 21:31**, **还没有新的 / Nothing new yet** (or what the look found), and the day it gives
-up only when that is within a day; else that day and how many looks there were are its tooltip. Then
+up only when that is within a day; else that day and how many looks there were are its tooltip; a small chevron after the last opens how it
+checks. Then
 **现在就去看一次** (secondary, small) and **不用再去看了** (text, small); gaps 8. A wait on a time alone is line 1
-and the state. A usage limit (D297) is the same block. While it stands, the head's own line and the
+and the state. A usage limit (D297) is the same block with its own buttons. While it stands, the head's own line and the
 transcript's end line are left out: a wait is never said twice. When it comes true, **等到了，接着做** stands
 there in `--done-ink` for 2.6 s. No ring, no pebbles, no deadline track: they drew what the words say.
 

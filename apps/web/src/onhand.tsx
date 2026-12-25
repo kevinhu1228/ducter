@@ -2145,7 +2145,7 @@ function TodoPart({ room, filtered }: { room: Room; filtered: boolean }) {
 const groupOpen = new Set<string>();
 
 /** A part's mark, every row's own (D1152): a part still held waits its turn. */
-const PartMark = ({ task, k }: { task?: Task; k: ReturnType<typeof markOf> }) => (task ? <TaskMark x={task} /> : <RowMark k={k === "held" ? "waiting" : k === "dropped" ? "stopped" : k} />);
+const PartMark = ({ task, k }: { task?: Task; k: ReturnType<typeof markOf> }) => (task ? <TaskMark x={task} /> : <RowMark k={k === "dropped" ? "stopped" : k} />);
 
 /** D430: a part's name: the person's own words when it does one line of their message, else its title. */
 function partWords(r: MemberRow): string {

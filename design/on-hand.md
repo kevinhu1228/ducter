@@ -407,6 +407,11 @@ write the same `sidebar.json`.
 - *One needs-you set* (`waitsForYou`): the number in the sidebar and the sentence, the section in both arrangements and in Compact. A failure is in it only until it is
   looked at, and never where the home says who needs the person; then it stands with what ended, in its own mark.
 - *Autos have no cards here.* They are on the Auto page (`standing-work.md` §0); one that asks still stands under 待你处理. The Auto row is there with none, too.
+- *An opened task that waits says it once* (`waitblock.go`, the Mac; it takes the place of D279's watch card there): its title is what it waits for, its state when it is back;
+  under them one muted line, each fact its own (when it looks again, how often, when it last looked, what it found), then **现在就去看一次 / Check now** and **不用再去看了 / Stop checking**.
+  No ring, no track, and no wait line at the transcript's end. The day it gives up is in the line within a day of it, else in its tooltip with how many times it looked. How it checks
+  unfolds from that line. A wait on a time alone is the title and the state only; one on an agent's limit keeps its own buttons and drops its ring and its second telling.
+- *A group's card* wears the shared row marks for its parts (a wait is the clock). A part held in line keeps its dashed ring, a cancelled one its cross.
 - *待你处理 has one shape, a row* (`askrow.go`), for a task's question, the partner's own, another partner's and an Auto's, in one sheet. Where the home recommends a Go
   that can be undone and the card is nothing but its question, the row answers it: that choice in its own words (cut at a word; a whole sentence is no button) with
   **回复… / Reply…** beside it, the field opening under the row. Every other ask (it sends, pays, fills, lets something in, shows files, has a third choice) has only
@@ -432,8 +437,9 @@ same `sidebar.json`, words and order as the Mac; what is only the browser's:
   The same line stands beside the conversation. What the page is narrowed to leads it, and gives way to an ellipsis first.
 - *Auto on a phone* is a place in the bar's menu, first after 任务 / Tasks, and stands at the foot of All tasks with 做过的事 and 替你做过的.
 - *A group's bar* says 对话 / 全部任务 / its name from 720 of bar up, else ‹ 全部任务. A task alone has more in its bar: under 980 it is ‹ 全部任务 and the title.
-- *One set of marks:* a group's card on All tasks and the Auto page's rows wear `RowMark`; a part in line wears the waiting clock. The part's number and the thread joining them stay.
-- *An opened task* offers 放下 / Put down only in ⋯, and says its wait once (`ui.md`, D279).
+- *One set of marks:* a group's card on All tasks and the Auto page's rows wear `RowMark`; a part held in line keeps its dashed ring, a cancelled one its cross. The part's number and the thread joining them stay.
+- *An opened task* offers 放下 / Put down only in ⋯, and says its wait once, as the Mac does (`ui.md`, D279). Where no bar has the task's name (a phone, beside the conversation) the title
+  stays the name, and what it waits for leads the block.
 - *A tab in the hand* stays faint in its place while its name follows the pointer, as a row does. The chosen tab gives way to its neighbours down to 160.
 - *An ask's row* (`answersInRow`): every field of a decision is placed as "row" or "read" (`ASK_FIELDS` in `open-asks.ts`), and a new one does not typecheck until it is. 「n 个都按默认」 /
   Go on all n defaults counts and answers the same set, in the conversation too. A written reply's row opens on its draft.

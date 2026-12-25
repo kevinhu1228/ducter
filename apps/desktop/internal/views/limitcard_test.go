@@ -71,7 +71,7 @@ func TestLimitCard(t *testing.T) {
 		tt.Frame()
 		got := texts(tt)
 		when := app.soon(reset)
-		for _, want := range []string{app.L.T("limit.head", "Claude Code"), app.L.T("limit.back", when), app.L.T("limit.handoff", "Codex"), app.L.T("limit.cancel"), app.L.T("limit.auto")} {
+		for _, want := range []string{app.L.T("limit.line", "Claude Code"), app.L.T("limit.state", when), app.L.T("limit.handoff", "Codex"), app.L.T("limit.cancel"), app.L.T("limit.auto")} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: the limit card lacks %q in:\n%s", lang, want, got)
 			}

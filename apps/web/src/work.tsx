@@ -6,6 +6,7 @@
 import type { Bodies, CheckSpec, RoutineView, UntilView, WaiterView } from "@ducter/protocol";
 import { detect, inLanguage, scriptOfLang, words as byLang } from "@ducter/protocol/src/lang.ts";
 import { DEFAULT_EVERY_MS, describeCheck, describePredicate } from "@ducter/protocol/src/checks.ts";
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { figArt, PartnerMark } from "./partners.tsx";
@@ -211,12 +212,12 @@ export const waitStands = (task: Task): boolean => attention(task) === "blocked"
 
 const DAY_MS = 86_400_000;
 
-/** An opened task resting on its wait, said once (D1154): what it waits for, and how it checks a press
- *  away; then, muted, each fact its own: when it looks again, how often, when it last looked and what
- *  it found, and the day it gives up once that is within a day; then 现在就去看一次 and 不用再去看了. A wait
+/** An opened task resting on its wait, said once (D1154): what it waits for; then, muted,
+ *  each fact its own: when it looks again, how often, when it last looked and what it found, and the day
+ *  it gives up once that is within a day, with how it checks behind the chevron after the last; then 现在就去看一次 and 不用再去看了. A wait
  *  on a time alone is its first line, and the state above says when. When it comes true, one line says
- *  so, then the task carries on. */
-export function WatchCard({ task, wakes, wokeAt }: { task: Task; wakes: number; wokeAt: number }) {
+ *  so, then the task carries on. titled: the page's title is what it waits for already. */
+export function WatchCard({ task, wakes, wokeAt, titled }: { task: Task; wakes: number; wokeAt: number; titled?: boolean }) {
   const w = A.S.waiterFor(task.id);
   const [how, setHow] = useState(false);
   const [, tick] = useState(0);
@@ -237,14 +238,9 @@ export function WatchCard({ task, wakes, wokeAt }: { task: Task; wakes: number; 
       </section>
     );
   if (!w || !waitStands(task)) return null;
-  if (w.limit) return <LimitCard w={w} />;
-  const words = storyOf(task).words;
-  if (!w.check && !w.event)
-    return (
-      <section class="watch">
-        <p class="watch-for">{words}</p>
-      </section>
-    );
+  const said = titled ? null : <p class="watch-for">{storyOf(task).words}</p>;
+  if (w.limit) return <LimitCard w={w} said={said} />;
+  if (!w.check && !w.event) return said && <section class="watch">{said}</section>;
   const left = backOf(w).left;
   const looks = wakes + (w.looks ?? 0);
   const looked = Date.parse(w.lastLookAt ?? "") || 0;
@@ -257,17 +253,24 @@ export function WatchCard({ task, wakes, wokeAt }: { task: Task; wakes: number; 
     last ? tp("watch.last", soonish(new Date(last).toISOString())) : "",
     last ? (looked >= (wokeAt || 0) ? t("watch.nothing") : (A.S.looksOf(task).at(-1)?.summary ?? "")) : "",
     soonOver ? ends : "",
-  ];
+  ].filter(Boolean);
   const tip = [looks > 1 ? t("watch.tally", looks) : looks ? t("watch.tally.one") : "", soonOver ? "" : ends].filter(Boolean).join("\n");
   return (
     <section class="watch">
-      <button type="button" class="watch-for" aria-expanded={how} title={t("wait.how.title")} onClick={() => setHow(!how)}>
-        <span>{words}</span>
-        <Chev open={how} />
-      </button>
-      <p class="watch-facts" title={tip || undefined}>
-        <Facts items={facts} />
-      </p>
+      {said}
+      <div class="watch-facts" title={tip || undefined}>
+        {facts.map((f, i) => (
+          <span key={f}>
+            {f}
+            {/* The chevron stays beside the last fact, wherever that wraps. */}
+            {i === facts.length - 1 && (
+              <button type="button" class="watch-how" aria-expanded={how} aria-label={t("wait.how.title")} title={t("wait.how.title")} onClick={() => setHow(!how)}>
+                <Chev open={how} />
+              </button>
+            )}
+          </span>
+        ))}
+      </div>
       {how && <WaitHow task={task} brief />}
       <div class="btns">
         <Btn kind="secondary" size="sm" label={t("wait.look")} onClick={() => A.waiterAction(w.waiterId, "look")} />
@@ -309,18 +312,18 @@ export function limitState(w: WaiterView, now = Date.now()): string {
 /** D297: the reset's grace minute (core/src/limits.ts RESET_GRACE_MS). */
 const LIMIT_GRACE_MS = 60_000;
 
-/** D297: a task resting on its agent's usage limit: whose limit and when it carries on; Hand it to
- *  {agent} now when another signed-in agent can take it, Stop waiting, and under them the choice to
+/** D297: a task resting on its agent's usage limit, under what it waits for and its state (which says when
+ *  a known one resets): when it tries again if the reset isn't known, what used most of it, Hand it to {agent} now when another signed-in agent can take it, Stop waiting, and under them the choice to
  *  hand off right away next time. */
-export function LimitCard({ w }: { w: WaiterView }) {
+export function LimitCard({ w, said }: { w: WaiterView; said?: ComponentChildren }) {
   const l = w.limit!;
   const at = limitAt(w);
   const to = l.handTo;
   return (
     <section class="watch limit">
-      <p class="watch-for">{t("limit.head", harnessName(l.harness))}</p>
+      {said}
       <div class="watch-facts">
-        {at && <p>{l.resetKnown ? t("limit.back", soonish(at)) : t("limit.back.unknown", soonish(at))}</p>}
+        {at && !l.resetKnown && <span>{t("limit.back.unknown", soonish(at))}</span>}
         {/* D591: what used most of this agent this week. */}
         <UsageWhy harness={l.harness} {...(w.taskId ? { taskId: w.taskId } : {})} />
       </div>

@@ -183,13 +183,15 @@ describe.if(!!CHROME)("in the real client", () => {
       for (const w of [390, 1400]) {
         await start(tab, w, w >= 1000 ? "task=w2/full" : "task=w2");
         await until(tab, "the wait", `document.querySelector(".watch .watch-facts")`);
-        const words = await tab.probe<string>(`document.querySelector(".watch .watch-for").innerText.trim()`);
-        expect(await tab.probe<number>(`document.querySelector(".task-page").innerText.split(${JSON.stringify(words)}).length - 1`)).toBe(1);
-        expect(await tab.probe<string[]>(`[...document.querySelectorAll(".watch .facts > *")].map((e) => e.textContent.replace(/\\d+:\\d+/, "t").replace(/\\d+/, "n"))`)).toEqual(["Next look in n min", "Looks every n min", "Last at t", "Nothing new yet"]);
-        expect(await tab.probe<number>(`document.querySelectorAll(".task-page svg.ring, .task-page .groove-track, .task-page .wait-end").length`)).toBe(0);
+        // With its name in the bar the page's title is what it waits for; on a phone that leads the block.
+        const words = "Waiting until the build of Orchard 0.9.42-rc.1 finishes";
+        expect(await tab.probe<string>(`document.querySelector(${w >= 1000 ? '".task-page h1"' : '".watch .watch-for"'}).textContent`)).toBe(words);
+        expect(await tab.probe<number>(`document.querySelector(".task-page").textContent.split(${JSON.stringify(words)}).length - 1`)).toBe(1);
+        expect(await tab.probe<string[]>(`[...document.querySelectorAll(".watch .watch-facts > span")].map((e) => e.textContent.replace(/\\d+:\\d+/, "t").replace(/\\d+/, "n"))`)).toEqual(["Next look in n min", "Looks every n min", "Last at t", "Nothing new yet"]);
+        expect(await tab.probe<number>(`document.querySelectorAll(".task-page .watch svg:not(.chev-g), .task-page .groove-track, .task-page .wait-end").length`)).toBe(0);
         expect(await tab.probe<string[]>(`[...document.querySelectorAll(".task-page button")].map((e) => e.textContent.trim()).filter((x) => /Put down/.test(x))`)).toEqual([]);
         // How it checks is one press away, in the same block.
-        await press(tab, `document.querySelector(".watch button.watch-for")`);
+        await press(tab, `document.querySelector(".watch .watch-how")`);
         await until(tab, "how it checks", `document.querySelector(".watch .kv code.check")`);
       }
     });

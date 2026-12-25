@@ -415,7 +415,9 @@ func (a *App) taskTail(c *ui.Context, task *store.Task, m *taskMemo) {
 					}
 				})
 			}
-			a.endLine(c, task, m)
+			if m.working && m.inTurn || !a.waitStands(task) {
+				a.endLine(c, task, m)
+			}
 			if handoffStands(task, m) {
 				a.handoffNote(c, task)
 			}
@@ -441,7 +443,7 @@ func (a *App) tailEndShows(task *store.Task, m *taskMemo) bool {
 	if m.working && m.inTurn {
 		return a.workingLineShows(task, m.turns, m.blocks)
 	}
-	return a.S.WaiterFor(task.ID) != nil && task.Attention() != protocol.NeedsYou && !finished(task)
+	return a.S.WaiterFor(task.ID) != nil && task.Attention() != protocol.NeedsYou && !finished(task) && !a.waitStands(task)
 }
 
 // handoffStands (D1138): the hand-off's line stands at rest, never under work
@@ -580,19 +582,25 @@ func (a *App) waitLine2(c *ui.Context, task *store.Task, w *protocol.Waiter) {
 		if !open || !expandable {
 			return
 		}
-		row := func(label string, body func()) {
-			ui.Column(c.Key(label)).Gap(2).MinWidth(0).Children(func() {
-				uiText(c, label).FontSize(t.XS).FontWeight(600).TextColor(t.InkMuted)
-				body()
-			})
-		}
-		value := func(s string) {
-			uiText(c, s).FontSize(stepSize).LineHeight(leadingFor(s, 1.5)).TextColor(t.InkSoft).Selectable()
-		}
-		ui.Column(c.Key("waitdetail")).Gap(t.S3).Padding(t.S2, 0, t.S1, 22).MinWidth(0).Children(func() {
-			// When it last looked is said under how often (waitCadence).
-			a.waitRows(c, task, row, value)
+		a.waitHow(c, task)
+	})
+}
+
+// waitHow is how a wait checks, unfolded under its line.
+func (a *App) waitHow(c *ui.Context, task *store.Task) {
+	t := a.T
+	row := func(label string, body func()) {
+		ui.Column(c.Key(label)).Gap(2).MinWidth(0).Children(func() {
+			uiText(c, label).FontSize(t.XS).FontWeight(600).TextColor(t.InkMuted)
+			body()
 		})
+	}
+	value := func(s string) {
+		uiText(c, s).FontSize(stepSize).LineHeight(leadingFor(s, 1.5)).TextColor(t.InkSoft).Selectable()
+	}
+	ui.Column(c.Key("waitdetail")).Gap(t.S3).Padding(t.S2, 0, t.S1, 22).MinWidth(0).Children(func() {
+		// When it last looked is said under how often (waitCadence).
+		a.waitRows(c, task, row, value)
 	})
 }
 
@@ -1416,12 +1424,13 @@ func (a *App) taskHeadCompact(c *ui.Context, task *store.Task, m *taskMemo) {
 	const face = taskMarkW
 	ui.Column(c.Key("headcol")).Gap(t.S2).MinWidth(0).Children(func() {
 		if a.columnsOn { // D1154: the tab is its name and deskStanding its state; here only what came of it, or what it waits for
-			ui.Column(c.Key("says")).MinWidth(0).Children(func() { // there with nothing in it too, so what follows lines up
+			ui.Column(c.Key("says")).Gap(t.S1).MinWidth(0).Children(func() { // there with nothing in it too, so what follows lines up
 				if finished(task) {
 					a.outcome(c, task)
 				} else {
 					a.taskHeadline(c, task)
 				}
+				a.waitBlock(c, task, m)
 			})
 			a.headMeta(c, task)
 			a.headRest(c, task, m)
@@ -1483,7 +1492,9 @@ func (a *App) headMeta(c *ui.Context, task *store.Task) {
 func (a *App) headRest(c *ui.Context, task *store.Task, m *taskMemo) {
 	t := a.T
 	a.taskAsks(c, task.ID)
-	a.watchCard(c, task, m)
+	if !a.columnsOn { // a column has it right under what it waits for
+		a.waitBlock(c, task, m)
+	}
 	a.tryStrip(c, task)
 	if len(m.blocks) == 0 && len(task.Sends) == 0 {
 		uiText(c, a.L.T("task.loading")).FontSize(t.SM).TextColor(t.InkMuted)

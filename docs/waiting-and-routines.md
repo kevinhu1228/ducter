@@ -32,7 +32,8 @@ A task that waits on its own, like a review it checks every 45 minutes, says whe
 back: **Back at 21:59**. Open it to see what it waits for, when it looks next, how often it looks, when
 it last looked and what it found. **Check now** has it look right away instead of at
 21:59; **Stop checking** ends the wait and keeps the task. When the wait comes true, it
-says so and the task carries on. To see how a wait checks, press the line that says what it waits for.
+says so and the task carries on. To see how a wait checks, press the small arrow after
+those facts.
 
 A task that looks again every so often stays quiet when a look finds nothing new: you hear from
 it only when something new needs you, and then it also says what is still waiting. When someone

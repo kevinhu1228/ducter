@@ -445,7 +445,7 @@ and puts a card under it: when it runs, when it tells you, until when, and **Ope
 
 They are all on one page, **Auto**, in the list on the left (on a phone, in the menu of places, the button with nine dots). One sentence says how
 they are: **7 on duty, all well.** Under it each has a row: its name, what it last brought you and when, and when it is
-back. One that needs you or had trouble stands first and says so. Paused ones fold at the end. **New Auto** starts one.
+back. One that needs you stands first, and one that had trouble says what went wrong. Paused ones fold at the end. **New Auto** starts one.
 A question from one also stands under **Needs you** in Tasks.
 
 Something you ask to be followed until it is done, like one pull request until it merges, isn't an Auto: it is that

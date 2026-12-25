@@ -3529,6 +3529,8 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
   // head and the workbench is ⋯'s row, so ‹ Tasks, ⋯ and the fill always stay in the bar (D635).
   const ownTight = useBarTight(scroller, barKey(task), compact && !column && !full);
   const tight = full ? !!barTight : ownTight;
+  const split = useSplit();
+  const waitTitle = !!task && !!full && !column && !split && waitStands(task);
   // D716 (#306, amending D210 (9)) + D254: open at latest messages on first visit (or when
   // left at the end), finished or not, or at the last-read turn when left scrolled up; stay pinned
   // during streaming, index arrival, and sends.
@@ -3824,7 +3826,8 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
           </span>}
           <div class="head-words">
             {/* Under its tab, which has the name, the head starts with where the task stands. */}
-            <h1 class={column ? "sr" : undefined} title={safe(title(task))}>{safe(cutAtWord(shortTitle(title(task)), 90)) || t("task.unknown")}</h1>
+            {/* D1154: with the name in the bar over it, a task that waits has what it waits for as its title. */}
+            <h1 class={column ? "sr" : undefined} title={safe(title(task))}>{safe(waitTitle ? storyOf(task).words : cutAtWord(shortTitle(title(task)), 90)) || t("task.unknown")}</h1>
             <TaskMeta task={task} stateLabel={stateWord} placed={placed} />
             {/* D602: 结束任务 asks in place, one line under the meta line. */}
             <EndAsk task={task} />
@@ -3891,7 +3894,7 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
             )}
           </div>
         )}
-        <WatchCard task={task} {...wakeTally(task)} />
+        <WatchCard task={task} {...wakeTally(task)} titled={waitTitle} />
         <TryStrip task={task} />
         <FolderChangesView task={task} />
         <WhatItDid task={task} blocks={blocks} scroll={scroll} />
