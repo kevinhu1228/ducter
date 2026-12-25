@@ -99,7 +99,9 @@ writes that lived only in memory, the browser with no shell, a line that flicker
    heard its welcome in `WELCOME_WAIT_MS` (8 s) is let go the same way. The steady 15 s ping and
    45 s limit stay for an idle page. **The Mac does the same (D1068)**: every ask the person waits on
    (a message, an answer, a task opened, a file, the workbench) gets a ping and 4 s; a dial gets 8 s
-   for its welcome; the web's probe covers the same asks. **A slow home is kept (D951):** both waits are at least
+   for its welcome; the web's probe covers the same asks. **Only its own pong is proof (D1129)**: a
+   frame on its way since before the link died never ends the watch, it only gives the pong behind
+   it the same time again. **A slow home is kept (D951):** both waits are at least
    twice the slowest answer the home lately gave (a welcome after its dial, a pong), each dial let
    go unwelcomed doubles the next one's, all capped at 45 s; the network coming back starts over.
 10. **A network error is never "unpaired"** (D520, D532, unchanged): only the home's signed word.

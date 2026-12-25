@@ -420,6 +420,7 @@ export function createLoadout(o: {
         settings: o.settings.get(),
         rules: rulesWith(kind),
         current,
+        ...(opts?.every ? { every: true as const } : {}),
       });
     },
 
@@ -513,7 +514,7 @@ export function createLoadout(o: {
         o.log.append({ stream: taskStream(taskId), origin: "user", kind: "body_selected", body: { taskId, harness, ...(model ? { model } : {}), ...(keep ? { effort: keep } : {}), why: { kind: "you", from: harness } } });
         return { ok: true };
       }
-      const list = await api.candidates(taskId);
+      const list = await api.candidates(taskId, { every: true });
       const c = list.find((x) => x.harness === harness && (x.model ?? "") === (model ?? "")) ?? list.find((x) => x.harness === harness);
       if (!c) return { ok: false, message: `${harnessName(harness)} can't take this task here.` };
       if (c.blocked) return { ok: false, message: `${harnessName(harness)} can't take it right now (${c.blocked}).` };

@@ -130,8 +130,7 @@ ignores `fresh` and answers nothing: the task carries on as before.
 
 ## Not here (todo)
 
-Scratch folders beyond their build outputs (D1000 removes Cargo's `target` and `node_modules` past the
-horizon; the rest stays), a toggle for keep on the Past card, a disk budget per computer, and ignored files a
+Files in a scratch folder outside any working copy (downloads, installers, a shared build folder), a toggle for keep on the Past card, a disk budget per computer, and ignored files a
 fresh copy needs back (an `.env` the agent made goes with the copy): `todo.md`. The size said is
 `du -sk`, so dependencies hardlinked to a package store count though removing them frees little.
 
@@ -158,3 +157,49 @@ first; still no room, and the card says the disk is full.
 A build folder written to within the last hour is somebody's running build and stays; the next
 sweep looks again. Next.js's `.next` counts as a build folder.
 
+## A task's own copies (D1140)
+
+A task clones into its scratch, and makes worktrees of those clones, for a build, a comparison or a
+review. Nothing above touches them beyond their build folders. Measured on haswell, 2026-12-25, after a clean-up by
+hand: 225 copies, 156 GB, the middle one 660 MB, and about 100 GB made in the last day.
+
+| Last touched | Copies | GB |
+|---|---|---|
+| under 6 hours ago | 56 | 63 |
+| 6 to 24 hours | 61 | 46 |
+| 1 to 3 days | 63 | 32 |
+| over 3 days | 45 | 14 |
+
+186 of the folder's 244 GB were in tasks touched that same day. **So a task's end is the wrong clock: each copy has
+its own.**
+
+- **Nothing in it is only there** (clean, every commit on a remote): it goes **a day** after it was last touched.
+  Cloning again is a minute; there is nothing to lose.
+- **Something is** (commits on no remote, changed or untracked files): saved first, then it goes after **three
+  days**, D514's window.
+- **A nearly full disk** (under a tenth free, D1107): from six idle hours on, the longest untouched first, only until
+  there is room again.
+
+"Touched" is read where the copy is: its folders five deep, git's own marks (HEAD, index, the fetch), its changed files.
+
+**What stays, whatever its age:** a task with a turn or a job under way; a copy a program holds open or works in, or a
+container mounts; one another copy leans on (borrowed objects, a worktree hanging on it), until that one is gone; one git
+is halfway through something in; one with over 200 MB of files git doesn't have; one with files marked so status hides
+them; one with a repository inside that isn't a plain submodule (its files and commit as the copy's own history
+names them, nothing more); one git can't read. A computer that can't say what is in use (Windows) keeps all of them.
+Everything is read again right before a copy goes, and a save that can't be checked keeps it.
+
+**Saved work** is `<data>/saved-work`: one bare repository per computer, so ten copies of a project cost one, with
+`refs/keep/<id>/HEAD`, `/heads/*` and `/stash`; and beside it per copy the uncommitted changes, the untracked files and the small
+ignored ones (an `.env`), readable by its owner only. Kept **30 days**. A remote that is a folder on the same disk
+doesn't count as elsewhere: its commits are saved.
+
+**Carrying on** puts back every copy that held work, where it was: its branch, commits, stash, uncommitted files. The
+task hears that, which clean ones went and from where to clone them, and where the work is if one couldn't be put back.
+A copy made again meanwhile is left alone.
+
+**On trust, first:** until `DUCTER_TIDY_COPIES=on`, the hourly sweep only writes in the home's log what would go and what
+stays and why. `off` stops both.
+
+*Not taken:* a size to set per computer. It asks the person to choose a number for something they never made, and full is
+the only size that matters.

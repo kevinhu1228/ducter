@@ -3,6 +3,7 @@
 // the worktree, run the harness session, merge, open a PR. Local ops call places.ts / OAR /
 // integrate.ts directly; remote ops send the same calls down the worker's outbound socket
 // (WorkerLink), where worker-host.ts runs them. The runner keeps all task state on the main.
+import type { CopiesBack, CopiesTidied } from "./copy-tidy.ts";
 import { randomBytes } from "node:crypto";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
 import { basename } from "node:path";
@@ -38,6 +39,10 @@ export interface PlaceOps {
   /** D514: what the computer that holds the copy says of it (integrate.ts copyFacts); undefined: it can't tell (an older worker). */
   copyFacts(place: Place): Promise<CopyFacts | undefined>;
   /** D1000: the rebuildable folders in a task's scratch on that computer go (scratch-tidy.ts); undefined: an older worker. */
+  /** D1140: one pass over the working copies tasks made for themselves on that computer; `plan` only says. */
+  copiesTidy?(o: { busy: string[]; plan: boolean }): Promise<CopiesTidied | undefined>;
+  /** D1140: before a task goes on, what was saved out of its copies goes back. */
+  copiesBack?(taskId: string): Promise<CopiesBack | undefined>;
   scratchTidy?(taskId: string, since?: string, idleMs?: number): Promise<{ removed: string[]; bytes: number; live?: number } | undefined>;
   /** D522: what the repository says about naming branches (branch-name.ts branchRules), read where it is; undefined: nothing, or an older worker. */
   branchRules?(place: Place): Promise<string | undefined>;
@@ -279,6 +284,8 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     device: link,
     browser: (input) => remoteBrowser(link, input, o.ducter, guard),
     plan: (place, taskId, title, move) => guard(link.call<ResolvedPlace>("plan", { place, taskId, title, ...(move ? { move } : {}) })),
+    // D1127: ten minutes without word: a worker says while a download gets somewhere (`going`), and
+    // the wait starts again; one from before says nothing and gets ten minutes in all.
     provision: (r) => guard(link.call<Provisioned | void>("provision", { resolved: r }, 10 * 60_000)),
     harness: {
       ...remoteHarness(link),
@@ -306,6 +313,9 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     // An older worker doesn't know "archive": its worktree stays, as before.
     // D514: an older worker doesn't know "copyFacts": can't tell, so its copies stay.
     copyFacts: (place) => link.call<CopyFacts | undefined>("copyFacts", { place }, 60_000).catch(() => undefined),
+    // D1140: an older worker knows neither: its copies stay.
+    copiesTidy: (o) => link.call<CopiesTidied | undefined>("copiesTidy", o, 40 * 60_000).catch(() => undefined),
+    copiesBack: (taskId) => link.call<CopiesBack | undefined>("copiesBack", { taskId }, 20 * 60_000).catch((err) => (/unknown op/i.test(String((err as Error)?.message)) ? undefined : Promise.reject(err))),
     // D1112: a worker before 0.1.263 reads no idleMs and clears after an hour. A longer wait has its own name, which it refuses.
     scratchTidy: (taskId, since, idleMs) => link.call<{ removed: string[]; bytes: number; live?: number } | undefined>((idleMs ?? 0) > 3600_000 ? "scratchTidyAfter" : "scratchTidy", { taskId, ...(since ? { since } : {}), ...(idleMs ? { idleMs } : {}) }, 600_000).catch(() => undefined),
     // D522: an older worker doesn't know "branchRules": the branch is named without the repository's convention.

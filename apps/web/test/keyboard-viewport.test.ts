@@ -41,6 +41,7 @@ function browserRig() {
   const values = new Map<string, string>();
   const classes = new Set<string>();
   const root = {
+    clientHeight: 844,
     style: {
       setProperty: (key: string, value: string) => void values.set(key, value),
       removeProperty: (key: string) => void values.delete(key),
@@ -104,11 +105,14 @@ describe("software keyboard viewport", () => {
     expect(r.values.get("--vvh")).toBe("600px");
     expect(r.classes.has("kb-moving")).toBe(true);
     r.vv.height = 508;
-    r.vv.offsetTop = 120; // kb = 844 - 508 - 120 = 216; visible = 844 - 216 = 628
+    // D1132: iOS 27 pans the page up at once and shrinks innerHeight with the keyboard; neither
+    // makes the keyboard any smaller.
+    r.vv.offsetTop = 336;
+    g.innerHeight = 508;
     r.vv.fire("resize");
     for (let i = 0; i < 8; i++) r.vv.fire("scroll");
-    expect(r.values.get("--kb")).toBe("216px");
-    expect(r.values.get("--vvh")).toBe("628px");
+    expect(r.values.get("--kb")).toBe("336px");
+    expect(r.values.get("--vvh")).toBe("508px");
     expect(r.scrollIntoView).not.toHaveBeenCalled();
     expect(r.scrollTo).not.toHaveBeenCalled();
 
@@ -127,6 +131,7 @@ describe("software keyboard viewport", () => {
 
     r.vv.height = 844;
     r.vv.offsetTop = 0;
+    g.innerHeight = 844;
     r.vv.fire("resize");
     expect(r.classes.has("kb")).toBe(false);
     expect(r.classes.has("kb-moving")).toBe(true);

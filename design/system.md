@@ -766,7 +766,7 @@ window as it was.
   Reconnecting to {home}…** (never the counts flicking back between tries). From 30 s, the line
   **连不上 {home}，正在重试 / Can't reach {home}, retrying** and one notice above the composer:
   **连不上 {home} 上的 Ducter / Can't reach your Ducter on {home}**, "{home} 开着吗？网络通吗？…",
-  when it tries next, **立即连接 / Try now** and a quiet **再连一次 / Connect it again** (the
+  when it tries next, **立即重试 / Retry now** and a quiet **用连接码连接… / Connect with a code…** (the
   card with **返回 / Back**, for a home whose key changed). A launch before the home answered
   shows the same words in a card (**正在连上 {home} 上的 Ducter / Reaching your Ducter on
   {home}**), never `ducter up`. Signed gone: the card says so in those words (**{home} 上的
@@ -780,7 +780,7 @@ window as it was.
   one place that decides).
 - *The web client, and the iPhone, iPad and Android apps that show it (D532):* the same rule. A
   401 from `/api/me` or a socket closed before its welcome never clears the token: the page asks
-  `/api/me` (at most every 5 s), and on a 401 asks the standing (at most every 30 s; Try now and
+  `/api/me` (at most every 5 s), and on a 401 asks the standing (at most every 30 s; Retry now and
   a resume ask at once) and checks it with WebCrypto (`protocol/src/reach-verify-web.ts`, the
   same answers as `reach-verify.ts`) against the fingerprint pinned at pairing (`fp` in the pair
   answer; a record from before pins the first welcome's). Only a verified `revoked` or `unknown`
@@ -793,7 +793,7 @@ window as it was.
   the Mac's (500 ms doubling to 5 s, 15 s after a minute, ±20%), at once on `online` (a socket
   silent for 5 s is dropped first), on `visibilitychange` and on `ducterresume`, which the iPhone
   app (`scenePhase` active) and the Android app (`onResume`) send. The header line and, from 30 s,
-  the notice above the composer (`Notice`, `controls.tsx`) use the Mac's words; **再连一次**
+  the notice above the composer (`Notice`, `controls.tsx`) use the Mac's words; **用连接码连接…**
   opens the pair screen over the app with **返回 / Back**, keeping the token. *Where:*
   `apps/web/src/link.ts` (`judge`, `createLinkWatch`), `conn.ts` (`Connection`), `main.tsx`
   (`gone`, the one place the token is cleared), `views.tsx` (`LinkLost`).

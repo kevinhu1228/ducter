@@ -210,6 +210,9 @@ export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"
   if (d.copyKey) return r.option === "go" ? `The person copied ${d.copyKey.env} (${d.copyKey.name}) to this computer for you. Call ask_for_key for ${d.copyKey.env} again now: it comes at once. Carry on with the work that needed it.` : r.option === "hold" ? `The person chose not to copy ${d.copyKey.env} here. Don't ask for it again in this task; carry on with what you can do without it, and say in your report what is left undone and why.` : "";
   // D1021: brought (the files came as a message with their paths), or not.
   if (d.bring) return r.option === "go" ? "" : r.option === "hold" ? "The person chose not to bring those files here. Don't ask for them again in this task; carry on with what you can do without them, and say in your report what is left undone and why." : "";
+  // D1134: Ducter ran it (connection-ask.ts tells the task what came of it), or it stays here.
+  if (d.write && d.taskId)
+    return r.option === "go" ? "" : r.option === "hold" ? "The user chose not to send that (Hold). Nothing went out. Don't ask for it again and don't send it another way; carry on with what is left, and say in your report that it wasn't sent." : `${r.text ?? ""}\n(Their reply to your card. Nothing was sent; to send it, changed or not, call connection_ask again.)`;
   // D233: a key given (it is in the task's key file now) or refused; both resume the task.
   if (d.key) return r.option === "go" ? keyReadyText(d.key, true) : r.option === "hold" ? keyRefusedText(d.key) : "";
   // D436: the errand's stop. 付好了 is the person's word that they paid, not something the task saw.
@@ -419,7 +422,7 @@ export function createDecisions(opts: {
         const goAlone = !r.look?.left.length && (!outward || !!r.look);
         const hasDefault = named && !destructiveChoice(q.text, q.default) && goAlone;
         const body: Bodies["decision"] = {
-          decisionId: newId(),
+          decisionId: q.write?.decisionId ?? newId(),
           taskId: r.taskId,
           question: q.text,
           // D640 (#254): what the task showed with this question stands on the card
@@ -441,6 +444,8 @@ export function createDecisions(opts: {
           ...(q.copyKey ? { copyKey: q.copyKey, goLabel: "Copy", holdLabel: "Not now", defaultOption: "hold" as const, reversible: false } : {}),
           // D1021: bring files from another of the person's computers: no default ever; only their own Go brings them.
           ...(q.bring ? { bring: q.bring, goLabel: q.bring.labels?.go ?? "Bring them", holdLabel: q.bring.labels?.hold ?? "Not now", defaultOption: "hold" as const, reversible: true } : {}),
+          // D1134: a write in the person's connection: no default ever; only their own Go runs it, once.
+          ...(q.write ? { write: { connection: q.write.connection, action: q.write.action, ...(q.write.goes ? { ask: q.write.ask ?? "", goes: q.write.goes } : {}) }, direct: true as const, defaultOption: "hold" as const, reversible: false } : {}),
           // D217: a commit on Ducter's phone has no default (Go taps it once); the user's turn on it is Done.
           ...(q.phone ? { phone: q.phone, ...(q.phone.kind === "go" ? { goLabel: "Go", defaultOption: "hold" as const } : { goLabel: "Done", defaultOption: "hold" as const }) } : {}),
           // D235: the same in the person's apps: Go does that one action; their own turn is Done.
@@ -478,7 +483,9 @@ export function createDecisions(opts: {
             body.question = `${q.text}\n\n${words(LATER_PUSHES, langOf(r.taskId, q.text)).replace("{b}", branch)}`;
           }
         }
-        if (q.reversible && hasDefault && !q.deviceSignIn && !q.form && !body.untrusted) body.defaultAt = new Date(clock.now() + delay()).toISOString();
+        const from = q.write ? tasks.get(r.taskId)?.untrusted?.from : undefined;
+        if (from) body.untrusted = { from };
+        if (q.reversible && hasDefault && !q.write && !q.deviceSignIn && !q.form && !body.untrusted) body.defaultAt = new Date(clock.now() + delay()).toISOString();
         // D601: a step a tap may keep: its second choice; one the person already let go: Go for them.
         const dressed = opts.dress?.(body, q.step);
         if (dressed?.always) body.always = dressed.always;
@@ -564,7 +571,7 @@ export function createDecisions(opts: {
     // (and back to where it stood if that turn owes nothing), so the card is not moved here.
     else if (!left.length && !r.inTask) {
       // D233: 不给 / Don't give on a key is an answer the task carries on with, not a wait.
-      if (r.option === "hold" && !d.key && !d.copyKey && !d.bring && !d.checkout) setAttention(taskId, "blocked"); // no reason text: the card shows Waiting (D436: 先不买 is an answer it finishes on)
+      if (r.option === "hold" && !d.key && !d.copyKey && !d.bring && !d.write && !d.checkout) setAttention(taskId, "blocked"); // no reason text: the card shows Waiting (D436: 先不买 is an answer it finishes on)
       else setAttention(taskId, "working");
     }
     const text = silent.delete(r.decisionId) ? "" : relayText(d, r);
@@ -858,7 +865,7 @@ export function createDecisions(opts: {
         if (resolved.has(id) || !all.has(id)) continue;
         // D233: a key is never answered by a message (a key never goes through the conversation):
         // its card stays until the person gives it or says no.
-        if (all.get(id)!.key || all.get(id)!.copyKey || all.get(id)!.bring) continue;
+        if (all.get(id)!.key || all.get(id)!.copyKey || all.get(id)!.bring || all.get(id)!.write) continue; // D1134: nor what goes out: a word to the task is no answer to it
         // D1050: nor a push or PR card of a task that started from untrusted content (D780): only the
         // person's own Go takes that step, so a word sent to the task (the partner's, the stand-in's)
         // never settles it. Settled as "reply", it pushed nothing and left the person no card to tap

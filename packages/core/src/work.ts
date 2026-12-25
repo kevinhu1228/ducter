@@ -179,7 +179,7 @@ const W = {
     cantTell: "没等到：「{reason}」，这次查看判断不了：{why}。现在什么都没在等。{facts}\n接下来由你判断：自己看一眼现在的情况，需要的话用 wait_for 换一个读得出来的查看（只读你需要的那部分，比如 gh api … --jq），或者接着做。",
     facts: "查看：{check}。最近几次看到：{looks}。",
     // D429: a task in rounds: a round's end is progress, never done (Ducter brings the next one).
-    // D650: a round may report done with evidence the whole thing is over; the Keep then asks once.
+    // D1141: done from a round means the whole thing is over: it is read once and the task ends by itself.
     round: "这是循环里的一轮：这一轮做完，用 report_to_main 报 progress。整件事确实已经做完时，报 done，并在第一句写明凭什么（看到了什么）；只是这一轮做完、整件事还没完，就报 progress。下一轮到时 Ducter 会叫你。",
     roundUntil: "这是循环里的一轮：这一轮做完，用 report_to_main 报 progress；只有「{until}」已经成立时才报 done，并写明凭什么。下一轮到时 Ducter 会叫你。",
     // D528: the person's clock, not the server's: a round's times are said in it.

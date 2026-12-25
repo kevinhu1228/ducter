@@ -2,6 +2,7 @@
 // clients fold the same events the same way: living messages revised in place, jobs folded into
 // their acks, decisions with their resolutions, tasks with their streams, the On hand snapshot.
 // Pure data; tested without a DOM.
+import { askedOf } from "@ducter/protocol/src/connection-files.ts";
 import { countDoneToday, endedUnmet, prGoesOn, prsCarried } from "@ducter/protocol";
 import type { KeyResult } from "@ducter/protocol";
 import type { ActivityStep, Attention, Bodies, BridgeReceipt, ClientFrame, Delivery, EvidenceRef, FirstScreen, FolderChanges, LogEvent, OnHand, Place, RecalledMemory, RoutineView, ServerFrame, TaskBody, TaskCard, TaskTruth, TruthState, UndoConfirm, UntilView, WaiterView } from "@ducter/protocol";
@@ -574,7 +575,7 @@ export class Store {
       const pd = card.pendingDecision;
       if (pd) {
         let d = this.decisions.get(pd.decisionId);
-        if (!d) this.decisions.set(pd.decisionId, (d = { ...pd, seq: 0 }));
+        if (!d) this.decisions.set(pd.decisionId, (d = { ...askedOf(pd), seq: 0 }));
         d.askedAt ??= pd.askedAt;
         if (!d.question) Object.assign(d, pd, { seq: d.seq });
         // D382: whether it is put off is the card's (a snapshot after the events agrees with them).
@@ -1141,11 +1142,11 @@ export class Store {
     }
     const d = this.decisions.get(ev.body.decisionId);
     if (d) {
-      Object.assign(d, ev.body);
+      Object.assign(d, askedOf(ev.body));
       if (!d.seq) (d.seq = ev.seq), (d.askedAt = ev.ts);
       return;
     }
-    this.decisions.set(ev.body.decisionId, { ...ev.body, seq: ev.seq, askedAt: ev.ts });
+    this.decisions.set(ev.body.decisionId, { ...askedOf(ev.body), seq: ev.seq, askedAt: ev.ts });
   }
 
   private resolve(r: Bodies["decision_resolved"]) {

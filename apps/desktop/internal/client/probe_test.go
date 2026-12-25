@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -198,5 +199,85 @@ func TestASlowWindowSaysWhy(t *testing.T) {
 	}
 	if got := c.windowCame("b", 1, at.Add(time.Second)); got != "" {
 		t.Fatalf("a quick window is not logged: %s", got)
+	}
+}
+
+// lateHome says each of frames, every apart, after the first ping on its first socket, and answers
+// no ping of that socket itself; later sockets are fine.
+func lateHome(t *testing.T, every time.Duration, frames ...string) (url string, dials func() int) {
+	var n atomic.Int32
+	srv := httptest.NewServer(websocket.Handler(func(ws *websocket.Conn) {
+		first := n.Add(1) == 1
+		var hello map[string]any
+		_ = websocket.JSON.Receive(ws, &hello)
+		_ = websocket.JSON.Send(ws, map[string]any{"t": "welcome", "persona": "p", "personaName": "Ducter", "headSeq": 0, "ping": true})
+		said := false
+		for {
+			var m string
+			if err := websocket.Message.Receive(ws, &m); err != nil {
+				return
+			}
+			switch {
+			case !strings.Contains(m, `"ping"`):
+			case !first:
+				_ = websocket.JSON.Send(ws, map[string]any{"t": "pong"})
+			case !said:
+				said = true
+				go func() {
+					for _, f := range frames {
+						time.Sleep(every)
+						_ = websocket.Message.Send(ws, f)
+					}
+				}()
+			}
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws", func() int { return int(n.Load()) }
+}
+
+func welcomedClient(t *testing.T, url string) *Client {
+	t.Helper()
+	welcomed := make(chan struct{}, 4)
+	c := New(Options{URL: url, OnFrame: func(f protocol.ServerFrame) {
+		if f.T == "welcome" {
+			welcomed <- struct{}{}
+		}
+	}})
+	run(t, c)
+	<-welcomed
+	time.Sleep(20 * time.Millisecond) // the welcome's ping is noted just after
+	return c
+}
+
+// D1129: what was on its way when the link died (the rest of the hello's answer, an earlier ask's
+// pong) lands after the ask and proves nothing: only the pong of the ask's own ping does.
+func TestLateFramesDontEndTheProbe(t *testing.T) {
+	slowSteady(t)
+	for _, late := range []string{`{"t":"events","events":[]}`, `{"t":"pong"}`} {
+		url, dials := lateHome(t, 40*time.Millisecond, late)
+		c := welcomedClient(t, url)
+		c.Probe()
+		c.Probe() // the ask that matters: its own ping is never answered
+		if !waitFor(t, 3*time.Second, func() bool { return dials() >= 2 }) {
+			t.Fatalf("%s ended the probe of a dead socket (dials %d)", late, dials())
+		}
+	}
+}
+
+// D1129: a socket busy with a long answer is kept: each frame gives the pong behind it more time.
+func TestABusySocketIsKept(t *testing.T) {
+	slowSteady(t)
+	frames := make([]string, 11)
+	for i := range frames {
+		frames[i] = `{"t":"events","events":[]}`
+	}
+	frames[10] = `{"t":"pong"}`
+	url, dials := lateHome(t, 50*time.Millisecond, frames...)
+	c := welcomedClient(t, url)
+	c.Probe()
+	time.Sleep(time.Second)
+	if dials() != 1 {
+		t.Fatalf("a socket that was saying things was dialled again (dials %d)", dials())
 	}
 }

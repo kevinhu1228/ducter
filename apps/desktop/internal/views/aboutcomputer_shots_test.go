@@ -121,7 +121,7 @@ func TestAboutComputer(t *testing.T) {
 	// 记下 sends the rule as changed; 移除 removes it.
 	app := aboutApp(t, i18n.ZH, "dev_haswell")
 	app.about = aboutState{device: "dev_haswell", editing: "rule_a1", work: "heavy", asked: true}
-	tt := ui.NewTesterWith(app.View, 1150, 1100, ui.TesterOptions{})
+	tt := ui.NewTesterWith(app.View, 1150, 1400, ui.TesterOptions{})
 	tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 	tt.Frame()
 	L := i18n.New(i18n.ZH)

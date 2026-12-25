@@ -108,3 +108,15 @@ test("D944: deny rules only for a POSIX absolute data folder", () => {
   expect(ducterDenyRules("C:\\Users\\p\\.ducter")).toEqual([]);
   expect(ducterDenyRules("/home/p/.ducter/")[0]).toBe("Read(//home/p/.ducter/*.db)");
 });
+
+test("D1135: the goal code read for a task is on its record, and the task is told nothing of it", async () => {
+  const seen: unknown[] = [];
+  Object.assign(core, { goalFor: (id: string, input: { goalFrom?: unknown }) => (seen.push([id, input.goalFrom]), "g_abc") });
+  const runner = createRunner(core, { harness: port(), newId: () => "tskgoal1" });
+  const card = await runner.openTask({ persona: "p1", title: "t", brief: "b", harness: "codex", goalFrom: { turn: [7] } });
+  await runner.whenStarted(card.taskId);
+  expect(seen).toEqual([["tskgoal1", { turn: [7] }]]);
+  expect(core.log.read({ stream: "task:tskgoal1", kinds: ["task_open"], limit: 5 }).map((e) => (e.body as { goal?: string }).goal)).toEqual(["g_abc"]);
+  expect(JSON.stringify(specs[0])).not.toContain("g_abc");
+  expect(JSON.stringify(card)).not.toContain("g_abc");
+});

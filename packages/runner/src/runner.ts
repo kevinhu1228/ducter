@@ -8,12 +8,13 @@ import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@duct
 import { createOarHarnessPort, INVENTORY_MS, toolsDown } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
-import { autoFreshClone, cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, type ResolvedPlace } from "./places.ts";
+import { autoFreshClone, cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, withOwnCopy, type ResolvedPlace } from "./places.ts";
 import { RESUME_OPEN_MS, slowOpen } from "./open-wait.ts";
 import { TIDY_DROPPED_MS, TIDY_FINISHED_MS, copyVerdict, taskVerdict, type CopyFacts, type TaskTidyFacts, type TidyPlan, type TidyRow, type TidyVerdict, type TidyWhy, type TidyWindows } from "@ducter/protocol/src/tidy.ts";
 import { browserSidecar, codexComputerBrief, computerUseGuard, type BrowserGuardHit, type BrowserOptions, type BrowserSidecar, type BrowserTool, type SidecarInput } from "./browser.ts";
 import { checkEvidence } from "./evidence.ts";
 import { PREVIEW_MAX, preview } from "./normalize.ts";
+import { copiesBack, tidyHere, copiesNote, type CopiesBack } from "./copy-tidy.ts";
 import { tidyScratch } from "./scratch-tidy.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, markPrReady, readPrNow, type PrNow, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type PrOptions } from "./integrate.ts";
 import { pushFromClone, type CloneAt } from "./clone-push.ts";
@@ -625,8 +626,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   /** The computer whose numbered journal keeps this task's session: a worker, or this one. */
   const keptOn = (t: TaskRt): string | undefined => t.ops.device?.id ?? (harnessFor(t).attach ? HOME : undefined);
   const localOps: PlaceOps = {
-    plan: (place, id, title, move) => (move ? planMove(place!, id, title, core.dataDir, move) : planPlace(place, id, title, core.dataDir)),
-    provision: (r) => provisionPlace(r),
+    plan: async (at, id, title, move) => {
+      const place = await withOwnCopy(at, async (address) => core.places?.ownCopy?.(address));
+      return move ? planMove(place!, id, title, core.dataDir, move) : planPlace(place, id, title, core.dataDir);
+    },
+    provision: (r) => provisionPlace({ ...r, dataDir: r.dataDir ?? core.dataDir }),
     harness,
     merge: (place) => mergeTaskBranch(place),
     push: (place) => pushForMove(place),
@@ -635,6 +639,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     changes: (place) => branchChanges(place),
     archive: (place, o) => archiveWorktree(place, core.dataDir, o),
     copyFacts: (place) => copyFacts(place, core.dataDir),
+    copiesTidy: (o) => tidyHere(core.dataDir, o),
+    copiesBack: (taskId) => copiesBack(core.dataDir, taskId),
     scratchTidy: async (taskId, since, idleMs) => tidyScratch(core.dataDir, taskId, since, undefined, idleMs),
     branchRules: async (place) => (place.kind === "repo" ? branchRules(expandHome(place.repoPath)) : undefined),
     folder: localFolderOps(folders),
@@ -2268,6 +2274,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const archived: string[] = [];
     const ms = now().getTime();
     await sweepIdleScratch().catch(() => {});
+    await sweepCopies().catch((err) => console.warn("[tidy] copies:", (err as Error).message));
     const keptPaths = keptCopyPaths(ms);
     for (const t of tasks.values()) {
       const card = core.tasks.get(t.id);
@@ -2363,6 +2370,45 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       await scratchTidied(t, card.updatedAt, diskLow(core.deviceLook?.(t.ops.device?.id ?? "local")) ? Math.min(wait, SCRATCH_LOW_MS) : wait);
     }
   }
+  /**
+   * D1140: the working copies tasks made for themselves, on each computer, each by its own age: most are in
+   * tasks still going, so a task's end is the wrong clock. Until DUCTER_TIDY_COPIES=on it only says, in the
+   * home's own log, what would go.
+   */
+  async function sweepCopies() {
+    const on = process.env.DUCTER_TIDY_COPIES ?? "plan";
+    if (on === "off") return;
+    const at = new Map<string, { ops: PlaceOps; busy: string[] }>();
+    for (const t of tasks.values()) {
+      const id = t.ops.device?.id ?? "local";
+      const c = at.get(id) ?? { ops: t.ops, busy: [] };
+      if (!atRest(t) && core.tasks.get(t.id)?.residency !== "archived") c.busy.push(t.id);
+      at.set(id, c);
+    }
+    for (const [id, { ops, busy }] of at) {
+      if (ops.device && !ops.device.online()) continue;
+      const r = await ops.copiesTidy?.({ busy, plan: on !== "on" }).catch(() => undefined);
+      if (!r || !r.looked) continue;
+      const kept = Object.entries(r.kept).map(([k, n]) => `${k} ${n}`).join(", ");
+      console.warn(`[tidy] ${ops.device?.name ?? "this computer"}: ${r.looked} copies of tasks' own; ${r.unknown ? "can't tell what is in use, so none" : r.gone.length} ${on === "on" ? "went" : "would go"} (${(r.bytes / 1024 ** 3).toFixed(1)} GB, ${r.gone.filter((c) => c.commits || c.files).length} with work to save)${kept ? `; stay: ${kept}` : ""}`);
+      if (on !== "on") continue;
+      for (const c of r.gone) {
+        const persona = tasks.get(c.task)?.persona;
+        if (persona) core.log.append({ persona, stream: stream(c.task), origin: "system", kind: "copy_tidied", body: { taskId: c.task, device: id, path: c.path, bytes: c.bytes, why: "finished", own: true } });
+      }
+    }
+  }
+  /** D1140: what was saved out of a task's own copies goes back before it goes on, and it hears where each stands. */
+  async function copiesReturned(t: TaskRt) {
+    if (!t.ops.copiesBack) return;
+    const r = await t.ops.copiesBack(t.id).catch((err): CopiesBack => (isOffline(err) ? Promise.reject(err) : { back: [], failed: [], clean: [] }) as CopiesBack);
+    if (!r) return;
+    const note = copiesNote(r);
+    if (!note) return;
+    t.prefix.push(note);
+    logEvent(t, { role: "system", from: "runner", text: `put back ${r.back.length} of its own working copies`, raw: { copiesBack: r.back.length, clean: r.clean.length, failed: r.failed.length } });
+  }
+
   /** D1000: tasks archived before scratch was tidied: once each, on the next sweeps (the marker skips a tidied one). */
   const scratchSeen = new Set<string>();
   async function sweepArchivedScratch() {
@@ -2418,7 +2464,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     for (const t of tasks.values()) {
       const card = core.tasks.get(t.id);
       if (!card || card.place.kind !== "repo" || !card.place.worktree) continue;
-      if (card.residency === "archived" && core.log.read({ stream: stream(t.id), kinds: ["copy_tidied"], limit: 1 }).length) continue; // already tidied
+      if (card.residency === "archived" && core.log.read({ stream: stream(t.id), kinds: ["copy_tidied"], limit: 50 }).some((e) => !(e.body as { own?: boolean }).own)) continue; // already tidied
       const device = card.place.device && card.place.device !== "local" && t.ops.device ? card.place.device : "local";
       const computer = device === "local" ? core.homeDevice?.()?.name : t.ops.device?.name;
       const base = { taskId: t.id, title: card.title, device, ...(computer ? { computer } : {}), path: card.place.worktree, ...(card.place.branch ? { branch: card.place.branch } : {}) };
@@ -2932,6 +2978,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // D890: an Auto's Ready check opens read-only to its computer (specFor), and stays so on every resume.
     if (input.readyCheck) body.readyCheck = true;
     if (input.forAuto) body.forAuto = input.forAuto;
+    // D1135: whose words this work goes back to, by record. Shown nowhere; the task isn't told.
+    const goal = core.goalFor?.(id, input);
+    if (goal) body.goal = goal;
     const opened = core.log.append({ persona, stream: stream(id), origin: "system", kind: "task_open", body });
     core.log.append({ persona, stream: stream(id), origin: "system", kind: "body_selected", body: { taskId: id, harness: h, ...(agentNameOf(h) ? { name: agentNameOf(h) } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), why: pick?.why ?? { kind: input.harness ? (you ? "you" : "partner") : "default" } } });
     const card: TaskCard = {
@@ -3055,7 +3104,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const raw = preview(err instanceof Error ? err.message : String(err), 500) ?? "";
     const { reason, problem, tools } = startCause(t, raw);
     const device = t.ops.device?.id ?? "local";
-    const fallback = (): CantStart & { line: string } => ({ why: problem.why, computer: t.ops.device?.name ?? "", what: "", ...(problem.path ? { path: problem.path } : {}), line: reason });
+    const fallback = (): CantStart & { line: string } => ({ why: problem.why, ...(problem.download ? { download: true } : {}), computer: t.ops.device?.name ?? "", what: "", ...(problem.path ? { path: problem.path } : {}), line: reason });
     const cant = (await core.places?.cantStart(t.id, { ...problem, device }).catch(() => undefined)) ?? fallback();
     if (tools) cant.tools = true;
     withAgentWords(t, cant, reason, device);
@@ -3091,7 +3140,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const lines = reason.split("\n").map((l) => l.replace(/^(Error: )+/, "").trim()).filter((l) => l && !/^at\s|^\s*at\s/.test(l));
     // D549: the agent's own line alone (its stderr), never Ducter's English lead before it.
     if (["agent", "not_installed", "signed_out", "old", "refuses_root", "other"].includes(cant.why) && !cant.detail && lines[0]) cant.detail = lines[0].replace(/^.{1,40}? (?:exited as it started|refuses to run as root, and Ducter runs as root on this computer): /, "").slice(0, 160);
-    if (cant.why === "other" && !cant.more && lines.length > 1) cant.more = lines.slice(0, 6).join("\n").slice(0, 600);
+    if (((cant.why === "other" && lines.length > 1) || cant.download) && !cant.more) cant.more = lines.slice(0, 6).join("\n").slice(0, 600);
     if (!cant.harness) cant.harness = t.base.harness;
     if (!cant.device) cant.device = device;
   }
@@ -3114,7 +3163,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const { reason, problem, tools } = startCause(t, preview(err instanceof Error ? err.message : String(err), 500) ?? "");
     const device = t.ops.device?.id ?? "local";
     const got = await core.places?.cantStart(t.id, { ...problem, device, resume: true }).catch(() => undefined);
-    const { line, ...cant }: CantStart & { line: string } = got ?? { why: problem.why, computer: t.ops.device?.name ?? "", what: ["agent", "not_installed", "signed_out", "old", "refuses_root", "slow", "other"].includes(problem.why) ? harnessName(t.base.harness) : "", line: reason };
+    const { line, ...cant }: CantStart & { line: string } = got ?? { why: problem.why, ...(problem.download ? { download: true } : {}), computer: t.ops.device?.name ?? "", what: ["agent", "not_installed", "signed_out", "old", "refuses_root", "slow", "other"].includes(problem.why) ? harnessName(t.base.harness) : "", line: reason };
     cant.resume = true;
     if (tools) cant.tools = true;
     withAgentWords(t, cant, reason, device);
@@ -3658,6 +3707,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
               const got = await t.ops.provision({ place: card.place, cwd: t.spec.cwd, ...((d) => (d ? { dataDir: d } : {}))(t.dataDir ?? (t.ops.device ? undefined : core.dataDir)), ...(archived ? { again: true } : {}), ...(fresh ? { fresh: { merged: mergedOf(card) } } : {}) });
               if (got && got.fresh) freshBased(t, card, got.fresh);
             }
+            await copiesReturned(t);
             seed = await resumeOrSeed(t);
           } catch (err) {
             if (keep) owe(t, text, logged);

@@ -6,12 +6,13 @@
 // token beside the task's role token on /mcp, nowhere else).
 import { runCheck } from "@ducter/protocol/src/checks-run.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
+import { copiesBack, tidyHere } from "./copy-tidy.ts";
 import { tidyScratch } from "./scratch-tidy.ts";
 import { createSessionHost, type SessionHostOptions } from "./session-host.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type PrOptions } from "./integrate.ts";
 import { wbErrorOf, wbHost, type WbCall, type WbFetch } from "./workbench.ts";
 import { pushFromClone } from "./clone-push.ts";
-import { expandHome, planMove, planPlace, provisionPlace } from "./places.ts";
+import { expandHome, planMove, planPlace, provisionPlace, withOwnCopy } from "./places.ts";
 import { branchRules } from "./branch-name.ts";
 import { createFolderStore } from "./folder.ts";
 import { browserSidecar, sidecarWire, type BrowserOptions, type BrowserSidecar, type SidecarInput } from "./browser.ts";
@@ -23,6 +24,7 @@ import { BROWSE_MAX, folderRoots, insideRoots, listFolders, projectRepos, realFs
 import { ducterFolder, writeChosenFolder } from "@ducter/protocol/src/ducter-folder.ts";
 import { moveDucterFolder } from "@ducter/protocol/src/folder-move.ts";
 import { cloneRepo, type GitSpawn } from "@ducter/protocol/src/clone.ts";
+import type { Place } from "@ducter/protocol";
 import { answerClones } from "@ducter/protocol/src/clones.ts";
 import { newProjectFolder } from "@ducter/protocol/src/new-folder.ts";
 import { createGitLogin, type GhRun } from "@ducter/protocol/src/git-login.ts";
@@ -73,6 +75,8 @@ export interface WorkerHost {
 }
 
 /** The ops an update waits for before it restarts this worker (D148 (4)). */
+/** D1127: a long request says it is getting somewhere at most this often. */
+const GOING_MS = 15_000;
 const CRITICAL_OPS = new Set(["merge", "archive", "folderUndo", "folderKeep"]);
 
 export { rewriteMcp } from "./session-host.ts";
@@ -94,9 +98,16 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
   const bench = wbHost({ dataDir: o.dataDir, folders });
   // D272: this computer's GitHub sign-in (one in flight at a time; the home asks start, then wait).
   const gitLogin = createGitLogin(o.ghRun ? { run: o.ghRun } : {});
-  const ops: Record<string, (a: any) => Promise<unknown>> = {
-    plan: (a) => (a.move ? planMove(a.place, a.taskId, a.title, o.dataDir, a.move) : planPlace(a.place, a.taskId, a.title, o.dataDir)),
-    provision: (a) => provisionPlace(a.resolved),
+  /** D395: this computer's copies of one repository, the one to use first. */
+  const clonesHere = (a: { remote?: unknown; probe?: unknown }) =>
+    answerClones(a, { home: thisHome(), ducterProjects: join(folderNow().path, "projects"), ...(o.fs ? { fs: o.fs } : {}), ...(o.gitSpawn ? { spawn: o.gitSpawn } : {}) });
+  // `going`: a long op says it is getting somewhere (D1127).
+  const ops: Record<string, (a: any, going: () => void) => Promise<unknown>> = {
+    plan: async (a) => {
+      const place = await withOwnCopy(a.place as Place | undefined, async (remote) => (await clonesHere({ remote })).clones[0]);
+      return a.move ? planMove(place!, a.taskId, a.title, o.dataDir, a.move) : planPlace(place, a.taskId, a.title, o.dataDir);
+    },
+    provision: (a, going) => provisionPlace({ ...a.resolved, dataDir: a.resolved.dataDir ?? o.dataDir }, going),
     ...sessions.ops,
     // D1021: 拿文件 / Bring files: what asked paths are here, and one of them read for the home on
     // the person's Go (read only; keys and the agents' own folders never go).
@@ -131,6 +142,9 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     // D1000: the rebuildable folders in one task's scratch here (Cargo's target, node_modules); the home decided it is past its horizon.
     scratchTidy: async (a) => tidyScratch(o.dataDir, String(a.taskId ?? ""), typeof a.since === "string" ? a.since : undefined, undefined, Number(a.idleMs) || undefined),
     scratchTidyAfter: async (a) => tidyScratch(o.dataDir, String(a.taskId ?? ""), typeof a.since === "string" ? a.since : undefined, undefined, Number(a.idleMs) || undefined), // D1112: the same, with a wait an older worker would not have kept
+    // D1140: the copies tasks made for themselves here, each by its own age; what was saved out of one, put back.
+    copiesTidy: (a) => tidyHere(o.dataDir, { busy: Array.isArray(a.busy) ? a.busy.map(String) : [], plan: a.plan !== false }),
+    copiesBack: (a) => copiesBack(o.dataDir, String(a.taskId ?? "")),
     // D522: what a repository here says about naming branches, for the home's slug writer (read only).
     branchRules: async (a) => (a.place?.kind === "repo" && typeof a.place.repoPath === "string" ? (branchRules(expandHome(a.place.repoPath)) ?? null) : null),
     folderPrepare: (a) => folders.prepare(String(a.taskId), String(a.folder)),
@@ -165,13 +179,10 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     },
     // D395: which copies of one repository this computer has (its origin must be that repository;
     // nothing else on the disk is sent), and with probe, whether its git can read it. Read-only.
-    clones: async (a: { remote?: unknown; probe?: unknown }) => {
-      const home = thisHome();
-      return answerClones(a, { home, ducterProjects: join(folderNow().path, "projects"), ...(o.fs ? { fs: o.fs } : {}), ...(o.gitSpawn ? { spawn: o.gitSpawn } : {}) });
-    },
+    clones: clonesHere,
     // D204: 从 Git 地址加… / Add from a Git address…: clone into this computer's Ducter folder with
     // its own git sign-in. Only the address comes from the home, checked here again (clone.ts).
-    clone: (a: { address?: unknown }) => cloneRepo(a.address, { home: thisHome(), dataDir: o.dataDir, ...(o.platform ? { platform: o.platform } : {}), ...(o.gitSpawn ? { spawn: o.gitSpawn } : {}), ...(o.fs ? { repoFs: o.fs } : {}) }),
+    clone: (a: { address?: unknown }, going) => cloneRepo(a.address, { onProgress: going, home: thisHome(), dataDir: o.dataDir, ...(o.platform ? { platform: o.platform } : {}), ...(o.gitSpawn ? { spawn: o.gitSpawn } : {}), ...(o.fs ? { repoFs: o.fs } : {}) }),
     // D272: 新建一个文件夹 here: <Ducter folder>/projects/<name> (one folder name, checked here again).
     newFolder: async (a: { name?: unknown }) => newProjectFolder(a.name, { home: thisHome(), dataDir: o.dataDir, ...(o.platform ? { platform: o.platform } : {}) }),
     // D204 (the person's choice): move this computer's Ducter folder, projects/ and worktrees/ with
@@ -258,7 +269,13 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       if (crit) inCritical++;
       try {
         if (!op) throw new Error(`unknown op ${f.op}`);
-        const result = await op(f.args ?? {});
+        let said = 0;
+        const going = () => {
+          if (Date.now() - said < GOING_MS) return;
+          said = Date.now();
+          o.send({ t: "going", id: f.id });
+        };
+        const result = await op(f.args ?? {}, going);
         o.send({ t: "res", id: f.id, ok: true, result: result ?? null });
       } catch (err) {
         o.send({ t: "res", id: f.id, ok: false, error: err instanceof Error ? err.message : String(err) });

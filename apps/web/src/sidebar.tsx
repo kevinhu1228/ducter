@@ -28,7 +28,7 @@ import { PartnerMark } from "./partners.tsx";
 import { deskNow, desks, FocusTip, openDesk } from "./focus.tsx";
 import { SidebarApps } from "./apps-shelf.tsx";
 import { keyHint } from "./keys-label.ts";
-import { roundIds, SB_FROM, sbHeads, sbKey, sbShown, sidebarParts, type SbItem, type SbPart } from "./sidebar-model.ts";
+import { roundIds, SB_FROM, sbHeads, sbKey, sbRaised, sbRowKey, sbShown, sidebarParts, type SbItem, type SbPart } from "./sidebar-model.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -113,6 +113,7 @@ export function currentParts(): SbPart[] {
     began: (x) => Date.parse(x.card?.openedAt ?? "") || 0,
     at: atOf,
     today: todayStart(),
+    ...((x) => (x && (x.card || x.open) ? { opened: x } : {}))(A.S.tasks.get(opened)),
     names: { inprogress: t("sidebar.way"), pinned: t("sidebar.pinned"), recent: t("sidebar.recent") },
   });
 }
@@ -126,7 +127,8 @@ export function focusParts(): SbPart[] {
   const all = desks();
   const rows = p.rows.flatMap((it): SbItem[] => {
     const d = it.group && all.find((x) => x.key === `group:${it.group!.id}`);
-    if (!d) return [it];
+    // D1137: only what opens here stands here: a project, or a group with no task in it, would leave Focus.
+    if (!d) return it.group || it.proj ? [] : [it];
     const open = d.key === now;
     if (!open) return [{ ...it, open }];
     const subs = d.cols.flat().flatMap((id) => ((x) => (x ? [{ kind: "task" as const, id, task: x, part: "pinned", done: false, at: atOf(x), sub: true }] : []))(A.S.tasks.get(id)));
@@ -868,10 +870,12 @@ function Filed({ g }: { g: TaskGroupView }) {
   );
 }
 
-function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set<string>; skip?: Set<string> }) {
+function Part({ p, heads, raised, skip }: { p: SbPart; heads: boolean; raised: string; skip?: Set<string> }) {
   const folded = heads && foldedOf(p.key);
   const way = p.key === "inprogress";
-  const shown = sbShown(p, SB.more.has(p.key), (r) => (A.route.name === "task" && A.route.id === r.id) || (!!r.task && !!prTrouble(r.task)));
+  const shown = sbShown(p, SB.more.has(p.key), (r) => sbRowKey(r) === raised || (!!r.task && !!prTrouble(r.task)));
+  // D1137: folded, a part still shows what is open on the right.
+  const one = folded ? p.rows.find((r) => sbRowKey(r) === raised && !(r.task && skip?.has(r.task.id))) : undefined;
   const rows = skip ? shown.rows.filter((r) => !(r.task && skip.has(r.task.id))) : shown.rows;
   // D1028 (2): who carries it is said only when more than one does.
   const carriers = way && new Set(p.rows.map((r) => r.carrier)).size > 1;
@@ -925,13 +929,14 @@ function Part({ p, heads, onIds, skip }: { p: SbPart; heads: boolean; onIds: Set
             />
           </div>
         ))}
+      {one && <Row it={one} on />}
       {!folded && (
         <>
           {p.group && <Filed g={p.group} />}
           {rows.map((it, n) => (
-            <Fragment key={`${it.sub ? "sub:" : ""}${sbKey(it)}`}>
+            <Fragment key={sbRowKey(it)}>
               {way && carriers && it.carrier !== rows[n - 1]?.carrier && <SidebarSub name={it.carrier ? (A.S.onHand?.keeps?.find((k) => k.id === it.carrier)?.title ?? "") : t("sidebar.way.you")} />}
-              <Row it={it} on={onIds.has(sbKey(it))} />
+              <Row it={it} on={sbRowKey(it) === raised || (p.key === "pinned" && (!!it.group || !!it.proj) && lensOnFor(it))} />
             </Fragment>
           ))}
           {p.key === "pinned" && <FocusTip />}
@@ -966,15 +971,14 @@ export function SidebarTree({ parts, skip }: { parts: SbPart[]; skip?: Set<strin
     const g = (A.S.onHand?.groups ?? []).find((x) => x.by === "you" && x.members.some((m) => "taskId" in m && m.taskId === SB.nameNext));
     if (g) (SB.rename = g.id), (SB.renameDraft = g.name), (SB.nameNext = "");
   }
-  const onIds = new Set<string>();
-  if (A.route.name === "task") onIds.add(`task:${A.route.id}`);
-  if (K.open) onIds.add(`keep:${K.open}`);
+  const desk = deskNow();
+  const raised = sbRaised(parts, { ...(A.route.name === "task" ? { task: A.route.id } : {}), ...(K.open && A.route.name === "onhand" ? { keep: K.open } : {}), ...(desk ? { desk: desk.group ? ("group" as const) : ("task" as const) } : {}) });
   const loose = SB.todoAdd && !parts.some((p) => p.key === SB.todoAdd);
   return (
     <>
       {loose && <TodoField part={SB.todoAdd} />}
       {parts.map((p) => (
-        <Part key={p.key} p={p} heads={heads} onIds={onIds} skip={skip} />
+        <Part key={p.key} p={p} heads={heads} raised={raised} skip={skip} />
       ))}
       <OpenMenu parts={parts} />
     </>

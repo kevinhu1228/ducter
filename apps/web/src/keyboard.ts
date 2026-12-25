@@ -7,10 +7,26 @@
 
 import { inApp } from "./native.ts";
 
-/** How much of the window the keyboard covers: zero where the page was resized for it. */
-export function keyboardInset(innerHeight: number, viewportHeight: number, viewportTop: number): number {
-  const kb = Math.round(innerHeight - viewportHeight - viewportTop);
+/**
+ * How much of the page the keyboard covers: zero where the page was resized for it. `pageHeight` is
+ * the layout's own height, never innerHeight: iOS 27's Safari shrinks that with the keyboard. A pan
+ * WebKit made to show the caret isn't subtracted (D1132): it is put back, and subtracting it read a
+ * whole keyboard as none, so the page stayed pushed up with its header off the top.
+ */
+export function keyboardInset(pageHeight: number, viewportHeight: number): number {
+  const kb = Math.round(pageHeight - viewportHeight);
   return kb > 80 ? kb : 0; // a toolbar showing or hiding is not a keyboard
+}
+
+/** Whether something from `el` up can take a drag itself: a list with more to show, either way. */
+export function takesDrag(el: Element | null): boolean {
+  for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+    const tall = n.scrollHeight > n.clientHeight + 1, wide = n.scrollWidth > n.clientWidth + 1;
+    if (!tall && !wide) continue;
+    const s = getComputedStyle(n);
+    if ((tall && /auto|scroll/.test(s.overflowY)) || (wide && /auto|scroll/.test(s.overflowX))) return true;
+  }
+  return false;
 }
 
 export function keepAboveKeyboard(): void {
@@ -28,16 +44,16 @@ export function keepAboveKeyboard(): void {
     if (a && a.closest(".sheet, .ho-sheet") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.scrollIntoView({ block: "nearest" });
   };
   const fit = () => {
-    const kb = keyboardInset(innerHeight, vv.height, vv.offsetTop);
+    const page = document.documentElement.clientHeight;
+    const kb = keyboardInset(page, vv.height);
     if (kb === last) return;
     const was = last;
     last = kb;
     const root = document.documentElement;
     root.style.setProperty("--kb", `${kb}px`);
-    // D547: the visible document height is innerHeight - kb = vv.height + vv.offsetTop.
-    // offsetTop is already excluded from kb; vv.height alone would double-count the Safari pan.
+    // D547, D1132: the page is as tall as what is left above the keyboard, and stands at its top.
     root.classList.toggle("kb", kb > 0);
-    if (kb > 0) root.style.setProperty("--vvh", `${Math.round(innerHeight - kb)}px`);
+    if (kb > 0) root.style.setProperty("--vvh", `${Math.round(page - kb)}px`);
     else root.style.removeProperty("--vvh");
     if (kb > 0 || was > 0) {
       // The keyboard is already moving: a second bottom animation only trails behind its frames.
@@ -55,4 +71,9 @@ export function keepAboveKeyboard(): void {
   vv.addEventListener("resize", fit);
   vv.addEventListener("scroll", fit);
   document.addEventListener("focusin", focus);
+  // D1132: with the keyboard up, Safari lets a drag that nothing takes (one begun on the message box)
+  // push the whole page off the top. The page stays; the lists scroll as ever.
+  let taken = true;
+  document.addEventListener("touchstart", (e) => void (taken = last <= 0 || takesDrag(e.target as Element | null)), { passive: true });
+  document.addEventListener("touchmove", (e) => void (!taken && e.cancelable && e.touches.length === 1 && e.preventDefault()), { passive: false });
 }

@@ -40,11 +40,12 @@ Cheapest first; each rung is one `mend` event on the task's stream, logged befor
 (the write-ahead record), so a crash mid-rung never repeats it and `ducter repairs` can count it.
 
 1. **Retry** (start class only): the same start again, fresh, after a short wait: 5 s for "went
-   wrong as it started", 30 s for a busy repository, 60 s for a computer that went away. The
-   place is asked again (D395's 再试一次), so a computer that came back or another that has the
-   code is found.
+   wrong as it started", 30 s for a busy repository or a download that broke off, 60 s for a computer
+   that went away. The place is asked again (D395's 再试一次) on the same computer, never another one
+   (D477, D1127): when making the working copy is what failed and that computer has another copy this
+   task has not tried, the try is there, at once.
 2. **Prepare the place**, the way the card's buttons would: fetch the code where the work was put
-   (拉一份到这里, when the task recorded which repository: its clone, its to-do, its
+   (拉一份到这里, only when that computer has no copy of it at all, D1127; when the task recorded which repository: its clone, its to-do, its
    `place.remote`), clear the lock git left (清掉旧的再试, only while no git runs), then the
    retry. **Never a move by Ducter alone (D477):** a copy on another computer (在 X 上做) is a fact
    in the hand-over and a button on the card, not a rung; the person's recorded word on where
@@ -113,6 +114,15 @@ stayed. Nothing moves until the place there is proven (D807): a move that can't 
 leaves the task where it was, in its own state, and says so in one line. When the person asks to stop or drop it instead, the partner puts it down through D633's
 one end (`task_send` mode `end`): its agent is never woken, a failed task becomes dropped, and the
 steps say the person put it down through the partner.
+
+**A clone is whole or it isn't there (D1126).** A clone is made in a `.cloning-…` folder and renamed
+when git finished, so a reconnect or another task never starts in half of one: it waits for the
+clone being made and starts from that.
+
+**A download that broke off is its own cause (D1127).** Git losing its connection, or nothing arriving
+for five minutes, is `clone_failed` with `cant.download`: the card and the partner hear that this
+computer's connection to the Git host broke off, never that the agent failed. One more try there, on
+its own copy when it has one, then the partner with the copies elsewhere (where.md §18.1).
 
 **A cause that holds is never tried again by the same agent there (D549).** Some start failures
 are facts of that computer, not luck: its agent refuses to run as root, isn't installed, isn't

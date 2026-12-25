@@ -1,14 +1,93 @@
-// D239: Markdown for a file a task made (a report like investigation.md), read as a document in
-// the file viewer. Parsed as GFM via marked with an escape-first renderer so a file can never
-// inject markup: raw HTML renders as escaped text, pictures show only their quiet alt words (a
-// file's relative paths point at a folder the viewer doesn't have, and the page loads nothing
-// from elsewhere under CSP), D356 file links stay links for Ducter's viewer, D567 wide tables
-// scroll on their own, and fenced code keeps hl.ts syntax colouring untouched.
-import { Marked, type RendererObject, type Tokens } from "marked";
-import { fileLinkPath } from "@ducter/protocol/src/media.ts";
+// D1136: Markdown, read one way everywhere. One GFM parser (marked) and one escape-first renderer,
+// so raw HTML shows as the text it is and nothing in a message or a file becomes markup. It wears
+// two dresses:
+// - a document (D239): a file a task made, read in the viewer, with its front matter; markdownDoc
+//   below;
+// - a message: the partner's words, a task's words, a result (markdown.ts): Copy on a code block,
+//   and in a task's words a relative path is a file of that task.
+// D356 file links open Ducter's viewer, D567 wide tables scroll on their own, pictures show as
+// words (the page loads nothing from elsewhere under CSP), code is coloured by hl.ts.
+import { Marked, type RendererObject, type TokenizerObject, type Tokens } from "marked";
+import { fileLinkName, fileLinkPath, taskFileLink } from "@ducter/protocol/src/media.ts";
 import { escHtml, hlLines } from "./hl.ts";
 
 const esc = (s: string) => escHtml(s).replace(/"/g, "&quot;");
+
+/** How a text is drawn: a document unless `message`. */
+export interface Dress {
+  message?: boolean;
+  /** The word for 拷贝 / Copy: a fenced block carries its own button. */
+  copy?: string;
+  /** A task's words: a relative path names a file in its folder. */
+  task?: boolean;
+}
+
+/** The drawn copy mark (two sheets), never a text glyph. */
+export const COPY_GLYPH =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="3"/><path d="M5 15V7a3 3 0 0 1 3-3h7"/></svg>';
+
+// ---------- what GFM alone reads wrong in the words agents write ----------
+
+/** A Chinese, Japanese or Korean character or its punctuation, curly quotes included. */
+const CJK = /[\u2018-\u201f\u3000-\u303f\uff00-\uffef\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const cjk = (c: string | undefined) => !!c && CJK.test(c);
+
+const tokenizer: TokenizerObject = {
+  // Next to Chinese, punctuation doesn't keep ** or * from opening or closing: **结论。**后文 is
+  // written with no space, and CommonMark alone would leave the asterisks (the Mac's rule too).
+  emStrong(src, masked, prev = "") {
+    const n = /^\*{1,2}(?!\*)/.exec(src)?.[0].length;
+    if (!n || /^\s/.test(src.slice(n))) return false;
+    const m = masked.slice(-src.length);
+    for (const run of m.slice(n).matchAll(/\*+/g)) {
+      const at = n + run.index;
+      if (run[0].length !== n) {
+        if (n === 2 && run[0].length === 1) continue;
+        return false;
+      }
+      if (/\s/.test(src[at - 1]!)) continue;
+      const text = src.slice(n, at);
+      if (![prev, text[0], text.at(-1), src[at + n]].some(cjk)) return false;
+      return { type: n === 2 ? "strong" : "em", raw: src.slice(0, at + n), text, tokens: this.lexer.inlineTokens(text) } as Tokens.Strong | Tokens.Em;
+    }
+    return false;
+  },
+  // Struck out is ~~two tildes~~. One is a range: 3~5 天，7~9 天.
+  del(src) {
+    const m = /^~~(?=[^\s~])([^\n]*?[^\s~])~~(?!~)/.exec(src);
+    return m ? { type: "del", raw: m[0], text: m[1]!, tokens: this.lexer.inlineTokens(m[1]!) } : undefined;
+  },
+  // A bare address ends at a space or a Chinese mark, and never takes the sentence's own stop.
+  url(src) {
+    let u = /^https?:\/\/[^\s<>"\u2018-\u201f\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]+/i.exec(src)?.[0];
+    if (!u) return undefined;
+    for (let was = ""; was !== u; ) {
+      was = u;
+      u = u.replace(/[.,;:!?*_~']+$/, "");
+      if (u.endsWith(")") && u.split(")").length > u.split("(").length) u = u.slice(0, -1);
+    }
+    return { type: "link", raw: u, text: u, href: u, tokens: [{ type: "text", raw: u, text: u, escaped: false }] } as unknown as Tokens.Link;
+  },
+};
+
+/** Agents also write lists with a drawn bullet; outside code it is a list's. */
+function bullets(src: string): string {
+  if (!src.includes("\u2022")) return src;
+  let fence = false;
+  return src
+    .split("\n")
+    .map((l) => {
+      if (/^\s*(```|~~~)/.test(l)) fence = !fence;
+      return fence ? l : l.replace(/^(\s*)\u2022\s+/, "$1- ");
+    })
+    .join("\n");
+}
+
+/** A link's address as written: Markdown's escapes would eat a Windows path's separators (C:\\Users\\.x). */
+function hrefOf(t: { href: string; raw: string }): string {
+  const w = /\]\(\s*<?((?:[A-Za-z]:|~)?\\[^>)\n]*)/.exec(t.raw)?.[1]?.trim();
+  return w ?? t.href;
+}
 
 const fenceLang = (info: string) => {
   const w = info.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
@@ -33,7 +112,7 @@ const fenceLang = (info: string) => {
 
 const plainCell = (c: string) => c.replace(/[*_`~]/g, "").trim();
 
-const renderer: RendererObject = {
+const rendererFor = (d: Dress): RendererObject => ({
   space: () => "",
   heading({ tokens, depth }: Tokens.Heading) {
     return `<h${depth}>${this.parser.parseInline(tokens)}</h${depth}>`;
@@ -65,6 +144,10 @@ const renderer: RendererObject = {
       return `<div class="md-mermaid" data-mermaid="1"><pre class="md-code md-mermaid-src" data-lang="mermaid"><code>${escHtml(text)}</code></pre></div>`;
     }
     const html = l ? hlLines(text, `x.${l}`) : text.split("\n").map(escHtml);
+    if (d.message) {
+      const pre = `<pre><code>${html.join("\n")}</code></pre>`;
+      return d.copy ? `<div class="codeblock">${pre}<button type="button" class="code-copy" data-copy-code aria-label="${esc(d.copy)}">${COPY_GLYPH}<span>${esc(d.copy)}</span></button></div>` : pre;
+    }
     return `<pre class="md-code"${l ? ` data-lang="${esc(l)}"` : ""}><code>${html.join("\n")}</code></pre>`;
   },
   html(token: Tokens.HTML | Tokens.Tag) {
@@ -72,22 +155,36 @@ const renderer: RendererObject = {
       const trimmed = token.text.trim();
       return trimmed ? `<p>${escHtml(trimmed).replace(/\n/g, "<br>")}</p>` : "";
     }
-    return escHtml(token.text);
+    // A line break in a table's cell is written <br>; it is the one tag that is itself.
+    return /^<br\s*\/?>$/i.test(token.text) ? "<br>" : escHtml(token.text);
   },
-  image({ text }: Tokens.Image) {
-    return text ? `<span class="md-pic">${escHtml(text)}</span>` : "";
+  // `[label]: words` on a line of its own reads as a link's definition: shown when it isn't one.
+  def({ raw, href }: Tokens.Def) {
+    return /^([a-z][a-z0-9+.-]*:|[/.#~])/i.test(href) ? "" : `<p>${escHtml(raw.trim())}</p>`;
   },
-  link({ href, raw, text, tokens, autolink }: Tokens.Link) {
+  image(token: Tokens.Image) {
+    if (d.message) {
+      // A picture a task names is a file of its computer: its words open it in the viewer.
+      const href = hrefOf(token);
+      const file = fileLinkPath(href) ?? (d.task ? taskFileLink(href) : undefined);
+      if (file) return fileA(file, escHtml(token.text || fileLinkName(file)));
+      if (/^https?:\/\/\S+$/i.test(href)) return webA(href, escHtml(token.text || href));
+    }
+    return token.text ? `<span class="md-pic">${escHtml(token.text)}</span>` : "";
+  },
+  link(token: Tokens.Link) {
+    const { text, tokens, autolink } = token;
+    const href = hrefOf(token);
     const body = this.parser.parseInline(tokens);
     if (/^https?:\/\/\S+$/i.test(href)) {
-      return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${body}</a>`;
+      return webA(href, body);
     }
     // D356: a link to a file on the home or a worker opens in Ducter's own viewer.
-    const file = fileLinkPath(href);
-    if (file) {
-      return `<a href="#" class="file-link" data-path="${esc(file)}" title="${esc(file)}">${body}</a>`;
-    }
-    return autolink ? escHtml(text) : escHtml(raw);
+    const file = fileLinkPath(href) ?? (d.task ? taskFileLink(href) : undefined);
+    if (file) return fileA(file, body);
+    // An address Ducter doesn't open (another scheme, a relative name with no folder to look in):
+    // its words, then the address, never a link and never the raw marks.
+    return autolink || text === href ? escHtml(text) : `${body} (${escHtml(href)})`;
   },
   list(token: Tokens.List) {
     const tag = token.ordered ? "ol" : "ul";
@@ -123,9 +220,20 @@ const renderer: RendererObject = {
   text(token: Tokens.Text | Tokens.Escape) {
     return "tokens" in token && token.tokens ? this.parser.parseInline(token.tokens) : escHtml(token.text);
   },
-};
+});
 
-const md = new Marked({ gfm: true, breaks: true, renderer });
+/** A web page's link, and a file's (fileview.tsx listens for a click on data-path). */
+const webA = (href: string, body: string) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${body}</a>`;
+const fileA = (path: string, body: string) => `<a href="#" class="file-link" data-path="${esc(path)}" title="${esc(path)}">${body}</a>`;
+
+const parsers = new Map<string, Marked>();
+/** Markdown as HTML in a dress, everything escaped. */
+export function renderMd(src: string, d: Dress = {}): string {
+  const key = `${d.message ? 1 : 0}${d.task ? 1 : 0}${d.copy ?? ""}`;
+  let md = parsers.get(key);
+  if (!md) parsers.set(key, (md = new Marked({ gfm: true, breaks: true, renderer: rendererFor(d), tokenizer })));
+  return md.parse(bullets(src.replace(/\r\n?/g, "\n").replace(/\u0000/g, ""))) as string;
+}
 
 /** A Markdown file as HTML, everything escaped. */
 export function markdownDoc(src: string): string {
@@ -141,5 +249,5 @@ export function markdownDoc(src: string): string {
       body = lines.slice(end + 1).join("\n");
     }
   }
-  return front + (md.parse(body) as string);
+  return front + renderMd(body);
 }

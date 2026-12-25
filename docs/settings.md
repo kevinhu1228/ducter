@@ -353,10 +353,11 @@ Chat apps (Telegram, Slack, Feishu / Lark, WeChat, iMessage) talk to your first 
 Every task says who is doing it. In the conversation its line ends with the AI agent's name,
 and the reason when it isn't your partner's plain pick ("Claude Code's limit is low", or your
 rule). Open the task and look under **Details › Who's doing it**: one sentence says who and
-why. **Switch who does it** first shows the **Model** and **Effort** of the agent doing it: pick
-another and the same agent carries on with this task from its next turn, remembering everything
-said so far. Below, it lists who else could do it, with why and how much limit each has left;
-the ones that can't say why. **Continue on …** moves the task to another agent, in the same task
+why. To change it, tap the agent and model under the task's box, or choose
+**Switch who does it** in the task's menu. **Model** and the effort above it are for the agent doing
+it: pick another and the same agent carries on with this task from its next turn, remembering
+everything said so far. **Who does it** lists who else could, with why and how much limit each has
+left; the ones that can't say why. **Continue on …** moves the task to another agent, in the same task
 and the same copy of your project: the new one starts from the brief, the saved progress, the
 last report and what you said since; it doesn't start over. Switch back later and the first
 agent picks up its own conversation again, told what happened meanwhile. The task's page marks

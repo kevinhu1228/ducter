@@ -291,7 +291,7 @@ func TestReconnectNetworkChange(t *testing.T) {
 }
 
 // A long outage: after LongOutage the window says plainly what is wrong,
-// with Try now; still the conversation, never the connect card.
+// with Retry now; still the conversation, never the connect card.
 func TestReconnectLongOutage(t *testing.T) {
 	home := newProxiedHome(t)
 	l := linkTo(t, home, i18n.ZH)
@@ -302,14 +302,14 @@ func TestReconnectLongOutage(t *testing.T) {
 	l.app.Now = func() time.Time { return time.Now().Add(LongOutage + time.Since(start)) }
 	l.until("said plainly", func() bool { return l.app.link() == linkLost })
 	l.tt.Frame()
-	for _, want := range []string{"连不上 Ducter，正在重试", "这台 Mac 上的 Ducter 没有回应", "立即连接"} {
+	for _, want := range []string{"连不上 Ducter，正在重试", "这台 Mac 上的 Ducter 没有回应", "立即重试"} {
 		if !hasText(l.tt, want) {
 			t.Errorf("lacks %q: %q", want, l.tt.Texts())
 		}
 	}
 	l.notGone("a long outage")
 	home.set("up", "live")
-	l.click("立即连接")
+	l.click("立即重试")
 	l.backUp("tried now")
 	if hasText(l.tt, "这台 Mac 上的 Ducter 没有回应") {
 		t.Error("the notice outlived the outage")

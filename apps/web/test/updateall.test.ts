@@ -23,12 +23,12 @@ describe("Update all (D224)", () => {
     const updated = item({ state: "done", from: "0.1.264", to: "0.1.264" });
     const plan = { id: "old", by: "user" as const, startedAt: "", supersededBy: "0.1.264", items: [updated, stale] };
     A.L = strings("zh");
-    expect(planTitle(plan)).toBe("这次更新已过期（已有新版本 0.1.264）");
+    expect(planTitle(plan)).toBe("又有新版本 0.1.264 了，这次没更完");
     expect(stateWords(stale)).toBe("等太久了，未更新");
     expect(versions(updated)).toBe("0.1.264");
     expect(stateWords(updated)).toBe("已更新到 0.1.264");
     A.L = strings("en");
-    expect(planTitle(plan)).toBe("This update is outdated (0.1.264 is out)");
+    expect(planTitle(plan)).toBe("0.1.264 is out now; this update did not finish");
     expect(stateWords(stale)).toBe("Waited too long; not updated");
     expect(planTitle({ ...plan, finishedAt: "x" })).toBe("1 updated, 1 didn't");
   });

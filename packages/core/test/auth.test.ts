@@ -428,3 +428,54 @@ describe("gate on a real server", () => {
     expect(r.pass).toBe(false);
   });
 });
+
+describe("one command line per computer (D1139)", () => {
+  const ana = "Ana’s MacBook Pro";
+  test("the ones a slow home left behind go once; one still used, another computer's and the app stay", () => {
+    let t = 1_000_000;
+    const { a, dir } = auth(() => t);
+    const pair = (name: string, info: { role?: "worker"; form?: "cli" | "app"; computer?: string }) => {
+      t += 60_000;
+      const r = a.redeem(a.createCode().code, { name, platform: "darwin", ...info });
+      if ("error" in r) throw new Error(r.error);
+      return { id: r.device.id, token: r.token };
+    };
+    const use = (token: string) => ((t += 3_600_000), a.verify(token));
+    const app = pair(ana, { form: "app", computer: ana });
+    const legacy = pair("CLI on Anas-MacBook-Pro", {});
+    const first = pair(`CLI on ${ana}`, { form: "cli", computer: ana });
+    use(first.token);
+    const never = pair(`CLI on ${ana}`, { form: "cli", computer: ana });
+    const twin = pair(`CLI on ${ana}`, { form: "cli", computer: ana });
+    const ben = pair("CLI on Ben’s MacBook Pro", { form: "cli", computer: "Ben’s MacBook Pro" });
+    const last = pair(`CLI on ${ana}`, { form: "cli", computer: ana });
+    use(twin.token); // used after the last pairing: another computer with the same name
+    use(last.token);
+    a.close();
+    const db = new Database(join(dir, "devices.db"));
+    db.exec("PRAGMA user_version = 1");
+    db.close();
+    const b = openDeviceAuth(dir);
+    stops.push(() => b.close());
+    expect(b.list().map((d) => d.id).sort()).toEqual([app.id, twin.id, ben.id, last.id].sort());
+    expect([legacy, first, never].map((x) => b.standing(x.token).standing)).toEqual(["revoked", "revoked", "revoked"]);
+  });
+
+  test("pairing again takes the place of the command line it names, never of an app or by a wrong secret", async () => {
+    const { a } = auth();
+    const gate = createGate({ auth: a });
+    const pair = async (body: Record<string, unknown>) => {
+      const r = await gate.check(new Request("http://d.example.com/pair", { method: "POST", body: JSON.stringify({ code: a.createCode().code, platform: "darwin", computer: ana, ...body }) }), "203.0.113.7");
+      if (r.pass) throw new Error("passed");
+      return (await r.response.json()) as { token: string; deviceId: string };
+    };
+    const app = await pair({ name: ana, form: "app" });
+    const one = await pair({ name: `CLI on ${ana}`, form: "cli" });
+    const two = await pair({ name: `CLI on ${ana}`, form: "cli", replaces: one.token });
+    expect(a.standing(one.token).standing).toBe("revoked");
+    await pair({ name: `CLI on ${ana}`, form: "cli", replaces: app.token });
+    await pair({ name: `CLI on ${ana}`, form: "cli", replaces: `${two.token.slice(0, -4)}AAAA` });
+    expect(a.standing(app.token).standing).toBe("live");
+    expect(a.standing(two.token).standing).toBe("live");
+  });
+});

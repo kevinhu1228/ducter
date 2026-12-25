@@ -1052,9 +1052,9 @@ export function Tag(p: { text: string; tone?: TagTone }) {
  *  grey button: it stays quieter than the one clay verb beside it. The Mac's `chipButton`.
  *  D722: `close` draws the small × after the words (the subject lens's chip: the whole
  *  pill is one press and leaves the lens; the × is its affordance, never a second target). */
-export function ChipButton(p: { label: string; about?: string; on?: boolean; close?: boolean; onClick: () => void }) {
+export function ChipButton(p: { label: string; about?: string; on?: boolean; close?: boolean; /** It opens a menu: `on` is whether it is open. */ menu?: boolean; onClick: () => void }) {
   return (
-    <button type="button" class={`chip-btn${p.on ? " on" : ""}${p.close ? " close" : ""}`} aria-label={p.about ? spoken(A.L, p.label, p.about) : p.label} aria-pressed={p.on} title={p.about} onClick={p.onClick}>
+    <button type="button" class={`chip-btn${p.on ? " on" : ""}${p.close ? " close" : ""}`} aria-label={p.about ? spoken(A.L, p.label, p.about) : p.label} aria-pressed={p.menu ? undefined : p.on} aria-haspopup={p.menu ? "menu" : undefined} aria-expanded={p.menu ? !!p.on : undefined} title={p.about} onClick={p.onClick}>
       {p.label}
       {p.close && (
         <svg class="chip-x" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -1062,6 +1062,28 @@ export function ChipButton(p: { label: string; about?: string; on?: boolean; clo
         </svg>
       )}
     </button>
+  );
+}
+
+/**
+ * D1134 — what goes out on a Go, exactly: who and what about, a quiet label before each, then the
+ * words whole. The card's question stands above it and its files below.
+ */
+export function GoesOutBox({ goes }: { goes: import("@ducter/protocol/src/connection-files.ts").GoesOut }) {
+  return (
+    <div class="goes" dir="auto">
+      {goes.facts.length > 0 && (
+        <dl>
+          {goes.facts.map((f) => (
+            <div key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {goes.text && <p>{goes.text}</p>}
+    </div>
   );
 }
 
@@ -1146,7 +1168,26 @@ export function EditRow(p: {
   href?: string;
   /** D893: the values (by index) that are a quiet fact about the one before (a channel's count), muted. */
   soft?: number[];
+  /** D1145: with nothing to edit, the row's one action, a button at its right end (登录 / Sign in); onOpen does it. */
+  act?: string;
 }) {
+  if (p.act && !p.editable && !p.open)
+    return (
+      <div class="edit-row er-act">
+        <span class="grow">
+          <span class="er-head">
+            <span class="k">{p.label}</span>
+          </span>
+          {p.values.map((v) => (
+            <span key={v} class="v">
+              {v}
+            </span>
+          ))}
+          {p.muted && <span class="v m">{p.muted}</span>}
+        </span>
+        <Btn kind="secondary" size="sm" label={p.act} about={p.label} onClick={p.onOpen} />
+      </div>
+    );
   if (p.href && !p.editable)
     return (
       <a class="edit-row er-btn" href={p.href} target="_blank" rel="noopener noreferrer" aria-label={spoken(A.L, p.label, ...p.values, p.muted)}>
@@ -1193,7 +1234,7 @@ export function EditRow(p: {
       onKeyDown={(e) => {
         if (!p.open) return;
         if (e.key === "Escape") e.stopPropagation(), p.onCancel();
-        if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement)) e.preventDefault(), p.onSave();
+        if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLAnchorElement)) e.preventDefault(), p.onSave();
       }}
     >
       <span class="er-head">

@@ -28,6 +28,14 @@ state sections. Drag is by pointer on a desktop; a touch screen moves a row with
 sight wherever a task can still be put down, whatever its state (at work, waiting, an Auto's round
 running): the opened task's facts end with it, and a task row's ⋯ menu has it; the toast undoes it. Before, only 待你处理's cards showed it.
 
+**The left says what is open on the right (D1137).** One row is raised: the opened task's own, else its
+pinned group's; on the board, the group or project it is narrowed to; never what was pressed last. The
+opened task always has a row: one that is old, folded away or held under another stands in 最近 / Recent
+while it is open, and is scrolled into sight. A task folds under the row holding its pull request only at
+rest, so work, needs and failures always stand and count on their own. A pin opens what it names: a group
+nobody named that is left with one task or none is that task's pin again, and a task opened again as another
+keeps the pin, the group and the column.
+
 **Filed by the partner.** When a new task plainly is more of one of the person's own groups (the model
 judges from the groups' names and a few of their tasks in its world state, never the same repository
 alone), `task_open` names the group and the task goes in as one more task, never held as a split's next
@@ -494,7 +502,7 @@ one to another replaces the place in the history, so Back leaves Tasks. Under 96
 has room for 任务 alone, which goes to where the three stand.
 
 **The sidebar in Focus** shows only 置顶 / Pinned, in the person's drag order, under the counts door
-(**{n} 个待你处理**, ⌘J). A pinned group opens as its layout; a pinned task, as one column.
+(**{n} 个待你处理**, ⌘J). A row there opens there: a project, or a group with no task in it, has none (D1137). A pinned group opens as its layout; a pinned task, as one column.
 
 **A pinned group is a layout.** Up to three columns at D685's widths (three from 1500, two from 1040,
 one below); each column is a row of tabs over one task's head, transcript and composer. The layout is
@@ -523,8 +531,10 @@ steps folded; D966's 现在 / 经过 stays one press up.
 **Nothing pinned is taken away.** A pinned task, and every task in a pinned group, never recedes or
 folds in Focus and keeps its working copy (`tidy.md` keep **pinned**).
 
-**The phone** has one column: the group's tabs as one scrolling row under the head, a swipe on the
-transcript stepping to the next tab.
+**The phone** has one column and no sidebar, so its one scrolling row under the head holds everything
+pinned (D1133): each pinned task a tab, a pinned group's tabs together between hairlines, a swipe on the
+transcript stepping to the next. At the row's end **全部 {n} / All {n}** stays in reach and opens the whole
+list with each task's state, then a new task and taking the one in front out.
 
 **Phase 2.** Pinning one of the person's own outside sessions (D299: it becomes a task continuing that
 session, then stands in Focus); the partner laying out Focus by words (a partner-tool change, D175).

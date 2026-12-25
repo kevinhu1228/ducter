@@ -109,7 +109,7 @@ func TestWhereShots(t *testing.T) {
 		app.Route = RouteOnHand
 		shot(tester(app, 820, true), "ask-asleep")
 
-		// 4. Switch who does it: the islands strip, grouped by computer, a MacBook row picked (widens).
+		// 4. The card at the composer: a MacBook set and not moved yet (widens).
 		app = setup("awake")
 		app.OpenTask("t_hn")
 		cands := []protocol.Candidate{
@@ -119,11 +119,11 @@ func TestWhereShots(t *testing.T) {
 			{Harness: "claude-code", Device: "local", DeviceName: "hel", Blocked: "not_installed", Reason: protocol.CandidateReason{Kind: "fit"}},
 		}
 		app.Receive(protocol.ServerFrame{T: "candidates", TaskID: "t_hn", Candidates: cands})
-		app.lo.switchFor = "t_hn"
-		app.lo.pick = candKeyOn(cands[1])
+		app.openSwitch("t_hn")
+		app.ctune.page, app.ctune.draft = "", steerDraftOf(&cands[0], cands[1], "opus")
 		shot(tester(app, 1180, true), "switch")
 
-		// 4b. A worker comes back while its switch sheet is open: the old waits, then the refreshed rows.
+		// 4b. A worker comes back while its card is open: the old waits, then the refreshed rows.
 		app = setup("unreachable")
 		app.OpenTask("t_hn")
 		app.openSwitch("t_hn")

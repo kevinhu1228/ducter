@@ -29,7 +29,8 @@ import type { Clock } from "./clock.ts";
 import { plainAsk, plainShape, type Decisions } from "./decisions.ts";
 import type { CoreMcpHub } from "./mcp.ts";
 import type { Past } from "./past.ts";
-import { DEFAULT_PARTNER, partnerOfStream } from "@ducter/protocol/src/partners.ts";
+import { personLine } from "./person-lines.ts";
+import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
 
 /**
  * D987: an Auto a task is a run of, as the stand-in reads it: its words, limits and
@@ -242,34 +243,19 @@ export function createStandIn(d: StandInDeps): StandIn {
    * a task's or anyone else's words.
    */
   function ownLine(e: LogEvent): StandInGround | undefined {
+    const said = personLine(e);
+    if (!said) return undefined;
+    const g: StandInGround = { source: "said", text: said.text, at: said.at, where: "ducter", id: `log:${e.seq}` };
     if (e.kind === "user_msg") {
-      if (partnerOfStream(e.stream) === undefined) return undefined;
-      const b = e.body as Bodies["user_msg"];
-      if (b.relayed || b.passed || b.forwarded) return undefined;
-      const text = (b.shared ? b.text.slice(0, b.shared.at) : b.text ?? "").trim();
       const p = partnerOf(e);
-      if (!text || d.someoneElse?.(p)) return undefined;
+      if (d.someoneElse?.(p)) return undefined;
       const name = p && p !== DEFAULT_PARTNER ? d.partnerName?.(p) ?? p : undefined;
-      return { source: "said", text, at: e.ts, where: "ducter", id: `log:${e.seq}`, ...(name ? { label: `to ${name}` } : {}) };
+      return { ...g, ...(name ? { label: `to ${name}` } : {}) };
     }
-    if (e.kind === "decision_resolved") {
-      const b = e.body as Bodies["decision_resolved"];
-      if (b.by !== "user" || b.option !== "reply" || !b.text?.trim() || b.relayed || d.someoneElse?.(e.persona)) return undefined;
-      return { source: "said", text: b.text.trim(), at: e.ts, where: "ducter", id: `log:${e.seq}` };
-    }
+    if (e.kind === "decision_resolved") return d.someoneElse?.(e.persona) ? undefined : g;
     const taskId = taskOf(e);
     if (!taskId || othersTask(taskId)) return undefined;
-    if (e.kind === "task_event") {
-      const b = e.body as Bodies["task_event"];
-      if (b.role !== "user" || b.from !== "user" || !b.text?.trim()) return undefined;
-      return { source: "said", text: b.text.trim(), at: b.at ?? e.ts, where: "ducter", id: `log:${e.seq}`, label: `to the task "${cut(titleOf(taskId), 60)}"` };
-    }
-    if (e.kind === "task_open") {
-      const b = e.body as Bodies["task_open"];
-      if (b.origin !== "you" || !b.brief?.trim()) return undefined;
-      return { source: "said", text: b.brief.trim(), at: e.ts, where: "ducter", id: `log:${e.seq}`, label: `the brief they wrote for the task "${cut(titleOf(taskId), 60)}"` };
-    }
-    return undefined;
+    return { ...g, label: e.kind === "task_open" ? `the brief they wrote for the task "${cut(titleOf(taskId), 60)}"` : `to the task "${cut(titleOf(taskId), 60)}"` };
   }
   /** The person's own lines in one task, oldest first (its brief when they wrote it, what they typed into it). */
   function taskSaid(taskId: string): StandInGround[] {

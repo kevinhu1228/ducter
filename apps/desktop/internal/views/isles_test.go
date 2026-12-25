@@ -193,3 +193,48 @@ func TestIslesHandhelds(t *testing.T) {
 		}
 	}
 }
+
+// D1142: a computer that runs tasks always has its island, however many phones and windows were
+// there first: the one away longest gives its spot up, and nothing else moves.
+//
+//	DUCTER_SHOTS=1 go test ./internal/views -run IslesComputersFirst
+func TestIslesComputersFirst(t *testing.T) {
+	h := openDevices(t, i18n.EN, false)
+	h.tt.SetSize(1280, 860)
+	h.scene("handhelds")
+	S := h.app.S
+	home := S.Devices[0]
+	for _, d := range S.Devices {
+		if d.Home {
+			home = d
+		}
+	}
+	mk := func(id, name, kind string) protocol.DeviceView {
+		return protocol.DeviceView{ID: id, Name: name, Kind: kind, State: protocol.DeviceAwake}
+	}
+	cl := func(id, name, platform, seen string) protocol.ReachClient {
+		return protocol.ReachClient{ID: id, Name: name, Platform: platform, LastSeen: seen}
+	}
+	S.Devices = []protocol.DeviceView{home, mk("w1", "haswell", "server"), mk("w2", "Macbook Pro M3", "laptop")}
+	S.Reach.Clients = []protocol.ReachClient{cl("c1", "Browser", "macos-chrome", "2026-12-03T08:00:00Z"), cl("c2", "iPhone", "ios-app", "2026-12-25T07:00:00Z"), cl("c3", "iPad", "ios-app", "2026-12-24T15:00:00Z"), cl("c4", "Pixel Fold", "android", "2026-12-25T07:20:00Z")}
+	h.app.isles() // six stand
+	before := map[string]int{}
+	for k, v := range h.app.devState().slotOf {
+		before[k] = v
+	}
+	S.Devices = append(S.Devices, mk("w3", "Macbook-Intel", "laptop"))
+	h.settle(600 * time.Millisecond)
+	now := map[string]int{}
+	for _, s := range h.app.isles() {
+		now[s.key] = s.slot
+	}
+	if sl, ok := now["dev:w3"]; !ok || sl != before["cl:c1"] || len(now) != 7 {
+		t.Fatalf("the new computer stands where the browser away for weeks was: %v, before %v", now, before)
+	}
+	for _, k := range []string{"dev:w1", "dev:w2", "cl:c2", "cl:c3", "cl:c4"} {
+		if now[k] != before[k] {
+			t.Errorf("%s moved from %d to %d", k, before[k], now[k])
+		}
+	}
+	h.shotAs("isles-computers-first-en")
+}

@@ -48,6 +48,7 @@ import { prsCarried } from "@ducter/protocol/src/pr-state.ts";
 import { providerError, providerErrorKey } from "./task-words.ts";
 import { terminalText } from "@ducter/protocol/src/terminal.ts";
 import { AgainLine, againOpen, AgainReport, againReport, againTick, againTurn, PartnerRelay, RelayLine, ResultCard } from "./task-result.tsx";
+import { handOn, shiftUnder } from "./follow.ts";
 import type { TaskScrollBridge } from "./task-place.ts";
 
 export { goRelay } from "@ducter/protocol/src/transcript.ts";
@@ -216,6 +217,17 @@ export const locatorTurns = (task: Task): Turn[] => {
   if (!l) locCache.set(slots, (l = slots.map((s) => ({ seq: s.it.seq, ...(s.it.p ? { prompt: s.it.p } : {}), body: [] }))));
   return l;
 };
+/** When the person last spoke to the task (its last turn of theirs), or undefined. */
+export function saidAt(task: Task): string | undefined {
+  const turns = memo(task).turns;
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const p = turns[i]!.prompt;
+    if (p?.k !== "you") continue;
+    for (let j = task.events.length - 1; j >= 0; j--) if (task.events[j]!.seq === p.seq) return task.events[j]!.ts;
+    return undefined;
+  }
+  return undefined;
+}
 /** Whether a turn is under way now: something since its last turn ended (D271). */
 export const taskInTurn = (task: Task): boolean => working(task) && memo(task).inTurn;
 
@@ -823,7 +835,7 @@ function Voice({ task, b, took, times, last }: { task: Task; b: Extract<Block, {
   const at = Number.isFinite(ms) ? clock(new Date(ms).toISOString()) : "";
   return (
     <div class="voice">
-      <MarkdownHtml class={`tx assistant md${hanClass(b.text)}`} dir="auto" html={markdown(b.text, t("reply.copy"))} />
+      <MarkdownHtml class={`tx assistant md${hanClass(b.text)}`} dir="auto" html={markdown(b.text, t("reply.copy"), true)} />
       {b.full ? <ShowAll seq={b.seq} n={b.full} /> : null}
       <small class={`vmeta${b.saved || last ? " kept" : ""}${last ? " shown" : ""}`}>
         {b.saved && <span class="saved">{t("task.saved")}</span>}
@@ -923,7 +935,7 @@ function SaidWords({ b }: { b: Extract<Block, { k: "report" }> }) {
       <Btn kind="text" size="sm" chev expanded={open} label={t("result.said")} onClick={() => setOpen(!open)} />
       {open && (
         <div class="rc-said-body" dir="auto">
-          <MarkdownHtml class="tx assistant md" html={markdown(b.said.text)} />
+          <MarkdownHtml class="tx assistant md" html={markdown(b.said.text, undefined, true)} />
           {b.said.full ? <ShowAll seq={b.said.seq} n={b.said.full} /> : null}
         </div>
       )}
@@ -1482,8 +1494,11 @@ function VTurns({ task, slots, view, scroll }: { task: Task; slots: Slot[]; view
     for (const n of el.querySelectorAll<HTMLElement>(":scope > .turn[data-seq]")) {
       const b = n.getBoundingClientRect();
       if (b.bottom > vr.top && b.top < vrBottom) {
-        s.anchor = { seq: Number(n.dataset.seq), top: b.top - vr.top + sc.scrollTop };
-        break;
+        // D1132: one that is drawn, when any is: a blank one still changes its own height, and
+        // keeping its top pushed everything read below it down the page.
+        const blank = n.classList.contains("ph");
+        if (!s.anchor || !blank) s.anchor = { seq: Number(n.dataset.seq), top: b.top - vr.top + sc.scrollTop };
+        if (!blank) break;
       }
     }
     const rows = rowsOf(taskSlots(task));
@@ -1514,14 +1529,14 @@ function VTurns({ task, slots, view, scroll }: { task: Task; slots: Slot[]; view
     const followEnd = b ? b.following : s.atEnd;
     const a = s.anchor;
     if (followEnd) {
-      sc.scrollTop = sc.scrollHeight;
+      if (!handOn(sc)) sc.scrollTop = sc.scrollHeight;
       b?.syncTop(sc.scrollTop);
       s.atEnd = true;
       s.anchor = undefined;
     } else if (a) {
       const n = el.querySelector<HTMLElement>(`:scope > .turn[data-seq="${a.seq}"]`);
       const d = n ? n.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - a.top : 0;
-      if (Math.abs(d) > 0.5) (sc.scrollTop += d), (a.top += d), b?.syncTop(sc.scrollTop);
+      if (Math.abs(d) > 0.5) shiftUnder(sc, el, d) && (a.top += d), b?.syncTop(sc.scrollTop);
     }
     if (changed) tick((x) => x + 1);
     else look();
@@ -2283,7 +2298,7 @@ export function headFacts(task: Task, chip: boolean): string[] {
   return [task.card?.harnessName ?? harnessName(harnessOf(task)), !chip && m && modelName(m), !chip && e && effortWord(A.L, e), ...where].filter((x): x is string => !!x);
 }
 
-export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabel: string; onSwitch?: () => void }) {
+export function TaskMeta({ task, stateLabel }: { task: Task; stateLabel: string }) {
   const a = attention(task);
   const done = finished(task);
   const [whyFor, setWhy] = useState(""); // the task whose why is open (a tap; one task at a time)
@@ -2332,8 +2347,6 @@ export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabe
         )}
         {/* D341: the to-do it is bound to: its app's mark and number, opening it there. */}
         {task.card?.source && <SourceChip src={task.card.source} />}
-        {/* D542: the shared quiet link. */}
-        {onSwitch && <Btn kind="text" size="sm" chev expanded={A.switchFor === task.id} class="st-switch" label={t("who.switch")} onClick={onSwitch} />}
         {/* D966: 放下 / Put down in sight for any state it can be put down from (at work, waiting, an
             Auto's round running), never only on 待你处理's cards; undone from the toast. */}
         {!finished(task) && !["dropped", "superseded", "done"].includes(attention(task)) && (

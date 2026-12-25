@@ -164,7 +164,7 @@ nobody said. This amends D152 (2), which says the device only "when it isn't thi
 
 | Surface | What it says |
 |---|---|
-| The opened task's meta line (D152) | {state} · {clock} · {agent} · {model} (no coin, D213) · **在 hel 上** (repo: **ducter · main · 在 hel 上**) · **用你的 Chrome** / **用 Ducter 自己的浏览器** / **用 Keynote** when that is the point · **换谁来做** |
+| The opened task's meta line (D152) | {state} · {clock} · {agent} · {model} (no coin, D213) · **在 hel 上** (repo: **ducter · main · 在 hel 上**) · **用你的 Chrome** / **用 Ducter 自己的浏览器** / **用 Keynote** when that is the point |
 | On hand | unchanged when it runs; a waiting row says why (**在等 · MacBook 睡着了**, built) |
 | The conversation | nothing extra in the task line when the pick is plain (D104 quiet conversation); the ack says where only when it waits or uses the user's Chrome ("我用你 Mac 上的 Chrome 看一下。") |
 | The Devices stage | the parcel on the bridge to that computer while it works (D81, built), now also landing at start and travelling on a move (§9) |
@@ -200,23 +200,22 @@ same commit as that computer's moves; origin without it refuses; origin possibly
 person's second Go, the steps saying what stayed. Ducter's own moves never push a branch without a
 Go: D503's limit move skips a code task; 我要合电脑了's card is the person's Go for its moves.
 
-### 6.2 The switch sheet: who and where together
+### 6.2 The card at the composer: who, model and where together (D1144)
 
-The action stays **换谁来做 / Switch who does it** (D89, D152). With one computer the sheet is
-today's. With two or more:
+The action stays **换谁来做 / Switch who does it** (D89). It opens the one card on the composer's
+chip, whichever door it came from (the task's menu, `/`, a stuck task's fix). The card says a line
+each for **模型**, **谁来做** and, with two or more computers, **哪台电脑**; a line turns the card to
+its list.
 
-- **Top: a strip of the islands.** The computers that run tasks, as on the Devices stage, small:
-  home in the middle, each island's agent coins standing on it, a sleeping one under its
-  blanket, one that can't be reached in mist. The task's parcel sits on the island where it
-  runs. Tapping a coin picks that agent there. This is the Devices vocabulary the user already
-  knows; a coin on an island already means "this agent, signed in on this computer" (D81).
-- **Below: the literal list** (the accessible layer, and the whole sheet on a narrow phone):
-  grouped by computer, a header **hel · 醒着 · 一直醒着**, then its rows: coin, agent · model,
-  one reason; **现在 / Now** on the current row; rows that can't with why, greyed (**要用你的
-  Chrome，hel 上没有** · **要用 Keynote，这台没有** · **睡着了 · 醒了再做**).
-- **Picking a row on another computer** shows what moving does, in one line above Go:
-  **从最近保存的进度接着做；分支会先推到 GitHub。** If it widens access, a second line:
-  **会用你的 Chrome，你登录着的网站它都能用。** Go reads **换到 MacBook 上接着做**.
+- **Who**: the agents on the computer it is set to, one row each: coin, name, one reason;
+  **现在 / Now** on the one doing it; one that can't is greyed with why.
+- **Computer**: every computer that runs tasks, with its own clay. A row means the same agent
+  there, on the same model, or another agent when only that one can (**在那边由 {agent} 接着做**).
+  Asleep or away is greyed with that word: the home refuses such a move until it is back.
+- **Another agent or computer is set, then moved by one Go.** Above it: **从最近保存的进度接着做；
+  分支会先推上去。**, a sign-in needed there, and when it widens access **会用你的 Chrome，你登录着的
+  网站它都能用。** Go reads **换到 MacBook 上接着做**.
+- **Said.** Done: the chip's quiet line. Refused: in the card, what was set still there.
 - **只这个 / 以后这类都用** stays (pin or rule), now able to name a computer.
 
 ### 6.3 New task: the machine appears only when there's a choice
@@ -226,7 +225,10 @@ the branch part, only when the choice is real:
 
 - a repo on two computers: **ducter · main · hel ▾**;
 - **不用文件夹 · hel ▾** when two or more computers run tasks;
-- a repo or folder on one computer: no computer part (it can only run there).
+- a repo, too (D1142): the computer its chosen copy is on; another one takes its copy there, or gets
+  the code first (**先把代码拉过去 / Gets the code there first**), greyed when there is no address to
+  clone from (**代码只在 {device} 上，没有能拉取的地址 / The code is only on {device}, with no address
+  to clone from**); a plain folder has no computer part (it can only run there).
 
 The computer part opens **在哪台电脑上做 / On which computer**: one row per computer with its
 picture (`server_awake`, `laptop_asleep`…), its name, what sets it apart in a few words
@@ -471,7 +473,7 @@ Shots: `.shots/where-built/` (Mac `mac-*-{zh,en}.png` from `TestWhereShots`; pho
 | 2. Needs and one ranking | `task_open needs`; (computer × agent × model) ranked as §4.3; one reason (`BodyWhy.where`); a named computer holds even asleep; the `[devices]` line says how each browses and whether it sleeps; a rule may name a computer | `core/src/candidates.ts`, `core/src/loadout.ts`, `partner/src/partner.ts` | partner eval W1–W6; continuity as a real signal; a repo on two computers |
 | 3. Say it | the where line on the opened task (both clients) with what it uses; why on hover (Mac) or tap (phone); On hand rows name the computer; the switch-on line | `apps/desktop/internal/views/where.go`, `apps/web/src/where.ts` | — |
 | 4. Ask only when it matters | a task waits for its computer (在等 · MacBook 睡着了) and starts when it is back; the one-line ask with Hold (等它醒) as the default, no countdown; Go re-places it; the user's own pick that waits; widening said on the card | `runner/src/runner.ts` (`waitThere`, `askWhere`, `moveWaiting`), `core/src/decisions.ts` | waiting across a home restart |
-| 5. Change it | the switch sheet: islands strip (Mac) + list grouped by computer (both); the move (no repo: free; repo: push, fetch on the target; folder: never) | `runner.moveTask`, `whereswitch.go`, `views.tsx` `SwitchList` | — |
+| 5. Change it | the card at the composer (D1144): 哪台电脑 and 谁来做, one Go; the move (no repo: free; repo: push, fetch on the target; folder: never) | `runner.moveTask`, `steer.go`, `composertune.go`, `steer.ts`, `composer-tune.tsx` | — |
 | 6. New task | the computer part on No folder; 在哪台电脑上做; an agent on another computer brings it along | `newtaskwhere.go`, `views.tsx` `NewTaskSheet` | a repo on two computers |
 | 7. 我要合电脑了 | one card, Go (move) by default after 90 s, never toward more access; `move_before_closing` for the partner; 合上之前搬走 on a working laptop's card | `core/src/closing.ts` | the Mac's willSleep as the trigger for this card (D293 sends `{t:"sleep"}` at willSleep, so the computer reads 睡着了 at once, but nothing offers the move then yet) |
 | 8. Motion | Lands (0.9 s, squash, title tag 1.2 s), Waits (still at the home end, 在等), Moves (home, a rest, out again); reduced motion shows the parcel where it is with its tag | `isles_where.go`, `isles.go` | the human comprehension test (D81) |
@@ -621,7 +623,8 @@ start, and D385's hand-over of several (the sheet's Where default, and the place
    heavy); a 少放 / avoid rule's computer, and for heavy work a computer without room, is passed over
    in the steps below while another can take it;
 3. with no computer named, a computer that has a clone: the one that builds first (a Mac 2, a
-   worker 1, a server home 0), then the most recently touched copy; for heavy work whose only copies
+   worker 1, a server home 0), then the most recently touched copy (which of several on
+   one computer: §18.1); for heavy work whose only copies
    are where there is no room, a fresh clone where there is (D538); where it went is said back to
    the partner as a fact (the tool result's `where`, D477), so its words match what happened;
 4. no clone anywhere: clone it on the best computer whose own git can read it (`git ls-remote`, its
@@ -646,6 +649,68 @@ kept 10 minutes; 再试一次 asks again.
 or a GitHub address in the words, and checks the place before the task exists. A place it can't fix
 returns an error the model can act on ("give the repository as remote, or ask"), never a task that
 fails at start. D120's early open happens only for a place on the home that is that repository now.
+
+### 18.1 A computer that has the code never downloads it again (D1127)
+
+**Who.** The author, 2026-12-24: a task on `mem` failed on a Mac that has three copies of it. **Felt
+before:** four tries, a 940 MB clone over a slow line each time, each stopped at ten minutes, and "do we
+not have this here already?" **After:** it starts in seconds from what is on the disk; on a bad line it
+still starts.
+
+What went wrong was not one step but one missing idea: nothing in Ducter knew what a copy *holds*. A
+copy made with `--filter=blob:none` is a full project to look at, and may still have to fetch files
+the moment a working copy is made. So the idea is stated once, on the computer that has the copy
+(`protocol/src/copy.ts`), and every step below uses it:
+
+- **Start point:** the newer of the local base and origin's base *as this computer last saw it*
+  (D908's rule for follow-ups, now for new work too): origin's when the local one is behind or
+  absent; the local one when it holds commits origin lacks. A base said as a commit, a tag or
+  `origin/x` is used as said; a branch said by name stays that branch. In a shallow copy, whose cut
+  history cannot say which contains which, the one committed later. **New work fetches nothing
+  first:** a fetch would tie every start to the line, and in a partial copy it makes a complete base
+  incomplete.
+- **Complete:** every file of that start point is on the disk
+  (`git rev-list --objects --missing=print`, which never touches the network; the author's
+  three real copies, the largest 50 GB with 718 working copies, are all looked at in 1.5 s on a busy Mac).
+
+**Seen at all.** A copy is found by its `.git/config`, read up to 16 MB. The author's main copy had
+passed the old 256 KB (git keeps a section per branch, and Ducter makes a branch per task), and from then
+on Ducter did not know it was there.
+
+**A name already there.** A start that failed leaves its empty branch behind, at the commit that was new
+then. The next start uses that name again and begins it at today's start point, only when the branch is
+Ducter's own (`ducter/…`), was never pushed, has no commit of its own and is checked out nowhere; this is
+checked again as the working copy is made. Any other branch of that name is left as it is, and the work
+takes the next free name. A folder is the same: `projects/<name>` that holds another repository of that
+name is never taken for the clone's; the clone goes to `<name>-2`. The other copy a computer named
+after a failure is where the next start goes, without asking again by address which repository it is (a
+git config may reach the host by another one).
+
+**Which copy on a computer.** That computer orders its own copies, and the home keeps its order:
+complete ones first, then the later start point, then the one touched last. A complete copy whose
+start point is more than 14 days behind the freshest one there does not count as complete: old code
+is not worth a download saved. All copies are looked at together, within 4 s; one that did not answer
+in time counts after the complete ones. An older worker answers in its own order, last touched first,
+as before. Which *computer* is still §18's order. When Ducter picks the copy and nobody named a base,
+the base is the project's default branch, never whatever happens to be checked out there.
+
+**The computer has the last word.** Asked to clone what it already has (the home's question timed out,
+or an older home), it uses its own copy. Only a Git address added by hand clones as asked.
+
+**Making the working copy.** Files the start point still lacks are fetched first, as one download git
+reports on, then the working copy is made from the disk. So a line that breaks is known as that
+(`cant.download`), and never blamed on the agent.
+
+**A start that failed** (self-repair.md's ladder): where the computer has a copy, a clone is neither a
+rung nor a button. The next try there is another copy of its own that this task has not tried, else
+the same one again; then the partner, with the facts. Ducter's own retry never leaves that computer
+(D477).
+
+**A download ends when nothing arrives, not when it takes long.** Git's own progress is the sign: five
+minutes with none and it is stopped, however long it ran. The worker tells the home it is still
+getting somewhere (a `going` frame for that request, at most every 15 s), and the home's wait starts
+again from there: ten minutes without word, not ten minutes in all. A worker from before says
+nothing and gets the ten minutes it always had.
 
 ## 19. The partner places work from a true world, and records what the person said (D477, proposed)
 
@@ -688,7 +753,7 @@ what it recorded.
 core why (`places.cantStart`), and the card says **没能开始：{computer} 上没有 {repo} 的代码 /
 Couldn't start: {computer} has no copy of {repo}** with what fixes it: **在 {computer} 上做 / Do it
 on {computer}** (another copy), **拉一份到 {computer} 上 / Clone it onto {computer}** (D472); with neither, **再试一次 / Try
-again** re-resolves. 换谁来做 stays in the head's meta line. The living line says the same cause.
+again** re-resolves. 换谁来做 opens the card at the composer (D1144). The living line says the same cause.
 The clone, when it happens at open, is said by Ducter's code under the ack, once: **{repo} 的代码还
 没在哪台电脑上，我先在 {computer} 上拉一份。**
 
@@ -928,7 +993,7 @@ person's 少放 rule excludes, or that has no room while another does, pre-fligh
 it places the work again; a computer the person named holds.
 
 **Said.** The reason on a task: **为什么在 haswell 上：hel 内存不够。** or **按你的规则「验证的活多放
-haswell」**. The switch sheet's row: **等它腾出内存再做 / Waits until it has room**.
+haswell」**. The card's row: **等它腾出内存再做 / Waits until it has room**.
 
 **关于这台 / About this computer** on every computer's card (Mac `views/aboutcomputer.go`, web
 `about-computer.tsx`, the facts from `protocol/src/about-computer.ts`): a fold, its summary **64 GB

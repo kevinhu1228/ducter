@@ -350,7 +350,9 @@ deadline keeps its groove inside the card. Rows never breathe (D244).
 secondary button's clay (`--surface` fill, `--hi-secondary` inset highlight, `--rim`, `--seam-quiet`,
 the `--ledge` of `--press-quiet`) with `--floating`, a slightly uneven radius (21/20/22/19 over
 20/22/19/21), the arrow drawn in `--accent` (16, stroke 1.9). Round, 40, when the reader is more
-than about a screen up; with news it widens (12 side padding, gap 6) to "{n} 条新消息" at `--sm` 700
+than about a screen up; it floats 12 over the transcript's foot and takes no height, so nothing moves
+as it comes and goes (D1128), at the end of the reading column, clear of the cards that start at the
+other side, and only the button takes the pointer (D1131); with news it widens (12 side padding, gap 6) to "{n} 条新消息" at `--sm` 700
 in `--ink`, tabular figures. Mac: Surface, a 3pt Line ledge and the Raised shadow, ControlMD high.
 Motion: it settles in on `--spring` (420 ms: from 14pt below at 0.86 scale, one overshoot); a new
 count eases up 3pt (260 ms); pressed, it sinks 2pt onto its ledge; a new row glides up from below
@@ -617,14 +619,14 @@ A new control is added to the set (and to this table) before it is used.
 | A value row's side link (检查更新 and its 正在检查…, 没能更新 ›; D167) | `sideLink` inside `valueRow` (`settings.go`) | the `Versions` line under the device list (`Btn` kind `text`) |
 | Disclosure row (素材和致谢) and link row | `disclosureRow` (`shared.go`), `linkRow` (`settings.go`) | — |
 | Settings rail tab (D754, Batch A: from 1000 the wide web is the Mac's rail: its clay at 40, its name, its one line and badge, the chosen one standing on the sliding knob, 概览 first) | `railTab` (`settings.go`), the rail `settingsRail` | `RailTab` (`controls.tsx`); the rail itself `SettingsRail` (`views.tsx`) |
-| Destructive text button (断开这台 MacBook, a connection's 断开) | `dangerText` (`shared.go`) | `DangerButton` |
+| Destructive text button (移除 MacBook, a connection's 移除; D1139) | `dangerText` (`shared.go`) | `DangerButton` |
 | ⋯ that opens more in place | `moreButton` (`shared.go`) | `MoreButton` |
 | A list the person orders by dragging (伙伴们 / Your partners; D975): the row held lifts onto Floating under the pointer, the rows it passes part on Snappy, the chosen pebble glides to where it will land, one order sent on the drop; a click stays a click (6 points first), a finger holds a row 350 ms first so a swipe still scrolls; the keys ⌥↑ ⌥↓ on a row (and ↑ ↓ on the grip) | the row itself, `reorderDrag` + `reorderDone` (`shared.go`) | `DragGrip` (six dots in the muted ink, a 44-tall target, at the row's end in Settings only; the list beside the conversation and a phone's list are dragged by the row, as the Mac's) with `useReorder` (`partner-drag.ts`) |
 | A row's ⋯ that opens the one clay menu (Import's source row; D655) | `menuDots` (`menu.go`) | `MoreButton` with `Menu` |
 | A name renamed in place | `cardName` (`devupdate.go`) | `RenameTitle` |
 | An agent's coin in a tray, and the socket | `coinTile`, `socketTile` (`devicecard.go`); `trayToken` (`loadout.go`) | `CoinButton`, `SocketButton` |
 | An ability chip with its ⓘ | `abilityChip` (`devicecard.go`) | `Chip` |
-| A card's foot that folds what can wait: how it's connected, its addresses, the one 断开 (D398) | `sheetFold` (`devguard.go`) | `Fold` |
+| A card's foot that folds what can wait: how it's connected, its addresses (D398); 移除 stands under it, in sight (D1139) | `sheetFold` (`devguard.go`) | `Fold` |
 | A fold read before it opens (D1010, a task's sections): its title with a short tag in the done tint, its muted line under it, wrapping, the chevron at the top right; each on the card's hairline | `stackFold` (`shared.go`) | `Fold` with `stack` and `tag` |
 | A live step of a setup checklist (Nowledge Mem's setup, D664): its mark on the step number's sunken disc says how it stands (the number while next or later, the next one ringed in the accent; a drawn check on the done tint; the shared spinner while it runs or is looked at again; a drawn cross on the failed tint), its title, one line, then the next step's one action under the words; a later step muted with nothing to tap; its state also said in words for a screen reader | `setupStep` (`components.go`) | `SetupStep` |
 | An optional step as one framed row that opens in place (锁屏时也能借给任务 ›; D398) | `extraStep` (`devguard.go`) | `StepRow` |
@@ -633,7 +635,7 @@ A new control is added to the set (and to this table) before it is used.
 | A step's number in a short numbered sequence, a sunken disc (the lend sheet's three steps; a sign-in's two, D518) | `stepNumber` (`components.go`) | `StepNumber`; the lend sheet's `.lend-steps li::before` |
 | One line in a list of devices | `listRow` (`abilities.go`) | `ListRow` |
 | An app a source can read, on the accounts card (D166; the dashed 再连一个 too) | `appTile` (`shared.go`) | `AppTile` |
-| A candidate row in 换谁来做 | `candRow` (`shared.go`) | the `cand` row in `SwitchList` |
+| The one card at an opened task's composer (D387, D1144): the effort's stepped control, then a line for 模型, 谁来做 and 哪台电脑, each turning the card to its list (its picture at 28, name, one quiet line, a tick; greyed with why when it can't); another agent or computer waits for the one Go at the card's width; a refusal under it in the failed ink | `tuneCard`, `tuneLine`, `tuneRow` over `menuRowEl` (`composertune.go`) | `TuneCard`, `Line`, `Row` (`composer-tune.tsx`) |
 | A property pill that opens a short list, and that list's rows (New task's where, branch, computer, who, when; D185) | `pill`, `menuRow`, `menuRowEl` (the row too, to bring the chosen one into sight; `shared.go`; the list is `listPanel`) | `Pill`, `MenuRow` |
 | Several of many in one pill (Languages I write in, D750): the list ticks and unticks and stays open, each chosen row checked | `pill` + `listPanel` + `menuTick` (`shared.go`; a check box to a screen reader; `menuRowAs` draws both its row and `menuRow`'s) | `MultiSelect` (`menu.tsx`, a listbox with `aria-multiselectable`) |
 | One short choice in a row of them, the chosen one raised (New task's model and effort under the chosen agent; D202) | `choice` (`shared.go`) | `Choice` |
@@ -701,6 +703,7 @@ A new control is added to the set (and to this table) before it is used.
 | A section's name over its card (待你处理, 手上的, 每一轮, 怎么做; D519): XS 600 muted, a heading; inside a card's own groups (D616: 手上的事) | `secHead` (`composer.go`); `secHeadIn` for a group inside a card | `SectionHead` (inside a card, its flush variant is the same control) |
 | A small state word on its tint (照看中, 1 件在等你, 11 月 22 日起; D519): on (done), needs, plain (sunken); D542: working, waiting, failed for an opened task's state; one line, clipped to its column by construction (Shrink 1, MinWidth 0, at most 320; the web `max-width: 100%`), with an ellipsis and the whole word on hover — a length of data such as a Keep's end never draws past its column (D715, tapnow) | `tag` (`composer.go`) | `Tag` |
 | A quiet chip that is itself a small button (D685, D677 (2): 「旁边还有 1 个」 over the folded columns): a sunken clay pill 30 tall in the muted ink, the surface and its knob when open; never a grey button, and never louder than the one clay verb beside it; D722: with a small drawn × after its words when the whole pill is one act that leaves a mode (the subject lens's chip), the × its affordance, never a second target | `chipButton`, `chipButtonClose` (`components.go`) | `ChipButton` |
+| **What goes out on a Go** (D1134): under a write card's question, above its buttons, one `Surface` box: who and what about, each a muted label and its value at `SM` 600, a `LineSoft` hairline, then the words whole at `SM`, selectable, never shortened | `goesOutBox` (`goes_out.go`) | `GoesOutBox` (`controls.tsx`) |
 | **The backstory line and its timeline** (D722, 前因后果 / How we got here): above a needs-you card's question, one quiet line at `XS` 600 in the muted ink — the person's own words that started the subject, with when, and how many steps since as its own element with the drawn chevron; the whole line is one press that opens the timeline in place. The timeline: a `LineSoft` hairline, then each step its own element, never dot-joined (D291) — a caption (who and when, `XS` 500 muted, tabular figures; the person, the partner by name, or the task by its short title, never 它 / it) and its words (`SM` 400 in the body ink, up to three lines, cut at a word's end); a step with a place in the conversation is one press (hover warms within the ground, D529) that goes there and is found; a report step is a line. The middle of a long subject is its own quiet text button (「中间还有 n 步」), opening the rest in place; the foot is 「只看这事 / Only this subject」 (the lens) where the surface is the conversation. Never a box, a tinted panel or a bar down the side (D441); the question stays the loudest thing on the card | `backstoryLine`, `backstoryStep` (`components.go`), `backstory` (`backstory.go`) | `BackstoryLine`, `BackstoryStep` (`controls.tsx`), `AskBackstory` (`views.tsx`) |
 | A column's title as the way to focus it (D685, D677 (2)): one line of the display ink, cut where the column ends, the whole title in its tooltip and spoken name | `titleButton` (`components.go`) | the column head's title button (`task-cols.tsx`) |
 | One folded column, opened as a tab at this width (D685, D677 (2)): a small pill in the muted ink, the focused one on the surface and its knob | `columnTab` (`components.go`) | the tabs row (`task-cols.tsx`) |
@@ -709,7 +712,7 @@ A new control is added to the set (and to this table) before it is used.
 | A list's time column (a Keep's rounds; D519): one line, tabular figures, one width (`--time-col` 76, Mac `timeColW`); today its clock, else its day (`colTime` / `i18n.ColTime`) | `timeCol` (`composer.go`) | `TimeCol` |
 | The @ and / list over a composer (D534): sections with drawn glyphs, ↑↓ Enter Tab Esc, hover and click without taking the focus, above the caret and never past the window, a sheet with 48-tall rows on a phone or under 560; and a reference in a sent message, its glyph and name on the bubble's own ink at 13% | `mentionPop`, `refChip`, `drawKind` (`mentions.go`) | `MentionPop`, `RefChip`, `KindGlyph` (`composer.tsx`) |
 | A button of the family that opens the clay menu under it (a Keep's 暂停 with its choices; D421, D519) | `menuOpener` (`composer.go`) | `Btn` with `chev` and a `Menu` |
-| A rule row changed in place (a Keep's 怎么做, D533): its name XS 700 muted and its value lines; D592: while it may change the whole row is the button, the drawn chevron at the name's right (Faint, muted under the pointer), the one row hover padding into its own negative margin, its name for a reader 修改「…」 with the value (never a lone 改); open, the control in its slot, then 保存 (primary, first, on the left; `saveLabel` / `savingLabel` where the action is 搬过去 / 在搬…, D611) and 取消; the open control takes the keys, Enter saves, Escape cancels; a value may be a path in mono (`mono`, D611); an error under the control in the failed ink | `editRow`, `openWell` for a well (`edit.go`) | `EditRow`; the `.er-well` button in `keep.tsx` |
+| A rule row changed in place (a Keep's 怎么做, D533): its name XS 700 muted and its value lines; D592: while it may change the whole row is the button, the drawn chevron at the name's right (Faint, muted under the pointer), the one row hover padding into its own negative margin, its name for a reader 修改「…」 with the value (never a lone 改); open, the control in its slot, then 保存 (primary, first, on the left; `saveLabel` / `savingLabel` where the action is 搬过去 / 在搬…, D611) and 取消; the open control takes the keys, Enter saves, Escape cancels; a value may be a path in mono (`mono`, D611); an error under the control in the failed ink; D1145: with nothing to edit and one action, a secondary button at the row's right end (`act`: GitHub 登录's 登录) | `editRow`, `openWell` for a well (`edit.go`) | `EditRow`; the `.er-well` button in `keep.tsx` |
 | A whole number with its unit word after it ([45] 分钟一轮, [10] 个一天; D533): on D536's one-line field, digits only, tabular figures, 88 wide; the caller checks its range and says it in the failed ink | `numberField` (`edit.go`) | `NumberField` |
 | A task's row as a link (D578): the row's own look, an `<a href="#task=…">`, so middle-click, ⌘-click and Copy Link open it in a tab; a plain click opens it in place; On hand's ⌘-click and Shift-click still pick; Space opens it as Enter does | — (the Mac has no tabs) | `TaskLink` (`.task-link`) |
 
@@ -970,6 +973,9 @@ and `TestEveryWindowRemembersItsPlace` (apps/desktop), `TestDialogsCloseWithCmdW
   screen plays (D911).
 - iOS: the keyboard never covers the composer; long-press opens the message's menu; the share
   sheet shares. Edge-to-edge insets on Android (`--safe-*`).
+- **The page never moves under a finger (D1132).** While a finger or a wheel moves a list, nothing else
+  writes its place: the first move up lets go of the end. In Safari, too, the header stays with the
+  keyboard up, and a drag begun on something that doesn't scroll moves nothing.
 - iOS: the keyboard moves the page once (D877). While the page is fitted above the
   keyboard nothing but a finger scrolls the document (WebKit's focus reveal is undone in the same
   frame), and the app hands the page its bottom inset with its new size (`--native-safe-bottom`,
@@ -1370,12 +1376,11 @@ it slides up once and goes with either button. Simulator shot: `.shots/d200/`.
       state's tint, in D525's register (进行中, 待你处理, 等待中, 已完成, 没完成; D542; never link blue), the task's one clock once finished ("用了 18 分钟 / took 18
       min"; while it works the clock ticks on the working line, D268), the agent (D542: the model and effort only when the composer's chip doesn't show them; no coin, D213), where
       (the project, a folder, "在 hel 上 / on hel" for another machine; nothing for no
-      place; D542: never the branch, which is the bar's own button), and **换谁来做 / Switch who does it** as the shared quiet link with its chevron; a group that wraps to a new line never starts with "·"; then a headline that is always there (D152: the task's short title, or where a browser or a wait stands; never the agent's latest sentence, which the transcript says): before D152, while it works, what it is doing now in a
+      place; D542: never the branch, which is the bar's own button); a group that wraps to a new line never starts with "·"; then a headline that is always there (D152: the task's short title, or where a browser or a wait stands; never the agent's latest sentence, which the transcript says): before D152, while it works, what it is doing now in a
       sentence (why it waits, its latest report, its latest saved progress, else its title)
       at 28/800; finished, the outcome at 34/800. No link chain in the head.
-   2. A pending ask, as in the conversation; **换谁来做 / Switch who does it** opens here as
-      a card (D89): who does it now, the top three others with why and the limit each, the
-      ones that can't greyed with why, then Continue on X.
+   2. A pending ask, as in the conversation. Who does it, the model and the computer are changed
+      in one card at the composer (D1144), never here.
    3. The outcome, said once: the report in the partner's size, the line of proof, what went
       out, then Merge / Open draft PR (Try again for one that didn't work). It replaces the
       result banner and the "Told Ducter · done" card.
@@ -1433,8 +1438,12 @@ it slides up once and goes with either button. Simulator shot: `.shots/d200/`.
    6. **改动 / Changes**: the changed files, each with +added −removed; a file opens its diff
       in place, full width, under a quiet header. No diff shows by default; a task in no repo,
       or with nothing changed yet, has no section (D127). The phone names the changes in the proof line and shows no diff.
-   7. **发出去的 / Sent out**, only when something went out, and a wait's **怎么判断的 / How it
-      checks**, only when there is a wait. No Details table (D152).
+   7. After the transcript's end, one quiet row at most (D1138): **发出去 {n} 项 / Sent out {n}
+      things**, folded, opened in place; a single thing is its own sentence. A keep-going goal and
+      how it checks stand at the head, and go with the next brief once it ended. A hand-off's line
+      stands only at rest; one that is over goes with the person's next words. What runs in the
+      background folds to one row of the same grammar over the composer, a tray only when open.
+      No Details table (D152).
 
    Type and rhythm (D90): section headings 18/800, one step above the 15 body; gaps 8 / 16 /
    24 / 32; a headline or paragraph at most about 68 Latin or 36 Chinese characters a line
@@ -1556,7 +1565,8 @@ spaced for a ~360 px stage; on a smaller phone the words on the tags shrink with
 to 11 px (10 px on an account's tag), so neighbouring tags never meet.
 
 Layout: home in the middle; six spots round it (back right, back left, front right, front
-left, far left, far right), an island keeps its spot while it is there; the abilities' row sits
+left, far left, far right), an island keeps its spot while it is there, and with more than six the
+computers that run tasks come first (D1142); the abilities' row sits
 under home's name and below the front islands' words. The scene frames itself to fit what is on
 stage (one device large, up to 1.35×; six fill it) and eases when that changes. Art: the islands
 are clay renders (`design/art/assets/alpha/island_big.png`, `island_small.png`, 1600 wide,

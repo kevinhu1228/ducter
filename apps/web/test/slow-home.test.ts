@@ -87,3 +87,55 @@ test("a welcomed socket gone deaf is still let go by the probe", async () => {
   c.probe();
   await until(() => home.dials >= 2, 3_000);
 });
+
+/** A home that answers no ping on its first socket: `frames` come in after the first one, `everyMs` apart. */
+function dyingHome(frames: string[], everyMs: number) {
+  const home = { dials: 0 };
+  let said = false;
+  const server = Bun.serve({
+    port: 0,
+    fetch: (req, s) => (s.upgrade(req) ? undefined : new Response("no", { status: 400 })),
+    websocket: {
+      open: () => void home.dials++,
+      message(ws, raw) {
+        const f = JSON.parse(String(raw)) as { t: string };
+        if (f.t === "hello") return void ws.send(JSON.stringify({ t: "welcome", persona: "default", personaName: "Ducter", headSeq: 0, ping: true }));
+        if (f.t !== "ping") return;
+        if (home.dials > 1) return void ws.send(JSON.stringify({ t: "pong" }));
+        if (said) return;
+        said = true;
+        frames.forEach((x, i) => setTimeout(() => ws.readyState === 1 && ws.send(x), everyMs * (i + 1)));
+      },
+    },
+  });
+  stop.push(() => server.stop(true));
+  return { home, url: `ws://127.0.0.1:${server.port}/ws` };
+}
+
+test("what was already on its way when the link died proves nothing: the ask's probe goes on (D1129)", async () => {
+  // The rest of the hello's answer, and the pong of an earlier ask, both land after the ask.
+  for (const late of [JSON.stringify({ t: "events", events: [] }), JSON.stringify({ t: "pong" })]) {
+    const { home, url } = dyingHome([late], 40);
+    const c = new Connection(url, () => undefined, () => ({ t: "hello", client: "web" }) as never, () => {}, () => {}, { welcome: 500, probe: 150 });
+    stop.push(() => c.stop());
+    c.start();
+    await until(() => c.status === "connected");
+    c.probe();
+    c.probe(); // the ask that matters: its own ping is never answered
+    await until(() => home.dials >= 2, 3_000);
+  }
+});
+
+test("a socket busy with a long answer is kept: what comes in gives the pong more time (D1129)", async () => {
+  // The pong waits its turn behind frames that take several probe waits to come in.
+  const busy = [...Array.from({ length: 10 }, () => JSON.stringify({ t: "events", events: [] })), JSON.stringify({ t: "pong" })];
+  const { home, url } = dyingHome(busy, 60);
+  const c = new Connection(url, () => undefined, () => ({ t: "hello", client: "web" }) as never, () => {}, () => {}, { welcome: 500, probe: 200 });
+  stop.push(() => c.stop());
+  c.start();
+  await until(() => c.status === "connected");
+  c.probe();
+  await Bun.sleep(1_100);
+  expect(home.dials).toBe(1);
+  expect(c.status).toBe("connected");
+});

@@ -33,9 +33,10 @@ async function startDemo(lang: string, port: number) {
   return { kill: () => (proc.kill(), rmSync(dataDir, { recursive: true, force: true })), port };
 }
 
+// Never beyond the viewport: that resizes the page to 1x1 for a moment, another layout, and the open card starts over.
 async function shoot(conn: CdpConn, sid: string, name: string) {
   await sleep(300);
-  const shot = await conn.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true }, sid);
+  const shot = await conn.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false }, sid);
   writeFileSync(join(OUT, `${name}.png`), Buffer.from(shot.data, "base64"));
   console.log("shot", name);
 }
@@ -43,7 +44,7 @@ async function crop(conn: CdpConn, sid: string, sel: string, name: string, pad =
   const r = await evalIn(conn, `(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return{x:r.left+scrollX,y:r.top+scrollY,w:r.width,h:r.height};})()`, sid);
   if (!r) return console.log("no crop", name);
   await sleep(200);
-  const shot = await conn.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - pad), width: r.w + 2 * pad, height: r.h + 2 * pad, scale: 2 } }, sid);
+  const shot = await conn.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false, clip: { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - pad), width: r.w + 2 * pad, height: r.h + 2 * pad, scale: 2 } }, sid);
   writeFileSync(join(OUT, "crops", `${name}.png`), Buffer.from(shot.data, "base64"));
 }
 
@@ -69,30 +70,31 @@ async function runOne(lang: string, dark: boolean, w: number, port: number) {
       await sleep(300);
       await conn.send("Page.reload", {}, sid);
       await sleep(1500);
-      const label = lang === "zh" ? "换谁来做" : "Switch who does it";
-      let opened = false;
-      for (let i = 0; i < 80 && !opened; i++) {
-        opened = !!(await evalIn(conn, `(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.textContent?.trim().startsWith(${JSON.stringify(label)}));if(!b)return false;b.click();return true;})()`, sid));
-        if (!opened) await sleep(150);
-      }
-      for (let i = 0; i < 60; i++) {
-        if (await evalIn(conn, `!!document.querySelector(".switch-list .cand")`, sid)) break;
-        await sleep(150);
-      }
+      // D1144: the card on the composer's chip, turned to its list of computers.
+      const line = lang === "zh" ? "哪台电脑" : "Computer";
+      const click = (find: string) => evalIn(conn, `(()=>{const b=${find};if(!b)return false;b.click();return true;})()`, sid);
+      const until = async (find: string) => {
+        for (let i = 0; i < 80; i++) {
+          if (await click(find)) return true;
+          await sleep(150);
+        }
+        return false;
+      };
+      await until(`document.querySelector(".ctune-chip")`);
+      await until(`[...document.querySelectorAll(".ctune-pop .tp-line")].find(b=>b.textContent?.startsWith(${JSON.stringify(line)}))`);
       await sleep(600);
-      await evalIn(conn, `document.querySelector(".switch-list")?.scrollIntoView({block:"start"})`, sid);
       await shoot(conn, sid, tag(`${id}-sheet`));
-      await crop(conn, sid, ".switch-list", tag(`${id}-list`));
-      // The code task: pick the Mac's Claude Code, so the move's own lines and Go show.
+      await crop(conn, sid, ".ctune-pop", tag(`${id}-list`));
+      console.log(tag(id), JSON.stringify(await evalIn(conn, `[...document.querySelectorAll(".ctune-pop [role=menuitemradio]")].map(b=>(b.getAttribute("aria-disabled")==="true"||b.disabled?"off: ":"on: ")+b.textContent?.replace(/\\s+/g," ").trim())`, sid)));
+      // The code task: pick the Mac, so the move's own lines and Go show.
       if (id === "t_csv") {
-        const picked = await evalIn(conn, `(()=>{const b=[...document.querySelectorAll(".switch-list .cand:not(.off)")].find(b=>/Claude Code/.test(b.textContent??""));if(!b)return false;b.click();return true;})()`, sid);
+        const picked = await click(`[...document.querySelectorAll(".ctune-pop [role=menuitemradio]")].find(b=>b.getAttribute("aria-disabled")!=="true"&&!b.disabled&&b.getAttribute("aria-checked")!=="true")`);
         await sleep(400);
         if (picked) {
           await shoot(conn, sid, tag(`${id}-picked`));
-          await crop(conn, sid, ".switch-list", tag(`${id}-picked-list`));
+          await crop(conn, sid, ".ctune-pop", tag(`${id}-picked-list`));
         }
       }
-      console.log(tag(id), JSON.stringify(await evalIn(conn, `[...document.querySelectorAll(".switch-list .cand")].map(b=>(b.classList.contains("off")?"off: ":"on: ")+b.textContent?.replace(/\\s+/g," ").trim())`, sid)));
       await conn.send("Target.closeTarget", { targetId: created.targetId });
     }
   } finally {

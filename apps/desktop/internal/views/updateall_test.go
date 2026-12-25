@@ -165,10 +165,10 @@ func TestUpdateAllSuperseded(t *testing.T) {
 	view := &protocol.UpdateAllView{Plan: plan, Offer: offer}
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		app, tester, sent := uaApp(t, lang, view, false)
-		title, stale := "这次更新已过期（已有新版本 0.1.264）", "等太久了，未更新"
+		title, stale := "又有新版本 0.1.264 了，这次没更完", "等太久了，未更新"
 		dismiss, latest := "完成", "更新到最新版"
 		if lang == i18n.EN {
-			title, stale = "This update is outdated (0.1.264 is out)", "Waited too long; not updated"
+			title, stale = "0.1.264 is out now; this update did not finish", "Waited too long; not updated"
 			dismiss, latest = "Done", "Update to latest"
 		}
 		if !hasText(tester, title) || !hasText(tester, stale) || hasText(tester, app.L.T("upall.stop")) {

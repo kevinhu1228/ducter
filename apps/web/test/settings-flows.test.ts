@@ -194,10 +194,9 @@ describe("Partner: a new name (D404)", () => {
 
 describe("The phone (D404)", () => {
   test("the keyboard's inset: iOS overlays it, Android resizes for it, a toolbar is not a keyboard", () => {
-    expect(keyboardInset(844, 508, 0)).toBe(336); // iOS: the keyboard over the page
-    expect(keyboardInset(508, 508, 0)).toBe(0); // Android: the page resized
-    expect(keyboardInset(844, 800, 0)).toBe(0); // Safari's bar
-    expect(keyboardInset(844, 508, 120)).toBe(216); // the page panned up by iOS
+    expect(keyboardInset(844, 508)).toBe(336); // iOS: the keyboard over the page
+    expect(keyboardInset(508, 508)).toBe(0); // Android: the page resized
+    expect(keyboardInset(844, 800)).toBe(0); // Safari's bar
   });
 
   test("on a touch screen every Settings control reaches 44 pt", () => {

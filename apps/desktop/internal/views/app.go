@@ -490,6 +490,7 @@ type App struct {
 	exit       exitState                    // D840: 出口 / Exit forms, and when each card was asked
 	af         autofillState                // D191: 设置 › 密码和银行卡
 	chats      chatsState                   // D276: 设置 › 聊天软件
+	ghr        ghRows                       // D1145: each computer's GitHub sign-in, on its card
 	todos      todosState                   // D341: 设置 › 待办来源, and New task's pick
 	library    libraryState                 // D847: 账号's three source tiles
 	pile       pileState                    // D359: the pile's sheet
@@ -1003,6 +1004,13 @@ func (a *App) mdLink(taskID func() string) func(string) {
 		if p := protocol.FileLinkPath(u); p != "" {
 			a.OpenFileLink(p, taskID())
 			return
+		}
+		// D1136: a relative path in a task's words is a file in its folder.
+		if id := taskID(); id != "" {
+			if p := protocol.TaskFileLink(u); p != "" {
+				a.OpenFileLink(p, id)
+				return
+			}
 		}
 		l := strings.ToLower(u)
 		if strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "mailto:") {
