@@ -353,6 +353,47 @@ row under the head line; the section heads are h2 under the page's h1.
 6. D467: nothing beside the board. D287's day column (接下来, 现在, 今天回来的) said the column again
    and is gone; each wait's row says when it is back (D471).
 
+### One row, one budget (D1152)
+
+*Who:* the developer with ten to thirty tasks, glancing for "what moved, what needs me"; the consumer with
+three; the fresh user with one. *Felt before (the author, 2026-12-25):* 「有些乱、业余、反模式，不优雅」.
+*Felt after:* calm; every row reads the same way, so the one that is different stands out.
+
+**Why it was a mess (read in the code).** The board's card had over twenty optional pieces, each added by its
+own decision with its own place and its own colour, and no limit on their sum. The sidebar, the List and the
+row beside a conversation each drew the same facts in another way. So one task was a pie at the left and an
+empty circle in the List, "20:19" at the left and "back at 20:34" on the right.
+
+**The budget. A new fact takes another's place or stays in the opened task; it never adds a line.**
+
+| | Holds | Never |
+|---|---|---|
+| **Mark** | one state, from one set of glyphs, the same in the sidebar, the Overview, the List and Focus | a second sign of the same state elsewhere in the row |
+| **Line 1** | the title, with all the room there is; one time on the right edge | a face (unless the row belongs to a partner other than the one the person is with), a chip, a holder, a word like Merged floated after the title |
+| **Line 2** | one sentence: what it is on, what it waits for, why it stopped, what came of it. One line; two only for what needs the person or stopped | "Waiting for:" with a colon and quotation marks: the mark says it waits. zh 等 {what}, en Waiting for {what}, no quotation marks |
+| **Facts** | at most **three**, on line 2's end where they fit, else on one line under it, in this order: the PR (one chip that says its state too, **#15773 Merged**), a count (**0 of 12 done**), the project or the computer when it is not the usual one | the group's own name again under its heading; a hand-off, "Try 2", jobs in the background, +/− lines, "A round every 45 minutes", By {agent} on {computer}: all in the opened task and in the row's tooltip |
+
+- **A row is two lines, sometimes three. Every row of a sheet starts its text at one x and ends its time at another.**
+- **A goal's marbles stand in the opened task only.** In a row a goal is its count.
+- **Color says one thing.** The time on the right is always the muted ink, except in the needs-you ink on a row that
+  needs the person. State colour lives in the mark alone (and in a failed or needs-you sentence).
+- **The sidebar is for finding.** A second line only for what asks or why it stopped (D966's first rule, again).
+  A waiting row shows no time there: its ring already says how long, and the title gets the room. A finished
+  row keeps its time. One time never says two different things in two places.
+- **The sentence at the top tells the truth in the person's terms:** "1 at work, 9 waiting. Nothing needs you.",
+  never "10 on the way" over one moving row. A part that is none is not said.
+- **The Overview has one Find.** With the sidebar in sight its Find anything (⌘K) is the one; the board's own
+  field shows only where the sidebar doesn't. The List keeps its field, as a filter of its rows.
+- **One left edge.** The sentence, the tools, the section heads and the sheets' text line up on two edges at most:
+  the sheet's edge and the text's. Between a section's head and its sheet S2; between sections S5. A section with
+  one group draws one head, never two.
+- **The List's title is never squeezed.** Another holder of the PR leaves the title's cell. A cell with nothing to
+  say is empty, never "Not in a project". A column earns its place when at least a third of the rows have
+  something in it and they differ. A row is one line where it fits, two at most.
+- **An Auto's rounds are one row** in the List, its latest round, with **{n} rounds / {n} 轮** opening the rest.
+- **The bar.** New task and an update stand the same distance apart as any two controls. An update under way is a
+  quiet fact in the bar (its glyph and word, no raised key), raised only when the person can press it to do something.
+
 ### The row (D467, D471)
 
 Every task on the board is one row of its section's sheet, the sheet's full width, at least 60 high
