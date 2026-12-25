@@ -121,15 +121,14 @@
   issue by the home's own read, on the minute and whenever a holder already read it, so it ends the
   minute the sentence holds: the Keep is 已完成, its mechanism ends, and its task hears it once and
   finishes. The head says the end, `第 N 轮` and `跑了 …`; a no-end Keep says 没有说什么时候结束.
-  After six rounds with nothing new (or a round that reports done on a Keep with no testable end) it
-  asks once in 待你处理: **结束** (the default after 24 h), **再看 6 轮**, **改结束条件**. The round
-  protocol lets a round report done with evidence that the whole thing is over. The ask is never
-  answered blind (D788, #379): it carries its round (what it did in one line, read in the
-  person's words first; its report, evidence and task), and wherever it is drawn (the conversation
-  and Tasks) the Keep's title above the question opens its page, one line under it says
-  这一轮：… (最近一轮：… for a stall), and 详情 / Details holds the report, the evidence and the
-  round's task. It has no Reply: its three answers are the whole question, and words about the Keep
-  go to its page (words said in reply to the card still reach the partner and count as 再看 6 轮). Stop (别看了 /
+  **It never asks whether to end** (D1141). A round is told to report done only when the whole of it is
+  done, so a done report is read as that, once, by the cheap model: what was asked, the last three
+  reports, and what the task itself still waits for. *Over:* its rounds end, the task is done, its
+  result was already relayed. *More:* the next round comes as before. *Standing* (asked for with no
+  end): it goes on, and is not read again until its words change. No answer is *more*. A wake or
+  someone's words since the report, or a question of its own still open, leave it going. Rounds with
+  nothing new ask nothing: for something watched that is the good news, and work that isn't getting
+  finished has its own card (D1114). Stop (别看了 /
   别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A round stopped at the per-run
   cap is spend, never a failure and never a pause: one plain line on its task says it stopped at the
   cap and its next round runs as usual. A system pause (the month's budget) is an ask in words with

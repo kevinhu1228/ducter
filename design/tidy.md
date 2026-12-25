@@ -185,7 +185,8 @@ its own.**
 **What stays, whatever its age:** a task with a turn or a job under way; a copy a program holds open or works in, or a
 container mounts; one another copy leans on (borrowed objects, a worktree hanging on it), until that one is gone; one git
 is halfway through something in; one with over 200 MB of files git doesn't have; one with files marked so status hides
-them or a repository inside; one git can't read. A computer that can't say what is in use (Windows) keeps all of them.
+them; one with a repository inside that isn't a plain submodule (its files and commit as the copy's own history
+names them, nothing more); one git can't read. A computer that can't say what is in use (Windows) keeps all of them.
 Everything is read again right before a copy goes, and a save that can't be checked keeps it.
 
 **Saved work** is `<data>/saved-work`: one bare repository per computer, so ten copies of a project cost one, with

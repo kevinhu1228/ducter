@@ -1,7 +1,7 @@
 // D650 (private research, 2026-11-27 §3.8): a Keep says when it ends, how long it has gone, and ends. Replays hel's
 // five Keeps with their real `until` texts (fixtures/keeps-ends.ts), and a consumer's second shape:
 // each end is read once into a testable sentence + look or noEnd; a rule, a no-end and a this-round
-// ask are never an end; six unchanged rounds ask once in 待你处理; stop is an end; a budget pause is an
+// ask are never an end; a task in rounds that says done ends by itself (D1141); stop is an end; a budget pause is an
 // ask in words with its number; the head's line is the newest round's, never an older one; a review
 // standing dies with its round; and a scanned loop follows its current rhythm.
 import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
@@ -10,7 +10,7 @@ import type { Bodies, KeepBody, TaskLoopBody } from "@ducter/protocol";
 import { FakeClock } from "../src/clock.ts";
 import { startCore, type Core } from "../src/core.ts";
 import { cleanTokensUp } from "../src/routines.ts";
-import { keepEndAsk, keepRoundAsk, roundLineOf, type KeepEndAsk, type KeepRoundAsk } from "../src/keeps.ts";
+import { keepEndAsk, keepOverAsk, keepRoundAsk, roundLineOf, type KeepEndAsk, type KeepOverAsk, type KeepRoundAsk } from "../src/keeps.ts";
 import { tempDir, tick } from "./helpers.ts";
 import { HEL_ENDS, NOW, seedEnds, seedHeldLoop, seedStall } from "./fixtures/keeps-ends.ts";
 
@@ -37,7 +37,7 @@ const fakeEnd: KeepEndAsk = async (w) => {
   return { sentence: f.expected.sentence, look: f.expected.look as { kind: "pr"; ref: string; what: "merged" } };
 };
 
-function boot(dir: string, extra: { roundAsk?: KeepRoundAsk; endAsk?: KeepEndAsk } = {}) {
+function boot(dir: string, extra: { roundAsk?: KeepRoundAsk; endAsk?: KeepEndAsk; overAsk?: KeepOverAsk } = {}) {
   // The seeded Log is written with the real clock; start from now so a round appended later is newer.
   const clock = new FakeClock(Math.max(NOW, Date.now()));
   const core: Core = startCore({
@@ -48,6 +48,7 @@ function boot(dir: string, extra: { roundAsk?: KeepRoundAsk; endAsk?: KeepEndAsk
     keeps: {
       endAsk: extra.endAsk ?? fakeEnd,
       endLook: async (ref) => lookState.get(ref) ?? "open",
+      ...(extra.overAsk ? { overAsk: extra.overAsk } : {}),
       ...(extra.roundAsk ? { roundAsk: extra.roundAsk } : {}),
     },
     deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "codex", installed: true, loggedIn: true }], kind: async () => "laptop" },
@@ -130,33 +131,28 @@ describe("D650: ends are testable, or none", () => {
 });
 
 describe("D650: the stall ask, and six more rounds", () => {
-  test("six unchanged rounds ask once in 待你处理, with End the default after a day and Six more rounds", async () => {
+  test("rounds with nothing new are no question, and an old one still open closes", async () => {
     const t = tempDir();
     stops.push(t.cleanup);
     seedEnds(t.dir);
     seedStall(t.dir, "t_stall", Array(6).fill("没有新变化。"));
+    const first = boot(t.dir);
+    await flush();
+    expect(decisions(first.core).filter((x) => x.keep?.ask === "stall")).toHaveLength(0);
+    // A card of before: 「结束它吗？」, whose default ended it a day later.
+    const id = keepOf(first.core, "loop", "t_stall").keepId;
+    first.core.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d_old", question: "结束它吗？", goLabel: "结束", defaultOption: "go", reversible: true, defaultAt: new Date(first.clock.now() + 60_000).toISOString(), keep: { id, title: "x", ask: "stall" } } as Bodies["decision"] });
+    await stops.pop()!();
     const { core, clock } = boot(t.dir);
     await flush();
-    const d = decisions(core).find((x) => x.keep?.ask === "stall" && x.keep.id === keepOf(core, "loop", "t_stall").keepId);
-    expect(d).toBeTruthy();
-    expect(d!.question).toContain(keepOf(core, "loop", "t_stall").title);
-    expect(d!.question).toMatch(/6 (rounds|轮)/);
-    expect(d!.question).toMatch(/End it\?|结束它吗/);
-    expect(d!.goLabel).toMatch(/^(End|结束)$/);
-    expect(d!.holdLabel).toMatch(/Six more rounds|再看 6 轮/);
-    expect(d!.defaultOption).toBe("go");
-    expect(Date.parse(d!.defaultAt!) - clock.now()).toBe(24 * 3_600_000);
-    // The Keep stands in 待你处理 once, through the same open-ask list every surface counts.
-    expect(core.tasks.onHand().openAsks!.ids).toContain(d!.decisionId);
-    expect(core.keeps.sheets("default").find((x) => x.id === d!.keep!.id)!.asks).toBe(1);
-    // A day later the default ends it, as the brief says.
+    const how = core.log.read({ fromSeq: 0, limit: 100_000, kinds: ["decision_resolved"] }).map((e) => e.body as Bodies["decision_resolved"]).filter((x) => x.decisionId === "d_old");
+    expect(how).toEqual([expect.objectContaining({ option: "hold", by: "ended", settled: true })]);
     clock.advance(24 * 3_600_000);
     await flush();
-    expect(core.keeps.get(d!.keep!.id)!.life).toBe("stopped");
+    expect(core.keeps.get(id)!.life).toBe("on");
   });
 
-
-  test("a consumer's daily digest asks after six unchanged runs too", async () => {
+  test("a consumer's daily digest with nothing in it six days running is never asked to end", async () => {
     const t = tempDir();
     stops.push(t.cleanup);
     seedEnds(t.dir);
@@ -174,8 +170,8 @@ describe("D650: the stall ask, and six more rounds", () => {
     await flush();
     const id = keepOf(core, "routine", "rt_digest").keepId;
     const d = decisions(core).find((x) => x.keep?.ask === "stall" && x.keep.id === id);
-    expect(d).toBeTruthy();
-    expect(d!.question).toMatch(/6 (rounds|轮)/);
+    expect(d).toBeUndefined();
+    expect(core.keeps.get(id)!.life).toBe("on");
   });
 
   test("D1113: rounds that went on in one task each say their own report; work is never offered an end", async () => {
@@ -204,42 +200,6 @@ describe("D650: the stall ask, and six more rounds", () => {
     }
   });
 
-  test("not after five unchanged rounds, and not after six that each changed", async () => {
-    for (const [n, summaries] of [
-      [5, Array(5).fill("没有新变化。")],
-      [6, ["第 1 次：变了。", "第 2 次：又变了。", "第 3 次：变了。", "第 4 次：变了。", "第 5 次：变了。", "第 6 次：变了。"]],
-    ] as const) {
-      const t = tempDir();
-      stops.push(t.cleanup);
-      seedEnds(t.dir);
-      seedStall(t.dir, "t_stall", [...summaries]);
-      const { core } = boot(t.dir);
-      await flush();
-      expect(decisions(core).filter((x) => x.keep?.ask === "stall")).toHaveLength(0);
-      void n;
-    }
-  });
-
-  test("Six more rounds asks again only after six new rounds", async () => {
-    const t = tempDir();
-    stops.push(t.cleanup);
-    seedEnds(t.dir);
-    seedStall(t.dir, "t_stall", Array(6).fill("没有新变化。"));
-    const { core, clock } = boot(t.dir);
-    await flush();
-    const first = decisions(core).find((x) => x.keep?.ask === "stall")!;
-    clock.advance(60_000);
-    core.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: first.decisionId, option: "hold", by: "user" } });
-    await flush();
-    const silent = (n: number) =>
-      core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { waiterId: `w_more_${n}`, taskId: "t_stall", wakes: "task", reason: "#11230", state: "fired", at: new Date().toISOString() } as Bodies["waiter"] });
-    for (let i = 0; i < 5; i++) silent(i);
-    core.keeps.sync();
-    expect(decisions(core).filter((x) => x.keep?.ask === "stall")).toHaveLength(1); // still the resolved one
-    silent(5);
-    core.keeps.sync();
-    expect(decisions(core).filter((x) => x.keep?.ask === "stall")).toHaveLength(2);
-  });
 });
 
 describe("D650: stop, the head's line, reviews and the rhythm", () => {
@@ -257,59 +217,74 @@ describe("D650: stop, the head's line, reviews and the rhythm", () => {
     expect(core.keeps.get(k.keepId)!.pausedUntil).toBeUndefined();
   });
 
-  // #379: the person decides End vs more rounds seeing what the round did, never blind.
-  test("a round that says done asks with what it did: its line read first, the report, evidence and task behind Details", async () => {
+  // D1141: found on hel: a release task said done 319 times, a minute apart, until the person pressed End.
+  test("a task in rounds that says done is finished by itself: no card, no more rounds", async () => {
     const t = tempDir();
     stops.push(t.cleanup);
     seedEnds(t.dir);
     seedStall(t.dir, "t_done", ["看过 #11230，还在等 CI。"]);
-    const heard: string[] = [];
-    const fakeRound: KeepRoundAsk = async (w) => {
-      heard.push(w.report);
-      return { line: w.report.includes("已合并") ? "#11230 已合并，CI 全绿" : "还在等 CI" };
+    let say: "over" | "more" | "standing" | "throw" = "throw";
+    const heard: Parameters<KeepOverAsk>[0][] = [];
+    const overAsk: KeepOverAsk = async (w) => {
+      heard.push(w);
+      if (say === "throw") throw new Error("no answer");
+      return say;
     };
-    const { core } = boot(t.dir, { roundAsk: fakeRound });
+    const { core } = boot(t.dir, { overAsk });
     await flush();
     const id = keepOf(core, "loop", "t_done").keepId;
-    expect(core.keeps.get(id)!.end?.look).toBeUndefined();
-    const summary = "Ducter: #11230 已合并到 main，CI 全绿（42 项检查通过）。\n不用再看了。";
-    const evidence = [
-      { kind: "url" as const, label: "#11230", ref: "https://github.com/nowledge-co/mem/pull/11230" },
-      { kind: "ci" as const, label: "CI 42/42", ref: "https://github.com/nowledge-co/mem/actions/runs/1" },
-    ];
-    core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { waiterId: "w_done_1", taskId: "t_done", wakes: "task", reason: "#11230", state: "fired", at: new Date().toISOString() } as Bodies["waiter"] });
-    core.log.append({ stream: "task:t_done", origin: "task", kind: "report", body: { taskId: "t_done", state: "done", summary, questions: [], evidence } });
-    // A second done report while the line is read still asks once.
-    core.log.append({ stream: "task:t_done", origin: "task", kind: "report", body: { taskId: "t_done", state: "done", summary, questions: [], evidence } });
+    const done = async (summary: string) => {
+      core.log.append({ stream: "task:t_done", origin: "task", kind: "report", body: { taskId: "t_done", state: "done", summary, questions: [], evidence: [] } });
+      await flush();
+    };
+    const going = () => [core.keeps.get(id)!.life, core.work.loops.get("t_done")!.state];
+    await done("等 #11230 合并。"); // no answer
+    expect(going()).toEqual(["on", "on"]);
+    say = "more";
+    await done("这一步好了，#11230 还没合并。");
+    expect(going()).toEqual(["on", "on"]);
+    // Words of the person's while it is read: the round they start says for itself.
+    say = "over";
+    core.log.append({ stream: "task:t_done", origin: "task", kind: "report", body: { taskId: "t_done", state: "done", summary: "#11230 已合并。", questions: [], evidence: [] } });
+    core.log.append({ stream: "task:t_done", origin: "user", kind: "task_event", body: { taskId: "t_done", role: "user", text: "再看一眼 nightly。" } });
     await flush();
-    const asks = decisions(core).filter((x) => x.keep?.ask === "stall" && x.keep.id === id);
-    expect(asks).toHaveLength(1);
-    const d = asks[0]!;
-    expect(d.question).toMatch(/这一轮说做完了|done this round/);
-    expect(d.taskId).toBeUndefined(); // a Keep's own ask: never a task's question (no relay, no task title)
-    expect(d.keep!.round).toMatchObject({ line: "#11230 已合并，CI 全绿", report: summary, evidence, taskId: "t_done", done: true });
-    // The line was read once and recorded: the page shows the same line and never asks again.
-    expect(heard.filter((x) => x === summary).length).toBe(1);
-    expect(core.keeps.page(id)!.rounds[0]!.did).toBe("#11230 已合并，CI 全绿");
+    expect(going()).toEqual(["on", "on"]);
+    await done("#11230 已合并到 main，nightly 也好了。\n不用再看了。");
+    expect(going()).toEqual(["done", "ended"]);
+    expect(core.tasks.get("t_done")!.attention).toBe("done");
+    expect(core.keeps.get(id)!.met!.evidence).toBe("#11230 已合并到 main，nightly 也好了。");
+    expect(heard.at(-1)!.said).toContain("再看一眼 nightly。");
+    expect(heard.at(-1)!.reports.at(-1)).toEqual({ state: "done", text: "#11230 已合并到 main，nightly 也好了。\n不用再看了。" });
+    expect(decisions(core).filter((x) => x.keep)).toHaveLength(0);
   });
 
-  test("with no reader the done ask says the report's first sentence; a stall ask says the latest round", async () => {
+  test("asked to keep going: read once, and no done report of it ends it; a done from before the start is read at the start", async () => {
     const t = tempDir();
     stops.push(t.cleanup);
     seedEnds(t.dir);
-    seedStall(t.dir, "t_done2", ["看过。"]);
-    seedStall(t.dir, "t_same", Array(6).fill("没有新变化。"));
-    const { core } = boot(t.dir);
+    seedStall(t.dir, "t_every", ["今天的看完了。"]);
+    seedStall(t.dir, "t_left", ["都做完了，请停止提醒。"]);
+    const log = (await import("../src/log.ts")).openLog({ path: join(t.dir, "ducter.db"), persona: "default" });
+    log.append({ stream: "task:t_left", origin: "task", kind: "report", body: { taskId: "t_left", state: "done", summary: "都做完了，请停止提醒。", questions: [], evidence: [] } });
+    log.close?.();
+    let n = 0;
+    const { core } = boot(t.dir, { overAsk: async (w) => (w.reports.at(-1)!.text.includes("停止提醒") ? "over" : (n++, "standing")) });
     await flush();
-    const stall = decisions(core).find((x) => x.keep?.ask === "stall" && x.keep.id === keepOf(core, "loop", "t_same").keepId)!;
-    expect(stall.keep!.round).toMatchObject({ line: "没有新变化。", taskId: "t_same" });
-    expect(stall.keep!.round!.done).toBeUndefined();
-    expect(stall.keep!.round!.report).toBeUndefined(); // the same as its line: never said twice
-    core.log.append({ stream: "task:t_done2", origin: "task", kind: "report", body: { taskId: "t_done2", state: "done", summary: "PR 已合并。\n细节在 CI 里。", questions: [], evidence: [] } });
-    await flush();
-    const d = decisions(core).find((x) => x.keep?.ask === "stall" && x.keep.id === keepOf(core, "loop", "t_done2").keepId)!;
-    expect(d.keep!.round).toMatchObject({ line: "PR 已合并。", report: "PR 已合并。\n细节在 CI 里。", taskId: "t_done2", done: true });
-    expect(d.keep!.round!.evidence).toBeUndefined();
+    expect(keepOf(core, "loop", "t_left").life).toBe("done");
+    for (const s of ["第二天的看完了。", "第三天的看完了。"]) {
+      core.log.append({ stream: "task:t_every", origin: "task", kind: "report", body: { taskId: "t_every", state: "done", summary: s, questions: [], evidence: [] } });
+      await flush();
+    }
+    expect(n).toBe(1);
+    expect(keepOf(core, "loop", "t_every").life).toBe("on");
+  });
+
+  test("keepOverAsk: only the three answers; anything else is no answer", async () => {
+    const w = { title: "t", asked: "a", said: [], waits: ["#1 合并"], reports: [{ state: "done", text: "x" }] };
+    let prompt = "";
+    expect(await keepOverAsk(async (p) => ((prompt = p), { text: 'ok {"state":"over"}' }))(w)).toBe("over");
+    expect(prompt).toContain("<still_waits_for>#1 合并</still_waits_for>");
+    expect(keepOverAsk(async () => ({ text: '{"state":"done"}' }))(w)).rejects.toThrow();
   });
 
   test("the head's line is the newest round's own or its report's first sentence, never an older one", async () => {

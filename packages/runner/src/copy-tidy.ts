@@ -103,18 +103,41 @@ async function usedPaths(): Promise<string[] | undefined> {
 }
 
 const SKIP = new Set([".git", "node_modules", "target", ".next"]);
-/** The copies under a folder: a folder holding `.git`. A copy inside a copy belongs to the outer one, and is found by `inner`. */
+/** The copies under a folder: a folder holding `.git`. A copy inside a copy belongs to the outer one, and is found by `innerRepos`. */
 async function findCopies(dir: string, depth = 0, out: string[] = []): Promise<string[]> {
   const es = await readdir(dir, { withFileTypes: true }).catch(() => []);
   if (depth > 0 && es.some((e) => e.name === ".git")) return out.push(dir), out;
   if (depth < DEPTH) for (const e of es) if (e.isDirectory() && !SKIP.has(e.name)) await findCopies(join(dir, e.name), depth + 1, out);
   return out;
 }
-async function inner(copy: string, dir = copy, depth = 0): Promise<boolean> {
+/** The repositories inside a copy, the outermost of each first: its submodules, and any other. */
+async function innerRepos(copy: string, dir = copy, depth = 0, out: string[] = []): Promise<string[]> {
   const es = await readdir(dir, { withFileTypes: true }).catch(() => []);
-  if (dir !== copy && es.some((e) => e.name === ".git")) return true;
-  if (depth < DEPTH) for (const e of es) if (e.isDirectory() && !SKIP.has(e.name) && (await inner(copy, join(dir, e.name), depth + 1))) return true;
-  return false;
+  if (dir !== copy && es.some((e) => e.name === ".git")) out.push(dir);
+  if (depth < DEPTH) for (const e of es) if (e.isDirectory() && !SKIP.has(e.name)) await innerRepos(copy, join(dir, e.name), depth + 1, out);
+  return out;
+}
+
+/**
+ * A submodule this copy checked out and nothing more: its files are its commit's, and that commit
+ * is the one the copy's own history names, or on its remote. `git submodule update` makes it again.
+ * Anything else inside (a clone someone put there, work in a submodule) is not ours to judge.
+ */
+async function plainSubmodule(copy: string, at: string, common: string): Promise<boolean> {
+  const dirs = await gitDirs(at);
+  if (!dirs || !within(dirs.own, join(common, "modules"))) return false;
+  const top = (await git(at, ["rev-parse", "--show-superproject-working-tree"])).out.trim();
+  if (!top) return false;
+  const [st, link, stash, remotes] = await Promise.all([
+    git(at, ["status", "--porcelain", "-z", "--untracked-files=all"]),
+    git(top, ["ls-files", "-s", "--", at]),
+    git(at, ["rev-parse", "-q", "--verify", "refs/stash"]),
+    git(at, ["remote"]),
+  ]);
+  const named = /^160000 ([0-9a-f]{40,64}) /.exec(link.out)?.[1];
+  if (!st.ok || st.out || !named || stash.ok || !remotes.ok) return false;
+  const own = await git(at, ["rev-list", "--count", "HEAD", "--branches", "--not", "--remotes", named]);
+  return own.ok && own.out.trim() === "0";
 }
 
 /** A copy's own git folder and the one it shares with its worktrees. */
@@ -173,7 +196,7 @@ async function look(task: string, copy: string, now: number): Promise<Facts> {
   // Marked so status hides its changes, or a repository of its own inside: not ours to judge.
   const sparse = (await git(copy, ["config", "--bool", "core.sparseCheckout"])).out.trim() === "true";
   if (flags.out.split("\n").some((l) => /^[a-z] /.test(l) || (!sparse && l.startsWith("S ")))) return { ...base, keep: "cant_tell" };
-  if (await inner(copy)) return { ...base, keep: "cant_tell" };
+  for (const at of await innerRepos(copy)) if (!(await plainSubmodule(copy, at, dirs.common))) return { ...base, keep: "cant_tell" };
   // A remote that is a folder here says nothing about a commit being anywhere else.
   const elsewhere = /\S/.test(remotes.out) && !remotes.out.split("\n").filter(Boolean).some((l) => /^(\/|~|\.|file:)/.test(l.split("\t")[1] ?? ""));
   const has = async (ref: string) => (await git(copy, ["rev-parse", "-q", "--verify", ref])).ok;
@@ -313,14 +336,16 @@ export interface TidyCopiesOpts {
 /** One pass over every task's copies on this computer. */
 export async function tidyCopies(dataDir: string, o: TidyCopiesOpts = {}): Promise<CopiesTidied> {
   const now = o.now ?? Date.now();
+  if (!o.plan) await sweepSaved(dataDir, now).catch(() => {});
   const root = join(dataDir, "scratch");
   const usedNow = o.used ?? usedPaths;
   const busy = new Set(o.busy ?? []);
   const res: CopiesTidied = { looked: 0, gone: [], kept: {}, bytes: 0 };
-  const used = await usedNow();
-  if (!used) return { ...res, unknown: true };
   const found: { task: string; path: string }[] = [];
   for (const e of await readdir(root, { withFileTypes: true }).catch(() => [])) if (e.isDirectory() && /^[A-Za-z0-9_-]+$/.test(e.name)) for (const p of await findCopies(join(root, e.name))) found.push({ task: e.name, path: p });
+  if (!found.length) return res;
+  const used = await usedNow();
+  if (!used) return { ...res, looked: found.length, unknown: true };
   const copies = await each(found, 6, (f) => look(f.task, f.path, now));
   const others = (await each(o.others ?? [], 2, (d) => findCopies(d))).flat();
   const leans = await dependedOn(copies, others);
@@ -369,7 +394,6 @@ export async function tidyCopies(dataDir: string, o: TidyCopiesOpts = {}): Promi
     if (gone.has(c.path)) res.gone.push({ task: c.task, path: c.path, idleMs: c.idleMs, bytes: c.bytes, commits: c.commits, files: c.files });
     else if (c.keep) res.kept[c.keep] = (res.kept[c.keep] ?? 0) + 1;
   }
-  if (!o.plan) await sweepSaved(dataDir, now).catch(() => {});
   return res;
 }
 
@@ -466,8 +490,8 @@ export async function copiesBack(dataDir: string, task: string): Promise<CopiesB
 /** What the task hears of it, before the words that woke it. */
 export function copiesNote(r: CopiesBack): string | undefined {
   const lines = [
-    ...r.back.map((c) => `- ${c.path}: put back as it was${c.branch ? ` on ${c.branch}` : ""}, with its commits and uncommitted files; what a build or an install made is not there, so run it again. Fetch before you compare with origin.`),
-    ...r.clean.map((c) => `- ${c.path}: removed, with nothing in it that isn't on ${c.url ?? "its remote"}${c.branch ? ` (it was on ${c.branch}${c.tip ? ` at ${c.tip.slice(0, 12)}` : ""})` : ""}. Clone it again there if you need it.`),
+    ...r.back.map((c) => `- ${c.path}: put back as it was${c.branch ? ` on ${c.branch}` : ""}, with its commits and uncommitted files; what a build or an install made is not there, so run it again, and its submodules are empty (git submodule update --init). Fetch before you compare with origin.`),
+    ...r.clean.map((c) => `- ${c.path}: removed, with nothing in it that isn't on ${c.url ?? "its remote"}${c.branch ? ` (it was on ${c.branch}${c.tip ? ` at ${c.tip.slice(0, 12)}` : ""})` : ""}. Clone it again there if you need it, with its submodules if it has any.`),
     ...r.failed.map((c) => `- ${c.path}: couldn't be put back. Its work is safe under refs/keep/ in the bare repository of this Ducter's data folder, saved-work/copies.git, with its uncommitted files beside it.`),
   ];
   return lines.length ? `While you were idle, Ducter tidied working copies you made in your scratch folder:\n${lines.join("\n")}` : undefined;

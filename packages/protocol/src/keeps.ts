@@ -134,6 +134,8 @@ export interface KeepBody {
   /** D650: it has stalled and asked the person once (the ask is in 待你处理). `round`: the newest
    *  round at the ask; after Six more rounds the same question is asked again. */
   stall?: { at: string; round: string; n: number };
+  /** D1141: when its words were read as work to keep going with, so no done report of it is its end. */
+  standing?: string;
   /** D1114: its work was read for whether it gets finished: when, up to which round (its key), and what held it. */
   moving?: {
     at: string;

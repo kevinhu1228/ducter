@@ -84,6 +84,31 @@ test("in use, a busy task, halfway through a merge, or a computer that can't tel
   expect([a, b, c].every((x) => existsSync(x))).toBe(true);
 });
 
+test("a submodule as its copy names it goes with it; work inside one keeps the copy", async () => {
+  const lib = join(d, "lib");
+  mkdirSync(lib);
+  g(lib, "init", "-q", "-b", "main");
+  writeFileSync(join(lib, "l.txt"), "lib\n");
+  g(lib, "add", ".");
+  g(lib, "commit", "-qm", "lib");
+  const seed = join(d, "seed");
+  g(seed, "submodule", "--quiet", "add", lib, "forks/lib");
+  g(seed, "commit", "-qm", "with lib");
+  g(seed, "push", "-q", origin, "main");
+  const at = ["plain", "edited", "ahead"].map((n) => {
+    const c = clone("t9", n);
+    g(c, "submodule", "--quiet", "update", "--init");
+    return c;
+  });
+  writeFileSync(join(at[1]!, "forks/lib/new.txt"), "mine\n");
+  g(join(at[2]!, "forks/lib"), "switch", "-qc", "side");
+  g(join(at[2]!, "forks/lib"), "commit", "-q", "--allow-empty", "-m", "only here");
+  g(join(at[2]!, "forks/lib"), "switch", "-q", "--detach", "HEAD~1");
+  const r = await go(100);
+  expect(r.gone.map((c) => c.path)).toEqual([at[0]!]);
+  expect(r.kept.cant_tell).toBe(2);
+});
+
 test("a copy another leans on stays while that one does, and goes with it", async () => {
   const main = clone("t1", "main");
   const tree = join(data, "scratch/t1/tree");

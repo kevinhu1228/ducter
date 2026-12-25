@@ -91,6 +91,11 @@ line.
   Trigger: a server home whose apps break on first open.
 - **The card's own line on a real phone** and the Mac window next to it. Trigger: the author's next look.
 
+## "End it?" is gone (after D1141)
+
+- [ ] The clients still draw the old card (`keep.ask` `stall`, 改结束条件) for a home older than 0.1.282: take it out
+  of the web, the Mac and the protocol once no home that old is about.
+
 ## A task's own copies (after D1140)
 
 - [ ] **Turn it on** (`DUCTER_TIDY_COPIES` default `on`) once two days of plans on haswell show no copy that
