@@ -108,11 +108,18 @@ func (a *App) proofLine(c *ui.Context, task *store.Task, evs []protocol.Evidence
 			case isRepro(ev):
 				// A reproduction failed on purpose: a quiet ×, never a ✓.
 				draw = drawCross
-			case store.MachineChecked(ev.Kind):
+			case ev.Check == "verified":
+				// D1150: only what Ducter looked at itself; any other line is the task's word, unmarked.
 				draw = drawCheck
 				glyph = t.Done.Ink // a passed check's ✓ in the done ink (D76)
+			case ev.Check == "missing":
+				draw = drawCross
 			}
-			m := a.markIn(c.Key(i), draw, glyph, a.proofLabel(task, ev), t.InkMuted).Tooltip(ev.Ref)
+			label := a.proofLabel(task, ev)
+			if ev.Check == "missing" {
+				label = a.L.T("proof.missing.of", label)
+			}
+			m := a.markIn(c.Key(i), draw, glyph, label, t.InkMuted).Tooltip(ev.Ref)
 			if ev.Ref != "" && m.Clicked() {
 				a.openEvidence(c, ev)
 			}

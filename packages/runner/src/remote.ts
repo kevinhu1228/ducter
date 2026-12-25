@@ -10,7 +10,7 @@ import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
 import { basename } from "node:path";
 import { shipSkills, shipSpec } from "./skill-ship.ts";
 import { shownOf, type ShownAsk, type ShownFile } from "./shown.ts";
-import type { BranchChanges, CopyFacts, FolderChanges, Place } from "@ducter/protocol";
+import type { BranchChanges, CopyFacts, EvidenceRef, FolderChanges, Place } from "@ducter/protocol";
 import type { FolderStore } from "./folder.ts";
 import type { HarnessEvent, HarnessPort, HarnessSession, NativeEntry, OpenStep, SessionSpec, WorkerLink, WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import type { ActionResult, PrOptions } from "./integrate.ts";
@@ -32,6 +32,8 @@ export interface PlaceOps {
   harness: HarnessPort;
   merge(place: Place): Promise<ActionResult>;
   openPr(place: Place, pr?: PrOptions): Promise<ActionResult>;
+  /** D1150: a done report's refs, looked at where the work is. */
+  evidence?(place: Place, cwd: string, evidence: EvidenceRef[]): Promise<EvidenceRef[] | undefined>;
   /** What the task branch holds that its base doesn't (undefined: can't tell). */
   changes(place: Place): Promise<BranchChanges | undefined>;
   /** After a merge: remove the clean worktree Ducter made, keep the branch (integrate.ts).
@@ -312,6 +314,7 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     remoteBranch: (place, branch) => link.call<{ sha?: string; none?: true; error?: string }>("remoteBranch", { place, branch }, 60_000).catch(() => undefined),
     carry: (act, args) => guard(link.call("carry", { act, args }, 5 * 60_000)),
     openPr: (place, pr) => guard(link.call<ActionResult>("openPr", { place, ...(pr ? { pr } : {}) }, 5 * 60_000)),
+    evidence: (place, cwd, evidence) => link.call<EvidenceRef[] | undefined>("evidence", { place, cwd, evidence }, 10_000).catch(() => undefined),
     // An older worker doesn't know "changes": unknown, never an error in a report.
     changes: (place) => link.call<BranchChanges | undefined>("changes", { place }, 10_000).catch(() => undefined),
     // An older worker doesn't know "archive": its worktree stays, as before.

@@ -1409,6 +1409,7 @@ export class Store {
 
 const RANK: Record<string, number> = { test: 0, ci: 1, diff: 2, file: 3, log: 4, url: 5 };
 export const sortEvidence = (evs: EvidenceRef[]) => [...evs].sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9));
+/** Kinds a machine can check. Whether Ducter did is `check` (D1150): only that earns a ✓. */
 export const machineChecked = (kind: string) => ["test", "ci", "diff", "file"].includes(kind);
 
 /** The evidence a Done row names, as on the desktop: the best machine-checked kind, its latest

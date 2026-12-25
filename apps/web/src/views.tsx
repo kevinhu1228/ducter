@@ -157,7 +157,6 @@ import {
   harnessOf,
   LANE,
   latestByLabel,
-  machineChecked,
   modelOf,
   effortOf,
   outsideActs,
@@ -1029,9 +1028,9 @@ export function ProofLine({ task, evs, withTitle, max = 4 }: { task: Task; evs: 
         ) : (
           <span key={i} class="mk" title={ev.ref}>
             {/* A reproduction failed on purpose: a quiet ×, never a ✓ (the run after it carries the ✓). */}
-            {failed ? <Cross /> : isRepro(ev) ? <span class="repro"><Cross /></span> : machineChecked(ev.kind) ? <span class="ok"><Check /></span> : null}
+            {failed ? <Cross /> : isRepro(ev) ? <span class="repro"><Cross /></span> : ev.check === "verified" ? <span class="ok"><Check /></span> : ev.check === "missing" ? <span class="repro"><Cross /></span> : null}
             {/* D154: the task's label when it is in the reader's language or a name, else neutral. */}
-            {proofLabel(ev, A.readerLang(task))}
+            {ev.check === "missing" ? t("proof.missing.of", proofLabel(ev, A.readerLang(task))) : proofLabel(ev, A.readerLang(task))}
           </span>
         ),
       )}
