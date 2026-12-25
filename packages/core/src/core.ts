@@ -2484,7 +2484,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const memHealth = createMemHealth({
     run: opts.bridgeLink?.run ?? nmemCall({ env: opts.bridgeLink?.env }),
     on: () => settings.get().memory && process.env.DUCTER_MEMORY !== "off" && process.env.DUCTER_BRIDGE !== "0" && !settings.memMissing() && (process.env.NODE_ENV !== "test" || !!opts.bridgeLink?.run),
-    agents: async () => ((await devicesView?.frame())?.devices ?? []).find((x) => x.home)?.harnesses.filter((h) => h.installed).map((h) => h.harness) ?? [],
+    agents: async () => ((await devicesView?.frame())?.devices ?? []).find((x) => x.home)?.harnesses.filter((h) => h.installed && !memPluginsRef?.present("local", h.harness)).map((h) => h.harness) ?? [], // D1143: Mem's own plugin check says it's in: never "not connected yet"
     changed: () => settings.bridgeChanged(),
   });
   settings.setHealth(() => memHealth.get());
