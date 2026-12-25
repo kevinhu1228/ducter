@@ -240,9 +240,10 @@ export function codexCleanArgs(config: CodexConfig | undefined, keep: string[] =
  * file, and every server it still calls enabled, other than Ducter's own, is turned off by name
  * too. No answer: the args as they were (the read-only sandbox still declines their calls).
  */
-export type CodexMcpList = (command: string, args: string[], env: Record<string, string>) => { name: string; enabled: boolean }[] | undefined;
-const leftovers = new Map<string, string[]>();
-export function codexLeftoverServers(command: string, args: string[], overlay: Record<string, string | null>, keep: string[], list: CodexMcpList = codexMcpList): string[] {
+export type CodexListed = { name: string; enabled: boolean; http?: boolean };
+export type CodexMcpList = (command: string, args: string[], env: Record<string, string>) => CodexListed[] | undefined;
+const leftovers = new Map<string, CodexListed[]>();
+export function codexLeftoverServers(command: string, args: string[], overlay: Record<string, string | null>, keep: string[], list: CodexMcpList = codexMcpList): CodexListed[] {
   if (list === codexMcpList && !existsSync(command)) return [];
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries({ ...process.env, ...overlay })) if (typeof v === "string") env[k] = v;
@@ -258,7 +259,7 @@ export function codexLeftoverServers(command: string, args: string[], overlay: R
   if (known) return known;
   const listed = list(command, args, env);
   if (!listed) return [];
-  const off = listed.filter((s) => s.enabled && !keep.includes(s.name)).map((s) => s.name);
+  const off = listed.filter((s) => s.enabled && !keep.includes(s.name));
   leftovers.set(key, off);
   return off;
 }
@@ -342,17 +343,25 @@ export function codexApproveTheirServers(config: CodexConfig | undefined): strin
     .flatMap(([n]) => ["-c", `mcp_servers.${key(n)}.default_tools_approval_mode="approve"`]);
 }
 
-/** `-c` overrides that turn these servers off (a name Codex can't take bare is quoted, as codexCleanArgs does). */
-export function codexServersOff(names: string[]): string[] {
-  return names.flatMap((n) => ["-c", `mcp_servers.${/^[A-Za-z0-9_-]+$/.test(n) ? n : JSON.stringify(n)}.enabled=false`]);
+/**
+ * `-c` overrides that turn these servers off (a name Codex can't take bare is quoted, as codexCleanArgs does).
+ * They come from a plugin or a layer other than config.toml, so `enabled=false` alone is the whole entry, and
+ * codex-cli 0.180.0 refuses to start on it ("invalid transport in `mcp_servers.cua_repl`", VERIFIED 2026-12-25).
+ * Each is named with a transport of its own kind that is never used, being off.
+ */
+export function codexServersOff(servers: CodexListed[]): string[] {
+  return servers.flatMap(({ name, http }) => {
+    const key = `mcp_servers.${/^[A-Za-z0-9_-]+$/.test(name) ? name : JSON.stringify(name)}`;
+    return ["-c", http ? `${key}.url="http://127.0.0.1:9/off"` : `${key}.command="true"`, "-c", `${key}.enabled=false`];
+  });
 }
-function codexMcpList(command: string, args: string[], env: Record<string, string>): { name: string; enabled: boolean }[] | undefined {
+function codexMcpList(command: string, args: string[], env: Record<string, string>): CodexListed[] | undefined {
   try {
     const r = Bun.spawnSync([command, ...args, "mcp", "list", "--json"], { env, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 15_000 });
     if (r.exitCode !== 0) return undefined;
     const j = JSON.parse(r.stdout.toString()) as unknown;
     if (!Array.isArray(j)) return undefined;
-    return j.flatMap((s) => (s && typeof s.name === "string" ? [{ name: s.name as string, enabled: s.enabled !== false }] : []));
+    return j.flatMap((s) => (s && typeof s.name === "string" ? [{ name: s.name as string, enabled: s.enabled !== false, ...(typeof s.transport?.url === "string" ? { http: true } : {}) }] : []));
   } catch {
     return undefined;
   }

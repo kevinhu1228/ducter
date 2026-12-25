@@ -142,10 +142,14 @@ describe("adaptSpec: the partner's clean setup per harness", () => {
     mkdirSync(home, { recursive: true });
     writeFileSync(join(home, "config.toml"), 'model = "x"\n');
     const args = ["-c", "features.plugins=false"];
-    expect(codexLeftoverServers("/bin/codex", args, { CODEX_HOME: home }, ["ducter"], list)).toEqual(["nowledge-mem"]);
-    expect(codexLeftoverServers("/bin/codex", args, { CODEX_HOME: home }, ["ducter"], list)).toEqual(["nowledge-mem"]);
+    expect(codexLeftoverServers("/bin/codex", args, { CODEX_HOME: home }, ["ducter"], list)).toEqual([{ name: "nowledge-mem", enabled: true }]);
+    expect(codexLeftoverServers("/bin/codex", args, { CODEX_HOME: home }, ["ducter"], list)).toEqual([{ name: "nowledge-mem", enabled: true }]);
     expect(calls).toBe(1); // once per command, args and config file
-    expect(codexServersOff(["nowledge-mem", "my.server"])).toEqual(["-c", "mcp_servers.nowledge-mem.enabled=false", "-c", 'mcp_servers."my.server".enabled=false']);
+    // Each with a transport: Codex 0.180 won't start on an entry that has none.
+    expect(codexServersOff([{ name: "nowledge-mem", enabled: true, http: true }, { name: "my.server", enabled: true }])).toEqual([
+      "-c", 'mcp_servers.nowledge-mem.url="http://127.0.0.1:9/off"', "-c", "mcp_servers.nowledge-mem.enabled=false",
+      "-c", 'mcp_servers."my.server".command="true"', "-c", 'mcp_servers."my.server".enabled=false',
+    ]);
     // Codex didn't answer: the args as they were.
     expect(codexLeftoverServers("/bin/codex", ["-c", "x=1"], { CODEX_HOME: home }, ["ducter"], () => undefined)).toEqual([]);
   });
