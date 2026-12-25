@@ -926,13 +926,23 @@ export function DecisionCard({ d, taskId, inTask }: { d: DecisionState; taskId?:
 
 // ---------- signing in (D151) ----------
 
+/** D1156: what is mended in Settings (a new token, op installed), so the card leads there. */
+const OP_MEND: ReadonlySet<string> = new Set(["token", "not_installed", "unsafe_op", "old", "moved_op", "failed"]);
+
 /** 需要你登录一下 {site} / Sign in to {site}: what it is, who does it, and the way in. */
 export function SignInBody({ d, compact }: { d: DecisionState; compact?: boolean }) {
   const site = d.signIn!.site;
+  const op = d.signIn!.onePassword;
   const open = !d.resolved && !d.pending;
   return (
     <>
       {!compact && <div class="q">{t("signin.title", site)}</div>}
+      {/* D1156: it was to come from 1Password: what went wrong, and once mended, again from there. */}
+      {open && op && (
+        <div class="signin-op">
+          <span>{t(`signin.op.${op}`)}</span> {OP_MEND.has(op) && <TextLink label={t("exit.password.open")} onClick={() => A.openSettings("autofill")} />}
+        </div>
+      )}
       <div class="signin-why">
         <EyeShut />
         <span>{t("signin.why")}</span>
@@ -940,6 +950,7 @@ export function SignInBody({ d, compact }: { d: DecisionState; compact?: boolean
       {open ? (
         <div class={compact ? "tray" : "btns decide"}>
           <Btn kind="primary" size={compact ? "sm" : undefined} label={t("signin.open")} about={site} onClick={() => A.openLive(d.decisionId, site, liveSize())} />
+          {op && <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("signin.op.again")} about={site} onClick={() => A.decide(d.decisionId, "reply", t("signin.op.again"))} />}
           <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("signin.later")} about={site} onClick={() => A.decide(d.decisionId, "hold")} />
         </div>
       ) : (
@@ -949,7 +960,7 @@ export function SignInBody({ d, compact }: { d: DecisionState; compact?: boolean
               <Check />
             </span>
           )}
-          {d.resolved?.option === "hold" ? t("signin.resolved.hold") : t("signin.resolved")}
+          {(d.resolved?.option ?? d.pending) === "hold" ? t("signin.resolved.hold") : op && (d.resolved?.option ?? d.pending) === "reply" ? t("signin.op.again.done") : t("signin.resolved")}
         </div>
       )}
     </>

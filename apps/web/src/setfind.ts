@@ -126,6 +126,7 @@ export const SET_INDEX: SetEntry[] = [
   // D969: drawn only while the home offers it (after E3).
   // 密码和银行卡 / Passwords & cards
   { id: "signins", page: "autofill", key: "af.signins" },
+  { id: "onepassword", page: "autofill", key: "af.op" },
   { id: "cards", page: "autofill", key: "af.cards" },
   { id: "details", page: "autofill", key: "af.details" },
   { id: "keys", page: "autofill", key: "af.keys.ask", near: "af.keys", value: () => (A.saved ? onOff(A.saved.askKeys !== false) : "") },

@@ -52,7 +52,11 @@ describe("copy", () => {
     expect(strings("zh").t("decision.default.go", "29 分钟", "好，30 分钟后再试")).toBe("不回的话，29 分钟后我就按「好，30 分钟后再试」办，之后还能改回来。");
   });
   test("retired vocabulary never appears", () => {
-    const all = JSON.stringify(TABLES);
+    // D1156: "Service account token" is what 1Password calls the thing the person copies from its page, so
+    // these say it as that page does. By name, one by one: the word is retired everywhere else.
+    const ONEPASSWORDS_OWN = ["af.op.honest", "af.op.step.token", "af.op.token", "af.op.renew", "af.op.remove.ask", "af.op.check.ok", "af.op.stop.vaults", "af.op.stop.signins", "af.op.report.why", "af.op.p.token", "af.op.p.failed", "af.err.op_token_missing", "af.err.op_token_shape", "af.err.op_token", "signin.op.token", "setfind.syn.onepassword" /* what a person types into Find a setting, never shown */];
+    for (const k of ONEPASSWORDS_OWN) expect(TABLES.en[k], k).toContain("token");
+    const all = JSON.stringify(Object.values(TABLES).map((x) => Object.entries(x).filter(([k]) => !ONEPASSWORDS_OWN.includes(k)).map(([, w]) => w)));
     for (const w of ["奏章", "朱批", "授权", "绑定", "token", "seal"]) expect(all).not.toContain(w);
   });
   test("the language follows what the user writes", () => {

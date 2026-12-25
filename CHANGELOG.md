@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.287 - 2026-12-26
+## 0.1.288 - 2026-12-26
 
 <!-- whats-new
 zh: 发给任务的话一定送到，或者只告诉你一次没送到
@@ -14,6 +14,34 @@ en: What you tell a task arrives, or you are told once
 - If a message really can't get through, you see one line about it, not one for each try.
 - When Ducter can't tell whether the agent saw a message before it was cut off, it says it again and tells the
   agent so.
+
+## 0.1.287 - 2026-12-26
+
+<!-- whats-new
+zh: 试一试：1Password 登录、Windows 应用
+en: To try: 1Password sign-ins, a Windows app, Gemini quick calls
+-->
+
+These three are experiments. Each says so where you turn it on, and we'd like to hear how it goes.
+
+**Sign-ins from 1Password (experimental)**
+- Keep a sign-in in 1Password and let a task fill it in on its own website. Settings › Passwords & cards › Use from
+  1Password. You give Ducter a small vault with a read-only service account; it asks for your OK the first time each
+  sign-in is used, and never shows the password to the AI.
+- We have no 1Password account, so this hasn't run against the real service yet.
+- A sign-in you saved for `localhost` without a port now fills only on the default port. If your program uses another
+  one, such as `localhost:3000`, open the sign-in and add the port to its website.
+
+**A Windows app (experimental)**
+- Ducter's own window on a Windows 11 PC, for a Ducter that runs on your Mac or a Linux server. It is a zip on the
+  release page, isn't signed yet and doesn't update itself.
+
+**Quick calls by Gemini (experimental)**
+- The small yes-or-no calls Ducter makes can go to Google's Gemini with your own key, beside your cheapest model and
+  Jev. Built by HamsteRider-m. We haven't tried it with a real key yet.
+
+**Also**
+- On the Mac, a task that asks you something no longer says its title twice.
 
 ## 0.1.286 - 2026-12-26
 

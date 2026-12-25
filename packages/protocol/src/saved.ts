@@ -104,6 +104,46 @@ export interface SavedView {
   addedAt: string;
   usedAt?: string;
   okSites?: string[]; // sites the owner said OK to (a sign-in's first use)
+  /** D1156: 在 1Password 里 / In 1Password: Ducter keeps only where it is; changed and removed there. */
+  in?: "onepassword";
+}
+
+/** D1156: why 1Password as a whole can't be read now; each client says it in its own words. */
+export type OnePasswordProblem = "not_installed" | "unsafe_op" | "old" | "moved_op" | "token" | "unreachable" | "slow" | "limit" | "failed";
+/** D1156: why a sign-in card came instead of a fill: the above, or what is wrong with this one sign-in. */
+export type OnePasswordWhy = OnePasswordProblem | "moved" | "none" | "no_password" | "no_code";
+
+/** D1156: 从 1Password 用 / Use from 1Password as clients see it: never the token. */
+export interface OnePasswordView {
+  /** A token is kept. */
+  on: boolean;
+  /** 1Password's `op` command is on the home. */
+  op: boolean;
+  /** Where the `op` Ducter runs is; `foundOp`: where another one is now, when that one is gone or no longer safe to run (the person says whether to use it). */
+  opPath?: string;
+  foundOp?: string;
+  /** One is there, but another account on that computer can change it, so it is never run (and none other was found). */
+  unsafeOp?: string;
+  /** What the last look or connect found, step by step (absent until one ran since Ducter started). */
+  check?: OnePasswordCheck;
+  /** The one line that installs it there (absent: only the page fits this computer), and 1Password's page about it. */
+  install?: string;
+  page: string;
+  vaults?: string[];
+  /** Its sign-ins with a website (the ones tasks can use), and those without one. */
+  count?: number;
+  noSite?: number;
+  lookedAt?: string;
+  problem?: OnePasswordProblem;
+}
+
+/** D1156: one look at 1Password, as far as it got. `report` is the same for a public issue: never a name, a site, a path or `op`'s words. */
+export interface OnePasswordCheck {
+  ok: boolean;
+  /** Which step it stopped at: finding `op`, running it, reading the vaults, or reading their sign-ins. */
+  stopped?: "op" | "version" | "vaults" | "signins";
+  version?: string;
+  report: string;
 }
 
 /**
@@ -157,6 +197,8 @@ export interface SavedFrame {
   keys?: KeyView[];
   /** D840: 出口的密码 / Exit passwords (absent from a home before it). */
   proxies?: ProxyView[];
+  /** D1156: 从 1Password 用 / Use from 1Password (absent from a home before it). */
+  onepassword?: OnePasswordView;
   /** D233: 让任务向我要密钥 / Let tasks ask me for keys; absent = on. */
   askKeys?: boolean;
   /** Where the secrets are kept, said plainly: keychain (the Mac's), file (a key file on this computer). */
@@ -191,7 +233,11 @@ export type SavedErrorCode =
   | "proxy_address"
   | "proxy_user"
   | "proxy_socks5"
-  | "proxy_password_in_address";
+  | "proxy_password_in_address"
+  // D1156: the token pasted for 1Password: none, not one line that looks like one, or (op_*) what 1Password said to it.
+  | "op_token_missing"
+  | "op_token_shape"
+  | `op_${OnePasswordProblem}`;
 
 /** D191: 付款 / Pay: a Go card for one payment (set by Ducter's browser_ask_to_pay, never by a task's words). */
 export interface PayAsk {
@@ -212,6 +258,10 @@ export interface FillAsk {
   handle: string;
   label: string; // "GitHub (wey@…)", "Passport number"
   kind: "signin" | "detail";
+  /** D1156: the sign-in's own id. A handle may name another sign-in later; an OK is for this one only. */
+  id?: string;
+  /** D1156: its user name isn't in the label: 1Password has none for it, or it can't be shown as it is. */
+  noUser?: true;
 }
 
 // ---------- Cards: the network, the checksum, how it shows ----------
@@ -252,13 +302,18 @@ export const BRAND_NAME: Record<string, string> = { visa: "Visa", mastercard: "M
 /** "Visa ••4242". */
 export const cardLabel = (brand: string, last4: string): string => `${BRAND_NAME[brand] ?? "Card"} ••${last4}`;
 
-/** A site as saved: the host, lower case, without www. or a path ("https://www.GitHub.com/login" → "github.com"). */
+/** This computer's own names. Each port there is a program of its own, so the port is part of the site. */
+const LOCAL_HOST = /^(?:(?:.+\.)?localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
+
+/** A site as saved: the host, lower case, without www. or a path ("https://www.GitHub.com/login" → "github.com"); on this computer, with its port ("localhost:3000"). */
 export function siteOf(raw: string): string {
   let s = String(raw ?? "").trim().toLowerCase();
   if (!s) return "";
   if (!/^[a-z][a-z0-9+.-]*:\/\//.test(s)) s = `https://${s}`;
   try {
-    return new URL(s).hostname.replace(/^www\./, "");
+    const u = new URL(s);
+    const h = u.hostname.replace(/^www\./, "");
+    return u.port && LOCAL_HOST.test(h) ? `${h}:${u.port}` : h;
   } catch {
     return "";
   }
@@ -269,4 +324,18 @@ export function onSite(host: string, site: string): boolean {
   const h = siteOf(host);
   const s = siteOf(site);
   return !!h && !!s && (h === s || h.endsWith(`.${s}`));
+}
+
+// Names many owners share: under a country (co.uk, com.cn), and hosts that hand a subdomain to anyone.
+// Not the whole public suffix list (10,000 lines): the shapes countries use, and the well-known hosts.
+const COUNTRY_SUFFIX = /^(?:ac|co|com|edu|gob|gouv|gov|govt|ltd|mil|net|nom|org|plc|sch)\.[a-z]{2}$|^(?:ne|or|go|ad|ed|gr|lg)\.jp$|^(?:or|go|re|pe|ne)\.kr$|^(?:or|go|in|mi)\.th$|^(?:or|go|web|my)\.id$|^(?:me|nhs|police)\.uk$|^(?:or|gv)\.at$|^(?:id|asn)\.au$|^(?:geek|gen|iwi|kiwi|maori|school)\.nz$|^(?:gen|firm|ind|nic|res)\.in$|^(?:idv|game|club)\.(?:tw|hk)$|^(?:or|go|ne)\.(?:ke|tz|ug)$/;
+const SHARED_HOSTS = new Set(
+  "github.io githubusercontent.com gitlab.io bitbucket.io pages.dev workers.dev r2.dev trycloudflare.com vercel.app now.sh netlify.app herokuapp.com fly.dev onrender.com up.railway.app surge.sh glitch.me repl.co replit.app replit.dev deno.dev web.app firebaseapp.com appspot.com run.app cloudfunctions.net blogspot.com amazonaws.com cloudfront.net awsapprunner.com elasticbeanstalk.com amplifyapp.com azurewebsites.net azurestaticapps.net cloudapp.net blob.core.windows.net web.core.windows.net azureedge.net ngrok.io ngrok.app ngrok-free.app ngrok.dev ts.net loca.lt webflow.io wixsite.com myshopify.com translate.goog hf.space streamlit.app lovable.app csb.app stackblitz.io github.dev app.github.dev duckdns.org nip.io sslip.io".split(" "),
+);
+
+/** A name no one site owns, so a sign-in for it would fill on strangers' pages: "co.uk", "github.io", a bare "com". */
+export function sharedSuffix(site: string): boolean {
+  const s = siteOf(site).replace(/^\.+|\.+$/g, "");
+  if (LOCAL_HOST.test(s.replace(/:\d+$/, "")) || s.startsWith("[") || /^[\d.]+$/.test(s)) return false;
+  return !s.includes(".") || COUNTRY_SUFFIX.test(s) || SHARED_HOSTS.has(s);
 }

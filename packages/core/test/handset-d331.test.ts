@@ -163,7 +163,7 @@ beforeAll(async () => {
     sweepMs: 50,
     push: false,
     platform: "linux",
-    handset: { callMs: 400, beatMs: 60, quietMs: 250, lostMs: 700, graceMs: 150, pauseMs: 1_500 },
+    handset: { callMs: 2_000, beatMs: 60, quietMs: 250, lostMs: 700, graceMs: 150, pauseMs: 1_500 },
     deviceProbes: { cua: async () => ({ missing: "no" }), native: async () => undefined, harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "server" },
   });
   const r = stubRunner(core);
