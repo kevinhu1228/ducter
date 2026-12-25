@@ -16,6 +16,9 @@ type RefusalWay struct {
 	Do     string `json:"do"`
 	Action string `json:"action,omitempty"`
 	How    string `json:"how,omitempty"`
+	// Head and Base are the commit and base a merge_pr's tap covers.
+	Head   string `json:"head,omitempty"`
+	Base   string `json:"base,omitempty"`
 	Device string `json:"device,omitempty"`
 	URL    string `json:"url,omitempty"`
 }

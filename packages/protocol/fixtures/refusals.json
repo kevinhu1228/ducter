@@ -180,6 +180,48 @@
       }
     },
     {
+      "_": "a tap that covers the commit the sentence names",
+      "refusal": {
+        "code": "pr_moved",
+        "facts": {
+          "pr": "me/repo#7",
+          "head": "abc1234",
+          "base": "main"
+        },
+        "ways": [
+          {
+            "do": "act",
+            "action": "merge_pr",
+            "head": "abc1234def",
+            "base": "main"
+          },
+          {
+            "do": "act",
+            "action": "merge_pr",
+            "how": "when_ready",
+            "head": "abc1234def",
+            "base": "main"
+          }
+        ]
+      },
+      "zh": {
+        "said": "me/repo#7 在 GitHub 上变了：现在是提交 abc1234，合进 main。和你看到的不一样，所以没合。",
+        "ask": "",
+        "ways": [
+          "合并这个提交",
+          "能合并时就合并"
+        ]
+      },
+      "en": {
+        "said": "me/repo#7 changed on GitHub: it's at abc1234 now, going into main. That isn't what you saw, so it wasn't merged.",
+        "ask": "",
+        "ways": [
+          "Merge this commit",
+          "Merge when it's ready"
+        ]
+      }
+    },
+    {
       "_": "put down",
       "refusal": {
         "code": "task_dropped",

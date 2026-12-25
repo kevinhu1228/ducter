@@ -98,6 +98,8 @@ func (s *Strings) RefusalWays(r *protocol.Refusal) []LabelledWay {
 			key = "undrop"
 		case w.Do == "act" && w.How != "":
 			key = w.How
+		case w.Do == "act" && w.Head != "":
+			key = "merge_this"
 		case w.Do == "act":
 			key = "again"
 		}

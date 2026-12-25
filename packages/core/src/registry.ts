@@ -2,7 +2,7 @@
 import type { Attention, Bodies, LogEvent, OnHand, PastMark, Place, Residency, TaskCard } from "@ducter/protocol";
 import { isDoneToday } from "@ducter/protocol/src/done-today.ts";
 import { untrustedJoin, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
-import { prGoesOn, prUrl, type TaskPR } from "@ducter/protocol/src/pr-state.ts";
+import { mergeStopStands, prGoesOn, prUrl, type TaskPR } from "@ducter/protocol/src/pr-state.ts";
 import { handoffLine, type HandoffBody, type HandoffLine } from "@ducter/protocol/src/handoff.ts";
 import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
@@ -271,7 +271,7 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
           return;
         }
         // D602: a PR the task let go keeps its row (it may still be open on GitHub) and holds nothing open.
-        const pr: TaskPR = { pr: b.pr, url: prUrl(b.pr), state: state ?? "open", at: e.ts, ...(b.seen.standing ? { standing: b.seen.standing } : {}), ...(b.seen.letGo ? { letGo: b.seen.letGo } : {}), ...(was?.merge && (state ?? "open") === "open" && !b.seen.letGo ? { merge: was.merge } : {}) };
+        const pr: TaskPR = { pr: b.pr, url: prUrl(b.pr), state: state ?? "open", at: e.ts, ...(b.seen.standing ? { standing: b.seen.standing } : {}), ...(b.seen.letGo ? { letGo: b.seen.letGo } : {}), ...(was?.merge && (state ?? "open") === "open" && !b.seen.letGo && (was.merge.state === "waiting" || mergeStopStands(was.merge, was.standing, b.seen.standing)) ? { merge: was.merge } : {}) };
         c.prs = [...rest, pr];
         if (pr.state !== "open" && was?.state !== pr.state) c.updatedAt = e.ts; // a let-go changes nothing about when its work ended (D602)
         break;
@@ -282,7 +282,7 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
         const c = cards.get(b.taskId);
         if (!c) return;
         const { merge: _, ...was } = c.prs?.find((p) => p.pr === b.pr) ?? { pr: b.pr, url: prUrl(b.pr), state: "open" as const, at: e.ts };
-        const merge = b.state === "waiting" ? { state: "waiting" as const, at: b.since ?? b.at } : b.state === "stopped" && b.refusal ? { state: "stopped" as const, at: b.at, refusal: b.refusal } : undefined;
+        const merge = b.state === "waiting" ? { state: "waiting" as const, at: b.since ?? b.at } : b.state === "stopped" && b.refusal ? { state: "stopped" as const, at: b.at, refusal: b.refusal, ...(b.head ? { head: b.head } : {}), ...(b.base ? { base: b.base } : {}) } : undefined;
         c.prs = [...(c.prs ?? []).filter((p) => p.pr !== b.pr), { ...was, ...(b.state === "merged" ? { state: "merged" as const, at: e.ts } : {}), ...(merge ? { merge } : {}) }];
         if (b.state === "merged" || merge) c.updatedAt = e.ts;
         break;

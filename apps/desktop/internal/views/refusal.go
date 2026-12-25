@@ -30,7 +30,8 @@ func (a *App) takeWay(taskID string, r *protocol.Refusal, w protocol.RefusalWay)
 		if w.Action == "undrop" {
 			a.TaskAction(taskID, "reopen")
 		} else if w.Action != "" {
-			a.integrate(taskID, w.Action, w.How)
+			pr, _ := r.Facts["pr"].(string)
+			a.integrateAt(taskID, w.Action, w.How, seenPR{pr, w.Head, w.Base})
 		}
 	case "ask":
 		if words := a.L.RefusalAsk(r); words != "" {
@@ -61,18 +62,36 @@ func (a *App) takeWay(taskID string, r *protocol.Refusal, w protocol.RefusalWay)
 // integrate sends merge, open_pr or merge_pr, how it goes on past what
 // stopped it, and for a PR the one the tap was made on.
 func (a *App) integrate(taskID, action, how string) {
+	a.integrateAt(taskID, action, how, seenPR{})
+}
+
+// seenPR is a PR with the commit and base the person saw it at.
+type seenPR struct{ PR, Head, Base string }
+
+// integrateAt is integrate where a refusal's words said which PR, commit and
+// base (saw); else they are what the task's card shows. The home refuses
+// anything else that is on GitHub by then.
+func (a *App) integrateAt(taskID, action, how string, saw seenPR) {
 	task := a.S.Task(taskID)
-	pr := ""
+	var at seenPR
 	if task != nil {
 		task.Acted = nil
 		if how != "stop" { // taking it back is not a merge under way
 			task.Acting = action
 		}
-		if p := openPR(task); p != nil && action == "merge_pr" {
-			pr = p.PR
+		if p := prNamed(task, saw.PR); p != nil && action == "merge_pr" {
+			at.PR = p.PR
+			if how == "stop" {
+			} else if saw.Head != "" {
+				at.Head, at.Base = saw.Head, saw.Base
+			} else if p.Standing != nil {
+				at.Head, at.Base = p.Standing.Head, p.Standing.Base
+			}
 		}
 	}
-	a.actTask("task:"+taskID+":"+action, taskID, action, func(f *protocol.TaskAction) { f.How, f.PR = how, pr })
+	a.actTask("task:"+taskID+":"+action, taskID, action, func(f *protocol.TaskAction) {
+		f.How, f.PR, f.Head, f.Base = how, at.PR, at.Head, at.Base
+	})
 }
 
 // ways are the ways on as buttons: the first a clay one, the rest quiet.
@@ -118,6 +137,18 @@ func openPR(task *store.Task) *protocol.TaskPR {
 		return p
 	}
 	return nil
+}
+
+// prNamed is the task's PR called id, or the open one it speaks of.
+func prNamed(task *store.Task, id string) *protocol.TaskPR {
+	if id != "" && task.Card != nil {
+		for i := range task.Card.PRs {
+			if task.Card.PRs[i].PR == id {
+				return &task.Card.PRs[i]
+			}
+		}
+	}
+	return openPR(task)
 }
 
 // prOfTask is the PR a task speaks of, or nil.
@@ -186,8 +217,8 @@ func (a *App) prNext(c *ui.Context, task *store.Task) {
 	if pr == nil {
 		return
 	}
-	later := mergeOffer(task) == "later" && task.Attention() != protocol.Working && task.Acting == ""
-	if !later && task.Acting == "" && pr.Merge == nil && stopped(task) == nil {
+	later := mergeOffer(task) == "later" && task.Attention() != protocol.Working && task.Acting == "" && task.Unsure == ""
+	if !later && task.Acting == "" && task.Unsure == "" && pr.Merge == nil && stopped(task) == nil {
 		return
 	}
 	t := a.T
@@ -197,10 +228,25 @@ func (a *App) prNext(c *ui.Context, task *store.Task) {
 		if task.Acting != "" {
 			uiText(c.Key("acting"), a.L.TFamily("result.acting."+task.Acting, "")).FontSize(t.SM).TextColor(t.InkMuted)
 		}
+		if task.Unsure != "" {
+			a.unsure(c, task)
+		}
 		if later {
 			a.mergePRButton(c, task, t.ControlMD)
 		}
 		a.mergeLines(c, "next:"+task.ID, task)
+	})
+}
+
+// unsure: the answer was lost with the connection, and nothing since says
+// what became of it.
+func (a *App) unsure(c *ui.Context, task *store.Task) {
+	t := a.T
+	ui.Row(c.Key("unsure")).Gap(t.S2).Wrap().AlignItems(ui.Center).Children(func() {
+		uiText(c, a.L.T("result.unsure")).FontSize(t.SM).TextColor(t.InkMuted)
+		if a.buttonFor(c, a.L.T("task.action.retry"), task.Title(), btnSecondary, t.ControlMD, t.Surface) {
+			a.RetryAction(task)
+		}
 	})
 }
 

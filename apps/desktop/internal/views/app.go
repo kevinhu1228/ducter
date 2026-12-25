@@ -660,7 +660,7 @@ func (a *App) send(frame any) {
 	if _, ok := frame.(protocol.Hello); ok {
 		a.saidHello() // #382: one welcome owed
 	}
-	if f, ok := frame.(protocol.TaskAction); ok && (f.Action == "merge" || f.Action == "open_pr" || f.Action == "merge_pr") {
+	if f, ok := frame.(protocol.TaskAction); ok && (f.Action == "merge" || f.Action == "open_pr" || f.Action == "merge_pr" && f.How != "stop") {
 		if a.actSent == nil {
 			a.actSent = map[string]string{}
 		}
@@ -705,7 +705,10 @@ func (a *App) resendUnechoed() {
 func (a *App) settleInDoubt() {
 	for id, action := range a.inDoubt {
 		if t := a.S.Task(id); t != nil && t.Acting == action {
-			t.Acting, t.Unsure = "", action
+			t.Acting = ""
+			if action != "merge_pr" || !t.MergeSaid() {
+				t.Unsure = action
+			}
 		}
 	}
 	a.inDoubt = nil

@@ -868,7 +868,7 @@ class AppState {
     // D532: a socket refused before its welcome asks the home (main.tsx), never ends the pairing itself.
     this.conn.onRefused = () => (this.linkTick(), this.changed(), this.onLinkRefused?.());
     this.conn.onWritten = (f) => {
-      if (f.t === "task_action" && (f.action === "merge" || f.action === "open_pr")) this.actSent.set(f.taskId, f.action);
+      if (f.t === "task_action" && (f.action === "merge" || f.action === "open_pr" || (f.action === "merge_pr" && f.how !== "stop"))) this.actSent.set(f.taskId, f.action);
     };
     this.conn.start();
     // D209: going to the background keeps the last screen at once (the app may not come back).
@@ -5170,12 +5170,15 @@ class AppState {
     this.taskActionKey(`task:${id}:end`, id, "end"); // D715 (tapnow): its own id and busy
   }
 
-  taskAction(id: string, action: "interrupt" | "drop" | "reopen" | "merge" | "open_pr" | "merge_pr", how?: ActHow) {
+  taskAction(id: string, action: "interrupt" | "drop" | "reopen" | "merge" | "open_pr" | "merge_pr", how?: ActHow, saw?: { pr?: string; head?: string; base?: string }) {
     const t = this.S.tasks.get(id);
     if (t && (action === "merge" || action === "open_pr" || action === "merge_pr")) (t.acting = how === "stop" ? undefined : action), (t.acted = undefined);
-    // D1159: the PR the tap was made on, never another the task opened since.
-    const pr = action === "merge_pr" ? prOf(t?.card?.prs)?.pr : undefined;
-    this.taskActionKey(`task:${id}:${action}`, id, action, { ...(how ? { how } : {}), ...(pr ? { pr } : {}) }); // D715 (tapnow): its own id and busy
+    // D1159: the PR the tap was made on, never another the task opened since, and the commit and base
+    // they saw it at: what a refusal's words said (saw), else what the card shows. Anything else there now is refused.
+    const shown = action === "merge_pr" ? (saw?.pr ? t?.card?.prs?.find((p) => p.pr === saw.pr) : prOf(t?.card?.prs)) : undefined;
+    const pr = shown?.pr;
+    const at = how === "stop" ? undefined : saw?.head ? saw : shown?.standing;
+    this.taskActionKey(`task:${id}:${action}`, id, action, { ...(how ? { how } : {}), ...(pr ? { pr } : {}), ...(pr && at?.head ? { head: at.head } : {}), ...(pr && at?.base ? { base: at.base } : {}) }); // D715 (tapnow): its own id and busy
   }
 
   /** D1159: a computer's GitHub sign-in (absent: the home's), on its own card in Your devices. */

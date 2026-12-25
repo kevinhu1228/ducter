@@ -27,6 +27,7 @@ type PRLetGo struct {
 type OwnedStanding struct {
 	At         string        `json:"at"`
 	Head       string        `json:"head,omitempty"`
+	Base       string        `json:"base,omitempty"` // the branch it goes into
 	Draft      bool          `json:"draft,omitempty"`
 	Changes    []OwnedChange `json:"changes,omitempty"`
 	ApprovedBy []string      `json:"approvedBy,omitempty"`

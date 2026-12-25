@@ -1580,7 +1580,7 @@ export function createWsHandler(deps: WsDeps) {
               if (!r?.merge) return result(false, "Merging isn't available.");
               if (card.attention === "dropped") return no(refuse("task_dropped", undefined, PUT_BACK));
               if (card.attention === "working") return no(refuse("still_working"));
-              const m = await r.merge(f.taskId);
+              const m = await r.merge(f.taskId, { commit: card.title, ...(f.how === "without" ? { without: true } : {}) });
               // D973: merged only with the merge commit git gave back.
               const merged = m.ok ? readBack(m.ref) : undefined;
               if (merged) noteUserAction(f.taskId, `the user merged this task's branch into its base branch (${merged.slice(0, 7)})`, { act: "merge", ref: merged });
@@ -1601,7 +1601,7 @@ export function createWsHandler(deps: WsDeps) {
             case "merge_pr": {
               // D1159: only ever the person's own tap (this frame); what it may do is pr-merge.ts's.
               if (!deps.prMerges) return result(false, "Merging isn't available.");
-              const m = await deps.prMerges.act(f.taskId, { ...(typeof f.pr === "string" ? { pr: f.pr } : {}), ...(f.how ? { how: f.how } : {}) });
+              const m = await deps.prMerges.act(f.taskId, { ...(typeof f.pr === "string" ? { pr: f.pr } : {}), ...(f.how ? { how: f.how } : {}), ...(typeof f.head === "string" ? { head: f.head } : {}), ...(typeof f.base === "string" ? { base: f.base } : {}) });
               return result(m.ok, m.message, m.ref, undefined, m.ok ? (m.waiting ? { waiting: true } : undefined) : { ...(m.refusal ? { refusal: m.refusal } : {}) });
             }
             // D142: a folder that isn't a repo. 改回去 / Undo all changes (or one entry, path), and

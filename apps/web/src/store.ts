@@ -2,6 +2,7 @@
 // clients fold the same events the same way: living messages revised in place, jobs folded into
 // their acks, decisions with their resolutions, tasks with their streams, the On hand snapshot.
 // Pure data; tested without a DOM.
+import { prOf } from "@ducter/protocol/src/pr-state.ts";
 import type { Refusal } from "@ducter/protocol/src/refusals.ts";
 import { askedOf } from "@ducter/protocol/src/connection-files.ts";
 import { countDoneToday, endedUnmet, isAuto, prGoesOn, prsCarried, type KeepSheet } from "@ducter/protocol";
@@ -309,6 +310,9 @@ function pick(d: DecisionState): Partial<DecisionState> {
   return own;
 }
 
+/** D1159: the card says what became of a tap on a PR's Merge: merged, waiting, or why not. */
+const mergeSaid = (t: Task) => ((p) => p?.state === "merged" || !!p?.merge)(prOf(t.card?.prs));
+
 export class Store {
   persona = "";
   personaName = "Ducter";
@@ -592,6 +596,7 @@ export class Store {
     for (const card of o.tasks) {
       const t = this.task(card.taskId);
       t.card = card;
+      if (t.unsure === "merge_pr" && mergeSaid(t)) t.unsure = undefined; // D1159: a lost tap's outcome, come since
       t.openedAt ??= card.openedAt;
       const pd = card.pendingDecision;
       if (pd) {
@@ -838,8 +843,9 @@ export class Store {
           t.acted = { action, ok: true };
           t.actedSeq = ev.seq;
           // The Log says it happened: an action whose result was lost resolves here.
-          if (t.acting === action) t.acting = undefined;
-          if (t.unsure === action) t.unsure = undefined;
+          const mine = (a?: string) => a === action || (action === "merge" && a === "merge_pr"); // D1159: a PR's merge is written down as the task's
+          if (mine(t.acting)) t.acting = undefined;
+          if (mine(t.unsure)) t.unsure = undefined;
           return void this.bySeq.set(ev.seq, null);
         }
         const known = this.jobs.get(b.jobId);
@@ -1305,7 +1311,7 @@ export class Store {
   settleInDoubt(inDoubt: Map<string, string>) {
     for (const [id, action] of inDoubt) {
       const t = this.tasks.get(id);
-      if (t && t.acting === action) (t.acting = undefined), (t.unsure = action);
+      if (t && t.acting === action) (t.acting = undefined), action === "merge_pr" && mergeSaid(t) ? undefined : (t.unsure = action);
     }
   }
 

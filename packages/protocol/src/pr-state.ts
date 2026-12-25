@@ -20,7 +20,7 @@ export interface TaskPR {
    *  the task open, and it is not watched again. */
   letGo?: PrLetGo;
   /** D1159: the person asked for its merge: Ducter waits until it can (waiting), or why it no longer does (stopped). */
-  merge?: { state: "waiting"; at: string } | { state: "stopped"; at: string; refusal: Refusal };
+  merge?: { state: "waiting"; at: string } | { state: "stopped"; at: string; refusal: Refusal; /** Where the PR stood then: the line goes once that is over (mergeStopStands). */ head?: string; base?: string };
 }
 
 /**
@@ -75,6 +75,24 @@ export function prSaid(p: Pick<TaskPR, "state" | "standing" | "letGo">): PrSaid 
   }
   if (pending) return { phase: "checks", ...checks, ...draft, ...head };
   return { phase: "ready", by: names(st.approvedBy), ...checks, ...draft, ...head };
+}
+
+/** What a stop's cause looks like in a later look: still so, over, or not said. */
+const CAUSE: Record<string, (st: OwnedStanding) => boolean | undefined> = {
+  pr_failing: (st) => (st.checks ? st.checks.failed.length > 0 : undefined),
+  pr_conflict: (st) => (!st.merge || st.merge === "unknown" ? undefined : st.merge === "dirty"),
+  pr_changes: (st) => !!st.changes?.length,
+  pr_draft: (st) => !!st.draft,
+};
+
+/** D1159: whether why a merge stopped still holds at this look: another commit or base, or its cause over, ends it. */
+export function mergeStopStands(stop: { refusal: Refusal; head?: string; base?: string }, was: OwnedStanding | undefined, now: OwnedStanding | undefined): boolean {
+  if (!now) return true;
+  if ((stop.head && now.head && now.head !== stop.head) || (stop.base && now.base && now.base !== stop.base)) return false;
+  const cause = CAUSE[stop.refusal.code];
+  if (cause) return cause(now) !== false;
+  // No cause a look can see: it goes once the PR stands somewhere else than it did at that commit.
+  return !was || was.head !== now.head || JSON.stringify(prSaid({ state: "open", standing: was })) === JSON.stringify(prSaid({ state: "open", standing: now }));
 }
 
 /**

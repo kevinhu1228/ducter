@@ -130,4 +130,29 @@ describe("what Merge offers on an open PR (D1159)", () => {
     expect(await offers({ state: "merged" })).toBeUndefined();
     expect(await offers({ merge: { state: "waiting", at } })).toBeUndefined();
   });
+
+  test("a merge covers the commit and base that were shown, or the ones a no's words named", async () => {
+    const { A, task } = await setup("en", [pr({ standing: { at, head: "h1", base: "main", approvedBy: ["ann"] } })]);
+    A.taskAction("t1", "merge_pr");
+    expect(sent.at(-1)).toMatchObject({ action: "merge_pr", pr: "o/r#7", head: "h1", base: "main" });
+    (A as any).acts = new (A as any).acts.constructor();
+    const { task: b } = await setup("en", [pr({ standing: { at, head: "h1", base: "main", approvedBy: ["ann"] } })]);
+    b.acted = refused("merge_pr", { code: "pr_moved", facts: { pr: "o/r#7", head: "h9", base: "release" }, ways: [{ do: "act", action: "merge_pr", head: "h9long", base: "release" }] });
+    (await lines(b)).press("Merge this commit");
+    expect(sent.at(-1)).toMatchObject({ action: "merge_pr", pr: "o/r#7", head: "h9long", base: "release" });
+    expect(task).toBeDefined();
+  });
+
+  test("a merge whose answer went with the socket is settled by the Log or the card", async () => {
+    const { A, task } = await setup("en", [pr({ merge: { state: "waiting", at } })]);
+    task.acting = "merge_pr";
+    A.S.settleInDoubt(new Map([["t1", "merge_pr"]]));
+    expect([task.acting, task.unsure]).toEqual([undefined, undefined]);
+    const { A: B, task: b } = await setup("en", [pr({})]);
+    b.acting = "merge_pr";
+    B.S.settleInDoubt(new Map([["t1", "merge_pr"]]));
+    expect([b.acting, b.unsure]).toEqual([undefined, "merge_pr"]);
+    B.S.apply({ t: "events", events: [{ seq: 9_000_000, ts: at, stream: "channel", persona: "default", origin: "user", kind: "job_status", body: { jobId: "act_t1_merge", taskId: "t1", state: "done", text: "merged", act: "merge", ref: "c".repeat(40) } }] } as any);
+    expect(b.unsure).toBeUndefined();
+  });
 });

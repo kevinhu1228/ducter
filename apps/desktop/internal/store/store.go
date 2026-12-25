@@ -1512,6 +1512,9 @@ func (s *Store) applyOnHand(o *protocol.OnHand) {
 		card := o.Tasks[i]
 		t := s.task(card.TaskID)
 		t.Card = &card
+		if t.Unsure == "merge_pr" && t.MergeSaid() {
+			t.Unsure = "" // D1159: a lost tap's outcome, come since
+		}
 		if t.OpenedAt == "" {
 			t.OpenedAt = card.OpenedAt
 		}
@@ -1852,10 +1855,11 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 			action := strings.TrimPrefix(b.JobID, "act_"+b.TaskID+"_")
 			t.Acted = &protocol.ServerFrame{T: "action_result", TaskID: b.TaskID, Action: action, OK: true}
 			// The Log says it happened: an action whose result was lost resolves here.
-			if t.Acting == action {
+			// A PR's merge is written down as the task's (D1159).
+			if t.Acting == action || action == "merge" && t.Acting == "merge_pr" {
 				t.Acting = ""
 			}
-			if t.Unsure == action {
+			if t.Unsure == action || action == "merge" && t.Unsure == "merge_pr" {
 				t.Unsure = ""
 			}
 			t.ActedSeq = ev.Seq

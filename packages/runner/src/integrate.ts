@@ -2,7 +2,7 @@
 // checkout (local, reversible with git) and open a draft PR (push + gh: an outside effect).
 // Never forces anything; every no a person can meet is a code with its facts and ways on
 // (protocol refusals.ts, D1159), its English sentence made from them.
-import { existsSync, readdirSync, rmdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import type { BranchChanges, CopyFacts, Place } from "@ducter/protocol";
@@ -110,10 +110,16 @@ export function parseShortstat(out: string): { files: number; adds: number; dels
 
 /** A new file whose name says it holds a key: never committed without the person's word. */
 export function keyFile(path: string): boolean {
-  const n = path.split("/").at(-1)!.toLowerCase();
+  const parts = path.toLowerCase().split("/");
+  const n = parts.at(-1)!;
   if (/\.(example|sample|template|dist|pub)$/.test(n)) return false;
-  return /^\.env(\..+)?$/.test(n) || /^\.(npmrc|netrc|pypirc|git-credentials)$/.test(n) || /^id_(rsa|dsa|ecdsa|ed25519)/.test(n) || /\.(pem|key|p12|pfx|jks|keystore|kdbx)$/.test(n) || /^(credentials|secrets?|service[-_]?account.*)\.(json|ya?ml|toml|env)$/.test(n);
+  // The folders tools keep a sign-in in: ~/.aws/credentials, .docker/config.json, .kube/config, .ssh/*.
+  if (/^\.(aws|azure|gcloud|ssh|gnupg)$/.test(parts.at(-2) ?? "") || (parts.at(-2) === ".docker" && n === "config.json") || (parts.at(-2) === ".kube" && n === "config")) return true;
+  return /^\.env(\..+)?$/.test(n) || /^\.(envrc|dev\.vars(\..+)?|npmrc|netrc|pypirc|git-credentials|pgpass|htpasswd)$/.test(n) || /^id_(rsa|dsa|ecdsa|ed25519)/.test(n) || /\.(pem|key|p12|p8|pfx|jks|keystore|kdbx|ppk|tfvars|tfvars\.json|tfstate)$/.test(n) || /^(credentials|secrets?|service[-_]?account.*)(\.(json|ya?ml|toml|env|ini))?$/.test(n);
 }
+
+/** GitHub takes no file over this (100 MiB). */
+const FILE_MAX = 100 * 1024 * 1024;
 
 /** The person as GitHub knows them, for a commit on a computer whose git was never told a name. */
 async function ghIdentity(gh: string, cwd: string): Promise<string[]> {
@@ -122,36 +128,109 @@ async function ghIdentity(gh: string, cwd: string): Promise<string[]> {
   return r.ok && name && login && id ? ["-c", `user.name=${name}`, "-c", `user.email=${id}+${login}@users.noreply.github.com`] : [];
 }
 
+/** git's own index of this checkout, kept to be put back; undefined when it couldn't be. */
+async function keepIndex(wt: string): Promise<(() => void) | undefined> {
+  const at = await git(wt, ["rev-parse", "--path-format=absolute", "--git-path", "index"]);
+  if (!at.ok) return undefined;
+  try {
+    const was = existsSync(at.out) ? readFileSync(at.out) : undefined;
+    return () => {
+      if (!was) return rmSync(at.out, { force: true });
+      // As git itself does it: its lock taken, written, and moved into place whole.
+      writeFileSync(`${at.out}.lock`, was, { flag: "wx" });
+      renameSync(`${at.out}.lock`, at.out);
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * D1159: what the task left uncommitted on its branch, committed with the repository's own hooks.
- * `fresh`: new files too (all: every one git doesn't ignore; no_keys: those that look like keys
- * stay out); absent: only files git already tracks. Undefined: committed, or nothing to commit.
+ * Whether the task's copy stands as a merge or a PR takes it: on the task's own branch, with no
+ * conflict left in a file and no git at work there. Undefined: it does.
  */
-async function commitRest(p: RepoPlace, o: { title: string; fresh?: "all" | "no_keys"; gh?: string }): Promise<ReturnType<typeof refuse> | undefined> {
+async function copyStands(p: RepoPlace): Promise<ReturnType<typeof refuse> | undefined> {
   const wt = p.worktree!;
-  const st = await git(wt, ["status", "--porcelain", ...(o.fresh ? ["--untracked-files=all"] : ["--untracked-files=no"])]);
+  const g = await copyGuards(wt, p.branch!);
+  if (g.locked) return refuse("index_locked", { path: wt }, [ASK]);
+  if (g.unread) return refuse("checkout_gone", { path: wt });
+  // What is in conflict first: it says which files, whatever left them so (a stash applied leaves no merge behind).
+  const left = [...new Set((await git(wt, ["ls-files", "-z", "-u"])).out.split("\0").filter(Boolean).map((l) => l.slice(l.indexOf("\t") + 1)))];
+  if (g.busy) return refuse("git_busy", undefined, [ASK]);
+  if (left.length) return refuse("unmerged", { files: left }, [ASK, SEE]);
+  if (g.otherBranch) return refuse("other_branch", { branch: p.branch!, on: g.otherBranch }, [ASK]);
+  if (g.detached) return refuse("detached", { branch: p.branch! }, [ASK]);
+  return undefined;
+}
+
+/**
+ * D1159: what the task left uncommitted on its branch, new files too, committed with the
+ * repository's own hooks: one way for Open draft PR and for Merge. Everything is staged first and
+ * what is staged is what is judged, so a file the task staged itself is read like any other: new
+ * files that look like keys (`without`: they stay out), files GitHub doesn't take, a repository
+ * inside this one. Refused, the index is put back as it was found. Undefined: committed, or nothing to.
+ */
+async function commitRest(p: RepoPlace, o: { title: string; action: "merge" | "open_pr"; without?: boolean; gh?: string }): Promise<ReturnType<typeof refuse> | undefined> {
+  const wt = p.worktree!;
+  const st = await git(wt, ["status", "--porcelain", "--untracked-files=all"]);
   if (!st.ok) return refuse("failed", { said: whyLine(st.err) });
   if (!st.out) return undefined;
-  const g = await copyGuards(wt, p.branch!);
-  if (g.busy) return refuse("git_busy", undefined, [ASK]);
-  if (g.otherBranch) return refuse("other_branch", { branch: p.branch!, on: g.otherBranch }, [ASK]);
-  const news = o.fresh ? (await git(wt, ["ls-files", "-z", "--others", "--exclude-standard"])).out.split("\0").filter(Boolean) : [];
-  const keys = news.filter(keyFile);
-  if (keys.length && o.fresh !== "no_keys") return refuse("key_files", { files: keys }, [AGAIN("open_pr", "without"), ASK, SEE]);
-  const add = await git(wt, o.fresh ? ["add", "-A"] : ["add", "-u"]);
-  if (!add.ok) return refuse("commit_failed", { said: whyLine(add.err) }, [ASK]);
-  if (keys.length) {
-    const out = await git(wt, ["--literal-pathspecs", "reset", "-q", "--", ...keys]);
-    if (!out.ok) return refuse("commit_failed", { said: whyLine(out.err) }, [ASK]);
+  const back = await keepIndex(wt);
+  if (!back) return refuse("commit_failed", { said: "git's index couldn't be read" }, [ASK]);
+  const no = await commitStaged(p, o).catch((err: Error) => refuse("commit_failed", { said: whyLine(err.message) }, [ASK]));
+  if (no === "committed") return undefined;
+  try {
+    back();
+  } catch (err) {
+    console.warn(`[integrate] ${wt}: the index wasn't put back: ${(err as Error).message}`);
   }
-  if ((await git(wt, ["diff", "--cached", "--quiet"])).ok) return undefined; // only what stays out was left
+  return no === "nothing" ? undefined : no;
+}
+
+async function commitStaged(p: RepoPlace, o: { title: string; action: "merge" | "open_pr"; without?: boolean; gh?: string }): Promise<ReturnType<typeof refuse> | "committed" | "nothing"> {
+  const wt = p.worktree!;
+  // A folder git lists whole is a repository of its own (one with no commit fails the add itself).
+  const inner = (await git(wt, ["ls-files", "-z", "--others", "--exclude-standard"])).out.split("\0").filter((f) => f.endsWith("/")).map((f) => f.slice(0, -1));
+  const nested = (files: string[]) => refuse("nested_repo", { files }, [ASK, SEE]);
+  if (inner.length) return nested(inner);
+  const add = await git(wt, ["add", "-A"]);
+  if (!add.ok) return refuse("commit_failed", { said: whyLine(add.err) }, [ASK]);
+  const raw = await git(wt, ["diff", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev", "--no-ext-diff"]);
+  if (!raw.ok) return refuse("commit_failed", { said: whyLine(raw.err) }, [ASK]);
+  const f = raw.out.split("\0");
+  const staged: { was: string; mode: string; sha: string; path: string }[] = [];
+  for (let i = 0; i + 1 < f.length; i += 2) {
+    const [was, mode, , sha] = f[i]!.replace(/^:/, "").split(" ");
+    staged.push({ was: was!, mode: mode!, sha: sha!, path: f[i + 1]! });
+  }
+  const made = staged.filter((x) => x.was === "000000");
+  const modules = made.some((x) => x.mode === "160000") ? (await git(wt, ["config", "--blob", ":.gitmodules", "--get-regexp", "^submodule\\..*\\.path$"])).out.split("\n").map((l) => l.slice(l.indexOf(" ") + 1)) : [];
+  const links = made.filter((x) => x.mode === "160000" && !modules.includes(x.path)).map((x) => x.path);
+  if (links.length) return nested(links);
+  const keys = made.filter((x) => keyFile(x.path)).map((x) => x.path);
+  if (keys.length && !o.without) return refuse("key_files", { files: keys }, [AGAIN(o.action, "without"), ASK, SEE]);
+  const out = new Set(keys);
+  const large: string[] = [];
+  for (const x of staged) {
+    if (out.has(x.path) || !x.mode.startsWith("100") || (statSync(join(wt, x.path), { throwIfNoEntry: false })?.size ?? 0) <= FILE_MAX) continue;
+    // What goes in is the blob: a file kept elsewhere (LFS) is a small one.
+    if (Number((await git(wt, ["cat-file", "-s", x.sha])).out) > FILE_MAX) large.push(x.path);
+  }
+  if (large.length) return refuse("too_large", { files: large }, [ASK, SEE]);
+  if (keys.length) {
+    const r = await git(wt, ["--literal-pathspecs", "reset", "-q", "--", ...keys]);
+    if (!r.ok) return refuse("commit_failed", { said: whyLine(r.err) }, [ASK]);
+  }
+  if ((await git(wt, ["diff", "--cached", "--quiet"])).ok) return "nothing"; // only what stays out was left
   const commit = (id: string[]) => git(wt, [...id, "commit", "-q", "-m", o.title.replace(/\s+/g, " ").trim().slice(0, 200) || p.branch!]);
   let done = await commit([]);
   if (!done.ok && /tell me who you are|empty ident|auto-detect email/i.test(done.err) && o.gh) {
     const id = await ghIdentity(o.gh, wt);
     if (id.length) done = await commit(id);
   }
-  return done.ok ? undefined : refuse("commit_failed", { said: whyLine(`${done.err}\n${done.out}`) }, [ASK]);
+  if (done.ok) return "committed";
+  const said = whyLine(`${done.err}\n${done.out}`);
+  return said ? refuse("commit_failed", { said }, [ASK]) : refuse("hook_silent", undefined, [ASK]);
 }
 
 /** What a merge would make, worked out without touching any checkout (git 2.38); undefined: this git can't say. */
@@ -162,19 +241,57 @@ async function mergeAhead(repo: string, base: string, branch: string): Promise<{
   return r.ok ? { tree: tree! } : { conflicts: files.filter(Boolean) };
 }
 
-/** The checkout that has `branch` out now (the repository's own, or one of its other worktrees). */
-async function checkoutOf(repo: string, branch: string): Promise<string | undefined> {
+/**
+ * Where `branch` is in use: the checkout that has it out now, the repository's own or one of its
+ * other worktrees; `busy`: one halfway through rebasing or bisecting it, where git shows no branch.
+ */
+async function checkoutOf(repo: string, branch: string): Promise<{ at?: string; busy?: string }> {
   const list = await git(repo, ["worktree", "list", "--porcelain"]);
-  for (const block of list.out.split("\n\n")) if (block.split("\n").includes(`branch refs/heads/${branch}`)) return /^worktree (.+)$/m.exec(block)?.[1];
-  return undefined;
+  const all = list.out.split("\n\n").map((b) => ({ path: /^worktree (.+)$/m.exec(b)?.[1], on: b.split("\n").includes(`branch refs/heads/${branch}`) })).filter((w) => w.path);
+  for (const w of all) {
+    if (!existsSync(w.path!)) continue;
+    const files = await git(w.path!, ["rev-parse", "--path-format=absolute", ...["rebase-merge/head-name", "rebase-apply/head-name", "BISECT_START"].flatMap((f) => ["--git-path", f])]);
+    for (const f of files.ok ? files.out.split("\n") : []) {
+      if (!existsSync(f)) continue;
+      const name = readFileSync(f, "utf8").trim().replace(/^refs\/heads\//, "");
+      if (name === branch) return { busy: w.path! };
+    }
+  }
+  const at = all.find((w) => w.on)?.path;
+  return at ? { at } : {};
 }
+
+/** D1159: a merge on the person's tap. */
+export interface MergeOptions {
+  /** What is uncommitted goes in under this title. */
+  commit?: string;
+  /** New files that look like keys stay out. */
+  without?: boolean;
+  /** The other tasks in the middle of a turn on this computer, and where each works. */
+  others?: { cwd: string; title: string }[];
+}
+
+/** The same folder, whatever way each path is written. */
+const sameFolder = (a: string, b: string) => {
+  const real = (x: string) => {
+    try {
+      return realpathSync(expandHome(x));
+    } catch {
+      return resolve(expandHome(x));
+    }
+  };
+  return real(a) === real(b);
+};
+
+/** How often a merge is worked out again because the base moved under it. */
+const PLANS = 3;
 
 /**
  * Merge the task branch into its base branch in the user's own repository. The base merges where it
  * is checked out, with the person's unrelated edits left as they are; checked out nowhere, it moves
  * on its own and the branch they are on is untouched (D1159).
  */
-export async function mergeTaskBranch(place: Place): Promise<ActionResult> {
+export async function mergeTaskBranch(place: Place, o: { gh?: string } & MergeOptions = {}): Promise<ActionResult> {
   const p = repoOf(place);
   if (!p) return refuse("no_branch");
   const base = p.baseBranch;
@@ -182,45 +299,86 @@ export async function mergeTaskBranch(place: Place): Promise<ActionResult> {
   if (!base) return refuse("no_base", { branch });
   const head = await git(p.repoPath, ["rev-parse", "--abbrev-ref", "HEAD"]);
   if (!head.ok) return refuse("checkout_gone", { path: p.repoPath });
-  // What git tracks and the task left uncommitted goes in; new files it never added stay in its copy, as before.
+  const used = async () => {
+    const c = await checkoutOf(p.repoPath, base);
+    if (c.busy) return { no: refuse("base_busy", { base, path: c.busy }, [AGAIN("merge")]) };
+    if (c.at && !existsSync(c.at)) return { no: refuse("checkout_gone", { path: c.at }) };
+    const task = c.at && o.others?.find((x) => sameFolder(x.cwd, c.at!));
+    if (task) return { no: refuse("checkout_in_use", { base, task: task.title }, [AGAIN("merge")]) };
+    return { at: c.at };
+  };
+  // Said before anything is committed.
+  const first = await used();
+  if (first.no) return first.no;
   if (existsSync(p.worktree!)) {
-    const no = await commitRest(p, { title: `Changes left on ${branch}` });
+    const no = (await copyStands(p)) ?? (await commitRest(p, { title: o.commit ?? `Changes left on ${branch}`, action: "merge", ...(o.without ? { without: true } : {}), ...(o.gh ? { gh: o.gh } : {}) }));
     if (no) return no;
   }
-  const ahead = await git(p.repoPath, ["rev-list", "--count", `${base}..${branch}`]);
-  if (ahead.ok && ahead.out === "0") return refuse("nothing_new", { branch, base }, [SEE]);
-  const plan = await mergeAhead(p.repoPath, base, branch);
-  if (plan && "conflicts" in plan) return plan.conflicts.length ? refuse("conflict", { branch, base, files: plan.conflicts }, [ASK, SEE]) : refuse("conflict_any", { branch, base }, [ASK, SEE]);
-  const at = head.out === base ? p.repoPath : await checkoutOf(p.repoPath, base);
-  if (!at) return mergeUnseen(p.repoPath, base, branch, head.out, plan?.tree);
+  for (let n = 1; n <= PLANS; n++) {
+    // One pair of commits for everything below: what is worked out, its parents, and where the base moves from.
+    const [was, theirs] = await Promise.all([base, branch].map((b) => git(p.repoPath, ["rev-parse", "--verify", "--quiet", `refs/heads/${b}^{commit}`])));
+    if (!theirs!.ok) return refuse("no_branch");
+    if (!was!.ok) return refuse("no_base", { branch });
+    const pair = { base: was!.out, branch: theirs!.out };
+    const ahead = await git(p.repoPath, ["rev-list", "--count", `${pair.base}..${pair.branch}`]);
+    if (ahead.ok && ahead.out === "0") return refuse("nothing_new", { branch, base }, [SEE]);
+    const plan = await mergeAhead(p.repoPath, pair.base, pair.branch);
+    if (plan && "conflicts" in plan) return plan.conflicts.length ? refuse("conflict", { branch, base, files: plan.conflicts }, [ASK, SEE]) : refuse("conflict_any", { branch, base }, [ASK, SEE]);
+    const { at, no } = await used();
+    if (no) return no;
+    if (at) return mergeIn(at, { base, branch, sha: pair.branch, planned: !!plan });
+    const r = await mergeUnseen(p.repoPath, { base, branch, on: head.out, tree: plan?.tree, was: pair.base, theirs: pair.branch }, async () => {
+      const c = await checkoutOf(p.repoPath, base);
+      return !c.at && !c.busy;
+    });
+    if (r !== "moved") return r;
+  }
+  return refuse("base_moving", { base }, [AGAIN("merge")]);
+}
+
+/** The base is checked out at `at`: git merges it there. */
+async function mergeIn(at: string, m: { base: string; branch: string; sha: string; planned: boolean }): Promise<ActionResult> {
+  const { base, branch } = m;
   // A merge of the person's own, halfway: never aborted by ours.
-  if ((await copyGuards(at, base)).busy) return refuse("git_busy", undefined, [AGAIN("merge")]);
+  const g = await copyGuards(at, base);
+  if (g.locked) return refuse("index_locked", { path: at }, [AGAIN("merge")]);
+  if (g.busy) return refuse("git_busy", undefined, [AGAIN("merge")]);
   // Known to be clean, git itself keeps edits the merge doesn't touch and refuses the rest; not known, a conflict over edits couldn't be undone.
-  if (!plan && (await git(at, ["status", "--porcelain", "--untracked-files=no"])).out) return refuse("checkout_dirty_any", { base }, [AGAIN("merge")]);
-  const merged = await git(at, ["merge", "--no-ff", "--no-edit", branch]);
+  if (!m.planned && (await git(at, ["status", "--porcelain", "--untracked-files=no"])).out) return refuse("checkout_dirty_any", { base }, [AGAIN("merge")]);
+  // Never an autostash, whatever their git is set to: putting it back can leave their edits in conflict.
+  const merged = await git(at, ["merge", "--no-ff", "--no-edit", "--no-autostash", "-m", `Merge branch '${branch}' into ${base}`, m.sha]);
   if (!merged.ok) {
-    // Only a merge that started (conflicts) leaves something to abort; git refuses the others
-    // before touching anything.
+    // Only a merge that started leaves something to abort; git refuses the others before touching anything.
     const started = (await git(at, ["rev-parse", "-q", "--verify", "MERGE_HEAD"])).ok;
+    const conflicted = started && !!(await git(at, ["ls-files", "-u"])).out;
     if (started) await git(at, ["merge", "--abort"]);
-    return mergeRefusal(merged.out + "\n" + merged.err, branch, base, started);
+    const out = `${merged.err}\n${merged.out}`;
+    // Started with no conflict: a hook of the repository's own said no.
+    if (started && !conflicted) {
+      const said = whyLine(out.split("\n").filter((l) => !/^(Automatic merge went well|Not committing merge|Auto-merging )/.test(l)).join("\n"));
+      return said ? refuse("hook_refused", { said, base }, [ASK, AGAIN("merge")]) : refuse("hook_silent", undefined, [AGAIN("merge")]);
+    }
+    return mergeRefusal(out, branch, base, started);
   }
   const ref = (await git(at, ["rev-parse", "HEAD"])).out;
   return { ok: true, message: `Merged ${branch} into ${base}.`, ref };
 }
 
-/** The base is checked out nowhere: the merge commit is made and the base moved to it, from where it was seen. */
-async function mergeUnseen(repo: string, base: string, branch: string, on: string, tree: string | undefined): Promise<ActionResult> {
-  const elsewhere = () => refuse("wrong_branch", { on, base }, [AGAIN("merge")]);
-  const [was, theirs, ...hooks] = await Promise.all([git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${base}`]), git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]), ...["pre-merge-commit", "commit-msg"].map((h) => git(repo, ["rev-parse", "--path-format=absolute", "--git-path", `hooks/${h}`]))]);
+/** The base is checked out nowhere: the merge commit is made and the base moved to it, from where it was seen; "moved": it isn't there any more. */
+async function mergeUnseen(repo: string, m: { base: string; branch: string; on: string; tree?: string; was: string; theirs: string }, free: () => Promise<boolean>): Promise<ActionResult | "moved"> {
+  const { base, branch } = m;
+  const hooks = await Promise.all(["pre-merge-commit", "commit-msg"].map((h) => git(repo, ["rev-parse", "--path-format=absolute", "--git-path", `hooks/${h}`])));
   // A hook of theirs that watches merges is never gone around.
-  if (!tree || !was.ok || !theirs.ok || hooks.some((h) => !h.ok || existsSync(h.out))) return elsewhere();
+  if (!m.tree || hooks.some((h) => !h.ok || existsSync(h.out))) return refuse("wrong_branch", { on: m.on, base }, [AGAIN("merge")]);
   const sign = (await git(repo, ["config", "--bool", "commit.gpgsign"])).out === "true" ? ["-S"] : [];
-  const made = await git(repo, ["commit-tree", ...sign, tree, "-p", was.out, "-p", theirs.out, "-m", `Merge branch '${branch}' into ${base}`]);
+  const made = await git(repo, ["commit-tree", ...sign, m.tree, "-p", m.was, "-p", m.theirs, "-m", `Merge branch '${branch}' into ${base}`]);
   if (!made.ok) return refuse("failed", { said: whyLine(made.err) }, [AGAIN("merge")]);
-  const moved = await git(repo, ["update-ref", "-m", `merge ${branch}`, `refs/heads/${base}`, made.out, was.out]);
-  if (!moved.ok) return refuse("failed", { said: whyLine(moved.err) }, [AGAIN("merge")]);
-  return { ok: true, message: `Merged ${branch} into ${base}.`, ref: made.out };
+  // Checked out (or being rebased) since: its files would no longer be what the branch says.
+  if (!(await free())) return "moved";
+  const moved = await git(repo, ["update-ref", "-m", `merge ${branch}`, `refs/heads/${base}`, made.out, m.was]);
+  if (moved.ok) return { ok: true, message: `Merged ${branch} into ${base}.`, ref: made.out };
+  const now = await git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${base}`]);
+  return now.out !== m.was ? "moved" : refuse("failed", { said: whyLine(moved.err) }, [AGAIN("merge")]);
 }
 
 async function run(cmd: string[], cwd: string): Promise<{ ok: boolean; out: string; err: string }> {
@@ -314,17 +472,20 @@ const BEHIND = /non-fast-forward|fetch first|tip of your current branch is behin
 
 /** Pushes the branch. `join`: commits only GitHub has are merged in first, never written over. */
 async function pushBranch(p: RepoPlace, remote: string, join: boolean): Promise<ReturnType<typeof refuse> | undefined> {
-  const wt = p.worktree!;
+  // A copy tidied away left its branch in the repository.
+  const wt = existsSync(p.worktree!) ? p.worktree! : p.repoPath;
   const push = () => git(wt, ["push", "-u", "origin", p.branch!]);
   // Never --force: a push the remote refuses stays refused, and the message says why.
   let pushed = await push();
   if (!pushed.ok && join && BEHIND.test(pushed.err)) {
-    const g = await copyGuards(wt, p.branch!);
-    if (g.busy) return refuse("git_busy", undefined, [ASK]);
-    if (g.otherBranch) return refuse("other_branch", { branch: p.branch!, on: g.otherBranch }, [ASK]);
+    if (!existsSync(p.worktree!)) return refuse("push_conflict", { branch: p.branch! });
     const got = await git(wt, ["fetch", "origin", `refs/heads/${p.branch}`]);
     if (!got.ok) return pushRefusal(got.err, remote);
-    const joined = await git(wt, ["merge", "--no-edit", "FETCH_HEAD"]);
+    // Commits this branch had and was rewritten without stay gone: joined, they would come back.
+    const [theirs, had] = await Promise.all([git(wt, ["rev-list", "HEAD..FETCH_HEAD"]), git(wt, ["reflog", "show", "--format=%H", `refs/heads/${p.branch}`])]);
+    const once = new Set(had.out.split("\n"));
+    if (!theirs.ok || !had.ok || theirs.out.split("\n").some((c) => c && once.has(c))) return refuse("push_conflict", { branch: p.branch! }, [ASK]);
+    const joined = await git(wt, ["merge", "--no-edit", "--no-autostash", "FETCH_HEAD"]);
     if (!joined.ok) {
       if ((await git(wt, ["rev-parse", "-q", "--verify", "MERGE_HEAD"])).ok) await git(wt, ["merge", "--abort"]);
       return refuse("push_conflict", { branch: p.branch! }, [ASK]);
@@ -358,8 +519,15 @@ export async function openDraftPr(place: Place, opts: { gh?: string } & PrOption
   const head = await git(p.repoPath, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
   const defaultBranch = head.ok ? head.out.trim().replace(/^origin\//, "") : undefined;
   if (p.branch === p.baseBranch || (defaultBranch && p.branch === defaultBranch)) return refuse("own_branch", { branch: p.branch! });
-  if (opts.commit !== undefined) {
-    const no = await commitRest(p, { title: opts.commit, fresh: opts.without ? "no_keys" : "all", gh });
+  const wt = existsSync(p.worktree!) ? p.worktree! : p.repoPath;
+  if (wt === p.worktree) {
+    const no = await copyStands(p);
+    if (no) return no;
+  }
+  if (wt !== p.worktree) {
+    // Tidied away: only what is committed on its branch is left.
+  } else if (opts.commit !== undefined) {
+    const no = await commitRest(p, { title: opts.commit, action: "open_pr", ...(opts.without ? { without: true } : {}), gh });
     if (no) return no;
   } else {
     const pending = await git(p.worktree!, ["status", "--porcelain", "--untracked-files=no"]);
@@ -372,11 +540,11 @@ export async function openDraftPr(place: Place, opts: { gh?: string } & PrOption
   const title = opts.title?.trim().slice(0, 200);
   const args = [gh, "pr", "create", ...(opts.ready ? [] : ["--draft"]), ...(title ? ["--title", title, "--body", opts.body?.trim().slice(0, 8000) || title] : ["--fill"]), "--head", p.branch!]; // else title/body from the commits
   if (base) args.push("--base", base);
-  const pr = await run(args, p.worktree!);
+  const pr = await run(args, wt);
   // Only a PR link read back from GitHub says a PR is there: never the branch, never gh's other words.
   if (!pr.ok) {
     // One PR a head: the one already open for this branch is the PR asked for.
-    const open = /already exists/i.test(pr.err) ? (prUrlOf(pr.err) ?? prUrlOf((await run([gh, "pr", "view", p.branch!, "--json", "url", "--jq", ".url"], p.worktree!)).out)) : undefined;
+    const open = /already exists/i.test(pr.err) ? (prUrlOf(pr.err) ?? prUrlOf((await run([gh, "pr", "view", p.branch!, "--json", "url", "--jq", ".url"], wt)).out)) : undefined;
     if (open) return { ok: true, message: `Pushed ${p.branch}; its PR is open already.`, ref: open };
     if (/draft pull requests are not supported/i.test(pr.err)) return refuse("no_drafts", { branch: p.branch! }, [AGAIN("open_pr", "not_draft")]);
     if (base && /base ref must be a branch|base sha can't be blank/i.test(pr.err)) return refuse("base_missing", { branch: p.branch!, base });
@@ -578,13 +746,13 @@ export async function copyFacts(place: Place, dataDir: string): Promise<CopyFact
  * (status never reports their changes; a sparse checkout's own marks don't count), and
  * repositories inside ignored folders (removal deletes ignored files without asking).
  */
-export async function copyGuards(wt: string, branch: string): Promise<{ busy?: string; otherBranch?: string; hidden: number }> {
+export async function copyGuards(wt: string, branch: string): Promise<{ busy?: string; /** busy, because git couldn't read it at all. */ unread?: true; /** busy, because another git holds the index. */ locked?: true; otherBranch?: string; /** HEAD is on no branch. */ detached?: true; hidden: number }> {
   const paths = await git(wt, ["rev-parse", "--git-path", "rebase-merge", "--git-path", "rebase-apply", "--git-path", "MERGE_HEAD", "--git-path", "MERGE_AUTOSTASH", "--git-path", "CHERRY_PICK_HEAD", "--git-path", "REVERT_HEAD", "--git-path", "BISECT_LOG", "--git-path", "index.lock"]);
-  if (!paths.ok) return { busy: "git couldn't read it", hidden: 0 };
+  if (!paths.ok) return { busy: "git couldn't read it", unread: true, hidden: 0 };
   const states = paths.out.split("\n").filter(Boolean).map((s) => resolve(wt, s));
   const lock = states.pop();
   if (states.some((s) => existsSync(s))) return { busy: "a rebase, merge or bisect is halfway there", hidden: 0 };
-  if (lock && existsSync(lock)) return { busy: "its git index is locked", hidden: 0 };
+  if (lock && existsSync(lock)) return { busy: "its git index is locked", locked: true, hidden: 0 };
   const head = await git(wt, ["symbolic-ref", "--quiet", "HEAD"]);
   const on = head.ok ? head.out.replace(/^refs\/heads\//, "") : "";
   const otherBranch = on && on !== branch ? on : undefined;
@@ -599,5 +767,5 @@ export async function copyGuards(wt: string, branch: string): Promise<{ busy?: s
       const rel = l.slice(3).replace(/^"|"$/g, "");
       if (rel.endsWith("/") && existsSync(join(wt, rel, ".git"))) hidden++;
     }
-  return { ...(otherBranch ? { otherBranch } : {}), hidden };
+  return { ...(otherBranch ? { otherBranch } : {}), ...(on ? {} : { detached: true as const }), hidden };
 }

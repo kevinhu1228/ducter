@@ -59,7 +59,7 @@ describe("the header is its PR", () => {
       expect(h.prChipWord(prSaid(h.headPrs(t2)!.pr))).toBe(L.t("head.pr.checks.n", 11, 12));
       expect(h.prChipTone("changes")).toBe("bad");
       expect(h.prChipTone("merged")).toBe("done");
-      expect(h.headVerb(A.S.tasks.get("t3")!)).toBe("open_pr");
+      expect(h.headVerb(A.S.tasks.get("t3")!)).not.toBe("open_pr"); // D1159: it stands once, by the result
     });
 
   test("the header chip and the row name the same first PR (one rule: ready, else newest open, else latest)", async () => {
@@ -87,10 +87,10 @@ describe("the header is its PR", () => {
     expect(src("views.tsx")).toContain("<TaskHeadActs task={task} />");
     expect(src("task-menu.tsx")).toMatch(/tv\.next\.to/);
     expect(css).toContain(".top .info-btn.pr-chip");
-    // The verbs are the existing paths only: GitHub's own page, open_pr, the workbench's Changes.
+    // The verbs are the existing paths only: the PR's merge, the workbench's Changes. Open draft PR stands by the result (D1159).
     const head = src("task-head.tsx");
     expect(head).not.toMatch(/taskAction\([^)]*"merge"\)/);
-    expect(head).toContain('A.taskAction(task.id, "open_pr")');
+    expect(head).not.toContain('"open_pr"');
     expect(head).toContain('openBenchAt(task, "changes")');
   });
 });

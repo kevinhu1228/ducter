@@ -13,8 +13,11 @@ exactly what it will and won't do. This page lists it.
 
 - **It never merges your code by itself.** A finished coding task offers **Merge into main** or
   **Open draft PR**, and **Merge PR** once it has a pull request. Nothing lands in your main branch until
-  you choose; **Merge when it's ready** merges only the commit you chose it for, and only once GitHub's own
-  rules allow it. It never force-pushes. A task may push its own
+  you choose; **Merge PR** and **Merge when it's ready** merge only the commit you saw, into the branch you
+  saw, and only once GitHub's own rules allow it. Ducter does that waiting itself, while it is running, and
+  never turns on GitHub's auto-merge; **Stop waiting** works even when GitHub can't be reached. It never
+  force-pushes, and new files that look like keys stop a merge or a pull request until you say to leave
+  them out. A task may push its own
   branch or open a pull request itself when the work calls for it; when it does, the result
   says so under **Sent out**. A task that started from something that isn't your own words (an
   email, a web page, a forwarded message, other people's messages in a chat, another agent's

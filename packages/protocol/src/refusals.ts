@@ -14,7 +14,8 @@ export type ActHow = (typeof MERGE_HOWS)[number] | (typeof OPEN_PR_HOWS)[number]
 
 /**
  * One way on, an action the client already has or the server does on one tap:
- *   act      the same task_action again (`action`), with `how` when it goes on differently;
+ *   act      the same task_action again (`action`), with `how` when it goes on differently, and for a
+ *            merge_pr the commit and base (`head`, `base`) this sentence is about: the tap covers those;
  *   ask      the words for this code (refusalAsk) sent to the task, as the person's;
  *   sign_in  the GitHub sign-in of `device` (absent: the home);
  *   open     `url` on GitHub;
@@ -26,6 +27,8 @@ export interface RefusalWay {
   do: "act" | "ask" | "sign_in" | "open" | "changes" | "update";
   action?: "merge" | "open_pr" | "merge_pr" | "undrop";
   how?: ActHow;
+  head?: string;
+  base?: string;
   device?: string;
   url?: string;
 }
@@ -55,7 +58,11 @@ const zh = {
   no_base: "不知道 {branch} 该合进哪个分支。",
   own_branch: "{branch} 是仓库自己的分支，不是这个任务的。什么都没推。",
   other_branch: "它的工作副本现在在 {on} 上，不在 {branch} 上。",
+  detached: "它的工作副本不在 {branch} 上，停在单独一个提交上。什么都没推。",
   git_busy: "那里有一次合并或变基做到一半。什么都没动。",
+  base_busy: "{path} 里正在变基 {base}。等那边做完再试。",
+  index_locked: "{path} 正被另一个 git 占着。等它做完再试。",
+  checkout_in_use: "「{task}」正在你的 {base} 那个目录里干活。等它停下来再合。",
   checkout_gone: "{path} 已经不是一个 git 仓库了。",
   wrong_branch: "你的仓库现在在 {on} 上，不在 {base} 上。切到 {base} 再试。",
   checkout_dirty: "你的 {base} 上有没提交的改动，会被这次合并盖掉：{files}。先提交或收起来。你的文件原样没动。",
@@ -65,8 +72,14 @@ const zh = {
   conflict: "{branch} 和 {base} 改了同样的地方，合不上：{files}。{base} 原样没动。",
   conflict_any: "{branch} 和 {base} 改了同样的地方，合不上。{base} 原样没动。",
   uncommitted: "它在 {branch} 上还有没提交的改动。",
+  unmerged: "有文件的冲突还没解决：{files}。什么都没提交。",
   commit_failed: "没提交的改动提交不了：{said}",
+  hook_refused: "仓库的钩子没放行：{said}。{base} 原样没动。",
+  hook_silent: "仓库的钩子没放行，也没说原因。什么都没提交。",
   key_files: "新文件里有像密钥的：{files}。什么都没提交，也没推。",
+  too_large: "有文件超过 100 MB，GitHub 不收：{files}。什么都没提交，也没推。",
+  nested_repo: "{files} 自己是一个 git 仓库，提交进去只剩一个空链接。什么都没提交，也没推。",
+  base_moving: "{base} 一直在变，这次没合。",
   // GitHub, before there is a PR
   no_remote: "这个仓库没有能推送的远端。",
   gh_missing: "{device} 上还没有 GitHub 命令行工具。",
@@ -74,7 +87,7 @@ const zh = {
   gh_signed_out: "{device} 还没登录 GitHub。",
   gh_signed_out_here: "Ducter 所在的电脑还没登录 GitHub。",
   github_unreachable: "这会儿连不上 GitHub。",
-  push_conflict: "GitHub 上的 {branch} 有别的提交，和这里的改了同样的地方。什么都没推。",
+  push_conflict: "GitHub 上的 {branch} 和这里的接不上：有这里没有的提交。什么都没推。",
   push_denied: "这个 GitHub 账号不能往 {repo} 推送。",
   push_rejected: "GitHub 没收这次推送：{said}",
   base_missing: "GitHub 上没有 {base} 这个分支。{branch} 已经推上去了。",
@@ -93,7 +106,12 @@ const zh = {
   pr_failing: "{pr} 有检查没过：{checks}。",
   pr_blocked: "{repo} 的规则还不让合并 {pr}。",
   pr_denied: "这个 GitHub 账号不能在 {repo} 里合并。",
-  pr_moved: "你点了以后 {pr} 又有新提交，所以没合。看过再点一次。",
+  pr_moved: "{pr} 在 GitHub 上变了：现在是提交 {head}，合进 {base}。和你看到的不一样，所以没合。",
+  pr_unseen: "{pr} 现在是提交 {head}，合进 {base}。还没合，你确认一下。",
+  pr_unread_after: "GitHub 收下了 {pr} 的合并，但结果没读回来。到 GitHub 上看一眼。",
+  pr_lost: "和 {device} 的连接断了，{pr} 合没合成还不知道。到 GitHub 上看一眼。",
+  pr_unqueued: "{pr} 没合并就出了合并队列，不再等了。",
+  pr_in_queue: "Ducter 不等了，但 {pr} 还在 GitHub 的合并队列里，没能拿出来。到 GitHub 上拿出来。",
   pr_waited: "等了 {days} 天，{pr} 还是合不了，不再等了。",
   pr_unsure: "GitHub 还没算出 {pr} 能不能合。",
   pr_failed: "没合成 {pr}：{said}",
@@ -114,7 +132,11 @@ const en: Record<RefusalCode, string> = {
   no_base: "I don't know which branch {branch} should go into.",
   own_branch: "{branch} is the repository's own branch, not this task's: nothing was pushed.",
   other_branch: "Its working copy is on {on} now, not {branch}.",
+  detached: "Its working copy isn't on {branch}, it's on a commit by itself. Nothing was pushed.",
   git_busy: "A merge or rebase is halfway there. Nothing changed.",
+  base_busy: "{base} is being rebased in {path}. Try again when that's done.",
+  index_locked: "Another git is using {path}. Try again when it's done.",
+  checkout_in_use: "“{task}” is working in your checkout of {base}. Merge when it stops.",
   checkout_gone: "{path} is not a git checkout any more.",
   wrong_branch: "Your checkout is on {on}, not {base}. Switch to {base} and try again.",
   checkout_dirty: "Your checkout of {base} has uncommitted changes the merge would overwrite: {files}. Commit or stash them first. Your files are as they were.",
@@ -124,8 +146,14 @@ const en: Record<RefusalCode, string> = {
   conflict: "{branch} doesn't merge cleanly into {base}, both changed the same lines: {files}. {base} is as it was.",
   conflict_any: "{branch} doesn't merge cleanly into {base}: both changed the same lines. {base} is as it was.",
   uncommitted: "The task still has uncommitted changes on {branch}. Ask it to commit first.",
+  unmerged: "Some files still have conflicts to resolve: {files}. Nothing was committed.",
   commit_failed: "The uncommitted changes couldn't be committed: {said}",
+  hook_refused: "The repository's own hook said no: {said}. {base} is as it was.",
+  hook_silent: "The repository's own hook said no and gave no reason. Nothing was committed.",
   key_files: "Some new files look like keys: {files}. Nothing was committed or pushed.",
+  too_large: "Some files are over 100 MB, which GitHub doesn't take: {files}. Nothing was committed or pushed.",
+  nested_repo: "{files} is a git repository of its own, and only an empty link to it would go in. Nothing was committed or pushed.",
+  base_moving: "{base} kept changing, so this wasn't merged.",
   // An older client finds "no remote" by these words.
   no_remote: "This repo has no origin remote to push to.",
   gh_missing: "{device} doesn't have the GitHub command line yet.",
@@ -133,7 +161,7 @@ const en: Record<RefusalCode, string> = {
   gh_signed_out: "{device} isn't signed in to GitHub.",
   gh_signed_out_here: "The computer Ducter runs on isn't signed in to GitHub.",
   github_unreachable: "GitHub can't be reached right now.",
-  push_conflict: "{branch} on GitHub has other commits that changed the same lines. Nothing was pushed.",
+  push_conflict: "{branch} on GitHub doesn't fit with the one here: it has commits this one doesn't. Nothing was pushed.",
   push_denied: "This GitHub account can't push to {repo}.",
   push_rejected: "GitHub didn't take the push: {said}",
   base_missing: "GitHub has no branch {base}. {branch} is pushed.",
@@ -151,7 +179,12 @@ const en: Record<RefusalCode, string> = {
   pr_failing: "Checks failed on {pr}: {checks}.",
   pr_blocked: "The rules of {repo} don't let {pr} merge yet.",
   pr_denied: "This GitHub account can't merge in {repo}.",
-  pr_moved: "{pr} got a new commit after your tap, so it wasn't merged. Look at it and tap again.",
+  pr_moved: "{pr} changed on GitHub: it's at {head} now, going into {base}. That isn't what you saw, so it wasn't merged.",
+  pr_unseen: "{pr} is at {head} now, going into {base}. It isn't merged yet: say if that's right.",
+  pr_unread_after: "GitHub took the merge of {pr}, but Ducter couldn't read it back. Check it on GitHub.",
+  pr_lost: "The connection to {device} dropped, so whether {pr} merged isn't known yet. Check it on GitHub.",
+  pr_unqueued: "{pr} left the merge queue without merging, so Ducter stopped waiting.",
+  pr_in_queue: "Ducter stopped waiting, but {pr} is still in GitHub's merge queue and couldn't be taken out. Take it out on GitHub.",
   pr_waited: "{pr} still can't merge after {days} days, so Ducter stopped waiting.",
   pr_unsure: "GitHub hasn't worked out whether {pr} can merge yet.",
   pr_failed: "{pr} wasn't merged: {said}",
@@ -161,8 +194,8 @@ export type RefusalCode = keyof typeof zh;
 
 /** A way's label. */
 const WAY = {
-  zh: { again: "再试一次", when_ready: "能合并时就合并", ready: "标为可评审并合并", stop: "不等了", without: "不带这些文件", not_draft: "开成普通 PR", undrop: "放回来", ask: "让它处理", sign_in: "登录 GitHub", open: "到 GitHub 看", changes: "看改动", update: "更新那边的 Ducter" },
-  en: { again: "Try again", when_ready: "Merge when it's ready", ready: "Mark ready and merge", stop: "Stop waiting", without: "Leave them out", not_draft: "Open an ordinary PR", undrop: "Put it back", ask: "Ask the task to fix it", sign_in: "Sign in to GitHub", open: "See it on GitHub", changes: "See changes", update: "Update Ducter there" },
+  zh: { again: "再试一次", merge_this: "合并这个提交", when_ready: "能合并时就合并", ready: "标为可评审并合并", stop: "不等了", without: "不带这些文件", not_draft: "开成普通 PR", undrop: "放回来", ask: "让它处理", sign_in: "登录 GitHub", open: "到 GitHub 看", changes: "看改动", update: "更新那边的 Ducter" },
+  en: { again: "Try again", merge_this: "Merge this commit", when_ready: "Merge when it's ready", ready: "Mark ready and merge", stop: "Stop waiting", without: "Leave them out", not_draft: "Open an ordinary PR", undrop: "Put it back", ask: "Ask the task to fix it", sign_in: "Sign in to GitHub", open: "See it on GitHub", changes: "See changes", update: "Update Ducter there" },
 };
 
 /** What `ask` says to the task: the person's words, so they name the thing and the end wanted. */
@@ -171,11 +204,15 @@ const ASK: Record<"zh" | "en", Partial<Record<RefusalCode | "move_diverged", str
     conflict: "{branch} 和 {base} 有冲突。把 {base} 合进来，解决冲突，跑一遍测试，再提交。",
     conflict_any: "{branch} 和 {base} 有冲突。把 {base} 合进来，解决冲突，跑一遍测试，再提交。",
     other_branch: "工作副本现在在 {on} 上。把该留的改动提交到 {branch}，再切回 {branch}。",
+    detached: "工作副本不在 {branch} 上，停在单独一个提交上。把该留的提交放到 {branch} 上，再切回 {branch}。",
+    unmerged: "这些文件的冲突还没解决：{files}。解决好，跑一遍测试，再提交。",
+    too_large: "这些文件超过 100 MB，GitHub 不收：{files}。不该进仓库的加进 .gitignore，其余的提交。",
+    nested_repo: "{files} 自己是一个 git 仓库。该忽略就加进 .gitignore，该留下就把它的文件直接放进来，再提交。",
     git_busy: "工作副本里有一次合并或变基做到一半。把它做完或退回去，再提交。",
     uncommitted: "把没提交的改动提交到 {branch}。",
     commit_failed: "没提交的改动提交不了：{said}。修好，再提交。",
     key_files: "这些新文件像密钥：{files}。别提交密钥，该忽略的加进 .gitignore，其余的提交。",
-    push_conflict: "GitHub 上的 {branch} 有别的提交。把它们合进来，解决冲突，再提交，不要强推。",
+    push_conflict: "GitHub 上的 {branch} 有这里没有的提交。是别人的就合进来，解决冲突再提交；是你自己改写之前的旧提交，就别带回来，先告诉我。不要强推。",
     push_rejected: "GitHub 没收这次推送：{said}。看看怎么改，再提交，不要强推。",
     pr_conflict: "{pr} 和 {base} 有冲突。把 {base} 合进来，解决冲突，跑一遍测试，再提交。",
     pr_changes: "{pr} 上有人要求修改。逐条处理，改完说一声。",
@@ -186,11 +223,15 @@ const ASK: Record<"zh" | "en", Partial<Record<RefusalCode | "move_diverged", str
     conflict: "{branch} conflicts with {base}. Merge {base} in, resolve the conflicts, run the tests, then commit.",
     conflict_any: "{branch} conflicts with {base}. Merge {base} in, resolve the conflicts, run the tests, then commit.",
     other_branch: "Your working copy is on {on}. Commit what should stay to {branch}, then switch back to {branch}.",
+    detached: "Your working copy is on a commit by itself, not on {branch}. Put the commits that should stay on {branch}, then switch back to {branch}.",
+    unmerged: "These files still have conflicts: {files}. Resolve them, run the tests, then commit.",
+    too_large: "These files are over 100 MB, which GitHub doesn't take: {files}. Put what doesn't belong in the repository in .gitignore and commit the rest.",
+    nested_repo: "{files} is a git repository of its own. Put it in .gitignore, or bring its files in directly, then commit.",
     git_busy: "A merge or rebase is halfway there in your working copy. Finish it or undo it, then commit.",
     uncommitted: "Commit what is left uncommitted on {branch}.",
     commit_failed: "The uncommitted changes couldn't be committed: {said}. Fix that, then commit.",
     key_files: "These new files look like keys: {files}. Don't commit keys; ignore what belongs in .gitignore and commit the rest.",
-    push_conflict: "{branch} on GitHub has other commits. Merge them in, resolve the conflicts and commit. Don't force-push.",
+    push_conflict: "{branch} on GitHub has commits this one doesn't. If they are someone else's, merge them in, resolve the conflicts and commit. If they are your own from before you rewrote the branch, don't bring them back: tell me first. Don't force-push.",
     push_rejected: "GitHub didn't take the push: {said}. Work out what to change, then commit. Don't force-push.",
     pr_conflict: "{pr} conflicts with {base}. Merge {base} in, resolve the conflicts, run the tests, then commit.",
     pr_changes: "Changes are asked for on {pr}. Work through each one and tell me when it's done.",
@@ -238,7 +279,7 @@ export function waysOf(r: Refusal, lang: LangTag): { way: RefusalWay; label: str
   return (r.ways ?? []).flatMap((way) => {
     if (way.do === "ask" && !refusalAsk(r, lang)) return [];
     if (way.do === "open" && !/^https:\/\//.test(way.url ?? "")) return [];
-    const label = w[way.do === "act" ? (way.action === "undrop" ? "undrop" : (way.how ?? "again")) : way.do];
+    const label = w[way.do === "act" ? (way.action === "undrop" ? "undrop" : (way.how ?? (way.head ? "merge_this" : "again"))) : way.do];
     return label ? [{ way, label }] : [];
   });
 }

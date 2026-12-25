@@ -18,7 +18,8 @@ import { checkEvidence } from "./evidence.ts";
 import { PREVIEW_MAX, preview } from "./normalize.ts";
 import { copiesBack, tidyHere, copiesNote, type CopiesBack } from "./copy-tidy.ts";
 import { tidyScratch } from "./scratch-tidy.ts";
-import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, markPrReady, readPrNow, type PrNow, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type PrOptions } from "./integrate.ts";
+import { refuse } from "@ducter/protocol/src/refusals.ts";
+import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, markPrReady, readPrNow, type PrNow, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type MergeOptions, type PrOptions } from "./integrate.ts";
 import { pushFromClone, type CloneAt } from "./clone-push.ts";
 import { branchRules, nameBranch } from "./branch-name.ts";
 import { DEVICE_BACK, DeviceOfflineError, deviceOf, isOffline, localFolderOps, remoteOps, type PlaceOps } from "./remote.ts";
@@ -149,7 +150,7 @@ export interface RunnerExt extends Runner {
   /** Resume (or start) the session of a finished or dropped task and tell it to carry on. */
   reopen(taskId: string): Promise<{ delivered: Delivery }>;
   undrop(taskId: string): Promise<ActionResult>;
-  merge(taskId: string): Promise<ActionResult>;
+  merge(taskId: string, how?: Pick<MergeOptions, "commit" | "without">): Promise<ActionResult>;
   openPr(taskId: string, pr?: PrOptions): Promise<ActionResult>;
   /** D780: push the task's own branch (never the base, never --force), as Ducter. */
   /** fromClone: the clone even when the task has its own branch (core's other way, D973). */
@@ -320,6 +321,9 @@ interface TaskRt {
   bgSettle?: ReturnType<typeof setTimeout>;
   /** D266: merged while background work ran: archived once it ends. */
   archiveWhenQuiet?: Place;
+  /** D1159: Ducter is committing its work on the person's tap; a turn waits for it (turnWaits). */
+  integrating?: Promise<void>;
+  turnWaits?: boolean;
   // D135: the harness compacted this many times; asked to save before the next one; what the
   // next turn starts with (the save ask, the brief and progress again after a compaction).
   compactions: number;
@@ -647,7 +651,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     },
     provision: (r) => provisionPlace({ ...r, dataDir: r.dataDir ?? core.dataDir }),
     harness,
-    merge: (place) => mergeTaskBranch(place),
+    merge: (place, how) => mergeTaskBranch(place, { gh: opts.gh, ...how }),
     push: (place, o) => pushForMove(place, o),
     carry: carryHost({ dataDir: core.dataDir, sessions: !!harness.nativeSessions, ...(opts.accountHome ? { homeOf: opts.accountHome } : {}) }),
     remoteBranch: (place, branch) => remoteBranchAt(place, branch),
@@ -1019,6 +1023,16 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   /** Returns false when the turn was held for the folder question (askFirst). */
   async function sendTurn(t: TaskRt, text: string, from: From, logged = false, media?: MediaRef[], conversation = false): Promise<boolean> {
     clearTimeout(t.parkTimer);
+    if (t.integrating) {
+      // D1159: its work is being committed on the person's tap: the turn starts when that is done.
+      t.turnWaits = true;
+      await t.integrating;
+      t.turnWaits = false;
+      if (isBusy(t)) {
+        await deliver(t, text, "queue", from, logged, media, undefined, conversation);
+        return true;
+      }
+    }
     if (folderOf(t) && !t.gated) {
       const cant = await keepCopy(t);
       if (cant) {
@@ -2412,7 +2426,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * logged on the task; a follow-up later adds the worktree back from the branch (send).
    */
   async function archiveAfterMerge(t: TaskRt, place: Place) {
-    if (place.kind !== "repo" || t.dropped || isBusy(t) || !["done_claimed", "done"].includes(currentAttention(t))) return;
+    if (place.kind !== "repo" || t.dropped || isBusy(t) || t.turnWaits || !["done_claimed", "done"].includes(currentAttention(t))) return;
     // D266: closing the session would kill what still runs in its background: archived when it ends.
     if (bgLive(t) > 0) {
       if (!t.archiveWhenQuiet) logEvent(t, { role: "system", from: "runner", text: `merged; ${bgLive(t)} background job(s) still running, so the session stays open and the task is archived when they end`, raw: { archive: "waits_background" } });
@@ -3654,10 +3668,21 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   (sweepFirst as { unref?: () => void } | undefined)?.unref?.();
   (sweepTimer as { unref?: () => void } | undefined)?.unref?.();
 
-  async function mergeNow(taskId: string) {
+  /** D1159: `fn` commits what the task left: never in the middle of its turn, and no turn starts until it is done. */
+  async function integrating(t: TaskRt, fn: () => Promise<ActionResult>): Promise<ActionResult> {
+    if (isBusy(t) || t.integrating) return refuse("still_working");
+    const p = fn();
+    const held = (t.integrating = p.then(() => {}, () => {}));
+    void held.then(() => t.integrating === held && (t.integrating = undefined));
+    return p;
+  }
+
+  async function mergeNow(taskId: string, how?: Pick<MergeOptions, "commit" | "without">) {
     const t = get(taskId);
     const card = core.tasks.get(taskId) ?? t.card;
-    const r = await t.ops.merge(card.place);
+    // The person's checkout may be where another task works right now.
+    const others = [...tasks.values()].filter((x) => x !== t && x.spec.cwd && x.ops.device?.id === t.ops.device?.id && isBusy(x)).map((x) => ({ cwd: x.spec.cwd!, title: core.tasks.get(x.id)?.title ?? x.card.title }));
+    const r = await integrating(t, () => t.ops.merge(card.place, { ...how, ...(others.length ? { others } : {}) }));
     if (!r.ok) return r;
     logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "merge", ref: r.ref } });
     await archiveAfterMerge(t, card.place);
@@ -3686,7 +3711,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   async function openPrNow(taskId: string, pr?: PrOptions): Promise<ActionResult> {
     const t = get(taskId);
     const card = core.tasks.get(taskId) ?? t.card;
-    return outside(t, await t.ops.openPr(card.place, pr), pr?.ready ? "pr" : "draft_pr");
+    // The person's tap commits what is left; the task's own ask comes from inside its turn and commits nothing.
+    if (pr?.commit !== undefined && (isBusy(t) || t.integrating)) return refuse("still_working");
+    const go = () => t.ops.openPr(card.place, pr);
+    return outside(t, await (pr?.commit === undefined ? go() : integrating(t, go)), pr?.ready ? "pr" : "draft_pr");
   }
 
   /**
@@ -4416,8 +4444,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       return { ok: true, message: "Back where it was." };
     },
 
-    async merge(taskId) {
-      return critical(taskId, { ok: false, message: criticalHold ?? "" }, () => mergeNow(taskId));
+    async merge(taskId, how) {
+      return critical(taskId, { ok: false, message: criticalHold ?? "" }, () => mergeNow(taskId, how));
     },
 
     async undoFolder(taskId, o = {}) {

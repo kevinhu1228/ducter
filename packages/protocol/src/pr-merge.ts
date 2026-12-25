@@ -2,9 +2,10 @@
 // the home and a worker (runner/src/worker-host.ts): it reads the PR as GitHub has it now, decides
 // the one next step from GitHub's own facts (never from Ducter's last look), and takes it.
 //
-// What it never does: bypass a review, a check or a rule (`--admin`), force anything, or merge a
-// commit the person's tap didn't cover (`--match-head-commit`). GitHub's own auto-merge or merge
-// queue does the waiting when the repository has one; else Ducter looks again (core/src/pr-merges.ts).
+// What it never does: bypass a review, a check or a rule (`--admin`), force anything, turn on GitHub's
+// auto-merge, or merge what the person's tap didn't cover: the tap names the commit and the base they
+// saw, and anything else there now is refused (`pr_moved`). Ducter does the waiting itself
+// (core/src/pr-merges.ts); a merge queue is asked once, when everything is ready, at that commit.
 import { ghRunEnv, loginWhy, realGhRun, type GhRun } from "./git-login.ts";
 import { MERGE_HOWS, refuse, type Refusal, type RefusalWay } from "./refusals.ts";
 
@@ -24,10 +25,12 @@ export interface PrFacts {
   status: string;
   review?: string;
   canUpdate: boolean;
-  canAuto: boolean;
+  /** The base takes merges through a queue only. */
   queue: boolean;
+  /** It is in that queue now. */
   queued: boolean;
-  auto: boolean;
+  /** Reviews asked for and not given yet: people and teams. */
+  awaiting: string[];
   /** The merge commit, once merged. */
   commit?: string;
   permission?: string;
@@ -41,11 +44,26 @@ export interface PrMerged {
   /** The merge commit GitHub has. */
   ref?: string;
   refusal?: Refusal;
-  /** Not merged yet: the commit the tap covers and who waits for it. */
-  waiting?: { head: string; via: "github" | "ducter" };
+  /** Merged already, and not by this tap: somebody else's merge, or another commit's. */
+  elsewhere?: true;
+  /** Not merged yet: the commit and base the tap covers; queued: it is in GitHub's merge queue. */
+  waiting?: { head: string; base: string; queued?: true };
+  /** Stop waiting came first: nothing was asked of GitHub. */
+  stopped?: true;
 }
 
-const QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed autoMergeAllowed viewerDefaultMergeMethod viewerPermission pullRequest(number:$n){id url state isDraft headRefOid baseRefName mergeable mergeStateStatus reviewDecision viewerCanUpdateBranch viewerCanEnableAutoMerge isInMergeQueue isMergeQueueEnabled autoMergeRequest{enabledAt} mergeCommit{oid} commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100){totalCount nodes{__typename ... on CheckRun{name status conclusion startedAt checkSuite{workflowRun{workflow{name}}}} ... on StatusContext{context state createdAt}}}}}}}}}}`;
+/** One try at a merge. head, base: what the person saw; queued: it was put in the merge queue before. */
+export interface MergeAsk {
+  pr: string;
+  how?: MergeHow;
+  head?: string;
+  base?: string;
+  queued?: boolean;
+  /** GitHub took this merge before and it couldn't be read back. */
+  asked?: boolean;
+}
+
+const QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed viewerDefaultMergeMethod viewerPermission pullRequest(number:$n){id url state isDraft headRefOid baseRefName mergeable mergeStateStatus reviewDecision viewerCanUpdateBranch isInMergeQueue isMergeQueueEnabled mergeCommit{oid} reviewRequests(first:20){nodes{requestedReviewer{... on User{login} ... on Bot{login} ... on Mannequin{login} ... on Team{slug}}}} commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100){totalCount nodes{__typename ... on CheckRun{name status conclusion startedAt checkSuite{workflowRun{workflow{name}}}} ... on StatusContext{context state createdAt}}}}}}}}}}`;
 const REF = /^([\w.-]+)\/([\w.-]+)#(\d+)$/;
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"]);
 const MAY_MERGE = new Set(["WRITE", "MAINTAIN", "ADMIN"]);
@@ -115,8 +133,9 @@ export async function readPr(pr: string, gh: GhHere = {}): Promise<{ ok: true; f
       facts: {
         pr, id: p.id, url: p.url, state: p.state, draft: p.isDraft === true, head: p.headRefOid, base: p.baseRefName, mergeable: p.mergeable, status: p.mergeStateStatus,
         ...(p.reviewDecision ? { review: p.reviewDecision } : {}),
-        canUpdate: p.viewerCanUpdateBranch === true, canAuto: repo.autoMergeAllowed === true && p.viewerCanEnableAutoMerge === true,
-        queue: p.isMergeQueueEnabled === true, queued: p.isInMergeQueue === true, auto: !!p.autoMergeRequest,
+        canUpdate: p.viewerCanUpdateBranch === true,
+        queue: p.isMergeQueueEnabled === true, queued: p.isInMergeQueue === true,
+        awaiting: ((p.reviewRequests?.nodes ?? []) as { requestedReviewer?: { login?: string; slug?: string } | null }[]).map((x) => x.requestedReviewer?.login ?? x.requestedReviewer?.slug ?? "?"),
         ...(p.mergeCommit?.oid ? { commit: p.mergeCommit.oid } : {}),
         ...(repo.viewerPermission ? { permission: repo.viewerPermission } : {}),
         method: allowed[usual] ? usual : ((["squash", "merge", "rebase"] as const).find((x) => allowed[x]) ?? "merge"),
@@ -133,10 +152,11 @@ const urlOf = (m: RegExpExecArray) => `https://github.com/${m[1]}/${m[2]}/pull/$
 /** `no`: it can't merge until someone does something; `wait`: it can by itself, later. */
 export type MergeStep = { do: "merged" } | { do: "merge" } | { do: "update" } | { do: "look" } | { do: "wait" | "no"; no: ReturnType<typeof refuse> };
 
-/** The one next step for this PR, from GitHub's facts. Pure. */
-export function mergeStep(f: PrFacts): MergeStep {
+/** The one next step for this PR, from GitHub's facts. Pure. `how` when_ready also waits for the reviews asked for. */
+export function mergeStep(f: PrFacts, how?: MergeHow): MergeStep {
   const open: RefusalWay = { do: "open", url: f.url };
-  const later: RefusalWay = { do: "act", action: "merge_pr", how: "when_ready" };
+  // The next tap covers what this look saw.
+  const later: RefusalWay = { do: "act", action: "merge_pr", how: "when_ready", head: f.head, base: f.base };
   const repo = f.pr.split("#")[0]!;
   const no = (...a: Parameters<typeof refuse>): MergeStep => ({ do: "no", no: refuse(...a) });
   const wait = (...a: Parameters<typeof refuse>): MergeStep => ({ do: "wait", no: refuse(...a) });
@@ -144,13 +164,13 @@ export function mergeStep(f: PrFacts): MergeStep {
   if (f.state === "CLOSED") return no("pr_closed", { pr: f.pr }, [open]);
   if (f.permission && !MAY_MERGE.has(f.permission)) return no("pr_denied", { repo }, [open]);
   if (f.mergeable === "CONFLICTING" || f.status === "DIRTY") return no("pr_conflict", { pr: f.pr, base: f.base }, [{ do: "ask" }, open]);
-  if (f.draft) return no("pr_draft", { pr: f.pr }, [{ do: "act", action: "merge_pr", how: "ready" }, open]);
+  if (f.draft) return no("pr_draft", { pr: f.pr }, [{ do: "act", action: "merge_pr", how: "ready", head: f.head, base: f.base }, open]);
   if (f.review === "CHANGES_REQUESTED") return no("pr_changes", { pr: f.pr }, [{ do: "ask" }, open]);
   if (f.checks.failed.length) return no("pr_failing", { pr: f.pr, checks: f.checks.failed }, [{ do: "ask" }, open]);
   // A merge queue brings the branch up to date itself.
   if (f.status === "BEHIND" && !f.queue) return f.canUpdate ? { do: "update" } : no("pr_blocked", { pr: f.pr, repo }, [open]);
   if (f.checks.pending) return wait("pr_checks", { pr: f.pr, done: f.checks.done, total: f.checks.total }, [later, open]);
-  if (f.review === "REVIEW_REQUIRED") return wait("pr_review", { pr: f.pr }, [later, open]);
+  if (f.review === "REVIEW_REQUIRED" || (how === "when_ready" && f.awaiting.length)) return wait("pr_review", { pr: f.pr }, [later, open]);
   if (f.queue) return { do: "merge" };
   if (f.status === "BLOCKED") return wait("pr_blocked", { pr: f.pr, repo }, [later, open]);
   if (f.mergeable === "UNKNOWN" || f.status === "UNKNOWN") return { do: "look" };
@@ -161,8 +181,12 @@ export function mergeStep(f: PrFacts): MergeStep {
 const LOOKS = 4;
 const LOOK_MS = 1500;
 
-/** `head`: the commit an earlier tap covers (a wait's own look); absent for a tap, which covers the head it finds. */
-export async function mergePr(a: { pr: string; how?: MergeHow; head?: string }, gh: GhHere = {}): Promise<PrMerged> {
+/** What GitHub says when it is only busy: the same merge may go in a moment. */
+const PASSES = /base branch was modified|HTTP 50\d|something went wrong|please try again/i;
+const HEAD_MOVED = /head branch was modified|head sha|expected head|expectedHeadOid|head ref (?:oid )?(?:does|did) not match/i;
+
+/** `still`: false once the person tapped Stop waiting; asked right before anything changes on GitHub. */
+export async function mergePr(a: MergeAsk, gh: GhHere = {}, still: () => boolean = () => true): Promise<PrMerged> {
   const m = REF.exec(a.pr);
   if (!m) return refuse("pr_none");
   const go = calls(gh);
@@ -171,95 +195,145 @@ export async function mergePr(a: { pr: string; how?: MergeHow; head?: string }, 
   const again: RefusalWay = { do: "act", action: "merge_pr" };
   const open: RefusalWay = { do: "open", url: urlOf(m) };
   const failed = (r: Out): PrMerged => ghRefusal(r) ?? refuse("pr_failed", { pr: a.pr, said: line(r) || `gh exited ${r.code}` }, [again, open]);
-  const merged = (f: PrFacts): PrMerged => (f.commit ? { ok: true, message: `Merged ${a.pr} into ${f.base}.`, ref: f.commit } : refuse("pr_unsure", { pr: a.pr }, [again, open]));
+  const merged = (x: PrFacts, ours: boolean): PrMerged => (x.commit ? { ok: true, message: `Merged ${a.pr} into ${x.base}.`, ref: x.commit, ...(ours ? {} : { elsewhere: true as const }) } : refuse("pr_unread_after", { pr: a.pr }, [open]));
+  const off: PrMerged = { ok: true, stopped: true, message: `Ducter no longer waits to merge ${a.pr}.` };
+  const waits = (x: PrFacts, queued = x.queued): PrMerged => ({ ok: true, message: `${a.pr} merges into ${x.base} when it can.`, waiting: { head: x.head, base: x.base, ...(queued ? { queued: true as const } : {}) } });
+  /** The commit and base there now, for a tap that covers them. */
+  const other = (code: "pr_moved" | "pr_unseen", x: PrFacts) => refuse(code, { pr: a.pr, head: x.head.slice(0, 7), base: x.base }, [{ do: "act", action: "merge_pr", ...(a.how === "ready" || a.how === "when_ready" ? { how: a.how } : {}), head: x.head, base: x.base }, open]);
 
-  let read = await readPr(a.pr, gh);
+  const read = await readPr(a.pr, gh);
   if (!read.ok) return read;
   let f = read.facts;
-
-  if (a.how === "stop") {
-    if (f.state === "MERGED") return merged(f);
-    const off = f.queued ? await go(["api", "graphql", "-f", "query=mutation($id:ID!){dequeuePullRequest(input:{id:$id}){clientMutationId}}", "-f", `id=${f.id}`]) : f.auto ? await go(["pr", "merge", m[3]!, ...at, "--disable-auto"]) : undefined;
-    if (off && off.code !== 0) return failed(off);
-    return { ok: true, message: `Ducter no longer waits to merge ${a.pr}.` };
-  }
-  if (a.head && f.state === "OPEN" && f.head !== a.head) return refuse("pr_moved", { pr: a.pr }, [again, open]);
-  if (a.how === "ready" && f.state === "OPEN" && f.draft) {
-    const r = await go(["pr", "ready", m[3]!, ...at]);
-    if (r.code !== 0) return failed(r);
-    read = await readPr(a.pr, gh);
-    if (!read.ok) return read;
-    // Never past a commit pushed in between.
-    if (read.facts.head !== f.head) return refuse("pr_moved", { pr: a.pr }, [again, open]);
-    f = read.facts;
-  }
-
+  /** What the tap covers: what the person saw, or that with its base merged in by the update below. */
+  let head = a.head;
+  const base = a.base;
+  const done = () => f.state === "MERGED";
+  const changed = () => f.state === "OPEN" && (f.head !== head || f.base !== base);
   const look = async (): Promise<ReturnType<typeof refuse> | undefined> => {
     const r = await readPr(a.pr, gh);
     if (!r.ok) return r;
     f = r.facts;
     return undefined;
   };
-  let step = mergeStep(f);
-  for (let i = 1; step.do === "look" && i < LOOKS; i++) {
-    await sleep(LOOK_MS);
-    const was = f.head;
+
+  if (done()) return merged(f, (!!a.queued || !!a.asked) && f.head === head);
+  if (head && base && changed()) return other("pr_moved", f);
+  if (!head || !base) {
+    // Nothing on their screen said which commit: asked, never guessed.
+    const s = mergeStep(f, a.how);
+    return s.do === "no" && !(a.how === "ready" && s.no.refusal.code === "pr_draft") ? s.no : other("pr_unseen", f);
+  }
+
+  if (a.queued) {
+    // Out of the queue without merging: over, and never put back in. GitHub may still be writing the merge down.
+    for (let i = 1; f.state === "OPEN" && !f.queued && i < LOOKS; i++) {
+      await sleep(LOOK_MS);
+      const no = await look();
+      if (no) return no;
+    }
+    if (done()) return merged(f, f.head === head);
+    if (changed()) return other("pr_moved", f);
+    if (f.queued) return waits(f);
+    const s = mergeStep(f, a.how);
+    return s.do === "no" ? s.no : refuse("pr_unqueued", { pr: a.pr }, [{ ...again, head, base }, open]);
+  }
+
+  if (a.how === "ready" && f.state === "OPEN" && f.draft) {
+    if (!still()) return off;
+    const r = await go(["pr", "ready", m[3]!, ...at]);
+    if (r.code !== 0) return failed(r);
     const no = await look();
     if (no) return no;
-    if (f.head !== was) return refuse("pr_moved", { pr: a.pr }, [again, open]);
-    step = mergeStep(f);
+    if (changed()) return other("pr_moved", f);
   }
-  if (step.do === "look") return refuse("pr_unsure", { pr: a.pr }, [again, open]);
-  if (step.do === "merged") return merged(f);
-  if (step.do === "no") return step.no;
 
-  let updated = false;
-  if (step.do === "update") {
-    // The base merged into the branch by GitHub, never a rebase or a force.
+  /** GitHub works mergeability out after it is asked. */
+  const settle = async (): Promise<MergeStep | ReturnType<typeof refuse>> => {
+    let s = mergeStep(f, a.how);
+    for (let i = 1; s.do === "look" && i < LOOKS; i++) {
+      await sleep(LOOK_MS);
+      const no = await look();
+      if (no) return no;
+      if (changed()) return other("pr_moved", f);
+      s = mergeStep(f, a.how);
+    }
+    return s;
+  };
+  let step = await settle();
+
+  if ("do" in step && step.do === "update") {
+    // The base merged into the branch by GitHub at the commit the tap covers, never a rebase or a force.
+    if (!still()) return off;
     const was = f.head;
-    const r = await go(["pr", "update-branch", m[3]!, ...at]);
-    if (r.code !== 0) return failed(r);
+    const r = await go(["api", "graphql", "-f", "query=mutation($id:ID!,$head:GitObjectID!){updatePullRequestBranch(input:{pullRequestId:$id,expectedHeadOid:$head,updateMethod:MERGE}){clientMutationId}}", "-f", `id=${f.id}`, "-f", `head=${was}`]);
+    if (r.code !== 0) {
+      const no = HEAD_MOVED.test(`${r.err}\n${r.out}`) ? await look() : undefined;
+      return no ?? (changed() ? other("pr_moved", f) : a.how === "when_ready" && PASSES.test(`${r.err}\n${r.out}`) ? waits(f) : failed(r));
+    }
     for (let i = 0; i < LOOKS && f.head === was; i++) {
       if (i) await sleep(LOOK_MS);
       const no = await look();
       if (no) return no;
     }
-    // The tap covers the new head only when it is the old one with the base merged in.
-    const parents = f.head === was ? undefined : await go(["api", `repos/${m[1]}/${m[2]}/commits/${f.head}`, "--jq", "[.parents[].sha] | join(\" \")"]);
-    const [first, second, third] = (parents?.out ?? "").trim().split(/\s+/);
-    if (first !== was || !second || third) return refuse("pr_moved", { pr: a.pr }, [again, open]);
-    updated = true;
-    step = mergeStep(f);
-    if (step.do === "no") return step.no;
+    if (done()) return merged(f, false);
+    // GitHub is slow to show it: the tap covers the old commit only, so a wait ends when the new one shows.
+    if (f.head === was) return f.base !== base ? other("pr_moved", f) : a.how === "when_ready" ? waits(f) : refuse("pr_unsure", { pr: a.pr }, [again, open]);
+    // The tap covers the new head only when it is the old one with a commit of the base merged in.
+    const parents = await go(["api", `repos/${m[1]}/${m[2]}/commits/${f.head}`, "--jq", "[.parents[].sha] | join(\" \")"]);
+    const [first, second, third] = parents.out.trim().split(/\s+/);
+    if (parents.code !== 0 || f.base !== base || first !== was || !second || third) return other("pr_moved", f);
+    const on = await go(["api", `repos/${m[1]}/${m[2]}/compare/${encodeURIComponent(base)}...${second}`, "--jq", ".status"]);
+    if (on.code !== 0 || !/^(identical|behind)$/.test(on.out.trim())) return other("pr_moved", f);
+    head = f.head;
+    const s = mergeStep(f, a.how);
+    if (s.do === "no") return s.no;
     // Its checks start again on the new commit; GitHub may not list them yet, so it is never merged in the same breath.
-    if (a.how !== "when_ready") return refuse("pr_updated", { pr: a.pr, base: f.base }, [{ do: "act", action: "merge_pr", how: "when_ready" }, open]);
+    return a.how === "when_ready" ? waits(f) : refuse("pr_updated", { pr: a.pr, base: f.base }, [{ do: "act", action: "merge_pr", how: "when_ready", head: f.head, base: f.base }, open]);
   }
 
-  const head = f.head;
-  const method = f.queue ? [] : [`--${f.method}`];
-  if (step.do === "merge" && !updated) {
-    const r = await go(["pr", "merge", m[3]!, ...at, ...method, "--match-head-commit", head]);
-    if (r.code !== 0) return /head branch was modified|head sha|expected head/i.test(`${r.err}\n${r.out}`) ? refuse("pr_moved", { pr: a.pr }, [again, open]) : failed(r);
-    // Merged only when GitHub says so; a queue takes it from here.
+  for (let tries = 1; ; tries++) {
+    if ("ok" in step) return step;
+    if (step.do === "merged") return merged(f, tries > 1 && f.head === head);
+    if (step.do === "no") return step.no;
+    if (f.queued) return waits(f);
+    if (step.do === "wait") return a.how === "when_ready" ? waits(f) : step.no;
+    // GitHub hasn't worked it out, or it fell behind again meanwhile: the next look takes it from there.
+    if (step.do !== "merge") return a.how === "when_ready" ? waits(f) : refuse("pr_unsure", { pr: a.pr }, [again, open]);
+    if (!still()) return off;
+    const r = f.queue
+      ? await go(["api", "graphql", "-f", "query=mutation($id:ID!,$head:GitObjectID!){enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$head}){clientMutationId}}", "-f", `id=${f.id}`, "-f", `head=${head}`])
+      : await go(["pr", "merge", m[3]!, ...at, `--${f.method}`, "--match-head-commit", head]);
+    const words = `${r.err}\n${r.out}`;
+    // Merged only when GitHub says so, whatever gh said: an answer lost on the way may be a merge that went.
+    let unread: ReturnType<typeof refuse> | undefined;
     for (let i = 0; i < LOOKS; i++) {
       if (i) await sleep(LOOK_MS);
-      const no = await look();
-      if (no) continue;
-      if (f.state === "MERGED" && f.commit) return merged(f);
-      if (f.queued || f.auto) return { ok: true, message: `${a.pr} is in line to merge into ${f.base}.`, waiting: { head, via: "github" } };
+      unread = await look();
+      if (unread) continue;
+      if (done()) return merged(f, f.head === head);
+      if (f.queued) return waits(f);
+      if (r.code !== 0) break;
     }
-    return refuse("pr_unsure", { pr: a.pr }, [again, open]);
+    if (r.code === 0) return f.queue ? waits(f, true) : refuse("pr_unread_after", { pr: a.pr }, [open]);
+    if (unread) return ghRefusal(r) ? refuse("pr_unread_after", { pr: a.pr }, [open]) : failed(r);
+    if (changed() || HEAD_MOVED.test(words)) return other("pr_moved", f);
+    if (f.queue && f.status === "BLOCKED") return a.how === "when_ready" ? waits(f) : refuse("pr_blocked", { pr: a.pr, repo: `${m[1]}/${m[2]}` }, [open]);
+    if (!PASSES.test(words) && !ghRefusal(r)) return failed(r);
+    if (tries >= 3) return a.how === "when_ready" ? waits(f) : failed(r);
+    await sleep(LOOK_MS * tries);
+    const no = await look();
+    if (no) return no;
+    if (changed()) return other("pr_moved", f);
+    step = await settle();
   }
-  if (a.how !== "when_ready") return step.do === "wait" ? step.no : refuse("pr_unsure", { pr: a.pr }, [again, open]);
-  const says = `${a.pr} merges into ${f.base} when it can.`;
-  if (f.auto || f.queued) return { ok: true, message: says, waiting: { head, via: "github" } };
-  if (f.queue || f.canAuto) {
-    const r = await go(["pr", "merge", m[3]!, ...at, "--auto", ...method, "--match-head-commit", head]);
-    // Asked back: an auto-merge counts only when GitHub shows it.
-    if (r.code === 0 && !(await look())) {
-      if (f.state === "MERGED" && f.commit) return merged(f);
-      if (f.auto || f.queued) return { ok: true, message: says, waiting: { head, via: "github" } };
-    }
-  }
-  return { ok: true, message: says, waiting: { head, via: "ducter" } };
+}
+
+/** Out of GitHub's merge queue, after Stop waiting. Undefined: it isn't in it; else what is left to say. */
+export async function dequeuePr(pr: string, gh: GhHere = {}): Promise<PrMerged | undefined> {
+  const r = await readPr(pr, gh);
+  if (r.ok && r.facts.state === "MERGED" && r.facts.commit) return { ok: true, message: `Merged ${pr} into ${r.facts.base}.`, ref: r.facts.commit };
+  if (r.ok && !r.facts.queued) return undefined;
+  const off = r.ok ? await calls(gh)(["api", "graphql", "-f", "query=mutation($id:ID!){dequeuePullRequest(input:{id:$id}){clientMutationId}}", "-f", `id=${r.facts.id}`]) : undefined;
+  if (off?.code === 0) return undefined;
+  return refuse("pr_in_queue", { pr }, [{ do: "open", url: urlOf(REF.exec(pr)!) }]);
 }

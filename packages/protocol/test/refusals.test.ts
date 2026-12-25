@@ -17,6 +17,7 @@ const cases: { _: string; refusal: Refusal }[] = [
   { _: "numbers", refusal: { code: "pr_checks", facts: { pr: "me/repo#7", done: 3, total: 9 }, ways: [{ do: "act", action: "merge_pr", how: "when_ready" }, { do: "open", url: "https://github.com/me/repo/pull/7" }] } },
   { _: "a way this side doesn't know, an unsafe link and an ask without words are left out", refusal: { code: "github_unreachable", ways: [{ do: "teleport" as never }, { do: "open", url: "javascript:alert(1)" }, { do: "ask" }, { do: "act", action: "open_pr" }] } },
   { _: "a code this side doesn't know has no words, and its ways still show", refusal: { code: "later_one", ways: [{ do: "update", device: "w1" }] } },
+  { _: "a tap that covers the commit the sentence names", refusal: { code: "pr_moved", facts: { pr: "me/repo#7", head: "abc1234", base: "main" }, ways: [{ do: "act", action: "merge_pr", head: "abc1234def", base: "main" }, { do: "act", action: "merge_pr", how: "when_ready", head: "abc1234def", base: "main" }] } },
   { _: "put down", refusal: { code: "task_dropped", ways: [{ do: "act", action: "undrop" }] } },
   { _: "a move whose words the client has already", refusal: moveRefusal({ why: "diverged", to: "vps-2", from: "hel" }, "w1", "ducter/fix") },
 ];
@@ -63,13 +64,16 @@ test("made once: the English sentence, the record, and a worker's name put in", 
   expect(saidThere(r, { id: "w1", name: "vps-2" })).toEqual({ code: "gh_signed_out", facts: { device: "vps-2" }, ways: [{ do: "sign_in", device: "w1" }] });
 });
 
-const clean: PrFacts = { pr: "o/r#1", id: "x", url: "https://github.com/o/r/pull/1", state: "OPEN", draft: false, head: "h", base: "main", mergeable: "MERGEABLE", status: "CLEAN", canUpdate: true, canAuto: false, queue: false, queued: false, auto: false, permission: "WRITE", method: "merge", checks: { total: 0, done: 0, failed: [], pending: false } };
+const clean: PrFacts = { pr: "o/r#1", id: "x", url: "https://github.com/o/r/pull/1", state: "OPEN", draft: false, head: "h", base: "main", mergeable: "MERGEABLE", status: "CLEAN", canUpdate: true, queue: false, queued: false, awaiting: [], permission: "WRITE", method: "merge", checks: { total: 0, done: 0, failed: [], pending: false } };
 
 test("a PR's next step: only a clean one is merged; a rule, a review or a check is never gone around", () => {
   expect(mergeStep(clean).do).toBe("merge");
   expect(mergeStep({ ...clean, status: "HAS_HOOKS" }).do).toBe("merge");
   for (const over of [{ status: "BLOCKED" }, { review: "REVIEW_REQUIRED" }, { review: "CHANGES_REQUESTED" }, { draft: true }, { status: "DIRTY" }, { mergeable: "CONFLICTING" }, { state: "CLOSED" as const }, { permission: "READ" }, { status: "BEHIND", canUpdate: false }, { status: "UNKNOWN" }, { mergeable: "UNKNOWN" }, { checks: { total: 1, done: 0, failed: [], pending: true } }, { checks: { total: 1, done: 1, failed: ["lint"], pending: false } }])
     expect(`${JSON.stringify(over)} ${mergeStep({ ...clean, ...over }).do}`).not.toEndWith(" merge");
+  // Merge when it's ready waits for a review somebody was asked for, though no rule asks for one; Merge now is their word.
+  expect(mergeStep({ ...clean, awaiting: ["ann"] }, "when_ready").do).toBe("wait");
+  expect(mergeStep({ ...clean, awaiting: ["ann"] }).do).toBe("merge");
   expect(mergeStep({ ...clean, status: "BEHIND" }).do).toBe("update");
   expect(mergeStep({ ...clean, status: "BEHIND", queue: true }).do).toBe("merge"); // the queue updates it
 });

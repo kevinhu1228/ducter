@@ -22,8 +22,11 @@ line.
 - [ ] **The move's and the workbench's own words into the table.** `move.no.*` and `wb.err.*` live in each
   client's i18n; they are translated already. Trigger: a third client, or one of them needing a new fact.
 - [ ] **A real merge.** `pr-merge.ts` has only met a pretend gh; its fields were read once from a public PR.
-  Check: Merge PR, Merge when it's ready and a queue on a scratch repository. Trigger: before it is called
+  Check: Merge PR, Merge when it's ready, an update from the base and a queue (its enqueue and dequeue
+  mutations, and what GitHub calls a ready PR there) on a scratch repository. Trigger: before it is called
   finished.
+- [ ] **A base changed in the same second.** GitHub's merge takes the expected commit but no expected base, so
+  a PR pointed elsewhere between Ducter's read and its merge would still merge. Trigger: GitHub adds one.
 
 ## Cheaper tests, after D1101
 

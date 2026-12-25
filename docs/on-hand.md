@@ -152,9 +152,11 @@ holds the work.
 
 **Merging before it's ready.** While checks are running or a review is missing, the task offers
 **Merge when it's ready**. Ducter then waits and merges it for you, the way your repository merges, as
-soon as GitHub allows it. **Stop waiting** takes it back. If a check fails, someone asks for changes or
-a new commit arrives, it isn't merged: the task comes back under **Needs you** and says why. Ducter
-never goes around your repository's required reviews or checks.
+soon as GitHub allows it and everyone asked for a review has given it. It looks once a minute while it is
+running; when Ducter is off, the merge waits until it is back. **Stop waiting** takes it back at once.
+If a check fails, someone asks for changes, a new commit arrives or the pull request is pointed at
+another branch, it isn't merged: the task comes back under **Needs you** and says why. Ducter never goes
+around your repository's required reviews or checks.
 
 **When something is in the way.** Opening a draft PR or merging first does what's missing: it commits
 what the task left, brings the branch up to date and pushes, and never overwrites anyone's commits. When
@@ -311,8 +313,8 @@ the agent can, otherwise it says **Almost full** and offers **New task that carr
 At the top of a coding task, its pull request stands where its branch used to: its number and
 where it is (**Checks 11/12**, **In review**, **Changes asked**, **Draft**, **Ready**, **Merged**), and
 **+1** when it has more than one. Click it for the branch, the folder and the changes. Beside it is
-the one thing to do next: **Merge PR** when it's ready, **Open draft PR** when the work has no
-pull request yet, **See changes** when there are changes to look at. The panel mark next to it puts
+the one thing to do next: **Merge PR** when it's ready, **See changes** when there are changes to
+look at. **Open draft PR** is by the result. The panel mark next to it puts
 the workbench beside the conversation (**⌥⌘B**); on a phone it opens as a sheet. The steps it took to
 answer fold into one line you can open; what it says to you never folds away.
 

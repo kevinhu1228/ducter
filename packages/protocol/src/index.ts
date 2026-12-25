@@ -909,11 +909,12 @@ export interface Bodies {
    * restart picks up from). news [] is the first look, which only learns where it stands.
    */
   /**
-   * D1159: a merge the person asked for that waits until the PR can merge, and how it ended. head:
-   * the commit their tap covers (or Ducter's own update of it); via: GitHub waits (auto-merge, a
-   * queue) or Ducter looks. stopped: it can't any more (`refusal`), or the person took it back.
+   * D1159: a merge the person asked for that waits until the PR can merge, and how it ended. head,
+   * base: the commit their tap covers (or Ducter's own update of it) and where it goes; the wait ends
+   * when either changes. queued: it is in GitHub's merge queue, put there once. stopped: it can't any
+   * more (`refusal`), or the person took it back.
    */
-  pr_merge: { taskId: string; pr: string; state: "waiting" | "merged" | "stopped"; at: string; since?: string; head?: string; via?: "github" | "ducter"; ref?: string; refusal?: import("./refusals.ts").Refusal };
+  pr_merge: { taskId: string; pr: string; state: "waiting" | "merged" | "stopped"; at: string; since?: string; head?: string; base?: string; queued?: true; ref?: string; refusal?: import("./refusals.ts").Refusal };
   owned_news: { taskId: string; pr: string; news: string[]; seen: OwnedSeen; /** D680 (D677): what was told, as facts the clients word (never read from `news`). */ facts?: OwnedFact[] };
   // D341: a task bound to one outside to-do (item null: unbound). by: who bound it (the person in
   // New task, the partner when it took one, or a standing go).
@@ -2222,7 +2223,7 @@ export type ClientFrame =
   // open_pr: push the branch and open a draft PR (an intent: external effect, see G-safety).
   // The server acks every task_action with {t:"action_result"}.
   // merge_pr (D1159): merge the task's open pull request on GitHub, never past a review, a check or a
-  // newer commit; `how`: when_ready (GitHub's auto-merge or queue, else Ducter, merges it once it
+  // newer commit; `how`: when_ready (Ducter waits and merges it once it
   // can), ready (a draft marked ready first), stop (no longer waits).
   // D142, a non-git folder task: undo puts the folder back exactly as it was before the task
   // (path: only that one entry of folder_changes); keep frees the copy (就这样 / Keep the
@@ -2232,7 +2233,7 @@ export type ClientFrame =
   // D415: clear_lock: 清掉旧的再试, the lock git left is cleared (no git running) and it starts again.
   // D472: start_in (place): a task that couldn't start starts in the folder the person chose on that computer (D455's sheet).
   // D521: stop_background (job): stop one of its agent's background jobs (TaskCard.background), through the agent's own stop.
-  | { t: "task_action"; taskId: string; action: "interrupt" | "drop" | "end" | "undrop" | "reopen" | "merge" | "open_pr" | "undo" | "keep" | "start_at" | "clone_here" | "clear_lock" | "start_in" | "stop_background" | "merge_pr"; /** D1159: how a merge_pr or open_pr goes on past what stopped it (a Refusal's way). */ how?: import("./refusals.ts").ActHow; /** D1159: merge_pr: which of the task's PRs ("owner/repo#123"); absent: the one its card speaks of. */ pr?: string; path?: string; force?: boolean; device?: string; place?: Place; job?: string; /** D715 (tapnow): the tap's own id; the answer echoes it in action_result. */ clientId?: string }
+  | { t: "task_action"; taskId: string; action: "interrupt" | "drop" | "end" | "undrop" | "reopen" | "merge" | "open_pr" | "undo" | "keep" | "start_at" | "clone_here" | "clear_lock" | "start_in" | "stop_background" | "merge_pr"; /** D1159: how a merge_pr or open_pr goes on past what stopped it (a Refusal's way). */ how?: import("./refusals.ts").ActHow; /** D1159: merge_pr: which of the task's PRs ("owner/repo#123"); absent: the one its card speaks of. */ pr?: string; /** D1159: merge_pr: the commit and the base branch the person saw; anything else on GitHub now is refused, never merged. */ head?: string; base?: string; path?: string; force?: boolean; device?: string; place?: Place; job?: string; /** D715 (tapnow): the tap's own id; the answer echoes it in action_result. */ clientId?: string }
   // D142: the list behind a folder task's Changes; answered with a folder_changes frame.
   | { t: "folder_changes"; taskId: string }
   // D214: one op of the opened task's workbench (its files, changes, pages), answered with a wb
@@ -4797,6 +4798,8 @@ export interface OwnedStanding {
   /** The PR's own title as GitHub has it (a Keep's held PR is named by it). */
   title?: string;
   head?: string;
+  /** The branch it goes into. */
+  base?: string;
   draft?: boolean;
   /** Each reviewer whose latest decisive review asks for changes: who, when, on which commit, the gist. */
   changes?: { id: string; by: string; at: string; on?: string; text: string }[];

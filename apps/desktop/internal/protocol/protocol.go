@@ -2093,6 +2093,10 @@ type TaskAction struct {
 	// (a refusal's way); PR is the PR a merge_pr was tapped on.
 	How string `json:"how,omitempty"`
 	PR  string `json:"pr,omitempty"`
+	// Head and Base (D1159) are the commit and base a merge_pr's PR was seen
+	// at: anything else on GitHub now is refused, never merged.
+	Head string `json:"head,omitempty"`
+	Base string `json:"base,omitempty"`
 	// ClientID (D715, tapnow): the tap's own id; action_result echoes it.
 	ClientID string `json:"clientId,omitempty"`
 }

@@ -186,3 +186,13 @@ func PRsCarried(prs []protocol.TaskPR) []protocol.TaskPR {
 	}
 	return out
 }
+
+// MergeSaid (D1159): the card says what became of a tap on a PR's Merge:
+// merged, waiting, or why not.
+func (t *Task) MergeSaid() bool {
+	if t.Card == nil {
+		return false
+	}
+	p := PROf(t.Card.PRs)
+	return p != nil && (p.State == "merged" || p.Merge != nil)
+}

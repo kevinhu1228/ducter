@@ -2,7 +2,7 @@
 // disk and a gh that is a script (opening a PR) or a small GitHub in memory (merging one): the same
 // taps for a task here and for one on a worker. Nothing here reaches GitHub.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Place, ServerFrame } from "@ducter/protocol";
@@ -11,6 +11,7 @@ import type { GhRun } from "@ducter/protocol/src/git-login.ts";
 import { startCore, type Core } from "../../core/src/core.ts";
 import { FakeClock } from "../../core/src/clock.ts";
 import { createRunner, createWorkerHost, registerTaskTools } from "../src/index.ts";
+import { mergePr } from "@ducter/protocol/src/pr-merge.ts";
 import { mergeTaskBranch, openDraftPr } from "../src/integrate.ts";
 
 type Res = Extract<ServerFrame, { t: "action_result" }>;
@@ -61,13 +62,13 @@ function ghScript(create = "echo https://github.com/me/repo/pull/7"): string {
 }
 const ghLog = () => (existsSync(join(dir, "gh.log")) ? readFileSync(join(dir, "gh.log"), "utf8") : "");
 
-function idle(): HarnessPort {
+function idle(over: { busy?: () => boolean; send?: (text: string) => void } = {}): HarnessPort {
   return {
     async start(): Promise<HarnessSession> {
       let wake: (() => void) | undefined;
       let done = false;
       return {
-        id: "s1", canSteer: true, busy: () => false, send: async () => {}, interrupt: async () => {},
+        id: "s1", canSteer: true, busy: over.busy ?? (() => false), send: async (text) => over.send?.(typeof text === "string" ? text : JSON.stringify(text)), interrupt: async () => {},
         close: async () => void ((done = true), wake?.()),
         events: () => ({ async *[Symbol.asyncIterator](): AsyncGenerator<HarnessEvent> { while (!done) await new Promise<void>((r) => (wake = r)); } }),
       };
@@ -76,7 +77,7 @@ function idle(): HarnessPort {
   };
 }
 
-interface Boot { on?: "home" | "worker"; gh?: string; homeGh?: GhRun; workerGh?: GhRun; clock?: FakeClock; report?: boolean; old?: string[] }
+interface Boot { on?: "home" | "worker"; gh?: string; homeGh?: GhRun; workerGh?: GhRun; clock?: FakeClock; report?: boolean; old?: string[]; harness?: Parameters<typeof idle>[0] }
 
 /** The real core and runner with one task on `place`, here or on a worker, and a client that taps. */
 async function boot(place: Place, o: Boot = {}) {
@@ -103,7 +104,7 @@ async function boot(place: Place, o: Boot = {}) {
     };
     Object.assign(core.workers!, { link: (d) => (d === "w1" || d === "vps-2" ? link : undefined), list: () => [] }); // the one object core and the runner both read
   }
-  const runner = createRunner(core, { harness: idle(), gh: o.gh, newId: () => "t1", archiveSweepMs: 0 });
+  const runner = createRunner(core, { harness: idle(o.harness), gh: o.gh, newId: () => "t1", archiveSweepMs: 0 });
   core.setRunner(runner);
   await runner.openTask({ persona: "default", title: "Fix the thing", brief: "b", harness: "claude-code", place: { ...place, device: o.on === "worker" ? "w1" : "local" } as Place });
   await runner.whenStarted("t1");
@@ -286,33 +287,36 @@ test("an agent's own PR (no commit asked for) still leaves uncommitted work to t
 
 // ---------- merging a PR on GitHub ----------
 
+/** The commit and base the person saw. */
+const SAW = { head: "h1", base: "main" };
 /** One PR in memory, answering the gh calls pr-merge.ts makes. */
 function gitHub(over: Record<string, any> = {}) {
   const g = {
     state: "OPEN", draft: false, head: "h1", mergeable: "MERGEABLE", status: "CLEAN", review: null as string | null,
     checks: [] as { name: string; status: string; conclusion?: string }[],
-    autoAllowed: false, auto: false, queue: false, queued: false, permission: "WRITE", canUpdate: true, method: "SQUASH", ...over,
+    base: "main", awaiting: [] as string[], parents: "h1 m1", onBase: "behind", queue: false, queued: false, permission: "WRITE", canUpdate: true, method: "SQUASH", ...over,
   };
   const calls: string[] = [];
   const ok = (out = "") => ({ code: 0, out, err: "" });
-  const merge = () => ((g.state = "MERGED"), (g.auto = g.queued = false));
+  const merge = () => ((g.state = "MERGED"), (g.queued = false));
   const run: GhRun = async (args) => {
     const a = args.join(" ");
     if (!a.startsWith("api graphql -f query=query")) calls.push(a);
     if (a.startsWith("api graphql -f query=query"))
       return ok(JSON.stringify({ data: { repository: {
-        mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: false, autoMergeAllowed: g.autoAllowed, viewerDefaultMergeMethod: g.method, viewerPermission: g.permission,
-        pullRequest: { id: "PR_1", url: "https://github.com/me/repo/pull/7", state: g.state, isDraft: g.draft, headRefOid: g.head, baseRefName: "main", mergeable: g.mergeable, mergeStateStatus: g.status, reviewDecision: g.review, viewerCanUpdateBranch: g.canUpdate, viewerCanEnableAutoMerge: g.autoAllowed, isInMergeQueue: g.queued, isMergeQueueEnabled: g.queue, autoMergeRequest: g.auto ? { enabledAt: "x" } : null, mergeCommit: g.state === "MERGED" ? { oid: "c".repeat(40) } : null,
+        mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: false, viewerDefaultMergeMethod: g.method, viewerPermission: g.permission,
+        pullRequest: { id: "PR_1", url: "https://github.com/me/repo/pull/7", state: g.state, isDraft: g.draft, headRefOid: g.head, baseRefName: g.base, mergeable: g.mergeable, mergeStateStatus: g.status, reviewDecision: g.review, viewerCanUpdateBranch: g.canUpdate, isInMergeQueue: g.queued, isMergeQueueEnabled: g.queue, reviewRequests: { nodes: g.awaiting.map((login) => ({ requestedReviewer: { login } })) }, mergeCommit: g.state === "MERGED" ? { oid: "c".repeat(40) } : null,
           commits: { nodes: [{ commit: { statusCheckRollup: g.checks.length ? { state: "PENDING_IS_PER_CHECK", contexts: { totalCount: g.checks.length, nodes: g.checks.map((c) => ({ __typename: "CheckRun", ...c })) } } : null } }] } } } } }));
-    if (a.startsWith("api graphql")) return (g.queued = false), ok("{}");
+    const at = /head=(\S+)/.exec(a)?.[1];
+    if (a.includes("dequeuePullRequest")) return (g.queued = false), ok("{}");
+    if (a.includes("enqueuePullRequest")) return at === g.head ? ((g.queued = true), ok("{}")) : { code: 1, out: "", err: "gh: expected head oid does not match" };
+    if (a.includes("updatePullRequestBranch")) return at === g.head ? ((g.head = "h2"), (g.status = "BLOCKED"), (g.checks = [{ name: "test", status: "QUEUED" }]), ok("{}")) : { code: 1, out: "", err: "gh: expected head sha didn't match current head ref." };
     if (a.startsWith("pr ready")) return (g.draft = false), ok();
-    if (a.startsWith("pr update-branch")) return (g.head = "h2"), (g.status = "BLOCKED"), (g.checks = [{ name: "test", status: "QUEUED" }]), ok();
-    if (a.startsWith("api repos/me/repo/commits/")) return ok(g.head === "h2" ? "h1 m1" : "m0");
-    if (a.includes("--disable-auto")) return (g.auto = false), ok();
+    if (a.startsWith("api repos/me/repo/commits/")) return ok(g.head === "h2" ? g.parents : "m0");
+    if (a.startsWith("api repos/me/repo/compare/main...")) return ok(g.onBase);
     if (a.startsWith("pr merge")) {
       if (!a.includes(`--match-head-commit ${g.head}`)) return { code: 1, out: "", err: "GraphQL: Head branch was modified. Review and try the merge again." };
-      if (a.includes("--auto")) return (g.queue ? (g.queued = true) : (g.auto = true)), ok();
-      if (g.queue) return (g.queued = true), ok();
+      if (g.queue || a.includes("--auto")) return { code: 1, out: "", err: "never asked for" };
       if (g.status !== "CLEAN" && g.status !== "HAS_HOOKS") return { code: 1, out: "", err: "X Pull request me/repo#7 is not mergeable: the base branch policy prohibits the merge." };
       return merge(), ok();
     }
@@ -321,8 +325,10 @@ function gitHub(over: Record<string, any> = {}) {
   return { g, run, calls, merge };
 }
 
-const seen = (core: Core) =>
-  core.log.append({ stream: "task:t1", origin: "system", kind: "owned_news", body: { taskId: "t1", pr: "me/repo#7", quiet: true, facts: [], seen: { state: "open" }, at: new Date().toISOString() } as never });
+const seen = (core: Core, standing?: object) =>
+  core.log.append({ stream: "task:t1", origin: "system", kind: "owned_news", body: { taskId: "t1", pr: "me/repo#7", quiet: true, facts: [], seen: { state: "open", ...(standing ? { standing } : {}) }, at: new Date().toISOString() } as never });
+const BUSY = { status: "BLOCKED", checks: [{ name: "t", status: "IN_PROGRESS" }] };
+const GREEN = { status: "CLEAN", checks: [{ name: "t", status: "COMPLETED", conclusion: "SUCCESS" }] };
 const card = (core: Core) => core.tasks.get("t1")!.prs!.find((x) => x.pr === "me/repo#7")!;
 
 describe.each(["home", "worker"] as const)("Merge on a PR, with the gh of the %s", (on) => {
@@ -336,7 +342,7 @@ describe.each(["home", "worker"] as const)("Merge on a PR, with the gh of the %s
 
   test("a PR that can merge is merged at the commit it had, the repository's own way, and read back", async () => {
     const { core, tap, calls } = await start();
-    expect(await tap("merge_pr")).toMatchObject({ ok: true, ref: "c".repeat(40) });
+    expect(await tap("merge_pr", SAW)).toMatchObject({ ok: true, ref: "c".repeat(40) });
     expect(calls).toEqual(["pr merge 7 -R me/repo --squash --match-head-commit h1"]);
     expect(card(core)).toMatchObject({ state: "merged" });
     expect(core.tasks.get("t1")!.integrated).toMatchObject({ act: "merge" });
@@ -347,7 +353,7 @@ describe.each(["home", "worker"] as const)("Merge on a PR, with the gh of the %s
     const says = async (over: object) => {
       const was = { ...g };
       Object.assign(g, over);
-      const r = (await tap("merge_pr")).refusal!;
+      const r = (await tap("merge_pr", SAW)).refusal!;
       Object.assign(g, was);
       return [r.code, r.ways?.map((w) => w.how ?? w.do)];
     };
@@ -365,13 +371,13 @@ describe.each(["home", "worker"] as const)("Merge on a PR, with the gh of the %s
 
   test("a draft: marked ready and merged on one tap", async () => {
     const { tap, calls } = await start({ draft: true });
-    expect(await tap("merge_pr", { how: "ready" })).toMatchObject({ ok: true, ref: "c".repeat(40) });
+    expect(await tap("merge_pr", { how: "ready", ...SAW })).toMatchObject({ ok: true, ref: "c".repeat(40) });
     expect(calls).toEqual(["pr ready 7 -R me/repo", "pr merge 7 -R me/repo --squash --match-head-commit h1"]);
   });
 
-  test("checks running, no auto-merge there: Ducter waits, survives a look with nothing new, and merges the same commit", async () => {
+  test("checks running: Ducter waits, survives a look with nothing new, and merges the same commit", async () => {
     const { core, tap, g, calls, clock, until } = await start({ status: "BLOCKED", checks: [{ name: "t", status: "IN_PROGRESS" }] });
-    expect(await tap("merge_pr", { how: "when_ready" })).toMatchObject({ ok: true, waiting: true });
+    expect(await tap("merge_pr", { how: "when_ready", ...SAW })).toMatchObject({ ok: true, waiting: true });
     expect(card(core).merge).toMatchObject({ state: "waiting" });
     clock.advance(60_000);
     await Bun.sleep(50);
@@ -385,56 +391,88 @@ describe.each(["home", "worker"] as const)("Merge on a PR, with the gh of the %s
 
   test("a commit pushed after the tap ends the wait and is not merged; so does a failed check", async () => {
     const { core, tap, g, calls, clock, until } = await start({ status: "BLOCKED", checks: [{ name: "t", status: "IN_PROGRESS" }] });
-    await tap("merge_pr", { how: "when_ready" });
+    await tap("merge_pr", { how: "when_ready", ...SAW });
     Object.assign(g, { head: "h9", status: "CLEAN", checks: [] });
     clock.advance(60_000);
     await until(() => card(core).merge?.state === "stopped" || undefined);
     expect(card(core).merge).toMatchObject({ refusal: { code: "pr_moved" } });
     Object.assign(g, { status: "BLOCKED", checks: [{ name: "t", status: "IN_PROGRESS" }] });
-    await tap("merge_pr", { how: "when_ready" });
+    await tap("merge_pr", { how: "when_ready", head: "h9", base: "main" });
     Object.assign(g, { checks: [{ name: "t", status: "COMPLETED", conclusion: "FAILURE" }] });
     clock.advance(60_000);
     await until(() => (card(core).merge as { refusal?: { code: string } })?.refusal?.code === "pr_failing" || undefined);
     expect(calls).toEqual([]);
   });
 
-  test("auto-merge allowed: GitHub waits; the person takes it back there; a new commit takes it back too", async () => {
-    const { core, tap, g, calls, clock, until } = await start({ status: "BLOCKED", autoAllowed: true, checks: [{ name: "t", status: "IN_PROGRESS" }] });
-    expect(await tap("merge_pr", { how: "when_ready" })).toMatchObject({ ok: true, waiting: true });
-    expect(calls).toEqual(["pr merge 7 -R me/repo --auto --squash --match-head-commit h1"]);
-    expect(await tap("merge_pr", { how: "stop" })).toMatchObject({ ok: true });
-    expect(g.auto).toBe(false);
-    expect(card(core).merge).toBeUndefined();
-    await tap("merge_pr", { how: "when_ready" });
-    g.head = "h9";
+  test("a merge queue is asked once, only when everything is ready, at that commit; out of it without merging ends the wait", async () => {
+    const { core, tap, g, calls, clock, merge, until } = await start({ queue: true, status: "BLOCKED", checks: [{ name: "t", status: "IN_PROGRESS" }] });
+    expect(await tap("merge_pr", { how: "when_ready", ...SAW })).toMatchObject({ ok: true, waiting: true });
+    expect(calls).toEqual([]);
+    Object.assign(g, GREEN);
+    clock.advance(60_000);
+    await until(() => g.queued || undefined);
+    await Bun.sleep(30);
+    clock.advance(60_000);
+    await Bun.sleep(30);
+    expect(calls.filter((c) => c.includes("enqueuePullRequest"))).toHaveLength(1);
+    expect(calls.join("\n")).toContain("head=h1");
+    g.queued = false; // GitHub took it out
     clock.advance(60_000);
     await until(() => card(core).merge?.state === "stopped" || undefined);
-    expect(g.auto).toBe(false);
-  });
-
-  test("a merge queue takes it, and Ducter hears it merged", async () => {
-    const { core, tap, g, clock, merge, until } = await start({ queue: true });
-    expect(await tap("merge_pr")).toMatchObject({ ok: true, waiting: true });
-    expect(g.queued).toBe(true);
+    expect(card(core).merge).toMatchObject({ refusal: { code: "pr_unqueued" } });
+    clock.advance(60_000);
+    await Bun.sleep(30);
+    expect(calls.filter((c) => c.includes("enqueuePullRequest"))).toHaveLength(1);
+    expect(await tap("merge_pr", SAW)).toMatchObject({ ok: true, waiting: true });
     merge();
     clock.advance(60_000);
     await until(() => card(core).state === "merged" || undefined);
+    expect(calls.join("\n")).not.toMatch(/--auto|AutoMerge/);
+  });
+
+  test("Stop waiting in the middle of a look: the computer doing it hears it too, and merges nothing", async () => {
+    let hold: Promise<void> | undefined;
+    let go!: () => void;
+    const hub = gitHub(BUSY);
+    const run: GhRun = async (a, o) => (await hold, hub.run(a, o));
+    const { core, tap, clock } = await start({}, on === "home" ? { homeGh: run } : { workerGh: run });
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    hold = new Promise((r) => (go = r));
+    Object.assign(hub.g, GREEN);
+    clock.advance(60_000);
+    await Bun.sleep(40);
+    expect(await tap("merge_pr", { how: "stop" })).toMatchObject({ ok: true });
+    go();
+    hold = undefined;
+    await Bun.sleep(80);
+    expect(hub.calls).toEqual([]);
+    expect(card(core).state).toBe("open");
+  });
+
+  test("Stop waiting takes it out of the merge queue as well", async () => {
+    const { core, tap, g, until } = await start({ queue: true });
+    await tap("merge_pr", SAW);
+    expect(g.queued).toBe(true);
+    expect(await tap("merge_pr", { how: "stop" })).toMatchObject({ ok: true });
+    expect(card(core).merge).toBeUndefined();
+    await until(() => !g.queued || undefined);
   });
 
   test("behind its base: brought up to date by GitHub, never merged in the same breath, and waited for on the next tap", async () => {
     const { tap, g, calls, clock, core, until } = await start({ status: "BEHIND" });
-    expect(await tap("merge_pr")).toMatchObject({ ok: false, refusal: { code: "pr_updated", ways: [{ do: "act", action: "merge_pr", how: "when_ready" }, { do: "open" }] } });
-    expect(await tap("merge_pr", { how: "when_ready" })).toMatchObject({ ok: true, waiting: true });
+    expect(await tap("merge_pr", SAW)).toMatchObject({ ok: false, refusal: { code: "pr_updated", ways: [{ do: "act", action: "merge_pr", how: "when_ready" }, { do: "open" }] } });
+    expect(await tap("merge_pr", { how: "when_ready", head: "h2", base: "main" })).toMatchObject({ ok: true, waiting: true });
     Object.assign(g, { status: "CLEAN", checks: [{ name: "test", status: "COMPLETED", conclusion: "SUCCESS" }] });
     clock.advance(60_000);
     await until(() => card(core).state === "merged" || undefined);
     expect(calls.filter((c) => c.startsWith("pr merge"))).toEqual(["pr merge 7 -R me/repo --squash --match-head-commit h2"]);
-    expect(calls.join("\n")).not.toMatch(/force|admin|rebase/);
+    expect(calls.join("\n")).not.toMatch(/force|admin|rebase|--auto/);
+    expect(calls[0]).toContain("head=h1");
   });
 
   test("a waiting merge is still waited for after Ducter restarts", async () => {
     const { core, tap, g, merge } = await start({ status: "BLOCKED", checks: [{ name: "t", status: "IN_PROGRESS" }] });
-    await tap("merge_pr", { how: "when_ready" });
+    await tap("merge_pr", { how: "when_ready", ...SAW });
     const { createPrMerges } = await import("../../core/src/pr-merges.ts");
     const again = createPrMerges({ log: core.log, tasks: core.tasks as never, clock: new FakeClock(), gh: { run: gitHub({ state: g.state }).run, sleep: async () => {} } });
     stops.push(() => again.stop());
@@ -457,5 +495,343 @@ test("no gh sign-in on the home nor on the task's computer: the task's computer 
   const signedOut: GhRun = async () => ({ code: 4, out: "", err: "To get started with GitHub CLI, please run:  gh auth login" });
   const { core, tap } = await boot(repo(), { on: "worker", workerGh: signedOut });
   seen(core);
-  expect((await tap("merge_pr")).refusal).toMatchObject({ code: "gh_signed_out", facts: { device: "vps-2" }, ways: [{ do: "sign_in", device: "w1" }, { do: "act", action: "merge_pr" }] });
+  expect((await tap("merge_pr", SAW)).refusal).toMatchObject({ code: "gh_signed_out", facts: { device: "vps-2" }, ways: [{ do: "sign_in", device: "w1" }, { do: "act", action: "merge_pr" }] });
+});
+
+// ---------- D1159's review: each of these did the wrong thing before ----------
+
+describe("merging what the person saw, and only while they want it", () => {
+  const start = async (over: Record<string, any> = {}, wrap?: (run: GhRun, g: ReturnType<typeof gitHub>["g"]) => GhRun) => {
+    const hub = gitHub(over);
+    const clock = new FakeClock(Date.now());
+    const b = await boot(repo(), { clock, homeGh: wrap ? wrap(hub.run, hub.g) : hub.run });
+    seen(b.core, { ...SAW, approvedBy: ["ann"] });
+    const tick = async () => (clock.advance(60_000), await Bun.sleep(60));
+    return { ...b, ...hub, clock, tick };
+  };
+
+  test("a commit or a base they didn't see is refused, and the sentence's own button covers what is there now", async () => {
+    const { tap, g, calls } = await start();
+    g.head = "h9";
+    const no = await tap("merge_pr", SAW);
+    expect(no.refusal).toMatchObject({ code: "pr_moved", facts: { head: "h9", base: "main" }, ways: [{ do: "act", action: "merge_pr", head: "h9", base: "main" }, { do: "open" }] });
+    Object.assign(g, { head: "h1", base: "release" });
+    expect((await tap("merge_pr", SAW)).refusal).toMatchObject({ code: "pr_moved", facts: { base: "release" } });
+    // Nothing on their screen said which commit: asked, never guessed.
+    expect((await tap("merge_pr")).refusal).toMatchObject({ code: "pr_unseen", facts: { head: "h1", base: "release" } });
+    expect(calls).toEqual([]);
+    expect(await tap("merge_pr", { head: "h1", base: "release" })).toMatchObject({ ok: true });
+  });
+
+  test("sent to another base while it waits: the wait ends, nothing is merged", async () => {
+    const { core, tap, g, calls, tick } = await start(BUSY);
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    Object.assign(g, GREEN, { base: "release" });
+    await tick();
+    expect(card(core).merge).toMatchObject({ state: "stopped", refusal: { code: "pr_moved", facts: { base: "release" } } });
+    expect(calls).toEqual([]);
+  });
+
+  test("Stop waiting holds while GitHub can't be reached", async () => {
+    let down = false;
+    const { core, tap, g, calls, tick } = await start(BUSY, (run) => async (a, o) => (down ? { code: 1, out: "", err: "dial tcp: lookup api.github.com: no such host" } : run(a, o)));
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    down = true;
+    expect(await tap("merge_pr", { how: "stop" })).toMatchObject({ ok: true });
+    expect(card(core).merge).toBeUndefined();
+    down = false;
+    Object.assign(g, GREEN);
+    await tick();
+    expect(card(core).state).toBe("open");
+    expect(calls).toEqual([]);
+  });
+
+  test("Stop waiting in the middle of a look, or of the tap itself: answered at once, nothing merged", async () => {
+    let hold: Promise<void> | undefined;
+    let go!: () => void;
+    const { core, tap, g, calls, clock } = await start(BUSY, (run) => async (a, o) => (await hold, run(a, o)));
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    hold = new Promise((r) => (go = r));
+    Object.assign(g, GREEN);
+    clock.advance(60_000);
+    await Bun.sleep(20);
+    expect(await tap("merge_pr", { how: "stop" })).toMatchObject({ ok: true });
+    const again = tap("merge_pr", SAW);
+    await Bun.sleep(20);
+    expect(await tap("merge_pr", { how: "stop" })).toMatchObject({ ok: true });
+    go();
+    hold = undefined;
+    expect((await again).ref).toBeUndefined();
+    await Bun.sleep(60);
+    expect(calls).toEqual([]);
+    expect(card(core)).toMatchObject({ state: "open" });
+    expect(card(core).merge).toBeUndefined();
+  });
+
+  test("Merge when it's ready waits for the review somebody was asked for", async () => {
+    const { core, tap, g, calls, tick } = await start({ ...GREEN, awaiting: ["ann"] });
+    expect(await tap("merge_pr", { how: "when_ready", ...SAW })).toMatchObject({ ok: true, waiting: true });
+    expect(calls).toEqual([]);
+    g.awaiting = [];
+    await tick();
+    expect(card(core).state).toBe("merged");
+  });
+
+  test("why it stopped goes once its cause is over, and with the next tap", async () => {
+    const { core, tap, g, tick } = await start(BUSY);
+    const fail = { checks: [{ name: "t", status: "COMPLETED", conclusion: "FAILURE" }] };
+    const checks = (failed: string[]) => ({ passed: 1 - failed.length, total: 1, failed, pending: [] });
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    Object.assign(g, fail);
+    await tick();
+    expect(card(core).merge).toMatchObject({ state: "stopped", refusal: { code: "pr_failing" } });
+    seen(core, { ...SAW, checks: checks(["t"]) }); // the next look sees the same failure
+    expect(card(core).merge).toMatchObject({ state: "stopped" });
+    seen(core, { ...SAW, head: "h2", checks: checks([]) });
+    expect(card(core).merge).toBeUndefined();
+    Object.assign(g, BUSY);
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    Object.assign(g, fail);
+    await tick();
+    expect(card(core).merge).toMatchObject({ state: "stopped" });
+    g.head = "h3";
+    await tap("merge_pr", SAW); // refused for its own reason
+    expect(card(core).merge).toBeUndefined();
+  });
+
+  test("a moment's trouble at GitHub is tried again, never the end of a wait", async () => {
+    let n = 0;
+    const { core, tap, g, tick } = await start(BUSY, (run) => async (a, o) => (a[1] === "merge" && !n++ ? { code: 1, out: "", err: "GraphQL: Base branch was modified. Review and try the merge again. (mergePullRequest)" } : run(a, o)));
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    Object.assign(g, GREEN);
+    await tick();
+    expect(card(core).state).toBe("merged");
+  });
+
+  test("an update of the branch that brought in anything but the base is not merged", async () => {
+    for (const evil of [{ onBase: "diverged" }, { parents: "h1 m1 x1" }, { parents: "x1 m1" }]) {
+      const hub = gitHub({ status: "BEHIND", ...evil });
+      expect(await mergePr({ pr: "me/repo#7", how: "when_ready", ...SAW }, { run: hub.run, sleep: async () => {} })).toMatchObject({ ok: false, refusal: { code: "pr_moved" } });
+    }
+  });
+
+  test("merged but not read back says that, and a wait finds it merged", async () => {
+    let dark = false;
+    const { core, tap, g, tick } = await start(BUSY, (run) => async (a, o) => {
+      if (dark) return { code: 1, out: "", err: "HTTP 502" };
+      const r = await run(a, o);
+      if (a[1] === "merge") dark = true;
+      return r;
+    });
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    Object.assign(g, GREEN);
+    await tick();
+    expect(g.state).toBe("MERGED");
+    expect(card(core).merge).toMatchObject({ state: "waiting" });
+    dark = false;
+    await tick();
+    expect(card(core).state).toBe("merged");
+    expect(core.tasks.get("t1")!.integrated).toMatchObject({ act: "merge" });
+    const hub = gitHub();
+    let gone = false;
+    const run: GhRun = async (a, o) => (gone ? { code: 1, out: "", err: "HTTP 502" } : ((gone = a[1] === "merge"), hub.run(a, o)));
+    expect(await mergePr({ pr: "me/repo#7", ...SAW }, { run, sleep: async () => {} })).toMatchObject({ refusal: { code: "pr_unread_after" } });
+  });
+
+  test("merged by somebody else, at another commit: never told as the person's merge", async () => {
+    const { core, tap, g, merge, tick } = await start(BUSY);
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    g.head = "h9";
+    merge();
+    await tick();
+    expect(card(core).state).toBe("merged");
+    expect(core.tasks.get("t1")!.integrated).toBeUndefined();
+  });
+
+  test("tapped again, the seven days start over", async () => {
+    const { core, tap, clock } = await start(BUSY);
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    const first = card(core).merge!.at;
+    clock.advance(3_600_000);
+    await Bun.sleep(30);
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    expect(Date.parse(card(core).merge!.at) - Date.parse(first)).toBeGreaterThanOrEqual(3_600_000);
+  });
+});
+
+describe("what goes into a commit, and where it goes", () => {
+  const index = (p: Repo & { worktree: string }) => sh(p.worktree, "status", "--porcelain");
+  const both = (p: Repo) => [["open_pr", () => openDraftPr(p, { gh: ghScript(), commit: "T" })], ["merge", () => mergeTaskBranch(p)]] as const;
+
+  test("a key the task staged itself, or under a name a tool gives it, stops both; the index is as it was", async () => {
+    const p = repo();
+    put(p.worktree, ".env", "KEY=1\n");
+    sh(p.worktree, "add", ".env");
+    mkdirSync(join(p.worktree, ".aws"));
+    for (const f of [".aws/credentials", ".envrc", ".dev.vars", "prod.tfvars"]) put(p.worktree, f, "k");
+    const was = index(p);
+    for (const [action, go] of both(p)) {
+      expect(await go()).toMatchObject({ ok: false, refusal: { code: "key_files", facts: { files: [".aws/credentials", ".dev.vars", ".env", ".envrc", "prod.tfvars"] }, ways: [{ do: "act", action, how: "without" }, { do: "ask" }, { do: "changes" }] } });
+      expect(index(p)).toBe(was);
+    }
+    expect(sh(p.origin, "branch", "--list", "ducter/*")).toBe("");
+    expect(await openDraftPr(p, { gh: ghScript(), commit: "T", without: true })).toMatchObject({ ok: true });
+    expect(sh(p.origin, "ls-tree", "-r", "--name-only", "ducter/fix").split("\n")).toEqual(["a.txt", "b.txt", "c.txt"]);
+  });
+
+  test("a file GitHub doesn't take, and a repository inside this one, are named before anything is committed", async () => {
+    const p = repo();
+    writeFileSync(join(p.worktree, "dump.sql"), "");
+    truncateSync(join(p.worktree, "dump.sql"), 101 * 1024 * 1024);
+    const head = sh(p.worktree, "rev-parse", "HEAD");
+    for (const [, go] of both(p)) expect(await go()).toMatchObject({ refusal: { code: "too_large", facts: { files: ["dump.sql"] } } });
+    rmSync(join(p.worktree, "dump.sql"));
+    const inner = join(p.worktree, "vendor");
+    Bun.spawnSync(["git", "init", "-q", inner]);
+    for (const [, go] of both(p)) expect(await go()).toMatchObject({ refusal: { code: "nested_repo", facts: { files: ["vendor"] } } }); // no commit in it yet
+    put(inner, "x", "x");
+    sh(inner, "add", ".");
+    sh(inner, "commit", "-qm", "n");
+    for (const [, go] of both(p)) expect(await go()).toMatchObject({ refusal: { code: "nested_repo", facts: { files: ["vendor"] } } });
+    expect(sh(p.worktree, "rev-parse", "HEAD")).toBe(head);
+    expect(index(p)).toBe("?? vendor/");
+  }, 30_000);
+
+  test("a conflict left in a file by a stash is never committed", async () => {
+    const p = repo();
+    put(p.worktree, "a.txt", "stashed\n");
+    sh(p.worktree, "stash", "push", "-m", "x");
+    put(p.worktree, "a.txt", "other\n");
+    sh(p.worktree, "commit", "-qam", "o");
+    sh(p.worktree, "stash", "apply");
+    for (const [, go] of both(p)) expect(await go()).toMatchObject({ refusal: { code: "unmerged", facts: { files: ["a.txt"] } } });
+    expect(sh(p.repoPath, "show", "main:a.txt")).toBe("a");
+  });
+
+  test("HEAD on no branch: refused, never a PR without the work", async () => {
+    const p = repo();
+    sh(p.worktree, "checkout", "-q", "--detach");
+    put(p.worktree, "late.txt", "late\n");
+    for (const [, go] of both(p)) expect(await go()).toMatchObject({ refusal: { code: "detached" } });
+    expect(sh(p.origin, "branch", "--list", "ducter/*")).toBe("");
+  });
+
+  test("a hook that says no without a word leaves nothing staged; one that watches merges isn't called a conflict", async () => {
+    const p = repo();
+    put(p.worktree, "b.txt", "x\n");
+    put(p.worktree, "n.txt", "n\n");
+    const was = index(p);
+    const hook = (name: string, text: string) => writeFileSync(join(p.repoPath, ".git/hooks", name), `#!/bin/sh\n${text}\nexit 1\n`, { mode: 0o755 });
+    hook("pre-commit", "");
+    expect(await openDraftPr(p, { gh: ghScript(), commit: "T" })).toMatchObject({ refusal: { code: "hook_silent" } });
+    expect(index(p)).toBe(was);
+    rmSync(join(p.repoPath, ".git/hooks/pre-commit"));
+    hook("pre-merge-commit", "echo 'tests failed' >&2");
+    expect(await mergeTaskBranch(p)).toMatchObject({ refusal: { code: "hook_refused", facts: { said: "tests failed" } } });
+    expect(sh(p.repoPath, "status", "--porcelain")).toBe("");
+  });
+
+  test("Merge takes the new files too, as a PR does", async () => {
+    const p = repo();
+    put(p.worktree, "new.txt", "new\n");
+    expect(await mergeTaskBranch(p)).toMatchObject({ ok: true });
+    expect(sh(p.repoPath, "show", "main:new.txt")).toBe("new");
+  });
+
+  test("commits the task rewrote away don't come back from GitHub", async () => {
+    const p = repo();
+    put(p.worktree, "secret.txt", "s\n");
+    sh(p.worktree, "add", ".");
+    sh(p.worktree, "commit", "-qm", "with secret");
+    sh(p.worktree, "push", "-q", "origin", "ducter/fix");
+    sh(p.worktree, "reset", "-q", "--hard", "HEAD~1");
+    put(p.worktree, "ok.txt", "ok\n");
+    expect(await openDraftPr(p, { gh: ghScript(), commit: "T" })).toMatchObject({ refusal: { code: "push_conflict" } });
+    expect(sh(p.worktree, "ls-files").split("\n")).not.toContain("secret.txt");
+  });
+
+  test("the person's edits are left alone though their git autostashes", async () => {
+    const p = repo();
+    put(p.worktree, "a.txt", "theirs\n");
+    sh(p.worktree, "commit", "-qam", "x");
+    sh(p.repoPath, "config", "merge.autoStash", "true");
+    put(p.repoPath, "a.txt", "the person's edit\n");
+    expect(await mergeTaskBranch(p)).toMatchObject({ refusal: { code: "checkout_dirty", facts: { files: ["a.txt"] } } });
+    expect(readFileSync(join(p.repoPath, "a.txt"), "utf8")).toBe("the person's edit\n");
+    expect(sh(p.repoPath, "stash", "list")).toBe("");
+  });
+
+  test("the base moved after the merge was worked out: worked out again, nothing undone", async () => {
+    const p = repo();
+    sh(p.repoPath, "switch", "-q", "-c", "mine");
+    const wt2 = join(dir, "wt2");
+    sh(p.repoPath, "worktree", "add", "-q", wt2, "-b", "two", "main");
+    put(wt2, "two.txt", "two\n");
+    sh(wt2, "add", ".");
+    sh(wt2, "commit", "-qm", "two");
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    const real = Bun.which("git")!;
+    // Another merge lands right after git worked this one out.
+    writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$*" in *merge-tree*) ${real} "$@"; c=$?; [ -f ${dir}/once ] || { touch ${dir}/once; ${real} -C ${p.repoPath} update-ref refs/heads/main two; }; exit $c;; esac\nexec ${real} "$@"\n`, { mode: 0o755 });
+    const was = process.env.PATH;
+    process.env.PATH = `${bin}:${was}`;
+    try {
+      expect(await mergeTaskBranch(p)).toMatchObject({ ok: true });
+    } finally {
+      process.env.PATH = was;
+    }
+    expect(existsSync(join(dir, "once"))).toBe(true);
+    expect(sh(p.repoPath, "ls-tree", "--name-only", "main").split("\n")).toEqual(["a.txt", "b.txt", "c.txt", "two.txt"]);
+  });
+
+  test("the base being rebased, its folder gone, or its index held: each said as it is, the base not moved", async () => {
+    const p = repo();
+    sh(p.repoPath, "switch", "-q", "-c", "up");
+    put(p.repoPath, "a.txt", "up\n");
+    sh(p.repoPath, "commit", "-qam", "up");
+    sh(p.repoPath, "switch", "-q", "main");
+    put(p.repoPath, "a.txt", "main\n");
+    sh(p.repoPath, "commit", "-qam", "mine");
+    sh(p.repoPath, "rebase", "up");
+    const main = sh(p.repoPath, "rev-parse", "main");
+    expect(await mergeTaskBranch(p)).toMatchObject({ refusal: { code: "base_busy", facts: { base: "main" } } });
+    expect(sh(p.repoPath, "rev-parse", "main")).toBe(main);
+    sh(p.repoPath, "rebase", "--abort");
+    writeFileSync(join(p.repoPath, ".git/index.lock"), "");
+    expect(await mergeTaskBranch(p)).toMatchObject({ refusal: { code: "index_locked" } });
+    rmSync(join(p.repoPath, ".git/index.lock"));
+    sh(p.repoPath, "switch", "-q", "up");
+    const gone = join(dir, "gone");
+    sh(p.repoPath, "worktree", "add", "-q", gone, "main");
+    rmSync(gone, { recursive: true });
+    expect(await mergeTaskBranch(p)).toMatchObject({ refusal: { code: "checkout_gone", facts: { path: expect.stringContaining("gone") } } });
+    expect(sh(p.repoPath, "rev-parse", "main")).toBe(main);
+  });
+
+  test("another task at work in the checkout it would merge into is named", async () => {
+    const p = repo();
+    expect(await mergeTaskBranch(p, { others: [{ cwd: `${p.repoPath}/`, title: "Tidy the docs" }] })).toMatchObject({ refusal: { code: "checkout_in_use", facts: { task: "Tidy the docs", base: "main" } } });
+    expect(await mergeTaskBranch(p, { others: [{ cwd: p.worktree, title: "x" }] })).toMatchObject({ ok: true });
+  });
+
+  test("a turn under way behind a question is still a turn; one asked for while its work is committed starts after", async () => {
+    const p = repo();
+    put(p.worktree, "half.txt", "half\n");
+    let busy = true;
+    const sent: string[] = [];
+    const { core, runner, tap } = await boot(p, { gh: ghScript('sleep 0.4; echo done >> "$(dirname "$0")/pr.done"; echo https://github.com/me/repo/pull/7'), report: false, harness: { busy: () => busy, send: (t) => void sent.push(`${existsSync(join(dir, "pr.done"))} ${t}`) } });
+    core.tasks.setState("t1", "needs_you", "hot");
+    expect((await tap("open_pr")).refusal).toEqual({ code: "still_working" });
+    expect((await tap("merge")).refusal).toEqual({ code: "still_working" });
+    expect(sh(p.origin, "branch", "--list", "ducter/*")).toBe("");
+    busy = false;
+    sent.length = 0;
+    const pr = tap("open_pr");
+    await Bun.sleep(100);
+    await runner.send("t1", "one more thing", undefined, "user");
+    expect(await pr).toMatchObject({ ok: true });
+    expect(sent.filter((x) => x.includes("one more thing"))).toHaveLength(1);
+    expect(sent.find((x) => x.includes("one more thing"))).toStartWith("true ");
+  });
 });

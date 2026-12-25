@@ -18,7 +18,7 @@ import (
 const refusalAt = "2026-12-20T10:00:00Z"
 
 func refusalPR(merge *protocol.PRMerge, passed int, pending ...string) protocol.TaskPR {
-	st := &protocol.OwnedStanding{At: refusalAt, Checks: &protocol.OwnedChecks{Total: passed + len(pending), Passed: passed, Pending: pending}}
+	st := &protocol.OwnedStanding{At: refusalAt, Head: "h1", Base: "main", Checks: &protocol.OwnedChecks{Total: passed + len(pending), Passed: passed, Pending: pending}}
 	if len(pending) == 0 {
 		st.ApprovedBy, st.Merge = []string{"ana"}, "clean"
 	}
@@ -150,7 +150,7 @@ func TestMergePRFromTheTask(t *testing.T) {
 		t.Fatalf("a ready PR offers %q", got)
 	}
 	app.integrate("t1", "merge_pr", "")
-	if f := lastIntegrate(*sent); f == nil || f.Action != "merge_pr" || f.PR != "o/r#7" || f.How != "" {
+	if f := lastIntegrate(*sent); f == nil || f.Action != "merge_pr" || f.PR != "o/r#7" || f.How != "" || f.Head != "h1" || f.Base != "main" {
 		t.Fatalf("sent %+v", f)
 	}
 	if app.S.Task("t1").Acting != "merge_pr" {
@@ -177,5 +177,35 @@ func TestMergePRFromTheTask(t *testing.T) {
 
 	if got := mergeOffer(&store.Task{Card: &protocol.TaskCard{PRs: []protocol.TaskPR{{PR: "o/r#7", State: "merged"}}}}); got != "" {
 		t.Fatalf("a merged PR offers %q", got)
+	}
+}
+
+// A merge covers what the person saw: the card's commit, or the one a no's
+// words named. Its answer lost with the socket, the card settles it.
+func TestAMergeCoversWhatWasSeen(t *testing.T) {
+	app, sent := refusalApp(t, i18n.EN, refusalPR(nil, 3))
+	r := &protocol.Refusal{Code: "pr_moved", Facts: map[string]any{"pr": "o/r#7", "head": "h9", "base": "release"}, Ways: []protocol.RefusalWay{{Do: "act", Action: "merge_pr", Head: "h9long", Base: "release"}}}
+	if w := app.L.RefusalWays(r); len(w) != 1 || w[0].Label != "Merge this commit" {
+		t.Fatalf("ways %+v", w)
+	}
+	app.takeWay("t1", r, r.Ways[0])
+	if f := lastIntegrate(*sent); f == nil || f.PR != "o/r#7" || f.Head != "h9long" || f.Base != "release" {
+		t.Fatalf("sent %+v", f)
+	}
+	if app.actSent["t1"] != "merge_pr" {
+		t.Fatalf("not followed over a dropped socket: %v", app.actSent)
+	}
+	task := app.S.Task("t1")
+	app.inDoubt = map[string]string{"t1": "merge_pr"}
+	app.settleInDoubt()
+	if task.Acting != "" || task.Unsure != "merge_pr" {
+		t.Fatalf("acting %q unsure %q", task.Acting, task.Unsure)
+	}
+	task.Card.PRs = []protocol.TaskPR{refusalPR(&protocol.PRMerge{State: "waiting", At: refusalAt}, 3)}
+	task.Acting, task.Unsure = "merge_pr", ""
+	app.inDoubt = map[string]string{"t1": "merge_pr"}
+	app.settleInDoubt()
+	if task.Acting != "" || task.Unsure != "" {
+		t.Fatalf("a wait the card shows: acting %q unsure %q", task.Acting, task.Unsure)
 	}
 }

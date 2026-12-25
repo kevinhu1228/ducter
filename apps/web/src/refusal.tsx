@@ -20,7 +20,7 @@ export function takeWay(taskId: string, r: Refusal, w: RefusalWay) {
   switch (w.do) {
     case "act":
       if (w.action === "undrop") return A.taskAction(taskId, "reopen");
-      return w.action && A.taskAction(taskId, w.action, w.how);
+      return w.action && A.taskAction(taskId, w.action, w.how, w.action === "merge_pr" ? { ...(typeof r.facts?.pr === "string" ? { pr: r.facts.pr } : {}), ...(w.head ? { head: w.head, base: w.base } : {}) } : undefined);
     case "ask": {
       const words = refusalAsk(r, A.L.locale);
       // Said as the person's own message; what stopped it is the task's now.
@@ -94,11 +94,18 @@ export function MergePrBtn({ task, size, plain }: { task: Task; size?: "sm"; pla
 export function PrNext({ task }: { task: Task }) {
   const pr = !finished(task) && openPrOf(task);
   if (!pr) return null;
-  const later = mergeOffer(task) === "later" && attention(task) !== "working" && !task.acting;
-  if (!later && !task.acting && !pr.merge && task.acted?.ok !== false) return null;
+  const later = mergeOffer(task) === "later" && attention(task) !== "working" && !task.acting && !task.unsure;
+  if (!later && !task.acting && !task.unsure && !pr.merge && task.acted?.ok !== false) return null;
   return (
     <div class="outcome" data-says={task.id}>
       {task.acting && <span class="small">{t(`result.acting.${task.acting}`, "")}</span>}
+      {task.unsure && (
+        // The answer was lost with the connection, and nothing since says what became of it.
+        <div class="btns">
+          <span class="small">{t("result.unsure")}</span>
+          <Btn kind="secondary" label={t("task.action.retry")} about={title(task)} onClick={() => A.retryAction(task.id)} />
+        </div>
+      )}
       {later && (
         <div class="btns">
           <MergePrBtn task={task} />
