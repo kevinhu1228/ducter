@@ -56,7 +56,11 @@ describe.if(!!CHROME)("in the real client", () => {
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: at!.x, y: at!.y, ...(type === "mouseMoved" ? {} : { button: "left", clickCount: 1, modifiers }) });
     return at!;
   };
+  // The demo's tasks ended a few hours ago; just after midnight that is yesterday, and the list has other rows.
+  const noon = 12 - new Date().getUTCHours();
+  const zone = `Etc/GMT${noon > 0 ? "-" : "+"}${Math.abs(noon)}`;
   const start = async (tab: Tab, w: number, hash: string, keep: Record<string, string> = {}) => {
+    await tab.send("Emulation.setTimezoneOverride", { timezoneId: zone });
     await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: w < 1000 ? 844 : 900, deviceScaleFactor: 1, mobile: w < 1000 });
     await tab.open(`${url}/app?a=${Math.random()}`, "!!document.querySelector('header.top')");
     await tab.probe(`(localStorage.clear(), Object.entries(${JSON.stringify({ "ducter.lang": "en", ...keep })}).forEach(([k, v]) => localStorage.setItem(k, v)), 1)`);

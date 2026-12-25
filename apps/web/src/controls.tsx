@@ -655,12 +655,25 @@ export function Seg<V extends string | number>(p: { label: string; value: V | un
       // D445: a choice whose own words overflow it counts too (the buttons shrink before the row does:
       // To-do sources' "Take it directly" ran into "Don't tell me" at 390).
       const row = el.closest(".chat-row") as HTMLElement | null;
-      const spill = () =>
+      const wide = () =>
         el.scrollWidth > el.clientWidth + 1 ||
         [...el.children].some((b) => b.scrollWidth > b.clientWidth + 1) ||
         // A choice in a row that is already past the card (a full-width phone track) is no fit,
         // however wide the choice itself grew.
         (!!row && row.scrollWidth > row.clientWidth + 1);
+      // D1158: whichever is chosen: its words are bolder, so a track that fitted at rest ran "Gemini
+      // (experimental)" into its edge once picked. Measured with each one chosen, a pick never refolds it.
+      const words = [...el.children] as HTMLElement[];
+      const spill = () => {
+        try {
+          return words.some((on) => {
+            for (const b of words) b.style.fontWeight = b === on ? "700" : "500";
+            return wide();
+          });
+        } finally {
+          for (const b of words) b.style.fontWeight = "";
+        }
+      };
       if (!spill()) return;
       // Long words first take their own width and share the room left: an English "Follow the
       // system" beside Light and Dark fits one track this way, where equal thirds stacked three

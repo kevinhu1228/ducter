@@ -1319,7 +1319,7 @@ export interface Bodies {
   // stream, never shown; the replay and `ducter usage` read it.
   decide_read: {
     door: "door" | "mention" | "answer" | "route";
-    backend: "model" | "jev" | "none";
+    backend: "model" | "jev" | "gemini" | "none";
     model?: string;
     /** The question's id (its wording's version), so a change of wording splits the measurements. */
     question: string;
@@ -1327,10 +1327,10 @@ export interface Bodies {
     pick: string;
     /** The backend's own answer before any fall-back (absent: none came). */
     said?: string;
-    /** The probability of the pick, when the backend gives one (Jev); the cheapest model gives none. */
+    /** The probability of the pick, when the backend gives one (Jev, Gemini); the cheapest model gives none. */
     p?: number;
     ms: number;
-    fell?: "timeout" | "error" | "low" | "other" | "budget" | "off";
+    fell?: "timeout" | "error" | "blocked" | "low" | "other" | "budget" | "off";
     chat?: string;
   };
   // A call into one of the user's connections (D96, design/connectors.md): their OpenConnector or
@@ -4151,11 +4151,17 @@ export interface Settings {
   decide?: DecideSettings;
 }
 
-/** D969: the decision port's backend at the chat-app doors. */
+/** D969, D1158: who makes the quick calls: the person's cheapest model, TypeSafe's Jev or Google's Gemini. */
+export type DecideBackendKind = "model" | "jev" | "gemini";
 export interface DecideSettings {
   jev: boolean;
   key: boolean;
   offered?: true;
+  /** D1158: who makes them now. Always sent by a home that knows Gemini, so its absence is an older
+   *  home, where a client offers Jev alone. Older clients keep reading `jev` and `key`. */
+  backend?: DecideBackendKind;
+  /** Whether the person's own Gemini key is kept on the home (the key never leaves it). */
+  geminiKey?: true;
 }
 
 /**
@@ -4290,9 +4296,10 @@ export interface TaskAccount {
 }
 
 export type SettingsPatch = Omit<Partial<Settings>, "languages" | "memTalkOffer" | "taskAccounts" | "decide"> & {
-  /** D969: the Jev switch, and the person's pasted key ("" clears it). The key is
-   *  written to its own file on the home, never into settings.json, the Log or a frame. */
-  decide?: { jev?: boolean; key?: string };
+  /** D969, D1158: who makes the quick calls, and a pasted key each ("" clears it). `backend` wins over
+   *  the older `jev`; a typed one needs its key, kept or in the same patch. Keys are written to
+   *  their own 0600 files on the home, never into settings.json, the Log or a frame. */
+  decide?: { jev?: boolean; key?: string; backend?: DecideBackendKind; geminiKey?: string };
   taskAccounts?: Partial<Record<HarnessId, Partial<TaskAccount>>>;
   /** D750: the person's languages as they chose them; [] goes back to inferring them. */
   languages?: LangTag[];

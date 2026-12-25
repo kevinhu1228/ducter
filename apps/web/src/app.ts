@@ -54,6 +54,7 @@ export type Speaker = { id?: string; name: string; wear: Wear; brand?: true };
 /** D568: the product itself, for A.speakerFor. */
 export const SPEAK_BRAND = "brand";
 import { spokenPeers } from "./mem-view.ts";
+import { decideAfter } from "./decide-now.ts";
 import { bulkSaid } from "./bulk-said.ts";
 import { firstResultSeen, markFirstResultSeen } from "./first-result.ts";
 
@@ -3316,7 +3317,7 @@ class AppState {
         ...rest,
         ...(mergedTa ? { taskAccounts: mergedTa } : {}),
         ...(languages?.length ? { languages: { tags: languages, by: "chosen" as const } } : {}),
-        ...(decide && this.settings.decide ? { decide: { ...this.settings.decide, ...(typeof decide.jev === "boolean" ? { jev: decide.jev } : {}), ...(typeof decide.key === "string" ? { key: !!decide.key, ...(decide.key ? {} : { jev: false }) } : {}) } } : {}),
+        ...(decide && this.settings.decide ? { decide: decideAfter(this.settings.decide, decide) } : {}),
       };
     }
     if (patch.name && this.showsDefault()) this.S.personaName = patch.name;

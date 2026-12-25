@@ -79,10 +79,7 @@ var setIndex = []setEntry{
 	{id: "handoff", tab: TabPartner, key: "handoff.row", near: "handoff.title", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.LimitHandoff) })},
 	// D1022: 小判断交给 / Quick calls go to, in 更多 wherever quick calls are made.
 	{id: "decide", tab: TabPartner, key: "decide.row", near: "partner.more", value: sfSet(func(a *App) string {
-		if a.S.Settings.Decide != nil && a.S.Settings.Decide.Jev {
-			return a.L.T("decide.pick.jev")
-		}
-		return a.L.T("decide.pick.model")
+		return a.decideState(a.S.Settings)
 	}), shown: func(a *App) bool {
 		return a.S.Settings != nil && a.S.Settings.Decide != nil && a.S.Settings.Decide.Offered
 	}},
