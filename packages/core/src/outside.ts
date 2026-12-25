@@ -6,6 +6,7 @@
 // Shown by default, read lazily (only when Past tasks asks, or the person asks the partner, D376) and locally; one tap hides an agent's
 // sessions for good (<dataDir>/outside.json). Ducter's own sessions are never listed (the Log
 // knows their ids; its folders and temporary folders are left out). Nothing leaves the home.
+import { handedNote } from "@ducter/runner/src/brief.ts";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -37,7 +38,7 @@ export interface OutsideDeps {
   largeBytes?: number;
   /** D1161: the task of Ducter's this session is, and whether the person has it in their terminal. */
   taskOf?: (sessionId: string) => { taskId: string; lent?: true } | undefined;
-  takeBack?: (taskId: string, sure: boolean) => Promise<unknown>;
+  takeBack?: (taskId: string) => Promise<unknown>;
 }
 
 /** D377: one session found for the partner, on the computer it is on ("local": the home). */
@@ -465,7 +466,12 @@ export function createOutside(d: OutsideDeps): Outside {
       const mine = own && d.tasks.get(own.taskId);
       const live = !!mine && mine.residency !== "archived" && !["dropped", "superseded"].includes(mine.attention);
       if (own?.lent && live) {
-        await d.takeBack?.(own.taskId, o.closed === true);
+        await d.takeBack?.(own.taskId); // whether it closed there is looked at, never taken from the hand-over
+        // What it was handed over with is what the task hears next, once it is back.
+        const note = handedNote(o.handover?.note?.trim() ?? "", o.handover?.ongoing?.trim());
+        const tell = (words: string, from: "ducter" | "user") => void runner?.send(own.taskId, words, undefined, from, undefined, undefined, { keep: true }).catch((err) => console.warn(`[outside] ${own.taskId}: what it was handed over with couldn't be said:`, (err as Error).message));
+        if (note) tell(note, "ducter");
+        if (o.ask?.trim()) tell(o.ask.trim(), "user");
         return { ok: true, taskId: own.taskId, reused: true };
       }
       // Carried on before: that task is the one to open (the person continues it there).

@@ -121,6 +121,8 @@ export interface RunnerOptions {
   parkIdleMs?: number;
   /** Between two tries at a session another process still has open (Codex). */
   heldWaitMs?: number;
+  /** D1161: how long a start waits for the task's last session to close before it lets go and goes on later (tests). */
+  closeWaitMs?: number;
   /**
    * The archive horizon: a finished task idle this long is archived (focus-window-states,
    * default 3 days, D514; env DUCTER_ARCHIVE_IDLE_MS). 0 = never. Checked at start and every
@@ -251,12 +253,32 @@ const WRITTEN_ELSEWHERE = /already has an active writer/i;
 const HELD_TRIES = 5;
 const HELD_WAIT_MS = 1_000;
 const isLentError = (err: unknown): boolean => (err as { lent?: unknown } | undefined)?.lent === true;
+/** D1161: its last session is still closing after CLOSE_WAITS_MS: nothing opens, and what waits goes once it has (closedAtLast). */
+class ClosingError extends Error {
+  readonly closing = true;
+  constructor() {
+    super("its last session is still closing");
+  }
+}
+const isClosing = (err: unknown): boolean => (err as { closing?: unknown } | undefined)?.closing === true;
+/** D1161: nobody could say its last session here ended: it fails with Try again, which asks once more. */
+class UnshutError extends Error {
+  readonly unshut = true;
+  constructor() {
+    super("its last session on this computer may still be open");
+  }
+}
+/** The session itself is all there: never a new one from its record beside it. */
+const isKept = (err: unknown): boolean => isLentError(err) || isClosing(err) || (err as { unshut?: unknown } | undefined)?.unshut === true;
 
 interface TaskRt {
   /** D1161: session starts asked for and not answered; sessions on their way out; those whose computer hasn't said they ended. */
   starting?: number;
   shutting?: Set<Promise<void>>;
   unshut?: Set<HarnessSession>;
+  /** Its close is watched past CLOSE_WAITS_MS; goesOn: what it says to go on with then, when work of its own was to. */
+  closeWatched?: boolean;
+  goesOn?: string;
   lettingGo?: ReturnType<NonNullable<Runner["letGo"]>>;
   /** D1040: a Ducter tool call this turn failed in the harness's own MCP link (its client gave the
    *  link up, as Codex does after the home restarts under it): the turn's end parks it for a fresh one. */
@@ -942,10 +964,46 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   async function lastClosed(t: TaskRt) {
     if (!besides(t, t.shutting).length && !besides(t, t.unshut).length) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const shut = await Promise.race([allShut(t), new Promise<undefined>((r) => (timer = setTimeout(() => r(undefined), CLOSE_WAITS_MS)))]);
+    const closed = allShut(t);
+    const shut = await Promise.race([closed, new Promise<undefined>((r) => (timer = setTimeout(() => r(undefined), opts.closeWaitMs ?? CLOSE_WAITS_MS)))]);
     clearTimeout(timer);
-    if (shut === undefined) throw new Error("its last session is still closing");
-    if (!shut) throw new DeviceOfflineError(t.ops.device?.name ?? "its computer");
+    if (shut === undefined) {
+      if (!t.closeWatched) {
+        t.closeWatched = true;
+        void closed.finally(() => void setTimeout(() => void closedAtLast(t), 0)).catch(() => {});
+      }
+      throw new ClosingError();
+    }
+    if (!shut) throw t.ops.device ? new DeviceOfflineError(t.ops.device.name) : new UnshutError();
+  }
+  /** It has closed: what was kept back meanwhile goes on, the words that waited and the work it was in. */
+  async function closedAtLast(t: TaskRt) {
+    t.closeWatched = undefined;
+    const again = t.goesOn;
+    t.goesOn = undefined;
+    await t.move;
+    await opened(t);
+    if (disposed || t.dropped || t.session || t.starting || lent(t)) return;
+    if (again !== undefined && !t.stands && !sayable(t)) return resumeHere(t, true, again || undefined);
+    if (again !== undefined) t.cutOff = true;
+    if (t.owed.length || t.steers.length) void drain(t);
+  }
+  /** Kept back rather than failed: lent, or its last session still closing. cut: work of its own was to go on (with these words). */
+  function keptBack(t: TaskRt, err: unknown, cut?: { words?: string }): boolean {
+    if (isLentError(err)) return stayLent(t, !!cut), true;
+    if (!isClosing(err)) return false;
+    if (cut) t.goesOn = cut.words ?? "";
+    setState(t, currentAttention(t), "parked");
+    return true;
+  }
+  /** A first session, in a task whose earlier try at one may still be closing: it starts once that has. */
+  async function openFresh(t: TaskRt) {
+    for (;;)
+      try {
+        return await startSession(t, false);
+      } catch (err) {
+        if (!isClosing(err)) throw err;
+      }
   }
   const underWay = (p: Promise<unknown> | undefined) => !!p && Bun.peek.status(p) === "pending";
   async function letGoNow(t: TaskRt): Promise<Awaited<ReturnType<NonNullable<Runner["letGo"]>>>> {
@@ -1633,7 +1691,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
           woke = await wake(t);
         } catch (err) {
           if (disposed) return;
-          if (isLentError(err)) return stayLent(t); // D1161: they wait here
+          if (keptBack(t, err)) return; // D1161: they wait here
           t.answered = t.asks; // everyone waiting on this start has its answer: never one start per word
           if (!isOffline(err)) return cantCarryOn(t, err, t.owed, said, undefined, true);
           notSent(t, t.owed, err);
@@ -2148,6 +2206,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
         opening = harnessFor(t).start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
       } catch (err) {
         t.starting--;
+        if (isClosing(err)) t.starts!--; // nothing was opened
         throw err;
       }
       const over = () => void t.starting!--;
@@ -2377,7 +2436,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
         // D282: back in this agent's own earlier session: it hears what happened since (D1146: every step of it).
         return back ? handedBack(harnessName(back), progressOf(t).slice(-CARRY_CHECKPOINTS), await carryOver(t)) + since : "";
       } catch (err) {
-        if (isOffline(err) || isLentError(err)) throw err;
+        if (isOffline(err) || isKept(err)) throw err;
         const why = preview(err instanceof Error ? err.message : String(err), 300);
         if (WRITTEN_ELSEWHERE.test(why ?? "")) throw err; // it is all there, in someone's hands: never a new one beside it
         // D804: the agent took too long to answer as it loaded the session. Nothing was sent
@@ -2540,7 +2599,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       await startSession(t, true);
     } catch (err) {
       t.sessionId = undefined;
-      if (isOffline(err) || isLentError(err)) throw err;
+      if (isOffline(err) || isKept(err)) throw err;
       logEvent(t, { role: "system", from: "runner", text: `couldn't open the record as a session (${preview((err as Error).message, 200)}); it goes as text`, raw: { carried: { how: "text" } } });
       return undefined;
     }
@@ -2851,7 +2910,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       if (!t.session && t.sessionId) await startSession(t, true);
       if (wanted()) await sendTurn(t, text, "runner");
     } catch (err) {
-      if (isLentError(err)) return void accept(t, { text, from: "ducter", keep: true });
+      if (isLentError(err) || isClosing(err)) return void accept(t, { text, from: "ducter", keep: true });
       if (!isGone(err) || !t.sessionId) throw err;
       if (wanted() && !stopping && !t.session) await resumeHere(t, true, text);
     }
@@ -2876,7 +2935,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
         const seed = await resumeOrSeed(t);
         await sendTurn(t, seed || words, "runner");
       } catch (err) {
-        if (isLentError(err)) return stayLent(t, true);
+        if (keptBack(t, err, { words })) return;
         if (t.started !== mine.start) return; // it was started again since (its process ended, a move): that one says how it went
         const reason = preview(err instanceof Error ? err.message : String(err), 500);
         logEvent(t, { role: "system", from: "runner", text: `failed to resume: ${reason}` });
@@ -2956,11 +3015,11 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
         await sendTurn(t, seed || DEVICE_BACK, "runner");
       } else {
         tellWarm(t, await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd }));
-        await startSession(t, false);
+        await openFresh(t);
         await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
       }
     } catch (err) {
-      if (isLentError(err)) return stayLent(t, true);
+      if (keptBack(t, err, { words: DEVICE_BACK })) return;
       if (isOffline(err)) return deviceLost(t, true, !fromAlreadyOnline);
       // D472: one that never started says why it couldn't, with its fix, like any start that failed.
       if (neverStarted(t)) return startFailed(t, err);
@@ -3142,7 +3201,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       await sendTurn(t, SWITCHED_TO_CUA, "runner");
     } catch (err) {
       t.running = false;
-      if (isLentError(err)) return stayLent(t, true);
+      if (keptBack(t, err, { words: SWITCHED_TO_CUA })) return;
       const reason = preview(err instanceof Error ? err.message : String(err), 500);
       logEvent(t, { role: "system", from: "runner", text: `could not switch to Ducter's own browser: ${reason}` });
       setState(t, "failed", "parked", reason);
@@ -4039,11 +4098,11 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
           await sendTurn(t, seed || resumeAfterRestart(t.noReportTool), "runner");
         } else {
           tellWarm(t, await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd }));
-          await startSession(t, false);
+          await openFresh(t);
           await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
         }
       } catch (err) {
-        if (isLentError(err)) return stayLent(t, true);
+        if (keptBack(t, err, {})) return;
         if (t.started !== mine.start) return; // started again since: that one says how it went
         if (isOffline(err)) return deviceLost(t, true);
         if (neverStarted(t)) return startFailed(t, err); // D472: why it couldn't start, with its fix
@@ -4381,7 +4440,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     try {
       tellWarm(t, await t.ops.provision(resolved));
       await t.sidecar?.ready();
-      await startSession(t, false);
+      await openFresh(t);
       let first = kickoff(c.title, t.noReportTool);
       let briefText = c.body.brief;
       let media = c.body.media;
@@ -4998,7 +5057,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       // Never got a session (e.g. failed to start): start one from the brief.
       t.started = (async () => {
         tellWarm(t, await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd }));
-        await startSession(t, false);
+        await openFresh(t);
         await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
       })();
       try {
@@ -5196,6 +5255,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
           await t.started;
         } catch (err) {
           if (isOffline(err)) return deviceLost(t, true), { ok: true };
+          if (keptBack(t, err, {})) return { ok: true };
           const reason = preview(err instanceof Error ? err.message : String(err), 500);
           setState(t, "failed", "parked", reason);
           return { ok: false, message: reason };
@@ -5259,6 +5319,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
         try {
           await t.started;
         } catch (err) {
+          if (keptBack(t, err, {})) return { ok: true };
           const reason = preview(err instanceof Error ? err.message : String(err), 500);
           setState(t, "failed", "parked", reason);
           return { ok: false, message: reason };
@@ -5310,6 +5371,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
         try {
           await t.started;
         } catch (err) {
+          if (keptBack(t, err, { words: ON_ANOTHER_ACCOUNT })) return { ok: true };
           const reason = preview(err instanceof Error ? err.message : String(err), 500);
           setState(t, "failed", "parked", reason);
           return { ok: false, message: reason };

@@ -125,12 +125,19 @@ export function placeLines(q: Pick<LineQuote, "lines" | "part" | "near">, have: 
   // The same words can stand in several places: its neighbours, where they are shown, say which.
   const beside = (n: number, w?: string) => ((l) => w === undefined || l === undefined || nearPart(l) === w)(have.get(n));
   const fits = (n: number) => same(n) && beside(n - 1, q.near?.before) && beside(n + span + 1, q.near?.after);
+  const tells = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, "").length >= 3;
   const all: number[] = [];
   for (const n of have.keys()) if (same(n)) all.push(n);
-  if (fits(q.lines.from) && (q.near || all.length === 1)) return { state: "here" };
+  // Found once: one neighbour that still stands is enough, if it is more than a brace (its twin, left alone, has those too). Both are needed only to tell twins apart.
+  if (all.length === 1) {
+    const n = all[0]!;
+    const known = ([[n - 1, q.near?.before], [n + span + 1, q.near?.after]] as const).filter(([i, w]) => w !== undefined && have.has(i));
+    if (!known.every(([i, w]) => beside(i, w)) && !known.some(([i, w]) => beside(i, w) && tells(w!))) return { state: "changed" };
+    if (n === q.lines.from) return { state: "here" };
+  } else if (q.near && fits(q.lines.from)) return { state: "here" };
   // Moved only when there is no doubt which lines they are: found once, and more than a brace or two.
-  if (want.join("").replace(/[^\p{L}\p{N}]/gu, "").length < 3) return { state: "changed" };
-  const at = all.filter(fits);
+  if (!tells(want.join(""))) return { state: "changed" };
+  const at = all.length === 1 ? all : all.filter(fits);
   if (at.length !== 1 || at[0] === q.lines.from) return { state: "changed" };
   return { state: "moved", from: at[0]!, to: at[0]! + span };
 }

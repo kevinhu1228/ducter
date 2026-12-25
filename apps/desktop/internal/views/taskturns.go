@@ -473,6 +473,8 @@ func (a *App) block(c *ui.Context, task *store.Task, b *Block) {
 			switch { // D1161
 			case b.Bad:
 				a.divider(c, a.L.T("term.note.unread"))
+			case b.From < 0:
+				a.divider(c, a.L.T("term.note.cut"))
 			case b.From > 0:
 				a.divider(c, a.L.T("term.note.left", b.From))
 			default:

@@ -53,7 +53,7 @@ function fakeHome() {
   writeFileSync(join(dataDir, "persona.json"), JSON.stringify({ name: "小鸭", mem: { agentId: "ducter", owned: true } }));
   writeFileSync(join(dataDir, "partners.json"), JSON.stringify({ others: [{ id: "p2", name: "Home", look: "sand", createdAt: "x" }] }));
   writeFileSync(join(dataDir, "settings.json"), JSON.stringify({ language: "zh" }));
-  writeFileSync(join(dataDir, "in-terminal.json"), JSON.stringify({ version: 1, tasks: { t1: { state: "yours" } } }));
+  writeFileSync(join(dataDir, "in-terminal.json"), JSON.stringify({ version: 1, tasks: {} }));
   writeFileSync(join(dataDir, "keys.env"), "DEEPSEEK_API_KEY=sk-not-a-real-key\nCLAUDE_CODE_OAUTH_TOKEN=not-a-real-token\n");
   writeFileSync(join(dataDir, "mcp.secret"), "task-keys-stay-valid\n");
   writeFileSync(join(dataDir, "connection-tokens.json"), JSON.stringify({ github: "conn-not-real" }));

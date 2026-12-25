@@ -24,6 +24,7 @@ async function home(text: () => string | Promise<string>) {
   runner.workbench = (async (_id: string, req: { op: string; path: string }) => ({ op: "read", path: req.path, size: 1, version: "v", text: await text() })) as never;
   core.setRunner(runner);
   openTask(core.log, "t1");
+  openTask(core.log, "t2");
   const frames: ServerFrame[] = [];
   const ws = new WebSocket(core.url);
   ws.onmessage = (m) => frames.push(JSON.parse(String(m.data)));
@@ -78,3 +79,13 @@ test("a message whose lines are still being read holds the one after it", async 
   await Bun.sleep(20);
   expect(h.sent.map((s) => s.slice(0, 6).trim())).toEqual(["FIRST", "SECOND"]);
 });
+
+test("a reference that never resolves holds the message no longer than the lines do", async () => {
+  const h = await home(() => new Promise<string>(() => {}));
+  h.send({ text: "see @T2", refs: [{ kind: "task", id: "t2", label: "T2" }] });
+  h.send({ text: "NEXT" });
+  await Bun.sleep(1000);
+  expect(h.sent).toHaveLength(0); // still looked for
+  await h.until(() => h.sent.length === 2);
+  expect(h.sent[1]).toBe("NEXT");
+}, 12_000);

@@ -12,7 +12,7 @@ import { startCore } from "../src/core.ts";
 import { createInTerminal, sessionLook } from "../src/in-terminal.ts";
 import { ptr } from "bun:ffi";
 import { codexHolds } from "../src/local-agents/codex-lock.ts";
-import { createLocalAgents } from "../src/local-agents/index.ts";
+import { createLocalAgents, runsClaude } from "../src/local-agents/index.ts";
 import { writeSession } from "./fixtures-agents.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -99,7 +99,9 @@ async function boot(o: { park?: number } = {}) {
   mkdirSync(folder, { recursive: true });
   mkdirSync(join(home, ".claude", "sessions"), { recursive: true });
   const live = new Set<number>();
-  const reader = createLocalAgents({ home, env: {}, alive: (p) => live.has(p) });
+  /** What a look at that process finds: Claude Code, another program (not here), or nothing to go by (undefined). */
+  const claude = new Map<number, boolean | undefined>();
+  const reader = createLocalAgents({ home, env: {}, alive: (p) => live.has(p), isClaude: (p) => (claude.has(p) ? claude.get(p) : false) });
   const core = startCore({ dataDir: join(dir, "data"), port: 0, batchMs: 5, localAgents: reader, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [], kind: async () => "laptop" as const } });
   stops.push(() => core.stop());
   core.setPartner({ onTrigger: () => {} });
@@ -135,7 +137,7 @@ async function boot(o: { park?: number } = {}) {
     appendFileSync(file, `${JSON.stringify({ ...base, type: "user", message: { role: "user", content: "round half up" }, uuid: "t1", timestamp: at(5) })}\n${JSON.stringify({ ...base, type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "It rounds half up now." }] }, uuid: "t2", timestamp: at(6) })}\n`);
   };
   const lines = () => core.log.read({ stream: `task:${id}`, kinds: ["task_event"], limit: 500 }).map((e) => e.body as Bodies["task_event"]);
-  return { core, port, runner, id, ask, there, inTheirs, live, lines, folder, say, got, dir };
+  return { core, port, runner, id, ask, there, inTheirs, live, claude, lines, folder, say, got, dir };
 }
 
 test("lent once Ducter's own side closed; nothing reaches it meanwhile; taken back, what was said there is on the record and what waited is said", async () => {
@@ -331,6 +333,13 @@ test("what was said there is read as it was: a slash command, a first message in
   put(...Array.from({ length: 150 }, (_, i) => [u(`q${i}`, 2 * i + 1), a(`a${i}`, 2 * i + 2)]).flat());
   expect(look()).toMatchObject({ left: 100 });
   expect(look().turns[0]!.text).toBe("q50");
+  expect(look().cut).toBeUndefined();
+  // More was said there than is read back: said so, not counted.
+  const big = { ...b, type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t", content: "x".repeat(9 << 20) }] }, timestamp: at(2) };
+  put(u("EARLY", 1), big, u("LATE", 3));
+  expect(look()).toMatchObject({ cut: true, turns: [{ text: "LATE" }] });
+  put({ ...big, timestamp: at(-9) }, u("before", -5), u("LATE", 3)); // all of it is there
+  expect(look().cut).toBeUndefined();
 });
 
 /** One lent task over a scripted computer. */
@@ -431,6 +440,62 @@ test("handed over from the terminal, a lent task comes back; any other of Ducter
   await b.runner.drop(b.id);
   expect(b.core.tidyHold!(b.id)).toBeTruthy();
   expect((await go()).ok).toBe(false);
+});
+
+test("It's closed, said while Claude Code really runs there: still open; its number another program's by now, or no look at it: the person's word", async () => {
+  for (const [is, back] of [[true, false], [false, true], [undefined, true]] as const) {
+    const b = await boot();
+    await b.ask("take");
+    await until("theirs", () => b.there()?.state === "yours");
+    b.inTheirs(901);
+    b.claude.set(901, is);
+    await b.ask("back");
+    expect(b.there()?.state).toBe("returning");
+    expect(await b.ask("back", true)).toMatchObject(back ? { ok: true } : { ok: false, why: "open" });
+    expect(b.there()?.state).toBe(back ? undefined : "returning");
+    if (!back) expect(b.port.specs).toHaveLength(1);
+  }
+});
+
+test("which process is Claude Code, by what it runs", () => {
+  for (const c of ["claude", "/Users/a/.local/bin/claude -p hi", "/home/a/.local/share/claude/versions/2.1.357", "node /opt/lib/node_modules/@anthropic-ai/claude-code/cli.js --resume x", "/usr/bin/node --max-old-space-size=8 /usr/local/bin/claude"]) expect([c, runsClaude(c)]).toEqual([c, true]);
+  for (const c of ["vim claude.md", "/bin/zsh -c source /Users/a/.claude/x.sh", "node server.js", "/Applications/Claude.app/Contents/Helpers/chrome-native-host x", "tail -f /home/a/claude"]) expect([c, runsClaude(c)]).toEqual([c, false]);
+});
+
+test("handed over while the program is still open there: not taken back over it, and what it was handed with is said once it is", async () => {
+  const b = await boot();
+  await b.ask("take");
+  await until("theirs", () => b.there()?.state === "yours");
+  b.inTheirs(902);
+  b.claude.set(902, undefined);
+  const r = await b.core.outside!.adopt(b.runner, b.core.persona.id, "claude-code", ID, undefined, undefined, { closed: true, handover: { note: "Totals round half up; tests left" }, ask: "now the tests" });
+  expect(r).toMatchObject({ ok: true, taskId: b.id, reused: true });
+  expect([b.there()?.state, b.port.specs.length]).toEqual(["returning", 1]);
+  b.live.clear();
+  await b.core.inTerminal!.lookNow();
+  const said = () => b.port.sessions.slice(1).flatMap((s) => s.sent).join("\n");
+  await until("both said", () => said().includes("now the tests"));
+  expect(said().indexOf("Totals round half up")).toBeGreaterThan(-1);
+  expect(said().indexOf("Totals round half up")).toBeLessThan(said().indexOf("now the tests"));
+});
+
+test("a move of Ducter waits while anything is lent, and nothing is lent once it holds still", async () => {
+  const b = await boot();
+  await b.ask("take");
+  await until("theirs", () => b.there()?.state === "yours");
+  expect(b.core.move.freeze()).toMatchObject({ frozen: false, lent: [{ taskId: b.id, title: "Total" }] });
+  expect(b.core.move.frozen()).toBe(false);
+  await b.ask("back");
+  await until("back", () => !b.there());
+  expect(b.core.move.freeze()).toMatchObject({ frozen: true });
+  expect(b.core.move.freeze().lent).toBeUndefined();
+  expect(await b.ask("take")).toMatchObject({ ok: false, why: "moving" });
+  b.core.move.unfreeze();
+  // A cancelled one holds nothing up: nothing opens it.
+  await b.ask("take");
+  await until("theirs", () => b.there()?.state === "yours");
+  await b.runner.drop(b.id);
+  expect(b.core.move.freeze().frozen).toBe(true);
 });
 
 // Codex locks the session it writes (flock on thread-writer-locks/<id>.lock). A real second process holds it here.

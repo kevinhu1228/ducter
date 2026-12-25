@@ -177,6 +177,15 @@ func LinePart(code []string) string {
 	return strings.Join(out, "\n")
 }
 
+func lettersIn(s string) (n int) {
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			n++
+		}
+	}
+	return n
+}
+
 // PlaceLines is where quoted lines stand in a side's text now: "here",
 // "moved" (with the new numbers) or "changed". As placeLines.
 func PlaceLines(q LineQuote, have map[int]string) (state string, from, to int) {
@@ -184,11 +193,7 @@ func PlaceLines(q LineQuote, have map[int]string) (state string, from, to int) {
 	letters := 0
 	for i := range want {
 		want[i] = strings.TrimSuffix(want[i], "\r")
-		for _, r := range want[i] {
-			if unicode.IsLetter(r) || unicode.IsNumber(r) {
-				letters++
-			}
-		}
+		letters += lettersIn(want[i])
 	}
 	cut := len(want) == 1 && utf8.RuneCountInString(want[0]) >= LineQuoteMax
 	same := func(at int) bool {
@@ -210,16 +215,33 @@ func PlaceLines(q LineQuote, have map[int]string) (state string, from, to int) {
 	if near == nil {
 		near = &LineNear{}
 	}
-	at, n, all, here := 0, 0, 0, false
+	at, n, all, once, here := 0, 0, 0, 0, false
 	for k := range have {
 		if !same(k) {
 			continue
 		}
 		all++
+		once = k
 		if beside(k-1, near.Before) && beside(k+span+1, near.After) {
 			here = here || k == q.Lines.From
 			at = k
 			n++
+		}
+	}
+	if all == 1 {
+		// Found once: one neighbour that still stands is enough, if it is
+		// more than a brace (its twin, left alone, has those too). Both are needed only to tell twins apart.
+		stood, vouched := true, false
+		for i, w := range map[int]*string{once - 1: near.Before, once + span + 1: near.After} {
+			if _, ok := have[i]; ok && w != nil {
+				ok := beside(i, w)
+				stood = stood && ok
+				vouched = vouched || ok && lettersIn(*w) >= 3
+			}
+		}
+		at, n, here = once, 1, once == q.Lines.From
+		if !stood && !vouched {
+			return "changed", 0, 0
 		}
 	}
 	if here && (q.Near != nil || all == 1) {

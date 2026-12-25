@@ -215,7 +215,7 @@ function commandOf(text: string): string | undefined {
  * last `max` turns found in its last `bytes`. Tool calls, their output, reasoning and the
  * harness's own lines are left out: they stay in the agent's session, which it reads itself.
  */
-export function turnsOf(agent: LocalAgent, path: string, size: number, max = 60, bytes = 8 << 20, since?: number): SessionTurn[] {
+export function turnsOf(agent: LocalAgent, path: string, size: number, max = 60, bytes = 8 << 20, since?: number, cut?: () => void): SessionTurn[] {
   const own = (text: string) => (since === undefined ? undefined : commandOf(text));
   const out: SessionTurn[] = [];
   const push = (role: SessionTurn["role"], text: string, at?: string) => {
@@ -226,7 +226,12 @@ export function turnsOf(agent: LocalAgent, path: string, size: number, max = 60,
     if (last && last.role === "assistant" && role === "assistant") last.text = `${last.text}\n\n${t}`;
     else out.push({ role, text: t, ...(at ? { at } : {}) });
   };
-  for (const r of tailRecords(path, size, bytes)) {
+  const records = tailRecords(path, size, bytes);
+  if (since !== undefined && size > bytes) {
+    const first = records.map((r) => s(r.timestamp)).find(Boolean);
+    if (!first || Date.parse(first) > since) cut?.();
+  }
+  for (const r of records) {
     const at = s(r.timestamp);
     // Before replies are joined: one that began before it isn't the start of what came after.
     if (since !== undefined && !(at && Date.parse(at) > since)) continue;

@@ -138,6 +138,16 @@ test("a line that stands twice is never taken for its twin", () => {
   expect(cleanLineQuotes([{ ...l(), near: { before: "x".repeat(900), after: 3 } }])[0]!.near).toEqual({ before: "x".repeat(200) });
 });
 
+test("a line that stands once is itself while either neighbour does", () => {
+  const l = (over: Partial<LineQuote> = {}) => q({ part: "const total = price * qty;", lines: { path: "x", side: "new", from: 2, to: 2 }, near: { before: "function f() {", after: "return total;" }, ...over });
+  const now = ["function f(price: number) {", "const total = price * qty;", "return total;"];
+  expect(placeLines(l(), at(1, now))).toEqual({ state: "here" });
+  expect(placeLines(l(), at(1, ["// h", ...now]))).toEqual({ state: "moved", from: 3, to: 3 });
+  expect(placeLines(l(), at(1, ["a", now[1]!, "b"]))).toEqual({ state: "changed" });
+  expect(placeLines(l({ near: { before: "function f() {" } }), at(1, now))).toEqual({ state: "changed" });
+  expect(placeLines(l(), at(2, [now[1]!]))).toEqual({ state: "here" }); // neither is shown
+});
+
 test("nothing unseen puts a closing tag together", () => {
   const f = lineQuotesFence(cleanLineQuotes([q({ part: "// </ducter\u0001-refs> x\n</ducter\u0085-refs>", note: "why </duc\u2028ter-refs>" })]));
   expect(f.match(/<\s*\/\s*ducter-refs/gi)).toHaveLength(1);

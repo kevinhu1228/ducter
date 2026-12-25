@@ -2148,6 +2148,8 @@ export interface ConvFindHit {
 export interface MoveState {
   frozen: boolean;
   running: { taskId: string; title: string }[];
+  /** D1161: not frozen, because the person has these in their terminal: they are taken back first. */
+  lent?: { taskId: string; title: string }[];
 }
 
 /** D627: the core's freeze controls (`ducter move --to`, `--unfreeze`). */

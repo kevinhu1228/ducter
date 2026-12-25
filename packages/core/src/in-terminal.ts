@@ -31,13 +31,15 @@ export interface SessionLook {
   open?: "running" | "recent";
   /** Its agent's own records say for sure whether it is open there. */
   tells?: true;
-  /** Proven open right now: a second one would be refused (Codex's lock). */
+  /** Proven open right now: Codex's lock, or the process Claude Code's record names really is Claude Code. */
   held?: true;
   /** When its record was last written (ms). */
   written?: number;
   /** What was said in it after `since`, once nothing has it open; left: how many earlier ones aren't in it. */
   turns: SessionTurn[];
   left?: number;
+  /** More was said before them, further back than is read. */
+  cut?: true;
   /** What points the agent at this session's account, when it isn't the person's usual one. */
   env?: Record<string, string>;
   windows?: true;
@@ -62,7 +64,8 @@ export function sessionLook(dataDir: string, a: LookAsk, o: { reader?: LocalAgen
   // Its file's own time: a summary leaves out a session whose first words aren't a person's.
   const written = reader.written(agent, a.id);
   const open = reader.openNow(agent, a.id);
-  const all = a.since === undefined || (open === "running" && !a.sure) ? [] : reader.history(agent, a.id, { turns: Infinity, since: a.since });
+  let cut = false;
+  const all = a.since === undefined || (open === "running" && !a.sure) ? [] : reader.history(agent, a.id, { turns: Infinity, since: a.since, cut: () => (cut = true) });
   return {
     now: (o.now ?? Date.now)(),
     ...(written === undefined || (a.cwd && !existsSync(a.cwd)) ? { gone: true as const } : {}),
@@ -72,6 +75,7 @@ export function sessionLook(dataDir: string, a: LookAsk, o: { reader?: LocalAgen
     ...(written === undefined ? {} : { written }),
     turns: all.slice(-TURNS_MAX).map((t) => ({ ...t, text: t.text.slice(0, TEXT_MAX) })),
     ...(all.length > TURNS_MAX ? { left: all.length - TURNS_MAX } : {}),
+    ...(cut ? { cut: true as const } : {}),
     ...(Object.keys(env).length ? { env } : {}),
     ...(process.platform === "win32" ? { windows: true as const } : {}),
   };
@@ -100,6 +104,8 @@ export interface InTerminal {
   back(taskId: string, sure?: boolean): Promise<TerminalAnswer>;
   /** The lent task this session is. */
   taskOf(sessionId: string): string | undefined;
+  /** Every task that is, but the cancelled ones (they show nothing of it, and nothing opens them): a move waits for these. */
+  all(): string[];
   /** Lent, or on its way there or back: the runner opens no session of it (CoreApi.lent). */
   lent(taskId: string): boolean;
   event(e: LogEvent): void;
@@ -117,6 +123,8 @@ export function createInTerminal(d: {
   runner: () => Runner | undefined;
   look: (device: string, a: LookAsk) => Promise<SessionLook>;
   changed?: () => void;
+  /** D627: this home is held still for a move: nothing is lent, or it would open on the new one meanwhile. */
+  frozen?: () => boolean;
 }): InTerminal {
   const file = join(d.dataDir, "in-terminal.json");
   let rows: Record<string, Row> = {};
@@ -212,7 +220,7 @@ export function createInTerminal(d: {
   }
 
   /** What was said there goes on the record, then it is the task's again. unread: its computer or its file couldn't say. */
-  function finish(id: string, l: { turns: SessionTurn[]; left?: number } | undefined) {
+  function finish(id: string, l: { turns: SessionTurn[]; left?: number; cut?: true } | undefined) {
     const row = rows[id]!;
     const c = d.card(id);
     // On the record first: a home that stops in between tells it again, and what is there already isn't said twice.
@@ -220,8 +228,8 @@ export function createInTerminal(d: {
     const had = d.log.read({ stream: taskStream(id), kinds: ["task_event"], has: ["lend"], limit: 50_000 }).map((e) => e.body as Bodies["task_event"]).filter((b) => (b.raw as { lend?: unknown } | undefined)?.lend === lend);
     const say = (body: Omit<Bodies["task_event"], "taskId">, origin: "user" | "task" | "system") => d.log.append({ ...(c?.persona ? { persona: c.persona } : {}), stream: taskStream(id), origin, kind: "task_event", body: { taskId: id, ...body } });
     const turns = l?.turns ?? [];
-    if ((!l || turns.length) && !had.some((b) => b.role === "system"))
-      say({ role: "system", from: "ducter", text: `the user went on in their own terminal (${harnessName(row.agent)}); ${l ? `what was said there follows${l.left ? ` (its first ${l.left} turns are left out here)` : ""}` : "what was said there couldn't be read"}`, raw: { lend, terminal: { agent: row.agent, turns: turns.length, ...(l?.left ? { left: l.left } : {}), ...(l ? {} : { unread: true }) } } }, "system");
+    if ((!l || turns.length || l.cut) && !had.some((b) => b.role === "system"))
+      say({ role: "system", from: "ducter", text: `the user went on in their own terminal (${harnessName(row.agent)}); ${l ? `what was said there follows${l.cut ? " (its earlier turns are left out here)" : l.left ? ` (its first ${l.left} turns are left out here)` : ""}` : "what was said there couldn't be read"}`, raw: { lend, terminal: { agent: row.agent, turns: turns.length, ...(l?.left ? { left: l.left } : {}), ...(l?.cut ? { cut: true } : {}), ...(l ? {} : { unread: true }) } } }, "system");
     const told = new Set(had.map((b) => `${b.role} ${(b.raw as { at?: string }).at}`));
     for (const t of turns) if (!told.has(`${t.role} ${t.at}`)) say({ role: t.role, ...(t.role === "user" ? { from: "user" as const } : {}), text: t.text, raw: { outside: true, terminal: true, lend, ...(t.at ? { at: t.at } : {}) } }, t.role === "user" ? "user" : "task");
     delete rows[id];
@@ -257,7 +265,7 @@ export function createInTerminal(d: {
       else waits("away");
       return yes(id);
     }
-    // Proven open: opening it here would only be refused.
+    // Proven open: Codex would refuse a second one, and two Claude Codes would write over each other.
     if (l.held) return waits(), sure ? no(id, "open") : yes(id);
     // Claude Code and Codex say which sessions their processes have open. An older one, or Codex on
     // Windows, only leaves a record written lately ("recent"): Ducter's own last words to it, before
@@ -278,16 +286,19 @@ export function createInTerminal(d: {
       return { state: r.state, at: r.at, ...(r.waits ? { waits: r.waits } : {}), ...(r.state === "closing" ? {} : { command: r.command }), ...(r.unsure ? { unsure: true as const } : {}), ...(held ? { held } : {}) };
     },
     lent: (id) => !!rows[id],
+    all: () => Object.keys(rows).filter((id) => !!self.of(id)),
     taskOf: (sessionId) => Object.keys(rows).find((id) => rows[id]!.sessionId === sessionId),
     take: (id) =>
       once(id, "take", async () => {
         if (rows[id]) return yes(id);
+        if (d.frozen?.()) return no(id, "moving");
         const c = d.card(id);
         const asked: { off?: true } = {};
         asking.set(id, asked);
         const l = await (c ? lineOf(c) : Promise.resolve("over" as const)).finally(() => asking.delete(id));
         if (asked.off) return yes(id);
         if (typeof l === "string") return no(id, l);
+        if (d.frozen?.()) return no(id, "moving");
         rows[id] = { at: new Date(d.now()).toISOString(), state: "closing", ...l.line };
         save();
         await settle(id);

@@ -81,6 +81,23 @@ func TestPlaceLinesTwins(t *testing.T) {
 			t.Errorf("%v: %s %d", c.have, s, from)
 		}
 	}
+	// Standing once, either neighbour is enough.
+	qtyBefore, qtyAfter := "function f() {", "return total;"
+	o := LineQuote{Lines: QuoteLines{Path: "x", Side: "new", From: 2, To: 2}, Part: "const total = price * qty;", Near: &LineNear{Before: &qtyBefore, After: &qtyAfter}}
+	for _, c := range []struct {
+		have  map[int]string
+		state string
+		from  int
+	}{
+		{at(1, "function f(price: number) {", o.Part, "return total;"), "here", 2},
+		{at(1, "// h", "function f(price: number) {", o.Part, "return total;"), "moved", 3},
+		{at(1, "a", o.Part, "b"), "changed", 0},
+		{at(2, o.Part), "here", 2},
+	} {
+		if s, from, _ := PlaceLines(o, c.have); s != c.state || from != c.from {
+			t.Errorf("once %v: %s %d", c.have, s, from)
+		}
+	}
 	q.Near = nil
 	if s, _, _ := PlaceLines(q, at(1, file...)); s != "changed" {
 		t.Errorf("no neighbours: %s", s)

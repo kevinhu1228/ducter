@@ -72,7 +72,7 @@ Everything below lives in `<dataDir>` (default `~/.ducter`) unless said.
 | GitHub sign-in | `gh`'s own | No: redo | `ducter git login` there (D272) |
 | Mem sign-in | Mem's credential home | No: redo | Never in Ducter's folder (D393: "read per request, never written") |
 | Working copies and local repos | `~/ducter/worktrees`, the person's repos (D204) | **Stay** | Code stays; a repo task pushes its branch (D157's `moveTask`) |
-| Tasks in the person's terminal (D1161) | `in-terminal.json`: who has which session | **Stay**, said in the plan | The session, its file and the terminal are on this computer. Take them back first; moved as they are, the new home goes on with those tasks without what was said in the terminal |
+| Tasks in the person's terminal (D1161) | `in-terminal.json`: who has which session | **They stop the move** | The new home would open the same session beside the person. `--plan` lists them first; `--bundle` and `--to` refuse and name each task, on its way there or back too. The home itself refuses to hold still while any is lent, and lends none once it does. A cancelled one is opened by nobody and stops nothing |
 | Mac-only abilities | the person's Chrome (D130), computer use (D235), Ducter's own phone (D217), iMessage (D277) | **Stay** | Only a Mac does them. The old Mac becomes a computer that does tasks for the new home (D155), so they keep working. iMessage is the Mac app's (a client), so it follows by itself |
 
 ## 3. Work under way

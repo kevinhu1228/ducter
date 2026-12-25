@@ -39,7 +39,7 @@ export interface TaskTerminal {
 
 export type TerminalOp = "take" | "back";
 /** Why it couldn't, for the client's own words. */
-export type TerminalWhy = "agent" | "not_started" | "over" | "gone" | "away" | "old" | "open" | "failed";
+export type TerminalWhy = "agent" | "not_started" | "over" | "gone" | "away" | "old" | "open" | "moving" | "failed";
 export interface TerminalAnswer {
   t: "task_terminal";
   taskId: string;

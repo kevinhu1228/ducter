@@ -33,8 +33,11 @@ If that computer already does tasks for your Ducter (see [Add a computer](add-a-
 the plan knows what kind of computer it is and says the move can go over that connection, with
 no code to type. Any other name is taken to be a Linux server, and the plan says so.
 
-The plan comes in your language (`DUCTER_LOCALE=zh` or `en` picks one) and has six parts:
+The plan comes in your language (`DUCTER_LOCALE=zh` or `en` picks one) and has these parts:
 
+- **What stops the move for now:** shown first, only when there is something: the tasks you have in
+  your own terminal. Close them there and press **Take it back** in Ducter. Until then Ducter won't
+  make a bundle or send anything, so that no conversation is open in two places.
 - **Goes with it:** the conversation and every task's record (with how many entries), your
   partners, settings, Autos, the keys you gave Ducter (named, never shown), your saved
   sign-ins and cards, your paired devices, chat apps, notifications, who your partner is in
@@ -50,8 +53,7 @@ The plan comes in your language (`DUCTER_LOCALE=zh` or `en` picks one) and has s
 - **Work under way:** what happens to each task that's running. A task on another computer
   keeps going. A task with no folder pauses after its current step and carries on there. A task
   in a repository pushes its branch first. A task in a folder on this computer carries on here.
-- **Stays on this computer:** the code in your repositories, tasks you have open in your own
-  terminal (take them back first, or the new computer goes on without what you said there), and what only a Mac can do (your
+- **Stays on this computer:** the code in your repositories, and what only a Mac can do (your
   Chrome, your Mac apps, and on Apple silicon Ducter's own phone). After the move this computer can keep doing tasks
   for your Ducter, so those keep working.
 - **Worth knowing:** tasks under way, devices that haven't connected for a month, how much free

@@ -1490,7 +1490,7 @@ export function createWsHandler(deps: WsDeps) {
           // The files may have moved on since the person looked: each place is read again as it goes,
           // never for long (a computer that doesn't answer leaves the numbers as the person saw them).
           const looked = Promise.all([
-            wanted.length && deps.mentions ? deps.mentions.resolve(wanted, { forTask: f.taskId }).catch(() => []) : [],
+            wanted.length && deps.mentions ? soon(deps.mentions.resolve(wanted, { forTask: f.taskId }), LINE_PLACE_MS).then((x) => x ?? [], () => []) : [],
             lineQuotes.length ? soon(placeQuotes(lineQuotes, (q) => wbAnswer(f.taskId, q)), LINE_PLACE_MS) : undefined,
             before,
           ]);

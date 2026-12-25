@@ -363,8 +363,9 @@ starts with that +: nothing to turn on.
 - **Anchored on the code, not the number.** While the task works, each quote is placed again
   (`placeLines`): the same text at the same place, or moved to the one other place it now stands,
   whose numbers it takes; otherwise it is **changed**, keeps the numbers and code the person saw,
-  and says so on the chip and in the fence. The line before and the line after go with it, so a line
-  that stands twice is told from its twin; where they can't tell, it counts as changed, never a guess.
+  and says so on the chip and in the fence. The line before and the line after go with it. Text
+  that stands once needs one of them still there (more than a brace); text that stands twice needs both, to
+  be told from its twin. Where they can't tell, it counts as changed, never a guess.
 - **The home decides at send.** It reads the file again where the task runs, so a client that was
   behind can't point the agent at the wrong line.
 - **One frame, one fence.** `task_send.quotes` → `<ducter-refs>` with the file, side, lines, code

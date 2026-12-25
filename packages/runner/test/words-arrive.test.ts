@@ -2369,6 +2369,52 @@ describe("a task's session lent to the person's terminal", () => {
     }
   });
 
+  test("a close that takes longer than a start waits: nothing new opens, no failed card, and it goes on when it has closed", async () => {
+    for (const how of ["words", "work"]) {
+      core = fake(dir);
+      const a = new Agent();
+      const r = await open(a, { closeWaitMs: 100, parkIdleMs: 15 });
+      let end!: () => void;
+      a.closing = new Promise<void>((x) => (end = x));
+      const s = a.last;
+      let said: Promise<unknown> | undefined;
+      if (how === "words") {
+        await rest(a);
+        await waitFor(() => core.tasks.get(ID)?.residency === "parked", "parked");
+        said = r.send(ID, "W1", undefined, "user");
+      } else said = r.switchBody!(ID, "codex"); // at work: it is to go on with the other one
+      await Bun.sleep(150); // past one wait, and within where a second one would be
+      expect([how, a.specs.length, core.tasks.get(ID)?.attention === "failed", s.state]).toEqual([how, 1, false, "live"]);
+      end();
+      await said;
+      await waitFor(() => a.specs.length === 2, "opened");
+      if (how === "words") {
+        await waitFor(() => heard(a, "W1").length === 1, "said");
+        expect(a.specs[1]!.resumeSessionId).toBe(s.id); // the same one, never a new one from its record
+      }
+      await waitFor(() => core.tasks.get(ID)?.attention === "working", "at work");
+      await r.dispose();
+    }
+  });
+
+  test("a session of this computer nobody can say has ended: a failed start, and Try again asks once more", async () => {
+    const a = new Agent();
+    const r = await open(a, { parkIdleMs: 15 });
+    const s = a.last as { shut?: () => Promise<boolean> };
+    s.shut = async () => false;
+    await rest(a);
+    await waitFor(() => core.tasks.get(ID)?.residency === "parked", "parked");
+    await Bun.sleep(5);
+    await r.send(ID, "W1", undefined, "user").catch(() => {});
+    await waitFor(() => core.tasks.get(ID)?.attention === "failed", "failed");
+    expect([core.tasks.get(ID)?.residency, core.tasks.get(ID)?.cant?.resume, a.specs.length]).toEqual(["parked", true, 1]);
+    s.shut = async () => true;
+    await r.reopen!(ID);
+    await waitFor(() => heard(a, "W1").length === 1, "said");
+    expect(a.specs.map((x) => x.resumeSessionId)).toEqual([undefined, a.live[0]!.id]);
+    await r.dispose();
+  });
+
   test("the session it is on is what the runner has: none until it began, and never the Log's older one", async () => {
     const a = new Agent();
     const r = await open(a);
