@@ -10,7 +10,8 @@ import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { figArt, PartnerMark } from "./partners.tsx";
 import { cjkPad, clock, day, harnessName, md, splitFacts, when } from "./format.ts";
-import { Btn, Toggle } from "./controls.tsx";
+import { Btn, Chev, Toggle } from "./controls.tsx";
+import { storyOf } from "./onhand.tsx";
 
 const pad = (s: string) => cjkPad(A.L, s);
 /** t with a time padded from the Chinese around it, without stray spaces at the ends or before punctuation. */
@@ -74,7 +75,7 @@ export function waitOwner(w: WaiterView): string | undefined {
 
 /** The deadline groove: a sunken clay groove from when it started to its deadline, the little
  *  Ducter on its bench sitting at now. Only for a wait with a deadline. */
-export function Groove({ w, big }: { w: WaiterView; big?: boolean }) {
+export function Groove({ w }: { w: WaiterView }) {
   // Ducter moves only as time does: draw again after about a three-hundredth of the wait.
   const [, tick] = useState(0);
   const span = Date.parse(w.until ?? "") - Date.parse(w.armedAt ?? "");
@@ -87,36 +88,13 @@ export function Groove({ w, big }: { w: WaiterView; big?: boolean }) {
   if (f === undefined) return null;
   const pct = `${Math.round(f * 1000) / 10}%`;
   return (
-    <>
-      <span class={`groove-track${big ? " big" : ""}`} role="img" aria-label={waitCaption(w)} data-look={A.lookOf(waitOwner(w))}>
-        <span class="groove" />
-        <span class="gone" style={{ width: pct }} />
-        <span class="who" style={{ left: pct }}>
-          <img src={figArt("waiting", A.wearOf(waitOwner(w)))} alt="" draggable={false} />
-        </span>
-        <span class="end" />
+    <span class="groove-track" role="img" aria-label={waitCaption(w)} data-look={A.lookOf(waitOwner(w))}>
+      <span class="groove" />
+      <span class="gone" style={{ width: pct }} />
+      <span class="who" style={{ left: pct }}>
+        <img src={figArt("waiting", A.wearOf(waitOwner(w)))} alt="" draggable={false} />
       </span>
-      {big && <GrooveCaptions w={w} f={f} />}
-    </>
-  );
-}
-
-/** The groove's captions, placed by time: when it started at the left, its deadline at the
- *  right, and "now" under Ducter. Near either end "now" gives way: by the start it takes the start's
- *  place (the head already says when it started); by the deadline it is left out. */
-function GrooveCaptions({ w, f }: { w: WaiterView; f: number }) {
-  const nowText = tp("wait.now", (clock(new Date().toISOString())));
-  const start = f < 0.22 ? nowText : tp("wait.started", (clock(w.armedAt)));
-  const middle = f >= 0.22 && f <= 0.62;
-  return (
-    <span class="tcap">
-      <span>{start}</span>
-      {middle && (
-        <span class="tnow" style={{ left: `${Math.round(f * 1000) / 10}%` }}>
-          {nowText}
-        </span>
-      )}
-      <span class="tend">{tp("wait.until.ask", (when(A.L, w.until)))}</span>
+      <span class="end" />
     </span>
   );
 }
@@ -218,67 +196,29 @@ function CheckLine({ spec }: { spec: CheckSpec }) {
 const minutes = (ms?: number) => Math.max(1, Math.round((ms ?? 0) / 60_000));
 
 /** D279: when a wait comes back on its own, from the waiter's own times, never a model: the next
- *  look (a check, an event that is polled) or the time it wakes; how far along the stretch since
- *  the last look (or since it was armed) it is; "" when it only comes back when something happens. */
-export function backOf(w: WaiterView | undefined, now = Date.now()): { at?: string; frac?: number; left?: number } {
+ *  look (a check, an event that is polled) or the time it wakes; nothing when it only comes back when
+ *  something happens. */
+export function backOf(w: WaiterView | undefined, now = Date.now()): { at?: string; left?: number } {
   if (!w) return {};
-  const watches = !!(w.check || w.event);
-  const at = watches ? w.nextLookAt : w.at;
+  const at = w.check || w.event ? w.nextLookAt : w.at;
   const next = Date.parse(at ?? "");
-  if (!Number.isFinite(next) || next <= now) return {};
-  const from = Date.parse((watches ? (w.lastLookAt ?? w.armedAt) : w.armedAt) ?? "");
-  const frac = Number.isFinite(from) && next > from ? Math.min(1, Math.max(0, (now - from) / (next - from))) : undefined;
-  return { at, frac, left: next - now };
+  return Number.isFinite(next) && next > now ? { at, left: next - now } : {};
 }
 
-/** How long until then, in short words: "45 分" / "45 min", "2 小时" / "2 h". */
-function leftWords(ms: number): string {
-  const m = Math.max(1, Math.ceil(ms / 60_000));
-  return m < 60 ? t("watch.left.min", m) : m < 48 * 60 ? t("watch.left.hour", Math.round(m / 60)) : t("watch.left.day", Math.round(m / 1440));
-}
+/** Whether an opened task rests on a wait of its own, said once in its block under the head: the head's
+ *  line and the transcript's end line both leave it to that block (D1154). */
+export const waitStands = (task: Task): boolean => attention(task) === "blocked" && !!A.S.waiterFor(task.id);
 
-/** The clock's ring (D279): a sunken clay groove bent into a circle; the stretch since the last
- *  look fills it clockwise in the wait's ink as time passes (redrawn each half minute), a bead at
- *  its edge breathes slowly (still under reduced motion), and how long is left sits inside. When
- *  the wait comes true, it closes and pops once. Its words are its label. */
-export function LookRing({ frac, inside, label, met }: { frac?: number; inside?: string; label: string; met?: boolean }) {
-  const r = 22, c = 2 * Math.PI * r;
-  const f = met ? 1 : Math.max(0, Math.min(1, frac ?? 0));
-  const a = f * 2 * Math.PI;
-  const bx = 28 + r * Math.sin(a), by = 28 - r * Math.cos(a);
-  return (
-    <span class={`lookring${met ? " met" : ""}${frac === undefined && !met ? " open" : ""}`} role="img" aria-label={label}>
-      <svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">
-        <circle class="track" cx="28" cy="28" r={r} />
-        {f > 0 && <circle class="gone" cx="28" cy="28" r={r} stroke-dasharray={`${(f * c).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 28 28)" />}
-        {!met && <circle class="bead" cx={bx.toFixed(2)} cy={by.toFixed(2)} r="4" />}
-        {met && <path class="tick" d="M19 29l6 6 12-13" />}
-      </svg>
-      {inside && <b>{inside}</b>}
-    </span>
-  );
-}
+const DAY_MS = 86_400_000;
 
-/** Every look so far as a small pebble (D279), the newest at the right: the ones that came true
- *  filled in the wait's ink, the ones that found nothing yet hollow. At most 12; the count is in
- *  the words beside them. */
-function Pebbles({ came, empty }: { came: number; empty: number }) {
-  const all = [...Array(came).fill(true), ...Array(empty).fill(false)].slice(-12);
-  return (
-    <span class="pebbles" aria-hidden="true">
-      {all.map((x, i) => (
-        <i key={i} class={x ? "came" : ""} />
-      ))}
-    </span>
-  );
-}
-
-/** An opened task resting on its wait (D279): the ring and when it comes back, the looks so far,
- *  then 现在就去看 (with when it would have looked) and 不再等了. A deadline keeps its groove.
- *  When the wait comes true it shows the moment, then the task carries on. How it checks opens
- *  under the transcript's end line (D271). */
+/** An opened task resting on its wait, said once (D1154): what it waits for, and how it checks a press
+ *  away; then, muted, each fact its own: when it looks again, how often, when it last looked and what
+ *  it found, and the day it gives up once that is within a day; then 现在就去看一次 and 不用再去看了. A wait
+ *  on a time alone is its first line, and the state above says when. When it comes true, one line says
+ *  so, then the task carries on. */
 export function WatchCard({ task, wakes, wokeAt }: { task: Task; wakes: number; wokeAt: number }) {
   const w = A.S.waiterFor(task.id);
+  const [how, setHow] = useState(false);
   const [, tick] = useState(0);
   useEffect(() => {
     const h = setInterval(() => tick((n) => n + 1), 30_000);
@@ -293,57 +233,46 @@ export function WatchCard({ task, wakes, wokeAt }: { task: Task; wakes: number; 
   if (met)
     return (
       <section class="watch met" role="status">
-        <div class="watch-main">
-          <LookRing met label={t("watch.met")} />
-          <div class="watch-words">
-            <p class="back">{t("watch.met")}</p>
-          </div>
-        </div>
+        <p class="watch-for">{t("watch.met")}</p>
       </section>
     );
-  if (!w || attention(task) !== "blocked") return null;
+  if (!w || !waitStands(task)) return null;
   if (w.limit) return <LimitCard w={w} />;
-  const watches = !!(w.check || w.event);
-  const b = backOf(w);
+  const words = storyOf(task).words;
+  if (!w.check && !w.event)
+    return (
+      <section class="watch">
+        <p class="watch-for">{words}</p>
+      </section>
+    );
+  const left = backOf(w).left;
   const looks = wakes + (w.looks ?? 0);
-  const lastLook = Date.parse(w.lastLookAt ?? "");
-  const woke = Number.isFinite(wokeAt) ? wokeAt : 0;
-  const last = Math.max(Number.isFinite(lastLook) ? lastLook : 0, woke);
-  const notYet = Number.isFinite(lastLook) && lastLook >= woke;
-  // D291: the count, the last look and what it found, each its own fact.
-  const lastWords = last > 0 ? tp("watch.last", clock(new Date(last).toISOString())) : "";
-  const nothing = last > 0 && notYet ? t("watch.nothing") : "";
-  // How it comes back.
-  const rhythm = w.check ? t("wait.every", minutes(w.everyMs ?? DEFAULT_EVERY_MS)) : w.event ? t("wait.each_new") : t("watch.timer");
-  const count = looks > 0 ? (looks === 1 ? t("watch.tally.one") : t("watch.tally", looks)) : "";
-  const tally = count || lastWords;
-  // D355: one number. A watch says when it looks next in words, the ring only shows it filling; how
-  // often is said apart, quieter. A timer keeps how long is left inside its ring.
-  const head = b.left && watches ? nextWords(b.left) : rhythm;
+  const looked = Date.parse(w.lastLookAt ?? "") || 0;
+  const last = Math.max(looked, wokeAt || 0);
+  const ends = w.until ? waitCaption(w) : "";
+  const soonOver = !!w.until && Date.parse(w.until) - Date.now() < DAY_MS;
+  const facts = [
+    left ? nextWords(left) : "",
+    w.check ? t("wait.every", minutes(w.everyMs ?? DEFAULT_EVERY_MS)) : t("wait.each_new"),
+    last ? tp("watch.last", soonish(new Date(last).toISOString())) : "",
+    last ? (looked >= (wokeAt || 0) ? t("watch.nothing") : (A.S.looksOf(task).at(-1)?.summary ?? "")) : "",
+    soonOver ? ends : "",
+  ];
+  const tip = [looks > 1 ? t("watch.tally", looks) : looks ? t("watch.tally.one") : "", soonOver ? "" : ends].filter(Boolean).join("\n");
   return (
     <section class="watch">
-      <div class="watch-main">
-        <LookRing frac={b.frac} inside={b.left && !watches ? leftWords(b.left) : undefined} label={backWords(w)} />
-        <div class="watch-words">
-          <p class="watch-next">
-            <span class="rhythm">{head}</span>
-            {head !== rhythm && <span class="often">{rhythm}</span>}
-          </p>
-          {tally && (
-            <p class="tally">
-              {looks > 0 && <Pebbles came={wakes} empty={w.looks ?? 0} />}
-              <Facts items={[count, lastWords, nothing]} />
-            </p>
-          )}
-        </div>
+      <button type="button" class="watch-for" aria-expanded={how} title={t("wait.how.title")} onClick={() => setHow(!how)}>
+        <span>{words}</span>
+        <Chev open={how} />
+      </button>
+      <p class="watch-facts" title={tip || undefined}>
+        <Facts items={facts} />
+      </p>
+      {how && <WaitHow task={task} brief />}
+      <div class="btns">
+        <Btn kind="secondary" size="sm" label={t("wait.look")} onClick={() => A.waiterAction(w.waiterId, "look")} />
+        <Btn kind="text" size="sm" label={t("wait.cancel")} onClick={() => A.waiterAction(w.waiterId, "cancel")} />
       </div>
-      {w.until && <Groove w={w} big />}
-      {watches && (
-        <div class="btns">
-          <Btn kind="secondary" size="sm" label={t("wait.look")} onClick={() => A.waiterAction(w.waiterId, "look")} />
-          <Btn kind="text" size="sm" label={t("wait.cancel")} onClick={() => A.waiterAction(w.waiterId, "cancel")} />
-        </div>
-      )}
     </section>
   );
 }
@@ -380,24 +309,20 @@ export function limitState(w: WaiterView, now = Date.now()): string {
 /** D297: the reset's grace minute (core/src/limits.ts RESET_GRACE_MS). */
 const LIMIT_GRACE_MS = 60_000;
 
-/** D297: a task resting on its agent's usage limit. The ring fills toward the reset; it says whose
- *  limit and when it carries on; Hand it to {agent} now when another signed-in agent can take it,
- *  Stop waiting, and under them the choice to hand off right away next time. */
+/** D297: a task resting on its agent's usage limit: whose limit and when it carries on; Hand it to
+ *  {agent} now when another signed-in agent can take it, Stop waiting, and under them the choice to
+ *  hand off right away next time. */
 export function LimitCard({ w }: { w: WaiterView }) {
   const l = w.limit!;
-  const b = backOf(w);
   const at = limitAt(w);
   const to = l.handTo;
   return (
     <section class="watch limit">
-      <div class="watch-main">
-        <LookRing frac={b.frac} inside={b.left ? leftWords(b.left) : undefined} label={limitState(w)} />
-        <div class="watch-words">
-          <p class="rhythm">{t("limit.head", harnessName(l.harness))}</p>
-          {at && <p class="back">{l.resetKnown ? t("limit.back", soonish(at)) : t("limit.back.unknown", soonish(at))}</p>}
-          {/* D591: what used most of this agent this week. */}
-          <UsageWhy harness={l.harness} {...(w.taskId ? { taskId: w.taskId } : {})} />
-        </div>
+      <p class="watch-for">{t("limit.head", harnessName(l.harness))}</p>
+      <div class="watch-facts">
+        {at && <p>{l.resetKnown ? t("limit.back", soonish(at)) : t("limit.back.unknown", soonish(at))}</p>}
+        {/* D591: what used most of this agent this week. */}
+        <UsageWhy harness={l.harness} {...(w.taskId ? { taskId: w.taskId } : {})} />
       </div>
       <div class="btns">
         {to && <button class="btn secondary" onClick={() => A.waiterAction(w.waiterId, "handoff")}>{t("limit.handoff", harnessName(to.harness))}</button>}
@@ -416,38 +341,41 @@ function soonish(iso: string, now = Date.now()): string {
   return day(A.L, iso, now) === day(A.L, new Date(now).toISOString(), now) ? clock(iso) : when(A.L, iso, now);
 }
 
-/** How a wait checks (D271, under the end line): the check itself and its judge, how often and
- *  when it last looked, what it saw. */
-export function WaitHow({ task }: { task: Task }) {
+/** How a wait checks: the check itself and its judge, how often and when it last looked, what it saw.
+ *  brief: under a block that already says how often and when. */
+export function WaitHow({ task, brief }: { task: Task; brief?: boolean }) {
   const w = A.S.waiterFor(task.id);
   if (!w || (!w.check && !w.event)) return null;
   const looks = A.S.looksOf(task);
+  const n = w.looks ?? looks.length;
   return (
-    <>
-        <div class="kv">
-          <span class="k">{t("wait.looks.at")}</span>
-          <span class="v">
-            {w.check ? <CheckLine spec={w.check} /> : t("wait.event", w.event!.connection, w.event!.trigger)}
-            {w.judge && <span class="sub">{t("wait.judge", w.judge)}</span>}
-          </span>
+    <div class="kv">
+      <span class="k">{t("wait.looks.at")}</span>
+      <span class="v">
+        {w.check ? <CheckLine spec={w.check} /> : t("wait.event", w.event!.connection, w.event!.trigger)}
+        {w.judge && <span class="sub">{t("wait.judge", w.judge)}</span>}
+      </span>
+      {!brief && (
+        <>
           <span class="k">{t("wait.often")}</span>
           <span class="v">
             {w.event ? t("wait.each_new") : t("wait.every", minutes(w.everyMs))}
             {w.lastLookAt && <span class="sub">{tp("wait.last", when(A.L, w.lastLookAt))}</span>}
           </span>
-          {looks.length > 0 && (
-            <>
-              <span class="k">{t("wait.looks")}</span>
-              <span class="v">
-                <span>{t("wait.looks.v", w.looks ?? looks.length, looks.length)}</span>
-                {looks.slice(-6).map((l, i) => (
-                  <span class="sub" key={i}>{l.summary}</span>
-                ))}
-              </span>
-            </>
-          )}
-        </div>
-    </>
+        </>
+      )}
+      {looks.length > 0 && (
+        <>
+          <span class="k">{t("wait.looks")}</span>
+          <span class="v">
+            <span>{n === 1 ? t("watch.tally.one") : t("watch.tally", n)}</span>
+            {looks.slice(-6).map((l, i) => (
+              <span class="sub" key={i}>{l.summary}</span>
+            ))}
+          </span>
+        </>
+      )}
+    </div>
   );
 }
 

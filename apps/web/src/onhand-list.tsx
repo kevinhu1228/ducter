@@ -58,6 +58,61 @@ export function Arrange() {
   );
 }
 
+/** D1154: where there is no such bar (a phone, a narrow window, beside the conversation), one quiet
+ *  button says how the page is arranged, and its menu holds the rest: by state or by project, Compact
+ *  and its order, the filter, the views. */
+export function ArrangeMenu(p: FilterProps) {
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<"" | "filter" | "views">("");
+  const by = (v: By) => ((L.by = v), keep(BY_KEY, v === "project" ? v : ""), close());
+  const close = () => (setOpen(false), setStep(""), A.changed());
+  const now = t(`onhand.by.${L.by}`);
+  const views = savedViews(p.tasks);
+  return (
+    <span class="fchip-wrap">
+      <Btn kind="text" size="sm" class="filter-open arrange-open" label={L.compact ? t("onhand.by.compact", now) : now} about={t("onhand.by")} menu expanded={open} onClick={() => (setStep(""), setOpen(!open))} />
+      {open && (
+        <Menu class="pmenu filter-menu" label={step === "filter" ? t("onhand.filter") : step === "views" ? t("onhand.views") : t("onhand.by")} onClose={close}>
+          {step === "filter" ? (
+            <FilterItems {...p} close={close} />
+          ) : step === "views" ? (
+            <ViewItems tasks={p.tasks} removing close={close} />
+          ) : (
+            <>
+              {(["state", "project"] as By[]).map((v) => (
+                <MenuItem key={v} checked={L.by === v} onClick={() => by(v)}>
+                  {t(`onhand.by.${v}`)}
+                </MenuItem>
+              ))}
+              <MenuSep />
+              <MenuItem role="menuitemcheckbox" checked={L.compact} title={t("onhand.compact.about")} onClick={() => (setCompact(!L.compact), close())}>
+                {t("onhand.compact")}
+              </MenuItem>
+              {L.compact &&
+                (["urgency", "changed", "age"] as TaskSort[]).map((x) => (
+                  <MenuItem key={x} class="sub" checked={L.sort === x} onClick={() => ((L.sort = x), close())}>
+                    {t(`onhand.sort.${x}`)}
+                  </MenuItem>
+                ))}
+              <MenuSep />
+              <MenuItem expanded={false} onClick={() => setStep("filter")}>
+                {t("onhand.filter.more")}
+              </MenuItem>
+              {views.length > 0 && (
+                <>
+                  <MenuSep />
+                  <MenuHead>{t("onhand.views")}</MenuHead>
+                  <ViewItems tasks={p.tasks} onRemoving={() => setStep("views")} close={close} />
+                </>
+              )}
+            </>
+          )}
+        </Menu>
+      )}
+    </span>
+  );
+}
+
 /** Every task one row each: a card under another holder's PR is not a second row. */
 export function listTasks(tasks: Iterable<Task>): Task[] {
   return [...tasks].filter((x) => !!x.card && !x.card.heldUnder && attention(x) !== "superseded" && attention(x) !== "dropped");
@@ -206,11 +261,27 @@ export function filterFacts(all: Task[], f: TaskFilter, source: string): string[
 /** The one Filter control (D702): its words carry how many filters are on, and its menu
  *  holds every dimension the way of looking has. 来自 / From is one dimension, never a row of
  *  chips of its own. */
-export function FilterControl(p: { tasks: Task[]; filter: TaskFilter; source: string; onFilter: (f: TaskFilter) => void; onSource: (s: string) => void }) {
+type FilterProps = { tasks: Task[]; filter: TaskFilter; source: string; onFilter: (f: TaskFilter) => void; onSource: (s: string) => void };
+
+export function FilterControl(p: FilterProps) {
   const [open, setOpen] = useState(false);
+  const n = filterCount(p.filter, p.source);
+  return (
+    <span class="fchip-wrap">
+      <Btn kind={n ? "secondary" : "text"} size="sm" class="filter-open" label={n ? t("onhand.filter.n", n) : t("onhand.filter")} about={n ? t("onhand.filter.about.n", n) : t("onhand.filter.about")} menu expanded={open} onClick={() => setOpen(!open)} />
+      {open && (
+        <Menu class="pmenu filter-menu" label={t("onhand.filter")} onClose={() => setOpen(false)}>
+          <FilterItems {...p} close={() => setOpen(false)} />
+        </Menu>
+      )}
+    </span>
+  );
+}
+
+/** The filter's menu: its dimensions, then the one chosen. */
+function FilterItems(p: FilterProps & { close: () => void }) {
   const [step, setStep] = useState<"" | "state" | "project" | "computer" | "agent" | "source">("");
   const n = filterCount(p.filter, p.source);
-  const label = n ? t("onhand.filter.n", n) : t("onhand.filter");
   const projects = [...new Map<string, string>(p.tasks.flatMap((x) => (x.card?.projectKey ? [[x.card.projectKey, projectWords(x)] as [string, string]] : []))).entries()];
   const computers = [...new Set(p.tasks.map((x) => {
     const q = placeOf(x);
@@ -219,7 +290,7 @@ export function FilterControl(p: { tasks: Task[]; filter: TaskFilter; source: st
   const agents = [...new Set(p.tasks.map((x) => x.card?.harness ?? "").filter(Boolean))];
   const sources = [...new Set(p.tasks.map(sourceOf).filter(Boolean))];
   const raw = p.source.replace(/^src:/, "");
-  const close = () => (setOpen(false), setStep(""));
+  const close = p.close;
   const set = (k: keyof TaskFilter, v: string) => {
     const nf: TaskFilter = { ...p.filter };
     if (!v) delete nf[k];
@@ -245,10 +316,7 @@ export function FilterControl(p: { tasks: Task[]; filter: TaskFilter; source: st
   ];
   const here = rows.find((x) => x.k === step);
   return (
-    <span class="fchip-wrap">
-      <Btn kind={n ? "secondary" : "text"} size="sm" class="filter-open" label={label} about={n ? t("onhand.filter.about.n", n) : t("onhand.filter.about")} menu expanded={open} onClick={() => (setOpen(!open), setStep(""))} />
-      {open && (
-        <Menu class="pmenu filter-menu" label={t("onhand.filter")} onClose={close}>
+    <>
           {!here ? (
             <>
               {rows.map((r) => (
@@ -287,9 +355,7 @@ export function FilterControl(p: { tasks: Task[]; filter: TaskFilter; source: st
               ))}
             </>
           )}
-        </Menu>
-      )}
-    </span>
+    </>
   );
 }
 
@@ -315,21 +381,32 @@ export function SortControl(p: { sort: TaskSort; onSort: (s: TaskSort) => void }
 /** The saved views, a quiet control beside the filter: apply one, or remove the person's own. */
 export function ViewsControl(p: { tasks: Task[] }) {
   const [open, setOpen] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  if (!savedViews(p.tasks).length) return null;
+  return (
+    <span class="fchip-wrap">
+      <Btn kind="text" size="sm" class="filter-chip views-chip" label={t("onhand.views")} menu expanded={open} onClick={() => setOpen(!open)} />
+      {open && (
+        <Menu class="pmenu filter-menu views-menu" label={t("onhand.views")} onClose={() => setOpen(false)}>
+          <ViewItems tasks={p.tasks} close={() => setOpen(false)} />
+        </Menu>
+      )}
+    </span>
+  );
+}
+
+/** The views' menu: apply one; the person's own can be removed. */
+function ViewItems(p: { tasks: Task[]; removing?: boolean; onRemoving?: () => void; close: () => void }) {
+  const [asked, setRemoving] = useState(false);
+  const removing = p.removing || asked;
   const views = savedViews(p.tasks);
   const mine = A.S.views;
-  if (!views.length) return null;
   const remove = (v: BoardView) => {
     A.viewSave(v, true);
-    setOpen(false);
-    setRemoving(false);
+    p.close();
     A.toast(t("onhand.view.removed", viewName(v)), { label: t("undo.action"), run: () => A.viewSave(v) }, 10_000);
   };
   return (
-    <span class="fchip-wrap">
-      <Btn kind="text" size="sm" class="filter-chip views-chip" label={t("onhand.views")} menu expanded={open} onClick={() => (setRemoving(false), setOpen(!open))} />
-      {open && (
-        <Menu class="pmenu filter-menu views-menu" label={t("onhand.views")} onClose={() => (setOpen(false), setRemoving(false))}>
+    <>
           {removing ? (
             <>
               <MenuHead>{t("onhand.view.remove.head")}</MenuHead>
@@ -342,23 +419,21 @@ export function ViewsControl(p: { tasks: Task[] }) {
           ) : (
             <>
               {views.map((v) => (
-                <MenuItem key={v.id} onClick={() => (applyView(v), setOpen(false))}>
+                <MenuItem key={v.id} onClick={() => (applyView(v), p.close())}>
                   {viewName(v)}
                 </MenuItem>
               ))}
               {mine.length > 0 && (
                 <>
                   <MenuSep />
-                  <MenuItem class="view-remove" onClick={() => setRemoving(true)}>
+                  <MenuItem class="view-remove" onClick={() => (p.onRemoving ? p.onRemoving() : setRemoving(true))}>
                     {t("onhand.view.remove")}
                   </MenuItem>
                 </>
               )}
             </>
           )}
-        </Menu>
-      )}
-    </span>
+    </>
   );
 }
 

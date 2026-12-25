@@ -14,8 +14,10 @@ import { keepKey, KeepMark, openKeep, PAUSES, prefetchKeep } from "./keep.tsx";
 import { Menu, MenuItem } from "./menu.tsx";
 import { soon } from "./onhand.tsx";
 import { healthLine, rhythm } from "./past.tsx";
+import { RowMark } from "./row.tsx";
 import { finished, type Task } from "./store.ts";
 import { Avatar } from "./views.tsx";
+import { backAt } from "./work.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -46,7 +48,7 @@ export const backWords = (b: AutoBack, now = Date.now()): string => alone(backOf
 function backOf(b: AutoBack, now: number): string {
   switch (b.kind) {
     case "next":
-      return soon(b.at!, now);
+      return backAt(b.at!, now);
     case "until":
       return t("keep.beat.pausedUntil", soon(b.at!, now));
     case "":
@@ -90,19 +92,10 @@ function moveOf(k: KeepSheet): (() => void) | undefined {
 
 // ---------- a row ----------
 
-/** The row's one state: D1152's marks (a bang, a cross, the pebble at work); between rounds, the
+/** The row's one state, in every row's marks (D1152): asked, didn't work out, at work; between rounds, the
  *  lantern, lit on duty and dim when paused. */
 function Mark({ m }: { m: AutoMark }) {
-  if (m === "on" || m === "paused") return <span class="ar-mark"><KeepMark life={m === "on" ? "on" : "paused"} size={24} /></span>;
-  if (m === "work") return <span class="ar-mark" aria-hidden="true"><i class="kp-peb" /></span>;
-  return (
-    <span class={`ar-mark ${m}`} aria-hidden="true">
-      <svg viewBox="0 0 20 20" width="20" height="20">
-        <circle cx="10" cy="10" r="8.4" />
-        <path d={m === "needs" ? "M10 5.6v5.4M10 14.1v.3" : "M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4"} />
-      </svg>
-    </span>
-  );
+  return <span class="ar-mark">{m === "on" || m === "paused" ? <KeepMark life={m === "on" ? "on" : "paused"} size={24} /> : <RowMark k={m === "bad" ? "failed" : m === "work" ? "working" : "needs"} />}</span>;
 }
 
 /** Whether a round can be started by hand (work handed over starts its own). */

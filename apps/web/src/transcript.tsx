@@ -18,7 +18,7 @@ import type { MediaRef, WaiterView } from "@ducter/protocol";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RefObject } from "preact";
 import { scaledRow } from "./text-scale.ts";
-import { limitAt, WaitHow, waitLine } from "./work.tsx";
+import { limitAt, WaitHow, waitLine, waitStands } from "./work.tsx";
 import { clock, day, shownDeviceName, span, spoken, stamp, when } from "./format.ts";
 import { Component, type JSX } from "preact";
 import { Btn, Chev, CodeChip, Facts, FileChip, Tag, TextBox, TextLink, WorkHead, type TagTone } from "./controls.tsx";
@@ -1621,7 +1621,8 @@ export const goToTurn = (taskId: string, seq: number) => vlists.get(taskId)?.goT
 function EndLine({ task, blocks, turns }: { task: Task; blocks: Block[]; turns: Turn[] }) {
   if (taskInTurn(task)) return <WorkingLine task={task} blocks={blocks} turns={turns} />;
   const w = A.S.waiterFor(task.id);
-  if (w && attention(task) !== "needs_you" && !finished(task)) return <WaitLine task={task} w={w} />;
+  // D1154: the block under the head says the wait; the end of the words doesn't say it again.
+  if (w && !waitStands(task) && attention(task) !== "needs_you" && !finished(task)) return <WaitLine task={task} w={w} />;
   return null;
 }
 
@@ -2350,11 +2351,6 @@ export function TaskMeta({ task, stateLabel, placed }: { task: Task; stateLabel:
         )}
         {/* D341: the to-do it is bound to: its app's mark and number, opening it there. */}
         {task.card?.source && <SourceChip src={task.card.source} />}
-        {/* D966: 放下 / Put down in sight for any state it can be put down from (at work, waiting, an
-            Auto's round running), never only on 待你处理's cards; undone from the toast. */}
-        {!finished(task) && !["dropped", "superseded", "done"].includes(attention(task)) && (
-          <Btn kind="text" size="sm" class="st-drop" label={A.acting(`task:${task.id}:drop`) ? t("onhand.quiet.drop.busy") : t("onhand.quiet.drop")} busy={A.acting(`task:${task.id}:drop`)} about={title(task)} onClick={() => A.drop(task.id)} />
-        )}
       </span>
     </div>
     {why && on.why && <div class="where-why small sub">{on.why}</div>}

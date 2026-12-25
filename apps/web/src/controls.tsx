@@ -1055,7 +1055,7 @@ export function Tag(p: { text: string; tone?: TagTone }) {
 export function ChipButton(p: { label: string; about?: string; on?: boolean; close?: boolean; /** It opens a menu: `on` is whether it is open. */ menu?: boolean; onClick: () => void }) {
   return (
     <button type="button" class={`chip-btn${p.on ? " on" : ""}${p.close ? " close" : ""}`} aria-label={p.about ? spoken(A.L, p.label, p.about) : p.label} aria-pressed={p.menu ? undefined : p.on} aria-haspopup={p.menu ? "menu" : undefined} aria-expanded={p.menu ? !!p.on : undefined} title={p.about} onClick={p.onClick}>
-      {p.label}
+      {p.close ? <span class="cw">{p.label}</span> : p.label}
       {p.close && (
         <svg class="chip-x" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M2 2l6 6M8 2 2 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />

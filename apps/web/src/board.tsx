@@ -72,7 +72,7 @@ export function FullTop({ task, layout, children }: { task?: Task; /** The group
   const over = !!(task || keep || part);
   const up = via ?? (over ? { label: t("onhand.all"), go: toBoard } : { label: t("nav.conversation"), go: () => A.go({ name: "conv" }) });
   return (
-    <header class={`top crumbs${task ? "" : " of-board"}`}>
+    <header class={`top crumbs${layout ? " of-group" : task ? "" : " of-board"}`}>
       <button class="back crumb-up" aria-label={up.label} onClick={up.go}>
         <BackGlyph />
         {up.label}

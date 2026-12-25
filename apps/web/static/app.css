@@ -5954,36 +5954,6 @@ a.btn {
   background: var(--surface);
   box-shadow: 0 2px 0 var(--line-2), inset 0 0 0 2px var(--line-2);
 }
-.groove-track.big {
-  height: 40px;
-}
-.groove-track.big .groove,
-.groove-track.big .gone {
-  top: 22px;
-  height: 10px;
-}
-.groove-track.big .who {
-  width: 36px;
-  height: 36px;
-  margin-left: -18px;
-}
-.groove-track.big .who img {
-  width: 36px;
-  height: 36px;
-}
-.groove-track.big .end {
-  top: 18px;
-  width: 18px;
-  height: 18px;
-}
-.tcap {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
 /* One strip for every routine: today an ink mark at the left, a clay bead per run, its date under it. */
 .runstrip {
   display: block;
@@ -6112,16 +6082,6 @@ details.how summary {
     opacity: 0;
   }
 }
-/* The groove's captions sit by time: "now" under Ducter. */
-.tcap {
-  position: relative;
-}
-.tcap .tnow {
-  position: absolute;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-
 /* A keep-going loop's goal (D115, legible): clay lights for checks, or a flag to climb to. */
 .goal {
   display: flex;
@@ -13384,59 +13344,48 @@ button.chip-file {
   }
 }
 
-/* ---------- D279: a task resting on its own wait: the ring, its looks, the moment ---------- */
+/* ---------- D279, D1154: a task resting on its own wait, said once ---------- */
 /* D355: it sits under the title, on the title's left edge (the face's width and the head's gap
    in), so the head reads as one column; on a phone, the page's edge. */
 .watch {
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
+  gap: var(--s2);
   width: 100%;
   max-width: calc(37.5rem + var(--head-in));
   padding-left: var(--head-in);
   margin: 0;
 }
-.watch-main {
-  display: flex;
+/* D1154: the wait said once: what it waits for, then its facts in the muted ink. */
+.watch .watch-for {
+  display: inline-flex;
   align-items: center;
-  gap: var(--s4);
-}
-.watch-words {
-  display: flex;
-  flex-direction: column;
+  align-self: flex-start;
   gap: 6px;
-  min-width: 0;
-}
-.watch-words p {
+  max-width: 100%;
   margin: 0;
-}
-/* When it looks next, the one number; how often, apart and quieter. */
-.watch .watch-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--s3);
-  font-variant-numeric: tabular-nums;
-}
-.watch .rhythm,
-.watch.met .back {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  font: inherit;
   font-size: var(--md);
-  color: var(--ink);
   font-weight: 700;
+  color: var(--ink);
 }
-.watch .often {
+.watch button.watch-for { cursor: pointer; position: relative; }
+.watch button.watch-for::after { content: ""; position: absolute; inset: -9px -8px; } /* a 44 px target */
+.watch button.watch-for:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r-xs, 6px); }
+.watch .watch-for .chev-g { flex: none; color: var(--ink-muted); }
+.watch.met .watch-for { color: var(--done-ink); }
+.watch .watch-facts {
+  margin: 0;
   font-size: var(--sm);
-  color: var(--ink-soft);
-}
-.watch .tally {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px var(--s3);
-  font-size: var(--sm);
+  line-height: 1.5;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
+.watch .watch-facts p { margin: 0; }
 .watch .btns {
   display: flex;
   gap: var(--s2);
@@ -13444,10 +13393,6 @@ button.chip-file {
 }
 /* D297: a task resting on its agent's usage limit: whose limit, when it carries on; the choice
    to hand off right away next time is a quiet switch under the buttons. */
-.watch.limit .back {
-  font-size: var(--sm);
-  color: var(--ink-soft);
-}
 .watch.limit .switch {
   background: none;
   box-shadow: none;
@@ -13489,114 +13434,6 @@ button.chip-file {
 .tx-divider.limit span {
   color: var(--ink-soft);
 }
-/* The ring: a sunken clay groove bent round; the stretch since the last look fills it in the
-   wait's clay, a bead at its edge; how long is left inside. */
-.lookring {
-  position: relative;
-  flex: none;
-  width: 56px;
-  height: 56px;
-  display: inline-grid;
-  place-items: center;
-}
-.lookring svg {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-}
-.lookring .track {
-  fill: var(--surface);
-  stroke: var(--ink-muted); /* a groove that holds in both themes */
-  stroke-opacity: 0.16;
-  stroke-width: 8;
-  filter: drop-shadow(0 1px 0 var(--seam-quiet));
-}
-.lookring .gone {
-  fill: none;
-  stroke: var(--waiting-dot);
-  stroke-width: 8;
-  stroke-linecap: round;
-}
-.lookring .bead {
-  fill: var(--surface);
-  stroke: var(--waiting-dot);
-  stroke-width: 2.5;
-  filter: drop-shadow(0 1px 1px var(--rim));
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: bead-breathe var(--t-breathe) var(--ease) infinite;
-}
-.lookring b {
-  position: relative;
-  font-size: var(--xs);
-  font-weight: 700;
-  color: var(--ink-soft);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-@keyframes bead-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.3);
-  }
-}
-.lookring.met {
-  animation: ring-met var(--t-pop) var(--spring) both;
-}
-.lookring.met .gone {
-  stroke: var(--done-dot);
-}
-.lookring .tick {
-  fill: none;
-  stroke: var(--done-ink);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 30;
-  animation: tick-draw var(--t-pop) var(--ease) both;
-}
-@keyframes tick-draw {
-  from {
-    stroke-dashoffset: 30;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes ring-met {
-  0% {
-    transform: scale(0.86);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-/* Each look so far, a pebble: filled when it came true, hollow when it found nothing yet. */
-.pebbles {
-  display: inline-flex;
-  gap: 3px;
-}
-.pebbles i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink-muted) 50%, transparent);
-}
-.pebbles i.came {
-  background: var(--waiting-dot);
-  box-shadow: inset 0 -1px 0 rgba(43, 33, 24, 0.18);
-}
-@media (prefers-reduced-motion: reduce) {
-  .lookring .bead,
-  .lookring.met,
-  .lookring .tick {
-    animation: none;
-  }
-}
-
 /* D291: separate facts, each its own element, spaced by a gap token, never a dotted string. */
 .facts {
   display: inline-flex;
@@ -18003,36 +17840,6 @@ svg .wave.w2.on {
   font: inherit;
   font-weight: 700;
 }
-.tgroup .gbeads {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: auto;
-}
-.tgroup .gbead {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--line);
-}
-.tgroup .gbead.b-done {
-  background: var(--done-dot);
-}
-.tgroup .gbead.b-working {
-  background: var(--working-dot);
-}
-.tgroup .gbead.b-needs {
-  background: var(--needs-dot);
-}
-.tgroup .gbead.b-failed,
-.tgroup .gbead.b-dropped {
-  background: var(--failed-dot);
-}
-.tgroup .gbead.b-held,
-.tgroup .gbead.b-waiting {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--ink-soft);
-}
 .tgroup .gcount {
   flex: none;
   font-size: var(--xs);
@@ -18089,48 +17896,14 @@ svg .wave.w2.on {
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
-.tgroup .gmark {
+/* A part's mark is every row's (RowMark), on the card's own ground so the thread passes behind it. */
+.tgroup .gpart > .rmark {
   position: relative;
   z-index: 1;
-  flex: none;
-  display: inline-grid;
-  place-items: center;
   width: 20px;
   height: 20px;
   border-radius: 50%;
   background: var(--surface);
-}
-.tgroup .gmark svg {
-  display: block;
-}
-.tgroup .gmark svg circle {
-  fill: currentColor;
-}
-.tgroup .gmark svg path {
-  stroke: var(--surface);
-}
-.tgroup .gmark.k-done {
-  color: var(--done-dot);
-}
-.tgroup .gmark.k-needs {
-  color: var(--needs-dot);
-}
-.tgroup .gmark.k-failed,
-.tgroup .gmark.k-dropped {
-  color: var(--failed-dot);
-}
-.tgroup .gmark.k-held {
-  color: var(--ink-soft);
-}
-.tgroup .gmark.k-waiting {
-  color: var(--waiting-ink);
-}
-.tgroup .gmark.k-held svg circle,
-.tgroup .gmark.k-waiting svg circle {
-  fill: var(--surface);
-}
-.tgroup .gmark.k-working {
-  background: var(--working-surface);
 }
 .tgroup .gtitle {
   flex: 1 1 160px;
@@ -21560,19 +21333,6 @@ html[data-text-size="large"] .brand-mark > svg {
 /* D498 (research/216): at work, a pebble that beats once when a step lands (keyed by the newest
    step, so it moves only when the task does) and rests between; dimmed once no step has come for a
    while. No track, no bars: nothing pretends to measure progress. */
-.tgroup .gmark .peb {
-  display: block;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--working-dot);
-  animation: oh-beat 0.9s var(--ease) 1 both;
-}
-.tgroup .gmark .peb {
-  width: 10px;
-  height: 10px;
-}
-
 @keyframes oh-beat {
   0% {
     transform: scale(1);
@@ -21585,11 +21345,6 @@ html[data-text-size="large"] .brand-mark > svg {
   100% {
     transform: scale(1);
     box-shadow: 0 0 0 9px color-mix(in srgb, var(--working-dot) 0%, transparent);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tgroup .gmark .peb {
-    animation: none;
   }
 }
 
@@ -21618,9 +21373,6 @@ html[data-text-size="large"] .brand-mark > svg {
 .tgroup .gtrack .gseg.b-failed,
 .tgroup .gtrack .gseg.b-dropped {
   background: var(--failed-dot);
-}
-.tgroup .gbeads {
-  display: none;
 }
 /* 在等 placed in time: one light axis from now to when each comes back. */
 .waxis {
@@ -21886,9 +21638,6 @@ html[data-text-size="large"] .brand-mark > svg {
 }
 
 /* D467 round 3: one progress encoding a level, the brief's needs on one line, the peek's title one line. */
-.tgroup .gmark.k-blank {
-  background: none;
-}
 .bneed .bwords {
   flex: 0 1 auto;
 }
@@ -25512,15 +25261,6 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
   font-size: var(--xs);
   padding: 2px 9px;
 }
-.task-head .standing .st-drop {
-  min-height: 0;
-  padding: 0;
-  font-size: var(--sm);
-}
-/* D966: 放下 / Put down, the quiet link at the end of the facts, in the stopped ink. */
-.task-head .standing .st-drop {
-  color: var(--failed-ink);
-}
 .task-head .headline,
 :root[data-density="compact"] .task-head .headline {
   margin-top: 4px;
@@ -27026,15 +26766,19 @@ button.fd-link,
     display: none;
   }
   /* The crumbs shorten first: 对话 goes, 任务 / and the title stay. */
-  .top.crumbs:not(.of-board) .trail > .crumb:first-of-type,
-  .top.crumbs:not(.of-board) .trail > .slash:first-of-type {
+  .top.crumbs:not(.of-board, .of-group) .trail > .crumb:first-of-type,
+  .top.crumbs:not(.of-board, .of-group) .trail > .slash:first-of-type {
     display: none;
   }
 }
 @container bar (max-width: 980px) {
-  .top.crumbs:not(.of-board) .trail > .crumb,
-  .top.crumbs:not(.of-board) .trail > .slash {
+  .top.crumbs:not(.of-board, .of-group) .trail > .crumb,
+  .top.crumbs:not(.of-board, .of-group) .trail > .slash {
     display: none;
+  }
+  /* D1154: never the name alone: ‹ 全部任务 stands before it. */
+  .top.crumbs:not(.of-board, .of-group) .crumb-up {
+    display: flex;
   }
 }
 
@@ -28762,6 +28506,8 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .lens-head .chip-btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .chip-btn.close { display: inline-flex; align-items: center; gap: 7px; }
 .chip-btn .chip-x { flex: none; opacity: 0.8; }
+/* What it narrows to gives way to an ellipsis; its cross never does. */
+.chip-btn .cw { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lens-fold {
   display: flex;
   align-items: center;
@@ -30319,9 +30065,11 @@ button.sb-name:hover {
 .arrange { flex: none; display: inline-flex; align-items: center; gap: 8px; }
 .top.crumbs:has(.arrange) .trail { flex: 0 1 auto; }
 .top.crumbs .arrange .chip-btn { min-height: 36px; }
-.arrange-row { flex-wrap: wrap; gap: 8px; }
-.arrange-row .seg button { padding: 0 12px; }
-.arrange-row .seg button, .arrange-row .chip-btn { min-height: 44px; }
+/* On a phone, a narrow window and beside the conversation: one quiet line, the arrangement at its left, Find's glyph at its right. */
+.room-phone .list-toolbar, .room-side .list-toolbar { flex-wrap: nowrap; gap: 4px; min-height: 44px; margin-bottom: -8px; }
+.room-phone .list-toolbar .btn, .room-side .list-toolbar .btn { flex: none; min-height: 44px; }
+.room-phone .list-toolbar .chip-btn, .room-side .list-toolbar .chip-btn { flex: 0 1 auto; min-width: 0; min-height: 36px; }
+.room-phone .list-toolbar .find-open, .room-side .list-toolbar .find-open { flex: none; width: 44px; height: 44px; margin-right: -13px; color: var(--ink-muted); }
 .onhand-list-table { display: flex; flex-direction: column; gap: 28px; }
 
 /* D1120: the empty line under 你交给它的 / What you've handed it sits on its own line, as the other groups' small lines. */
@@ -30638,8 +30386,6 @@ button.tr-main { width: 100%; border: 0; background: none; font: inherit; text-a
 .list-toolbar > .fchip-wrap:first-child { margin-left: -10px; }
 .room-phone .strip-row .find,
 .room-side .strip-row .find { flex: 1 1 140px; min-width: 140px; }
-.room-phone .strip-row .grow,
-.room-side .strip-row .grow { display: none; }
 
 /* The sections: S5 between them, S2 from a head to its sheet, every head on the sheet's edge. */
 .onhand-list { gap: var(--s5); }
@@ -30774,11 +30520,6 @@ button.tr-main { width: 100%; border: 0; background: none; font: inherit; text-a
 /* A hairline between rows, from the words' own left edge. */
 .ar-row + .ar-row::before, .ar-eg + .ar-eg::before { content: ""; position: absolute; z-index: 1; top: 0; right: var(--s4); left: 52px; height: 1px; background: var(--line-soft); pointer-events: none; }
 .ar-mark { display: grid; place-items: center; width: 24px; height: 24px; }
-.ar-mark svg circle { stroke: none; }
-.ar-mark.needs svg circle { fill: var(--needs-dot); }
-.ar-mark.bad svg circle { fill: var(--failed-dot); }
-.ar-mark svg path { stroke-linecap: round; }
-.ar-mark:is(.needs, .bad) svg path { fill: none; stroke: var(--surface); stroke-width: 2.2; }
 .ar-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ar-1 { display: flex; align-items: baseline; gap: var(--s3); min-height: 24px; line-height: 1.6; font-size: var(--md); }
 .ar-1 .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--md); font-weight: 600; color: var(--ink); }

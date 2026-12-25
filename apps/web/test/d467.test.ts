@@ -267,7 +267,8 @@ describe("On hand said once (D467 round 3)", () => {
     const onhand = src("onhand.tsx");
     const g = onhand.slice(onhand.indexOf("function GroupCard"), onhand.indexOf("/** How the parts run"));
     expect(g).not.toContain("<StateMark");
-    expect(g).toContain('class="peb"'); // D498: a part at work beats with its steps
+    expect(g).toContain("<PartMark "); // D1154: every row's own mark (its pebble beats with its steps, D498), never a set of the card's own
+    expect(g).not.toContain("<svg");
     expect(onhand).toContain("const needsHere = ");
     expect(src("onhand-brief.tsx")).not.toContain("function WaitAxis"); // D471: the times stand on the rows' own edge
     const css = readFileSync(join(import.meta.dir, "../static/app.css"), "utf8");

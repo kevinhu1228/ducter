@@ -72,7 +72,8 @@ describe("＋ per project (D677)", () => {
   });
 
   test("筛选 leads the one row of tools; the section heads are h2", () => {
-    expect(onhandSrc).toMatch(/<div class="strip-row list-toolbar">\n\s+<FilterControl /);
+    // D1154: with no bar to hold them, the arrangement's one button leads, and its menu holds 筛选.
+    expect(onhandSrc).toMatch(/line && arrangeShown\(\) \? <ArrangeMenu [^>]*\/> : <FilterControl /);
     expect(onhandSrc).not.toMatch(/<h3>/);
     expect(css).not.toMatch(/\.tsec h3/);
   });

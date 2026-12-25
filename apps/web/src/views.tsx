@@ -1,7 +1,7 @@
 // The phone's screens: the conversation (default), 任务 / On hand, an opened task, and the
 // sheets (a decision opened from a notification; this phone's settings). Behavior follows the
 // desktop client (apps/desktop/internal/views); copy comes only from i18n.ts.
-import { PinTabs, useTabSwipe } from "./desk.tsx";
+import { PinTabs, pinTabsShown, useTabSwipe } from "./desk.tsx";
 import { answersInRow, defaultable, goOnAllDefaults } from "./ask-row.ts";
 import { PicksBlock } from "./picks.tsx";
 import { openPhone, PhoneAskBody } from "./phone-use.tsx";
@@ -132,7 +132,7 @@ import { PinsSheet, PinStrip } from "./pins.tsx";
 import { ConvFindSheet } from "./conv-find.tsx";
 import { AppCardView, AppRefGlyph, appNameNow, AppSheet, openApp, openShelf, ShelfCard } from "./apps.tsx";
 import { FollowStrip } from "./auto-roster.tsx";
-import { K, KeepReceipt, keepUp, openKeep } from "./keep.tsx";
+import { K, KeepMark, KeepReceipt, keepUp, openKeep } from "./keep.tsx";
 import { AppsShelf, PinnedApps } from "./apps-shelf.tsx";
 import { PileSheet } from "./pile.tsx";
 import { HandSheet, PlanCard, ReviewSheet, SetCard } from "./handover.tsx";
@@ -141,7 +141,7 @@ import { splitRich } from "@ducter/protocol/src/rich.ts";
 import { ContextButton, meterOf, warmOf } from "./context-meter.tsx";
 import { ComposerTune } from "./composer-tune.tsx";
 import { LoopLine } from "./loop-line.tsx";
-import { Goal, Groove, RoutineFacts, RoutineShelf, TryStrip, untilLine, backWords, WatchCard } from "./work.tsx";
+import { Goal, Groove, RoutineFacts, RoutineShelf, TryStrip, untilLine, backWords, waitStands, WatchCard } from "./work.tsx";
 import { CantStartView, cantClause } from "./cant.tsx";
 import { HOME_SECTION, SECTIONS } from "./set-sections.ts";
 import { SetFindBox, SetFindResults, SetLanding, setFindKey, SF } from "./setfind-view.tsx";
@@ -2454,7 +2454,9 @@ export function Places({ here, onHand = true }: { here?: "devices" | "onhand" | 
         dot={update.length > 0}
         segs={[
           ...update,
-          ...(onHand || here === "onhand" ? [{ key: "onhand", label: t("nav.onhand"), glyph: <OnHandMark />, on: here === "onhand", go: () => A.goTasks() }] : []),
+          ...(onHand || here === "onhand" ? [{ key: "onhand", label: t("nav.onhand"), glyph: <OnHandMark />, on: here === "onhand" && !K.open, go: () => A.goTasks() }] : []),
+          // D1154: with no sidebar to hold it, Auto is a place here too, never only at the foot of All tasks.
+          { key: "auto", label: t("keep.section"), glyph: <KeepMark life="on" size={20} />, on: here === "onhand" && !!K.open, go: () => A.openPast?.("", "ongoing") },
           { key: "apps", label: t("apps.place"), glyph: <AppsMark />, on: here === "apps", go: () => openShelf() },
           { key: "devices", label: t("nav.devices"), glyph: <DevicesMark />, on: here === "devices", go: () => A.openSettings("devices") },
           { key: "settings", label: t("nav.settings"), glyph: <Gear />, on: here === "settings", go: () => A.openSettings() },
@@ -3262,7 +3264,8 @@ export function OnHand() {
       <Top back={t("nav.back")} plus={!K.open} level={t("onhand.all")} up={K.open ? keepUp() : undefined} />
       <PinTabs />
       <main class="scroll" style={{ gap: 16 }}>
-        {!wide && !K.open && <h1 class="page-title">{t("onhand.all")}</h1>}
+        {/* D1154: the lit tab 全部 / All says where this is; with nothing pinned there are no tabs, and the title does. */}
+        {!wide && !K.open && <h1 class={pinTabsShown() ? "sr" : "page-title"}>{t("onhand.all")}</h1>}
         {nothing ? (
           <div class="calm">{t("onhand.empty", A.S.personaName)}</div>
         ) : (
@@ -3827,7 +3830,7 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
             <EndAsk task={task} />
             {/* D261: what it waits for, always (its waiter, its reason, what it last reported, or
                 that it stopped without saying), then when it looks again or since when it's quiet. */}
-            {a === "blocked" && <p class="waitline">{storyOf(task).words}</p>}
+            {a === "blocked" && !waitStands(task) && <p class="waitline">{storyOf(task).words}</p>}
             {/* D279: a wait of its own says when it comes back in the state and the watch card. */}
             {a === "blocked" && !A.S.waiterFor(id) && taskNext(task) && <p class="waitnext">{taskNext(task)}</p>}
             {/* D679: a phone's one-column bar has no room for the PR: it stands here, its

@@ -135,6 +135,80 @@ describe.if(!!CHROME)("in the real client", () => {
     });
   }, 60_000);
 
+  test("a phone's first screen is the work: one quiet line over the first task, everything else in its menu", async () => {
+    await withChrome(async (tab) => {
+      const top = `document.querySelector('.onhand-list [data-row="n1"]')?.getBoundingClientRect().top`;
+      for (const w of [320, 390, 820]) {
+        await start(tab, w, "onhand");
+        await until(tab, "the asks", top);
+        await until(tab, `${w}: the first row in the first 300`, `${top} <= 300`);
+        // The lit tab says where this is; the heading is spoken.
+        expect(await tab.probe<string>(`document.querySelector("main h1").className`)).toBe("sr");
+        expect(await tab.probe<number>(`document.querySelectorAll(".onhand-list .seg, .onhand-list .find").length`)).toBe(0);
+      }
+      const menu = `document.querySelector(".arrange-open")`;
+      const item = (words: string) => `[...document.querySelectorAll(".filter-menu button")].find((e) => e.textContent.trim() === ${JSON.stringify(words)})`;
+      expect(await tab.probe<string>(`${menu}.textContent`)).toBe("By state");
+      await press(tab, menu);
+      await press(tab, item("Compact"));
+      await until(tab, "compact", `${menu}.textContent === "By state, compact" && document.querySelector(".lrow")`);
+      await press(tab, menu);
+      await press(tab, item("Filter…"));
+      await press(tab, `[...document.querySelectorAll(".filter-menu .frow")].find((e) => /^State/.test(e.textContent))`);
+      await press(tab, item("Waiting"));
+      await until(tab, "the filter's own line", `document.querySelector(".filter-line .fl-fact")?.textContent === "Waiting"`);
+      await press(tab, `document.querySelector(".filter-line .filter-clear")`);
+      // Find stands in the line's place, with the caret; Cancel gives the line back.
+      await press(tab, `document.querySelector(".find-open")`);
+      await until(tab, "Find", `document.activeElement?.id === "onhand-find" && !${menu}`);
+      await press(tab, `document.querySelector(".list-toolbar .btn")`);
+      await until(tab, "the line again", menu);
+    });
+  }, 60_000);
+
+  test("with no sidebar, Auto is a place in the menu, first after Tasks", async () => {
+    await withChrome(async (tab) => {
+      await start(tab, 390, "");
+      await press(tab, `document.querySelector(".places-btn")`);
+      const names = `[...document.querySelectorAll(".places-list button")].map((e) => e.textContent.trim()).filter((x) => !/^Update/.test(x))`;
+      await until(tab, "the places", `${names}.length > 3`);
+      expect((await tab.probe<string[]>(names)).slice(0, 2)).toEqual(["Tasks", "Auto"]);
+      await press(tab, `[...document.querySelectorAll(".places-list button")].find((e) => e.textContent.trim() === "Auto")`);
+      await until(tab, "who is on duty", `document.querySelector(".ar-page")`);
+    });
+  }, 60_000);
+
+  test("a task that waits says it once, and offers nothing destructive on its face", async () => {
+    await withChrome(async (tab) => {
+      for (const w of [390, 1400]) {
+        await start(tab, w, w >= 1000 ? "task=w2/full" : "task=w2");
+        await until(tab, "the wait", `document.querySelector(".watch .watch-facts")`);
+        const words = await tab.probe<string>(`document.querySelector(".watch .watch-for").innerText.trim()`);
+        expect(await tab.probe<number>(`document.querySelector(".task-page").innerText.split(${JSON.stringify(words)}).length - 1`)).toBe(1);
+        expect(await tab.probe<string[]>(`[...document.querySelectorAll(".watch .facts > *")].map((e) => e.textContent.replace(/\\d+:\\d+/, "t").replace(/\\d+/, "n"))`)).toEqual(["Next look in n min", "Looks every n min", "Last at t", "Nothing new yet"]);
+        expect(await tab.probe<number>(`document.querySelectorAll(".task-page svg.ring, .task-page .groove-track, .task-page .wait-end").length`)).toBe(0);
+        expect(await tab.probe<string[]>(`[...document.querySelectorAll(".task-page button")].map((e) => e.textContent.trim()).filter((x) => /Put down/.test(x))`)).toEqual([]);
+        // How it checks is one press away, in the same block.
+        await press(tab, `document.querySelector(".watch button.watch-for")`);
+        await until(tab, "how it checks", `document.querySelector(".watch .kv code.check")`);
+      }
+    });
+  }, 60_000);
+
+  test("a group's bar says the whole way back wherever it fits", async () => {
+    await withChrome(async (tab) => {
+      for (const w of [1024, 1100, 1180, 1400]) {
+        await start(tab, w, "task=w3/full");
+        await until(tab, "the layout", `document.querySelector(".top.of-group .here")`);
+        expect([w, await tab.probe<string[]>(`[...document.querySelectorAll(".top .trail > :not(.slash)")].filter((e) => e.offsetWidth).map((e) => e.textContent.trim())`)]).toEqual([w, ["Conversation", "All tasks", "The export work"]]);
+        expect(await tab.probe<boolean>(`(() => { const e = document.querySelector(".top .here"); return e.scrollWidth <= e.clientWidth + 1; })()`)).toBe(true);
+      }
+      // A task alone has more in its bar: with no room for the trail, ‹ All tasks stands there.
+      await start(tab, 1000, "task=d1/full");
+      await until(tab, "the way up", `[...document.querySelectorAll(".top .crumb-up, .top .trail > .crumb")].some((e) => e.offsetWidth && /All tasks/.test(e.textContent))`);
+    });
+  }, 60_000);
+
   test("a row that asks is answered where it stands; one that merges only opens", async () => {
     await withChrome(async (tab) => {
       const act = (id: string, n: number) => `document.querySelectorAll('.onhand-list [data-row="${id}"] .tr-acts .btn')[${n}]`;

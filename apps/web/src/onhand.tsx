@@ -53,7 +53,7 @@ import { healthLine, reviewLine } from "./past.tsx";
 import { hasPR, PrLine, prFacts, prPhaseWords, prRowOf, prWords } from "./onhand-pr.tsx";
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { readBy, readCompact, type By } from "./arrange-kept.ts";
-import { Arrange, arrangeShown, BulkBar, FilterControl, FilterLine, filterCount, LIST_FROM, ListBoard, listRows, roundsAsOne, setCompact, SortControl, taskMatches, truthState, ViewsControl, type ListSection } from "./onhand-list.tsx";
+import { ArrangeMenu, arrangeShown, BulkBar, FilterControl, FilterLine, filterCount, LIST_FROM, ListBoard, listRows, roundsAsOne, setCompact, SortControl, taskMatches, truthState, ViewsControl, type ListSection } from "./onhand-list.tsx";
 import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
 import { IS_APPLE } from "./keys-label.ts";
 
@@ -1086,7 +1086,10 @@ function BoardTop({ lens, groups, findable, room, full, shown }: { lens: string;
   // quiet at the far end, then Find, where no sidebar stands beside with its own (D1152). 来自 / From is a dimension of 筛选.
   // Where no sidebar stands, what the page is narrowed to is said here, and let go of here.
   const part = sidebarShown(room) ? "" : narrowedTo();
-  const arrange = room !== "full" && arrangeShown();
+  // D1154: with no bar to hold them, one quiet line: how the page is arranged, and Find behind its glyph.
+  const line = room !== "full";
+  const seek = line && findable && (L.seek || !!L.find);
+  const narrow = { tasks: full, filter: L.tfilter, source: L.source, onFilter: (f: typeof L.tfilter) => ((L.tfilter = f), A.changed()), onSource: (x: string) => ((L.source = x), A.changed()) };
   return (
     <div class="board-top">
       <div class={`oh-head m-${mood}`}>
@@ -1103,16 +1106,21 @@ function BoardTop({ lens, groups, findable, room, full, shown }: { lens: string;
           ))}
         </p>
       </div>
-      {(arrange || part) && (
-        <div class="strip-row arrange-row">
-          {part && <ChipButton label={part} about={t("onhand.all")} close on onClick={() => wholeTasks()} />}
-          <Arrange />
+      {part && !line && (
+        <div class="strip-row">
+          <ChipButton label={part} about={t("onhand.all")} close on onClick={() => wholeTasks()} />
         </div>
       )}
-      {(g || findable || L.compact || full.length >= LIST_FROM || sourceGroups().length > 0) && (
+      {seek ? (
         <div class="strip-row list-toolbar">
-          <FilterControl tasks={full} filter={L.tfilter} source={L.source} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} />
-          <ViewsControl tasks={full} />
+          <Find auto />
+          <Btn kind="text" size="sm" label={t("sidebar.field.cancel")} onClick={closeFind} />
+        </div>
+      ) : (part && line) || g || findable || L.compact || full.length >= LIST_FROM || sourceGroups().length > 0 ? (
+        <div class="strip-row list-toolbar">
+          {line && part && <ChipButton label={part} about={t("onhand.all")} close on onClick={() => wholeTasks()} />}
+          {line && arrangeShown() ? <ArrangeMenu {...narrow} /> : <FilterControl {...narrow} />}
+          {!line && <ViewsControl tasks={full} />}
           {/* D457: a project with nothing yet (one just added) says its first step in words. */}
           {g && !g.tasks.length && <Btn kind="secondary" size="sm" class="proj-first" label={t("onhand.project.start", g.name)} onClick={() => A.openNewTask(g.place && g.place.kind !== "none" ? g.place : { kind: "none" })} />}
           {g && g.tasks.length > 0 && (
@@ -1124,10 +1132,15 @@ function BoardTop({ lens, groups, findable, room, full, shown }: { lens: string;
             </button>
           )}
           <span class="grow" />
-          {L.compact && <SortControl sort={L.sort} onSort={(x) => ((L.sort = x), A.changed())} />}
-          {findable && (L.compact || !sidebarShown(room)) && <Find />}
+          {!line && L.compact && <SortControl sort={L.sort} onSort={(x) => ((L.sort = x), A.changed())} />}
+          {!line && findable && (L.compact || !sidebarShown(room)) && <Find />}
+          {line && findable && (
+            <IconBtn cls="find-open" label={t("onhand.find.placeholder")} onClick={openFind}>
+              <FindGlyph />
+            </IconBtn>
+          )}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -1161,7 +1174,7 @@ export function matches(task: Task, q: string): boolean {
 // ---------- the keys, the focus and the selection ----------
 
 /** The list's state that outlives a render: the row the keys are on, what is selected, Find. */
-export const L = { /** D966: a group's head narrows the board to its tasks ("" none). */ group: "", walked: false, focus: "", sel: new Set<string>(), anchor: "", find: "", order: [] as string[], /** D1152: the Autos whose rounds are open in the List. */ rounds: new Set<string>(), /** D1154: by project, the projects whose finished ones are open. */ doneIn: new Set<string>(), filter: 0, quietOn: false, /** D1122: 进行中 past eight is open. */ wayOn: false, usual: "", source: "", /** D1154: how All tasks is arranged on this device, its filter and sort. */ by: readBy() as By, compact: readCompact(), tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's Compact is picking (Select, or a held row): a tap picks. */ picking: false };
+export const L = { /** D966: a group's head narrows the board to its tasks ("" none). */ group: "", walked: false, focus: "", /** D1154: Find stands in the line's place, opened from its glyph. */ seek: false, sel: new Set<string>(), anchor: "", find: "", order: [] as string[], /** D1152: the Autos whose rounds are open in the List. */ rounds: new Set<string>(), /** D1154: by project, the projects whose finished ones are open. */ doneIn: new Set<string>(), filter: 0, quietOn: false, /** D1122: 进行中 past eight is open. */ wayOn: false, usual: "", source: "", /** D1154: how All tasks is arranged on this device, its filter and sort. */ by: readBy() as By, compact: readCompact(), tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's Compact is picking (Select, or a held row): a tap picks. */ picking: false };
 
 /** D661 (private research, 2026-11-27 §3.3 rule 5): who else holds the outside thing, in words: a task's
  *  agent on its computer ("Mac 上的 Antigravity" / "Antigravity on Mac"), a Keep by its name, a
@@ -1341,6 +1354,7 @@ function useKeys(room: Room) {
       }
       if (mod || e.altKey) return;
       if (e.key === "/" && !typing()) {
+        if (document.querySelector(".find-open")) return void (e.preventDefault(), openFind());
         const f = document.getElementById("onhand-find");
         if (f) return void (e.preventDefault(), f.focus());
       }
@@ -1389,7 +1403,7 @@ function useKeys(room: Room) {
       if (e.key === "Escape" && (L.sel.size || L.picking || L.find || L.filter || L.source || Object.keys(L.tfilter).length)) {
         e.preventDefault();
         if (L.sel.size || L.picking) (L.sel.clear(), (L.picking = false));
-        else if (L.find) L.find = "";
+        else if (L.find || L.seek) (L.find = ""), (L.seek = false);
         else if (Object.keys(L.tfilter).length) L.tfilter = {};
         else if (L.filter) L.filter = 0; // D261: then the strip's filter
         else L.source = ""; // D654: then 来自 / From
@@ -2130,25 +2144,8 @@ function TodoPart({ room, filtered }: { room: Room; filtered: boolean }) {
 /** Groups unfolded this session (a folded card shows what is live and the next in line). */
 const groupOpen = new Set<string>();
 
-/** One member's mark: the literal state, drawn (never a dot that means nothing, D69). */
-function MemberMark({ k }: { k: ReturnType<typeof markOf> }) {
-  if (k === "working")
-    return (
-      <span class="gmark k-working" aria-hidden="true">
-        <span class="peb" />
-      </span>
-    );
-  const path =
-    k === "done" ? "M5 10.5l3.2 3.2L15 7" : k === "failed" || k === "dropped" ? "M6.5 6.5l7 7M13.5 6.5l-7 7" : k === "needs" ? "M10 5.5v5.5M10 14.2v.3" : "";
-  return (
-    <span class={`gmark k-${k}`} aria-hidden="true">
-      <svg viewBox="0 0 20 20" width="20" height="20">
-        {k === "held" || k === "waiting" ? <circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray={k === "held" ? "2.4 2.6" : undefined} /> : <circle cx="10" cy="10" r="8.4" />}
-        {path && <path d={path} fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />}
-      </svg>
-    </span>
-  );
-}
+/** A part's mark, every row's own (D1152): a part still held waits its turn. */
+const PartMark = ({ task, k }: { task?: Task; k: ReturnType<typeof markOf> }) => (task ? <TaskMark x={task} /> : <RowMark k={k === "held" ? "waiting" : k === "dropped" ? "stopped" : k} />);
 
 /** D430: a part's name: the person's own words when it does one line of their message, else its title. */
 function partWords(r: MemberRow): string {
@@ -2279,14 +2276,7 @@ function GroupCard({ b, room }: { b: BoardGroup; room: Room }) {
               <span class="gidx" aria-hidden="true">
                 {r.part}
               </span>
-              {/* D498: a part at work has the board's mark: its pebble beats with each step. */}
-              {k === "working" && task ? (
-                <span class="gmark k-working" aria-hidden="true">
-                  <span key={latestOf(task)?.seq ?? 0} class="peb" />
-                </span>
-              ) : (
-                <MemberMark k={k} />
-              )}
+              <PartMark task={task} k={k} />
               {task ? (
                 <TaskLink class="gtitle" id={task.id} full={room === "full"} title={title(task)} onOpen={() => ((L.focus = task.id), A.go({ name: "task", id: task.id, full: room === "full" }))}>
                   {partWords(r)}
@@ -2599,15 +2589,23 @@ function LooseWait({ w }: { w: NonNullable<ReturnType<typeof A.S.armedWaiters>>[
 /** Whether the sidebar stands beside: its Find anything is then the one Find (D1152). */
 const sidebarShown = (room: Room) => room === "full" && sidebarStands();
 
-/** Find: narrows the list as you type; Esc or Clear lets go. */
-function Find() {
+const openFind = () => ((L.seek = true), A.changed());
+const closeFind = () => ((L.seek = false), (L.find = ""), A.changed());
+
+const FindGlyph = () => (
+  <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+    <circle cx="7" cy="7" r="4.4" />
+    <path d="M10.3 10.3 13.5 13.5" />
+  </svg>
+);
+
+/** Find: narrows the list as you type; Esc or Clear lets go. auto: opened from its glyph, so it takes the caret. */
+function Find({ auto }: { auto?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => void (auto && ref.current?.focus()), []);
   return (
     <label class="find">
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-        <circle cx="7" cy="7" r="4.4" />
-        <path d="M10.3 10.3 13.5 13.5" />
-      </svg>
+      <FindGlyph />
       <input
         id="onhand-find"
         ref={ref}
@@ -2619,7 +2617,7 @@ function Find() {
         spellcheck={false}
         onInput={(e) => ((L.find = e.currentTarget.value), (L.focus = ""), A.changed())}
         onKeyDown={(e) => {
-          if (e.key === "Escape") e.stopPropagation(), e.preventDefault(), (L.find = ""), ref.current?.blur(), A.changed();
+          if (e.key === "Escape") e.stopPropagation(), e.preventDefault(), ref.current?.blur(), closeFind();
           if (e.key === "Enter" || e.key === "ArrowDown") e.preventDefault(), ref.current?.blur(), (L.focus = L.order[0] ?? ""), A.changed();
         }}
       />
@@ -2823,6 +2821,7 @@ export function openDoor(partner = ""): boolean {
   }
   L.filter = 0;
   L.find = "";
+  L.seek = false;
   L.focus = it.taskId ?? "";
   L.walked = !!it.taskId;
   // The lens kept on this device stays when it holds the item; else All.
