@@ -9893,7 +9893,7 @@ dl.call-summary dd { margin: 0; }
 }
 .wb-file-head { display: flex; align-items: flex-end; gap: 12px; }
 .wb-file-head .wb-path { flex: 1; }
-.wb-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wb-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; } /* its buttons' ledges */
 .wb-unsaved { font-size: var(--xs); color: var(--waiting-ink); font-weight: 700; }
 .wb-confirm { margin: 0; }
 
@@ -9933,6 +9933,86 @@ dl.call-summary dd { margin: 0; }
 .code .wl.hunk .tx { color: var(--ink-muted); font-style: italic; }
 .code .wl.hunk .ln { min-height: 20px; }
 .wb-more { margin: 8px 16px; }
+/* D1160: 引用 / Quote on a line. The numbers are the handle for a mouse, the whole line for a finger;
+   quoted lines keep the accent's tint, and the note stands under them, still as wide as the well
+   while the code scrolls sideways. */
+.code.pickable { position: relative; container-type: inline-size; outline: none; }
+/* The keyboard's place is a line, never the whole well. */
+.code.pickable .here { box-shadow: inset 0 0 0 2px var(--accent); border-radius: var(--r-xs); }
+@media (hover: hover), (any-hover: hover) {
+  .code.pickable .wl:not(.hunk) .ln, .code.pickable .wl:not(.hunk) .sg, .code.pickable .cl .ln { cursor: pointer; }
+}
+.code.pickable .quoted { background: color-mix(in srgb, var(--accent) 10%, var(--code-bg)); }
+.code.pickable .wl.add.quoted { background: color-mix(in srgb, var(--accent) 12%, var(--code-add)); }
+.code.pickable .wl.del.quoted { background: color-mix(in srgb, var(--accent) 12%, var(--code-del)); }
+.code.pickable .picked { background: color-mix(in srgb, var(--accent) 22%, var(--code-bg)); }
+.line-plus {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+.line-plus[hidden] { display: none; }
+@media (hover: hover), (any-hover: hover) {
+  .code.pickable .cl:hover .ln, .code.pickable .wl:not(.hunk):hover .sg { color: transparent; }
+}
+.line-note {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: 100cqw;
+  padding: var(--s1) 12px var(--s2);
+  font-family: var(--font);
+  font-size: var(--sm);
+  line-height: var(--lh-read);
+  cursor: auto;
+  animation: menu-in var(--t-fast) var(--ease) both;
+}
+.line-note-row { display: flex; align-items: center; gap: var(--s2); }
+.line-note .field { flex: 1; min-width: 0; }
+.line-note .point-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.line-note-words { flex: 1; min-width: 0; min-height: 32px; padding: 4px 0; text-align: start; color: var(--ink); overflow-wrap: anywhere; }
+.line-note-words.none { color: var(--ink-muted); }
+.line-note-x { position: relative; flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--ink-muted); }
+.line-note-x::after { content: ""; position: absolute; inset: -8px; }
+@media (hover: hover), (any-hover: hover) {
+  .line-note-x:hover { background: var(--surface-sunken); color: var(--ink); }
+}
+/* Its lines aren't in what is shown: it stands above the code, with the first of them. */
+.line-note.away { position: static; width: auto; margin-bottom: 10px; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-sunken); }
+.line-note-was { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-left: 26px; color: var(--ink-muted); font-size: var(--xs); }
+.line-note-was code { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); color: var(--ink-soft); }
+/* The place is what a line's chip is for: the note gives way first. */
+.line-chips.point-chips .ref-w { flex: none; max-width: 100%; }
+.tx.you > .sent-quotes { padding: 4px 0 2px; }
+.tx.you > .sent-quotes .ref-chip { background: color-mix(in srgb, currentColor 14%, transparent); }
+.tx.you > .sent-quotes .point-mark, .tx.you > .sent-quotes .point-note { color: inherit; }
+.point-chips .point-mark { flex: none; font-size: var(--xs); color: var(--waiting-ink); font-weight: 700; font-family: var(--font); }
+/* The phone's workbench covers the composer: what is quoted, and the way back to say it. */
+.line-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + var(--safe-bottom, 0px)); background: var(--surface); box-shadow: inset 0 1px 0 var(--line); font-size: var(--sm); font-weight: 700; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  .line-note { animation: none; }
+}
 .tk-k { color: var(--tk-k); }
 .tk-s { color: var(--tk-s); }
 .tk-c { color: var(--tk-c); font-style: italic; }
@@ -19059,8 +19139,9 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
   flex-wrap: wrap;
   gap: 6px;
   padding: 10px 8px 2px;
+  align-items: center;
 }
-.point-chips .ref-chip { padding-right: 4px; }
+.point-chips .ref-chip { padding-right: 4px; background: var(--surface-sunken); }
 .point-chips .point-n {
   display: inline-flex;
   align-items: center;
@@ -19107,7 +19188,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
   inset: -12px;
   border-radius: 999px;
 }
-.point-chips .point-x:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.point-chips .point-x:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .point-chips .point-x:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .point-chips .point-clear-item { display: flex; align-items: center; flex: none; margin-left: auto; }
 .point-chips .point-clear { position: relative; flex: none; }
@@ -19133,7 +19214,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 .point-chips .point-open .ref-w { min-width: 0; }
 .point-chips .point-open .point-note { flex: 0 1 auto; min-width: 0; }
 .point-chips .ref-chip { transition: background var(--t-fast) var(--ease); }
-.point-chips .ref-chip:has(.point-open):hover { background: color-mix(in srgb, currentColor 20%, transparent); }
+.point-chips .ref-chip:has(.point-open):hover { background: color-mix(in srgb, var(--surface-sunken) 86%, var(--ink)); }
 .point-chips .ref-chip[data-on] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .point-chips .ref-chip[data-mono] .ref-w { font-family: var(--mono); font-size: 0.8125rem; }
 /* 引用 / Quote: the quotes in the conversation's composer: the chips, then the open one's note on one line,
@@ -30632,3 +30713,33 @@ button.tr-main { width: 100%; border: 0; background: none; font: inherit; text-a
 .ar-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); min-height: 40px; font-size: var(--sm); color: var(--ink-soft); }
 .ar-follow .bad { color: var(--failed-ink); font-weight: 600; }
 .ar-follow .acts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+
+/* D1161: a task in the person's own terminal: said where its words would go. */
+.term-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  font-size: var(--sm);
+  line-height: 1.5;
+}
+.term-bar b { color: var(--ink); font-size: var(--md); line-height: 1.4; }
+.term-bar p { margin: 0; text-wrap: pretty; }
+.term-line {
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rim);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--xs);
+  word-break: break-all;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.term-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.term-acts:empty { display: none; }
+.term-line span { white-space: nowrap; }

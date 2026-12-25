@@ -100,7 +100,7 @@ describe("the toolbar and the flow", () => {
     // The send carries them, a resend carries them too, and the empty message rule keeps.
     expect(app).toContain("...(points.length ? { points } : {})");
     expect(app).toContain("if (points.length) (sd.points = points), this.previewPoints.delete(id);");
-    expect(app).toContain("if (!text && !pics.length && !points.length) return false;");
+    expect(app).toContain("if (!text && !pics.length && !points.length && !quotes.length) return false;");
     expect(app).toContain("previewPoints = new Map<string, import(\"@ducter/protocol\").AppPoint[]>();");
     expect(app).toContain("while (list.length > APP_POINTS_MAX) list.shift();");
   });

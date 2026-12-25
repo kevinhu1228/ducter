@@ -49,6 +49,7 @@ import type { Partners } from "./partners.ts";
 import { actAs } from "./acting.ts";
 import { cleanRefs, liveRefs, refsFence, withRefs } from "@ducter/protocol/src/mentions.ts";
 import { cleanPoints, pagePointFence } from "@ducter/protocol/src/app-point.ts";
+import { cleanLineQuotes, lineQuotesFence, placeQuotes } from "@ducter/protocol/src/line-quote.ts";
 import { cleanQuotes } from "@ducter/protocol/src/quote.ts";
 import { onHandChange, onHandParts, type OnHandParts } from "@ducter/protocol/src/on-hand-change.ts";
 import { appIdeas } from "./app-ideas.ts";
@@ -286,6 +287,8 @@ export interface WsDeps {
   settlePins?: () => Promise<void>;
   /** D1099: the person said a task is still going, or finished. */
   going?: (taskId: string, on: boolean) => void;
+  /** D1161: a task's own session in the person's terminal. */
+  inTerminal?: import("./in-terminal.ts").InTerminal;
   /** D454: 移走 / Remove, finished cards taken off On hand. */
   onHandAway?: import("./onhand-away.ts").OnHandAway;
   /** D285: 做过的事 / Past tasks (past.ts); absent in tests that don't need it. */
@@ -385,7 +388,22 @@ export function channelPage(log: Pick<LogStore, "read">, stream: string, beforeS
 const HAND_REPLIES = new Map<string, ServerFrame>();
 const HAND_REPLIES_MAX = 100;
 
+/** D1160: how long a message waits for its quoted lines to be read again where the files are. */
+const LINE_PLACE_MS = 4_000;
+/** What comes in time, else undefined (the work goes on by itself). */
+const soon = async <T>(p: Promise<T>, ms: number): Promise<T | undefined> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((res) => (timer = setTimeout(() => res(undefined), ms)));
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+};
+
 export function createWsHandler(deps: WsDeps) {
+  /** A workbench read as its answer, or its error thrown. */
+  const wbAnswer = async (taskId: string, req: import("@ducter/protocol/src/workbench.ts").WbRequest) => {
+    const a = await deps.workbench?.handle(taskId, req);
+    if (!a?.ok) throw { error: a?.error ?? "unsupported" };
+    return a.answer;
+  };
   const { core, decisions } = deps;
   const noRunnerLine = () => wordsIn(NO_RUNNER, talkLang(deps.settings, core.log));
   /** D206: the refs for the ids a client sent (throws on one the home doesn't hold). */
@@ -822,6 +840,8 @@ export function createWsHandler(deps: WsDeps) {
   const cloneSeen = new Map<string, Promise<Omit<Extract<ServerFrame, { t: "project_clone_result" }>, "t" | "clientId" | "device">>>();
   // task_send ids being delivered right now (the runner logs them after it awaits the session).
   const taskSending = new Map<string, Promise<Delivery>>();
+  /** D1160: a message whose quotes or references are still being looked at holds the task's later ones: said in the order sent. */
+  const taskQueue = new Map<string, Promise<unknown>>();
   /** The task_event a task_send with this clientId already logged, if any (recent window). */
   const loggedTaskSend = (taskId: string, clientId: string) =>
     log
@@ -1108,7 +1128,7 @@ export function createWsHandler(deps: WsDeps) {
         const shownId = ws.data.partner ?? core.persona.id;
         const shownName = ws.data.partner ? (deps.partners?.nameOf(ws.data.partner) ?? core.persona.name) : core.persona.name;
         ws.data.buf.length = 0; // a hello again (a switch, D309): what was queued was for the other conversation
-        send(ws, { t: "welcome", persona: shownId, personaName: shownName, headSeq: log.head(), ...(machine ? { machine } : {}), version: DUCTER_VERSION, ping: true, ...(deps.home ? { fp: deps.home.fp } : {}) });
+        send(ws, { t: "welcome", persona: shownId, personaName: shownName, headSeq: log.head(), ...(machine ? { machine } : {}), version: DUCTER_VERSION, ping: true, can: ["terminal", "line_quotes"], ...(deps.home ? { fp: deps.home.fp } : {}) });
         if (deps.partners?.on()) send(ws, partnersFrame(ws));
         // D293: the ways to reach the home, so a device can follow it to another one.
         if (deps.home) send(ws, deps.home.ways());
@@ -1485,7 +1505,9 @@ export function createWsHandler(deps: WsDeps) {
         // fenced data after their words, the same rules as D704's app pins plus each page's url,
         // route and viewport. A send whose only content is pins is allowed (the notes carry the ask).
         const points = cleanPoints(f.points);
-        if (!f.text?.trim() && !media.length && !points.length) throw new Error("empty message");
+        // D1160: 引用 / Quote, lines of its files with a note each: chips alone are a message too.
+        const lineQuotes = cleanLineQuotes(f.quotes);
+        if (!f.text?.trim() && !media.length && !points.length && !lineQuotes.length) throw new Error("empty message");
         // Before answeredByMessage: a dropped task's question must not be answered by a message
         // the runner then refuses to deliver.
         if (target.attention === "dropped") return no(refuse("task_dropped", undefined, PUT_BACK));
@@ -1508,9 +1530,29 @@ export function createWsHandler(deps: WsDeps) {
         const mode = f.mode === "queue" || f.mode === "steer" ? f.mode : undefined;
         // D534: what the words refer to with @, resolved (a task's report and changes), read by the task after the words.
         const wanted = liveRefs(f.text ?? "", cleanRefs(f.refs));
-        const held = wanted.length && deps.mentions ? await deps.mentions.resolve(wanted, { forTask: f.taskId }).catch(() => []) : [];
-        const words = (withRefs(f.text ?? "", held) + (points.length ? `\n\n${pagePointFence(points)}` : "")).trim();
-        const delivering = r.send(f.taskId, words, mode, "user", f.clientId, media.length ? media : undefined).then((x) => x.delivered);
+        const words = (held: Awaited<ReturnType<NonNullable<typeof deps.mentions>["resolve"]>>, places?: Awaited<ReturnType<typeof placeQuotes>>) => {
+          const said = (withRefs(f.text ?? "", held) + (points.length ? `\n\n${pagePointFence(points)}` : "")).trim();
+          return lineQuotes.length ? `${said}\n\n${lineQuotesFence(lineQuotes, places, points.length + 1)}`.trim() : said;
+        };
+        const say = (text: string) => r.send(f.taskId, text, mode, "user", f.clientId, media.length ? media : undefined);
+        const before = taskQueue.get(f.taskId);
+        let delivering: Promise<Delivery>;
+        if (!before && !wanted.length && !lineQuotes.length) delivering = say(words([])).then((x) => x.delivered);
+        else {
+          // The files may have moved on since the person looked: each place is read again as it goes,
+          // never for long (a computer that doesn't answer leaves the numbers as the person saw them).
+          const looked = Promise.all([
+            wanted.length && deps.mentions ? soon(deps.mentions.resolve(wanted, { forTask: f.taskId }), LINE_PLACE_MS).then((x) => x ?? [], () => []) : [],
+            lineQuotes.length ? soon(placeQuotes(lineQuotes, (q) => wbAnswer(f.taskId, q)), LINE_PLACE_MS) : undefined,
+            before,
+          ]);
+          // The next one waits until this one is handed over, not until it is answered.
+          const handed = looked.then(([held, places]) => ({ sent: say(words(held, places)) }));
+          const turn = handed.then((x) => void x.sent.catch(() => {}), () => {});
+          taskQueue.set(f.taskId, turn);
+          void turn.then(() => taskQueue.get(f.taskId) === turn && taskQueue.delete(f.taskId));
+          delivering = handed.then((x) => x.sent).then((x) => x.delivered);
+        }
         if (key) taskSending.set(key, delivering);
         try {
           send(ws, { t: "sent", taskId: f.taskId, delivered: await delivering, ...(f.clientId ? { clientId: f.clientId } : {}) });
@@ -3404,6 +3446,13 @@ export function createWsHandler(deps: WsDeps) {
         if (!deps.past?.made) throw new Error("made things are not available");
         const query = f.query && typeof f.query === "object" ? f.query : {};
         send(ws, { t: "made_result", ...(typeof f.id === "string" ? { id: f.id.slice(0, 64) } : {}), ...deps.past.made.query(deps.past.persona(), query) });
+        return;
+      }
+      case "task_terminal": {
+        // D1161: 在你的终端里接着做 / Continue in your terminal, and 接回来 / Take it back.
+        if (!deps.inTerminal) throw new Error("not available");
+        if (f.op !== "take" && f.op !== "back") throw new Error("unknown op");
+        send(ws, f.op === "take" ? await deps.inTerminal.take(f.taskId) : await deps.inTerminal.back(f.taskId, f.sure === true));
         return;
       }
       case "past_mark": {

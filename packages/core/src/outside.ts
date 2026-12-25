@@ -6,6 +6,7 @@
 // Shown by default, read lazily (only when Past tasks asks, or the person asks the partner, D376) and locally; one tap hides an agent's
 // sessions for good (<dataDir>/outside.json). Ducter's own sessions are never listed (the Log
 // knows their ids; its folders and temporary folders are left out). Nothing leaves the home.
+import { handedNote } from "@ducter/runner/src/brief.ts";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -35,6 +36,9 @@ export interface OutsideDeps {
   workers?: () => WorkerLinks | undefined;
   /** D809: from this size a transcript is carried on from its summary, never resumed (tests set a small one). */
   largeBytes?: number;
+  /** D1161: the task of Ducter's this session is, and whether the person has it in their terminal. */
+  taskOf?: (sessionId: string) => { taskId: string; lent?: true } | undefined;
+  takeBack?: (taskId: string) => Promise<unknown>;
 }
 
 /** D377: one session found for the partner, on the computer it is on ("local": the home). */
@@ -113,8 +117,8 @@ export interface AdoptOpts {
 
 /** What a refusal says, per language (D292). */
 const SAY = {
-  en: { noRunner: "Tasks can't run right now.", away: "I can't reach {computer} right now.", notYet: "{computer} hasn't let me look at your records yet.", old: "Ducter on {computer} is too old for this: update it first.", missing: "I can't find that session any more.", gone: "Its folder {path} isn't there any more.", running: "It's still open in {agent}. Close it there first (/exit), then carry it on here.", recent: "{agent} wrote to it a moment ago. If it's closed there, try again." },
-  zh: { noRunner: "现在开不了任务。", away: "现在连不上 {computer}。", notYet: "{computer} 还没让我看你的记录。", old: "{computer} 上的 Ducter 太旧了，先更新一下。", missing: "找不到这段对话了。", gone: "它的文件夹 {path} 不在了。", running: "它还在 {agent} 里开着。先在那边退出（/exit），再在这里接着做。", recent: "{agent} 刚刚还在写它。那边关掉了的话，再试一次。" },
+  en: { noRunner: "Tasks can't run right now.", away: "I can't reach {computer} right now.", notYet: "{computer} hasn't let me look at your records yet.", old: "Ducter on {computer} is too old for this: update it first.", own: "That conversation is your task “{title}”. Go on with it there.", missing: "I can't find that session any more.", gone: "Its folder {path} isn't there any more.", running: "It's still open in {agent}. Close it there first (/exit), then carry it on here.", recent: "{agent} wrote to it a moment ago. If it's closed there, try again." },
+  zh: { noRunner: "现在开不了任务。", away: "现在连不上 {computer}。", notYet: "{computer} 还没让我看你的记录。", old: "{computer} 上的 Ducter 太旧了，先更新一下。", own: "这段对话是「{title}」这个任务的，在那边接着说就好。", missing: "找不到这段对话了。", gone: "它的文件夹 {path} 不在了。", running: "它还在 {agent} 里开着。先在那边退出（/exit），再在这里接着做。", recent: "{agent} 刚刚还在写它。那边关掉了的话，再试一次。" },
 };
 const WEIGHT: Record<OutsideField, number> = { title: 5, branch: 4, project: 4, words: 3, agent: 2.5 };
 
@@ -456,9 +460,24 @@ export function createOutside(d: OutsideDeps): Outside {
     async adopt(runner, persona, agent, id, harness, model, o = {}) {
       const lang = d.language?.() ?? "en";
       const say = words(SAY, lang);
+      // D1161: one of Ducter's own. Lent to their terminal, handing it over is taking it back; any other is
+      // that task's to go on in: a second task on one session would garble it for both.
+      const own = d.taskOf?.(id);
+      const mine = own && d.tasks.get(own.taskId);
+      const live = !!mine && mine.residency !== "archived" && !["dropped", "superseded"].includes(mine.attention);
+      if (own?.lent && live) {
+        await d.takeBack?.(own.taskId); // whether it closed there is looked at, never taken from the hand-over
+        // What it was handed over with is what the task hears next, once it is back.
+        const note = handedNote(o.handover?.note?.trim() ?? "", o.handover?.ongoing?.trim());
+        const tell = (words: string, from: "ducter" | "user") => void runner?.send(own.taskId, words, undefined, from, undefined, undefined, { keep: true }).catch((err) => console.warn(`[outside] ${own.taskId}: what it was handed over with couldn't be said:`, (err as Error).message));
+        if (note) tell(note, "ducter");
+        if (o.ask?.trim()) tell(o.ask.trim(), "user");
+        return { ok: true, taskId: own.taskId, reused: true };
+      }
       // Carried on before: that task is the one to open (the person continues it there).
       const had = d.tasks.list().find((c) => c.outside?.agent === agent && c.outside.sessionId === id);
       if (had) return { ok: true, taskId: had.taskId, reused: true };
+      if (own?.lent || live) return { ok: false, message: fill(say.own, { title: mine?.title ?? own!.taskId }) };
       if (!runner) return { ok: false, message: say.noRunner };
       // D377: found on a computer for tasks: carried on there.
       const there = o.device ?? foundOn.get(`${agent}:${id}`);

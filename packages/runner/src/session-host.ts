@@ -108,6 +108,7 @@ function wireEvent(ev: HarnessEvent): HarnessEvent {
 export function createSessionHost(o: SessionHostOptions): SessionHost {
   const now = o.now ?? (() => performance.now());
   const sessions = new Map<string, HarnessSession>();
+  const closing = new Map<string, Promise<void>>();
   const harnessOf = new Map<string, string>(); // session key -> its AI agent (D156)
   const cwdOf = new WeakMap<HarnessSession, string>(); // the folder each works in
   const opening = new Set<{ cwd: string }>();
@@ -327,7 +328,8 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
     async close(a) {
       const s = sessions.get(a.key);
       sessions.delete(a.key);
-      await s?.close().catch(() => {});
+      if (s) closing.set(a.key, s.close().catch(() => {}).finally(() => closing.delete(a.key)));
+      await closing.get(a.key); // asked twice: both hear it once its process has ended (D1161)
       return {};
     },
   };

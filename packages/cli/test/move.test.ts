@@ -175,6 +175,24 @@ describe("ducter move --plan", () => {
     expect(p.follow.find((f) => f.id === "web")!.what).toBe("Web pages (2)");
   });
 
+  test("tasks in the person's terminal stop the move, named, whatever they wait for; a cancelled one doesn't", async () => {
+    expect(plan().stops).toEqual([]);
+    const log = openLog({ path: join(dataDir, "ducter.db"), persona: "default" });
+    log.append({ stream: "fw:t3", origin: "system", kind: "task_state", body: { taskId: "t3", attention: "dropped", residency: "archived" } as never });
+    log.close?.();
+    writeFileSync(join(dataDir, "in-terminal.json"), JSON.stringify({ version: 1, tasks: { t2: { state: "closing" }, t3: { state: "yours" }, t5: { state: "returning" } } }));
+    const p = plan();
+    expect(p.stops.map((x) => x.what)).toEqual(["Sum up today's HN thread", "Old one, done"]);
+    expect(ids(p.stays)).not.toContain("in-terminal");
+    expect(formatMovePlan(p, en)).toContain("What stops the move for now\n  Sum up today's HN thread\n    in your terminal: take it back in Ducter first");
+    expect(formatMovePlan(p, zh)).toContain("现在还不能搬");
+    const said: string[] = [];
+    const file = join(home, "out.ducter");
+    expect(await cmdMove({ t: en, dataDir, json: false, plan: false, bundle: file, computer: "Mac", platform: "darwin", env: {}, stdin: async () => "x", print: (s: string) => said.push(s) } as never)).toBe(1);
+    expect(said.join("\n")).toContain("Old one, done");
+    expect(readdirSync(home)).not.toContain("out.ducter");
+  });
+
   test("work under way: a repo pushes its branch, place-less carries, a folder stays, a worker's keeps going", () => {
     const p = plan({ to: "hel" });
     expect(p.work.map((w) => [w.title, w.then])).toEqual([

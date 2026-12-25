@@ -173,7 +173,8 @@ func prOfTask(task *store.Task) *protocol.TaskPR {
 // or a review are what it waits for), or "" (nothing here).
 func mergeOffer(task *store.Task) string {
 	p := openPR(task)
-	if p == nil || p.Merge != nil && p.Merge.State == "waiting" {
+	// D1161: nothing new of it is merged while the person works on it; a merge that waits goes on.
+	if p == nil || task.Lent() || p.Merge != nil && p.Merge.State == "waiting" {
 		return ""
 	}
 	switch store.SayPR(*p).Phase {

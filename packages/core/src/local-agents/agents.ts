@@ -201,12 +201,22 @@ export function summarize(agent: LocalAgent, f: { path: string; id: string }, si
   return { ...sum, cwd: sum.cwd, startedAt: sum.startedAt ?? updatedAt, updatedAt } as SessionSummary;
 }
 
+/** A slash command as the person typed it (Claude Code records it in its own tags); "": one that only closes or clears the screen's session. */
+function commandOf(text: string): string | undefined {
+  const name = /<command-name>\s*(\/?[^<\s]+)\s*<\/command-name>/.exec(text)?.[1];
+  if (!name || !/^\s*<command-/.test(text)) return undefined;
+  if (/^\/?(exit|quit|clear|resume)$/.test(name)) return "";
+  const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(text)?.[1]?.trim();
+  return `${name.startsWith("/") ? "" : "/"}${name}${args ? ` ${args}` : ""}`;
+}
+
 /**
  * The conversation at the end of a session: the person's words and the agent's, in order, the
  * last `max` turns found in its last `bytes`. Tool calls, their output, reasoning and the
  * harness's own lines are left out: they stay in the agent's session, which it reads itself.
  */
-export function turnsOf(agent: LocalAgent, path: string, size: number, max = 60, bytes = 8 << 20): SessionTurn[] {
+export function turnsOf(agent: LocalAgent, path: string, size: number, max = 60, bytes = 8 << 20, since?: number, cut?: () => void): SessionTurn[] {
+  const own = (text: string) => (since === undefined ? undefined : commandOf(text));
   const out: SessionTurn[] = [];
   const push = (role: SessionTurn["role"], text: string, at?: string) => {
     const t = text.trim();
@@ -216,14 +226,23 @@ export function turnsOf(agent: LocalAgent, path: string, size: number, max = 60,
     if (last && last.role === "assistant" && role === "assistant") last.text = `${last.text}\n\n${t}`;
     else out.push({ role, text: t, ...(at ? { at } : {}) });
   };
-  for (const r of tailRecords(path, size, bytes)) {
+  const records = tailRecords(path, size, bytes);
+  if (since !== undefined && size > bytes) {
+    const first = records.map((r) => s(r.timestamp)).find(Boolean);
+    if (!first || Date.parse(first) > since) cut?.();
+  }
+  for (const r of records) {
     const at = s(r.timestamp);
+    // Before replies are joined: one that began before it isn't the start of what came after.
+    if (since !== undefined && !(at && Date.parse(at) > since)) continue;
     if (agent === "claude-code") {
       if (r.isSidechain) continue;
       const m = o(r.message);
       if (r.type === "user" && !r.isMeta && !r.isCompactSummary) {
         const text = textOf(m?.content, ["text"]);
-        if (!machineWords(text)) push("user", text, at);
+        const typed = own(text);
+        if (typed) push("user", typed, at);
+        else if (typed === undefined && !machineWords(text)) push("user", text, at);
       } else if (r.type === "assistant") push("assistant", textOf(m?.content, ["text"]), at);
     } else if (agent === "codex") {
       const p = o(r.payload);

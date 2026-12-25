@@ -9,6 +9,7 @@
 import type { Bodies, CantStart, LogEvent, OwnedFact } from "./index.ts";
 import type { MediaRef } from "./media.ts";
 import { redact } from "./redact.ts";
+import { splitLineQuotes, type SentLine } from "./line-quote.ts";
 import { briefShown } from "./brief-shown.ts";
 import { backgroundStep, splitTool, stepOf, stepPath, type Step } from "./steps.ts";
 import { harnessName } from "./harnesses.ts";
@@ -89,7 +90,7 @@ export type Block =
   /** A stretch of steps between two things said; `live` = the one under way. */
   | { k: "steps"; seq: number; lines: Line[]; live?: boolean }
   /** The person's own words to the task. */
-  | { k: "you"; seq: number; text: string; full?: number; media?: MediaRef[] }
+  | { k: "you"; seq: number; text: string; full?: number; media?: MediaRef[]; /** D1160: the lines quoted with it, read before the text is cut. */ quoted?: SentLine[] }
   /** D284: the person's Go on a card, relayed to the task: `label` the Go's ("" its plain Go), `text` what was sent (on hover). A quiet chip, never their bubble; it opens a turn. */
   | { k: "go"; seq: number; label: string; text: string }
   /** D677: `news`: what Ducter's PR watch told it, as facts (the owned_news logged after it); the
@@ -155,7 +156,7 @@ export function relayNewsOf(b: Bodies["owned_news"]): RelayNews | undefined {
 export type ToldSay = "adopted" | "lent" | "returned" | "stopped" | "declined" | "reopened" | "taken_back" | "given_back" | "loan_lost" | "looked" | "standin" | "standin_default" | "standin_back" | "other";
 
 /** What a note says (D207). Every other system line (session started, memory recalled, a retry, an archive) says nothing. */
-export type NoteSay = "earlier" | "limit" | "compacted" | "compact_failed" | "interrupted" | "retry" | "stalled" | "offline" | "reconnecting" | "back" | "waiting_device" | "fresh" | "fresh_slow" | "fresh_large" | "moved" | "switched" | "retuned" | "account" | "account_other" | "effort_dropped" | "model_refused" | "guard" | "to_own_browser" | "error" | "error_delivery" | "error_start" | "error_resume" | "mend_reopen" | "mend_clone_here" | "mend_start_at" | "mend_clear_lock" | "mend_rethink" | "mend_stall" | "fresh_base" | "fresh_base_kept" | "fresh_base_kept_unpushed" | "fresh_base_kept_other";
+export type NoteSay = "terminal" | "earlier" | "limit" | "compacted" | "compact_failed" | "interrupted" | "retry" | "stalled" | "offline" | "reconnecting" | "back" | "waiting_device" | "fresh" | "fresh_slow" | "fresh_large" | "moved" | "switched" | "retuned" | "account" | "account_other" | "effort_dropped" | "model_refused" | "guard" | "to_own_browser" | "error" | "error_delivery" | "error_start" | "error_resume" | "mend_reopen" | "mend_clone_here" | "mend_start_at" | "mend_clear_lock" | "mend_rethink" | "mend_stall" | "fresh_base" | "fresh_base_kept" | "fresh_base_kept_unpushed" | "fresh_base_kept_other";
 
 const KICKOFF = /^(<brief>|Start the task ")/;
 // D967: core/src/decisions.ts standInForward and core/src/stand-in.ts STAND_IN_TOLD_UNDO, read back.
@@ -173,6 +174,10 @@ export function noteOf(text: string, raw: unknown): { say: NoteSay; name?: strin
   if (lim && str(lim.harness)) return { say: "limit", name: harnessName(String(lim.harness)), ...(str(lim.resetsAt) ? { at: str(lim.resetsAt) } : {}) };
   if (r.kind === "turn_ended" && r.outcome === "failed" && (r.failure === "quota" || r.failure === "rate_limited")) return undefined;
   const from = (re: RegExp) => re.exec(text)?.[1]?.trim() || undefined;
+  // D1161: what was said while the person had it in their own terminal follows.
+  // from: how many of the turns said there aren't listed (-1: earlier ones, not counted); bad: none of them could be read.
+  const term = o("terminal");
+  if (term) return { say: "terminal", ...(term.cut ? { from: -1 } : typeof term.left === "number" && term.left > 0 ? { from: term.left } : {}), ...(term.unread ? { bad: true } : {}) };
   // D299: a session the person ran outside Ducter: its earlier turns follow, said with the agent and the day it began.
   const out = o("outside");
   if (out) return { say: "earlier", ...(str(out.agent) ? { name: harnessName(String(out.agent)) } : {}), ...(str(out.at) ? { at: str(out.at) } : {}) };
@@ -561,7 +566,8 @@ export function promptOf(ev: LogEvent, briefed: boolean): Block | undefined {
   if (go !== undefined) return { k: "go", seq: ev.seq, label: redact(go), text: redact(text) };
   if (told) return { k: "told", seq: ev.seq, say: told.say, ...(told.name ? { name: redact(told.name) } : {}), text: redact(text) };
   if (fromPartner) return { k: "partner", seq: ev.seq, ...words(text), ...media };
-  return { k: "you", seq: ev.seq, ...words(text), ...media };
+  const quoted = splitLineQuotes(text).map((l) => (l.note ? { ...l, note: redact(l.note) } : l));
+  return { k: "you", seq: ev.seq, ...words(text), ...media, ...(quoted.length ? { quoted } : {}) };
 }
 
 /**

@@ -204,6 +204,37 @@ func OpenFolder(with, path string) error {
 	return exec.Command(args[0], args[1:]...).Run()
 }
 
+// OpenCommand opens Terminal on one line (D1161). Terminal runs a .command
+// file it is handed, so no other app is told what to type; the file takes
+// itself away as it starts, the line runs in the person's own shell (their
+// PATH), and the shell stays open in that folder after.
+func OpenCommand(line string) error {
+	f, err := os.CreateTemp("", "ducter-*.command")
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(terminalFile(line))
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err == nil {
+		err = os.Chmod(f.Name(), 0o700)
+	}
+	if err == nil {
+		err = exec.Command("/usr/bin/open", "-a", "Terminal", f.Name()).Run()
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
+}
+
+// terminalFile is that file: the line whole, as one quoted argument.
+func terminalFile(line string) string {
+	q := "'" + strings.ReplaceAll(line+`; exec "$SHELL" -l`, "'", `'\''`) + "'"
+	return "#!/bin/sh\nrm -f \"$0\"\n: \"${SHELL:=/bin/zsh}\"\nexport SHELL\nexec \"$SHELL\" -lic " + q + "\n"
+}
+
 // openArgs is the command OpenFolder runs: always /usr/bin/open with the
 // path as its own argument, never through a shell.
 func openArgs(with, path string, bundle func(string) string) []string {

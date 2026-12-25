@@ -23,6 +23,11 @@ var zhReply = Table{
 	"quote.clear":       "清空",
 	"quote.clear.about": "清空全部引用",
 	"quote.max":         "一次最多引用 8 段",
+	// D1160: lines of a change.
+	"lines.quote":        "引用这一行",
+	"lines.changed":      "%s 这里的代码已经变了，原来是：",
+	"lines.changed.mark": "已变",
+	"lines.away":         "%s 不在下面的内容里，原来是：",
 }
 
 var enReply = Table{
@@ -45,6 +50,11 @@ var enReply = Table{
 	"quote.clear":       "Clear",
 	"quote.clear.about": "Clear all quotes",
 	"quote.max":         "Up to 8 quotes at a time",
+	// D1160: lines of a change.
+	"lines.quote":        "Quote this line",
+	"lines.changed":      "%s reads differently now. It was:",
+	"lines.changed.mark": "changed",
+	"lines.away":         "%s isn't in what's below. It was:",
 }
 
 func init() {

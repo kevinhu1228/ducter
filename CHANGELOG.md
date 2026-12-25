@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.290 - 2026-12-26
+
+<!-- whats-new
+zh: 指着某行改动说话；任务也能到你自己的终端里接着做
+en: Point at lines of a change; carry a task on in your own terminal
+-->
+
+**Point at the lines you mean**
+- In a task's changes, press a line's number, or drag over a few, and write what you think. Each one becomes a numbered
+  note in the message box, so one message can hold several, across files.
+- If the code has moved since, Ducter finds the lines again, and tells the task when they read differently now.
+
+**Continue in your terminal**
+- A task's menu has **Continue in your terminal**. Ducter closes its side first, then gives you the line to run, for
+  Claude Code and Codex. Press **Take it back** when you're done: what you said there is on the task's record, and
+  messages you sent it meanwhile arrive then.
+- While it's in your terminal, Ducter doesn't write to that conversation, merge its work or move it.
+
+**Also**
+- When two tasks share one working copy, merging one waits until the other has stopped.
+
 ## 0.1.289 - 2026-12-26
 
 <!-- whats-new

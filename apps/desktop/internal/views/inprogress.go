@@ -30,7 +30,7 @@ func (a *App) onTheWay(x *store.Task) bool {
 		return true
 	}
 	_, _, mending := mendingOf(x)
-	return mending || prStandsAt(x) != "" || stillGoing(x)
+	return mending || prStandsAt(x) != "" || stillGoing(x) || x.Lent()
 }
 
 // prTrouble is what is wrong with a task's open PR, in the person's words: failing CI, a conflict,
@@ -205,7 +205,7 @@ func (a *App) waySplit(b store.Board, lens string) (working, waiting, going int)
 		switch {
 		case a.signOf(x) == signWorking:
 			working++
-		case stillGoing(x) && prStandsAt(x) == "":
+		case stillGoing(x) && prStandsAt(x) == "" && !x.Lent():
 			going++
 		}
 	}

@@ -156,6 +156,7 @@ describe("the runner moves a task to another account and resumes it in place", (
     core.tasks.setState(card.taskId, "working", "hot");
 
     expect(await runner.switchAccount!(card.taskId, 2, "work@example.test")).toEqual({ ok: true });
+    expect(runner.sessionOf!(card.taskId)?.account).toBe(2);
     expect(carried).toEqual([{ from: own, to: accountDir(join(dir, "data"), "claude-code", 2), sessionId: "sess-1" }]);
     expect(fake.sessions[0]!.closed).toBe(true);
     // The same session, the same model, on account 2's folder; told why it carries on.
@@ -166,6 +167,7 @@ describe("the runner moves a task to another account and resumes it in place", (
 
     // And back to the person's own sign-in later: carried from account 2's folder this time.
     expect(await runner.switchAccount!(card.taskId, undefined)).toEqual({ ok: true });
+    expect(runner.sessionOf!(card.taskId)?.account).toBeUndefined(); // its usual one again
     expect(carried.at(-1)).toEqual({ from: accountDir(join(dir, "data"), "claude-code", 2), to: own, sessionId: "sess-1" });
     expect(fake.specs.at(-1)!.account).toBeUndefined();
     await runner.dispose();

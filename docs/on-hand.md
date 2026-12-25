@@ -326,6 +326,22 @@ it never clicks the page or interrupts the task. Press **Esc** or **Point** agai
 Mac, Point works in the Browser page's view of the task's tab; the Mac's **Preview** opens the page
 in your browser, where pointing is coming soon.
 
+**Quote a line of a change.** In the workbench's **Changes**, move to a line and press the **+** beside
+its number (drag for several lines; on a phone, tap a line, then another to take the lines between).
+Write a short note if you like. It waits as a numbered chip in the task's message box, so you can go on
+reading and quote more, in other files too, up to 8, then send once. The task gets the file, the lines,
+the code and your notes. If it has changed those lines since, the chip says **changed** and the task is
+told what you saw. In a browser you can quote lines of a file you open in **Files** the same way.
+
+**Continue in your terminal.** For a task done by Claude Code or Codex, choose **Continue in your
+terminal** in its **⋯** menu, then **Hand it to me**. Ducter closes its side first, usually within
+seconds; if the task still has something running in the background, that ends first, and the task says so.
+Then you see the line that opens this same conversation in its folder. Run it on the computer the task
+works on; in the Mac app, on that Mac, **Open Terminal** does it for you. While you have it, anything you
+send the task waits, and it can't be merged or turned into a pull request. When you're done, close it there
+and press **Take it back**: the task goes on, knowing what you did. If Ducter doesn't notice that you've
+closed it, or that computer can't be reached any more, press **It's closed** and it comes back at once.
+
 - **While it works**, your message reaches it at its next step; under your message you see **It'll
   see this at its next step**, then **Seen**. To wait until it's done instead, choose **After this
   turn** from the send button's menu.

@@ -180,6 +180,29 @@ func TestMergePRFromTheTask(t *testing.T) {
 	}
 }
 
+// D1161: while the person has it in their terminal nothing new of it is
+// merged; a merge that waits on GitHub goes on, and can still be stopped.
+func TestNoMergeWhileLent(t *testing.T) {
+	for _, tc := range []struct {
+		pr    protocol.TaskPR
+		label string
+		stays bool
+	}{
+		{refusalPR(nil, 3), "onhand.prs.merge", false},
+		{refusalPR(nil, 1, "build"), "pr.merge.later", false},
+		{refusalPR(&protocol.PRMerge{State: "waiting", At: refusalAt}, 1, "build"), "pr.merge.stop", true},
+	} {
+		app, _ := refusalApp(t, i18n.EN, tc.pr)
+		if tt := refusalTester(app); !strings.Contains(texts(tt), app.L.T(tc.label)) {
+			t.Fatalf("%s isn't there before: %s", tc.label, texts(tt))
+		}
+		app.S.Task("t1").Card.Terminal = &protocol.TaskTerminal{State: "yours"}
+		if tt := refusalTester(app); strings.Contains(texts(tt), app.L.T(tc.label)) != tc.stays {
+			t.Errorf("%s while lent: %s", tc.label, texts(tt))
+		}
+	}
+}
+
 // A merge covers what the person saw: the card's commit, or the one a no's
 // words named. Its answer lost with the socket, the card settles it.
 func TestAMergeCoversWhatWasSeen(t *testing.T) {

@@ -33,8 +33,11 @@ If that computer already does tasks for your Ducter (see [Add a computer](add-a-
 the plan knows what kind of computer it is and says the move can go over that connection, with
 no code to type. Any other name is taken to be a Linux server, and the plan says so.
 
-The plan comes in your language (`DUCTER_LOCALE=zh` or `en` picks one) and has six parts:
+The plan comes in your language (`DUCTER_LOCALE=zh` or `en` picks one) and has these parts:
 
+- **What stops the move for now:** shown first, only when there is something: the tasks you have in
+  your own terminal. Close them there and press **Take it back** in Ducter. Until then Ducter won't
+  make a bundle or send anything, so that no conversation is open in two places.
 - **Goes with it:** the conversation and every task's record (with how many entries), your
   partners, settings, Autos, the keys you gave Ducter (named, never shown), your saved
   sign-ins and cards, your paired devices, chat apps, notifications, who your partner is in

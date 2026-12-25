@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
-import type { BoardView, KeepSheet, TaskFilter, TaskSort } from "@ducter/protocol";
+import { isLent, type BoardView, type KeepSheet, type TaskFilter, type TaskSort } from "@ducter/protocol";
 import { BUILTIN_VIEWS, VIEW_NAME_MAX, VIEWS_MAX } from "@ducter/protocol/src/views.ts";
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { A } from "./app.ts";
@@ -121,6 +121,7 @@ export function listTasks(tasks: Iterable<Task>): Task[] {
 /** The one truth state, as D661 derives it; a failure is the done tier's (the references' order). */
 export function truthState(task: Task): "needs_you" | "stopped" | "working" | "waiting" | "done" {
   const s = task.card?.truth?.state;
+  if (isLent(task.card) && s !== "needs_you") return "waiting"; // D1161
   if (s === "needs_you" || s === "stopped" || s === "working" || s === "waiting") return s;
   if (s === "done" || s === "failed") return "done";
   const a = attention(task);
@@ -186,7 +187,7 @@ export function taskMatches(task: Task, f: TaskFilter, now = Date.now()): boolea
 const RANK: Record<RowSign, number> = { needs: 0, failed: 1, stopped: 2, working: 3, going: 4, waiting: 5, rounds: 6, new: 7, done: 8 };
 
 /** A row's state in words; one still going says its round is done, never the whole. */
-const stateWords = (x: Task) => (isGoing(x) && truthState(x) === "done" ? t("going.state") : t(`onhand.state.${truthState(x)}`));
+const stateWords = (x: Task) => x.card?.terminal ? t("term.state") : (isGoing(x) && truthState(x) === "done" ? t("going.state") : t(`onhand.state.${truthState(x)}`));
 
 /** The rows the list draws: the filter, Find's words, then the order chosen. */
 export function listRows(tasks: Task[], f: TaskFilter, sort: TaskSort, q = "", now = Date.now()): Task[] {

@@ -112,6 +112,8 @@ type Send struct {
 	Refs []protocol.Ref
 	// Points (D706): the pins pointed at in the task's pages, sent again with a resend.
 	Points []protocol.AppPoint
+	// Quotes (D1160): the lines quoted with it, sent again with a resend.
+	Quotes []protocol.LineQuote
 }
 
 // CheckpointAt is a checkpoint with its time.
@@ -417,12 +419,17 @@ func (t *Task) Report() *protocol.Report {
 	return nil
 }
 
+// Lent is whether the person has it in their own terminal (D1161), or it is on
+// its way there or back.
+func (t *Task) Lent() bool { return t != nil && t.Card != nil && t.Card.Terminal != nil }
+
 // CanIntegrate is whether Merge into main / Open draft PR make sense: a
 // repo task with a branch that holds something its base doesn't (core
-// checks at report time; unknown counts as yes). Never on a failed task.
+// checks at report time; unknown counts as yes). Never on a failed task, nor
+// while the person may be typing into its working copy (D1161).
 func (t *Task) CanIntegrate() bool {
 	p := t.Place()
-	return t.Attention() != protocol.Failed && p.Kind == "repo" && p.Branch != "" && protocol.HasBranchChanges(t.Report())
+	return !t.Lent() && t.Attention() != protocol.Failed && p.Kind == "repo" && p.Branch != "" && protocol.HasBranchChanges(t.Report())
 }
 
 // Who returns who does the task now and why: the latest body_selected,

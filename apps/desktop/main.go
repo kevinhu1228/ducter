@@ -313,6 +313,7 @@ func main() {
 		voice.WatchFn(func(down bool) { win.Update(func() { app.FnKey(down) }) })
 		// D198, D201: 打开 / Open on an opened task: Finder, and the editors and terminals found here.
 		app.OpenFolder = local.OpenFolder
+		app.OpenCommand = local.OpenCommand // D1161
 		if onPC {
 			app.OpenFolder = func(_, path string) error { return mygo.Shell.OpenPath(path) }
 		}

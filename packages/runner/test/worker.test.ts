@@ -387,6 +387,50 @@ test("D157 (E3): the user moves a running task to another computer: it carries o
   await runner.dispose();
 });
 
+test("D1161: moved off a computer whose close is never confirmed, it starts on the other one: nothing there is waited for", async () => {
+  const inputs: string[] = [];
+  const w = fakeWorker(async (t) => {
+    inputs.push(t.input);
+    await t.tool("mcp__ducter__report_to_main", "{}", () => core.call("report_to_main", { state: "done", summary: "finished on vps-2" }, "tskmove03"));
+  }, { options: [] });
+  core.workers = { link: (d) => (d === "vps-2" || d === "w1" ? w.link : undefined), list: () => [] };
+  let release!: () => void;
+  const hold = new Promise<void>((r) => (release = r));
+  const port = createOarHarnessPort({
+    loadRuntime: async () =>
+      scriptedRuntime({
+        id: "claude",
+        turn: async (t) => {
+          await t.tool("mcp__ducter__checkpoint", "{}", () => core.call("checkpoint", { text: "outlined the translation" }, "tskmove03"));
+          await Promise.race([hold, new Promise((r) => t.signal.addEventListener("abort", r))]);
+        },
+      }),
+  });
+  const begun: { shut?: () => Promise<boolean> }[] = [];
+  const start = port.start.bind(port);
+  port.start = async (...a) => {
+    const s = await start(...a);
+    begun.push(s);
+    return s;
+  };
+  const runner = createRunner(core, { harness: port, newId: () => "tskmove03" });
+  const card = await runner.openTask({ persona: "p1", title: "英译", brief: "translate the doc" });
+  await runner.whenStarted(card.taskId);
+  await waitFor(() => core.tasks.get(card.taskId)?.attention === "working", "working here");
+  for (const s of begun) s.shut = async () => false; // that computer never answers again
+  const r = await runner.moveTask!(card.taskId, { device: "vps-2", name: "vps-2", homeName: "hel" });
+  expect(r).toEqual({ ok: true });
+  await waitFor(() => core.tasks.get(card.taskId)?.attention === "done_claimed", "done on vps-2");
+  expect(inputs[0]).toContain("The user moved this task from hel to vps-2");
+  const open = core.events.filter((e) => e.kind === "task_open").at(-1)!.body as Bodies["task_open"];
+  // D807: the place names the computer by its id (w1), even when the move named it (vps-2).
+  expect(open.place).toMatchObject({ kind: "none", device: "w1" });
+  const sel = core.events.filter((e) => e.kind === "body_selected").at(-1)!.body as Bodies["body_selected"];
+  expect(sel.why).toMatchObject({ kind: "you", where: { device: "vps-2", kind: "you" } });
+  release();
+  await runner.dispose();
+});
+
 test("D157: a folder never moves; a computer that can't be reached isn't a target", async () => {
   const w = fakeWorker(() => {}, { options: [] });
   await w.drop();

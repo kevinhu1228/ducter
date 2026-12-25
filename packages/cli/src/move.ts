@@ -69,6 +69,8 @@ export interface MovePlan {
   work: MoveWork[];
   stays: MoveItem[];
   risks: MoveItem[];
+  /** What the move waits for: nothing is bundled or sent while any of these stand. */
+  stops: MoveItem[];
   bytes: number;
 }
 export type MovePlanResult = MovePlan | { ok: false; error: "no_home"; dataDir: string };
@@ -148,6 +150,8 @@ interface LogFacts {
   events: number;
   tasks: number;
   open: { taskId: string; title: string; place: any; attention: string }[];
+  /** Every task's title and where it stands. */
+  all: Map<string, { title: string; attention?: string }>;
   routines: { active: number; paused: number; here: number };
 }
 
@@ -195,7 +199,8 @@ export function readLog(dataDir: string): LogFacts | undefined {
       const d = r.place?.device;
       if (r.place && r.place.kind !== "none" && (!d || d === "local")) here++;
     }
-    return { events, tasks: opens.size, open, routines: { active, paused, here } };
+    const all = new Map([...opens].map(([id, o]) => [id, { title: String(o.title ?? id), ...(states.get(id) ? { attention: states.get(id)!.attention } : {}) }]));
+    return { events, tasks: opens.size, open, all, routines: { active, paused, here } };
   } catch {
     return undefined;
   } finally {
@@ -369,6 +374,12 @@ export function planMove(i: PlanMoveInput): MovePlanResult {
   const folders = worktreesRoots(ducterFolder({ ...(i.home ? { home: i.home } : {}), dataDir, env: i.env ?? process.env }).path); // D1002
   const hereTasks = work.filter((w) => w.then === "stays").length + (log?.routines.here ?? 0);
   if (hereTasks) stays.push({ id: "local-work", what: t("move.stays.local", { n: hereTasks }), detail: t("move.stays.local.why", { computer }), key: "move.stays.local", detailKey: "move.stays.local.why", vars: { n: hereTasks, computer } });
+  // D1161: the new home would open its session beside the person. A cancelled one is opened by nobody.
+  const stops: MoveItem[] = [];
+  for (const id of Object.keys(json(at("in-terminal.json"))?.tasks ?? {})) {
+    const x = log?.all.get(id);
+    if (!["dropped", "superseded"].includes(x?.attention ?? "")) stops.push({ id: `terminal:${id}`, what: x?.title ?? id, detail: t("move.stops.terminal"), detailKey: "move.stops.terminal" });
+  }
   if (folders.some(exists)) stays.push({ id: "worktrees", what: t("move.stays.worktrees"), detail: t("move.stays.worktrees.why"), bytes: folders.reduce((a, f) => a + sizeOf(f), 0), key: "move.stays.worktrees", detailKey: "move.stays.worktrees.why" });
   if (from === "darwin" && to?.os !== "darwin") stays.push({ id: "mac", what: t("move.stays.mac"), detail: t("move.stays.mac.why", { computer, target }), key: "move.stays.mac", detailKey: "move.stays.mac.why", vars: { computer, target } });
   if (exists(at("phone"))) stays.push({ id: "phone", what: t("move.stays.phone"), detail: t("move.stays.phone.why", { computer, target }), key: "move.stays.phone", detailKey: "move.stays.phone.why", vars: { computer, target } });
@@ -385,7 +396,7 @@ export function planMove(i: PlanMoveInput): MovePlanResult {
   risks.push({ id: "space", what: t("move.risk.space", { size: human(bytes) }) });
   risks.push({ id: "back", what: t("move.risk.back", { computer }) });
 
-  return { ok: true, from: { computer, os: from, partner }, ...(to ? { to } : {}), goes, redo, follow, work, stays, risks, bytes };
+  return { ok: true, from: { computer, os: from, partner }, ...(to ? { to } : {}), goes, redo, follow, work, stays, risks, stops, bytes };
 }
 
 export function human(n: number): string {
@@ -459,6 +470,7 @@ export function formatMovePlan(p: MovePlan, t: T): string {
       if (it.detail) out.push(`    ${it.detail}`);
     }
   };
+  section(t("move.section.stops"), p.stops);
   section(t("move.section.goes", { size: human(p.bytes) }), p.goes);
   section(t("move.section.redo"), p.redo);
   section(t("move.section.follow"), p.follow);
@@ -505,6 +517,14 @@ export interface MoveCtx {
   probe?: () => Promise<{ agents?: { name: string; harness?: string; signedIn: boolean }[]; github?: boolean }>;
   print?: (s: string) => void;
 }
+
+/** Refused while a task is in the person's terminal, naming each. */
+function stopped(c: MoveCtx, stops: MoveItem[]): number {
+  const print = c.print ?? ((s: string) => console.log(s));
+  print(c.json ? JSON.stringify({ ok: false, error: "in_terminal", tasks: stops.map((s) => ({ taskId: s.id.replace(/^terminal:/, ""), title: s.what })) }) : [c.t("move.stopped"), ...stops.map((s) => `  ${s.what}`), "", c.t("move.stopped.how")].join("\n"));
+  return 1;
+}
+const lentStops = (lent: { taskId: string; title: string }[]): MoveItem[] => lent.map((x) => ({ id: `terminal:${x.taskId}`, what: x.title }));
 
 /** The items that stay behind or are redone, carried into the bundle so the new home can say them. */
 function bundleItem(it: MoveItem): BundleItem {
@@ -699,6 +719,7 @@ async function cmdSend(c: MoveCtx, address: string): Promise<number> {
       print(c.t("move.send.noCore"));
       return 1;
     }
+    if (state.lent?.length) return stopped(c, lentStops(state.lent));
     const until = Date.now() + (c.waitMs ?? 10 * 60_000);
     while (state.running.length && Date.now() < until) {
       await Bun.sleep(250);
@@ -724,6 +745,10 @@ async function cmdSend(c: MoveCtx, address: string): Promise<number> {
     if (!p.ok) {
       print(c.t("move.bundle.write", { file: "", detail: "no home" }));
       return 1;
+    }
+    if (p.stops.length) {
+      await host.unfreeze().catch(() => undefined); // they are taken back here first
+      return stopped(c, p.stops);
     }
     dir = mkdtempSync(join(tmpdir(), "ducter-move-send-"));
     const file = join(dir, "move.ducter");
@@ -919,6 +944,7 @@ async function cmdBundle(c: MoveCtx, file: string): Promise<number> {
   const facts = (await c.probe?.().catch(() => ({}))) ?? {};
   const p = planMove({ dataDir: c.dataDir, t: c.t, computer: c.computer, platform: c.platform, ...(c.to ? { to: c.to } : {}), ...facts, ...(c.now ? { now: c.now } : {}) });
   if (!p.ok) return 1;
+  if (p.stops.length) return stopped(c, p.stops);
   const fromStdin = Boolean(c.passphraseStdin || c.stdin);
   const passphrase = fromStdin ? await readPassphrase(c, c.t("move.receive.passphrasePrompt")) : newPassphrase();
   if (!passphrase) {

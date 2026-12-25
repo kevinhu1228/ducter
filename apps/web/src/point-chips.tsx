@@ -14,6 +14,8 @@ export interface ChipItem {
   label: string;
   note?: string;
   mono?: boolean;
+  /** D1160: one word on how it stands (the lines changed since). */
+  mark?: string;
   /** Its whole words, the tooltip. */
   title?: string;
 }
@@ -27,7 +29,7 @@ export interface ChipWords {
 }
 const PIN_WORDS: ChipWords = { list: "app.point.chips", remove: "app.point.remove", clear: "app.point.clear", clearAbout: "app.point.clear.about" };
 
-export function PointChips({ points, items, onRemove, onClear, onOpen, open, words = PIN_WORDS, cls }: { points?: AppPoint[]; items?: ChipItem[]; onRemove?: (id: string) => void; onClear?: () => void; /** #307: a tap on a chip's label (its note, or the message it came from). */ onOpen?: (id: string) => void; /** #307: the chip whose note is open (pressed). */ open?: string; words?: ChipWords; cls?: string }) {
+export function PointChips({ points, items, onRemove, onClear, onOpen, open, words = PIN_WORDS, cls, first = 1 }: { points?: AppPoint[]; items?: ChipItem[]; onRemove?: (id: string) => void; onClear?: () => void; /** #307: a tap on a chip's label (its note, or the message it came from). */ onOpen?: (id: string) => void; /** #307: the chip whose note is open (pressed). */ open?: string; words?: ChipWords; cls?: string; /** D1160: its first number, where another strip counts before it. */ first?: number }) {
   const t = (k: string) => A.L.t(k);
   const list: ChipItem[] = items ?? (points ?? []).map((p) => ({ id: p.id, label: appPointLabel(p), note: p.note, title: p.name || p.text || p.selector }));
   if (!list.length) return null;
@@ -36,11 +38,12 @@ export function PointChips({ points, items, onRemove, onClear, onOpen, open, wor
       {list.map((p, i) => (
         <span class="ref-chip k-point" data-mono={p.mono || undefined} data-on={open === p.id || undefined} role="listitem" key={p.id}>
           <b class="point-n" aria-hidden="true">
-            {i + 1}
+            {first + i}
           </b>
           {onOpen ? (
             <button type="button" class="point-open" title={p.title ?? p.label} aria-pressed={open === p.id} onClick={() => onOpen(p.id)}>
               <span class="ref-w">{p.label}</span>
+              {p.mark && <span class="point-mark">{p.mark}</span>}
               {p.note && <span class="point-note">{p.note}</span>}
             </button>
           ) : (

@@ -13,7 +13,7 @@ import { unwrapShell, type Step } from "@ducter/protocol/src/steps.ts";
 import { inTurn, lastSeq, latestVoice, quietRuns, serviceName, tallyOf, turnsOf, type Block, type Line, type StepRow, type Tally, type Turn } from "@ducter/protocol/src/transcript.ts";
 import { builtTurns, indexOf, lowerBound, slotsOf, type SessionIndex, type Slot, type TurnCache } from "@ducter/protocol/src/session.ts";
 import { landmarkNear, landmarksIn, landmarksOf, type Landmark } from "@ducter/protocol/src/landmarks.ts";
-import { splitRefs, tokensShort } from "@ducter/protocol";
+import { isLent, splitRefs, tokensShort } from "@ducter/protocol";
 import { WordsWithRefs } from "./composer.tsx";
 import type { MediaRef, WaiterView } from "@ducter/protocol";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -43,6 +43,7 @@ import { manyComputers, taskWhere } from "./where.ts";
 import { rangeOf, topsOf } from "./vlist.ts";
 import { Menu, MenuItem, MenuSep } from "./menu.tsx";
 import { benchable, toggleBench } from "./workbench.tsx";
+import { SentLines } from "./line-quotes.tsx";
 import { useCanFill, useFill } from "./wide.ts";
 import { GConfirm } from "./set-grid.tsx";
 import { prsCarried } from "@ducter/protocol/src/pr-state.ts";
@@ -985,6 +986,12 @@ function BlockView({ task, b, live, took, times, last }: { task: Task; b: Block;
           </div>
         );
       // D299: a session from outside Ducter: its earlier turns follow (在 Claude Code 里开始的，11月12日).
+      if (b.say === "terminal")
+        return (
+          <div class="tx-divider" role="separator">
+            <span>{t(b.bad ? "term.note.unread" : b.from === -1 ? "term.note.cut" : b.from ? "term.note.left" : "term.note", b.from)}</span>
+          </div>
+        );
       if (b.say === "earlier")
         return (
           <div class="tx-divider earlier" role="separator">
@@ -1085,6 +1092,7 @@ function YouBubble({ task, b }: { task: Task; b: Extract<Block, { k: "you" }> })
         {b.media?.length ? <MediaBlock media={b.media} side="task" ctx={{ kind: "task", taskId: task.id }} /> : null}
         {/* D534: the person's words with their @ chips; what Ducter put after them for the agent is never shown. */}
         <YouWords text={b.text} />
+        <SentLines task={task} lines={b.quoted} />
       </div>
       {r && (
         <div class={`rcpt ${r}`} role="status">
@@ -1375,6 +1383,7 @@ export function WhatItDid({ task, blocks, scroll }: { task: Task; blocks: Block[
         {sd.pics?.length ? <MediaBlock pics={sd.pics} side="task" ctx={{ kind: "task", taskId: task.id }} /> : null}
         {queued && <small class="qtag">{t("delivery.queued.tag")}</small>}
         {sd.text}
+        <SentLines task={task} lines={sd.quotes} />
         {(receipt || (sd.failed && sd.retry)) && (
           <small>
             {receipt}
@@ -2331,7 +2340,7 @@ export function TaskMeta({ task, stateLabel, placed }: { task: Task; stateLabel:
           screen, as before). */}
       <span class="st-line">
         {/* D542: the state in the shared Tag, on its state's tint. */}
-        <Tag text={stateLabel} tone={stateTone(a)} />
+        <Tag text={stateLabel} tone={isLent(task.card) ? "waiting" : stateTone(a)} />
         {when && <span class="when">{when}</span>}
       </span>
       <span class="st-facts">

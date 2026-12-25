@@ -395,15 +395,15 @@ func (a *App) taskTail(c *ui.Context, task *store.Task, m *taskMemo) {
 		ui.Column(c.Key("end")).Gap(t.S5).MinWidth(0).Children(func() {
 			for _, sd := range task.Sends {
 				if sd.Seq == 0 {
-					a.sentBubble(c, sd.Text, sd, true)
+					a.sentBubble(c, sd.Text, sentLinesOf(sd.Quotes), sd, true)
 				}
 			}
 			// D206: words with pictures still going up: shown, sent when they land.
 			for _, w := range a.waitingTaskSends(task.ID) {
 				ui.Column(c.Key("tw:" + w.clientID)).Gap(t.S1).AlignItems(ui.End).Children(func() {
 					a.messageMedia(c, "tw"+w.clientID, nil, w.atts, true, "task:"+task.ID)
-					if w.text != "" {
-						a.sentBubble(c, w.text, nil, false)
+					if w.text != "" || len(w.quotes) > 0 {
+						a.sentBubble(c, w.text, sentLinesOf(w.quotes), nil, false)
 					}
 					if anyFailed(w.atts) {
 						ui.Row(c).Gap(t.S2).AlignItems(ui.Center).Children(func() {

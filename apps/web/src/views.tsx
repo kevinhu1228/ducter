@@ -37,7 +37,7 @@ import { aliveFace, aliveMotion, aliveSub, aliveWords } from "@ducter/protocol/s
 import { A, aiTasks, candKey, effortWord, HANDHELD, placeKey, type SettingsPage, type Wear } from "./app.ts";
 import { FirstMeetLine } from "./first-meet.tsx";
 import { formCanSend, sendForm, TaskFormFields } from "./task-form.tsx";
-import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE, wordsRecipient, type HeldMsg } from "@ducter/protocol";
+import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, lineLabel, splitLineQuotes, splitRefs, TRY_LIVE, wordsRecipient, type HeldMsg } from "@ducter/protocol";
 import type { PingGroup } from "./store.ts";
 import { keyHint } from "./keys-label.ts";
 import { closingWords, computerApart, computerOf, computers, computerState, manyComputers, whereAsk, watchesBrowser, whereCandReason } from "./where.ts";
@@ -85,6 +85,7 @@ import { benchable, openBenchAt, syncPreviewPoint } from "./workbench.tsx";
 import { PointChips } from "./point-chips.tsx";
 import { PhoneMore, ShareButton, taskPr } from "./task-sheet.tsx";
 import { isGoing } from "./going.tsx";
+import { TerminalBar, terminalShown } from "./in-terminal.tsx";
 import { TaskMenu } from "./task-menu.tsx";
 import { barKey, headPrs, headVerb, PrChip, TaskHeadActs, TaskVerb, useBarTight } from "./task-head.tsx";
 import { mergedElsewhere, prSaid } from "@ducter/protocol/src/pr-state.ts";
@@ -118,11 +119,12 @@ import { LookThemes, PluginsSettings } from "./plugins.tsx";
 import "./market.tsx"; // D678 (D677 part 4): Plugins' marketplace registers itself with plugins.tsx
 import { AddSection, brainHeld, heldAt, MoreTier, noBrain, TasksSection, ThinksSection } from "./partner-story.tsx";
 import { ComposerReply, HoverReply, Imprint, ReplyMenu, replyKey, replyOf, replyOfAsk, SelectText, SentImprint, useReplyGestures, replyLabel } from "./reply.tsx";
+import { LineQuoteChips } from "./line-quotes.tsx";
 import { QuoteChips, QuotePill, SentQuotes } from "./quotes.tsx";
 import { dividerSeq, NewDivider, OlderWait, useFollow, useOlder, WayBack } from "./conv-follow.tsx";
 import { draftRedrawsApp, gapOf, type Hand, handDone, handOn, shiftUnder, stillFollowing, watchHand } from "./follow.ts";
 import { captureTaskPlace, readTaskPlace, resolveTaskLanding, saveTaskPlace, TASK_JUMP_GAP, taskPlaceEpoch, type TaskPlace, type TaskScrollBridge } from "./task-place.ts";
-import { isImage, plainWords, type MediaRef } from "@ducter/protocol";
+import { isImage, isLent, plainWords, type MediaRef } from "@ducter/protocol";
 import { FillButton } from "./board.tsx";
 import { barDoorPartner, centerIn, doorItems, doorLineWords, L as OnHandState, OnHandList, settledLine, storyOf, taskNext } from "./onhand.tsx";
 import { dateOf, PastSheet } from "./past.tsx";
@@ -1167,7 +1169,7 @@ export function outcomeActions(task: Task): { pr?: string; merge: boolean; draft
   if (p.kind !== "repo") return { merge: false, draft: false };
   const h = headPrs(task);
   if (h) {
-    const ready = h.pr.state === "open" && !h.pr.letGo && prSaid(h.pr).phase === "ready";
+    const ready = !isLent(task.card) && h.pr.state === "open" && !h.pr.letGo && prSaid(h.pr).phase === "ready";
     return { pr: h.pr.url || taskPr(task), merge: ready, draft: false };
   }
   if (!canIntegrate(task)) return { merge: false, draft: false };
@@ -2692,11 +2694,12 @@ export function Composer({ taskId }: { taskId?: string }) {
   const task = taskId ? A.S.tasks.get(taskId) : undefined;
   const busy = !!task && attention(task) === "working";
   const gone = !!task && attention(task) === "dropped";
+  const lent = !!task && !gone && terminalShown(task); // D1161: the person has it in their terminal
   // D706 (#294, Phase 2): the pins pointed at in the task's preview are chips in its composer and
   // ride with the send (the notes carry the ask; a send with only pins is allowed, as D704's).
   const points = taskId ? (A.previewPoints.get(taskId) ?? []) : [];
   // #307: quotes alone may be sent ("say more about these"), as pins alone are.
-  const canSend = !!value.trim() || !!pics.length || !!points.length;
+  const canSend = !!value.trim() || !!pics.length || !!points.length || !!(taskId && A.lineQuotes.get(taskId)?.length);
   const quoted = !taskId && !!A.quotes.length;
   const agent = task ? harnessOf(task) : "";
   // issue #343: a plugin agent's session never steers in phase 1 (its canSteer is false), known
@@ -2723,8 +2726,9 @@ export function Composer({ taskId }: { taskId?: string }) {
           <Btn kind="secondary" size="sm" label={t("composer.undrop")} onClick={() => A.taskAction(taskId!, "reopen")} />
         </div>
       )}
-      {task && !gone && <HeldChips task={task} busy={busy} steers={steers} agent={agent} />}
-      {!gone && <ComposerBox
+      {task && lent && <TerminalBar task={task} />}
+      {task && !gone && !lent && <HeldChips task={task} busy={busy} steers={steers} agent={agent} />}
+      {!gone && !lent && <ComposerBox
         id={taskId ? (focused ? "composer-task" : `composer-task-${taskId}`) : "composer"}
         // #295: the / list reads on the task's agent and computer; a /switch changes the key at once.
         mentions={{ where, task: !!taskId, ...(task ? { harness: agent, device: keyDeviceOf(task.card?.place) } : {}) }}
@@ -2736,7 +2740,7 @@ export function Composer({ taskId }: { taskId?: string }) {
         canSend={canSend || quoted}
         label={label}
         placeholder={place}
-        top={<>{!taskId && <QuoteChips onSend={() => submit()} />}{taskId && !!points.length && <PointChips points={points} onRemove={(id) => (A.removePreviewPoint(taskId, id), syncPreviewPoint(taskId, { t: "pointRemove", id }))} onClear={() => (A.removePreviewPoint(taskId), syncPreviewPoint(taskId, { t: "pointClear" }))} />}<Tray where={where} /></>}
+        top={<>{!taskId && <QuoteChips onSend={() => submit()} />}{taskId && !!points.length && <PointChips points={points} onRemove={(id) => (A.removePreviewPoint(taskId, id), syncPreviewPoint(taskId, { t: "pointRemove", id }))} onClear={() => (A.removePreviewPoint(taskId), syncPreviewPoint(taskId, { t: "pointClear" }))} />}{task && <LineQuoteChips task={task} />}<Tray where={where} /></>}
         onKeyDownCapture={(ev) => {
           if (busy && ev.key === "Enter" && ev.altKey && !ev.isComposing) ev.preventDefault(), ev.stopPropagation(), submit(true);
         }}
@@ -2787,7 +2791,11 @@ export function HeldChips({ task, busy, steers, agent }: { task: import("./store
   const [editing, setEditing] = useState<{ id: string; text: string } | undefined>();
   if (!held.length) return null;
   const save = (h: HeldMsg) => {
-    if (editing && editing.id === h.id) A.heldOp(task.id, h.id, "edit", editing.text);
+    if (editing && editing.id === h.id) {
+      // Only the person's words are shown and changed: what Ducter put after them (refs, pins, lines) stays.
+      const after = h.text.slice(splitRefs(h.text).text.length).trim();
+      A.heldOp(task.id, h.id, "edit", `${editing.text.trim()}${after ? `\n\n${after}` : ""}`);
+    }
     setEditing(undefined);
   };
   // D348: nothing running (stopped, or the turn ended without taking them): "this turn" is gone;
@@ -2828,9 +2836,9 @@ export function HeldChips({ task, busy, steers, agent }: { task: import("./store
           </div>
         ) : (
           <div key={h.id} class="hq" role="listitem">
-            <button type="button" class="hq-words" title={t("held.edit")} dir="auto" onClick={() => setEditing({ id: h.id, text: h.text })}>
+            <button type="button" class="hq-words" title={t("held.edit")} dir="auto" onClick={() => setEditing({ id: h.id, text: splitRefs(h.text).text })}>
               {h.media?.length ? <span class="hq-pics">{h.media.length}</span> : null}
-              <span class="w">{splitRefs(h.text).text}</span>
+              <span class="w">{splitRefs(h.text).text || splitLineQuotes(h.text).map((q) => lineLabel(q.lines)).join(", ")}</span>
             </button>
             {(steers || !busy) && (
               <button type="button" class="btn text sm hq-now" onClick={() => A.heldOp(task.id, h.id, "now")}>
@@ -3443,9 +3451,10 @@ function FolderChangesView({ task }: { task: Task }) {
   if (!f) return null;
   const any = f.added + f.changed + f.removed + f.moved + f.renamed + f.folders > 0;
   if (!any && f.undo !== "undone") return null;
-  const open = f.undo === "open";
+  const lent = isLent(task.card); // D1161: the person is working in it
+  const open = f.undo === "open" && !lent;
   const c = task.confirm;
-  const until = folderUntil(task, f);
+  const until = lent ? "" : folderUntil(task, f);
   const row = (x: FolderChange) =>
     x.kind === "moved"
       ? `${x.from} → ${x.path}`
@@ -3511,6 +3520,7 @@ function FolderChangesView({ task }: { task: Task }) {
 /** Where a task stands in a word: the head's tag. */
 const stateWordOf = (task: Task): string => {
   const a = attention(task);
+  if (task.card?.terminal) return t("term.state"); // D1161
   // Waiting on you with nothing to answer: its turn (D152).
   if (yourTurn(task, !!A.S.pendingDecision(task.id))) return t("task.your.turn");
   return (a === "blocked" && backWords(A.S.waiterFor(task.id))) || (isGoing(task) ? t("going.state") : tagLabel(a));
@@ -3760,6 +3770,7 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
   const blocks = taskBlocks(task);
   const canSwitch = !!harnessOf(task) && !["dropped", "superseded"].includes(a);
   const stateWord = stateWordOf(task);
+  const stood = isLent(task.card) ? "blocked" : a; // D1161: it waits for the person to be done with it there
   const stateSentence = stateSentenceOf(task);
   // D484: its pull request, one tap from the head while it is not finished (a finished one's
   // result has its own buttons).
@@ -3823,7 +3834,7 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
           {/* D542: the partner's mark at the title's size, inline before it, never a poster beside the
               page (what it waits for is the wait line's words). */}
           {!column && <span class="face">
-            <Avatar size={28} state={faceOf(a)} still={stillFace(a)} who={A.nameOf(task.card?.persona)} wear={A.wearOf(task.card?.persona) ?? {}} />
+            <Avatar size={28} state={faceOf(stood)} still={stillFace(stood)} who={A.nameOf(task.card?.persona)} wear={A.wearOf(task.card?.persona) ?? {}} />
           </span>}
           <div class="head-words">
             {/* Under its tab, which has the name, the head starts with where the task stands. */}
@@ -3834,9 +3845,9 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
             <EndAsk task={task} />
             {/* D261: what it waits for, always (its waiter, its reason, what it last reported, or
                 that it stopped without saying), then when it looks again or since when it's quiet. */}
-            {a === "blocked" && !waitStands(task) && <p class="waitline">{storyOf(task).words}</p>}
+            {a === "blocked" && !isLent(task.card) && !waitStands(task) && <p class="waitline">{storyOf(task).words}</p>}
             {/* D279: a wait of its own says when it comes back in the state and the watch card. */}
-            {a === "blocked" && !A.S.waiterFor(id) && taskNext(task) && <p class="waitnext">{taskNext(task)}</p>}
+            {a === "blocked" && !isLent(task.card) && !A.S.waiterFor(id) && taskNext(task) && <p class="waitnext">{taskNext(task)}</p>}
             {/* D679: a phone's one-column bar has no room for the PR: it stands here, its
                 chip and its verb; wider, the bar carries them (TaskHeadActs), unless the bar is
                 too narrow for them beside ‹, ⋯ and the fill (a foldable's half, useBarTight), and in a

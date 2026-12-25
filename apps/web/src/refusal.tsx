@@ -3,6 +3,7 @@
 // each way as a button that does it. One line for every place: the result, the working copy, the
 // workbench. The Mac's twin is views/refusal.go.
 import { refusalAsk, refusalSaid, waysOf, type Refusal, type RefusalWay } from "@ducter/protocol/src/refusals.ts";
+import { isLent } from "@ducter/protocol";
 import { mergedElsewhere, prOf, prSaid, type TaskPR } from "@ducter/protocol/src/pr-state.ts";
 import { A } from "./app.ts";
 import { Btn } from "./controls.tsx";
@@ -73,7 +74,8 @@ export function openPrOf(task: Task): TaskPR | undefined {
 /** What Merge offers on an open PR: now, once it can (its checks or a review are what it waits for), or nothing here. */
 export function mergeOffer(task: Task): "now" | "later" | undefined {
   const pr = openPrOf(task);
-  if (!pr || pr.merge?.state === "waiting") return undefined;
+  // D1161: nothing new of it is merged while the person works on it; a merge that waits goes on.
+  if (!pr || isLent(task.card) || pr.merge?.state === "waiting") return undefined;
   const phase = prSaid(pr).phase;
   return phase === "ready" ? "now" : phase === "checks" || phase === "review" ? "later" : undefined;
 }

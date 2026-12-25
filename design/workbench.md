@@ -119,8 +119,8 @@ has worked on it when that changed (each body, D89). No task-to-task lineage: Du
 
 Considered and left out of this pass: a terminal (the transcript already shows every command
 and its output, D210; a server-owned terminal is a phase of its own, todo), the plan/todo (no
-harness reports one Ducter can show faithfully yet), comments on diff lines sent as context
-(todo).
+harness reports one Ducter can show faithfully yet). Lines of a change are quoted into the task's
+message since D1160 (`remarks.md`, "Lines of code").
 
 ## When the answer is no (D1159)
 
@@ -160,7 +160,9 @@ their words and gain ways.
   waits in the task's one list like any other (`focus-window-states.md`, "Words sent to a task") and starts
   when the commit is over, however it ended. A session being opened, a message on its way in and a move count
   as a turn. A worker looks too: a turn there that this home doesn't know of (it restarted, or let go of a
-  session while that computer was away) refuses the commit.
+  session while that computer was away) refuses the commit, its holders' sessions included. Tasks on one
+  working copy count as one here: while another is at work the commit is refused with that task's name, and
+  while one is committed the others' turns wait too, a task just starting in it as well.
 - **It never waits for ever** (`long-git.ts`). A commit, a merge and a push run the repository's hooks, a
   signature and the network, so each has ten minutes here, and a whole tap on a worker four (its answer
   has five). Past that everything it started is stopped, the index or the merge is taken back, and only

@@ -1525,6 +1525,8 @@ type TaskCard struct {
 	// Going (D1099): the person is still in it, whatever its last round said. Read it only of a
 	// finished task (views' stillGoing).
 	Going bool `json:"going,omitempty"`
+	// Terminal (D1161): the person has its session open in their own terminal.
+	Terminal *TaskTerminal `json:"terminal,omitempty"`
 	// Aside (D1099): finished long ago and sent only because it is pinned, or in a pinned group: for
 	// that row and its desk in Focus. The board and the counts leave it out.
 	Aside bool `json:"aside,omitempty"`
@@ -2058,6 +2060,27 @@ type Later struct {
 	Until      *string `json:"until"`
 }
 
+// TaskTerminal (D1161) is a task lent to the person's own terminal: "closing"
+// (Ducter's side), "yours", or "returning" (once they close it there).
+type TaskTerminal struct {
+	State string `json:"state"`
+	At    string `json:"at"`
+	// Waits: while Ducter closes its side, what for when it isn't a moment: "turn", "background", "away", "open".
+	Waits   string `json:"waits,omitempty"`
+	Command string `json:"command,omitempty"`
+	// Unsure: Ducter can't tell by itself that this agent closed there.
+	Unsure bool `json:"unsure,omitempty"`
+	Held   int  `json:"held,omitempty"`
+}
+
+// TerminalReq lends a task ("take") or takes it back ("back").
+type TerminalReq struct {
+	T      string `json:"t"` // "task_terminal"
+	TaskID string `json:"taskId"`
+	Op     string `json:"op"`
+	Sure   bool   `json:"sure,omitempty"`
+}
+
 type TaskSend struct {
 	T      string `json:"t"` // "task_send"
 	TaskID string `json:"taskId"`
@@ -2073,6 +2096,8 @@ type TaskSend struct {
 	// Points (D706 #294): the pins pointed at in the task's pages (on the Mac,
 	// the workbench's Browser page), in one turn.
 	Points []AppPoint `json:"points,omitempty"`
+	// Quotes (D1160): the lines of its files quoted with a note each.
+	Quotes []LineQuote `json:"quotes,omitempty"`
 }
 
 type TaskAction struct {
@@ -4203,6 +4228,8 @@ type ServerFrame struct {
 	// Ping (welcome, D293): the home answers {t:"ping"} with {t:"pong"}, so
 	// a socket silent for 45 s may be closed and dialled again.
 	Ping bool `json:"ping,omitempty"`
+	// Can (welcome): what an older home can't do; absent from one.
+	Can []string `json:"can,omitempty"`
 	// FP (welcome, ways) is the home's key fingerprint; HomeKey and Ways
 	// (ways) its public key and its ways to be reached (D293).
 	FP      string     `json:"fp,omitempty"`
@@ -4942,6 +4969,8 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		"sidebar_result",
 		// D1036: the answer to a task_group change that carried its id.
 		"task_group_result",
+		// D1161: how lending a task to the person's terminal, or taking it back, went.
+		"task_terminal",
 		// D1057: the home is stopping on purpose.
 		"going_away":
 	case "past_result", "past_marked", "outside_adopted", "outside_hidden":

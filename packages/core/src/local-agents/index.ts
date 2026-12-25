@@ -6,7 +6,8 @@
 // and tail (sessions reach a GB, research/103 §4), a summary is kept until the file changes, and
 // nothing here leaves the computer. Never writes, renames or locks an agent's files: when a
 // session is carried on, the agent itself appends to it, as it does by hand.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { codexHolds } from "./codex-lock.ts";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type Compaction, compactionOf, filesOf, LOCAL_AGENTS, type LocalAgent, rootsOf, type SessionSummary, type SessionTurn, summarize, turnsOf } from "./agents.ts";
@@ -31,7 +32,7 @@ export interface LocalAgents {
   /** One session by its agent and id. */
   summary(agent: LocalAgent, id: string): SessionSummary | undefined;
   /** The conversation at the end of one session (the person's words and the agent's). */
-  history(agent: LocalAgent, id: string, o?: { turns?: number }): SessionTurn[];
+  history(agent: LocalAgent, id: string, o?: { turns?: number; /** D1161: only what was said after this (ms), a slash command as the person typed it; cut: called when some of that is further back than what is read. */ since?: number; cut?: () => void }): SessionTurn[];
   /** D327: drops every summary read so far (looking was turned off: what was read is forgotten). */
   forget(): void;
   /**
@@ -50,6 +51,12 @@ export interface LocalAgents {
    * on one conversation.
    */
   openNow(agent: LocalAgent, id: string): "running" | "recent" | undefined;
+  /** D1161: a process has it open right now, proven (Codex's lock; the process Claude Code's file names really is Claude Code). */
+  heldNow(agent: LocalAgent, id: string): boolean;
+  /** D1161: when its file was last written (ms); undefined: it isn't here. */
+  written(agent: LocalAgent, id: string): number | undefined;
+  /** D1161: whether this agent's own records here say so for sure (Claude Code's pid files, Codex's writer locks), so not "running" means closed. */
+  tellsOpen(agent: LocalAgent, id: string): boolean;
   /** D809: the session's own newest compaction summary (Claude Code), read backwards from its end. */
   compaction(agent: LocalAgent, id: string): Compaction | undefined;
   /**
@@ -65,6 +72,24 @@ export interface LocalAgents {
 /** D376: a session written this recently may still be open in a terminal. */
 export const OPEN_RECENT_MS = 120_000;
 
+/** What a command line runs, if it is Claude Code: its own program, or its script under Node or Bun. */
+export const runsClaude = (command: string): boolean =>
+  /^\S*[\\/]?\bclaude(\.exe)?(\s|$)/.test(command) || /^\S*[\\/]claude[\\/]versions[\\/]/.test(command) || /^\S*\b(node|bun)(\.exe)?\s+(--?\S+\s+)*\S*[\\/](claude|claude-code[\\/]\S+)(\s|$)/.test(command);
+/** Whether that process is Claude Code; undefined: it can't be looked at. A number is given to another program once its own has ended. */
+function pidIsClaude(pid: number): boolean | undefined {
+  try {
+    const win = process.platform === "win32";
+    const r = Bun.spawnSync(win ? ["tasklist", "/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"] : ["ps", "-ww", "-o", "args=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore", timeout: 3_000 });
+    const out = r.stdout.toString().trim();
+    if (!r.success || !out) return undefined;
+    if (!win) return runsClaude(out);
+    const name = /^"([^"]+)"/.exec(out)?.[1];
+    return !name || /^(node|bun)\.exe$/i.test(name) ? undefined : /^claude\.exe$/i.test(name);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether a process runs (signal 0 checks without sending anything). */
 function pidAlive(pid: number): boolean {
   try {
@@ -75,10 +100,11 @@ function pidAlive(pid: number): boolean {
   }
 }
 
-export function createLocalAgents(opts: { home?: string; env?: Record<string, string | undefined>; uid?: number | null; now?: () => number; alive?: (pid: number) => boolean } = {}): LocalAgents {
+export function createLocalAgents(opts: { home?: string; env?: Record<string, string | undefined>; uid?: number | null; now?: () => number; alive?: (pid: number) => boolean; isClaude?: (pid: number) => boolean | undefined } = {}): LocalAgents {
   const roots = rootsOf(opts.home ?? homedir(), opts.env ?? process.env);
   const now = opts.now ?? Date.now;
   const alive = opts.alive ?? pidAlive;
+  const isClaude = opts.isClaude ?? pidIsClaude;
   const cache = new Map<string, { size: number; mtime: number; sum: SessionSummary | undefined }>();
   // D327: only the files of the account this Ducter runs as (null: any, for a test's fixtures).
   const uid = opts.uid === null ? undefined : (opts.uid ?? process.getuid?.());
@@ -185,10 +211,15 @@ export function createLocalAgents(opts: { home?: string; env?: Record<string, st
     },
     openNow(agent, id) {
       if (agent === "claude-code") for (const p of pidFiles()) if (p.sessionId === id && alive(p.pid)) return "running";
+      if (agent === "codex" && codexHolds(roots.codex, id)) return "running";
       const f = find(agent, id);
       const st = f && statOf(f.path);
       return st && now() - st.mtime < OPEN_RECENT_MS ? "recent" : undefined;
     },
+    heldNow: (agent, id) => (agent === "codex" ? codexHolds(roots.codex, id) === true : agent === "claude-code" && pidFiles().some((p) => p.sessionId === id && alive(p.pid) && isClaude(p.pid) === true)),
+    written: (agent, id) => ((f) => f && statOf(f.path)?.mtime)(find(agent, id)),
+    // Claude Code writes its pid files under <config>/sessions; one from before them says nothing.
+    tellsOpen: (agent, id) => (agent === "claude-code" && existsSync(join(dirname(roots["claude-code"]), "sessions"))) || (agent === "codex" && codexHolds(roots.codex, id) !== undefined),
     compaction(agent, id) {
       const f = find(agent, id);
       const st = f && statOf(f.path);
@@ -206,7 +237,7 @@ export function createLocalAgents(opts: { home?: string; env?: Record<string, st
     history(agent, id, o = {}) {
       const f = find(agent, id);
       const st = f && statOf(f.path);
-      return f && st ? turnsOf(agent, f.path, st.size, o.turns ?? 60) : [];
+      return f && st ? turnsOf(agent, f.path, st.size, o.turns ?? 60, undefined, o.since, o.cut) : [];
     },
   };
 }

@@ -236,6 +236,12 @@ func (a *App) taskMenuItems(c *ui.Context, m *ui.Menu, task *store.Task, tab fun
 		a.standItems(c, m, task, tab == nil)
 		sep = true
 	}
+	if a.canTerminal(task) {
+		if m.Item(a.L.T("term.go")).Chosen() {
+			a.terminalAsk = task.ID
+		}
+		sep = true
+	}
 	if tab != nil {
 		if sep {
 			m.Separator()
@@ -328,7 +334,10 @@ func (a *App) taskStanding(c *ui.Context, task *store.Task) {
 	t := a.T
 	att := task.Attention()
 	state := a.tagLabel(att) // D542: D525's native register (进行中, 等待中, 已完成, 没完成)
-	if a.yourTurn(task) {
+	tone := stateTone(att)
+	if task.Lent() {
+		state, tone = a.L.T("term.state"), tagWaiting // D1161: not done
+	} else if a.yourTurn(task) {
 		state = a.L.T("task.your.turn")
 	} else if stillGoing(task) {
 		state = a.L.T("going.state") // D1099
@@ -348,7 +357,7 @@ func (a *App) taskStanding(c *ui.Context, task *store.Task) {
 	// D542: one wrapping line, as the web's: the state's Tag, its clock, the
 	// to-do, who does it (once), where, and 换谁来做.
 	ui.Row(c.Key("meta")).Gap(t.S3).AlignItems(ui.Center).Wrap().MinWidth(0).Children(func() {
-		a.tag(c, "state", state, stateTone(att)) // D542: the shared Tag, in its state's ink
+		a.tag(c, "state", state, tone) // D542: the shared Tag, in its state's ink
 		if when != "" {
 			uiText(c, when).FontSize(t.SM).TextColor(t.InkMuted).FontFeatures("tnum").MinWidth(0)
 		}
@@ -367,7 +376,7 @@ func (a *App) taskHeadline(c *ui.Context, task *store.Task) {
 	switch {
 	case task.Browsing() != "":
 		line = a.L.T(task.BrowsingKey(), task.Browsing())
-	case task.Attention() == protocol.Blocked:
+	case task.Attention() == protocol.Blocked && !task.Lent():
 		// D261: what it waits for, always: its waiter, its reason, what it
 		// last reported, or that it stopped without saying.
 		line = a.storyOf(task).words
@@ -396,7 +405,7 @@ func (a *App) taskHeadline(c *ui.Context, task *store.Task) {
 // nothing has changed. Deterministic: the waiter's own times, never a model.
 func (a *App) taskNext(task *store.Task) []string {
 	// D279: a wait of its own says when it comes back in the state and the watch card.
-	if task.Attention() != protocol.Blocked || a.S.WaiterFor(task.ID) != nil {
+	if task.Attention() != protocol.Blocked || a.S.WaiterFor(task.ID) != nil || task.Lent() {
 		return nil
 	}
 	// D291: each its own fact, never joined by "·".
@@ -719,6 +728,10 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 		a.droppedBar(c, task) // D1092 (4)
 		return
 	}
+	if a.terminalShown(task) {
+		a.terminalBar(c, task) // D1161
+		return
+	}
 	draft := a.taskDrafts[task.ID]
 	tray := "task:" + task.ID
 	// D268, D325, D530: while it works, Return steers it (read at its next
@@ -793,6 +806,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 							a.dropHint(c)
 						}
 						a.taskPointChips(c, task.ID) // D706, #294: the pins pointed at in its pages
+						a.taskLineChips(c, task)     // D1160: the lines quoted from its files
 						a.picTray(c, tray)
 					},
 					lead: a.attachLead(c, tray),
@@ -828,7 +842,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 						}
 						return false
 					},
-					canSend: ptrBool(strings.TrimSpace(draft) != "" || len(a.med().trays[tray]) > 0 || len(a.taskPoints[task.ID]) > 0),
+					canSend: ptrBool(strings.TrimSpace(draft) != "" || len(a.med().trays[tray]) > 0 || len(a.taskPoints[task.ID]) > 0 || len(a.lines.by[task.ID]) > 0),
 					sendMenu: func(m *ui.Menu) {
 						if !working || !steers {
 							return
@@ -877,7 +891,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 
 // sentBubble is what the user said straight into the task, with how it
 // was delivered: steered into this turn, as the next turn, or queued.
-func (a *App) sentBubble(c *ui.Context, text string, sd *store.Send, queued bool, media ...protocol.MediaRef) {
+func (a *App) sentBubble(c *ui.Context, text string, lines []protocol.SentLine, sd *store.Send, queued bool, media ...protocol.MediaRef) {
 	t := a.T
 	note, tip, failed, waiting := "", "", false, false
 	queued = queued && sd != nil && sd.Delivered == "queued" && sd.Failed == ""
@@ -909,17 +923,23 @@ func (a *App) sentBubble(c *ui.Context, text string, sd *store.Send, queued bool
 			}
 			a.messageMedia(c, key, media, nil, true, "task:"+a.TaskID)
 		}
-		if text == "" {
+		if text == "" && len(lines) == 0 {
 			goto note
 		}
-		if said, refs := splitRefs(text); len(refs) > 0 {
+		if said, refs := splitRefs(text); len(refs) > 0 || len(lines) > 0 || said != text {
 			// D534: the person's words with their @ chips; what Ducter put after them for the agent is never shown.
+			// D1160: the lines they quoted are chips under the words.
 			r := t.BubbleRadius
 			b := ui.Column(c.Key("refs")).Background(t.UserBubble).Padding(9, t.S3).Radius(r[0]*0.8, r[1]*0.8, r[2], r[3]*0.8).MaxWidthPercent(80)
 			if waiting {
 				b.Opacity(0.7)
 			}
-			b.Children(func() { a.wordsWithRefs(c, "w", said, refs, t.OnUserBubble, taskProse) })
+			b.Gap(t.S1).Children(func() {
+				if strings.TrimSpace(said) != "" && !a.wordsWithRefs(c, "w", said, refs, t.OnUserBubble, taskProse) {
+					uiText(c, autospace(said)).FontSize(taskProse).LineHeight(leadingFor(said, 1.5)).TextColor(t.OnUserBubble).Selectable()
+				}
+				a.sentLines(c, "sent-lines", lines)
+			})
 			goto note
 		}
 		{

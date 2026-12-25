@@ -101,7 +101,7 @@ func (a *App) folderChanges(c *ui.Context, task *store.Task) {
 	if f == nil || (!f.Any() && f.Undo != "undone") {
 		return
 	}
-	open := f.Undo == "open"
+	open := f.Undo == "open" && !task.Lent() // D1161: the person is working in it
 	ui.Column(c.Key("folder-changes")).Gap(t.S3).Children(func() {
 		ui.Row(c).Gap(t.S3).AlignItems(ui.Baseline).Wrap().Children(func() {
 			a.sectionTitle(c, a.L.T("task.side.changes"))
@@ -109,7 +109,7 @@ func (a *App) folderChanges(c *ui.Context, task *store.Task) {
 				uiText(c, s).FontSize(t.MD).LineHeight(leadingFor(s, 1.5)).TextColor(t.Ink)
 			}
 		})
-		if line := a.folderUntil(task, f); line != "" {
+		if line := a.folderUntil(task, f); line != "" && !task.Lent() {
 			uiText(c, line).FontSize(t.SM).TextColor(t.InkMuted)
 		}
 		if !open {
@@ -182,7 +182,7 @@ func (a *App) folderList(c *ui.Context, task *store.Task) {
 	ui.Column(c.Key("folder-rows")).Radius(t.RadiusLG).Background(t.Surface).Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color).Clip().
 		Dividers(1, t.LineSoft).Children(func() {
 		for i := range l.Files {
-			a.folderRow(c.Key(l.Files[i].Kind+":"+l.Files[i].Path), task, l.Files[i], finished(task) && l.Undo == "open")
+			a.folderRow(c.Key(l.Files[i].Kind+":"+l.Files[i].Path), task, l.Files[i], finished(task) && !task.Lent() && l.Undo == "open")
 		}
 		if l.More > 0 {
 			ui.Row(c).Padding(t.S3, t.S4).Children(func() {

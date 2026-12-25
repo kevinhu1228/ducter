@@ -4,7 +4,7 @@
 // changes against that base (opening the workbench's Changes), Open draft PR / Merge into {base}
 // as the result card has them, and who has worked on it when that changed (each switch, D89).
 // Wide, a popover under the button; on a phone, a sheet. Only for a task with a working copy.
-import type { Bodies } from "@ducter/protocol";
+import { isLent, type Bodies } from "@ducter/protocol";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A, effortWord } from "./app.ts";
 import { Coin } from "./coin.tsx";

@@ -67,6 +67,8 @@ export interface CoreRegistry extends TaskRegistry {
   setMarks(fn: (persona: string, taskId: string) => PastMark | undefined): void;
   /** D1099: which tasks the person is still in (going.ts). */
   setGoing(fn: (taskId: string) => boolean): void;
+  /** D1161: which tasks the person has in their own terminal (in-terminal.ts). */
+  setTerminal(fn: (taskId: string) => TaskCard["terminal"]): void;
   /** D1099: a pinned task (or one in a pinned group) is always told to the clients: its row and its
    *  desk need its name and state however long ago it finished. */
   setPinned(fn: (taskId: string) => boolean): void;
@@ -98,6 +100,7 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
   const lookedUp = new Set<string>();
   let decorate: (o: OnHand) => OnHand = (o) => o;
   let goingOf: (taskId: string) => boolean = () => false;
+  let terminalOf: (taskId: string) => TaskCard["terminal"] = () => undefined;
   let pinnedOf: (taskId: string) => boolean = () => false;
   let markOf: (persona: string, taskId: string) => PastMark | undefined = () => undefined;
   // D204: the Ducter folder the person moved, per computer. A place opened before it still resolves
@@ -582,11 +585,13 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
         if (isDoneToday(c.attention, c.updatedAt, now, day, !!pr)) counts.done_today++; // D310: one meaning, every surface
         // D1099: still going, it stays on the board however long ago its last round ended.
         const going = goingOf(c.taskId) && c.attention !== "dropped" && c.attention !== "superseded";
-        const here = isActive(c.attention) || age < DAY_MS || !!pr || going;
+        const terminal = terminalOf(c.taskId); // D1161: in the person's hands, it stays in front
+        const here = isActive(c.attention) || age < DAY_MS || !!pr || going || !!terminal;
         if (here || pinnedOf(c.taskId)) {
           const card = copy(c);
           if (!here) card.aside = true;
           if (going) card.going = true;
+          if (terminal) card.terminal = terminal;
           const l = latestOf(c.taskId);
           if (l) card.latest = structuredClone(l);
           tasks.push(card);
@@ -605,6 +610,9 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
     },
     setGoing(fn) {
       goingOf = fn;
+    },
+    setTerminal(fn) {
+      terminalOf = fn;
     },
     setPinned(fn) {
       pinnedOf = fn;

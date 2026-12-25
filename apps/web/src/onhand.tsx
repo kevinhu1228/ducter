@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { KeepPageView, K, openKeep } from "./keep.tsx";
 import { still } from "./nav.ts";
 import { wideNow } from "./fold.ts";
-import { autosOnDuty, bgRunning, callEnded, cutAtWord, helperGlance, looseMatch, type Bodies, type HelperWork, type LogEvent, type PartnerAsk, type Place, type ProjectChange, type TruthAttr, type TruthItem } from "@ducter/protocol";
+import { autosOnDuty, bgRunning, callEnded, cutAtWord, helperGlance, isLent, looseMatch, type Bodies, type HelperWork, type LogEvent, type PartnerAsk, type Place, type ProjectChange, type TruthAttr, type TruthItem } from "@ducter/protocol";
 import { blocksOf, type Block } from "@ducter/protocol/src/transcript.ts";
 import { sayable, proofLabel } from "@ducter/protocol/src/say.ts";
 import { A } from "./app.ts";
@@ -111,6 +111,7 @@ export function settledLine(task: Task): string | undefined {
 /** The second line of a row: what it is on, waits for, asks, or came to. */
 export function storyOf(task: Task): { mark?: string; words: string; code?: string; tone?: "needs" | "failed" | "said" } {
   const a = attention(task);
+  if (isLent(task.card) && a === "blocked") return { words: t("term.state") }; // D1161
   const r = reportOf(task);
   // D661 (private research, 2026-11-27 §3.3 rule 4): core's one person-language line for the latest report;
   // the raw report is shown only behind 它说 / It said when no gist exists yet.
@@ -216,7 +217,7 @@ function lastChange(task: Task): number {
  *  later, not a computer that will wake): it stopped, and it is the person's to look at. It stands
  *  in 等你 with 接着做 and 放下, never under 在等. */
 export function stoppedWait(task: Task, now = Date.now()): boolean {
-  if (attention(task) !== "blocked") return false;
+  if (attention(task) !== "blocked" || isLent(task.card)) return false;
   // D796 (issue #387): when core has said where the task stands (D661), that is the answer, and
   // the client never second-guesses it with a rule of its own. A wait core named (a PR on CI or a
   // reviewer, the next round, an answer put off, another agent, a computer, a blind read in its
@@ -268,7 +269,7 @@ export function boardParts(lanes: Task[][], now = Date.now()) {
       return !Number.isFinite(at) || new Date(at).toDateString() === new Date(now).toDateString();
     };
     const rest = done.filter((x) => !mending.includes(x) && !ready.includes(x));
-    const prWait = rest.filter((x) => !!prRowOf(x)?.stands);
+    const prWait = rest.filter((x) => isLent(x.card) || !!prRowOf(x)?.stands); // D1161: or in the person's terminal
     const failed = rest.filter((x) => attention(x) === "failed");
     const today = [...rest.filter((x) => doneToday(x, now) && !prWait.includes(x)), ...failed.filter(onDay)];
     const earlier = [...rest.filter((x) => attention(x) !== "failed" && !doneToday(x, now) && !prWait.includes(x)), ...failed.filter((x) => !onDay(x))];
@@ -285,7 +286,7 @@ export function boardParts(lanes: Task[][], now = Date.now()) {
   };
   // D508: a finished task whose PR is open is not done: ready to merge stands in 等你 (the merge is
   // the person's), any other open phase waits in 在等; only merged or closed is done.
-  const pr = (x: Task) => (mending.includes(x) ? undefined : prRowOf(x)?.stands);
+  const pr = (x: Task) => (mending.includes(x) ? undefined : isLent(x.card) ? "waiting" : prRowOf(x)?.stands); // D1161: or it is in the person's terminal
   const ready = done.filter((x) => pr(x) === "needs" && !looked(x));
   const prWait = done.filter((x) => pr(x) === "waiting" || (pr(x) === "needs" && looked(x)));
   const today = [...done.filter((x) => doneToday(x, now) && !pr(x)), ...seenFailed.filter(onToday)];
@@ -327,7 +328,7 @@ export function waitsForYou(x: Task, now = Date.now()): boolean {
 export function onTheWay(x: Task): boolean {
   if (waitsForYou(x)) return false;
   const a = attention(x);
-  return a === "working" || a === "queued" || a === "blocked" || !!mendingOf(x) || !!prRowOf(x) || isGoing(x);
+  return a === "working" || a === "queued" || a === "blocked" || !!mendingOf(x) || !!prRowOf(x) || isGoing(x) || isLent(x.card);
 }
 
 /** D1122: what is wrong with a task's open PR, in the person's words: failing CI, a conflict, changes

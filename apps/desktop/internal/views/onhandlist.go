@@ -183,6 +183,9 @@ func (a *App) eventStory(task *store.Task, ev *protocol.LogEvent) (rowStory, boo
 
 func (a *App) storyOf(task *store.Task) rowStory {
 	att := task.Attention()
+	if task.Lent() && att == protocol.Blocked {
+		return rowStory{words: a.L.T("term.state")} // D1161
+	}
 	rep := task.Report()
 	// D645 (private research, 2026-11-27 §3.7, B1): no computer could read GitHub for it; after its quiet the
 	// row says so, with the fix (install gh there, or read it on the home).

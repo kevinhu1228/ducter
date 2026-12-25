@@ -1,7 +1,7 @@
 // D1155 (design/focus-window-states.md, "Words sent to a task"): words sent to a task arrive, once and
 // in order, or their sender is told once. Each way they used to be lost, then all of them at random.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bodies, LogEvent } from "@ducter/protocol";
@@ -59,6 +59,7 @@ class Agent implements HarnessPort {
   openings = 0;
   /** What git does on the person's tap, until `commit` ends it. */
   integrate = (): Promise<{ ok: boolean; message: string; ref?: string }> => {
+    if (this.yours) this.wrong.push("a commit began while the person has it");
     const last = this.live.at(-1);
     if ((last?.state === "live" && last.turn) || this.openings) this.wrong.push("a commit began in a turn, or as a session opened");
     return new Promise((ok, no) => {
@@ -69,6 +70,8 @@ class Agent implements HarnessPort {
       this.commit = mine;
     });
   };
+  /** D1161: the person has its session in their terminal. */
+  yours = false;
   read: string[] = [];
   live: Sess[] = [];
   specs: SessionSpec[] = [];
@@ -95,14 +98,23 @@ class Agent implements HarnessPort {
   loses = false;
   /** How long a session takes to open. */
   opening = 0;
+  /** This many opens of a session it had are refused: another process still has it (Codex). */
+  held = 0;
   homes = 0;
+  /** Its processes are there until this is over (a real one takes about ten seconds to close). */
+  closing?: Promise<void>;
   /** How long each of its events takes to be heard. */
   lag = 0;
   async start(spec: SessionSpec): Promise<HarnessSession> {
     if (this.missing) throw new Error("harness pi is not installed");
     this.specs.push(spec);
+    if (spec.resumeSessionId && this.held > 0) {
+      this.held--;
+      throw new Error(`codex thread/resume failed: thread ${spec.resumeSessionId} already has an active writer`);
+    }
     const home = this.homes;
     if (this.commit) this.wrong.push("a session opened during a commit");
+    if (this.yours) this.wrong.push("a session opened while the person has it");
     this.openings++;
     if (this.opening) await Bun.sleep(this.opening);
     if (this.homes === home) this.openings--;
@@ -207,6 +219,7 @@ class Sess implements HarnessSession {
     this.end("aborted");
   }
   async close() {
+    if (this.a.closing) await this.a.closing;
     this.state = "ended";
     this.wake?.();
   }
@@ -2117,6 +2130,70 @@ describe("words while Ducter commits the task's work on the person's tap (D1159)
     }
   });
 
+  test("two tasks on one working copy: neither's work is committed while the other is at work, and both wait for a commit", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ducter-shared-"));
+    const repo = join(root, "repo");
+    Bun.spawnSync(["sh", "-c", `git init -q -b main ${repo} && cd ${repo} && git -c user.name=a -c user.email=a@b.c commit -q --allow-empty -m x && git worktree add -q ../wt -b ducter/x`]);
+    const place = { kind: "repo", repoPath: repo, worktree: join(root, "wt"), branch: "ducter/x" } as never;
+    const a = new Agent();
+    const ids = ["ta", "tb", "tc"];
+    const r = home({ harness: a, newId: () => ids.shift()!, parkIdleMs: 0, integrate: a.integrate });
+    for (const title of ["First", "Second"]) {
+      await r.openTask({ persona: "p1", title, brief: "b", place });
+      await r.whenStarted(title === "First" ? "ta" : "tb");
+    }
+    const [one, two] = a.live;
+    for (let i = 0; i < 20; i++) one!.end(), two!.end(), await Bun.sleep(3);
+    const named = (title: string) => ({ ok: false, refusal: { code: "copy_working", facts: { title } } });
+    await r.send("tb", "W0", undefined, "user");
+    expect(await r.openPr!("ta", { commit: "t" })).toMatchObject(named("Second"));
+    expect(await r.merge!("ta")).toMatchObject(named("Second"));
+    for (let i = 0; i < 10; i++) two!.end(), await Bun.sleep(3);
+    a.read.length = 0;
+    const p = r.openPr!("ta", { commit: "t" });
+    await waitFor(() => a.commit, "committing");
+    expect(await r.merge!("tb")).toMatchObject(named("First"));
+    expect(await r.merge!("ta")).toMatchObject({ ok: false, refusal: { code: "still_working" } });
+    expect(await r.send("tb", "W1", undefined, "user")).toEqual({ delivered: "queued" });
+    expect(await r.send("ta", "W2", undefined, "user")).toEqual({ delivered: "queued" });
+    const opens = a.specs.length;
+    await r.openTask({ persona: "p1", title: "Third", brief: "b", place });
+    await Bun.sleep(30);
+    expect([a.read, a.specs.length - opens]).toEqual([[], 0]);
+    a.commit!("fails");
+    await p;
+    await waitFor(() => heard(a, "W1").length === 1 && heard(a, "W2").length === 1 && a.specs.length > opens, "said, and the third started");
+    for (let i = 0; i < 20; i++) a.live.forEach((s) => s.end()), await Bun.sleep(3);
+    // D1161: the other one in the person's terminal, who may write there: refused as while it works; and it isn't lent in the middle of this one's commit.
+    const c1 = r.openPr!("ta", { commit: "t" });
+    await waitFor(() => a.commit, "committing again");
+    let theirs = true;
+    core.lent = (id) => theirs && id === "tb";
+    expect(await r.letGo!("tb")).toEqual({ ok: false, why: "turn" });
+    a.commit!("fails");
+    await c1;
+    expect(await r.letGo!("tb")).toEqual({ ok: true });
+    const lentCopy = { ok: false, refusal: { code: "copy_in_terminal", facts: { title: "Second" } } };
+    expect(await r.openPr!("ta", { commit: "t" })).toMatchObject(lentCopy);
+    expect(await r.merge!("ta")).toMatchObject(lentCopy);
+    expect(a.commit).toBeUndefined();
+    theirs = false;
+    r.goOn!("tb");
+    await Bun.sleep(5);
+    // Merged with words for the other one: the copy isn't taken from under it.
+    core.tasks.setState("ta", "done", "warm");
+    const m = r.merge!("ta");
+    await waitFor(() => a.commit, "merging");
+    await r.send("tb", "W3", undefined, "user");
+    a.commit!("succeeds");
+    expect(await m).toMatchObject({ ok: true });
+    await waitFor(() => heard(a, "W3").length === 1, "said");
+    expect([existsSync(join(root, "wt")), core.tasks.get("ta")!.residency]).toEqual([true, "warm"]);
+    expect(a.wrong).toEqual([]);
+    await r.dispose();
+    rmSync(root, { recursive: true, force: true });
+  });
+
   test("a turn of Ducter's own asked for meanwhile waits for it, and goes with the words that waited too", async () => {
     for (const word of [true, false]) {
       const a = new Agent();
@@ -2216,6 +2293,8 @@ function check(a: Agent, accepted: string[], refused: string[], why: string, per
 /** `DUCTER_WORDS_SEEDS=101-200` runs those; a seed that fails prints its Log. */
 const SEEDS = ((s) => (s ? Array.from({ length: (s[1] ?? s[0]!) - s[0]! + 1 }, (_, i) => s[0]! + i) : [
   ...Array.from({ length: 12 }, (_, i) => i + 1),
+  7033, // words given just as a turn ends, on a computer that can't say so: that end isn't their turn's
+  7274, // it can't say what an asking held, then a Stop and a move: they may have had them
   842, // an After message said behind newer words, after a Stop
   1000, // a word quoted in a moved task's record counted as read
   835, // held for after a turn whose process dies with the task done meanwhile
@@ -2232,8 +2311,8 @@ const SEEDS = ((s) => (s ? Array.from({ length: (s[1] ?? s[0]!) - s[0]! + 1 }, (
   2767, // accepted as the home takes its session up again: never asked before (there)
   2032, // a worker that can't say which words it had: the ones beside the first may be there (there, older)
 ]))(process.env.DUCTER_WORDS_SEEDS?.split("-").map(Number));
-for (const [kind, taps] of [["here"], ["there"], ["there, older"], ["here", true], ["there", true], ["there, older", true]] as const)
-  test(`any order of words, deaths, restarts${kind === "here" ? "" : ", link drops"}: nothing lost, doubled or out of order (${kind}${taps ? ", with the person's taps to commit" : ""})`, async () => {
+for (const [kind, taps, lends] of [["here"], ["there"], ["there, older"], ["here", true], ["there", true], ["there, older", true], ["here", true, true], ["there", true, true], ["there, older", true, true]] as const)
+  test(`any order of words, deaths, restarts${kind === "here" ? "" : ", link drops"}: nothing lost, doubled or out of order (${kind}${taps ? ", with the person's taps to commit" : ""}${lends ? ", its session lent and taken back" : ""})`, async () => {
     for (const seed of SEEDS) {
       rmSync(dir, { recursive: true, force: true });
       dir = mkdtempSync(join(tmpdir(), "ducter-words-"));
@@ -2275,8 +2354,52 @@ for (const [kind, taps] of [["here"], ["there"], ["there, older"], ["here", true
       const byItself = new Set<string>();
       const standing = () => owedFrom(core.events as LogEvent[]).stands;
       const unheard = () => accepted.filter((x) => !refused.includes(x) && !letGone().has(x) && !heard(a, x).length);
+      // D1161: lent to the person's terminal and taken back, as core's in-terminal.ts does it.
+      let row: { stopped?: boolean; theirs?: boolean } | undefined;
+      let settling: Promise<void> | undefined;
+      let linkLost = false;
+      core.lent = (id) => !!row && id === ID;
+      const letGo = () =>
+        (settling ??= (async () => {
+          const mine = row;
+          const by = r;
+          if (!mine || mine.theirs) return;
+          if (core.tasks.get(ID)?.residency === "hot" && !mine.stopped) (mine.stopped = true), await by.interrupt(ID, { own: true }).catch(() => {});
+          if (row !== mine || by !== r || !(await by.letGo!(ID).catch(() => ({ ok: false }))).ok || row !== mine || by !== r) return;
+          if (!by.sessionOf!(ID)) return takeBack(); // it moved, and never started there
+          if (a.live.some((s) => s.state === "live") || a.openings) {
+            // Core looks there too, and waits: one its computer kept past a lost link is closed as nobody's (D778).
+            if (w && linkLost) return w.orphans();
+            a.wrong.push("the person has it, and a session of Ducter's is open");
+          }
+          mine.theirs = a.yours = true;
+          if (a.commit) a.wrong.push("the person has it during a commit");
+        })().finally(() => (settling = undefined)));
+      const takeBack = () => {
+        log.push(row?.theirs ? "back" : "not now");
+        row = undefined;
+        a.yours = false;
+        budget += 2;
+        r.goOn!(ID);
+      };
       /** Nothing more is asked and its turns end: what is true then of its card and of every word. */
       const settles = async () => {
+        if (row) {
+          // Lent: it gets there, every word waits, and nothing is said or opened.
+          const last = a.live.at(-1);
+          if ((last && last.state === "mute") || !up || a.dies || a.stillborn) return;
+          a.hang = a.loses = a.unreachable = false;
+          for (const t0 = Date.now(); row && !row.theirs && Date.now() - t0 < 4000; await Bun.sleep(5)) a.commit?.("succeeds"), a.live.at(-1)?.end(), await Promise.race([letGo(), Bun.sleep(50)]);
+          if (!row) return;
+          const [reads, opens] = [a.read.length, a.specs.length];
+          await Bun.sleep(10);
+          const c = core.tasks.get(ID)!;
+          const { owed, unread } = owedFrom(core.events as LogEvent[]);
+          const seen = [...owed, ...unread, ...(c.held ?? [])].map((x) => x.text);
+          const why = `${kind} seed ${seed}: ${log.join(", ")}`;
+          expect({ why, theirs: !!row.theirs, working: c.attention === "working", unseen: unheard().filter((x) => !seen.includes(x)), reads: a.read.length, opens: a.specs.length }).toEqual({ why, theirs: true, working: false, unseen: [], reads, opens });
+          return;
+        }
         a.commit?.("succeeds");
         const last = a.live.at(-1);
         if (!last || last.state === "mute" || !up || a.dies || a.stillborn) return; // gone with its stream still open: nothing says so until the next words
@@ -2308,6 +2431,7 @@ for (const [kind, taps] of [["here"], ["there"], ["there, older"], ["here", true
         throw err;
       };
       const chance = dice(seed + 9973);
+      const lending = dice(seed + 19937);
       const tapped = new Set<Promise<unknown>>();
       for (let i = 0; i < 24; i++) {
         // D1159: the person taps Merge / Open draft PR, and some steps later it is over.
@@ -2321,6 +2445,11 @@ for (const [kind, taps] of [["here"], ["there"], ["there, older"], ["here", true
             if (w) await Bun.sleep(1);
             log.push(a.commit ? "tap: committing" : "tap");
           }
+        }
+        if (lends && (row || r.sessionOf!(ID)) && lending(5) === 0) {
+          if (!row) log.push("lent"), deaths++, (row = {});
+          else if (lending(2)) takeBack();
+          if (row) await Promise.race([letGo(), Bun.sleep(lending(4))]);
         }
         const op = roll(24);
         if (!a.live.length && (op === 6 || op === 7 || op === 8 || op === 9 || op === 11 || op === 18)) continue; // it hasn't opened
@@ -2348,7 +2477,7 @@ for (const [kind, taps] of [["here"], ["there"], ["there, older"], ["here", true
           // Its link goes; or its process does: its stream ends and says nothing of why, or doesn't even end.
           const how = w ? "drop" : roll(2) ? "ends unsaid" : "vanish";
           log.push(how);
-          if (w) w.drop(), (up = false);
+          if (w) w.drop(), (up = false), (linkLost = true);
           else deaths++, how === "vanish" ? a.last.vanish() : await a.last.close();
         }
         else if (op === 10) log.push("rise"), w?.rise(), (up = true);
@@ -2392,7 +2521,7 @@ for (const [kind, taps] of [["here"], ["there"], ["there, older"], ["here", true
         } else if (op === 22) {
           // A Stop, and nothing after it: whatever it held isn't said.
           const s = a.live.at(-1);
-          if (!up || s?.state === "mute" || a.dies || a.stillborn || a.unreachable || core.tasks.get(ID)?.attention === "failed") continue;
+          if (row || !up || s?.state === "mute" || a.dies || a.stillborn || a.unreachable || core.tasks.get(ID)?.attention === "failed") continue;
           log.push("Stop, and nothing more"), deaths++;
           const before = new Set(accepted);
           if (!(await r.interrupt(ID).then(() => true, () => false))) continue;
@@ -2410,6 +2539,9 @@ for (const [kind, taps] of [["here"], ["there"], ["there, older"], ["here", true
           }
         } else {
           log.push("restart");
+          if (row) row.stopped = false; // the new home asks it to stop again
+          settling = undefined;
+          linkLost = true;
           tapped.clear();
           if (!w) deaths++;
           pending.length = 0; // whoever asked the old home hears nothing more
@@ -2429,6 +2561,7 @@ for (const [kind, taps] of [["here"], ["there"], ["there, older"], ["here", true
       w?.rise();
       up = true;
       a.commit?.("fails");
+      if (row) takeBack();
       a.hang = a.loses = a.unreachable = false;
       a.dies = a.stillborn = 0;
       persons.add(`<W${seed}.last>`);
@@ -2470,4 +2603,448 @@ test("the note that it may have had them is said only when it may: never after a
   expect(owedFrom([accepted]).owed[0]!.maybe).toBe(true);
   expect(owedFrom([accepted, e(2, { unsent: [1] })]).owed[0]!.maybe).toBe(false);
   expect(owedFrom([accepted, e(2, { unsent: [1] }), e(3, { open: { ms: 1 } })]).owed[0]!.maybe).toBe(true);
+});
+
+// ---------- D1161 (design/hand-to-ducter.md, "The other way"): two writers on one session, never ----------
+
+describe("a task's session lent to the person's terminal", () => {
+  let on = false;
+  const lend = () => {
+    on = true;
+    core.lent = (id) => on && id === ID;
+  };
+  /** It is back: what waited is said. */
+  const back = (r: ReturnType<typeof createRunner>) => ((on = false), r.goOn!(ID));
+  beforeEach(() => void (on = false));
+  const until = async (ok: () => Promise<boolean>, what: string) => {
+    for (let i = 0; !(await ok()); i++) {
+      if (i > 400) throw new Error(`never: ${what}`);
+      await Bun.sleep(5);
+    }
+  };
+  /** At rest, let go of, the person has it. */
+  async function lentOne(a: Agent, o: object = {}) {
+    const r = await open(a, o);
+    await rest(a);
+    lend();
+    expect(await r.letGo!(ID)).toEqual({ ok: true });
+    expect(a.last.state).toBe("ended");
+    expect(core.tasks.get(ID)?.residency).toBe("parked");
+    return r;
+  }
+
+  test("let go of only once nothing of it runs: not in a turn, not with background work, not while it opens", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    lend();
+    expect(await r.letGo!(ID)).toEqual({ ok: false, why: "turn" });
+    a.last.emit({ role: "system", raw: { kind: "background", background: { id: "b1", act: "started", what: "bun dev" } } });
+    await Bun.sleep(5);
+    await rest(a);
+    expect(await r.letGo!(ID)).toEqual({ ok: false, why: "background" });
+    expect(a.last.state).toBe("live");
+    a.last.emit({ role: "system", raw: { kind: "background", background: { id: "b1", act: "ended" } } });
+    await until(async () => (await r.letGo!(ID)).ok, "its job ended");
+    expect(a.live.filter((s) => s.state === "live")).toHaveLength(0);
+    // Every session opened is one the task had: nothing was woken for the job that ended.
+    expect(a.specs).toHaveLength(1);
+    back(r);
+    await waitFor(() => a.live.length === 2 && a.last.turn, "what ended is said when it is back");
+    await r.dispose();
+  });
+
+  test("a start under way as it is asked for: waited for, closed, and never one after", async () => {
+    const a = new Agent();
+    const r = await lentOne(a);
+    back(r);
+    a.opening = 30;
+    const w = r.send(ID, "W1", undefined, "user");
+    await waitFor(() => a.specs.length === 2, "opening");
+    lend();
+    expect(await r.letGo!(ID)).toEqual({ ok: false, why: "turn" });
+    await w;
+    expect(a.read.filter((x) => x.includes("W1"))).toEqual([]); // no turn began in it
+    await until(async () => (await r.letGo!(ID)).ok, "closed");
+    expect(a.live.every((s) => s.state === "ended")).toBe(true);
+    back(r);
+    await waitFor(() => heard(a, "W1").length === 1, "said when it is back");
+    expect(a.specs.at(-1)!.resumeSessionId).toBe("native-1");
+    await r.dispose();
+  });
+
+  test("words from anyone wait in the task's own list, through a restart, and are said once, in order", async () => {
+    const a = new Agent();
+    let r = await lentOne(a);
+    for (const [w, from] of [["W1", "user"], ["W2", "ducter"], ["W3", "partner"]] as const) expect(await r.send(ID, w, undefined, from)).toEqual({ delivered: "queued" });
+    expect(await r.send(ID, "/compact", undefined, "user")).toEqual({ delivered: "queued" });
+    expect(r.waiting!(ID)).toBe(4);
+    r = await restart(r, a);
+    await Bun.sleep(30);
+    expect(a.specs).toHaveLength(1);
+    expect(r.waiting!(ID)).toBe(4);
+    back(r);
+    for (let i = 0; i < 6; i++) await Bun.sleep(10), a.last.end();
+    const all = a.read.join("\n");
+    expect(["W1", "W2", "W3"].map((w) => all.split(w).length - 1)).toEqual([1, 1, 1]);
+    expect(all.indexOf("W1") < all.indexOf("W2") && all.indexOf("W2") < all.indexOf("W3")).toBe(true);
+    expect(a.specs[1]!.resumeSessionId).toBe("native-1");
+    await r.dispose();
+  });
+
+  test("the words its stop held go when it is back; ones the person's own Stop held before it don't", async () => {
+    for (const own of [true, false]) {
+      core = fake(dir);
+      const a = new Agent();
+      a.drops = true;
+      const r = await open(a);
+      await r.send(ID, "W1", undefined, "ducter"); // into the turn, unread
+      if (!own) await r.interrupt(ID);
+      lend();
+      if (own) await r.interrupt(ID, { own: true });
+      await until(async () => (await r.letGo!(ID)).ok, "closed");
+      back(r);
+      await Bun.sleep(30);
+      expect(heard(a, "W1")).toHaveLength(own ? 1 : 0);
+      await r.dispose();
+      on = false;
+    }
+  });
+
+  test("its process dies on its way out, in a turn: not resumed; the next words hear it was cut off", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    lend();
+    a.last.exit(KILLED);
+    await until(async () => (await r.letGo!(ID)).ok, "over");
+    await Bun.sleep(30);
+    expect(a.specs).toHaveLength(1);
+    expect(core.tasks.get(ID)).toMatchObject({ attention: "blocked", residency: "parked" });
+    back(r);
+    await r.send(ID, "W1", undefined, "user");
+    expect(heard(a, "W1")[0]).toContain("Your process ended in the middle of the work");
+    await r.dispose();
+  });
+
+  test("a turn that ends with no report as it is let go: not asked for one", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    lend();
+    a.last.end();
+    await until(async () => (await r.letGo!(ID)).ok, "closed");
+    expect(a.read).toHaveLength(1);
+    back(r);
+    await Bun.sleep(20);
+    expect(a.specs).toHaveLength(1); // nothing waited, so nothing starts
+    await r.dispose();
+  });
+
+  test("another model, agent, account or computer, a retry, a merge, a pull request: refused, and nothing opens or closes", async () => {
+    const a = new Agent();
+    const r = await lentOne(a);
+    core.places = places();
+    for (const x of [
+      () => r.switchBody!(ID, "codex"),
+      () => r.switchBody!(ID, "claude-code", "haiku"),
+      () => r.switchAccount!(ID, 2),
+      () => r.moveTask!(ID, { device: "w1", name: "vps" }),
+    ])
+      expect(await x()).toMatchObject({ ok: false, message: expect.stringContaining("their own terminal") });
+    // D1159's shape: the person's client says it in their words.
+    for (const x of [() => r.merge!(ID), () => r.openPr!(ID), () => r.openPr!(ID, { commit: "t" }), () => r.pushBranch!(ID)]) expect(await x()).toMatchObject({ ok: false, refusal: { code: "in_terminal" } });
+    expect(await r.restartAt!(ID, { kind: "none" })).toMatchObject({ ok: false });
+    await expect(r.reopen!(ID)).rejects.toThrow("their own terminal");
+    // The person's own /model is kept for its next start.
+    await r.send(ID, "/model haiku", undefined, "user");
+    await Bun.sleep(20);
+    expect(a.specs).toHaveLength(1);
+    await r.dispose();
+  });
+
+  test("asked for as a session is about to open: its process never starts, and what it was for waits", async () => {
+    const a = new Agent();
+    const r = await open(a, { parkIdleMs: 15 });
+    let end!: () => void;
+    a.closing = new Promise<void>((x) => (end = x));
+    await rest(a);
+    await waitFor(() => core.tasks.get(ID)?.residency === "parked", "parked");
+    const said = r.send(ID, "W1", undefined, "user"); // past every look but the last: it waits for the one before to close
+    await Bun.sleep(20);
+    lend();
+    end();
+    expect(await said).toEqual({ delivered: "queued" });
+    await until(async () => (await r.letGo!(ID)).ok, "theirs");
+    expect(a.specs).toHaveLength(1);
+    back(r);
+    await waitFor(() => heard(a, "W1").length === 1, "said when it is back");
+    await r.dispose();
+  });
+
+  test("a commit, a merge or a push of its work under way: not theirs until it is over", async () => {
+    for (const tap of ["merge", "draft PR", "its own PR"]) {
+      core = fake(dir);
+      const a = new Agent();
+      const r = await open(a, { integrate: a.integrate });
+      await rest(a);
+      const p = tap === "merge" ? r.merge!(ID) : r.openPr!(ID, tap === "draft PR" ? { commit: "t" } : {});
+      await waitFor(() => !!a.commit, "it runs");
+      lend();
+      expect([tap, await r.letGo!(ID)]).toEqual([tap, { ok: false, why: "turn" }]);
+      expect(a.last.state).toBe("live");
+      a.commit!("fails");
+      await p;
+      await until(async () => (await r.letGo!(ID)).ok, "theirs");
+      await r.dispose();
+      on = false;
+    }
+  });
+
+  test("taken back as its session still closes: no commit begins until that is over", async () => {
+    const a = new Agent();
+    const r = await open(a, { integrate: a.integrate });
+    await rest(a);
+    let end!: () => void;
+    a.closing = new Promise<void>((x) => (end = x));
+    lend();
+    const went = r.letGo!(ID);
+    await Bun.sleep(5);
+    back(r);
+    await Bun.sleep(5);
+    expect(await r.openPr!(ID, { commit: "t" })).toMatchObject({ ok: false, refusal: { code: "still_working" } });
+    expect(a.commit).toBeUndefined();
+    end();
+    await went;
+    const p = r.openPr!(ID, { commit: "t" });
+    await waitFor(() => !!a.commit, "it runs now");
+    a.commit!("succeeds");
+    expect(await p).toMatchObject({ ok: true });
+    await r.dispose();
+  });
+
+  test("cancelled and undone while they have it: still theirs", async () => {
+    const a = new Agent();
+    const r = await lentOne(a);
+    await r.drop(ID);
+    await r.undrop!(ID);
+    await r.send(ID, "W1", undefined, "user");
+    await Bun.sleep(20);
+    expect(a.specs).toHaveLength(1);
+    back(r);
+    await waitFor(() => heard(a, "W1").length === 1, "said");
+    await r.dispose();
+  });
+
+  test("a home that restarts with it at work, or already theirs: nothing is resumed", async () => {
+    for (const theirs of [false, true]) {
+      core = fake(dir);
+      const a = new Agent();
+      let r = await open(a);
+      if (theirs) await rest(a);
+      lend();
+      if (theirs) await r.letGo!(ID);
+      r = await restart(r, a);
+      await Bun.sleep(30);
+      expect(await r.letGo!(ID)).toEqual({ ok: true });
+      expect(a.specs).toHaveLength(1);
+      expect(core.tasks.get(ID)).toMatchObject({ residency: "parked" });
+      await r.dispose();
+      on = false;
+    }
+  });
+
+  test("on another computer: closed there first, words wait through its link going and coming back", async () => {
+    const a = new Agent();
+    const w = await there(a);
+    await rest(a);
+    lend();
+    expect(await w.runner().letGo!(ID)).toEqual({ ok: true });
+    expect(a.last.state).toBe("ended");
+    w.drop();
+    await w.runner().send(ID, "W1", undefined, "user");
+    await Bun.sleep(40);
+    w.rise();
+    await Bun.sleep(30);
+    await w.restart();
+    await Bun.sleep(30);
+    expect(a.specs).toHaveLength(1);
+    back(w.runner());
+    await waitFor(() => heard(a, "W1").length === 1, "said when it is back");
+    expect(a.specs.map((s) => s.resumeSessionId)).toEqual([undefined, "native-1"]);
+    await w.close();
+  });
+
+  test("on another computer that is away, at work or not: not theirs until it says the session closed", async () => {
+    for (const busy of [true, false]) {
+      core = fake(dir);
+      const a = new Agent();
+      const w = await there(a);
+      if (!busy) await rest(a);
+      lend();
+      w.drop();
+      await Bun.sleep(40); // past its grace
+      expect(await w.runner().letGo!(ID)).toEqual({ ok: false, why: "away" });
+      w.rise();
+      await Bun.sleep(20);
+      if (busy) await w.runner().interrupt(ID, { own: true });
+      await until(async () => (await w.runner().letGo!(ID)).ok, "closed there");
+      expect(a.live.map((s) => s.state)).toEqual(["ended"]);
+      await w.close();
+      on = false;
+    }
+  });
+
+  test("its close was never answered: not theirs, after a restart of the home either, until it is closed there", async () => {
+    for (const restarts of [false, true]) {
+      core = fake(dir);
+      const a = new Agent();
+      const w = await there(a);
+      await rest(a);
+      lend();
+      const s = a.last;
+      const link = core.workers!.link;
+      let lost = true;
+      core.workers!.link = (d) => {
+        const l = link(d) as WorkerLink;
+        return l && (Object.assign(Object.create(l), { call: (op: string, ...x: unknown[]) => (op === "close" && lost ? Promise.reject(new DeviceOfflineError("vps")) : (l.call as (...y: unknown[]) => unknown)(op, ...x)) }) as WorkerLink);
+      };
+      // The task's own link was read as it opened: a home that restarts reads this one.
+      await w.restart();
+      await waitFor(() => core.tasks.get(ID)?.residency === "warm", "taken up");
+      const why = async () => ((x) => (x.ok ? "closed" : x.why))(await w.runner().letGo!(ID));
+      await until(async () => (await why()) === "away", "asked to close");
+      expect(await why()).toBe("away");
+      expect(s.state).toBe("live");
+      if (restarts) await w.restart(), await Bun.sleep(20);
+      lost = false;
+      await until(async () => (await w.runner().letGo!(ID)).ok, "closed there");
+      expect(s.state).toBe("ended");
+      expect(a.live).toHaveLength(1);
+      await w.close();
+      on = false;
+    }
+  });
+
+  test("a home that restarts as its computer works on: taken up only to be closed there", async () => {
+    const a = new Agent();
+    const w = await there(a);
+    await waitFor(() => a.last.turn, "at work");
+    lend();
+    await w.restart();
+    await Bun.sleep(30);
+    expect(await w.runner().letGo!(ID)).toEqual({ ok: false, why: "turn" });
+    await w.runner().interrupt(ID, { own: true });
+    await until(async () => (await w.runner().letGo!(ID)).ok, "closed there");
+    expect(a.live.map((s) => s.state)).toEqual(["ended"]);
+    await w.close();
+  });
+
+  test("taken back as that program is still letting go: the same session, never a new one beside it", async () => {
+    const a = new Agent();
+    const r = await lentOne(a, { heldWaitMs: 1 });
+    const mine = a.last.id;
+    await r.send(ID, "W1", undefined, "user");
+    a.held = 2;
+    back(r);
+    await waitFor(() => heard(a, "W1").length === 1, "said in it");
+    expect(a.last.id).toBe(mine);
+    await rest(a);
+    // Someone keeps it open: it fails, says so, and the session is still the one to go on in.
+    lend();
+    await until(async () => (await r.letGo!(ID)).ok, "let go of again");
+    on = false;
+    a.held = 99;
+    const opened = a.live.length;
+    await r.send(ID, "W2", undefined, "user").catch(() => {});
+    await waitFor(() => core.tasks.get(ID)?.attention === "failed", "said it can't");
+    expect(a.live).toHaveLength(opened);
+    expect(a.specs.slice(1).every((s) => s.resumeSessionId === mine)).toBe(true);
+    a.held = 0;
+    await r.send(ID, "W3", undefined, "user");
+    await waitFor(() => heard(a, "W3").length === 1, "goes on");
+    expect(a.last.id).toBe(mine);
+    await r.dispose();
+  });
+
+  test("no session opens beside the one before it, however long that takes to close: not now, or a word as it parks", async () => {
+    for (const how of ["not now", "parked"]) {
+      core = fake(dir);
+      const a = new Agent();
+      const r = await open(a, { heldWaitMs: 1, ...(how === "parked" ? { parkIdleMs: 15 } : {}) });
+      const s = a.last;
+      let end!: () => void;
+      a.closing = new Promise<void>((x) => (end = x));
+      await rest(a);
+      let went: Promise<unknown> | undefined;
+      if (how === "parked") await waitFor(() => core.tasks.get(ID)?.residency === "parked", "parked");
+      else lend(), (went = r.letGo!(ID)), await Bun.sleep(5);
+      const said = r.send(ID, "W1", undefined, "user");
+      if (went) await said, back(r);
+      await Bun.sleep(60); // far past every try at a held session
+      expect([how, a.specs.length, s.state]).toEqual([how, 1, "live"]);
+      end();
+      await Promise.all([went, said]);
+      await waitFor(() => heard(a, "W1").length === 1, "said");
+      expect([a.specs.length, s.state, core.tasks.get(ID)?.attention]).toEqual([2, "ended", "working"]);
+      await r.dispose();
+    }
+  });
+
+  test("a close that takes longer than a start waits: nothing new opens, no failed card, and it goes on when it has closed", async () => {
+    for (const how of ["words", "work"]) {
+      core = fake(dir);
+      const a = new Agent();
+      const r = await open(a, { closeWaitMs: 100, parkIdleMs: 15 });
+      let end!: () => void;
+      a.closing = new Promise<void>((x) => (end = x));
+      const s = a.last;
+      let said: Promise<unknown> | undefined;
+      if (how === "words") {
+        await rest(a);
+        await waitFor(() => core.tasks.get(ID)?.residency === "parked", "parked");
+        said = r.send(ID, "W1", undefined, "user");
+      } else said = r.switchBody!(ID, "codex"); // at work: it is to go on with the other one
+      await Bun.sleep(150); // past one wait, and within where a second one would be
+      expect([how, a.specs.length, core.tasks.get(ID)?.attention === "failed", s.state]).toEqual([how, 1, false, "live"]);
+      end();
+      await said;
+      await waitFor(() => a.specs.length === 2, "opened");
+      if (how === "words") {
+        await waitFor(() => heard(a, "W1").length === 1, "said");
+        expect(a.specs[1]!.resumeSessionId).toBe(s.id); // the same one, never a new one from its record
+      }
+      await waitFor(() => core.tasks.get(ID)?.attention === "working", "at work");
+      await r.dispose();
+    }
+  });
+
+  test("a session of this computer nobody can say has ended: a failed start, and Try again asks once more", async () => {
+    const a = new Agent();
+    const r = await open(a, { parkIdleMs: 15 });
+    const s = a.last as { shut?: () => Promise<boolean> };
+    s.shut = async () => false;
+    await rest(a);
+    await waitFor(() => core.tasks.get(ID)?.residency === "parked", "parked");
+    await Bun.sleep(5);
+    await r.send(ID, "W1", undefined, "user").catch(() => {});
+    await waitFor(() => core.tasks.get(ID)?.attention === "failed", "failed");
+    expect([core.tasks.get(ID)?.residency, core.tasks.get(ID)?.cant?.resume, a.specs.length]).toEqual(["parked", true, 1]);
+    s.shut = async () => true;
+    await r.reopen!(ID);
+    await waitFor(() => heard(a, "W1").length === 1, "said");
+    expect(a.specs.map((x) => x.resumeSessionId)).toEqual([undefined, a.live[0]!.id]);
+    await r.dispose();
+  });
+
+  test("the session it is on is what the runner has: none until it began, and never the Log's older one", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await rest(a);
+    const mine = a.last.id;
+    expect(r.sessionOf!(ID)).toEqual({ harness: "claude-code", id: mine, cwd: a.specs[0]!.cwd!, device: "local" });
+    expect(r.taskOfSession!(mine)).toBe(ID);
+    await r.switchBody!(ID, "codex");
+    expect(r.sessionOf!(ID)?.id).not.toBe(mine);
+    expect(r.taskOfSession!(mine)).toBe(ID);
+    expect(r.sessionOf!("nobody")).toBeUndefined();
+    await r.dispose();
+  });
 });

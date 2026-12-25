@@ -17,7 +17,7 @@ import { TaskInfo } from "./task-info.tsx";
 import { benchable, benchShown, BenchToggle, dataOf, openBenchAt } from "./workbench.tsx";
 import { walkOrder } from "./onhand.tsx";
 import { shortTitle } from "./transcript.tsx";
-import { cutAtWord } from "@ducter/protocol";
+import { cutAtWord, isLent } from "@ducter/protocol";
 
 const t = (k: string, ...a: unknown[]) => A.L.t(k, ...a);
 

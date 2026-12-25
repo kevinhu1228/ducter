@@ -247,8 +247,9 @@ Kept (D285): rename, star, tags, picture; D360 groups. Not added:
   shows what is alive; reopened with the first request to keep a finished task on hand.
 - **Compare two:** the preview of each, one after the other, plus the workbench's changes
   (D214). A side-by-side diff of two tasks' branches is in `todo.md`.
-- **Open its terminal:** the workbench's Open in the editor (D198) and Copy path cover it; a
-  server-owned terminal stays in `todo.md` (D214).
+- **Open its terminal:** the person carries the task's own session on in their own terminal and
+  hands it back (D1161, `hand-to-ducter.md` "The other way"); a server-owned terminal stays in
+  `todo.md` (D214).
 
 ## Edge cases
 

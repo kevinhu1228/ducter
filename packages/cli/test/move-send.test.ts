@@ -131,6 +131,22 @@ describe("ducter move --receive --listen and --to", () => {
     await expect(fetch(`${l.address}/move/hello`, { method: "POST", body: "{}" })).rejects.toBeDefined();
   });
 
+  test("a task in the person's terminal: nothing is sent, and this home goes on", async () => {
+    const said: string[] = [];
+    const { host, isFrozen } = fakeHost();
+    const go = () => cmdMove({ ...baseCtx(oldDir), to: "http://127.0.0.1:9", code: "ABCD-EFGH", host, print: (s: string) => said.push(s) } as never);
+    // Said by the home itself, which holds nothing still for it.
+    const freeze = host.freeze;
+    host.freeze = async () => ({ frozen: false, running: [], lent: [{ taskId: "t1", title: "Fix the CI" }] });
+    expect(await go()).toBe(1);
+    expect(said.join("\n")).toContain("Fix the CI");
+    // By an older one, from its file: let go of again.
+    host.freeze = freeze;
+    writeFileSync(join(oldDir, "in-terminal.json"), JSON.stringify({ version: 1, tasks: { t9: { state: "yours" } } }));
+    expect(await go()).toBe(1);
+    expect(isFrozen()).toBe(false);
+  });
+
   test("a wrong code is refused and writes nothing", async () => {
     const target = join(home, "wrong", ".ducter");
     const l = await startListener(target);

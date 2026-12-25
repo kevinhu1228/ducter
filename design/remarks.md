@@ -228,7 +228,7 @@ question (not claimed answered); a quote from a code block; zh and en.
 - **A task's transcript vs the conversation.** A quote goes to the composer of the page it was made
   on. In the partner's conversation it goes to the partner. In an opened task (phase 2) it goes to
   that task's composer and reaches the task fenced the same way (`task_send.quotes`, beside D706's
-  `points`). Carrying a quote from a task's page into the partner's conversation waits.
+  `points`); D1160 built that path for lines of code, below, not yet for the transcript's words. Carrying a quote from a task's page into the partner's conversation waits.
 - **A message that changed after it was quoted.** A living message moves on, an asks card's lines
   change, a question is answered elsewhere (D481). The quote keeps what the person saw; the home
   sets `found: false` when it no longer reads that way, the fence says "it reads differently now",
@@ -347,3 +347,33 @@ of `Send.Quotes` and `UserMsg.Quotes`, the sent bubble's chips.
 - Not editing or marking the partner's message: the source never changes.
 - Not a rich-text editor: the words stay plain text; quotes are chips beside them (D519, D534).
 - Not a second reply: D236's reply, swipe and pebble are unchanged.
+
+## Lines of code (D1160)
+
+**Who:** the heavy developer reading what a task changed, who sees the wrong line and today has to
+leave it, describe where it was, and hope. After: they say it at the line and go on reading; the
+task gets all of it at once. The consumer never needs it, and sees only a + under the mouse. It
+starts with that +: nothing to turn on.
+
+- **Picking.** Changes and, on the web, a file's own view. Mouse: the line's number or its +; drag
+  for a range. Keyboard: arrows move, Return quotes the line, ⇧ grows it, Esc lets go. Phone: a tap
+  on a line, then another line to stretch it. A range stays on one side: the old lines or the new.
+- **The note** opens under the lines; the chip in the task's composer holds the file, the lines and
+  the note. Pressing the chip goes back to the lines. Up to 8 together, over any files.
+- **Anchored on the code, not the number.** While the task works, each quote is placed again
+  (`placeLines`): the same text at the same place, or moved to the one other place it now stands,
+  whose numbers it takes; otherwise it is **changed**, keeps the numbers and code the person saw,
+  and says so on the chip and in the fence. The line before and the line after go with it. Text
+  that stands once needs one of them still there (more than a brace); text that stands twice needs both, to
+  be told from its twin. Where they can't tell, it counts as changed, never a guess.
+- **The home decides at send.** It reads the file again where the task runs, so a client that was
+  behind can't point the agent at the wrong line.
+- **One frame, one fence.** `task_send.quotes` → `<ducter-refs>` with the file, side, lines, code
+  (cut at a cap, said so) and note. Words held for later keep their quotes, and a message sent after
+  one whose lines are still being read waits for it.
+- **Nothing in the code closes the fence.** Characters nobody sees go first, then the tag is defused, in
+  that order (`fenceSafe`), for quoted lines, notes, references and a skill's text alike.
+- **A home too old for it** is said, and the quotes stay in the composer.
+
+Not here: lines of a file's own view on the Mac; lines in the partner's conversation; a quote of
+the words in a task's transcript.

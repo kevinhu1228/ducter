@@ -13,7 +13,7 @@ import { onDidFrame, openDid } from "./did.tsx";
 import { onUsageFrame } from "./usage-week.tsx";
 import { say } from "./set-grid.tsx";
 import type { AgentModels, AgentReason, MemPluginReason, BrainNow, BrainOption, Brain, BridgeView, HarnessId, Candidate, ModelChoice, ClientFrame, Place, PlaceChoice, ConnectionReason, ConnectionView, DeviceHarness, DeviceView, DucterFolderView, GhInstallPlan, GitLoginState, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemView, OoDetect, Reach, KindDefault, RuleView, ServerFrame, StandingView, ConnNever, Settings, StandInKindView, StandInPrepared, SettingsPatch, UpdateAllView, UpdateReason } from "@ducter/protocol";
-import { APP_POINTS_MAX, MEDIA_LIMITS, QUOTES_MAX, TUWA_MCP, WATCH_LIVE, liveRefs, type MediaRef, type FileOpenError, type QuoteWant } from "@ducter/protocol";
+import { APP_POINTS_MAX, MEDIA_LIMITS, QUOTES_MAX, TUWA_MCP, WATCH_LIVE, liveRefs, type MediaRef, type FileOpenError, type LineNear, type LinePlace, linePart, type QuoteLines, type QuoteWant } from "@ducter/protocol";
 import { PINS_MAX, type PinView } from "@ducter/protocol/src/pins.ts";
 import { keepLocal, noteFlights, prepare, tooBigWords, upload, type Pic, type ViewerState } from "./media-up.ts";
 import { picturesIn } from "./media-keys.ts";
@@ -42,7 +42,7 @@ import { canFillNow, currentSplit, wideNow } from "./fold.ts";
 import { kindOf, navMove, swapIn } from "./nav.ts";
 import { forgetGlance, keepEvents, loadGlance, saveGlance, type Glance } from "./glance.ts";
 import { gotKeys } from "./media-fresh.ts";
-import { forgetCompose, keepCompose, keepDraft, keepTaskDrafts, readCompose, readDraft, readTaskDrafts, withoutGone } from "./follow.ts";
+import { forgetCompose, keepCompose, keepDraft, keepLineQuotes, type LineDraft, readLineQuotes, keepTaskDrafts, readCompose, readDraft, readTaskDrafts, withoutGone } from "./follow.ts";
 import type { AccountUsage, FormValues, LogEvent, PartnerAsk, ReplyWant } from "@ducter/protocol";
 import { switchPlace } from "./conv-place.ts";
 import { customFigureRules } from "./custom-figures.ts";
@@ -670,6 +670,9 @@ class AppState {
   /** D706 (#294, Phase 2): the pins pointed at in a task's preview, in the order they dropped, in
    *  that task's composer until the send (then they ride with it; the home cleans them). */
   previewPoints = new Map<string, import("@ducter/protocol").AppPoint[]>();
+  /** D1160: the lines quoted in each task's composer, not sent yet; and the one whose note is open. */
+  lineQuotes = new Map<string, LineDraft[]>(readLineQuotes());
+  lineNote?: string;
   /** D534: the home's answers to the composers' @ and / lists (mentions.ts sets this; no import cycle). */
   mentionFrame?: (f: Extract<ServerFrame, { t: "mention_list" } | { t: "slash_list" }>) => void;
   /** #378: the quotes and the reply this partner's composer held when the page last closed. */
@@ -1376,6 +1379,13 @@ class AppState {
     if (f.t === "conv_find_result" && f.id?.startsWith("k")) return void this.palette?.frame(f);
     if (f.t === "conv_find_result" && f.id?.startsWith("cf")) return void this.convFind?.frame(f);
     if (f.t === "made_result") return onMadeFrame(f);
+    if (f.t === "task_terminal") {
+      if (f.ok) return;
+      const card = this.S.tasks.get(f.taskId)?.card;
+      if (card?.terminal?.state === "closing") delete card.terminal; // it was never theirs
+      this.toast(this.L.t(`term.why.${f.why ?? "failed"}`));
+      return void this.changed();
+    }
     if (f.t === "past_result" || f.t === "past_marked" || f.t === "ongoing_result" || f.t === "outside_adopted" || f.t === "outside_hidden") return onPastFrame(f);
     if (f.t === "keep_result") return this.onKeepFrame?.(f);
     // D533: an edit's result and the rules read from edited words, for the Keep's page.
@@ -1481,6 +1491,7 @@ class AppState {
       this.memBusy = undefined; // D652: the socket that was waiting for Mem is gone; a fresh page asks again
       // D532: the home answered this device: pin its key if pairing didn't, and end an old home's run of 401s.
       if (f.fp) pinFp(f.fp);
+      this.homeCan = f.can ?? [];
       heard(this.linkMemo);
       this.onLinkHeard?.();
       if (typeof f.version === "string" && f.version !== DUCTER_VERSION) this.staleFor = f.version;
@@ -4477,7 +4488,7 @@ class AppState {
       this.outbox.put({ kind: "send", device, persona, clientId: frame.clientId, text: frame.text, ...(frame.media?.length ? { media: frame.media } : {}), ...(frame.reply ? { reply: frame.reply } : {}), ...(quote ? { quote: { from: quote.from, quote: quote.quote, seq: quote.seq } } : {}), ...(frame.refs?.length ? { refs: frame.refs } : {}), ...(frame.corrects ? { corrects: frame.corrects } : {}), ...(frame.quotes?.length ? { quotes: frame.quotes } : {}), at: Date.now() });
       this.send(frame);
       return;
-    } else if (f.clientId) this.outbox.put({ kind: "task_send", device, taskId: f.taskId, clientId: f.clientId, text: f.text, ...(f.media?.length ? { media: f.media } : {}), ...(f.mode ? { mode: f.mode } : {}), ...(f.refs?.length ? { refs: f.refs } : {}), ...(f.points?.length ? { points: f.points } : {}), at: Date.now() });
+    } else if (f.clientId) this.outbox.put({ kind: "task_send", device, taskId: f.taskId, clientId: f.clientId, text: f.text, ...(f.media?.length ? { media: f.media } : {}), ...(f.mode ? { mode: f.mode } : {}), ...(f.refs?.length ? { refs: f.refs } : {}), ...(f.points?.length ? { points: f.points } : {}), ...(f.quotes?.length ? { quotes: f.quotes } : {}), at: Date.now() });
     this.send(f);
   }
 
@@ -4597,6 +4608,8 @@ class AppState {
         if (i.media?.length) sd.media = i.media;
         if (i.mode) sd.mode = i.mode;
         if (i.refs?.length) sd.refs = i.refs;
+        if (i.points?.length) sd.points = i.points;
+        if (i.quotes?.length) sd.quotes = i.quotes;
       } else if (i.kind === "decide") {
         const d = this.S.decisions.get(i.decisionId);
         if (d && !d.resolved && !d.pending) d.pending = i.option;
@@ -4823,13 +4836,70 @@ class AppState {
     this.changed();
   }
 
+  // ---------- D1160: 引用 / Quote, lines of a task's files (line-quotes.tsx) ----------
+
+  private setLineQuotes(taskId: string, list: LineDraft[]) {
+    if (list.length) this.lineQuotes.set(taskId, list);
+    else this.lineQuotes.delete(taskId);
+    if (this.lineNote && !list.some((q) => q.id === this.lineNote)) this.lineNote = undefined;
+    // Kept on this device like the words beside them; what looks like a key never is.
+    keepLineQuotes([...this.lineQuotes].map(([t, l]) => [t, l.filter((q) => !looksSecret(q.part) && !looksSecret(q.note ?? ""))]));
+  }
+  /**
+   * Quotes the lines picked, their note open under them. The same lines again open their own note;
+   * `extend` (a drag, Shift, a second tap) with an open quote still without a note grows that one.
+   */
+  quoteLines(taskId: string, lines: QuoteLines, code: string[], extend = false, near?: LineNear) {
+    const list = this.lineQuotes.get(taskId) ?? [];
+    const same = list.find((q) => q.lines.path === lines.path && q.lines.side === lines.side && q.lines.from === lines.from && q.lines.to === lines.to);
+    const open = extend ? list.find((q) => q.id === this.lineNote && !q.note?.trim() && q.lines.path === lines.path) : undefined;
+    if (same) this.lineNote = same.id;
+    else if (open) (open.lines = lines), (open.part = linePart(code)), (open.near = near), delete open.gone, this.setLineQuotes(taskId, list);
+    else if (list.length >= QUOTES_MAX) return this.toast(this.L.t("quote.max"));
+    else {
+      const q: LineDraft = { id: `l${Date.now().toString(36)}${++this.nextClient}`, lines, part: linePart(code), ...(near ? { near } : {}) };
+      this.lineNote = q.id;
+      this.setLineQuotes(taskId, [...list, q]);
+      haptic("light");
+    }
+    this.changed();
+  }
+  noteLines(taskId: string, id: string, note: string) {
+    const q = this.lineQuotes.get(taskId)?.find((x) => x.id === id);
+    if (q) (q.note = note), this.setLineQuotes(taskId, this.lineQuotes.get(taskId)!), this.changed();
+  }
+  removeLines(taskId: string, id?: string) {
+    this.setLineQuotes(taskId, id ? (this.lineQuotes.get(taskId) ?? []).filter((q) => q.id !== id) : []);
+    this.changed();
+  }
+  openLineNote(id: string | undefined) {
+    this.lineNote = id;
+    this.changed();
+  }
+  /** Where the quoted lines stand now: moved ones take their new numbers, changed ones say so. */
+  placeLineQuotes(taskId: string, places: ReadonlyMap<string, LinePlace>) {
+    const list = this.lineQuotes.get(taskId);
+    if (!list) return;
+    let any = false;
+    for (const q of list) {
+      const p = places.get(q.id);
+      if (!p || p.state === "unread") continue;
+      if (p.state === "moved") (q.lines = { ...q.lines, from: p.from, to: p.to }), (any = true);
+      const gone = p.state === "changed";
+      if (!!q.gone !== gone) (any = true), gone ? (q.gone = true) : delete q.gone;
+    }
+    if (any) this.setLineQuotes(taskId, list), this.changed();
+  }
+
   /** D268: while the task works a message steers it (it reads it at its next step) unless `mode`
    *  `queue` (After this, ⌥↩: it waits until the task is done). */
   sendToTask(id: string, text: string, force = false, queue = false): boolean {
     text = text.trim();
     const pics = this.picks.get(id) ?? [];
     const points = this.previewPoints.get(id) ?? [];
-    if (!text && !pics.length && !points.length) return false;
+    const quotes = (this.lineQuotes.get(id) ?? []).map(({ gone: _, ...q }) => ({ ...q, note: q.note?.trim() || undefined }));
+    if (!text && !pics.length && !points.length && !quotes.length) return false;
+    if (quotes.length && this.homeTooOld("line_quotes")) return false; // they stay in the composer
     if (text && !force && looksSecret(text)) {
       this.held = { taskId: id, text };
       this.changed();
@@ -4843,6 +4913,7 @@ class AppState {
     // D706 (#294, Phase 2): the pins leave the composer with the words; a resend carries them too
     // (they are the anchors the task lands the edit on, never left to dangle).
     if (points.length) (sd.points = points), this.previewPoints.delete(id);
+    if (quotes.length) (sd.quotes = quotes), this.setLineQuotes(id, []);
     const refs = liveRefs(text, this.refsFor.get(id) ?? []);
     this.refsFor.delete(id);
     if (refs.length) sd.refs = refs;
@@ -4856,7 +4927,7 @@ class AppState {
         (media) => {
           sd.failed = undefined;
           if (media.length) sd.media = media;
-          this.sendKept({ t: "task_send", taskId: id, text, clientId, ...(media.length ? { media } : {}), ...(mode ? { mode } : {}), ...(refs.length ? { refs } : {}), ...(points.length ? { points } : {}) });
+          this.sendKept({ t: "task_send", taskId: id, text, clientId, ...(media.length ? { media } : {}), ...(mode ? { mode } : {}), ...(refs.length ? { refs } : {}), ...(points.length ? { points } : {}), ...(quotes.length ? { quotes } : {}) });
         },
         () => ((sd.failed = this.L.t("media.failed")), (sd.retry = () => (pics.forEach((p) => p.state === "failed" && void this.lift(p)), (sd.failed = undefined), go(), this.changed())), this.changed()),
       );
@@ -5180,6 +5251,28 @@ class AppState {
 
   /** D602: the task whose 结束任务 asks in place (its one line under the head), or none. */
   ending?: string;
+  /** What this home can do that an older one can't (welcome.can); undefined until one has answered. */
+  homeCan?: readonly string[];
+  /** An older home would drop it without a word: said instead. */
+  private homeTooOld(what: "terminal" | "line_quotes"): boolean {
+    if (!this.homeCan || this.homeCan.includes(what)) return false;
+    this.toast(this.L.t("home.old"));
+    return true;
+  }
+  /** D1161: the task whose 在你的终端里接着做 / Continue in your terminal is asked where its words go. */
+  terminalAsk?: string;
+  askTerminal(id: string) {
+    this.terminalAsk = id;
+    this.changed();
+  }
+  takeTerminal(id: string) {
+    this.terminalAsk = undefined;
+    if (this.homeTooOld("terminal")) return this.changed();
+    const card = this.S.tasks.get(id)?.card;
+    if (card) card.terminal = { state: "closing", at: new Date().toISOString() }; // at once; the home's card settles it
+    this.send({ t: "task_terminal", taskId: id, op: "take" });
+    this.changed();
+  }
 
   /** D662: how a saved view is applied (onhand-list.tsx). */
   applyView?: (v: import("@ducter/protocol").BoardView) => void;

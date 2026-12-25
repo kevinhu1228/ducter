@@ -248,6 +248,9 @@ func refPieces(text string, refs []protocol.Ref) []refPiece {
 // (withRefs' block, never shown).
 func splitRefs(sent string) (string, []protocol.Ref) {
 	at := strings.Index(sent, "\n\n<ducter-refs>\n")
+	if strings.HasPrefix(sent, "<ducter-refs>\n") {
+		at = 0 // chips alone are a message too
+	}
 	if at < 0 {
 		return sent, nil
 	}

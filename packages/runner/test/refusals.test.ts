@@ -65,15 +65,21 @@ function ghScript(create = "echo https://github.com/me/repo/pull/7"): string {
 }
 const ghLog = () => (existsSync(join(dir, "gh.log")) ? readFileSync(join(dir, "gh.log"), "utf8") : "");
 
-function idle(over: { busy?: () => boolean; send?: (text: string) => void } = {}): HarnessPort {
+function idle(over: { busy?: () => boolean; send?: (text: string) => void; ends?: boolean } = {}): HarnessPort {
   return {
     async start(): Promise<HarnessSession> {
       let wake: (() => void) | undefined;
       let done = false;
+      let turns = 0; // `ends`: each turn is over as it begins
       return {
-        id: "s1", canSteer: true, busy: over.busy ?? (() => false), send: async (text) => over.send?.(typeof text === "string" ? text : JSON.stringify(text)), interrupt: async () => {},
+        id: "s1", canSteer: true, busy: over.busy ?? (() => false), send: async (text) => (over.send?.(typeof text === "string" ? text : JSON.stringify(text)), over.ends && (turns++, wake?.()), undefined), interrupt: async () => {},
         close: async () => void ((done = true), wake?.()),
-        events: () => ({ async *[Symbol.asyncIterator](): AsyncGenerator<HarnessEvent> { while (!done) await new Promise<void>((r) => (wake = r)); } }),
+        events: () => ({ async *[Symbol.asyncIterator](): AsyncGenerator<HarnessEvent> {
+          while (!done) {
+            for (; turns > 0; turns--) yield { role: "system", text: "turn completed", turnEnd: true, raw: { kind: "turn_ended", outcome: "completed" } };
+            if (!done) await new Promise<void>((r) => (wake = r));
+          }
+        } }),
       };
     },
     available: async () => [],
@@ -390,6 +396,20 @@ describe.each(["home", "worker"] as const)("Merge on a PR, with the gh of the %s
     await until(() => card(core).state === "merged" || undefined);
     expect(calls).toEqual(["pr merge 7 -R me/repo --squash --match-head-commit h1"]);
     expect(card(core).merge).toBeUndefined();
+  });
+
+  test("lent to the person's terminal, a merge that waits goes on: it touches neither the session nor the folder (D1161)", async () => {
+    const { core, runner, tap, g, calls, clock, until } = await start(BUSY, { harness: { ends: true } });
+    await tap("merge_pr", { how: "when_ready", ...SAW });
+    core.lent = () => true;
+    if (on === "home") expect(await runner.letGo!("t1")).toEqual({ ok: true }); // this worker's sessions say nothing of their turns
+    Object.assign(g, GREEN);
+    clock.advance(60_000);
+    await until(() => card(core).state === "merged" || undefined);
+    expect(calls).toEqual(["pr merge 7 -R me/repo --squash --match-head-commit h1"]);
+    if (on === "home") expect(core.tasks.get("t1")!.residency).toBe("parked");
+    // A tap that commits its folder is refused, in the person's language.
+    for (const action of ["merge", "open_pr"]) expect(await tap(action)).toMatchObject({ ok: false, refusal: { code: "in_terminal" } });
   });
 
   test("a commit pushed after the tap ends the wait and is not merged; so does a failed check", async () => {
@@ -855,6 +875,26 @@ test("merged with a message waiting: said after it, and the task isn't archived 
   expect(sent).toHaveLength(1);
   expect(core.tasks.get("t1")!).toMatchObject({ attention: "working", residency: "hot" });
   expect(existsSync(p.worktree)).toBe(true);
+});
+
+test("lent to the person's terminal in the middle of a merge: theirs once it is over, and archived only when it is back (D1161)", async () => {
+  const p = repo();
+  put(p.worktree, "half.txt", "half\n");
+  writeFileSync(join(p.repoPath, ".git/hooks/pre-commit"), "#!/bin/sh\nsleep 0.5\n", { mode: 0o755 });
+  const { core, runner, tap, until } = await boot(p, { harness: { ends: true } });
+  let on = false;
+  core.lent = () => on;
+  const merged = tap("merge");
+  await Bun.sleep(200);
+  on = true;
+  expect(await runner.letGo!("t1")).toEqual({ ok: false, why: "turn" });
+  expect(await merged).toMatchObject({ ok: true });
+  expect(await runner.letGo!("t1")).toEqual({ ok: true });
+  await Bun.sleep(30);
+  expect(existsSync(p.worktree)).toBe(true);
+  on = false;
+  runner.goOn!("t1");
+  await until(() => core.tasks.get("t1")!.residency === "archived" || undefined);
 });
 
 // ---------- its second check ----------

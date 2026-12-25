@@ -94,10 +94,12 @@ type Block struct {
 	Saved bool      `json:"saved,omitempty"` // voice: progress it saved
 	Rows  []StepRow `json:"-"`
 	Lines []Line    `json:"lines,omitempty"`
-	Live  bool      `json:"live,omitempty"`
-	Label *string   `json:"label,omitempty"` // go (D284): the label of the Go relayed ("" its plain Go)
-	State string    `json:"state,omitempty"` // report
-	Bad   bool      `json:"bad,omitempty"`   // note: something failed
+	// Quoted (D1160): you: the lines of its files quoted with the words.
+	Quoted []protocol.SentLine `json:"quoted,omitempty"`
+	Live   bool                `json:"live,omitempty"`
+	Label  *string             `json:"label,omitempty"` // go (D284): the label of the Go relayed ("" its plain Go)
+	State  string              `json:"state,omitempty"` // report
+	Bad    bool                `json:"bad,omitempty"`   // note: something failed
 	// Cant (D472): an attempt that couldn't start, its why (said as the page says it).
 	Cant *protocol.CantStart `json:"cant,omitempty"`
 	// Tries (D471 round 2): how many starts failed the same way, said as one line.
@@ -361,6 +363,12 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 	}
 	if r["kind"] == "turn_ended" && r["outcome"] == "failed" && (r["failure"] == "quota" || r["failure"] == "rate_limited") {
 		return Block{}, false
+	}
+	// D1161: what was said while the person had it in their own terminal follows.
+	if x := obj("terminal"); x != nil {
+		left, _ := x["left"].(float64)
+		unread, _ := x["unread"].(bool)
+		return Block{Say: "terminal", From: int(left), Bad: unread}, true
 	}
 	// D299: a session the person ran outside Ducter: its earlier turns follow.
 	if out := obj("outside"); out != nil {
@@ -931,7 +939,11 @@ func promptOf(ev *protocol.LogEvent, briefed bool) (Block, bool) {
 			return Block{K: "told", Seq: ev.Seq, Say: say, Name: redact.Text(name), Text: redact.Text(text)}, true
 		}
 		t, full := clipWords(text)
-		return Block{K: "you", Seq: ev.Seq, Text: t, Full: full, Media: b.Media}, true
+		quoted := protocol.SplitLineQuotes(text) // D1160: read before the text is cut
+		for i := range quoted {
+			quoted[i].Note = redact.Text(quoted[i].Note)
+		}
+		return Block{K: "you", Seq: ev.Seq, Text: t, Full: full, Media: b.Media, Quoted: quoted}, true
 	}
 	return Block{}, false
 }

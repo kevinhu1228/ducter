@@ -91,6 +91,22 @@ func (a *App) heldChips(c *ui.Context, task *store.Task, working, steers bool) {
 	})
 }
 
+// heldWords is a held message's own words; heldEdited is it with them
+// changed and what stands after them kept.
+func heldWords(text string) string {
+	w, _ := splitRefs(text)
+	return w
+}
+
+func heldEdited(text, words string) string {
+	after := strings.TrimSpace(text[len(heldWords(text)):])
+	words = strings.TrimSpace(words)
+	if after == "" || words == "" {
+		return words
+	}
+	return words + "\n\n" + after
+}
+
 func (a *App) heldChip(c *ui.Context, task *store.Task, h protocol.HeldMsg, working, steers bool) {
 	t := a.T
 	editing := a.heldEditing != nil && a.heldEditing.taskID == task.ID && a.heldEditing.id == h.ID
@@ -111,7 +127,7 @@ func (a *App) heldChip(c *ui.Context, task *store.Task, h protocol.HeldMsg, work
 						a.heldEditing = nil
 						return true
 					case k.Key == ui.KeyEnter && k.Mods == 0:
-						a.HeldOp(task.ID, h.ID, "edit", k.Text())
+						a.HeldOp(task.ID, h.ID, "edit", heldEdited(h.Text, k.Text()))
 						a.heldEditing = nil
 						return true
 					}
@@ -125,12 +141,21 @@ func (a *App) heldChip(c *ui.Context, task *store.Task, h protocol.HeldMsg, work
 				a.heldEditing = nil
 			}
 			if a.buttonFor(c, a.L.T("held.save"), h.Text, btnSecondary, t.ControlSM, t.Surface) {
-				a.HeldOp(task.ID, h.ID, "edit", ed.text)
+				a.HeldOp(task.ID, h.ID, "edit", heldEdited(h.Text, ed.text))
 				a.heldEditing = nil
 			}
 			return
 		}
-		words := h.Text
+		// Only the person's own words are shown and changed; what Ducter put
+		// after them for the agent stays (D1160).
+		words, _ := splitRefs(h.Text)
+		if words == "" {
+			var at []string
+			for _, l := range protocol.SplitLineQuotes(h.Text) {
+				at = append(at, protocol.LineLabel(l.Lines))
+			}
+			words = strings.Join(at, ", ")
+		}
 		w := uiText(c.Key("hq-words:"+h.ID), autospace(words)).FontSize(t.MD).TextColor(t.InkSoft).SingleLine().
 			Padding(6, t.S3).Radius(t.RadiusSM).Grow(1).MinWidth(0).Role(ui.RoleButton).Focusable().Cursor(ui.CursorText).
 			Label(spoken(a.L, a.L.T("held.edit"), h.Text)).Tooltip(a.L.T("held.edit"))
@@ -138,7 +163,7 @@ func (a *App) heldChip(c *ui.Context, task *store.Task, h protocol.HeldMsg, work
 			w.TextColor(t.Ink)
 		}
 		if w.Clicked() {
-			a.heldEditing = &heldEdit{taskID: task.ID, id: h.ID, text: h.Text}
+			a.heldEditing = &heldEdit{taskID: task.ID, id: h.ID, text: heldWords(h.Text)}
 			a.heldFocus = true
 		}
 		if steers || !working {

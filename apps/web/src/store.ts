@@ -8,7 +8,7 @@ import { askedOf } from "@ducter/protocol/src/connection-files.ts";
 import { countDoneToday, endedUnmet, isAuto, prGoesOn, prsCarried, type KeepSheet } from "@ducter/protocol";
 import type { KeyResult } from "@ducter/protocol";
 import type { ActivityStep, Attention, Bodies, BridgeReceipt, ClientFrame, Delivery, EvidenceRef, FirstScreen, FolderChanges, LogEvent, OnHand, Place, RecalledMemory, RoutineView, ServerFrame, TaskBody, TaskCard, TaskTruth, TruthState, UndoConfirm, UntilView, WaiterView } from "@ducter/protocol";
-import { hasBranchChanges } from "@ducter/protocol";
+import { hasBranchChanges, isLent } from "@ducter/protocol";
 import { outwardOf, type OutwardAct } from "@ducter/protocol/src/outward.ts";
 import { askOpen } from "@ducter/protocol/src/open-asks.ts";
 import type { SubjectCard } from "@ducter/protocol/src/subject.ts";
@@ -91,6 +91,8 @@ export interface Send {
   refs?: import("@ducter/protocol").Ref[];
   /** D706 (#294, Phase 2): the preview pins that ride with it in one turn (a resend sends them again). */
   points?: import("@ducter/protocol").AppPoint[];
+  /** D1160: the lines quoted with it (a resend sends them again). */
+  quotes?: import("@ducter/protocol").LineQuote[];
   delivered?: Delivery;
   failed?: string;
   /** D1159: why the home refused it, with its ways on. */
@@ -239,10 +241,11 @@ export const placeOf = (t: Task): Place => t.open?.place ?? t.card?.place ?? { k
 export const countsChanges = (t: Task): boolean => placeOf(t).kind !== "folder";
 export const reportOf = (t: Task) => t.lastReport ?? t.card?.lastReport;
 /** Merge into main / Open draft PR make sense: a repo task with a branch that holds something its
- *  base doesn't (core checks at report time; unknown counts as yes). Never on a failed task. */
+ *  base doesn't (core checks at report time; unknown counts as yes). Never on a failed task, nor
+ *  while the person may be typing into its working copy (D1161). */
 export const canIntegrate = (t: Task): boolean => {
   const p = placeOf(t);
-  return attention(t) !== "failed" && p.kind === "repo" && !!p.branch && hasBranchChanges(reportOf(t));
+  return !isLent(t.card) && attention(t) !== "failed" && p.kind === "repo" && !!p.branch && hasBranchChanges(reportOf(t));
 };
 /** The repo has nowhere to push to, so a PR can't be opened: Open draft PR isn't offered. */
 export function noRemote(task: Task): boolean {
@@ -1302,7 +1305,7 @@ export class Store {
     const out: ClientFrame[] = pending.filter((p) => !echoed.has(p.clientId)).map((p) => ({ t: "send", text: p.text, clientId: p.clientId, ...(p.persona ? { persona: p.persona } : {}), ...(p.media?.length ? { media: p.media } : {}), ...(p.reply ? { reply: p.reply } : {}), ...(p.refs?.length ? { refs: p.refs } : {}), ...(p.quotes?.length ? { quotes: p.quotes } : {}) }));
     for (const t of this.tasks.values())
       for (const sd of t.sends)
-        if (sd.clientId && !sd.delivered && !sd.failed && (!sd.pics || sd.media)) out.push({ t: "task_send", taskId: t.id, text: sd.text, clientId: sd.clientId, ...(sd.media?.length ? { media: sd.media } : {}), ...(sd.mode ? { mode: sd.mode } : {}), ...(sd.refs?.length ? { refs: sd.refs } : {}), ...(sd.points?.length ? { points: sd.points } : {}) });
+        if (sd.clientId && !sd.delivered && !sd.failed && (!sd.pics || sd.media)) out.push({ t: "task_send", taskId: t.id, text: sd.text, clientId: sd.clientId, ...(sd.media?.length ? { media: sd.media } : {}), ...(sd.mode ? { mode: sd.mode } : {}), ...(sd.refs?.length ? { refs: sd.refs } : {}), ...(sd.points?.length ? { points: sd.points } : {}), ...(sd.quotes?.length ? { quotes: sd.quotes } : {}) });
     return out;
   }
 

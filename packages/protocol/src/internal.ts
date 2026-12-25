@@ -503,6 +503,8 @@ export interface CoreApi {
    * tests and stubs (then only the task's state, the copy's git and the windows decide).
    */
   tidyHold?(taskId: string): import("./tidy.ts").TidyHold | undefined;
+  /** D1161: the person has this task's session in their own terminal (or it is on its way there or back): nothing here opens it. */
+  lent?(taskId: string): boolean;
   /** D1107: what a computer has and has free, as it last said ("local": the home); undefined when it is away or never said. */
   deviceLook?(device: string): import("./index.ts").DeviceResources | undefined;
   /** D206: pictures and files on the home (core/src/media.ts); absent in tests and stubs. */
@@ -1249,6 +1251,8 @@ export interface HarnessSession {
   send(text: string, mode?: "turn" | "steer", images?: SendImage[], files?: SendFile[], inputId?: string, once?: SendOnce): Promise<void | SendTaken>;
   interrupt(): Promise<void>;
   close(): Promise<void>;
+  /** D1161: after close(): whether its computer said it closed, asked again if it didn't. Absent: close() itself says so. */
+  shut?(): Promise<boolean>;
   events(): AsyncIterable<HarnessEvent>;
   /** D1155: whether its process is known to have ended though its stream never said so. Asked while words wait for its turn. */
   gone?(): Promise<boolean>;
@@ -1455,6 +1459,23 @@ export interface Runner {
    */
   moveTask?(taskId: string, to: { device: string; name: string; homeName?: string; signIn?: { site: string; uses: "chrome" | "ducter"; always?: boolean }; fromPushed?: boolean }, harness?: string, model?: string): Promise<{ ok: boolean; message?: string; behind?: MoveBehind; refused?: import("./index.ts").MoveRefused }>;
   drop(taskId: string): Promise<void>;
+  /**
+   * D1161: a task that is lent (CoreApi.lent) closes its session, so the person can open it: ok only once
+   * its process is known to have ended, on its computer. Else what it waits for: a turn (or a step of
+   * Ducter's own), background work, its computer.
+   */
+  letGo?(taskId: string): Promise<{ ok: true } | { ok: false; why: import("./in-terminal.ts").TerminalWaits }>;
+  /**
+   * D1161: the session a task would go on in, as whoever holds the task has it: its agent, id, account
+   * and folder there. undefined: none yet. The Log is not asked: it says what was, on other computers and accounts too.
+   */
+  sessionOf?(taskId: string): { harness: string; id: string; cwd: string; account?: number; device: string } | undefined;
+  /** D1161: the task whose session this is, now or before it changed agents. */
+  taskOfSession?(id: string): string | undefined;
+  /** D1161: it is lent no longer: what waited for it is said. */
+  goOn?(taskId: string): void;
+  /** D1161: how many words wait for it. */
+  waiting?(taskId: string): number;
   // Optional: what a repo task's branch holds that its base doesn't, with its diff stat (D128:
   // On hand by project). Undefined when not a repo task or it can't tell.
   branchChanges?(taskId: string): Promise<BranchChanges | undefined>;

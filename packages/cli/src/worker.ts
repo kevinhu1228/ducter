@@ -26,6 +26,7 @@ import { createWorkerMem, realWorkerMemSys } from "@ducter/core/src/worker-mem.t
 import { realMemUpdateSys, runMemPluginUpdate } from "@ducter/core/src/mem-plugin-update.ts";
 import { createWorkerRecords } from "@ducter/core/src/worker-records.ts";
 import { createLocalAgents, type LocalAgent } from "@ducter/core/src/local-agents/index.ts";
+import { sessionLook } from "@ducter/core/src/in-terminal.ts";
 import { cleanHandover, createHandoverWatch, readHandovers, removeHandover, writeHandover, type HandoverSeen } from "@ducter/core/src/handovers.ts";
 import { ducterFolder } from "@ducter/protocol/src/ducter-folder.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
@@ -313,6 +314,9 @@ export async function cmdWorker(o: {
     },
   });
   const handoverOps = {
+    // D1161: one task's own session, that the person has in their terminal here: open still, and what was said since.
+    session_look: async (a: { agent?: unknown; id?: unknown; account?: unknown; cwd?: unknown; since?: unknown; sure?: unknown }) =>
+      sessionLook(o.dataDir, { agent: String(a?.agent ?? ""), id: String(a?.id ?? ""), ...(typeof a?.account === "number" ? { account: a.account } : {}), ...(typeof a?.cwd === "string" ? { cwd: a.cwd } : {}), ...(typeof a?.since === "number" ? { since: a.since } : {}), ...(a?.sure === true ? { sure: true } : {}) }),
     // The home carried it on (or it ran out): forgotten here.
     handover_done: async (a: { agent?: unknown; id?: unknown }) => {
       const gone = removeHandover(o.dataDir, String(a?.agent ?? ""), String(a?.id ?? ""));
@@ -596,11 +600,7 @@ async function stayConnected(
   /** A session this process has itself (opened before there was a holder, or when none could be had). */
   const mine = (key: unknown) => host.held().includes(String(key)) || linkStore.journal.last(String(key)) > 0;
   own?.onLost(() => current?.close(4000, "the sessions' process ended"));
-  if (holders) {
-    // An agent is replaced only when no session anywhere here is in a turn on it (D156).
-    const here = host.turningOn;
-    host.turningOn = (h) => here(h) + holders.sessions().filter((x) => x.busy && x.harness === h).length;
-  }
+  if (holders) runnerMod.countHeld(host, holders);
   const keeper = createKeeper({ ways: () => s.ways ?? [], current: () => s.url, probe: (u) => (s.fp ? proveHome(s.fp)(u) : Promise.resolve(false)) });
   let keepTimer: ReturnType<typeof setInterval> | undefined;
   const persist = () => {
