@@ -596,11 +596,7 @@ async function stayConnected(
   /** A session this process has itself (opened before there was a holder, or when none could be had). */
   const mine = (key: unknown) => host.held().includes(String(key)) || linkStore.journal.last(String(key)) > 0;
   own?.onLost(() => current?.close(4000, "the sessions' process ended"));
-  if (holders) {
-    // An agent is replaced only when no session anywhere here is in a turn on it (D156).
-    const here = host.turningOn;
-    host.turningOn = (h) => here(h) + holders.sessions().filter((x) => x.busy && x.harness === h).length;
-  }
+  if (holders) runnerMod.countHeld(host, holders);
   const keeper = createKeeper({ ways: () => s.ways ?? [], current: () => s.url, probe: (u) => (s.fp ? proveHome(s.fp)(u) : Promise.resolve(false)) });
   let keepTimer: ReturnType<typeof setInterval> | undefined;
   const persist = () => {

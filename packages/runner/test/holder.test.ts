@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { openLinkStore } from "@ducter/protocol/src/link-store.ts";
 import { readHolderCard, startHolder, type Holder } from "../src/holder.ts";
-import { allowedByPath, createHolders, type Holders } from "../src/holders.ts";
+import { createWorkerHost } from "../src/worker-host.ts";
+import { allowedByPath, countHeld, createHolders, type Holders } from "../src/holders.ts";
 import { toolsThroughDoor } from "../src/session-host.ts";
 
 /** An agent the test speaks for. */
@@ -39,7 +40,9 @@ let agents: ReturnType<typeof fakeAgent>[];
 let running: Map<string, Holder>;
 let left: string[];
 let open: Holders[];
+let opens: Promise<void> | undefined; // until then no agent is up
 beforeEach(() => {
+  opens = undefined;
   dir = mkdtempSync(join(tmpdir(), "ducter-holder-"));
   (agents = []), (running = new Map()), (left = []), (open = []);
 });
@@ -56,7 +59,7 @@ function begin(at: string, away?: { idleAwayMs?: number; emptyAwayMs?: number })
     dir: at,
     dataDir: dir,
     version,
-    harness: { start: async () => (agents.push(fakeAgent()), agents.at(-1)!) } as never,
+    harness: { start: async () => (await opens, agents.push(fakeAgent()), agents.at(-1)!) } as never,
     left: (why) => void (left.push(`${version}: ${why}`), running.delete(version)),
     ...away,
   });
@@ -214,4 +217,33 @@ test("a session in a folder macOS allows by the app's path stays in Ducter's own
   open.push(holders);
   expect(holders.request(start("k1", "r1"))).toBe(true);
   expect([here.map((f) => f.id), begun]).toEqual([["r1"], 0]);
+});
+
+test("a commit is refused in a folder where a holder's session opens or is in a turn, and only there (D1159)", async () => {
+  const w = await ducter("1.0.0");
+  const done: string[] = [];
+  const res: any[] = [];
+  const host = createWorkerHost({ dataDir: dir, harness: {} as never, mainBase: "http://127.0.0.1:1", deviceToken: "t", extraOps: { merge: async () => (done.push("merge"), { ok: true }), openPr: async () => (done.push("openPr"), { ok: true }) }, send: (f: object) => void res.push(f) } as never);
+  countHeld(host, w.holders);
+  const commit = async (op: string, worktree: string) => {
+    await host.handle({ t: "req", id: res.length + 1, op, args: { place: { kind: "repo", repoPath: dir, worktree }, pr: { commit: "t" } } });
+    return res.at(-1).result;
+  };
+  const no = { ok: false, refusal: { code: "still_working" } };
+  let up!: () => void;
+  opens = new Promise((r) => (up = r));
+  w.holders.request(start("s", "h:1"));
+  await until(() => w.holders.sessions().length);
+  expect(await commit("merge", dir)).toMatchObject(no); // it opens
+  up();
+  await answer(w.got, "h:1");
+  agents[0]!.say("on it");
+  expect(await commit("openPr", dir)).toMatchObject(no);
+  expect(host.turningOn("claude-code")).toBe(1);
+  expect(await commit("openPr", join(dir, "other"))).toEqual({ ok: true });
+  agents[0]!.working = false;
+  w.holders.request({ t: "req", id: "h:2", op: "send", args: { key: "s", text: "x" } });
+  await until(() => !w.holders.sessions()[0]!.busy);
+  expect(await commit("merge", dir)).toEqual({ ok: true });
+  expect(done).toEqual(["openPr", "merge"]);
 });

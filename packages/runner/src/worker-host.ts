@@ -78,6 +78,8 @@ export interface WorkerHost {
   turning(): number;
   /** D156: sessions on this AI agent in the middle of a turn. */
   turningOn(harness: string): number;
+  /** D1159: a session works, or opens, in this folder now. */
+  workingIn(cwd: string): Promise<boolean>;
 }
 
 /** The ops an update waits for before it restarts this worker (D148 (4)). */
@@ -288,7 +290,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
   };
 
   let inCritical = 0;
-  return {
+  const it: WorkerHost = {
     async handle(f) {
       // research/316: the home's orphan close (D778) carries a string id ("orphan:<key>"); it was
       // dropped here, so a session nobody listened for ran on. Any id is answered with itself.
@@ -308,7 +310,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
         // computer was away): what it leaves is never committed in the middle of it.
         const { place, pr } = (f.args ?? {}) as { place?: Place; pr?: PrOptions };
         const commits = f.op === "merge" || (f.op === "openPr" && pr?.commit !== undefined);
-        const inTurn = commits && place?.kind === "repo" && !!place.worktree && (await sessions.workingIn(place.worktree));
+        const inTurn = commits && place?.kind === "repo" && !!place.worktree && (await it.workingIn(place.worktree));
         const result = inTurn ? refuse("still_working") : await op(f.args ?? {}, going);
         o.send({ t: "res", id: f.id, ok: true, result: result ?? null });
       } catch (err) {
@@ -325,5 +327,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     critical: () => inCritical,
     turning: sessions.turning,
     turningOn: sessions.turningOn,
+    workingIn: sessions.workingIn,
   };
+  return it;
 }

@@ -5,6 +5,7 @@ import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { NO_SESSION, saidError, SessionGoneError } from "@ducter/protocol/src/internal.ts";
+import type { WorkerHost } from "./worker-host.ts";
 import { readHolderCard, type HeldSession, type HolderCard } from "./holder.ts";
 
 /** What a holder does for the home: the harness, by a session's key. Everything else is the worker's. */
@@ -58,6 +59,16 @@ export interface Holders {
   stop(): void;
   /** Ducter leaves, the holders stay. */
   close(): void;
+}
+
+/**
+ * What this worker says is at work counts its holders' sessions too: an agent is replaced only when none
+ * is in a turn on it (D156), and work is committed only when none is in a turn, or opens, in its folder (D1159).
+ */
+export function countHeld(host: Pick<WorkerHost, "turningOn" | "workingIn">, holders: Pick<Holders, "sessions">): void {
+  const { turningOn, workingIn } = host;
+  host.turningOn = (h) => turningOn(h) + holders.sessions().filter((x) => x.busy && x.harness === h).length;
+  host.workingIn = async (cwd) => (await workingIn(cwd)) || holders.sessions().some((x) => x.busy && x.cwd === cwd);
 }
 
 export function createHolders(o: {

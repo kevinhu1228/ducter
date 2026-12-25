@@ -1,7 +1,7 @@
 // D1155 (design/focus-window-states.md, "Words sent to a task"): words sent to a task arrive, once and
 // in order, or their sender is told once. Each way they used to be lost, then all of them at random.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bodies, LogEvent } from "@ducter/protocol";
@@ -2117,6 +2117,54 @@ describe("words while Ducter commits the task's work on the person's tap (D1159)
     }
   });
 
+  test("two tasks on one working copy: neither's work is committed while the other is at work, and both wait for a commit", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ducter-shared-"));
+    const repo = join(root, "repo");
+    Bun.spawnSync(["sh", "-c", `git init -q -b main ${repo} && cd ${repo} && git -c user.name=a -c user.email=a@b.c commit -q --allow-empty -m x && git worktree add -q ../wt -b ducter/x`]);
+    const place = { kind: "repo", repoPath: repo, worktree: join(root, "wt"), branch: "ducter/x" } as never;
+    const a = new Agent();
+    const ids = ["ta", "tb", "tc"];
+    const r = home({ harness: a, newId: () => ids.shift()!, parkIdleMs: 0, integrate: a.integrate });
+    for (const title of ["First", "Second"]) {
+      await r.openTask({ persona: "p1", title, brief: "b", place });
+      await r.whenStarted(title === "First" ? "ta" : "tb");
+    }
+    const [one, two] = a.live;
+    for (let i = 0; i < 20; i++) one!.end(), two!.end(), await Bun.sleep(3);
+    const named = (title: string) => ({ ok: false, refusal: { code: "copy_working", facts: { title } } });
+    await r.send("tb", "W0", undefined, "user");
+    expect(await r.openPr!("ta", { commit: "t" })).toMatchObject(named("Second"));
+    expect(await r.merge!("ta")).toMatchObject(named("Second"));
+    for (let i = 0; i < 10; i++) two!.end(), await Bun.sleep(3);
+    a.read.length = 0;
+    const p = r.openPr!("ta", { commit: "t" });
+    await waitFor(() => a.commit, "committing");
+    expect(await r.merge!("tb")).toMatchObject(named("First"));
+    expect(await r.merge!("ta")).toMatchObject({ ok: false, refusal: { code: "still_working" } });
+    expect(await r.send("tb", "W1", undefined, "user")).toEqual({ delivered: "queued" });
+    expect(await r.send("ta", "W2", undefined, "user")).toEqual({ delivered: "queued" });
+    const opens = a.specs.length;
+    await r.openTask({ persona: "p1", title: "Third", brief: "b", place });
+    await Bun.sleep(30);
+    expect([a.read, a.specs.length - opens]).toEqual([[], 0]);
+    a.commit!("fails");
+    await p;
+    await waitFor(() => heard(a, "W1").length === 1 && heard(a, "W2").length === 1 && a.specs.length > opens, "said, and the third started");
+    for (let i = 0; i < 20; i++) a.live.forEach((s) => s.end()), await Bun.sleep(3);
+    // Merged with words for the other one: the copy isn't taken from under it.
+    core.tasks.setState("ta", "done", "warm");
+    const m = r.merge!("ta");
+    await waitFor(() => a.commit, "merging");
+    await r.send("tb", "W3", undefined, "user");
+    a.commit!("succeeds");
+    expect(await m).toMatchObject({ ok: true });
+    await waitFor(() => heard(a, "W3").length === 1, "said");
+    expect([existsSync(join(root, "wt")), core.tasks.get("ta")!.residency]).toEqual([true, "warm"]);
+    expect(a.wrong).toEqual([]);
+    await r.dispose();
+    rmSync(root, { recursive: true, force: true });
+  });
+
   test("a turn of Ducter's own asked for meanwhile waits for it, and goes with the words that waited too", async () => {
     for (const word of [true, false]) {
       const a = new Agent();
@@ -2216,6 +2264,8 @@ function check(a: Agent, accepted: string[], refused: string[], why: string, per
 /** `DUCTER_WORDS_SEEDS=101-200` runs those; a seed that fails prints its Log. */
 const SEEDS = ((s) => (s ? Array.from({ length: (s[1] ?? s[0]!) - s[0]! + 1 }, (_, i) => s[0]! + i) : [
   ...Array.from({ length: 12 }, (_, i) => i + 1),
+  7033, // words given just as a turn ends, on a computer that can't say so: that end isn't their turn's
+  7274, // it can't say what an asking held, then a Stop and a move: they may have had them
   842, // an After message said behind newer words, after a Stop
   1000, // a word quoted in a moved task's record counted as read
   835, // held for after a turn whose process dies with the task done meanwhile

@@ -20,5 +20,5 @@ export { createKeyShelf, shellVar, keyEnvOk, type KeyShelf, type KeyShelfOptions
 export { createSessionLink, IDLE_AWAY_MS, LINK, type SessionLink } from "./session-link.ts";
 export { readHolderCard, startHolder, type Holder, type HolderCard } from "./holder.ts";
 export { type OpenHolders } from "./home-sessions.ts";
-export { createHolders, SESSION_OPS, type Holders } from "./holders.ts";
+export { countHeld, createHolders, SESSION_OPS, type Holders } from "./holders.ts";
 export { openToolsDoor, TOOLS_HOLD_MS, type ToolsDoor } from "./tools-door.ts";

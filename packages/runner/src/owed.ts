@@ -2,7 +2,8 @@
 // yet, as the Log says them. Words are on the Log before anything is tried with them (`owed`); each
 // thing that happens to them later is one raw line naming their seq:
 //   carried  the session took them (`unread`: into a turn already running, not seen by the agent yet;
-//            `opens`: as a turn of their own; `since`: a turn end up to there in its journal is from before)
+//            `opens`: as a turn of their own; `since`: a turn end up to there in its journal is from before;
+//            `unsure`: its computer didn't say)
 //   read     the agent's own echo of words sent into a turn (`heard` beside it: a rarer key to find it by)
 //   settled  the turn they opened showed something (its echo, output, its end), or every turn since is over
 //   handedBack  its session ended, or its turn was stopped, before it read them
@@ -57,6 +58,8 @@ export interface Owed {
   later?: boolean;
   /** Its computer's Ducter can't say whether the turn that ended had it (before D1155). */
   vague?: boolean;
+  /** It opened a turn on a computer that can't say what in its journal came before that (before D1155): a turn's end alone doesn't show the agent had it. */
+  unsure?: boolean;
   /** Its refusal by a session at work was said. */
   told?: boolean;
   /** What its sender hears. */
@@ -89,7 +92,7 @@ export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: O
   for (const e of events) {
     if (e.kind !== "task_event") continue;
     const b = e.body as Bodies["task_event"];
-    const raw = b.raw as { owed?: unknown; whole?: string; delivered?: string; answer?: boolean; carried?: unknown; unread?: unknown; since?: unknown; handedBack?: unknown; unsent?: unknown; open?: unknown; letGo?: unknown; read?: unknown; settled?: unknown; waits?: unknown; goOn?: unknown; stands?: unknown; line?: unknown; opens?: unknown } | undefined;
+    const raw = b.raw as { owed?: unknown; whole?: string; delivered?: string; answer?: boolean; carried?: unknown; unread?: unknown; since?: unknown; handedBack?: unknown; unsent?: unknown; open?: unknown; letGo?: unknown; read?: unknown; settled?: unknown; waits?: unknown; goOn?: unknown; stands?: unknown; line?: unknown; opens?: unknown; unsure?: unknown } | undefined;
     if (!raw || typeof raw !== "object") continue;
     if (b.role === "user" && raw.owed === true) {
       const o: Owed = {
@@ -108,7 +111,7 @@ export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: O
     for (const s of seqs(raw.carried)) {
       const o = all.get(s);
       owed.delete(s), unread.delete(s);
-      if (o && typeof raw.unread === "string") (o.inputId = raw.unread), (o.opens = raw.opens === true || undefined), (o.since = typeof raw.since === "number" ? raw.since : undefined), unread.set(s, o);
+      if (o && typeof raw.unread === "string") (o.inputId = raw.unread), (o.opens = raw.opens === true || undefined), (o.since = typeof raw.since === "number" ? raw.since : undefined), (o.unsure = raw.unsure === true || undefined), unread.set(s, o);
     }
     for (const s of seqs(raw.handedBack)) if (all.has(s)) unread.delete(s), owed.set(s, Object.assign(all.get(s)!, { had: true, opens: undefined }));
     for (const s of seqs(raw.unsent)) if (all.has(s)) all.get(s)!.maybe = false;
