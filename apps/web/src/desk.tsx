@@ -370,7 +370,7 @@ export function BesideButton() {
 // ---------- carrying a task: a tab, or a row from the sidebar ----------
 
 /** What the hand carries over the desk: the task, where it would go, and what to light there. */
-type Carry = { id: string; x: number; y: number; to?: TabTo; zone?: "new" | number; tab?: { dx: number; dy: number } };
+type Carry = { id: string; x: number; y: number; to?: TabTo; zone?: "new" | number; tab?: true };
 let carry: Carry | null = null;
 let droppedAt = 0;
 
@@ -411,7 +411,7 @@ export function dropRow(put: boolean): boolean {
 }
 /** The row in the hand, past the sidebar. */
 export function CarryGhost() {
-  const x = carry && !carry.tab ? A.S.tasks.get(carry.id) : undefined;
+  const x = carry ? A.S.tasks.get(carry.id) : undefined;
   if (!x) return null;
   return createPortal(
     <div class="desk-ghost" style={{ transform: `translate(${Math.max(8, Math.min(carry!.x + 10, innerWidth - 268))}px, ${carry!.y - 18}px)` }} aria-hidden="true">
@@ -426,10 +426,9 @@ function startTabDrag(e: PointerEvent, desk: Desk, id: string) {
   if (e.button !== 0 || e.pointerType === "touch" || !desk.group) return;
   if ((e.target as Element).closest(".more-menu")) return;
   const x0 = e.clientX, y0 = e.clientY;
-  const c: Carry = { id, x: x0, y: y0, tab: { dx: 0, dy: 0 } };
+  const c: Carry = { id, x: x0, y: y0, tab: true };
   const move = (ev: PointerEvent) => {
-    c.tab = { dx: ev.clientX - x0, dy: ev.clientY - y0 };
-    if (carry !== c && Math.abs(c.tab.dx) + Math.abs(c.tab.dy) < 6) return;
+    if (carry !== c && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 6) return;
     carry = c;
     (c.x = ev.clientX), (c.y = ev.clientY);
     land(c);
@@ -485,7 +484,7 @@ function Tab({ id, start, place: said, front, focused, drag, more, open }: { id:
     const edge = b.left + (box.querySelector<HTMLElement>(".ftab.all")?.offsetWidth ?? 0);
     if (a.left < edge || a.right > b.right) box.scrollLeft += a.left - edge - 24;
   }, [front]);
-  const held = carry?.id === id ? carry.tab : undefined;
+  const held = carry?.id === id && carry.tab;
   const to = carry && carry.zone === undefined && carry.to !== "new" ? carry.to : undefined;
   const mark = to && "before" in to && to.before === id ? " drop-before" : to && "after" in to && to.after === id ? " drop-after" : "";
   const needs = !!x && attention(x) === "needs_you";
@@ -495,7 +494,6 @@ function Tab({ id, start, place: said, front, focused, drag, more, open }: { id:
       ref={el}
       class={`ftab${start ? " start" : ""}${front ? " on" : ""}${focused ? " focus" : ""}${needs ? " needs" : ""}${held ? " dragging" : ""}${mark}`}
       data-tab={id}
-      style={held ? { transform: `translate(${held.dx}px, ${held.dy}px)` } : undefined}
       onPointerDown={drag}
     >
       <button type="button" class="ftab-b" role="tab" aria-selected={front} tabIndex={front ? 0 : -1} title={x ? title(x) : undefined} onClick={() => Date.now() - droppedAt > 300 && (open ?? (() => A.showTab(id)))()}>

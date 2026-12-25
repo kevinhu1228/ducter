@@ -173,7 +173,7 @@ describe("D1154: how All tasks is arranged, on this device", () => {
     const { l } = await board();
     const was = globalThis.localStorage;
     const m = new Map<string, string>();
-    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } });
     try {
       expect([l.readBy(), l.readCompact(), l.takeKeptFocus()]).toEqual(["state", false, false]);
       m.set("ducter.onhand.mode", "list");
@@ -185,7 +185,7 @@ describe("D1154: how All tasks is arranged, on this device", () => {
       l.setCompact(false);
       expect(m.has("ducter.onhand.mode")).toBe(false);
     } finally {
-      Object.defineProperty(globalThis, "localStorage", { configurable: true, value: was });
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: was });
     }
   });
 });

@@ -125,6 +125,16 @@ describe.if(!!CHROME)("in the real client", () => {
     });
   }, 60_000);
 
+  test("with no sidebar, Auto and the past stay one press away from All tasks", async () => {
+    await withChrome(async (tab) => {
+      for (const w of [390, 820]) {
+        await start(tab, w, "onhand");
+        await until(tab, "the page", isAll);
+        expect(await tab.probe<string[]>(`[...document.querySelectorAll(".past-links .past-link")].map((e) => e.textContent.replace(/\\d+/, "n"))`)).toEqual(["Auto n", "Past tasks", "Done for you"]);
+      }
+    });
+  }, 60_000);
+
   test("a row that asks is answered where it stands; one that merges only opens", async () => {
     await withChrome(async (tab) => {
       const act = (id: string, n: number) => `document.querySelectorAll('.onhand-list [data-row="${id}"] .tr-acts .btn')[${n}]`;

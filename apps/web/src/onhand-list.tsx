@@ -13,6 +13,7 @@ import type { BoardView, KeepSheet, TaskFilter, TaskSort } from "@ducter/protoco
 import { BUILTIN_VIEWS, VIEW_NAME_MAX, VIEWS_MAX } from "@ducter/protocol/src/views.ts";
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { A } from "./app.ts";
+import { BY_KEY, keep, MODE_KEY, type By } from "./arrange-kept.ts";
 import { isGoing, StandItems } from "./going.tsx";
 import { Btn, ChipButton, Field, Seg, SelectionBar, TableRow } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
@@ -27,43 +28,17 @@ import { RowBody, RowFacts, TaskMark } from "./row.tsx";
 import { prFact, rowSays, rowTip, signOf, type RowCtx, type RowSays, type RowSign } from "./row-says.ts";
 import { roundIds } from "./sidebar-model.ts";
 
+export { readBy, readCompact, takeKeptFocus } from "./arrange-kept.ts";
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
 /** The two arrangements and Compact are offered from this many tasks on: under it All tasks is by state. */
 export const LIST_FROM = 8;
-export type By = "state" | "project";
-/** D662's key: "list" is Compact, and "focus" is what a device kept before D1154 (takeKeptFocus). */
-const MODE_KEY = "ducter.onhand.mode";
-const BY_KEY = "ducter.onhand.by";
 const LONG_MS = 6 * 3600_000;
-
-const kept = (key: string): string => {
-  try {
-    return localStorage.getItem(key) ?? "";
-  } catch {
-    return "";
-  }
-};
-/** v "" forgets it; a private window keeps it for this page only. */
-const keep = (key: string, v: string) => {
-  try {
-    v ? localStorage.setItem(key, v) : localStorage.removeItem(key);
-  } catch {}
-};
-export const readBy = (): By => (kept(BY_KEY) === "project" ? "project" : "state");
-export const readCompact = (): boolean => kept(MODE_KEY) === "list";
 export function setCompact(on: boolean) {
   L.compact = on;
   if (!on) (L.picking = false), (L.sort = "urgency");
   keep(MODE_KEY, on ? "list" : "");
 }
-/** Whether this device last looked at Tasks in 专注, asked once and then forgotten. */
-export function takeKeptFocus(): boolean {
-  if (kept(MODE_KEY) !== "focus") return false;
-  keep(MODE_KEY, "");
-  return true;
-}
-
 /** Shown from eight tasks, or while a choice is kept, so a person with a few sees neither. */
 export const arrangeShown = () => L.by !== "state" || L.compact || A.S.board().lanes.slice(0, 4).flat().length >= LIST_FROM;
 

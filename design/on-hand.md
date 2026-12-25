@@ -383,6 +383,21 @@ get back". *What Focus was for (the author, 2026-12-25):* 「像 conductor 那�
 pinned things in the sidebar; folding the part under them does the same and is remembered. *Replaces* D1092 (1), (7), (8), D1106, D1121 (1)–(4) once built.
 *Prototype:* `design/prototypes/one-place.html`.
 
+**As built on the web and the phone** (`desk.tsx`, `desk-model.ts`, `sidebar.tsx`, `onhand.tsx`, `ask-row.ts`; driven in a real browser by `one-place-d1154.test.ts`). The
+same `sidebar.json`, words and order as the Mac; what is only the browser's:
+
+- *A press is never lost.* What made a pinned task "sometimes do nothing" was the move itself: for half a second a view transition took every press. From task to task the
+  page now changes at once and the new column fades in; a press during a move between levels ends the move and lands on what is under it (`pressThrough`, `nav.ts`).
+- *Keys the browser keeps.* ⌘1 and ⌘2 reach the page in the installed app; a tab in a browser may keep them. ⌃1…⌃9 are the page's (Alt+1…9 off a Mac). ⌃Tab moves between a
+  layout's columns, or a single column's tabs; browsers keep it for their own tabs, so ⌥⌘← → do the same.
+- *Widths:* one column under 1040, two under 1500, three from there. Fewer than the kept ones fold into tabs, and the kept layout is not written. Under 1000 there
+  is no sidebar: the pinned tabs, with 全部 / All held at the left, stand on All tasks and on every task, and ‹ 对话 / Conversation is above them.
+- *The phone's groups:* pinned tasks and a pinned group's tasks are that one row. 这个任务 (⋯) puts a task into a group or takes it out; there is no drag.
+- *Auto and the past on a phone* stand at the foot of All tasks: Auto, 做过的事, 替你做过的.
+- *A tab in the hand* stays faint in its place while its name follows the pointer, as a row does. The chosen tab gives way to its neighbours down to 160.
+- *An ask's row* (`answersInRow`): every field of a decision is placed as "row" or "read" (`ASK_FIELDS` in `open-asks.ts`), and a new one does not typecheck until it is. 「n 个都按默认」 /
+  Go on all n defaults counts and answers the same set, in the conversation too. A written reply's row opens on its draft.
+
 ### One row, one budget (D1152)
 
 *Who:* the developer with ten to thirty tasks, glancing for "what moved, what needs me"; the consumer with

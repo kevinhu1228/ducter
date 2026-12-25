@@ -52,7 +52,8 @@ import { ensureSteps, failedReport, Outcome, PeekPicture, peekSaid, peekTask, sa
 import { healthLine, reviewLine } from "./past.tsx";
 import { hasPR, PrLine, prFacts, prPhaseWords, prRowOf, prWords } from "./onhand-pr.tsx";
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
-import { Arrange, arrangeShown, BulkBar, FilterControl, FilterLine, filterCount, LIST_FROM, ListBoard, listRows, readBy, readCompact, roundsAsOne, setCompact, SortControl, taskMatches, truthState, ViewsControl, type By, type ListSection } from "./onhand-list.tsx";
+import { readBy, readCompact, type By } from "./arrange-kept.ts";
+import { Arrange, arrangeShown, BulkBar, FilterControl, FilterLine, filterCount, LIST_FROM, ListBoard, listRows, roundsAsOne, setCompact, SortControl, taskMatches, truthState, ViewsControl, type ListSection } from "./onhand-list.tsx";
 import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
 import { IS_APPLE } from "./keys-label.ts";
 
@@ -2107,7 +2108,7 @@ export function OnHandList({ room }: { room: Room }) {
       {/* D285: 做过的事 / Past tasks: what you have seen, and everything before it.
           D702: with the project column they live in the rail's foot; a phone keeps one
           quiet line. */}
-      {room !== "full" && !q && <PastLinks auto={!!keepsOn?.length} />}
+      {room !== "full" && !q && <PastLinks />}
       {bar}
     </div>
   );
@@ -2541,13 +2542,12 @@ export function ongoingCount(): number {
   return routines + tasks;
 }
 
-/** D702: the places at the foot of All tasks where no sidebar holds them. auto: the page has the Autos
- *  themselves, so their place isn't said again. */
-function PastLinks({ auto }: { auto?: boolean }) {
-  const n = auto ? 0 : ongoingCount();
+/** D702: the places at the foot of All tasks where no sidebar holds them; Auto is one with none too (D1154). */
+function PastLinks() {
+  const n = ongoingCount();
   return (
     <div class="past-links">
-      {n > 0 && <PastLink words={t("og.link", n)} tab="ongoing" />}
+      <PastLink words={n > 0 ? t("og.link", n) : t("keep.section")} tab="ongoing" />
       <PastLink words={t("past.link")} />
       {/* D300: 替你做过的 / Done for you: what went out in the person's name. */}
       <button class="past-link" onClick={() => openDid()}>

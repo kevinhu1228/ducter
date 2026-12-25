@@ -30186,7 +30186,7 @@ button.sb-name:hover {
 /* A tab carried: it follows the hand over the others; a bar says where it lands. */
 .desk-row.carrying { user-select: none; cursor: grabbing; }
 .desk-row.carrying .ftab.dragging { pointer-events: none; }
-.ftab.dragging { z-index: 20; opacity: 0.88; pointer-events: none; background: var(--surface); color: var(--ink); box-shadow: var(--knob); transition: none; }
+.ftab.dragging { opacity: 0.45; }
 .ftab.drop-before::before,
 .ftab.drop-after::after {
   content: "";
@@ -30222,7 +30222,7 @@ button.sb-name:hover {
   display: block;
   width: max-content;
   max-width: calc(100% - 32px);
-  margin: 24px auto 0;
+  margin: 64px auto 0; /* clear of the tabs */
   padding: 6px 12px;
   border-radius: var(--r-md);
   background: var(--surface);

@@ -65,6 +65,7 @@ export function swapIn(apply: () => void, id?: string) {
   if (there || typeof document !== "object" || still()) return;
   // Preact renders in a microtask; a timer runs after it.
   setTimeout(() => {
+    if (typeof document !== "object") return;
     const ms = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--t-switch")) || 0;
     (document.querySelector(sel) ?? document.querySelector(".task-page"))?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "ease-out" });
   }, 0);
