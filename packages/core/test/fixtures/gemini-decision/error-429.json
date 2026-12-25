@@ -1,0 +1,7 @@
+{
+  "_source": "google-gemini/gemini-api-cli@f1c3b2be, tests/contract/decide_test.go, the rate-limit body with its Retry-After header, verbatim.",
+  "error": {
+    "code": "rate_limit",
+    "message": "slow down"
+  }
+}

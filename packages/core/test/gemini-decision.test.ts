@@ -1,7 +1,7 @@
-// Issue #906: Gemini Decision (gemini-decision-1) client, bijective safe option-key mapping,
+// Issue #906, D1158: Gemini Decision client, bijective safe option-key mapping,
 // key store isolation, backward-compatible settings transitions, and loopback sandbox round-trip.
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bodies } from "@ducter/protocol";
@@ -60,19 +60,23 @@ test("Gemini Decision client: documented wire, x-goog-api-key header, strict ans
   expect(sent[0]!.url).toBe("https://generativelanguage.googleapis.com/v1beta/decisions");
   expect((sent[0]!.init.headers as Record<string, string>)["x-goog-api-key"]).toBe("AIza-test-not-a-real-key");
   const body = JSON.parse(String(sent[0]!.init.body));
-  expect(body).toEqual({ model: "gemini-decision-1", input: "the message", questions: { pick: geminiDecisionQuestion(Q).question } });
+  expect(body).toEqual({ model: "gemini-decision-2", input: "the message", questions: { pick: geminiDecisionQuestion(Q).question } });
 
-  // noul response with probability + confidence.
-  const noul = parseGeminiDecisionResponse(fixture("noul-ok.json"), { work: { type: "noul", instructions: "Is it work?" } });
-  expect(noul.answers.work).toEqual({ type: "noul", noul: 0.98, confidence: 0.98 });
-  expect(noul.usage).toEqual({ total_tokens: 180, total_input_tokens: 180, total_output_tokens: 0 });
+  // The response Google's own CLI is tested on, beside a question of another kind we didn't ask.
+  const theirs = parseGeminiDecisionResponse(fixture("google-cli-choice.json"), { route: { type: "choice", instructions: "Which queue should handle this request?", criteria: { billing: "Invoices or refunds", technical: "Bugs or outages", other: "Anything else" } } });
+  expect(theirs.answers).toEqual({ route: { type: "choice", choice: "technical", confidence: 0.91, probabilities: { billing: 0.03, technical: 0.91, other: 0.06 } } });
+
+  // The words count nothing but input; the answer names no model of its own, so the asked one is logged.
+  const parsed = parseGeminiDecisionResponse(fixture("choice-ok.json"), { pick: geminiDecisionQuestion(Q).question });
+  expect(parsed.model).toBeUndefined();
+  expect(parsed.usage).toEqual({ total_tokens: 412, total_input_tokens: 412, total_output_tokens: 0 });
 
   // Unknown option or prototype property name is refused.
   expect(() => parseGeminiDecisionResponse(fixture("choice-unknown.json"), { pick: geminiDecisionQuestion(Q).question })).toThrow(GeminiDecisionError);
   expect(() => parseGeminiDecisionResponse({ answers: { pick: { type: "choice", choice: "toString" } } }, { pick: geminiDecisionQuestion(Q).question })).toThrow(GeminiDecisionError);
 
-  // Validation guards: noul rejects criteria, choice requires 2..255 options and safe keys.
-  expect(() => validateGeminiDecisionQuestions({ q: { type: "noul", instructions: "ok", criteria: { a: "b" } } as never })).toThrow(GeminiDecisionError);
+  // Validation guards: only a choice, of 2..255 options and safe keys.
+  expect(() => validateGeminiDecisionQuestions({ q: { type: "noul", instructions: "ok" } } as never)).toThrow(GeminiDecisionError);
   expect(() => validateGeminiDecisionQuestions({ q: { type: "choice", instructions: "ok", criteria: { only: "one" } } })).toThrow(GeminiDecisionError);
   expect(() => validateGeminiDecisionQuestions({ q: { type: "choice", instructions: "ok", criteria: { "auto:1": "bad", ok: "good" } } })).toThrow(GeminiDecisionError);
   const many = { type: "choice" as const, instructions: "pick", criteria: Object.fromEntries(Array.from({ length: 256 }, (_, i) => [`o${i}`, "x"])) };
@@ -82,10 +86,12 @@ test("Gemini Decision client: documented wire, x-goog-api-key header, strict ans
   for (const [status, why, resBody, headers] of [
     [400, "key", fixture("error-400-key.json"), {}],
     [400, "invalid", fixture("error-400-invalid.json"), {}],
-    [401, "key", { error: { message: "unauthorized" } }, {}],
+    [400, "blocked", fixture("error-400-blocked.json"), {}],
+    [200, "blocked", fixture("blocked.json"), {}],
+    [401, "key", fixture("error-401-key.json"), {}],
     [403, "key", { error: { message: "forbidden" } }, {}],
     [422, "invalid", { error: { message: "unprocessable" } }, {}],
-    [429, "rate", { error: { message: "quota" } }, { "retry-after": "3" }],
+    [429, "rate", fixture("error-429.json"), { "retry-after": "3" }],
     [503, "server", {}, {}],
   ] as const) {
     const e = await createGeminiDecision({ key: () => "AIza-secret", fetch: reply(status, resBody, headers) as typeof fetch })
@@ -165,6 +171,19 @@ test("bijective safe option-key mapping handles route-read colons, collisions, a
   expect(netCalls).toBe(0);
 });
 
+test("words Google's policy refuses are their own reason in the Log, and the door does what it did before", async () => {
+  for (const [status, name] of [[200, "blocked.json"], [400, "error-400-blocked.json"]] as const) {
+    const client = createGeminiDecision({ key: () => "k", fetch: (async () => new Response(JSON.stringify(fixture(name)), { status })) as unknown as typeof fetch });
+    const reads: Bodies["decide_read"][] = [];
+    const decide = createDecide({ backend: () => geminiDecisionBackend(client), now: () => 0, log: (b) => reads.push(b) });
+    expect(await decide(Q)).toMatchObject({ pick: "partner", fell: "blocked", backend: "gemini" });
+    expect(reads.map((x) => x.fell)).toEqual(["blocked"]);
+  }
+  // A malformed question or a bad key stays an error, not a refusal.
+  const bad = createGeminiDecision({ key: () => "k", fetch: (async () => new Response(JSON.stringify(fixture("error-400-invalid.json")), { status: 400 })) as unknown as typeof fetch });
+  expect(await createDecide({ backend: () => geminiDecisionBackend(bad), now: () => 0 })(Q)).toMatchObject({ pick: "partner", fell: "error" });
+});
+
 test("low confidence falls back on door (0.8) and thread answer (0.85) floors", async () => {
   const lowClient = createGeminiDecision({ key: () => "k", fetch: (async () => new Response(JSON.stringify(fixture("choice-low.json")), { status: 200 })) as unknown as typeof fetch });
   const decide = createDecide({ backend: () => geminiDecisionBackend(lowClient), now: () => 0 });
@@ -208,14 +227,14 @@ test("settings: backward-compatible legacy Jev, non-destructive missing-key fall
   stops.push(() => void (wasGate === undefined ? delete process.env.DUCTER_DECIDE_JEV : (process.env.DUCTER_DECIDE_JEV = wasGate)));
   delete process.env.DUCTER_DECIDE_JEV;
 
-  // 1. Seed legacy settings.json (`decide: { jev: true }`) + Jev key; view stays identical to pre-#906.
+  // 1. Seed legacy settings.json (`decide: { jev: true }`) + Jev key; an older client still reads `jev` and `key`.
   jevKeyStore(dir).set("ts-legacy-key");
   writeFileSync(join(dir, SETTINGS_FILE), JSON.stringify({ decide: { jev: true } }, null, 2));
   const core1 = startCore({ dataDir: dir, port: 0, batchMs: 5 });
   stops.push(() => core1.stop());
   expect(core1.settings.decideBackend()).toBe("jev");
   expect(core1.settings.decideJev()).toBe(true);
-  expect(core1.settings.get().decide).toEqual({ jev: true, key: true, offered: true });
+  expect(core1.settings.get().decide).toEqual({ jev: true, key: true, backend: "jev", offered: true });
 
   // 2. Switching to Gemini requires a key first.
   core1.settings.set({ decide: { backend: "gemini" } });
@@ -258,7 +277,53 @@ test("settings: backward-compatible legacy Jev, non-destructive missing-key fall
   expect(readFileSync(join(dir, SETTINGS_FILE), "utf8")).toBe(rawOnDisk);
 });
 
-test("live loopback sandbox: real HTTP /v1beta/decisions + core restart recovery", async () => {
+test("settings: a saved key never switches by itself, and a cleared one only turns off its own backend", async () => {
+  const wasGate = process.env.DUCTER_DECIDE_JEV;
+  stops.push(() => void (wasGate === undefined ? delete process.env.DUCTER_DECIDE_JEV : (process.env.DUCTER_DECIDE_JEV = wasGate)));
+  process.env.DUCTER_DECIDE_JEV = "1";
+  // What the file says, the keys kept, the patch, who makes the calls after it.
+  const J = "ts-not-a-real-key";
+  const G = "gemini-not-a-real-key";
+  for (const [file, keys, patch, after] of [
+    // Nothing is picked by saving a key, not even when an old file still names a backend whose key was lost.
+    [{}, "", { geminiKey: G }, "model"],
+    [{ jev: true }, "", { key: J }, "model"],
+    [{ jev: false, backend: "gemini" }, "", { geminiKey: G }, "model"],
+    // Clearing one key leaves the other in use, and clearing the one in use goes back to the person's model.
+    [{ jev: false, backend: "gemini" }, "jg", { key: "" }, "gemini"],
+    [{ jev: true }, "jg", { geminiKey: "" }, "jev"],
+    [{ jev: true }, "jg", { key: "" }, "model"],
+    [{ jev: false, backend: "gemini" }, "jg", { geminiKey: "" }, "model"],
+    // An older client sends only `jev`: false turns Jev off and leaves Gemini alone.
+    [{ jev: true }, "j", { jev: false }, "model"],
+    [{ jev: false, backend: "gemini" }, "jg", { jev: false }, "gemini"],
+    [{ jev: false, backend: "gemini" }, "jg", { jev: true }, "jev"],
+    [{ jev: false, backend: "gemini" }, "g", { jev: true }, "gemini"],
+    // A key and its pick in one patch; a pick with no key changes nothing; `backend` wins over `jev`.
+    [{ jev: true }, "j", { geminiKey: G, backend: "gemini" }, "gemini"],
+    [{ jev: true }, "j", { backend: "gemini" }, "jev"],
+    [{ jev: true }, "jg", { backend: "gemini", jev: true }, "gemini"],
+    [{ jev: true }, "jg", { backend: "gemini", geminiKey: "" }, "jev"],
+    [{ jev: false, backend: "gemini" }, "g", { backend: "model" }, "model"],
+    [{ jev: true }, "j", { backend: "someone-else" as never }, "jev"],
+  ] as const) {
+    const dir = tempDir();
+    if (keys.includes("j")) jevKeyStore(dir).set(J);
+    if (keys.includes("g")) geminiDecisionKeyStore(dir).set(G);
+    writeFileSync(join(dir, SETTINGS_FILE), JSON.stringify({ decide: file }));
+    const core = startCore({ dataDir: dir, port: 0, batchMs: 5 });
+    core.settings.set({ decide: patch });
+    const said = JSON.stringify([file, keys, patch]);
+    expect([said, core.settings.decideBackend()]).toEqual([said, after]);
+    expect(core.settings.get().decide).toMatchObject({ jev: after === "jev", backend: after });
+    // Saved as it stands: a key pasted later finds nothing waiting for it.
+    core.settings.set({ decide: { key: J, geminiKey: G } });
+    expect([said, core.settings.decideBackend()]).toEqual([said, after]);
+    await core.stop();
+  }
+});
+
+test("loopback: a local HTTP /v1beta/decisions + core restart recovery", async () => {
   const dir = tempDir();
   const seenHeaders: string[] = [];
   const server = Bun.serve({
@@ -312,3 +377,48 @@ test("live loopback sandbox: real HTTP /v1beta/decisions + core restart recovery
   expect(seenHeaders).toEqual([GKEY, GKEY]);
   expect(JSON.stringify(logged)).not.toContain(GKEY);
 });
+
+test("the eval a contributor runs with their own key: cost said first, real reads through the port, a limit waited out, no key in what it prints or writes", async () => {
+  const KEY = "gemini-eval-not-a-real-key";
+  let calls = 0;
+  let refuse = false;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      if (refuse) return Response.json(fixture("error-400-key.json"), { status: 400 });
+      if (++calls === 1) return Response.json(fixture("error-429.json"), { status: 429, headers: { "retry-after": "0.05" } });
+      const { questions } = (await req.json()) as { questions: { pick: { criteria: Record<string, string> } } };
+      const ids = Object.keys(questions.pick.criteria).sort();
+      return Response.json({ answers: { pick: { type: "choice", choice: ids[0], probabilities: Object.fromEntries(ids.map((k, i) => [k, i ? 0.02 : 0.96])), confidence: 0.96 } }, usage: { total_input_tokens: 300, input_tokens_by_modality: [{ modality: "text", tokens: 300 }], total_output_tokens: 0, total_tokens: 300 } });
+    },
+  });
+  stops.push(() => server.stop(true));
+  const out = tempDir();
+  const run = async (...args: string[]) => {
+    const p = Bun.spawn([process.execPath, join(import.meta.dir, "../../partner/eval/exp-routing.ts"), "--via", "port", "--backend", "gemini", ...args], {
+      env: { ...process.env, GEMINI_API_KEY: KEY, DUCTER_GEMINI_DECISION_BASE: `http://127.0.0.1:${server.port}`, EXP_ROUTING_OUT: out },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const text = (await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()])).join("\n");
+    return { code: await p.exited, text };
+  };
+  // More reads than places: each holds one place, and none waits for a second until its time is up.
+  const r = await run("--e", "e1", "--repeat", "1", "--limit", "8", "--concurrency", "2");
+  expect([r.code, r.text]).toEqual([0, expect.stringContaining("Fell back through the port: 0 (none)")]);
+  expect(r.text.indexOf("on a paid key")).toBeLessThan(r.text.indexOf("# research/299"));
+  expect(r.text).toContain("8 reads on gemini-decision-2");
+  expect(r.text).toContain("Failed calls: GeminiDecision: rate (429) × 1.");
+  expect(r.text).toContain("Input tokens per read: 300.");
+  const written = readdirSync(out).map((f) => readFileSync(join(out, f), "utf8"));
+  expect(written).toHaveLength(2);
+  for (const x of [r.text, ...written]) expect(x).not.toContain(KEY);
+  // A refused key stops at once and says so, without the key.
+  refuse = true;
+  const bad = await run("--e", "e2", "--repeat", "1", "--limit", "8", "--concurrency", "2");
+  expect(bad.code).toBe(1);
+  expect(bad.text).toContain("Gemini refused the key");
+  expect(bad.text).not.toContain(KEY);
+  expect(readdirSync(out)).toHaveLength(2);
+}, 30_000);

@@ -1,6 +1,7 @@
 // D969 (research/299): the decision port. One typed question at a chat-app door,
 // one pick back with a confidence when the backend has one. It never throws to the caller and it
-// always falls back to what the door did before it existed: on a timeout, an error, a pick below
+// always falls back to what the door did before it existed: on a timeout, an error, words the backend
+// refuses to read, a pick below
 // the confidence the question asks, an answer that isn't one of the options, or a day's budget spent.
 //
 // What it may decide is meaning only (is this work, for which Auto; D1018: do the owner's words say yes to
@@ -14,7 +15,7 @@
 // sending the judged words to that vendor). Every read is logged as `decide_read` (which door,
 // backend, pick, confidence, time, fell back or not), never with the words.
 import type { Bodies } from "@ducter/protocol";
-import type { GeminiDecisionClient } from "./gemini-decision.ts";
+import { GeminiDecisionError, type GeminiDecisionClient } from "./gemini-decision.ts";
 import type { JevClient } from "./jev.ts";
 
 export type DecideDoor = "door" | "mention" | "answer" | "route";
@@ -65,6 +66,9 @@ export interface DecideBackend {
 /** A backend's answer that couldn't be read as a pick at all. */
 export class Unreadable extends Error {}
 
+/** The backend refused to read the words at all (its input policy), apart from a failure of ours or theirs. */
+export class Blocked extends Error {}
+
 export const DECIDE_TIMEOUT_MS = 30_000;
 export const DECIDE_MIN_P = 0.7;
 /** Reads a day per door, past which the fallback applies without a call (research/299 §4). */
@@ -109,8 +113,8 @@ export function createDecide(o: { backend: () => DecideBackend | undefined; now:
       if (!q.options.some((x) => x.id === r.pick)) return fall("other", b.id, got);
       if (r.pick !== q.fallback && r.p !== undefined && r.p < (q.minP ?? DECIDE_MIN_P)) return fall("low", b.id, got);
       return write(q, { pick: r.pick, backend: b.id, ms: Math.max(0, o.now() - t0), ...got });
-    } catch {
-      return fall("error", b.id);
+    } catch (e) {
+      return fall(e instanceof Blocked ? "blocked" : "error", b.id);
     } finally {
       clearTimeout(timer);
     }
@@ -179,14 +183,15 @@ export function jevBackend(client: JevClient): DecideBackend {
   };
 }
 
-// ---------- Gemini Decision (opt-in, issue #906) ----------
+// ---------- Gemini (opt-in; issue #906, D1158) ----------
 
 const SAFE_GEMINI_OPTION = /^[A-Za-z0-9_-]{1,64}$/;
 const isSafeGeminiOption = (id: string) => SAFE_GEMINI_OPTION.test(id) && id !== "__proto__" && !Object.prototype.hasOwnProperty.call(Object.prototype, id);
 
 /**
- * The question as one Gemini Decision `choice`, with a deterministic bijective key map so option
- * ids containing colons or other characters (e.g. `auto:<id>` in route-read.ts) round-trip cleanly.
+ * The question as one Gemini Decision `choice`, with a deterministic bijective key map. Google takes
+ * wider option ids than these (docs/decisions: up to 128 characters), but the narrow set can't trip its
+ * rules on whitespace and length, and ids containing colons or other characters (e.g. `auto:<id>` in route-read.ts) round-trip cleanly.
  */
 export function geminiDecisionQuestion(q: DecideQuestion): { question: { type: "choice"; instructions: string; criteria: Record<string, string> }; reverse: Map<string, string> } {
   const unique: DecideOption[] = [];
@@ -225,9 +230,11 @@ export function geminiDecisionBackend(client: GeminiDecisionClient): DecideBacke
     id: "gemini",
     async read(q, signal) {
       const { question, reverse } = geminiDecisionQuestion(q);
-      const r = await client.ask({ input: q.state, questions: { pick: question } }, signal);
+      const r = await client.ask({ input: q.state, questions: { pick: question } }, signal).catch((e: unknown) => {
+        throw e instanceof GeminiDecisionError && e.why === "blocked" ? new Blocked("Gemini refused the input") : e;
+      });
       const a = r.answers.pick;
-      if (!a || a.type !== "choice" || typeof a.choice !== "string") throw new Unreadable("no choice in Gemini Decision's answer");
+      if (!a) throw new Unreadable("no choice in Gemini Decision's answer");
       const pick = reverse.get(a.choice);
       if (pick === undefined) throw new Unreadable("unknown choice key in Gemini Decision's answer");
       const p = typeof a.probabilities?.[a.choice] === "number" ? a.probabilities[a.choice] : a.confidence;

@@ -4,7 +4,7 @@
 // and quiet hours in push.json (push.ts), the rest in settings.json.
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Bodies, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemItemPast, MemView, NewTasks, PeersSettings, QuietHours, Settings, SettingsPatch, TalkLanguage, TaskAccount } from "@ducter/protocol";
+import type { Bodies, DecideBackendKind, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemItemPast, MemView, NewTasks, PeersSettings, QuietHours, Settings, SettingsPatch, TalkLanguage, TaskAccount } from "@ducter/protocol";
 import { DEFAULT_PROACTIVE_BUDGET, FIRST_MEETS, isFirstMeet, DEFAULT_AFTER_CHOICES, DEFAULT_PROACTIVE, HARNESSES, PROACTIVE_MODES, baseTag, inferLanguages, isHarnessId, normalizeTag, type Brain, type HarnessId, type LangTag, type ProactiveMode, type YourLanguages } from "@ducter/protocol";
 import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore, MemIdentity, SettingsApi } from "@ducter/protocol/src/internal.ts";
@@ -77,8 +77,8 @@ interface SettingsFile {
   memTalkOffer?: number | "no" | "done";
   /** D905: Ducter's few lines in the person's Working Memory (off by default). */
   memToday?: boolean;
-  /** D969 / issue #906: typed decision backend at the chat-app doors (off by default; keys are in their own files). */
-  decide?: { jev?: boolean; backend?: "model" | "jev" | "gemini" };
+  /** D969, D1158: typed decision backend at the chat-app doors (off by default; keys are in their own files). */
+  decide?: { jev?: boolean; backend?: DecideBackendKind };
   /** D965: 代你答 (absent: on). off: the person turned it off; since: when they last turned it on (the guard counts from there). */
   standIn?: { off?: true; since?: string };
   /** D298: false after 别再看了 / Stop looking: the first words never read the person's own agents' records. */
@@ -221,8 +221,8 @@ export interface SettingsStore extends SettingsApi {
   bridgeTrouble(): { code: string } | undefined;
   /** A reversible decision's wait, from the setting. */
   defaultAfterMs(): number;
-  /** D969 / issue #906: the decision port's active backend and keys (stored in their own 0600 files). */
-  decideBackend(): "model" | "jev" | "gemini";
+  /** D969, D1158: the decision port's active backend and keys (stored in their own 0600 files). */
+  decideBackend(): DecideBackendKind;
   decideJev(): boolean;
   jevKey(): string | undefined;
   geminiDecideKey(): string | undefined;
@@ -249,19 +249,17 @@ export function openSettings(opts: {
   decideUsed?: () => boolean;
 }): SettingsStore {
   const path = join(opts.dataDir, SETTINGS_FILE);
-  // D969 / issue #906: the person's own typed-decision keys, apart from settings.json. D1022: the
+  // D969, D1158: the person's own typed-decision keys, apart from settings.json. D1022: the
   // row (Settings › Partner › More, 小判断交给 / Quick calls go to) shows wherever quick calls are
   // made, Jev marked a preview until E3; DUCTER_DECIDE_JEV=1 still shows it anywhere, for that test.
   const jevKeys = jevKeyStore(opts.dataDir);
   const geminiKeys = geminiDecisionKeyStore(opts.dataDir);
   const jevOffered = () => (opts.env ?? process.env).DUCTER_DECIDE_JEV === "1" || (opts.decideUsed?.() ?? false);
-  const activeDecideBackend = (): "model" | "jev" | "gemini" => {
-    const b = data.decide?.backend;
-    if (b === "gemini") return geminiKeys.has() ? "gemini" : "model";
-    if (b === "jev") return jevKeys.has() ? "jev" : "model";
-    if (b === "model") return "model";
-    return data.decide?.jev === true && jevKeys.has() ? "jev" : "model";
-  };
+  /** Who the file says makes the quick calls; `backend` is written only for Gemini (D1158). */
+  const decideWanted = (): DecideBackendKind => data.decide?.backend ?? (data.decide?.jev ? "jev" : "model");
+  const decideReady = (b: DecideBackendKind) => b === "model" || (b === "jev" ? jevKeys : b === "gemini" ? geminiKeys : undefined)?.has() === true;
+  /** Who makes them now: a typed one without its key is the person's own model. */
+  const decideBackend = (): DecideBackendKind => (decideReady(decideWanted()) ? decideWanted() : "model");
   let data: SettingsFile = {};
   if (existsSync(path)) {
     try {
@@ -348,20 +346,7 @@ export function openSettings(opts: {
       ...(data.memFiles !== false ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
       ...(data.memToday ? { memToday: true } : {}),
-      ...(() => {
-        const backend = activeDecideBackend();
-        const show = jevOffered() || data.decide?.jev || backend !== "model" || geminiKeys.has();
-        if (!show) return {};
-        const withGemini = geminiKeys.has() || backend === "gemini";
-        return {
-          decide: {
-            jev: backend === "jev",
-            key: jevKeys.has(),
-            ...(withGemini ? { backend, geminiKey: geminiKeys.has() } : {}),
-            offered: true as const,
-          },
-        };
-      })(),
+      ...(jevOffered() || decideWanted() !== "model" ? { decide: { jev: decideBackend() === "jev", key: jevKeys.has(), backend: decideBackend(), ...(geminiKeys.has() ? { geminiKey: true as const } : {}), offered: true as const } } : {}),
       ...(data.standIn?.off || data.standIn?.since ? { standIn: { ...(data.standIn.off ? { off: true as const } : {}), ...(data.standIn.since ? { since: data.standIn.since } : {}) } } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
       ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
@@ -626,8 +611,8 @@ export function openSettings(opts: {
       changed();
     },
     defaultAfterMs: () => get().defaultAfterMin * 60_000,
-    decideBackend: activeDecideBackend,
-    decideJev: () => activeDecideBackend() === "jev",
+    decideBackend,
+    decideJev: () => decideBackend() === "jev",
     jevKey: () => jevKeys.get(),
     geminiDecideKey: () => geminiKeys.get(),
     rememberChrome(site) {
@@ -778,50 +763,21 @@ export function openSettings(opts: {
         else delete data.memToday;
         did.push("memToday");
       }
-      // D969 / issue #906: keys go to their own 0600 files (never data, never the Log); "" clears a
-      // key and turns its backend off. A typed backend turns on only when its key is kept.
+      // D969, D1158: keys go to their own 0600 files (never data, never the Log); "" clears one. Then who
+      // makes the calls, from who made them before this patch: the asked one when its key is there (an
+      // older client's `jev: false` only turns Jev off), else the same as before, else the person's own
+      // model when that key just went. So a key saved alone never turns on a backend that was waiting
+      // for it in an old file: the person's words go somewhere new only when they pick it.
       if (patch.decide && typeof patch.decide === "object") {
-        if (typeof patch.decide.key === "string") {
-          const k = patch.decide.key.trim().slice(0, 400);
-          jevKeys.set(k || undefined);
-          did.push("decideKey");
-          if (!k && (data.decide?.backend === "jev" || (!data.decide?.backend && data.decide?.jev))) {
-            data.decide = { jev: false };
-            did.push("decide");
-          }
-        }
-        if (typeof patch.decide.geminiKey === "string") {
-          const k = patch.decide.geminiKey.trim().slice(0, 400);
-          geminiKeys.set(k || undefined);
-          did.push("decideGeminiKey");
-          if (!k && data.decide?.backend === "gemini") {
-            data.decide = { jev: false };
-            did.push("decide");
-          }
-        }
-        const reqBackend = patch.decide.backend;
-        if (reqBackend === "model" || reqBackend === "jev" || reqBackend === "gemini") {
-          const cur = activeDecideBackend();
-          if (reqBackend === "model" && (cur !== "model" || data.decide?.jev || data.decide?.backend)) {
-            data.decide = { jev: false };
-            did.push("decide");
-          } else if (reqBackend === "jev" && cur !== "jev" && jevKeys.has()) {
-            data.decide = { jev: true };
-            did.push("decide");
-          } else if (reqBackend === "gemini" && cur !== "gemini" && geminiKeys.has()) {
-            data.decide = { jev: false, backend: "gemini" };
-            did.push("decide");
-          }
-        } else if (typeof patch.decide.jev === "boolean") {
-          const cur = activeDecideBackend();
-          if (patch.decide.jev && cur !== "jev" && jevKeys.has()) {
-            data.decide = { jev: true };
-            did.push("decide");
-          } else if (!patch.decide.jev && cur === "jev") {
-            data.decide = { jev: false };
-            did.push("decide");
-          }
-        }
+        const { key, geminiKey, backend, jev } = patch.decide;
+        const was = decideBackend();
+        if (typeof key === "string") jevKeys.set(key.trim().slice(0, 400) || undefined), did.push("decideKey");
+        if (typeof geminiKey === "string") geminiKeys.set(geminiKey.trim().slice(0, 400) || undefined), did.push("decideGeminiKey");
+        const asked = backend === "model" || backend === "jev" || backend === "gemini" ? backend : jev === true ? "jev" : jev === false && was === "jev" ? "model" : undefined;
+        const next = asked && decideReady(asked) ? asked : decideReady(was) ? was : "model";
+        // Kept as `jev` for Jev and the model, so an older Ducter reads the same file the same way.
+        const kept = next === "gemini" ? { jev: false, backend: next } : { jev: next === "jev" };
+        if (next !== decideWanted()) (data.decide = kept), did.push("decide");
       }
       // D965: the person's own switch; turning it on again starts the guard's count afresh.
       if (patch.standIn && typeof patch.standIn === "object" && !!data.standIn?.off !== !!patch.standIn.off) {

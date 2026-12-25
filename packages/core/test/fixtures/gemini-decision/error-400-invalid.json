@@ -1,7 +1,7 @@
 {
+  "_source": "google-gemini/gemini-api-cli@f1c3b2be, tests/contract/decide_test.go, the server's answer to a malformed request, verbatim.",
   "error": {
-    "code": 400,
-    "message": "Invalid choice criteria: at least 2 options are required.",
-    "status": "INVALID_ARGUMENT"
+    "code": "invalid_request",
+    "message": "questions must have between 1 and 1000 entries"
   }
 }

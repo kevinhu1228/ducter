@@ -13,19 +13,21 @@
 //     with its fall-backs, so what is measured is what ships. --backend model: the cheapest model,
 //     each read one `claude -p`; --backend jev (E3, only with the author's opt-in): TypeSafe's Jev
 //     through core's client (jev.ts), its key from JEV_API_KEY in this run's environment only (never
-//     read from any file). --variant (Jev only): the question's wording, to see the spread; inverted
+//     read from any file); --backend gemini (D1158): Google's, through gemini-decision.ts, its key from
+//     GEMINI_API_KEY in the same way. --variant (Jev and Gemini): the question's wording, to see the spread; inverted
 //     asks the same choice in the negative, so a pick that changes is a polarity miss.
 // Each `claude -p` read has no tools, no MCP, no settings and no session kept (so no
 // ~/.claude/projects folder is made), in a scratch directory. Corpus: exp-routing/corpus.ts (synthetic:
-// with Jev every read leaves this computer for TypeSafe, so never real traffic).
-// Results: packages/partner/eval/results/<date>-exp-routing-<e>[-port-<backend>[-<variant>]]-<model>.{json,md}.
+// with Jev or Gemini every read leaves this computer for TypeSafe or Google, so never real traffic).
+// Results: packages/partner/eval/results/<date>-exp-routing-<e>[-port-<backend>[-<variant>]]-<model>.{json,md}
+// (EXP_ROUTING_OUT: another folder).
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AUTOS, E1, E1_AUTO, E2, whoOf, type E1Item, type E2Item } from "./exp-routing/corpus.ts";
 import { doorQuestion } from "../../core/src/channel-door.ts";
 import { createDecide, geminiDecisionBackend, jevBackend, modelBackend, type DecideBackend, type DecideQuestion } from "../../core/src/decide.ts";
-import { createGeminiDecision, GEMINI_DECISION_TIMEOUT_MS, type GeminiDecisionClient } from "../../core/src/gemini-decision.ts";
+import { createGeminiDecision, GEMINI_DECISION_MODEL, GEMINI_DECISION_TIMEOUT_MS, GeminiDecisionError, type GeminiDecisionClient } from "../../core/src/gemini-decision.ts";
 import { createJev, JEV_TIMEOUT_MS, type JevClient } from "../../core/src/jev.ts";
 import { mentionQuestion } from "../../core/src/mention-read.ts";
 
@@ -48,7 +50,7 @@ if (BACKEND === "jev" && !process.env.JEV_API_KEY) throw new Error("--backend je
 if (BACKEND === "gemini" && !process.env.GEMINI_API_KEY) throw new Error("--backend gemini needs GEMINI_API_KEY in this run's environment (the author's own key; it is never read from a file)");
 const ARM = VIA === "port" ? `-port-${BACKEND}${TYPED && VARIANT !== "base" ? `-${VARIANT}` : ""}` : "";
 const BASE = `${new Date().toLocaleDateString("sv")}-exp-routing-${arg("e", "e1")}${ARM}-${TYPED ? BACKEND : MODEL}`;
-const RESULTS = resolve(import.meta.dir, "results");
+const RESULTS = process.env.EXP_ROUTING_OUT || resolve(import.meta.dir, "results");
 const date = new Date().toLocaleDateString("sv");
 const CWD = mkdtempSync(join(tmpdir(), "exp-routing-"));
 
@@ -157,19 +159,19 @@ async function twoTries<T>(system: string, prompt: string, read: (r: Record<stri
 
 /** Jev's price per million input tokens (output is free), as the vendor lists it (research/299 §0). */
 const JEV_PER_MTOK = 0.042;
-/** Gemini Decision 1's price per million input tokens (output is free). */
+/** Gemini Decision's price per million input tokens (output is free), the same for gemini-decision-1 and -2. */
 const GEMINI_DECISION_PER_MTOK = 0.1;
 let jevIn = 0;
 let geminiIn = 0;
 const jevClient = BACKEND === "jev" ? createJev({ key: () => process.env.JEV_API_KEY, ...(process.env.DUCTER_JEV_MODEL ? { model: process.env.DUCTER_JEV_MODEL } : {}) }) : undefined;
 const jevCounted: JevClient | undefined = jevClient
   ? {
-      ask: (req, signal) =>
-        slot(async () => {
-          const r = await jevClient.ask(req, signal);
-          jevIn += r.usage?.input_tokens ?? 0;
-          return r;
-        }),
+      // No slot of its own: the port's read already holds one (a second wait for one ran into the 3 s limit).
+      ask: async (req, signal) => {
+        const r = await jevClient.ask(req, signal);
+        jevIn += r.usage?.input_tokens ?? 0;
+        return r;
+      },
     }
   : undefined;
 const geminiClient =
@@ -180,16 +182,23 @@ const geminiClient =
         ...(process.env.DUCTER_GEMINI_DECISION_MODEL ? { model: process.env.DUCTER_GEMINI_DECISION_MODEL } : {}),
       })
     : undefined;
-const geminiCounted: GeminiDecisionClient | undefined = geminiClient
-  ? {
-      ask: (req, signal) =>
-        slot(async () => {
-          const r = await geminiClient.ask(req, signal);
-          geminiIn += r.usage?.total_input_tokens ?? 0;
-          return r;
-        }),
-    }
-  : undefined;
+/** Why Gemini's reads failed, by the client's own word for it (never Google's text, the key or the input). */
+const geminiFails = new Map<string, number>();
+/** One read's client: counts its tokens and keeps why it failed, so a rate limit is waited out and a refused key stops the run. */
+function geminiCounted(failed: (e: GeminiDecisionError) => void): GeminiDecisionClient {
+  return {
+    ask: async (req, signal) => {
+      try {
+        const r = await geminiClient!.ask(req, signal);
+        geminiIn += r.usage?.total_input_tokens ?? 0;
+        return r;
+      } catch (e) {
+        if (e instanceof GeminiDecisionError) failed(e);
+        throw e;
+      }
+    },
+  };
+}
 /** The question's wording, for a typed decision backend's spread and polarity check (the options and their meaning stay). */
 function variantOf(q: DecideQuestion): DecideQuestion {
   if (VARIANT === "base" || !TYPED) return q;
@@ -201,6 +210,14 @@ function variantOf(q: DecideQuestion): DecideQuestion {
   } as const;
   return { ...q, question: words[VARIANT] };
 }
+function questionOf(it: E1Item | E2Item, i: number, run: number): DecideQuestion {
+  if (E === "e1") {
+    const x = it as E1Item;
+    return doorQuestion({ auto: E1_AUTO.title, about: E1_AUTO.about, channel: x.lang === "zh" ? "#报销" : "#expenses", who: whoOf(i), text: x.text, files: x.files ?? [], ...(x.reaction ? { reaction: x.reaction } : {}) });
+  }
+  const x = it as E2Item;
+  return mentionQuestion({ kind: "slack", chat: "C1", who: whoOf(i), text: x.text, messageId: `${x.id}-${run}`, app: "Slack", partner: "Ducter" }, x.autos.map((id) => ({ id, title: AUTOS[id].title, about: AUTOS[id].about })));
+}
 async function portRead(it: E1Item | E2Item, i: number, run: number): Promise<Rec> {
   const calls: Call[] = [];
   let why = "";
@@ -210,19 +227,26 @@ async function portRead(it: E1Item | E2Item, i: number, run: number): Promise<Re
     why = String(lastJson(c.text)?.why ?? "");
     return { text: c.text ?? "" };
   });
-  const backend = BACKEND === "jev" ? jevBackend(jevCounted!) : BACKEND === "gemini" ? geminiDecisionBackend(geminiCounted!) : model;
+  let failed: GeminiDecisionError | undefined;
+  const backend = BACKEND === "jev" ? jevBackend(jevCounted!) : BACKEND === "gemini" ? geminiDecisionBackend(geminiCounted((e) => (failed = e))) : model;
   const reads: { ms: number }[] = [];
   const decide = createDecide({ backend: () => backend, now: () => performance.now(), log: (b) => reads.push(b), timeoutMs: BACKEND === "jev" ? JEV_TIMEOUT_MS : BACKEND === "gemini" ? GEMINI_DECISION_TIMEOUT_MS : 180_000, budget: { door: 1e9, mention: 1e9 } });
-  let q: DecideQuestion;
-  if (E === "e1") {
-    const x = it as E1Item;
-    q = doorQuestion({ auto: E1_AUTO.title, about: E1_AUTO.about, channel: x.lang === "zh" ? "#报销" : "#expenses", who: whoOf(i), text: x.text, files: x.files ?? [], ...(x.reaction ? { reaction: x.reaction } : {}) });
-  } else {
-    const x = it as E2Item;
-    q = mentionQuestion({ kind: "slack", chat: "C1", who: whoOf(i), text: x.text, messageId: `${x.id}-${run}`, app: "Slack", partner: "Ducter" }, x.autos.map((id) => ({ id, title: AUTOS[id].title, about: AUTOS[id].about })));
-  }
-  const d = await slot(() => decide(variantOf(q)));
-  const ms = Math.round(reads[0]?.ms ?? d.ms);
+  const q = variantOf(questionOf(it, i, run));
+  const d = await slot(async () => {
+    for (let t = 0; ; t++) {
+      failed = undefined;
+      const r = await decide(q);
+      if (failed) geminiFails.set(failed.message, (geminiFails.get(failed.message) ?? 0) + 1);
+      if (failed?.why === "key") {
+        console.error(`Gemini refused the key (${failed.message}). Nothing was measured and nothing was written.`);
+        process.exit(1);
+      }
+      // A free key's own limit isn't what this measures: wait it out, a few times.
+      if (failed?.why !== "rate" || t >= 4) return r;
+      await Bun.sleep(Math.min(60_000, failed.retryAfterMs ?? 5_000 * 2 ** t));
+    }
+  });
+  const ms = Math.round(reads.at(-1)?.ms ?? d.ms);
   const said = d.said ? ` (said ${d.said}${d.p !== undefined ? ` p ${d.p.toFixed(2)}` : ""})` : "";
   return {
     id: it.id,
@@ -246,8 +270,18 @@ async function portRead(it: E1Item | E2Item, i: number, run: number): Promise<Re
 
 interface Rec { id: string; run: number; pick: string; parsed: boolean; why: string; cost: number; wallMs: number; apiMs?: number; inTok: number; outTok: number; tries: number; model?: string; /** Through the port: the pick's probability (Jev) and why it fell back. */ p?: number; fell?: string }
 const recs: Rec[] = [];
-const items: (E1Item | E2Item)[] = (E === "e1" ? E1 : E2).slice(0, LIMIT || undefined);
+// --limit takes every nth item, so a small run still has every class and both languages.
+const all: (E1Item | E2Item)[] = E === "e1" ? E1 : E2;
+const items = LIMIT && LIMIT < all.length ? Array.from({ length: LIMIT }, (_, i) => all[Math.floor((i * all.length) / LIMIT)]!) : all;
 const total = items.length * REPEAT;
+if (BACKEND === "gemini") {
+  // Said before the first call: what it costs, what is sent and where.
+  const tokens = (s: string) => [...s].reduce((n, c) => n + (c > "\u2e7f" ? 1 : 0.25), 0);
+  const about = Math.round(items.reduce((n, it, i) => n + tokens(JSON.stringify(((q) => [q.state, q.question, q.options])(variantOf(questionOf(it, i, 1))))), 0) * REPEAT);
+  const free = "nothing on a free key (Google may use what a free key sends to improve its products)";
+  console.log(`${total} reads on ${process.env.DUCTER_GEMINI_DECISION_MODEL ?? GEMINI_DECISION_MODEL}, about ${about} input tokens: about $${((about * GEMINI_DECISION_PER_MTOK) / 1e6).toFixed(4)} on a paid key at $${GEMINI_DECISION_PER_MTOK}/MTok, ${free}.`);
+  console.log("What is sent is this repository's made-up messages (exp-routing/corpus.ts), nothing of yours. What is printed and written has no key in it and can be pasted anywhere.\n");
+}
 let done = 0;
 const started = Date.now();
 await Promise.all(
@@ -293,7 +327,9 @@ const spendNote = BACKEND === "jev" ? `Jev: ${jevIn} input tokens at $${JEV_PER_
 lines.push(`Spend $${cost.toFixed(4)} (${spendNote}); wall ${Math.round((Date.now() - started) / 1000)} s.${VIA === "port" ? ` Fell back through the port: ${recs.filter((r) => r.fell).length} (${[...new Set(recs.map((r) => r.fell).filter(Boolean))].join(", ") || "none"}).` : ""}`, "");
 const wall = recs.map((r) => r.wallMs);
 const api = recs.map((r) => r.apiMs ?? 0);
-lines.push(`Latency per read: through a fresh \`claude -p\` p50 ${q(wall, 0.5)} ms, p95 ${q(wall, 0.95)} ms; the model's own API time p50 ${q(api, 0.5)} ms, p95 ${q(api, 0.95)} ms (the floor a direct API call would have). Tokens per read: in ${Math.round(recs.reduce((a, r) => a + r.inTok, 0) / recs.length)}, out ${Math.round(recs.reduce((a, r) => a + r.outTok, 0) / recs.length)}. Unreadable after two tries: ${recs.filter((r) => !r.parsed).length}; second tries: ${recs.filter((r) => r.tries > 1).length}.`, "");
+if (geminiFails.size) lines.push(`Failed calls: ${[...geminiFails].map(([k, n]) => `${k} × ${n}`).join(", ")}.`, "");
+if (TYPED) lines.push(`Latency per read, from this computer: p50 ${q(wall, 0.5)} ms, p95 ${q(wall, 0.95)} ms. Input tokens per read: ${Math.round((jevIn + geminiIn) / recs.length)}.`, "");
+else lines.push(`Latency per read: through a fresh \`claude -p\` p50 ${q(wall, 0.5)} ms, p95 ${q(wall, 0.95)} ms; the model's own API time p50 ${q(api, 0.5)} ms, p95 ${q(api, 0.95)} ms (the floor a direct API call would have). Tokens per read: in ${Math.round(recs.reduce((a, r) => a + r.inTok, 0) / recs.length)}, out ${Math.round(recs.reduce((a, r) => a + r.outTok, 0) / recs.length)}. Unreadable after two tries: ${recs.filter((r) => !r.parsed).length}; second tries: ${recs.filter((r) => r.tries > 1).length}.`, "");
 
 if (E === "e1") {
   const work = recs.filter((r) => (byId.get(r.id) as E1Item).label === "work");
@@ -362,5 +398,5 @@ for (const [id, rs] of [...wrong].sort((a, b) => b[1].length - a[1].length)) {
 const base = BASE;
 writeFileSync(join(RESULTS, `${base}.json`), JSON.stringify({ e: E, model: TYPED ? BACKEND : MODEL, via: VIA, backend: BACKEND, variant: VARIANT, repeat: REPEAT, items: items.length, cost, recs: recs.sort((a, b) => a.id.localeCompare(b.id) || a.run - b.run) }, null, 1) + "\n");
 writeFileSync(join(RESULTS, `${base}.md`), lines.join("\n") + "\n");
-console.log(lines.slice(0, 30).join("\n"));
+console.log((TYPED ? lines.slice(0, lines.indexOf("## Wrong reads")) : lines.slice(0, 30)).join("\n"));
 console.log(`\nwrote ${base}.{json,md}`);
