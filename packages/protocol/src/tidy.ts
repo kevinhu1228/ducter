@@ -224,4 +224,6 @@ export interface CopyTidiedBody {
   why: TidyWhy;
   /** The folder was already gone: only its git record was cleared. */
   gone?: boolean;
+  /** D1140: a copy the task made for itself in its scratch folder, not the one Ducter made for it. */
+  own?: boolean;
 }
