@@ -32215,4 +32215,5 @@ html.kb .looks-row.in-task { display: none; }
 .ar-page.none.r-phone .ar-top h1 { order: 3; flex-basis: 100%; font-size: var(--t20); }
 /* A task that follows one thing: one quiet line under its head. */
 .ar-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); min-height: 40px; font-size: var(--sm); color: var(--ink-soft); }
+.ar-follow .bad { color: var(--failed-ink); font-weight: 600; }
 .ar-follow .acts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }

@@ -34,6 +34,7 @@ func TestAutoPageShots(t *testing.T) {
 		h.app.LocaleFixed, h.app.L = true, i18n.New(lang)
 		h.tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 		h.tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+		h.tt.SetScale(2)
 		h.tt.SetDark(dark)
 		paper := "light"
 		if dark {

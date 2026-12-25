@@ -127,3 +127,22 @@ func TestOldHomeKeepsItsTab(t *testing.T) {
 		t.Errorf("route %v, keep %q", app.Route, app.oh.keep.open)
 	}
 }
+
+// An Auto whose computer sleeps can be moved to an awake one from its row: by its routine, else its task.
+func TestAutoMove(t *testing.T) {
+	app, sent := pastApp(t, i18n.EN)
+	late := &protocol.OngoingHealth{State: "late", Why: "asleep", LateMin: 75, Fix: "move", MoveTo: &protocol.OngoingMoveTo{Device: "local", Name: "Air"}}
+	for _, k := range []protocol.KeepSheet{
+		{ID: "k1", Life: "on", RoutineID: "r1", Health: late},
+		{ID: "k2", Life: "on", TaskIDs: []string{"t1"}, Health: late},
+	} {
+		app.autoMove(&k)()
+		f, ok := lastPast[protocol.OngoingAct](*sent)
+		if want := k.RoutineID + strings.Join(k.TaskIDs, ""); !ok || f.Action != "move" || f.Device != "local" || f.ID != want {
+			t.Errorf("%s: sent %+v", k.ID, f)
+		}
+	}
+	if app.autoMove(&protocol.KeepSheet{Life: "paused", TaskIDs: []string{"t1"}, Health: late}) != nil {
+		t.Error("a paused one is not moved")
+	}
+}

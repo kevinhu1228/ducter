@@ -4,7 +4,7 @@
 // or what is wrong; which computer, which agent, how often and past rounds are on the Auto's own page.
 // What each row says is decided in packages/protocol/src/auto-roster.ts; the words are found here.
 // Beside it, a task that follows one thing: its rhythm, pause and rounds on its own opened page.
-import { autoRoster, type AutoBack, type AutoFact, type AutoMark, type AutoRoster, type AutoRow, type KeepSheet } from "@ducter/protocol";
+import { autoRoster, autoRow, type AutoBack, type AutoFact, type AutoMark, type AutoRoster, type AutoRow, type KeepSheet } from "@ducter/protocol";
 import { useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { A } from "./app.ts";
@@ -79,6 +79,15 @@ export function factWords(f: AutoFact, health?: KeepSheet["health"], now = Date.
   }
 }
 
+/** Its computer sleeps and another of the person's is awake: moves its rounds there, by its own work's record. */
+function moveOf(k: KeepSheet): (() => void) | undefined {
+  const to = k.life === "on" && k.health?.fix === "move" ? k.health.moveTo : undefined;
+  const id = k.routineId ?? k.taskIds[0];
+  if (!to || !id) return undefined;
+  const kind = k.routineId ? ("routine" as const) : ("task" as const);
+  return () => A.ongoingAction(`ongoing:${kind}:${id}:move`, kind, id, { action: "move", device: to.device });
+}
+
 // ---------- a row ----------
 
 /** The row's one state: D1152's marks (a bang, a cross, the pebble at work); between rounds, the
@@ -106,6 +115,7 @@ function Row({ k, row }: { k: KeepSheet; row: AutoRow }) {
   const fact = row.fact ? factWords(row.fact, k.health) : "";
   const came = row.said.at ? ago(A.L, row.said.at) : "";
   const said = came || !fact ? row.said.text : "";
+  const move = moveOf(k);
   const doIt = (a: Act) => (setOpen(false), A.keepAction(keepKey(k.id, a.action), k.id, a));
   return (
     <div class={`ar-row m-${row.mark}${open ? " open" : ""}`} data-auto={k.id} onContextMenu={(e) => (e.preventDefault(), setOpen(true))}>
@@ -133,6 +143,7 @@ function Row({ k, row }: { k: KeepSheet; row: AutoRow }) {
       {open &&
         createPortal(
           <Menu class="pmenu" label={k.title} anchor={at} onClose={() => setOpen(false)}>
+            {move && <MenuItem onClick={() => (setOpen(false), move())}>{t("og.move")}</MenuItem>}
             {canRun(k) && <MenuItem onClick={() => doIt({ action: "look_now" })}>{t("keep.look")}</MenuItem>}
             {k.life === "paused" ? (
               <MenuItem onClick={() => doIt({ action: "resume" })}>{t("og.resume")}</MenuItem>
@@ -222,9 +233,14 @@ export function FollowStrip({ task }: { task: Task }) {
   const paused = k.life === "paused";
   const act = (a: Act) => (setOpen(false), A.keepAction(keepKey(k.id, a.action), k.id, a));
   const says = paused ? (k.pausedUntil ? t("keep.beat.pausedUntil", soon(k.pausedUntil)) : t("keep.beat.paused")) : k.everyMs ? alone(t("keep.edit.every", rhythm(k.everyMs))) : t("auto.follow.back");
+  const fact = autoRow(k).fact;
+  const bad = fact && (fact.kind === "failing" || fact.kind === "failed" || fact.kind === "late") ? factWords(fact, k.health) : "";
+  const move = moveOf(k);
   return (
     <div class="ar-follow">
       <span class="says">{says}</span>
+      {bad && <span class="bad">{bad}</span>}
+      {move && <Btn kind="text" size="sm" label={t("og.move")} onClick={move} />}
       {k.roundsRun > 0 && <Btn kind="text" size="sm" chev label={t(k.roundsRun === 1 ? "auto.follow.round" : "auto.follow.rounds", k.roundsRun)} onClick={() => openKeep(k.id)} />}
       <span class="acts">
         {paused ? (

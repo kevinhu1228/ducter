@@ -213,8 +213,29 @@ func autoCanRun(k *protocol.KeepSheet) bool {
 	return false
 }
 
+// autoMove is what moves its rounds to an awake computer, by its own work's record; nil when nothing would.
+func (a *App) autoMove(k *protocol.KeepSheet) func() {
+	h := k.Health
+	if k.Life != "on" || h == nil || h.Fix != "move" || h.MoveTo == nil {
+		return nil
+	}
+	kind, id := "routine", k.RoutineID
+	if id == "" {
+		if len(k.TaskIDs) == 0 {
+			return nil
+		}
+		kind, id = "task", k.TaskIDs[0]
+	}
+	return func() {
+		a.actOngoing("ongoing:"+kind+":"+id+":move", kind, id, "move", func(f *protocol.OngoingAct) { f.Device = h.MoveTo.Device })
+	}
+}
+
 // autoItems is a row's menu.
 func (a *App) autoItems(m *ui.Menu, k *protocol.KeepSheet) {
+	if move := a.autoMove(k); move != nil && m.Item(a.L.T("og.move")).Chosen() {
+		move()
+	}
 	if autoCanRun(k) && m.Item(a.L.T("keep.look")).Chosen() {
 		a.actKeep("keep:"+k.ID+":look", k.ID, "look_now", "")
 	}
@@ -418,6 +439,12 @@ func (a *App) followStrip(c *ui.Context, task *store.Task) {
 	key := "keep:" + k.ID + ":"
 	ui.Row(c.Key("follow")).Gap(t.S4).Wrap().AlignItems(ui.Center).MinHeight(t.ControlSM).MinWidth(0).Margin(0, 0, t.S2, 0).Children(func() {
 		uiText(c.Key("says"), autospace(says)).FontSize(t.SM).TextColor(t.InkSoft).SingleLine().Shrink(0)
+		if f := protocol.AutoRowOf(k).Fact; f != nil && (f.Kind == "failing" || f.Kind == "failed" || f.Kind == "late") {
+			uiText(c.Key("bad"), autospace(a.autoFactWords(f, k.Health))).FontSize(t.SM).FontWeight(600).TextColor(t.Failed.Ink)
+		}
+		if move := a.autoMove(k); move != nil && a.button(c, a.L.T("og.move"), btnText, t.ControlSM, t.Bg) {
+			move()
+		}
 		if k.RoundsRun > 0 {
 			w := "auto.follow.rounds"
 			if k.RoundsRun == 1 {
