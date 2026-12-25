@@ -21,7 +21,7 @@
     { "key": "settings.list.autofill", "text": "登录、付款、填地址时用，锁着存在你的电脑上", "keep": ["地址", "电脑"] },
     { "key": "settings.list.partner", "text": "名字、想事情和做事的 AI agent、怎么说话", "keep": ["事情", "做事", "说话"] },
     { "key": "af.uses.none", "text": "还没用过。每次填写、每次付款都会记在这里。", "keep": ["付款", "这里"] },
-    { "key": "af.kept.file", "text": "解锁用的密钥在一个只有 Ducter 能读的文件里。", "keep": ["解锁", "密钥", "只有", "文件"] },
+    { "key": "af.kept.file", "text": "解锁用的密钥在一个文件里，那台电脑上别的账号读不到。不过，在那里跑命令的任务和 Ducter 用的是同一个账号，也有办法读到它。", "keep": ["解锁", "密钥", "文件", "电脑", "任务", "账号", "办法"] },
     { "key": "mem.health.signed_out.line", "text": "你之前跟我说的我这会儿翻不到；点「登录」，把 Nowledge Mem 的连接提示贴进来就好。", "keep": ["之前", "连接", "提示"] },
     { "key": "mem.rules.note", "text": "这些是 Nowledge Mem 里的规则：连着它的 AI 每次开新对话都会读到，我也是。", "keep": ["规则", "对话", "每次"] },
     { "key": "home.mem.no_space", "text": "还没给这里留一个只有你能看到的地方", "keep": ["只有", "地方", "看到"] },

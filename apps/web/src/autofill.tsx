@@ -443,7 +443,6 @@ function OnePasswordForm({ v, renew, done }: { v: OnePasswordView; renew?: boole
   );
 }
 
-const joinSaid = (a: string, b: string) => (A.L.lang === "zh" ? a + b : `${a} ${b}`);
 
 /** 1Password once connected: how it stands, looked at again, its token changed, or gone. */
 function OnePasswordOpen({ v, done }: { v: OnePasswordView; done: () => void }) {
@@ -462,7 +461,8 @@ function OnePasswordOpen({ v, done }: { v: OnePasswordView; done: () => void }) 
       {v.problem === "not_installed" && v.install && <CopyLine text={v.install} kind="line" />}
       {!v.problem && !v.count && <div class="small">{t("af.op.empty")}</div>}
       {!v.problem && !sure && !!v.noSite && <div class="small">{t("af.op.nosite", v.noSite)}</div>}
-      {!sure && <div class="small">{joinSaid(t("af.op.honest", opHome()), t("af.op.worry"))}</div>}
+      {!sure && <div class="small">{t("af.op.honest", opHome())}</div>}
+      {!sure && <div class="small">{t("af.op.worry")}</div>}
       {!sure && v.unsafeOp && <div class="small af-op-path">{t("af.op.unsafe", v.unsafeOp)}</div>}
       {!sure && moved && <div class="small af-op-path">{t("af.op.found", moved)}</div>}
       {!v.problem && !sure && !v.check && v.lookedAt && <div class="small">{t("af.op.looked", ago(A.L, v.lookedAt))}</div>}

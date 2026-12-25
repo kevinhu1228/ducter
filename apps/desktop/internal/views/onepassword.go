@@ -252,11 +252,8 @@ func (a *App) opOpen(c *ui.Context, f *protocol.ServerFrame, v *protocol.OnePass
 		if v.Problem == "" && v.NoSite > 0 {
 			say(a.L.T("af.op.nosite", v.NoSite), t.InkMuted)
 		}
-		join := " "
-		if a.L.Lang == "zh" {
-			join = ""
-		}
-		say(a.L.T("af.op.honest", a.opHome())+join+a.L.T("af.op.worry"), t.InkMuted)
+		say(a.L.T("af.op.honest", a.opHome()), t.InkMuted)
+		say(a.L.T("af.op.worry"), t.InkMuted)
 		if v.UnsafeOp != "" {
 			say(a.L.T("af.op.unsafe", v.UnsafeOp), t.InkMuted)
 		}
