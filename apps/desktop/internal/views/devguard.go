@@ -64,16 +64,16 @@ func (a *App) sheetFold(c *ui.Context, key, title, summary string, force bool, b
 }
 
 // connFold is a device's or a phone's fold: how it reaches the home (with
-// whether anyone in between can read it), its connections when there is
-// more than itself, and at the very end its one 断开这台 {device}.
-func (a *App) connFold(c *ui.Context, card, id string, via *protocol.DeviceVia, computer string, self *protocol.ReachClient, foot func()) {
+// whether anyone in between can read it), and its connections when there is
+// more than itself.
+func (a *App) connFold(c *ui.Context, card string, via *protocol.DeviceVia, computer string, self *protocol.ReachClient) {
 	t := a.T
 	// The summary is the way it reaches the home now, else how it connects.
 	summary := a.viaWords(card, self)
 	if via != nil {
 		summary = a.L.T("reach.via." + via.Kind)
 	}
-	a.sheetFold(c, card, a.L.T("reach.how"), summary, a.devState().card.cutting == id, func() {
+	a.sheetFold(c, card, a.L.T("reach.how"), summary, false, func() {
 		if via != nil {
 			lineInk := t.InkMuted
 			if !via.Sealed {
@@ -84,7 +84,6 @@ func (a *App) connFold(c *ui.Context, card, id string, via *protocol.DeviceVia, 
 			})
 		}
 		a.viaLine(c, card, computer, self)
-		foot()
 	})
 }
 

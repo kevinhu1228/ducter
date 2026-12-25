@@ -75,8 +75,11 @@ func TestDevicesPassPhoneCard(t *testing.T) {
 				t.Fatalf("%s: the card misses %q: %q", lang, want, tt.Texts())
 			}
 		}
-		// Nothing that can wait shows by default: the steps, the connection, the destructive action.
-		for _, not := range []string{L.T("handset.lock.s1"), L.T("reach.private"), L.T("card.disconnect.device", "Pixel Fold")} {
+		// Nothing that can wait shows by default: the steps, the connection. Removing it is in sight (D1139).
+		if !hasText(tt, L.T("card.disconnect.device", "Pixel Fold")) {
+			t.Errorf("%s: the card has no way to remove the device", lang)
+		}
+		for _, not := range []string{L.T("handset.lock.s1"), L.T("reach.private")} {
 			if hasText(tt, not) {
 				t.Errorf("%s: %q shows before it is asked for", lang, not)
 			}

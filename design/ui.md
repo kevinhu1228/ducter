@@ -619,14 +619,14 @@ A new control is added to the set (and to this table) before it is used.
 | A value row's side link (检查更新 and its 正在检查…, 没能更新 ›; D167) | `sideLink` inside `valueRow` (`settings.go`) | the `Versions` line under the device list (`Btn` kind `text`) |
 | Disclosure row (素材和致谢) and link row | `disclosureRow` (`shared.go`), `linkRow` (`settings.go`) | — |
 | Settings rail tab (D754, Batch A: from 1000 the wide web is the Mac's rail: its clay at 40, its name, its one line and badge, the chosen one standing on the sliding knob, 概览 first) | `railTab` (`settings.go`), the rail `settingsRail` | `RailTab` (`controls.tsx`); the rail itself `SettingsRail` (`views.tsx`) |
-| Destructive text button (断开这台 MacBook, a connection's 断开) | `dangerText` (`shared.go`) | `DangerButton` |
+| Destructive text button (移除 MacBook, a connection's 移除; D1139) | `dangerText` (`shared.go`) | `DangerButton` |
 | ⋯ that opens more in place | `moreButton` (`shared.go`) | `MoreButton` |
 | A list the person orders by dragging (伙伴们 / Your partners; D975): the row held lifts onto Floating under the pointer, the rows it passes part on Snappy, the chosen pebble glides to where it will land, one order sent on the drop; a click stays a click (6 points first), a finger holds a row 350 ms first so a swipe still scrolls; the keys ⌥↑ ⌥↓ on a row (and ↑ ↓ on the grip) | the row itself, `reorderDrag` + `reorderDone` (`shared.go`) | `DragGrip` (six dots in the muted ink, a 44-tall target, at the row's end in Settings only; the list beside the conversation and a phone's list are dragged by the row, as the Mac's) with `useReorder` (`partner-drag.ts`) |
 | A row's ⋯ that opens the one clay menu (Import's source row; D655) | `menuDots` (`menu.go`) | `MoreButton` with `Menu` |
 | A name renamed in place | `cardName` (`devupdate.go`) | `RenameTitle` |
 | An agent's coin in a tray, and the socket | `coinTile`, `socketTile` (`devicecard.go`); `trayToken` (`loadout.go`) | `CoinButton`, `SocketButton` |
 | An ability chip with its ⓘ | `abilityChip` (`devicecard.go`) | `Chip` |
-| A card's foot that folds what can wait: how it's connected, its addresses, the one 断开 (D398) | `sheetFold` (`devguard.go`) | `Fold` |
+| A card's foot that folds what can wait: how it's connected, its addresses (D398); 移除 stands under it, in sight (D1139) | `sheetFold` (`devguard.go`) | `Fold` |
 | A fold read before it opens (D1010, a task's sections): its title with a short tag in the done tint, its muted line under it, wrapping, the chevron at the top right; each on the card's hairline | `stackFold` (`shared.go`) | `Fold` with `stack` and `tag` |
 | A live step of a setup checklist (Nowledge Mem's setup, D664): its mark on the step number's sunken disc says how it stands (the number while next or later, the next one ringed in the accent; a drawn check on the done tint; the shared spinner while it runs or is looked at again; a drawn cross on the failed tint), its title, one line, then the next step's one action under the words; a later step muted with nothing to tap; its state also said in words for a screen reader | `setupStep` (`components.go`) | `SetupStep` |
 | An optional step as one framed row that opens in place (锁屏时也能借给任务 ›; D398) | `extraStep` (`devguard.go`) | `StepRow` |

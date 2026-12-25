@@ -91,6 +91,12 @@ line.
   Trigger: a server home whose apps break on first open.
 - **The card's own line on a real phone** and the Mac window next to it. Trigger: the author's next look.
 
+## A Mac that only does tasks (after D1139)
+
+- [ ] **The app opened on a Mac that is a worker for another Ducter** starts its own first-run setup
+  (the author, 2026-12-25: 「这是正常的么？」). It should say this Mac does tasks for {home} and offer to
+  open that Ducter here. Trigger: next change to the Mac's first run.
+
 ## The worker link, after D994 (research/316 §6)
 - **Read the next slow start's `open` line.** If Codex's `open (resume)` is the long step again, measure
   `thread/resume` against the size of `~/.codex/thread_history_*.sqlite` (with the author's yes) and

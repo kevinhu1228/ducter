@@ -484,7 +484,8 @@ func (a *App) updateThisMac() {
 }
 
 // disconnectConfirm asks in place: what disconnecting means, 断开 or 算了.
-func (a *App) disconnectConfirm(c *ui.Context, id, name, means string) {
+// also are the computer's other connections, cut off with it.
+func (a *App) disconnectConfirm(c *ui.Context, id, name, means string, also ...string) {
 	t := a.T
 	d := a.devState()
 	ui.Column(c.Key("cut:"+id)).Gap(t.S2).Margin(t.S2, 0, 0, 0).Padding(t.S3).Radius(t.RadiusMD).Background(t.Bg).Children(func() {
@@ -492,7 +493,9 @@ func (a *App) disconnectConfirm(c *ui.Context, id, name, means string) {
 		a.note(c, a.L.T(means))
 		ui.Row(c).Gap(t.S2).Children(func() {
 			if a.buttonFor(c, a.L.T("device.disconnect.ok"), name, btnSecondary, t.ControlSM, t.Bg) {
-				a.send(protocol.DisconnectDeviceReq{T: "disconnect_device", Device: id})
+				for _, x := range append(also, id) {
+					a.send(protocol.DisconnectDeviceReq{T: "disconnect_device", Device: x})
+				}
 			}
 			if a.button(c, a.L.T("device.disconnect.cancel"), btnText, t.ControlSM, t.Bg) {
 				d.card.cutting = ""
