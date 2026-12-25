@@ -167,6 +167,19 @@ func (a *App) bgTray(c *ui.Context, task *store.Task) {
 		})
 		return
 	}
+	// D1138: folded, running ones are the same quiet row, with how long.
+	if !open && a.bgRefused[task.ID].IsZero() {
+		ui.Column(c.Key("bgtray:" + task.ID)).MinWidth(0).Label(head).Children(func() {
+			span := a.bgSpan(now.Sub(since))
+			if a.stepLineAt(c, spoken(a.L, head, span, a.L.T("bg.show")), span, true, false, func(ui.Element) {
+				a.glyph(c, 16, drawPrompt(t.InkMuted))
+				uiText(c, head).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
+			}) {
+				a.Local.SetBgTrayShut(false)
+			}
+		})
+		return
+	}
 	tray := ui.Column(c.Key("bgtray:"+task.ID)).Padding(t.S1, 0).Radius(t.RadiusMD).Background(t.SurfaceSunken).
 		Border(1, t.LineSoft).MinWidth(0).Label(head)
 	a.enter(c, tray)

@@ -174,7 +174,8 @@ export function untilLine(u: UntilView): string {
  *  judges, folded. */
 export function TryStrip({ task }: { task: Task }) {
   const u = A.S.untilOf(task);
-  if (!u) return null;
+  // D1138: a goal that ended is not what a task at work is on now.
+  if (!u || (u.state !== "on" && ["working", "queued"].includes(attention(task)))) return null;
   return (
     <section class="section">
       <h2 class="sec-title">{t("until.title", u.condition)}</h2>

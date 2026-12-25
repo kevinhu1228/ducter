@@ -50,7 +50,8 @@ import { deviceArt, deviceCardShown, DevicesSection } from "./devcard.tsx";
 import { BrowserSignIn, CallsSection, LibraryTiles, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
 import { OwnPhoneCard } from "./own-phone.tsx";
 import { GRow, Said, say, Waiting } from "./set-grid.tsx";
-import { AskText, GoesOutBox, BackGlyph, LinkBtn, Notice, TaskLink } from "./controls.tsx";
+import { AskText, GoesOutBox, BackGlyph, LinkBtn, Notice, TaskLink, WorkHead } from "./controls.tsx";
+import { handoffStands } from "./handoff.ts";
 import { askKind } from "./ask-kind.ts";
 import { DeviceSignInBody } from "./device-signin.tsx";
 import { MultiSelect, Select } from "./menu.tsx";
@@ -142,7 +143,7 @@ import { Goal, Groove, RoutineFacts, RoutineShelf, TryStrip, untilLine, backWord
 import { CantStartView, cantClause, cantFixes } from "./cant.tsx";
 import { HOME_SECTION, SECTIONS } from "./set-sections.ts";
 import { SetFindBox, SetFindResults, SetLanding, setFindKey, SF } from "./setfind-view.tsx";
-import { EndAsk, HandoffNote, Locator, safe, saidSince, shortGo, shortTitle, taskBlocks, TaskFoot, TaskMeta, TimerPie, wakesOf, WhatItDid } from "./transcript.tsx";
+import { EndAsk, HandoffNote, Locator, safe, saidAt, taskInTurn, saidSince, shortGo, shortTitle, taskBlocks, TaskFoot, TaskMeta, TimerPie, wakesOf, WhatItDid } from "./transcript.tsx";
 import { outcomeSaidBefore } from "./task-result.tsx";
 import {
   attention,
@@ -3499,16 +3500,21 @@ export function compactions(task: Task): number {
   return n;
 }
 
+/** The tasks whose list of what went out is open, on this page. */
+const sentOpen = new Set<string>();
+
 /** What went out of the machine, in plain words (D496: "改了 PR #10847 的说明和标签", never the
  *  command; what stayed on the machine is not here). The commands are a hover away. */
 function OutsideActs({ task }: { task: Task }) {
   const acts = task.historyLoaded ? outsideActs(task) : [];
   if (!acts.length) return null;
   const branch = (placeOf(task) as { branch?: string }).branch;
+  // D1138: after the transcript's end, one row at most: how many, opened in place. One thing is its own words.
+  const open = acts.length === 1 || sentOpen.has(task.id);
   return (
-    <section class="outside">
-      <small>{t("outside.title")}</small>
-      {acts.map((x) => (
+    <section class="outside" aria-label={t("outside.title")}>
+      {acts.length > 1 && <WorkHead words={t("outside.count", acts.length)} failed={0} open={open} onClick={() => (open ? sentOpen.delete(task.id) : sentOpen.add(task.id), A.changed())} />}
+      {open && acts.map((x) => (
         <span key={x.seq} class="out-act" title={safe(x.commands.join("\n"))}>
           {outsideSentence(x, branch)}
         </span>
@@ -4012,7 +4018,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
         <FolderChangesView task={task} />
         <WhatItDid task={task} blocks={blocks} scroll={scroll} />
         {/* D609: the record's one line, under the last report; no card. */}
-        {task.card?.handoff && <HandoffNote h={task.card.handoff} />}
+        {handoffStands(task.card?.handoff, taskInTurn(task), saidAt(task)) && <HandoffNote h={task.card!.handoff!} />}
         <OutsideActs task={task} />
         </>
         )}

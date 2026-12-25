@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.280 - 2026-12-25
+
+<!-- whats-new
+zh: 任务页底下清爽了：过去的事不再占地方，发出去的收成一行
+en: A task's page ends cleanly: old news is gone, what it sent is one row
+-->
+
+**An opened task, on the Mac, the web and the phone**
+- What it sent out is one row you can open, instead of a long list.
+- A goal it already met, or a hand-off that is over, no longer stays at the bottom while it works on something else.
+- A finished hand-off says which pull request it was about.
+- Background work folds to one quiet row over the message box.
+
+**Fixed**
+- Background work no longer counts as running for days after the task was given to another agent.
+
 ## 0.1.279 - 2026-12-25
 
 <!-- whats-new

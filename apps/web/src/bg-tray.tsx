@@ -90,8 +90,8 @@ export function BgTray({ taskId, bg, harness, openJob }: { taskId: string; bg: T
   const head = running.length ? t("bg.head", running.length) : t("bg.head.done", bg.done);
   return (
     <div class="bg-dock">
-      <section class={`bg-tray${open ? " open" : ""}`} aria-label={head}>
-        <TrayRow head words={head} mark={!running.length ? <Mark k="check" /> : undefined} tone={!running.length ? "done" : undefined} side={Number.isFinite(since) ? <span class="tray-time">{bgSpan(now - since)}</span> : undefined} open={open} onClick={flip} />
+      <section class={`bg-tray${open ? " open" : " shut"}`} aria-label={head}>
+        <TrayRow head words={head} mark={!running.length ? <Mark k="check" /> : open ? undefined : <Mark k={MARK.shell} />} tone={!running.length ? "done" : undefined} side={Number.isFinite(since) ? <span class="tray-time">{bgSpan(now - since)}</span> : undefined} open={open} onClick={flip} />
         {open && (
           <div class="bg-rows" role="list">
             {running.map((j) => {

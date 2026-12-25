@@ -338,6 +338,10 @@ func (a *App) tryStrip(c *ui.Context, task *store.Task) {
 		return
 	}
 	u := task.Card.Until
+	// D1138: a goal that ended is not what a task at work is on now.
+	if at := task.Attention(); u.State != "on" && (at == protocol.Working || at == protocol.Queued) {
+		return
+	}
 	ui.Column(c.Key("until")).Gap(t.S3).Children(func() {
 		a.heading(c, a.L.T("until.title", u.Condition), t.LG)
 		a.goal(c, u, a.taskLook(task), true)
@@ -351,6 +355,9 @@ func (a *App) tryStrip(c *ui.Context, task *store.Task) {
 			}
 		})
 		uiText(c, a.L.T("until.rule", u.MaxTries)).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkMuted).MaxWidth(readMeasure)
+		if u.Check != nil {
+			uiText(c, strings.Join(u.Check.Argv, " ")).Font(t.Mono).FontSize(t.MonoSM).TextColor(t.InkSoft).Selectable()
+		}
 		if u.State == "on" {
 			ui.Row(c.Key("stop")).Children(func() {
 				if a.button(c, a.L.T("until.stop"), btnText, t.ControlSM, t.Bg) {
@@ -361,24 +368,12 @@ func (a *App) tryStrip(c *ui.Context, task *store.Task) {
 	})
 }
 
-// waitRows are the opened task's Details for a keep-going loop (until) or
-// for its wait: how (the check itself), how often, what it saw. D271: a
-// wait's are opened under the transcript's end line, an until's under the
-// page.
-func (a *App) waitRows(c *ui.Context, task *store.Task, until bool, row func(string, func()), value func(string)) {
+// waitRows are how the opened task's wait checks: how (the check itself),
+// how often, what it saw; opened under the transcript's end line (D271).
+func (a *App) waitRows(c *ui.Context, task *store.Task, row func(string, func()), value func(string)) {
 	t := a.T
-	if u := task.Card; until && u != nil && u.Until != nil {
-		row(a.L.T("wait.how.title"), func() {
-			if u.Until.Check != nil {
-				uiText(c, strings.Join(u.Until.Check.Argv, " ")).Font(t.Mono).FontSize(t.MonoSM).TextColor(t.InkSoft).Selectable()
-			} else {
-				value(a.L.T("until.judge.report"))
-			}
-			uiText(c, a.L.T("until.stops.v", u.Until.MaxTries)).FontSize(t.SM).TextColor(t.InkMuted)
-		})
-	}
 	w := a.S.WaiterFor(task.ID)
-	if until || w == nil || (w.Check == nil && w.Event == nil) {
+	if w == nil || (w.Check == nil && w.Event == nil) {
 		return
 	}
 	row(a.L.T("wait.how.title"), func() {

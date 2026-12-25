@@ -1439,8 +1439,12 @@ it slides up once and goes with either button. Simulator shot: `.shots/d200/`.
    6. **改动 / Changes**: the changed files, each with +added −removed; a file opens its diff
       in place, full width, under a quiet header. No diff shows by default; a task in no repo,
       or with nothing changed yet, has no section (D127). The phone names the changes in the proof line and shows no diff.
-   7. **发出去的 / Sent out**, only when something went out, and a wait's **怎么判断的 / How it
-      checks**, only when there is a wait. No Details table (D152).
+   7. After the transcript's end, one quiet row at most (D1138): **发出去 {n} 项 / Sent out {n}
+      things**, folded, opened in place; a single thing is its own sentence. A keep-going goal and
+      how it checks stand at the head, and go with the next brief once it ended. A hand-off's line
+      stands only at rest; one that is over goes with the person's next words. What runs in the
+      background folds to one row of the same grammar over the composer, a tray only when open.
+      No Details table (D152).
 
    Type and rhythm (D90): section headings 18/800, one step above the 15 body; gaps 8 / 16 /
    24 / 32; a headline or paragraph at most about 68 Latin or 36 Chinese characters a line

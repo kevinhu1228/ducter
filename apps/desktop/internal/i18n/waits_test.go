@@ -9,7 +9,7 @@ func TestWaitingWords(t *testing.T) {
 		"isles.tag.waits": "等结果", "hand.handed.waiting": "等结果",
 		"face.waiting": "%s 等结果", "partner.face.waiting": "等结果",
 		"header.waiting": "%d 个等结果", "onhand.say.waiting": "%d 个等结果",
-		"handoff.settled": "用不着了：%s", "handoff.settled.merged": "PR 已合并", "handoff.settled.closed": "PR 已关闭",
+		"handoff.settled": "%s %s，%s 不用再管了", "handoff.settled.merged": "已合并", "handoff.settled.closed": "已关闭",
 	}
 	for k, want := range zhWant {
 		if got, ok := zh[k]; !ok || got != want {
