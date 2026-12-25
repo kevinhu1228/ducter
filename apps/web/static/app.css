@@ -3808,10 +3808,8 @@ textarea,
   flex-direction: column;
   gap: 4px;
 }
-.outside small {
-  font-size: var(--xs);
-  font-weight: 700;
-  color: var(--ink-muted);
+.outside .work-head ~ .out-act {
+  padding-inline-start: 24px;
 }
 /* D496: each thing that went out, in words; its command only on hover. */
 .outside .out-act {
@@ -13040,7 +13038,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
 /* D530: a turn's work under one quiet head: the stack (a spinner while it works), "12 步，3 条消息"
    in 13 medium muted ink, a small × with how many failed, the chevron, a hairline on to the edge.
    Folded once the turn is done, open while it works. Hover darkens the words; nothing moves. */
-:is(.turns, .kp-quiet) .work-head {
+:is(.turns, .kp-quiet, .outside) .work-head {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -13052,17 +13050,17 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
-:is(.turns, .kp-quiet) .work-head .g {
+:is(.turns, .kp-quiet, .outside) .work-head .g {
   flex: none;
 }
-:is(.turns, .kp-quiet) .work-head .words {
+:is(.turns, .kp-quiet, .outside) .work-head .words {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-:is(.turns, .kp-quiet) .work-head .failed {
+:is(.turns, .kp-quiet, .outside) .work-head .failed {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -13071,12 +13069,12 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   font-weight: 600;
   color: var(--failed-ink);
 }
-:is(.turns, .kp-quiet) .work-head .chev-g {
+:is(.turns, .kp-quiet, .outside) .work-head .chev-g {
   flex: none;
   color: var(--faint);
 }
 @media (hover: hover), (any-hover: hover) {
-  :is(.turns, .kp-quiet) .work-head:hover {
+  :is(.turns, .kp-quiet, .outside) .work-head:hover {
     color: var(--ink-soft);
   }
 }
@@ -26353,6 +26351,21 @@ button.tray-main:focus-visible,
   min-width: 0;
   animation: bg-in 220ms var(--ease) both;
 }
+/* D1138: folded, it is one quiet row like the transcript's, never a slab as loud as the composer. */
+.bg-tray.shut {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+@media (max-width: 699px) {
+  /* On the transcript's own left edge. */
+  .bg-tray.shut > .tray-row.head { padding-inline: 0; }
+  .bg-tray.shut > .tray-row.head .tray-main { padding-inline: var(--s1); }
+}
+.bg-tray.shut > .tray-row.head .tray-words {
+  font-weight: 500;
+  color: var(--ink-muted);
+}
 @keyframes bg-in {
   from {
     transform: translateY(6px);
@@ -29530,7 +29543,7 @@ button.fd-link,
   color: var(--ink-soft);
 }
 /* A turn's work as a work object: a sunken clay pill holding its counts, each its own element. */
-:is(.turns, .kp-quiet) .work-head.counted {
+:is(.turns, .kp-quiet, .outside) .work-head.counted {
   width: auto;
   max-width: 100%;
   align-self: flex-start;
@@ -29539,16 +29552,16 @@ button.fd-link,
   background: var(--sunken);
   box-shadow: inset 0 -1.5px 0 var(--line);
 }
-:is(.turns, .kp-quiet) .work-head .wf {
+:is(.turns, .kp-quiet, .outside) .work-head .wf {
   flex: none;
   font-weight: 400;
   white-space: nowrap;
 }
-:is(.turns, .kp-quiet) .work-head.counted .words {
+:is(.turns, .kp-quiet, .outside) .work-head.counted .words {
   color: var(--ink-soft);
 }
 @media (max-width: 480px) {
-  :is(.turns, .kp-quiet) .work-head .wf + .wf + .wf { display: none; }
+  :is(.turns, .kp-quiet, .outside) .work-head .wf + .wf + .wf { display: none; }
 }
 /* The card carries the time and Copy of the message it stands for (the same words said once). */
 .turns .result-card .rc-head .vcopy {

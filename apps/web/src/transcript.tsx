@@ -218,6 +218,11 @@ export const locatorTurns = (task: Task): Turn[] => {
   return l;
 };
 /** Whether a turn is under way now: something since its last turn ended (D271). */
+/** When the person last spoke to the task (its last turn of theirs), or undefined. */
+export function saidAt(task: Task): string | undefined {
+  const seq = memo(task).turns.findLast((x) => x.prompt?.k === "you")?.prompt?.seq;
+  return seq === undefined ? undefined : task.events.findLast((e) => e.seq === seq)?.ts;
+}
 export const taskInTurn = (task: Task): boolean => working(task) && memo(task).inTurn;
 
 /** The brief, or what the partner passed on: a quiet card under who said it, three lines until

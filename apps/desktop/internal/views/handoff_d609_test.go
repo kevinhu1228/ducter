@@ -103,7 +103,7 @@ func TestD609HandoffUI(t *testing.T) {
 				args = append(args, c.why)
 			}
 			if c.key == "handoff.settled" {
-				args = []any{app.L.T("handoff.settled.merged")}
+				args = []any{"#11393", app.L.T("handoff.settled.merged"), "PR Babysitter"}
 			}
 			want := app.L.T(c.key, args...)
 			if !strings.Contains(got, strings.Split(want, "\n")[0]) {

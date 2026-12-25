@@ -9,8 +9,8 @@ type Act = { ts: string; kind: string; body: unknown };
 
 const isAct = (e: { kind: string; body: unknown }) => {
   if (e.kind !== "task_event") return false;
-  const raw = (e.body as { raw?: { background?: unknown; backgroundCeiling?: unknown } } | null)?.raw;
-  return !!raw && (raw.background !== undefined || raw.backgroundCeiling !== undefined);
+  const raw = (e.body as { raw?: { background?: unknown; backgroundCeiling?: unknown; sessionId?: unknown; harness?: unknown } } | null)?.raw;
+  return !!raw && (raw.background !== undefined || raw.backgroundCeiling !== undefined || (typeof raw.sessionId === "string" && typeof raw.harness === "string"));
 };
 
 /** A session is still there (its background work can still be running) in these. */
@@ -35,7 +35,7 @@ export function createBackgroundIndex(log: Pick<LogStore, "read">): BackgroundIn
     // Read forward in pages; only the background acts are kept.
     for (let from = 0; ; ) {
       // D1058: only events naming a background key are read and parsed (isAct still decides).
-      const evs = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], fromSeq: from, limit: page, has: ["background", "backgroundCeiling"] });
+      const evs = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], fromSeq: from, limit: page, has: ["background", "backgroundCeiling", "sessionId"] });
       for (const e of evs) if (isAct(e)) a.push({ ts: e.ts, kind: e.kind, body: e.body });
       if (evs.length < page) break;
       from = evs.at(-1)!.seq + 1;

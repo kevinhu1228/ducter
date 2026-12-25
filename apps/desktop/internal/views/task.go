@@ -1364,26 +1364,6 @@ func (a *App) fileRow(c *ui.Context, task *store.Task, f *diffFile) {
 	})
 }
 
-// ---------- details ----------
-
-// waitFacts are how a wait or an until loop checks (D112, D113), when
-// the task has one: the one table left of the old Details (D152). Who does
-// it, where and its clock are the head's lines; saved progress is in the
-// transcript, said once.
-func (a *App) waitFacts(c *ui.Context, task *store.Task) {
-	t := a.T
-	row := func(label string, body func()) {
-		ui.Column(c.Key(label)).Gap(t.S1).MaxWidth(readMeasure).Children(func() {
-			uiText(c, label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted)
-			body()
-		})
-	}
-	value := func(s string) {
-		uiText(c, s).FontSize(t.SM).LineHeight(leadingFor(s, 1.5)).TextColor(t.InkSoft).Selectable()
-	}
-	ui.Column(c.Key("waitfacts")).Gap(t.S3).Children(func() { a.waitRows(c, task, true, row, value) })
-}
-
 // aboutTokens is a rough token count in the reader's own units, one token as one
 // word: "4.5 万字",
 // "120 万字" in Chinese; "45k", "1.2M" in English. Rough on purpose: the
