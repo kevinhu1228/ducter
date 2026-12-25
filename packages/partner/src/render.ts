@@ -887,6 +887,8 @@ const MEND_WHY: Record<string, string> = {
   no_repo: "there is no copy of its repository there",
   no_folder: "that folder isn't there",
   clone_failed: "cloning its repository there failed",
+  // D1127: git's words said the connection broke; the repository, the sign-in and the agent are fine.
+  download: "its code couldn't be downloaded there: that computer's connection to the Git host broke off (a new copy there would meet the same connection; the agent isn't the cause)",
   busy: "another git kept its repository busy",
   agent: "its agent couldn't start there (its program or its sign-in)",
   // D472's words for an agent that can't start there.
@@ -953,7 +955,7 @@ export function renderMend(m: Bodies["mend"], title: string | undefined, cant?: 
   const what = cant?.path ? ` (${cant.path})` : cant?.what ? ` (${cant.what})` : "";
   const itSaid = cant?.detail ? ` Its agent said: "${clip(cant.detail, 160)}".` : "";
   const tried = m.tried.length ? ` Ducter already ${m.tried.map((t) => `${MEND_HOW[t.how] ?? t.how}${t.on ? ` on ${t.on}` : ""}`).join(", then ")}; that didn't do it.` : "";
-  const left = [cant?.elsewhere ? `${cant.elsewhere.name} has a copy` : "", cant?.cloneHere ? "it can be cloned where it was to work" : ""].filter(Boolean).join("; ");
+  const left = [cant?.copy ? `that computer has another copy, at ${cant.copy}` : "", cant?.elsewhere ? `${cant.elsewhere.name} has a copy` : "", cant?.cloneHere ? "it can be cloned where it was to work" : ""].filter(Boolean).join("; ");
   // D549: a cause that holds until something changes there (hel, 2026-11-24: Claude Code as root,
   // opened again on Claude Code three times): the same agent on the same computer fails the same way.
   const agent = cant?.harness ? harnessName(cant.harness) : "its agent";

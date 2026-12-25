@@ -84,15 +84,16 @@ top to bottom like a character in a game:
   Everything is encrypted all the way except through a Cloudflare tunnel: Cloudflare opens the
   traffic at its edge, so the card says *Cloudflare can read it*. Below that, one quiet line such
   as *Connected via the app and command line*; the **⋯** beside it shows each connection with its
-  own **Disconnect**.
+  own **Remove**.
 - **Addresses that reach it:** folded at the foot of the card of the computer Ducter runs on, every address it has
   (your Tailscale network, your domain, your Cloudflare tunnel), each with **Reachable**,
   **Can't reach** or **Not checked yet**, and **In use** for the one this window uses. The Ducter
   apps on your phone and Mac know all of them and use the best one that works, so adding or
   removing one never means connecting your devices again. A web page stays on the address it was
   opened at.
-- **Disconnect this MacBook**, the one destructive action, at the very end of that fold. Ducter asks once and says what it means; to
-  bring the device back, connect it again with a new code.
+- **Remove MacBook**, at the very end of the card: the one destructive action. Ducter asks once and
+  says what it means. It takes the whole computer: its app window and command line are cut off too,
+  except the window you are using. To bring the device back, connect it again with a new code.
 
 Ducter's own version shows on the card only when there is an update; **Settings › About** lists
 every computer's version, with **Check now**.
@@ -103,7 +104,7 @@ the second one gets a *2* after its name; rename either.
 **One computer, one card.** When the Ducter app connects your Mac to a Ducter on a server, the
 `ducter` command line on that Mac connects too. It isn't a device of its own: the Mac's card says
 *Connected via the app and command line* (open **How it's connected**), and the **⋯** beside that
-line disconnects just the command line.
+line removes just the command line.
 
 ## Ducter's phone
 
@@ -461,20 +462,23 @@ going when MacBook closes*, *Needs your signed-in taobao.com*, *Only MacBook has
   *MacBook is asleep*, and starts when the Mac wakes. When another computer could do it with a
   difference you'd notice (you'd sign in there), one card asks: **Wait for it** (if you don't
   answer, it waits; nothing is lost) or **Do it on hel now**.
-- **Change it** with **Switch who does it** on the task: on the Mac, a strip of your islands shows
-  each computer with its AI agents, and the list below is grouped by computer, with why a row
-  can't take it. Choosing a row on another computer says what moving does and reads **Continue on
-  MacBook**: the task carries on there from its last saved progress; a repo's branch is pushed
-  first, and changes that aren't committed stay where they are. A folder can't move.
-- **New task**: with two computers, **No folder** names a computer under it (**hel**); tap it
-  to choose another. An AI agent you can only use on another computer shows *on MacBook*; picking
-  it brings that computer along. For a folder on hel, that means the same project on the MacBook
-  (the same repository, with its branch), or, when the MacBook has no copy, a folder you pick
-  there. The projects in each computer's Ducter folder (`~/Ducter/projects` on a Mac,
+- **Change it** where you write to the task: tap the agent and model under its box. The card has a
+  line for the **Model**, **Who does it** and the **Computer**. Choose another computer and it says
+  what moving does, then **Continue on MacBook**: the task carries on there from its last saved
+  progress; a repo's branch is pushed first, and changes that aren't committed stay where they are.
+  A computer that is asleep or can't be reached is grey until it's back. A folder can't move.
+- **New task**: with two computers, the card names the one it starts on (**hel**); tap it
+  to choose another. A repository goes to its copy on that computer, with its branch; when there is
+  none yet, as on a computer you just added, the row says **Gets the code there first** and Ducter
+  clones it there with that computer's own Git sign-in. An AI agent you can only use on another
+  computer shows *on MacBook*; picking it brings that computer along the same way. A project with
+  no address to clone from needs a folder you pick there. The projects in each computer's Ducter folder (`~/Ducter/projects` on a Mac,
   `~/ducter/projects` on Linux) are in the folder
   list; **Add a folder…** for each computer makes a new folder there, chooses one already there,
-  or clones a repository onto it, from your phone too. A computer signs in to GitHub itself:
-  see [How do I sign in to GitHub on my server?](faq.md#how-do-i-sign-in-to-github-on-my-server).
+  or clones a repository onto it, from your phone too.
+- **GitHub sign-in** is on each computer's card: who it's signed in as, or **Sign in**. Tasks there
+  use it to get your private repositories and push code. See
+  [How do I sign in to GitHub on my server?](faq.md#how-do-i-sign-in-to-github-on-my-server).
 - **About to close your laptop?** Say *"I'm closing my laptop"*, or choose **Move before closing**
   on its card in Devices. One card says what moves to a computer that stays awake and what can
   only run on the laptop; **Move them** is what happens if you don't answer, after a minute.

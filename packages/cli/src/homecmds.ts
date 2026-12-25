@@ -34,7 +34,8 @@ export async function cmdConnect(o: { t: T; style: Style; dataDir: string; json:
   const p = say(o.print);
   const address = o.rest.join(" ").trim();
   if (!address) return p(t("connect.usage")), 2;
-  const r = await pairCli({ address, ...(o.code ? { code: o.code } : {}), ...(o.name ? { name: o.name } : {}), ...(o.fetcher ? { fetcher: o.fetcher } : {}) });
+  const had = readHome(o.dataDir);
+  const r = await pairCli({ address, ...(had ? { had } : {}), ...(o.code ? { code: o.code } : {}), ...(o.name ? { name: o.name } : {}), ...(o.fetcher ? { fetcher: o.fetcher } : {}) });
   if (!r.ok) {
     if (o.json) return p(JSON.stringify({ ok: false, error: r.error, ...(r.base ? { address: r.base } : {}) })), 1;
     return p(t(CONNECT_ERR[r.error], { address: r.base ?? address, name: r.base ? new URL(r.base).host : address, command: connectCommand(r.base ?? address) })), r.error === "nocode" || r.error === "address" ? 2 : 1;

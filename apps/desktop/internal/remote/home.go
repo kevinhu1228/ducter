@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -183,38 +184,53 @@ func AppConnected(ctx context.Context, dataDir string, s Saved, localURL, mac st
 		}
 		return nil // nothing to pair with; the CLI keeps what it had
 	}
-	return FollowHome(ctx, dataDir, base, s.Token, mac, now)
+	return FollowHome(ctx, dataDir, base, s.Token, s.FP, mac, now)
 }
 
-// works says whether a token still opens the client socket there.
-func works(ctx context.Context, base, token string) bool {
+// refused says whether the home at base no longer takes token. A home that
+// is restarting, slow or out of reach never says that (D1139): only its
+// signed word does (D520), or, from one whose key isn't known here, a plain
+// 401 of its own.
+func refused(ctx context.Context, base, token, fp string) bool {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	conn, err := dial(ctx, base, token)
+	if fp != "" {
+		return AskStanding(ctx, nil, base, token, fp).Gone()
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimSuffix(base, "/")+"/ws", nil)
 	if err != nil {
 		return false
 	}
-	conn.Close()
-	return true
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false
+	}
+	res.Body.Close()
+	return res.StatusCode == http.StatusUnauthorized
 }
 
 // FollowHome makes the command line on this Mac follow the Ducter the app
 // just connected to: a code from it (over the app's own authenticated
 // socket), redeemed as its own device "CLI on <mac>", saved in home.json.
-// A home.json for the same address whose token still works is kept (no
-// second device on every launch). When the CLI can't be paired, home.json
+// A home.json for the same address is kept unless the home says its token is
+// no good there: no second device for a home that was only slow (D1139). When the CLI can't be paired, home.json
 // still names the address without a token, so `ducter` says how to connect
 // instead of quietly showing this Mac's Ducter.
-func FollowHome(ctx context.Context, dataDir, base, appToken, mac string, now time.Time) error {
-	if h := LoadHome(dataDir); h != nil && strings.EqualFold(h.Address, base) && h.Token != "" && works(ctx, base, h.Token) {
-		return nil
+func FollowHome(ctx context.Context, dataDir, base, appToken, fp, mac string, now time.Time) error {
+	had := ""
+	if h := LoadHome(dataDir); h != nil && strings.EqualFold(h.Address, base) && h.Token != "" {
+		if !refused(ctx, base, h.Token, fp) {
+			return nil
+		}
+		had = h.Token
 	}
 	home := Home{Address: base, Name: hostOf(base), Since: now.UTC().Format(time.RFC3339), By: "app"}
 	code, err := IssueCode(ctx, base, appToken)
 	if err == nil {
 		var s Saved
 		// D155: form "cli" on this Mac: the home folds it into this Mac's card.
-		s, err = PairWith(ctx, base, code, PairInfo{Name: CLIDeviceName(mac), Form: "cli", Computer: mac})
+		s, err = PairWith(ctx, base, code, PairInfo{Name: CLIDeviceName(mac), Form: "cli", Computer: mac, Replaces: had})
 		if err == nil {
 			home.Token, home.DeviceID = s.Token, s.DeviceID
 		}

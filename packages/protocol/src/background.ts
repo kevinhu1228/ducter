@@ -102,9 +102,18 @@ export function backgroundOf(events: readonly Ev[], live: boolean): TaskBackgrou
   const jobs: BgJob[] = [];
   const open = new Map<string, BgJob>();
   let n = 0;
+  let session = "";
   for (const e of events) {
     if (e.kind !== "task_event") continue;
-    const raw = (e.body as { raw?: unknown } | null)?.raw as { background?: BgLogged; backgroundCeiling?: unknown; bgId?: unknown } | undefined;
+    const raw = (e.body as { raw?: unknown } | null)?.raw as { background?: BgLogged; backgroundCeiling?: unknown; bgId?: unknown; sessionId?: unknown; harness?: unknown } | undefined;
+    if (typeof raw?.sessionId === "string" && typeof raw.harness === "string") {
+      // D1138: another session took over (who does it was switched): what the one before still ran went
+      // with it. An end heard later still says how it ended.
+      const now = `${raw.harness}:${raw.sessionId}`;
+      if (session && session !== now) for (const j of open.values()) if (j.state === "running") Object.assign(j, { state: "unknown" as const, endedAt: e.ts }), delete j.stop;
+      session = now;
+      continue;
+    }
     if (raw?.backgroundCeiling && typeof raw.bgId === "string") {
       const j = open.get(raw.bgId);
       if (j) (open.delete(raw.bgId), Object.assign(j, { state: "unknown" as const, endedAt: e.ts }));

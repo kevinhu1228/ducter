@@ -146,42 +146,6 @@ func (a *App) disclosureRow(c *ui.Context, key, label, help string, open bool) b
 	return b.Clicked()
 }
 
-// candRow is one row of 换谁来做's list: the agent's coin, its name and one
-// reason; greyed when it can't, 现在 on the current one, an ink ring when
-// picked. It reports a pick.
-func (a *App) candRow(c *ui.Context, key, harness, name, reason string, off, current, on bool) bool {
-	t := a.T
-	row := ui.Row(c.Key("cand:"+key)).Gap(t.S3).Padding(t.S2, t.S3).Radius(t.RadiusMD).Background(t.Bg).
-		Shadow(0, 3, 0, 0, t.Line).AlignItems(ui.Center).Role(ui.RoleRadio).Label(spoken(a.L, name, reason)).AccessSelected(on)
-	if off || current {
-		row.Opacity(map[bool]float32{true: 0.55, false: 1}[off])
-	} else {
-		row.Cursor(ui.CursorPointer).Focusable()
-		a.lift(c, row, 1)
-	}
-	if on {
-		row.InsetShadow(0, 0, 0, 2, t.Ink)
-	}
-	row.Children(func() {
-		if bmp := theme.Clay(coinArt(harness, off)); bmp != nil {
-			img := ui.Image(c, bmp).Size(40, 40).Shrink(0).AccessHidden(true)
-			if off && !coinKnown(harness) {
-				img.Grayscale()
-			}
-		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).AccessHidden(true).Children(func() {
-			uiText(c, name).FontSize(t.MD).FontWeight(800).SingleLine()
-			if reason != "" {
-				uiText(c, reason).FontSize(t.SM).TextColor(t.InkMuted).MaxLines(2)
-			}
-		})
-		if current {
-			uiText(c, a.L.T("who.now")).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).Shrink(0).AccessHidden(true)
-		}
-	})
-	return !off && !current && row.Clicked()
-}
-
 // appTile is one app a source can read (D166): a literal rounded square
 // with the app's mark, its label under it (the app, then the account).
 // sel: its detail is open under the tray (a white lift); off: not watched

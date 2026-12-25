@@ -26,8 +26,8 @@ describe("D609: the sender's one line", () => {
     expect(handoffTaskWords(line("returned", { why: "我只接 PR，这个是 issue。" }), zh)).toBe("PR Babysitter 退回了：我只接 PR，这个是 issue。");
     expect(handoffTaskWords(line("declined", { why: "超出我接的范围。" }), zh)).toBe("PR Babysitter 没接：超出我接的范围。");
     expect(handoffTaskWords(line("withdrawn"), zh)).toBe("不用 PR Babysitter 跟了");
-    expect(handoffTaskWords(line("settled", { settledBy: "merged" }), zh)).toBe("用不着了：PR 已合并");
-    expect(handoffTaskWords(line("settled", { settledBy: "closed" }), zh)).toBe("用不着了：PR 已关闭");
+    expect(handoffTaskWords(line("settled", { settledBy: "merged" }), zh)).toBe("#11393 已合并，PR Babysitter 不用再管了");
+    expect(handoffTaskWords(line("settled", { settledBy: "closed" }), zh)).toBe("#11393 已关闭，PR Babysitter 不用再管了");
     expect(handoffTaskWords(line("unclaimed"), zh)).toBe("交给 PR Babysitter，等它接手");
     expect(handoffTaskWords(line("given"), en)).toBe("Handed to PR Babysitter, waiting for it to take it");
     expect(handoffTaskWords(line("taken"), en)).toBe("PR Babysitter took it");
@@ -35,7 +35,7 @@ describe("D609: the sender's one line", () => {
     expect(handoffTaskWords(line("returned", { why: "Out of scope." }), en)).toBe("PR Babysitter returned it: Out of scope.");
     expect(handoffTaskWords(line("declined", { why: "Not mine." }), en)).toBe("PR Babysitter didn't take it: Not mine.");
     expect(handoffTaskWords(line("withdrawn"), en)).toBe("Stopped asking PR Babysitter to follow it");
-    expect(handoffTaskWords(line("settled", { settledBy: "merged" }), en)).toBe("No longer needed: the PR merged");
+    expect(handoffTaskWords(line("settled", { settledBy: "merged" }), en)).toBe("#11393 merged, so PR Babysitter has nothing left to do");
   });
 });
 
@@ -67,4 +67,15 @@ describe("D609: 手上的事 grouped by state", () => {
     const onlyGiven = handoffGroups([line("given")], []);
     expect(onlyGiven.filter((g) => g.rows.length || g.legacy.length).map((g) => g.key)).toEqual(["waiting"]);
   });
+});
+
+test("D1138: the line stands at rest; one that is over goes with the person's next words", async () => {
+  const { handoffStands, handoffRef } = await import("../src/handoff.ts");
+  const h = (state: string) => ({ id: "h", state, item: { kind: "pr", ref: "acme/app#12", title: "x" }, sender: "a", to: "b", givenAt: "2026-12-22T00:00:00Z", at: "2026-12-24T00:00:00Z" }) as never;
+  expect(handoffStands(undefined, false, undefined)).toBe(false);
+  expect(handoffStands(h("settled"), true, undefined)).toBe(false);
+  expect(handoffStands(h("settled"), false, "2026-12-23T00:00:00Z")).toBe(true);
+  expect(handoffStands(h("settled"), false, "2026-12-25T00:00:00Z")).toBe(false);
+  expect(handoffStands(h("taken"), false, "2026-12-25T00:00:00Z")).toBe(true);
+  expect(handoffRef(h("settled"))).toBe("#12");
 });

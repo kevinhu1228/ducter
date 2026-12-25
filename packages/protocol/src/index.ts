@@ -309,6 +309,8 @@ export interface Question {
   copyKey?: CopyKeyAsk;
   /** D1021: bring files from another of the person's computers to this task's (set by bring_files only). */
   bring?: import("./bring-files.ts").BringFilesAsk;
+  /** D1134: a write in the person's connection the task asked for, staged under this decision (set by connection_ask only). */
+  write?: { connection: string; action: string; decisionId: string; ask?: string; goes?: import("./connection-files.ts").GoesOut };
   /** D235: one action in the person's apps that commits (go), or their own turn (user); set by the app tools only. */
   computer?: ComputerAsk;
   /** D238: may this task use the person's own phone now (set by the home's handset code only). */
@@ -612,7 +614,7 @@ export interface Bodies {
     // (a budget, a sign-in). Go is the first choice, Hold the second; the Keep's page is the third.
     // D788 (#379): a stall ask carries the round it is about (`round`): what that round did in
     // one line, its report and evidence behind Details, and its task, so End is never chosen blind.
-    keep?: { id: string; title: string; ask: "stall" | "paused" | "file" | "fileBroken" | "writes" | "rule"; /** D1114 ("rule"): the one line its Go adds to the words. */ rule?: string; round?: KeepAskRound };
+    keep?: { id: string; title: string; ask: "stall" | "paused" | "file" | "fileBroken" | "writes" | "rule"; /** D1114 ("rule"): the one line its Go adds to the words. */ rule?: string; /** D1130 ("rule"): the words in force `rule` takes the place of, verbatim. */ old?: string; /** D1130 ("rule"): no rule would free it: its Go pauses it. */ pause?: true; round?: KeepAskRound };
     // D831: an Auto file's ask (keep-specs.ts): what its Go means, carried out by code where the file
     // is read (D891: it wakes no partner turn).
     auto?: { kind: string; [k: string]: unknown };
@@ -640,7 +642,7 @@ export interface Bodies {
     anywhere?: { hostname: string }; // D228: create the tunnel in the person's Cloudflare account and point this hostname at the home (Go)
     memPlugin?: MemPluginAsk; // D169: put Nowledge Mem into this agent on that computer (Go); 先不装 / Not now (Hold, the default)
     /** D659 (#257): this card stages a connection write; Go runs it by itself (not a plain ask). */
-    write?: { connection: string; action: string };
+    write?: { connection: string; action: string; /** D1134: the question alone (`question` also spells out `goes`), and what goes out, for the card's own box. */ ask?: string; goes?: import("./connection-files.ts").GoesOut };
     /** #388: the staged write this card asks again, corrected, from the turn its failure woke (same
      *  connection and action). Set by code only. Clients fold that earlier card away: this one says
      *  the last try didn't go through, so the same question never stands twice. */
@@ -717,6 +719,8 @@ export interface Bodies {
     // hands it; Hold tells the teammate nothing. Answered by code (core/src/team-hands.ts), never
     // by a partner turn: the record's from names the chat app and the teammate (D609).
     handFrom?: import("./handoff.ts").HandoffFromChat & { keepId: string; helper: string; auto: string; text: string };
+    // D1135: a question of the partner's own, asked in a turn that belongs to one goal of the person's: its id.
+    goal?: string;
     // D965: the same question asked again because the person took back the answer the
     // stand-in gave for them (撤回 / Take back): the earlier card's id. That card reads 已撤回 / Taken back.
     again?: string;
@@ -765,6 +769,8 @@ export interface Bodies {
     model?: string;
     // D202: the reasoning effort the user picked (one of the model's own levels), kept so a resume keeps it.
     effort?: string;
+    /** D1135: the goal this work is part of (goal.ts), set by code when it opened; absent: nothing of the person's own started it, as far as code can tell. */
+    goal?: string;
     /** D820: the agent's extra account it opened on (2, 3…; absent: the person's own sign-in). A later move is a task_event `accountMoved`. */
     account?: number;
     brief: string;
@@ -1289,6 +1295,11 @@ export interface Bodies {
   // D967 phase 2: a default that went, but the task's next report asked the same question again: it
   // didn't move the work; it counts as taken back and the question is the person's.
   standin_stalled: { decisionId: string };
+  // D1135 (design/goal-go.md): the goal record, and the silent check beside a real card with its score
+  // against the person's own answer. On the "goals" stream, never shown; nothing acts on them yet.
+  goal: import("./goal.ts").GoalBody;
+  goal_shadow: import("./goal.ts").GoalShadowBody;
+  goal_scored: import("./goal.ts").GoalScoredBody;
   look_used: {
     harness: string;
     model?: string;
@@ -1372,6 +1383,8 @@ export interface Bodies {
     wake?: "always" | "fail" | "none" | "quietDone";
     /** D659 (#257): a held staged write's answer, so the wake says Hold or Reply. */
     answer?: "go" | "hold" | "reply";
+    /** D1134: failed because no answer came: it may or may not have happened. */
+    lost?: true;
     /** D774 (#353): ran with no card under this standing go (不用问我的, its id); `said`: its words or the tapped label. */
     standing?: string;
     said?: string;
@@ -1683,6 +1696,18 @@ export interface CantStart {
    * last one), even after Ducter waited longer and, on a resume, tried a new session of it.
    */
   why: "no_repo" | "no_folder" | "clone_failed" | "busy" | "agent" | "not_installed" | "signed_out" | "old" | "refuses_root" | "full" | "away" | "slow" | "other";
+  /**
+   * D1127, clone_failed: the download of its code broke off (that computer's connection to the Git
+   * host), whether for a new copy or for what an existing one still needed. A field, not a new
+   * `why`: a client from before says "couldn't be cloned onto {computer}", which is still true, where
+   * a `why` it doesn't know shows as a bare key.
+   */
+  download?: boolean;
+  /**
+   * D1127: making its working copy is what failed, and that computer has this other copy of the
+   * repository, not tried by this task yet: where the next start there goes.
+   */
+  copy?: string;
   /** The computer it was to start on, by name. */
   computer: string;
   /** D472: that computer's device id ("local" for the home), for a fix done there (a folder chosen on it, a sign-in). */

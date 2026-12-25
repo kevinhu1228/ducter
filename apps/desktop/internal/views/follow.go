@@ -173,6 +173,14 @@ func (a *App) newDivider(c *ui.Context) {
 	})
 }
 
+// atColumnEnd floats what it draws over a transcript's foot, at the end of the reading column.
+// Only that takes the pointer: beside it the page still scrolls and is still pressed.
+func atColumnEnd(c *ui.Context, key string, up, inset float32, draw func()) {
+	ui.Row(c.Key(key)).PassThrough().Absolute().Left(0).Right(0).Bottom(up).Padding(0, inset, 0, inset).Justify(ui.Center).Children(func() {
+		ui.Row(c).PassThrough().Grow(1).MaxWidth(convWidth).Justify(ui.End).Children(draw)
+	})
+}
+
 // wayBack is the pebble over the composer: round with the drawn arrow when
 // the newest is out of view, grown sideways to say how many when news came
 // while the reader was up. It settles in with the bouncy spring (still
@@ -196,9 +204,10 @@ func (a *App) wayBack(c *ui.Context, rows []row) {
 			words = a.L.T("conv.new.one")
 		}
 	}
-	// D722: the way back gets a real lane of its own under the list, so it never sits on
-	// a text line (the list shrinks by the lane's height while it shows, and nothing overlaps).
-	ui.Row(c.Key("wayback")).Height(t.ControlMD + t.S3 + t.S2).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+	// D1128: it floats over the list's foot, as in every chat: coming and going moves nothing
+	// (D722's lane of its own made the conversation jump). D1131: at the column's end, clear of the
+	// partner's bubbles and cards, which start at the other side.
+	atColumnEnd(c, "wayback", t.S3, t.S5, func() {
 		key := "wayback:plain"
 		if f.fresh > 0 {
 			key = "wayback:fresh"

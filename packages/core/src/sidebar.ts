@@ -22,6 +22,8 @@ export interface Sidebar {
   handed(todoId: string, taskId: string): void;
   /** A task, group, Auto or project that is gone lets go of its pin and its place. */
   forget(ref: SidebarRef): void;
+  /** D1137: what stands in a pin's place now (a group's last task, a task opened again as another); its columns too. */
+  become(ref: SidebarRef, taskIds: string[]): void;
 }
 
 export interface SidebarDeps {
@@ -115,6 +117,18 @@ export function createSidebar(d: SidebarDeps): Sidebar {
         for (const t of s.todos) if ((ref.kind === "group" && t.groupId === ref.id) || (ref.kind === "project" && t.projectKey === ref.id)) delete t.groupId, delete t.projectKey;
       }
       if (had !== s.pins.length || ref.kind !== "task") save();
+    },
+    become(ref, taskIds) {
+      const at = s.pins.findIndex((p) => sameRef(p, ref));
+      const [first] = taskIds;
+      if (ref.kind === "task" && first && s.layouts) s.layouts = Object.fromEntries(Object.entries(s.layouts).map(([k, cols]) => [k, cleanCols(cols.map((c) => c.map((id) => (id === ref.id ? first : id))))]));
+      if (ref.kind === "group" && s.layouts) delete s.layouts[ref.id];
+      if (at >= 0) {
+        const next = taskIds.map((id): SidebarRef => ({ kind: "task", id })).filter((r) => !s.pins.some((p) => sameRef(p, r)));
+        s.pins.splice(at, 1, ...next);
+        for (const r of next) d.starred?.(r.id, true);
+      }
+      save();
     },
     change(f) {
       switch (f.op) {

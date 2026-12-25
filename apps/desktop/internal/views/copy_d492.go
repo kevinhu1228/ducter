@@ -1,13 +1,13 @@
 package views
 
 import (
-	"html"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown/parser"
 )
 
 // D492: 拷贝 / Copy, a whole message, everywhere it can be read
@@ -153,106 +153,53 @@ func (a *App) copyPebble(c *ui.Context, key, text string, side int, done bool) {
 // ---------- the message formatted, for the clipboard's HTML ----------
 
 var (
-	hFence  = regexp.MustCompile("^\\s*```")
-	hHead   = regexp.MustCompile(`^#{1,6}\s+(.*)$`)
-	hUL     = regexp.MustCompile(`^\s*[-*•]\s+(.*)$`)
-	hOL     = regexp.MustCompile(`^\s*\d+[.)]\s+(.*)$`)
-	hCode   = regexp.MustCompile("`([^`\n]+)`")
-	hLink   = regexp.MustCompile(`\[([^\]\n]+)\]\((https?://[^\s)]+)\)`)
-	hBare   = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)]+)`)
-	hBold   = regexp.MustCompile(`\*\*([^*\n]+)\*\*`)
-	hItalic = regexp.MustCompile(`(^|[^*\w])\*([^*\n]+)\*([^*\w]|$)`)
+	hTag   = regexp.MustCompile(`(\]\()?<([A-Za-z][A-Za-z0-9+.\-]*:)?`)
+	hImg   = regexp.MustCompile(`<img src="[^"]*" alt="([^"]*)"[^>]*>`)
+	hA     = regexp.MustCompile(`<a href="([^"]*)"[^>]*>`)
+	hPre   = regexp.MustCompile(`(?s)<pre>.*?</pre>`)
+	hBreak = regexp.MustCompile(`([^>\n]|</(?:a|strong|em|code|del)>)\n([^<\n]|<(?:a|strong|em|code|del)\b)`)
 )
 
-// mdHTML is a message's Markdown as HTML, the same subset the conversation
-// draws and the web's markdown.ts renders: paragraphs, line breaks, bold,
-// italic, code, fenced code, lists, headings and links. Everything is
-// escaped first.
-func mdHTML(src string) string {
-	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
-	var out, para []string
-	var tag string
-	var items []string
-	flushPara := func() {
-		if len(para) > 0 {
-			for i, p := range para {
-				para[i] = inlineHTML(p)
-			}
-			out = append(out, "<p>"+strings.Join(para, "<br>")+"</p>")
-			para = nil
-		}
-	}
-	flushList := func() {
-		if tag != "" {
-			var b strings.Builder
-			b.WriteString("<" + tag + ">")
-			for _, it := range items {
-				b.WriteString("<li>" + inlineHTML(it) + "</li>")
-			}
-			b.WriteString("</" + tag + ">")
-			out = append(out, b.String())
-			tag, items = "", nil
-		}
-	}
-	for i := 0; i < len(lines); i++ {
-		l := lines[i]
-		if hFence.MatchString(l) {
-			flushPara()
-			flushList()
-			var code []string
-			for i++; i < len(lines) && !hFence.MatchString(lines[i]); i++ {
-				code = append(code, lines[i])
-			}
-			out = append(out, "<pre><code>"+html.EscapeString(strings.Join(code, "\n"))+"</code></pre>")
-			continue
-		}
-		if m := hHead.FindStringSubmatch(l); m != nil {
-			flushPara()
-			flushList()
-			out = append(out, "<h4>"+inlineHTML(m[1])+"</h4>")
-			continue
-		}
-		ul, ol := hUL.FindStringSubmatch(l), hOL.FindStringSubmatch(l)
-		if ul != nil || ol != nil {
-			flushPara()
-			want, m := "ul", ul
-			if ul == nil {
-				want, m = "ol", ol
-			}
-			if tag != "" && tag != want {
-				flushList()
-			}
-			tag = want
-			items = append(items, m[1])
-			continue
-		}
-		if strings.TrimSpace(l) == "" {
-			flushPara()
-			flushList()
-			continue
-		}
-		flushList()
-		para = append(para, l)
-	}
-	flushPara()
-	flushList()
-	return strings.Join(out, "")
-}
+// hLess stands for a < that opens no link while the text is parsed.
+const hLess = "\ue000"
 
-func inlineHTML(s string) string {
-	var codes []string
-	s = strings.ReplaceAll(s, "\x00", "")
-	s = hCode.ReplaceAllStringFunc(s, func(m string) string {
-		codes = append(codes, hCode.FindStringSubmatch(m)[1])
-		return "\x00" + string(rune('0'+len(codes)-1)) + "\x00"
+// mdHTML is a message's Markdown as HTML, all of what the conversation
+// draws (D1136): MyGo's own parser, the one the view reads with, so a
+// table, a nested list or a quote pastes as one. Raw HTML in the message
+// pastes as the text it is; a picture as its words; a link only when it is
+// a web or mail address.
+func mdHTML(src string) string {
+	src = strings.NewReplacer("\r\n", "\n", "\x00", "", hLess, "").Replace(src)
+	src = hTag.ReplaceAllStringFunc(src, func(m string) string {
+		if strings.HasPrefix(m, "](") || strings.HasSuffix(m, ":") {
+			return m
+		}
+		return hLess
 	})
-	s = html.EscapeString(s)
-	s = hLink.ReplaceAllString(s, `<a href="$2">$1</a>`)
-	s = hBare.ReplaceAllString(s, `$1<a href="$2">$2</a>`)
-	s = hBold.ReplaceAllString(s, "<strong>$1</strong>")
-	s = hItalic.ReplaceAllString(s, "$1<em>$2</em>$3")
-	for i, code := range codes {
-		s = strings.Replace(s, "\x00"+string(rune('0'+i))+"\x00", "<code>"+html.EscapeString(code)+"</code>", 1)
+	d := parser.New(parser.GFM &^ parser.ExtTagFilter)
+	d.Set(src)
+	h := hImg.ReplaceAllString(d.HTML(), "$1")
+	h = hA.ReplaceAllStringFunc(h, func(m string) string {
+		u := strings.ToLower(hA.FindStringSubmatch(m)[1])
+		if strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "mailto:") {
+			return m
+		}
+		return "<a>"
+	})
+	// A line's end is a line's end, as the view draws it; code keeps its own.
+	var b strings.Builder
+	at := 0
+	breaks := func(s string) string {
+		for i := 0; i < 2; i++ { // a one-letter line shares its letter with the next match
+			s = hBreak.ReplaceAllString(s, "$1<br>$2")
+		}
+		return s
 	}
-	return s
+	for _, p := range hPre.FindAllStringIndex(h, -1) {
+		b.WriteString(breaks(h[at:p[0]]))
+		b.WriteString(h[p[0]:p[1]])
+		at = p[1]
+	}
+	b.WriteString(breaks(h[at:]))
+	return strings.TrimSpace(strings.ReplaceAll(b.String(), hLess, "&lt;"))
 }

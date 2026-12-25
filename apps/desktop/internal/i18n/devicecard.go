@@ -31,7 +31,7 @@ var zhDeviceCard = Table{
 	"card.conn.cli":                "命令行",
 	"card.conn.safari":             "Safari",
 	"card.conn.browser":            "浏览器",
-	"card.disconnect.device":       "断开这台 %s",
+	"card.disconnect.device":       "移除 %s",
 	"card.ducter.update":           "Ducter 有新版本 %s",
 	"card.rename.hint":             "点一下重命名",
 	"coin.how.npm":                 "用 npm 装的",
@@ -125,7 +125,6 @@ var zhDeviceCard = Table{
 	"list.state.now":               "现在连着",
 	"list.state.this":              "这台",
 	"list.state.updating":          "在更新",
-	"switch.sub":                   "换谁，也可以换一台电脑",
 }
 
 var enDeviceCard = Table{
@@ -154,7 +153,7 @@ var enDeviceCard = Table{
 	"card.conn.cli":                "Command line",
 	"card.conn.safari":             "Safari",
 	"card.conn.browser":            "Browser",
-	"card.disconnect.device":       "Disconnect this %s",
+	"card.disconnect.device":       "Remove %s",
 	"card.ducter.update":           "Ducter %s is out",
 	"card.rename.hint":             "Click to rename",
 	"coin.how.npm":                 "Installed with npm",
@@ -248,7 +247,6 @@ var enDeviceCard = Table{
 	"list.state.now":               "Connected",
 	"list.state.this":              "This one",
 	"list.state.updating":          "Updating",
-	"switch.sub":                   "Someone else, or another computer",
 }
 
 func init() {

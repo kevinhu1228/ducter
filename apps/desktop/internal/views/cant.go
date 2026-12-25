@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
-	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 )
 
 // cantLine (D415, D472) is the line, each why with the words it takes.
@@ -34,6 +33,9 @@ func (a *App) cantLine(k *protocol.CantStart) string {
 		base := *k
 		base.Resume = false
 		return a.L.T("cant.resume", clauseOf(a.cantLine(&base)))
+	}
+	if k.Download {
+		return a.L.T("cant.download", k.Computer, k.What)
 	}
 	switch k.Why {
 	case "away":
@@ -87,7 +89,7 @@ func saidAll(why string) bool {
 // cantMore is what 看看为什么 shows: a few lines of an unknown start, or the
 // agent's own line for a cause the line says whole.
 func cantMore(k *protocol.CantStart) string {
-	if k.Why == "other" {
+	if k.Why == "other" || k.Download {
 		return k.More
 	}
 	if saidAll(k.Why) {
@@ -162,7 +164,8 @@ func (a *App) cantFixes(k *protocol.CantStart) []cantFix {
 		}
 	}
 	// D549: never for an agent that refuses root there: the same start fails the same way.
-	if (len(out) == 0 || !place) && k.Why != "refuses_root" {
+	// D1127: a download that broke off may go through the next time, in the same place.
+	if (len(out) == 0 || !place || k.Download) && k.Why != "refuses_root" {
 		add("reopen", a.L.T("task.action.retry"), "")
 	}
 	for i := range out {
@@ -192,21 +195,6 @@ func (a *App) cantHint(k *protocol.CantStart) string {
 		return a.L.T("cant.retry.hint")
 	}
 	return ""
-}
-
-// cantOffersSwitch: the task couldn't start and its own fixes hold 换谁来做 (D549),
-// so the meta line leaves its own link out: the action shows once.
-func (a *App) cantOffersSwitch(task *store.Task) bool {
-	k := task.Cant()
-	if task.Attention() != protocol.Failed || k == nil {
-		return false
-	}
-	for _, f := range a.cantFixes(k) {
-		if f.act == "switch" {
-			return true
-		}
-	}
-	return false
 }
 
 // doCantFix does one fix (a tap on the page or in the brief).

@@ -126,7 +126,7 @@ Your Mac, phone or browser is still connected to your Ducter; it just can't reac
 This happens when the server restarts or updates, when the device wakes from sleep, or when the
 network changes. Ducter keeps trying by itself and carries on where it left off, so there's
 nothing to do. If it lasts, check that the server is on and online (`ducter service status` on
-it), then tap **Try now**. You never need to connect again for this: Ducter asks you to connect
+it), then tap **Retry now**. You never need to connect again for this: Ducter asks you to connect
 again only when your Ducter itself says this device was disconnected.
 
 While it reconnects, everything on screen stays: you can keep reading the conversation and the

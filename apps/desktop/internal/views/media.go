@@ -5,8 +5,10 @@ import (
 	"encoding/base64"
 	"fmt"
 	"math"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -36,7 +38,7 @@ type MediaHands interface {
 	// PickFiles asks macOS for pictures or any other files (an open panel,
 	// several at once; D259).
 	PickFiles(title string) ([]string, error)
-	// PastedImage is a picture on the pasteboard as PNG bytes; ok false
+	// PastedImage is a picture on the pasteboard, its bytes as copied; ok false
 	// when there is none.
 	PastedImage() (data []byte, name string, ok bool)
 	// PastedFiles are files copied in Finder, of any kind (D259).
@@ -423,8 +425,8 @@ func (a *App) pickInto(tray string) {
 // pasteFiles is a composer's paste (issue #68: ⌘V arrives as the Edit
 // menu's paste: command, never as a key): files copied in Finder go to the
 // tray as themselves, and a picture goes there when the pasteboard holds no
-// words (a screenshot, Copy in Preview); words paste as words. It says
-// whether it took the paste.
+// words of its own (a screenshot, Copy in Preview); words paste as words. It
+// says whether it took the paste.
 func (a *App) pasteFiles(tray, text string) bool {
 	if tray == "" || a.Media == nil {
 		return false
@@ -433,10 +435,29 @@ func (a *App) pasteFiles(tray, text string) bool {
 		a.AddPictureFiles(tray, files)
 		return true
 	}
-	if text != "" {
+	if !pictureLabel(text) {
 		return false
 	}
 	return a.pasteInto(tray)
+}
+
+// pictureFile is a picture's file name, alone.
+var pictureFile = regexp.MustCompile(`(?i)^[^\n/\\]{1,200}\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|avif|svg)$`)
+
+// pictureLabel (D1124) says whether the words beside a picture on the pasteboard
+// are only its label: nothing, its address (Safari's Copy Image) or its file
+// name. Any other words are what was copied, and the picture their rendering
+// (a table from Excel).
+func pictureLabel(text string) bool {
+	s := strings.TrimSpace(text)
+	if s == "" || pictureFile.MatchString(s) {
+		return true
+	}
+	if strings.ContainsAny(s, " \t\r\n") {
+		return false
+	}
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https" || u.Scheme == "file" || u.Scheme == "data" || u.Scheme == "blob")
 }
 
 // pictureKeys is ⌘V in a composer: a picture on the pasteboard goes to the

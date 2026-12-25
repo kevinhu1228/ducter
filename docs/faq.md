@@ -203,8 +203,8 @@ Four ways, all the same switch:
 - **Ask your partner** in the conversation: "这个任务换成 6.2 sol" or "use Opus for the login
   task". It finds the model in that agent's own list, so the short name you'd say is enough;
   when it could be more than one, it asks which.
-- **Open the task › Switch who does it**: the first row is the **Model** of the agent doing it,
-  then its **Effort**. Tap a model and it takes it at that model's own default effort.
+- **A model from another AI agent**: in the same card, choose **Models from another AI agent**, or
+  **Who does it**. Then **Continue on …** moves the task to it.
 - **Type in the task's box**: `/model gpt-6.2-sol` or `/effort high`.
 
 The task keeps going in the same conversation, remembering everything said so far; nothing
@@ -275,19 +275,21 @@ reach the address. If the same repository is already in that folder, it simply u
 
 ### How do I sign in to GitHub on my server?
 
-Right where you clone. For a GitHub address, the clone field says whether that computer is signed
-in to GitHub, and if it isn't, offers **Sign in to GitHub on …**. Tap it: Ducter shows a link
+Open **Your devices**, choose that computer, and find **GitHub sign-in** on its card. It says who
+the computer is signed in as, or offers **Sign in**. Tap it: Ducter shows a link
 (`github.com/login/device`) and a short code. Open the link on any device (your phone is fine),
-enter the code, and confirm it on GitHub. A few seconds later the field says who it signed in as,
-and a clone that failed for access tries again by itself. From then on that computer's own git,
-and every task there, can reach your private repositories.
+enter the code, and confirm it on GitHub. A few seconds later the card says who it signed in as.
+From then on that computer's own git, and every task there, can reach your private repositories.
+
+It's offered where you clone, too: for a GitHub address, the clone field shows **Sign in to GitHub
+on …** when that computer isn't signed in, and a clone that failed for access tries again by itself.
 
 Prefer a key? Choose **Use a key instead** and paste one you made in GitHub's Settings ›
 Developer settings (it needs at least *repo* and *read:org*). It goes to that computer only;
 Ducter doesn't keep it.
 
-This uses GitHub's own command-line tool, `gh`, on that computer. If it isn't installed there,
-the field says so: install it (`brew install gh` on macOS, `sudo apt install gh` on Ubuntu), then
+This uses GitHub's own command-line tool, `gh`, on that computer. If it isn't on the computer Ducter
+runs on, Ducter offers to install it. On another computer, install it there yourself (`brew install gh` on macOS, `sudo apt install gh` on Ubuntu), then
 **Check again**. In a terminal on that computer (over SSH, say), `ducter git login` does the same;
 `ducter git login --with-token < key.txt` uses a key, and `ducter git status` says who is signed in.
 

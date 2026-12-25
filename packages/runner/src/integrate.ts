@@ -324,8 +324,10 @@ export async function archiveWorktree(place: Place, dataDir: string, o: { unstar
   // Never briefed: the branch Ducter made for it goes while it is still where its base is (no
   // commit of its own; `-d` refuses anything else).
   if (o.unstarted && p.branch?.startsWith("ducter/") && p.baseBranch) {
-    const [tip, base] = await Promise.all([git(p.repoPath, ["rev-parse", `refs/heads/${p.branch}`]), git(p.repoPath, ["rev-parse", `refs/heads/${p.baseBranch}`])]);
-    if (tip.ok && base.ok && tip.out === base.out && (await git(p.repoPath, ["branch", "-d", p.branch])).ok) return { ok: true, removed: true, bytes, message: `Removed the worktree and ${p.branch}.` };
+    const [tip, base, origins] = await Promise.all([`refs/heads/${p.branch}`, `refs/heads/${p.baseBranch}`, `refs/remotes/origin/${p.baseBranch}`].map((r) => git(p.repoPath, ["rev-parse", "--verify", "--quiet", r])));
+    // D1127: it may have started from origin's base, which the checkout doesn't hold yet (what `-d` asks): origin has it.
+    const how = !tip!.ok ? undefined : base!.ok && tip!.out === base!.out ? "-d" : origins!.ok && tip!.out === origins!.out ? "-D" : undefined;
+    if (how && (await git(p.repoPath, ["branch", how, p.branch])).ok) return { ok: true, removed: true, bytes, message: `Removed the worktree and ${p.branch}.` };
   }
   return { ok: true, removed: true, bytes, message: `Removed the worktree; ${p.branch} stays.` };
 }

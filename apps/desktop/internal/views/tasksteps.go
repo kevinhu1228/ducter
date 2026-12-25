@@ -420,8 +420,8 @@ func (a *App) headFacts(task *store.Task) []string {
 }
 
 // taskWho is the meta line's second half: who does it (the agent and the
-// model in words; no coin at this size, D213), where, and Switch who does
-// it as a small action. D291: each fact its own small element, spaced by
+// model in words; no coin at this size, D213) and where. Changing any of it
+// is the card at the composer (D1144). D291: each fact its own small element, spaced by
 // the gap, never joined by "·".
 func (a *App) taskWho(c *ui.Context, task *store.Task) {
 	t := a.T
@@ -445,10 +445,6 @@ func (a *App) taskWho(c *ui.Context, task *store.Task) {
 				wt.Tooltip(why)
 			}
 		}
-		// D549: once: the failure block's own 换谁来做 button stands for it.
-		if canSwitch(task) && !a.cantOffersSwitch(task) && a.quietLink(c.Key("sw"), "who:"+task.ID, a.L.T("who.switch"), a.L.T("who.switch")) {
-			a.openSwitch(task.ID)
-		}
 	})
 }
 
@@ -461,11 +457,27 @@ func (a *App) outsideActs(c *ui.Context, task *store.Task) {
 	if !task.HistoryLoaded || len(acts) == 0 {
 		return
 	}
+	// D1138: after the transcript's end, one row at most: how many, opened in
+	// place. One thing is its own words.
+	key := "sent:" + task.ID
+	open := len(acts) == 1 || a.open[key]
 	ui.Column(c.Key("outside")).Gap(t.S1).MaxWidth(readMeasure).Children(func() {
-		uiText(c, a.L.T("outside.title")).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted)
+		if len(acts) > 1 && a.workHead(c, key, a.L.T("outside.count", len(acts)), 0, false, open) {
+			if a.open == nil {
+				a.open = map[string]bool{}
+			}
+			a.open[key] = !open
+		}
+		if !open {
+			return
+		}
+		left := float32(0)
+		if len(acts) > 1 {
+			left = 16 + t.S2 // under the head's words
+		}
 		branch := task.Place().Branch
 		for _, act := range acts {
-			uiText(c.Key(act.Seq), a.outsideSentence(act, branch)).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkSoft).Selectable().MaxLines(3).Tooltip(redact.Text(strings.Join(act.Commands, "\n")))
+			uiText(c.Key(act.Seq), a.outsideSentence(act, branch)).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkSoft).Selectable().MaxLines(3).Margin(0, 0, 0, left).Tooltip(redact.Text(strings.Join(act.Commands, "\n")))
 		}
 	})
 }

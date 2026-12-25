@@ -131,7 +131,9 @@ install_mac() {
 
   say ""
   say "Ducter $VERSION is installed."
-  if [ "${DUCTER_NO_OPEN:-}" = 1 ]; then
+  if [ "$WORKER" = 1 ]; then
+    : # it joins next; opening the app here would set up a second Ducter
+  elif [ "${DUCTER_NO_OPEN:-}" = 1 ]; then
     say "Open it from $dir."
   else
     open "$dest" && say "Opening it now. It checks this Mac, then opens the conversation."
@@ -293,7 +295,7 @@ worker_main() {
   [ -z "$AS" ] || cli="$(as_home)/.local/bin/ducter"
   [ -x "$cli" ] || fail "ducter isn't at $cli after installing."
   say ""
-  say "Joining $W_URL…"
+  say "Joining ${W_URL}…"
   set -- "$cli" worker "$W_URL" --code "$W_CODE"
   [ -z "$W_NAME" ] || set -- "$@" --name "$W_NAME"
   set -- "$@" --service

@@ -40,6 +40,9 @@ type editRowOpts struct {
 	// href, when set on a row that can't change, makes the whole row open that page elsewhere (a
 	// Keep's file on GitHub, D829): the same row, hover and chevron.
 	href string
+	// act, on a row with nothing to edit, is its one action, said as a button at the right end
+	// (登录 / Sign in, D1145); onOpen does it.
+	act string
 	// soft: the values (by index) that are a quiet fact about the one before (a channel's count,
 	// D893), in the muted ink.
 	soft map[int]bool
@@ -58,6 +61,7 @@ func (a *App) editRow(c *ui.Context, o editRowOpts) {
 	if !o.last {
 		row.BorderWidth(0, 0, 1, 0).BorderColor(t.LineSoft)
 	}
+	focus := a.sfMark(c, row, o.label) // D663: a found setting lands here
 	head := func(chev bool, ink ui.Color) {
 		ui.Row(c.Key("hd")).AlignItems(ui.Center).Gap(t.S2).MinHeight(20).Children(func() {
 			uiText(c.Key("k"), o.label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).Grow(1).Shrink(1).MinWidth(0)
@@ -106,6 +110,18 @@ func (a *App) editRow(c *ui.Context, o editRowOpts) {
 			}
 			return
 		}
+		if !o.open && !o.can && o.act != "" {
+			ui.Row(c.Key("act")).Gap(t.S3).AlignItems(ui.Center).Children(func() {
+				ui.Column(c.Key("bd")).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+					head(false, t.Faint)
+					values()
+				})
+				if a.buttonFor(c, o.act, o.about, btnSecondary, t.ControlSM, t.Surface) && o.onOpen != nil {
+					o.onOpen()
+				}
+			})
+			return
+		}
 		if !o.open && !o.can {
 			head(false, t.Faint)
 			values()
@@ -125,6 +141,9 @@ func (a *App) editRow(c *ui.Context, o editRowOpts) {
 					values()
 				})
 			})
+			if focus {
+				b.Focus()
+			}
 			if b.Clicked() && o.onOpen != nil {
 				o.onOpen()
 			}

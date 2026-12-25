@@ -1139,6 +1139,7 @@ func (a *App) decisionBody(c *ui.Context, d *store.DecisionState, taskID string)
 	if d.Resolved == nil && a.keepRoundLineText(d) != "" {
 		a.keepRoundLine(c, d) // #379: what the round the Keep asks about did, before End
 	}
+	a.goesOutBox(c, d)
 	a.todoAskBody(c, d) // D341: the comment as it goes out, or the to-do's chip
 	if d.RoutineID != "" && d.Resolved == nil {
 		a.routineFacts(c, d.RoutineID, t.NeedsYou.Ink)

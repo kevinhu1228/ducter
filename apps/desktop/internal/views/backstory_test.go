@@ -2,8 +2,8 @@ package views
 
 // D722 — 前因后果 / How we got here, on the Mac: one quiet line above a needs-you card's
 // question, its timeline opened in place, the subject lens (the one conversation folded to this
-// subject), an answer that names its question when another question follows it, and the way back's
-// own lane so no floating control covers a text line. The real case, in fake words at real length.
+// subject), an answer that names its question when another question follows it, and the way back
+// floating over the list's foot (D1128). The real case, in fake words at real length.
 
 import (
 	"fmt"
@@ -228,8 +228,9 @@ func TestBackstoryFitsEveryWidth(t *testing.T) {
 	}
 }
 
-// TestWayBackHasItsOwnLane: the way back never covers a text line at 1000, 1180 and 1400.
-func TestWayBackHasItsOwnLane(t *testing.T) {
+// TestWayBackFloats: the way back stands over the list's foot and takes no
+// height: the list is as tall with it as without (D1128).
+func TestWayBackFloats(t *testing.T) {
 	lang := i18n.ZH
 	app, _ := iaApp(t, lang)
 	app.Status = client.Connected
@@ -241,10 +242,14 @@ func TestWayBackHasItsOwnLane(t *testing.T) {
 	}
 	app.Receive(protocol.ServerFrame{T: "events", Events: evs})
 	for _, width := range []int{1000, 1180, 1400} {
+		app.ToLatest()
 		tt := ui.NewTesterWith(app.View, width, 620, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 		tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 		tt.Frame()
 		tt.Frame()
+		if _, ok := tt.Find(app.L.T("jump.latest")); ok {
+			t.Fatalf("%d: the way back is drawn at the end", width)
+		}
 		tt.Wheel(float32(width)/2, 300, 0, -900)
 		tt.Frame()
 		tt.Frame()
@@ -252,18 +257,39 @@ func TestWayBackHasItsOwnLane(t *testing.T) {
 		if !ok {
 			t.Fatalf("%d: the way back isn't drawn after scrolling up", width)
 		}
-		// every line on screen clears the button's box; its own count is the one text inside it.
-		for _, text := range tt.Texts() {
-			r, ok := tt.Find(text)
-			if !ok || r.W == 0 {
-				continue
+		// The list reaches the composer under the button: a lane would end it above.
+		var list ui.Rect
+		for _, e := range tt.AccessAll() {
+			if b := e.Bounds; e.Role == ui.RoleList && b.X <= wb.X && b.X+b.W >= wb.X+wb.W && b.H > list.H {
+				list = b
 			}
-			if r.X >= wb.X-0.5 && r.Y >= wb.Y-0.5 && r.X+r.W <= wb.X+wb.W+0.5 && r.Y+r.H <= wb.Y+wb.H+0.5 {
-				continue // the button's own words
-			}
-			if r.X < wb.X+wb.W && r.X+r.W > wb.X && r.Y < wb.Y+wb.H && r.Y+r.H > wb.Y {
-				t.Errorf("%d: the way back covers %q (%.1f,%.1f %.1fx%.1f vs %.1f,%.1f %.1fx%.1f)", width, text, r.X, r.Y, r.W, r.H, wb.X, wb.Y, wb.W, wb.H)
-			}
+		}
+		if list.Y+list.H < wb.Y+wb.H {
+			t.Errorf("%d: the list ends at %.1f, above the way back's foot %.1f: it took a lane", width, list.Y+list.H, wb.Y+wb.H)
+		}
+		// D1131: at the end of the reading column, clear of the cards that start at the other side.
+		if end := list.X + list.W - max(app.T.S5, (list.W-convWidth)/2); wb.X+wb.W < end-1.5 || wb.X+wb.W > end+1.5 {
+			t.Errorf("%d: the way back ends at %.1f, the column at %.1f", width, wb.X+wb.W, end)
+		}
+		// Only the button takes the pointer: the page beside it still scrolls, all the way down.
+		tt.Wheel(wb.X-120, wb.Y+wb.H/2, 0, 4000)
+		tt.Frame()
+		tt.Frame()
+		if _, ok := tt.Find(app.L.T("jump.latest")); ok {
+			t.Errorf("%d: the wheel beside the way back doesn't reach the page", width)
+		}
+		// And a press on the button itself still goes to the newest.
+		tt.Wheel(float32(width)/2, 300, 0, -900)
+		tt.Frame()
+		tt.Frame()
+		if err := tt.Click(app.L.T("jump.latest")); err != nil {
+			t.Fatalf("%d: %v", width, err)
+		}
+		for i := 0; i < 90; i++ {
+			tt.Frame()
+		}
+		if _, ok := tt.Find(app.L.T("jump.latest")); ok {
+			t.Errorf("%d: a press on the way back didn't go to the newest", width)
 		}
 	}
 }

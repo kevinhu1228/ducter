@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { FreshBase, Place } from "@ducter/protocol";
+import { startPoint } from "@ducter/protocol/src/copy.ts";
 import { gitEnv } from "@ducter/protocol/src/tool-env.ts";
 import { worktreesRootOf } from "@ducter/protocol/src/ducter-folder.ts";
 import { copyGuards } from "./integrate.ts";
@@ -74,14 +75,9 @@ export async function freshBase(r: ResolvedPlace, o: { merged?: boolean; fetchMs
   }
   if (!base || base === branch || asOption(base)) return undefined;
   const fetched = hasOrigin ? await fetchBase(repo, base, o.fetchMs ?? FRESH_FETCH_MS) : false;
-  // The newer of the two: origin's when the local base is behind it (or absent); the local one when
-  // it holds what origin doesn't (Ducter's own merge into it, not pushed yet).
-  const localBase = await sha(repo, `refs/heads/${base}`);
-  const originBase = await sha(repo, `refs/remotes/origin/${base}`);
-  let target: { ref: string; sha: string } | undefined;
-  if (originBase && (!localBase || (await ancestor(repo, localBase, originBase)))) target = { ref: `origin/${base}`, sha: originBase };
-  else if (localBase) target = { ref: base, sha: localBase };
-  if (!target) return undefined;
+  // The newer of the local base and origin's, by the one rule all work starts by (D1127).
+  const target = await startPoint(repo, base);
+  if (!target || target.said) return undefined;
   const tip = (await sha(repo, `refs/heads/${branch}`)) ?? (await sha(repo, `refs/remotes/origin/${branch}`));
   const merged = !!o.merged;
   if (!merged) {

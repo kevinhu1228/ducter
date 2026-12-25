@@ -195,7 +195,8 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
           openedAt: b.imported?.createdAt ?? prev?.openedAt ?? e.ts,
           updatedAt: b.imported?.at ?? e.ts,
           ...(b.imported ? { imported: b.imported } : {}),
-          ...(prev?.until ? { until: prev.until } : {}),
+          // D1138: a goal that ended says so until the task is given its next words.
+          ...(prev?.until?.state === "on" ? { until: prev.until } : {}),
           ...((prev?.fromRoutine ?? runOf.get(b.taskId)) ? { fromRoutine: prev?.fromRoutine ?? runOf.get(b.taskId) } : {}),
           // D128: the user opened it themselves (a retitle copies the body, so it stays).
           ...(b.origin === "you" || prev?.openedBy ? { openedBy: "you" as const } : {}),
@@ -446,7 +447,7 @@ export function createRegistry(log: LogStore, clock: Clock = realClock, zone: ()
           // working until its report or a state that stops it. Core's own answers (a staged write,
           // a relay the partner carries out, an ended close, the person's words inside the task's
           // own turn) are not the task acting on a forwarded answer.
-          const acting = b.by !== "ended" && !b.inTask && !!d && !d.relay && !(b.write ?? d.write) && (b.option !== "hold" || !!(d.key || d.copyKey || d.bring || d.checkout));
+          const acting = b.by !== "ended" && !b.inTask && !!d && !d.relay && (!(b.write ?? d.write) || !!d.taskId) && (b.option !== "hold" || !!(d.key || d.copyKey || d.bring || d.write || d.checkout));
           if (acting) c.acting = true;
           else delete c.acting;
           c.updatedAt = e.ts;

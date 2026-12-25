@@ -114,6 +114,8 @@ export interface HandoffBody {
   /** D628: the true world state that made this hand-off pointless: the PR merged or closed.
    *  Set by code from Ducter's own owned look, never by words, and never said to anyone. */
   settledBy?: HandoffSettle;
+  /** D1135: the person's goal this item is part of, carried from the work that gave it; the item narrows it. */
+  goal?: string;
 }
 
 /** What the core's hand-off store answers (core/src/handoffs.ts); absent in tests and stubs. */
@@ -124,7 +126,7 @@ export interface HandoffsApi {
   open(): HandoffBody[];
   ofTask(taskId: string): HandoffBody | undefined;
   ofHelper(helperId: string): HandoffBody[];
-  giveLocal(a: { helper: import("./helpers.ts").Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread (its from, and where the taken line goes back). */ fromChat?: HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: unknown };
+  giveLocal(a: { helper: import("./helpers.ts").Helper; text: string; /** D1135 */ goal?: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread (its from, and where the taken line goes back). */ fromChat?: HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: unknown };
   givenAgent(a: { body: import("./index.ts").Bodies["bridge_msg"]; at: string; persona?: string }): HandoffBody | undefined;
   claim(messageId: string, taskId: string, at?: string): HandoffBody | undefined;
   finish(handoffId: string, state: "done" | "returned" | "declined" | "withdrawn", o?: { why?: string; outcome?: string; say?: boolean; at?: string }): Promise<HandoffBody | undefined>;

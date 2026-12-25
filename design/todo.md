@@ -91,6 +91,24 @@ line.
   Trigger: a server home whose apps break on first open.
 - **The card's own line on a real phone** and the Mac window next to it. Trigger: the author's next look.
 
+## "End it?" is gone (after D1141)
+
+- [ ] The clients still draw the old card (`keep.ask` `stall`, 改结束条件) for a home older than 0.1.282: take it out
+  of the web, the Mac and the protocol once no home that old is about.
+
+## A task's own copies (after D1140)
+
+- [ ] **Turn it on** (`DUCTER_TIDY_COPIES` default `on`) once two days of plans on haswell show no copy that
+  should have stayed. With it: Settings' line per computer counts them already; a line of what is saved and until when in
+  `ducter worktrees`; `ducter move` carries `<data>/saved-work`, or says it doesn't; `ducter uninstall` names it.
+- [ ] **Files outside any copy** in a scratch folder (88 of haswell's 244 GB: shared build folders, installers).
+
+## A Mac that only does tasks (after D1139)
+
+- [ ] **The app opened on a Mac that is a worker for another Ducter** starts its own first-run setup
+  (the author, 2026-12-25: 「这是正常的么？」). It should say this Mac does tasks for {home} and offer to
+  open that Ducter here. Trigger: next change to the Mac's first run.
+
 ## The worker link, after D994 (research/316 §6)
 - **Read the next slow start's `open` line.** If Codex's `open (resume)` is the long step again, measure
   `thread/resume` against the size of `~/.codex/thread_history_*.sqlite` (with the author's yes) and
@@ -796,7 +814,7 @@ line.
 - [ ] **D532 on a real phone:** the iPhone app (Simulator first) and an Android phone over hel's Caddy
   through a hel restart: 正在重新连上 hel…, back by itself, and `ducterresume` redialing on coming to
   the front; WebKit's and Android WebView's Ed25519 in WebCrypto checked on the oldest supported OS
-  (without it no revoke is ever acted on: the long-outage notice stays, and 再连一次 is the way out). *Trigger:* due, D532 has shipped; the next phone pass.
+  (without it no revoke is ever acted on: the long-outage notice stays, and 用连接码连接… is the way out). *Trigger:* due, D532 has shipped; the next phone pass.
 - [ ] **D543 on a real phone on a real network** (`offline.md`): a train or a lift with the iPhone
   app and an Android phone: the last screen stays, a message sent in a tunnel lands once, a cold start
   offline opens to the kept screen with no can't-reach screen over it. *Trigger:* due, D543 has shipped; the next phone pass on a real network.
@@ -3060,10 +3078,11 @@ note and a `Dn`) before it is built.
       for 90 days. Trigger: the media folder passes 2 GB on any home.
 - [ ] **Mac viewer: pinch and grow-from-tile.** The Mac opens with a scale and fade and zooms by
       double-click only; HEIC from Finder is skipped (Go reads none). Trigger: the author's review.
-- [ ] **Wide tables in the conversation and a task's words (D567).** The file viewer reads a wide
-      table whole (breaks out, scrolls on its own, edges fade, the naming column stays); a table in
-      a chat bubble or an agent's turn still uses the narrow default. Trigger: a partner reply with
-      a table wider than the bubble that the author points at.
+- [ ] **Pictures shown in place in a task's words (D1136).** `![…](./shot.png)` opens in the viewer
+      from its words; it isn't drawn between them. Trigger: the author asks to see them inline.
+- [ ] **Links between files in the viewer (D1136).** A relative link inside a Markdown file shows its
+      words and address: the viewer holds a copy without its folder. Trigger: a report in several
+      files the author reads one after another.
 - [ ] **A PDF drawn larger when filled (D567).** 铺满 gives a PDF the window but its pages keep
       the reading width (41.25 rem / 720 pt). Trigger: someone fills a PDF to read small print.
 - [ ] **A CSV cell longer than its column on the Mac (D567).** The Mac's table file draws one line
@@ -3305,9 +3324,9 @@ computer part; 我要合电脑了; the parcel's Lands / Waits / Moves. Still ope
       `models`; an older one leaves the card on the tier table), and Claude Code's `get_settings`
       read-back refusing an effort its settings clamp (the task then fails to start, with OAR's
       line). Trigger: the author's next run with the Mac switched on.
-- [ ] **D202: the switch sheet (换谁来做) picks a model and effort** the same way (today it keeps
-      its rows per model and drops the effort on a switch). Trigger: the first ask to switch to a
-      deeper effort mid-task.
+- [ ] **D1144: an effort for the new agent before the move** (the card shows the model there, not
+      its levels; the effort is set after it has moved). Trigger: the first ask to switch to a
+      deeper effort in the same move.
 - [ ] **D203, D204: live check** on hel + the Mac (a worker on this build answers `repos`, `browse`
       and `clone`; an older one shows "needs an update" on both cards), and a real clone from the
       phone onto the Mac (a private GitHub repo over https with the Mac's keychain, and over ssh with
@@ -5443,3 +5462,5 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
 - **D1057 (web/phone words): "{home} 上的 Ducter 正在重启，马上回来" on the web and phone client.** They already dial every second after `going_away`; their header still says the plain reconnecting words. Trigger: the next pass over the web's link line (offline.md).
 - **A scratch line in `ducter worktrees` and on the computer's card (D1078).** What a task's scratch holds and what its tidy freed, beside the working copies. *Trigger:* the next tidy work, or a person asking where their disk went.
 - **The board's sentence with only still-going tasks (D1099).** It can say 手上没有事 / Nothing on hand while 还没完的 / Still going lists one. Trigger: anyone notices, or the next pass over the headline.
+- **What an Auto's rounds were told again, on its page (D1130).** When the person already said what settles a stuck gate, its rounds hear those words; the page doesn't show it. Trigger: a person asks why a round did something, or a told line was the wrong one.
+- **The same rule added twice (D1130).** After a Go on a rule card the partner sometimes adds the same rule again in its own words. Trigger: the next pass over the partner's `keep_change`.

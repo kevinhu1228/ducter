@@ -121,10 +121,10 @@ test("work that moves, an answer that never came and an Auto that only looks ask
 });
 
 test("a reading with no rule, or one too long to read, is no answer", async () => {
-  const w = { title: "t", said: "s", work: "w", rounds: [], lang: "zh" as const };
+  const w = { title: "t", rules: [], words: [], work: "w", rounds: [], lang: "zh" as const };
   const f = (text: string) => keepMovingAsk(async () => ({ text }))(w);
   expect(await f('{"moving":true}')).toEqual({ moving: true });
   expect(await f('{"moving":false,"held":"等。","rule":"先开 PR。"}')).toEqual({ moving: false, held: "等", rule: "先开 PR。" });
-  await expect(f('{"moving":false,"held":"等"}')).rejects.toThrow();
+  await expect(f('{"moving":false,"held":"等","why":"rule"}')).rejects.toThrow();
   await expect(f(JSON.stringify({ moving: false, held: "等", rule: "长".repeat(401) }))).rejects.toThrow();
 });

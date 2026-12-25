@@ -134,8 +134,20 @@ export interface KeepBody {
   /** D650: it has stalled and asked the person once (the ask is in 待你处理). `round`: the newest
    *  round at the ask; after Six more rounds the same question is asked again. */
   stall?: { at: string; round: string; n: number };
+  /** D1141: when its words were read as work to keep going with, so no done report of it is its end. */
+  standing?: string;
   /** D1114: its work was read for whether it gets finished: when, up to which round (its key), and what held it. */
-  moving?: { at: string; round: string; held?: string };
+  moving?: {
+    at: string;
+    round: string;
+    held?: string;
+    /** D1130: when its last card about this was asked (the quiet after it runs from here). */
+    asked?: string;
+    /** D1130: the changes of its rules this was read under; another change makes it old. */
+    under?: string;
+    /** D1130: the person's own words, already said, that settle what held it: each round hears them until the next reading. */
+    told?: { at: string; text: string }[];
+  };
   /** Carried over on start from `made`'s older record (D511's migration), never changing that record. */
   migratedAt?: string;
   /** D970: never an Auto: its loop was only a task's wait for something outside, read

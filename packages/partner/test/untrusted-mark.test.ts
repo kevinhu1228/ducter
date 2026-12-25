@@ -86,3 +86,18 @@ test("a task opened after the turn read an account is marked by code; one from t
   expect(own.fr.opened[0]!.untrusted).toBeUndefined();
   await own.partner.close();
 });
+
+test("D1135: a task opens, and the partner asks, with what woke the turn, for code to read whose words started it", async () => {
+  let asked: Record<string, unknown> | undefined;
+  const r = await rig(async (fc) => {
+    Object.assign(fc.core, { goalOfTurn: (seqs: number[]) => (seqs.length === 1 ? `g_${seqs[0]}` : undefined) });
+    await fc.callTool("task_open", { ...OPEN, place: { kind: "none" } });
+    await fc.callTool("ask", { question: "Give the review of #12 to the reviewer?", goLabel: "Give it", reversible: false });
+    asked = fc.core.log.read({ kinds: ["decision"], limit: 1 })[0]?.body as typeof asked;
+  });
+  await r.say("修一下登录页的问题");
+  const turn = (r.fr.opened[0] as { goalFrom?: { turn?: number[] } }).goalFrom?.turn;
+  expect(turn).toHaveLength(1);
+  expect(asked?.goal).toBe(`g_${turn![0]}`);
+  await r.partner.close();
+});

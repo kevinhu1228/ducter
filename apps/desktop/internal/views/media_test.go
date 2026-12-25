@@ -699,8 +699,32 @@ func TestPasteCommandFillsTheTray(t *testing.T) {
 	if n := len(app.med().trays["conv"]); n != 1 || !strings.Contains(app.draft, "看看这个") {
 		t.Errorf("words: tray %d, draft %q", n, app.draft)
 	}
-	// A file copied in Finder goes as itself, its name never into the words.
+	// D1124: a picture copied with its address, its file name or a blank line beside
+	// it (Safari's Copy Image) is still the picture; a table's rows are words.
+	draft := app.draft
+	for i, label := range []string{"https://x.test/pics/cat.png?w=2", "屏幕截图 2026-12-24.png", "\n"} {
+		tt.SetClipboard(label)
+		tt.Command("paste")
+		tt.Frame()
+		if n := len(app.med().trays["conv"]); n != 2+i || app.draft != draft {
+			t.Errorf("label %q: tray %d, draft %q", label, n, app.draft)
+		}
+	}
+	for _, words := range []string{"季度\t收入\nQ1\t12", "看 https://x.test/cat.png", "cat.png 里的猫"} {
+		if pictureLabel(words) {
+			t.Errorf("%q taken for a picture's label", words)
+		}
+	}
+	app.med().trays["conv"] = app.med().trays["conv"][:1]
+	// With no picture there, a copied link pastes as the words it is.
 	h.paste = nil
+	tt.SetClipboard("https://x.test/a")
+	tt.Command("paste")
+	tt.Frame()
+	if n := len(app.med().trays["conv"]); n != 1 || !strings.Contains(app.draft, "https://x.test/a") {
+		t.Errorf("a link alone: tray %d, draft %q", n, app.draft)
+	}
+	// A file copied in Finder goes as itself, its name never into the words.
 	notes := filepath.Join(t.TempDir(), "notes.md")
 	if err := os.WriteFile(notes, []byte("# notes\n"), 0o644); err != nil {
 		t.Fatal(err)

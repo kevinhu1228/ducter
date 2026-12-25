@@ -1,0 +1,36 @@
+// D1127: the home waits on a worker's long work for as long as it says it is getting somewhere; a
+// worker from before says nothing and gets the wait it always had.
+import { afterEach, expect, test } from "bun:test";
+import { startCore } from "../src/core.ts";
+import { tempDir } from "./helpers.ts";
+
+const stops: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
+  for (const s of stops.splice(0).reverse()) await s();
+});
+
+async function pair(answer: (f: any, send: (x: object) => void) => void) {
+  const t = tempDir();
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, sweepMs: 50 });
+  stops.push(t.cleanup, () => core.stop());
+  const w = core.devices.redeem(core.devices.createCode({ kind: "worker" }).code, { name: "mac" }) as { token: string; device: { id: string } };
+  const ws = new WebSocket(`ws://127.0.0.1:${core.port}/worker`, { headers: { "x-forwarded-for": "203.0.113.9", authorization: `Bearer ${w.token}` } } as any);
+  await new Promise((r) => (ws.onopen = r));
+  ws.onmessage = (m) => {
+    const f = JSON.parse(String(m.data));
+    if (f.t === "req") answer(f, (x) => ws.send(JSON.stringify(x)));
+  };
+  ws.send(JSON.stringify({ t: "hello", name: "mac", os: "darwin", harnesses: [] }));
+  while (!core.workers.link(w.device.id)?.online()) await Bun.sleep(5);
+  return core.workers.link(w.device.id)!;
+}
+
+test("word that it is getting somewhere starts the wait again; no word ends it", async () => {
+  const told = await pair(async (f, send) => {
+    for (let i = 0; i < 6; i++) await Bun.sleep(100), send({ t: "going", id: f.id });
+    send({ t: "res", id: f.id, ok: true, result: "made" });
+  });
+  expect(await told.call<string>("provision", {}, 300)).toBe("made");
+  const quiet = await pair(() => {});
+  await expect(quiet.call("provision", {}, 200)).rejects.toThrow("didn't answer provision");
+});

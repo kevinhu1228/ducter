@@ -74,7 +74,7 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 		d.selClient = ""
 	}
 	if dv == nil {
-		a.ag.looked = ""
+		a.ag.looked, a.ghr.asked = "", ""
 		return
 	}
 	// D363: the card opened: that computer looks at its AI agents again.
@@ -120,7 +120,10 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 		// Its own hairline is gone (last): the fold under it draws the one rule, as on the web,
 		// never two lines 17 apart.
 		ui.Column(c.Key("dev-folder")).Padding(0, t.S2).Children(func() {
-			a.folderRuleRow(c, dv, true)
+			a.folderRuleRow(c, dv, dv.Kind == "phone")
+			if dv.Kind != "phone" {
+				a.githubRow(c, dv, true) // D1145: its GitHub sign-in, for its tasks' git
+			}
 		})
 		// D514: what Ducter tidied away here, one quiet line; nothing before the first.
 		if dv.Tidied != nil && dv.Tidied.Count > 0 {
@@ -143,7 +146,7 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 			a.keptKeysFold(c, dv)
 		}
 		// D293, D398: the home's addresses, or how a worker is connected and
-		// its one 断开, folded at the foot.
+		// its one 移除 in sight under it (D1139).
 		if dv.Home {
 			a.homeWays(c, dv)
 			return
@@ -152,9 +155,13 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 		if dv.State == protocol.DeviceAwake {
 			via = dv.Via
 		}
-		a.connFold(c, "dev:"+dv.ID, dv.ID, via, deviceComputer(dv), nil, func() {
-			a.sheetFoot(c, dv.ID, name, name, "device.disconnect.means")
-		})
+		a.connFold(c, "dev:"+dv.ID, via, deviceComputer(dv), nil)
+		means := "device.disconnect.means"
+		also, here := a.goesWith("dev:"+dv.ID, deviceComputer(dv))
+		if here {
+			means = "device.disconnect.means.here"
+		}
+		a.sheetFoot(c, dv.ID, name, name, means, also...)
 	})
 }
 
@@ -181,18 +188,18 @@ func (a *App) clientCard(c *ui.Context, cl *protocol.ReachClient) {
 	a.statusLine(c, line, ink, strong)
 	a.chipRow(c, "cl:"+cl.ID, nil, cl)
 	a.handsetCard(c, cl)
-	// D398: how it's connected and its one 断开 wait folded at the foot.
+	// D398: how it's connected waits folded; its one 移除 stands under it (D1139).
 	var via *protocol.DeviceVia
 	if cl.Connected {
 		via = cl.Via // D293
 	}
-	a.connFold(c, "cl:"+cl.ID, cl.ID, via, computer, cl, func() {
-		if isCLI(cl) {
-			a.sheetFoot(c, cl.ID, name, a.L.T("device.cli.name", computer), "device.disconnect.means.cli")
-			return
-		}
-		a.sheetFoot(c, cl.ID, name, name, "device.disconnect.means.client")
-	})
+	a.connFold(c, "cl:"+cl.ID, via, computer, cl)
+	if isCLI(cl) {
+		a.sheetFoot(c, cl.ID, name, a.L.T("device.cli.name", computer), "device.disconnect.means.cli")
+		return
+	}
+	also, _ := a.goesWith("cl:"+cl.ID, "")
+	a.sheetFoot(c, cl.ID, name, name, "device.disconnect.means.client", also...)
 }
 
 // ---------- who ----------
@@ -1807,14 +1814,14 @@ func (a *App) ducterLine(c *ui.Context, dv *protocol.DeviceView) {
 	})
 }
 
-// sheetFoot is the card's very bottom: a hairline, then 断开这台 {device}
+// sheetFoot is the card's very bottom: a hairline, then 移除 {device}
 // as the destructive text button, confirmed in place.
-func (a *App) sheetFoot(c *ui.Context, id, name, confirmName, means string) {
+func (a *App) sheetFoot(c *ui.Context, id, name, confirmName, means string, also ...string) {
 	t := a.T
 	d := a.devState()
 	ui.Box(c.Key("cutline:"+id)).Height(1).Background(t.LineSoft).Margin(t.S4, 0, t.S2, 0)
 	if d.card.cutting == id {
-		a.disconnectConfirm(c, id, confirmName, means)
+		a.disconnectConfirm(c, id, confirmName, means, also...)
 		return
 	}
 	ui.Row(c).Children(func() {

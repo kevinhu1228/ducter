@@ -393,7 +393,7 @@ export function createPast(d: PastDeps): Past {
         doc.steps.unshift({ seq: e.seq, at: e.ts, who: b.origin === "you" ? "you" : "partner", text: b.brief });
       }
     } else if (e.kind === "copy_tidied") {
-      docOf((e.body as Bodies["copy_tidied"]).taskId).tidied = true;
+      if (!(e.body as Bodies["copy_tidied"]).own) docOf((e.body as Bodies["copy_tidied"]).taskId).tidied = true;
     } else if (e.kind === "report") {
       const b = e.body as Bodies["report"];
       if (b.summary) docOf(b.taskId).reports.push(b.summary);

@@ -96,11 +96,10 @@ var zhLoadout = Table{
 	"who.sentence.you":                 "%s 在做，是你换的。",
 	"who.sentence.default":             "%s 在做，是 %s 挑的：最合适的那个。",
 	"who.switch":                       "换谁来做",
-	"who.switch.note":                  "还在做的事会换到新的那个接着做，从保存的进度开始，不会从头来。",
-	"who.switch.note.idle":             "它接下来的事由新的那个接着做，从保存的进度开始。",
+	"who.switch.note":                  "它会从保存的进度接着做，不会从头来。",
+	"who.switch.note.idle":             "接下来会从保存的进度接着做。",
 	"who.now":                          "现在",
 	"who.go":                           "换到 %s 接着做",
-	"switch.tune.note":                 "换模型或思考深度，%s 还是接着这个任务做，从下一轮开始。",
 	"who.done":                         "换到 %s 接着做了",
 	"who.failed":                       "没能更换：%s",
 	// D812: a move refused, by its reason code (the runner's English stays in the task's steps).
@@ -148,7 +147,6 @@ var zhLoadout = Table{
 	"cand.refuses_root":          "不肯以 root 身份运行",
 	"cand.no_model":              "先选一个模型",
 	"cand.offline":               "连不上",
-	"cand.none":                  "现在没有别的 AI agent 能做这个任务。",
 
 	// D322: Settings › Partner, one story.
 	"loadout.brain.none":      "还没有能想事情的 AI agent",
@@ -253,11 +251,14 @@ var zhLoadout = Table{
 	"handoff.one":                 "只有一个 AI agent 能做事，额度用完就等它恢复",
 
 	// D387 (D354's chips made one): the chip under the task's composer, its card, and the line after a choice.
-	"tune.reset":        "回到默认",
-	"tune.back":         "返回",
-	"tune.change.model": "换模型",
-	"tune.next.model":   "下一轮起用 %s",
-	"tune.next.effort":  "下一轮起思考：%s",
+	"tune.reset":       "回到默认",
+	"tune.back":        "返回",
+	"tune.computer":    "哪台电脑",
+	"tune.others":      "用别的 AI agent 的模型",
+	"tune.there":       "在那边由 %s 接着做",
+	"tune.nobody":      "那边还没有能做这个任务的 AI agent",
+	"tune.next.model":  "下一轮起用 %s",
+	"tune.next.effort": "下一轮起思考：%s",
 }
 
 var enLoadout = Table{
@@ -349,11 +350,10 @@ var enLoadout = Table{
 	"who.sentence.you":                 "%s is doing it; you switched it.",
 	"who.sentence.default":             "%s is doing it; %s picked it as the best fit.",
 	"who.switch":                       "Switch who does it",
-	"who.switch.note":                  "A running task continues on the new one from its saved progress; it doesn't start over.",
-	"who.switch.note.idle":             "What's next on it is done by the new one, from its saved progress.",
+	"who.switch.note":                  "It carries on from its saved progress; it doesn't start over.",
+	"who.switch.note.idle":             "What comes next carries on from its saved progress.",
 	"who.now":                          "Now",
 	"who.go":                           "Continue on %s",
-	"switch.tune.note":                 "A new model or effort: %s carries on with this task from its next turn.",
 	"who.done":                         "Continued on %s",
 	"who.failed":                       "Didn't switch: %s",
 	"move.refused":                     "%s. It stays on %s, as it was.",
@@ -399,7 +399,6 @@ var enLoadout = Table{
 	"cand.refuses_root":                "Won't run as root",
 	"cand.no_model":                    "Pick a model first",
 	"cand.offline":                     "Can't reach it",
-	"cand.none":                        "No other AI agent can take this task right now.",
 
 	// D322: Settings › Partner, one story.
 	"loadout.brain.none":             "No AI agent to think with yet",
@@ -499,11 +498,14 @@ var enLoadout = Table{
 	"handoff.one":                    "Only one AI agent does tasks, so I wait for its limit to come back",
 
 	// D387 (D354's chips made one): the chip under the task's composer, its card, and the line after a choice.
-	"tune.reset":        "Back to default",
-	"tune.back":         "Back",
-	"tune.change.model": "Change model",
-	"tune.next.model":   "From its next turn: %s",
-	"tune.next.effort":  "From its next turn: %s effort",
+	"tune.reset":       "Back to default",
+	"tune.back":        "Back",
+	"tune.computer":    "Computer",
+	"tune.others":      "Models from another AI agent",
+	"tune.there":       "%s would do it there",
+	"tune.nobody":      "No AI agent there can take this task yet",
+	"tune.next.model":  "From its next turn: %s",
+	"tune.next.effort": "From its next turn: %s effort",
 }
 
 func init() {
