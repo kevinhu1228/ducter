@@ -1,6 +1,7 @@
 package views
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -56,7 +57,10 @@ func TestAddFolderSheet(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			// The project column says where each project lives.
-			for _, s := range []string{"HawDB", "ducter", "Hetzner Server", "MacBook Pro"} {
+			if said := rowSaid(app, "t2"); !slices.Contains(said, "MacBook Pro") { // D1152: beside its project, in the tooltip
+				t.Errorf("%s: the row elsewhere does not know its computer: %q", lang, said)
+			}
+			for _, s := range []string{"HawDB", "ducter", "Hetzner Server"} {
 				if !hasText(tt, s) {
 					t.Errorf("%s: the column: no %q: %q", lang, s, tt.Texts())
 				}

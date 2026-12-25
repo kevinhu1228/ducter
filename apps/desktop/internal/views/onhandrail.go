@@ -24,8 +24,6 @@ const (
 	railFrom  = 1100 // the rail beside the task
 	threeFrom = 1560 // the rail, the task and the workbench
 	slideDur  = 260 * time.Millisecond
-	faceSize  = 24 // a row's status place
-	handover  = 560 * time.Millisecond
 )
 
 // railWidth is the sidebar beside a task (D966: the same column as on the overview).
@@ -140,45 +138,6 @@ func (a *App) markOpenSeen(task *store.Task) {
 	a.Local.MarkSeen(task.ID, task.Card.UpdatedAt, func(id string) bool { return a.S.Task(id) != nil })
 }
 
-// statusPresence is the face a status shows.
-func statusPresence(task *store.Task, st rowMark) theme.Presence {
-	switch st {
-	case stNeeds:
-		return theme.NeedsYou
-	case stWorking:
-		return theme.Working
-	case stNew:
-		if task.Attention() == protocol.Failed {
-			return theme.NeedsYou
-		}
-		return theme.Done
-	}
-	return theme.Idle
-}
-
-func (a *App) statusLabel(task *store.Task, st rowMark) string {
-	if st == stNew {
-		return a.L.T("onhand.new")
-	}
-	if stillGoing(task) {
-		return a.L.T("going.state") // D1099
-	}
-	return a.stateLabel(task.Attention())
-}
-
-// noteStatus remembers what a row showed, and starts the handover when a
-// row seen working turns into a new result.
-func (a *App) noteStatus(id string, st rowMark) {
-	if a.oh.was == nil {
-		a.oh.was = map[string]rowMark{}
-		a.oh.handed = map[string]bool{}
-	}
-	if a.oh.was[id] == stWorking && st == stNew {
-		a.oh.handed[id] = true // fresh: the face starts from the reading one
-	}
-	a.oh.was[id] = st
-}
-
 // stillFace is a clay face drawn still (a row's: rows never breathe).
 func stillFace(c *ui.Context, key string, p theme.Presence, size float32) ui.Element {
 	return stillFaceAs(c, key, "", p, size)
@@ -193,51 +152,6 @@ func stillFaceAs(c *ui.Context, key, look string, p theme.Presence, size float32
 			standMarkOn(pt, r, look, p) // #374
 		}
 	})
-}
-
-// statusFace is a row's status place: the partner's face for the state,
-// and, once, the reading face giving way to the done face.
-func (a *App) statusFace(c *ui.Context, task *store.Task, st rowMark) {
-	label := a.statusLabel(task, st)
-	box := ui.Box(c.Key("status")).Size(faceSize, faceSize).Shrink(0).Role(ui.RoleImage).Label(label).Tooltip(label)
-	// The handover (about half a second, on the window's own clock): the
-	// reading face sinks and fades, the done face pops up on a bouncy
-	// curve. Less motion: a cross-fade only.
-	still := c.Preferences().ReduceMotion
-	k := float32(1)
-	if fresh, ok := a.oh.handed[task.ID]; ok && st == stNew {
-		if fresh {
-			box.Jump("handover", 0)
-			a.oh.handed[task.ID] = false
-		}
-		k = box.AnimateTo("handover", 1, ui.Animation{Duration: handover, Ease: ui.Linear, NonMotion: still})
-		if k >= 1 {
-			delete(a.oh.handed, task.ID)
-		}
-	}
-	look := a.taskLook(task) // D546: its owner's clay, whoever is shown
-	box.Children(func() {
-		p := statusPresence(task, st)
-		if k >= 1 {
-			stillFaceAs(c, "f:"+string(p), look, p, faceSize)
-			return
-		}
-		out := stillFaceAs(c, "f:out", look, theme.Working, faceSize).Absolute().Left(0).Top(0).Opacity(max(0, 1-k/0.4))
-		in := stillFaceAs(c, "f:"+string(p), look, p, faceSize).Absolute().Left(0).Top(0).Opacity(min(1, k/0.45))
-		if !still {
-			q := min(1, k/0.4)
-			out.Translate(0, 5*q).Scale(1-0.2*q, 1-0.2*q)
-			s := backOut(min(1, k/0.85))
-			in.Scale(0.55+0.45*s, 0.55+0.45*s)
-		}
-	})
-}
-
-// backOut eases to 1 past it and back (a pop with one overshoot).
-func backOut(x float32) float32 {
-	const s = 2.2
-	x--
-	return x*x*((s+1)*x+s) + 1
 }
 
 // ---------- the rail ----------

@@ -126,18 +126,18 @@ func TestRailFootLeftEdge(t *testing.T) {
 func TestListAdaptiveColumns(t *testing.T) {
 	app, _, _ := listApp(t, i18n.EN, false)
 	at := app.Now().UTC().Format(time.RFC3339)
-	mk := func(id, project, device, harness string, pr bool) *store.Task {
+	mk := func(id, project, device, harness string, pr bool) tableItem {
 		c := &protocol.TaskCard{TaskID: id, Title: id, ProjectKey: project, ProjectName: project, Harness: harness, Place: protocol.Place{Kind: "repo", Device: device, RepoPath: "/w/x", Branch: "b"}}
 		if pr {
 			c.PRs = []protocol.TaskPR{{PR: "o/r#" + id, State: "open", At: at}}
 		}
-		return &store.Task{ID: id, Card: c}
+		return tableItem{task: &store.Task{ID: id, Card: c}, n: 1}
 	}
-	one := app.tableShape([]*store.Task{mk("1", "p1", "local", "codex", true)}, 1180)
+	one := app.tableShape([]tableItem{mk("1", "p1", "local", "codex", true)}, 1180)
 	if one.project || one.computer || one.agent || one.header || !one.pr {
 		t.Fatalf("one row's shape: %+v", one)
 	}
-	many := app.tableShape([]*store.Task{
+	many := app.tableShape([]tableItem{
 		mk("1", "p1", "local", "codex", true),
 		mk("2", "p2", "haswell", "claude-code", false),
 		mk("3", "p3", "mac-mini", "pi", false),
@@ -147,11 +147,11 @@ func TestListAdaptiveColumns(t *testing.T) {
 		t.Fatalf("many rows' shape: %+v", many)
 	}
 	// A header only earns its place from four rows on.
-	if app.tableShape([]*store.Task{mk("1", "p1", "local", "codex", false), mk("2", "p2", "haswell", "pi", false), mk("3", "p3", "mac-mini", "claude-code", false)}, 1180).header {
+	if app.tableShape([]tableItem{mk("1", "p1", "local", "codex", false), mk("2", "p2", "haswell", "pi", false), mk("3", "p3", "mac-mini", "claude-code", false)}, 1180).header {
 		t.Fatal("three rows drew a header")
 	}
 	// Under 760 the computer and agent columns step out; the project still appears while it varies.
-	narrow := app.tableShape([]*store.Task{mk("1", "p1", "local", "codex", false), mk("2", "p2", "haswell", "pi", false)}, 700)
+	narrow := app.tableShape([]tableItem{mk("1", "p1", "local", "codex", false), mk("2", "p2", "haswell", "pi", false)}, 700)
 	if narrow.computer || narrow.agent {
 		t.Fatalf("the narrow shape keeps the wide columns: %+v", narrow)
 	}
@@ -209,9 +209,9 @@ func TestListOneLeftEdge(t *testing.T) {
 	if !ok {
 		t.Fatalf("no first row: %q", tt.Texts())
 	}
-	// One left edge: the table's first cell content and the filter control's words both start
-	// S3 inside the column (the row's own padding); the boxes need not, their text does.
-	if d := chip.X - row.X; d < app.T.S3-2 || d > app.T.S3+2 {
-		t.Fatalf("the filter control's words start at %.1f, the row at %.1f (padding %.1f)", chip.X, row.X, app.T.S3)
+	// One left edge (D1152): the filter control's words start where the sheet does, as the heads'
+	// words do; the control's own box hangs outside.
+	if d := chip.X - row.X; d < -2 || d > 2 {
+		t.Fatalf("the filter control's words start at %.1f, the sheet at %.1f", chip.X, row.X)
 	}
 }

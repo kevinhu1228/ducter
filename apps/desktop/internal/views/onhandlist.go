@@ -45,12 +45,8 @@ type onHandState struct {
 	// when each task's newest step was first drawn here (its pebble's beat).
 	said  map[string]saidMemo
 	beats map[string]beatMark
-	// D244: the room the list is drawn in now ("rail" beside an opened
-	// task, else ""), what each row's status place showed last, and when
-	// a row's handover to its done face began.
-	room   string
-	was    map[string]rowMark
-	handed map[string]bool
+	// D244: "rail" while the sidebar draws (the board's Find is not its), else "".
+	room string
 	// D261: the strip's filter (0: none; 1–4: needs you, working,
 	// waiting, done today), the lens drawn this frame, whether rows name
 	// their project (all, with two groups or more), and whether the quiet
@@ -68,18 +64,13 @@ type onHandState struct {
 	// D287: the list's width this frame (the cards' room), and the new
 	// results whose card has had its little moment.
 	listW float32
-	// actsCol: the sheet being drawn keeps a column for its rows' actions;
 	// rowFirst: the row being drawn is its sheet's first (D471).
-	actsCol, rowFirst bool
+	rowFirst bool
+	// heading: the words the rows being drawn stand under, never said again on them (D1152).
+	heading string
 	// needsSheet: the sheet being drawn stands on the needs-you ledge, so its
 	// rows' hover warms within that tint (D529).
 	needsSheet bool
-	// roundsRow: the row being drawn is a task in rounds (D498: its mark is
-	// the drawn repeat between rounds).
-	roundsRow bool
-	// D507: the row being drawn is under its helper (it doesn't name it
-	// again), and a finished one whose PR waits for a merge (it says so).
-	inHelper bool
 	// walked is the focus the keys last moved to (D471: the peek follows it,
 	// never a focus kept from a task opened before).
 	walked  string
@@ -87,6 +78,8 @@ type onHandState struct {
 	// D315: the computer most of the board's tasks run on; a card names
 	// its computer only when it is another.
 	usual string
+	// D1152: the project most of its tasks are in ("" when none is): it goes unsaid too.
+	usualProj string
 	// D360: the group being renamed in place, and its draft name; the
 	// selection's name for a new group (bulk 放进一个分组).
 	groupRename, groupDraft string
@@ -253,9 +246,6 @@ func (a *App) storyOf(task *store.Task) rowStory {
 		}
 		return rowStory{words: a.L.T("onhand.wait.unsaid")}
 	case protocol.Working, protocol.Queued:
-		if u := task.Card; u != nil && u.Until != nil && u.Until.State == "on" {
-			return rowStory{words: a.untilLine(u.Until)}
-		}
 		// D498 (D152): this turn's latest line in a sentence, never a bare
 		// command; a step that didn't work keeps the quiet ink (it went on).
 		if ss := a.saidOf(task, turnStart(task)); len(ss) > 0 {
@@ -275,6 +265,12 @@ func (a *App) storyOf(task *store.Task) rowStory {
 		// person-language line says where it is.
 		if g := task.Gist(); g != nil && strings.TrimSpace(g.Text) != "" {
 			return rowStory{words: g.Text}
+		}
+		// A goal between two steps: what its last try came to.
+		if u := task.Card; u != nil && u.Until != nil && u.Until.State == "on" && len(u.Until.Tries) > 0 {
+			if s := strings.TrimSpace(u.Until.Tries[len(u.Until.Tries)-1].Summary); s != "" {
+				return rowStory{words: s}
+			}
 		}
 		return rowStory{words: a.stateLabel(att)}
 	}
@@ -397,13 +393,12 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 		}
 		return out
 	}
-	rail := a.oh.room == "rail"
 	// D360: a group stands as one card in its most urgent part's section
-	// (not while finding, nor in the rail; with a filter, only in its own
+	// (not while finding; with a filter, only in its own
 	// section); its tasks leave their own. Counts stay per task.
 	var bgs []boardGroup
 	inGroup := map[string]bool{}
-	if !rail && q == "" {
+	if q == "" {
 		for _, g := range a.boardGroups(b) {
 			if a.oh.filter == 0 || a.oh.filter == g.lane+1 {
 				bgs = append(bgs, g)
@@ -447,25 +442,13 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	filtered := a.oh.source != ""
 	keepsOn := a.S.OnHand != nil && a.S.OnHand.Keeps != nil
 	var keeps []protocol.KeepSheet
-	if keepsOn && !rail && !filtered && q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) {
+	if keepsOn && !filtered && q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) {
 		keeps = a.S.OnHand.Keeps
 		for id := range a.keepHidden() {
 			hidden[id] = true
 		}
 	}
-	// D966 (a): beside an opened task an Auto is one row too, never its rounds: its
-	// tasks leave the rail's sections (one that waits for the person stays, naming it)
-	// and each Auto stands once under Auto, opening its page (D542).
-	var railKeeps []protocol.KeepSheet
-	if keepsOn && rail && q == "" {
-		railKeeps = a.S.OnHand.Keeps
-		for id := range a.keepHidden() {
-			if id != a.TaskID { // the round opened from its Auto's page stays while open
-				hidden[id] = true
-			}
-		}
-	}
-	if !keepsOn && !rail && !filtered && q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) && a.S.OnHand != nil {
+	if !keepsOn && !filtered && q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) && a.S.OnHand != nil {
 		for _, h := range a.S.OnHand.Helpers {
 			for _, x := range h.Items {
 				hidden[x.TaskID] = true
@@ -488,13 +471,6 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 		}
 		return out
 	}
-	// A section's count is per task: grouped tasks count where they are.
-	count := func(all, shown []*store.Task) int {
-		if len(bgs) == 0 {
-			return len(shown)
-		}
-		return len(all)
-	}
 	sp := a.splitOf(b)
 	needs := withoutGroups(keep(sp.needs), hidden)
 	stopped := withoutGroups(keep(sp.stopped), hidden)
@@ -509,7 +485,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	// next, stands under 一直在跑的 (its rhythm), never under 在做 or 在等; one
 	// that asks or stopped stays in 等你. Beside an opened task, the lanes.
 	var ongoing []*store.Task
-	if !rail && !keepsOn {
+	if !keepsOn {
 		inRounds := func(x *store.Task) bool {
 			att := x.Attention()
 			return x.Card != nil && x.Card.Rounds != nil && (att == protocol.Working || att == protocol.Queued || att == protocol.Blocked)
@@ -529,46 +505,16 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	}
 	a.nav.rows = 0
 	f := a.oh.filter
-	if rail || a.finding() {
+	if a.finding() {
 		f = 0
 	}
 	show := func(i int) bool { return f == 0 || f == i }
 	if q != "" && len(needs)+len(stopped)+len(ready)+len(failed)+len(working)+len(going)+len(waiting)+len(ongoing)+len(today)+len(earlier)+len(inGroup) == 0 {
 		a.oh.order = a.oh.order[:0]
-		if rail || len(a.foundPast(q)) == 0 {
+		if len(a.foundPast(q)) == 0 {
 			uiText(c.Key("none"), a.L.T("onhand.find.none")).FontSize(t.MD).TextColor(t.InkMuted)
 		}
-		if rail {
-			a.pastFindLink(c, q) // D285
-		} else {
-			a.foundPastSection(c, q)
-		}
-		return
-	}
-	if rail {
-		// Beside an opened task (D244): every task is a row, and only tasks,
-		// by the same sections.
-		a.oh.order = a.oh.order[:0]
-		for _, s := range []struct {
-			key, name string
-			ts        []*store.Task
-		}{{"needs", "lane.needs_you", concat(needs, stopped, ready, failed)}, {"working", "lane.working", working}, {"going", "going.section", going}, {"waiting", "lane.waiting", waiting}, {"done", "lane.done", concat(today, earlier)}} {
-			for _, x := range s.ts {
-				a.oh.order = append(a.oh.order, x.ID)
-			}
-			if len(s.ts) > 0 {
-				a.listSection(c, s.key, a.L.T(s.name), len(s.ts), func() { a.taskRows(c, s.ts, false) })
-			}
-			if s.key == "waiting" && len(railKeeps) > 0 {
-				a.listSection(c, "keeps", a.L.T("keep.section"), len(railKeeps), func() {
-					ui.Column(c.Key("rows:keeps")).Gap(t.S1 - 2).Children(func() { // the rail's rows' rhythm, as taskRows
-						for i := range railKeeps {
-							a.keepRow(c, &railKeeps[i], false)
-						}
-					})
-				})
-			}
-		}
+		a.foundPastSection(c, q)
 		return
 	}
 	// D261: a wait nothing has changed on for a day folds away under the
@@ -677,12 +623,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	// What needs you comes first and takes no room when there is none (the
 	// board's head says so in one calm sentence).
 	if len(needs)+len(stopped)+len(ready)+len(failed)+len(pds)+len(others)+len(looseNeeds)+nGroups(0)+len(hsYou) > 0 && show(1) {
-		n := count(sp.needs, needs) + count(sp.stopped, stopped) + count(sp.ready, ready) + count(sp.failed, failed) + len(pds) + len(others)
-		if a.underTruth() && q == "" && !filtered {
-			// D915: the section says the head's number: the count's items here.
-			n = len(a.needsYouIn(b, a.oh.lens == "" || a.oh.lens == lensOther))
-		}
-		a.listSection(c, "needs", a.L.T("lane.needs_you"), n, func() {
+		a.listSection(c, "needs", a.L.T("lane.needs_you"), func() {
 			for _, h := range hsYou {
 				a.helperSheet(c, h)
 			}
@@ -718,16 +659,14 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 		}
 	}
 	if nWay > 0 {
-		name, n := "sidebar.way", nWay
-		switch {
-		case f == 2:
+		name := "sidebar.way"
+		switch f {
+		case 2:
 			name = "lane.working"
-		case f == 3:
+		case 3:
 			name = "lane.waiting"
-		case q == "" && !filtered:
-			n = a.wayCount(b, a.oh.lens)
 		}
-		a.listSection(c, "inprogress", a.L.T(name), n, func() {
+		a.listSection(c, "inprogress", a.L.T(name), func() {
 			if show(2) {
 				groupsIn(1)
 			}
@@ -736,10 +675,14 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 			}
 			for _, g := range a.wayGroups(wayShown) {
 				key := "way:" + fmt.Sprint(g.at)
-				if len(wayAll) > 1 { // who carries it is said only when more than one does
-					a.subHead(c, key, g.name)
-				}
-				a.taskCards(c.Key(key), g.tasks)
+				ui.Column(c.Key(key)).Gap(t.S2).Children(func() {
+					if len(wayAll) > 1 {
+						a.subHead(c, key, g.name) // who carries it is said only when more than one does (D1122)
+						a.oh.heading = g.name
+						defer func() { a.oh.heading = "" }()
+					}
+					a.taskCards(c, g.tasks)
+				})
 			}
 			if wayFolds && (a.oh.wayOn || len(wayShown) < len(way)) {
 				words := a.L.T("onhand.fold.close")
@@ -774,14 +717,14 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 		a.keepsSection(c, keeps)
 	}
 	if len(hsRest) > 0 && show(2) {
-		a.listSection(c, "helpers", a.L.T("peers.helpers.title"), len(hsRest), func() {
+		a.listSection(c, "helpers", a.L.T("peers.helpers.title"), func() {
 			for _, h := range hsRest {
 				a.helperSheet(c, h)
 			}
 		})
 	}
 	if len(ongoing) > 0 && show(2) {
-		a.listSection(c, "ongoing", a.L.T("og.tab"), len(ongoing), func() {
+		a.listSection(c, "ongoing", a.L.T("og.tab"), func() {
 			a.taskCards(c.Key("ongoing"), ongoing)
 		})
 	}
@@ -794,7 +737,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 			a.taskCards(c.Key("earlier"), earlier)
 		}
 	} else if len(today)+len(earlier)+len(missed)+nGroups(3) > 0 && show(4) {
-		a.listSection(c, "done", a.L.T("lane.done"), count(sp.today, today), func() {
+		a.listSection(c, "done", a.L.T("lane.done"), func() {
 			groupsIn(3)
 			a.taskCards(c.Key("new"), newer)
 			if len(seen)+len(missed) > 0 {
@@ -850,247 +793,33 @@ const doneOpenKey = "~done-open"
 // foldLine is a quiet line that folds what is under it away: its words and
 // a chevron (down when open).
 func (a *App) foldLine(c *ui.Context, key, words string, open bool) bool {
-	t := a.T
 	chev := 1
 	if open {
 		chev = 2
 	}
 	var hit bool
-	ui.Row(c.Key("fold:"+key)).Padding(0, t.S2).Children(func() {
+	ui.Row(c.Key("fold:" + key)).Children(func() {
 		hit = a.quietButton(c, "fold:"+key, words, "", false, chev)
 	})
 	return hit
 }
 
-// listSection is a section's name and count, small and quiet (D270), then
-// its body.
-func (a *App) listSection(c *ui.Context, key, name string, n int, body func()) {
+// listSection is a section's name on its sheets' edge (D270, D467: never a count, the brief says
+// it), S2 over its first sheet; sheets and sections stand S5 apart (D1152).
+func (a *App) listSection(c *ui.Context, key, name string, body func()) {
 	t := a.T
-	padX := t.S3 + 2
-	if a.oh.room == "rail" {
-		padX = t.S3
-	}
-	ui.Column(c.Key("sec:" + key)).Gap(t.S1).Children(func() {
-		ui.Row(c).Gap(t.S2).AlignItems(ui.Baseline).MinHeight(28).Padding(0, padX).Children(func() {
-			if a.oh.room == "rail" {
-				uiText(c, name).FontSize(t.XS).FontWeight(600).TextColor(t.InkMuted)
-				if n > 0 {
-					uiText(c, fmt.Sprint(n)).FontSize(t.XS).FontWeight(500).TextColor(t.Faint).FontFeatures("tnum")
-				}
-			} else {
-				// D467: on the board a section's name is a quiet label under
-				// the brief, never a count (the brief and the cards say it).
-				uiText(c, name).FontSize(t.SM).FontWeight(700).TextColor(t.InkMuted).LetterSpacing(0.5).Role(ui.RoleHeading)
-			}
-			if key == "needs" && a.oh.room != "rail" {
+	ui.Column(c.Key("sec:" + key)).Gap(t.S2).Children(func() {
+		ui.Row(c.Key("head")).Gap(t.S2).AlignItems(ui.Baseline).MinWidth(0).Children(func() {
+			uiText(c.Key("name"), name).FontSize(t.SM).FontWeight(700).LineHeight(1.4).TextColor(t.InkSoft).Role(ui.RoleHeading).SingleLine().Shrink(0)
+			if key == "needs" {
 				ui.Spacer(c)
 				if open := a.defaultable(); len(open) >= 2 && a.button(c, a.L.T("decision.goall", len(open)), btnText, t.ControlSM, t.Bg) {
 					a.GoOnAllDefaults()
 				}
 			}
 		})
-		// The section's cards share one air: a card's clay ledge stands on a
-		// surface, so the gap is the spacing scale's S5 (24), not an ad-hoc
-		// margin on each card (needs cards, sheets, helper sheets all alike).
 		ui.Column(c.Key("body:" + key)).Gap(t.S5).Children(body)
 	})
-}
-
-// taskRows is a run of rows lying flat on the ground (D270): no card
-// around them; the selected one rises as the knob.
-func (a *App) taskRows(c *ui.Context, tasks []*store.Task, state bool) {
-	if len(tasks) == 0 {
-		return
-	}
-	t := a.T
-	ui.Column(c.Key("rows:" + tasks[0].ID)).Gap(t.S1 - 2).Children(func() {
-		for _, task := range tasks {
-			a.taskRow(c.Key(task.ID), task, state)
-		}
-	})
-}
-
-// taskRow is one task in two lines: the title, what changed, a draft PR or
-// a merge, and the time; then what it is on, its branch, and who. Hover
-// offers the one next step.
-func (a *App) taskRow(c *ui.Context, task *store.Task, state bool) {
-	t := a.T
-	att := task.Attention()
-	s := a.storyOf(task)
-	focus := a.oh.focus == task.ID
-	// D244: one status place; beside an opened task an active row says
-	// only its title and its face.
-	rail := a.oh.room == "rail"
-	st := a.rowMarkOf(task)
-	a.noteStatus(task.ID, st)
-	face := st == stNew || (rail && st != stNone)
-	quiet := rail && st != stNone
-	opened := rail && a.Route == RouteTask && a.TaskID == task.ID
-	padX := t.S3 + 2
-	if rail {
-		padX = t.S3
-		focus = focus && !opened
-	}
-	// D270: selection is the knob (the card's white on its clay ledge), the
-	// same as the place shown in the bar; hover a faint tint. No bar at an
-	// edge for selection or for state.
-	h, padY := float32(rowH), t.S2
-	if rail && a.compact() {
-		h, padY = 44, t.S1+1 // D457: compact, the rail's rows close up
-	}
-	row := ui.Row(c).Gap(t.S3).Padding(padY, padX).MinHeight(h).Radius(t.RadiusMD).AlignItems(ui.Center).Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(task.Title()).Focusable()
-	// D529: the one row hover, on the page's paper. A rail row reveals
-	// nothing: beside a task it says only its title and its face.
-	if opened || focus {
-		a.knob(row)
-		row.AccessSelected(true)
-	} else {
-		a.rowHover(c, row, groundPage(), false)
-	}
-	row.Children(func() {
-		if att == protocol.Blocked && !rail { // D315: beside a task the row says only its title and its face, never a second sign
-			if w := a.S.WaiterFor(task.ID); w != nil {
-				a.waitBubble(c, waitGlyph(w.Check, w.Event), 32)
-			}
-		}
-		ui.Column(c.Key("main")).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Row(c.Key("l1")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
-				if task.Card != nil {
-					a.partnerMark(c, task.ID, task.Card.Persona) // D312
-				}
-				title := uiText(c, keepWords(autospace(shortTitle(task.Title())))).FontSize(14).FontWeight(500).TextColor(t.Ink).SingleLine().Grow(1).Shrink(1).MinWidth(0).Tooltip(longTitleTip(task.Title()))
-				// Finished rows recede, unless they are a new result.
-				if ((att == protocol.Done || att == protocol.DoneClaimed) && st != stNew) || (!rail && a.quietWait(task)) {
-					title.TextColor(t.Ink.Alpha(0.7)).FontWeight(400) // D268: settled rows recede
-				}
-				if quiet {
-					a.statusFace(c, task, st)
-					return
-				}
-				if ch := taskChanges(task); ch != nil {
-					ui.Row(c.Key("stat")).Gap(t.S1 + 2).Shrink(0).Children(func() {
-						if ch.Adds > 0 {
-							uiText(c, fmt.Sprintf("+%d", ch.Adds)).Font(t.Mono).FontSize(t.XS).TextColor(t.Done.Ink).FontFeatures("tnum")
-						}
-						if ch.Dels > 0 {
-							uiText(c, fmt.Sprintf("−%d", ch.Dels)).Font(t.Mono).FontSize(t.XS).TextColor(t.Failed.Ink).FontFeatures("tnum")
-						}
-					})
-				}
-				if act := integrated(task); act != "" && !rail {
-					key := "onhand.pr.draft"
-					if act == "merge" {
-						key = "onhand.pr.merged"
-					}
-					uiText(c.Key("pr"), a.L.T(key)).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).Shrink(0)
-				}
-				if state {
-					ink := t.InkMuted
-					switch att {
-					case protocol.NeedsYou:
-						ink = t.NeedsYou.Ink
-					case protocol.Failed:
-						ink = t.Failed.Ink
-					}
-					uiText(c.Key("st"), a.stateLabel(att)).FontSize(t.XS).FontWeight(700).TextColor(ink).Shrink(0).SingleLine()
-				}
-				if face {
-					a.statusFace(c, task, st)
-				}
-				if rail || !a.quietWait(task) {
-					uiText(c.Key("time"), a.rowTime(task)).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").Shrink(0).MinWidth(44).TextAlign(ui.End).SingleLine()
-				}
-			})
-			ui.Row(c.Key("l2")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
-				ink := t.InkMuted
-				switch s.tone {
-				case "needs":
-					ink = t.NeedsYou.Ink
-				case "failed":
-					ink = t.Failed.Ink
-				}
-				if s.said {
-					ink = t.InkMuted // D661: the raw report behind 它说 is context, not the row's voice
-				}
-				if s.mark != "" {
-					mk := t.InkMuted
-					if s.tone == "failed" {
-						mk = t.Failed.Ink
-					}
-					draw := stepGlyph(s.mark)
-					if s.mark == "error" {
-						draw = drawCross
-					}
-					a.glyph(c, 14, draw(mk))
-				}
-				uiText(c.Key("w"), keepWords(autospace(s.words))).FontSize(t.XS).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(s.words)
-				if s.code != "" {
-					uiText(c.Key("code"), s.code).Font(t.Mono).FontSize(t.XS).TextColor(t.InkMuted).SingleLine().Shrink(3).MinWidth(0)
-				}
-				if rail {
-					return // the rail is narrow: where and who are in the task beside it
-				}
-				// D261: when a wait looks again, with a small ring of the
-				// interval gone by; a wait that has been quiet for a day says so.
-				if att == protocol.Blocked {
-					w := a.S.WaiterFor(task.ID)
-					if a.quietWait(task) {
-						since := a.agoLong(task.Card.UpdatedAt)
-						uiText(c.Key("quiet"), a.tp("onhand.wait.since", since)).FontSize(t.XS).TextColor(t.InkMuted).SingleLine().Shrink(0)
-					} else if next, frac := a.waitNext(w); next != "" {
-						c.After(time.Minute)
-						ui.Row(c.Key("next")).Gap(t.S1 + 1).AlignItems(ui.Center).Shrink(0).Children(func() {
-							ui.Box(c).Size(12, 12).Shrink(0).Draw(drawRing(t.InkMuted.Alpha(0.5), t.Waiting.Ink, frac)).AccessHidden(true)
-							uiText(c, next).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine()
-						})
-					}
-				}
-				ui.Spacer(c)
-				// Where, quietly: its project when the board shows all of them,
-				// and its computer when there are two or more. Who does it and
-				// its branch are in the task.
-				for _, m := range a.whereMeta(task) {
-					uiText(c.Key("meta:"+m), m).FontSize(t.XS).TextColor(t.InkMuted).SingleLine().Shrink(0).MaxWidth(260)
-				}
-			})
-			if u := task.Card; !rail && u != nil && u.Until != nil && u.Until.State == "on" {
-				a.goal(c, u.Until, a.taskLook(task), false)
-			}
-			if att == protocol.Blocked && !rail {
-				if w := a.S.WaiterFor(task.ID); w != nil && (w.Check != nil || w.Event != nil) {
-					a.groove(c, w, false)
-				}
-			}
-		})
-	})
-	// D454: a right click on a finished row says the same as its ⋯ (D602:
-	// in the sidebar's list too, where 结束任务 is the way to end one).
-	if f := finishedOf(task); f != nil {
-		a.contextMenu(c, row, func(m *ui.Menu) { a.finishedItems(c, m, *f, true) })
-	}
-	// D290: the card you open grows into the task's head, and the task
-	// you come back from goes back into its card; the list's rows come in
-	// one after another on its first paint.
-	clicked := row.Clicked()
-	a.heroRow(row, task.ID, clicked || focus)
-	if !rail {
-		a.stagger(c, row, a.nav.rows)
-		a.nav.rows++
-	}
-	if clicked {
-		// D542: in the rail a Keep's own work (its rounds' task) is the
-		// Keep: its row opens the Keep's page, never the round's task.
-		if k := a.keepOfTask(task.ID); rail && k != "" {
-			a.openKeep(k)
-			return
-		}
-		a.oh.focus = task.ID
-		if m := row.ClickModifiers(); m&(ui.Cmd|ui.Ctrl) != 0 {
-			a.OpenBeside(task.ID)
-		} else {
-			a.OpenTask(task.ID)
-		}
-	}
 }
 
 // rowActs draws a row's one next step on hover and says whether it drew
@@ -1141,8 +870,12 @@ func (a *App) onHandKeys(c *ui.Context, find ui.Element) {
 		a.oh.find = ""
 	case typing:
 		return
-	case c.Shortcut(0, ui.KeySlash) && find.Valid():
-		find.Focus()
+	case c.Shortcut(0, ui.KeySlash):
+		if find.Valid() {
+			find.Focus()
+		} else {
+			a.OpenSwitcher() // D1152: the sidebar's Find anything is the one Find there
+		}
 	case a.oh.filter != 0 && c.Shortcut(0, ui.KeyEscape):
 		a.oh.filter = 0 // D261: Esc lets go of the strip's filter first
 	case c.Shortcut(0, ui.KeyJ), c.Shortcut(0, ui.KeyDown):

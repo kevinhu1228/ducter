@@ -32,7 +32,6 @@ type wayFixture struct {
 		Elsewhere map[string]string `json:"elsewhere"`
 		Never     []string          `json:"never"`
 		Count     int               `json:"count"`
-		Head      map[string]string `json:"head"`
 	} `json:"want"`
 }
 
@@ -88,21 +87,25 @@ func TestInProgressRows(t *testing.T) {
 		for i, w := range f.Want.Rows {
 			r := rows[i]
 			_, carrier := app.carrierOf(r.task.ID)
-			_, _, words, ink := app.sbRowWords(r)
-			tone, want := "", w.En
-			if ink == app.T.Failed.Ink {
-				tone = "failed"
-			}
+			says := app.rowSays(r.task, rowCtx{room: roomSidebar, partner: "default"})
+			project, _ := app.rowWhere(r.task)
+			words, tone := says.sentence, says.tone
+			want := w.En
 			if lang == i18n.ZH {
 				want = w.Zh
 			}
-			if r.task.ID != w.ID || carrier != w.Carrier || app.wayWhere(r) != w.Project || words != want || tone != w.Tone {
-				t.Errorf("%s row %d: %s by %q in %q says %q (%s), want %+v", lang, i, r.task.ID, carrier, app.wayWhere(r), words, tone, w)
+			if w.Tone != "failed" || says.mark == signWorking {
+				want = "" // D1152: a calm row, or one at work on it, is its title alone here
+			}
+			if r.task.ID != w.ID || carrier != w.Carrier || project != w.Project || words != want || (want != "" && tone != w.Tone) {
+				t.Errorf("%s row %d: %s by %q in %q says %q (%s), want %+v", lang, i, r.task.ID, carrier, project, words, tone, w)
 			}
 		}
 		b := app.S.Board()
-		if got := app.headLine(b, "", app.stateCounts(b, "")); got != f.Want.Head[string(lang)] {
-			t.Errorf("%s head %q, want %q", lang, got, f.Want.Head[string(lang)])
+		// D1152: the head says them apart, and the two add up to the count.
+		head := map[i18n.Lang]string{i18n.EN: "5 at work, 7 waiting. One thing needs you.", i18n.ZH: "5 个在做，7 个等结果。有一个待你处理。"}[lang]
+		if got := app.headLine(b, "", app.stateCounts(b, "")); got != head {
+			t.Errorf("%s head %q, want %q", lang, got, head)
 		}
 		// One number for one fact: the overview's line and the sidebar's head, pinned tasks included.
 		if n, head := app.wayCount(b, ""), wayPart(app).n; n != f.Want.Count || head != n {
@@ -269,11 +272,11 @@ func TestSidebarRowRightEdge(t *testing.T) {
 					// The last ink of each line, read off the picture: the time's always at the edge, the
 					// project's too, and nothing past it.
 					l1 := inkEnd(img, row, 5, 28)
-					if l1 < edge-2 || l1 > edge+1 {
+					if l1 > edge+1 || (right != "" && l1 < edge-2) { // D1152: a waiting row says no time
 						t.Errorf("%s %d %s: %q's time %q ends at %v, not on the right edge %v", lang, w, p.key, title, right, l1, edge)
 					}
 					if row.H > 40 {
-						if l2 := inkEnd(img, row, 29, 47); l2 > edge+1 || (r.task.ID == "refunds" && l2 < edge-2) {
+						if l2 := inkEnd(img, row, 29, 47); l2 > edge+1 {
 							t.Errorf("%s %d: %q's second line ends at %v, not %v", lang, w, title, l2, edge)
 						}
 					}

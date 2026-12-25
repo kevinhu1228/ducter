@@ -57,7 +57,7 @@ func TestListModeOffered(t *testing.T) {
 	}
 	tt.Frame()
 	all = strings.Join(tt.Texts(), " ")
-	for _, want := range []string{"Task", "Age", "Last step"} {
+	for _, want := range []string{"Task", "Time", "Last step"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the table lacks %q", want)
 		}
@@ -71,7 +71,7 @@ func TestListModeOffered(t *testing.T) {
 	// Urgency order: the walk never steps back up a tier.
 	last := -1
 	for _, id := range app.oh.order {
-		r := stateRank[truthState(app.S.Task(id))]
+		r := signRank[app.signOf(app.S.Task(id))]
 		if r < last {
 			t.Fatalf("%s (%d) after tier %d", id, r, last)
 		}

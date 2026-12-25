@@ -174,7 +174,7 @@ var (
 
 // lastWords is what a stopped task last said, in the partner's words
 // (D471 round 2): a PR it opened that waited on CI, a PR it opened, else its
-// last words quoted short, else that it left none. D796 (issue #387):
+// last words as they are, else that it left none. D796 (issue #387):
 // what Ducter read of that PR on GitHub is the fact; the words are only a
 // guess while nobody has read it. Read, CI is waited on only while its checks
 // still run. ci says whether Continue should ask it to look at CI first.
@@ -193,7 +193,7 @@ func (a *App) lastWords(summary string, prs []protocol.TaskPR) (line, pr string,
 		return a.L.T("onhand.stuck.pr", m[1]), m[1], false
 	}
 	if first := firstSentence(summary, 200); first != "" && rawFailure(first) == "" {
-		return a.L.T("onhand.stuck.said", sayName(first, 40)), "", false
+		return first, "", false // D1152: its own sentence is why it stopped; no quotes, nothing about quoting
 	}
 	return a.L.T("onhand.stuck.stopped"), "", false
 }
@@ -220,7 +220,9 @@ func (f stuckFix) clause() string {
 func (a *App) fixButtons(c *ui.Context, key string, f stuckFix, bg ui.Color, acted *bool) {
 	t := a.T
 	ui.Row(c.Key(key)).Gap(t.S1).Wrap().AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() { // D471: a second fix wraps under the first
-		for _, b := range f.buttons {
+		// The one to press stands last, its raised edge on the times' edge (D1152); the quiet ones before it.
+		for i := range f.buttons {
+			b := f.buttons[len(f.buttons)-1-i]
 			if b.key != "" && a.actBusy(b.key) {
 				a.actBusyControl(c, b.key, b.busy, b.label, t.ControlSM, bg)
 				continue
