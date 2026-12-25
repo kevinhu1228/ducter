@@ -113,30 +113,39 @@ the card as `terminal`:
 
 1. **Asked**, where the words go: what happens, and that a working task stops first.
 2. **closing:** Ducter stops a turn under way and closes its own session. No line is shown yet: it
-   would open a second writer.
+   would open a second writer. When it waits on something it says what: background work of the task, a
+   computer that is away, or a program there that already has the conversation open.
 3. **yours:** the line, `cd <folder> && claude --resume <id>` or `codex resume <id>`, with the account
    folder the task uses. Copy it, or in the Mac app on that Mac, Open Terminal, only by the person's
    tap (a `.command` file that deletes itself, run in Terminal). Elsewhere the computer is named; no ssh,
    since Ducter keeps no route to it.
-4. **returning:** after Take it back, until that program has closed. Claude Code keeps a record of
-   what is open, so this is exact, looked at every 5 seconds. Codex keeps none: its file quiet for two
+4. **returning:** after Take it back, until that program has closed, looked at every 5 seconds. Exact
+   for Claude Code (its record of what is open) and for Codex (the lock it holds on a session it writes,
+   `thread-writer-locks/<id>.lock`). A Codex without that lock, or on Windows: its file quiet for two
    minutes counts, or the person says **已经退出了 / It's closed**.
 5. **Back:** the turns written there join the transcript under **你在终端里接着做的 / You went on in your
    terminal**, words held meanwhile are said in order, and the next turn resumes the same session.
 
-While it is lent every road to the session goes through one guard round the runner: words wait,
-another AI, account or computer is refused, the working copy is not tidied away. Cancelling the
-task frees it. `/clear` typed there starts another session, which is not picked up.
+**The runner keeps it, at the one place a session is opened.** It asks the home whether the task is
+lent each time and remembers nothing itself:
 
-**The runner's half is owed** (another change was in `runner.ts`):
+- **`startSession` refuses a lent task**, and asks again right before the agent's process starts. So a
+  resume after a death, a retry, a switch of model, account or agent, a move, background work that
+  ended, a home that restarts and a computer that comes back all stop there. Sending into a session
+  still open is refused too.
+- **Words wait where all words wait**, the task's one list of owed words (D1155), and are said in order
+  when it is back (`goOn`).
+- **`letGo(taskId)`** closes the session once nothing of the task runs, and answers ok only when the
+  close is confirmed; else why not: `turn`, `background` or `away`. On another computer that is the
+  worker's own answer that the process ended, not that it was asked to.
+- **Refused meanwhile:** merge, a pull request, undoing its changes, another AI, account or computer. The
+  working copy isn't tidied away. Everywhere the task is shown as waiting, never as done.
+- **A worker too old** to look at a session refuses at the ask, and says to update it.
+- **Codex refuses a second writer by itself.** Met as the task goes on (that program is still closing),
+  Ducter tries the same session a few more times and never starts a new one beside it.
 
-- `letGo(taskId): Promise<{ ok: boolean }>`: wait for `started`; no session → ok; a turn, a
-  background job or words still owed → not ok; else `park(t)`. The home already calls it when it is
-  there. Without it a quiet session is only let go when it parks by itself (15 minutes idle), so
-  **closing** can last that long; a task already at rest is handed over at once.
-- `startSession` must ask the home whether the task is lent and treat it like an unreachable
-  computer (its words wait). The guard covers every call from outside the runner, not a start the
-  runner makes by itself.
+Cancelling the task hides who has it, and it stays theirs. What this can't stop: the same line run
+again after it was taken back. `/clear` typed there starts another session, which is not picked up.
 
 ## Not here yet (todo)
 
