@@ -22,7 +22,7 @@ export type HeldOpen = Parameters<Runner["openTask"]>[0];
 
 /** D385: a held part of a hand-over carries the to-dos its task is bound to when it opens. */
 type Held = { key: string; title: string; at: string; open: HeldOpen; device?: string; bind?: SourceItemRef[]; line?: string };
-type Rec = Omit<TaskGroupView, "members"> & { members: ({ taskId: string; line?: string } | Held)[]; doneAt?: string };
+type Rec = Omit<TaskGroupView, "members"> & { members: ({ taskId: string; line?: string } | Held)[]; doneAt?: string; /** D1137: its name is only its first task's, which nobody chose. */ titled?: true };
 
 export interface TaskGroups {
   /** On hand's view: groups with two or more members, held ones by title only. */
@@ -57,6 +57,10 @@ export interface TaskGroups {
   get(groupId: string): TaskGroupView | undefined;
   /** D385: a live hand-over group on this subject (加进「{group}」). */
   onSubject(persona: string, subject: string): TaskGroupView | undefined;
+  /** D1137: the tasks of a group of the person's that nobody named and that holds one task or none: it says nothing its task doesn't. */
+  spent(groupId: string, laid?: string[]): string[] | undefined;
+  /** D1137: a task opened again as another: it takes the old one's place in its group. */
+  swap(oldId: string, newId: string): void;
 }
 
 export interface TaskGroupsDeps {
@@ -124,6 +128,11 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
     ...(g.filed ? { filed: g.filed } : {}),
     members: g.members.map((m): GroupMember => (isHeld(m as GroupMember) ? { key: (m as Held).key, title: (m as Held).title, at: (m as Held).at, ...((m as Held).device ? { device: (m as Held).device } : {}) } : { taskId: (m as { taskId: string }).taskId })),
   });
+  /** Whether a name is only this task's own title, cut short. */
+  const titleOf = (name: string, taskId: string) => {
+    const n = name.replace(/…$/, "").trim();
+    return n.length > 3 && !!card(taskId)?.title.includes(n);
+  };
   const placeOfMember = (m: Rec["members"][number]): Place | undefined => ("key" in m ? m.open.place : card(m.taskId)?.place);
   const groupOf = (taskId: string) => groups.find((g) => g.members.some((m) => !("key" in m) && m.taskId === taskId));
   const live = (g: Rec) => !g.doneAt;
@@ -309,6 +318,20 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
       void pump();
       return view(g);
     },
+    spent(groupId, laid = []) {
+      const g = groups.find((x) => x.id === groupId);
+      if (!g || g.by !== "you" || g.hand || g.members.length > 1 || g.members.some((m) => "key" in m)) return undefined;
+      const left = g.members.flatMap((m) => ("key" in m ? [] : [m.taskId]));
+      // One from before this was kept: told by the tasks its columns held.
+      if (!g.titled && ![...left, ...laid].some((id) => titleOf(g.name, id))) return undefined;
+      return left.length ? left : laid.filter((id) => ((c) => !!c && c.attention !== "superseded" && c.attention !== "dropped")(card(id)));
+    },
+    swap(oldId, newId) {
+      const g = groupOf(oldId);
+      if (!g || groupOf(newId)) return;
+      g.members = g.members.map((m) => (!("key" in m) && m.taskId === oldId ? { ...m, taskId: newId } : m));
+      save();
+    },
     get: (groupId) => ((g) => (g ? view(g) : undefined))(groups.find((x) => x.id === groupId)),
     onSubject(persona, subject) {
       const k = subject.toLocaleLowerCase().replace(/[\s\u00b7\u30fb_-]+/g, "");
@@ -374,6 +397,7 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
           if (!ids.length && !name) return { ok: false, error: "A group needs a name or a task." };
           const persona = ids.length ? card(ids[0]!)!.persona : (f.persona ?? "default");
           const n = make(persona, name || card(ids[0]!)!.title.slice(0, GROUP_NAME_MAX), "you");
+          if (ids.length && titleOf(n.name, ids[0]!)) n.titled = true;
           take(ids, n);
           save();
           return { ok: true, group: view(n) };
@@ -387,6 +411,7 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
           const n = clean(f.name);
           if (!n) return { ok: false, error: "A group needs a name." };
           g!.name = n;
+          delete g!.titled;
           save();
           return { ok: true, group: view(g!) };
         }

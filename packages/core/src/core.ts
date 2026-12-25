@@ -208,7 +208,7 @@ import { createAsks, type Asks } from "./asks.ts";
 import { createSubjects, type Subjects } from "./subjects.ts";
 import { createGists, taskGistAsk, type Gists } from "./gists.ts";
 import { countsOfTruth, onHandTruth, truthOf } from "./truth.ts";
-import { holderIndexOf } from "./holdings.ts";
+import { foldedUnder, holderIndexOf } from "./holdings.ts";
 import { PLAN_SCHEMA } from "./task-sources/handover.ts";
 import { createReleaseWatch, type Fetch as ReleaseFetch, type ReleaseWatch } from "./release.ts";
 import { createUpdates, type Updates, type UpdatesDeps } from "./updates.ts";
@@ -1442,6 +1442,18 @@ export function startCore(opts: CoreOptions = {}): Core {
   log.subscribe((e) => going.event(e));
   const sidebar = createSidebar({ dataDir, now: () => clock.now(), changed: () => onHandChanged(), starred: (taskId, on) => marksRef?.set(tasks.get(taskId)?.persona ?? persona.id, taskId, { starred: on }) });
   log.subscribe((e) => onHandAway.onEvent(e));
+  // D1137: a pin always opens what it names. A pinned group nobody named, left with one task or none,
+  // is that task's pin again; the pin of a task opened again as another goes.
+  const settlePins = async () => {
+    for (const p of sidebar.view().pins) {
+      if (p.kind === "task" && tasks.get(p.id)?.attention === "superseded") sidebar.become(p, []);
+      if (p.kind !== "group") continue;
+      const left = taskGroups.spent(p.id, sidebar.view().layouts?.[p.id]?.flat());
+      if (!left) continue;
+      sidebar.become(p, left);
+      await taskGroups.frame({ t: "task_group", op: "dissolve", groupId: p.id });
+    }
+  };
   // D473, D471: a failure or a stop Ducter is mending right now is said so on its card (On hand
   // stands it at work), from the task's own newest event: a repair under way, never the rethink.
   const mendingDecorate = (o: OnHand): OnHand => ({
@@ -1569,12 +1581,14 @@ export function startCore(opts: CoreOptions = {}): Core {
   // it, else the task that opened it, else the hand-off; the others are attributes on that row.
   const truthDecorate = (o: OnHand): OnHand => {
     const holder = holderIndexOf(o.tasks, o.keeps ?? []);
+    const pins = sidebar.view().pins;
+    const folded = foldedUnder(o.tasks, holder, (id) => pinHolds(pins, id, taskGroups.of(id)?.id)); // D1137
     const withHolders = o.tasks.map((c) => {
       const h = holder.byTask.get(c.taskId);
       if (!h) return c;
-      return h.holder
-        ? { ...c, ...(h.attrs.length ? { holders: h.attrs } : {}) }
-        : { ...c, heldUnder: { ref: h.ref, taskId: h.taskId } };
+      if (h.holder) return { ...c, ...(h.attrs.length ? { holders: h.attrs } : {}) };
+      const under = folded.get(c.taskId);
+      return under ? { ...c, heldUnder: under } : c;
     });
     const tasksWithHeld = withHolders.map((c) => (c.heldUnder ? c : c));
     const keepItems = new Map<string, import("@ducter/protocol").KeepItem>();
@@ -2982,7 +2996,15 @@ export function startCore(opts: CoreOptions = {}): Core {
   goalCheck = createGoalCheck({ log, goals, ask: () => goalAskRef, handoffs: () => handoffs.all(), owned: (id) => work.owned.of(id), repoOf: goalRepoOf, someoneElse: (p) => !!p && partners.get(p)?.talks === "other" });
   // D478, D479, D747 (#338): a task_open that records `replaces` retires that task (replaces.ts):
   // by its id, never by title, whatever the open's origin (the runner's real opens are origin system).
-  retireOnOpen({ log, tasks, away: onHandAway });
+  retireOnOpen({
+    log,
+    tasks,
+    away: onHandAway,
+    replaced: (oldId, newId) => {
+      taskGroups.swap(oldId, newId);
+      if (pinHolds(sidebar.view().pins, oldId, undefined) || Object.values(sidebar.view().layouts ?? {}).some((cols) => cols.flat().includes(oldId))) sidebar.become({ kind: "task", id: oldId }, [newId]);
+    },
+  });
   api.codeOn = () => {
     const out = new Map<string, { device: string; name: string; remote?: string }>();
     const add = (device: string, name: string, remote?: string) => {
@@ -3866,7 +3888,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     partners,
     customFigures,
     removePartner: (id: string) => removeOther(id),
-    core: api, going: (id: string, on: boolean) => going.set(id, on), move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, ruleComputers: whereComputers, standing, pins, apps, appReads, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, skillAutos: () => skillAutosRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, sidebar, batchMs: opts.batchMs, autofill, keyCopy, bringFiles, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, connectors, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
+    core: api, settlePins, going: (id: string, on: boolean) => going.set(id, on), move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, ruleComputers: whereComputers, standing, pins, apps, appReads, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, skillAutos: () => skillAutosRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, sidebar, batchMs: opts.batchMs, autofill, keyCopy, bringFiles, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, connectors, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
   handsets.onChange(() => (devicesView?.changed(), ws.onHandChanged()));
   onHandChanged = ws.onHandChanged;
   wsUp = true;
@@ -5202,6 +5224,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     anywhere,
     setRunner(r) {
       runner = r;
+      void settlePins().catch((err) => console.warn("[core] the pins couldn't be settled:", (err as Error).message));
       // D360: what was held in line before a restart opens now if its turn came meanwhile.
       void taskGroups.pump().catch((err) => console.warn("[core] the groups' line couldn't move:", (err as Error).message));
       // The cheap judge (D112, D113) runs on the harness the partner thinks with, on its small model.

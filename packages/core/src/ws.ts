@@ -277,6 +277,8 @@ export interface WsDeps {
   taskGroups?: () => import("./task-groups.ts").TaskGroups | undefined;
   /** D966: the person's sidebar of Tasks. */
   sidebar?: import("./sidebar.ts").Sidebar;
+  /** D1137: after a group changed: a pin whose group holds one task or none is that task's again. */
+  settlePins?: () => Promise<void>;
   /** D1099: the person said a task is still going, or finished. */
   going?: (taskId: string, on: boolean) => void;
   /** D454: 移走 / Remove, finished cards taken off On hand. */
@@ -2892,6 +2894,7 @@ export function createWsHandler(deps: WsDeps) {
         if (!r.ok) return send(ws, gcid ? { t: "task_group_result", ok: false, clientId: gcid, error: r.error } : { t: "error", message: r.error });
         // D966: a group taken apart lets go of its pin and its place; its to-dos go back to 最近.
         if (f.op === "dissolve" && f.groupId) deps.sidebar?.forget({ kind: "group", id: f.groupId });
+        else await deps.settlePins?.();
         if (gcid) send(ws, { t: "task_group_result", ok: true, clientId: gcid, ...("group" in r && r.group ? { groupId: (r.group as { id: string }).id } : {}) });
         return;
       }

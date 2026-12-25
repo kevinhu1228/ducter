@@ -255,6 +255,13 @@ func (a *App) tabOut(c *ui.Context, d *desk, id string) {
 	}
 	if c != nil {
 		c.AddToast(ui.Toast{ID: "focus-out:" + id, Title: a.L.T("focus.out.done", name), Timeout: sbUndoFor, Action: a.L.T("sidebar.undo"), OnAction: func() {
+			if a.handGroup(g) == nil { // it was a pair: the one left is a pin of its own again (D1137)
+				all := slices.DeleteFunc(slices.Concat(was...), func(x string) bool { return x == id })
+				if len(all) > 0 {
+					a.focusJoin(id, "task:"+all[0], all[0])
+				}
+				return
+			}
 			a.groupSend(protocol.TaskGroupFrame{Op: "add", GroupID: g, TaskIDs: []string{id}})
 			a.deskLayout(g, was)
 			a.aheadShow()
@@ -637,6 +644,11 @@ func (a *App) focusParts(parts []sbPart, d *desk) []sbPart {
 		}
 		var rows []sbItem
 		for _, r := range p.rows {
+			// D1137: only what opens here stands here: a project, or a group with no task in it, would
+			// leave Focus for the board.
+			if r.proj != nil || r.group != nil && !slices.ContainsFunc(a.desks(), func(x desk) bool { return x.key == "group:"+r.group.ID }) {
+				continue
+			}
 			r.desk = r.group != nil
 			r.open = r.desk && d.key == "group:"+r.group.ID
 			rows = append(rows, r)

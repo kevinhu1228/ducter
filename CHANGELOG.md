@@ -3,9 +3,15 @@
 ## 0.1.279 - 2026-12-25
 
 <!-- whats-new
-zh: 手机和网页上，消息里的表格、列表和引用都能好好显示了
-en: Tables, lists and quotes in messages now show properly on phone and web
+zh: 打开的任务左边一定找得到，置顶点了就开；手机上消息里的表格能看了
+en: The open task is always in the sidebar; tables show in messages
 -->
+
+**Tasks, on the Mac and the web**
+- The task open on the right always has a row on the left, and it is the one raised, also when it is old or its section is folded.
+- A task at work is no longer hidden because another task reviews its pull request, and the counts include it.
+- A pin opens what it names. One left pointing at an empty group becomes its tasks' pins again by itself.
+- Pressing a row in Focus stays in Focus.
 
 **Messages on the phone and the web**
 - A table in a message is a table. A wide one scrolls inside its own frame, and the column that names the rows stays in view.
