@@ -106,7 +106,7 @@ export function doorReader(decide: Decide, chat?: string): DoorJudge {
 
 // ---------- the door: the home takes the item, and says back into the thread ----------
 
-type OpenInput = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] }; forAuto?: string; media?: MediaRef[] };
+type OpenInput = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] }; forAuto?: string; media?: MediaRef[]; goalFrom?: import("@ducter/protocol/src/goal.ts").GoalFrom };
 
 export interface ChannelDoorDeps {
   log: LogStore;
@@ -755,6 +755,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
         ...(body.binding.owner ? {} : { untrusted: { from: ["chat" as const] } }),
         // D939: this Auto's run from its first moment: its pushes (A) and a fresh clone for repo work (research/304 row 16).
         forAuto: h.id,
+        goalFrom: { message: body.messageId },
       });
       d.handoffs()?.claim(body.messageId, card.taskId);
       const asker = body.binding?.who?.trim();

@@ -21,7 +21,7 @@ export interface Handoffs {
   ofTask(taskId: string): HandoffBody | undefined;
   ofHelper(helperId: string): HandoffBody[];
   /** A local door handed work to a helper: writes the record and (when it is new) the arrival that wakes it. */
-  giveLocal(a: { helper: Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread. */ fromChat?: import("@ducter/protocol").HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: LogEvent<"bridge_msg"> };
+  giveLocal(a: { helper: Helper; text: string; /** D1135 */ goal?: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread. */ fromChat?: import("@ducter/protocol").HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: LogEvent<"bridge_msg"> };
   /** Bridge mail to a helper, already logged as bridge_msg: records it as work or merges it. */
   givenAgent(a: { body: Bodies["bridge_msg"]; at: string; persona?: string; /** D856: the item's title when the words aren't it. */ title?: string }): HandoffBody | undefined;
   /** A helper's task took the record one of its messages is the arrival of. */
@@ -66,6 +66,8 @@ export function createHandoffs(o: {
   onChange?: () => void;
   /** Read the bridge_msg events already in the Log into records (D609's migration). Default true. */
   backfill?: boolean;
+  /** D1135: the person's goal a new hand-off carries: the giving task's, or a goal the door already read. */
+  goalOf?: (a: { from: HandoffFrom; messageId?: string; item: HandoffItem; goal?: string }) => string | undefined;
   /** D628: an issue's true state, read from GitHub once a PR in its repository merged. */
   issueState?: (ref: string) => Promise<HandoffSettle | undefined>;
 }): Handoffs {
@@ -182,7 +184,7 @@ export function createHandoffs(o: {
   /** The record a new hand-off joins: the open one under its key, if any. */
   const sameFrom = (x: HandoffFrom, y: HandoffFrom) =>
     x.task ? x.task === y.task : !y.task && x.agent === y.agent && (x.space ?? "") === (y.space ?? "") && (x.chat ?? "") === (y.chat ?? "") && (x.who ?? "") === (y.who ?? "") && (x.binding ?? "") === (y.binding ?? "");
-  const join = (a: { from: HandoffFrom; to: HandoffTo; item: HandoffItem; said: string; ask?: string; messageId?: string; at: string; persona?: string; backfilled?: true }): { handoff: HandoffBody; created: boolean } => {
+  const join = (a: { from: HandoffFrom; to: HandoffTo; item: HandoffItem; said: string; ask?: string; messageId?: string; at: string; persona?: string; backfilled?: true; goal?: string }): { handoff: HandoffBody; created: boolean } => {
     // Words with no reference (a follow-up on the work: "只差 /lgtm 了") are the same item as the one
     // open record from this sender to this helper; only a reference makes a second item.
     let item = a.item;
@@ -206,6 +208,8 @@ export function createHandoffs(o: {
       return { handoff: settleIfOver(put(next)), created: false };
     }
     const from: HandoffFrom = { ...a.from, ...(a.messageId ? { messageId: a.messageId } : {}) };
+    // D1135: the first giving names the goal; a resend never changes it, and work from before this has none.
+    const goal = a.backfilled ? undefined : o.goalOf?.({ from: a.from, ...(a.messageId ? { messageId: a.messageId } : {}), item, ...(a.goal ? { goal: a.goal } : {}) });
     const body: HandoffBody = {
       handoffId: newId(),
       key,
@@ -219,6 +223,7 @@ export function createHandoffs(o: {
       ...(a.messageId ? { messages: [a.messageId] } : {}),
       givenAt: a.at,
       ...(a.backfilled ? { backfilled: true as const } : {}),
+      ...(goal ? { goal } : {}),
     };
     const made = put(body);
     if (made.item.kind === "issue") void settleIssues(made.item.ref.split("#")[0]);
@@ -309,7 +314,7 @@ export function createHandoffs(o: {
         : a.fromChat
           ? { name: a.fromChat.name, chat: a.fromChat.chat, who: a.fromChat.who, ...(a.fromChat.thread ? { thread: a.fromChat.thread } : {}), ...(a.fromChat.messageId ? { messageId: a.fromChat.messageId } : {}) }
           : { name: a.fromName };
-      const all = items.map((item) => join({ from, to: { helper: helper.id, name: helper.name }, item, said: a.text, ...(a.ask ? { ask: a.ask } : {}), messageId, at, ...(a.persona ? { persona: a.persona } : {}) }));
+      const all = items.map((item) => join({ from, to: { helper: helper.id, name: helper.name }, item, said: a.text, ...(a.ask ? { ask: a.ask } : {}), messageId, at, ...(a.persona ? { persona: a.persona } : {}), ...(a.goal ? { goal: a.goal } : {}) }));
       const r = { handoff: all[0]!.handoff, created: all.some((x) => x.created) };
       if (!r.created) return { handoff: r.handoff, created: false };
       const message = log.append({
