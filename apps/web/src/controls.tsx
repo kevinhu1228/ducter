@@ -48,10 +48,10 @@ export function Btn(p: { kind: "primary" | "secondary" | "text" | "accent"; size
 /** D262: a button of the shell's bar (a place's own action, the way to another place): the
  *  secondary clay at the small size, a drawn glyph before its word. here: the place shown, pressed
  *  into the bar (sunken, no ledge). icon: the glyph alone, its name the tooltip and the label. */
-export function NavBtn(p: { label: string; onClick: () => void; glyph?: ComponentChildren; here?: boolean; icon?: boolean; about?: string; cls?: string; short?: string }) {
+export function NavBtn(p: { label: string; onClick: () => void; glyph?: ComponentChildren; here?: boolean; icon?: boolean; about?: string; cls?: string; short?: string; /** D1152: something under way, said flat in the bar: a glyph and a word, no raised key. */ quiet?: boolean }) {
   return (
     <button
-      class={`btn secondary sm nav${p.here ? " is-here" : ""}${p.icon ? " icon" : ""}${p.cls ? ` ${p.cls}` : ""}`}
+      class={`btn ${p.quiet ? "text" : "secondary"} sm nav${p.here ? " is-here" : ""}${p.icon ? " icon" : ""}${p.cls ? ` ${p.cls}` : ""}`}
       onClick={() => !p.here && p.onClick()}
       aria-current={p.here ? "page" : undefined}
       aria-label={p.icon ? p.label : p.about}
@@ -1614,7 +1614,7 @@ export function AskText({ text }: { text: string }) {
 /** D676: how long a finger rests on a row before it picks it (no hover on a phone). */
 export const HOLD_MS = 450;
 
-export function TableRow(p: { at: boolean; selected: boolean; label: string; row?: string; class?: string; onOpen: () => void; onPick?: (e: MouseEvent) => boolean; onHold?: () => void; onMenu?: (x: number, y: number) => void; children: ComponentChildren }) {
+export function TableRow(p: { at: boolean; selected: boolean; label: string; /** Its tooltip: what the row leaves out. */ tip?: string; row?: string; class?: string; onOpen: () => void; onPick?: (e: MouseEvent) => boolean; onHold?: () => void; onMenu?: (x: number, y: number) => void; children: ComponentChildren }) {
   // D676 (research/247 §5.4): a finger held on a row picks it, as ⌘-click does with a mouse;
   // the click that follows the hold is the hold's, never an open. A move cancels it (a scroll).
   const hold = useRef<{ timer?: ReturnType<typeof setTimeout>; x: number; y: number; fired: boolean }>({ x: 0, y: 0, fired: false });
@@ -1629,6 +1629,7 @@ export function TableRow(p: { at: boolean; selected: boolean; label: string; row
       tabIndex={-1}
       aria-selected={p.selected}
       aria-label={p.label}
+      title={p.tip}
       class={`table-row${p.at ? " at" : ""}${p.selected ? " sel" : ""}${p.class ? ` ${p.class}` : ""}`}
       onPointerDown={
         p.onHold

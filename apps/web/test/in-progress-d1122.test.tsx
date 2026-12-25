@@ -91,9 +91,10 @@ describe("进行中 / In progress, one fixture on both clients", () => {
 
   test("Tasks' last step and the row say the same thing (the list's step was blank)", async () => {
     home();
-    const { lastStep } = await import("../src/onhand-list.tsx");
-    expect(lastStep(A.S.tasks.get("checkout")!)).toEqual({ text: "The payment step is next.", said: false });
-    expect(lastStep(A.S.tasks.get("refunds")!).text).toBe("CI failed");
+    const { rowSays } = await import("../src/row-says.ts");
+    expect(rowSays(A.S.tasks.get("checkout")!, { room: "list" })).toMatchObject({ sentence: "The payment step is next.", ink: "" });
+    expect(rowSays(A.S.tasks.get("refunds")!, { room: "list" })).toMatchObject({ mark: "failed", ink: "failed" });
+    expect(rowSays(A.S.tasks.get("refunds")!, { room: "list" }).sentence).toStartWith("CI failed");
   });
 });
 

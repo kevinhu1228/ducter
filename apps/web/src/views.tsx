@@ -2466,8 +2466,9 @@ export function Places({ here, onHand = true }: { here?: "devices" | "onhand" | 
       {(n > 0 || running) && (
         <NavBtn
           label={running ? t("nav.updating") : n > 1 ? t("nav.update.n", n) : t("nav.update")}
-          about={t("nav.update.about")}
+          about={running ? undefined : t("nav.update.about")}
           cls="update"
+          quiet={running}
           short={!running && n > 1 ? String(n) : undefined}
           glyph={<UpdatePebble />}
           onClick={() => A.openSettings("devices")}

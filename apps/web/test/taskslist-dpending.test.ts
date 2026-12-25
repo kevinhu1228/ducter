@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strings } from "../src/i18n.ts";
 import { A } from "../src/app.ts";
-import { filterCount, filterFacts, listColumns, prCell, type Task } from "../src/onhand-list.tsx";
+import { filterCount, filterFacts, listShape, type Task } from "../src/onhand-list.tsx";
+import { prFact } from "../src/row-says.ts";
 import { filteredHeadLine } from "../src/onhand.tsx";
 import { KEYMAP } from "../src/keymap.tsx";
 
@@ -65,19 +66,19 @@ describe("the one filter and its head", () => {
 
 describe("the columns earn their place", () => {
   test("one row hides project, computer and agent and the header; four rows show them", () => {
-    const one = listColumns([task("1", "p1", "local", "codex", true)], 1180);
+    const one = listShape([task("1", "p1", "local", "codex", true)], 1180);
     expect({ ...one, template: "" }).toMatchObject({ project: false, computer: false, agent: false, header: false, pr: true });
-    const many = listColumns([task("1", "p1", "local", "codex", true), task("2", "p2", "haswell", "pi"), task("3", "p3", "mac", "claude-code"), task("4", "p4", "local", "codex")], 1180);
+    const many = listShape([task("1", "p1", "local", "codex", true), task("2", "p2", "haswell", "pi"), task("3", "p3", "mac", "claude-code"), task("4", "p4", "local", "codex")], 1180);
     expect({ ...many, template: "" }).toMatchObject({ project: true, computer: true, agent: true, header: true, pr: true });
-    expect(listColumns([task("1", "p1", "local", "codex"), task("2", "p2", "haswell", "pi"), task("3", "p3", "mac", "pi")], 1180).header).toBe(false);
-    expect(listColumns([task("1", "p1", "local", "codex")], 390).compact).toBe(true);
+    expect(listShape([task("1", "p1", "local", "codex"), task("2", "p2", "haswell", "pi"), task("3", "p3", "mac", "pi")], 1180).header).toBe(false);
+    expect(listShape([task("1", "p1", "local", "codex")], 390).line).toBe(false);
   });
 
   test("PR and CI are one fact, never two cells", () => {
     const t = task("1", "p1", "local", "codex", true);
-    const c = prCell(t);
+    const c = prFact(t)!;
     expect(c.pr).toBe("#1");
-    expect(c.word).not.toContain("#");
+    expect(c.state).not.toContain("#");
     expect(src).not.toContain('class="c-ci"');
   });
 });

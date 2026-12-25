@@ -275,26 +275,28 @@ test("an Auto's row and card say what its round is doing now, moving or away", a
   };
   const moving = sheet({ state: "moving", now: NOW, at: "2026-12-10T15:56:30.940Z" });
   A.receive({ t: "on_hand", onHand: { tasks: [{ ...card("t_run", TITLE, "working"), residency: "hot" }], counts: { needs_you: 0, working: 1, waiting: 0, done_today: 0 }, waiters: [], keeps: [moving] } } as never);
-  const row = draw(h(KeepRow, { k: moving as never, on: false, rail: true }));
+  const row = draw(h(KeepRow, { k: moving as never, on: false }));
   expect(row.text).toContain(NOW);
   expect(row.text).not.toContain("随叫随到");
   expect(row.classes.some((c) => c.startsWith("kp-peb"))).toBe(true);
   // D1122: at work it is a row in 进行中 under the Auto's name, with the run's newest words; the card
   // keeps the count and lists it no second time.
-  const { wayWords, onTheWayIn } = await import("../src/onhand.tsx");
+  const { onTheWayIn } = await import("../src/onhand.tsx");
+  const { rowSays } = await import("../src/row-says.ts");
+  const words = () => rowSays(A.S.tasks.get("t_run")!, { room: "board" }).sentence;
   expect(onTheWayIn("").map((x) => x.id)).toEqual(["t_run"]);
-  expect(wayWords(A.S.tasks.get("t_run")!).words).toBe(NOW);
+  expect(words()).toBe(NOW);
   const cardM = draw(h(KeepSheetCard, { k: moving as never, stacked: false }));
   expect(cardM.text).toContain("手上 1 个");
   expect(cardM.text).not.toContain(TITLE);
   expect(cardM.text).not.toContain(OLD);
 
   const away = sheet({ state: "away", computer: "Macbook Pro M3", now: NOW, at: "2026-12-10T15:56:30.940Z" });
-  const rowA = draw(h(KeepRow, { k: away as never, on: false, rail: true }));
+  const rowA = draw(h(KeepRow, { k: away as never, on: false }));
   expect(rowA.text).toContain("Macbook Pro M3 没响应");
   expect(rowA.classes.some((c) => c.startsWith("kp-peb"))).toBe(false);
   A.S.onHand!.keeps = [away as never];
-  expect(wayWords(A.S.tasks.get("t_run")!).words).toBe("这一轮没响应");
+  expect(words()).toBe("这一轮没响应");
   const cardA = draw(h(KeepSheetCard, { k: away as never, stacked: false }));
   // D988: its head follows the round away, never 随叫随到 beside a row that says 没响应.
   expect(cardA.text).toContain("这一轮在 Macbook Pro M3 上，它没响应");

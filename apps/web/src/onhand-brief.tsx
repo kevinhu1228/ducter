@@ -20,6 +20,7 @@ import { liveSize } from "./live.tsx";
 import { groupWords, sayName, shortTitle } from "./transcript.tsx";
 import { blocksOf, tallyOf, type StepRow } from "@ducter/protocol/src/transcript.ts";
 import { BrandMark } from "./brand.tsx";
+import { prFact, type RowFact } from "./row-says.ts";
 import { isNewResult } from "./seen.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -105,24 +106,24 @@ export function outcomeOf(task: Task): { label: string; url?: string } | undefin
   return undefined;
 }
 
-/** The outcome chip: the app's mark and the PR's number, quiet; opens the PR (or the task). */
-export function Outcome({ task, small }: { task: Task; small?: boolean }) {
-  const o = outcomeOf(task);
-  if (!o) return null;
+/** The one PR chip (D1152): the app's mark, the PR's number and where it stands; opens the PR (or the task). */
+export function Outcome({ task, fact = prFact(task) }: { task: Task; fact?: RowFact }) {
+  if (!fact) return null;
   return (
     <a
-      class={`ochip${small ? " sm" : ""}`}
-      href={o.url ?? "#"}
-      target={o.url ? "_blank" : undefined}
+      class="ochip"
+      href={fact.url ?? "#"}
+      target={fact.url ? "_blank" : undefined}
       rel="noreferrer"
-      title={o.url ?? title(task)}
+      title={fact.url ?? title(task)}
       onClick={(e) => {
         e.stopPropagation();
-        if (!o.url) e.preventDefault(), A.go({ name: "task", id: task.id, full: A.route.name !== "conv" });
+        if (!fact.url) e.preventDefault(), A.go({ name: "task", id: task.id, full: A.route.name !== "conv" });
       }}
     >
       <BrandMark name="github" size={12} />
-      <span>{o.label}</span>
+      {fact.pr && <b>{fact.pr}</b>}
+      {fact.state && <span class={fact.tone}>{fact.state}</span>}
     </a>
   );
 }

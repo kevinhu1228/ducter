@@ -8236,7 +8236,6 @@ dl.call-summary dd { margin: 0; }
 .bwatch > .bcard { width: 100%; padding-right: 72px; }
 .bwatch > .btn { position: absolute; right: 8px; bottom: 8px; }
 
-
 /* ---------- pictures and files (D206, design/media.md) ---------- */
 .user-m {
   align-self: flex-end;
@@ -9384,53 +9383,14 @@ dl.call-summary dd { margin: 0; }
   color: var(--ink-muted);
   font-size: var(--md);
 }
-.tsec {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-}
-/* A section's cards share one air: 4 under the label, 24 between cards, so a card's clay ledge
-   clears the next with visible air. */
-.tsec > .tbody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-  min-width: 0;
-}
-/* D270: a section's name small and quiet, its count fainter. */
-.tsec h2 {
-  margin: 0;
-  padding: 0 14px;
-  min-height: 28px;
-  font-size: var(--xs);
-  font-weight: 600;
-  color: var(--ink-muted);
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.tsec h2 .n {
-  font-weight: 500;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-}
-.tsec h2 .end {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-}
+
 .tsec .calm-line {
   margin: 0 2px;
   font-size: var(--md);
   line-height: var(--lh-read);
   color: var(--ink-soft);
 }
-/* D270: a section's rows lie flat on the ground, one even rhythm; no card around them. */
-.trows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
+
 .trow {
   position: relative;
   display: flex;
@@ -9476,49 +9436,7 @@ dl.call-summary dd { margin: 0; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.trow .stat {
-  display: flex;
-  gap: 6px;
-  font-family: var(--mono);
-  font-size: var(--xs);
-  font-variant-numeric: tabular-nums;
-  flex: none;
-}
-.trow .stat i {
-  font-style: normal;
-}
-.trow .stat .add {
-  color: var(--done-ink);
-}
-.trow .stat .del {
-  color: var(--failed-ink);
-}
-.trow .pr {
-  flex: none;
-  font-size: var(--xs);
-  font-weight: 700;
-  color: var(--ink-soft);
-}
-.trow .st {
-  flex: none;
-  font-size: var(--xs);
-  font-weight: 700;
-  color: var(--ink-muted);
-}
-.trow .st.needs {
-  color: var(--needs-ink);
-}
-.trow .st.failed {
-  color: var(--failed-ink);
-}
-.trow .time {
-  flex: none;
-  min-width: 3.2em;
-  text-align: right;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
+
 .trow .l2 {
   font-size: var(--sm);
   color: var(--ink-soft);
@@ -9536,104 +9454,17 @@ dl.call-summary dd { margin: 0; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.trow .l2 .c,
-.trow .l2 .br {
-  min-width: 0;
-  font-family: var(--mono);
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.trow .l2 .c {
-  flex: 0 3 auto;
-}
-.trow .l2 .br {
-  flex: 0 2 auto;
-  margin-left: auto;
-  max-width: 34%;
-}
-.trow .l2 .meta {
-  flex: none;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-.trow .l2 .br + .meta {
-  margin-left: 0;
-}
-.trow .l2 .w + .meta,
-.trow .l2 .c + .meta {
+
+.trow .l2 .w + .meta {
   margin-left: auto;
 }
-.trow .l2.needs {
-  color: var(--needs-ink);
-}
-.trow .l2.failed {
-  color: var(--failed-ink);
-}
-/* D661 (private research, 2026-11-27 §3.3 rule 4): the task's own report, before its gist exists, is the
-   task's words, not the partner's: muted ink, no new colour. */
-.trow .l2.said {
-  color: var(--ink-muted);
-}
-.trow .l2.failed > .g {
-  color: var(--failed-ink);
-}
-/* Finished work recedes a little; what needs you never does. */
-.trow.a-done .l1 .t,
-.trow.a-done_claimed .l1 .t {
-  color: var(--ink-soft);
-  font-weight: 600;
-}
-.trow .groove-track,
-.trow .goal {
-  margin-top: 4px;
-}
-/* The one next step on hover (pointer, wide), over the row's right end. */
-.trow .tacts {
-  position: absolute;
-  top: 8px;
-  right: 12px;
-  display: none;
-  align-items: center;
-  gap: 4px;
-  padding-left: 24px;
-  background: linear-gradient(to right, transparent, var(--surface-raised) 24px);
-}
-.trow .tacts.on {
-  display: flex;
-  position: static;
-  align-self: center;
-  padding: 0 12px 0 0;
-  background: none;
-}
-.trow .tacts .busy {
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  padding: 0 8px;
-}
+
 @media (hover: hover) {
   .trow:hover {
     background: var(--sunken);
   }
 }
-/* Where the keys are and what is open beside the list (D270): the knob, never a bar at an edge;
-   what is selected for many at once, the working tint. */
-.trow.kfocus,
-.trow.opened,
-.trow.kfocus:hover,
-.trow.opened:hover {
-  background: var(--surface);
-  box-shadow: var(--knob);
-}
-.trow.sel {
-  background: var(--working-surface);
-}
-.trow.sel .tacts {
-  background: linear-gradient(to right, transparent, var(--working-surface) 24px);
-}
+
 /* Many at once: one raised bar at the foot of the list, while something is selected. */
 .onhand-list .bulk {
   position: sticky;
@@ -9735,18 +9566,7 @@ dl.call-summary dd { margin: 0; }
 .rail-list {
   padding: 12px 8px calc(var(--safe-bottom) + 24px);
 }
-.room-rail .trow {
-  min-height: 54px;
-}
-.room-rail .trow .tmain {
-  padding: 8px 12px;
-}
-.room-rail .tsec h2 {
-  padding: 0 12px;
-}
-.room-rail .tsec h2 {
-  min-height: 24px;
-}
+
 .beside-rail {
   min-width: 0;
   min-height: 0;
@@ -9924,8 +9744,7 @@ dl.call-summary dd { margin: 0; }
 /* D244: with the rail beside it too (all three), the workbench starts narrower so the task keeps
    its reading column; a width the person dragged wins. */
 .full.benched:has(> .with-rail) { --bench-w: var(--bench-w-user, clamp(380px, 32vw, 600px)); }
-/* In the narrow rail a resting row keeps its title first: the draft PR word stays in the task. */
-.room-rail .trow .l1 .pr { display: none; }
+
 .bench.as-column {
   position: absolute;
   top: 0;
@@ -11724,34 +11543,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
 }
 
 /* ---------- D244: a row's one status place, folded groups, the workbench's launcher ---------- */
-/* The partner's own clay face at 24, still: needs you (the flag), working (reading), a new result
-   (the done face; the flag for one that didn't work). Never a dot (D73). */
-.sface {
-  position: relative;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  display: inline-block;
-}
-.sface img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center bottom;
-  pointer-events: none;
-}
-.trow .l1 .sface {
-  margin: -4px 0 -4px 2px;
-}
-/* The handover, once: the reading face sinks and fades as the done face pops up. */
-.sface.handing .from {
-  animation: sface-out 220ms var(--ease) forwards;
-}
-.sface.handing .to {
-  animation: sface-pop 520ms var(--spring) 120ms backwards;
-}
+
 @keyframes sface-out {
   to {
     transform: translateY(5px) scale(0.6);
@@ -11767,14 +11559,6 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
     opacity: 1;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .sface.handing .from {
-    animation: sface-fade-out 260ms linear forwards;
-  }
-  .sface.handing .to {
-    animation: sface-fade-in 260ms linear backwards;
-  }
-}
 @keyframes sface-fade-out {
   to {
     opacity: 0;
@@ -11785,54 +11569,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
     opacity: 0;
   }
 }
-/* A new result keeps its full ink until it is opened (it doesn't recede yet). */
-.trow.unseen.a-done .l1 .t,
-.trow.unseen.a-done_claimed .l1 .t {
-  color: var(--ink);
-  font-weight: 700;
-}
-/* By project's groups fold from their name; a folded one keeps its most urgent face. */
-.tsec.fold h2 {
-  gap: 10px;
-}
-.tsec.fold .fold-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 32px;
-  margin: 0 0 0 -8px;
-  padding: 0 10px 0 8px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.tsec.fold .fold-name .nm {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tsec.fold .fold-name .chev {
-  flex: none;
-  transition: transform var(--t-fast) var(--ease);
-}
-.tsec.fold .fold-name .chev.open {
-  transform: rotate(90deg);
-}
-@media (hover: hover) {
-  .tsec.fold .fold-name:hover {
-    background: var(--surface-sunken);
-    color: var(--ink);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tsec.fold .fold-name .chev {
-    transition: none;
-  }
-}
+
 /* The workbench open with nothing to show: what can show up here, as clay tiles. */
 .bench-title {
   flex: 1;
@@ -12322,9 +12059,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
-.lens-row .sface {
-  flex: none;
-}
+
 /* Narrow: one row of names that never wraps; what does not fit is in 更多 / More (D654). */
 .lens-tabs {
   display: flex;
@@ -12351,10 +12086,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
 .lens-tabs .lens-row .nm b {
   font-size: var(--sm);
 }
-.lens-tabs .lens-row .sface {
-  width: 20px;
-  height: 20px;
-}
+
 /* D654 (private research, 2026-11-27 §3.2): a project row's ⋯ and its menu, one row that never wraps. */
 .lens-item {
   position: relative;
@@ -12500,24 +12232,13 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   }
 }
 
-/* The board's head: one calm sentence, then the strip of four counts (each one a filter). */
-.board-top {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
 .board-top .calm-line {
   margin: 0 2px;
   font-size: var(--md);
   line-height: var(--lh-read);
   color: var(--ink-soft);
 }
-.strip-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
+
 .strip-row .grow {
   flex: 1;
 }
@@ -12580,10 +12301,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
 .strip .cell.on span {
   color: var(--ink);
 }
-/* A phone: the four counts share the width. */
-.room-phone .strip-row .find {
-  flex: 1 1 100%;
-}
+
 .room-phone .strip {
   flex: 1 1 100%;
   align-self: stretch;
@@ -12601,33 +12319,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A wait's next look, with its small ring; a quiet one says since when. */
-.trow .l2 .next {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.trow .l2 .next .wring {
-  flex: none;
-}
-.trow .l2 .next .wring .fill {
-  fill: var(--waiting-ink);
-}
-.trow .l2 .next + .meta {
-  margin-left: auto;
-}
-.trow.quiet .l1 .t {
-  color: var(--ink-soft);
-  font-weight: 600;
-}
-.room-phone .trow .l2 .next {
-  display: none;
-}
+
 /* The fold under 在等 and 今天做完: a quiet line with a chevron. */
 .fold-line {
   align-self: flex-start;
@@ -13424,18 +13116,7 @@ button.chip-file {
   font-size: 0.875rem;
   font-weight: 500;
 }
-.trow.a-done .l1 .t,
-.trow.a-done_claimed .l1 .t,
-.trow.a-dropped .l1 .t,
-.trow.a-superseded .l1 .t {
-  font-weight: 400;
-  color: color-mix(in srgb, var(--ink) 70%, transparent);
-}
-.trow .time {
-  white-space: nowrap;
-  min-width: 4em;
-  font-size: 0.75rem;
-}
+
 .trow .l2 {
   font-size: 0.75rem;
   color: var(--ink-muted);
@@ -13462,10 +13143,6 @@ button.chip-file {
 }
 .top .more-btn {
   width: 40px;
-}
-.trow .l2 .w:has(+ .c) {
-  flex: none;
-  max-width: 60%;
 }
 
 /* D273: a pushed Settings page keeps the top-level list's discipline. Two edges only: the page
@@ -14293,71 +13970,9 @@ button.chip-file {
 }
 
 /* ---------- D287: On hand with the partner at its head, the work as cards, the day beside ---------- */
-/* The partner over the board: its face says how the whole stands, its one sentence says it. */
-.oh-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 4px 4px 2px 0;
-}
-.oh-face {
-  flex: none;
-  display: flex;
-  filter: drop-shadow(0 6px 8px rgb(43 33 24 / 0.1));
-}
-.oh-say {
-  margin: 0;
-  max-width: 34em;
-  font-family: var(--head);
-  font-size: var(--lg);
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: -0.005em;
-  color: var(--ink);
-  text-wrap: balance;
-}
-.room-phone .oh-head,
-.room-side .oh-head {
-  gap: 12px;
-}
-.room-phone .oh-say,
-.room-side .oh-say {
-  font-size: var(--md);
-}
+
 /* ---------- D315: On hand with its character back ---------- */
-/* The partner's line is short now: a heading in the display face; under it the strip of the
-   states there are, one block, the counts never said twice. */
-.oh-says {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-}
-.oh-head .oh-say {
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-}
-.room-phone .oh-head .oh-say,
-.room-side .oh-head .oh-say {
-  font-size: var(--lg);
-}
-/* On the board a section's name is a heading in the display face, its count beside it muted. */
-.onhand-list:not(.room-rail) .tsec h2 {
-  align-items: baseline;
-  padding-top: 6px;
-  font-family: var(--head);
-  font-size: var(--lg);
-  font-weight: 700;
-  color: var(--ink);
-  letter-spacing: -0.005em;
-}
-.onhand-list:not(.room-rail) .tsec h2 .n {
-  font-weight: 600;
-  color: var(--ink-muted);
-}
+
 /* A long title takes a second line rather than losing its end; a row's cards stand as tall. */
 .tcards .tcard .c1 .t {
   display: -webkit-box;
@@ -14931,14 +14546,7 @@ button.chip-file {
     transform: scaleY(0.7);
   }
 }
-/* D287: a quiet caption over the few quiet waits or seen results kept in sight (no fold from three). */
-.tsec .sub-h {
-  margin: 10px 0 0;
-  padding: 0 14px;
-  font-size: var(--xs);
-  font-weight: 500;
-  color: var(--ink-muted);
-}
+
 /* ---------- D285: 做过的事 / Past tasks (past.tsx, design/past.md) ---------- */
 /* The person's tints: muted clay, never a state's colour; the glyph sits on them in ink. */
 :root {
@@ -15615,17 +15223,7 @@ button.chip-file {
   background: transparent;
   box-shadow: none;
 }
-/* A list's first paint: its rows come in one after another, at most eight steps. */
-.onhand-list.entering .trow {
-  animation: nav-row-in var(--t-across) var(--ease-push) both;
-}
-.onhand-list.entering .trow:nth-child(2) { animation-delay: calc(1 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(3) { animation-delay: calc(2 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(4) { animation-delay: calc(3 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(5) { animation-delay: calc(4 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(6) { animation-delay: calc(5 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(7) { animation-delay: calc(6 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(n + 8) { animation-delay: calc(7 * var(--t-stagger)); }
+
 @keyframes nav-row-in {
   from {
     transform: translateY(var(--nav-rise));
@@ -16362,7 +15960,7 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   flex: none;
   align-self: center;
 }
-.trow .l1 .partner-mark { margin-right: 6px; }
+
 .tcard .c1 .partner-mark { margin-left: auto; }
 /* D546: a Keep's sheet says whose it is before its title, as a task's row does. */
 .kp-title .partner-mark { vertical-align: -3px; margin-right: 6px; }
@@ -22088,13 +21686,7 @@ html[data-text-size="large"] .brand-mark > svg {
 :root[data-density="compact"] .turns .work-head {
   min-height: 24px;
 }
-:root[data-density="compact"] .room-rail .trow {
-  min-height: 44px;
-}
-:root[data-density="compact"] .room-rail .trow .tmain {
-  padding: 5px 12px;
-  gap: 1px;
-}
+
 :root[data-density="compact"] .rail-list {
   padding-top: 6px;
 }
@@ -22304,10 +21896,7 @@ html[data-text-size="large"] .brand-mark > svg {
   box-shadow: 0 2px 0 var(--line), var(--drop);
   transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
-.ocard.stopped,
-.ocard.a-failed {
-  box-shadow: 0 2px 0 var(--needs-ledge), var(--drop);
-}
+
 .ocard .omain {
   flex: 1;
   min-width: 0;
@@ -22336,43 +21925,7 @@ html[data-text-size="large"] .brand-mark > svg {
   border-radius: 50%;
   background: var(--surface-sunken);
 }
-.ocard .omark svg {
-  display: block;
-}
-.ocard .omark svg circle {
-  fill: currentColor;
-}
-.ocard .omark svg path {
-  stroke: var(--surface-sunken);
-}
-.ocard .omark.k-needs {
-  color: var(--needs-dot);
-}
-.ocard .omark.k-failed {
-  color: var(--failed-dot);
-}
-.ocard .omark.k-done {
-  color: var(--done-dot);
-}
-.ocard .omark.k-seen svg circle {
-  fill: none;
-}
-.ocard .omark.k-seen svg path {
-  stroke: var(--ink-muted);
-}
-.ocard .omark.k-waiting {
-  color: var(--waiting-ink);
-}
-.ocard .omark.k-waiting .wring {
-  width: 18px;
-  height: 18px;
-}
-.ocard .omark.k-waiting .wring .fill {
-  fill: var(--waiting-ink);
-}
-.ocard .omark.k-working {
-  background: var(--working-surface);
-}
+
 .ocard .otx {
   flex: 1;
   min-width: 0;
@@ -22396,32 +21949,7 @@ html[data-text-size="large"] .brand-mark > svg {
   font-weight: 600;
   color: var(--ink);
 }
-.ocard .o1 .meta,
-.ocard .o1 .stat,
-.ocard .o1 .pr,
-.ocard .o1 .src-chip {
-  flex: none;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-}
-.ocard .o1 .stat {
-  display: flex;
-  gap: 6px;
-  font-family: var(--mono);
-}
-.ocard .o1 .stat i {
-  font-style: normal;
-}
-.ocard .o1 .stat .add {
-  color: var(--done-ink);
-}
-.ocard .o1 .stat .del {
-  color: var(--failed-ink);
-}
-.ocard .o1 .pr {
-  font-weight: 700;
-  color: var(--ink-soft);
-}
+
 .ocard .o2 {
   display: block;
   min-width: 0;
@@ -22432,55 +21960,7 @@ html[data-text-size="large"] .brand-mark > svg {
   line-height: 1.5;
   color: var(--ink-soft);
 }
-/* At work, what it is on may take a second line. */
-.ocard.a-working .o2,
-.ocard.a-queued .o2 {
-  display: flex;
-  align-items: flex-start;
-  white-space: normal;
-}
-/* D498: the mark stays on the line's first row; the words take up to two lines beside it. */
-.ocard.a-working .o2 > .w,
-.ocard.a-queued .o2 > .w {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.ocard.a-working .o2 > .g,
-.ocard.a-queued .o2 > .g {
-  flex: none;
-  margin-top: 3px;
-}
-.ocard .o2 > .g {
-  width: 14px;
-  height: 14px;
-  vertical-align: -2px;
-  margin-right: 6px;
-  color: var(--ink-muted);
-}
-.ocard .o2 .c {
-  margin-left: 6px;
-  font-family: var(--mono);
-  font-size: var(--xs);
-  color: var(--ink-muted);
-}
-.ocard .o2.needs {
-  color: var(--needs-ink);
-}
-.ocard .o2.failed {
-  color: var(--failed-ink);
-}
-/* D661 (private research, 2026-11-27 §3.3 rule 4): the task's own report, before its gist exists, is the
-   task's words, not the partner's: muted ink, no new colour. */
-.ocard .o2.said {
-  color: var(--ink-muted);
-}
-.ocard .o2 .say {
-  animation: alive-say var(--t-say) var(--ease) both;
-}
+
 .ocard .obeat {
   flex: none;
   align-self: center;
@@ -22492,19 +21972,7 @@ html[data-text-size="large"] .brand-mark > svg {
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
-.ocard.a-working .obeat,
-.ocard.a-queued .obeat {
-  color: var(--working-ink);
-  font-weight: 600;
-}
-.ocard.a-blocked:not(.stopped):not(.quiet) .obeat {
-  color: var(--waiting-ink);
-  font-weight: 600;
-}
-.ocard.unseen .obeat {
-  color: var(--done-ink);
-  font-weight: 600;
-}
+
 .ocard .oacts,
 .ocard .tacts {
   flex: none;
@@ -22526,10 +21994,7 @@ html[data-text-size="large"] .brand-mark > svg {
   .ocard:hover {
     box-shadow: 0 3px 0 var(--line), var(--drop);
   }
-  .ocard.stopped:hover,
-  .ocard.a-failed:hover {
-    box-shadow: 0 3px 0 var(--needs-ledge), var(--drop);
-  }
+
   .ocard.src-sum:hover {
     box-shadow: 0 2px 0 var(--line), var(--drop);
   }
@@ -22540,18 +22005,7 @@ html[data-text-size="large"] .brand-mark > svg {
   right: 10px;
   transform: translateY(-50%);
 }
-.ocard.kfocus {
-  outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
-  outline-offset: 2px;
-}
-.ocard.sel {
-  outline: 2px solid var(--working-dot);
-  outline-offset: 2px;
-}
-.ocard.cheer,
-.ocard.arrived {
-  animation: oh-cheer var(--t-pop) var(--spring) both;
-}
+
 /* The to-dos' card: the app's mark in the state mark's place, the facts each its own element. */
 .ocard.src-sum .omark.k-src {
   background: var(--surface-sunken);
@@ -22634,13 +22088,7 @@ html[data-text-size="large"] .brand-mark > svg {
     transition: none;
     transform: none;
   }
-  .ocard .o2 .say {
-    animation-name: alive-fade;
-  }
-  .ocard.cheer,
-  .ocard.arrived {
-    animation: none;
-  }
+
 }
 /* D467: a group is the board's one card too: the same radius, no wash of its state's colour. */
 .onhand-list .tgroup {
@@ -22653,53 +22101,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .onhand-list .src-all .todo-card {
   border-radius: 16px;
 }
-/* D467: a group's head carries the same state mark as a task's card. */
-.tgroup .ghead .omark {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--surface-sunken);
-}
-.tgroup .ghead .omark svg {
-  display: block;
-}
-.tgroup .ghead .omark svg circle {
-  fill: currentColor;
-}
-.tgroup .ghead .omark svg path {
-  stroke: var(--surface-sunken);
-}
-.tgroup .ghead .omark.k-needs {
-  color: var(--needs-dot);
-}
-.tgroup .ghead .omark.k-failed {
-  color: var(--failed-dot);
-}
-.tgroup .ghead .omark.k-done {
-  color: var(--done-dot);
-}
-.tgroup .ghead .omark.k-seen svg circle {
-  fill: none;
-}
-.tgroup .ghead .omark.k-seen svg path {
-  stroke: var(--ink-muted);
-}
-.tgroup .ghead .omark.k-waiting {
-  color: var(--waiting-ink);
-}
-.tgroup .ghead .omark.k-waiting .wring {
-  width: 18px;
-  height: 18px;
-}
-.tgroup .ghead .omark.k-waiting .wring .fill {
-  fill: var(--waiting-ink);
-}
-.tgroup .ghead .omark.k-working {
-  background: var(--working-surface);
-}
+
 .tgroup .ghead {
   gap: 14px;
   min-height: 32px;
@@ -22716,25 +22118,7 @@ html[data-text-size="large"] .brand-mark > svg {
     opacity: 1;
   }
 }
-/* The brief: the lead in the display face, then labelled lines in the partner's voice. */
-.oh-head.oh-brief {
-  align-items: flex-start;
-  gap: 20px;
-  padding: 8px 0 4px;
-}
-.oh-head.oh-brief .oh-face {
-  margin-top: 2px;
-}
-.oh-head.oh-brief .oh-says {
-  gap: 12px;
-  flex: 1;
-}
-.oh-head.oh-brief .oh-say {
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.3;
-  max-width: 30em;
-}
+
 .blines {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -22804,29 +22188,10 @@ html[data-text-size="large"] .brand-mark > svg {
 .onhand-list .strip {
   display: none;
 }
-/* Section labels: quiet, no count, more air above than below. Brief > card title > label > meta. */
-.onhand-list:not(.room-rail) .tsec h2 {
-  align-items: center;
-  padding-top: 20px;
-  padding-bottom: 0;
-  min-height: 0;
-  font-family: var(--body);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--ink-muted);
-}
-.onhand-list:not(.room-rail) .tsec h2 .n {
-  display: none;
-}
-.onhand-list:not(.room-rail) .tsec {
-  gap: var(--s1);
-}
+
 /* D498 (research/216): at work, a pebble that beats once when a step lands (keyed by the newest
    step, so it moves only when the task does) and rests between; dimmed once no step has come for a
    while. No track, no bars: nothing pretends to measure progress. */
-.ocard .omark .peb,
-.peek .omark .peb,
 .tgroup .gmark .peb {
   display: block;
   width: 12px;
@@ -22839,10 +22204,7 @@ html[data-text-size="large"] .brand-mark > svg {
   width: 10px;
   height: 10px;
 }
-.omark.k-working.still .peb {
-  opacity: 0.45;
-  animation: none;
-}
+
 @keyframes oh-beat {
   0% {
     transform: scale(1);
@@ -22858,34 +22220,11 @@ html[data-text-size="large"] .brand-mark > svg {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ocard .omark .peb,
-  .peek .omark .peb,
   .tgroup .gmark .peb {
     animation: none;
   }
 }
-/* D498 (D427): a task in rounds: the drawn repeat on a sunk round; its line the last round's facts. */
-.ocard .omark.k-rounds {
-  color: var(--ink-soft);
-}
-.ocard .omark.k-rounds .pg {
-  display: block;
-}
-.ocard .o2.rounds .facts {
-  display: inline-flex;
-  flex-wrap: wrap;
-  column-gap: 14px;
-}
-.ocard .o2.rounds.late {
-  color: var(--waiting-ink);
-}
-/* D498: no step for a while: when the last one was, quietly, under the line. */
-.ocard .oquiet {
-  font-size: var(--sm);
-  line-height: 1.45;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
+
 /* A group's parts as one track. */
 .tgroup .gtrack {
   display: flex;
@@ -23052,15 +22391,7 @@ html[data-text-size="large"] .brand-mark > svg {
   align-items: flex-start;
   gap: 12px;
 }
-.peek .phead .omark {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--surface-sunken);
-}
+
 .peek .ptx {
   display: flex;
   flex-direction: column;
@@ -23191,53 +22522,7 @@ html[data-text-size="large"] .brand-mark > svg {
     animation: none;
   }
 }
-/* D467: the peek's head carries the same state mark as a task's card. */
-.peek .phead .omark {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--surface-sunken);
-}
-.peek .phead .omark svg {
-  display: block;
-}
-.peek .phead .omark svg circle {
-  fill: currentColor;
-}
-.peek .phead .omark svg path {
-  stroke: var(--surface-sunken);
-}
-.peek .phead .omark.k-needs {
-  color: var(--needs-dot);
-}
-.peek .phead .omark.k-failed {
-  color: var(--failed-dot);
-}
-.peek .phead .omark.k-done {
-  color: var(--done-dot);
-}
-.peek .phead .omark.k-seen svg circle {
-  fill: none;
-}
-.peek .phead .omark.k-seen svg path {
-  stroke: var(--ink-muted);
-}
-.peek .phead .omark.k-waiting {
-  color: var(--waiting-ink);
-}
-.peek .phead .omark.k-waiting .wring {
-  width: 18px;
-  height: 18px;
-}
-.peek .phead .omark.k-waiting .wring .fill {
-  fill: var(--waiting-ink);
-}
-.peek .phead .omark.k-working {
-  background: var(--working-surface);
-}
+
 /* D467 round 3: one progress encoding a level, the brief's needs on one line, the peek's title one line. */
 .tgroup .gmark.k-blank {
   background: none;
@@ -23690,20 +22975,6 @@ html[data-text-size="large"] .brand-mark > svg {
   flex: 1 1 100%;
   gap: 8px;
 }
-/* One hand: the partner and its lead share the first row; the brief's lines take the full width under them. */
-.room-phone .oh-head.oh-brief {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  column-gap: 14px;
-  row-gap: 12px;
-  align-items: center;
-}
-.room-phone .oh-head.oh-brief .oh-says {
-  display: contents;
-}
-.room-phone .oh-head.oh-brief .blines {
-  grid-column: 1 / -1;
-}
 
 /* D470, D489: Agent messaging in Settings' voice. 你的 agent / Your agents: a literal row per agent;
    under one whose answers can't reach it, its offer (where they'd go, one tap, another Space quietly).
@@ -23812,9 +23083,7 @@ html[data-text-size="large"] .brand-mark > svg {
   box-shadow: 0 2px 0 var(--line), var(--drop);
   overflow: hidden;
 }
-.onhand-list:not(.room-rail) .ocards:has(> .ocard.stopped, > .ocard.a-failed) {
-  box-shadow: 0 2px 0 var(--needs-ledge), var(--drop);
-}
+
 .onhand-list:not(.room-rail) .ocard {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -23842,14 +23111,7 @@ html[data-text-size="large"] .brand-mark > svg {
   width: 24px;
   height: 24px;
 }
-.onhand-list:not(.room-rail) .ocard .omark svg {
-  width: 16px;
-  height: 16px;
-}
-.onhand-list:not(.room-rail) .ocard .omark.k-waiting .wring {
-  width: 14px;
-  height: 14px;
-}
+
 /* A title says itself whole in up to two lines (a source's cut title is untrailed, never cut again). */
 .onhand-list:not(.room-rail) .ocard .o1 {
   display: -webkit-box;
@@ -23870,27 +23132,11 @@ html[data-text-size="large"] .brand-mark > svg {
   margin-left: 8px;
   vertical-align: 1px;
 }
-.onhand-list:not(.room-rail) .ocard .o1 .meta {
-  font-size: 0.75rem;
-}
-/* D546: whose it is leads the title on the card's own edge: no lead-in, its gap after it, standing
-   on the title's line (it took the facts' 8-point lead-in and touched the title). */
-.onhand-list:not(.room-rail) .ocard .o1 > .partner-mark {
-  margin-left: 0;
-  margin-right: 6px;
-  vertical-align: -3px;
-}
+
 .onhand-list:not(.room-rail) .ocard .o2 {
   font-size: 0.8125rem;
 }
-/* Why it stopped is what you came to read: up to two lines. */
-.onhand-list:not(.room-rail) .ocard.stopped .o2,
-.onhand-list:not(.room-rail) .ocard.a-failed .o2 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-}
+
 .onhand-list:not(.room-rail) .ocard .obeat {
   max-width: none;
   text-align: right;
@@ -23957,9 +23203,7 @@ html[data-text-size="large"] .brand-mark > svg {
   }
 }
 @media (hover: hover) {
-  .onhand-list:not(.room-rail) .ocard:hover,
-  .onhand-list:not(.room-rail) .ocard.stopped:hover,
-  .onhand-list:not(.room-rail) .ocard.a-failed:hover {
+  .onhand-list:not(.room-rail) .ocard:hover {
     transform: none;
     background: var(--row-hover);
   }
@@ -23967,11 +23211,7 @@ html[data-text-size="large"] .brand-mark > svg {
     box-shadow: inset 0 1px 0 var(--line-soft);
   }
 }
-.onhand-list:not(.room-rail) .ocard.kfocus,
-.onhand-list:not(.room-rail) .ocard.sel {
-  outline-offset: -2px;
-  border-radius: 14px;
-}
+
 /* The project column: the name on one line (cut in the middle when long, D654), the count;
    the count in the needs-you ink where something there needs you. No line counts, no faces. */
 .lens-col .lens-row .nm b {
@@ -24008,10 +23248,7 @@ html[data-text-size="large"] .brand-mark > svg {
   column-gap: 12px;
   padding: 14px 16px 10px;
 }
-.onhand-list.room-phone .ocard.stopped .o2,
-.onhand-list.room-phone .ocard.a-failed .o2 {
-  -webkit-line-clamp: 3;
-}
+
 .ocard .ometa {
   display: flex;
   flex-wrap: wrap;
@@ -24471,27 +23708,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .set.devices .plist > .li-row + .li-row::before { inset-inline: 62px 10px; }
 
 /* ---------- D508: a PR's state on its row; a hover's actions in a slot of their own ---------- */
-/* A finished task whose PR is open says where the PR is: the phase in the state's ink, then its
-   facts, each its own element, wrapping. */
-.ocard .o2.prl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-  white-space: normal;
-}
-.ocard .o2.prl .ph {
-  font-weight: 600;
-  color: var(--waiting-ink);
-  white-space: nowrap;
-}
-.ocard .o2.prl.needs .ph {
-  color: var(--needs-ink);
-}
-.ocard .o2.prl .pf {
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
+
 /* A row's hover actions (× and ⋯, or Pause) stand in a slot inside the row, so they never cover
    the time and never run past the sheet's edge. */
 .onhand-list.room-full .ocards:not(:has(.ocol > .on)) .ocard {
@@ -24509,55 +23726,6 @@ html[data-text-size="large"] .brand-mark > svg {
 /* The title stays whole in its two lines; what follows it (project, +a −d, its PR and to-do) may take a third. */
 .onhand-list:not(.room-rail) .ocard .o1 {
   -webkit-line-clamp: 3;
-}
-/* D508: a row with a PR groups its facts by what they describe: the source (its to-do and where) on
-   one line, the PR (its chip, its diff, where it stands) on the next, in one sentence's order and
-   packed from the start, never pushed apart to the row's far edge. */
-.ocard .osrc,
-.ocard .oprg {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  min-width: 0;
-  white-space: normal;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-}
-.ocard .osrc .meta,
-.ocard .oprg .m {
-  color: var(--ink-muted);
-}
-.ocard .oprg .stat {
-  display: flex;
-  gap: 6px;
-  font-family: var(--mono);
-}
-.ocard .oprg .stat .add {
-  color: var(--done-ink);
-  font-style: normal;
-}
-.ocard .oprg .stat .del {
-  color: var(--failed-ink);
-  font-style: normal;
-}
-.ocard .oprg .pr {
-  font-weight: 700;
-  color: var(--ink-soft);
-}
-.ocard .oprg .ph {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--waiting-ink);
-  white-space: nowrap;
-}
-.ocard .oprg .ph.needs {
-  color: var(--needs-ink);
-}
-.ocard .oprg .pf {
-  font-size: 0.8125rem;
-  color: var(--ink-muted);
-  white-space: nowrap;
 }
 
 /* ---------- D513: 伙伴们 / Your partners, as a messaging app lists its chats ---------- */
@@ -24943,9 +24111,6 @@ html[data-text-size="large"] .brand-mark > svg {
   box-shadow: 0 2px 0 var(--line), var(--drop);
   overflow: hidden;
 }
-.kp-sheet + .kp-sheet {
-  margin-top: 12px;
-}
 .kp-head {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
@@ -25215,21 +24380,21 @@ html[data-text-size="large"] .brand-mark > svg {
     display: inline;
   }
 }
-:is(.kp-rail, .kp-rows) .l.wait {
+.kp-rail .l.wait {
   color: var(--waiting-ink);
 }
-:is(.kp-rail, .kp-rows) .l.moving {
+.kp-rail .l.moving {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-:is(.kp-rail, .kp-rows) .l.moving .kp-peb {
+.kp-rail .l.moving .kp-peb {
   flex: none;
   width: 8px;
   height: 8px;
   transform: none;
 }
-:is(.kp-rail, .kp-rows) .l .lx {
+.kp-rail .l .lx {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -26013,7 +25178,7 @@ a.edit-row.er-btn {
   padding: 0 12px;
 }
 /* D519: every row the same height (two title lines and its line), the open one the knob. */
-:is(.kp-rail, .kp-rows) .k {
+.kp-rail .k {
   width: 100%;
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
@@ -26029,20 +25194,20 @@ a.edit-row.er-btn {
   text-align: left;
   cursor: pointer;
 }
-:is(.kp-rail, .kp-rows) .k.on {
+.kp-rail .k.on {
   background: var(--surface);
   box-shadow: var(--knob);
 }
-:is(.kp-rail, .kp-rows) .kp-rtx {
+.kp-rail .kp-rtx {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
-:is(.kp-rail, .kp-rows) .k:not(.on):hover {
+.kp-rail .k:not(.on):hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
-:is(.kp-rail, .kp-rows) .t {
+.kp-rail .t {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -26053,7 +25218,7 @@ a.edit-row.er-btn {
   color: var(--ink);
   overflow-wrap: break-word;
 }
-:is(.kp-rail, .kp-rows) .l {
+.kp-rail .l {
   font-size: var(--xs);
   line-height: 1.4;
   color: var(--ink-muted);
@@ -26061,30 +25226,11 @@ a.edit-row.er-btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:is(.kp-rail, .kp-rows) .l.needs {
+.kp-rail .l.needs {
   color: var(--needs-ink);
   font-weight: 600;
 }
-/* D966 (a): an Auto in the rail beside a task is the rail's own row: the task rows' padding, rhythm
-   and title, its mark where a row has its face. */
-.kp-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.kp-rows .k {
-  grid-template-columns: minmax(0, 1fr) 24px;
-  gap: 8px;
-  min-height: 0;
-  padding: 8px 12px;
-}
-.kp-rows .t {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+
 @media (max-width: 1119px) {
   .kp-rail {
     display: none;
@@ -26463,7 +25609,6 @@ button.tray-main:focus-visible,
 }
 .ocard .tacts,
 .ocard .fin-acts,
-.trow .tacts,
 .ocard .ocol > .tacts,
 .ocard .obeat {
   transition: opacity var(--t-hover) var(--ease);
@@ -26479,13 +25624,9 @@ button.tray-main:focus-visible,
     transform: none;
   }
   .onhand-list:not(.room-rail) .ocard:hover,
-  .onhand-list:not(.room-rail) .ocard:has(:focus-visible),
-  .onhand-list:not(.room-rail) .ocard.stopped:hover,
-  .onhand-list:not(.room-rail) .ocard.a-failed:hover {
+  .onhand-list:not(.room-rail) .ocard:has(:focus-visible) {
     background: var(--row-hover);
   }
-  .onhand-list:not(.room-rail) .ocards:has(> .ocard.stopped, > .ocard.a-failed) > .ocard:hover,
-  .onhand-list:not(.room-rail) .ocards:has(> .ocard.stopped, > .ocard.a-failed) > .ocard:has(:focus-visible),
   .onhand-list:not(.room-rail) .ocards.hsheet.needs .ocard:hover,
   .onhand-list:not(.room-rail) .ocards.hsheet.needs .ocard:has(:focus-visible) {
     background: var(--row-hover-needs);
@@ -26545,7 +25686,6 @@ button.tray-main:focus-visible,
 .onhand-list:not(.room-rail) .ocard .fin-acts {
   background: var(--row-hover);
 }
-.onhand-list:not(.room-rail) .ocards:has(> .ocard.stopped, > .ocard.a-failed) > .ocard .fin-acts,
 .onhand-list:not(.room-rail) .ocards.hsheet.needs .ocard .fin-acts {
   background: var(--row-hover-needs);
 }
@@ -26566,30 +25706,12 @@ button.tray-main:focus-visible,
     width: 13.5rem;
   }
 }
-/* The rail's rows lie on the paper: what they reveal sits on the paper's hover, faded in. */
-.trow .tacts {
-  display: flex;
-  opacity: 0;
-  pointer-events: none;
-  background: linear-gradient(to right, transparent, var(--sunken) 24px);
-}
-.trow .tacts.on,
-.trow:has(:focus-visible) .tacts {
-  opacity: 1;
-  pointer-events: auto;
-}
-@media (hover: hover), (any-hover: hover) {
-  .trow:hover .tacts {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
   .ocard,
   .trow,
   .ocard .tacts,
   .ocard .fin-acts,
-  .trow .tacts,
   .ocard .obeat {
     transition: none;
   }
@@ -26625,7 +25747,6 @@ button.tray-main:focus-visible,
 /* D532: the pair screen keeps a reading measure on a wide window (the Mac's card is 560). */
 .pairing { width: 100%; max-width: 600px; margin: 0 auto; box-sizing: border-box; }
 .pairing .set-back { align-self: flex-start; }
-
 
 /* D536: what each partner thinks with, under its name: its agent's coin and the facts beside it (its
    own setting, or the default partner's), or one quiet line (the same as the default's). 改一下 adds
@@ -27179,37 +26300,6 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
   justify-content: flex-start;
 }
 
-/* D544: On hand beside the conversation (iPad, a foldable, a two-pane browser) on one grid, as the
-   phone's: the partner and its lead share the first row, Find takes the pane's width on the left
-   edge (never pushed to the right under the lead), the lead at the pane's heading size, a
-   section's name on the cards' own inner edge, and a row's mark on its title's first line. */
-.room-side .oh-head.oh-brief {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  column-gap: 14px;
-  row-gap: 12px;
-  align-items: center;
-}
-.room-side .oh-head.oh-brief .oh-says {
-  display: contents;
-}
-.room-side .oh-head.oh-brief .blines {
-  grid-column: 1 / -1;
-}
-.room-side .oh-head.oh-brief .oh-say {
-  font-size: var(--lg);
-}
-.room-side .strip-row .find {
-  flex: 1 1 100%;
-}
-.room-side .strip-row .strip {
-  flex: 1 1 100%;
-  align-self: stretch;
-}
-.onhand-list.room-side .tsec h2,
-.onhand-list.room-phone .tsec h2 {
-  padding-left: 16px;
-}
 .onhand-list.room-side .ocard .omark,
 .onhand-list.room-phone .ocard .omark {
   align-self: start;
@@ -28577,18 +27667,7 @@ button.fd-link,
 .onhand-list:not(.room-rail) .ocard.src-sum .ocol {
   padding-right: 12px;
 }
-/* 3. The rail beside an opened task: the title gets the room first; the diff counts and the time
-   stay in the task itself (D244: a rail row says only its title and its status). */
-.room-rail .trow .l1 .stat,
-.room-rail .trow .l1 .pr,
-.room-rail .trow .l1 .time {
-  display: none;
-}
-/* The wait bubble's speech tail is the one stray dot beside a rail's clock; on the rail the bubble
-   is only the clock, on its own. */
-.room-rail .trow .l1 .wait-bub::after {
-  display: none;
-}
+
 /* 5. The locator at rest keeps its scroll track, so its one important mark and its thumb read as
    places on a scrollbar, never as stray marks at the page's edge. */
 .locator .loc-rail::before {
@@ -28735,7 +27814,7 @@ button.fd-link,
 }
 .list-toolbar .fchip-wrap { flex: none; }
 .list-toolbar .filter-open,
-.list-toolbar .sort-open { color: var(--ink-muted); }
+.list-toolbar .btn.text.sm { color: var(--ink-muted); }
 .list-toolbar .filter-open.secondary { color: var(--ink); }
 .filter-clear { color: var(--ink-muted); }
 .view-save-wrap { margin-left: auto; }
@@ -28746,99 +27825,6 @@ button.fd-link,
   min-width: min(360px, 100%);
 }
 .view-save-inline .field { height: 32px; }
-.otable {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  overflow: hidden;
-}
-.otable-head,
-.otable > .lrow {
-  display: grid;
-  grid-template-columns: var(--list-grid, 20px minmax(160px, 2.2fr) 104px 84px 92px 68px minmax(120px, 1.4fr) 112px);
-  align-items: center;
-  gap: var(--s2);
-  padding: 0 var(--s3);
-  min-width: 0;
-}
-.otable-head {
-  height: 28px;
-  border-bottom: 1px solid var(--line-soft);
-  background: var(--surface-sunken);
-  font-size: var(--xs);
-  font-weight: 700;
-  letter-spacing: .02em;
-  color: var(--ink-muted);
-}
-.otable > .lrow {
-  height: 40px;
-  border-top: 1px solid var(--line-soft);
-  cursor: pointer;
-  color: var(--ink);
-  font-size: var(--xs);
-  line-height: 1.2;
-}
-.otable > .lrow:first-of-type { border-top: 0; }
-.otable > .lrow:hover,
-.otable > .lrow:focus-visible {
-  background: var(--row-hover);
-  outline: none;
-}
-.otable > .lrow.sel { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
-.otable > .lrow.at { box-shadow: inset 0 0 0 2px var(--accent); }
-.otable > .lrow > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otable .c-state { display: flex; align-items: center; justify-content: center; color: var(--ink-muted); }
-.otable .lmark.k-needs_you,
-.otable .lmark.k-stopped { color: var(--needs-ink); }
-.otable .lmark.k-working { color: var(--working-ink, var(--accent)); }
-.otable .lmark.k-waiting { color: var(--waiting-ink, var(--ink-muted)); }
-.otable .lmark.k-done { color: var(--done-ink, var(--ink-muted)); }
-.otable .c-title { font-size: var(--sm); font-weight: 600; }
-.otable:not(.compact) .c-title-t,
-.otable:not(.compact) .c-step {
-  white-space: normal;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 1.25;
-}
-.otable .c-project,
-.otable .c-computer,
-.otable .c-agent,
-.otable .c-age { color: var(--ink-muted); }
-.otable .c-step { color: var(--ink-muted); }
-.otable .c-step.said { color: var(--faded-ink); font-style: italic; }
-.otable .c-pr,
-.otable .c-ci { font-variant-numeric: tabular-nums; color: var(--ink-muted); }
-.otable > .lrow.s-needs_you .c-title { color: var(--needs-ink); }
-.otable > .lrow.s-stopped .c-title { color: var(--ink-muted); }
-
-.otable.compact { border: 0; background: transparent; gap: 0; }
-.otable.compact > .lrow {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--s1);
-  height: auto;
-  min-height: 44px;
-  padding: var(--s2) var(--s1);
-  border-top: 1px solid var(--line-soft);
-  background: transparent;
-}
-.otable.compact > .lrow .c-title { font-size: var(--sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.otable.compact > .lrow .c-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  min-width: 0;
-  color: var(--ink-muted);
-  font-size: var(--xs);
-}
-.otable.compact > .lrow .c-meta .c-step { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otable.compact > .lrow .lmark { display: inline-flex; width: 16px; height: 16px; }
 
 .sel-bar {
   position: sticky;
@@ -28877,12 +27863,7 @@ button.fd-link,
 .filter-line .fl-count { margin-left: var(--s1); font-size: var(--sm); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .filter-line .grow { flex: 1; }
 .filter-line .filter-clear, .filter-line .view-save { color: var(--ink-muted); }
-.otable .c-pr { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
-.otable .c-pr b { font-size: var(--xs); font-weight: 700; color: var(--ink-soft); }
-.otable .c-pr-w { font-size: var(--xs); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otable .c-pr-w.done { color: var(--done-ink, var(--ink-muted)); }
-.otable .c-pr-w.bad { color: var(--failed-ink, var(--ink-muted)); }
-.otable .c-pr-mk { flex: none; color: var(--ink-muted); }
+
 .row-menu { z-index: 60; }
 .key-caps {
   display: flex;
@@ -28922,39 +27903,15 @@ button.fd-link,
 }
 .view-row { justify-content: flex-start; text-align: left; }
 
-/* D676 (research/247 §5.2): a PR's other holders after the title, each its own muted fact:
-   the first keeps up to half the cell, the title the rest (both cut at their ends, never hidden). */
-.otable:not(.compact) > .lrow > .c-title { display: flex; align-items: baseline; gap: var(--s2); }
-.otable .c-title-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otable > .lrow .c-holder { flex: 0 0 auto; max-width: 50%; }
-.otable > .lrow .c-holder + .c-holder { flex: 0 1000 auto; max-width: none; }
-.otable .c-holder {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--xs);
-  font-weight: 500;
-  color: var(--ink-muted);
-}
-.otable.compact > .lrow .c-meta .c-holder { flex: 0 1 auto; max-width: 45%; }
 /* D676 (research/247 §5.1): the views menu beside Save as view; its remove rows are danger ink. */
 .views-menu { left: auto; right: 0; min-width: 200px; max-height: min(60vh, 420px); overflow-y: auto; }
 /* D676 (research/247 §5.4): picking on a phone. A drawn tick before each row, the bar fixed at
    the screen's foot over the safe area, its actions a thumb-sized grid (44 tall, two or three a row). */
 .onhand-list-table.picking { padding-bottom: 240px; }
-.onhand-list-table.picking .otable.compact > .lrow {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  column-gap: var(--s2);
-  row-gap: var(--s1);
-}
-.onhand-list-table.picking .otable.compact > .lrow > .pick-mark { grid-row: 1 / span 2; align-self: center; }
-.onhand-list-table.picking .otable.compact > .lrow > .c-title,
-.onhand-list-table.picking .otable.compact > .lrow > .c-meta { grid-column: 2; min-width: 0; }
+
 .pick-mark { display: inline-flex; color: var(--ink-faint, var(--ink-muted)); }
 .pick-mark.on { color: var(--accent); }
-.otable.compact > .lrow { -webkit-touch-callout: none; user-select: none; }
+
 .sel-bar.phone {
   position: fixed;
   left: var(--s3);
@@ -28997,17 +27954,6 @@ button.fd-link,
 .board-wrap:has(.list-mode) .peek-col { display: none; }
 .board-col:has(> .list-mode) { flex: 1 1 1060px; width: auto; max-width: 1060px; }
 .onhand-list-table { container-type: inline-size; }
-/* Narrower than every column: the computer and the agent step out (the filter chips keep them). */
-@container (max-width: 760px) {
-  .otable-head,
-  .otable > .lrow {
-    grid-template-columns: 20px minmax(130px, 1.5fr) minmax(64px, .6fr) 64px minmax(110px, 1fr) 56px 60px;
-  }
-  .otable .c-computer,
-  .otable .c-agent,
-  .otable-head .c-computer,
-  .otable-head .c-agent { display: none; }
-}
 @media (max-width: 700px) {
   .filter-bar { gap: var(--s1); }
   .view-save-wrap { margin-left: 0; }
@@ -29716,30 +28662,7 @@ button.fd-link,
 .ocard .fin-acts {
   top: calc(var(--opad, 12px) + var(--oline, 21px) / 2);
 }
-.ocard .ofacts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  min-width: 0;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-}
-.ocard .ofacts .stat {
-  display: flex;
-  gap: 6px;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-}
-.ocard .ofacts .stat i {
-  font-style: normal;
-}
-.ocard .ofacts .stat .add {
-  color: var(--done-ink);
-}
-.ocard .ofacts .stat .del {
-  color: var(--failed-ink);
-}
+
 /* Beside the conversation and on the phone a row stacks; its actions stay under the words. */
 .onhand-list.room-side .ocard .ocol,
 .onhand-list.room-phone .ocard .ocol {
@@ -31768,30 +30691,7 @@ button.sb-name:hover {
 .sb.dragging .sb-main {
   cursor: grabbing;
 }
-.sb-peb {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--working-dot);
-  animation: oh-beat 2.4s ease-in-out infinite;
-}
-.sb-peb.still {
-  opacity: 0.45;
-  animation: none;
-}
-:root[data-theme="dark"] .sb-peb {
-  background: var(--working-ink);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .sb-peb {
-    background: var(--working-ink);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sb-peb {
-    animation: none;
-  }
-}
+
 .sb-glyph {
   display: grid;
   place-items: center;
@@ -31853,19 +30753,7 @@ button.sb-name:hover {
   padding-top: 9px;
   padding-bottom: 9px;
 }
-/* D1122: on a phone the first running row is on the first screen: Find shares its line with 筛选 and
-   视图 where it has the room, and the first section and the tree stand as near as the rest. */
-.onhand-list.room-phone:not(.list-mode) .strip-row .find {
-  flex: 1 1 140px;
-  min-width: 140px;
-}
-.onhand-list.room-phone:not(.list-mode) .strip-row .grow {
-  display: none;
-}
-.onhand-list.room-phone > .board-top + .tsec > h2 {
-  padding-top: 0;
-}
-.onhand-list.room-phone .tbody > .sb-asks,
+
 .onhand-list.room-phone > .tsec + .sb-tree {
   margin-top: -12px;
 }
@@ -32076,10 +30964,6 @@ html.kb .looks-row.in-task { display: none; }
 .focus-empty > p { margin: 6px 0 20px; font-size: var(--sm); line-height: 1.5; color: var(--ink-soft); text-align: center; text-wrap: balance; }
 .onhand-list.focus-mode .focus-empty .ocard { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-right: 12px; }
 .onhand-list.focus-mode .focus-empty .ocard .omain { grid-template-columns: 24px minmax(0, 1fr); align-items: center; min-height: 60px; padding-block: 8px; }
-/* The picked row's ring follows the sheet's own corners, so they are never cut off it. */
-.otable > .lrow.at:last-child { border-radius: 0 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px); }
-.otable > .lrow.at:first-child { border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; }
-.otable > .lrow.at:first-child:last-child { border-radius: calc(var(--r-md) - 1px); }
 
 /* D1120: the empty line under 你交给它的 / What you've handed it sits on its own line, as the other groups' small lines. */
 .trust.standin-kinds > small { display: block; font-size: var(--sm); color: var(--ink-muted); }
@@ -32157,4 +31041,312 @@ html.kb .looks-row.in-task { display: none; }
     animation-timeline: scroll(nearest inline);
   }
   .md .md-table.key tr:last-child td:first-child { box-shadow: inset -2px 0 0 var(--md-s); }
+}
+
+/* A wait with no task: its one action always stands at its end. */
+.trow .groove-track { margin-top: 4px; }
+.trow .tacts { display: flex; align-items: center; align-self: center; padding: 0 12px 0 0; }
+/* A helper's lines: what it stands at, then its facts, each its own element. */
+.ocard .oquiet { font-size: var(--sm); line-height: 1.45; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ocard .o2.prl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; white-space: normal; }
+.ocard .o2.prl .ph { font-weight: 600; color: var(--waiting-ink); white-space: nowrap; }
+.ocard .o2.prl.needs .ph { color: var(--needs-ink); }
+.ocard .o2.prl .pf { color: var(--ink-muted); white-space: nowrap; }
+
+/* ---------- D1152: one row, one budget ---------- */
+/* A task's row (row.tsx RowBody; what it says is row-says.ts): its mark, its title and one time; under
+   them its sentence, with its facts at the end where they fit, else on a line of their own. Every row
+   of a sheet starts its text at one x and ends its time at another. Color stands in the mark alone,
+   and in the words of what asks or didn't work out. */
+.rmark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-muted);
+}
+.rmark svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.rmark .disc { fill: currentColor; }
+.rmark .in { fill: none; stroke: var(--surface); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.rmark .rim { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.rmark.k-needs { color: var(--needs-dot); }
+.rmark.k-failed { color: var(--failed-dot); }
+.rmark.k-new { color: var(--done-dot); }
+.rmark.k-done { color: color-mix(in srgb, var(--ink-muted) 70%, transparent); }
+.rmark.k-waiting { color: var(--waiting-ink); }
+.rmark.k-rounds { color: var(--ink-soft); }
+.rmark .peb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--working-dot);
+  /* the token's own light blue is faint on white: an edge in its ink gives it its shape */
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--working-ink) 60%, transparent);
+  animation: oh-beat 0.9s var(--ease) 1 both;
+}
+.rmark.still .peb { opacity: 0.45; animation: none; }
+:root[data-theme="dark"] .rmark .peb { background: var(--working-ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rmark .peb { background: var(--working-ink); }
+}
+
+.task-row {
+  position: relative;
+  background: transparent;
+  transition: background-color var(--t-hover) var(--ease);
+}
+.task-row + .task-row { box-shadow: inset 0 1px 0 var(--line-soft); }
+.ocards:has(> .task-row.k-needs, > .task-row.k-failed) { box-shadow: 0 2px 0 var(--needs-ledge), var(--drop); }
+.tr-main {
+  --line-1: calc(var(--md) * 1.4);
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 12px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.tr-main > .rmark { justify-self: center; height: var(--line-1); }
+:root[data-density="compact"] .tr-main { padding-block: 8px; }
+.tr-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tr-1 { display: flex; align-items: baseline; gap: var(--s4); min-width: 0; }
+.tr-1 .t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--md);
+  font-weight: 600;
+  line-height: var(--line-1);
+  color: var(--ink);
+}
+.tr-1 .partner-mark { flex: none; align-self: center; margin-right: calc(var(--s2) - var(--s4)); }
+.tr-1 .tm {
+  flex: none;
+  font-size: var(--xs);
+  line-height: var(--line-1);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  transition: opacity var(--t-hover) var(--ease);
+}
+.tr-1 .tm.needs { color: var(--needs-ink); }
+.tr-2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s3);
+  row-gap: 4px;
+  min-width: 0;
+}
+.tr-say {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--sm);
+  line-height: 1.25rem;
+  color: var(--ink-soft);
+}
+.tr-say.two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.tr-say.needs { color: var(--needs-ink); }
+.tr-say.failed { color: var(--failed-ink); }
+.tr-say.muted { color: var(--ink-muted); }
+.tr-say.now { animation: say-in var(--t-hover) var(--ease) both; }
+@keyframes say-in {
+  from { opacity: 0; }
+}
+.tr-facts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--xs);
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+.tr-facts > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ochip b { font-weight: 700; }
+.ochip .done { color: var(--done-ink); }
+.ochip .bad { color: var(--failed-ink); }
+.ochip span { font-weight: 500; }
+/* What fixes a stopped or failed row stands under its words, on the text's edge. */
+.tr-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 16px 12px 54px;
+}
+.tr-acts .fin-acts { position: static; padding: 0; background: none; }
+/* Everything else comes in over the time, on the row's own fill (D529: opacity only). */
+.task-row > .tacts,
+.task-row > .fin-acts,
+.task-row > .tr-acts.hov {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  padding: 0 0 0 var(--s4);
+  background: var(--row-hover);
+  opacity: 0;
+  pointer-events: none;
+  transform: none;
+  transition: opacity var(--t-hover) var(--ease);
+}
+.ocards:has(> .task-row.k-needs, > .task-row.k-failed) > .task-row > :is(.tacts, .fin-acts, .tr-acts.hov) { background: var(--row-hover-needs); }
+.task-row:has(:focus-visible) > :is(.tacts, .fin-acts, .tr-acts.hov),
+.task-row > .fin-acts.open { opacity: 1; pointer-events: auto; }
+@media (hover: hover), (any-hover: hover) {
+  .task-row:hover { background: var(--row-hover); }
+  .ocards:has(> .task-row.k-needs, > .task-row.k-failed) > .task-row:hover { background: var(--row-hover-needs); }
+  .task-row:hover > :is(.tacts, .fin-acts, .tr-acts.hov) { opacity: 1; pointer-events: auto; }
+  .task-row:has(> :is(.tacts, .fin-acts, .tr-acts.hov):not(:empty)):hover .tm { opacity: 0; }
+}
+/* No pointer that hovers: a quiet wait's own actions stand under its words. */
+@media (hover: none) and (not (any-hover: hover)) {
+  .task-row > .tr-acts.hov { position: static; padding: 0 16px 12px 54px; background: none; opacity: 1; pointer-events: auto; }
+  .task-row > .fin-acts { display: none; }
+}
+.task-row.kfocus { outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent); outline-offset: -2px; border-radius: var(--r-md); }
+.task-row.sel { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.task-row.cheer .rmark,
+.task-row.arrived .rmark { animation: oh-cheer var(--t-pop) var(--spring) both; }
+/* On a phone and beside the conversation the title may take a second line, and an action is a thumb tall. */
+.room-phone .tr-main,
+.room-side .tr-main { column-gap: 12px; padding: 14px 16px 12px; min-height: 44px; }
+.room-phone .tr-acts,
+.room-side .tr-acts { padding-left: 52px; }
+.room-phone .task-row .t,
+.room-side .task-row .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.room-phone .tr-acts .btn { min-height: 44px; }
+.onhand-list.entering .ocards > .task-row { animation: nav-row-in var(--t-across) var(--ease-push) both; animation-delay: calc(var(--n, 0) * var(--t-stagger)); }
+.onhand-list.entering .ocards > .task-row:nth-child(2) { --n: 1; }
+.onhand-list.entering .ocards > .task-row:nth-child(3) { --n: 2; }
+.onhand-list.entering .ocards > .task-row:nth-child(4) { --n: 3; }
+.onhand-list.entering .ocards > .task-row:nth-child(n + 5) { --n: 4; }
+/* A helper's own sheet keeps the needs-you ink on what waits for the person. */
+.hsheet .o2.needs { color: var(--needs-ink); }
+
+/* The head: one sentence on the sheets' own edge, the partner at the far end; the tools under it on
+   the same edge. */
+.board-top { display: flex; flex-direction: column; gap: var(--s2); }
+.oh-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+.oh-face { flex: none; display: flex; filter: drop-shadow(0 6px 8px color-mix(in srgb, var(--ink) 10%, transparent)); }
+.oh-say {
+  margin: 0;
+  max-width: 26em;
+  font-family: var(--head);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.room-phone .oh-say,
+.room-side .oh-say { font-size: var(--lg); }
+.strip-row { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
+.list-toolbar > .fchip-wrap:first-child { margin-left: -10px; }
+.room-phone .strip-row .find,
+.room-side .strip-row .find { flex: 1 1 140px; min-width: 140px; }
+.room-phone .strip-row .grow,
+.room-side .strip-row .grow { display: none; }
+
+/* The sections: S5 between them, S2 from a head to its sheet, every head on the sheet's edge. */
+.onhand-list { gap: var(--s5); }
+.tsec { display: flex; flex-direction: column; gap: var(--s2); }
+.tsec > .tbody { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.tsec h2,
+.tsec .sub-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  font-family: var(--body);
+  font-size: var(--sm);
+  font-weight: 700;
+  line-height: 1.25rem;
+  color: var(--ink-muted);
+}
+.tsec h2 .end { margin-left: auto; display: flex; align-items: center; }
+.tsec .sub-h { margin: var(--s1) 0 calc(var(--s2) - var(--s3)); }
+
+.tsec .fold-line { margin-left: calc(-1 * var(--s2)); }
+
+/* 列表 / List: the same row on one line where it fits (its facts in columns), else the board's two. */
+.otable {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--line), var(--drop);
+  overflow: hidden;
+}
+.otable-head,
+.otable > .lrow:not(.two) {
+  display: grid;
+  grid-template-columns: var(--list-grid);
+  align-items: center;
+  column-gap: var(--s3);
+  padding: 0 16px;
+}
+.otable-head { height: 32px; font-size: var(--xs); font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
+.otable > .lrow { cursor: pointer; font-size: var(--xs); color: var(--ink-muted); }
+.otable > .lrow:not(.two) { height: 40px; }
+.otable > .lrow + .lrow,
+.otable-head + .lrow { box-shadow: inset 0 1px 0 var(--line-soft); }
+.otable > .lrow:hover,
+.otable > .lrow:focus-visible { background: var(--row-hover); outline: none; }
+.otable > .lrow.sel { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.otable > .lrow.at { box-shadow: inset 0 0 0 2px var(--accent); }
+.otable > .lrow.at:last-child { border-radius: 0 0 16px 16px; }
+.otable > .lrow.at:first-child { border-radius: 16px 16px 0 0; }
+.otable > .lrow.at:first-child:last-child { border-radius: 16px; }
+.lrow:not(.two) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow > .c-state { overflow: visible; }
+.lrow > .c-title { display: flex; align-items: center; gap: var(--s2); }
+.lrow .c-title .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--sm); font-weight: 600; color: var(--ink); }
+.lrow > .c-step { display: flex; align-items: center; gap: var(--s3); }
+.lrow .c-step .tr-say { flex: 0 1 auto; }
+.lrow .c-step .tr-facts { flex: none; max-width: 60%; }
+.otable .c-age { text-align: right; font-variant-numeric: tabular-nums; }
+.lrow > .c-age.needs { color: var(--needs-ink); }
+.lrow.two {
+  --line-1: calc(var(--md) * 1.4);
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 14px;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.lrow.two > .rmark { justify-self: center; height: var(--line-1); }
+.lrow.two .tr-2 { flex-wrap: nowrap; }
+.lrow.two .tr-facts { flex: none; max-width: 60%; }
+.lrow.sub > .c-title,
+.lrow.sub > .tr-tx { padding-left: var(--s4); }
+.rounds-n.btn.text.sm { flex: none; height: 20px; min-height: 0; padding: 0 6px; font-size: var(--xs); color: var(--ink-muted); }
+.onhand-list-table.picking .lrow.two { grid-template-columns: 24px 24px minmax(0, 1fr); }
+.lrow.two > .pick-mark { height: var(--line-1); align-items: center; }
+.otable.two > .lrow { -webkit-touch-callout: none; user-select: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rmark .peb,
+  .tr-say.now,
+  .task-row.cheer .rmark,
+  .task-row.arrived .rmark,
+  .onhand-list.entering .ocards > .task-row { animation: none; }
+  .task-row,
+  .task-row .tm,
+  .task-row > :is(.tacts, .fin-acts, .tr-acts.hov) { transition: none; }
 }

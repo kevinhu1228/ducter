@@ -64,7 +64,7 @@ describe("On hand by attention (D467)", () => {
     // The strip: 等你 counts the stopped and the failed; 今天做完 counts what it lists.
     expect(o.stateCounts("")).toEqual([2, 1, 3, 1]);
     // The head is true to the body: nothing to decide, one stopped and one that didn't work out.
-    expect(o.headLine("")).toBe(A.L.t("onhand.way.stopped.failed", 4, 1, 1)); // D1122: and what is on its way
+    expect(o.headLine("")).toBe("1 个在做，3 个等结果。有 1 个停下了，1 个没做成，要你看一眼。"); // D1122: and what is on its way
     A.S.tasks.clear();
   });
 
@@ -244,9 +244,8 @@ describe("On hand said once (D467 round 3)", () => {
     expect(onhand).not.toContain("BriefLines");
     expect(onhand).not.toContain("brief.told");
     expect(onhand).not.toContain("<WaitAxis");
-    // The time as said, with its day when 37 minutes from now is past midnight (明天 0:08).
-    const at = o.headLine("").match(/(?:明天 ?)?\d{1,2}:\d{2}/)?.[0] ?? "";
-    expect(o.headLine("")).toBe(A.L.t("onhand.way.first", 2, at));
+    // D1152: counts and what needs the person; the next time stands on the row's own edge.
+    expect(o.headLine("")).toBe("2 个等结果。没有待你处理的。");
     A.S.tasks.clear();
   });
 
@@ -273,7 +272,7 @@ describe("On hand said once (D467 round 3)", () => {
     expect(src("onhand-brief.tsx")).not.toContain("function WaitAxis"); // D471: the times stand on the rows' own edge
     const css = readFileSync(join(import.meta.dir, "../static/app.css"), "utf8");
     const block = css.slice(css.indexOf("/* D467 round 3"));
-    expect(css).toMatch(/\.omark\.k-working\.still \.peb \{\s*opacity: 0\.45;\s*animation: none;/);
+    expect(css).toMatch(/\.rmark\.still \.peb \{\s*opacity: 0\.45;\s*animation: none;/); // D1152: the one set of marks
     expect(css).not.toMatch(/\.trail-row|\.ocard \.omark \.pulse/);
     expect(block).toMatch(/\.peek \.pt \{[^}]*white-space: nowrap;/);
     expect(block).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(/i);

@@ -71,15 +71,15 @@ describe("D496 Sent out in plain words", () => {
 });
 
 describe("D496 a wait's condition in another language", () => {
-  test("quoted under the screen's words, never glued into its sentence", async () => {
+  test("said plainly, no colon and no quotation marks (D1152)", async () => {
     const { A } = await app("zh");
     const { waitLine } = await import("../src/work.tsx");
-    expect(waitLine("PR #10847 is merged")).toBe("在等：「PR #10847 is merged」");
+    expect(waitLine("PR #10847 is merged")).toBe("等 PR #10847 is merged");
     expect(waitLine("PR #10847 合并")).toBe("等 PR #10847 合并");
-    expect(waitLine("PR #10847's checks pass on the new head")).toBe("在等：「PR #10847's checks pass on the new head」");
+    expect(waitLine("PR #10847's checks pass on the new head")).toBe("等 PR #10847's checks pass on the new head");
     expect(waitLine("PR #10847")).toBe("等 PR #10847");
     A.L = strings("en");
-    expect(waitLine("PR #10847 的 CI 通过")).toBe("Waiting for: “PR #10847 的 CI 通过”");
+    expect(waitLine("PR #10847 的 CI 通过")).toBe("Waiting for PR #10847 的 CI 通过");
     expect(waitLine("PR #10847 is merged")).toBe("Waiting until PR #10847 is merged");
   });
 });

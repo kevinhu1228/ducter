@@ -1,27 +1,29 @@
 // D662 (private research, 2026-11-27 §3.5), D702: 列表 / List, the dense table of the same board. One row per
-// task, 40 tall, its one state glyph, its title (up to two lines), project, computer and agent only
-// while they differ, age, last step (up to two lines), and one PR fact. The list is a way of
+// task, as row-says.ts decides it (D1152): its mark, title, sentence and time, with a column for a fact
+// only while enough rows have one and they differ; an Auto's rounds are one row. The list is a way of
 // looking, never a second board: one filter with its count, its head when anything is on, the sort
 // and the mode are one saved view, and the same tasks, state and actions stand behind it.
 //
 // Under eight tasks none of this is offered: the consumer keeps today's calm board.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
-import type { BoardMode, BoardView, TaskFilter, TaskSort } from "@ducter/protocol";
+import type { BoardMode, BoardView, KeepSheet, TaskFilter, TaskSort } from "@ducter/protocol";
 import { BUILTIN_VIEWS, VIEW_NAME_MAX, VIEWS_MAX } from "@ducter/protocol/src/views.ts";
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
-import { sayable } from "@ducter/protocol/src/say.ts";
 import { A } from "./app.ts";
 import { isGoing, StandItems } from "./going.tsx";
 import { Btn, Field, SelectionBar, TableRow } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
-import { ago, harnessName } from "./format.ts";
-import { attention, harnessOf, placeOf, reportOf, title, type Task } from "./store.ts";
-import { stateLabel } from "./views.tsx";
+import { harnessName } from "./format.ts";
+import { attention, harnessOf, placeOf, type Task } from "./store.ts";
 import { computerName, computers } from "./where.ts";
-import { firstSentence } from "./onhand-brief.tsx";
+import { ensureSteps, Outcome } from "./onhand-brief.tsx";
 import { shortTitle } from "./transcript.tsx";
-import { holderFacts, L, matches, onTheWay, sourceGroups, wayWords } from "./onhand.tsx";
+import { L, matches, sourceGroups, waitsForYou } from "./onhand.tsx";
+import { PartnerMark } from "./partners.tsx";
+import { RowBody, RowFacts, TaskMark } from "./row.tsx";
+import { prFact, rowSays, rowTip, type RowCtx, type RowSays } from "./row-says.ts";
+import { roundIds } from "./sidebar-model.ts";
 import type { BoardLook } from "./focus-model.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -170,32 +172,6 @@ export function prNo(task: Task): string {
   if (p) return p.pr.split("#")[1] ?? "";
   const ref = (task.card?.integrated?.ref ?? task.acted?.ref ?? "") as string;
   return /\/pull\/(\d+)/.exec(ref)?.[1] ?? "";
-}
-
-/** The last step in the person's words: the report's gist; before it exists, the task's own words
- *  muted behind 它说 / It said, never Ducter speaking. */
-export function lastStep(task: Task): { text: string; said: boolean } {
-  // D1122: while it is on its way, what it is doing or waiting for now, as the sidebar and the card say;
-  // the gist and the report are of the round before.
-  const now = onTheWay(task) ? wayWords(task) : undefined;
-  if (now?.words && !now.said && now.words !== stateLabel(attention(task))) return { text: now.words, said: false };
-  const g = task.card?.gist?.text?.trim();
-  if (g) return { text: g, said: false };
-  const r = reportOf(task);
-  const raw = r ? (sayable(r.summary, A.readerLang(task)) ?? "") : "";
-  const line = firstSentence(raw);
-  return line ? { text: t("onhand.said", line), said: true } : { text: "", said: false };
-}
-
-export function ageText(task: Task, now = Date.now()): string {
-  return ago(A.L, stateSince(task), now);
-}
-
-/** The table's grid at a width: fixed columns and two that share what is left. The list mode takes
- *  the board's whole width (no peek), so 1180 and 1400 both hold every column. */
-export function listGrid(width: number): { template: string; compact: boolean } {
-  if (width < 700) return { template: "1fr", compact: true };
-  return { template: "20px minmax(160px, 2.2fr) 104px 84px 92px 68px minmax(120px, 1.4fr) 112px", compact: false };
 }
 
 // ---------- the view, the filters and the keys' foot ----------
@@ -554,18 +530,6 @@ function BulkBar(p: { rows: Task[]; pick?: BarPick; onPicked?: () => void; onBul
 
 // ---------- the table ----------
 
-function RowMark({ s }: { s: ReturnType<typeof truthState> }) {
-  const path = s === "done" ? "M5 10.5l3.2 3.2L15 7" : s === "needs_you" ? "M10 5.5v5.5M10 14.2v.3" : s === "stopped" ? "M7 7l6 6M13 7l-6 6" : "";
-  return (
-    <span class={`lmark k-${s}`} aria-hidden="true">
-      <svg viewBox="0 0 20 20" width="18" height="18">
-        {s === "working" ? <circle cx="10" cy="10" r="4.4" fill="currentColor" /> : s === "waiting" ? <circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8" /> : <circle cx="10" cy="10" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6" />}
-        {path && <path d={path} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />}
-      </svg>
-    </span>
-  );
-}
-
 /** A picked row's drawn tick on a phone (the row's tint alone is too faint under a thumb). */
 function PickMark({ on }: { on: boolean }) {
   return (
@@ -584,116 +548,143 @@ function projectWords(task: Task): string {
   return task.card?.projectGroup === "computer" ? t("onhand.computers") : t("onhand.other");
 }
 
-/** A pull request's drawn mark (D484): two branches meeting, never a font glyph. */
-const PrMark = () => (
-  <svg class="c-pr-mk" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="4" cy="3.5" r="1.6" />
-    <circle cx="4" cy="12.5" r="1.6" />
-    <circle cx="12" cy="12.5" r="1.6" />
-    <path d="M4 5.1v5.8M12 10.9V6.5c0-1.1-.9-2-2-2H7.5" />
-  </svg>
-);
+/** One line of the List: a task, or an Auto's latest round standing for all of them (D1152). */
+export type ListItem = { task: Task; keep?: { id: string; title: string; n: number; open: boolean }; /** A round before the latest, opened under it. */ sub?: boolean };
 
-/** One PR fact: its number and where it stands in a word or two, in the phase's ink. */
-export function prCell(task: Task): { pr: string; word: string; tone: "done" | "bad" | "" } {
-  const n = prNo(task);
-  const p = prOf(task.card?.prs);
-  const said = p ? prSaid(p) : undefined;
-  const word = said ? (said.phase === "checks" && said.checks?.total ? t("head.pr.checks.n", said.checks.passed, said.checks.total) : t(`head.pr.${said.phase}`)) : "";
-  const tone = said ? (said.phase === "merged" || said.phase === "ready" ? "done" : ["failing", "changes", "conflict"].includes(said.phase) ? "bad" : "") : "";
-  return { pr: n ? `#${n}` : "", word, tone };
+/** D1152: an Auto's rounds are one row, its latest, where the order puts that one; the rest open under
+ *  it. A round that waits for the person keeps its own row. */
+export function roundsAsOne(rows: Task[], keeps: KeepSheet[], open: Set<string>): ListItem[] {
+  const rounds = roundIds(keeps);
+  const of = new Map<string, KeepSheet>();
+  for (const k of keeps) for (const id of k.taskIds) if (rounds.has(id)) of.set(id, k);
+  const at = (x: Task) => Date.parse(x.card?.updatedAt ?? x.card?.openedAt ?? "") || 0;
+  const mine = new Map<string, Task[]>();
+  for (const x of rows) {
+    const k = of.get(x.id);
+    if (k && !waitsForYou(x)) mine.set(k.id, [...(mine.get(k.id) ?? []), x]);
+  }
+  for (const ts of mine.values()) ts.sort((a, b) => at(b) - at(a));
+  return rows.flatMap((task): ListItem[] => {
+    const k = of.get(task.id);
+    const ts = k && mine.get(k.id);
+    if (!k || !ts?.includes(task) || ts.length < 2) return [{ task }];
+    if (ts[0] !== task) return [];
+    const on = open.has(k.id);
+    return [{ task, keep: { id: k.id, title: k.title, n: ts.length, open: on } }, ...(on ? ts.slice(1).map((x) => ({ task: x, sub: true })) : [])];
+  });
 }
 
-function PrCell({ task }: { task: Task }) {
-  const c = prCell(task);
-  if (!c.pr) return <span class="c-pr" />;
+/** The List is one line a row from this width on; under it, the board's two. */
+export const LIST_LINE = 860;
+
+export type ListShape = { line: boolean; pr: boolean; project: boolean; computer: boolean; agent: boolean; header: boolean; template: string };
+
+/** The columns that earn their place (D702, D1152): at least a third of the rows have something in it and
+ *  they differ. The usual computer and agent go without saying, so a third must be on another. The title
+ *  is never squeezed: narrower than LIST_LINE a row is the board's own two lines, and a fact without a
+ *  column stands after the sentence. */
+export function listShape(rows: Task[], width: number): ListShape {
+  const none = { line: false, pr: false, project: false, computer: false, agent: false, header: false, template: "1fr" };
+  if (width < LIST_LINE) return none;
+  const third = (n: number) => n > 0 && n * 3 >= rows.length;
+  const others = (of: (x: Task) => string) => {
+    const n = new Map<string, number>();
+    for (const x of rows) if (of(x)) n.set(of(x), (n.get(of(x)) ?? 0) + 1);
+    const all = [...n.values()];
+    return all.reduce((a, b) => a + b, 0) - Math.max(0, ...all);
+  };
+  const projects = rows.map((x) => x.card?.projectKey ?? "").filter(Boolean);
+  const shape = {
+    line: true,
+    pr: third(rows.filter((x) => !!prFact(x)).length),
+    project: third(projects.length) && new Set(projects).size > 1,
+    computer: third(others((x) => ((p) => (p.kind === "none" ? "" : (p.device ?? "local")))(placeOf(x)))),
+    agent: third(others((x) => x.card?.harness ?? "")),
+    header: rows.length >= 4,
+  };
+  const cols = ["20px", "minmax(280px, 3fr)", "minmax(160px, 2fr)", ...(shape.pr ? ["168px"] : []), ...(shape.project ? ["112px"] : []), ...(shape.computer ? ["104px"] : []), ...(shape.agent ? ["96px"] : []), "116px"];
+  return { ...shape, template: cols.join(" ") };
+}
+
+type RowOp = "open" | "pick" | "end" | "pause" | "move" | "reassign" | "drop";
+
+/** An Auto's one row says how many rounds it stands for, and opens them. */
+function RoundsBtn({ keep, onRounds }: { keep: NonNullable<ListItem["keep"]>; onRounds: (id: string) => void }) {
+  return <Btn kind="text" size="sm" class="rounds-n" chev={!keep.open} menu={keep.open} expanded={keep.open} label={t("onhand.rounds.n", keep.n)} about={keep.title} onClick={() => onRounds(keep.id)} />;
+}
+
+/** The table's cells: one line a row. */
+function ListCells({ it, s, shape, onRounds }: { it: ListItem; s: RowSays; shape: ListShape; onRounds: (id: string) => void }) {
+  const task = it.task;
+  const p = placeOf(task);
+  const pr = s.facts.find((f) => f.kind === "pr");
+  const loose = s.facts.filter((f) => (f.kind === "pr" ? !shape.pr : f.kind === "where" ? !(shape.project && f.words === projectWords(task)) && !(shape.computer && f.words !== projectWords(task)) : true));
   return (
-    <span class="c-pr" title={`${c.pr} ${c.word}`}>
-      <PrMark />
-      <b>{c.pr}</b>
-      <span class={`c-pr-w ${c.tone}`}>{c.word}</span>
-    </span>
+    <>
+      <span class="c-state">
+        <TaskMark x={task} />
+      </span>
+      <span class="c-title">
+        {s.partner && <PartnerMark persona={s.partner} />}
+        <span class="t">{shortTitle(s.title)}</span>
+        {it.keep && <RoundsBtn keep={it.keep} onRounds={onRounds} />}
+      </span>
+      <span class="c-step">
+        {s.sentence && <span class={`tr-say ${s.ink}`}>{s.sentence}</span>}
+        {loose.length > 0 && <RowFacts facts={loose} task={task} />}
+      </span>
+      {shape.pr && <span class="c-pr">{pr && <Outcome task={task} fact={pr} />}</span>}
+      {shape.project && <span class="c-project">{task.card?.projectKey ? projectWords(task) : ""}</span>}
+      {shape.computer && <span class="c-computer">{p.kind === "none" ? "" : computerName(p.device ?? "local")}</span>}
+      {shape.agent && <span class="c-agent">{harnessName(harnessOf(task))}</span>}
+      <span class={`c-age${s.mark === "needs" ? " needs" : ""}`}>{s.time}</span>
+    </>
   );
 }
 
-/** The columns that earn their place (D702): project, computer and agent only while the
- *  rows differ; PR and CI one fact; the title and last step share the rest. The header only from
- *  four rows on. */
-export function listColumns(rows: Task[], width: number): { template: string; compact: boolean; project: boolean; computer: boolean; agent: boolean; pr: boolean; header: boolean } {
-  if (width < 700) return { template: "1fr", compact: true, project: false, computer: false, agent: false, pr: false, header: false };
-  const project = new Set(rows.map((x) => x.card?.projectKey ?? "")).size > 1;
-  const computer = new Set(rows.map((x) => {
-    const q = placeOf(x);
-    return q.kind === "none" ? "" : (q as { device?: string }).device ?? "local";
-  })).size > 1;
-  const agent = new Set(rows.map((x) => x.card?.harness ?? "")).size > 1;
-  const pr = rows.some((x) => !!prCell(x).pr);
-  const parts = ["20px", "minmax(160px, 2.2fr)"];
-  if (project) parts.push("104px");
-  if (computer) parts.push("84px");
-  if (agent) parts.push("92px");
-  parts.push("68px", "minmax(120px, 1.4fr)");
-  if (pr) parts.push("112px");
-  return { template: parts.join(" "), compact: false, project, computer, agent, pr, header: rows.length >= 4 };
-}
-
 function ListRow(p: {
-  task: Task;
+  it: ListItem;
   at: boolean;
   sel: boolean;
-  shape: ReturnType<typeof listColumns>;
+  shape: ListShape;
+  usual: Pick<RowCtx, "project" | "computer">;
+  picking?: boolean;
+  onHold?: () => void;
   onOpen: () => void;
   onPick: (e: MouseEvent) => boolean;
   onFocus: () => void;
-  onAction: (op: "open" | "pick" | "end" | "pause" | "move" | "reassign" | "drop") => void;
+  onAction?: (op: RowOp) => void;
+  onRounds: (id: string) => void;
 }) {
-  const task = p.task;
-  const s = truthState(task);
-  const step = lastStep(task);
-  const pl = placeOf(task);
-  const dev = pl.kind === "none" ? "" : ((pl as { device?: string }).device ?? "local");
-  const holders = holderFacts(task).filter(Boolean);
-  const label = [stateWords(task), title(task), ...holders].join(" ");
+  const task = p.it.task;
+  const s = rowSays(task, { room: "list", ...p.usual });
+  // D498, D1122: a row at work says its latest step, so its history is asked for once.
+  useEffect(() => void (s.mark === "working" && ensureSteps(task)), [task.id, s.mark, A.S.welcomed]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const act = (op: "open" | "pick" | "end" | "pause" | "move" | "reassign" | "drop") => {
+  const act = (op: RowOp) => {
     setMenu(null);
-    p.onAction(op);
+    p.onAction?.(op);
   };
   return (
     <>
       <TableRow
         at={p.at}
         selected={p.sel}
-        label={label}
+        label={[stateWords(task), ...rowTip(s).split("\n")].join(" ")}
+        tip={rowTip(s)}
         row={task.id}
-        class={`lrow s-${s}`}
+        class={`lrow k-${s.mark}${p.shape.line ? "" : " two"}${p.it.sub ? " sub" : ""}`}
         onOpen={p.onOpen}
         onPick={p.onPick}
-        onMenu={(x, y) => (p.onFocus(), setMenu({ x, y }))}
+        onHold={p.onHold}
+        onMenu={p.onAction && ((x, y) => (p.onFocus(), setMenu({ x, y })))}
       >
-        <span class="c-state" title={stateWords(task)}>
-          <RowMark s={s} />
-        </span>
-        <span class="c-title" title={[title(task), ...holders].join("\n")}>
-          <span class="c-title-t">{shortTitle(title(task)) || t("task.unknown")}</span>
-          {holders.map((h) => (
-            <span key={h} class="c-holder">
-              {h}
-            </span>
-          ))}
-        </span>
-        {p.shape.project && (
-          <span class="c-project" title={projectWords(task)}>
-            {projectWords(task)}
-          </span>
+        {p.picking && <PickMark on={p.sel} />}
+        {p.shape.line ? (
+          <ListCells it={p.it} s={s} shape={p.shape} onRounds={p.onRounds} />
+        ) : (
+          <RowBody s={s} task={task} more={p.it.keep && <RoundsBtn keep={p.it.keep} onRounds={p.onRounds} />} />
         )}
-        {p.shape.computer && <span class="c-computer">{dev ? computerName(dev) : ""}</span>}
-        {p.shape.agent && <span class="c-agent">{harnessName(harnessOf(task))}</span>}
-        <span class="c-age">{ageText(task)}</span>
-        <span class={`c-step${step.said ? " said" : ""}`} title={step.text}>
-          {step.text}
-        </span>
-        {p.shape.pr && <PrCell task={task} />}
       </TableRow>
       {menu &&
         createPortal(
@@ -731,7 +722,8 @@ function ListRow(p: {
 export function ListBoard(p: {
   room: "full" | "phone" | "side";
   tasks: Task[];
-  rows: Task[];
+  items: ListItem[];
+  usual: Pick<RowCtx, "project" | "computer">;
   filter: TaskFilter;
   sort: TaskSort;
   mode: BoardMode;
@@ -744,77 +736,58 @@ export function ListBoard(p: {
   onOpen: (id: string) => void;
   onClear: () => void;
   onBulk: (ask: BulkAsk) => void;
-  onAction: (id: string, op: "open" | "pick" | "end" | "pause" | "move" | "reassign" | "drop") => void;
+  onAction: (id: string, op: RowOp) => void;
+  onRounds: (id: string) => void;
   pick?: BarPick;
   onPicked?: () => void;
   picking?: boolean;
   onPicking?: (on: boolean, id?: string) => void;
 }) {
-  const [compact, setCompact] = useState(p.room === "phone");
-  useEffect(() => setCompact(p.room === "phone" || (typeof innerWidth === "number" && innerWidth < 700)), [p.room]);
-  useEffect(() => {
-    const on = () => setCompact(p.room === "phone" || (typeof innerWidth === "number" && innerWidth < 700));
-    addEventListener("resize", on);
-    return () => removeEventListener("resize", on);
-  }, [p.room]);
-  if (p.room === "phone" || compact) {
-    // D676 (research/247 §5.4): a phone picks with Select or a finger held on a row (no ⌘, no
-    // hover); each row then shows its pick as a drawn tick, and the bar stands at the screen's foot.
-    const touch = p.room === "phone" || p.room === "side";
-    return (
-      <div class={`onhand-list-table compact${p.picking ? " picking" : ""}`}>
-        <div class="otable compact" role="table" aria-label={t("onhand.list")}>
-          {p.rows.map((task) => {
-            const holders = holderFacts(task).filter(Boolean);
-            return (
-              <TableRow key={task.id} row={task.id} at={p.focus === task.id} selected={p.sel.has(task.id)} label={[title(task), ...holders].join(" ")} class={`lrow compact s-${truthState(task)}`} onOpen={() => p.onOpen(task.id)} onPick={(e) => p.onPick(task.id, e)} onHold={touch && !p.picking ? () => p.onPicking?.(true, task.id) : undefined}>
-                {p.picking && <PickMark on={p.sel.has(task.id)} />}
-                <span class="c-title" title={title(task)}>{shortTitle(title(task)) || t("task.unknown")}</span>
-                <span class="c-meta">
-                  <RowMark s={truthState(task)} />
-                  <span>{projectWords(task)}</span>
-                  <span>{ageText(task)}</span>
-                  {holders.map((h) => (
-                    <span key={h} class="c-holder">
-                      {h}
-                    </span>
-                  ))}
-                  <span class="c-step">{lastStep(task).text}</span>
-                </span>
-              </TableRow>
-            );
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const see = () => setWidth(el.clientWidth);
+    see();
+    if (typeof ResizeObserver === "undefined") return;
+    const ob = new ResizeObserver(see);
+    ob.observe(el);
+    return () => ob.disconnect();
+  }, []);
+  // D676 (research/247 §5.4): a phone picks with Select or a finger held on a row (no ⌘, no hover);
+  // each row then shows its pick as a drawn tick, and the bar stands at the screen's foot.
+  const touch = p.room !== "full";
+  const shape = listShape(p.items.map((x) => x.task), touch ? 0 : width);
+  return (
+    <div ref={box} class={`onhand-list-table${p.picking ? " picking" : ""}`}>
+      {p.items.length > 0 && (
+        <div class={`otable${shape.line ? "" : " two"}`} role="table" aria-label={t("onhand.list")} style={{ "--list-grid": shape.template } as never}>
+          {shape.header && (
+            <div class="otable-head" role="row">
+              <span aria-hidden="true" />
+              <span role="columnheader">{t("onhand.col.title")}</span>
+              <span role="columnheader">{t("row.col.now")}</span>
+              {shape.pr && <span role="columnheader">PR</span>}
+              {shape.project && <span role="columnheader">{t("onhand.col.project")}</span>}
+              {shape.computer && <span role="columnheader">{t("onhand.col.computer")}</span>}
+              {shape.agent && <span role="columnheader">{t("onhand.col.agent")}</span>}
+              <span class="c-age" role="columnheader">{t("row.col.time")}</span>
+            </div>
+          )}
+          {p.items.map((it) => {
+            const id = it.task.id;
+            return <ListRow key={id} it={it} at={p.focus === id} sel={p.sel.has(id)} shape={shape} usual={p.usual} picking={touch && p.picking} onHold={touch && !p.picking ? () => p.onPicking?.(true, id) : undefined} onOpen={() => p.onOpen(id)} onPick={(e) => p.onPick(id, e)} onFocus={() => p.onFocus(id)} onAction={touch ? undefined : (op) => p.onAction(id, op)} onRounds={p.onRounds} />;
           })}
         </div>
-        {(p.sel.size > 0 || (touch && p.picking)) && <BulkBar phone={touch} rows={p.tasks.filter((x) => p.sel.has(x.id))} pick={p.pick} onPicked={p.onPicked} onBulk={p.onBulk} onClear={p.onClear} />}
-      </div>
-    );
-  }
-  const width = typeof innerWidth === "number" ? innerWidth : 1180;
-  const shape = listColumns(p.rows, width);
-  return (
-    <div class="onhand-list-table">
-      <div class="otable" role="table" aria-label={t("onhand.list")} style={{ "--list-grid": shape.template } as never}>
-        {shape.header && (
-          <div class="otable-head" role="row">
-            <span class="c-state" aria-hidden="true" />
-            <span class="c-title" role="columnheader">{t("onhand.col.title")}</span>
-            {shape.project && <span class="c-project" role="columnheader">{t("onhand.col.project")}</span>}
-            {shape.computer && <span class="c-computer" role="columnheader">{t("onhand.col.computer")}</span>}
-            {shape.agent && <span class="c-agent" role="columnheader">{t("onhand.col.agent")}</span>}
-            <span class="c-age" role="columnheader">{t("onhand.col.age")}</span>
-            <span class="c-step" role="columnheader">{t("onhand.col.step")}</span>
-            {shape.pr && <span class="c-pr" role="columnheader">PR</span>}
-          </div>
-        )}
-        {p.rows.map((task) => (
-          <ListRow key={task.id} task={task} at={p.focus === task.id} sel={p.sel.has(task.id)} shape={shape} onOpen={() => p.onOpen(task.id)} onPick={(e) => p.onPick(task.id, e)} onFocus={() => p.onFocus(task.id)} onAction={(op) => p.onAction(task.id, op)} />
-        ))}
-      </div>
-      {!p.rows.length && <p class="none">{t("onhand.list.none")}</p>}
-      {p.sel.size > 0 && <BulkBar rows={p.tasks.filter((x) => p.sel.has(x.id))} pick={p.pick} onPicked={p.onPicked} onBulk={p.onBulk} onClear={p.onClear} />}
-      <div class="list-foot">
-        {L.keysUsed && <Btn kind="text" size="sm" class="keys-hint" label={t("onhand.keys.hint")} onClick={() => ((A.sheet = { kind: "keys" }), A.changed())} />}
-      </div>
+      )}
+      {!p.items.length && <p class="none">{t("onhand.list.none")}</p>}
+      {(p.sel.size > 0 || (touch && p.picking)) && <BulkBar phone={touch} rows={p.tasks.filter((x) => p.sel.has(x.id))} pick={p.pick} onPicked={p.onPicked} onBulk={p.onBulk} onClear={p.onClear} />}
+      {!touch && L.keysUsed && (
+        <div class="list-foot">
+          <Btn kind="text" size="sm" class="keys-hint" label={t("onhand.keys.hint")} onClick={() => ((A.sheet = { kind: "keys" }), A.changed())} />
+        </div>
+      )}
     </div>
   );
 }

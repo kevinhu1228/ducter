@@ -1385,12 +1385,8 @@ export function KeepRail() {
 }
 
 /** One Auto as one row: its mark, its title in two lines cut at a word's end, and one line (what
- *  waits for the person, else its beat). Beside a Keep's page and, D966 (a), in the rail beside an
- *  opened task, where it stands for all its rounds. */
-//
-// In the rail beside a task it is that rail's own row: the title on one line at the rows' left edge,
-// its line under it only when it has one, the mark at the right where a task row has its face.
-export function KeepRow({ k, on, rail = false }: { k: KeepSheet; on: boolean; rail?: boolean }) {
+ *  waits for the person, else its beat), beside a Keep's page. */
+export function KeepRow({ k, on }: { k: KeepSheet; on: boolean }) {
   const facts = keepFacts(k).filter((f) => f.tone === "needs");
   // D988: a round at work says what it is doing now (its newest words), moving or
   // away, never its beat alone.
@@ -1401,17 +1397,14 @@ export function KeepRow({ k, on, rail = false }: { k: KeepSheet; on: boolean; ra
   const tone = facts.length ? " needs" : run?.state === "away" ? " wait" : "";
   return (
     <button class={`k${on ? " on" : ""}`} onClick={() => openKeep(k.id)} aria-current={on ? "page" : undefined} title={k.title}>
-      {!rail && <KeepMark life={k.life} size={32} />}
+      <KeepMark life={k.life} size={32} />
       <span class="kp-rtx">
-        <span class="t">{rail ? k.title : noOrphan(cutAtWord(k.title, RAIL_COLS))}</span>
-        {(line || !rail) && (
-          <span class={`l${tone}${run?.state === "moving" ? " moving" : ""}`}>
-            {run?.state === "moving" && live && <ItemMark x={live} />}
-            <span class="lx">{line}</span>
-          </span>
-        )}
+        <span class="t">{noOrphan(cutAtWord(k.title, RAIL_COLS))}</span>
+        <span class={`l${tone}${run?.state === "moving" ? " moving" : ""}`}>
+          {run?.state === "moving" && live && <ItemMark x={live} />}
+          <span class="lx">{line}</span>
+        </span>
       </span>
-      {rail && <KeepMark life={k.life} size={24} />}
     </button>
   );
 }

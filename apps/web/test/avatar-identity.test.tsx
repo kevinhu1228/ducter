@@ -394,6 +394,11 @@ describe("D568: a second partner's own face on every surface", () => {
       const row = root.all().find((e) => e.attrs["data-row"] === id || e.attrs["data-sb"] === `task:${id}`);
       expect(row, `the ${id} row`).toBeDefined();
       const mark = row!.all().find((e) => has(e, "partner-mark"))?.all().find((e) => has(e, "stone"));
+      // D1152: a row wears a face only when it is another partner's; the one the person is with goes without saying.
+      if (name === xin.name) {
+        expect(mark).toBeUndefined();
+        continue;
+      }
       expect(mark, `the ${id} task's mark`).toBeDefined();
       expect({ who: mark!.attrs["data-who"], look: mark!.attrs["data-look"], figure: mark!.attrs["data-figure"] }).toEqual({ who: name, look, figure });
     }

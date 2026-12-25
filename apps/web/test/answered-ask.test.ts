@@ -115,7 +115,7 @@ describe("D712: the web's count drops the moment the answer lands", () => {
     // Count and every needs-you surface drop at once; the task reads as working.
     expect(A.needsCount()).toBe(0);
     expect(o.stateCounts("")).toEqual([0, 1, 0, 0]);
-    expect(o.headLine("")).toBe(A.L.t("onhand.way.none", 1));
+    expect(o.headLine("")).toBe("1 个在做。没有待你处理的。");
     expect(o.needsYouItems("")).toHaveLength(0);
     // The question is closed as answered (D481): no open decision, no pending card on the task.
     expect(A.S.openDecisions().length).toBe(0);

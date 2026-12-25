@@ -7,24 +7,23 @@
 import { Fragment, type ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useRef } from "preact/hooks";
-import { cutAtWord, type SidebarFrame, type SidebarRef, type SidebarView, type TaskGroupView } from "@ducter/protocol";
+import { cutAtWord, keepBeat, type SidebarFrame, type SidebarRef, type SidebarView, type TaskGroupView } from "@ducter/protocol";
 import { A, routeHash } from "./app.ts";
 import { isGoing, StandItems } from "./going.tsx";
 import { Btn, Chev, CrossMark, Field, FindOpener, IconBtn, MoreButton, OnHandMark, PlusMark, SidebarHead, SidebarRow, SidebarSub } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
-import { ago, clock } from "./format.ts";
 import { attention, finished, title, type Task } from "./store.ts";
 import { shortTitle } from "./transcript.tsx";
 import { K, KeepMark, keepBeatWords, openKeep, prefetchKeep, runOf, runWords } from "./keep.tsx";
-import { COMPUTERS, doorItems, L, lensGroups, lensName, lensOf, mendingOf, ongoingCount, onTheWay, OTHER, projectStart, prTrouble, readLens, setLens, storyOf, waitNext, waitsForYou, wayCount, wayWords } from "./onhand.tsx";
+import { COMPUTERS, doorItems, L, lensGroups, lensName, lensOf, ongoingCount, onTheWay, OTHER, projectStart, prTrouble, readLens, setLens, waitsForYou, wayCount, soon } from "./onhand.tsx";
 import { useDwell } from "./alive.tsx";
 import { SPLIT_FROM } from "./beside.ts";
-import { prRowOf } from "./onhand-pr.tsx";
-import { ensureSteps, lastStepAt, QUIET_STEP_MS, turnStart } from "./onhand-brief.tsx";
-import { statusOf } from "./seen.ts";
+import { ensureSteps } from "./onhand-brief.tsx";
 import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
 import { PartnerMark } from "./partners.tsx";
+import { RowMark, TaskMark } from "./row.tsx";
+import { rowSays, rowTip, type RowCtx, type RowSign } from "./row-says.ts";
 import { deskNow, desks, FocusTip, openDesk } from "./focus.tsx";
 import { SidebarApps } from "./apps-shelf.tsx";
 import { keyHint } from "./keys-label.ts";
@@ -148,51 +147,20 @@ A.taskOrder = () => sidebarOrder();
 
 // ---------- what a row says ----------
 
-/** A task row's right-hand words: how long at it, whom it waits on, else when it changed. */
-function rowTime(x: Task, now = Date.now()): string {
-  const a = attention(x);
-  if (a === "working" || a === "queued") {
-    const at = turnStart(x);
-    if (!Number.isFinite(at)) return "";
-    const m = Math.max(0, Math.floor((now - at) / 60_000));
-    return m < 1 ? t("time.now") : m < 60 ? t("time.min", m) : t("time.hour", Math.floor(m / 60));
-  }
-  const bw = a === "blocked" ? A.S.bridgeWaitFor(x.id) : undefined;
-  if (bw && (bw.to || bw.agent)) return t("onhand.wait.agent", bw.to || bw.agent || "");
-  const at = atOf(x);
-  if (!at) return "";
-  return at >= todayStart() ? clock(x.card!.updatedAt) : ago(A.L, x.card?.updatedAt, now);
-}
-
-/** A row's title, right-hand words and second line: what asks or why it stopped, and (D1122) where a task
- *  on its way stands. */
-export function rowWords(it: SbItem): { title: string; full: string; right: string; second: string; tone?: "needs" | "failed" } {
+/** A row's title, right-hand words and second line. A task's are rowSays' (D1152): in the sidebar a second
+ *  line only for what asks or why it stopped; on a phone, where the tree is the list, each row's one
+ *  sentence and its first fact. */
+export function rowWords(it: SbItem, room: "sidebar" | "phone" = "sidebar", ctx: Partial<RowCtx> = {}): { title: string; full: string; right: string; second: string; tone?: "needs" | "failed"; fact?: string; partner?: string; sign?: RowSign } {
   if (it.task) {
-    const x = it.task;
-    const full = title(x);
-    const out = { title: shortTitle(full) || t("task.unknown"), full, right: rowTime(x), second: "", tone: undefined as "needs" | "failed" | undefined };
-    if (waitsForYou(x)) {
-      const s = storyOf(x);
-      out.second = s.words;
-      out.tone = s.tone === "failed" || attention(x) === "failed" ? "failed" : "needs";
-      // D966 (5): never 它说: the report's own first line, until its gist comes (e).
-      if (s.tone === "said") out.second = (x.card?.lastReport?.summary ?? "").trim().split("\n")[0] ?? "";
-      // A question asked: the question itself, as the Mac's row says it.
-      const q = x.card?.lastReport?.questions?.find((y) => y.blocking) ?? x.card?.lastReport?.questions?.[0];
-      if (q?.text && attention(x) === "needs_you") out.second = q.text;
-    } else if (onTheWay(x)) {
-      const w = wayWords(x);
-      out.second = w.words;
-      out.tone = w.tone;
-    }
-    return out;
+    const s = rowSays(it.task, { room, ...ctx });
+    return { title: shortTitle(s.title), full: rowTip(s), right: s.time, second: s.sentence, tone: s.ink === "needs" || s.ink === "failed" ? s.ink : undefined, fact: s.facts[0]?.words, partner: s.partner, sign: s.mark };
   }
   if (it.keep) {
     const k = it.keep;
     // D988 (amends D966 (5) for an Auto, as the Mac's row): a round at work says where it stands on
     // the right (正在做, 在等, 这一轮没响应) and what it is doing now on its second line; an ask wins.
     const run = runOf(k)?.run;
-    const right = run ? (run.state === "away" ? t("keep.beat.awayShort") : runWords(run).text) : keepBeatWords(k);
+    const right = run ? (run.state === "away" ? t("keep.beat.awayShort") : runWords(run).text) : keepBeat(k) === "next" ? soon(k.nextAt!) : keepBeatWords(k); // D1152: the time alone, the title gets the room
     return { title: k.title, full: k.title, right, second: k.asks ? t("keep.asks", k.asks) : (run?.now ?? ""), tone: k.asks ? "needs" : undefined };
   }
   if (it.todo) return { title: it.todo.text, full: it.todo.text, right: "", second: "" };
@@ -206,31 +174,10 @@ export function rowWords(it: SbItem): { title: string; full: string; right: stri
 
 // ---------- the marks, drawn on the ground ----------
 
-const Glyph = ({ d, fill, ring }: { d?: string; fill?: string; ring?: string }) => (
-  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-    <circle cx="10" cy="10" r="8.4" fill={fill ?? "none"} stroke={ring ?? "none"} stroke-width="1.6" />
-    {d && <path d={d} fill="none" stroke="var(--surface)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />}
-  </svg>
-);
-const TICK = "M5.6 10.4l3 3L14.4 7.4";
-const CROSS = "M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4";
-const BANG = "M10 5.6v5.4M10 14.1v.3";
-
-/** A wait's ring, filling toward its next look. */
-const WaitRing = ({ frac }: { frac: number }) => {
-  const c = 2 * Math.PI * 7;
-  return (
-    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" class="sb-ring">
-      <circle cx="10" cy="10" r="7" fill="none" stroke="var(--waiting-ink)" stroke-opacity="0.45" stroke-width="1.8" />
-      {frac > 0 && <circle cx="10" cy="10" r="7" fill="none" stroke="var(--waiting-ink)" stroke-width="1.8" stroke-dasharray={`${c * Math.min(1, frac)} ${c}`} transform="rotate(-90 10 10)" stroke-linecap="round" />}
-    </svg>
-  );
-};
-
 /** A to-do's mark: a dashed ring, nothing in it yet; checked, the quiet tick. */
 const TodoRing = ({ done }: { done: boolean }) =>
   done ? (
-    <Glyph fill="var(--ink-muted)" d={TICK} />
+    <RowMark k="done" />
   ) : (
     <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
       <circle cx="10" cy="10" r="6.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.6 1.55" />
@@ -245,7 +192,7 @@ const RepoMark = () => (
   </svg>
 );
 
-function RowMark({ it }: { it: SbItem }) {
+function ItemMark({ it }: { it: SbItem }) {
   // D1092: in 专注 / Focus a pinned group opens as its desk, its tasks under it: a chevron says which.
   if (it.group && it.open !== undefined)
     return (
@@ -263,27 +210,6 @@ function RowMark({ it }: { it: SbItem }) {
     );
   if (it.proj) return <RepoMark />;
   return <TaskMark x={it.task!} />;
-}
-
-/** A task's state, drawn on the ground: a row's mark here and a tab's in 专注 / Focus. */
-export function TaskMark({ x }: { x: Task }) {
-  const a = attention(x);
-  if (mendingOf(x)) return <span class="sb-peb" />;
-  if (a === "failed") return <Glyph fill="var(--failed-dot)" d={CROSS} />;
-  if (a === "needs_you" || waitsForYou(x)) return <Glyph fill="var(--needs-dot)" d={BANG} />;
-  if (a === "working" || a === "queued") {
-    const last = Math.max(lastStepAt(x) || 0, turnStart(x) || 0);
-    const still = !!last && Date.now() - last >= QUIET_STEP_MS;
-    return <span class={`sb-peb${still ? " still" : ""}`} />;
-  }
-  // D1122: a PR in trouble that nothing is working on is red at a glance, never the calm ring of a wait.
-  if (onTheWay(x) && prTrouble(x)) return <Glyph fill="var(--failed-dot)" d={CROSS} />;
-  if (a === "blocked" || prRowOf(x)) return <WaitRing frac={waitNext(A.S.waiterFor(x.id)).frac} />;
-  if (a === "done" || a === "done_claimed") {
-    const fresh = statusOf(x.id, a, x.card?.updatedAt) === "new";
-    return <Glyph fill={fresh ? "var(--done-dot)" : "color-mix(in srgb, var(--ink-muted) 70%, transparent)"} d={TICK} />;
-  }
-  return <WaitRing frac={0} />;
 }
 
 // ---------- doing things ----------
@@ -760,19 +686,14 @@ function TodoField({ part }: { part: string }) {
 /** Whether one more task can stand beside the opened one: a task is open at the whole screen, with room for two. */
 export const canBeside = () => A.route.name === "task" && !!A.route.full && innerWidth >= SPLIT_FROM;
 
-/** Where a task's work is, for a row outside its project's part ("" none). */
-export const wayWhere = (x: Task) => {
-  const k = lensOf(x);
-  if (k === OTHER || k === COMPUTERS) return "";
-  const name = lensName(k);
-  return name === k ? x.card?.projectName || k : name;
-};
+/** What goes without saying where the tree is the list itself (a phone, the pane beside the conversation). */
+export type Tree = Pick<RowCtx, "project" | "computer">;
 
-function Row({ it, on }: { it: SbItem; on: boolean }) {
-  const w = rowWords(it);
-  // D1122: a row at work says its latest step, so its history is asked for once, as the board's card
-  // does; the words hold still for a moment before they change (D425).
-  const moving = !!it.task && !w.tone && ["working", "queued"].includes(attention(it.task));
+function Row({ it, on, tree, carrier }: { it: SbItem; on: boolean; /** The tree is the list itself (a phone): each row says its sentence. */ tree?: Tree; carrier?: string }) {
+  const w = rowWords(it, tree ? "phone" : "sidebar", { ...tree, headings: [carrier ?? "", it.part.startsWith("project:") ? lensName(it.part.slice(8)) : ""] });
+  // D1122: a phone's row at work says its latest step, so its history is asked for once, as the board's
+  // row does; the words hold still for a moment before they change (D425).
+  const moving = !!tree && w.sign === "working";
   useEffect(() => void (moving && ensureSteps(it.task!)), [it.id, moving, A.S.welcomed]);
   const held = useDwell(w.second);
   if (moving) w.second = held;
@@ -816,13 +737,13 @@ function Row({ it, on }: { it: SbItem; on: boolean }) {
       <SidebarRow
         id={key}
         href={href}
-        mark={<RowMark it={it} />}
+        mark={<ItemMark it={it} />}
         title={w.title}
         full={w.full}
         right={w.right}
-        who={it.task ? <PartnerMark persona={it.task.card?.persona} /> : undefined}
+        who={w.partner ? <PartnerMark persona={w.partner} /> : undefined}
         second={w.second}
-        where={it.part === "inprogress" && it.task && wayWhere(it.task) !== w.second ? wayWhere(it.task) : undefined}
+        where={w.fact}
         tone={w.tone}
         on={on}
         faded={faded}
@@ -870,15 +791,16 @@ function Filed({ g }: { g: TaskGroupView }) {
   );
 }
 
-function Part({ p, heads, raised, skip }: { p: SbPart; heads: boolean; raised: string; skip?: Set<string> }) {
+function Part({ p, heads, raised, skip, tree }: { p: SbPart; heads: boolean; raised: string; skip?: Set<string>; tree?: Tree }) {
   const folded = heads && foldedOf(p.key);
   const way = p.key === "inprogress";
   const shown = sbShown(p, SB.more.has(p.key), (r) => sbRowKey(r) === raised || (!!r.task && !!prTrouble(r.task)));
   // D1137: folded, a part still shows what is open on the right.
   const one = folded ? p.rows.find((r) => sbRowKey(r) === raised && !(r.task && skip?.has(r.task.id))) : undefined;
   const rows = skip ? shown.rows.filter((r) => !(r.task && skip.has(r.task.id))) : shown.rows;
-  // D1028 (2): who carries it is said only when more than one does.
-  const carriers = way && new Set(p.rows.map((r) => r.carrier)).size > 1;
+  // D1028 (2), D1152: what the person asked for stands under 进行中 itself, never under a second head; an
+  // Auto that carries work is named over its rows.
+  const carrierName = (id?: string) => (id ? (A.S.onHand?.keeps?.find((k) => k.id === id)?.title ?? "") : "");
   const naming = p.group && SB.rename === p.group.id;
   const d = SB.drag;
   const s = d?.on ? target(d) : undefined;
@@ -929,14 +851,14 @@ function Part({ p, heads, raised, skip }: { p: SbPart; heads: boolean; raised: s
             />
           </div>
         ))}
-      {one && <Row it={one} on />}
+      {one && <Row it={one} tree={tree} on />}
       {!folded && (
         <>
           {p.group && <Filed g={p.group} />}
           {rows.map((it, n) => (
             <Fragment key={sbRowKey(it)}>
-              {way && carriers && it.carrier !== rows[n - 1]?.carrier && <SidebarSub name={it.carrier ? (A.S.onHand?.keeps?.find((k) => k.id === it.carrier)?.title ?? "") : t("sidebar.way.you")} />}
-              <Row it={it} on={sbRowKey(it) === raised || (p.key === "pinned" && (!!it.group || !!it.proj) && lensOnFor(it))} />
+              {way && it.carrier !== rows[n - 1]?.carrier && carrierName(it.carrier) && <SidebarSub name={carrierName(it.carrier)} />}
+              <Row it={it} tree={tree} carrier={way ? carrierName(it.carrier) : ""} on={sbRowKey(it) === raised || (p.key === "pinned" && (!!it.group || !!it.proj) && lensOnFor(it))} />
             </Fragment>
           ))}
           {p.key === "pinned" && <FocusTip />}
@@ -950,12 +872,12 @@ function Part({ p, heads, raised, skip }: { p: SbPart; heads: boolean; raised: s
 
 /** Tasks that wait for the person as the sidebar's rows, after the first one's card (D1122): where the
  *  tree follows, a second and a third card pushed what is on its way off the first screen. */
-export function TaskRows({ tasks }: { tasks: Task[] }) {
+export function TaskRows({ tasks, tree }: { tasks: Task[]; tree: Tree }) {
   return (
     <div class="sb sb-tree sb-asks">
       <section class="sb-part" data-part="needs">
         {tasks.map((x) => (
-          <Row key={x.id} it={{ kind: "task", id: x.id, task: x, part: "needs", done: false, at: 0 }} on={A.route.name === "task" && A.route.id === x.id} />
+          <Row key={x.id} it={{ kind: "task", id: x.id, task: x, part: "needs", done: false, at: 0 }} tree={tree} on={A.route.name === "task" && A.route.id === x.id} />
         ))}
       </section>
     </div>
@@ -963,7 +885,7 @@ export function TaskRows({ tasks }: { tasks: Task[] }) {
 }
 
 /** The parts, as the sidebar and the phone's tree draw them. skip: what is said above already. */
-export function SidebarTree({ parts, skip }: { parts: SbPart[]; skip?: Set<string> }) {
+export function SidebarTree({ parts, skip, tree }: { parts: SbPart[]; skip?: Set<string>; tree?: Tree }) {
   partsNow = parts;
   const heads = sbHeads(parts);
   // A name just guessed for a group made by a drag or ⇧G opens in place once it arrives.
@@ -978,7 +900,7 @@ export function SidebarTree({ parts, skip }: { parts: SbPart[]; skip?: Set<strin
     <>
       {loose && <TodoField part={SB.todoAdd} />}
       {parts.map((p) => (
-        <Part key={p.key} p={p} heads={heads} raised={raised} skip={skip} />
+        <Part key={p.key} p={p} heads={heads} raised={raised} skip={skip} tree={tree} />
       ))}
       <OpenMenu parts={parts} />
     </>

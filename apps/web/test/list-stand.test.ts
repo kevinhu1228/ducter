@@ -86,17 +86,19 @@ describe("views on a one-project board", () => {
   });
 });
 
-describe("the row keeps a PR's other holders", () => {
-  test("zh and en, each its own fact, in the row's name too", async () => {
+describe("a PR's other holders are in the row's tooltip (D1152)", () => {
+  test("zh and en, each its own line, never in the title's cell", async () => {
     const { l, oh, tasks } = await board();
     const t0 = tasks.find((x) => x.id === "t0")!;
     expect(oh.holderFacts(t0).filter(Boolean)).toEqual(["作者：haswell 上的 Codex"]);
     const { A } = await board("en");
     expect(oh.holderFacts(A.S.tasks.get("t0")!).filter(Boolean)).toEqual(["By Codex on haswell"]);
-    expect(l.listGrid(390).compact).toBe(true);
-    // Never joined: the holders are spans of their own after the title.
-    expect(listSrc).toContain('class="c-holder"');
-    expect(listSrc).not.toMatch(/holders\.join\(" · "\)/);
+    const { rowSays, rowTip } = await import("../src/row-says.ts");
+    const s = rowSays(A.S.tasks.get("t0")!, { room: "list" });
+    expect(rowTip(s).split("\n")).toContain("By Codex on haswell");
+    expect([s.title, s.sentence, ...s.facts.map((f) => f.words)].join("\n")).not.toContain("By Codex");
+    expect(l.listShape(tasks, 390).line).toBe(false);
+    expect(listSrc).not.toContain("holderFacts");
   });
 });
 
@@ -180,7 +182,7 @@ const browser = chrome();
 if (!browser) {
   test.skip("the phone's bar fits 320 and 390 (no Chrome here)", () => {});
 } else {
-  test("the phone's bar fits 320 and 390, every action 44 tall; a holder's row stays 40 at 1000 and 1180", () => {
+  test("the phone's bar fits 320 and 390, every action 44 tall; the row stays 40 at 1000 and 1180", () => {
     const cases: [number, string][] = [
       [320, bar("zh")],
       [320, bar("en")],
@@ -196,7 +198,7 @@ if (!browser) {
 {
   const bad = [];
   const vw = document.documentElement.clientWidth;
-  for (const el of document.querySelectorAll(".sel-bar, .sel-bar .btn, .lrow, .c-holder, .c-title-t")) {
+  for (const el of document.querySelectorAll(".sel-bar, .sel-bar .btn, .lrow, .c-title .t, .c-step .tr-say")) {
     const r = el.getBoundingClientRect();
     if (r.right > vw + 0.5 || r.left < -0.5) bad.push(el.className + " runs " + r.left.toFixed(1) + ".." + r.right.toFixed(1) + " of " + vw);
   }
@@ -210,8 +212,8 @@ if (!browser) {
   if (b && b.getBoundingClientRect().height > 230) bad.push("the bar is " + b.getBoundingClientRect().height + " tall");
   for (const el of document.querySelectorAll(".lrow")) {
     if (Math.abs(el.getBoundingClientRect().height - 40) > 0.5) bad.push("row " + el.getBoundingClientRect().height);
-    const hd = el.querySelector(".c-holder");
-    if (hd && hd.getBoundingClientRect().width < 60) bad.push("the holder is hidden: " + hd.getBoundingClientRect().width);
+    const t = el.querySelector(".c-title .t");
+    if (t && t.getBoundingClientRect().width < 180) bad.push("the title is squeezed: " + t.getBoundingClientRect().width);
   }
   document.getElementById("result").textContent = JSON.stringify({ bad });
 }
