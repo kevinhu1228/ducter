@@ -62,13 +62,15 @@ func TestWhereMetaOnlyWhatDiffers(t *testing.T) {
 	if app.oh.usual != "hel" {
 		t.Fatalf("usual %q, want hel", app.oh.usual)
 	}
-	if got := app.whereMeta(app.S.Task("a")); len(got) != 1 || got[0] != "hawdb" {
+	says := func(id string) []string { return app.rowSays(app.S.Task(id), app.rowCtxHere()).factWords() }
+	if got := says("a"); len(got) != 1 || got[0] != "hawdb" {
 		t.Errorf("a task on the usual computer says %v, want only its project", got)
 	}
-	if got := app.whereMeta(app.S.Task("c")); len(got) != 2 || got[1] != "MacBook" {
-		t.Errorf("a task elsewhere says %v, want its project and MacBook", got)
+	// D1152: one place, not two: elsewhere's computer is in the tooltip under the project.
+	if got, left := says("c"), app.rowSays(app.S.Task("c"), app.rowCtxHere()).left; len(got) != 1 || got[0] != "ducter" || len(left) != 1 || left[0] != "MacBook" {
+		t.Errorf("a task elsewhere says %v and leaves %v", got, left)
 	}
-	if got := app.whereMeta(app.S.Task("d")); len(got) != 0 {
+	if got := says("d"); len(got) != 0 {
 		t.Errorf("a task of no folder says %v, want nothing", got)
 	}
 }

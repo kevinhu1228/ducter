@@ -9,10 +9,9 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// helperIndent is how far a helper's work is set in under its head: the
-// mark's width and the gap after it, so the rows' marks stand under the
-// head's words (D507).
-const helperIndent = float32(46)
+// helperIndent is how far a helper's work is set in under its head: each task's mark stands under the
+// helper's name (the head's own grid, one column in).
+const helperIndent = float32(markCol + rowGap)
 
 // helperWaits is how many of a helper's pieces of work wait for the person:
 // a question, a failure, or a task that stopped (D507).
@@ -50,20 +49,12 @@ func (a *App) helperSheet(c *ui.Context, h protocol.HelperWork) {
 	}
 	ui.Column(c.Key("helper:"+h.ID)).Width(w).Radius(16).Background(t.Surface).Clip().
 		Shadow(0, 2, 0, 0, ledge).Shadow(0, 6, 14, -10, t.Ink.Alpha(0.16)).Children(func() {
-		prev, prevIn, prevActs, prevNeeds := a.oh.rowFirst, a.oh.inHelper, a.oh.actsCol, a.oh.needsSheet
+		prev, prevHead, prevNeeds := a.oh.rowFirst, a.oh.heading, a.oh.needsSheet
 		a.oh.needsSheet = you > 0 // D529: its rows' hover warms within the sheet's ledge
 		defer func() { a.oh.needsSheet = prevNeeds }()
 		a.helperHead(c, h, you, w)
-		a.oh.inHelper = true
-		// D508: a PR ready to merge offers its merge: the sheet keeps the column for it.
-		a.oh.actsCol = false
-		for _, x := range h.Items {
-			if x.At == "ready" {
-				a.oh.actsCol = true
-			}
-		}
-		defer func() { a.oh.actsCol = prevActs }()
-		defer func() { a.oh.rowFirst, a.oh.inHelper = prev, prevIn }()
+		a.oh.heading = h.Name
+		defer func() { a.oh.rowFirst, a.oh.heading = prev, prevHead }()
 		for _, x := range h.Items {
 			task := a.S.Task(x.TaskID)
 			if task == nil {
@@ -94,7 +85,7 @@ func (a *App) helperHead(c *ui.Context, h protocol.HelperWork, you int, w float3
 	case len(h.Items) > 0:
 		glance = a.L.T("peers.helper.open", len(h.Items))
 	}
-	row := ui.Row(c.Key("head")).Width(w).Gap(14).Padding(padY, 12, padY, 16).MinHeight(64).AlignItems(ui.Center).
+	row := ui.Row(c.Key("head")).Width(w).Gap(rowGap).Padding(padY, rowPad).AlignItems(ui.Start).
 		Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(h.Name).Focusable().Tooltip(a.L.T("helper.see", h.Name))
 	ground := groundNeutral()
 	if a.oh.needsSheet {
@@ -102,17 +93,13 @@ func (a *App) helperHead(c *ui.Context, h protocol.HelperWork, you int, w float3
 	}
 	a.rowHover(c, row, ground, false) // D529
 	row.Children(func() {
-		size := float32(32)
-		if a.compact() {
-			size = 28
-		}
 		r, _ := utf8.DecodeRuneInString(h.Name)
-		ui.Row(c.Key("mark")).Size(size, size).Radius(size / 2).Shrink(0).Background(t.SurfaceSunken).
+		ui.Row(c.Key("mark")).Size(markCol, markCol).Radius(markCol/2).Margin((t.MD*1.4-markCol)/2, 0, 0, 0).Shrink(0).Background(t.SurfaceSunken).
 			Justify(ui.Center).AlignItems(ui.Center).AccessHidden(true).Children(func() {
 			uiText(c, strings.ToUpper(string(r))).FontSize(t.XS).FontWeight(800).TextColor(t.InkSoft).LineHeight(1)
 		})
 		ui.Column(c.Key("tx")).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			uiText(c.Key("name"), h.Name).FontSize(t.MD).FontWeight(700).TextColor(t.Ink).MaxLines(2)
+			uiText(c.Key("name"), h.Name).FontSize(t.MD).FontWeight(600).LineHeight(1.4).TextColor(t.Ink).MaxLines(2)
 			ui.Row(c.Key("glance")).Gap(t.S3).Wrap().Children(func() {
 				uiText(c.Key("g"), glance).FontSize(t.SM).LineHeight(1.45).TextColor(ink)
 				if you > 0 && len(h.Items) > you {
@@ -130,7 +117,7 @@ func (a *App) helperHead(c *ui.Context, h protocol.HelperWork, you int, w float3
 		}
 		ui.Column(c.Key("when")).Width(whenW).AlignItems(ui.End).Shrink(0).Children(func() {
 			if h.Week > 0 {
-				uiText(c.Key("week"), a.L.T("peers.helper.week", h.Week)).FontSize(t.SM).TextColor(t.InkMuted).SingleLine()
+				uiText(c.Key("week"), a.L.T("peers.helper.week", h.Week)).FontSize(t.XS).TextColor(t.InkMuted).SingleLine()
 			}
 		})
 	})

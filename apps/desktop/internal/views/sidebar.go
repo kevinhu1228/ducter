@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
@@ -956,29 +955,19 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 	ink = t.InkMuted
 	switch {
 	case it.task != nil:
-		x := it.task
-		title = keepWords(autospace(shortTitle(x.Title())))
-		right = a.sbTime(x)
-		if a.waitsForYou(x) {
-			s := a.storyOf(x)
-			second, ink = s.words, t.NeedsYou.Ink
-			if s.said && x.Card != nil && x.Card.LastReport != nil {
-				// D966: never 它说: the report's own first line, until its gist comes (e)
-				second = strings.SplitN(strings.TrimSpace(x.Card.LastReport.Summary), "\n", 2)[0]
-			}
-			if s.tone == "failed" {
-				ink = t.Failed.Ink
-			}
-		} else if a.onTheWay(x) {
-			var bad bool
-			if second, bad = a.wayWords(x); bad {
-				ink = t.Failed.Ink
-			}
+		s := a.rowSays(it.task, rowCtx{room: roomSidebar, partner: a.shownPartnerID()})
+		title, right, second = keepWords(autospace(shortTitle(s.title))), s.time, s.sentence
+		if s.tone == "needs" {
+			ink = t.NeedsYou.Ink
+		} else if s.tone == "failed" {
+			ink = t.Failed.Ink
 		}
 	case it.keep != nil:
 		k := it.keep
 		title = k.Title
-		right = a.keepBeat(k) // 下一轮 12:51, 已暂停, 已结束: a quiet time on the right
+		if k.Life != "on" || k.Running || keepAwayRun(k) != nil {
+			right = a.keepBeat(k) // 已暂停, 已结束; between rounds it only waits, and says no time (D1152)
+		}
 		// D988 (amends D966 (5) for an Auto): a round at work says where it stands on
 		// the right (正在做, 在等, 这一轮没响应: the computer's name is the card's) and what it is
 		// doing now on its second line.
@@ -1014,31 +1003,6 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 	return
 }
 
-// sbTime is a task row's right-hand words: how long at it, or when it changed.
-func (a *App) sbTime(x *store.Task) string {
-	att := x.Attention()
-	if att == protocol.Working || att == protocol.Queued {
-		return a.rowTime(x)
-	}
-	if bw := a.S.BridgeWaitFor(x.ID); bw != nil && att == protocol.Blocked {
-		who := bw.To
-		if who == "" {
-			who = bw.Agent
-		}
-		if who != "" {
-			return a.L.T("onhand.wait.agent", who)
-		}
-	}
-	if x.Card == nil {
-		return ""
-	}
-	at := store.ParseTime(x.Card.UpdatedAt)
-	if !at.IsZero() && i18n.Day(a.L.Lang, at, a.Now()) == i18n.Day(a.L.Lang, a.Now(), a.Now()) {
-		return i18n.Clock(at)
-	}
-	return a.agoLong(x.Card.UpdatedAt)
-}
-
 // sidebarRow is one row (D966; one of the shared controls, D161): its mark on the
 // ground, one line of title, the right-hand words; a second line only for
 // what asks or why it stopped. It opens what it names (D542), drags to
@@ -1047,9 +1011,6 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 	t := a.T
 	key := it.rowKey()
 	title, right, second, ink := a.sbRowWords(it)
-	if it.task != nil {
-		a.noteStatus(it.task.ID, a.rowMarkOf(it.task)) // a result seen arriving stays new until opened
-	}
 	opened := a.oh.sb.raised == key
 	if it.todo != nil && a.oh.sb.todoEdit == it.todo.ID {
 		td := it.todo
@@ -1108,7 +1069,7 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 			ui.Row(c.Key("l1")).Gap(t.S2).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				ti := uiText(c.Key("t"), title).FontSize(t.SM).FontWeight(500).LineHeight(1.45).TextColor(t.Ink).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				if it.task != nil {
-					ti.Tooltip(longTitleTip(it.task.Title()))
+					ti.Tooltip(a.rowSays(it.task, rowCtx{room: roomSidebar, partner: a.shownPartnerID()}).tip())
 				} else {
 					ti.Tooltip(title)
 				}
@@ -1151,16 +1112,7 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 							ui.Box(c.Key("peb")).Size(8, 8).Shrink(0).AccessHidden(true).Draw(drawPebble(t.Working.Dot, beat, a.aliveResting(c)))
 						}
 					}
-					l2 := uiText(c.Key("l2"), keepWords(autospace(second))).FontSize(t.XS).LineHeight(1.4).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(second)
-					// D1122: outside its project's part a row says its project, while its words leave it room.
-					if where := a.wayWhere(it); where != "" && where != second {
-						sw, _ := c.MeasureText(0, ui.Span{Text: second, Size: t.XS})
-						ww, _ := c.MeasureText(0, ui.Span{Text: where, Size: t.XS})
-						if sw+ww+t.S2+2 <= a.sideW(a.barW())-2*t.S2-(t.S2+2+20+t.S2+2)-t.S3 {
-							l2.Grow(1)
-							uiText(c.Key("p"), where).FontSize(t.XS).LineHeight(1.4).TextColor(t.InkMuted).SingleLine().Shrink(0)
-						}
-					}
+					uiText(c.Key("l2"), keepWords(autospace(second))).FontSize(t.XS).LineHeight(1.4).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(second)
 				})
 			}
 		})
@@ -1369,43 +1321,7 @@ func (a *App) sbMark(c *ui.Context, it sbItem) {
 		mark().Draw(drawPastGlyph("build", t.InkSoft))
 		return
 	}
-	box := mark()
-	x := it.task
-	att := x.Attention()
-	_, _, mending := mendingOf(x)
-	switch {
-	case mending:
-		box.Draw(drawPebble(t.Working.Dot, time.Time{}, false))
-	case att == protocol.NeedsYou || (a.waitsForYou(x) && att != protocol.Failed):
-		box.Draw(drawGroupMark("needs", t.NeedsYou.Dot, t.Surface))
-	case att == protocol.Failed:
-		box.Draw(drawGroupMark("failed", t.Failed.Dot, t.Surface))
-	case att == protocol.Working || att == protocol.Queued:
-		last := lastStepAt(x)
-		if ts := turnStart(x); ts.After(last) {
-			last = ts
-		}
-		still := (!last.IsZero() && a.Now().Sub(last) >= quietStep) || a.aliveResting(c)
-		dot := t.Working.Dot
-		if t.Dark {
-			dot = t.Working.Ink // on the dark ground with no tile, the brighter ink
-		}
-		box.Draw(drawPebble(dot, a.beatOf(x), still))
-	// D1122: a PR in trouble that nothing is working on is red at a glance, never a calm ring.
-	case a.onTheWay(x) && a.prTrouble(x) != "":
-		box.Draw(drawGroupMark("failed", t.Failed.Dot, t.Surface))
-	case att == protocol.Blocked || prStandsAt(x) != "":
-		_, frac := a.waitNext(a.S.WaiterFor(x.ID))
-		box.Draw(drawRing(t.Waiting.Ink.Alpha(0.5), t.Waiting.Ink, frac))
-	case att == protocol.Done || att == protocol.DoneClaimed:
-		col := t.Done.Dot
-		if !a.newResult(x) && !stillGoing(x) {
-			col = t.InkMuted.Alpha(0.7)
-		}
-		box.Draw(drawGroupMark("done", col, t.Surface))
-	default:
-		box.Draw(drawGroupMark("waiting", t.InkMuted, t.Surface))
-	}
+	a.rowMark(c, a.signOf(it.task), it.task)
 }
 
 // drawSidebarGlyph is the bar's 任务栏: On hand's mark at the size of the bar's glyphs.

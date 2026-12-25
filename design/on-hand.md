@@ -424,6 +424,16 @@ empty circle in the List, "20:19" at the left and "back at 20:34" on the right.
 - **The bar.** New task and an update stand the same distance apart as any two controls. An update under way is a
   quiet fact in the bar (its glyph and word, no raised key), raised only when the person can press it to do something.
 
+**As built on the Mac** (`views/rowsays.go`, one function for the overview, the list, the sidebar and Focus):
+- Waiting wears one mark, a small clock. Its time is **back at 20:49** when a return is known, else none: when it last changed is not when it is back.
+- A task whose round is done and is still going (D1099) wears a ring with its centre lit, never the tick.
+- Where the sentence is already the PR's own state (who it waits for, what failed), the chip is the number alone; else it says the state too.
+- With nothing better to say than the mark does, a row at work has no sentence, only its facts.
+- What a stopped task said last is its sentence, as it is, with no quotation marks.
+- What the person can do stands on the sentence's line, the one to press last, ending on the times' edge; the time stays on the title's line, clear of it.
+- Another partner's face stands at the title's end, so every title starts on one edge.
+- The list is in the order of the marks: needs you, failed, stopped, at work, still going, waiting, between rounds, done.
+
 ### The row (D467, D471)
 
 Every task on the board is one row of its section's sheet, the sheet's full width, at least 60 high

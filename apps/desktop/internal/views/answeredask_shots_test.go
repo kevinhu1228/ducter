@@ -132,8 +132,8 @@ func TestAnsweredAskCardAndCount(t *testing.T) {
 			want  string
 			not   string
 		}{
-			{aaBefore, before.L.T("onhand.say.needs.one"), before.L.T("onhand.way.none", 1)},
-			{aaAfter, after.L.T("onhand.way.none", 1), after.L.T("onhand.say.needs.one")},
+			{aaBefore, before.L.T("onhand.say.needs.one"), before.L.T("onhand.way.none")},
+			{aaAfter, after.L.T("onhand.way.none"), after.L.T("onhand.say.needs.one")},
 		} {
 			a := aaApp(t, lang, c.stage)
 			a.Route = RouteOnHand

@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 )
@@ -216,58 +214,4 @@ func mendingOf(task *store.Task) (how, name string, ok bool) {
 		return how, m.Mending.Name, true
 	}
 	return
-}
-
-// stopMark draws a card's state mark (D467): the same glyphs as a group's
-// parts, on a sunk round; never the agent's brand, never a face.
-func (a *App) stateMark(c *ui.Context, task *store.Task, stopped bool) {
-	t := a.T
-	att := task.Attention()
-	size := float32(32)
-	if a.compact() {
-		size = 28
-	}
-	box := ui.Box(c.Key("mark")).Size(size, size).Radius(size / 2).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).AccessHidden(true)
-	_, _, mending := mendingOf(task)
-	switch {
-	case mending:
-		box.Background(t.Working.Surface).Children(func() {
-			ui.Box(c.Key("peb")).Size(12, 12).Draw(drawPebble(t.Working.Dot, time.Time{}, false))
-		})
-	case a.oh.roundsRow && !stopped && att != protocol.NeedsYou && att != protocol.Failed && att != protocol.Working && att != protocol.Queued:
-		// D498: a task in rounds between rounds: the drawn repeat (Ongoing's own).
-		box.Background(t.SurfaceSunken).Children(func() {
-			ui.Box(c.Key("rep")).Size(18, 18).Draw(drawPastGlyph("repeat", t.InkSoft))
-		})
-	case stopped || att == protocol.NeedsYou || prStandsAt(task) == "needs":
-		box.Background(t.NeedsYou.Surface).Draw(drawGroupMark("needs", t.NeedsYou.Dot, t.Surface))
-	case prStandsAt(task) == "waiting":
-		// D508: it waits on its PR (CI, a reviewer, its next turn): the waiting ring, at rest.
-		box.Background(t.SurfaceSunken).Children(func() {
-			ui.Box(c.Key("ring")).Size(16, 16).Draw(drawRing(t.Waiting.Ink.Alpha(0.5), t.Waiting.Ink, 0))
-		})
-	case att == protocol.Failed:
-		box.Background(t.Failed.Surface).Draw(drawGroupMark("failed", t.Failed.Dot, t.Surface))
-	case att == protocol.Working || att == protocol.Queued:
-		// D498 (research/216): a pebble that beats once when a step lands and
-		// rests between; dimmed once no step has come for a while.
-		last := lastStepAt(task)
-		if ts := turnStart(task); ts.After(last) {
-			last = ts
-		}
-		still := (!last.IsZero() && a.Now().Sub(last) >= quietStep) || a.aliveResting(c)
-		beat := a.beatOf(task)
-		box.Background(t.Working.Surface).Children(func() {
-			ui.Box(c.Key("peb")).Size(24, 24).Draw(drawPebble(t.Working.Dot, beat, still))
-		})
-	case att == protocol.Blocked:
-		_, frac := a.waitNext(a.S.WaiterFor(task.ID))
-		box.Background(t.SurfaceSunken).Children(func() {
-			ui.Box(c.Key("ring")).Size(16, 16).Draw(drawRing(t.Waiting.Ink.Alpha(0.5), t.Waiting.Ink, frac))
-		})
-	case a.rowMarkOf(task) == stNew || stillGoing(task):
-		box.Background(t.Done.Surface).Draw(drawGroupMark("done", t.Done.Dot, t.Surface))
-	default:
-		box.Background(t.SurfaceSunken).Draw(drawGroupMark("done", t.InkMuted.Alpha(0.45), t.Surface))
-	}
 }

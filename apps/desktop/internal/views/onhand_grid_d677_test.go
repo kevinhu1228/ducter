@@ -142,15 +142,15 @@ func TestD677OverviewOneRowGrid(t *testing.T) {
 			if !ok || !ok2 || !ok3 {
 				t.Fatalf("%s %d: card %v, buttons %v %v in %v", lang, w, ok, ok2, ok3, tt.Texts())
 			}
-			// The title's first line: the card's top, its 12 padding and half a line (15 × 1.4).
-			first := card.Y + 12 + 15*1.4/2
-			if d := see.Y + see.H/2 - first; d > 2 || d < -2 {
-				t.Errorf("%s %d: the action stands %.1f off its title's first line (card %v, button %v)", lang, w, d, card, see)
+			// D1152: the title's line is the title's and the time's; the actions stand under it, clear
+			// of the time, and the one to press ends on the times' edge.
+			under := card.Y + 12 + 15*1.4
+			if see.Y < under || again.Y < under || see.Y != again.Y {
+				t.Errorf("%s %d: the actions %v %v are not under the title's line (%.1f)", lang, w, see, again, under)
 			}
-			// The actions end on the card's right edge (inside its 12 padding, after the room its ⋯
-			// comes into on hover, D529: 36 and a 4 gap), never mid-card.
-			if d := card.X + card.W - 12 - 40 - (again.X + again.W); d > 2 || d < -2 {
-				t.Errorf("%s %d: the actions end %.1f short of the card's edge (card %v, last %v)", lang, w, d, card, again)
+			last := max(see.X+see.W, again.X+again.W)
+			if d := card.X + card.W - rowPad - last; d > 1 || d < -1 {
+				t.Errorf("%s %d: the actions end %.1f short of the times' edge (card %v, last %v)", lang, w, d, card, last)
 			}
 		}
 	}

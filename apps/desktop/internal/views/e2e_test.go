@@ -260,7 +260,7 @@ func TestEnglishRenders(t *testing.T) {
 		t.Fatalf("texts %q", h.tt.Texts())
 	}
 	h.click("Tasks")
-	for _, want := range []string{"Needs you", "Working", "Waiting", "Done today"} {
+	for _, want := range []string{"Needs you", "In progress", "Waiting", "Done today"} {
 		if !hasText(h.tt, want) {
 			t.Errorf("On hand lacks %q", want)
 		}

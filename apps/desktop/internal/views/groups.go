@@ -434,7 +434,7 @@ func (a *App) groupCard(c *ui.Context, bg boardGroup) {
 					case k == "failed" || k == "dropped":
 						uiText(c, a.L.T(map[bool]string{true: "state.failed", false: "state.dropped"}[k == "failed"])).FontSize(t.XS).FontWeight(600).TextColor(t.Failed.Ink).SingleLine()
 					case task != nil:
-						a.beat(c, task, task.Attention(), false) // D467: its mark draws the sign
+						uiText(c.Key("when"), a.rowWhen(task, a.signOf(task))).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine() // D1152: the row's one time
 					}
 				})
 				// D467: a part at work says what it is on now, as a task's card does.
@@ -497,27 +497,4 @@ func heldIndex(held []groupRow, key string) int {
 		}
 	}
 	return -1
-}
-
-// groupStateMark is a group's mark at its head (D467), the one a task's card
-// has: by the section it stands in.
-func (a *App) groupStateMark(c *ui.Context, bg boardGroup) {
-	t := a.T
-	size := float32(32)
-	if a.compact() {
-		size = 28
-	}
-	box := ui.Box(c.Key("gmark")).Size(size, size).Radius(size / 2).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).AccessHidden(true)
-	switch bg.lane {
-	case 0:
-		box.Background(t.NeedsYou.Surface).Draw(drawGroupMark("needs", t.NeedsYou.Dot, t.Surface))
-	case 1:
-		box.Background(t.Working.Surface).Children(func() {
-			ui.Box(c.Key("peb")).Size(12, 12).Draw(drawPebble(t.Working.Dot, time.Time{}, a.aliveResting(c)))
-		})
-	case 2:
-		box.Background(t.SurfaceSunken).Draw(drawGroupMark("waiting", t.Waiting.Ink, t.Surface))
-	default:
-		box.Background(t.SurfaceSunken).Draw(drawGroupMark("done", t.InkMuted.Alpha(0.45), t.Surface))
-	}
 }

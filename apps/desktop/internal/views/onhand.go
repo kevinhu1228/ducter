@@ -53,7 +53,7 @@ func (a *App) onHand(c *ui.Context) {
 		lens = "" // D1099: Find looks through every task; the lens is back when Find is empty
 	}
 	a.oh.lens, a.oh.showProj = lens, lensOn(groups) && lens == ""
-	a.oh.usual = usualComputer(b)
+	a.oh.usual, a.oh.usualProj = usualComputer(b), usualProject(b)
 	w := a.winW
 	if w <= 0 {
 		w = 1280
@@ -67,7 +67,7 @@ func (a *App) onHand(c *ui.Context) {
 	// group's or a project's head narrows the board, as the lens did.
 	// D1026: an opened Auto's page keeps the same sidebar (its row raised): the person's one
 	// sidebar never trades places with another list.
-	column := sidebarOn(w) && !a.oh.sb.hidden
+	column := a.sidebarStands()
 	sideW := a.sideW(w)
 	// D1026: too narrow for it beside the board, the sidebar the person showed is a sheet over it.
 	a.sidebarSheet(c, w, !sidebarOn(w) && a.oh.sb.shown)
@@ -131,7 +131,7 @@ func (a *App) onHand(c *ui.Context) {
 						a.oh.listW = min(float32(listMax), avail)
 					}
 					ui.Row(c.Key("board-row")).Gap(t.S6).Justify(ui.Center).AlignItems(ui.Start).Children(func() {
-						ui.Column(c.Key("list")).Gap(t.S6).Width(a.oh.listW).Shrink(1).MinWidth(0).Children(func() {
+						ui.Column(c.Key("list")).Gap(t.S5).Width(a.oh.listW).Shrink(1).MinWidth(0).Children(func() {
 							if !column && lensOn(groups) {
 								a.lensTabs(c, groups, lens)
 							}
@@ -211,7 +211,7 @@ func (a *App) lensRoutines(c *ui.Context, g *lensGroup) {
 	if len(g.routines) == 0 && len(g.tasks) > 0 {
 		return
 	}
-	a.listSection(c, "routines", a.L.T("lane.routines"), len(g.routines), func() {
+	a.listSection(c, "routines", a.L.T("lane.routines"), func() {
 		// D270: flat on the ground, as the task rows are.
 		ui.Column(c.Key("rows")).Gap(t.S1 - 2).Children(func() {
 			for i := range g.routines {
