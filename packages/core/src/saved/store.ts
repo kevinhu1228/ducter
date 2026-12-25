@@ -49,6 +49,8 @@ interface SignIn {
 /** D1156: 1Password's service account, and what its vaults last said. The token is kept as a card number is. */
 export interface KeptOnePassword {
   token: string;
+  /** Where the `op` the person connected with is: another one is run only after they say so. */
+  op?: string;
   vaults: string[];
   noSite: number;
   lookedAt: string;
@@ -206,6 +208,8 @@ export interface SavedStore {
   /** D1156: keep a token that answered, with the vaults' sign-ins as pointers (new ones added, gone ones dropped, OKs kept). */
   keepOnePassword(o: Omit<KeptOnePassword, "problem"> & { found: { vault: string; item: string; title: string; username: string; sites: string[] }[] }): void;
   onePasswordProblem(p: OnePasswordProblem | undefined): void;
+  /** D1156: the person said to run the `op` at this path. */
+  onePasswordOp(path: string): void;
   /** D1156: forget the token and every pointer. */
   dropOnePassword(): void;
   /** D1156: where a sign-in is in 1Password; undefined for one kept here. */
@@ -218,7 +222,8 @@ export interface SavedStore {
   /** One value to type into one field. */
   secret(handle: string, part?: string): string;
   okOn(handle: string, site: string): boolean;
-  allow(handle: string, site: string): void;
+  /** A sign-in is allowed by its own id too: true only when the handle still names that one, and it is still for that site. */
+  allow(handle: string, site: string, id?: string): boolean;
   paidOn(handle: string, site: string): boolean;
   record(use: Omit<SavedUse, "at"> & { at?: string }): void;
   /** Every saved value long enough to scrub from what a model reads (D191: belt and braces). */
@@ -495,6 +500,12 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       else delete v.onepassword!.problem;
       save(v);
     },
+    onePasswordOp(path) {
+      const v = structuredClone(load());
+      if (!v.onepassword) return;
+      v.onepassword.op = path;
+      save(v);
+    },
     dropOnePassword() {
       const v = structuredClone(load());
       delete v.onepassword;
@@ -655,18 +666,27 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       if (r.kind === "signin") return r.item.okSites.includes(s);
       return false; // a card: every payment asks
     },
-    allow(handle, site) {
+    allow(handle, site, id) {
       const v = structuredClone(load());
       const s = siteOf(site);
-      if (!s) return;
+      if (!s) return false;
       const add = (list: string[]) => (list.includes(s) ? list : [...list, s]);
       if (handle.startsWith("me.")) {
         const d = v.details[handle.slice(3) as DetailKey];
-        if (d) d.okSites = add(d.okSites);
+        if (!d) return false;
+        d.okSites = add(d.okSites);
+      } else if (handle.startsWith("signin:")) {
+        // D1156: a handle is given to another sign-in once its own is gone. The OK was for one of them.
+        const x = v.signins.find((y) => y.handle === handle && y.id === id);
+        if (!x || !(x.op?.sites ?? [x.site]).some((y) => onSite(s, y))) return false;
+        x.okSites = add(x.okSites);
+      } else {
+        const x = v.cards.find((y) => y.handle === handle);
+        if (!x) return false;
+        x.paidSites = add(x.paidSites);
       }
-      for (const x of v.signins) if (x.handle === handle) x.okSites = add(x.okSites);
-      for (const x of v.cards) if (x.handle === handle) x.paidSites = add(x.paidSites);
       save(v);
+      return true;
     },
     paidOn(handle, site) {
       const r = store.resolve(handle);

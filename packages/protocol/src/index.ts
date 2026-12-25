@@ -2670,7 +2670,9 @@ export type ClientFrame =
   // D1156: 从 1Password 用 / Use from 1Password: connect carries the service account's token (once, like
   // saved_put's secret); look reads the list again; remove forgets the token and every pointer.
   | { t: "saved_onepassword"; do: "connect"; token: string }
+  // use: run the `op` at this path from now on (view.foundOp, which the person was shown).
   | { t: "saved_onepassword"; do: "look" | "remove" }
+  | { t: "saved_onepassword"; do: "use"; path: string }
   // D539: Ducter 存着的密钥 / Keys Ducter keeps on one computer (names only): answered with kept_keys.
   | { t: "kept_keys"; device: string }
   | { t: "kept_key_remove"; device: string; env: string };

@@ -347,8 +347,8 @@ export interface CoreOptions {
   /** D233: how long ask_for_key waits in the call for the person (tests); default per harness. */
   keyWaitMs?: number;
   /** D1156: a fake of 1Password's `op` command, and its limits (tests). */
-  op?: import("./saved/onepassword.ts").Op;
-  opLimits?: { readMs?: number; listMs?: number; lookWaitMs?: number };
+  op?: import("./saved/op.ts").Op;
+  opLimits?: { readMs?: number; listMs?: number; allMs?: number; lookWaitMs?: number };
   /** D599: how often a one-time-code sign-in's status command runs (tests). */
   deviceCheckMs?: number;
   /**
@@ -1919,7 +1919,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   connections.recoverWords?.();
 
   // D191: 密码和银行卡 / Passwords & cards (D336; Autofill in code): saved sign-ins, cards and details, filled by reference in Ducter's browser.
-  const autofill = createAutofill({ dataDir, persona: persona.id, mcp, log, tasks: tasks as never, ...(opts.platform ? { platform: opts.platform } : {}), ...(opts.op ? { op: opts.op } : {}), ...(opts.opLimits ? { opLimits: opts.opLimits } : {}) });
+  const autofill = createAutofill({ dataDir, persona: persona.id, mcp, log, tasks: tasks as never, decisions, version: DUCTER_VERSION, avoid: () => [dataDir, ...projects.list().flatMap((p) => (p.place.kind === "repo" ? [p.place.repoPath] : p.place.kind === "folder" ? [p.place.path] : []))], ...(opts.platform ? { platform: opts.platform } : {}), ...(opts.op ? { op: opts.op } : {}), ...(opts.opLimits ? { opLimits: opts.opLimits } : {}) });
   autofillRef = autofill;
   // D233: 密钥 / Keys a task asks the person for. No key value ever enters the Log: every event's
   // body is scrubbed of them on the way in (a command that printed one shows dots everywhere).

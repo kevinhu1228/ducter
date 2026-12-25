@@ -409,6 +409,7 @@ export function createWsHandler(deps: WsDeps) {
   // D242: and with every media ref signed afresh: a client gets keys that open for about a day,
   // whatever key the Log kept.
   const fresh = <T>(v: T): T => (core.media?.fresh ? core.media.fresh(v) : v);
+  const opConnects = new WeakMap<object, number>(); // D1156: which of a client's own connects to 1Password is its latest
   /** D1095: one On hand's parts, made once for every window it goes to. */
   const parts = new WeakMap<OnHand, OnHandParts>();
   const partsOf = (o: OnHand) => {
@@ -1437,7 +1438,17 @@ export function createWsHandler(deps: WsDeps) {
             if (!token) return no("op_token_missing", "paste the service account's token");
             // 1Password's own format for one (its docs): the prefix, then one unbroken word.
             if (!/^ops_[A-Za-z0-9+/_=.-]{20,8192}$/.test(token)) return no("op_token_shape", "that isn't a service account token: it starts with ops_");
-            await af.onePassword.connect(token);
+            const mine = (opConnects.get(ws) ?? 0) + 1;
+            opConnects.set(ws, mine);
+            try {
+              await af.onePassword.connect(token);
+            } catch (err) {
+              // This client sent another token meanwhile: that one's answer is the one it waits for.
+              if (opConnects.get(ws) !== mine) return;
+              throw err;
+            }
+          } else if (f.do === "use") {
+            await af.onePassword.use(String(f.path ?? ""));
           } else if (f.do === "look") {
             await af.onePassword.look();
           } else if (f.do === "remove") af.onePassword.remove();

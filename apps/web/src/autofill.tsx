@@ -112,6 +112,7 @@ const ERR_FIELD: Record<SavedErrorCode, string> = {
   op_token: "op",
   op_not_installed: "op",
   op_old: "op",
+  op_moved_op: "op",
   op_unreachable: "op",
   op_slow: "op",
   op_limit: "op",

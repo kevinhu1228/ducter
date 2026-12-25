@@ -24,6 +24,7 @@ import { FOCUS_FUNCTION, locateFunction, narrow, PAY_FACTS, VALUE_FUNCTION } fro
 import { openPage, stale, type Page, type ReadResult } from "./page.ts";
 import type { BrowserNotes } from "./notes.ts";
 import { siteOf } from "./sites.ts";
+import { siteOf as savedSite } from "@ducter/protocol/src/saved.ts";
 import { words, type LangTag } from "@ducter/protocol/src/lang.ts";
 
 const READ_CHARS = 16_000;
@@ -356,7 +357,7 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
   const refusePay = async (taskId: string, p: Page) => {
     const url = String((await p.eval("location.href").catch(() => "")) ?? "");
     const site = hostOf(url) ?? "";
-    if (site && d.mayPay?.(taskId, site)) return;
+    if (site && d.mayPay?.(taskId, savedSite(url))) return;
     throw new Error(PAY_REFUSED);
   };
 
@@ -577,7 +578,7 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
   /** D151: the sign-in card (or the person's own step on the page) where the task is. */
   const askHere = async (taskId: string, url: string, site: string, why: string, step = "") => {
     // D1156: a sign-in that should have come from 1Password says why it didn't.
-    const onePassword = step ? undefined : await d.signInWhy?.(taskId, site).catch(() => undefined);
+    const onePassword = step ? undefined : await d.signInWhy?.(taskId, savedSite(url)).catch(() => undefined);
     const card = d.tasks.get(taskId);
     const q: Question = step
       ? { id: "step", text: `Your step on ${site}: ${step}`, blocking: true, default: "Done", reversible: false, signIn: { site, url, step } }

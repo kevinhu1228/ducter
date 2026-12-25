@@ -5,9 +5,10 @@ import type { SavedFrame } from "@ducter/protocol/src/saved.ts";
 import type { CoreMcpHub, Ctx } from "../mcp.ts";
 import type { BrowserHost } from "../browser/host.ts";
 import { openSaved, SavedError, scrub, type SavedStore } from "./store.ts";
-import { hostSeam, registerFillTools, savedListText, type Fill, type FillSeam } from "./fill.ts";
+import { hostSeam, registerFillTools, savedListText, type Fill, type FillDecisions, type FillSeam } from "./fill.ts";
 import type { Keys } from "./keys.ts";
-import { createOnePassword, type OnePassword, type Op } from "./onepassword.ts";
+import { createOnePassword, type OnePassword } from "./onepassword.ts";
+import type { Op } from "./op.ts";
 
 export interface Autofill {
   store: SavedStore;
@@ -26,7 +27,7 @@ export interface Autofill {
 }
 
 /** Handles as a brief names them. */
-export const HANDLE_IN_TEXT = /(?<![\w.:-])((?:signin|card):[a-z0-9][a-z0-9.\-]*(?:#\d+)?|me\.[a-z_]+)/g;
+export const HANDLE_IN_TEXT = /(?<![\w.:-])((?:signin|card):[a-z0-9][a-z0-9.\-]*(?::\d+)?(?:#\d+)?|me\.[a-z_]+)/g;
 
 export interface AutofillOptions {
   dataDir: string;
@@ -38,12 +39,17 @@ export interface AutofillOptions {
   platform?: string;
   /** D1156: a test's fake `op`, and its limits. */
   op?: Op;
-  opLimits?: { readMs?: number; listMs?: number; lookWaitMs?: number };
+  opLimits?: { readMs?: number; listMs?: number; allMs?: number; lookWaitMs?: number };
+  /** D1156: folders tasks work in (an `op` there is never run), and this Ducter's version for the report. */
+  avoid?: () => string[];
+  version?: string;
+  /** The cards now open, for one that a fill made needless, and one answered after a restart. */
+  decisions?: FillDecisions;
 }
 
 export function createAutofill(o: AutofillOptions): Autofill & { attachBrowser(host: BrowserHost, seam?: FillSeam): void } {
   const store = o.store ?? openSaved({ dataDir: o.dataDir, persona: o.persona, ...(o.platform ? { platform: o.platform } : {}) });
-  const onePassword = createOnePassword({ store, ...(o.op ? { op: o.op } : {}), ...(o.platform ? { platform: o.platform } : {}), ...o.opLimits });
+  const onePassword = createOnePassword({ store, ...(o.op ? { op: o.op } : {}), ...(o.avoid ? { avoid: o.avoid } : {}), ...(o.version ? { version: o.version } : {}), ...(o.platform ? { platform: o.platform } : {}), ...o.opLimits });
   let list: string[] | undefined;
   store.onChange(() => (list = undefined));
   const any = () => {
@@ -108,7 +114,7 @@ export function createAutofill(o: AutofillOptions): Autofill & { attachBrowser(h
     },
     attachBrowser(host, seam) {
       browserHost = host;
-      api.fill = registerFillTools({ mcp: o.mcp, saved: store, log: o.log, seam: seam ?? hostSeam(host), tasks: o.tasks, hasBrowser, onePassword });
+      api.fill = registerFillTools({ mcp: o.mcp, saved: store, log: o.log, seam: seam ?? hostSeam(host), tasks: o.tasks, hasBrowser, onePassword, ...(o.decisions ? { decisions: o.decisions } : {}) });
     },
     stop() {
       api.fill?.stop();
