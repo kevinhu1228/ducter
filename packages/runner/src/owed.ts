@@ -2,12 +2,14 @@
 // yet, as the Log says them. Words are on the Log before anything is tried with them (`owed`); each
 // thing that happens to them later is one raw line naming their seq:
 //   carried  the session took them (`unread`: into a turn already running, not seen by the agent yet;
-//            `since`: a turn end up to there in its journal is from before)
+//            `opens`: as a turn of their own; `since`: a turn end up to there in its journal is from before)
 //   read     the agent's own echo of words sent into a turn (`heard` beside it: a rarer key to find it by)
 //   settled  the turn they opened showed something (its echo, output, its end), or every turn since is over
 //   handedBack  its session ended, or its turn was stopped, before it read them
 //   unsent   no session could be opened, so the agent never saw them (until the next one opens, `open`)
-//   waits    the person stopped it: what is accepted now goes with the next words, never by itself
+//   waits    the person's Stop holds them: they go with the next words, never by themselves
+//   goOn     it holds them no longer: those next words came, or the Stop couldn't be made
+//   line     their order, where it isn't the Log's
 //   letGo    they won't be sent: their sender heard the error, or the task is over
 // So the queue is never kept anywhere else: it is what the Log says after a restart.
 import type { Bodies, Delivery, LogEvent, MediaRef } from "@ducter/protocol";
@@ -46,6 +48,10 @@ export interface Owed {
   reasked?: boolean;
   /** How often it came back: a new asking has a new id. */
   tries?: number;
+  /** The person's Stop holds it (runner holdForStop): said with the next words, never by itself. */
+  waits?: boolean;
+  /** Said into a running turn with no answer in time: its session's next turn, unless its echo or that answer comes. */
+  late?: boolean;
   /** Its refusal by a session at work was said. */
   told?: boolean;
   /** What its sender hears. */
@@ -64,18 +70,17 @@ export const inLineOrder = (a: Owed, b: Owed): number => (a.at ?? a.seq) - (b.at
 export const wordsOf = (batch: readonly Owed[]): string => batch.map((o) => (o.maybe && o.text.trim() ? slashKeepsFirst(o.text, MAYBE_HAD) : o.text)).filter((s) => s.trim()).join("\n\n");
 
 /** The keys of the lines above: what a home that starts looks for (runner RECOVERY_KEYS). */
-export const OWED_KEYS = ["owed", "carried", "handedBack", "unsent", "open", "letGo", "settled", "heard", "waits"] as const;
+export const OWED_KEYS = ["owed", "carried", "handedBack", "unsent", "open", "letGo", "settled", "heard", "waits", "goOn", "line"] as const;
 
 /** One task's accepted words from its Log lines (those with an OWED_KEYS key), oldest first. */
-export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: Owed[]; waits: boolean } {
-  let waits = false;
+export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: Owed[] } {
   const owed = new Map<number, Owed>();
   const unread = new Map<number, Owed>();
   const all = new Map<number, Owed>();
   for (const e of events) {
     if (e.kind !== "task_event") continue;
     const b = e.body as Bodies["task_event"];
-    const raw = b.raw as { owed?: unknown; whole?: string; delivered?: string; answer?: boolean; carried?: unknown; unread?: unknown; since?: unknown; handedBack?: unknown; unsent?: unknown; open?: unknown; letGo?: unknown; read?: unknown; settled?: unknown; waits?: unknown } | undefined;
+    const raw = b.raw as { owed?: unknown; whole?: string; delivered?: string; answer?: boolean; carried?: unknown; unread?: unknown; since?: unknown; handedBack?: unknown; unsent?: unknown; open?: unknown; letGo?: unknown; read?: unknown; settled?: unknown; waits?: unknown; goOn?: unknown; line?: unknown; opens?: unknown } | undefined;
     if (!raw || typeof raw !== "object") continue;
     if (b.role === "user" && raw.owed === true) {
       const o: Owed = {
@@ -84,27 +89,27 @@ export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: O
         ...(raw.delivered === "queue" ? { queue: true } : {}), ...(raw.answer ? { answer: true } : {}),
       };
       all.set(e.seq, o), owed.set(e.seq, o);
-      waits = false;
       continue;
     }
     // `carried` is also D1146's note of a record that came along, never a list.
     const seqs = (v: unknown) => (Array.isArray(v) ? (v as number[]) : []);
     // A list is in the line's order.
-    const list = [...seqs(raw.carried), ...seqs(raw.handedBack)].map((s) => all.get(s)).filter((o) => !!o);
+    const list = [...seqs(raw.carried), ...seqs(raw.handedBack), ...seqs(raw.line)].map((s) => all.get(s)).filter((o) => !!o);
     for (let i = list.length - 2; i >= 0; i--) if (inLineOrder(list[i]!, list[i + 1]!) > 0) list[i]!.at = (list[i + 1]!.at ?? list[i + 1]!.seq) - 0.5;
     for (const s of seqs(raw.carried)) {
       const o = all.get(s);
       owed.delete(s), unread.delete(s);
-      if (o && typeof raw.unread === "string") (o.inputId = raw.unread), (o.since = typeof raw.since === "number" ? raw.since : undefined), unread.set(s, o);
+      if (o && typeof raw.unread === "string") (o.inputId = raw.unread), (o.opens = raw.opens === true || undefined), (o.since = typeof raw.since === "number" ? raw.since : undefined), unread.set(s, o);
     }
-    for (const s of seqs(raw.handedBack)) if (all.has(s)) unread.delete(s), owed.set(s, Object.assign(all.get(s)!, { had: true }));
+    for (const s of seqs(raw.handedBack)) if (all.has(s)) unread.delete(s), owed.set(s, Object.assign(all.get(s)!, { had: true, opens: undefined }));
     for (const s of seqs(raw.unsent)) if (all.has(s)) all.get(s)!.maybe = false;
     if (raw.open) for (const o of owed.values()) o.maybe = true;
     // `settled` is also D633's note of a merged pull request, never a list.
     for (const s of [...seqs(raw.read), ...seqs(raw.settled)]) owed.delete(s), unread.delete(s);
-    if (raw.waits === true) waits = true;
+    for (const s of seqs(raw.waits)) if (all.has(s)) all.get(s)!.waits = true;
+    for (const s of seqs(raw.goOn)) if (all.has(s)) all.get(s)!.waits = undefined;
     for (const s of seqs(raw.letGo)) owed.delete(s), unread.delete(s);
   }
   const inOrder = (m: Map<number, Owed>) => [...m.values()].sort(inLineOrder);
-  return { owed: inOrder(owed), unread: inOrder(unread), waits };
+  return { owed: inOrder(owed), unread: inOrder(unread) };
 }

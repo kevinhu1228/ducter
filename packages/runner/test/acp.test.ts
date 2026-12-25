@@ -113,6 +113,16 @@ describe("ACP negotiation", () => {
 });
 
 describe("ACP turns", () => {
+  for (const [mode, outcome] of [["both", "completed"], ["v1-only", "completed"], ["v1-refusal", "failed"], ["v1-error", "failed"]] as const)
+    test(`a turn's end says how it ended, as every other agent's does (${mode}: ${outcome})`, async () => {
+      const s = await start(mode);
+      await s.send("hello");
+      const got = await untilTurnEnd(s);
+      expect(got.events.at(-1)).toMatchObject({ turnEnd: true, raw: { kind: "turn_ended", outcome, ...(mode === "v1-error" ? { reason: expect.stringContaining("no credit left") } : {}) } });
+      expect(s.busy()).toBe(false);
+      await s.close();
+    });
+
   test("session/cancel stops a running turn", async () => {
     const s = await start("slow");
     const it = itOf(s);
@@ -126,7 +136,7 @@ describe("ACP turns", () => {
       seen.push(r.value);
       if (r.value.turnEnd) break;
     }
-    expect(seen.some((e) => e.turnEnd)).toBe(true);
+    expect(seen.find((e) => e.turnEnd)?.raw).toMatchObject({ kind: "turn_ended", outcome: "aborted" });
     expect(s.busy()).toBe(false);
     await s.close();
   });

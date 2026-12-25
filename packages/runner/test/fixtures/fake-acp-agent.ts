@@ -7,6 +7,8 @@
 //   v2-only     answers protocolVersion 2, whatever was asked
 //   silent      reads initialize and never answers
 //   permission  v2, and asks session/request_permission before its first answer
+//   v1-refusal  v1, refuses every prompt
+//   v1-error    v1, answers every prompt with an error
 //   slow        v2, streams a chunk, then waits for session/cancel
 //   resume      v2, advertises session.resume; records which lifecycle call came
 //   noresume    v2, advertises no session.resume
@@ -148,7 +150,7 @@ for (;;) {
     if (m.method === "initialize") {
       if (mode === "silent") continue;
       const asked = m.params?.protocolVersion;
-      version = mode === "v1-only" || mode === "commands" || mode === "v1-resume" ? 1 : mode === "v2-only" ? 2 : asked === 2 ? 2 : 1;
+      version = mode === "v1-only" || mode === "v1-refusal" || mode === "v1-error" || mode === "commands" || mode === "v1-resume" ? 1 : mode === "v2-only" ? 2 : asked === 2 ? 2 : 1;
       const info = { name: "fake-acp", version: "0.1.0" };
       result(
         m.id,
@@ -179,6 +181,14 @@ for (;;) {
           },
         });
       if (mode === "resume") notify("session/update", { sessionId, update: version === 2 ? { sessionUpdate: "state_update", state: "idle" } : { sessionUpdate: "session_info_update" } });
+      continue;
+    }
+    if (m.method === "session/prompt" && mode === "v1-refusal") {
+      result(m.id!, { stopReason: "refusal" });
+      continue;
+    }
+    if (m.method === "session/prompt" && mode === "v1-error") {
+      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: m.id, error: { code: -32000, message: "no credit left" } })}\n`);
       continue;
     }
     if (m.method === "session/prompt") {

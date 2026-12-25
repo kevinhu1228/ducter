@@ -439,10 +439,12 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
     return { role: "assistant", ...(Object.keys(usage).length ? { usage } : {}), turnEnd };
   };
 
-  const doneTurn = (stopReason?: unknown) => {
+  // D1155: how it ended is said in the words every other agent's turn end uses (normalize.ts): cancelled is
+  // aborted, a refusal or an error to the prompt is failed, anything else ended by itself.
+  const doneTurn = (stopReason?: unknown, error?: string) => {
     turnActive = false;
-    const usage = usageEvent(true);
-    push(usage ?? ({ role: "assistant", turnEnd: true, ...(isStop(stopReason) ? { raw: { kind: "turn_ended", stopReason } } : {}) } as HarnessEvent));
+    const outcome = error !== undefined || stopReason === "refusal" ? "failed" : stopReason === "cancelled" ? "aborted" : "completed";
+    push({ ...usageEvent(true)!, raw: { kind: "turn_ended", outcome, ...(isStop(stopReason) ? { stopReason } : {}), ...(error !== undefined ? { reason: error.slice(0, 800) } : {}) } });
     void drain();
   };
 
@@ -453,8 +455,8 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
       try {
         await conn.request("session/prompt", params, ACP_PROMPT_ACK_TIMEOUT_MS);
       } catch (err) {
-        turnActive = false;
         push({ role: "system", text: `acp: ${(err as Error).message}` });
+        doneTurn(undefined, (err as Error).message);
       }
     } else {
       // v1: the response is the turn's end; the send is accepted the moment it is written.
@@ -464,9 +466,8 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
           doneTurn(isObj(res) ? res.stopReason : undefined);
         },
         (err) => {
-          turnActive = false;
           push({ role: "system", text: `acp: ${(err as Error).message}` });
-          void drain();
+          doneTurn(undefined, (err as Error).message);
         },
       );
     }
