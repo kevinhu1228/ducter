@@ -196,9 +196,17 @@ A `line: [seqs]` says their order where it isn't the Log's.
   be deep in one long command): they are its next turn, unless their echo or the late answer comes first.
   The next send asks them again before its own words, which is how a session that is gone is noticed.
 - **Words a working session refuses** are one line; the task goes on working. Kept ones are its next turn.
-- **While it starts for the first time,** words Ducter carries are on the Log at once. The person's wait at
-  the door to be told where they went (what they hold is theirs to change, D325); a home that restarts then has
-  not answered, and their app sends them again. Cancelled there: on record as not delivered.
+- **While it starts,** all words are on the Log at once, the person's own too. An app doesn't send them again
+  after an orderly restart: the home that stops answers "Ducter is stopping", and the web and the Mac show
+  that message as failed. The person's are then its next words, not held ones they can still change (D325).
+  Only their commands (`/model`, `/effort`, `/compact`) wait unlogged and are refused by a home that stops.
+  Cancelled there: on record as not delivered.
+- **A session that ends in the middle of a turn** (`midTurn`: it said it was in one, and no end of that turn
+  came) is cut off, whatever its exit code says, or if it says nothing: resumed once by itself, and ending so
+  again before it finishes a turn is `failed`. Not one Ducter closed (idle parking, a Stop, a move, a
+  shutdown), nor one that ended between turns.
+- **Cancelled while its computer is away:** its session there is closed when that computer connects again
+  (D778: it names the sessions it holds, and one no task listens for is nobody's).
 - **Computer away:** they wait with it (D293's grace, then 等 {computer} / Waiting for {computer}).
 - **Stopping, starting, asking about its folder:** they wait until that is over.
 - **Moving to another agent, account or computer** (`moving`, over the whole move): what is on its way ends

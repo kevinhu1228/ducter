@@ -122,13 +122,31 @@ for (const [attention, code] of [["working", 143], ["queued", 137]] as const) {
   });
 }
 
+// D1155: a turn with no end is one cut off, whatever its process says of how it went.
 for (const code of [0, undefined]) {
-  test(`exit code ${code} leaves a working task parked`, async () => {
-    const { open, liveTurn, tasks } = setup();
+  test(`exit code ${code} in the middle of a turn is resumed once; again, it fails; after its turn's end it only parks`, async () => {
+    const { open, liveTurn, sessions, tasks } = setup();
     const taskId = await open();
     (await liveTurn(taskId)).exit(code);
+    await waitFor(() => sessions[1]?.sent.length, "resumed turn");
+    expect(sessions[1]!.sent[0]).toContain("Your process ended in the middle of the work");
+    expect(tasks.get(taskId)?.attention).toBe("working");
+    sessions[1]!.exit(code);
+    await waitFor(() => tasks.get(taskId)?.attention === "failed", "failed");
+    expect(sessions).toHaveLength(2);
+  });
+
+  test(`exit code ${code} between turns only parks the task`, async () => {
+    const { open, sessions, tasks } = setup();
+    const taskId = await open();
+    sessions[0]!.endTurn("aborted");
     await tick();
-    expect(tasks.get(taskId)).toMatchObject({ attention: "working", residency: "parked" });
+    const was = tasks.get(taskId)!.attention;
+    sessions[0]!.exit(code);
+    await waitFor(() => tasks.get(taskId)?.residency === "parked", "parked");
+    await tick();
+    expect(tasks.get(taskId)?.attention).toBe(was);
+    expect(sessions).toHaveLength(1);
   });
 }
 
