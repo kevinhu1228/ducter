@@ -16,6 +16,23 @@ const frame = (updateAll: unknown) =>
   }) as any;
 
 describe("Update all (D224)", () => {
+  test("#880: outdated batches name the new release and expired waits in both languages", async () => {
+    const { A } = await import("../src/app.ts");
+    const { planTitle, stateWords, versions } = await import("../src/updateall.tsx");
+    const stale = item({ kind: "agent", state: "skipped", reason: "stale" });
+    const updated = item({ state: "done", from: "0.1.264", to: "0.1.264" });
+    const plan = { id: "old", by: "user" as const, startedAt: "", supersededBy: "0.1.264", items: [updated, stale] };
+    A.L = strings("zh");
+    expect(planTitle(plan)).toBe("又有新版本 0.1.264 了，这次没更完");
+    expect(stateWords(stale)).toBe("等太久了，未更新");
+    expect(versions(updated)).toBe("0.1.264");
+    expect(stateWords(updated)).toBe("已更新到 0.1.264");
+    A.L = strings("en");
+    expect(planTitle(plan)).toBe("0.1.264 is out now; this update did not finish");
+    expect(stateWords(stale)).toBe("Waited too long; not updated");
+    expect(planTitle({ ...plan, finishedAt: "x" })).toBe("1 updated, 1 didn't");
+  });
+
   test("each step reads in words: queued, waiting for tasks, the single update's own step, done, why it didn't", async () => {
     const { A } = await import("../src/app.ts");
     const { stateWords, whyWords, itemName, planTitle } = await import("../src/updateall.tsx");

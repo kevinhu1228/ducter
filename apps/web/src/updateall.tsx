@@ -73,6 +73,7 @@ export function stateWords(i: UpdateAllItem): string {
     case "failed":
       return i.rolledBack ? t("upall.state.rolledback", i.from) : t("upall.state.failed");
     case "skipped":
+      if (i.reason === "stale") return t("upall.state.stale");
       return i.reason === "home" ? t("upall.state.home", i.detail ?? "") : i.reason === "offline" ? t("upall.state.offline") : t("upall.state.stopped");
   }
 }
@@ -88,7 +89,7 @@ export function whyWords(i: UpdateAllItem): string {
 }
 
 /** From → to; D329: Mem may not name its newer version, then only the version it is on. */
-export const versions = (i: Pick<UpdateAllItem, "from" | "to">) => (i.to ? t("upall.versions", i.from, i.to) : i.from);
+export const versions = (i: Pick<UpdateAllItem, "from" | "to">) => (i.to && i.to !== i.from ? t("upall.versions", i.from, i.to) : i.from);
 
 /**
  * The offer's rows on the card: the first few, and D329: the home's Nowledge Mem always (it comes last
@@ -110,11 +111,13 @@ export function orderWords(items: UpdateAllItem[], home: string, computers: numb
 
 /** The card's title for a plan. */
 export function planTitle(p: UpdateAllPlan): string {
+  if (!p.finishedAt && p.supersededBy) return t("upall.superseded", p.supersededBy);
   if (!p.finishedAt) return t(p.items.length === 1 ? "upall.running.one" : "upall.running");
   const done = p.items.filter((i) => i.state === "done").length;
   const failed = p.items.filter((i) => i.state === "failed").length;
+  const stale = p.items.filter((i) => i.state === "skipped" && i.reason === "stale").length;
   if (p.stopped) return t("upall.done.stopped", done);
-  return failed ? t("upall.done.some", done, failed) : t("upall.done.all");
+  return failed + stale ? t("upall.done.some", done, failed + stale) : t("upall.done.all");
 }
 
 /**
@@ -271,7 +274,9 @@ export function UpdateAllCard() {
     );
   }
   const over = !!p.finishedAt;
-  const failed = p.items.some((i) => i.state === "failed");
+  const superseded = !!p.supersededBy;
+  const dismissible = over || superseded;
+  const canStart = superseded ? v.offer.length > 0 : over && p.items.some((i) => i.state === "failed");
   return (
     <section class={`ua${over ? " over" : ""}`} aria-label={planTitle(p)} aria-live="polite">
       <div class="ua-head">
@@ -282,12 +287,12 @@ export function UpdateAllCard() {
           <Row key={i.key} i={i} words marker={marker} onWait={() => tick((n) => n + 1)} />
         ))}
       </div>
-      {!over && foot && <div class="ua-note quiet">{foot}</div>}
+      {!dismissible && foot && <div class="ua-note quiet">{foot}</div>}
       <div class="ua-act">
-        {!over && p.items.some((i) => i.state === "queued" || i.state === "waiting") && <Btn kind="text" size="sm" label={t("upall.stop")} onClick={() => A.stopUpdateAll()} />}
+        {!dismissible && p.items.some((i) => i.state === "queued" || i.state === "waiting") && <Btn kind="text" size="sm" label={t("upall.stop")} onClick={() => A.stopUpdateAll()} />}
         {/* D314: the card's one decision is a small secondary clay button; with something to retry, that is 再试一次 and 完成 steps back to quiet text before it. */}
-        {over && <Btn kind={failed ? "text" : "secondary"} size="sm" label={t("upall.dismiss")} onClick={() => A.dismissUpdateAll()} />}
-        {over && failed && <Btn kind="secondary" size="sm" label={t("upall.retry")} onClick={() => A.startUpdateAll()} />}
+        {dismissible && <Btn kind={canStart ? "text" : "secondary"} size="sm" label={t("upall.dismiss")} onClick={() => A.dismissUpdateAll()} />}
+        {canStart && <Btn kind="secondary" size="sm" label={t(superseded ? "upall.start_latest" : "upall.retry")} onClick={() => A.startUpdateAll()} />}
       </div>
       {over && A.settings && !A.settings.autoUpdate && <Toggle label={t("upall.auto")} help={t("upall.auto.note")} checked={false} onChange={(on) => A.setSettings({ autoUpdate: on })} />}
     </section>
