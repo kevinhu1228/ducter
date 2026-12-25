@@ -16,7 +16,7 @@ const goesCard = `{"decisionId":"d_w","taskId":"t1","question":"把排好的日�
 "write":{"connection":"Gmail","action":"gmail.reply_to_thread","ask":"把排好的日程回给场地方吗？他们周五前要定灯光。","goes":{"facts":[{"label":"收件人","value":"venue@example.com"},{"label":"抄送","value":"sam@example.com"},{"label":"主题","value":"Re: 12 月 28 日的场地"}],"text":"你好，\n\n日程排好了，见附件。九点进场，十点开始，五点前收完。\n\n谢谢！"}}}`
 
 // D1134: a mail's card asks once and shows who it goes to and its exact words
-// apart from the question, in the conversation and in Tasks.
+// apart from the question in the conversation; in Tasks its row only opens it (D1154).
 func TestGoesOutBox(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, at := range []Route{RouteConversation, RouteOnHand} {
@@ -41,7 +41,14 @@ func TestGoesOutBox(t *testing.T) {
 			app.Route = at
 			todoFrames(tt, 8)
 			all := strings.Join(tt.Texts(), " | ")
-			for _, want := range []string{"他们周五前要定灯光", "venue@example.com", "sam@example.com", "九点进场"} {
+			wants := []string{"他们周五前要定灯光", "venue@example.com", "sam@example.com", "九点进场"}
+			if at == RouteOnHand {
+				wants = []string{"他们周五前要定灯光", "打开看看"}
+				if hasText(tt, "好，发给场地方") || hasText(tt, "发给场地方") {
+					t.Errorf("a mail's row sends it unread: %q", all)
+				}
+			}
+			for _, want := range wants {
 				if !strings.Contains(all, want) {
 					t.Errorf("route %v dark %v: missing %q", at, dark, want)
 				}

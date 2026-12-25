@@ -97,6 +97,8 @@ type onHandState struct {
 
 	// autosPaused (D1153): the Auto page's paused ones are unfolded.
 	autosPaused bool
+	// askOpen is the question of no task that stands whole on All tasks (openAsk).
+	askOpen string
 }
 
 // latestStep is the task's latest step or words: the newest one this Mac
@@ -633,24 +635,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 				a.helperSheet(c, h)
 			}
 			groupsIn(0)
-			for _, d := range pds {
-				a.partnerDecisionCard(c.Key("pd:"+d.DecisionID), d)
-			}
-			for _, x := range others {
-				a.otherAskRow(c, x)
-			}
-			for _, it := range looseNeeds {
-				a.needsItemCard(c, it)
-			}
-			var plain []*store.Task
-			for _, task := range needs {
-				if a.S.PendingDecision(task.ID) != nil {
-					a.needsCard(c.Key(task.ID), task)
-				} else {
-					plain = append(plain, task)
-				}
-			}
-			a.taskCards(c.Key("needs"), concat(plain, stopped, ready, failed))
+			a.needsRows(c.Key("needs"), pds, others, looseNeeds, concat(needs, stopped, ready, failed))
 		})
 	}
 	nWay := len(way)

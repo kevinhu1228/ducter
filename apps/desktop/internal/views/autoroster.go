@@ -172,16 +172,21 @@ func (a *App) autoFactWords(f *protocol.AutoFact, h *protocol.OngoingHealth) str
 
 // ---------- a row ----------
 
-// autoSigns are the row's marks in D1152's one set: between rounds it is a job that comes back;
-// paused, the same mark dimmed (nothing went wrong, so never a cross).
-var autoSigns = map[string]rowSign{"needs": signNeeds, "bad": signFailed, "work": signWorking, "on": signRounds, "paused": signRounds}
+// autoSigns are the row's marks in D1152's one set, for what is news. At rest an Auto wears its own
+// lantern, as in the sidebar; paused, the same one dimmed.
+var autoSigns = map[string]rowSign{"needs": signNeeds, "bad": signFailed, "work": signWorking}
 
 func (a *App) autoMark(c *ui.Context, e protocol.AutoEntry) {
-	box := ui.Box(c.Key("mk"))
-	if e.Row.Mark == "paused" {
-		box.Opacity(0.5)
+	sign, ok := autoSigns[e.Row.Mark]
+	if !ok {
+		box := ui.Box(c.Key("lantern")).Shrink(0)
+		if e.Row.Mark == "paused" {
+			box.Opacity(0.5)
+		}
+		box.Children(func() { a.keepMark(c, e.K.ID, e.K.Life, markCol) })
+		return
 	}
-	box.Children(func() { a.rowMark(c, autoSigns[e.Row.Mark], a.S.Task(keepRunTask(e.K))) })
+	a.rowMark(c, sign, a.S.Task(keepRunTask(e.K)))
 }
 
 // autoCanRun: a round can be started by hand (work handed over starts its own).

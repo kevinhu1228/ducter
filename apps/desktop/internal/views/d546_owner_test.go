@@ -182,7 +182,7 @@ func TestD546NoShownPartnerInOwnedRenderers(t *testing.T) {
 	}
 	allowed := map[string]string{
 		"onhand.go:onHand":              "the empty board's own figure, and its line names the shown conversation to say it in",
-		"onhand.go:partnerDecisionCard": "the shown conversation's own question (another partner's are otherAskRow, with its own stone)",
+		"onhand.go:partnerDecisionCard": "the shown conversation's own question (another partner's is a row that names it, askrow.go)",
 		"onhandbrief.go:briefRow":       "On hand's own figure (the page's), its mood across the board or what a filter shows of it",
 		"did.go:didEmptyDay":            "Did for you's empty day: the page's own figure",
 	}

@@ -224,6 +224,14 @@ func TestStallAskThirdChoice(t *testing.T) {
 		tt.Frame()
 		tt.Advance(100 * time.Millisecond)
 	}
+	// Three choices don't fit a row (D1154): it opens the card that has them.
+	if err := tt.Click("打开看看，独立复审 #11230"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 4; i++ {
+		tt.Frame()
+		tt.Advance(100 * time.Millisecond)
+	}
 	for _, want := range []string{"独立复审 #11230", "结束", "再看 6 轮", "改结束条件"} {
 		if !hasText(tt, want) {
 			t.Errorf("the stall card lost %q: %q", want, tt.Texts())

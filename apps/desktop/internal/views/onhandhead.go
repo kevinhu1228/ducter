@@ -248,8 +248,11 @@ func (a *App) lookWords(stopped, failed int) string {
 // hairlines, every title on one edge and every time on another (D1152), what to do
 // ending on the times' edge under them. The sheet stands on the needs-you ledge when
 // what is on it stopped or didn't work out.
-func (a *App) taskCards(c *ui.Context, tasks []*store.Task) {
-	if len(tasks) == 0 {
+func (a *App) taskCards(c *ui.Context, tasks []*store.Task) { a.rowSheet(c, nil, tasks) }
+
+// rowSheet is that sheet, led by what waits for the person and belongs to no task.
+func (a *App) rowSheet(c *ui.Context, asks []looseAsk, tasks []*store.Task) {
+	if len(asks)+len(tasks) == 0 {
 		return
 	}
 	t := a.T
@@ -257,22 +260,32 @@ func (a *App) taskCards(c *ui.Context, tasks []*store.Task) {
 	if w <= 0 {
 		w = onHandMeasure
 	}
-	ledge := t.Line
+	ledge, key := t.Line, ""
+	if len(tasks) > 0 {
+		key = tasks[0].ID
+	}
+	if len(asks) > 0 {
+		ledge, key = t.NeedsYou.Ledge, asks[0].key
+	}
 	for _, x := range tasks {
 		if _, _, mending := mendingOf(x); mending {
 			continue // D473: at work, not the person's
 		}
-		if a.stoppedWait(x) || x.Attention() == protocol.Failed {
+		if a.stoppedWait(x) || x.Attention() == protocol.Failed || x.Attention() == protocol.NeedsYou {
 			ledge = t.NeedsYou.Ledge
 		}
 	}
 	prev := a.oh.needsSheet
 	a.oh.needsSheet = ledge == t.NeedsYou.Ledge
 	defer func() { a.oh.needsSheet = prev }()
-	ui.Column(c.Key("cards:"+tasks[0].ID)).Width(w).Radius(16).Background(t.Surface).Clip().
+	ui.Column(c.Key("cards:"+key)).Width(w).Radius(16).Background(t.Surface).Clip().
 		Shadow(0, 2, 0, 0, ledge).Shadow(0, 6, 14, -10, t.Ink.Alpha(0.16)).Children(func() {
-		for i, task := range tasks {
+		for i, x := range asks {
 			a.oh.rowFirst = i == 0
+			a.looseRow(c.Key(x.key), x, w)
+		}
+		for i, task := range tasks {
+			a.oh.rowFirst = i+len(asks) == 0
 			a.taskCard(c.Key(task.ID), task, w)
 		}
 	})
@@ -446,6 +459,9 @@ func (a *App) taskCard(c *ui.Context, task *store.Task, w float32) {
 				})
 				acts()
 			})
+			if att == protocol.NeedsYou {
+				a.askReply(c, a.S.PendingDecision(task.ID), task.Title(), &acted)
+			}
 		})
 	})
 	// D454: a right click on a finished card says the same as its ⋯.
@@ -488,6 +504,8 @@ func (a *App) rowDo(c *ui.Context, task *store.Task, mark rowSign, acted *bool) 
 	switch {
 	case mending:
 		return nil, nil // D473: Ducter is on it
+	case att == protocol.NeedsYou:
+		return a.askDo(c, a.S.PendingDecision(task.ID), task.Title(), acted, func() { a.OpenTask(task.ID) })
 	case stopped || att == protocol.Failed:
 		f := a.stuckFix(task)
 		for _, b := range f.buttons {

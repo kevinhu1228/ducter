@@ -821,17 +821,7 @@ func (a *App) looseCards(c *ui.Context, b store.Board) func() {
 	if len(pds)+len(others)+len(loose) == 0 {
 		return nil
 	}
-	return func() {
-		for _, d := range pds {
-			a.partnerDecisionCard(c.Key("pd:"+d.DecisionID), d)
-		}
-		for _, x := range others {
-			a.otherAskRow(c, x)
-		}
-		for _, it := range loose {
-			a.needsItemCard(c, it)
-		}
-	}
+	return func() { a.needsRows(c.Key("loose"), pds, others, loose, nil) }
 }
 
 // onHandProjects is All tasks by project (D1154), in the overview's cards: what needs the person and
@@ -884,10 +874,7 @@ func (a *App) onHandProjects(c *ui.Context, full, b store.Board) {
 		a.listSection(c, "proj:"+s.key, s.name, func() {
 			a.oh.heading = s.name // never said again on its rows (D1152)
 			defer func() { a.oh.heading = "" }()
-			for _, x := range asks {
-				a.oh.order = append(a.oh.order, x.ID)
-				a.needsCard(c.Key(x.ID), x)
-			}
+			open = append(asks, open...)
 			for _, x := range open {
 				a.oh.order = append(a.oh.order, x.ID)
 			}

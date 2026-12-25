@@ -30,7 +30,7 @@ func TestOnePlaceShots(t *testing.T) {
 		lang i18n.Lang
 		dark bool
 	}
-	for _, l := range []look{{1000, i18n.EN, false}, {1000, i18n.ZH, true}, {1150, i18n.ZH, false}, {1150, i18n.EN, true}, {1400, i18n.ZH, false}, {1400, i18n.EN, true}} {
+	for _, l := range []look{{1000, i18n.EN, false}, {1000, i18n.ZH, true}, {1000, i18n.ZH, false}, {1400, i18n.EN, false}, {1400, i18n.ZH, true}, {1150, i18n.ZH, false}, {1150, i18n.EN, true}, {1400, i18n.ZH, false}, {1400, i18n.EN, true}} {
 		paper := "light"
 		if l.dark {
 			paper = "dark"
@@ -63,6 +63,10 @@ func TestOnePlaceShots(t *testing.T) {
 		autos := autosHome(t, l.lang)
 		autos.Route = RouteOnHand
 		save("all-with-autos", stage(autos))
+		asks, _ := asksApp(t, l.lang)
+		save("asks", stage(asks))
+		asks.replyOpen["d_iter"] = true
+		save("asks-reply", stage(asks))
 		autos.OpenOngoing()
 		autos.oh.autosPaused = true
 		save("auto", stage(autos))

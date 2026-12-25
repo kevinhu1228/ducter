@@ -407,6 +407,11 @@ D1092's Focus and D1121's control until their turn; both read and write the same
 - *One needs-you set* (`waitsForYou`): the number in the sidebar and the sentence, the section in both arrangements and in Compact. A failure is in it only until it is
   looked at, and never where the home says who needs the person; then it stands with what ended, in its own mark.
 - *Autos have no cards here.* They are on the Auto page (`standing-work.md` §0); one that asks still stands under 待你处理. The Auto row is there with none, too.
+- *待你处理 has one shape, a row* (`askrow.go`), for a task's question, the partner's own, another partner's and an Auto's, in one sheet. Where the home recommends a Go
+  that can be undone and the card is nothing but its question, the row answers it: that choice in its own words (cut at a word; a whole sentence is no button) with
+  **回复… / Reply…** beside it, the field opening under the row. Every other ask (it sends, pays, fills, lets something in, shows files, has a third choice) has only
+  **打开看看 / Open**: read first. The card's fields decide, never its words; the home recommends no Go that deletes or reaches people. Compact's one-line rows have no buttons.
+  A question the conversation no longer draws opens whole where its row stood.
 - *A carried row* stays faint in its place while its name follows under the pointer; Esc puts it back and closes nothing.
 - *Keys:* ⌃1…⌃9 the first nine pinned things, ⌃Tab the tabs in a column, ⌘2 全部任务, ⌘1 the conversation. ⌘W on a task goes one step back; on 全部任务 it closes the window.
 - *After the update:* nothing moves and nothing is said. A kept 列表 is Compact; a kept 专注 opens once on the layout last in front, and ⌘2 is All tasks from then on.

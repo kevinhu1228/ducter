@@ -303,7 +303,8 @@ kept in the same object (`from.kind: "loop"`). Ordered by the next look, the fiv
 first and the Autos far below. Each card answered "when does it look, on which computer, with which agent" and never
 "what is it for, what did it bring me". Every one had the same clock.
 
-**On the Mac (D1154)** a row wears D1152's own marks (between rounds the two arrows, the same dimmed when paused), the lines between rows run the sheet's
+**On the Mac (D1154)** an Auto at rest wears its lantern, a paused one the same lantern dimmed; what needs the
+person, went wrong or is at work wears D1152's own mark. The lines between rows run the sheet's
 full width, and a time that is a return says so: **Back at 19:00**, **Back tomorrow 9:00** / **明天 9:00 回来**. The page stands beside 全部任务, so its
 crumb is 对话 / Auto and Back goes to the conversation. The web's rows don't say "back" yet.
 

@@ -117,8 +117,8 @@ func TestDraftedReplyInTheNote(t *testing.T) {
 	}
 }
 
-// On hand shows the same ask with the reply's first line and 看草稿, never 发出去:
-// a Go there carries no words and would not send. 看草稿 opens the conversation.
+// On hand shows the same ask as a row with 打开看看, never 发出去: a Go there carries no
+// words and would not send. 打开看看 opens the conversation, where the draft is.
 func TestDraftOnHandNeverSays(t *testing.T) {
 	app, sent := iaApp(t, i18n.ZH)
 	app.Status = client.Connected
@@ -127,8 +127,8 @@ func TestDraftOnHandNeverSays(t *testing.T) {
 	tt := ui.NewTesterWith(app.View, 1400, 1100, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
 	tt.Frame()
-	if !hasText(tt, "看草稿") {
-		t.Fatalf("On hand has no 看草稿: %q", tt.Texts())
+	if !hasText(tt, "打开看看") {
+		t.Fatalf("On hand has no 打开看看: %q", tt.Texts())
 	}
 	for _, s := range tt.Texts() {
 		if s == "好，发出去" || s == "发出去" {
@@ -136,15 +136,15 @@ func TestDraftOnHandNeverSays(t *testing.T) {
 		}
 	}
 	*sent = nil
-	if err := tt.Click("看草稿，CamLi 4 天前问你「大文件导入修好了没有」，又问了一次。"); err != nil {
+	if err := tt.Click("打开看看，Ducter"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if app.Route != RouteConversation {
-		t.Errorf("看草稿 stays on %v", app.Route)
+		t.Errorf("打开看看 stays on %v", app.Route)
 	}
 	if _, ok := lastSentFrame(*sent).(protocol.Decide); ok {
-		t.Errorf("看草稿 answered the ask: %#v", *sent)
+		t.Errorf("打开看看 answered the ask: %#v", *sent)
 	}
 }
 
