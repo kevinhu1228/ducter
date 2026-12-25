@@ -120,8 +120,8 @@ has worked on it when that changed (each body, D89). No task-to-task lineage: Du
 
 Considered and left out of this pass: a terminal (the transcript already shows every command
 and its output, D210; a server-owned terminal is a phase of its own, todo), the plan/todo (no
-harness reports one Ducter can show faithfully yet), comments on diff lines sent as context
-(todo).
+harness reports one Ducter can show faithfully yet). Lines of a change are quoted into the task's
+message since D1160 (`remarks.md`, "Lines of code").
 
 ## In the background, over the composer (D521)
 

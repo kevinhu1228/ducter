@@ -102,6 +102,42 @@ Next: <the next steps, in order>
 Waiting on: <people, CI, reviews>, if any
 ```
 
+## The other way: 在你的终端里接着做 / Continue in your terminal (D1161)
+
+**Who:** the heavy developer who wants the keyboard for ten minutes: their own terminal, their own
+keys, this very conversation. Before: they look for a session id and fear breaking the task. After:
+one line, and one button back. A consumer meets it only as a line in a ⋯ menu. Nothing to set up.
+
+One conversation has one writer. The home keeps who holds it (`<data>/in-terminal.json`), shown on
+the card as `terminal`:
+
+1. **Asked**, where the words go: what happens, and that a working task stops first.
+2. **closing:** Ducter stops a turn under way and closes its own session. No line is shown yet: it
+   would open a second writer.
+3. **yours:** the line, `cd <folder> && claude --resume <id>` or `codex resume <id>`, with the account
+   folder the task uses. Copy it, or in the Mac app on that Mac, Open Terminal, only by the person's
+   tap (a `.command` file that deletes itself, run in Terminal). Elsewhere the computer is named; no ssh,
+   since Ducter keeps no route to it.
+4. **returning:** after Take it back, until that program has closed. Claude Code keeps a record of
+   what is open, so this is exact, looked at every 5 seconds. Codex keeps none: its file quiet for two
+   minutes counts, or the person says **已经退出了 / It's closed**.
+5. **Back:** the turns written there join the transcript under **你在终端里接着做的 / You went on in your
+   terminal**, words held meanwhile are said in order, and the next turn resumes the same session.
+
+While it is lent every road to the session goes through one guard round the runner: words wait,
+another AI, account or computer is refused, the working copy is not tidied away. Cancelling the
+task frees it. `/clear` typed there starts another session, which is not picked up.
+
+**The runner's half is owed** (another change was in `runner.ts`):
+
+- `letGo(taskId): Promise<{ ok: boolean }>`: wait for `started`; no session → ok; a turn, a
+  background job or words still owed → not ok; else `park(t)`. The home already calls it when it is
+  there. Without it a quiet session is only let go when it parks by itself (15 minutes idle), so
+  **closing** can last that long; a task already at rest is handed over at once.
+- `startSession` must ask the home whether the task is lent and treat it like an unreachable
+  computer (its words wait). The guard covers every call from outside the runner, not a start the
+  runner makes by itself.
+
 ## Not here yet (todo)
 
 A real Claude Code resume of a large file (the 200 MB line is reasoned, not measured); Codex's and
