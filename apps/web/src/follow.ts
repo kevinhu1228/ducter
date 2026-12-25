@@ -1,6 +1,7 @@
 // D254: the conversation keeps its place like a messaging app (design/conversation.md "Keeping
 // your place", research/83). Pure rules, so they are tested without a browser; views.tsx wires
 // them to the scroller. The Mac app keeps the same rules in Go (apps/desktop/internal/views/follow.go).
+import { cleanLineQuotes, type LineQuote } from "@ducter/protocol";
 
 /** How close to the end still counts as at the end (a finger never lands on the exact pixel). */
 export const AT_END = 80;
@@ -244,6 +245,29 @@ export function keepTaskDrafts(m: Record<string, string>, s: Kv | undefined = kv
     const kept = Object.entries(m).filter(([, v]) => typeof v === "string" && v.trim()).slice(-50).map(([k, v]) => [k, v.slice(0, 20_000)]);
     if (kept.length) s?.setItem(TASK_DRAFTS, JSON.stringify(Object.fromEntries(kept)));
     else s?.removeItem(TASK_DRAFTS);
+  } catch {}
+}
+
+/** D1160: lines quoted into a task's composer; gone: they read differently in the file now. */
+export type LineDraft = LineQuote & { gone?: true };
+const LINE_QUOTES = "ducter.linequotes.v1";
+/** What was quoted for each task and not sent (at most 20 tasks), read with the protocol's own rules. */
+export function readLineQuotes(s: Kv | undefined = kv()): [string, LineDraft[]][] {
+  try {
+    const m = JSON.parse(s?.getItem(LINE_QUOTES) ?? "[]");
+    return (Array.isArray(m) ? m : []).flatMap((e): [string, LineDraft[]][] => {
+      const list = Array.isArray(e) && typeof e[0] === "string" ? cleanLineQuotes(e[1]) : [];
+      return list.length ? [[e[0], list]] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+export function keepLineQuotes(all: [string, LineDraft[]][], s: Kv | undefined = kv()) {
+  try {
+    const kept = all.filter(([, l]) => l.length).slice(-20);
+    if (kept.length) s?.setItem(LINE_QUOTES, JSON.stringify(kept));
+    else s?.removeItem(LINE_QUOTES);
   } catch {}
 }
 

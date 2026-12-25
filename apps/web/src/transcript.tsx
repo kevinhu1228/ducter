@@ -42,6 +42,7 @@ import { manyComputers, taskWhere } from "./where.ts";
 import { rangeOf, topsOf } from "./vlist.ts";
 import { Menu, MenuItem, MenuSep } from "./menu.tsx";
 import { benchable, toggleBench } from "./workbench.tsx";
+import { SentLines } from "./line-quotes.tsx";
 import { useCanFill, useFill } from "./wide.ts";
 import { GConfirm } from "./set-grid.tsx";
 import { prsCarried } from "@ducter/protocol/src/pr-state.ts";
@@ -1084,6 +1085,7 @@ function YouBubble({ task, b }: { task: Task; b: Extract<Block, { k: "you" }> })
         {b.media?.length ? <MediaBlock media={b.media} side="task" ctx={{ kind: "task", taskId: task.id }} /> : null}
         {/* D534: the person's words with their @ chips; what Ducter put after them for the agent is never shown. */}
         <YouWords text={b.text} />
+        <SentLines task={task} text={b.text} />
       </div>
       {r && (
         <div class={`rcpt ${r}`} role="status">
@@ -1374,6 +1376,7 @@ export function WhatItDid({ task, blocks, scroll }: { task: Task; blocks: Block[
         {sd.pics?.length ? <MediaBlock pics={sd.pics} side="task" ctx={{ kind: "task", taskId: task.id }} /> : null}
         {queued && <small class="qtag">{t("delivery.queued.tag")}</small>}
         {sd.text}
+        <SentLines task={task} quotes={sd.quotes ?? []} />
         {(receipt || (sd.failed && sd.retry)) && (
           <small>
             {receipt}

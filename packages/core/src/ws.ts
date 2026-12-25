@@ -48,6 +48,7 @@ import type { Partners } from "./partners.ts";
 import { actAs } from "./acting.ts";
 import { cleanRefs, liveRefs, refsFence, withRefs } from "@ducter/protocol/src/mentions.ts";
 import { cleanPoints, pagePointFence } from "@ducter/protocol/src/app-point.ts";
+import { cleanLineQuotes, lineQuotesFence, placeQuotes } from "@ducter/protocol/src/line-quote.ts";
 import { cleanQuotes } from "@ducter/protocol/src/quote.ts";
 import { onHandChange, onHandParts, type OnHandParts } from "@ducter/protocol/src/on-hand-change.ts";
 import { appIdeas } from "./app-ideas.ts";
@@ -380,7 +381,22 @@ export function channelPage(log: Pick<LogStore, "read">, stream: string, beforeS
 const HAND_REPLIES = new Map<string, ServerFrame>();
 const HAND_REPLIES_MAX = 100;
 
+/** D1160: how long a message waits for its quoted lines to be read again where the files are. */
+const LINE_PLACE_MS = 4_000;
+/** What comes in time, else undefined (the work goes on by itself). */
+const soon = async <T>(p: Promise<T>, ms: number): Promise<T | undefined> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((res) => (timer = setTimeout(() => res(undefined), ms)));
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+};
+
 export function createWsHandler(deps: WsDeps) {
+  /** A workbench read as its answer, or its error thrown. */
+  const wbAnswer = async (taskId: string, req: import("@ducter/protocol/src/workbench.ts").WbRequest) => {
+    const a = await deps.workbench?.handle(taskId, req);
+    if (!a?.ok) throw { error: a?.error ?? "unsupported" };
+    return a.answer;
+  };
   const { core, decisions } = deps;
   const noRunnerLine = () => wordsIn(NO_RUNNER, talkLang(deps.settings, core.log));
   /** D206: the refs for the ids a client sent (throws on one the home doesn't hold). */
@@ -1433,7 +1449,9 @@ export function createWsHandler(deps: WsDeps) {
         // fenced data after their words, the same rules as D704's app pins plus each page's url,
         // route and viewport. A send whose only content is pins is allowed (the notes carry the ask).
         const points = cleanPoints(f.points);
-        if (!f.text?.trim() && !media.length && !points.length) throw new Error("empty message");
+        // D1160: 引用 / Quote, lines of its files with a note each: chips alone are a message too.
+        const lineQuotes = cleanLineQuotes(f.quotes);
+        if (!f.text?.trim() && !media.length && !points.length && !lineQuotes.length) throw new Error("empty message");
         // Before answeredByMessage: a dropped task's question must not be answered by a message
         // the runner then refuses to deliver.
         if (target.attention === "dropped") throw new Error("That task was dropped. Undo the drop first.");
@@ -1457,8 +1475,15 @@ export function createWsHandler(deps: WsDeps) {
         // D534: what the words refer to with @, resolved (a task's report and changes), read by the task after the words.
         const wanted = liveRefs(f.text ?? "", cleanRefs(f.refs));
         const held = wanted.length && deps.mentions ? await deps.mentions.resolve(wanted, { forTask: f.taskId }).catch(() => []) : [];
-        const words = (withRefs(f.text ?? "", held) + (points.length ? `\n\n${pagePointFence(points)}` : "")).trim();
-        const delivering = r.send(f.taskId, words, mode, "user", f.clientId, media.length ? media : undefined).then((x) => x.delivered);
+        const said = (withRefs(f.text ?? "", held) + (points.length ? `\n\n${pagePointFence(points)}` : "")).trim();
+        const deliver = async () => {
+          // The files may have moved on since the person looked: each place is read again as it goes,
+          // never for long (a computer that doesn't answer leaves the numbers as the person saw them).
+          const places = lineQuotes.length ? await soon(placeQuotes(lineQuotes, (q) => wbAnswer(f.taskId, q)), LINE_PLACE_MS) : undefined;
+          const words = lineQuotes.length ? `${said}\n\n${lineQuotesFence(lineQuotes, places, points.length + 1)}`.trim() : said;
+          return (await r.send(f.taskId, words, mode, "user", f.clientId, media.length ? media : undefined)).delivered;
+        };
+        const delivering = deliver();
         if (key) taskSending.set(key, delivering);
         try {
           send(ws, { t: "sent", taskId: f.taskId, delivered: await delivering, ...(f.clientId ? { clientId: f.clientId } : {}) });

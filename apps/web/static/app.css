@@ -9859,6 +9859,78 @@ dl.call-summary dd { margin: 0; }
 .code .wl.hunk .tx { color: var(--ink-muted); font-style: italic; }
 .code .wl.hunk .ln { min-height: 20px; }
 .wb-more { margin: 8px 16px; }
+/* D1160: 引用 / Quote on a line. The numbers are the handle for a mouse, the whole line for a finger;
+   quoted lines keep the accent's tint, and the note stands under them, still as wide as the well
+   while the code scrolls sideways. */
+.code.pickable { position: relative; container-type: inline-size; outline: none; }
+.code.pickable:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+@media (hover: hover), (any-hover: hover) {
+  .code.pickable .wl:not(.hunk) .ln, .code.pickable .wl:not(.hunk) .sg, .code.pickable .cl .ln { cursor: pointer; }
+}
+.code.pickable .quoted { background: color-mix(in srgb, var(--accent) 10%, var(--code-bg)); }
+.code.pickable .wl.add.quoted { background: color-mix(in srgb, var(--accent) 12%, var(--code-add)); }
+.code.pickable .wl.del.quoted { background: color-mix(in srgb, var(--accent) 12%, var(--code-del)); }
+.code.pickable .picked { background: color-mix(in srgb, var(--accent) 22%, var(--code-bg)); }
+.line-plus {
+  position: absolute;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+.line-plus[hidden] { display: none; }
+.line-note {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: 100cqw;
+  padding: var(--s1) 12px var(--s2);
+  font-family: var(--font);
+  font-size: var(--sm);
+  line-height: var(--lh-read);
+  cursor: auto;
+  animation: menu-in var(--t-fast) var(--ease) both;
+}
+.line-note-row { display: flex; align-items: center; gap: var(--s2); }
+.line-note .field { flex: 1; min-width: 0; }
+.line-note .point-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.line-note-words { flex: 1; min-width: 0; min-height: 32px; padding: 4px 0; text-align: start; color: var(--ink); overflow-wrap: anywhere; }
+.line-note-words.none { color: var(--ink-muted); }
+.line-note-x { position: relative; flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--ink-muted); }
+.line-note-x::after { content: ""; position: absolute; inset: -8px; }
+@media (hover: hover), (any-hover: hover) {
+  .line-note-x:hover { background: var(--surface-sunken); color: var(--ink); }
+}
+/* Its lines aren't in what is shown: it stands above the code, with the first of them. */
+.line-note.away { position: static; width: auto; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-sunken); }
+.line-note-was { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-left: 26px; color: var(--ink-muted); font-size: var(--xs); }
+.line-note-was code { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); color: var(--ink-soft); }
+.point-chips .point-mark { flex: none; color: var(--waiting-ink); font-weight: 700; font-family: var(--font); }
+/* The phone's workbench covers the composer: what is quoted, and the way back to say it. */
+.line-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + var(--safe-bottom, 0px)); background: var(--surface); box-shadow: inset 0 1px 0 var(--line); font-size: var(--sm); font-weight: 700; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  .line-note { animation: none; }
+}
 .tk-k { color: var(--tk-k); }
 .tk-s { color: var(--tk-s); }
 .tk-c { color: var(--tk-c); font-style: italic; }

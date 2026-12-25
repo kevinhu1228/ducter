@@ -36,7 +36,7 @@ import { aliveFace, aliveMotion, aliveSub, aliveWords } from "@ducter/protocol/s
 import { A, aiTasks, candKey, effortWord, HANDHELD, placeKey, type SettingsPage, type Wear } from "./app.ts";
 import { FirstMeetLine } from "./first-meet.tsx";
 import { formCanSend, sendForm, TaskFormFields } from "./task-form.tsx";
-import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE, wordsRecipient, type HeldMsg } from "@ducter/protocol";
+import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, lineLabel, splitLineQuotes, splitRefs, TRY_LIVE, wordsRecipient, type HeldMsg } from "@ducter/protocol";
 import type { PingGroup } from "./store.ts";
 import { keyHint } from "./keys-label.ts";
 import { closingWords, computerApart, computerOf, computers, computerState, manyComputers, whereAsk, watchesBrowser, whereCandReason } from "./where.ts";
@@ -117,6 +117,7 @@ import { LookThemes, PluginsSettings } from "./plugins.tsx";
 import "./market.tsx"; // D678 (D677 part 4): Plugins' marketplace registers itself with plugins.tsx
 import { AddSection, brainHeld, heldAt, MoreTier, noBrain, TasksSection, ThinksSection } from "./partner-story.tsx";
 import { ComposerReply, HoverReply, Imprint, ReplyMenu, replyKey, replyOf, replyOfAsk, SelectText, SentImprint, useReplyGestures, replyLabel } from "./reply.tsx";
+import { LineQuoteChips } from "./line-quotes.tsx";
 import { QuoteChips, QuotePill, SentQuotes } from "./quotes.tsx";
 import { dividerSeq, NewDivider, OlderWait, useFollow, useOlder, WayBack } from "./conv-follow.tsx";
 import { draftRedrawsApp, gapOf, type Hand, handDone, handOn, shiftUnder, stillFollowing, watchHand } from "./follow.ts";
@@ -2695,7 +2696,7 @@ export function Composer({ taskId }: { taskId?: string }) {
   // ride with the send (the notes carry the ask; a send with only pins is allowed, as D704's).
   const points = taskId ? (A.previewPoints.get(taskId) ?? []) : [];
   // #307: quotes alone may be sent ("say more about these"), as pins alone are.
-  const canSend = !!value.trim() || !!pics.length || !!points.length;
+  const canSend = !!value.trim() || !!pics.length || !!points.length || !!(taskId && A.lineQuotes.get(taskId)?.length);
   const quoted = !taskId && !!A.quotes.length;
   const agent = task ? harnessOf(task) : "";
   // issue #343: a plugin agent's session never steers in phase 1 (its canSteer is false), known
@@ -2735,7 +2736,7 @@ export function Composer({ taskId }: { taskId?: string }) {
         canSend={canSend || quoted}
         label={label}
         placeholder={place}
-        top={<>{!taskId && <QuoteChips onSend={() => submit()} />}{taskId && !!points.length && <PointChips points={points} onRemove={(id) => (A.removePreviewPoint(taskId, id), syncPreviewPoint(taskId, { t: "pointRemove", id }))} onClear={() => (A.removePreviewPoint(taskId), syncPreviewPoint(taskId, { t: "pointClear" }))} />}<Tray where={where} /></>}
+        top={<>{!taskId && <QuoteChips onSend={() => submit()} />}{taskId && !!points.length && <PointChips points={points} onRemove={(id) => (A.removePreviewPoint(taskId, id), syncPreviewPoint(taskId, { t: "pointRemove", id }))} onClear={() => (A.removePreviewPoint(taskId), syncPreviewPoint(taskId, { t: "pointClear" }))} />}{task && <LineQuoteChips task={task} />}<Tray where={where} /></>}
         onKeyDownCapture={(ev) => {
           if (busy && ev.key === "Enter" && ev.altKey && !ev.isComposing) ev.preventDefault(), ev.stopPropagation(), submit(true);
         }}
@@ -2786,7 +2787,11 @@ export function HeldChips({ task, busy, steers, agent }: { task: import("./store
   const [editing, setEditing] = useState<{ id: string; text: string } | undefined>();
   if (!held.length) return null;
   const save = (h: HeldMsg) => {
-    if (editing && editing.id === h.id) A.heldOp(task.id, h.id, "edit", editing.text);
+    if (editing && editing.id === h.id) {
+      // Only the person's words are shown and changed: what Ducter put after them (refs, pins, lines) stays.
+      const after = h.text.slice(splitRefs(h.text).text.length).trim();
+      A.heldOp(task.id, h.id, "edit", `${editing.text.trim()}${after ? `\n\n${after}` : ""}`);
+    }
     setEditing(undefined);
   };
   // D348: nothing running (stopped, or the turn ended without taking them): "this turn" is gone;
@@ -2827,9 +2832,9 @@ export function HeldChips({ task, busy, steers, agent }: { task: import("./store
           </div>
         ) : (
           <div key={h.id} class="hq" role="listitem">
-            <button type="button" class="hq-words" title={t("held.edit")} dir="auto" onClick={() => setEditing({ id: h.id, text: h.text })}>
+            <button type="button" class="hq-words" title={t("held.edit")} dir="auto" onClick={() => setEditing({ id: h.id, text: splitRefs(h.text).text })}>
               {h.media?.length ? <span class="hq-pics">{h.media.length}</span> : null}
-              <span class="w">{splitRefs(h.text).text}</span>
+              <span class="w">{splitRefs(h.text).text || splitLineQuotes(h.text).map((q) => lineLabel(q.lines)).join(", ")}</span>
             </button>
             {(steers || !busy) && (
               <button type="button" class="btn text sm hq-now" onClick={() => A.heldOp(task.id, h.id, "now")}>

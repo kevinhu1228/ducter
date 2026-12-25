@@ -356,7 +356,8 @@ const KIND_RE = "task|keep|partner|file|pr|issue|skill|action";
  *  (the opened task shows the words with their chips, never the block). A skill reference's token
  *  is its bare name, a mention's is @name, an action's /name (D703, #295). */
 export function splitRefs(sent: string): { text: string; refs: Ref[] } {
-  const at = sent.indexOf(`\n\n${REFS_OPEN}\n`);
+  // Chips alone (pins, quoted lines) are a message too: then the block is all there is.
+  const at = sent.startsWith(`${REFS_OPEN}\n`) ? 0 : sent.indexOf(`\n\n${REFS_OPEN}\n`);
   if (at < 0) return { text: sent, refs: [] };
   const block = sent.slice(at);
   const refs = [...block.matchAll(new RegExp(`^- (.+?) \\[(${KIND_RE}) ([^\\]\\n]+)\\]: `, "gm"))].map((m): Ref => {

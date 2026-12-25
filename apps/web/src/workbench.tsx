@@ -11,7 +11,7 @@
 //                    Simulator booted on its computer when that is its business (D220, sim.tsx);
 //   成果 / Results   what it made: pictures, links and files it showed.
 // Everything is asked for only while the workbench is open and the page is in sight (D209).
-import type { AppPoint, EvidenceRef, MediaRef } from "@ducter/protocol";
+import { patchLines, type AppPoint, type EvidenceRef, type MediaRef, type PatchLine, type QuoteLines } from "@ducter/protocol";
 import type { WbAnswer, WbChange, WbEntry, WbError, WbPort, WbRequest, WbSim } from "@ducter/protocol/src/workbench.ts";
 import { WB_HEAVY } from "@ducter/protocol/src/workbench.ts";
 import type { ComponentChildren, JSX } from "preact";
@@ -21,6 +21,7 @@ import { figArt } from "./partners.tsx";
 import { Btn, Facts } from "./controls.tsx";
 import { spoken } from "./format.ts";
 import { hlLines, escHtml } from "./hl.ts";
+import { CodeRows, LineFoot } from "./line-quotes.tsx";
 import { markdownDoc } from "./markdown-doc.ts";
 import { MarkdownHtml } from "./mermaid-view.tsx";
 import { LiveView, liveSize } from "./live.tsx";
@@ -125,6 +126,8 @@ interface Data {
   };
   asking?: string;
   revert?: string;
+  /** D1160: lines a chip asked to see: they come into view once their file is here. */
+  goto?: QuoteLines;
   /** D220: booted iOS Simulators on its computer that are this task's business. */
   sims?: WbSim[];
   /** The screen shown on the Phone page when there is more than one: "phone" (Ducter's) or a simulator's udid. */
@@ -419,6 +422,14 @@ export function Workbench({ task, sheet, over }: { task: Task; sheet?: boolean; 
         <div class="bench-pages" ref={pages} onScroll={onSwipe}>
           {tabs.map(page)}
         </div>
+        <LineFoot
+          task={task}
+          onBack={() => {
+            A.openLineNote(undefined);
+            toggleBench(task.id, false);
+            requestAnimationFrame(() => document.querySelector<HTMLElement>("#composer-task")?.focus());
+          }}
+        />
       </div>
     );
   return (
@@ -656,43 +667,10 @@ const Back = () => (
   </svg>
 );
 
-interface DLine {
-  k: "ctx" | "add" | "del" | "hunk";
-  a?: number;
-  b?: number;
-  text: string;
-}
-/** A unified diff as lines with both numbers (the git header lines left out). */
-export function parsePatch(patch: string): DLine[] {
-  const out: DLine[] = [];
-  let a = 0,
-    b = 0,
-    inHunk = false;
-  for (const l of patch.split("\n")) {
-    const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(l);
-    if (h) {
-      a = Number(h[1]);
-      b = Number(h[2]);
-      inHunk = true;
-      out.push({ k: "hunk", text: h[3]!.trim() });
-      continue;
-    }
-    if (!inHunk) continue;
-    if (l.startsWith("+")) out.push({ k: "add", b: b++, text: l.slice(1) });
-    else if (l.startsWith("-")) out.push({ k: "del", a: a++, text: l.slice(1) });
-    else if (l.startsWith(" ")) out.push({ k: "ctx", a: a++, b: b++, text: l.slice(1) });
-    else if (l.startsWith("\\")) continue;
-  }
-  return out;
-}
-
-const DIFF_PAGE = 600;
-
 function DiffView({ task, path, change }: { task: Task; path: string; change?: WbChange }) {
   const d = dataOf(task.id);
   const diff = d.diffs.get(path);
-  const [shown, setShown] = useState(DIFF_PAGE);
-  const lines = useMemo(() => (diff && "patch" in diff ? parsePatch(diff.patch) : []), [diff]);
+  const lines = useMemo(() => (diff && "patch" in diff ? patchLines(diff.patch) : []), [diff]);
   const html = useMemo(() => {
     // Colours per side: the old text and the new each read as code.
     const olds = hlLines(lines.filter((l) => l.k !== "add" && l.k !== "hunk").map((l) => l.text).join("\n"), path);
@@ -740,21 +718,7 @@ function DiffView({ task, path, change }: { task: Task; path: string; change?: W
       ) : !lines.length ? (
         <p class="bench-note">{t("wb.diff.same")}</p>
       ) : (
-        <div class="code wdiff" role="table">
-          {lines.slice(0, shown).map((l, i) => (
-            <div key={i} class={`wl ${l.k}${l.k === "hunk" && !l.text ? " bare" : ""}`} role="row">
-              <span class="ln" aria-hidden="true">{l.a ?? ""}</span>
-              <span class="ln" aria-hidden="true">{l.b ?? ""}</span>
-              <span class="sg" aria-hidden="true">{l.k === "add" ? "+" : l.k === "del" ? "-" : ""}</span>
-              <span class="tx" dangerouslySetInnerHTML={{ __html: html[i] || " " }} />
-            </div>
-          ))}
-          {lines.length > shown && (
-            <button class="qlink wb-more" onClick={() => setShown(shown + DIFF_PAGE)}>
-              {t("wb.files.more", lines.length - shown)}
-            </button>
-          )}
-        </div>
+        <CodeRows key={path} task={task} path={path} rows={lines} html={html} />
       )}
       {diff && "truncated" in diff && diff.truncated && <p class="bench-note quiet">{t("wb.diff.cut")}</p>}
     </div>
@@ -772,6 +736,22 @@ async function revert(task: Task, path: string) {
     A.toast(errWords(e as { error: WbError }));
   }
   void loadChanges(task);
+}
+
+/** D1160: a quoted line's chip: its change when the file is one, else the file, at those lines. */
+export async function openLines(task: Task, l: QuoteLines) {
+  const d = dataOf(task.id);
+  if (!hasFiles(task)) return;
+  d.goto = l;
+  if (l.side === "new" && !d.changes) await loadChanges(task);
+  if (l.side === "old" || d.changes?.files.some((f) => f.path === l.path)) {
+    d.sel = l.path;
+    openBenchAt(task, "changes");
+    return loadDiff(task, l.path);
+  }
+  openBenchAt(task, "files");
+  openInFiles(task, l.path);
+  if (d.file) d.file.source = true;
 }
 
 function openInFiles(task: Task, path: string) {
@@ -892,6 +872,7 @@ function FileView({ task }: { task: Task }) {
   const isMd = isMarkdownPath(f.path);
   const mdFormatted = isMd && !editing && !f.source && a?.text != null && !a.binary && !a.tooBig && !a.image;
   const html = useMemo(() => (a?.text != null ? hlLines(a.text, f.path) : []), [a?.text, f.path]);
+  const fileRows = useMemo(() => (a?.text ?? "").split("\n").slice(0, html.length).map((text, i): PatchLine => ({ k: "ctx", b: i + 1, text })), [a?.text, html.length]);
   const mdHtml = useMemo(() => (mdFormatted && a?.text != null ? markdownDoc(a.text) : ""), [mdFormatted, a?.text]);
   const ta = useRef<HTMLTextAreaElement>(null);
   const pre = useRef<HTMLDivElement>(null);
@@ -1016,14 +997,7 @@ function FileView({ task }: { task: Task }) {
       ) : mdFormatted ? (
         <MarkdownHtml class="wb-md fv-doc" html={mdHtml} />
       ) : (
-        <div class="code view" role="document">
-          {html.map((h, i) => (
-            <div key={i} class="cl">
-              <span class="ln" aria-hidden="true">{i + 1}</span>
-              <span class="tx" dangerouslySetInnerHTML={{ __html: h || " " }} />
-            </div>
-          ))}
-        </div>
+        <CodeRows key={f.path} task={task} path={f.path} rows={fileRows} html={html} file />
       )}
     </div>
   );
