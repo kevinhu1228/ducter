@@ -13,6 +13,10 @@ export function plainWords(md: string): string {
       .replace(/```[^\n`]*\n?([\s\S]*?)```/g, (_m, body: string) => ` \u0000${code.push(body) - 1}\u0000 `)
       .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      // D1136: a table's words, cell after cell, without its rule and its bars; a quoted line's words.
+      .replace(/^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*$/gm, "")
+      .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_m, row: string) => row.replace(/\\?\|/g, " "))
+      .replace(/^ {0,3}>[ \t]?/gm, "")
       .replace(/(^|\n)\s{0,3}(#{1,6}|[-*+]|\d+[.)])\s+/g, "$1")
       .replace(/(\*\*|__|`|~~)/g, "")
       .replace(/(^|[\s(])[*_]([^*_\n]+)[*_]/g, "$1$2")

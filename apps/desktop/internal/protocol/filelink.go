@@ -21,7 +21,12 @@ type FileOpenReq struct {
 	TaskID string `json:"taskId,omitempty"`
 }
 
-var fileScheme = regexp.MustCompile(`(?i)^file:(//(localhost)?)?`)
+var fileScheme = regexp.MustCompile(`(?i)^(file|sandbox):(//(localhost)?)?`)
+
+// lineTail is the line a link adds after the name (a.go:12, a.go:12:3).
+var lineTail = regexp.MustCompile(`([^\\/:]):\d+(:\d+)?$`)
+
+var anyScheme = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*:`)
 
 // driveSlash is the URL's own leading slash before a Windows drive in a
 // file: link (file:///C:/x): the drive letter makes the slash the URL's,
@@ -50,7 +55,7 @@ func FileLinkPath(href string) string {
 	if s == "" || len(s) > 4096 {
 		return ""
 	}
-	if strings.HasPrefix(strings.ToLower(s), "file:") {
+	if fileScheme.MatchString(s) {
 		s = fileScheme.ReplaceAllString(s, "")
 		// file:///C:/x is a Windows drive with the URL's own leading slash.
 		if driveSlash.MatchString(s) {
@@ -65,13 +70,32 @@ func FileLinkPath(href string) string {
 	if strings.HasPrefix(s, "//") {
 		return ""
 	}
+	s = linkedPath(s)
+	if strings.ContainsRune(s, 0) || s == "/" || s == "~/" || s == "~\\" {
+		return ""
+	}
+	return s
+}
+
+// linkedPath is a link's path without its #fragment, ?query or line, its
+// escapes decoded.
+func linkedPath(s string) string {
 	if i := strings.IndexAny(s, "?#"); i >= 0 {
 		s = s[:i]
 	}
 	if d, err := url.PathUnescape(s); err == nil {
 		s = d
 	}
-	if strings.ContainsRune(s, 0) || s == "/" || s == "~/" || s == "~\\" {
+	return lineTail.ReplaceAllString(s, "$1")
+}
+
+// TaskFileLink is a relative path in a task's own words (./report.md,
+// docs/a.md): a file in the folder the task works in, where the home looks
+// for it (D1136, taskFileLink in media.ts); "" for anything else.
+func TaskFileLink(href string) string {
+	s := linkedPath(strings.TrimSpace(href))
+	if s == "" || len(s) > 4096 || strings.ContainsRune(s, 0) || anyScheme.MatchString(s) ||
+		strings.ContainsAny(s[:1], `/\~#?`) || !strings.ContainsAny(s, `./\`) || strings.Trim(s, `./\`) == "" {
 		return ""
 	}
 	return s

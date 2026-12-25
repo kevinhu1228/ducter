@@ -388,6 +388,12 @@ is read where it was handed over.
   header row and naming column stay, each column as wide as its first 200 rows (4 to 32
   characters), numbers on the right; the Mac builds only the rows in view (`csvTable`; a report's
   tables are `mdTableBlock`, MyGo's Markdown `Block` hook, in the file viewer only).
+- **The same Markdown in a message (D1136).** The partner's words, a task's and a result's are read by
+  the viewer's renderer in a message's dress (`renderMd`, `markdown.ts`): every mark above, at the
+  message's size, with Copy on a code block. A table keeps to the bubble (columns up to 18 em, a
+  naming column 7.5) and scrolls in its own frame. In a task's own words a relative path, a
+  `sandbox:` path and a picture's path open here; the home looks in that task's folder (readShown's
+  rules).
 - **铺满 / Fill the window (D567).** The head's drawn button (tooltip **铺满（⌘Return）**, **还原大小** once
   filled), ⌘Return / Ctrl+Enter, or a double click on the title: the sheet takes the window, 16 pt in
   from its edges, and gives it back. Remembered per kind of file on this device (web
