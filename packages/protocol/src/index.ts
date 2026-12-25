@@ -58,6 +58,7 @@ import type { ComputerAsk, ComputerClientFrame, ComputerPerms, ComputerServerFra
 export * from "./reply.ts";
 export * from "./quote.ts";
 export * from "./line-quote.ts";
+export * from "./in-terminal.ts";
 export * from "./context-meter.ts";
 export * from "./handset.ts";
 export * from "./channels.ts";
@@ -1616,6 +1617,8 @@ export interface TaskCard {
   /** D1099: the person is still in it: they keep answering its done, or said so. A done is then one
    *  round's, and it stays in front with the open work. */
   going?: true;
+  /** D1161: the person has its session open in their own terminal (or is about to, or is giving it back). */
+  terminal?: import("./in-terminal.ts").TaskTerminal;
   /** D1099: sent only because it (or its group) is pinned: its row and desk need it; the board doesn't list it. */
   aside?: true;
   original?: string;
@@ -2201,6 +2204,8 @@ export type ClientFrame =
   // one's decision event and its resolution, so every surface agrees with the home.
   | { t: "asks_get"; ids: string[] }
   // clientId (optional): a resend with the same id is not delivered twice; it gets the same "sent".
+  /** D1161: its own session into the person's terminal, and back (sure: they say it is closed there). */
+  | { t: "task_terminal"; taskId: string; op: import("./in-terminal.ts").TerminalOp; sure?: boolean }
   | { t: "task_send"; taskId: string; text: string; clientId?: string; media?: string[]; /** D268: steer (default while it works) or queue for after this turn. */ mode?: "steer" | "queue"; /** D534: what the words refer to with @ (mentions.ts). */ refs?: import("./mentions.ts").Ref[]; /** D706 (#294, Phase 2): the pins the person pointed at in the workbench's preview, sent in one turn (cleaned by the home). */ points?: import("./app-point.ts").AppPoint[]; /** D1160: 引用 / Quote, lines of its files quoted with a note each (cleaned and placed again by the home). */ quotes?: import("./line-quote.ts").LineQuote[] }
   // D534: the @ list for what is typed after @: tasks (on hand and earlier), Keeps, partners, PRs
   // and issues Ducter knows, and (taskId) files in that task's place. Answered by mention_list.
@@ -2877,6 +2882,8 @@ export type ServerFrame =
   | { t: "task_index"; taskId: string; index: import("./session.ts").SessionIndex; fromSeq?: number }
   | { t: "mention_list"; id: string; items: import("./mentions.ts").MentionItem[] } // D534
   | { t: "slash_list"; id: string; taskId?: string; entries: import("./mentions.ts").SlashEntry[]; /** the task's agent, for the section's name */ harness?: string; /** #295: the computer the entries were read on (a worker's id), for the client's cache key. */ device?: string; /** #295: the folder a New task's entries were read in (echoed, so a client's key is self-describing). */ cwd?: string; /** D782: what the home knew at once; the agent's own catalog is still being read and a second slash_list with the same id follows (without pending). */ pending?: true } // D534
+  /** D1161: how a task_terminal went; where it stands is on its card. */
+  | import("./in-terminal.ts").TerminalAnswer
   | { t: "sent"; taskId: string; delivered: Delivery; clientId?: string } // ack for task_send (D325: its clientId; "queued" = held, TaskCard.held)
   // ref: merge commit or PR URL. confirm (D142 undo): the folder changed after the task finished;
   // these would be lost (count, the first few paths). already says the action was a no-op because

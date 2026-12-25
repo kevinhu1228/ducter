@@ -282,6 +282,8 @@ export interface WsDeps {
   settlePins?: () => Promise<void>;
   /** D1099: the person said a task is still going, or finished. */
   going?: (taskId: string, on: boolean) => void;
+  /** D1161: a task's own session in the person's terminal. */
+  inTerminal?: import("./in-terminal.ts").InTerminal;
   /** D454: 移走 / Remove, finished cards taken off On hand. */
   onHandAway?: import("./onhand-away.ts").OnHandAway;
   /** D285: 做过的事 / Past tasks (past.ts); absent in tests that don't need it. */
@@ -3359,6 +3361,13 @@ export function createWsHandler(deps: WsDeps) {
         if (!deps.past?.made) throw new Error("made things are not available");
         const query = f.query && typeof f.query === "object" ? f.query : {};
         send(ws, { t: "made_result", ...(typeof f.id === "string" ? { id: f.id.slice(0, 64) } : {}), ...deps.past.made.query(deps.past.persona(), query) });
+        return;
+      }
+      case "task_terminal": {
+        // D1161: 在你的终端里接着做 / Continue in your terminal, and 接回来 / Take it back.
+        if (!deps.inTerminal) throw new Error("not available");
+        if (f.op !== "take" && f.op !== "back") throw new Error("unknown op");
+        send(ws, f.op === "take" ? await deps.inTerminal.take(f.taskId) : await deps.inTerminal.back(f.taskId, f.sure === true));
         return;
       }
       case "past_mark": {

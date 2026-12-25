@@ -177,6 +177,7 @@ export async function main(mods: BootModules = {}) {
     }
   }
   runner ??= stubRunner(core);
+  runner = core.guardRunner?.(runner as never) ?? runner; // D1161: the partner's too
   core.setRunner(runner);
   startWatch.mark("runner");
 

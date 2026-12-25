@@ -1393,6 +1393,9 @@ export interface Runner {
    */
   moveTask?(taskId: string, to: { device: string; name: string; homeName?: string; signIn?: { site: string; uses: "chrome" | "ducter"; always?: boolean }; fromPushed?: boolean }, harness?: string, model?: string): Promise<{ ok: boolean; message?: string; behind?: MoveBehind; refused?: import("./index.ts").MoveRefused }>;
   drop(taskId: string): Promise<void>;
+  /** D1161: closes its session so someone else can open it (its id kept, the next words resume it). Not ok
+   *  while it is at work, has background work or words on their way. Absent: it closes by itself once quiet. */
+  letGo?(taskId: string): Promise<{ ok: boolean }>;
   // Optional: what a repo task's branch holds that its base doesn't, with its diff stat (D128:
   // On hand by project). Undefined when not a repo task or it can't tell.
   branchChanges?(taskId: string): Promise<BranchChanges | undefined>;
