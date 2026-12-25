@@ -1,0 +1,12 @@
+{
+  "_note": "Shaped from the documented response: a pick whose probability is under the door's 0.8 floor.",
+  "answers": {
+    "pick": {
+      "type": "choice",
+      "choice": "not",
+      "probabilities": { "work": 0.41, "not": 0.59 },
+      "confidence": 0.59
+    }
+  },
+  "usage": { "total_tokens": 230, "total_input_tokens": 230, "total_output_tokens": 0 }
+}

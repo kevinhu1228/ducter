@@ -10,6 +10,7 @@ import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore, MemIdentity, SettingsApi } from "@ducter/protocol/src/internal.ts";
 import { resolveWindows, type WindowsInput } from "@ducter/protocol/src/harness-facts.ts";
 import type { PushStore } from "./push.ts";
+import { geminiDecisionKeyStore } from "./gemini-decision.ts";
 import { jevKeyStore } from "./jev.ts";
 
 export const SETTINGS_FILE = "settings.json";
@@ -76,8 +77,8 @@ interface SettingsFile {
   memTalkOffer?: number | "no" | "done";
   /** D905: Ducter's few lines in the person's Working Memory (off by default). */
   memToday?: boolean;
-  /** D969: Jev decides at the chat-app doors (off by default; the key is in its own file). */
-  decide?: { jev?: boolean };
+  /** D969 / issue #906: typed decision backend at the chat-app doors (off by default; keys are in their own files). */
+  decide?: { jev?: boolean; backend?: "model" | "jev" | "gemini" };
   /** D965: 代你答 (absent: on). off: the person turned it off; since: when they last turned it on (the guard counts from there). */
   standIn?: { off?: true; since?: string };
   /** D298: false after 别再看了 / Stop looking: the first words never read the person's own agents' records. */
@@ -220,9 +221,11 @@ export interface SettingsStore extends SettingsApi {
   bridgeTrouble(): { code: string } | undefined;
   /** A reversible decision's wait, from the setting. */
   defaultAfterMs(): number;
-  /** D969: the decision port's backend: Jev only when offered, switched on and keyed; its key. */
+  /** D969 / issue #906: the decision port's active backend and keys (stored in their own 0600 files). */
+  decideBackend(): "model" | "jev" | "gemini";
   decideJev(): boolean;
   jevKey(): string | undefined;
+  geminiDecideKey(): string | undefined;
   /** The user (or DUCTER_PARTNER_HARNESS) chose what the partner thinks with; else it's the default. */
   brainChosen(): boolean;
   /** D505 (rev.): 换过去 / Move it there on a site's first sign-in card: its sign-ins go straight to the person's Chrome from now on. */
@@ -246,11 +249,19 @@ export function openSettings(opts: {
   decideUsed?: () => boolean;
 }): SettingsStore {
   const path = join(opts.dataDir, SETTINGS_FILE);
-  // D969: the person's own Jev key, apart from settings.json. D1022: the row (Settings › Partner ›
-  // More, 小判断交给 / Quick calls go to) shows wherever quick calls are made, Jev marked a preview
-  // until E3; DUCTER_DECIDE_JEV=1 still shows it anywhere, for that test.
+  // D969 / issue #906: the person's own typed-decision keys, apart from settings.json. D1022: the
+  // row (Settings › Partner › More, 小判断交给 / Quick calls go to) shows wherever quick calls are
+  // made, Jev marked a preview until E3; DUCTER_DECIDE_JEV=1 still shows it anywhere, for that test.
   const jevKeys = jevKeyStore(opts.dataDir);
+  const geminiKeys = geminiDecisionKeyStore(opts.dataDir);
   const jevOffered = () => (opts.env ?? process.env).DUCTER_DECIDE_JEV === "1" || (opts.decideUsed?.() ?? false);
+  const activeDecideBackend = (): "model" | "jev" | "gemini" => {
+    const b = data.decide?.backend;
+    if (b === "gemini") return geminiKeys.has() ? "gemini" : "model";
+    if (b === "jev") return jevKeys.has() ? "jev" : "model";
+    if (b === "model") return "model";
+    return data.decide?.jev === true && jevKeys.has() ? "jev" : "model";
+  };
   let data: SettingsFile = {};
   if (existsSync(path)) {
     try {
@@ -337,7 +348,20 @@ export function openSettings(opts: {
       ...(data.memFiles !== false ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
       ...(data.memToday ? { memToday: true } : {}),
-      ...(jevOffered() || data.decide?.jev ? { decide: { jev: data.decide?.jev === true && jevKeys.has(), key: jevKeys.has(), ...(jevOffered() || data.decide?.jev ? { offered: true as const } : {}) } } : {}),
+      ...(() => {
+        const backend = activeDecideBackend();
+        const show = jevOffered() || data.decide?.jev || backend !== "model" || geminiKeys.has();
+        if (!show) return {};
+        const withGemini = geminiKeys.has() || backend === "gemini";
+        return {
+          decide: {
+            jev: backend === "jev",
+            key: jevKeys.has(),
+            ...(withGemini ? { backend, geminiKey: geminiKeys.has() } : {}),
+            offered: true as const,
+          },
+        };
+      })(),
       ...(data.standIn?.off || data.standIn?.since ? { standIn: { ...(data.standIn.off ? { off: true as const } : {}), ...(data.standIn.since ? { since: data.standIn.since } : {}) } } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
       ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
@@ -602,8 +626,10 @@ export function openSettings(opts: {
       changed();
     },
     defaultAfterMs: () => get().defaultAfterMin * 60_000,
-    decideJev: () => data.decide?.jev === true && jevKeys.has(),
+    decideBackend: activeDecideBackend,
+    decideJev: () => activeDecideBackend() === "jev",
     jevKey: () => jevKeys.get(),
+    geminiDecideKey: () => geminiKeys.get(),
     rememberChrome(site) {
       const s = site.trim().toLowerCase().slice(0, 200);
       const had = data.chromeSites ?? [];
@@ -752,18 +778,49 @@ export function openSettings(opts: {
         else delete data.memToday;
         did.push("memToday");
       }
-      // D969: the key goes to its own file (never data, never the Log); "" clears it and
-      // turns Jev off. The switch turns on only with a key there.
+      // D969 / issue #906: keys go to their own 0600 files (never data, never the Log); "" clears a
+      // key and turns its backend off. A typed backend turns on only when its key is kept.
       if (patch.decide && typeof patch.decide === "object") {
         if (typeof patch.decide.key === "string") {
           const k = patch.decide.key.trim().slice(0, 400);
           jevKeys.set(k || undefined);
           did.push("decideKey");
-          if (!k && data.decide?.jev) (data.decide = { jev: false }), did.push("decide");
+          if (!k && (data.decide?.backend === "jev" || (!data.decide?.backend && data.decide?.jev))) {
+            data.decide = { jev: false };
+            did.push("decide");
+          }
         }
-        if (typeof patch.decide.jev === "boolean" && (data.decide?.jev === true) !== patch.decide.jev && (!patch.decide.jev || jevKeys.has())) {
-          data.decide = { jev: patch.decide.jev };
-          did.push("decide");
+        if (typeof patch.decide.geminiKey === "string") {
+          const k = patch.decide.geminiKey.trim().slice(0, 400);
+          geminiKeys.set(k || undefined);
+          did.push("decideGeminiKey");
+          if (!k && data.decide?.backend === "gemini") {
+            data.decide = { jev: false };
+            did.push("decide");
+          }
+        }
+        const reqBackend = patch.decide.backend;
+        if (reqBackend === "model" || reqBackend === "jev" || reqBackend === "gemini") {
+          const cur = activeDecideBackend();
+          if (reqBackend === "model" && (cur !== "model" || data.decide?.jev || data.decide?.backend)) {
+            data.decide = { jev: false };
+            did.push("decide");
+          } else if (reqBackend === "jev" && cur !== "jev" && jevKeys.has()) {
+            data.decide = { jev: true };
+            did.push("decide");
+          } else if (reqBackend === "gemini" && cur !== "gemini" && geminiKeys.has()) {
+            data.decide = { jev: false, backend: "gemini" };
+            did.push("decide");
+          }
+        } else if (typeof patch.decide.jev === "boolean") {
+          const cur = activeDecideBackend();
+          if (patch.decide.jev && cur !== "jev" && jevKeys.has()) {
+            data.decide = { jev: true };
+            did.push("decide");
+          } else if (!patch.decide.jev && cur === "jev") {
+            data.decide = { jev: false };
+            did.push("decide");
+          }
         }
       }
       // D965: the person's own switch; turning it on again starts the guard's count afresh.

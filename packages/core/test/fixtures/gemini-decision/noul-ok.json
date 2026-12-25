@@ -1,0 +1,7 @@
+{
+  "_note": "Shaped from the documented response: a noul answer carries P(yes) and confidence.",
+  "answers": {
+    "work": { "type": "noul", "noul": 0.98, "confidence": 0.98 }
+  },
+  "usage": { "total_tokens": 180, "total_input_tokens": 180, "total_output_tokens": 0 }
+}

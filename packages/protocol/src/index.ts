@@ -1313,7 +1313,7 @@ export interface Bodies {
   // stream, never shown; the replay and `ducter usage` read it.
   decide_read: {
     door: "door" | "mention" | "answer" | "route";
-    backend: "model" | "jev" | "none";
+    backend: "model" | "jev" | "gemini" | "none";
     model?: string;
     /** The question's id (its wording's version), so a change of wording splits the measurements. */
     question: string;
@@ -4142,11 +4142,16 @@ export interface Settings {
   decide?: DecideSettings;
 }
 
-/** D969: the decision port's backend at the chat-app doors. */
+/** D969: the decision port's backend at the chat-app doors (issue #906 adds optional Gemini Decision fields). */
+export type DecideBackendKind = "model" | "jev" | "gemini";
 export interface DecideSettings {
   jev: boolean;
   key: boolean;
   offered?: true;
+  /** Present when Gemini Decision is keyed or selected; older clients keep reading `jev` and `key`. */
+  backend?: DecideBackendKind;
+  /** Whether the person's own Gemini Decision key is kept on the home (never leaves the home). */
+  geminiKey?: boolean;
 }
 
 /**
@@ -4281,9 +4286,9 @@ export interface TaskAccount {
 }
 
 export type SettingsPatch = Omit<Partial<Settings>, "languages" | "memTalkOffer" | "taskAccounts" | "decide"> & {
-  /** D969: the Jev switch, and the person's pasted key ("" clears it). The key is
-   *  written to its own file on the home, never into settings.json, the Log or a frame. */
-  decide?: { jev?: boolean; key?: string };
+  /** D969 / issue #906: the decision backend switch and pasted keys ("" clears each). Keys are
+   *  written to their own 0600 files on the home, never into settings.json, the Log or a frame. */
+  decide?: { jev?: boolean; key?: string; backend?: DecideBackendKind; geminiKey?: string };
   taskAccounts?: Partial<Record<HarnessId, Partial<TaskAccount>>>;
   /** D750: the person's languages as they chose them; [] goes back to inferring them. */
   languages?: LangTag[];

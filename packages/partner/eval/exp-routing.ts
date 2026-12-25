@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
-// EXPERIMENT (research/299 E1, E2 and E3): who handles a message at a shared door, read by the cheapest model or Jev.
+// EXPERIMENT (research/299 E1, E2 and E3): who handles a message at a shared door, read by the cheapest model, Jev, or Gemini Decision.
 //   bun packages/partner/eval/exp-routing.ts --e e1|e2 [--model haiku] [--repeat 3] [--concurrency 6] [--limit n]
-//        [--via direct|port] [--backend model|jev] [--variant base|inverted|w2|w3]
+//        [--via direct|port] [--backend model|jev|gemini] [--variant base|inverted|w2|w3]
 // E1: 240 posts in a channel bound to the Expense checker. Labels: work / not.
 // E2: 150 teammate @-mentions of the person's partner in an unbound channel, read against 0, 1, 3 or 5
 //     of the person's Autos. Labels: an Auto / none / partner. "none" is the only pick that would skip
@@ -24,7 +24,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AUTOS, E1, E1_AUTO, E2, whoOf, type E1Item, type E2Item } from "./exp-routing/corpus.ts";
 import { doorQuestion } from "../../core/src/channel-door.ts";
-import { createDecide, jevBackend, modelBackend, type DecideBackend, type DecideQuestion } from "../../core/src/decide.ts";
+import { createDecide, geminiDecisionBackend, jevBackend, modelBackend, type DecideBackend, type DecideQuestion } from "../../core/src/decide.ts";
+import { createGeminiDecision, GEMINI_DECISION_TIMEOUT_MS, type GeminiDecisionClient } from "../../core/src/gemini-decision.ts";
 import { createJev, JEV_TIMEOUT_MS, type JevClient } from "../../core/src/jev.ts";
 import { mentionQuestion } from "../../core/src/mention-read.ts";
 
@@ -39,12 +40,14 @@ const REPEAT = Math.max(1, Number(arg("repeat", "3")));
 const CONC = Math.max(1, Number(arg("concurrency", "6")));
 const LIMIT = Number(arg("limit", "0"));
 const VIA = arg("via", "direct") as "direct" | "port";
-const BACKEND = arg("backend", "model") as "model" | "jev";
+const BACKEND = arg("backend", "model") as "model" | "jev" | "gemini";
 const VARIANT = arg("variant", "base") as "base" | "inverted" | "w2" | "w3";
-if (BACKEND === "jev" && VIA !== "port") throw new Error("--backend jev runs through the port: add --via port");
+const TYPED = BACKEND === "jev" || BACKEND === "gemini";
+if (TYPED && VIA !== "port") throw new Error(`--backend ${BACKEND} runs through the port: add --via port`);
 if (BACKEND === "jev" && !process.env.JEV_API_KEY) throw new Error("--backend jev needs JEV_API_KEY in this run's environment (the author's own key; it is never read from a file)");
-const ARM = VIA === "port" ? `-port-${BACKEND}${BACKEND === "jev" && VARIANT !== "base" ? `-${VARIANT}` : ""}` : "";
-const BASE = `${new Date().toLocaleDateString("sv")}-exp-routing-${arg("e", "e1")}${ARM}-${BACKEND === "jev" ? "jev" : MODEL}`;
+if (BACKEND === "gemini" && !process.env.GEMINI_API_KEY) throw new Error("--backend gemini needs GEMINI_API_KEY in this run's environment (the author's own key; it is never read from a file)");
+const ARM = VIA === "port" ? `-port-${BACKEND}${TYPED && VARIANT !== "base" ? `-${VARIANT}` : ""}` : "";
+const BASE = `${new Date().toLocaleDateString("sv")}-exp-routing-${arg("e", "e1")}${ARM}-${TYPED ? BACKEND : MODEL}`;
 const RESULTS = resolve(import.meta.dir, "results");
 const date = new Date().toLocaleDateString("sv");
 const CWD = mkdtempSync(join(tmpdir(), "exp-routing-"));
@@ -154,7 +157,10 @@ async function twoTries<T>(system: string, prompt: string, read: (r: Record<stri
 
 /** Jev's price per million input tokens (output is free), as the vendor lists it (research/299 §0). */
 const JEV_PER_MTOK = 0.042;
+/** Gemini Decision 1's price per million input tokens (output is free). */
+const GEMINI_DECISION_PER_MTOK = 0.1;
 let jevIn = 0;
+let geminiIn = 0;
 const jevClient = BACKEND === "jev" ? createJev({ key: () => process.env.JEV_API_KEY, ...(process.env.DUCTER_JEV_MODEL ? { model: process.env.DUCTER_JEV_MODEL } : {}) }) : undefined;
 const jevCounted: JevClient | undefined = jevClient
   ? {
@@ -166,9 +172,27 @@ const jevCounted: JevClient | undefined = jevClient
         }),
     }
   : undefined;
-/** The question's wording, for Jev's spread and its polarity check (the options and their meaning stay). */
+const geminiClient =
+  BACKEND === "gemini"
+    ? createGeminiDecision({
+        key: () => process.env.GEMINI_API_KEY,
+        ...(process.env.DUCTER_GEMINI_DECISION_BASE ? { base: process.env.DUCTER_GEMINI_DECISION_BASE } : {}),
+        ...(process.env.DUCTER_GEMINI_DECISION_MODEL ? { model: process.env.DUCTER_GEMINI_DECISION_MODEL } : {}),
+      })
+    : undefined;
+const geminiCounted: GeminiDecisionClient | undefined = geminiClient
+  ? {
+      ask: (req, signal) =>
+        slot(async () => {
+          const r = await geminiClient.ask(req, signal);
+          geminiIn += r.usage?.total_input_tokens ?? 0;
+          return r;
+        }),
+    }
+  : undefined;
+/** The question's wording, for a typed decision backend's spread and polarity check (the options and their meaning stay). */
 function variantOf(q: DecideQuestion): DecideQuestion {
-  if (VARIANT === "base" || BACKEND !== "jev") return q;
+  if (VARIANT === "base" || !TYPED) return q;
   const door = q.door === "door";
   const words = {
     inverted: door ? "Does this post ask the Auto for nothing at all (thanks, a greeting, people talking to each other), rather than hand it a piece of its work?" : "Is this teammate's message one that gives none of the listed Autos anything to do, rather than one that hands one of them a piece of work?",
@@ -186,9 +210,9 @@ async function portRead(it: E1Item | E2Item, i: number, run: number): Promise<Re
     why = String(lastJson(c.text)?.why ?? "");
     return { text: c.text ?? "" };
   });
-  const backend = BACKEND === "jev" ? jevBackend(jevCounted!) : model;
+  const backend = BACKEND === "jev" ? jevBackend(jevCounted!) : BACKEND === "gemini" ? geminiDecisionBackend(geminiCounted!) : model;
   const reads: { ms: number }[] = [];
-  const decide = createDecide({ backend: () => backend, now: () => performance.now(), log: (b) => reads.push(b), timeoutMs: BACKEND === "jev" ? JEV_TIMEOUT_MS : 180_000, budget: { door: 1e9, mention: 1e9 } });
+  const decide = createDecide({ backend: () => backend, now: () => performance.now(), log: (b) => reads.push(b), timeoutMs: BACKEND === "jev" ? JEV_TIMEOUT_MS : BACKEND === "gemini" ? GEMINI_DECISION_TIMEOUT_MS : 180_000, budget: { door: 1e9, mention: 1e9 } });
   let q: DecideQuestion;
   if (E === "e1") {
     const x = it as E1Item;
@@ -208,11 +232,11 @@ async function portRead(it: E1Item | E2Item, i: number, run: number): Promise<Re
     why: d.fell ? `fell: ${d.fell}${said}` : `${why}${d.p !== undefined ? ` p ${d.p.toFixed(2)}` : ""}`,
     cost: calls.reduce((a, c) => a + c.cost, 0),
     wallMs: ms,
-    apiMs: BACKEND === "jev" ? ms : calls.reduce((a, c) => a + (c.apiMs ?? 0), 0),
+    apiMs: TYPED ? ms : calls.reduce((a, c) => a + (c.apiMs ?? 0), 0),
     inTok: calls.reduce((a, c) => a + c.inTok, 0),
     outTok: calls.reduce((a, c) => a + c.outTok, 0),
     tries: Math.max(1, calls.length),
-    model: BACKEND === "jev" ? d.model : calls.at(-1)?.model,
+    model: TYPED ? d.model : calls.at(-1)?.model,
     ...(d.p !== undefined ? { p: d.p } : {}),
     ...(d.fell ? { fell: d.fell } : {}),
   };
@@ -260,11 +284,13 @@ const q = (xs: number[], p: number) => {
   return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))]! : 0;
 };
 const byId = new Map(items.map((x) => [x.id, x]));
-const cost = recs.reduce((a, r) => a + r.cost, 0) + (jevIn * JEV_PER_MTOK) / 1e6;
+const cost = recs.reduce((a, r) => a + r.cost, 0) + (jevIn * JEV_PER_MTOK) / 1e6 + (geminiIn * GEMINI_DECISION_PER_MTOK) / 1e6;
 const lines: string[] = [];
-lines.push(`# research/299 ${E.toUpperCase()}: ${E === "e1" ? "the door read" : "the mention read"}${VIA === "port" ? ` through the decision port, on ${BACKEND === "jev" ? `Jev (${VARIANT} wording)` : MODEL}` : ` (${E === "e1" ? "as built, D883" : "proposed"}) on ${MODEL}`}`, "");
+const typedLabel = BACKEND === "jev" ? `Jev (${VARIANT} wording)` : `Gemini Decision (${VARIANT} wording)`;
+lines.push(`# research/299 ${E.toUpperCase()}: ${E === "e1" ? "the door read" : "the mention read"}${VIA === "port" ? ` through the decision port, on ${TYPED ? typedLabel : MODEL}` : ` (${E === "e1" ? "as built, D883" : "proposed"}) on ${MODEL}`}`, "");
 lines.push(`${date}. ${items.length} items × ${REPEAT} runs = ${recs.length} reads, concurrency ${CONC}, model ${[...new Set(recs.map((r) => r.model).filter(Boolean))].join(", ")}. Corpus: \`packages/partner/eval/exp-routing/corpus.ts\` (synthetic, zh and en). Raw: \`${BASE}.json\`.`, "");
-lines.push(`Spend $${cost.toFixed(4)} (${BACKEND === "jev" ? `Jev: ${jevIn} input tokens at $${JEV_PER_MTOK}/MTok` : "claude -p's own total_cost_usd"}); wall ${Math.round((Date.now() - started) / 1000)} s.${VIA === "port" ? ` Fell back through the port: ${recs.filter((r) => r.fell).length} (${[...new Set(recs.map((r) => r.fell).filter(Boolean))].join(", ") || "none"}).` : ""}`, "");
+const spendNote = BACKEND === "jev" ? `Jev: ${jevIn} input tokens at $${JEV_PER_MTOK}/MTok` : BACKEND === "gemini" ? `Gemini Decision: ${geminiIn} input tokens at $${GEMINI_DECISION_PER_MTOK}/MTok` : "claude -p's own total_cost_usd";
+lines.push(`Spend $${cost.toFixed(4)} (${spendNote}); wall ${Math.round((Date.now() - started) / 1000)} s.${VIA === "port" ? ` Fell back through the port: ${recs.filter((r) => r.fell).length} (${[...new Set(recs.map((r) => r.fell).filter(Boolean))].join(", ") || "none"}).` : ""}`, "");
 const wall = recs.map((r) => r.wallMs);
 const api = recs.map((r) => r.apiMs ?? 0);
 lines.push(`Latency per read: through a fresh \`claude -p\` p50 ${q(wall, 0.5)} ms, p95 ${q(wall, 0.95)} ms; the model's own API time p50 ${q(api, 0.5)} ms, p95 ${q(api, 0.95)} ms (the floor a direct API call would have). Tokens per read: in ${Math.round(recs.reduce((a, r) => a + r.inTok, 0) / recs.length)}, out ${Math.round(recs.reduce((a, r) => a + r.outTok, 0) / recs.length)}. Unreadable after two tries: ${recs.filter((r) => !r.parsed).length}; second tries: ${recs.filter((r) => r.tries > 1).length}.`, "");
@@ -334,7 +360,7 @@ for (const [id, rs] of [...wrong].sort((a, b) => b[1].length - a[1].length)) {
 }
 
 const base = BASE;
-writeFileSync(join(RESULTS, `${base}.json`), JSON.stringify({ e: E, model: BACKEND === "jev" ? "jev" : MODEL, via: VIA, backend: BACKEND, variant: VARIANT, repeat: REPEAT, items: items.length, cost, recs: recs.sort((a, b) => a.id.localeCompare(b.id) || a.run - b.run) }, null, 1) + "\n");
+writeFileSync(join(RESULTS, `${base}.json`), JSON.stringify({ e: E, model: TYPED ? BACKEND : MODEL, via: VIA, backend: BACKEND, variant: VARIANT, repeat: REPEAT, items: items.length, cost, recs: recs.sort((a, b) => a.id.localeCompare(b.id) || a.run - b.run) }, null, 1) + "\n");
 writeFileSync(join(RESULTS, `${base}.md`), lines.join("\n") + "\n");
 console.log(lines.slice(0, 30).join("\n"));
 console.log(`\nwrote ${base}.{json,md}`);
