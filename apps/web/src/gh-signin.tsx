@@ -68,7 +68,9 @@ export function GhSignIn({ which, inline }: { which: GhWhich; inline?: boolean }
             <span class="nt-gh-n">1</span>
             <span class="nt-gh-what">
               <small>{t("newtask.gh.step1")}</small>
-              <code class="nt-gh-url">{url.replace(/^https:\/\//, "")}</code>
+              <code class="nt-gh-url">{/* Read to type on another device: it breaks after a slash, never cut. */}
+                {url.replace(/^https:\/\//, "").split("/").flatMap((x, i) => (i ? ["/", <wbr />, x] : [x]))}
+              </code>
             </span>
             <Btn kind="secondary" size="sm" label={t("newtask.gh.open")} onClick={() => A.ntGhOpen(which)} />
           </div>

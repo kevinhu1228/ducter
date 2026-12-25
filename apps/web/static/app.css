@@ -6544,9 +6544,7 @@ ol.tries b {
   font-family: var(--mono);
   font-size: var(--sm);
   color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .nt-gh-code {
   font-family: var(--mono);
