@@ -254,10 +254,16 @@ func TestOnePasswordShots(t *testing.T) {
 					a.af.opToken, a.af.sentAt = "ops_x", a.Now()
 					f.Reason, f.Code = "invalid", "op_token"
 				})
+				// An op too old is found when a token is pasted.
+				panel("form-old", protocol.OnePasswordView{Op: true}, 0, func(a *App, f *protocol.ServerFrame) {
+					a.opEdit()
+					a.af.opToken, a.af.sentAt = "ops_x", a.Now()
+					f.Reason, f.Code = "invalid", "op_old"
+				})
 				panel("connected", opOn, 4, nil)
 				panel("connected-open", opOn, 4, open)
 				panel("many", opOn, 20, nil)
-				for _, p := range []string{"token", "not_installed", "old", "unreachable", "slow", "limit", "failed"} {
+				for _, p := range []string{"token", "not_installed", "unreachable", "slow", "limit", "failed"} {
 					v := opOn
 					v.Problem = p
 					v.Op = p != "not_installed"

@@ -96,8 +96,8 @@ async function startChrome() {
 }
 
 type Chrome = Awaited<ReturnType<typeof startChrome>>;
-const problems = ["token", "not_installed", "old", "unreachable", "slow", "limit", "failed"];
-const whys = [...problems, "moved", "none", "no_password", "no_code"];
+const problems = ["token", "not_installed", "unreachable", "slow", "limit", "failed"];
+const whys = [...problems, "old", "moved", "none", "no_password", "no_code"];
 
 async function shot(chrome: Chrome, w: number, lang: "zh" | "en", dark: boolean, port: number, state: string) {
   const { send, evalJS } = chrome;
@@ -118,12 +118,12 @@ async function shot(chrome: Chrome, w: number, lang: "zh" | "en", dark: boolean,
     if (!ok) console.log(`[${state} ${w} ${lang}] no button ${needle}`);
     await sleep(400);
   };
-  if (["noop", "form", "form-connecting", "form-refused"].includes(state)) await click(zh ? "连上 1Password" : "Connect 1Password");
-  if (state === "form-connecting" || state === "form-refused") {
+  if (["noop", "form", "form-connecting", "form-refused", "form-old"].includes(state)) await click(zh ? "连上 1Password" : "Connect 1Password");
+  if (state.startsWith("form-")) {
     await evalJS(`(() => { const i = document.querySelector("#af-op-token"); i.value = "ops_" + "x".repeat(${state === "form-refused" ? 40 : 41}); i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
     await sleep(100);
     await evalJS(`[...document.querySelectorAll(".af-form .btn")].find((b) => ["连上", "Connect"].includes(b.innerText.trim())).click()`);
-    await sleep(state === "form-refused" ? 1600 : 250);
+    await sleep(state === "form-connecting" ? 250 : 1600);
   }
   if (["connected-open", "remove", "renew", "none"].includes(state)) await click(zh ? "已连上 1Password" : "1Password is connected");
   if (problems.includes(state)) await evalJS(`[...document.querySelectorAll("button.set-row")].find((b) => b.querySelector("b")?.innerText === "1Password").click()`);
@@ -140,11 +140,11 @@ async function shot(chrome: Chrome, w: number, lang: "zh" | "en", dark: boolean,
   if (wide || small !== "[]") console.log(`[${state} ${w} ${lang}]`, wide ? "WIDER THAN THE SCREEN" : "", small);
 }
 
-const states = (process.env.STATES ?? ["empty", "noop", "form", "form-connecting", "form-refused", "connected", "connected-open", "remove", "renew", "none", "many", "item", ...problems, ...whys.map((x) => `card-${x}`)].join(",")).split(",");
+const states = (process.env.STATES ?? ["empty", "noop", "form", "form-connecting", "form-refused", "form-old", "connected", "connected-open", "remove", "renew", "none", "many", "item", ...problems, ...whys.map((x) => `card-${x}`)].join(",")).split(",");
 const widths = (process.env.WIDTHS ?? "390,1400").split(",").map(Number);
 const langs = (process.env.LANGS ?? "zh,en").split(",") as ("zh" | "en")[];
 const modes = (process.env.MODES ?? "light,dark").split(",");
-const home = (s: string) => (s.startsWith("card-") ? "connected" : s.startsWith("form") ? "empty" : ["connected-open", "remove", "renew", "item"].includes(s) ? "connected" : s);
+const home = (s: string) => (s.startsWith("card-") ? "connected" : s === "form-old" ? "old" : s.startsWith("form") ? "empty" : ["connected-open", "remove", "renew", "item"].includes(s) ? "connected" : s);
 const chrome = await startChrome();
 try {
   for (const state of states)

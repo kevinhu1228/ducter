@@ -44,7 +44,7 @@ const op: Op = {
     const ok = (out: string): OpResult => ({ code: 0, out, err: "" });
     const no = (err: string): OpResult => ({ code: 1, out: "", err: `[ERROR] ${err}` });
     if (!op.here()) return { code: null, out: "", err: "", missing: true };
-    if (args[0] === "--version") return ok(broken && state === "old" ? "2.10.0" : "2.31.0");
+    if (args[0] === "--version") return ok(state === "old" ? "2.10.0" : "2.31.0");
     if (ready) await Bun.sleep(700); // long enough to see it wait
     if (broken) {
       if (state === "slow") return { code: null, out: "", err: "", timedOut: true };
@@ -74,7 +74,8 @@ core.setRunner(stubRunner(core));
 core.setPartner({ onTrigger() {} });
 core.settings.set({ language: zh ? "zh" : "en" });
 core.autofill.store.put({ kind: "signin", site: "https://booking.com", username: "ada@example.com", password: "demo-only-not-real" });
-if (state !== "noop" && state !== "empty") {
+// An `op` too old is found when a token is pasted, so that home isn't connected yet.
+if (!["noop", "empty", "old"].includes(state)) {
   await core.autofill.onePassword.connect(TOKEN);
   if (!["connected", "many", "none"].includes(state)) {
     broken = true;
