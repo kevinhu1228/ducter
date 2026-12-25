@@ -358,22 +358,6 @@ export function PartnerMark({ persona }: { persona: string | undefined }) {
   );
 }
 
-/** D312: another partner's own question, listed in On hand: a tap shows that partner's conversation, where it is answered. */
-export function OtherAsk({ a }: { a: PartnerAsk }) {
-  const p = A.partners?.find((x) => x.id === a.persona);
-  if (!p) return null;
-  return (
-    <button class="other-ask" data-look={p.look} data-ask={a.decisionId} onClick={() => A.switchPartner(a.persona)} title={t("partners.switch", p.name)}>
-      <Stone look={p.look} figure={p.figure} size={32} who={p.name} />
-      <span class="ask-words">
-        <span class="who">{t("partners.asks.from", p.name)}</span>
-        <span class="q">{a.question}</span>
-      </span>
-      <Chev cls="go" />
-    </button>
-  );
-}
-
 /** D513: what a partner's row says under its name: the last thing said in its conversation (the
  *  person's own words marked as theirs), else what it looks after, else that nothing was said. */
 function lastWords(p: PartnerInfo): string {

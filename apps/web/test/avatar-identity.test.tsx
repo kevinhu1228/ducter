@@ -302,17 +302,13 @@ describe("D568: a second partner's own face on every surface", () => {
     done();
   });
 
-  test("words 小新 passed on, and another partner's ask, wear 小新", async () => {
+  test("words 小新 passed on wear 小新", async () => {
     await rig(1180);
-    const { OtherAsk, PassedFrom } = await import("../src/partners.tsx");
+    const { PassedFrom } = await import("../src/partners.tsx");
     const passed = await draw(() => PassedFrom({ from: "p2" }));
     const passedFace = passed.root.all().find((e) => has(e, "stone"))!;
     own(passedFace);
     passed.done();
-    const ask = await draw(() => OtherAsk({ a: { persona: "p2", question: "帮我看看这个", decisionId: "d1" } as never }));
-    const askFace = ask.root.all().find((e) => has(e, "stone"))!;
-    own(askFace);
-    ask.done();
   });
 
   test("the switcher has each partner in its own clay and figure", async () => {

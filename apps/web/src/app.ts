@@ -5144,14 +5144,6 @@ class AppState {
     this.changed();
   }
 
-  defaultable(): DecisionState[] {
-    return this.S.openDecisions().filter((d) => d.reversible);
-  }
-
-  goOnAllDefaults() {
-    for (const d of this.defaultable()) this.decide(d.decisionId, d.defaultOption === "go" ? "go" : "hold");
-  }
-
   /** D602: the task whose 结束任务 asks in place (its one line under the head), or none. */
   ending?: string;
 

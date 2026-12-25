@@ -177,6 +177,13 @@ function cantWords(task: Task): string {
   return cantLine(cantOf(task)!);
 }
 
+/** Why a failed task says it failed; "" when its last report was of something else (it said it was done,
+ *  or how far it was, and then broke): never the reason, nor what came of it (D1154). */
+export function failedReport(x: Task): string {
+  const r = reportOf(x);
+  return r && r.state !== "done" && r.state !== "progress" ? r.summary : "";
+}
+
 /**
  * What a stopped or failed task needs, from what the home already says, never a model: a start it
  * couldn't make (D395, D415), its agent signed out on its computer (D363), its computer gone (D157),
@@ -185,7 +192,7 @@ function cantWords(task: Task): string {
  */
 export function stuckOf(x: Task, name = briefName(title(x)) || t("task.unknown")): BriefNeed {
   const failed = attention(x) === "failed";
-  const said = firstSentence(sayable(reportOf(x)?.summary ?? "", A.readerLang(x)));
+  const said = firstSentence(sayable((failed ? failedReport(x) : reportOf(x)?.summary) ?? "", A.readerLang(x)));
   // The card's line is the sentence without the task's name (the card names it).
   const of = (kind: StuckKind, text: string, line: string, more: Partial<BriefNeed> = {}): BriefNeed => ({ task: x, kind, text, line, ...more });
   const cant = cantOf(x);

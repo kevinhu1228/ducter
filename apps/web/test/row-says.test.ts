@@ -1,7 +1,7 @@
 // D1152: one row, one budget. What a task's row says, as a table of the shapes a board really holds:
 // its mark, its one time, its one sentence, at most three facts in the spec's order, and what went to
 // the tooltip; then the budget itself, over every shape, room and heading.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { strings } from "../src/i18n.ts";
 import { A } from "../src/app.ts";
 import { ROW_FACTS, rowSays, rowTip, usualProject, type RowCtx, type RowSays } from "../src/row-says.ts";
@@ -31,6 +31,8 @@ const CASES: { id: string; over: Over; wait?: Over; seen?: boolean; want: Partia
   { id: "at work, nothing better to say", over: {}, want: { mark: "working", sentence: "", factWords: [] } },
   { id: "needs you", over: { attention: "needs_you" }, want: { mark: "needs", ink: "needs" } },
   { id: "failed", over: { attention: "failed" }, want: { mark: "failed", ink: "failed" } },
+  { id: "failed after it said done", over: { attention: "failed", lastReport: { taskId: "x", state: "done", summary: "Nightly build: done.", evidence: [], questions: [] } }, want: { mark: "failed", ink: "failed", sentence: "It stopped on an error I didn't recognise." } },
+  { id: "failed, and said why", over: { attention: "failed", lastReport: { taskId: "x", state: "failed", summary: "The disk is full.", evidence: [], questions: [] } }, want: { mark: "failed", ink: "failed", sentence: "The disk is full." } },
   { id: "done, merged", over: { attention: "done", prs: [pr(15773, {}, "merged")], gist: { text: "The index is read once.", reportSeq: 1 } }, want: { mark: "done", ink: "muted", time: "11:40", factWords: ["#15773 Merged"] } },
   { id: "elsewhere", over: { projectKey: SITE, projectName: "website", place: repo("website") }, want: { mark: "working", factWords: ["website"] } },
   { id: "stopped", over: { attention: "blocked", updatedAt: iso(-3 * 60 * MIN) }, seen: true, want: { mark: "stopped", ink: "", time: "3 h ago", factWords: [] } },
@@ -45,6 +47,9 @@ const CASES: { id: string; over: Over; wait?: Over; seen?: boolean; want: Partia
 
 const CTX: RowCtx = { room: "board", project: ORCHARD, computer: "local", partner: "default" };
 const row = (id: string, ctx: Partial<RowCtx> = {}) => rowSays(A.S.tasks.get(id)!, { ...CTX, ...ctx }, now);
+
+const hadPartners = A.partners;
+afterAll(() => void (A.partners = hadPartners));
 
 beforeEach(() => {
   A.S = new Store();

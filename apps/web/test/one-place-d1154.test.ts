@@ -46,8 +46,10 @@ describe.if(!!CHROME)("in the real client", () => {
   const press = async (tab: Tab, find: string, modifiers = 0) => {
     let at: { x: number; y: number; hit: boolean; w: number; h: number } | null = null;
     // A level move draws over the page for a moment: wait for the page itself to be there.
-    for (let i = 0; i < 40 && !at?.hit; i++) {
+    // And for the list to have come to rest (the row just opened scrolls into view).
+    for (let i = 0, y = Number.NaN; i < 60 && !(at?.hit && at.y === y); i++) {
       if (i) await sleep(25);
+      y = at?.y ?? Number.NaN;
       at = await tab.probe<{ x: number; y: number; hit: boolean; w: number; h: number } | null>(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({ block: "nearest", inline: "nearest" }); const r = e.getBoundingClientRect(); const x = r.x + Math.min(r.width / 2, 40), y = r.y + r.height / 2; const h = document.elementFromPoint(x, y); return { x, y, w: r.width, h: r.height, hit: !!h && e.contains(h) }; })()`);
     }
     expect({ find, there: !!at, hit: at?.hit }).toEqual({ find, there: true, hit: true });
@@ -91,6 +93,61 @@ describe.if(!!CHROME)("in the real client", () => {
       await until(tab, "two columns", `document.querySelectorAll(".desk-col .ftabs").length === 2 && document.querySelector(".toast button") && ${sb} === ${before + 1}`);
       await press(tab, `document.querySelector(".toast button")`);
       await until(tab, "undone", `document.querySelector(".desk-col.lone") && ${sb} === ${before} && location.hash.startsWith("#task=d1")`);
+    });
+  }, 60_000);
+
+  test("a task dragged to an edge, and one chosen from the list, stand beside; Undo takes each back", async () => {
+    await withChrome(async (tab) => {
+      const mod = process.platform === "darwin" ? 4 : 2;
+      await start(tab, 1400, "task=w2/full");
+      await until(tab, "the task alone", `document.querySelector(".desk-col.lone")`);
+      await until(tab, "at rest", `!document.activeViewTransition`);
+      const undone = async () => {
+        await press(tab, `document.querySelector(".toast button")`);
+        await until(tab, "undone", `document.querySelector(".desk-col.lone") && location.hash.startsWith("#task=w2")`);
+      };
+      const from = await tab.probe<{ x: number; y: number }>(`(() => { const e = document.querySelector('.sb-row[data-sb="task:d4"] .sb-main'); e.scrollIntoView({ block: "nearest" }); const r = e.getBoundingClientRect(); return { x: r.left + 60, y: r.top + r.height / 2 }; })()`);
+      let down = false;
+      const mouse = (type: string, x: number, y: number) => tab.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mousePressed" || (type === "mouseMoved" && down) ? 1 : 0, clickCount: 1 }).then(() => void (down = type === "mousePressed" || (type === "mouseMoved" && down)));
+      await mouse("mouseMoved", from.x, from.y);
+      await mouse("mousePressed", from.x, from.y);
+      for (let i = 1; i <= 10; i++) await mouse("mouseMoved", from.x + ((1380 - from.x) * i) / 10, from.y + ((500 - from.y) * i) / 10);
+      await until(tab, "held", `document.querySelector(".desk-ghost")`);
+      await mouse("mouseReleased", 1380, 500);
+      await until(tab, "dropped at the right", `[...document.querySelectorAll(".desk-col")].map((c) => c.dataset.col).join() === "w2,d4" && document.querySelector(".toast button")`);
+      await undone();
+      const key = (type: string, k: string, code: string, vk: number, modifiers = 0) => tab.send("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk, modifiers });
+      await key("rawKeyDown", "\\", "Backslash", 220, mod);
+      await until(tab, "the list to choose from", `document.activeElement?.matches("input")`);
+      await key("rawKeyDown", "Enter", "Enter", 13);
+      await until(tab, "chosen beside", `document.querySelectorAll(".desk-col .ftabs").length === 2 && document.querySelector(".toast button")`);
+      await undone();
+    });
+  }, 60_000);
+
+  test("a row that asks is answered where it stands; one that merges only opens", async () => {
+    await withChrome(async (tab) => {
+      const act = (id: string, n: number) => `document.querySelectorAll('.onhand-list [data-row="${id}"] .tr-acts .btn')[${n}]`;
+      for (const w of [390, 1400]) {
+        await start(tab, w, w >= 1000 ? "onhand/full" : "onhand");
+        await until(tab, "the asks", `document.querySelectorAll('.onhand-list .k-needs').length >= 2`);
+        expect(await tab.probe<number>("document.querySelectorAll('.onhand-list .decision').length")).toBe(0);
+        const words = (id: string) => tab.probe<string[]>(`[...document.querySelectorAll('.onhand-list [data-row="${id}"] .tr-acts .btn .lbl')].map((e) => e.textContent)`);
+        expect(await words("n1")).toEqual(["English first", "Reply…"]);
+        expect(await words("n4")).toEqual(["Open"]);
+        if (w < 1000) await until(tab, "a thumb's height, not the whole width", `(() => { const r = ${act("n1", 0)}.getBoundingClientRect(); return r.height >= 44 && r.width < innerWidth * 0.8; })()`);
+        // Reply… opens the card's own field under the row, and Cancel takes it back.
+        await press(tab, act("n1", 1));
+        await until(tab, "the field", `document.querySelector('[data-row="n1"] .ask-reply textarea')`);
+        await press(tab, `document.querySelectorAll('[data-row="n1"] .ask-reply .btn')[1]`);
+        await until(tab, "the buttons again", act("n1", 1));
+      }
+      await press(tab, act("n4", 0));
+      await until(tab, "opened", `location.hash.startsWith("#task=n4")`);
+      await press(tab, `document.querySelector('.sb-place[data-place="all"] .sb-main')`);
+      await until(tab, "back", act("n1", 0));
+      await press(tab, act("n1", 0));
+      await until(tab, "answered", `!${act("n1", 0)} && /^#onhand/.test(location.hash)`);
     });
   }, 60_000);
 

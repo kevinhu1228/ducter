@@ -2,6 +2,7 @@
 // sheets (a decision opened from a notification; this phone's settings). Behavior follows the
 // desktop client (apps/desktop/internal/views); copy comes only from i18n.ts.
 import { PinTabs, useTabSwipe } from "./desk.tsx";
+import { answersInRow, defaultable, goOnAllDefaults } from "./ask-row.ts";
 import { PicksBlock } from "./picks.tsx";
 import { openPhone, PhoneAskBody } from "./phone-use.tsx";
 import { seeDraft } from "./finds.tsx";
@@ -1946,7 +1947,7 @@ function Living({ e, items: given, chipOwner }: { e: Entry; items: LivingItem[];
   // D586: the conversation asks one thing at a time; the others wait behind D535's one line over
   // the composer, never a second count here (the bar's, the line's and this one disagreed).
   const head = shown ? waiting : waiting.slice(0, 1);
-  const defaults = waiting.filter((x) => x.d.reversible).length;
+  const defaults = waiting.filter((x) => answersInRow(x.d)).length;
   const news = items.filter((it) => it.kind === "failed" || it.kind === "done");
   const lines = shown ? items.filter((it) => it.kind === "progress" || it.kind === "blocked") : [];
   // D967 (the morning story): coming back, what was answered for them as they said, then what waits;
@@ -1979,7 +1980,7 @@ function Living({ e, items: given, chipOwner }: { e: Entry; items: LivingItem[];
           (D587: an ask still being put into words is never in head, so one is). */}
       {defaults >= 2 && head.length > 0 && (
         <div class="qrow gather">
-          <button class="tb" onClick={() => A.goOnAllDefaults()}>{t("decision.goall", A.defaultable().length)}</button>
+          <button class="tb" onClick={() => goOnAllDefaults()}>{t("decision.goall", defaultable().length)}</button>
         </div>
       )}
     </section>
@@ -3512,7 +3513,7 @@ const stateWordOf = (task: Task): string => {
 /** D484: where it stands in one sentence, as Share sends it: what it waits for, else its state. */
 export const stateSentenceOf = (task: Task): string => (attention(task) === "blocked" && storyOf(task).words) || stateWordOf(task);
 
-export function TaskView({ id, full, column, tight: barTight }: { id: string; /** On its own at the whole screen: the frame's bar is over it (board.tsx). */ full?: boolean; /** One column of a group's layout: its tab names it, so its head doesn't again. */ column?: boolean; /** The frame's bar had no room for its PR and verb. */ tight?: boolean }) {
+export function TaskView({ id, full, column, placed, tight: barTight }: { id: string; /** On its own at the whole screen: the frame's bar is over it (board.tsx). */ full?: boolean; /** One column of a group's layout: its tab names it, so its head doesn't again. */ column?: boolean; /** That tab says its project too. */ placed?: boolean; /** The frame's bar had no room for its PR and verb. */ tight?: boolean }) {
   const task = A.S.tasks.get(id);
   const phone = usePhone();
   // D635: a task beside the conversation (a wide pane or a fold split) has the compact bar
@@ -3820,7 +3821,7 @@ export function TaskView({ id, full, column, tight: barTight }: { id: string; /*
           <div class="head-words">
             {/* Under its tab, which has the name, the head starts with where the task stands. */}
             <h1 class={column ? "sr" : undefined} title={safe(title(task))}>{safe(cutAtWord(shortTitle(title(task)), 90)) || t("task.unknown")}</h1>
-            <TaskMeta task={task} stateLabel={stateWord} />
+            <TaskMeta task={task} stateLabel={stateWord} placed={placed} />
             {/* D602: 结束任务 asks in place, one line under the meta line. */}
             <EndAsk task={task} />
             {/* D261: what it waits for, always (its waiter, its reason, what it last reported, or

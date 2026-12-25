@@ -360,7 +360,7 @@ export function backWords(w: WaiterView | undefined, now = Date.now()): string {
   if (!w) return "";
   if (w.limit) return limitState(w, now);
   const b = backOf(w, now);
-  if (b.at) return tp("watch.back", soonish(b.at, now));
+  if (b.at) return backAt(b.at, now);
   return w.event ? t("watch.back.when") : "";
 }
 
@@ -409,6 +409,9 @@ export function LimitCard({ w }: { w: WaiterView }) {
 }
 
 /** A time of day, with its day only when it isn't today. */
+/** "Back at 21:59", or with its day "Back tomorrow 9:00". */
+export const backAt = (iso: string, now = Date.now()): string => tp(day(A.L, iso, now) === day(A.L, new Date(now).toISOString(), now) ? "watch.back" : "watch.back.day", soonish(iso, now));
+
 function soonish(iso: string, now = Date.now()): string {
   return day(A.L, iso, now) === day(A.L, new Date(now).toISOString(), now) ? clock(iso) : when(A.L, iso, now);
 }

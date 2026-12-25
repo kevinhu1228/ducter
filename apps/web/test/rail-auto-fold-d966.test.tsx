@@ -1,4 +1,4 @@
-// D966 (a): beside an opened task an Auto is one row, never its rounds. The author on 2026-12-10:
+// D966 (a), D1154: the list of tasks holds neither an Auto nor its rounds. The author on 2026-12-10:
 // an hourly Auto's 22 finished rounds stood as 22 rows of 今天做完 in the rail (research/308), because
 // the board's Auto fold (D511) was switched off there. Drawn by the real list (Preact into a small DOM,
 // the harness of keep-ask-379).
@@ -218,7 +218,7 @@ afterAll(async () => {
 const now = new Date().toISOString();
 const card = (id: string, title: string, attention: string) => ({ taskId: id, persona: "default", title, project: "", place: { kind: "none" }, harness: "claude-code", attention, residency: "warm", openedAt: now, updatedAt: now });
 
-test("D966 (a): the rail beside an opened task shows an Auto once, not its rounds", async () => {
+test("D966 (a): All tasks shows neither an Auto nor its rounds", async () => {
   const { A } = await import("../src/app.ts");
   const { Store } = await import("../src/store.ts");
   const { strings } = await import("../src/i18n.ts");
@@ -242,7 +242,7 @@ test("D966 (a): the rail beside an opened task shows an Auto once, not its round
   const root = new El("div");
   render(h(OnHandList, { room: "side" }), root as never);
   const text = root.textContent;
-  expect(text).toContain("nowledge-co 自动 PR"); // its title, the last two characters held together (noOrphan)
+  expect(text).not.toContain("nowledge-co 自动 PR"); // D1154: it is the sidebar's one Auto place, never a card here
   expect(text).not.toContain("第 3 轮");
   expect(text).toContain("Connect every local AI tool");
   expect(L.order.some((id) => id.startsWith("r"))).toBe(false); // ⌘⇧] never walks a round

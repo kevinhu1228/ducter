@@ -414,7 +414,7 @@ export function CarryGhost() {
   const x = carry && !carry.tab ? A.S.tasks.get(carry.id) : undefined;
   if (!x) return null;
   return createPortal(
-    <div class="desk-ghost" style={{ transform: `translate(${carry!.x + 10}px, ${carry!.y - 18}px)` }} aria-hidden="true">
+    <div class="desk-ghost" style={{ transform: `translate(${Math.max(8, Math.min(carry!.x + 10, innerWidth - 268))}px, ${carry!.y - 18}px)` }} aria-hidden="true">
       <TaskMark x={x} />
       <span>{shortTitle(title(x))}</span>
     </div>,
@@ -548,7 +548,7 @@ function Column({ desk, tabs, front, open, bench, places }: { desk: Desk; tabs: 
           {P.at === front && <PickBeside at={plus} desk={desk} withId={front} to={{ after: tabs.at(-1)! }} label={label} />}
         </span>
       </div>
-      <TaskView key={front} id={front} column />
+      <TaskView key={front} id={front} column placed={places} />
       {focused && bench && task && <Workbench key={front} task={task} sheet over />}
     </section>
   );

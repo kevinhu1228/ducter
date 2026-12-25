@@ -2,7 +2,7 @@
 // for and four an Auto carries, three pinned, seventeen Autos (one with eight rounds), a goal of twelve
 // parts, PRs in every state, a hand-off on a PR, long titles in both languages. Every name is made up.
 //   DUCTER_PORT=7990 DUCTER_DATA_DIR=$(mktemp -d) DEMO_LANG=zh bun apps/web/demo-one-row.ts
-// DEMO_ASKS=1 adds one question, one stop and one that didn't work out; DEMO_FEW=1 is a person with three tasks.
+// DEMO_ASKS=1 adds two questions (one its row can answer, one that merges), one stop and one that didn't work out; DEMO_FEW=1 is a person with three tasks.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startCore, stubRunner } from "./demo-core.ts";
@@ -180,8 +180,12 @@ if (!few) {
 if (asks) {
   await open("n1", w("把演示数据换成新的一批", "Replace the demo data with a new set"), "orchard", "demo-data", 90 * MIN);
   await at(12 * MIN);
-  report("n1", { state: "needs_input", summary: w("新数据做好了，旧的还有 3 处在用。", "The new set is ready; three places still use the old one."), evidence: [], questions: [{ id: "q1", text: w("旧的那批现在删掉，还是留到下个版本？", "Delete the old set now, or keep it for one more release?"), blocking: true, default: w("留到下个版本。", "Keep it for one more release."), reversible: true }] });
+  report("n1", { state: "needs_input", summary: w("新数据做好了，有中英文两套名字。", "The new set is ready, with names in both languages."), evidence: [], questions: [{ id: "q1", text: w("演示里先用中文名还是英文名？", "English names first in the demo, or Chinese ones?"), blocking: true, default: w("先用中文名。", "English first."), reversible: true }] });
   seed.tasks.setState("n1", "needs_you", "hot");
+  await open("n4", w("给导出加上断点续传", "Let an export pick up where it stopped"), "orchard", "resume-export", 70 * MIN);
+  await at(26 * MIN);
+  report("n4", { state: "needs_input", summary: w("改好了，测试都过了。", "Done, and the tests pass."), evidence: [], questions: [{ id: "q1", text: w("现在合并 #2231 吗？", "Merge #2231 now?"), blocking: true, reversible: false }] });
+  seed.tasks.setState("n4", "needs_you", "hot");
   await open("n2", w("整理旧的设计稿", "Sort the old design files"), "", "x", 5 * HOUR);
   await at(3 * HOUR);
   seed.tasks.setState("n2", "blocked", "parked");

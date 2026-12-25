@@ -1634,7 +1634,7 @@ function WaitLine({ task, w }: { task: Task; w: WaiterView }) {
   // D297: a wait on the agent's limit: whose, and the reset (or the next try).
   const lim = w.limit ? limitAt(w) : undefined;
   const words = w.limit ? t("limit.line", harnessName(w.limit.harness)) : next ? waitLine(w.reason) : t("end.wait.bare", w.reason);
-  const back = w.limit ? (lim ? t(w.limit.resetKnown ? "limit.state" : "end.wait", soonClock(lim)) : "") : next ? t("end.wait", clock(next)) : "";
+  const back = w.limit ? (lim ? t(w.limit.resetKnown ? "limit.state" : "end.wait", soonClock(lim)) : "") : next ? (soonClock(next) === clock(next) ? t("end.wait", clock(next)) : t("watch.back.day", soonClock(next))) : "";
   const inner = (
     <>
       {GLYPHS.waited!()}
@@ -2293,21 +2293,21 @@ export function stateTone(a: string): TagTone {
 /** D542: who does it, said once: the agent; its model and effort only when the composer's chip
  *  doesn't already show them. Where: the project (and the computer, taskWhere); the branch is the
  *  bar's (its branch button, or ⋯ on a phone), never said twice. */
-export function headFacts(task: Task, chip: boolean): string[] {
+export function headFacts(task: Task, chip: boolean, placed = false): string[] {
   const m = modelOf(task);
   const e = effortOf(task);
   const p = placeOf(task);
-  const where = whereParts(p).filter((x) => p.kind !== "repo" || x !== p.branch);
+  const where = placed ? [] : whereParts(p).filter((x) => p.kind !== "repo" || x !== p.branch);
   return [task.card?.harnessName ?? harnessName(harnessOf(task)), !chip && m && modelName(m), !chip && e && effortWord(A.L, e), ...where].filter((x): x is string => !!x);
 }
 
-export function TaskMeta({ task, stateLabel }: { task: Task; stateLabel: string }) {
+export function TaskMeta({ task, stateLabel, placed }: { task: Task; stateLabel: string; /** Its tab says the project. */ placed?: boolean }) {
   const a = attention(task);
   const done = finished(task);
   const [whyFor, setWhy] = useState(""); // the task whose why is open (a tap; one task at a time)
   const why = whyFor === task.id;
   // D291: who does it and where, each fact its own small element; D542: each said once.
-  const facts = headFacts(task, !!composerTune(task));
+  const facts = headFacts(task, !!composerTune(task), placed);
   const start = task.openedAt ? Date.parse(task.openedAt) : NaN;
   let when = "";
   if (!Number.isNaN(start)) {

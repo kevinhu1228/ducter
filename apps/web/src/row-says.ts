@@ -10,7 +10,7 @@ import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
 import { A } from "./app.ts";
 import { ago, day, harnessName } from "./format.ts";
 import { isGoing } from "./going.tsx";
-import { echoes, firstSentence, lastStepAt, outcomeOf, QUIET_STEP_MS, stuckClause, stuckOf, turnStart } from "./onhand-brief.tsx";
+import { echoes, failedReport, firstSentence, lastStepAt, outcomeOf, QUIET_STEP_MS, saidOf, stuckClause, stuckOf, turnStart } from "./onhand-brief.tsx";
 import { COMPUTERS, holderFacts, lensName, lensOf, mendingOf, mendWords, onTheWay, OTHER, prTrouble, quietWait, roundsBeat, roundsLine, soon, stoppedWait, storyOf, timeOf, waitNext, waitsForYou } from "./onhand.tsx";
 import { prFacts, prRowOf, prWords } from "./onhand-pr.tsx";
 import { rhythm } from "./past.tsx";
@@ -186,7 +186,7 @@ function rowSentence(x: Task, mark: RowSign, room: RowRoom): Pick<RowSays, "sent
     const truth = x.card?.truth;
     const fix = stuckOf(x);
     // A failure is only why: the mark says it didn't work out.
-    const why = truth?.needs === "stopped" && truth.waitsFor?.trim() ? words : fix.kind === "failed" ? firstSentence(sayable(reportOf(x)?.summary ?? "", A.readerLang(x))) : stuckClause(fix);
+    const why = truth?.needs === "stopped" && truth.waitsFor?.trim() ? words : fix.kind === "failed" ? firstSentence(sayable(failedReport(x), A.readerLang(x))) : stuckClause(fix);
     return says(why, a === "failed" ? "failed" : mark === "stopped" ? "" : "needs");
   }
   if (prTrouble(x)) {
@@ -204,8 +204,8 @@ function rowSentence(x: Task, mark: RowSign, room: RowRoom): Pick<RowSays, "sent
     if (run?.state === "away") return says(t("keep.beat.awayShort"));
     if (run?.now) return says(run.now);
     if (mark === "rounds") return says(roundsLine(x.card!.rounds!)[0] ?? words);
-    // D1154: 执行了 1 条命令 is what the mark says already: a tool step alone is no sentence.
-    if (mark === "working" && story.mark) return says("");
+    // D1154: 执行了 1 条命令 is what the mark says already: the task's own last words, or none.
+    if (mark === "working" && story.mark) return says(saidOf(x, turnStart(x)).filter((y) => y.k === "voice").at(-1)?.words ?? "");
     // D467: a wait that only says the title again gives way to what the task last said, or its deadline.
     if (a === "blocked" && echoes(title(x), words)) {
       const w = A.S.waiterFor(x.id);

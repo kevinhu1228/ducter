@@ -9,10 +9,10 @@ import { Fragment, type ComponentChildren } from "preact";
 import { memo } from "preact/compat";
 import { useResting } from "./alive.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { KeepPageView, KeepSheetCard, K, openKeep } from "./keep.tsx";
+import { KeepPageView, K, openKeep } from "./keep.tsx";
 import { still } from "./nav.ts";
 import { wideNow } from "./fold.ts";
-import { bgRunning, callEnded, helperGlance, looseMatch, type Bodies, type HelperWork, type LogEvent, type Place, type ProjectChange, type TruthAttr, type TruthItem } from "@ducter/protocol";
+import { bgRunning, callEnded, cutAtWord, helperGlance, looseMatch, type Bodies, type HelperWork, type LogEvent, type PartnerAsk, type Place, type ProjectChange, type TruthAttr, type TruthItem } from "@ducter/protocol";
 import { blocksOf, type Block } from "@ducter/protocol/src/transcript.ts";
 import { sayable, proofLabel } from "@ducter/protocol/src/say.ts";
 import { A } from "./app.ts";
@@ -26,13 +26,14 @@ import { RowBody, RowMark, TaskMark } from "./row.tsx";
 import { partnerHere, rowSays, rowTip, signOf, usualProject } from "./row-says.ts";
 import { carrierOf, roundIds, SB_WAY_MAX, wayOrder } from "./sidebar-model.ts";
 import { openPast } from "./past.tsx";
+import { seeDraft } from "./finds.tsx";
 import { openDid } from "./did.tsx";
 import { ago, clock, day, harnessName, spoken, when } from "./format.ts";
 import { CallRow } from "./phone.tsx";
-import { attention, canIntegrate, cantOf, endable, ended, finished, harnessOf, headlineEvidence, LANE, placeOf, projectGroupOf, projectNameOf, projectOf, reasonOf, reportOf, title, truthNow, type Task } from "./store.ts";
+import { attention, canIntegrate, cantOf, endable, ended, finished, harnessOf, headlineEvidence, LANE, placeOf, projectGroupOf, projectNameOf, projectOf, reasonOf, reportOf, title, truthNow, type DecisionState, type Task } from "./store.ts";
 import { liveRow, liveWords, rowWords, shortTitle, StepMark } from "./transcript.tsx";
 import { computerName, deviceWait, manyComputers, replacesReason } from "./where.ts";
-import { Avatar, DecisionCard, stateLabel } from "./views.tsx";
+import { Avatar, DecideRow, stateLabel } from "./views.tsx";
 import { BrandMark } from "./brand.tsx";
 import { askFold, TF, TodoCard, todoCounts, TodoFold, todoGroupName, TS } from "./todos.tsx";
 import { openPile, PileBlock, pileTaken } from "./pile.tsx";
@@ -41,12 +42,13 @@ import type { PileView } from "@ducter/protocol";
 import { HandBlock } from "./handover.tsx";
 import { Groove, limitAt, limitState, untilLine, WaitBubble, waitCaption, waitLine } from "./work.tsx";
 import { isNewResult, lookedAt, statusOf, type Status } from "./seen.ts";
-import { OtherAsk, PartnerMark } from "./partners.tsx";
+import { PartnerMark } from "./partners.tsx";
 import { boardGroups, finishedGroup, foldedRows, groupCount, markOf, type BoardGroup, type MemberRow } from "./groups-view.ts";
+import { answersInRow, askGo, defaultable, goOnAllDefaults } from "./ask-row.ts";
 import { linesOfPart } from "./asks.tsx";
 
 import { AwayX, FinishedActs, finishedMenu, runFinished, useSwipeAway, type Finished } from "./away.tsx";
-import { ensureSteps, Outcome, PeekPicture, peekSaid, peekTask, saidOf, StuckActs, stuckClause, stuckOf, turnStart, useTick } from "./onhand-brief.tsx";
+import { ensureSteps, failedReport, Outcome, PeekPicture, peekSaid, peekTask, saidOf, StuckActs, stuckClause, stuckOf, turnStart, useTick } from "./onhand-brief.tsx";
 import { healthLine, reviewLine } from "./past.tsx";
 import { hasPR, PrLine, prFacts, prPhaseWords, prRowOf, prWords } from "./onhand-pr.tsx";
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
@@ -164,6 +166,8 @@ export function storyOf(task: Task): { mark?: string; words: string; code?: stri
   const settled = settledLine(task);
   if (settled) return { words: settled };
   const failed = a === "failed";
+  // D1154: what it had reported before it broke is not why.
+  if (failed && r && !failedReport(task)) return { words: stuckClause(stuckOf(task)), tone: "failed" };
   // D472: a task that couldn't start says why in its row too (the page's own words, cant.tsx).
   const cant = failed ? cantOf(task) : undefined;
   if (cant) return { words: cantClause(cant), tone: "failed" };
@@ -474,47 +478,101 @@ export function needsLoose(): { partnerDs: ReturnType<typeof A.S.partnerDecision
   return { partnerDs, otherAs, looseNeeds };
 }
 
-/** D915: an item of 等你 with no card of its own, in the question card's shape: whose it
- *  is (an Auto's mark and name, a link to its page; else the partner), what is asked in one line, why
- *  in at most two, and its buttons. A routine Ducter paused offers 恢复 / Resume first. */
-export function NeedItemCard({ it }: { it: NeedItem }) {
-  const k = (A.S.onHand?.keeps ?? []).find((x) => x.id === (it.keepId ?? it.keepOf) || (!!it.routineId && x.routineId === it.routineId));
-  const paused = !!k && k.life === "paused" && it.need === "routine";
-  const ask = paused ? t("needs.keep.paused") : it.line || t("needs.ask.generic");
-  const why = paused ? it.line || k!.pausedWhy || "" : "";
-  const resuming = !!k && A.acting(`keep:${k.id}:resume`);
-  const p = A.partners?.find((x) => x.id === it.partner);
+/**
+ * D1154: the buttons of a row that asks, answered where it stands. A recommended choice that can be
+ * undone is the main one, in its own words, with 回复… beside it; anything that sends, pays, fills, merges
+ * or can't be undone, or that holds more to read, only opens (`answersInRow` decides by the ask's own fields).
+ * Reply… opens the card's own field under the row.
+ */
+function AskActs({ d, about, onOpen }: { d?: DecisionState; about: string; onOpen: () => void }) {
+  const open = <Btn kind="secondary" size="sm" label={t("needs.keep.open")} about={about} onClick={onOpen} />;
+  if (!d || !answersInRow(d)) return open;
+  const go = askGo(d);
   return (
-    <div class="decision need-item" data-keep={it.keepId ?? undefined} data-ask={it.askId ?? undefined} id={it.decisionId && !it.askId ? `d-${it.decisionId}` : undefined}>
-      {k ? (
-        <button class="asker" onClick={() => openKeep(k.id)} aria-label={t("keep.open", k.title)}>
-          <span>{k.title}</span>
-          <Chev cls="go" />
+    <>
+      <Btn kind="secondary" size="sm" label={go} about={go.endsWith("…") ? spoken(A.L, d.goLabel, about) : about} onClick={() => A.decide(d.decisionId, "go")} />
+      <Btn kind="text" size="sm" label={t("decision.reply")} about={about} onClick={() => (A.replyOpen.add(d.decisionId), A.changed())} />
+    </>
+  );
+}
+
+/** Reply…'s field, the card's own, across the row. */
+const AskReply = ({ d, about }: { d: DecisionState; about: string }) => (
+  <div class="ask-reply">
+    <DecideRow d={d} about={about} sm dflt={false} />
+  </div>
+);
+const replying = (d: DecisionState | undefined): d is DecisionState => !!d && A.replyOpen.has(d.decisionId);
+
+/** D1154: what asks and is no task's: the partner's own question, another partner's, an Auto's. The same
+ *  row as a task that asks: whose it is, what is asked, and its buttons. */
+function AskRow({ id, name, persona, ask, d, onOpen, acts }: { id: string; name: string; persona?: string; ask: string; d?: DecisionState; onOpen: () => void; acts?: ComponentChildren }) {
+  return (
+    <div class="ocards">
+      <div class="task-row k-needs fixes" data-ask={id}>
+        <button type="button" class="tr-main" onClick={onOpen}>
+          <RowMark k="needs" />
+          <span class="tr-tx">
+            <span class="tr-1">
+              <span class="t">{name}</span>
+              {persona && <PartnerMark persona={persona} />}
+            </span>
+            <span class="tr-2">
+              <span class="tr-say needs two">{ask}</span>
+            </span>
+          </span>
         </button>
-      ) : (
-        <span class="asker ni-partner">
-          <Avatar size={28} state="needsyou" who={p?.name ?? A.speakerFor().name} wear={A.shownWear()} />
-          <span>{p?.name ?? A.speakerFor().name}</span>
-        </span>
-      )}
-      <p class="q">{ask}</p>
-      {why && <p class="ni-why">{why}</p>}
-      <div class="dk-acts">
-        {paused ? (
-          <>
-            <Btn kind="primary" busy={resuming} label={resuming ? t("keep.act.resuming") : t("keep.resume")} onClick={() => A.keepAction(`keep:${k!.id}:resume`, k!.id, { action: "resume" })} />
-            <Btn kind="text" label={t("needs.keep.look")} onClick={() => openKeep(k!.id)} />
-          </>
-        ) : k ? (
-          <Btn kind="secondary" label={t("needs.keep.open")} onClick={() => openKeep(k.id)} />
-        ) : (
-          <Btn kind="secondary" label={t("needs.ask.go")} onClick={() => {
-            if (p && p.id !== (A.S.persona || A.partnerShown)) A.switchPartner(p.id);
-            A.go({ name: "conv" });
-          }} />
-        )}
+        {replying(d) ? <AskReply d={d} about={name} /> : <span class="tr-acts fix">{acts ?? <AskActs d={d} about={name} onOpen={onOpen} />}</span>}
       </div>
     </div>
+  );
+}
+
+/** The partner's own question: opened where it was asked, or an Auto's on its page. */
+function OwnAskRow({ d }: { d: DecisionState }) {
+  const onOpen = () => {
+    if (d.keep) return openKeep(d.keep.id);
+    if (d.draft && d.findId) return seeDraft(d.findId); // D403: the written reply is in its find's card
+    A.flash = d.decisionId;
+    A.go({ name: "conv" });
+  };
+  return <AskRow id={d.decisionId} name={d.keep?.title ?? A.speakerFor().name} ask={d.said || d.question} d={d} onOpen={onOpen} />;
+}
+
+/** Another partner's question: opened in its conversation. */
+function OtherAskRow({ a }: { a: PartnerAsk }) {
+  const p = A.partners?.find((x) => x.id === a.persona);
+  return p ? <AskRow id={a.decisionId} name={p.name} persona={p.id} ask={a.question} onOpen={() => A.switchPartner(p.id)} /> : null;
+}
+
+/** D915: an item of 等你 this device holds no question for: an Auto's, opened on its page; else the
+ *  partner's. A routine Ducter paused offers 恢复 / Resume first. */
+function NeedRow({ it }: { it: NeedItem }) {
+  const k = (A.S.onHand?.keeps ?? []).find((x) => x.id === (it.keepId ?? it.keepOf) || (!!it.routineId && x.routineId === it.routineId));
+  const paused = !!k && k.life === "paused" && it.need === "routine";
+  const p = A.partners?.find((x) => x.id === it.partner);
+  const onOpen = () => {
+    if (k) return openKeep(k.id);
+    if (p && p.id !== (A.S.persona || A.partnerShown)) A.switchPartner(p.id);
+    A.go({ name: "conv" });
+  };
+  const name = k?.title ?? p?.name ?? A.speakerFor().name;
+  const busy = !!k && A.acting(`keep:${k.id}:resume`);
+  return (
+    <AskRow
+      id={askRowId(it)}
+      name={name}
+      ask={(paused ? it.line || k!.pausedWhy || t("needs.keep.paused") : it.line) || t("needs.ask.generic")}
+      onOpen={onOpen}
+      acts={
+        paused ? (
+          <>
+            <Btn kind="secondary" size="sm" busy={busy} label={busy ? t("keep.act.resuming") : t("keep.resume")} about={name} onClick={() => A.keepAction(`keep:${k!.id}:resume`, k!.id, { action: "resume" })} />
+            <Btn kind="text" size="sm" label={t("needs.keep.open")} about={name} onClick={onOpen} />
+          </>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -1421,7 +1479,11 @@ const TaskRow = memo(function TaskRow({ task, room, focus, sel, headings }: RowP
     ) : (
       <Btn kind="secondary" size="sm" label={A.acting(`past:${task.id}:continue`) ? t("onhand.quiet.go.busy") : t("onhand.quiet.go")} busy={A.acting(`past:${task.id}:continue`)} about={s.title} onClick={() => A.continueTask(`past:${task.id}:continue`, task.id, t("onhand.quiet.go"))} />
     );
-  const acts = stuck ? (
+  // D1154: a question is answered on its row, or opened from it.
+  const d = a === "needs_you" && s.mark === "needs" ? A.S.pendingDecision(task.id) : undefined;
+  const acts = d ? (
+    <AskActs d={d} about={s.title} onOpen={() => openRow(task.id, room)} />
+  ) : stuck ? (
     <StuckActs n={stuck} onRetry={fin ? () => runFinished("retry", fin, full) : undefined} />
   ) : stopped || quiet ? (
     <>
@@ -1447,7 +1509,9 @@ const TaskRow = memo(function TaskRow({ task, room, focus, sel, headings }: RowP
       <TaskLink class="tr-main" id={task.id} full={full} title={rowTip(s)} onPick={(e) => pickClick(e, task.id, room)} onOpen={() => openRow(task.id, room)}>
         <RowBody s={s} task={task} rest={rest} />
       </TaskLink>
-      {acts ? (
+      {replying(d) ? (
+        <AskReply d={d} about={s.title} />
+      ) : acts ? (
         <span class={`tr-acts${quiet ? " hov" : " fix"}`}>
           {acts}
           {/* D529: its ⋯ is the last of the same group. */}
@@ -1506,7 +1570,8 @@ function ver(task: Task): string {
   const c = task.card;
   const l = latestOf(task);
   const w = A.S.waiterFor(task.id);
-  return [attention(task), l?.seq, c?.updatedAt, bgRunning(c?.background), c?.changes?.adds, c?.changes?.dels, c?.integrated?.act, task.acting, task.acted?.action, w?.lastLookAt, w?.nextLookAt, L.usual, usualProj, quietWait(task), A.S.justArrived(task.id), timeOf(task), A.L.lang, A.convLang, task.open?.title, isNewResult(task.id, attention(task), c?.updatedAt), waitsForYou(task), partnerHere()].join("|");
+  const d = A.S.pendingDecision(task.id);
+  return [attention(task), d && [d.decisionId, answersInRow(d), replying(d) && (A.replyDraft.get(d.decisionId) ?? "")].join(":"), l?.seq, c?.updatedAt, bgRunning(c?.background), c?.changes?.adds, c?.changes?.dels, c?.integrated?.act, task.acting, task.acted?.action, w?.lastLookAt, w?.nextLookAt, L.usual, usualProj, quietWait(task), A.S.justArrived(task.id), timeOf(task), A.L.lang, A.convLang, task.open?.title, isNewResult(task.id, attention(task), c?.updatedAt), waitsForYou(task), partnerHere()].join("|");
 }
 
 function Section({ name, n, children, end }: { name: string; n?: number; children: ComponentChildren; end?: ComponentChildren }) {
@@ -1732,19 +1797,19 @@ export function OnHandList({ room }: { room: Room }) {
   const looseCards = looseN > 0 && (
     <>
       {partnerDs.map((d) => (
-        <DecisionCard key={d.decisionId} d={d} />
+        <OwnAskRow key={d.decisionId} d={d} />
       ))}
       {otherAs.map((x) => (
-        <OtherAsk key={x.decisionId} a={x} />
+        <OtherAskRow key={x.decisionId} a={x} />
       ))}
       {looseNeeds.map((it) => (
-        <NeedItemCard key={it.key} it={it} />
+        <NeedRow key={it.key} it={it} />
       ))}
     </>
   );
   const needsN = filtered || finding ? all.filter((x) => waitsForYou(x)).length + looseN : needsYouItems(lens).length;
-  const openN = A.defaultable().length;
-  const goAll = openN >= 2 ? <Btn kind="text" size="sm" label={t("decision.goall", openN)} onClick={() => A.goOnAllDefaults()} /> : undefined;
+  const openN = defaultable().length;
+  const goAll = openN >= 2 ? <Btn kind="text" size="sm" label={t("decision.goall", openN)} onClick={() => goOnAllDefaults()} /> : undefined;
   const cls = `onhand-list room-${room}${entering ? " entering" : ""}`;
   /** By project: each project's tasks under its name, an Auto's own rounds left to the Auto. */
   const byProject = () => {
@@ -1830,7 +1895,7 @@ export function OnHandList({ room }: { room: Room }) {
         )}
         {secs.map(({ g, asks, way, done, folds, open }) => (
           <Section key={g.key} name={g.name} n={asks.length + way.length || undefined}>
-            <AskCards tasks={asks} room={room} headings={[g.name]} />
+            <Rows tasks={asks} room={room} headings={[g.name]} />
             <Rows tasks={way} room={room} headings={[g.name]} />
             {folds && <FoldLine words={t("onhand.done.seen", done.length)} open={open} onToggle={() => (L.doneIn.has(g.key) ? L.doneIn.delete(g.key) : L.doneIn.add(g.key), A.changed())} />}
             {open && <Rows tasks={done} room={room} headings={[g.name]} />}
@@ -1930,8 +1995,6 @@ export function OnHandList({ room }: { room: Room }) {
     const lane = stoppedTs.some((x) => x.id === id) || readyTs.some((x) => x.id === id) || failedTs.some((x) => x.id === id) ? 0 : parts.waiting.some((x) => x.id === id) ? LANE.waiting : laneOf(id);
     return show(lane + 1) || inGroup.has(id) || kept.has(id);
   });
-  // D1122: on a phone (and in the pane beside the conversation) only the first of what needs you is a
-  // whole card; the rest are rows, so what is on its way is on the first screen.
   const asks = [...needs, ...stoppedTs, ...readyTs, ...failedTs];
   const before = hsYou.length + groupsIn(0).length + looseN;
   const shown = needs.length + stoppedTs.length + readyTs.length + failedTs.length + working.length + goingTs.length + waiting.length + ongoing.length + done.length + earlier.length + inGroup.size + kept.size;
@@ -1950,7 +2013,7 @@ export function OnHandList({ room }: { room: Room }) {
               ))}
               {looseCards}
               {/* D467: what stopped and what didn't work out, said plainly with the one action. */}
-              <AskCards tasks={asks} room={room} first={before === 0} />
+              <Rows tasks={asks} room={room} />
         </Section>
       )}
       {wayRows.length + wayRest.length + (quietFolds && show(3) ? quiet.length : 0) + (show(2) ? liveCalls.length + groupsIn(1).length : 0) + (show(3) ? looseWs.length + groupsIn(2).length : 0) > 0 && (
@@ -1978,13 +2041,6 @@ export function OnHandList({ room }: { room: Room }) {
         </Section>
       )}
       {/* D511: Auto: what Ducter keeps on for the person, each its own sheet, after the waits. */}
-      {ks.length > 0 && show(2) && (
-        <Section name={t("keep.section")}>
-          {ks.map((k) => (
-            <KeepSheetCard key={k.id} k={k} stacked={room === "phone" || room === "side"} />
-          ))}
-        </Section>
-      )}
       {/* D507: the person's helpers, each its own sheet with the work it keeps, after the waits. */}
       {hsRest.length > 0 && show(2) && (
         <Section name={t("peers.helpers.title")}>
@@ -2054,22 +2110,6 @@ export function OnHandList({ room }: { room: Room }) {
       {room !== "full" && !q && <PastLinks auto={!!keepsOn?.length} />}
       {bar}
     </div>
-  );
-}
-
-/** What needs the person among these: a question answered in place, what stopped with what fixes it.
- *  In a narrow room only the first is a whole card (first: nothing stands over it). */
-function AskCards({ tasks, room, headings, first = true }: { tasks: Task[]; room: Room; headings?: string[]; first?: boolean }) {
-  const cards = room === "full" ? tasks : tasks.slice(0, first ? 1 : 0);
-  const rows = tasks.slice(cards.length);
-  return (
-    <>
-      {cards.map((task) => {
-        const d = attention(task) === "needs_you" ? A.S.pendingDecision(task.id) : undefined;
-        return d ? <DecisionCard key={task.id} d={d} taskId={task.id} /> : <Rows key={task.id} tasks={[task]} room={room} headings={headings} />;
-      })}
-      {rows.length > 0 && <Rows tasks={rows} room={room} headings={headings} />}
-    </>
   );
 }
 
@@ -2259,7 +2299,8 @@ function GroupCard({ b, room }: { b: BoardGroup; room: Room }) {
               {hi > 0 && room !== "phone" && <Btn kind="text" size="sm" label={t("group.up")} about={r.kind === "held" ? r.title : ""} onClick={() => send("move", { member: (r as { key: string }).key, to: hi - 1 })} />}
               {d && (
                 <div class="gask">
-                  <DecisionCard d={d} taskId={task!.id} />
+                  <p>{d.said || d.question}</p>
+                  {replying(d) ? <AskReply d={d} about={title(task!)} /> : <span class="gacts"><AskActs d={d} about={title(task!)} onOpen={() => openRow(task!.id, room)} /></span>}
                 </div>
               )}
             </li>
@@ -2813,15 +2854,12 @@ function closeKeepHere() {
   K.pause = K.stop = false;
 }
 
-/** D535: the element On hand draws for an item: its row, its line's card, its question's card. */
+const askRowId = (it: NeedItem) => it.askId ?? it.decisionId ?? it.key;
+
+/** D535: the element On hand draws for an item: its row, or its line's card. */
 function itemSelector(it: NeedItem): string {
   if (it.groupId) return `[data-group="${CSS.escape(it.groupId)}"]`;
-  if (it.keepId) return `[data-keep="${CSS.escape(it.keepId)}"]`;
-  if (it.askId) return `[data-ask="${CSS.escape(it.askId)}"]`;
-  if (it.decisionId) return `#d-${CSS.escape(it.decisionId)}`;
-  const d = it.taskId ? A.S.pendingDecision(it.taskId) : undefined;
-  const row = `[data-row="${CSS.escape(it.taskId ?? "")}"]`;
-  return d ? `#d-${CSS.escape(d.decisionId)}, ${row}` : row;
+  return it.taskId ? `[data-row="${CSS.escape(it.taskId)}"]` : `[data-ask="${CSS.escape(askRowId(it))}"]`;
 }
 
 /** D535: once On hand has drawn it (a few frames at most, through a page's move), the item is

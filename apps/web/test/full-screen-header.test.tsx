@@ -388,11 +388,13 @@ const hasAny = (root: El, names: string[]) => root.all().filter((e) => names.som
 // in the rendered text, in either language.
 describe("the Keep is called Auto (D831)", () => {
   for (const lang of ["zh", "en"] as const) {
-    test(`${lang}: On hand's section and the Keep page's kicker say Auto, never 看守`, async () => {
+    test(`${lang}: the sidebar's place and the Keep page's kicker say Auto, never 看守`, async () => {
       const hand = await draw("onhand", 1180, lang);
       try {
-        const head = hand.root.all().find((e) => e.localName === "h2" && e.textContent.trim() === "Auto");
-        expect(head, "On hand's section head").toBeDefined();
+        // D1154: the Autos are one place at the head of the sidebar, never cards on All tasks.
+        const place = hand.root.all().find((e) => e.attrs["data-place"] === "auto");
+        expect(place?.textContent, "the sidebar's Auto").toContain("Auto");
+        expect(hand.root.all().some((e) => has(e, "kp-sheet"))).toBe(false);
         expect(hand.root.textContent).not.toContain("看守");
         expect(hand.root.textContent).not.toContain("Looking after");
       } finally {

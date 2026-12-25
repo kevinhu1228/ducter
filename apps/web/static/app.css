@@ -5158,6 +5158,8 @@ a.btn {
 }
 /* D1154: centred in the room beside the sidebar, where what it says happened. */
 .full:not(.book):has(> .sb-board > .sb) ~ .toasts { left: var(--sb-w); }
+/* Over an opened task it stands clear of the composer. */
+.full:has(.desk-row) ~ .toasts { bottom: calc(var(--safe-bottom) + 126px); }
 .toast {
   pointer-events: auto;
   max-width: 100%;
@@ -15590,46 +15592,6 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
 .kp-title .partner-mark { vertical-align: -3px; margin-right: 6px; }
 /* D546: a routine says whose it is before its name. */
 .row.routine .t .partner-mark { vertical-align: -3px; margin-right: 6px; }
-.other-ask {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  width: 100%;
-  box-sizing: border-box;
-  margin: 0 0 var(--s2);
-  padding: var(--s3) var(--s4);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 var(--line);
-  color: var(--ink);
-  text-align: left;
-}
-.other-ask .ask-words {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-.other-ask .who {
-  font-size: 0.76171875rem; /* 0.8125rem over the old 15px root (D452) */
-  color: var(--ink-soft);
-}
-.other-ask .q {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.other-ask .go { color: var(--ink-soft); flex: none; }
-@media (hover: hover) {
-  .other-ask:hover { box-shadow: inset 0 0 0 1px var(--line), 0 2px 0 var(--line); }
-}
-.other-ask:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
 /* ---------- D303: rich answers. A block the partner put in its words, on the partner's side:
    the card's white on its clay base like the day card; theme tokens only, so Pebble dark follows. */
@@ -18221,8 +18183,9 @@ svg .wave.w2.on {
 }
 .tgroup .gask {
   flex: 1 0 100%;
-  padding: 4px 0 6px 56px;
+  padding: 0 0 6px 56px;
 }
+.tgroup .gask p { margin: 0 0 6px; font-size: var(--sm); line-height: 1.25rem; color: var(--needs-ink); }
 .tgroup .gfoot {
   display: flex;
   align-items: center;
@@ -22977,6 +22940,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .ts-row + .ts-row { border-top: 1px solid var(--line-soft); }
 .ts-row:active { background: var(--surface-sunken); }
 .ts-row .chev-g { color: var(--ink-muted); }
+.ts-row.sub { padding-left: 32px; font-weight: 500; }
 .ts-row.danger { color: var(--failed-ink); }
 /* D484: a note is a sentence (it stopped, what Ducter does about it), said whole on a phone, never
    cut at the edge; a provider error's line wraps too, its code and count beside it. */
@@ -23580,26 +23544,6 @@ html[data-text-size="large"] .brand-mark > svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-}
-/* D915: an item of 等你 with no card of its own, in the question card's shape. */
-.need-item > p {
-  margin: 0;
-}
-.need-item .ni-why {
-  font-size: var(--sm);
-  line-height: 1.5;
-  color: var(--ink-soft);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.need-item .asker.ni-partner {
-  cursor: default;
-}
-.need-item .asker.ni-partner:active {
-  text-decoration: none;
 }
 .kp-line.late {
   color: var(--needs-ink);
@@ -25485,12 +25429,12 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
     background-color: var(--needs-surface);
   }
 }
+.task-row.door-found,
 .trow.door-found,
 .gpart.door-found {
   animation: door-found 1.4s var(--ease);
 }
-.tgroup.door-found,
-.other-ask.door-found {
+.tgroup.door-found {
   animation: door-found 1.4s var(--ease);
 }
 .decision.door-found,
@@ -30172,6 +30116,8 @@ button.sb-name:hover {
 /* Under a tab, which has the name: the head starts with where the task stands, on every column's one line. */
 .desk-col:not(.lone) .task-head { grid-template-columns: minmax(0, 1fr); --head-in: 0px; }
 .desk-col:not(.lone) .task-head .headline { font-size: var(--t20); }
+/* The first line is as tall with an action in it as without, so the columns' lines meet. */
+.desk-col:not(.lone) .task-head .standing { min-height: 36px; }
 /* Each column: a row of tabs on the page's own ground, a hairline, then the task. The chosen tab
    stands on the raised ledge (D296's knob); the rest lie flat. */
 .ftabs {
@@ -30228,7 +30174,7 @@ button.sb-name:hover {
 .ftab-m { flex: none; width: 18px; height: 18px; display: grid; place-items: center; }
 .ftab-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ftab.needs { color: var(--needs-ink); }
-.ftab.on { flex-shrink: 0; max-width: min(100%, 440px); background: var(--surface); color: var(--ink); box-shadow: var(--knob); }
+.ftab.on { min-width: 160px; max-width: 440px; background: var(--surface); color: var(--ink); box-shadow: var(--knob); }
 .ftab.on .ftab-b { padding-right: 4px; }
 .ftab .more-menu { flex: none; margin-right: 4px; }
 .ftab .more-btn { width: 28px; height: 28px; }
@@ -30602,6 +30548,11 @@ button.sb-name:hover {
   gap: var(--s2);
   padding: 0 16px 12px 54px;
 }
+button.tr-main { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+/* Reply…'s field across the row, from the words' own edge. */
+.ask-reply { padding: 0 16px 14px 54px; }
+.ask-reply .dk { margin: 0; }
+.room-full .fixes > .ask-reply { grid-area: 3 / 2 / 4 / 4; padding: 4px 16px 14px 0; }
 .tr-acts .fin-acts { position: static; padding: 0; background: none; }
 /* On the board it stands on the sentence's line, the one to press last, ending on the times' edge; the
    time stays on the title's line, clear of it. */
