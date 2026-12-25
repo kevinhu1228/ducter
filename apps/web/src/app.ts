@@ -1685,7 +1685,7 @@ class AppState {
     this.send({ t: "task_new_options" });
   }
 
-  /** D1143: the one card at the task's composer (who, model, computer), on its first page or, from
+  /** D1144: the one card at the task's composer (who, model, computer), on its first page or, from
    *  换谁来做 anywhere else, on who; again, it closes. */
   openSwitch(taskId: string, view: "main" | "agents" = "agents") {
     if (this.switchFor === taskId) return this.closeSwitch();

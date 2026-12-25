@@ -5,7 +5,7 @@
 // live list, D349/D352: a level it doesn't take is not there), 回到默认 / Back to default when it is
 // off the model's default, and the model as a line with › that turns the card to the agent's live
 // models. A choice is D282's in-place switch: the running turn finishes as it was, the next one uses
-// the new setting, said once in a quiet line. D1143: the same card says who does it and on which
+// the new setting, said once in a quiet line. D1144: the same card says who does it and on which
 // computer, one line each; another agent or computer is set there first and moves on its one Go, so
 // nothing about who, what and where is anywhere else on the page. The Mac's composerTune
 // (apps/desktop/internal/views/composertune.go).

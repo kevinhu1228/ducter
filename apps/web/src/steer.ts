@@ -1,4 +1,4 @@
-// D1143: the one card at an opened task's composer covers who does it, which model and which
+// D1144: the one card at an opened task's composer covers who does it, which model and which
 // computer. What it may offer, read from the home's candidates (换谁来做's ranking) and the agents'
 // model lists. No drawing here: composer-tune.tsx draws it; the Mac's twin is steer.go.
 import type { AgentModels, Candidate, DeviceView, ModelChoice } from "@ducter/protocol";
