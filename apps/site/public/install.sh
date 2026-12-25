@@ -293,7 +293,7 @@ worker_main() {
   [ -z "$AS" ] || cli="$(as_home)/.local/bin/ducter"
   [ -x "$cli" ] || fail "ducter isn't at $cli after installing."
   say ""
-  say "Joining $W_URL…"
+  say "Joining ${W_URL}…"
   set -- "$cli" worker "$W_URL" --code "$W_CODE"
   [ -z "$W_NAME" ] || set -- "$@" --name "$W_NAME"
   set -- "$@" --service

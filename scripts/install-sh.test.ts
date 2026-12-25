@@ -468,3 +468,12 @@ describe("as root on Linux: an ordinary user", () => {
     }
   }, 60_000);
 });
+
+// macOS's /bin/sh (bash 3.2) in a UTF-8 locale reads the first byte of "…" or "（" as part of the
+// name before it: "Joining $W_URL…" stopped every Mac at "W_URL?: unbound variable", after the
+// install and before the join. Such a variable is written ${NAME}.
+test("no variable is followed straight by a non-ASCII character", () => {
+  for (const [name, text] of Object.entries({ installer, bundler })) {
+    expect({ name, bad: text.match(/\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]/g) ?? [] }).toEqual({ name, bad: [] });
+  }
+});
