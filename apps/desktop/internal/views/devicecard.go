@@ -74,7 +74,7 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 		d.selClient = ""
 	}
 	if dv == nil {
-		a.ag.looked = ""
+		a.ag.looked, a.ghr.asked = "", ""
 		return
 	}
 	// D363: the card opened: that computer looks at its AI agents again.
@@ -120,7 +120,10 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 		// Its own hairline is gone (last): the fold under it draws the one rule, as on the web,
 		// never two lines 17 apart.
 		ui.Column(c.Key("dev-folder")).Padding(0, t.S2).Children(func() {
-			a.folderRuleRow(c, dv, true)
+			a.folderRuleRow(c, dv, dv.Kind == "phone")
+			if dv.Kind != "phone" {
+				a.githubRow(c, dv, true) // D1145: its GitHub sign-in, for its tasks' git
+			}
 		})
 		// D514: what Ducter tidied away here, one quiet line; nothing before the first.
 		if dv.Tidied != nil && dv.Tidied.Count > 0 {

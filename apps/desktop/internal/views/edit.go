@@ -58,6 +58,7 @@ func (a *App) editRow(c *ui.Context, o editRowOpts) {
 	if !o.last {
 		row.BorderWidth(0, 0, 1, 0).BorderColor(t.LineSoft)
 	}
+	focus := a.sfMark(c, row, o.label) // D663: a found setting lands here
 	head := func(chev bool, ink ui.Color) {
 		ui.Row(c.Key("hd")).AlignItems(ui.Center).Gap(t.S2).MinHeight(20).Children(func() {
 			uiText(c.Key("k"), o.label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).Grow(1).Shrink(1).MinWidth(0)
@@ -125,6 +126,9 @@ func (a *App) editRow(c *ui.Context, o editRowOpts) {
 					values()
 				})
 			})
+			if focus {
+				b.Focus()
+			}
 			if b.Clicked() && o.onOpen != nil {
 				o.onOpen()
 			}

@@ -140,7 +140,7 @@ import { ContextButton, meterOf, warmOf } from "./context-meter.tsx";
 import { ComposerTune } from "./composer-tune.tsx";
 import { LoopLine } from "./loop-line.tsx";
 import { Goal, Groove, RoutineFacts, RoutineShelf, TryStrip, untilLine, backWords, WatchCard } from "./work.tsx";
-import { CantStartView, cantClause, cantFixes } from "./cant.tsx";
+import { CantStartView, cantClause } from "./cant.tsx";
 import { HOME_SECTION, SECTIONS } from "./set-sections.ts";
 import { SetFindBox, SetFindResults, SetLanding, setFindKey, SF } from "./setfind-view.tsx";
 import { EndAsk, HandoffNote, Locator, safe, saidAt, taskInTurn, saidSince, shortGo, shortTitle, taskBlocks, TaskFoot, TaskMeta, TimerPie, wakesOf, WhatItDid } from "./transcript.tsx";
@@ -1481,12 +1481,6 @@ export function conversationWait(rows: Entry[], livingItems: (e: Entry) => Livin
     if (all) hidden.add(e.firstSeq);
   }
   return { kind, ms, hidden };
-}
-
-/** D549: the task couldn't start and its own fixes hold 换谁来做: the meta line leaves its link out (shown once). */
-function cantSwitches(task: Task): boolean {
-  const c = attention(task) === "failed" ? cantOf(task) : undefined;
-  return !!c && cantFixes(c).some((f) => f.act === "switch");
 }
 
 /** A living item the partner didn't report itself, said as one sentence (D104): a task that

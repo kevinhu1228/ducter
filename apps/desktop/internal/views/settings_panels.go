@@ -231,6 +231,7 @@ func (a *App) runPanel(c *ui.Context) {
 				a.placeRow(c, art, place, line)
 				if home := a.homeDevice(); home != nil {
 					a.folderRuleRow(c, home, false) // D611: this computer's Ducter folder
+					a.githubRow(c, home, false)     // D1145
 				}
 				if remoteHome && a.canWork() {
 					a.workBlock(c, "settings") // D155: Let this Mac do tasks for it
@@ -282,6 +283,7 @@ func (a *App) runPanel(c *ui.Context) {
 			a.placeRow(c, art, a.L.T("settings.where.here"), line)
 			if home := a.homeDevice(); home != nil {
 				a.folderRuleRow(c, home, false) // D611: this computer's Ducter folder
+				a.githubRow(c, home, false)     // D1145
 			}
 			if a.Backend.BackgroundBlocked() {
 				a.row(c, "allow", a.L.T("settings.run.allow"), "", func() {

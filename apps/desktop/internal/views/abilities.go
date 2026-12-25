@@ -107,6 +107,7 @@ type equipFx struct {
 // (and to keep them fresh while this socket lives).
 func (a *App) OpenDevices() {
 	a.Route = RouteDevices
+	a.ghr.asked = "" // D1145: each opening asks where the computer stands
 	a.send(protocol.DevicesReq{T: "devices"})
 	// The connections stand on the home island as mailboxes (D96).
 	a.send(protocol.ConnectionsReq{T: "connections"})

@@ -16,7 +16,7 @@ import { Coin } from "./coin.tsx";
 import { Btn } from "./controls.tsx";
 import { deviceArt } from "./devcard.tsx";
 import { agentsOn, computerRows, currentOf, draftOf, modelsOn, type Draft } from "./steer.ts";
-import { candFacts, candName } from "./views.tsx";
+import { candName, candReason } from "./views.tsx";
 import { computerApart, computerOf, computers, computerState, whereCandReason } from "./where.ts";
 import { harnessName, inPlaceTune, modelName, spoken } from "./format.ts";
 import { usePlaced } from "./pop-place.ts";
@@ -30,8 +30,6 @@ const t = (k: string, ...a: unknown[]) => A.L.t(k, ...a);
 export const SAID_MS = 8000;
 /** How long the stepped control waits after the last key before it switches (a drag switches on release). */
 export const SETTLE_MS = 700;
-/** What was said after the last choice, per task: kept here so it outlives a re-render. */
-const said = new Map<string, { text: string; at: number }>();
 
 /** The task can still move: not dropped or replaced, and someone is doing it (换谁来做's rule). */
 export const tunable = (task: Task) => !!harnessOf(task) && !["dropped", "superseded"].includes(attention(task));
@@ -88,7 +86,7 @@ export function ComposerTune({ task }: { task: Task }) {
   const [, tick] = useState(0);
   const chip = useRef<HTMLButtonElement>(null);
   useEffect(() => A.askTaskModels(task.id), [task.id, A.S.welcomed]);
-  const s = said.get(task.id);
+  const s = A.tuneSaid.get(task.id);
   const left = s ? SAID_MS - (Date.now() - s.at) : 0;
   useEffect(() => {
     if (left <= 0) return;
@@ -173,9 +171,12 @@ function TuneCard(p: { task: Task; tune: { models: ModelChoice[]; model: ModelCh
   const h = harnessOf(task);
   const list = A.candidates.get(task.id);
   const cur = list && currentOf(list);
-  const device = draft?.device ?? cur?.device;
+  // Before the home has answered, the computer the task says it is on.
+  const device = draft?.device ?? cur?.device ?? (placeOf(task) as { device?: string }).device;
+  const err = A.switchErr?.task === task.id ? A.switchErr.text : "";
   const pick = (m: string, e: string | undefined, words: string) => {
-    said.set(task.id, { text: words, at: Date.now() });
+    A.switchErr = undefined;
+    A.tuneSaid.set(task.id, { text: words, at: Date.now() });
     A.retuneTask(task.id, h, m, e);
   };
   const commit = (k: number | undefined) => {
@@ -237,7 +238,7 @@ function TuneCard(p: { task: Task; tune: { models: ModelChoice[]; model: ModelCh
   const devs = computers();
   const dev = device ? computerOf(device) : undefined;
   const agents = list ? agentsOn(list, device) : [];
-  const take = (c: Candidate, m: string | undefined) => (setDraft(draftOf(cur, c, m)), setView("main"));
+  const take = (c: Candidate, m: string | undefined) => ((A.switchErr = undefined), setDraft(draftOf(cur, c, m)), setView("main"));
   const moving = !!draft && !!draft.device && draft.device !== cur?.device;
   const go = !draft ? "" : moving ? t("switch.move.go", dev?.name ?? draft.cand.deviceName ?? "") : t("who.go", candName({ ...draft.cand, ...(draft.model ? { model: draft.model } : {}) }));
   const running = ["working", "queued"].includes(attention(task));
@@ -336,7 +337,7 @@ function TuneCard(p: { task: Task; tune: { models: ModelChoice[]; model: ModelCh
                 ))}
               {view === "agents" &&
                 agents.map((c) => (
-                  <Row key={c.harness} on={c.harness === harness} off={!!c.blocked || (!!c.waits && !c.current)} name={harnessName(c.harness)} why={whereCandReason(c) || (c.current ? t("who.now") : candFacts(c)[0] ?? "")} art={<Coin harness={c.harness} size={28} off={!!c.blocked} />} onClick={() => take(c, c.current ? undefined : c.model)} />
+                  <Row key={c.harness} on={c.harness === harness} off={!!c.blocked || (!!c.waits && !c.current)} name={harnessName(c.harness)} why={whereCandReason(c) || (c.current ? t("who.now") : candReason(c))} art={<Coin harness={c.harness} size={28} off={!!c.blocked} />} onClick={() => take(c, c.current ? undefined : c.model)} />
                 ))}
               {view === "computers" &&
                 computerRows(devs, list ?? [], harness, draft ? draft.model : modelOf(task)).map(({ dev: d, doer, no }) => (
@@ -345,7 +346,7 @@ function TuneCard(p: { task: Task; tune: { models: ModelChoice[]; model: ModelCh
                     on={d.id === device}
                     off={!doer}
                     name={d.name}
-                    why={doer ? (d.id === cur?.device ? t("who.now") : doer.harness !== harness ? t("tune.there", harnessName(doer.harness)) : computerApart(d)) : d.state === "asleep" || d.state === "unreachable" ? computerState(d) : no ? whereCandReason(no) || (candFacts(no)[0] ?? "") : t("tune.nobody")}
+                    why={doer ? (d.id === cur?.device ? t("who.now") : doer.harness !== harness ? t("tune.there", harnessName(doer.harness)) : computerApart(d)) : d.state === "asleep" || d.state === "unreachable" ? computerState(d) : no ? whereCandReason(no) || candReason(no) || t("tune.nobody") : t("tune.nobody")}
                     art={<img src={deviceArt(d)} alt="" />}
                     onClick={() => doer && take(doer, doer.harness === harness ? (draft?.model ?? (modelOf(task) || undefined)) : doer.model)}
                   />
@@ -360,7 +361,12 @@ function TuneCard(p: { task: Task; tune: { models: ModelChoice[]; model: ModelCh
           )}
         </>
       )}
-      {p.said && (
+      {err && (
+        <p class="tp-said err" role="status">
+          {err}
+        </p>
+      )}
+      {p.said && !err && (
         <p class="tp-said" role="status">
           {p.said}
         </p>

@@ -1447,7 +1447,6 @@ func (a *App) taskHeadCompact(c *ui.Context, task *store.Task, m *taskMemo) {
 			if d := a.S.PendingDecision(task.ID); d != nil && (d.Resolved != nil || d.Pending != "") {
 				a.decisionAnswered(c, d)
 			}
-			a.switchSheet(c, task)
 			if !finished(task) {
 				a.handsetTaskLine(c, task)
 			}

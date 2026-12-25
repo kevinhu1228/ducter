@@ -3,6 +3,8 @@ package views
 import (
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
@@ -24,38 +26,39 @@ func codex062() []protocol.AgentModels {
 	}}}
 }
 
-// D352: a Codex task's Switch who does it shows the models Codex lists now,
-// the new ones among them, with no Ducter release; a pick switches in place.
-// A task on a model past the row's eight still shows it, chosen.
+// D352: a Codex task's card shows the models Codex lists now, the new ones
+// among them, with no Ducter release; a pick switches in place. A task on a
+// model past the row's eight still shows it, chosen.
 func TestSwitchInPlaceNewCodexModels(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		app, sent, tt := newTaskApp(t, lang)
 		L := app.L
 		app.OpenTask("t_asc") // Codex, on its own default model
 		app.Receive(protocol.ServerFrame{T: "task_new_options", Models: codex062()})
-		app.Receive(protocol.ServerFrame{T: "candidates", TaskID: "t_asc", Candidates: []protocol.Candidate{
-			{Harness: "codex", Current: true, Reason: protocol.CandidateReason{Kind: "current"}},
-			{Harness: "claude-code", Model: "opus", Reason: protocol.CandidateReason{Kind: "fit"}},
-		}})
-		app.lo.switchFor = "t_asc"
 		tt.Frame()
-		for _, s := range []string{"GPT-6.2-Sol", "GPT-6.2-Astra", "GPT-6.1 Terra", L.T("switch.tune.note", "Codex")} {
+		app.openSwitch("t_asc")
+		app.ctune.page = ""
+		tt.Frame()
+		click(t, tt, spoken(L, L.T("newtask.model"), "GPT-6.1 Terra"))
+		for _, s := range []string{"GPT-6.2-Sol", "GPT-6.2-Astra", "GPT-6.1 Terra"} {
 			if !hasText(tt, s) {
-				t.Fatalf("%s: no %q in the switch sheet: %q", lang, s, tt.Texts())
+				t.Fatalf("%s: no %q in the card: %q", lang, s, tt.Texts())
 			}
 		}
-		newTaskShot(t, tt, "switch-codex-062-"+string(lang))
 		click(t, tt, "GPT-6.2-Sol")
 		sw, ok := lastFrame[protocol.TaskSwitch](sent)
 		if !ok || sw.Harness != "codex" || sw.Model != "gpt-6.2-sol" || sw.Effort != "" || sw.TaskID != "t_asc" {
 			t.Fatalf("%s: the new model in place: %+v", lang, sw)
 		}
 
-		// On a model the row leaves out (gpt-5.6-luna, ninth): still a chip, and chosen.
+		// On a model the row leaves out (gpt-5.6-luna, ninth): still in the list, and chosen.
 		app.S.Tasks["t_asc"].Card.Model = "gpt-5.6-luna"
 		tt.Frame()
-		if !hasText(tt, modelLabel(app.trayHarness("codex"), "gpt-5.6-luna")) {
-			t.Fatalf("%s: the model it's on is missing: %q", lang, tt.Texts())
+		app.openSwitch("t_asc")
+		app.ctune.page = "models"
+		tt.Frame()
+		if r, ok := tt.AccessByRole(ui.RoleRadio, modelLabel(app.trayHarness("codex"), "gpt-5.6-luna")); !ok || !r.Checked {
+			t.Fatalf("%s: the model it's on is missing or not chosen: %+v %+v", lang, r, app.ctune)
 		}
 	}
 }

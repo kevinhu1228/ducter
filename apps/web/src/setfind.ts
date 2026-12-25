@@ -42,6 +42,8 @@ export type SetEntry = {
   value?: () => string;
   /** Settings pass 9: drawn only some of the time (the colleague switches with an Auto's inbox); not found while it isn't. */
   shown?: () => boolean;
+  /** It lives on a computer's card in Your devices: the card opened first. */
+  open?: () => void;
 };
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -130,7 +132,9 @@ export const SET_INDEX: SetEntry[] = [
   // 你的设备 / Your devices
   { id: "autoupdate", page: "devices", key: "settings.versions.night", near: "settings.versions.title", value: () => (S() ? onOff(!!S()!.autoUpdate) : "") },
   { id: "versions", page: "devices", key: "settings.versions.title" },
-  { id: "folder", page: "devices", key: "settings.folder.row" },
+  { id: "folder", page: "devices", key: "settings.folder.row", open: () => A.focusHomeCard() },
+  // D1145: on each computer's card; the find opens the home's.
+  { id: "ghsign", page: "devices", key: "devgh.row", open: () => A.focusHomeCard() },
   // 这台手机 / This phone
   // D673: the installed looks, Pebble first; and 插件 / Plugins, where they are managed.
   { id: "looks", page: "phone", key: "settings.look.themes" },
@@ -233,5 +237,6 @@ export function landingTexts(e: SetEntry): string[] {
 
 /** Choosing a found setting: its pane opens, landing on the row (set-land.ts, the one landing). */
 export function jumpTo(e: SetEntry) {
+  e.open?.();
   landOn(e.page, landingTexts(e), e.near ? t(e.near) : undefined, e.id);
 }

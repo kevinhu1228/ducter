@@ -2298,7 +2298,7 @@ export function headFacts(task: Task, chip: boolean): string[] {
   return [task.card?.harnessName ?? harnessName(harnessOf(task)), !chip && m && modelName(m), !chip && e && effortWord(A.L, e), ...where].filter((x): x is string => !!x);
 }
 
-export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabel: string; onSwitch?: () => void }) {
+export function TaskMeta({ task, stateLabel }: { task: Task; stateLabel: string }) {
   const a = attention(task);
   const done = finished(task);
   const [whyFor, setWhy] = useState(""); // the task whose why is open (a tap; one task at a time)
@@ -2347,8 +2347,6 @@ export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabe
         )}
         {/* D341: the to-do it is bound to: its app's mark and number, opening it there. */}
         {task.card?.source && <SourceChip src={task.card.source} />}
-        {/* D542: the shared quiet link. */}
-        {onSwitch && <Btn kind="text" size="sm" chev expanded={A.switchFor === task.id} class="st-switch" label={t("who.switch")} onClick={onSwitch} />}
         {/* D966: 放下 / Put down in sight for any state it can be put down from (at work, waiting, an
             Auto's round running), never only on 待你处理's cards; undone from the toast. */}
         {!finished(task) && !["dropped", "superseded", "done"].includes(attention(task)) && (

@@ -1298,12 +1298,10 @@ const zh: Record<string, string> = {
   "who.go": "换到 %s 接着做",
   "who.name": "%s（%s）",
   "spoken.sep": "，",
-  "switch.tune.note": "换模型或思考深度，%s 还是接着这个任务做，从下一轮开始。",
   // D387 (D354's chips made one): the chip under the task's composer, its card, and the line after a
   // choice (the Mac: i18n/loadout.go).
   "tune.reset": "回到默认",
   "tune.back": "返回",
-  "tune.change.model": "换模型",
   "tune.computer": "哪台电脑",
   "tune.others": "用别的 AI agent 的模型",
   "tune.there": "在那边由 %s 接着做",
@@ -1357,7 +1355,6 @@ const zh: Record<string, string> = {
   "cand.refuses_root": "不肯以 root 身份运行",
   "cand.no_model": "先选一个模型",
   "cand.offline": "连不上",
-  "cand.none": "现在没有别的 AI agent 能做这个任务。",
   "settings.folder.row": "Ducter 文件夹",
   "settings.folder.env": "由 DUCTER_FOLDER 设定",
   "settings.folder.toMac": "改成 ~/Ducter",
@@ -2590,11 +2587,9 @@ const en: Record<string, string> = {
   "who.go": "Continue on %s",
   "who.name": "%s (%s)",
   "spoken.sep": ", ",
-  "switch.tune.note": "A new model or effort: %s carries on with this task from its next turn.",
   // D387 (D354's chips made one): the chip under the task's composer, its card, and the line after a choice.
   "tune.reset": "Back to default",
   "tune.back": "Back",
-  "tune.change.model": "Change model",
   "tune.computer": "Computer",
   "tune.others": "Models from another AI agent",
   "tune.there": "%s would do it there",
@@ -2646,7 +2641,6 @@ const en: Record<string, string> = {
   "cand.refuses_root": "Won't run as root",
   "cand.no_model": "Pick a model first",
   "cand.offline": "Can't reach it",
-  "cand.none": "No other AI agent can take this task right now.",
   "settings.folder.row": "Ducter folder",
   "settings.folder.env": "Set by DUCTER_FOLDER",
   "settings.folder.toMac": "Change it to ~/Ducter",
@@ -3750,7 +3744,6 @@ const devcard: Record<Lang, Record<string, string>> = {
     "list.state.now": "现在连着",
     "list.state.this": "这台",
     "list.state.updating": "在更新",
-    "switch.sub": "换谁，也可以换一台电脑",
   },
   en: {
     "device.unreachable": "Can't reach %s",
@@ -3945,7 +3938,6 @@ const devcard: Record<Lang, Record<string, string>> = {
     "list.state.now": "Connected",
     "list.state.this": "This one",
     "list.state.updating": "Updating",
-    "switch.sub": "Someone else, or another computer",
   },
 };
 

@@ -1215,7 +1215,7 @@ export function EditRow(p: {
       onKeyDown={(e) => {
         if (!p.open) return;
         if (e.key === "Escape") e.stopPropagation(), p.onCancel();
-        if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement)) e.preventDefault(), p.onSave();
+        if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLAnchorElement)) e.preventDefault(), p.onSave();
       }}
     >
       <span class="er-head">

@@ -18,8 +18,8 @@ import (
 // D387 (was D354's two chips): under an opened task's composer, its model
 // and effort in one chip, always in sight while it can be switched; it
 // opens one card: the effort big, a stepped control over the levels the
-// model takes, Back to default, and the model as a line that turns the card
-// to the agent's live models. A choice is the in-place switch, said once.
+// model takes, Back to default, and a line each for the model and who does it
+// that turns the card to its list. A choice is the in-place switch, said once.
 // Gone where it can't switch.
 func TestComposerTuneChips(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
@@ -104,7 +104,7 @@ func TestComposerTuneChips(t *testing.T) {
 		}
 
 		// The model line turns the card to the live list; a pick switches the model.
-		click(t, tt, spoken(L, L.T("tune.change.model"), "GPT-6.1 Terra"))
+		click(t, tt, spoken(L, L.T("newtask.model"), "GPT-6.1 Terra"))
 		for _, s := range []string{"GPT-6.2-Sol", "GPT-6.2-Astra", "GPT-5.6-Sol"} {
 			if !hasText(tt, s) {
 				t.Fatalf("%s: no %q in the model list: %q", lang, s, tt.Texts())
@@ -143,11 +143,21 @@ func TestComposerTuneChips(t *testing.T) {
 		if _, ok := tt.AccessByRole(ui.RoleSlider, L.T("newtask.effort")); ok {
 			t.Fatalf("%s: a slider for a model without levels", lang)
 		}
+		click(t, tt, spoken(L, L.T("newtask.model"), "GPT-6-Astra"))
 		if !hasText(tt, "GPT-6.2-Astra") {
 			t.Fatalf("%s: no model list for a model without levels: %q", lang, tt.Texts())
 		}
+		// Escape takes one step (D573): the list back to the card, then the card away.
 		tt.Key(0, ui.KeyEscape)
 		tt.Frame()
+		if !app.ctune.open || app.ctune.page != "" {
+			t.Fatalf("%s: Escape on a list goes back to the card: open=%v page=%q", lang, app.ctune.open, app.ctune.page)
+		}
+		tt.Key(0, ui.KeyEscape)
+		tt.Frame()
+		if app.ctune.open {
+			t.Fatalf("%s: Escape again puts the card away", lang)
+		}
 
 		// Can't switch (dropped): nothing.
 		tk := app.S.Tasks["t_asc"]

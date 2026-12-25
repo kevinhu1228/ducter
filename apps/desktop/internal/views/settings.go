@@ -199,6 +199,7 @@ func (a *App) openTab(tab string) {
 	} else {
 		a.settings.railFrom = ""
 	}
+	a.ghr.asked = "" // D1145: each opening asks where the computer stands
 	if tab == TabPeers {
 		// Once open, the page stays in the rail for the session: a move
 		// that goes to connecting (or fails) must not take the page, and

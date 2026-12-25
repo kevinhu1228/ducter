@@ -94,7 +94,7 @@ func TestSetFindEntriesAreTheirPanesWords(t *testing.T) {
 		"partners": "on a home that offers partners", "rules": "with Mem's rules", "calls": "with Tuwa", "own": "with Tuwa",
 		"readback": "with voice", "voicekey": "with voice", "theme": "with a local Mac", "density": "with a local Mac",
 		"menubar": "with a local Mac", "uilang": "with a local Mac", "details2": "with a local Mac", "sound": "with a local Mac",
-		"look": "with a local Mac", "folder": "with a local Mac", "logs": "with a local Mac", "remove": "with a local Mac",
+		"look": "with a local Mac", "folder": "with a local Mac", "ghsign": "with a local Mac", "logs": "with a local Mac", "remove": "with a local Mac",
 		"devices": "with a local Mac", "lend": "with a local Mac", "autoupdate": "with updates", "versions": "with updates",
 		"tasks": "with agents", "newtasks": "with agents", "thinks": "with a brain", "about": "with Mem's glance", "trust": "",
 	}

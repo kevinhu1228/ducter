@@ -281,8 +281,8 @@ export interface NewTaskDraft {
   ghPanel?: GhPanel;
 }
 
-/** D272/D345: which sign-in panel: New task's, or Settings › 待办来源's 连上 GitHub. */
-export type GhWhich = "nt" | "todos";
+/** D272/D345: which sign-in panel: New task's, Settings › 待办来源's 连上 GitHub, or (D1145) a computer's own card. */
+export type GhWhich = "nt" | "todos" | "dev";
 
 /**
  * D272: a GitHub sign-in panel in flight: its clientId, the code and link once gh gives them, the
@@ -563,6 +563,11 @@ class AppState {
   switchFor = "";
   switchView: "main" | "agents" = "agents";
   switching = "";
+  private switchingFor = "";
+  /** D1144: why the last move didn't happen, said in the card it was made from. */
+  switchErr: { task: string; text: string } | undefined;
+  /** What a choice at the composer did, per task: the chip's quiet line for a few seconds (D387). */
+  tuneSaid = new Map<string, { text: string; at: number }>();
   /** The user's connections (D96) and what oo is set up with, once asked for. */
   connections?: ConnectionView[];
   /** D847: Settings › Accounts' three source tiles (contacts, notes, folders), once asked for. */
@@ -765,6 +770,9 @@ class AppState {
   onHanded?: (f: Extract<ServerFrame, { t: "task_new_result" }>) => boolean;
   /** D345: Settings › 待办来源's 连上 GitHub in flight, and the account it just connected as (said once on GitHub's card). */
   ghTodo?: GhPanel;
+  /** D1145: the sign-in open on a computer's own card in Your devices, and where each computer stands (key: the frame's device, "" for the home). */
+  ghDev?: GhPanel;
+  ghAt: Record<string, { state: "signed_in" | "signed_out" | "no_gh" | "offline" | "old" | "failed"; account?: string; install?: GitLoginState["install"] }> = {};
   ghConnected?: string;
   /** D238: this page as its phone's link (handset.tsx). */
   onHandsetFrame?: (f: import("@ducter/protocol").HandsetServerFrame) => void;
@@ -1515,6 +1523,8 @@ class AppState {
       // D345: 连上 GitHub in flight: the install or the code in flight comes back on the new socket.
       const gt = this.ghTodo;
       if (gt && (gt.installing || gt.code)) this.ghSend(gt, gt.installing ? "install" : "start");
+      const gd = this.ghDev;
+      if (gd && !gd.err && !gd.token) this.ghSend(gd, gd.installing ? "install" : "start");
       if (this.route.name === "task") this.history(this.route.id, true);
       // D967: the answers the stand-in has ready ride on the cards: know them on every socket.
       this.send({ t: "standin_view" });
@@ -1689,7 +1699,7 @@ class AppState {
    *  换谁来做 anywhere else, on who; again, it closes. */
   openSwitch(taskId: string, view: "main" | "agents" = "agents") {
     if (this.switchFor === taskId) return this.closeSwitch();
-    (this.switchFor = taskId), (this.switchView = view);
+    (this.switchFor = taskId), (this.switchView = view), (this.switchErr = undefined);
     // D282: and the agents' own model lists, for the in-place model and effort picker.
     this.send({ t: "candidates", taskId }), this.send({ t: "task_new_options" });
     this.changed();
@@ -2182,6 +2192,11 @@ class AppState {
     return this.L.t("settings.folder.err.failed", (f.message ?? "").replace(/[. 。]+$/, ""));
   }
 
+  /** D1145: the home's card in Your devices opens (a found setting that lives on a computer's card). */
+  focusHomeCard() {
+    this.folderFocus = (this.devices ?? []).find((d) => d.home)?.id ?? "local";
+  }
+
   /** D611: show a computer's folder row (the home's in Where it runs, a worker's on its card). */
   openFolderRow(device: string) {
     const d = (this.devices ?? []).find((x) => x.id === device || x.name === device);
@@ -2371,7 +2386,7 @@ class AppState {
    * 待办来源's 连上 GitHub (which "todos", the home's own): one panel, one set of words, two places.
    */
   ghp(which: GhWhich = "nt"): GhPanel | undefined {
-    return which === "todos" ? this.ghTodo : this.nt.ghPanel;
+    return which === "todos" ? this.ghTodo : which === "dev" ? this.ghDev : this.nt.ghPanel;
   }
 
   private ghSend(g: GhPanel, action: "start" | "token" | "cancel" | "install" | "status", token?: string) {
@@ -2389,7 +2404,11 @@ class AppState {
     this.nextClient++;
     const g: GhPanel = { device, cid: `g${Date.now()}-${this.nextClient}`, ...(which === "todos" ? { for: "todos" as const } : {}) };
     if (which === "todos") this.ghTodo = g;
-    else (nt.ghPanel = g), (nt.list = "gh");
+    else if (which === "dev") {
+      // One at a time: another computer's sign-in still waiting is stopped there.
+      if (this.ghDev?.code) this.ghSend(this.ghDev, "cancel");
+      this.ghDev = g;
+    } else (nt.ghPanel = g), (nt.list = "gh");
     this.ghSend(g, "start");
     this.changed();
   }
@@ -2447,6 +2466,7 @@ class AppState {
     const g = this.ghp(which);
     if (g?.code) this.ghSend(g, "cancel");
     if (which === "todos") this.ghTodo = undefined;
+    else if (which === "dev") this.ghDev = undefined;
     else {
       nt.ghPanel = undefined;
       nt.list = nt.clone ? "clone" : "place";
@@ -2476,7 +2496,9 @@ class AppState {
     const nt = this.nt;
     const key = f.device ?? "";
     if (f.state === "signed_in" || f.state === "signed_out" || f.state === "no_gh") nt.gh = { ...(nt.gh ?? {}), [key]: { state: f.state, ...(f.account ? { account: f.account } : {}), ...(f.install ? { install: f.install } : {}) } };
-    const which: GhWhich | undefined = this.ghTodo && f.clientId === this.ghTodo.cid ? "todos" : nt.ghPanel && f.clientId === nt.ghPanel.cid ? "nt" : undefined;
+    // D1145: its row says every answer, an away or older Ducter too.
+    if (f.state === "signed_in" || f.state === "signed_out" || f.state === "no_gh" || f.state === "offline" || f.state === "old" || (f.state === "failed" && !this.ghAt[key])) this.ghAt = { ...this.ghAt, [key]: { state: f.state, ...(f.account ? { account: f.account } : {}), ...(f.install ? { install: f.install } : {}) } };
+    const which: GhWhich | undefined = this.ghTodo && f.clientId === this.ghTodo.cid ? "todos" : this.ghDev && f.clientId === this.ghDev.cid ? "dev" : nt.ghPanel && f.clientId === nt.ghPanel.cid ? "nt" : undefined;
     const g = which && this.ghp(which);
     if (!g || !which) return this.changed();
     const name = which === "todos" ? (this.homeName ?? "") : this.ntComputerName(g.device);
@@ -2501,6 +2523,10 @@ class AppState {
           setTimeout(() => ((this.ghConnected = undefined), this.changed()), 15_000);
           break;
         }
+        if (which === "dev") {
+          this.ghDev = undefined; // its row says as whom
+          break;
+        }
         nt.ghPanel = undefined;
         const k = nt.clone;
         nt.list = k ? "clone" : "place";
@@ -2514,6 +2540,7 @@ class AppState {
       }
       case "cancelled":
         if (which === "todos") this.ghTodo = undefined;
+        else if (which === "dev") this.ghDev = undefined;
         else (nt.ghPanel = undefined), (nt.list = nt.clone ? "clone" : "place");
         break;
       case "signed_out":
@@ -2785,7 +2812,7 @@ class AppState {
 
   /** 换到 X 接着做 / Continue on X. */
   switchTask(taskId: string, harness: string, model: string | undefined, name: string, device?: string) {
-    this.switching = name;
+    (this.switching = name), (this.switchingFor = taskId), (this.switchErr = undefined);
     this.send({ t: "task_switch", taskId, harness, ...(model ? { model } : {}), ...(device ? { device } : {}) });
     this.changed();
   }
@@ -3893,10 +3920,19 @@ class AppState {
         this.toast(this.L.t("undo.dropped", name), { label: this.L.t("undo.action"), run: () => this.undoDrop() }, UNDO_MS);
       } else if (f.action === "switch") {
         // D354: an in-place model or effort (nothing named as switching) is said by its own quiet line, not a toast.
+        // D1144: a move is said the same way, by the chip; one refused, in the card it was made from.
+        const to = this.switchingFor === f.taskId ? this.switching : "";
+        if (to) this.switching = this.switchingFor = "";
+        const here = this.switchFor === f.taskId;
         if (f.ok) {
-          if (this.switching) (this.switchFor = ""), this.toast(this.L.t("who.done", this.switching));
-        } else this.toast(this.L.t("who.failed", f.moveRefused ? moveRefusedWords(this.L, f.moveRefused) : (f.message ?? "")));
-        this.switching = "";
+          if (to) this.tuneSaid.set(f.taskId, { text: this.L.t("who.done", to), at: Date.now() });
+          if (to && here) this.switchFor = "";
+        } else {
+          const why = this.L.t("who.failed", f.moveRefused ? moveRefusedWords(this.L, f.moveRefused) : (f.message ?? ""));
+          this.tuneSaid.delete(f.taskId); // what was said of the model or effort didn't happen
+          if (here) this.switchErr = { task: f.taskId, text: why };
+          else this.toast(why);
+        }
         // A draft PR that didn't open says why on the task itself (it stays), not in a toast.
       } else if (!f.ok && f.action !== "open_pr") this.toast(this.L.t("result.action.failed", f.message ?? ""));
     }
