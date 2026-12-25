@@ -1230,6 +1230,23 @@ export function createOarHarnessPort(opts: OarPortOptions = {}): HarnessPort {
       const saver = mem ? threadSaver(() => saveThread(mem.exec, mem.nmem, mem.fact.threadFrom, session.id, spec.cwd, mem.env), opts.memSteps) : undefined;
       const wrapped = wrapSession(session, spec.resumeSessionId ? undefined : a.preamble, spec.harness, { ...(bundle ? { lead: bundle } : {}), ...(saver ? { turnEnded: () => saver.turnEnded() } : {}), servers: spec.mcp.map((m) => m.name) });
       wrapped.openSteps = steps;
+      if (typeof session.configure === "function") {
+        let now = spec;
+        wrapped.tune = async (to) => {
+          const next: SessionSpec = { ...now, model: to.model, effort: to.effort };
+          const window = next.model ? liveWindows.get(`${next.harness} ${next.model}`) : undefined;
+          const adapt = (sp: SessionSpec, live?: number) => adaptSpec(sp, { env: opts.env, dataDir, refused: (rt as { refusedSessionOptions?: Record<string, string> }).refusedSessionOptions, ...(live ? { liveWindow: live } : {}) }).options;
+          const was = adapt(now, liveWindow);
+          const will = adapt(next, window);
+          const change = tuneOf(was, will);
+          if (!change) throw new Error("more than the model and the effort would change");
+          if (Object.keys(change).length) {
+            const r = await session.configure!(change);
+            if (r.kind === "rejected") throw new Error(r.reason);
+          }
+          now = next;
+        };
+      }
       return wrapped;
     },
 
@@ -1522,6 +1539,20 @@ export function announcedCommands(native: unknown): NativeEntry[] | undefined {
 export const TOOLS_WAIT = { first: 3_000, ready: 20_000 };
 /** The runtimes whose OAR adapter reports each MCP server's startup (OAR `mcp_server_startup`). */
 const REPORTS_MCP_STARTUP = new Set<string>(["codex", "grok"]);
+
+/**
+ * D1151: what to tell a running session so that it runs as it would had it been opened with `will`:
+ * its model, its effort, or undefined when only a new open can do it (a window set at launch for the
+ * other model, a model or effort left to the agent's own default).
+ */
+export function tuneOf(was: SessionOptions, will: SessionOptions): { model?: string; effort?: string } | undefined {
+  const rest = ({ model: _m, effort: _e, ...o }: SessionOptions) => JSON.stringify(o);
+  if (rest(was) !== rest(will)) return undefined;
+  const model = will.model !== was.model;
+  if ((model && !will.model) || (was.effort && !will.effort)) return undefined;
+  // Another model may start at a level of its own: the effort is said again with it.
+  return { ...(model ? { model: will.model! } : {}), ...(will.effort && (model || will.effort !== was.effort) ? { effort: will.effort } : {}) };
+}
 
 function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { lead?: string; turnEnded?: () => void; servers?: string[] } = {}): HarnessSessionExt {
   // At turn_ended OAR has already folded the turn's usage (live, claude 2.1.319: contextUsage()

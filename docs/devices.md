@@ -458,6 +458,9 @@ going when MacBook closes*, *Needs your signed-in taobao.com*, *Only MacBook has
   where you're signed in, is used only when a task needs your sign-ins. Ducter never moves a task
   to more access on its own: when a choice would use your Chrome, the card says so first.
 - **Long work** starts on a computer that doesn't sleep, so closing your laptop doesn't stop it.
+- **While a task works on your Mac,** the Mac doesn't fall asleep from being idle; its screen still
+  turns off. Closing the lid still puts it to sleep, and on battery under 20% it may sleep as usual. To
+  turn this off, set `DUCTER_KEEP_AWAKE=off` before starting Ducter there.
 - **Your Mac is asleep** and the task needs it (Keynote, your Chrome): the task waits, saying
   *MacBook is asleep*, and starts when the Mac wakes. When another computer could do it with a
   difference you'd notice (you'd sign in there), one card asks: **Wait for it** (if you don't
@@ -467,7 +470,8 @@ going when MacBook closes*, *Needs your signed-in taobao.com*, *Only MacBook has
   what moving does, then **Continue on MacBook**: the task carries on there from its last saved
   progress; a repo's branch is pushed first, and changes that aren't committed stay where they are.
   Claude Code and Codex carry on in the same conversation there, and changes the task hasn't committed
-  come along, new files too. Files git ignores (a `.env`) stay where they are.
+  come along, new files too. Files git ignores (a `.env`) come only from a checkout on that computer
+  that has them (`.worktreeinclude`).
   A computer that is asleep or can't be reached is grey until it's back. A folder can't move.
 - **New task**: with two computers, the card names the one it starts on (**hel**); tap it
   to choose another. A repository goes to its copy on that computer, with its branch; when there is

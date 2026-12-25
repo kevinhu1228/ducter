@@ -11,6 +11,7 @@ import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, SessionSpe
 import { createRunner, registerTaskTools, slashOf } from "../src/index.ts";
 import { handedBack, handedOver } from "../src/brief.ts";
 import { DIRECT_NOTE } from "../src/direct.ts";
+import { tuneOf } from "../src/oar.ts";
 import { createFakeCore, waitFor, type FakeCore } from "./fake-core.ts";
 
 class FakeSession implements HarnessSession {
@@ -142,6 +143,42 @@ describe("the same agent, another model or effort: lossless", () => {
     expect(fake.sessions[0]!.closed).toBe(true);
     expect(fake.specs[1]).toMatchObject({ model: "gpt-5.5", effort: "low", resumeSessionId: "codex-1" });
     await runner.dispose();
+  });
+
+  // D1151: an agent that takes it in the running session keeps its process.
+  test("idle, and the agent can change it live: the same process goes on with them", async () => {
+    const { fake, runner, id } = await open("claude-code", "opus");
+    const told: unknown[] = [];
+    (fake.sessions[0] as HarnessSession).tune = async (to) => (await Bun.sleep(20), void told.push(to));
+    void runner.switchBody!(id, "claude-code", "sonnet", "high");
+    await waitFor(() => sys(id).some((b) => (b.raw as any)?.retuned), "the change under way");
+    // The words sent meanwhile wait for the change, never go to the old model.
+    await runner.send(id, "carry on", undefined, "user");
+    expect(told).toEqual([{ model: "sonnet", effort: "high" }]);
+    expect(fake.sessions.length).toBe(1);
+    expect(fake.sessions[0]!.closed).toBe(false);
+    expect(fake.sessions[0]!.sent.at(-1)!.text).toContain("carry on");
+    await runner.dispose();
+  });
+
+  test("the agent refuses it live: opened again with them, as before", async () => {
+    const { fake, runner, id } = await open("claude-code", "opus");
+    (fake.sessions[0] as HarnessSession).tune = async () => Promise.reject(new Error("clamped"));
+    expect(await runner.switchBody!(id, "claude-code", "sonnet", "high")).toEqual({ ok: true });
+    expect(fake.sessions[0]!.closed).toBe(true);
+    await runner.send(id, "carry on", undefined, "user");
+    expect(fake.specs[1]).toMatchObject({ model: "sonnet", effort: "high", resumeSessionId: "claude-code-1" });
+    await runner.dispose();
+  });
+
+  test("what a running session is told, and when only a new open will do", () => {
+    const o = (x: object) => ({ cwd: "/w", model: "a", effort: "low", ...x }) as never;
+    expect(tuneOf(o({}), o({ model: "b" }))).toEqual({ model: "b", effort: "low" });
+    expect(tuneOf(o({}), o({ effort: "high" }))).toEqual({ effort: "high" });
+    expect(tuneOf(o({}), o({}))).toEqual({});
+    expect(tuneOf(o({}), o({ model: "b", effort: undefined }))).toBeUndefined();
+    expect(tuneOf(o({}), o({ model: undefined }))).toBeUndefined();
+    expect(tuneOf(o({}), o({ model: "b", launchArgs: ["--window"] }))).toBeUndefined();
   });
 
   test("nothing changes when nothing differs", async () => {

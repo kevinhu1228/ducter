@@ -1196,6 +1196,12 @@ export interface HarnessSession {
   events(): AsyncIterable<HarnessEvent>;
   /** D282: the agent's own manual compaction, where the runtime has one (Codex through OAR). */
   compact?(): Promise<void>;
+  /**
+   * D1151: another model or effort between two turns, in the same process with nothing read again
+   * (OAR's Session.configure). Resolves only when the agent itself says it runs with them; rejects
+   * when it doesn't, or when more than those two would change: then the session is opened again.
+   */
+  tune?(to: { model?: string; effort?: string }): Promise<void>;
   /** D521: stop one background job by its id (OAR's stopTask), where the runtime has it; rejects with its reason. Absent: nothing here can stop one. */
   stopBackground?(id: string): Promise<void>;
   /** D293: a session on a worker: its worker dropped and holds it (away), or came back with it (back). */

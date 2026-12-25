@@ -882,7 +882,11 @@ func (a *App) doneList(c *ui.Context, tasks []*store.Task) {
 					uiText(c, line).FontSize(t.XS).LineHeight(1.45).TextColor(t.InkSoft).MaxLines(2).Tooltip(rep.Summary)
 				}
 				if ev, ok := headlineEvidence(rep.Evidence); ok && task.Attention() != protocol.Failed {
-					a.mark(c.Key("ev"), drawCheck, ev.Label, t.InkMuted)
+					var draw func(ui.Color) func(*ui.Painter, ui.Rect)
+					if ev.Check == "verified" { // D1150
+						draw = drawCheck
+					}
+					a.mark(c.Key("ev"), draw, ev.Label, t.InkMuted)
 				}
 			})
 			a.rowClick(row, task.ID)

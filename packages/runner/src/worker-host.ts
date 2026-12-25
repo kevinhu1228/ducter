@@ -26,6 +26,7 @@ import { ducterFolder, writeChosenFolder } from "@ducter/protocol/src/ducter-fol
 import { moveDucterFolder } from "@ducter/protocol/src/folder-move.ts";
 import { cloneRepo, type GitSpawn } from "@ducter/protocol/src/clone.ts";
 import type { Place } from "@ducter/protocol";
+import { checkEvidence } from "./evidence.ts";
 import { answerClones } from "@ducter/protocol/src/clones.ts";
 import { newProjectFolder } from "@ducter/protocol/src/new-folder.ts";
 import { createGitLogin, type GhRun } from "@ducter/protocol/src/git-login.ts";
@@ -139,6 +140,8 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       if (!/^[A-Za-z0-9_-]+$/.test(taskId)) return { ok: false, message: "That isn't a task of this computer's: nothing was pushed." };
       return pushFromClone({ dir: String(a.dir ?? ""), branch: String(a.branch ?? "") }, { scratch: join(o.dataDir, "scratch", taskId), ...(a.pr === true ? { pr: {} } : {}), ...(o.gh ? { gh: o.gh } : {}) });
     },
+    // D1150: a done report's refs, looked at in this computer's own copy.
+    evidence: async (a) => (Array.isArray(a.evidence) ? checkEvidence(a.place, String(a.cwd ?? ""), a.evidence) : undefined),
     changes: (a) => branchChanges(a.place),
     archive: (a) => archiveWorktree(a.place, o.dataDir, { unstarted: a.unstarted === true }),
     // D514: read-only facts about a copy here, for the home's tidy (the removal itself is archive, checked again here).
