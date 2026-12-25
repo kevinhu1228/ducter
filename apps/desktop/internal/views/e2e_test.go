@@ -172,12 +172,12 @@ func TestScenarioEndToEnd(t *testing.T) {
 		}
 	}
 	h.shot("onhand")
-	// Two decisions each have a Go: their accessible names tell them apart.
+	// Two decisions each have a Go and Reply…: their accessible names tell them apart.
 	if _, ok := h.tt.AccessByRole(ui.RoleButton, "好，rebase，修 CI #1592"); !ok {
 		t.Error("Go of Fix CI has no unique accessible name")
 	}
-	if _, ok := h.tt.AccessByRole(ui.RoleButton, "先不用，升级 bun 到 1.3"); !ok {
-		t.Error("Hold of the bun upgrade has no unique accessible name")
+	if _, ok := h.tt.AccessByRole(ui.RoleButton, "回复…，升级 bun 到 1.3"); !ok {
+		t.Error("Reply… of the bun upgrade has no unique accessible name")
 	}
 
 	h.click("修 CI #1592") // the card's title opens the task
@@ -260,7 +260,7 @@ func TestEnglishRenders(t *testing.T) {
 		t.Fatalf("texts %q", h.tt.Texts())
 	}
 	h.click("Tasks")
-	for _, want := range []string{"Needs you", "Working", "Waiting", "Done today"} {
+	for _, want := range []string{"Needs you", "In progress", "Waiting", "Done today"} {
 		if !hasText(h.tt, want) {
 			t.Errorf("On hand lacks %q", want)
 		}

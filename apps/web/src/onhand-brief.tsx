@@ -20,6 +20,7 @@ import { liveSize } from "./live.tsx";
 import { groupWords, sayName, shortTitle } from "./transcript.tsx";
 import { blocksOf, tallyOf, type StepRow } from "@ducter/protocol/src/transcript.ts";
 import { BrandMark } from "./brand.tsx";
+import { prFact, type RowFact } from "./row-says.ts";
 import { isNewResult } from "./seen.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -105,24 +106,24 @@ export function outcomeOf(task: Task): { label: string; url?: string } | undefin
   return undefined;
 }
 
-/** The outcome chip: the app's mark and the PR's number, quiet; opens the PR (or the task). */
-export function Outcome({ task, small }: { task: Task; small?: boolean }) {
-  const o = outcomeOf(task);
-  if (!o) return null;
+/** The one PR chip (D1152): the app's mark, the PR's number and where it stands; opens the PR (or the task). */
+export function Outcome({ task, fact = prFact(task) }: { task: Task; fact?: RowFact }) {
+  if (!fact) return null;
   return (
     <a
-      class={`ochip${small ? " sm" : ""}`}
-      href={o.url ?? "#"}
-      target={o.url ? "_blank" : undefined}
+      class="ochip"
+      href={fact.url ?? "#"}
+      target={fact.url ? "_blank" : undefined}
       rel="noreferrer"
-      title={o.url ?? title(task)}
+      title={fact.url ?? title(task)}
       onClick={(e) => {
         e.stopPropagation();
-        if (!o.url) e.preventDefault(), A.go({ name: "task", id: task.id, full: A.route.name !== "conv" });
+        if (!fact.url) e.preventDefault(), A.go({ name: "task", id: task.id, full: A.route.name !== "conv" });
       }}
     >
       <BrandMark name="github" size={12} />
-      <span>{o.label}</span>
+      {fact.pr && <b>{fact.pr}</b>}
+      {fact.state && <span class={fact.tone}>{fact.state}</span>}
     </a>
   );
 }
@@ -142,7 +143,7 @@ export type BriefNeed = { task: Task; kind: StuckKind; text: string; line: strin
 
 /**
  * D471 round 2: what a stopped task last said, in the partner's words: a PR it opened that waited on CI
- * (then nobody looked), a PR it opened, else its last words quoted short (cut at a word's end), else
+ * (then nobody looked), a PR it opened, else its last sentence as it is (D1152: no quotation marks), else
  * that it left none; each with the honest next step. Never a tool's raw line.
  */
 export function lastWords(summary: string, quote = summary, prs?: readonly TaskPR[]): { line: string; pr?: string; ci?: boolean } {
@@ -154,8 +155,8 @@ export function lastWords(summary: string, quote = summary, prs?: readonly TaskP
   const ci = read ? read.state === "open" && (read.standing?.checks?.pending.length ?? 0) > 0 : /\bCI\b|checks?\b|流水线|检查/i.test(s);
   if (pr && ci) return { line: t("onhand.stuck.pr_ci", pr), pr, ci: true };
   if (pr) return { line: t("onhand.stuck.pr", pr), pr };
-  const first = firstSentence(quote.trim()).replace(/[。.！!？?]$/, "");
-  if (first && !rawFailure(first)) return { line: t("onhand.stuck.said", sayName(first, 40)) };
+  const first = firstSentence(quote.trim());
+  if (first && !rawFailure(first)) return { line: first };
   return { line: t("onhand.stuck.stopped") };
 }
 
@@ -176,6 +177,13 @@ function cantWords(task: Task): string {
   return cantLine(cantOf(task)!);
 }
 
+/** Why a failed task says it failed; "" when its last report was of something else (it said it was done,
+ *  or how far it was, and then broke): never the reason, nor what came of it (D1154). */
+export function failedReport(x: Task): string {
+  const r = reportOf(x);
+  return r && r.state !== "done" && r.state !== "progress" ? r.summary : "";
+}
+
 /**
  * What a stopped or failed task needs, from what the home already says, never a model: a start it
  * couldn't make (D395, D415), its agent signed out on its computer (D363), its computer gone (D157),
@@ -184,7 +192,7 @@ function cantWords(task: Task): string {
  */
 export function stuckOf(x: Task, name = briefName(title(x)) || t("task.unknown")): BriefNeed {
   const failed = attention(x) === "failed";
-  const said = firstSentence(sayable(reportOf(x)?.summary ?? "", A.readerLang(x)));
+  const said = firstSentence(sayable((failed ? failedReport(x) : reportOf(x)?.summary) ?? "", A.readerLang(x)));
   // The card's line is the sentence without the task's name (the card names it).
   const of = (kind: StuckKind, text: string, line: string, more: Partial<BriefNeed> = {}): BriefNeed => ({ task: x, kind, text, line, ...more });
   const cant = cantOf(x);

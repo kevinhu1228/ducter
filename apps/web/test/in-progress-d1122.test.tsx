@@ -1,14 +1,15 @@
 // D1122 (D1028): 进行中 / In progress is first, everywhere, and says where each task stands. The rows,
 // their order, words and marks are one shared fixture both clients read (the Mac's
 // inprogress_d1122_test.go); and a task opened from Tasks goes back to Tasks (D1122).
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { A } from "../src/app.ts";
 import { strings } from "../src/i18n.ts";
 import { Store } from "../src/store.ts";
 import * as o from "../src/onhand.tsx";
-import { currentParts, rowWords, sidebarOrder, wayWhere } from "../src/sidebar.tsx";
+import { currentParts, rowWords } from "../src/sidebar.tsx";
+import { rowSays } from "../src/row-says.ts";
 import { SB_WAY_MAX, sbHeads, sbShown, type SbItem, type SbPart } from "../src/sidebar-model.ts";
 
 const raw = readFileSync(join(import.meta.dir, "../../../packages/protocol/fixtures/in-progress.json"), "utf8");
@@ -38,15 +39,17 @@ describe("进行中 / In progress, one fixture on both clients", () => {
       const keeps = new Map((A.S.onHand?.keeps ?? []).map((k) => [k.id, k.title]));
       const rows = way().rows.map((r) => {
         const w = rowWords(r);
-        return { id: r.id, carrier: r.carrier ? keeps.get(r.carrier) : "", project: wayWhere(r.task!), words: w.second, tone: w.tone ?? "" };
+        return { id: r.id, carrier: r.carrier ? keeps.get(r.carrier) : "", project: rowSays(r.task!, { room: "board" }).facts.find((f) => f.kind === "where")?.words ?? "", words: w.second, tone: w.tone ?? "" };
       });
-      expect(rows).toEqual(want.rows.map((r) => ({ id: r.id, carrier: r.carrier, project: r.project, words: r[lang], tone: r.tone })));
-      expect(o.headLine("")).toBe(want.head[lang]!);
+      // D1152: a calm row, or one at work on what failed, is its title alone here.
+      const says = (r: Row) => r.tone === "failed" && r.mark !== "working";
+      expect(rows).toEqual(want.rows.map((r) => ({ id: r.id, carrier: r.carrier, project: r.project, words: says(r) ? r[lang] : "", tone: says(r) ? r.tone : "" })));
+      expect(o.headLine("")).toBe({ en: "5 at work, 6 waiting, 1 still going. One thing needs you.", zh: "5 个在做，6 个等结果，1 个还在进行。有一个待你处理。" }[lang]);
       // One number for one fact: the overview's line and the sidebar's head, pinned tasks included.
       expect([way().n, o.wayCount("")]).toEqual([want.count, want.count]);
     });
 
-  test("it is the first part; a task in it stands nowhere else but in 置顶", () => {
+  test("it follows what is pinned; a task in it stands nowhere else but in 置顶", () => {
     const want = home();
     const parts = currentParts();
     expect(parts.map((p) => p.key)).toEqual(want.parts);
@@ -91,31 +94,14 @@ describe("进行中 / In progress, one fixture on both clients", () => {
 
   test("Tasks' last step and the row say the same thing (the list's step was blank)", async () => {
     home();
-    const { lastStep } = await import("../src/onhand-list.tsx");
-    expect(lastStep(A.S.tasks.get("checkout")!)).toEqual({ text: "The payment step is next.", said: false });
-    expect(lastStep(A.S.tasks.get("refunds")!).text).toBe("CI failed");
+    const { rowSays } = await import("../src/row-says.ts");
+    expect(rowSays(A.S.tasks.get("checkout")!, { room: "list" })).toMatchObject({ sentence: "The payment step is next.", ink: "" });
+    expect(rowSays(A.S.tasks.get("refunds")!, { room: "list" })).toMatchObject({ mark: "failed", ink: "failed" });
+    expect(rowSays(A.S.tasks.get("refunds")!, { room: "list" }).sentence).toStartWith("CI failed");
   });
 });
 
-describe("never lose the tasks you are between (D1122)", () => {
-  beforeEach(() => void home());
-  test("⌘\\ opens the sidebar's next task that doesn't stand yet", () => {
-    const had = { push: globalThis.history, loc: globalThis.location };
-    Object.assign(globalThis, { history: { state: null, pushState() {}, replaceState() {} }, location: { hash: "", pathname: "/app" } });
-    try {
-      const o = sidebarOrder();
-      A.route = { name: "task", id: o[0]!, full: true };
-      A.beside = [o[0]!];
-      A.openNextBeside();
-      expect(A.beside).toEqual([o[0]!, o[1]!]);
-      A.route = { name: "task", id: o[0]!, full: true };
-      A.openNextBeside();
-      expect(A.beside).toEqual([o[0]!, o[1]!, o[2]!]);
-    } finally {
-      Object.assign(globalThis, { history: had.push, location: had.loc });
-      A.beside = [];
-    }
-  });
+describe("a task's menu (D1122)", () => {
   test("no menu offers to open an unnamed next task beside", () => {
     expect(readFileSync(join(import.meta.dir, "../src/task-menu.tsx"), "utf8")).not.toContain("openBeside");
   });

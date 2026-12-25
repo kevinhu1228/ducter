@@ -20,7 +20,7 @@ import { ShareSheet, startShare } from "./task-sheet.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
-export function TaskMenu({ task, state, column, out }: { task: Task; state: string; /** D685: one column of several: it can open its neighbour beside it, and close itself. */ column?: boolean; /** D1092: a tab in 专注 / Focus: the way out of its group (or its pin) stands where a column's close does. */ out?: { label: string; run: () => void } }) {
+export function TaskMenu({ task, state, out }: { task: Task; state: string; /** D1092: a tab in a group's layout: the way out of its group. */ out?: { label: string; run: () => void } }) {
   const [open, setOpen] = useState(false);
   // D1092: in a row of tabs that scrolls, the menu floats from its ⋯ rather than being cut by the row.
   const at = useRef<HTMLSpanElement>(null);
@@ -63,10 +63,7 @@ export function TaskMenu({ task, state, column, out }: { task: Task; state: stri
             </MenuItem>
           )}
           <MenuItem onClick={() => (close(), void startShare(task, state, () => setShare(true)))}>{t("share.button")}</MenuItem>
-          {/* D685 (D677 (2)): in a column, this column goes without touching its task. D1122: the way to put
-              another task beside it is on that task's own row in the sidebar, which names it. */}
           {out && <MenuItem onClick={() => (close(), out.run())}>{out.label}</MenuItem>}
-          {column && <MenuItem onClick={() => (close(), A.closeColumn(task.id))}>{t("cols.close")}</MenuItem>}
           {(droppable || ends) && <MenuSep />}
           {droppable ? (
             <MenuItem danger onClick={() => (close(), A.drop(task.id))}>

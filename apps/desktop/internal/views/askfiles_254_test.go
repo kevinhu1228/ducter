@@ -62,17 +62,15 @@ func TestAskFilesOnCard254(t *testing.T) {
 		t.Errorf("the viewer does not hold the question's picture: %+v", items)
 	}
 
-	// On hand: the task's Needs you card draws the same files.
+	// On hand: files are read before a yes, so the row only opens the task (D1154).
 	app.Route = RouteOnHand
 	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &protocol.OnHand{Tasks: []protocol.TaskCard{{
 		TaskID: "t_ask", Persona: "default", Title: "看这份报告", Attention: protocol.NeedsYou, Residency: protocol.Hot,
 		PendingDecisionID: "d_ask", UpdatedAt: time.Now().UTC().Format(time.RFC3339),
 	}}, Counts: protocol.Counts{NeedsYou: 1}}})
 	ot := mediaTester(app, 1150, 1000)
-	for _, want := range []string{"季度报告.pdf", "README.md", "数据.csv", "交付.zip"} {
-		if !hasText(ot, want) {
-			t.Errorf("On hand card: no %q in %q", want, ot.Texts())
-		}
+	if !hasText(ot, "打开看看") || hasText(ot, "好，发出去") {
+		t.Errorf("the row of a question with files: %q", ot.Texts())
 	}
 
 	// The opened task: its question card too.

@@ -63,8 +63,8 @@ func TestGoingStandsWithTheOpenWork(t *testing.T) {
 	if way := app.wayOrder(app.onTheWayIn(b)); at("进行中") < 0 || at("在做") >= 0 || at("在等") >= 0 || way[len(way)-1].ID != "g1" {
 		t.Errorf("进行中 %d, 在做 %d, 在等 %d", at("进行中"), at("在做"), at("在等"))
 	}
-	if at("这轮做完了") < 0 {
-		t.Error("the card does not say 这轮做完了")
+	if m := app.signOf(app.S.Task("g1")); m != signGoing { // D1152: its own mark, never the tick of what is over
+		t.Errorf("the card's mark is %q", m)
 	}
 	// The sidebar: an open row, never among the finished, whatever its age.
 	seen := false
@@ -90,8 +90,8 @@ func TestGoingStandsWithTheOpenWork(t *testing.T) {
 		}
 	}
 	for i, x := range rows {
-		s := truthState(x)
-		if (s == "working" && i > n) || (s == "waiting" && i < n) {
+		s := app.signOf(x) // the order is by the mark (D1152)
+		if (s == signWorking && i > n) || (s == signWaiting && i < n) {
 			t.Errorf("the list: %s (%s) at %d, going at %d", x.ID, s, i, n)
 		}
 	}
@@ -195,7 +195,7 @@ func TestGoingMenus(t *testing.T) {
 	// A right click on its row, on the overview and in the list, says the same.
 	for _, list := range []bool{false, true} {
 		app, tt, _ := goingApp(t, i18n.EN)
-		app.Local.SetBoardList(list)
+		app.Local.SetBoardCompact(list)
 		app.oh.wayOn = true // D1122: past eight, 进行中 folds
 		goingSettle(tt)
 		for _, id := range []string{"g1", app.splitOf(app.S.Board()).working[0].ID} {
@@ -227,62 +227,10 @@ func TestGoingMenus(t *testing.T) {
 	}
 }
 
-func TestFocusOfferedBeforeAPin(t *testing.T) {
-	few, _, _ := listApp(t, i18n.EN, true)
-	if !few.focusOffered() {
-		t.Fatal("four tasks and no pin do not offer Focus") // D1121
-	}
-	app, tt, sent := goingApp(t, i18n.EN)
-	if !app.focusOffered() || app.deskHome() != nil {
-		t.Fatal("eight tasks and no pin do not offer Focus")
-	}
-	if err := tt.Click("Focus"); err != nil {
-		t.Fatal(err)
-	}
-	goingSettle(tt)
-	all := strings.Join(tt.Texts(), "|")
-	for _, want := range []string{"Keep the tasks you return to here", "Pin one and it stays, laid out the way you leave it."} {
-		if !strings.Contains(all, want) {
-			t.Errorf("the empty Focus lacks %q", want)
-		}
-	}
-	// Pin stands on its title's line, centred on it.
-	title, ok1 := tt.AccessByRole(ui.RoleLink, spoken(app.L, "Round done", "Redo Mem Wrapped 2026"))
-	pin, ok2 := tt.AccessByRole(ui.RoleButton, spoken(app.L, "Pin", "Redo Mem Wrapped 2026"))
-	if d := title.Bounds.Y + title.Bounds.H/2 - pin.Bounds.Y - pin.Bounds.H/2; !ok1 || !ok2 || d > 0.5 || d < -0.5 {
-		t.Errorf("Pin is off its row's middle: %v %v %v", ok1, ok2, d)
-	}
-	near := app.focusTasks()
-	if len(near) != focusNear || near[0].ID != "g1" || truthState(near[1]) != "working" {
-		t.Fatalf("offered to pin: %d, first %s", len(near), near[0].ID)
-	}
-	// ⌘1 comes back to the list, ⌘2 returns.
-	tt.Key(ui.Cmd, ui.Key1)
-	goingSettle(tt)
-	if app.Local.BoardMode() != lookList {
-		t.Fatalf("⌘1 from the empty Focus: %s", app.Local.BoardMode())
-	}
-	tt.Key(ui.Cmd, ui.Key2)
-	goingSettle(tt)
-	if !app.focusEmptyOn() {
-		t.Fatal("⌘2 did not come back to Focus")
-	}
-	if err := tt.Click("Pin"); err != nil {
-		t.Fatal(err)
-	}
-	goingSettle(tt)
-	if f := lastSidebar(sent, "pin"); f == nil || f.Ref.ID != "g1" {
-		t.Fatalf("Pin sent %+v", f)
-	}
-	if app.deskNow() == nil || app.TaskID != "g1" {
-		t.Fatalf("the first pin did not open in Focus: %v %s", app.Route, app.TaskID)
-	}
-}
-
 func TestFindLooksPastTheLens(t *testing.T) {
 	for _, list := range []bool{false, true} {
 		app, tt, sent := goingApp(t, i18n.EN)
-		app.Local.SetBoardList(list)
+		app.Local.SetBoardCompact(list)
 		app.Local.SetLens("hawdb")
 		app.oh.tbl.filter = protocol.TaskFilter{State: "working"}
 		app.oh.source = srcLensPrefix + "github"
@@ -335,7 +283,7 @@ func TestFindLooksPastTheLens(t *testing.T) {
 // The keys' outline follows the sheet's own corners at its ends (it was cut off there).
 func TestListOutlineCorners(t *testing.T) {
 	app, tt, _ := goingApp(t, i18n.EN)
-	app.Local.SetBoardList(true)
+	app.Local.SetBoardCompact(true)
 	app.oh.find = "wrapped"
 	app.oh.focus = "g1"
 	tt.SetScale(2)
@@ -358,7 +306,7 @@ func TestListOutlineCorners(t *testing.T) {
 	}
 }
 
-// A card with aside comes for its pinned row and its desk alone: never on the board or in a count.
+// A card with aside comes for its pinned row and its group alone: never on the board or in a count.
 func TestPinnedLongFinishedStaysOffTheBoard(t *testing.T) {
 	app, tt, _ := goingApp(t, i18n.EN)
 	before := app.S.Board().Counts
@@ -390,9 +338,6 @@ func TestPinnedLongFinishedStaysOffTheBoard(t *testing.T) {
 		}
 	}
 	parts := app.sidebarParts(b)
-	if parts[0].key == "inprogress" { // D1122: what is on its way stands above 置顶
-		parts = parts[1:]
-	}
 	var pinned []string
 	for _, r := range parts[0].rows {
 		title, _, _, _ := app.sbRowWords(r)
@@ -401,17 +346,16 @@ func TestPinnedLongFinishedStaysOffTheBoard(t *testing.T) {
 			t.Error("the pinned finished task lost its state")
 		}
 	}
-	if parts[0].key != "pinned" || len(pinned) != 3 || pinned[0] != "Pinned long ago" || pinned[1] != "The talk" {
+	if parts[0].key != "pinned" || len(pinned) != 4 || pinned[0] != "Pinned long ago" || pinned[1] != "The talk" || pinned[2] != "In a pinned group" {
 		t.Fatalf("Pinned: %q", pinned)
 	}
-	app.setLook(lookFocus)
-	app.openDesk("group:gr")
+	app.OpenGroup("gr")
 	goingSettle(tt)
 	if app.TaskID != "o2" || !strings.Contains(strings.Join(tt.Texts(), "|"), "In a pinned group") {
 		t.Errorf("its desk: %s", app.TaskID)
 	}
 	// The opened task says its round is done, never the whole.
-	app.openDesk("task:g1")
+	app.OpenTask("g1")
 	goingSettle(tt)
 	if !slices.Contains(tt.Texts(), "Round done") {
 		t.Errorf("the opened task does not say Round done: %q", tt.Texts())

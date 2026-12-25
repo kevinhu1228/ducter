@@ -73,16 +73,13 @@ type state struct {
 	BenchWidth float32 `json:"benchWidth,omitempty"`
 	// SidebarWidth is the Tasks sidebar's width, dragged (D1026); 0: by the window's width.
 	SidebarWidth float32 `json:"sidebarWidth,omitempty"`
-	// Beside are the opened tasks standing side by side (D685, D677 (2)), in their kept order;
-	// the focused one is the window's TaskID. Empty: one opened task, as before.
-	Beside []string `json:"beside,omitempty"`
-	// BoardMode is Tasks' way of looking on this Mac (D662, D1092): "" Overview, "list" List,
-	// "focus" Focus; FocusLast and FocusRecent are the desk and the tabs in front there, FocusTold
-	// that the first pin's line was shown.
+	// BoardMode is "list" where All tasks shows one line a task (D662, D1154); a "focus" from before
+	// D1154 is read once. BoardBy is "project" where it stands by project. FocusLast and FocusRecent
+	// are what was open last, and the tabs in front (D1092).
+	BoardBy     string   `json:"boardBy,omitempty"`
 	BoardMode   string   `json:"boardMode,omitempty"`
 	FocusLast   string   `json:"focusLast,omitempty"`
 	FocusRecent []string `json:"focusRecent,omitempty"`
-	FocusTold   bool     `json:"focusTold,omitempty"`
 	// BgTray is "shut" when the opened task's background tray is folded on
 	// this Mac (D521); open by default.
 	BgTray string `json:"bgTray,omitempty"`

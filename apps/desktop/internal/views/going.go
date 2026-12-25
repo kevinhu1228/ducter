@@ -6,7 +6,6 @@ package views
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -83,91 +82,6 @@ func (a *App) standItems(c *ui.Context, m *ui.Menu, task *store.Task, pin bool) 
 	}
 }
 
-// ---------- 专注 with nothing pinned yet ----------
-
-// focusNear is how many tasks 专注 offers to pin.
-const focusNear = 5
-
-// focusEmptyOn: 专注 is the way of looking and nothing is pinned.
-func (a *App) focusEmptyOn() bool {
-	return a.Route == RouteOnHand && a.oh.keep.open == "" && a.Local.BoardMode() == lookFocus && a.focusOffered() && a.deskHome() == nil
-}
-
-// focusFilled opens the first thing pinned from the empty 专注, which is what the pin was for.
-// It runs before the page is drawn, so no frame shows in between.
-func (a *App) focusFilled() {
-	was := a.fc.empty
-	a.fc.empty = false
-	if !was || a.Route != RouteOnHand || a.Local.BoardMode() != lookFocus {
-		return
-	}
-	a.aheadShow() // the pin just pressed is ahead of the home
-	if a.deskHome() != nil {
-		a.setLook(lookFocus)
-	}
-}
-
-// focusTasks are the tasks at hand to pin first: the one just open (D1106), still going, then at work, then the newest.
-func (a *App) focusTasks() []*store.Task {
-	near := tableTasks(a.S.Board())
-	rank := func(x *store.Task) int {
-		switch {
-		case x.ID == a.TaskID:
-			return -1
-		case stillGoing(x):
-			return 0
-		case truthState(x) == "working":
-			return 1
-		}
-		return 2
-	}
-	sort.SliceStable(near, func(i, j int) bool {
-		x, y := near[i], near[j]
-		if d := rank(x) - rank(y); d != 0 {
-			return d < 0
-		}
-		return lastChange(x).After(lastChange(y))
-	})
-	return near[:min(len(near), focusNear)]
-}
-
-// focusEmpty is 专注 before the first pin: what it is for, and the tasks at hand, each one press
-// from it.
-func (a *App) focusEmpty(c *ui.Context) {
-	t := a.T
-	a.fc.empty = true
-	near := a.focusTasks()
-	a.oh.order = a.oh.order[:0]
-	ui.Column(c.Key("focus-empty")).Gap(t.S5).Children(func() {
-		ui.Column(c.Key("say")).Gap(t.S1).Padding(0, t.S3+2).Children(func() {
-			uiText(c.Key("h"), keepWords(a.L.T("focus.empty"))).FontSize(t.LG).FontWeight(700).LineHeight(a.leading(1.4)).TextColor(t.Ink).Role(ui.RoleHeading)
-			uiText(c.Key("p"), keepWords(a.L.T("focus.empty.how"))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted)
-		})
-		a.tableSheet(c, "focus-near", a.L.T("focus.empty"), func() {
-			for i, x := range near {
-				a.oh.order = append(a.oh.order, x.ID)
-				if i > 0 {
-					a.tableRule(c, x.ID)
-				}
-				pinned := false
-				label := spoken(a.L, a.stateWords(x), x.Title())
-				hit, _ := a.tableRow(c, x.ID, label, rowAt{on: a.oh.focus == x.ID, first: i == 0, last: i == len(near)-1, holds: true}, false, func() {
-					a.tableGlyph(c, listState(x))
-					uiText(c.Key("t"), sayName(x.Title(), 80)).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(x.Title())
-					uiText(c.Key("age"), a.tableAge(x)).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
-					pinned = a.buttonFor(c, a.L.T("sidebar.pin"), x.Title(), btnText, t.ControlSM, t.Surface)
-				}, func(m *ui.Menu) { a.standItems(c, m, x, true) })
-				switch {
-				case pinned:
-					a.pin(c, protocol.SidebarRef{Kind: "task", ID: x.ID}, true)
-				case hit:
-					a.OpenTask(x.ID)
-				}
-			}
-		})
-	})
-}
-
 // ---------- Find, past the board ----------
 
 // foundPastMax is how many past tasks Find lists.
@@ -233,19 +147,19 @@ func (a *App) foundPastSection(c *ui.Context, q string) {
 	a.askFoundPast(c, q)
 	items := a.foundPast(q)
 	if len(items) > 0 {
-		a.listSection(c, "found-past", a.L.T("onhand.find.past"), len(items), func() {
+		a.listSection(c, "found-past", a.L.T("onhand.find.past"), func() {
 			a.tableSheet(c, "found-past", a.L.T("onhand.find.past"), func() {
 				for i := range items {
 					it := &items[i]
 					if i > 0 {
 						a.tableRule(c, it.TaskID)
 					}
-					glyph := "done"
+					mark := signDone
 					if it.Attention == protocol.Failed {
-						glyph = "failed"
+						mark = signFailed
 					}
 					hit, _ := a.tableRow(c, "past:"+it.TaskID, it.Title, rowAt{first: i == 0, last: i == len(items)-1}, false, func() {
-						a.tableGlyph(c, glyph)
+						a.rowMark(c, mark, nil)
 						uiText(c.Key("t"), sayName(it.Title, 80)).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).SingleLine().Grow(2.2).Basis(0).MinWidth(0).Tooltip(it.Title)
 						a.cell(c, "p", it.Project, 104, t.InkMuted)
 						uiText(c.Key("age"), a.agoLong(it.UpdatedAt)).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Width(84).Shrink(0)
@@ -262,5 +176,5 @@ func (a *App) foundPastSection(c *ui.Context, q string) {
 			})
 		})
 	}
-	ui.Row(c.Key("all-past")).Padding(0, t.S3+2).Children(func() { a.pastFindLink(c, q) }) // D285, under the sections' own edge
+	ui.Row(c.Key("all-past")).Children(func() { a.pastFindLink(c, q) }) // D285, under the sections' own edge
 }

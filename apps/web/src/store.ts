@@ -3,7 +3,7 @@
 // their acks, decisions with their resolutions, tasks with their streams, the On hand snapshot.
 // Pure data; tested without a DOM.
 import { askedOf } from "@ducter/protocol/src/connection-files.ts";
-import { countDoneToday, endedUnmet, prGoesOn, prsCarried } from "@ducter/protocol";
+import { countDoneToday, endedUnmet, isAuto, prGoesOn, prsCarried, type KeepSheet } from "@ducter/protocol";
 import type { KeyResult } from "@ducter/protocol";
 import type { ActivityStep, Attention, Bodies, BridgeReceipt, ClientFrame, Delivery, EvidenceRef, FirstScreen, FolderChanges, LogEvent, OnHand, Place, RecalledMemory, RoutineView, ServerFrame, TaskBody, TaskCard, TaskTruth, TruthState, UndoConfirm, UntilView, WaiterView } from "@ducter/protocol";
 import { hasBranchChanges } from "@ducter/protocol";
@@ -336,6 +336,8 @@ export class Store {
   retriedBy = new Map<string, string>();
   tasks = new Map<string, Task>();
   onHand?: OnHand;
+  /** D1153: the sheets of tasks that each follow one thing to its end: tasks, never Autos (`onHand.keeps`). */
+  follows: KeepSheet[] = [];
   /** D662 (private research, 2026-11-27 §3.5): the person's saved views, from the home. */
   views: import("@ducter/protocol").BoardView[] = [];
   /** D454: tasks and groups removed from Tasks on this screen, before the home's next On hand says so. */
@@ -559,8 +561,21 @@ export class Store {
     return sd;
   }
 
+  /** D1153: a home so old it has routines but no Autos: its list is still Past tasks' third tab. */
+  get beforeAutos(): boolean {
+    return !!this.onHand && !this.onHand.keeps && !this.follows.length && (this.onHand.routines ?? []).some((r) => r.state === "active" || r.state === "paused");
+  }
+
+  /** D1153: the sheet of a task that follows one thing in rounds (its rhythm, pause and rounds). */
+  followOf(taskId: string): KeepSheet | undefined {
+    return this.follows.find((k) => k.taskIds.includes(taskId));
+  }
+
   private applyOnHand(o: OnHand) {
-    this.onHand = o;
+    // D1153: a task that follows one thing is that task, never an Auto: every list, count and @ reads
+    // `keeps`, so its sheet stands apart, for its own opened page.
+    this.follows = (o.keeps ?? []).filter((k) => !isAuto(k));
+    this.onHand = this.follows.length ? { ...o, keeps: o.keeps!.filter(isAuto) } : o;
     this.views = o.views ?? [];
     if (o.waiters) {
       const armed = new Set(o.waiters.map((w) => w.waiterId));

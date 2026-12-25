@@ -47,7 +47,7 @@ func TestOnHandShots(t *testing.T) {
 	h.app.Route = RouteOnHand
 	// 列表 / List pictures: the mode is this Mac's, and 来自 / From is a filter on the board.
 	if os.Getenv("DUCTER_ONHAND_LIST") != "" {
-		h.app.Local.SetBoardList(true)
+		h.app.Local.SetBoardCompact(true)
 	}
 	if s := os.Getenv("DUCTER_ONHAND_SOURCE"); s != "" {
 		h.app.oh.source = s

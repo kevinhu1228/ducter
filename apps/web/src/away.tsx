@@ -85,7 +85,7 @@ export function FinishedActs({ f, full, menuOnly }: { f: Finished; full?: boolea
           ))}
           {/* D685 (D677 (2)): a finished row's ⋯ can put it beside the task being read. */}
           {A.route.name === "task" && f.openId && f.openId !== A.route.id && (
-            <MenuItem onClick={() => (setOpen(false), A.openBeside(f.openId!))}>{t("cols.open")}</MenuItem>
+            <MenuItem onClick={() => (setOpen(false), A.openBeside!(f.openId!))}>{t("desk.beside")}</MenuItem>
           )}
         </Menu>,
           document.body,

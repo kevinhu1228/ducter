@@ -40,6 +40,7 @@ const W = {
     timer: "在等 {what}。",
     genericWait: "在等它自己回来。",
     nextRound: "下一轮会接着看。",
+    paused: "暂停了，恢复后接着看。",
     stopAgo: "它停下了，没说在等什么。", // when: the row's right edge already says it (D471); never twice
     namedAsk: "「{object}」在等你：{q}",
     askWaiting: "「{title}」在等你回答。",
@@ -75,6 +76,7 @@ const W = {
     timer: "Waiting for {what}.",
     genericWait: "Waiting for it to come back by itself.",
     nextRound: "The next round will look again.",
+    paused: "Paused. It goes on once you resume it.",
     stopAgo: "It stopped without saying what it waits for.",
     namedAsk: "“{object}” is waiting for you: {q}",
     askWaiting: "“{title}” is waiting for your answer.",
@@ -232,6 +234,9 @@ export function truthOf(i: TruthInput): TaskTruth {
   //     stops it, so it can never go stale into 在做 (a warm rest has no `acting`).
   if (card.acting) return { state: "working", since };
 
+  // 5b'. D1153: its rounds are paused: a person's pause is theirs, never a stop that asks.
+  if (card.rounds?.paused && card.attention !== "needs_you") return { state: "waiting", wait: { name: w.paused }, since };
+
   // 5b. A task in rounds between rounds: the next round is the named thing that comes back.
   if (i.keepItem?.at === "rest" || card.rounds?.nextAt) {
     return { state: "waiting", wait: { name: w.nextRound, ...(card.rounds?.nextAt ? { back: card.rounds.nextAt } : {}) }, since };
@@ -312,7 +317,7 @@ export interface OnHandTruthInput {
   /** The person's local day, "YYYY-MM-DD". */
   day: string;
   tasks: TaskCard[];
-  keeps?: { id: string; title: string; life: string; pausedWhy?: string; pausedBy?: "user" | "partner" | "system"; routineId?: string; projectKey?: string; items?: Pick<KeepItem, "taskId" | "at" | "yours" | "pr" | "said">[]; persona?: string }[];
+  keeps?: { id: string; title: string; life: string; /** D1153: one task following one thing: its row is its own, never named by a Keep. */ follows?: true; pausedWhy?: string; pausedBy?: "user" | "partner" | "system"; routineId?: string; projectKey?: string; items?: Pick<KeepItem, "taskId" | "at" | "yours" | "pr" | "said">[]; persona?: string }[];
   asks?: { persona: string; decisionId: string; question: string; at: string; keepId?: string; routineId?: string; title?: string }[];
   calls?: { callId: string; state: string; persona?: string; since?: string; name?: string }[];
   waiters?: { waiterId: string; taskId?: string; reason?: string; state?: string; persona?: string }[];
@@ -358,8 +363,8 @@ function doneToday(at: string | undefined, day: string): boolean {
 
 export function onHandTruth(i: OnHandTruthInput): OnHandTruthLite {
   const out: OnHandTruthLite = { needsYou: [], working: [], waiting: [], stopped: [], done: [], failed: [], asOf: i.asOf ?? 0, at: i.at ?? new Date(i.now).toISOString() };
-  const keepByTask = new Map<string, { id: string; title: string; item: Pick<KeepItem, "at" | "yours" | "pr" | "said"> }>();
-  for (const k of i.keeps ?? []) for (const it of k.items ?? []) keepByTask.set(it.taskId, { id: k.id, title: k.title, item: it });
+  const keepByTask = new Map<string, { id: string; title: string; follows?: true; item: Pick<KeepItem, "at" | "yours" | "pr" | "said"> }>();
+  for (const k of i.keeps ?? []) for (const it of k.items ?? []) keepByTask.set(it.taskId, { id: k.id, title: k.title, ...(k.follows ? { follows: true as const } : {}), item: it });
 
   for (const c of i.tasks) {
     if (c.imported || c.heldUnder) continue;
@@ -370,7 +375,7 @@ export function onHandTruth(i: OnHandTruthInput): OnHandTruthLite {
     const t = truthOf({
       now: i.now,
       card: c,
-      ...(held ? { keepItem: held.item, keepName: held.title } : {}),
+      ...(held ? { keepItem: held.item, ...(held.follows ? {} : { keepName: held.title }) } : {}),
       ...(i.waiterOf?.(c.taskId) ? { waiter: i.waiterOf(c.taskId) } : {}),
       ...(i.bridgeOf?.(c.taskId) ? { bridge: i.bridgeOf(c.taskId) } : {}),
       ...(i.subjectOf?.(c.taskId) ? { subject: i.subjectOf(c.taskId) } : {}),
@@ -379,7 +384,7 @@ export function onHandTruth(i: OnHandTruthInput): OnHandTruthLite {
     if (t.state === "ended") continue;
     const item = truthItem(t, {
       taskId: c.taskId,
-      ...(held ? { keepId: held.id } : {}),
+      ...(held && !held.follows ? { keepId: held.id } : {}),
       ...(c.projectKey ? { projectKey: c.projectKey } : {}),
       ...(c.projectGroup ? { projectGroup: c.projectGroup } : {}),
       ...(c.gist?.text ? { line: c.gist.text } : {}),

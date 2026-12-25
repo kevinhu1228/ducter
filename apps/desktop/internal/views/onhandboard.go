@@ -439,7 +439,7 @@ func (a *App) lensRow(c *ui.Context, key, name string, tasks []*store.Task, on, 
 		// D471: no line counts (a sum of branches says nothing about a project)
 		// and no faces: the count, in the needs-you ink where something needs you.
 		total, shown := len(tasks), len(tasks)
-		filtered := a.filterCount(a.Local.BoardList()) > 0
+		filtered := a.filterCount(a.Local.BoardCompact()) > 0
 		if filtered {
 			shown = a.shownCount(tasks)
 		}
@@ -818,15 +818,52 @@ func (a *App) truthInLens(it protocol.TruthItem, lens string) bool {
 	return it.ProjectKey == lens
 }
 
-// boardTop is the board's head: the partner and its sentence (D287), the
-// strip of four counts (each one a filter), Find from ten tasks, and
-// New task here under a project's lens.
+// boardTop is the board's head: the partner and its sentence (D287), then the tools. D1152: where
+// the sidebar stands its Find anything is the one Find, so the overview's two quiet controls (Filter,
+// Views) stand at the sentence's end and the board starts a line sooner; the list, and a window
+// without the sidebar, keep their line of tools with the field.
 func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, lens string) ui.Element {
 	t := a.T
 	n := a.stateCounts(full, lens)
-	listOn := a.listOn()
+	listOn := a.oneLine()
 	if f := a.oh.filter; f > 0 && n[f-1] == 0 {
 		a.oh.filter = 0 // the last of them went: the filter lets go
+	}
+	g := groupOf(groups, lens)
+	here := g != nil && g.key != lensOther && g.kind == ""
+	total := n[0] + n[1] + n[2] + n[3]
+	// D1099: Find looks through every task, so it is here whatever the lens holds.
+	finds := total >= findFrom || len(tableTasks(a.S.Board())) >= findFrom
+	if !listOn && a.sidebarStands() {
+		finds = false
+	}
+	finds = finds || a.finding()
+	// D662: the tools stand from eight tasks on; never for the consumer's few.
+	tools := here || finds || listOn || len(tableTasks(full)) >= listFrom || len(a.sourceLensGroups(full)) > 0 || a.filterCount(false) > 0 || len(a.S.Views) > 0
+	// D702: 筛选 is one control with a count when anything is on; 来自 / From is one of its
+	// dimensions, never a row of chips of its own. The views sit beside it.
+	pick := func() {
+		a.filterChip(c, tableTasks(full), listOn)
+		a.viewsChip(c, tableTasks(full))
+		if !here {
+			return
+		}
+		p := protocol.Place{Kind: "none"}
+		if g.place != nil {
+			p = *g.place
+		}
+		// D457: a project with nothing yet (one just added) says its first step in words.
+		if len(g.tasks) == 0 {
+			if a.button(c, a.L.T("onhand.project.start", g.name), btnSecondary, t.ControlSM, t.Bg) {
+				a.OpenNewTask(&p)
+			}
+		} else if a.iconButton(c, a.L.T("onhand.newhere")+" "+g.name, t.ControlSM, btnText, drawPlus) {
+			a.newTaskIn(g) // D677: with the agent last used there
+		}
+	}
+	var beside func()
+	if tools && !finds && !listOn {
+		beside = pick
 	}
 	var find ui.Element
 	ui.Column(c.Key("top")).Gap(t.S4).Children(func() {
@@ -838,50 +875,39 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 				f = a.oh.tbl.filter
 			}
 			src := strings.TrimPrefix(a.oh.source, srcLensPrefix)
-			a.filterBrief(c, a.tableRows(tableTasks(full), f, a.oh.tbl.sort, strings.TrimSpace(a.oh.find), src))
+			a.filterBrief(c, a.tableRows(tableTasks(full), f, a.oh.tbl.sort, strings.TrimSpace(a.oh.find), src), beside)
 		} else {
-			a.brief(c, full, lens, n)
+			a.brief(c, full, lens, n, beside)
 		}
-		g := groupOf(groups, lens)
-		here := g != nil && g.key != lensOther && g.kind == ""
-		total := n[0] + n[1] + n[2] + n[3]
-		// D662: 概览 / 列表 from eight tasks on; never for the consumer's few.
-		offered := a.listOffered()
-		if !here && total < findFrom && !offered && len(a.sourceLensGroups(full)) == 0 && a.filterCount(false) == 0 && len(a.S.Views) == 0 {
+		if !tools || beside != nil {
 			return
 		}
-		// D702: one toolbar line. 筛选 is one control with a count when anything is on;
-		// 来自 / From is one of its dimensions, never a row of chips of its own. The views sit
-		// beside it; the sort is quiet at the far end, before the way of looking and Find.
 		// D1056: the row wraps before anything in it breaks: Find goes to a line of its own.
 		ui.Row(c.Key("tools-row")).Gap(t.S3).Wrap().AlignItems(ui.Center).Children(func() {
-			a.filterChip(c, tableTasks(full), listOn)
-			a.viewsChip(c, tableTasks(full))
-			if here {
-				p := protocol.Place{Kind: "none"}
-				if g.place != nil {
-					p = *g.place
-				}
-				// D457: a project with nothing yet (one just added) says its first step in words.
-				if len(g.tasks) == 0 {
-					if a.button(c, a.L.T("onhand.project.start", g.name), btnSecondary, t.ControlSM, t.Bg) {
-						a.OpenNewTask(&p)
-					}
-				} else if a.iconButton(c, a.L.T("onhand.newhere")+" "+g.name, t.ControlSM, btnText, drawPlus) {
-					a.newTaskIn(g) // D677: with the agent last used there
-				}
-			}
+			ui.Row(c.Key("pick")).Gap(t.S1).AlignItems(ui.Center).Shrink(0).Margin(0, 0, 0, -toolPad).Children(pick)
 			ui.Spacer(c)
 			if listOn {
 				a.sortChip(c)
 			}
-			// D1099: Find looks through every task, so it is here whatever the lens holds.
-			if total >= findFrom || len(tableTasks(a.S.Board())) >= findFrom || a.finding() {
+			if finds {
 				ui.Row(c.Key("findbox")).Width(260).Shrink(1).MinWidth(160).Children(func() { find = a.findField(c) })
 			}
 		})
 	})
 	return find
+}
+
+// toolPad is a small text control's own side padding: the first and last of a line hang by it, so
+// their words, not their hover's box, stand on the sheets' edges.
+const toolPad = 14
+
+// sidebarStands: the sidebar is beside the board now, with its Find anything.
+func (a *App) sidebarStands() bool {
+	w := a.winW
+	if w <= 0 {
+		w = 1280
+	}
+	return sidebarOn(w) && !a.oh.sb.hidden
 }
 
 // lensName is what a lens key says.
@@ -971,7 +997,7 @@ func (a *App) waitNext(w *protocol.Waiter) (string, float32) {
 		if !last.IsZero() && next.After(last) {
 			f = float32(a.Now().Sub(last)) / float32(next.Sub(last))
 		}
-		return a.tp("onhand.wait.next", a.soon(next)), f
+		return a.backSaid("onhand.wait.next", next), f
 	}
 	if at := store.ParseTime(w.At); !at.IsZero() && at.After(a.Now()) {
 		from := store.ParseTime(w.ArmedAt)
@@ -979,7 +1005,7 @@ func (a *App) waitNext(w *protocol.Waiter) (string, float32) {
 		if !from.IsZero() && at.After(from) {
 			f = float32(a.Now().Sub(from)) / float32(at.Sub(from))
 		}
-		return a.tp("onhand.wait.at", a.soon(at)), f
+		return a.backSaid("onhand.wait.at", at), f
 	}
 	return "", 0
 }
@@ -990,6 +1016,14 @@ func (a *App) soon(at time.Time) string {
 		return i18n.Clock(at)
 	}
 	return a.when(at)
+}
+
+// backSaid is when something is back: "back at 15:04" today, "back tomorrow 9:00" on another day.
+func (a *App) backSaid(key string, at time.Time) string {
+	if !onDay(at, a.Now()) {
+		key = "onhand.wait.day"
+	}
+	return a.tp(key, a.soon(at))
 }
 
 // arriving rings a project just added from the sheet (D457): an accent

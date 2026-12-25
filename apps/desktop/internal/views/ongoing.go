@@ -41,6 +41,11 @@ type ongoingState struct {
 
 // OpenOngoing shows 一直在跑的 / Ongoing in the Past place.
 func (a *App) OpenOngoing() {
+	// D1153: the Auto page stands alone; the old list is only for a home from before Autos.
+	if !a.beforeAutos() {
+		a.openAutos()
+		return
+	}
 	a.OpenPast("")
 	a.past.tab = "ongoing"
 	a.askOngoing()
@@ -61,9 +66,16 @@ func (a *App) ongoingEsc() bool {
 	return false
 }
 
-// ongoingCount is how many things keep going, from Tasks: the routines
-// not ended or dismissed, and the tasks with an armed wait of their own.
+// ongoingCount is how many Autos are on duty (D1153). A home from before Autos
+// counts as it always did: the routines not ended or dismissed, and the tasks
+// with an armed wait of their own.
 func (a *App) ongoingCount() int {
+	if !a.beforeAutos() {
+		if a.S.OnHand == nil {
+			return 0
+		}
+		return protocol.AutosOnDuty(a.S.OnHand.Keeps)
+	}
 	if l := a.S.Past.Ongoing; l != nil {
 		return len(l)
 	}
@@ -103,6 +115,9 @@ func (a *App) pastTabs(c *ui.Context) {
 		ui.Row(c.Key("tabs")).Padding(pad).Gap(2).Radius(t.RadiusSM).AlignItems(ui.Center).Background(t.SurfaceSunken).
 			InsetShadow(0, 1.5, 2, 0, t.Line).Role(ui.RoleTabList).Children(func() {
 			for _, tab := range []struct{ key, label string }{{"", a.L.T("past.tab")}, {"made", a.L.T("made.tab")}, {"ongoing", a.L.T("og.tab")}} {
+				if tab.key == "ongoing" && !a.beforeAutos() {
+					continue // D1153: Auto has its own page
+				}
 				on := ps.tab == tab.key
 				b := ui.Row(c.Key("tab:"+tab.key)).Height(30).Padding(0, t.S4).Radius(t.RadiusSM - pad).AlignItems(ui.Center).
 					Cursor(ui.CursorPointer).Role(ui.RoleTab).Label(tab.label).AccessSelected(on).Focusable().Shrink(0)

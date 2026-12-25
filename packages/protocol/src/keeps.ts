@@ -382,6 +382,20 @@ export interface KeepSheet {
   bell?: KeepBell;
   since: string;
   endedAt?: string;
+  /**
+   * D1153: standing: an Auto, a job that outlives any one result. following: one task that comes back
+   * in rounds until its one thing is done; it is that task, in Tasks, never counted as an Auto.
+   * Absent (an older home): as before, an Auto.
+   */
+  duty?: "standing" | "following";
+  /** D1153: what an Auto is for, in a sentence: its row's words before it brought anything. */
+  purpose?: string;
+  /** D1153: what it last brought, as a sentence (never a machine's raw answer), with when. */
+  brought?: { at: string; text: string };
+  /** D1153: its one open question, in its own words (absent: none, or several). */
+  asking?: string;
+  /** D1153: its newest finished round didn't work, at this time. */
+  failedAt?: string;
 }
 
 /** A Keep's own page (keep_result): the sheet, the person's words, its rules, every round. */

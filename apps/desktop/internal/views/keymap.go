@@ -4,7 +4,7 @@ package views
 // task's place among what is on hand. 键盘 / Keyboard (⌘/) lists the keys by
 // where they work, the same rows as the web's apps/web/src/keymap.tsx; the
 // task's bar carries ‹ 3 / 9 › with the steps to the task before and after
-// (⌘⇧[ ⌘⇧]); ⌃1–⌃9 open the first to ninth task of On hand.
+// (⌘⇧[ ⌘⇧]); ⌃1–⌃9 open the first nine things pinned (D1154).
 
 import (
 	"fmt"
@@ -40,7 +40,7 @@ var keymap = []struct {
 	}},
 }
 
-// taskKeys: ⌃1–⌃9 open the nth task on hand; ⌘/ shows or hides the keys.
+// taskKeys: ⌃1–⌃9 open the nth thing pinned (a group is its layout); ⌘/ shows or hides the keys.
 func (a *App) taskKeys(c *ui.Context) {
 	if c.Shortcut(ui.Cmd, ui.KeySlash) {
 		a.keysOpen = !a.keysOpen
@@ -55,12 +55,20 @@ func (a *App) taskKeys(c *ui.Context) {
 	nums := []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
 	for i, k := range nums {
 		if c.Shortcut(ui.Ctrl, k) {
-			if o := a.railOrder(); i < len(o) && (a.Route != RouteTask || a.TaskID != o[i]) {
-				a.oh.focus = o[i]
-				a.oh.walked = o[i]
-				a.OpenTask(o[i])
-			}
+			a.openPinned(c, i+1)
 			return
+		}
+	}
+}
+
+// openPinned opens the nth thing pinned, as its row does.
+func (a *App) openPinned(c *ui.Context, n int) {
+	for _, p := range a.sidebarParts(a.S.Board()) {
+		for _, it := range p.rows {
+			if it.nth == n {
+				a.sbOpen(c, it)
+				return
+			}
 		}
 	}
 }
@@ -120,8 +128,8 @@ func (a *App) keysSheet(c *ui.Context) {
 	t := a.T
 	w, h := c.Size()
 	groups := keymap
-	if a.Route == RouteOnHand && a.Local.BoardList() {
-		// D702: opened from 列表, the list's own keys come first: that is what ? is asking.
+	if a.Route == RouteOnHand && a.oneLine() {
+		// D702: opened from the compact rows, their own keys come first: that is what ? is asking.
 		groups = append([]struct {
 			group string
 			rows  []keymapRow

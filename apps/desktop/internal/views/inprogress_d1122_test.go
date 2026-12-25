@@ -32,7 +32,6 @@ type wayFixture struct {
 		Elsewhere map[string]string `json:"elsewhere"`
 		Never     []string          `json:"never"`
 		Count     int               `json:"count"`
-		Head      map[string]string `json:"head"`
 	} `json:"want"`
 }
 
@@ -88,33 +87,37 @@ func TestInProgressRows(t *testing.T) {
 		for i, w := range f.Want.Rows {
 			r := rows[i]
 			_, carrier := app.carrierOf(r.task.ID)
-			_, _, words, ink := app.sbRowWords(r)
-			tone, want := "", w.En
-			if ink == app.T.Failed.Ink {
-				tone = "failed"
-			}
+			says := app.rowSays(r.task, rowCtx{room: roomSidebar, partner: "default"})
+			project, _ := app.rowWhere(r.task)
+			words, tone := says.sentence, says.tone
+			want := w.En
 			if lang == i18n.ZH {
 				want = w.Zh
 			}
-			if r.task.ID != w.ID || carrier != w.Carrier || app.wayWhere(r) != w.Project || words != want || tone != w.Tone {
-				t.Errorf("%s row %d: %s by %q in %q says %q (%s), want %+v", lang, i, r.task.ID, carrier, app.wayWhere(r), words, tone, w)
+			if w.Tone != "failed" || says.mark == signWorking {
+				want = "" // D1152: a calm row, or one at work on it, is its title alone here
+			}
+			if r.task.ID != w.ID || carrier != w.Carrier || project != w.Project || words != want || (want != "" && tone != w.Tone) {
+				t.Errorf("%s row %d: %s by %q in %q says %q (%s), want %+v", lang, i, r.task.ID, carrier, project, words, tone, w)
 			}
 		}
 		b := app.S.Board()
-		if got := app.headLine(b, "", app.stateCounts(b, "")); got != f.Want.Head[string(lang)] {
-			t.Errorf("%s head %q, want %q", lang, got, f.Want.Head[string(lang)])
+		// D1152, D1154: the head says them apart, still going too, and the three add up to the count.
+		head := map[i18n.Lang]string{i18n.EN: "5 at work, 6 waiting, 1 still going. One thing needs you.", i18n.ZH: "5 个在做，6 个等结果，1 个还在进行。有一个待你处理。"}[lang]
+		if got := app.headLine(b, "", app.stateCounts(b, "")); got != head {
+			t.Errorf("%s head %q, want %q", lang, got, head)
 		}
-		// One number for one fact: the overview's line and the sidebar's head, pinned tasks included.
-		if n, head := app.wayCount(b, ""), wayPart(app).n; n != f.Want.Count || head != n {
+		// D1154: the sidebar's part says how many rows it holds; the one pinned stands above it.
+		if n, head := app.wayCount(b, ""), wayPart(app).n; n != f.Want.Count || head != len(rows) || head != n-1 {
 			t.Errorf("%s: %d on the way, %d on the sidebar's head, want %d", lang, n, head, f.Want.Count)
 		}
-		if want := app.L.T("sidebar.way"); !hasText(tt, want) || !hasText(tt, strconv.Itoa(f.Want.Count)) {
-			t.Errorf("%s: the head does not say %s %d", lang, want, f.Want.Count)
+		if want := app.L.T("sidebar.way"); !hasText(tt, want) || !hasText(tt, strconv.Itoa(len(rows))) {
+			t.Errorf("%s: the head does not say %s %d", lang, want, len(rows))
 		}
 	}
 }
 
-// It is the first part; a task in it stands nowhere else but in 置顶; an Auto's rounds are no rows.
+// It stands after 置顶 (D1154); a task in it stands nowhere else but in 置顶; an Auto's rounds are no rows.
 func TestInProgressStandsOnce(t *testing.T) {
 	app, _, f := wayApp(t, i18n.EN, 1400, 900)
 	where := map[string]string{}
@@ -131,8 +134,15 @@ func TestInProgressStandsOnce(t *testing.T) {
 			where[r.task.ID] = p.key
 		}
 	}
-	if !slices.Equal(keys, f.Want.Parts) {
-		t.Errorf("parts %v, want %v", keys, f.Want.Parts)
+	// The fixture's order is the web's until it has D1154 too: there the part is first and Auto is one.
+	want := []string{"pinned", "inprogress"}
+	for _, k := range f.Want.Parts {
+		if !slices.Contains(want, k) && k != "auto" {
+			want = append(want, k)
+		}
+	}
+	if !slices.Equal(keys, want) {
+		t.Errorf("parts %v, want %v", keys, want)
 	}
 	for id, want := range f.Want.Elsewhere {
 		if where[id] != want {
@@ -200,9 +210,10 @@ func TestInProgressFoldsAndKeepsItsOrder(t *testing.T) {
 	var sent []any
 	app.Send = func(f any) error { sent = append(sent, f); return nil }
 	parts := app.sidebarParts(app.S.Board())
-	app.sbStep(parts, parts[0].rows[0], 1)
-	app.oh.sb.drag = sbDrag{item: parts[0].rows[0], on: true}
-	app.sbDropAt(nil, sbSlot{item: parts[0].rows[3], part: "inprogress"})
+	way := parts[1]
+	app.sbStep(parts, way.rows[0], 1)
+	app.oh.sb.drag = sbDrag{item: way.rows[0], on: true}
+	app.sbDropAt(nil, sbSlot{item: way.rows[3], part: "inprogress"})
 	if len(sent) != 0 {
 		t.Errorf("In progress was reordered: %+v", sent)
 	}
@@ -229,12 +240,8 @@ func TestSidebarOpensBeside(t *testing.T) {
 		t.Fatal(err)
 	}
 	sbSettle(tt)
-	if !slices.Equal(app.beside, []string{"checkout", "limits"}) {
-		t.Fatalf("⌘-click: beside %v", app.beside)
-	}
-	app.OpenNextBeside()
-	if len(app.beside) != 3 || app.beside[2] != "hours" { // after limits: checkout stands already
-		t.Errorf("⌘\\: beside %v", app.beside)
+	if d := app.deskNow(); d == nil || !slices.Equal(d.all(), []string{"checkout", "limits"}) || app.TaskID != "limits" {
+		t.Fatalf("⌘-click: %+v in front %s", d, app.TaskID)
 	}
 	src, _ := os.ReadFile("task.go")
 	if strings.Contains(string(src), "a.OpenBeside(next)") {
@@ -269,11 +276,11 @@ func TestSidebarRowRightEdge(t *testing.T) {
 					// The last ink of each line, read off the picture: the time's always at the edge, the
 					// project's too, and nothing past it.
 					l1 := inkEnd(img, row, 5, 28)
-					if l1 < edge-2 || l1 > edge+1 {
+					if l1 > edge+1 || (right != "" && l1 < edge-2) { // D1152: a waiting row says no time
 						t.Errorf("%s %d %s: %q's time %q ends at %v, not on the right edge %v", lang, w, p.key, title, right, l1, edge)
 					}
 					if row.H > 40 {
-						if l2 := inkEnd(img, row, 29, 47); l2 > edge+1 || (r.task.ID == "refunds" && l2 < edge-2) {
+						if l2 := inkEnd(img, row, 29, 47); l2 > edge+1 {
 							t.Errorf("%s %d: %q's second line ends at %v, not %v", lang, w, title, l2, edge)
 						}
 					}

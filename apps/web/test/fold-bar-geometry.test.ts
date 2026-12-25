@@ -25,7 +25,9 @@ const CHROME = [
 
 type Row = { w: number; id: string; full: boolean; more: boolean; fill: boolean; spill: boolean; chip: boolean; verb: boolean; moreR: number | null; fillR: number | null };
 
-async function run(lang: "zh" | "en"): Promise<Row[]> {
+/** The probe, bundled once for both languages. */
+let probe: Promise<string> | undefined;
+async function bundle(): Promise<string> {
   const built = await Bun.build({
     entrypoints: [join(import.meta.dir, "fold-bar-probe.tsx")],
     target: "browser",
@@ -34,9 +36,13 @@ async function run(lang: "zh" | "en"): Promise<Row[]> {
     define: { "process.env.NODE_ENV": '"production"' },
   });
   if (!built.success) throw new AggregateError(built.logs, "the probe didn't build");
+  return (await built.outputs[0]!.text()).replace(/<\/script/gi, "<\\/script");
+}
+
+async function run(lang: "zh" | "en"): Promise<Row[]> {
+  const js = await (probe ??= bundle());
   const dir = mkdtempSync(join(tmpdir(), "ducter-fold-bar-"));
   try {
-    const js = (await built.outputs[0]!.text()).replace(/<\/script/gi, "<\\/script");
     writeFileSync(join(dir, "probe.html"), `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : "en"}"><head><meta charset="utf-8"><style>${css}</style></head><body style="margin:0"><div id="app"></div><script type="module">${js}</script></body></html>`);
     const r = spawnSync(
       CHROME!,

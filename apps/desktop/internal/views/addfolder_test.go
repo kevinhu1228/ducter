@@ -1,6 +1,7 @@
 package views
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -56,13 +57,18 @@ func TestAddFolderSheet(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			// The project column says where each project lives.
-			for _, s := range []string{"HawDB", "ducter", "Hetzner Server", "MacBook Pro"} {
+			if said := rowSaid(app, "t2"); !slices.Contains(said, "MacBook Pro") { // D1152: beside its project, in the tooltip
+				t.Errorf("%s: the row elsewhere does not know its computer: %q", lang, said)
+			}
+			for _, s := range []string{"HawDB", "ducter", "Hetzner Server"} {
 				if !hasText(tt, s) {
 					t.Errorf("%s: the column: no %q: %q", lang, s, tt.Texts())
 				}
 			}
 			newTaskShot(t, tt, "d455-onhand"+sz)
 
+			tt.Scroll(120, 500, 0, 900) // the column's end, above its foot (D1153: Auto always stands there)
+			tt.Frame()
 			click(t, tt, "＋ "+L.T("onhand.addfolder"))
 			if !app.addf.open || app.addf.device != "local" || app.addf.way != "choose" {
 				t.Fatalf("%s: the sheet opens on the server, choosing: %+v", lang, app.addf)

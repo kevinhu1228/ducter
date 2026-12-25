@@ -35,8 +35,11 @@ describe("the background tray (D521)", () => {
     expect(tray).toBeLessThan(v.indexOf("<Composer taskId={id} />"));
   });
   test("on the composer's measure wherever the composer has one", () => {
-    for (const s of [".full > .bg-dock", ".beside-rail > .bg-dock", ".full.book .beside-rail > .bg-dock"]) expect(blocks(s)).toMatch(/padding-left/);
-    expect(blocks(".beside-rail > .bg-dock")).toBe(blocks(".beside-rail > .composer-wrap"));
+    // D1154: one rule for both on the desk, in a column, on its own and on a book fold.
+    const css = src("../static/app.css");
+    const rules = [...css.matchAll(/([^{}]*\.desk-col[^{}]*:is\([^)]*\.composer-wrap[^)]*\)) \{([^}]*)\}/g)];
+    expect(rules).toHaveLength(3);
+    for (const [, sel, body] of rules) expect([sel!.includes(".bg-dock"), /padding-left/.test(body!)]).toEqual([true, true]);
   });
   test("folded on a phone by default; only finished ones folded everywhere", () => {
     const f = src("bg-tray.tsx");

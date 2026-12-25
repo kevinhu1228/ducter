@@ -74,7 +74,7 @@ func TestRoutineHeadWords(t *testing.T) {
 			}
 			return false
 		}
-		for _, want := range []string{"GPT-6.2-Sol", app.L.T("watch.nothing"), app.L.T("wait.every", 45), app.L.T("wait.look"), app.L.T("wait.cancel"), app.L.T("watch.tally", 59)} {
+		for _, want := range []string{"GPT-6.2-Sol", app.L.T("watch.nothing"), app.L.T("wait.every", 45), app.L.T("wait.look"), app.L.T("wait.cancel")} {
 			if !has(want) {
 				t.Errorf("%s: the head lacks %q in %q", lang, want, got)
 			}
@@ -83,7 +83,7 @@ func TestRoutineHeadWords(t *testing.T) {
 		for _, m := range []int{19, 20, 21} {
 			next = next || has(app.L.T("watch.next.min", m))
 		}
-		if !next || has("gpt-6.2-sol") || has(app.L.T("watch.left.min", 20)) {
+		if !next || has("gpt-6.2-sol") || has(app.L.T("watch.tally", 59)) {
 			t.Errorf("%s: one number, in words, and no raw id: %q", lang, got)
 		}
 	}

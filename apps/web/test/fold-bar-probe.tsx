@@ -6,6 +6,7 @@ import { h, render } from "preact";
 import { A } from "../src/app.ts";
 import { strings } from "../src/i18n.ts";
 import { Store } from "../src/store.ts";
+import { TasksFull } from "../src/board.tsx";
 import { TaskView } from "../src/views.tsx";
 
 // A probe that throws says so in the result, never an empty page.
@@ -54,7 +55,7 @@ const root = document.getElementById("app")!;
 const panes = WIDTHS.flatMap((w) =>
   TASKS.flatMap((c) =>
     [false, true].map((full) =>
-      h("section", { class: "pane side probe", "data-w": w, "data-id": c.taskId, "data-full": full ? "1" : "", style: { width: `${w}px`, height: "420px", overflow: "hidden", position: "relative", display: "flex", flexDirection: "column", marginBottom: "8px" } }, h(TaskView, { id: c.taskId, full })),
+      h("section", { class: full ? "full book probe" : "pane side probe", "data-w": w, "data-id": c.taskId, "data-full": full ? "1" : "", style: { width: `${full ? 2 * w : w}px`, "--fold-a": `${w}px`, "--fold-gap": "0px", flex: "none", height: "420px", overflow: "hidden", position: "relative", display: "flex", flexDirection: "column", marginBottom: "8px" } }, full ? h(TasksFull, { task: { id: c.taskId, it: A.S.tasks.get(c.taskId) }, width: 0, bench: false, tight: false, book: true }) : h(TaskView, { id: c.taskId, full })),
     ),
   ),
 );

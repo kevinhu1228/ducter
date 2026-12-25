@@ -715,7 +715,8 @@ func appMenu(app *views.App, l *i18n.Strings, win *mygo.Window, lc *lifecycle) *
 			{Label: l.T("onhand.walk.prev"), Accelerator: "CmdOrCtrl+Shift+[", Click: show(func() { app.WalkTask(-1) })},
 			mygo.Separator(),
 			{Label: l.T("menu.view.conversation"), Accelerator: "CmdOrCtrl+1", Click: show(func() { app.Route = views.RouteConversation })},
-			{Label: l.T("menu.view.onhand"), Accelerator: "CmdOrCtrl+2", Click: show(func() { app.Route = views.RouteOnHand })},
+			{Label: l.T("menu.view.onhand"), Accelerator: "CmdOrCtrl+2", Click: show(app.GoTasks)},
+			{Label: l.T("menu.beside"), Accelerator: "CmdOrCtrl+\\", Click: inMain(app.PickBeside)}, // D1154
 			{Label: l.T("menu.view.devices"), Accelerator: "CmdOrCtrl+3", Click: show(app.OpenDevices)},
 			{Label: l.T("menu.view.partner"), Accelerator: "CmdOrCtrl+4", Click: show(app.OpenPartner)},
 			mygo.Separator(),

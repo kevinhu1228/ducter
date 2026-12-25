@@ -119,10 +119,10 @@ describe("On hand on a real board (D471)", () => {
     expect(ci.pr).toBe("4420");
     expect(ci.line).toBe(A.L.t("onhand.stuck.pr_ci", "4420"));
     expect(b.lastWords("Opened PR #12 for the copy.").line).toBe(A.L.t("onhand.stuck.pr", "12"));
-    expect(b.lastWords("等你把手机连上。外部录屏还没做。").line).toBe(A.L.t("onhand.stuck.said", "等你把手机连上"));
+    expect(b.lastWords("等你把手机连上。外部录屏还没做。").line).toBe("等你把手机连上。");
     expect(b.lastWords("").line).toBe(A.L.t("onhand.stuck.stopped"));
     expect(b.lastWords("fatal: not a git repository").line).toBe(A.L.t("onhand.stuck.stopped"));
-    for (const k of ["onhand.stuck.pr_ci", "onhand.stuck.pr", "onhand.stuck.said", "onhand.stuck.stopped"]) expect(A.L.t(k, "1")).not.toContain("没说在等什么。");
+    for (const k of ["onhand.stuck.pr_ci", "onhand.stuck.pr", "onhand.stuck.stopped"]) expect(A.L.t(k, "1")).not.toContain("没说在等什么。");
   });
 
   test("round 2 (D473): a failure Ducter is mending stands in 在做 with what it does, never as a failure", async () => {
