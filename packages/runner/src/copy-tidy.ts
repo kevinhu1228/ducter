@@ -91,7 +91,7 @@ async function usedPaths(): Promise<string[] | undefined> {
     if (!r.out) return undefined;
     for (const l of r.out.split("\n")) if (l.startsWith("n/")) used.push(l.slice(1));
   } else return undefined;
-  if (Bun.which("docker")) {
+  if (Bun.which("docker", { PATH: process.env.PATH ?? "" })) {
     const ids = await sh(["docker", "ps", "-q"], { ms: 20_000 });
     if (ids.ok && ids.out.trim()) {
       const m = await sh(["docker", "inspect", "--format", "{{range .Mounts}}{{println .Source}}{{end}}", ...ids.out.trim().split(/\s+/)], { ms: 20_000 });
