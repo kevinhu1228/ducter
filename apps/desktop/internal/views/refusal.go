@@ -125,7 +125,8 @@ func (a *App) refusal(c *ui.Context, key, taskID string, r *protocol.Refusal, me
 		return
 	}
 	t := a.T
-	ui.Column(c.Key("refusal:" + key)).Gap(t.S2).MinWidth(0).Role(ui.RoleStatus).Children(func() {
+	// Room under the ways for a button's ledge before the next row.
+	ui.Column(c.Key("refusal:"+key)).Gap(t.S2).Padding(0, 0, t.S2, 0).MinWidth(0).Role(ui.RoleStatus).Children(func() {
 		uiText(c, words).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft).MinWidth(0).Selectable()
 		a.ways(c, key, taskID, r)
 	})
