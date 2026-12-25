@@ -1946,7 +1946,7 @@ func New(l Lang) *Strings {
 	if loc == "" {
 		loc = t
 	}
-	return &Strings{Lang: t, Locale: loc, table: tables[string(t)]}
+	return &Strings{Lang: t, Locale: loc, table: tableFor(t)}
 }
 
 // N translates a counted key: key + "." + the plural category of n in the

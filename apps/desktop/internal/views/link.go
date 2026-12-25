@@ -98,7 +98,7 @@ func (a *App) linkHome() string {
 // linkRemote: the home is on another computer (the connect card is a way
 // back from a long outage there).
 func (a *App) linkRemote() bool {
-	return a.URL != "" && !isLocalURL(a.URL) && a.Backend == nil
+	return a.URL != "" && (a.ClientOnly || !isLocalURL(a.URL)) && a.Backend == nil
 }
 
 // linkWords is the header's line while the link is down ("" while up).

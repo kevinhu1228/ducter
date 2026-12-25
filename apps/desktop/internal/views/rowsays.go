@@ -324,6 +324,21 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 	pr, said, stands := prRow(task)
 	switch {
 	case att == protocol.NeedsYou:
+		// The title says which task it is: the question alone, never the title said again before it
+		// (the truth's line names it, for the places with no title). The web's row-says.ts.
+		if tr := task.Truth(); tr == nil || tr.Needs != "stopped" {
+			q := ""
+			if d := a.S.PendingDecision(task.ID); d != nil {
+				if d.CopyKey == nil {
+					q = a.questionOf(d)
+				}
+			} else if r := task.Report(); r != nil && len(r.Questions) > 0 {
+				q = r.Questions[0].Text
+			}
+			if q = strings.TrimSpace(q); q != "" {
+				return q, "needs"
+			}
+		}
 		return words, "needs"
 	case mark == signNeeds && stands != "":
 		if f := a.prFacts(store.PRSaid{Phase: said.Phase, By: said.By}); len(f) > 0 {

@@ -1,0 +1,41 @@
+{
+  "_source": "google-gemini/gemini-api-cli@f1c3b2be, tests/contract/decide_test.go, sampleChoiceScoreResponse: the response Google's own CLI is tested on, verbatim.",
+  "answers": {
+    "route": {
+      "type": "choice",
+      "choice": "technical",
+      "confidence": 0.91,
+      "probabilities": {
+        "billing": 0.03,
+        "technical": 0.91,
+        "other": 0.06
+      }
+    },
+    "urgency": {
+      "type": "score",
+      "score": 1.85,
+      "confidence": 0.88,
+      "probabilities": {
+        "0": 0.03,
+        "1": 0.09,
+        "2": 0.88
+      },
+      "legend": {
+        "0": "Can wait",
+        "1": "Needs a reply today",
+        "2": "Service is down"
+      }
+    }
+  },
+  "usage": {
+    "total_input_tokens": 324,
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 324
+      }
+    ],
+    "total_output_tokens": 0,
+    "total_tokens": 324
+  }
+}

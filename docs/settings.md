@@ -159,6 +159,7 @@ own behind **More** — shown only once an AI agent is signed in.
   computers are coming soon.
 - **More.** The rows for a home with AI agents of its own rest behind this one card, shown only
   once an AI agent is signed in: **Task rules**, **New tasks start**, **When a limit runs out**,
+  **Quick calls** (with a chat app linked, or more than one partner),
   **What your AI agents keep**, **On my own, or ask you first**, and **Your own agents can hand me
   work too**. Each row says where it stands before you open it (**I pick for each task**, **I ask
   before sending, signing in, paying, or anything that can't be undone**), and opens in place.
@@ -213,6 +214,17 @@ own behind **More** — shown only once an AI agent is signed in.
   when the limit comes back. Turn on **Hand it to another AI agent right away** and another
   signed-in AI agent on the same computer carries on at once instead. The same switch is under a
   task's limit card. It shows once an AI agent does tasks; with only one, it says the task waits.
+- **Quick calls.** The small questions behind a chat message: which partner a direct message is for,
+  whether a teammate's @ is work for one of your Autos, whether your reply in a thread means yes. Your
+  own AI answers them on its cheapest model, and you don't have to choose anything. Under **More › Quick
+  calls** you can hand them to **Jev (preview)** or **Gemini (experimental)** instead, each with a key of
+  your own: pick it, paste the key, **Save and use it**. From then on the messages to be judged go to that
+  company: TypeSafe for Jev, Google for Gemini. With a free Gemini key, Google may use them to improve its
+  products; with a paid one it doesn't. A Gemini key you gave Ducter for something else is never used
+  here. The key stays on the computer Ducter lives on, and **Remove key** takes it away again. When a call
+  can't be answered, your partner does what it did without it.
+  Gemini here is an experiment, built from Google's documentation and not yet checked with a real key,
+  so tell us how it goes.
 - **How I talk.** **Same as yours** answers in whatever language you write in: Korean gets
   Korean, Spanish gets Spanish. A message with no language of its own, like "OK" or a thumbs-up,
   keeps the one you were using. Pick a language (简体中文, 繁體中文, English, 日本語, 한국어,

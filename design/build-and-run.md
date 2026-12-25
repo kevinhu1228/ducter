@@ -320,6 +320,18 @@ links `/usr/local/bin/ducter`; otherwise both installers append one block betwee
 copied to the site's `public/skills/` at build time (`apps/site/scripts/skills.mjs`).
 
 
+## The Windows app (experimental, D1162)
+
+```sh
+scripts/make-windows-app.sh          # dist/ducter-app-<version>-windows-x64.zip, on a Mac or Linux
+```
+
+Unsigned. For a build another process can drive and capture without the person's mouse or screen, build
+`apps/desktop` with `GOOS=windows GOARCH=amd64 go build -tags e2e -ldflags -H=windowsgui` and start it with
+`MYGO_AUTOMATION=tcp:127.0.0.1:<port>`; `DUCTER_E2E_NO_CLIPBOARD=1` keeps it from reading the clipboard.
+On a lent PC set `APPDATA`, `LOCALAPPDATA` and `TMP` to a folder of its own. Windows still keeps a line about each
+program that put an icon beside the clock, under `HKCU\Control Panel\NotifyIconSettings`: remove those after.
+
 ## The Mac app against a demo core (developer switches)
 
 To see a change in the real Mac app without touching `~/.ducter` or `:7777`, run a demo core on

@@ -162,6 +162,9 @@ func (a *App) deviceNameIn(d *protocol.DeviceView) string {
 
 // onThisMac: the Ducter this window talks to runs on this machine.
 func (a *App) onThisMac() bool {
+	if a.ClientOnly {
+		return false // D1162: a tunnel to 127.0.0.1 is still a home elsewhere
+	}
 	if a.Backend != nil {
 		return true
 	}

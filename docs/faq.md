@@ -110,7 +110,8 @@ off everywhere and your partner forgets what it saw; Settings › Partner has th
 
 The app runs on a Mac (Apple silicon or Intel), macOS 13 or later. Ducter also runs on a Linux server, which you reach
 from your Mac or your phone. A Windows PC can join as a computer that does tasks, in preview,
-natively, with Git for Windows; Ducter itself doesn't run on Windows yet. On iPhone and iPad there's one app, in
+natively, with Git for Windows, and there is an experimental [Windows app](windows-app.md) to see your
+Ducter from it; Ducter itself doesn't run on Windows yet. On iPhone and iPad there's one app, in
 public beta through [TestFlight](https://testflight.apple.com/join/Z4GvWt7t). On Android there's the
 Ducter app, from each release on GitHub, and it updates itself; any phone's browser works too.
 See [A Windows PC](windows-worker.md).

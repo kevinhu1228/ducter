@@ -412,7 +412,7 @@ func (a *App) partnerKeys(c *ui.Context) {
 		return
 	}
 	for i, k := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8} {
-		if i < len(a.S.Partners) && c.Shortcut(ui.Cmd|ui.Alt, k) {
+		if i < len(a.S.Partners) && c.Shortcut(partnerMods(), k) {
 			a.SwitchPartner(a.S.Partners[i].ID)
 			return
 		}

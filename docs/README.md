@@ -90,6 +90,8 @@ These pages are for using Ducter. If you want to build it or change it, start wi
   another Mac to your Ducter with one line, so tasks can run there.
 - **[A Windows PC](windows-worker.md):** add a Windows PC for tasks, in preview, with Git for
   Windows and one PowerShell line, and have it start when you log in.
+- **[The Windows app](windows-app.md):** see your Ducter in its own window on a Windows PC
+  (experimental).
 - **[Move Ducter to another computer](move.md):** see what moving Ducter to a new Mac or a Linux
   server would carry over, make one encrypted bundle or send it over your network, receive it on
   the new computer, and know what to sign in to again; the switch-over is coming soon.

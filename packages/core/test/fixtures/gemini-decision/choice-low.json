@@ -1,0 +1,25 @@
+{
+  "_source": "Made here in the shape of google-cli-choice.json: a pick whose probability is under the door's 0.8 floor.",
+  "answers": {
+    "pick": {
+      "type": "choice",
+      "choice": "not",
+      "probabilities": {
+        "work": 0.41,
+        "not": 0.59
+      },
+      "confidence": 0.59
+    }
+  },
+  "usage": {
+    "total_input_tokens": 230,
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 230
+      }
+    ],
+    "total_output_tokens": 0,
+    "total_tokens": 230
+  }
+}
