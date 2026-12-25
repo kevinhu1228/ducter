@@ -30,7 +30,7 @@ import {
   type AcpPermission,
   type AcpVersion,
 } from "@ducter/protocol/src/acp.ts";
-import type { HarnessEvent, HarnessSession, NativeEntry } from "@ducter/protocol/src/internal.ts";
+import { SessionGoneError, type HarnessEvent, type HarnessSession, type NativeEntry } from "@ducter/protocol/src/internal.ts";
 
 /** How long initialize (and a v2 prompt acceptance) may take; a silent agent is refused, never hung. */
 export const ACP_INIT_TIMEOUT_MS = 60_000;
@@ -623,6 +623,7 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
       void drain();
     },
     async send(text, mode) {
+      if (ended) throw new SessionGoneError("the agent's process has ended"); // D1155
       let words = text;
       if (firstSend) {
         // A /command the person typed stays the message's first word (D703): Ducter's preamble

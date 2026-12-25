@@ -3,7 +3,7 @@
 // request/response + session-frame transport (WorkerLink) that the runner uses to place tasks
 // on a worker (runner/src/remote.ts; design/system.md "Workers").
 import type { ServerWebSocket } from "bun";
-import { spanText, type WorkerInfo, type WorkerLink, type WorkerLinks, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
+import { heardError, spanText, type WorkerInfo, type WorkerLink, type WorkerLinks, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import type { Device } from "./auth.ts";
 import type { DeviceVia, ReachWay } from "@ducter/protocol/src/reach.ts";
 import { READS } from "@ducter/protocol/src/link-store.ts";
@@ -627,7 +627,7 @@ export function createWorkers(opts: {
           clearTimeout(p.timer);
           if (f.ok) p.resolve(f.result);
           else if (f.interrupted) p.reject(new WorkerInterruptedError(`${nameOf(st)}: ${f.error}`));
-          else p.reject(new Error(String(f.error ?? "worker error")));
+          else p.reject(heardError({ error: f.error ?? "worker error", gone: f.gone }));
         }
         // D1127: a request it is still getting somewhere with (a download): the wait starts again from here.
         else if (f?.t === "going") {

@@ -1182,6 +1182,26 @@ export interface SendFile {
   name: string;
 }
 
+/**
+ * D1155: the session itself is over (its process ended, it was disposed of, or its computer has no such
+ * session any more): nothing said to it can arrive, now or later. Said by the harness layer from
+ * what it knows (OAR's rejection code, a session host's own list), carried over the link as `gone`,
+ * never read from an error's words. Anything else a session refuses is only that one refusal.
+ */
+export class SessionGoneError extends Error {
+  readonly gone = true;
+}
+export const isGone = (err: unknown): boolean => (err as { gone?: unknown } | undefined)?.gone === true;
+/** An error as a `res` frame says it, and back. */
+export const saidError = (err: unknown): { ok: false; error: string; gone?: true } => ({ ok: false, error: err instanceof Error ? err.message : String(err), ...(isGone(err) ? { gone: true as const } : {}) });
+/** What a session host answers for a key it doesn't hold. */
+export const NO_SESSION = "no such session on this worker (it may have restarted)";
+/** A computer whose Ducter is older than D1155 says it only with those words. */
+export const heardError = (f: { error?: unknown; gone?: unknown }): Error => {
+  const words = String(f.error ?? "failed");
+  return f.gone === true || words === NO_SESSION ? new SessionGoneError(words) : new Error(words);
+};
+
 export interface HarnessSession {
   id: string; // native session id, resumable
   readonly canSteer: boolean; // harness accepts input mid-turn

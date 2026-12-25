@@ -4,6 +4,7 @@
 // events stream back up. The task's MCP tools still live on the main: their URL is rewritten to
 // the main's address and the worker's device token is added (the main's gate accepts a worker
 // token beside the task's role token on /mcp, nowhere else).
+import { saidError } from "@ducter/protocol/src/internal.ts";
 import { carryHost } from "./carry-host.ts";
 import { runCheck } from "@ducter/protocol/src/checks-run.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
@@ -285,7 +286,7 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
         const result = await op(f.args ?? {}, going);
         o.send({ t: "res", id: f.id, ok: true, result: result ?? null });
       } catch (err) {
-        o.send({ t: "res", id: f.id, ok: false, error: err instanceof Error ? err.message : String(err) });
+        o.send({ t: "res", id: f.id, ...saidError(err) });
       } finally {
         if (crit) inCritical--;
       }

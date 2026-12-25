@@ -23,6 +23,7 @@ import { CURSOR_SDK_VERSION } from "@ducter/protocol/src/cursor.ts";
 import { readEnvFile, readKeys } from "@ducter/protocol/src/keys.ts";
 import { accountEnv } from "@ducter/protocol/src/accounts.ts";
 import { CLAUDE_SWITCHES, DSH_PROFILE, HARNESS_FACTS, PI_READ_ONLY_TOOLS, liveModels, modelForWindow, parseCodexCatalog, windowKnobs } from "@ducter/protocol/src/harness-facts.ts";
+import { SessionGoneError } from "@ducter/protocol/src/internal.ts";
 import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, NativeEntry, OpenStep, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { Runtime, Session, SessionOptions, McpServer } from "@botiverse/oar/browser";
 import { Normalizer } from "./normalize.ts";
@@ -1554,6 +1555,9 @@ export function tuneOf(was: SessionOptions, will: SessionOptions): { model?: str
   return { ...(model ? { model: will.model! } : {}), ...(will.effort && (model || will.effort !== was.effort) ? { effort: will.effort } : {}) };
 }
 
+/** D1155: OAR's rejection codes (contracts/records.d.ts) that mean no input of this session will ever be taken. */
+const SESSION_OVER: ReadonlySet<string> = new Set(["runtime_exited", "disposed", "session_released", "session_not_found"]);
+
 function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { lead?: string; turnEnded?: () => void; servers?: string[] } = {}): HarnessSessionExt {
   // At turn_ended OAR has already folded the turn's usage (live, claude 2.1.319: contextUsage()
   // read in the turn_ended callback equals the usage record that follows it).
@@ -1629,8 +1633,13 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
   });
   let iterated = false;
 
-  const reject = (what: string, r: { kind: string; reason?: string }) => {
-    if (r.kind === "rejected") throw new Error(`${what} rejected: ${r.reason ?? "unknown"}`);
+  // D1155: OAR says in its code whether it is this input or the whole session that is refused.
+  const refused = (what: string, r: { code?: string; reason?: string }) => {
+    const words = `${what} rejected: ${r.reason ?? "unknown"}`;
+    return r.code && SESSION_OVER.has(r.code) ? new SessionGoneError(words) : new Error(words);
+  };
+  const reject = (what: string, r: { kind: string; code?: string; reason?: string }) => {
+    if (r.kind === "rejected") throw refused(what, r);
   };
   const framed = (text: string) => {
     // D417: Mem's Context Bundle in front of the first message, as Mem's plugin puts it there.
@@ -1665,7 +1674,7 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       } else if (mode === "steer") {
         // A steer at a cursor takes no images: they go with the next turn instead (OAR rejects them there).
         const r = await s.steerOrQueue(input, o);
-        if (r.landed === "rejected") throw new Error(`steer rejected: ${r.reason}`);
+        if (r.landed === "rejected") throw refused("steer", r);
       } else {
         reject("queue", await s.queue(input, o));
       }

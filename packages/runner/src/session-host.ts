@@ -1,7 +1,7 @@
 // The agents' sessions on one computer: opened, spoken to, stopped and closed by key, their events
 // sent out as frames. Split from worker-host.ts (D1100 phase 2, design/link.md "The holder") so the
 // process that holds sessions needs nothing else a computer does for the home.
-import { spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
+import { NO_SESSION, SessionGoneError, spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { AcpSession } from "./acp.ts";
 import { startBefore, startDeadlineMs } from "./open-wait.ts";
 import { basename, join } from "node:path";
@@ -173,7 +173,7 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
 
   const need = (key: string) => {
     const s = sessions.get(key);
-    if (!s) throw new Error("no such session on this worker (it may have restarted)");
+    if (!s) throw new SessionGoneError(NO_SESSION);
     return s;
   };
 

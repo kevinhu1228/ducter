@@ -1,7 +1,7 @@
 // D1100 phase 2 (design/link.md, "The holder"): the home's own sessions through the holder on its own
 // computer, as a worker's reach the home: the same frames, numbers and requests, with no network
 // between. So a home that restarts or is updated takes its sessions up again where the Log stopped.
-import type { HarnessPort, WorkerLink, WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
+import { heardError, type HarnessPort, type WorkerLink, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import { unpackSkills } from "./skill-ship.ts";
 import type { Holders } from "./holders.ts";
 import { remoteHarness } from "./remote.ts";
@@ -35,7 +35,7 @@ export function createHomeSessions(o: { open: OpenHolders; local: HarnessPort; d
     },
   });
   holders.up((f0) => {
-    const f = f0 as { t?: string; id?: string; key?: string; n?: number; ok?: boolean; result?: unknown; error?: string };
+    const f = f0 as { t?: string; id?: string; key?: string; n?: number; ok?: boolean; result?: unknown; error?: string; gone?: true };
     if (f.t === "res" && f.id) {
       const w = waiting.get(f.id);
       holders.heard({ t: "got", id: f.id } as never);
@@ -43,7 +43,7 @@ export function createHomeSessions(o: { open: OpenHolders; local: HarnessPort; d
       waiting.delete(f.id);
       clearTimeout(w.timer);
       if (f.ok) w.resolve(f.result);
-      else w.reject(new Error(f.error ?? "failed"));
+      else w.reject(heardError(f));
       return;
     }
     const s = f.key ? subs.get(f.key) : undefined;
