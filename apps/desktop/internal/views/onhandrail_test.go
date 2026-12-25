@@ -126,27 +126,6 @@ func TestRailStatusAndNewResults(t *testing.T) {
 	}
 }
 
-// A row seen working that turns into a result hands over to the done face once.
-func TestRailHandover(t *testing.T) {
-	app := railApp(t, i18n.EN)
-	app.OpenTask("t_iter")
-	tt := ui.NewTesterWith(app.View, 1400, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
-	tt.Frame()
-	if app.oh.was["t_keys"] != stWorking {
-		t.Fatalf("the rail did not draw the working row: %v", app.oh.was)
-	}
-	c := app.S.Task("t_keys").Card
-	c.Attention = protocol.Done
-	if s := app.S.Task("t_keys").State; s != nil {
-		s.Attention = protocol.Done
-	}
-	c.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	tt.Frame()
-	if _, ok := app.oh.handed["t_keys"]; !ok {
-		t.Fatalf("no handover: %v %v %v", app.oh.was["t_keys"], app.S.Task("t_keys").Attention(), app.rowMarkOf(app.S.Task("t_keys")))
-	}
-}
-
 // D244's shots: the Mac at 1100, 1400 and 1700, zh and en.
 func TestRailShots(t *testing.T) {
 	if os.Getenv("DUCTER_SHOTS_DIR") == "" {

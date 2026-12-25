@@ -21,7 +21,6 @@ import (
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
-	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
 )
 
 const (
@@ -82,21 +81,28 @@ func firstSentence(s string, n int) string {
 // sentence, and nothing more (D471). Every task is said once, by its own row
 // below; D467's lines under the lead named tasks the rows named again, and
 // the two disagreed on the author's real board.
-func (a *App) brief(c *ui.Context, b store.Board, lens string, n [4]int) {
-	t := a.T
+func (a *App) brief(c *ui.Context, b store.Board, lens string, n [4]int, beside func()) {
 	a.oh.briefed = nil
-	ui.Row(c.Key("oh-brief")).Gap(t.S5).AlignItems(ui.Center).Padding(t.S2, 0, t.S3, 0).Children(func() {
+	a.briefRow(c, n, a.headLine(b, lens, n), beside)
+}
+
+// briefRow is the figure, what it says, and (beside, may be nil) the board's quiet controls at its end.
+func (a *App) briefRow(c *ui.Context, n [4]int, say string, beside func()) {
+	t := a.T
+	ui.Row(c.Key("oh-brief")).Gap(t.S4).AlignItems(ui.Center).Children(func() {
 		a.avatar(c, moodOf(n), 72)
-		uiText(c.Key("say"), keepWords(autospace(a.headLine(b, lens, n)))).Font(t.Display).FontSize(t.XL + 2).FontWeight(700).LineHeight(1.3).TextColor(t.Ink).
+		uiText(c.Key("say"), keepWords(autospace(say))).Font(t.Display).FontSize(t.XL + 2).FontWeight(700).LineHeight(1.3).TextColor(t.Ink).
 			Grow(1).Shrink(1).MinWidth(0)
+		if beside != nil {
+			ui.Row(c.Key("beside")).Gap(t.S1).AlignItems(ui.Center).Shrink(0).Margin(0, -toolPad, 0, 0).Children(beside)
+		}
 	})
 }
 
 // filterBrief is the partner's line while a filter is on (D702): it speaks of the filtered
 // set, so the sentence above the list agrees with the rows below it. It returns to the board's
 // line the moment the filter clears.
-func (a *App) filterBrief(c *ui.Context, rows []*store.Task) {
-	t := a.T
+func (a *App) filterBrief(c *ui.Context, rows []*store.Task, beside func()) {
 	var n [4]int
 	for _, x := range rows {
 		switch truthState(x) {
@@ -118,11 +124,7 @@ func (a *App) filterBrief(c *ui.Context, rows []*store.Task) {
 	} else if n[0] == 1 {
 		say = a.L.T("onhand.filter.brief.one", len(rows))
 	}
-	ui.Row(c.Key("oh-brief")).Gap(t.S5).AlignItems(ui.Center).Padding(t.S2, 0, t.S3, 0).Children(func() {
-		a.avatar(c, moodOf(n), 72)
-		uiText(c.Key("say"), keepWords(autospace(say))).Font(t.Display).FontSize(t.XL + 2).FontWeight(700).LineHeight(1.3).TextColor(t.Ink).
-			Grow(1).Shrink(1).MinWidth(0)
-	})
+	a.briefRow(c, n, say, beside)
 }
 
 // ---------- outcomes ----------
@@ -164,32 +166,40 @@ func outcomeOf(task *store.Task) (label, url string) {
 	return "", ""
 }
 
-// outcomeChip is a result's PR as a small object to open (D467), quiet.
-func (a *App) outcomeChip(c *ui.Context, key string, task *store.Task) bool {
+// prChip is a task's PR as a small object to open, its number and its state in one (D467, D1152).
+func (a *App) prChip(c *ui.Context, key string, task *store.Task, f rowFact) {
 	t := a.T
-	label, url := outcomeOf(task)
-	if label == "" {
-		return false
-	}
-	chip := ui.Row(c.Key(key)).Gap(5).Height(22).Padding(0, t.S2).Radius(11).AlignItems(ui.Center).Background(t.SurfaceSunken).
-		Shrink(0).Cursor(ui.CursorPointer).Role(ui.RoleLink).Label("PR " + label).Focusable().Tooltip(url)
+	num, word := prChipParts(f)
+	chip := ui.Row(c.Key(key)).Gap(5).Height(prChipH).Padding(0, prChipPad).Radius(prChipH / 2).AlignItems(ui.Center).Background(t.SurfaceSunken).
+		Shrink(0).Cursor(ui.CursorPointer).Role(ui.RoleLink).Label("PR " + f.words).Focusable().Tooltip(f.url)
 	if chip.Hovered() {
 		chip.Background(t.Sunken)
 	}
 	chip.Children(func() {
-		if src := theme.Brand("github"); src != nil {
-			ui.Image(c.Key("mark"), src).Size(12, 12).AccessHidden(true)
+		a.glyph(c, 12, drawAskKind("pr", t.InkMuted))
+		if num != "" {
+			uiText(c.Key("n"), num).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).FontFeatures("tnum").SingleLine()
 		}
-		uiText(c.Key("n"), label).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).FontFeatures("tnum")
+		if word != "" {
+			uiText(c.Key("w"), word).FontSize(t.XS).TextColor(t.InkSoft).FontFeatures("tnum").SingleLine()
+		}
 	})
 	if chip.Clicked() {
-		if url != "" {
-			c.OpenURL(url)
+		if f.url != "" {
+			c.OpenURL(f.url)
 		} else {
 			a.OpenTask(task.ID)
 		}
 	}
-	return true
+}
+
+// prChipParts is the chip's number and its state's word.
+func prChipParts(f rowFact) (num, word string) {
+	if !strings.HasPrefix(f.words, "#") {
+		return "", f.words
+	}
+	num, word, _ = strings.Cut(f.words, " ")
+	return
 }
 
 // ---------- motion ----------
@@ -240,7 +250,7 @@ func (a *App) groupTrack(c *ui.Context, bg boardGroup) {
 // else its waiter's look, else nothing.
 func (a *App) waitCardWords(task *store.Task, words string) string {
 	core := strings.TrimSpace(words)
-	for _, p := range []string{"等 ", "等", "Waiting until ", "Waiting for ", "until "} {
+	for _, p := range []string{"等 ", "等", "Waiting until ", "Waiting for "} {
 		core = strings.TrimPrefix(core, p)
 	}
 	if core == "" || !strings.Contains(strings.ToLower(task.Title()), strings.ToLower(core)) {
@@ -294,12 +304,13 @@ func (a *App) peek(c *ui.Context) {
 	a.ensureHistory(task.ID)
 	att := task.Attention()
 	s := a.storyOf(task)
+	says := a.rowSays(task, a.rowCtxHere())
 	card := ui.Column(c.Key("peek")).Width(peekW).Shrink(0).Gap(t.S3).Padding(16, 18, 16, 18).Radius(16).Background(t.Surface).
 		Role(ui.RoleGroup).Label(task.Title())
 	card.Shadow(0, 2, 0, 0, t.Line).Shadow(0, 6, 14, -10, t.Ink.Alpha(0.16))
 	card.Children(func() {
-		ui.Row(c.Key("head")).Gap(t.S3).AlignItems(ui.Center).Children(func() {
-			a.stateMark(c, task, a.stoppedWait(task))
+		ui.Row(c.Key("head")).Gap(t.S3).AlignItems(ui.Start).Children(func() {
+			ui.Box(c.Key("markline")).Size(markCol, (t.MD+1)*1.4).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.rowMark(c, says.mark, task) })
 			ui.Column(c.Key("tx")).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 				uiText(c.Key("title"), keepWords(autospace(shortTitle(task.Title())))).FontSize(t.MD + 1).FontWeight(700).TextColor(t.Ink).MaxLines(3).Tooltip(task.Title())
 				ui.Row(c.Key("meta")).Gap(t.S2).Wrap().Children(func() {
@@ -307,9 +318,9 @@ func (a *App) peek(c *ui.Context) {
 					if pr, said, st := prRow(task); pr != nil {
 						a.prLine(c, task, said, st)
 					} else {
-						a.beat(c, task, att, false)
+						uiText(c.Key("when"), says.time).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine()
 					}
-					for _, m := range a.whereMeta(task) {
+					for _, m := range says.peekWords() {
 						uiText(c.Key("m:"+m), m).FontSize(t.XS).TextColor(t.InkMuted).SingleLine()
 					}
 				})
@@ -339,7 +350,9 @@ func (a *App) peek(c *ui.Context) {
 			uiText(c.Key("said"), keepWords(autospace(strings.TrimSpace(r.Summary)))).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkSoft).MaxLines(5)
 		}
 		if finishedAtt(att) {
-			a.outcomeChip(c, "chip", task)
+			if f := a.prFact(task); f.words != "" {
+				ui.Row(c.Key("made")).Children(func() { a.prChip(c, "chip", task, f) })
+			}
 		}
 		// D467 round 4: its picture, from the views Ducter already has: the
 		// phone's last frame this Mac held (D248), and the way into the live

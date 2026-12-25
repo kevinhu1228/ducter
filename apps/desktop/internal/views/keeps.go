@@ -406,23 +406,23 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 			}
 		}
 		line := a.keepLine(k)
-		// D677 (research/249): the task card's one row grid: the mark in the same 32 column on the
+		// D677 (research/249): the task card's one row grid: the mark in the same column on the
 		// title's first line, the title, then the reason, then the quiet facts; the time on the
 		// title's line.
 		lineH := t.MD * 1.4
-		row := ui.Row(c.Key("head")).Width(w).Gap(14).Padding(12, 12, 12, 16).MinHeight(60).AlignItems(ui.Start).
+		row := ui.Row(c.Key("head")).Width(w).Gap(rowGap).Padding(12, rowPad).MinHeight(60).AlignItems(ui.Start).
 			Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(a.L.T("keep.open", k.Title)).Focusable()
 		a.rowHover(c, row, groundNeutral(), false) // D529
 		row.Children(func() {
-			ui.Box(c.Key("markline")).Height(lineH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.keepMark(c, k.ID, k.Life, 32) })
+			ui.Box(c.Key("markline")).Size(markCol, lineH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.keepMark(c, k.ID, k.Life, 24) })
 			ui.Column(c.Key("tx")).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 				ink := t.Ink
 				if k.Life == "paused" {
 					ink = t.InkMuted
 				}
 				ui.Row(c.Key("l1")).Gap(t.S2).AlignItems(ui.Start).MinWidth(0).Children(func() {
-					if a.manyPartners() {
-						ui.Box(c.Key("face")).Height(lineH).AlignItems(ui.Center).Shrink(0).Children(func() { a.partnerMark(c, "keep-"+k.ID, k.Persona) }) // D546: whose Keep, as a task row says whose task
+					if a.manyPartners() && k.Persona != "" && k.Persona != a.shownPartnerID() {
+						ui.Box(c.Key("face")).Height(lineH).AlignItems(ui.Center).Shrink(0).Children(func() { a.partnerMark(c, "keep-"+k.ID, k.Persona) }) // D546: another partner's Keep, as a task row says
 					}
 					uiText(c.Key("title"), noOrphan(k.Title)).FontSize(t.MD).FontWeight(600).LineHeight(1.4).TextColor(ink).MaxLines(2).Grow(1).Shrink(1).MinWidth(0)
 				})
@@ -438,7 +438,7 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 				// and age. Words longer than an end (a standing rule given as one) stay on its page.
 				ui.Row(c.Key("facts")).Gap(t.S3).AlignItems(ui.Center).MinWidth(0).Clip().Children(func() {
 					for i, f := range facts {
-						e := uiText(c.Key(fmt.Sprint("f", i)), f.text).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkMuted).SingleLine().Shrink(0)
+						e := uiText(c.Key(fmt.Sprint("f", i)), f.text).FontSize(t.XS).LineHeight(1.45).TextColor(t.InkMuted).SingleLine().Shrink(0)
 						if f.needs {
 							e.TextColor(t.NeedsYou.Ink).FontWeight(600)
 						}
@@ -451,7 +451,7 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 							}
 							ink = t.InkSoft // the end reads as a fact about it, not as another label
 						}
-						uiText(c.Key(fmt.Sprint("t", i)), x).FontSize(t.SM).LineHeight(1.45).TextColor(ink).SingleLine().MinWidth(0).Shrink(1).Tooltip(x)
+						uiText(c.Key(fmt.Sprint("t", i)), x).FontSize(t.XS).LineHeight(1.45).TextColor(ink).SingleLine().MinWidth(0).Shrink(1).Tooltip(x)
 					}
 				})
 				if stacked && beat != "" {
@@ -459,8 +459,8 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 				}
 			})
 			if !stacked && beat != "" {
-				ui.Box(c.Key("beatline")).Height(lineH).AlignItems(ui.Center).Shrink(0).Children(func() {
-					uiText(c.Key("beat"), beat).FontSize(t.SM).TextColor(beatInk).SingleLine().Shrink(0)
+				ui.Box(c.Key("beatline")).Height(lineH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() {
+					uiText(c.Key("beat"), beat).FontSize(t.XS).TextColor(beatInk).FontFeatures("tnum").SingleLine().Shrink(0)
 				})
 			}
 		})
@@ -633,87 +633,19 @@ func (a *App) keepsSection(c *ui.Context, ks []protocol.KeepSheet) {
 	if w <= 0 {
 		w = onHandMeasure
 	}
-	a.listSection(c, "keeps", a.L.T("keep.section"), len(ks), func() {
-		for i := range ks {
-			a.keepSheet(c, &ks[i], w)
-		}
+	a.listSection(c, "keeps", a.L.T("keep.section"), func() {
+		ui.Column(c.Key("sheets")).Gap(a.T.S1).Children(func() {
+			for i := range ks {
+				a.keepSheet(c, &ks[i], w)
+			}
+		})
 	})
 }
-
-// keepRailCols is a title in the rail: two lines at its width (Han count
-// two), cut at a word's end past them.
-const keepRailCols = 38
 
 // keepEndCols is the most an end may run on an Auto's card (Han count two): a testable
 // end (「#11230 合并时结束」, "Ends when #11230 merges") is short; longer words are a
 // rule given as an end, said whole on its page (D929).
 const keepEndCols = 48
-
-// keepRow is one Auto as one row: its mark, its title in two lines cut at a
-// word's end, and one line (what waits for the person, else its beat); the open
-// one raised as the knob (D270). Beside a Keep's page and, D966 (a), in the rail
-// beside an opened task, where it stands for all its rounds.
-//
-// In the rail (D966 (a)) it is the rail's own row height: one line of title, its
-// mark at the rail face's size, its line only when it has one.
-func (a *App) keepRow(c *ui.Context, k *protocol.KeepSheet, on bool) {
-	t := a.T
-	inRail := a.oh.room == "rail"
-	r := ui.Row(c.Key("k:"+k.ID)).Gap(10).Padding(10, 12).MinHeight(72).Radius(t.RadiusMD).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(k.Title).Focusable()
-	if inRail {
-		r.MinHeight(0).Padding(t.S2, t.S3).Gap(t.S3)
-	}
-	switch {
-	case on:
-		a.knob(r)
-	case r.Hovered():
-		r.Background(t.Ink.Alpha(0.04))
-	}
-	r.Children(func() {
-		lines := 2
-		if inRail {
-			// The rail's own row: the title on the rail's left edge, the mark in the
-			// status place at the right, where a task row has its face (D244).
-			lines = 1
-		} else {
-			a.keepMark(c, k.ID, k.Life, 32)
-		}
-		ui.Column(c.Key("tx")).Gap(1).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			uiText(c.Key("t"), noOrphan(sayWords(k.Title, keepRailCols))).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).LineHeight(1.35).MaxLines(lines)
-			sub, ink := a.keepBeat(k), t.InkMuted
-			run := keepRunOf(k)
-			if run != nil {
-				// D988: a round at work says what it is doing now, never its beat alone.
-				sub, ink = run.Now, t.InkMuted
-				if run.State == "away" || sub == "" {
-					sub, ink = a.keepRunWords(run)
-				}
-			}
-			if k.Asks > 0 {
-				sub, ink, run = a.L.T("keep.asks", k.Asks), t.NeedsYou.Ink, nil
-			}
-			if sub != "" || !inRail {
-				ui.Row(c.Key("lr")).Gap(t.S1 + 2).AlignItems(ui.Center).MinWidth(0).Children(func() {
-					if run != nil && run.State == "moving" {
-						var beat time.Time
-						if task := a.S.Task(keepRunTask(k)); task != nil {
-							beat = a.beatOf(task)
-						}
-						ui.Box(c.Key("peb")).Size(8, 8).Shrink(0).AccessHidden(true).Draw(drawPebble(t.Working.Dot, beat, a.aliveResting(c)))
-					}
-					uiText(c.Key("l"), keepWords(autospace(sub))).FontSize(t.XS).TextColor(ink).SingleLine().Shrink(1).MinWidth(0)
-				})
-			}
-		})
-		if inRail {
-			a.keepMark(c, k.ID, k.Life, 24)
-		}
-	})
-	if r.Clicked() {
-		a.openKeep(k.ID)
-	}
-}
 
 // keepRunOf is the round at work an Auto's row speaks for: its first held item
 // with a live round (D988), else nil.

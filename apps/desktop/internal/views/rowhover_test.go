@@ -78,6 +78,7 @@ func frameOf(tt *ui.Tester) map[string]ui.Rect {
 	for _, n := range tt.AccessAll() {
 		if n.Role == ui.RoleTooltip {
 			tips[n.Name] = true // a tooltip floats over the page and moves nothing
+			out["tip:"+digits.ReplaceAllString(n.Name, "#")] = ui.Rect{}
 			continue
 		}
 		k := fmt.Sprintf("%v:%s", n.Role, n.Name)
@@ -116,6 +117,9 @@ func moved(before, after map[string]ui.Rect) []string {
 		s, ok := after[k]
 		switch {
 		case !ok:
+			if _, tip := after["tip:"+strings.TrimPrefix(k, "text:")]; tip || strings.HasPrefix(k, "tip:") {
+				continue // the same words, said by a tooltip now
+			}
 			out = append(out, "went "+k)
 		case !sameFrame(r, s):
 			out = append(out, fmt.Sprintf("moved %s %v → %v", k, r, s))
@@ -123,6 +127,9 @@ func moved(before, after map[string]ui.Rect) []string {
 	}
 	for k := range after {
 		if _, ok := before[k]; !ok {
+			if strings.HasPrefix(k, "tip:") {
+				continue
+			}
 			// D1023: a row's ⋯ revealed in place, laid over its time (the boxes around it are still
 			// compared above, so a reveal that pushed anything is still caught).
 			if strings.HasPrefix(k, fmt.Sprintf("%v:", ui.RoleMenuButton)) {
@@ -279,8 +286,8 @@ func TestFailedRowMoreJoinsItsActions(t *testing.T) {
 		t.Fatalf("no 再试一次 in %v", tt.Texts())
 	}
 	more, ok := tt.Find("「改进 Mem 常规设置页」还能做的")
-	if !ok || more.X <= retry.X {
-		t.Fatalf("the failed row has no ⋯ after 再试一次: %v %v", ok, more)
+	if !ok || more.X >= retry.X {
+		t.Fatalf("the failed row has no ⋯ before its fixes: %v %v", ok, more)
 	}
 	if cy, my := retry.Y+retry.H/2, more.Y+more.H/2; cy-my > 2 || my-cy > 2 {
 		t.Fatalf("⋯ is not on the actions' line: %v vs %v", more, retry)

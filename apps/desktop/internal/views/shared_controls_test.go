@@ -16,7 +16,7 @@ import (
 // lists them. A new control is added there and here, never inline.
 var sharedControls = map[string]bool{
 	// the button family (components.go, quiet.go)
-	"buttonFor": true, "buttonForState": true, "busyButton": true, "iconButton": true, "iconButtonTip": true, "navButton": true, "quietButton": true, "quietLink": true,
+	"buttonFor": true, "buttonForState": true, "busyButton": true, "iconButton": true, "iconButtonTip": true, "navButton": true, "barFact": true, "quietButton": true, "quietLink": true,
 	// switches, choices and rows (shared.go, partner.go, settings.go)
 	"switchControl": true, "switchControlDisabled": true, "choices": true, "selectRow": true, "disclosureRow": true, "linkRow": true, "stackFold": true,
 	"dangerText": true, "moreButton": true, "railTab": true, "sideLink": true,

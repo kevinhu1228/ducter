@@ -8,7 +8,6 @@ package views
 
 import (
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -49,37 +48,6 @@ func (a *App) prTrouble(x *store.Task) string {
 		return a.prWords(x, s)
 	}
 	return ""
-}
-
-// wayWords is a task on its way in one line, the first that is true: its PR's trouble (bad), that its
-// round is done, where its PR is, what Ducter mends, what an Auto's run on it is doing (D988),
-// else what the board's row says.
-func (a *App) wayWords(x *store.Task) (words string, bad bool) {
-	if w := a.prTrouble(x); w != "" {
-		return w, true
-	}
-	if stillGoing(x) {
-		return a.L.T("going.state"), false
-	}
-	if pr, said, _ := prRow(x); pr != nil {
-		return a.prWords(x, said), false
-	}
-	if how, name, ok := mendingOf(x); ok {
-		return a.L.T("note.mend_"+how, name), false
-	}
-	// D988: a piece an Auto runs says the run's newest words, or that its computer doesn't answer.
-	if run := a.handedRun(x.ID); run != nil && run.State == "away" {
-		return a.L.T("keep.beat.awayShort"), false
-	} else if run != nil && run.Now != "" {
-		return run.Now, false
-	}
-	s := a.storyOf(x)
-	if s.said { // D966 (5): never 它说: the report's own first line, until its gist comes
-		if r := x.Report(); r != nil {
-			return strings.SplitN(strings.TrimSpace(r.Summary), "\n", 2)[0], false
-		}
-	}
-	return s.words, false
 }
 
 // roundIDs are the tasks that are an Auto's own rounds (its page holds them, D966 (1)). A piece of
@@ -184,17 +152,6 @@ func (a *App) wayRows(rows []sbItem) []sbItem {
 	return out
 }
 
-// wayWhere is a row's project, said only in 进行中 (elsewhere its part says it).
-func (a *App) wayWhere(it sbItem) string {
-	if it.task == nil || it.part != "inprogress" {
-		return ""
-	}
-	if k := lensKey(it.task); k == "" || k == lensOther || k == lensComputers {
-		return ""
-	}
-	return a.lensName(lensKey(it.task))
-}
-
 // canBeside: one more task can stand beside the opened one: a task is open, with room for two.
 func (a *App) canBeside() bool { return a.Route == RouteTask && a.winW >= colsFrom }
 
@@ -233,6 +190,17 @@ func (a *App) onTheWayIn(b store.Board) []*store.Task {
 		}
 	}
 	return out
+}
+
+// waySplit is what is on its way, at work and waiting (a wait of no task too): the two add up to
+// wayCount, and the head says them apart (D1152).
+func (a *App) waySplit(b store.Board, lens string) (working, waiting int) {
+	for _, x := range a.onTheWayIn(b) {
+		if a.signOf(x) == signWorking {
+			working++
+		}
+	}
+	return working, a.wayCount(b, lens) - working
 }
 
 // wayCount is how many are on their way, as 进行中 counts them: its tasks, and the waits of no task

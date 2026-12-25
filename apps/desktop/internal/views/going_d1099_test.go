@@ -63,8 +63,8 @@ func TestGoingStandsWithTheOpenWork(t *testing.T) {
 	if way := app.wayOrder(app.onTheWayIn(b)); at("进行中") < 0 || at("在做") >= 0 || at("在等") >= 0 || way[len(way)-1].ID != "g1" {
 		t.Errorf("进行中 %d, 在做 %d, 在等 %d", at("进行中"), at("在做"), at("在等"))
 	}
-	if at("这轮做完了") < 0 {
-		t.Error("the card does not say 这轮做完了")
+	if m := app.signOf(app.S.Task("g1")); m != signGoing { // D1152: its own mark, never the tick of what is over
+		t.Errorf("the card's mark is %q", m)
 	}
 	// The sidebar: an open row, never among the finished, whatever its age.
 	seen := false
@@ -90,8 +90,8 @@ func TestGoingStandsWithTheOpenWork(t *testing.T) {
 		}
 	}
 	for i, x := range rows {
-		s := truthState(x)
-		if (s == "working" && i > n) || (s == "waiting" && i < n) {
+		s := app.signOf(x) // the order is by the mark (D1152)
+		if (s == signWorking && i > n) || (s == signWaiting && i < n) {
 			t.Errorf("the list: %s (%s) at %d, going at %d", x.ID, s, i, n)
 		}
 	}

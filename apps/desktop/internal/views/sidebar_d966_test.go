@@ -83,7 +83,7 @@ func TestSidebarParts(t *testing.T) {
 	}
 }
 
-// D966: an Auto row is one line unless it asks; its next round a quiet time on the right.
+// D966: an Auto row is one line unless it asks; between rounds it says no time (D1152: its page and the board do).
 func TestSidebarAutoRows(t *testing.T) {
 	app, tt := authorSidebar(t, 1400, false)
 	sbSettle(tt)
@@ -96,7 +96,7 @@ func TestSidebarAutoRows(t *testing.T) {
 			if second != "" {
 				t.Errorf("%s has a second line %q while it asks nothing", r.keep.Title, second)
 			}
-			if r.keep.ID == "k1" && !strings.Contains(right, "下一轮") {
+			if r.keep.ID == "k1" && right != "" {
 				t.Errorf("the hourly Auto's right-hand words %q", right)
 			}
 		}

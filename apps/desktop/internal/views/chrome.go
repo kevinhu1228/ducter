@@ -135,7 +135,6 @@ func (a *App) placeBar(c *ui.Context, key string, here Route, left, actions func
 	a.chrome(c, key, left, func() {
 		if actions != nil {
 			ui.Row(c.Key("acts")).Gap(a.T.S2).AlignItems(ui.Center).Shrink(0).Children(actions)
-			ui.Box(c).Width(a.T.S2).Shrink(0)
 		}
 		a.placeNav(c, here)
 	})
@@ -156,7 +155,13 @@ func (a *App) placeNav(c *ui.Context, here Route) {
 		case n > 1:
 			label = a.L.T("nav.update.n", n)
 		}
-		if a.navButton(c, "update", label, a.L.T("nav.update.about"), func() {
+		// D1152: under way it is a quiet fact (its progress is on About, one press away); raised
+		// only while there is something to press for.
+		if running {
+			if a.barFact(c, "update", label, func() { a.glyph(c, 18, a.drawUpdatePebble()) }) {
+				a.OpenAbout()
+			}
+		} else if a.navButton(c, "update", label, a.L.T("nav.update.about"), func() {
 			a.glyph(c, 22, a.drawUpdatePebble())
 		}, false) {
 			a.OpenAbout()

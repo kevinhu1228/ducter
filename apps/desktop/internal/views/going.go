@@ -139,7 +139,7 @@ func (a *App) focusEmpty(c *ui.Context) {
 	near := a.focusTasks()
 	a.oh.order = a.oh.order[:0]
 	ui.Column(c.Key("focus-empty")).Gap(t.S5).Children(func() {
-		ui.Column(c.Key("say")).Gap(t.S1).Padding(0, t.S3+2).Children(func() {
+		ui.Column(c.Key("say")).Gap(t.S1).Children(func() {
 			uiText(c.Key("h"), keepWords(a.L.T("focus.empty"))).FontSize(t.LG).FontWeight(700).LineHeight(a.leading(1.4)).TextColor(t.Ink).Role(ui.RoleHeading)
 			uiText(c.Key("p"), keepWords(a.L.T("focus.empty.how"))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted)
 		})
@@ -152,9 +152,9 @@ func (a *App) focusEmpty(c *ui.Context) {
 				pinned := false
 				label := spoken(a.L, a.stateWords(x), x.Title())
 				hit, _ := a.tableRow(c, x.ID, label, rowAt{on: a.oh.focus == x.ID, first: i == 0, last: i == len(near)-1, holds: true}, false, func() {
-					a.tableGlyph(c, listState(x))
+					a.rowMark(c, a.signOf(x), x)
 					uiText(c.Key("t"), sayName(x.Title(), 80)).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(x.Title())
-					uiText(c.Key("age"), a.tableAge(x)).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
+					uiText(c.Key("age"), a.rowWhen(x, a.signOf(x))).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
 					pinned = a.buttonFor(c, a.L.T("sidebar.pin"), x.Title(), btnText, t.ControlSM, t.Surface)
 				}, func(m *ui.Menu) { a.standItems(c, m, x, true) })
 				switch {
@@ -233,19 +233,19 @@ func (a *App) foundPastSection(c *ui.Context, q string) {
 	a.askFoundPast(c, q)
 	items := a.foundPast(q)
 	if len(items) > 0 {
-		a.listSection(c, "found-past", a.L.T("onhand.find.past"), len(items), func() {
+		a.listSection(c, "found-past", a.L.T("onhand.find.past"), func() {
 			a.tableSheet(c, "found-past", a.L.T("onhand.find.past"), func() {
 				for i := range items {
 					it := &items[i]
 					if i > 0 {
 						a.tableRule(c, it.TaskID)
 					}
-					glyph := "done"
+					mark := signDone
 					if it.Attention == protocol.Failed {
-						glyph = "failed"
+						mark = signFailed
 					}
 					hit, _ := a.tableRow(c, "past:"+it.TaskID, it.Title, rowAt{first: i == 0, last: i == len(items)-1}, false, func() {
-						a.tableGlyph(c, glyph)
+						a.rowMark(c, mark, nil)
 						uiText(c.Key("t"), sayName(it.Title, 80)).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).SingleLine().Grow(2.2).Basis(0).MinWidth(0).Tooltip(it.Title)
 						a.cell(c, "p", it.Project, 104, t.InkMuted)
 						uiText(c.Key("age"), a.agoLong(it.UpdatedAt)).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Width(84).Shrink(0)
@@ -262,5 +262,5 @@ func (a *App) foundPastSection(c *ui.Context, q string) {
 			})
 		})
 	}
-	ui.Row(c.Key("all-past")).Padding(0, t.S3+2).Children(func() { a.pastFindLink(c, q) }) // D285, under the sections' own edge
+	ui.Row(c.Key("all-past")).Children(func() { a.pastFindLink(c, q) }) // D285, under the sections' own edge
 }

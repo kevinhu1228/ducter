@@ -109,9 +109,9 @@ func (a *App) waitCaption(w *protocol.Waiter) string {
 // waitLine names what it waits for as awaited: "等 PR #1592 通过".
 func (a *App) waitLine(reason string) string {
 	r := strings.TrimSpace(reason)
-	// D496: a condition the task wrote in another language than the screen's
-	// is its own words, quoted under the screen's, never glued into a
-	// sentence of another language ("等 PR #10847 is merged").
+	// D496, D1152: a condition the task wrote in another language than the screen's follows
+	// "Waiting for" as it is, never inside the screen's own clause ("Waiting until 演练跑完").
+	// No quotation marks: the mark says it waits, and the words are only what for.
 	if d := lang.Detect(r); d.Lang != "" && !lang.InLanguage(r, string(a.L.Lang)) && (d.Sure || d.Script != lang.ScriptOfLang(string(a.L.Lang))) {
 		return a.L.T("wait.quote", r)
 	}

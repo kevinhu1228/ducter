@@ -207,7 +207,7 @@ func TestTruthSnapshotHolderAttrs(t *testing.T) {
 	truth := &protocol.OnHandTruth{Working: []protocol.TruthItem{{TaskTruth: protocol.TaskTruth{State: protocol.TruthWorking}, TaskID: "holder", ProjectKey: "proj-a"}}}
 
 	zh := snapshotApp(t, i18n.ZH, []protocol.TaskCard{card}, truth)
-	got := zh.whereMeta(zh.S.Task("holder"))
+	got := rowSaid(zh, "holder")
 	want := []string{"作者：MacBook 上的 Antigravity", "复审：hel", "交给：小玛"}
 	if len(got) != len(want) {
 		t.Fatalf("zh: holder facts %v, want %v", got, want)
@@ -219,7 +219,7 @@ func TestTruthSnapshotHolderAttrs(t *testing.T) {
 	}
 
 	en := snapshotApp(t, i18n.EN, []protocol.TaskCard{card}, truth)
-	got = en.whereMeta(en.S.Task("holder"))
+	got = rowSaid(en, "holder")
 	want = []string{"By Antigravity on MacBook", "Review: hel", "Handed to 小玛"}
 	if len(got) != len(want) {
 		t.Fatalf("en: holder facts %v, want %v", got, want)
@@ -386,7 +386,7 @@ func TestWhereMetaSaysAFactOnce(t *testing.T) {
 	}
 	truth := &protocol.OnHandTruth{Working: []protocol.TruthItem{{TaskTruth: protocol.TaskTruth{State: protocol.TruthWorking}, TaskID: "twice", ProjectKey: "proj-a"}}}
 	zh := snapshotApp(t, i18n.ZH, []protocol.TaskCard{card}, truth)
-	got := zh.whereMeta(zh.S.Task("twice"))
+	got := rowSaid(zh, "twice")
 	want := []string{"交给：Nowledge Mem PR Babysitter", "复审：hel"}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("facts %v, want %v", got, want)

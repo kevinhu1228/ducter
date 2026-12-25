@@ -678,6 +678,23 @@ func (a *App) navButton(c *ui.Context, key, label, name string, glyph func(), he
 	return b.Clicked() && !here
 }
 
+// barFact is something under way said in the window's chrome (D1152): its glyph and a word in the
+// muted ink, flat, as tall as the bar's controls. A press goes to where it is told whole.
+func (a *App) barFact(c *ui.Context, key, label string, glyph func()) bool {
+	t := a.T
+	b := ui.Row(c.Key("fact:"+key)).Gap(t.S1+2).Height(t.ControlSM).Padding(0, t.S2).Radius(t.RadiusSM).
+		AlignItems(ui.Center).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(label).Focusable().Shrink(0)
+	fg := a.buttonLook(c, b, btnText, t.ControlSM, t.Chrome)
+	if !b.Hovered() {
+		fg = t.InkMuted
+	}
+	b.Children(func() {
+		glyph()
+		uiText(c, label).FontSize(t.SM).FontWeight(600).TextColor(fg).SingleLine().AccessHidden(true)
+	})
+	return b.Clicked()
+}
+
 // iconButton is a square button that draws its icon, in one of the
 // family's kinds.
 func (a *App) iconButton(c *ui.Context, label string, size float32, kind btnKind, draw func(fg ui.Color) func(p *ui.Painter, r ui.Rect)) bool {
@@ -1829,7 +1846,7 @@ func (a *App) tableRow(c *ui.Context, key, label string, at rowAt, sel bool, cel
 	if at.holds {
 		role = ui.RoleLink
 	}
-	row := ui.Row(c.Key("tr:"+key)).Height(tableRowH).Shrink(0).Gap(t.S2).Padding(0, t.S3).AlignItems(ui.Center).MinWidth(0).
+	row := ui.Row(c.Key("tr:"+key)).Height(tableRowH).Shrink(0).Gap(t.S3).Padding(0, t.S4).AlignItems(ui.Center).MinWidth(0).
 		Cursor(ui.CursorPointer).Role(role).Label(label).AccessSelected(sel).Focusable()
 	if sel {
 		row.Background(t.Accent.Alpha(0.12))
