@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
-import type { BoardView, KeepSheet, TaskFilter, TaskSort } from "@ducter/protocol";
+import { isLent, type BoardView, type KeepSheet, type TaskFilter, type TaskSort } from "@ducter/protocol";
 import { BUILTIN_VIEWS, VIEW_NAME_MAX, VIEWS_MAX } from "@ducter/protocol/src/views.ts";
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { A } from "./app.ts";
@@ -121,6 +121,7 @@ export function listTasks(tasks: Iterable<Task>): Task[] {
 /** The one truth state, as D661 derives it; a failure is the done tier's (the references' order). */
 export function truthState(task: Task): "needs_you" | "stopped" | "working" | "waiting" | "done" {
   const s = task.card?.truth?.state;
+  if (isLent(task.card) && s !== "needs_you") return "waiting"; // D1161
   if (s === "needs_you" || s === "stopped" || s === "working" || s === "waiting") return s;
   if (s === "done" || s === "failed") return "done";
   const a = attention(task);

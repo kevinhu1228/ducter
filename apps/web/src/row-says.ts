@@ -3,7 +3,7 @@
 // facts. A new fact takes another's place or goes to `left` (the row's tooltip and the opened task);
 // it never adds a line. Nothing here draws: row.tsx draws it. The Mac's views/rowsays.go
 // says the same.
-import { bgRunning } from "@ducter/protocol";
+import { bgRunning, isLent } from "@ducter/protocol";
 import { prSaid, prOf, type PrSaid } from "@ducter/protocol/src/pr-state.ts";
 import { sayable } from "@ducter/protocol/src/say.ts";
 import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
@@ -88,6 +88,7 @@ export const partnerHere = () => A.S.persona || A.partnerShown || DEFAULT_PARTNE
 export function signOf(x: Task): RowSign {
   const a = attention(x);
   if (mendingOf(x)) return "working";
+  if (isLent(x.card) && a !== "needs_you" && !waitsForYou(x)) return "waiting"; // D1161: in the person's terminal
   if (a === "failed") return "failed";
   if (a === "needs_you" || waitsForYou(x)) return "needs";
   if (a === "working" || a === "queued") return "working";
@@ -170,6 +171,7 @@ function rowSentence(x: Task, mark: RowSign, room: RowRoom): Pick<RowSays, "sent
   const mend = mendingOf(x);
   if (mend) return says(mendWords(mend));
   const a = attention(x);
+  if (isLent(x.card) && mark === "waiting") return says(t("term.state"));
   const story = storyOf(x);
   // D661: the raw report is the task's own words: its first line, in the muted ink, never 它说.
   const words = story.tone === "said" ? firstLine(x) : [story.words, story.code].filter(Boolean).join(" ");

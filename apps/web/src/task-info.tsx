@@ -4,7 +4,7 @@
 // changes against that base (opening the workbench's Changes), Open draft PR / Merge into {base}
 // as the result card has them, and who has worked on it when that changed (each switch, D89).
 // Wide, a popover under the button; on a phone, a sheet. Only for a task with a working copy.
-import type { Bodies } from "@ducter/protocol";
+import { isLent, type Bodies } from "@ducter/protocol";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A, effortWord } from "./app.ts";
 import { Coin } from "./coin.tsx";
@@ -136,7 +136,7 @@ export function InfoContent({ task, onClose }: { task: Task; onClose: () => void
   const livePr = task.card?.prs?.length ? prOf(task.card.prs) : undefined;
   const liveSaid = livePr ? prSaid(livePr) : undefined;
   const prMerged = livePr?.state === "merged" || merged;
-  const prReady = !!livePr && livePr.state === "open" && !livePr.letGo && liveSaid?.phase === "ready";
+  const prReady = !isLent(task.card) && !!livePr && livePr.state === "open" && !livePr.letGo && liveSaid?.phase === "ready";
   const prLink = livePr?.url || pr;
   const copy = () => {
     void navigator.clipboard?.writeText(path).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1600)));

@@ -23,7 +23,7 @@ const stopAfter = 30 * time.Minute
 
 // stoppedWait: a waiting task nothing will bring back on its own.
 func (a *App) stoppedWait(task *store.Task) bool {
-	if task.Attention() != protocol.Blocked {
+	if task.Attention() != protocol.Blocked || task.Lent() {
 		return false
 	}
 	// D796 (issue #387): when core has said where the task stands (D661), that is the
@@ -115,6 +115,8 @@ func (a *App) splitOf(b store.Board) boardSplit {
 		switch {
 		case mending:
 			s.working = append(s.working, x)
+		case x.Lent() && !needs: // D1161: in the person's terminal, not done
+			s.waiting = append(s.waiting, x)
 		// D915: under core's truth a failure is a fact, not a question: it is not
 		// in the count, so it stands with what finished on its day (its card keeps 再试一次); a
 		// PR to merge stands in 待你处理 exactly while the count counts it.

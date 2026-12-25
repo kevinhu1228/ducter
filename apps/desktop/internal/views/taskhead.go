@@ -72,7 +72,7 @@ func (a *App) taskVerb(c *ui.Context, task *store.Task) {
 		return
 	}
 	if pr, _ := headPRs(task); pr != nil {
-		if pr.State == "open" && pr.LetGo == nil && store.SayPR(*pr).Phase == store.PRReady {
+		if !task.Lent() && pr.State == "open" && pr.LetGo == nil && store.SayPR(*pr).Phase == store.PRReady {
 			if a.buttonFor(c, a.L.T("onhand.prs.merge"), task.Title(), btnSecondary, t.ControlSM, t.Chrome) {
 				c.OpenURL(firstNonEmpty(pr.URL, prLink(pr.PR)))
 			}

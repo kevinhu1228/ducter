@@ -17,7 +17,7 @@ import { TaskInfo } from "./task-info.tsx";
 import { benchable, benchShown, BenchToggle, dataOf, openBenchAt } from "./workbench.tsx";
 import { walkOrder } from "./onhand.tsx";
 import { shortTitle } from "./transcript.tsx";
-import { cutAtWord } from "@ducter/protocol";
+import { cutAtWord, isLent } from "@ducter/protocol";
 
 const t = (k: string, ...a: unknown[]) => A.L.t(k, ...a);
 
@@ -84,7 +84,9 @@ export function PrChip({ task }: { task: Task }) {
 export function headVerb(task: Task): "merge" | "open_pr" | "changes" | undefined {
   if (task.acting) return undefined;
   const h = headPrs(task);
-  if (h) {
+  if (h && isLent(task.card)) {
+    // D1161: nothing of it is merged while the person works on it.
+  } else if (h) {
     if (h.pr.state === "open" && !h.pr.letGo && prSaid(h.pr).phase === "ready") return "merge";
   } else if (finished(task) && canIntegrate(task) && !noRemote(task) && !task.card?.integrated && !(task.acted?.ok && task.acted.action === "merge") && !hasPR(task)) {
     return "open_pr";

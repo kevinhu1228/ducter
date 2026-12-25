@@ -41,6 +41,7 @@ const W = {
     genericWait: "在等它自己回来。",
     nextRound: "下一轮会接着看。",
     paused: "暂停了，恢复后接着看。",
+    terminal: "在你的终端里。",
     stopAgo: "它停下了，没说在等什么。", // when: the row's right edge already says it (D471); never twice
     namedAsk: "「{object}」在等你：{q}",
     askWaiting: "「{title}」在等你回答。",
@@ -77,6 +78,7 @@ const W = {
     genericWait: "Waiting for it to come back by itself.",
     nextRound: "The next round will look again.",
     paused: "Paused. It goes on once you resume it.",
+    terminal: "It's in your terminal.",
     stopAgo: "It stopped without saying what it waits for.",
     namedAsk: "“{object}” is waiting for you: {q}",
     askWaiting: "“{title}” is waiting for your answer.",
@@ -199,6 +201,9 @@ export function truthOf(i: TruthInput): TaskTruth {
     const line = ref ? fill(w.keepReady, { pr: prShort(ref) }) : i.keepName ? fill(w.keepWait, { keep: i.keepName }) : w.keepYou;
     return { state: "needs_you", needs: "ready", waitsFor: line, since };
   }
+
+  // 2b. D1161: the person has it in their own terminal: not done, not stopped, and it asks nothing.
+  if (card.terminal) return { state: "waiting", wait: { name: w.terminal }, since: card.terminal.at };
 
   // 3. D508: a finished task whose PR is open is not done. Ready is the person's; anything else is
   //    a named thing that comes back by itself (CI, a reviewer).

@@ -102,6 +102,9 @@ export function CodeRows({ task, path, rows, html, file }: { task: Task; path: s
   // The lines being picked: where it began and where it is now (a drag's, the keyboard's).
   const [pick, setPick] = useState<[number, number] | undefined>();
   const dragging = useRef<[number, number] | undefined>();
+  // The line the arrows go on from, and whether the keyboard is what brought it there: only then is it marked.
+  const cursor = useRef(-1);
+  const keyed = useRef(false);
   const end = file ? rows.length : Math.min(shown, rows.length);
   const mine = (A.lineQuotes.get(task.id) ?? []).filter((q) => q.lines.path === path);
   const at = mine.map((q) => ({ q, rows: q.gone ? undefined : rowsOfLines(rows, q.lines) }));
@@ -113,6 +116,7 @@ export function CodeRows({ task, path, rows, html, file }: { task: Task; path: s
     const grown = open && pickLines(rows, to < open[0] ? open[1] : open[0], to);
     const got = grown && grown.rows[0] <= to && to <= grown.rows[1] ? grown : pickLines(rows, from, to);
     setPick(undefined);
+    cursor.current = to;
     if (got) A.quoteLines(task.id, { path, ...got.lines }, got.code, got === grown);
   };
 
@@ -164,10 +168,12 @@ export function CodeRows({ task, path, rows, html, file }: { task: Task; path: s
     const dir = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (dir) {
       e.preventDefault();
-      let j = pick ? pick[1] + dir : dir > 0 ? 0 : end - 1;
+      keyed.current = true;
+      let j = pick ? pick[1] + dir : cursor.current >= 0 ? cursor.current : dir > 0 ? 0 : end - 1;
       while (rows[j]?.k === "hunk" && j < end) j += dir;
       if (j < 0 || j >= end) return;
       setPick(e.shiftKey && pick ? [pick[0], j] : [j, j]);
+      cursor.current = j;
       requestAnimationFrame(() => box.current?.querySelector(`[data-i="${j}"]`)?.scrollIntoView({ block: "nearest" }));
     } else if (pick && (e.key === "Enter" || e.key === " ")) e.preventDefault(), quote(pick[0], pick[1]);
     else if (pick && e.key === "Escape") e.preventDefault(), e.stopPropagation(), setPick(undefined);
@@ -197,10 +203,18 @@ export function CodeRows({ task, path, rows, html, file }: { task: Task; path: s
         tabIndex={0}
         aria-activedescendant={pick ? `ln-${task.id}-${pick[1]}` : undefined}
         onKeyDown={keys}
+        onFocus={(e) => {
+          if (e.target !== e.currentTarget) return;
+          // Tabbed to: its line shows where the keys are. Back from a note: as it was before it.
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) keyed.current = e.currentTarget.matches(":focus-visible");
+          const i = Math.max(cursor.current, rows.findIndex((r) => r.k !== "hunk"));
+          if (keyed.current && !pick && i >= 0 && i < end) setPick([i, i]);
+        }}
         onBlur={() => !dragging.current && pick && setPick(undefined)}
         onPointerOver={hover}
         onPointerLeave={() => plus.current && (plus.current.hidden = true)}
         onPointerDown={(e) => {
+          keyed.current = false;
           if (e.pointerType === "touch" || e.button !== 0) return;
           const i = rowAt(e.target);
           const code = i >= 0 ? (e.target as HTMLElement).closest("[data-i]")!.querySelector(".tx") : undefined;
@@ -218,7 +232,7 @@ export function CodeRows({ task, path, rows, html, file }: { task: Task; path: s
           const on = picked && i >= picked[0] && i <= picked[1];
           return (
             <Fragment key={i}>
-              <div id={`ln-${task.id}-${i}`} data-i={i} role="row" aria-selected={!!on || undefined} class={`${file ? "cl" : `wl ${l.k}`}${l.k === "hunk" && !l.text ? " bare" : ""}${on ? " picked" : quotedRow(i) ? " quoted" : ""}`}>
+              <div id={`ln-${task.id}-${i}`} data-i={i} role="row" aria-selected={!!on || undefined} class={`${file ? "cl" : `wl ${l.k}`}${l.k === "hunk" && !l.text ? " bare" : ""}${on ? " picked" : quotedRow(i) ? " quoted" : ""}${on && keyed.current && i === pick![1] ? " here" : ""}`}>
                 {!file && <span class="ln" aria-hidden="true">{l.a ?? ""}</span>}
                 <span class="ln" aria-hidden="true">{l.b ?? ""}</span>
                 {!file && <span class="sg" aria-hidden="true">{l.k === "add" ? "+" : l.k === "del" ? "-" : ""}</span>}

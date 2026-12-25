@@ -2061,8 +2061,10 @@ type Later struct {
 // TaskTerminal (D1161) is a task lent to the person's own terminal: "closing"
 // (Ducter's side), "yours", or "returning" (once they close it there).
 type TaskTerminal struct {
-	State   string `json:"state"`
-	At      string `json:"at"`
+	State string `json:"state"`
+	At    string `json:"at"`
+	// Waits: while Ducter closes its side, what for when it isn't a moment: "turn", "background", "away", "open".
+	Waits   string `json:"waits,omitempty"`
 	Command string `json:"command,omitempty"`
 	// Unsure: Ducter can't tell by itself that this agent closed there.
 	Unsure bool `json:"unsure,omitempty"`

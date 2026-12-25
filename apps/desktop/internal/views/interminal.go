@@ -118,7 +118,11 @@ func (a *App) terminalBar(c *ui.Context, task *store.Task) {
 			switch x.State {
 			case "closing":
 				head(a.L.T("term.closing"))
-				note("n1", a.L.T("term.closing.note"))
+				why := "term.closing.note"
+				if x.Waits != "" && x.Waits != "turn" {
+					why = "term.closing." + x.Waits
+				}
+				note("n1", a.L.T(why))
 				held()
 				acts(func() {
 					if button("term.no", btnSecondary) {

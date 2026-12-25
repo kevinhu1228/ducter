@@ -9819,7 +9819,7 @@ dl.call-summary dd { margin: 0; }
 }
 .wb-file-head { display: flex; align-items: flex-end; gap: 12px; }
 .wb-file-head .wb-path { flex: 1; }
-.wb-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wb-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; } /* its buttons' ledges */
 .wb-unsaved { font-size: var(--xs); color: var(--waiting-ink); font-weight: 700; }
 .wb-confirm { margin: 0; }
 
@@ -9863,7 +9863,8 @@ dl.call-summary dd { margin: 0; }
    quoted lines keep the accent's tint, and the note stands under them, still as wide as the well
    while the code scrolls sideways. */
 .code.pickable { position: relative; container-type: inline-size; outline: none; }
-.code.pickable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The keyboard's place is a line, never the whole well. */
+.code.pickable .here { box-shadow: inset 0 0 0 2px var(--accent); border-radius: var(--r-xs); }
 @media (hover: hover), (any-hover: hover) {
   .code.pickable .wl:not(.hunk) .ln, .code.pickable .wl:not(.hunk) .sg, .code.pickable .cl .ln { cursor: pointer; }
 }
@@ -19066,7 +19067,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
   padding: 10px 8px 2px;
   align-items: center;
 }
-.point-chips .ref-chip { padding-right: 4px; }
+.point-chips .ref-chip { padding-right: 4px; background: var(--surface-sunken); }
 .point-chips .point-n {
   display: inline-flex;
   align-items: center;
@@ -19113,7 +19114,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
   inset: -12px;
   border-radius: 999px;
 }
-.point-chips .point-x:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.point-chips .point-x:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .point-chips .point-x:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .point-chips .point-clear-item { display: flex; align-items: center; flex: none; margin-left: auto; }
 .point-chips .point-clear { position: relative; flex: none; }
@@ -19139,7 +19140,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 .point-chips .point-open .ref-w { min-width: 0; }
 .point-chips .point-open .point-note { flex: 0 1 auto; min-width: 0; }
 .point-chips .ref-chip { transition: background var(--t-fast) var(--ease); }
-.point-chips .ref-chip:has(.point-open):hover { background: color-mix(in srgb, currentColor 20%, transparent); }
+.point-chips .ref-chip:has(.point-open):hover { background: color-mix(in srgb, var(--surface-sunken) 86%, var(--ink)); }
 .point-chips .ref-chip[data-on] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .point-chips .ref-chip[data-mono] .ref-w { font-family: var(--mono); font-size: 0.8125rem; }
 /* 引用 / Quote: the quotes in the conversation's composer: the chips, then the open one's note on one line,

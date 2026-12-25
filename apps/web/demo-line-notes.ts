@@ -72,6 +72,9 @@ runner.send = async (_taskId, text, _mode, _from, clientId) => {
   append("task_event", { taskId: "t_pay", role: "user", from: "user", text, ...(clientId ? { clientId } : {}), raw: { delivered: "turn" } });
   return { delivered: "prompted" as const };
 };
+// D1161: its own side closes at once, unless something it started still runs (POST /busy).
+let busy = false;
+runner.letGo = async () => (busy ? { ok: false, why: "background" } : { ok: true });
 runner.workbench = async (_taskId: string, req: WbRequest) => wbOp({ taskId: "t_pay", cwd: repo, place, dataDir: process.env.DUCTER_DATA_DIR ?? "/nonexistent" }, req);
 core.setRunner(runner);
 core.setPartner({ onTrigger() {} });
@@ -96,6 +99,7 @@ Bun.serve({
     }
     // D1161: the person opens it in their terminal, says something, and closes it there.
     const at = new URL(r.url).pathname;
+    if (at === "/busy") busy = !busy;
     if (at === "/open") {
       writeFileSync(pidFile, JSON.stringify({ pid: process.pid, sessionId: SESSION, cwd: repo }));
       appendFileSync(record, line("user", zh ? "汇率取不到就用昨天的" : "If the rate can't be read, use yesterday's") + line("assistant", zh ? "好了：取不到时用缓存里昨天的汇率，超过一天才报错。" : "Done: it falls back to yesterday's cached rate and only fails past a day."));

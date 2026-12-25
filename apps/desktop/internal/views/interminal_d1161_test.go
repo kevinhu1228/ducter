@@ -32,6 +32,10 @@ func lentApp(t *testing.T, lang i18n.Lang, w int, dark bool) (*App, *ui.Tester, 
 	tt.SetDark(dark)
 	set := func(fn func(cd *protocol.TaskCard)) {
 		fn(&card)
+		card.Truth = nil
+		if card.Terminal != nil { // as the home says it
+			card.Truth = &protocol.TaskTruth{State: protocol.TruthWaiting, Wait: &protocol.TruthWait{Name: "It's in your terminal."}}
+		}
 		app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &protocol.OnHand{Tasks: []protocol.TaskCard{card}}})
 		tt.Frame()
 		tt.Frame()
@@ -143,6 +147,35 @@ func TestContinueInYourTerminalElsewhere(t *testing.T) {
 	}
 }
 
+// While they have it, it isn't done: a waiting mark and tone, in the way's rows, and nothing of it is
+// merged or published. What Ducter's side still waits for is said.
+func TestInYourTerminalIsNotDone(t *testing.T) {
+	app, tt, _, set := lentApp(t, i18n.EN, 1400, false)
+	L := app.L
+	if !hasText(tt, L.T("result.pr")) || app.signOf(app.S.Task("t_tea")) == signWaiting {
+		t.Fatalf("before: %q", texts(tt))
+	}
+	set(func(cd *protocol.TaskCard) {
+		cd.Terminal = &protocol.TaskTerminal{State: "yours", Command: lentLine}
+	})
+	x := app.S.Task("t_tea")
+	if app.signOf(x) != signWaiting || truthState(x) != "waiting" || !app.onTheWay(x) || x.CanIntegrate() {
+		t.Errorf("sign %v, state %s, on the way %v, merged %v", app.signOf(x), truthState(x), app.onTheWay(x), x.CanIntegrate())
+	}
+	if hasText(tt, L.T("result.pr")) || hasText(tt, L.T("result.merge", "main")) {
+		t.Errorf("still offered: %q", texts(tt))
+	}
+	if !hasText(tt, "Add Oolong to the tea timer") || hasText(tt, L.T("onhand.wait.unsaid")) {
+		t.Errorf("its head: %q", texts(tt))
+	}
+	for _, w := range []string{"background", "away", "open"} {
+		set(func(cd *protocol.TaskCard) { cd.Terminal = &protocol.TaskTerminal{State: "closing", Waits: w} })
+		if !hasText(tt, L.T("term.closing."+w)) {
+			t.Errorf("%s: %q", w, texts(tt))
+		}
+	}
+}
+
 // DUCTER_LINE_SHOTS=<dir> writes the shots.
 func TestInTerminalShots(t *testing.T) {
 	dir := os.Getenv("DUCTER_LINE_SHOTS")
@@ -175,7 +208,7 @@ func TestInTerminalShots(t *testing.T) {
 		app.terminalAsk = ""
 		for _, st := range []string{"closing", "yours", "returning"} {
 			set(func(cd *protocol.TaskCard) {
-				cd.Terminal = &protocol.TaskTerminal{State: st, Command: lentLine, Held: map[string]int{"yours": 1}[st]}
+				cd.Terminal = &protocol.TaskTerminal{State: st, Waits: map[string]string{"closing": "background"}[st], Command: lentLine, Held: map[string]int{"yours": 1}[st]}
 			})
 			shot(st)
 		}

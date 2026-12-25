@@ -80,7 +80,7 @@ func (a *App) pointChips(c *ui.Context, s chipStrip) {
 		for i := range s.items {
 			i := i
 			it := s.items[i]
-			ground := ink.Alpha(0.13)
+			ground := t.SurfaceSunken // the warm chip ground (the web's --surface-sunken)
 			if s.sent {
 				ground = ink.Alpha(0.14)
 			}
@@ -101,7 +101,10 @@ func (a *App) pointChips(c *ui.Context, s chipStrip) {
 						Role(ui.RoleButton).Focusable().Cursor(ui.CursorPointer).Label(it.tip).Tooltip(it.tip).AccessSelected(s.open == i)
 					lb.Children(func() { a.chipLabel(c, it, ink, noteInk) })
 					if lb.Hovered() || lb.FocusVisible() {
-						ground = ink.Alpha(0.20)
+						ground = t.SurfaceSunken.Mix(ink, 0.14)
+						if s.sent {
+							ground = ink.Alpha(0.20)
+						}
 					}
 					if lb.Clicked() {
 						s.opened(i)

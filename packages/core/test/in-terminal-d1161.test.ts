@@ -217,6 +217,9 @@ test("the home refuses to merge or publish it, and to give its session to anythi
   await until("theirs", () => b.there()?.state === "yours");
   for (const x of [b.runner.merge(b.id), b.runner.openPr!(b.id), b.runner.switchBody!(b.id, "codex"), b.runner.switchAccount!(b.id, 2)]) expect(await x).toMatchObject({ ok: false, message: LENT });
   expect(b.core.lent!(b.id)).toBe(true);
+  // Not done, and nothing the person is asked about: it waits, on its row and in the counts.
+  expect(b.core.tasks.onHand().tasks.find((c) => c.taskId === b.id)?.truth).toMatchObject({ state: "waiting" });
+  expect(b.core.tasks.onHand().counts).toMatchObject({ needs_you: 0, waiting: 1 });
 });
 
 test("a restart keeps who has it; cancelling the task shows nothing of it and keeps it theirs; what can't be opened says why", async () => {

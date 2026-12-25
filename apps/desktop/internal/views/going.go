@@ -36,7 +36,7 @@ func listState(task *store.Task) string {
 
 // stateWords is a row's state in words: one still going says its round is done, never the whole.
 func (a *App) stateWords(task *store.Task) string {
-	if task.Card != nil && task.Card.Terminal != nil {
+	if task.Lent() {
 		return a.L.T("term.state") // D1161
 	}
 	return a.boardStateWord(listState(task))

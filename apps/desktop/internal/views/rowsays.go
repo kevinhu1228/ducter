@@ -93,6 +93,8 @@ func (a *App) signOf(task *store.Task) rowSign {
 		return signWorking
 	case att == protocol.NeedsYou || (asks && att != protocol.Failed):
 		return signNeeds
+	case task.Lent() && !asks:
+		return signWaiting // D1161: in the person's terminal
 	case att == protocol.Failed:
 		return signFailed
 	case att == protocol.Working || att == protocol.Queued:
@@ -308,6 +310,9 @@ func (a *App) rowLeft(task *store.Task, s rowSays, in rowCtx) []string {
 func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, tone string) {
 	if how, name, ok := mendingOf(task); ok {
 		return a.L.T("note.mend_"+how, name), "" // D473
+	}
+	if task.Lent() && mark == signWaiting {
+		return a.L.T("term.state"), "" // D1161
 	}
 	story := a.storyOf(task)
 	words, tone = story.words, story.tone

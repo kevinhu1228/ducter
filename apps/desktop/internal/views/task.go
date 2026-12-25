@@ -334,8 +334,9 @@ func (a *App) taskStanding(c *ui.Context, task *store.Task) {
 	t := a.T
 	att := task.Attention()
 	state := a.tagLabel(att) // D542: D525's native register (进行中, 等待中, 已完成, 没完成)
-	if task.Card != nil && task.Card.Terminal != nil {
-		state = a.L.T("term.state") // D1161
+	tone := stateTone(att)
+	if task.Lent() {
+		state, tone = a.L.T("term.state"), tagWaiting // D1161: not done
 	} else if a.yourTurn(task) {
 		state = a.L.T("task.your.turn")
 	} else if stillGoing(task) {
@@ -356,7 +357,7 @@ func (a *App) taskStanding(c *ui.Context, task *store.Task) {
 	// D542: one wrapping line, as the web's: the state's Tag, its clock, the
 	// to-do, who does it (once), where, and 换谁来做.
 	ui.Row(c.Key("meta")).Gap(t.S3).AlignItems(ui.Center).Wrap().MinWidth(0).Children(func() {
-		a.tag(c, "state", state, stateTone(att)) // D542: the shared Tag, in its state's ink
+		a.tag(c, "state", state, tone) // D542: the shared Tag, in its state's ink
 		if when != "" {
 			uiText(c, when).FontSize(t.SM).TextColor(t.InkMuted).FontFeatures("tnum").MinWidth(0)
 		}
@@ -375,7 +376,7 @@ func (a *App) taskHeadline(c *ui.Context, task *store.Task) {
 	switch {
 	case task.Browsing() != "":
 		line = a.L.T(task.BrowsingKey(), task.Browsing())
-	case task.Attention() == protocol.Blocked:
+	case task.Attention() == protocol.Blocked && !task.Lent():
 		// D261: what it waits for, always: its waiter, its reason, what it
 		// last reported, or that it stopped without saying.
 		line = a.storyOf(task).words
@@ -404,7 +405,7 @@ func (a *App) taskHeadline(c *ui.Context, task *store.Task) {
 // nothing has changed. Deterministic: the waiter's own times, never a model.
 func (a *App) taskNext(task *store.Task) []string {
 	// D279: a wait of its own says when it comes back in the state and the watch card.
-	if task.Attention() != protocol.Blocked || a.S.WaiterFor(task.ID) != nil {
+	if task.Attention() != protocol.Blocked || a.S.WaiterFor(task.ID) != nil || task.Lent() {
 		return nil
 	}
 	// D291: each its own fact, never joined by "·".

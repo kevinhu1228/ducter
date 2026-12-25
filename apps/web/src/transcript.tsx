@@ -12,7 +12,7 @@ import { unwrapShell, type Step } from "@ducter/protocol/src/steps.ts";
 import { inTurn, lastSeq, latestVoice, quietRuns, serviceName, tallyOf, turnsOf, type Block, type Line, type StepRow, type Tally, type Turn } from "@ducter/protocol/src/transcript.ts";
 import { builtTurns, indexOf, lowerBound, slotsOf, type SessionIndex, type Slot, type TurnCache } from "@ducter/protocol/src/session.ts";
 import { landmarkNear, landmarksIn, landmarksOf, type Landmark } from "@ducter/protocol/src/landmarks.ts";
-import { splitRefs, tokensShort } from "@ducter/protocol";
+import { isLent, splitRefs, tokensShort } from "@ducter/protocol";
 import { WordsWithRefs } from "./composer.tsx";
 import type { MediaRef, WaiterView } from "@ducter/protocol";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -2338,7 +2338,7 @@ export function TaskMeta({ task, stateLabel, placed }: { task: Task; stateLabel:
           screen, as before). */}
       <span class="st-line">
         {/* D542: the state in the shared Tag, on its state's tint. */}
-        <Tag text={stateLabel} tone={stateTone(a)} />
+        <Tag text={stateLabel} tone={isLent(task.card) ? "waiting" : stateTone(a)} />
         {when && <span class="when">{when}</span>}
       </span>
       <span class="st-facts">

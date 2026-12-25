@@ -123,7 +123,7 @@ import { QuoteChips, QuotePill, SentQuotes } from "./quotes.tsx";
 import { dividerSeq, NewDivider, OlderWait, useFollow, useOlder, WayBack } from "./conv-follow.tsx";
 import { draftRedrawsApp, gapOf, type Hand, handDone, handOn, shiftUnder, stillFollowing, watchHand } from "./follow.ts";
 import { captureTaskPlace, readTaskPlace, resolveTaskLanding, saveTaskPlace, TASK_JUMP_GAP, taskPlaceEpoch, type TaskPlace, type TaskScrollBridge } from "./task-place.ts";
-import { isImage, plainWords, type MediaRef } from "@ducter/protocol";
+import { isImage, isLent, plainWords, type MediaRef } from "@ducter/protocol";
 import { FillButton } from "./board.tsx";
 import { barDoorPartner, centerIn, doorItems, doorLineWords, L as OnHandState, OnHandList, settledLine, storyOf, taskNext } from "./onhand.tsx";
 import { dateOf, PastSheet } from "./past.tsx";
@@ -1171,7 +1171,7 @@ export function outcomeActions(task: Task): { pr?: string; merge: boolean; draft
   if (p.kind !== "repo") return { merge: false, draft: false };
   const h = headPrs(task);
   if (h) {
-    const ready = h.pr.state === "open" && !h.pr.letGo && prSaid(h.pr).phase === "ready";
+    const ready = !isLent(task.card) && h.pr.state === "open" && !h.pr.letGo && prSaid(h.pr).phase === "ready";
     return { pr: h.pr.url || taskPr(task), merge: ready, draft: false };
   }
   if (!canIntegrate(task)) return { merge: false, draft: false };
@@ -3450,9 +3450,10 @@ function FolderChangesView({ task }: { task: Task }) {
   if (!f) return null;
   const any = f.added + f.changed + f.removed + f.moved + f.renamed + f.folders > 0;
   if (!any && f.undo !== "undone") return null;
-  const open = f.undo === "open";
+  const lent = isLent(task.card); // D1161: the person is working in it
+  const open = f.undo === "open" && !lent;
   const c = task.confirm;
-  const until = folderUntil(task, f);
+  const until = lent ? "" : folderUntil(task, f);
   const row = (x: FolderChange) =>
     x.kind === "moved"
       ? `${x.from} → ${x.path}`
@@ -3768,6 +3769,7 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
   const blocks = taskBlocks(task);
   const canSwitch = !!harnessOf(task) && !["dropped", "superseded"].includes(a);
   const stateWord = stateWordOf(task);
+  const stood = isLent(task.card) ? "blocked" : a; // D1161: it waits for the person to be done with it there
   const stateSentence = stateSentenceOf(task);
   // D484: its pull request, one tap from the head while it is not finished (a finished one's
   // result has its own buttons).
@@ -3831,7 +3833,7 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
           {/* D542: the partner's mark at the title's size, inline before it, never a poster beside the
               page (what it waits for is the wait line's words). */}
           {!column && <span class="face">
-            <Avatar size={28} state={faceOf(a)} still={stillFace(a)} who={A.nameOf(task.card?.persona)} wear={A.wearOf(task.card?.persona) ?? {}} />
+            <Avatar size={28} state={faceOf(stood)} still={stillFace(stood)} who={A.nameOf(task.card?.persona)} wear={A.wearOf(task.card?.persona) ?? {}} />
           </span>}
           <div class="head-words">
             {/* Under its tab, which has the name, the head starts with where the task stands. */}
@@ -3842,9 +3844,9 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
             <EndAsk task={task} />
             {/* D261: what it waits for, always (its waiter, its reason, what it last reported, or
                 that it stopped without saying), then when it looks again or since when it's quiet. */}
-            {a === "blocked" && !waitStands(task) && <p class="waitline">{storyOf(task).words}</p>}
+            {a === "blocked" && !isLent(task.card) && !waitStands(task) && <p class="waitline">{storyOf(task).words}</p>}
             {/* D279: a wait of its own says when it comes back in the state and the watch card. */}
-            {a === "blocked" && !A.S.waiterFor(id) && taskNext(task) && <p class="waitnext">{taskNext(task)}</p>}
+            {a === "blocked" && !isLent(task.card) && !A.S.waiterFor(id) && taskNext(task) && <p class="waitnext">{taskNext(task)}</p>}
             {/* D679: a phone's one-column bar has no room for the PR: it stands here, its
                 chip and its verb; wider, the bar carries them (TaskHeadActs), unless the bar is
                 too narrow for them beside ‹, ⋯ and the fill (a foldable's half, useBarTight), and in a

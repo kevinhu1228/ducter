@@ -49,7 +49,7 @@ export function TerminalBar({ task }: { task: Task }) {
   return (
     <section class="term-bar" aria-label={t("term.state")} aria-live="polite">
       <b>{x.state === "closing" ? t("term.closing") : returning ? t(x.unsure ? "term.returning.unsure" : "term.returning", agent) : t("term.state")}</b>
-      {x.state === "closing" && <p>{t("term.closing.note")}</p>}
+      {x.state === "closing" && <p>{t(x.waits && x.waits !== "turn" ? `term.closing.${x.waits}` : "term.closing.note")}</p>}
       {x.state === "yours" && x.command && (
         <>
           <p>{t("term.run", computerName(task.card?.place.device))}</p>

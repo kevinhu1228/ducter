@@ -91,6 +91,9 @@ func (a *App) setCompact(on bool) {
 // truthState is the task's one state as the list sorts it (D661); a
 // failure is the done tier's, as the references order them.
 func truthState(task *store.Task) string {
+	if tr := task.Truth(); task.Lent() && (tr == nil || tr.State != protocol.TruthNeedsYou) {
+		return "waiting" // D1161
+	}
 	if tr := task.Truth(); tr != nil {
 		switch tr.State {
 		case protocol.TruthNeedsYou, protocol.TruthStopped, protocol.TruthWorking, protocol.TruthWaiting:
