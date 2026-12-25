@@ -61,6 +61,8 @@ type Remover interface {
 // Links of the app.
 const (
 	DocsURL     = "https://ducter.ai/docs"
+	InstallURL  = "https://ducter.ai/docs/install"
+	ReleasesURL = "https://github.com/wey-gu/ducter/releases/latest"
 	ReportURL   = "https://github.com/wey-gu/ducter/issues/new"
 	LicensesURL = "https://github.com/wey-gu/ducter/blob/main/LICENSE"
 )

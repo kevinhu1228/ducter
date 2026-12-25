@@ -112,7 +112,9 @@ func (a *App) lookPanel(c *ui.Context) {
 			a.Local.SetSound(v)
 		}
 	})
-	a.voiceSettings(c) // D305
+	if a.hears() {
+		a.voiceSettings(c) // D305
+	}
 }
 
 // soundRow is the intro's sound: a quiet Play beside its switch, so you
@@ -647,7 +649,8 @@ func (a *App) aboutPanel(c *ui.Context) {
 	a.updateOfferDetails(c) // Batch C: the one hero line, the one 更新, and what it will do
 	a.updateAllSection(c)   // D224: a running or finished 全部更新 / Update all
 	a.appUpdateSection(c)
-	a.updateSection(c) // D148: every computer's Ducter version, the update work's own slot (devupdate.go)
+	a.updateSection(c)  // D148: every computer's Ducter version, the update work's own slot (devupdate.go)
+	a.previewSection(c) // D1162
 	a.group(c, "help", a.L.T("settings.help.group"), "", func() {
 		if a.linkRow(c, "docs", a.L.T("settings.about.docs"), "", true) {
 			a.openLink(DocsURL)
