@@ -158,7 +158,9 @@ test("#363: a Go the agent can't take is never silent, never Working, never lost
   // that already says why changes nothing (no second hand-over to the partner).
   await b.stop();
   b = boot(t.dir, port);
-  await until(() => steps(b.core, id).filter((e) => /^delivery failed/.test(e.body.text ?? "")).length === 2, "re-sent and failed");
+  // D1155: every try is on record; the steps say the one cause once.
+  await until(() => steps(b.core, id).filter((e) => (e.body.raw as { undelivered?: number } | undefined)?.undelivered === goIn.seq).length === 2, "re-sent and failed");
+  expect(steps(b.core, id).filter((e) => /^delivery failed/.test(e.body.text ?? ""))).toHaveLength(1);
   await Bun.sleep(30);
   expect(steps(b.core, id).filter((e) => e.body.text === GO)).toHaveLength(1);
   expect(b.core.log.read({ kinds: ["mend"] })).toHaveLength(1);

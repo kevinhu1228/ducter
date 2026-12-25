@@ -408,6 +408,7 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
 
   // ---- one session's event mapping ----
   const buf: HarnessEvent[] = [];
+  let reading = 0;
   let wake: (() => void) | undefined;
   let ended = false;
   let iterated = false;
@@ -637,7 +638,7 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
       }
       if (turnActive) {
         queue.push(words); // held for the turn end; the composer says so (canSteer false)
-        return;
+        return { behind: buf.length + reading };
       }
       await sendPrompt(words);
     },
@@ -669,9 +670,11 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
         [Symbol.asyncIterator]() {
           return {
             async next(): Promise<IteratorResult<HarnessEvent>> {
+              reading = 0; // the last one is dealt with
               while (buf.length === 0 && !ended) await new Promise<void>((r) => (wake = r));
               wake = undefined;
               const v = buf.shift();
+              if (v) reading = 1;
               return v ? { value: v, done: false } : { value: undefined, done: true };
             },
           };

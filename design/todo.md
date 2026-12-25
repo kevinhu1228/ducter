@@ -5476,3 +5476,12 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
 
 - [ ] In one week, 2 of 32 test and CI refs matched a command Ducter had seen, so a test's result stays the task's word.
   *Next:* the harness event of the command that ran (its exit code) named by the ref, rather than matched by its words.
+
+## Words sent to a task, after D1155 (`focus-window-states.md`)
+
+- [ ] **A session that went silent with words unread in it.** Nothing notices until the next words are sent.
+  *Trigger:* one real task found so (the stall rule sees only turns that end).
+- [ ] **A routine's round and a home that stops in the same moment.** The round's words may be said by the
+  recovered queue while the routine opens a fresh task for it. *Trigger:* one double round in a Log.
+- [ ] **Read a week of a home's Log** for `undelivered`, `handedBack` and `again` lines against the 618 of before.
+  *Trigger:* a week after the release that carries it.

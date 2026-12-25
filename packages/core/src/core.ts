@@ -2207,7 +2207,7 @@ export function startCore(opts: CoreOptions = {}): Core {
         return true;
       }
       if (!runner) return false;
-      await runner.send(taskId, text, undefined, "partner");
+      await runner.send(taskId, text, undefined, "partner", undefined, undefined, { keep: true });
       return true;
     },
     onChange: () => (onHandChanged(), void channelBindRef?.flush().catch(() => {})),
@@ -2572,7 +2572,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       const r = runner;
       return r?.workbench ? diffFromWorkbench((req) => r.workbench!(id, req)) : undefined;
     },
-    send: (id, text) => (runner ? runner.send(id, text, "queue", "ducter") : Promise.reject(new Error("no runner yet"))),
+    send: (id, text) => (runner ? runner.send(id, text, "queue", "ducter", undefined, undefined, { keep: false }) : Promise.reject(new Error("no runner yet"))),
     off: () => (process.env.DUCTER_FRESH_LOOK ?? process.env.DUCTER_SECOND_LOOK) === "off",
     // D449: on a free key a result's look is skipped; an outward Go's still gets one until the day runs low.
     frugal: (by, what) => freeBudget.frugal(by.harness) && (what === "code" || freeBudget.low()),
@@ -3191,7 +3191,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     clock,
     onChange: () => (onHandChanged(), wsUp && ws.ongoingChanged()),
     // D540: a one-off ask while a round is under way reaches it now.
-    tell: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "partner").then(() => true) : Promise.resolve(false)),
+    tell: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "partner", undefined, undefined, { keep: true }).then(() => true) : Promise.resolve(false)),
     // D609: keep_change hand is one door, through the one record (never a second arrival for the same item).
     hand: ({ keep, helper, text, from, partner }) => {
       // D837: a teammate's ask in a chat-app thread is never a Go: code guards it (a rule for

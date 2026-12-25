@@ -724,7 +724,7 @@ describe("send to a parked task (live regression)", () => {
     const p = runner.send(card.taskId, "answer: b.ts", undefined, "user");
     await Bun.sleep(5);
     expect(taskEvents(card.taskId).filter((e) => e.text === "answer: b.ts")).toEqual([
-      { taskId: card.taskId, role: "user", from: "user", text: "answer: b.ts", raw: { delivered: "turn" } },
+      { taskId: card.taskId, role: "user", from: "user", text: "answer: b.ts", raw: { delivered: "turn", owed: true } },
     ]);
     release();
     expect(await p).toEqual({ delivered: "prompted" });
@@ -1180,8 +1180,9 @@ describe("small windows (D135): save before a compaction, the brief and progress
     expect(turn.text.startsWith(afterCompaction("THE BRIEF", undefined))).toBe(true);
     expect(turn.text.endsWith("also update the README")).toBe(true);
     const inputs = taskEvents(card.taskId).filter((b) => b.role === "user");
-    expect(inputs.at(-2)).toMatchObject({ from: "runner", raw: { delivered: "prefix" } });
-    expect(inputs.at(-1)).toMatchObject({ text: "also update the README" });
+    // D1155: the words are on the Log when they are accepted, before what goes with them is put together.
+    expect(inputs.at(-1)).toMatchObject({ from: "runner", raw: { delivered: "prefix" } });
+    expect(inputs.at(-2)).toMatchObject({ text: "also update the README" });
     await runner.dispose();
   });
 

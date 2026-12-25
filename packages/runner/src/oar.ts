@@ -1572,6 +1572,7 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
   }, { canStop: typeof s.stopTask === "function" });
   // One buffered queue feeding one async iterator; subscription starts at open (cursor 0).
   const buf: HarnessEvent[] = [];
+  let reading = 0;
   let wake: (() => void) | undefined;
   let ended = false;
   let firstSend = preamble;
@@ -1678,6 +1679,7 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       } else {
         reject("queue", await s.queue(input, o));
       }
+      return { behind: buf.length + reading };
     },
     async interrupt() {
       await s.abort();
@@ -1720,9 +1722,11 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
         [Symbol.asyncIterator]() {
           return {
             async next(): Promise<IteratorResult<HarnessEvent>> {
+              reading = 0; // the last one is dealt with
               while (buf.length === 0 && !ended) await new Promise<void>((r) => (wake = r));
               wake = undefined;
               const v = buf.shift();
+              if (v) reading = 1;
               return v ? { value: v, done: false } : { value: undefined, done: true };
             },
           };

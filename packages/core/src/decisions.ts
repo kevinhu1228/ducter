@@ -775,6 +775,8 @@ export function createDecisions(opts: {
       unforwarded.push({ taskId, text, decisionId: d.decisionId, from: forwardFrom(e.body) });
       continue;
     }
+    // D1155: words the runner accepted are its own to deliver, after a restart too (runner owed.ts).
+    if (((input.body as Bodies["task_event"]).raw as { owed?: boolean } | undefined)?.owed) continue;
     if (undelivered(evs, input.seq)) unforwarded.push({ taskId, text, decisionId: d.decisionId, from: forwardFrom(e.body), logged: input.seq });
   }
 

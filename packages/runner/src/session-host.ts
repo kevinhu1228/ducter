@@ -229,8 +229,8 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       // D206: pictures from the home, written here once (by their content-addressed name).
       const images = Array.isArray(a.images) ? a.images.map((i: { name?: unknown; mediaType?: unknown; data?: unknown }) => keepPicture(i)) : undefined;
       // D325: the steer's input id, so its echo matches by id there too (a main before it sends none).
-      await s.send(keepFiles(a.text, a.files), a.mode, images?.length ? images : undefined, undefined, typeof a.inputId === "string" ? a.inputId : undefined);
-      return { busy: busyOf(s) };
+      const got = await s.send(keepFiles(a.text, a.files), a.mode, images?.length ? images : undefined, undefined, typeof a.inputId === "string" ? a.inputId : undefined);
+      return { busy: busyOf(s), ...(Array.isArray(a.seqs) ? { took: a.seqs } : {}), ...(got?.behind ? { behind: got.behind } : {}) };
     },
     async interrupt(a) {
       await need(a.key).interrupt();

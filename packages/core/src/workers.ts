@@ -334,10 +334,10 @@ export function createWorkers(opts: {
         return nameOf(s);
       },
       online: () => Boolean(live.get(device.id)?.hello),
-      call<T>(op: string, args: unknown, timeoutMs = 120_000): Promise<T> {
+      call<T>(op: string, args: unknown, timeoutMs = 120_000, once?: string): Promise<T> {
         const l = live.get(device.id);
         if (!l?.hello) return Promise.reject(new WorkerOfflineError(nameOf(s)));
-        const id = s.numbered ? `${home}:${++nextId}` : ++nextId;
+        const id = s.numbered ? (once ?? `${home}:${++nextId}`) : ++nextId;
         return new Promise<T>((resolve, reject) => {
           const p = { resolve: resolve as (v: unknown) => void, reject, timer: undefined as unknown as ReturnType<typeof setTimeout>, ms: timeoutMs, op, args };
           s.pending.set(id, p);

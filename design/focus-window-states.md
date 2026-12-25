@@ -163,6 +163,36 @@ never force-removed. Neither the horizon nor the
 archive after a merge closes a session with background work running (D266): the merge's archive
 says so in the task and happens when the last one ends (or at the next park).
 
+## Words sent to a task (D1155)
+
+Everyone who says something to a task (the person, the partner, an answer, a hand-off, a wake, an
+Auto's round) goes through `runner.send`, and all of it waits in one queue. The queue is the Log
+(`owed.ts`): each state below is a raw line of the task's stream, so a home that starts finds it.
+
+| State | On the Log | Next |
+|---|---|---|
+| accepted | the words, `owed: true` | delivered in the order accepted, one delivery at a time |
+| in the session | `carried: [seqs]`; `unread` when put into a running turn | as a turn: arrived |
+| read | `read` (the agent's echo) or `settled` (every turn since is over) | arrived |
+| given back | `handedBack`: its session ended, or a Stop came, before it read them | accepted again |
+| never opened | `unsent`: no session could be opened for them | accepted still; the agent surely never saw them |
+| let go | `letGo`: the sender heard the error, or the task was cancelled | nobody says them |
+
+- **Session gone** (typed, never matched by its words): it is let go of, residency `parked`, and the
+  same words wake it. Once per delivery; gone again is `cant.resume`, the words kept.
+- **Computer away:** they wait with it (D293's grace, then 等 {computer} / Waiting for {computer}).
+- **Stopping, starting, moving, asking about its folder:** they wait until that is over.
+- **Home restarts:** what is accepted and not in a session is said then. A worker or holder that
+  keeps count (D1100) is asked again under the same id and answers instead of doing it twice.
+- **May have had them:** where nobody can know, they are said again with a line that says so.
+  A `/compact` is never said again.
+- **A turn's end settles only words it could have heard.** A session says how many of its events were
+  still unread as it took the words (`behind`); a turn end among those is from before them.
+- **One line per cause.** The first failure is a line in the steps; the same cause again is on
+  record only (`again: true`). One start that fails answers everyone waiting on it.
+- **`keep: false`** is for a sender with another way (a routine opens a fresh task, a look lets the
+  result go): it hears the throw and the words are let go. The partner's own `task_send` is so by default.
+
 ## Cross-axis invariants
 
 1. Residency never changes attention, with three explicit exceptions (D52 adds the third):

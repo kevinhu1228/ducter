@@ -127,7 +127,13 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
   let pending: AcpPermission | undefined;
   let onPerm: ((p: AcpPermission) => void) | undefined;
   let busy = init.busy === true;
+  let busyHeard = false; // the computer said since the last send
   const queue: HarnessEvent[] = [];
+  let reading = 0;
+  // D1155: how far its numbered frames came, and how far they are dealt with.
+  let got = from;
+  let dealt = from;
+  let numbered = false;
   let done: { error?: string; offline?: boolean; at?: number } | undefined;
   let wake: (() => void) | undefined;
   const linkFns = new Set<(s: "away" | "back") => void>();
@@ -137,6 +143,7 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
       for (const fn of linkFns) fn(f.t);
       return;
     }
+    if (f.t !== "cdp" && f.n !== undefined) (got = f.n), (numbered = true);
     if (f.t === "perm") {
       pending = f.p;
       onPerm?.(f.p);
@@ -144,6 +151,7 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
     }
     if (f.t === "ev") {
       busy = f.busy;
+      busyHeard = true;
       if (f.sessionId) id = f.sessionId;
       queue.push(f.n === undefined ? f.ev : { ...f.ev, at: f.n });
     } else if (f.t === "end") done = { ...(f.error ? { error: f.error } : {}), ...(f.offline ? { offline: true } : {}), ...(f.n === undefined ? {} : { at: f.n }) };
@@ -181,7 +189,9 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
     onLink(fn) {
       linkFns.add(fn);
     },
-    async send(text, mode, images, files, inputId) {
+    async send(text, mode, images, files, inputId, once) {
+      const was = busy;
+      busyHeard = false;
       busy = busy || mode === "turn" || mode === undefined;
       // D1088: a skill folder the words say was brought goes first; the words then name its path there.
       text = await shipSkills(link, text);
@@ -189,7 +199,12 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
       const pics = images?.length ? await Promise.all(images.map(async (i) => ({ mediaType: i.mediaType, name: basename(i.path), data: Buffer.from(await Bun.file(i.path).arrayBuffer()).toString("base64") }))) : undefined;
       // D259: so do the files the user sent; the worker keeps them and names its own path in the text.
       const docs = files?.length ? await Promise.all(files.map(async (f) => ({ name: f.name, home: f.path, data: Buffer.from(await Bun.file(f.path).arrayBuffer()).toString("base64") }))) : undefined;
-      await call("send", { text, mode, ...(pics ? { images: pics } : {}), ...(docs ? { files: docs } : {}), ...(inputId ? { inputId } : {}) });
+      const r = await link.call<{ busy?: boolean; took?: number[]; behind?: number }>("send", { key, text, mode, ...(pics ? { images: pics } : {}), ...(docs ? { files: docs } : {}), ...(inputId ? { inputId } : {}), ...(once ? { seqs: once.seqs } : {}) }, undefined, once?.id).catch((err) => {
+        if (!busyHeard) busy = was; // refused: no turn began
+        throw err;
+      });
+      if (typeof r?.busy === "boolean") busy = r.busy;
+      return { ...(Array.isArray(r?.took) ? { took: r.took } : {}), behind: (numbered ? got - dealt : queue.length + reading) + (typeof r?.behind === "number" ? r.behind : 0) };
     },
     interrupt: () => call("interrupt", {}),
     // D521: a worker from D521 on says its session can stop one background job.
@@ -201,7 +216,13 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
     },
     async *events() {
       for (;;) {
-        while (queue.length) yield queue.shift()!;
+        while (queue.length) {
+          const ev = queue.shift()!;
+          reading = 1;
+          yield ev;
+          reading = 0;
+          dealt = ev.at ?? dealt;
+        }
         if (done) {
           off();
           if (done.at !== undefined) link.ack?.(key, done.at);

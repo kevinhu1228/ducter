@@ -58,10 +58,10 @@ export function createHomeSessions(o: { open: OpenHolders; local: HarnessPort; d
     online: () => true,
     numbered: () => true,
     onOnline: () => () => {},
-    call<T>(op: string, args: unknown, ms = 120_000): Promise<T> {
+    call<T>(op: string, args: unknown, ms = 120_000, once?: string): Promise<T> {
       // The skill folders are already here; a copy by their hash, as a worker makes.
       if (op === "skills_put") return Promise.resolve({ paths: unpackSkills(o.dataDir, (args as { items: never }).items) } as T);
-      const id = `${boot}:${++next}`;
+      const id = once ?? `${boot}:${++next}`;
       return new Promise<T>((resolve, reject) => {
         const timer = setTimeout(() => (waiting.delete(id), reject(new Error(`no answer to ${op} in ${Math.round(ms / 1000)} s`))), ms);
         waiting.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
