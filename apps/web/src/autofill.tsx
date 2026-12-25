@@ -141,7 +141,7 @@ export const opProblem = (p: OnePasswordProblem): string => t(`af.op.p.${p}`, op
 function useProblems(kind: string) {
   const [tried, setTried] = useState(false);
   const f = A.saved;
-  const home = A.savedFailed && f?.ok === false && f.code && A.savedKind === kind ? { field: ERR_FIELD[f.code], words: errWords(f.code, f.arg) } : undefined;
+  const home = A.savedFailed && !A.savedLost && f?.ok === false && f.code && A.savedKind === kind ? { field: ERR_FIELD[f.code], words: errWords(f.code, f.arg) } : undefined;
   /** The words under a field: the home's refusal, a check that fails, or (after a Save) a field still empty. */
   const at = (field: string, own: string | undefined, empty: string | false) => (home?.field === field ? home.words : own ?? (tried && empty ? t(`af.err.${empty}`) : undefined));
   /** Typing clears the home's refusal (it was about what was there). */
@@ -342,6 +342,12 @@ function DetailsForm({ details, done }: { details: DetailView[]; done: () => voi
  *  the home's English never shows in a Chinese form (Settings pass 9). A field's refusal stands under it. */
 function AfError() {
   const f = A.saved;
+  if (A.savedLost && A.savedFailed)
+    return (
+      <div class="small warn" role="alert">
+        {t("af.err.lost")}
+      </div>
+    );
   if (!f || f.ok !== false || !A.savedFailed || f.code) return null;
   return (
     <div class="small warn" role="alert">
@@ -353,6 +359,29 @@ function AfError() {
 // ---------- D1156: 从 1Password 用 / Use from 1Password ----------
 
 const OP_ACCOUNTS = "https://start.1password.com/developer-tools/infrastructure-secrets/serviceaccount/";
+
+/** D1156, experimental: what the last check found, in words, and a copy of it that is safe in public (the home
+ *  builds it: versions, counts and the kind of error). */
+function OpChecked({ v, good }: { v: OnePasswordView; good?: boolean }) {
+  const [shown, setShown] = useState(false);
+  const c = v.check;
+  if (!c || (c.ok && !good)) return null;
+  return (
+    <div class="af-op-check">
+      <div class="small" role="status">
+        {c.ok ? t("af.op.check.ok", c.version ?? "", ago(A.L, v.lookedAt ?? new Date().toISOString())) : t(`af.op.stop.${c.stopped ?? "op"}`)}
+      </div>
+      <Btn kind="text" size="sm" flush chev expanded={shown} label={t("af.op.report")} onClick={() => setShown(!shown)} />
+      {shown && (
+        <>
+          {v.opPath && <div class="small af-op-path">{t("af.op.path", v.opPath)}</div>}
+          <div class="small">{t("af.op.report.why")}</div>
+          <CopyLine text={c.report} kind="check" />
+        </>
+      )}
+    </div>
+  );
+}
 
 /** How to connect it: install `op` first when it isn't there (one line, copied; Ducter never fetches it), then
  *  a vault, a service account and its token, pasted once. Also how a new token replaces one. */
@@ -381,6 +410,7 @@ function OnePasswordForm({ v, renew, done }: { v: OnePasswordView; renew?: boole
             {t("af.op.still")}
           </div>
         )}
+        <AfError />
         <div class="row">
           <Btn kind="primary" label={t("af.op.check")} busy={waiting} onClick={() => (setBusy(true), setChecked(false), A.savedOnePassword({ do: "look" }, () => (setBusy(false), setChecked(true))))} />
           <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
@@ -400,7 +430,9 @@ function OnePasswordForm({ v, renew, done }: { v: OnePasswordView; renew?: boole
         </Step>
       </ol>
       <div class="small">{t("af.op.honest", home)}</div>
+      {v.opPath && <div class="small af-op-path">{t("af.op.path", v.opPath)}</div>}
       <AfError />
+      {err && token.trim() && !A.savedLost && <OpChecked v={v} />}
       <div class="row">
         <Btn kind="primary" label={t(waiting ? "af.op.going" : "af.op.go")} busy={waiting} onClick={go} />
         <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
@@ -413,8 +445,12 @@ function OnePasswordForm({ v, renew, done }: { v: OnePasswordView; renew?: boole
 function OnePasswordOpen({ v, done }: { v: OnePasswordView; done: () => void }) {
   const [renew, setRenew] = useState(false);
   const [sure, setSure] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [sent, setBusy] = useState(false);
+  const busy = sent && !A.savedFailed;
   if (renew) return <OnePasswordForm v={v} renew done={done} />;
+  // Another op than the one kept: run only once the person has seen where it is.
+  const moved = v.problem === "moved_op" && v.foundOp;
+  const use = moved && <Btn kind="primary" label={t("af.op.use")} about={moved} busy={busy} onClick={() => (setBusy(true), A.savedOnePassword({ do: "use", path: moved }, () => setBusy(false)))} />;
   const look = <Btn kind={v.problem === "token" ? "secondary" : "primary"} label={t(busy ? "af.op.looking" : "af.op.look")} busy={busy} onClick={() => (setBusy(true), A.savedOnePassword({ do: "look" }, () => setBusy(false)))} />;
   const fresh = <Btn kind={v.problem === "token" ? "primary" : "secondary"} label={t("af.op.renew")} onClick={() => setRenew(true)} />;
   return (
@@ -423,12 +459,15 @@ function OnePasswordOpen({ v, done }: { v: OnePasswordView; done: () => void }) 
       {!v.problem && !v.count && <div class="small">{t("af.op.empty")}</div>}
       {!v.problem && !sure && !!v.noSite && <div class="small">{t("af.op.nosite", v.noSite)}</div>}
       {!sure && <div class="small">{t("af.op.honest", opHome())}</div>}
-      {!v.problem && !sure && v.lookedAt && <div class="small">{t("af.op.looked", ago(A.L, v.lookedAt))}</div>}
+      {!sure && moved && <div class="small af-op-path">{t("af.op.found", moved)}</div>}
+      {!v.problem && !sure && !v.check && v.lookedAt && <div class="small">{t("af.op.looked", ago(A.L, v.lookedAt))}</div>}
+      <AfError />
+      {!sure && !busy && !moved && !(A.savedLost && A.savedFailed) && <OpChecked v={v} good />}
       {sure ? (
         <GConfirm ask={t("af.op.remove.ask")} keep={t("af.cancel")} go={t("af.remove.go")} about="1Password" onKeep={() => setSure(false)} onGo={() => A.savedOnePassword({ do: "remove" }, () => (say("af-op", t("said.af.op.removed")), done()))} />
       ) : (
         <div class="row">
-          {v.problem === "token" ? [fresh, look] : [look, fresh]}
+          {moved ? use : v.problem === "token" ? [fresh, look] : [look, fresh]}
           <span class="grow" />
           <Btn kind="text" label={t("af.remove")} about="1Password" onClick={() => setSure(true)} />
         </div>

@@ -138,7 +138,7 @@ func TestOnePasswordStates(t *testing.T) {
 		t.Fatalf("check again sent %#v", *sent)
 	}
 	// Each problem in words, never its code.
-	for _, p := range []string{"token", "not_installed", "old", "unreachable", "slow", "limit", "failed"} {
+	for _, p := range []string{"token", "not_installed", "old", "moved_op", "unreachable", "slow", "limit", "failed"} {
 		v := opOn
 		v.Problem = p
 		app, _, tt := opApp(t, i18n.EN, 1280, 1900, opFrame(i18n.EN, v, 1), false)
@@ -154,6 +154,74 @@ func TestOnePasswordStates(t *testing.T) {
 	_, _, tt = autofillApp(t, i18n.EN, 1500)
 	if hasText(tt, "Use from 1Password") {
 		t.Error("the group is drawn for an older home")
+	}
+}
+
+// Experimental, and said so; Check it says in words how far it got, with the
+// result to copy; another op is used only on the person's word.
+func TestOnePasswordChecked(t *testing.T) {
+	const report = "Ducter 0.1.0, linux x64\nop: 2.31.0\nresult: ok"
+	on := opOn
+	on.OpPath, on.Check = "/usr/bin/op", &protocol.OpCheck{OK: true, Version: "2.31.0", Report: report}
+	app, sent, tt := opApp(t, i18n.EN, 1280, 1900, opFrame(i18n.EN, on, 4), false)
+	if !hasText(tt, "Use from 1Password (experimental)") {
+		t.Errorf("not marked experimental: %q", tt.Texts())
+	}
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	click("1Password is connected")
+	for _, want := range []string{app.L.T("af.op.check.ok", "2.31.0", "5 min ago"), app.L.T("af.op.honest", app.opHome())} {
+		if !hasText(tt, want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if hasText(tt, report) {
+		t.Error("the result is out before it's asked for")
+	}
+	click("See the result")
+	if !hasText(tt, report) || !hasText(tt, "op in use: /usr/bin/op") || !hasText(tt, app.L.T("af.op.report.why")) {
+		t.Errorf("the result: %q", tt.Texts())
+	}
+	click("Check it")
+	if p, ok := lastSent[protocol.SavedOnePassword](*sent); !ok || p.Do != "look" {
+		t.Fatalf("Check it sent %#v", *sent)
+	}
+	// The link drops before the answer: the wait ends and says so.
+	app.Linked(client.Disconnected, nil)
+	tt.Frame()
+	if !hasText(tt, app.L.T("af.err.lost")) || hasText(tt, "Checking…") {
+		t.Errorf("a dropped check still waits: %q", tt.Texts())
+	}
+
+	moved := opOn
+	moved.Problem, moved.FoundOp = "moved_op", "/opt/op"
+	_, sent, tt = opApp(t, i18n.EN, 1280, 1900, opFrame(i18n.EN, moved, 4), false)
+	click("1Password")
+	if !hasText(tt, "op found now: /opt/op") {
+		t.Errorf("the op found isn't shown: %q", tt.Texts())
+	}
+	click("Use this one")
+	if p, ok := lastSent[protocol.SavedOnePassword](*sent); !ok || p.Do != "use" || p.Path != "/opt/op" {
+		t.Fatalf("Use this one sent %#v", *sent)
+	}
+}
+
+func TestOnePasswordConnectDropped(t *testing.T) {
+	app, _, tt := opApp(t, i18n.EN, 1280, 1900, opFrame(i18n.EN, protocol.OnePasswordView{Op: true}, 0), false)
+	_ = tt.Click("Connect 1Password")
+	app.af.opToken = "ops_fake-token-for-tests"
+	tt.Frame()
+	_ = tt.Click("Connect")
+	tt.Frame()
+	app.Linked(client.Disconnected, nil)
+	tt.Frame()
+	if hasText(tt, "Asking 1Password…") || !hasText(tt, app.L.T("af.err.lost")) {
+		t.Errorf("a connect whose link dropped still waits: %q", tt.Texts())
 	}
 }
 
@@ -182,7 +250,7 @@ func opCard(t *testing.T, lang i18n.Lang, why string, dark bool, w int) (*App, *
 }
 
 func TestSignInCardSaysWhyNotOnePassword(t *testing.T) {
-	for _, why := range []string{"token", "not_installed", "old", "unreachable", "slow", "limit", "failed", "moved", "none", "no_password", "no_code"} {
+	for _, why := range []string{"token", "not_installed", "old", "moved_op", "unreachable", "slow", "limit", "failed", "moved", "none", "no_password", "no_code"} {
 		app, sent, tt := opCard(t, i18n.EN, why, false, 1280)
 		words := app.L.T("signin.op." + why)
 		if strings.HasPrefix(words, "signin.") || !strings.Contains(strings.Join(tt.Texts(), "\n"), words) {
@@ -261,7 +329,18 @@ func TestOnePasswordShots(t *testing.T) {
 					f.Reason, f.Code = "invalid", "op_old"
 				})
 				panel("connected", opOn, 4, nil)
-				panel("connected-open", opOn, 4, open)
+				rep := "Ducter 0.1.287, linux x64, home server\nop: 2.31.0\nvaults: 1\nsign-ins: 4 with a website, 1 without\nresult: ok"
+				seen := opOn
+				seen.OpPath, seen.Check = "/usr/bin/op", &protocol.OpCheck{OK: true, Version: "2.31.0", Report: rep}
+				panel("connected-open", seen, 4, open)
+				panel("connected-result", seen, 4, func(a *App, f *protocol.ServerFrame) { open(a, f); a.af.opReport = true })
+				panel("connected-lost", seen, 4, func(a *App, f *protocol.ServerFrame) { open(a, f); a.af.lost = true })
+				bad := opOn
+				bad.Problem, bad.OpPath, bad.Check = "token", "/usr/bin/op", &protocol.OpCheck{Stopped: "vaults", Report: rep}
+				panel("stopped", bad, 4, open)
+				gone := opOn
+				gone.Problem, gone.FoundOp = "moved_op", "/opt/1password/op"
+				panel("problem-moved_op", gone, 4, open)
 				panel("many", opOn, 20, nil)
 				for _, p := range []string{"token", "not_installed", "unreachable", "slow", "limit", "failed"} {
 					v := opOn
@@ -269,7 +348,7 @@ func TestOnePasswordShots(t *testing.T) {
 					v.Op = p != "not_installed"
 					panel("problem-"+p, v, 2, open)
 				}
-				for _, why := range []string{"token", "not_installed", "old", "unreachable", "slow", "limit", "failed", "moved", "none", "no_password", "no_code"} {
+				for _, why := range []string{"token", "not_installed", "old", "moved_op", "unreachable", "slow", "limit", "failed", "moved", "none", "no_password", "no_code"} {
 					_, _, tt := opCard(t, lang, why, dark, w)
 					save(at("card-"+why), tt)
 				}

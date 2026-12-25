@@ -68,7 +68,7 @@ func (a *App) signInButtons(c *ui.Context, d *store.DecisionState, st decisionSt
 	if op != "" {
 		// D1156: it was to come from 1Password: what went wrong, and where it is mended.
 		uiText(c, keepClauses(a.L.T("signin.op."+op))).FontSize(t.SM).LineHeight(1.5).TextColor(t.Ink)
-		if op == "token" || op == "not_installed" || op == "old" || op == "failed" {
+		if op == "token" || op == "not_installed" || op == "old" || op == "moved_op" || op == "failed" {
 			if a.quietLink(c, "signin-op", a.L.T("exit.password.open"), a.L.T("exit.password.open")) {
 				a.openTab(TabAutofill)
 			}

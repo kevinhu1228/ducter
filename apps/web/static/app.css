@@ -7950,6 +7950,22 @@ button.bcard:active {
   align-self: flex-start;
   padding-inline: 0;
 }
+.af-op-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.af-op-check .lend-copy {
+  align-self: stretch;
+  align-items: flex-start;
+}
+.af-op-check .lend-copy code {
+  white-space: pre-line;
+}
+.af-op-path {
+  overflow-wrap: anywhere;
+}
 .set-row small.tone-bad {
   color: var(--failed-ink);
   font-weight: 600;

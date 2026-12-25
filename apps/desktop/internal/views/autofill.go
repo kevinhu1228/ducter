@@ -58,6 +58,9 @@ type autofillState struct {
 	opLook    *protocol.ServerFrame
 	opChecked bool
 	opMore    bool
+	opReport  bool // the last check's text, unfolded
+	// lost: the link dropped before the home answered a save.
+	lost bool
 }
 
 // missingFields is the label keys of every field that is missing, given
@@ -126,6 +129,7 @@ var afCodeField = map[string][]string{
 	"op_token":                  {"af.op.token"},
 	"op_not_installed":          {"af.op.token"},
 	"op_old":                    {"af.op.token"},
+	"op_moved_op":               {"af.op.token"},
 	"op_unreachable":            {"af.op.token"},
 	"op_slow":                   {"af.op.token"},
 	"op_limit":                  {"af.op.token"},
@@ -171,6 +175,10 @@ func (a *App) afErrAt(field, own string, val ...string) string {
 // afHomeErr is a refusal no field owns (the item is gone, the save
 // failed), in the person's words only: the home's English never shows.
 func (a *App) afHomeErr(c *ui.Context) {
+	if a.af.lost {
+		uiText(c, keepClauses(a.L.T("af.err.lost"))).FontSize(a.T.SM).FontWeight(600).LineHeight(a.leading(1.5)).TextColor(a.T.Failed.Ink).Role(ui.RoleStatus)
+		return
+	}
 	if f := a.savedFrame(); f != nil && !a.af.sentAt.IsZero() && f.Reason != "" && f.Code == "" {
 		uiText(c, a.L.T("af.err."+f.Reason)).FontSize(a.T.SM).FontWeight(600).TextColor(a.T.Failed.Ink).Role(ui.RoleStatus)
 	}
@@ -551,8 +559,18 @@ func (a *App) clearForm() {
 	s.site, s.user, s.password, s.name, s.number, s.exp = "", "", "", "", "", ""
 	s.keyEnv, s.missing, s.label, s.saidKey, s.saidWas = "", "", "", "", ""
 	s.proxyAddress, s.proxyPassword = "", ""
-	s.opToken, s.opRenew, s.opLook, s.opChecked = "", false, nil, false
+	s.opToken, s.opRenew, s.opLook, s.opChecked, s.opReport, s.lost = "", false, nil, false, false, false
 	s.details = nil
+}
+
+// savedDropped is the link going down with a save or a check unanswered:
+// no answer to it can come now, so the form ends its wait and says so.
+func (a *App) savedDropped() {
+	s := &a.af
+	f := a.savedFrame()
+	if waits := !s.sentAt.IsZero() && (f == nil || f.Reason == ""); waits || s.opLook != nil {
+		s.sentAt, s.opLook, s.lost = time.Time{}, nil, true
+	}
 }
 
 func (a *App) afEdit(kind string, x *protocol.SavedView) {

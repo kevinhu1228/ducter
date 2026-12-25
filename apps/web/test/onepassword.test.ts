@@ -10,7 +10,7 @@ import { strings, TABLES } from "../src/i18n.ts";
 import { autofillSay } from "../src/settings-home.tsx";
 
 // A Record, so a new problem or reason without words fails to compile here.
-const PROBLEMS: Record<OnePasswordProblem, true> = { not_installed: true, old: true, token: true, unreachable: true, slow: true, limit: true, failed: true };
+const PROBLEMS: Record<OnePasswordProblem, true> = { not_installed: true, old: true, moved_op: true, token: true, unreachable: true, slow: true, limit: true, failed: true };
 const WHYS: Record<OnePasswordWhy, true> = { ...PROBLEMS, moved: true, none: true, no_password: true, no_code: true };
 
 test("every problem and every reason has words, zh in full-width stops", () => {
@@ -45,6 +45,38 @@ test("the token goes in the connect frame alone; look and remove carry none", ()
     { t: "saved_onepassword", do: "look" },
     { t: "saved_onepassword", do: "remove" },
   ]);
+});
+
+test("a connect whose link drops ends its wait and says so; the answer after it is back clears that", () => {
+  const sent: unknown[] = [];
+  const conn = { send: (f: unknown) => sent.push(f) };
+  const was = { conn: A.conn, up: A.linkUp, changed: A.changed };
+  let up = true;
+  Object.assign(A, { conn, linkUp: () => up, changed: () => {} });
+  try {
+    let said = 0;
+    A.savedOnePassword({ do: "connect", token: "ops_x" }, () => said++);
+    expect(A.savedFailed).toBe(false);
+    (A as unknown as { savedDropped(): void }).savedDropped();
+    expect([A.savedFailed, A.savedLost, said]).toEqual([true, true, 0]);
+    // Nothing owed: a drop is nobody's news.
+    A.savedFailed = A.savedLost = false;
+    (A as unknown as { savedDropped(): void }).savedDropped();
+    expect(A.savedLost).toBe(false);
+    // Asked with the link down: it says so at once.
+    up = false;
+    A.savedOnePassword({ do: "look" });
+    expect([A.savedFailed, A.savedLost]).toEqual([true, true]);
+  } finally {
+    Object.assign(A, was);
+    A.savedFailed = A.savedLost = false;
+  }
+});
+
+test("it is marked experimental in both languages, and doesn't promise what a task with a shell undoes", () => {
+  expect([TABLES.zh["af.op"], TABLES.en["af.op"]]).toEqual(["从 1Password 用（实验功能）", "Use from 1Password (experimental)"]);
+  expect(TABLES.en["af.op.honest"]).toContain("a task that can run commands on that computer could get at");
+  expect(TABLES.zh["af.op.honest"]).toContain("能在这台电脑上跑命令的任务");
 });
 
 test("what stays in 1Password isn't counted as locked here", () => {

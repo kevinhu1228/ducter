@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/wey-gu/ducter/apps/desktop/internal/client"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
@@ -24,7 +25,7 @@ const opAccountsURL = "https://start.1password.com/developer-tools/infrastructur
 const opShown = 6
 
 // opNeedsHome are the problems whose words name the home.
-var opNeedsHome = map[string]bool{"not_installed": true, "old": true, "unreachable": true}
+var opNeedsHome = map[string]bool{"not_installed": true, "old": true, "moved_op": true, "unreachable": true}
 
 // opHome is the computer the password passes through, by name.
 func (a *App) opHome() string {
@@ -98,8 +99,44 @@ func (a *App) opLooking(f *protocol.ServerFrame) bool {
 }
 
 func (a *App) opLookNow(f *protocol.ServerFrame) {
-	a.af.opLook, a.af.opChecked = f, false
-	a.send(protocol.SavedOnePassword{T: "saved_onepassword", Do: "look"})
+	a.opAsk(f, protocol.SavedOnePassword{T: "saved_onepassword", Do: "look"})
+}
+
+// opAsk sends a look (or 用这个 / Use this one) and waits for its answer.
+func (a *App) opAsk(f *protocol.ServerFrame, m protocol.SavedOnePassword) {
+	a.af.opLook, a.af.opChecked, a.af.lost = f, false, false
+	a.send(m)
+	if a.Status != client.Connected {
+		a.savedDropped()
+	}
+}
+
+// opChecked is what the last check found, in words, and, unfolded, the text
+// of it that is safe in public (the home builds it).
+func (a *App) opChecked(c *ui.Context, v *protocol.OnePasswordView, good bool) {
+	k := v.Check
+	if k == nil || (k.OK && !good) {
+		return
+	}
+	t := a.T
+	say := func(text string) ui.Element {
+		return uiText(c, keepClauses(text)).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.5))
+	}
+	if k.OK {
+		say(a.L.T("af.op.check.ok", k.Version, a.agoLong(v.LookedAt))).Role(ui.RoleStatus)
+	} else {
+		say(a.L.T("af.op.stop." + firstNonEmpty(k.Stopped, "op"))).Role(ui.RoleStatus)
+	}
+	if a.quietLink(c, "op-report", a.L.T("af.op.report"), a.L.T("af.op.report")) {
+		a.af.opReport = !a.af.opReport
+	}
+	if a.af.opReport {
+		if v.OpPath != "" {
+			say(a.L.T("af.op.path", v.OpPath))
+		}
+		say(a.L.T("af.op.report.why"))
+		a.lendCopy(c, "op-report", k.Report, "check")
+	}
 }
 
 // opForm is how to connect it: op first when it isn't on the home (one line
@@ -128,6 +165,7 @@ func (a *App) opForm(c *ui.Context, f *protocol.ServerFrame, v *protocol.OnePass
 			if s.opChecked && !looking {
 				uiText(c, a.L.T("af.op.still")).FontSize(t.SM).FontWeight(600).TextColor(t.Failed.Ink).Role(ui.RoleStatus)
 			}
+			a.afHomeErr(c)
 			ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
 				if looking {
 					a.busyButton(c, a.L.T("af.op.check"), "", t.ControlSM, t.Surface)
@@ -154,9 +192,18 @@ func (a *App) opForm(c *ui.Context, f *protocol.ServerFrame, v *protocol.OnePass
 			if s.opToken != was && !s.sentAt.IsZero() && f.Reason != "" {
 				s.sentAt = time.Time{} // what was wrong was about what stood here
 			}
+			if s.opToken != was {
+				s.lost = false
+			}
 		})
 		uiText(c, keepClauses(a.L.T("af.op.honest", a.opHome()))).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.5))
+		if v.OpPath != "" {
+			uiText(c, a.L.T("af.op.path", v.OpPath)).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.5))
+		}
 		a.afHomeErr(c)
+		if !s.sentAt.IsZero() && f.Reason != "" {
+			a.opChecked(c, v, false)
+		}
 		a.afMissing(missingFields(strings.TrimSpace(s.opToken) == "", "af.op.token"))
 		ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
 			if !s.sentAt.IsZero() && f.Reason == "" {
@@ -166,8 +213,12 @@ func (a *App) opForm(c *ui.Context, f *protocol.ServerFrame, v *protocol.OnePass
 					s.missing = "af.op.token"
 				} else {
 					f.Reason, f.Code, f.OK = "", "", false // the last answer was about the last try
+					s.lost = false
 					a.send(protocol.SavedOnePassword{T: "saved_onepassword", Do: "connect", Token: tok})
 					s.sentAt, s.saidKey, s.saidWas = a.Now(), "af-op", a.L.T("said.af.op")
+					if a.Status != client.Connected {
+						a.savedDropped()
+					}
 				}
 			}
 			cancel()
@@ -195,11 +246,19 @@ func (a *App) opOpen(c *ui.Context, f *protocol.ServerFrame, v *protocol.OnePass
 			say(a.L.T("af.op.nosite", v.NoSite), t.InkMuted)
 		}
 		say(a.L.T("af.op.honest", a.opHome()), t.InkMuted)
-		if v.Problem == "" && v.LookedAt != "" {
+		moved := v.Problem == "moved_op" && v.FoundOp != ""
+		if moved {
+			say(a.L.T("af.op.found", v.FoundOp), t.InkMuted)
+		}
+		if v.Problem == "" && v.Check == nil && v.LookedAt != "" {
 			say(a.L.T("af.op.looked", a.agoLong(v.LookedAt)), t.InkMuted)
 		}
 		if s.sure {
 			return
+		}
+		a.afHomeErr(c)
+		if !looking && !moved && !s.lost {
+			a.opChecked(c, v, true)
 		}
 		ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
 			first, second := btnPrimary, btnSecondary
@@ -218,7 +277,14 @@ func (a *App) opOpen(c *ui.Context, f *protocol.ServerFrame, v *protocol.OnePass
 					s.opRenew = true
 				}
 			}
-			if v.Problem == "token" {
+			if moved {
+				// Another op than the one kept: run only once the person has seen where it is.
+				if looking {
+					a.busyButton(c, a.L.T("af.op.use"), v.FoundOp, t.ControlSM, t.Surface)
+				} else if a.buttonFor(c, a.L.T("af.op.use"), v.FoundOp, btnPrimary, t.ControlSM, t.Surface) {
+					a.opAsk(f, protocol.SavedOnePassword{T: "saved_onepassword", Do: "use", Path: v.FoundOp})
+				}
+			} else if v.Problem == "token" {
 				renew()
 				look()
 			} else {

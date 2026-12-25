@@ -4,12 +4,13 @@
 //   DUCTER_PORT=7996 DUCTER_DATA_DIR=$(mktemp -d) DEMO_OP=connected bun apps/web/demo-onepassword.ts
 // then http://127.0.0.1:7996/app#settings=autofill. A token that connects: ops_demo-demo-demo-demo-demo
 // (any other `ops_…` is refused).
-// DEMO_OP: noop | empty | connected | many | none | token | not_installed | old | unreachable | slow | limit | failed
+// DEMO_OP: noop | empty | connected | many | none | token | moved_op | not_installed | old | unreachable | slow | limit | failed
 // DEMO_CARD: also put up a sign-in card with that reason (any of OnePasswordWhy).
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Op, OpResult } from "@ducter/core/src/saved/onepassword.ts";
+import type { Op, OpResult } from "@ducter/core/src/saved/op.ts";
+import { itemJson, SAID } from "@ducter/core/test/op-said.ts";
 import type { OnePasswordWhy } from "@ducter/protocol";
 import { startCore, stubRunner } from "./demo-core.ts";
 import { noOo } from "./demo-oo.ts";
@@ -36,27 +37,28 @@ const more: [string, string, string][] = "Booking.com booking.com,Notion notion.
   const at = x.lastIndexOf(" ");
   return [x.slice(0, at), `https://${x.slice(at + 1)}`, "ada@example.com"];
 });
+const real = (rule: string) => SAID.find((x) => x.rule === rule)!.text;
 const items = state === "none" ? [] : state === "many" ? [...base, ...more] : base;
 
 const op: Op = {
-  here: () => state !== "noop" && !(broken && state === "not_installed"),
-  async run(args, o): Promise<OpResult> {
+  find: () => (state === "noop" || (broken && state === "not_installed") ? undefined : broken && state === "moved_op" ? "/opt/1password/op" : "/usr/bin/op"),
+  safe: (p) => p === op.find(),
+  async run(_path, args, o): Promise<OpResult> {
     const ok = (out: string): OpResult => ({ code: 0, out, err: "" });
-    const no = (err: string): OpResult => ({ code: 1, out: "", err: `[ERROR] ${err}` });
-    if (!op.here()) return { code: null, out: "", err: "", missing: true };
+    const no = (err: string): OpResult => ({ code: 1, out: "", err: err });
     if (args[0] === "--version") return ok(state === "old" ? "2.10.0" : "2.31.0");
     if (ready) await Bun.sleep(700); // long enough to see it wait
     if (broken) {
-      if (state === "slow") return { code: null, out: "", err: "", timedOut: true };
-      if (state === "unreachable") return no("dial tcp: lookup my.1password.com: no such host");
-      if (state === "limit") return no("Too Many Requests: You've reached the maximum number of this type of requests");
-      if (state === "failed") return no("something else");
-      if (state === "token") return no("Service Account Deleted");
+      if (state === "slow") return { code: null, out: "", err: "", stopped: "late" };
+      if (state === "unreachable") return no(real("network"));
+      if (state === "limit") return no(real("limit"));
+      if (state === "failed") return no("something it never said before");
+      if (state === "token") return no(real("account_deleted"));
     }
-    if (o.token !== TOKEN) return no("Service Account Deleted");
+    if (o.token !== TOKEN) return no(real("account_deleted"));
     if (args[0] === "vault") return ok(JSON.stringify([{ id: "v1", name: "Ducter" }]));
     if (args[1] === "list") return ok(JSON.stringify(items.map(([title, href, user], i) => ({ id: `i${i}`, title, vault: { id: "v1" }, category: "LOGIN", additional_information: user, urls: href ? [{ href, primary: true }] : [] }))));
-    return ok("not-a-real-password");
+    return ok(JSON.stringify(itemJson({ id: "v1", name: "Ducter" }, { id: String(args[2]), title: "x", user: "ada", urls: ["https://github.com"], password: "not-a-real-password" })));
   },
 };
 

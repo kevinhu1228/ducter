@@ -96,7 +96,7 @@ async function startChrome() {
 }
 
 type Chrome = Awaited<ReturnType<typeof startChrome>>;
-const problems = ["token", "not_installed", "unreachable", "slow", "limit", "failed"];
+const problems = ["token", "moved_op", "not_installed", "unreachable", "slow", "limit", "failed"];
 const whys = [...problems, "old", "moved", "none", "no_password", "no_code"];
 
 async function shot(chrome: Chrome, w: number, lang: "zh" | "en", dark: boolean, port: number, state: string) {
@@ -125,9 +125,11 @@ async function shot(chrome: Chrome, w: number, lang: "zh" | "en", dark: boolean,
     await evalJS(`[...document.querySelectorAll(".af-form .btn")].find((b) => ["连上", "Connect"].includes(b.innerText.trim())).click()`);
     await sleep(state === "form-connecting" ? 250 : 1600);
   }
-  if (["connected-open", "remove", "renew", "none"].includes(state)) await click(zh ? "已连上 1Password" : "1Password is connected");
+  if (["connected-open", "connected-result", "connected-lost", "remove", "renew", "none"].includes(state)) await click(zh ? "已连上 1Password" : "1Password is connected");
   if (problems.includes(state)) await evalJS(`[...document.querySelectorAll("button.set-row")].find((b) => b.querySelector("b")?.innerText === "1Password").click()`);
   if (state === "remove") await evalJS(`[...document.querySelectorAll(".af-form .btn")].find((b) => ["删除", "Remove"].includes(b.innerText.trim())).click()`);
+  if (state === "connected-result" || state === "token") await click(zh ? "看检查结果" : "See the result");
+  if (state === "connected-lost") await evalJS(`(() => { const W = WebSocket.prototype; W.send = function () { this.close(); }; [...document.querySelectorAll(".af-form .btn")].find((b) => ["检查一下", "Check it"].includes(b.innerText.trim())).click(); })()`);
   if (state === "renew") await click(zh ? "换一个令牌" : "Use a new token");
   if (state === "item") await click("GitHub");
   await sleep(300);
@@ -140,11 +142,11 @@ async function shot(chrome: Chrome, w: number, lang: "zh" | "en", dark: boolean,
   if (wide || small !== "[]") console.log(`[${state} ${w} ${lang}]`, wide ? "WIDER THAN THE SCREEN" : "", small);
 }
 
-const states = (process.env.STATES ?? ["empty", "noop", "form", "form-connecting", "form-refused", "form-old", "connected", "connected-open", "remove", "renew", "none", "many", "item", ...problems, ...whys.map((x) => `card-${x}`)].join(",")).split(",");
+const states = (process.env.STATES ?? ["empty", "noop", "form", "form-connecting", "form-refused", "form-old", "connected", "connected-open", "connected-result", "connected-lost", "remove", "renew", "none", "many", "item", ...problems, ...whys.map((x) => `card-${x}`)].join(",")).split(",");
 const widths = (process.env.WIDTHS ?? "390,1400").split(",").map(Number);
 const langs = (process.env.LANGS ?? "zh,en").split(",") as ("zh" | "en")[];
 const modes = (process.env.MODES ?? "light,dark").split(",");
-const home = (s: string) => (s.startsWith("card-") ? "connected" : s === "form-old" ? "old" : s.startsWith("form") ? "empty" : ["connected-open", "remove", "renew", "item"].includes(s) ? "connected" : s);
+const home = (s: string) => (s.startsWith("card-") ? "connected" : s === "form-old" ? "old" : s.startsWith("form") ? "empty" : ["connected-open", "connected-result", "connected-lost", "remove", "renew", "item"].includes(s) ? "connected" : s);
 const chrome = await startChrome();
 try {
   for (const state of states)
