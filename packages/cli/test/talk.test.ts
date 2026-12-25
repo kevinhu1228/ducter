@@ -239,6 +239,11 @@ describe("lines", () => {
     expect(taskLine(ev({ role: "system", text: "turn completed", usage: {} }), en)).toBeNull();
     expect(taskLine(ev({ role: "tool", tool: { name: "Edit", input: { file_path: "/r/a.ts" }, ok: true } }), en)).toBe("· Edit  /r/a.ts");
     expect(taskLine(ev({ taskId: "t", attention: "needs_you", residency: "hot" }, "task_state"), en)).toBe("— needs you");
+    for (const reason of ["replaces:Next_1-a", "opened again as Next_1-a"]) {
+      const state = ev({ taskId: "t", attention: "superseded", residency: "archived", reason }, "task_state");
+      expect(taskLine(state, zh)).toBe("— 换到别处接着做了: 已重开为「Next_1-a」");
+      expect(taskLine(state, en)).toBe("— superseded: opened again as Next_1-a");
+    }
     expect(channelLine({ ...ev({ text: "hi" }, "ai_msg"), origin: "peer", stream: "channel" }, "D", en, () => undefined)).toBeNull();
     expect(channelLine(ev({ title: "周报每周五下午发" }, "memory_noted"), "D", zh, () => undefined)).toBe("  记下了「周报每周五下午发」");
     expect(channelLine(ev({ title: "Weekly report every Friday", waiting: "k-1" }, "memory_noted"), "D", en, () => undefined)).toBeNull();

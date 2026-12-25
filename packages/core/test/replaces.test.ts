@@ -29,7 +29,7 @@ test("a failed task opened again is set aside and leaves On hand; Remove's undo 
   s.tasks.setState("old1", "failed", "archived", "couldn't start");
   openTask(s.log, "new1", "Book a hotel in Kyoto"); // no title likeness needed: the id decides
   expect(replaceTask({ tasks: s.tasks, away: s.away }, "new1", "old1")).toEqual({ retired: true });
-  expect(s.tasks.get("old1")?.attention).toBe("superseded");
+  expect(s.tasks.get("old1")).toMatchObject({ attention: "superseded", residency: "archived", reason: "replaces:new1" });
   expect(s.away.isTask("old1")).toBe(true);
   s.away.put({ taskIds: ["old1"], back: true });
   expect(s.away.isTask("old1")).toBe(false);

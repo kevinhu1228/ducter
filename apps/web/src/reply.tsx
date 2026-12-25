@@ -21,6 +21,7 @@ import type { Entry } from "./store.ts";
 import { Menu as DMenu, MenuItem } from "./menu.tsx";
 import { Btn } from "./controls.tsx";
 import { readingNow, SpeakerGlyph, toggleRead } from "./voice.tsx";
+import { replacesReason } from "./where.ts";
 import { armedAfter, begin, inSidewaysScroll, markLeft, MOVES_ALONE, offset, progress, startsAt, travel, type Dir } from "./swipe.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -63,7 +64,7 @@ export function Imprint({ from, quote, pics, part, seq, onTap, still, card }: { 
         <span class="card-title" dir="auto">{clipQuote(card.title, 60).text}</span>
         <span class={`card-state s-${card.state}`}>{stateWord(card.state)}</span>
       </span>
-      {card.line && <span class="q" dir="auto">{clipQuote(card.line, SHOWN).text}</span>}
+      {card.line && <span class="q" dir="auto">{clipQuote(replacesReason(card.line) ?? card.line, SHOWN).text}</span>}
     </>
   ) : (
     <>

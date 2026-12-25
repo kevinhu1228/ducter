@@ -11,6 +11,40 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 )
 
+func TestReplacesReason(t *testing.T) {
+	cases := []struct {
+		lang i18n.Lang
+		wrap func(string) string
+	}{
+		{i18n.ZH, func(name string) string { return "已重开为「" + name + "」" }},
+		{i18n.EN, func(name string) string { return "opened again as " + name }},
+	}
+	for _, tc := range cases {
+		app := &App{L: i18n.New(tc.lang), S: store.New()}
+		const id = "Next_1-a"
+		for _, reason := range []string{"replaces:" + id, "opened again as " + id} {
+			old := &store.Task{ID: "old", State: &protocol.TaskState{Attention: protocol.Superseded, Reason: reason}}
+			if got := app.waitReason(old); got != tc.wrap(id) {
+				t.Errorf("%s %q without title: %q", tc.lang, reason, got)
+			}
+			app.S.Tasks[id] = &store.Task{ID: id, Open: &protocol.TaskOpen{Title: "  Weekly brief  "}}
+			if got := app.subjectLine(reason); got != tc.wrap("Weekly brief") {
+				t.Errorf("%s %q with title: %q", tc.lang, reason, got)
+			}
+			app.S.Tasks[id].Open.Title = "  "
+			if got := app.replacesReason(reason); got != tc.wrap(id) {
+				t.Errorf("%s %q with blank title: %q", tc.lang, reason, got)
+			}
+			delete(app.S.Tasks, id)
+		}
+		for _, reason := range []string{"", "device:asleep:Mac", "replaces:", "replaces:a b", "replaces:a\n# x", "opened again as ", "opened again as a\n# x"} {
+			if got := app.replacesReason(reason); got != "" {
+				t.Errorf("%s %q unexpectedly formatted as %q", tc.lang, reason, got)
+			}
+		}
+	}
+}
+
 // D157: the author's setup. hel is the home (a server that never sleeps,
 // Codex, Ducter's own browser); the MacBook does tasks for it (Claude Code
 // and Codex, the user's Chrome, sleeps when its lid closes).
