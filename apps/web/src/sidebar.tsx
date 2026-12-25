@@ -16,7 +16,7 @@ import { ago, clock } from "./format.ts";
 import { attention, finished, title, type Task } from "./store.ts";
 import { shortTitle } from "./transcript.tsx";
 import { K, KeepMark, keepBeatWords, openKeep, prefetchKeep, runOf, runWords } from "./keep.tsx";
-import { COMPUTERS, doorItems, L, lensGroups, lensName, lensOf, mendingOf, ongoingCount, onTheWay, OTHER, projectStart, prTrouble, readLens, setLens, storyOf, waitNext, waitsForYou, wayCount, wayWords } from "./onhand.tsx";
+import { autosLink, COMPUTERS, doorItems, L, lensGroups, lensName, lensOf, mendingOf, onTheWay, OTHER, projectStart, prTrouble, readLens, setLens, storyOf, waitNext, waitsForYou, wayCount, wayWords } from "./onhand.tsx";
 import { useDwell } from "./alive.tsx";
 import { SPLIT_FROM } from "./beside.ts";
 import { prRowOf } from "./onhand-pr.tsx";
@@ -1027,7 +1027,7 @@ export function Sidebar({ beside, focus }: { beside?: boolean; /** D1092: in 专
         <span class="sb-fade" aria-hidden="true" />
       </div>
       <div class="sb-foot">
-        {ongoingCount() > 0 && <Btn kind="text" size="sm" chev label={t("og.link", ongoingCount())} onClick={() => openPast("", "ongoing")} />}
+        <Btn kind="text" size="sm" chev label={autosLink()} onClick={() => openPast("", "ongoing")} />
         <Btn kind="text" size="sm" chev label={t("past.link")} onClick={() => openPast("")} />
         <Btn kind="text" size="sm" chev label={t("did.link")} onClick={() => openDid()} />
       </div>
