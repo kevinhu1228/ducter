@@ -438,7 +438,7 @@ test("D1142: a repo sent to a computer without a copy: the one it already has is
   const asked = fakeRunner(no.core);
   const c2 = await client(no.core);
   c2.send({ t: "task_new", words: "修一下登录页", place: { kind: "repo", device: "local", repoPath: "~/x", clone: "https://github.com/acme/api" }, clientId: "no" });
-  expect(await c2.until<any>((f) => f.t === "task_new_result")).toMatchObject({ ok: false, reason: "failed", message: "home-server 上的 Git 读不到 api 的代码。先在那台电脑上登录 GitHub，再试一次。" });
+  expect(await c2.until<any>((f) => f.t === "task_new_result")).toMatchObject({ ok: false, reason: "failed", message: "home-server 上的 Git 读不到 api 的代码。先登录 GitHub：打开「你的设备」里的 home-server，点「GitHub 登录」，再试一次。" });
   expect(asked.opened).toHaveLength(0);
   const kept = boot({ update: { homeName: "home-server" }, homeClones: async () => ({ clones: [{ path: "/root/code/api", name: "api", remote: "github.com/acme/api" }], canRead: true }) as any });
   const got = fakeRunner(kept.core);

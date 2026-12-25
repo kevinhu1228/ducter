@@ -32,6 +32,7 @@ export interface TalkEntry {
 
 /** Every id either client's Find a setting index has, and how it can be changed by talk. */
 export const SETTING_TALK: Record<string, TalkEntry> = {
+  ghsign: { how: "settings", why: "sign_in" }, // D1145: GitHub on a computer
   // 伙伴 / Partner
   name: { how: "verb", verb: "partner (do=rename)" },
   thinks: { how: "verb", verb: "brain_switch" },

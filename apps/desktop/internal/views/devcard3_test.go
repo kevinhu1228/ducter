@@ -216,7 +216,7 @@ func TestCharacterSheet(t *testing.T) {
 		// Turning on an ability is one tap: Use the computer off is one tap too (nothing at stake).
 		app = sheetApp(t, lang, "awake")
 		// D538: 关于这台 sits above the connections' fold: a window tall enough to reach its foot.
-		tt = sheetTester(app, 1280, 940, true)
+		tt = sheetTester(app, 1280, 1100, true) // D1145: and the GitHub row
 		var sent []any
 		app.Send = func(f any) error { sent = append(sent, f); return nil }
 		click(tt, spoken(L, L.T("chip.computer"), L.T("chip.state.on")))

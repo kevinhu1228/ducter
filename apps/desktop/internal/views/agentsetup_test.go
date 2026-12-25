@@ -68,6 +68,9 @@ func withoutLooks(sent []any) []any {
 		if r, ok := f.(protocol.AgentSetupReq); ok && r.Action == "look" {
 			continue
 		}
+		if r, ok := f.(protocol.GitLogin); ok && r.Action == "status" { // D1145: the card's GitHub row asks where it stands
+			continue
+		}
 		out = append(out, f)
 	}
 	return out
