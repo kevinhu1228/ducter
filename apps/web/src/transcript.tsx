@@ -231,6 +231,8 @@ export function saidAt(task: Task): string | undefined {
 /** Whether a turn is under way now: something since its last turn ended (D271). */
 export const taskInTurn = (task: Task): boolean => working(task) && memo(task).inTurn;
 
+const sameWords = (a: string, b: string) => a.trim().replace(/[\s。.]+$/, "") === b.trim().replace(/[\s。.]+$/, "");
+
 /** The brief, or what the partner passed on: a quiet card under who said it, three lines until
  *  opened; a hidden key said so; its pictures small under the words. */
 function PromptCard({ task, b, label }: { task: Task; b: Block & { text: string; media?: MediaRef[] }; label: string }) {
@@ -1328,7 +1330,8 @@ class TurnView extends Component<{ task: Task; turn: Turn; queued: boolean; live
         {ag?.first && <AgainLine id={ag.id} n={ag.n} at={clockOf(ag.at)} />}
         {/* D677: what Ducter told it, one line in the person's words; what it read opens under it. */}
         {(p?.k === "wake" || p?.k === "told") && <RelayLine line={promptLine(p, A.nameOf(task.card?.persona))} at={seqClock(task, p.seq)} raw={p.text || undefined} persona={task.card?.persona} figure={p.k === "told"} />}
-        {p?.k === "brief" && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : p.by === "agent" ? t("agent.asked", harnessName(harnessOf(task))) : t("task.asked", A.nameOf(task.card?.persona))} />}
+        {/* D1154: a brief that is only the title says nothing the head or the tab over it hasn't. */}
+        {p?.k === "brief" && (!sameWords(p.text, title(task)) || !!p.media?.length) && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : p.by === "agent" ? t("agent.asked", harnessName(harnessOf(task))) : t("task.asked", A.nameOf(task.card?.persona))} />}
         {p?.k === "brief" && <RecalledLine task={task} />}
         {p?.k === "partner" && <PartnerRelay task={task} b={p} at={seqClock(task, p.seq)} />}
         {p?.k === "you" && <YouBubble task={task} b={p} />}

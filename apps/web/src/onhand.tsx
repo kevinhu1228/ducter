@@ -19,9 +19,9 @@ import { A } from "./app.ts";
 import { isGoing } from "./going.tsx";
 import { FoundPast, foundPast } from "./find-past.tsx";
 import type { TableLang } from "./i18n.ts";
-import { Btn, Chev, Facts, Field, IconBtn, MoreButton, PlusMark, TaskLink } from "./controls.tsx";
+import { Btn, ChipButton, Chev, Facts, Field, IconBtn, MoreButton, PlusMark, TaskLink } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
-import { currentParts, SB, sidebarOn, sidebarOrder, SidebarTree, TaskRows } from "./sidebar.tsx";
+import { SB, sidebarStands, sidebarView, TodoSheet } from "./sidebar.tsx";
 import { RowBody, RowMark, TaskMark } from "./row.tsx";
 import { partnerHere, rowSays, rowTip, signOf, usualProject } from "./row-says.ts";
 import { carrierOf, roundIds, SB_WAY_MAX, wayOrder } from "./sidebar-model.ts";
@@ -50,9 +50,7 @@ import { ensureSteps, Outcome, PeekPicture, peekSaid, peekTask, saidOf, StuckAct
 import { healthLine, reviewLine } from "./past.tsx";
 import { hasPR, PrLine, prFacts, prPhaseWords, prRowOf, prWords } from "./onhand-pr.tsx";
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
-import { FocusEmpty, focusOffered, listOffered, setLook } from "./focus.tsx";
-import { looksOf, stepLook, type BoardLook } from "./focus-model.ts";
-import { roundsAsOne, ListBoard, BoardViews, FilterControl, FilterLine, LIST_FROM, SortControl, ViewsControl, filterCount, listRows, needsYou, readMode, taskMatches, truthState, writeMode } from "./onhand-list.tsx";
+import { Arrange, arrangeShown, BulkBar, FilterControl, FilterLine, filterCount, LIST_FROM, ListBoard, listRows, readBy, readCompact, roundsAsOne, setCompact, SortControl, taskMatches, truthState, ViewsControl, type By, type ListSection } from "./onhand-list.tsx";
 import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
 import { IS_APPLE } from "./keys-label.ts";
 
@@ -554,6 +552,12 @@ export function soon(iso: string, now = Date.now()): string {
   return day(A.L, iso, now) === day(A.L, new Date(now).toISOString(), now) ? clock(iso) : when(A.L, iso, now);
 }
 
+/** When a wait comes back, always said as a return: "back at 21:31", "back tomorrow 8:11" (21:31 回来,
+ *  明天 8:11 回来); a bare clock time beside the others read as when it last moved (D1154). */
+export function backAt(iso: string, now = Date.now()): string {
+  return t(day(A.L, iso, now) === day(A.L, new Date(now).toISOString(), now) ? "onhand.wait.next" : "onhand.wait.day", soon(iso, now));
+}
+
 /** When a wait looks again (or goes on), in words, and how far along that interval it is (the
  *  small ring); "" when it doesn't look on its own. The waiter's own times, never a model. */
 export function waitNext(w: ReturnType<typeof A.S.waiterFor>, now = Date.now()): { text: string; frac: number } {
@@ -567,12 +571,12 @@ export function waitNext(w: ReturnType<typeof A.S.waiterFor>, now = Date.now()):
     if (!Number.isFinite(next) || next <= now) return { text: "", frac: 0 };
     const last = Date.parse(w.lastLookAt ?? w.armedAt ?? "");
     const frac = Number.isFinite(last) && next > last ? (now - last) / (next - last) : 0;
-    return { text: t("onhand.wait.next", soon(w.nextLookAt!, now)), frac };
+    return { text: backAt(w.nextLookAt!, now), frac };
   }
   const at = Date.parse(w.at ?? "");
   if (Number.isFinite(at) && at > now) {
     const from = Date.parse(w.armedAt ?? "");
-    return { text: t("onhand.wait.at", soon(w.at!, now)), frac: Number.isFinite(from) && at > from ? (now - from) / (at - from) : 0 };
+    return { text: backAt(w.at!, now), frac: Number.isFinite(from) && at > from ? (now - from) / (at - from) : 0 };
   }
   return { text: "", frac: 0 };
 }
@@ -787,6 +791,32 @@ export function currentLens(groups: LensGroup[]): string {
   const k = readLens();
   return k && lensOn(groups) && groups.some((g) => g.key === k) ? k : "";
 }
+/** What All tasks is narrowed to, in words: a group's name, or a project's ("" the whole of it). */
+export function narrowedTo(): string {
+  const g = L.group ? A.S.onHand?.groups?.find((x) => x.id === L.group) : undefined;
+  if (g) return g.name;
+  const k = currentLens(lensGroups());
+  return k ? lensName(k) : "";
+}
+/** Back to the whole of All tasks; whether it was narrowed. */
+export function wholeTasks(): boolean {
+  if (!narrowedTo()) return false;
+  L.group = "";
+  setLens("");
+  return true;
+}
+A.wholeTasks = wholeTasks;
+/** 全部任务 / All tasks, whole, from anywhere (the sidebar's first row). */
+export function goAllTasks() {
+  if (K.open) K.open = "";
+  wholeTasks();
+  A.go({ name: "onhand", ...(A.route.name !== "conv" && A.route.full ? { full: true } : {}) });
+}
+/** How many tasks are open: each waits for the person or is on its way; an Auto's rounds aside. */
+export function atHandCount(): number {
+  const rounds = roundIds(A.S.onHand?.keeps ?? []);
+  return A.S.board().lanes.slice(0, 4).flat().filter((x) => waitsForYou(x) || (!rounds.has(x.id) && onTheWay(x))).length;
+}
 /** The lanes narrowed to the lens, before 来自 / From: the count says "1 of 9" against this. */
 export const lensLanesAll = (lens: string): Task[][] => {
   // D966: a group's head in the sidebar narrows the board to its tasks, as a project's does.
@@ -797,9 +827,9 @@ export const lensLanesAll = (lens: string): Task[][] => {
     .lanes.slice(0, 4)
     .map((l) => l.filter((x) => (inG ? inG.has(x.id) : !lens || lensOf(x) === lens)));
 };
-/** The lanes narrowed to the lens and the 来自 / From filter (a source is a filter, never a lens). */
+/** The lanes narrowed to the lens and the one filter (来自 / From, a dimension of it). */
 export const lensLanes = (lens: string): Task[][] =>
-  lensLanesAll(lens).map((l) => l.filter((x) => !L.source || `src:${x.card?.source?.source ?? ""}` === L.source));
+  lensLanesAll(lens).map((l) => l.filter((x) => (!L.source || `src:${x.card?.source?.source ?? ""}` === L.source) && taskMatches(x, L.tfilter)));
 /** Only all, and the two no-project lenses, hold what belongs to no task: the partner's own asks,
  *  task-less waits, calls. */
 export const looseIn = (lens: string) => !lens || lens === OTHER;
@@ -811,243 +841,6 @@ export function truthInLens(items: TruthItem[], lens: string): TruthItem[] {
   if (lens === COMPUTERS) return items.filter((i) => !i.projectKey && i.projectGroup === "computer");
   if (lens === OTHER) return items.filter((i) => !i.projectKey && i.projectGroup !== "computer");
   return items.filter((i) => i.projectKey === lens);
-}
-
-/** D654: a project name is one line, cut in the middle when too long (the start and the end
- *  stay), the whole in the tooltip and the ⋯ menu's head. Measured, never a guess at a width. */
-function MidName({ text, class: cls }: { text: string; class?: string }) {
-  const ref = useRef<HTMLElement>(null);
-  const [shown, setShown] = useState(text);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const fit = () => {
-      const width = el.clientWidth;
-      if (!width) return;
-      const cs = getComputedStyle(el);
-      const ctx = document.createElement("canvas").getContext("2d");
-      if (!ctx) return;
-      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      if (ctx.measureText(text).width <= width) {
-        setShown(text);
-        return;
-      }
-      const ell = "…";
-      // A hyphenated name keeps its first and last part: nowledge-…-website.
-      const parts = text.split("-");
-      if (parts.length > 2) {
-        // nowledge-labs-website keeps its first and last part; the column has the room for it.
-        setShown(`${parts[0]}-${ell}-${parts[parts.length - 1]}`);
-        return;
-      }
-      let lo = 0;
-      let hi = Math.max(0, text.length - 1);
-      let best = 0;
-      while (lo <= hi) {
-        const n = (lo + hi) >> 1;
-        const left = Math.ceil(n / 2);
-        const right = Math.floor(n / 2);
-        const s = text.slice(0, left) + ell + (right ? text.slice(text.length - right) : "");
-        if (ctx.measureText(s).width <= width) {
-          best = n;
-          lo = n + 1;
-        } else hi = n - 1;
-      }
-      const left = Math.ceil(best / 2);
-      const right = Math.floor(best / 2);
-      setShown(best > 2 ? text.slice(0, left) + ell + (right ? text.slice(text.length - right) : "") : text.slice(0, 1) + ell);
-    };
-    fit();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : undefined;
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, [text]);
-  return (
-    <b ref={ref} class={cls} title={text}>
-      {shown}
-    </b>
-  );
-}
-
-/** D702: a project row names one computer, then +N; the full list is in the row's
- *  tooltip and spoken name. Two names side by side read as one name. */
-function WhereLine({ where }: { where: string[] }) {
-  if (!where.length) return null;
-  return (
-    <span class="where" aria-hidden="true">
-      <i>{where[0]}</i>
-      {where.length > 1 && <i class="more">+{where.length - 1}</i>}
-    </span>
-  );
-}
-
-function LensEntry({ k, name, tasks, total, filterOn, on, tab, brand, where, hidden, pinned, renamed, aliases, place }: { k: string; name: string; tasks: Task[]; total?: number; filterOn?: boolean; on: boolean; tab?: boolean; brand?: string; where?: string[]; hidden?: boolean; pinned?: boolean; renamed?: boolean; aliases?: string[]; place?: Place }) {
-  const [open, setOpen] = useState(false);
-  const [merging, setMerging] = useState(false);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const statuses = tasks.map((x) => statusOf(x.id, attention(x), x.card?.updatedAt));
-  // D467 round 3: the face only where something there needs you (a question, a stopped wait, a
-  // task that didn't work out); otherwise the name and the count (D69: art must mean something).
-  // D471: no line counts (a sum of branches says nothing about a project) and no faces (six flags
-  // in a column say nothing either): the count, in the needs-you ink where something there needs you.
-  const needsHere = tasks.some((x) => attention(x) === "needs_you" || attention(x) === "failed" || stoppedWait(x));
-  const counts = foldCounts(statuses);
-  const project = k !== "" && k !== OTHER && k !== COMPUTERS;
-  const change = (c: ProjectChange) => A.send({ t: "project_change", change: c });
-  const saveName = () => {
-    if (renaming !== null && k) change({ act: "rename", key: k, name: renaming.trim() });
-    setRenaming(null);
-  };
-  const row = (
-    <button
-      class={`lens-row${on ? " on" : ""}${needsHere ? " needs" : ""}${k === OTHER || k === COMPUTERS ? " other" : ""}${project ? " has-menu" : ""}${k && A.arrived && [name, k].some((x) => x.toLowerCase() === A.arrived!.name.toLowerCase()) ? " arrived" : ""}`}
-      aria-pressed={on}
-      aria-label={spoken(A.L, name, ...(where?.length ? [t("onhand.where", where.join(t("onhand.where.and")))] : []), counts)}
-      title={counts || undefined}
-      draggable={!tab && project}
-      onDragStart={(e: DragEvent) => {
-        if (!project) return;
-        dragging = k;
-        e.dataTransfer?.setData("text/plain", k);
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-      }}
-      onDragOver={(e: DragEvent) => {
-        if (!project || !dragging || dragging === k) return;
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      }}
-      onDrop={(e: DragEvent) => {
-        if (!project || !dragging || dragging === k) return;
-        e.preventDefault();
-        reorderProjects(dragging, k);
-        dragging = "";
-      }}
-      onClick={() => setLens(k)}
-    >
-      <span class="nm">
-        {/* The mark sits on the name's line, never above it (.nm stacks the name over its stat). */}
-        <span class="nm-line">
-          {brand && <BrandMark name={brand} size={14} />}
-          {/* D654: middle ellipsis is for project names only. The fixed words (All,
-              不在项目里 / Not in a project, 电脑上的事 / On your computers) never truncate
-              mid-word: they wrap. */}
-          {project && !tab ? <MidName text={name} class="proj-name" /> : <b class="proj-name fixed">{name}</b>}
-        </span>
-        {/* D455: where it lives, each computer its own word (D291), in up to two lines. */}
-        {!tab && where && where.length > 0 && <WhereLine where={where} />}
-      </span>
-      {!tab && (
-        <span class={`n${needsHere ? " needs" : ""}`}>
-          {filterOn ? (k === "" ? `${tasks.length} / ${total ?? tasks.length}` : `${tasks.length}`) : tasks.length || ""}
-        </span>
-      )}
-    </button>
-  );
-  // D677: the active project's tab carries its ＋ (a phone's row of names has no room for one each).
-  if (tab && project && on)
-    return (
-      <span class="lens-tab-plus">
-        {row}
-        <ProjectPlus g={{ name, place, tasks }} tab />
-      </span>
-    );
-  if (tab || !project) return row;
-  return (
-    <div class="lens-item">
-      {renaming !== null ? (
-        <div class="lens-rename">
-          <Field value={renaming} label={t("onhand.project.rename")} placeholder={t("onhand.project.rename.ph")} autoFocus onInput={setRenaming} onKeyDown={(e) => (e.key === "Enter" ? saveName() : e.key === "Escape" ? setRenaming(null) : undefined)} />
-        </div>
-      ) : (
-        row
-      )}
-      {/* D677: the count at rest; under the pointer or the focus (always on touch), ＋ and ⋯. */}
-      <span class="lens-more">
-        <ProjectPlus g={{ name, place, tasks }} />
-        <MoreButton label={t("onhand.project.menu", name)} open={open} onClick={() => (setOpen(!open), setMerging(false))} />
-      </span>
-      {open && (
-        <Menu class="lens-menu" label={t("onhand.project.menu", name)} onClose={() => setOpen(false)}>
-          {merging ? (
-            <>
-              <MenuItem class="dmenu-head" onClick={() => {}}>{t("onhand.project.merge.title", name)}</MenuItem>
-              {lensGroups()
-                .filter((g) => g.key !== k && g.key !== OTHER && g.key !== COMPUTERS)
-                .map((g) => (
-                  <MenuItem key={g.key} onClick={() => (change({ act: "merge", key: k, into: g.key }), setMerging(false), setOpen(false))}>
-                    {g.name}
-                  </MenuItem>
-                ))}
-              <MenuSep />
-              <MenuItem onClick={() => setMerging(false)}>{t("onhand.project.back")}</MenuItem>
-            </>
-          ) : (
-            <>
-              <MenuHead>{name}</MenuHead>
-              <MenuItem onClick={() => (setOpen(false), setRenaming(name))}>{t("onhand.project.rename")}</MenuItem>
-              {renamed && <MenuItem onClick={() => (change({ act: "rename", key: k, name: "" }), setOpen(false))}>{t("onhand.project.rename.undo")}</MenuItem>}
-              <MenuItem onClick={() => setMerging(true)}>{t("onhand.project.merge")}</MenuItem>
-              {aliases && aliases.length > 0 && <MenuItem onClick={() => (change({ act: "unmerge", key: k }), setOpen(false))}>{t("onhand.project.unmerge")}</MenuItem>}
-              <MenuSep />
-              <MenuItem onClick={() => (change({ act: "pin", key: k, pinned: !pinned }), setOpen(false))}>{pinned ? t("onhand.project.unpin") : t("onhand.project.pin")}</MenuItem>
-              <MenuItem onClick={() => (change({ act: "hide", key: k, hidden: !hidden }), setOpen(false))}>{hidden ? t("onhand.project.show") : t("onhand.project.hide")}</MenuItem>
-            </>
-          )}
-        </Menu>
-      )}
-    </div>
-  );
-}
-
-/** A drag on a project row keeps the person's order (on the home, so every device sees it). */
-let dragging = "";
-function reorderProjects(from: string, to: string) {
-  const keys = lensGroups()
-    .filter((g) => g.key !== OTHER && g.key !== COMPUTERS)
-    .map((g) => g.key);
-  const a = keys.indexOf(from);
-  const b = keys.indexOf(to);
-  if (a < 0 || b < 0 || a === b) return;
-  keys.splice(a, 1);
-  keys.splice(b, 0, from);
-  A.send({ t: "project_change", change: { act: "order", keys } });
-}
-
-/** The lens beside the board (wide): All, each project, Other; then Add a folder. */
-export function LensColumn() {
-  const groups = lensGroups();
-  if (!lensOn(groups)) return null;
-  const lens = currentLens(groups);
-  const all = A.S.board().lanes.slice(0, 4).flat();
-  const filterOn = filterCount(L.tfilter, L.source, L.mode === "list") > 0;
-  const now = Date.now();
-  // D702: the rail says the same number as the list, or 1 / 9; never its unfiltered total
-  // beside a filtered list, and never a project's full count beside zero rows.
-  const visible = (tasks: Task[]) =>
-    filterOn ? tasks.filter((x) => taskMatches(x, L.mode === "list" ? L.tfilter : {}, now) && (!L.source || `src:${x.card?.source?.source ?? ""}` === L.source)) : tasks;
-  return (
-    <nav class="lens-col" aria-label={t("onhand.lens")}>
-      <LensEntry k="" name={t("onhand.lens.all")} tasks={visible(all)} total={all.length} filterOn={filterOn} on={!lens} />
-      <span class="gap" />
-      {groups.map((g) => (
-        <LensEntry key={g.key} k={g.key} name={g.name} tasks={visible(g.tasks)} total={g.tasks.length} filterOn={filterOn} on={lens === g.key} where={g.where} hidden={g.hidden} pinned={g.pinned} renamed={pinnedOf(g.key)?.renamed} aliases={g.aliases} place={g.place} />
-      ))}
-      {/* D662 (private research, 2026-11-27 §3.5): the saved views, under the projects. */}
-      <BoardViews tasks={all} />
-      {/* D455: a folder on any computer of the home, looked through by that computer. */}
-      {A.ntBrowsable().length > 0 && (
-        <button class="lens-add" type="button" title={t("addfolder.about")} onClick={() => A.openAddFolder()}>
-          ＋ {t("onhand.addfolder")}
-        </button>
-      )}
-      {/* D702: the places at the rail's foot, not three floating links under the list. */}
-      <div class="rail-foot">
-        {ongoingCount() > 0 && <Btn kind="text" size="sm" class="rail-foot-link" label={t("og.link", ongoingCount())} onClick={() => openPast("", "ongoing")} />}
-        <Btn kind="text" size="sm" class="rail-foot-link" label={t("past.link")} onClick={() => openPast("")} />
-        <Btn kind="text" size="sm" class="rail-foot-link" label={t("did.link")} onClick={() => openDid()} />
-      </div>
-    </nav>
-  );
 }
 
 /**
@@ -1064,99 +857,6 @@ export function projectStart(g: Pick<LensGroup, "place" | "tasks">): { place?: P
     p?.kind === "repo" ? { kind: "repo", device: p.device, repoPath: p.repoPath } : p?.kind === "folder" ? { kind: "folder", device: p.device, path: p.path } : undefined;
   const harness = latest ? harnessOf(latest) : undefined;
   return { ...(place ? { place } : {}), ...(harness ? { harness } : {}) };
-}
-
-/** D677: ＋ on a project row (and its tab): a new task there, its words focused, ⌘⏎ starts it. */
-function ProjectPlus({ g, tab }: { g: Pick<LensGroup, "name" | "place" | "tasks">; tab?: boolean }) {
-  const go = () => {
-    const s = projectStart(g);
-    A.openNewTask(s.place, s.harness);
-  };
-  return (
-    <IconBtn cls={`lens-plus${tab ? " tab" : ""}`} label={t("onhand.project.new", g.name)} tip={`${t("onhand.project.new", g.name)} (⌘N)`} onClick={go}>
-      <PlusMark />
-    </IconBtn>
-  );
-}
-
-/** The lens where there is no room for the column: one row of names that never wraps. What does
- *  not fit goes into the one 更多 / More menu (D654, private research, 2026-11-27 §3.2). */
-export function LensTabs({ inBoard }: { inBoard?: boolean }) {
-  const [more, setMore] = useState(false);
-  const [avail, setAvail] = useState(0);
-  const nav = useRef<HTMLElement>(null);
-  const groups = lensGroups();
-  useLayoutEffect(() => {
-    const el = nav.current;
-    if (!el) return;
-    const measure = () => setAvail(el.clientWidth);
-    measure();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : undefined;
-    ro?.observe(el);
-    window.addEventListener("resize", measure);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [groups.length, inBoard]);
-  if (!lensOn(groups)) return null;
-  const lens = currentLens(groups);
-  const all = lensLanes("").flat();
-  // One row, never a wrap: a tab's room from its longest real string, the row's own width. What
-  // does not fit goes in 更多 / More.
-  const width = typeof window === "undefined" ? 390 : window.innerWidth;
-  const budget = Math.max(190, (avail || width) - 8);
-  const roomFor = (name: string) => 30 + [...name].reduce((n, ch) => n + (/[\u3000-\u9fff]/.test(ch) ? 15 : 8.6), 0);
-  let used = roomFor(t("onhand.lens.all"));
-  const shown: LensGroup[] = [];
-  const folded: LensGroup[] = [];
-  for (const g of groups) {
-    const w = roomFor(g.name) + (g.tasks.length ? 12 : 0);
-    if (shown.length === 0 || used + w <= budget) {
-      used += w;
-      shown.push(g);
-    } else folded.push(g);
-  }
-  const moreW = folded.length ? 54 : 0;
-  while (folded.length && used + moreW > budget + 30) {
-    const last = shown.pop();
-    if (!last) break;
-    used -= roomFor(last.name) + (last.tasks.length ? 12 : 0);
-    folded.unshift(last);
-  }
-  return (
-    <nav ref={nav} class={`lens-tabs${inBoard ? " in-board" : ""}`} aria-label={t("onhand.lens")}>
-      <LensEntry k="" name={t("onhand.lens.all")} tasks={all} on={!lens} tab />
-      {shown.map((g) => (
-        <LensEntry key={g.key} k={g.key} name={g.name} tasks={g.tasks} on={lens === g.key} place={g.place} tab />
-      ))}
-      {folded.length > 0 && (
-        <span class="lens-more-tab">
-          <Btn kind="text" size="sm" class="lens-more-btn" label={t("onhand.more")} onClick={() => setMore(!more)} />
-          {more && (
-            <Menu class="lens-menu" label={t("onhand.lens")} onClose={() => setMore(false)}>
-              {folded.map((g) => (
-                <MenuItem key={g.key} onClick={() => (setLens(g.key), setMore(false))}>
-                  {g.name}
-                </MenuItem>
-              ))}
-            </Menu>
-          )}
-        </span>
-      )}
-      {/* D455: a folder on any computer of the home, at the end of the row. */}
-      {A.ntBrowsable().length > 0 && (
-        <button class="lens-add tab" type="button" aria-label={t("onhand.addfolder")} title={t("addfolder.about")} onClick={() => A.openAddFolder()}>
-          ＋
-        </button>
-      )}
-    </nav>
-  );
-}
-
-/** The core's project row for a key (its renamed flag), from the home's list. */
-function pinnedOf(key: string) {
-  return A.S.onHand?.projectList?.find((p) => p.key === key);
 }
 
 /** The strip's four counts in a lens: needs you, working, waiting, done today (D310). */
@@ -1221,7 +921,7 @@ export function headSay(lens: string, n = stateCounts(lens), now = Date.now()): 
   if (n[1]) parts.push(t("onhand.say.working", n[1]));
   if (n[2]) {
     const w = waitsAhead(lens, now);
-    const more = [Number.isFinite(w.first) ? (n[2] === 1 ? t("onhand.wait.next", soon(new Date(w.first).toISOString(), now)) : t("onhand.say.first", soon(new Date(w.first).toISOString(), now))) : "", w.quiet ? (w.quiet >= n[2] ? t("onhand.say.quiet.all") : t("onhand.say.quiet", w.quiet)) : ""].filter(Boolean);
+    const more = [Number.isFinite(w.first) ? (n[2] === 1 ? backAt(new Date(w.first).toISOString(), now) : t("onhand.say.first", soon(new Date(w.first).toISOString(), now))) : "", w.quiet ? (w.quiet >= n[2] ? t("onhand.say.quiet.all") : t("onhand.say.quiet", w.quiet)) : ""].filter(Boolean);
     parts.push(t("onhand.say.waiting", n[2]) + (more.length ? p.colon + more.join(p.comma) : ""));
   }
   if (n[3]) parts.push(t("onhand.say.done", n[3]));
@@ -1250,7 +950,7 @@ function waySplit(lens: string): { working: number; waiting: number; going: numb
  *  sentence above the rows agrees with them; the board's line returns when the filter clears. */
 export function filteredHeadLine(shown: Task[]): string {
   if (!shown.length) return t("onhand.filter.brief.empty");
-  const needs = shown.filter(needsYou).length;
+  const needs = shown.filter((x) => waitsForYou(x)).length;
   if (!needs) return t("onhand.filter.brief.none", shown.length);
   return needs === 1 ? t("onhand.filter.brief.one", shown.length) : t("onhand.filter.brief", shown.length, needs);
 }
@@ -1305,26 +1005,35 @@ export function moodOf(n: number[]): "needsyou" | "working" | "waiting" | "done"
   return n[0] ? "needsyou" : n[1] ? "working" : n[2] ? "waiting" : n[3] ? "done" : "idle";
 }
 
+/** Done, by its mark: what stands under 今天做完 in Compact and folds by project. */
+const doneSign = (x: Task) => ["new", "done"].includes(signOf(x)) || (signOf(x) === "failed" && attention(x) === "failed");
+
 /** The board's head (D287): the partner, its face saying how the whole stands, and its one sentence;
  *  under it the strip of four counts (each one a filter; pressed again, or Esc, lets go), Find from
  *  ten tasks, New task here under a project. */
-function BoardTop({ lens, groups, findable, room, full, listOn, shown }: { lens: string; groups: LensGroup[]; findable: boolean; room: Room; full: Task[]; listOn: boolean; shown: Task[] }) {
+function BoardTop({ lens, groups, findable, room, full, shown }: { lens: string; groups: LensGroup[]; findable: boolean; room: Room; full: Task[]; shown: Task[] }) {
   const n = stateCounts(lens);
   L.filter = 0; // D467: no strip, so no filter; Find and the lens narrow
   const g = groups.find((x) => x.key === lens && x.key !== OTHER && x.key !== COMPUTERS);
   // D702: while a filter is on, the line (and the face) speak of the filtered set.
-  const filtered = !L.find.trim() && filterCount(L.tfilter, L.source, listOn) > 0;
+  const filtered = !L.find.trim() && filterCount(L.tfilter, L.source) > 0;
   const ss = shown.map(truthState);
-  const sn = [ss.filter((x) => x === "needs_you" || x === "stopped").length, ss.filter((x) => x === "working").length, ss.filter((x) => x === "waiting").length, ss.filter((x) => x === "done").length];
+  const sn = [shown.filter((x) => waitsForYou(x)).length, ss.filter((x) => x === "working").length, ss.filter((x) => x === "waiting").length, ss.filter((x) => x === "done").length];
   const mood = moodOf(filtered ? sn : n);
   const say = filtered ? filteredHeadLine(shown) : headLine(lens, n);
   // D471: the partner's one sentence over the board, and nothing more: every task is said once, by
   // its own row below (the brief's lines named tasks the rows named again, and disagreed with them).
   // D702: one toolbar line under it. 筛选 carries the count; 视图 sits beside it; the sort is
   // quiet at the far end, then Find, where no sidebar stands beside with its own (D1152). 来自 / From is a dimension of 筛选.
+  // Where no sidebar stands, what the page is narrowed to is said here, and let go of here.
+  const part = sidebarShown(room) ? "" : narrowedTo();
+  const arrange = room !== "full" && arrangeShown();
   return (
     <div class="board-top">
       <div class={`oh-head m-${mood}`}>
+        <span class="oh-face">
+          <Avatar size={room === "full" ? 64 : 56} state={mood} who={A.speakerFor().name} wear={A.shownWear()} />
+        </span>
         <p class="oh-say" aria-live="polite">
           {/* A sentence that doesn't fit beside the one before it starts its own line (320: never "2 / things"). */}
           {say.split(/(?<=。)|(?<=\.) (?=\S)/).map((s, i) => (
@@ -1334,13 +1043,16 @@ function BoardTop({ lens, groups, findable, room, full, listOn, shown }: { lens:
             </Fragment>
           ))}
         </p>
-        <span class="oh-face">
-          <Avatar size={room === "full" ? 72 : 56} state={mood} who={A.speakerFor().name} wear={A.shownWear()} />
-        </span>
       </div>
-      {(g || findable || listOn || full.length >= LIST_FROM || sourceGroups().length > 0) && (
+      {(arrange || part) && (
+        <div class="strip-row arrange-row">
+          {part && <ChipButton label={part} about={t("onhand.all")} close on onClick={() => wholeTasks()} />}
+          <Arrange />
+        </div>
+      )}
+      {(g || findable || L.compact || full.length >= LIST_FROM || sourceGroups().length > 0) && (
         <div class="strip-row list-toolbar">
-          <FilterControl tasks={full} filter={L.tfilter} source={L.source} listMode={listOn} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} />
+          <FilterControl tasks={full} filter={L.tfilter} source={L.source} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} />
           <ViewsControl tasks={full} />
           {/* D457: a project with nothing yet (one just added) says its first step in words. */}
           {g && !g.tasks.length && <Btn kind="secondary" size="sm" class="proj-first" label={t("onhand.project.start", g.name)} onClick={() => A.openNewTask(g.place && g.place.kind !== "none" ? g.place : { kind: "none" })} />}
@@ -1353,8 +1065,8 @@ function BoardTop({ lens, groups, findable, room, full, listOn, shown }: { lens:
             </button>
           )}
           <span class="grow" />
-          {listOn && <SortControl sort={L.sort} onSort={(x) => ((L.sort = x), A.changed())} />}
-          {findable && (listOn || !findBeside(room)) && <Find />}
+          {L.compact && <SortControl sort={L.sort} onSort={(x) => ((L.sort = x), A.changed())} />}
+          {findable && (L.compact || !sidebarShown(room)) && <Find />}
         </div>
       )}
     </div>
@@ -1390,7 +1102,7 @@ export function matches(task: Task, q: string): boolean {
 // ---------- the keys, the focus and the selection ----------
 
 /** The list's state that outlives a render: the row the keys are on, what is selected, Find. */
-export const L = { /** D966: a group's head narrows the board to its tasks ("" none). */ group: "", walked: false, focus: "", sel: new Set<string>(), anchor: "", find: "", order: [] as string[], /** D1152: the Autos whose rounds are open in the List. */ rounds: new Set<string>(), dropAsk: false, filter: 0, quietOn: false, /** D1122: 进行中 past eight is open. */ wayOn: false, usual: "", groupAsk: null as string | null, source: "", /** D662 (private research, 2026-11-27 §3.5): the view this device chose, its filter and sort. */ mode: readMode() as BoardLook, tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's List is picking (Select, or a held row): a tap picks. */ picking: false };
+export const L = { /** D966: a group's head narrows the board to its tasks ("" none). */ group: "", walked: false, focus: "", sel: new Set<string>(), anchor: "", find: "", order: [] as string[], /** D1152: the Autos whose rounds are open in the List. */ rounds: new Set<string>(), /** D1154: by project, the projects whose finished ones are open. */ doneIn: new Set<string>(), filter: 0, quietOn: false, /** D1122: 进行中 past eight is open. */ wayOn: false, usual: "", source: "", /** D1154: how All tasks is arranged on this device, its filter and sort. */ by: readBy() as By, compact: readCompact(), tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's Compact is picking (Select, or a held row): a tap picks. */ picking: false };
 
 /** D661 (private research, 2026-11-27 §3.3 rule 5): who else holds the outside thing, in words: a task's
  *  agent on its computer ("Mac 上的 Antigravity" / "Antigravity on Mac"), a Keep by its name, a
@@ -1441,7 +1153,7 @@ function move(by: number, shift = false) {
   if (!o.length) return;
   const i = o.indexOf(L.focus);
   const next = o[i < 0 ? (by > 0 ? 0 : o.length - 1) : Math.max(0, Math.min(o.length - 1, i + by))]!;
-  if (shift && A.listMode) {
+  if (shift && A.route.name === "onhand" && A.route.full) {
     if (!L.anchor) L.anchor = L.focus;
     if (L.anchor) extend(next);
     L.focus = next;
@@ -1458,7 +1170,7 @@ function move(by: number, shift = false) {
 /** D244: the next (1) or the previous (-1) task, opened in place: the rail's order when it is
  *  drawn (or On hand's), else the board's own by state. */
 /** D456: the order the keys walk tasks in: On hand's own list as shown, else its lanes (needs you,
- *  working, waiting, done today). The header's 3 / 9 and ⌃1–⌃9 count in it too. */
+ *  working, waiting, done today). The header's 3 / 9 counts in it too. */
 export function walkOrder(cur = A.route.name === "task" ? A.route.id : L.focus): string[] {
   if (L.order.includes(cur) || (!cur && L.order.length)) return L.order;
   const b = A.S.board();
@@ -1483,7 +1195,7 @@ export function walk(by: number) {
   goWalk(next);
 }
 
-/** D456: ⌃1–⌃9 open the first to ninth task of On hand, from anywhere (the composer included). */
+/** D1154: ⌃1–⌃9 open the first to ninth thing pinned, from anywhere (the composer included). */
 export function nthKeyOn(e: Pick<KeyboardEvent, "ctrlKey" | "altKey" | "metaKey" | "shiftKey">, isApple = IS_APPLE): boolean {
   // D684 (#270): off a Mac Ctrl+1/2 belong to the app's levels (and the browser's tabs), so
   // the nth task is Alt+1–9; on a Mac it stays ⌃1–⌃9.
@@ -1494,10 +1206,7 @@ export function nthKey(e: KeyboardEvent) {
   if (!nthKeyOn(e) || A.sheet || A.live) return;
   const n = /^Digit([1-9])$/.exec(e.code)?.[1];
   if (!n) return;
-  const id = walkOrder("")[Number(n) - 1];
-  if (!id) return;
-  e.preventDefault();
-  if (A.route.name !== "task" || A.route.id !== id) goWalk(id);
+  if (A.openNth?.(Number(n))) e.preventDefault();
 }
 A.walk = walk;
 
@@ -1514,7 +1223,6 @@ function toggle(id: string) {
   if (L.sel.has(id)) L.sel.delete(id);
   else L.sel.add(id);
   L.anchor = id;
-  L.dropAsk = false;
   A.changed();
 }
 
@@ -1524,7 +1232,6 @@ function extend(id: string) {
   const b = o.indexOf(id);
   if (a < 0 || b < 0) return toggle(id);
   for (const x of o.slice(Math.min(a, b), Math.max(a, b) + 1)) L.sel.add(x);
-  L.dropAsk = false;
   A.changed();
 }
 
@@ -1553,18 +1260,8 @@ function useKeys(room: Room) {
       if ((e.target as Element | null)?.closest?.(".locator")) return;
       // D966: the sidebar walks its own rows.
       if ((e.target as Element | null)?.closest?.(".sb")) return;
-      const list = !!A.listMode && room === "full";
+      const list = room === "full";
       const mod = e.metaKey || e.ctrlKey;
-      // D662 (private research, 2026-11-27 §3.5): ⌘2 on the board (already 任务 / Tasks) goes on to 列表 / List,
-      // ⌘1 in the list comes back to 概览 / Overview; ⌘1 on Overview is the app's own (the
-      // conversation). So each key is one step, and the app's ⌘1 / ⌘2 keep their meaning.
-      const offered = !!A.listOffered && room === "full";
-      const look = mod && !e.altKey && !e.shiftKey && room === "full" && (e.code === "Digit1" || e.code === "Digit2") ? stepLook(looksOf(offered, focusOffered()), A.listMode ? "list" : L.mode === "focus" ? "focus" : "overview", e.code === "Digit2" ? 1 : -1) : undefined;
-      if (look) {
-        e.preventDefault();
-        setLook(look);
-        return;
-      }
       if (list && mod && !e.altKey && e.code === "KeyA") {
         e.preventDefault();
         L.sel.clear();
@@ -1578,7 +1275,7 @@ function useKeys(room: Room) {
         barAct("drop");
         return;
       }
-      if (list && mod && !e.altKey && e.code === "KeyK") {
+      if (list && L.sel.size && mod && !e.altKey && e.code === "KeyK") {
         e.preventDefault();
         document.querySelector<HTMLElement>(".sel-bar .btn")?.focus();
         return;
@@ -1637,8 +1334,7 @@ function useKeys(room: Room) {
         else if (Object.keys(L.tfilter).length) L.tfilter = {};
         else if (L.filter) L.filter = 0; // D261: then the strip's filter
         else L.source = ""; // D654: then 来自 / From
-        L.dropAsk = false;
-        A.changed();
+              A.changed();
       }
     };
     // Before Esc's "up one level" (main.tsx), so a selection or a Find is let go of first.
@@ -1668,10 +1364,10 @@ export function pickClick(e: MouseEvent, taskId: string, room: Room): boolean {
   if (e.button !== 0) return false;
   // D676 (research/247 §5.4): on a phone (no ⌘, no hover) the List picks by a tap once
   // picking started (Select, or a finger held on a row).
-  if (L.picking && L.mode === "list" && (room === "phone" || room === "side")) return toggle(taskId), true;
+  if (L.picking && L.compact && (room === "phone" || room === "side")) return toggle(taskId), true;
   // D685 (D677 (2)): ⌘-click (Ctrl-click off a Mac) puts the task beside the focused one,
-  // in the sidebar, the overview and the List; Shift-click still picks, and so does Select.
-  if (e.metaKey || e.ctrlKey) return A.openBeside(taskId), true;
+  // in the sidebar and in All tasks; Shift-click still picks, and so does Select.
+  if (e.metaKey || e.ctrlKey) return A.openBeside!(taskId), true;
   if (room !== "full") return false;
   if (e.shiftKey) return extend(taskId), true;
   return false;
@@ -1920,7 +1616,7 @@ export function foldCounts(statuses: Status[]): string {
   const needs = n("needs");
   const working = n("working");
   const fresh = n("new");
-  return spoken(A.L, needs ? t("onhand.fold.needs", needs) : "", working ? t("onhand.fold.working", working) : "", fresh ? (fresh === 1 ? t("onhand.fold.new.one") : t("onhand.fold.new", fresh)) : "");
+  return spoken(A.L, needs ? A.L.n("onhand.fold.needs", needs, needs) : "", working ? t("onhand.fold.working", working) : "", fresh ? (fresh === 1 ? t("onhand.fold.new.one") : t("onhand.fold.new", fresh)) : "");
 }
 /** From how many tasks Find shows. */
 export const FIND_FROM = 10;
@@ -1995,13 +1691,7 @@ export function OnHandList({ room }: { room: Room }) {
   usualProj = lens || usualProject(all);
   // D702: with a filter on, only what the filter shows stands: a Keep, a helper, a task-less
   // wait or a call is not from a to-do source and would contradict the 1 / 9 at the head.
-  const filtered = !finding && filterCount(L.tfilter, L.source, false) > 0;
-
-  // D662 (private research, 2026-11-27 §3.5): 概览 / Overview or 列表 / List. List is offered from eight tasks
-  // on, kept per device, and never becomes the default by itself.
-  const listOn = L.mode === "list" && listOffered();
-  A.listMode = listOn;
-  A.listOffered = listOffered();
+  const filtered = !finding && filterCount(L.tfilter, L.source) > 0;
   A.applyView = (v) => {
     const f = { ...v.filter };
     // D702: 来自 / From is one dimension of the one filter, not a second filter field.
@@ -2009,56 +1699,104 @@ export function OnHandList({ room }: { room: Room }) {
     delete f.source;
     L.tfilter = f;
     L.sort = v.sort;
-    L.mode = v.mode;
-    writeMode(v.mode);
+    setCompact(v.mode === "list");
     A.changed();
   };
-  if (listOn) {
-    const found = listRows(all, finding ? {} : L.tfilter, L.sort, q);
-    // D1152: an Auto's rounds are one row, its latest.
-    const items = roundsAsOne(found, A.S.onHand?.keeps ?? [], L.rounds);
-    const rows = items.map((x) => x.task);
-    L.order = rows.map((x) => x.id);
-    for (const id of [...L.sel]) if (!all.some((x) => x.id === id)) L.sel.delete(id);
+  for (const id of [...L.sel]) if (!all.some((x) => x.id === id)) L.sel.delete(id);
+  const head = (shown: Task[]) => (
+    <>
+      <BoardTop lens={lens} groups={groups} findable={findable} room={room} full={full} shown={shown} />
+      {!finding && <FilterLine all={full} shown={shown.length} filter={L.tfilter} source={L.source} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={(name) => A.viewSave({ id: `v_${Date.now().toString(36)}`, name, filter: { ...L.tfilter, ...(L.source ? { source: L.source.replace(/^src:/, "") } : {}) }, sort: L.sort, mode: L.compact ? "list" : "overview" })} />}
+    </>
+  );
+  const picked = room !== "full" ? L.compact && L.picking : L.sel.size > 0;
+  const bar = picked && (
+    <BulkBar
+      phone={room !== "full"}
+      rows={all.filter((x) => L.sel.has(x.id))}
+      pick={L.pickOp}
+      onPicked={() => (L.pickOp = "")}
+      onClear={() => (L.sel.clear(), (L.picking = false), A.changed())}
+      onBulk={(ask) => {
+        A.bulk([...L.sel], ask.op, { ...(ask.device ? { device: ask.device } : {}), ...(ask.harness ? { harness: ask.harness } : {}) });
+        L.sel.clear();
+        L.picking = false;
+        A.changed();
+      }}
+    />
+  );
+  // Of no task: the partner's own questions, another partner's, an Auto's. Under core's truth they are
+  // the count's own items (D915), so every arrangement draws them, first.
+  const { partnerDs, otherAs, looseNeeds } = !finding && looseIn(lens) && !L.group && !filtered ? needsLoose() : { partnerDs: [], otherAs: [], looseNeeds: [] as NeedItem[] };
+  const looseN = partnerDs.length + otherAs.length + looseNeeds.length;
+  const looseCards = looseN > 0 && (
+    <>
+      {partnerDs.map((d) => (
+        <DecisionCard key={d.decisionId} d={d} />
+      ))}
+      {otherAs.map((x) => (
+        <OtherAsk key={x.decisionId} a={x} />
+      ))}
+      {looseNeeds.map((it) => (
+        <NeedItemCard key={it.key} it={it} />
+      ))}
+    </>
+  );
+  const needsN = filtered || finding ? all.filter((x) => waitsForYou(x)).length + looseN : needsYouItems(lens).length;
+  const openN = A.defaultable().length;
+  const goAll = openN >= 2 ? <Btn kind="text" size="sm" label={t("decision.goall", openN)} onClick={() => A.goOnAllDefaults()} /> : undefined;
+  const cls = `onhand-list room-${room}${entering ? " entering" : ""}`;
+  /** By project: each project's tasks under its name, an Auto's own rounds left to the Auto. */
+  const byProject = () => {
+    const rounds = roundIds(A.S.onHand?.keeps ?? []);
+    const shownIds = new Set(all.filter((x) => (!q || matches(x, q)) && (finding || !rounds.has(x.id) || waitsForYou(x))).map((x) => x.id));
+    return groups.map((g) => ({ g, tasks: g.tasks.filter((x) => shownIds.has(x.id)) })).filter((x) => x.tasks.length);
+  };
+  if (L.compact) {
+    const found = listRows(all, {}, L.sort, q);
+    const place = { project: usualProj, computer: L.usual };
+    // While finding, or in another order than the urgent one, they are one run; else by state or project.
+    const one = finding || L.sort !== "urgency";
+    const items = (ts: Task[]) => roundsAsOne(ts, A.S.onHand?.keeps ?? [], L.rounds); // D1152: an Auto's rounds are one row
+    const at = new Map(found.map((x, i) => [x.id, i]));
+    const secs: ListSection[] = one
+      ? [{ key: "all", items: items(found) }]
+      : L.by === "project"
+        ? byProject().map(({ g, tasks }) => ({ key: g.key, name: g.name, items: items([...tasks].sort((a, b) => at.get(a.id)! - at.get(b.id)!)) }))
+        : [
+            { key: "needs", name: t("lane.needs_you"), n: needsN, lead: looseCards || undefined, items: items(found.filter((x) => waitsForYou(x))) },
+            { key: "way", name: t("sidebar.way"), items: items(found.filter((x) => !waitsForYou(x) && !doneSign(x))) },
+            { key: "done", name: t("lane.done"), items: items(found.filter((x) => !waitsForYou(x) && doneSign(x))) },
+          ];
+    if (looseCards && (one || L.by === "project")) secs.unshift({ key: "loose", name: t("lane.needs_you"), n: needsN, lead: looseCards, items: [] });
+    L.order = secs.flatMap((x) => x.items.map((i) => i.task.id));
     return (
-      <div class={`onhand-list room-${room} list-mode${entering ? " entering" : ""}`}>
-        {/* D966: on the board the sidebar narrows; the phone's tree follows its cards. */}
-        <BoardTop lens={lens} groups={groups} findable={findable} room={room} full={full} listOn={listOn} shown={found} />
-        {!finding && <FilterLine all={full} shown={found.length} filter={L.tfilter} source={L.source} listMode={listOn} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={(name) => A.viewSave({ id: `v_${Date.now().toString(36)}`, name, filter: { ...L.tfilter, ...(L.source ? { source: L.source.replace(/^src:/, "") } : {}) }, sort: L.sort, mode: "list" })} />}
+      <div class={`${cls} compact`}>
+        {head(found)}
+        {q && !found.length && !foundPast(q).length && <p class="none">{t("onhand.find.none")}</p>}
         <ListBoard
-          room={room === "phone" ? "phone" : room === "side" ? "side" : "full"}
-          tasks={all}
-          items={items}
-          usual={{ project: usualProj, computer: L.usual }}
+          room={room}
+          sections={secs.filter((x) => x.items.length || x.lead)}
+          empty={!finding}
+          usual={place}
+          projects={L.by !== "project" || one}
           onRounds={(id) => (L.rounds.has(id) ? L.rounds.delete(id) : L.rounds.add(id), A.changed())}
-          filter={L.tfilter}
-          sort={L.sort}
-          mode="list"
           focus={L.focus}
           sel={L.sel}
-          onFilter={(f) => ((L.tfilter = f), A.changed())}
-          onSort={(x) => ((L.sort = x), A.changed())}
           onFocus={(id) => ((L.focus = id), (L.walked = true), A.changed())}
           onPick={(id, e) => pickClick(e, id, room)}
           onOpen={(id) => openRow(id, room)}
           onAction={(id, op) => {
             L.focus = id;
             L.walked = true;
-            if (op === "open") {
-              openRow(id, room);
-              return;
-            }
-            if (op === "pick") {
-              toggle(id);
-              return;
-            }
+            if (op === "open") return openRow(id, room);
+            if (op === "pick") return toggle(id);
             L.sel.clear();
             L.sel.add(id);
             L.anchor = id;
             L.pickOp = op;
             A.changed();
           }}
-          onClear={() => (L.sel.clear(), (L.picking = false), A.changed())}
           picking={L.picking}
           onPicking={(on, id) => {
             L.picking = on;
@@ -2066,28 +1804,45 @@ export function OnHandList({ room }: { room: Room }) {
             if (id) (L.sel.add(id), (L.anchor = id));
             A.changed();
           }}
-          onBulk={(ask) => {
-            const ids = [...L.sel];
-            if (!ids.length) return;
-            A.bulk(ids, ask.op, { ...(ask.device ? { device: ask.device } : {}), ...(ask.harness ? { harness: ask.harness } : {}) });
-            L.sel.clear();
-            L.picking = false;
-            A.changed();
-          }}
-          pick={L.pickOp}
-          onPicked={() => (L.pickOp = "")}
         />
+        {finding && <FoundPast q={q} />}
         {room !== "full" && !q && <PastLinks />}
+        {bar}
       </div>
     );
   }
-  if (!finding && L.mode === "focus" && focusOffered())
+  if (L.by === "project" && !finding) {
+    const secs = byProject().map(({ g, tasks }) => {
+      const asks = tasks.filter((x) => waitsForYou(x));
+      const way = wayOrder(tasks.filter((x) => !waitsForYou(x) && !doneSign(x)).map((x) => ({ kind: "task" as const, id: x.id, task: x, part: g.key, carrier: "", done: false, at: 0 })), { keeps: [], going: isGoing, began: (x) => Date.parse(x.card?.openedAt ?? "") || 0 }).map((r) => r.task!);
+      const done = tasks.filter((x) => !asks.includes(x) && !way.includes(x));
+      const folds = done.length >= FOLD_FROM;
+      return { g, asks, way, done, folds, open: !folds || L.doneIn.has(g.key) };
+    });
+    L.order = secs.flatMap((x) => [...x.asks, ...x.way, ...(x.open ? x.done : [])].map((y) => y.id));
     return (
-      <div class={`onhand-list room-${room} focus-mode`}>
-        <BoardTop lens={lens} groups={groups} findable={findable} room={room} full={full} listOn={false} shown={all} />
-        <FocusEmpty />
+      <div class={cls}>
+        {head(all)}
+        {looseCards && (
+          <Section name={t("lane.needs_you")} n={looseN} end={goAll}>
+            {looseCards}
+          </Section>
+        )}
+        {secs.map(({ g, asks, way, done, folds, open }) => (
+          <Section key={g.key} name={g.name} n={asks.length + way.length || undefined}>
+            <AskCards tasks={asks} room={room} headings={[g.name]} />
+            <Rows tasks={way} room={room} headings={[g.name]} />
+            {folds && <FoldLine words={t("onhand.done.seen", done.length)} open={open} onToggle={() => (L.doneIn.has(g.key) ? L.doneIn.delete(g.key) : L.doneIn.add(g.key), A.changed())} />}
+            {open && <Rows tasks={done} room={room} headings={[g.name]} />}
+          </Section>
+        ))}
+        {!secs.length && !looseCards && <p class="none">{t("onhand.list.none")}</p>}
+        <TodoPart room={room} filtered={filtered} />
+        {room !== "full" && <PastLinks />}
+        {bar}
       </div>
     );
+  }
   const f = L.filter;
   const show = (i: number) => !f || f === i;
   const keep = (ts: Task[]) => (q ? ts.filter((x) => matches(x, q)) : ts);
@@ -2140,10 +1895,6 @@ export function OnHandList({ room }: { room: Room }) {
   const earlier = parts.earlier.filter((x) => !isGoing(x));
   const earlierOpen = earlierShown || f === 4 || !!q;
   const loose = !q && looseIn(lens);
-  // D312: another partner's own questions are listed here too (answered in its conversation).
-  // D915: under core's truth these are the count's own items, and what has no card of
-  // its own (an Auto's item, a question this device holds no card for) stands as a question card.
-  const { partnerDs, otherAs, looseNeeds } = loose && !filtered ? needsLoose() : { partnerDs: [], otherAs: [], looseNeeds: [] as NeedItem[] };
   const looseWs = loose ? A.S.armedWaiters().filter((w) => !w.taskId) : [];
   const missed = loose ? A.S.missedToday() : [];
   const calls = loose ? (A.S.onHand?.calls ?? []) : [];
@@ -2179,26 +1930,17 @@ export function OnHandList({ room }: { room: Room }) {
     const lane = stoppedTs.some((x) => x.id === id) || readyTs.some((x) => x.id === id) || failedTs.some((x) => x.id === id) ? 0 : parts.waiting.some((x) => x.id === id) ? LANE.waiting : laneOf(id);
     return show(lane + 1) || inGroup.has(id) || kept.has(id);
   });
-  for (const id of [...L.sel]) if (!all.some((x) => x.id === id)) L.sel.delete(id);
-  const openN = A.defaultable().length;
-  // D966 (8): on a phone (and in the pane beside the conversation) 待你处理's cards, then the sidebar's
-  // tree, each needs-you item said once; Find and a filter keep the state sections.
-  const tree = (room === "phone" || room === "side") && !q && !filtered && !f;
-  // What the person sees in the tree is what ⌘⇧] and the menu's next walk.
-  const treeParts = tree ? currentParts() : [];
-  if (tree) L.order = [...new Set([...needs, ...stoppedTs, ...readyTs, ...failedTs].map((x) => x.id).concat(sidebarOrder(treeParts)))];
+  // D1122: on a phone (and in the pane beside the conversation) only the first of what needs you is a
+  // whole card; the rest are rows, so what is on its way is on the first screen.
   const asks = [...needs, ...stoppedTs, ...readyTs, ...failedTs];
-  const before = hsYou.length + groupsIn(0).length + partnerDs.length + otherAs.length + looseNeeds.length;
-  const askCards = tree ? asks.slice(0, before ? 0 : 1) : asks;
-  const askRows = tree ? asks.slice(askCards.length) : [];
+  const before = hsYou.length + groupsIn(0).length + looseN;
   const shown = needs.length + stoppedTs.length + readyTs.length + failedTs.length + working.length + goingTs.length + waiting.length + ongoing.length + done.length + earlier.length + inGroup.size + kept.size;
   return (
     <div class={`onhand-list room-${room}${entering ? " entering" : ""}`}>
-      <BoardTop lens={lens} groups={groups} findable={findable} room={room} full={full} listOn={false} shown={all} />
-      {!finding && <FilterLine all={full} shown={all.length} filter={L.tfilter} source={L.source} listMode={false} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={() => {}} />}
+      {head(all)}
       {q && !shown && !(finding && foundPast(q).length) && <p class="none">{t("onhand.find.none")}</p>}
-      {needs.length + partnerDs.length + otherAs.length + looseNeeds.length + groupsIn(0).length + stoppedTs.length + readyTs.length + failedTs.length + hsYou.length > 0 && show(1) && (
-        <Section name={t("lane.needs_you")} n={A.S.onHand?.truth && !q && !filtered ? needsYouItems(lens).length : (bgs.length ? nIn(LANE.needs) : needs.length) + partnerDs.length + otherAs.length + stoppedTs.length + readyTs.length + failedTs.length} end={openN >= 2 ? <Btn kind="text" size="sm" label={t("decision.goall", openN)} onClick={() => A.goOnAllDefaults()} /> : undefined}>
+      {asks.length + before > 0 && show(1) && (
+        <Section name={t("lane.needs_you")} n={needsN} end={goAll}>
           {/* What needs you is answered in place: its card, not a row. */}
               {hsYou.map((h) => (
                 <HelperSheet key={h.id} h={h} room={room} />
@@ -2206,33 +1948,11 @@ export function OnHandList({ room }: { room: Room }) {
               {groupsIn(0).map((b) => (
                 <GroupCard key={b.g.id} b={b} room={room} />
               ))}
-              {partnerDs.map((d) => (
-                <DecisionCard key={d.decisionId} d={d} />
-              ))}
-              {otherAs.map((x) => (
-                <OtherAsk key={x.decisionId} a={x} />
-              ))}
-              {looseNeeds.map((it) => (
-                <NeedItemCard key={it.key} it={it} />
-              ))}
-              {/* D467: what stopped and what didn't work out, said plainly with the one action.
-                  D1122: where the tree follows (a phone, the pane beside the conversation) only the first
-                  is a whole card; the rest are rows, so what is on its way is on the first screen. */}
-              {askCards.map((task) => {
-                const d = needs.includes(task) ? A.S.pendingDecision(task.id) : undefined;
-                return d ? <DecisionCard key={task.id} d={d} taskId={task.id} /> : <Rows key={task.id} tasks={[task]} room={room} />;
-              })}
-              {askRows.length > 0 && <TaskRows tasks={askRows} tree={{ project: usualProj, computer: L.usual }} />}
+              {looseCards}
+              {/* D467: what stopped and what didn't work out, said plainly with the one action. */}
+              <AskCards tasks={asks} room={room} first={before === 0} />
         </Section>
       )}
-      {tree && (
-        <div class="sb sb-tree">
-          <SidebarTree parts={treeParts} skip={new Set(all.filter((x) => waitsForYou(x)).map((x) => x.id))} tree={{ project: usualProj, computer: L.usual }} />
-          <Btn kind="text" size="sm" class="sb-todo" label={t("sidebar.todo.add")} onClick={() => ((SB.todoAdd = "recent"), (SB.todoDraft = ""), A.changed())} />
-        </div>
-      )}
-      {!tree && (
-        <>
       {wayRows.length + wayRest.length + (quietFolds && show(3) ? quiet.length : 0) + (show(2) ? liveCalls.length + groupsIn(1).length : 0) + (show(3) ? looseWs.length + groupsIn(2).length : 0) > 0 && (
         <Section name={t(f === 2 ? "lane.working" : f === 3 ? "lane.waiting" : "sidebar.way")} n={wayN}>
           {show(2) && groupsIn(1).map((b) => <GroupCard key={b.g.id} b={b} room={room} />)}
@@ -2323,8 +2043,7 @@ export function OnHandList({ room }: { room: Room }) {
           {earlier.length > 0 && earlierOpen && <Rows tasks={earlier} room={room} />}
         </Section>
       )}
-        </>
-      )}
+      <TodoPart room={room} filtered={filtered || !!f || finding} />
       {/* D285, D1099: what matches among earlier tasks is listed here, then the way to all of them. */}
       {finding && <FoundPast q={q} />}
       {/* D357: the person's to-dos in their own apps: a few, the rest folded. */}
@@ -2332,9 +2051,36 @@ export function OnHandList({ room }: { room: Room }) {
       {/* D285: 做过的事 / Past tasks: what you have seen, and everything before it.
           D702: with the project column they live in the rail's foot; a phone keeps one
           quiet line. */}
-      {room !== "full" && !q && <PastLinks />}
-      {room === "full" && L.sel.size > 0 && <BulkBar />}
+      {room !== "full" && !q && <PastLinks auto={!!keepsOn?.length} />}
+      {bar}
     </div>
+  );
+}
+
+/** What needs the person among these: a question answered in place, what stopped with what fixes it.
+ *  In a narrow room only the first is a whole card (first: nothing stands over it). */
+function AskCards({ tasks, room, headings, first = true }: { tasks: Task[]; room: Room; headings?: string[]; first?: boolean }) {
+  const cards = room === "full" ? tasks : tasks.slice(0, first ? 1 : 0);
+  const rows = tasks.slice(cards.length);
+  return (
+    <>
+      {cards.map((task) => {
+        const d = attention(task) === "needs_you" ? A.S.pendingDecision(task.id) : undefined;
+        return d ? <DecisionCard key={task.id} d={d} taskId={task.id} /> : <Rows key={task.id} tasks={[task]} room={room} headings={headings} />;
+      })}
+      {rows.length > 0 && <Rows tasks={rows} room={room} headings={headings} />}
+    </>
+  );
+}
+
+/** 待办 / To-dos: the person's own, where no sidebar holds them. */
+function TodoPart({ room, filtered }: { room: Room; filtered: boolean }) {
+  if (sidebarShown(room) || filtered || narrowedTo()) return null;
+  const n = (sidebarView().todos ?? []).filter((x) => !x.doneAt).length;
+  return (
+    <Section name={t("sidebar.todo")} n={n || undefined}>
+      <TodoSheet />
+    </Section>
   );
 }
 
@@ -2745,7 +2491,6 @@ function SourceSummary({ pile, kind, review }: { pile: PileView; kind: string; r
   );
 }
 
-/** D285: On hand's one quiet way to 做过的事 / Past tasks. */
 /** D285: what keeps going on its own: routines that are on or paused, and tasks resting on their own wait. */
 export function ongoingCount(): number {
   const o = A.S.onHand;
@@ -2755,9 +2500,10 @@ export function ongoingCount(): number {
   return routines + tasks;
 }
 
-/** D702: the places at the foot of On hand when there is no rail to hold them. */
-function PastLinks() {
-  const n = ongoingCount();
+/** D702: the places at the foot of All tasks where no sidebar holds them. auto: the page has the Autos
+ *  themselves, so their place isn't said again. */
+function PastLinks({ auto }: { auto?: boolean }) {
+  const n = auto ? 0 : ongoingCount();
   return (
     <div class="past-links">
       {n > 0 && <PastLink words={t("og.link", n)} tab="ongoing" />}
@@ -2805,8 +2551,8 @@ function LooseWait({ w }: { w: NonNullable<ReturnType<typeof A.S.armedWaiters>>[
   );
 }
 
-/** D1152: the overview has one Find. With the sidebar in sight its Find anything is the one. */
-const findBeside = (room: Room) => room === "full" && !SB.hidden && sidebarOn(innerWidth);
+/** Whether the sidebar stands beside: its Find anything is then the one Find (D1152). */
+const sidebarShown = (room: Room) => room === "full" && sidebarStands();
 
 /** Find: narrows the list as you type; Esc or Clear lets go. */
 function Find() {
@@ -2850,62 +2596,6 @@ export function bulkOf(ids: Iterable<string>) {
     pause: ts.filter((x) => attention(x) === "working"),
     drop: ts.filter((x) => !finished(x) && attention(x) !== "dropped"),
   };
-}
-
-/** D360: the selected tasks into one group, by the name typed (none: the first one's title). */
-function makeGroup(ts: Task[], done: () => void) {
-  A.send({ t: "task_group", op: "make", taskIds: ts.map((x) => x.id), ...(L.groupAsk?.trim() ? { name: L.groupAsk.trim() } : {}) });
-  L.groupAsk = null;
-  done();
-}
-
-function BulkBar() {
-  const k = bulkOf(L.sel);
-  const done = () => (L.sel.clear(), (L.dropAsk = false), A.changed());
-  const run = (ts: Task[], action: "merge" | "open_pr" | "interrupt" | "drop") => {
-    for (const x of ts) A.taskAction(x.id, action);
-    done();
-  };
-  return (
-    <div class="bulk" role="toolbar" aria-label={t("onhand.sel.n", k.all.length)}>
-      <b>{t("onhand.sel.n", k.all.length)}</b>
-      {L.dropAsk ? (
-        <>
-          <span class="ask">{t("onhand.sel.drop.ask", k.drop.length)}</span>
-          <Btn kind="secondary" size="sm" label={t("onhand.sel.drop.yes")} onClick={() => run(k.drop, "drop")} />
-          <Btn kind="text" size="sm" label={t("onhand.sel.drop.no")} onClick={() => ((L.dropAsk = false), A.changed())} />
-        </>
-      ) : (
-        <>
-          {k.merge.length > 0 && <Btn kind="text" size="sm" label={t("onhand.sel.merge", k.merge.length)} onClick={() => run(k.merge, "merge")} />}
-          {k.pr.length > 0 && <Btn kind="text" size="sm" label={t("onhand.sel.pr", k.pr.length)} onClick={() => run(k.pr, "open_pr")} />}
-          {k.pause.length > 0 && <Btn kind="text" size="sm" label={t("onhand.sel.pause", k.pause.length)} onClick={() => run(k.pause, "interrupt")} />}
-          {k.drop.length > 0 && <Btn kind="text" size="sm" label={t("onhand.sel.drop", k.drop.length)} onClick={() => ((L.dropAsk = true), A.changed())} />}
-          {/* D360: 放进一个分组 / Put in a group: a name, then they stand as one card. */}
-          {k.all.length >= 2 && L.groupAsk === null && <Btn kind="text" size="sm" label={t("group.make")} onClick={() => ((L.groupAsk = ""), A.changed())} />}
-          {L.groupAsk !== null && (
-            <span class="gmake">
-              <input
-                class="gname-input"
-                value={L.groupAsk}
-                placeholder={t("group.make.name")}
-                aria-label={t("group.make.name")}
-                autoFocus
-                onInput={(e) => ((L.groupAsk = (e.target as HTMLInputElement).value), A.changed())}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") e.stopPropagation(), (L.groupAsk = null), A.changed();
-                  if (e.key === "Enter") makeGroup(k.all, done);
-                }}
-              />
-              <Btn kind="secondary" size="sm" label={t("group.make.go")} onClick={() => makeGroup(k.all, done)} />
-            </span>
-          )}
-          <span class="grow" />
-          <Btn kind="text" size="sm" label={t("onhand.sel.clear")} about="Esc" onClick={done} />
-        </>
-      )}
-    </div>
-  );
 }
 
 const PlusSm = () => (

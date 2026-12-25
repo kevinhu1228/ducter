@@ -203,7 +203,15 @@ const auto = mid.keeps?.all().find((k) => k.from.kind === "routine" && k.from.ro
 await Bun.sleep(150);
 await mid.stop();
 if (!few) writeFileSync(join(dataDir, "going.json"), JSON.stringify({ version: 1, tasks: Object.fromEntries(["g1", "g2"].map((id) => [id, { rounds: 3, at: now, set: true }])) }));
-if (!few) writeFileSync(join(dataDir, "sidebar.json"), JSON.stringify({ pins: [{ kind: "task", id: "w2" }, { kind: "task", id: "d4" }, ...(auto ? [{ kind: "keep", id: auto }] : [])], order: {}, folded: [], todos: [{ id: "td1", text: w("周五前把价格页的文案定下来", "Settle the pricing page's words before Friday"), at: iso(-HOUR) }] }));
+// DEMO_GROUPS=1 (D1154): two pinned groups with their layouts, three columns with tabs and two, over two repositories.
+const groups = process.env.DEMO_GROUPS === "1" && !few;
+if (groups)
+  writeFileSync(join(dataDir, "task-groups.json"), JSON.stringify({ version: 1, groups: [
+    { id: "gr1", name: w("导出这条线", "The export work"), order: "together", by: "you", persona: "default", createdAt: iso(-5 * HOUR), members: ["w1", "g1", "w3", "w6"].map((taskId) => ({ taskId })) },
+    { id: "gr2", name: w("设置和导入", "Settings and imports"), order: "together", by: "you", persona: "default", createdAt: iso(-3 * HOUR), members: ["w4", "w5"].map((taskId) => ({ taskId })) },
+  ] }));
+const pins = [...(groups ? ["gr1", "gr2"].map((id) => ({ kind: "group", id })) : []), { kind: "task", id: "w2" }, { kind: "task", id: "d4" }, ...(auto ? [{ kind: "keep", id: auto }] : [])];
+if (!few) writeFileSync(join(dataDir, "sidebar.json"), JSON.stringify({ pins, order: {}, folded: [], ...(groups ? { layouts: { gr1: [["w1", "g1"], ["w3"], ["w6"]], gr2: [["w4"], ["w5"]] } } : {}), todos: [{ id: "td1", text: w("周五前把价格页的文案定下来", "Settle the pricing page's words before Friday"), at: iso(-HOUR) }] }));
 
 const core = startCore({ dataDir, persona, push: false, ooSource: noOo, hostname: process.env.DUCTER_HOST || "127.0.0.1", work: work as never });
 core.setRunner(stubRunner(core));

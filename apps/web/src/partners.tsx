@@ -427,7 +427,7 @@ function PartnerRowItem({ p, i, shown, face, inView, order }: { p: PartnerInfo; 
   const on = p.id === shown;
   const needs = A.partnerNeeds(p);
   const fresh = partnerNewDot(p, inView);
-  const said = on && needs ? t("door.pebble", p.name, needs) : on ? t("partners.here", p.name) : needs ? t("partners.switch.asks", p.name, needs) : t("partners.switch", p.name);
+  const said = on && needs ? t("door.pebble", p.name, needs) : on ? t("partners.here", p.name) : needs ? A.L.n("partners.switch.asks", needs, p.name, needs) : t("partners.switch", p.name);
   const label = fresh ? t("partners.new", said) : said;
   const lifted = order.drag?.id === p.id;
   return (
@@ -527,7 +527,7 @@ export function PartnersBack({ withShown = false }: { /** D548: on a phone or a 
   const elsewhere = others.reduce((n, p) => n + A.partnerNeeds(p), 0);
   // #407: the faces of partners with words not read yet carry the quiet dot (the shown one never).
   const fresh = others.some((p) => partnerNewDot(p, shown));
-  const back = elsewhere ? t("partners.back.asks", elsewhere) : t("partners.back");
+  const back = elsewhere ? A.L.n("partners.back.asks", elsewhere, elsewhere) : t("partners.back");
   const label = fresh ? t("partners.new", back) : back;
   return (
     <button class="partners-back" aria-label={label} onClick={() => (A.railMode === "hidden" && !phoneNow() && !currentSplit() ? A.setRail("") : A.showPartners())}>

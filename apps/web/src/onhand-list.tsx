@@ -1,55 +1,86 @@
-// D662 (private research, 2026-11-27 §3.5), D702: 列表 / List, the dense table of the same board. One row per
+// D1154: how 全部任务 / All tasks is arranged (by state or by project), and 紧凑 / Compact, its dense
+// table (D662, private research, 2026-11-27 §3.5; D702). One row per
 // task, as row-says.ts decides it (D1152): its mark, title, sentence and time, with a column for a fact
-// only while enough rows have one and they differ; an Auto's rounds are one row. The list is a way of
-// looking, never a second board: one filter with its count, its head when anything is on, the sort
-// and the mode are one saved view, and the same tasks, state and actions stand behind it.
+// only while enough rows have one and they differ; an Auto's rounds are one row. Compact is a way of
+// drawing the same page, never a second one: one filter with its count, its head when anything is on,
+// the sort and Compact are one saved view, and the same tasks and actions stand behind it.
 //
 // Under eight tasks none of this is offered: the consumer keeps today's calm board.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
-import type { BoardMode, BoardView, KeepSheet, TaskFilter, TaskSort } from "@ducter/protocol";
+import type { BoardView, KeepSheet, TaskFilter, TaskSort } from "@ducter/protocol";
 import { BUILTIN_VIEWS, VIEW_NAME_MAX, VIEWS_MAX } from "@ducter/protocol/src/views.ts";
 import { prOf, prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { A } from "./app.ts";
 import { isGoing, StandItems } from "./going.tsx";
-import { Btn, Field, SelectionBar, TableRow } from "./controls.tsx";
+import { Btn, ChipButton, Field, Seg, SelectionBar, TableRow } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { harnessName } from "./format.ts";
 import { attention, harnessOf, placeOf, type Task } from "./store.ts";
 import { computerName, computers } from "./where.ts";
 import { ensureSteps, Outcome } from "./onhand-brief.tsx";
 import { shortTitle } from "./transcript.tsx";
-import { L, matches, sourceGroups, waitsForYou } from "./onhand.tsx";
+import { bulkOf, L, matches, sourceGroups, waitsForYou, type Room } from "./onhand.tsx";
 import { PartnerMark } from "./partners.tsx";
 import { RowBody, RowFacts, TaskMark } from "./row.tsx";
 import { prFact, rowSays, rowTip, signOf, type RowCtx, type RowSays, type RowSign } from "./row-says.ts";
 import { roundIds } from "./sidebar-model.ts";
-import type { BoardLook } from "./focus-model.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
-/** The list is offered from this many tasks on, and the keys hint comes with it. */
+/** The two arrangements and Compact are offered from this many tasks on: under it All tasks is by state. */
 export const LIST_FROM = 8;
+export type By = "state" | "project";
+/** D662's key: "list" is Compact, and "focus" is what a device kept before D1154 (takeKeptFocus). */
 const MODE_KEY = "ducter.onhand.mode";
+const BY_KEY = "ducter.onhand.by";
 const LONG_MS = 6 * 3600_000;
 
-/** 概览 / Overview unless this device chose 列表 / List. Never the default by itself. */
-export function readMode(): BoardLook {
+const kept = (key: string): string => {
   try {
-    const m = localStorage.getItem(MODE_KEY);
-    return m === "list" || m === "focus" ? m : "overview"; // D1092: 专注 / Focus is kept per device too
+    return localStorage.getItem(key) ?? "";
   } catch {
-    return "overview";
+    return "";
   }
+};
+/** v "" forgets it; a private window keeps it for this page only. */
+const keep = (key: string, v: string) => {
+  try {
+    v ? localStorage.setItem(key, v) : localStorage.removeItem(key);
+  } catch {}
+};
+export const readBy = (): By => (kept(BY_KEY) === "project" ? "project" : "state");
+export const readCompact = (): boolean => kept(MODE_KEY) === "list";
+export function setCompact(on: boolean) {
+  L.compact = on;
+  if (!on) (L.picking = false), (L.sort = "urgency");
+  keep(MODE_KEY, on ? "list" : "");
+}
+/** Whether this device last looked at Tasks in 专注, asked once and then forgotten. */
+export function takeKeptFocus(): boolean {
+  if (kept(MODE_KEY) !== "focus") return false;
+  keep(MODE_KEY, "");
+  return true;
 }
 
-export function writeMode(m: BoardLook) {
-  try {
-    if (m !== "overview") localStorage.setItem(MODE_KEY, m);
-    else localStorage.removeItem(MODE_KEY);
-  } catch {
-    /* a private window keeps it for this page only */
-  }
+/** Shown from eight tasks, or while a choice is kept, so a person with a few sees neither. */
+export const arrangeShown = () => L.by !== "state" || L.compact || A.S.board().lanes.slice(0, 4).flat().length >= LIST_FROM;
+
+/** How All tasks is arranged: by state or by project, and Compact, one line a task. */
+export function Arrange() {
+  if (!arrangeShown()) return null;
+  return (
+    <span class="arrange">
+      <Seg
+        label={t("onhand.by")}
+        value={L.by}
+        options={(["state", "project"] as By[]).map((v) => ({ v, label: t(`onhand.by.${v}`) }))}
+        onPick={(v) => ((L.by = v), keep(BY_KEY, v === "project" ? v : ""), A.changed())}
+      />
+      <ChipButton label={t("onhand.compact")} about={t("onhand.compact.about")} on={L.compact} onClick={() => (setCompact(!L.compact), A.changed())} />
+    </span>
+  );
 }
 
 /** Every task one row each: a card under another holder's PR is not a second row. */
@@ -68,10 +99,6 @@ export function truthState(task: Task): "needs_you" | "stopped" | "working" | "w
   if (a === "blocked") return "waiting";
   return "done";
 }
-
-/** D661/D702: the one needs-you predicate. A stopped wait is its own state, never a need:
- *  the board's line and the filtered line count the same thing. */
-export const needsYou = (task: Task): boolean => truthState(task) === "needs_you";
 
 /** A task's state's own time: when it came into the state it is in. */
 export function stateSince(task: Task): string {
@@ -175,30 +202,28 @@ export function prNo(task: Task): string {
 
 // ---------- the view, the filters and the keys' foot ----------
 
-/** How many filters are on: the list's own in 列表, and 来自 / From in both ways of looking. */
-export function filterCount(f: TaskFilter, source: string, listMode: boolean): number {
+/** How many filters are on. */
+export function filterCount(f: TaskFilter, source: string): number {
   let n = 0;
-  if (listMode) for (const k of ["state", "project", "computer", "agent"] as const) if (f[k]) n++;
-  if (listMode && f.long) n++;
-  if (listMode && f.pr) n++;
+  for (const k of ["state", "project", "computer", "agent"] as const) if (f[k]) n++;
+  if (f.long) n++;
+  if (f.pr) n++;
   if (source) n++;
   return n;
 }
 
 /** The active filters in the person's words, each its own element. */
-export function filterFacts(all: Task[], f: TaskFilter, source: string, listMode: boolean): string[] {
+export function filterFacts(all: Task[], f: TaskFilter, source: string): string[] {
   const out: string[] = [];
-  if (listMode) {
-    if (f.state) out.push(t(`onhand.state.${f.state}`));
-    if (f.project) {
-      const hit = all.find((x) => x.card?.projectKey === f.project);
-      out.push(hit ? projectWords(hit) : f.project);
-    }
-    if (f.computer) out.push(computerName(f.computer));
-    if (f.agent) out.push(harnessName(f.agent));
-    if (f.long) out.push(t("onhand.view.running_long"));
-    if (f.pr) out.push(t("onhand.view.prs_waiting"));
+  if (f.state) out.push(t(`onhand.state.${f.state}`));
+  if (f.project) {
+    const hit = all.find((x) => x.card?.projectKey === f.project);
+    out.push(hit ? projectWords(hit) : f.project);
   }
+  if (f.computer) out.push(computerName(f.computer));
+  if (f.agent) out.push(harnessName(f.agent));
+  if (f.long) out.push(t("onhand.view.running_long"));
+  if (f.pr) out.push(t("onhand.view.prs_waiting"));
   if (source) out.push(sourceName(source.replace(/^src:/, "")));
   return out;
 }
@@ -206,10 +231,10 @@ export function filterFacts(all: Task[], f: TaskFilter, source: string, listMode
 /** The one Filter control (D702): its words carry how many filters are on, and its menu
  *  holds every dimension the way of looking has. 来自 / From is one dimension, never a row of
  *  chips of its own. */
-export function FilterControl(p: { tasks: Task[]; filter: TaskFilter; source: string; listMode: boolean; onFilter: (f: TaskFilter) => void; onSource: (s: string) => void }) {
+export function FilterControl(p: { tasks: Task[]; filter: TaskFilter; source: string; onFilter: (f: TaskFilter) => void; onSource: (s: string) => void }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"" | "state" | "project" | "computer" | "agent" | "source">("");
-  const n = filterCount(p.filter, p.source, p.listMode);
+  const n = filterCount(p.filter, p.source);
   const label = n ? t("onhand.filter.n", n) : t("onhand.filter");
   const projects = [...new Map<string, string>(p.tasks.flatMap((x) => (x.card?.projectKey ? [[x.card.projectKey, projectWords(x)] as [string, string]] : []))).entries()];
   const computers = [...new Set(p.tasks.map((x) => {
@@ -242,7 +267,7 @@ export function FilterControl(p: { tasks: Task[]; filter: TaskFilter; source: st
     ...(sources.length > 0 || raw
       ? [{ k: "source" as const, label: t("onhand.filter.source"), value: raw ? sourceName(raw) : any, opts: sources.map((v) => ({ v, label: sourceName(v) })), on: (v: string) => (p.onSource(v ? `src:${v}` : ""), close()) }]
       : []),
-  ].filter((x) => p.listMode || x.k === "source");
+  ];
   const here = rows.find((x) => x.k === step);
   return (
     <span class="fchip-wrap">
@@ -364,10 +389,10 @@ export function ViewsControl(p: { tasks: Task[] }) {
 
 /** The filter that is on, unmistakable at the list's head (D702): every active fact, how
  *  many of how many it shows, then Clear and Save as view. Only while a filter is on. */
-export function FilterLine(p: { all: Task[]; shown: number; filter: TaskFilter; source: string; listMode: boolean; onFilter: (f: TaskFilter) => void; onSource: (s: string) => void; onSave: (name: string) => void }) {
+export function FilterLine(p: { all: Task[]; shown: number; filter: TaskFilter; source: string; onFilter: (f: TaskFilter) => void; onSource: (s: string) => void; onSave: (name: string) => void }) {
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
-  const facts = filterFacts(p.all, p.filter, p.source, p.listMode);
+  const facts = filterFacts(p.all, p.filter, p.source);
   if (!facts.length) return null;
   const save = () => {
     if (!name.trim()) return;
@@ -393,8 +418,8 @@ export function FilterLine(p: { all: Task[]; shown: number; filter: TaskFilter; 
       <b class="fl-count">{t("onhand.filter.count", p.shown, p.all.length)}</b>
       <span class="grow" />
       <Btn kind="text" size="sm" class="filter-clear" label={t("onhand.filter.clear")} onClick={() => (p.onFilter({}), p.onSource(""), setSaving(false))} />
-      {p.listMode && !saving && <Btn kind="text" size="sm" class="view-save" label={t("onhand.view.save")} onClick={startSave} />}
-      {p.listMode && saving && (
+      {!saving && <Btn kind="text" size="sm" class="view-save" label={t("onhand.view.save")} onClick={startSave} />}
+      {saving && (
         <span class="view-save-inline">
           <Field value={name} label={t("onhand.view.name")} placeholder={t("onhand.view.name.ph")} maxLength={VIEW_NAME_MAX} autoFocus onInput={setName} onKeyDown={(e) => {
             if (e.key === "Escape") setSaving(false);
@@ -456,7 +481,7 @@ export function bulkAskWords(ask: BulkAsk, rows: Task[], target?: string): strin
 /** What a key asked the bar to do: a menu to pick from (m, a) or its one ask (e, p, ⌘⌫). */
 export type BarPick = "" | import("@ducter/protocol").BulkOp;
 
-function BulkBar(p: { rows: Task[]; pick?: BarPick; onPicked?: () => void; onBulk: (ask: BulkAsk) => void; onClear: () => void; phone?: boolean }) {
+export function BulkBar(p: { rows: Task[]; pick?: BarPick; onPicked?: () => void; onBulk: (ask: BulkAsk) => void; onClear: () => void; phone?: boolean }) {
   const [ask, setAsk] = useState<BulkAsk | null>(null);
   const [menu, setMenu] = useState<"" | "move" | "reassign">("");
   // A key's gesture lands here: m and a open their menu, e, p and ⌘⌫ raise the one ask. A key never
@@ -469,6 +494,17 @@ function BulkBar(p: { rows: Task[]; pick?: BarPick; onPicked?: () => void; onBul
     p.onPicked?.();
   }, [p.pick]);
   const c = bulkCounts(p.rows);
+  /** D360: 放进一个分组 / Put in a group: the name being typed. */
+  const [group, setGroup] = useState<string | null>(null);
+  const merge = bulkOf(p.rows.map((x) => x.id)).merge; // D508
+  const each = (action: "merge" | "open_pr") => {
+    for (const x of merge) A.taskAction(x.id, action);
+    p.onClear();
+  };
+  const make = () => {
+    A.send({ t: "task_group", op: "make", taskIds: p.rows.map((x) => x.id), ...(group?.trim() ? { name: group.trim() } : {}) });
+    p.onClear();
+  };
   // On a phone each action is a clay button a thumb can find; on a desk they are the bar's text.
   const actKind = p.phone ? "secondary" : "text";
   const machines = computers();
@@ -491,8 +527,27 @@ function BulkBar(p: { rows: Task[]; pick?: BarPick; onPicked?: () => void; onBul
           <Btn kind="secondary" size="sm" label={t("onhand.bulk.go")} onClick={() => (p.onBulk(ask), setAsk(null))} />
           <Btn kind="text" size="sm" label={t("onhand.bulk.cancel")} onClick={() => setAsk(null)} />
         </>
+      ) : group !== null ? (
+        <span class="gmake">
+          <Field
+            value={group}
+            label={t("group.make.name")}
+            placeholder={t("group.make.name")}
+            maxLength={40}
+            autoFocus
+            onInput={setGroup}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") e.stopPropagation(), setGroup(null);
+              if (e.key === "Enter") make();
+            }}
+          />
+          <Btn kind="secondary" size="sm" label={t("group.make.go")} onClick={make} />
+          <Btn kind="text" size="sm" label={t("onhand.bulk.cancel")} onClick={() => setGroup(null)} />
+        </span>
       ) : (
         <>
+          {merge.length > 0 && <Btn kind={actKind} size="sm" label={t("onhand.sel.merge", merge.length)} onClick={() => each("merge")} />}
+          {merge.length > 0 && <Btn kind={actKind} size="sm" label={t("onhand.sel.pr", merge.length)} onClick={() => each("open_pr")} />}
           {(!p.phone || c.end > 0) && <Btn kind={actKind} size="sm" label={t("onhand.bulk.end")} disabled={!c.end} onClick={() => setAsk({ op: "end" })} />}
           {(!p.phone || c.pause > 0) && <Btn kind={actKind} size="sm" label={t("onhand.bulk.pause")} disabled={!c.pause} onClick={() => setAsk({ op: "pause" })} />}
           {(!p.phone || c.cont > 0) && <Btn kind={actKind} size="sm" label={t("onhand.bulk.continue")} disabled={!c.cont} onClick={() => setAsk({ op: "continue" })} />}
@@ -521,6 +576,7 @@ function BulkBar(p: { rows: Task[]; pick?: BarPick; onPicked?: () => void; onBul
             )}
           </span>}
           {(!p.phone || c.drop > 0) && <Btn kind={actKind} size="sm" label={t("onhand.bulk.drop")} disabled={!c.drop} onClick={() => setAsk({ op: "drop" })} />}
+          {p.rows.length >= 2 && <Btn kind={actKind} size="sm" label={t("group.make")} onClick={() => setGroup("")} />}
         </>
       )}
     </SelectionBar>
@@ -573,6 +629,9 @@ export function roundsAsOne(rows: Task[], keeps: KeepSheet[], open: Set<string>)
   });
 }
 
+/** A part of Compact: a state or a project under its name, or one unnamed run. lead: cards over its rows. */
+export type ListSection = { key: string; name?: string; n?: number; lead?: ComponentChildren; items: ListItem[] };
+
 /** The List is one line a row from this width on; under it, the board's two. */
 export const LIST_LINE = 860;
 
@@ -581,7 +640,7 @@ export type ListShape = { line: boolean; pr: boolean; project: boolean; computer
 /** The columns that earn their place (D702, D1152): at least a third of the rows have something in it and
  *  they differ. The title is never squeezed: narrower than LIST_LINE a row is the board's own two lines, and a fact without a
  *  column stands after the sentence. */
-export function listShape(rows: Task[], width: number): ListShape {
+export function listShape(rows: Task[], width: number, projects = true): ListShape {
   const none = { line: false, pr: false, project: false, computer: false, agent: false, header: false, template: "1fr" };
   if (width < LIST_LINE) return none;
   const third = (n: number) => n > 0 && n * 3 >= rows.length;
@@ -590,7 +649,7 @@ export function listShape(rows: Task[], width: number): ListShape {
     return third(all.length) && new Set(all).size > 1;
   };
   const on = {
-    project: earns((x) => x.card?.projectKey ?? ""),
+    project: projects && earns((x) => x.card?.projectKey ?? ""),
     computer: earns((x) => ((p) => (p.kind === "none" ? "" : (p.device ?? "local")))(placeOf(x))),
     agent: earns((x) => x.card?.harness ?? ""),
     pr: third(rows.filter((x) => !!prFact(x)).length),
@@ -649,6 +708,7 @@ function ListRow(p: {
   sel: boolean;
   shape: ListShape;
   usual: Pick<RowCtx, "project" | "computer">;
+  heading?: string;
   picking?: boolean;
   onHold?: () => void;
   onOpen: () => void;
@@ -658,7 +718,7 @@ function ListRow(p: {
   onRounds: (id: string) => void;
 }) {
   const task = p.it.task;
-  const s = rowSays(task, { room: "list", short: !p.shape.line, ...p.usual });
+  const s = rowSays(task, { room: "list", short: !p.shape.line, headings: [p.heading ?? ""], ...p.usual });
   // D498, D1122: a row at work says its latest step, so its history is asked for once.
   useEffect(() => void (s.mark === "working" && ensureSteps(task)), [task.id, s.mark, A.S.welcomed]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -720,27 +780,22 @@ function ListRow(p: {
   );
 }
 
+/** Compact: the table, a sheet a section. The columns are one set for all of them, named once over the first. */
 export function ListBoard(p: {
-  room: "full" | "phone" | "side";
-  tasks: Task[];
-  items: ListItem[];
+  room: Room;
+  sections: ListSection[];
+  /** Says so when there is nothing. */
+  empty: boolean;
   usual: Pick<RowCtx, "project" | "computer">;
-  filter: TaskFilter;
-  sort: TaskSort;
-  mode: BoardMode;
+  /** False under the projects' own names: a row never says its project again. */
+  projects: boolean;
   focus: string;
   sel: Set<string>;
-  onFilter: (f: TaskFilter) => void;
-  onSort: (s: TaskSort) => void;
   onFocus: (id: string) => void;
   onPick: (id: string, e: MouseEvent) => boolean;
   onOpen: (id: string) => void;
-  onClear: () => void;
-  onBulk: (ask: BulkAsk) => void;
   onAction: (id: string, op: RowOp) => void;
   onRounds: (id: string) => void;
-  pick?: BarPick;
-  onPicked?: () => void;
   picking?: boolean;
   onPicking?: (on: boolean, id?: string) => void;
 }) {
@@ -756,57 +811,49 @@ export function ListBoard(p: {
     ob.observe(el);
     return () => ob.disconnect();
   }, []);
-  // D676 (research/247 §5.4): a phone picks with Select or a finger held on a row (no ⌘, no hover);
-  // each row then shows its pick as a drawn tick, and the bar stands at the screen's foot.
+  // D676 (research/247 §5.4): a phone picks with a finger held on a row (no ⌘, no hover); each row
+  // then shows its pick as a drawn tick, and the bar stands at the screen's foot.
   const touch = p.room !== "full";
-  const shape = listShape(p.items.map((x) => x.task), touch ? 0 : width);
+  const shape = listShape(p.sections.flatMap((x) => x.items.map((i) => i.task)), touch ? 0 : width, p.projects);
+  const first = p.sections.find((x) => x.items.length);
   return (
     <div ref={box} class={`onhand-list-table${p.picking ? " picking" : ""}`}>
-      {p.items.length > 0 && (
-        <div class={`otable${shape.line ? "" : " two"}`} role="table" aria-label={t("onhand.list")} style={{ "--list-grid": shape.template } as never}>
-          {shape.header && (
-            <div class="otable-head" role="row">
-              <span aria-hidden="true" />
-              <span role="columnheader">{t("onhand.col.title")}</span>
-              <span role="columnheader">{t("onhand.col.step")}</span>
-              {shape.project && <span role="columnheader">{t("onhand.col.project")}</span>}
-              {shape.computer && <span role="columnheader">{t("onhand.col.computer")}</span>}
-              {shape.agent && <span role="columnheader">{t("onhand.col.agent")}</span>}
-              {shape.pr && <span role="columnheader">PR</span>}
-              <span class="c-age" role="columnheader">{t("onhand.col.age")}</span>
+      {p.sections.map((sec) => (
+        <section key={sec.key} class="tsec" aria-label={sec.name && `${sec.name} ${sec.n ?? sec.items.length}`}>
+          {sec.name && (
+            <h2>
+              <span class="nm">{sec.name}</span>
+            </h2>
+          )}
+          {sec.lead}
+          {sec.items.length > 0 && (
+            <div class={`otable${shape.line ? "" : " two"}`} role="table" aria-label={sec.name ?? t("onhand.all")} style={{ "--list-grid": shape.template } as never}>
+              {shape.header && sec === first && (
+                <div class="otable-head" role="row">
+                  <span aria-hidden="true" />
+                  <span role="columnheader">{t("onhand.col.title")}</span>
+                  <span role="columnheader">{t("onhand.col.step")}</span>
+                  {shape.project && <span role="columnheader">{t("onhand.col.project")}</span>}
+                  {shape.computer && <span role="columnheader">{t("onhand.col.computer")}</span>}
+                  {shape.agent && <span role="columnheader">{t("onhand.col.agent")}</span>}
+                  {shape.pr && <span role="columnheader">PR</span>}
+                  <span class="c-age" role="columnheader">{t("onhand.col.age")}</span>
+                </div>
+              )}
+              {sec.items.map((it) => {
+                const id = it.task.id;
+                return <ListRow key={id} it={it} at={p.focus === id} sel={p.sel.has(id)} shape={shape} usual={p.usual} heading={p.projects ? "" : sec.name} picking={touch && p.picking} onHold={touch && !p.picking ? () => p.onPicking?.(true, id) : undefined} onOpen={() => p.onOpen(id)} onPick={(e) => p.onPick(id, e)} onFocus={() => p.onFocus(id)} onAction={touch ? undefined : (op) => p.onAction(id, op)} onRounds={p.onRounds} />;
+              })}
             </div>
           )}
-          {p.items.map((it) => {
-            const id = it.task.id;
-            return <ListRow key={id} it={it} at={p.focus === id} sel={p.sel.has(id)} shape={shape} usual={p.usual} picking={touch && p.picking} onHold={touch && !p.picking ? () => p.onPicking?.(true, id) : undefined} onOpen={() => p.onOpen(id)} onPick={(e) => p.onPick(id, e)} onFocus={() => p.onFocus(id)} onAction={touch ? undefined : (op) => p.onAction(id, op)} onRounds={p.onRounds} />;
-          })}
-        </div>
-      )}
-      {!p.items.length && <p class="none">{t("onhand.list.none")}</p>}
-      {(p.sel.size > 0 || (touch && p.picking)) && <BulkBar phone={touch} rows={p.tasks.filter((x) => p.sel.has(x.id))} pick={p.pick} onPicked={p.onPicked} onBulk={p.onBulk} onClear={p.onClear} />}
+        </section>
+      ))}
+      {!p.sections.length && p.empty && <p class="none">{t("onhand.list.none")}</p>}
       {!touch && L.keysUsed && (
         <div class="list-foot">
           <Btn kind="text" size="sm" class="keys-hint" label={t("onhand.keys.hint")} onClick={() => ((A.sheet = { kind: "keys" }), A.changed())} />
         </div>
       )}
-    </div>
-  );
-}
-
-/** The saved views under the projects, in the project column: the built-ins first (only those with
- *  rows), then the person's own. */
-export function BoardViews(p: { tasks: Task[] }) {
-  // The consumer stays calm: under eight tasks there are no views, as there is no list.
-  if (p.tasks.length < LIST_FROM) return null;
-  const vs = savedViews(p.tasks);
-  if (!vs.length) return null;
-  return (
-    <div class="view-list" role="group" aria-label={t("onhand.views")}>
-      {/* D702: one view is a row, not a section under an orphan heading. */}
-      {vs.length > 1 && <small class="view-head">{t("onhand.views")}</small>}
-      {vs.map((v) => (
-        <Btn key={v.id} kind="text" size="sm" class="view-row" label={viewName(v)} onClick={() => applyView(v)} />
-      ))}
     </div>
   );
 }

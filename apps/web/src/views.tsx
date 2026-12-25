@@ -1,7 +1,7 @@
 // The phone's screens: the conversation (default), 任务 / On hand, an opened task, and the
 // sheets (a decision opened from a notification; this phone's settings). Behavior follows the
 // desktop client (apps/desktop/internal/views); copy comes only from i18n.ts.
-import { deskNow, LooksRow, looksShown, PhoneTabs, useTabSwipe } from "./focus.tsx";
+import { PinTabs, useTabSwipe } from "./desk.tsx";
 import { PicksBlock } from "./picks.tsx";
 import { openPhone, PhoneAskBody } from "./phone-use.tsx";
 import { seeDraft } from "./finds.tsx";
@@ -121,7 +121,7 @@ import { dividerSeq, NewDivider, OlderWait, useFollow, useOlder, WayBack } from 
 import { draftRedrawsApp, gapOf, type Hand, handDone, handOn, shiftUnder, stillFollowing, watchHand } from "./follow.ts";
 import { captureTaskPlace, readTaskPlace, resolveTaskLanding, saveTaskPlace, TASK_JUMP_GAP, taskPlaceEpoch, type TaskPlace, type TaskScrollBridge } from "./task-place.ts";
 import { isImage, plainWords, type MediaRef } from "@ducter/protocol";
-import { FillButton, FullTop } from "./board.tsx";
+import { FillButton } from "./board.tsx";
 import { barDoorPartner, centerIn, doorItems, doorLineWords, L as OnHandState, OnHandList, settledLine, storyOf, taskNext } from "./onhand.tsx";
 import { dateOf, PastSheet } from "./past.tsx";
 import { Palette } from "./palette.tsx";
@@ -2526,9 +2526,9 @@ export function Top({ back, plus, level, extra, own, up }: { back?: string; plus
           // on a phone alike, as an opened task's does: ‹ 任务.
           // Go straight to the named place instead of history.back(): Android's backOne() pushes
           // routes onto history, so history.back() could bounce from Tasks back into a task.
-          <button class="back" aria-label={up ? up.label : tasks ? t("nav.onhand") : back} onClick={() => (up ? up.go() : A.go({ name: tasks ? "onhand" : "conv" }))}>
+          <button class="back" aria-label={up ? up.label : tasks ? t("onhand.all") : back} onClick={() => (up ? up.go() : A.go({ name: tasks ? "onhand" : "conv" }))}>
             <Back />
-            {up ? up.label : tasks ? t("nav.onhand") : t("nav.conversation")}
+            {up ? up.label : tasks ? t("onhand.all") : t("nav.conversation")}
           </button>
         )}
         <span style={{ flex: 1 }} />
@@ -3257,11 +3257,10 @@ export function OnHand() {
   // D216: the one list, as the phone or beside the conversation.
   return (
     <>
-      <Top back={t("nav.back")} plus={!K.open} level={t("onhand.title")} up={K.open ? { label: t("onhand.title"), go: closeKeep } : undefined} />
-      {!K.open && <LooksRow />}
+      <Top back={t("nav.back")} plus={!K.open} level={t("onhand.all")} up={K.open ? { label: t("onhand.all"), go: closeKeep } : undefined} />
+      <PinTabs />
       <main class="scroll" style={{ gap: 16 }}>
-        {/* D1121: with the ways of looking under the bar, they say where this is; the title is read out only. */}
-        {!wide && !K.open && <h1 class={looksShown() ? "sr" : "page-title"}>{t("onhand.title")}</h1>}
+        {!wide && !K.open && <h1 class="page-title">{t("onhand.all")}</h1>}
         {nothing ? (
           <div class="calm">{t("onhand.empty", A.S.personaName)}</div>
         ) : (
@@ -3503,7 +3502,17 @@ function FolderChangesView({ task }: { task: Task }) {
   );
 }
 
-export function TaskView({ id, full, column }: { id: string; full?: boolean; /** D685: one column beside another: its own head is above it, never the whole screen's bar. */ column?: boolean }) {
+/** Where a task stands in a word: the head's tag. */
+const stateWordOf = (task: Task): string => {
+  const a = attention(task);
+  // Waiting on you with nothing to answer: its turn (D152).
+  if (a === "needs_you" && !A.S.pendingDecision(task.id)) return t("task.your.turn");
+  return (a === "blocked" && backWords(A.S.waiterFor(task.id))) || (isGoing(task) ? t("going.state") : tagLabel(a));
+};
+/** D484: where it stands in one sentence, as Share sends it: what it waits for, else its state. */
+export const stateSentenceOf = (task: Task): string => (attention(task) === "blocked" && storyOf(task).words) || stateWordOf(task);
+
+export function TaskView({ id, full, column, tight: barTight }: { id: string; /** On its own at the whole screen: the frame's bar is over it (board.tsx). */ full?: boolean; /** One column of a group's layout: its tab names it, so its head doesn't again. */ column?: boolean; /** The frame's bar had no room for its PR and verb. */ tight?: boolean }) {
   const task = A.S.tasks.get(id);
   const phone = usePhone();
   // D635: a task beside the conversation (a wide pane or a fold split) has the compact bar
@@ -3513,7 +3522,8 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
   const scroller = useRef<HTMLDivElement>(null);
   // A narrow pane's bar (a foldable's half, an iPad's pane): its PR chip and verb stand in the
   // head and the workbench is ⋯'s row, so ‹ Tasks, ⋯ and the fill always stay in the bar (D635).
-  const tight = useBarTight(scroller, barKey(task), compact && !column);
+  const ownTight = useBarTight(scroller, barKey(task), compact && !column && !full);
+  const tight = full ? !!barTight : ownTight;
   // D716 (#306, amending D210 (9)) + D254: open at latest messages on first visit (or when
   // left at the end), finished or not, or at the last-read turn when left scrolled up; stay pinned
   // during streaming, index arrival, and sends.
@@ -3706,16 +3716,14 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
   // D142: a folder task's list, again whenever its count or an undo / keep moved on.
   const isFolder = !!task && placeOf(task).kind === "folder";
   useEffect(() => void (isFolder && A.folderChanges(id)), [id, A.S.welcomed, isFolder, task?.card?.folder?.at, task?.acted]);
-  // D1092: on a phone (and up to two panes) 专注 / Focus is this one column, its tabs under the bar.
-  const desk = !column && !full && !wideNow ? deskNow() : undefined;
-  useTabSwipe(desk, scroller);
+  // D1154: where no sidebar stands, what is pinned is one row of tabs under the bar.
+  const tabs = !column && !full;
+  useTabSwipe(tabs && !wideNow, scroller);
   if (!task)
     return (
       <>
-        {/* The whole screen always has its crumbs, even while the task's history is on its way:
-            a deep link used to draw a bare back bar over the empty page instead of 对话 / 任务. */}
-        {full ? <FullTop /> : <Top back={t("nav.back")} />}
-        {desk && <LooksRow inTask />}
+        {tabs && <Top back={t("nav.back")} />}
+        {tabs && <PinTabs />}
         <main class="scroll">
           <div class="small">{t("task.loading")}</div>
         </main>
@@ -3742,13 +3750,9 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
   // D677: when a result card in the transcript already says this, the head keeps its one line.
   const lede = outcomeSaidBefore(task) ? "" : fullLede;
   const blocks = taskBlocks(task);
-  // Waiting on you with nothing to answer (its turn ended on a question in its own words, or a
-  // wait ran out): say so, never a mystery (D152).
-  const yourTurn = a === "needs_you" && !d;
   const canSwitch = !!harnessOf(task) && !["dropped", "superseded"].includes(a);
-  const stateWord = yourTurn ? t("task.your.turn") : (a === "blocked" && backWords(A.S.waiterFor(id))) || (isGoing(task) ? t("going.state") : tagLabel(a));
-  // D484: where it stands in one sentence, as Share sends it: what it waits for, else its state.
-  const stateSentence = a === "blocked" ? storyOf(task).words || stateWord : stateWord;
+  const stateWord = stateWordOf(task);
+  const stateSentence = stateSentenceOf(task);
   // D484: its pull request, one tap from the head while it is not finished (a finished one's
   // result has its own buttons).
   const pr = !finished(task) ? taskPr(task) : undefined;
@@ -3757,15 +3761,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
   const agentJob: BgJob | undefined = av ? (task.card?.background?.jobs.find((j) => j.id === av.job) ?? { id: av.job, kind: "agent", title: "", at: task.openedAt ?? "", state: "unknown" }) : undefined;
   return (
     <>
-      {column ? null : full ? (
-        // D184: the whole screen, as the Mac shows an opened task: the crumbs (Pause and Cancel
-        // task are in the foot, D210, D213); D635: its own actions, the workbench included, are
-        // in the one ⋯ menu.
-        <FullTop task={task}>
-          {!tight && <TaskHeadActs task={task} />}
-          <TaskMenu task={task} state={stateSentence} />
-        </FullTop>
-      ) : (
+      {tabs && (
         <Top
           back={t("nav.back")}
           // D813: one screen, one back: with a subagent's conversation open, the bar's back
@@ -3791,8 +3787,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
           }
         />
       )}
-      {desk && <LooksRow inTask />}
-      {desk && <PhoneTabs desk={desk} />}
+      {tabs && <PinTabs />}
       {/* D544: a task in rounds keeps who it is while its transcript is read. */}
       <LoopLine task={task} scroller={scroller} />
       <main class="scroll task-page" data-look={A.lookOf(task.card?.persona)} ref={scroller} onScroll={(e) => {
@@ -3819,11 +3814,12 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
         <div class="task-head" data-hero={id}>
           {/* D542: the partner's mark at the title's size, inline before it, never a poster beside the
               page (what it waits for is the wait line's words). */}
-          <span class="face">
+          {!column && <span class="face">
             <Avatar size={28} state={faceOf(a)} still={stillFace(a)} who={A.nameOf(task.card?.persona)} wear={A.wearOf(task.card?.persona) ?? {}} />
-          </span>
+          </span>}
           <div class="head-words">
-            <h1 title={safe(title(task))}>{safe(cutAtWord(shortTitle(title(task)), 90)) || t("task.unknown")}</h1>
+            {/* Under its tab, which has the name, the head starts with where the task stands. */}
+            <h1 class={column ? "sr" : undefined} title={safe(title(task))}>{safe(cutAtWord(shortTitle(title(task)), 90)) || t("task.unknown")}</h1>
             <TaskMeta task={task} stateLabel={stateWord} />
             {/* D602: 结束任务 asks in place, one line under the meta line. */}
             <EndAsk task={task} />
@@ -3834,8 +3830,9 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
             {a === "blocked" && !A.S.waiterFor(id) && taskNext(task) && <p class="waitnext">{taskNext(task)}</p>}
             {/* D679: a phone's one-column bar has no room for the PR: it stands here, its
                 chip and its verb; wider, the bar carries them (TaskHeadActs), unless the bar is
-                too narrow for them beside ‹, ⋯ and the fill (a foldable's half, useBarTight). */}
-            {((!compact && headPrs(task)) || (tight && (headPrs(task) || headVerb(task)))) && (
+                too narrow for them beside ‹, ⋯ and the fill (a foldable's half, useBarTight), and in a
+                group's column, which has no bar of its own (D1154). */}
+            {((!compact && !column && headPrs(task)) || ((tight || column) && (headPrs(task) || headVerb(task)))) && (
               <div class="head-pr">
                 <PrChip task={task} />
                 <TaskVerb task={task} />

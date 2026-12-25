@@ -88,8 +88,6 @@ export function useCanFill(level: "onhand" | "task"): boolean {
 /** Where Esc goes from a route: up one level (an opened task → On hand → the conversation), as on
  *  the Mac. A whole-screen task goes up to the whole-screen On hand; from there, the two panes. */
 export function upFrom(r: Route): Route | undefined {
-  // D1092: 专注 / Focus is a way of looking at Tasks: up from it is the conversation, as from the board.
-  if (r.name === "task" && A.inFocus?.()) return { name: "conv" };
   if (r.name === "task") {
     // D1122: on one pane a task opened from the conversation goes back to it, one from Tasks to Tasks.
     if (!r.full && !wideNow() && A.taskFrom === "conv") return { name: "conv" };
@@ -108,7 +106,7 @@ export function escUp(e: KeyboardEvent) {
   const el = document.activeElement;
   if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) return;
   // D535: a drill-in inside On hand (a Keep's page) goes up to the overview first.
-  if (A.route.name === "onhand" && A.upInPlace?.()) return void e.preventDefault();
+  if (A.route.name === "onhand" && (A.upInPlace?.() || A.wholeTasks?.())) return void e.preventDefault();
   // D722: the subject lens leaves first; Esc never takes the conversation away under it.
   if (A.route.name === "conv" && A.lens) return void (e.preventDefault(), A.lensSet(undefined));
   const up = upFrom(A.route);
@@ -202,7 +200,7 @@ export function backOne(): boolean {
   if (A.route.name === "conv" && A.quoteNote) return A.openQuoteNote(undefined), syncBack(), true;
   if (A.route.name === "conv" && A.lens) return A.lensSet(undefined), syncBack(), true;
   if (A.route.name === "task" && A.closeBenchSheet?.()) return syncBack(), true;
-  if (A.route.name === "onhand" && A.upInPlace?.()) return syncBack(), true;
+  if (A.route.name === "onhand" && (A.upInPlace?.() || A.wholeTasks?.())) return syncBack(), true;
   const up = upFrom(A.route);
   if (up) {
     A.go(up);
@@ -222,15 +220,11 @@ export function tabTitle(needs: number, name = "Ducter"): string {
   return needs > 0 ? `(${needs}) ${name}` : name;
 }
 
-/** D216, D244: room for On hand's rail beside a task at the whole screen: the rail
- *  (clamp(300px, 22vw, 340px)), then the task with at least ~800 of its own, so an 11" iPad held
- *  across (1180–1194) has it. Keep in step with `.with-rail` in static/app.css. */
-export const ROOMY = "(min-width: 1120px)";
 /** D754 (Batch A): from 1000 the web Settings is a place with the Mac's rail (settings-page,
  *  app.css), not a phone sheet over a dimmed app; below it keeps the sheet. */
 export const SETTINGS_PAGE = "(min-width: 1000px)";
-/** All three (rail, task, workbench) from here, as on the Mac; under it an open workbench takes the
- *  rail's place (Lody's two-slot rule), never a sheet. */
+/** All three (the sidebar, a task, its workbench) from here, as on the Mac; under it an open workbench
+ *  takes the sidebar's place (Lody's two-slot rule), never a sheet. */
 export const ROOMY_BENCH = "(min-width: 1560px)";
 export function useRoomy(query: string): boolean {
   const q = () => (typeof matchMedia === "function" ? matchMedia(query) : undefined);

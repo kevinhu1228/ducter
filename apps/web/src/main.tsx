@@ -15,15 +15,15 @@ import { startPhrases } from "./phrases.ts";
 import { listenForCodeCopy } from "./conv-copy.ts";
 import { Avatar, Conversation, OnHand, Places, Sheets, TaskView, Toasts } from "./views.tsx";
 import { LiveView } from "./live.tsx";
-import { Board, Rail } from "./board.tsx";
-import { sidebarBesideTask, sidebarKey } from "./sidebar.tsx";
-import { deskNow, FocusView } from "./focus.tsx";
-import { openKey, ROOMY, ROOMY_BENCH, useRoomy } from "./wide.ts";
+import { TasksFull } from "./board.tsx";
+import { sidebarKey } from "./sidebar.tsx";
+import { deskNow, useColumnWidth } from "./desk.tsx";
+import { isLayout } from "./desk-model.ts";
+import { openKey, ROOMY_BENCH, useRoomy } from "./wide.ts";
 import { PartnerList, clayFilter, partnerKey } from "./partners.tsx";
 import { backOne, escUp, layerUp, phoneNow, syncBack, syncBackSoon, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
 import { convFindKey } from "./conv-find.tsx";
 import { benchKey, benchOpen, benchShown, Workbench } from "./workbench.tsx";
-import { TaskColumns, useColumnWidth } from "./task-cols.tsx";
 import { liveInBench } from "./live.tsx";
 import { nthKey, walkKey } from "./onhand.tsx";
 import { colsKey, composeKey, keysKey } from "./keymap.tsx";
@@ -104,64 +104,33 @@ function App() {
   // D184: On hand, or an opened task, can take the whole screen as the Mac shows it; the two
   // panes stay the default and come back in one move (⌘2, the header's button, Esc).
   const fill = useFill();
-  // D685 (D677 (2)): the opened tasks standing side by side. The width shows up to three;
-  // the extras fold away in order. A phone never splits.
   const winW = useColumnWidth();
-  const cols = r.name === "task" && !phone ? A.columns(winW, phone) : { shown: [], hidden: 0 };
-  const multi = r.name === "task" && !phone && A.beside.length > 1 && A.beside.includes(r.id);
+  // D1154: the opened task stands in its group's layout at the whole screen.
+  const several = r.name === "task" && fill && isLayout(deskNow()!);
   // D214: the opened task's workbench: wide, a column at the whole screen's right; else a sheet;
-  // D685: with several columns it opens as a sheet over the focused one.
+  // in a group's layout it opens as a sheet over the focused column.
   const benchTask = r.name === "task" ? A.S.tasks.get(r.id) : undefined;
-  const benched = benchOpen(benchTask) && (fill || !wide || multi);
+  const benched = benchOpen(benchTask) && (fill || !wide);
   A.liveInBenchId = liveInBench.taskId = benchShown.taskId = benched && benchTask ? benchTask.id : "";
-  // D216: a task at the whole screen keeps On hand beside it as a rail when there is room (more
-  // room when its workbench is open beside it too).
-  const roomy = useRoomy(ROOMY);
+  // D244: the sidebar, a task and its workbench all stand from 1560; under it an open workbench takes
+  // the sidebar's place. On a book fold a task opened at the whole screen stands in the second half
+  // with the sidebar in the first, nothing across the fold.
   const roomyBench = useRoomy(ROOMY_BENCH);
-  // D244: from 1120 the rail; all three from 1560, and under it an open workbench takes the rail's
-  // place (two slots). On a book fold, a task opened from the whole-screen On hand stands in the
-  // second half with the rail in the first, nothing across the fold.
   // D635: a book unfolded flat (no hinge gap) is a plain wide screen: the book's half-and-half
   // rules apply only while the fold stands (half-open) or a real hinge parts the two screens.
   const bookFold = split?.kind === "book";
   const book = bookFold && !(split.flat && split.gap === 0);
-  const plainWide = !split || (split.kind === "book" && !!split.flat && split.gap === 0);
-  // D966: beside an opened task the sidebar shows where the window has the room, unless ⌃⌘S folded it;
-  // narrower, ⌃⌘S shows it.
-  const rail = r.name === "task" && (book ? fill : plainWide && sidebarBesideTask(benched && !multi ? roomyBench : roomy));
-  // With several columns the rail stays at the left (the workbench is a sheet over one column).
-  const railCols = r.name === "task" && plainWide && sidebarBesideTask(roomy);
   // D244: a task open on this device is seen, whatever it says now (seen.ts: 新结果 / New result).
   if (benchTask) markSeen(benchTask.id, benchTask.card?.updatedAt);
   // D262: a first open settles on the calm ground (at most 1.5 s) instead of flashing the system's
   // language before the person's. After every hook, so their order never changes.
   if (A.settling()) return <main class="boot" aria-busy="true" />;
-  // D1092: 专注 / Focus: the opened task stands on the person's pinned desk: at the whole screen its columns
-  // of tabs; on a phone its tabs as one row (TaskView draws them); beside the conversation, never.
-  const desk = r.name === "task" && fill && plainWide ? deskNow() : undefined;
   return (
     <>
-      {desk ? (
-        <FocusView desk={desk} width={winW} bench={benched} />
-      ) : multi ? (
-        <TaskColumns ids={cols.shown} hidden={cols.hidden} focused={r.id} rail={railCols} bench={benched} />
-      ) : fill ? (
-        <div class={`${book ? `full ${split!.kind}` : "full"}${benched && !bookFold ? " benched" : ""}`}>
-          {r.name === "task" ? (
-            rail ? (
-              <div class="with-rail">
-                <Rail />
-                <div class="beside-rail">
-                  <TaskView key={r.id} id={r.id} full />
-                </div>
-              </div>
-            ) : (
-              <TaskView key={r.id} id={r.id} full />
-            )
-          ) : (
-            <Board />
-          )}
-          {benched && benchTask && <Workbench key={benchTask.id} task={benchTask} sheet={bookFold} />}
+      {fill ? (
+        <div class={`${book ? `full ${split!.kind}` : "full"}${benched && !bookFold && !several ? " benched" : ""}`}>
+          <TasksFull task={r.name === "task" ? { id: r.id, it: benchTask } : undefined} width={winW} bench={benched} tight={benched && !roomyBench} book={book} />
+          {benched && benchTask && !several && <Workbench key={benchTask.id} task={benchTask} sheet={bookFold} />}
         </div>
       ) : wide ? (
         <div class={split ? `panes ${split.kind}` : "panes"}>
@@ -446,7 +415,6 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   A.start(base, api, me, token);
   A.fromHash();
   // D685: the columns of the last window come back; the URL (a link, Back) still wins.
-  A.restoreColumns();
   // The app's menus and hardware-keyboard shortcuts (⌘N, ⌘1…⌘4, ⌘, and ⌘K, as on the Mac; D176).
   (globalThis as { ducterCommand?: (c: string) => void }).ducterCommand = (c) => A.command(c);
   // D573: the Android app's Back asks the page first: the layer on top closes, else the place goes

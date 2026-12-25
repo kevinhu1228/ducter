@@ -39,7 +39,7 @@ export type RowCtx = {
   computer?: string;
   /** The partner the person is with. */
   partner?: string;
-  /** Little room on line 1: a return is its hour alone. */
+  /** Two lines a row in the List: a PR's state is the sentence's, so the chip is its number. */
   short?: boolean;
 };
 
@@ -106,7 +106,7 @@ export function signStill(x: Task, now = Date.now()): boolean {
 /** Decides a task's row. */
 export function rowSays(x: Task, ctx: RowCtx, now = Date.now()): RowSays {
   const mark = signOf(x);
-  const s: RowSays = { mark, title: title(x) || t("task.unknown"), time: rowWhen(x, mark, !!ctx.short, now), ...rowSentence(x, mark, ctx.room), facts: [], left: [] };
+  const s: RowSays = { mark, title: title(x) || t("task.unknown"), time: rowWhen(x, mark, now), ...rowSentence(x, mark, ctx.room), facts: [], left: [] };
   if (s.mark === "done" && !s.ink) s.ink = "muted"; // what you have seen recedes
   if (ctx.room === "sidebar" || ctx.room === "phone") {
     // The mark says it waits; the title gets the room.
@@ -204,6 +204,8 @@ function rowSentence(x: Task, mark: RowSign, room: RowRoom): Pick<RowSays, "sent
     if (run?.state === "away") return says(t("keep.beat.awayShort"));
     if (run?.now) return says(run.now);
     if (mark === "rounds") return says(roundsLine(x.card!.rounds!)[0] ?? words);
+    // D1154: 执行了 1 条命令 is what the mark says already: a tool step alone is no sentence.
+    if (mark === "working" && story.mark) return says("");
     // D467: a wait that only says the title again gives way to what the task last said, or its deadline.
     if (a === "blocked" && echoes(title(x), words)) {
       const w = A.S.waiterFor(x.id);
@@ -218,7 +220,7 @@ const firstLine = (x: Task) => sayable((x.card?.lastReport?.summary ?? reportOf(
 
 /** A row's one time: how long this turn has run, when a wait is back, when it finished today, else
  *  how long ago it last changed. The same words on every surface. */
-function rowWhen(x: Task, mark: RowSign, short: boolean, now: number): string {
+function rowWhen(x: Task, mark: RowSign, now: number): string {
   const c = x.card;
   if (x.acting) {
     const p = placeOf(x);
@@ -229,12 +231,7 @@ function rowWhen(x: Task, mark: RowSign, short: boolean, now: number): string {
   if (!c?.updatedAt) return "";
   if (mark === "waiting") {
     if (attention(x) !== "blocked" || quietWait(x, now)) return "";
-    const w = A.S.waiterFor(x.id);
-    const next = waitNext(w, now).text;
-    const at = w?.check || w?.event ? w.nextLookAt : w?.at;
-    // Another day says itself (tomorrow 7:31), and a narrow List has no room for "back at".
-    if (next && at && !w?.limit && (short || day(A.L, at, now) !== day(A.L, new Date(now).toISOString(), now))) return soon(at, now);
-    return next; // when it last changed is not when it is back
+    return waitNext(A.S.waiterFor(x.id), now).text; // when it last changed is not when it is back
   }
   if ((mark === "going" || mark === "new" || mark === "done") && day(A.L, c.updatedAt, now) === day(A.L, new Date(now).toISOString(), now)) return soon(c.updatedAt, now);
   return ago(A.L, c.updatedAt, now);

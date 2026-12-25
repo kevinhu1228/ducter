@@ -24,7 +24,7 @@ import { pluginWords } from "./i18n-plugins.ts";
 import { setFindWords } from "./i18n-setfind.ts";
 import { groupWords } from "./i18n-groups.ts";
 import { sidebarWords } from "./i18n-sidebar.ts";
-import { focusWords } from "./i18n-focus.ts";
+import { deskWords } from "./i18n-desk.ts";
 import { asksWords } from "./i18n-asks.ts";
 import { subjectWords } from "./i18n-subjects.ts";
 import { firstMeetWords } from "./i18n-first-meet.ts";
@@ -62,7 +62,6 @@ import { lendWords } from "./i18n-lend.ts";
 import { agentSetupWords } from "./i18n-agentsetup.ts";
 import { workerMemWords } from "./i18n-workermem.ts";
 import { workerRecordsWords } from "./i18n-workerrecords.ts";
-import { colsWords } from "./i18n-cols.ts";
 
 import { fallbackChain, negotiate, detect, plural, UI_LANGS, type LangTag } from "@ducter/protocol/src/lang.ts";
 
@@ -182,6 +181,7 @@ const zh: Record<string, string> = {
   "nav.back": "回到对话",
   "header.working": "在做 %d 个",
   "header.needs": "%d 个待你处理",
+  "header.needs.one": "%d 个待你处理",
   "header.failed": "%d 个没做成",
   "header.done": "今天做完 %d 个",
   "header.thinking": "在想…",
@@ -1492,6 +1492,7 @@ const en: Record<string, string> = {
   "nav.back": "Back to the conversation",
   "header.working": "Working on %d",
   "header.needs": "%d need you",
+  "header.needs.one": "%d needs you",
   "header.failed": "%d didn't work out",
   "header.done": "%d done today",
   "header.thinking": "Thinking…",
@@ -4363,8 +4364,8 @@ Object.assign(TABLES.en, groupWords.en);
 // D966: 任务栏 / Sidebar (i18n-sidebar.ts).
 Object.assign(TABLES.zh, sidebarWords.zh);
 Object.assign(TABLES.en, sidebarWords.en);
-Object.assign(TABLES.zh, focusWords.zh);
-Object.assign(TABLES.en, focusWords.en);
+Object.assign(TABLES.zh, deskWords.zh);
+Object.assign(TABLES.en, deskWords.en);
 // D426: several things in one message, under it (i18n-asks.ts).
 Object.assign(TABLES.zh, asksWords.zh);
 Object.assign(TABLES.en, asksWords.en);
@@ -4384,9 +4385,7 @@ Object.assign(TABLES.zh, taskviewWords.zh);
 Object.assign(TABLES.en, taskviewWords.en);
 // D677: the opened task shows the work (i18n-taskio.ts).
 Object.assign(TABLES.zh, taskioWords.zh);
-Object.assign(TABLES.zh, colsWords.zh);
 Object.assign(TABLES.en, taskioWords.en);
-Object.assign(TABLES.en, colsWords.en);
 
 /** Drops a space between two Chinese characters (zh copy spaces around a name for Latin names). */
 /** D78: a space where a Chinese character touches a Latin letter or a digit ("住在%s 上" with "hel"). */

@@ -1,4 +1,5 @@
 // The phone app's state and actions (the views read it and call these). One store, one socket.
+import type { TabTo } from "./desk-model.ts";
 import { ACT_WAIT_MS, Acts } from "./acts.ts";
 import { onWbFrame } from "./workbench-ask.ts";
 import { askFilesAgain, onFileOpenFrame } from "./filelink-ask.ts";
@@ -35,7 +36,6 @@ import { attention, doneTodayOf, finished, LANE, laneOf, looksSecret, olderPage,
 import { harnessName, learnModelLabels, modelName, noteAgentNames, shownDeviceName, spoken, stamp, withoutStaleAgentUpdate, withoutStaleFailure } from "./format.ts";
 import { noteAcpAgents } from "./coin.tsx";
 import { canFillNow, currentSplit, wideNow } from "./fold.ts";
-import { BESIDE_MAX, readBeside, stepColumn, visibleColumns, writeBeside, columnsAt, SPLIT_FROM } from "./beside.ts";
 import { kindOf, navMove } from "./nav.ts";
 import { forgetGlance, keepEvents, loadGlance, saveGlance, type Glance } from "./glance.ts";
 import { gotKeys } from "./media-fresh.ts";
@@ -249,8 +249,8 @@ export interface NewTaskDraft {
   again?: boolean;
   started?: string;
   startedTask?: string;
-  /** D1092: opened from a column's ＋ in 专注 / Focus: the desk it joins and the tab it stands after. */
-  focus?: { desk: string; after: string };
+  /** D1154: asked for beside an open task: which one, and where it stands there. */
+  beside?: { with: string; to: TabTo };
   // D202: the model and effort picked for the chosen agent ("" = the remembered one, else the
   // suggestion and the model's own default); pending: an agent on another computer waiting for a
   // folder there (the place list then shows only that computer's, placeOnly its device id).
@@ -588,11 +588,6 @@ class AppState {
   /** D226: 今天看了什么 / What it looked at today (asked when the switch's detail opens). */
   proactiveDay: import("@ducter/protocol").ProactiveDay | undefined;
   route: Route = { name: "conv" };
-  /** D685 (D677 (2)): the opened tasks standing side by side, in their kept order, the
-   *  focused one among them (`route.id`). Per window, kept on this device (beside.ts). */
-  beside: string[] = readBeside().ids;
-  /** The chip 「旁边还有 n 个」 opened the folded columns as a row of tabs under the head. */
-  besideTabs = false;
   sheet: Sheet = null;
   /** D455: On hand's 添加文件夹 / Add a folder sheet: the computer chosen (a device id) and the way. */
   addf: { device: string; way: "choose" | "clone" | "new"; forTask?: string } = { device: "local", way: "choose" };
@@ -1287,7 +1282,7 @@ class AppState {
     }
     if (f.t === "sidebar_result") {
       // D966: the home's no to a sidebar change: the folds asked for go back to how the home has them.
-      if (!f.ok) this.sbFold.clear(), this.focusRefused?.(), this.toast(this.L.t("sidebar.refused"));
+      if (!f.ok) this.sbFold.clear(), this.deskRefused?.(), this.toast(this.L.t("sidebar.refused"));
       return void this.changed();
     }
     if (f.t === "pins") {
@@ -1544,7 +1539,7 @@ class AppState {
     // on_hand closes the replay that follows a welcome.
     if (f.t === "on_hand" && this.inDoubt) this.S.settleInDoubt(this.inDoubt), (this.inDoubt = undefined);
     // D685: a column that ended or was removed drops out of the row quietly.
-    if (f.t === "on_hand") this.syncBeside();
+    if (f.t === "on_hand") this.deskSettle?.();
     // D481: questions this page and the home disagree about: the home's own events for them.
     if (f.t === "on_hand" && this.S.welcomed && this.conn) {
       const ids = this.S.takeAsksWanted();
@@ -1759,17 +1754,21 @@ class AppState {
   taskFrom: "onhand" | "conv" = "conv";
   /** D1122: how far down 任务 / Tasks was when a task was opened from it, until it is drawn again. */
   onhandTop?: { win: number; box: number };
-  /** D1122: the sidebar's order (sidebar.tsx), which ⌘\ walks. */
+  /** D1122: the sidebar's order (sidebar.tsx), which ⌘⇧[ and ⌘⇧] walk; ⌃1–⌃9 its pinned things. */
   taskOrder?: () => string[];
-  /** D1092: 专注 / Focus (focus.tsx): the task its desk opens on while this device looks at Tasks that way;
-   *  whether the opened task is drawn there; one more task beside it, one just opened there, a step
-   *  from column to column, and the home's no to a layout. */
-  focusHome?: () => string | undefined;
-  inFocus?: () => boolean;
-  focusBeside?: (id: string) => boolean;
-  focusJoin?: (id: string, desk: string, after?: string) => void;
-  focusStep?: (by: 1 | -1) => void;
-  focusRefused?: () => void;
+  openNth?: (n: number) => boolean;
+  /** D1154 (desk.tsx): a task beside the open one, or put where a new one was asked for; the chooser of
+   *  one; a step from column to column; the home's word on a change, and its no; the task a device that
+   *  looked at Tasks in 专注 opens on, once. */
+  openBeside?: (id: string) => void;
+  deskPut?: (withId: string, id: string, to: TabTo) => void;
+  pickBeside?: () => void;
+  deskStep?: (by: 1 | -1) => void;
+  deskSettle?: () => void;
+  deskRefused?: () => void;
+  deskFirst?: () => string | undefined;
+  /** All tasks narrowed to a project or a group: back to the whole of it (true when it was). */
+  wholeTasks?: () => boolean;
   /** D535: set by keep.tsx: Esc inside On hand closes its Keep's page first (true when it did). */
   upInPlace?: () => boolean;
   /** Set by workbench.tsx while a phone/fold Workbench sheet is mounted: Back closes it first. */
@@ -2780,17 +2779,17 @@ class AppState {
       const nt = this.nt;
       if (nt.again) {
         // ⇧⌘⏎ (D185): the sheet stays, empty, with the same place, who and when, saying what started.
-        if (nt.focus && f.taskId) this.focusJoin?.(f.taskId, nt.focus.desk, nt.focus.after);
+        if (nt.beside && f.taskId) this.deskPut?.(nt.beside.with, f.taskId, nt.beside.to);
         nt.words = nt.condition = nt.err = "";
         this.picks.delete("new");
         if (f.routine) nt.started = this.L.t("newtask.scheduled", f.routine.triggerWords, f.routine.name);
         else (nt.started = this.L.t("newtask.opened", f.card?.title ?? "")), (nt.startedTask = f.taskId ?? "");
         return this.changed();
       }
-      if (nt.focus && f.taskId) this.focusJoin?.(f.taskId, nt.focus.desk, nt.focus.after);
       this.nt = freshDraft();
       this.picks.delete("new");
       this.sheet = null;
+      if (nt.beside && f.taskId) return void this.deskPut?.(nt.beside.with, f.taskId, nt.beside.to);
       // A start later or on a schedule lives on On hand (its routine card).
       return f.taskId ? this.go({ name: "task", id: f.taskId }) : this.go({ name: "onhand" });
     }
@@ -3989,87 +3988,8 @@ class AppState {
 
   // ---------- navigation ----------
 
-  /** D685: each column is a whole opened task, kept in order with the focused one among
-   *  them. A dropped or superseded task drops out quietly (never a stop of its own). */
-  private keepable(id: string): boolean {
-    const t = this.S.tasks.get(id);
-    if (!t) return !this.S.welcomed; // the first frames may not know it yet: never prune on a guess
-    return !["dropped", "superseded"].includes(attention(t));
-  }
-  private saveBeside() {
-    writeBeside({ ids: this.beside, focus: this.route.name === "task" ? this.route.id : "" });
-  }
-  /** Forgets what ended or was removed; the focused column moves to its neighbour (or On hand). */
-  syncBeside(): void {
-    if (!this.S.welcomed) return;
-    const before = this.beside.join("\n");
-    this.beside = this.beside.filter((id) => this.keepable(id)).slice(-BESIDE_MAX);
-    // A deep link (or a plain open before the first frame) starts the set of one.
-    if (this.route.name === "task" && !this.beside.includes(this.route.id)) {
-      if (this.keepable(this.route.id)) this.beside = [...this.beside, this.route.id].slice(-BESIDE_MAX);
-      else {
-        // The focused task is gone: its neighbour takes the keyboard, else the task depth ends.
-        const next = this.beside.at(-1);
-        this.route = next ? { name: "task", id: next, full: this.route.full } : { name: "onhand", full: true };
-        if (this.route.name === "task") {
-          this.history(this.route.id);
-          const hash = routeHash(this.route);
-          if (typeof location === "object" && location.hash !== hash) history.replaceState(history.state, "", hash);
-        }
-      }
-    }
-    if (before !== this.beside.join("\n")) {
-      this.saveBeside();
-      this.changed();
-    }
-  }
-  /** Plain open: the focused column is replaced in its place, as today; from elsewhere it starts
-   *  the set of one. */
-  private touchBeside(id: string) {
-    if (this.beside.includes(id)) return;
-    const focus = this.route.name === "task" ? this.route.id : "";
-    if (focus && this.beside.includes(focus)) this.beside = this.beside.map((x) => (x === focus ? id : x));
-    else this.beside = [id];
-    this.saveBeside();
-  }
-  /** ⌘-click, 旁边打开 / Open beside, or ⌘\: one more task stands beside the focused one. */
-  openBeside(id: string): void {
-    if (this.inFocus?.()) return void this.focusBeside?.(id);
-    if (id === (this.route.name === "task" ? this.route.id : "")) return void this.focusColumn(id);
-    if (!this.keepable(id)) return;
-    let ids = this.beside.length ? [...this.beside] : [];
-    if (!ids.includes(id)) ids.push(id);
-    while (ids.length > BESIDE_MAX) {
-      const drop = ids.findIndex((x) => x !== id);
-      if (drop < 0) break;
-      ids.splice(drop, 1);
-    }
-    this.beside = ids;
-    // The address follows the focused column (a link, Back and a relaunch all land here).
-    const hash = routeHash({ name: "task", id, full: true });
-    if (typeof location === "object" && location.hash !== hash) history.pushState(history.state, "", hash);
-    this.route = { name: "task", id, full: true };
-    this.markRead();
-    this.history(id);
-    this.saveBeside();
-    this.besideTabs = false;
-    this.changed();
-  }
-  /** The keyboard moves to a column that already stands: no travel, no re-ordering. */
-  focusColumn(id: string): void {
-    if (!this.beside.includes(id)) return void this.openBeside(id);
-    if (this.route.name === "task" && this.route.id === id) return;
-    const hash = routeHash({ name: "task", id, full: true });
-    if (location.hash !== hash) history.replaceState(history.state, "", hash);
-    this.route = { name: "task", id, full: true };
-    this.markRead();
-    this.history(id);
-    this.saveBeside();
-    this.besideTabs = false;
-    this.changed();
-  }
-  /** D1092: a tab in 专注 / Focus takes the front of its column and the keyboard: nothing travels, and
-   *  Back leaves the desk rather than walking its tabs. */
+  /** D1092: a tab takes the front of its column and the keyboard: nothing travels, and
+   *  Back leaves the layout rather than walking its tabs. */
   showTab(id: string): void {
     if (this.route.name === "task" && this.route.id === id) return;
     const full = this.route.name === "task" ? this.route.full : canFillNow("task");
@@ -4082,53 +4002,11 @@ class AppState {
     this.history(id);
     this.changed();
   }
-  /** 任务 / Tasks, the way this device looks at it: 专注 / Focus opens its desk (D1092), else the board. */
+  /** 任务 / Tasks: 全部任务 / All tasks. A device that looked at it in 专注 opens once on what was in front. */
   goTasks(): void {
-    const id = this.inFocus?.() ? undefined : this.focusHome?.();
+    const id = canFillNow("onhand") ? this.deskFirst?.() : undefined;
     if (id) return this.go({ name: "task", id, full: true });
-    if (this.inFocus?.()) return this.go({ name: "conv" });
     this.go({ name: "onhand", ...(canFillNow("onhand") ? { full: true } : {}) });
-  }
-  /** ⌃Tab / ⌃⇧Tab, and the columns' own keys: the neighbour in the shown order. */
-  stepFocus(by: 1 | -1): void {
-    if (this.route.name !== "task") return;
-    if (this.inFocus?.()) return void this.focusStep?.(by);
-    const { shown } = visibleColumns(this.beside, this.route.id, typeof innerWidth === "number" ? innerWidth : 1400);
-    const next = stepColumn(shown, this.route.id, by);
-    if (next) this.focusColumn(next);
-  }
-  /** An × in a column's head: the column goes, its task is untouched. The last one leaves the
-   *  task depth for On hand rather than closing the task. */
-  closeColumn(id: string): void {
-    const at = this.beside.indexOf(id);
-    if (at < 0) return;
-    this.beside = this.beside.filter((x) => x !== id);
-    this.saveBeside();
-    if (!this.beside.length) return void this.go({ name: "onhand", full: true });
-    if (this.route.name === "task" && this.route.id === id) return void this.focusColumn(this.beside[Math.min(at, this.beside.length - 1)]!);
-    this.changed();
-  }
-  /** ⌘\: the sidebar's next task that doesn't stand yet opens beside the focused one. */
-  openNextBeside(): void {
-    if (this.route.name !== "task") return;
-    const o = this.taskOrder?.() ?? [];
-    const next = o.slice(o.indexOf(this.route.id) + 1).find((x) => !this.beside.includes(x));
-    if (next) this.openBeside(next);
-  }
-  /** The width decides how many stand; the focused one is always shown, its nearest neighbours
-   *  come back first. Phones never split. */
-  columns(width = typeof innerWidth === "number" ? innerWidth : 1400, phone = false): { shown: string[]; hidden: number } {
-    if (phone || width < SPLIT_FROM) return { shown: this.route.name === "task" ? [this.route.id] : [], hidden: 0 };
-    return visibleColumns(this.beside, this.route.name === "task" ? this.route.id : "", width);
-  }
-  /** On a fresh launch the columns of the last window come back (when there were several). */
-  restoreColumns(): void {
-    const s = readBeside();
-    if (this.route.name !== "conv" || location.hash || s.ids.length < 2 || !s.focus) return;
-    this.beside = s.ids;
-    this.route = { name: "task", id: s.focus, full: true };
-    this.history(s.focus);
-    this.changed();
   }
 
   /** over: the route takes the shown place's own entry, with nothing travelling (D1121). */
@@ -4136,8 +4014,6 @@ class AppState {
     // D184: a task opened from the whole-screen On hand (or from another whole-screen task) opens
     // at the whole screen too, as on the Mac; one opened from the conversation stands beside it.
     if (r.name === "task" && r.full === undefined && this.route.name !== "conv" && this.route.full) r = { ...r, full: true };
-    // D685: a plain open replaces the focused column; the set of columns stays as it was.
-    if (r.name === "task") this.touchBeside(r.id);
     if (r.name === "task" && this.route.name !== "task") this.taskFrom = this.route.name === "onhand" ? "onhand" : "conv";
     const mark = r.name === "task" ? { from: this.taskFrom } : null;
     const hash = routeHash(r);
@@ -4180,8 +4056,6 @@ class AppState {
     // conversation of the partner shown last; the list of partners opens only from its own control
     // (the others' faces), the edge swipe or #partners.
     if (r.name === "conv") this.partnersOpen = false;
-    // D685: a task reached by a link or Back joins the row as a plain open would.
-    if (r.name === "task") this.touchBeside(r.id);
     this.route = r;
     if (r.name !== "conv") this.markRead();
     if (r.name === "task") this.history(r.id);
@@ -5280,11 +5154,7 @@ class AppState {
   /** D602: the task whose 结束任务 asks in place (its one line under the head), or none. */
   ending?: string;
 
-  /** D662 (private research, 2026-11-27 §3.5): On hand is in 列表 / List now (set by the board each render), so
-   *  its keys and the wide layout know; and the one way a saved view is applied. */
-  listMode = false;
-  /** The board has eight tasks or more, so the toggle (and its ⌘1 / ⌘2) is offered. */
-  listOffered = false;
+  /** D662: how a saved view is applied (onhand-list.tsx). */
   applyView?: (v: import("@ducter/protocol").BoardView) => void;
 
   /** D602: 结束任务 / End task: a finished task an open PR still holds lets each one go (it stays open on GitHub). */
@@ -5585,7 +5455,7 @@ class AppState {
     // numbers are on their faces beside it); with one, it is the person's one count (D309).
     // D517: the same items as On hand's 等你 and the badges (a stop, a failure and a PR to merge too).
     const needs = this.manyPartners() ? this.needsCount(this.S.persona || this.partnerShown || DEFAULT_PARTNER) : this.needsCount();
-    if (needs) add(1, L.t("header.needs", needs));
+    if (needs) add(1, L.n("header.needs", needs, needs));
     // #363: what didn't work out is said here as Tasks' own head says it, never "nothing on hand":
     // the one truth keeps failures out of needs-you (D661), so they are named apart (the old split
     // already counts them in needs).
@@ -5603,7 +5473,7 @@ class AppState {
     const done = doneTodayOf(b.lanes[LANE.done]!);
     // A phone header has room for two things: what needs you and what's moving come first.
     if (done && parts.length < 2) add(4, L.t("header.done", done));
-    return { words: parts.length ? spoken(L, ...parts) : L.t("header.summary.none"), parts, link: true, filter: kinds.length === 1 ? kinds[0]! : 0, ...(needs ? { needs: L.t("header.needs", needs) } : {}) };
+    return { words: parts.length ? spoken(L, ...parts) : L.t("header.summary.none"), parts, link: true, filter: kinds.length === 1 ? kinds[0]! : 0, ...(needs ? { needs: L.n("header.needs", needs, needs) } : {}) };
   }
 
   /** The conversation's rows (desktop rows()): decisions inside a living message show once,
