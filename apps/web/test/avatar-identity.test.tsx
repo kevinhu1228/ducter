@@ -302,17 +302,13 @@ describe("D568: a second partner's own face on every surface", () => {
     done();
   });
 
-  test("words 小新 passed on, and another partner's ask, wear 小新", async () => {
+  test("words 小新 passed on wear 小新", async () => {
     await rig(1180);
-    const { OtherAsk, PassedFrom } = await import("../src/partners.tsx");
+    const { PassedFrom } = await import("../src/partners.tsx");
     const passed = await draw(() => PassedFrom({ from: "p2" }));
     const passedFace = passed.root.all().find((e) => has(e, "stone"))!;
     own(passedFace);
     passed.done();
-    const ask = await draw(() => OtherAsk({ a: { persona: "p2", question: "帮我看看这个", decisionId: "d1" } as never }));
-    const askFace = ask.root.all().find((e) => has(e, "stone"))!;
-    own(askFace);
-    ask.done();
   });
 
   test("the switcher has each partner in its own clay and figure", async () => {
@@ -394,6 +390,11 @@ describe("D568: a second partner's own face on every surface", () => {
       const row = root.all().find((e) => e.attrs["data-row"] === id || e.attrs["data-sb"] === `task:${id}`);
       expect(row, `the ${id} row`).toBeDefined();
       const mark = row!.all().find((e) => has(e, "partner-mark"))?.all().find((e) => has(e, "stone"));
+      // D1152: a row wears a face only when it is another partner's; the one the person is with goes without saying.
+      if (name === xin.name) {
+        expect(mark).toBeUndefined();
+        continue;
+      }
       expect(mark, `the ${id} task's mark`).toBeDefined();
       expect({ who: mark!.attrs["data-who"], look: mark!.attrs["data-look"], figure: mark!.attrs["data-figure"] }).toEqual({ who: name, look, figure });
     }

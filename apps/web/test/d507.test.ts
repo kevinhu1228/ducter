@@ -16,7 +16,7 @@ describe("D507: a helper at a glance", () => {
     expect(helperGlance({ mem: "ready", items: [{ taskId: "a", title: "a", at: "work" }, { taskId: "b", title: "b", at: "you" }] })).toBe("you");
   });
 
-  test("a row says its helper's name wherever it stands but under the helper", async () => {
+  test("a row's tooltip says its helper's name; under the helper it says nothing twice (D1152)", async () => {
     const { A } = await import("../src/app.ts");
     const o = await import("../src/onhand.tsx");
     A.L = strings("en");
@@ -30,6 +30,10 @@ describe("D507: a helper at a glance", () => {
         waiters: [],
       },
     } as any);
-    expect(o.whereMeta(A.S.tasks.get("h1")!)).toContain("Nowledge Mem PR Babysitter");
+    const { rowSays } = await import("../src/row-says.ts");
+    const s = rowSays(A.S.tasks.get("h1")!, { room: "board" });
+    expect(s.left).toContain("Nowledge Mem PR Babysitter");
+    expect(s.facts.map((f) => f.words)).not.toContain("Nowledge Mem PR Babysitter");
+    expect(rowSays(A.S.tasks.get("h1")!, { room: "board", headings: ["Nowledge Mem PR Babysitter"] }).left).not.toContain("Nowledge Mem PR Babysitter");
   });
 });

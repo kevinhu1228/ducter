@@ -21,20 +21,6 @@ const sourceRow = (title: string, action: string) => `
     <span class="ocol"><span class="oacts on"><button type="button" class="btn secondary sm"><span class="lbl">${esc(action)}</span></button></span></span>
   </div>`;
 
-const railRow = `
-  <div class="trows"><div class="trow a-blocked${""}">
-    <a class="tmain task-link" href="#">
-      <span class="l1">
-        <span class="partner-mark" aria-hidden="true"><span class="pface"><span class="peb"></span></span></span>
-        <span class="t">跟进 PR #11166 的评审意见，把 CI 和两处类型错误一起修掉</span>
-        <span class="stat"><i class="add">+88</i><i class="del">−21</i></span>
-        <span class="time">4 分钟前</span>
-        <span class="sface" aria-hidden="true"><span class="sring"></span></span>
-      </span>
-      <span class="l2"><span class="w">等 PR #11166 的 CI 跑完</span></span>
-    </a>
-  </div></div>`;
-
 const header = (w: number) => `
   <header class="top crumbs" data-w="${w}" style="width:${w}px">
     <button class="back crumb-up"><span>任务</span></button>
@@ -55,9 +41,7 @@ const header = (w: number) => `
   </header>`;
 
 const probe = (kind: string, w: number) =>
-  kind === "rail"
-    ? `<div class="onhand-list room-rail" data-kind="rail" data-w="${w}" style="width:${w}px">${railRow}</div>`
-    : kind === "header"
+  kind === "header"
       ? header(w)
       : `<div class="onhand-list room-${kind}" data-kind="${kind}" data-w="${w}" style="width:${w}px">
            <div class="ocards src-sheet">${sourceRow("里面有 51 个我能直接做，先挑几个交给我吧。", "挑几个交给我")}${sourceRow("1 个 PR 等你 review", "去看看")}</div>
@@ -67,7 +51,6 @@ const html = `<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>
   ${probe("full", 760)}
   ${probe("side", 527)}
   ${probe("phone", 390)}
-  ${probe("rail", 300)}
   ${header(1440)}
   ${header(1000)}
   <pre id="result"></pre>
@@ -76,16 +59,6 @@ const html = `<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>
     const bad = [];
     for (const root of document.querySelectorAll(".onhand-list[data-kind]")) {
       const kind = root.dataset.kind, w = Number(root.dataset.w);
-      if (kind === "rail") {
-        const t = root.querySelector(".trow .l1 .t");
-        const stat = root.querySelector(".trow .l1 .stat");
-        const time = root.querySelector(".trow .l1 .time");
-        if (!t) bad.push({ kind, w, why: "no title" });
-        else if (t.getBoundingClientRect().width < 120) bad.push({ kind, w, why: "title only " + t.getBoundingClientRect().width.toFixed(1) + " wide" });
-        if (stat && getComputedStyle(stat).display !== "none") bad.push({ kind, w, why: "diff counts still on the rail line" });
-        if (time && getComputedStyle(time).display !== "none") bad.push({ kind, w, why: "time still on the rail line" });
-        continue;
-      }
       for (const card of root.querySelectorAll(".ocard")) {
         const btn = card.querySelector(".btn");
         const lbl = btn && btn.querySelector(".lbl");
@@ -145,8 +118,7 @@ describe("web polish geometry", () => {
     expect(css).toMatch(/\.onhand-list\.room-side \.ocard\.src-sum \.ocol,?[\s\S]*?padding: 0 16px 14px 52px/);
   });
 
-  test("the rail row gives its title the line, and the bar gives its title 9 em", () => {
-    expect(css).toMatch(/\.room-rail \.trow \.l1 \.stat,[\s\S]*?\.room-rail \.trow \.l1 \.time \{[^}]*display: none/);
+  test("the bar gives its title 9 em", () => {
     expect(css).toMatch(/\.top\.crumbs \.here \{[^}]*min-width: 9em/);
   });
 

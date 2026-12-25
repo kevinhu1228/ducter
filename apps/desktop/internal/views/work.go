@@ -422,6 +422,9 @@ func (a *App) backWords(w *protocol.Waiter) string {
 		return a.limitState(w)
 	}
 	if at, _, ok := a.backOf(w); ok {
+		if !onDay(at, a.Now()) {
+			return a.tp("watch.back.day", a.soon(at)) // Back tomorrow 9:00, never "at tomorrow"
+		}
 		return a.tp("watch.back", a.soon(at))
 	}
 	if w.Event != nil {

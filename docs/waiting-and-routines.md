@@ -29,11 +29,11 @@ Watching your email needs a connection to your mail ([Settings](settings.md)). W
 PR or a website needs nothing more than what Ducter already uses.
 
 A task that waits on its own, like a review it checks every 45 minutes, says when it comes
-back: **Back at 21:59**. Open it to see a ring fill toward that time, when it looks next, how
-often it looks, how many times it has looked so far, and what it found last. **Check now** has it look right away instead of at
-21:59; **Stop checking** ends the wait and keeps the task. When the wait comes true, the ring
-closes with a tick and the task carries on. To see how a wait checks, click the line at the end
-of the task, which says what it waits for and when it is back.
+back: **Back at 21:59**. Open it to see what it waits for, when it looks next, how often it looks, when
+it last looked and what it found. **Check now** has it look right away instead of at
+21:59; **Stop checking** ends the wait and keeps the task. When the wait comes true, it
+says so and the task carries on. To see how a wait checks, press the small arrow after
+those facts.
 
 A task that looks again every so often stays quiet when a look finds nothing new: you hear from
 it only when something new needs you, and then it also says what is still waiting. When someone
@@ -215,7 +215,7 @@ With **Hacker News** installed under **Settings › Plugins › Sites**, Ducter 
 Claude Code, Codex and the other AI agents have usage limits that reset after a few hours or a
 week. When a task's agent reaches its limit, the task doesn't stop: it waits on its own and
 carries on, in the same session, once the limit is back. You'll see **额度 3:12 恢复 / Limit
-resets 3:12** on its card, and a ring that fills toward that time. Several tasks on the same
+resets 3:12** on its card. Several tasks on the same
 account wait together and are shown under one line in Tasks. If Ducter restarts meanwhile,
 they still carry on at the reset.
 

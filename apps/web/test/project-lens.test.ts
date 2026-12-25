@@ -90,27 +90,11 @@ describe("the project lens reads core's key", () => {
     expect(o.lensGroups().map((g) => g.name)).toEqual(["mem-backbone", "mem", "Not in a project", "On your computers"]);
   });
 
-  test("a project's name is one line with a middle ellipsis, its computers one line with +N", () => {
-    const src = readFileSync(join(import.meta.dir, "../src/onhand.tsx"), "utf8");
-    expect(src).toContain("function MidName");
-    expect(src).toContain('"…"');
-    expect(src).toContain("function WhereLine");
-    expect(src).toContain("rest > 0");
-    expect(src).toContain("<MenuHead>{name}</MenuHead>");
-  });
-
   test("no client derivation is left: both lens builders read the card, never a folder name", () => {
     const onhand = readFileSync(join(import.meta.dir, "../src/onhand.tsx"), "utf8");
     const lens = onhand.slice(onhand.indexOf("export const lensOf"), onhand.indexOf("export const lensName"));
     expect(lens).toContain("projectOf(task)");
     expect(lens).not.toContain("repoPath");
     expect(lens).not.toContain(".split(");
-    // The row's menu sends one project_change; the home keeps it.
-    expect(onhand).toContain('t: "project_change"');
-    expect(onhand).toContain('act: "rename"');
-    expect(onhand).toContain('act: "merge"');
-    expect(onhand).toContain('act: "hide"');
-    expect(onhand).toContain('act: "pin"');
-    expect(onhand).toContain('act: "order"');
   });
 });

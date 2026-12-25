@@ -105,8 +105,7 @@ describe("D546: the owner, not the shown partner", () => {
 
   test("rows, cards, groups, the opened task and its workbench take their owner's clay", () => {
     const oh = src("onhand.tsx");
-    // A row (the board's and the rail's), a card, a group: each root carries its owner's look.
-    expect(oh).toMatch(/class=\{`trow[^\n]*data-row=\{task\.id\} data-look=\{A\.lookOf\(task\.card\?\.persona\)\}/);
+    // A row, a group: each root carries its owner's look.
     expect(oh).toMatch(/data-row=\{task\.id\}\s*data-look=\{A\.lookOf\(task\.card\?\.persona\)\}\s*>/);
     expect(oh).toContain("data-group={b.g.id} data-look={A.lookOf(b.g.persona)}");
     expect(oh).toContain("<PartnerMark persona={b.g.persona} />");

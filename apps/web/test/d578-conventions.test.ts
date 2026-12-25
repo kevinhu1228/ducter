@@ -139,8 +139,8 @@ describe("D578: a task's row is a real link", () => {
   });
   test("On hand's rows and the conversation's task line are TaskLinks; the board still picks", () => {
     const onhand = src("onhand.tsx");
-    for (const cls of ["tmain", "omain", "gtitle"]) expect(onhand).toContain(`<TaskLink class="${cls}"`);
-    expect(onhand).not.toMatch(/<button class="(tmain|gtitle)"/);
+    for (const cls of ["tr-main", "gtitle"]) expect(onhand).toContain(`<TaskLink class="${cls}"`);
+    expect(onhand).not.toMatch(/<button class="(tr-main|gtitle)"/);
     expect(onhand).not.toMatch(/<button class="omain" onClick=\{(onClick|\(\) => A\.go)/);
     expect(onhand).toContain("onPick={(e) => pickClick(e, task.id, room)}");
     expect(src("views.tsx")).toContain('<TaskLink class="taskline"');

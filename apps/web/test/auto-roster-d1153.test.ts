@@ -66,7 +66,7 @@ test("going up: a task's rounds to the task, from the Auto page back to it, else
   Object.assign(kp.K, { open: "a", fromAutos: true });
   expect(kp.keepUp().label).toBe("Auto");
   Object.assign(kp.K, { open: "a", fromAutos: false });
-  expect(kp.keepUp().label).toBe("Tasks");
+  expect(kp.keepUp().label).toBe("All tasks");
 });
 
 test("New Auto and an example keep a draft already typed", () => {

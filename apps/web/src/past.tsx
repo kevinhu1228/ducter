@@ -11,7 +11,7 @@ import { Btn, Facts } from "./controls.tsx";
 import { harnessName, spoken } from "./format.ts";
 import { askMade, M, MadeTab } from "./made.tsx";
 import { forgetSteps, Preview, PV, startRedo, type PreviewActs } from "./past-preview.tsx";
-import { ROOMY, useRoomy } from "./wide.ts";
+import { useRoomy } from "./wide.ts";
 import { openApp } from "./apps.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { FirstMeetLine } from "./first-meet.tsx";
@@ -612,6 +612,9 @@ function sections(items: PastItem[]): { key: string; label: string; items: PastI
   }
   return out;
 }
+
+/** Room for the chosen task's own column beside the list. */
+const ROOMY = "(min-width: 1120px)";
 
 export function PastSheet() {
   const ref = useRef<HTMLInputElement>(null);

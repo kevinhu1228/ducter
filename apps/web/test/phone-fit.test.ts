@@ -70,7 +70,6 @@ describe("D311: the phone's small targets reach 44 tall", () => {
     [".inline-link", 19],
     [".turns .work-head", 28],
     [".strip .cell", 28],
-    [".lens-tabs .lens-row", 36],
     [".decision .asker", 24],
     [".fold-line", 32],
     [".past-link", 39],

@@ -5476,3 +5476,4 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
 
 - [ ] In one week, 2 of 32 test and CI refs matched a command Ducter had seen, so a test's result stays the task's word.
   *Next:* the harness event of the command that ran (its exit code) named by the ref, rather than matched by its words.
+- [ ] A project's Rename, Merge into…, Hide and own order have no door since D966 (the Mac's `projectColumn` has no caller, the web's was removed with D1154). Trigger: someone asks, or two repositories have to count as one. Then: the ⋯ of the project's heading in the sidebar; until then the dead Mac code can go.

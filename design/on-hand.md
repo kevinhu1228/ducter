@@ -385,8 +385,8 @@ get back". *What Focus was for (the author, 2026-12-25):* 「像 conductor 那�
 pinned things in the sidebar; folding the part under them does the same and is remembered. *Replaces* D1092 (1), (7), (8), D1106, D1121 (1)–(4) once built.
 *Prototype:* `design/prototypes/one-place.html`.
 
-**As built on the Mac** (`views/desk.go`, `deskmodel.go`, `deskpick.go`, `sidebar.go`, `onhandtable.go`; tests `desk_d1154_test.go`). The web and the phone still have
-D1092's Focus and D1121's control until their turn; both read and write the same `sidebar.json`.
+**As built on the Mac** (`views/desk.go`, `deskmodel.go`, `deskpick.go`, `sidebar.go`, `onhandtable.go`; tests `desk_d1154_test.go`). The Mac and the web read and
+write the same `sidebar.json`.
 
 - *An opened task is the route.* With two tasks or more in its group, pinned or not, it draws the group's layout with that tab in front; else it stands alone.
   Back and Esc leave the layout, never walk its tabs.
@@ -420,6 +420,29 @@ D1092's Focus and D1121's control until their turn; both read and write the same
 - *A carried row* stays faint in its place while its name follows under the pointer; Esc puts it back and closes nothing.
 - *Keys:* ⌃1…⌃9 the first nine pinned things, ⌃Tab the tabs in a column, ⌘2 全部任务, ⌘1 the conversation. ⌘W on a task goes one step back; on 全部任务 it closes the window.
 - *After the update:* nothing moves and nothing is said. A kept 列表 is Compact; a kept 专注 opens once on the layout last in front, and ⌘2 is All tasks from then on.
+
+**As built on the web and the phone** (`desk.tsx`, `desk-model.ts`, `sidebar.tsx`, `onhand.tsx`, `ask-row.ts`; driven in a real browser by `one-place-d1154.test.ts`). The
+same `sidebar.json`, words and order as the Mac; what is only the browser's:
+
+- *A press is never lost.* What made a pinned task "sometimes do nothing" was the move itself: for half a second a view transition took every press. From task to task the
+  page now changes at once and the new column fades in; a press during a move between levels ends the move and lands on what is under it (`pressThrough`, `nav.ts`).
+- *Keys the browser keeps.* ⌘1 and ⌘2 reach the page in the installed app; a tab in a browser may keep them. ⌃1…⌃9 are the page's (Alt+1…9 off a Mac). ⌃Tab moves between a
+  layout's columns, or a single column's tabs; browsers keep it for their own tabs, so ⌥⌘← → do the same.
+- *Widths:* one column under 1040, two under 1500, three from there. Fewer than the kept ones fold into tabs, and the kept layout is not written. Under 1000 there
+  is no sidebar: the pinned tabs, with 全部 / All held at the left, stand on All tasks and on every task, and ‹ 对话 / Conversation is above them.
+- *The phone's groups:* pinned tasks and a pinned group's tasks are that one row. 这个任务 (⋯) puts a task into a group or takes it out; there is no drag.
+- *A phone's first screen is the work.* The lit tab 全部 / All says where this is (the title is only spoken; with nothing pinned there are no tabs, and it is drawn). Under the
+  sentence one quiet line: how the page is arranged as one button, **按状态 ⌄ / By state ⌄** (**按状态，紧凑** in Compact), its menu holding 按状态, 按项目, 紧凑 and its order, 筛选…, then the
+  views; and Find's glyph at the right, the field opening in the line's place with 取消 / Cancel. A filter that is on keeps its own line. The first row of 待你处理 starts within 300 at 390.
+  The same line stands beside the conversation. What the page is narrowed to leads it, and gives way to an ellipsis first.
+- *Auto on a phone* is a place in the bar's menu, first after 任务 / Tasks, and stands at the foot of All tasks with 做过的事 and 替你做过的.
+- *A group's bar* says 对话 / 全部任务 / its name from 720 of bar up, else ‹ 全部任务. A task alone has more in its bar: under 980 it is ‹ 全部任务 and the title.
+- *One set of marks:* a group's card on All tasks and the Auto page's rows wear `RowMark`; a part held in line keeps its dashed ring, a cancelled one its cross. The part's number and the thread joining them stay.
+- *An opened task* offers 放下 / Put down only in ⋯, and says its wait once, as the Mac does (`ui.md`, D279). Where no bar has the task's name (a phone, beside the conversation) the title
+  stays the name, and what it waits for leads the block.
+- *A tab in the hand* stays faint in its place while its name follows the pointer, as a row does. The chosen tab gives way to its neighbours down to 160.
+- *An ask's row* (`answersInRow`): every field of a decision is placed as "row" or "read" (`ASK_FIELDS` in `open-asks.ts`), and a new one does not typecheck until it is. 「n 个都按默认」 /
+  Go on all n defaults counts and answers the same set, in the conversation too. A written reply's row opens on its draft.
 
 ### One row, one budget (D1152)
 
@@ -474,6 +497,14 @@ empty circle in the List, "20:19" at the left and "back at 20:34" on the right.
 - What the person can do stands on the sentence's line, the one to press last, ending on the times' edge; the time stays on the title's line, clear of it.
 - Another partner's face stands at the title's end, so every title starts on one edge.
 - The list is in the order of the marks: needs you, failed, stopped, at work, still going, waiting, between rounds, done.
+
+**The head sentence** says what is on its way in its true parts, a zero left out: **1 at work, 6 waiting, 3 still going.** / **1 个在做，6 个等结果，3 个还在进行。** Still going waits for nothing, so it is never counted as waiting. What needs you is the second sentence, and starts its own line when it doesn't fit beside the first.
+
+**As built on the web and phone** (`apps/web/src/row-says.ts`, drawn by `row.tsx`; the same rules as the Mac's, and these):
+- A task waiting on its own PR's review says **Waiting for lina to review** and the number alone, however its wait was worded; only the table's PR column keeps the state beside it, under its own head.
+- A row that asks says the question alone; the title already names the task.
+- The list is a table from 860 of its own width. A column that doesn't fit beside the title (280) and the sentence (160) goes, the least telling first: agent, computer, project, then the PR. Narrower, a row is the title's line and the sentence's line; on a phone the title may take two, and the facts go under a sentence they would squeeze.
+- Under 860, and for another day, a return is its time alone: **21:31**, **tomorrow 7:31**.
 
 ### The row (D467, D471)
 

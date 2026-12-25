@@ -81,8 +81,8 @@ describe("the workbench is the task's own (D542)", () => {
     wb.openBenchAt(task("t_notes"), "made");
     expect(wb.benchOpen(task("t_notes"))).toBe(true);
     expect(wb.tabOf(task("t_notes"))).toBe("made");
-    // The rail's next row: a task with pages of its own (changes, files) opens without the workbench.
-    o.openRow("t_prefs", "rail");
+    // The next row: a task with pages of its own (changes, files) opens without the workbench.
+    o.openRow("t_prefs", "full");
     expect(A.route).toEqual({ name: "task", id: "t_prefs", full: true });
     expect(wb.benchable(task("t_prefs"))).toBe(true);
     expect(wb.benchOpen(task("t_prefs"))).toBe(false);
@@ -91,7 +91,7 @@ describe("the workbench is the task's own (D542)", () => {
     expect(wb.benchOpen(task("t_prefs"))).toBe(true);
     expect(wb.tabOf(task("t_prefs"))).toBe("changes");
     // Back on A: closed (the workbench went to B), and opening it again shows A's own page.
-    o.openRow("t_notes", "rail");
+    o.openRow("t_notes", "full");
     expect(wb.benchOpen(task("t_notes"))).toBe(false);
     wb.toggleBench("t_notes", true);
     expect(wb.tabOf(task("t_notes"))).toBe("made");
@@ -110,20 +110,6 @@ describe("the workbench is the task's own (D542)", () => {
 });
 
 describe("a Keep's row opens the Keep (D542)", () => {
-  test("in the rail, a Keep in rounds is its page; a Keep's item is its own task", async () => {
-    const { A, o, k } = await home();
-    A.route = { name: "task", id: "t_prefs", full: true };
-    expect(k.keepOfTask("t_review")).toBe("kp_review");
-    expect(k.keepOfTask("t_10847")).toBeUndefined(); // one PR the babysitter holds: a task of its own
-    expect(k.keepOfTask("t_prefs")).toBeUndefined();
-    o.openRow("t_review", "rail");
-    expect(k.K.open).toBe("kp_review");
-    // At the whole screen still: the other Keeps at its left, its page on the right.
-    expect(A.route).toEqual({ name: "onhand", full: true });
-    o.openRow("t_10847", "rail");
-    expect(A.route).toEqual({ name: "task", id: "t_10847", full: true });
-  });
-
   test("on the board, a row opens its task as before (a Keep stands as its own sheet there)", async () => {
     const { A, o, k } = await home();
     o.openRow("t_review", "full");
@@ -152,17 +138,17 @@ describe("a faded action takes no tap (D542)", () => {
     }
   };
   test("a row's faded actions are not hit-testable at rest", () => {
-    for (const sel of [".ocard .tacts", ".trow .tacts"]) {
+    for (const sel of [".ocard .tacts", ".task-row > .tacts"]) {
       const r = [...outsideHover().matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]!.replace(/\s+/g, " ").trim(), body: m[2]! })).filter((x) => x.sel.split(",").map((s) => s.trim()).includes(sel) && /opacity:\s*0\b/.test(x.body));
       expect(r.length).toBeGreaterThan(0);
       for (const x of r) expect(x.body).toMatch(/pointer-events:\s*none/);
     }
   });
   test("only a pointer's hover or the keyboard's focus shows them; a tap's focus never does", () => {
-    const shown = [...outsideHover().matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => m[1]!.replace(/\s+/g, " ")).filter((s) => /\.(ocard|trow)\b[^,{]*\.tacts/.test(s));
+    const shown = [...outsideHover().matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => m[1]!.replace(/\s+/g, " ")).filter((s) => /\.(ocard|task-row)\b[^,{]*\.tacts/.test(s));
     for (const s of shown) {
-      expect(s).not.toMatch(/(ocard|trow):hover[^,]*\.tacts/);
-      expect(s).not.toMatch(/(ocard|trow):focus-within[^,]*\.tacts/);
+      expect(s).not.toMatch(/(ocard|task-row):hover[^,]*\.tacts/);
+      expect(s).not.toMatch(/(ocard|task-row):focus-within[^,]*\.tacts/);
     }
     expect(rules().some((r) => /\.ocard:has\(:focus-visible\) \.tacts/.test(r.sel) && /pointer-events:\s*auto/.test(r.body))).toBe(true);
   });

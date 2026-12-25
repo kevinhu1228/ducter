@@ -329,27 +329,18 @@ the try pebbles were replaced, see above.) No ticking numbers; nothing moves on 
 own. Waiting is Ducter's sixth pose (on a bench, looking out) with a small cream bubble holding
 the clay thing awaited (PR, cloud, envelope, clock, file; `design/art/assets/alpha/wait_*`).
 
-**A waiting task says it once (D1157).** One block: what it waits for, on a page of its own the title; one muted line, each fact its own
-element (when it looks again, how often, when it last looked, what it found), its chevron opening how it checks; then **现在就去看一次 / Check now**
-and **不用再去看了 / Stop checking**. The date it gives up is on the line only within a day of it, else in the tooltip. A wait on a time alone is the title and
-the pill. The transcript leaves its own wait line out while the block stands. *The ring, the track and the card below are what stood before.*
-
-**A task resting on its own wait (D279, its card superseded by D1157).** Its state in the head's meta line is when it comes
-back, **21:59 回来 / Back at 21:59**, in the waiting ink with the clock mark. Under the head, the
-**watch card**, under the head on the page's own left edge (D542; was the face's 96 in, D355): a 56 ring (a clay disc, its groove muted ink at 16%, 8 wide) whose arc in
-`--waiting-dot` fills clockwise from the last look (or the arming) to the next, redrawn each
-half minute, so it maps to time and nothing else; a bead at the arc's edge breathes once per
-`--t-breathe` (3.2 s, scale 1 → 1.3 on `--ease`; Mac `Breathe`), still under reduced motion;
-for a watch, no number inside: beside it when it looks next, **20 分钟后再看 / Next look in 20 min**
-(`--md` 700), the one number, then the rhythm apart (`--sm`, soft ink); a timer keeps how long is
-left inside (**45 分 / 45 min**, `--xs` 700) and its rhythm. Under them the looks as pebbles (7,
-gap 3, at most 12: filled `--waiting-dot` for each wake, hollow in muted ink at 50% for a look
-that found nothing yet), then **看了 24 次**, **上次 21:31** and **还没有新的**, each its own element.
-Then **现在就去看一次** (secondary, small) and **不用再去看了** (text, small); gaps 16. What it waits
-for is a thought bubble (40 × 36, its tail toward the head) on the face's top corner. When the wait comes true the card turns to the moment for
-2.6 s: the ring closes in `--done-dot`, pops on `--spring` over `--t-pop` (560 ms; Mac `Pop`), a
-tick draws in `--done-ink`, **等到了，接着做**; under reduced motion it is simply there. A
-deadline keeps its groove inside the card. Rows never breathe (D244).
+**A task resting on its own wait (D279; it says it once, D1157).** Its state in the head's meta line is when it comes
+back, **21:59 回来 / Back at 21:59**, in the waiting ink. Under the head, on the page's own left edge
+(D542), one block says the rest once. Line 1 (`--md` 700): what it waits for, **等 lina 评审 #2226**; on a
+page of its own whose bar has the task's name, that is the page's title instead, over the state. Line 2 (`--sm`, muted ink, tabular),
+each fact its own element: **20 分钟后再看 / Next look in 20 min**, **每 30 分钟看一次 / Looks every 30 min**,
+**上次 21:31 / Last at 21:31**, **还没有新的 / Nothing new yet** (or what the look found), and the day it gives
+up only when that is within a day; else that day and how many looks there were are its tooltip; a small chevron after the last opens how it
+checks. Then
+**现在就去看一次** (secondary, small) and **不用再去看了** (text, small); gaps 8. A wait on a time alone is line 1
+and the state. A usage limit (D297) is the same block with its own buttons. While it stands, the head's own line and the
+transcript's end line are left out: a wait is never said twice. When it comes true, **等到了，接着做** stands
+there in `--done-ink` for 2.6 s. No ring, no pebbles, no deadline track: they drew what the words say.
 
 **Keeping your place (D254).** The way back over the composer is a clay pebble, not a pill: the
 secondary button's clay (`--surface` fill, `--hi-secondary` inset highlight, `--rim`, `--seam-quiet`,
@@ -399,7 +390,7 @@ ms, bounce 0.08), across 300 ms (`--t-across`), hero 440 ms (`--t-hero` on `--ea
 | come back | the reverse | the page left slides off the trailing edge on top | the reverse |
 | the card you opened | On hand's row (held on hover or focus) grows into the task's head (`Match` + `Fly`), and the head goes back into it | the row's `.tmain` and the head share `hero` | the same |
 | one partner to the next (the list of partners, ⌥⌘1–8; D541, D787) | not a move in depth: the conversation is shown in place at once, where it was left (no fade, no rise); the knob glides (D517); the bar's face and name change where they stand; bar and composer stay | the same (from the list, the phone's row goes deeper as D513 has it) | the same |
-| one task to the next (rail, ⌘⇧], j/k; D343) | not a move in depth: nothing travels and no card flies; the task's column cross-fades in place on 140 ms ease-out (`Nav.Switch`), the head's words changing where they stand; bar and rail stay; reduced motion: at once | the page cross-fades in place (`--t-switch` 140 ms, ease-out) | the same |
+| one task to the next (rail, ⌘⇧], j/k; D343) | not a move in depth: nothing travels and no card flies; the task's column cross-fades in place on 140 ms ease-out (`Nav.Switch`), the head's words changing where they stand; bar and rail stay; reduced motion: at once | the new page fades in place (`--t-switch` 140 ms, ease-out), never a view transition, so the next tab or row pressed at once still opens (D1154) | the same, and so between All tasks and a task at the whole screen |
 | a column opened beside the focused one (D685, D677 (2)) | the new column slides in from 22 pt right and fades, 220 ms ease-out; instant under reduced motion; the columns left stay still | the same | the same |
 | a place beside another | page 14 toward its mark; the knob (its own piece under the marks) slides there | — | the knob goes to Devices or Settings while their sheet is over the board |
 | the bar | held still against its page (a pose turned back); its words cross-fade | named `bar`: stays, cross-fades | — (two bars) |
@@ -648,6 +639,7 @@ A new control is added to the set (and to this table) before it is used.
 | A group's name that folds it, with its count (By project; D244) | `foldHead` (`shared.go`) | the folding `Section` in `onhand.tsx` |
 | A find field's look that opens a find living elsewhere (the sidebar's 找什么都行 opens Find anything; D966): findBox's sunken track, drawn lens and 40 height, the words in the placeholder ink, its key drawn at the right | `findOpener` (`components.go`) | `FindOpener` |
 | The sidebar's part head (D966): a 12-point chevron that folds the part (kept on the home), the part's name in the small 700 muted type that narrows the board when it is a group's or a project's, its right-click menu (置顶, + 待办, 重命名, 取消分组); its count beside the name where the number is the point (进行中, D1122) | `sidebarHead` (`sidebar.go`) | `SidebarHead` |
+| A place at the head of the sidebar (D1154): 全部任务 / All tasks, Auto: the sidebar row's shape and measure with the place's own glyph for its mark and how many it holds at the right; no ⋯, no drag | `sidebarPlace` (`sidebar.go`) | `SidebarPlace` |
 | The sidebar's row (D966): its state mark drawn on the ground with no tile (flag, pebble, ring, tick, cross; a dashed ring for a to-do that checks it; the Auto's lantern), one line of title cut with …, the right-hand words never cut; a second line only for what asks (the needs-you ink) or why it stopped, and in 进行中 where it stands, with its project at the right under the time where there is room (D1122); the knob for the open one; drags to reorder, onto a row to group, onto 置顶 to pin; its ⋯, in the time's place on the right text edge under the pointer (D1122), and right-click menu | `sidebarRow` (`sidebar.go`) | `SidebarRow` |
 | Who carries the rows under it, in 进行中 (你交代的, an Auto's name; D1122): the quiet small type on the titles' own edge, not pressed | `sidebarSub` (`inprogress.go`) | `SidebarSub` |
 | A pinned mini app's row in the sidebar (D1109): the sidebar row's shape with the app's clay (20) for its mark, its name, its own line under it in the quiet small type; at most four, above the tasks | `sidebarAppRow` (`sidebar.go`) | `SidebarApps` (`apps-shelf.tsx`) |

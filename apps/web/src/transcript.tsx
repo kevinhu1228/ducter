@@ -18,7 +18,7 @@ import type { MediaRef, WaiterView } from "@ducter/protocol";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RefObject } from "preact";
 import { scaledRow } from "./text-scale.ts";
-import { limitAt, WaitHow, waitLine } from "./work.tsx";
+import { limitAt, WaitHow, waitLine, waitStands } from "./work.tsx";
 import { clock, day, shownDeviceName, span, spoken, stamp, when } from "./format.ts";
 import { Component, type JSX } from "preact";
 import { Btn, Chev, CodeChip, Facts, FileChip, Tag, TextBox, TextLink, WorkHead, type TagTone } from "./controls.tsx";
@@ -230,6 +230,8 @@ export function saidAt(task: Task): string | undefined {
 }
 /** Whether a turn is under way now: something since its last turn ended (D271). */
 export const taskInTurn = (task: Task): boolean => working(task) && memo(task).inTurn;
+
+const sameWords = (a: string, b: string) => a.trim().replace(/[\s。.]+$/, "") === b.trim().replace(/[\s。.]+$/, "");
 
 /** The brief, or what the partner passed on: a quiet card under who said it, three lines until
  *  opened; a hidden key said so; its pictures small under the words. */
@@ -1328,7 +1330,8 @@ class TurnView extends Component<{ task: Task; turn: Turn; queued: boolean; live
         {ag?.first && <AgainLine id={ag.id} n={ag.n} at={clockOf(ag.at)} />}
         {/* D677: what Ducter told it, one line in the person's words; what it read opens under it. */}
         {(p?.k === "wake" || p?.k === "told") && <RelayLine line={promptLine(p, A.nameOf(task.card?.persona))} at={seqClock(task, p.seq)} raw={p.text || undefined} persona={task.card?.persona} figure={p.k === "told"} />}
-        {p?.k === "brief" && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : p.by === "agent" ? t("agent.asked", harnessName(harnessOf(task))) : t("task.asked", A.nameOf(task.card?.persona))} />}
+        {/* D1154: a brief that is only the title says nothing the head or the tab over it hasn't. */}
+        {p?.k === "brief" && (!sameWords(p.text, title(task)) || !!p.media?.length) && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : p.by === "agent" ? t("agent.asked", harnessName(harnessOf(task))) : t("task.asked", A.nameOf(task.card?.persona))} />}
         {p?.k === "brief" && <RecalledLine task={task} />}
         {p?.k === "partner" && <PartnerRelay task={task} b={p} at={seqClock(task, p.seq)} />}
         {p?.k === "you" && <YouBubble task={task} b={p} />}
@@ -1618,7 +1621,8 @@ export const goToTurn = (taskId: string, seq: number) => vlists.get(taskId)?.goT
 function EndLine({ task, blocks, turns }: { task: Task; blocks: Block[]; turns: Turn[] }) {
   if (taskInTurn(task)) return <WorkingLine task={task} blocks={blocks} turns={turns} />;
   const w = A.S.waiterFor(task.id);
-  if (w && attention(task) !== "needs_you" && !finished(task)) return <WaitLine task={task} w={w} />;
+  // D1154: the block under the head says the wait; the end of the words doesn't say it again.
+  if (w && !waitStands(task) && attention(task) !== "needs_you" && !finished(task)) return <WaitLine task={task} w={w} />;
   return null;
 }
 
@@ -1631,7 +1635,7 @@ function WaitLine({ task, w }: { task: Task; w: WaiterView }) {
   // D297: a wait on the agent's limit: whose, and the reset (or the next try).
   const lim = w.limit ? limitAt(w) : undefined;
   const words = w.limit ? t("limit.line", harnessName(w.limit.harness)) : next ? waitLine(w.reason) : t("end.wait.bare", w.reason);
-  const back = w.limit ? (lim ? t(w.limit.resetKnown ? "limit.state" : "end.wait", soonClock(lim)) : "") : next ? t("end.wait", clock(next)) : "";
+  const back = w.limit ? (lim ? t(w.limit.resetKnown ? "limit.state" : "end.wait", soonClock(lim)) : "") : next ? (soonClock(next) === clock(next) ? t("end.wait", clock(next)) : t("watch.back.day", soonClock(next))) : "";
   const inner = (
     <>
       {GLYPHS.waited!()}
@@ -2290,21 +2294,21 @@ export function stateTone(a: string): TagTone {
 /** D542: who does it, said once: the agent; its model and effort only when the composer's chip
  *  doesn't already show them. Where: the project (and the computer, taskWhere); the branch is the
  *  bar's (its branch button, or ⋯ on a phone), never said twice. */
-export function headFacts(task: Task, chip: boolean): string[] {
+export function headFacts(task: Task, chip: boolean, placed = false): string[] {
   const m = modelOf(task);
   const e = effortOf(task);
   const p = placeOf(task);
-  const where = whereParts(p).filter((x) => p.kind !== "repo" || x !== p.branch);
+  const where = placed ? [] : whereParts(p).filter((x) => p.kind !== "repo" || x !== p.branch);
   return [task.card?.harnessName ?? harnessName(harnessOf(task)), !chip && m && modelName(m), !chip && e && effortWord(A.L, e), ...where].filter((x): x is string => !!x);
 }
 
-export function TaskMeta({ task, stateLabel }: { task: Task; stateLabel: string }) {
+export function TaskMeta({ task, stateLabel, placed }: { task: Task; stateLabel: string; /** Its tab says the project. */ placed?: boolean }) {
   const a = attention(task);
   const done = finished(task);
   const [whyFor, setWhy] = useState(""); // the task whose why is open (a tap; one task at a time)
   const why = whyFor === task.id;
   // D291: who does it and where, each fact its own small element; D542: each said once.
-  const facts = headFacts(task, !!composerTune(task));
+  const facts = headFacts(task, !!composerTune(task), placed);
   const start = task.openedAt ? Date.parse(task.openedAt) : NaN;
   let when = "";
   if (!Number.isNaN(start)) {
@@ -2347,11 +2351,6 @@ export function TaskMeta({ task, stateLabel }: { task: Task; stateLabel: string 
         )}
         {/* D341: the to-do it is bound to: its app's mark and number, opening it there. */}
         {task.card?.source && <SourceChip src={task.card.source} />}
-        {/* D966: 放下 / Put down in sight for any state it can be put down from (at work, waiting, an
-            Auto's round running), never only on 待你处理's cards; undone from the toast. */}
-        {!finished(task) && !["dropped", "superseded", "done"].includes(attention(task)) && (
-          <Btn kind="text" size="sm" class="st-drop" label={A.acting(`task:${task.id}:drop`) ? t("onhand.quiet.drop.busy") : t("onhand.quiet.drop")} busy={A.acting(`task:${task.id}:drop`)} about={title(task)} onClick={() => A.drop(task.id)} />
-        )}
       </span>
     </div>
     {why && on.why && <div class="where-why small sub">{on.why}</div>}

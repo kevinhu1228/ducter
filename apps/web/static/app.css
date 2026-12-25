@@ -788,8 +788,7 @@ textarea,
 /* One height for every bar (D262, D270): the safe area is part of the box, never added again by a
    header's own padding, so a sidebar's rule and the main area's rule land on the same line. The
    content sits in the middle; a bordered bar keeps its 1px rule inside the token's height. */
-.top,
-.rail-head {
+.top{
   height: calc(var(--safe-top) + var(--bar-h));
   box-sizing: border-box;
 }
@@ -3740,10 +3739,7 @@ textarea,
 .task-foot .btn {
   flex: none;
 }
-.full > .task-foot {
-  padding-left: max(24px, calc((100% - 720px) / 2));
-  padding-right: max(24px, calc((100% - 720px) / 2));
-}
+
 /* Jump to latest: a round raised button over the transcript's foot, never a pill. */
 .jump-dock {
   position: relative;
@@ -5160,6 +5156,10 @@ a.btn {
   pointer-events: none;
   padding: 0 16px;
 }
+/* D1154: centred in the room beside the sidebar, where what it says happened. */
+.full:not(.book):has(> .sb-board > .sb) ~ .toasts { left: var(--sb-w); }
+/* Over an opened task it stands clear of the composer. */
+.full:has(.desk-row) ~ .toasts { bottom: calc(var(--safe-bottom) + 126px); }
 .toast {
   pointer-events: auto;
   max-width: 100%;
@@ -5954,36 +5954,6 @@ a.btn {
   background: var(--surface);
   box-shadow: 0 2px 0 var(--line-2), inset 0 0 0 2px var(--line-2);
 }
-.groove-track.big {
-  height: 40px;
-}
-.groove-track.big .groove,
-.groove-track.big .gone {
-  top: 22px;
-  height: 10px;
-}
-.groove-track.big .who {
-  width: 36px;
-  height: 36px;
-  margin-left: -18px;
-}
-.groove-track.big .who img {
-  width: 36px;
-  height: 36px;
-}
-.groove-track.big .end {
-  top: 18px;
-  width: 18px;
-  height: 18px;
-}
-.tcap {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
 /* One strip for every routine: today an ink mark at the left, a clay bead per run, its date under it. */
 .runstrip {
   display: block;
@@ -6112,16 +6082,6 @@ details.how summary {
     opacity: 0;
   }
 }
-/* The groove's captions sit by time: "now" under Ducter. */
-.tcap {
-  position: relative;
-}
-.tcap .tnow {
-  position: absolute;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-
 /* A keep-going loop's goal (D115, legible): clay lights for checks, or a flag to climb to. */
 .goal {
   display: flex;
@@ -6139,6 +6099,8 @@ details.how summary {
   align-items: flex-end;
 }
 .goal.lights img {
+  flex: 0 1 auto;
+  min-width: 0;
   width: 20px;
   height: 24px;
   object-fit: contain;
@@ -7869,20 +7831,8 @@ button.bcard:active {
 .prow .st.failed {
   color: var(--failed-ink);
 }
-/* An opened task at the whole screen: the Mac's one centered column, the composer and a pending
-   ask on the same measure. */
-.full > .task-page,
-.full > .ask-dock,
-.full > .composer-wrap,
-.full > .bg-dock {
-  padding-left: max(24px, calc((100% - 720px) / 2));
-  padding-right: max(24px, calc((100% - 720px) / 2));
-}
-.full > .task-page {
-  padding-top: 24px;
-}
-/* On a book fold (D182) only an opened task takes the whole screen, in the second half with On
-   hand's rail in the first (D244, D252); its crumbs keep to that half. */
+/* On a book fold (D182) only an opened task takes the whole screen, in the second half with the
+   sidebar in the first (D244, D252); its crumbs keep to that half. */
 .full.book .top.crumbs {
   padding-left: calc(var(--safe-left) + 16px);
   padding-right: calc(var(--safe-right) + 16px);
@@ -8235,7 +8185,6 @@ dl.call-summary dd { margin: 0; }
 .bwatch { position: relative; }
 .bwatch > .bcard { width: 100%; padding-right: 72px; }
 .bwatch > .btn { position: absolute; right: 8px; bottom: 8px; }
-
 
 /* ---------- pictures and files (D206, design/media.md) ---------- */
 .user-m {
@@ -9384,53 +9333,14 @@ dl.call-summary dd { margin: 0; }
   color: var(--ink-muted);
   font-size: var(--md);
 }
-.tsec {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-}
-/* A section's cards share one air: 4 under the label, 24 between cards, so a card's clay ledge
-   clears the next with visible air. */
-.tsec > .tbody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-  min-width: 0;
-}
-/* D270: a section's name small and quiet, its count fainter. */
-.tsec h2 {
-  margin: 0;
-  padding: 0 14px;
-  min-height: 28px;
-  font-size: var(--xs);
-  font-weight: 600;
-  color: var(--ink-muted);
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.tsec h2 .n {
-  font-weight: 500;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-}
-.tsec h2 .end {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-}
+
 .tsec .calm-line {
   margin: 0 2px;
   font-size: var(--md);
   line-height: var(--lh-read);
   color: var(--ink-soft);
 }
-/* D270: a section's rows lie flat on the ground, one even rhythm; no card around them. */
-.trows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
+
 .trow {
   position: relative;
   display: flex;
@@ -9476,49 +9386,7 @@ dl.call-summary dd { margin: 0; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.trow .stat {
-  display: flex;
-  gap: 6px;
-  font-family: var(--mono);
-  font-size: var(--xs);
-  font-variant-numeric: tabular-nums;
-  flex: none;
-}
-.trow .stat i {
-  font-style: normal;
-}
-.trow .stat .add {
-  color: var(--done-ink);
-}
-.trow .stat .del {
-  color: var(--failed-ink);
-}
-.trow .pr {
-  flex: none;
-  font-size: var(--xs);
-  font-weight: 700;
-  color: var(--ink-soft);
-}
-.trow .st {
-  flex: none;
-  font-size: var(--xs);
-  font-weight: 700;
-  color: var(--ink-muted);
-}
-.trow .st.needs {
-  color: var(--needs-ink);
-}
-.trow .st.failed {
-  color: var(--failed-ink);
-}
-.trow .time {
-  flex: none;
-  min-width: 3.2em;
-  text-align: right;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
+
 .trow .l2 {
   font-size: var(--sm);
   color: var(--ink-soft);
@@ -9536,131 +9404,17 @@ dl.call-summary dd { margin: 0; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.trow .l2 .c,
-.trow .l2 .br {
-  min-width: 0;
-  font-family: var(--mono);
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.trow .l2 .c {
-  flex: 0 3 auto;
-}
-.trow .l2 .br {
-  flex: 0 2 auto;
-  margin-left: auto;
-  max-width: 34%;
-}
-.trow .l2 .meta {
-  flex: none;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-.trow .l2 .br + .meta {
-  margin-left: 0;
-}
-.trow .l2 .w + .meta,
-.trow .l2 .c + .meta {
+
+.trow .l2 .w + .meta {
   margin-left: auto;
 }
-.trow .l2.needs {
-  color: var(--needs-ink);
-}
-.trow .l2.failed {
-  color: var(--failed-ink);
-}
-/* D661 (private research, 2026-11-27 §3.3 rule 4): the task's own report, before its gist exists, is the
-   task's words, not the partner's: muted ink, no new colour. */
-.trow .l2.said {
-  color: var(--ink-muted);
-}
-.trow .l2.failed > .g {
-  color: var(--failed-ink);
-}
-/* Finished work recedes a little; what needs you never does. */
-.trow.a-done .l1 .t,
-.trow.a-done_claimed .l1 .t {
-  color: var(--ink-soft);
-  font-weight: 600;
-}
-.trow .groove-track,
-.trow .goal {
-  margin-top: 4px;
-}
-/* The one next step on hover (pointer, wide), over the row's right end. */
-.trow .tacts {
-  position: absolute;
-  top: 8px;
-  right: 12px;
-  display: none;
-  align-items: center;
-  gap: 4px;
-  padding-left: 24px;
-  background: linear-gradient(to right, transparent, var(--surface-raised) 24px);
-}
-.trow .tacts.on {
-  display: flex;
-  position: static;
-  align-self: center;
-  padding: 0 12px 0 0;
-  background: none;
-}
-.trow .tacts .busy {
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  padding: 0 8px;
-}
+
 @media (hover: hover) {
   .trow:hover {
     background: var(--sunken);
   }
 }
-/* Where the keys are and what is open beside the list (D270): the knob, never a bar at an edge;
-   what is selected for many at once, the working tint. */
-.trow.kfocus,
-.trow.opened,
-.trow.kfocus:hover,
-.trow.opened:hover {
-  background: var(--surface);
-  box-shadow: var(--knob);
-}
-.trow.sel {
-  background: var(--working-surface);
-}
-.trow.sel .tacts {
-  background: linear-gradient(to right, transparent, var(--working-surface) 24px);
-}
-/* Many at once: one raised bar at the foot of the list, while something is selected. */
-.onhand-list .bulk {
-  position: sticky;
-  bottom: calc(var(--safe-bottom) + 16px);
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  padding: 8px 10px 8px 20px;
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--floating), var(--base);
-  animation: rise 200ms var(--ease);
-}
-.onhand-list .bulk > b {
-  font-size: var(--md);
-  margin-right: 8px;
-}
-.onhand-list .bulk .ask {
-  font-size: var(--md);
-  color: var(--ink-soft);
-  margin-right: 8px;
-}
-.onhand-list .bulk .grow {
-  flex: 1;
-}
+
 @keyframes rise {
   from {
     transform: translateY(8px);
@@ -9674,96 +9428,6 @@ dl.call-summary dd { margin: 0; }
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-/* A task at the whole screen with the list beside it as a rail (ROOMY in wide.ts). */
-.with-rail {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  /* D244: the rail follows the window, 300 to 340. */
-  grid-template-columns: clamp(300px, 22vw, 340px) minmax(0, 1fr);
-}
-/* No hairline (D244): the deeper ground is the rail's edge. It has a view-transition name of its
-   own, so coming and going (and the workbench taking its place) slides instead of jumping. */
-.rail {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-deep);
-  view-transition-name: rail;
-}
-/* On a book fold (D244): the rail is the first half, the task the second, nothing across it. */
-.full.book .with-rail {
-  grid-template-columns: var(--fold-a) minmax(0, 1fr);
-  column-gap: var(--fold-gap);
-}
-.full.book .rail-head {
-  padding-left: calc(var(--safe-left) + 16px);
-}
-.full.book .beside-rail > .task-page,
-.full.book .beside-rail > .ask-dock,
-.full.book .beside-rail > .composer-wrap,
-.full.book .beside-rail > .task-foot,
-.full.book .beside-rail > .bg-dock {
-  padding-left: 16px;
-  padding-right: calc(var(--safe-right) + 16px);
-}
-.rail-head {
-  padding: calc(var(--safe-top) + var(--s2)) 20px calc(var(--s2) - 1px);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-}
-.rail-head .crumb {
-  font-size: var(--bar-text);
-  font-weight: 600;
-  color: var(--ink-soft);
-  /* The rail's way back to Tasks: a 44 target with its drawn chevron, as the crumbs' own. */
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-}
-.rail-head .sum {
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rail-list {
-  padding: 12px 8px calc(var(--safe-bottom) + 24px);
-}
-.room-rail .trow {
-  min-height: 54px;
-}
-.room-rail .trow .tmain {
-  padding: 8px 12px;
-}
-.room-rail .tsec h2 {
-  padding: 0 12px;
-}
-.room-rail .tsec h2 {
-  min-height: 24px;
-}
-.beside-rail {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-}
-.beside-rail > .task-page,
-.beside-rail > .ask-dock,
-.beside-rail > .composer-wrap,
-.beside-rail > .task-foot,
-.beside-rail > .bg-dock {
-  padding-left: max(24px, calc((100% - 720px) / 2));
-  padding-right: max(24px, calc((100% - 720px) / 2));
-}
-.beside-rail > .task-page {
-  padding-top: 24px;
 }
 /* 打开任务 / Open a task (⌘O): one field and the tasks under it, over everything. */
 .switcher {
@@ -9844,7 +9508,6 @@ dl.call-summary dd { margin: 0; }
   color: var(--failed-ink);
 }
 @media (prefers-reduced-motion: reduce) {
-  .onhand-list .bulk,
   .switcher {
     animation: none;
   }
@@ -9921,11 +9584,10 @@ dl.call-summary dd { margin: 0; }
 
 /* Wide: the task keeps its column, the workbench stands at the right on a hairline. */
 .full.benched { padding-right: var(--bench-w); }
-/* D244: with the rail beside it too (all three), the workbench starts narrower so the task keeps
+/* D244: with the sidebar beside it too (all three), the workbench starts narrower so the task keeps
    its reading column; a width the person dragged wins. */
-.full.benched:has(> .with-rail) { --bench-w: var(--bench-w-user, clamp(380px, 32vw, 600px)); }
-/* In the narrow rail a resting row keeps its title first: the draft PR word stays in the task. */
-.room-rail .trow .l1 .pr { display: none; }
+.full.benched:has(> .sb-board > .sb) { --bench-w: var(--bench-w-user, clamp(380px, 32vw, 600px)); }
+
 .bench.as-column {
   position: absolute;
   top: 0;
@@ -11724,34 +11386,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
 }
 
 /* ---------- D244: a row's one status place, folded groups, the workbench's launcher ---------- */
-/* The partner's own clay face at 24, still: needs you (the flag), working (reading), a new result
-   (the done face; the flag for one that didn't work). Never a dot (D73). */
-.sface {
-  position: relative;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  display: inline-block;
-}
-.sface img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center bottom;
-  pointer-events: none;
-}
-.trow .l1 .sface {
-  margin: -4px 0 -4px 2px;
-}
-/* The handover, once: the reading face sinks and fades as the done face pops up. */
-.sface.handing .from {
-  animation: sface-out 220ms var(--ease) forwards;
-}
-.sface.handing .to {
-  animation: sface-pop 520ms var(--spring) 120ms backwards;
-}
+
 @keyframes sface-out {
   to {
     transform: translateY(5px) scale(0.6);
@@ -11767,14 +11402,6 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
     opacity: 1;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .sface.handing .from {
-    animation: sface-fade-out 260ms linear forwards;
-  }
-  .sface.handing .to {
-    animation: sface-fade-in 260ms linear backwards;
-  }
-}
 @keyframes sface-fade-out {
   to {
     opacity: 0;
@@ -11785,54 +11412,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
     opacity: 0;
   }
 }
-/* A new result keeps its full ink until it is opened (it doesn't recede yet). */
-.trow.unseen.a-done .l1 .t,
-.trow.unseen.a-done_claimed .l1 .t {
-  color: var(--ink);
-  font-weight: 700;
-}
-/* By project's groups fold from their name; a folded one keeps its most urgent face. */
-.tsec.fold h2 {
-  gap: 10px;
-}
-.tsec.fold .fold-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 32px;
-  margin: 0 0 0 -8px;
-  padding: 0 10px 0 8px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.tsec.fold .fold-name .nm {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tsec.fold .fold-name .chev {
-  flex: none;
-  transition: transform var(--t-fast) var(--ease);
-}
-.tsec.fold .fold-name .chev.open {
-  transform: rotate(90deg);
-}
-@media (hover: hover) {
-  .tsec.fold .fold-name:hover {
-    background: var(--surface-sunken);
-    color: var(--ink);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tsec.fold .fold-name .chev {
-    transition: none;
-  }
-}
+
 /* The workbench open with nothing to show: what can show up here, as clay tiles. */
 .bench-title {
   flex: 1;
@@ -12218,248 +11798,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   min-width: 0;
   margin-inline: auto;
 }
-.lens-col {
-  display: none;
-  position: sticky;
-  top: 0;
-  flex: none;
-  width: 260px;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 8px;
-  border-radius: var(--r-lg);
-  background: var(--bg-deep);
-}
-.lens-col .gap {
-  height: 10px;
-}
-@media (min-width: 1120px) {
-  .lens-col {
-    display: flex;
-  }
-  .lens-tabs.in-board {
-    display: none;
-  }
-}
-.lens-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 7px 12px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--ink-soft);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .lens-row:not(.on):hover {
-    background: color-mix(in srgb, var(--ink) 4%, transparent);
-  }
-}
-.lens-row.on {
-  background: var(--surface);
-  box-shadow: var(--knob);
-  color: var(--ink);
-}
-.lens-row.other:not(.on) {
-  color: var(--ink-muted);
-}
-.lens-row .nm {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.lens-row .nm-line {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-.lens-row .nm b {
-  font-size: 0.875rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* D654: fixed words (不在项目里 / Not in a project, 电脑上的事 / On your computers, All) wrap;
-   middle ellipsis is for project names only. */
-.lens-row .nm b.fixed,
-.lens-col .lens-row .nm b.fixed {
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
-  overflow-wrap: break-word;
-}
-.lens-row .stat {
-  display: flex;
-  gap: 6px;
-  font-family: var(--mono);
-  font-size: var(--xs);
-  font-variant-numeric: tabular-nums;
-}
-.lens-row .stat i {
-  font-style: normal;
-}
-.lens-row .stat .add {
-  color: var(--done-ink);
-}
-.lens-row .stat .del {
-  color: var(--failed-ink);
-}
-.lens-row .n {
-  flex: none;
-  min-width: 20px;
-  text-align: right;
-  font-size: var(--sm);
-  font-weight: 700;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-.lens-row .sface {
-  flex: none;
-}
-/* Narrow: one row of names that never wraps; what does not fit is in 更多 / More (D654). */
-.lens-tabs {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 4px;
-  overflow: hidden;
-  margin: 0 -4px;
-  contain: inline-size;
-  min-width: 0;
-  padding: 4px 4px 6px;
-}
-.lens-tabs::-webkit-scrollbar {
-  display: none;
-}
-.lens-tabs .lens-row {
-  flex: none;
-  min-height: 36px;
-  padding: 0 12px;
-  color: var(--ink-muted);
-}
-.lens-tabs .lens-row.on {
-  color: var(--ink);
-}
-.lens-tabs .lens-row .nm b {
-  font-size: var(--sm);
-}
-.lens-tabs .lens-row .sface {
-  width: 20px;
-  height: 20px;
-}
-/* D654 (private research, 2026-11-27 §3.2): a project row's ⋯ and its menu, one row that never wraps. */
-.lens-item {
-  position: relative;
-  min-width: 0;
-}
-.lens-item .lens-row {
-  /* a button is only as wide as its words: stretch it so every count sits in one column */
-  width: 100%;
-  padding-right: 12px;
-}
-/* One trailing slot: the count at rest, the ⋯ under the pointer or the focus. */
-.lens-item:hover .lens-row .n,
-.lens-item:focus-within .lens-row .n {
-  visibility: hidden;
-}
-.lens-more {
-  position: absolute;
-  right: 2px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  opacity: 0;
-  transition: opacity var(--snappy, 120ms) var(--ease);
-}
-/* D677: a project row's ＋ (a new task there) beside its ⋯, both in the count's place. */
-.lens-plus.icon-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-}
-.lens-plus.icon-btn:hover {
-  background: var(--sunken);
-}
-.lens-tab-plus {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-}
-.lens-plus.tab.icon-btn {
-  width: 30px;
-  height: 36px;
-  margin-left: -6px;
-}
-.lens-item:hover .lens-more,
-.lens-item:focus-within .lens-more,
-.lens-more:has(.more-btn.open) {
-  opacity: 1;
-}
-@media (pointer: coarse) {
-  .lens-more {
-    opacity: 1;
-  }
-  /* touch: ＋ and ⋯ always show and take 44 points; the count steps left of them */
-  .lens-item .lens-row {
-    padding-right: 92px;
-  }
-  .lens-item .lens-more .more-btn,
-  .lens-item .lens-plus.icon-btn {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-    min-height: 44px;
-  }
-  .lens-plus.tab.icon-btn {
-    width: 44px;
-    height: 44px;
-  }
-  .lens-item:hover .lens-row .n,
-  .lens-item:focus-within .lens-row .n {
-    visibility: visible;
-  }
-}
-.lens-more .more-btn {
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  min-height: 26px;
-}
-.lens-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 60;
-  min-width: 190px;
-}
-.lens-more-tab {
-  position: relative;
-  flex: none;
-}
-.lens-more-tab .lens-menu {
-  right: 0;
-}
-.lens-rename {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  padding: 4px 6px;
-}
-.lens-row .where .more {
-  font-style: normal;
-  font-weight: 700;
-  white-space: nowrap;
-}
+
 /* D654: 来自 / From is a filter over any project lens, never a project row. */
 .src-chips {
   display: flex;
@@ -12500,24 +11839,13 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   }
 }
 
-/* The board's head: one calm sentence, then the strip of four counts (each one a filter). */
-.board-top {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
 .board-top .calm-line {
   margin: 0 2px;
   font-size: var(--md);
   line-height: var(--lh-read);
   color: var(--ink-soft);
 }
-.strip-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
+
 .strip-row .grow {
   flex: 1;
 }
@@ -12580,10 +11908,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
 .strip .cell.on span {
   color: var(--ink);
 }
-/* A phone: the four counts share the width. */
-.room-phone .strip-row .find {
-  flex: 1 1 100%;
-}
+
 .room-phone .strip {
   flex: 1 1 100%;
   align-self: stretch;
@@ -12601,33 +11926,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A wait's next look, with its small ring; a quiet one says since when. */
-.trow .l2 .next {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.trow .l2 .next .wring {
-  flex: none;
-}
-.trow .l2 .next .wring .fill {
-  fill: var(--waiting-ink);
-}
-.trow .l2 .next + .meta {
-  margin-left: auto;
-}
-.trow.quiet .l1 .t {
-  color: var(--ink-soft);
-  font-weight: 600;
-}
-.room-phone .trow .l2 .next {
-  display: none;
-}
+
 /* The fold under 在等 and 今天做完: a quiet line with a chevron. */
 .fold-line {
   align-self: flex-start;
@@ -12660,13 +11959,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
     transition: none;
   }
 }
-.rail-head .lens-name {
-  font-size: var(--sm);
-  font-weight: 700;
-  color: var(--ink-soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+
 /* The opened task's head: when it looks again, or since when it is quiet. */
 .task-head .waitnext {
   margin: 4px 0 0;
@@ -13424,18 +12717,7 @@ button.chip-file {
   font-size: 0.875rem;
   font-weight: 500;
 }
-.trow.a-done .l1 .t,
-.trow.a-done_claimed .l1 .t,
-.trow.a-dropped .l1 .t,
-.trow.a-superseded .l1 .t {
-  font-weight: 400;
-  color: color-mix(in srgb, var(--ink) 70%, transparent);
-}
-.trow .time {
-  white-space: nowrap;
-  min-width: 4em;
-  font-size: 0.75rem;
-}
+
 .trow .l2 {
   font-size: 0.75rem;
   color: var(--ink-muted);
@@ -13462,10 +12744,6 @@ button.chip-file {
 }
 .top .more-btn {
   width: 40px;
-}
-.trow .l2 .w:has(+ .c) {
-  flex: none;
-  max-width: 60%;
 }
 
 /* D273: a pushed Settings page keeps the top-level list's discipline. Two edges only: the page
@@ -14066,59 +13344,43 @@ button.chip-file {
   }
 }
 
-/* ---------- D279: a task resting on its own wait: the ring, its looks, the moment ---------- */
+/* ---------- D279, D1154: a task resting on its own wait, said once ---------- */
 /* D355: it sits under the title, on the title's left edge (the face's width and the head's gap
    in), so the head reads as one column; on a phone, the page's edge. */
 .watch {
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
+  gap: var(--s2);
   width: 100%;
   max-width: calc(37.5rem + var(--head-in));
   padding-left: var(--head-in);
   margin: 0;
 }
-.watch-main {
-  display: flex;
-  align-items: center;
-  gap: var(--s4);
-}
-.watch-words {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.watch-words p {
+/* D1154: the wait said once: what it waits for, then its facts in the muted ink. */
+.watch .watch-for {
   margin: 0;
-}
-/* When it looks next, the one number; how often, apart and quieter. */
-.watch .watch-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--s3);
-  font-variant-numeric: tabular-nums;
-}
-.watch .rhythm,
-.watch.met .back {
   font-size: var(--md);
-  color: var(--ink);
   font-weight: 700;
+  color: var(--ink);
+  text-wrap: pretty;
 }
-.watch .often {
-  font-size: var(--sm);
-  color: var(--ink-soft);
-}
-.watch .tally {
+.watch.met .watch-for { color: var(--done-ink); }
+.watch .watch-facts {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 4px var(--s3);
+  align-items: center;
+  gap: 2px var(--s3);
   font-size: var(--sm);
+  line-height: 1.5;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
+.watch .watch-facts:empty { display: none; }
+.watch .watch-facts > span { display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.watch .watch-how { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: -4px 0 -4px 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+.watch .watch-how::after { content: ""; position: absolute; inset: -10px; } /* a 44 px target */
+.watch .watch-how:hover { color: var(--ink); background: var(--sunken); }
+.watch .watch-how:focus-visible { outline: 2px solid var(--accent); }
 .watch .btns {
   display: flex;
   gap: var(--s2);
@@ -14126,10 +13388,6 @@ button.chip-file {
 }
 /* D297: a task resting on its agent's usage limit: whose limit, when it carries on; the choice
    to hand off right away next time is a quiet switch under the buttons. */
-.watch.limit .back {
-  font-size: var(--sm);
-  color: var(--ink-soft);
-}
 .watch.limit .switch {
   background: none;
   box-shadow: none;
@@ -14171,114 +13429,6 @@ button.chip-file {
 .tx-divider.limit span {
   color: var(--ink-soft);
 }
-/* The ring: a sunken clay groove bent round; the stretch since the last look fills it in the
-   wait's clay, a bead at its edge; how long is left inside. */
-.lookring {
-  position: relative;
-  flex: none;
-  width: 56px;
-  height: 56px;
-  display: inline-grid;
-  place-items: center;
-}
-.lookring svg {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-}
-.lookring .track {
-  fill: var(--surface);
-  stroke: var(--ink-muted); /* a groove that holds in both themes */
-  stroke-opacity: 0.16;
-  stroke-width: 8;
-  filter: drop-shadow(0 1px 0 var(--seam-quiet));
-}
-.lookring .gone {
-  fill: none;
-  stroke: var(--waiting-dot);
-  stroke-width: 8;
-  stroke-linecap: round;
-}
-.lookring .bead {
-  fill: var(--surface);
-  stroke: var(--waiting-dot);
-  stroke-width: 2.5;
-  filter: drop-shadow(0 1px 1px var(--rim));
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: bead-breathe var(--t-breathe) var(--ease) infinite;
-}
-.lookring b {
-  position: relative;
-  font-size: var(--xs);
-  font-weight: 700;
-  color: var(--ink-soft);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-@keyframes bead-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.3);
-  }
-}
-.lookring.met {
-  animation: ring-met var(--t-pop) var(--spring) both;
-}
-.lookring.met .gone {
-  stroke: var(--done-dot);
-}
-.lookring .tick {
-  fill: none;
-  stroke: var(--done-ink);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 30;
-  animation: tick-draw var(--t-pop) var(--ease) both;
-}
-@keyframes tick-draw {
-  from {
-    stroke-dashoffset: 30;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes ring-met {
-  0% {
-    transform: scale(0.86);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-/* Each look so far, a pebble: filled when it came true, hollow when it found nothing yet. */
-.pebbles {
-  display: inline-flex;
-  gap: 3px;
-}
-.pebbles i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink-muted) 50%, transparent);
-}
-.pebbles i.came {
-  background: var(--waiting-dot);
-  box-shadow: inset 0 -1px 0 rgba(43, 33, 24, 0.18);
-}
-@media (prefers-reduced-motion: reduce) {
-  .lookring .bead,
-  .lookring.met,
-  .lookring .tick {
-    animation: none;
-  }
-}
-
 /* D291: separate facts, each its own element, spaced by a gap token, never a dotted string. */
 .facts {
   display: inline-flex;
@@ -14293,71 +13443,9 @@ button.chip-file {
 }
 
 /* ---------- D287: On hand with the partner at its head, the work as cards, the day beside ---------- */
-/* The partner over the board: its face says how the whole stands, its one sentence says it. */
-.oh-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 4px 4px 2px 0;
-}
-.oh-face {
-  flex: none;
-  display: flex;
-  filter: drop-shadow(0 6px 8px rgb(43 33 24 / 0.1));
-}
-.oh-say {
-  margin: 0;
-  max-width: 34em;
-  font-family: var(--head);
-  font-size: var(--lg);
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: -0.005em;
-  color: var(--ink);
-  text-wrap: balance;
-}
-.room-phone .oh-head,
-.room-side .oh-head {
-  gap: 12px;
-}
-.room-phone .oh-say,
-.room-side .oh-say {
-  font-size: var(--md);
-}
+
 /* ---------- D315: On hand with its character back ---------- */
-/* The partner's line is short now: a heading in the display face; under it the strip of the
-   states there are, one block, the counts never said twice. */
-.oh-says {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-}
-.oh-head .oh-say {
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-}
-.room-phone .oh-head .oh-say,
-.room-side .oh-head .oh-say {
-  font-size: var(--lg);
-}
-/* On the board a section's name is a heading in the display face, its count beside it muted. */
-.onhand-list:not(.room-rail) .tsec h2 {
-  align-items: baseline;
-  padding-top: 6px;
-  font-family: var(--head);
-  font-size: var(--lg);
-  font-weight: 700;
-  color: var(--ink);
-  letter-spacing: -0.005em;
-}
-.onhand-list:not(.room-rail) .tsec h2 .n {
-  font-weight: 600;
-  color: var(--ink-muted);
-}
+
 /* A long title takes a second line rather than losing its end; a row's cards stand as tall. */
 .tcards .tcard .c1 .t {
   display: -webkit-box;
@@ -14931,14 +14019,7 @@ button.chip-file {
     transform: scaleY(0.7);
   }
 }
-/* D287: a quiet caption over the few quiet waits or seen results kept in sight (no fold from three). */
-.tsec .sub-h {
-  margin: 10px 0 0;
-  padding: 0 14px;
-  font-size: var(--xs);
-  font-weight: 500;
-  color: var(--ink-muted);
-}
+
 /* ---------- D285: 做过的事 / Past tasks (past.tsx, design/past.md) ---------- */
 /* The person's tints: muted clay, never a state's colour; the glyph sits on them in ink. */
 :root {
@@ -15503,21 +14584,6 @@ button.chip-file {
 :root[data-navw="page"][data-nav="back"]::view-transition-new(root) {
   animation: nav-recede-in var(--t-push) var(--ease-push) both;
 }
-/* D343: one task to the next is not a level: nothing travels, the task cross-fades in place,
-   quickly, on an ease-out; the bar's words with it. */
-:root[data-nav="task"]::view-transition-group(root),
-:root[data-nav="task"]::view-transition-group(level),
-:root[data-nav="task"]::view-transition-group(bar) {
-  animation-duration: var(--t-switch);
-}
-:root[data-nav="task"]::view-transition-old(root),
-:root[data-nav="task"]::view-transition-old(level) {
-  animation: fade-out var(--t-switch) ease-out both;
-}
-:root[data-nav="task"]::view-transition-new(root),
-:root[data-nav="task"]::view-transition-new(level) {
-  animation: fade-in var(--t-switch) ease-out both;
-}
 :root[data-navw="pane"][data-nav="deeper"]::view-transition-old(level) {
   animation: nav-out var(--t-leave) var(--ease) both;
   --nav-out: calc(-1 * var(--nav-recede));
@@ -15615,17 +14681,7 @@ button.chip-file {
   background: transparent;
   box-shadow: none;
 }
-/* A list's first paint: its rows come in one after another, at most eight steps. */
-.onhand-list.entering .trow {
-  animation: nav-row-in var(--t-across) var(--ease-push) both;
-}
-.onhand-list.entering .trow:nth-child(2) { animation-delay: calc(1 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(3) { animation-delay: calc(2 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(4) { animation-delay: calc(3 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(5) { animation-delay: calc(4 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(6) { animation-delay: calc(5 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(7) { animation-delay: calc(6 * var(--t-stagger)); }
-.onhand-list.entering .trow:nth-child(n + 8) { animation-delay: calc(7 * var(--t-stagger)); }
+
 @keyframes nav-row-in {
   from {
     transform: translateY(var(--nav-rise));
@@ -16362,52 +15418,12 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   flex: none;
   align-self: center;
 }
-.trow .l1 .partner-mark { margin-right: 6px; }
+
 .tcard .c1 .partner-mark { margin-left: auto; }
 /* D546: a Keep's sheet says whose it is before its title, as a task's row does. */
 .kp-title .partner-mark { vertical-align: -3px; margin-right: 6px; }
 /* D546: a routine says whose it is before its name. */
 .row.routine .t .partner-mark { vertical-align: -3px; margin-right: 6px; }
-.other-ask {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  width: 100%;
-  box-sizing: border-box;
-  margin: 0 0 var(--s2);
-  padding: var(--s3) var(--s4);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 var(--line);
-  color: var(--ink);
-  text-align: left;
-}
-.other-ask .ask-words {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-.other-ask .who {
-  font-size: 0.76171875rem; /* 0.8125rem over the old 15px root (D452) */
-  color: var(--ink-soft);
-}
-.other-ask .q {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.other-ask .go { color: var(--ink-soft); flex: none; }
-@media (hover: hover) {
-  .other-ask:hover { box-shadow: inset 0 0 0 1px var(--line), 0 2px 0 var(--line); }
-}
-.other-ask:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
 /* ---------- D303: rich answers. A block the partner put in its words, on the partner's side:
    the card's white on its clay base like the day card; theme tokens only, so Pebble dark follows. */
@@ -17031,7 +16047,7 @@ svg .wave.w2.on {
 /* Each small link or chip keeps how it looks; an invisible box around it takes the tap, 44 tall
    where the space around it allows. The boxes position at zero specificity (:where), so a rule
    that places one of these elsewhere still wins. */
-:where(.top .who .name, .top .who button.sum, .recall-line, .inline-link, .turns .work-head, .strip .cell, .lens-tabs .lens-row, .decision .asker, .askq > .asker.keep-ask, .fold-line, .past-link, .btn.sm, .pchip, .ach, .set-back, .info-btn, .bench-toggle) {
+:where(.top .who .name, .top .who button.sum, .recall-line, .inline-link, .turns .work-head, .strip .cell, .decision .asker, .askq > .asker.keep-ask, .fold-line, .past-link, .btn.sm, .pchip, .ach, .set-back, .info-btn, .bench-toggle) {
   position: relative;
 }
 .top .who .name::before,
@@ -17040,7 +16056,6 @@ svg .wave.w2.on {
 .inline-link::before,
 .turns .work-head::before,
 .strip .cell::before,
-.lens-tabs .lens-row::before,
 .decision .asker::before,
 .askq > .asker.keep-ask::before,
 .fold-line::before,
@@ -17069,7 +16084,6 @@ svg .wave.w2.on {
 .inline-link::before { inset: -6px -8px -19px; }
 .turns .work-head::before { inset: -8px 0; }
 .strip .cell::before { inset: -8px 0; }
-.lens-tabs .lens-row::before,
 .btn.sm::before,
 .pchip::before,
 .set-back::before { inset: -4px 0; }
@@ -17497,15 +16511,6 @@ svg .wave.w2.on {
   font-size: var(--xs);
   font-weight: 600;
   color: var(--ink-muted);
-}
-.lens-row .nm .brand-mark {
-  flex: none;
-  display: block;
-}
-.lens-row .nm .brand-mark > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 /* D347: 加一台做事的电脑 / Add a computer for tasks (D358; was Lend a computer): the entry in 你的设备, the sheet, the partner's card. */
@@ -18818,8 +17823,7 @@ svg .wave.w2.on {
   font-weight: 800;
   color: var(--ink);
 }
-.tgroup .gname-input,
-.bulk .gname-input {
+.tgroup .gname-input{
   min-width: 0;
   flex: 1;
   height: max(28px, 1.75rem);
@@ -18830,36 +17834,6 @@ svg .wave.w2.on {
   color: var(--ink);
   font: inherit;
   font-weight: 700;
-}
-.tgroup .gbeads {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: auto;
-}
-.tgroup .gbead {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--line);
-}
-.tgroup .gbead.b-done {
-  background: var(--done-dot);
-}
-.tgroup .gbead.b-working {
-  background: var(--working-dot);
-}
-.tgroup .gbead.b-needs {
-  background: var(--needs-dot);
-}
-.tgroup .gbead.b-failed,
-.tgroup .gbead.b-dropped {
-  background: var(--failed-dot);
-}
-.tgroup .gbead.b-held,
-.tgroup .gbead.b-waiting {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--ink-soft);
 }
 .tgroup .gcount {
   flex: none;
@@ -18917,48 +17891,14 @@ svg .wave.w2.on {
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
-.tgroup .gmark {
+/* A part's mark is every row's (RowMark), on the card's own ground so the thread passes behind it. */
+.tgroup .gpart > .rmark {
   position: relative;
   z-index: 1;
-  flex: none;
-  display: inline-grid;
-  place-items: center;
   width: 20px;
   height: 20px;
   border-radius: 50%;
   background: var(--surface);
-}
-.tgroup .gmark svg {
-  display: block;
-}
-.tgroup .gmark svg circle {
-  fill: currentColor;
-}
-.tgroup .gmark svg path {
-  stroke: var(--surface);
-}
-.tgroup .gmark.k-done {
-  color: var(--done-dot);
-}
-.tgroup .gmark.k-needs {
-  color: var(--needs-dot);
-}
-.tgroup .gmark.k-failed,
-.tgroup .gmark.k-dropped {
-  color: var(--failed-dot);
-}
-.tgroup .gmark.k-held {
-  color: var(--ink-soft);
-}
-.tgroup .gmark.k-waiting {
-  color: var(--waiting-ink);
-}
-.tgroup .gmark.k-held svg circle,
-.tgroup .gmark.k-waiting svg circle {
-  fill: var(--surface);
-}
-.tgroup .gmark.k-working {
-  background: var(--working-surface);
 }
 .tgroup .gtitle {
   flex: 1 1 160px;
@@ -19011,8 +17951,9 @@ svg .wave.w2.on {
 }
 .tgroup .gask {
   flex: 1 0 100%;
-  padding: 4px 0 6px 56px;
+  padding: 0 0 6px 56px;
 }
+.tgroup .gask p { margin: 0 0 6px; font-size: var(--sm); line-height: 1.25rem; color: var(--needs-ink); }
 .tgroup .gfoot {
   display: flex;
   align-items: center;
@@ -19041,12 +17982,7 @@ svg .wave.w2.on {
   flex-wrap: wrap;
   gap: 6px;
 }
-.bulk .gmake {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 200px;
-}
+
 .room-phone .tgroup {
   padding: 12px 12px 10px;
 }
@@ -21746,13 +20682,7 @@ html[data-text-size="large"] .brand-mark > svg {
     padding: 0 var(--s3);
   }
 }
-/* D457: a project just added arrives in On hand's column: it rises into place with a ring that fades. */
-.lens-row.arrived {
-  animation: adf-arrive 1800ms var(--ease) both;
-}
-.lens-row.arrived .nm b {
-  animation: adf-arrive-name 520ms var(--spring) both;
-}
+
 @keyframes adf-arrive {
   0% {
     box-shadow: 0 0 0 0 var(--accent), var(--knob);
@@ -21775,68 +20705,9 @@ html[data-text-size="large"] .brand-mark > svg {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lens-row.arrived,
-  .lens-row.arrived .nm b,
   .adf-dev.on .adf-dev-art {
     animation: none;
   }
-}
-.lens-row .where {
-  display: flex;
-  flex-wrap: nowrap;
-  column-gap: 8px;
-  overflow: hidden;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-}
-.lens-row .nm-line .proj-name {
-  display: block;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.lens-tabs .lens-row .nm-line .proj-name {
-  flex: 0 1 auto;
-  max-width: 14rem;
-}
-.lens-row .where i {
-  font-style: normal;
-  white-space: nowrap;
-}
-.lens-add {
-  margin: var(--s4) var(--s3) 0;
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--sm);
-  color: var(--ink-muted);
-  text-align: start;
-  cursor: pointer;
-}
-.lens-add:hover {
-  color: var(--ink);
-}
-.lens-add.tab {
-  flex: none;
-  margin: 0;
-  min-width: 34px;
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: var(--r-sm);
-  font-size: var(--md);
-  text-align: center;
-}
-.rail-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin-top: auto;
-  padding: 8px 10px 2px 12px;
-  border-top: 1px solid var(--line-soft);
-}
-.rail-foot .btn.text.sm { justify-content: flex-start; padding-left: 0; padding-right: 8px; text-align: left; color: var(--ink-muted); }
-.lens-add.tab:hover {
-  background: var(--sunken);
 }
 
 /* D454: a finished card (done, or didn't work out) and a finished group leave On hand: × and ⋯ in
@@ -22088,16 +20959,7 @@ html[data-text-size="large"] .brand-mark > svg {
 :root[data-density="compact"] .turns .work-head {
   min-height: 24px;
 }
-:root[data-density="compact"] .room-rail .trow {
-  min-height: 44px;
-}
-:root[data-density="compact"] .room-rail .trow .tmain {
-  padding: 5px 12px;
-  gap: 1px;
-}
-:root[data-density="compact"] .rail-list {
-  padding-top: 6px;
-}
+
 :root[data-density="compact"] .bench-head {
   min-height: 48px;
   padding: 4px 8px 4px 10px;
@@ -22146,142 +21008,8 @@ html[data-text-size="large"] .brand-mark > svg {
 .chip-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--surface-sunken) 60%, var(--surface)); }
 .chip-btn.on { background: var(--surface); color: var(--ink); box-shadow: var(--knob); }
 
-/* The columns: each a whole opened task, separated by the one soft clay seam (never tabs), the
-   rail at the left where the window has room. */
-.task-cols,
-.task-cols.full {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.task-cols-row {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  display: flex;
-}
-.cols-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.task-cols.with-rail { display: grid; grid-template-columns: clamp(300px, 22vw, 340px) minmax(0, 1fr); }
-.task-cols.with-rail .cols-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.task-col {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  background: var(--bg);
-  /* D290 Across: a new column comes in from the right; the older ones stay still. */
-  animation: col-in var(--t-med) var(--ease) both;
-}
-.task-col + .task-col { border-left: 1px solid var(--line); }
-@keyframes col-in { from { transform: translateX(22px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .task-col { animation: none; }
-}
-
-/* Each column's head: D679's title with its PR chip and one verb. The focused one carries the
-   keyboard, so it sits raised on a clay ledge (D296's knob); the others lie flat. */
-.col-head {
-  flex: none;
-  min-width: 0;
-  margin: 8px 8px 0;
-  padding: 7px 9px 6px;
-  border-radius: var(--r-md);
-  background: transparent;
-}
-.task-col.focus .col-head { background: var(--surface); box-shadow: var(--knob); }
-/* One column shown (the others folded behind the chip) keeps the head on the page's 720 measure. */
-.task-cols-row[data-cols="1"] .col-head { width: min(720px, calc(100% - 16px)); margin-left: auto; margin-right: auto; }
-.ch-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.ch-face { flex: none; display: flex; }
-.ch-title {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--sm);
-  font-weight: 800;
-  text-align: left;
-  cursor: pointer;
-}
-.ch-title:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
-.ch-x {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-.ch-x:hover { background: var(--surface-sunken); color: var(--ink); }
-.ch-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 5px; min-width: 0; }
-.ch-acts:empty { display: none; }
-/* A column's head keeps the task's ⋯ and PR at the column's width, never the whole bar's. */
-.ch-acts .btn.sm { min-height: 30px; }
-
-/* The folded columns, opened as a row of tabs at this width. */
-.col-tabs {
-  flex: none;
-  display: flex;
-  gap: 4px;
-  padding: 6px 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.col-tabs::-webkit-scrollbar { display: none; }
-.col-tab {
-  flex: none;
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 5px 10px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: var(--surface-sunken);
-  color: var(--ink-muted);
-  font-size: var(--xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-.col-tab.on { background: var(--surface); color: var(--ink); box-shadow: var(--knob); }
-
-/* A column reads at its own measure: the head's face smaller, the page's insets the column's. */
-.task-col > .task-page { padding: 18px 16px 12px; }
-.task-col > .ask-dock,
-.task-col > .composer-wrap,
-.task-col > .task-foot { padding-left: 16px; padding-right: 16px; }
-.task-col > .composer-wrap { padding-bottom: calc(var(--safe-bottom) + 10px); }
-/* One folded-to-single column keeps the opened task's 720 measure, as the whole screen does. */
-@media (max-width: 1039px) {
-  .task-col > .task-page,
-  .task-col > .ask-dock,
-  .task-col > .composer-wrap,
-  .task-col > .task-foot {
-    padding-left: max(16px, calc((100% - 720px) / 2));
-    padding-right: max(16px, calc((100% - 720px) / 2));
-  }
-}
-.task-col .task-head { grid-template-columns: 40px minmax(0, 1fr); --head-gap: 10px; --head-in: 50px; }
-.task-col .task-head .face { grid-row: span 2; }
-.task-col .task-head h1 { font-size: var(--t20); }
-.task-col .task-head .headline { font-size: var(--t20); }
 /* The workbench opens as a sheet over its own column, never over the whole row. */
-.task-col > .bench.as-sheet { position: absolute; inset: 0; z-index: 30; animation: bench-up var(--t-med) var(--ease); }
-/* A phone never splits: the columns are not drawn there (main.tsx). */
+.desk-col > .bench.as-sheet { position: absolute; inset: 0; z-index: 30; animation: bench-up var(--t-med) var(--ease); }
 
 /* D467: On hand's one card. Every task on the board is the same shape at the list's full width, one
    to a row, in attention order (等你, 在做, 在等, 今天做完): the state mark (a 32 sunk round with the
@@ -22304,10 +21032,7 @@ html[data-text-size="large"] .brand-mark > svg {
   box-shadow: 0 2px 0 var(--line), var(--drop);
   transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
-.ocard.stopped,
-.ocard.a-failed {
-  box-shadow: 0 2px 0 var(--needs-ledge), var(--drop);
-}
+
 .ocard .omain {
   flex: 1;
   min-width: 0;
@@ -22336,43 +21061,7 @@ html[data-text-size="large"] .brand-mark > svg {
   border-radius: 50%;
   background: var(--surface-sunken);
 }
-.ocard .omark svg {
-  display: block;
-}
-.ocard .omark svg circle {
-  fill: currentColor;
-}
-.ocard .omark svg path {
-  stroke: var(--surface-sunken);
-}
-.ocard .omark.k-needs {
-  color: var(--needs-dot);
-}
-.ocard .omark.k-failed {
-  color: var(--failed-dot);
-}
-.ocard .omark.k-done {
-  color: var(--done-dot);
-}
-.ocard .omark.k-seen svg circle {
-  fill: none;
-}
-.ocard .omark.k-seen svg path {
-  stroke: var(--ink-muted);
-}
-.ocard .omark.k-waiting {
-  color: var(--waiting-ink);
-}
-.ocard .omark.k-waiting .wring {
-  width: 18px;
-  height: 18px;
-}
-.ocard .omark.k-waiting .wring .fill {
-  fill: var(--waiting-ink);
-}
-.ocard .omark.k-working {
-  background: var(--working-surface);
-}
+
 .ocard .otx {
   flex: 1;
   min-width: 0;
@@ -22396,32 +21085,7 @@ html[data-text-size="large"] .brand-mark > svg {
   font-weight: 600;
   color: var(--ink);
 }
-.ocard .o1 .meta,
-.ocard .o1 .stat,
-.ocard .o1 .pr,
-.ocard .o1 .src-chip {
-  flex: none;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-}
-.ocard .o1 .stat {
-  display: flex;
-  gap: 6px;
-  font-family: var(--mono);
-}
-.ocard .o1 .stat i {
-  font-style: normal;
-}
-.ocard .o1 .stat .add {
-  color: var(--done-ink);
-}
-.ocard .o1 .stat .del {
-  color: var(--failed-ink);
-}
-.ocard .o1 .pr {
-  font-weight: 700;
-  color: var(--ink-soft);
-}
+
 .ocard .o2 {
   display: block;
   min-width: 0;
@@ -22432,55 +21096,7 @@ html[data-text-size="large"] .brand-mark > svg {
   line-height: 1.5;
   color: var(--ink-soft);
 }
-/* At work, what it is on may take a second line. */
-.ocard.a-working .o2,
-.ocard.a-queued .o2 {
-  display: flex;
-  align-items: flex-start;
-  white-space: normal;
-}
-/* D498: the mark stays on the line's first row; the words take up to two lines beside it. */
-.ocard.a-working .o2 > .w,
-.ocard.a-queued .o2 > .w {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.ocard.a-working .o2 > .g,
-.ocard.a-queued .o2 > .g {
-  flex: none;
-  margin-top: 3px;
-}
-.ocard .o2 > .g {
-  width: 14px;
-  height: 14px;
-  vertical-align: -2px;
-  margin-right: 6px;
-  color: var(--ink-muted);
-}
-.ocard .o2 .c {
-  margin-left: 6px;
-  font-family: var(--mono);
-  font-size: var(--xs);
-  color: var(--ink-muted);
-}
-.ocard .o2.needs {
-  color: var(--needs-ink);
-}
-.ocard .o2.failed {
-  color: var(--failed-ink);
-}
-/* D661 (private research, 2026-11-27 §3.3 rule 4): the task's own report, before its gist exists, is the
-   task's words, not the partner's: muted ink, no new colour. */
-.ocard .o2.said {
-  color: var(--ink-muted);
-}
-.ocard .o2 .say {
-  animation: alive-say var(--t-say) var(--ease) both;
-}
+
 .ocard .obeat {
   flex: none;
   align-self: center;
@@ -22492,19 +21108,7 @@ html[data-text-size="large"] .brand-mark > svg {
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
-.ocard.a-working .obeat,
-.ocard.a-queued .obeat {
-  color: var(--working-ink);
-  font-weight: 600;
-}
-.ocard.a-blocked:not(.stopped):not(.quiet) .obeat {
-  color: var(--waiting-ink);
-  font-weight: 600;
-}
-.ocard.unseen .obeat {
-  color: var(--done-ink);
-  font-weight: 600;
-}
+
 .ocard .oacts,
 .ocard .tacts {
   flex: none;
@@ -22526,10 +21130,7 @@ html[data-text-size="large"] .brand-mark > svg {
   .ocard:hover {
     box-shadow: 0 3px 0 var(--line), var(--drop);
   }
-  .ocard.stopped:hover,
-  .ocard.a-failed:hover {
-    box-shadow: 0 3px 0 var(--needs-ledge), var(--drop);
-  }
+
   .ocard.src-sum:hover {
     box-shadow: 0 2px 0 var(--line), var(--drop);
   }
@@ -22540,18 +21141,7 @@ html[data-text-size="large"] .brand-mark > svg {
   right: 10px;
   transform: translateY(-50%);
 }
-.ocard.kfocus {
-  outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
-  outline-offset: 2px;
-}
-.ocard.sel {
-  outline: 2px solid var(--working-dot);
-  outline-offset: 2px;
-}
-.ocard.cheer,
-.ocard.arrived {
-  animation: oh-cheer var(--t-pop) var(--spring) both;
-}
+
 /* The to-dos' card: the app's mark in the state mark's place, the facts each its own element. */
 .ocard.src-sum .omark.k-src {
   background: var(--surface-sunken);
@@ -22634,13 +21224,7 @@ html[data-text-size="large"] .brand-mark > svg {
     transition: none;
     transform: none;
   }
-  .ocard .o2 .say {
-    animation-name: alive-fade;
-  }
-  .ocard.cheer,
-  .ocard.arrived {
-    animation: none;
-  }
+
 }
 /* D467: a group is the board's one card too: the same radius, no wash of its state's colour. */
 .onhand-list .tgroup {
@@ -22653,53 +21237,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .onhand-list .src-all .todo-card {
   border-radius: 16px;
 }
-/* D467: a group's head carries the same state mark as a task's card. */
-.tgroup .ghead .omark {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--surface-sunken);
-}
-.tgroup .ghead .omark svg {
-  display: block;
-}
-.tgroup .ghead .omark svg circle {
-  fill: currentColor;
-}
-.tgroup .ghead .omark svg path {
-  stroke: var(--surface-sunken);
-}
-.tgroup .ghead .omark.k-needs {
-  color: var(--needs-dot);
-}
-.tgroup .ghead .omark.k-failed {
-  color: var(--failed-dot);
-}
-.tgroup .ghead .omark.k-done {
-  color: var(--done-dot);
-}
-.tgroup .ghead .omark.k-seen svg circle {
-  fill: none;
-}
-.tgroup .ghead .omark.k-seen svg path {
-  stroke: var(--ink-muted);
-}
-.tgroup .ghead .omark.k-waiting {
-  color: var(--waiting-ink);
-}
-.tgroup .ghead .omark.k-waiting .wring {
-  width: 18px;
-  height: 18px;
-}
-.tgroup .ghead .omark.k-waiting .wring .fill {
-  fill: var(--waiting-ink);
-}
-.tgroup .ghead .omark.k-working {
-  background: var(--working-surface);
-}
+
 .tgroup .ghead {
   gap: 14px;
   min-height: 32px;
@@ -22716,25 +21254,7 @@ html[data-text-size="large"] .brand-mark > svg {
     opacity: 1;
   }
 }
-/* The brief: the lead in the display face, then labelled lines in the partner's voice. */
-.oh-head.oh-brief {
-  align-items: flex-start;
-  gap: 20px;
-  padding: 8px 0 4px;
-}
-.oh-head.oh-brief .oh-face {
-  margin-top: 2px;
-}
-.oh-head.oh-brief .oh-says {
-  gap: 12px;
-  flex: 1;
-}
-.oh-head.oh-brief .oh-say {
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.3;
-  max-width: 30em;
-}
+
 .blines {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -22804,45 +21324,10 @@ html[data-text-size="large"] .brand-mark > svg {
 .onhand-list .strip {
   display: none;
 }
-/* Section labels: quiet, no count, more air above than below. Brief > card title > label > meta. */
-.onhand-list:not(.room-rail) .tsec h2 {
-  align-items: center;
-  padding-top: 20px;
-  padding-bottom: 0;
-  min-height: 0;
-  font-family: var(--body);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--ink-muted);
-}
-.onhand-list:not(.room-rail) .tsec h2 .n {
-  display: none;
-}
-.onhand-list:not(.room-rail) .tsec {
-  gap: var(--s1);
-}
+
 /* D498 (research/216): at work, a pebble that beats once when a step lands (keyed by the newest
    step, so it moves only when the task does) and rests between; dimmed once no step has come for a
    while. No track, no bars: nothing pretends to measure progress. */
-.ocard .omark .peb,
-.peek .omark .peb,
-.tgroup .gmark .peb {
-  display: block;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--working-dot);
-  animation: oh-beat 0.9s var(--ease) 1 both;
-}
-.tgroup .gmark .peb {
-  width: 10px;
-  height: 10px;
-}
-.omark.k-working.still .peb {
-  opacity: 0.45;
-  animation: none;
-}
 @keyframes oh-beat {
   0% {
     transform: scale(1);
@@ -22857,35 +21342,7 @@ html[data-text-size="large"] .brand-mark > svg {
     box-shadow: 0 0 0 9px color-mix(in srgb, var(--working-dot) 0%, transparent);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ocard .omark .peb,
-  .peek .omark .peb,
-  .tgroup .gmark .peb {
-    animation: none;
-  }
-}
-/* D498 (D427): a task in rounds: the drawn repeat on a sunk round; its line the last round's facts. */
-.ocard .omark.k-rounds {
-  color: var(--ink-soft);
-}
-.ocard .omark.k-rounds .pg {
-  display: block;
-}
-.ocard .o2.rounds .facts {
-  display: inline-flex;
-  flex-wrap: wrap;
-  column-gap: 14px;
-}
-.ocard .o2.rounds.late {
-  color: var(--waiting-ink);
-}
-/* D498: no step for a while: when the last one was, quietly, under the line. */
-.ocard .oquiet {
-  font-size: var(--sm);
-  line-height: 1.45;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
+
 /* A group's parts as one track. */
 .tgroup .gtrack {
   display: flex;
@@ -22911,9 +21368,6 @@ html[data-text-size="large"] .brand-mark > svg {
 .tgroup .gtrack .gseg.b-failed,
 .tgroup .gtrack .gseg.b-dropped {
   background: var(--failed-dot);
-}
-.tgroup .gbeads {
-  display: none;
 }
 /* 在等 placed in time: one light axis from now to when each comes back. */
 .waxis {
@@ -23018,13 +21472,7 @@ html[data-text-size="large"] .brand-mark > svg {
   flex: 1 1 760px;
   max-width: 760px;
 }
-.lens-col {
-  width: 260px;
-  background: transparent;
-  border-radius: 0;
-  border-right: 1px solid var(--line);
-  padding-right: 12px;
-}
+
 .peek-col {
   display: none;
 }
@@ -23052,15 +21500,7 @@ html[data-text-size="large"] .brand-mark > svg {
   align-items: flex-start;
   gap: 12px;
 }
-.peek .phead .omark {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--surface-sunken);
-}
+
 .peek .ptx {
   display: flex;
   flex-direction: column;
@@ -23191,57 +21631,8 @@ html[data-text-size="large"] .brand-mark > svg {
     animation: none;
   }
 }
-/* D467: the peek's head carries the same state mark as a task's card. */
-.peek .phead .omark {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--surface-sunken);
-}
-.peek .phead .omark svg {
-  display: block;
-}
-.peek .phead .omark svg circle {
-  fill: currentColor;
-}
-.peek .phead .omark svg path {
-  stroke: var(--surface-sunken);
-}
-.peek .phead .omark.k-needs {
-  color: var(--needs-dot);
-}
-.peek .phead .omark.k-failed {
-  color: var(--failed-dot);
-}
-.peek .phead .omark.k-done {
-  color: var(--done-dot);
-}
-.peek .phead .omark.k-seen svg circle {
-  fill: none;
-}
-.peek .phead .omark.k-seen svg path {
-  stroke: var(--ink-muted);
-}
-.peek .phead .omark.k-waiting {
-  color: var(--waiting-ink);
-}
-.peek .phead .omark.k-waiting .wring {
-  width: 18px;
-  height: 18px;
-}
-.peek .phead .omark.k-waiting .wring .fill {
-  fill: var(--waiting-ink);
-}
-.peek .phead .omark.k-working {
-  background: var(--working-surface);
-}
+
 /* D467 round 3: one progress encoding a level, the brief's needs on one line, the peek's title one line. */
-.tgroup .gmark.k-blank {
-  background: none;
-}
 .bneed .bwords {
   flex: 0 1 auto;
 }
@@ -23690,20 +22081,6 @@ html[data-text-size="large"] .brand-mark > svg {
   flex: 1 1 100%;
   gap: 8px;
 }
-/* One hand: the partner and its lead share the first row; the brief's lines take the full width under them. */
-.room-phone .oh-head.oh-brief {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  column-gap: 14px;
-  row-gap: 12px;
-  align-items: center;
-}
-.room-phone .oh-head.oh-brief .oh-says {
-  display: contents;
-}
-.room-phone .oh-head.oh-brief .blines {
-  grid-column: 1 / -1;
-}
 
 /* D470, D489: Agent messaging in Settings' voice. 你的 agent / Your agents: a literal row per agent;
    under one whose answers can't reach it, its offer (where they'd go, one tap, another Space quietly).
@@ -23812,9 +22189,7 @@ html[data-text-size="large"] .brand-mark > svg {
   box-shadow: 0 2px 0 var(--line), var(--drop);
   overflow: hidden;
 }
-.onhand-list:not(.room-rail) .ocards:has(> .ocard.stopped, > .ocard.a-failed) {
-  box-shadow: 0 2px 0 var(--needs-ledge), var(--drop);
-}
+
 .onhand-list:not(.room-rail) .ocard {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -23842,14 +22217,7 @@ html[data-text-size="large"] .brand-mark > svg {
   width: 24px;
   height: 24px;
 }
-.onhand-list:not(.room-rail) .ocard .omark svg {
-  width: 16px;
-  height: 16px;
-}
-.onhand-list:not(.room-rail) .ocard .omark.k-waiting .wring {
-  width: 14px;
-  height: 14px;
-}
+
 /* A title says itself whole in up to two lines (a source's cut title is untrailed, never cut again). */
 .onhand-list:not(.room-rail) .ocard .o1 {
   display: -webkit-box;
@@ -23870,27 +22238,11 @@ html[data-text-size="large"] .brand-mark > svg {
   margin-left: 8px;
   vertical-align: 1px;
 }
-.onhand-list:not(.room-rail) .ocard .o1 .meta {
-  font-size: 0.75rem;
-}
-/* D546: whose it is leads the title on the card's own edge: no lead-in, its gap after it, standing
-   on the title's line (it took the facts' 8-point lead-in and touched the title). */
-.onhand-list:not(.room-rail) .ocard .o1 > .partner-mark {
-  margin-left: 0;
-  margin-right: 6px;
-  vertical-align: -3px;
-}
+
 .onhand-list:not(.room-rail) .ocard .o2 {
   font-size: 0.8125rem;
 }
-/* Why it stopped is what you came to read: up to two lines. */
-.onhand-list:not(.room-rail) .ocard.stopped .o2,
-.onhand-list:not(.room-rail) .ocard.a-failed .o2 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-}
+
 .onhand-list:not(.room-rail) .ocard .obeat {
   max-width: none;
   text-align: right;
@@ -23957,9 +22309,7 @@ html[data-text-size="large"] .brand-mark > svg {
   }
 }
 @media (hover: hover) {
-  .onhand-list:not(.room-rail) .ocard:hover,
-  .onhand-list:not(.room-rail) .ocard.stopped:hover,
-  .onhand-list:not(.room-rail) .ocard.a-failed:hover {
+  .onhand-list:not(.room-rail) .ocard:hover {
     transform: none;
     background: var(--row-hover);
   }
@@ -23967,20 +22317,7 @@ html[data-text-size="large"] .brand-mark > svg {
     box-shadow: inset 0 1px 0 var(--line-soft);
   }
 }
-.onhand-list:not(.room-rail) .ocard.kfocus,
-.onhand-list:not(.room-rail) .ocard.sel {
-  outline-offset: -2px;
-  border-radius: 14px;
-}
-/* The project column: the name on one line (cut in the middle when long, D654), the count;
-   the count in the needs-you ink where something there needs you. No line counts, no faces. */
-.lens-col .lens-row .nm b {
-  white-space: nowrap;
-  overflow: hidden;
-}
-.lens-row .n.needs {
-  color: var(--needs-ink);
-}
+
 /* The peek: what the task itself last said, under its label. */
 .peek .presult.said p:not(.plabel) {
   color: var(--ink-soft);
@@ -23995,10 +22332,6 @@ html[data-text-size="large"] .brand-mark > svg {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* D471: a row of names says where something needs you by its ink, never a face. */
-.lens-tabs .lens-row.needs:not(.on) .nm b {
-  color: var(--needs-ink);
-}
 
 /* ---------- D471 round 2: the ledger in one hand (phone, and beside the conversation) ---------- */
 /* The task first, why under it, where and when on a quiet line of their own, then the one fix the
@@ -24008,10 +22341,7 @@ html[data-text-size="large"] .brand-mark > svg {
   column-gap: 12px;
   padding: 14px 16px 10px;
 }
-.onhand-list.room-phone .ocard.stopped .o2,
-.onhand-list.room-phone .ocard.a-failed .o2 {
-  -webkit-line-clamp: 3;
-}
+
 .ocard .ometa {
   display: flex;
   flex-wrap: wrap;
@@ -24354,6 +22684,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .ts-row + .ts-row { border-top: 1px solid var(--line-soft); }
 .ts-row:active { background: var(--surface-sunken); }
 .ts-row .chev-g { color: var(--ink-muted); }
+.ts-row.sub { padding-left: 32px; font-weight: 500; }
 .ts-row.danger { color: var(--failed-ink); }
 /* D484: a note is a sentence (it stopped, what Ducter does about it), said whole on a phone, never
    cut at the edge; a provider error's line wraps too, its code and count beside it. */
@@ -24471,27 +22802,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .set.devices .plist > .li-row + .li-row::before { inset-inline: 62px 10px; }
 
 /* ---------- D508: a PR's state on its row; a hover's actions in a slot of their own ---------- */
-/* A finished task whose PR is open says where the PR is: the phase in the state's ink, then its
-   facts, each its own element, wrapping. */
-.ocard .o2.prl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-  white-space: normal;
-}
-.ocard .o2.prl .ph {
-  font-weight: 600;
-  color: var(--waiting-ink);
-  white-space: nowrap;
-}
-.ocard .o2.prl.needs .ph {
-  color: var(--needs-ink);
-}
-.ocard .o2.prl .pf {
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
+
 /* A row's hover actions (× and ⋯, or Pause) stand in a slot inside the row, so they never cover
    the time and never run past the sheet's edge. */
 .onhand-list.room-full .ocards:not(:has(.ocol > .on)) .ocard {
@@ -24509,55 +22820,6 @@ html[data-text-size="large"] .brand-mark > svg {
 /* The title stays whole in its two lines; what follows it (project, +a −d, its PR and to-do) may take a third. */
 .onhand-list:not(.room-rail) .ocard .o1 {
   -webkit-line-clamp: 3;
-}
-/* D508: a row with a PR groups its facts by what they describe: the source (its to-do and where) on
-   one line, the PR (its chip, its diff, where it stands) on the next, in one sentence's order and
-   packed from the start, never pushed apart to the row's far edge. */
-.ocard .osrc,
-.ocard .oprg {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  min-width: 0;
-  white-space: normal;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-}
-.ocard .osrc .meta,
-.ocard .oprg .m {
-  color: var(--ink-muted);
-}
-.ocard .oprg .stat {
-  display: flex;
-  gap: 6px;
-  font-family: var(--mono);
-}
-.ocard .oprg .stat .add {
-  color: var(--done-ink);
-  font-style: normal;
-}
-.ocard .oprg .stat .del {
-  color: var(--failed-ink);
-  font-style: normal;
-}
-.ocard .oprg .pr {
-  font-weight: 700;
-  color: var(--ink-soft);
-}
-.ocard .oprg .ph {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--waiting-ink);
-  white-space: nowrap;
-}
-.ocard .oprg .ph.needs {
-  color: var(--needs-ink);
-}
-.ocard .oprg .pf {
-  font-size: 0.8125rem;
-  color: var(--ink-muted);
-  white-space: nowrap;
 }
 
 /* ---------- D513: 伙伴们 / Your partners, as a messaging app lists its chats ---------- */
@@ -24943,9 +23205,6 @@ html[data-text-size="large"] .brand-mark > svg {
   box-shadow: 0 2px 0 var(--line), var(--drop);
   overflow: hidden;
 }
-.kp-sheet + .kp-sheet {
-  margin-top: 12px;
-}
 .kp-head {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
@@ -25029,26 +23288,6 @@ html[data-text-size="large"] .brand-mark > svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-}
-/* D915: an item of 等你 with no card of its own, in the question card's shape. */
-.need-item > p {
-  margin: 0;
-}
-.need-item .ni-why {
-  font-size: var(--sm);
-  line-height: 1.5;
-  color: var(--ink-soft);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.need-item .asker.ni-partner {
-  cursor: default;
-}
-.need-item .asker.ni-partner:active {
-  text-decoration: none;
 }
 .kp-line.late {
   color: var(--needs-ink);
@@ -25215,21 +23454,21 @@ html[data-text-size="large"] .brand-mark > svg {
     display: inline;
   }
 }
-:is(.kp-rail, .kp-rows) .l.wait {
+.kp-rail .l.wait {
   color: var(--waiting-ink);
 }
-:is(.kp-rail, .kp-rows) .l.moving {
+.kp-rail .l.moving {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-:is(.kp-rail, .kp-rows) .l.moving .kp-peb {
+.kp-rail .l.moving .kp-peb {
   flex: none;
   width: 8px;
   height: 8px;
   transform: none;
 }
-:is(.kp-rail, .kp-rows) .l .lx {
+.kp-rail .l .lx {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -26013,7 +24252,7 @@ a.edit-row.er-btn {
   padding: 0 12px;
 }
 /* D519: every row the same height (two title lines and its line), the open one the knob. */
-:is(.kp-rail, .kp-rows) .k {
+.kp-rail .k {
   width: 100%;
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
@@ -26029,20 +24268,20 @@ a.edit-row.er-btn {
   text-align: left;
   cursor: pointer;
 }
-:is(.kp-rail, .kp-rows) .k.on {
+.kp-rail .k.on {
   background: var(--surface);
   box-shadow: var(--knob);
 }
-:is(.kp-rail, .kp-rows) .kp-rtx {
+.kp-rail .kp-rtx {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
-:is(.kp-rail, .kp-rows) .k:not(.on):hover {
+.kp-rail .k:not(.on):hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
-:is(.kp-rail, .kp-rows) .t {
+.kp-rail .t {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -26053,7 +24292,7 @@ a.edit-row.er-btn {
   color: var(--ink);
   overflow-wrap: break-word;
 }
-:is(.kp-rail, .kp-rows) .l {
+.kp-rail .l {
   font-size: var(--xs);
   line-height: 1.4;
   color: var(--ink-muted);
@@ -26061,30 +24300,11 @@ a.edit-row.er-btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:is(.kp-rail, .kp-rows) .l.needs {
+.kp-rail .l.needs {
   color: var(--needs-ink);
   font-weight: 600;
 }
-/* D966 (a): an Auto in the rail beside a task is the rail's own row: the task rows' padding, rhythm
-   and title, its mark where a row has its face. */
-.kp-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.kp-rows .k {
-  grid-template-columns: minmax(0, 1fr) 24px;
-  gap: 8px;
-  min-height: 0;
-  padding: 8px 12px;
-}
-.kp-rows .t {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+
 @media (max-width: 1119px) {
   .kp-rail {
     display: none;
@@ -26463,7 +24683,6 @@ button.tray-main:focus-visible,
 }
 .ocard .tacts,
 .ocard .fin-acts,
-.trow .tacts,
 .ocard .ocol > .tacts,
 .ocard .obeat {
   transition: opacity var(--t-hover) var(--ease);
@@ -26479,13 +24698,9 @@ button.tray-main:focus-visible,
     transform: none;
   }
   .onhand-list:not(.room-rail) .ocard:hover,
-  .onhand-list:not(.room-rail) .ocard:has(:focus-visible),
-  .onhand-list:not(.room-rail) .ocard.stopped:hover,
-  .onhand-list:not(.room-rail) .ocard.a-failed:hover {
+  .onhand-list:not(.room-rail) .ocard:has(:focus-visible) {
     background: var(--row-hover);
   }
-  .onhand-list:not(.room-rail) .ocards:has(> .ocard.stopped, > .ocard.a-failed) > .ocard:hover,
-  .onhand-list:not(.room-rail) .ocards:has(> .ocard.stopped, > .ocard.a-failed) > .ocard:has(:focus-visible),
   .onhand-list:not(.room-rail) .ocards.hsheet.needs .ocard:hover,
   .onhand-list:not(.room-rail) .ocards.hsheet.needs .ocard:has(:focus-visible) {
     background: var(--row-hover-needs);
@@ -26545,7 +24760,6 @@ button.tray-main:focus-visible,
 .onhand-list:not(.room-rail) .ocard .fin-acts {
   background: var(--row-hover);
 }
-.onhand-list:not(.room-rail) .ocards:has(> .ocard.stopped, > .ocard.a-failed) > .ocard .fin-acts,
 .onhand-list:not(.room-rail) .ocards.hsheet.needs .ocard .fin-acts {
   background: var(--row-hover-needs);
 }
@@ -26566,30 +24780,12 @@ button.tray-main:focus-visible,
     width: 13.5rem;
   }
 }
-/* The rail's rows lie on the paper: what they reveal sits on the paper's hover, faded in. */
-.trow .tacts {
-  display: flex;
-  opacity: 0;
-  pointer-events: none;
-  background: linear-gradient(to right, transparent, var(--sunken) 24px);
-}
-.trow .tacts.on,
-.trow:has(:focus-visible) .tacts {
-  opacity: 1;
-  pointer-events: auto;
-}
-@media (hover: hover), (any-hover: hover) {
-  .trow:hover .tacts {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
   .ocard,
   .trow,
   .ocard .tacts,
   .ocard .fin-acts,
-  .trow .tacts,
   .ocard .obeat {
     transition: none;
   }
@@ -26625,7 +24821,6 @@ button.tray-main:focus-visible,
 /* D532: the pair screen keeps a reading measure on a wide window (the Mac's card is 560). */
 .pairing { width: 100%; max-width: 600px; margin: 0 auto; box-sizing: border-box; }
 .pairing .set-back { align-self: flex-start; }
-
 
 /* D536: what each partner thinks with, under its name: its agent's coin and the facts beside it (its
    own setting, or the default partner's), or one quiet line (the same as the default's). 改一下 adds
@@ -26978,12 +25173,12 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
     background-color: var(--needs-surface);
   }
 }
+.task-row.door-found,
 .trow.door-found,
 .gpart.door-found {
   animation: door-found 1.4s var(--ease);
 }
-.tgroup.door-found,
-.other-ask.door-found {
+.tgroup.door-found {
   animation: door-found 1.4s var(--ease);
 }
 .decision.door-found,
@@ -27060,15 +25255,6 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
 .task-head .standing .tag {
   font-size: var(--xs);
   padding: 2px 9px;
-}
-.task-head .standing .st-drop {
-  min-height: 0;
-  padding: 0;
-  font-size: var(--sm);
-}
-/* D966: 放下 / Put down, the quiet link at the end of the facts, in the stopped ink. */
-.task-head .standing .st-drop {
-  color: var(--failed-ink);
 }
 .task-head .headline,
 :root[data-density="compact"] .task-head .headline {
@@ -27179,37 +25365,6 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
   justify-content: flex-start;
 }
 
-/* D544: On hand beside the conversation (iPad, a foldable, a two-pane browser) on one grid, as the
-   phone's: the partner and its lead share the first row, Find takes the pane's width on the left
-   edge (never pushed to the right under the lead), the lead at the pane's heading size, a
-   section's name on the cards' own inner edge, and a row's mark on its title's first line. */
-.room-side .oh-head.oh-brief {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  column-gap: 14px;
-  row-gap: 12px;
-  align-items: center;
-}
-.room-side .oh-head.oh-brief .oh-says {
-  display: contents;
-}
-.room-side .oh-head.oh-brief .blines {
-  grid-column: 1 / -1;
-}
-.room-side .oh-head.oh-brief .oh-say {
-  font-size: var(--lg);
-}
-.room-side .strip-row .find {
-  flex: 1 1 100%;
-}
-.room-side .strip-row .strip {
-  flex: 1 1 100%;
-  align-self: stretch;
-}
-.onhand-list.room-side .tsec h2,
-.onhand-list.room-phone .tsec h2 {
-  padding-left: 16px;
-}
 .onhand-list.room-side .ocard .omark,
 .onhand-list.room-phone .ocard .omark {
   align-self: start;
@@ -28577,18 +26732,7 @@ button.fd-link,
 .onhand-list:not(.room-rail) .ocard.src-sum .ocol {
   padding-right: 12px;
 }
-/* 3. The rail beside an opened task: the title gets the room first; the diff counts and the time
-   stay in the task itself (D244: a rail row says only its title and its status). */
-.room-rail .trow .l1 .stat,
-.room-rail .trow .l1 .pr,
-.room-rail .trow .l1 .time {
-  display: none;
-}
-/* The wait bubble's speech tail is the one stray dot beside a rail's clock; on the rail the bubble
-   is only the clock, on its own. */
-.room-rail .trow .l1 .wait-bub::after {
-  display: none;
-}
+
 /* 5. The locator at rest keeps its scroll track, so its one important mark and its thumb read as
    places on a scrollbar, never as stray marks at the page's edge. */
 .locator .loc-rail::before {
@@ -28617,15 +26761,19 @@ button.fd-link,
     display: none;
   }
   /* The crumbs shorten first: 对话 goes, 任务 / and the title stay. */
-  .top.crumbs .trail > .crumb:first-of-type,
-  .top.crumbs .trail > .slash:first-of-type {
+  .top.crumbs:not(.of-board, .of-group) .trail > .crumb:first-of-type,
+  .top.crumbs:not(.of-board, .of-group) .trail > .slash:first-of-type {
     display: none;
   }
 }
 @container bar (max-width: 980px) {
-  .top.crumbs .trail > .crumb,
-  .top.crumbs .trail > .slash {
+  .top.crumbs:not(.of-board, .of-group) .trail > .crumb,
+  .top.crumbs:not(.of-board, .of-group) .trail > .slash {
     display: none;
+  }
+  /* D1154: never the name alone: ‹ 全部任务 stands before it. */
+  .top.crumbs:not(.of-board, .of-group) .crumb-up {
+    display: flex;
   }
 }
 
@@ -28735,7 +26883,7 @@ button.fd-link,
 }
 .list-toolbar .fchip-wrap { flex: none; }
 .list-toolbar .filter-open,
-.list-toolbar .sort-open { color: var(--ink-muted); }
+.list-toolbar .btn.text.sm { color: var(--ink-muted); }
 .list-toolbar .filter-open.secondary { color: var(--ink); }
 .filter-clear { color: var(--ink-muted); }
 .view-save-wrap { margin-left: auto; }
@@ -28746,99 +26894,6 @@ button.fd-link,
   min-width: min(360px, 100%);
 }
 .view-save-inline .field { height: 32px; }
-.otable {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  overflow: hidden;
-}
-.otable-head,
-.otable > .lrow {
-  display: grid;
-  grid-template-columns: var(--list-grid, 20px minmax(160px, 2.2fr) 104px 84px 92px 68px minmax(120px, 1.4fr) 112px);
-  align-items: center;
-  gap: var(--s2);
-  padding: 0 var(--s3);
-  min-width: 0;
-}
-.otable-head {
-  height: 28px;
-  border-bottom: 1px solid var(--line-soft);
-  background: var(--surface-sunken);
-  font-size: var(--xs);
-  font-weight: 700;
-  letter-spacing: .02em;
-  color: var(--ink-muted);
-}
-.otable > .lrow {
-  height: 40px;
-  border-top: 1px solid var(--line-soft);
-  cursor: pointer;
-  color: var(--ink);
-  font-size: var(--xs);
-  line-height: 1.2;
-}
-.otable > .lrow:first-of-type { border-top: 0; }
-.otable > .lrow:hover,
-.otable > .lrow:focus-visible {
-  background: var(--row-hover);
-  outline: none;
-}
-.otable > .lrow.sel { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
-.otable > .lrow.at { box-shadow: inset 0 0 0 2px var(--accent); }
-.otable > .lrow > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otable .c-state { display: flex; align-items: center; justify-content: center; color: var(--ink-muted); }
-.otable .lmark.k-needs_you,
-.otable .lmark.k-stopped { color: var(--needs-ink); }
-.otable .lmark.k-working { color: var(--working-ink, var(--accent)); }
-.otable .lmark.k-waiting { color: var(--waiting-ink, var(--ink-muted)); }
-.otable .lmark.k-done { color: var(--done-ink, var(--ink-muted)); }
-.otable .c-title { font-size: var(--sm); font-weight: 600; }
-.otable:not(.compact) .c-title-t,
-.otable:not(.compact) .c-step {
-  white-space: normal;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 1.25;
-}
-.otable .c-project,
-.otable .c-computer,
-.otable .c-agent,
-.otable .c-age { color: var(--ink-muted); }
-.otable .c-step { color: var(--ink-muted); }
-.otable .c-step.said { color: var(--faded-ink); font-style: italic; }
-.otable .c-pr,
-.otable .c-ci { font-variant-numeric: tabular-nums; color: var(--ink-muted); }
-.otable > .lrow.s-needs_you .c-title { color: var(--needs-ink); }
-.otable > .lrow.s-stopped .c-title { color: var(--ink-muted); }
-
-.otable.compact { border: 0; background: transparent; gap: 0; }
-.otable.compact > .lrow {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--s1);
-  height: auto;
-  min-height: 44px;
-  padding: var(--s2) var(--s1);
-  border-top: 1px solid var(--line-soft);
-  background: transparent;
-}
-.otable.compact > .lrow .c-title { font-size: var(--sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.otable.compact > .lrow .c-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  min-width: 0;
-  color: var(--ink-muted);
-  font-size: var(--xs);
-}
-.otable.compact > .lrow .c-meta .c-step { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otable.compact > .lrow .lmark { display: inline-flex; width: 16px; height: 16px; }
 
 .sel-bar {
   position: sticky;
@@ -28877,12 +26932,7 @@ button.fd-link,
 .filter-line .fl-count { margin-left: var(--s1); font-size: var(--sm); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .filter-line .grow { flex: 1; }
 .filter-line .filter-clear, .filter-line .view-save { color: var(--ink-muted); }
-.otable .c-pr { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
-.otable .c-pr b { font-size: var(--xs); font-weight: 700; color: var(--ink-soft); }
-.otable .c-pr-w { font-size: var(--xs); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otable .c-pr-w.done { color: var(--done-ink, var(--ink-muted)); }
-.otable .c-pr-w.bad { color: var(--failed-ink, var(--ink-muted)); }
-.otable .c-pr-mk { flex: none; color: var(--ink-muted); }
+
 .row-menu { z-index: 60; }
 .key-caps {
   display: flex;
@@ -28906,55 +26956,16 @@ button.fd-link,
   font-weight: 600;
   color: var(--ink-muted);
 }
-.view-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 4px 0 2px;
-}
-.view-head {
-  padding: 0 10px 2px;
-  font-size: var(--xs);
-  font-weight: 700;
-  letter-spacing: .06em;
-  color: var(--ink-muted);
-  text-transform: uppercase;
-}
-.view-row { justify-content: flex-start; text-align: left; }
 
-/* D676 (research/247 §5.2): a PR's other holders after the title, each its own muted fact:
-   the first keeps up to half the cell, the title the rest (both cut at their ends, never hidden). */
-.otable:not(.compact) > .lrow > .c-title { display: flex; align-items: baseline; gap: var(--s2); }
-.otable .c-title-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otable > .lrow .c-holder { flex: 0 0 auto; max-width: 50%; }
-.otable > .lrow .c-holder + .c-holder { flex: 0 1000 auto; max-width: none; }
-.otable .c-holder {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--xs);
-  font-weight: 500;
-  color: var(--ink-muted);
-}
-.otable.compact > .lrow .c-meta .c-holder { flex: 0 1 auto; max-width: 45%; }
 /* D676 (research/247 §5.1): the views menu beside Save as view; its remove rows are danger ink. */
 .views-menu { left: auto; right: 0; min-width: 200px; max-height: min(60vh, 420px); overflow-y: auto; }
 /* D676 (research/247 §5.4): picking on a phone. A drawn tick before each row, the bar fixed at
    the screen's foot over the safe area, its actions a thumb-sized grid (44 tall, two or three a row). */
 .onhand-list-table.picking { padding-bottom: 240px; }
-.onhand-list-table.picking .otable.compact > .lrow {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  column-gap: var(--s2);
-  row-gap: var(--s1);
-}
-.onhand-list-table.picking .otable.compact > .lrow > .pick-mark { grid-row: 1 / span 2; align-self: center; }
-.onhand-list-table.picking .otable.compact > .lrow > .c-title,
-.onhand-list-table.picking .otable.compact > .lrow > .c-meta { grid-column: 2; min-width: 0; }
+
 .pick-mark { display: inline-flex; color: var(--ink-faint, var(--ink-muted)); }
 .pick-mark.on { color: var(--accent); }
-.otable.compact > .lrow { -webkit-touch-callout: none; user-select: none; }
+
 .sel-bar.phone {
   position: fixed;
   left: var(--s3);
@@ -28994,20 +27005,9 @@ button.fd-link,
 .toast.has-lines { align-items: flex-start; }
 
 /* 列表 takes the board's whole width: no peek beside it (the row is the peek). */
-.board-wrap:has(.list-mode) .peek-col { display: none; }
-.board-col:has(> .list-mode) { flex: 1 1 1060px; width: auto; max-width: 1060px; }
+.board-wrap:has(.compact) .peek-col { display: none; }
+.board-col:has(> .compact) { flex: 1 1 1060px; width: auto; max-width: 1060px; }
 .onhand-list-table { container-type: inline-size; }
-/* Narrower than every column: the computer and the agent step out (the filter chips keep them). */
-@container (max-width: 760px) {
-  .otable-head,
-  .otable > .lrow {
-    grid-template-columns: 20px minmax(130px, 1.5fr) minmax(64px, .6fr) 64px minmax(110px, 1fr) 56px 60px;
-  }
-  .otable .c-computer,
-  .otable .c-agent,
-  .otable-head .c-computer,
-  .otable-head .c-agent { display: none; }
-}
 @media (max-width: 700px) {
   .filter-bar { gap: var(--s1); }
   .view-save-wrap { margin-left: 0; }
@@ -29716,30 +27716,7 @@ button.fd-link,
 .ocard .fin-acts {
   top: calc(var(--opad, 12px) + var(--oline, 21px) / 2);
 }
-.ocard .ofacts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  min-width: 0;
-  font-size: var(--xs);
-  color: var(--ink-muted);
-}
-.ocard .ofacts .stat {
-  display: flex;
-  gap: 6px;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-}
-.ocard .ofacts .stat i {
-  font-style: normal;
-}
-.ocard .ofacts .stat .add {
-  color: var(--done-ink);
-}
-.ocard .ofacts .stat .del {
-  color: var(--failed-ink);
-}
+
 /* Beside the conversation and on the phone a row stacks; its actions stay under the words. */
 .onhand-list.room-side .ocard .ocol,
 .onhand-list.room-phone .ocard .ocol {
@@ -30524,6 +28501,8 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .lens-head .chip-btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .chip-btn.close { display: inline-flex; align-items: center; gap: 7px; }
 .chip-btn .chip-x { flex: none; opacity: 0.8; }
+/* What it narrows to gives way to an ellipsis; its cross never does. */
+.chip-btn .cw { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lens-fold {
   display: flex;
   align-items: center;
@@ -31319,7 +29298,7 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 
 /* ---------- D966 (d): the sidebar the person owns (sidebar.tsx; the Mac's sidebar.go) ---------- */
 /* One column, 288 at 1400 (256 to 300), on the deeper ground, the same beside the board and beside an
-   opened task: Find and + 待办, the needs line, the parts, the foot. */
+   opened task: Find and + 待办, the needs line, the two places, the parts, the foot. */
 :root {
   --sb-w: clamp(256px, 20.6vw, 300px);
 }
@@ -31335,15 +29314,12 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .sb-board.folded {
   grid-template-columns: minmax(0, 1fr);
 }
-.with-rail,
-.task-cols.with-rail {
-  grid-template-columns: var(--sb-w) minmax(0, 1fr);
+/* On a book fold (D244): the sidebar is the first half, the task the second, nothing across it. */
+.full.book .sb-board {
+  grid-template-columns: var(--fold-a) minmax(0, 1fr);
+  column-gap: var(--fold-gap);
 }
-.sb-rail {
-  display: flex;
-  flex-direction: column;
-}
-.sb-rail > .sb {
+.sb {
   flex: 1;
 }
 .sb {
@@ -31671,23 +29647,6 @@ button.sb-name:hover {
 .sb-l2.failed {
   color: var(--failed-ink);
 }
-/* D1122: a row in 进行中 says where it stands, then its project while the words leave it room: the line
-   is one line tall, and a project that doesn't fit wraps out of it whole, never cut. */
-.sb-l2.where {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 10px;
-  height: 1.4em;
-}
-.sb-w {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sb-p {
-  margin-left: auto;
-  color: var(--ink-muted);
-}
 /* How many are on their way, beside the head's name. */
 .sb-n {
   margin-left: 6px;
@@ -31768,30 +29727,7 @@ button.sb-name:hover {
 .sb.dragging .sb-main {
   cursor: grabbing;
 }
-.sb-peb {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--working-dot);
-  animation: oh-beat 2.4s ease-in-out infinite;
-}
-.sb-peb.still {
-  opacity: 0.45;
-  animation: none;
-}
-:root[data-theme="dark"] .sb-peb {
-  background: var(--working-ink);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .sb-peb {
-    background: var(--working-ink);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sb-peb {
-    animation: none;
-  }
-}
+
 .sb-glyph {
   display: grid;
   place-items: center;
@@ -31844,35 +29780,6 @@ button.sb-name:hover {
   align-self: flex-start;
   color: var(--ink-muted);
 }
-/* The phone (and the pane beside the conversation): the same tree under 待你处理's cards. */
-.sb.sb-tree {
-  background: none;
-  gap: 16px;
-}
-.sb.sb-tree .sb-main {
-  padding-top: 9px;
-  padding-bottom: 9px;
-}
-/* D1122: on a phone the first running row is on the first screen: Find shares its line with 筛选 and
-   视图 where it has the room, and the first section and the tree stand as near as the rest. */
-.onhand-list.room-phone:not(.list-mode) .strip-row .find {
-  flex: 1 1 140px;
-  min-width: 140px;
-}
-.onhand-list.room-phone:not(.list-mode) .strip-row .grow {
-  display: none;
-}
-.onhand-list.room-phone > .board-top + .tsec > h2 {
-  padding-top: 0;
-}
-.onhand-list.room-phone .tbody > .sb-asks,
-.onhand-list.room-phone > .tsec + .sb-tree {
-  margin-top: -12px;
-}
-.sb.sb-tree > .sb-todo {
-  align-self: flex-start;
-  color: var(--ink-muted);
-}
 /* The board beside the sidebar keeps its one reading column; the peek comes from 1560. */
 .sb-board .peek-col {
   display: none;
@@ -31915,11 +29822,45 @@ button.sb-name:hover {
   .task-form .tf-row.sent .tf-value { margin-bottom: var(--s2); }
 }
 
-/* ---------- D1092: 专注 / Focus: the pinned work laid out as the person left it (focus.tsx) ---------- */
+/* ---------- D1092, D1154: a group's layout: columns of tabs, each a whole task (desk.tsx) ---------- */
+/* The right of Tasks at the whole screen: one task on its own, or up to three columns parted by a seam. */
+.desk-row {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.desk-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.desk-col + .desk-col::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--line); }
+/* A column reads at its own measure; on its own, or one column shown, at the opened task's 720. */
+.desk-col > :is(.task-page, .ask-dock, .composer-wrap, .task-foot, .bg-dock) { padding-left: 16px; padding-right: 16px; }
+.desk-row[data-cols="1"] > .desk-col > :is(.task-page, .ask-dock, .composer-wrap, .task-foot, .bg-dock) {
+  padding-left: max(24px, calc((100% - 720px) / 2));
+  padding-right: max(24px, calc((100% - 720px) / 2));
+}
+.full.book .desk-row > .desk-col > :is(.task-page, .ask-dock, .composer-wrap, .task-foot, .bg-dock) {
+  padding-left: 16px;
+  padding-right: calc(var(--safe-right) + 16px);
+}
+.desk-col > .task-page { padding-top: 18px; }
+.desk-col.lone > .task-page { padding-top: 24px; }
+/* The head, what came of it, the turns: one left edge. */
+.desk-col > .task-page > * { width: 100%; max-width: 37.5rem; margin-inline: auto; }
+/* Under a tab, which has the name: the head starts with where the task stands, on every column's one line. */
+.desk-col:not(.lone) .task-head { grid-template-columns: minmax(0, 1fr); --head-in: 0px; }
+.desk-col:not(.lone) .task-head .headline { font-size: var(--t20); }
+/* The first line is as tall with an action in it as without, so the columns' lines meet. */
+.desk-col:not(.lone) .task-head .standing { min-height: 36px; }
 /* Each column: a row of tabs on the page's own ground, a hairline, then the task. The chosen tab
    stands on the raised ledge (D296's knob); the rest lie flat. */
-.focus-full { min-height: 0; }
-.fcol-row { position: relative; }
 .ftabs {
   flex: none;
   display: flex;
@@ -31974,7 +29915,7 @@ button.sb-name:hover {
 .ftab-m { flex: none; width: 18px; height: 18px; display: grid; place-items: center; }
 .ftab-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ftab.needs { color: var(--needs-ink); }
-.ftab.on { flex-shrink: 0; background: var(--surface); color: var(--ink); box-shadow: var(--knob); }
+.ftab.on { min-width: 160px; max-width: 440px; background: var(--surface); color: var(--ink); box-shadow: var(--knob); }
 .ftab.on .ftab-b { padding-right: 4px; }
 .ftab .more-menu { flex: none; margin-right: 4px; }
 .ftab .more-btn { width: 28px; height: 28px; }
@@ -31984,9 +29925,9 @@ button.sb-name:hover {
 }
 .ftabs .icon-btn.ftab-plus { flex: none; width: 32px; height: 32px; }
 /* A tab carried: it follows the hand over the others; a bar says where it lands. */
-.fcol-row.dragging { user-select: none; cursor: grabbing; }
-.fcol-row.dragging .ftabs-in { overflow: visible; }
-.ftab.dragging { z-index: 20; opacity: 0.88; pointer-events: none; background: var(--surface); color: var(--ink); box-shadow: var(--knob); transition: none; }
+.desk-row.carrying { user-select: none; cursor: grabbing; }
+.desk-row.carrying .ftab.dragging { pointer-events: none; }
+.ftab.dragging { opacity: 0.45; }
 .ftab.drop-before::before,
 .ftab.drop-after::after {
   content: "";
@@ -32000,32 +29941,88 @@ button.sb-name:hover {
 }
 .ftab.drop-before::before { left: -4px; }
 .ftab.drop-after::after { right: -4px; }
-.fcol-new {
+/* Where what is carried lands: a dashed bed over the place it will have, and the words for it. */
+.desk-drop {
   position: absolute;
-  inset: 8px 8px 8px auto;
-  width: 88px;
-  border-radius: var(--r-md);
-  border: 2px dashed var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  z-index: 25;
+  top: 0;
+  bottom: 0;
+  padding: 8px;
   pointer-events: none;
 }
-.fcol { animation: none; }
-.fcol-acts { flex: none; margin: 0; padding: 10px 16px 0; }
-.fcol-acts:empty { display: none; }
-/* One column keeps the opened task's 720 measure, as the whole screen does. */
-.fcol-row[data-cols="1"] > .task-col > .task-page,
-.fcol-row[data-cols="1"] > .task-col > .fcol-acts,
-.fcol-row[data-cols="1"] > .task-col > .ask-dock,
-.fcol-row[data-cols="1"] > .task-col > .composer-wrap,
-.fcol-row[data-cols="1"] > .task-col > .task-foot {
-  padding-left: max(16px, calc((100% - 720px) / 2));
-  padding-right: max(16px, calc((100% - 720px) / 2));
+.desk-drop::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: var(--r-md);
+  border: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
-/* 置顶's own tasks under their group's row, one step in; the first pin's one line. */
+.desk-drop > span {
+  position: relative;
+  display: block;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 64px auto 0; /* clear of the tabs */
+  padding: 6px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--base);
+  font-size: var(--sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+/* The row in the hand, past the sidebar. */
+.desk-ghost {
+  position: fixed;
+  z-index: 90;
+  left: 0;
+  top: 0;
+  width: 240px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--floating);
+  font-size: var(--sm);
+  font-weight: 600;
+  pointer-events: none;
+}
+.desk-ghost > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-row.away { opacity: 0.45; }
+/* Which project a tab is in, where they differ. */
+.ftab:not(.on) .ftab-p { display: none; }
+.ftab-p { flex: none; font-size: var(--xs); font-weight: 500; color: var(--ink-muted); white-space: nowrap; }
+/* The list of what to put beside. */
+.dmenu.pmenu.desk-pick { width: 340px; max-width: calc(100vw - 32px); max-height: min(460px, calc(100vh - 96px)); display: flex; flex-direction: column; overflow: hidden; }
+.desk-find { flex: none; padding: 2px 4px 6px; }
+.desk-found { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.desk-found button { flex: none; width: 100%; min-width: 0; }
+.desk-pick .dmenu-w { flex: 1; min-width: 0; display: flex; align-items: center; }
+.desk-pick .pick-on { background: var(--row-hover); }
+.desk-found-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-found-p { flex: none; max-width: 40%; margin-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--xs); color: var(--ink-muted); }
+/* The two places over the parts: a row's shape. */
+.sb-places { display: flex; flex-direction: column; gap: 1px; }
+.sb-places .sb-r { visibility: visible; }
+@media (hover: none) { .sb-place .sb-main { padding-right: 12px; } }
+/* A pinned group's row: its mark folds it, a chevron under the pointer; its own tasks one step in. */
+.sb-gm, .sb-gc { grid-area: 1 / 1; display: grid; place-items: center; }
+.sb-check { display: grid; place-items: center; }
+.sb-gc { opacity: 0; }
+@media (hover: hover) {
+  .sb-row:hover .sb-gm { opacity: 0; }
+  .sb-row:hover .sb-gc { opacity: 1; }
+}
+.sb-check:focus-visible .sb-gm { opacity: 0; }
+.sb-check:focus-visible .sb-gc { opacity: 1; }
+@media (hover: none) { .sb-slot.group .sb-r { display: none; } }
 .sb-slot.sub .sb-main { padding-left: 24px; }
-.sb-desk { color: var(--ink-muted); }
-.sb-focus-tip { margin: 4px 12px 0 10px; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
-:lang(zh) .sb-focus-tip { line-break: strict; }
+.sb-slot.sub .sb-row.acts .sb-main { padding-left: 54px; }
+.sb-slot.sub .sb-check { left: 24px; }
 /* A dropped task: where the words would go, that it was put down, and the way back. */
 .dropped-bar {
   display: flex;
@@ -32039,47 +30036,39 @@ button.sb-name:hover {
   color: var(--ink-muted);
   font-size: var(--sm);
 }
-/* A phone: the tabs as one row, each a full touch tall. */
-@media (max-width: 999px) {
-  .ftab { flex: none; height: 44px; max-width: 148px; }
-  .ftab.on { max-width: 172px; }
-  .ftab.on .ftab-b { padding-right: 12px; }
-  .ftab-all { flex: none; margin-left: auto; padding-left: 4px; }
-  .ftab-all .chip-btn { min-height: 44px; white-space: nowrap; }
-  .ftabs .ftab-all .menu { width: min(320px, calc(100vw - 24px)); max-height: 60vh; overflow-y: auto; }
-  .ftabs .ftab-all .menu button { min-height: 44px; }
+/* Where no sidebar stands: what is pinned as one row, 全部 / All first, each a full touch tall. */
+.pin-tabs .ftab { flex: none; max-width: 148px; }
+/* What is under the row starts clear of its line. */
+.pin-tabs + main.scroll { padding-top: 10px; }
+.pin-tabs + main.task-page { padding-top: 16px; }
+.pin-tabs .ftab.all { min-width: 44px; justify-content: center; }
+.pin-tabs .ftab.all .ftab-b { padding: 0 14px; }
+/* The way to everything never scrolls out of sight. */
+.pin-tabs .ftab.all { position: sticky; left: 0; z-index: 2; }
+.pin-tabs .ftab.all:not(.on) { background: var(--bg); border-radius: 0; }
+.pin-tabs .ftab.on .ftab-b { padding-right: 12px; }
+@media (max-width: 999px), (pointer: coarse) {
+  .ftab { flex: none; height: 44px; min-height: 44px; max-width: 148px; }
+  .pin-tabs .ftab.on { max-width: 172px; }
+  .pin-tabs { padding: 0 4px 0 12px; }
   /* D1132: a pinned group's tabs stand together in the one row of everything pinned. */
+}
   .ftab.start { margin-left: 9px; }
   .ftab.start::before { content: ""; position: absolute; left: -7px; top: 12px; bottom: 12px; width: 1px; background: var(--line); }
-}
 
-/* ---------- D1121: 概览 列表 专注, one place in every view ---------- */
-/* The whole screen: in the bar's trail, where 任务 stood; its height is the bar's other controls'. */
+/* ---------- D1154: how All tasks is arranged: in the bar, or over the list where there is no such bar ---------- */
 .top.crumbs .trail { align-items: center; }
 .top.crumbs .seg button { min-height: 36px; padding: 0 12px; }
 .top.crumbs .here { line-height: 1.4; }
-/* The board's and 专注's own bars are roomy: 对话 stays, so the choice never moves between them. */
-@container bar (max-width: 1220px) {
-  .top.crumbs.of-board .trail > .crumb,
-  .top.crumbs.of-board .trail > .slash,
-  .top.crumbs .trail > .seg + .slash { display: inline-flex; }
-}
-/* A phone, and the pane beside the conversation: a row of its own under the bar, never scrolled away. */
-.looks-row { flex: none; padding: 0 16px 8px; }
-.looks-row .seg button { min-height: 44px; }
-/* While words are typed into a desk's task the row gives them its room; it is back with the keyboard down. */
-html.kb .looks-row.in-task { display: none; }
-
-/* D1099: 专注 / Focus before the first pin; past tasks found under the board's Find. */
-.focus-empty { max-width: 560px; margin: var(--s7) auto 0; padding: 0 var(--s3); }
-.focus-empty h2 { margin: 0; font-size: var(--lg); font-weight: 700; color: var(--ink); text-align: center; text-wrap: balance; }
-.focus-empty > p { margin: 6px 0 20px; font-size: var(--sm); line-height: 1.5; color: var(--ink-soft); text-align: center; text-wrap: balance; }
-.onhand-list.focus-mode .focus-empty .ocard { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-right: 12px; }
-.onhand-list.focus-mode .focus-empty .ocard .omain { grid-template-columns: 24px minmax(0, 1fr); align-items: center; min-height: 60px; padding-block: 8px; }
-/* The picked row's ring follows the sheet's own corners, so they are never cut off it. */
-.otable > .lrow.at:last-child { border-radius: 0 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px); }
-.otable > .lrow.at:first-child { border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; }
-.otable > .lrow.at:first-child:last-child { border-radius: calc(var(--r-md) - 1px); }
+.arrange { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.top.crumbs:has(.arrange) .trail { flex: 0 1 auto; }
+.top.crumbs .arrange .chip-btn { min-height: 36px; }
+/* On a phone, a narrow window and beside the conversation: one quiet line, the arrangement at its left, Find's glyph at its right. */
+.room-phone .list-toolbar, .room-side .list-toolbar { flex-wrap: nowrap; gap: 4px; min-height: 44px; margin-bottom: -8px; }
+.room-phone .list-toolbar .btn, .room-side .list-toolbar .btn { flex: none; min-height: 44px; }
+.room-phone .list-toolbar .chip-btn, .room-side .list-toolbar .chip-btn { flex: 0 1 auto; min-width: 0; min-height: 36px; }
+.room-phone .list-toolbar .find-open, .room-side .list-toolbar .find-open { flex: none; width: 44px; height: 44px; margin-right: -13px; color: var(--ink-muted); }
+.onhand-list-table { display: flex; flex-direction: column; gap: 28px; }
 
 /* D1120: the empty line under 你交给它的 / What you've handed it sits on its own line, as the other groups' small lines. */
 .trust.standin-kinds > small { display: block; font-size: var(--sm); color: var(--ink-muted); }
@@ -32159,6 +30148,363 @@ html.kb .looks-row.in-task { display: none; }
   .md .md-table.key tr:last-child td:first-child { box-shadow: inset -2px 0 0 var(--md-s); }
 }
 
+/* A wait with no task: its one action always stands at its end. */
+.trow .groove-track { margin-top: 4px; }
+.trow .tacts { display: flex; align-items: center; align-self: center; padding: 0 12px 0 0; }
+/* A helper's lines: what it stands at, then its facts, each its own element. */
+.ocard .oquiet { font-size: var(--sm); line-height: 1.45; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ocard .o2.prl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; white-space: normal; }
+.ocard .o2.prl .ph { font-weight: 600; color: var(--waiting-ink); white-space: nowrap; }
+.ocard .o2.prl.needs .ph { color: var(--needs-ink); }
+.ocard .o2.prl .pf { color: var(--ink-muted); white-space: nowrap; }
+
+/* ---------- D1152: one row, one budget ---------- */
+/* A task's row (row.tsx RowBody; what it says is row-says.ts): its mark, its title and one time; under
+   them its sentence, with its facts at the end where they fit, else on a line of their own. Every row
+   of a sheet starts its text at one x and ends its time at another. Color stands in the mark alone,
+   and in the words of what asks or didn't work out. */
+.rmark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-muted);
+}
+.rmark svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.rmark .disc { fill: currentColor; }
+.rmark .in { fill: none; stroke: var(--surface); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.rmark .rim { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rmark.k-needs { color: var(--needs-dot); }
+.rmark.k-failed { color: var(--failed-dot); }
+.rmark.k-new,
+.rmark.k-going { color: var(--done-dot); }
+.rmark.k-done { color: color-mix(in srgb, var(--ink-muted) 70%, transparent); }
+.rmark.k-waiting { color: var(--waiting-ink); }
+.rmark.k-held { color: var(--ink-soft); }
+.rmark.k-rounds { color: var(--ink-soft); }
+.rmark .peb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--working-dot);
+  /* the token's own light blue is faint on white: an edge in its ink gives it its shape */
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--working-ink) 60%, transparent);
+  animation: oh-beat 0.9s var(--ease) 1 both;
+}
+.rmark.still .peb { opacity: 0.45; animation: none; }
+:root[data-theme="dark"] .rmark .peb { background: var(--working-ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rmark .peb { background: var(--working-ink); }
+}
+
+.task-row {
+  position: relative;
+  background: transparent;
+  transition: background-color var(--t-hover) var(--ease);
+}
+.task-row + .task-row { box-shadow: inset 0 1px 0 var(--line-soft); }
+.ocards:has(> .task-row.k-needs, > .task-row.k-failed) { box-shadow: 0 2px 0 var(--needs-ledge), var(--drop); }
+.tr-main {
+  --line-1: calc(var(--md) * 1.4);
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 12px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.tr-main > .rmark { justify-self: center; height: var(--line-1); }
+:root[data-density="compact"] .tr-main { padding-block: 8px; }
+.tr-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tr-1 { display: flex; align-items: baseline; gap: var(--s4); min-width: 0; }
+.tr-1 .t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--md);
+  font-weight: 600;
+  line-height: var(--line-1);
+  color: var(--ink);
+}
+.tr-1 .t:has(+ .partner-mark) { flex: 0 1 auto; }
+.tr-1 .partner-mark { flex: none; align-self: center; margin-left: calc(var(--s2) - var(--s4)); }
+.tr-1 .partner-mark + .tm { margin-left: auto; }
+.tr-1 .tm {
+  flex: none;
+  font-size: var(--xs);
+  line-height: var(--line-1);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  transition: opacity var(--t-hover) var(--ease);
+}
+.tr-1 .tm.needs { color: var(--needs-ink); }
+.tr-2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s3);
+  row-gap: 4px;
+  min-width: 0;
+}
+.tr-say {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--sm);
+  line-height: 1.25rem;
+  color: var(--ink-soft);
+}
+.tr-say.two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.tr-say.needs { color: var(--needs-ink); }
+.tr-say.failed { color: var(--failed-ink); }
+.tr-say.muted { color: var(--ink-muted); }
+.tr-say.now { animation: say-in var(--t-hover) var(--ease) both; }
+@keyframes say-in {
+  from { opacity: 0; }
+}
+.tr-facts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--xs);
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+.tr-facts > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ochip b { font-weight: 700; }
+.ochip .done { color: var(--done-ink); }
+.ochip .bad { color: var(--failed-ink); }
+.ochip span { font-weight: 500; }
+/* What the person can do: under the words on a narrow row, a thumb tall on a phone. */
+.tr-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 16px 12px 54px;
+}
+button.tr-main { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+/* Reply…'s field across the row, from the words' own edge. */
+.ask-reply { padding: 0 16px 14px 54px; }
+.ask-reply .dk { margin: 0; }
+.room-full .fixes > .ask-reply { grid-area: 3 / 2 / 4 / 4; padding: 4px 16px 14px 0; }
+.tr-acts .fin-acts { position: static; padding: 0; background: none; }
+/* On the board it stands on the sentence's line, the one to press last, ending on the times' edge; the
+   time stays on the title's line, clear of it. */
+.room-full .task-row.fixes { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; grid-template-rows: auto minmax(20px, auto); }
+.room-full .fixes > .tr-main { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: subgrid / subgrid; padding: 12px 0; column-gap: 0; row-gap: 2px; }
+.room-full .fixes > .tr-main > .rmark { grid-area: 1 / 1; margin-left: 3px; }
+.room-full .fixes .tr-tx { display: contents; }
+.room-full .fixes .tr-1 { grid-area: 1 / 2 / 2 / 4; padding-right: 16px; }
+.room-full .fixes .tr-2 { grid-area: 2 / 2; align-content: flex-start; }
+.room-full .fixes > .tr-acts { grid-area: 2 / 3; position: relative; flex-flow: row-reverse nowrap; align-self: start; padding: 4px 16px 12px var(--s4); }
+/* Everything else comes in at the sentence's end, on the row's own fill (D529: opacity only); a row
+   with no second line has only the time's place for it. */
+.task-row > .tacts,
+.task-row > .fin-acts,
+.task-row > .tr-acts.hov {
+  position: absolute;
+  bottom: 7px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  padding: 0 0 0 var(--s4);
+  background: var(--row-hover);
+  opacity: 0;
+  pointer-events: none;
+  transform: none;
+  transition: opacity var(--t-hover) var(--ease);
+}
+.ocards:has(> .task-row.k-needs, > .task-row.k-failed) > .task-row > :is(.tacts, .fin-acts, .tr-acts.hov) { background: var(--row-hover-needs); }
+.task-row:has(:focus-visible) > :is(.tacts, .fin-acts, .tr-acts.hov),
+.task-row > .fin-acts.open { opacity: 1; pointer-events: auto; }
+@media (hover: hover), (any-hover: hover) {
+  .task-row:hover { background: var(--row-hover); }
+  .ocards:has(> .task-row.k-needs, > .task-row.k-failed) > .task-row:hover { background: var(--row-hover-needs); }
+  .task-row:hover > :is(.tacts, .fin-acts, .tr-acts.hov) { opacity: 1; pointer-events: auto; }
+  .task-row:has(> :is(.tacts, .fin-acts, .tr-acts.hov):not(:empty)):not(:has(.tr-2)):hover .tm { opacity: 0; }
+}
+/* No pointer that hovers: a quiet wait's own actions stand under its words. */
+@media (hover: none) and (not (any-hover: hover)) {
+  .task-row > .tr-acts.hov { position: static; padding: 0 16px 12px 54px; background: none; opacity: 1; pointer-events: auto; }
+  .task-row > .fin-acts { display: none; }
+}
+.task-row.kfocus { outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent); outline-offset: -2px; border-radius: var(--r-md); }
+.task-row.sel { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.task-row.cheer .rmark,
+.task-row.arrived .rmark { animation: oh-cheer var(--t-pop) var(--spring) both; }
+/* On a phone and beside the conversation the title may take a second line, and an action is a thumb tall. */
+.room-phone .tr-main,
+.room-side .tr-main { column-gap: 12px; padding: 14px 16px 12px; min-height: 44px; }
+.room-phone .tr-acts,
+.room-side .tr-acts { padding-left: 52px; }
+.room-phone .task-row .t,
+.room-side .task-row .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.room-phone .tr-acts .btn { min-height: 44px; }
+.onhand-list.entering .ocards > .task-row { animation: nav-row-in var(--t-across) var(--ease-push) both; animation-delay: calc(var(--n, 0) * var(--t-stagger)); }
+.onhand-list.entering .ocards > .task-row:nth-child(2) { --n: 1; }
+.onhand-list.entering .ocards > .task-row:nth-child(3) { --n: 2; }
+.onhand-list.entering .ocards > .task-row:nth-child(4) { --n: 3; }
+.onhand-list.entering .ocards > .task-row:nth-child(n + 5) { --n: 4; }
+/* A helper's own sheet keeps the needs-you ink on what waits for the person. */
+.hsheet .o2.needs { color: var(--needs-ink); }
+
+/* The head: the partner at the sheets' left edge, its one sentence beside it, as on the Mac; the tools
+   under them on the same edge. */
+.board-top { display: flex; flex-direction: column; gap: var(--s2); }
+.oh-head { display: flex; align-items: center; gap: var(--s3); }
+.oh-face { flex: none; display: flex; }
+.oh-one { display: inline-block; }
+.oh-say {
+  margin: 0;
+  max-width: 26em;
+  font-family: var(--head);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.room-phone .oh-say,
+.room-side .oh-say { font-size: var(--lg); }
+.strip-row { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
+.list-toolbar > .fchip-wrap:first-child { margin-left: -10px; }
+.room-phone .strip-row .find,
+.room-side .strip-row .find { flex: 1 1 140px; min-width: 140px; }
+
+/* The sections: S5 between them, S2 from a head to its sheet, every head on the sheet's edge. */
+.onhand-list { gap: var(--s5); }
+.tsec { display: flex; flex-direction: column; gap: var(--s2); }
+.tsec > .tbody { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.tsec h2,
+.tsec .sub-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  font-family: var(--body);
+  font-size: var(--sm);
+  font-weight: 700;
+  line-height: 1.25rem;
+  color: var(--ink-soft);
+}
+.tsec .sub-h { font-weight: 500; color: var(--ink-muted); }
+.tsec h2 .end { margin-left: auto; display: flex; align-items: center; }
+.tsec .sub-h { margin: var(--s1) 0 calc(var(--s2) - var(--s3)); }
+
+.tsec .fold-line { margin-left: calc(-1 * var(--s2)); }
+
+/* 列表 / List: the same row on one line where it fits (its facts in columns), else the board's two. */
+.otable {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--line), var(--drop);
+  overflow: hidden;
+}
+.otable-head,
+.otable > .lrow:not(.two) {
+  display: grid;
+  grid-template-columns: var(--list-grid);
+  align-items: center;
+  column-gap: var(--s3);
+  padding: 0 16px;
+}
+.otable-head { height: 32px; font-size: var(--xs); font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
+.otable > .lrow { cursor: pointer; font-size: var(--xs); color: var(--ink-muted); }
+.otable > .lrow:not(.two) { min-height: 40px; }
+.otable > .lrow + .lrow,
+.otable-head + .lrow { box-shadow: inset 0 1px 0 var(--line-soft); }
+.otable > .lrow:hover,
+.otable > .lrow:focus-visible { background: var(--row-hover); outline: none; }
+.otable > .lrow.sel { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.otable > .lrow.at { box-shadow: inset 0 0 0 2px var(--accent); }
+.otable > .lrow.at:last-child { border-radius: 0 0 16px 16px; }
+.otable > .lrow.at:first-child { border-radius: 16px 16px 0 0; }
+.otable > .lrow.at:first-child:last-child { border-radius: 16px; }
+.lrow:not(.two) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow > .c-state { overflow: visible; }
+.lrow > .c-title { display: flex; align-items: center; gap: var(--s2); }
+/* One line where it fits, two at most; one and two stand on the same 40 (D1152). */
+.lrow .c-title .t {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  white-space: normal;
+  font-size: var(--sm);
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--ink);
+}
+.lrow > .c-step { display: flex; align-items: center; gap: var(--s3); }
+.lrow .c-step .tr-say { flex: 0 1 auto; }
+.lrow .c-step .tr-facts { flex: none; max-width: 60%; }
+/* In its column a PR is words, no chip: a column of pills shouts. */
+.lrow .c-pr .ochip,
+.lrow .c-pr .ochip:hover { padding: 0; background: none; box-shadow: none; }
+.lrow .c-pr .ochip > .brand-mark { display: none; }
+.otable .c-age { text-align: right; font-variant-numeric: tabular-nums; }
+.lrow > .c-age.needs { color: var(--needs-ink); }
+.lrow.two {
+  --line-1: calc(var(--md) * 1.4);
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 14px;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.lrow.two > .rmark { justify-self: center; height: var(--line-1); }
+.lrow.two .tr-2 { flex-wrap: nowrap; }
+.lrow.two .tr-facts { flex: none; max-width: 60%; }
+/* On a phone the title may take its second line, and the facts go under a sentence they would squeeze. */
+@media (max-width: 480px) {
+  .lrow.two .tr-1 .t {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .lrow.two .tr-1 { align-items: flex-start; }
+  .lrow.two .tr-1 .tm { line-height: var(--line-1); }
+  .lrow.two .tr-2 { flex-wrap: wrap; }
+  .lrow.two .tr-2:has(.tr-facts) .tr-say { flex: 1 1 7rem; }
+  .lrow.two .tr-facts { max-width: 100%; }
+}
+.lrow.sub > .c-title,
+.lrow.sub > .tr-tx { padding-left: var(--s4); }
+.rounds-n.btn.text.sm { flex: none; height: 20px; min-height: 0; padding: 0 6px; font-size: var(--xs); color: var(--ink-muted); }
+.onhand-list-table.picking .lrow.two { grid-template-columns: 24px 24px minmax(0, 1fr); }
+.lrow.two > .pick-mark { height: var(--line-1); align-items: center; }
+.otable.two > .lrow { -webkit-touch-callout: none; user-select: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rmark .peb,
+  .tr-say.now,
+  .task-row.cheer .rmark,
+  .task-row.arrived .rmark,
+  .onhand-list.entering .ocards > .task-row { animation: none; }
+  .task-row,
+  .task-row .tm,
+  .task-row > :is(.tacts, .fin-acts, .tr-acts.hov) { transition: none; }
+}
+
 /* ---------- D1153: the Auto page: who is on duty (auto-roster.tsx) ---------- */
 .ar-page { width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 0 var(--s7); display: flex; flex-direction: column; }
 .board-col.keep:has(> .ar-page) { flex-basis: 760px; max-width: 760px; margin: 0 auto; }
@@ -32173,11 +30519,6 @@ html.kb .looks-row.in-task { display: none; }
 /* A hairline between rows, from the words' own left edge. */
 .ar-row + .ar-row::before, .ar-eg + .ar-eg::before { content: ""; position: absolute; z-index: 1; top: 0; right: var(--s4); left: 52px; height: 1px; background: var(--line-soft); pointer-events: none; }
 .ar-mark { display: grid; place-items: center; width: 24px; height: 24px; }
-.ar-mark svg circle { stroke: none; }
-.ar-mark.needs svg circle { fill: var(--needs-dot); }
-.ar-mark.bad svg circle { fill: var(--failed-dot); }
-.ar-mark svg path { stroke-linecap: round; }
-.ar-mark:is(.needs, .bad) svg path { fill: none; stroke: var(--surface); stroke-width: 2.2; }
 .ar-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ar-1 { display: flex; align-items: baseline; gap: var(--s3); min-height: 24px; line-height: 1.6; font-size: var(--md); }
 .ar-1 .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--md); font-weight: 600; color: var(--ink); }

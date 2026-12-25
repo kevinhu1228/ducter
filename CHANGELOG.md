@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.287 - 2026-12-26
+## 0.1.286 - 2026-12-26
 
 <!-- whats-new
 zh: 左边是你自己排的任务，点哪个就开哪个；几个任务能并排放
@@ -14,6 +14,7 @@ en: Your tasks on the left, laid out by you; open several side by side
   for one line each. If you used List, you get Compact.
 - Put a second task beside the one you're in: drag it over, ⌘-click it, or press ⌘\. The two become a pinned group,
   laid out the same on your Mac, in your browser and on your phone, with tasks from any projects.
+- On the web and a phone, a press right after opening something was sometimes lost. It no longer is.
 - On a phone, what you pinned is one row of tabs, and All is always the first of them.
 
 **Rows you can read at a glance**

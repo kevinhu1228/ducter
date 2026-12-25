@@ -24,7 +24,7 @@ import { pluginWords } from "./i18n-plugins.ts";
 import { setFindWords } from "./i18n-setfind.ts";
 import { groupWords } from "./i18n-groups.ts";
 import { sidebarWords } from "./i18n-sidebar.ts";
-import { focusWords } from "./i18n-focus.ts";
+import { deskWords } from "./i18n-desk.ts";
 import { asksWords } from "./i18n-asks.ts";
 import { subjectWords } from "./i18n-subjects.ts";
 import { firstMeetWords } from "./i18n-first-meet.ts";
@@ -62,7 +62,6 @@ import { lendWords } from "./i18n-lend.ts";
 import { agentSetupWords } from "./i18n-agentsetup.ts";
 import { workerMemWords } from "./i18n-workermem.ts";
 import { workerRecordsWords } from "./i18n-workerrecords.ts";
-import { colsWords } from "./i18n-cols.ts";
 
 import { fallbackChain, negotiate, detect, plural, UI_LANGS, type LangTag } from "@ducter/protocol/src/lang.ts";
 
@@ -182,6 +181,7 @@ const zh: Record<string, string> = {
   "nav.back": "回到对话",
   "header.working": "在做 %d 个",
   "header.needs": "%d 个待你处理",
+  "header.needs.one": "%d 个待你处理",
   "header.failed": "%d 个没做成",
   "header.done": "今天做完 %d 个",
   "header.thinking": "在想…",
@@ -539,12 +539,9 @@ const zh: Record<string, string> = {
   // Work over time (D112-D115)
   "face.waiting": "%s 等结果",
   "wait.line": "等%s",
-  "wait.quote": "在等：「%s」",
+  "wait.quote": "等 %s",
   "wait.native_missing": "Claude in Chrome 没连上，连上了它就接着做",
   "wait.until.cap": "最多等到%s",
-  "wait.started": "%s开始",
-  "wait.now": "现在%s",
-  "wait.until.ask": "最多等到%s，没等到就来问你",
   "wait.how.title": "怎么判断的",
   "wait.looks.at": "看什么",
   "until.rule": "最多试 %d 次。做到了就停；连着几次没进展，它会停下来问你。",
@@ -555,16 +552,12 @@ const zh: Record<string, string> = {
   "wait.last": "上次看是%s",
   "wait.often": "多久一次",
   "wait.looks": "看过的",
-  "wait.looks.v": "看了 %d 次，其中 %d 次有新动静",
   "wait.cancel": "不用再去看了",
   "wait.look": "现在就去看一次",
   // D279: a wait that comes back on its own says when; its ring, its looks, the moment it comes true.
   "watch.back": "%s 回来",
+  "watch.back.day": "%s 回来",
   "watch.back.when": "有动静就回来",
-  "watch.timer": "到点就接着做",
-  "watch.left.min": "%d 分",
-  "watch.left.hour": "%d 小时",
-  "watch.left.day": "%d 天",
   "watch.tally": "看了 %d 次",
   "watch.tally.one": "看了 1 次",
   "watch.last": "上次%s",
@@ -1492,6 +1485,7 @@ const en: Record<string, string> = {
   "nav.back": "Back to the conversation",
   "header.working": "Working on %d",
   "header.needs": "%d need you",
+  "header.needs.one": "%d needs you",
   "header.failed": "%d didn't work out",
   "header.done": "%d done today",
   "header.thinking": "Thinking…",
@@ -1843,12 +1837,9 @@ const en: Record<string, string> = {
   // Work over time (D112-D115)
   "face.waiting": "%s is waiting",
   "wait.line": "Waiting until %s",
-  "wait.quote": "Waiting for: “%s”",
+  "wait.quote": "Waiting for %s",
   "wait.native_missing": "Claude in Chrome isn't connected; it carries on once it is",
   "wait.until.cap": "Until %s",
-  "wait.started": "Started %s",
-  "wait.now": "Now %s",
-  "wait.until.ask": "Until %s, then it asks you",
   "wait.how.title": "How it checks",
   "wait.looks.at": "Looks at",
   "until.rule": "Up to %d tries. It stops when it's done; if a few tries make no progress, it stops and asks you.",
@@ -1859,16 +1850,12 @@ const en: Record<string, string> = {
   "wait.last": "Last looked %s",
   "wait.often": "How often",
   "wait.looks": "Looks",
-  "wait.looks.v": "Looked %d times; something new %d times",
   "wait.cancel": "Stop checking",
   "wait.look": "Check now",
   // D279: a wait that comes back on its own says when; its ring, its looks, the moment it comes true.
   "watch.back": "Back at %s",
+  "watch.back.day": "Back %s",
   "watch.back.when": "Back when it happens",
-  "watch.timer": "Carries on when it's time",
-  "watch.left.min": "%d min",
-  "watch.left.hour": "%d h",
-  "watch.left.day": "%d d",
   "watch.tally": "Looked %d times",
   "watch.tally.one": "Looked once",
   "watch.last": "Last at %s",
@@ -4363,8 +4350,8 @@ Object.assign(TABLES.en, groupWords.en);
 // D966: 任务栏 / Sidebar (i18n-sidebar.ts).
 Object.assign(TABLES.zh, sidebarWords.zh);
 Object.assign(TABLES.en, sidebarWords.en);
-Object.assign(TABLES.zh, focusWords.zh);
-Object.assign(TABLES.en, focusWords.en);
+Object.assign(TABLES.zh, deskWords.zh);
+Object.assign(TABLES.en, deskWords.en);
 // D426: several things in one message, under it (i18n-asks.ts).
 Object.assign(TABLES.zh, asksWords.zh);
 Object.assign(TABLES.en, asksWords.en);
@@ -4384,9 +4371,7 @@ Object.assign(TABLES.zh, taskviewWords.zh);
 Object.assign(TABLES.en, taskviewWords.en);
 // D677: the opened task shows the work (i18n-taskio.ts).
 Object.assign(TABLES.zh, taskioWords.zh);
-Object.assign(TABLES.zh, colsWords.zh);
 Object.assign(TABLES.en, taskioWords.en);
-Object.assign(TABLES.en, colsWords.en);
 
 /** Drops a space between two Chinese characters (zh copy spaces around a name for Latin names). */
 /** D78: a space where a Chinese character touches a Latin letter or a digit ("住在%s 上" with "hel"). */
