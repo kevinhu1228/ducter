@@ -24,15 +24,18 @@ const waiter = (id: string, over: Over) => ({ waiterId: `w-${id}`, taskId: id, r
 
 const CASES: { id: string; over: Over; wait?: Over; seen?: boolean; want: Partial<RowSays> & { factWords?: string[]; leftHas?: string[] } }[] = [
   { id: "working", over: { gist: { text: "Reading the three importers.", reportSeq: 1 } }, want: { mark: "working", sentence: "Reading the three importers.", factWords: [] } },
-  { id: "waiting on a review", over: { attention: "blocked", prs: [pr(2226, { reviewers: ["lina"] })] }, wait: { reason: "lina reviews #2226", check: { kind: "command" }, everyMs: 30 * MIN, lastLookAt: iso(-10 * MIN), nextLookAt: iso(20 * MIN) }, want: { mark: "waiting", time: "back at 12:20" } },
+  { id: "waiting on a review", over: { attention: "blocked", prs: [pr(2226, { awaiting: ["lina"] })] }, wait: { reason: "lina reviews #2226", check: { kind: "command" }, everyMs: 30 * MIN, lastLookAt: iso(-10 * MIN), nextLookAt: iso(20 * MIN) }, want: { mark: "waiting", time: "back at 12:20", sentence: "Waiting for lina to review", factWords: ["#2226"] } },
   { id: "waiting on a time", over: { attention: "blocked" }, wait: { reason: "the build finishes", at: iso(30 * MIN) }, want: { mark: "waiting", time: "back at 12:30", sentence: "Waiting until the build finishes" } },
+  { id: "waiting, nobody knows for how long", over: { attention: "done", prs: [pr(2229, { checks: { total: 14, passed: 11, failed: [], pending: ["e2e"] } })] }, want: { mark: "waiting", time: "", factWords: ["#2229 Checks 11/14"] } },
+  { id: "in review, two asked", over: { attention: "done", prs: [pr(2230, { awaiting: ["mei", "lina"] })] }, want: { mark: "waiting", time: "", sentence: "Waiting for mei and lina to review", factWords: ["#2230"] } },
+  { id: "at work, nothing better to say", over: {}, want: { mark: "working", sentence: "", factWords: [] } },
   { id: "needs you", over: { attention: "needs_you" }, want: { mark: "needs", ink: "needs" } },
   { id: "failed", over: { attention: "failed" }, want: { mark: "failed", ink: "failed" } },
   { id: "done, merged", over: { attention: "done", prs: [pr(15773, {}, "merged")], gist: { text: "The index is read once.", reportSeq: 1 } }, want: { mark: "done", ink: "muted", time: "11:40", factWords: ["#15773 Merged"] } },
   { id: "elsewhere", over: { projectKey: SITE, projectName: "website", place: repo("website") }, want: { mark: "working", factWords: ["website"] } },
   { id: "stopped", over: { attention: "blocked", updatedAt: iso(-3 * 60 * MIN) }, seen: true, want: { mark: "stopped", ink: "", time: "3 h ago", factWords: [] } },
   { id: "stopped, not looked at", over: { attention: "blocked", updatedAt: iso(-3 * 60 * MIN) }, want: { mark: "needs", ink: "needs" } },
-  { id: "round done", over: { attention: "done", going: true, gist: { text: "Nothing new this round.", reportSeq: 1 } }, seen: true, want: { mark: "new", time: "11:40", sentence: "Nothing new this round." } },
+  { id: "round done", over: { attention: "done", going: true, gist: { text: "Nothing new this round.", reportSeq: 1 } }, seen: true, want: { mark: "going", time: "11:40", sentence: "Nothing new this round." } },
   { id: "in rounds", over: { attention: "blocked", truth: { state: "waiting", since: iso(-20 * MIN) }, rounds: { everyMs: 60 * MIN, nextAt: iso(40 * MIN), last: { state: "done", line: "Read five pull requests." } } }, want: { mark: "rounds", sentence: "Read five pull requests.", factWords: [], leftHas: ["A round every hour"] } },
   { id: "a goal", over: { until: { condition: "every section", maxTries: 9, state: "on", tries: [{ n: 1, verdict: "no", summary: "", by: "check", at: iso(-MIN), progress: { done: 0, total: 12, unit: "items" } }] } }, want: { mark: "working", factWords: ["0 of 12 done"], leftHas: ["Try 2"] } },
   { id: "handed off", over: { holders: [{ role: "handoff", to: "Merge watch" }], changes: { files: 2, adds: 40, dels: 7 } }, want: { mark: "working", factWords: [], leftHas: ["+40 −7", "Claude Code"] } },
@@ -104,8 +107,8 @@ describe("D1152: the budget", () => {
     }
     expect(row("done, merged", { room: "sidebar" }).time).toBe("11:40");
   });
-  test("the List's time is the hour alone; another day says itself on the board too", () => {
-    expect(row("waiting on a time", { room: "list" }).time).toBe("12:30");
+  test("a narrow List's time is the hour alone; another day says itself on the board too", () => {
+    expect(row("waiting on a time", { room: "list", short: true }).time).toBe("12:30");
     A.receive({ t: "on_hand", onHand: { tasks: [card("far", { attention: "blocked" })], counts: { needs_you: 0, working: 0, waiting: 0, done_today: 0 }, waiters: [waiter("far", { at: iso(20 * 60 * MIN) })], missed: [] } } as never);
     expect(row("far").time).not.toContain("back at");
   });
@@ -128,7 +131,8 @@ describe("D1152: the List", () => {
   test("a column earns its place: a third of the rows have something in it, and they differ", () => {
     const tasks = CASES.map((c) => A.S.tasks.get(c.id)!);
     const s = listShape(tasks, 1000);
-    expect(s).toMatchObject({ line: true, pr: false, computer: false, agent: false, project: true });
+    expect(s).toMatchObject({ line: true, agent: false });
+    expect(s.template.split(/ (?![^(]*\))/)).toHaveLength(4 + [s.pr, s.project, s.computer].filter(Boolean).length);
     expect(listShape(tasks.filter((x) => x.card?.projectKey === ORCHARD), 1000).project).toBe(false);
     expect(listShape(tasks, 640)).toMatchObject({ line: false, header: false });
   });

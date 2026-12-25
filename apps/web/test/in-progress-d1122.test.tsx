@@ -8,7 +8,8 @@ import { A } from "../src/app.ts";
 import { strings } from "../src/i18n.ts";
 import { Store } from "../src/store.ts";
 import * as o from "../src/onhand.tsx";
-import { currentParts, rowWords, sidebarOrder, wayWhere } from "../src/sidebar.tsx";
+import { currentParts, rowWords, sidebarOrder } from "../src/sidebar.tsx";
+import { rowSays } from "../src/row-says.ts";
 import { SB_WAY_MAX, sbHeads, sbShown, type SbItem, type SbPart } from "../src/sidebar-model.ts";
 
 const raw = readFileSync(join(import.meta.dir, "../../../packages/protocol/fixtures/in-progress.json"), "utf8");
@@ -38,10 +39,12 @@ describe("进行中 / In progress, one fixture on both clients", () => {
       const keeps = new Map((A.S.onHand?.keeps ?? []).map((k) => [k.id, k.title]));
       const rows = way().rows.map((r) => {
         const w = rowWords(r);
-        return { id: r.id, carrier: r.carrier ? keeps.get(r.carrier) : "", project: wayWhere(r.task!), words: w.second, tone: w.tone ?? "" };
+        return { id: r.id, carrier: r.carrier ? keeps.get(r.carrier) : "", project: rowSays(r.task!, { room: "board" }).facts.find((f) => f.kind === "where")?.words ?? "", words: w.second, tone: w.tone ?? "" };
       });
-      expect(rows).toEqual(want.rows.map((r) => ({ id: r.id, carrier: r.carrier, project: r.project, words: r[lang], tone: r.tone })));
-      expect(o.headLine("")).toBe(want.head[lang]!);
+      // D1152: a calm row, or one at work on what failed, is its title alone here.
+      const says = (r: Row) => r.tone === "failed" && r.mark !== "working";
+      expect(rows).toEqual(want.rows.map((r) => ({ id: r.id, carrier: r.carrier, project: r.project, words: says(r) ? r[lang] : "", tone: says(r) ? r.tone : "" })));
+      expect(o.headLine("")).toBe({ en: "5 at work, 6 waiting, 1 still going. One thing needs you.", zh: "5 个在做，6 个等结果，1 个还在进行。有一个待你处理。" }[lang]);
       // One number for one fact: the overview's line and the sidebar's head, pinned tasks included.
       expect([way().n, o.wayCount("")]).toEqual([want.count, want.count]);
     });

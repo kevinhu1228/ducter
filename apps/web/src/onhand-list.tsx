@@ -22,7 +22,7 @@ import { shortTitle } from "./transcript.tsx";
 import { L, matches, sourceGroups, waitsForYou } from "./onhand.tsx";
 import { PartnerMark } from "./partners.tsx";
 import { RowBody, RowFacts, TaskMark } from "./row.tsx";
-import { prFact, rowSays, rowTip, type RowCtx, type RowSays } from "./row-says.ts";
+import { prFact, rowSays, rowTip, signOf, type RowCtx, type RowSays, type RowSign } from "./row-says.ts";
 import { roundIds } from "./sidebar-model.ts";
 import type { BoardLook } from "./focus-model.ts";
 
@@ -124,10 +124,9 @@ export function taskMatches(task: Task, f: TaskFilter, now = Date.now()): boolea
   return true;
 }
 
-const RANK: Record<string, number> = { needs_you: 0, stopped: 1, working: 2, waiting: 3, done: 4 };
-
-/** D1099: still going stands between what works and what waits. */
-const rankOf = (x: Task) => (isGoing(x) && truthState(x) === "done" ? 2.5 : (RANK[truthState(x)] ?? 9));
+/** D1152: the urgent order is the marks' own: a PR in trouble or in review stands with the failures and
+ *  the waits, never under what is done. */
+const RANK: Record<RowSign, number> = { needs: 0, failed: 1, stopped: 2, working: 3, going: 4, waiting: 5, rounds: 6, new: 7, done: 8 };
 
 /** A row's state in words; one still going says its round is done, never the whole. */
 const stateWords = (x: Task) => (isGoing(x) && truthState(x) === "done" ? t("going.state") : t(`onhand.state.${truthState(x)}`));
@@ -138,7 +137,7 @@ export function listRows(tasks: Task[], f: TaskFilter, sort: TaskSort, q = "", n
   const rows = tasks.filter((x) => taskMatches(x, f, now) && (!low || matches(x, low)));
   return [...rows].sort((a, b) => {
     if (sort === "urgency") {
-      const d = rankOf(a) - rankOf(b);
+      const d = RANK[signOf(a)] - RANK[signOf(b)];
       if (d) return d;
       return Date.parse(stateSince(a)) - Date.parse(stateSince(b));
     }
@@ -580,30 +579,32 @@ export const LIST_LINE = 860;
 export type ListShape = { line: boolean; pr: boolean; project: boolean; computer: boolean; agent: boolean; header: boolean; template: string };
 
 /** The columns that earn their place (D702, D1152): at least a third of the rows have something in it and
- *  they differ. The usual computer and agent go without saying, so a third must be on another. The title
- *  is never squeezed: narrower than LIST_LINE a row is the board's own two lines, and a fact without a
+ *  they differ. The title is never squeezed: narrower than LIST_LINE a row is the board's own two lines, and a fact without a
  *  column stands after the sentence. */
 export function listShape(rows: Task[], width: number): ListShape {
   const none = { line: false, pr: false, project: false, computer: false, agent: false, header: false, template: "1fr" };
   if (width < LIST_LINE) return none;
   const third = (n: number) => n > 0 && n * 3 >= rows.length;
-  const others = (of: (x: Task) => string) => {
-    const n = new Map<string, number>();
-    for (const x of rows) if (of(x)) n.set(of(x), (n.get(of(x)) ?? 0) + 1);
-    const all = [...n.values()];
-    return all.reduce((a, b) => a + b, 0) - Math.max(0, ...all);
+  const earns = (of: (x: Task) => string) => {
+    const all = rows.map(of).filter(Boolean);
+    return third(all.length) && new Set(all).size > 1;
   };
-  const projects = rows.map((x) => x.card?.projectKey ?? "").filter(Boolean);
-  const shape = {
-    line: true,
+  const on = {
+    project: earns((x) => x.card?.projectKey ?? ""),
+    computer: earns((x) => ((p) => (p.kind === "none" ? "" : (p.device ?? "local")))(placeOf(x))),
+    agent: earns((x) => x.card?.harness ?? ""),
     pr: third(rows.filter((x) => !!prFact(x)).length),
-    project: third(projects.length) && new Set(projects).size > 1,
-    computer: third(others((x) => ((p) => (p.kind === "none" ? "" : (p.device ?? "local")))(placeOf(x)))),
-    agent: third(others((x) => x.card?.harness ?? "")),
-    header: rows.length >= 4,
   };
-  const cols = ["20px", "minmax(280px, 3fr)", "minmax(160px, 2fr)", ...(shape.pr ? ["168px"] : []), ...(shape.project ? ["112px"] : []), ...(shape.computer ? ["104px"] : []), ...(shape.agent ? ["96px"] : []), "116px"];
-  return { ...shape, template: cols.join(" ") };
+  // The title and the sentence keep their room: what doesn't fit beside them goes, the least telling first.
+  const wide = { project: 112, computer: 104, agent: 96, pr: 156 };
+  let room = width - 32 - 20 - 280 - 160 - 116 - 3 * 12;
+  for (const k of ["pr", "project", "computer", "agent"] as const) {
+    if (!on[k]) continue;
+    room -= wide[k] + 12;
+    on[k] = room >= 0; // once one doesn't fit, the ones that say less don't either
+  }
+  const cols = ["20px", "minmax(280px, 3fr)", "minmax(160px, 2fr)", ...(["project", "computer", "agent", "pr"] as const).filter((k) => on[k]).map((k) => `${wide[k]}px`), "116px"];
+  return { line: true, ...on, header: rows.length >= 4, template: cols.join(" ") };
 }
 
 type RowOp = "open" | "pick" | "end" | "pause" | "move" | "reassign" | "drop";
@@ -625,18 +626,18 @@ function ListCells({ it, s, shape, onRounds }: { it: ListItem; s: RowSays; shape
         <TaskMark x={task} />
       </span>
       <span class="c-title">
-        {s.partner && <PartnerMark persona={s.partner} />}
         <span class="t">{shortTitle(s.title)}</span>
+        {s.partner && <PartnerMark persona={s.partner} />}
         {it.keep && <RoundsBtn keep={it.keep} onRounds={onRounds} />}
       </span>
       <span class="c-step">
         {s.sentence && <span class={`tr-say ${s.ink}`}>{s.sentence}</span>}
         {loose.length > 0 && <RowFacts facts={loose} task={task} />}
       </span>
-      {shape.pr && <span class="c-pr">{pr && <Outcome task={task} fact={pr} />}</span>}
       {shape.project && <span class="c-project">{task.card?.projectKey ? projectWords(task) : ""}</span>}
       {shape.computer && <span class="c-computer">{p.kind === "none" ? "" : computerName(p.device ?? "local")}</span>}
       {shape.agent && <span class="c-agent">{harnessName(harnessOf(task))}</span>}
+      {shape.pr && <span class="c-pr">{pr && <Outcome task={task} fact={pr} />}</span>}
       <span class={`c-age${s.mark === "needs" ? " needs" : ""}`}>{s.time}</span>
     </>
   );
@@ -657,7 +658,7 @@ function ListRow(p: {
   onRounds: (id: string) => void;
 }) {
   const task = p.it.task;
-  const s = rowSays(task, { room: "list", ...p.usual });
+  const s = rowSays(task, { room: "list", short: !p.shape.line, ...p.usual });
   // D498, D1122: a row at work says its latest step, so its history is asked for once.
   useEffect(() => void (s.mark === "working" && ensureSteps(task)), [task.id, s.mark, A.S.welcomed]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -767,12 +768,12 @@ export function ListBoard(p: {
             <div class="otable-head" role="row">
               <span aria-hidden="true" />
               <span role="columnheader">{t("onhand.col.title")}</span>
-              <span role="columnheader">{t("row.col.now")}</span>
-              {shape.pr && <span role="columnheader">PR</span>}
+              <span role="columnheader">{t("onhand.col.step")}</span>
               {shape.project && <span role="columnheader">{t("onhand.col.project")}</span>}
               {shape.computer && <span role="columnheader">{t("onhand.col.computer")}</span>}
               {shape.agent && <span role="columnheader">{t("onhand.col.agent")}</span>}
-              <span class="c-age" role="columnheader">{t("row.col.time")}</span>
+              {shape.pr && <span role="columnheader">PR</span>}
+              <span class="c-age" role="columnheader">{t("onhand.col.age")}</span>
             </div>
           )}
           {p.items.map((it) => {

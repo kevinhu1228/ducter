@@ -800,7 +800,8 @@ function Part({ p, heads, raised, skip, tree }: { p: SbPart; heads: boolean; rai
   const rows = skip ? shown.rows.filter((r) => !(r.task && skip.has(r.task.id))) : shown.rows;
   // D1028 (2), D1152: what the person asked for stands under 进行中 itself, never under a second head; an
   // Auto that carries work is named over its rows.
-  const carrierName = (id?: string) => (id ? (A.S.onHand?.keeps?.find((k) => k.id === id)?.title ?? "") : "");
+  const several = way && new Set(rows.map((it) => it.carrier ?? "")).size > 1;
+  const carrierName = (id?: string) => (id ? (A.S.onHand?.keeps?.find((k) => k.id === id)?.title ?? "") : several ? t("sidebar.way.you") : "");
   const naming = p.group && SB.rename === p.group.id;
   const d = SB.drag;
   const s = d?.on ? target(d) : undefined;
@@ -857,7 +858,7 @@ function Part({ p, heads, raised, skip, tree }: { p: SbPart; heads: boolean; rai
           {p.group && <Filed g={p.group} />}
           {rows.map((it, n) => (
             <Fragment key={sbRowKey(it)}>
-              {way && it.carrier !== rows[n - 1]?.carrier && carrierName(it.carrier) && <SidebarSub name={carrierName(it.carrier)} />}
+              {way && (n === 0 || it.carrier !== rows[n - 1]?.carrier) && carrierName(it.carrier) && <SidebarSub name={carrierName(it.carrier)} />}
               <Row it={it} tree={tree} carrier={way ? carrierName(it.carrier) : ""} on={sbRowKey(it) === raised || (p.key === "pinned" && (!!it.group || !!it.proj) && lensOnFor(it))} />
             </Fragment>
           ))}

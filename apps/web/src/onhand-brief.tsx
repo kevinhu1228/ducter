@@ -143,7 +143,7 @@ export type BriefNeed = { task: Task; kind: StuckKind; text: string; line: strin
 
 /**
  * D471 round 2: what a stopped task last said, in the partner's words: a PR it opened that waited on CI
- * (then nobody looked), a PR it opened, else its last words quoted short (cut at a word's end), else
+ * (then nobody looked), a PR it opened, else its last sentence as it is (D1152: no quotation marks), else
  * that it left none; each with the honest next step. Never a tool's raw line.
  */
 export function lastWords(summary: string, quote = summary, prs?: readonly TaskPR[]): { line: string; pr?: string; ci?: boolean } {
@@ -155,8 +155,8 @@ export function lastWords(summary: string, quote = summary, prs?: readonly TaskP
   const ci = read ? read.state === "open" && (read.standing?.checks?.pending.length ?? 0) > 0 : /\bCI\b|checks?\b|流水线|检查/i.test(s);
   if (pr && ci) return { line: t("onhand.stuck.pr_ci", pr), pr, ci: true };
   if (pr) return { line: t("onhand.stuck.pr", pr), pr };
-  const first = firstSentence(quote.trim()).replace(/[。.！!？?]$/, "");
-  if (first && !rawFailure(first)) return { line: t("onhand.stuck.said", sayName(first, 40)) };
+  const first = firstSentence(quote.trim());
+  if (first && !rawFailure(first)) return { line: first };
   return { line: t("onhand.stuck.stopped") };
 }
 

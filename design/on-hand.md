@@ -404,6 +404,14 @@ empty circle in the List, "20:19" at the left and "back at 20:34" on the right.
 - Another partner's face stands at the title's end, so every title starts on one edge.
 - The list is in the order of the marks: needs you, failed, stopped, at work, still going, waiting, between rounds, done.
 
+**The head sentence** says what is on its way in its true parts, a zero left out: **1 at work, 6 waiting, 3 still going.** / **1 个在做，6 个等结果，3 个还在进行。** Still going waits for nothing, so it is never counted as waiting. What needs you is the second sentence, and starts its own line when it doesn't fit beside the first.
+
+**As built on the web and phone** (`apps/web/src/row-says.ts`, drawn by `row.tsx`; the same rules as the Mac's, and these):
+- A task waiting on its own PR's review says **Waiting for lina to review** and the number alone, however its wait was worded; only the table's PR column keeps the state beside it, under its own head.
+- A row that asks says the question alone; the title already names the task.
+- The list is a table from 860 of its own width. A column that doesn't fit beside the title (280) and the sentence (160) goes, the least telling first: agent, computer, project, then the PR. Narrower, a row is the title's line and the sentence's line; on a phone the title may take two, and the facts go under a sentence they would squeeze.
+- Under 860, and for another day, a return is its time alone: **21:31**, **tomorrow 7:31**.
+
 ### The row (D467, D471)
 
 Every task on the board is one row of its section's sheet, the sheet's full width, at least 60 high

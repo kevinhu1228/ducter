@@ -3,7 +3,7 @@
 // the row's words, as row-says.ts decided them.
 import type { ComponentChildren } from "preact";
 import { useDwell } from "./alive.tsx";
-import { rowLines, signMoves, signOf, type RowFact, type RowSays, type RowSign } from "./row-says.ts";
+import { rowLines, signStill, signOf, type RowFact, type RowSays, type RowSign } from "./row-says.ts";
 import { Outcome } from "./onhand-brief.tsx";
 import { latestOf } from "./onhand.tsx";
 import { PartnerMark } from "./partners.tsx";
@@ -16,30 +16,28 @@ const CROSS = "M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4";
 const BANG = "M10 5.6v5.4M10 14.1v.3";
 const FILLED: Partial<Record<RowSign, string>> = { needs: BANG, failed: CROSS, new: TICK, done: TICK };
 
-/** A wait's ring, filling toward its next look. */
-function WaitRing({ frac }: { frac: number }) {
-  const c = 2 * Math.PI * 7;
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8" />
-      {frac > 0 && <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray={`${c * Math.min(1, frac)} ${c}`} transform="rotate(-90 10 10)" stroke-linecap="round" />}
-    </svg>
-  );
-}
-
 /**
  * One state's glyph. At work, a pebble that beats once when a step lands (`beat` is the newest step)
- * and rests between, dimmed once no step has come for a while (D498, research/216); waiting, the ring;
- * asked or stopped, `!`; didn't work out, a cross; done, a tick, filled in color until it is seen.
+ * and rests between, dimmed once no step has come for a while (D498, research/216); waiting, a
+ * clock; its round done and still going, a ring with its centre lit; asked, `!`; didn't work out, a
+ * cross; done, a tick, filled in color until it is seen.
  */
-export function RowMark({ k, frac = 0, beat, still }: { k: RowSign; frac?: number; beat?: number; still?: boolean }) {
+export function RowMark({ k, beat, still }: { k: RowSign; beat?: number; still?: boolean }) {
   const d = FILLED[k];
   return (
     <span class={`rmark k-${k}${still ? " still" : ""}`} aria-hidden="true">
       {k === "working" ? (
         <span key={beat ?? 0} class="peb" />
       ) : k === "waiting" ? (
-        <WaitRing frac={frac} />
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="7.2" class="rim" />
+          <path d="M10 6v4l2.8 2" class="rim" />
+        </svg>
+      ) : k === "going" ? (
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="7.8" class="rim" />
+          <circle cx="10" cy="10" r="3.4" class="disc" />
+        </svg>
       ) : k === "rounds" ? (
         <RepeatGlyph task={false} />
       ) : (
@@ -54,8 +52,7 @@ export function RowMark({ k, frac = 0, beat, still }: { k: RowSign; frac?: numbe
 
 /** A task's mark. */
 export function TaskMark({ x, rest }: { x: Task; rest?: boolean }) {
-  const { frac, still } = signMoves(x);
-  return <RowMark k={signOf(x)} frac={frac} beat={latestOf(x)?.seq} still={still || rest} />;
+  return <RowMark k={signOf(x)} beat={latestOf(x)?.seq} still={signStill(x) || rest} />;
 }
 
 /** A row's facts, each its own element (D291): the PR a chip that opens it, the rest words. */
@@ -79,8 +76,8 @@ export function RowBody({ s, task, rest, more }: { s: RowSays; task: Task; rest?
       <TaskMark x={task} rest={rest} />
       <span class="tr-tx">
         <span class="tr-1">
-          {s.partner && <PartnerMark persona={s.partner} />}
           <span class="t">{shortTitle(s.title)}</span>
+          {s.partner && <PartnerMark persona={s.partner} />}
           {s.time && <span class={`tm${s.mark === "needs" ? " needs" : ""}`}>{s.time}</span>}
         </span>
         {(say || s.facts.length > 0 || more) && (

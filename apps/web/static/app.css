@@ -31073,10 +31073,11 @@ html.kb .looks-row.in-task { display: none; }
 }
 .rmark .disc { fill: currentColor; }
 .rmark .in { fill: none; stroke: var(--surface); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.rmark .rim { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.rmark .rim { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rmark.k-needs { color: var(--needs-dot); }
 .rmark.k-failed { color: var(--failed-dot); }
-.rmark.k-new { color: var(--done-dot); }
+.rmark.k-new,
+.rmark.k-going { color: var(--done-dot); }
 .rmark.k-done { color: color-mix(in srgb, var(--ink-muted) 70%, transparent); }
 .rmark.k-waiting { color: var(--waiting-ink); }
 .rmark.k-rounds { color: var(--ink-soft); }
@@ -31126,7 +31127,9 @@ html.kb .looks-row.in-task { display: none; }
   line-height: var(--line-1);
   color: var(--ink);
 }
-.tr-1 .partner-mark { flex: none; align-self: center; margin-right: calc(var(--s2) - var(--s4)); }
+.tr-1 .t:has(+ .partner-mark) { flex: 0 1 auto; }
+.tr-1 .partner-mark { flex: none; align-self: center; margin-left: calc(var(--s2) - var(--s4)); }
+.tr-1 .partner-mark + .tm { margin-left: auto; }
 .tr-1 .tm {
   flex: none;
   font-size: var(--xs);
@@ -31178,7 +31181,7 @@ html.kb .looks-row.in-task { display: none; }
 .ochip .done { color: var(--done-ink); }
 .ochip .bad { color: var(--failed-ink); }
 .ochip span { font-weight: 500; }
-/* What fixes a stopped or failed row stands under its words, on the text's edge. */
+/* What the person can do: under the words on a narrow row, a thumb tall on a phone. */
 .tr-acts {
   display: flex;
   flex-wrap: wrap;
@@ -31187,13 +31190,23 @@ html.kb .looks-row.in-task { display: none; }
   padding: 0 16px 12px 54px;
 }
 .tr-acts .fin-acts { position: static; padding: 0; background: none; }
-/* Everything else comes in over the time, on the row's own fill (D529: opacity only). */
+/* On the board it stands on the sentence's line, the one to press last, ending on the times' edge; the
+   time stays on the title's line, clear of it. */
+.room-full .task-row.fixes { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; grid-template-rows: auto minmax(20px, auto); }
+.room-full .fixes > .tr-main { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: subgrid / subgrid; padding: 12px 0; column-gap: 0; row-gap: 2px; }
+.room-full .fixes > .tr-main > .rmark { grid-area: 1 / 1; margin-left: 3px; }
+.room-full .fixes .tr-tx { display: contents; }
+.room-full .fixes .tr-1 { grid-area: 1 / 2 / 2 / 4; padding-right: 16px; }
+.room-full .fixes .tr-2 { grid-area: 2 / 2; align-content: flex-start; }
+.room-full .fixes > .tr-acts { grid-area: 2 / 3; position: relative; flex-flow: row-reverse nowrap; align-self: start; padding: 4px 16px 12px var(--s4); }
+/* Everything else comes in at the sentence's end, on the row's own fill (D529: opacity only); a row
+   with no second line has only the time's place for it. */
 .task-row > .tacts,
 .task-row > .fin-acts,
 .task-row > .tr-acts.hov {
   position: absolute;
-  top: 8px;
-  right: 10px;
+  bottom: 7px;
+  right: 16px;
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
@@ -31211,7 +31224,7 @@ html.kb .looks-row.in-task { display: none; }
   .task-row:hover { background: var(--row-hover); }
   .ocards:has(> .task-row.k-needs, > .task-row.k-failed) > .task-row:hover { background: var(--row-hover-needs); }
   .task-row:hover > :is(.tacts, .fin-acts, .tr-acts.hov) { opacity: 1; pointer-events: auto; }
-  .task-row:has(> :is(.tacts, .fin-acts, .tr-acts.hov):not(:empty)):hover .tm { opacity: 0; }
+  .task-row:has(> :is(.tacts, .fin-acts, .tr-acts.hov):not(:empty)):not(:has(.tr-2)):hover .tm { opacity: 0; }
 }
 /* No pointer that hovers: a quiet wait's own actions stand under its words. */
 @media (hover: none) and (not (any-hover: hover)) {
@@ -31242,7 +31255,8 @@ html.kb .looks-row.in-task { display: none; }
    the same edge. */
 .board-top { display: flex; flex-direction: column; gap: var(--s2); }
 .oh-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
-.oh-face { flex: none; display: flex; filter: drop-shadow(0 6px 8px color-mix(in srgb, var(--ink) 10%, transparent)); }
+.oh-face { flex: none; display: flex; }
+.oh-one { display: inline-block; }
 .oh-say {
   margin: 0;
   max-width: 26em;
@@ -31277,8 +31291,9 @@ html.kb .looks-row.in-task { display: none; }
   font-size: var(--sm);
   font-weight: 700;
   line-height: 1.25rem;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
+.tsec .sub-h { font-weight: 500; color: var(--ink-muted); }
 .tsec h2 .end { margin-left: auto; display: flex; align-items: center; }
 .tsec .sub-h { margin: var(--s1) 0 calc(var(--s2) - var(--s3)); }
 
@@ -31303,7 +31318,7 @@ html.kb .looks-row.in-task { display: none; }
 }
 .otable-head { height: 32px; font-size: var(--xs); font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
 .otable > .lrow { cursor: pointer; font-size: var(--xs); color: var(--ink-muted); }
-.otable > .lrow:not(.two) { height: 40px; }
+.otable > .lrow:not(.two) { min-height: 40px; }
 .otable > .lrow + .lrow,
 .otable-head + .lrow { box-shadow: inset 0 1px 0 var(--line-soft); }
 .otable > .lrow:hover,
@@ -31316,10 +31331,26 @@ html.kb .looks-row.in-task { display: none; }
 .lrow:not(.two) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lrow > .c-state { overflow: visible; }
 .lrow > .c-title { display: flex; align-items: center; gap: var(--s2); }
-.lrow .c-title .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--sm); font-weight: 600; color: var(--ink); }
+/* One line where it fits, two at most; one and two stand on the same 40 (D1152). */
+.lrow .c-title .t {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  white-space: normal;
+  font-size: var(--sm);
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--ink);
+}
 .lrow > .c-step { display: flex; align-items: center; gap: var(--s3); }
 .lrow .c-step .tr-say { flex: 0 1 auto; }
 .lrow .c-step .tr-facts { flex: none; max-width: 60%; }
+/* In its column a PR is words, no chip: a column of pills shouts. */
+.lrow .c-pr .ochip,
+.lrow .c-pr .ochip:hover { padding: 0; background: none; box-shadow: none; }
+.lrow .c-pr .ochip > .brand-mark { display: none; }
 .otable .c-age { text-align: right; font-variant-numeric: tabular-nums; }
 .lrow > .c-age.needs { color: var(--needs-ink); }
 .lrow.two {
@@ -31333,6 +31364,20 @@ html.kb .looks-row.in-task { display: none; }
 .lrow.two > .rmark { justify-self: center; height: var(--line-1); }
 .lrow.two .tr-2 { flex-wrap: nowrap; }
 .lrow.two .tr-facts { flex: none; max-width: 60%; }
+/* On a phone the title may take its second line, and the facts go under a sentence they would squeeze. */
+@media (max-width: 480px) {
+  .lrow.two .tr-1 .t {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .lrow.two .tr-1 { align-items: flex-start; }
+  .lrow.two .tr-1 .tm { line-height: var(--line-1); }
+  .lrow.two .tr-2 { flex-wrap: wrap; }
+  .lrow.two .tr-2:has(.tr-facts) .tr-say { flex: 1 1 7rem; }
+  .lrow.two .tr-facts { max-width: 100%; }
+}
 .lrow.sub > .c-title,
 .lrow.sub > .tr-tx { padding-left: var(--s4); }
 .rounds-n.btn.text.sm { flex: none; height: 20px; min-height: 0; padding: 0 6px; font-size: var(--xs); color: var(--ink-muted); }

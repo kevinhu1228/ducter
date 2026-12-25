@@ -1239,9 +1239,11 @@ function lookWords(stopped: number, failed: number): string {
 }
 
 /** What is on its way in a lens: at work, and waiting (a wait of no task too). */
-function waySplit(lens: string): { working: number; waiting: number } {
-  const working = onTheWayIn(lens).filter((x) => signOf(x) === "working").length;
-  return { working, waiting: wayCount(lens) - working };
+function waySplit(lens: string): { working: number; waiting: number; going: number } {
+  const signs = onTheWayIn(lens).map(signOf);
+  const working = signs.filter((s) => s === "working").length;
+  const going = signs.filter((s) => s === "going").length; // D1099: its round is done, nothing to wait for
+  return { working, going, waiting: wayCount(lens) - working - going };
 }
 
 /** D702: while a filter is on, the partner's line speaks of the filtered set, so the
@@ -1259,8 +1261,8 @@ export function filteredHeadLine(shown: Task[]): string {
 export function headLine(lens: string, n = stateCounts(lens), now = Date.now()): string {
   const truth = A.S.onHand?.truth;
   const p = SAY_MARKS[A.L.lang];
-  const { working, waiting } = waySplit(lens);
-  const parts = [working ? t("onhand.say.working", working) : "", waiting ? t("onhand.say.waiting", waiting) : ""].filter(Boolean);
+  const { working, waiting, going } = waySplit(lens);
+  const parts = [working ? t("onhand.say.working", working) : "", waiting ? t("onhand.say.waiting", waiting) : "", going ? t("onhand.say.going", going) : ""].filter(Boolean);
   const way = parts.length ? parts.join(p.comma) + p.stop + (A.L.style.spaced ? " " : "") : "";
   const needs = (k: number) => way + (k === 1 ? t("onhand.say.needs.one") : t("onhand.say.needs", k));
   let stopped = 0;
@@ -1324,7 +1326,13 @@ function BoardTop({ lens, groups, findable, room, full, listOn, shown }: { lens:
     <div class="board-top">
       <div class={`oh-head m-${mood}`}>
         <p class="oh-say" aria-live="polite">
-          {say}
+          {/* A sentence that doesn't fit beside the one before it starts its own line (320: never "2 / things"). */}
+          {say.split(/(?<=。)|(?<=\.) (?=\S)/).map((s, i) => (
+            <Fragment key={i}>
+              {i > 0 && A.L.style.spaced && " "}
+              <span class="oh-one">{s}</span>
+            </Fragment>
+          ))}
         </p>
         <span class="oh-face">
           <Avatar size={room === "full" ? 72 : 56} state={mood} who={A.speakerFor().name} wear={A.shownWear()} />
@@ -1736,7 +1744,7 @@ const TaskRow = memo(function TaskRow({ task, room, focus, sel, headings }: RowP
   return (
     <div
       ref={ref}
-      class={`task-row k-${s.mark}${fin ? " fin" : ""}${focus ? " kfocus" : ""}${sel ? " sel" : ""}${cheer ? " cheer" : ""}${arrived ? " arrived" : ""}`}
+      class={`task-row k-${s.mark}${acts && !quiet ? " fixes" : ""}${fin ? " fin" : ""}${focus ? " kfocus" : ""}${sel ? " sel" : ""}${cheer ? " cheer" : ""}${arrived ? " arrived" : ""}`}
       data-row={task.id}
       data-look={A.lookOf(task.card?.persona)}
     >
@@ -1744,7 +1752,7 @@ const TaskRow = memo(function TaskRow({ task, room, focus, sel, headings }: RowP
         <RowBody s={s} task={task} rest={rest} />
       </TaskLink>
       {acts ? (
-        <span class={`tr-acts${quiet ? " hov" : ""}`}>
+        <span class={`tr-acts${quiet ? " hov" : " fix"}`}>
           {acts}
           {/* D529: its ⋯ is the last of the same group. */}
           {fin && full && <FinishedActs f={fin} full menuOnly />}
@@ -2230,12 +2238,11 @@ export function OnHandList({ room }: { room: Room }) {
           {show(2) && groupsIn(1).map((b) => <GroupCard key={b.g.id} b={b} room={room} />)}
           {show(3) && groupsIn(2).map((b) => <GroupCard key={b.g.id} b={b} room={room} />)}
           {show(2) && liveCalls.map((c) => <CallRow key={c.callId} c={c} />)}
-          {/* D1152: one head over a sheet: what the person asked for stands under 进行中 itself, and each
-              Auto that carries work names its own sheet under it. */}
+          {/* D1152: one group draws one head; two or more each say whose they are, quieter. */}
           {[...wayBy].map((by) => {
             const mine = wayShown.filter((r) => r.carrier === by).map((r) => r.task!);
             if (!mine.length) return null;
-            const name = by ? (keepsOn?.find((k) => k.id === by)?.title ?? "") : "";
+            const name = by ? (keepsOn?.find((k) => k.id === by)?.title ?? "") : wayBy.size > 1 ? t("sidebar.way.you") : "";
             return (
               <Fragment key={by}>
                 {name && <p class="sub-h">{name}</p>}
@@ -2370,11 +2377,11 @@ function memberWhen(r: MemberRow, task: Task | undefined): string {
   if (r.kind === "held") return r.device ? t("group.held.on", computerName(r.device)) : t("group.held");
   if (!task) return "";
   const a = attention(task);
-  if (a === "working" || a === "queued") return timeOf(task) === t("time.now") ? t("onhand.card.started") : t("onhand.card.working", timeOf(task));
+  if (a === "working" || a === "queued") return timeOf(task) === t("time.now") ? t("onhand.card.started") : timeOf(task);
   if (a === "blocked") return waitNext(A.S.waiterFor(task.id)).text || stateLabel(a);
   const prr = prRowOf(task); // D508: a part whose PR is open isn't done
   if (prr) return prWords(task, prr.said);
-  if (a === "done" || a === "done_claimed") return task.card?.updatedAt ? t("onhand.card.done", soon(task.card.updatedAt)) : stateLabel(a);
+  if (a === "done" || a === "done_claimed") return task.card?.updatedAt ? soon(task.card.updatedAt) : stateLabel(a);
   return stateLabel(a);
 }
 
@@ -2948,13 +2955,13 @@ export function Peek() {
   const beat = prr
     ? ""
     : working
-    ? timeOf(task) && (timeOf(task) === t("time.now") ? t("onhand.card.started") : t("onhand.card.working", timeOf(task)))
+    ? timeOf(task) && (timeOf(task) === t("time.now") ? t("onhand.card.started") : timeOf(task))
     : stopped
       ? t("onhand.wait.since", ago(A.L, at))
       : a === "blocked"
         ? next?.text || timeOf(task)
         : at && finished(task)
-          ? t("onhand.card.done", soon(at))
+          ? soon(at)
           : stateLabel(a);
   const steps = peekSaid(task);
   const r = reportOf(task);

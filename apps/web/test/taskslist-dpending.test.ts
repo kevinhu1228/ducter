@@ -19,6 +19,7 @@ const css = readFileSync(join(import.meta.dir, "../static/app.css"), "utf8");
 const task = (id: string, project: string, device: string, harness: string, pr = false) =>
   ({
     id,
+    evidence: [],
     card: {
       taskId: id,
       projectKey: project,
@@ -26,6 +27,7 @@ const task = (id: string, project: string, device: string, harness: string, pr =
       harness,
       place: { kind: "repo", device, repoPath: "/w/x", branch: "b" },
       ...(pr ? { prs: [{ pr: "o/r#1", state: "open", at: new Date().toISOString() }] } : {}),
+      attention: "done",
     },
   }) as unknown as Task;
 
@@ -68,7 +70,7 @@ describe("the columns earn their place", () => {
   test("one row hides project, computer and agent and the header; four rows show them", () => {
     const one = listShape([task("1", "p1", "local", "codex", true)], 1180);
     expect({ ...one, template: "" }).toMatchObject({ project: false, computer: false, agent: false, header: false, pr: true });
-    const many = listShape([task("1", "p1", "local", "codex", true), task("2", "p2", "haswell", "pi"), task("3", "p3", "mac", "claude-code"), task("4", "p4", "local", "codex")], 1180);
+    const many = listShape([task("1", "p1", "local", "codex", true), task("2", "p2", "haswell", "pi", true), task("3", "p3", "mac", "claude-code"), task("4", "p4", "local", "codex")], 1400);
     expect({ ...many, template: "" }).toMatchObject({ project: true, computer: true, agent: true, header: true, pr: true });
     expect(listShape([task("1", "p1", "local", "codex"), task("2", "p2", "haswell", "pi"), task("3", "p3", "mac", "pi")], 1180).header).toBe(false);
     expect(listShape([task("1", "p1", "local", "codex")], 390).line).toBe(false);

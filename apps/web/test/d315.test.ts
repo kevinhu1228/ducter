@@ -55,7 +55,7 @@ describe("On hand with its character back (D315)", () => {
     const where = (id: string) => rowSays(A.S.tasks.get(id)!, { room: "board", project: usualProject(all), computer: o.L.usual }).facts.map((f) => f.words);
     // D1152: the project or the computer, only when it isn't the usual one.
     expect(where("c")).toEqual(["ducter"]);
-    expect(where("a")).toEqual(["hawdb"]); // two of three is more than half: the usual one
+    expect(where("a")).toEqual([]); // two of three is more than half: the usual one
     expect(where("d")).toEqual([]);
     A.S.tasks.clear();
   });

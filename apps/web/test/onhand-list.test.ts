@@ -71,12 +71,14 @@ async function board(n = 40, lang: "zh" | "en" = "zh") {
 }
 
 describe("D662: the list's rows and columns", () => {
-  test("forty tasks, one row each, ordered needs-you > working > waiting > done", async () => {
+  test("forty tasks, one row each, in the marks' own order (D1152)", async () => {
     const { l, tasks } = await board();
     expect(tasks).toHaveLength(40);
     const rows = l.listRows(tasks, {}, "urgency");
-    const rank = { needs_you: 0, stopped: 1, working: 2, waiting: 3, done: 4 };
-    const ranks = rows.map((x) => rank[l.truthState(x)]);
+    const { signOf } = await import("../src/row-says.ts");
+    const order = ["needs", "failed", "stopped", "working", "going", "waiting", "rounds", "new", "done"];
+    const ranks = rows.map((x) => order.indexOf(signOf(x)));
+    expect(new Set(ranks).size).toBeGreaterThan(2);
     expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
     // By last change: the newest first.
     const changed = l.listRows(tasks, {}, "changed");
@@ -99,12 +101,12 @@ describe("D662: the list's rows and columns", () => {
     }
   });
 
-  test("the sentence is where a task on its way stands, else the gist; before it, the task's own words, muted", async () => {
+  test("the sentence is where a task on its way stands; at work with nothing to say, the mark says it alone", async () => {
     const { tasks } = await board();
     const { rowSays } = await import("../src/row-says.ts");
     const says = (id: string) => rowSays(tasks.find((x) => x.id === id)!, { room: "list" });
     expect(says("t1")).toMatchObject({ sentence: "在连接器设置里换掉旧的 CLI 调用。", ink: "" });
-    expect(says("t2")).toMatchObject({ sentence: "在跑 lcov 和 e2e，还剩一项检查。", ink: "muted" });
+    expect(says("t2")).toMatchObject({ mark: "working", sentence: "" });
   });
 
   test("filters: state, project, computer, agent; Find narrows by words", async () => {
@@ -194,7 +196,14 @@ describe("D662: the table's CSS", () => {
     expect(l.listShape(tasks, 390)).toMatchObject({ line: false, header: false });
     // D702: the columns earn their place; one row hides project, computer and agent and the header.
     expect(l.listShape([tasks[0]!], 1180)).toMatchObject({ project: false, computer: false, agent: false, header: false });
-    expect(l.listShape(tasks, 1180)).toMatchObject({ project: true, computer: true, agent: true, header: true });
+    expect(l.listShape(tasks, 1400)).toMatchObject({ project: true, computer: true, agent: true, header: true });
+    // The grids the geometry test below lays out are the ones the board makes at those widths.
+    const shown = l.listShape(tasks, 1060);
+    expect(shown.template.split(/ (?![^(]*\))/)).toHaveLength(4 + [shown.project, shown.computer, shown.agent, shown.pr].filter(Boolean).length);
+    for (const w of [860, 890, 952, 1060, 1400]) {
+      const fixed = [...l.listShape(tasks, w).template.matchAll(/(?:minmax\()?(\d+)px/g)].map((m) => +m[1]!);
+      expect(fixed.reduce((a, b) => a + b, 0) + (fixed.length - 1) * 12 + 32).toBeLessThanOrEqual(w);
+    }
   });
 });
 
@@ -211,12 +220,12 @@ function chrome(): string | undefined {
 
 // The board's room at each window (the sidebar and the gutters taken off), as the demo measured it;
 // under listShape's line a row is the board's two.
-const ROOM: [number, number, string][] = [[390, 358, ""], [1000, 952, "20px minmax(280px, 3fr) minmax(160px, 2fr) 168px 112px 116px"], [1180, 890, "20px minmax(280px, 3fr) minmax(160px, 2fr) 168px 112px 116px"], [1400, 1060, "20px minmax(280px, 3fr) minmax(160px, 2fr) 168px 112px 104px 116px"]];
+const ROOM: [number, number, string][] = [[390, 358, ""], [1000, 952, "20px minmax(280px, 3fr) minmax(160px, 2fr) 112px 156px 116px"], [1180, 890, "20px minmax(280px, 3fr) minmax(160px, 2fr) 156px 116px"], [1400, 1060, "20px minmax(280px, 3fr) minmax(160px, 2fr) 112px 104px 156px 116px"]];
 const LONG = "openclaw-memory-integration-experiments";
 const MARK = `<span class="rmark k-working"><span class="peb"></span></span>`;
 const CHIP = `<span class="ochip sm"><b>#11230</b><span>检查 11/14</span></span>`;
 const line = (i: number, cols: number) =>
-  `<div role="row" class="table-row lrow k-working"><span class="c-state">${MARK}</span><span class="c-title"><span class="t">${TITLES[i % TITLES.length]}</span></span><span class="c-step"><span class="tr-say">在处理 thread API 的分页，还剩两项检查。</span></span><span class="c-pr">${CHIP}</span><span class="c-project">${LONG}</span>${cols > 6 ? `<span class="c-computer">MacBook Pro M3</span>` : ""}<span class="c-age">44 分钟前</span></div>`;
+  `<div role="row" class="table-row lrow k-working"><span class="c-state">${MARK}</span><span class="c-title"><span class="t">${TITLES[i % TITLES.length]}</span></span><span class="c-step"><span class="tr-say">在处理 thread API 的分页，还剩两项检查。</span></span>${cols > 5 ? `<span class="c-project">${LONG}</span>` : ""}${cols > 6 ? `<span class="c-computer">MacBook Pro M3</span>` : ""}<span class="c-pr">${CHIP}</span><span class="c-age">44 分钟前</span></div>`;
 const two = (i: number) =>
   `<div role="row" class="table-row lrow k-working two">${MARK}<span class="tr-tx"><span class="tr-1"><span class="t">${TITLES[i % TITLES.length]}</span><span class="tm">44 分钟前</span></span><span class="tr-2"><span class="tr-say">在处理 thread API 的分页，还剩两项检查。</span><span class="tr-facts">${CHIP}</span></span></span></div>`;
 const table = (w: number, room: number, grid: string) =>

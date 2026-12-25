@@ -23,8 +23,8 @@ import { waitCaption } from "./work.tsx";
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
 /** A row's one state: one glyph for it on every surface. `stopped`: it stopped and the person has
- *  looked; `rounds`: between two rounds; `new`: done, not seen yet, or this round done and still going. */
-export type RowSign = "needs" | "stopped" | "failed" | "working" | "waiting" | "rounds" | "new" | "done";
+ *  looked; `rounds`: between two rounds; `going`: this round is done, the work is open (D1099); `new`: done, not seen yet. */
+export type RowSign = "needs" | "stopped" | "failed" | "working" | "waiting" | "rounds" | "going" | "new" | "done";
 
 /** Where a row is drawn: the board's sheets, the List, the sidebar, a phone's list of tasks. */
 export type RowRoom = "board" | "list" | "sidebar" | "phone";
@@ -39,6 +39,8 @@ export type RowCtx = {
   computer?: string;
   /** The partner the person is with. */
   partner?: string;
+  /** Little room on line 1: a return is its hour alone. */
+  short?: boolean;
 };
 
 /** One fact beside the sentence. */
@@ -92,22 +94,22 @@ export function signOf(x: Task): RowSign {
   if (prTrouble(x) && onTheWay(x)) return "failed"; // D1122: red at a glance, never a calm ring
   if (prRowOf(x)) return "waiting";
   if (a === "blocked") return stoppedWait(x) ? "stopped" : x.card?.rounds ? "rounds" : "waiting";
-  return isNewResult(x.id, a, x.card?.updatedAt) || isGoing(x) ? "new" : "done";
+  return isGoing(x) ? "going" : isNewResult(x.id, a, x.card?.updatedAt) ? "new" : "done";
 }
 
-/** What the mark moves by: how far along a wait is, and whether the work has been still for a while. */
-export function signMoves(x: Task, now = Date.now()): { frac: number; still: boolean } {
+/** Whether the work under way has been still for a while: its pebble rests. */
+export function signStill(x: Task, now = Date.now()): boolean {
   const last = Math.max(lastStepAt(x) || 0, turnStart(x) || 0);
-  return { frac: waitNext(A.S.waiterFor(x.id), now).frac, still: !!last && now - last >= QUIET_STEP_MS };
+  return !!last && now - last >= QUIET_STEP_MS;
 }
 
 /** Decides a task's row. */
 export function rowSays(x: Task, ctx: RowCtx, now = Date.now()): RowSays {
   const mark = signOf(x);
-  const s: RowSays = { mark, title: title(x) || t("task.unknown"), time: rowWhen(x, mark, ctx.room, now), ...rowSentence(x, mark), facts: [], left: [] };
+  const s: RowSays = { mark, title: title(x) || t("task.unknown"), time: rowWhen(x, mark, !!ctx.short, now), ...rowSentence(x, mark, ctx.room), facts: [], left: [] };
   if (s.mark === "done" && !s.ink) s.ink = "muted"; // what you have seen recedes
   if (ctx.room === "sidebar" || ctx.room === "phone") {
-    // The ring already says how long a wait is; the title gets the room.
+    // The mark says it waits; the title gets the room.
     if (mark === "waiting" || mark === "rounds") s.time = "";
     // The sidebar is for finding: a second line only for what asks or why it stopped.
     if (ctx.room === "sidebar" && mark !== "needs" && mark !== "failed") (s.sentence = ""), (s.ink = "");
@@ -121,7 +123,9 @@ export function rowSays(x: Task, ctx: RowCtx, now = Date.now()): RowSays {
     if (s.facts.length >= ROOM_FACTS[ctx.room]) s.left.push(f.words);
     else s.facts.push(f);
   };
-  add(prFact(x));
+  const chip = prFact(x);
+  // Where the sentence is the PR's own state already (who it waits for, what failed), the chip is its number.
+  add(chip?.pr && (ctx.room !== "list" || ctx.short) && prSaidAlready(x, mark) ? { ...chip, words: chip.pr, state: "" } : chip);
   add(countFact(x));
   // The project or the computer, whichever isn't the usual one; never both.
   const k = lensOf(x);
@@ -142,8 +146,26 @@ export function rowSays(x: Task, ctx: RowCtx, now = Date.now()): RowSays {
 /** The row's tooltip: the title, then what the row left out, each on its own line. */
 export const rowTip = (s: RowSays) => [s.title, ...s.left].join("\n");
 
+/** The row's sentence is its PR's own state. */
+function prSaidAlready(x: Task, mark: RowSign): boolean {
+  const phase = mark !== "working" ? (prRowOf(x)?.said ?? waitedPr(x))?.phase : "";
+  return phase === "failing" || phase === "review";
+}
+
+/** A task that waits on its own PR's review: said as any PR in review is, its number in the chip alone. */
+function waitedPr(x: Task): PrSaid | undefined {
+  const p = attention(x) === "blocked" ? prOf(x.card?.prs) : undefined;
+  const w = p?.state === "open" ? A.S.waiterFor(x.id) : undefined;
+  if (!w || !p || !new RegExp(`#${p.pr.split("#")[1]}(?!\\d)`).test(w.reason)) return undefined;
+  const said = prSaid(p);
+  return said.phase === "review" && said.by?.length ? said : undefined;
+}
+
+/** A few names said together: mei and lin; mei、lin 和 bo. */
+const namesAnd = (names: string[]) => (names.length < 2 ? names.join("") : names.slice(0, -1).join(t("onhand.prs.sep")) + t("flow.and") + names.at(-1));
+
 /** What it is on, what it waits for, why it stopped, or what came of it. */
-function rowSentence(x: Task, mark: RowSign): Pick<RowSays, "sentence" | "ink"> {
+function rowSentence(x: Task, mark: RowSign, room: RowRoom): Pick<RowSays, "sentence" | "ink"> {
   const says = (sentence: string, ink: RowSays["ink"] = "") => ({ sentence: sentence.trim(), ink });
   const mend = mendingOf(x);
   if (mend) return says(mendWords(mend));
@@ -152,20 +174,30 @@ function rowSentence(x: Task, mark: RowSign): Pick<RowSays, "sentence" | "ink"> 
   // D661: the raw report is the task's own words: its first line, in the muted ink, never 它说.
   const words = story.tone === "said" ? firstLine(x) : [story.words, story.code].filter(Boolean).join(" ");
   const pr = prRowOf(x);
-  if (a === "needs_you") return says(words === stateLabel(a) ? "" : words, "needs");
+  if (a === "needs_you") {
+    // The title says which task it is: the question alone, never the title said again in front of it.
+    const d = A.S.pendingDecision(x.id);
+    const q = x.card?.truth?.needs === "stopped" || d?.copyKey ? "" : (d?.question ?? reportOf(x)?.questions?.[0]?.text);
+    return says(q || (words === stateLabel(a) ? "" : words), "needs");
+  }
   if (mark === "needs" && pr) return says(prFacts({ phase: pr.said.phase, by: pr.said.by } as PrSaid)[0] ?? prWords(x, pr.said), "needs");
   if (mark === "needs" || mark === "stopped" || a === "failed") {
     // D661 turn 2: its own fact when core has one; else what to do about it, never the log.
     const truth = x.card?.truth;
-    const why = truth?.needs === "stopped" && truth.waitsFor?.trim() ? words : stuckClause(stuckOf(x));
+    const fix = stuckOf(x);
+    // A failure is only why: the mark says it didn't work out.
+    const why = truth?.needs === "stopped" && truth.waitsFor?.trim() ? words : fix.kind === "failed" ? firstSentence(sayable(reportOf(x)?.summary ?? "", A.readerLang(x))) : stuckClause(fix);
     return says(why, a === "failed" ? "failed" : mark === "stopped" ? "" : "needs");
   }
   if (prTrouble(x)) {
     if (a === "working" || a === "queued") return says(words); // it is on it; the chip says what is wrong
     const said = prSaid(prOf(x.card?.prs)!);
-    return says(said.phase === "failing" && said.failed?.length ? t("onhand.prs.failing.of", said.failed.join(t("onhand.prs.sep"))) : prTrouble(x), "failed");
+    return says(room !== "sidebar" && said.phase === "failing" && said.failed?.length ? t("onhand.prs.failing.of", said.failed.join(t("onhand.prs.sep"))) : prTrouble(x), "failed");
   }
-  if (pr) return says(pr.said.phase === "review" && pr.said.by?.length ? t("onhand.prs.review.by", pr.said.by.join(t("onhand.prs.sep"))) : prWords(x, pr.said));
+  if (pr?.said.phase === "draft" && words) return says(words, story.tone === "said" ? "muted" : ""); // the chip says it is a draft
+  const asked = waitedPr(x);
+  if (asked) return says(t("onhand.prs.review.by", namesAnd(asked.by!)));
+  if (pr) return says(pr.said.phase === "review" && pr.said.by?.length ? t("onhand.prs.review.by", namesAnd(pr.said.by)) : prWords(x, pr.said));
   if (a === "working" || a === "queued" || a === "blocked") {
     // D988: a piece an Auto runs says the run's newest words, or that its computer doesn't answer.
     const run = (A.S.onHand?.keeps ?? []).flatMap((k) => (k.run === "perItem" ? (k.items ?? []) : [])).find((i) => i.taskId === x.id)?.run;
@@ -186,7 +218,7 @@ const firstLine = (x: Task) => sayable((x.card?.lastReport?.summary ?? reportOf(
 
 /** A row's one time: how long this turn has run, when a wait is back, when it finished today, else
  *  how long ago it last changed. The same words on every surface. */
-function rowWhen(x: Task, mark: RowSign, room: RowRoom, now: number): string {
+function rowWhen(x: Task, mark: RowSign, short: boolean, now: number): string {
   const c = x.card;
   if (x.acting) {
     const p = placeOf(x);
@@ -195,15 +227,16 @@ function rowWhen(x: Task, mark: RowSign, room: RowRoom, now: number): string {
   if (c?.rounds && (mark === "working" || mark === "rounds")) return roundsBeat(x, c.rounds, mark === "working", now);
   if (mark === "working") return timeOf(x, now) === t("time.now") ? t("onhand.card.started") : timeOf(x, now);
   if (!c?.updatedAt) return "";
-  if (mark === "waiting" && attention(x) === "blocked" && !quietWait(x, now)) {
+  if (mark === "waiting") {
+    if (attention(x) !== "blocked" || quietWait(x, now)) return "";
     const w = A.S.waiterFor(x.id);
     const next = waitNext(w, now).text;
     const at = w?.check || w?.event ? w.nextLookAt : w?.at;
-    // The List's time stands in its own column, and another day says itself: the hour alone, no "back at".
-    if (next && at && !w?.limit && (room === "list" || day(A.L, at, now) !== day(A.L, new Date(now).toISOString(), now))) return soon(at, now);
-    if (next) return next;
+    // Another day says itself (tomorrow 7:31), and a narrow List has no room for "back at".
+    if (next && at && !w?.limit && (short || day(A.L, at, now) !== day(A.L, new Date(now).toISOString(), now))) return soon(at, now);
+    return next; // when it last changed is not when it is back
   }
-  if ((mark === "new" || mark === "done") && day(A.L, c.updatedAt, now) === day(A.L, new Date(now).toISOString(), now)) return soon(c.updatedAt, now);
+  if ((mark === "going" || mark === "new" || mark === "done") && day(A.L, c.updatedAt, now) === day(A.L, new Date(now).toISOString(), now)) return soon(c.updatedAt, now);
   return ago(A.L, c.updatedAt, now);
 }
 

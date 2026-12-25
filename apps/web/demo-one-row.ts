@@ -53,7 +53,7 @@ function pr(id: string, project: string, p: Pr) {
   const ref = `orchard/${project}#${p.n}`;
   const stamp = new Date(clock.now()).toISOString();
   log.append({ stream: `task:${id}`, origin: "task", kind: "checkpoint", body: { taskId: id, text: `${ref} open`, owns: [ref] } });
-  log.append({ stream: `task:${id}`, origin: "system", kind: "owned_news", body: { taskId: id, pr: ref, news: [], seen: { since: stamp, state: p.state ?? "open", standing: { at: stamp, title: ref, head: "352a5bf1", ...(p.draft ? { draft: true } : {}), ...(p.waitsOn ? { waitsOn: p.waitsOn } : {}), ...(p.approvedBy ? { approvedBy: p.approvedBy } : {}), checks: { total: p.total ?? 14, passed: p.passed ?? 14, failed: p.failed ?? [], pending: p.pending ?? [] } } } } as never });
+  log.append({ stream: `task:${id}`, origin: "system", kind: "owned_news", body: { taskId: id, pr: ref, news: [], seen: { since: stamp, state: p.state ?? "open", standing: { at: stamp, title: ref, head: "352a5bf1", ...(p.draft ? { draft: true } : {}), ...(p.waitsOn ? { awaiting: p.waitsOn } : {}), ...(p.approvedBy ? { approvedBy: p.approvedBy } : {}), checks: { total: p.total ?? 14, passed: p.passed ?? 14, failed: p.failed ?? [], pending: p.pending ?? [] } } } } as never });
 }
 /** It waits on a check that never comes true; its next look is `next` from now. */
 async function wait(id: string, reason: string, next: number, every = 30 * MIN) {
@@ -172,6 +172,11 @@ if (!few) {
     else await wait(id, i === 1 ? w("#2205 的检查跑完", "#2205's checks finish") : w(`${p.waitsOn![0]} 评审 #${num}`, `${p.waitsOn![0]} reviews #${num}`), (i + 2) * 4 * MIN);
   }
 }
+// ---- a round done, the work still going (D1099) ----
+if (!few) {
+  await done("g1", w("给导出记录建索引，慢查询从 2.1 秒降到 0.3 秒以内", "Index the export log so the slow query drops from 2.1 s to under 0.3 s"), "orchard", 100 * MIN, w("索引上线了，慢查询现在 0.18 秒。", "The index is live; the slow query takes 0.18 s now."), { n: 2209 });
+  await done("g2", w("十二月分享的讲稿", "The December talk"), "", 80 * MIN, w("第三部分重写了，全文读一遍 20 分钟。", "The third part is rewritten; a full read is 20 minutes."));
+}
 if (asks) {
   await open("n1", w("把演示数据换成新的一批", "Replace the demo data with a new set"), "orchard", "demo-data", 90 * MIN);
   await at(12 * MIN);
@@ -197,6 +202,7 @@ mid.keeps?.sync();
 const auto = mid.keeps?.all().find((k) => k.from.kind === "routine" && k.from.routineId === "rt_0")?.keepId;
 await Bun.sleep(150);
 await mid.stop();
+if (!few) writeFileSync(join(dataDir, "going.json"), JSON.stringify({ version: 1, tasks: Object.fromEntries(["g1", "g2"].map((id) => [id, { rounds: 3, at: now, set: true }])) }));
 if (!few) writeFileSync(join(dataDir, "sidebar.json"), JSON.stringify({ pins: [{ kind: "task", id: "w2" }, { kind: "task", id: "d4" }, ...(auto ? [{ kind: "keep", id: auto }] : [])], order: {}, folded: [], todos: [{ id: "td1", text: w("周五前把价格页的文案定下来", "Settle the pricing page's words before Friday"), at: iso(-HOUR) }] }));
 
 const core = startCore({ dataDir, persona, push: false, ooSource: noOo, hostname: process.env.DUCTER_HOST || "127.0.0.1", work: work as never });
