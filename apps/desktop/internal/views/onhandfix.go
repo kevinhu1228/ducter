@@ -134,6 +134,9 @@ func (a *App) stuckFix(task *store.Task) stuckFix {
 	report := ""
 	if r := task.Report(); r != nil {
 		report = r.Summary
+		if failed {
+			report = failedReport(task)
+		}
 	}
 	if !failed && (phoneTask(task) || phoneStopped.MatchString(report)) {
 		return stuckFix{kind: "phone", sentence: a.L.T("onhand.brief.stopped.phone", name), line: a.L.T("onhand.stuck.phone"), buttons: []fixButton{

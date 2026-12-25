@@ -192,8 +192,8 @@ func shotTo(t *testing.T, tt *ui.Tester, name string) {
 	}
 }
 
-// On hand's ask, at one glance: the short title, one question, the default
-// as a ring and one caption, a short Go; no status paragraph, no meta line,
+// On hand's ask, at one glance: the short title, one question, one
+// button; no status paragraph, no meta line,
 // no strip repeating it.
 func TestOnHandAskAtOneGlance(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
@@ -208,9 +208,9 @@ func TestOnHandAskAtOneGlance(t *testing.T) {
 				t.Errorf("%s: %q shows on the ask's card: %q", lang, not, all)
 			}
 		}
-		goWord := map[i18n.Lang]string{i18n.ZH: "好", i18n.EN: "Go"}[lang]
-		if count(f.tt, goWord) != 1 {
-			t.Errorf("%s: the Go button isn't the short %q: %q", lang, goWord, all)
+		// Its Go is a whole sentence, which no button holds: the row opens the task (D1154).
+		if open := f.app.L.T("needs.keep.open"); count(f.tt, open) != 1 {
+			t.Errorf("%s: the row has no single %q: %q", lang, open, all)
 		}
 		shotTo(t, f.tt, "onhand-ask-desktop-"+string(lang))
 	}

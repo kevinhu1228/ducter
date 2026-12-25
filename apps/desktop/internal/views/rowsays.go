@@ -318,6 +318,9 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 		tone = "muted" // D661: the raw report behind 它说 is context, not the row's voice
 	}
 	att := task.Attention()
+	if story.mark != "" {
+		words, tone = a.ownWords(task), "" // a tool's step says nothing here: the task's own words, or none
+	}
 	pr, said, stands := prRow(task)
 	switch {
 	case att == protocol.NeedsYou:
@@ -343,7 +346,7 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 			f := a.stuckFix(task)
 			words = f.clause()
 			if f.kind == "failed" { // the mark says it didn't work out; the words are only why
-				words = firstSentence(task.Report().Summary, 60)
+				words = firstSentence(failedReport(task), 60)
 			}
 		}
 		return words, tone
@@ -384,6 +387,27 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 		return a.waitCardWords(task, words), tone // D467: never the title again
 	}
 	return words, tone
+}
+
+// ownWords is the latest thing a task at work said this turn, in its own words; "" while it has only
+// run tools ("Ran a command" is no news of it: its mark says it works).
+func (a *App) ownWords(task *store.Task) string {
+	ss := a.saidOf(task, turnStart(task))
+	for i := len(ss) - 1; i >= 0; i-- {
+		if ss[i].k == "voice" {
+			return ss[i].words
+		}
+	}
+	return ""
+}
+
+// failedReport is why a failed task says it failed; "" when its last report was of something else (it
+// said "done", or how far it was, and then broke): that is never the reason, nor what came of it.
+func failedReport(task *store.Task) string {
+	if r := task.Report(); r != nil && r.State != "done" && r.State != "progress" {
+		return r.Summary
+	}
+	return ""
 }
 
 // rowWhen is a row's one time: how long this turn has run, when a wait is back, else when it last

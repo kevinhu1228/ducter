@@ -664,7 +664,7 @@ func (a *App) livingQuiet(c *ui.Context, e *store.Entry, away bool) {
 	}
 	defaults := 0
 	for _, w := range waiting {
-		if w.d.Reversible {
+		if a.answersInRow(w.d) {
 			defaults++
 		}
 	}

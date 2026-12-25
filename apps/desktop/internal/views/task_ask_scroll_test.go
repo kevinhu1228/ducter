@@ -193,8 +193,7 @@ func TestTaskDetailLongAskCardScrolls(t *testing.T) {
 			app, sent, w := longTaskAskApp(t, tc.lang)
 			app.OpenTask("t_long_ask")
 			if tc.columnsOn {
-				app.OpenBeside("t_other")
-				app.FocusColumn("t_long_ask")
+				standBeside(app, "t_long_ask", "t_long_ask", "t_other")
 			}
 			tt := ui.NewTesterWith(app.View, tc.winW, tc.winH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 			tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})

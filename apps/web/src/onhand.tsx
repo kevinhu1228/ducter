@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { KeepPageView, K, openKeep } from "./keep.tsx";
 import { still } from "./nav.ts";
 import { wideNow } from "./fold.ts";
-import { bgRunning, callEnded, cutAtWord, helperGlance, looseMatch, type Bodies, type HelperWork, type LogEvent, type PartnerAsk, type Place, type ProjectChange, type TruthAttr, type TruthItem } from "@ducter/protocol";
+import { autosOnDuty, bgRunning, callEnded, cutAtWord, helperGlance, looseMatch, type Bodies, type HelperWork, type LogEvent, type PartnerAsk, type Place, type ProjectChange, type TruthAttr, type TruthItem } from "@ducter/protocol";
 import { blocksOf, type Block } from "@ducter/protocol/src/transcript.ts";
 import { sayable, proofLabel } from "@ducter/protocol/src/say.ts";
 import { A } from "./app.ts";
@@ -2533,21 +2533,25 @@ function SourceSummary({ pile, kind, review }: { pile: PileView; kind: string; r
   );
 }
 
-/** D285: what keeps going on its own: routines that are on or paused, and tasks resting on their own wait. */
+/** D1153: how many Autos are on duty (a task following one thing is that task, never one). A home from
+ *  before Autos sends none: what keeps going on its own (D285), as it always counted. */
 export function ongoingCount(): number {
   const o = A.S.onHand;
+  if (!A.S.beforeAutos) return autosOnDuty(o?.keeps);
   const routines = (o?.routines ?? []).filter((r) => r.state !== "ended" && r.state !== "dismissed").length;
   // D498: a task in rounds counts while a round runs too (its wait is re-armed only after it).
   const tasks = new Set([...(o?.waiters ?? []).filter((w) => w.taskId && !w.routineId && w.state === "armed").map((w) => w.taskId), ...(o?.tasks ?? []).filter((c) => c.rounds).map((c) => c.taskId)]).size;
   return routines + tasks;
 }
 
+/** The way to the Auto page: its name with how many are on duty; with none, its name alone. */
+export const autosLink = (): string => (ongoingCount() > 0 ? t("og.link", ongoingCount()) : t("keep.section"));
+
 /** D702: the places at the foot of All tasks where no sidebar holds them; Auto is one with none too (D1154). */
 function PastLinks() {
-  const n = ongoingCount();
   return (
     <div class="past-links">
-      <PastLink words={n > 0 ? t("og.link", n) : t("keep.section")} tab="ongoing" />
+      <PastLink words={autosLink()} tab="ongoing" />
       <PastLink words={t("past.link")} />
       {/* D300: 替你做过的 / Done for you: what went out in the person's name. */}
       <button class="past-link" onClick={() => openDid()}>

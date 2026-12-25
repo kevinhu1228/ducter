@@ -57,7 +57,7 @@ func TestGoingOutlineShots(t *testing.T) {
 	}
 	for _, dark := range []bool{false, true} {
 		app, tt, _ := listApp(t, i18n.ZH, false)
-		app.Local.SetBoardList(true)
+		app.Local.SetBoardCompact(true)
 		tt.SetSize(1400, 1500)
 		tt.SetScale(2)
 		tt.SetDark(dark)
@@ -93,7 +93,7 @@ func TestGoingScreensShots(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		for _, w := range []int{1000, 1400} {
 			for _, dark := range []bool{false, true} {
-				for _, screen := range []string{"overview", "list", "focus", "find", "findlist", "menu"} {
+				for _, screen := range []string{"overview", "list", "byproject", "find", "findlist", "menu"} {
 					app, tt, sent := goingApp(t, lang)
 					tt.SetSize(w, 1000)
 					app.winW = float32(w)
@@ -101,9 +101,9 @@ func TestGoingScreensShots(t *testing.T) {
 					tt.SetDark(dark)
 					switch screen {
 					case "list", "findlist":
-						app.Local.SetBoardList(true)
-					case "focus":
-						app.setLook(lookFocus)
+						app.Local.SetBoardCompact(true)
+					case "byproject":
+						app.Local.SetBoardByProject(true)
 					case "menu":
 						app.OpenTask("g1")
 					case "overview":

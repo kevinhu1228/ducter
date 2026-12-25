@@ -36,7 +36,7 @@ func TestD535KeepPageNavigation(t *testing.T) {
 			if !hasText(tt, title) {
 				t.Fatalf("%s %d: the breadcrumb doesn't name the Keep: %q", lang, w, tt.Texts())
 			}
-			// Once, as the places' mark: D1121, the crumb's place holds the ways of looking.
+			// Once, as the places' mark: D1154, the crumb is 全部任务.
 			// (Counted as whole texts: the sidebar's own name, 任务栏, stands beside the page too, D1026.)
 			n := 0
 			for _, s := range tt.Texts() {
@@ -44,8 +44,8 @@ func TestD535KeepPageNavigation(t *testing.T) {
 					n++
 				}
 			}
-			if _, ok := tt.AccessByRole(ui.RoleRadio, app.L.T("onhand.overview")); !ok || n != 1 {
-				t.Fatalf("%s %d: 手头的事 said %d times on a Keep's page (the place, no back link), or the ways of looking are gone: %q", lang, w, n, tt.Texts())
+			if _, ok := tt.AccessByRole(ui.RoleButton, app.L.T("onhand.all")); !ok || n != 1 {
+				t.Fatalf("%s %d: 任务 said %d times on a Keep's page (the place, no back link), or 全部任务 is gone: %q", lang, w, n, tt.Texts())
 			}
 			// Leaving On hand closes the page: next time On hand opens on its overview.
 			if err := tt.Click(conv); err != nil {
@@ -60,15 +60,14 @@ func TestD535KeepPageNavigation(t *testing.T) {
 			if app.oh.keep.open != "" || !hasText(tt, app.L.T("lane.needs_you")) {
 				t.Fatalf("%s %d: On hand didn't open on its overview: %q", lang, w, tt.Texts())
 			}
-			// 概览 in the bar goes up from the page to the overview, in place (D1121).
+			// 全部任务 in the bar goes up from the page, in place (D535, D1154).
 			app.openKeep("kp_review")
 			tt.Frame()
-			if err := tt.Click(app.L.T("onhand.overview")); err != nil {
-				t.Fatal(err)
-			}
+			up, _ := tt.AccessByRole(ui.RoleButton, app.L.T("onhand.all"))
+			tt.ClickAt(up.Bounds.X+up.Bounds.W/2, up.Bounds.Y+up.Bounds.H/2)
 			tt.Frame()
 			if app.Route != RouteOnHand || app.oh.keep.open != "" {
-				t.Fatalf("%s %d: 概览 didn't go up to the overview: route %v, open %q", lang, w, app.Route, app.oh.keep.open)
+				t.Fatalf("%s %d: 全部任务 didn't go up: route %v, open %q", lang, w, app.Route, app.oh.keep.open)
 			}
 			// Esc: the page, then On hand, then the conversation.
 			app.openKeep("kp_review")

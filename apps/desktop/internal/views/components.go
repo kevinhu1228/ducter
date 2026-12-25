@@ -2265,44 +2265,14 @@ func (a *App) chipButtonClose(c *ui.Context, key, label, about string, on, close
 	return false
 }
 
-// titleButton is a column's title as the way to focus it (D685, D677 (2)): one line of the
-// display ink, cut where the column ends, the whole title in its tooltip and spoken name.
-func (a *App) titleButton(c *ui.Context, key, text, about string) bool {
-	t := a.T
-	b := ui.Box(c.Key("title:" + key)).Grow(1).Basis(0).MinWidth(0).Role(ui.RoleButton).
-		Label(about).Tooltip(about).Focusable().Cursor(ui.CursorPointer)
-	b.Children(func() {
-		uiText(c, text).FontSize(t.SM).FontWeight(800).TextColor(t.Ink).SingleLine().MinWidth(0)
-	})
-	return b.Clicked()
-}
-
-// columnTab is one folded column, opened as a tab at this width (D685, D677 (2)): a small
-// pill in the muted ink, the focused one on the surface and its knob.
-func (a *App) columnTab(c *ui.Context, key, label, about string, on bool) bool {
-	t := a.T
-	b := ui.Box(c.Key("coltab:"+key)).Padding(4, t.S2).Radius(t.RadiusSM).Shrink(0).
-		Role(ui.RoleTab).Label(label).Tooltip(about).Focusable().Cursor(ui.CursorPointer)
-	if on {
-		b.AccessSelected(true)
-		b.Background(t.Surface).Shadow(0, 2, 0, 0, t.Line)
-	} else {
-		b.Background(t.SurfaceSunken)
-	}
-	b.Children(func() {
-		// D715 (tapnow): one line, clipped by construction.
-		uiText(c, label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().Shrink(1).MinWidth(0).MaxWidth(tagMaxW)
-	})
-	return b.Clicked() && !on
-}
-
-// workTabProps is one tab over a column in 专注 / Focus (D1092).
+// workTabProps is one tab over a column of a layout (D1092).
 type workTabProps struct {
 	key, label, about string
-	on                bool // in front of its column: raised on the knob, with its ⋯
-	needs             bool // it asks: the needs-you ink
-	held              bool // carried by the pointer
-	before, after     bool // the carried tab lands at this edge
+	place             string // the repository, where the layout holds more than one
+	on                bool   // in front of its column: raised on the knob, with its ⋯
+	needs             bool   // it asks: the needs-you ink
+	held              bool   // carried by the pointer
+	before, after     bool   // the carried tab lands at this edge
 	mark              func()
 	menu              func(m *ui.Menu)
 }
@@ -2311,8 +2281,8 @@ type workTabProps struct {
 // knob, the rest lie flat and shorten before their row scrolls.
 func (a *App) workTab(c *ui.Context, p workTabProps) ui.Element {
 	t := a.T
-	b := ui.Row(c.Key("worktab:"+p.key)).Height(36).MinWidth(focusTabMin).MaxWidth(focusTabMax).Gap(t.S2).Padding(0, t.S3, 0, t.S2+2).Radius(t.RadiusMD).
-		AlignItems(ui.Center).Role(ui.RoleTab).Label(p.label).Tooltip(p.about).Focusable().Cursor(ui.CursorPointer)
+	b := ui.Row(c.Key("worktab:"+p.key)).Height(36).MinWidth(deskTabMin).MaxWidth(deskTabMax).Gap(t.S2).Padding(0, t.S3, 0, t.S2+2).Radius(t.RadiusMD).
+		AlignItems(ui.Center).Role(ui.RoleTab).Label(spoken(a.L, p.label, p.place)).Tooltip(p.about).Focusable().Cursor(ui.CursorPointer)
 	ink := t.InkMuted
 	if p.needs {
 		ink = t.NeedsYou.Ink
@@ -2337,6 +2307,9 @@ func (a *App) workTab(c *ui.Context, p workTabProps) ui.Element {
 	b.Children(func() {
 		ui.Box(c.Key("mk")).Size(18, 18).Shrink(0).Children(p.mark)
 		uiText(c.Key("t"), p.label).FontSize(t.SM).FontWeight(600).TextColor(ink).SingleLine().Shrink(1).MinWidth(0)
+		if p.place != "" {
+			uiText(c.Key("pl"), p.place).FontSize(t.XS).TextColor(t.InkMuted).SingleLine().Shrink(0).MaxWidth(88)
+		}
 		if p.on {
 			a.menuMark(c, "worktab:"+p.key, a.tp("sidebar.more.of", p.label), 28, p.menu)
 		}

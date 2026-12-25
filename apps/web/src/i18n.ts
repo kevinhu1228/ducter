@@ -560,6 +560,7 @@ const zh: Record<string, string> = {
   "wait.look": "现在就去看一次",
   // D279: a wait that comes back on its own says when; its ring, its looks, the moment it comes true.
   "watch.back": "%s 回来",
+  "watch.back.day": "%s 回来",
   "watch.back.when": "有动静就回来",
   "watch.timer": "到点就接着做",
   "watch.left.min": "%d 分",
@@ -1865,6 +1866,7 @@ const en: Record<string, string> = {
   "wait.look": "Check now",
   // D279: a wait that comes back on its own says when; its ring, its looks, the moment it comes true.
   "watch.back": "Back at %s",
+  "watch.back.day": "Back %s",
   "watch.back.when": "Back when it happens",
   "watch.timer": "Carries on when it's time",
   "watch.left.min": "%d min",

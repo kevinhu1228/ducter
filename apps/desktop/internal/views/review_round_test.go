@@ -145,6 +145,7 @@ func TestReviewRoundShots(t *testing.T) {
 		// Its round card unanswered: it waits on the person, under 等你.
 		items[1].State = "needs_you"
 		items[1].Reviews = &protocol.ReviewStanding{Waiting: 8, Again: 3, Same: 5, Drafted: 3, At: ogAt(-time.Minute)}
+		homeBeforeAutos(app)
 		app.OpenOngoing()
 		app.Receive(ongoingFrame(items))
 		shot("ongoing", 1280, 820)

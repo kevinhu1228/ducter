@@ -40,8 +40,8 @@ func sbSettle(tt *ui.Tester) {
 	}
 }
 
-// D966: the parts are the person's: 置顶, 最近, their group, the project, Auto;
-// an Auto's rounds are no rows. D1122: what is on its way stands first and nowhere else.
+// D966: the parts are the person's: 置顶, 最近, their group, the project;
+// an Auto's rounds are no rows. D1154: what the person pinned stands first, then what is on its way (D1122).
 func TestSidebarParts(t *testing.T) {
 	app, tt := authorSidebar(t, 1400, false)
 	sbSettle(tt)
@@ -54,10 +54,10 @@ func TestSidebarParts(t *testing.T) {
 			where[r.ref.ID] = p.key
 		}
 	}
-	if got := strings.Join(keys, ","); got != "inprogress,pinned,recent,group:g1,project:github.com/nowledge-co/mem,auto" {
+	if got := strings.Join(keys, ","); got != "pinned,inprogress,recent,group:g1,project:github.com/nowledge-co/mem" {
 		t.Fatalf("parts %s", got)
 	}
-	for id, want := range map[string]string{"s1": "pinned", "k5": "pinned", "s2": "group:g1", "s3": "group:g1", "td1": "recent", "m1": "inprogress", "m4": "project:github.com/nowledge-co/mem", "k1": "auto"} {
+	for id, want := range map[string]string{"s1": "pinned", "k5": "pinned", "s2": "group:g1", "s3": "group:g1", "td1": "recent", "m1": "inprogress", "m4": "project:github.com/nowledge-co/mem"} {
 		if where[id] != want {
 			t.Errorf("%s stands in %q, want %q", id, where[id], want)
 		}
@@ -78,7 +78,7 @@ func TestSidebarParts(t *testing.T) {
 	}
 	// ⌘⇧] walks the sidebar's order.
 	o := app.railOrder()
-	if len(o) == 0 || o[0] != "m1" {
+	if len(o) == 0 || o[0] != "s1" || o[1] != "m1" {
 		t.Fatalf("walk order %v", o)
 	}
 }
@@ -101,14 +101,10 @@ func TestSidebarAutoRows(t *testing.T) {
 			}
 		}
 	}
-	oh := *app.S.OnHand
-	oh.Keeps = append([]protocol.KeepSheet(nil), oh.Keeps...)
-	oh.Keeps[1].Asks = 2
-	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
-	app.Route = RouteOnHand
-	sbSettle(tt)
-	if !hasText(tt, "2 个待你处理") {
-		t.Fatalf("an asking Auto says so: %q", tt.Texts())
+	ask := app.S.OnHand.Keeps[1]
+	ask.Asks = 2
+	if _, _, second, _ := app.sbRowWords(sbItem{keep: &ask}); second != "2 个待你处理" {
+		t.Fatalf("an asking Auto says so: %q", second)
 	}
 }
 

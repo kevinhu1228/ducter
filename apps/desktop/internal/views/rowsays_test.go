@@ -135,7 +135,7 @@ func TestRowBudget(t *testing.T) {
 // rest under it, newest first. The filters still count every task.
 func TestListRoundsAreOneRow(t *testing.T) {
 	app := oneRowApp(t, i18n.EN, oneRowCalm)
-	app.setLook(lookList)
+	app.setCompact(true)
 	tt := oneRowTester(app, 1400, 1300)
 	shown := func() (n int) {
 		for _, id := range app.oh.order {

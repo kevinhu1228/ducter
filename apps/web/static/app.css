@@ -30759,3 +30759,62 @@ button.tr-main { width: 100%; border: 0; background: none; font: inherit; text-a
   .task-row .tm,
   .task-row > :is(.tacts, .fin-acts, .tr-acts.hov) { transition: none; }
 }
+
+/* ---------- D1153: the Auto page: who is on duty (auto-roster.tsx) ---------- */
+.ar-page { width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 0 var(--s7); display: flex; flex-direction: column; }
+.board-col.keep:has(> .ar-page) { flex-basis: 760px; max-width: 760px; margin: 0 auto; }
+.ar-top { display: flex; align-items: center; gap: var(--s3); min-height: 56px; margin-bottom: var(--s4); }
+.ar-top h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-family: var(--head); font-size: var(--t20); font-weight: 800; line-height: 1.35; color: var(--ink); text-wrap: pretty; }
+.ar-top .btn { flex: none; }
+.ar-sheet { border-radius: var(--r-md); background: var(--surface); box-shadow: 0 2px 0 var(--line), var(--drop); overflow: hidden; }
+.ar-row { position: relative; }
+.ar-main { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s3); align-items: start; width: 100%; padding: 14px var(--s4); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ar-row:hover > .ar-main, .ar-row.open > .ar-main { background: var(--surface-raised); }
+.ar-main:focus-visible, .ar-eg:focus-visible { outline: 2px solid var(--ink-soft); outline-offset: -3px; border-radius: var(--r-md); }
+/* A hairline between rows, from the words' own left edge. */
+.ar-row + .ar-row::before, .ar-eg + .ar-eg::before { content: ""; position: absolute; z-index: 1; top: 0; right: var(--s4); left: 52px; height: 1px; background: var(--line-soft); pointer-events: none; }
+.ar-mark { display: grid; place-items: center; width: 24px; height: 24px; }
+.ar-mark svg circle { stroke: none; }
+.ar-mark.needs svg circle { fill: var(--needs-dot); }
+.ar-mark.bad svg circle { fill: var(--failed-dot); }
+.ar-mark svg path { stroke-linecap: round; }
+.ar-mark:is(.needs, .bad) svg path { fill: none; stroke: var(--surface); stroke-width: 2.2; }
+.ar-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ar-1 { display: flex; align-items: baseline; gap: var(--s3); min-height: 24px; line-height: 1.6; font-size: var(--md); }
+.ar-1 .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--md); font-weight: 600; color: var(--ink); }
+.ar-1 .tm { flex: none; font-size: var(--sm); color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ar-2 { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; font-size: var(--sm); line-height: 1.5; color: var(--ink-soft); }
+/* The sentence may take two lines; under a fact, one. */
+.ar-2 .say { flex: 1 1 auto; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ar-3 + .ar-2 .say { -webkit-line-clamp: 1; }
+.ar-2 .came { flex: none; color: var(--ink-muted); white-space: nowrap; }
+.ar-3 { font-size: var(--sm); line-height: 1.5; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ar-3.needs { color: var(--needs-ink); }
+.ar-3.bad { color: var(--failed-ink); }
+.ar-row.m-paused .t { color: var(--ink-soft); }
+/* ⋯ takes the time's place while the pointer is on the row. */
+.ar-more { position: absolute; top: 14px; right: 10px; opacity: 0; pointer-events: none; }
+@media (hover: hover) {
+  .ar-row:hover .ar-more, .ar-row:focus-within:has(:focus-visible) .ar-more { opacity: 1; pointer-events: auto; }
+  .ar-row:hover .ar-1 .tm, .ar-row:focus-within:has(:focus-visible) .ar-1 .tm { visibility: hidden; }
+}
+.ar-row.open .ar-more { opacity: 1; pointer-events: auto; }
+.ar-row.open .ar-1 .tm { visibility: hidden; }
+.ar-paused { margin-top: var(--s4); }
+.ar-paused .fold-line { min-height: 36px; margin-bottom: 4px; padding: 0 var(--s4); }
+.ar-egs { margin-top: var(--s2); }
+.ar-egs h2 { margin: 0 0 var(--s2); padding: 0 var(--s4); font-size: var(--sm); font-weight: 700; color: var(--ink-muted); }
+.ar-eg { position: relative; display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 56px; padding: 14px var(--s4); border: 0; background: transparent; color: var(--ink); font: inherit; font-size: var(--md); line-height: 1.5; text-align: left; cursor: pointer; }
+.ar-eg + .ar-eg::before { left: var(--s4); }
+.ar-eg:hover { background: var(--surface-raised); }
+.ar-eg span { flex: 1 1 auto; min-width: 0; }
+.ar-eg .chev-g { flex: none; color: var(--ink-muted); }
+.ar-page.r-phone .ar-top h1 { font-size: var(--lg); }
+.ar-page.none .ar-top { gap: var(--s4); }
+/* On a phone the first words stand under the face, the whole width. */
+.ar-page.none.r-phone .ar-top { flex-wrap: wrap; justify-content: space-between; }
+.ar-page.none.r-phone .ar-top h1 { order: 3; flex-basis: 100%; font-size: var(--t20); }
+/* A task that follows one thing: one quiet line under its head. */
+.ar-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); min-height: 40px; font-size: var(--sm); color: var(--ink-soft); }
+.ar-follow .bad { color: var(--failed-ink); font-weight: 600; }
+.ar-follow .acts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }

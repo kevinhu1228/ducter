@@ -18,6 +18,7 @@ import { clock, colTime, harnessName, receiptWords, spoken, splitFacts, when } f
 import { prFacts, prPhaseWords } from "./onhand-pr.tsx";
 import { holderFacts, latestOf, onTheWay, soon } from "./onhand.tsx";
 import { healthLine, interval, rhythm } from "./past.tsx";
+import { AutoRosterView } from "./auto-roster.tsx";
 import { DecisionCard } from "./views.tsx";
 import { GConfirm } from "./set-grid.tsx";
 import { handoffGroups } from "./handoff.ts";
@@ -35,6 +36,8 @@ const RAIL_COLS = 38;
 /** The Keep whose page is open (absent: On hand's list), the pages read, and the page's own state (talk: the words being typed, the clientId in flight, the Keep last told). */
 export const K = {
   open: "",
+  /** D1153: this Keep was opened from the Auto page, so going up returns there. */
+  fromAutos: false,
   pages: new Map<string, KeepPage>(),
   pause: false,
   stop: false,
@@ -71,12 +74,25 @@ export const K = {
 const freshEdit = () => ({ field: "" as KeepField | "", draft: {} as Record<string, string>, busy: false, error: "" });
 const freshWords = () => ({ open: false, draft: "", phase: "" as const, proposal: undefined });
 
+/** D1153: the Auto page itself stands where a Keep's page does, under this id. */
+export const AUTOS = "autos";
+
+/** D1153: opens the Auto page: who is on duty. */
+export const openAutos = () => {
+  A.sheet = null;
+  openKeep(AUTOS);
+};
+
+/** A Keep's sheet, an Auto's or a task's that follows one thing. */
+export const keepSheet = (id: string | undefined): KeepSheet | undefined => (id ? ((A.S.onHand?.keeps ?? []).find((k) => k.id === id) ?? A.S.follows.find((k) => k.id === id)) : undefined);
+
 /** Whether the route stands at the whole screen now (a Keep's page and its tasks keep it, D542). */
 const fullNow = () => A.route.name !== "conv" && !!A.route.full;
 
 /** Opens a Keep's page in the board's place, and asks the home for it. D542: from a task at the
  *  whole screen (its rail) it stays at the whole screen. */
 export function openKeep(id: string, field?: KeepField) {
+  K.fromAutos = id !== AUTOS && (K.open === AUTOS || (K.open !== "" && K.fromAutos));
   K.open = id;
   K.retries = 0;
   clearTimeout(K.retry);
@@ -108,8 +124,18 @@ export function keepOfTask(taskId: string): string | undefined {
 /** D542: a task opened from a Keep's page stays at the width the page stood at. */
 const goTask = (id: string) => A.go({ name: "task", id, full: fullNow() });
 
+/** D1153: where going up from the open page leads: a task's rounds to the task, an Auto opened from
+ *  the Auto page to that page, else to the board. */
+export function keepUp(): { label: string; go: () => void } {
+  const follow = A.S.follows.find((k) => k.id === K.open);
+  if (follow?.taskIds[0]) return { label: t("auto.follow.task"), go: () => goTask(follow.taskIds[0]!) };
+  if (K.fromAutos) return { label: t("keep.section"), go: openAutos };
+  return { label: t("onhand.all"), go: closeKeep };
+}
+
 export function closeKeep() {
   K.open = "";
+  K.fromAutos = false;
   K.pause = K.stop = false;
   K.bell = undefined;
   K.bellOpen = false;
@@ -124,7 +150,7 @@ const KEEP_ASK_WAIT = 8000;
 
 /** What the open page follows of its sheet: the page is asked again when it changes. */
 function keepSig(id: string): string {
-  const s = (A.S.onHand?.keeps ?? []).find((x) => x.id === id);
+  const s = keepSheet(id);
   return s ? [id, s.items?.length ?? 0, s.asks ?? 0, s.life, s.line ? s.line.at + s.line.text : "", s.lines ?? 0, s.nextAt ?? "", s.lookedAt ?? ""].join("|") : id;
 }
 
@@ -134,7 +160,7 @@ function askKeep(sig: string) {
   K.askedAt = Date.now();
   K.pending = true;
   K.askSock = A.S.welcomes;
-  A.send({ t: "keep", id: K.open });
+  if (K.open !== AUTOS) A.send({ t: "keep", id: K.open });
 }
 
 /** Asks for an Auto's page while the pointer rests on its row, so a click finds it there (a first
@@ -557,7 +583,7 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
 
 // ---------- its page ----------
 
-const PAUSES: { key: string; until: (now: number) => string | undefined }[] = [
+export const PAUSES: { key: string; until: (now: number) => string | undefined }[] = [
   { key: "keep.pause.hour", until: (now) => new Date(now + 60 * 60_000).toISOString() },
   {
     key: "keep.pause.morning",
@@ -573,7 +599,7 @@ const PAUSES: { key: string; until: (now: number) => string | undefined }[] = [
 ];
 
 /** D715 (tapnow): the busy key of one of a Keep's life gestures. */
-const keepKey = (id: string, action: "pause" | "resume" | "look_now" | "stop") =>
+export const keepKey = (id: string, action: "pause" | "resume" | "look_now" | "stop") =>
   `keep:${id}:${action === "look_now" ? "look" : action}`;
 
 const act = (id: string, a: { action: "pause"; until?: string } | { action: "resume" } | { action: "look_now" } | { action: "stop" }) => {
@@ -1411,8 +1437,12 @@ export function KeepRow({ k, on }: { k: KeepSheet; on: boolean }) {
 
 /** A Keep's own page, in the board's place. */
 export function KeepPageView({ room }: { room: string }) {
+  return K.open === AUTOS ? <AutoRosterView room={room} /> : <KeepPageOf room={room} />;
+}
+
+function KeepPageOf({ room }: { room: string }) {
   const k = K.pages.get(K.open);
-  const sheet = (A.S.onHand?.keeps ?? []).find((x) => x.id === K.open);
+  const sheet = keepSheet(K.open);
   // The page follows On hand: asked again when its sheet changed, or when the first ask went before the home was there.
   // One ask at a time; an ask not answered (sent before the welcome, on an older socket, or lost) is asked again.
   const sig = keepSig(K.open);
@@ -1453,7 +1483,7 @@ export function KeepPageView({ room }: { room: string }) {
         <header class="kp-ph">
           <KeepMark life={k.life} size={64} beat={beatNow(k)} />
           <div>
-            <p class="kick">{t("keep.kicker", A.nameOf(k.persona))}</p>
+            <p class="kick">{k.duty === "following" ? t("auto.follow.kicker") : t("keep.kicker", A.nameOf(k.persona))}</p>
             <h1>{noOrphan(k.title)}</h1>
             <p class="kp-life">
               {chips.map((c) => (
@@ -1538,9 +1568,11 @@ export function KeepReceipt({ card }: { card: KeepCard }) {
 }
 
 A.openKeep = openKeep;
-A.upInPlace = () => (K.open ? (closeKeep(), true) : false);
+A.openAutos = openAutos;
+A.upInPlace = () => (K.open ? (keepUp().go(), true) : false);
 A.leftOnHand = () => {
   K.open = "";
+  K.fromAutos = false;
   K.pause = K.stop = false;
 };
 A.onKeepFrame = onKeepFrame;

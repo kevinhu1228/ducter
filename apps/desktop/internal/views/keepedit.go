@@ -790,21 +790,7 @@ func (a *App) keepGestures(c *ui.Context, k *protocol.KeepPage, onlyArrives bool
 		} else if !busy {
 			// D421: Pause's choices are the one clay menu.
 			a.menuOpener(c, "pause", a.L.T("keep.pause"), k.Title, btnSecondary, t.ControlSM, t.Surface, func(m *ui.Menu) {
-				now := a.Now()
-				morning := time.Date(now.Year(), now.Month(), now.Day()+1, 8, 0, 0, 0, now.Location())
-				for _, p := range []struct {
-					key   string
-					until time.Time
-				}{{"keep.pause.hour", now.Add(time.Hour)}, {"keep.pause.morning", morning}, {"keep.pause.week", now.Add(7 * 24 * time.Hour)}, {"keep.pause.resume", time.Time{}}} {
-					if m.Item(a.L.T(p.key)).ID(p.key).Chosen() {
-						until := ""
-						if !p.until.IsZero() {
-							until = p.until.UTC().Format(time.RFC3339)
-						}
-						// D715 (tapnow): the tap's own id, answered by its action_result.
-						a.actKeep("keep:"+k.ID+":pause", k.ID, "pause", until)
-					}
-				}
+				a.keepPauseItems(m, k.ID)
 			})
 		} else if a.actBusy("keep:" + k.ID + ":pause") {
 			a.busyButton(c, a.L.T("keep.act.pausing"), k.Title, t.ControlSM, t.Surface)

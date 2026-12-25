@@ -6,6 +6,7 @@ package i18n
 // (apps/web/src/i18n.ts). Glossary: design/product-model.md.
 var zhWatch = Table{
 	"watch.back":      "%s 回来",
+	"watch.back.day":  "%s 回来", // another day: Back tomorrow 9:00
 	"watch.back.when": "有动静就回来",
 	"watch.timer":     "到点就接着做",
 	"watch.left.min":  "%d 分",
@@ -24,6 +25,7 @@ var zhWatch = Table{
 
 var enWatch = Table{
 	"watch.back":      "Back at %s",
+	"watch.back.day":  "Back %s",
 	"watch.back.when": "Back when it happens",
 	"watch.timer":     "Carries on when it's time",
 	"watch.left.min":  "%d min",

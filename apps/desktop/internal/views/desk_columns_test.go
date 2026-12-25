@@ -174,9 +174,10 @@ func TestSideBySideComposerGeometry(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			// Step 2: open t2 beside t1 (and t3 at 1500+ to test 3-column widths).
-			app.OpenBeside("t2")
 			if w >= 1500 {
-				app.OpenBeside("t3")
+				standBeside(app, "t3", "t1", "t2", "t3")
+			} else {
+				standBeside(app, "t2", "t1", "t2")
 			}
 			tt.Frame()
 			tt.Frame()
@@ -195,9 +196,10 @@ func TestSideBySideComposerGeometry(t *testing.T) {
 				wantCols = 3
 			}
 			rw := float32(0)
-			if float32(w) >= railFrom {
-				rw = railWidth(float32(w))
+			if sidebarOn(float32(w)) {
+				rw = sidebarWidth(float32(w))
 			}
+			wantCols = min(wantCols, columnsIn(float32(w)-rw))
 			wantColW := (float32(w) - rw - float32(wantCols-1)) / float32(wantCols)
 			if diff := app.tpage.colW - wantColW; diff < -1 || diff > 1 {
 				t.Errorf("%s %d: tpage.colW=%.1f, want %.1f", lang, w, app.tpage.colW, wantColW)
@@ -282,7 +284,8 @@ func TestSideBySideTuneOptionsNoLoopAndScopedPopover(t *testing.T) {
 	app, sent := sideBySideBugApp(t, i18n.ZH)
 	tt := ui.NewTesterWith(app.View, 1280, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
-	app.OpenBeside("t2")
+	standBeside(app, "t2", "t1", "t2")
+	tt.Frame()
 	tt.Frame()
 	before := len(*sent)
 	for range 5 {
@@ -325,7 +328,7 @@ func TestSideBySideTuneOptionsNoLoopAndScopedPopover(t *testing.T) {
 
 	// Clicking column 2's branch chip must open ONLY column 2's working-copy popover,
 	// not column 3's when 3 columns are visible.
-	app.OpenBeside("t3")
+	standBeside(app, "t3", "t1", "t2", "t3")
 	tt.SetSize(1500, 900)
 	tt.Frame()
 	tt.Frame()
@@ -459,23 +462,21 @@ func TestSideBySideInfoPanelNeverFollows(t *testing.T) {
 	app, _ := sideBySideBugApp(t, i18n.EN)
 	tt := ui.NewTesterWith(app.View, 1500, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
-	app.OpenBeside("t2")
-	app.OpenBeside("t3")
+	standBeside(app, "t3", "t1", "t2", "t3")
 	tt.Frame()
 	app.infoOpen, app.infoTask = true, "t2"
 	tt.Frame()
 	if !app.infoOpen {
 		t.Fatalf("panel for a shown column closed by itself")
 	}
-	app.CloseColumn("t2")
+	app.tabOut(app.deskNow(), "t2")
 	tt.Frame()
 	if app.infoOpen || app.infoTask != "" {
 		t.Errorf("panel outlived its column: infoOpen=%v infoTask=%q", app.infoOpen, app.infoTask)
 	}
 
 	// Alone on the page: a panel left for another task does not open here.
-	app.beside = nil
-	app.OpenTask("t3")
+	standBeside(app, "t3")
 	app.infoOpen, app.infoTask = true, "t2"
 	tt.Frame()
 	tt.Frame()

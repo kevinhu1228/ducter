@@ -1,8 +1,8 @@
 package views
 
-// D1092: 专注 / Focus as data: the desks (each pinned task, and each pinned group with its columns
-// of tabs), which desk a task stands on, which tab is in front, and a tab moved. Pure; the web lays
-// the same (apps/web/src/focus-model.ts, packages/protocol/src/sidebar.ts).
+// D1092, D1154: a group's layout as data: its one to three columns of tabs, which layout a task
+// stands in, which tab is in front, and a tab moved. Pure; the web lays the same
+// (packages/protocol/src/sidebar.ts: focusCols, foldCols).
 
 import (
 	"slices"
@@ -10,14 +10,13 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// focusColsMax is the most columns a group has.
-const focusColsMax = 3
+// deskColsMax is the most columns a group has.
+const deskColsMax = 3
 
-// desk is one pinned thing opened in Focus.
+// desk is a group opened: its columns, whole, whatever the window's width.
 type desk struct {
-	key   string // "task:<id>" or "group:<id>"
 	group *protocol.TaskGroup
-	cols  [][]string // its columns, whole, whatever the window's width
+	cols  [][]string
 }
 
 func (d *desk) all() []string { return slices.Concat(d.cols...) }
@@ -38,10 +37,10 @@ func cleanCols(cols [][]string) [][]string {
 		}
 		switch {
 		case len(ids) == 0:
-		case len(out) < focusColsMax:
+		case len(out) < deskColsMax:
 			out = append(out, ids)
 		default:
-			out[focusColsMax-1] = append(out[focusColsMax-1], ids...)
+			out[deskColsMax-1] = append(out[deskColsMax-1], ids...)
 		}
 	}
 	return out
@@ -74,48 +73,26 @@ func layCols(kept [][]string, members []string) [][]string {
 	return cols
 }
 
-// desksOf is the pinned tasks and groups as desks, in the person's order; an empty group is none yet.
-func desksOf(sv *protocol.SidebarView, groups []protocol.TaskGroup) []desk {
-	var out []desk
-	for _, p := range sv.Pins {
-		switch p.Kind {
-		case "task":
-			out = append(out, desk{key: "task:" + p.ID, cols: [][]string{{p.ID}}})
-		case "group":
-			i := slices.IndexFunc(groups, func(g protocol.TaskGroup) bool { return g.ID == p.ID })
-			if i < 0 {
-				continue
-			}
-			var ids []string
-			for _, m := range groups[i].Members {
-				if m.TaskID != "" {
-					ids = append(ids, m.TaskID)
-				}
-			}
-			if len(ids) > 0 {
-				out = append(out, desk{key: "group:" + p.ID, group: &groups[i], cols: layCols(sv.Layouts[p.ID], ids)})
-			}
+// groupTasks are a group's tasks, in its order.
+func groupTasks(g *protocol.TaskGroup) []string {
+	var ids []string
+	for _, m := range g.Members {
+		if m.TaskID != "" {
+			ids = append(ids, m.TaskID)
 		}
 	}
-	return out
+	return ids
 }
 
-// deskOf is the desk a task stands on: the one in front when it is there too, else its group's,
-// else its own.
-func deskOf(ds []desk, id, last string) *desk {
-	var found *desk
-	for i := range ds {
-		if !ds[i].has(id) {
-			continue
-		}
-		if ds[i].key == last {
-			return &ds[i]
-		}
-		if found == nil || (found.group == nil && ds[i].group != nil) {
-			found = &ds[i]
+// deskOf is the layout a task opens in: its group's, once the group holds two (one alone has no
+// tabs: nothing to learn until there are two); nil for a task that opens on its own.
+func deskOf(sv *protocol.SidebarView, groups []protocol.TaskGroup, id string) *desk {
+	for i := range groups {
+		if ids := groupTasks(&groups[i]); len(ids) > 1 && slices.Contains(ids, id) {
+			return &desk{group: &groups[i], cols: layCols(sv.Layouts[groups[i].ID], ids)}
 		}
 	}
-	return found
+	return nil
 }
 
 // shownCol is a column as drawn: its tabs, and the one in front.
@@ -152,7 +129,7 @@ func shownCols(cols [][]string, room int, open string, recent []string) []shownC
 // tabTo is where a tab goes: before or after another (in that one's column), or a new column.
 type tabTo struct {
 	before, after string
-	column        bool
+	column        bool // a new column, at the right
 }
 
 func (to tabTo) none() bool { return to == tabTo{} }
@@ -166,7 +143,7 @@ func moveTab(cols [][]string, id string, to tabTo) [][]string {
 		rest[i] = slices.DeleteFunc(slices.Clone(c), func(x string) bool { return x == id })
 	}
 	if to.column {
-		if len(cols) >= focusColsMax && !alone {
+		if len(cols) >= deskColsMax && !alone {
 			return cols
 		}
 		return cleanCols(append(rest, []string{id}))
@@ -207,32 +184,4 @@ func tabNeighbour(cols [][]string, id string) string {
 		return ""
 	}
 	return ""
-}
-
-// The ways of looking at Tasks (D662, D1092).
-const (
-	lookOverview = "overview"
-	lookList     = "list"
-	lookFocus    = "focus"
-)
-
-// looksOf is every way of looking offered now, in ⌘2's order.
-func looksOf(list, focus bool) []string {
-	out := []string{lookOverview}
-	if list {
-		out = append(out, lookList)
-	}
-	if focus {
-		out = append(out, lookFocus)
-	}
-	return out
-}
-
-// stepLook is ⌘2 one on (1), ⌘1 one back (-1); "" past an end.
-func stepLook(looks []string, cur string, by int) string {
-	i := max(0, slices.Index(looks, cur)) + by
-	if i < 0 || i >= len(looks) {
-		return ""
-	}
-	return looks[i]
 }

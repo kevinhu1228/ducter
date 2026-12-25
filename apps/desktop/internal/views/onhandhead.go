@@ -145,18 +145,21 @@ var sayMarks = map[string]struct{ colon, comma, semi, stop, gap string }{
 }
 
 // headLine is On hand's own line under the partner (D315, D1152): the truth in the person's terms.
-// First what is on its way, at work and waiting apart (a part that is none is not said), then
+// First what is on its way, at work, waiting and still going apart (a part that is none is not said), then
 // whether anything needs them: what asks, or, when only stops and failures do, each by its own
 // fact, never a failure called a stop (D661). The full sentence (headSay) stays the menu bar's.
 func (a *App) headLine(b store.Board, lens string, n [4]int) string {
 	p := i18n.Pick(a.L, sayMarks)
-	working, waiting := a.waySplit(b, lens)
+	working, waiting, going := a.waySplit(b, lens)
 	var parts []string
 	if working > 0 {
 		parts = append(parts, a.L.T("onhand.say.working", working))
 	}
 	if waiting > 0 {
 		parts = append(parts, a.L.T("onhand.say.waiting", waiting))
+	}
+	if going > 0 {
+		parts = append(parts, a.L.T("onhand.say.going", going))
 	}
 	way := ""
 	if len(parts) > 0 {
@@ -207,10 +210,18 @@ func (a *App) headLine(b store.Board, lens string, n [4]int) string {
 	return a.L.T("onhand.line.idle")
 }
 
+// oneKey is the key of a count's words: its ".one" when there is one ("1 needs you", "4 need you").
+func oneKey(key string, n int) string {
+	if n == 1 {
+		return key + ".one"
+	}
+	return key
+}
+
 // needsWords is how many things need the person.
 func (a *App) needsWords(n int) string {
 	if n == 1 {
-		return a.L.T("onhand.say.needs.one")
+		return a.L.T("onhand.say.needs.one") // its words, no number
 	}
 	return a.L.T("onhand.say.needs", n)
 }
@@ -237,8 +248,11 @@ func (a *App) lookWords(stopped, failed int) string {
 // hairlines, every title on one edge and every time on another (D1152), what to do
 // ending on the times' edge under them. The sheet stands on the needs-you ledge when
 // what is on it stopped or didn't work out.
-func (a *App) taskCards(c *ui.Context, tasks []*store.Task) {
-	if len(tasks) == 0 {
+func (a *App) taskCards(c *ui.Context, tasks []*store.Task) { a.rowSheet(c, nil, tasks) }
+
+// rowSheet is that sheet, led by what waits for the person and belongs to no task.
+func (a *App) rowSheet(c *ui.Context, asks []looseAsk, tasks []*store.Task) {
+	if len(asks)+len(tasks) == 0 {
 		return
 	}
 	t := a.T
@@ -246,22 +260,32 @@ func (a *App) taskCards(c *ui.Context, tasks []*store.Task) {
 	if w <= 0 {
 		w = onHandMeasure
 	}
-	ledge := t.Line
+	ledge, key := t.Line, ""
+	if len(tasks) > 0 {
+		key = tasks[0].ID
+	}
+	if len(asks) > 0 {
+		ledge, key = t.NeedsYou.Ledge, asks[0].key
+	}
 	for _, x := range tasks {
 		if _, _, mending := mendingOf(x); mending {
 			continue // D473: at work, not the person's
 		}
-		if a.stoppedWait(x) || x.Attention() == protocol.Failed {
+		if a.stoppedWait(x) || x.Attention() == protocol.Failed || x.Attention() == protocol.NeedsYou {
 			ledge = t.NeedsYou.Ledge
 		}
 	}
 	prev := a.oh.needsSheet
 	a.oh.needsSheet = ledge == t.NeedsYou.Ledge
 	defer func() { a.oh.needsSheet = prev }()
-	ui.Column(c.Key("cards:"+tasks[0].ID)).Width(w).Radius(16).Background(t.Surface).Clip().
+	ui.Column(c.Key("cards:"+key)).Width(w).Radius(16).Background(t.Surface).Clip().
 		Shadow(0, 2, 0, 0, ledge).Shadow(0, 6, 14, -10, t.Ink.Alpha(0.16)).Children(func() {
-		for i, task := range tasks {
+		for i, x := range asks {
 			a.oh.rowFirst = i == 0
+			a.looseRow(c.Key(x.key), x, w)
+		}
+		for i, task := range tasks {
+			a.oh.rowFirst = i+len(asks) == 0
 			a.taskCard(c.Key(task.ID), task, w)
 		}
 	})
@@ -337,6 +361,31 @@ func (a *App) taskCard(c *ui.Context, task *store.Task, w float32) {
 		sw, _ := c.MeasureText(0, ui.Span{Text: words, Size: t.SM})
 		under = sw+t.S3+a.rowFactsW(c, s.facts, t.S3) > room
 	}
+	bare := words == "" && len(s.facts) == 0 && do == nil // nothing to say but its name: one line
+	acts := func() {
+		if do == nil && !reveal {
+			return
+		}
+		acts := ui.Row(c.Key("acts")).Gap(t.S1).AlignItems(ui.Center).Justify(ui.End).Shrink(0)
+		if do == nil {
+			acts.Width(hoverW).Height(prChipH)
+		}
+		acts.Children(func() {
+			if reveal {
+				a.revealSlot(c, "reveal", hover, func() {
+					a.rowActs(c, task, true)
+					if f := finishedOf(task); f != nil && do != nil {
+						a.finishedMore(c, *f) // its menu holds the remove the × would (D529)
+					} else if f != nil {
+						a.finishedActs(c, *f)
+					}
+				})
+			}
+			if do != nil {
+				do()
+			}
+		})
+	}
 	card.Children(func() {
 		ui.Box(c.Key("markline")).Size(markCol, lineH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.rowMark(c, s.mark, task) })
 		ui.Column(c.Key("tx")).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
@@ -357,10 +406,16 @@ func (a *App) taskCard(c *ui.Context, task *store.Task, w float32) {
 				if task.Acting != "" { // a merge or a draft PR under way says so where its time stood
 					when = a.L.TFamily("result.acting."+task.Acting, task.Place().BaseBranch)
 				}
+				if bare {
+					acts()
+				}
 				if when != "" {
 					uiText(c.Key("when"), when).FontSize(t.XS).TextColor(ink).FontFeatures("tnum").SingleLine().Shrink(0)
 				}
 			})
+			if bare {
+				return
+			}
 			ui.Row(c.Key("l2")).Gap(t.S3).AlignItems(ui.Start).MinWidth(0).Children(func() {
 				ui.Column(c.Key("said")).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 					ui.Row(c.Key("say")).Gap(t.S3).AlignItems(ui.Center).MinHeight(prChipH).MinWidth(0).Children(func() {
@@ -402,28 +457,11 @@ func (a *App) taskCard(c *ui.Context, task *store.Task, w float32) {
 						ui.Row(c.Key("facts")).Gap(t.S3).AlignItems(ui.Center).MinHeight(prChipH).MinWidth(0).Children(func() { a.rowFactsDraw(c, task, s.facts) })
 					}
 				})
-				if do != nil || reveal {
-					acts := ui.Row(c.Key("acts")).Gap(t.S1).AlignItems(ui.Center).Justify(ui.End).Shrink(0)
-					if do == nil {
-						acts.Width(hoverW).Height(prChipH)
-					}
-					acts.Children(func() {
-						if reveal {
-							a.revealSlot(c, "reveal", hover, func() {
-								a.rowActs(c, task, true)
-								if f := finishedOf(task); f != nil && do != nil {
-									a.finishedMore(c, *f) // its menu holds the remove the × would (D529)
-								} else if f != nil {
-									a.finishedActs(c, *f)
-								}
-							})
-						}
-						if do != nil {
-							do()
-						}
-					})
-				}
+				acts()
 			})
+			if att == protocol.NeedsYou {
+				a.askReply(c, a.S.PendingDecision(task.ID), task.Title(), &acted)
+			}
 		})
 	})
 	// D454: a right click on a finished card says the same as its ⋯.
@@ -466,6 +504,8 @@ func (a *App) rowDo(c *ui.Context, task *store.Task, mark rowSign, acted *bool) 
 	switch {
 	case mending:
 		return nil, nil // D473: Ducter is on it
+	case att == protocol.NeedsYou:
+		return a.askDo(c, a.S.PendingDecision(task.ID), task.Title(), acted, func() { a.OpenTask(task.ID) })
 	case stopped || att == protocol.Failed:
 		f := a.stuckFix(task)
 		for _, b := range f.buttons {

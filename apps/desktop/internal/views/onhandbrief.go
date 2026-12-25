@@ -105,9 +105,11 @@ func (a *App) briefRow(c *ui.Context, n [4]int, say string, beside func()) {
 func (a *App) filterBrief(c *ui.Context, rows []*store.Task, beside func()) {
 	var n [4]int
 	for _, x := range rows {
-		switch truthState(x) {
-		case "needs_you":
+		if a.waitsForYou(x) {
 			n[0]++
+			continue
+		}
+		switch truthState(x) {
 		case "working":
 			n[1]++
 		case "waiting":

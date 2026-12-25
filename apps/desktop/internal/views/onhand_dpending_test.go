@@ -98,7 +98,7 @@ func TestListFilteredBrief(t *testing.T) {
 
 func TestRailFootLeftEdge(t *testing.T) {
 	app, tt, _ := listApp(t, i18n.ZH, false)
-	app.setBoardList(true)
+	app.setCompact(true)
 	tt.Frame()
 	tt.Frame()
 	// D966: the find field and the rows share the rail's outer edge; the
@@ -159,7 +159,7 @@ func TestListAdaptiveColumns(t *testing.T) {
 
 func TestListKeysBehindQuestion(t *testing.T) {
 	app, tt, _ := listApp(t, i18n.ZH, false)
-	app.setBoardList(true)
+	app.setCompact(true)
 	tt.Frame()
 	tt.Frame()
 	tt.Key(ui.Shift, ui.KeySlash)

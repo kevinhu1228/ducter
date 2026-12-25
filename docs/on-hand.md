@@ -9,6 +9,10 @@ order: 2.5
 **Tasks** (任务) lists everything your partner is doing for you. Open it from the button
 in the conversation's header, or press ⌘2.
 
+On a computer, the list on the left is yours and always the same: **All tasks** and **Auto** at the top, then what
+you pinned, in your order, then what is under way. Pressing something opens it on the right; the list itself doesn't
+change.
+
 ## Getting to what needs you
 
 Wherever you see how many things need you, tap the number: "2 need you" under your partner's name,
@@ -39,11 +43,8 @@ to-dos”: Not now" — so it never reads as the answer to the next one.
 
 ## What you see
 
-At the top is your partner, with one short line: how much is on its way and what needs you ("11 on
-the way, 3 need you."), "4 on the way, nothing needs you." while work is under way, or "4 on the way.
-The first is back at 22:40." when everything waits. If a task has stopped and nothing will start it
-again on its own, the line says so: "One has stopped and needs a look." A task that didn't work
-out is said as it is, "One didn't work out.", and a mix names both.
+At the top is your partner, with one sentence: how much is at work, how much waits for a result, and what needs you
+("8 at work, 5 waiting. 3 need you."). A part that is none isn't said.
 
 Its pose tells you the same at a glance: a little flag when something needs you, reading while
 work is under way, resting on its bench while everything waits, smiling when the day's work came
@@ -64,7 +65,9 @@ have already put down says so if you tap **Put down** again.
 When several things stand on one pull request, it appears once, under the thing that holds it; the
 others are quiet facts on that row (**By …**, **Review: …**, **Handed to …**), each on its own.
 
-What needs you comes first. A question is answered right there. A task that has stopped (it
+What needs you comes first, one row each. When a question has a suggested answer you could still take back, that answer
+is a button on its row, with **Reply…** beside it. A question about sending, paying, merging or deleting has only
+**Open**: you read it before you say yes. A task that has stopped (it
 waits, but nothing will bring it back by itself) or didn't work out says why in plain words, with
 the way to fix it right beside it:
 
@@ -98,10 +101,6 @@ Below that, the rest:
   newest first. A row stays where it is while its task works, so you can find it by its place. Past
   eight, the rest are one tap away (**3 more**). A question you put off with **Ask me later** waits
   here too, saying when it will ask you again; **Decide now** brings it back at once.
-- **Auto**: what Ducter keeps on for you, such as a review every 45 minutes, a fare it
-  checks every morning, or an Auto your agents hand pull requests to. Each is one card with a
-  lantern: what it holds, how many wait for you, how often it wakes, its last change, and when it
-  wakes next. Whatever needs you from it is under **Needs you**, once, with its name.
 - **Done today**: tasks that finished today. A task whose result is a pull request is done only
   once that pull request is merged (see below). A wait that didn't happen is listed there too with its
   own words, but isn't counted. Tasks that finished yesterday fold under one line, **1 more done
@@ -110,23 +109,16 @@ Below that, the rest:
 When no computer can read GitHub for a task (no `gh` there, or it is signed out), its row says so
 after half an hour, with the fix: install `gh` on that computer, or read it on your home.
 
-Each section is one card, and every task in it is one row. On the left, a small mark says where it stands:
-a flag when it needs you, a dot that gives a small beat each time the task takes a step while it works, a ring that fills up toward when a wait
-comes back, a tick when it's done, a cross when it didn't work out. Then the title, whole (a long one
-takes two lines), and its project,
-and under them, in words, what it is doing right now ("Running the tests", "Opened booking.com in
-Chrome"), what it waits for, or what came of it. On the right, every row's time stands on the same edge, and what you can do stands in the same
-column, so you can read down them:
+Each section is one card, and every task in it is one row that reads the same way everywhere:
 
-- working: how long it has been at it this time (a task you came back to counts from when it picked
-  up again, not from the day you started it). If it hasn't taken a step for a while, its dot dims
-  and it says when its last step was. A step that didn't work while the task carries on isn't an
-  alarm; it shows in the task. A group of tasks shows its parts as one track: done, at work, waiting
-  their turn;
-- waiting: when it comes back ("back at 11:39"); there's nothing for you to do until then. A task
-  waiting for an AI agent's limit says whose, and offers **Hand it to Codex now** when another
-  agent can take it;
-- done: when it finished.
+- **the mark on the left** says where it stands: it needs you, it is at work, it waits, it is done, or it didn't work out;
+- **the title**, and on the right one time: how long it has been at it, when it comes back ("back at 11:39"), or when
+  it finished;
+- **one sentence** under it, in the task's own words: what it is on, what it waits for, or what came of it. There is
+  none when there is nothing to say yet;
+- **a few facts** after that: its pull request (**#1190 Merged**), how much is done (**3 of 12 done**), its project.
+
+A task waiting for an AI agent's limit says whose, and offers **Hand it to Codex now** when another agent can take it.
 
 Which AI agent does the task, and on which computer, is in the task itself.
 
@@ -222,90 +214,47 @@ you've answered a task's result twice, it stays last under **In progress** betwe
 - Say so yourself with **Keep it going** in any task's **⋯** menu.
 - **Mark as finished** ends it. If you don't write to it for three days, it ends by itself.
 
-### Focus: the work you keep coming back to
+### Pinned: the work you keep coming back to
 
-**Overview**, **List** and **Focus** stand together at the top of Tasks, in the same place in every view:
-in the window's bar on a computer, beside an open task too, and in a row under the bar on a phone. Press
-one to go there; press another to come back. Focus is there from your first task, List from eight.
+**Pin** is in every task's **⋯** menu. What you pin stands at the top of the list on the left, in your order, and
+stays there after it finishes. Nothing in it moves by itself. A task that finished days ago picks up its own
+conversation from where it stopped: just type.
 
-Overview shows what is going on; Focus holds only what you pinned, in your order, and nothing in it
-moves by itself. **Pin** is in every task's **⋯** menu, and Focus offers your recent tasks to pin while
-it is empty. Pinned tasks stay there after they finish.
+A pinned group opens the way you left it, with its tasks side by side; see **Several tasks side by side** below.
 
-On a phone, one row holds everything you pinned: tap a tab or swipe to go to the next. **All** at the end
-of the row lists every pinned task with where it stands.
+On a phone, one row at the top of Tasks holds everything you pinned. **All** is always the first of them, and brings
+you back to every task.
 
-- **A pinned group opens side by side.** Up to three columns on a wide window, two on a laptop, one
-  on a phone. Each column has tabs along its top, one per task.
-- **Just type.** Every tab has its own message box, whatever state the task is in. A task that
-  finished days ago picks up its own conversation from where it stopped.
-- **Lay it out your way.** With a mouse, drag a tab along its row, to another column, or to the
-  right edge for a new one. The layout is the group's, so your Mac, browser and phone open the same one.
-- **+** beside the tabs starts a new task in that group. Beside a task pinned alone, it makes a
-  group of the two.
-- A tab's **⋯** has everything the task's own menu has, and **Remove from group**, with **Undo**.
+### Arrange All tasks
 
-On a Mac, **⌘2** steps on to the next view, **⌘1** steps back, and **Control-Tab** goes to the next tab.
+Once you have eight tasks, three choices stand at the top:
 
-### List: every task as one row
+- **By state**: what needs you, what is on its way, what is done today. This is how it starts.
+- **By project**: each project with its own tasks. One with many finished tasks folds them.
+- **Compact**: one line for each task, so forty fit on a screen. Press it again for the full rows.
 
-Once you have eight tasks or more, the top of Tasks offers **Overview** and **List**. Overview is
-the calm board you know. **List** shows every task as one row, so forty tasks fit on a screen:
+Your choice is kept on this device.
 
-- what state it's in, its title, how long it has been in that state, and its last step;
-- a last step that starts with **It said:** in grey is the task's own words, before Ducter has
-  put them in a line for you;
-- its project, computer and AI agent appear as their own columns only while those differ between
-  the rows; when every row is the same project, computer or agent, their column steps out and the
-  title and last step take the room;
-- its pull request is one fact: **#419 Checks 2/3** or **#419 Merged**, never a number and a CI
-  count in two places.
+**One filter.** In Compact, **Filter** opens a short list of what to narrow by: state, project, computer, AI agent,
+and **From** (GitHub, Obsidian and so on). **Sort** is at the right end: **Urgent**, **Recent** or **Oldest**. While a
+filter is on, one line says every active fact and **1 / 9** (one shown of nine), then **Clear filters** and **Save as
+view**.
 
-Titles and last steps take two lines, so the whole thought is usually in view; the full words are
-on hover.
+Your views are under **Views**, on every device you use. Three are there already, whenever they have something in
+them: **Needs me today**, **Running long** (working for over six hours) and **PRs waiting**. To remove one of yours,
+open **Views** and choose **Remove a view…**; **Undo** brings it back for ten seconds. You can keep up to 40.
 
-**One filter.** **Filter** opens a short list of what to narrow by — state, project, computer,
-AI agent, and **From** (GitHub, Obsidian and so on) — with the value chosen at each line's end.
-Its button says **Filter 1** when one thing is on. **Sort** is quiet at the right end: **Urgent**,
-**Recent** or **Oldest**.
+**Several at once.** Press **x** on a row to pick it, and **⇧-click** or **⇧** with the arrow keys for a run of rows;
+**⌘A** picks every row in Compact. A bar at the bottom offers **End**, **Pause**, **Continue**, **Move to…** (another
+computer), **Reassign…** (another AI agent) and **Put down**. Whatever you press, it asks first and says what will
+happen, for example "Of 8, 2 are working; they stop when this round ends." After **Do it**, **Undo** is there for ten
+seconds, and the message says what it did and what it left alone and why.
 
-When a filter is on, one line at the head of the list says so: every active fact, **1 / 9** (one
-shown of nine), then **Clear filters** and **Save as view**. The line above it, in my voice, also
-speaks of what the filter shows: **筛选后 1 个，没有待你处理的。 / 1 after filtering, nothing needs
-you.**, or **筛选后 1 个，1 个待你处理。 / 1 after filtering, 1 needs you.** when that one needs you. Clear the filter and it returns
-to the whole board's line. **All** on the left says the same **1 / 9**, and each project its
-shown count, so no number disagrees with the rows. Only then is **Save as view** there.
+On a phone, hold a finger on a row to start picking, then tap the tasks you want. **Done** stops picking.
 
-Your choice stays on this device; List never turns itself on. With fewer than eight tasks you
-won't see any of this, and a filter never throws you back to Overview.
-
-Your views are under **Views**, on every device you use (and under your projects too, when you
-have more than one). Three are there already, whenever they have something in them: **Needs me
-today**, **Running long** (working for over six hours) and **PRs waiting**. To remove one of
-yours, open **Views** and choose **Remove a view…**; **Undo** brings it back for ten seconds. You
-can keep up to 40.
-
-A row whose pull request someone else wrote, reviews or was handed says so after its title, like
-**By Codex on hel**.
-
-**Several at once.** Press **x** on a row, or **⌘-click** rows, to pick them; **⇧-click** or
-**⇧** with the arrow keys picks a run of rows and **⌘A** picks every row the list shows. A bar at the bottom
-offers **End**, **Pause**, **Continue**, **Move to…** (another computer), **Reassign…** (another
-AI agent) and **Put down**. Whatever you press, it asks first and says what will happen, for
-example "Of 8, 2 are working; they stop when this round ends." A task that is working finishes
-its current round before it ends. After **Do it**, **Undo** is there for ten seconds, and the
-message says what it did and what it left alone and why, like "Moved 2" with "2 already
-finished, left as they were" under it.
-
-On a phone, hold a finger on a row to start picking, then tap the tasks you want. The bar at the
-bottom shows only what fits them and appears once something is picked. **Done** stops picking.
-
-The keys are in one place, behind **?**: **j** / **k** move, **Enter** opens, **Esc** steps back,
-**/** finds, **g p** shows only this row's project and **g s** its state, **e** ends, **p**
-pauses, **m** moves, **a** reassigns and **⌘ Delete** puts down. Once you have used the keyboard
-here, one quiet line at the foot says **Press ? for shortcuts**. A row's own menu (right-click, or
-Control-click) offers the same actions with their keys beside them. On a Mac, **⌘2** on Tasks goes
-on to the next view (List, then Focus) and **⌘1** comes back. On a phone each task is a two-line row.
+The keys are in one place, behind **?**: **j** / **k** move, **Enter** opens, **Esc** steps back, **/** finds, **g p**
+shows only this row's project and **g s** its state, **e** ends, **p** pauses, **m** moves, **a** reassigns and
+**⌘ Delete** puts down. A row's own menu (right-click, or Control-click) offers the same with their keys beside them.
 
 ### Projects
 
@@ -401,42 +350,32 @@ in your browser, where pointing is coming soon.
   marked; if you picked a project, the list stays on that project. **⌘⇧]** and **⌘⇧[** open
   the next task and the one before, even while you're typing (on the Mac they're also in the
   View menu as **Next Task** and **Previous Task**). **j** and **k** do the same when you
-  aren't typing. The open task's bar says where it is in the list (**3 / 9**), with a step to the
-  one before and after. **⌃1** to **⌃9** open the first to ninth task in Tasks. **⌘/** lists every
+  aren't typing. **⌃1** to **⌃9** open the first nine things you pinned. **⌘/** lists every
   key. **⌘⇧D** makes an open task **Compact** (your partner's picture small beside the title,
   more of the work on screen) and back. If you open the **Workbench** and the window is too narrow for all three, the
   Workbench takes the list's place until you close it. The Workbench belongs to the task you
   opened it in: the next task you open starts at its conversation, with the list back beside it.
-- In the list beside a task, something under **Auto** that runs in rounds opens its own page, with
-  the others under Auto at its left. On a touch screen, a tap anywhere on a row opens it.
-- In the list beside a task, a row says only its title and a small picture of your partner while
-  something is going on: raising a flag when it needs you, reading while it works, smiling with
-  its phone when it has a **New result** you haven't opened yet. Open the task and the picture
-  goes. A task that finishes while you're looking elsewhere keeps that smile in every list until
-  you open it.
+- A row in the list on the left says its title, its mark and its time, and a second line only when it needs you or
+  stopped. A result you haven't opened yet has a green tick; once you have, the tick is grey.
 
-## Two or three tasks side by side
+## Several tasks side by side
 
-You don't have to leave one task to look at another. **⌘-click** (Ctrl-click off a Mac) a task
-in the list, the overview or **List**, choose **Open beside** in the **⋯** of a task in the list,
-or press **⌘\\** to open the next task in the list beside the one you're reading. A plain click still
-replaces the task you're on.
+You don't have to leave one task to look at another. With one open, on a computer:
 
-Each task gets its own column: its title, pull request and one next step at the top, its
-transcript under it, and its own box to type in at the bottom, with its own draft. The list
-stays on the left. Three columns fit from a 1500-point window, two from 1040; a narrower
-window folds the others away in order, and **1 more beside** in the head opens them as a row of
-names. A phone never splits.
+- **drag** a task from the list to the right edge for a column of its own, or in among the tabs;
+- **⌘-click** it (Ctrl-click off a Mac), or choose **Open side by side** in its **⋯**;
+- press **⌘\\** or the two-column button at the top, and pick one from the list, or **New task**.
 
-One column has the keyboard: its head sits raised, the others lie flat. **⌃Tab** and **⌃⇧Tab**
-move between them (in a browser, **⌥⌘←** and **⌥⌘→** do the same, since the browser keeps
-**⌃Tab**), and **⌘L** goes to the focused column's box. A column's **×** closes that
-column only; the task keeps running and stays in Tasks. Esc closes nothing. **‹** and **›** step
-the focused column through the list. The workbench opens beside its own column while one column
-is shown, and as a sheet over it when two or three are.
+The two become a **group**: pinned, named after the project they share or after both tasks, and laid out this way on
+your Mac, in your browser and on your phone. One line says so, with **Undo**. The tasks can come from any projects.
 
-The tasks you stood side by side are kept per window and come back next time you open Ducter.
-A task that was removed drops out quietly.
+- **Columns and tabs.** Up to three columns on a wide window, two on a laptop, one on a phone; a narrower window folds
+  columns into tabs and brings them back when there is room. Drag a tab along its row, to another column, or to the
+  right edge for a new one.
+- **Every tab is a whole task**, with its own message box, changes and files.
+- **+** beside the tabs starts a new task in the group.
+- A tab's **⋯** has everything the task's own menu has, and **Remove from group**, with **Undo**. The task itself stays.
+- **⌃1** to **⌃9** open the first nine things you pinned, **⌃Tab** goes to the next tab, and **⌘L** to the message box.
 
 ## Work running in the background
 
@@ -495,9 +434,9 @@ You don't have to open Ducter to know how things stand.
 
 ## On a phone
 
-The same: the projects as a row of names you can swipe, the four numbers, and the list. Tap a
-row to open it: the row grows into the task's page. To go back, tap **‹** at the top left, or, in
-the app, swipe in from the left edge. A sheet (Settings, a new task) closes when you pull it down.
+The same tasks, what needs you first, with what you pinned as one row of tabs above them. Tap a task to open it. To go
+back, tap **‹** at the top left, or, in the app, swipe in from the left edge. A sheet (Settings, a new task) closes when
+you pull it down.
 
 ## Auto
 
@@ -506,21 +445,22 @@ tell me under ¥2,000, stop once I book", "every Monday at 9, draft my weekly re
 Auto my agents hand PRs to, and watch them until they can merge". Your partner says it in one line
 and puts a card under it: when it runs, when it tells you, until when, and **Open**, **Edit**, **Undo**.
 
-Each one is a card under **Auto**. Its lantern is lit while it is on and dim while paused.
-Its head says when it ends, how many rounds it has run and how long it has been going ("#11230 merges, round 5, running for 40 minutes"); when your words gave no end it says **No end was given**, and
-**Change the end** on its page is where you add one. The tasks at work on it are listed under it;
-one that needs you (a question, a pull request ready to merge) is under **Needs you** instead, with
-its name, and the card only says how many wait.
+They are all on one page, **Auto**, in the list on the left (on a phone, at the end of Tasks). One sentence says how
+they are: **7 on duty, all well.** Under it each has a row: its name, what it last brought you and when, and when it is
+back. One that needs you or had trouble stands first and says so. Paused ones fold at the end. **New Auto** starts one.
+A question from one also stands under **Needs you** in Tasks.
+
+Something you ask to be followed until it is done, like one pull request until it merges, isn't an Auto: it is that
+task, waiting, in Tasks.
 
 Rounds with nothing new keep going quietly, and a task that is finished ends by itself. A pause
 Ducter itself makes (the month's usage is used up) is an ask under **Needs you**, in words and with the number ("This month's usage is
 used up (20M). Raise it?"), never a code.
 
-Tap a card to open its page: what you said, what waits for you (answered right there), what it holds
+Tap one to open its own page: what you said, what waits for you (answered right there), what it holds
 (each pull request with its own title and checks), every round (newest first, each in one plain line
 of what happened; **Details** shows what the task reported; the quiet ones fold into one line),
-and **How it runs**. An Auto that takes work handed in and also has times of its own shows both on its card: **Also on time** with its times, and **Then it** with what it does then. To go back to the whole list, tap **Tasks** at the top (or press Esc); when
-you leave Tasks and come back, it opens on the whole list again. Type what to change in the box under the rounds ("make it every hour", "tell me
+and **How it runs**. An Auto that takes work handed in and also has times of its own shows both on its card: **Also on time** with its times, and **Then it** with what it does then. To go back to all of them, tap **Auto** at the top (or press Esc). Type what to change in the box under the rounds ("make it every hour", "tell me
 under ¥1,800"), or use **Pause** (an hour, until tomorrow morning, a week, or until you resume),
 **Run now**, and, last, **End**, which asks once and ends it for good. To change one rule yourself, tap it under **How it runs**. A round never ends it by itself: it ends when the end you gave it can be read and holds, or when you end it. "Stop looking" ends it; **Pause** is only for a while.
 

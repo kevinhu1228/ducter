@@ -439,7 +439,7 @@ func (a *App) lensRow(c *ui.Context, key, name string, tasks []*store.Task, on, 
 		// D471: no line counts (a sum of branches says nothing about a project)
 		// and no faces: the count, in the needs-you ink where something needs you.
 		total, shown := len(tasks), len(tasks)
-		filtered := a.filterCount(a.Local.BoardList()) > 0
+		filtered := a.filterCount(a.Local.BoardCompact()) > 0
 		if filtered {
 			shown = a.shownCount(tasks)
 		}
@@ -825,7 +825,7 @@ func (a *App) truthInLens(it protocol.TruthItem, lens string) bool {
 func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, lens string) ui.Element {
 	t := a.T
 	n := a.stateCounts(full, lens)
-	listOn := a.listOn()
+	listOn := a.oneLine()
 	if f := a.oh.filter; f > 0 && n[f-1] == 0 {
 		a.oh.filter = 0 // the last of them went: the filter lets go
 	}
@@ -838,8 +838,8 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 		finds = false
 	}
 	finds = finds || a.finding()
-	// D662: 概览 / 列表 from eight tasks on; never for the consumer's few.
-	tools := here || finds || a.listOffered() || len(a.sourceLensGroups(full)) > 0 || a.filterCount(false) > 0 || len(a.S.Views) > 0
+	// D662: the tools stand from eight tasks on; never for the consumer's few.
+	tools := here || finds || listOn || len(tableTasks(full)) >= listFrom || len(a.sourceLensGroups(full)) > 0 || a.filterCount(false) > 0 || len(a.S.Views) > 0
 	// D702: 筛选 is one control with a count when anything is on; 来自 / From is one of its
 	// dimensions, never a row of chips of its own. The views sit beside it.
 	pick := func() {
@@ -997,7 +997,7 @@ func (a *App) waitNext(w *protocol.Waiter) (string, float32) {
 		if !last.IsZero() && next.After(last) {
 			f = float32(a.Now().Sub(last)) / float32(next.Sub(last))
 		}
-		return a.tp("onhand.wait.next", a.soon(next)), f
+		return a.backSaid("onhand.wait.next", next), f
 	}
 	if at := store.ParseTime(w.At); !at.IsZero() && at.After(a.Now()) {
 		from := store.ParseTime(w.ArmedAt)
@@ -1005,7 +1005,7 @@ func (a *App) waitNext(w *protocol.Waiter) (string, float32) {
 		if !from.IsZero() && at.After(from) {
 			f = float32(a.Now().Sub(from)) / float32(at.Sub(from))
 		}
-		return a.tp("onhand.wait.at", a.soon(at)), f
+		return a.backSaid("onhand.wait.at", at), f
 	}
 	return "", 0
 }
@@ -1016,6 +1016,14 @@ func (a *App) soon(at time.Time) string {
 		return i18n.Clock(at)
 	}
 	return a.when(at)
+}
+
+// backSaid is when something is back: "back at 15:04" today, "back tomorrow 9:00" on another day.
+func (a *App) backSaid(key string, at time.Time) string {
+	if !onDay(at, a.Now()) {
+		key = "onhand.wait.day"
+	}
+	return a.tp(key, a.soon(at))
 }
 
 // arriving rings a project just added from the sheet (D457): an accent

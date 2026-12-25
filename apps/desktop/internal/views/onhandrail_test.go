@@ -74,7 +74,8 @@ func TestRailPanes(t *testing.T) {
 		bench        bool
 		rail, bench2 bool
 	}{
-		{1000, false, false, false},
+		{940, false, false, false},
+		{1000, false, true, false}, // D1154: beside a task wherever it is beside All tasks
 		{1100, false, true, false},
 		{1400, true, false, true}, // two slots: the workbench takes the rail's place
 		{1560, true, true, true},
@@ -86,8 +87,8 @@ func TestRailPanes(t *testing.T) {
 			t.Errorf("at %v (workbench %v): rail %v workbench %v", c.w, c.bench, r, b)
 		}
 	}
-	if railWidth(1100) != 256 || railWidth(1400) != 288 || railWidth(1900) != 300 { // D966: the sidebar's widths
-		t.Errorf("rail widths %v %v %v", railWidth(1100), railWidth(1400), railWidth(1900))
+	if sidebarWidth(1100) != 256 || sidebarWidth(1400) != 288 || sidebarWidth(1900) != 300 { // D966: the sidebar's widths
+		t.Errorf("rail widths %v %v %v", sidebarWidth(1100), sidebarWidth(1400), sidebarWidth(1900))
 	}
 }
 

@@ -175,7 +175,7 @@ func TestAgentOpen(t *testing.T) {
 				t.Errorf("%s %d: its prompt or result missing: %q", lang, w, tt.Texts())
 			}
 			// (On hand's rail beside it says the task's latest words in its row; the page must not.)
-			if r, ok := tt.Find("S1 is done; S2 is checking the ledger's sessions."); ok && r.X > railWidth(float32(w)) {
+			if r, ok := tt.Find("S1 is done; S2 is checking the ledger's sessions."); ok && r.X > sidebarWidth(float32(w)) {
 				t.Errorf("%s %d: the task's own transcript still drawn", lang, w)
 			}
 			// The open row is marked; a finished one is not asked again.

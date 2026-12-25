@@ -157,7 +157,9 @@ func (a *App) turn(c *ui.Context, task *store.Task, tu *Turn, queued, live bool)
 			if p.By == "agent" { // D813: a subagent's own conversation
 				label = a.L.T("agent.asked", harnessName(task.Harness()))
 			}
-			a.promptCard(c, task, p, label)
+			if !briefIsTitle(task, p) {
+				a.promptCard(c, task, p, label)
+			}
 			a.recalledLine(c, task)
 		case "partner":
 			// D677: what Ducter told it, one line in the person's words; what it read opens under it.
@@ -262,6 +264,13 @@ func rowLike(task *store.Task, b *Block) bool {
 		return r.again[b.Seq] && !againOpen[fmt.Sprintf("%s:again-report:%d", task.ID, b.Seq)]
 	}
 	return false
+}
+
+// briefIsTitle: the brief is the title word for word, which the page already says whole; the card
+// would only say it again.
+func briefIsTitle(task *store.Task, b *Block) bool {
+	plain := func(s string) string { return strings.TrimRight(strings.Join(strings.Fields(s), " "), "。.") }
+	return b.Full == 0 && len(b.Media) == 0 && plain(b.Text) == plain(task.Title()) && shortTitle(task.Title()) == strings.Join(strings.Fields(task.Title()), " ")
 }
 
 // promptCard is the brief, or what the partner passed on: a quiet sunken

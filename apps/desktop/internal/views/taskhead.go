@@ -126,9 +126,7 @@ func (a *App) benchToggle(c *ui.Context, task *store.Task) {
 			a.bench.open = false
 		} else {
 			a.benchShow(task, "")
-			if a.columnsLayout() && a.TaskID != task.ID {
-				a.FocusColumn(task.ID)
-			}
+			a.deskTab(task.ID)
 		}
 	}
 }

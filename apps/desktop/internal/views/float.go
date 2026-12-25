@@ -369,7 +369,7 @@ func (a *App) floatWords(c *ui.Context, line floatLine) {
 // window (the menu bar's dot, said). D535: a door: a tap brings Ducter's
 // window in front on the next item that waits.
 func (a *App) floatNeeds(c *ui.Context, n int) {
-	if a.needsDoor(c, "float", a.L.T("header.needs", n), a.L.T("door.line.about")) {
+	if a.needsDoor(c, "float", a.L.T(oneKey("header.needs", n), n), a.L.T("door.line.about")) {
 		a.floatOpen(func() { a.openDoor("") })
 	}
 }

@@ -19,7 +19,7 @@ import { BesideButton, DeskRow, layoutName } from "./desk.tsx";
 import { barKey, TaskHeadActs, useBarTight } from "./task-head.tsx";
 import { TaskMenu } from "./task-menu.tsx";
 import type { Task } from "./store.ts";
-import { closeKeep, K } from "./keep.tsx";
+import { AUTOS, closeKeep, K, keepUp } from "./keep.tsx";
 import { cutAtWord } from "@ducter/protocol";
 import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { keyHint } from "./keys-label.ts";
@@ -63,11 +63,14 @@ export function FullTop({ task, layout, children }: { task?: Task; /** The group
   const keep = !task && K.open ? (K.pages.get(K.open)?.title ?? A.S.onHand?.keeps?.find((k) => k.id === K.open)?.title ?? t("keep.section")) : "";
   // D1154: All tasks narrowed to a project or a group is a step in too, and the crumb the way out.
   const part = !task && !keep ? narrowedTo() : "";
+  // D1153: 对话 / Auto / the Auto, opened from the Auto page.
+  const via = keep && K.open !== AUTOS ? keepUp() : undefined;
   const toBoard = () => (keep ? closeKeep() : part ? void wholeTasks() : A.go({ name: "onhand", full: true }));
   const name = layout || (task ? shortTitle(title(task)) || t("task.unknown") : keep ? cutAtWord(keep, 40) : part || t("onhand.all"));
   // D544: a bar too narrow for the trail (a book fold's half, a pane) says only the way up, as a
   // phone's does (D535); the place's name is its page's own head. CSS picks one.
-  const up = task || keep || part ? { label: t("onhand.all"), go: toBoard } : { label: t("nav.conversation"), go: () => A.go({ name: "conv" }) };
+  const over = !!(task || keep || part);
+  const up = via ?? (over ? { label: t("onhand.all"), go: toBoard } : { label: t("nav.conversation"), go: () => A.go({ name: "conv" }) });
   return (
     <header class={`top crumbs${task ? "" : " of-board"}`}>
       <button class="back crumb-up" aria-label={up.label} onClick={up.go}>
@@ -79,10 +82,18 @@ export function FullTop({ task, layout, children }: { task?: Task; /** The group
           {t("nav.conversation")}
         </button>
         <span class="slash" aria-hidden="true">/</span>
-        {up.go === toBoard && (
+        {over && (
           <>
             <button class="crumb" onClick={toBoard}>
               {t("onhand.all")}
+            </button>
+            <span class="slash" aria-hidden="true">/</span>
+          </>
+        )}
+        {via && via.label !== t("onhand.all") && (
+          <>
+            <button class="crumb" onClick={via.go}>
+              {via.label}
             </button>
             <span class="slash" aria-hidden="true">/</span>
           </>

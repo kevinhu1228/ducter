@@ -86,6 +86,7 @@ type onHandState struct {
 	// D654 (private research, 2026-11-27 §3.2): the project being renamed in place, its
 	// draft, and 来自 / From's filter (a source, never a lens).
 	projRename, projDraft, source string
+	projDone                      map[string]bool // by project: the projects whose finished ones are open (D1154)
 	// A drag on a project row keeps the person's order (the Mac and the wide web).
 	projDrag           bool
 	projFrom, projOver string
@@ -93,6 +94,11 @@ type onHandState struct {
 	tbl tableState
 	// D966: the sidebar (sidebar.go).
 	sb sidebarState
+
+	// autosPaused (D1153): the Auto page's paused ones are unfolded.
+	autosPaused bool
+	// askOpen is the question of no task that stands whole on All tasks (openAsk).
+	askOpen string
 }
 
 // latestStep is the task's latest step or words: the newest one this Mac
@@ -282,6 +288,9 @@ func (a *App) storyOf(task *store.Task) rowStory {
 	if s := settledOf(task); s != "" {
 		return rowStory{words: s}
 	}
+	if rep != nil && att == protocol.Failed && failedReport(task) == "" {
+		return rowStory{words: a.stuckFix(task).clause(), tone: "failed"} // what it had reported is not why it failed
+	}
 	s := rowStory{}
 	// D661 (private research, 2026-11-27 §3.3 rule 4): its latest report's one person-language line; without
 	// a gist, the raw report is shown muted as what it said.
@@ -441,9 +450,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	// source is not from that source and would contradict the 1 / 9 at the head.
 	filtered := a.oh.source != ""
 	keepsOn := a.S.OnHand != nil && a.S.OnHand.Keeps != nil
-	var keeps []protocol.KeepSheet
 	if keepsOn && !filtered && q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) {
-		keeps = a.S.OnHand.Keeps
 		for id := range a.keepHidden() {
 			hidden[id] = true
 		}
@@ -628,24 +635,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 				a.helperSheet(c, h)
 			}
 			groupsIn(0)
-			for _, d := range pds {
-				a.partnerDecisionCard(c.Key("pd:"+d.DecisionID), d)
-			}
-			for _, x := range others {
-				a.otherAskRow(c, x)
-			}
-			for _, it := range looseNeeds {
-				a.needsItemCard(c, it)
-			}
-			var plain []*store.Task
-			for _, task := range needs {
-				if a.S.PendingDecision(task.ID) != nil {
-					a.needsCard(c.Key(task.ID), task)
-				} else {
-					plain = append(plain, task)
-				}
-			}
-			a.taskCards(c.Key("needs"), concat(plain, stopped, ready, failed))
+			a.needsRows(c.Key("needs"), pds, others, looseNeeds, concat(needs, stopped, ready, failed))
 		})
 	}
 	nWay := len(way)
@@ -712,9 +702,6 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 				}
 			}
 		})
-	}
-	if len(keeps) > 0 && show(2) {
-		a.keepsSection(c, keeps)
 	}
 	if len(hsRest) > 0 && show(2) {
 		a.listSection(c, "helpers", a.L.T("peers.helpers.title"), func() {
