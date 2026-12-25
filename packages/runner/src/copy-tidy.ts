@@ -173,6 +173,13 @@ interface Facts extends CopyLook {
 /** A folder a tool makes again: never worth saving out of a copy. */
 const MADE = /(^|\/)(node_modules|target|\.next|\.venv|venv|__pycache__|\.cache|\.turbo|\.gradle|\.pytest_cache|\.mypy_cache)(\/|$)/;
 
+async function sameFile(a: string, b: string, size: number): Promise<boolean> {
+  const s = await lstat(b).catch(() => undefined);
+  if (!s?.isFile() || s.size !== size) return false;
+  const [x, y] = await Promise.all([readFile(a), readFile(b)]).catch(() => [undefined, undefined]);
+  return !!x && !!y && x.equals(y);
+}
+
 async function look(task: string, copy: string, now: number): Promise<Facts> {
   const base: Facts = { task, path: copy, idleMs: 0, bytes: 0, commits: 0, files: 0, own: "", common: "", linked: false, loose: [] };
   const dirs = await gitDirs(copy);
@@ -214,7 +221,8 @@ async function look(task: string, copy: string, now: number): Promise<Facts> {
   for (const f of ig.out.split("\0")) {
     if (!f || MADE.test(f)) continue;
     const s = await lstat(join(copy, f)).catch(() => undefined);
-    if (s?.isFile() && s.size <= 256 * 1024 && small.length < 200) small.push(f);
+    // D1148: the same file, byte for byte, in the checkout it was copied from is kept there already.
+    if (s?.isFile() && s.size <= 256 * 1024 && small.length < 200 && !(base.linked && (await sameFile(join(copy, f), join(dirname(dirs.common), f), s.size)))) small.push(f);
   }
   for (const f of untracked) size += (await lstat(join(copy, f)).catch(() => undefined))?.size ?? 0;
   base.loose = [...untracked, ...small];

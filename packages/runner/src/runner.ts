@@ -8,7 +8,9 @@ import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@duct
 import { createOarHarnessPort, INVENTORY_MS, toolsDown } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
-import { autoFreshClone, cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, withOwnCopy, type ResolvedPlace } from "./places.ts";
+import { autoFreshClone, cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, withOwnCopy, type Provisioned, type ResolvedPlace } from "./places.ts";
+import { warmWords } from "./warm-copy.ts";
+import { keepAwake } from "./awake.ts";
 import { RESUME_OPEN_MS, slowOpen } from "./open-wait.ts";
 import { TIDY_DROPPED_MS, TIDY_FINISHED_MS, copyVerdict, taskVerdict, type CopyFacts, type TaskTidyFacts, type TidyPlan, type TidyRow, type TidyVerdict, type TidyWhy, type TidyWindows } from "@ducter/protocol/src/tidy.ts";
 import { browserSidecar, codexComputerBrief, computerUseGuard, type BrowserGuardHit, type BrowserOptions, type BrowserSidecar, type BrowserTool, type SidecarInput } from "./browser.ts";
@@ -547,6 +549,9 @@ export function behindLine(b: MoveBehind): string {
   return parts.join(" ");
 }
 
+/** D1151: an agent that hasn't confirmed the change by then is opened again instead. */
+const TUNE_MS = 10_000;
+
 export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt {
   const oar = createOarHarnessPort({ dataDir: core.dataDir });
   const harness = opts.harness ?? (opts.agents ? compositeHarnessPort(oar, opts.agents) : oar);
@@ -627,6 +632,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     return slashKeepsFirst(text, userEditsNote([...e].map(([path, how]) => ({ path, how }))));
   };
   const folderTimer = setInterval(sweepFolders, 60 * 60_000);
+  // D1149: a turn (or a job it left running) on this very computer keeps it from idling to sleep.
+  const sleepAgain = opts.harness ? () => {} : keepAwake(() => [...tasks.values()].some((t) => !t.ops.device && !!t.session && (t.running || (t.bg?.size ?? 0) > 0)));
   (folderTimer as { unref?: () => void }).unref?.();
   const home = opts.holders ? createHomeSessions({ open: opts.holders, local: harness, dataDir: core.dataDir }) : undefined;
   /** Where this task's sessions are opened. A browser task's stay in the home: the browser beside them ends with it. */
@@ -950,6 +957,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   // ---------- D142: a folder that isn't a git repo ----------
+  /** D1148: a working copy just made says once, with the next turn, what it has beyond git and what it lacks. */
+  function tellWarm(t: TaskRt, got: Provisioned | void) {
+    if (got?.warm && !t.dropped) t.prefix.push(warmWords(got.warm));
+  }
   const folderOf = (t: TaskRt): string | undefined => {
     const p = core.tasks.get(t.id)?.place ?? t.card.place;
     return p.kind === "folder" ? p.path : undefined;
@@ -1677,7 +1688,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.retune = true;
       return { ok: true };
     }
-    await reopenForRetune(t);
+    // Words that arrive meanwhile wait for it (send awaits t.started).
+    await (t.started = applyRetune(t));
     return { ok: true };
   }
 
@@ -1739,6 +1751,25 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /** D282: closes the session on purpose, keeping its id, so the next turn resumes it with the new options. */
+  /** D1151: in the running session where its agent can (nothing is read again); else opened again. */
+  async function applyRetune(t: TaskRt) {
+    const s = t.session;
+    if (s?.tune) {
+      t.retune = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("no answer")), TUNE_MS)));
+      try {
+        await Promise.race([s.tune({ ...(t.spec.model ? { model: t.spec.model } : {}), ...(t.spec.effort ? { effort: t.spec.effort } : {}) }), late]);
+        return;
+      } catch (err) {
+        console.log(`[runner] ${t.id}: not changed in the running session (${preview(String((err as Error)?.message ?? err), 160)}); opening it again`);
+      } finally {
+        clearTimeout(timer);
+      }
+      if (t.session !== s) return; // it ended meanwhile: the next start opens with them
+    }
+    await reopenForRetune(t);
+  }
   async function reopenForRetune(t: TaskRt) {
     t.retune = false;
     const s = t.session;
@@ -1963,7 +1994,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
           logEvent(t, { role: "system", from: "runner", raw: { carried: owed.map((o) => o.seq) } });
         }
       } else {
-        await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd });
+        tellWarm(t, await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd }));
         await startSession(t, false);
         await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
       }
@@ -3001,7 +3032,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
           const seed = await resumeOrSeed(t);
           await sendTurn(t, seed || resumeAfterRestart(t.noReportTool), "runner");
         } else {
-          await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd });
+          tellWarm(t, await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd }));
           await startSession(t, false);
           await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
         }
@@ -3219,7 +3250,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.outsideOver = true;
     }
     try {
-      await t.ops.provision(resolved);
+      tellWarm(t, await t.ops.provision(resolved));
       const seed = await resumeOrSeed(t);
       t.handedFrom = undefined;
       t.outsideOver = undefined;
@@ -3341,7 +3372,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     return;
     async function launchBody() {
     try {
-      await t.ops.provision(resolved);
+      tellWarm(t, await t.ops.provision(resolved));
       await t.sidecar?.ready();
       await startSession(t, false);
       let first = kickoff(c.title, t.noReportTool);
@@ -3728,8 +3759,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
 
     async checkEvidence(taskId, evidence) {
       const t = tasks.get(taskId);
-      // A worker's place lives on that machine: its refs stay the task's word for now.
-      if (!t || t.ops.device) return evidence;
+      if (!t) return evidence;
+      // D1150: a worker looks at its own copy; one from before can't, and the refs stay the task's word.
+      if (t.ops.device) return (await t.ops.evidence?.(core.tasks.get(taskId)?.place ?? t.card.place, t.spec.cwd ?? "", evidence).catch(() => undefined)) ?? evidence;
       return checkEvidence(core.tasks.get(taskId)?.place ?? t.card.place, t.spec.cwd, evidence);
     },
 
@@ -3759,7 +3791,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // D585: where the card stands before the person's words set it working (the turn they open).
       t.askedFrom = from === "user" && !isBusy(t) ? currentAttention(t) : undefined;
       // D282: a model or effort changed during the last turn: reopen with them before this one.
-      if (t.retune && t.session && !isBusy(t)) await reopenForRetune(t);
+      if (t.retune && t.session && !isBusy(t)) await applyRetune(t);
       // D394: a round of the task's own, due after its session compacted: a fresh session.
       if (t.freshRound && from === "partner") await startRoundAfresh(t);
       if (t.gated) {
@@ -3857,6 +3889,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
             if (archived || fresh) {
               const got = await t.ops.provision({ place: card.place, cwd: t.spec.cwd, ...((d) => (d ? { dataDir: d } : {}))(t.dataDir ?? (t.ops.device ? undefined : core.dataDir)), ...(archived ? { again: true } : {}), ...(fresh ? { fresh: { merged: mergedOf(card) } } : {}) });
               if (got && got.fresh) freshBased(t, card, got.fresh);
+              tellWarm(t, got);
             }
             await copiesReturned(t);
             seed = await resumeOrSeed(t);
@@ -4002,7 +4035,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       }
       // Never got a session (e.g. failed to start): start one from the brief.
       t.started = (async () => {
-        await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd });
+        tellWarm(t, await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd }));
         await startSession(t, false);
         await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
       })();
@@ -4104,8 +4137,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
           left = behindLine(behind);
         }
       }
+      let made: Provisioned | void;
       try {
-        await ops.provision(resolved);
+        made = await ops.provision(resolved);
       } catch (err) {
         return isOffline(err) ? away() : notMoved(`${to.name} couldn't take it: ${(err as Error).message}`, moveProblem(err));
       }
@@ -4118,6 +4152,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.running = false;
       t.sessionId = t.loggedSessionId = undefined;
       t.carried = undefined;
+      tellWarm(t, made);
       await old?.close().catch(() => {});
       await t.sidecar?.close().catch(() => false);
       t.sidecar = undefined;
@@ -4572,6 +4607,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
 
     async dispose() {
       disposed = true;
+      sleepAgain();
       unsubscribe();
       unsubscribeWhere();
       clearTimeout(sweepFirst);

@@ -35,7 +35,7 @@ export interface SessionHostOptions {
 
 export interface SessionHost {
   /** start · attach · send · interrupt · stopBackground · close, by a session's key. */
-  ops: Record<"start" | "attach" | "send" | "interrupt" | "stopBackground" | "close", (a: any) => Promise<unknown>>;
+  ops: Record<"start" | "attach" | "send" | "interrupt" | "stopBackground" | "tune" | "close", (a: any) => Promise<unknown>>;
   closeAll(): Promise<void>;
   closeIdle(): Promise<number>;
   closeOne(key: string): Promise<void>;
@@ -207,7 +207,7 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       if (asks) (s as AcpSession).onPermission((p) => o.send({ t: "perm", key: a.key, p }));
       // Answer first, then stream: the main registers its listener when the answer lands.
       setTimeout(() => void pump(a.key, s), 0);
-      return { sessionId: idOf(s), canSteer: s.canSteer, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(asks ? { asks: true } : {}), ...(steps.length ? { steps } : {}) };
+      return { sessionId: idOf(s), canSteer: s.canSteer, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(typeof s.tune === "function" ? { canTune: true } : {}), ...(asks ? { asks: true } : {}), ...(steps.length ? { steps } : {}) };
     },
     // D1100: a session the home knows from before it restarted: what it is now, or null when it is gone.
     // One that ended while nobody listened still has its last words in the journal.
@@ -217,7 +217,7 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       const last = o.journalLast?.(key);
       if (!s) return last ? { canSteer: false, busy: false, last } : null;
       const asks = "onPermission" in s;
-      return { sessionId: idOf(s), canSteer: s.canSteer, busy: busyOf(s), last: last ?? 0, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(asks ? { asks: true } : {}) };
+      return { sessionId: idOf(s), canSteer: s.canSteer, busy: busyOf(s), last: last ?? 0, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(typeof s.tune === "function" ? { canTune: true } : {}), ...(asks ? { asks: true } : {}) };
     },
     async send(a) {
       const s = need(a.key);
@@ -234,6 +234,13 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
     },
     async interrupt(a) {
       await need(a.key).interrupt();
+      return {};
+    },
+    // D1151: another model or effort between two turns, with the process kept.
+    async tune(a) {
+      const s = need(a.key);
+      if (!s.tune) throw new Error("this agent can't change it in a running session");
+      await s.tune({ ...(typeof a.model === "string" ? { model: a.model } : {}), ...(typeof a.effort === "string" ? { effort: a.effort } : {}) });
       return {};
     },
     // D521: one background job of a session here, stopped by its agent's own stop.

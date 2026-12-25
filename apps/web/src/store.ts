@@ -1409,6 +1409,7 @@ export class Store {
 
 const RANK: Record<string, number> = { test: 0, ci: 1, diff: 2, file: 3, log: 4, url: 5 };
 export const sortEvidence = (evs: EvidenceRef[]) => [...evs].sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9));
+/** Kinds a machine can check. Whether Ducter did is `check` (D1150): only that earns a ✓. */
 export const machineChecked = (kind: string) => ["test", "ci", "diff", "file"].includes(kind);
 
 /** The evidence a Done row names, as on the desktop: the best machine-checked kind, its latest
@@ -1418,6 +1419,11 @@ export function headlineEvidence(evs: EvidenceRef[]): EvidenceRef | undefined {
   const first = sorted[0];
   if (!first || !machineChecked(first.kind)) return undefined;
   return sorted.filter((e) => e.kind === first.kind).at(-1);
+}
+
+/** D1150: a ✓ is Ducter's own look, never the task's word; a × is a reproduction that failed on purpose, or a thing not found. */
+export function proofMark(e: EvidenceRef): "tick" | "cross" | "none" {
+  return isRepro(e) || e.check === "missing" ? "cross" : e.check === "verified" ? "tick" : "none";
 }
 
 /** A run that shows the problem before the fix (a reproduction): it failed on purpose, so it never
