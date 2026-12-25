@@ -234,7 +234,7 @@ Once you have eight tasks, three choices stand at the top:
 - **By project**: each project with its own tasks. One with many finished tasks folds them.
 - **Compact**: one line for each task, so forty fit on a screen. Press it again for the full rows.
 
-On a phone or a narrow window one button above the list says how it is arranged, **By state ⌄**. Tap it for the same
+On a phone or a narrow window one button above the list says how it is arranged, **By state**. Tap it for the same
 choices, the filter and your views. The magnifier at the right finds a task by its words.
 
 Your choice is kept on this device.
