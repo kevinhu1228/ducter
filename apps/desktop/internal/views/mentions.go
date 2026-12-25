@@ -643,8 +643,8 @@ func (a *App) mentionKeys(key string, mp *mentionPlace, k ui.TextKey) bool {
 	for _, s := range secs {
 		rows = append(rows, s.rows...)
 	}
-	down := k.Key == ui.KeyDown || (k.Mods == ui.Ctrl && k.Key == ui.KeyN)
-	up := k.Key == ui.KeyUp || (k.Mods == ui.Ctrl && k.Key == ui.KeyP)
+	down := k.Key == ui.KeyDown || (k.Mods == rowMods() && k.Key == ui.KeyN)
+	up := k.Key == ui.KeyUp || (k.Mods == rowMods() && k.Key == ui.KeyP)
 	switch {
 	case (down || up) && len(rows) > 0:
 		d := 1

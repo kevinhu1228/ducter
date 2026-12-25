@@ -1016,7 +1016,8 @@ export interface WorkerLink {
   readonly name: string;
   online(): boolean;
   /** One request; rejects with a WorkerOfflineError when the worker is (or goes) away. */
-  call<T = unknown>(op: string, args: unknown, timeoutMs?: number): Promise<T>;
+  /** `id` (D1155): this request's own id, for one a restarted home may ask again; else a new one. */
+  call<T = unknown>(op: string, args: unknown, timeoutMs?: number, id?: string): Promise<T>;
   /** Frames for one remote session; an `end` with offline:true arrives when the socket drops. */
   onSession(key: string, fn: (f: WorkerSessionFrame) => void, from?: number): () => void;
   /** D1100: it keeps a numbered journal of its sessions (false: one from before). */
@@ -1182,6 +1183,59 @@ export interface SendFile {
   name: string;
 }
 
+/**
+ * D1155: the session itself is over (its process ended, it was disposed of, or its computer has no such
+ * session any more): nothing said to it can arrive, now or later. Said by the harness layer from
+ * what it knows (OAR's rejection code, a session host's own list), carried over the link as `gone`,
+ * never read from an error's words. Anything else a session refuses is only that one refusal.
+ */
+export class SessionGoneError extends Error {
+  readonly gone = true;
+}
+export const isGone = (err: unknown): boolean => (err as { gone?: unknown } | undefined)?.gone === true;
+/** An error as a `res` frame says it, and back. */
+/** D1155: the running turn can't take words now; nothing was kept of them, and they are its next turn. */
+export class NotNowError extends Error {
+  readonly notNow = true;
+}
+export const isNotNow = (err: unknown): boolean => (err as { notNow?: unknown } | undefined)?.notNow === true;
+export const saidError = (err: unknown): { ok: false; error: string; gone?: true; notNow?: true } => ({ ok: false, error: err instanceof Error ? err.message : String(err), ...(isGone(err) ? { gone: true as const } : {}), ...(isNotNow(err) ? { notNow: true as const } : {}) });
+/** What a session host answers for a key it doesn't hold. */
+export const NO_SESSION = "no such session on this worker (it may have restarted)";
+/** What OAR's rejections of an ended session read as, word for word, from a process older than D1155. */
+const OLD_GONE: ReadonlySet<string> = new Set(["prompt", "steer", "queue"].flatMap((op) => ["runtime exited", "session disposed", "Session is closing", "session released; its runtime process may still be running"].map((why) => `${op} rejected: ${why}`)));
+/** D1155: nobody answered a request in time: what it asked for may have been done. */
+export class UnansweredError extends Error {
+  readonly unanswered = true;
+}
+export const isUnanswered = (err: unknown): boolean => (err as { unanswered?: unknown } | undefined)?.unanswered === true;
+/** A computer whose Ducter is older than D1155 says it only with those words. */
+export const heardError = (f: { error?: unknown; gone?: unknown; notNow?: unknown }): Error => {
+  const words = String(f.error ?? "failed");
+  if (f.notNow === true) return new NotNowError(words);
+  return f.gone === true || words === NO_SESSION || OLD_GONE.has(words) ? new SessionGoneError(words) : new Error(words);
+};
+
+/**
+ * D1155: which of a task's accepted words a send is (their seqs in the Log), under an id that is the same
+ * when a home that restarted asks again. A session kept on a computer with a request ledger (D1100)
+ * runs it once and answers `took`: the words that first asking held.
+ */
+export interface SendOnce {
+  id: string;
+  seqs: number[];
+}
+
+/** D1155: what a session says as it takes words. */
+export interface SendTaken {
+  /** A computer asked again under the same id: the words that first asking held. */
+  took?: number[];
+  /** Events of before that nobody has read yet: a turn's end among them never heard these words. */
+  behind?: number;
+  /** The same as the number of an event in its computer's journal, where it counts them. */
+  since?: number;
+}
+
 export interface HarnessSession {
   id: string; // native session id, resumable
   readonly canSteer: boolean; // harness accepts input mid-turn
@@ -1190,10 +1244,14 @@ export interface HarnessSession {
   // files on the home; a worker's session gets their bytes and writes them on its side. D259:
   // files are named in the text; `files` only lets a worker's session bring them across. D325:
   // `inputId` (a UUID) is OAR's input id; the agent's echo of the words names it where it keeps one.
-  send(text: string, mode?: "turn" | "steer" | "queue", images?: SendImage[], files?: SendFile[], inputId?: string): Promise<void>;
+  // D1155: "steer" is into the turn that runs, now; where the agent can't take it now it rejects with
+  // NotNowError and nothing was kept. Ducter never leaves words in an agent's own queue: they wait in the task's.
+  send(text: string, mode?: "turn" | "steer", images?: SendImage[], files?: SendFile[], inputId?: string, once?: SendOnce): Promise<void | SendTaken>;
   interrupt(): Promise<void>;
   close(): Promise<void>;
   events(): AsyncIterable<HarnessEvent>;
+  /** D1155: whether its process is known to have ended though its stream never said so. Asked while words wait for its turn. */
+  gone?(): Promise<boolean>;
   /** D282: the agent's own manual compaction, where the runtime has one (Codex through OAR). */
   compact?(): Promise<void>;
   /**
@@ -1340,23 +1398,27 @@ export interface Runner {
   // media (D206): pictures that go with the text (an agent that can't see them gets a line saying so).
   // conversation: the partner's own words in the conversation (task_send), the only partner-origin
   // input that may answer the person's open decision; wakes and watcher news leave it unset.
+  // D1155: resolving means the words are taken: on the Log, and said to the task once, in order,
+  // whatever happens to its session, its computer's link or this home meanwhile ("queued" while they
+  // wait; its card says why when it can't carry on). Rejecting means they never will be.
+  // keep: false for a sender with another way to go when they can't be said now (it hears the throw);
+  // true for a partner's words nobody hears a throw for (D974). By default only the partner's own words throw.
   // answer (#363): the person's answer to the task's own question, carried by Ducter (a Go, a
-  // reply on the card). Nobody is there to hear a throw, so one that can't be delivered is never
-  // lost: the task holds it and it goes first with the next words that reach it, its card says
-  // why it couldn't carry on (failed + cant.resume), and a computer that is away gets it when it
-  // is back. logged: the seq of the answer already logged as input (a restart's re-send).
-  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number; /** D974: held (never thrown) when the session can't start; goes first with the next one. */ keep?: boolean }): Promise<{ delivered: Delivery }>;
+  // reply on the card): never given up, whatever refuses it. logged: the seq of an answer logged
+  // before D1155 and not delivered (a restart's re-send).
+  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number; keep?: boolean }): Promise<{ delivered: Delivery }>;
   // D325: the person's held words (TaskCard.held): change one, take it back, or say it now.
   // Throws when that id is no longer held (it already went).
   held?(taskId: string, id: string, op: "edit" | "drop" | "now", text?: string): Promise<{ delivered?: Delivery }>;
-  interrupt(taskId: string): Promise<void>;
+  // own (D1155): Ducter's own stop (a budget, a time limit), not the person's: the next words of anyone end it.
+  interrupt(taskId: string, opts?: { own?: true }): Promise<void>;
   // Optional (D521): stop one of the task's background jobs (TaskCard.background) through its agent's own stop.
   stopBackground?(taskId: string, jobId: string): Promise<{ ok: boolean; message?: string }>;
   // Optional: resume (or start) a finished/dropped task's session and tell it to carry on.
   reopen?(taskId: string): Promise<{ delivered: Delivery }>;
   /** D395: a task that couldn't start starts in this place instead (its brief and agent stay). */
   /** D415: clearLock: 清掉旧的再试, the lock git left there is cleared first (when no git is running). */
-  restartAt?(taskId: string, place: Place, o?: { clearLock?: boolean; then?: { text: string; from: "user" | "partner"; clientId?: string } }): Promise<{ ok: boolean; message?: string }>;
+  restartAt?(taskId: string, place: Place, o?: { clearLock?: boolean }): Promise<{ ok: boolean; message?: string }>;
   // Optional: Undo a drop; merge the task branch into its base in the user's checkout; push +
   // open a draft PR (an outside effect). Each resolves with a user-facing message.
   undrop?(taskId: string): Promise<{ ok: boolean; message: string; ref?: string }>;

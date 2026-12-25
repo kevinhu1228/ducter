@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode"
@@ -241,6 +242,12 @@ type Local struct {
 func DataDir() string {
 	if d := os.Getenv("DUCTER_DATA_DIR"); d != "" {
 		return d
+	}
+	// D1162: on Windows the app keeps its own things in its own folder; ~/.ducter there is a worker's.
+	if runtime.GOOS == "windows" {
+		if dir, err := os.UserConfigDir(); err == nil {
+			return filepath.Join(dir, "Ducter")
+		}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

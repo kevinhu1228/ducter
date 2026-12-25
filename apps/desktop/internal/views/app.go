@@ -253,6 +253,9 @@ type App struct {
 	// restartAt: when the home last said it is restarting (D1057); a welcome clears it.
 	restartAt time.Time
 	conn      connectState
+	// ClientOnly: this app is a window onto a Ducter elsewhere and never runs
+	// one (D1162: the Windows app).
+	ClientOnly bool
 	// UseLocal forgets the connection to another computer and starts the
 	// app again on this Mac's own Ducter (set by main).
 	UseLocal func()

@@ -1,0 +1,7 @@
+{
+  "_source": "google-gemini/gemini-api-cli@f1c3b2be, tests/contract/decide_test.go, case http_401, verbatim.",
+  "error": {
+    "code": "unauthenticated",
+    "message": "Invalid API key"
+  }
+}

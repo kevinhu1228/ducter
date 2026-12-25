@@ -275,14 +275,16 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
 A read where a cheap answer replaces a whole turn goes through one port (`packages/core/src/decide.ts`):
 one typed question, its options, and the option that is today's behaviour. The backend answers a pick
 and, when it can, a confidence. The port gives today's behaviour back on a timeout (30 s for a model,
-3 s for Jev), an error, a pick outside the options, a confidence under the floor (0.7 by default) or a
+3 s for Jev and Gemini), an error, words the backend's own policy refuses, a pick outside the options, a confidence under the floor (0.7 by default) or a
 spent daily budget, and never throws. Every read is a `decide_read` in the Log (`looks` stream) without
 the message's words.
 
 - **Backends.** The person's cheapest model through the harness (`judgeModel`, `createHarnessAsk`) by
   default. Jev (TypeSafe's `systemone`, `packages/core/src/jev.ts`) is opt-in with the person's own key,
-  kept at `<home>/decide/jev.key` (0600); a preview until E3 passes. Set in 伙伴 › 更多 › 小判断 /
-  Partner › More › Quick calls (D1022).
+  kept at `<home>/decide/jev.key` (0600); a preview until E3 passes. Gemini (Google's `/v1beta/decisions`,
+  `gemini-decision.ts`, model `gemini-decision-2`, D1158) is the same with its own key at
+  `<home>/decide/gemini.key`: experimental, never called live yet. Its option ids are narrowed to a safe
+  set and mapped back. Set in 伙伴 › 更多 › 小判断 / Partner › More › Quick calls (D1022).
 - **What it may decide.** What a message asks or is about: work or not, which Auto, nothing, or (D1022)
   which partner a DM's new conversation is for. Never who wrote it, who was addressed by a name or a
   reply, whose thread or whose yes: those stay rules (§Safety).

@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	keycaps "github.com/wey-gu/ducter/apps/desktop/internal/keys"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/say"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
@@ -33,7 +34,7 @@ func (a *App) detailsOpen(key string) bool {
 // Details. It never truncates.
 func (a *App) quietButton(c *ui.Context, key, label, about string, strong bool, chevron int) bool {
 	t := a.T
-	name := spoken(a.L, label, about)
+	name := spoken(a.L, label, keycaps.Words(about))
 	b := ui.Row(c.Key("qb:" + key)).Gap(4).AlignItems(ui.Center).MinHeight(28).Cursor(ui.CursorPointer).
 		Role(ui.RoleButton).Label(name).Tooltip(name).Focusable().Shrink(0)
 	hover := b.Hovered() || b.Pressed()

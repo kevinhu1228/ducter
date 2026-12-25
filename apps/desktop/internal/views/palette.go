@@ -18,6 +18,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	keycaps "github.com/wey-gu/ducter/apps/desktop/internal/keys"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 )
@@ -385,9 +386,9 @@ func (a *App) palette(c *ui.Context) {
 		case c.Shortcut(ui.Cmd, ui.KeyK), c.Shortcut(ui.Cmd, ui.KeyO), c.Shortcut(0, ui.KeyEscape):
 			a.palClose() // pressed again: put away
 			return true
-		case c.Shortcut(0, ui.KeyDown), c.Shortcut(ui.Ctrl, ui.KeyN):
+		case c.Shortcut(0, ui.KeyDown), c.Shortcut(rowMods(), ui.KeyN):
 			p.at = min(at+1, max(0, len(rows)-1))
-		case c.Shortcut(0, ui.KeyUp), c.Shortcut(ui.Ctrl, ui.KeyP):
+		case c.Shortcut(0, ui.KeyUp), c.Shortcut(rowMods(), ui.KeyP):
 			p.at = max(at-1, 0)
 		case c.Shortcut(ui.Cmd|ui.Shift, ui.KeyEnter):
 			return palDo(acts, "seed")
@@ -425,7 +426,7 @@ func (a *App) palette(c *ui.Context) {
 			in := glyphInput(c.Key("pal-in"), &a.oh.swQuery, a.L.T("pal.placeholder"), t.LG).
 				OnTextKey(func(k ui.TextKey) bool {
 					// ⌃N / ⌃P walk the rows, as in every palette, not the field's lines.
-					if k.Mods == ui.Ctrl && (k.Key == ui.KeyN || k.Key == ui.KeyP) {
+					if k.Mods == rowMods() && (k.Key == ui.KeyN || k.Key == ui.KeyP) {
 						if k.Key == ui.KeyN {
 							p.at = min(p.at+1, max(0, len(rows)-1))
 						} else {
@@ -728,6 +729,7 @@ func (a *App) keycap(c *ui.Context, key, keys string) {
 		return
 	}
 	t := a.T
+	keys = keycaps.Hint(keys)
 	// "\r" stands for the Return key: drawn, never a text arrow (no emoji-capable symbols, check-glyphs).
 	mods, ret := strings.CutSuffix(keys, "\r")
 	// "\x1e" and "\x1f" stand for the up and down arrow keys: drawn too.
@@ -736,6 +738,9 @@ func (a *App) keycap(c *ui.Context, key, keys string) {
 	// "⌥" is drawn too (D530: keys drawn, never typed glyphs).
 	opt := strings.Contains(mods, "⌥")
 	mods = strings.ReplaceAll(mods, "⌥", "")
+	if ret && !keycaps.Apple { // a PC's key says its name
+		mods, ret = mods+"Enter", false
+	}
 	ui.Row(c.Key("kc:"+key)).Gap(1).Padding(1, t.S1+2).Radius(5).AlignItems(ui.Center).
 		Background(t.SurfaceSunken).InsetShadow(0, -1, 0, 0, t.Line).Shrink(0).AccessHidden(true).Children(func() {
 		if opt {

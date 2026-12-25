@@ -1,0 +1,26 @@
+{
+  "_source": "Made here in the shape of google-cli-choice.json; the options are Ducter's own.",
+  "answers": {
+    "pick": {
+      "type": "choice",
+      "choice": "none",
+      "probabilities": {
+        "k_exp": 0.015,
+        "none": 0.972,
+        "partner": 0.013
+      },
+      "confidence": 0.972
+    }
+  },
+  "usage": {
+    "total_input_tokens": 412,
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 412
+      }
+    ],
+    "total_output_tokens": 0,
+    "total_tokens": 412
+  }
+}

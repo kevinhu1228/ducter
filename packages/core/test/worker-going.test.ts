@@ -1,6 +1,7 @@
 // D1127: the home waits on a worker's long work for as long as it says it is getting somewhere; a
 // worker from before says nothing and gets the wait it always had.
 import { afterEach, expect, test } from "bun:test";
+import { isGone } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -33,4 +34,11 @@ test("word that it is getting somewhere starts the wait again; no word ends it",
   expect(await told.call<string>("provision", {}, 300)).toBe("made");
   const quiet = await pair(() => {});
   await expect(quiet.call("provision", {}, 200)).rejects.toThrow("didn't answer provision");
+});
+
+test("D1155: a computer that has no such session is heard as that, not as any other refusal", async () => {
+  const link = await pair((f, send) => send({ t: "res", id: f.id, ok: false, error: "x", ...(f.op === "send" ? { gone: true } : {}) }));
+  const why = (op: string) => link.call(op, {}).then(() => undefined, (e: unknown) => isGone(e));
+  expect(await why("send")).toBe(true);
+  expect(await why("tune")).toBe(false);
 });

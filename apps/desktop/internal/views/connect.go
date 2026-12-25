@@ -28,6 +28,9 @@ type connectState struct {
 	// firstRun: opened from the first run's card. On success this window is
 	// only a client: no local Ducter, no login item and nothing to stop.
 	firstRun bool
+	// first: the first screen of an app that is only a window (D1162): there is
+	// nothing behind the card to go Back to.
+	first bool
 }
 
 // openConnect shows the connect card, prefilled with a pair link the
@@ -53,7 +56,7 @@ func IsPairLink(s string) bool {
 
 // connectElsewhere is Settings' way to the card while this Mac runs its own Ducter.
 func (a *App) connectElsewhere() {
-	a.conn.moving = a.Backend != nil
+	a.conn.moving = a.Backend != nil || a.ClientOnly // D1162: another home's conversation never mixes in
 	a.openConnect()
 }
 
@@ -93,7 +96,7 @@ func (a *App) submitConnect() {
 		a.conn.code = code
 	}
 	a.conn.busy, a.conn.err = true, ""
-	moving, firstRun := a.conn.moving, a.conn.firstRun
+	moving, firstRun := a.conn.moving, a.conn.firstRun || a.ClientOnly // D1162: only ever a window
 	done := func(err error) {
 		a.conn.busy = false
 		if err != nil {
@@ -195,7 +198,7 @@ func (a *App) connectCard(c *ui.Context) {
 				if a.button(c, label, btnPrimary, t.ControlLG, t.Surface) {
 					a.submitConnect()
 				}
-				if !a.Unauthorized && a.button(c, a.L.T("connect.back"), btnText, t.ControlLG, t.Surface) {
+				if !a.Unauthorized && !a.conn.first && a.button(c, a.L.T("connect.back"), btnText, t.ControlLG, t.Surface) {
 					firstRun := a.conn.firstRun
 					a.conn.open = false
 					if firstRun {
@@ -204,6 +207,14 @@ func (a *App) connectCard(c *ui.Context) {
 				}
 			})
 			uiText(c, a.L.T("connect.safe")).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(1.5)
+			// D1162: someone who came to the Windows app first has nothing to connect to yet.
+			if a.conn.first {
+				ui.Row(c).Children(func() {
+					if a.quietButton(c, "none", a.L.T("connect.none"), "", false, 1) {
+						a.openLink(InstallURL)
+					}
+				})
+			}
 		})
 	}
 }

@@ -119,7 +119,8 @@ import { createTeamHands, type TeamHands } from "./team-hands.ts";
 import { createChannelBind, type ChannelBind } from "./channel-bind.ts";
 import { createChatGroups, type ChatGroups } from "./chat-groups.ts";
 import { createChannelDoor, doorReader, type ChannelDoor, type DoorJudge } from "./channel-door.ts";
-import { createDecide, DECIDE_TIMEOUT_MS, jevBackend, modelBackend, type DecideBackend } from "./decide.ts";
+import { createDecide, DECIDE_TIMEOUT_MS, geminiDecisionBackend, jevBackend, modelBackend, type DecideBackend } from "./decide.ts";
+import { createGeminiDecision, GEMINI_DECISION_TIMEOUT_MS } from "./gemini-decision.ts";
 import { createJev, JEV_TIMEOUT_MS } from "./jev.ts";
 import { createMentionRead } from "./mention-read.ts";
 import { createRouteRead } from "./route-read.ts";
@@ -891,12 +892,24 @@ export function startCore(opts: CoreOptions = {}): Core {
     () => judgeModel(brainInUse().harness, brainInUse().model),
   );
   const decideJev = jevBackend(createJev({ key: () => settings.jevKey(), ...(process.env.DUCTER_JEV_MODEL ? { model: process.env.DUCTER_JEV_MODEL } : {}) }));
+  const decideGemini = geminiDecisionBackend(
+    createGeminiDecision({
+      key: () => settings.geminiDecideKey(),
+      ...(process.env.DUCTER_GEMINI_DECISION_BASE ? { base: process.env.DUCTER_GEMINI_DECISION_BASE } : {}),
+      ...(process.env.DUCTER_GEMINI_DECISION_MODEL ? { model: process.env.DUCTER_GEMINI_DECISION_MODEL } : {}),
+    }),
+  );
   const decide = createDecide({
-    backend: () => (opts.decide ? opts.decide.backend() : process.env.NODE_ENV === "test" || !runner ? undefined : settings.decideJev() ? decideJev : decideModel),
+    backend: () => {
+      if (opts.decide) return opts.decide.backend();
+      if (process.env.NODE_ENV === "test" || !runner) return undefined;
+      const which = settings.decideBackend();
+      return which === "gemini" ? decideGemini : which === "jev" ? decideJev : decideModel;
+    },
     now: () => clock.now(),
     log: (b) => void log.append({ stream: "looks", origin: "system", kind: "decide_read", body: b }),
-    // Jev answers in well under a second; the cheapest model through a fresh harness in ~6 s (research/299 E1/E2).
-    timeoutMs: (b) => (b === "jev" ? JEV_TIMEOUT_MS : DECIDE_TIMEOUT_MS),
+    // Typed decision models answer in well under a second; the cheapest model through a fresh harness in ~6 s (research/299 E1/E2).
+    timeoutMs: (b) => (b === "jev" ? JEV_TIMEOUT_MS : b === "gemini" ? GEMINI_DECISION_TIMEOUT_MS : DECIDE_TIMEOUT_MS),
   });
   // D309: the partners on this home (the default is persona; more only in the preview).
   const customFigures = openCustomFigures({ dataDir });
@@ -2212,7 +2225,7 @@ export function startCore(opts: CoreOptions = {}): Core {
         return true;
       }
       if (!runner) return false;
-      await runner.send(taskId, text, undefined, "partner");
+      await runner.send(taskId, text, undefined, "partner", undefined, undefined, { keep: true });
       return true;
     },
     onChange: () => (onHandChanged(), void channelBindRef?.flush().catch(() => {})),
@@ -2577,7 +2590,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       const r = runner;
       return r?.workbench ? diffFromWorkbench((req) => r.workbench!(id, req)) : undefined;
     },
-    send: (id, text) => (runner ? runner.send(id, text, "queue", "ducter") : Promise.reject(new Error("no runner yet"))),
+    send: (id, text) => (runner ? runner.send(id, text, "queue", "ducter", undefined, undefined, { keep: false }) : Promise.reject(new Error("no runner yet"))),
     off: () => (process.env.DUCTER_FRESH_LOOK ?? process.env.DUCTER_SECOND_LOOK) === "off",
     // D449: on a free key a result's look is skipped; an outward Go's still gets one until the day runs low.
     frugal: (by, what) => freeBudget.frugal(by.harness) && (what === "code" || freeBudget.low()),
@@ -3214,7 +3227,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     clock,
     onChange: () => (onHandChanged(), wsUp && ws.ongoingChanged()),
     // D540: a one-off ask while a round is under way reaches it now.
-    tell: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "partner").then(() => true) : Promise.resolve(false)),
+    tell: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "partner", undefined, undefined, { keep: true }).then(() => true) : Promise.resolve(false)),
     // D609: keep_change hand is one door, through the one record (never a second arrival for the same item).
     hand: ({ keep, helper, text, from, partner }) => {
       // D837: a teammate's ask in a chat-app thread is never a Go: code guards it (a rule for

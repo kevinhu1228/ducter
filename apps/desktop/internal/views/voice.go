@@ -295,6 +295,9 @@ func (a *App) voiceObserve(ev ui.InputEvent) {
 
 // micButton is the composer's microphone: press and hold to talk.
 func (a *App) micButton(c *ui.Context) {
+	if !a.hears() {
+		return
+	}
 	t := a.T
 	label := a.L.T("voice.hold.both")
 	if k := a.voiceKeyName(); k != "" {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	keycaps "github.com/wey-gu/ducter/apps/desktop/internal/keys"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
@@ -711,7 +712,7 @@ func (a *App) iconButton(c *ui.Context, label string, size float32, kind btnKind
 // keeps the focus.
 func (a *App) iconButtonTip(c *ui.Context, key, label, tip string, size float32, kind btnKind, draw func(fg ui.Color) func(p *ui.Painter, r ui.Rect)) bool {
 	t := a.T
-	b := ui.Box(c.Key("icon:"+key)).Size(size, size).Radius(a.buttonRadius(size)).Label(label).Tooltip(tip).
+	b := ui.Box(c.Key("icon:"+key)).Size(size, size).Radius(a.buttonRadius(size)).Label(label).Tooltip(keycaps.Words(tip)).
 		Role(ui.RoleButton).Cursor(ui.CursorPointer).Focusable().Shrink(0)
 	fg := a.buttonLook(c, b, kind, size, t.Surface)
 	b.Draw(draw(fg))
@@ -1621,7 +1622,7 @@ func (a *App) findBox(c *ui.Context, key, label string, v *string, submit func()
 func (a *App) findOpener(c *ui.Context, key, label, keys string) bool {
 	t := a.T
 	track := ui.Row(c.Key("findopen:"+key)).Height(40).Gap(t.S2).Padding(0, t.S2, 0, t.S3+2+lensInset(16)).AlignItems(ui.Center).
-		Radius(t.RadiusSM).Background(t.Sunken).Border(1, t.Line).Cursor(ui.CursorText).Role(ui.RoleButton).Label(label + " (" + keys + ")").Focusable()
+		Radius(t.RadiusSM).Background(t.Sunken).Border(1, t.Line).Cursor(ui.CursorText).Role(ui.RoleButton).Label(label + " (" + keycaps.Hint(keys) + ")").Focusable()
 	if track.Hovered() {
 		track.Border(1, t.Line2)
 	}

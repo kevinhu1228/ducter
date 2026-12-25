@@ -1,7 +1,7 @@
 // The agents' sessions on one computer: opened, spoken to, stopped and closed by key, their events
 // sent out as frames. Split from worker-host.ts (D1100 phase 2, design/link.md "The holder") so the
 // process that holds sessions needs nothing else a computer does for the home.
-import { spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
+import { NO_SESSION, SessionGoneError, spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { AcpSession } from "./acp.ts";
 import { startBefore, startDeadlineMs } from "./open-wait.ts";
 import { basename, join } from "node:path";
@@ -173,7 +173,7 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
 
   const need = (key: string) => {
     const s = sessions.get(key);
-    if (!s) throw new Error("no such session on this worker (it may have restarted)");
+    if (!s) throw new SessionGoneError(NO_SESSION);
     return s;
   };
 
@@ -217,20 +217,24 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       const last = o.journalLast?.(key);
       if (!s) return last ? { canSteer: false, busy: false, last } : null;
       const asks = "onPermission" in s;
-      return { sessionId: idOf(s), canSteer: s.canSteer, busy: busyOf(s), last: last ?? 0, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(typeof s.tune === "function" ? { canTune: true } : {}), ...(asks ? { asks: true } : {}) };
+      return { sessionId: idOf(s), canSteer: s.canSteer, busy: busyOf(s), last: last ?? 0, ...((await s.gone?.().catch(() => false)) ? { gone: true } : {}), ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(typeof s.tune === "function" ? { canTune: true } : {}), ...(asks ? { asks: true } : {}) };
     },
     async send(a) {
       const s = need(a.key);
       // D772: an open ACP permission request is what the person's words answer, as on the home.
       if ("pendingPermission" in s && (s as AcpSession).pendingPermission()) {
-        (s as AcpSession).answerPermission(String(a.text ?? ""));
-        return { busy: busyOf(s) };
+        // D1155: `taken` false: they were none of its options, the request is cancelled, and the words are still the home's to say.
+        return { taken: (s as AcpSession).answerPermission(String(a.text ?? "")), busy: busyOf(s) };
       }
       // D206: pictures from the home, written here once (by their content-addressed name).
       const images = Array.isArray(a.images) ? a.images.map((i: { name?: unknown; mediaType?: unknown; data?: unknown }) => keepPicture(i)) : undefined;
       // D325: the steer's input id, so its echo matches by id there too (a main before it sends none).
-      await s.send(keepFiles(a.text, a.files), a.mode, images?.length ? images : undefined, undefined, typeof a.inputId === "string" ? a.inputId : undefined);
-      return { busy: busyOf(s) };
+      // D1155: up to which of its events here nothing can be from these words: a turn's own come after what
+      // there was before it, a steer's after what there was as it was taken.
+      const turn = a.mode !== "steer";
+      const before = o.journalLast?.(a.key);
+      const got = await s.send(keepFiles(a.text, a.files), a.mode, images?.length ? images : undefined, undefined, typeof a.inputId === "string" ? a.inputId : undefined);
+      return { busy: busyOf(s), ...(Array.isArray(a.seqs) ? { took: a.seqs } : {}), ...(got?.behind ? { behind: got.behind } : {}), ...(o.journalLast ? { since: ((turn ? before : o.journalLast(a.key)) ?? 0) + (got?.behind ?? 0) } : {}) };
     },
     async interrupt(a) {
       await need(a.key).interrupt();

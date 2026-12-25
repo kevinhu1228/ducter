@@ -955,6 +955,9 @@ and `TestEveryWindowRemembersItsPlace` (apps/desktop), `TestDialogsCloseWithCmdW
   and the 键盘 sheet, the palette, tooltips and sentences all say them (`keys-label.ts`). Two keys
   are handled, not relabelled: ⌃1–9 becomes Alt+1–9 (Ctrl+1/2 are the places and the browser's
   tabs) and ⌥⌘1–8 becomes Ctrl+Shift+1–8 (Ctrl+Alt+digit is AltGr on many European layouts).
+  The Windows app (D1162) says and binds the same ones through `internal/keys`, and ⌃N ⌃P is Alt+N Alt+P.
+  Its words are the Mac's tables read through `i18n/pc.go`: a new string with a key, "this Mac" or
+  Finder in it needs nothing more, and `TestWindowsWords` names the ones that do.
 - The browser's Back with a layer up closes it and keeps the place; otherwise it goes up a level.
   A sheet, the live view or a viewer is a history entry of its own (D578, `layer-history.ts`), so
   Back from the tab's first page closes it and stays in Ducter; closed any other way, its entry goes.

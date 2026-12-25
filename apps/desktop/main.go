@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -44,6 +45,9 @@ func main() {
 	// D1080: answering an update asked from elsewhere, without a window.
 	if len(os.Args) > 1 && os.Args[1] == updateAsksArg {
 		os.Exit(runUpdateAsks())
+	}
+	if onPC && !pcStart() {
+		return // D1162: the one already open came to the front
 	}
 	// Ducter.app: the developer override first (a scratch data folder and
 	// port), so everything below sees it.
@@ -93,10 +97,15 @@ func main() {
 		app.DraftsDir = local.SupportDir(bid)
 		app.FiguresDir = filepath.Join(local.SupportDir(bid), "figures")
 	}
+	if onPC { // D1162: the Windows app, a window onto a Ducter elsewhere
+		app.ClientOnly = true
+		app.DraftsDir = hints.DataDir()
+		app.FiguresDir = filepath.Join(hints.DataDir(), "figures")
+	}
 	app.RestoreDrafts()
 	app.SystemLang = system
 	app.Version, app.Commit = buildVersion()
-	app.OpenExternal = local.OpenURL
+	app.OpenExternal = openURL
 	// The title moment (D87): the first launch only, and never when macOS
 	// opened the app at login (in the background, with nobody looking).
 	app.PlayTitle = func() views.TitleSound {
@@ -258,18 +267,26 @@ func main() {
 	}
 
 	installApps(app) // D405: the apps' scheme, before any window
-	installPages()   // #395: an HTML file's page, its own scheme
+	if onPC {
+		app.Dock = nil // D562 is the Mac's Dock
+	}
+	installPages() // #395: an HTML file's page, its own scheme
 	mygo.App.WhenReady(func() {
 		// Asked once the app has launched, when macOS knows how it was.
 		if !local0.TitleSeen() && !mygo.App.WasOpenedAtLogin() && os.Getenv("DUCTER_NO_TITLE") == "" {
 			app.ShowTitle()
 		}
+		width, height := fitScreen(1280, 860)
+		minWidth, minHeight := 760, 580
+		if onPC { // the window's own buttons take the header's right end
+			minWidth, minHeight = min(860, width), min(580, height)
+		}
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "Ducter",
-			Width:     1280,
-			Height:    860,
-			MinWidth:  760,
-			MinHeight: 580,
+			Width:     width,
+			Height:    height,
+			MinWidth:  minWidth,
+			MinHeight: minHeight,
 			// No title bar strip: the content runs to the top and each zoom
 			// level's own bar (views.ChromeH) is the title region, with the
 			// traffic lights centered on it. The title stays for Mission
@@ -286,15 +303,20 @@ func main() {
 		})
 		app.Win = win
 		app.Desktop = desktop{win}
-		app.PageView = pageViewIn(win, local.OpenURL) // #395
+		app.PageView = pageViewIn(win, openURL) // #395
 		// D305: hold to talk and Read aloud with the Mac's own engines; Fn
 		// is watched while a window of this app is in front.
-		app.Voice, app.Speaker = voice.NewSystem(), voice.NewSpeaker()
+		if !onPC {
+			app.Voice, app.Speaker = voice.NewSystem(), voice.NewSpeaker()
+		}
 		app.PreferredLocales = mygo.App.PreferredLanguages()
 		voice.WatchFn(func(down bool) { win.Update(func() { app.FnKey(down) }) })
 		// D198, D201: 打开 / Open on an opened task: Finder, and the editors and terminals found here.
 		app.OpenFolder = local.OpenFolder
 		app.OpenCommand = local.OpenCommand // D1161
+		if onPC {
+			app.OpenFolder = func(_, path string) error { return mygo.Shell.OpenPath(path) }
+		}
 		go func() {
 			conv := func(in []local.Editor) []views.Editor {
 				var out []views.Editor
@@ -324,8 +346,21 @@ func main() {
 			if quitting {
 				return
 			}
+			if onPC && !app.MenuBarOn() {
+				mygo.App.Quit() // D1162: with no icon to come back from, closing is quitting
+				return
+			}
 			e.PreventDefault()
 			win.Hide()
+			if onPC {
+				if title, body := app.CloseNote(); title != "" {
+					go func() {
+						if err := (desktop{win}).Notify(title, body); err != nil {
+							log.Printf("ducter: the closing note: %v", err)
+						}
+					}()
+				}
+			}
 		})
 		// D407: an app window's 看草稿 opens the draft sheet here, in front.
 		app.ShowMain = func() {
@@ -341,6 +376,9 @@ func main() {
 			win.Show()
 			win.Focus()
 		})
+		if onPC { // D1162: opened again while open: the window comes back
+			mygo.App.OnSecondInstance(func([]string, string) { app.ShowMain() })
+		}
 		mygo.App.OnActivate(func(visible bool) {
 			if !visible || !win.IsVisible() {
 				win.Show()
@@ -498,6 +536,8 @@ func main() {
 		app.URL = c.URL()
 		app.RetryNow = c.RetryNow
 		app.NextAttempt = c.NextAttempt
+		// D1162: with no Ducter paired yet, a window-only app has nowhere to dial.
+		dial := sync.OnceFunc(func() { go c.Run(context.Background()) })
 		app.Pair = func(base, code string) error {
 			saved, err := remote.Pair(context.Background(), base, code, remote.DeviceName())
 			if err != nil {
@@ -509,10 +549,13 @@ func main() {
 				}
 			}
 			c.Retarget(saved.URL, saved.Token)
-			go followCLI(saved, false) // D147: `ducter` in Terminal follows the app
+			dial()
+			if !onPC { // D1162: the command line there, if any, is a worker's
+				go followCLI(saved, false) // D147: `ducter` in Terminal follows the app
+			}
 			return nil
 		}
-		app.ReadClipboard = mygo.Clipboard.ReadText
+		app.ReadClipboard = readClipboard
 		// Back to this Mac's own Ducter: forget the other one and start again, so
 		// the app runs (or wakes) the Ducter here as at any launch.
 		app.UseLocal = func() {
@@ -528,13 +571,20 @@ func main() {
 			}
 			mygo.App.Relaunch()
 		}
+		if onPC {
+			app.UseLocal = nil // there is none here
+		}
 		app.StartLocal() // no-op without a Backend
 		// A saved connection elsewhere (from before D147, or a CLI device the
 		// home since disconnected): the command line gets its own device too.
-		if os.Getenv("DUCTER_URL") == "" && token != "" {
+		if !onPC && os.Getenv("DUCTER_URL") == "" && token != "" {
 			go followCLI(remote.Saved{URL: url, Token: token}, true)
 		}
-		go c.Run(context.Background())
+		if onPC && !paired() {
+			app.FirstConnect()
+		} else {
+			dial()
+		}
 		// D293: the best way to the home that proves it is the home, at launch and
 		// every 30 s (leaving a way after two misses, moving up after two answers).
 		if os.Getenv("DUCTER_URL") == "" && token != "" {
@@ -577,6 +627,9 @@ func main() {
 // (i18n.MyGoLocale, which also links MyGo's Chinese and Ducter's words for it).
 func mygoLocale(l i18n.Lang) string { return i18n.MyGoLocale(l) }
 
+// readClipboard is the clipboard's text; a test build on a lent computer reads none.
+var readClipboard = mygo.Clipboard.ReadText
+
 func appMenu(app *views.App, l *i18n.Strings, win *mygo.Window, lc *lifecycle) *mygo.Menu {
 	// Stop Ducter only when this app really runs one now; a window onto a home elsewhere stops
 	// the local one in Settings instead (issue #303).
@@ -611,16 +664,7 @@ func appMenu(app *views.App, l *i18n.Strings, win *mygo.Window, lc *lifecycle) *
 			})},
 			mygo.Separator())
 	}
-	appItems = append(appItems,
-		&mygo.MenuItem{Role: mygo.RoleServices},
-		mygo.Separator(),
-		// Ours, not MyGo's: its zh 隐藏{app} / 退出{app} run Han into the name (D78).
-		&mygo.MenuItem{Role: mygo.RoleHide, Label: l.T("menu.hide")},
-		&mygo.MenuItem{Role: mygo.RoleHideOthers},
-		&mygo.MenuItem{Role: mygo.RoleUnhide},
-		mygo.Separator(),
-		&mygo.MenuItem{Role: mygo.RoleQuit, Label: l.T("menu.quit")},
-	)
+	appItems = append(appItems, appMenuEnd(l)...)
 	// D573: ⌘W in any window of this app. The main window: the sheet or
 	// viewer on top, or Settings, closes first; with none, the window
 	// closes (hides: Ducter keeps working, the Dock icon brings it back).
@@ -661,7 +705,7 @@ func appMenu(app *views.App, l *i18n.Strings, win *mygo.Window, lc *lifecycle) *
 		}
 	}
 	menu := mygo.NewMenu([]*mygo.MenuItem{
-		{Role: mygo.RoleAppMenu, Submenu: appItems},
+		appMenuItem(appItems),
 		{ID: "file", Label: l.T("menu.file"), Submenu: []*mygo.MenuItem{
 			{ID: "new", Label: l.T("newtask.menu"), Accelerator: "CmdOrCtrl+N", Click: show(app.NewTaskShortcut)},
 			{ID: "open", Label: l.T("switch.menu"), Accelerator: "CmdOrCtrl+O", Click: show(app.OpenSwitcher)},
@@ -683,7 +727,7 @@ func appMenu(app *views.App, l *i18n.Strings, win *mygo.Window, lc *lifecycle) *
 		}},
 		{ID: "edit", Label: l.T("menu.edit"), Submenu: []*mygo.MenuItem{
 			{Role: mygo.RoleUndo},
-			{Role: mygo.RoleRedo},
+			{Role: mygo.RoleRedo, Accelerator: redoKey},
 			mygo.Separator(),
 			{Role: mygo.RoleCut},
 			{Role: mygo.RoleCopy},
@@ -697,8 +741,8 @@ func appMenu(app *views.App, l *i18n.Strings, win *mygo.Window, lc *lifecycle) *
 				{ID: "find.next", Label: l.T("menu.find.next"), Accelerator: "CmdOrCtrl+G", Click: inMain(func() { app.FindStepAsked(1) })},
 				{ID: "find.prev", Label: l.T("menu.find.prev"), Accelerator: "CmdOrCtrl+Shift+G", Click: inMain(func() { app.FindStepAsked(-1) })},
 			}},
-			mygo.Separator(),
-			{Label: l.T("menu.speech"), Submenu: []*mygo.MenuItem{{Role: mygo.RoleStartSpeaking}, {Role: mygo.RoleStopSpeaking}}},
+			{Type: mygo.MenuItemSeparator, Hidden: onPC},
+			{Label: l.T("menu.speech"), Hidden: onPC, Submenu: []*mygo.MenuItem{{Role: mygo.RoleStartSpeaking}, {Role: mygo.RoleStopSpeaking}}},
 		}},
 		{ID: "view", Label: l.T("menu.view"), Submenu: []*mygo.MenuItem{
 			{ID: "back", Label: l.T("menu.view.back"), Accelerator: "CmdOrCtrl+[", Click: inMain(func() { app.Back() })},

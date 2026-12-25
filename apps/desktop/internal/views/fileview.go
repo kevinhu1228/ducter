@@ -35,6 +35,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/markdown/parser"
 
+	keycaps "github.com/wey-gu/ducter/apps/desktop/internal/keys"
 	"github.com/wey-gu/ducter/apps/desktop/internal/media"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
@@ -780,7 +781,7 @@ func (a *App) fileHead(c *ui.Context, fv *fileViewState, kind, name string) {
 		})
 		if fileFindable(fv) {
 			lens := ui.Box(c.Key("fv-find")).Size(t.ControlMD, t.ControlMD).Radius(t.RadiusSM).Role(ui.RoleButton).Shrink(0).
-				Label(a.L.T("file.find")).Tooltip(a.L.T("file.find.key", "⌘F")).Cursor(ui.CursorPointer).Focusable().AccessSelected(fv.finding).Draw(drawLens(t.InkSoft))
+				Label(a.L.T("file.find")).Tooltip(a.L.T("file.find.key", keycaps.Hint("⌘F"))).Cursor(ui.CursorPointer).Focusable().AccessSelected(fv.finding).Draw(drawLens(t.InkSoft))
 			if fv.finding || lens.Hovered() {
 				lens.Background(t.Sunken)
 			}
@@ -803,9 +804,9 @@ func (a *App) fileHead(c *ui.Context, fv *fileViewState, kind, name string) {
 		}
 		if kind != protocol.FileNone {
 			label := a.L.T("file.fill")
-			tip := a.L.T("file.fill.key", "⌘Return")
+			tip := a.L.T("file.fill.key", keycaps.Hint("⌘Return"))
 			if fv.fill {
-				label, tip = a.L.T("file.unfill"), a.L.T("file.unfill.key", "⌘Return")
+				label, tip = a.L.T("file.unfill"), a.L.T("file.unfill.key", keycaps.Hint("⌘Return"))
 			}
 			if a.iconButtonTip(c, "fv-fill", label, tip, t.ControlMD, btnText, drawFill(fv.fill)) {
 				a.toggleFill(fv)
