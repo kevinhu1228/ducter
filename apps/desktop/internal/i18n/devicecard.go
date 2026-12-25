@@ -125,7 +125,6 @@ var zhDeviceCard = Table{
 	"list.state.now":               "现在连着",
 	"list.state.this":              "这台",
 	"list.state.updating":          "在更新",
-	"switch.sub":                   "换谁，也可以换一台电脑",
 }
 
 var enDeviceCard = Table{
@@ -248,7 +247,6 @@ var enDeviceCard = Table{
 	"list.state.now":               "Connected",
 	"list.state.this":              "This one",
 	"list.state.updating":          "Updating",
-	"switch.sub":                   "Someone else, or another computer",
 }
 
 func init() {

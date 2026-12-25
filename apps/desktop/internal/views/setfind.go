@@ -186,6 +186,7 @@ var setIndex = []setEntry{
 	{id: "devices", tab: TabRun, key: "settings.devices.link"},
 	{id: "lend", tab: TabRun, key: "lend.entry"},
 	{id: "folder", tab: TabRun, key: "settings.folder.row"},
+	{id: "ghsign", tab: TabRun, key: "devgh.row"}, // D1145: the home's; another computer's is on its card
 	{id: "logs", tab: TabRun, key: "settings.data.logs.row", near: "settings.data.title"},
 	{id: "remove", tab: TabRun, key: "remove.title"},
 	// 更新和关于 / Updates and about

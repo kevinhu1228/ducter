@@ -425,8 +425,8 @@ const WAIT_FIRST = {
 
 /** D1142: why a repository couldn't be put on the computer picked for the task. */
 const CLONE_WORDS = {
-  zh: { none: "这里还不能把代码拉到别的电脑上。", unread: "{on} 上的 Git 读不到 {repo} 的代码。先在那台电脑上登录 GitHub，再试一次。" },
-  en: { none: "The code can't be cloned onto another computer here.", unread: "Git on {on} can't read {repo}'s code. Sign in to GitHub on that computer, then try again." },
+  zh: { none: "这里还不能把代码拉到别的电脑上。", unread: "{on} 上的 Git 读不到 {repo} 的代码。先登录 GitHub：打开「你的设备」里的 {on}，点「GitHub 登录」，再试一次。" },
+  en: { none: "The code can't be cloned onto another computer here.", unread: "Git on {on} can't read {repo}'s code. Sign in first: open {on} in Your devices, choose GitHub sign-in, then try again." },
 };
 
 /** D185: a when of the card as a routine's time trigger (at and every), else undefined. */

@@ -2203,7 +2203,7 @@ export function createWsHandler(deps: WsDeps) {
       }
       case "candidates": {
         if (!deps.loadout) throw new Error("candidates are not available");
-        send(ws, { t: "candidates", taskId: f.taskId, candidates: await deps.loadout.candidates(f.taskId) });
+        send(ws, { t: "candidates", taskId: f.taskId, candidates: await deps.loadout.candidates(f.taskId, { every: true }) }); // D1144: every agent, not the first three
         return;
       }
       case "account_usage": {

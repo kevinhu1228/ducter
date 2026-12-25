@@ -1168,7 +1168,26 @@ export function EditRow(p: {
   href?: string;
   /** D893: the values (by index) that are a quiet fact about the one before (a channel's count), muted. */
   soft?: number[];
+  /** D1145: with nothing to edit, the row's one action, a button at its right end (登录 / Sign in); onOpen does it. */
+  act?: string;
 }) {
+  if (p.act && !p.editable && !p.open)
+    return (
+      <div class="edit-row er-act">
+        <span class="grow">
+          <span class="er-head">
+            <span class="k">{p.label}</span>
+          </span>
+          {p.values.map((v) => (
+            <span key={v} class="v">
+              {v}
+            </span>
+          ))}
+          {p.muted && <span class="v m">{p.muted}</span>}
+        </span>
+        <Btn kind="secondary" size="sm" label={p.act} about={p.label} onClick={p.onOpen} />
+      </div>
+    );
   if (p.href && !p.editable)
     return (
       <a class="edit-row er-btn" href={p.href} target="_blank" rel="noopener noreferrer" aria-label={spoken(A.L, p.label, ...p.values, p.muted)}>
@@ -1215,7 +1234,7 @@ export function EditRow(p: {
       onKeyDown={(e) => {
         if (!p.open) return;
         if (e.key === "Escape") e.stopPropagation(), p.onCancel();
-        if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement)) e.preventDefault(), p.onSave();
+        if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLAnchorElement)) e.preventDefault(), p.onSave();
       }}
     >
       <span class="er-head">

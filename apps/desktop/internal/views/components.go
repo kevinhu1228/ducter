@@ -457,7 +457,7 @@ func (a *App) buttonForState(c *ui.Context, label, about string, kind btnKind, h
 	}
 	fg := a.buttonLook(c, b, kind, h, onSurface)
 	b.Children(func() {
-		uiText(c, label).FontSize(size).FontWeight(700).TextColor(fg).SingleLine().AccessHidden(about != "")
+		uiText(c, label).FontSize(size).FontWeight(700).TextColor(fg).SingleLine().Shrink(1).MinWidth(0).AccessHidden(about != "")
 	})
 	return !disabled && b.Clicked()
 }
@@ -493,7 +493,7 @@ func (a *App) busyButton(c *ui.Context, label, about string, height float32, onS
 	}
 	b.Children(func() {
 		ui.Box(c).Size(12, 12).Shrink(0).Center().AccessHidden(true).Children(func() { ui.Spinner(c).Size(11, 11) })
-		uiText(c, label).FontSize(size).FontWeight(700).TextColor(t.InkSoft).SingleLine().AccessHidden(true)
+		uiText(c, label).FontSize(size).FontWeight(700).TextColor(t.InkSoft).SingleLine().Shrink(1).MinWidth(0).AccessHidden(true)
 	})
 }
 

@@ -420,8 +420,8 @@ func (a *App) headFacts(task *store.Task) []string {
 }
 
 // taskWho is the meta line's second half: who does it (the agent and the
-// model in words; no coin at this size, D213), where, and Switch who does
-// it as a small action. D291: each fact its own small element, spaced by
+// model in words; no coin at this size, D213) and where. Changing any of it
+// is the card at the composer (D1144). D291: each fact its own small element, spaced by
 // the gap, never joined by "·".
 func (a *App) taskWho(c *ui.Context, task *store.Task) {
 	t := a.T
@@ -444,10 +444,6 @@ func (a *App) taskWho(c *ui.Context, task *store.Task) {
 			if why != "" {
 				wt.Tooltip(why)
 			}
-		}
-		// D549: once: the failure block's own 换谁来做 button stands for it.
-		if canSwitch(task) && !a.cantOffersSwitch(task) && a.quietLink(c.Key("sw"), "who:"+task.ID, a.L.T("who.switch"), a.L.T("who.switch")) {
-			a.openSwitch(task.ID)
 		}
 	})
 }

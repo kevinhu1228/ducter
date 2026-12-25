@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -32,14 +31,11 @@ type loadoutState struct {
 	// settings frame it was sent against (a newer one is the server's word).
 	pending     *protocol.Brain
 	pendingFrom *protocol.Settings
-	// switchFor is the task whose 换谁来做 is open; pick the chosen row;
-	// switching the "harness/model" sent; switchMsg its outcome.
-	switchFor string
-	pick      string
-	switching string
-	switchMsg string
-	switchOK  bool
-	switchAt  time.Time
+	// switchFor is the task whose card is open (composertune.go), whose
+	// candidates follow the computers; switching who or where was sent and
+	// switchingFor its task; switchErr why errFor's last move didn't happen.
+	switchFor, switching, switchingFor string
+	switchErr, errFor                  string
 }
 
 // brain is what the partner thinks with: a switch just made, else the
@@ -1512,32 +1508,26 @@ func canSwitch(task *store.Task) bool {
 	return task.Harness() != ""
 }
 
-// openSwitch opens 换谁来做 / Switch who does it for a task, asking who
-// could do it.
+// openSwitch opens the one card at the task's composer on who does it
+// (D1144), asking who could do it; again, it closes.
 func (a *App) openSwitch(id string) {
-	lo := &a.lo
+	lo, ct := &a.lo, &a.ctune
 	if lo.switchFor == id {
-		lo.switchFor = ""
+		a.closeSwitch()
 		return
 	}
-	lo.switchFor, lo.pick, lo.switchMsg = id, "", ""
+	lo.switchFor, lo.switchErr = id, ""
+	ct.open, ct.openFor, ct.page, ct.draft = true, id, "agents", nil
 	a.send(protocol.CandidatesReq{T: "candidates", TaskID: id})
-	// D282: and the agents' own model lists, for the in-place model and effort rows.
+	// D282: and the agents' own model lists, for the model and effort.
 	a.send(protocol.TaskNewOptions{T: "task_new_options"})
 }
 
-// tuneInPlace is the model and effort of the agent doing the task, changed
-// in place (D282): a pick goes at once, and the agent's own session carries
-// on with it from its next turn. Only where the agent lists its own models.
-func (a *App) tuneInPlace(c *ui.Context, task *store.Task, device string) {
-	models, model, effort, ok := a.liveTune(task, device)
-	if !ok {
-		return
-	}
-	h := task.Harness()
-	a.switchTuneRows(c, h, models, model, effort, func(m, e string) {
-		a.send(protocol.TaskSwitch{T: "task_switch", TaskID: task.ID, Harness: h, Model: m, Effort: e})
-	})
+// closeSwitch puts the card away with what was set and not moved.
+func (a *App) closeSwitch() {
+	ct := &a.ctune
+	ct.open, ct.openFor, ct.page, ct.draft, ct.drawn = false, "", "", nil, ""
+	a.lo.switchFor, a.lo.switchErr = "", ""
 }
 
 // liveTune is the doing agent's own live model list on that computer (D282,
@@ -1575,43 +1565,6 @@ func (a *App) liveTune(task *store.Task, device string) (models []protocol.Model
 	}
 	return models, model, effort, true
 }
-
-// switchTuneRows is 换谁来做's in-place Model and Effort rows of chips.
-func (a *App) switchTuneRows(c *ui.Context, h string, models []protocol.ModelChoice, model *protocol.ModelChoice, effort string, pick func(m, e string)) {
-	t := a.T
-	line := func(key, name string, body func()) {
-		ui.Row(c.Key(key)).Gap(t.S2).AlignItems(ui.Start).Children(func() {
-			uiText(c, name).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).Width(64).Shrink(0).Padding(6, 0, 0, 0).SingleLine()
-			ui.Row(c).Grow(1).MinWidth(0).Gap(t.S1 + 2).Wrap().AlignItems(ui.Center).Role(ui.RoleRadioGroup).Label(name).Children(body)
-		})
-	}
-	ui.Column(c.Key("switch-tune")).Gap(t.S1 + 2).Children(func() {
-		line("sw-models", a.L.T("newtask.model"), func() {
-			for _, m := range models {
-				on := model != nil && m.ID == model.ID
-				if a.choice(c, "sw-model:"+m.ID, m.Label, on, "") && !on {
-					pick(m.ID, "")
-				}
-			}
-		})
-		if model != nil && len(model.Efforts) > 0 {
-			line("sw-efforts", a.L.T("newtask.effort"), func() {
-				for _, e := range model.Efforts {
-					tag := ""
-					if e == model.DefaultEffort {
-						tag = "default"
-					}
-					if a.choice(c, "sw-effort:"+e, a.effortWord(e), e == effort, tag) && e != effort {
-						pick(model.ID, e)
-					}
-				}
-			})
-		}
-		a.note(c, a.L.T("switch.tune.note", harnessName(h)))
-	})
-}
-
-func candKey(cd protocol.Candidate) string { return cd.Harness + "/" + cd.Model }
 
 // candName is "Claude Code 的 Opus" / "Claude Code with Opus" (D296: a phrase).
 func (a *App) candName(cd protocol.Candidate) string {
@@ -1653,33 +1606,42 @@ func (a *App) candReason(cd protocol.Candidate) string {
 	return strings.Join(parts, a.L.T("phrase.sep"))
 }
 
-// drainSwitch takes the server's answer to a switch.
+// drainSwitch takes the server's answer to a switch: done, the card goes and
+// the chip's quiet line says it; refused, the card says why with what was set
+// still there (a toast when it was put away meanwhile).
 func (a *App) drainSwitch() {
-	lo := &a.lo
+	lo, ct := &a.lo, &a.ctune
 	res := a.S.SwitchResults
 	a.S.SwitchResults = nil
 	for _, r := range res {
-		if r.TaskID != lo.switchFor && lo.switchFor != "" {
-			continue
+		to := ""
+		if lo.switchingFor == r.TaskID {
+			to = lo.switching
+			lo.switching, lo.switchingFor = "", ""
 		}
-		to := lo.switching
-		lo.switching = ""
-		if r.OK && to == "" {
+		if r.OK {
 			// D354: a model or effort in place, nothing named as switching: its
 			// own quiet line says it, never "Continued on" with no one.
+			if to != "" {
+				ct.said, ct.saidFor, ct.saidAt = a.L.T("who.done", to), r.TaskID, a.Now()
+				if ct.openFor == r.TaskID {
+					a.closeSwitch()
+				}
+			}
 			continue
 		}
-		lo.switchAt = a.Now()
-		lo.switchOK = r.OK
-		if r.OK {
-			lo.switchMsg = a.L.T("who.done", to)
-			lo.switchFor = ""
+		why := r.Message
+		if r.MoveRefused != nil {
+			why = a.moveRefusedWords(*r.MoveRefused)
+		}
+		why = a.L.T("who.failed", why)
+		if ct.saidFor == r.TaskID {
+			ct.said = "" // what was said of the model or effort didn't happen
+		}
+		if ct.open && ct.openFor == r.TaskID {
+			lo.switchErr, lo.errFor = why, r.TaskID
 		} else {
-			why := r.Message
-			if r.MoveRefused != nil {
-				why = a.moveRefusedWords(*r.MoveRefused)
-			}
-			lo.switchMsg = a.L.T("who.failed", why)
+			a.toast(why)
 		}
 	}
 }
@@ -1693,166 +1655,6 @@ func (a *App) moveRefusedWords(r protocol.MoveRefused) string {
 		why = a.L.T("move.no.other", wholeName(r.To))
 	}
 	return a.L.T("move.refused", why, wholeName(r.From)) // each name kept whole: it never wraps inside itself
-}
-
-// switchSheet is 换谁来做 / Switch who does it: who does it now, the top
-// three others with why and the limit each, the ones that can't greyed
-// with why, and 换到 X 接着做 / Continue on X.
-func (a *App) switchSheet(c *ui.Context, task *store.Task) {
-	t := a.T
-	lo := &a.lo
-	a.drainSwitch()
-	if lo.switchMsg != "" && a.Now().Sub(lo.switchAt) < 6*time.Second && (lo.switchFor == "" || lo.switchFor == task.ID) {
-		c.After(6*time.Second - a.Now().Sub(lo.switchAt))
-		tone := noticeDone
-		if !lo.switchOK {
-			tone = noticeAlert
-		}
-		a.notice(c, "switch-said", tone, func() {
-			if lo.switchOK {
-				a.glyph(c, 22, drawCheck(t.Done.Ink))
-			}
-		}, func() {
-			uiText(c, keepClauses(lo.switchMsg)).FontSize(t.SM).FontWeight(700).MaxLines(3)
-		}, nil)
-	}
-	if lo.switchFor != task.ID {
-		return
-	}
-	cands, asked := a.S.Candidates[task.ID]
-	running := task.Attention() == protocol.Working || task.Attention() == protocol.Queued
-	sheet := ui.Column(c.Key("switch-sheet")).Gap(t.S3).Padding(t.S4, t.S5).Radius(t.RadiusLG).Background(t.Surface).
-		Shadow(0, t.Raised.Y, 0, 0, t.Raised.Color).Role(ui.RoleDialog).Label(a.L.T("who.switch"))
-	a.enter(c, sheet)
-	sheet.Children(func() {
-		ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-				a.heading(c, a.L.T("who.switch"), t.LG)
-				// D161 (6): with two or more computers the sheet says it covers where too.
-				if a.manyComputers() {
-					uiText(c, a.L.T("switch.sub")).FontSize(t.SM).TextColor(t.InkMuted)
-				}
-			})
-			if a.button(c, a.L.T("loadout.cancel"), btnText, t.ControlSM, t.Surface) {
-				lo.switchFor = ""
-			}
-		})
-		// D282: the same agent, another model or effort, in place.
-		curDev := ""
-		for _, cd := range cands {
-			if cd.Current {
-				curDev = cd.Device
-			}
-		}
-		a.tuneInPlace(c, task, curDev)
-		if running {
-			a.note(c, a.L.T("who.switch.note"))
-		} else {
-			a.note(c, a.L.T("who.switch.note.idle"))
-		}
-		if !asked {
-			a.note(c, a.L.T("who.loading"))
-			return
-		}
-		free := 0
-		var chosen *protocol.Candidate
-		// D157: two or more computers: who and where together (where.md §6.2).
-		multi := whereRows(cands)
-		if multi {
-			a.islandStrip(c, task, cands, &lo.pick)
-		}
-		ui.Column(c).Gap(t.S2).Children(func() {
-			order, by := groupCands(cands)
-			if !multi {
-				order, by = []string{""}, map[string][]int{"": nil}
-				for i := range cands {
-					by[""] = append(by[""], i)
-				}
-			}
-			for _, dev := range order {
-				if multi {
-					dv := a.computerOf(dev)
-					name := dev
-					if dv != nil {
-						name = dv.Name
-					}
-					// D161 (9): a group head is the device's mini card: its clay, its name, its state.
-					ui.Row(c.Key("grp:"+dev)).Gap(t.S2).Padding(t.S2, t.S2, 0, t.S1).AlignItems(ui.Center).Children(func() {
-						if dv != nil {
-							a.deviceClay(c, "grp:"+dev, dv).Size(36, 28).Shrink(0)
-						}
-						uiText(c, name).FontSize(t.MD).FontWeight(800).TextColor(t.Ink)
-						if s := a.computerState(dv); s != "" {
-							ink := t.InkMuted
-							if dv != nil && dv.State == protocol.DeviceAsleep {
-								ink = t.Asleep.Ink
-							}
-							uiText(c, s).FontSize(t.SM).TextColor(ink) // its own element (D296)
-						}
-					})
-				}
-				for _, i := range by[dev] {
-					cd := cands[i]
-					key := candKey(cd)
-					if multi {
-						key = candKeyOn(cd)
-					}
-					off := cd.Blocked != ""
-					if !off && !cd.Current {
-						free++
-					}
-					on := lo.pick == key && !off && !cd.Current
-					if on {
-						chosen = &cands[i]
-					}
-					name := a.candName(cd)
-					reason := a.candReason(cd)
-					if r := a.whereCandReason(cd); r != "" {
-						reason = r
-					}
-					if a.candRow(c, key, cd.Harness, name, reason, off, cd.Current, on) {
-						lo.pick = key
-					}
-				}
-			}
-		})
-		if free == 0 {
-			a.note(c, a.L.T("cand.none"))
-			return
-		}
-		if chosen == nil {
-			return
-		}
-		// D157: another computer: what moving does, then 换到 {device} 上接着做.
-		cur := ""
-		for _, cd := range cands {
-			if cd.Current {
-				cur = cd.Device
-			}
-		}
-		moving := multi && chosen.Device != "" && chosen.Device != cur
-		if moving {
-			a.moveLines(c, task, *chosen)
-		}
-		ui.Row(c).Children(func() {
-			label := a.L.T("who.go", a.candName(*chosen))
-			if moving {
-				label = a.L.T("switch.move.go", chosen.DeviceName)
-			}
-			if lo.switching != "" {
-				uiText(c, label+"…").FontSize(t.SM).FontWeight(700).TextColor(t.InkMuted)
-				return
-			}
-			if a.buttonFor(c, label, task.Title(), btnPrimary, t.ControlMD, t.Surface) {
-				lo.switching = a.candName(*chosen)
-				sw := protocol.TaskSwitch{T: "task_switch", TaskID: task.ID, Harness: chosen.Harness, Model: chosen.Model}
-				if moving {
-					sw.Device = chosen.Device
-				}
-				a.send(sw)
-			}
-		})
-	})
 }
 
 // whoSentence is who does a task and why, as one sentence for Details:

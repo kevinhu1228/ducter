@@ -9,39 +9,17 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D282: in the opened task's Switch who does it, the agent doing it lists
-// its own models and efforts; a pick switches in place (the same agent, its
-// session carries on), and the transcript says it with one hairline and its
-// time.
+// D282, D1144: the opened task's card changes the agent's own model and effort
+// in place (composertune_test.go), and the transcript says it with one hairline
+// and its time.
 func TestSwitchInPlace(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
-		app, sent, tt := newTaskApp(t, lang)
+		app, _, _ := newTaskApp(t, lang)
 		L := app.L
 		app.OpenTask("t_newtask")
 		models := tuneModels()
 		models[0].Device = "" // one computer
 		app.Receive(protocol.ServerFrame{T: "task_new_options", Models: models})
-		app.Receive(protocol.ServerFrame{T: "candidates", TaskID: "t_newtask", Candidates: []protocol.Candidate{
-			{Harness: "claude-code", Model: "opus", Current: true, Reason: protocol.CandidateReason{Kind: "current"}},
-			{Harness: "codex", Reason: protocol.CandidateReason{Kind: "fit"}},
-		}})
-		app.lo.switchFor = "t_newtask"
-		tt.Frame()
-		for _, s := range []string{L.T("newtask.model"), "Sonnet 5.5", L.T("newtask.effort"), L.T("switch.tune.note", "Claude Code")} {
-			if !hasText(tt, s) {
-				t.Fatalf("%s: no %q in the switch sheet: %q", lang, s, tt.Texts())
-			}
-		}
-		newTaskShot(t, tt, "switch-tune-"+string(lang))
-		click(t, tt, "Sonnet 5.5")
-		sw, ok := lastFrame[protocol.TaskSwitch](sent)
-		if !ok || sw.Harness != "claude-code" || sw.Model != "sonnet" || sw.Effort != "" || sw.TaskID != "t_newtask" {
-			t.Fatalf("%s: the model in place: %+v", lang, sw)
-		}
-		click(t, tt, L.T("effort.high"))
-		if sw, _ = lastFrame[protocol.TaskSwitch](sent); sw.Model != "opus" || sw.Effort != "high" {
-			t.Fatalf("%s: the effort in place keeps its model: %+v", lang, sw)
-		}
 
 		// The hairlines: another model, another agent, with their time.
 		task := app.S.Tasks["t_newtask"]

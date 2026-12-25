@@ -462,11 +462,11 @@ going when MacBook closes*, *Needs your signed-in taobao.com*, *Only MacBook has
   *MacBook is asleep*, and starts when the Mac wakes. When another computer could do it with a
   difference you'd notice (you'd sign in there), one card asks: **Wait for it** (if you don't
   answer, it waits; nothing is lost) or **Do it on hel now**.
-- **Change it** with **Switch who does it** on the task: on the Mac, a strip of your islands shows
-  each computer with its AI agents, and the list below is grouped by computer, with why a row
-  can't take it. Choosing a row on another computer says what moving does and reads **Continue on
-  MacBook**: the task carries on there from its last saved progress; a repo's branch is pushed
-  first, and changes that aren't committed stay where they are. A folder can't move.
+- **Change it** where you write to the task: tap the agent and model under its box. The card has a
+  line for the **Model**, **Who does it** and the **Computer**. Choose another computer and it says
+  what moving does, then **Continue on MacBook**: the task carries on there from its last saved
+  progress; a repo's branch is pushed first, and changes that aren't committed stay where they are.
+  A computer that is asleep or can't be reached is grey until it's back. A folder can't move.
 - **New task**: with two computers, the card names the one it starts on (**hel**); tap it
   to choose another. A repository goes to its copy on that computer, with its branch; when there is
   none yet, as on a computer you just added, the row says **Gets the code there first** and Ducter
@@ -475,8 +475,10 @@ going when MacBook closes*, *Needs your signed-in taobao.com*, *Only MacBook has
   no address to clone from needs a folder you pick there. The projects in each computer's Ducter folder (`~/Ducter/projects` on a Mac,
   `~/ducter/projects` on Linux) are in the folder
   list; **Add a folder…** for each computer makes a new folder there, chooses one already there,
-  or clones a repository onto it, from your phone too. A computer signs in to GitHub itself:
-  see [How do I sign in to GitHub on my server?](faq.md#how-do-i-sign-in-to-github-on-my-server).
+  or clones a repository onto it, from your phone too.
+- **GitHub sign-in** is on each computer's card: who it's signed in as, or **Sign in**. Tasks there
+  use it to get your private repositories and push code. See
+  [How do I sign in to GitHub on my server?](faq.md#how-do-i-sign-in-to-github-on-my-server).
 - **About to close your laptop?** Say *"I'm closing my laptop"*, or choose **Move before closing**
   on its card in Devices. One card says what moves to a computer that stays awake and what can
   only run on the laptop; **Move them** is what happens if you don't answer, after a minute.

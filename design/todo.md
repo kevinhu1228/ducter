@@ -3324,9 +3324,9 @@ computer part; 我要合电脑了; the parcel's Lands / Waits / Moves. Still ope
       `models`; an older one leaves the card on the tier table), and Claude Code's `get_settings`
       read-back refusing an effort its settings clamp (the task then fails to start, with OAR's
       line). Trigger: the author's next run with the Mac switched on.
-- [ ] **D202: the switch sheet (换谁来做) picks a model and effort** the same way (today it keeps
-      its rows per model and drops the effort on a switch). Trigger: the first ask to switch to a
-      deeper effort mid-task.
+- [ ] **D1144: an effort for the new agent before the move** (the card shows the model there, not
+      its levels; the effort is set after it has moved). Trigger: the first ask to switch to a
+      deeper effort in the same move.
 - [ ] **D203, D204: live check** on hel + the Mac (a worker on this build answers `repos`, `browse`
       and `clone`; an older one shows "needs an update" on both cards), and a real clone from the
       phone onto the Mac (a private GitHub repo over https with the Mac's keychain, and over ssh with
