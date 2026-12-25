@@ -745,7 +745,7 @@ export function createRoutines(opts: {
     const last = goal && attempt === 0 && s.lastRun?.taskId ? tasks.get(s.lastRun.taskId) : undefined;
     if (last && (last.attention === "done" || last.attention === "done_claimed" || last.attention === "needs_you" || last.attention === "blocked" || (last.attention === "working" && s.lastRun!.state === "done")) && (!r.harness || !last.harness || last.harness === r.harness)) {
       try {
-        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId), briefTold.get(r.routineId) === r.brief ? undefined : r.brief, extra.goOn, tasks.openQuestions(last.taskId)), undefined, "ducter");
+        await runner.send(last.taskId, workRoundAgain(at, opts.rules?.(r.routineId), briefTold.get(r.routineId) === r.brief ? undefined : r.brief, extra.goOn, tasks.openQuestions(last.taskId)), undefined, "ducter", undefined, undefined, { keep: false });
         briefTold.set(r.routineId, r.brief);
         started(last.taskId);
         return;
@@ -1331,7 +1331,7 @@ export function createRoutines(opts: {
         const { taskId } = s.running;
         const w = words(W, langOfText(s.r.name));
         log.append({ stream: `task:${taskId}`, origin: "system", kind: "subject_info", body: { taskId, text: fill(w.budgetStop, { name: s.r.name, cap: tokensWords(cap) }) } });
-        void opts.runner()?.interrupt(taskId).catch(() => {});
+        void opts.runner()?.interrupt(taskId, { own: true }).catch(() => {});
         finishRun(s, "failed", e.seq, "budget", { noRetry: true, counts: false });
       }
     } else if (e.kind === "read_receipt") {

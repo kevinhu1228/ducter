@@ -5,7 +5,8 @@
 // the main's address and the worker's device token is added (the main's gate accepts a worker
 // token beside the task's role token on /mcp, nowhere else).
 import { dequeuePr, mergePr } from "@ducter/protocol/src/pr-merge.ts";
-import { MERGE_HOWS } from "@ducter/protocol/src/refusals.ts";
+import { MERGE_HOWS, refuse } from "@ducter/protocol/src/refusals.ts";
+import { saidError } from "@ducter/protocol/src/internal.ts";
 import { carryHost } from "./carry-host.ts";
 import { runCheck } from "@ducter/protocol/src/checks-run.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
@@ -303,10 +304,15 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
           said = Date.now();
           o.send({ t: "going", id: f.id });
         };
-        const result = await op(f.args ?? {}, going);
+        // D1159: the home may not know of a turn here (it restarted, or let go of a session while this
+        // computer was away): what it leaves is never committed in the middle of it.
+        const { place, pr } = (f.args ?? {}) as { place?: Place; pr?: PrOptions };
+        const commits = f.op === "merge" || (f.op === "openPr" && pr?.commit !== undefined);
+        const inTurn = commits && place?.kind === "repo" && !!place.worktree && (await sessions.workingIn(place.worktree));
+        const result = inTurn ? refuse("still_working") : await op(f.args ?? {}, going);
         o.send({ t: "res", id: f.id, ok: true, result: result ?? null });
       } catch (err) {
-        o.send({ t: "res", id: f.id, ok: false, error: err instanceof Error ? err.message : String(err) });
+        o.send({ t: "res", id: f.id, ...saidError(err) });
       } finally {
         if (crit) inCritical--;
       }

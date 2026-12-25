@@ -1,7 +1,7 @@
 // The agents' sessions on one computer: opened, spoken to, stopped and closed by key, their events
 // sent out as frames. Split from worker-host.ts (D1100 phase 2, design/link.md "The holder") so the
 // process that holds sessions needs nothing else a computer does for the home.
-import { spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
+import { isNotNow, NO_SESSION, SessionGoneError, spanText, stepsText, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { AcpSession } from "./acp.ts";
 import { startBefore, startDeadlineMs } from "./open-wait.ts";
 import { basename, join } from "node:path";
@@ -43,6 +43,8 @@ export interface SessionHost {
   held(): string[];
   turning(): number;
   turningOn(harness: string): number;
+  /** D1159: a session works, or opens, in this folder now. */
+  workingIn(cwd: string): Promise<boolean>;
 }
 
 /** D1103: on the home itself only Ducter's own tools go through the door; the person's Mem and their own servers on this computer are where they were. */
@@ -107,6 +109,8 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
   const now = o.now ?? (() => performance.now());
   const sessions = new Map<string, HarnessSession>();
   const harnessOf = new Map<string, string>(); // session key -> its AI agent (D156)
+  const cwdOf = new WeakMap<HarnessSession, string>(); // the folder each works in
+  const opening = new Set<{ cwd: string }>();
   /** D206: a picture the home sent with a message, kept in <dataDir>/media-in under its own name. */
   const keepPicture = (i: { name?: unknown; mediaType?: unknown; data?: unknown }) => {
     const name = basename(String(i.name ?? "")).replace(/[^A-Za-z0-9._-]/g, "") || "picture";
@@ -149,13 +153,47 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
     }
   };
 
+  /**
+   * D1155: a home from before it (a Mac's app updates before its home) has no list of its own for words
+   * that can't go into the turn that runs: it asks for them to be queued, or steers into a turn just over,
+   * and counts on them arriving. They wait here, each its own next turn as an agent's own queue did, and
+   * after its Stop they go with the next words. A home from D1155 on says `keeps`, and hears "not now".
+   */
+  interface Kept { text: string; images?: Parameters<HarnessSession["send"]>[2]; inputId?: string }
+  const kept = new Map<HarnessSession, { words: Kept[]; stopped?: boolean }>();
+  const goesNext = (s: HarnessSession) => ((k) => !!k?.words.length && !k.stopped)(kept.get(s));
+  const keep = (s: HarnessSession, w: Kept) => {
+    const k = kept.get(s) ?? { words: [] };
+    kept.set(s, k);
+    k.words.push(w);
+  };
+  async function sayKept(key: string, s: HarnessSession) {
+    if (busyOf(s) || !goesNext(s)) return;
+    const k = kept.get(s)!;
+    const w = k.words.shift()!;
+    try {
+      await s.send(w.text, "turn", w.images, undefined, w.inputId);
+    } catch (err) {
+      if (kept.get(s) === k && (isNotNow(err) || busyOf(s))) return void k.words.unshift(w); // a turn of its own began first
+      unsaid(key, s, [w], err);
+    }
+  }
+  const unsaid = (key: string, s: HarnessSession, words: Kept[], err: unknown) => {
+    for (const w of words) o.send({ t: "ev", key, ev: hideKept({ role: "system", text: `delivery failed: ${String(err instanceof Error ? err.message : err).slice(0, 300)}. It didn't hear: ${w.text.slice(0, 500)}` }), busy: busyOf(s), sessionId: idOf(s) });
+  };
+
   async function pump(key: string, s: HarnessSession) {
     let error: string | undefined;
     try {
-      for await (const ev of s.events()) o.send({ t: "ev", key, ev: hideKept(wireEvent(ev)), busy: busyOf(s), sessionId: idOf(s) });
+      for await (const ev of s.events()) {
+        o.send({ t: "ev", key, ev: hideKept(wireEvent(ev)), busy: busyOf(s) || goesNext(s), sessionId: idOf(s) });
+        if (ev.turnEnd) void sayKept(key, s);
+      }
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     }
+    unsaid(key, s, kept.get(s)?.words.splice(0) ?? [], "its session ended first");
+    kept.delete(s);
     if (sessions.get(key) === s) sessions.delete(key);
     o.send({ t: "end", key, ...(error ? { error } : {}) });
   }
@@ -173,7 +211,7 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
 
   const need = (key: string) => {
     const s = sessions.get(key);
-    if (!s) throw new Error("no such session on this worker (it may have restarted)");
+    if (!s) throw new SessionGoneError(NO_SESSION);
     return s;
   };
 
@@ -187,6 +225,8 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       const what = `${String(a.spec?.harness ?? "?")}${a.spec?.resumeSessionId ? " resume" : ""}`;
       o.log?.(`session start (${what}) in ${String(a.spec?.cwd ?? "?")}`);
       let s: HarnessSession;
+      const mine = { cwd: String(a.spec?.cwd ?? "") };
+      opening.add(mine);
       try {
         s = await startBefore(o.harness.start(o.keys ? o.keys.withKeys(spec) : spec), (o.startDeadlineMs ?? startDeadlineMs)(spec), String(a.spec?.harness ?? "the agent"), (late) => {
           // The home was told this start took too long and carries on with a new session: one that
@@ -197,10 +237,13 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       } catch (err) {
         o.log?.(`session start (${what}) failed after ${spanText(now() - t0)}: ${String(err instanceof Error ? err.message : err).slice(0, 300)}`);
         throw err;
+      } finally {
+        opening.delete(mine);
       }
       const steps = s.openSteps ?? [];
       o.log?.(`session start (${what}) took ${spanText(now() - t0)}${steps.length ? `: ${stepsText(steps)}` : ""}`);
       sessions.set(a.key, s);
+      cwdOf.set(s, mine.cwd);
       harnessOf.set(a.key, String(a.spec?.harness ?? ""));
       // D772: an ACP agent here asking for permission: up to the home, where the person decides.
       const asks = "onPermission" in s;
@@ -217,23 +260,54 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
       const last = o.journalLast?.(key);
       if (!s) return last ? { canSteer: false, busy: false, last } : null;
       const asks = "onPermission" in s;
-      return { sessionId: idOf(s), canSteer: s.canSteer, busy: busyOf(s), last: last ?? 0, ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(typeof s.tune === "function" ? { canTune: true } : {}), ...(asks ? { asks: true } : {}) };
+      return { sessionId: idOf(s), canSteer: s.canSteer, busy: busyOf(s), last: last ?? 0, ...((await s.gone?.().catch(() => false)) ? { gone: true } : {}), ...(typeof s.stopBackground === "function" ? { canStop: true } : {}), ...(typeof s.tune === "function" ? { canTune: true } : {}), ...(asks ? { asks: true } : {}) };
     },
     async send(a) {
       const s = need(a.key);
       // D772: an open ACP permission request is what the person's words answer, as on the home.
       if ("pendingPermission" in s && (s as AcpSession).pendingPermission()) {
-        (s as AcpSession).answerPermission(String(a.text ?? ""));
-        return { busy: busyOf(s) };
+        // D1155: `taken` false: they were none of its options, the request is cancelled, and the words are still the home's to say.
+        const text = String(a.text ?? "");
+        const taken = await (s as AcpSession).answerPermission(text);
+        if (!taken && a.keeps !== true) keep(s, { text });
+        return { taken, busy: busyOf(s) || goesNext(s) };
       }
       // D206: pictures from the home, written here once (by their content-addressed name).
       const images = Array.isArray(a.images) ? a.images.map((i: { name?: unknown; mediaType?: unknown; data?: unknown }) => keepPicture(i)) : undefined;
       // D325: the steer's input id, so its echo matches by id there too (a main before it sends none).
-      await s.send(keepFiles(a.text, a.files), a.mode, images?.length ? images : undefined, undefined, typeof a.inputId === "string" ? a.inputId : undefined);
-      return { busy: busyOf(s) };
+      // D1155: up to which of its events here nothing can be from these words: a turn's own come after what
+      // there was before it, a steer's after what there was as it was taken.
+      const turn = a.mode !== "steer";
+      const before = o.journalLast?.(a.key);
+      const w: Kept = { text: keepFiles(a.text, a.files), ...(images?.length ? { images } : {}), ...(typeof a.inputId === "string" ? { inputId: a.inputId } : {}) };
+      if (a.keeps !== true) {
+        const k = kept.get(s);
+        // The next words after a Stop: what waited goes with them, in the order given.
+        if (k?.stopped) {
+          kept.delete(s);
+          w.text = [...k.words.map((x) => x.text), w.text].join("\n\n");
+          const all = [...k.words.flatMap((x) => x.images ?? []), ...(w.images ?? [])];
+          if (all.length) w.images = all;
+        }
+        const later = () => (keep(s, w), void sayKept(a.key, s), { busy: true });
+        if (a.mode === "queue") return later();
+        try {
+          await s.send(w.text, a.mode, w.images, undefined, w.inputId);
+        } catch (err) {
+          if (isNotNow(err)) return later();
+          if (k?.stopped) kept.set(s, k); // its sender hears of its own words only
+          throw err;
+        }
+        return { busy: busyOf(s) };
+      }
+      const got = await s.send(w.text, a.mode, w.images, undefined, w.inputId);
+      return { busy: busyOf(s), ...(Array.isArray(a.seqs) ? { took: a.seqs } : {}), ...(got?.behind ? { behind: got.behind } : {}), ...(o.journalLast ? { since: ((turn ? before : o.journalLast(a.key)) ?? 0) + (got?.behind ?? 0) } : {}) };
     },
     async interrupt(a) {
-      await need(a.key).interrupt();
+      const s = need(a.key);
+      const k = kept.get(s);
+      if (k?.words.length) k.stopped = true;
+      await s.interrupt();
       return {};
     },
     // D1151: another model or effort between two turns, with the process kept.
@@ -277,5 +351,10 @@ export function createSessionHost(o: SessionHostOptions): SessionHost {
     held: () => [...sessions.keys()],
     turning: () => [...sessions.values()].filter(busyOf).length,
     turningOn: (h) => [...sessions.entries()].filter(([k, s]) => harnessOf.get(k) === h && busyOf(s)).length,
+    async workingIn(cwd) {
+      if ([...opening].some((x) => x.cwd === cwd)) return true;
+      for (const s of sessions.values()) if (cwdOf.get(s) === cwd && busyOf(s) && !(await s.gone?.().catch(() => false))) return true;
+      return false;
+    },
   };
 }

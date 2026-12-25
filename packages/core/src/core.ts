@@ -1966,7 +1966,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     computers: () => computers.workers?.() ?? [],
     lang: () => langNow(),
     media: () => mediaRef.store,
-    send: (taskId, text, media) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, media.length ? media : undefined) : Promise.reject(new Error("runner is not available"))),
+    send: (taskId, text, media) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, media.length ? media : undefined, { answer: true }) : Promise.reject(new Error("runner is not available"))),
     ...(opts.bringCall ? { call: opts.bringCall } : {}),
   });
   // D1134: a task's own write in the person's connection, with its files, on one card.
@@ -1980,7 +1980,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     media: () => mediaRef.store,
     call: opts.bringCall ?? computerCall(() => workersRef),
     lang: () => langNow(),
-    send: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "ducter") : Promise.reject(new Error("runner is not available"))),
+    // D1155: what came of the person's own tap: their answer, so it ends a Stop's hold.
+    send: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "ducter", undefined, undefined, { answer: true }) : Promise.reject(new Error("runner is not available"))),
   });
   const keys = createKeys({ dataDir, mcp, log, decisions, store: autofill.store, tasks, copy: keyCopy, ...(opts.keyWaitMs !== undefined ? { waitMs: () => opts.keyWaitMs! } : {}) });
   autofill.keys = keys;
@@ -2227,7 +2228,7 @@ export function startCore(opts: CoreOptions = {}): Core {
         return true;
       }
       if (!runner) return false;
-      await runner.send(taskId, text, undefined, "partner");
+      await runner.send(taskId, text, undefined, "partner", undefined, undefined, { keep: true });
       return true;
     },
     onChange: () => (onHandChanged(), void channelBindRef?.flush().catch(() => {})),
@@ -2372,11 +2373,11 @@ export function startCore(opts: CoreOptions = {}): Core {
     judge: (q) => (doorJudge ? doorJudge(q) : Promise.resolve(undefined)),
     door: channelDoor,
     // D893: a post's files go with its words, as a person's own pictures and files do.
-    tellTask: async (taskId, text, media) => {
+    tellTask: async (taskId, text, media, owner) => {
       if (!runner) return false;
       // D974: a word in the thread is never lost: when the run's session can't start
       // it is held and goes first with the next session (hel 2026-12-10, 「在 GA 流程了么？」).
-      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined, { keep: true });
+      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined, { keep: true, ...(owner ? { answer: true } : {}) });
       return true;
     },
     // D1018: the owner's own word in the run's thread answers its open card, as their tap would.
@@ -2592,7 +2593,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       const r = runner;
       return r?.workbench ? diffFromWorkbench((req) => r.workbench!(id, req)) : undefined;
     },
-    send: (id, text) => (runner ? runner.send(id, text, "queue", "ducter") : Promise.reject(new Error("no runner yet"))),
+    send: (id, text) => (runner ? runner.send(id, text, "queue", "ducter", undefined, undefined, { keep: false }) : Promise.reject(new Error("no runner yet"))),
     off: () => (process.env.DUCTER_FRESH_LOOK ?? process.env.DUCTER_SECOND_LOOK) === "off",
     // D449: on a free key a result's look is skipped; an outward Go's still gets one until the day runs low.
     frugal: (by, what) => freeBudget.frugal(by.harness) && (what === "code" || freeBudget.low()),
@@ -3211,7 +3212,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     clock,
     onChange: () => (onHandChanged(), wsUp && ws.ongoingChanged()),
     // D540: a one-off ask while a round is under way reaches it now.
-    tell: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "partner").then(() => true) : Promise.resolve(false)),
+    tell: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "partner", undefined, undefined, { keep: true }).then(() => true) : Promise.resolve(false)),
     // D609: keep_change hand is one door, through the one record (never a second arrival for the same item).
     hand: ({ keep, helper, text, from, partner }) => {
       // D837: a teammate's ask in a chat-app thread is never a Go: code guards it (a rule for

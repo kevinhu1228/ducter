@@ -140,7 +140,7 @@ export function createUntils(opts: {
         return end(l, "oscillation", `going back and forth: "${t.summary}" again`);
       const runner = opts.runner();
       if (!runner) return;
-      await runner.send(l.u.taskId, nextTryText(n + 1, l.u.condition, t.summary, langOfText(l.u.condition)), "queue", "partner").catch((err) => {
+      await runner.send(l.u.taskId, nextTryText(n + 1, l.u.condition, t.summary, langOfText(l.u.condition)), "queue", "partner", undefined, undefined, { keep: true }).catch((err) => {
         console.warn(`[until] could not start try ${n + 1} of ${l.u.taskId}: ${(err as Error).message}`);
       });
     } finally {

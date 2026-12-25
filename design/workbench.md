@@ -157,7 +157,10 @@ their words and gain ways.
   isn't resolved. Refused, or stopped by a hook, the index is put back as it was found.
 - **Only the task's own branch, between its turns.** HEAD on another branch or on none is refused. So is a
   task in the middle of a turn, also one that waits on a question inside it; a turn asked for meanwhile
-  starts when the commit is done, unless the task was put down meanwhile.
+  waits in the task's one list like any other (`focus-window-states.md`, "Words sent to a task") and starts
+  when the commit is over, however it ended. A session being opened, a message on its way in and a move count
+  as a turn. A worker looks too: a turn there that this home doesn't know of (it restarted, or let go of a
+  session while that computer was away) refuses the commit.
 - **It never waits for ever** (`long-git.ts`). A commit, a merge and a push run the repository's hooks, a
   signature and the network, so each has ten minutes here, and a whole tap on a worker four (its answer
   has five). Past that everything it started is stopped, the index or the merge is taken back, and only

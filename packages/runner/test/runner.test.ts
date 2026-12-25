@@ -368,7 +368,9 @@ describe("send: steer vs queue", () => {
     expect(await runner.send(card.taskId, "b", "queue")).toEqual({ delivered: "queued" });
     s.canSteer = false;
     expect(await runner.send(card.taskId, "c", "steer")).toEqual({ delivered: "queued" });
-    expect(s.sent.slice(1)).toEqual([{ text: "a", mode: "steer" }, { text: "b", mode: "queue" }, { text: "c", mode: "queue" }]);
+    // D1155: never into the agent's own queue: the others wait here for the turn's end.
+    await Bun.sleep(20);
+    expect(s.sent.slice(1)).toEqual([{ text: "a", mode: "steer" }]);
     // A user's task_send carries its clientId into the logged input (core dedupes resends by it).
     s.busyFlag = false;
     await runner.send(card.taskId, "d", undefined, "user", "cid-d");
@@ -724,7 +726,7 @@ describe("send to a parked task (live regression)", () => {
     const p = runner.send(card.taskId, "answer: b.ts", undefined, "user");
     await Bun.sleep(5);
     expect(taskEvents(card.taskId).filter((e) => e.text === "answer: b.ts")).toEqual([
-      { taskId: card.taskId, role: "user", from: "user", text: "answer: b.ts", raw: { delivered: "turn" } },
+      { taskId: card.taskId, role: "user", from: "user", text: "answer: b.ts", raw: { delivered: "turn", owed: true } },
     ]);
     release();
     expect(await p).toEqual({ delivered: "prompted" });
@@ -994,8 +996,12 @@ describe("D325: the person's held words and their steers seen", () => {
     s.emit({ role: "system", raw: { kind: "user_echo", input: "<system>edits</system> AND SKIP THE E2E!", inputId: ids[1] } });
     await waitFor(() => reads().length === 1, "read by id");
     expect(reads()).toEqual([[seqOf("s1"), seqOf("s2")]]);
-    // An id that matches nothing falls back to the words.
+    // D1155: an id that matches nothing is another input, though it holds the same words (a moved task's record quotes them).
     s.emit({ role: "system", raw: { kind: "user_echo", input: "then tell me", inputId: "11111111-1111-4111-8111-111111111111" } });
+    await Bun.sleep(20);
+    expect(reads()).toHaveLength(1);
+    // Without an id, by what was said.
+    s.emit({ role: "system", raw: { kind: "user_echo", input: "then tell me" } });
     await waitFor(() => reads().length === 2, "read by words");
     expect(reads()[1]).toEqual([seqOf("s3")]);
     await runner.dispose();
@@ -1180,8 +1186,9 @@ describe("small windows (D135): save before a compaction, the brief and progress
     expect(turn.text.startsWith(afterCompaction("THE BRIEF", undefined))).toBe(true);
     expect(turn.text.endsWith("also update the README")).toBe(true);
     const inputs = taskEvents(card.taskId).filter((b) => b.role === "user");
-    expect(inputs.at(-2)).toMatchObject({ from: "runner", raw: { delivered: "prefix" } });
-    expect(inputs.at(-1)).toMatchObject({ text: "also update the README" });
+    // D1155: the words are on the Log when they are accepted, before what goes with them is put together.
+    expect(inputs.at(-1)).toMatchObject({ from: "runner", raw: { delivered: "prefix" } });
+    expect(inputs.at(-2)).toMatchObject({ text: "also update the README" });
     await runner.dispose();
   });
 

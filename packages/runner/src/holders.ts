@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { NO_SESSION, saidError, SessionGoneError } from "@ducter/protocol/src/internal.ts";
 import { readHolderCard, type HeldSession, type HolderCard } from "./holder.ts";
 
 /** What a holder does for the home: the harness, by a session's key. Everything else is the worker's. */
@@ -165,7 +166,7 @@ export function createHolders(o: {
       if (has) return has.say(f), true;
       if (f.op === "attach") return sink?.({ t: "res", id: f.id, ok: true, result: null }), true;
       if (f.op === "close") return sink?.({ t: "res", id: f.id, ok: true, result: {} }), true;
-      if (f.op !== "start") return sink?.({ t: "res", id: f.id, ok: false, error: "no such session on this worker (it may have restarted)" }), true;
+      if (f.op !== "start") return sink?.({ t: "res", id: f.id, ...saidError(new SessionGoneError(NO_SESSION)) }), true;
       if (o.fallback && stays(f.args?.spec?.cwd)) return o.fallback(f), true;
       void mine().then(
         (one) => (startedIn.set(key, one.name), tellHome(one), one.say(f)),

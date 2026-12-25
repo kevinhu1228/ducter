@@ -425,7 +425,7 @@ export function createAutoReadies(o: {
   async function timedOut(taskId: string) {
     const run = runs.get(taskId);
     if (!run) return;
-    void o.runner()?.interrupt(taskId).catch(() => {});
+    void o.runner()?.interrupt(taskId, { own: true }).catch(() => {});
     await ended(taskId, run.kind === "check" ? `it took longer than ${Math.round(READY_CHECK_MS / 60_000)} minutes` : undefined);
   }
 

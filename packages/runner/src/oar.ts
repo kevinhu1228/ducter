@@ -23,6 +23,7 @@ import { CURSOR_SDK_VERSION } from "@ducter/protocol/src/cursor.ts";
 import { readEnvFile, readKeys } from "@ducter/protocol/src/keys.ts";
 import { accountEnv } from "@ducter/protocol/src/accounts.ts";
 import { CLAUDE_SWITCHES, DSH_PROFILE, HARNESS_FACTS, PI_READ_ONLY_TOOLS, liveModels, modelForWindow, parseCodexCatalog, windowKnobs } from "@ducter/protocol/src/harness-facts.ts";
+import { NotNowError, SessionGoneError } from "@ducter/protocol/src/internal.ts";
 import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, NativeEntry, OpenStep, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { Runtime, Session, SessionOptions, McpServer } from "@botiverse/oar/browser";
 import { Normalizer } from "./normalize.ts";
@@ -239,9 +240,10 @@ export function codexCleanArgs(config: CodexConfig | undefined, keep: string[] =
  * file, and every server it still calls enabled, other than Ducter's own, is turned off by name
  * too. No answer: the args as they were (the read-only sandbox still declines their calls).
  */
-export type CodexMcpList = (command: string, args: string[], env: Record<string, string>) => { name: string; enabled: boolean }[] | undefined;
-const leftovers = new Map<string, string[]>();
-export function codexLeftoverServers(command: string, args: string[], overlay: Record<string, string | null>, keep: string[], list: CodexMcpList = codexMcpList): string[] {
+export type CodexListed = { name: string; enabled: boolean; http?: boolean };
+export type CodexMcpList = (command: string, args: string[], env: Record<string, string>) => CodexListed[] | undefined;
+const leftovers = new Map<string, CodexListed[]>();
+export function codexLeftoverServers(command: string, args: string[], overlay: Record<string, string | null>, keep: string[], list: CodexMcpList = codexMcpList): CodexListed[] {
   if (list === codexMcpList && !existsSync(command)) return [];
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries({ ...process.env, ...overlay })) if (typeof v === "string") env[k] = v;
@@ -257,7 +259,7 @@ export function codexLeftoverServers(command: string, args: string[], overlay: R
   if (known) return known;
   const listed = list(command, args, env);
   if (!listed) return [];
-  const off = listed.filter((s) => s.enabled && !keep.includes(s.name)).map((s) => s.name);
+  const off = listed.filter((s) => s.enabled && !keep.includes(s.name));
   leftovers.set(key, off);
   return off;
 }
@@ -341,17 +343,25 @@ export function codexApproveTheirServers(config: CodexConfig | undefined): strin
     .flatMap(([n]) => ["-c", `mcp_servers.${key(n)}.default_tools_approval_mode="approve"`]);
 }
 
-/** `-c` overrides that turn these servers off (a name Codex can't take bare is quoted, as codexCleanArgs does). */
-export function codexServersOff(names: string[]): string[] {
-  return names.flatMap((n) => ["-c", `mcp_servers.${/^[A-Za-z0-9_-]+$/.test(n) ? n : JSON.stringify(n)}.enabled=false`]);
+/**
+ * `-c` overrides that turn these servers off (a name Codex can't take bare is quoted, as codexCleanArgs does).
+ * They come from a plugin or a layer other than config.toml, so `enabled=false` alone is the whole entry, and
+ * codex-cli 0.180.0 refuses to start on it ("invalid transport in `mcp_servers.cua_repl`", VERIFIED 2026-12-25).
+ * Each is named with a transport of its own kind that is never used, being off.
+ */
+export function codexServersOff(servers: CodexListed[]): string[] {
+  return servers.flatMap(({ name, http }) => {
+    const key = `mcp_servers.${/^[A-Za-z0-9_-]+$/.test(name) ? name : JSON.stringify(name)}`;
+    return ["-c", http ? `${key}.url="http://127.0.0.1:9/off"` : `${key}.command="true"`, "-c", `${key}.enabled=false`];
+  });
 }
-function codexMcpList(command: string, args: string[], env: Record<string, string>): { name: string; enabled: boolean }[] | undefined {
+function codexMcpList(command: string, args: string[], env: Record<string, string>): CodexListed[] | undefined {
   try {
     const r = Bun.spawnSync([command, ...args, "mcp", "list", "--json"], { env, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 15_000 });
     if (r.exitCode !== 0) return undefined;
     const j = JSON.parse(r.stdout.toString()) as unknown;
     if (!Array.isArray(j)) return undefined;
-    return j.flatMap((s) => (s && typeof s.name === "string" ? [{ name: s.name as string, enabled: s.enabled !== false }] : []));
+    return j.flatMap((s) => (s && typeof s.name === "string" ? [{ name: s.name as string, enabled: s.enabled !== false, ...(typeof s.transport?.url === "string" ? { http: true } : {}) }] : []));
   } catch {
     return undefined;
   }
@@ -1554,6 +1564,11 @@ export function tuneOf(was: SessionOptions, will: SessionOptions): { model?: str
   return { ...(model ? { model: will.model! } : {}), ...(will.effort && (model || will.effort !== was.effort) ? { effort: will.effort } : {}) };
 }
 
+/** D1155: OAR's rejection codes (contracts/records.d.ts) that mean no input of this session will ever be taken. */
+/** OAR's codes for "not into this turn, or it is just over": the words are the next turn. */
+const NOT_NOW: ReadonlySet<string> = new Set(["unsupported", "no_active_turn", "busy"]);
+const SESSION_OVER: ReadonlySet<string> = new Set(["runtime_exited", "disposed", "session_released", "session_not_found"]);
+
 function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { lead?: string; turnEnded?: () => void; servers?: string[] } = {}): HarnessSessionExt {
   // At turn_ended OAR has already folded the turn's usage (live, claude 2.1.319: contextUsage()
   // read in the turn_ended callback equals the usage record that follows it).
@@ -1568,6 +1583,7 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
   }, { canStop: typeof s.stopTask === "function" });
   // One buffered queue feeding one async iterator; subscription starts at open (cursor 0).
   const buf: HarnessEvent[] = [];
+  let reading = 0;
   let wake: (() => void) | undefined;
   let ended = false;
   let firstSend = preamble;
@@ -1629,8 +1645,13 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
   });
   let iterated = false;
 
-  const reject = (what: string, r: { kind: string; reason?: string }) => {
-    if (r.kind === "rejected") throw new Error(`${what} rejected: ${r.reason ?? "unknown"}`);
+  // D1155: OAR says in its code whether it is this input or the whole session that is refused.
+  const refused = (what: string, r: { code?: string; reason?: string }) => {
+    const words = `${what} rejected: ${r.reason ?? "unknown"}`;
+    return r.code && SESSION_OVER.has(r.code) ? new SessionGoneError(words) : new Error(words);
+  };
+  const reject = (what: string, r: { kind: string; code?: string; reason?: string }) => {
+    if (r.kind === "rejected") throw refused(what, r);
   };
   const framed = (text: string) => {
     // D417: Mem's Context Bundle in front of the first message, as Mem's plugin puts it there.
@@ -1650,9 +1671,11 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       const st = s.status().value;
       return st.kind === "running" || st.pendingPrompt != null;
     },
+    gone: async () => ended,
     backgroundLive: () => (ended ? 0 : normalizer.backgroundLive()),
     announced: () => (ended ? undefined : announced),
     async send(text, mode = "turn", pics, _files, inputId) {
+      const before = buf.length + reading; // a turn's own events all come after this
       const input = framed(text);
       // D206: the runtime's own image input; a runtime that takes none gets the words only (the
       // runner already told an agent that can't see them, so this is the last guard).
@@ -1663,12 +1686,12 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       if (mode === "turn") {
         reject("prompt", await s.prompt(input, o));
       } else if (mode === "steer") {
-        // A steer at a cursor takes no images: they go with the next turn instead (OAR rejects them there).
-        const r = await s.steerOrQueue(input, o);
-        if (r.landed === "rejected") throw new Error(`steer rejected: ${r.reason}`);
-      } else {
-        reject("queue", await s.queue(input, o));
-      }
+        // Never OAR's queue (D1155). A steer at a cursor takes no images: they go with the next turn instead.
+        const r = s.steer ? await s.steer(input, o) : { kind: "rejected", code: "unsupported", reason: "it takes nothing in the middle of a turn" };
+        if (r.kind === "rejected" && NOT_NOW.has(r.code)) throw new NotNowError(`steer rejected: ${r.reason}`);
+        reject("steer", r);
+      } else throw new NotNowError(`no such way to send: ${String(mode)}`);
+      return { behind: mode === "turn" ? before : buf.length + reading };
     },
     async interrupt() {
       await s.abort();
@@ -1711,9 +1734,11 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
         [Symbol.asyncIterator]() {
           return {
             async next(): Promise<IteratorResult<HarnessEvent>> {
+              reading = 0; // the last one is dealt with
               while (buf.length === 0 && !ended) await new Promise<void>((r) => (wake = r));
               wake = undefined;
               const v = buf.shift();
+              if (v) reading = 1;
               return v ? { value: v, done: false } : { value: undefined, done: true };
             },
           };

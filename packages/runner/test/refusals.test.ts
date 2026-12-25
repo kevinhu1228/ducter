@@ -97,7 +97,7 @@ async function boot(place: Place, o: Boot = {}) {
   if (o.on === "worker") {
     const pending = new Map<number, { ok(v: unknown): void; no(e: Error): void }>();
     let n = 0;
-    const host = createWorkerHost({ dataDir: join(dir, "worker"), harness: idle(), mainBase: "https://ducter.example.com", deviceToken: "t", gh: o.gh, ...(o.workerGh ? { ghRun: o.workerGh } : {}), send: (f: any) => {
+    const host = createWorkerHost({ dataDir: join(dir, "worker"), harness: idle(o.harness), mainBase: "https://ducter.example.com", deviceToken: "t", gh: o.gh, ...(o.workerGh ? { ghRun: o.workerGh } : {}), send: (f: any) => {
       if (f.t !== "res") return;
       f.ok ? pending.get(f.id)?.ok(f.result) : pending.get(f.id)?.no(new Error(f.error));
     } });
@@ -839,6 +839,24 @@ describe("what goes into a commit, and where it goes", () => {
   });
 });
 
+test("merged with a message waiting: said after it, and the task isn't archived under it", async () => {
+  const p = repo();
+  put(p.worktree, "half.txt", "half\n");
+  writeFileSync(join(p.repoPath, ".git/hooks/pre-commit"), "#!/bin/sh\nsleep 0.5\n", { mode: 0o755 });
+  const sent: string[] = [];
+  const { core, runner, tap, until } = await boot(p, { harness: { send: (x) => void sent.push(x) } });
+  sent.length = 0;
+  const merged = tap("merge");
+  await Bun.sleep(200);
+  expect(await runner.send("t1", "and the tests", undefined, "user")).toEqual({ delivered: "queued" });
+  expect(sent).toEqual([]);
+  expect(await merged).toMatchObject({ ok: true });
+  await until(() => sent.some((x) => x.includes("and the tests")));
+  expect(sent).toHaveLength(1);
+  expect(core.tasks.get("t1")!).toMatchObject({ attention: "working", residency: "hot" });
+  expect(existsSync(p.worktree)).toBe(true);
+});
+
 // ---------- its second check ----------
 
 describe("a tap that can't be kept waiting for ever, or by the wrong one", () => {
@@ -886,16 +904,17 @@ describe("a tap that can't be kept waiting for ever, or by the wrong one", () =>
     put(p.worktree, "n.txt", "n2\n");
     hook(p, "pre-commit", `sleep 60 & echo $! >> ${join(dir, "pids")}; echo $$ >> ${join(dir, "pids")}; wait`);
     const sent: string[] = [];
-    const { runner, tap } = await boot(p, { on, gh: ghScript(), harness: { send: (x) => void sent.push(x) } });
+    const { runner, tap, until } = await boot(p, { on, gh: ghScript(), harness: { send: (x) => void sent.push(x) } });
     sent.length = 0;
     const was = sh(p.worktree, "status", "--porcelain");
     const pr = tap("open_pr");
-    if (on === "home") {
-      await Bun.sleep(200);
-      await runner.send("t1", "stop and look", undefined, "user");
-      expect(sent).toHaveLength(1);
-    }
+    await Bun.sleep(200);
+    expect(await runner.send("t1", "stop and look", undefined, "user")).toEqual({ delivered: "queued" });
+    expect(sent).toEqual([]);
     expect(await pr).toMatchObject({ ok: false, refusal: { code: "commit_too_long", ways: [{ do: "ask" }, { do: "act", action: "open_pr" }] } });
+    await until(() => sent.length > 0);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("stop and look");
     expect(left("pids")).toEqual([]);
     expect(runner.critical()).toEqual([]);
     expect(sh(p.worktree, "status", "--porcelain")).toBe(was);

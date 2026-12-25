@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.288 - 2026-12-26
+
+<!-- whats-new
+zh: 发给任务的话一定送到，或者只告诉你一次没送到
+en: What you tell a task arrives, or you are told once
+-->
+
+**Talking to a task**
+- What you tell a task now arrives, once and in order: also when its agent had closed, its computer was out of
+  reach, or Ducter restarted in between. Before, a task whose agent had closed could refuse every message
+  without anyone noticing.
+- If a message really can't get through, you see one line about it, not one for each try.
+- When Ducter can't tell whether the agent saw a message before it was cut off, it says it again and tells the
+  agent so.
+
 ## 0.1.287 - 2026-12-26
 
 <!-- whats-new

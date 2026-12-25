@@ -163,6 +163,140 @@ never force-removed. Neither the horizon nor the
 archive after a merge closes a session with background work running (D266): the merge's archive
 says so in the task and happens when the last one ends (or at the next park).
 
+## Words sent to a task (D1155)
+
+Everyone who says something to a task (the person, the partner, an answer, a hand-off, a wake, an
+Auto's round) goes through `runner.send`, and all of it waits in one queue. The queue is the Log
+(`owed.ts`): each state below is a raw line of the task's stream, so a home that starts finds it.
+
+| State | On the Log | Next |
+|---|---|---|
+| accepted | the words, `owed: true` | delivered in the order accepted, one delivery at a time |
+| in the session | `carried: [seqs]`, `unread: <input id>` | unread until the agent shows it has them |
+| read | `settled` (a turn's own words: their echo, or that turn's first output, tool or end) or `read` (words into a turn: their echo; the "Seen" mark), else `settled` once every turn since is over | arrived |
+| given back | `handedBack`: its session ended, or a Stop came, before it read them | accepted again |
+| held by a Stop | `waits: [seqs]`, and `stands: true` for the task | `goOn: [seqs]`, `stands: false`: the person's or the partner's next words came (or the Stop couldn't be made), and they are said first |
+| never opened | `unsent`: no session could be opened for them | accepted still; the agent surely never saw them |
+| let go | `letGo`: the sender heard the error, or the task is over (done, replaced, archived, cancelled) | nobody says them; one line when the person's own are among them (a cancelled task shows each as not delivered) |
+
+A `line: [seqs]` says their order where it isn't the Log's.
+
+- **One list, one holder.** Ducter never puts a word in an agent's own queue (OAR's, or one in its ACP
+  client): there a Stop can't hold it, and nobody can take it back or keep its order. While a turn runs, a
+  word goes into it (a steer) or waits in this list for its end. A turn that can't take one now says so
+  (`NotNowError`: the turn is just over, an image into a Cursor turn): that is no failure, the word is the
+  next turn, and later words don't pass it.
+- **While words wait for a turn's end, its session is asked whether it still is** (`HarnessSession.gone`):
+  nothing is said to it, so nothing else would notice that its process ended without a word.
+- **An ACP agent's permission request** is answered by what somebody asks (the person's words, an answer,
+  the partner's own words): one of the agent's options, or the request is cancelled and the words are its
+  next turn. What Ducter says by itself waits. A worker from before D1155 still hands unmatched words to its
+  agent's own queue.
+
+- **Session gone** (typed, never matched by its words): it is let go of, residency `parked`, and the
+  same words wake it. Once per delivery; gone again is `cant.resume`, the words kept.
+- **An idle process killed as it takes a turn's words** (a laptop asleep, an OOM kill) took them and never
+  read them. They go to the next session with the "may have had them" line, once by itself; dying again
+  before it finishes a turn is `cant.resume`.
+- **After a failure Ducter opens nothing by itself** (`stuck`). A send, a retry (the person's or the ladder's),
+  a move, or its computer coming back does. The person's own answer (#363) is also tried once by each start
+  of the home. Under that, a ceiling: 8 sessions with no turn finished and nobody asking.
+- **A Stop** has its own part below.
+- **A session that takes words and never answers** holds nobody up: the wait ends with the session, with the
+  stopped turn, 2 s into a move, or after 3 min with its computer connected. The words may have been had.
+  A turn's own words then go to a new session. Words into a running turn never cost it that session (it may
+  be deep in one long command): they are its next turn, unless their echo or the late answer comes first.
+  The next send asks them again before its own words, which is how a session that is gone is noticed.
+- **Words a working session refuses** are one line; the task goes on working. Kept ones are its next turn.
+- **While it starts,** all words are on the Log at once, the person's own too. An app doesn't send them again
+  after an orderly restart: the home that stops answers "Ducter is stopping", and the web and the Mac show
+  that message as failed. The person's are then its next words, not held ones they can still change (D325).
+  Only their commands (`/model`, `/effort`, `/compact`) wait unlogged and are refused by a home that stops.
+  Cancelled there: on record as not delivered.
+- **A session that ends in the middle of a turn** (`midTurn`: it said it was in one, and no end of that turn
+  came) is cut off, whatever its exit code says, or if it says nothing: resumed once by itself, and ending so
+  again before it finishes a turn is `failed`. Not one Ducter closed (idle parking, a Stop, a move, a
+  shutdown), nor one that ended between turns.
+- **Cancelled while its computer is away:** its session there is closed when that computer connects again
+  (D778: it names the sessions it holds, and one no task listens for is nobody's).
+- **Computer away:** they wait with it (D293's grace, then 等 {computer} / Waiting for {computer}).
+- **Stopping, starting, asking about its folder:** they wait until that is over.
+- **Its work being committed on the person's tap** (`integrating`, D1159: Merge into {base}, Open draft PR):
+  they wait until that is over, whether it worked, failed or ran out of time. A Stop meanwhile holds them, a
+  cancel lets go of them, a move waits for the commit and they are said there. A turn of Ducter's own (a
+  nudge, a resume, its computer back) waits too, and is asked again whether it is wanted. The commit is
+  refused while a turn runs or is about to.
+- **One place says why words aren't said yet** (`notYet` in `runner.ts`). A new reason is a line there, and
+  whoever ends it calls `drain`.
+- **Moving to another agent, account or computer** (`moving`, over the whole move): what is on its way ends
+  first, what comes meanwhile waits, and it is said there. Two moves at once run one after the other.
+- **Home restarts:** what is accepted and not in a session is said then. A worker or holder that
+  keeps count (D1100) is asked again under the same id and answers instead of doing it twice. One from
+  before D1155 answers without naming the words it had: the first is sure, the others carry the note.
+- **A home that stops** opens no session and says nothing failed; what it had under way is the next home's.
+  A start that fails after another took its place (its process ended, a move) says nothing either.
+- **May have had them:** where nobody can know, they are said again with a line that says so.
+  A `/compact` is never said again.
+- **A turn's end settles only words it could have heard.** A session says how many of its events were
+  still unread as it took the words (`behind`; a computer names the last event in its journal, `since`); a
+  turn end among those is from before them. A worker from
+  before D1155 doesn't say: words into a turn there, with no echo by its end, are said again with the note.
+- **An older home with a newer computer** (a Mac's app is updated before its home): that home has no list for
+  words that can't go into the turn, so the computer keeps them (`session-host.ts`), each its own next turn.
+  After that home's Stop they go with the next words; a session that ends first says which it didn't hear.
+  A home from D1155 on says `keeps` with each send, and hears "not now" instead.
+- **What Ducter says by itself** (a nudge, a note, the restart's "carry on") also finds a session gone: it is
+  opened again as for anybody's words (`byItself`, `foundGone`). A send never forgets the session in silence:
+  its card doesn't say 在做 / Working with nothing running.
+- **An echo names its words by their id.** One whose id is none of them is another input, whatever text it
+  holds (a moved task's record quotes waiting words). Only an echo with no id is matched by its text, from
+  its start.
+- **One line per cause.** The first failure is a line in the steps; the same cause again is on
+  record only (`again: true`). One start that fails answers everyone waiting on it.
+- **`keep: false`** is for a sender with another way (a routine opens a fresh task, a look lets the
+  result go): it hears the throw and the words are let go. The partner's own `task_send` is so by default.
+
+### What a Stop holds
+
+A Stop is one act with three parts, each kept where it belongs.
+
+- **The turn that runs then** ends (`interruptRequested`): from the Stop until that turn or its session is
+  over, however either ends. Its card stops saying 在做 / Working.
+- **The words given before it that the agent hasn't shown it read** are held, each marked by itself
+  (`waits`): in line, in the session unread, or still at the door. What the person holds (D325) stays held.
+
+- **What Ducter says by itself afterwards** (a watch, a wait that came true, a nudge, a CI note, a colleague's
+  words in a chat thread) joins the held words while the hold stands (`stands`, on the Log). Otherwise something nobody
+  asked for would start again what the person stopped.
+
+It is over for the turn when the turn is. The hold ends only when somebody asks the task to run again: the
+person's own words (in a chat thread too), what came of their tap on a card, the partner's `task_send`, a retry, a
+start somewhere else, or a move to another agent or computer. Then everything held is said in the order it was
+given. Another model or effort (`/model`, `/effort`), a move of Ducter's own (another account, a stronger agent, a
+sign-in) and a move that is refused end nothing. A Stop with
+nothing running and nothing waiting holds nothing. A sender with another way (`keep: false`, a routine's round)
+hears that the task was stopped, and takes it. Ducter's own stop (`own`: a time limit, a routine's budget) holds
+the words given before it, not later ones.
+
+| Meanwhile | What the Stop does to it |
+|---|---|
+| words at the door (the task still starting) | asked before the Stop: accepted and held. Asked after it: they end it, and take the held ones along |
+| the held list | the end of a stopped turn never releases it, not even one that says it completed |
+| another Stop on its way | each is undone or made by itself. One that didn't get there releases nothing a later one covers |
+| an ACP permission request | answered `cancelled`, as the protocol asks of a client; its card's question is over |
+| the turn's end | is the Stop's end whatever outcome it names, or none. No nudge for a report follows |
+| the turn's process dies first | nothing is resumed |
+| words the agent or its session gives back | still held: the mark is on the word |
+| a turn the agent starts by itself later | not under the Stop: cut off, it is taken up again once, and the held words still wait. It owes no report |
+| Ducter's own ask (for a report, a background job's end) meeting a session that is gone | nothing is opened for it; a move does the same. With its session there, a job's end is held and no report is asked for |
+| a session still opening, or a move under way | it opens there or not, and does nothing; what it was to hear goes with the next words |
+| the Stop can't be made (its computer isn't connected) | undone whole, on the Log too; whoever pressed it hears so |
+| the session is already gone | the Stop holds: there was nothing left to stop |
+| Cancel | lets go of all of it: in line, unread in the session, at the door and held, each on record as not delivered |
+| a home restart | the marks are on the Log, on each word; the card stopped saying 在做 / Working as the agent took the Stop, so its turn isn't taken up again |
+
+In code this is `holdForStop` and `endHold` in `runner.ts`; every way to run again goes through `askedToRun`; everything else asks `sayable`. `asksIt` (`owed.ts`) says whose words end a hold.
+
 ## Cross-axis invariants
 
 1. Residency never changes attention, with three explicit exceptions (D52 adds the third):
