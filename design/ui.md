@@ -659,6 +659,7 @@ A new control is added to the set (and to this table) before it is used.
 | Words someone may edit in place before they go out (a reply already written in a find, D403) | `ui.TextArea` in a sunken well (`findDraft`) | `TextBox` |
 | Several lines that are data, not prose (the sites an Exit lists, D840): a sunken well from `min` to `max` lines, a hairline that becomes the one accent ring while typing, its spoken label the caller's visible one above | `wordsWell` (`components.go`) | `TextBox` |
 | One line of words someone types (a partner's name, what it looks after; D536): 44 tall, a hairline that becomes the one accent ring while typing, never a second focus ring outside it | `lineField` (`components.go`) | `Field` |
+| One numbered step of a setup on the tile column: its sentence, then its link or field (Chat apps; 从 1Password 用 / Use from 1Password, D1156) | `chatStep` (`chats.go`) | `Step` (`set-grid.tsx`) in `ol.chat-steps` |
 | One part of a path's breadcrumb that steps back there (the folder browser, D457) | the crumbs in `folderBrowser` (`newtaskfind.go`) | `CrumbStep` |
 | A row of a list walked with ↑↓, the keys' row tinted, hover moving it (the folder browser, D457) | `browseRow` (`newtaskfind.go`) | `OptionRow` |
 | A drawn glyph alone as a button, its name the tooltip and the label (a tray row's 停下 / Stop; D521); a tooltip that adds its key, a toggle's state (the file viewer's 铺满 / Fill the window, ⌘Return; D567) | `iconButton`, `iconButtonTip` (`components.go`), kind text | `IconBtn` (`tip`, `pressed`, `cls`) |

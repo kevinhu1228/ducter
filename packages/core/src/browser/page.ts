@@ -29,6 +29,8 @@ export interface Page {
   el(ref: number): Promise<{ objectId: string; node: number }>;
   /** A function on an element (`this`), by value. */
   call<T = any>(objectId: string, fn: string, args?: unknown[]): Promise<T>;
+  /** The boxes of one code this one is the first of (n of them, a character each), itself among them; none when it is an ordinary field. */
+  boxes(objectId: string, n: number): Promise<{ objectId: string; node: number }[]>;
   /** How long the page has been quiet (no DOM change, no request finishing), in ms. */
   quiet(): Promise<{ quiet: number; ready: string }>;
   /** Mark [n]'s node as filled from saved (D191). */
@@ -37,6 +39,16 @@ export interface Page {
 }
 
 const GROUP = "ducter";
+/** From one box of a code: the n boxes of it, from the nearest parent that holds as many. */
+const BOXES_FUNCTION = `function (n) {
+  const one = (e) => e.tagName === "INPUT" && e.maxLength === 1 && e.type !== "hidden";
+  if (!one(this)) return [];
+  for (let up = this.parentElement; up; up = up.parentElement) {
+    const all = [...up.querySelectorAll("input")].filter(one);
+    if (all.length >= n) return all.length === n && all[0] === this ? all : [this];
+  }
+  return [this];
+}`;
 
 export const stale = (ref: number, why: string) => new Error(`[${ref}] is stale: ${why}. browser_read again and use the new number.`);
 
@@ -161,6 +173,18 @@ export function openPage(send: Send, tb: TaskBrowser, targetId: string): Page {
       return { objectId, node: have.node };
     },
     call,
+    async boxes(objectId, n) {
+      const r = await send("Runtime.callFunctionOn", { objectId, functionDeclaration: BOXES_FUNCTION, arguments: [{ value: n }], returnByValue: false, objectGroup: GROUP }).catch(() => undefined);
+      if (!r?.result?.objectId) return [];
+      const props = await send("Runtime.getProperties", { objectId: r.result.objectId, ownProperties: true }).catch(() => undefined);
+      const items = ((props?.result ?? []) as any[]).filter((p) => /^\d+$/.test(p.name) && p.value?.objectId).sort((a, b) => a.name - b.name);
+      const out: { objectId: string; node: number }[] = [];
+      for (const p of items) {
+        const node = (await send("DOM.describeNode", { objectId: p.value.objectId }).catch(() => undefined))?.node?.backendNodeId;
+        if (typeof node === "number") out.push({ objectId: p.value.objectId, node });
+      }
+      return out;
+    },
     async quiet() {
       return ((await page.eval(QUIET_EXPRESSION).catch(() => undefined)) as { quiet: number; ready: string } | undefined) ?? { quiet: 0, ready: "loading" };
     },
