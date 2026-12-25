@@ -17,22 +17,28 @@ import (
 func (a *App) onHand(c *ui.Context) {
 	t := a.T
 	b := a.S.Board()
+	a.askTodos()
+	empty := a.boardEmpty(b) && len(a.partnerDecisions()) == 0 && len(a.shownCalls()) == 0 && !a.todosToShow()
 	a.placeBar(c, "onhand", RouteOnHand, func() {
-		if w := a.barW(); !sidebarOn(w) || a.oh.sb.hidden {
-			a.sidebarToggle(c) // D1121: as in 专注 and beside a task, so the choice after it stands still
+		if !a.sidebarStands() {
+			a.sidebarToggle(c) // D1121: as beside a task, so what stands after it stands still
 		}
 		a.crumb(c, a.L.T("nav.conversation"), RouteConversation)
-		// D535: on a Keep's page the breadcrumb is the way back, at every
-		// width: 对话 / 任务 / {the Keep}, 任务 closing the page.
+		// D535: on a Keep's page, or narrowed to a project or a group, the breadcrumb is the way back,
+		// at every width.
 		if title, ok := a.keepCrumb(); ok {
-			if !a.barLooks(c, true) {
-				a.crumbDo(c, a.L.T("onhand.title"), a.closeKeep)
-			}
+			a.crumbDo(c, a.L.T("onhand.all"), a.goAllTasks)
 			a.chromeTitle(c, title)
 			return
 		}
-		if !a.barLooks(c, false) {
-			a.chromeTitle(c, a.L.T("onhand.title"))
+		if name := a.narrowedTo(); name != "" {
+			a.crumbDo(c, a.L.T("onhand.all"), a.goAllTasks)
+			a.chromeTitle(c, name)
+		} else {
+			a.chromeTitle(c, a.L.T("onhand.all"))
+		}
+		if !empty {
+			a.arrangeBar(c)
 		}
 	}, func() {
 		// 新建 / New task: the place's own action, a clay button in the bar
@@ -42,8 +48,6 @@ func (a *App) onHand(c *ui.Context) {
 		}
 	})
 	var find ui.Element
-	a.askTodos()
-	empty := a.boardEmpty(b) && len(a.partnerDecisions()) == 0 && len(a.shownCalls()) == 0 && !a.todosToShow()
 	// D261: the project lens (a column, or a row of names when narrow), then
 	// the board by state under its strip of counts.
 	groups := a.lensGroups(b)
@@ -72,9 +76,7 @@ func (a *App) onHand(c *ui.Context) {
 	// D1026: too narrow for it beside the board, the sidebar the person showed is a sheet over it.
 	a.sidebarSheet(c, w, !sidebarOn(w) && a.oh.sb.shown)
 	ui.Row(c.Key("onhand-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		if column {
-			a.sidebar(c, sideW, false)
-		}
+		a.sidebarBeside(c, column)
 		// D662: a selection's bar stands under the board, so the rows scroll above it.
 		full := lensBoard(b, lens)
 		if g := a.oh.sb.groupLens; g != "" && !finding {
@@ -89,7 +91,7 @@ func (a *App) onHand(c *ui.Context) {
 			source = ""
 		}
 		lbAll := sourceBoard(full, source)
-		barOn := !empty && !keepOpen && a.listOn() && len(a.oh.tbl.sel) > 0
+		barOn := !empty && !keepOpen && a.oneLine() && len(a.oh.tbl.sel) > 0
 		ui.Column(c.Key("board-pane")).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
 			a.toastsOver(ui.Scroll(c.Key("board")).Grow(1).MinWidth(0).MinHeight(0)).Children(func() {
 				ui.Column(c).Gap(t.S5).Padding(t.S5, t.S6, t.S6, t.S6).Children(func() {
@@ -98,7 +100,9 @@ func (a *App) onHand(c *ui.Context) {
 							a.avatar(c, theme.Idle, 120)
 							uiText(c, a.L.T("onhand.empty", a.S.PersonaName)).FontSize(t.LG).TextColor(t.InkSoft).TextAlign(ui.Center)
 						})
-						ui.Column(c.Key("past")).Width(640).MaxWidthPercent(100).AlignSelf(ui.Center).Children(func() { a.pastEndLine(c) }) // D285
+						if !column { // D1154: the sidebar's foot says them where it stands
+							ui.Column(c.Key("past")).Width(640).MaxWidthPercent(100).AlignSelf(ui.Center).Children(func() { a.pastEndLine(c) }) // D285
+						}
 						return
 					}
 					if keepOpen {
@@ -116,8 +120,8 @@ func (a *App) onHand(c *ui.Context) {
 					if column {
 						avail -= sideW
 					}
-					// D662: 列表 takes the board's width (up to listMax) and has no peek: the row is the peek.
-					listOn := a.listOn()
+					// D662: compact takes the board's width (up to listMax) and has no peek: the row is the peek.
+					listOn := a.oneLine()
 					// D467: from peekFrom the peek sits in on the focused task.
 					peekOn := w >= peekFrom && !listOn && (!column || w >= threeFrom) // D966: from 1560 while the sidebar shows
 					if peekOn {
@@ -140,18 +144,18 @@ func (a *App) onHand(c *ui.Context) {
 								a.filterLine(c, tableTasks(full), tableTasks(lb), false)
 							}
 							// D467 round 4: no forecast band: the brief's 接下来 says what comes next.
-							if !finding && a.focusEmptyOn() {
-								a.focusEmpty(c)
-								if !column {
-									a.pastEndLine(c)
-								}
-								return
-							}
 							if loose(lens) && a.oh.source == "" && (a.oh.filter == 0 || a.oh.filter == 2) {
 								a.callRows(c) // D193: the calls, live and today's
 							}
 							if listOn {
 								a.onHandTable(c, full, a.oh.listW)
+								if !column {
+									a.pastEndLine(c)
+								}
+								return
+							}
+							if a.Local.BoardByProject() && !finding {
+								a.onHandProjects(c, full, lb)
 								if !column {
 									a.pastEndLine(c)
 								}
@@ -194,13 +198,47 @@ func (a *App) onHand(c *ui.Context) {
 			}
 		})
 	})
-	// D662: the list's own keys before On hand's (⌘1 / ⌘2 are the app's, boardStep).
+	// D662: the list's own keys before On hand's (⌘1 / ⌘2 are the app's).
 	if !empty && !keepOpen && !a.oh.sw && !a.nt.open && !a.addf.open {
-		if a.listOn() && !(find.Valid() && find.Focused()) && a.tableKeys(c) {
+		if a.oneLine() && !(find.Valid() && find.Focused()) && a.tableKeys(c) {
 			return
 		}
 	}
 	a.onHandKeys(c, find)
+}
+
+// narrowedTo is the project or group All tasks is narrowed to, by name ("" none).
+func (a *App) narrowedTo() string {
+	if g := a.handGroup(a.oh.sb.groupLens); g != nil {
+		return g.Name
+	}
+	groups := a.lensGroups(a.S.Board())
+	if g := groupOf(groups, a.currentLens(groups)); g != nil {
+		return g.name
+	}
+	return ""
+}
+
+// arrangeBar is how All tasks stands, in its bar (D1154): by state or by project, and compact. Both
+// are kept on this Mac.
+func (a *App) arrangeBar(c *ui.Context) {
+	if !a.arranges() {
+		return
+	}
+	sel := 0
+	if a.Local.BoardByProject() {
+		sel = 1
+	}
+	a.ctlKeep, a.ctlBar = true, true // D1056: one line at every width and zoom
+	ui.Row(c.Key("arrange")).Shrink(0).Children(func() {
+		if pick := a.choices(c, "board-by", a.L.T("onhand.by"), []string{a.L.T("onhand.by.state"), a.L.T("onhand.by.project")}, sel); pick >= 0 && pick != sel {
+			a.Local.SetBoardByProject(pick == 1)
+			a.oh.focus = ""
+		}
+	})
+	a.ctlKeep, a.ctlBar = false, false
+	on := a.oneLine()
+	a.chipButton(c, "compact", a.L.T("onhand.compact"), a.L.T("onhand.compact.about"), on, func() { a.setCompact(!on) })
 }
 
 // lensRoutines is what starts later or repeats in a project's folder

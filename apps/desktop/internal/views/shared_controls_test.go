@@ -48,6 +48,8 @@ var sharedControls = map[string]bool{
 	"stepNumber": true,
 	// D966: the sidebar's part head (its fold and its name) and its one-line row (sidebar.go)
 	"sidebarHead": true, "sidebarRow": true,
+	// D1154: a place's row over the parts (全部任务, Auto)
+	"sidebarPlace": true,
 	// D1109: a pinned mini app's row above them, the same shape with the app's clay for its mark
 	"sidebarAppRow": true,
 	// D966: a find field's look that opens a find elsewhere (components.go)
@@ -68,9 +70,8 @@ var sharedControls = map[string]bool{
 	"tableRow": true, "selectionBar": true, "keyCaps": true,
 	// D663: the find field, and a setting it found
 	"findBox": true, "findHitRow": true,
-	// D685 (D677 (2)): the columns' quiet chip, their title as the way to focus one, and a
-	// folded column's tab
-	"chipButton": true, "titleButton": true, "columnTab": true,
+	// D685: a quiet chip (紧凑 / Compact in All tasks' bar, D1154)
+	"chipButton": true,
 	// D722: the backstory line above a needs-you card's question and its timeline's steps;
 	// the chip with the small × after its words (the subject lens)
 	"backstoryLine": true, "backstoryStep": true, "chipButtonClose": true,
@@ -78,7 +79,7 @@ var sharedControls = map[string]bool{
 	"goesOutBox": true,
 	// D704, D706, D737: the numbered chips in a composer (a pin, a quote) and their number bead
 	"pointChips": true,
-	// D1092: a task as a tab over a column in Focus
+	// D1092: a task as a tab over a column of its group
 	"workTab": true,
 	// D867: a figure card's pose as a button that opens it large
 	"poseTile": true,

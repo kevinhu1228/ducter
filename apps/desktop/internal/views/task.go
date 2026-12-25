@@ -3,7 +3,6 @@ package views
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -28,26 +27,14 @@ import (
 // to the task stays at the bottom, as in the conversation.
 func (a *App) task(c *ui.Context) {
 	if d := a.deskNow(); d != nil {
-		a.focusView(c, d) // D1092
+		a.deskView(c, d) // D1092, D1154: a task in a group opens in its layout
 		return
 	}
-	a.syncBeside()
 	task := a.S.Task(a.TaskID)
 	if task == nil {
 		task = &store.Task{ID: a.TaskID}
 	}
 	a.markOpenSeen(task)
-	// D685 (D677 (2)): one opened task is the depth as it always was; two or three stand
-	// side by side under their own heads, with On hand's rail at the left.
-	if a.columnsLayout() {
-		cols, hidden := a.taskColumns()
-		// One column with the others folded behind the head's chip is still this depth.
-		if len(cols) > 1 || (len(cols) == 1 && hidden > 0) {
-			a.taskColumnsHeader(c)
-			a.taskColumnsView(c, cols, hidden)
-			return
-		}
-	}
 	a.taskHeader(c, task)
 	a.taskSolo(c, task)
 }
@@ -74,17 +61,14 @@ func (a *App) taskSolo(c *ui.Context, task *store.Task) {
 		a.tpage.colW -= a.benchW(w)
 	}
 	ui.Row(c.Key("benchrow")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		rw := float32(0)
-		if rail {
-			rw = a.sideW(w)
-		}
-		a.slide(c, "rail", rw, func(cw float32) { a.onHandRail(c, cw) })
+		a.sidebarBeside(c, rail)
 		// D290, D343: keyed by the task, so one task to the next changes
 		// this column alone (the bar, the rail and the head's place stay):
 		// a quick cross-fade in place, no travel; instant under reduced
 		// motion.
 		still := c.Preferences().ReduceMotion
 		stage := ui.Box(c.Key("taskstage")).Grow(1).MinWidth(0).MinHeight(0)
+		a.dsk.row = stage.Bounds()
 		a.toastsOver(stage) // D527: between On hand's rail and the workbench
 		if !still {
 			stage.ChildExit(ui.Motion{})
@@ -95,152 +79,16 @@ func (a *App) taskSolo(c *ui.Context, task *store.Task) {
 				col.Transition(a.taskSwitch())
 			}
 			col.Children(func() { a.taskBody(c, task) })
+			if a.sbLand().column { // D1154: a task carried here from the sidebar stands beside this one
+				a.landMark(c, 1)
+			}
+			a.carryGhost(c)
 		})
 		bw := float32(0)
 		if bench {
 			bw = a.benchW(w)
 		}
 		a.slide(c, "bench", bw, func(cw float32) { a.workbench(c, task, cw) })
-	})
-}
-
-// taskColumnsHeader is the bar of the several-column depth: where you are (对话 / 任务) and the
-// places; each column carries its own title, PR chip, verb and ×, so the bar says neither.
-func (a *App) taskColumnsHeader(c *ui.Context) {
-	a.placeBar(c, "task", RouteTask, func() {
-		if !a.compactBar() {
-			a.crumb(c, a.L.T("nav.conversation"), RouteConversation)
-		}
-		// The columns are each named in their own head: the bar ends at 任务, with no dangling /.
-		if !a.barLooks(c, false) {
-			a.chromeTitle(c, a.L.T("nav.onhand"))
-		}
-	}, nil)
-}
-
-// taskColumnsView is the opened tasks side by side, On hand's rail at the left where the window
-// has room; a soft clay seam between columns, never a tab. The focused column's head carries the
-// raised clay ledge; the workbench opens as a sheet over the focused column.
-func (a *App) taskColumnsView(c *ui.Context, cols []*store.Task, hidden int) {
-	t := a.T
-	w := a.winW
-	if w <= 0 {
-		w = 1280
-	}
-	rail, _ := a.sidePanes(w, false)
-	a.sidebarSheet(c, w, !rail && a.oh.sb.shown)
-	a.columnsOn = true
-	defer func() { a.columnsOn = false }()
-	rw := float32(0)
-	if rail {
-		rw = a.sideW(w)
-	}
-	// D685: each column's actual width drives composerNarrow() and locator(), never a stale
-	// solo width left over from taskSolo.
-	nCols := max(1, len(cols))
-	colW := (w - rw - float32(nCols-1)) / float32(nCols)
-	a.tpage.colW = colW
-	if a.infoOpen && !slices.ContainsFunc(cols, func(x *store.Task) bool { return x.ID == a.infoTask }) {
-		// The working-copy panel belongs to one column; its column gone, it closes.
-		a.infoOpen, a.infoTask = false, ""
-	}
-	still := c.Preferences().ReduceMotion
-	ui.Row(c.Key("benchrow")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		a.slide(c, "rail", rw, func(cw float32) { a.onHandRail(c, cw) })
-		ui.Row(c.Key("colsrow")).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			for i, task := range cols {
-				focused := task.ID == a.TaskID
-				col := ui.Column(c.Key("taskcol:" + task.ID)).Grow(1).Basis(0).MinWidth(0).MinHeight(0)
-				if i > 0 {
-					col.BorderWidth(0, 0, 0, 1).BorderColor(t.ChromeLine)
-				}
-				// D290 Across: a new column slides in from the right; instant under reduced motion.
-				k := col.AnimateTo("in", 1, ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseOut, NonMotion: still})
-				if k < 1 {
-					col.Translate((1-k)*22, 0).Opacity(k)
-				}
-				col.Children(func() {
-					a.taskColumnHead(c, task, focused, hidden, len(cols) == 1)
-					if focused && a.colTabs && hidden > 0 {
-						a.columnTabs(c)
-					}
-					ui.Column(c.Key("body:"+task.ID)).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(t.LineSoft).Children(func() {
-						a.taskBody(c, task)
-					})
-					if focused && a.benchShown(task) {
-						a.columnBench(c, task, colW)
-					}
-				})
-			}
-		})
-	})
-}
-
-// taskColumnHead is one column's head: D679's title with its PR chip and one verb, the ×, and the
-// focused column's raised clay ledge (D296's knob); the others lie flat.
-func (a *App) taskColumnHead(c *ui.Context, task *store.Task, focused bool, hidden int, solo bool) {
-	t := a.T
-	head := ui.Column(c.Key("colhead:"+task.ID)).Shrink(0).MinWidth(0).Margin(t.S2).Padding(t.S2, t.S3).Gap(t.S1).Radius(t.RadiusMD)
-	if solo {
-		// The folded-to-one depth keeps the head on the page's 720 measure, as the page does.
-		head.Width(720).MaxWidthPercent(100).AlignSelf(ui.Center)
-	}
-	if focused {
-		a.knob(head)
-	}
-	head.Children(func() {
-		ui.Row(c.Key("line")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
-			a.tag(c, "state", a.tagLabel(task.Attention()), stateTone(task.Attention()))
-			name := shortTitle(task.Title())
-			if name == "" {
-				name = a.L.T("task.unknown")
-			}
-			if a.titleButton(c, task.ID, name, task.Title()) {
-				a.FocusColumn(task.ID)
-			}
-			if focused && hidden > 0 {
-				label := a.L.T("cols.more", hidden)
-				if hidden == 1 {
-					label = a.L.T("cols.more.one")
-				}
-				a.chipButton(c, "more:"+task.ID, label, a.L.T("cols.more.about"), a.colTabs, func() { a.colTabs = !a.colTabs })
-			}
-			if a.iconButtonTip(c, "colclose:"+task.ID, a.L.T("cols.close"), a.L.T("cols.close"), t.ControlSM, btnText, drawCross) {
-				a.CloseColumn(task.ID)
-			}
-		})
-		ui.Row(c.Key("acts")).Gap(t.S2).AlignItems(ui.Center).Wrap().MinWidth(0).Children(func() {
-			a.taskInfo(c, task)
-			a.taskVerb(c, task)
-			if a.benchOpenable(task) {
-				a.benchToggle(c, task)
-			}
-			// The opened task's one ⋯: 旁边打开 / Open beside, 关掉这一栏 / Close this column, the
-			// walk, its working copy, Share and ending it.
-			a.moreMenu(c, task)
-		})
-	})
-}
-
-// columnTabs are the folded columns opened as a row of tabs at this width: picking one brings it
-// into the row and gives it the keyboard.
-func (a *App) columnTabs(c *ui.Context) {
-	t := a.T
-	ui.Row(c.Key("coltabs")).Shrink(0).Gap(t.S1).Padding(t.S1, t.S3).BorderWidth(0, 0, 1, 0).BorderColor(t.LineSoft).Children(func() {
-		for _, id := range a.beside {
-			x := a.S.Task(id)
-			if x == nil {
-				continue
-			}
-			on := id == a.TaskID
-			label := wordCut(shortTitle(x.Title()), 28)
-			if label == "" {
-				label = a.L.T("task.unknown")
-			}
-			if a.columnTab(c, id, label, x.Title(), on) {
-				a.FocusColumn(id)
-			}
-		}
 	})
 }
 
@@ -258,24 +106,28 @@ func (a *App) columnBench(c *ui.Context, task *store.Task, colW float32) {
 // state is in words under it, the rest is in Details.
 func (a *App) taskHeader(c *ui.Context, task *store.Task) {
 	a.placeBar(c, "task", RouteTask, func() {
-		// D966: where the sidebar is folded beside the task, the bar's 任务栏 brings it (⌃⌘S).
-		if rail, _ := a.sidePanes(a.barW(), a.benchShown(task)); !rail {
-			a.sidebarToggle(c)
-		}
-		// D679: a narrow bar keeps the task's name: 对话 goes first (⌘1 and
-		// the place buttons still go there), 任务 / and the title stay.
-		if !a.compactBar() {
-			a.crumb(c, a.L.T("nav.conversation"), RouteConversation)
-		}
-		// D1121: the ways of looking, 专注 among them, are here too; under sbFrom the bar has room
-		// for the task's name or for them, so 任务 goes to where they stand.
-		if !sidebarOn(a.barW()) || !a.barLooks(c, true) {
-			a.crumb(c, a.L.T("nav.onhand"), RouteOnHand)
-		}
+		a.taskCrumbs(c)
 		a.taskTitle(c, task)
 	}, func() {
 		a.taskActions(c, task)
 	})
+}
+
+// taskCrumbs is an opened task's way back in the bar: the sidebar's own toggle where it is folded
+// (⌃⌘S, D966), 对话, 全部任务. D679: a narrow bar keeps the name: 对话 goes first (⌘1 and the place
+// buttons still go there).
+func (a *App) taskCrumbs(c *ui.Context) {
+	rail := a.sidebarStands()
+	if a.deskNow() == nil {
+		rail, _ = a.sidePanes(a.barW(), a.benchShown(a.S.Task(a.TaskID)))
+	}
+	if !rail {
+		a.sidebarToggle(c)
+	}
+	if !a.compactBar() {
+		a.crumb(c, a.L.T("nav.conversation"), RouteConversation)
+	}
+	a.crumb(c, a.L.T("onhand.all"), RouteOnHand)
 }
 
 // taskTitle is the task's name in the bar (D270): the last crumb, at the
@@ -310,13 +162,14 @@ func (a *App) taskActions(c *ui.Context, task *store.Task) {
 	// beside (the rail is where it sits); its tooltips name the neighbours.
 	// A narrow bar leaves it to ⋯ and the keys (⌘⇧[ ⌘⇧]); D1121: the task's name and the ways of
 	// looking come first.
-	if rail, _ := a.sidePanes(a.barW(), a.benchShown(task)); !rail && a.barW() >= looksNav {
+	if rail, _ := a.sidePanes(a.barW(), a.benchShown(task)); !rail && a.barW() >= barNav {
 		a.taskNav(c, task.ID)
 	}
 	// D679: the task's PR (else its branch), opening the working-copy
 	// panel (D220), and the one verb its state calls for.
 	a.taskInfo(c, task)
 	a.taskVerb(c, task)
+	a.besideButton(c)
 	// D214: the workbench, beside the task (⌥⌘B); D220: the simulators are looked for once.
 	if b := a.benchOf(task.ID); b.simsAt.IsZero() {
 		a.benchSims(task)
@@ -366,7 +219,7 @@ func (a *App) moreMenu(c *ui.Context, task *store.Task) {
 }
 
 // taskMenuItems are the ⋯'s own: the steps to the task before and after, each naming it (D679);
-// 打开 / Open's places (D198); beside, or a tab's own items in 专注 (D1092); then cancel or end.
+// 打开 / Open's places (D198); a tab's own items in a layout (D1092); then cancel or end.
 func (a *App) taskMenuItems(c *ui.Context, m *ui.Menu, task *store.Task, tab func(m *ui.Menu)) {
 	sep := a.walkItems(m, task)
 	if a.openableFolder(task) != "" {
@@ -375,7 +228,7 @@ func (a *App) taskMenuItems(c *ui.Context, m *ui.Menu, task *store.Task, tab fun
 		}
 		sep = a.openItems(m, task) || sep
 	}
-	// D1099: pin it, and whether it is still going (a tab in 专注 has its own way out).
+	// D1099: pin it, and whether it is still going (a tab has its own way out of its group).
 	if tab == nil || !store.Ended(task.Attention()) {
 		if sep {
 			m.Separator()
@@ -383,22 +236,11 @@ func (a *App) taskMenuItems(c *ui.Context, m *ui.Menu, task *store.Task, tab fun
 		a.standItems(c, m, task, tab == nil)
 		sep = true
 	}
-	// D685 (D677 (2)): a column goes without touching its task. D1122: the way to put another task
-	// beside it is on that task's own row in the sidebar, which names it.
 	if tab != nil {
 		if sep {
 			m.Separator()
 		}
 		tab(m)
-		sep = true
-	}
-	if a.columnsLayout() && len(a.beside) > 1 {
-		if sep {
-			m.Separator()
-		}
-		if m.Item(a.L.T("cols.close")).Chosen() {
-			a.CloseColumn(task.ID)
-		}
 		sep = true
 	}
 	if !dropless(task) {
@@ -1010,7 +852,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 			// can't steer says so in the words' place and over its held words.
 			// D685: typing into a column gives it the keyboard (its head rises).
 			if box.FocusWithin() && a.TaskID != task.ID {
-				a.FocusColumn(task.ID)
+				a.deskTab(task.ID)
 			}
 			switch focused := box.FocusWithin(); {
 			case focused && a.ctune.focused != task.ID:

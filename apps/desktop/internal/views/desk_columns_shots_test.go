@@ -76,10 +76,7 @@ func sideBySideApp(t *testing.T, lang i18n.Lang) *App {
 	for _, id := range []string{"tA", "tB", "tC"} {
 		app.Receive(protocol.ServerFrame{T: "task_history", TaskID: id, Events: evs})
 	}
-	app.OpenTask("tA")
-	app.OpenBeside("tB")
-	app.OpenBeside("tC")
-	app.Route, app.TaskID = RouteTask, "tA"
+	standBeside(app, "tA", "tA", "tB", "tC")
 	return app
 }
 
@@ -121,8 +118,7 @@ func TestSideBySideBeforeShots(t *testing.T) {
 	}
 	for _, w := range []int{1400, 1700} {
 		app := sideBySideApp(t, i18n.ZH)
-		app.beside = nil
-		app.OpenTask("tA")
+		standBeside(app, "tA")
 		tt := ui.NewTesterWith(app.View, w, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 		tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 		tt.Frame()

@@ -86,6 +86,7 @@ type onHandState struct {
 	// D654 (private research, 2026-11-27 §3.2): the project being renamed in place, its
 	// draft, and 来自 / From's filter (a source, never a lens).
 	projRename, projDraft, source string
+	projDone                      map[string]bool // by project: the projects whose finished ones are open (D1154)
 	// A drag on a project row keeps the person's order (the Mac and the wide web).
 	projDrag           bool
 	projFrom, projOver string

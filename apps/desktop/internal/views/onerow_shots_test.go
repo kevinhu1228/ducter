@@ -23,8 +23,8 @@ func TestOneRowShots(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		for _, w := range []int{1000, 1400} {
 			for sc, scene := range []string{"calm", "asks"} {
-				for _, look := range []string{"overview", "list", "focus"} {
-					if look == "focus" && scene == "asks" {
+				for _, look := range []string{"overview", "list", "layout"} {
+					if look == "layout" && scene == "asks" {
 						continue
 					}
 					app := oneRowApp(t, lang, sc)
@@ -33,7 +33,10 @@ func TestOneRowShots(t *testing.T) {
 						h = 1500
 					}
 					tt := oneRowTester(app, w, h)
-					app.setLook(map[string]string{"overview": lookOverview, "list": lookList, "focus": lookFocus}[look])
+					app.setCompact(look == "list")
+					if look == "layout" {
+						app.OpenTask(app.lastFront())
+					}
 					app.oh.wayOn = true
 					sbSettle(tt)
 					tt.SetScale(2)
@@ -86,7 +89,7 @@ func TestOneRowStates(t *testing.T) {
 			shot(tt, h.name, ui.Rect{X: row.X - 12, Y: row.Y - 40, W: row.W + 24, H: row.H + 80})
 		}
 		app = oneRowApp(t, i18n.EN, oneRowCalm)
-		app.setLook(lookList)
+		app.setCompact(true)
 		app.oh.tbl.rounds = map[string]bool{"k_pr": true}
 		tt = oneRowTester(app, 1400, 1300)
 		tt.SetScale(2)

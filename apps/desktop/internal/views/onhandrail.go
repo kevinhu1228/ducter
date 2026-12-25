@@ -21,13 +21,9 @@ import (
 
 // The window widths (points) the panes come at (D244).
 const (
-	railFrom  = 1100 // the rail beside the task
 	threeFrom = 1560 // the rail, the task and the workbench
 	slideDur  = 260 * time.Millisecond
 )
-
-// railWidth is the sidebar beside a task (D966: the same column as on the overview).
-func railWidth(w float32) float32 { return sidebarWidth(w) }
 
 // sidebarSheet is the sidebar where the window is too narrow for it beside the page (D1026): the
 // same column, as a sheet from the left edge under the title bar. Escape, a click beside it or
@@ -52,7 +48,7 @@ func (a *App) sidebarSheet(c *ui.Context, w float32, on bool) {
 		panel.Width(sw).Height(max(240, h-sheetTop(c))).Background(t.BgDeep).Radius(0, t.RadiusXL, 0, 0).BorderWidth(0, 1, 0, 0).BorderColor(t.Line2).
 			Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color).Label(a.L.T("sidebar"))
 		sb.over = true
-		a.sidebar(c, sw-1, true)
+		a.sidebar(c, sw-1)
 		sb.over = false
 	})
 }
@@ -79,7 +75,7 @@ func panes(w float32, bench bool) (rail, benchOn bool) {
 	case bench:
 		return false, true // two slots: the workbench takes the rail's place
 	}
-	return w >= railFrom, false
+	return sidebarOn(w), false // D1154: it stands beside a task wherever it stands beside All tasks
 }
 
 // ---------- what a row's status place says ----------
@@ -159,10 +155,7 @@ func stillFaceAs(c *ui.Context, key, look string, p theme.Presence, size float32
 // railOrder is the tasks in the rail's order (what ⌘⇧] walks), whether
 // the rail is drawn or not.
 func (a *App) railOrder() []string {
-	if d := a.deskNow(); d != nil {
-		return d.all() // D1092: the desk's tabs, column by column
-	}
-	return a.sidebarOrder() // D966: ⌘⇧] ⌘⇧[ and ⌃1–⌃9 in the sidebar's order
+	return a.sidebarOrder() // D966: ⌘⇧] ⌘⇧[ in the sidebar's order, a layout's tabs in theirs
 }
 
 // WalkTask opens the next (by 1) or the previous (by -1) task in the
@@ -198,7 +191,7 @@ func (a *App) WalkTask(by int) {
 
 // slide is a column whose width moves to w (0: gone) on Pebble's ease;
 // under less motion it snaps. Its content is built while it shows.
-func (a *App) slide(c *ui.Context, key string, w float32, body func(w float32)) {
+func (a *App) slide(c *ui.Context, key string, w float32, body func(w float32)) ui.Element {
 	box := ui.Column(c.Key(key)).Shrink(0).MinHeight(0).ClipX()
 	cur := box.AnimateTo("w", w, ui.Animation{Duration: slideDur, Ease: ui.EaseInOut})
 	box.Width(cur)
@@ -209,12 +202,13 @@ func (a *App) slide(c *ui.Context, key string, w float32, body func(w float32)) 
 		a.slid[key] = w // closing, the content keeps its width and is cut
 	}
 	if cur < 1 {
-		return
+		return box
 	}
 	full := a.slid[key]
 	box.Children(func() {
 		ui.Row(c.Key("in")).Width(full).Shrink(0).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() { body(full) })
 	})
+	return box
 }
 
 // benchW is the workbench's width at a window w wide: as dragged (520 by
@@ -232,13 +226,6 @@ func (a *App) benchW(w float32) float32 {
 // never a blank and never closing on its own).
 func (a *App) benchOpenable(task *store.Task) bool {
 	return len(a.benchTabs(task)) > 0 || a.bench.had == task.ID
-}
-
-// onHandRail is On hand beside the opened task: the same rows, narrower,
-// on the deeper ground; what needs you is a row here (its answer is in
-// the task beside it).
-func (a *App) onHandRail(c *ui.Context, w float32) {
-	a.sidebar(c, w, true) // D966: the one sidebar, the same as beside the board
 }
 
 // foldMark is a folded group's one mark: the face of its most urgent

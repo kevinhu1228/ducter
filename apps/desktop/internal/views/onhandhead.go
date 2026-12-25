@@ -145,18 +145,21 @@ var sayMarks = map[string]struct{ colon, comma, semi, stop, gap string }{
 }
 
 // headLine is On hand's own line under the partner (D315, D1152): the truth in the person's terms.
-// First what is on its way, at work and waiting apart (a part that is none is not said), then
+// First what is on its way, at work, waiting and still going apart (a part that is none is not said), then
 // whether anything needs them: what asks, or, when only stops and failures do, each by its own
 // fact, never a failure called a stop (D661). The full sentence (headSay) stays the menu bar's.
 func (a *App) headLine(b store.Board, lens string, n [4]int) string {
 	p := i18n.Pick(a.L, sayMarks)
-	working, waiting := a.waySplit(b, lens)
+	working, waiting, going := a.waySplit(b, lens)
 	var parts []string
 	if working > 0 {
 		parts = append(parts, a.L.T("onhand.say.working", working))
 	}
 	if waiting > 0 {
 		parts = append(parts, a.L.T("onhand.say.waiting", waiting))
+	}
+	if going > 0 {
+		parts = append(parts, a.L.T("onhand.say.going", going))
 	}
 	way := ""
 	if len(parts) > 0 {

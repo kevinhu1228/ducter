@@ -36,6 +36,7 @@ const (
 // navState remembers the page shown, to tell the next move's kind.
 type navState struct {
 	route Route
+	from  Route // the one before it
 	task  string
 	set   bool
 	dir   navDir
@@ -112,7 +113,7 @@ func (a *App) navStep(c *ui.Context) navDir {
 			n.sign = 0
 		}
 	}
-	n.route, n.task = r, task
+	n.route, n.task, n.from = r, task, from
 	n.seq++
 	n.at = c.Now()
 	return n.dir

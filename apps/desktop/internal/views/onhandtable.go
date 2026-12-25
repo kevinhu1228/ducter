@@ -1,12 +1,12 @@
 package views
 
-// 列表 / List (D662, private research, 2026-11-27 §3.5; D702): the same board as one dense table, for the
+// 紧凑 / Compact, All tasks with one line a task (it was 列表 / List: D662, private research, 2026-11-27 §3.5; D702): the same board as one dense table, for the
 // builder with forty tasks over five repositories, three computers and seven agents. One row per
 // task (tableRow, 40 tall): its state glyph, title, project, computer, agent, age, last step (its
 // gist; before it, the task's own words muted behind 它说), and its PR as one fact. One filter with
 // a count and its head, a quiet sort, the selection's bar with its one ask and ten seconds of Undo,
-// saved views, and the keys in the 键盘 sheet behind ?. Offered from eight tasks on by the unfiltered
-// board and kept per Mac; never the default by itself. The web's onhand-list.tsx.
+// saved views, and the keys in the 键盘 sheet behind ?. Offered from eight tasks on
+// and kept per Mac; never the default by itself. It stands by state or by project, as the page does (D1154). The web's onhand-list.tsx.
 
 import (
 	"slices"
@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	// listFrom is how many tasks it takes before the list is offered (the web's LIST_FROM).
+	// listFrom is how many tasks it takes before the page offers its two arrangements (the web's LIST_FROM).
 	listFrom = 8
 	// listMax is the widest the table runs; listNarrow the width under which
 	// the computer and agent columns step out (their filter chips stay).
@@ -73,18 +73,18 @@ func tableTasks(b store.Board) []*store.Task {
 	return out
 }
 
-// listOffered: eight tasks or more, whatever project the board is narrowed to (D1121: under a small
-// project 列表 did nothing when pressed), and not beside an opened task.
-func (a *App) listOffered() bool { return a.oh.room != "rail" && a.boardListOffered() }
-
-// listOn: this Mac chose 列表 and the board offers it.
-func (a *App) listOn() bool {
-	return a.Local.BoardList() && a.listOffered()
+// arranges: eight tasks or more, or a choice kept, and All tasks offers its two arrangements: the
+// consumer's few need neither.
+func (a *App) arranges() bool {
+	return a.oneLine() || a.Local.BoardByProject() || len(tableTasks(a.S.Board())) >= listFrom
 }
 
-// setBoardList switches the way of looking on this Mac.
-func (a *App) setBoardList(on bool) {
-	a.Local.SetBoardList(on)
+// oneLine: All tasks shows one line a task on this Mac.
+func (a *App) oneLine() bool { return a.Local.BoardCompact() && a.oh.room != "rail" }
+
+// setCompact keeps it.
+func (a *App) setCompact(on bool) {
+	a.Local.SetBoardCompact(on)
 	a.oh.tbl.ask = ""
 }
 
@@ -242,7 +242,7 @@ func (a *App) tableRows(tasks []*store.Task, f protocol.TaskFilter, by, q, sourc
 // number as the list (or 1 / 9), never the unfiltered total beside a filtered list.
 func (a *App) shownCount(tasks []*store.Task) int {
 	f := protocol.TaskFilter{}
-	if a.Local.BoardList() {
+	if a.Local.BoardCompact() {
 		f = a.oh.tbl.filter
 	}
 	src := strings.TrimPrefix(a.oh.source, srcLensPrefix)
@@ -305,7 +305,7 @@ func (a *App) applyView(v protocol.BoardView) {
 		a.oh.tbl.sort = ""
 	}
 	a.Local.SetLens("")
-	a.setBoardList(v.Mode != "overview")
+	a.setCompact(v.Mode != "overview")
 }
 
 // saveView sends 存成视图 to the home (views.json).
@@ -719,9 +719,160 @@ func (a *App) tableLabel(task *store.Task) string {
 	return label
 }
 
-// onHandTable draws 列表: the filter-on line, the table, and the one quiet keys hint. The
-// toolbar above it is the board's (boardTop): one filter control, the views, the sort and the
-// way of looking. The source filter is part of the one filter, so the rows and the count agree.
+// tableSection is a run of the lines under one name ("" none).
+type tableSection struct {
+	key, name string
+	items     []tableItem
+}
+
+// tableSections are the lines as the page is arranged (D1154): by project, or by state under the
+// overview's own three names. Sorted by change or age, or found, they are one run.
+func (a *App) tableSections(items []tableItem, full store.Board) []tableSection {
+	if len(items) == 0 {
+		return nil
+	}
+	if a.finding() || !a.Local.BoardByProject() && a.oh.tbl.sort != "" {
+		return []tableSection{{key: "all", items: items}}
+	}
+	of := func(x *store.Task) (key, name string) {
+		switch a.signOf(x) {
+		case signNeeds, signFailed, signStopped:
+			return "needs", a.L.T("lane.needs_you")
+		case signNew, signDone:
+			return "done", a.L.T("lane.done")
+		}
+		return "inprogress", a.L.T("sidebar.way")
+	}
+	var out []tableSection
+	if a.Local.BoardByProject() {
+		groups := a.lensGroups(full)
+		for _, g := range groups {
+			out = append(out, tableSection{key: g.key, name: g.name})
+		}
+		of = func(x *store.Task) (string, string) { return a.projectSection(groups, x) }
+	}
+	for i := 0; i < len(items); i++ {
+		key, name := of(items[i].task)
+		at := slices.IndexFunc(out, func(s tableSection) bool { return s.key == key })
+		if at < 0 {
+			at = len(out)
+			out = append(out, tableSection{key: key, name: name})
+		}
+		out[at].items = append(out[at].items, items[i])
+		for i+1 < len(items) && items[i+1].sub { // an Auto's earlier rounds stand under its line
+			i++
+			out[at].items = append(out[at].items, items[i])
+		}
+	}
+	return slices.DeleteFunc(out, func(s tableSection) bool { return len(s.items) == 0 })
+}
+
+// projectSection is the project a task stands under by project; one whose project has no row of its
+// own (hidden, or never started) still stands under its name.
+func (a *App) projectSection(groups []lensGroup, x *store.Task) (key, name string) {
+	k := lensKey(x)
+	if g := groupOf(groups, k); g != nil {
+		return g.key, g.name
+	}
+	switch k {
+	case lensOther:
+		return k, a.L.T("onhand.other")
+	case lensComputers:
+		return k, a.L.T("onhand.computers")
+	}
+	return k, firstNonEmpty(x.ProjectName(), k)
+}
+
+// onHandProjects is All tasks by project (D1154), in the overview's cards: what needs the person and
+// belongs to no task first, then each project in the sidebar's order with what matters most first,
+// its finished ones folded.
+func (a *App) onHandProjects(c *ui.Context, full, b store.Board) {
+	groups := a.lensGroups(full)
+	a.nav.rows = 0
+	a.oh.order = a.oh.order[:0]
+	pds, others, loose := a.needsLoose(b)
+	if a.oh.lens != "" && a.oh.lens != lensOther || a.oh.sb.groupLens != "" || a.oh.source != "" {
+		pds, others, loose = nil, nil, nil
+	}
+	if len(pds)+len(others)+len(loose) > 0 {
+		a.listSection(c, "needs", a.L.T("lane.needs_you"), func() {
+			for _, d := range pds {
+				a.partnerDecisionCard(c.Key("pd:"+d.DecisionID), d)
+			}
+			for _, x := range others {
+				a.otherAskRow(c, x)
+			}
+			for _, it := range loose {
+				a.needsItemCard(c, it)
+			}
+		})
+	}
+	var secs []tableSection
+	for _, it := range a.tableItems(a.tableRows(tableTasks(b), protocol.TaskFilter{}, "", "", "")) {
+		if it.sub {
+			continue // an Auto's earlier rounds are on its page
+		}
+		key, name := a.projectSection(groups, it.task)
+		at := slices.IndexFunc(secs, func(s tableSection) bool { return s.key == key })
+		if at < 0 {
+			at = len(secs)
+			secs = append(secs, tableSection{key: key, name: name})
+		}
+		secs[at].items = append(secs[at].items, it)
+	}
+	place := func(key string) int {
+		if i := slices.IndexFunc(groups, func(g lensGroup) bool { return g.key == key }); i >= 0 {
+			return i
+		}
+		return len(groups)
+	}
+	sort.SliceStable(secs, func(i, j int) bool { return place(secs[i].key) < place(secs[j].key) })
+	for _, s := range secs {
+		var asks, open, done []*store.Task
+		for _, it := range s.items {
+			switch x := it.task; {
+			case a.S.PendingDecision(x.ID) != nil:
+				asks = append(asks, x)
+			case a.signOf(x) == signDone:
+				done = append(done, x)
+			default:
+				open = append(open, x)
+			}
+		}
+		folds := len(done) >= foldFrom
+		shown := !folds || a.oh.projDone[s.key]
+		if !folds {
+			open, done = append(open, done...), nil
+		}
+		a.listSection(c, "proj:"+s.key, s.name, func() {
+			a.oh.heading = s.name // never said again on its rows (D1152)
+			defer func() { a.oh.heading = "" }()
+			for _, x := range asks {
+				a.oh.order = append(a.oh.order, x.ID)
+				a.needsCard(c.Key(x.ID), x)
+			}
+			for _, x := range open {
+				a.oh.order = append(a.oh.order, x.ID)
+			}
+			a.taskCards(c.Key("open"), open)
+			if folds && a.foldLine(c, "done:"+s.key, a.L.T("onhand.done.seen", len(done)), shown) {
+				if a.oh.projDone == nil {
+					a.oh.projDone = map[string]bool{}
+				}
+				a.oh.projDone[s.key] = !shown
+			}
+			if folds && shown {
+				for _, x := range done {
+					a.oh.order = append(a.oh.order, x.ID)
+				}
+				a.taskCards(c.Key("done"), done)
+			}
+		})
+	}
+}
+
+// onHandTable draws All tasks, compact: the filter-on line, the table, and the one quiet keys hint. The
+// toolbar above it is the board's (boardTop): one filter control, the views and the sort. The source filter is part of the one filter, so the rows and the count agree.
 func (a *App) onHandTable(c *ui.Context, full store.Board, w float32) {
 	t := a.T
 	all := tableTasks(full)
@@ -744,24 +895,35 @@ func (a *App) onHandTable(c *ui.Context, full store.Board, w float32) {
 		filter, src = protocol.TaskFilter{}, "" // D1099: Find looks through every task
 	}
 	rows := a.tableRows(all, filter, tb.sort, strings.TrimSpace(a.oh.find), src)
-	a.oh.order = a.oh.order[:0]
 	items := a.tableItems(rows)
-	for _, it := range items {
-		a.oh.order = append(a.oh.order, it.task.ID)
-	}
 	sh := a.tableShape(items, w)
+	if a.Local.BoardByProject() {
+		sh.project = false // its heading says it
+	}
 	a.sayBulk(c)
 	a.filterLine(c, all, rows, true)
-	if len(rows) > 0 {
-		a.tableSheet(c, "otable", a.L.T("onhand.list"), func() {
-			a.tableHead(c, sh)
-			for i, it := range items {
-				if i > 0 {
-					a.tableRule(c, it.task.ID)
+	a.oh.order = a.oh.order[:0]
+	for n, sec := range a.tableSections(items, full) {
+		sheet := func() {
+			a.tableSheet(c, "otable:"+sec.key, firstNonEmpty(sec.name, a.L.T("onhand.all")), func() {
+				head := sh.header && n == 0 // the columns are the same all the way down: named once
+				if head {
+					a.tableHead(c, sh)
 				}
-				a.tableLine(c.Key("row"), it, sh, rowAt{on: a.oh.focus == it.task.ID, first: i == 0 && !sh.header, last: i == len(items)-1})
-			}
-		})
+				for i, it := range sec.items {
+					a.oh.order = append(a.oh.order, it.task.ID)
+					if i > 0 {
+						a.tableRule(c, it.task.ID)
+					}
+					a.tableLine(c.Key("row"), it, sh, rowAt{on: a.oh.focus == it.task.ID, first: i == 0 && !head, last: i == len(sec.items)-1})
+				}
+			})
+		}
+		if sec.name == "" {
+			sheet()
+		} else {
+			a.listSection(c, sec.key, sec.name, sheet)
+		}
 	}
 	if q := strings.TrimSpace(a.oh.find); a.finding() {
 		if len(rows) == 0 && len(a.foundPast(q)) == 0 {
@@ -1407,7 +1569,7 @@ func (a *App) tableKeys(c *ui.Context) bool {
 // tableEsc lets go one step: the ask, then the selection, then the filter.
 func (a *App) tableEsc() bool {
 	tb := &a.oh.tbl
-	if !a.Local.BoardList() || a.oh.keep.open != "" {
+	if !a.Local.BoardCompact() || a.oh.keep.open != "" {
 		return false
 	}
 	switch {
@@ -1436,19 +1598,4 @@ func (a *App) shiftMove(by int) {
 		tb.anchor = a.oh.focus
 	}
 	a.tableExtend(a.oh.focus)
-}
-
-// boardStep: ⌘2 in 任务 / Tasks goes on to the next way of looking (概览, 列表, 专注) and ⌘1 comes
-// back one; past an end the key is the app's own. It says whether it took the key.
-func (a *App) boardStep(by int) bool {
-	cur := a.lookNow()
-	if cur == "" {
-		return false
-	}
-	to := stepLook(looksOf(a.boardListOffered(), a.focusOffered()), cur, by)
-	if to == "" {
-		return cur == lookFocus && by > 0 // the last one: ⌘2 rests there
-	}
-	a.setLook(to)
-	return true
 }

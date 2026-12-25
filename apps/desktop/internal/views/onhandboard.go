@@ -439,7 +439,7 @@ func (a *App) lensRow(c *ui.Context, key, name string, tasks []*store.Task, on, 
 		// D471: no line counts (a sum of branches says nothing about a project)
 		// and no faces: the count, in the needs-you ink where something needs you.
 		total, shown := len(tasks), len(tasks)
-		filtered := a.filterCount(a.Local.BoardList()) > 0
+		filtered := a.filterCount(a.Local.BoardCompact()) > 0
 		if filtered {
 			shown = a.shownCount(tasks)
 		}
@@ -825,7 +825,7 @@ func (a *App) truthInLens(it protocol.TruthItem, lens string) bool {
 func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, lens string) ui.Element {
 	t := a.T
 	n := a.stateCounts(full, lens)
-	listOn := a.listOn()
+	listOn := a.oneLine()
 	if f := a.oh.filter; f > 0 && n[f-1] == 0 {
 		a.oh.filter = 0 // the last of them went: the filter lets go
 	}
@@ -838,8 +838,8 @@ func (a *App) boardTop(c *ui.Context, full, b store.Board, groups []lensGroup, l
 		finds = false
 	}
 	finds = finds || a.finding()
-	// D662: 概览 / 列表 from eight tasks on; never for the consumer's few.
-	tools := here || finds || a.listOffered() || len(a.sourceLensGroups(full)) > 0 || a.filterCount(false) > 0 || len(a.S.Views) > 0
+	// D662: the tools stand from eight tasks on; never for the consumer's few.
+	tools := here || finds || listOn || len(tableTasks(full)) >= listFrom || len(a.sourceLensGroups(full)) > 0 || a.filterCount(false) > 0 || len(a.S.Views) > 0
 	// D702: 筛选 is one control with a count when anything is on; 来自 / From is one of its
 	// dimensions, never a row of chips of its own. The views sit beside it.
 	pick := func() {

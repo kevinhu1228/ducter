@@ -56,13 +56,14 @@ func TestBenchIsTheTasksOwn(t *testing.T) {
 	}
 }
 
-// D542, D966 (a): in the rail a Keep in rounds is one row, its own (never its
-// round's task), and it opens the Keep's page (never that task's workbench).
+// D542, D966 (a), D1154: an Auto's round is never a sidebar row; pinned, the Auto is one of its own, and
+// it opens the Auto's page (never that task's workbench). Unpinned, it stands behind the one Auto row.
 func TestRailKeepRowOpensTheKeep(t *testing.T) {
 	app := railApp(t, i18n.EN)
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	oh := *app.S.OnHand
 	oh.Keeps = []protocol.KeepSheet{{ID: "kp_compact", Title: "Watch compaction on hel", Life: "on", Run: "same", TaskIDs: []string{"t_compact"}, Since: now}}
+	oh.Sidebar = &protocol.SidebarView{Pins: []protocol.SidebarRef{{Kind: "keep", ID: "kp_compact"}}}
 	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
 	if app.keepOfTask("t_compact") != "kp_compact" || app.keepOfTask("t_keys") != "" {
 		t.Fatalf("keepOfTask: %q %q", app.keepOfTask("t_compact"), app.keepOfTask("t_keys"))

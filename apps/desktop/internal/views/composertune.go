@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -94,13 +93,10 @@ func (a *App) composerTune(c *ui.Context, task *store.Task) {
 	} else {
 		askKey := task.ID
 		if a.columnsOn {
-			askKey = "cols:" + strings.Join(a.beside, ",")
-			if d := a.deskNow(); d != nil {
-				askKey = "desk:" + d.key
-			}
+			askKey = "desk:" + a.deskKey(task.ID)
 		}
 		if ct.askedFor != askKey {
-			// The agent's own list, read again for each task (or column set) opened
+			// The agent's own list, read again for each task (or layout) opened
 			// and on reconnect (D352: the home keeps it per agent version, so asking
 			// is cheap).
 			ct.askedFor = askKey

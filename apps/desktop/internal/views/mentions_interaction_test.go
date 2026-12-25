@@ -459,13 +459,13 @@ func TestSlashSplitColumnTaskInteractions(t *testing.T) {
 		{TaskID: "k1", Persona: "default", Title: "任务一", Harness: "claude-code", Attention: protocol.Working, Residency: "hot", OpenedAt: now, UpdatedAt: now},
 		{TaskID: "k2", Persona: "default", Title: "任务二", Harness: "codex", Attention: protocol.Working, Residency: "hot", OpenedAt: now, UpdatedAt: now},
 	}}})
-	app.OpenBeside("k2")
+	standBeside(app, "k2", "k1", "k2")
 	tt.SetSize(1400, 900)
 	tt.Frame()
 	tt.Frame()
 
 	*sent = nil
-	app.FocusColumn("k2")
+	app.deskTab("k2")
 	app.focusComposer = true
 	tt.Frame()
 	tt.Type("/")

@@ -152,8 +152,14 @@ func (a *App) wayRows(rows []sbItem) []sbItem {
 	return out
 }
 
-// canBeside: one more task can stand beside the opened one: a task is open, with room for two.
-func (a *App) canBeside() bool { return a.Route == RouteTask && a.winW >= colsFrom }
+// canBeside: this task can be put beside the one open: one is, and it is not here already.
+func (a *App) canBeside(id string) bool {
+	if a.Route != RouteTask || id == "" || id == a.TaskID {
+		return false
+	}
+	d := a.deskNow()
+	return d == nil || !d.has(id)
+}
 
 // wayGroup is a run of tasks one carrier has, for the overview.
 type wayGroup struct {
@@ -192,15 +198,18 @@ func (a *App) onTheWayIn(b store.Board) []*store.Task {
 	return out
 }
 
-// waySplit is what is on its way, at work and waiting (a wait of no task too): the two add up to
-// wayCount, and the head says them apart (D1152).
-func (a *App) waySplit(b store.Board, lens string) (working, waiting int) {
+// waySplit is what is on its way in three: at work, waiting (a wait of no task too), and still going,
+// its round done with the person in it (D1154). They add up to wayCount.
+func (a *App) waySplit(b store.Board, lens string) (working, waiting, going int) {
 	for _, x := range a.onTheWayIn(b) {
-		if a.signOf(x) == signWorking {
+		switch {
+		case a.signOf(x) == signWorking:
 			working++
+		case stillGoing(x) && prStandsAt(x) == "":
+			going++
 		}
 	}
-	return working, a.wayCount(b, lens) - working
+	return working, a.wayCount(b, lens) - working - going, going
 }
 
 // wayCount is how many are on their way, as 进行中 counts them: its tasks, and the waits of no task
