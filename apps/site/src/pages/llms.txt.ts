@@ -21,7 +21,7 @@ export const GET: APIRoute = async () => {
       "and brings it back with how it was checked. It also minds your mail and calendar, runs errands to the checkout (you pay with your own tap), " +
       "and asks you only when a decision is yours. Nothing to sign up for; the code is Apache 2.0 at https://github.com/wey-gu/ducter.",
     "",
-    "Set it up: " + site + "/start. Downloads: " + site + "/download. An AI agent can install it by following " + site + "/skills/ducter-deploy/SKILL.md. A Windows PC can do tasks for it, in preview: " + site + "/docs/windows-worker. An experimental Windows app shows a Ducter that runs elsewhere: " + site + "/docs/windows-app.",
+    "Set it up: " + site + "/start. Downloads: " + site + "/download. An AI agent can install it by following " + site + "/skills/ducter-deploy/SKILL.md. A Windows PC can do tasks for it, in preview: " + site + "/docs/windows-worker." + " An experimental Windows app shows a Ducter that runs elsewhere: " + site + "/docs/windows-app.",
     "",
   ];
   for (const g of groups) {
