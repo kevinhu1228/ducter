@@ -601,7 +601,7 @@ func (a *App) outcome(c *ui.Context, task *store.Task) {
 		if rep != nil && len(rep.Evidence) > 0 {
 			evs = rep.Evidence
 		}
-		if len(evs) > 0 {
+		if evs = outcomeProof(task, evs); len(evs) > 0 {
 			a.proofLine(c, task, evs, false)
 		}
 		a.sentLine(c, task)
@@ -884,7 +884,7 @@ func (a *App) sentBubble(c *ui.Context, text string, sd *store.Send, queued bool
 	if sd != nil {
 		switch {
 		case sd.Failed != "":
-			note, failed = a.L.T("delivery.failed", sd.Failed), true
+			note, failed = a.L.T("delivery.failed", a.refusalLine(sd.Why, sd.Failed)), true
 		case sd.Delivered == "queued" && queued:
 			// D207: said only while it waits its turn (D210: 排队中, and
 			// when it will see it); steered in or started at once, the
@@ -950,6 +950,9 @@ func (a *App) sentBubble(c *ui.Context, text string, sd *store.Send, queued bool
 				nt.Tooltip(tip)
 			}
 		})
+		if failed && sd.Why != nil { // D1159: what can be done about it
+			a.ways(c, "send:"+sd.ClientID, a.TaskID, sd.Why)
+		}
 	})
 }
 

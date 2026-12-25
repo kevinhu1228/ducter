@@ -64,7 +64,7 @@ func prChipInk(t *theme.Tokens, phase string) ui.Color {
 }
 
 // taskVerb is the one verb the task's state calls for, beside its chip.
-// Every one is an existing path: the PR's own page on GitHub, the result's
+// Every one is an existing path: the PR's merge (merge_pr, D1159), the result's
 // 开草稿 PR (task_action open_pr), the workbench's Changes page.
 func (a *App) taskVerb(c *ui.Context, task *store.Task) {
 	t := a.T
@@ -72,16 +72,15 @@ func (a *App) taskVerb(c *ui.Context, task *store.Task) {
 		return
 	}
 	if pr, _ := headPRs(task); pr != nil {
-		if pr.State == "open" && pr.LetGo == nil && store.SayPR(*pr).Phase == store.PRReady {
+		if mergeOffer(task) == "now" {
 			if a.buttonFor(c, a.L.T("onhand.prs.merge"), task.Title(), btnSecondary, t.ControlSM, t.Chrome) {
-				c.OpenURL(firstNonEmpty(pr.URL, prLink(pr.PR)))
+				a.integrate(task.ID, "merge_pr", "")
 			}
 			return
 		}
 	} else if finished(task) && task.CanIntegrate() && !noRemote(task) && integrated(task) == "" && !hasPR(task) {
 		if a.buttonFor(c, a.L.T("result.pr"), task.Title(), btnSecondary, t.ControlSM, t.Chrome) {
-			task.Acting = "open_pr"
-			a.TaskAction(task.ID, "open_pr")
+			a.integrate(task.ID, "open_pr", "")
 		}
 		return
 	}

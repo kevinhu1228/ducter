@@ -11,6 +11,8 @@
 //                    Simulator booted on its computer when that is its business (D220, sim.tsx);
 //   成果 / Results   what it made: pictures, links and files it showed.
 // Everything is asked for only while the workbench is open and the page is in sight (D209).
+import type { Refusal } from "@ducter/protocol/src/refusals.ts";
+import { Ways } from "./refusal.tsx";
 import type { AppPoint, EvidenceRef, MediaRef } from "@ducter/protocol";
 import type { WbAnswer, WbChange, WbEntry, WbError, WbPort, WbRequest, WbSim } from "@ducter/protocol/src/workbench.ts";
 import { WB_HEAVY } from "@ducter/protocol/src/workbench.ts";
@@ -105,6 +107,8 @@ interface FileView {
 interface Data {
   changes?: Extract<WbAnswer, { op: "changes" }>;
   changesErr?: string;
+  /** D1159: the ways on from it. */
+  changesWhy?: Refusal;
   /** The change whose diff is open (Changes). */
   sel?: string;
   diffs: Map<string, Extract<WbAnswer, { op: "diff" }> | { err: string }>;
@@ -242,11 +246,12 @@ async function loadChanges(task: Task) {
   const d = dataOf(task.id);
   try {
     d.changes = (await ask(task.id, { op: "changes" })) as Extract<WbAnswer, { op: "changes" }>;
-    d.changesErr = undefined;
+    d.changesErr = d.changesWhy = undefined;
     // A diff that is open is read again (it moved on).
     if (d.sel) void loadDiff(task, d.sel);
   } catch (e) {
     d.changesErr = errWords(e as { error: WbError });
+    d.changesWhy = (e as { refusal?: Refusal }).refusal;
   }
   A.changed();
 }
@@ -593,7 +598,13 @@ const split = (p: string) => {
 function ChangesPage({ task }: { task: Task }) {
   const d = dataOf(task.id);
   const c = d.changes;
-  if (d.changesErr && !c) return <p class="bench-note">{d.changesErr}</p>;
+  if (d.changesErr && !c)
+    return (
+      <div class="bench-note">
+        <p>{d.changesErr}</p>
+        {d.changesWhy && <Ways taskId={task.id} r={d.changesWhy} />}
+      </div>
+    );
   if (!c) return <p class="bench-note quiet">{t("task.loading")}</p>;
   if (d.sel) return <DiffView task={task} path={d.sel} change={c.files.find((f) => f.path === d.sel)} />;
   if (!c.files.length) return <p class="bench-note">{t("wb.changes.none")}</p>;

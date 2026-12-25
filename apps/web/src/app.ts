@@ -26,6 +26,9 @@ import { taskWindows } from "./taskwin.ts";
 import { destructiveChoice } from "@ducter/protocol/src/destructive.ts";
 import { detectLang, langOfText, strings, TABLE_LANGS, type Handheld, type Lang, type Strings, type TableLang } from "./i18n.ts";
 import { moveRefusedWords } from "./move-refused.ts";
+import { refusalSaid, waysOf, type ActHow, type Refusal } from "@ducter/protocol/src/refusals.ts";
+import { prOf } from "@ducter/protocol/src/pr-state.ts";
+import { takeWay } from "./refusal.tsx";
 import { languageOfTexts, normalizeTag, yourLanguagesFor } from "@ducter/protocol/src/lang.ts";
 import { pushState, type PushState } from "./push-client.ts";
 import { isLayerEntry } from "./layer-history.ts";
@@ -565,7 +568,7 @@ class AppState {
   switching = "";
   private switchingFor = "";
   /** D1144: why the last move didn't happen, said in the card it was made from. */
-  switchErr: { task: string; text: string } | undefined;
+  switchErr: { task: string; text: string; refusal?: Refusal } | undefined;
   /** What a choice at the composer did, per task: the chip's quiet line for a few seconds (D387). */
   tuneSaid = new Map<string, { text: string; at: number }>();
   /** The user's connections (D96) and what oo is set up with, once asked for. */
@@ -3912,7 +3915,13 @@ class AppState {
     for (const f of this.S.actionResults.splice(0)) {
       const t = this.S.tasks.get(f.taskId);
       const name = t ? title(t) : "";
-      if (f.ok && f.action === "merge") this.toast(this.L.t("result.merged.toast", name, short(f.ref ?? "")));
+      if (f.ok && f.action === "merge_pr") {
+        // Taken back, or it waits: the task's own line says it; from elsewhere, one toast.
+        const num = `#${(prOf(t?.card?.prs)?.pr ?? "").split("#").at(-1)}`;
+        if (f.ref) this.toast(this.L.t("pr.merge.done", num));
+        else if (f.waiting) this.toast(this.L.t("pr.merge.waits", num));
+      } else if (!f.ok && (f.action === "merge" || f.action === "open_pr" || f.action === "merge_pr")) this.actionRefused(f);
+      else if (f.ok && f.action === "merge") this.toast(this.L.t("result.merged.toast", name, short(f.ref ?? "")));
       else if (f.ok && f.action === "open_pr") this.toast(this.L.t("result.pr.toast", f.ref ?? ""));
       else if (f.action === "drop" && f.already === "put_down") this.toast(this.L.t("undo.already"));
       else if (f.ok && f.action === "drop") {
@@ -3929,13 +3938,14 @@ class AppState {
           if (to) this.tuneSaid.set(f.taskId, { text: this.L.t("who.done", to), at: Date.now() });
           if (to && here) this.switchFor = "";
         } else {
-          const why = this.L.t("who.failed", f.moveRefused ? moveRefusedWords(this.L, f.moveRefused) : (f.message ?? ""));
+          const way = f.refusal && waysOf(f.refusal, this.L.locale)[0];
+          const said = !f.moveRefused && f.refusal ? refusalSaid(f.refusal, this.L.locale) : undefined;
+          const why = said ? this.L.t("who.failed", said) : this.L.t("who.failed", f.moveRefused ? moveRefusedWords(this.L, f.moveRefused) : (f.message ?? ""));
           this.tuneSaid.delete(f.taskId); // what was said of the model or effort didn't happen
-          if (here) this.switchErr = { task: f.taskId, text: why };
-          else this.toast(why);
+          if (here) this.switchErr = { task: f.taskId, text: why, ...(f.refusal ? { refusal: f.refusal } : {}) };
+          else this.toast(why, way ? { label: way.label, run: () => takeWay(f.taskId, f.refusal!, way.way) } : undefined, way ? 10_000 : 4000);
         }
-        // A draft PR that didn't open says why on the task itself (it stays), not in a toast.
-      } else if (!f.ok && f.action !== "open_pr") this.toast(this.L.t("result.action.failed", f.message ?? ""));
+      } else if (!f.ok) this.toast(this.L.t("result.action.failed", f.message ?? ""));
     }
   }
 
@@ -5159,10 +5169,42 @@ class AppState {
     this.taskActionKey(`task:${id}:end`, id, "end"); // D715 (tapnow): its own id and busy
   }
 
-  taskAction(id: string, action: "interrupt" | "drop" | "reopen" | "merge" | "open_pr") {
+  taskAction(id: string, action: "interrupt" | "drop" | "reopen" | "merge" | "open_pr" | "merge_pr", how?: ActHow) {
     const t = this.S.tasks.get(id);
-    if (t && (action === "merge" || action === "open_pr")) t.acting = action;
-    this.taskActionKey(`task:${id}:${action}`, id, action); // D715 (tapnow): its own id and busy
+    if (t && (action === "merge" || action === "open_pr" || action === "merge_pr")) (t.acting = how === "stop" ? undefined : action), (t.acted = undefined);
+    // D1159: the PR the tap was made on, never another the task opened since.
+    const pr = action === "merge_pr" ? prOf(t?.card?.prs)?.pr : undefined;
+    this.taskActionKey(`task:${id}:${action}`, id, action, { ...(how ? { how } : {}), ...(pr ? { pr } : {}) }); // D715 (tapnow): its own id and busy
+  }
+
+  /** D1159: a computer's GitHub sign-in (absent: the home's), on its own card in Your devices. */
+  signInGitHub(device?: string) {
+    const dv = device ? this.devices?.find((d) => d.id === device || d.name === device) : undefined;
+    this.openSettings("devices");
+    this.ntGhStart(dv && !dv.home ? dv.id : "local", "dev");
+  }
+
+  /** D1159: whether the task's own refusal line is on screen: then a toast would say it twice. */
+  private saysWhy(id: string): boolean {
+    if (typeof document !== "object") return false;
+    return [...document.querySelectorAll<HTMLElement>("[data-says]")].some((el) => {
+      const r = el.getBoundingClientRect();
+      return el.dataset.says === id && r.height > 0 && r.top < innerHeight && r.bottom > 0;
+    });
+  }
+
+  /** D1159: a merge or a PR that didn't go: said where it was asked for, else in a toast with its first way on. */
+  private actionRefused(f: Extract<ServerFrame, { t: "action_result" }>) {
+    const task = this.S.tasks.get(f.taskId);
+    // A home from before merge_pr: the merge is still one tap away, on GitHub.
+    const old = f.action === "merge_pr" && !f.refusal && f.message?.startsWith("unknown action");
+    const url = old ? prOf(task?.card?.prs)?.url : undefined;
+    const r: Refusal | undefined = old ? { code: "home_old", ...(url ? { ways: [{ do: "open", url }] } : {}) } : f.refusal;
+    if (r && task?.acted) task.acted.refusal = r;
+    if (this.saysWhy(f.taskId)) return;
+    const way = r && waysOf(r, this.L.locale)[0];
+    const why = (r && refusalSaid(r, this.L.locale)) ?? this.L.t(f.action === "open_pr" ? "result.pr.failed" : "result.action.failed", f.message ?? "");
+    this.toast(why, r && way ? { label: way.label, run: () => takeWay(f.taskId, r, way.way) } : undefined, way ? 10_000 : 6000);
   }
 
   /** D662 (private research, 2026-11-27 §3.5): one gesture on a selection; core runs each through its own
@@ -5279,7 +5321,7 @@ class AppState {
   retryAction(id: string) {
     const t = this.S.tasks.get(id);
     const action = t?.unsure;
-    if (!t || (action !== "merge" && action !== "open_pr")) return;
+    if (!t || (action !== "merge" && action !== "open_pr" && action !== "merge_pr")) return;
     t.unsure = undefined;
     this.taskAction(id, action);
   }

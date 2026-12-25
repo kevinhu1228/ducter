@@ -241,9 +241,12 @@ func (a *App) mergeAction(c *ui.Context, task *store.Task) {
 			uiText(c, a.L.T("result.merged", base)).FontSize(t.SM).FontWeight(700).TextColor(t.Done.Ink)
 		})
 	default:
-		if a.quietButton(c, "merge:"+task.ID, a.L.T("result.merge", base), task.Title(), true, 0) {
-			task.Acting = "merge"
-			a.TaskAction(task.ID, "merge")
+		label, action := a.L.T("result.merge", base), "merge"
+		if hasPR(task) { // D1159: the PR is what is merged, on GitHub
+			label, action = a.L.T("onhand.prs.merge"), "merge_pr"
+		}
+		if a.quietButton(c, "merge:"+task.ID, label, task.Title(), true, 0) {
+			a.integrate(task.ID, action, "")
 		}
 	}
 }
@@ -267,11 +270,10 @@ func (a *App) resultDetails(c *ui.Context, task *store.Task, detail string) {
 	merged := task.Acted != nil && task.Acted.OK && task.Acted.Action == "merge"
 	if task.CanIntegrate() && task.Acting == "" && !merged && !noRemote(task) && !hasPR(task) { // D508: a PR holds the branch
 		if a.quietLink(c, "pr:"+task.ID, a.L.T("result.pr"), spoken(a.L, a.L.T("result.pr"), task.Title())) {
-			task.Acting = "open_pr"
-			a.TaskAction(task.ID, "open_pr")
+			a.integrate(task.ID, "open_pr", "")
 		}
 	}
-	a.prFailureLine(c, task)
+	a.mergeLines(c, "details:"+task.ID, task)
 }
 
 // notedLine is one 记下了 / Noted line (D329): taken back, only 不记了;

@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -57,7 +58,7 @@ func (a *App) taskFooter(c *ui.Context, task *store.Task, detail string) {
 		} else if r := task.Card; r != nil && r.LastReport != nil && len(r.LastReport.Evidence) > 0 {
 			evs = r.LastReport.Evidence
 		}
-		a.proofLine(c, task, evs, true)
+		a.proofLine(c, task, outcomeProof(task, evs), true)
 		a.sentLine(c, task)
 		a.lookLine(c, "footer:"+task.ID, reportLookLeft(task)) // D437
 		a.docLine(c, "footer:"+task.ID, reportDocLeft(task))   // D439
@@ -281,17 +282,24 @@ func prOffersMerge(task *store.Task) bool {
 func (a *App) resultActions(c *ui.Context, task *store.Task) {
 	t := a.T
 	p := task.Place()
-	if !task.CanIntegrate() || hasPR(task) { // D508: a PR holds the branch
+	if hasPR(task) { // D508: a PR holds the branch; D1159: its merge is here
+		if openPR(task) != nil {
+			a.prActions(c, task)
+		}
+		return
+	}
+	if !task.CanIntegrate() {
 		return
 	}
 	base := p.BaseBranch
 	if base == "" {
 		base = "main"
 	}
-	ui.Row(c.Key("actions:" + task.ID)).Gap(t.S2).Wrap().AlignItems(ui.Center).Children(func() {
+	row := ui.Row(c.Key("actions:" + task.ID))
+	a.saysWhy(task.ID, row)
+	row.Gap(t.S2).Wrap().AlignItems(ui.Center).Children(func() {
 		act := func(action string) {
-			task.Acting = action
-			a.TaskAction(task.ID, action)
+			a.integrate(task.ID, action, "")
 		}
 		if task.Acting != "" {
 			uiText(c.Key("acting"), a.L.TFamily("result.acting."+task.Acting, base)).FontSize(t.SM).TextColor(t.InkMuted)
@@ -315,20 +323,45 @@ func (a *App) resultActions(c *ui.Context, task *store.Task) {
 			}
 		}
 	})
-	a.prFailureLine(c, task)
+	a.mergeLines(c, "result:"+task.ID, task)
 }
 
-// prFailureLine says why Open draft PR didn't work, under the actions, and
-// keeps saying it (not a toast that is gone in seconds).
-func (a *App) prFailureLine(c *ui.Context, task *store.Task) {
-	if why := a.prFailure(task); why != "" {
-		// No remote is how the repo is, not something that went wrong: muted.
-		col := a.T.Failed.Ink
-		if noRemote(task) {
-			col = a.T.InkMuted
-		}
-		uiText(c.Key("prfail:"+task.ID), why).FontSize(a.T.SM).LineHeight(1.5).TextColor(col).Selectable()
+// outcomeProof (D685): a PR stands once in an outcome. While its own actions
+// open it (prActions), the proof doesn't link it again.
+func outcomeProof(task *store.Task, evs []protocol.EvidenceRef) []protocol.EvidenceRef {
+	pr := openPR(task)
+	if pr == nil || task.Attention() == protocol.Failed {
+		return evs
 	}
+	link := firstNonEmpty(pr.URL, prLink(pr.PR))
+	return slices.DeleteFunc(slices.Clone(evs), func(ev protocol.EvidenceRef) bool { return ev.Ref == link })
+}
+
+// prActions (D1159) are an open PR's next steps under its result: its merge,
+// now or once it can, and its page on GitHub.
+func (a *App) prActions(c *ui.Context, task *store.Task) {
+	t := a.T
+	pr := openPR(task)
+	row := ui.Row(c.Key("actions:" + task.ID))
+	a.saysWhy(task.ID, row)
+	row.Gap(t.S2).Wrap().AlignItems(ui.Center).Children(func() {
+		if task.Acting != "" {
+			uiText(c.Key("acting"), a.L.TFamily("result.acting."+task.Acting, "")).FontSize(t.SM).TextColor(t.InkMuted)
+			return
+		}
+		if task.Unsure != "" {
+			uiText(c.Key("unsure"), a.L.T("result.unsure")).FontSize(t.SM).TextColor(t.InkMuted)
+			if a.buttonFor(c, a.L.T("task.action.retry"), task.Title(), btnSecondary, t.ControlMD, t.Surface) {
+				a.RetryAction(task)
+			}
+			return
+		}
+		a.mergePRButton(c, task, t.ControlMD)
+		if a.buttonFor(c, a.L.T("info.pr.open"), task.Title(), btnSecondary, t.ControlMD, t.Surface) {
+			c.OpenURL(firstNonEmpty(pr.URL, prLink(pr.PR)))
+		}
+	})
+	a.mergeLines(c, "result:"+task.ID, task)
 }
 
 // summaryLine is the first line of a report's summary.
@@ -402,13 +435,29 @@ func (a *App) drainActionResults(c *ui.Context) {
 			c.Toast(a.L.T("result.merged.toast", title, short(f.Ref)))
 		case f.OK && f.Action == "open_pr":
 			c.Toast(a.L.T("result.pr.toast", f.Ref))
-		case !f.OK && f.Action == "open_pr":
-			// Said on the task itself, where it stays (prFailureLine).
+		case f.OK && f.Action == "merge_pr":
+			// Taken back, or it waits: the task's own line says it; a toast says it was heard.
+			num := ""
+			if p := prOfTask(a.S.Tasks[f.TaskID]); p != nil {
+				num = headPRNum(p.PR)
+			}
+			if f.Ref != "" {
+				c.Toast(a.L.T("pr.merge.done", num))
+			} else if f.Waiting {
+				c.Toast(a.L.T("pr.merge.waits", num))
+			}
+		case !f.OK && (f.Action == "merge" || f.Action == "open_pr" || f.Action == "merge_pr"):
+			a.refusedToast(c, &f) // D1159: where it was asked for, else with its first way on
 		case !f.OK:
 			c.Toast(a.L.T("result.action.failed", f.Message))
 		}
 	}
 	a.S.ActionResults = nil
+	for _, s := range a.lo.toasts {
+		a.toastRefusal(c, s.taskID, s.why, s.words)
+	}
+	a.lo.toasts = nil
+	clear(a.says) // noted again as this frame is drawn
 }
 
 func short(ref string) string {

@@ -1186,6 +1186,32 @@ textarea,
   color: var(--failed-ink);
   overflow-wrap: anywhere;
 }
+/* D1159: what stopped a tap, then its ways on: the reason on its own line, the ways under it. */
+.refusal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: var(--sm);
+  line-height: 1.5;
+}
+.refusal-why {
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.refusal.wait {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.ways {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
 .qlink {
   font-size: var(--sm);
   font-weight: 700;

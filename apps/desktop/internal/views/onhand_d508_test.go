@@ -67,7 +67,7 @@ func TestOnHandStandsUnderItsPR(t *testing.T) {
 		tt.Frame()
 		tt.Frame()
 		all := strings.Join(tt.Texts(), " | ")
-		for _, want := range []string{"草稿", "等 hawkingrei 评审", "#11068", "可合并", "hawkingrei 通过了评审", "到 GitHub 合并", "#11070"} {
+		for _, want := range []string{"草稿", "等 hawkingrei 评审", "#11068", "可合并", "hawkingrei 通过了评审", "合并 PR", "#11070"} {
 			if !strings.Contains(all, want) {
 				t.Fatalf("%d: missing %q in %s", w, want, all)
 			}
@@ -126,7 +126,7 @@ func TestHelperRowsStandUnderTheirPR(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	all := strings.Join(tt.Texts(), " | ")
-	for _, want := range []string{"Nowledge Mem PR babysitter", "可合并", "等 hawkingrei 评审", "到 GitHub 合并"} {
+	for _, want := range []string{"Nowledge Mem PR babysitter", "可合并", "等 hawkingrei 评审", "合并 PR"} {
 		if !strings.Contains(all, want) {
 			t.Fatalf("missing %q in %s", want, all)
 		}

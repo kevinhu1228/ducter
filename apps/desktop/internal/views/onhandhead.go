@@ -527,11 +527,11 @@ func (a *App) rowDo(c *ui.Context, task *store.Task, mark rowSign, acted *bool) 
 				a.actWaiter("w:"+wt.WaiterID+":look", wt.WaiterID, "look")
 			}
 		}, []string{a.L.T("onhand.quiet.look")}
-	case stands == "needs":
+	case stands == "needs" && (pr.Merge == nil || pr.Merge.State != "stopped"): // D1159: one that stopped waiting is read on the task
 		return func() {
 			if a.button(c, a.L.T("onhand.prs.merge"), btnSecondary, t.ControlSM, t.Surface) { // D508
 				*acted = true
-				c.OpenURL(pr.URL)
+				a.integrate(task.ID, "merge_pr", "")
 			}
 		}, []string{a.L.T("onhand.prs.merge")}
 	}

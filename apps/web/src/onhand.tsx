@@ -1508,8 +1508,8 @@ const TaskRow = memo(function TaskRow({ task, room, focus, sel, headings }: RowP
   ) : failed && fin ? (
     <Btn kind="secondary" size="sm" label={t("away.retry")} about={s.title} onClick={() => runFinished("retry", fin, full)} />
   ) : prr?.stands === "needs" ? (
-    // D508: the one thing a ready PR needs: its merge, on GitHub.
-    <Btn kind="secondary" size="sm" label={t("onhand.prs.merge")} about={s.title} onClick={() => window.open(prr.pr.url, "_blank", "noopener")} />
+    // D508, D1159: the one thing a ready PR needs: its merge, here. One that stopped waiting is read on the task.
+    prr.pr.merge?.state === "stopped" ? undefined : <Btn kind="secondary" size="sm" label={t("onhand.prs.merge")} busy={task.acting === "merge_pr"} about={s.title} onClick={() => A.taskAction(task.id, "merge_pr")} />
   ) : w?.limit?.handTo ? (
     // D471 (D297): a limit used up, with another agent that can take it now: its row offers it.
     <Btn kind="secondary" size="sm" label={t("limit.handoff", harnessName(w.limit.handTo.harness))} about={s.title} onClick={() => A.waiterAction(w.waiterId, "handoff")} />
@@ -2715,7 +2715,7 @@ export function Peek() {
         </span>
       </div>
       {beat && <p class={`pbeat k-${k}`}>{beat}</p>}
-      {prr && <PrLine task={task} said={prr.said} stands={prr.stands} />}
+      {prr && <PrLine task={task} pr={prr.pr} said={prr.said} stands={prr.stands} />}
       {stuck ? <p class="pnow needs">{stuckClause(stuck)}</p> : !finished(task) && <p class={`pnow${s.tone ? ` ${s.tone}` : ""}`}>{s.words}</p>}
       {said.length > 0 && (
         <div class="presult said">

@@ -36,6 +36,9 @@ type loadoutState struct {
 	// switchingFor its task; switchErr why errFor's last move didn't happen.
 	switchFor, switching, switchingFor string
 	switchErr, errFor                  string
+	// D1159: that no's ways on, and those of a switch whose card was put away.
+	switchWhy *protocol.Refusal
+	toasts    []switchToast
 }
 
 // brain is what the partner thinks with: a switch just made, else the
@@ -1606,6 +1609,13 @@ func (a *App) candReason(cd protocol.Candidate) string {
 	return strings.Join(parts, a.L.T("phrase.sep"))
 }
 
+// switchToast is a refused switch said in a toast, with its first way on.
+type switchToast struct {
+	taskID string
+	why    *protocol.Refusal
+	words  string
+}
+
 // drainSwitch takes the server's answer to a switch: done, the card goes and
 // the chip's quiet line says it; refused, the card says why with what was set
 // still there (a toast when it was put away meanwhile).
@@ -1634,12 +1644,17 @@ func (a *App) drainSwitch() {
 		if r.MoveRefused != nil {
 			why = a.moveRefusedWords(*r.MoveRefused)
 		}
+		if r.MoveRefused == nil {
+			why = a.refusalLine(r.Refusal, why) // D1159
+		}
 		why = a.L.T("who.failed", why)
 		if ct.saidFor == r.TaskID {
 			ct.said = "" // what was said of the model or effort didn't happen
 		}
 		if ct.open && ct.openFor == r.TaskID {
-			lo.switchErr, lo.errFor = why, r.TaskID
+			lo.switchErr, lo.errFor, lo.switchWhy = why, r.TaskID, r.Refusal
+		} else if len(a.L.RefusalWays(r.Refusal)) > 0 {
+			lo.toasts = append(lo.toasts, switchToast{r.TaskID, r.Refusal, why})
 		} else {
 			a.toast(why)
 		}

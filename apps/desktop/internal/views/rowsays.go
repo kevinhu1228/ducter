@@ -325,6 +325,8 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 	switch {
 	case att == protocol.NeedsYou:
 		return words, "needs"
+	case mark == signNeeds && stands != "" && pr.Merge != nil && pr.Merge.State == "stopped": // D1159
+		return firstNonEmpty(a.L.Refusal(pr.Merge.Refusal), a.prWords(task, said)), "needs"
 	case mark == signNeeds && stands != "":
 		if f := a.prFacts(store.PRSaid{Phase: said.Phase, By: said.By}); len(f) > 0 {
 			return f[0], "needs"
@@ -359,6 +361,8 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 			return a.L.T("onhand.prs.failing.of", strings.Join(said.Failed, a.L.T("onhand.prs.sep"))), tone
 		}
 		return a.prTrouble(task), tone
+	case pr != nil && pr.Merge != nil && pr.Merge.State == "waiting":
+		return a.L.T("pr.merge.waiting"), ""
 	case pr != nil && said.Phase == store.PRDraft && story.words != "":
 		return words, tone // the chip says it is a draft; the sentence, what came of it
 	case pr != nil:

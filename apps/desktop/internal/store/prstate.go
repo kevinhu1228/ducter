@@ -167,6 +167,11 @@ func (t *Task) PRGoesOn() (*protocol.TaskPR, PRSaid, string) {
 	if stands == "done" {
 		return nil, PRSaid{}, ""
 	}
+	// D1159: a merge the person asked for waits on its own; one that stopped
+	// waiting needs them.
+	if pr.Merge != nil {
+		stands = map[bool]string{true: "needs", false: "waiting"}[pr.Merge.State == "stopped"]
+	}
 	return pr, said, stands
 }
 

@@ -2,6 +2,7 @@
 // clients fold the same events the same way: living messages revised in place, jobs folded into
 // their acks, decisions with their resolutions, tasks with their streams, the On hand snapshot.
 // Pure data; tested without a DOM.
+import type { Refusal } from "@ducter/protocol/src/refusals.ts";
 import { askedOf } from "@ducter/protocol/src/connection-files.ts";
 import { countDoneToday, endedUnmet, isAuto, prGoesOn, prsCarried, type KeepSheet } from "@ducter/protocol";
 import type { KeyResult } from "@ducter/protocol";
@@ -91,6 +92,8 @@ export interface Send {
   points?: import("@ducter/protocol").AppPoint[];
   delivered?: Delivery;
   failed?: string;
+  /** D1159: why the home refused it, with its ways on. */
+  why?: Refusal;
   seq?: number;
   at: number;
 }
@@ -135,7 +138,7 @@ export interface Task {
   /** A merge / open_pr whose result was lost with the socket and that the Log doesn't show done:
    *  it may or may not have happened. Shown as "not sure, check" with Try again, never a failure. */
   unsure?: string;
-  acted?: { action: string; ok: boolean; message?: string; ref?: string };
+  acted?: { action: string; ok: boolean; message?: string; ref?: string; /** D1159: why not, with its ways on */ refusal?: Refusal };
   /** The seq the action was logged at: a done report after it is new, unmerged work. */
   actedSeq?: number;
   /** D142: the list behind a folder task's Changes (folder_changes), and an undo that asked to confirm. */
@@ -242,7 +245,7 @@ export const canIntegrate = (t: Task): boolean => {
 export function noRemote(task: Task): boolean {
   if ((placeOf(task) as { hasRemote?: boolean }).hasRemote === false) return true;
   const a = task.acted;
-  return !!a && !a.ok && a.action === "open_pr" && /no (origin )?remote/i.test(a.message ?? "");
+  return !!a && !a.ok && a.action === "open_pr" && (a.refusal ? a.refusal.code === "no_remote" : /no (origin )?remote/i.test(a.message ?? ""));
 }
 export const whoOf = (t: Task): TaskBody | undefined => t.body ?? t.card?.body;
 export const harnessOf = (t: Task) => whoOf(t)?.harness || t.open?.harness || t.card?.harness || "";
@@ -472,7 +475,7 @@ export class Store {
           return;
         }
         const t = this.tasks.get(f.taskId);
-        if (t) (t.acting = undefined), (t.unsure = undefined), (t.acted = { action: f.action, ok: f.ok, message: f.message, ref: f.ref }), (t.actedSeq = this.cursor);
+        if (t) (t.acting = undefined), (t.unsure = undefined), (t.acted = { action: f.action, ok: f.ok, message: f.message, ref: f.ref, ...(f.refusal ? { refusal: f.refusal } : {}) }), (t.actedSeq = this.cursor);
         this.actionResults.push(f);
         return;
       }
@@ -545,9 +548,10 @@ export class Store {
       case "error": {
         this.errors.push(f.message);
         if (f.message.startsWith("task_send:")) {
-          for (const t of this.tasks.values()) {
-            const sd = t.sends.find((s) => !s.delivered && !s.failed);
-            if (sd) return void (sd.failed = f.message.slice("task_send:".length).trim());
+          // D1159: the home says whose it was; an older one doesn't, and the first still going is it.
+          for (const t of f.taskId ? [this.tasks.get(f.taskId)] : this.tasks.values()) {
+            const sd = t?.sends.find((s) => !s.delivered && !s.failed && (!f.clientId || s.clientId === f.clientId));
+            if (sd) return void ((sd.failed = f.message.slice("task_send:".length).trim()), (sd.why = f.refusal));
           }
         }
         return;

@@ -1,0 +1,247 @@
+package views
+
+import (
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
+	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
+	"github.com/wey-gu/ducter/apps/desktop/internal/store"
+)
+
+// D1159: a no with its ways on. The home answers a tap that didn't go with a
+// code, its facts and what can be done about it; this says it in the person's
+// language and draws each way as a button that does it: one line for the
+// result, the working copy and the workbench. The web's twin is refusal.tsx.
+
+// refusalLine is the refusal's words, or the home's own sentence for a code
+// this app doesn't know.
+func (a *App) refusalLine(r *protocol.Refusal, message string) string {
+	return firstNonEmpty(a.L.Refusal(r), message)
+}
+
+// takeWay does one way on; each is an action the app has already.
+func (a *App) takeWay(taskID string, r *protocol.Refusal, w protocol.RefusalWay) {
+	task := a.S.Task(taskID)
+	switch w.Do {
+	case "act":
+		if w.Action == "undrop" {
+			a.TaskAction(taskID, "reopen")
+		} else if w.Action != "" {
+			a.integrate(taskID, w.Action, w.How)
+		}
+	case "ask":
+		if words := a.L.RefusalAsk(r); words != "" {
+			// Said as the person's own message; what stopped it is the task's now.
+			a.sendToTask(taskID, words, "")
+			if task != nil {
+				task.Acted = nil
+			}
+		}
+	case "sign_in":
+		if dv := a.computerOf(w.Device); dv != nil {
+			a.OpenDevices()
+			a.startDevLogin(dv.ID)
+		} else {
+			a.OpenDevices()
+		}
+	case "open":
+		a.openLink(w.URL)
+	case "changes":
+		if task != nil {
+			a.benchShow(task, "changes")
+		}
+	case "update":
+		a.OpenDevices()
+	}
+}
+
+// integrate sends merge, open_pr or merge_pr, how it goes on past what
+// stopped it, and for a PR the one the tap was made on.
+func (a *App) integrate(taskID, action, how string) {
+	task := a.S.Task(taskID)
+	pr := ""
+	if task != nil {
+		task.Acted = nil
+		if how != "stop" { // taking it back is not a merge under way
+			task.Acting = action
+		}
+		if p := openPR(task); p != nil && action == "merge_pr" {
+			pr = p.PR
+		}
+	}
+	a.actTask("task:"+taskID+":"+action, taskID, action, func(f *protocol.TaskAction) { f.How, f.PR = how, pr })
+}
+
+// ways are the ways on as buttons: the first a clay one, the rest quiet.
+func (a *App) ways(c *ui.Context, key, taskID string, r *protocol.Refusal) {
+	ws := a.L.RefusalWays(r)
+	if len(ws) == 0 {
+		return
+	}
+	t := a.T
+	about := ""
+	if task := a.S.Task(taskID); task != nil {
+		about = task.Title()
+	}
+	ui.Row(c.Key("ways:" + key)).Gap(t.S3).Wrap().AlignItems(ui.Center).Children(func() {
+		for i, w := range ws {
+			kind := btnText
+			if i == 0 {
+				kind = btnSecondary
+			}
+			if a.buttonFor(c, w.Label, about, kind, t.ControlSM, t.Surface) {
+				a.takeWay(taskID, r, w.RefusalWay)
+			}
+		}
+	})
+}
+
+// refusal is what stopped it, then what can be done.
+func (a *App) refusal(c *ui.Context, key, taskID string, r *protocol.Refusal, message string) {
+	words := a.refusalLine(r, message)
+	if words == "" {
+		return
+	}
+	t := a.T
+	ui.Column(c.Key("refusal:" + key)).Gap(t.S2).MinWidth(0).Role(ui.RoleStatus).Children(func() {
+		uiText(c, words).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft).MinWidth(0).Selectable()
+		a.ways(c, key, taskID, r)
+	})
+}
+
+// openPR is the task's open PR that Merge speaks of, or nil.
+func openPR(task *store.Task) *protocol.TaskPR {
+	if p := prOfTask(task); p != nil && p.State == "open" && p.LetGo == nil {
+		return p
+	}
+	return nil
+}
+
+// prOfTask is the PR a task speaks of, or nil.
+func prOfTask(task *store.Task) *protocol.TaskPR {
+	if task == nil || task.Card == nil {
+		return nil
+	}
+	return store.PROf(task.Card.PRs)
+}
+
+// mergeOffer is what Merge offers on an open PR: "now", "later" (its checks
+// or a review are what it waits for), or "" (nothing here).
+func mergeOffer(task *store.Task) string {
+	p := openPR(task)
+	if p == nil || p.Merge != nil && p.Merge.State == "waiting" {
+		return ""
+	}
+	switch store.SayPR(*p).Phase {
+	case store.PRReady:
+		return "now"
+	case store.PRChecks, store.PRReview:
+		return "later"
+	}
+	return ""
+}
+
+// mergePRButton is 合并 PR / Merge PR, or 能合并时就合并 / Merge when it's ready.
+func (a *App) mergePRButton(c *ui.Context, task *store.Task, height float32) {
+	t := a.T
+	switch mergeOffer(task) {
+	case "now":
+		if a.buttonFor(c, a.L.T("onhand.prs.merge"), task.Title(), btnPrimary, height, t.Surface) {
+			a.integrate(task.ID, "merge_pr", "")
+		}
+	case "later":
+		if a.buttonFor(c, a.L.T("pr.merge.later"), task.Title(), btnSecondary, height, t.Surface) {
+			a.integrate(task.ID, "merge_pr", "when_ready")
+		}
+	}
+}
+
+// stopped is why the last merge or PR didn't go, or nil.
+func stopped(task *store.Task) *protocol.ServerFrame {
+	if f := task.Acted; f != nil && !f.OK && (f.Action == "merge" || f.Action == "open_pr" || f.Action == "merge_pr") {
+		return f
+	}
+	return nil
+}
+
+// mergeLines are a merge the person asked for that waits, with the way back,
+// and what stopped the last try.
+func (a *App) mergeLines(c *ui.Context, key string, task *store.Task) {
+	if task.Acting != "" {
+		return
+	}
+	t := a.T
+	var merge *protocol.PRMerge
+	if p := openPR(task); p != nil {
+		merge = p.Merge
+	}
+	if merge != nil && merge.State == "waiting" {
+		ui.Row(c.Key("merge-waits:" + key)).Gap(t.S3).Wrap().AlignItems(ui.Center).MinWidth(0).Role(ui.RoleStatus).Children(func() {
+			uiText(c, a.L.T("pr.merge.waiting")).FontSize(t.SM).TextColor(t.InkSoft)
+			if a.quietButton(c, "merge-stop:"+key, a.L.T("pr.merge.stop"), task.Title(), false, 0) {
+				a.integrate(task.ID, "merge_pr", "stop")
+			}
+		})
+	}
+	f := stopped(task)
+	switch {
+	case f != nil && f.Action == "open_pr" && noRemote(task):
+		// How the repository is, not something that went wrong: muted.
+		uiText(c.Key("noremote:"+key), a.L.T("result.pr.noremote")).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Selectable()
+	case f != nil:
+		a.refusal(c, key, task.ID, f.Refusal, a.refusedWords(f))
+	case merge != nil && merge.State == "stopped":
+		a.refusal(c, key, task.ID, merge.Refusal, "")
+	}
+}
+
+// refusedWords says an older home's sentence for a merge or a PR.
+func (a *App) refusedWords(f *protocol.ServerFrame) string {
+	if f.Action == "open_pr" {
+		return a.L.T("result.pr.failed", f.Message)
+	}
+	return a.L.T("result.action.failed", f.Message)
+}
+
+// saysWhy notes that e, in view in this frame, is where the task's own line
+// stands: a toast would say it twice.
+func (a *App) saysWhy(taskID string, e ui.Element) {
+	if r := e.Bounds(); r.H > 0 && r.Y < float32(a.winH) && r.Y+r.H > 0 {
+		if a.says == nil {
+			a.says = map[string]bool{}
+		}
+		a.says[taskID] = true
+	}
+}
+
+// refusedToast says a merge or a PR that didn't go: on the task where its
+// line is, else in a toast with its first way on.
+func (a *App) refusedToast(c *ui.Context, f *protocol.ServerFrame) {
+	task := a.S.Tasks[f.TaskID]
+	if f.Action == "merge_pr" && f.Refusal == nil && strings.HasPrefix(f.Message, "unknown action") {
+		// A home from before merge_pr: the merge is one tap away, on GitHub.
+		f.Refusal = &protocol.Refusal{Code: "home_old"}
+		if p := openPR(task); p != nil {
+			f.Refusal.Ways = []protocol.RefusalWay{{Do: "open", URL: firstNonEmpty(p.URL, prLink(p.PR))}}
+		}
+		if task != nil && task.Acted != nil {
+			task.Acted.Refusal = f.Refusal
+		}
+	}
+	if a.says[f.TaskID] {
+		return
+	}
+	a.toastRefusal(c, f.TaskID, f.Refusal, a.refusalLine(f.Refusal, a.refusedWords(f)))
+}
+
+func (a *App) toastRefusal(c *ui.Context, taskID string, r *protocol.Refusal, words string) {
+	ts := ui.Toast{ID: "refused:" + taskID, Title: words, Timeout: 6 * time.Second}
+	if ws := a.L.RefusalWays(r); len(ws) > 0 {
+		var w i18n.LabelledWay = ws[0]
+		ts.Timeout, ts.Action, ts.OnAction = 10*time.Second, w.Label, func() { a.takeWay(taskID, r, w.RefusalWay) }
+	}
+	c.AddToast(ts)
+}

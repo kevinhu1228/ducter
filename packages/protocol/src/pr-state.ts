@@ -109,7 +109,9 @@ export function prGoesOn(prs: readonly TaskPR[] | undefined): { pr: TaskPR; said
   const pr = prOf(prs);
   if (!pr) return undefined;
   const said = prSaid(pr);
-  const stands = prStands(said.phase);
+  // D1159: a merge the person asked for waits on its own; one that stopped waiting needs them.
+  const at = prStands(said.phase);
+  const stands = at === "done" || !pr.merge ? at : pr.merge.state === "stopped" ? "needs" : "waiting";
   return stands === "done" ? undefined : { pr, said, stands };
 }
 

@@ -1,11 +1,12 @@
 // D508: a task whose result is an open pull request is not done. Its work goes on in the PR (CI,
 // reviews, the merge), so On hand stands it under where that PR is: ready to merge waits for you
-// (等你, with the one thing to do, 到 GitHub 合并); every other open phase waits (在等); merged or closed
+// (等你, with the one thing to do, 合并 PR); every other open phase waits (在等); merged or closed
 // is done. Its row says the phase in plain words with its facts, each its own element, and never
-// offers a local merge or a new draft PR. The Mac reads the same (views/onhandpr.go); the phase is
+// offers a local merge or a new draft PR. D1159: a merge asked for that waits says so; one that stopped waiting is 等你 with why. The Mac reads the same (views/onhandpr.go); the phase is
 // the protocol's prSaid, over its shared fixture.
 import { prGoesOn, type PrSaid, type TaskPR } from "@ducter/protocol/src/pr-state.ts";
 import { A } from "./app.ts";
+import { refusalLine } from "./refusal.tsx";
 import { attention, placeOf, type Task } from "./store.ts";
 import { outcomeOf } from "./onhand-brief.tsx";
 
@@ -59,10 +60,11 @@ export function prFacts(s: PrSaid): string[] {
 }
 
 /** A PR row's one quiet line: the phase in the state's ink, then its facts, each its own element. */
-export function PrLine({ task, said, stands }: { task: Task; said: PrSaid; stands: "needs" | "waiting" }) {
+export function PrLine({ task, pr, said, stands }: { task: Task; pr?: TaskPR; said: PrSaid; stands: "needs" | "waiting" }) {
   return (
     <span class={`o2 prl ${stands}`}>
-      <span class="ph">{prWords(task, said)}</span>
+      <span class="ph">{pr?.merge?.state === "stopped" ? refusalLine(pr.merge.refusal) || prWords(task, said) : prWords(task, said)}</span>
+      {pr?.merge?.state === "waiting" && <span class="pf">{t("pr.merge.waiting")}</span>}
       {prFacts(said).map((f) => (
         <span key={f} class="pf">
           {f}

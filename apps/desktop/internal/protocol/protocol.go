@@ -2076,7 +2076,7 @@ type TaskSend struct {
 type TaskAction struct {
 	T      string `json:"t"` // "task_action"
 	TaskID string `json:"taskId"`
-	Action string `json:"action"` // interrupt | drop | undrop | reopen | merge | open_pr | undo | keep | start_at | clone_here (D395) | clear_lock (D415) | start_in (D472)
+	Action string `json:"action"` // interrupt | drop | undrop | reopen | merge | open_pr | merge_pr (D1159) | undo | keep | start_at | clone_here (D395) | clear_lock (D415) | start_in (D472)
 	// undo (D142): Path puts back only that entry; Force undoes even though
 	// the folder changed after the task finished.
 	Path  string `json:"path,omitempty"`
@@ -2089,6 +2089,10 @@ type TaskAction struct {
 	Place *Place `json:"place,omitempty"`
 	// Job (D521, stop_background): the background job to stop.
 	Job string `json:"job,omitempty"`
+	// How (D1159) is how a merge_pr or open_pr goes on past what stopped it
+	// (a refusal's way); PR is the PR a merge_pr was tapped on.
+	How string `json:"how,omitempty"`
+	PR  string `json:"pr,omitempty"`
 	// ClientID (D715, tapnow): the tap's own id; action_result echoes it.
 	ClientID string `json:"clientId,omitempty"`
 }
@@ -4194,6 +4198,11 @@ type ServerFrame struct {
 	// action_result of a switch (D812): a move to another computer
 	// refused, by its reason code; the Switch sheet says it in its own words.
 	MoveRefused *MoveRefused `json:"moveRefused,omitempty"`
+	// action_result, wb and an error of a task_send (D1159): the no as a
+	// code, its facts and its ways on; Message is its English.
+	Refusal *Refusal `json:"refusal,omitempty"`
+	// action_result of a merge_pr (D1159): asked for, and it merges once it can.
+	Waiting bool `json:"waiting,omitempty"`
 	// action_result of an undo (D142): the folder changed after the task
 	// finished; these would be lost.
 	Confirm *UndoConfirm `json:"confirm,omitempty"`

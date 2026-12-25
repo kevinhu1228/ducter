@@ -206,20 +206,7 @@ func (a *App) changesWords(task *store.Task, changed []protocol.EvidenceRef) str
 // isn't offered.
 func noRemote(task *store.Task) bool {
 	f := task.Acted
-	return f != nil && !f.OK && f.Action == "open_pr" && noRemoteRe.MatchString(f.Message)
-}
-
-// prFailure is why the last Open draft PR didn't work, in words, or "". It
-// stays on the task until the next try or result, not a passing toast.
-func (a *App) prFailure(task *store.Task) string {
-	f := task.Acted
-	if f == nil || f.OK || f.Action != "open_pr" || task.Acting != "" {
-		return ""
-	}
-	if noRemote(task) {
-		return a.L.T("result.pr.noremote")
-	}
-	return a.L.T("result.pr.failed", f.Message)
+	return f != nil && !f.OK && f.Action == "open_pr" && (f.Refusal != nil && f.Refusal.Code == "no_remote" || f.Refusal == nil && noRemoteRe.MatchString(f.Message))
 }
 
 // wordsWait is how long the partner usually needs to say a finished task

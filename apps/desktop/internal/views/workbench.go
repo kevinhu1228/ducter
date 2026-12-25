@@ -46,16 +46,19 @@ type benchFile struct {
 }
 
 type benchTask struct {
-	changes  *protocol.WbAnswer
-	sel      string
-	diff     map[string]*editor.DiffState
-	diffErr  map[string]string
-	revert   string
-	dirs     map[string]*protocol.WbAnswer
-	expanded map[string]bool
-	file     *benchFile
-	ports    []protocol.WbPort
-	asked    bool
+	changes *protocol.WbAnswer
+	// D1159: why the changes couldn't be read, and its ways on.
+	changesErr string
+	changesWhy *protocol.Refusal
+	sel        string
+	diff       map[string]*editor.DiffState
+	diffErr    map[string]string
+	revert     string
+	dirs       map[string]*protocol.WbAnswer
+	expanded   map[string]bool
+	file       *benchFile
+	ports      []protocol.WbPort
+	asked      bool
 	// D220: the simulators that are its business, the screen shown on
 	// the Phone page, and each simulator's live view.
 	sims   []protocol.WbSim
@@ -75,6 +78,8 @@ type benchState struct {
 	seq   int
 	tasks map[string]*benchTask
 	wait  map[string]func(f protocol.ServerFrame)
+	// why (D1159) is the refusal of the answer being taken, for its done.
+	why *protocol.Refusal
 	// toast and openURL wait for the next frame (an answer lands outside one).
 	toast, openURL string
 	// D244: the task whose pages the open workbench last showed (when they
@@ -115,7 +120,9 @@ func (a *App) wbAsk(taskID string, req protocol.WbRequest, done func(ans *protoc
 			done(f.Answer, "", "")
 			return
 		}
+		a.bench.why = f.Refusal
 		done(nil, f.WbError, a.wbRefusal(f.WbError, f.Message))
+		a.bench.why = nil
 	}
 	a.send(protocol.WbReq{T: "wb", ID: id, TaskID: taskID, Req: req})
 }
@@ -130,7 +137,9 @@ func (a *App) wbAskHome(taskID string, req protocol.WbRequest, done func(ans *pr
 			done(f.Answer, "", "")
 			return
 		}
+		a.bench.why = f.Refusal
 		done(nil, f.WbError, a.wbRefusal(f.WbError, f.Message))
+		a.bench.why = nil
 	}
 	a.send(protocol.WbReq{T: "wb", ID: id, TaskID: taskID, Req: req})
 }
@@ -227,7 +236,8 @@ func (a *App) benchLoad(task *store.Task) {
 	if !benchHasFiles(task) {
 		return
 	}
-	a.wbAsk(id, protocol.WbRequest{Op: "changes"}, func(ans *protocol.WbAnswer, _, _ string) {
+	a.wbAsk(id, protocol.WbRequest{Op: "changes"}, func(ans *protocol.WbAnswer, _, refusal string) {
+		b.changesErr, b.changesWhy = refusal, a.bench.why
 		if ans != nil {
 			b.changes = ans
 		}
@@ -475,6 +485,11 @@ func (a *App) benchChanges(c *ui.Context, task *store.Task, b *benchTask) {
 	t := a.T
 	ch := b.changes
 	if ch == nil {
+		if b.changesErr != "" { // D1159: why, with its ways on
+			a.benchNote(c, b.changesErr)
+			ui.Column(c.Key("changes-why")).Padding(t.S2, t.S4).Children(func() { a.ways(c, "changes", task.ID, b.changesWhy) })
+			return
+		}
 		a.benchNote(c, a.L.T("task.loading"))
 		return
 	}
